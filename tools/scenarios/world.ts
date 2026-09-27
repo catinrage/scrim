@@ -67,6 +67,8 @@ export const WORLD_SCENARIOS: Scenarios = {
     await snap("long-shadows-east");
     await goTo(page, { x: 17.5, y: 20.5, aimX: 12, aimY: 24 });
     await snap("west-yard");
+    await goTo(page, { x: 6.5, y: 17.5, aimX: 2, aimY: 15 });
+    await snap("spawn-a-racks");
   },
   /** Night: cold moonlight; lanterns, the floodlight and the tunnel's tired lamps cast shadows. */
   async night(page, snap) {

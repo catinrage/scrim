@@ -9,6 +9,8 @@
  * linear: golden hour stays a saturated orange, noon stays sand-coloured
  * rather than white, and shadows (lit only by the sky) read violet at golden
  * hour and cool grey at noon. Night is a dim cold moon; lamps carry it.
+ * The ground term is the sunlit sand bouncing light back up: it is what makes
+ * a wall face in shadow glow warm (floors facing the sky do not see it).
  */
 import type { RGB } from "../core/math";
 import { lerp } from "../core/math";
@@ -56,7 +58,7 @@ const GOLDEN: Key = {
   azimuth: AZ,
   sun: [2.1, 1.0, 0.22],
   sky: [0.15, 0.125, 0.235],
-  ground: [0.15, 0.08, 0.035],
+  ground: [0.26, 0.14, 0.05],
   covered: 0.42,
   softness: 0.035,
   heat: 0,
@@ -67,7 +69,7 @@ const DUSK: Key = {
   elevation: 9 * DEG,
   sun: [0.55, 0.16, 0.07],
   sky: [0.06, 0.045, 0.13],
-  ground: [0.04, 0.02, 0.012],
+  ground: [0.06, 0.03, 0.015],
   softness: 0.045,
   exposure: 1.2,
 };
@@ -76,7 +78,7 @@ const NOON: Key = {
   azimuth: AZ + 10 * DEG,
   sun: [0.74, 0.63, 0.42],
   sky: [0.12, 0.135, 0.18],
-  ground: [0.12, 0.09, 0.055],
+  ground: [0.2, 0.155, 0.095],
   covered: 0.38,
   softness: 0.022,
   heat: 1,

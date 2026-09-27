@@ -6,8 +6,9 @@
  *  - middle: the sunlit courtyard — a paved square round the well with a
  *    palm, more palms on the sand, a floodlight, an L wall, low walls, crates
  *    and barrels for cover;
- *  - south: a dark covered tunnel under the south buildings (two tired
- *    lamps), with a stair up into the courtyard.
+ *  - south: a dark covered tunnel under the south buildings, two tired
+ *    lamps hung beside its pillars so the pillars throw long shadows down
+ *    it, with a stair up into the courtyard.
  * South of the tunnel, the training band: a firing range in the west (dummies
  * at 5, 10, 20 and 35 m from the paved firing line, a stone line and a sign at
  * each distance, a sandbag berm and a metal backstop) and a grenade yard in
@@ -79,7 +80,7 @@ export const DUST_YARD: MapDef = {
     "HH,,,,,,,,HHHHHHHHHHHHHHHHHHHH;;;;HHHHHHHHHHHHHHHHHHHH,,,,,,HHHH",
     "HH,e,,,,,,HHHHHHHHHHHHHHHHHHHH;;;;HHHHHHHHHHHHHHHHHHHH,,,e,,HHHH",
     "HH,,,,,,,,;;;;;;#;;;;;;;;;;;;;;u;;;;;;#;;;;;;;;;;;;;;;,,,,,,HHHH",
-    "HH,,,,,,,,;u;;;;;;;;u;;;;;t;;;;;;;;;;;;;t;;;u;;;;;;;u;,,,,,,HHHH",
+    "HH,,,,,,,,;u;;;;;;;;u;;;;;;t;;;;;;;;;;;t;;;;u;;;;;;;u;,,,,,,HHHH",
     "HH,,,,HHH;;;;;;;;;;;;;;;;;;;#;;;;;;;;;;;;;;;;;;#;;;;;;,,,,,,HHHH",
     "HH,,,,HHHHHHTTTTTTTTTTTHHHHHHHHHHHHTTTTTTTTTTTHHHHHHHHHH,,,,HHHH",
     "HH,e,,HHHHHHTTTTVTTTTTTH^HHHHHHHHHHTTTTTTTTTTTHHvHHHHHHH,e,,HHHH",

@@ -180,8 +180,9 @@ vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
       vec3 metal = vec3(0.13, 0.13, 0.14) * (0.8 + 0.4 * vnoise(l.xy * 30.0));
       vec3 furn = gun == 0 ? vec3(0.16, 0.15, 0.13) : vec3(0.36, 0.2, 0.1);
       alb = mix(alb * (1.0 - (1.0 - smoothstep(0.0, 0.04, g)) * 0.4), mix(metal, furn, w), a);
-      n = normalize(n + vec3(rotV(vec2(0.0, clamp(-g * 12.0, -0.6, 0.6)), along), 0.0) * a);
-      spec = mix(0.06, 0.7, a * (1.0 - w));
+      // Rounded across the barrel and the stock, so the sun draws a soft highlight down the gun, not a rim.
+      n = normalize(n + vec3(rotV(vec2(0.0, clamp(-g * 7.0, -0.35, 0.35)), along), 0.0) * a);
+      spec = mix(0.06, 0.3, a * (1.0 - w));
     }
     col = litLayer(alb, n, vec3(0.0), spec, 40.0, 1.0, p);
     zOut = zt;
