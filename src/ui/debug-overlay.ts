@@ -12,7 +12,7 @@ import type { FrameStats } from "../client/system";
 import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
-import { el } from "./dom";
+import { el, show } from "./dom";
 import { TEAM_CSS } from "./format";
 import type { Ray } from "./ui-events";
 
@@ -68,20 +68,22 @@ export class DebugOverlay {
     this.g = this.canvas.getContext("2d");
   }
 
+  /** Every view is off: keep the frame-time trace going, clear what was drawn, touch nothing else. */
+  idle(realDt: number): void {
+    this.record(realDt);
+    show(this.card, false);
+    if (!this.drawn) return;
+    this.drawn = false;
+    this.g?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.last.bodies = this.last.rays = this.last.rows = this.last.lights = 0;
+  }
+
   render(f: DebugFrame): void {
-    this.times[this.head] = f.realDt;
-    this.head = (this.head + 1) % TRACE;
-    const any = f.flags.hitboxes || f.flags.rays || f.flags.occlusion;
-    this.card.hidden = !f.flags.stats;
+    this.record(f.realDt);
+    show(this.card, f.flags.stats);
     if (f.flags.stats) this.renderCard(f);
     const g = this.g;
     if (!g) return;
-    if (!any && !f.flags.stats) {
-      if (this.drawn) g.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this.drawn = false;
-      this.last.bodies = this.last.rays = this.last.rows = this.last.lights = 0;
-      return;
-    }
     this.fit(f.width, f.height);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, f.width, f.height);
@@ -90,6 +92,11 @@ export class DebugOverlay {
     this.last.rays = f.flags.rays ? this.drawRays(g, f) : 0;
     this.last.bodies = f.flags.hitboxes ? this.drawBodies(g, f) : 0;
     if (f.flags.stats) this.drawTrace(g, f);
+  }
+
+  private record(realDt: number): void {
+    this.times[this.head] = realDt;
+    this.head = (this.head + 1) % TRACE;
   }
 
   private fit(w: number, h: number): void {

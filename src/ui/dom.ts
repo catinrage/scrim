@@ -51,6 +51,11 @@ export class Writer {
     node.innerHTML = value;
   }
 
+  /** A data-* attribute (attribute writes restyle even when the value is the same). */
+  data(node: HTMLElement, key: string, value: string): void {
+    if (node.dataset[key] !== value) node.dataset[key] = value;
+  }
+
   /** A CSS custom property (e.g. a bar's --fill). */
   prop(node: HTMLElement, name: string, value: string): void {
     const key = `${name}:${value}`;
@@ -69,6 +74,11 @@ function propCache(node: Node): Map<string, string> {
     PROPS.set(node, m);
   }
   return m;
+}
+
+/** Show or hide `node`, touching the `hidden` attribute only when it changes (setting it restyles every time). */
+export function show(node: HTMLElement, on: boolean): void {
+  if (node.hidden === on) node.hidden = !on;
 }
 
 /** Restart a CSS animation on `node` by toggling `cls` (a reflow in between). */

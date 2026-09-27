@@ -16,7 +16,7 @@ import type { Soldier } from "../sim/state";
 import { AIM_HEIGHT, type Team } from "../sim/types";
 import { WEAPONS } from "../sim/weapons-data";
 import { Crosshair } from "./crosshair";
-import { DebugOverlay } from "./debug-overlay";
+import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, type Projector } from "./floaters";
 import { hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels } from "./format";
 import { HudView } from "./hud-view";
@@ -49,6 +49,7 @@ export class GameUi {
   private readonly store = browserStore();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
 
   constructor(
     private readonly root: HTMLElement,
@@ -132,7 +133,10 @@ export class GameUi {
 
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
     const me = ctx.sim.soldier(ctx.localId);
-    const proj = this.projector(ctx);
+    // Measure the view before this frame's writes: a size read after them forces a style recalc.
+    const w = ctx.input.viewWidth;
+    const h = ctx.input.viewHeight;
+    const proj = this.projector(ctx, w, h);
     if (me) {
       const model = hudModel(me, ctx.sim.rules);
       this.hud.render(model, {
@@ -142,7 +146,7 @@ export class GameUi {
       });
       const at = this.crosshairAt(ctx, frame, proj);
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
-      const gap = spreadPixels(spreadCone(me), dist, ctx.camera.view(), ctx.input.viewHeight, AIM_HEIGHT);
+      const gap = spreadPixels(spreadCone(me), dist, ctx.camera.view(), h, AIM_HEIGHT);
       const visible = me.alive && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.update(frame.realDt, at?.x ?? 0, at?.y ?? 0, gap, visible);
       this.drawRadar(ctx, frame, me);
@@ -159,7 +163,7 @@ export class GameUi {
       proj,
     );
     this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj);
-    this.drawDebug(ctx, frame, out, me);
+    this.drawDebug(ctx, frame, out, me, w, h);
   }
 
   dispose(): void {
@@ -170,10 +174,8 @@ export class GameUi {
     this.root.classList.remove("is-live", "has-panel");
   }
 
-  /** World → CSS px on the canvas (null well off screen). */
-  projector(ctx: ClientContext): Projector {
-    const w = ctx.input.viewWidth;
-    const h = ctx.input.viewHeight;
+  /** World → CSS px on a w × h view (null well off screen). */
+  projector(ctx: ClientContext, w: number, h: number): Projector {
     const aspect = ctx.aspect();
     return {
       toScreen: (x, y, z) => {
@@ -218,20 +220,27 @@ export class GameUi {
     });
   }
 
-  private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: Soldier | undefined): void {
+  private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: Soldier | undefined, w: number, h: number): void {
     const s = ctx.settings;
-    const w = ctx.input.viewWidth;
-    const h = ctx.input.viewHeight;
+    const flags = this.debugFlags;
+    flags.hitboxes = s.showHitboxes;
+    flags.rays = s.showBulletRays;
+    flags.occlusion = s.showOcclusion;
+    flags.stats = s.showStats;
+    if (!flags.hitboxes && !flags.rays && !flags.occlusion && !flags.stats) {
+      this.debug.idle(frame.realDt);
+      return;
+    }
     const aspect = ctx.aspect();
     const eye = me ? frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose) : null;
-    const smokes = ctx.sim.state.smokes.map((c) => ({ x: c.x, y: c.y, ...smokeExtent(c) })).filter((d) => d.radius > 0 && d.density > 0);
+    const smokes = flags.occlusion ? ctx.sim.state.smokes.map((c) => ({ x: c.x, y: c.y, ...smokeExtent(c) })).filter((d) => d.radius > 0 && d.density > 0) : [];
     this.debug.render({
-      flags: { hitboxes: s.showHitboxes, rays: s.showBulletRays, occlusion: s.showOcclusion, stats: s.showStats },
+      flags,
       state: ctx.sim.state,
       map: ctx.sim.map,
       rays: this.events.rays,
       rayLife: RAY_LIFE,
-      eye: eye && ctx.settings.fogOfWar ? { x: eye.x, y: eye.y } : eye,
+      eye,
       smokes,
       lights: out.lights.requests,
       stats: ctx.stats,

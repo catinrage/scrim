@@ -53,6 +53,8 @@ export class Radar {
   private readonly discs: SmokeDisc[] = [];
   private sinceSight = Infinity;
   private size = 0;
+  /** The window size and pixel ratio the canvas was fitted for (measuring every frame would force a style recalc). */
+  private fitKey = "";
 
   constructor(
     mount: HTMLElement,
@@ -115,10 +117,14 @@ export class Radar {
     }
   }
 
-  /** Keep the backing store at the element's size × devicePixelRatio. */
+  /** Keep the backing store at the element's size × devicePixelRatio (measured again only when the window changes). */
   private fit(): void {
-    const css = this.canvas.clientWidth || 168;
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const key = `${innerWidth}x${innerHeight}@${dpr}`;
+    if (key === this.fitKey && this.size > 0) return;
+    const measured = this.canvas.clientWidth;
+    this.fitKey = measured > 0 ? key : "";
+    const css = measured || 168;
     const want = Math.round(css * dpr);
     if (want === this.size) return;
     this.size = want;

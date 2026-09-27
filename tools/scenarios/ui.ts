@@ -6,7 +6,7 @@
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
 import { run, type Scenarios } from "./common";
-import { check, checkLayout, clip, control, faceViper, fillScene, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { check, checkLayout, clip, control, domWrites, faceViper, fillScene, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = {
   /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, radar, an enemy's name tag. */
@@ -20,6 +20,9 @@ export const UI_SCENARIOS: Scenarios = {
     check(await shown(page, ".nametag"), "the enemy in sight has a name tag");
     check(await shown(page, ".radar"), "the radar is up");
     check(!(await shown(page, ".crosshair.is-hidden")), "the crosshair shows");
+    await step(page, 1);
+    const writes = await domWrites(page, 0.5);
+    check(writes.length === 0, `a still world writes nothing to the DOM (${writes.length ? writes.slice(0, 6).join(", ") : "no mutations in 15 frames"})`);
     await shot(page, snap, "spawn");
 
     // Ammo hints: counted ammo, a nearly empty magazine, then a reload.

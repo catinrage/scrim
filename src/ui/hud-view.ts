@@ -4,7 +4,7 @@
  * the grenade kinds bottom-right; the reload bar and hints; the respawn prompt.
  * It prints a HudModel (format.ts) and writes the DOM only when a value moves.
  */
-import { el, escapeHtml, formatKeys, fromHtml, part, replay, Writer } from "./dom";
+import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
 import { ammoHint, countText, TEAM_CSS, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
 
@@ -98,7 +98,7 @@ export class HudView {
       slot.classList.toggle("is-empty", !m.owned[i]);
     });
     p.ammo!.classList.toggle("is-none", !m.hasAmmo);
-    p.ammo!.dataset.state = m.ammo;
+    w.data(p.ammo!, "state", m.ammo);
     w.text(p.mag!, m.hasAmmo ? String(m.mag) : m.slot === 2 ? "—" : countText(m.grenades.find((g) => g.selected)?.count ?? 0));
     w.text(p.reserve!, m.hasAmmo ? countText(m.reserve) : "");
     w.text(p.weapon!, m.weaponName);
@@ -157,7 +157,7 @@ export class HudView {
   private renderRespawn(x: HudExtras): void {
     const p = this.p;
     const r = x.respawn;
-    p.respawn!.hidden = !r;
+    show(p.respawn!, !!r);
     if (!r) return;
     this.w.text(p["respawn-count"]!, r.seconds.toFixed(1));
     this.w.prop(p["respawn-ring"]!, "stroke-dashoffset", (RING * (1 - r.progress)).toFixed(2));
