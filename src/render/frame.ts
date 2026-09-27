@@ -39,6 +39,34 @@ export interface SkyView {
   gust: number;
   /** Global heat shimmer 0..1 (noon). */
   heat: number;
+  /**
+   * Props that cast sun shadows (palms, barrels, the well, lamp poles), nearest
+   * the camera first, up to MAX_CASTERS (world+light track, M1).
+   */
+  casters?: readonly CasterView[];
+}
+
+/**
+ * Something standing on the floor that casts a sun shadow: a vertical body
+ * (cylinder) and, for palms, a crown of fronds at its top. LIGHTING's
+ * sunShadow() reads them, so the shadow falls on floors, walls, bodies and
+ * smoke alike.
+ */
+export interface CasterView {
+  x: number;
+  y: number;
+  /** Top of the body (m); a palm's crown height. */
+  top: number;
+  /** Radius of the vertical body (trunk, barrel, well ring) (m). */
+  radius: number;
+  /** 0 = a plain cylinder, 1 = a palm (trunk + crown). */
+  kind: 0 | 1;
+  /** Crown radius (m, palms only). */
+  crown: number;
+  /** Stable per-prop random in [0, 1) (frond layout). */
+  seed: number;
+  /** Current sway of the crown (rad), so the shadow moves with the fronds. */
+  sway: number;
 }
 
 /** A point or cone light. Up to MAX_LIGHTS per frame, culled by the client. */

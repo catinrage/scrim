@@ -1,9 +1,13 @@
 /**
- * world+light track systems (own file: edit freely). Planned: props (palms,
- * domes, lamps), dust motes, fog of war.
+ * world+light track systems (own file: edit freely), in draw order: the sky
+ * first (later systems read out.sky), then fog of war, lamps, props (which
+ * also fill the sun-shadow casters) and the idle ambience (dust, moths).
  */
 import type { SystemFactory } from "../system";
+import { ambienceSystem } from "./ambience";
+import { fogSystem } from "./fog";
 import { mapLightsSystem } from "./map-lights";
+import { propsSystem } from "./props";
 import { skySystem } from "./sky";
 
-export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, mapLightsSystem];
+export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, fogSystem, mapLightsSystem, propsSystem, ambienceSystem];

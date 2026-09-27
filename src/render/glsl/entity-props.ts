@@ -1,0 +1,196 @@
+/**
+ * Props as 3D entities (world+light track). A prop is drawn on a flat quad
+ * (usually on the floor, z = uEnt.z), but its fragment shader follows the
+ * camera ray through that fragment — xy(z) = rayO + rayD·z — and intersects
+ * it analytically with the prop's parts (vertical cylinders, spheres, boxes,
+ * a palm crown), so a 4 m palm leans away from the centre of the screen like
+ * the walls do. The hit height sets gl_FragDepth, and the hit point is lit
+ * by LIGHTING at its true position (sun shadows, lamps, fog of war).
+ *
+ * PROP_PRELUDE = ENTITY_PRELUDE + these helpers. This file also holds the
+ * palm (PALM_FS).
+ */
+import { ENTITY_PRELUDE } from "./entity-common";
+
+export const PROP_PRELUDE = /* glsl */ `${ENTITY_PRELUDE}
+/** The camera ray through this fragment: xy at height z = rayO + rayD * z. */
+vec2 rayO;
+vec2 rayD;
+
+void setupRay() {
+  vec2 w = vWorld - uCam.xy;
+  rayO = uCam.xy + w * (CAM_H / (CAM_H - uEnt.z));
+  rayD = -w / (CAM_H - uEnt.z);
+}
+
+vec3 rayPoint(float z) { return vec3(rayO + rayD * z, z); }
+
+/** A vertical cylinder (axis at c, radius r, from z0 to z1), seen from above: the hit height, or -1. */
+float hitCylinder(vec2 c, float r, float z0, float z1, out vec3 n) {
+  n = vec3(0.0, 0.0, 1.0);
+  vec2 o = rayO - c;
+  vec2 q = o + rayD * z1;
+  if (dot(q, q) <= r * r) return z1;
+  float a = dot(rayD, rayD);
+  float b = 2.0 * dot(o, rayD);
+  float cc = dot(o, o) - r * r;
+  float disc = b * b - 4.0 * a * cc;
+  if (a < 1e-9 || disc < 0.0) return -1.0;
+  float z = (-b + sqrt(disc)) / (2.0 * a);
+  if (z < z0 || z > z1) return -1.0;
+  n = vec3((o + rayD * z) / r, 0.0);
+  return z;
+}
+
+/** A sphere (centre c, radius r): the hit height from above, or -1. */
+float hitSphere(vec3 c, float r, out vec3 n) {
+  n = vec3(0.0, 0.0, 1.0);
+  vec2 o = rayO - c.xy;
+  float a = dot(rayD, rayD) + 1.0;
+  float b = 2.0 * (dot(o, rayD) - c.z);
+  float cc = dot(o, o) + c.z * c.z - r * r;
+  float disc = b * b - 4.0 * a * cc;
+  if (disc < 0.0) return -1.0;
+  float z = (-b + sqrt(disc)) / (2.0 * a);
+  n = (rayPoint(z) - c) / r;
+  return z;
+}
+
+vec2 rotV(vec2 v, float a) { float c = cos(a); float s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+
+/**
+ * A box turned by \`rot\` about the vertical (centre c, half extents he, from
+ * z0 to z1): the hit height from above, or -1. local: the hit in the box's
+ * frame (x along rot).
+ */
+float hitBox(vec2 c, float rot, vec2 he, float z0, float z1, out vec3 n, out vec3 local) {
+  n = vec3(0.0, 0.0, 1.0);
+  local = vec3(0.0);
+  vec2 o = rotV(rayO - c, -rot);
+  vec2 d = rotV(rayD, -rot);
+  float lo = z0;
+  float hi = z1;
+  int face = 2;
+  for (int k = 0; k < 2; k++) {
+    float ok = k == 0 ? o.x : o.y;
+    float dk = k == 0 ? d.x : d.y;
+    float hk = k == 0 ? he.x : he.y;
+    if (abs(dk) < 1e-7) {
+      if (abs(ok) > hk) return -1.0;
+      continue;
+    }
+    float za = (-hk - ok) / dk;
+    float zb = (hk - ok) / dk;
+    lo = max(lo, min(za, zb));
+    float top = max(za, zb);
+    if (top < hi) { hi = top; face = k; }
+  }
+  if (lo > hi) return -1.0;
+  vec2 l = o + d * hi;
+  local = vec3(l, hi);
+  if (face == 0) n = vec3(rotV(vec2(sign(l.x), 0.0), rot), 0.0);
+  else if (face == 1) n = vec3(rotV(vec2(0.0, sign(l.y)), rot), 0.0);
+  return hi;
+}
+
+/** Light one layer of a prop at a world point with a world normal (premultiplied). */
+vec4 litLayer(vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3 pos) {
+  vec3 col = shade(pos, normalize(n), alb, spec, gloss, 1.0) + emi;
+  return vec4(col * a, a);
+}
+
+/** Composite b under a (both premultiplied). */
+vec4 under(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
+
+/** Finish a prop fragment: fog of war judged at its base, the halo on top, depth at its height. */
+void propOut(vec4 c, vec2 base, float z) {
+  gHalo *= 1.0 - smoothstep(0.55, 1.0, length(vLocal / uHalf));
+  vec3 col = c.a > 0.0 ? applyFog(c.rgb / c.a, base) * c.a : vec3(0.0);
+  outColor = vec4(col + gHalo, c.a);
+  gl_FragDepth = depthOf(max(z, 0.0));
+}
+
+/** A soft contact shadow on the floor around a base of radius r (premultiplied black). */
+vec4 contactShadow(vec2 base, float r, float strength) {
+  float d = length(rayO - base);
+  float a = (1.0 - smoothstep(r * 0.7, r * 1.6, d)) * strength;
+  return vec4(0.0, 0.0, 0.0, a);
+}
+`;
+
+/**
+ * Palm tree. uP[0]: base xy, crown height (m), trunk radius (m).
+ * uP[1]: seed, crown radius (m), sway (rad), 0.
+ * The crown is PALM's palmFrond(), the same function the sun shadow uses.
+ */
+export const PALM_FS = /* glsl */ `${PROP_PRELUDE}
+void main() {
+  setupRay();
+  vec2 B = uP[0].xy;
+  float top = uP[0].z;
+  float tr = uP[0].w;
+  float seed = uP[1].x;
+  float R = uP[1].y;
+  float sway = uP[1].z;
+  gSkipCaster = B;
+  vec2 crown = palmCrownAt(B, seed, sway);
+  float px = pxSize() * 0.9;
+  vec4 col = vec4(0.0);
+  float zOut = 0.0;
+
+  // The crown: fronds droop from the heart, so the surface sits lower toward the tips.
+  float z = top;
+  vec2 q = vec2(0.0);
+  for (int i = 0; i < 3 + LOOP_ZERO; i++) {
+    q = rayO + rayD * z - crown;
+    float t = length(q) / R;
+    z = top + 0.2 - 0.8 * t * t;
+  }
+  vec4 fr = palmFrond(q, R, seed, sway, px);
+  if (fr.x > 0.004) {
+    float along = fr.y;
+    float across = fr.z;
+    vec3 green = mix(vec3(0.16, 0.27, 0.09), vec3(0.3, 0.4, 0.14), smoothstep(0.0, 1.0, along));
+    vec3 dry = vec3(0.52, 0.42, 0.22);
+    vec3 alb = mix(green, dry, smoothstep(0.75, 1.0, along) * 0.6);
+    alb *= 0.8 + 0.3 * fract(fr.w);
+    alb = mix(alb, vec3(0.58, 0.5, 0.3), (1.0 - smoothstep(0.0, 0.12, abs(across))) * 0.6);
+    // Leaflets fold along the spine (a V), and the frond droops toward its tip.
+    vec2 radial = q / max(length(q), 1e-4);
+    vec2 perp = vec2(-radial.y, radial.x);
+    vec3 n = normalize(vec3(radial * along * 1.2 + perp * sign(across) * 0.55, 1.0));
+    col = litLayer(alb, n, vec3(0.0), 0.12, 20.0, fr.x, rayPoint(z));
+    zOut = z;
+  }
+  // The heart, where the fronds meet: dark fibrous bases.
+  float core = 1.0 - smoothstep(0.1, 0.2, length(q));
+  if (core > 0.0 && col.a < 0.99) {
+    col = under(col, litLayer(vec3(0.3, 0.22, 0.12), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.05, 8.0, core, rayPoint(top + 0.15)));
+    zOut = max(zOut, top + 0.15);
+  }
+
+  // The trunk: a leaning, tapering cylinder with leaf-scar rings (closest approach of the ray to its axis).
+  if (col.a < 0.99) {
+    vec2 lean = (crown - B) / top;
+    vec2 o = rayO - B;
+    vec2 v = rayD - lean;
+    float zt = clamp(-dot(o, v) / max(dot(v, v), 1e-6), 0.0, top);
+    vec2 off = o + v * zt;
+    float rad = tr * (1.0 - 0.38 * zt / top);
+    float dist = length(off);
+    float a = 1.0 - smoothstep(rad - px, rad + px, dist);
+    if (a > 0.0) {
+      vec2 side = off / max(dist, 1e-4);
+      float across = clamp(dist / rad, 0.0, 1.0);
+      vec3 n = normalize(vec3(side * across, sqrt(max(1.0 - across * across, 0.0)) * 0.6 + 0.2));
+      float ring = smoothstep(0.35, 0.5, abs(fract(zt / 0.13) - 0.5));
+      vec3 alb = mix(vec3(0.4, 0.32, 0.23), vec3(0.28, 0.22, 0.16), ring) * (0.85 + 0.25 * vnoise(vec2(zt * 9.0, atan(side.y, side.x) * 3.0)));
+      col = under(col, litLayer(alb, n, vec3(0.0), 0.04, 10.0, a, rayPoint(zt) + vec3(side * rad, 0.0)));
+      if (zOut <= 0.0) zOut = zt;
+    }
+  }
+  // Roots and sand heaped at the foot.
+  col = under(col, contactShadow(B, tr * 2.2, 0.35));
+  propOut(col, B, zOut);
+}
+`;

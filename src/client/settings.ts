@@ -41,7 +41,7 @@ export interface SandboxSettings {
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
   timeOfDay: 18,
-  fogOfWar: false,
+  fogOfWar: true,
   soundPings: true,
   godMode: false,
   infiniteAmmo: true,

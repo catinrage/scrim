@@ -1,0 +1,219 @@
+/**
+ * Occlusion-row semantics on the CPU (PLAN §3 "Light" and "Line of sight").
+ * glsl/occlusion.ts computes exactly this per texel on the GPU; this module is
+ * the reference: Visibility.canSee() uses it for the client systems, and the
+ * tests check the two readings of a row agree (the `occlusion` shot scenario
+ * compares it with the GPU rows).
+ *
+ * From an origin, a ray is walked tile by tile (a DDA). It stops at the first
+ * solid that is at least `hardHeight` tall (the eye: every solid, PLAN §3 —
+ * all solids block sight; a lamp: solids at least as tall as the lamp). A
+ * lower solid before that (a crate under a lantern) is remembered as a
+ * "partial" blocker — where its run starts and ends and how tall it is — so
+ * the light passes over it but still throws its shadow beyond. For the eye,
+ * dense smoke also stops sight a little way into the cloud.
+ */
+import { SMOKE_BLOCKS_SIGHT } from "../sim/smoke";
+import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, OCC_ROWS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
+
+export { EYE_SIGHT_MAX, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
+
+/** Tiles as sight sees them (GameMap satisfies it): heights in metres, outside the map is tall. */
+export interface HeightGrid {
+  readonly w: number;
+  readonly h: number;
+  heightAt(tx: number, ty: number): number;
+}
+
+/** A smoke cloud as sight sees it (FrameView.smokes / smokeExtent). */
+export interface SmokeDisc {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly density: number;
+}
+
+/** How far a ray travels (metres) and the first lower solid it passed over. */
+export interface Reach {
+  /** Distance to the first solid at least `hardHeight` tall (or the march length). */
+  hard: number;
+  /** Where the first lower-solid run starts and ends along the ray (= hard when there is none). */
+  near: number;
+  far: number;
+  /** Tallest solid in that run (0 when there is none). */
+  height: number;
+}
+
+/** Slack when comparing a distance with a reach (m). */
+export const SIGHT_EPS = 0.05;
+
+/**
+ * Walk from (ox, oy) along the unit direction (dx, dy) for at most `maxDist`
+ * metres. Solids at least `hardHeight` tall stop the ray (0: every solid).
+ */
+export function marchReach(
+  grid: HeightGrid,
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  maxDist: number,
+  hardHeight: number,
+  out: Reach = { hard: 0, near: 0, far: 0, height: 0 },
+): Reach {
+  let tx = Math.floor(ox);
+  let ty = Math.floor(oy);
+  const sx = dx > 0 ? 1 : -1;
+  const sy = dy > 0 ? 1 : -1;
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  const tdx = adx > 1e-7 ? 1 / adx : 1e9;
+  const tdy = ady > 1e-7 ? 1 / ady : 1e9;
+  let tmx = adx > 1e-7 ? (dx > 0 ? tx + 1 - ox : ox - tx) * tdx : 1e9;
+  let tmy = ady > 1e-7 ? (dy > 0 ? ty + 1 - oy : oy - ty) * tdy : 1e9;
+  let s = 0;
+  let hard = maxDist;
+  let near = -1;
+  let far = -1;
+  let height = 0;
+  let closed = false;
+  for (let i = 0; i < SIGHT_STEPS; i++) {
+    const exit = Math.min(tmx, tmy);
+    if (i > 0) {
+      const h = grid.heightAt(tx, ty);
+      if (h > 0 && h >= hardHeight) {
+        hard = s;
+        break;
+      }
+      if (h > 0) {
+        if (!closed) {
+          if (near < 0) near = s;
+          far = Math.min(exit, maxDist);
+          height = Math.max(height, h);
+        }
+      } else if (near >= 0) {
+        closed = true;
+      }
+    }
+    if (exit >= maxDist) break;
+    if (tmx < tmy) {
+      s = tmx;
+      tmx += tdx;
+      tx += sx;
+    } else {
+      s = tmy;
+      tmy += tdy;
+      ty += sy;
+    }
+  }
+  out.hard = Math.min(hard, maxDist);
+  if (near < 0 || near >= out.hard) {
+    out.near = out.hard;
+    out.far = out.hard;
+    out.height = 0;
+  } else {
+    out.near = near;
+    out.far = Math.min(far, out.hard);
+    out.height = height;
+  }
+  return out;
+}
+
+/** Shorten `reach` where the ray meets a dense smoke cloud (the eye row only). */
+export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], reach: number): number {
+  let r = reach;
+  for (const c of smokes) {
+    if (c.density < SMOKE_BLOCKS_SIGHT || c.radius <= 0) continue;
+    const fx = ox - c.x;
+    const fy = oy - c.y;
+    const b = fx * dx + fy * dy;
+    const k = fx * fx + fy * fy - c.radius * c.radius;
+    const disc = b * b - k;
+    if (disc < 0) continue;
+    const sq = Math.sqrt(disc);
+    if (-b + sq < 0) continue;
+    r = Math.min(r, Math.max(-b - sq, 0) + SMOKE_SEE_INTO);
+  }
+  return r;
+}
+
+/** How far the eye at (ox, oy) sees along the unit direction (dx, dy): walls, then smoke. */
+export function sightReach(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[]): number {
+  const r = marchReach(grid, ox, oy, dx, dy, EYE_SIGHT_MAX, 0, SCRATCH).hard;
+  return smokeCut(ox, oy, dx, dy, smokes, r);
+}
+
+const SCRATCH: Reach = { hard: 0, near: 0, far: 0, height: 0 };
+
+/** True when the eye at (ex, ey) sees the floor point (x, y). */
+export function canSeePoint(grid: HeightGrid, ex: number, ey: number, x: number, y: number, smokes: readonly SmokeDisc[]): boolean {
+  const dx = x - ex;
+  const dy = y - ey;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return true;
+  return d <= sightReach(grid, ex, ey, dx / d, dy / d, smokes) + SIGHT_EPS;
+}
+
+/** World angle of texel `i` of a row with `angles` texels (texel centres; matches occReach() in lighting.ts). */
+export function rowAngle(i: number, angles: number): number {
+  return ((i + 0.5) / angles) * Math.PI * 2 - Math.PI;
+}
+
+/** Fractional texel coordinate of a world angle (inverse of rowAngle, before the half-texel shift). */
+export function angleTexel(angle: number, angles: number): number {
+  return ((angle / (Math.PI * 2) + 0.5) * angles) - 0.5;
+}
+
+/** The eye's row on the CPU: sight reach per texel angle (tests compare it with canSee and with the GPU row). */
+export function eyeRow(grid: HeightGrid, ex: number, ey: number, smokes: readonly SmokeDisc[], angles: number, out = new Float32Array(angles)): Float32Array {
+  for (let i = 0; i < angles; i++) {
+    const a = rowAngle(i, angles);
+    out[i] = sightReach(grid, ex, ey, Math.cos(a), Math.sin(a), smokes);
+  }
+  return out;
+}
+
+/** Read a row the way the shader does: linear between the two nearest texels, clamped at the ends. */
+export function sampleRow(row: Float32Array, angle: number): number {
+  const n = row.length;
+  const f = Math.min(n - 1, Math.max(0, angleTexel(angle, n)));
+  const i = Math.floor(f);
+  const j = Math.min(n - 1, i + 1);
+  const t = f - i;
+  return row[i]! * (1 - t) + row[j]! * t;
+}
+
+/** A light as its occlusion row sees it (FrameView.lights[i]). */
+export interface RowLight {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly shadowRow: number;
+}
+
+/**
+ * The whole occlusion texture on the CPU, laid out as the GPU writes it
+ * (OCC_ANGLES × OCC_ROWS × RGBA, row 0 first): the reference the `occlusion`
+ * shot scenario compares the GPU rows with.
+ */
+export function occlusionRows(grid: HeightGrid, eye: { x: number; y: number } | null, smokes: readonly SmokeDisc[], lights: readonly RowLight[]): Float32Array {
+  const out = new Float32Array(OCC_ANGLES * OCC_ROWS * 4).fill(OCC_FAR);
+  for (let r = 0; r < OCC_ROWS; r++) for (let i = 0; i < OCC_ANGLES; i++) out[(r * OCC_ANGLES + i) * 4 + 3] = 0;
+  const reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
+  for (let i = 0; i < OCC_ANGLES; i++) {
+    const a = rowAngle(i, OCC_ANGLES);
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    if (eye) {
+      const r = sightReach(grid, eye.x, eye.y, dx, dy, smokes);
+      out.set([r, r, r, 0], i * 4);
+    }
+    lights.forEach((l, k) => {
+      if (l.shadowRow !== k + 1) return;
+      marchReach(grid, l.x, l.y, dx, dy, Math.max(l.radius, 0.1), l.z, reach);
+      out.set([reach.hard, reach.near, reach.far, reach.height], ((k + 1) * OCC_ANGLES + i) * 4);
+    });
+  }
+  return out;
+}

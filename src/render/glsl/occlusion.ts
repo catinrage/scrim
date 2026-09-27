@@ -1,0 +1,106 @@
+/**
+ * The occlusion-row pass (PLAN §3 "Light", "Line of sight"): one fragment per
+ * texel of an OCC_ANGLES × OCC_ROWS target (layout in occlusion-layout.ts).
+ * Each texel walks the tile grid from its row's origin along its angle (a
+ * DDA, one step per tile crossed) and writes how far the ray gets.
+ *
+ * client/sight.ts is the CPU reference of exactly this walk (the fog of war
+ * for client systems, and the tests); keep the two in step. Owned by the
+ * world+light track. Requires HEADER and WORLD.
+ */
+import { HEADER, WORLD } from "./common";
+import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
+import { SMOKE_BLOCKS_SIGHT } from "../../sim/smoke";
+
+export const OCCLUSION_FS = /* glsl */ `${HEADER}
+${WORLD}
+#define OCC_ANGLES ${OCC_ANGLES.toFixed(1)}
+#define OCC_FAR ${OCC_FAR.toFixed(1)}
+#define EYE_SIGHT_MAX ${EYE_SIGHT_MAX.toFixed(1)}
+#define SMOKE_SEE_INTO ${SMOKE_SEE_INTO.toFixed(3)}
+#define SMOKE_BLOCKS ${SMOKE_BLOCKS_SIGHT.toFixed(3)}
+#define SIGHT_STEPS ${SIGHT_STEPS}
+
+out vec4 outColor;
+
+/**
+ * Walk from o along the unit direction d for at most maxD metres. Solids at
+ * least hardH tall stop the ray (0: every solid). Returns (hard reach, start
+ * and end of the first lower solid run, its tallest height).
+ */
+vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
+  ivec2 t = ivec2(floor(o));
+  ivec2 stp = ivec2(d.x > 0.0 ? 1 : -1, d.y > 0.0 ? 1 : -1);
+  vec2 ad = abs(d);
+  vec2 tDelta = vec2(ad.x > 1e-7 ? 1.0 / ad.x : 1e9, ad.y > 1e-7 ? 1.0 / ad.y : 1e9);
+  vec2 tMax = vec2(
+    ad.x > 1e-7 ? (d.x > 0.0 ? float(t.x) + 1.0 - o.x : o.x - float(t.x)) * tDelta.x : 1e9,
+    ad.y > 1e-7 ? (d.y > 0.0 ? float(t.y) + 1.0 - o.y : o.y - float(t.y)) * tDelta.y : 1e9
+  );
+  float s = 0.0;
+  float hard = maxD;
+  float nearS = -1.0;
+  float farS = -1.0;
+  float height = 0.0;
+  bool closed = false;
+  for (int i = 0; i < SIGHT_STEPS + LOOP_ZERO; i++) {
+    float exitS = min(tMax.x, tMax.y);
+    if (i > 0) {
+      float h = heightAt(t);
+      if (h > 0.0 && h >= hardH) { hard = s; break; }
+      if (h > 0.0) {
+        if (!closed) {
+          if (nearS < 0.0) nearS = s;
+          farS = min(exitS, maxD);
+          height = max(height, h);
+        }
+      } else if (nearS >= 0.0) {
+        closed = true;
+      }
+    }
+    if (exitS >= maxD) break;
+    if (tMax.x < tMax.y) { s = tMax.x; tMax.x += tDelta.x; t.x += stp.x; }
+    else { s = tMax.y; tMax.y += tDelta.y; t.y += stp.y; }
+  }
+  hard = min(hard, maxD);
+  if (nearS < 0.0 || nearS >= hard) return vec4(hard, hard, hard, 0.0);
+  return vec4(hard, nearS, min(farS, hard), height);
+}
+
+/** Shorten the eye's reach where the ray meets a dense smoke cloud. */
+float smokeCut(vec2 o, vec2 d, float reach) {
+  int n = min(SMOKE_COUNT, MAX_SMOKES);
+  for (int i = 0; i < n; i++) {
+    vec4 c = uSmoke[i];
+    if (c.w < SMOKE_BLOCKS || c.z <= 0.0) continue;
+    vec2 f = o - c.xy;
+    float b = dot(f, d);
+    float k = dot(f, f) - c.z * c.z;
+    float disc = b * b - k;
+    if (disc < 0.0) continue;
+    float sq = sqrt(disc);
+    if (-b + sq < 0.0) continue;
+    reach = min(reach, max(-b - sq, 0.0) + SMOKE_SEE_INTO);
+  }
+  return reach;
+}
+
+void main() {
+  int row = int(gl_FragCoord.y);
+  float a = gl_FragCoord.x / OCC_ANGLES * TAU - PI;
+  vec2 d = vec2(cos(a), sin(a));
+  if (row == 0) {
+    if (uEye.w <= 0.0) { outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0); return; }
+    float r = smokeCut(uEye.xy, d, marchRow(uEye.xy, d, EYE_SIGHT_MAX, 0.0).x);
+    outColor = vec4(r, r, r, 0.0);
+    return;
+  }
+  int i = row - 1;
+  if (i >= min(LIGHT_COUNT, MAX_LIGHTS) || abs(uLightB[i].w - float(row)) > 0.5) {
+    outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0);
+    return;
+  }
+  vec4 L = uLightA[i];
+  outColor = marchRow(L.xy, d, max(L.w, 0.1), L.z);
+}
+`;

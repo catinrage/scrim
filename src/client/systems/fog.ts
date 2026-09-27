@@ -1,0 +1,57 @@
+/**
+ * Fog of war for the renderer (world+light track, PLAN §3 "Line of sight"):
+ * fills DrawLists.fog each frame from the local soldier's interpolated eye
+ * and aim. The GPU writes the eye's line of sight into occlusion row 0 and
+ * LIGHTING's applyFog() darkens, greys and cools what lies beyond it; a soft
+ * 150° focus cone dims what is behind the aim. Client systems ask
+ * ctx.visibility.canSee() (the same ray, on the CPU).
+ */
+import type { FogView } from "../../render/frame";
+import { EYE_HEIGHT } from "../../sim/types";
+import type { Pose } from "../interpolate";
+import type { ClientSystem } from "../system";
+import { worldStats } from "./world-debug";
+
+/** The look of the unseen world, and of the focus cone. */
+export const FOG_LOOK = {
+  /** Darker by this much, desaturated this much, this cool (0..1). */
+  outsideDim: 0.5,
+  desaturate: 0.65,
+  cool: 0.55,
+  /** Full angle of the forward focus cone (degrees) and how much dimmer it is behind. */
+  focusAngle: 150,
+  focusDim: 0.16,
+} as const;
+
+/** Write the fog-of-war view for an eye at (x, y) aiming at `aim` (radians). */
+export function setFog(f: FogView, enabled: boolean, x: number, y: number, aim: number): void {
+  f.enabled = enabled ? 1 : 0;
+  f.eyeX = x;
+  f.eyeY = y;
+  f.eyeZ = EYE_HEIGHT;
+  f.aim = aim;
+  f.outsideDim = FOG_LOOK.outsideDim;
+  f.desaturate = FOG_LOOK.desaturate;
+  f.cool = FOG_LOOK.cool;
+  f.focusCos = Math.cos(((FOG_LOOK.focusAngle / 2) * Math.PI) / 180);
+  f.focusDim = FOG_LOOK.focusDim;
+}
+
+export function fogSystem(): ClientSystem {
+  const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  return {
+    name: "fog",
+    draw(ctx, frame, out) {
+      const me = ctx.sim.soldier(ctx.localId);
+      if (!me) {
+        out.fog.enabled = 0;
+        return;
+      }
+      frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
+      const aim = Math.atan2(frame.aim.y - pose.y, frame.aim.x - pose.x);
+      setFog(out.fog, ctx.settings.fogOfWar, pose.x, pose.y, aim);
+      worldStats.eyeX = pose.x;
+      worldStats.eyeY = pose.y;
+    },
+  };
+}
