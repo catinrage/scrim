@@ -290,6 +290,13 @@ export interface SimRules {
   friendlyFire: boolean;
   /** Seconds before a dead bot respawns. */
   botRespawnDelay: number;
+  // appended (M6)
+  /**
+   * Bots carry their flashlights on (night): each bot presses F until its
+   * light agrees, AI on or off. The client sets it from the time of day
+   * (client/game.ts), so the sim stays free of clocks and skies.
+   */
+  botFlashlights: boolean;
 }
 
 export const DEFAULT_RULES: SimRules = {
@@ -301,6 +308,7 @@ export const DEFAULT_RULES: SimRules = {
   respawnDelay: 3,
   friendlyFire: false,
   botRespawnDelay: 4,
+  botFlashlights: false,
 };
 
 export interface SimState {

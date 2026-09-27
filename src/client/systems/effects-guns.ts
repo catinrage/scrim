@@ -11,12 +11,13 @@ import type { GameMap } from "../../sim/game-map";
 import type { Soldier } from "../../sim/state";
 import type { WeaponId } from "../../sim/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
+import { TRACER_SPEED } from "../tracer";
 import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_HALO_DAY, TRACER_LOOK, scale, type GunLook } from "./effects-palette";
 
-/** Tracers fly this fast (m/s): slow enough for the eye to follow (PLAN §4). */
-export const TRACER_SPEED = 80;
+/** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
+export { TRACER_SPEED };
 /** Seconds a muzzle flash (sprite and light) lasts. */
 export const FLASH_LIFE = 0.06;
 /** Share of the flash light's power by full day (all of it at night). */

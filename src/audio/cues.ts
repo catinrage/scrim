@@ -5,6 +5,7 @@
  * every SimEvent kind has an entry (the Record type makes the compiler check),
  * and tests/audio-cues.test.ts checks which kinds sound and which stay silent.
  */
+import { tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import type { Surface } from "../sim/map-types";
@@ -135,6 +136,12 @@ export interface CueWorld {
   dummyAt(id: number): Point | null;
   /** 0..1 (ricochets are occasional); tests pass a fixed sequence. */
   random(): number;
+  /**
+   * Where `soldierId`'s last shot left the gun (null: unknown). What a bullet
+   * strikes sounds when its tracer arrives there (client/tracer.ts), as the
+   * effects show it — not at the instant sim bullet.
+   */
+  muzzleOf?(soldierId: number): Point | null;
 }
 
 /** Chance that a glancing hit whines off. */
@@ -187,6 +194,13 @@ const silent = (): void => {};
 /** Damage sources that strike a body with a round or a blade (a wet slap); blasts and the world have sounds of their own. */
 const BLOWS: ReadonlySet<string> = new Set<WeaponId>(["carbine", "scattergun", "longshot", "sidearm", "knife"]);
 
+/** Seconds until the tracer of `shooter`'s last shot reaches (x, y); 0 for the knife and when the muzzle is unknown. */
+function flight(w: CueWorld, shooter: number, weapon: string, x: number, y: number): number {
+  if (weapon === "knife" || !BLOWS.has(weapon)) return 0;
+  const m = w.muzzleOf?.(shooter);
+  return m ? tracerTime(m.x, m.y, x, y) : 0;
+}
+
 const HANDLERS: Handlers = {
   spawn: silent,
   bullet: silent,
@@ -215,16 +229,18 @@ const HANDLERS: Handlers = {
     const floor = e.nz > 0.7;
     const pellet = e.weapon === "scattergun";
     const local = e.soldierId === w.localId;
-    out.push(cue("impact", e.x, e.y, { z: e.z, surface: e.surface, weapon: e.weapon, variant: floor ? "floor" : "wall", gain: pellet ? 0.6 : 1, local }));
+    const delay = flight(w, e.soldierId, e.weapon, e.x, e.y);
+    out.push(cue("impact", e.x, e.y, { z: e.z, surface: e.surface, weapon: e.weapon, variant: floor ? "floor" : "wall", gain: pellet ? 0.6 : 1, local, delay }));
     if (e.ricochet && !floor && e.weapon !== "knife" && w.random() < RICOCHET_CHANCE) {
-      out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.weapon, delay: 0.01, gain: pellet ? 0.5 : 1 }));
+      out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.weapon, delay: delay + 0.01, gain: pellet ? 0.5 : 1 }));
     }
   },
   hit(e, w, out) {
     const weapon = BLOWS.has(e.source) ? (e.source as WeaponId) : null;
     if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
-      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1 }));
+      const delay = flight(w, e.attackerId, e.source, e.x, e.y);
+      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay }));
     }
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
       out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage }));

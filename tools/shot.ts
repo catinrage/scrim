@@ -16,6 +16,9 @@
  *   SHOT_QUERY   extra URL query
  *   SHOT_VIDEO=1 record a real-time video of the run
  *   SHOT_NO_PARALLEL=1  simulate a browser without KHR_parallel_shader_compile
+ *   SHOT_GPU=0   force SwiftShader (default: the real GPU when running under WSL with d3d12)
+ *   SHOT_GPU_ADAPTER  d3d12 adapter name to prefer (default NVIDIA)
+ *   SHOT_UNCAPPED=1  no vsync / frame-rate cap (live frame times show the real cost, not 16.7 ms)
  */
 import { chromium } from "playwright-core";
 import index from "../src/index.html";
@@ -29,10 +32,28 @@ if (!scenario) throw new Error(`Unknown scenario "${name}". Known: ${Object.keys
 const server = Bun.serve({ port: 0, routes: { "/": index }, development: { hmr: false, console: false } });
 const width = Number(process.env.SHOT_W ?? 1280);
 const height = Number(process.env.SHOT_H ?? 720);
+// Under WSL the real GPU is reachable through Mesa's d3d12 driver; elsewhere (or with SHOT_GPU=0) use SwiftShader.
+const WSL_GPU_LIBS = "/usr/lib/wsl/lib";
+const useGpu = process.env.SHOT_GPU !== "0" && (await Bun.file(`${WSL_GPU_LIBS}/libd3d12.so`).exists());
+const uncapped = process.env.SHOT_UNCAPPED ? ["--disable-gpu-vsync", "--disable-frame-rate-limit"] : [];
 const browser = await chromium.launch({
   executablePath: "/usr/bin/google-chrome",
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
+  args: [
+    ...(useGpu
+      ? ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"]
+      : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"]),
+    ...uncapped,
+  ],
+  env: useGpu
+    ? {
+        ...(process.env as Record<string, string>),
+        GALLIUM_DRIVER: "d3d12",
+        MESA_D3D12_DEFAULT_ADAPTER_NAME: process.env.SHOT_GPU_ADAPTER ?? "NVIDIA",
+        LD_LIBRARY_PATH: [WSL_GPU_LIBS, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
+      }
+    : undefined,
 });
+console.log(`renderer: ${useGpu ? "GPU (WSL d3d12)" : "SwiftShader"}`);
 let errors = 0;
 
 try {

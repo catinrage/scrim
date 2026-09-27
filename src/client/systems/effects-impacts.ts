@@ -35,7 +35,13 @@ export const MAX_WALL_MARKS = 160;
 export const WALL_MARK_LIFE = 45;
 /** A blood pool spreads under a body over these seconds, to about this radius (m). */
 const POOL_STEPS = [0.1, 0.45, 0.9, 1.5, 2.3, 3.3, 4.6] as const;
-const POOL_RADIUS = 0.62;
+const POOL_RADIUS = 0.66;
+/**
+ * How far along the killing blow the pool gathers (m): under the torso of the
+ * fallen body (rig/death.ts slides the pelvis ~0.75 m along the fall and the
+ * chest lies beyond it; the body is drawn 1.18× across the floor).
+ */
+const POOL_ALONG = 1.0;
 
 /** Spawn times of the wall marks still alive (kept under MAX_WALL_MARKS). */
 function wallMarksAlive(fx: FxEnv): number[] {
@@ -109,7 +115,10 @@ function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void 
     marks.push(fx.time);
     fx.stats.wallMarks = marks.length;
     // Upright on the face: its direction is the face normal (an oriented particle that never moves).
-    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z, life: WALL_MARK_LIFE, size: pellet ? 0.07 : 0.1, color: CHIPS[surf], kind: LIT_KIND.WallMark, angle: Math.atan2(e.ny, e.nx), spin: 0, fadeIn: 1e-4, fadeOut: 4 });
+    // Kept below the top of the wall it is in (a low wall's hits are just under its top).
+    const size = pellet ? 0.09 : 0.13;
+    const top = ctx.sim.map.heightAt(Math.floor(e.x - e.nx * 0.05), Math.floor(e.y - e.ny * 0.05));
+    ctx.lit.spawn({ x: e.x, y: e.y, z: Math.max(size, Math.min(e.z, top - size)), life: WALL_MARK_LIFE, size, color: CHIPS[surf], kind: LIT_KIND.WallMark, angle: Math.atan2(e.ny, e.nx), spin: 0, fadeIn: 1e-4, fadeOut: 4 });
   }
 }
 
@@ -241,8 +250,8 @@ export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
   }
   const hidden = fx.hidden(fx.teamOf(e.victimId), e.x, e.y);
   // The body falls along the killing blow: the pool gathers under the chest.
-  const x = e.x + Math.cos(e.angle) * 0.4;
-  const y = e.y + Math.sin(e.angle) * 0.4;
+  const x = e.x + Math.cos(e.angle) * POOL_ALONG;
+  const y = e.y + Math.sin(e.angle) * POOL_ALONG;
   const seed = rng.next();
   const z = fx.ctx.sim.map.groundAt(x, y);
   const size = rng.range(0.85, 1.15);

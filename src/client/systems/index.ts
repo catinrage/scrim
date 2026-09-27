@@ -4,12 +4,13 @@
  * file only concatenates them and should not need to change.
  *
  * Order is draw order within a frame: world first (the sky, so later systems
- * can read it), then soldiers, effects, audio and ui. Within a track, its list
+ * can read it), then soldiers, effects, audio, ui and perf (the benchmark's stress top-up). Within a track, its list
  * order. System names must be unique (tests/registries.test.ts).
  */
 import type { SystemFactory } from "../system";
 import { AUDIO_SYSTEMS } from "./registry-audio";
 import { EFFECTS_SYSTEMS } from "./registry-effects";
+import { PERF_SYSTEMS } from "./registry-perf";
 import { SOLDIER_SYSTEMS } from "./registry-soldier";
 import { UI_SYSTEMS } from "./registry-ui";
 import { WORLD_SYSTEMS } from "./registry-world";
@@ -20,4 +21,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...EFFECTS_SYSTEMS,
   ...AUDIO_SYSTEMS,
   ...UI_SYSTEMS,
+  ...PERF_SYSTEMS,
 ];
