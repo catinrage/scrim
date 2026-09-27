@@ -174,6 +174,14 @@ export class FxEnv {
   readonly nearMiss = new Set<number>();
   /** When each bullet hole still on a wall was made (effects-impacts keeps them bounded). */
   readonly markTimes: number[] = [];
+  /** Last heading of each grenade by id: it keeps it once it stops rolling. */
+  readonly headings = new Map<number, number>();
+  /** Full-screen flashes (a blast close by): colour, peak amount, age and life. */
+  readonly screenFlashes: { color: RGB; amount: number; age: number; life: number }[] = [];
+  /** Freeze the next frame as the flashbang afterimage. */
+  captureAfterimage = false;
+  /** Which way each smoke cloud's canister lies, by smoke id. */
+  readonly canisters = new Map<number, number>();
   /** Game seconds since the system started. */
   time = 0;
   private readonly later: { at: number; run: () => void }[] = [];
@@ -189,6 +197,11 @@ export class FxEnv {
     this.time += dt;
     this.lights.update(dt);
     this.shocks.update(dt);
+    for (let i = this.screenFlashes.length - 1; i >= 0; i--) {
+      const f = this.screenFlashes[i]!;
+      f.age += dt;
+      if (f.age >= f.life) this.screenFlashes.splice(i, 1);
+    }
     for (let i = 0; i < this.later.length; ) {
       const job = this.later[i]!;
       if (job.at <= this.time) {
@@ -205,6 +218,10 @@ export class FxEnv {
     this.later.length = 0;
     this.nearMiss.clear();
     this.markTimes.length = 0;
+    this.headings.clear();
+    this.screenFlashes.length = 0;
+    this.captureAfterimage = false;
+    this.canisters.clear();
   }
 
   /** The local soldier's team (null: spectating). */

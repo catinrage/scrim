@@ -1,0 +1,134 @@
+/**
+ * Grenades before they go off (effects track, PLAN §4 "Grenades", §3): the
+ * SDF grenades in flight (tumbling, a faint trail) and rolling, with a soft
+ * shadow cast along the sun; the predicted arc as a dot trail while the local
+ * player holds one (the sim's predictArc, bounces and landing marked); sparks
+ * and dust where they bounce. The smoke canister is drawn at its cloud once
+ * the cloud starts (effects-blasts).
+ */
+import { FUSE, predictArc, throwLaunch } from "../../sim/grenades";
+import type { SimEventMap } from "../../sim/events";
+import type { Grenade } from "../../sim/state";
+import type { GrenadeKind } from "../../sim/types";
+import type { DrawLists } from "../frame-builder";
+import type { Pose } from "../interpolate";
+import { GLOW_KIND, LIT_KIND } from "../particles";
+import type { FrameInfo } from "../system";
+import { TIER, type FxEnv } from "./effects-core";
+import { ARC_COLOR, DUST, SPARK, scale } from "./effects-palette";
+
+/** Drawn size (m): half length and radius by kind, a little larger than life to read from above. */
+export const GRENADE_LOOK: Readonly<Record<GrenadeKind, { half: number; radius: number; id: number }>> = {
+  he: { half: 0.075, radius: 0.058, id: 0 },
+  flash: { half: 0.085, radius: 0.042, id: 1 },
+  smoke: { half: 0.1, radius: 0.048, id: 2 },
+};
+/** Entity draw order: shadows under everything that stands, grenades over bodies. */
+const ORDER_SHADOW = 1;
+const ORDER_GRENADE = 7;
+/** Every Nth predicted point becomes a dot. */
+const ARC_EVERY = 3;
+
+const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+
+/** One grenade (or a canister) and its shadow. `roll` turns it round its axis; `tumble` end over end. */
+export function drawGrenade(out: DrawLists, kind: GrenadeKind, x: number, y: number, z: number, heading: number, roll: number, fore: number, ground: number): void {
+  const look = GRENADE_LOOK[kind];
+  const half = Math.max(look.half, look.radius) + 0.05;
+  out.entities.add("grenade", x, y, z + look.radius, heading, half, half, ORDER_GRENADE, [look.id, roll, fore, 0], [look.half, look.radius, 0, 0]);
+  // The shadow on the ground under it, pushed along the sun by its height; softer and fainter the higher it flies.
+  const sun = out.sky.sunDir;
+  const h = Math.max(0, z - ground);
+  const k = sun[2] > 0.05 ? h / sun[2] : 0;
+  const sx = x - sun[0] * k;
+  const sy = y - sun[1] * k;
+  const dark = 0.55 / (1 + h * 1.5);
+  out.entities.add("grenade", sx, sy, ground + 0.005, heading, half * 1.4, half * 1.4, ORDER_SHADOW, [look.id, 0, fore, 1], [look.half * (1 + h * 0.3), look.radius * (1 + h * 0.4), dark, 0]);
+}
+
+/** Every live grenade, interpolated, unless it is an enemy's the eye cannot see. */
+export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void {
+  const { ctx } = fx;
+  const map = ctx.sim.map;
+  for (const g of ctx.sim.state.grenades) {
+    frame.interp.pose(g.id, g.x, g.y, g.z, g.spin, frame.alpha, pose);
+    if (fx.hidden(g.team, pose.x, pose.y)) continue;
+    const ground = map.groundAt(pose.x, pose.y);
+    const speed = Math.hypot(g.vx, g.vy);
+    const headings = fx.headings;
+    let heading = headings.get(g.id) ?? 0;
+    const flying = pose.z > ground + 0.02 || Math.abs(g.vz) > 0.2;
+    if (speed > 0.25) {
+      heading = Math.atan2(g.vy, g.vx);
+      // A rolling tube rolls across its axis.
+      if (!flying && g.kind !== "he") heading += Math.PI / 2;
+      headings.set(g.id, heading);
+    }
+    const fore = flying ? Math.abs(Math.cos(pose.angle)) : 1;
+    const roll = flying ? 0 : pose.angle;
+    drawGrenade(out, g.kind, pose.x, pose.y, pose.z, heading, roll, fore, ground);
+  }
+}
+
+/** A faint trail behind grenades in flight, so the eye follows the throw. */
+export function grenadeTrails(fx: FxEnv): void {
+  const { ctx } = fx;
+  for (const g of ctx.sim.state.grenades) {
+    if (g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y)) continue;
+    if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
+    const c = ARC_COLOR[g.kind];
+    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.kind].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: scale(c, 0.22), kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
+  }
+}
+
+/**
+ * While the local player holds a grenade: the throw it would make, as dots
+ * (bright once the pin is out), bounce marks and a ring where it ends up.
+ */
+export function drawArc(fx: FxEnv, frame: FrameInfo): number {
+  const { ctx } = fx;
+  const s = ctx.sim.soldier(ctx.localId);
+  if (!s || !s.alive || s.activeSlot !== 3 || s.drawTimer > 0 || s.actionTimer > 0) return 0;
+  const kind = s.grenadeKind;
+  const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
+  const lob = s.grenadeHold === 2;
+  const arc = predictArc(ctx.sim.map, throwLaunch({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim }, lob), FUSE[kind]);
+  const pinned = s.grenadeHold > 0;
+  const color = ARC_COLOR[kind];
+  const strength = pinned ? 1 : 0.4;
+  const n = arc.points.length;
+  let dots = 0;
+  for (let i = ARC_EVERY; i < n; i += ARC_EVERY) {
+    const p = arc.points[i]!;
+    const t = i / n;
+    ctx.glow.emit({ x: p.x, y: p.y, z: p.z + 0.06, size: 0.05, color, alpha: strength * (0.9 - t * 0.45), kind: GLOW_KIND.Glow });
+    dots++;
+  }
+  for (const b of arc.bounces) ctx.glow.emit({ x: b.x, y: b.y, z: b.z + 0.03, size: 0.14, color, alpha: strength * 0.8, kind: GLOW_KIND.Ring });
+  const e = arc.end;
+  ctx.glow.emit({ x: e.x, y: e.y, z: e.z + 0.02, size: kind === "he" ? 0.45 : 0.3, color, alpha: strength * 0.9, kind: GLOW_KIND.Ring });
+  ctx.glow.emit({ x: e.x, y: e.y, z: e.z + 0.04, size: 0.09, color, alpha: strength, kind: GLOW_KIND.Glow });
+  return dots;
+}
+
+/** A grenade hit a wall or the floor: sparks off stone and metal, dust off sand and earth. */
+export function onBounce(fx: FxEnv, e: SimEventMap["bounce"]): void {
+  fx.count("bounce");
+  const { ctx, rng } = fx;
+  const g: Grenade | undefined = ctx.sim.state.grenades.find((q) => q.id === e.grenadeId);
+  if (fx.hidden(g?.team ?? null, e.x, e.y)) return;
+  const k = Math.min(1, e.speed / 8);
+  const hard = e.surface === "stone" || e.surface === "metal";
+  if (hard) {
+    const n = fx.budget(ctx.glow, Math.round(2 + 6 * k), TIER.Cosmetic);
+    for (let i = 0; i < n; i++) {
+      const a = Math.atan2(e.ny, e.nx) + rng.range(-1.4, 1.4);
+      const v = rng.range(1, 3.5) * (0.5 + k);
+      ctx.glow.spawn({ x: e.x, y: e.y, z: e.z + 0.03, vx: e.nz > 0.5 ? Math.cos(a) * v : e.nx * v + rng.range(-1, 1), vy: e.nz > 0.5 ? Math.sin(a) * v : e.ny * v + rng.range(-1, 1), vz: rng.range(0.4, 2), life: rng.range(0.1, 0.25), size: 0.016, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.04, gravity: 6, bounce: true });
+    }
+  }
+  const puffs = fx.budget(ctx.lit, hard ? 1 : Math.round(1 + 3 * k), TIER.Cosmetic);
+  for (let i = 0; i < puffs; i++) {
+    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z + 0.03, vx: e.nx * 0.5 + rng.range(-0.4, 0.4), vy: e.ny * 0.5 + rng.range(-0.4, 0.4), vz: rng.range(0.1, 0.4), life: rng.range(0.5, 0.9), size: 0.05, sizeEnd: 0.18 + 0.2 * k, color: DUST[e.surface], alpha: 0.35, drag: 3, kind: LIT_KIND.Puff, fadeIn: 0.03 });
+  }
+}

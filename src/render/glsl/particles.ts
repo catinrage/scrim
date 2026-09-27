@@ -28,7 +28,8 @@ layout(location = 3) in vec4 aVel;
 out vec2 vLocal;
 out vec4 vColor;
 out vec3 vWorld;
-out vec3 vLight;
+out vec3 vSun;
+out vec3 vAmb;
 flat out int vKind;
 flat out float vSeed;
 flat out float vStretch;
@@ -77,7 +78,8 @@ ${PLACE}
 void main() {
   vec3 w = placeCorner(false);
   vWorld = w;
-  vLight = vec3(1.0);
+  vSun = vec3(0.0);
+  vAmb = vec3(1.0);
   gl_Position = projectWorld(w.xy, w.z);
 }
 `;
@@ -92,12 +94,18 @@ ${PLACE}
 void main() {
   vec3 w = placeCorner(true);
   vWorld = w;
-  vLight = vec3(1.0);
+  vSun = vec3(0.0);
+  vAmb = vec3(1.0);
   if (vKind == 0 || vKind == 1 || vKind == 7) {
-    // A corner's normal leans out of the puff, so the side toward a light is brighter (volume).
+    // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
+    // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
     vec2 out2 = vDir * aCorner.x + vec2(-vDir.y, vDir.x) * aCorner.y;
-    vec3 n = normalize(vec3(out2 * 0.75, 0.66));
-    vLight = shade(w, n, vec3(1.0), 0.0, 8.0, 1.0);
+    vec3 n = normalize(vec3(out2 * 0.6, 0.8));
+    vSun = uSunCol.rgb * sunShadow(w, vec3(0.0, 0.0, 1.0));
+    vec3 diff = ambientLight(w, n);
+    vec3 spec = vec3(0.0);
+    pointLights(w, n, 8.0, diff, spec);
+    vAmb = diff;
   }
   gl_Position = projectWorld(w.xy, w.z);
 }
@@ -108,7 +116,8 @@ ${NOISE}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
-in vec3 vLight;
+in vec3 vSun;
+in vec3 vAmb;
 flat in int vKind;
 flat in float vSeed;
 flat in float vStretch;
@@ -186,7 +195,8 @@ ${LIGHTING}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
-in vec3 vLight;
+in vec3 vSun;
+in vec3 vAmb;
 flat in int vKind;
 flat in float vSeed;
 flat in float vStretch;
@@ -195,6 +205,20 @@ out vec4 outColor;
 
 /** Distance from q to a segment on the x axis from -h to h. */
 float sdSegmentLen(vec2 q, float h) { return length(vec2(q.x - clamp(q.x, -h, h), q.y)); }
+
+/**
+ * Light on a soft round puff at local point q (its disc, |q| <= 1): the sun
+ * (from the vertex) turned by the puff's sphere normal, wrapped so the far
+ * side is not black, plus the sky and lamps; \`bump\` tilts it (folds).
+ */
+vec3 puffLight(vec2 q, float bump) {
+  float q2 = min(dot(q, q), 1.0);
+  vec2 perp = vec2(-vDir.y, vDir.x);
+  vec2 qw = vDir * q.x + perp * q.y;
+  vec3 n = normalize(vec3(qw, sqrt(1.0 - q2) + bump));
+  float wrap = clamp((dot(n, uSunDir.xyz) + 0.45) / 1.45, 0.0, 1.0);
+  return vSun * wrap + vAmb * (0.7 + 0.3 * n.z);
+}
 
 /** A local normal (x along the particle's direction, y across) in world axes. */
 vec3 worldN(vec3 n) {
@@ -211,15 +235,17 @@ void main() {
   if (vKind == 0 || vKind == 1) {
     // Puff (soft, a little noise so clouds do not look like discs) and dust mote: lit per vertex.
     a = vKind == 1 ? exp(-r * r * 5.0) : exp(-r * r * 2.6) * (0.75 + 0.25 * vnoise(vLocal * 2.5 + vWorld.xy * 1.7));
-    col = vColor.rgb * vLight;
+    col = vColor.rgb * puffLight(vLocal * 0.8, 0.0);
   } else if (vKind == 7) {
-    // Smoke: billowing lumps that turn slowly; lit per vertex, a little darker in its folds.
+    // Smoke: a lumpy ball that turns slowly, dense inside, lit as a sphere (bright toward the sun,
+    // dark in its folds and on the far side).
     float turn = vSeed * 6.2832 + TIME * (vSeed - 0.5) * 0.3;
     vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vLocal;
-    float n = vnoise(q * 2.1 + vSeed * 31.0) * 0.6 + vnoise(q * 4.7 + vSeed * 17.0) * 0.4;
-    float body = 1.0 - smoothstep(0.25, 1.0, r + (n - 0.5) * 0.55);
-    a = body * body * (0.8 + 0.25 * n);
-    col = vColor.rgb * vLight * (0.78 + 0.34 * n);
+    float n = vnoise(q * 2.3 + vSeed * 31.0) * 0.55 + vnoise(q * 5.1 + vSeed * 17.0) * 0.3 + vnoise(q * 11.0 + vSeed * 5.0) * 0.15;
+    float edge = r + (n - 0.5) * 0.5;
+    float body = 1.0 - smoothstep(0.5, 0.86, edge);
+    a = body * (0.82 + 0.18 * n);
+    col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
     fog = false;
   } else if (vKind == 4) {
     // Casing: a brass capsule along its direction; a cylinder normal across it catches the light.

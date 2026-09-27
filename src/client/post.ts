@@ -25,6 +25,7 @@ export function createPost(): PostParams {
     scopeRadius: 0.42,
     scopeX: 0.5,
     scopeY: 0.5,
+    arcs: [],
   };
 }
 
@@ -40,6 +41,7 @@ export function resetTransientPost(p: PostParams): void {
   p.damage = 0;
   p.lowHp = 0;
   p.scope = 0;
+  if (p.arcs) p.arcs.length = 0;
 }
 
 /** Raise the full-screen flash (keeps the brightest). */

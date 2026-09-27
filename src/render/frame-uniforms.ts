@@ -10,9 +10,11 @@ export const MAX_LIGHTS = 16;
 export const MAX_SHOCKS = 8;
 export const MAX_SMOKES = 8;
 export const MAX_CASTERS = 16;
+/** Damage arcs on the screen edge at once (effects track). */
+export const MAX_ARCS = 4;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /** [name, array size (null: a single vec4), comment]. APPEND-ONLY. */
@@ -37,6 +39,7 @@ const LAYOUT = [
   ["uWorld", null, "sun-shadow caster count, 0, 0, 0"],
   ["uCasterA", "MAX_CASTERS", "caster base xy, top height (m), body radius (m)"],
   ["uCasterB", "MAX_CASTERS", "caster kind (0 cylinder, 1 palm), seed, crown radius (m), sway (rad)"],
+  ["uArcs", "MAX_ARCS", "damage arcs: world angle toward the source (y down), strength 0..1, 0, 0"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -118,4 +121,6 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     d.set([c.x, c.y, c.top, c.radius], o.uCasterA + i * 4);
     d.set([c.kind, c.seed, c.crown, c.sway], o.uCasterB + i * 4);
   }
+  const arcs = view.post.arcs ?? [];
+  for (let i = 0; i < Math.min(arcs.length, MAX_ARCS); i++) d.set([arcs[i]!.angle, arcs[i]!.amount, 0, 0], o.uArcs + i * 4);
 }

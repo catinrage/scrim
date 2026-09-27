@@ -87,7 +87,7 @@ void main() {
   uv += shock;
   vec2 dc = uv - 0.5;
   float r2 = dot(dc, dc);
-  vec2 caOff = dc * uPost.z * (0.25 + r2 * 2.5) + shock * 0.6;
+  vec2 caOff = dc * uPost.z * (0.25 + r2 * 2.5) + shock * 0.12;
   vec3 col;
   col.r = texture(uScene, uv - caOff).r;
   col.g = texture(uScene, uv).g;
@@ -106,23 +106,43 @@ void main() {
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(col, vec3(luma) * vec3(1.05, 0.95, 0.95), uPost2.z * 0.75);
 
-  // Damage: a red arc on the side the hit came from, plus a general edge pulse.
+  // Damage: a red arc on the side each recent blow came from (uArcs), over a faint general edge pulse.
   float ang = atan(-vv.y, vv.x);
-  float side = 0.5 + 0.5 * cos(ang - uPost4.z);
-  float dmg = uPost2.w * edge * (0.35 + 0.65 * pow(side, 3.0));
-  col = mix(col, col * vec3(1.0, 0.4, 0.4), dmg * 0.7);
-  col += vec3(0.28, 0.01, 0.02) * dmg;
+  float dmg = uPost2.w * edge * 0.3;
+  for (int i = 0; i < MAX_ARCS; i++) {
+    vec4 arc = uArcs[i];
+    if (arc.y <= 0.0) continue;
+    float side = 0.5 + 0.5 * cos(ang - arc.x);
+    float band = smoothstep(0.3, 1.05, length(vv)) * (0.75 + 0.25 * smoothstep(0.9, 1.3, length(vv)));
+    dmg += arc.y * band * pow(side, 6.0) * 1.1;
+  }
+  dmg = clamp(dmg, 0.0, 1.0);
+  col = mix(col, col * vec3(1.0, 0.35, 0.35), dmg * 0.75);
+  col += vec3(0.32, 0.01, 0.02) * dmg;
 
+  // Low HP also closes in a little: the edges darken.
+  col *= 1.0 - edge * uPost2.z * 0.35;
   col *= 1.0 - smoothstep(0.3, 1.15, length(vv)) * uPost2.x;
 
-  // Sniper scope: black outside a circle around the aim, a thin dark lens rim.
+  // Sniper scope: black outside a circle round the aim; inside, a darkening lens rim, a faint
+  // cool tint, a thin cross with a gap at the centre and stadia ticks.
   if (uPost4.w > 0.0) {
     vec2 sc = (vUv - vec2(uPost5.y, 1.0 - uPost5.z)) * vec2(uRes.x / uRes.y, 1.0);
-    float sr = length(sc) / max(uPost5.x, 1e-3);
-    float mask = smoothstep(1.0, 0.985, sr);
-    col *= mix(1.0, mask * (1.0 - smoothstep(0.75, 1.0, sr) * 0.45), uPost4.w);
-    float cross = (1.0 - smoothstep(0.0, 0.0015, min(abs(sc.x), abs(sc.y)))) * step(sr, 1.0);
-    col = mix(col, vec3(0.02), cross * uPost4.w * 0.85);
+    float R = max(uPost5.x, 1e-3);
+    float sr = length(sc) / R;
+    float mask = smoothstep(1.0, 0.99, sr);
+    float lens = 1.0 - smoothstep(0.62, 1.0, sr) * 0.55;
+    vec3 inside = col * lens * vec3(0.96, 1.0, 1.03);
+    float px = 1.0 / uRes.y;
+    float line = 1.0 - smoothstep(px * 0.6, px * 1.6, min(abs(sc.x), abs(sc.y)));
+    float gap = smoothstep(R * 0.035, R * 0.05, length(sc));
+    float thick = 1.0 - smoothstep(px * 1.5, px * 3.0, min(abs(sc.x), abs(sc.y)));
+    float outer = smoothstep(0.55, 0.6, sr);
+    float cross = max(line * gap, thick * outer) * step(sr, 1.0);
+    vec2 tick = abs(sc) / R;
+    float ticks = (step(abs(fract(tick.x * 10.0 + 0.5) - 0.5), 0.04) * step(tick.y * R, px * 4.0) + step(abs(fract(tick.y * 10.0 + 0.5) - 0.5), 0.04) * step(tick.x * R, px * 4.0)) * step(sr, 0.55) * gap;
+    inside = mix(inside, vec3(0.015), clamp(cross + ticks, 0.0, 1.0) * 0.9);
+    col = mix(col, inside * mask, uPost4.w);
   }
 
   // Flashbang whiteout.
