@@ -39,9 +39,8 @@ export interface Gait {
   feet: [Foot, Foot];
   /** Seconds spent slow enough to count as standing. */
   idle: number;
-  /** In stride (moving), and the distance covered since the last step began (m). */
+  /** In stride (moving). */
   striding: boolean;
-  travelled: number;
   /** Foot that started the last swing (alternation). */
   last: 0 | 1;
   /** Swings started so far (tests, footfall counting). */
@@ -70,8 +69,6 @@ export const GAIT = {
   moveTo: 0.9,
   /** A foot lands this many steps ahead of its rest spot: it leaves as far behind as it landed ahead. */
   lead: 0.575,
-  /** Starting off, the first step comes after this share of a stride. */
-  firstStep: 1,
   /** A planted foot this many steps off its spot steps at once (a sharp turn). */
   catchUp: 1.35,
   /** A planted foot this far off its rest spot (m) or turned this far (rad) shuffles home when standing. */
@@ -82,6 +79,10 @@ export const GAIT = {
   settleTime: 0.2,
   /** A swing lasts this share of the time the body takes to cover a step. */
   swingShare: 0.85,
+  /** The first swing starting off lasts at most this long (s): the body is at full speed a tenth of a second later. */
+  startSwing: 0.14,
+  /** The next foot may push off once the other is this far through its swing (a short flight when starting off). */
+  overlap: 0.6,
   minSwing: 0.1,
   maxSwing: 0.32,
   /** Boots splay outward from the hips (rad). */
@@ -106,7 +107,7 @@ export function restSpot(i: 0 | 1, x: number, y: number, hipYaw: number, rest: G
 export function createGait(x: number, y: number, hipYaw: number, rest: GaitInput["rest"]): Gait {
   const l = restSpot(0, x, y, hipYaw, rest);
   const r = restSpot(1, x, y, hipYaw, rest);
-  return { feet: [makeFoot(l.x, l.y, l.yaw), makeFoot(r.x, r.y, r.yaw)], idle: 1, striding: false, travelled: 0, last: 1, steps: 0 };
+  return { feet: [makeFoot(l.x, l.y, l.yaw), makeFoot(r.x, r.y, r.yaw)], idle: 1, striding: false, last: 1, steps: 0 };
 }
 
 /** Step length for a speed: short shuffles when slow, the full stride from a brisk walk up. */
@@ -180,27 +181,37 @@ export function stepGait(g: Gait, inp: GaitInput): void {
 
   if (moving > 0.05) {
     g.idle = 0;
+    const height = 0.03 + 0.022 * speed;
+    const lead = step * GAIT.lead * moving;
     if (!g.striding) {
       g.striding = true;
-      g.travelled = step * GAIT.firstStep;
+      const swinging = g.feet[0].t >= 0 ? 0 : g.feet[1].t >= 0 ? 1 : null;
+      if (swinging === null) {
+        // Starting off: the foot further from its spot leads at once, quickly (the body is at speed in 0.1 s).
+        lift(g, off[0]!.d >= off[1]!.d ? 0 : 1, Math.min(swingTime(speed), GAIT.startSwing), height);
+        return;
+      }
+      // A shuffle under way becomes the first step, quickened.
+      const f = g.feet[swinging];
+      f.dur = Math.min(f.dur, GAIT.startSwing);
+      f.liftMax = Math.max(f.liftMax, height);
+      g.last = swinging;
     }
-    g.travelled = Math.min(g.travelled + speed * inp.dt, 2 * step);
-    const swing = swingTime(speed);
-    // The next foot in turn goes once the body has covered a stride; the other must be down.
-    const next: 0 | 1 = g.last === 0 ? 1 : 0;
-    if (both && g.travelled >= step) {
-      // Starting off, the foot further from its spot leads.
-      const pick = g.steps === 0 ? (off[0]!.d >= off[1]!.d ? 0 : 1) : next;
-      lift(g, pick, swing, 0.03 + 0.022 * speed);
-      g.travelled = Math.max(0, g.travelled - step);
+    // The next foot in turn goes once it is as far behind its rest spot as a foot lands ahead of it (in a
+    // steady stride: a step after the last one went), the other down or nearly. Starting off that is half a
+    // step, so the trailing leg never stretches out behind; after a turn the rhythm re-forms from where the
+    // feet really are.
+    const next = otherFoot(g.last);
+    const prev = g.feet[g.last];
+    if (g.feet[next].t < 0 && (prev.t < 0 || prev.t > GAIT.overlap) && behindSpot(g, next, inp, speed) >= lead) {
+      lift(g, next, swingTime(speed), height);
       return;
     }
-    // A planted foot left far off its spot (a start at a sprint, a sharp turn) goes as the other comes down.
+    // A planted foot left far off its spot (a sharp turn, a shove) goes as the other comes down.
     for (const i of [0, 1] as const) {
-      const o = g.feet[i === 0 ? 1 : 0];
+      const o = g.feet[otherFoot(i)];
       if (g.feet[i].t < 0 && off[i]!.d > step * GAIT.catchUp && (o.t < 0 || o.t > 0.5)) {
-        lift(g, i, swing, 0.03 + 0.022 * speed);
-        g.travelled = 0;
+        lift(g, i, swingTime(speed), height);
         return;
       }
     }
@@ -217,6 +228,16 @@ export function stepGait(g: Gait, inp: GaitInput): void {
   lift(g, s0 >= s1 ? 0 : 1, GAIT.settleTime, 0.025);
 }
 
+/** How far (m) foot i stands behind its rest spot along the movement (negative: ahead of it). */
+function behindSpot(g: Gait, i: 0 | 1, inp: GaitInput, speed: number): number {
+  if (speed < 1e-4) return 0;
+  const f = g.feet[i];
+  const spot = restSpot(i, inp.x, inp.y, inp.hipYaw, inp.rest);
+  return -((f.x - spot.x) * inp.vx + (f.y - spot.y) * inp.vy) / speed;
+}
+
+const otherFoot = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
+
 function place(f: Foot, tg: { x: number; y: number; yaw: number }): void {
   f.x = f.fromX = f.toX = tg.x;
   f.y = f.fromY = f.toY = tg.y;
@@ -231,7 +252,6 @@ export function snapGait(g: Gait, x: number, y: number, hipYaw: number, rest: Ga
   place(g.feet[1], restSpot(1, x, y, hipYaw, rest));
   g.idle = 1;
   g.striding = false;
-  g.travelled = 0;
 }
 
 /**

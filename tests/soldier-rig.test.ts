@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { SoldierRig } from "../src/client/rig/rig";
 import { angleDiff } from "../src/core/math";
 import { solveTwoBone } from "../src/client/rig/ik";
 import { createGait, gaitPhase, GAIT, restSpot, stepGait, type Gait } from "../src/client/rig/gait";
@@ -102,6 +103,40 @@ describe("planted feet", () => {
     const r = walk(g, { x: 5, y: 5 }, 4.7, 0, 0, 3);
     expect(r.plants.length).toBeGreaterThan(14);
     expect(r.maxReach).toBeLessThan(0.8);
+  });
+
+  test("starting off, the second foot goes after half a step: no leg stretched out behind, no dip", () => {
+    for (const [vx, vy] of [
+      [3.9, 0],
+      [0, 3.9],
+      [-3.9, 0],
+    ] as const) {
+      const g = createGait(5, 5, 0, BODY.feetSquare);
+      let x = 5;
+      let y = 5;
+      let behind = 0;
+      for (let i = 0; i < 36; i++) {
+        const k = Math.min(1, ((i + 1) * 40) / 60 / 3.9);
+        x += (vx * k) / 60;
+        y += (vy * k) / 60;
+        stepGait(g, { x, y, vx: vx * k, vy: vy * k, hipYaw: 0, rest: BODY.feetSquare, dt: 1 / 60 });
+        for (const f of [0, 1] as const) {
+          const spot = restSpot(f, x, y, 0, BODY.feetSquare);
+          behind = Math.max(behind, -((g.feet[f].x - spot.x) * vx + (g.feet[f].y - spot.y) * vy) / 3.9);
+        }
+      }
+      // A running foot lands ~0.38 m ahead of its spot and leaves about as far behind: never a split.
+      expect(g.steps).toBeGreaterThan(2);
+      expect(behind).toBeLessThan(GAIT.maxStep * GAIT.lead + 0.12);
+    }
+    const rig = new SoldierRig(1, 5, 5, 0);
+    let low = 9;
+    for (let i = 0, x = 5, v = 0; i < 60; i++) {
+      v = Math.min(3.9, v + 40 / 60);
+      x += v / 60;
+      low = Math.min(low, rig.update({ x, y: 5, aim: 0, aimX: x + 8, aimY: 5, inHand: "carbine", grenadeHold: 0, time: i / 60, dt: 1 / 60 }).pelvis.z);
+    }
+    expect(low).toBeGreaterThan(BODY.pelvisHeight - BODY.runCrouch - 0.075);
   });
 
   test("strafing and backpedalling step with the same rule", () => {

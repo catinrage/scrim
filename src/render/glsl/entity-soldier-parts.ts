@@ -136,8 +136,9 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
 void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float time, float seed, float px) {
   float k = 1.0 + bob;
   if (RAIDER) {
-    Hit tail = tube(head - fh * 0.1 - uh * 0.02, head - fh * 0.2 - uh * 0.2 + rh * (0.03 * sin(time * 2.1 + seed * 6.0)), 0.045, 0.028, px);
-    layHit(s, tail, TEAM * 0.8, TEAM_EMI * 0.8, 0.1, 10.0);
+    // The tail hangs down the back of the neck (from above: a fold behind the head, not a spike).
+    Hit tail = tube(head - fh * 0.09 - uh * 0.05, head - fh * 0.13 - uh * 0.26 + rh * (0.025 * sin(time * 2.1 + seed * 6.0)), 0.04, 0.03, px);
+    layHit(s, tail, TEAM * 0.62, TEAM_EMI * 0.6, 0.05, 10.0);
     Hit w = ellipsoid(head + uh * 0.02, fh, rh, uh, vec3(0.13, 0.121, 0.106) * k, px);
     // Cloth wound round and round: folds running at a slant, a knot at the back.
     float wind = w.q.z * 3.2 + atan(w.q.y, w.q.x) * 0.32;
