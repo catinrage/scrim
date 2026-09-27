@@ -9,8 +9,8 @@
  * drawn yet, tests, a server) they fall back to the weapon at its ready
  * hold along the aim (grip ~0.3 m ahead at ~1.4 m, muzzle ~0.95 m out).
  *
- * Same signature as the effects track's stand-in (client/systems/effects-anchors.ts),
- * so switching over is a change of import path:
+ * magAnchor(): the magazine well, where a spent magazine drops on a reload.
+ * The same signature for all three:
  *
  *   muzzleAnchor(soldier)                   the weapon in hand, the live pose (livePose(soldier.id))
  *   muzzleAnchor(soldier, weapon, aim)      `weapon`: the live pose if it holds that weapon, else the
@@ -102,6 +102,8 @@ const MUZZLES: Readonly<Record<WeaponId, WPoint>> = Object.fromEntries(
 ) as Record<WeaponId, WPoint>;
 const muzzlePoint = (id: WeaponId): WPoint => MUZZLES[id];
 const portPoint = (id: WeaponId): WPoint => WEAPON_GEOMETRY[id].port;
+const wellPoint = (id: WeaponId): WPoint => WEAPON_GEOMETRY[id].magWell;
+const down = (): [number, number, number] => [0, 0, -1];
 
 const along = (yaw: number, pitch: number): [number, number, number] => [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)];
 
@@ -126,4 +128,13 @@ export function muzzleAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier)
 /** The ejection port of the weapon in hand: where a casing appears, and the way it is thrown. */
 export function ejectAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
   return anchorAt(soldier, weapon, aim, pose, portPoint, ejectDir, out);
+}
+
+/**
+ * The magazine well of the weapon in hand: where a spent magazine leaves the
+ * gun on a reload (`reload` stage magOut), falling straight down. For a
+ * shotgun, its loading port.
+ */
+export function magAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
+  return anchorAt(soldier, weapon, aim, pose, wellPoint, down, out);
 }
