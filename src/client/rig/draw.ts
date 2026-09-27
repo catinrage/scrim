@@ -66,7 +66,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   if (shadow) drawShadow(out, cam, shadowCapsules(pose), x, y, (0.45 + pose.fallen * 0.5) * DRAW_SCALE.xy, look.alpha, ring, look.team, buf.shadow);
   packPose(pose, buf.pose);
   const q = coverQuad(poseExtent(pose), 0.16 * DRAW_SCALE.xy, pose.aim, cam.x, cam.y, cam.height);
-  out.entities.add(
+  const body = out.entities.add(
     "soldier",
     q.cx,
     q.cy,
@@ -81,6 +81,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     undefined,
     buf.pose,
   );
+  body.depth = true;
 }
 
 /** A training dummy standing (or lying) at (x, y). */
@@ -90,7 +91,7 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
   const pts = caps.flatMap((c) => [c.a, c.b]);
   pts.push(v3(x, y, 0));
   const q = coverQuad(pts, 0.36, facing, cam.x, cam.y, cam.height);
-  out.entities.add("dummy", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.dummy, [x, y, facing, 1], [rig.tiltDir, rig.tilt, time, seed]);
+  out.entities.add("dummy", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.dummy, [x, y, facing, 1], [rig.tiltDir, rig.tilt, time, seed]).depth = true;
 }
 
 /** A weapon lying (or tumbling) on the floor (drawn at the soldiers' scale, rig/space.ts). */
@@ -98,7 +99,7 @@ export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos:
   const kind = WEAPON_KIND[d.item.id];
   const len = 0.6 * DRAW_SCALE.xy;
   const q = coverQuad([v3(pos.x, pos.y, pos.z), v3(pos.x, pos.y, pos.z + 0.12)], len, pos.angle, cam.x, cam.y, cam.height);
-  out.entities.add("weapon", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.drop, [pos.x, pos.y, pos.z, pos.angle], [kind, 0, 0, 0]);
+  out.entities.add("weapon", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.drop, [pos.x, pos.y, pos.z, pos.angle], [kind, 0, 0, 0]).depth = true;
 }
 
 /** Flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
