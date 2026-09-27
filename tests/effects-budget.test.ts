@@ -8,7 +8,8 @@
 import { describe, expect, test } from "bun:test";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { smokePuffs, smokeReach, SMOKE_PUFFS } from "../src/client/systems/effects-blasts";
-import { budgeted, MAX_FX_LIGHTS, MAX_FX_SHOCKS, PRIORITY, TIER, TimedLights } from "../src/client/systems/effects-core";
+import { budgeted, MAX_FX_LIGHTS, MAX_FX_SHOCKS, PRIORITY, TIER, TimedLights, TimedShocks } from "../src/client/systems/effects-core";
+import type { ShockView } from "../src/render/frame";
 import { LightList } from "../src/client/frame-builder";
 import { MAX_LIGHTS, MAX_SHOCKS } from "../src/render/frame-uniforms";
 import { smokeExtent } from "../src/sim/smoke";
@@ -198,5 +199,34 @@ describe("smoke clouds are as big as smokeExtent() says", () => {
       const over = puffs.filter((p) => Math.hypot(p.dx - x, p.dy - y) < p.size * 0.6).length;
       expect(over).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe("no garbage per frame", () => {
+  test("what is redrawn every frame reuses its objects: smoke puffs, screen warps, damage arcs", () => {
+    const e = smokeExtent({ id: 3, x: 10, y: 10, age: 5, duration: 16.25, radius: 3.5 });
+    const out: ReturnType<typeof smokePuffs> = [];
+    const first = smokePuffs(3, 5, e, out)[0];
+    expect(smokePuffs(3, 5.1, e, out)[0]).toBe(first!);
+    const shocks = new TimedShocks();
+    shocks.ring(1, 1, 8, 0.5, 0.6);
+    shocks.haze(1, 1, 2, 1, 3);
+    const a: ShockView[] = [];
+    shocks.draw(a);
+    shocks.update(0.1);
+    const b: ShockView[] = [];
+    shocks.draw(b);
+    expect(b[0]).toBe(a[0]!);
+    expect(b[1]).toBe(a[1]!);
+    expect(b[0]!.radius).toBeGreaterThan(0.3);
+    // Damage arcs: the local player hit twice from one side, drawn on two frames.
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    h.emit("hit", { targetId: me.id, targetKind: "soldier", attackerId: 99, source: "carbine", damage: 20, armourDamage: 0, hpLeft: 80, x: me.x, y: me.y, z: 1.2, angle: 0, headshot: false });
+    const arc1 = h.build().post.arcs![0];
+    h.tick();
+    const arc2 = h.build().post.arcs![0];
+    expect(arc2).toBe(arc1!);
+    expect(arc2!.angle).toBeCloseTo(Math.PI, 6);
   });
 });

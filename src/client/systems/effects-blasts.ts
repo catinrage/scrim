@@ -20,7 +20,7 @@ import { smokeExtent, type SmokeExtent } from "../../sim/smoke";
 import type { SmokeCloud } from "../../sim/state";
 import { DECAL_KIND } from "../../render/decals";
 import type { DrawLists } from "../frame-builder";
-import { GLOW_KIND, LIT_KIND } from "../particles";
+import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { drawGrenade } from "./effects-grenades";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
@@ -58,16 +58,22 @@ export interface SmokePuff {
  * cloud's edge is where the sim says it is.
  */
 export function smokePuffs(id: number, age: number, e: SmokeExtent, out: SmokePuff[] = []): SmokePuff[] {
-  out.length = 0;
-  if (e.radius <= 0 || e.density <= 0) return out;
+  const n = e.radius > 0 && e.density > 0 ? SMOKE_PUFFS : 0;
   const R = e.radius;
-  for (let i = 0; i < SMOKE_PUFFS; i++) {
-    const h = (k: number) => hash2(id, i, k);
-    const a = h(0) * Math.PI * 2 + (h(4) - 0.5) * 0.16 * age;
-    const f = PUFF_REACH * Math.sqrt(h(1)) * (1 + 0.04 * Math.sin(age * 0.7 + h(5) * 6.28));
-    const size = (PUFF_SIZE[0] + (PUFF_SIZE[1] - PUFF_SIZE[0]) * h(3)) * R + 0.12 * Math.min(1, R);
-    out.push({ dx: Math.cos(a) * f * R, dy: Math.sin(a) * f * R, z: 0.3 + 1.7 * h(2), size, alpha: PUFF_ALPHA * e.density, shade: 0.88 + 0.24 * h(6) });
+  // Reuses the puffs already in `out` (drawn every frame: no garbage).
+  for (let i = 0; i < n; i++) {
+    const a = hash2(id, i, 0) * Math.PI * 2 + (hash2(id, i, 4) - 0.5) * 0.16 * age;
+    const f = PUFF_REACH * Math.sqrt(hash2(id, i, 1)) * (1 + 0.04 * Math.sin(age * 0.7 + hash2(id, i, 5) * 6.28));
+    const p = out[i] ?? { dx: 0, dy: 0, z: 0, size: 0, alpha: 0, shade: 0 };
+    p.dx = Math.cos(a) * f * R;
+    p.dy = Math.sin(a) * f * R;
+    p.z = 0.3 + 1.7 * hash2(id, i, 2);
+    p.size = (PUFF_SIZE[0] + (PUFF_SIZE[1] - PUFF_SIZE[0]) * hash2(id, i, 3)) * R + 0.12 * Math.min(1, R);
+    p.alpha = PUFF_ALPHA * e.density;
+    p.shade = 0.88 + 0.24 * hash2(id, i, 6);
+    out[i] = p;
   }
+  out.length = n;
   return out;
 }
 
@@ -213,18 +219,31 @@ export function onSmoke(fx: FxEnv, e: SimEventMap["smoke"]): void {
 
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const puffs: SmokePuff[] = [];
+/** The per-frame particle a smoke puff is handed over in (emit copies it). */
+const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.Smoke, seed: 0 };
 
 /** Every cloud this frame: its puffs (from smokeExtent) and the canister at its heart. */
 export function drawSmokes(fx: FxEnv, out: DrawLists): number {
   const { ctx } = fx;
   const map = ctx.sim.map;
   let drawn = 0;
+  const q = puff;
   for (const c of ctx.sim.state.smokes) {
     smokeExtent(c, extent);
     const ground = map.groundAt(c.x, c.y);
     drawGrenade(out, "smoke", c.x, c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
+    if (extent.radius <= 0 || extent.density <= 0) continue;
     for (const p of smokePuffs(c.id, c.age, extent, puffs)) {
-      ctx.lit.emit({ x: c.x + p.dx, y: c.y + p.dy, z: ground + p.z, size: p.size, color: scale(SMOKE_GREY, p.shade), alpha: p.alpha, kind: LIT_KIND.Smoke, seed: (c.id * 7 + drawn) % 97 / 97 });
+      q.x = c.x + p.dx;
+      q.y = c.y + p.dy;
+      q.z = ground + p.z;
+      q.size = p.size;
+      q.color[0] = SMOKE_GREY[0] * p.shade;
+      q.color[1] = SMOKE_GREY[1] * p.shade;
+      q.color[2] = SMOKE_GREY[2] * p.shade;
+      q.alpha = p.alpha;
+      q.seed = ((c.id * 7 + drawn) % 97) / 97;
+      ctx.lit.emit(q);
       drawn++;
     }
   }
