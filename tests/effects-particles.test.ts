@@ -140,16 +140,18 @@ describe("colliding particles (casings, chips, debris)", () => {
 describe("tracers and per-frame particles", () => {
   test("a tracer's head flies at its speed, stops at the end of the path, and the tail comes in", () => {
     const p = new Particles(8);
-    p.spawnTracer(0, 0, 1.2, 1, 0, 8, 80, 2.4, 0.05, [3, 2, 1]);
+    p.spawnTracer({ x0: 0, y0: 0, z0: 1.2, x1: 8, y1: 0, z1: 0.8, speed: 80, tail: 2.4, width: 0.05, color: [3, 2, 1] });
     p.update(0.05);
     let b = p.batch();
     expect(b.count).toBe(1);
     expect(b.data[0]).toBeCloseTo(4, 5); // head at 80 m/s × 0.05 s
+    expect(b.data[2]).toBeCloseTo(1.0, 5); // halfway down from the muzzle's height to the impact's
     expect(b.data[10]).toBeCloseTo(2.4, 5); // full tail behind it
     expect(b.data[11]! | 0).toBe(GLOW_KIND.Tracer);
     p.update(0.06);
     b = p.batch();
     expect(b.data[0]).toBeCloseTo(8, 5); // waits at the end
+    expect(b.data[2]).toBeCloseTo(0.8, 5);
     expect(b.data[10]!).toBeLessThan(2.4);
     p.update(0.03);
     expect(p.count).toBe(0);

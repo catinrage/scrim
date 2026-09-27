@@ -9,13 +9,22 @@
  * light, so it vanishes where the floor is already in a wall's shadow or
  * under a roof, and the shade it leaves is the sky's colour.
  *
- * uP[0]: base x, y, contact radius, local player (0/1: a faint ring)
- * uP[1]: capsule count (≤ 8), alpha, 0, 0
+ * A thin ring on the ground round the feet helps find a soldier at play
+ * zoom (PLAN §10): team-coloured, faint, painted rather than added and lit
+ * like the floor so it holds its hue on bright sand, glowing a little at
+ * night; it fades out in close-ups. The local player's is a little stronger
+ * and shows at every zoom.
+ *
+ * uP[0]: base x, y, contact radius, ring (0 none, 1 team, 2 local player)
+ * uP[1]: capsule count (≤ 8), alpha, team, 0
  * uExtra[2i] = (A.xyz, radius), uExtra[2i + 1] = (B.xyz, 0)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 
 export const SHADOW_FS = /* glsl */ `${SOLDIER_PRELUDE}
+const float RING_RADIUS = 0.46;
+const float RING_ALPHA = 0.6;
+const float RING_ALPHA_LOCAL = 0.8;
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.5, 0.2)); }
 
 void main() {
@@ -52,11 +61,23 @@ void main() {
   }
   float r = uP[0].z;
   float dc = length(P - base);
-  float contact = (1.0 - smoothstep(r * 0.25, r, dc)) * 0.42;
+  float contact = (1.0 - smoothstep(r * 0.2, r, dc)) * 0.5;
   float a = (1.0 - (1.0 - sunA * 0.94) * (1.0 - contact)) * uP[1].y;
-  // The local player's faint ring, so you find yourself in a crowd.
-  float ring = exp(-pow((dc - 0.5) / 0.008, 2.0)) * uP[0].w * uP[1].y;
-  vec3 glowCol = vec3(1.0, 0.85, 0.55) * ring * 0.07;
-  outColor = vec4(glowCol, a);
+  // The ring: about a pixel and a half wide whatever the zoom.
+  float kind = uP[0].w;
+  float px = pxSize();
+  float w = max(px * 0.85, 0.006);
+  float line = exp(-pow((dc - RING_RADIUS) / w, 2.0));
+  float night = darkness();
+  bool local = kind > 1.5;
+  // Painted on the floor and lit like it (so it holds its hue in any light), plus a little glow in the dark.
+  vec3 fp = vec3(P, 0.0);
+  vec3 up = vec3(0.0, 0.0, 1.0);
+  vec3 irr = uSunCol.rgb * max(L.z, 0.0) * sunShadow(fp, up) + ambientLight(fp, up);
+  vec3 paint = uP[1].z < 0.5 ? vec3(0.8, 0.03, 0.07) : vec3(0.04, 0.2, 0.95);
+  vec3 ringCol = paint * irr + paint * 0.06 * night;
+  float zoom = local ? 1.0 : smoothstep(0.007, 0.018, px);
+  float o = line * zoom * step(0.5, kind) * uP[1].y * (local ? RING_ALPHA_LOCAL : RING_ALPHA);
+  outColor = vec4(ringCol * o, o + a * (1.0 - o));
 }
 `;
