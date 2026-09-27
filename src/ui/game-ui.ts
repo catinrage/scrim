@@ -226,6 +226,7 @@ export class GameUi {
       enemies: blips.enemies,
       pings: ctx.settings.soundPings ? this.events.pings : [],
       smokes: ctx.sim.state.smokes,
+      fog: ctx.visibility.enabled,
     });
   }
 

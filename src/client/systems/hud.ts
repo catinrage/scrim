@@ -49,6 +49,8 @@ export function hudSystem(): ClientSystem {
         layer: () => ui?.layer ?? "none",
         /** Open a menu as its key would (pause, panel, back). */
         key: (k: "pause" | "panel" | "back") => ui?.key(k),
+        /** The radar's last line-of-sight cast: origin and reach per direction. */
+        radarSight: () => ui?.radar.lastSight ?? null,
         /** What the debug views drew last frame. */
         debug: () => ({ ...(ui?.debug.last ?? {}) }),
       });

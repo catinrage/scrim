@@ -41,6 +41,8 @@ export interface RadarFrame {
   enemies: readonly RadarBlip[];
   pings: readonly Ping[];
   smokes: readonly SmokeCloud[];
+  /** Fog of war is on: the lit area is the line of sight; off, the whole disc (the world hides nothing). */
+  fog: boolean;
 }
 
 export class Radar {
@@ -52,6 +54,9 @@ export class Radar {
   private readonly sight: Sight = { floor: 0, top: 0 };
   private readonly discs: SmokeDisc[] = [];
   private sinceSight = Infinity;
+  /** Where the last line of sight was cast from (the reaches are measured from there). */
+  private castX = 0;
+  private castY = 0;
   private size = 0;
   /** The window size and pixel ratio the canvas was fitted for (measuring every frame would force a style recalc). */
   private fitKey = "";
@@ -99,7 +104,7 @@ export class Radar {
     for (const b of f.enemies) this.drawBlip(g, b, scale, true);
     g.restore();
     this.drawBezel(g, half);
-    this.drawSelf(g, half, f.aim, f.team);
+    this.drawSelf(g, half, f.aim);
   }
 
   /** Compass ticks round the rim: every 15°, longer at the cardinal points. */
@@ -136,7 +141,14 @@ export class Radar {
     this.canvas.height = want;
   }
 
+  /** The last cast, for scenarios: origin and reach per direction (i / SIGHT_RAYS of a turn from east). */
+  get lastSight(): { x: number; y: number; reach: number[] } {
+    return { x: this.castX, y: this.castY, reach: [...this.reach] };
+  }
+
   private castSight(f: RadarFrame): void {
+    this.castX = f.x;
+    this.castY = f.y;
     this.discs.length = 0;
     for (const c of f.smokes) {
       const e = smokeExtent(c);
@@ -154,17 +166,21 @@ export class Radar {
     grad.addColorStop(0, "rgba(255, 190, 110, 0.42)");
     grad.addColorStop(0.6, "rgba(255, 170, 80, 0.2)");
     grad.addColorStop(1, "rgba(255, 160, 70, 0.08)");
+    g.fillStyle = grad;
+    if (!f.fog) {
+      g.fillRect(f.x - RADAR_RANGE, f.y - RADAR_RANGE, RADAR_RANGE * 2, RADAR_RANGE * 2);
+      return;
+    }
     g.beginPath();
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
       const r = this.reach[i]!;
-      const x = f.x + Math.cos(a) * r;
-      const y = f.y + Math.sin(a) * r;
+      const x = this.castX + Math.cos(a) * r;
+      const y = this.castY + Math.sin(a) * r;
       if (i === 0) g.moveTo(x, y);
       else g.lineTo(x, y);
     }
     g.closePath();
-    g.fillStyle = grad;
     g.fill();
     g.lineWidth = 1 / scale;
     g.strokeStyle = "rgba(255, 196, 120, 0.35)";
@@ -216,7 +232,7 @@ export class Radar {
     g.stroke();
   }
 
-  private drawSelf(g: CanvasRenderingContext2D, half: number, aim: number, team: Team): void {
+  private drawSelf(g: CanvasRenderingContext2D, half: number, aim: number): void {
     const k = this.size / 168;
     g.save();
     g.translate(half, half);
@@ -232,7 +248,6 @@ export class Radar {
     g.shadowBlur = 8 * k;
     g.fill();
     g.restore();
-    void team;
   }
 }
 

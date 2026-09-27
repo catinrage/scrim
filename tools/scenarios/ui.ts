@@ -311,6 +311,15 @@ export const UI_SCENARIOS: Scenarios = {
     await stage(page);
     await run(page, `__echo.setAim(12, 17.5)`);
     await step(page, 0.2);
+    // The radar's lit area is the fog of war's line of sight: just inside each ray's reach is seen, just past it is not.
+    const agree = await get<{ n: number; bad: number; same: boolean }>(
+      page,
+      `(() => { const r = __echo.ext.ui.radarSight(); const v = __echo.game.visibility; let n = 0, bad = 0; const N = r.reach.length;
+        for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, d = r.reach[i], c = Math.cos(a), s = Math.sin(a); if (d > 30 || d < 0.6) continue; n++;
+          if (!v.canSee(r.x + c * (d - 0.3), r.y + s * (d - 0.3)) || v.canSee(r.x + c * (d + 0.3), r.y + s * (d + 0.3))) bad++; }
+        return { n, bad, same: Math.hypot(r.x - v.eyeX, r.y - v.eyeY) < 1e-6 }; })()`,
+    );
+    check(agree.same && agree.n > 60 && agree.bad <= agree.n * 0.05, `the radar's sight edge is the fog of war's (${agree.n - agree.bad} of ${agree.n} rays agree)`);
     // Somewhere the player hears but cannot see (behind the spawn's north wall).
     const spot = await get<{ x: number; y: number } | null>(
       page,
@@ -338,5 +347,9 @@ export const UI_SCENARIOS: Scenarios = {
     await run(page, `__echo.game.settings.soundPings = false`);
     await emit("explode", `grenadeId: 997, ownerId: 999, z: 0.1, radius: 4.5`);
     check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "switched off: no pings");
+    // Fog of war off: the world hides nothing, so the radar lights its whole disc.
+    await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = false; g.applySettings(); })()`);
+    await step(page, 0.1);
+    await clip(page, "radar-no-fog", 0, 0, 240, 240);
   },
 };
