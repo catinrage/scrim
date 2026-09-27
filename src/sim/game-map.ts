@@ -3,6 +3,7 @@
  * hitscan, grenades and sound. Outside the map counts as a tall wall.
  */
 import type { BlockQuery, CircleObstacle } from "./collision";
+import { propPosts, type Post } from "./grenade-posts";
 import type { WalkGrid } from "./pathfinding";
 import {
   FLOOR_SURFACE,
@@ -27,6 +28,8 @@ export class GameMap implements BlockQuery, WalkGrid {
   readonly h: number;
   /** Circles that block movement (props such as barrels, palms and the well). */
   readonly obstacles: readonly CircleObstacle[];
+  /** The same props as upright cylinders, for grenades (sim/grenade-posts.ts). */
+  readonly posts: readonly Post[];
 
   constructor(readonly data: MapData) {
     this.w = data.w;
@@ -34,6 +37,7 @@ export class GameMap implements BlockQuery, WalkGrid {
     this.obstacles = data.props
       .filter((p) => PROP_INFO[p.kind].block > 0)
       .map((p) => ({ x: p.x, y: p.y, r: PROP_INFO[p.kind].block * p.scale }));
+    this.posts = propPosts(data);
   }
 
   inBounds(tx: number, ty: number): boolean {

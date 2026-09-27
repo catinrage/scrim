@@ -84,6 +84,30 @@ describe("engaging", () => {
     expect(reactions.size).toBeGreaterThan(1);
   });
 
+  test("an enemy seen again soon after it hid is still shot no sooner than 250 ms after it reappears", () => {
+    const quickest: number[] = [];
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = botSim(ARENA, {}, seed);
+      const b = bot(sim, 5.5, 6.5, { aim: 0 });
+      const e = addAt(sim, 10.5, 6.5, { team: 0, aim: Math.PI });
+      run(sim, 1.5);
+      expect(brain(b).mode).toBe("engage");
+      // The enemy slips behind the block of walls, then steps back out half a second later.
+      e.x = 20.5;
+      run(sim, 0.5);
+      expect(brain(b).mode).toBe("search");
+      e.x = 10.5;
+      const log = run(sim, 1);
+      const seen = sim.state.tick - ticks(1) + 1;
+      const first = shotsBy(log, b.id)[0]!;
+      expect(first).toBeDefined();
+      quickest.push((first.at - seen) * TICK_DT);
+    }
+    for (const t of quickest) expect(t).toBeGreaterThanOrEqual(BOT.react[0] - 1e-9);
+    // A quick re-sight still draws from the quick end of the range.
+    expect(Math.max(...quickest)).toBeLessThan(BOT.react[1]);
+  });
+
   test("turns toward a target at a limited rate", () => {
     const sim = botSim();
     const b = bot(sim, 10.5, 2.5, { aim: Math.PI });
