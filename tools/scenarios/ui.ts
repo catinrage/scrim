@@ -69,6 +69,19 @@ export const UI_SCENARIOS: Scenarios = {
     await step(page, 0.6);
     check((await text(page, ".chip.is-selected .chip-label")) === "Flash", "4 again: the flashbang");
     await shot(page, snap, "grenade");
+
+    // A gun on the floor: G tosses the Carbine, walking up to it the hint offers it, E takes it.
+    await press(page, "Digit1");
+    await step(page, 0.8);
+    await press(page, "KeyG");
+    await step(page, 1.2);
+    check(!(await text(page, '[data-ui="hint"]')).includes("Pick up"), "G tosses the Carbine out of reach: no pickup hint");
+    await run(page, `(() => { const d = __echo.game.sim.state.drops.find((x) => !x.fromRack); __echo.teleport(d.x - 0.8, d.y); })()`);
+    await step(page, 0.2);
+    check((await text(page, '[data-ui="hint"]')).includes("Pick up Carbine"), `a gun within reach: ${await text(page, '[data-ui="hint"]')}`);
+    await press(page, "KeyE");
+    await step(page, 0.8);
+    check((await text(page, '[data-ui="weapon"]')) === "Carbine" && !(await text(page, '[data-ui="hint"]')).includes("Pick up"), "E picks it up and the hint goes");
   },
 
   /** Esc pauses (the sim stops), Settings opens and a change sticks, Esc backs out and resumes. */

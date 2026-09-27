@@ -10,6 +10,7 @@ import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
 import type { ClientContext, FrameInfo } from "../client/system";
 import { PICKUP_RADIUS } from "../sim/drops";
+import { tilesClear } from "../sim/los";
 import { smokeExtent } from "../sim/smoke";
 import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
@@ -31,6 +32,8 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
+/** A loose gun higher than this is still in the air for E (sim/drops.ts PICKUP_MAX_Z, not exported). */
+const PICKUP_REACH_Z = 0.5;
 /** Keep projected points this far outside the screen (px) before dropping them. */
 const SCREEN_MARGIN = 60;
 
@@ -270,14 +273,14 @@ export class GameUi {
     return proj.toScreen(frame.aim.x, frame.aim.y, AIM_HEIGHT);
   }
 
-  /** "[E] Pick up Longshot" when a weapon lies within reach. */
+  /** "[E] Pick up Longshot" when E would take a weapon: the sim's reach rule (sim/drops.ts `reachable`). */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
     let best = PICKUP_RADIUS;
     let name = "";
     for (const d of ctx.sim.state.drops) {
-      if (!d.fromRack && d.z > 0.05) continue;
+      if (!d.fromRack && d.z > PICKUP_REACH_Z) continue;
       const dist = Math.hypot(d.x - me.x, d.y - me.y);
-      if (dist <= best) {
+      if (dist <= best && tilesClear(ctx.sim.map, me.x, me.y, d.x, d.y)) {
         best = dist;
         name = WEAPONS[d.item.id].name;
       }
