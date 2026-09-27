@@ -9,7 +9,7 @@ import { v3, type V3 } from "./vec";
 
 export const BODY = {
   /** Pelvis centre standing still, and how low it sinks at a full run. */
-  pelvisHeight: 0.93,
+  pelvisHeight: 0.985,
   runCrouch: 0.06,
   /** Hip joints either side of the pelvis centre. */
   hipHalfWidth: 0.095,
@@ -18,13 +18,13 @@ export const BODY = {
   /** Ankle above the floor with the boot flat. */
   ankleHeight: 0.085,
   /** Chest centre above the pelvis, shoulder height and half-width. */
-  chestRise: 0.3,
-  shoulderHeight: 1.43,
+  chestRise: 0.29,
+  shoulderHeight: 1.46,
   shoulderHalfWidth: 0.19,
   upperArm: 0.3,
   forearm: 0.3,
   /** Head centre above the floor. */
-  headHeight: 1.64,
+  headHeight: 1.67,
   /** Feet at rest, in the hip frame (forward, right): square, and a rifleman's bladed stance. */
   feetSquare: [
     [0.01, -0.12],
@@ -66,9 +66,10 @@ export const MAG_STATE = {
 
 /** Every joint the renderer needs, in world coordinates (z up). */
 export interface RigPose {
-  /** Where the soldier stands (interpolated sim position). */
+  /** Where the soldier stands (interpolated sim position) and where it aims (rad). */
   x: number;
   y: number;
+  aim: number;
   pelvis: V3;
   hipYaw: number;
   chest: V3;
@@ -109,6 +110,7 @@ export function restPose(x: number, y: number, yaw: number): RigPose {
   return {
     x,
     y,
+    aim: yaw,
     pelvis: at(0, 0, BODY.pelvisHeight),
     hipYaw: yaw,
     chest: at(0, 0, BODY.pelvisHeight + BODY.chestRise),

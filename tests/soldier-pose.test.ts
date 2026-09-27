@@ -154,12 +154,12 @@ describe("keyframed actions", () => {
 describe("anchors", () => {
   test("without a pose: the muzzle is out along the aim at gun height, the port to the right", () => {
     const s = createSoldier(1, { name: "a", team: 0, x: 10, y: 10, aim: Math.PI / 2 });
-    const m = muzzleAnchor(s, null);
+    const m = muzzleAnchor(s, "carbine", s.aim, null);
     expect(m.y).toBeGreaterThan(10.7);
     expect(Math.abs(m.x - 10)).toBeLessThan(0.2);
     expect(m.z).toBeGreaterThan(1.2);
     expect(m.dirY).toBeCloseTo(1, 6);
-    const e = ejectAnchor(s, null);
+    const e = ejectAnchor(s, "carbine", s.aim, null);
     // Facing +y (down the screen), the right hand side is -x.
     expect(e.dirX).toBeLessThan(-0.5);
     expect(e.z).toBeGreaterThan(1.2);
@@ -170,7 +170,9 @@ describe("anchors", () => {
     const rig = new SoldierRig(1, 5, 5, 0);
     const { poses } = drive(rig, { x: 5, y: 5, t: 0 }, 0, 0, 0.2, 0.5);
     const p = poses.at(-1)!;
-    const m = muzzleAnchor(s, p);
+    const m = muzzleAnchor(s, "carbine", 0.2, p);
+    // A weapon the pose does not hold falls back to the ready hold.
+    expect(muzzleAnchor(s, "sidearm", 0.2, p).x).toBeLessThan(m.x - 0.1);
     const tip = weaponPoint(p.weapon.origin, p.weapon.yaw, p.weapon.pitch, { x: WEAPON_GEOMETRY.carbine.muzzle, y: 0, z: WEAPON_GEOMETRY.carbine.bore });
     expect(dist3(m, tip)).toBeLessThan(1e-9);
     expect(Math.hypot(m.x - 5, m.y - 5)).toBeGreaterThan(0.7);

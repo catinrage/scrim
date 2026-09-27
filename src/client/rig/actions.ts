@@ -142,7 +142,7 @@ function cockLayer(lob: boolean, t: number): ActionLayer & { twist: number } {
       [PIN_TIME + 0.2, cocked],
     ]),
     left: keyHand(t, [
-      [0, onBody(0.2, -0.1, 1.2)],
+      [0, onBody(0.15, -0.12, 1.16)],
       [PIN_TIME * 0.6, onGun(0, -0.03, 0.05)],
       [PIN_TIME, onBody(0.18, -0.3, 1.15)],
       [PIN_TIME + 0.2, forwardArm],
@@ -180,7 +180,7 @@ function throwLayer(lob: boolean, t: number): { right: ActionLayer["right"]; lef
   const left: HandKeys = [
     [0, lob ? onBody(0.4, -0.14, 1.15) : onBody(0.46, -0.12, 1.46)],
     [THROW_TIME, onBody(0.05, -0.3, 1.02)],
-    [REDRAW_END, onBody(0.2, -0.1, 1.2)],
+    [REDRAW_END, onBody(0.15, -0.12, 1.16)],
   ];
   const twist = keyNum(t, [
     [0, lob ? 0.35 : 0.65],
