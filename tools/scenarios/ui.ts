@@ -21,6 +21,29 @@ export const UI_SCENARIOS: Scenarios = {
     check(await shown(page, ".radar"), "the radar is up");
     check(!(await shown(page, ".crosshair.is-hidden")), "the crosshair shows");
     await shot(page, snap, "spawn");
+
+    // Ammo hints: counted ammo, a nearly empty magazine, then a reload.
+    await run(page, `(() => { const g = __echo.game; g.settings.infiniteAmmo = false; g.applySettings(); g.sim.soldier(g.localId).slots[0].mag = 3; })()`);
+    await step(page, 1 / 30);
+    check((await text(page, '[data-ui="hint"]')).includes("Low ammo"), "a low magazine hints at R");
+    check((await get<string>(page, `document.querySelector('[data-ui="ammo"]').dataset.state`)) === "low", "the magazine turns amber");
+    await press(page, "KeyR");
+    await step(page, 0.8);
+    check(await get<boolean>(page, `document.querySelector('[data-ui="reload"]').classList.contains("is-on")`), "the reload bar runs");
+    check((await text(page, '[data-ui="hint"]')) === "Reloading", "the hint says Reloading");
+    await shot(page, snap, "reloading");
+    await step(page, 2);
+    check((await text(page, '[data-ui="mag"]')) === "30" && (await text(page, '[data-ui="reserve"]')) === "63", "reloaded: 30 │ 63 from the reserve");
+
+    // Grenades: 4 raises one (its chip lights, the hint gives the throw keys), 4 again the next kind.
+    await press(page, "Digit4");
+    await step(page, 0.6);
+    check((await text(page, ".chip.is-selected .chip-label")) === "HE", "4 raises the HE (chip lit)");
+    check((await text(page, '[data-ui="hint"]')).includes("to throw"), "the hint gives the throw keys");
+    await press(page, "Digit4");
+    await step(page, 0.6);
+    check((await text(page, ".chip.is-selected .chip-label")) === "Flash", "4 again: the flashbang");
+    await shot(page, snap, "grenade");
   },
 
   /** Esc pauses (the sim stops), Settings opens and a change sticks, Esc backs out and resumes. */

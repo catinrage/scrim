@@ -82,7 +82,9 @@ Each logs `[ui] ok: …` per check and fails the run otherwise. Entry animations
 (in `?manual` the page draws no frames of its own between debugSteps, so a CSS animation that starts then never gets
 its start time; live play is unaffected).
 
-- `ui-hud`: the HUD at spawn (magazine, health, weapon, a name tag, radar, crosshair).
+- `ui-hud`: the HUD at spawn (magazine, health, weapon, a name tag, radar, crosshair); counted ammo and a low
+  magazine (amber, "Low ammo"), R (reload bar, "Reloading", 30 │ 63 after), 4 and 4 again (the HE, then the
+  flashbang chip lit, the throw keys).
 - `ui-fight`: gunning Viper down — hits, damage numbers, the hit marker, the kill marker, the kill feed (plus close-ups).
 - `ui-respawn`: Viper kills the player; the prompt names him, counts down, Space respawns at once.
 - `ui-pause`: Esc pauses (the sim tick stops), Settings changes the master volume and damage numbers and stores them,
