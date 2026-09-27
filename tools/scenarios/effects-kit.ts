@@ -72,7 +72,7 @@ export async function arm(page: Page, weapon: string): Promise<void> {
   await run(
     page,
     `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); const slot = ${js(weapon)} === "sidearm" ? 1 : 0;
-      s.slots[slot] = { id: ${js(weapon)}, mag: 40, reserve: 90 }; s.activeSlot = slot; s.drawTimer = 0; s.reloadStage = "idle"; s.reloadTimer = 0; s.fireCooldown = 0; })()`,
+      s.slots[slot] = { id: ${js(weapon)}, mag: 20, reserve: 90 }; s.activeSlot = slot; s.drawTimer = 0; s.reloadStage = "idle"; s.reloadTimer = 0; s.fireCooldown = 0; })()`,
   );
 }
 

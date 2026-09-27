@@ -34,7 +34,7 @@ export const CHIPS: Readonly<Record<Surface, RGB>> = {
 export const SPARKS: Readonly<Record<Surface, number>> = { sand: 0, earth: 0, stone: 6, wood: 1, metal: 14, cloth: 0, flesh: 0 };
 
 /** Chips per wall hit by surface. */
-export const CHIP_COUNT: Readonly<Record<Surface, number>> = { sand: 0, earth: 2, stone: 4, wood: 5, metal: 0, cloth: 3, flesh: 0 };
+export const CHIP_COUNT: Readonly<Record<Surface, number>> = { sand: 0, earth: 2, stone: 4, wood: 5, metal: 0, cloth: 7, flesh: 0 };
 
 /** How casings, mags and chips bounce and slide on a floor: vertical restitution, slide friction (1/s). */
 export const FLOOR_BOUNCE: Readonly<Record<Surface, { restitution: number; slide: number }>> = {
@@ -48,11 +48,11 @@ export const FLOOR_BOUNCE: Readonly<Record<Surface, { restitution: number; slide
 };
 
 /** Footprint strength by surface (0 = none) and the colour it presses in (premultiplied by the queue's alpha). */
-export const PRINT_STRENGTH: Readonly<Record<Surface, number>> = { sand: 0.42, earth: 0.3, stone: 0.1, wood: 0, metal: 0, cloth: 0, flesh: 0 };
-export const PRINT_COLOR: RGB = [0.16, 0.12, 0.08];
+export const PRINT_STRENGTH: Readonly<Record<Surface, number>> = { sand: 0.62, earth: 0.45, stone: 0.14, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+export const PRINT_COLOR: RGB = [0.1, 0.075, 0.05];
 
 export const SPARK: RGB = [5.5, 3.2, 1.3];
-export const BLOOD: RGB = [0.32, 0.015, 0.015];
+export const BLOOD: RGB = [0.46, 0.025, 0.02];
 export const BLOOD_DECAL: RGB = [0.26, 0.012, 0.012];
 export const BLOOD_POOL: RGB = [0.2, 0.008, 0.008];
 export const STRAW: RGB = [0.86, 0.73, 0.42];
@@ -94,7 +94,7 @@ export const GUN_LOOK: Readonly<Partial<Record<WeaponId, GunLook>>> = {
 };
 
 /** The flash light's colour (× power). */
-export const FLASH_LIGHT: RGB = [5.2, 3.3, 1.55];
+export const FLASH_LIGHT: RGB = [2.7, 1.65, 0.72];
 export const FLASH_SPRITE: RGB = [3.4, 1.9, 0.62];
 
 /** Tracers: a bright round and an ordinary one (HDR). */

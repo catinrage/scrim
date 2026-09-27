@@ -77,7 +77,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await hold(page, 0.6);
     await snap("scattergun-shell");
     await arm(page, "longshot");
-    await run(page, "__echo.setAim(44, 12.5)");
+    await run(page, "__echo.setAim(36, 12.5)");
     await hold(page, 0.3);
     await pin(page, 31, 13, 11);
     await fireShots(page, 1);
@@ -113,7 +113,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await pin(page, 42.5, 41.5, 6);
     await fireShots(page, 3);
     await hold(page, 3 / 64);
-    await snap("metal-sparks");
+    await snap("sandbag-spurts");
     // A crate in the courtyard: splinters; then the sand in front of it.
     await unpin(page);
     await run(page, "__echo.teleport(10.5, 12.5)");

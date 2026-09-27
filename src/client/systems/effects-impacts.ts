@@ -105,7 +105,7 @@ function chips(fx: FxEnv, x: number, y: number, z: number, nx: number, ny: numbe
       vy: Math.sin(a) * v,
       vz: rng.range(0.2, 2.2),
       life: soft ? rng.range(0.6, 1.2) : rng.range(3, 7),
-      size: soft ? rng.range(0.008, 0.014) : rng.range(0.012, 0.024),
+      size: soft ? rng.range(0.012, 0.02) : rng.range(0.014, 0.026),
       color: scale(CHIPS[surf], rng.range(0.85, 1.1)),
       gravity: 9.8,
       kind: soft ? LIT_KIND.Chunk : LIT_KIND.Slab,
@@ -187,7 +187,7 @@ function straw(fx: FxEnv, x: number, y: number, z: number, angle: number, n: num
   for (let i = 0; i < count; i++) {
     const a = angle + rng.range(-1.1, 1.1);
     const v = rng.range(0.8, 3);
-    ctx.lit.spawn({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.3, 2.2), life: rng.range(2.5, 5), size: rng.range(0.008, 0.013), color: scale(STRAW, rng.range(0.8, 1.1)), gravity: 7, drag: 1.2, kind: LIT_KIND.Slab, stretch: rng.range(2.5, 4.5), walls: true, restitution: 0.15, slide: 12, angle: rng.range(0, Math.PI * 2), spin: rng.range(-12, 12), fadeIn: 1e-4, fadeOut: 0.8 });
+    ctx.lit.spawn({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.3, 2.2), life: rng.range(2.5, 5), size: rng.range(0.014, 0.022), color: scale(STRAW, rng.range(0.8, 1.1)), gravity: 7, drag: 1.2, kind: LIT_KIND.Slab, stretch: rng.range(2.5, 4.5), walls: true, restitution: 0.15, slide: 12, angle: rng.range(0, Math.PI * 2), spin: rng.range(-12, 12), fadeIn: 1e-4, fadeOut: 0.8 });
   }
   const puffs = fx.budget(ctx.lit, 2, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
