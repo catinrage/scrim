@@ -55,7 +55,9 @@ export class GameUi {
     private readonly ctx: ClientContext,
     private readonly events: UiEvents,
   ) {
-    if (!new URLSearchParams(location.search).has("manual")) loadPrefs(this.store, ctx.settings);
+    // The shot harness (?manual) gets the defaults and a game that never pauses by itself.
+    const manual = new URLSearchParams(location.search).has("manual");
+    if (!manual) loadPrefs(this.store, ctx.settings);
     root.replaceChildren();
     root.classList.add("is-live");
     const mapName = ctx.sim.map.data.def.name;
@@ -80,6 +82,7 @@ export class GameUi {
       changed: () => this.settingsChanged(),
     });
     window.addEventListener("keydown", this.onKey);
+    if (!manual) window.addEventListener("blur", this.onBlur);
   }
 
   /** True while a menu or panel is up (the OS cursor shows, the crosshair hides). */
@@ -160,6 +163,7 @@ export class GameUi {
 
   dispose(): void {
     window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("blur", this.onBlur);
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
     this.root.classList.remove("is-live", "has-panel");
@@ -285,6 +289,11 @@ export class GameUi {
     if (this.layer === "panel") return this.panel.root;
     return null;
   }
+
+  /** Leaving the window (alt-tab) pauses, so nobody is shot while away. */
+  private onBlur = (): void => {
+    if (this.layer === "none") this.setLayer("pause");
+  };
 
   /** Keyboard in menus: ↑ ↓ / W S move through the items, Space presses the focused one (Input blocks its default). */
   private onKey = (e: KeyboardEvent): void => {
