@@ -8,11 +8,13 @@
  */
 import { FUSE, predictArc, throwLaunch } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
-import type { Grenade } from "../../sim/state";
+import type { RGB } from "../../core/math";
+import type { GameMap } from "../../sim/game-map";
+import type { Grenade, Soldier } from "../../sim/state";
 import type { GrenadeKind } from "../../sim/types";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
-import { GLOW_KIND, LIT_KIND } from "../particles";
+import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import type { FrameInfo } from "../system";
 import { TIER, type FxEnv } from "./effects-core";
 import { ARC_COLOR, DUST, SPARK, scale } from "./effects-palette";
@@ -30,12 +32,56 @@ const ORDER_GRENADE = 7;
 const ARC_EVERY = 3;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+/** Entity parameters, filled per draw (EntityList.add copies them). */
+const P0 = [0, 0, 0, 0];
+const P1 = [0, 0, 0, 0];
+/** A trail spark's colour by kind (a faint share of the arc's). */
+const TRAIL: Readonly<Record<GrenadeKind, RGB>> = { he: scale(ARC_COLOR.he, 0.22), flash: scale(ARC_COLOR.flash, 0.22), smoke: scale(ARC_COLOR.smoke, 0.22) };
+/** The per-frame particle arc dots are handed over in (emit copies it). */
+const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
+
+/** The last predicted throw and what it was predicted from: while nothing changes it is not run again. */
+const last = { map: null as GameMap | null, x: NaN, y: NaN, vx: NaN, vy: NaN, aim: NaN, lob: false, kind: "he" as GrenadeKind, arc: null as ReturnType<typeof predictArc> | null };
+
+function predicted(map: GameMap, s: Soldier, aim: number, lob: boolean): ReturnType<typeof predictArc> {
+  const c = last;
+  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.vx === s.vx && c.vy === s.vy && c.aim === aim && c.lob === lob && c.kind === s.grenadeKind) return c.arc;
+  c.map = map;
+  c.x = s.x;
+  c.y = s.y;
+  c.vx = s.vx;
+  c.vy = s.vy;
+  c.aim = aim;
+  c.lob = lob;
+  c.kind = s.grenadeKind;
+  c.arc = predictArc(map, throwLaunch({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim }, lob), FUSE[s.grenadeKind]);
+  return c.arc;
+}
+
+function emitDot(fx: FxEnv, x: number, y: number, z: number, size: number, color: RGB, alpha: number, kind: number): void {
+  dot.x = x;
+  dot.y = y;
+  dot.z = z;
+  dot.size = size;
+  dot.color = color;
+  dot.alpha = alpha;
+  dot.kind = kind;
+  fx.ctx.glow.emit(dot);
+}
 
 /** One grenade (or a canister) and its shadow. `roll` turns it round its axis; `tumble` end over end. */
 export function drawGrenade(out: DrawLists, kind: GrenadeKind, x: number, y: number, z: number, heading: number, roll: number, fore: number, ground: number): void {
   const look = GRENADE_LOOK[kind];
   const half = Math.max(look.half, look.radius) + 0.05;
-  out.entities.add("grenade", x, y, z + look.radius, heading, half, half, ORDER_GRENADE, [look.id, roll, fore, 0], [look.half, look.radius, 0, 0]);
+  P0[0] = look.id;
+  P0[1] = roll;
+  P0[2] = fore;
+  P0[3] = 0;
+  P1[0] = look.half;
+  P1[1] = look.radius;
+  P1[2] = 0;
+  P1[3] = 0;
+  out.entities.add("grenade", x, y, z + look.radius, heading, half, half, ORDER_GRENADE, P0, P1);
   // The shadow on the ground under it, pushed along the sun by its height; softer and fainter the higher it flies.
   const sun = out.sky.sunDir;
   const h = Math.max(0, z - ground);
@@ -43,7 +89,12 @@ export function drawGrenade(out: DrawLists, kind: GrenadeKind, x: number, y: num
   const sx = x - sun[0] * k;
   const sy = y - sun[1] * k;
   const dark = 0.55 / (1 + h * 1.5);
-  out.entities.add("grenade", sx, sy, ground + 0.005, heading, half * 1.4, half * 1.4, ORDER_SHADOW, [look.id, 0, fore, 1], [look.half * (1 + h * 0.3), look.radius * (1 + h * 0.4), dark, 0]);
+  P0[1] = 0;
+  P0[3] = 1;
+  P1[0] = look.half * (1 + h * 0.3);
+  P1[1] = look.radius * (1 + h * 0.4);
+  P1[2] = dark;
+  out.entities.add("grenade", sx, sy, ground + 0.005, heading, half * 1.4, half * 1.4, ORDER_SHADOW, P0, P1);
 }
 
 /** Every live grenade, interpolated, unless it is an enemy's the eye cannot see. */
@@ -76,8 +127,7 @@ export function grenadeTrails(fx: FxEnv): void {
   for (const g of ctx.sim.state.grenades) {
     if (g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
-    const c = ARC_COLOR[g.kind];
-    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.kind].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: scale(c, 0.22), kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
+    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.kind].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: TRAIL[g.kind], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
 }
 
@@ -92,7 +142,7 @@ export function drawArc(fx: FxEnv, frame: FrameInfo): number {
   const kind = s.grenadeKind;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
   const lob = s.grenadeHold === 2;
-  const arc = predictArc(ctx.sim.map, throwLaunch({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim }, lob), FUSE[kind]);
+  const arc = predicted(ctx.sim.map, s, aim, lob);
   const pinned = s.grenadeHold > 0;
   const color = ARC_COLOR[kind];
   const strength = pinned ? 1 : 0.4;
@@ -101,13 +151,13 @@ export function drawArc(fx: FxEnv, frame: FrameInfo): number {
   for (let i = ARC_EVERY; i < n; i += ARC_EVERY) {
     const p = arc.points[i]!;
     const t = i / n;
-    ctx.glow.emit({ x: p.x, y: p.y, z: p.z + 0.06, size: 0.05, color, alpha: strength * (0.9 - t * 0.45), kind: GLOW_KIND.Glow });
+    emitDot(fx, p.x, p.y, p.z + 0.06, 0.05, color, strength * (0.9 - t * 0.45), GLOW_KIND.Glow);
     dots++;
   }
-  for (const b of arc.bounces) ctx.glow.emit({ x: b.x, y: b.y, z: b.z + 0.03, size: 0.14, color, alpha: strength * 0.8, kind: GLOW_KIND.Ring });
+  for (const b of arc.bounces) emitDot(fx, b.x, b.y, b.z + 0.03, 0.14, color, strength * 0.8, GLOW_KIND.Ring);
   const e = arc.end;
-  ctx.glow.emit({ x: e.x, y: e.y, z: e.z + 0.02, size: kind === "he" ? 0.45 : 0.3, color, alpha: strength * 0.9, kind: GLOW_KIND.Ring });
-  ctx.glow.emit({ x: e.x, y: e.y, z: e.z + 0.04, size: 0.09, color, alpha: strength, kind: GLOW_KIND.Glow });
+  emitDot(fx, e.x, e.y, e.z + 0.02, kind === "he" ? 0.45 : 0.3, color, strength * 0.9, GLOW_KIND.Ring);
+  emitDot(fx, e.x, e.y, e.z + 0.04, 0.09, color, strength, GLOW_KIND.Glow);
   return dots;
 }
 

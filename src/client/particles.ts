@@ -16,9 +16,11 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * muzzle flash's star drawn emissive over the scene (it keeps its colour on
  * sunlit sand, where an additive glow washes out); Tracer: a tracer's
  * emissive core, a segment like the glow tracer (spawnTracer), drawn over the
- * scene so it reads by day.
+ * scene so it reads by day; Fire: a boiling ball of flame drawn over the scene
+ * (emissive), cooling from white-hot to a sooty red as it fades (its colour's
+ * red channel is its brightness).
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

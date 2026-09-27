@@ -15,7 +15,8 @@
  *      rounded box: a dropped magazine, a block of debris) · 9 flare (the muzzle
  *      flash's star, emissive, covering what is under it so it holds its colour
  *      against sunlit sand) · 10 tracer core (the emissive streak of a tracer,
- *      placed like the glow tracer; the glow one adds its halo)
+ *      placed like the glow tracer; the glow one adds its halo) · 11 fire (a
+ *      boiling ball of flame, emissive, cooling as it fades)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -198,7 +199,8 @@ void main() {
     float n = vnoise(q + vec2(0.0, -TIME * 2.0)) * 0.65 + vnoise(q * 2.3 + TIME) * 0.35;
     float body = 1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 0.7);
     a = body * (0.55 + n * 0.6);
-    col = mix(col, vec3(max(col.r, 1.0)) * vec3(1.0, 0.92, 0.75), pow(body, 3.0) * 0.55);
+    // Hotter inside, at the lick's own brightness (a fixed white here turned a few licks into a white cloud).
+    col = mix(col, vec3(max(col.r, col.g)) * vec3(1.0, 0.7, 0.35), pow(body, 3.0) * 0.5);
     outColor = vec4(col * a * vColor.a, 0.0);
     return;
   } else {
@@ -307,6 +309,25 @@ void main() {
     float I = vColor.r;
     col = mix(I * vec3(0.9, 0.16, 0.03), I * vec3(1.0, 0.42, 0.08), smoothstep(0.15, 0.55, heat));
     col = mix(col, I * vec3(1.05, 0.88, 0.55), smoothstep(0.6, 0.95, heat));
+    if (a < 0.003) discard;
+    outColor = vec4(col * a, a);
+    return;
+  } else if (vKind == 11) {
+    // Fire: a ball of flame over the scene (emissive: it covers what is under it, so it holds its colour
+    // by day), boiling with noise; it cools as it fades (vColor.a): white-hot, yellow, orange, then a
+    // sooty red rim. vColor.r is its brightness.
+    float turn = vSeed * 6.2832 + TIME * (vSeed - 0.5) * 1.2;
+    vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vLocal;
+    float n = vnoise(q * 2.4 + vSeed * 23.0 + vec2(0.0, TIME * 1.7)) * 0.6 + vnoise(q * 5.3 + vSeed * 7.0 - TIME * 1.1) * 0.4;
+    float edge = r + (n - 0.5) * 0.55;
+    float body = 1.0 - smoothstep(0.45, 0.9, edge);
+    float heat = vColor.a * (1.0 - smoothstep(0.0, 0.85, edge)) * (0.6 + 0.5 * n);
+    float I = vColor.r;
+    // HDR ratios chosen through the tone curve (green saturates early): sooty red, orange, yellow, white.
+    col = mix(I * vec3(0.28, 0.035, 0.01), I * vec3(0.9, 0.12, 0.02), smoothstep(0.06, 0.3, heat));
+    col = mix(col, I * vec3(1.0, 0.3, 0.06), smoothstep(0.3, 0.6, heat));
+    col = mix(col, I * vec3(1.1, 0.85, 0.5), smoothstep(0.7, 1.0, heat));
+    a = body * clamp(vColor.a * 1.6, 0.0, 1.0);
     if (a < 0.003) discard;
     outColor = vec4(col * a, a);
     return;

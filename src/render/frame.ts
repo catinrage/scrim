@@ -214,6 +214,12 @@ export interface DecalStamp {
   color: RGB;
   alpha: number;
   seed: number;
+  /**
+   * Height of the surface it marks (m): only tiles whose ground is at that
+   * height take it, so a blast at the foot of a wall does not scorch the
+   * wall's top. Omitted: every tile under it (effects track, appended).
+   */
+  z?: number;
 }
 
 export interface FrameView {
