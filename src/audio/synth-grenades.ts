@@ -40,19 +40,20 @@ export const bounce: Recipe = (c, out, t, cue) => {
       c.ring(out, t, 950 * w, [1, 1.7, 2.9], 0.4, 0.2 * g);
       break;
     case "thud":
-      c.burst(out, t, { type: "lowpass", freq: 400, q: 0.7, attack: 0.002, decay: 0.06, gain: 0.35 * g });
-      c.tone(out, t, { f0: 120 * w, f1: 70, decay: 0.05, gain: 0.15 * g });
+      c.burst(out, t, { type: "lowpass", freq: 500, q: 0.7, attack: 0.002, decay: 0.06, gain: 0.55 * g });
+      c.tone(out, t, { f0: 120 * w, f1: 70, decay: 0.05, gain: 0.2 * g });
       break;
   }
   if (cue.weapon === "smoke") c.ring(out, t, 620 * w, [1, 2.1], 0.12, 0.1 * g);
 };
 
-/** HE: crack, blast, sub-bass punch, rolling rumble, a crackle of fire. */
+/** HE: crack, blast (a mid-range roar, so it lands on small speakers too), sub-bass punch, rolling rumble, a crackle of fire. */
 export const explode: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   c.burst(out, t, { type: "highpass", freq: 1500, q: 0.6, attack: 0.0005, decay: 0.03, gain: 1.0 * g });
   c.burst(out, t, { type: "lowpass", freq: 2600, freq1: 240, q: 0.7, attack: 0.002, decay: 0.6, gain: 1.1 * g });
-  c.tone(out, t, { f0: 62, f1: 24, glide: 0.5, attack: 0.003, decay: 0.9, gain: 1.3 * g });
+  c.burst(out, t, { freq: 900, freq1: 220, q: 0.7, attack: 0.002, decay: 0.45, gain: 2.0 * g });
+  c.tone(out, t, { f0: 62, f1: 28, glide: 0.5, attack: 0.003, decay: 0.9, gain: 1.0 * g });
   c.burst(out, t + 0.02, { type: "lowpass", freq: 420, freq1: 110, q: 0.5, attack: 0.05, decay: 2.6, gain: 0.7 * g, brown: true });
   for (let i = 0; i < 6; i++) {
     c.burst(out, t + between(0.05, 0.45), { type: "highpass", freq: between(2200, 4200), q: 0.7, attack: 0.001, decay: 0.025, gain: 0.1 * g });
@@ -81,9 +82,10 @@ export const debris: Recipe = (c, out, t, cue) => {
 /** Flashbang: a sharper, brighter bang with less body than the HE. */
 export const flashbang: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
-  c.burst(out, t, { type: "highpass", freq: 2000, q: 0.6, attack: 0.0005, decay: 0.02, gain: 1.1 * g });
-  c.burst(out, t, { type: "lowpass", freq: 4200, freq1: 600, q: 0.7, attack: 0.001, decay: 0.18, gain: 0.9 * g });
-  c.tone(out, t, { f0: 110, f1: 40, glide: 0.15, attack: 0.002, decay: 0.22, gain: 0.9 * g });
+  c.burst(out, t, { type: "highpass", freq: 2000, q: 0.6, attack: 0.0005, decay: 0.02, gain: 1.4 * g });
+  c.burst(out, t, { type: "lowpass", freq: 4200, freq1: 600, q: 0.7, attack: 0.001, decay: 0.18, gain: 1.3 * g });
+  c.burst(out, t, { freq: 1600, freq1: 500, q: 0.8, attack: 0.001, decay: 0.12, gain: 1.4 * g });
+  c.tone(out, t, { f0: 110, f1: 45, glide: 0.15, attack: 0.002, decay: 0.2, gain: 0.6 * g });
   c.burst(out, t + 0.01, { type: "lowpass", freq: 1200, freq1: 200, q: 0.5, attack: 0.03, decay: 1.0, gain: 0.35 * g, brown: true });
   c.ring(out, t + 0.02, 2100, [1, 2.7], 0.3, 0.05 * g);
 };
@@ -97,8 +99,13 @@ export const smoke: Recipe = (c, out, t, cue) => {
   for (let i = 0; i < 5; i++) c.burst(out, t + between(0.3, 2.6), { freq: between(2500, 4000), q: 2, attack: 0.01, decay: 0.08, gain: 0.05 * g });
 };
 
+/** Blindness → master muffle (a full flash shuts it; it lifts as the whiteout fades). */
+export const MUFFLE_PER_BLIND = 1.15;
+/** The ears shut (muffle, ringing) this long after the bang reaches them: its crack gets through first. */
+export const EARS_SHUT_AFTER = 0.03;
+
 /** Ringing ears: level per unit of blindness, and the two slightly detuned tones that beat. */
-const RING_LEVEL = 0.07;
+const RING_LEVEL = 0.045;
 const RING_FREQS = [3350, 3395];
 /** Below this blindness the ringing is released. */
 const RING_OFF = 0.015;
@@ -143,6 +150,8 @@ export class Ringing {
 
   stop(at = this.core.now): void {
     if (!this.gain) return;
+    // Drop a ring still scheduled to start (a bang that had not arrived yet).
+    this.gain.gain.cancelScheduledValues(at);
     this.gain.gain.setTargetAtTime(0, at, 0.2);
     for (const o of this.oscs) o.stop(at + 1.2);
     this.gain = null;

@@ -51,4 +51,12 @@ describe("time-of-day ambience", () => {
     expect(lampHum(10, 10, [])).toBe(0);
     expect(ambienceMix(0, false, lampHum(11, 10, lamps)).hum).toBeGreaterThan(0.9);
   });
+
+  test("an unlit lamp does not hum: lamps burn from dusk to dawn", () => {
+    expect(ambienceMix(12, false, 1).hum).toBe(0);
+    expect(ambienceMix(0, false, 1).hum).toBe(1);
+    const dusk = ambienceMix(19.5, false, 1).hum;
+    expect(dusk).toBeGreaterThan(0);
+    expect(dusk).toBeLessThan(1);
+  });
 });

@@ -10,16 +10,28 @@ import { AudioDirector } from "../../audio/director";
 import { registerDebug } from "../debug-ext";
 import type { ClientSystem } from "../system";
 
-const GESTURES = ["pointerdown", "keydown", "touchstart"] as const;
+/**
+ * Events that grant the page user activation (a browser starts audio only
+ * inside one): a key, a mouse press, and on touch screens the lift of the
+ * finger (touchstart / a touch pointerdown do not count).
+ */
+const GESTURES = ["pointerdown", "pointerup", "mousedown", "keydown", "touchend", "click"] as const;
 
 export function audioSystem(): ClientSystem {
   const director = new AudioDirector();
+  let armed = false;
   const unlock = (): void => {
     director.unlock();
-    if (director.core.ready) removeGestures();
+    if (director.core.ready) disarm();
   };
-  const removeGestures = (): void => {
-    if (typeof window === "undefined") return;
+  const arm = (): void => {
+    if (armed || typeof window === "undefined") return;
+    armed = true;
+    for (const g of GESTURES) window.addEventListener(g, unlock, true);
+  };
+  const disarm = (): void => {
+    if (!armed || typeof window === "undefined") return;
+    armed = false;
     for (const g of GESTURES) window.removeEventListener(g, unlock, true);
   };
 
@@ -27,7 +39,7 @@ export function audioSystem(): ClientSystem {
     name: "audio",
     attach(ctx) {
       director.attach(ctx);
-      if (typeof window !== "undefined") for (const g of GESTURES) window.addEventListener(g, unlock, true);
+      arm();
       registerDebug("audio", {
         /** Create / resume the context without a gesture (the shot harness allows autoplay). */
         unlock: () => {
@@ -45,9 +57,14 @@ export function audioSystem(): ClientSystem {
     },
     update() {
       director.update();
+      // The browser may suspend a running context later (a new output device, an iOS interruption): listen
+      // for the next gesture again until it runs; stop listening once it does (resume() settles later).
+      const core = director.core;
+      if (core.ready) disarm();
+      else if (core.ctx) arm();
     },
     dispose() {
-      removeGestures();
+      disarm();
       director.dispose();
     },
   };

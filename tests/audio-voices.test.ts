@@ -104,4 +104,23 @@ describe("voice budget", () => {
     expect(seen.sort()).toEqual(["a", "b"]);
     expect(b.active(0.1)).toBe(0);
   });
+
+  test("a voice that has rung out is released once (its nodes can be let go); stolen and drained ones are not", () => {
+    const released: string[] = [];
+    const b = new VoiceBudget<string>(MAX_VOICES, { ...VOICE_LIMITS, shot: 1 });
+    b.onRelease = (h) => released.push(h);
+    b.admit("step", 0, 0.25, "step");
+    b.admit("shot", 0, 1.5, "old");
+    expect(b.admit("shot", 1, 2.5, "new")).toBe(true);
+    expect(b.stolen).toBe("old");
+    expect(released).toEqual(["step"]);
+    b.active(3);
+    expect(released).toEqual(["step", "new"]);
+    b.active(4);
+    expect(released).toEqual(["step", "new"]);
+    b.admit("foley", 5, 9, "foley");
+    b.drain(() => {});
+    b.active(10);
+    expect(released).toEqual(["step", "new"]);
+  });
 });
