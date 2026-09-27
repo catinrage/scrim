@@ -1,34 +1,90 @@
 /**
  * World-space decal map (PLAN §3): blood, scorch marks, bullet holes and
  * footprints stamped at DECAL_RES texels per tile. The scene shader reads it
- * for floors and roofs (`applyDecals` in glsl/materials.ts).
+ * for floors and roofs (`applyDecals` in glsl/materials.ts). Effects track.
  *
- * HOOK (effects track, M3): request a stamp program through the
- * ProgramRegistry in the constructor, then splat FrameView.decals into the map
- * in `stamp()` with a small instanced pass (premultiplied RGBA, blended over).
- * M0 only allocates the cleared map.
+ * Two layers, both RGBA8 premultiplied colour over the whole map:
+ *  - permanent: blood, pools, scorch and holes accumulate here and stay;
+ *  - the map the scene reads: the permanent marks plus footprints. Footprints
+ *    fade, so they are never baked in: a `FadeLayer` control stamp copies the
+ *    permanent layer back and the live footprints are drawn again at their
+ *    current strength (the effects system sends one every half second while
+ *    prints fade). New marks go into both layers.
+ * Stamps arrive only when new (FrameView.decals), as one instanced draw each.
  */
-import { RenderTarget, type GL } from "./gl";
+import { Program, RenderTarget, type GL } from "./gl";
 import type { DecalStamp } from "./frame";
 import type { LevelTextures } from "./level-textures";
 import type { ProgramRegistry } from "./renderer";
+import { DECAL_KIND, DECAL_RES } from "./decal-layout";
+import { TEX_UNIT } from "./glsl/common";
+import { DECAL_FS, DECAL_VS } from "./glsl/decals";
 
-export const DECAL_RES = 16;
+export { DECAL_KIND, DECAL_RES } from "./decal-layout";
 
-/** Decal shapes. APPEND-ONLY. */
-export const DECAL_KIND = { Blood: 0, Scorch: 1, BulletHole: 2, Footprint: 3, BloodPool: 4 } as const;
+/** Floats per packed stamp: x, y, drawn radius, rot · rgb, alpha · kind, seed, radius, 0. */
+export const STAMP_FLOATS = 12;
+/** Stamps drawn per frame at most (the effects system queues the rest). */
+export const MAX_STAMPS = 2048;
+
+/** How far past its radius a stamp's quad reaches (satellite droplets), and the least it covers (m). */
+const DRAW_SCALE = 1.3;
+const MIN_DRAW = 1.5 / DECAL_RES;
+
+/**
+ * Pack stamps for the instanced draw (pure: no GL). Control stamps are
+ * skipped; returns how many were written (at most `out.length / STAMP_FLOATS`).
+ */
+export function packStamps(stamps: readonly DecalStamp[], out: Float32Array, include: (s: DecalStamp) => boolean = () => true): number {
+  const max = Math.floor(out.length / STAMP_FLOATS);
+  let n = 0;
+  for (const s of stamps) {
+    if (n >= max) break;
+    if (s.kind === DECAL_KIND.FadeLayer || !include(s)) continue;
+    if (!(s.radius > 0) || !Number.isFinite(s.x + s.y + s.rot)) continue;
+    const o = n++ * STAMP_FLOATS;
+    out[o] = s.x;
+    out[o + 1] = s.y;
+    out[o + 2] = Math.max(s.radius * DRAW_SCALE, s.radius + MIN_DRAW);
+    out[o + 3] = s.rot;
+    out[o + 4] = s.color[0];
+    out[o + 5] = s.color[1];
+    out[o + 6] = s.color[2];
+    out[o + 7] = Math.min(1, Math.max(0, s.alpha));
+    out[o + 8] = s.kind;
+    out[o + 9] = s.seed;
+    out[o + 10] = s.radius;
+    out[o + 11] = 0;
+  }
+  return n;
+}
+
+const isPrint = (s: DecalStamp): boolean => s.kind === DECAL_KIND.Footprint;
+const isMark = (s: DecalStamp): boolean => s.kind !== DECAL_KIND.Footprint;
 
 export class DecalMap {
   readonly target: RenderTarget;
+  /** The marks that stay (no footprints). */
+  private readonly permanent: RenderTarget;
+  private program: Program | null = null;
+  private readonly vao: WebGLVertexArrayObject;
+  private readonly buffer: WebGLBuffer;
+  private readonly packed = new Float32Array(MAX_STAMPS * STAMP_FLOATS);
   mapW = 1;
   mapH = 1;
+  /** Stamps drawn so far (debug). */
+  stamped = 0;
 
   constructor(
     private readonly gl: GL,
-    _programs: ProgramRegistry,
+    programs: ProgramRegistry,
   ) {
     this.target = new RenderTarget(gl, DECAL_RES, DECAL_RES, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    this.permanent = new RenderTarget(gl, DECAL_RES, DECAL_RES, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    this.buffer = gl.createBuffer()!;
+    this.vao = this.createVao();
     this.clear();
+    programs.request("decals", DECAL_VS, DECAL_FS, (p) => (this.program = p));
   }
 
   /** Size the map for a level (clears it). */
@@ -36,6 +92,7 @@ export class DecalMap {
     this.mapW = mapW;
     this.mapH = mapH;
     this.target.resize(mapW * DECAL_RES, mapH * DECAL_RES);
+    this.permanent.resize(mapW * DECAL_RES, mapH * DECAL_RES);
     this.clear();
   }
 
@@ -45,16 +102,90 @@ export class DecalMap {
 
   clear(): void {
     const { gl } = this;
-    this.target.bind();
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const t of [this.target, this.permanent]) {
+      t.bind();
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
     gl.clearColor(0, 0, 0, 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** Splat new decals (M3). */
-  stamp(_stamps: readonly DecalStamp[], _level: LevelTextures): void {}
+  /**
+   * Splat this frame's new decals. Called by the renderer after the frame
+   * block is uploaded, with blending and depth off; leaves blending off.
+   */
+  stamp(stamps: readonly DecalStamp[], _level: LevelTextures): void {
+    const { gl } = this;
+    if (!this.program || stamps.length === 0) return;
+    const refade = stamps.some((s) => s.kind === DECAL_KIND.FadeLayer);
+    // Never sample the map while drawing into it.
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.decals);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.program.use();
+    gl.bindVertexArray(this.vao);
+    const marks = this.upload(stamps, isMark);
+    if (marks > 0) this.draw(this.permanent, marks);
+    if (refade) this.copyPermanent();
+    else if (marks > 0) this.draw(this.target, marks);
+    const prints = this.upload(stamps, isPrint);
+    if (prints > 0) this.draw(this.target, prints);
+    this.stamped += marks + prints;
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
 
   dispose(): void {
     this.target.dispose();
+    this.permanent.dispose();
+    this.gl.deleteBuffer(this.buffer);
+    this.gl.deleteVertexArray(this.vao);
+  }
+
+  private upload(stamps: readonly DecalStamp[], include: (s: DecalStamp) => boolean): number {
+    const { gl } = this;
+    const n = packStamps(stamps, this.packed, include);
+    if (n > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, this.packed.subarray(0, n * STAMP_FLOATS), gl.DYNAMIC_DRAW);
+    }
+    return n;
+  }
+
+  private draw(target: RenderTarget, count: number): void {
+    target.bind();
+    this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, count);
+  }
+
+  /** The scene's map = the permanent marks (footprints are drawn again over them). */
+  private copyPermanent(): void {
+    const { gl } = this;
+    const w = this.target.width;
+    const h = this.target.height;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.permanent.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.target.fbo);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private createVao(): WebGLVertexArrayObject {
+    const { gl } = this;
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const corners = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(1 + i);
+      gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, STAMP_FLOATS * 4, i * 16);
+      gl.vertexAttribDivisor(1 + i, 1);
+    }
+    gl.bindVertexArray(null);
+    return vao;
   }
 }
