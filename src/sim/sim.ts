@@ -124,12 +124,14 @@ export class Sim implements SimContext {
     st.tick++;
     st.time = st.tick * TICK_DT;
     const bots = botCommands(this, commands);
-    for (const s of st.soldiers) {
+    // Who was alive as the tick began: one killed this tick by someone earlier in the roster starts counting next tick, like everyone else.
+    const wasAlive = st.soldiers.map((s) => s.alive);
+    st.soldiers.forEach((s, i) => {
       const cmd = sanitizeCommand(commands.get(s.id) ?? bots.get(s.id) ?? idleCommand(s.aim));
       if (s.alive) this.stepSoldier(s, cmd);
-      else stepDead(this, s, cmd);
+      else if (!wasAlive[i]) stepDead(this, s, cmd);
       s.buttons = cmd.buttons;
-    }
+    });
     stepDrops(this);
     stepDummies(this);
     stepGrenades(this);

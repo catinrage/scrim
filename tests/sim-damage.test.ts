@@ -3,10 +3,11 @@ import { BUTTON } from "../src/sim/command";
 import { absorbArmour, falloffDamage } from "../src/sim/damage";
 import { PICKUP_RADIUS, RACK_RESPAWN } from "../src/sim/drops";
 import { MIN_DEAD_TIME } from "../src/sim/respawn";
-import type { Sim } from "../src/sim/sim";
-import type { Soldier } from "../src/sim/state";
+import { Sim } from "../src/sim/sim";
+import { fullItem, type Soldier } from "../src/sim/state";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { DIAG } from "./sim-yards";
 
 /** Tap the trigger every 20 ticks (each shot a first shot: on target). */
 const taps = (sim: Sim, id: number, n: number, aimAngle = 0): Logged[] =>
@@ -160,6 +161,22 @@ describe("death", () => {
     expect(of(log, "pickup")).toHaveLength(0);
   });
 
+  test("E never reaches through the corner where two blocks touch into the next room", () => {
+    // The diagonal room: blocks at (k, k) touch at their corners and seal the lower-left half from the rest.
+    const sim = new Sim(DIAG, { seed: 1, rules: { botsAi: false } });
+    const s = addAt(sim, 7.7, 8.3);
+    const beyond = { id: sim.state.nextId++, item: fullItem("longshot"), x: 8.15, y: 7.85, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, age: 0, fromRack: false };
+    sim.state.drops.push(beyond);
+    expect(Math.hypot(beyond.x - s.x, beyond.y - s.y)).toBeLessThan(PICKUP_RADIUS);
+    const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Use })]]));
+    expect(of(log, "pickup")).toHaveLength(0);
+    // On the same side of the diagonal, as close, it is picked up.
+    beyond.x = 7.15;
+    beyond.y = 8.85;
+    const again = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 1 ? BUTTON.Use : 0 })]]));
+    expect(of(again, "pickup")).toHaveLength(1);
+  });
+
   test("a rack hands out a fresh weapon and refills after a while", () => {
     const sim = rangeSim();
     expect(sim.state.racks).toHaveLength(1);
@@ -202,6 +219,23 @@ describe("respawn", () => {
     expect(victim.slots.map((i) => i?.id ?? null)).toEqual(["carbine", "sidearm", "knife"]);
     expect(victim.slots[0]!.mag).toBe(WEAPONS.carbine.magazine);
     expect(victim.activeSlot).toBe(0);
+  });
+
+  test("the respawn comes exactly the delay after the death, whether the killer steps before or after the victim", () => {
+    for (const killerFirst of [true, false]) {
+      const sim = rangeSim();
+      // Roster order is step order: the soldier added first acts first each tick.
+      const first = addAt(sim, 5.5, 4.5, { name: "first" });
+      const second = addAt(sim, 15.5, 4.5, { name: "second", team: 1, aim: Math.PI });
+      const [killer, victim] = killerFirst ? [first, second] : [second, first];
+      victim.hp = 1;
+      const aim = Math.atan2(victim.y - killer.y, victim.x - killer.x);
+      const log = runTicks(sim, 1, () => new Map([[killer.id, cmd({ aimAngle: aim, buttons: BUTTON.Fire })]]));
+      log.push(...runTicks(sim, Math.round(sim.rules.respawnDelay * 64) + 4));
+      const died = of(log, "death")[0]!.at;
+      const back = of(log, "spawn").find((e) => e.soldierId === victim.id)!.at;
+      expect({ killerFirst, ticks: back - died }).toEqual({ killerFirst, ticks: Math.round(sim.rules.respawnDelay * 64) });
+    }
   });
 
   test("Space respawns at once, but not in the first moments after death", () => {

@@ -25,7 +25,8 @@ Pure, deterministic gameplay in `src/sim/`, built test-first.
 | `dummies.ts` | `createDummies`, `damageDummy`, `stepDummies` (down 3 s, heal after 2.5 s idle) |
 | `drops.ts` | Death drops, G (drop), E (pickup / swap), racks (`createRacks`, refill), loose-weapon physics, despawn and cap |
 | `respawn.ts` | `stepDead`, `respawn` (a bot comes back with a fresh brain), `teamSpawns`, `MIN_DEAD_TIME` |
-| `grenade-physics.ts` | Part 2. `GRENADE`, `THROW`, `ROLL_FRICTION`; `stepGrenadeBody` (exact 2.5D flight, 4 sub-steps), `throwLaunch`, `predictArc`, `isAudible` |
+| `grenade-physics.ts` | Part 2. `GRENADE`, `THROW`, `ROLL_FRICTION`; `stepGrenadeBody` (exact 2.5D flight, 4 sub-steps; props and bodies too), `throwLaunch`, `predictArc`, `isAudible` |
+| `grenade-posts.ts` | Review. Round things grenades bounce off: `Post` (upright cylinder), `PROP_TOP`, `PROP_SURFACE`, `propPosts` (→ `GameMap.posts`), `bodyPost`, the exact rim crossing (`rimState`) |
 | `grenades.ts` | Part 2. `stepGrenadeHand` (pin, hold, release; called by `stepWeapons` for slot 4), `throwGrenade`, `stepGrenades` (fly, fuse, go off; blindness fades; clouds age). `FUSE`, `PIN_TIME`, `THROW_TIME`, `REDRAW_TIME`. Re-exports `predictArc` / `throwLaunch` |
 | `blast.ts` | Part 2. `explodeHe`, `popFlash`, `popSmoke`, `stepSmokes`, `decayBlind`; `heDamageAt`, `flashAmount`; `HE`, `FLASH`, `SMOKE_RADIUS`, `SMOKE_DURATION`, `MAX_SMOKES` |
 | `los.ts` | Part 2. `lineOfSight` / `tilesClear` (the sandbox sight rule), `smokeClear` / `smokeChord`, `clearLine` (3D through the height field) |
@@ -73,7 +74,8 @@ scope and resets the burst, spread and fire cooldown.
 - `movingFactor` is 0 up to 55 % of run speed, so standing and walking are accurate, and rises linearly to 1 at a
   full run.
 - `Soldier.spread` grows by `perShot` per shot up to `max`. It recovers at `recovery` rad/s only while the gun is not
-  cycling, so sustained fire never recovers.
+  cycling, so sustained fire never recovers — except a bolt-action, which settles while the bolt is worked (a scoped,
+  still Longshot is perfect on every shot).
 - A burst ends, and the pattern restarts, once the trigger has rested for one cycle plus 0.15 s (0.25 s for the
   carbine).
 - Long bursts loop the last 4 entries of the pattern.
@@ -113,7 +115,8 @@ scope and resets the burst, spread and fire cooldown.
 **Drops and racks.**
 - Loose weapons tumble with gravity, one floor bounce and sliding friction, and collide with tiles and prop circles.
   They settle in about 1 s and vanish after 90 s. At most 32 lie around at once; the oldest goes first.
-- E picks up the nearest weapon within 1.2 m (loose ones once landed). What was in that slot is dropped (a swap), and
+- E picks up the nearest weapon within 1.2 m (loose ones once landed) with a clear line to it (never through the corner
+  where two blocks touch). What was in that slot is dropped (a swap), and
   the picked-up weapon is raised with its draw time.
 - Racks (`R` props; the gun from `PropPlacement.weapon`, else longshot, scattergun, carbine in turn) keep their gun in
   `drops` with `fromRack`. Taking it gives a full weapon, and the rack refills after 10 s (`state.racks`).
@@ -158,8 +161,17 @@ full after 2.5 s without a hit. Dummy kills do not score.
   0.45 × (1 + e) × impact speed, never reversing. Below 1 m/s it stops hopping and **rolls**, slowing by
   `ROLL_FRICTION` of the surface (sand 8, earth 6.5, wood 5, stone 4.5, metal 3.5 m/s²) until it **rests**
   (`resting`, then never moved). A solid's top counts as its own material (a crate top is wood).
+- **Round props and bodies** (`grenade-posts.ts`, added in the review) are upright cylinders ("posts"), solved the
+  same exact way: (d) the grenade's centre reaching a post's rim (its radius + 0.06 m). Below the post's top that is a
+  wall bounce off its side, with the post's surface; above it the grenade flies over, lands on the top (ground = the
+  top) and rolls off the rim. Props: the circles bodies walk round (`PROP_INFO.block × scale`), tops `PROP_TOP`
+  (barrel 1.0, well 0.9, rack 1.6 m × scale; palms and floodlights are taller than any throw), surfaces
+  `PROP_SURFACE` (barrel and floodlight metal, palm and rack wood, well stone); they are `GameMap.posts`. Bodies (living
+  soldiers: flesh; standing dummies: cloth) are passed in by `stepGrenades` each tick where they stand, taller than any
+  throw. A body the grenade is inside of is ignored until the grenade is out: the thrower as it leaves the hand, a
+  soldier who walks into a rolling grenade.
 - `predictArc(map, launch, seconds)` runs the same code, so the arc is exactly the flight: `points` (the launch, then
-  one per tick), `bounces` (audible contacts), `end`, `rested`.
+  one per tick), `bounces` (audible contacts), `end`, `rested`. Props are in it; soldiers, who move, are not.
 
 ### What grenades do (`blast.ts`)
 
@@ -202,7 +214,7 @@ full after 2.5 s without a hit. Dummy kills do not score.
 - **patrol**: a random patrol point (the map's waypoints, then its spawns; not the one it stands at or last headed for),
   an A* path over `botGrid` (floor minus tiles taken by blocking props), shortcuts where a body fits straight through
   (`walkClear`), facing where it walks.
-- **engage**: reaction 0.25–0.4 s (half on a target lost less than 2 s ago), frozen and turning meanwhile; turning at
+- **engage**: reaction 0.25–0.4 s (0.25–0.3 s on a target lost less than 2 s ago), frozen and turning meanwhile; turning at
   6 rad/s; aim error 0.14 rad on first sight (0.05 on a quick re-sight) shrinking at 1.6/s to 0.012 while the target
   stays in sight, swaying slowly either side. Bursts (carbine 3–6, sidearm 2–3, scattergun and Longshot 1): it stops
   first and shoots only below 55 % of run speed (counter-strafe), pauses 0.3–0.7 s, strafes between bursts (0.35–0.8 s
@@ -212,11 +224,24 @@ full after 2.5 s without a hit. Dummy kills do not score.
 - **search**: path to where the enemy was last seen or heard, look round for 1.5 s, give up after 7 s (or when there is
   no path) and patrol. A target that died sends it straight back to patrol.
 - **Unstuck**: trying to move without 0.35 m of progress for 0.9 s → a 0.5 s sidestep (half back, half to a random
-  side), a fresh path, and the strafe flips.
+  side), a fresh path, and the strafe flips. With a body in front it acts after 0.4 s and gives way for 1 s: straight
+  back the way it was heading if a body has room there, else the nearest turn (45°, 90°, 135°, away from the body first)
+  that has room and does not lead toward it (at a corridor's elbow, back along the other leg). Right of way: a bot
+  pinned against a pushing bot of higher id keeps going for up to 2 s. Stuck 3 times on the way to one goal: the goal
+  is given up.
 - **Life**: they die, drop their gun and respawn after `rules.botRespawnDelay` (4 s) with a fresh brain; teams as
   soldiers. Out of a fight they reload below 40 % of the magazine and pick their best gun with ammo.
 
 ## Contract changes (all appends)
+
+Review:
+
+- `state.ts`: `BotBrain.stuckCount` (times stuck on the way to the current goal).
+- `game-map.ts`: `GameMap.posts` (the blocking props as grenade posts). `grenade-physics.ts`: `PhysicsMap.posts?`
+  (optional) and an optional `bodies` argument to `stepGrenadeBody` (after `contacts`). New module `grenade-posts.ts`.
+- `bots.ts`: `BOT.reactAgain` ([0.25, 0.3] s); `bot-nav.ts`: `NAV.yieldRoom`.
+- Behaviour: grenades bounce off soldiers, dummies and round props; a soldier killed this tick by someone earlier in
+  the roster starts the respawn clock next tick (every respawn takes exactly the delay).
 
 Part 2:
 
@@ -309,17 +334,19 @@ strip; a room split by a diagonal of blocks touching at corners; a bot arena rou
 | --- | --- |
 | `sim-hitscan` | DDA faces and normals, range, outside the map, corners, the diagonal gap at 41 angles, ray–circle, nearest body wins, whizz geometry |
 | `sim-weapons` | 600 / 400 / 70 / 40 rpm, semi and bolt presses, tracers, reload times and keyframes, no-reload cases, shell by shell plus interrupt, dry fire, infinite ammo, draw times, wheel and Q impulses, empty slot skipping, grenade cycle, reload cancel, scope |
-| `sim-accuracy` | Pattern plus jitter per shot, tail loop, reproducibility across sims and other shooters, burst reset, spread growth, cap and recovery, sidearm spam penalty, moving factor, bullets inside the cone, scoped longshot, pellet fan |
+| `sim-accuracy` | Pattern plus jitter per shot, tail loop, reproducibility across sims and other shooters, burst reset, spread growth, cap and recovery, sidearm spam penalty, moving factor, bullets inside the cone, scoped longshot, pellet fan, a scoped still Longshot perfect on every shot |
 | `sim-movement` | Run speeds by weapon, walk, 40 m/s², stop, counter-strafe, turning |
-| `sim-damage` | Falloff, armour split, hit fields, god mode, friendly fire, death and score, death drop settling, E pickup and swap, reach, rack refill, G drop, respawn timing and loadout, Space, bot delay, dead soldiers inert |
+| `sim-damage` | Falloff, armour split, hit fields, god mode, friendly fire, death and score, death drop settling, E pickup and swap, reach, rack refill, G drop, respawn timing and loadout, Space, bot delay, dead soldiers inert, a pickup never through a corner where blocks touch, respawn exactly the delay whichever roster order |
 | `sim-combat` | Dummy hits, falls, reset and heal; wall impact and bullet; whizz; knife slash and stab, misses, rates, wall strike |
 | `sim-gunplay-determinism` | 30 s of scripted 2 v 2 gunplay (grenades included): identical hashes and event logs every tick, JSON round trip, `reset()` equals a fresh sim, replay reproduces every event |
 | `sim-grenade-physics` | Exact parabola; throw speeds, angles, chest-height peak, thrower's velocity; wall reflection (normal × 0.5, sliding × 0.85, angle law at 5–80°, vertical untouched); crate faces and flying over; drop-bounce height = h e², softer impacts, rest; Coulomb floor friction, never reversing; landing and resting on a crate top, rolling off its edge, rolling into its face; covered roof and roof edge; no tunnelling at 60 m/s through a one-tile wall (123 throws) or between corner-touching blocks (270 throws), exact corner hits (tip, inside corner, face beside a corner); 160 random throws in the test yard all rest, never inside a wall, all finite; `predictArc` equals the flight tick for tick |
 | `sim-grenades` | Pin and full throw, lob, tap, hold and switch away, infinite redraw, counted grenades running out (next kind, then previous weapon), a thrown grenade flies the predicted arc, dying with the pin out; HE 1.6 s, flash 1.4 s, smoke at rest or 1.5 s; smoke radius, sight blocked at 2.5 s and 14 s, `smokeEnd`; HE falloff curve, damage at 1–5 m, walls, a crate shielding vs a grenade on its top, thrower / teammates / friendly fire / armour, kill credit, dummies; flash by facing, walls and smoke stop it, distance, hold then fade; bounce surfaces and normals, `rest` |
 | `sim-los` | Open ground, walls, crates (sandbox rule), corner-touching blocks, grazing a face, symmetry, a point; 3D lines over and under crates, floor blast behind a crate, grenade on a crate top, tall walls, corners, off the map, zero length, symmetry; smoke chord, see-depth, thin young and old clouds, sight needs both |
 | `sim-pathfinding` | Straight and diagonal optimal paths, round a block ending on the goal centre, across the test yard, no path into a sealed room or onto a wall, start = goal, `nearestWalkable` |
-| `sim-bots` | Patrol visits several points; reaction 0.25–0.4 s over 8 seeds; turn rate limit; aim error shrinking to its floor; bursts ≤ 6 with pauses ≥ 0.3 s, shooting only below 55 % run speed, strafing; hold fire; AI off; no teammate targets; walls, smoke and flash blindness hide enemies; hears gunfire and running (not walking) through walls, goes to look and engages; a blow from beyond earshot; death, drop, respawn with a fresh brain; puppet commands; determinism and plain-data state |
-| `sim-bot-soak` | **Five simulated minutes of 3 v 3 bots on the test yard** (carbine, scattergun and Longshot on each side): state hash equal to a second run every half second, no non-finite number anywhere in the state, no bot alive for 8 s without moving 1 m or firing, more than 10 deaths (about 210 in practice), every bot scores, all three modes used, nobody inside a wall. Runs in under a second |
+| `sim-bots` | Patrol visits several points; reaction 0.25–0.4 s over 8 seeds; turn rate limit; aim error shrinking to its floor; bursts ≤ 6 with pauses ≥ 0.3 s, shooting only below 55 % run speed, strafing; hold fire; AI off; no teammate targets; walls, smoke and flash blindness hide enemies; hears gunfire and running (not walking) through walls, goes to look and engages; a blow from beyond earshot; death, drop, respawn with a fresh brain; puppet commands; determinism and plain-data state; a re-sight is still at least 250 ms |
+| `sim-bot-soak` | **Five simulated minutes of 3 v 3 bots on the test yard** (carbine, scattergun and Longshot on each side): state hash equal to a second run every half second, no non-finite number anywhere in the state, no bot alive for 8 s without moving 1 m or firing, more than 10 deaths (about 210 in practice), every bot scores, all three modes used, nobody inside a wall. Runs in under a second. Then **three minutes on a maze** with one-tile doorways and an elbowed one-tile passage: a 4 v 4 fight (same 8 s window) and eight teammates patrolling (12 s window: a crowd queues at the passage; a jam lasts for ever) |
+| `sim-bot-nav` | Review. Dummies in the way (planned round, never pushed against for ever); teammates head-on in a one-tile corridor and at its elbow; a crowd in a corridor; a body standing in a doorway |
+| `sim-grenade-bodies` | Review. Rolling into a barrel (bounces off its side, metal), flying over it, landing on its top and resting, rolling off the well's rim; a full throw off a palm's trunk; 300 throws at props up to 60 m/s never inside one; `predictArc` exact with props; off a soldier (flesh, not the thrower) and a dummy (cloth); 40 throws past soldiers never inside one |
 
 Coverage of the part 2 modules: 94–100 % of lines (bots 100, blast 100, grenades 100, LOS 100, nav 100, senses 100,
 physics 94 — the uncovered lines are the exact-on-a-face fallback).
@@ -337,13 +364,43 @@ Shot scenarios (`bun tools/shot.ts <name> <outDir>`; each logs the events and fa
 Nothing draws grenades, smoke or tracers yet (effects track), so the frames show the soldiers (discs) and the logs tell
 the rest.
 
+## Review (adversarial pass after part 2)
+
+Every PLAN §4 number was checked against the code (weapon table, rates, magazines, reloads, draw and run speeds,
+spread and recoil, falloff, armour, throw speeds and angles, restitutions, fuses, radii, smoke timings, bot reactions,
+respawn). Each defect below was first pinned by a failing test, then fixed:
+
+| Defect | Fix |
+| --- | --- |
+| A scoped, still Longshot opened to 0.08, 0.16, 0.2 rad at its full rate: only the first shot was perfect | Bolt-actions settle while the bolt is worked (`spread.ts`) |
+| A bot's first shot could come a tick before the reaction it drew | The reaction is judged before the tick's share is spent |
+| A re-sight within 2 s halved the reaction: 125–200 ms, below the plan's 250 | `BOT.reactAgain` 0.25–0.3 s |
+| Bots pushed for ever against training dummies; teammates head-on in a one-tile corridor stalled up to 94 s | Dummies are nav obstacles; right of way by id; a goal given up after 3 stucks |
+| Two bots meeting at the elbow of a one-tile corridor both backed off into walls: locked for 30 s and more | `giveWay`: the nearest direction with room, not toward the other |
+| Grenades flew through soldiers, dummies and round props | Posts (`grenade-posts.ts`), solved exactly like the tiles |
+| A soldier killed by someone earlier in the roster respawned one tick early (191 ticks, not 192) | Its respawn clock starts next tick |
+| E reached a weapon through the corner where two blocks touch, into a sealed room | Pickups need a clear line |
+
+The soak now also runs on a tight maze (it catches the elbow jam). Checked without finding defects: the weapon state
+machine (switch or pickup during a reload, fire, scope, reload or throw during a draw, death while scoped, reloading or
+holding a pinned grenade, respawning with the trigger held, empty-slot fallbacks), hitscan corners and grazing rays,
+tunnelling (soldiers through corner gaps, 200 tries; grenades through props and walls), NaN sources (sanitised
+commands, all divisions guarded), unbounded arrays (drops capped at 32, smokes at 16, grenades bounded by fuses, the
+event log cleared every step), and determinism (no clocks or `Math.random`, arrays only, fixed iteration order; soaks
+compare hashes).
+
 ## Open issues
 
 Part 2:
 
-- Grenades do not bounce off soldiers or round props (barrels, palms, the well): they fly through them. Props have no
-  height in `PROP_INFO` yet; adding one (world+light owns `map-types.ts`) would let the physics treat them as short
-  cylinders.
+- Prop heights for grenades live in the sim (`PROP_TOP` in `grenade-posts.ts`: barrel 1.0, well 0.9, rack 1.6 m);
+  world+light may want its prop shaders to match them (or move them into `PROP_INFO` later). A prop kind added without
+  an entry is treated as taller than any throw, made of wood.
+- Grenades bounce off soldiers but a soldier walking into a rolling grenade does not kick it (it is ignored until it is
+  out of the body), and `predictArc` leaves soldiers out (they move).
+- A crowd of bots crossing one one-tile passage both ways queues for up to about 9 s before it clears (eight
+  teammates in the soak maze). Planned maps have 2–4 tile corridors (PLAN §3); a smarter "pull over into a side tile"
+  would make one-tile passages smooth.
 - A bot's hearing and sight are generous and its aim settles fast: in the soak a bot lives about 8.5 s. Tune `BOT` and
   `SENSES` once humans play against them.
 - Bots do not throw grenades, take cover or work together (PLAN §11 "Better bots").
