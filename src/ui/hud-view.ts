@@ -4,9 +4,8 @@
  * the grenade kinds bottom-right; the reload bar and hints; the respawn prompt.
  * It prints a HudModel (format.ts) and writes the DOM only when a value moves.
  */
-import type { DamageSource } from "../sim/types";
-import { el, escapeHtml, formatKeys, fromHtml, part, Writer } from "./dom";
-import { ammoHint, countText, type HudModel, type RespawnModel } from "./format";
+import { el, escapeHtml, formatKeys, fromHtml, part, replay, Writer } from "./dom";
+import { ammoHint, countText, TEAM_CSS, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
 
 /** Health at or below this pulses red. */
@@ -29,7 +28,7 @@ const MARKUP = /* html */ `
     <div class="ammo" data-ui="ammo">
       <span class="ammo-mag" data-ui="mag">0</span><span class="ammo-rule" aria-hidden="true"></span><span class="ammo-reserve" data-ui="reserve">0</span>
     </div>
-    <div class="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span></div>
+    <div class="weapon-line" data-ui="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span></div>
     <span class="bar bar--reload" data-ui="reload"><i></i></span>
     <div class="hud-grenades" data-ui="grenades"></div>
   </section>
@@ -52,7 +51,7 @@ export interface HudExtras {
   /** A hint that outranks the ammo hint (a pickup in reach). */
   hint: string;
   respawn: RespawnModel | null;
-  killer: { name: string; source: DamageSource } | null;
+  killer: Killer | null;
 }
 
 export class HudView {
@@ -62,12 +61,13 @@ export class HudView {
   private readonly slots: HTMLElement[] = [];
   private readonly chips = new Map<string, { node: HTMLElement; count: HTMLElement }>();
   private glyphFor = "";
+  private lastHp = -1;
   private hintText = "";
 
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys"]) {
+    for (const name of ["hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys"]) {
       this.p[name] = part(this.root, name);
     }
     const strip = part(this.root, "slots");
@@ -102,9 +102,12 @@ export class HudView {
     w.text(p.reserve!, m.hasAmmo ? countText(m.reserve) : "");
     w.text(p.weapon!, m.weaponName);
     if (this.glyphFor !== m.weapon) {
+      if (this.glyphFor) replay(p["weapon-line"]!, "is-drawn");
       this.glyphFor = m.weapon;
       p["weapon-glyph"]!.innerHTML = glyphSvg(m.weapon);
     }
+    if (m.alive && this.lastHp >= 0 && m.hp < this.lastHp) replay(p.hp!, "is-hurt");
+    this.lastHp = m.alive ? m.hp : -1;
     p.reload!.classList.toggle("is-on", m.reload >= 0);
     w.prop(p.reload!, "--fill", Math.max(0, m.reload).toFixed(3));
     this.renderGrenades(m);
@@ -154,7 +157,8 @@ export class HudView {
     this.w.prop(p["respawn-ring"]!, "stroke-dashoffset", (RING * (1 - r.progress)).toFixed(2));
     p["respawn-skip"]!.classList.toggle("is-ready", r.canSkip);
     const k = x.killer;
-    const by = k ? `<span class="respawn-name">${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(k.source)}` : "";
+    const color = k && k.team !== -1 ? ` style="--team:${TEAM_CSS[k.team]}"` : "";
+    const by = k ? `<span class="respawn-name"${color}>${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(k.source)}` : "";
     this.w.html(p["respawn-by"]!, by);
   }
 }

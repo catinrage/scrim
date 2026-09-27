@@ -157,11 +157,19 @@ export function respawnModel(s: Soldier, rules: SimRules): RespawnModel {
 }
 
 /** Who and what killed the local soldier, for the respawn prompt. */
-export function killedBy(victim: Soldier, name: (id: number) => string | null): { name: string; source: DamageSource } | null {
+export interface Killer {
+  name: string;
+  source: DamageSource;
+  /** The killer's team (-1: yourself, a dummy, or gone). */
+  team: Team | -1;
+}
+
+export function killedBy(victim: Soldier, who: (id: number) => { name: string; team: Team | -1 } | null): Killer | null {
   const hit = victim.lastHit;
   if (!hit) return null;
-  if (hit.attackerId === victim.id) return { name: "yourself", source: hit.source };
-  return { name: name(hit.attackerId) ?? "someone", source: hit.source };
+  if (hit.attackerId === victim.id) return { name: "yourself", source: hit.source, team: -1 };
+  const k = who(hit.attackerId);
+  return { name: k?.name ?? "someone", source: hit.source, team: k?.team ?? -1 };
 }
 
 // -------------------------------------------------------------- crosshair

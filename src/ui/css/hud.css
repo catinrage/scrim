@@ -99,6 +99,26 @@
 }
 
 /* Bars: a lit fill over a pale "just lost" trail that catches up late. */
+/* Hurt: the health number flares red for a moment. */
+.vital--hp.is-hurt .vital-value {
+  animation: hurt 0.45s ease-out;
+}
+
+@keyframes hurt {
+  0% {
+    color: #ff5a5a;
+    text-shadow:
+      0 0 18px var(--blood-glow),
+      var(--legible);
+    transform: scale(1.08);
+  }
+}
+
+.vital-value {
+  display: inline-block;
+  transform-origin: left bottom;
+}
+
 .bar {
   position: relative;
   display: block;
@@ -235,6 +255,18 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
+}
+
+/* A new weapon in hand: its line rises into place. */
+.weapon-line.is-drawn {
+  animation: drawn 0.4s var(--ease-out);
+}
+
+@keyframes drawn {
+  from {
+    opacity: 0.2;
+    transform: translateY(0.5rem);
+  }
 }
 
 .weapon-glyph svg {
@@ -441,6 +473,13 @@
   font-size: 1.35rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.respawn-name {
+  color: var(--team, var(--text));
+  text-shadow:
+    0 0 18px color-mix(in srgb, var(--team, #000) 45%, transparent),
+    var(--legible);
 }
 
 .respawn-by .glyph {
