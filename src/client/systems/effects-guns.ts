@@ -7,12 +7,13 @@
  * near miss; the magazine dropped on a reload.
  */
 import type { SimEventMap } from "../../sim/events";
+import type { GameMap } from "../../sim/game-map";
 import type { Soldier } from "../../sim/state";
 import type { WeaponId } from "../../sim/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
-import { ejectAnchor, muzzleAnchor } from "./effects-anchors";
+import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
-import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_BRIGHT, TRACER_DIM, scale, type GunLook } from "./effects-palette";
+import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_HALO_DAY, TRACER_LOOK, scale, type GunLook } from "./effects-palette";
 
 /** Tracers fly this fast (m/s): slow enough for the eye to follow (PLAN §4). */
 export const TRACER_SPEED = 80;
@@ -20,11 +21,17 @@ export const TRACER_SPEED = 80;
 export const FLASH_LIFE = 0.06;
 /** Share of the flash light's power by full day (all of it at night). */
 export const DAY_LIGHT = 0.22;
+/** The flash's flame (× its colour) by full day: its HDR core blooms into a white haze on sunlit sand. */
+const FLASH_DAY = 0.72;
+/** The flash's glow star (× its colour) by full day: faint, or it washes the flame out to white; 0.3 at night. */
+const FLASH_BLOOM_DAY = 0.12;
 /** Casings and magazines lie this long (s) before they fade. */
 const CASING_LIFE = [14, 20] as const;
 const MAG_LIFE = 28;
 /** Steps along a hidden shooter's tracer to find where it comes into sight (m). */
 const SIGHT_STEP = 0.5;
+/** A bullet starts at the shot's drawn muzzle when the sim's muzzle is within this of it (m). */
+const MUZZLE_MATCH = 1.2;
 
 function lookOf(weapon: WeaponId): GunLook | undefined {
   return GUN_LOOK[weapon];
@@ -49,16 +56,24 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   const simReach = Math.hypot(e.x - s.x, e.y - s.y);
   const mx = simReach < 0.5 ? e.x : m.x;
   const my = simReach < 0.5 ? e.y : m.y;
+  // The shot's bullets draw their tracers from here (they follow this event in the same tick).
+  let muzzle = fx.muzzles.get(s.id);
+  if (!muzzle) fx.muzzles.set(s.id, (muzzle = { x: 0, y: 0, z: 0 }));
+  muzzle.x = mx;
+  muzzle.y = my;
+  muzzle.z = m.z;
   if (fx.hidden(s.team, mx, my)) return;
   const glow = ctx.glow;
   const k = rng.range(0.85, 1.15);
   // Star: flame tongues fanning out of the muzzle, the long one forward. An emissive flare that holds its
   // colour on sunlit sand, and a glow star over it for the bloom.
   const reach = look.flash * (1 + look.stretch);
-  const sx = mx + dx * reach * 0.12;
-  const sy = my + dy * reach * 0.12;
-  ctx.lit.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, k), alpha: 0.9, kind: LIT_KIND.Flare, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
-  glow.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, 0.28 * k), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
+  const sx = mx + dx * reach * 0.05;
+  const sy = my + dy * reach * 0.05;
+  const hot = k * (FLASH_DAY + (1 - FLASH_DAY) * fx.dark);
+  ctx.lit.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, hot), alpha: 0.9, kind: LIT_KIND.Flare, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
+  const bloom = (FLASH_BLOOM_DAY + (0.3 - FLASH_BLOOM_DAY) * fx.dark) * k;
+  glow.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, bloom), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
   const sparks = fx.budget(glow, e.weapon === "scattergun" ? 7 : 3, TIER.Cosmetic);
   for (let i = 0; i < sparks; i++) {
     const a = e.angle + rng.range(-0.35, 0.35);
@@ -115,38 +130,58 @@ export function ejectCasing(fx: FxEnv, s: Soldier, weapon: WeaponId, look: GunLo
   });
 }
 
-/** A bullet's tracer, from the muzzle to where it stopped. */
+/** The height a bullet stopped at: a wall face as the sim strikes it, a body at aim height, the floor. */
+function endHeight(map: GameMap, e: SimEventMap["bullet"], ux: number, uy: number): number {
+  if (e.end === "floor") return 0;
+  if (e.end !== "wall") return e.z;
+  const top = map.heightAt(Math.floor(e.x1 + ux * 0.02), Math.floor(e.y1 + uy * 0.02));
+  return Math.min(e.z, Math.max(0.1, top - 0.1));
+}
+
+/**
+ * A bullet's tracer, from the drawn muzzle (the flash) to where the bullet
+ * stopped, at the height it struck: an emissive core that reads on sunlit sand
+ * and a glow halo that blooms at night.
+ */
 export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   fx.count("bullet");
   const { ctx, rng } = fx;
   const look = lookOf(e.weapon);
-  let x0 = e.x0;
-  let y0 = e.y0;
-  const dx = e.x1 - x0;
-  const dy = e.y1 - y0;
-  let len = Math.hypot(dx, dy);
-  if (len < 0.05) return;
-  const ux = dx / len;
-  const uy = dy / len;
-  const team = fx.teamOf(e.soldierId);
+  const pathLen = Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
+  if (pathLen < 0.05) return;
+  const m = fx.muzzles.get(e.soldierId);
+  const fromMuzzle = m !== undefined && Math.hypot(m.x - e.x0, m.y - e.y0) < MUZZLE_MATCH;
+  let x0 = fromMuzzle ? m.x : e.x0;
+  let y0 = fromMuzzle ? m.y : e.y0;
+  let z0 = fromMuzzle ? m.z : e.z;
+  let len = Math.hypot(e.x1 - x0, e.y1 - y0);
+  // A target closer than the drawn muzzle: the flash covers it, there is no path to draw.
+  if (len < 0.1 || (e.x1 - x0) * (e.x1 - e.x0) + (e.y1 - y0) * (e.y1 - e.y0) <= 0) return;
+  const ux = (e.x1 - x0) / len;
+  const uy = (e.y1 - y0) / len;
+  const z1 = endHeight(ctx.sim.map, e, ux, uy);
   // A hidden enemy's tracer comes out of the fog where the eye first sees its path.
-  if (fx.hidden(team, x0, y0)) {
+  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0)) {
     let t = SIGHT_STEP;
     while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t)) t += SIGHT_STEP;
     if (t >= len) return;
     x0 += ux * t;
     y0 += uy * t;
+    z0 += ((z1 - z0) * t) / len;
     len -= t;
   }
   const passed = fx.nearMiss.delete(e.soldierId);
   const bright = e.tracer || passed;
-  const pellet = e.weapon === "scattergun";
-  const w = (look?.tracer ?? 1) * (bright ? 0.05 : 0.034);
-  const tail = (bright ? 2.6 : 1.6) * (pellet ? 0.6 : 1);
-  const color = bright ? TRACER_BRIGHT : TRACER_DIM;
-  const k = rng.range(0.9, 1.1) * (pellet && !passed ? 0.55 : 1);
-  if (fx.budget(ctx.glow, 1, bright ? TIER.Vital : TIER.Normal) === 0) return;
-  ctx.glow.spawnTracer(x0, y0, e.z, ux, uy, len, TRACER_SPEED, tail, w, scale(color, k));
+  const style = bright ? TRACER_LOOK.bright : e.weapon === "scattergun" ? TRACER_LOOK.pellet : TRACER_LOOK.plain;
+  const w = look?.tracer ?? 1;
+  const k = rng.range(0.9, 1.1);
+  const tier = bright ? TIER.Vital : TIER.Normal;
+  if (fx.budget(ctx.lit, 1, tier) === 0) return;
+  const path = { x0, y0, z0, x1: e.x1, y1: e.y1, z1, speed: TRACER_SPEED, tail: style.tail };
+  ctx.lit.spawnTracer({ ...path, width: style.core * w, color: scale(style.color, k), kind: LIT_KIND.Tracer });
+  if (fx.budget(ctx.glow, 1, tier) === 0) return;
+  const halo = k * (TRACER_HALO_DAY + (1 - TRACER_HALO_DAY) * fx.dark);
+  ctx.glow.spawnTracer({ ...path, width: style.halo * w, color: scale(style.glow, halo), kind: GLOW_KIND.Tracer });
 }
 
 /** A round whizzed past someone: the local player flinches, and that round's tracer is drawn bright. */

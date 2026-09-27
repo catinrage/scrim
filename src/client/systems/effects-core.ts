@@ -172,6 +172,8 @@ export class FxEnv {
   readonly stats: FxStats = { events: {}, hidden: 0, dropped: 0, wallMarks: 0 };
   /** Shooters whose next bullet whizzed past the local player (its tracer is drawn bright). */
   readonly nearMiss = new Set<number>();
+  /** Where each soldier's last shot left the drawn muzzle (the flash): its bullets' tracers start there. */
+  readonly muzzles = new Map<number, { x: number; y: number; z: number }>();
   /** When each bullet hole still on a wall was made (effects-impacts keeps them bounded). */
   readonly markTimes: number[] = [];
   /** Last heading of each grenade by id: it keeps it once it stops rolling. */
@@ -219,6 +221,7 @@ export class FxEnv {
     this.decals.reset();
     this.later.length = 0;
     this.nearMiss.clear();
+    this.muzzles.clear();
     this.markTimes.length = 0;
     this.headings.clear();
     this.screenFlashes.length = 0;
