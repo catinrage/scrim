@@ -82,7 +82,10 @@ export function createBotBrain(): BotBrain {
   };
 }
 
-/** Reload progress; `stage` names the next keyframe (M3 emits `reload` events at each). */
+/**
+ * Reload stage in progress (sim/reload.ts). Each stage's `reload` event fires
+ * as it begins, except `shell`: one event per shell, as it goes in.
+ */
 export type ReloadStage = "idle" | "start" | "magOut" | "magIn" | "shell" | "bolt";
 
 export interface Soldier {
@@ -157,7 +160,16 @@ export interface Soldier {
   respawnTimer: number;
   /** Index of the spawn point used last. */
   spawnIndex: number;
+
+  // ------------------------------------------------------------ appended (M3)
+  /** Seconds since the last shot or swing (capped at SINCE_SHOT_CAP): recoil reset, rig kick. */
+  sinceShot: number;
+  /** Primary the soldier (re)spawns with (null: sidearm only). */
+  spawnPrimary: GunId | null;
 }
+
+/** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
+export const SINCE_SHOT_CAP = 10;
 
 export interface Grenade {
   readonly id: number;
@@ -221,6 +233,23 @@ export interface Dummy {
   resetTimer: number;
 }
 
+/**
+ * A weapon rack (map prop). Its weapon lies in `drops` (fromRack) until taken;
+ * then the rack stays empty for a while and a fresh one appears.
+ */
+export interface RackState {
+  /** Index of the rack in the map's props. */
+  readonly propId: number;
+  readonly weapon: GunId;
+  readonly x: number;
+  readonly y: number;
+  readonly rot: number;
+  /** Drop currently on the rack (-1: empty). */
+  dropId: number;
+  /** Seconds until an empty rack is refilled. */
+  timer: number;
+}
+
 /** Rules the sandbox panel can change. Read by the sim every tick. */
 export interface SimRules {
   /** Human soldiers take no damage. */
@@ -232,6 +261,11 @@ export interface SimRules {
   botsFire: boolean;
   /** Seconds before an automatic respawn. */
   respawnDelay: number;
+  // appended (M3)
+  /** Bullets and blades hurt teammates (off: they pass through them). */
+  friendlyFire: boolean;
+  /** Seconds before a dead bot respawns. */
+  botRespawnDelay: number;
 }
 
 export const DEFAULT_RULES: SimRules = {
@@ -241,6 +275,8 @@ export const DEFAULT_RULES: SimRules = {
   botsAi: true,
   botsFire: true,
   respawnDelay: 3,
+  friendlyFire: false,
+  botRespawnDelay: 4,
 };
 
 export interface SimState {
@@ -258,6 +294,9 @@ export interface SimState {
   smokes: SmokeCloud[];
   drops: DroppedWeapon[];
   dummies: Dummy[];
+  // appended (M3)
+  /** Weapon racks (map props) and their refill timers. */
+  racks: RackState[];
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -272,6 +311,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     smokes: [],
     drops: [],
     dummies: [],
+    racks: [],
   };
 }
 
@@ -335,5 +375,7 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     deaths: 0,
     respawnTimer: 0,
     spawnIndex: 0,
+    sinceShot: SINCE_SHOT_CAP,
+    spawnPrimary: primary,
   };
 }

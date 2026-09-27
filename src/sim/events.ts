@@ -30,6 +30,10 @@ export interface SimEventMap {
     burst: number;
     /** Rounds left in the magazine after this shot. */
     mag: number;
+    /** Bright tracer round (every Nth; its bullets carry the same flag). */
+    tracer?: boolean;
+    /** Spread cone half-angle (radians) the shot was fired with. */
+    spread?: number;
   };
   /** One bullet / pellet ray, from the muzzle to where it stopped. Tracers are drawn from these. */
   bullet: {
@@ -72,6 +76,8 @@ export interface SimEventMap {
     z: number;
     angle: number;
     headshot: boolean;
+    /** How far the blow travelled (m): damage numbers, falloff tuning. */
+    distance?: number;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {
@@ -143,7 +149,7 @@ export interface SimEventMap {
   /** A weapon fell to the floor (death or drop). */
   drop: { soldierId: number; dropId: number; weapon: WeaponId; x: number; y: number; vx: number; vy: number };
   /** A weapon was picked up from the floor or a rack. */
-  pickup: { soldierId: number; dropId: number; weapon: WeaponId };
+  pickup: { soldierId: number; dropId: number; weapon: WeaponId; fromRack?: boolean };
   /** A soldier left the game (sandbox: a bot removed). Forget anything kept per soldier. */
   leave: { soldierId: number };
   /**

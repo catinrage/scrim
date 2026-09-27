@@ -21,6 +21,8 @@ export interface WeaponDef {
   readonly damage: number;
   /** Knife heavy stab damage (alt). */
   readonly altDamage?: number;
+  /** Knife heavy stab rate (alt), swings per minute. */
+  readonly altRpm?: number;
   readonly pellets: number;
   /** Rounds per minute (max for semi-auto). */
   readonly rpm: number;
@@ -36,9 +38,14 @@ export interface WeaponDef {
   /** Hitscan range (m) and damage falloff: damage × falloff^(distance / 10 m). */
   readonly range: number;
   readonly falloff: number;
-  /** Spread (radians): standing base, added at full run speed, added per shot, cap, recovery per second. */
+  /**
+   * Spread cone half-angle (radians): standing base (`scoped` replaces it while
+   * scoped), added at full run speed, added per shot, cap, recovery per second
+   * (sim/spread.ts).
+   */
   readonly spread: {
     readonly base: number;
+    readonly scoped?: number;
     readonly moving: number;
     readonly perShot: number;
     readonly max: number;
@@ -46,6 +53,8 @@ export interface WeaponDef {
   };
   /** Recoil pattern: aim offsets (radians) per consecutive shot; loops on its tail. */
   readonly recoil: readonly number[];
+  /** Largest seeded jitter (radians) added to each recoil step (shotJitter: reproducible). */
+  readonly recoilJitter: number;
   /** Every Nth round is a bright tracer (all rounds draw a tracer). */
   readonly tracerEvery: number;
   /** Scope zoom levels via Alt (sniper). */
@@ -75,6 +84,7 @@ const grenade = (id: GrenadeKind, name: string): WeaponDef => ({
   falloff: 1,
   spread: NO_SPREAD,
   recoil: [],
+  recoilJitter: 0,
   tracerEvery: 0,
   grenade: id,
 });
@@ -99,6 +109,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     falloff: 0.96,
     spread: { base: 0.004, moving: 0.09, perShot: 0.012, max: 0.09, recovery: 0.28 },
     recoil: [0, 0.01, 0.022, 0.034, 0.042, 0.048, 0.05, 0.046, 0.052, 0.058, 0.05, 0.044, 0.054],
+    recoilJitter: 0.004,
     tracerEvery: 3,
   },
   scattergun: {
@@ -120,6 +131,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     falloff: 0.55,
     spread: { base: 0.07, moving: 0.05, perShot: 0.02, max: 0.1, recovery: 0.3 },
     recoil: [0],
+    recoilJitter: 0.01,
     tracerEvery: 1,
   },
   longshot: {
@@ -139,8 +151,9 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     runSpeed: 4.4,
     range: 120,
     falloff: 0.99,
-    spread: { base: 0.09, moving: 0.16, perShot: 0.08, max: 0.2, recovery: 0.35 },
+    spread: { base: 0.09, scoped: 0, moving: 0.16, perShot: 0.08, max: 0.2, recovery: 0.35 },
     recoil: [0],
+    recoilJitter: 0,
     tracerEvery: 1,
     scopes: 2,
   },
@@ -163,6 +176,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     falloff: 0.9,
     spread: { base: 0.006, moving: 0.05, perShot: 0.03, max: 0.12, recovery: 0.4 },
     recoil: [0, 0.02, 0.03, 0.035],
+    recoilJitter: 0.006,
     tracerEvery: 3,
   },
   knife: {
@@ -173,6 +187,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     hold: "knife",
     damage: 45,
     altDamage: 65,
+    altRpm: 60,
     pellets: 0,
     rpm: 150,
     magazine: 0,
@@ -185,6 +200,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     falloff: 1,
     spread: NO_SPREAD,
     recoil: [],
+    recoilJitter: 0,
     tracerEvery: 0,
   },
   he: grenade("he", "HE grenade"),

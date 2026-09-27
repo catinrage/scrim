@@ -11,13 +11,18 @@
 import { Emitter } from "../core/events";
 import type { CircleObstacle } from "./collision";
 import { idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
+import type { SimContext } from "./context";
+import { createDummies, stepDummies } from "./dummies";
+import { createRacks, stepDrops } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
-import type { MapData, SpawnPoint } from "./map-types";
+import type { MapData } from "./map-types";
+import { stepDead, teamSpawns } from "./respawn";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
-import { MAX_HP, SOLDIER_RADIUS, TICK_DT, type Team } from "./types";
+import { TICK_DT } from "./types";
+import { stepWeapons } from "./weapons";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -30,7 +35,7 @@ export interface SimOptions {
 /** Commands for this tick, by soldier id. Missing soldiers idle. */
 export type CommandSet = ReadonlyMap<number, Command>;
 
-export class Sim {
+export class Sim implements SimContext {
   readonly map: GameMap;
   /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
   readonly state: SimState;
@@ -43,7 +48,7 @@ export class Sim {
     this.map = new GameMap(mapData);
     this.seed = (opts.seed ?? DEFAULT_SEED) >>> 0;
     this.state = createState(this.seed, { ...DEFAULT_RULES, ...opts.rules });
-    this.placeDummies();
+    this.populate();
   }
 
   /** Rules in force; they live in the state (hashed, snapshotted). Assign a new object to change them. */
@@ -62,7 +67,7 @@ export class Sim {
 
   /** Add a soldier at its team's next spawn point. */
   addSoldier(init: Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }): Soldier {
-    const spawns = this.teamSpawns(init.team);
+    const spawns = teamSpawns(this.map, init.team);
     const index = this.state.soldiers.filter((s) => s.team === init.team).length % Math.max(1, spawns.length);
     const spawn = spawns[index] ?? this.map.data.spawns[0]!;
     const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spawn.x, y: init.y ?? spawn.y });
@@ -88,14 +93,15 @@ export class Sim {
 
   /**
    * Back to the initial state (sandbox restart): same seed and rules, the same
-   * roster re-added in order (so ids repeat), dummies standing, nothing thrown
-   * or dropped. Emits `reset`, then a `spawn` per soldier.
+   * roster re-added in order with the same loadouts (so ids repeat), dummies
+   * standing, racks full, nothing thrown or dropped. Emits `reset`, then a
+   * `spawn` per soldier.
    */
   reset(): void {
-    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot }));
+    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary }));
     Object.assign(this.state, createState(this.seed, this.state.rules));
     this.log.length = 0;
-    this.placeDummies();
+    this.populate();
     this.emit("reset", { seed: this.seed });
     for (const r of roster) this.addSoldier(r);
   }
@@ -109,10 +115,12 @@ export class Sim {
     for (const s of st.soldiers) {
       const cmd = sanitizeCommand(commands.get(s.id) ?? idleCommand(s.aim));
       if (s.alive) this.stepSoldier(s, cmd);
-      else this.stepDead(s, cmd);
+      else stepDead(this, s, cmd);
       s.buttons = cmd.buttons;
     }
-    // M3+: weapons (fire, reload, switch) · M4: grenades, smoke · M5: bots (commands), dummies, drops.
+    stepDrops(this);
+    stepDummies(this);
+    // M4: grenades, smoke · M5: bots (their commands are built before the soldier loop).
   }
 
   /** FNV hash of the whole state: equal hashes ⇔ (almost surely) equal states. */
@@ -140,37 +148,13 @@ export class Sim {
       s.flashlight = !s.flashlight;
       this.emit("flashlight", { soldierId: s.id, on: s.flashlight });
     }
+    stepWeapons(this, s, cmd);
   }
 
-  private stepDead(s: Soldier, cmd: Command): void {
-    s.respawnTimer = Math.max(0, s.respawnTimer - TICK_DT);
-    if (s.respawnTimer > 0 && !pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn)) return;
-    const spawns = this.teamSpawns(s.team);
-    if (spawns.length === 0) return;
-    s.spawnIndex = (s.spawnIndex + 1) % spawns.length;
-    placeAtSpawn(s, spawns[s.spawnIndex]!, this.rules.armour);
-    this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
-  }
-
-  private placeDummies(): void {
-    for (const d of this.map.data.dummies) {
-      this.state.dummies.push({
-        id: this.state.nextId++,
-        x: d.x,
-        y: d.y,
-        facing: d.facing,
-        radius: SOLDIER_RADIUS,
-        hp: MAX_HP,
-        maxHp: MAX_HP,
-        lastHit: null,
-        resetTimer: 0,
-      });
-    }
-  }
-
-  private teamSpawns(team: Team): readonly SpawnPoint[] {
-    const own = this.map.data.spawns.filter((p) => p.team === team);
-    return own.length > 0 ? own : this.map.data.spawns;
+  /** The map's dummies and weapon racks, in a fixed order (ids repeat after reset). */
+  private populate(): void {
+    createDummies(this.state, this.map);
+    createRacks(this.state, this.map);
   }
 
   /** Living bodies other than `id`, as collision circles. */
