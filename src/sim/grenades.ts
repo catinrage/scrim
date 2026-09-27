@@ -12,15 +12,17 @@
  *
  * In the world (`stepGrenades`, once per tick after the soldiers): flash
  * blindness fades, every grenade flies its physics (`bounce` for each
- * audible contact, `rest` when it stops), fuses burn, and HE, flashbangs and
- * smoke go off (sim/blast.ts); smoke clouds age and end.
+ * audible contact, `rest` when it stops) — off the walls, the props, and the
+ * soldiers and standing dummies where they now stand — fuses burn, and HE,
+ * flashbangs and smoke go off (sim/blast.ts); smoke clouds age and end.
  */
 import { BUTTON, hasButton, type Command } from "./command";
 import type { SimContext } from "./context";
 import { decayBlind, explodeHe, popFlash, popSmoke, stepSmokes } from "./blast";
 import { GRENADE, isAudible, stepGrenadeBody, throwLaunch, type Contact } from "./grenade-physics";
+import { bodyPost, type Post } from "./grenade-posts";
 import { bestSlot, ownsSlot } from "./loadout";
-import type { Grenade, SimRules, Soldier } from "./state";
+import type { Grenade, SimRules, SimState, Soldier } from "./state";
 import { equip, nextGrenade } from "./switching";
 import { TICK_DT, type GrenadeKind, type Slot } from "./types";
 
@@ -110,10 +112,11 @@ export function stepGrenades(ctx: SimContext): void {
   const st = ctx.state;
   for (const s of st.soldiers) decayBlind(s);
   const contacts: Contact[] = [];
+  const bodies = st.grenades.some((g) => !g.resting) ? bodiesInTheWay(st) : [];
   for (let i = 0; i < st.grenades.length; ) {
     const g = st.grenades[i]!;
     g.fuse = Math.max(0, g.fuse - TICK_DT);
-    if (!g.resting) fly(ctx, g, contacts);
+    if (!g.resting) fly(ctx, g, contacts, bodies);
     if (!goesOff(g)) {
       i++;
       continue;
@@ -126,12 +129,20 @@ export function stepGrenades(ctx: SimContext): void {
   stepSmokes(ctx);
 }
 
+/** Living soldiers and standing dummies, where they stand after this tick's moves: grenades bounce off them. */
+function bodiesInTheWay(st: SimState): Post[] {
+  const out: Post[] = [];
+  for (const s of st.soldiers) if (s.alive) out.push(bodyPost(s.x, s.y, s.radius, "flesh"));
+  for (const d of st.dummies) if (d.resetTimer <= 0) out.push(bodyPost(d.x, d.y, d.radius, "cloth"));
+  return out;
+}
+
 /** HE and flashbangs on their fuse; smoke once it rests, or when its fuse runs out. */
 const goesOff = (g: Grenade): boolean => g.fuse <= 0 || (g.kind === "smoke" && g.resting);
 
-function fly(ctx: SimContext, g: Grenade, contacts: Contact[]): void {
+function fly(ctx: SimContext, g: Grenade, contacts: Contact[], bodies: readonly Post[]): void {
   contacts.length = 0;
-  stepGrenadeBody(ctx.map, g, TICK_DT, contacts);
+  stepGrenadeBody(ctx.map, g, TICK_DT, contacts, bodies);
   for (const c of contacts) {
     if (!isAudible(c)) continue;
     g.bounces++;

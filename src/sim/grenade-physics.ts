@@ -25,10 +25,15 @@
  *   speed loses Coulomb friction, floorFriction × (1 + e) × impact speed.
  *   Below `rollSpeed` it stops hopping and rolls, slowing by the surface's
  *   ROLL_FRICTION until it rests (`resting`, never moved again).
+ * - Round props (the map's `posts`) and bodies (passed in by the sim) are
+ *   upright cylinders (sim/grenade-posts.ts), solved the same way: reaching
+ *   one's rim below its top is a wall bounce off its side; above a prop's
+ *   top it flies over, lands on the top and rolls off the rim.
  *
  * `z` is the height of the body's lowest point: 0 on the floor, the tile's
  * top on a crate.
  */
+import { belowTop, insideRim, rimState, sideNormal, type Post } from "./grenade-posts";
 import { COVERED_ROOF_HEIGHT, type Surface } from "./map-types";
 import { TICK_DT } from "./types";
 
@@ -106,7 +111,18 @@ export interface PhysicsMap {
   isCovered(tx: number, ty: number): boolean;
   wallSurface(tx: number, ty: number): Surface;
   floorSurface(tx: number, ty: number): Surface;
+  /** Round props grenades bounce off (none when absent). */
+  readonly posts?: readonly Post[];
 }
+
+/** Everything a grenade can meet: the map, its props, and the bodies standing about this tick. */
+interface Scene {
+  readonly map: PhysicsMap;
+  readonly props: readonly Post[];
+  readonly bodies: readonly Post[];
+}
+
+const NO_POSTS: readonly Post[] = [];
 
 /** Contacts loud enough to announce (`bounce` events, the predicted arc's bounce marks). */
 export const isAudible = (c: Contact): boolean => c.speed >= GRENADE.quietImpact;
@@ -134,10 +150,16 @@ export function throwLaunch(thrower: { x: number; y: number; vx: number; vy: num
   };
 }
 
-/** Advance a body by `dt` (one tick by default), appending every contact to `contacts`. */
-export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, dt = TICK_DT, contacts?: Contact[]): void {
+/**
+ * Advance a body by `dt` (one tick by default), appending every contact to
+ * `contacts`. `bodies`: soldiers and dummies in the way this tick (a body
+ * the grenade is inside of, such as its thrower's as it leaves the hand, is
+ * ignored until the grenade is out of it).
+ */
+export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS): void {
+  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies };
   const h = dt / GRENADE.substeps;
-  for (let i = 0; i < GRENADE.substeps && !b.resting; i++) subStep(map, b, h, contacts);
+  for (let i = 0; i < GRENADE.substeps && !b.resting; i++) subStep(scene, b, h, contacts);
 }
 
 export interface ArcPoint {
@@ -158,8 +180,9 @@ export interface ArcPrediction {
 
 /**
  * The path a grenade leaving with `launch` will fly for `seconds` (its fuse,
- * say) or until it rests — exactly, since it runs the same physics. Pure: the
- * client calls it every frame while a grenade is held
+ * say) or until it rests — exactly, since it runs the same physics (props
+ * included; soldiers, who move, are not). Pure: the client calls it every
+ * frame while a grenade is held
  * (`predictArc(sim.map, throwLaunch(soldier, lob), FUSE[kind])`).
  */
 export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, seconds = 3): ArcPrediction {
@@ -193,19 +216,35 @@ function blocks(map: PhysicsMap, tx: number, ty: number, z: number): boolean {
 const groundSurface = (map: PhysicsMap, tx: number, ty: number): Surface =>
   map.heightAt(tx, ty) > 0 ? map.wallSurface(tx, ty) : map.floorSurface(tx, ty);
 
+interface Ground {
+  h: number;
+  surface: Surface;
+}
+
+/** The ground under the body: its tile's (floor or top), or the top of a prop it is over. */
+function groundOf(sc: Scene, b: GrenadeBody, cx: number, cy: number): Ground {
+  let h = sc.map.heightAt(cx, cy);
+  let over: Post | null = null;
+  for (const p of sc.props) {
+    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + GRENADE.radius, b.x, b.y, b.vx, b.vy)) continue;
+    h = p.top;
+    over = p;
+  }
+  return { h, surface: over ? over.surface : groundSurface(sc.map, cx, cy) };
+}
+
 const wallSurfaceOf = (map: PhysicsMap, tx: number, ty: number): Surface => (map.inBounds(tx, ty) ? map.wallSurface(tx, ty) : "stone");
 
-function subStep(map: PhysicsMap, b: GrenadeBody, dt: number, out?: Contact[]): void {
-  const cx = cellOf(b.x, b.vx);
-  const cy = cellOf(b.y, b.vy);
-  if (b.vz === 0 && b.z <= map.heightAt(cx, cy) + Z_EPS) {
+function subStep(sc: Scene, b: GrenadeBody, dt: number, out?: Contact[]): void {
+  const ground = groundOf(sc, b, cellOf(b.x, b.vx), cellOf(b.y, b.vy));
+  if (b.vz === 0 && b.z <= ground.h + Z_EPS) {
     // Rolling: slow down by the surface's friction; rest when it runs out.
     const speed = Math.hypot(b.vx, b.vy);
-    const next = speed - ROLL_FRICTION[groundSurface(map, cx, cy)] * dt;
+    const next = speed - ROLL_FRICTION[ground.surface] * dt;
     if (next <= 0) {
       b.vx = 0;
       b.vy = 0;
-      b.z = map.heightAt(cx, cy);
+      b.z = ground.h;
       b.resting = true;
       return;
     }
@@ -213,8 +252,8 @@ function subStep(map: PhysicsMap, b: GrenadeBody, dt: number, out?: Contact[]): 
     b.vy *= next / speed;
   }
   let left = dt;
-  for (let n = 0; n < MAX_EVENTS && left > 0; n++) left -= advance(map, b, left, out);
-  touchWalls(map, b, out);
+  for (let n = 0; n < MAX_EVENTS && left > 0; n++) left -= advance(sc, b, left, out);
+  touchWalls(sc, b, out);
 }
 
 /** What ends a flight segment. */
@@ -222,12 +261,15 @@ const NONE = 0;
 const CROSS = 1;
 const FLOOR = 2;
 const CEILING = 3;
+const POST = 4;
 
 /** Fly to the first event within `limit` seconds and respond to it. Returns the time used. */
-function advance(map: PhysicsMap, b: GrenadeBody, limit: number, out?: Contact[]): number {
+function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): number {
+  const map = sc.map;
   const cx = cellOf(b.x, b.vx);
   const cy = cellOf(b.y, b.vy);
-  const ground = map.heightAt(cx, cy);
+  const floor = groundOf(sc, b, cx, cy);
+  const ground = floor.h;
   const rolling = b.vz === 0 && b.z <= ground + Z_EPS;
   if (rolling) b.z = ground;
   const g = rolling ? 0 : GRENADE.gravity;
@@ -239,6 +281,11 @@ function advance(map: PhysicsMap, b: GrenadeBody, limit: number, out?: Contact[]
   if (tc <= t) {
     t = tc;
     event = CROSS;
+  }
+  const post = nextPost(sc, b, t);
+  if (post) {
+    t = post.t;
+    event = POST;
   }
   if (!rolling) {
     const tf = timeToFall(Math.max(0, b.z - ground), b.vz, g);
@@ -260,7 +307,10 @@ function advance(map: PhysicsMap, b: GrenadeBody, limit: number, out?: Contact[]
   b.vz -= g * t;
   switch (event) {
     case FLOOR:
-      bounceFloor(map, b, cx, cy, ground, out);
+      bounceFloor(b, floor, out);
+      break;
+    case POST:
+      atPost(b, post!.post, out);
       break;
     case CEILING:
       out?.push({ kind: "ceiling", x: b.x, y: b.y, z: COVERED_ROOF_HEIGHT, nx: 0, ny: 0, nz: -1, speed: b.vz, surface: "stone" });
@@ -291,10 +341,10 @@ function timeToRise(h: number, vz: number, g: number): number {
   return (2 * h) / (vz + Math.sqrt(disc));
 }
 
-function bounceFloor(map: PhysicsMap, b: GrenadeBody, cx: number, cy: number, ground: number, out?: Contact[]): void {
+function bounceFloor(b: GrenadeBody, ground: Ground, out?: Contact[]): void {
   const vin = Math.max(0, -b.vz);
-  b.z = ground;
-  out?.push({ kind: "floor", x: b.x, y: b.y, z: ground, nx: 0, ny: 0, nz: 1, speed: vin, surface: groundSurface(map, cx, cy) });
+  b.z = ground.h;
+  out?.push({ kind: "floor", x: b.x, y: b.y, z: ground.h, nx: 0, ny: 0, nz: 1, speed: vin, surface: ground.surface });
   const slide = Math.hypot(b.vx, b.vy);
   if (slide > 0) {
     const k = Math.max(0, slide - GRENADE.floorFriction * (1 + GRENADE.floorRestitution) * vin) / slide;
@@ -330,6 +380,37 @@ function cross(map: PhysicsMap, b: GrenadeBody, cx: number, cy: number, onX: boo
   else if (onY && blocks(map, cx, ny, b.z)) crossHit(b, 0, -sy, wallSurfaceOf(map, cx, ny), out);
 }
 
+/** The first rim of a prop or body the body reaches sooner than `limit` s (see grenade-posts.ts). */
+function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
+  let best: Post | null = null;
+  let t = limit;
+  for (const list of [sc.props, sc.bodies]) {
+    for (const p of list) {
+      const rim = rimState(p.x, p.y, p.r + GRENADE.radius, b.x, b.y, b.vx, b.vy);
+      let at = rim.t;
+      if (rim.inside && belowTop(p, b.z)) {
+        // At its side moving in: now. Inside it (a body walked into the grenade): ignored until it is out.
+        if (!rim.onRim) continue;
+        at = 0;
+      }
+      if (at < t) {
+        t = at;
+        best = p;
+      }
+    }
+  }
+  return best ? { post: best, t } : null;
+}
+
+/** On a post's rim: below its top, bounce off its side; above it, fly on (over it, or off its rim). */
+function atPost(b: GrenadeBody, p: Post, out?: Contact[]): void {
+  if (!belowTop(p, b.z)) return;
+  const [nx, ny] = sideNormal(p, b.x, b.y);
+  if (!bounceWall(b, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out)) return;
+  b.x += nx * PULL_BACK;
+  b.y += ny * PULL_BACK;
+}
+
 /** A fast body's centre reached a wall face: bounce, and step back off the face into its own tile. */
 function crossHit(b: GrenadeBody, nx: number, ny: number, surface: Surface, out?: Contact[]): void {
   if (!bounceWall(b, nx, ny, b.x, b.y, surface, out)) return;
@@ -360,10 +441,11 @@ function bounceWall(b: GrenadeBody, nx: number, ny: number, px: number, py: numb
  * from the closest point and bounce off that normal. Slow grenades meet walls
  * here; fast ones are caught exactly by `cross` first, so none gets through.
  */
-function touchWalls(map: PhysicsMap, b: GrenadeBody, out?: Contact[]): void {
+function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
+  const map = sc.map;
   const r = GRENADE.radius;
   for (let iter = 0; iter < 3; iter++) {
-    let moved = false;
+    let moved = touchProps(sc, b, out);
     const tx0 = Math.floor(b.x - r);
     const tx1 = Math.floor(b.x + r);
     const ty0 = Math.floor(b.y - r);
@@ -391,6 +473,21 @@ function touchWalls(map: PhysicsMap, b: GrenadeBody, out?: Contact[]): void {
     }
     if (!moved) break;
   }
+}
+
+/** A wall push can put the ball into a prop standing close to it: push it back out off the prop's side. */
+function touchProps(sc: Scene, b: GrenadeBody, out?: Contact[]): boolean {
+  let moved = false;
+  for (const p of sc.props) {
+    const rim = p.r + GRENADE.radius;
+    if (!belowTop(p, b.z) || Math.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9) continue;
+    const [nx, ny] = sideNormal(p, b.x, b.y);
+    b.x = p.x + nx * (rim + PULL_BACK);
+    b.y = p.y + ny * (rim + PULL_BACK);
+    bounceWall(b, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out);
+    moved = true;
+  }
+  return moved;
 }
 
 /** Outward normal of the tile face nearest to a point on (or in) the tile. */
