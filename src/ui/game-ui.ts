@@ -18,7 +18,7 @@ import { WEAPONS } from "../sim/weapons-data";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay } from "./debug-overlay";
 import { Floaters, type Projector } from "./floaters";
-import { hudModel, killedBy, respawnModel, spreadPixels } from "./format";
+import { hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels } from "./format";
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -124,6 +124,7 @@ export class GameUi {
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
+    this.hud.status = sandboxStatus(ctx.settings);
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const marker = this.events.takeMarker();
     if (marker) this.crosshair.hit(marker, ctx.settings.hitFlash);

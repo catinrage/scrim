@@ -191,6 +191,20 @@ export function spreadPixels(cone: number, dist: number, view: { viewHeight: num
   return Math.max(CROSSHAIR_MIN_GAP, Math.min(CROSSHAIR_MAX_GAP, px));
 }
 
+// ------------------------------------------------------- sandbox status
+
+/** The sandbox settings that change how the game plays, as short labels for the HUD (none at the defaults). */
+export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean }): string[] {
+  const out: string[] = [];
+  if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
+  if (s.godMode) out.push("God mode");
+  if (!s.infiniteAmmo) out.push("Counted ammo");
+  if (!s.fogOfWar) out.push("No fog of war");
+  if (!s.botsAi) out.push("Bots idle");
+  else if (!s.botsFire) out.push("Bots hold fire");
+  return out;
+}
+
 // ---------------------------------------------------------- time of day
 
 /** "18:00" for 18 hours; minutes rounded to 5. */

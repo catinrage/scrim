@@ -17,7 +17,8 @@ cobalt for the two teams.
 | Above the bottom | Hints with keycaps: `[R] Reload`, "Low ammo", "Out of ammo — [Q] switch", "Reloading", the grenade keys while one is up, `[E] Pick up Longshot` within reach of a weapon |
 | Centre, dead | The respawn prompt: "Down", the killer's name and weapon glyph, a ring counting the 3 s down, `[Space] respawn now` lit once Space works (after 0.5 s) |
 | Top right | The kill feed, CS2D-style: killer, weapon silhouette (muzzle toward the victim), victim, in team colours; dummies by name ("Dummy 3"); rows the player is in are framed in amber; 6 rows, 7 s each, fading |
-| Top left | The round radar, north up, centred on the player: the map as a plan drawing (solids outlined), the eye's **line of sight** (the sim's rule, walls then dense smoke, cast round the eye at 20 Hz), teammates (with facing ticks, a cross when dead), enemies only while seen, sound pings as rings, a slow Sonic Sense sweep |
+| Top centre | Quiet chips for the sandbox rules in force that change play: ½× / ¼× time, God mode, Counted ammo, No fog of war, Bots idle / Bots hold fire (none at the defaults) |
+| Top left | The round radar, north up, centred on the player: the map as a plan drawing (solids outlined), the eye's **line of sight** (the sim's rule, walls then dense smoke, cast round the eye at 20 Hz), teammates (with facing ticks, a cross when dead), enemies only while seen, sound pings as rings, compass ticks on the rim, a slow Sonic Sense sweep |
 | Over soldiers | Name tags in team colours with a thin health line; teammates always, enemies only while the local eye sees them (`visibility.canSee`) |
 | Over targets | Floating damage numbers for the player's hits (pellets and bursts on one target within 0.18 s add up), lifting off the target and fanning out; red on a kill (`settings.damageNumbers`) |
 | In the world | **Sound pings**: a gunshot, blast or running footstep the player hears but cannot see rings out where it happened — a warm double front for shots and blasts, a small one for steps (glow `Ring` particles; `settings.soundPings`) |
@@ -57,6 +58,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
   `menuUp`, `menuDown`, `menuAccept`, `menuBack` on the gamepad (d-pad up / down, A, B — the same buttons also keep
   their play actions) and exported `PAD_BINDINGS` for the binding tests. The keyboard moves through menus with the
   focused DOM controls (↑ ↓ / W S, Space or Enter presses).
+- **Leaving the window pauses** (live play; never in `?manual`), so nobody is shot while alt-tabbed.
 - **Menus never leak into play**: menus and the panel take pointer events (clicks never reach the canvas); any open
   layer calls `ctx.setControlsEnabled(false)`; the pause menu calls `ctx.setPaused(true)` (the loop's time scale goes
   to 0, the sim clock stops). The OS cursor comes back over menus (`body.ui-cursor`).
@@ -96,7 +98,7 @@ its start time; live play is unaffected).
 
 ## Tests
 
-`ui-format` (view model, infinite ammo, ammo states and hints, knife and grenades, reload progress through the stages,
+`ui-format` (view model, sandbox status chips, infinite ammo, ammo states and hints, knife and grenades, reload progress through the stages,
 respawn and killer, crosshair size, clock and day names), `ui-prefs` (round trip, sandbox rules not stored, garbage
 clamped or dropped, storage that throws), `ui-events` (markers, merged numbers and the kill feed from real sim fire,
 dummies' names, aging and caps, pings heard-not-seen and every way they are suppressed, reset, rays), `ui-controls`

@@ -12,6 +12,7 @@ import {
   dayPart,
   hudModel,
   killedBy,
+  sandboxStatus,
   reloadProgress,
   respawnModel,
   spreadPixels,
@@ -132,6 +133,17 @@ describe("crosshair size", () => {
     expect(spreadPixels(0.03, 8, { ...VIEW, viewHeight: 22 }, 720, 1.2)).toBeLessThan(a);
     // tan(0.03) × 8 m ≈ 0.24 m, ×1.06 perspective at chest height, × 48 px per tile.
     expect(a).toBeCloseTo(Math.tan(0.03) * 8 * (20.4 / 19.2) * 48, 3);
+  });
+});
+
+describe("sandbox status chips", () => {
+  test("nothing at the defaults; each rule that changes play shows", () => {
+    const base = { slowMotion: 1, godMode: false, fogOfWar: true, botsAi: true, botsFire: true, infiniteAmmo: true };
+    expect(sandboxStatus(base)).toEqual([]);
+    expect(sandboxStatus({ ...base, slowMotion: 0.25, godMode: true })).toEqual(["¼× time", "God mode"]);
+    expect(sandboxStatus({ ...base, slowMotion: 0.5, fogOfWar: false, infiniteAmmo: false })).toEqual(["½× time", "Counted ammo", "No fog of war"]);
+    expect(sandboxStatus({ ...base, botsFire: false })).toEqual(["Bots hold fire"]);
+    expect(sandboxStatus({ ...base, botsAi: false, botsFire: false })).toEqual(["Bots idle"]);
   });
 });
 

@@ -156,6 +156,7 @@ export const UI_SCENARIOS: Scenarios = {
 
     await control(page, "sandbox", "god-mode");
     check((await g("g.sim.rules.godMode")) === true, "god mode reaches the sim rules");
+    check((await text(page, '[data-ui="status"]')).includes("God mode"), "the HUD shows a God mode chip");
     await control(page, "sandbox", "infinite-ammo");
     check((await g("g.sim.rules.infiniteAmmo")) === false, "infinite ammo off reaches the sim rules");
     await control(page, "sandbox", "armour");
