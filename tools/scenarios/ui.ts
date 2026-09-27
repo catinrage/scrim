@@ -6,7 +6,7 @@
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
 import { run, type Scenarios } from "./common";
-import { check, clip, control, faceViper, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { check, checkLayout, clip, control, faceViper, fillScene, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = {
   /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, radar, an enemy's name tag. */
@@ -245,6 +245,40 @@ export const UI_SCENARIOS: Scenarios = {
     await step(page, 1 / 30);
     const off = await get<{ bodies: number; rays: number; rows: number }>(page, "__echo.ext.ui.debug()");
     check(off.bodies + off.rays + off.rows === 0 && !(await shown(page, ".debug-card")), "all views off: nothing drawn");
+  },
+
+  /**
+   * Layout at the harness size (run it with SHOT_W / SHOT_H: 1280×720, 1920×1080, 960×540): the busy HUD at noon
+   * (kill feed, hint, hit marker, damage number, tags), the scoreboard, pause, settings and the panel — each checked
+   * to fit the window and not to overlap its neighbours.
+   */
+  async "ui-layout"(page, snap) {
+    await reopenWithBots(page);
+    await stage(page, { time: "noon" });
+    await fillScene(page);
+    await checkLayout(page, "hud", [".radar", ".killfeed", ".hud-status", ".hud-vitals", ".hud-arms", ".hud-hint.is-visible"]);
+    await shot(page, snap, "hud", ["hitmark", "ripple"]);
+    await page.keyboard.down("Tab");
+    await step(page, 1 / 30);
+    await checkLayout(page, "scoreboard", [".scoreboard"]);
+    await shot(page, snap, "scoreboard");
+    await page.keyboard.up("Tab");
+    await press(page, "Escape");
+    await checkLayout(page, "pause", [".menu-column", ".controls-card"]);
+    await shot(page, snap, "pause");
+    await page.click('[data-ui="pause"] [data-action="settings"]');
+    await step(page, 1 / 30);
+    await checkLayout(page, "settings", ['[data-ui="settings"] .settings-panel']);
+    await shot(page, snap, "settings");
+    await press(page, "Escape");
+    await press(page, "Escape");
+    await press(page, "F1");
+    await checkLayout(page, "panel", [".sandbox", ".killfeed", ".hud-arms"]);
+    await page.keyboard.down("Tab");
+    await step(page, 1 / 30);
+    await checkLayout(page, "panel + scoreboard", [".sandbox", ".scoreboard"]);
+    await shot(page, snap, "panel");
+    await page.keyboard.up("Tab");
   },
 
   /** Sound pings: a shot and a blast out of sight ring in the world and on the radar; seen ones and switched-off ones do not. */

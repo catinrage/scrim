@@ -13,12 +13,16 @@ import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
 
 /** Height of a name tag above the floor (m): just over the helmet. */
 const TAG_HEIGHT = 2.05;
-/** Damage numbers start above the target's head, off to one side of the crosshair, and rise over their life (CSS px). */
-const NUMBER_HEIGHT = 1.5;
-const NUMBER_LIFT = 24;
-const NUMBER_RISE = 30;
+/**
+ * The tag stands this far north of the body (m; the camera looks straight
+ * down, so "up the screen" is north): its health line clears the helmet at
+ * any zoom instead of crossing it.
+ */
+const TAG_NORTH = 0.55;
+/** Damage numbers start just over the target's tag (the CSS lifts them by the tag's height) and rise (CSS px). */
+const NUMBER_RISE = 26;
 /** Sideways offsets taken in turn, so numbers from a burst fan out instead of stacking. */
-const NUMBER_SPREAD = [14, 30, 6, 38, 22] as const;
+const NUMBER_SPREAD = [0, 20, -20, 38, -38] as const;
 
 export interface Projector {
   /** CSS px of a world point at height z, or null when it is off screen. */
@@ -51,7 +55,7 @@ export class Floaters {
     for (const s of soldiers) {
       if (!s.alive || !show(s)) continue;
       const p = pose(s);
-      const at = proj.toScreen(p.x, p.y, TAG_HEIGHT);
+      const at = proj.toScreen(p.x, p.y - TAG_NORTH, TAG_HEIGHT);
       if (!at) continue;
       seen.add(s.id);
       const tag = this.tagFor(s);
@@ -73,7 +77,7 @@ export class Floaters {
     }
     if (!enabled) return;
     for (const n of list) {
-      const at = proj.toScreen(n.x, n.y, NUMBER_HEIGHT);
+      const at = proj.toScreen(n.x, n.y - TAG_NORTH, TAG_HEIGHT);
       let entry = this.numbers.get(n);
       if (!entry) {
         entry = { node: el("span", "dmg"), dx: NUMBER_SPREAD[this.spread++ % NUMBER_SPREAD.length]! };
@@ -91,7 +95,7 @@ export class Floaters {
       node.classList.toggle("is-kill", n.kill);
       node.classList.toggle("is-big", n.amount >= 60);
       const rise = NUMBER_RISE * (1 - (1 - t) * (1 - t));
-      node.style.transform = `translate3d(${(at.x + entry.dx).toFixed(1)}px, ${(at.y - NUMBER_LIFT - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;
+      node.style.transform = `translate3d(${(at.x + entry.dx).toFixed(1)}px, ${(at.y - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;
       node.style.opacity = (t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3)).toFixed(2);
     }
   }

@@ -1,11 +1,15 @@
 /* --------------------------------------------------------- sandbox panel */
 
+#ui {
+  --panel-w: min(22rem, 92vw);
+}
+
 .sandbox {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(22rem, 92vw);
+  width: var(--panel-w);
   display: flex;
   flex-direction: column;
   background: linear-gradient(90deg, rgba(16, 10, 5, 0.86), rgba(12, 8, 4, 0.95));
@@ -57,14 +61,25 @@
   border-top: 1px solid var(--line-soft);
 }
 
+/* With the drawer open, everything on the right moves to its edge and what is centred centres on the play area. */
 #ui.has-panel .killfeed,
 #ui.has-panel .hud-arms {
-  right: calc(min(22rem, 92vw) + var(--gutter));
+  right: calc(var(--panel-w) + var(--gutter));
+}
+
+#ui.has-panel .hud-status,
+#ui.has-panel .hud-hint,
+#ui.has-panel .scoreboard {
+  left: calc((100% - var(--panel-w)) / 2);
+}
+
+#ui.has-panel .scoreboard {
+  width: min(52rem, calc(100% - var(--panel-w) - 2 * var(--gutter)));
 }
 
 /* The corner shade follows the ammo block to the panel's edge. */
 #ui.has-panel .hud::before {
-  right: min(22rem, 92vw);
+  right: var(--panel-w);
 }
 
 @keyframes slide-in {
