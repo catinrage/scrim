@@ -12,13 +12,14 @@
  * empty gun clicks (`dryfire`) and starts a reload if there is anything to
  * load. A shell reload is interrupted by a fresh trigger press with a shell
  * in the tube. Alt scopes the Longshot (level 1, 2, off) and stabs with the
- * knife. Grenades (slot 4) are switched to here and thrown by sim/grenades.ts
- * (sim track, part 2) at the hook below.
+ * knife. Grenades (slot 4) are switched to here and thrown by
+ * sim/grenades.ts (pin, hold to aim, release to throw).
  */
 import { BUTTON, hasButton, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
 import { dropHeld, tryPickup } from "./drops";
 import { fireGun } from "./firing";
+import { stepGrenadeHand } from "./grenades";
 import { heldItem, setScope } from "./loadout";
 import { swingKnife } from "./melee";
 import { cancelReload, canReload, startReload, stepReload } from "./reload";
@@ -46,8 +47,8 @@ export function stepWeapons(ctx: SimContext, s: Soldier, cmd: Command): void {
   stepReload(ctx, s, def);
   let fired = false;
   if (def.mode === "melee") fired = stepKnife(ctx, s, def, cmd, cycling);
-  else if (def.mode !== "throw") fired = stepGun(ctx, s, def, cmd, prev, cycling);
-  // def.mode === "throw": grenades (hold to aim, release to throw) hook in here — sim/grenades.ts, part 2.
+  else if (def.mode === "throw") stepGrenadeHand(ctx, s, cmd);
+  else fired = stepGun(ctx, s, def, cmd, prev, cycling);
   if (!fired) s.fireCooldown = Math.max(0, s.fireCooldown);
   recoverAccuracy(s, def, TICK_DT, fired);
 }

@@ -1,0 +1,180 @@
+/**
+ * How bots get about (PLAN §4 "patrol: walk between points using A*"): an A*
+ * path over the tiles (sim/pathfinding.ts, from Sonic Sense) to a goal,
+ * followed point by point, cutting corners where the straight line is clear
+ * for a body; the patrol points of a map; and getting unstuck — a bot that
+ * wants to move but has not made progress for NAV.stuckTime sidesteps and
+ * plans again.
+ *
+ * Bots walk the tiles a soldier can stand on: floor, minus the tiles taken by
+ * a blocking prop (a barrel, a palm's trunk, the well).
+ */
+import type { Vec2 } from "../core/math";
+import type { SimContext } from "./context";
+import type { GameMap } from "./game-map";
+import { traceTiles } from "./hitscan";
+import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
+import { nextRandom } from "./random";
+import type { BotBrain, Soldier } from "./state";
+import { SOLDIER_RADIUS, TICK_DT } from "./types";
+
+export const NAV = {
+  /** Within this of its goal a bot has arrived (m). */
+  arrive: 0.5,
+  /** Within this of a path point it heads for the next (m). */
+  reach: 0.35,
+  /** A goal that moved farther than this is planned for afresh (m). */
+  repath: 1.5,
+  /** Shortcuts: how far ahead, and how many points per tick at most. */
+  lookAhead: 8,
+  shortcuts: 3,
+  /** Stuck: less than stuckDist of progress in stuckTime s while trying to move. */
+  stuckTime: 0.9,
+  stuckDist: 0.35,
+  /** Seconds of a sidestep. */
+  dodgeTime: 0.5,
+} as const;
+
+/** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
+export interface Steer {
+  mx: number;
+  my: number;
+  arrived: boolean;
+  failed: boolean;
+}
+
+const ARRIVED: Steer = { mx: 0, my: 0, arrived: true, failed: false };
+const FAILED: Steer = { mx: 0, my: 0, arrived: false, failed: true };
+/** Clearance kept from walls when cutting corners (m). */
+const CLEARANCE = SOLDIER_RADIUS + 0.05;
+
+const pointCache = new WeakMap<GameMap, readonly Vec2[]>();
+const gridCache = new WeakMap<GameMap, WalkGrid>();
+
+/** Places bots patrol between: the map's waypoints, then its spawn points. */
+export function patrolPoints(map: GameMap): readonly Vec2[] {
+  let points = pointCache.get(map);
+  if (!points) {
+    const out: Vec2[] = map.data.waypoints.map((w) => ({ x: w.x, y: w.y }));
+    for (const s of map.data.spawns) if (!out.some((p) => p.x === s.x && p.y === s.y)) out.push({ x: s.x, y: s.y });
+    points = out;
+    pointCache.set(map, points);
+  }
+  return points;
+}
+
+/** The tiles a bot walks: floor not taken by a blocking prop. */
+export function botGrid(map: GameMap): WalkGrid {
+  let grid = gridCache.get(map);
+  if (!grid) {
+    const taken = new Uint8Array(map.w * map.h);
+    for (const o of map.obstacles) {
+      const reach = o.r + SOLDIER_RADIUS;
+      for (let ty = Math.floor(o.y - reach); ty <= Math.floor(o.y + reach); ty++) {
+        for (let tx = Math.floor(o.x - reach); tx <= Math.floor(o.x + reach); tx++) {
+          if (map.inBounds(tx, ty) && Math.hypot(tx + 0.5 - o.x, ty + 0.5 - o.y) < reach) taken[ty * map.w + tx] = 1;
+        }
+      }
+    }
+    grid = { w: map.w, h: map.h, isWalkable: (tx, ty) => map.isWalkable(tx, ty) && taken[ty * map.w + tx] === 0 };
+    gridCache.set(map, grid);
+  }
+  return grid;
+}
+
+/** Head somewhere new (the path is planned on the next `navigate`). */
+export function setGoal(b: BotBrain, x: number, y: number): void {
+  b.goalX = x;
+  b.goalY = y;
+  b.path = [];
+  b.pathIndex = 0;
+}
+
+/** Forget the path (keep the goal): the next `navigate` plans again from where the bot is. */
+export function replan(b: BotBrain): void {
+  b.path = [];
+  b.pathIndex = 0;
+}
+
+/** Steer toward (gx, gy) along an A* path, planning it when the goal is new or moved. */
+export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, gy: number): Steer {
+  if (b.goalX < 0 || Math.hypot(gx - b.goalX, gy - b.goalY) > NAV.repath) setGoal(b, gx, gy);
+  if (Math.hypot(b.goalX - s.x, b.goalY - s.y) <= NAV.arrive) return ARRIVED;
+  if (b.path.length === 0 && !plan(ctx.map, s, b)) return FAILED;
+  const path = b.path;
+  while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
+  for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
+    const p = path[b.pathIndex + 1]!;
+    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y)) break;
+    b.pathIndex++;
+  }
+  const p = path[b.pathIndex]!;
+  const d = dist(s, p);
+  if (d <= NAV.arrive && b.pathIndex === path.length - 1) return ARRIVED;
+  return { mx: (p.x - s.x) / d, my: (p.y - s.y) / d, arrived: false, failed: false };
+}
+
+const dist = (s: Soldier, p: Vec2): number => Math.hypot(p.x - s.x, p.y - s.y);
+
+/** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on). */
+function plan(map: GameMap, s: Soldier, b: BotBrain): boolean {
+  const grid = botGrid(map);
+  const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
+  const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
+  if (!start || !end) return false;
+  const tiles = findPath(grid, start.x, start.y, end.x, end.y);
+  if (!tiles) return false;
+  const inTile = Math.floor(b.goalX) === end.x && Math.floor(b.goalY) === end.y;
+  const last = inTile ? { x: b.goalX, y: b.goalY } : { x: end.x + 0.5, y: end.y + 0.5 };
+  b.path = [...tiles.slice(0, -1), last];
+  b.pathIndex = 0;
+  return true;
+}
+
+/** A body could walk straight from a to b: no solid within CLEARANCE of the line, no blocking prop. */
+export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1e-6) return true;
+  const ux = (bx - ax) / len;
+  const uy = (by - ay) / len;
+  for (const off of [-CLEARANCE, 0, CLEARANCE]) {
+    if (traceTiles(map, ax - uy * off, ay + ux * off, ux, uy, len)) return false;
+  }
+  for (const o of map.obstacles) {
+    const along = Math.max(0, Math.min(len, (o.x - ax) * ux + (o.y - ay) * uy));
+    if (Math.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
+  }
+  return true;
+}
+
+/**
+ * The move a bot makes this tick given the one it wants: a sidestep while
+ * one is running; otherwise, if it has tried to move without progress for
+ * too long, start a sidestep (half back, half to a random side) and plan
+ * again.
+ */
+export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my: number): Vec2 {
+  if (b.dodgeTimer > 0) {
+    b.dodgeTimer = Math.max(0, b.dodgeTimer - TICK_DT);
+    return { x: b.dodgeX, y: b.dodgeY };
+  }
+  if ((mx === 0 && my === 0) || Math.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stuckDist) {
+    b.anchorX = s.x;
+    b.anchorY = s.y;
+    b.stuckTimer = 0;
+    return { x: mx, y: my };
+  }
+  b.stuckTimer += TICK_DT;
+  if (b.stuckTimer < NAV.stuckTime) return { x: mx, y: my };
+  const side = nextRandom(ctx.state) < 0.5 ? 1 : -1;
+  const dx = -0.5 * mx - my * side;
+  const dy = -0.5 * my + mx * side;
+  const len = Math.hypot(dx, dy) || 1;
+  b.dodgeX = dx / len;
+  b.dodgeY = dy / len;
+  b.dodgeTimer = NAV.dodgeTime;
+  b.stuckTimer = 0;
+  b.strafe = b.strafe === 1 ? -1 : 1;
+  replan(b);
+  return { x: b.dodgeX, y: b.dodgeY };
+}

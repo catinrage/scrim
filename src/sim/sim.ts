@@ -9,6 +9,8 @@
  * once, and the per-step log drops them at the next step().
  */
 import { Emitter } from "../core/events";
+import { hearEvent } from "./bot-senses";
+import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
 import { idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -16,6 +18,7 @@ import { createDummies, stepDummies } from "./dummies";
 import { createRacks, stepDrops } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
+import { stepGrenades } from "./grenades";
 import { hashValue } from "./hash";
 import type { MapData } from "./map-types";
 import { stepDead, teamSpawns } from "./respawn";
@@ -61,8 +64,11 @@ export class Sim implements SimContext {
   }
 
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
-    this.log.push({ type, ...payload } as SimEvent);
+    const e = { type, ...payload } as SimEvent;
+    this.log.push(e);
     this.events.emit(type, payload);
+    // Bots hear gunfire, footsteps, blasts and blows as they happen (into their brains, in the state).
+    hearEvent(this, e);
   }
 
   /** Add a soldier at its team's next spawn point. */
@@ -106,21 +112,27 @@ export class Sim implements SimContext {
     for (const r of roster) this.addSoldier(r);
   }
 
-  /** Advance one tick. */
+  /**
+   * Advance one tick. Bots without a command in `commands` think first (from
+   * the state as the last tick left it); then every soldier moves and uses
+   * their weapons in roster order; then loose weapons, dummies, and grenades
+   * and smoke.
+   */
   step(commands: CommandSet): void {
     this.log.length = 0;
     const st = this.state;
     st.tick++;
     st.time = st.tick * TICK_DT;
+    const bots = botCommands(this, commands);
     for (const s of st.soldiers) {
-      const cmd = sanitizeCommand(commands.get(s.id) ?? idleCommand(s.aim));
+      const cmd = sanitizeCommand(commands.get(s.id) ?? bots.get(s.id) ?? idleCommand(s.aim));
       if (s.alive) this.stepSoldier(s, cmd);
       else stepDead(this, s, cmd);
       s.buttons = cmd.buttons;
     }
     stepDrops(this);
     stepDummies(this);
-    // M4: grenades, smoke · M5: bots (their commands are built before the soldier loop).
+    stepGrenades(this);
   }
 
   /** FNV hash of the whole state: equal hashes ⇔ (almost surely) equal states. */

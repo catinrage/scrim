@@ -61,6 +61,18 @@ export interface BotBrain {
   /** Strafe direction between bursts (-1, 0, 1) and seconds until it changes. */
   strafe: -1 | 0 | 1;
   strafeTimer: number;
+  // appended (M5)
+  /** Where the current path leads (-1: no goal yet). */
+  goalX: number;
+  goalY: number;
+  /** Where the bot last made progress while trying to move, and seconds since (stuck check). */
+  anchorX: number;
+  anchorY: number;
+  stuckTimer: number;
+  /** A sidestep round something in the way: seconds left, and its direction. */
+  dodgeTimer: number;
+  dodgeX: number;
+  dodgeY: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -79,6 +91,14 @@ export function createBotBrain(): BotBrain {
     burstTimer: 0,
     strafe: 0,
     strafeTimer: 0,
+    goalX: -1,
+    goalY: -1,
+    anchorX: 0,
+    anchorY: 0,
+    stuckTimer: 0,
+    dodgeTimer: 0,
+    dodgeX: 0,
+    dodgeY: 0,
   };
 }
 

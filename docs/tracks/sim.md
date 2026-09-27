@@ -1,8 +1,11 @@
-# Sim track — part 1: movement feel and gunplay (M2 / M3)
+# Sim track — movement, gunplay, grenades, line of sight and bots (M2–M5)
 
-Pure, deterministic gameplay in `src/sim/` for PLAN §4 "Movement" and "Weapons": the fire / reload / switch state
-machine, spread and recoil, hitscan, damage and death, drops and pickups, racks, respawn and training dummies. Built
-test-first. Part 2 (grenades, LOS, bots) plugs into the hooks listed at the end.
+Pure, deterministic gameplay in `src/sim/`, built test-first.
+
+- **Part 1** (PLAN §4 "Movement" and "Weapons"): the fire / reload / switch state machine, spread and recoil, hitscan,
+  damage and death, drops and pickups, racks, respawn and training dummies.
+- **Part 2** (PLAN §4 "Grenades" and "Targets and bots", §3 "Line of sight"): 2.5D grenade physics with a predicted
+  arc, HE / flashbang / smoke, line of sight through walls and smoke, and bots that think inside the sim.
 
 ## Modules
 
@@ -21,13 +24,22 @@ test-first. Part 2 (grenades, LOS, bots) plugs into the hooks listed at the end.
 | `damage.ts` | `falloffDamage`, `absorbArmour`, `damageTarget` / `damageSoldier`, death (score, respawn clock, drop) |
 | `dummies.ts` | `createDummies`, `damageDummy`, `stepDummies` (down 3 s, heal after 2.5 s idle) |
 | `drops.ts` | Death drops, G (drop), E (pickup / swap), racks (`createRacks`, refill), loose-weapon physics, despawn and cap |
-| `respawn.ts` | `stepDead`, `respawn`, `teamSpawns`, `MIN_DEAD_TIME` |
+| `respawn.ts` | `stepDead`, `respawn` (a bot comes back with a fresh brain), `teamSpawns`, `MIN_DEAD_TIME` |
+| `grenade-physics.ts` | Part 2. `GRENADE`, `THROW`, `ROLL_FRICTION`; `stepGrenadeBody` (exact 2.5D flight, 4 sub-steps), `throwLaunch`, `predictArc`, `isAudible` |
+| `grenades.ts` | Part 2. `stepGrenadeHand` (pin, hold, release; called by `stepWeapons` for slot 4), `throwGrenade`, `stepGrenades` (fly, fuse, go off; blindness fades; clouds age). `FUSE`, `PIN_TIME`, `THROW_TIME`, `REDRAW_TIME`. Re-exports `predictArc` / `throwLaunch` |
+| `blast.ts` | Part 2. `explodeHe`, `popFlash`, `popSmoke`, `stepSmokes`, `decayBlind`; `heDamageAt`, `flashAmount`; `HE`, `FLASH`, `SMOKE_RADIUS`, `SMOKE_DURATION`, `MAX_SMOKES` |
+| `los.ts` | Part 2. `lineOfSight` / `tilesClear` (the sandbox sight rule), `smokeClear` / `smokeChord`, `clearLine` (3D through the height field) |
+| `bot-senses.ts` | Part 2. `visibleEnemy` (sight), `hearEvent` (hearing, fed by `Sim.emit`), `investigate`; `SENSES` |
+| `bot-nav.ts` | Part 2. `navigate` (A* path, shortcuts), `patrolPoints`, `botGrid`, `walkClear`, `unstick`; `NAV` |
+| `bots.ts` | Part 2. `botCommands(ctx, given)`: a Command per thinking bot; the patrol / engage / search machine; `BOT` |
 
-`sim.ts` now calls `stepWeapons` after movement for each living soldier, `stepDead` for dead ones, then `stepDrops`
-and `stepDummies`. It builds dummies and racks in `populate()` (constructor and `reset()`), and `reset()` keeps each
-soldier's spawn primary.
+**Tick order** (`Sim.step`): bots without an external command think (from the state the last tick left) →
+for each soldier in roster order: movement, flashlight, `stepWeapons` (grenades in hand included), or `stepDead` →
+`stepDrops` → `stepDummies` → `stepGrenades` (blindness fades, grenades fly and go off, smoke clouds age). `Sim.emit`
+also passes every event to `hearEvent`, so bots hear things the moment they happen. `populate()` (constructor and
+`reset()`) builds dummies and racks; `reset()` keeps each soldier's spawn primary.
 
-## Behaviour
+## Part 1 behaviour
 
 **Movement.** Run speed comes from the weapon in hand (`WeaponDef.runSpeed`): knife 5.0, sidearm 4.9, carbine 4.7,
 scattergun 4.6, longshot 4.4 m/s; walking is half. Acceleration is 40 m/s². Releasing the keys brakes at 52 m/s²
@@ -112,7 +124,112 @@ numbers), and reports the full blow even when it is more than the hp left. At 0 
 `victimKind: "dummy"`), no longer blocks or takes bullets, and stands back up after 3 s (`dummyReset`). It heals to
 full after 2.5 s without a hit. Dummy kills do not score.
 
+## Part 2 behaviour
+
+### Grenades in hand (`grenades.ts`)
+
+- **Pin, aim, throw.** With slot 4 up and the grenade drawn, Fire or Alt pulls the pin (`pin`; `grenadeHold` 1 =
+  full throw, 2 = lob; `actionTimer` = PIN_TIME 0.2 s to arm). Holding keeps it in hand (no cooking: the fuse starts
+  at the throw). Letting go of that button throws (`throw`) — at once if armed, else as soon as the pin is out, so a
+  tap throws too. Switching away, a pickup or dying puts the pin back (`equip` / death reset `grenadeHold`).
+- **Launch** (`throwLaunch`): from the soldier's centre (never inside a wall), along the aim, plus the thrower's own
+  velocity (`THROW.inherit` 1). Full throw 14 m/s at 18° from 1.2 m; lob 7 m/s at 35° from 1.0 m. Released at chest
+  height, a full throw peaks at 2.16 m: over crates and low walls, never over a 2.2 m wall, so grenades bank off walls.
+  `Command.aimDist` does not scale the throw (fixed arcs are easier to predict).
+- **Afterwards**: `actionTimer` = THROW_TIME 0.35 s (the swing). With grenades left of that kind the next one is in
+  hand after REDRAW_TIME 0.6 s (`drawTimer`, no `switch` event); after the last of a kind the next kind comes up
+  (`switch` 3 → 3); after the last grenade, the weapon held before (`lastSlot`, else the best). Infinite ammo (the
+  sandbox default) never uses one up; counted grenades go down by one per throw.
+
+### Grenade physics (`grenade-physics.ts`)
+
+- A body (x, y, z = height of its lowest point, velocity) under gravity 9.8 m/s², 4 sub-steps per tick. Each sub-step
+  is solved **exactly**, event by event: it flies its true parabola to the first of (a) crossing into another tile,
+  (b) reaching the ground of its tile, (c) reaching a covered tile's roof (2.2 m), responds, and flies on. Nothing is
+  sampled, so no speed tunnels through a wall or slips between blocks that touch at a corner (tested at 60 m/s).
+- It is a ball of radius 0.06 m: after each sub-step it is pushed out of any wall it overlaps, bouncing off the normal
+  from the closest point (rounded block tips). Slow grenades meet walls this way; fast ones are caught by (a).
+- A tile blocks where the body is below the tile's top, above a covered tile's roof, or off the map. So a grenade
+  flies over crates and low walls, lands on their tops (ground = the top), rolls off their edges, and bounces off a
+  covered strip's roof and its roof edge.
+- **Wall bounce**: normal speed × −0.5 (`wallRestitution`), sliding speed × 0.85 (1 − `wallFriction`), vertical speed
+  untouched. Out angle: tan(out) = 1.7 tan(in). At an exact corner the hitscan's corner rule gives the normal.
+- **Floor bounce**: vertical speed × 0.35 (`floorRestitution`); sliding speed loses Coulomb friction,
+  0.45 × (1 + e) × impact speed, never reversing. Below 1 m/s it stops hopping and **rolls**, slowing by
+  `ROLL_FRICTION` of the surface (sand 8, earth 6.5, wood 5, stone 4.5, metal 3.5 m/s²) until it **rests**
+  (`resting`, then never moved). A solid's top counts as its own material (a crate top is wood).
+- `predictArc(map, launch, seconds)` runs the same code, so the arc is exactly the flight: `points` (the launch, then
+  one per tick), `bounces` (audible contacts), `end`, `rested`.
+
+### What grenades do (`blast.ts`)
+
+- **HE** (fuse 1.6 s): `explode` (radius 4.5), then every body whose nearest point is within 4.5 m takes
+  `round(95 × (1 − reach / 4.5))`, if a 3D line from 0.2 m above the grenade to the body's torso (1.0 m) clears the
+  height field (`clearLine`): walls stop it; a crate shields a blast on the floor behind it; a grenade on a crate top
+  reaches over the block. It hurts the thrower, teammates only with friendly fire, and standing dummies. Damage goes
+  through `damageTarget` (armour, god mode, `hit` with `distance`, deaths credited to the thrower, `source: "he"`).
+- **Flashbang** (fuse 1.4 s): `flash`, then each living soldier with a clear 3D line from the flash to their eyes (1.6 m)
+  and no dense smoke in between is blinded by `flashAmount(facing, distance)`: facing weight
+  `1 − 0.9 × (1 − smoothstep(−0.3, 0.85, cos))` (0.1 facing away) times `1 − smoothstep(3, 20, distance)`. Below 0.03
+  nothing happens. `blind` carries the amount and where it came from; `flashBlind` = max(old, amount), `flashHold` =
+  amount × 1.8 s. Each tick the hold runs down, then the whiteout fades at 0.45 per second (a full flash lasts 4 s).
+- **Smoke**: pops when the canister comes to rest, or 1.5 s after the throw at the latest (even still rolling). A cloud
+  of radius 3.5 m, `duration` SMOKE_DURATION = 16.25 s, so it blocks sight until 15 s after it starts (it swells over
+  2 s and thins over the last 2.5 s: `smokeExtent`). `smoke`, then `smokeEnd`. At most 16 clouds (the oldest ends).
+  The canister leaves `state.grenades` when the cloud starts: draw it at the cloud's centre.
+- **Events**: `bounce` for each contact at 0.4 m/s or harder (surface, normal, speed; `Grenade.bounces` counts them),
+  `rest` once when it stops.
+
+### Line of sight (`los.ts`)
+
+- **Sight** (`lineOfSight`, used by bots, and by the fog of war when M6 wires it): the sandbox rule — every solid,
+  whatever its height, blocks sight as it blocks bullets (PLAN §3 "Scale"), so a bot never "sees" what it cannot
+  shoot, and the eye's occlusion row agrees. Plus smoke: a cloud at density 0.5 or more (`SMOKE_BLOCKS_SIGHT`) hides
+  what lies more than 0.75 m (`SMOKE_SEE_DEPTH`) into it along the line, so two soldiers close together inside a cloud
+  still see each other.
+- **Blasts and flashes** (`clearLine`): a 3D segment through the height field; a tile stops it only where the segment
+  passes below the tile's top. Both follow the hitscan corner rule. Both are symmetric (tested).
+
+### Bots (`bots.ts`, `bot-senses.ts`, `bot-nav.ts`)
+
+- **Inside the sim**: each tick, before anyone moves, every living bot that was not given a command turns its brain
+  (`Soldier.bot`, in the state) into a Command; the soldiers then run as usual. A command given to a bot drives it
+  instead (tests, replays). `rules.botsAi` off: bots stand still. `rules.botsFire` off: they aim and track, never fire.
+- **Senses**: sight — enemies within 40 m, in a ±1.9 rad field of view (or within 3 m, or the one it is fighting), in
+  line of sight, while `flashBlind` < 0.5. Hearing (through walls) — enemy gunfire within 30 m, running footsteps within
+  9 m (walking is silent), explosions within 40 m, and a blow from an enemy (it looks back along the blow; bullets
+  carry the exact distance). A bot that is not fighting goes to `search` there.
+- **patrol**: a random patrol point (the map's waypoints, then its spawns; not the one it stands at or last headed for),
+  an A* path over `botGrid` (floor minus tiles taken by blocking props), shortcuts where a body fits straight through
+  (`walkClear`), facing where it walks.
+- **engage**: reaction 0.25–0.4 s (half on a target lost less than 2 s ago), frozen and turning meanwhile; turning at
+  6 rad/s; aim error 0.14 rad on first sight (0.05 on a quick re-sight) shrinking at 1.6/s to 0.012 while the target
+  stays in sight, swaying slowly either side. Bursts (carbine 3–6, sidearm 2–3, scattergun and Longshot 1): it stops
+  first and shoots only below 55 % of run speed (counter-strafe), pauses 0.3–0.7 s, strafes between bursts (0.35–0.8 s
+  legs), closes in beyond its weapon's range (carbine 22, sidearm 14, scattergun 7, Longshot 45 m), backs off inside
+  2.5 m. Semi-automatic and bolt guns are pressed afresh each shot. Reloads when empty; scopes the Longshot. Knife only:
+  closes in and slashes.
+- **search**: path to where the enemy was last seen or heard, look round for 1.5 s, give up after 7 s (or when there is
+  no path) and patrol. A target that died sends it straight back to patrol.
+- **Unstuck**: trying to move without 0.35 m of progress for 0.9 s → a 0.5 s sidestep (half back, half to a random
+  side), a fresh path, and the strafe flips.
+- **Life**: they die, drop their gun and respawn after `rules.botRespawnDelay` (4 s) with a fresh brain; teams as
+  soldiers. Out of a fight they reload below 40 % of the magazine and pick their best gun with ammo.
+
 ## Contract changes (all appends)
+
+Part 2:
+
+- `state.ts`: `BotBrain.goalX/goalY` (path goal, −1 = none), `anchorX/anchorY/stuckTimer` (stuck check),
+  `dodgeTimer/dodgeX/dodgeY` (sidestep); `createBotBrain()` fills them.
+- No new events or fields: part 2 fills the events M0 declared (`pin`, `throw`, `bounce`, `rest`, `explode`, `flash`,
+  `blind`, `smoke`, `smokeEnd`) and the state M0 declared (`grenades`, `smokes`, `flashBlind`, `flashHold`,
+  `grenadeHold`, the bot brain).
+- `Sim.step` now runs bots and grenades; `Sim.emit` feeds bot hearing; `stepWeapons` handles `mode === "throw"`.
+- Behaviour change: **bots think for themselves** when `rules.botsAi` is on (the default). `tests/sim.test.ts` now
+  switches the AI off where it wants an idle bot.
+
+Part 1:
 
 - `state.ts`:
   - `Soldier.sinceShot` (seconds since the last shot or swing, capped at 10) and `Soldier.spawnPrimary`.
@@ -146,27 +263,47 @@ full after 2.5 s without a hit. Dummy kills do not score.
   - `dryfire`, `reload` stages, `drop` / `pickup`.
   - `drops[]` holds the loose and racked weapons to draw (`fromRack` ones sit on the rack at z 0.9).
   - A loose drop's `rot` and `spin` tumble it.
-- **Camera**: `s.scope` (0, 1, 2) for the scope push; the recoil kick comes from `shot`.
-
-## Hooks for part 2 (grenades, LOS, bots)
-
-- `weapons.ts`, `stepWeapons`: the `def.mode === "throw"` branch is where `grenades.ts` goes (hold, `pin`, release,
-  `throw`; `s.grenadeHold`). Switching already handles slot 4 and the kind cycle; `hasGrenades` honours infinite
-  ammo.
-- `damageTarget(ctx, target, info)` for HE damage. `traceTiles` for walls blocking blasts and for LOS.
-  `targetsFor(ctx, soldier)` lists what can be hit.
-- Bots build commands inside the sim; `stepWeapons` treats them like players. `botRespawnDelay` is in the rules.
+- **Camera**: `s.scope` (0, 1, 2) for the scope push; the recoil kick comes from `shot`; shake from `explode` by
+  distance.
+- **Grenades (effects, soldier, ui, audio)**:
+  - Draw `state.grenades`: position (x, y), `z` is the height of its lowest point (centre it at `z + GRENADE.radius`),
+    `spin` (tumbling in the air, rolling on the ground), interpolated by id (already captured).
+  - The arc while a grenade is held: `predictArc(sim.map, throwLaunch(s, s.grenadeHold === 2), FUSE[s.grenadeKind])`
+    from `sim/grenades.ts` (dots at `points`, marks at `bounces`, the landing at `end`). Before the pin is out, show the
+    full throw's arc if you like; the lob is `throwLaunch(s, true)`.
+  - Rig: `pin` (pin pulled, arm cocked; `s.grenadeHold` 1 full / 2 lob), `throw` (the swing, `s.actionTimer`), the next
+    grenade raised over `s.drawTimer`.
+  - `bounce` (surface, normal, speed: clack, sparks, dust), `rest`, `explode` (fireball, shock ring, scorch, light,
+    `radius`), `flash` (white light), `blind` for the local soldier's whiteout — or read `s.flashBlind` (0..1) every
+    frame, which holds and fades by itself — `smoke` / `smokeEnd` with `smokeExtent(cloud)` for the cloud; the
+    canister is gone from `grenades` once the cloud starts.
+  - HUD: grenade counts are `s.grenades` (infinite when `rules.infiniteAmmo`).
+- **Fog of war (world+light, M6)**: `lineOfSight(sim.map, sim.state.smokes, eyeX, eyeY, x, y)` is the sim's sight rule
+  (walls and dense smoke); `Visibility.canSee()` can call it.
+- **Bots (ui panel, debug)**: add with `sim.addSoldier({ name, team, isBot: true, primary? })`, remove with
+  `removeSoldier(id)`; `rules.botsAi` / `rules.botsFire` are the panel's toggles. `s.bot` (read only) shows the mode,
+  target, path and aim error for a debug overlay.
+- **Heads-up for every track's scenarios**: with the AI on (the default setting), the test yard's "Viper" bot now
+  patrols and shoots the player. A scenario that wants it still sets `__echo.game.settings.botsAi = false` and calls
+  `__echo.game.applySettings()` (the sim scenarios do), or the lead may default bots off in `?manual`.
 
 ## Tuning knobs
 
-`WEAPONS` (rates, spreads, patterns, jitter, falloff, draw and run speeds), `MOVE` (accel, friction, walk factor),
+Part 2: `GRENADE` (gravity, radius, restitutions, frictions, roll and quiet speeds), `ROLL_FRICTION`, `THROW`, `FUSE`,
+`PIN_TIME` / `THROW_TIME` / `REDRAW_TIME`, `HE`, `FLASH`, `SMOKE_RADIUS` / `SMOKE_DURATION` / `MAX_SMOKES`,
+`SMOKE_SEE_DEPTH`, `SENSES` (sight, field of view, hearing), `NAV` (arrival, shortcuts, stuck), `BOT` (reaction, turn
+rate, aim error, bursts, pauses, strafes, ranges, search).
+
+Part 1: `WEAPONS` (rates, spreads, patterns, jitter, falloff, draw and run speeds), `MOVE` (accel, friction, walk factor),
 `ACCURATE_SPEED_FRACTION` and `BURST_RESET_EXTRA` (spread), `MAG_STAGES` / `SHELL_START` / `SHELL_PUMP` (reload),
 `MUZZLE_DISTANCE` / `WHIZZ_RADIUS` / `RICOCHET_COS` (firing), `MELEE_ARC`, `ARMOUR_ABSORB`, `PICKUP_RADIUS` /
 `RACK_RESPAWN` / `DROP_LIFETIME` / `MAX_DROPS` (drops), `DUMMY_DOWN_TIME` / `DUMMY_HEAL_DELAY`, `MIN_DEAD_TIME`.
 
 ## Tests
 
-`tests/sim-*.test.ts` (shared helpers in `tests/sim-fixtures.ts`, a 50 × 9 range with a rack and optional dummies):
+`tests/sim-*.test.ts`. Shared helpers: `tests/sim-fixtures.ts` (a 50 × 9 range with a rack and optional dummies, event
+runners) and `tests/sim-yards.ts` (part 2's maps: a physics yard with a crate block, a one-tile tall wall and a covered
+strip; a room split by a diagonal of blocks touching at corners; a bot arena round a block of walls; two sealed rooms).
 
 | File | Covers |
 | --- | --- |
@@ -176,19 +313,45 @@ full after 2.5 s without a hit. Dummy kills do not score.
 | `sim-movement` | Run speeds by weapon, walk, 40 m/s², stop, counter-strafe, turning |
 | `sim-damage` | Falloff, armour split, hit fields, god mode, friendly fire, death and score, death drop settling, E pickup and swap, reach, rack refill, G drop, respawn timing and loadout, Space, bot delay, dead soldiers inert |
 | `sim-combat` | Dummy hits, falls, reset and heal; wall impact and bullet; whizz; knife slash and stab, misses, rates, wall strike |
-| `sim-gunplay-determinism` | 30 s of scripted 2 v 2 gunplay: identical hashes and event logs every tick, JSON round trip, `reset()` equals a fresh sim, replay reproduces every event |
+| `sim-gunplay-determinism` | 30 s of scripted 2 v 2 gunplay (grenades included): identical hashes and event logs every tick, JSON round trip, `reset()` equals a fresh sim, replay reproduces every event |
+| `sim-grenade-physics` | Exact parabola; throw speeds, angles, chest-height peak, thrower's velocity; wall reflection (normal × 0.5, sliding × 0.85, angle law at 5–80°, vertical untouched); crate faces and flying over; drop-bounce height = h e², softer impacts, rest; Coulomb floor friction, never reversing; landing and resting on a crate top, rolling off its edge, rolling into its face; covered roof and roof edge; no tunnelling at 60 m/s through a one-tile wall (123 throws) or between corner-touching blocks (270 throws), exact corner hits (tip, inside corner, face beside a corner); 160 random throws in the test yard all rest, never inside a wall, all finite; `predictArc` equals the flight tick for tick |
+| `sim-grenades` | Pin and full throw, lob, tap, hold and switch away, infinite redraw, counted grenades running out (next kind, then previous weapon), a thrown grenade flies the predicted arc, dying with the pin out; HE 1.6 s, flash 1.4 s, smoke at rest or 1.5 s; smoke radius, sight blocked at 2.5 s and 14 s, `smokeEnd`; HE falloff curve, damage at 1–5 m, walls, a crate shielding vs a grenade on its top, thrower / teammates / friendly fire / armour, kill credit, dummies; flash by facing, walls and smoke stop it, distance, hold then fade; bounce surfaces and normals, `rest` |
+| `sim-los` | Open ground, walls, crates (sandbox rule), corner-touching blocks, grazing a face, symmetry, a point; 3D lines over and under crates, floor blast behind a crate, grenade on a crate top, tall walls, corners, off the map, zero length, symmetry; smoke chord, see-depth, thin young and old clouds, sight needs both |
+| `sim-pathfinding` | Straight and diagonal optimal paths, round a block ending on the goal centre, across the test yard, no path into a sealed room or onto a wall, start = goal, `nearestWalkable` |
+| `sim-bots` | Patrol visits several points; reaction 0.25–0.4 s over 8 seeds; turn rate limit; aim error shrinking to its floor; bursts ≤ 6 with pauses ≥ 0.3 s, shooting only below 55 % run speed, strafing; hold fire; AI off; no teammate targets; walls, smoke and flash blindness hide enemies; hears gunfire and running (not walking) through walls, goes to look and engages; a blow from beyond earshot; death, drop, respawn with a fresh brain; puppet commands; determinism and plain-data state |
+| `sim-bot-soak` | **Five simulated minutes of 3 v 3 bots on the test yard** (carbine, scattergun and Longshot on each side): state hash equal to a second run every half second, no non-finite number anywhere in the state, no bot alive for 8 s without moving 1 m or firing, more than 10 deaths (about 210 in practice), every bot scores, all three modes used, nobody inside a wall. Runs in under a second |
 
-Coverage of the new sim modules is 94–100 % of lines.
+Coverage of the part 2 modules: 94–100 % of lines (bots 100, blast 100, grenades 100, LOS 100, nav 100, senses 100,
+physics 94 — the uncovered lines are the exact-on-a-face fallback).
 
-Shot scenario: `bun tools/shot.ts gunplay <outDir>`:
-1. Fires a carbine at the test-yard dummy until it falls.
-2. Kills the bot and picks up its Longshot.
-3. Scopes, fires and reloads.
-4. Waits for the bot to respawn.
+Shot scenarios (`bun tools/shot.ts <name> <outDir>`; each logs the events and fails the run if a step does not happen):
 
-It logs the events and fails the run if any step does not happen.
+- `gunplay`: a carbine burst until the test-yard dummy falls; kill the (AI-off) bot and pick up its Longshot; scope,
+  fire, reload; the bot respawns.
+- `grenades`: an HE banked off the dummy room's west wall (bounces on stone, sand, earth, then the blast); a flashbang
+  lobbed ahead while facing it (whiteout ≈ 0.95); a smoke lobbed into the yard that starts, lasts 16.25 s and ends; no
+  NaN in the state.
+- `skirmish`: three bots a side for 30 s with the camera over the whole yard (the player sits out); logs each bot's mode
+  and score every 5 s; fails on fewer than 2 deaths or 20 shots, or any NaN. A typical run: 20 deaths, 138 shots.
+
+Nothing draws grenades, smoke or tracers yet (effects track), so the frames show the soldiers (discs) and the logs tell
+the rest.
 
 ## Open issues
+
+Part 2:
+
+- Grenades do not bounce off soldiers or round props (barrels, palms, the well): they fly through them. Props have no
+  height in `PROP_INFO` yet; adding one (world+light owns `map-types.ts`) would let the physics treat them as short
+  cylinders.
+- A bot's hearing and sight are generous and its aim settles fast: in the soak a bot lives about 8.5 s. Tune `BOT` and
+  `SENSES` once humans play against them.
+- Bots do not throw grenades, take cover or work together (PLAN §11 "Better bots").
+- No cooking: the fuse starts at the throw. HE has no partial cover (one line to the torso decides).
+- `Command.aimDist` does not change the throw's strength.
+- The grenade kind cycle and `hasGrenades` treat infinite ammo as "carries every kind".
+
+Part 1:
 
 - Armour halves even the Longshot's 110, so an armoured soldier survives one sniper hit. If that feels wrong, add a
   per-weapon armour penetration.
@@ -198,3 +361,6 @@ It logs the events and fails the run if any step does not happen.
   bit between engines, which matters once a server (JSC) and browsers (V8) must agree; snapshots or reconciliation
   will cover it.
 - Pellets report one `hit` each (up to 12 per shot); the HUD may merge them per tick.
+- Review in part 2 found no defects in part 1. Two cosmetic points were left as they are: a pellet can `whizz` a
+  soldier that a later pellet of the same shot hits, and `lastHit` survives a respawn (it carries its tick).
+- `BUTTON.Drop` (G) still has no key: the ui track or the lead binds it in `core/input.ts` and `client/controls.ts`.

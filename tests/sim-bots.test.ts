@@ -1,0 +1,310 @@
+import { describe, expect, test } from "bun:test";
+import { angleDiff } from "../src/core/math";
+import { patrolPoints } from "../src/sim/bot-nav";
+import { BOT } from "../src/sim/bots";
+import { BUTTON } from "../src/sim/command";
+import { hashValue } from "../src/sim/hash";
+import { Sim } from "../src/sim/sim";
+import type { BotBrain, SimRules, Soldier } from "../src/sim/state";
+import { TICK_DT, type Team } from "../src/sim/types";
+import { WEAPONS } from "../src/sim/weapons-data";
+import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
+import { ARENA, ROOMS } from "./sim-yards";
+
+const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
+
+function botSim(map = ARENA, rules: Partial<SimRules> = {}, seed = 3): Sim {
+  // Human soldiers are spared (god mode) so a bot's target stays up while it is watched.
+  return new Sim(map, { seed, rules: { godMode: true, ...rules } });
+}
+
+const bot = (sim: Sim, x: number, y: number, o: { team?: Team; aim?: number } = {}): Soldier =>
+  addAt(sim, x, y, { team: o.team ?? 1, aim: o.aim ?? 0, isBot: true, name: "bot" });
+
+const brain = (s: Soldier): BotBrain => s.bot!;
+
+/** Run with only these soldiers' commands given (bots think for themselves). */
+const run = (sim: Sim, seconds: number, each?: (tick: number) => void, commands?: (i: number) => ReadonlyMap<number, import("../src/sim/command").Command>): Logged[] => {
+  const out: Logged[] = [];
+  for (let i = 0; i < ticks(seconds); i++) {
+    out.push(...runTicks(sim, 1, commands ? () => commands(i) : undefined));
+    each?.(sim.state.tick);
+  }
+  return out;
+};
+
+const shotsBy = (log: readonly Logged[], id: number) => of(log, "shot").filter((e) => e.soldierId === id);
+
+describe("patrol", () => {
+  test("a lone bot walks the map's waypoints and spawns", () => {
+    const sim = botSim();
+    const b = bot(sim, 27.5, 6.5);
+    const points = patrolPoints(sim.map);
+    expect(points.length).toBe(ARENA.waypoints.length + ARENA.spawns.length);
+    const visited = new Set<number>();
+    let travelled = 0;
+    let px = b.x;
+    let py = b.y;
+    run(sim, 40, () => {
+      travelled += Math.hypot(b.x - px, b.y - py);
+      px = b.x;
+      py = b.y;
+      points.forEach((p, i) => {
+        if (Math.hypot(p.x - b.x, p.y - b.y) < 1) visited.add(i);
+      });
+    });
+    expect(visited.size).toBeGreaterThanOrEqual(3);
+    expect(travelled).toBeGreaterThan(40);
+    expect(brain(b).mode).toBe("patrol");
+  });
+});
+
+describe("engaging", () => {
+  test("reacts to a visible enemy after 250–400 ms, then fires", () => {
+    const reactions = new Set<number>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = botSim(ARENA, {}, seed);
+      const b = bot(sim, 5.5, 2.5, { aim: 0 });
+      addAt(sim, 15.5, 2.5, { team: 0, aim: Math.PI });
+      const first = shotsBy(run(sim, 1), b.id)[0]!;
+      expect(first).toBeDefined();
+      const seconds = (first.at - 1) * TICK_DT;
+      expect(seconds).toBeGreaterThanOrEqual(BOT.react[0] - TICK_DT);
+      expect(seconds).toBeLessThanOrEqual(BOT.react[1] + 2 * TICK_DT);
+      reactions.add(first.at);
+    }
+    expect(BOT.react).toEqual([0.25, 0.4]);
+    expect(reactions.size).toBeGreaterThan(1);
+  });
+
+  test("turns toward a target at a limited rate", () => {
+    const sim = botSim();
+    const b = bot(sim, 10.5, 2.5, { aim: Math.PI });
+    addAt(sim, 12.5, 2.5, { team: 0 });
+    let prev = b.aim;
+    let most = 0;
+    run(sim, 1, () => {
+      most = Math.max(most, Math.abs(angleDiff(prev, b.aim)));
+      prev = b.aim;
+    });
+    expect(most).toBeLessThanOrEqual(BOT.turnRate * TICK_DT + 1e-9);
+    expect(most).toBeGreaterThan(0);
+    expect(Math.abs(angleDiff(b.aim, Math.atan2(2.5 - b.y, 12.5 - b.x)))).toBeLessThan(0.25);
+    expect(brain(b).mode).toBe("engage");
+  });
+
+  test("aim error shrinks while the target stays in sight", () => {
+    const sim = botSim();
+    const b = bot(sim, 5.5, 2.5);
+    addAt(sim, 15.5, 2.5, { team: 0 });
+    run(sim, 0.1);
+    const early = brain(b).aimError;
+    run(sim, 1.5);
+    const late = brain(b).aimError;
+    expect(early).toBeGreaterThan(BOT.aimErrorMin * 3);
+    expect(late).toBeLessThan(early / 3);
+    expect(late).toBeGreaterThanOrEqual(BOT.aimErrorMin);
+  });
+
+  test("fires in bursts, stands still to shoot and strafes between bursts", () => {
+    const sim = botSim();
+    const b = bot(sim, 4.5, 6.5);
+    addAt(sim, 11.5, 6.5, { team: 0 });
+    const speedAtShot: number[] = [];
+    const ys: number[] = [];
+    const log = run(sim, 6, (tick) => {
+      ys.push(b.y);
+      if (sim.log.some((e) => e.type === "shot" && e.soldierId === b.id)) speedAtShot.push(Math.hypot(b.vx, b.vy));
+      void tick;
+    });
+    const shots = shotsBy(log, b.id).map((e) => e.at);
+    expect(shots.length).toBeGreaterThan(6);
+    const bursts: number[][] = [[shots[0]!]];
+    for (let i = 1; i < shots.length; i++) {
+      if ((shots[i]! - shots[i - 1]!) * TICK_DT < 0.2) bursts[bursts.length - 1]!.push(shots[i]!);
+      else bursts.push([shots[i]!]);
+    }
+    expect(bursts.length).toBeGreaterThanOrEqual(3);
+    for (const burst of bursts) expect(burst.length).toBeLessThanOrEqual(BOT.burst.carbine[1]);
+    for (let i = 1; i < bursts.length; i++) expect((bursts[i]![0]! - bursts[i - 1]!.at(-1)!) * TICK_DT).toBeGreaterThanOrEqual(BOT.pause[0] - TICK_DT);
+    const run_ = WEAPONS.carbine.runSpeed;
+    for (const v of speedAtShot) expect(v).toBeLessThanOrEqual(run_ * 0.55 + 1e-6);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.5);
+  });
+
+  test("hold fire: tracks the enemy but never shoots", () => {
+    const sim = botSim(ARENA, { botsFire: false });
+    const b = bot(sim, 5.5, 2.5);
+    const e = addAt(sim, 15.5, 2.5, { team: 0 });
+    const log = run(sim, 3);
+    expect(shotsBy(log, b.id)).toHaveLength(0);
+    expect(brain(b).mode).toBe("engage");
+    expect(Math.abs(angleDiff(b.aim, Math.atan2(e.y - b.y, e.x - b.x)))).toBeLessThan(0.2);
+  });
+
+  test("with the AI off bots stand still and never shoot", () => {
+    const sim = botSim(ARENA, { botsAi: false });
+    const b = bot(sim, 5.5, 2.5);
+    addAt(sim, 15.5, 2.5, { team: 0 });
+    const log = run(sim, 3);
+    expect(shotsBy(log, b.id)).toHaveLength(0);
+    expect([b.x, b.y]).toEqual([5.5, 2.5]);
+  });
+
+  test("never targets a teammate", () => {
+    const sim = botSim();
+    const a = bot(sim, 5.5, 2.5, { aim: 0 });
+    const c = bot(sim, 12.5, 2.5, { aim: Math.PI });
+    const log = run(sim, 2);
+    expect(shotsBy(log, a.id)).toHaveLength(0);
+    expect(shotsBy(log, c.id)).toHaveLength(0);
+  });
+});
+
+describe("what bots cannot see", () => {
+  test("walls: an enemy in a sealed room next door is never engaged", () => {
+    const sim = botSim(ROOMS);
+    const b = bot(sim, 18.5, 2.5, { aim: Math.PI });
+    addAt(sim, 2.5, 2.5, { team: 0 });
+    const modes = new Set<string>();
+    const log = run(sim, 4, () => modes.add(brain(b).mode));
+    expect(shotsBy(log, b.id)).toHaveLength(0);
+    expect(modes.has("engage")).toBe(false);
+  });
+
+  test("smoke: a dense cloud between them hides the enemy", () => {
+    const sim = botSim();
+    const b = bot(sim, 5.5, 2.5);
+    addAt(sim, 15.5, 2.5, { team: 0 });
+    sim.state.smokes.push({ id: sim.state.nextId++, x: 10.5, y: 2.5, age: 5, duration: 16, radius: 3.5 });
+    const modes = new Set<string>();
+    const log = run(sim, 1.5, () => modes.add(brain(b).mode));
+    expect(shotsBy(log, b.id)).toHaveLength(0);
+    expect(modes.has("engage")).toBe(false);
+  });
+
+  test("flashed: a blinded bot does not see the enemy in front of it", () => {
+    const sim = botSim();
+    const b = bot(sim, 5.5, 2.5);
+    addAt(sim, 15.5, 2.5, { team: 0 });
+    b.flashBlind = 1;
+    b.flashHold = 3;
+    const log = run(sim, 1.5);
+    expect(shotsBy(log, b.id)).toHaveLength(0);
+    expect(brain(b).mode).not.toBe("engage");
+  });
+});
+
+describe("hearing and searching", () => {
+  test("gunfire out of sight is heard: the bot searches where it came from", () => {
+    const sim = botSim(ROOMS);
+    const b = bot(sim, 12.5, 2.5, { aim: 0 });
+    const h = addAt(sim, 8.5, 2.5, { team: 0, aim: Math.PI });
+    const modes: string[] = [];
+    run(
+      sim,
+      0.5,
+      () => modes.push(brain(b).mode),
+      (i) => new Map([[h.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Fire : 0 })]]),
+    );
+    expect(modes).toContain("search");
+    expect(brain(b).lastKnownX).toBeLessThan(10);
+  });
+
+  test("running footsteps are heard; walking ones are not", () => {
+    for (const walk of [false, true]) {
+      const sim = botSim(ROOMS);
+      const b = bot(sim, 12.5, 2.5, { aim: 0 });
+      const h = addAt(sim, 8.5, 2.5, { team: 0 });
+      const modes = new Set<string>();
+      const log = run(
+        sim,
+        1.2,
+        () => modes.add(brain(b).mode),
+        () => new Map([[h.id, cmd({ moveX: -1, buttons: walk ? BUTTON.Walk : 0 })]]),
+      );
+      expect(of(log, "step").filter((e) => e.soldierId === h.id).length).toBeGreaterThan(0);
+      expect(modes.has("search")).toBe(!walk);
+    }
+  });
+
+  test("a bot that hears a fight goes to look, finds the enemy and engages", () => {
+    const sim = botSim();
+    const b = bot(sim, 22.5, 6.5, { aim: 0 });
+    const h = addAt(sim, 10.5, 6.5, { team: 0, aim: Math.PI });
+    const d0 = Math.hypot(b.x - h.x, b.y - h.y);
+    const modes = new Set<string>();
+    run(
+      sim,
+      6,
+      () => modes.add(brain(b).mode),
+      (i) => new Map([[h.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Fire : 0 })]]),
+    );
+    expect(modes.has("search")).toBe(true);
+    expect(modes.has("engage")).toBe(true);
+    expect(Math.hypot(b.x - h.x, b.y - h.y)).toBeLessThan(d0);
+  });
+
+  test("a hit from beyond earshot turns it toward the shooter", () => {
+    const sim = botSim(RANGE);
+    const b = bot(sim, 45.5, 4.5, { aim: 0 });
+    b.armour = 100;
+    const h = addAt(sim, 2.5, 4.5, { team: 0, primary: "longshot" });
+    h.scope = 1;
+    const log = run(sim, 0.1, undefined, (i) => new Map([[h.id, cmd({ aimAngle: 0, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+    expect(of(log, "hit").filter((e) => e.targetId === b.id)).toHaveLength(1);
+    expect(brain(b).mode).toBe("search");
+    expect(brain(b).lastKnownX).toBeLessThan(10);
+  });
+});
+
+describe("life and death", () => {
+  test("a bot dies, drops its weapon and respawns after its delay with a fresh mind", () => {
+    const sim = botSim();
+    const b = bot(sim, 5.5, 2.5);
+    const h = addAt(sim, 15.5, 2.5, { team: 0, aim: Math.PI });
+    run(sim, 0.5);
+    b.hp = 1;
+    const log = run(sim, 0.2, undefined, (i) => new Map([[h.id, cmd({ aimAngle: Math.atan2(b.y - h.y, b.x - h.x), buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+    expect(b.alive).toBe(false);
+    const died = of(log, "death").find((e) => e.victimId === b.id)!;
+    expect(of(log, "drop").some((e) => e.soldierId === b.id)).toBe(true);
+    // Step until it is back; its mind is fresh on that very tick (it thinks again from the next one).
+    let back: Logged | undefined;
+    for (let i = 0; i < ticks(sim.rules.botRespawnDelay + 0.5) && !back; i++) back = runTicks(sim, 1).find((e) => e.type === "spawn");
+    expect(back).toMatchObject({ soldierId: b.id });
+    expect((back!.at - died.at) * TICK_DT).toBeCloseTo(sim.rules.botRespawnDelay, 1);
+    expect(b.alive).toBe(true);
+    expect(brain(b)).toMatchObject({ mode: "patrol", targetId: -1, path: [] });
+  });
+
+  test("commands given to a bot drive it instead of its AI", () => {
+    const sim = botSim();
+    const b = bot(sim, 5.5, 2.5);
+    addAt(sim, 15.5, 2.5, { team: 0 });
+    const x0 = b.x;
+    const log = run(sim, 0.5, undefined, () => new Map([[b.id, cmd({ moveX: -1, aimAngle: Math.PI })]]));
+    expect(b.x).toBeLessThan(x0 - 1);
+    expect(b.aim).toBe(Math.PI);
+    expect(shotsBy(log, b.id)).toHaveLength(0);
+  });
+});
+
+describe("determinism", () => {
+  test("the same seed gives the same bots, tick for tick", () => {
+    const make = () => {
+      const sim = botSim(ARENA, { godMode: false });
+      for (const team of [0, 1] as const) for (let i = 0; i < 2; i++) sim.addSoldier({ name: `b${team}${i}`, team, isBot: true });
+      return sim;
+    };
+    const a = make();
+    const b = make();
+    for (let i = 0; i < ticks(20); i++) {
+      a.step(new Map());
+      b.step(new Map());
+      if (i % 32 === 0) expect(a.stateHash()).toBe(b.stateHash());
+    }
+    expect(a.stateHash()).toBe(b.stateHash());
+    expect(hashValue(JSON.parse(JSON.stringify(a.state)))).toBe(a.stateHash());
+  });
+});

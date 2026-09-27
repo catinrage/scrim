@@ -1,10 +1,18 @@
 /**
- * sim track scenarios (own file). `gunplay` drives the M3 sim through the real
- * page on the test yard: a carbine burst into the range dummy, a kill, a
- * pickup, the scope, a reload and a respawn — logging the events and failing
- * the run if one of them does not happen. (Tracers, flashes and the rest are
- * drawn by other tracks; here the placeholder discs show dummies and bodies
- * dropping.) Planned: grenade bank shots, a bot skirmish.
+ * sim track scenarios (own file), driving the sim through the real page on
+ * the test yard, logging its events and failing the run when something does
+ * not happen:
+ *
+ * - `gunplay` (M3): a carbine burst into the range dummy, a kill, a pickup,
+ *   the scope, a reload and a respawn.
+ * - `grenades` (M4): an HE bank shot off a wall, a flashbang at the player's
+ *   feet, a smoke that swells, blocks sight and ends.
+ * - `skirmish` (M5): three bots a side fight for half a minute, the camera
+ *   pulled out over the whole yard; the player sits out (dead, no respawn).
+ *
+ * Tracers, grenades, flashes and smoke are drawn by other tracks; until they
+ * land the placeholder discs show soldiers and dummies, and the logs tell the
+ * rest.
  */
 import type { Page } from "playwright-core";
 import { fail, run, type Scenarios } from "./common";
@@ -12,7 +20,8 @@ import { fail, run, type Scenarios } from "./common";
 /** Record every gameplay event of the sim into window.__simLog. */
 const HOOK = `(() => {
   window.__simLog = [];
-  const types = ["shot", "bullet", "impact", "hit", "death", "drop", "pickup", "reload", "switch", "whizz", "dryfire", "scope", "dummyReset", "spawn"];
+  const types = ["shot", "bullet", "impact", "hit", "death", "drop", "pickup", "reload", "switch", "whizz", "dryfire", "scope", "dummyReset", "spawn",
+    "pin", "throw", "bounce", "rest", "explode", "flash", "blind", "smoke", "smokeEnd"];
   for (const t of types) __echo.game.sim.events.on(t, (e) => window.__simLog.push({ type: t, ...e }));
   return true;
 })()`;
@@ -39,9 +48,33 @@ const me = async (page: Page): Promise<{ slots: ({ id: string; mag: number } | n
 const press = (page: Page, button: string, extra = ""): Promise<unknown> =>
   run(page, `__echo.debugStep(0.05, 60, { buttons: __echo.BUTTON.${button}${extra} })`);
 
+/** Sandbox settings (pushed into the sim rules, as the panel does). */
+const settings = (page: Page, fields: Record<string, unknown>): Promise<unknown> =>
+  run(page, `(() => { Object.assign(__echo.game.settings, ${JSON.stringify(fields)}); __echo.game.applySettings(); })()`);
+
+/** Put a grenade of `kind` in the local player's hand, drawn and ready. */
+const grenadeInHand = (page: Page, kind: string): Promise<unknown> =>
+  run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); s.activeSlot = 3; s.grenadeKind = "${kind}"; s.drawTimer = 0; s.actionTimer = 0; })()`);
+
+/** Pin, hold to aim, release: a full throw at the aim point. */
+async function throwAt(page: Page, x: number, y: number): Promise<void> {
+  await run(page, `__echo.setAim(${x}, ${y})`);
+  await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Fire })");
+  await run(page, "__echo.debugStep(1 / 60)");
+}
+
+/** Every number in the sim state is finite. */
+const finiteState = async (page: Page): Promise<boolean> =>
+  (await run(
+    page,
+    `(() => { const ok = (v) => typeof v === "number" ? Number.isFinite(v) : Array.isArray(v) ? v.every(ok) : v && typeof v === "object" ? Object.values(v).every(ok) : true; return ok(__echo.game.sim.state); })()`,
+  )) as boolean;
+
 export const SIM_SCENARIOS: Scenarios = {
   async gunplay(page, snap) {
     await run(page, HOOK);
+    // The Viper bot stands still for this one (M5 bots fight back).
+    await settings(page, { botsAi: false });
 
     // 1. A carbine burst into the range dummy at 7 m, until it falls.
     await run(page, "__echo.teleport(29.5, 14.5)");
@@ -110,5 +143,85 @@ export const SIM_SCENARIOS: Scenarios = {
     await run(page, "__echo.debugStep(0.2)");
     await snap("bot-respawned");
     console.log(`totals: ${JSON.stringify(await counts(page))}`);
+  },
+
+  async grenades(page, snap) {
+    await run(page, HOOK);
+    await settings(page, { botsAi: false, godMode: true });
+
+    // 1. HE bank shot: off the west wall of the dummy's room, then it rolls and goes off.
+    await run(page, "__echo.teleport(21.5, 3.5)");
+    await grenadeInHand(page, "he");
+    await throwAt(page, 27, 4.5);
+    await run(page, "__echo.debugStep(0.35)");
+    await snap("he-in-flight");
+    await run(page, "__echo.debugStep(1.4)");
+    await snap("he-after-blast");
+    const bounces = await events(page, "bounce");
+    const blast = (await events(page, "explode"))[0];
+    console.log(`HE: throw ${JSON.stringify((await events(page, "throw"))[0] ?? null)}`);
+    console.log(`HE: ${bounces.length} bounces (${bounces.map((b) => `${b.surface}@${Number(b.speed).toFixed(1)}`).join(" ")}), explode ${JSON.stringify(blast ?? null)}`);
+    if (!bounces.some((b) => b.nz === 0)) fail("the HE did not bounce off a wall");
+    if (!blast) fail("the HE did not go off");
+
+    // 2. Flashbang lobbed a few metres ahead, looking at it.
+    await clearLog(page);
+    await grenadeInHand(page, "flash");
+    await run(page, "__echo.setAim(25.5, 3.5)");
+    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Alt })");
+    await run(page, "__echo.debugStep(1.6)");
+    const blind = (await events(page, "blind"))[0];
+    console.log(`flash: ${JSON.stringify((await events(page, "flash"))[0] ?? null)}; blind ${JSON.stringify(blind ?? null)}`);
+    if (!blind || Number(blind.amount) < 0.5) fail("the flashbang did not blind the player facing it");
+
+    // 3. Smoke lobbed into the open yard: it swells, blocks sight for about 15 s, then ends.
+    await clearLog(page);
+    await run(page, "__echo.teleport(12.5, 6.5)");
+    await grenadeInHand(page, "smoke");
+    await run(page, "__echo.setAim(16, 6.5)");
+    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Alt })");
+    await run(page, "__echo.debugStep(3)");
+    const smoke = (await events(page, "smoke"))[0];
+    if (smoke) await run(page, `__echo.camera({ x: ${smoke.x}, y: ${smoke.y}, viewHeight: 12 })`);
+    await snap("smoke-up");
+    console.log(`smoke: ${JSON.stringify(smoke ?? null)}; clouds ${await run(page, "JSON.stringify(__echo.game.sim.state.smokes)")}`);
+    if (!smoke) fail("the smoke did not start");
+    await run(page, "__echo.debugStep(15)");
+    await run(page, "__echo.camera(null)");
+    if ((await events(page, "smokeEnd")).length !== 1) fail("the smoke did not end");
+    if (!(await finiteState(page))) fail("a NaN in the sim state");
+    console.log(`totals: ${JSON.stringify(await counts(page))}`);
+  },
+
+  async skirmish(page, snap) {
+    await run(page, HOOK);
+    // The player sits out: dead, never respawning. Three bots a side.
+    await run(
+      page,
+      `(() => {
+        const sim = __echo.game.sim;
+        sim.rules = { ...sim.rules, respawnDelay: 1e6 };
+        const me = sim.soldier(__echo.game.localId);
+        me.alive = false;
+        me.respawnTimer = 1e6;
+        for (let i = 0; i < 3; i++) sim.addSoldier({ name: "Raider " + i, team: 0, isBot: true, primary: ["carbine", "scattergun", "longshot"][i] });
+        for (let i = 0; i < 2; i++) sim.addSoldier({ name: "Task " + i, team: 1, isBot: true, primary: ["longshot", "scattergun"][i] });
+      })()`,
+    );
+    await run(page, "__echo.camera({ x: 20.5, y: 10.5, viewHeight: 23 })");
+    const bots = async () =>
+      JSON.parse(
+        (await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.filter((s) => s.isBot).map((s) => ({ n: s.name, a: s.alive, m: s.bot.mode, k: s.kills, d: s.deaths })))`)) as string,
+      ) as { n: string; a: boolean; m: string; k: number; d: number }[];
+    for (let i = 0; i < 6; i++) {
+      await run(page, "__echo.debugStep(5)");
+      if (i % 2 === 1) await snap(`t${(i + 1) * 5}s`);
+      console.log(`${(i + 1) * 5} s: ${(await bots()).map((b) => `${b.n}:${b.a ? b.m : "dead"} ${b.k}/${b.d}`).join(", ")}`);
+    }
+    const c = await counts(page);
+    console.log(`totals: ${JSON.stringify(c)}`);
+    if ((c.death ?? 0) < 2) fail("fewer than two deaths in 30 s of 3v3");
+    if ((c.shot ?? 0) < 20) fail("bots hardly fired");
+    if (!(await finiteState(page))) fail("a NaN in the sim state");
   },
 };
