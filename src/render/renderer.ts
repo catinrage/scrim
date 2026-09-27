@@ -20,6 +20,7 @@ import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities"
 import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
+import { GpuTimer } from "./gpu-timer";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 
@@ -87,6 +88,8 @@ export class Renderer implements ProgramRegistry {
   height = 1;
   /** Adaptive resolution factor (0.5..1), lowered by the client when frames run long. */
   renderScale = 1;
+  /** Per-pass GPU timings (debug; off by default and free when off): `__echo.ext.perf`. */
+  readonly timer: GpuTimer;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -105,6 +108,7 @@ export class Renderer implements ProgramRegistry {
     gl.getExtension("OES_texture_float_linear");
     this.parallel = gl.getExtension("KHR_parallel_shader_compile");
     this.gl = gl;
+    this.timer = new GpuTimer(gl);
 
     const ubo = gl.createBuffer();
     if (!ubo) throw new Error("Could not create uniform buffer");
@@ -239,14 +243,19 @@ export class Renderer implements ProgramRegistry {
     gl.bindVertexArray(this.emptyVao);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
+    const timer = this.timer;
+    timer.beginFrame();
 
     // 1–2. Hooks: occlusion rows (M1/M6) and decal stamps (M3).
+    timer.begin("occlusion");
     this.occlusion.update(view, level);
+    timer.begin("decals");
     if (view.clearDecals) decals.clear();
     decals.stamp(view.decals, level);
     this.bindWorldTextures(level, decals);
 
     // 3. Scene (writes depth).
+    timer.begin("scene");
     this.hdr.bind();
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
@@ -262,25 +271,34 @@ export class Renderer implements ProgramRegistry {
     gl.depthMask(false);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    timer.begin("entities");
     this.drawEntities(view.entities, false);
+    timer.begin("lit");
     this.drawParticles(view.lit, this.litStream, this.litParticles);
     gl.blendFunc(gl.ONE, gl.ONE);
+    timer.begin("glow");
     this.drawEntities(view.entities, true);
     this.drawParticles(view.glow, this.glowStream, this.glowParticles);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
 
-    if (view.post.captureAfterimage) this.captureAfterimage();
+    if (view.post.captureAfterimage) {
+      timer.begin("afterimage");
+      this.captureAfterimage();
+    }
 
     // 7. Shock distortion + bloom.
+    timer.begin("shock");
     gl.bindVertexArray(this.emptyVao);
     this.shockTarget.bind();
     this.shock.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    timer.begin("bloom");
     this.renderBloom();
 
     // 8. Composite to screen.
+    timer.begin("composite");
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     this.bindTex(TEX_UNIT.scene, this.hdr.texture);
@@ -297,6 +315,7 @@ export class Renderer implements ProgramRegistry {
       .f4("uPost5", p.scopeRadius, p.scopeX, p.scopeY, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    timer.endFrame();
   }
 
   private bindTex(unit: number, tex: WebGLTexture): void {
