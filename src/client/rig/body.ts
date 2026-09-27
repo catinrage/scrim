@@ -12,7 +12,7 @@ export const BODY = {
   pelvisHeight: 0.985,
   runCrouch: 0.06,
   /** Hip joints either side of the pelvis centre. */
-  hipHalfWidth: 0.095,
+  hipHalfWidth: 0.1,
   thigh: 0.46,
   shin: 0.46,
   /** Ankle above the floor with the boot flat. */
@@ -20,7 +20,7 @@ export const BODY = {
   /** Chest centre above the pelvis, shoulder height and half-width. */
   chestRise: 0.29,
   shoulderHeight: 1.46,
-  shoulderHalfWidth: 0.19,
+  shoulderHalfWidth: 0.205,
   upperArm: 0.3,
   forearm: 0.3,
   /** Head centre above the floor. */
