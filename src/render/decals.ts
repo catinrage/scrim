@@ -22,7 +22,7 @@ import { DECAL_FS, DECAL_VS } from "./glsl/decals";
 
 export { DECAL_KIND, DECAL_RES } from "./decal-layout";
 
-/** Floats per packed stamp: x, y, drawn radius, rot · rgb, alpha · kind, seed, radius, 0. */
+/** Floats per packed stamp: x, y, drawn radius, rot · rgb, alpha · kind, seed, radius, surface height (−1: any). */
 export const STAMP_FLOATS = 12;
 /** Stamps drawn per frame at most (the effects system queues the rest). */
 export const MAX_STAMPS = 2048;
@@ -54,7 +54,7 @@ export function packStamps(stamps: readonly DecalStamp[], out: Float32Array, inc
     out[o + 8] = s.kind;
     out[o + 9] = s.seed;
     out[o + 10] = s.radius;
-    out[o + 11] = 0;
+    out[o + 11] = s.z !== undefined && Number.isFinite(s.z) ? Math.max(0, s.z) : -1;
   }
   return n;
 }
@@ -115,13 +115,15 @@ export class DecalMap {
    * Splat this frame's new decals. Called by the renderer after the frame
    * block is uploaded, with blending and depth off; leaves blending off.
    */
-  stamp(stamps: readonly DecalStamp[], _level: LevelTextures): void {
+  stamp(stamps: readonly DecalStamp[], level: LevelTextures): void {
     const { gl } = this;
     if (!this.program || stamps.length === 0) return;
     const refade = stamps.some((s) => s.kind === DECAL_KIND.FadeLayer);
-    // Never sample the map while drawing into it.
+    // Never sample the map while drawing into it; the tiles tell each texel its ground height.
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.decals);
     gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.tiles);
+    gl.bindTexture(gl.TEXTURE_2D, level.tiles);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.program.use();

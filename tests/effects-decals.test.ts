@@ -18,7 +18,10 @@ describe("packing stamps", () => {
     const out = new Float32Array(4 * STAMP_FLOATS);
     const n = packStamps([{ ...stamp(3, 4, DECAL_KIND.Scorch, 1.5), alpha: 1.7 }], out);
     expect(n).toBe(1);
-    expect(Array.from(out.subarray(0, STAMP_FLOATS)).map((v) => +v.toFixed(4))).toEqual([3, 4, 1.95, 0.5, 0.3, 0.02, 0.02, 1, 1, 0.25, 1.5, 0]);
+    expect(Array.from(out.subarray(0, STAMP_FLOATS)).map((v) => +v.toFixed(4))).toEqual([3, 4, 1.95, 0.5, 0.3, 0.02, 0.02, 1, 1, 0.25, 1.5, -1]);
+    // A stamp made on a surface carries its height (only tiles at that height take it).
+    packStamps([{ ...stamp(3, 4, DECAL_KIND.Blood, 0.1), z: 0.95 }], out);
+    expect(out[11]).toBeCloseTo(0.95, 5);
   });
 
   test("tiny marks still cover more than a texel, so they land on the grid", () => {

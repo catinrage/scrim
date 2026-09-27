@@ -11,6 +11,7 @@ import type { Team } from "../../sim/types";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
 import { coverQuad, EXTRA_FLOATS, packCapsules, packPose, poseExtent, shadowCapsules, WEAPON_KIND, type Capsule } from "./pack";
+import { DRAW_SCALE } from "./space";
 import { v3, type V3 } from "./vec";
 import type { Anchor } from "./anchors";
 
@@ -60,9 +61,11 @@ export function drawShadow(out: DrawLists, cam: CameraView, caps: readonly Capsu
 /** A soldier (standing or dead) from its pose. */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
-  if (shadow) drawShadow(out, cam, shadowCapsules(pose), pose.x, pose.y, 0.45 + pose.fallen * 0.5, look.alpha, ring, look.team, buf.shadow);
+  const x = pose.x * DRAW_SCALE.xy;
+  const y = pose.y * DRAW_SCALE.xy;
+  if (shadow) drawShadow(out, cam, shadowCapsules(pose), x, y, (0.45 + pose.fallen * 0.5) * DRAW_SCALE.xy, look.alpha, ring, look.team, buf.shadow);
   packPose(pose, buf.pose);
-  const q = coverQuad(poseExtent(pose), 0.16, pose.aim, cam.x, cam.y, cam.height);
+  const q = coverQuad(poseExtent(pose), 0.16 * DRAW_SCALE.xy, pose.aim, cam.x, cam.y, cam.height);
   out.entities.add(
     "soldier",
     q.cx,
@@ -72,7 +75,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     q.hw,
     q.hh,
     order,
-    [pose.x, pose.y, look.team, look.local ? 1 : 0],
+    [x, y, look.team, look.local ? 1 : 0],
     [time, look.alpha, look.seed, pose.fallen],
     [look.rim, look.flashlight ? 1 : 0, 0, 0],
     undefined,
@@ -90,10 +93,10 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
   out.entities.add("dummy", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.dummy, [x, y, facing, 1], [rig.tiltDir, rig.tilt, time, seed]);
 }
 
-/** A weapon lying (or tumbling) on the floor. */
+/** A weapon lying (or tumbling) on the floor (drawn at the soldiers' scale, rig/space.ts). */
 export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos: { x: number; y: number; z: number; angle: number }): void {
   const kind = WEAPON_KIND[d.item.id];
-  const len = 0.6;
+  const len = 0.6 * DRAW_SCALE.xy;
   const q = coverQuad([v3(pos.x, pos.y, pos.z), v3(pos.x, pos.y, pos.z + 0.12)], len, pos.angle, cam.x, cam.y, cam.height);
   out.entities.add("weapon", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.drop, [pos.x, pos.y, pos.z, pos.angle], [kind, 0, 0, 0]);
 }

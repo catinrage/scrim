@@ -105,6 +105,8 @@ interface TimedShock {
   radius: number;
   strength: number;
   width: number;
+  /** What it hands the frame (rewritten every frame, never reallocated). */
+  view: ShockView;
 }
 
 /** Explosion rings racing outward and heat haze over the blast, fading with age. */
@@ -112,11 +114,11 @@ export class TimedShocks {
   private readonly list: TimedShock[] = [];
 
   ring(x: number, y: number, radius: number, strength: number, life: number): void {
-    this.push({ x, y, kind: 0, age: 0, life, radius, strength, width: 1.1 });
+    this.push({ x, y, kind: 0, age: 0, life, radius, strength, width: 1.1, view: { x, y, radius: 0, width: 0, strength: 0, kind: 0 } });
   }
 
   haze(x: number, y: number, radius: number, strength: number, life: number): void {
-    this.push({ x, y, kind: 1, age: 0, life, radius, strength, width: 0 });
+    this.push({ x, y, kind: 1, age: 0, life, radius, strength, width: 0, view: { x, y, radius: 0, width: 0, strength: 0, kind: 1 } });
   }
 
   private push(s: TimedShock): void {
@@ -135,13 +137,19 @@ export class TimedShocks {
   draw(out: ShockView[]): void {
     for (const s of this.list) {
       const t = s.age / s.life;
+      const v = s.view;
       if (s.kind === 0) {
-        // The front races out and slows; the warp fades as it spreads.
+        // The front races out and slows; the warp fades as it spreads. Rings first: they win the slots.
         const front = s.radius * (1 - Math.pow(1 - t, 2.2));
-        out.unshift({ x: s.x, y: s.y, radius: 0.3 + front, width: s.width * (1 + t), strength: s.strength * Math.pow(1 - t, 1.6), kind: 0 });
+        v.radius = 0.3 + front;
+        v.width = s.width * (1 + t);
+        v.strength = s.strength * Math.pow(1 - t, 1.6);
+        out.unshift(v);
       } else {
         const k = Math.min(1, t * 6) * Math.pow(1 - t, 1.3);
-        out.push({ x: s.x, y: s.y, radius: s.radius * (0.8 + 0.4 * t), width: 0, strength: s.strength * k, kind: 1 });
+        v.radius = s.radius * (0.8 + 0.4 * t);
+        v.strength = s.strength * k;
+        out.push(v);
       }
     }
   }

@@ -195,18 +195,21 @@ export const WEAPON_FS = /* glsl */ `${SOLDIER_PRELUDE}
 ${WEAPON_GLSL}
 void main() {
   setupRay();
-  float px = pxSize();
+  setupBody();
+  float px = bodyPx();
   int kind = int(uP[1].x + 0.5);
   float yaw = uP[0].w;
   vec3 f = yawFwd(yaw);
+  // Where it lies, in body space (the soldiers' draw scale).
+  vec3 at = uP[0].xyz / vec3(gScale.x, gScale.x, gScale.y);
   float mid = kind == 3 ? 0.2 : (kind == 1 ? 0.11 : (kind == 2 ? 0.15 : (kind == 4 ? 0.06 : 0.05)));
-  vec3 o = vec3(uP[0].xy - f.xy * mid, uP[0].z - weaponBore(kind) + 0.02);
+  vec3 o = vec3(at.xy - f.xy * mid, at.z - weaponBore(kind) + 0.02);
   Surf s = surfEmpty();
   drawWeapon(s, kind, o, yaw, 0.0, 0.0, 0.0, px);
   // Contact shadow while it lies on the floor.
-  vec2 q = flatAt(0.0, uP[0].xy, yaw);
+  vec2 q = flatAt(0.0, at.xy, yaw);
   float len = kind == 3 ? 0.62 : (kind == 1 ? 0.45 : (kind == 2 ? 0.5 : 0.14));
-  float sh = (1.0 - smoothstep(0.0, 0.06, sdRoundBox(q, vec2(len, 0.035), 0.03))) * 0.45 * (1.0 - smoothstep(0.0, 0.4, uP[0].z));
+  float sh = (1.0 - smoothstep(0.0, 0.06, sdRoundBox(q, vec2(len, 0.035), 0.03))) * 0.45 * (1.0 - smoothstep(0.0, 0.4, at.z));
   lay(s, sh, 0.0, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
   bodyOut(s, uP[0].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
 }

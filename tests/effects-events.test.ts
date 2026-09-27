@@ -206,10 +206,12 @@ describe("grenades", () => {
     expect(light).toBeDefined();
     expect(view.shocks.some((s) => s.kind === 0)).toBe(true);
     expect(view.shocks.some((s) => s.kind === 1)).toBe(true);
-    expect(view.decals.some((s) => s.kind === DECAL_KIND.Scorch && s.radius > 1)).toBe(true);
+    // The scorch marks the floor it was made on (not the tops of the walls round it).
+    expect(view.decals.some((s) => s.kind === DECAL_KIND.Scorch && s.radius > 1 && s.z === 0)).toBe(true);
     const glow = kinds(h.ctx.glow);
     const lit = kinds(h.ctx.lit);
     expect(glow.get(GLOW_KIND.Flame) ?? 0).toBeGreaterThan(4);
+    expect(lit.get(LIT_KIND.Fire) ?? 0).toBeGreaterThan(8);
     expect(lit.get(LIT_KIND.Smoke) ?? 0).toBeGreaterThan(10);
     expect(lit.get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(20);
     expect((lit.get(LIT_KIND.Slab) ?? 0) + (lit.get(LIT_KIND.Brick) ?? 0)).toBeGreaterThan(8);

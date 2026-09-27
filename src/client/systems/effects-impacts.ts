@@ -149,7 +149,7 @@ function floorImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void
   for (let i = 0; i < puffs; i++) {
     ctx.lit.spawn({ x: e.x, y: e.y, z: 0.05, vx: rng.range(-0.3, 0.3) + Math.cos(dir) * 0.3, vy: rng.range(-0.3, 0.3) + Math.sin(dir) * 0.3, vz: rng.range(0.2, 0.5), life: rng.range(0.7, 1.2), size: 0.06, sizeEnd: rng.range(0.3, 0.45), color: DUST[surf], alpha: soft ? 0.4 : 0.3, drag: 2.5, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
-  fx.decals.add({ x: e.x, y: e.y, radius: soft ? 0.05 : 0.03, rot: dir, kind: DECAL_KIND.BulletHole, color: soft ? scale(DUST[surf], 0.45) : HOLE, alpha: soft ? 0.55 : 0.85, seed: rng.next() });
+  fx.decals.add({ x: e.x, y: e.y, z: ctx.sim.map.groundAt(e.x, e.y), radius: soft ? 0.05 : 0.03, rot: dir, kind: DECAL_KIND.BulletHole, color: soft ? scale(DUST[surf], 0.45) : HOLE, alpha: soft ? 0.55 : 0.85, seed: rng.next() });
 }
 
 /** A body took a blow: blood mist and droplets (soldiers), straw and dust (dummies). */
@@ -198,7 +198,7 @@ function straw(fx: FxEnv, x: number, y: number, z: number, angle: number, n: num
 /** Droplets that landed become small splats on the floor (or on a crate top). */
 export function landDroplets(fx: FxEnv, landed: readonly Landing[]): void {
   for (const l of landed) {
-    fx.decals.add({ x: l.x, y: l.y, radius: l.size * fx.rng.range(2.5, 4.5), rot: fx.rng.range(0, Math.PI * 2), kind: DECAL_KIND.Blood, color: BLOOD_DECAL, alpha: 0.85, seed: fx.rng.next() });
+    fx.decals.add({ x: l.x, y: l.y, z: l.z, radius: l.size * fx.rng.range(2.5, 4.5), rot: fx.rng.range(0, Math.PI * 2), kind: DECAL_KIND.Blood, color: BLOOD_DECAL, alpha: 0.85, seed: fx.rng.next() });
   }
 }
 
@@ -215,11 +215,12 @@ export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
   const x = e.x + Math.cos(e.angle) * 0.4;
   const y = e.y + Math.sin(e.angle) * 0.4;
   const seed = rng.next();
+  const z = fx.ctx.sim.map.groundAt(x, y);
   const size = rng.range(0.85, 1.15);
   const rot = rng.range(0, Math.PI * 2);
   POOL_STEPS.forEach((t, i) => {
     const r = POOL_RADIUS * size * Math.sqrt((i + 1) / POOL_STEPS.length);
-    fx.after(t, () => fx.decals.add({ x, y, radius: r, rot, kind: DECAL_KIND.BloodPool, color: BLOOD_POOL, alpha: 0.32, seed }, hidden));
+    fx.after(t, () => fx.decals.add({ x, y, z, radius: r, rot, kind: DECAL_KIND.BloodPool, color: BLOOD_POOL, alpha: 0.32, seed }, hidden));
   });
 }
 

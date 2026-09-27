@@ -20,7 +20,7 @@ import { smokeExtent, type SmokeExtent } from "../../sim/smoke";
 import type { SmokeCloud } from "../../sim/state";
 import { DECAL_KIND } from "../../render/decals";
 import type { DrawLists } from "../frame-builder";
-import { GLOW_KIND, LIT_KIND } from "../particles";
+import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { drawGrenade } from "./effects-grenades";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
@@ -37,7 +37,9 @@ const PUFF_ALPHA = 0.72;
 /** Light drift of wisps and blast smoke (m/s): the mean wind. */
 const DRIFT = { x: 0.24, y: 0.1 } as const;
 
-const HE_LIGHT = [10, 4.4, 1.2] as const;
+/** The blast's flash light (HDR, × falloff) and the fire's lingering glow. */
+const HE_LIGHT = [5.5, 1.9, 0.45] as const;
+const FIRE_GLOW = [2.4, 0.75, 0.16] as const;
 const FLASH_LIGHT = [34, 34, 38] as const;
 
 /** One puff of a cloud this frame: offset from the centre (m), height, size, opacity, shade. */
@@ -56,16 +58,22 @@ export interface SmokePuff {
  * cloud's edge is where the sim says it is.
  */
 export function smokePuffs(id: number, age: number, e: SmokeExtent, out: SmokePuff[] = []): SmokePuff[] {
-  out.length = 0;
-  if (e.radius <= 0 || e.density <= 0) return out;
+  const n = e.radius > 0 && e.density > 0 ? SMOKE_PUFFS : 0;
   const R = e.radius;
-  for (let i = 0; i < SMOKE_PUFFS; i++) {
-    const h = (k: number) => hash2(id, i, k);
-    const a = h(0) * Math.PI * 2 + (h(4) - 0.5) * 0.16 * age;
-    const f = PUFF_REACH * Math.sqrt(h(1)) * (1 + 0.04 * Math.sin(age * 0.7 + h(5) * 6.28));
-    const size = (PUFF_SIZE[0] + (PUFF_SIZE[1] - PUFF_SIZE[0]) * h(3)) * R + 0.12 * Math.min(1, R);
-    out.push({ dx: Math.cos(a) * f * R, dy: Math.sin(a) * f * R, z: 0.3 + 1.7 * h(2), size, alpha: PUFF_ALPHA * e.density, shade: 0.88 + 0.24 * h(6) });
+  // Reuses the puffs already in `out` (drawn every frame: no garbage).
+  for (let i = 0; i < n; i++) {
+    const a = hash2(id, i, 0) * Math.PI * 2 + (hash2(id, i, 4) - 0.5) * 0.16 * age;
+    const f = PUFF_REACH * Math.sqrt(hash2(id, i, 1)) * (1 + 0.04 * Math.sin(age * 0.7 + hash2(id, i, 5) * 6.28));
+    const p = out[i] ?? { dx: 0, dy: 0, z: 0, size: 0, alpha: 0, shade: 0 };
+    p.dx = Math.cos(a) * f * R;
+    p.dy = Math.sin(a) * f * R;
+    p.z = 0.3 + 1.7 * hash2(id, i, 2);
+    p.size = (PUFF_SIZE[0] + (PUFF_SIZE[1] - PUFF_SIZE[0]) * hash2(id, i, 3)) * R + 0.12 * Math.min(1, R);
+    p.alpha = PUFF_ALPHA * e.density;
+    p.shade = 0.88 + 0.24 * hash2(id, i, 6);
+    out[i] = p;
   }
+  out.length = n;
   return out;
 }
 
@@ -76,17 +84,22 @@ export function smokeReach(puffs: readonly SmokePuff[]): number {
   return r;
 }
 
+/** A blast's pieces (counts before the budget thins them). */
+const HE = { fire: 14, flames: 7, smoke: 22, ring: 48, debris: 18, embers: 44 } as const;
+
 /** An HE blast. */
 export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fx.count("explode");
   const { ctx, rng } = fx;
-  const z = e.z;
+  const map = ctx.sim.map;
+  const ground = map.groundAt(e.x, e.y);
+  const z = Math.max(e.z, ground);
   // Never hidden: the light, the ring, the haze, the shake, the scorch.
   fx.lights.add({ x: e.x, y: e.y, z: z + 1.3, color: HE_LIGHT, radius: 14, shadows: true, priority: PRIORITY.explosion, life: 0.4, hold: 0.06 });
-  fx.lights.add({ x: e.x, y: e.y, z: z + 0.8, color: [2.4, 0.95, 0.24], radius: 5.5, shadows: true, priority: PRIORITY.explosion - 1, life: 1.3, hold: 0.15 });
+  fx.lights.add({ x: e.x, y: e.y, z: z + 0.8, color: FIRE_GLOW, radius: 6, shadows: true, priority: PRIORITY.explosion - 1, life: 1.4, hold: 0.2 });
   fx.shocks.ring(e.x, e.y, 11, 0.55, 0.6);
   fx.shocks.haze(e.x, e.y, 2.6, 1, 3.4);
-  fx.decals.add({ x: e.x, y: e.y, radius: 1.5, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
+  fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
   const me = ctx.sim.soldier(ctx.localId);
   const cam = ctx.camera;
   const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(cam.x - e.x, cam.y - e.y);
@@ -96,54 +109,76 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   if (near > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: 0.3 * near * near, age: 0, life: 0.18 });
   if (fx.hidden(ctx.sim.soldier(e.ownerId)?.team ?? null, e.x, e.y)) return;
   fireball(fx, e.x, e.y, z);
+  blastSmoke(fx, e.x, e.y, z);
   groundRing(fx, e.x, e.y, z);
   // Debris: stones and clods thrown high, bouncing off walls; embers raining.
-  const surf = ctx.sim.map.floorSurface(Math.floor(e.x), Math.floor(e.y));
-  const debris = fx.budget(ctx.lit, 16, TIER.Vital);
+  const surf = map.floorSurface(Math.floor(e.x), Math.floor(e.y));
+  const debris = fx.budget(ctx.lit, HE.debris, TIER.Vital);
   for (let i = 0; i < debris; i++) {
     const a = rng.range(0, Math.PI * 2);
     const v = rng.range(2.5, 9);
-    ctx.lit.spawn({ x: e.x, y: e.y, z: z + 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(2.5, 8), life: rng.range(5, 9), size: rng.range(0.022, 0.05), color: scale(CHIPS[surf], rng.range(0.55, 0.9)), gravity: 9.8, drag: 0.2, kind: rng.chance(0.5) ? LIT_KIND.Slab : LIT_KIND.Brick, stretch: rng.range(0, 0.6), walls: true, restitution: 0.3, friction: 0.55, slide: 8, angle: a, spin: rng.range(-14, 14), fadeIn: 1e-4, fadeOut: 1 });
+    ctx.lit.spawn({ x: e.x, y: e.y, z: z + 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(2.5, 8), life: rng.range(5, 9), size: rng.range(0.028, 0.06), color: scale(CHIPS[surf], rng.range(0.45, 0.8)), gravity: 9.8, drag: 0.2, kind: rng.chance(0.5) ? LIT_KIND.Slab : LIT_KIND.Brick, stretch: rng.range(0, 0.6), walls: true, restitution: 0.3, friction: 0.55, slide: 8, angle: a, spin: rng.range(-14, 14), fadeIn: 1e-4, fadeOut: 1 });
   }
-  const embers = fx.budget(ctx.glow, 44, TIER.Vital);
+  const embers = fx.budget(ctx.glow, HE.embers, TIER.Vital);
   for (let i = 0; i < embers; i++) {
     const a = rng.range(0, Math.PI * 2);
     const v = rng.range(3, 13);
-    ctx.glow.spawn({ x: e.x, y: e.y, z: z + 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1, 7), life: rng.range(0.5, 1.6), size: rng.range(0.018, 0.035), color: scale([4.2, 1.7, 0.45], rng.range(0.6, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.035, gravity: 9.8, drag: 0.9, walls: true, restitution: 0.3 });
+    ctx.glow.spawn({ x: e.x, y: e.y, z: z + 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1, 7), life: rng.range(0.5, 1.6), size: rng.range(0.02, 0.038), color: scale([4.2, 1.7, 0.45], rng.range(0.6, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.035, gravity: 9.8, drag: 0.9, walls: true, restitution: 0.3 });
   }
 }
 
+/**
+ * The fireball: a white-hot flash at the heart, balls of flame drawn over the
+ * scene that boil outward and up and cool from white through orange to a
+ * sooty red as they die (lit kind Fire, so they hold their colour by day),
+ * and glowing licks over them for the bloom (stronger at night).
+ */
 function fireball(fx: FxEnv, x: number, y: number, z: number): void {
   const { ctx, rng } = fx;
   const glow = ctx.glow;
-  glow.spawn({ x, y, z: z + 0.6, life: 0.12, size: 0.9, sizeEnd: 1.9, color: [6, 4, 2.2], kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.1 });
-  glow.spawn({ x, y, z: z + 0.05, life: 0.28, size: 0.6, sizeEnd: 5.5, color: [0.55, 0.32, 0.14], kind: GLOW_KIND.Ring, fadeIn: 1e-4 });
-  const flames = fx.budget(glow, 9, TIER.Vital);
+  // The glow parts bloom at night; by day the lit fire carries the colour and the glow would wash it out.
+  const night = 0.3 + 0.7 * fx.dark;
+  glow.spawn({ x, y, z: z + 0.6, life: 0.08, size: 0.5, sizeEnd: 1.1, color: scale([3.5, 2.4, 1.2], night), kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.07 });
+  glow.spawn({ x, y, z: z + 0.05, life: 0.22, size: 0.6, sizeEnd: 6, color: scale([0.32, 0.19, 0.08], night), kind: GLOW_KIND.Ring, fadeIn: 1e-4 });
+  const fire = fx.budget(ctx.lit, HE.fire, TIER.Vital);
+  for (let i = 0; i < fire; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = rng.range(0, 0.45);
+    const v = rng.range(1.5, 5.5);
+    const life = rng.range(0.4, 0.85);
+    const I = rng.range(2.3, 3.2);
+    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.25, 0.9), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.6, 2.6), life, size: rng.range(0.35, 0.55), sizeEnd: rng.range(0.95, 1.45), color: [I, I * 0.5, I * 0.2], alpha: 1, drag: 4.5, kind: LIT_KIND.Fire, walls: true, restitution: 0.2, fadeIn: 0.012, fadeOut: life });
+  }
+  const flames = fx.budget(glow, HE.flames, TIER.Vital);
   for (let i = 0; i < flames; i++) {
     const a = rng.range(0, Math.PI * 2);
-    const r = rng.range(0.2, 0.9);
-    const v = rng.range(0.6, 2.6);
-    glow.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.2, 0.9), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.8, 3), life: rng.range(0.3, 0.65), size: rng.range(0.45, 0.8), sizeEnd: rng.range(1.1, 1.8), color: scale([0.95, 0.36, 0.08], rng.range(0.7, 1.2)), kind: GLOW_KIND.Flame, drag: 3, fadeIn: 0.02 });
-  }
-  // Smoke boiling up out of the fire, lit by it at first, then by the sun.
-  const smoke = fx.budget(ctx.lit, 20, TIER.Vital);
-  for (let i = 0; i < smoke; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const r = rng.range(0, 1.1);
-    const v = rng.range(0.3, 1.8);
-    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.4, 1.6), vx: Math.cos(a) * v + DRIFT.x, vy: Math.sin(a) * v + DRIFT.y, vz: rng.range(0.5, 1.7), life: rng.range(2.6, 4.6), size: rng.range(0.5, 0.8), sizeEnd: rng.range(1.6, 2.4), color: scale([0.075, 0.072, 0.07], rng.range(0.8, 1.25)), alpha: rng.range(0.6, 0.85), drag: 1.1, kind: LIT_KIND.Smoke, fadeIn: 0.12, fadeOut: 1.8 });
+    const r = rng.range(0.2, 0.8);
+    const v = rng.range(0.6, 2.4);
+    glow.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.3, 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.8, 3), life: rng.range(0.3, 0.6), size: rng.range(0.45, 0.75), sizeEnd: rng.range(1.0, 1.6), color: scale([0.95, 0.36, 0.08], rng.range(0.7, 1.1) * night), kind: GLOW_KIND.Flame, drag: 3, fadeIn: 0.02 });
   }
 }
 
-/** Dust thrown out along the ground in a ring. */
+/** Smoke boiling up out of the fire as it dies: lit by it at first (the lingering glow), then by the sun. */
+function blastSmoke(fx: FxEnv, x: number, y: number, z: number): void {
+  const { ctx, rng } = fx;
+  const n = fx.budget(ctx.lit, HE.smoke, TIER.Vital);
+  for (let i = 0; i < n; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = rng.range(0, 1.1);
+    const v = rng.range(0.3, 1.8);
+    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.4, 1.6), vx: Math.cos(a) * v + DRIFT.x, vy: Math.sin(a) * v + DRIFT.y, vz: rng.range(0.5, 1.7), life: rng.range(2.6, 4.6), size: rng.range(0.45, 0.75), sizeEnd: rng.range(1.6, 2.4), color: scale([0.075, 0.072, 0.07], rng.range(0.8, 1.25)), alpha: rng.range(0.6, 0.85), drag: 1.1, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: rng.range(0.15, 0.4), fadeOut: 1.8 });
+  }
+}
+
+/** Dust thrown out along the ground in a ring, racing out and slowing (it stops at walls). */
 function groundRing(fx: FxEnv, x: number, y: number, z: number): void {
   const { ctx, rng } = fx;
   const surf = ctx.sim.map.floorSurface(Math.floor(x), Math.floor(y));
-  const n = fx.budget(ctx.lit, 30, TIER.Vital);
+  const n = fx.budget(ctx.lit, HE.ring, TIER.Vital);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rng.range(-0.08, 0.08);
-    const v = rng.range(7, 12);
-    ctx.lit.spawn({ x: x + Math.cos(a) * 0.3, y: y + Math.sin(a) * 0.3, z: z + rng.range(0.1, 0.35), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0, 0.4), life: rng.range(1.3, 2.2), size: rng.range(0.3, 0.45), sizeEnd: rng.range(1.0, 1.5), color: scale(DUST[surf], rng.range(0.85, 1.05)), alpha: rng.range(0.4, 0.6), drag: 3.4, kind: LIT_KIND.Puff, fadeIn: 0.02, fadeOut: 1 });
+    const v = rng.range(10, 16);
+    ctx.lit.spawn({ x: x + Math.cos(a) * 0.4, y: y + Math.sin(a) * 0.4, z: z + rng.range(0.05, 0.25), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0, 0.3), life: rng.range(1.1, 1.8), size: rng.range(0.18, 0.3), sizeEnd: rng.range(0.6, 0.9), color: scale(DUST[surf], rng.range(1.0, 1.15)), alpha: rng.range(0.55, 0.75), drag: 3.6, kind: LIT_KIND.Puff, walls: true, restitution: 0, friction: 0.9, slide: 0.5, fadeIn: 0.02, fadeOut: 1 });
   }
 }
 
@@ -167,7 +202,7 @@ export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   const puffs = fx.budget(ctx.lit, 7, TIER.Normal);
   for (let i = 0; i < puffs; i++) {
     const a = rng.range(0, Math.PI * 2);
-    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z + 0.2, vx: Math.cos(a) * 0.7 + DRIFT.x, vy: Math.sin(a) * 0.7 + DRIFT.y, vz: rng.range(0.2, 0.7), life: rng.range(1.6, 2.6), size: 0.25, sizeEnd: rng.range(0.8, 1.2), color: [0.86, 0.86, 0.86], alpha: 0.4, drag: 1.4, kind: LIT_KIND.Smoke, fadeIn: 0.05 });
+    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z + 0.2, vx: Math.cos(a) * 0.7 + DRIFT.x, vy: Math.sin(a) * 0.7 + DRIFT.y, vz: rng.range(0.2, 0.7), life: rng.range(1.6, 2.6), size: 0.25, sizeEnd: rng.range(0.8, 1.2), color: [0.86, 0.86, 0.86], alpha: 0.4, drag: 1.4, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: 0.05 });
   }
 }
 
@@ -184,18 +219,31 @@ export function onSmoke(fx: FxEnv, e: SimEventMap["smoke"]): void {
 
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const puffs: SmokePuff[] = [];
+/** The per-frame particle a smoke puff is handed over in (emit copies it). */
+const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.Smoke, seed: 0 };
 
 /** Every cloud this frame: its puffs (from smokeExtent) and the canister at its heart. */
 export function drawSmokes(fx: FxEnv, out: DrawLists): number {
   const { ctx } = fx;
   const map = ctx.sim.map;
   let drawn = 0;
+  const q = puff;
   for (const c of ctx.sim.state.smokes) {
     smokeExtent(c, extent);
     const ground = map.groundAt(c.x, c.y);
     drawGrenade(out, "smoke", c.x, c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
+    if (extent.radius <= 0 || extent.density <= 0) continue;
     for (const p of smokePuffs(c.id, c.age, extent, puffs)) {
-      ctx.lit.emit({ x: c.x + p.dx, y: c.y + p.dy, z: ground + p.z, size: p.size, color: scale(SMOKE_GREY, p.shade), alpha: p.alpha, kind: LIT_KIND.Smoke, seed: (c.id * 7 + drawn) % 97 / 97 });
+      q.x = c.x + p.dx;
+      q.y = c.y + p.dy;
+      q.z = ground + p.z;
+      q.size = p.size;
+      q.color[0] = SMOKE_GREY[0] * p.shade;
+      q.color[1] = SMOKE_GREY[1] * p.shade;
+      q.color[2] = SMOKE_GREY[2] * p.shade;
+      q.alpha = p.alpha;
+      q.seed = ((c.id * 7 + drawn) % 97) / 97;
+      ctx.lit.emit(q);
       drawn++;
     }
   }

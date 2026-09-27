@@ -7,6 +7,7 @@ import { WEAPON_GEOMETRY, weaponPoint } from "../src/client/rig/holds";
 import { actionLayer, createActions } from "../src/client/rig/actions";
 import { FALL_TIME } from "../src/client/rig/death";
 import { dist3 } from "../src/client/rig/vec";
+import { toBody, worldPoint } from "../src/client/rig/space";
 import { createSoldier } from "../src/sim/state";
 import { WEAPONS } from "../src/sim/weapons-data";
 import type { WeaponId } from "../src/sim/types";
@@ -165,17 +166,32 @@ describe("anchors", () => {
     expect(e.z).toBeGreaterThan(1.2);
   });
 
-  test("with a pose: the muzzle is the drawn gun's muzzle", () => {
+  test("with a pose: the muzzle is the drawn gun's muzzle, taken from body space to the world", () => {
     const s = createSoldier(1, { name: "a", team: 0, x: 5, y: 5, aim: 0 });
-    const rig = new SoldierRig(1, 5, 5, 0);
-    const { poses } = drive(rig, { x: 5, y: 5, t: 0 }, 0, 0, 0.2, 0.5);
+    // The rig works in body space (rig/space.ts): the world shrunk by the draw scale about the origin.
+    const rig = new SoldierRig(1, toBody(5), toBody(5), 0);
+    const { poses } = drive(rig, { x: toBody(5), y: toBody(5), t: 0 }, 0, 0, 0.2, 0.5);
     const p = poses.at(-1)!;
     const m = muzzleAnchor(s, "carbine", 0.2, p);
     // A weapon the pose does not hold falls back to the ready hold.
     expect(muzzleAnchor(s, "sidearm", 0.2, p).x).toBeLessThan(m.x - 0.1);
-    const tip = weaponPoint(p.weapon.origin, p.weapon.yaw, p.weapon.pitch, { x: WEAPON_GEOMETRY.carbine.muzzle, y: 0, z: WEAPON_GEOMETRY.carbine.bore });
+    const tip = worldPoint(weaponPoint(p.weapon.origin, p.weapon.yaw, p.weapon.pitch, { x: WEAPON_GEOMETRY.carbine.muzzle, y: 0, z: WEAPON_GEOMETRY.carbine.bore }));
     expect(dist3(m, tip)).toBeLessThan(1e-9);
-    expect(Math.hypot(m.x - 5, m.y - 5)).toBeGreaterThan(0.7);
+    // Out past the sim's muzzle distance, at about the drawn gun's height, pointing along the aim.
+    expect(Math.hypot(m.x - 5, m.y - 5)).toBeGreaterThan(0.85);
+    expect(m.z).toBeGreaterThan(1.35);
     expect(Math.hypot(m.dirX, m.dirY, m.dirZ)).toBeCloseTo(1, 9);
+    expect(Math.abs(angleDiff(Math.atan2(m.dirY, m.dirX), 0.2))).toBeLessThan(0.1);
+  });
+
+  test("standing still, the ready hold (no pose) matches the drawn muzzle", () => {
+    const s = createSoldier(1, { name: "a", team: 0, x: 7, y: 3, aim: 1 });
+    const rig = new SoldierRig(1, toBody(7), toBody(3), 1);
+    const aim = { x: 7 + Math.cos(1) * 40, y: 3 + Math.sin(1) * 40 };
+    let p = rig.pose;
+    for (let i = 0; i < 90; i++) {
+      p = rig.update({ x: toBody(7), y: toBody(3), aim: 1, aimX: toBody(aim.x), aimY: toBody(aim.y), inHand: "carbine", grenadeHold: 0, time: i / 60, dt: 1 / 60 });
+    }
+    expect(dist3(muzzleAnchor(s, "carbine", 1, p), muzzleAnchor(s, "carbine", 1, null))).toBeLessThan(0.03);
   });
 });

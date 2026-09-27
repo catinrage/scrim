@@ -10,7 +10,7 @@ import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
-import type { PostParams } from "../../render/frame";
+import type { DamageArc, PostParams } from "../../render/frame";
 import { raiseFlash } from "../post";
 import type { ClientContext, FrameInfo } from "../system";
 import type { FxEnv } from "./effects-core";
@@ -29,6 +29,8 @@ interface Arc {
   angle: number;
   amount: number;
   age: number;
+  /** What it hands the frame each frame (reused). */
+  view: DamageArc;
 }
 
 export class PostFx {
@@ -50,7 +52,7 @@ export class PostFx {
       same.age = 0;
       return;
     }
-    this.arcs.push({ angle: toward, amount, age: 0 });
+    this.arcs.push({ angle: toward, amount, age: 0, view: { angle: toward, amount } });
     if (this.arcs.length > MAX_ARCS) this.arcs.shift();
     ctx.camera.kick(Math.cos(e.angle) * 0.06, Math.sin(e.angle) * 0.06);
   }
@@ -76,7 +78,9 @@ export class PostFx {
     // Damage: every live arc, the strongest also as the general pulse.
     for (const a of this.arcs) {
       const k = a.amount * Math.pow(1 - a.age / ARC_LIFE, 1.5);
-      post.arcs?.push({ angle: a.angle, amount: k });
+      a.view.angle = a.angle;
+      a.view.amount = k;
+      post.arcs?.push(a.view);
       if (k > post.damage) {
         post.damage = k;
         post.damageDir = a.angle;
