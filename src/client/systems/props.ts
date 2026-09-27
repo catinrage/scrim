@@ -107,14 +107,15 @@ export function propsSystem(): ClientSystem {
       });
     },
     update(ctx, frame) {
-      // Awnings turn see-through while anyone stands under them.
+      // Awnings turn see-through while someone the player can see stands under them (never giving away a hidden enemy).
       const soldiers = ctx.sim.state.soldiers;
+      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSee(s.x, s.y);
       props.forEach((p, i) => {
         if (p.kind !== "awning") return;
         const d = awningDirs[i]!;
         const cx = p.x + d.x * 0.35;
         const cy = p.y + d.y * 0.35;
-        const under = soldiers.some((s) => s.alive && Math.abs(s.x - cx) < 1.1 && Math.abs(s.y - cy) < 1.1);
+        const under = soldiers.some((s) => s.alive && Math.abs(s.x - cx) < 1.1 && Math.abs(s.y - cy) < 1.1 && seen(s));
         fades[i] = damp(fades[i]!, under ? AWNING_SEE_THROUGH : 1, 8, frame.realDt);
       });
     },
