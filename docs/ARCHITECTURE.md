@@ -91,7 +91,7 @@ composite.
 | `src/render/occlusion.ts`, `occlusion-layout.ts`, `decals.ts` | Occlusion rows (the pass, and the texel layout + sight constants shared by GLSL and the CPU reference); world decal map (M3 hook) |
 | `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings) |
 | `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md) |
-| `src/ui/` | Not created yet: the ui track adds it |
+| `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). Notes: [tracks/ui.md](tracks/ui.md) |
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots, production build |
 | `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, fight, custom), one `<track>.ts` per track, `index.ts` merges; `common.ts` helpers (`run`, `fail`, `holdUntil`, `reopen`) |
 | `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports); each track's `sim-*`, `world-*`, `audio-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options) |
