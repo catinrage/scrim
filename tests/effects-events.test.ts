@@ -1,0 +1,235 @@
+/**
+ * Sim event → effect (effects track): what each event leaves on screen —
+ * particles by kind, flash lights and their life, kicks and shakes, decals,
+ * screen warps and post layers — driven through a real Sim and the effects
+ * system, headless.
+ */
+import { describe, expect, test } from "bun:test";
+import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
+import { FLASH_LIFE } from "../src/client/systems/effects-guns";
+import { DECAL_KIND } from "../src/render/decals";
+import type { DecalStamp } from "../src/render/frame";
+import { BUTTON, type Command } from "../src/sim/command";
+import { harness, kinds, type Harness } from "./effects-fixtures";
+
+const fire = (h: Harness, aim: number): Map<number, Command> =>
+  new Map<number, Command>([[h.ctx.localId, { moveX: 0, moveY: 0, aimAngle: aim, aimDist: 5, buttons: BUTTON.Fire, slot: -1 }]]);
+
+/** Step the sim holding Fire until the first shot. */
+function shootOnce(h: Harness, aim = 0): void {
+  const me = h.ctx.sim.soldier(h.ctx.localId)!;
+  me.aim = aim;
+  const before = me.shotCount;
+  for (let i = 0; i < 128 && me.shotCount === before; i++) h.step(fire(h, aim));
+}
+
+/** Every decal stamp handed to frames over `seconds`. */
+function stampsOver(h: Harness, seconds: number, dt = 1 / 30): DecalStamp[] {
+  const out: DecalStamp[] = [];
+  for (let t = 0; t < seconds; t += dt) {
+    h.tick(dt);
+    out.push(...h.build().decals);
+  }
+  return out;
+}
+
+describe("gunfire", () => {
+  test("a shot: a star flash, a warm shadow-casting light that lasts ~60 ms, smoke, brass, a tracer, a kick", () => {
+    const h = harness();
+    shootOnce(h);
+    const glow = kinds(h.ctx.glow);
+    const lit = kinds(h.ctx.lit);
+    expect(glow.get(GLOW_KIND.Star)).toBe(1);
+    expect(glow.get(GLOW_KIND.Tracer)).toBe(1);
+    expect(lit.get(LIT_KIND.Casing)).toBe(1);
+    expect(lit.get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(0);
+    const view = h.build();
+    const flash = view.lights.find((l) => l.shadowRow >= 0 && l.color[0] > l.color[2] * 2);
+    expect(flash).toBeDefined();
+    expect(h.ctx.camera.kicks.length).toBe(1);
+    // The flash is gone after its short life.
+    for (let t = 0; t < FLASH_LIFE + 0.03; t += 1 / 60) h.tick();
+    expect(h.build().lights.filter((l) => l.shadowRow >= 0 && l.z > 1 && l.z < 1.3)).toHaveLength(0);
+  });
+
+  test("the casing flies to the shooter's right and comes to rest on the floor", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    shootOnce(h, 0); // aiming +x: right is +y (y down)
+    for (let t = 0; t < 4; t += 1 / 60) h.tick();
+    let casing = null;
+    for (let i = 0; i < h.ctx.lit.count; i++) if (h.ctx.lit.peek(i)!.kind === LIT_KIND.Casing) casing = h.ctx.lit.peek(i)!;
+    expect(casing).not.toBeNull();
+    expect(casing!.y).toBeGreaterThan(me.y + 0.3);
+    expect(casing!.z).toBe(0);
+    expect(casing!.resting).toBe(true);
+  });
+
+  test("a round that whizzes past the local player makes it flinch and draws its tracer bright", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    h.emit("whizz", { soldierId: me.id, shooterId: 99, x: me.x, y: me.y - 0.4, distance: 0.4 });
+    expect(h.ctx.camera.kicks.length).toBe(1);
+    expect(h.ctx.camera.shakes.length).toBe(1);
+    h.emit("bullet", { soldierId: 99, weapon: "carbine", x0: me.x - 10, y0: me.y - 0.4, x1: me.x + 10, y1: me.y - 0.4, z: 1.2, tracer: false, end: "range" });
+    h.emit("bullet", { soldierId: 98, weapon: "carbine", x0: me.x - 10, y0: me.y + 3, x1: me.x + 10, y1: me.y + 3, z: 1.2, tracer: false, end: "range" });
+    const b = h.ctx.glow.batch();
+    const [first, second] = [b.data[4]!, b.data[12 + 4]!];
+    expect(first).toBeGreaterThan(second * 2);
+  });
+
+  test("a reload drops the magazine, which lands and stays", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    h.emit("reload", { soldierId: me.id, weapon: "carbine", stage: "magOut" });
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Brick)).toBe(1);
+    for (let t = 0; t < 5; t += 1 / 60) h.tick();
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Brick)).toBe(1);
+  });
+});
+
+describe("impacts, bodies and feet", () => {
+  test("a wall hit: sparks off stone, dust, chips that bounce, a hole on the face", () => {
+    const h = harness();
+    h.emit("impact", { soldierId: h.ctx.localId, weapon: "carbine", x: 27, y: 4.5, z: 1.2, nx: -1, ny: 0, nz: 0, surface: "stone", ricochet: false });
+    const glow = kinds(h.ctx.glow);
+    const lit = kinds(h.ctx.lit);
+    expect(glow.get(GLOW_KIND.Spark) ?? 0).toBeGreaterThan(2);
+    expect(lit.get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(0);
+    expect(lit.get(LIT_KIND.Slab) ?? 0).toBeGreaterThan(0);
+    expect(lit.get(LIT_KIND.WallMark)).toBe(1);
+    // The hole stands on the face and never moves.
+    for (let t = 0; t < 2; t += 1 / 60) h.tick();
+    for (let i = 0; i < h.ctx.lit.count; i++) {
+      const p = h.ctx.lit.peek(i)!;
+      if (p.kind === LIT_KIND.WallMark) expect([p.x, p.y, p.z]).toEqual([27, 4.5, expect.closeTo(1.2, 5)]);
+    }
+  });
+
+  test("a floor hit sprays sand and leaves a small mark in the decal map", () => {
+    const h = harness();
+    h.emit("impact", { soldierId: h.ctx.localId, weapon: "carbine", x: 5.5, y: 3.5, z: 0, nx: 0, ny: 0, nz: 1, surface: "sand", ricochet: false });
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Chunk) ?? 0).toBeGreaterThan(3);
+    expect(stampsOver(h, 0.1).filter((s) => s.kind === DECAL_KIND.BulletHole)).toHaveLength(1);
+  });
+
+  test("a body hit: blood mist and droplets that land as blood decals", () => {
+    const h = harness();
+    const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
+    h.emit("hit", { targetId: them.id, targetKind: "soldier", attackerId: h.ctx.localId, source: "carbine", damage: 34, armourDamage: 0, hpLeft: 66, x: them.x, y: them.y, z: 1.2, angle: 0, headshot: false, distance: 8 });
+    const lit = kinds(h.ctx.lit);
+    expect(lit.get(LIT_KIND.Droplet) ?? 0).toBeGreaterThan(4);
+    const blood = stampsOver(h, 2).filter((s) => s.kind === DECAL_KIND.Blood);
+    expect(blood.length).toBeGreaterThan(4);
+    // Flung along the blow (+x).
+    const mean = blood.reduce((m, s) => m + s.x, 0) / blood.length;
+    expect(mean).toBeGreaterThan(them.x);
+  });
+
+  test("a dummy hit throws straw, not blood", () => {
+    const h = harness();
+    const d = h.ctx.sim.state.dummies[0]!;
+    h.emit("hit", { targetId: d.id, targetKind: "dummy", attackerId: h.ctx.localId, source: "carbine", damage: 34, armourDamage: 0, hpLeft: 66, x: d.x, y: d.y, z: 1.2, angle: 0, headshot: false });
+    const lit = kinds(h.ctx.lit);
+    expect(lit.get(LIT_KIND.Slab) ?? 0).toBeGreaterThan(3);
+    expect(lit.get(LIT_KIND.Droplet)).toBeUndefined();
+  });
+
+  test("a death: a blood pool that spreads under the body over a few seconds", () => {
+    const h = harness();
+    const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
+    h.emit("death", { victimId: them.id, victimKind: "soldier", killerId: h.ctx.localId, source: "carbine", x: them.x, y: them.y, angle: 0, headshot: false });
+    const pools = stampsOver(h, 6).filter((s) => s.kind === DECAL_KIND.BloodPool);
+    expect(pools.length).toBeGreaterThanOrEqual(5);
+    for (let i = 1; i < pools.length; i++) expect(pools[i]!.radius).toBeGreaterThan(pools[i - 1]!.radius);
+    expect(pools[pools.length - 1]!.radius).toBeGreaterThan(0.45);
+    expect(pools[0]!.x).toBeGreaterThan(them.x); // it falls along the blow
+  });
+
+  test("footsteps print on sand and puff dust when running; walking leaves prints only", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    me.x = 5.5;
+    me.y = 3.5;
+    me.vx = 4;
+    h.emit("step", { soldierId: me.id, x: 5.5, y: 3.5, foot: 0, surface: "sand", speed: 4, loud: true });
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(0);
+    h.emit("step", { soldierId: me.id, x: 6.2, y: 3.5, foot: 1, surface: "sand", speed: 2, loud: false });
+    const prints = stampsOver(h, 0.05).filter((s) => s.kind === DECAL_KIND.Footprint);
+    expect(prints).toHaveLength(2);
+    // Left foot left of the heading (+x, y down: left is −y), toe along +x.
+    expect(prints[0]!.y).toBeLessThan(3.5);
+    expect(prints[1]!.y).toBeGreaterThan(3.5);
+    expect(prints[0]!.rot).toBeCloseTo(0, 6);
+  });
+});
+
+describe("grenades", () => {
+  test("an HE: a big shadowed light, a ring and haze, a scorch mark, fire, smoke, dust, debris, and a heavy shake", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    h.emit("explode", { grenadeId: 1, ownerId: me.id, x: me.x + 3, y: me.y, z: 0, radius: 4.5 });
+    const view = h.build();
+    const light = view.lights.find((l) => l.shadowRow >= 0 && l.color[0] > 5);
+    expect(light).toBeDefined();
+    expect(view.shocks.some((s) => s.kind === 0)).toBe(true);
+    expect(view.shocks.some((s) => s.kind === 1)).toBe(true);
+    expect(view.decals.some((s) => s.kind === DECAL_KIND.Scorch && s.radius > 1)).toBe(true);
+    const glow = kinds(h.ctx.glow);
+    const lit = kinds(h.ctx.lit);
+    expect(glow.get(GLOW_KIND.Flame) ?? 0).toBeGreaterThan(4);
+    expect(lit.get(LIT_KIND.Smoke) ?? 0).toBeGreaterThan(10);
+    expect(lit.get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(20);
+    expect((lit.get(LIT_KIND.Slab) ?? 0) + (lit.get(LIT_KIND.Brick) ?? 0)).toBeGreaterThan(8);
+    expect(Math.max(...h.ctx.camera.shakes)).toBeGreaterThan(0.6);
+    expect(view.post.flash[3]).toBeGreaterThan(0);
+  });
+
+  test("a flashbang: a white light; flashed, the local player whites out through a captured afterimage", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    h.emit("flash", { grenadeId: 2, ownerId: me.id, x: me.x + 2, y: me.y, z: 0 });
+    const white = h.build().lights.find((l) => l.color[2] >= l.color[0] && l.color[0] > 10);
+    expect(white).toBeDefined();
+    me.flashBlind = 1;
+    h.emit("blind", { soldierId: me.id, amount: 1, fromX: me.x + 2, fromY: me.y });
+    let view = h.build();
+    expect(view.post.captureAfterimage).toBe(true);
+    expect(view.post.whiteout).toBeCloseTo(1, 5);
+    view = h.build();
+    expect(view.post.captureAfterimage).toBe(false);
+    me.flashBlind = 0.4;
+    h.tick();
+    view = h.build();
+    expect(view.post.whiteout).toBeLessThan(0.4);
+    expect(view.post.afterimage).toBeGreaterThan(0.3);
+  });
+
+  test("a grenade bouncing on stone sparks; the local player's held grenade draws its arc", () => {
+    const h = harness();
+    h.emit("bounce", { grenadeId: 5, kind: "he", x: 5, y: 5, z: 0, nx: 0, ny: 0, nz: 1, surface: "stone", speed: 6 });
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark) ?? 0).toBeGreaterThan(2);
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    me.activeSlot = 3;
+    me.grenadeKind = "he";
+    me.drawTimer = 0;
+    me.grenadeHold = 1;
+    const before = h.ctx.glow.count;
+    const view = h.build();
+    expect(view.glow.count - before).toBeGreaterThan(10); // dots, bounce marks, the landing ring
+  });
+
+  test("grenades in the air and on the ground are drawn with a shadow; a smoke cloud with its canister", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    h.ctx.sim.state.grenades.push({ id: 900, kind: "he", ownerId: me.id, team: 0, x: 5.5, y: 8.5, z: 1, vx: 5, vy: 0, vz: 1, fuse: 1, spin: 0.3, spinRate: 5, resting: false, bounces: 0 });
+    h.ctx.sim.state.smokes.push({ id: 901, x: 12.5, y: 12.5, age: 4, duration: 16.25, radius: 3.5 });
+    const view = h.build();
+    const grenades = view.entities.filter((e) => e.shader === "grenade");
+    expect(grenades).toHaveLength(4); // the HE and its shadow, the canister and its shadow
+    expect(view.lit.count).toBeGreaterThan(20); // the cloud's puffs
+    const shadow = grenades.find((e) => e.params[3] === 1 && Math.abs(e.x - 5.5) < 3)!;
+    expect(shadow.z).toBeLessThan(0.1);
+    expect(view.post.whiteout).toBe(0);
+  });
+});
