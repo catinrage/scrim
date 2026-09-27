@@ -1,0 +1,224 @@
+/**
+ * What the HUD remembers from the sim's events (pure, no DOM; tested): the
+ * kill feed, the local player's hit markers and damage numbers, sound pings
+ * (things heard but not seen) and the bullet rays of the debug view. The
+ * views read these lists every frame; `update(dt)` ages them.
+ */
+import type { SimEventMap } from "../sim/events";
+import type { Sim } from "../sim/sim";
+import type { DamageSource, Team } from "../sim/types";
+
+export interface FeedEntry {
+  killer: string;
+  killerTeam: Team | -1;
+  victim: string;
+  victimTeam: Team | -1;
+  source: DamageSource;
+  /** The local player killed or died. */
+  local: boolean;
+  /** The killer is the victim (own grenade). */
+  self: boolean;
+  age: number;
+}
+
+export interface DamageNumber {
+  targetId: number;
+  x: number;
+  y: number;
+  amount: number;
+  kill: boolean;
+  age: number;
+}
+
+export type PingKind = "shot" | "blast" | "step";
+
+export interface Ping {
+  x: number;
+  y: number;
+  kind: PingKind;
+  age: number;
+  life: number;
+}
+
+export interface Ray {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  end: SimEventMap["bullet"]["end"];
+  local: boolean;
+  age: number;
+}
+
+/** How long each list keeps an entry (s) and how many it keeps. */
+export const FEED_LIFE = 7;
+export const FEED_MAX = 6;
+export const NUMBER_LIFE = 1.1;
+/** Hits on one target within this window add up (pellets, bursts). */
+export const NUMBER_MERGE = 0.18;
+export const RAY_LIFE = 2.2;
+export const RAY_MAX = 96;
+export const PING_LIFE: Readonly<Record<PingKind, number>> = { shot: 1.3, blast: 1.8, step: 0.9 };
+/** How far each kind of sound carries to the local ear (m). */
+export const PING_REACH: Readonly<Record<PingKind, number>> = { shot: 45, blast: 70, step: 14 };
+/** One ping per source and kind at most this often (s): a carbine burst is one ring, not ten. */
+export const PING_GAP = 0.3;
+export const PING_MAX = 48;
+
+/** What the pings need to know about the listener. */
+export interface Listener {
+  readonly localId: number;
+  readonly soundPings: boolean;
+  /** Where the local ear is (null: no local soldier, no pings). */
+  ear(): { x: number; y: number } | null;
+  /** The local eye can see the floor point (fog of war). */
+  canSee(x: number, y: number): boolean;
+}
+
+export class UiEvents {
+  readonly feed: FeedEntry[] = [];
+  readonly numbers: DamageNumber[] = [];
+  readonly pings: Ping[] = [];
+  readonly rays: Ray[] = [];
+  /** Hit marker waiting for the view: 0 none, 1 hit, 2 kill. */
+  marker: 0 | 1 | 2 = 0;
+  /** Counters (debug, scenarios). */
+  readonly counts = { kills: 0, hits: 0, pings: 0, markers: 0 };
+  /** Pings the world should draw a ring for this frame (taken by the pings system). */
+  readonly newPings: Ping[] = [];
+  private readonly lastPing = new Map<string, number>();
+  private clock = 0;
+  private readonly unsub: (() => void)[] = [];
+
+  constructor(
+    private readonly sim: Sim,
+    private readonly listener: Listener,
+  ) {
+    const ev = sim.events;
+    this.unsub.push(
+      ev.on("death", (e) => this.onDeath(e)),
+      ev.on("hit", (e) => this.onHit(e)),
+      ev.on("bullet", (e) => this.onBullet(e)),
+      ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot")),
+      ev.on("explode", (e) => this.hear(-1, e.x, e.y, "blast")),
+      ev.on("flash", (e) => this.hear(-1, e.x, e.y, "blast")),
+      ev.on("step", (e) => {
+        if (e.loud) this.hear(e.soldierId, e.x, e.y, "step");
+      }),
+      ev.on("reset", () => this.clear()),
+    );
+  }
+
+  /** A body's display name: soldiers by name, dummies as "Dummy N". */
+  nameOf(id: number): string | null {
+    const s = this.sim.soldier(id);
+    if (s) return s.name;
+    const i = this.sim.state.dummies.findIndex((d) => d.id === id);
+    return i >= 0 ? `Dummy ${i + 1}` : null;
+  }
+
+  update(dt: number): void {
+    this.clock += dt;
+    age(this.feed, dt, FEED_LIFE);
+    age(this.numbers, dt, NUMBER_LIFE);
+    age(this.rays, dt, RAY_LIFE);
+    for (let i = this.pings.length - 1; i >= 0; i--) {
+      const p = this.pings[i]!;
+      p.age += dt;
+      if (p.age >= p.life) this.pings.splice(i, 1);
+    }
+  }
+
+  /** Take the hit marker raised since the last call. */
+  takeMarker(): 0 | 1 | 2 {
+    const m = this.marker;
+    this.marker = 0;
+    return m;
+  }
+
+  clear(): void {
+    this.feed.length = 0;
+    this.numbers.length = 0;
+    this.pings.length = 0;
+    this.newPings.length = 0;
+    this.rays.length = 0;
+    this.lastPing.clear();
+    this.marker = 0;
+  }
+
+  dispose(): void {
+    for (const u of this.unsub) u();
+    this.unsub.length = 0;
+  }
+
+  private teamOf(id: number): Team | -1 {
+    return this.sim.soldier(id)?.team ?? -1;
+  }
+
+  private onDeath(e: SimEventMap["death"]): void {
+    const local = this.listener.localId;
+    const killer = e.killerId === e.victimId ? "" : (this.nameOf(e.killerId) ?? "");
+    this.feed.push({
+      killer,
+      killerTeam: this.teamOf(e.killerId),
+      victim: this.nameOf(e.victimId) ?? "?",
+      victimTeam: e.victimKind === "dummy" ? -1 : this.teamOf(e.victimId),
+      source: e.source,
+      local: e.killerId === local || e.victimId === local,
+      self: e.killerId === e.victimId,
+      age: 0,
+    });
+    while (this.feed.length > FEED_MAX) this.feed.shift();
+    if (e.victimKind === "soldier") this.counts.kills++;
+    if (e.killerId === local && e.victimId !== local) this.raise(2);
+  }
+
+  private onHit(e: SimEventMap["hit"]): void {
+    const local = this.listener.localId;
+    if (e.attackerId !== local || e.targetId === local) return;
+    this.counts.hits++;
+    const kill = e.hpLeft <= 0;
+    this.raise(kill ? 2 : 1);
+    const merge = this.numbers.find((n) => n.targetId === e.targetId && n.age < NUMBER_MERGE);
+    if (merge) {
+      merge.amount += e.damage;
+      merge.kill ||= kill;
+      return;
+    }
+    this.numbers.push({ targetId: e.targetId, x: e.x, y: e.y, amount: e.damage, kill, age: 0 });
+  }
+
+  private raise(level: 1 | 2): void {
+    if (level > this.marker) this.marker = level;
+    this.counts.markers++;
+  }
+
+  private onBullet(e: SimEventMap["bullet"]): void {
+    this.rays.push({ x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, end: e.end, local: e.soldierId === this.listener.localId, age: 0 });
+    if (this.rays.length > RAY_MAX) this.rays.splice(0, this.rays.length - RAY_MAX);
+  }
+
+  /** A sound the local player hears but cannot see becomes a ping. */
+  private hear(sourceId: number, x: number, y: number, kind: PingKind): void {
+    const l = this.listener;
+    if (!l.soundPings || sourceId === l.localId) return;
+    const ear = l.ear();
+    if (!ear || Math.hypot(x - ear.x, y - ear.y) > PING_REACH[kind]) return;
+    if (l.canSee(x, y)) return;
+    const key = `${sourceId}:${kind}`;
+    if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
+    this.lastPing.set(key, this.clock);
+    const ping: Ping = { x, y, kind, age: 0, life: PING_LIFE[kind] };
+    this.pings.push(ping);
+    this.newPings.push(ping);
+    if (this.pings.length > PING_MAX) this.pings.shift();
+    this.counts.pings++;
+  }
+}
+
+function age<T extends { age: number }>(list: T[], dt: number, life: number): void {
+  for (const e of list) e.age += dt;
+  let drop = 0;
+  while (drop < list.length && list[drop]!.age >= life) drop++;
+  if (drop > 0) list.splice(0, drop);
+}

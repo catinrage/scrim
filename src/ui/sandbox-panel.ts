@@ -1,0 +1,147 @@
+/**
+ * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
+ * Time of day (presets and a slider), fog of war and sound pings, god mode,
+ * infinite ammo and grenades, armour, bots per team with AI and fire
+ * switches, slow motion, and the debug views. Every control writes
+ * `settings` and calls applySettings(), or uses the sim's sandbox actions
+ * (bots), so each one really changes the game.
+ */
+import type { SandboxSettings, SlowMotion } from "../client/settings";
+import { TIME_PRESETS } from "../client/sky";
+import type { Sim } from "../sim/sim";
+import type { Team } from "../sim/types";
+import { fromHtml, part } from "./dom";
+import { choice, group, slider, stepper, toggle, type Control } from "./form";
+import { clockText, dayPart, TEAM_CSS, TEAM_NAME } from "./format";
+import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
+
+export interface PanelHandlers {
+  /** A setting changed: push it into the game (applySettings). */
+  changed(): void;
+  close(): void;
+  restart(): void;
+}
+
+type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "armour" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
+
+export class SandboxPanel {
+  readonly root: HTMLElement;
+  private readonly controls: Control[] = [];
+
+  constructor(
+    mount: HTMLElement,
+    private readonly settings: SandboxSettings,
+    private readonly sim: () => Sim,
+    private readonly h: PanelHandlers,
+  ) {
+    this.root = fromHtml(`
+      <aside class="sandbox" data-ui="sandbox" aria-label="Sandbox" hidden>
+        <header class="sandbox-head">
+          <p class="eyebrow">Sandbox</p>
+          <button class="sandbox-close" type="button" data-action="close" aria-label="Close the sandbox panel"><kbd>F1</kbd></button>
+        </header>
+        <div class="sandbox-body" data-ui="sandbox-body"></div>
+        <footer class="sandbox-foot">
+          <button class="text-button" type="button" data-action="restart">Restart the yard</button>
+        </footer>
+      </aside>`);
+    const s = settings;
+    const time = slider({
+      label: "Hour",
+      min: 0,
+      max: 24,
+      step: 0.25,
+      format: (v) => `${clockText(v)} · ${dayPart(v)}`,
+      get: () => s.timeOfDay,
+      set: (v) => this.set(() => (s.timeOfDay = v)),
+    });
+    const preset = choice<number>({
+      label: "Time of day",
+      options: [
+        { value: TIME_PRESETS.noon, label: "Noon" },
+        { value: TIME_PRESETS.golden, label: "Golden" },
+        { value: TIME_PRESETS.night, label: "Night" },
+      ],
+      get: () => s.timeOfDay,
+      set: (v) => this.set(() => (s.timeOfDay = v)),
+    });
+    const slow = choice<SlowMotion>({
+      label: "Slow motion",
+      options: [
+        { value: 1, label: "1×", key: "full" },
+        { value: 0.5, label: "½×", key: "half" },
+        { value: 0.25, label: "¼×", key: "quarter" },
+      ],
+      get: () => s.slowMotion,
+      set: (v) => this.set(() => (s.slowMotion = v)),
+    });
+    const body = part(this.root, "sandbox-body");
+    body.append(
+      group("Light", this.keep([preset, time])),
+      group("World", [this.flag("Fog of war", "fogOfWar"), this.flag("Sound pings", "soundPings"), this.keep([slow])[0]!]),
+      group("Rules", [
+        this.flag("God mode", "godMode"),
+        this.flag("Infinite ammo", "infiniteAmmo", "And grenades"),
+        this.flag("Armour", "armour", "From the next spawn"),
+      ]),
+      group("Bots", [this.team(0), this.team(1), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
+      group("Debug views", [
+        this.flag("Hitboxes", "showHitboxes"),
+        this.flag("Bullet rays", "showBulletRays"),
+        this.flag("Occlusion rows", "showOcclusion", "Sight and lamp shadows"),
+        this.flag("Frame stats", "showStats", "Timings, lights, particles"),
+      ]),
+    );
+    mount.append(this.root);
+    this.root.addEventListener("click", this.onClick);
+  }
+
+  get open(): boolean {
+    return !this.root.hidden;
+  }
+
+  show(on: boolean): void {
+    this.root.hidden = !on;
+    if (on) this.sync();
+  }
+
+  sync(): void {
+    for (const c of this.controls) c.sync();
+  }
+
+  private set(write: () => void): void {
+    write();
+    this.h.changed();
+    this.sync();
+  }
+
+  private keep(list: Control[]): Control[] {
+    this.controls.push(...list);
+    return list;
+  }
+
+  private flag(label: string, key: Flag, note?: string): Control {
+    const s = this.settings;
+    return this.keep([toggle({ label, note, get: () => s[key], set: (v) => this.set(() => (s[key] = v)) })])[0]!;
+  }
+
+  private team(team: Team): Control {
+    return this.keep([
+      stepper({
+        label: TEAM_NAME[team],
+        color: TEAM_CSS[team],
+        min: 0,
+        max: MAX_BOTS_PER_TEAM,
+        get: () => botCount(this.sim(), team),
+        add: () => addBot(this.sim(), team),
+        remove: () => removeBot(this.sim(), team),
+      }),
+    ])[0]!;
+  }
+
+  private onClick = (e: Event): void => {
+    const action = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
+    if (action === "close") this.h.close();
+    else if (action === "restart") this.h.restart();
+  };
+}

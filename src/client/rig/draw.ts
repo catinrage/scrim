@@ -11,6 +11,7 @@ import type { Team } from "../../sim/types";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
 import { coverQuad, EXTRA_FLOATS, packCapsules, packPose, poseExtent, shadowCapsules, WEAPON_KIND, type Capsule } from "./pack";
+import { DRAW_SCALE } from "./space";
 import { v3, type V3 } from "./vec";
 import type { Anchor } from "./anchors";
 
@@ -36,8 +37,11 @@ export interface SoldierLook {
   flashlight: boolean;
 }
 
-/** Sun shadow and contact shadow of a set of capsules standing at (x, y). */
-export function drawShadow(out: DrawLists, cam: CameraView, caps: readonly Capsule[], x: number, y: number, contact: number, alpha: number, ring: boolean, buf: Float32Array): void {
+/** The ground ring under a body (entity-soldier-shadow.ts): none, the team's, the local player's. */
+export const RING = { None: 0, Team: 1, Local: 2 } as const;
+
+/** Sun shadow and contact shadow of a set of capsules standing at (x, y), and its ground ring. */
+export function drawShadow(out: DrawLists, cam: CameraView, caps: readonly Capsule[], x: number, y: number, contact: number, alpha: number, ring: number, team: Team, buf: Float32Array): void {
   const n = packCapsules(caps, buf);
   const sun = out.sky.sunDir;
   const pts: V3[] = [v3(x, y, 0)];
@@ -51,14 +55,17 @@ export function drawShadow(out: DrawLists, cam: CameraView, caps: readonly Capsu
   const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
   const rot = Math.atan2(-sun[1], -sun[0]);
   const q = coverQuad(pts, pad, rot, cam.x, cam.y, cam.height);
-  out.entities.add("soldier-shadow", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.shadow, [x, y, contact, ring ? 1 : 0], [n, alpha, 0, 0], undefined, undefined, buf);
+  out.entities.add("soldier-shadow", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.shadow, [x, y, contact, ring], [n, alpha, team, 0], undefined, undefined, buf);
 }
 
 /** A soldier (standing or dead) from its pose. */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
-  if (shadow) drawShadow(out, cam, shadowCapsules(pose), pose.x, pose.y, 0.45 + pose.fallen * 0.5, look.alpha, look.local && pose.fallen < 0.5, buf.shadow);
+  const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
+  const x = pose.x * DRAW_SCALE.xy;
+  const y = pose.y * DRAW_SCALE.xy;
+  if (shadow) drawShadow(out, cam, shadowCapsules(pose), x, y, (0.45 + pose.fallen * 0.5) * DRAW_SCALE.xy, look.alpha, ring, look.team, buf.shadow);
   packPose(pose, buf.pose);
-  const q = coverQuad(poseExtent(pose), 0.16, pose.aim, cam.x, cam.y, cam.height);
+  const q = coverQuad(poseExtent(pose), 0.16 * DRAW_SCALE.xy, pose.aim, cam.x, cam.y, cam.height);
   out.entities.add(
     "soldier",
     q.cx,
@@ -68,7 +75,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     q.hw,
     q.hh,
     order,
-    [pose.x, pose.y, look.team, look.local ? 1 : 0],
+    [x, y, look.team, look.local ? 1 : 0],
     [time, look.alpha, look.seed, pose.fallen],
     [look.rim, look.flashlight ? 1 : 0, 0, 0],
     undefined,
@@ -79,17 +86,17 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
 /** A training dummy standing (or lying) at (x, y). */
 export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: number, y: number, facing: number, seed: number, time: number, buf: Float32Array): void {
   const caps = rig.capsules(x, y, facing);
-  drawShadow(out, cam, caps, x, y, 0.36, 1, false, buf);
+  drawShadow(out, cam, caps, x, y, 0.36, 1, RING.None, 0, buf);
   const pts = caps.flatMap((c) => [c.a, c.b]);
   pts.push(v3(x, y, 0));
   const q = coverQuad(pts, 0.36, facing, cam.x, cam.y, cam.height);
   out.entities.add("dummy", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.dummy, [x, y, facing, 1], [rig.tiltDir, rig.tilt, time, seed]);
 }
 
-/** A weapon lying (or tumbling) on the floor. */
+/** A weapon lying (or tumbling) on the floor (drawn at the soldiers' scale, rig/space.ts). */
 export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos: { x: number; y: number; z: number; angle: number }): void {
   const kind = WEAPON_KIND[d.item.id];
-  const len = 0.6;
+  const len = 0.6 * DRAW_SCALE.xy;
   const q = coverQuad([v3(pos.x, pos.y, pos.z), v3(pos.x, pos.y, pos.z + 0.12)], len, pos.angle, cam.x, cam.y, cam.height);
   out.entities.add("weapon", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.drop, [pos.x, pos.y, pos.z, pos.angle], [kind, 0, 0, 0]);
 }

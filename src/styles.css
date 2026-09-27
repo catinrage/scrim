@@ -1,27 +1,72 @@
 @import "@fontsource/jost/latin-300.css";
 @import "@fontsource/jost/latin-400.css";
 @import "@fontsource/jost/latin-500.css";
+@import "./ui/css/hud.css";
+@import "./ui/css/menus.css";
+@import "./ui/css/radar.css";
 
-/* Sonic Sense's design language (type, keycaps, glow) in a warm desert palette. */
+/* Cinzel, Sonic Sense's display face (copied from its @fontsource files; SIL OFL, see ui/fonts/CINZEL-OFL.txt). */
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("./ui/fonts/cinzel-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("./ui/fonts/cinzel-latin-600-normal.woff2") format("woff2");
+}
+
+/*
+ * Sonic Sense's design language — Cinzel display over thin, wide-tracked
+ * Jost, keycaps, glowing rings and 1px rules — moved from its cold cyan
+ * night into a desert dusk: amber for the player, sand and bone for text,
+ * crimson and cobalt for the two teams (the soldiers' own colours).
+ */
 :root {
   --ink: #120d08;
+  --ink-deep: #0b0805;
   --text: #f3e6d3;
-  --text-soft: rgba(243, 230, 211, 0.72);
+  --text-soft: rgba(243, 230, 211, 0.74);
   --muted: #a8927a;
-  --line: rgba(255, 196, 120, 0.2);
+  --faint: rgba(168, 146, 122, 0.55);
+  --line: rgba(255, 196, 120, 0.22);
+  --line-soft: rgba(255, 214, 160, 0.12);
   --amber: #ffb35c;
+  --amber-hot: #ffdcaa;
+  --amber-deep: #d9782c;
   --amber-glow: rgba(255, 179, 92, 0.45);
   --blood: #ff3b4a;
+  --blood-glow: rgba(255, 59, 74, 0.5);
+  --bone: #c9d8d2;
+  --raider: #ff7556;
+  --taskforce: #7eaaff;
 
+  --font-display: "Cinzel", "Trajan Pro", "Times New Roman", serif;
   --font-ui: "Jost", "Futura", "Avenir Next", system-ui, sans-serif;
   --text-small: 0.78rem;
+  --gutter: clamp(1rem, 2.6vw, 2.2rem);
+  /* Text over sunlit sand: a tight dark edge plus a soft dark halo. */
+  --legible: 0 1px 2px rgba(12, 7, 2, 0.85), 0 0 14px rgba(12, 7, 2, 0.5);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 160ms;
   --dur: 420ms;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* The whole overlay scales with the window: 16px at 1280 × 720, down to 11px, up to 19px. */
+html {
+  font-size: clamp(11px, 0.75vw + 0.5vh + 2.8px, 19px);
 }
 
 html,
@@ -34,12 +79,19 @@ body {
   font-family: var(--font-ui);
   font-weight: 300;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
 }
 
 [hidden] {
   display: none !important;
 }
 
+/* The crosshair is drawn by the HUD at the cursor; the OS cursor comes back over menus and panels. */
 #view {
   position: fixed;
   inset: 0;
@@ -47,7 +99,11 @@ body {
   height: 100vh;
   display: block;
   outline: none;
-  cursor: crosshair;
+  cursor: none;
+}
+
+body.ui-cursor #view {
+  cursor: default;
 }
 
 #ui {
@@ -55,6 +111,7 @@ body {
   inset: 0;
   pointer-events: none;
   z-index: 10;
+  user-select: none;
 }
 
 .eyebrow {
@@ -85,14 +142,8 @@ kbd {
   background: rgba(30, 20, 10, 0.55);
 }
 
-.hud-keys {
-  position: absolute;
-  left: 1.6rem;
-  bottom: 1.2rem;
-  margin: 0;
-  font-size: var(--text-small);
-  color: var(--muted);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+.kbd-wide {
+  min-width: 3.6em;
 }
 
 /* --------------------------------------------------------------- loading */
@@ -130,8 +181,54 @@ kbd {
   overflow: auto;
 }
 
+/* ------------------------------------------------------------- keyframes */
+
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
   }
 }

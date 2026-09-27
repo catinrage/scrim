@@ -1,0 +1,300 @@
+/**
+ * The DOM overlay (PLAN §5: "The HUD and panels are a DOM overlay"): builds
+ * every view inside #ui and drives them from the client system in
+ * client/systems/hud.ts — update() reads the input (Esc, F1 / `, Tab, a
+ * gamepad in menus) and moves timers; draw() places everything pinned to the
+ * world after the camera has moved, and draws the radar and debug views.
+ */
+import type { Point } from "../client/camera";
+import type { DrawLists } from "../client/frame-builder";
+import type { Pose } from "../client/interpolate";
+import type { ClientContext, FrameInfo } from "../client/system";
+import { PICKUP_RADIUS } from "../sim/drops";
+import { smokeExtent } from "../sim/smoke";
+import { spreadCone } from "../sim/spread";
+import type { Soldier } from "../sim/state";
+import { AIM_HEIGHT } from "../sim/types";
+import { WEAPONS } from "../sim/weapons-data";
+import { Crosshair } from "./crosshair";
+import { DebugOverlay } from "./debug-overlay";
+import { Floaters, type Projector } from "./floaters";
+import { hudModel, killedBy, respawnModel, spreadPixels } from "./format";
+import { HudView } from "./hud-view";
+import { KillFeed } from "./killfeed";
+import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
+import { Menus, moveFocus } from "./menus";
+import { browserStore, loadPrefs, savePrefs } from "./prefs";
+import { Radar, radarBlips } from "./radar";
+import { SandboxPanel } from "./sandbox-panel";
+import { Scoreboard } from "./scoreboard";
+import { RAY_LIFE, type UiEvents } from "./ui-events";
+
+/** Seconds of play before the key reminder fades. */
+const KEYS_FADE_AFTER = 14;
+/** Keep projected points this far outside the screen (px) before dropping them. */
+const SCREEN_MARGIN = 60;
+
+export class GameUi {
+  readonly hud: HudView;
+  readonly crosshair: Crosshair;
+  readonly feed: KillFeed;
+  readonly floaters: Floaters;
+  readonly radar: Radar;
+  readonly debug: DebugOverlay;
+  readonly scoreboard: Scoreboard;
+  readonly menus: Menus;
+  readonly panel: SandboxPanel;
+  layer: Layer = "none";
+  private played = 0;
+  private readonly store = browserStore();
+  private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly ctx: ClientContext,
+    private readonly events: UiEvents,
+  ) {
+    if (!new URLSearchParams(location.search).has("manual")) loadPrefs(this.store, ctx.settings);
+    root.replaceChildren();
+    root.classList.add("is-live");
+    const mapName = ctx.sim.map.data.def.name;
+    this.debug = new DebugOverlay(root);
+    this.floaters = new Floaters(root);
+    this.hud = new HudView(root);
+    this.radar = new Radar(this.hud.root, ctx.sim.map);
+    this.feed = new KillFeed(root);
+    this.crosshair = new Crosshair(root);
+    this.scoreboard = new Scoreboard(root, mapName);
+    this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
+      changed: () => this.settingsChanged(),
+      close: () => this.setLayer("none"),
+      restart: () => this.restart(),
+    });
+    this.menus = new Menus(root, ctx.settings, mapName, {
+      resume: () => this.setLayer("none"),
+      restart: () => this.restart(),
+      openSettings: () => this.setLayer("settings"),
+      openSandbox: () => this.setLayer("panel"),
+      back: () => this.key("back"),
+      changed: () => this.settingsChanged(),
+    });
+    window.addEventListener("keydown", this.onKey);
+  }
+
+  /** True while a menu or panel is up (the OS cursor shows, the crosshair hides). */
+  get menuOpen(): boolean {
+    return this.layer !== "none";
+  }
+
+  /** Esc / F1 / B as the layer machine sees them. */
+  key(k: LayerKey): void {
+    this.setLayer(nextLayer(this.layer, k));
+  }
+
+  setLayer(layer: Layer): void {
+    const ctx = this.ctx;
+    const before = this.layer;
+    this.layer = layer;
+    this.menus.pause.hidden = layer !== "pause";
+    this.menus.settingsScreen.hidden = layer !== "settings";
+    this.panel.show(layer === "panel");
+    this.root.classList.toggle("has-panel", layer === "panel");
+    document.body.classList.toggle("ui-cursor", layer !== "none");
+    if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
+    ctx.setControlsEnabled(controlsOn(layer));
+    if (layer === "settings") this.menus.sync();
+    if (layer === "pause" || layer === "settings") {
+      const screen = layer === "pause" ? this.menus.pause : this.menus.settingsScreen;
+      requestAnimationFrame(() => screen.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true }));
+    } else if (before !== "none" && layer === "none") {
+      (document.activeElement as HTMLElement | null)?.blur();
+      document.getElementById("view")?.focus({ preventScroll: true });
+    }
+  }
+
+  update(ctx: ClientContext, frame: FrameInfo): void {
+    const input = ctx.input;
+    if (input.pressed("pause")) this.key("pause");
+    if (input.pressed("panel")) this.key("panel");
+    if (this.layer !== "none") this.padMenu(ctx);
+    const dt = ctx.paused ? 0 : frame.realDt;
+    this.played += dt;
+    this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
+    this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
+    const marker = this.events.takeMarker();
+    if (marker) this.crosshair.hit(marker, ctx.settings.hitFlash);
+  }
+
+  draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
+    const me = ctx.sim.soldier(ctx.localId);
+    const proj = this.projector(ctx);
+    if (me) {
+      const model = hudModel(me, ctx.sim.rules);
+      this.hud.render(model, {
+        hint: me.alive ? this.pickupHint(ctx, me) : "",
+        respawn: me.alive ? null : respawnModel(me, ctx.sim.rules),
+        killer: me.alive ? null : killedBy(me, (id) => this.events.nameOf(id)),
+      });
+      const at = this.crosshairAt(ctx, frame, proj);
+      const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
+      const gap = spreadPixels(spreadCone(me), dist, ctx.camera.view(), ctx.input.viewHeight, AIM_HEIGHT);
+      const visible = me.alive && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
+      this.crosshair.update(frame.realDt, at?.x ?? 0, at?.y ?? 0, gap, visible);
+      this.drawRadar(ctx, frame, me);
+    } else {
+      this.crosshair.update(frame.realDt, 0, 0, 8, false);
+    }
+    this.feed.render(this.events.feed);
+    this.scoreboard.render(ctx.sim.state.soldiers, ctx.localId);
+    const myTeam = me?.team ?? -1;
+    this.floaters.renderTags(
+      ctx.sim.state.soldiers,
+      (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSee(s.x, s.y)),
+      (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
+      proj,
+    );
+    this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj);
+    this.drawDebug(ctx, frame, out, me);
+  }
+
+  dispose(): void {
+    window.removeEventListener("keydown", this.onKey);
+    document.body.classList.remove("ui-cursor");
+    this.root.replaceChildren();
+    this.root.classList.remove("is-live", "has-panel");
+  }
+
+  /** World → CSS px on the canvas (null well off screen). */
+  projector(ctx: ClientContext): Projector {
+    const w = ctx.input.viewWidth;
+    const h = ctx.input.viewHeight;
+    const aspect = ctx.aspect();
+    return {
+      toScreen: (x, y, z) => {
+        const p = ctx.camera.worldToScreen(x, y, aspect, z);
+        const sx = p.x * w;
+        const sy = p.y * h;
+        if (sx < -SCREEN_MARGIN || sy < -SCREEN_MARGIN || sx > w + SCREEN_MARGIN || sy > h + SCREEN_MARGIN) return null;
+        return { x: sx, y: sy };
+      },
+    };
+  }
+
+  private settingsChanged(): void {
+    this.ctx.applySettings();
+    savePrefs(this.store, this.ctx.settings);
+  }
+
+  private restart(): void {
+    this.setLayer("none");
+    this.ctx.restart();
+    this.played = 0;
+  }
+
+  private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier): void {
+    const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
+    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSee(s.x, s.y));
+    this.radar.update(frame.realDt, {
+      x: eye.x,
+      y: eye.y,
+      aim: eye.angle,
+      team: me.team,
+      friends: blips.friends,
+      enemies: blips.enemies,
+      pings: ctx.settings.soundPings ? this.events.pings : [],
+      smokes: ctx.sim.state.smokes,
+    });
+  }
+
+  private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: Soldier | undefined): void {
+    const s = ctx.settings;
+    const w = ctx.input.viewWidth;
+    const h = ctx.input.viewHeight;
+    const aspect = ctx.aspect();
+    const eye = me ? frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose) : null;
+    const smokes = ctx.sim.state.smokes.map((c) => ({ x: c.x, y: c.y, ...smokeExtent(c) })).filter((d) => d.radius > 0 && d.density > 0);
+    this.debug.render({
+      flags: { hitboxes: s.showHitboxes, rays: s.showBulletRays, occlusion: s.showOcclusion, stats: s.showStats },
+      state: ctx.sim.state,
+      map: ctx.sim.map,
+      rays: this.events.rays,
+      rayLife: RAY_LIFE,
+      eye: eye && ctx.settings.fogOfWar ? { x: eye.x, y: eye.y } : eye,
+      smokes,
+      lights: out.lights.requests,
+      stats: ctx.stats,
+      realDt: frame.realDt,
+      project: (x, y, z) => {
+        const p = ctx.camera.worldToScreen(x, y, aspect, z);
+        return { x: p.x * w, y: p.y * h };
+      },
+      width: w,
+      height: h,
+    });
+  }
+
+  /** The cursor itself when the mouse is over the game (no lag), else the aim point (stick, debug aim). */
+  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector): Point | null {
+    const input = ctx.input;
+    if (input.mouseInside) return { x: input.mouseX, y: input.mouseY };
+    return proj.toScreen(frame.aim.x, frame.aim.y, AIM_HEIGHT);
+  }
+
+  /** "[E] Pick up Longshot" when a weapon lies within reach. */
+  private pickupHint(ctx: ClientContext, me: Soldier): string {
+    let best = PICKUP_RADIUS;
+    let name = "";
+    for (const d of ctx.sim.state.drops) {
+      if (!d.fromRack && d.z > 0.05) continue;
+      const dist = Math.hypot(d.x - me.x, d.y - me.y);
+      if (dist <= best) {
+        best = dist;
+        name = WEAPONS[d.item.id].name;
+      }
+    }
+    return name ? `[E] Pick up ${name}` : "";
+  }
+
+  /** A gamepad in a menu: d-pad moves, A presses, B backs out. */
+  private padMenu(ctx: ClientContext): void {
+    const input = ctx.input;
+    if (input.pressed("menuBack")) {
+      this.key("back");
+      return;
+    }
+    const screen = this.layerRoot();
+    if (!screen) return;
+    if (input.pressed("menuUp")) moveFocus(screen, -1);
+    if (input.pressed("menuDown")) moveFocus(screen, 1);
+    if (input.pressed("menuAccept")) {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && screen.contains(active)) active.click();
+    }
+  }
+
+  private layerRoot(): HTMLElement | null {
+    if (this.layer === "pause") return this.menus.pause;
+    if (this.layer === "settings") return this.menus.settingsScreen;
+    if (this.layer === "panel") return this.panel.root;
+    return null;
+  }
+
+  /** Keyboard in menus: ↑ ↓ / W S move through the items, Space presses the focused one (Input blocks its default). */
+  private onKey = (e: KeyboardEvent): void => {
+    const screen = this.layerRoot();
+    if (!screen) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (e.code === "Space" && active && screen.contains(active) && active.matches("button, input[type=checkbox]")) {
+      e.preventDefault();
+      if (!e.repeat) active.click();
+      return;
+    }
+    if (this.layer === "panel") return;
+    const up = e.code === "ArrowUp" || e.code === "KeyW";
+    const down = e.code === "ArrowDown" || e.code === "KeyS";
+    if (!up && !down) return;
+    e.preventDefault();
+    moveFocus(screen, up ? -1 : 1);
+  };
+}

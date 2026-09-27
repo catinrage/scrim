@@ -28,7 +28,12 @@ export type Action =
   | "panel"
   | "pause"
   | "respawn"
-  | "confirm";
+  | "confirm"
+  // Menu navigation from a gamepad (the keyboard uses the focused DOM controls).
+  | "menuUp"
+  | "menuDown"
+  | "menuAccept"
+  | "menuBack";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -63,7 +68,7 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
 const PREVENT_DEFAULT = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F1", "Backquote"]);
 
 /** Gamepad buttons (standard mapping) → actions. */
-const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
+export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [7, "fire"], // RT
   [6, "alt"], // LT
   [2, "reload"], // X
@@ -78,6 +83,10 @@ const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [13, "drop"], // d-pad down
   [8, "scoreboard"], // back
   [9, "pause"], // start
+  [12, "menuUp"], // d-pad up / down move through a menu
+  [13, "menuDown"],
+  [0, "menuAccept"], // A presses the focused control
+  [1, "menuBack"], // B backs out
 ];
 
 const STICK_DEADZONE = 0.2;

@@ -24,6 +24,7 @@ import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { DummyRig } from "../rig/dummy";
 import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
+import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
@@ -33,8 +34,8 @@ const CORPSE_FADE = 2;
 /** How fast a soldier fades in and out of the fog of war (1/s). */
 const SEEN_RATE = 14;
 /** Rim light: every soldier's, and the local player's (the shader grows both at night). */
-const RIM = 0.11;
-const RIM_LOCAL = 0.2;
+const RIM = 0.2;
+const RIM_LOCAL = 0.26;
 
 interface Corpse {
   pose: RigPose;
@@ -71,7 +72,7 @@ export function soldierSystem(): ClientSystem {
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
-      b = { rig: new SoldierRig(s.id, s.x, s.y, s.aim), buf: bodyBuffers(), seen: 1 };
+      b = { rig: new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim), buf: bodyBuffers(), seen: 1 };
       bodies.set(s.id, b);
     }
     return b;
@@ -95,7 +96,7 @@ export function soldierSystem(): ClientSystem {
       if (!s) return;
       const b = bodyOf(s);
       if (b.rig.dead) keepCorpse(b, s.team);
-      b.rig.onSpawn(e.x, e.y, e.angle);
+      b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
     });
     on("shot", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon));
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
@@ -124,6 +125,7 @@ export function soldierSystem(): ClientSystem {
     });
     registerDebug("soldier", {
       stats: () => ({ ...stats }),
+      /** The rig's pose (body space: multiply floor coordinates by DRAW_SCALE for the world). */
       pose: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.pose ?? null,
       corpses: () => corpses.length,
     });
@@ -151,12 +153,13 @@ export function soldierSystem(): ClientSystem {
       const aim = local ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle;
       const aimX = local ? frame.aim.x : interp.x + Math.cos(aim) * s.aimDist;
       const aimY = local ? frame.aim.y : interp.y + Math.sin(aim) * s.aimDist;
+      // The rig works in body space (rig/space.ts: the draw scale about the world's origin).
       const pose = b.rig.update({
-        x: interp.x,
-        y: interp.y,
+        x: toBody(interp.x),
+        y: toBody(interp.y),
         aim,
-        aimX,
-        aimY,
+        aimX: toBody(aimX),
+        aimY: toBody(aimY),
         inHand: s.alive ? activeWeapon(s) : null,
         grenadeHold: s.grenadeHold,
         time: frame.time,
@@ -177,7 +180,7 @@ export function soldierSystem(): ClientSystem {
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
       const friendly = !me || me.team === c.team;
-      if (!friendly && !ctx.visibility.canSee(c.pose.x, c.pose.y)) continue;
+      if (!friendly && !ctx.visibility.canSee(c.pose.x * DRAW_SCALE.xy, c.pose.y * DRAW_SCALE.xy)) continue;
       drawSoldier(out, cam, c.pose, { team: c.team, local: false, seed: c.seed, alpha: fade, rim: RIM * 0.5, flashlight: false }, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }

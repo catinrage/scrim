@@ -1,0 +1,127 @@
+/**
+ * Things pinned to the world: name tags over soldiers (team colours; enemies
+ * only while the local eye sees them) and the floating damage numbers of the
+ * local player's hits (settings.damageNumbers). DOM pools positioned with
+ * transforms from Camera.worldToScreen every frame.
+ */
+import type { Point } from "../client/camera";
+import type { Soldier } from "../sim/state";
+import { MAX_HP, type Team } from "../sim/types";
+import { el } from "./dom";
+import { TEAM_CSS } from "./format";
+import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
+
+/** Height of a name tag above the floor (m): just over the helmet. */
+const TAG_HEIGHT = 2.05;
+/** Damage numbers start above the target's head, off to one side of the crosshair, and rise over their life (CSS px). */
+const NUMBER_HEIGHT = 1.5;
+const NUMBER_LIFT = 24;
+const NUMBER_RISE = 30;
+/** Sideways offsets taken in turn, so numbers from a burst fan out instead of stacking. */
+const NUMBER_SPREAD = [14, 30, 6, 38, 22] as const;
+
+export interface Projector {
+  /** CSS px of a world point at height z, or null when it is off screen. */
+  toScreen(x: number, y: number, z: number): Point | null;
+}
+
+interface Tag {
+  node: HTMLElement;
+  name: HTMLElement;
+  bar: HTMLElement;
+  text: string;
+  team: Team | -1;
+}
+
+export class Floaters {
+  readonly root: HTMLElement;
+  private readonly tags = new Map<number, Tag>();
+  private readonly numbers = new Map<DamageNumber, { node: HTMLElement; dx: number }>();
+  private spread = 0;
+
+  constructor(mount: HTMLElement) {
+    this.root = el("div", "floaters");
+    this.root.setAttribute("aria-hidden", "true");
+    mount.append(this.root);
+  }
+
+  /** Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones. */
+  renderTags(soldiers: readonly Soldier[], show: (s: Soldier) => boolean, pose: (s: Soldier) => Point, proj: Projector): void {
+    const seen = new Set<number>();
+    for (const s of soldiers) {
+      if (!s.alive || !show(s)) continue;
+      const p = pose(s);
+      const at = proj.toScreen(p.x, p.y, TAG_HEIGHT);
+      if (!at) continue;
+      seen.add(s.id);
+      const tag = this.tagFor(s);
+      tag.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
+      tag.bar.style.setProperty("--fill", Math.max(0, Math.min(1, s.hp / MAX_HP)).toFixed(2));
+    }
+    for (const [id, tag] of this.tags) {
+      if (seen.has(id)) continue;
+      tag.node.remove();
+      this.tags.delete(id);
+    }
+  }
+
+  renderNumbers(list: readonly DamageNumber[], enabled: boolean, proj: Projector): void {
+    for (const [n, entry] of this.numbers) {
+      if (enabled && list.includes(n)) continue;
+      entry.node.remove();
+      this.numbers.delete(n);
+    }
+    if (!enabled) return;
+    for (const n of list) {
+      const at = proj.toScreen(n.x, n.y, NUMBER_HEIGHT);
+      let entry = this.numbers.get(n);
+      if (!entry) {
+        entry = { node: el("span", "dmg"), dx: NUMBER_SPREAD[this.spread++ % NUMBER_SPREAD.length]! };
+        this.numbers.set(n, entry);
+        this.root.append(entry.node);
+      }
+      const node = entry.node;
+      if (!at) {
+        node.style.opacity = "0";
+        continue;
+      }
+      const t = n.age / NUMBER_LIFE;
+      const text = String(Math.round(n.amount));
+      if (node.textContent !== text) node.textContent = text;
+      node.classList.toggle("is-kill", n.kill);
+      node.classList.toggle("is-big", n.amount >= 60);
+      const rise = NUMBER_RISE * (1 - (1 - t) * (1 - t));
+      node.style.transform = `translate3d(${(at.x + entry.dx).toFixed(1)}px, ${(at.y - NUMBER_LIFT - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;
+      node.style.opacity = (t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3)).toFixed(2);
+    }
+  }
+
+  clear(): void {
+    for (const tag of this.tags.values()) tag.node.remove();
+    this.tags.clear();
+    for (const e of this.numbers.values()) e.node.remove();
+    this.numbers.clear();
+  }
+
+  private tagFor(s: Soldier): Tag {
+    let tag = this.tags.get(s.id);
+    if (!tag) {
+      const node = el("div", "nametag");
+      const name = el("span", "nametag-name");
+      const bar = el("span", "nametag-bar");
+      node.append(name, bar);
+      this.root.append(node);
+      tag = { node, name, bar, text: "", team: -1 };
+      this.tags.set(s.id, tag);
+    }
+    if (tag.text !== s.name) {
+      tag.text = s.name;
+      tag.name.textContent = s.name;
+    }
+    if (tag.team !== s.team) {
+      tag.team = s.team;
+      tag.node.style.setProperty("--team", TEAM_CSS[s.team]);
+    }
+    return tag;
+  }
+}
