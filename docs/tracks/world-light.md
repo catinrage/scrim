@@ -68,7 +68,8 @@ texel). Row 0 = the local eye, row 1 + i = light i (only lights with `shadows: t
 GPU and CPU agree texel for texel (the `occlusion` scenario: 0 of 2048 texels differ per row, worst 0.009 m).
 
 **Fog of war** (`glsl/lighting-fog.ts`, `systems/fog.ts`, `client/visibility.ts`): outside the eye's line of sight the
-world is darker (50 %), desaturated (65 %) and cooler; a 150° forward focus cone dims what is behind the aim by 16 %.
+world is darker (50 %), mostly desaturated (85 %) and a little cooler (a grey, so it does not pass for a violet
+or blue-grey sun shadow); a 150° forward focus cone dims what is behind the aim by 16 %.
 Floors are judged against the floor reach, wall faces from the tile in front of them, low tops (crates, sandbags) by
 the low-top reach, roofs and wall tops are always seen. `Visibility.canSee()` walks the same ray on the CPU.
 `settings.fogOfWar` defaults to on.
@@ -166,8 +167,10 @@ motes).
 ## Performance
 
 Measured only in SwiftShader (software GL, 4 CPUs), 1280 × 720: a golden-hour courtyard frame (8 lamps, 13 casters,
-~150 motes) takes 1.4–1.9 s, of which the bare scene (ray cast, materials, sun march) is ~1.3 s; casters, lamps, fog
-and props add ~25 %. Shader builds (warm-up) 7–12 s. No real-GPU number yet: check 60 fps at 1080p in M6's
+~150 motes) takes 1.4–2.7 s depending on the machine's load, of which the bare scene (ray cast, materials, sun march)
+is ~1.3 s on a quiet machine; casters, lamps, fog and props add ~25 %. An A/B of the review fixes (two-texel lamp
+shadows, the corner-seam test) against the commit before them, same machine and spots, showed no slowdown (night
+arcade 2.28–2.31 s vs 2.35–2.42 s; golden courtyard 2.40–2.47 s vs 2.54–2.70 s). Shader builds (warm-up) 7–13 s. No real-GPU number yet: check 60 fps at 1080p in M6's
 performance pass (adaptive resolution is the lead's). If the scene is too heavy: `SUN_STEPS` 8, fewer soft samples,
 or bake the static sun term per hour (PLAN §10).
 
@@ -184,10 +187,30 @@ or bake the static sun term per hour (PLAN §10).
   can draw the eye's row with `eyeRow()` / `sightAlong()`. `showOcclusion` has no overlay yet.
 - **sim:** `sim/los.ts` should follow `client/sight.ts` (then `Visibility` can switch to it).
 
+## Review pass (after the M1 report)
+
+An adversarial look at every scenario (and 3–4× close-ups) found and fixed: sun leaking through the seam where two
+tall blocks touch at a corner; a phantom shadow line along every lamp-shadowed crate edge (the sampler blended light
+row texels) and bright teeth at the foot of lamp-shadowed walls; lantern caps poking through the covered roof plane
+(sunlit / moonlit grey discs instead of lamps) and one flat wash of lantern light at night; sand holes through both
+spawn squares (spawn markers on sand); a berm column laid sideways by the backstop beside it; a range shot that showed
+two of the four dummies; motes turning into a blue sprinkle under the moon; racks too dark to read; and a CPU row
+sampler that clamped where the texture wraps. Checked and fine: shadow lengths (a 2.2 m wall at 22° reaches 3.85 tiles
+along each axis of the diagonal, 5.4 along it), penumbrae, violet golden-hour shadows, GPU = CPU occlusion rows.
+
 ## Open issues
 
 - Sight and lamp shadows are 2D (occlusion rows): palms and other props do not block sight or lamp light; a light
   above a wall ignores the wall's height beyond the low-run shadow.
 - Heat haze uses 2 of the 8 shock slots at noon.
 - No occlusion-row debug overlay (`settings.showOcclusion`) yet; no flashlights (M6, cone lights are supported).
-- Paving slabs follow the tile grid (Sonic Sense's layout); fine at play zoom, regular up close.
+- Paving slabs follow the tile grid (Sonic Sense's layout); fine at play zoom, regular up close. Hairline cracks on
+  slabs are smooth curves (they read as hairs at 4× zoom; invisible at play zoom).
+- At noon an unseen wedge behind a low wall can still pass for a long shadow at a glance (noon shadows are grey too),
+  even with the greyer fog look; at golden hour grey fog and violet shadows stay apart. Playtest; the knobs are in
+  `FOG_LOOK`.
+- At night the tunnel between its lamp pools is black (no moon under the roof, as intended for M6's flashlights); the
+  local soldier needs its own rim light there (soldier track).
+- For the lead: `glsl/common.ts` still documents `uOcclusion` as R16F; it is RGBA16F (layout in
+  `render/occlusion-layout.ts`). The ARCHITECTURE hook table still names `wallFaceMat` / `wallTopMat` (now
+  `solidMat`) and says the eye row is M6 (done in M1).

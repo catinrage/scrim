@@ -14,10 +14,10 @@ import { worldStats } from "./world-debug";
 
 /** The look of the unseen world, and of the focus cone. */
 export const FOG_LOOK = {
-  /** Darker by this much, desaturated this much, this cool (0..1). */
+  /** Darker by this much, desaturated this much, this cool (0..1): a grey, so it does not pass for a sun shadow. */
   outsideDim: 0.5,
-  desaturate: 0.65,
-  cool: 0.55,
+  desaturate: 0.85,
+  cool: 0.3,
   /** Full angle of the forward focus cone (degrees) and how much dimmer it is behind. */
   focusAngle: 150,
   focusDim: 0.16,
