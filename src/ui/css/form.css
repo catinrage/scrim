@@ -1,0 +1,238 @@
+/* ------------------------------------------------------------------ form */
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.group-title {
+  width: 100%;
+  margin-bottom: 0.2rem;
+  padding: 0 0 0.45rem;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.field-value {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  color: var(--amber);
+}
+
+.field--toggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+}
+
+.field-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.field-note {
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.field--toggle.is-on .field-label {
+  color: var(--text);
+}
+
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 2px;
+  margin: 0.35rem 0;
+  background: linear-gradient(90deg, var(--amber) var(--fill, 50%), rgba(255, 196, 120, 0.18) var(--fill, 50%));
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 1px solid var(--amber);
+  box-shadow: 0 0 10px var(--amber-glow);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 1px solid var(--amber);
+  box-shadow: 0 0 10px var(--amber-glow);
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(255, 179, 92, 0.25), 0 0 12px var(--amber-glow);
+}
+
+input[type="checkbox"] {
+  flex: none;
+  appearance: none;
+  width: 2.3rem;
+  height: 1.2rem;
+  margin: 0;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 196, 120, 0.35);
+  position: relative;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease;
+}
+
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.18rem;
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 50%;
+  background: var(--muted);
+  transform: translateY(-50%);
+  transition:
+    transform var(--dur) var(--ease-out),
+    background var(--dur-fast) ease;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--amber);
+}
+
+input[type="checkbox"]:checked::after {
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber-glow);
+  transform: translate(1.05rem, -50%);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.segmented {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.segment {
+  flex: 1;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgba(255, 214, 160, 0.26);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(30, 20, 10, 0.55);
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  transition:
+    color var(--dur-fast) ease,
+    background var(--dur-fast) ease,
+    box-shadow var(--dur) ease;
+}
+
+.segment:hover,
+.segment:focus-visible {
+  color: var(--text);
+  border-color: rgba(255, 179, 92, 0.6);
+  outline: none;
+}
+
+.segment.is-on {
+  color: var(--ink);
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 0 14px var(--amber-glow);
+}
+
+.field--stepper {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field--stepper .field-label {
+  color: var(--team, var(--text-soft));
+  text-shadow: 0 0 10px color-mix(in srgb, var(--team, #000) 30%, transparent);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.step-button {
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid rgba(255, 214, 160, 0.26);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(30, 20, 10, 0.55);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--text-soft);
+}
+
+.step-button:hover:not(:disabled),
+.step-button:focus-visible {
+  color: var(--ink);
+  background: var(--team, var(--amber));
+  border-color: var(--team, var(--amber));
+  outline: none;
+}
+
+.step-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.step-count {
+  min-width: 2.2rem;
+  text-align: center;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}

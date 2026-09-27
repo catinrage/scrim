@@ -1,0 +1,214 @@
+/* --------------------------------------------------------- sandbox panel */
+
+.sandbox {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(22rem, 92vw);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(90deg, rgba(16, 10, 5, 0.86), rgba(12, 8, 4, 0.95));
+  border-left: 1px solid var(--line);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  animation: slide-in 0.45s var(--ease-out) both;
+  z-index: 15;
+}
+
+.sandbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.3rem 1.4rem 0.4rem;
+}
+
+.sandbox-head .eyebrow {
+  margin: 0;
+}
+
+.sandbox-close {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sandbox-close:hover kbd,
+.sandbox-close:focus-visible kbd {
+  color: var(--ink);
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.sandbox-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.6rem 1.4rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 179, 92, 0.35) transparent;
+}
+
+.sandbox-foot {
+  padding: 0.4rem 1.4rem 1.2rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+#ui.has-panel .killfeed,
+#ui.has-panel .hud-arms {
+  right: calc(min(22rem, 92vw) + var(--gutter));
+}
+
+/* The corner shade follows the ammo block to the panel's edge. */
+#ui.has-panel .hud::before {
+  right: min(22rem, 92vw);
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(2rem);
+  }
+}
+
+/* ------------------------------------------------------------ scoreboard */
+
+.scoreboard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(52rem, 94vw);
+  transform: translate(-50%, -50%);
+  padding: 1.8rem 2.2rem 1.4rem;
+  background: radial-gradient(120% 120% at 50% 0%, rgba(26, 16, 7, 0.97), rgba(12, 8, 4, 0.98));
+  border: 1px solid var(--line);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 214, 160, 0.08);
+  animation: fade-in 0.2s ease-out both;
+  z-index: 18;
+  pointer-events: none !important;
+}
+
+.score-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1.3rem;
+}
+
+.score-head .eyebrow {
+  margin: 0;
+}
+
+.score-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.score-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+.score-team-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--team) 55%, transparent);
+  box-shadow: 0 8px 16px -14px var(--team);
+}
+
+.score-team-name {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--team);
+}
+
+.score-team-total {
+  font-size: 1.9rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.score-table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+}
+
+.score-table th {
+  padding: 0.3rem 0.4rem;
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+}
+
+.score-table td {
+  padding: 0.42rem 0.4rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table .c-name {
+  text-align: left;
+}
+
+.score-row.is-local {
+  background: linear-gradient(90deg, rgba(255, 179, 92, 0.18), rgba(255, 179, 92, 0.03));
+}
+
+.score-row.is-local td {
+  color: #fff4e2;
+}
+
+.score-row.is-local .score-name {
+  color: var(--amber-hot);
+}
+
+.score-row.is-dead td {
+  color: var(--muted);
+}
+
+.score-tag {
+  margin-left: 0.55rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.score-tag--dead {
+  border-color: rgba(255, 59, 74, 0.45);
+  color: #ff8a8a;
+}
+
+.score-foot {
+  margin: 1.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--faint);
+}

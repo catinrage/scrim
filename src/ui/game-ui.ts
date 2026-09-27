@@ -13,7 +13,7 @@ import { PICKUP_RADIUS } from "../sim/drops";
 import { smokeExtent } from "../sim/smoke";
 import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
-import { AIM_HEIGHT } from "../sim/types";
+import { AIM_HEIGHT, type Team } from "../sim/types";
 import { WEAPONS } from "../sim/weapons-data";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay } from "./debug-overlay";
@@ -134,7 +134,7 @@ export class GameUi {
       this.hud.render(model, {
         hint: me.alive ? this.pickupHint(ctx, me) : "",
         respawn: me.alive ? null : respawnModel(me, ctx.sim.rules),
-        killer: me.alive ? null : killedBy(me, (id) => this.events.nameOf(id)),
+        killer: me.alive ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       const at = this.crosshairAt(ctx, frame, proj);
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
@@ -179,6 +179,12 @@ export class GameUi {
         return { x: sx, y: sy };
       },
     };
+  }
+
+  /** A body's name and team for the respawn prompt. */
+  private whoIs(ctx: ClientContext, id: number): { name: string; team: Team | -1 } | null {
+    const name = this.events.nameOf(id);
+    return name === null ? null : { name, team: ctx.sim.soldier(id)?.team ?? -1 };
   }
 
   private settingsChanged(): void {

@@ -78,7 +78,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   for (let i = 0; i < sparks; i++) {
     const a = e.angle + rng.range(-0.35, 0.35);
     const v = rng.range(5, 11);
-    glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
+    glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, walls: true, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
   }
   // The flash light: by day the sun drowns most of it, at night it lights the room.
   const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
@@ -87,7 +87,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
     const v = rng.range(0.4, 1.4);
-    ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, kind: LIT_KIND.Puff, fadeIn: 0.05 });
+    ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
   }
   if (look.casing) {
     if (look.casing.delay <= 0) ejectCasing(fx, s, e.weapon, look);
@@ -172,9 +172,11 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   }
   const passed = fx.nearMiss.delete(e.soldierId);
   const bright = e.tracer || passed;
-  const style = bright ? TRACER_LOOK.bright : e.weapon === "scattergun" ? TRACER_LOOK.pellet : TRACER_LOOK.plain;
+  // Pellets keep their short, thin look even on a tracer shot (a fan of twelve bright rounds is a laser show).
+  const pellet = e.weapon === "scattergun";
+  const style = pellet ? TRACER_LOOK.pellet : bright ? TRACER_LOOK.bright : TRACER_LOOK.plain;
   const w = look?.tracer ?? 1;
-  const k = rng.range(0.9, 1.1);
+  const k = rng.range(0.9, 1.1) * (pellet && bright ? 1.25 : 1);
   const tier = bright ? TIER.Vital : TIER.Normal;
   if (fx.budget(ctx.lit, 1, tier) === 0) return;
   const path = { x0, y0, z0, x1: e.x1, y1: e.y1, z1, speed: TRACER_SPEED, tail: style.tail };
@@ -211,14 +213,15 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   if (!s || !mag || fx.hidden(s.team, s.x, s.y)) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
-  const along = e.weapon === "sidearm" ? 0.32 : 0.34;
-  const x = s.x + c * along - sn * 0.03;
-  const y = s.y + sn * along + c * 0.03;
+  // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.
+  const port = ejectAnchor(s, e.weapon);
+  const x = port.x + sn * 0.03;
+  const y = port.y - c * 0.03;
   const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(x), Math.floor(y))];
   ctx.lit.spawn({
     x,
     y,
-    z: 0.95,
+    z: Math.max(0.2, port.z - 0.1),
     vx: s.vx * 0.8 - sn * rng.range(-0.3, 0.5),
     vy: s.vy * 0.8 + c * rng.range(-0.3, 0.5),
     vz: rng.range(-0.4, 0.2),

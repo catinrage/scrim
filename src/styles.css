@@ -2,7 +2,10 @@
 @import "@fontsource/jost/latin-400.css";
 @import "@fontsource/jost/latin-500.css";
 @import "./ui/css/hud.css";
+@import "./ui/css/marks.css";
 @import "./ui/css/menus.css";
+@import "./ui/css/form.css";
+@import "./ui/css/panel.css";
 @import "./ui/css/radar.css";
 
 /* Cinzel, Sonic Sense's display face (copied from its @fontsource files; SIL OFL, see ui/fonts/CINZEL-OFL.txt). */
