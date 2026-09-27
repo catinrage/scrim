@@ -1,6 +1,7 @@
 /**
  * Lamps carried by map props (world+light track): lanterns hanging in the
- * arcade (steady, with a slight warm flicker), tired lamps in the tunnel
+ * arcade (steady, with a slight warm flicker; weaker by day, so the arcade
+ * stays shade with warm pools under each lantern), tired lamps in the tunnel
  * (dimmer, with dips), and the yard's floodlight (a cone that switches on
  * as the sun gets low). Every lamp casts shadows through its occlusion row.
  * Lamps whose light cannot reach the view are culled here; the FrameBuilder
@@ -35,6 +36,14 @@ export function floodlightsOn(hours: number): number {
   return Math.max(darkness(hours), 1 - smoothstep(26, 40, elevation));
 }
 
+/** Share of a lantern's night power it gives while the sun is up: by day the arcade stays shade, with warm pools. */
+const LANTERN_DAY_POWER = 0.4;
+
+/** The lanterns' power at an hour, as a share of their LAMP_POWER. */
+export function lanternPower(hours: number): number {
+  return LANTERN_DAY_POWER + (1 - LANTERN_DAY_POWER) * darkness(hours);
+}
+
 /** The floodlights' power at an hour, as a share of LAMP_POWER.floodlight. */
 export function floodlightPower(hours: number): number {
   return floodlightsOn(hours) * (FLOOD_DAY_POWER + (1 - FLOOD_DAY_POWER) * darkness(hours));
@@ -48,6 +57,7 @@ const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] *
  */
 export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = []): LightInput[] {
   const flood = floodlightPower(hours);
+  const lantern = lanternPower(hours);
   for (const p of props) {
     const light = PROP_INFO[p.kind].light;
     if (!light) continue;
@@ -68,7 +78,7 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
       continue;
     }
     const tired = p.scale < TIRED_SCALE;
-    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern) * lampFlicker(time, p.seed, tired);
+    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern) * lantern * lampFlicker(time, p.seed, tired);
     out.push({ x: p.x, y: p.y, z: light.height, color: scaled(light.color, k), radius, shadows: true });
   }
   return out;

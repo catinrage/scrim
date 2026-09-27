@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { FrameBuilder, type DrawLists, type LightInput } from "../src/client/frame-builder";
 import { TIME_PRESETS } from "../src/client/sky";
 import { openings } from "../src/client/systems/ambience";
-import { floodlightPower, floodlightsOn, LAMP_POWER, lampLights } from "../src/client/systems/map-lights";
+import { floodlightPower, floodlightsOn, LAMP_POWER, lampLights, lanternPower } from "../src/client/systems/map-lights";
 import { awningRunSeeds, projectedBounds } from "../src/client/systems/props";
 import { coverAround, targetExposure } from "../src/client/systems/sky";
 import type { ClientContext, FrameInfo } from "../src/client/system";
@@ -35,6 +35,17 @@ describe("lamps", () => {
     expect(lanterns.length).toBeGreaterThanOrEqual(5);
     expect(lights.every((l) => l.shadows === true)).toBe(true);
     for (const l of lanterns) expect(l.z).toBeCloseTo(2.0, 6);
+  });
+
+  test("lanterns burn by day too, but weaker, so the arcade stays shade with warm pools", () => {
+    expect(lanternPower(TIME_PRESETS.night)).toBeCloseTo(1, 1);
+    expect(lanternPower(TIME_PRESETS.golden)).toBeGreaterThan(0.25);
+    expect(lanternPower(TIME_PRESETS.golden)).toBeLessThan(0.6);
+    const at = (h: number) => lampLights(props, h, 3, view(SPOTS.arcadeInside.x, SPOTS.arcadeInside.y)).filter((l) => !l.cone);
+    const day = at(TIME_PRESETS.golden);
+    const night = at(TIME_PRESETS.night);
+    expect(day.length).toBe(night.length);
+    expect(lum(day[0]!)).toBeLessThan(lum(night[0]!) * 0.6);
   });
 
   test("lamps whose light cannot reach the view are culled", () => {
