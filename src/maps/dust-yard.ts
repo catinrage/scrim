@@ -6,9 +6,10 @@
  *  - middle: the sunlit courtyard — a paved square round the well with a
  *    palm, more palms on the sand, a floodlight, an L wall, low walls, crates
  *    and barrels for cover;
- *  - south: a dark covered tunnel under the south buildings, two tired
+ *  - south: a dark covered tunnel under the south buildings, four tired
  *    lamps hung beside its pillars so the pillars throw long shadows down
- *    it, with a stair up into the courtyard.
+ *    it (dark stretches between the pools), with a covered passage up into
+ *    the courtyard.
  * South of the tunnel, the training band: a firing range in the west (dummies
  * at 5, 10, 20 and 35 m from the paved firing line, a stone line and a sign at
  * each distance, a sandbag berm and a metal backstop) and a grenade yard in
@@ -67,11 +68,11 @@ export const DUST_YARD: MapDef = {
     "H.._____..HH..........P................#w...........HH.._____..H",
     "H.._____..HH..w............__________..........ss...HH.._____..H",
     "H2._____..................._Y________..................._____.5H",
-    "H.._A___....,,,,,,,,,,,,,,,__________,,,,,,nnn,,,,,,....___B_..H",
-    "H..___A_....,,,,,,nnn,,,,,,____W_____,,,,,,,,,,,,,,,...._B___..H",
-    "H3._A___....,,,,,,,,,,,,,,,__________,,,,,,,,,,,,,,,....___B_.6H",
-    "H..___A_..HH..............w__________..........w....HH.._B___..H",
-    "H.._A___..HH...............__________...............HH..___B_..H",
+    "H.._@___....,,,,,,,,,,,,,,,__________,,,,,,nnn,,,,,,....___$_..H",
+    "H..___@_....,,,,,,nnn,,,,,,____W_____,,,,,,,,,,,,,,,...._$___..H",
+    "H3._@___....,,,,,,,,,,,,,,,__________,,,,,,,,,,,,,,,....___$_.6H",
+    "H..___@_..HH..............w__________..........w....HH.._$___..H",
+    "H.._@___..HH...............__________...............HH..___$_..H",
     "H..__p__..H..TTQTT.......................P..........HH..__p__..H",
     "H.........H..TTTTT......P.........w.............x...HH.........H",
     "H.........H..TTTTT.w.............nnn......#....xX...HH.........H",
@@ -80,7 +81,7 @@ export const DUST_YARD: MapDef = {
     "HH,,,,,,,,HHHHHHHHHHHHHHHHHHHH;;;;HHHHHHHHHHHHHHHHHHHH,,,,,,HHHH",
     "HH,e,,,,,,HHHHHHHHHHHHHHHHHHHH;;;;HHHHHHHHHHHHHHHHHHHH,,,e,,HHHH",
     "HH,,,,,,,,;;;;;;#;;;;;;;;;;;;;;u;;;;;;#;;;;;;;;;;;;;;;,,,,,,HHHH",
-    "HH,,,,,,,,;u;;;;;;;;u;;;;;;t;;;;;;;;;;;t;;;;u;;;;;;;u;,,,,,,HHHH",
+    "HH,,,,,,,,;u;;;t;;;;u;;;;;;t;;;;;;;;;;;t;;;;u;;;t;;;u;,,,,,,HHHH",
     "HH,,,,HHH;;;;;;;;;;;;;;;;;;;#;;;;;;;;;;;;;;;;;;#;;;;;;,,,,,,HHHH",
     "HH,,,,HHHHHHTTTTTTTTTTTHHHHHHHHHHHHTTTTTTTTTTTHHHHHHHHHH,,,,HHHH",
     "HH,e,,HHHHHHTTTTVTTTTTTH^HHHHHHHHHHTTTTTTTTTTTHHvHHHHHHH,e,,HHHH",
@@ -129,6 +130,9 @@ export const DUST_YARD: MapDef = {
     "4": { marker: { kind: "prop", prop: "rack", weapon: "carbine", rot: Math.PI } },
     "5": { marker: { kind: "prop", prop: "rack", weapon: "longshot", rot: Math.PI } },
     "6": { marker: { kind: "prop", prop: "rack", weapon: "scattergun", rot: Math.PI } },
+    // Spawns on the paved spawn squares (the built-in A and B stand on sand, which would hole the paving).
+    "@": { tile: { floor: "paving" }, marker: { kind: "spawn", team: 0 } },
+    $: { tile: { floor: "paving" }, marker: { kind: "spawn", team: 1 } },
     // Bot waypoints on the floors that are not sand.
     e: { tile: { floor: "earth" }, marker: { kind: "waypoint" } },
     p: { tile: { floor: "paving" }, marker: { kind: "waypoint" } },
