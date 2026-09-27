@@ -161,6 +161,20 @@ export interface PostParams {
   scopeRadius: number;
   scopeX: number;
   scopeY: number;
+  /**
+   * Damage arcs on the screen edge, one per recent blow from a different
+   * direction (up to MAX_ARCS; effects track). `damage` / `damageDir` stay the
+   * strongest one.
+   */
+  arcs?: DamageArc[];
+}
+
+/** A red arc on the edge of the screen toward where a blow came from. */
+export interface DamageArc {
+  /** World angle toward the source (atan2(dy, dx), y down). */
+  angle: number;
+  /** 0..1. */
+  amount: number;
 }
 
 export interface EntityDraw {

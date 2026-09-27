@@ -379,11 +379,11 @@ export class Particles {
   }
 
   /** Read one particle's position and state (tests, debug). */
-  peek(i: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; resting: boolean } | null {
+  peek(i: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; kind: number; resting: boolean } | null {
     if (i < 0 || i >= this.count) return null;
     const s = this.s;
     const o = i * FIELDS;
-    return { x: s[o]!, y: s[o + 1]!, z: s[o + 2]!, vx: s[o + 3]!, vy: s[o + 4]!, vz: s[o + 5]!, life: s[o + 6]!, resting: (s[o + 18]! & F_RESTING) !== 0 };
+    return { x: s[o]!, y: s[o + 1]!, z: s[o + 2]!, vx: s[o + 3]!, vy: s[o + 4]!, vz: s[o + 5]!, life: s[o + 6]!, kind: s[o + 16]!, resting: (s[o + 18]! & F_RESTING) !== 0 };
   }
 
   batch(): ParticleBatch {

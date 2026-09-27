@@ -58,7 +58,7 @@ export const BLOOD_POOL: RGB = [0.2, 0.008, 0.008];
 export const STRAW: RGB = [0.86, 0.73, 0.42];
 export const SCORCH: RGB = [0.02, 0.018, 0.016];
 export const HOLE: RGB = [0.05, 0.045, 0.04];
-export const SMOKE_GREY: RGB = [0.62, 0.6, 0.58];
+export const SMOKE_GREY: RGB = [0.8, 0.79, 0.77];
 
 /** Muzzle smoke is a little blue-grey. */
 export const GUN_SMOKE: RGB = [0.7, 0.7, 0.72];
