@@ -75,25 +75,31 @@ export function insideRim(px: number, py: number, rim: number, x: number, y: num
   return c < -RIM_EPS || (c <= RIM_EPS && dx * vx + dy * vy < 0);
 }
 
-/** Crossing of the circle of radius `rim` round (px, py) by a point at (x, y) moving at (vx, vy). */
-export function rimState(px: number, py: number, rim: number, x: number, y: number, vx: number, vy: number): RimState {
+/**
+ * Crossing of the circle of radius `rim` round (px, py) by a point at (x, y)
+ * moving at (vx, vy). Writes into `out` (a fresh object by default).
+ */
+export function rimState(px: number, py: number, rim: number, x: number, y: number, vx: number, vy: number, out?: RimState): RimState {
+  const r = out ?? { inside: false, onRim: false, t: Infinity };
   const dx = x - px;
   const dy = y - py;
   const a = vx * vx + vy * vy;
   const b = dx * vx + dy * vy;
   const c = dx * dx + dy * dy - rim * rim;
-  const onRim = Math.abs(c) <= RIM_EPS;
-  const inside = c < -RIM_EPS || (onRim && b < 0);
-  if (a === 0) return { inside, onRim, t: Infinity };
+  r.onRim = Math.abs(c) <= RIM_EPS;
+  r.inside = c < -RIM_EPS || (r.onRim && b < 0);
+  r.t = Infinity;
+  if (a === 0) return r;
   const disc = b * b - a * c;
-  if (inside) {
+  if (r.inside) {
     // Leaving: the larger root, in a stable form.
     const s = Math.sqrt(Math.max(0, disc));
-    return { inside, onRim, t: b > 0 ? -c / (b + s) : (s - b) / a };
+    r.t = b > 0 ? -c / (b + s) : (s - b) / a;
+  } else if (b < 0 && disc >= 0) {
+    // Entering: the smaller root, in a stable form.
+    r.t = Math.max(0, c / (Math.sqrt(disc) - b));
   }
-  if (b >= 0 || disc < 0) return { inside, onRim, t: Infinity };
-  // Entering: the smaller root, in a stable form.
-  return { inside, onRim, t: Math.max(0, c / (Math.sqrt(disc) - b)) };
+  return r;
 }
 
 /** The body is below the post's top (its side is in the way). */

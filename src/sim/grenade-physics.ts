@@ -382,24 +382,32 @@ function cross(map: PhysicsMap, b: GrenadeBody, cx: number, cy: number, onX: boo
 
 /** The first rim of a prop or body the body reaches sooner than `limit` s (see grenade-posts.ts). */
 function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
-  let best: Post | null = null;
-  let t = limit;
-  for (const list of [sc.props, sc.bodies]) {
-    for (const p of list) {
-      const rim = rimState(p.x, p.y, p.r + GRENADE.radius, b.x, b.y, b.vx, b.vy);
-      let at = rim.t;
-      if (rim.inside && belowTop(p, b.z)) {
-        // At its side moving in: now. Inside it (a body walked into the grenade): ignored until it is out.
-        if (!rim.onRim) continue;
-        at = 0;
-      }
-      if (at < t) {
-        t = at;
-        best = p;
-      }
+  const found: { post: Post | null; t: number } = { post: null, t: limit };
+  const reach = Math.hypot(b.vx, b.vy) * limit + 1e-6;
+  firstRim(sc.props, b, reach, found);
+  firstRim(sc.bodies, b, reach, found);
+  return found.post ? { post: found.post, t: found.t } : null;
+}
+
+const RIM = { inside: false, onRim: false, t: Infinity };
+
+function firstRim(posts: readonly Post[], b: GrenadeBody, reach: number, found: { post: Post | null; t: number }): void {
+  for (const p of posts) {
+    const rim = p.r + GRENADE.radius;
+    // Too far to reach its rim this segment (the common case): skip the quadratic.
+    if (Math.hypot(b.x - p.x, b.y - p.y) - rim > reach) continue;
+    rimState(p.x, p.y, rim, b.x, b.y, b.vx, b.vy, RIM);
+    let at = RIM.t;
+    if (RIM.inside && belowTop(p, b.z)) {
+      // At its side moving in: now. Inside it (a body walked into the grenade): ignored until it is out.
+      if (!RIM.onRim) continue;
+      at = 0;
+    }
+    if (at < found.t) {
+      found.t = at;
+      found.post = p;
     }
   }
-  return best ? { post: best, t } : null;
 }
 
 /** On a post's rim: below its top, bounce off its side; above it, fly on (over it, or off its rim). */
