@@ -87,19 +87,39 @@ export const BRASS: RGB = [0.88, 0.56, 0.16];
 const SHELL: RGB = [0.62, 0.08, 0.06];
 
 export const GUN_LOOK: Readonly<Partial<Record<WeaponId, GunLook>>> = {
-  carbine: { flash: 0.3, stretch: 1.8, light: 1, reach: 6.5, kick: 0.1, shake: 0.035, casing: { width: 0.028, stretch: 1.4, color: BRASS, delay: 0 }, mag: { width: 0.05, stretch: 1.6 }, smoke: 2, tracer: 1 },
-  sidearm: { flash: 0.22, stretch: 1.3, light: 0.7, reach: 5, kick: 0.07, shake: 0.025, casing: { width: 0.024, stretch: 0.9, color: BRASS, delay: 0 }, mag: { width: 0.04, stretch: 1.0 }, smoke: 1, tracer: 0.85 },
-  scattergun: { flash: 0.42, stretch: 1.4, light: 1.5, reach: 8, kick: 0.3, shake: 0.14, casing: { width: 0.036, stretch: 1.5, color: SHELL, delay: 0.32 }, mag: null, smoke: 4, tracer: 0.6 },
-  longshot: { flash: 0.36, stretch: 2.3, light: 1.6, reach: 9, kick: 0.38, shake: 0.18, casing: { width: 0.03, stretch: 2.0, color: BRASS, delay: 0.5 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 4, tracer: 1.25 },
+  carbine: { flash: 0.36, stretch: 1.8, light: 1, reach: 6.5, kick: 0.1, shake: 0.035, casing: { width: 0.028, stretch: 1.4, color: BRASS, delay: 0 }, mag: { width: 0.05, stretch: 1.6 }, smoke: 2, tracer: 1 },
+  sidearm: { flash: 0.27, stretch: 1.3, light: 0.7, reach: 5, kick: 0.07, shake: 0.025, casing: { width: 0.024, stretch: 0.9, color: BRASS, delay: 0 }, mag: { width: 0.04, stretch: 1.0 }, smoke: 1, tracer: 0.85 },
+  scattergun: { flash: 0.48, stretch: 1.4, light: 1.5, reach: 8, kick: 0.3, shake: 0.14, casing: { width: 0.036, stretch: 1.5, color: SHELL, delay: 0.32 }, mag: null, smoke: 4, tracer: 0.6 },
+  longshot: { flash: 0.42, stretch: 2.3, light: 1.6, reach: 9, kick: 0.38, shake: 0.18, casing: { width: 0.03, stretch: 2.0, color: BRASS, delay: 0.5 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 4, tracer: 1.25 },
 };
 
 /** The flash light's colour (× power). */
 export const FLASH_LIGHT: RGB = [2.7, 1.65, 0.72];
 export const FLASH_SPRITE: RGB = [2.7, 1.3, 0.3];
 
-/** Tracers: a bright round and an ordinary one (HDR). */
-export const TRACER_BRIGHT: RGB = [3.0, 1.55, 0.45];
-export const TRACER_DIM: RGB = [1.1, 0.62, 0.22];
+/**
+ * A tracer's look: the tail behind the head (m), the emissive core's and the
+ * glow halo's half widths (m, × the gun's `tracer`), the core's hot colour
+ * (the shader burns it orange toward the edges) and the halo's (HDR; scaled
+ * down by day, where it would wash the core out to white).
+ */
+export interface TracerLook {
+  tail: number;
+  core: number;
+  halo: number;
+  color: RGB;
+  glow: RGB;
+}
+
+/** The bright round (every third, or one that whizzed past you), an ordinary one, a shotgun pellet. */
+export const TRACER_LOOK: Readonly<Record<"bright" | "plain" | "pellet", TracerLook>> = {
+  bright: { tail: 3.4, core: 0.08, halo: 0.17, color: [3.4, 2.2, 1.0], glow: [2.6, 1.0, 0.24] },
+  plain: { tail: 2.4, core: 0.062, halo: 0.11, color: [2.6, 1.6, 0.7], glow: [1.4, 0.52, 0.12] },
+  pellet: { tail: 1.2, core: 0.042, halo: 0.07, color: [2.2, 1.3, 0.55], glow: [0.9, 0.34, 0.08] },
+};
+
+/** Share of a tracer halo's brightness by full day (all of it at night, where it blooms). */
+export const TRACER_HALO_DAY = 0.4;
 
 /** Grenade looks: arc dot colour (HDR) by kind. */
 export const ARC_COLOR: Readonly<Record<GrenadeKind, RGB>> = {

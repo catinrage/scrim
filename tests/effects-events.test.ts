@@ -6,7 +6,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
-import { FLASH_LIFE } from "../src/client/systems/effects-guns";
+import { muzzleAnchor } from "../src/client/rig/anchors";
+import { FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
 import { DECAL_KIND } from "../src/render/decals";
 import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
@@ -65,6 +66,33 @@ describe("gunfire", () => {
     expect(casing!.resting).toBe(true);
   });
 
+  test("a tracer leaves the drawn muzzle and stops where the bullet struck, at the height it struck", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    const impacts: { x: number; y: number; z: number }[] = [];
+    h.ctx.sim.events.on("impact", (e) => impacts.push({ x: e.x, y: e.y, z: e.z }));
+    // Toward the low wall south-west of the spawn: the bullet strikes it below aim height.
+    const aim = Math.atan2(13.5 - me.y, 13 - me.x);
+    shootOnce(h, aim);
+    const hit = impacts[0]!;
+    expect(hit.z).toBeLessThan(1);
+    const m = muzzleAnchor(me, "carbine", aim);
+    let core = -1;
+    for (let i = 0; i < h.ctx.lit.count; i++) if (h.ctx.lit.peek(i)!.kind === LIT_KIND.Tracer) core = i;
+    const start = h.ctx.lit.peek(core)!;
+    expect(Math.hypot(start.x - m.x, start.y - m.y)).toBeLessThan(0.02);
+    expect(start.z).toBeCloseTo(m.z, 5);
+    // Just after the head arrives (80 m/s), while the tail is still coming in: the head waits at the impact.
+    h.tick(Math.hypot(hit.x - m.x, hit.y - m.y) / TRACER_SPEED + 0.005);
+    const b = h.ctx.lit.batch().data;
+    let head = -1;
+    for (let i = 0; i < h.ctx.lit.count; i++) if (h.ctx.lit.peek(i)!.kind === LIT_KIND.Tracer) head = i;
+    expect(head).toBeGreaterThanOrEqual(0);
+    expect(Math.hypot(b[head * 12]! - hit.x, b[head * 12 + 1]! - hit.y)).toBeLessThan(0.02);
+    expect(b[head * 12 + 2]!).toBeCloseTo(hit.z, 4);
+    expect(b[head * 12 + 10]!).toBeGreaterThan(0.5); // the tail behind it
+  });
+
   test("a round that whizzes past the local player makes it flinch and draws its tracer bright", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
@@ -73,9 +101,13 @@ describe("gunfire", () => {
     expect(h.ctx.camera.shakes.length).toBe(1);
     h.emit("bullet", { soldierId: 99, weapon: "carbine", x0: me.x - 10, y0: me.y - 0.4, x1: me.x + 10, y1: me.y - 0.4, z: 1.2, tracer: false, end: "range" });
     h.emit("bullet", { soldierId: 98, weapon: "carbine", x0: me.x - 10, y0: me.y + 3, x1: me.x + 10, y1: me.y + 3, z: 1.2, tracer: false, end: "range" });
-    const b = h.ctx.glow.batch();
-    const [first, second] = [b.data[4]!, b.data[12 + 4]!];
-    expect(first).toBeGreaterThan(second * 2);
+    // The round that passed: a hotter, wider core (lit) and a brighter, wider halo (glow) than an ordinary one.
+    const core = h.ctx.lit.batch().data;
+    const halo = h.ctx.glow.batch().data;
+    expect(core[4]!).toBeGreaterThan(core[12 + 4]! * 1.1);
+    expect(core[3]!).toBeGreaterThan(core[12 + 3]! * 1.2);
+    expect(halo[4]!).toBeGreaterThan(halo[12 + 4]! * 1.4);
+    expect(halo[3]!).toBeGreaterThan(halo[12 + 3]! * 1.2);
   });
 
   test("a reload drops the magazine, which lands and stays", () => {

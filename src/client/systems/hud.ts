@@ -1,0 +1,65 @@
+/**
+ * The ui track's client system: the HUD, menus and panels (ui/game-ui.ts,
+ * a DOM overlay in #ui) and the sound pings drawn in the world
+ * (systems/hud-pings.ts). The event memory (ui/ui-events.ts) runs without a
+ * DOM too, so tests can drive it. Registers __echo.ext.ui.
+ */
+import { GameUi } from "../../ui/game-ui";
+import { UiEvents, type Listener } from "../../ui/ui-events";
+import { registerDebug } from "../debug-ext";
+import type { ClientContext, ClientSystem } from "../system";
+import { spawnPingRings } from "./hud-pings";
+
+/** What the pings ask of the game: the local ear and eye. */
+export function listenerFor(ctx: ClientContext): Listener {
+  return {
+    get localId() {
+      return ctx.localId;
+    },
+    get soundPings() {
+      return ctx.settings.soundPings;
+    },
+    ear() {
+      const me = ctx.sim.soldier(ctx.localId);
+      return me ? { x: me.x, y: me.y } : null;
+    },
+    canSee: (x, y) => ctx.visibility.canSee(x, y),
+  };
+}
+
+export function hudSystem(): ClientSystem {
+  let events: UiEvents | null = null;
+  let ui: GameUi | null = null;
+  let rings = 0;
+  return {
+    name: "hud",
+    attach(ctx) {
+      events = new UiEvents(ctx.sim, listenerFor(ctx));
+      const root = typeof document === "undefined" ? null : document.getElementById("ui");
+      if (root) ui = new GameUi(root, ctx, events);
+      const ev = events;
+      registerDebug("ui", {
+        /** Counters and list sizes of the HUD's event memory. */
+        stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings }),
+        feed: () => ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local })),
+        crosshairGap: () => ui?.crosshair.currentGap ?? -1,
+      });
+    },
+    update(ctx, frame) {
+      if (!events) return;
+      events.update(ctx.paused ? 0 : frame.realDt);
+      if (ctx.settings.soundPings) rings += spawnPingRings(ctx.glow, events.newPings);
+      else events.newPings.length = 0;
+      ui?.update(ctx, frame);
+    },
+    draw(ctx, frame) {
+      ui?.draw(ctx, frame);
+    },
+    dispose() {
+      ui?.dispose();
+      events?.dispose();
+      ui = null;
+      events = null;
+    },
+  };
+}

@@ -1,0 +1,147 @@
+import { describe, expect, test } from "bun:test";
+import { BUTTON } from "../src/sim/command";
+import { DEFAULT_RULES } from "../src/sim/state";
+import { WEAPONS } from "../src/sim/weapons-data";
+import {
+  ammoHint,
+  ammoState,
+  clockText,
+  countText,
+  CROSSHAIR_MAX_GAP,
+  CROSSHAIR_MIN_GAP,
+  dayPart,
+  hudModel,
+  killedBy,
+  reloadProgress,
+  respawnModel,
+  spreadPixels,
+} from "../src/ui/format";
+import { addAt, cmd, hold, rangeSim } from "./sim-fixtures";
+
+const VIEW = { viewHeight: 15, height: 20.4 };
+
+describe("HUD view model", () => {
+  test("a fresh carbine: 30 │ 90, health 100, no armour, carbine selected, nothing to hint", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    const m = hudModel(s, sim.rules);
+    expect(m).toMatchObject({ alive: true, hp: 100, armour: 0, hpFill: 1, armourFill: 0, weapon: "carbine", weaponName: "Carbine" });
+    expect(m).toMatchObject({ hasAmmo: true, mag: 30, magSize: 30, reserve: 90, ammo: "ok", reload: -1, slot: 0, scoped: false });
+    expect(m.owned).toEqual([true, true, true, true]);
+    expect(m.grenades.map((g) => [g.kind, g.count, g.selected])).toEqual([
+      ["he", 1, false],
+      ["flash", 1, false],
+      ["smoke", 1, false],
+    ]);
+    expect(ammoHint(m)).toBe("");
+  });
+
+  test("infinite ammo shows ∞ for the reserve and every grenade", () => {
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const m = hudModel(addAt(sim, 5, 4), sim.rules);
+    expect(countText(m.reserve)).toBe("∞");
+    expect(m.grenades.every((g) => countText(g.count) === "∞")).toBe(true);
+    expect(countText(12)).toBe("12");
+  });
+
+  test("ammo states: low at a quarter of the magazine, empty with rounds to load, dry without", () => {
+    expect(ammoState(30, 30, 90, true)).toBe("ok");
+    expect(ammoState(8, 30, 90, true)).toBe("ok");
+    expect(ammoState(7, 30, 90, true)).toBe("low");
+    expect(ammoState(1, 5, 20, true)).toBe("low");
+    expect(ammoState(0, 30, 90, true)).toBe("empty");
+    expect(ammoState(0, 30, 0, true)).toBe("dry");
+    expect(ammoState(0, 0, 0, false)).toBe("none");
+  });
+
+  test("hints: reload keycap when empty, a way out when dry, the throw keys with a grenade up", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    s.slots[0]!.mag = 0;
+    expect(ammoHint(hudModel(s, sim.rules))).toBe("[R] Reload");
+    s.slots[0]!.reserve = 0;
+    expect(ammoHint(hudModel(s, sim.rules))).toContain("[Q]");
+    s.activeSlot = 3;
+    expect(ammoHint(hudModel(s, sim.rules))).toContain("[LMB]");
+    s.alive = false;
+    expect(ammoHint(hudModel(s, sim.rules))).toBe("");
+  });
+
+  test("knife and grenades have no magazine; the selected grenade is marked", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    s.activeSlot = 2;
+    expect(hudModel(s, sim.rules)).toMatchObject({ hasAmmo: false, ammo: "none", weaponName: "Knife" });
+    s.activeSlot = 3;
+    s.grenadeKind = "flash";
+    const m = hudModel(s, sim.rules);
+    expect(m.weapon).toBe("flash");
+    expect(m.grenades.find((g) => g.selected)?.kind).toBe("flash");
+  });
+
+  test("reload progress climbs from 0 to 1 through the magazine stages", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    s.slots[0]!.mag = 10;
+    hold(sim, s.id, cmd({ buttons: BUTTON.Reload }), 1 / 64);
+    const seen: number[] = [];
+    for (let i = 0; i < 200 && s.reloadStage !== "idle"; i++) {
+      seen.push(reloadProgress(s));
+      hold(sim, s.id, cmd(), 1 / 64);
+    }
+    expect(seen.length).toBeGreaterThan(100);
+    expect(seen[0]!).toBeLessThan(0.02);
+    expect(seen.at(-1)!).toBeGreaterThan(0.97);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]! - 1e-9);
+    expect(reloadProgress(s)).toBe(-1);
+    expect(hudModel(s, sim.rules).mag).toBe(WEAPONS.carbine.magazine);
+  });
+
+  test("respawn: seconds left, Space only after the minimum time dead, the killer's name", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4, { name: "me" });
+    const foe = addAt(sim, 9, 4, { team: 1, name: "Viper" });
+    s.alive = false;
+    s.respawnTimer = 3;
+    s.lastHit = { attackerId: foe.id, source: "carbine", angle: 0, damage: 34, tick: 1, headshot: false };
+    expect(respawnModel(s, DEFAULT_RULES)).toEqual({ seconds: 3, canSkip: false, progress: 0 });
+    s.respawnTimer = 2.44;
+    expect(respawnModel(s, DEFAULT_RULES)).toMatchObject({ seconds: 2.5, canSkip: true });
+    expect(killedBy(s, (id) => sim.soldier(id)?.name ?? null)).toEqual({ name: "Viper", source: "carbine" });
+    s.lastHit = { ...s.lastHit, attackerId: s.id, source: "he" };
+    expect(killedBy(s, () => null)).toEqual({ name: "yourself", source: "he" });
+  });
+});
+
+describe("crosshair size", () => {
+  test("zero spread sits at the minimum gap; a wide cone at range is clamped", () => {
+    expect(spreadPixels(0, 10, VIEW, 720, 1.2)).toBe(CROSSHAIR_MIN_GAP);
+    expect(spreadPixels(0.5, 40, VIEW, 720, 1.2)).toBe(CROSSHAIR_MAX_GAP);
+  });
+
+  test("grows with the cone and the distance, shrinks as the view widens", () => {
+    const a = spreadPixels(0.03, 8, VIEW, 720, 1.2);
+    expect(spreadPixels(0.06, 8, VIEW, 720, 1.2)).toBeGreaterThan(a);
+    expect(spreadPixels(0.03, 12, VIEW, 720, 1.2)).toBeGreaterThan(a);
+    expect(spreadPixels(0.03, 8, { ...VIEW, viewHeight: 22 }, 720, 1.2)).toBeLessThan(a);
+    // tan(0.03) × 8 m ≈ 0.24 m, ×1.06 perspective at chest height, × 48 px per tile.
+    expect(a).toBeCloseTo(Math.tan(0.03) * 8 * (20.4 / 19.2) * 48, 3);
+  });
+});
+
+describe("time of day labels", () => {
+  test("clock text rounds to five minutes and wraps", () => {
+    expect(clockText(18)).toBe("18:00");
+    expect(clockText(6.5)).toBe("06:30");
+    expect(clockText(23.999)).toBe("00:00");
+    expect(clockText(-1)).toBe("23:00");
+  });
+
+  test("the sandbox presets name themselves", () => {
+    expect(dayPart(12)).toBe("Noon");
+    expect(dayPart(18)).toBe("Golden hour");
+    expect(dayPart(0)).toBe("Night");
+    expect(dayPart(6)).toBe("Dawn");
+    expect(dayPart(20)).toBe("Dusk");
+  });
+});

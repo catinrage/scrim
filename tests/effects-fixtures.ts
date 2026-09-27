@@ -7,6 +7,7 @@ import { Camera } from "../src/client/camera";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { Interpolator } from "../src/client/interpolate";
 import { Particles } from "../src/client/particles";
+import { clearPoses } from "../src/client/rig/anchors";
 import { createPost } from "../src/client/post";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../src/client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../src/client/system";
@@ -72,6 +73,8 @@ export interface HarnessOptions {
 }
 
 export function harness(opts: HarnessOptions = {}): Harness {
+  // The rig's live poses are module state: other suites' soldiers must not hold our guns.
+  clearPoses();
   const sim = new Sim(parseMap(opts.map ?? TEST_YARD), { seed: 7, rules: { botsAi: false } });
   let localId = -1;
   if (opts.players !== false) {

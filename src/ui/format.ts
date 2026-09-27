@@ -1,0 +1,210 @@
+/**
+ * The HUD's view model (pure, tested): what the bottom corners, the hints and
+ * the respawn prompt show for the local soldier, computed from sim state
+ * alone. The DOM views only print it.
+ */
+import { heldItem } from "../sim/loadout";
+import { MAG_STAGES, stageDuration } from "../sim/reload";
+import { MIN_DEAD_TIME } from "../sim/respawn";
+import { activeWeapon } from "../sim/soldiers";
+import type { SimRules, Soldier } from "../sim/state";
+import { GRENADE_KINDS, MAX_ARMOUR, MAX_HP, type DamageSource, type GrenadeKind, type Slot, type Team, type WeaponId } from "../sim/types";
+import { WEAPONS } from "../sim/weapons-data";
+
+/** Team names and colours (the soldiers' crimson raiders and cobalt task force). */
+export const TEAM_NAME: Readonly<Record<Team, string>> = { 0: "Raiders", 1: "Task Force" };
+export const TEAM_CSS: Readonly<Record<Team, string>> = { 0: "#ff7556", 1: "#7eaaff" };
+
+/** Short labels of the grenade kinds (HUD chips). */
+export const GRENADE_SHORT: Readonly<Record<GrenadeKind, string>> = { he: "HE", flash: "Flash", smoke: "Smoke" };
+
+/** A magazine at or below this share of its size is "low". */
+export const LOW_AMMO = 0.25;
+
+export type AmmoState = "ok" | "low" | "empty" | "dry" | "none";
+
+export interface GrenadeChip {
+  kind: GrenadeKind;
+  label: string;
+  /** Carried (Infinity with infinite ammo). */
+  count: number;
+  selected: boolean;
+}
+
+export interface HudModel {
+  alive: boolean;
+  hp: number;
+  armour: number;
+  /** 0..1 bar fills. */
+  hpFill: number;
+  armourFill: number;
+  weapon: WeaponId;
+  weaponName: string;
+  slot: Slot;
+  /** A gun with a magazine (false: knife, grenade). */
+  hasAmmo: boolean;
+  mag: number;
+  magSize: number;
+  /** Spare rounds; Infinity with infinite ammo. */
+  reserve: number;
+  ammo: AmmoState;
+  /** Reload progress 0..1, or -1 when not reloading. */
+  reload: number;
+  grenades: GrenadeChip[];
+  /** Sniper scope level (the crosshair hides while scoped). */
+  scoped: boolean;
+  /** Owned slots (the slot strip). */
+  owned: [boolean, boolean, boolean, boolean];
+}
+
+/** Progress 0..1 of the reload in progress (-1 when idle). */
+export function reloadProgress(s: Soldier): number {
+  if (s.reloadStage === "idle") return -1;
+  const def = WEAPONS[activeWeapon(s)];
+  if (def.reloadKind === "shell") {
+    const item = heldItem(s);
+    return item ? Math.min(1, item.mag / def.magazine) : 0;
+  }
+  const total = def.reloadTime;
+  if (total <= 0) return 0;
+  let before = 0;
+  for (const [stage, share] of MAG_STAGES) {
+    if (stage === s.reloadStage) break;
+    before += share * total;
+  }
+  const inStage = stageDuration(def, s.reloadStage) - s.reloadTimer;
+  return Math.max(0, Math.min(1, (before + inStage) / total));
+}
+
+export function ammoState(mag: number, magSize: number, reserve: number, hasAmmo: boolean): AmmoState {
+  if (!hasAmmo) return "none";
+  if (mag <= 0) return reserve > 0 ? "empty" : "dry";
+  return mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
+}
+
+export function hudModel(s: Soldier, rules: SimRules): HudModel {
+  const weapon = activeWeapon(s);
+  const def = WEAPONS[weapon];
+  const item = heldItem(s);
+  const hasAmmo = !!item && def.reloadKind !== "none";
+  const mag = hasAmmo ? item.mag : 0;
+  const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
+  return {
+    alive: s.alive,
+    hp: Math.max(0, Math.round(s.hp)),
+    armour: Math.max(0, Math.round(s.armour)),
+    hpFill: clamp01(s.hp / MAX_HP),
+    armourFill: clamp01(s.armour / MAX_ARMOUR),
+    weapon,
+    weaponName: def.name,
+    slot: s.activeSlot,
+    hasAmmo,
+    mag,
+    magSize: def.magazine,
+    reserve,
+    ammo: ammoState(mag, def.magazine, reserve, hasAmmo),
+    reload: reloadProgress(s),
+    grenades: GRENADE_KINDS.map((kind) => ({
+      kind,
+      label: GRENADE_SHORT[kind],
+      count: rules.infiniteAmmo ? Infinity : s.grenades[kind],
+      selected: s.activeSlot === 3 && s.grenadeKind === kind,
+    })),
+    scoped: s.scope > 0,
+    owned: [!!s.slots[0], !!s.slots[1], !!s.slots[2], rules.infiniteAmmo || GRENADE_KINDS.some((k) => s.grenades[k] > 0)],
+  };
+}
+
+/** "∞" for infinite counts, else the number. */
+export const countText = (n: number): string => (Number.isFinite(n) ? String(n) : "∞");
+
+/** The hint under the crosshair area for the ammo and hand state ("" = none). [Key] tokens become keycaps. */
+export function ammoHint(m: HudModel): string {
+  if (!m.alive) return "";
+  if (m.reload >= 0) return "Reloading";
+  if (m.slot === 3) return "Hold [LMB] to throw · [RMB] to lob · [4] next kind";
+  switch (m.ammo) {
+    case "dry":
+      return "Out of ammo — [Q] switch weapon";
+    case "empty":
+      return "[R] Reload";
+    case "low":
+      return "Low ammo — [R] reload";
+    default:
+      return "";
+  }
+}
+
+// ------------------------------------------------------------------ respawn
+
+export interface RespawnModel {
+  /** Seconds until the automatic respawn (one decimal). */
+  seconds: number;
+  /** Space works now (after MIN_DEAD_TIME dead). */
+  canSkip: boolean;
+  /** 0..1 of the wait done (the prompt's ring). */
+  progress: number;
+}
+
+export function respawnModel(s: Soldier, rules: SimRules): RespawnModel {
+  const delay = s.isBot ? rules.botRespawnDelay : rules.respawnDelay;
+  const left = Math.max(0, s.respawnTimer);
+  return {
+    seconds: Math.ceil(left * 10) / 10,
+    canSkip: delay - left >= MIN_DEAD_TIME,
+    progress: delay > 0 ? clamp01(1 - left / delay) : 1,
+  };
+}
+
+/** Who and what killed the local soldier, for the respawn prompt. */
+export function killedBy(victim: Soldier, name: (id: number) => string | null): { name: string; source: DamageSource } | null {
+  const hit = victim.lastHit;
+  if (!hit) return null;
+  if (hit.attackerId === victim.id) return { name: "yourself", source: hit.source };
+  return { name: name(hit.attackerId) ?? "someone", source: hit.source };
+}
+
+// -------------------------------------------------------------- crosshair
+
+/** Smallest gap between the crosshair's ticks and its centre (CSS px). */
+export const CROSSHAIR_MIN_GAP = 4;
+/** Largest (a running Scattergun would otherwise fill the screen). */
+export const CROSSHAIR_MAX_GAP = 140;
+
+/**
+ * Screen radius (CSS px) of a spread cone of half-angle `cone` at `dist`
+ * metres, drawn at chest height: the cone's width there, scaled by the
+ * perspective at `z` and the view (tiles tall over `screenH` pixels).
+ */
+export function spreadPixels(cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
+  const world = Math.tan(Math.max(0, Math.min(1.2, cone))) * Math.max(0.5, dist);
+  const k = view.height / Math.max(0.1, view.height - z);
+  const px = (world * k * screenH) / Math.max(1e-3, view.viewHeight);
+  return Math.max(CROSSHAIR_MIN_GAP, Math.min(CROSSHAIR_MAX_GAP, px));
+}
+
+// ---------------------------------------------------------- time of day
+
+/** "18:00" for 18 hours; minutes rounded to 5. */
+export function clockText(hours: number): string {
+  const h = ((hours % 24) + 24) % 24;
+  let hh = Math.floor(h);
+  let mm = Math.round(((h - hh) * 60) / 5) * 5;
+  if (mm === 60) {
+    mm = 0;
+    hh = (hh + 1) % 24;
+  }
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+/** The mood of an hour, as the sandbox panel names it. */
+export function dayPart(hours: number): string {
+  const h = ((hours % 24) + 24) % 24;
+  if (h < 5 || h >= 20.5) return "Night";
+  if (h < 7) return "Dawn";
+  if (h < 16) return h >= 10.5 && h <= 13.5 ? "Noon" : "Day";
+  if (h < 19.25) return "Golden hour";
+  return "Dusk";
+}
+
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
