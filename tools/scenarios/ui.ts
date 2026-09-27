@@ -47,8 +47,14 @@ export const UI_SCENARIOS: Scenarios = {
     await shot(page, snap, "settings");
     await press(page, "Escape");
     check((await layer(page)) === "pause", "Esc goes back from Settings to the menu");
+    const shots = await get<number>(page, "__echo.game.sim.state.soldiers.find((s) => s.id === __echo.game.localId).shotCount");
+    await page.click('[data-ui="pause"] [data-action="resume"]');
+    await step(page, 0.3);
+    check((await layer(page)) === "none" && !(await get<boolean>(page, "__echo.game.paused")), "Resume (a click) closes the menu");
+    check((await get<number>(page, "__echo.game.sim.state.soldiers.find((s) => s.id === __echo.game.localId).shotCount")) === shots, "the click on Resume does not fire the gun");
     await press(page, "Escape");
-    check((await layer(page)) === "none" && !(await get<boolean>(page, "__echo.game.paused")), "Esc again resumes");
+    await press(page, "Escape");
+    check((await layer(page)) === "none" && !(await get<boolean>(page, "__echo.game.paused")), "Esc opens and Esc again resumes");
     await step(page, 0.3, { moveX: 1 });
     check((await get<number>(page, "__echo.game.sim.state.tick")) > t0, "the sim runs again");
   },
@@ -125,6 +131,10 @@ export const UI_SCENARIOS: Scenarios = {
     check(!(await get<boolean>(page, "__echo.game.paused")), "the world keeps running");
     const g = (expr: string) => get<unknown>(page, `(() => { const g = __echo.game; return ${expr}; })()`);
 
+    const shots = await get<number>(page, "__echo.game.sim.soldier(__echo.game.localId).shotCount");
+    await page.mouse.click(400, 360);
+    await step(page, 0.2);
+    check((await get<number>(page, "__echo.game.sim.soldier(__echo.game.localId).shotCount")) === shots, "a click on the game while the panel is open does not fire");
     await control(page, "sandbox", "time-of-day-night");
     check((await g("g.settings.timeOfDay")) === 0, "Night sets the hour to 0");
     await step(page, 0.3);
@@ -228,12 +238,17 @@ export const UI_SCENARIOS: Scenarios = {
     const emit = (type: string, extra: string) => run(page, `__echo.game.sim.events.emit(${JSON.stringify(type)}, { x: ${spot.x}, y: ${spot.y}, ${extra} })`);
     const before = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
     await emit("shot", `soldierId: 999, weapon: "carbine", z: 1.2, angle: 0, burst: 0, mag: 29`);
-    await emit("explode", `grenadeId: 998, ownerId: 999, z: 0.1, radius: 4.5`);
-    await step(page, 0.15);
-    const after = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
-    check(after.pings === before.pings + 2 && after.rings > before.rings, `two pings, ${after.rings - before.rings} rings in the world`);
+    await step(page, 0.12);
+    await run(page, `__echo.game.sim.events.emit("step", { soldierId: 998, x: ${spot.x + 2.5}, y: ${spot.y + 0.5}, foot: 0, surface: "sand", speed: 4.6, loud: true })`);
+    await step(page, 0.2);
+    const mid = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    check(mid.pings === before.pings + 2 && mid.rings > before.rings, `a shot and a running step out of sight: 2 pings, ${mid.rings - before.rings} rings in the world`);
     await shot(page, snap, "rings");
     await clip(page, "radar", 0, 0, 240, 240);
+    await emit("explode", `grenadeId: 998, ownerId: 999, z: 0.1, radius: 4.5`);
+    await step(page, 0.1);
+    const after = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    check(after.pings === mid.pings + 1, "an unseen blast pings too");
     const n = after.pings;
     await run(page, `__echo.game.sim.events.emit("shot", { soldierId: 999, weapon: "carbine", x: 6.5, y: 17.5, z: 1.2, angle: 0, burst: 0, mag: 29 })`);
     check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "a shot in plain sight makes no ping");

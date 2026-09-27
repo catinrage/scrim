@@ -12,8 +12,10 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(40rem 15rem at 0% 100%, rgba(16, 10, 3, 0.74), rgba(16, 10, 3, 0.3) 45%, rgba(16, 10, 3, 0) 75%),
-    radial-gradient(40rem 15rem at 100% 100%, rgba(16, 10, 3, 0.74), rgba(16, 10, 3, 0.3) 45%, rgba(16, 10, 3, 0) 75%);
+    radial-gradient(22rem 11rem at 0% 100%, rgba(14, 8, 3, 0.5), rgba(14, 8, 3, 0) 80%),
+    radial-gradient(22rem 13rem at 100% 100%, rgba(14, 8, 3, 0.55), rgba(14, 8, 3, 0) 80%),
+    radial-gradient(40rem 15rem at 0% 100%, rgba(16, 10, 3, 0.62), rgba(16, 10, 3, 0.26) 45%, rgba(16, 10, 3, 0) 75%),
+    radial-gradient(40rem 17rem at 100% 100%, rgba(16, 10, 3, 0.62), rgba(16, 10, 3, 0.26) 45%, rgba(16, 10, 3, 0) 75%);
   pointer-events: none;
 }
 
@@ -25,9 +27,13 @@
   transition: opacity var(--dur) ease;
 }
 
-.hud.is-dead .hud-vitals,
-.hud.is-dead .hud-arms {
-  opacity: 0.28;
+.hud.is-dead .hud-vitals {
+  opacity: 0.3;
+}
+
+.hud.is-dead .hud-arms,
+.hud.is-dead .hud-hint {
+  opacity: 0;
 }
 
 /* Health ✚ and armour ◈ */
@@ -241,14 +247,16 @@
 
 .weapon-name {
   font-family: var(--font-display);
-  font-size: 0.92rem;
-  letter-spacing: 0.32em;
-  margin-right: -0.32em;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
   text-transform: uppercase;
-  color: var(--amber);
+  color: var(--amber-hot);
   text-shadow:
-    0 0 14px var(--amber-glow),
-    var(--legible);
+    0 1px 2px rgba(12, 7, 2, 0.9),
+    0 0 12px rgba(12, 7, 2, 0.75),
+    0 0 22px rgba(255, 179, 92, 0.3);
 }
 
 .bar--reload {
@@ -331,7 +339,7 @@
 .hud-hint {
   position: absolute;
   left: 50%;
-  bottom: clamp(4.6rem, 12vh, 7rem);
+  bottom: max(8.4rem, 15vh);
   margin: 0;
   transform: translate(-50%, 0.5rem);
   text-align: center;
@@ -368,8 +376,10 @@
   font-size: 0.68rem;
   letter-spacing: 0.12em;
   color: var(--text-soft);
-  text-shadow: var(--legible);
-  opacity: 0.8;
+  text-shadow:
+    0 1px 2px rgba(12, 7, 2, 0.95),
+    0 0 10px rgba(12, 7, 2, 0.8);
+  opacity: 0.85;
   transition: opacity 2.4s ease;
 }
 
@@ -400,8 +410,22 @@
   animation: rise 0.9s 0.25s var(--ease-out) both;
 }
 
+/* A pool of shade behind the prompt: the screen drains to grey while dead, and grey sand is bright. */
+.respawn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34rem;
+  height: 22rem;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.72), rgba(14, 8, 3, 0.45) 55%, rgba(14, 8, 3, 0));
+  z-index: -1;
+}
+
 .respawn-eyebrow {
   margin-bottom: 0.7rem;
+  font-size: 0.86rem;
   color: #ff8a7a;
   text-shadow: 0 0 14px var(--blood-glow);
 }
@@ -510,8 +534,9 @@
   border-radius: 1px;
   background: var(--tick);
   box-shadow:
-    0 0 0 1px rgba(20, 10, 2, 0.55),
-    0 0 6px rgba(255, 179, 92, 0.45);
+    0 0 0 1px rgba(20, 10, 2, 0.72),
+    0 0 4px rgba(20, 10, 2, 0.45),
+    0 0 8px rgba(255, 179, 92, 0.35);
   transition:
     background 60ms linear,
     box-shadow 60ms linear;
@@ -569,32 +594,32 @@
 
 .hm-tick {
   width: 2px;
-  height: 8px;
-  margin: -4px 0 0 -1px;
+  height: 9px;
+  margin: -4.5px 0 0 -1px;
   border-radius: 1px;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(20, 10, 2, 0.5);
 }
 
 .hm-tick--ne {
-  transform: rotate(45deg) translateY(-13px);
+  transform: rotate(45deg) translateY(-17px);
 }
 
 .hm-tick--se {
-  transform: rotate(135deg) translateY(-13px);
+  transform: rotate(135deg) translateY(-17px);
 }
 
 .hm-tick--sw {
-  transform: rotate(225deg) translateY(-13px);
+  transform: rotate(225deg) translateY(-17px);
 }
 
 .hm-tick--nw {
-  transform: rotate(315deg) translateY(-13px);
+  transform: rotate(315deg) translateY(-17px);
 }
 
 .hitmarker.is-kill .hm-tick {
-  height: 10px;
-  margin-top: -5px;
+  height: 11px;
+  margin-top: -5.5px;
   background: var(--blood);
   box-shadow:
     0 0 0 1px rgba(40, 0, 6, 0.6),
@@ -602,9 +627,9 @@
 }
 
 .hm-ring {
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
   border-radius: 50%;
   border: 1px solid var(--blood);
   opacity: 0;
@@ -743,7 +768,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  translate: -50% -50%;
+  translate: 0 -50%;
   font-size: 0.95rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;

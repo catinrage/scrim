@@ -121,8 +121,9 @@ export class Radar {
 
   private drawSight(g: CanvasRenderingContext2D, f: RadarFrame, scale: number): void {
     const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, RADAR_RANGE);
-    grad.addColorStop(0, "rgba(255, 196, 120, 0.34)");
-    grad.addColorStop(1, "rgba(255, 179, 92, 0.1)");
+    grad.addColorStop(0, "rgba(255, 190, 110, 0.42)");
+    grad.addColorStop(0.6, "rgba(255, 170, 80, 0.2)");
+    grad.addColorStop(1, "rgba(255, 160, 70, 0.08)");
     g.beginPath();
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
@@ -136,7 +137,7 @@ export class Radar {
     g.fillStyle = grad;
     g.fill();
     g.lineWidth = 1 / scale;
-    g.strokeStyle = "rgba(255, 190, 110, 0.55)";
+    g.strokeStyle = "rgba(255, 196, 120, 0.35)";
     g.stroke();
   }
 
@@ -205,7 +206,10 @@ export class Radar {
   }
 }
 
-/** The walls, once: low solids faint, walls and tall blocks stronger, covered floors a shade. */
+/**
+ * The walls, once, as a plan drawing: solids a quiet fill, their edges on
+ * open ground a bright line (low solids fainter), covered floors a shade.
+ */
 function drawMapLayer(map: GameMap): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
@@ -213,17 +217,28 @@ function drawMapLayer(map: GameMap): HTMLCanvasElement | null {
   c.height = map.h * MAP_PX;
   const g = c.getContext("2d");
   if (!g) return null;
+  const open = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && map.heightAt(tx, ty) <= 0;
   for (let ty = 0; ty < map.h; ty++) {
     for (let tx = 0; tx < map.w; tx++) {
       const h = map.heightAt(tx, ty);
-      let fill = "";
-      if (h <= 0) fill = map.isCovered(tx, ty) ? "rgba(255, 214, 160, 0.07)" : "";
-      else if (h < 1.5) fill = "rgba(255, 214, 160, 0.3)";
-      else if (h < 2.6) fill = "rgba(255, 214, 160, 0.5)";
-      else fill = "rgba(236, 206, 160, 0.62)";
-      if (!fill) continue;
-      g.fillStyle = fill;
-      g.fillRect(tx * MAP_PX, ty * MAP_PX, MAP_PX, MAP_PX);
+      const x = tx * MAP_PX;
+      const y = ty * MAP_PX;
+      if (h <= 0) {
+        if (map.isCovered(tx, ty)) {
+          g.fillStyle = "rgba(255, 214, 160, 0.06)";
+          g.fillRect(x, y, MAP_PX, MAP_PX);
+        }
+        continue;
+      }
+      const low = h < 1.5;
+      g.fillStyle = low ? "rgba(255, 214, 160, 0.1)" : "rgba(255, 214, 160, 0.17)";
+      g.fillRect(x, y, MAP_PX, MAP_PX);
+      g.fillStyle = low ? "rgba(255, 214, 160, 0.4)" : "rgba(255, 222, 176, 0.78)";
+      const e = low ? 1 : 1.5;
+      if (open(tx, ty - 1)) g.fillRect(x, y, MAP_PX, e);
+      if (open(tx, ty + 1)) g.fillRect(x, y + MAP_PX - e, MAP_PX, e);
+      if (open(tx - 1, ty)) g.fillRect(x, y, e, MAP_PX);
+      if (open(tx + 1, ty)) g.fillRect(x + MAP_PX - e, y, e, MAP_PX);
     }
   }
   return c;

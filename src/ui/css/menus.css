@@ -509,8 +509,14 @@ input[type="checkbox"]:focus-visible {
   border-top: 1px solid var(--line-soft);
 }
 
-#ui.has-panel .killfeed {
+#ui.has-panel .killfeed,
+#ui.has-panel .hud-arms {
   right: calc(min(22rem, 92vw) + var(--gutter));
+}
+
+/* The corner shade follows the ammo block to the panel's edge. */
+#ui.has-panel .hud::before {
+  right: min(22rem, 92vw);
 }
 
 @keyframes slide-in {
@@ -529,7 +535,7 @@ input[type="checkbox"]:focus-visible {
   width: min(52rem, 94vw);
   transform: translate(-50%, -50%);
   padding: 1.8rem 2.2rem 1.4rem;
-  background: radial-gradient(120% 120% at 50% 0%, rgba(26, 16, 7, 0.9), rgba(12, 8, 4, 0.94));
+  background: radial-gradient(120% 120% at 50% 0%, rgba(26, 16, 7, 0.93), rgba(12, 8, 4, 0.96));
   border: 1px solid var(--line);
   box-shadow:
     0 30px 80px rgba(0, 0, 0, 0.45),
@@ -619,8 +625,11 @@ input[type="checkbox"]:focus-visible {
   text-align: left;
 }
 
+.score-row.is-local {
+  background: linear-gradient(90deg, rgba(255, 179, 92, 0.18), rgba(255, 179, 92, 0.03));
+}
+
 .score-row.is-local td {
-  background: linear-gradient(90deg, rgba(255, 179, 92, 0.16), rgba(255, 179, 92, 0.02));
   color: #fff4e2;
 }
 
