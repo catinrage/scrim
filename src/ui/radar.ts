@@ -68,11 +68,15 @@ export class Radar {
     this.g = this.canvas.getContext("2d");
   }
 
-  update(dt: number, f: RadarFrame): void {
+  /** Once per game update: the clock of the line-of-sight re-cast (SIGHT_EVERY). */
+  tick(dt: number): void {
+    this.sinceSight += dt;
+  }
+
+  update(f: RadarFrame): void {
     const g = this.g;
     if (!g) return;
     this.fit();
-    this.sinceSight += dt;
     if (this.sinceSight >= SIGHT_EVERY) {
       this.sinceSight = 0;
       this.castSight(f);

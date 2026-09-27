@@ -16,6 +16,7 @@ export class Crosshair {
   readonly root: HTMLElement;
   private readonly marker: HTMLElement;
   private gap = 8;
+  private target = 8;
   private flash = 0;
   private shown = false;
   private lastX = -1;
@@ -42,17 +43,23 @@ export class Crosshair {
   }
 
   /**
-   * Place the crosshair at (x, y) CSS px with the spread gap `target` px;
-   * hidden while scoped, dead, or in a menu.
+   * Once per game update (the step's real time): ease the gap toward the
+   * spread's `target` px and run the hit flash down. Kept out of place() so
+   * the harness's stepped frames move it too.
    */
-  update(dt: number, x: number, y: number, target: number, visible: boolean): void {
+  tick(dt: number, target: number): void {
+    this.target = target;
+    this.gap += (target - this.gap) * Math.min(1, dt * GAP_RATE);
+    if (!Number.isFinite(this.gap)) this.gap = target;
+    this.flash = Math.max(0, this.flash - dt);
+  }
+
+  /** Place the crosshair at (x, y) CSS px; hidden while scoped, dead, or in a menu. */
+  place(x: number, y: number, visible: boolean): void {
     if (visible !== this.shown) {
       this.shown = visible;
       this.root.classList.toggle("is-hidden", !visible);
     }
-    this.gap += (target - this.gap) * Math.min(1, dt * GAP_RATE);
-    if (!Number.isFinite(this.gap)) this.gap = target;
-    this.flash = Math.max(0, this.flash - dt);
     this.root.classList.toggle("is-flash", this.flash > 0);
     const gx = Math.round(this.gap * 2) / 2;
     if (x !== this.lastX || y !== this.lastY) {
@@ -66,8 +73,12 @@ export class Crosshair {
     }
   }
 
-  /** The drawn gap (px), for scenarios. */
+  /** The drawn gap and the spread's gap it eases toward (px), for scenarios. */
   get currentGap(): number {
     return this.gap;
+  }
+
+  get targetGap(): number {
+    return this.target;
   }
 }

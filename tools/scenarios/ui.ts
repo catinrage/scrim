@@ -25,6 +25,28 @@ export const UI_SCENARIOS: Scenarios = {
     check(writes.length === 0, `a still world writes nothing to the DOM (${writes.length ? writes.slice(0, 6).join(", ") : "no mutations in 15 frames"})`);
     await shot(page, snap, "spawn");
 
+    // The crosshair sits on the cursor and its gap follows the spread cone: still, running, then firing.
+    await run(page, "__echo.setAim(null)");
+    await page.mouse.move(900, 300);
+    await step(page, 0.3);
+    await step(page, 1.2);
+    const at = await get<{ x: number; y: number }>(page, `(() => { const b = document.querySelector(".ch-dot").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+    check(Math.abs(at.x - 900) < 0.6 && Math.abs(at.y - 300) < 0.6, `the crosshair is centred on the cursor (${at.x}, ${at.y})`);
+    const still = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    const aimed = await get<{ x: number; y: number }>(page, `(() => { const g = __echo.game; const p = g.camera.worldToScreen(g.aim.x, g.aim.y, g.aspect(), 1.2); return { x: p.x * innerWidth, y: p.y * innerHeight }; })()`);
+    check(Math.hypot(aimed.x - 900, aimed.y - 300) < 2, `the aim point is under the cursor (${aimed.x.toFixed(1)}, ${aimed.y.toFixed(1)})`);
+    await step(page, 0.5, { moveX: -1 });
+    const running = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    check(running > still + 2, `running opens the crosshair (${still.toFixed(1)} → ${running.toFixed(1)} px)`);
+    await step(page, 1.2);
+    await step(page, 0.4, { buttons: 1 });
+    const firing = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    check(firing > still + 2, `a burst opens it (${still.toFixed(1)} → ${firing.toFixed(1)} px)`);
+    await step(page, 1.5);
+    const settled = await get<{ gap: number; target: number }>(page, "({ gap: __echo.ext.ui.crosshairGap(), target: __echo.ext.ui.crosshairTarget() })");
+    check(Math.abs(settled.gap - still) < 1 && Math.abs(settled.gap - settled.target) < 0.5, `and it closes again as the spread recovers (${settled.gap.toFixed(1)} px)`);
+    await faceViper(page);
+
     // Ammo hints: counted ammo, a nearly empty magazine, then a reload.
     await run(page, `(() => { const g = __echo.game; g.settings.infiniteAmmo = false; g.applySettings(); g.sim.soldier(g.localId).slots[0].mag = 3; })()`);
     await step(page, 1 / 30);

@@ -46,6 +46,8 @@ export class GameUi {
   readonly panel: SandboxPanel;
   layer: Layer = "none";
   private played = 0;
+  /** The view's CSS height at the last draw (the crosshair's spread is sized against it). */
+  private viewH = 720;
   private readonly store = browserStore();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
@@ -129,6 +131,14 @@ export class GameUi {
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const marker = this.events.takeMarker();
     if (marker) this.crosshair.hit(marker, ctx.settings.hitFlash);
+    // Timers run here, on the step's real time (the harness's stepped frames draw only once).
+    this.radar.tick(frame.realDt);
+    this.debug.record(frame.realDt);
+    const me = ctx.sim.soldier(ctx.localId);
+    if (me) {
+      const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
+      this.crosshair.tick(frame.realDt, spreadPixels(spreadCone(me), dist, ctx.camera.view(), this.viewH, AIM_HEIGHT));
+    }
   }
 
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
@@ -136,6 +146,7 @@ export class GameUi {
     // Measure the view before this frame's writes: a size read after them forces a style recalc.
     const w = ctx.input.viewWidth;
     const h = ctx.input.viewHeight;
+    this.viewH = h;
     const proj = this.projector(ctx, w, h);
     if (me) {
       const model = hudModel(me, ctx.sim.rules);
@@ -145,13 +156,11 @@ export class GameUi {
         killer: me.alive ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       const at = this.crosshairAt(ctx, frame, proj);
-      const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
-      const gap = spreadPixels(spreadCone(me), dist, ctx.camera.view(), h, AIM_HEIGHT);
       const visible = me.alive && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
-      this.crosshair.update(frame.realDt, at?.x ?? 0, at?.y ?? 0, gap, visible);
+      this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me);
     } else {
-      this.crosshair.update(frame.realDt, 0, 0, 8, false);
+      this.crosshair.place(0, 0, false);
     }
     this.feed.render(this.events.feed);
     this.scoreboard.render(ctx.sim.state.soldiers, ctx.localId);
@@ -208,7 +217,7 @@ export class GameUi {
   private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
     const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSee(s.x, s.y));
-    this.radar.update(frame.realDt, {
+    this.radar.update({
       x: eye.x,
       y: eye.y,
       aim: eye.angle,
@@ -228,7 +237,7 @@ export class GameUi {
     flags.occlusion = s.showOcclusion;
     flags.stats = s.showStats;
     if (!flags.hitboxes && !flags.rays && !flags.occlusion && !flags.stats) {
-      this.debug.idle(frame.realDt);
+      this.debug.idle();
       return;
     }
     const aspect = ctx.aspect();
@@ -244,7 +253,6 @@ export class GameUi {
       smokes,
       lights: out.lights.requests,
       stats: ctx.stats,
-      realDt: frame.realDt,
       project: (x, y, z) => {
         const p = ctx.camera.worldToScreen(x, y, aspect, z);
         return { x: p.x * w, y: p.y * h };

@@ -42,7 +42,9 @@ export function hudSystem(): ClientSystem {
         /** Counters and list sizes of the HUD's event memory. */
         stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings }),
         feed: () => ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local })),
+        /** The crosshair's drawn gap and the spread's gap it eases toward (px). */
         crosshairGap: () => ui?.crosshair.currentGap ?? -1,
+        crosshairTarget: () => ui?.crosshair.targetGap ?? -1,
         /** Which menu is up: none, pause, settings, panel. */
         layer: () => ui?.layer ?? "none",
         /** Open a menu as its key would (pause, panel, back). */
