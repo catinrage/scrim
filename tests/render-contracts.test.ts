@@ -33,7 +33,7 @@ describe("frame uniform block", () => {
     expect(UBO_OFFSET.uLightB - UBO_OFFSET.uLightA).toBe(MAX_LIGHTS * 4);
     expect(UBO_OFFSET.uShockB - UBO_OFFSET.uShockA).toBe(MAX_SHOCKS * 4);
     expect(UBO_OFFSET.uSmoke - UBO_OFFSET.uShockB).toBe(MAX_SHOCKS * 4);
-    expect(UBO_FLOATS - UBO_OFFSET.uSmoke).toBe(MAX_SMOKES * 4);
+    expect(UBO_OFFSET.uWorld - UBO_OFFSET.uSmoke).toBe(MAX_SMOKES * 4);
   });
 
   test("the layout keeps the M0 offsets (append-only: moving a field breaks every shader track)", () => {

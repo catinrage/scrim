@@ -1,51 +1,78 @@
 /**
- * Occlusion rows (PLAN §3 "Light"): a tiny texture, OCC_ANGLES wide and
- * OCC_ROWS tall. Row 0 is the local player's line of sight from eye height
- * (fog of war, M6); row 1 + i is light i's shadow reach. Each texel holds how
- * far (metres) light travels in that direction before a wall.
+ * Occlusion rows (PLAN §3 "Light"): a tiny RGBA16F texture, OCC_ANGLES wide
+ * and OCC_ROWS tall, rebuilt every frame by one fullscreen pass
+ * (glsl/occlusion.ts). Row 0 is the local player's line of sight from eye
+ * height (fog of war; smoke blocks it); row 1 + i is light i's shadow reach.
+ * The layout of a texel is documented in occlusion-layout.ts; LIGHTING reads
+ * the rows through occRow() / lightShadow() / visibility().
  *
- * HOOK (world+light track, M1): request an occlusion program through the
- * ProgramRegistry in the constructor, then render the rows in `update()` with
- * a fullscreen pass over this target (a DDA through uTiles per texel, one row
- * per light from FrameView.lights[i].shadowRow). Unbind this texture from its
- * unit while rendering into it. M0 clears every row to OCC_FAR, so lights are
- * unshadowed and everything is visible.
+ * Owned by the world+light track.
  */
-import { RenderTarget, type GL } from "./gl";
-import { MAX_LIGHTS } from "./frame-uniforms";
+import { Program, RenderTarget, type GL } from "./gl";
 import type { FrameView } from "./frame";
 import type { LevelTextures } from "./level-textures";
 import type { ProgramRegistry } from "./renderer";
+import { TEX_UNIT } from "./glsl/common";
+import { OCCLUSION_FS } from "./glsl/occlusion";
+import { FULLSCREEN_VS } from "./glsl/scene";
+import { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
 
-export const OCC_ANGLES = 512;
-export const OCC_ROWS = 1 + MAX_LIGHTS;
-/** "Nothing in the way" reach. */
-export const OCC_FAR = 1000;
+export { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
 
 export class OcclusionMap {
   readonly target: RenderTarget;
-  private cleared = false;
+  private program: Program | null = null;
 
   constructor(
     private readonly gl: GL,
-    _programs: ProgramRegistry,
+    programs: ProgramRegistry,
   ) {
-    this.target = new RenderTarget(gl, OCC_ANGLES, OCC_ROWS, gl.R16F, gl.RED, gl.HALF_FLOAT, false, gl.LINEAR);
+    this.target = new RenderTarget(gl, OCC_ANGLES, OCC_ROWS, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false, gl.LINEAR);
+    // Angles wrap around: interpolate across the seam at ±π instead of clamping.
+    gl.bindTexture(gl.TEXTURE_2D, this.target.texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    this.target.bind();
+    gl.clearColor(OCC_FAR, OCC_FAR, OCC_FAR, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    programs.request("occlusion", FULLSCREEN_VS, OCCLUSION_FS, (p) => (this.program = p));
   }
 
   get texture(): WebGLTexture {
     return this.target.texture;
   }
 
-  /** Refresh the rows for this frame's eye and lights. M0: a one-time clear to OCC_FAR. */
-  update(_view: FrameView, _level: LevelTextures): void {
-    if (this.cleared) return;
+  /**
+   * Rebuild every row for this frame's eye and lights. Called by the renderer
+   * after the frame block is uploaded, with the empty VAO bound and blending
+   * and depth off.
+   */
+  update(_view: FrameView, level: LevelTextures): void {
     const { gl } = this;
+    if (!this.program) return;
+    // Never sample the texture being drawn; the pass reads the tiles.
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.occlusion);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.tiles);
+    gl.bindTexture(gl.TEXTURE_2D, level.tiles);
     this.target.bind();
-    gl.clearColor(OCC_FAR, OCC_FAR, OCC_FAR, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.clearColor(0, 0, 0, 1);
-    this.cleared = true;
+    this.program.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /**
+   * Debug / shot harness: read the rows back (OCC_ANGLES × OCC_ROWS × RGBA
+   * floats, row-major from row 0). Stalls the GPU; never call per frame.
+   */
+  readRows(): Float32Array {
+    const { gl } = this;
+    const out = new Float32Array(OCC_ANGLES * OCC_ROWS * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
+    gl.readPixels(0, 0, OCC_ANGLES, OCC_ROWS, gl.RGBA, gl.FLOAT, out);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
   }
 
   dispose(): void {

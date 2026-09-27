@@ -9,9 +9,10 @@ import type { FrameView } from "./frame";
 export const MAX_LIGHTS = 16;
 export const MAX_SHOCKS = 8;
 export const MAX_SMOKES = 8;
+export const MAX_CASTERS = 16;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /** [name, array size (null: a single vec4), comment]. APPEND-ONLY. */
@@ -33,6 +34,9 @@ const LAYOUT = [
   ["uShockA", "MAX_SHOCKS", "centre xy, radius, strength"],
   ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), 0, 0"],
   ["uSmoke", "MAX_SMOKES", "centre xy, radius (m), density 0..1"],
+  ["uWorld", null, "sun-shadow caster count, 0, 0, 0"],
+  ["uCasterA", "MAX_CASTERS", "caster base xy, top height (m), body radius (m)"],
+  ["uCasterB", "MAX_CASTERS", "caster kind (0 cylinder, 1 palm), seed, crown radius (m), sway (rad)"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -105,5 +109,13 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   for (let i = 0; i < smokes; i++) {
     const s = view.smokes[i]!;
     d.set([s.x, s.y, s.radius, s.density], o.uSmoke + i * 4);
+  }
+  const casterList = sky.casters ?? [];
+  const casters = Math.min(casterList.length, MAX_CASTERS);
+  d.set([casters, 0, 0, 0], o.uWorld);
+  for (let i = 0; i < casters; i++) {
+    const c = casterList[i]!;
+    d.set([c.x, c.y, c.top, c.radius], o.uCasterA + i * 4);
+    d.set([c.kind, c.seed, c.crown, c.sway], o.uCasterB + i * 4);
   }
 }

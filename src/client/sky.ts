@@ -1,7 +1,16 @@
 /**
  * Time of day → sun, sky and environment (PLAN §3 "Light"). Owned by the
- * world+light track, which tunes these presets in M1. Hours: 12 noon,
- * 18 golden hour (the default), 0 night.
+ * world+light track. Hours: 12 noon, 18 golden hour (the default), 0 night;
+ * any hour in between is a blend of the keys below, so the sandbox slider is
+ * continuous.
+ *
+ * Tuning notes (M1): the composite runs ACES then gamma, which bleaches any
+ * colour pushed past ~1.0 linear. So sunlit sand is kept around 0.5–0.7
+ * linear: golden hour stays a saturated orange, noon stays sand-coloured
+ * rather than white, and shadows (lit only by the sky) read violet at golden
+ * hour and cool grey at noon. Night is a dim cold moon; lamps carry it.
+ * The ground term is the sunlit sand bouncing light back up: it is what makes
+ * a wall face in shadow glow warm (floors facing the sky do not see it).
  */
 import type { RGB } from "../core/math";
 import { lerp } from "../core/math";
@@ -9,57 +18,84 @@ import type { SkyView } from "../render/frame";
 
 interface SkyKey {
   hour: number;
-  /** Sun elevation and azimuth (radians; azimuth is the world angle the light comes FROM). */
+  /** Sun elevation and azimuth (radians; azimuth is the world angle the light comes FROM, y down). */
   elevation: number;
   azimuth: number;
+  /** Sun (or moon) radiance, HDR. */
   sun: RGB;
+  /** Hemisphere ambient: from the sky above, and bounced off the ground below. */
   sky: RGB;
   ground: RGB;
+  /** Fraction of sky light still reaching covered floors. */
   covered: number;
+  /** Penumbra: tangent of the sun's apparent half-angle, widened for looks. */
+  softness: number;
+  /** Heat shimmer 0..1. */
   heat: number;
+  /** Eye adaptation: the exposure the eye settles on out in the open. */
+  exposure: number;
 }
 
 const DEG = Math.PI / 180;
-/** Light from the upper-left of the screen (north-west), so shadows fall toward the lower right. */
+/** Evening light from the upper left of the screen (north-west), so shadows fall toward the lower right. */
 const AZ = -135 * DEG;
 
-const NIGHT: Omit<SkyKey, "hour"> = {
-  elevation: 48 * DEG,
-  azimuth: AZ + 30 * DEG,
-  sun: [0.1, 0.14, 0.26],
-  sky: [0.03, 0.045, 0.09],
-  ground: [0.012, 0.012, 0.018],
-  covered: 0.5,
+type Key = Omit<SkyKey, "hour">;
+
+const NIGHT: Key = {
+  elevation: 50 * DEG,
+  azimuth: -70 * DEG,
+  sun: [0.042, 0.064, 0.13],
+  sky: [0.018, 0.026, 0.055],
+  ground: [0.006, 0.007, 0.011],
+  covered: 0.6,
+  softness: 0.05,
   heat: 0,
+  exposure: 1.35,
 };
-const GOLDEN: Omit<SkyKey, "hour"> = {
+const GOLDEN: Key = {
   elevation: 22 * DEG,
   azimuth: AZ,
-  sun: [1.7, 1.08, 0.58],
-  sky: [0.16, 0.16, 0.27],
-  ground: [0.17, 0.11, 0.06],
-  covered: 0.45,
+  sun: [2.1, 1.0, 0.22],
+  sky: [0.15, 0.125, 0.235],
+  ground: [0.26, 0.14, 0.05],
+  covered: 0.42,
+  softness: 0.035,
   heat: 0,
+  exposure: 1.0,
 };
-const NOON: Omit<SkyKey, "hour"> = {
+const DUSK: Key = {
+  ...GOLDEN,
+  elevation: 9 * DEG,
+  sun: [0.55, 0.16, 0.07],
+  sky: [0.06, 0.045, 0.13],
+  ground: [0.06, 0.03, 0.015],
+  softness: 0.045,
+  exposure: 1.2,
+};
+const NOON: Key = {
   elevation: 72 * DEG,
   azimuth: AZ + 10 * DEG,
-  sun: [0.92, 0.87, 0.78],
-  sky: [0.15, 0.18, 0.25],
-  ground: [0.15, 0.12, 0.08],
-  covered: 0.4,
-  heat: 0.35,
+  sun: [0.74, 0.63, 0.42],
+  sky: [0.12, 0.135, 0.18],
+  ground: [0.2, 0.155, 0.095],
+  covered: 0.38,
+  softness: 0.022,
+  heat: 1,
+  exposure: 0.88,
 };
 
 const KEYS: readonly SkyKey[] = [
   { hour: 0, ...NIGHT },
-  { hour: 5, ...NIGHT },
+  { hour: 4.8, ...NIGHT },
+  { hour: 5.8, ...DUSK, azimuth: AZ + 180 * DEG },
   { hour: 7, ...GOLDEN, azimuth: AZ + 180 * DEG },
-  { hour: 9.5, ...NOON, elevation: 50 * DEG, azimuth: AZ + 90 * DEG, heat: 0.1 },
+  { hour: 9.5, ...NOON, elevation: 50 * DEG, azimuth: AZ + 110 * DEG, heat: 0.3 },
   { hour: 12, ...NOON },
-  { hour: 15.5, ...NOON, elevation: 45 * DEG, heat: 0.15 },
+  { hour: 15.5, ...NOON, elevation: 45 * DEG, azimuth: AZ + 20 * DEG, heat: 0.5 },
   { hour: 18, ...GOLDEN },
-  { hour: 20, ...NIGHT },
+  { hour: 19.2, ...DUSK },
+  { hour: 20.2, ...NIGHT },
   { hour: 24, ...NIGHT },
 ];
 
@@ -68,25 +104,34 @@ export type TimePreset = keyof typeof TIME_PRESETS;
 
 const mix3 = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-/** Sky for an hour of the day (wraps at 24). */
-export function skyAt(hours: number, out?: SkyView): SkyView {
-  const h = ((hours % 24) + 24) % 24;
+/** Wrap hours into [0, 24). */
+export const wrapHours = (h: number): number => ((h % 24) + 24) % 24;
+
+function keysAt(hours: number): { a: SkyKey; b: SkyKey; t: number; h: number } {
+  const h = wrapHours(hours);
   let i = 0;
   while (i < KEYS.length - 2 && KEYS[i + 1]!.hour <= h) i++;
   const a = KEYS[i]!;
   const b = KEYS[i + 1]!;
   const t = b.hour > a.hour ? (h - a.hour) / (b.hour - a.hour) : 0;
+  // Ease between keys so the light never changes speed abruptly at a key.
+  return { a, b, t: t * t * (3 - 2 * t), h };
+}
+
+/** Sky for an hour of the day (wraps at 24). Writes into `out` when given. */
+export function skyAt(hours: number, out?: SkyView): SkyView {
+  const { a, b, t, h } = keysAt(hours);
   const el = lerp(a.elevation, b.elevation, t);
   const az = a.azimuth + (((b.azimuth - a.azimuth + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * t;
   const c = Math.cos(el);
   const sky: SkyView = out ?? {
     sunDir: [0, 0, 1],
     sunColor: [1, 1, 1],
-    sunSoftness: 1,
+    sunSoftness: 0.03,
     skyColor: [0, 0, 0],
     groundColor: [0, 0, 0],
     coveredAmbient: 0.5,
-    aoStrength: 0.55,
+    aoStrength: 0.6,
     timeOfDay: h,
     windX: 0.6,
     windY: 0.25,
@@ -98,7 +143,21 @@ export function skyAt(hours: number, out?: SkyView): SkyView {
   sky.skyColor = mix3(a.sky, b.sky, t);
   sky.groundColor = mix3(a.ground, b.ground, t);
   sky.coveredAmbient = lerp(a.covered, b.covered, t);
+  sky.sunSoftness = lerp(a.softness, b.softness, t);
   sky.heat = lerp(a.heat, b.heat, t);
   sky.timeOfDay = h;
   return sky;
+}
+
+/** The exposure the eye settles on out in the open at this hour (eye adaptation starts from it). */
+export function skyExposure(hours: number): number {
+  const { a, b, t } = keysAt(hours);
+  return lerp(a.exposure, b.exposure, t);
+}
+
+/** 0 in daylight .. 1 at night: lamps glow, moths come out, floodlights switch on before it. */
+export function darkness(hours: number): number {
+  const s = skyAt(hours);
+  const lum = s.sunColor[0] * 0.3 + s.sunColor[1] * 0.59 + s.sunColor[2] * 0.11;
+  return Math.min(1, Math.max(0, 1 - (lum * Math.max(s.sunDir[2], 0) - 0.06) / 0.3));
 }

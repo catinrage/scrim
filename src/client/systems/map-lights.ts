@@ -1,20 +1,99 @@
 /**
- * Steady lights carried by map props (lanterns, floodlights) — world+light
- * track. M1 adds flicker, shadows and night-only lamps.
+ * Lamps carried by map props (world+light track): lanterns hanging in the
+ * arcade (steady, with a slight warm flicker; weaker by day, so the arcade
+ * stays shade with warm pools under each lantern), tired lamps in the tunnel
+ * (dimmer, with dips), and the yard's floodlight (a cone that switches on
+ * as the sun gets low). Every lamp casts shadows through its occlusion row.
+ * Lamps whose light cannot reach the view are culled here; the FrameBuilder
+ * then budgets all lights to MAX_LIGHTS (flashes and explosions win).
  */
-import { PROP_INFO } from "../../sim/map-types";
+import type { RGB } from "../../core/math";
+import { smoothstep } from "../../core/math";
+import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
+import type { LightInput } from "../frame-builder";
+import { darkness, skyAt } from "../sky";
 import type { ClientSystem } from "../system";
+import { distToRect, lampFlicker, viewRect, type ViewRect } from "../world-props";
+import { worldStats } from "./world-debug";
+
+/** Brightness of each kind of lamp (× its PROP_INFO colour); the floodlight's at full night. */
+export const LAMP_POWER = { lantern: 2.6, tiredLantern: 1.9, floodlight: 14 } as const;
+/** A tunnel lantern is placed smaller (scale < 1): it is old and tired. */
+const TIRED_SCALE = 0.95;
+/** Floodlight cone: full angles of the bright core and of the edge (degrees). */
+const FLOOD_INNER = 70;
+const FLOOD_OUTER = 125;
+/** Share of the floodlight's power while the sun is still up (golden hour): on, but no match for the sun. */
+const FLOOD_DAY_POWER = 0.15;
+
+/**
+ * How much the floodlights are on at an hour (0..1): off in full sun, on
+ * from golden hour (the sun below ~26°) through the night to dawn. The moon
+ * rides high, so night is told by darkness(), not by the elevation.
+ */
+export function floodlightsOn(hours: number): number {
+  const elevation = (Math.asin(skyAt(hours).sunDir[2]) * 180) / Math.PI;
+  return Math.max(darkness(hours), 1 - smoothstep(26, 40, elevation));
+}
+
+/** Share of a lantern's night power it gives while the sun is up: by day the arcade stays shade, with warm pools. */
+const LANTERN_DAY_POWER = 0.4;
+
+/** The lanterns' power at an hour, as a share of their LAMP_POWER. */
+export function lanternPower(hours: number): number {
+  return LANTERN_DAY_POWER + (1 - LANTERN_DAY_POWER) * darkness(hours);
+}
+
+/** The floodlights' power at an hour, as a share of LAMP_POWER.floodlight. */
+export function floodlightPower(hours: number): number {
+  return floodlightsOn(hours) * (FLOOD_DAY_POWER + (1 - FLOOD_DAY_POWER) * darkness(hours));
+}
+
+const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+
+/**
+ * The lamps lit at `hours` and `time` whose light reaches `view`, as light
+ * requests (appended to `out`).
+ */
+export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = []): LightInput[] {
+  const flood = floodlightPower(hours);
+  const lantern = lanternPower(hours);
+  for (const p of props) {
+    const light = PROP_INFO[p.kind].light;
+    if (!light) continue;
+    const radius = light.radius * Math.max(p.scale, 0.8);
+    if (distToRect(view, p.x, p.y) > radius) continue;
+    if (p.kind === "floodlight") {
+      if (flood <= 0.01) continue;
+      const k = LAMP_POWER.floodlight * flood * lampFlicker(time * 0.2, p.seed, false);
+      out.push({
+        x: p.x + Math.cos(p.rot) * 0.35,
+        y: p.y + Math.sin(p.rot) * 0.35,
+        z: light.height,
+        color: scaled(light.color, k),
+        radius: radius * 1.2,
+        cone: { x: Math.cos(p.rot), y: Math.sin(p.rot), inner: Math.cos(((FLOOD_INNER / 2) * Math.PI) / 180), outer: Math.cos(((FLOOD_OUTER / 2) * Math.PI) / 180) },
+        shadows: true,
+      });
+      continue;
+    }
+    const tired = p.scale < TIRED_SCALE;
+    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern) * lantern * lampFlicker(time, p.seed, tired);
+    out.push({ x: p.x, y: p.y, z: light.height, color: scaled(light.color, k), radius, shadows: true });
+  }
+  return out;
+}
 
 export function mapLightsSystem(): ClientSystem {
+  const scratch: LightInput[] = [];
   return {
     name: "map-lights",
-    draw(ctx, _frame, out) {
-      for (const p of ctx.sim.map.data.props) {
-        const light = PROP_INFO[p.kind].light;
-        if (!light) continue;
-        const [r, g, b] = light.color;
-        out.lights.add({ x: p.x, y: p.y, z: light.height, color: [r * 2.2, g * 2.2, b * 2.2], radius: light.radius, shadows: true });
-      }
+    draw(ctx, frame, out) {
+      const cam = ctx.camera.view();
+      const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1);
+      scratch.length = 0;
+      for (const l of lampLights(ctx.sim.map.data.props, ctx.settings.timeOfDay, frame.time, view, scratch)) out.lights.add(l);
+      worldStats.lamps = scratch.length;
     },
   };
 }

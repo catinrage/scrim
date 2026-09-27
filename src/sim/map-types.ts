@@ -75,7 +75,7 @@ export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
 };
 
 /** Props drawn as SDF entities. Append-only. */
-export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning";
+export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning" | "sign";
 
 export interface PropInfo {
   /** Radius of the circle that blocks movement (0 = walk through / on a roof). */
@@ -96,6 +96,8 @@ export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
   dome: { block: 0, onRoof: true },
   vent: { block: 0, onRoof: true },
   awning: { block: 0, onRoof: false },
+  /** A firing-range distance board on a post (its `label` is the number painted on it). */
+  sign: { block: 0.08, onRoof: false },
 };
 
 /** Tile under a legend character (defaults: open sand, uncovered). */
@@ -121,6 +123,8 @@ export type Marker =
       readonly scale?: number;
       /** Gun held by a weapon rack (the sim decides a default when omitted). */
       readonly weapon?: GunId;
+      /** Text a prop shows (a range sign's distance, e.g. "35"). */
+      readonly label?: string;
     }
   | { readonly kind: "dummy"; readonly facing?: number }
   | { readonly kind: "waypoint"; readonly route?: string };
@@ -160,6 +164,8 @@ export interface PropPlacement {
   readonly seed: number;
   /** Gun on a weapon rack, when the map names one. */
   readonly weapon?: GunId;
+  /** Text the prop shows (range signs). */
+  readonly label?: string;
 }
 
 export interface DummyPlacement {

@@ -5,8 +5,9 @@
  * walls rise with perspective and lean away from the centre of the screen.
  * Writes depth so entities and particles are hidden behind walls.
  *
- * Pipeline per pixel: ray cast → material (MATERIALS) → decals → lighting
- * (LIGHTING: sun, sky, lights, shadows) → fog of war.
+ * Pipeline per pixel: ray cast → material (MATERIALS: floors, faces, tops)
+ * → decals → lighting (LIGHTING: sun, sky, lights, shadows) → fog of war.
+ * Owned by the world+light track.
  */
 import { HEADER, NOISE, SDF, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
@@ -95,41 +96,25 @@ Hit raycast(vec2 F) {
   return h;
 }
 
-/** Distance from a point on a solid's top to its nearest exposed (lower) edge, in tiles. */
-float topEdgeDist(vec2 p, ivec2 t, float ht) {
-  vec2 f = p - vec2(t);
-  float top = ht - 0.01;
-  float e = 1.0;
-  if (heightAt(t + ivec2(-1, 0)) < top) e = min(e, f.x);
-  if (heightAt(t + ivec2(1, 0)) < top) e = min(e, 1.0 - f.x);
-  if (heightAt(t + ivec2(0, -1)) < top) e = min(e, f.y);
-  if (heightAt(t + ivec2(0, 1)) < top) e = min(e, 1.0 - f.y);
-  return e;
-}
-
 void main() {
   vec2 F = floorAtNdc(vNdc);
   Hit h = raycast(F);
   gl_FragDepth = depthOf(h.pos.z);
 
   Mat m;
-  float ao = 1.0;
-  if (h.face == 1) {
-    bool alongY = abs(h.n.x) > 0.5;
-    float u = alongY ? h.pos.y : h.pos.x;
-    m = wallFaceMat(u, h.pos.z, h.n, h.ti.wallMat, h.ti.variant);
+  float ao;
+  if (h.face == 1 || h.ti.height > 0.0) {
+    m = solidMat(h.face == 0, h.pos, h.n, h.tile, h.ti);
+    if (h.face == 0) applyDecals(m, h.pos.xy);
     ao = m.ao;
-  } else if (h.ti.height > 0.0) {
-    m = wallTopMat(h.pos.xy, topEdgeDist(h.pos.xy, h.tile, h.ti.height), h.ti.wallMat, h.ti.flags);
-    applyDecals(m, h.pos.xy);
   } else {
-    m = floorMat(h.pos.xy, h.ti.floorMat);
+    m = floorMat(h.pos.xy, h.tile, h.ti);
     applyDecals(m, h.pos.xy);
-    ao = wallAO(h.pos);
+    ao = m.ao * wallAO(h.pos);
   }
 
   vec3 col = shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive;
-  col = applyFog(col, h.pos.xy);
+  col = applyFogSurface(col, h.pos, h.n);
   outColor = vec4(col, 1.0);
 }
 `;

@@ -1,0 +1,190 @@
+/**
+ * Map props as entities (world+light track): palms, lamps, drums, the well,
+ * weapon racks, range signs, domes, vents and awnings (shaders in
+ * render/glsl/entity-props*.ts), culled to the view. Also the props' sun
+ * shadows: every frame the casters that can reach the view (palms with their
+ * current sway) go into out.sky.casters for LIGHTING's casterShadow().
+ * Registers the track's debug helpers (__echo.ext.world).
+ */
+import { damp } from "../../core/math";
+import type { CasterView } from "../../render/frame";
+import type { EntityShaderId } from "../../render/glsl/entities";
+import { PROP_INFO, type PropKind, type PropPlacement } from "../../sim/map-types";
+import { registerDebug } from "../debug-ext";
+import { occlusionRows, type RowLight } from "../sight";
+import { floodlightsOn } from "./map-lights";
+import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
+import type { ClientContext, ClientSystem } from "../system";
+import { worldStats } from "./world-debug";
+
+/** Draw order: ground props under the soldiers (5–6), tall things over them. */
+const ORDER = { ground: 2, roof: 3, palm: 60, lamp: 61, awning: 62 } as const;
+const YARD_KIND: Partial<Record<PropKind, number>> = { barrel: 0, well: 1, rack: 2, sign: 3 };
+const GUN_INDEX = { carbine: 0, longshot: 1, scattergun: 2, sidearm: 0 } as const;
+/** Opacity of an awning while someone stands under it. */
+const AWNING_SEE_THROUGH = 0.25;
+
+interface Bounds {
+  cx: number;
+  cy: number;
+  hw: number;
+  hh: number;
+}
+
+/**
+ * The rectangle on the plane at height z0 that covers a prop of radius r
+ * standing from zLo to zHi at (x, y), as the camera at (camX, camY, camH)
+ * sees it (points higher up project further from the view centre).
+ */
+export function projectedBounds(x: number, y: number, r: number, zLo: number, zHi: number, z0: number, camX: number, camY: number, camH: number): Bounds {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const z of [zLo, zHi]) {
+    const k = (camH - z0) / Math.max(camH - z, 0.5);
+    for (const sx of [-r, r]) {
+      for (const sy of [-r, r]) {
+        const px = camX + (x + sx - camX) * k;
+        const py = camY + (y + sy - camY) * k;
+        x0 = Math.min(x0, px);
+        x1 = Math.max(x1, px);
+        y0 = Math.min(y0, py);
+        y1 = Math.max(y1, py);
+      }
+    }
+  }
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - y0) / 2 };
+}
+
+const overlaps = (b: Bounds, v: ViewRect) => b.cx + b.hw > v.x0 && b.cx - b.hw < v.x1 && b.cy + b.hh > v.y0 && b.cy - b.hh < v.y1;
+
+/**
+ * One seed per run of side-by-side awnings (a bay between two pillars), so
+ * a run is one colour: the seed of the run's first tile.
+ */
+export function awningRunSeeds(props: readonly PropPlacement[], dirs: readonly { x: number; y: number }[]): number[] {
+  const at = new Map<string, number>();
+  props.forEach((p, i) => p.kind === "awning" && at.set(`${Math.floor(p.x)},${Math.floor(p.y)}`, i));
+  return props.map((p, i) => {
+    if (p.kind !== "awning") return p.seed;
+    const d = dirs[i]!;
+    const side = { x: -d.y, y: d.x };
+    let j = i;
+    for (;;) {
+      const q = props[j]!;
+      const k = at.get(`${Math.floor(q.x) - side.x},${Math.floor(q.y) - side.y}`);
+      if (k === undefined) return props[j]!.seed;
+      j = k;
+    }
+  });
+}
+
+export function propsSystem(): ClientSystem {
+  let props: readonly PropPlacement[] = [];
+  let awningDirs: { x: number; y: number }[] = [];
+  let awningSeeds: number[] = [];
+  let fades = new Float32Array(0);
+  const casters: CasterView[] = [];
+  const culled: CasterView[] = [];
+  const add = (ctx: ClientContext, out: Parameters<NonNullable<ClientSystem["draw"]>>[2], shader: EntityShaderId, b: Bounds, z: number, order: number, p0: number[], p1: number[], p2?: number[]) => {
+    out.entities.add(shader, b.cx, b.cy, z, 0, b.hw, b.hh, order, p0, p1, p2);
+    worldStats.props++;
+  };
+  return {
+    name: "props",
+    attach(ctx) {
+      props = ctx.sim.map.data.props;
+      awningDirs = props.map((p) => (p.kind === "awning" ? awningDir(ctx.sim.map, p) : { x: 0, y: 0 }));
+      awningSeeds = awningRunSeeds(props, awningDirs);
+      fades = new Float32Array(props.length).fill(1);
+      registerDebug("world", {
+        stats: () => ({ ...worldStats }),
+        props: () => props.map((p) => ({ kind: p.kind, x: p.x, y: p.y })),
+        /** The occlusion rows on the CPU for the last frame's eye and these lights (see sight.ts). */
+        cpuRows: (lights: readonly RowLight[]) =>
+          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY } : null, [], lights),
+      });
+    },
+    update(ctx, frame) {
+      // Awnings turn see-through while someone the player can see stands under them (never giving away a hidden enemy).
+      const soldiers = ctx.sim.state.soldiers;
+      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSee(s.x, s.y);
+      props.forEach((p, i) => {
+        if (p.kind !== "awning") return;
+        const d = awningDirs[i]!;
+        const cx = p.x + d.x * 0.35;
+        const cy = p.y + d.y * 0.35;
+        const under = soldiers.some((s) => s.alive && Math.abs(s.x - cx) < 1.1 && Math.abs(s.y - cy) < 1.1 && seen(s));
+        fades[i] = damp(fades[i]!, under ? AWNING_SEE_THROUGH : 1, 8, frame.realDt);
+      });
+    },
+    draw(ctx, frame, out) {
+      const cam = ctx.camera.view();
+      const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 0.5);
+      const H = cam.height;
+      const t = frame.time;
+      const gust = out.sky.gust;
+      const hours = ctx.settings.timeOfDay;
+      const flood = floodlightsOn(hours);
+      worldStats.props = 0;
+      casters.length = 0;
+      props.forEach((p, i) => {
+        const s = p.scale;
+        switch (p.kind) {
+          case "palm": {
+            const sway = palmSway(t, p.seed, gust);
+            const c = casterFor(p, sway);
+            if (c) casters.push(c);
+            const top = palmTop(p);
+            const b = projectedBounds(p.x, p.y, palmCrown(p) + 0.9, 0, top + 0.3, 0, cam.x, cam.y, H);
+            if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, [p.x, p.y, top, PALM_TRUNK * s], [p.seed, palmCrown(p), sway, 0]);
+            return;
+          }
+          case "lantern": {
+            const light = PROP_INFO.lantern.light!;
+            const b = projectedBounds(p.x, p.y, 0.75, light.height - 0.2, light.height + 0.8, light.height, cam.x, cam.y, H);
+            const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1);
+            if (overlaps(b, view)) add(ctx, out, "lamp", b, light.height, ORDER.lamp, [p.x, p.y, light.height, 0], [p.seed, glow, p.rot, s], [...light.color, 0]);
+            return;
+          }
+          case "floodlight": {
+            const light = PROP_INFO.floodlight.light!;
+            const c = casterFor(p, 0);
+            if (c) casters.push(c);
+            const b = projectedBounds(p.x + Math.cos(p.rot) * 0.3, p.y + Math.sin(p.rot) * 0.3, 1.0, 0, light.height + 0.3, 0, cam.x, cam.y, H);
+            if (overlaps(b, view)) add(ctx, out, "lamp", b, 0, ORDER.lamp, [p.x, p.y, light.height, 1], [p.seed, flood * lampFlicker(t * 0.2, p.seed, false), p.rot, s], [...light.color, 0]);
+            return;
+          }
+          case "dome":
+          case "vent": {
+            const c = casterFor(p, 0);
+            if (c) casters.push(c);
+            const b = projectedBounds(p.x, p.y, 1.0 * s, 3.0, 4.4, 3.0, cam.x, cam.y, H);
+            if (overlaps(b, view)) add(ctx, out, "roof-prop", b, 3.0, ORDER.roof, [p.x, p.y, p.kind === "dome" ? 0 : 1, p.rot], [p.seed, s, 0, 0]);
+            return;
+          }
+          case "awning": {
+            const d = awningDirs[i]!;
+            const b = projectedBounds(p.x + d.x * 0.25, p.y + d.y * 0.25, 0.95, 2.0, 2.6, 2.3, cam.x, cam.y, H);
+            if (overlaps(b, view)) add(ctx, out, "awning", b, 2.3, ORDER.awning, [p.x, p.y, d.x, d.y], [awningSeeds[i]!, fades[i]!, 0, 0]);
+            return;
+          }
+          default: {
+            const kind = YARD_KIND[p.kind];
+            if (kind === undefined) return;
+            const c = casterFor(p, 0);
+            if (c) casters.push(c);
+            const r = p.kind === "well" ? 1.35 : p.kind === "rack" ? 0.8 : 0.55;
+            const zHi = p.kind === "well" ? 2.15 : p.kind === "sign" ? 1.2 : 0.95;
+            const arg = p.kind === "rack" ? GUN_INDEX[p.weapon ?? "carbine"] : p.kind === "sign" ? Number(p.label ?? 0) : 0;
+            const b = projectedBounds(p.x, p.y, r * s, 0, zHi * s, 0, cam.x, cam.y, H);
+            if (overlaps(b, view)) add(ctx, out, "prop", b, 0, ORDER.ground, [p.x, p.y, kind, p.rot], [p.seed, s, arg, 0]);
+          }
+        }
+      });
+      out.sky.casters = cullCasters(casters, viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1), out.sky.sunDir, culled);
+      worldStats.casters = culled.length;
+    },
+  };
+}

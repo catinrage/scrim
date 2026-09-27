@@ -1,12 +1,14 @@
 /**
- * Map registry. APPEND-ONLY: add a line per map. The first entry is the default.
+ * Map registry. APPEND-ONLY: add a line per map. DEFAULT_MAP_ID names the map
+ * the game loads (Dust Yard since M1; the M0 test yard stays for tests).
  */
 import type { MapDef } from "../sim/map-types";
+import { DUST_YARD } from "./dust-yard";
 import { TEST_YARD } from "./test-yard";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD];
 
-export const DEFAULT_MAP_ID = TEST_YARD.id;
+export const DEFAULT_MAP_ID = DUST_YARD.id;
 
 export function mapById(id: string): MapDef {
   const def = MAPS.find((m) => m.id === id);

@@ -115,6 +115,7 @@ export function parseMap(def: MapDef): MapData {
             scale: marker.scale ?? 1,
             seed: hash2(x, y, seed + 31),
             ...(marker.weapon ? { weapon: marker.weapon } : {}),
+            ...(marker.label ? { label: marker.label } : {}),
           });
           break;
         case "dummy":

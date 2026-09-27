@@ -1,13 +1,26 @@
 /**
- * MATERIALS — procedural surfaces for the scene shader. Owned by the
- * world+light track. M0 ships placeholders: wind-rippled sand, earth, plain
- * slabs, stone, planks, and sandstone-coloured wall faces and tops. M1
- * re-skins Sonic Sense's slab/brick code into the real desert materials.
+ * MATERIALS — procedural surfaces for the scene shader, built the way Sonic
+ * Sense builds its flagstones and bricks (height functions → finite-difference
+ * normals, per-block ids, chipped edges). Owned by the world+light track.
  *
+ *  - floorMat(p, tile, ti):              open tiles (materials-floor.ts), with
+ *                                        sand drifting over the edges from
+ *                                        sandy neighbours and piling at walls
+ *  - solidMat(isTop, pos, n, tile, ti):  faces and tops of solids
+ *                                        (materials-wall.ts, materials-top.ts):
+ *                                        chipped convex corners, dark inner ones
+ *  - applyDecals(m, p):                  HOOK (M3, effects track) for floors and roofs
+ *
+ * Shader compilers inline every call, so each material has exactly one call
+ * site below (a crate's side and its lid are the same call); this keeps the
+ * scene program small enough to build quickly, even in software GL.
  * Material ids match FLOOR / WALL in sim/map-types.ts.
- * Requires HEADER, NOISE, SDF and WORLD before it.
+ * Requires HEADER, NOISE, SDF, WORLD and LIGHTING (wallDistAt) before it.
  */
-import { FLOOR, TILE_FLAG, WALL } from "../../sim/map-types";
+import { FLOOR, SOLID, SOLID_HEIGHT, TILE_FLAG, WALL } from "../../sim/map-types";
+import { FLOOR_MATERIALS } from "./materials-floor";
+import { TOP_MATERIALS } from "./materials-top";
+import { WALL_MATERIALS } from "./materials-wall";
 
 export const MATERIALS = /* glsl */ `
 #define FLOOR_SAND ${FLOOR.sand}
@@ -21,7 +34,9 @@ export const MATERIALS = /* glsl */ `
 #define WALL_PLASTER ${WALL.plaster}
 #define WALL_METAL ${WALL.metal}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
+#define FLAG_CRACKS ${TILE_FLAG.Cracks}
 #define FLAG_TRIM ${TILE_FLAG.Trim}
+#define LOW_TOP ${(SOLID_HEIGHT[SOLID.Low]! + 0.05).toFixed(3)}
 
 struct Mat { vec3 albedo; vec3 n; float spec; float gloss; float ao; vec3 emissive; };
 
@@ -36,100 +51,185 @@ Mat matBase(vec3 albedo) {
   return m;
 }
 
+Mat mixMat(Mat a, Mat b, float t) {
+  Mat m;
+  m.albedo = mix(a.albedo, b.albedo, t);
+  m.n = normalize(mix(a.n, b.n, t));
+  m.spec = mix(a.spec, b.spec, t);
+  m.gloss = mix(a.gloss, b.gloss, t);
+  m.ao = mix(a.ao, b.ao, t);
+  m.emissive = mix(a.emissive, b.emissive, t);
+  return m;
+}
+
+/** Value noise (as vnoise) with its gradient: x value 0..1, yz d/dp. */
+vec3 vnoiseD(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 du = 6.0 * f * (1.0 - f);
+  ivec2 c = ivec2(i);
+  float a = hash1(c);
+  float b = hash1(c + ivec2(1, 0));
+  float d = hash1(c + ivec2(0, 1));
+  float e = hash1(c + ivec2(1, 1));
+  float k = a - b - d + e;
+  return vec3(a + (b - a) * u.x + (d - a) * u.y + k * u.x * u.y, du * vec2(b - a + k * u.y, d - a + k * u.x));
+}
+
+${FLOOR_MATERIALS}
+${WALL_MATERIALS}
+${TOP_MATERIALS}
+
 // ----------------------------------------------------------------- floors ---
 
-float sandH(vec2 p) {
-  vec2 q = p + vec2(fbm(p * 0.35, 2), fbm(p * 0.35 + 7.0, 2)) * 1.6;
-  float ripple = sin(dot(q, vec2(5.2, 2.1)) + fbm(q * 0.9, 2) * 2.5);
-  return ripple * 0.012 + fbm(p * 3.0, 2) * 0.01;
+/** Distance from p to the nearest neighbouring open tile of floor material \`mat\` (capped at 1). */
+float distToFloor(vec2 p, ivec2 t, int mat) {
+  vec2 f = p - vec2(t);
+  float d = 1.0;
+  for (int dy = -1; dy <= 1 + LOOP_ZERO; dy++) {
+    for (int dx = -1; dx <= 1 + LOOP_ZERO; dx++) {
+      if (dx == 0 && dy == 0) continue;
+      Tile n = tileAt(t + ivec2(dx, dy));
+      if (n.height > 0.0 || n.floorMat != mat) continue;
+      vec2 lo = vec2(float(dx), float(dy));
+      vec2 q = max(lo - f, f - lo - 1.0);
+      d = min(d, length(max(q, 0.0)));
+    }
+  }
+  return d;
 }
 
-Mat sandMat(vec2 p) {
-  const float e = 0.01;
-  float h0 = sandH(p);
-  vec3 n = normalize(vec3(-(sandH(p + vec2(e, 0.0)) - h0) / e, -(sandH(p + vec2(0.0, e)) - h0) / e, 1.0));
-  vec3 c = mix(vec3(0.74, 0.58, 0.40), vec3(0.83, 0.68, 0.49), smoothstep(-0.4, 0.5, fbm(p * 0.22, 3)));
-  c *= 0.92 + 0.1 * smoothstep(-0.012, 0.012, h0);
-  // Pebbles and darker grit.
-  c *= 1.0 - step(0.985, hash1(ivec2(floor(p * 22.0)))) * 0.35;
-  Mat m = matBase(c);
-  m.n = n;
+Mat floorMat(vec2 p, ivec2 t, Tile ti) {
+  float wallD = wallDistAt(p).r * WALLDIST_MAX;
+  int mat = ti.floorMat;
+  bool sandy = mat == FLOOR_SAND;
+  Mat m = matBase(vec3(0.0));
+  float sand = 1.0;
+  if (!sandy) {
+    if (mat == FLOOR_EARTH) m = earthMat(p);
+    else if (mat == FLOOR_PLANKS) m = planksMat(p);
+    else {
+      bool setts = mat == FLOOR_STONE;
+      m = slabMat(p, setts ? 2.0 : 1.0, setts ? vec3(0.43, 0.39, 0.34) : vec3(0.66, 0.56, 0.43), setts ? vec3(0.57, 0.51, 0.43) : vec3(0.8, 0.7, 0.55), setts || (ti.flags & FLAG_CRACKS) != 0 || ti.variant > 0.6);
+    }
+    // Sand drifts over the edges from sandy neighbours, and gathers at wall bases.
+    float jag = (vnoise(p * 3.5) - 0.5) * 0.4 + (vnoise(p * 14.0) - 0.5) * 0.12;
+    sand = 1.0 - smoothstep(0.0, 0.42, distToFloor(p, t, FLOOR_SAND) + jag);
+    sand = max(sand, (1.0 - smoothstep(0.0, 0.28, wallD + jag * 0.6)) * 0.75);
+  }
+  if (sand > 0.01) {
+    Mat s = sandMat(p, sandy ? wallD : max(wallD, 0.9));
+    if (sandy) m = s;
+    else m = mixMat(m, s, sand);
+  }
   return m;
 }
 
-Mat slabMat(vec2 p, vec3 base, float size) {
-  vec2 q = p / size;
-  vec2 f = fract(q + vec2(floor(q.y) * 0.5, 0.0));
-  float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * size;
-  float id = hash1(ivec2(floor(q + vec2(floor(q.y) * 0.5, 0.0))));
-  vec3 c = base * (0.88 + 0.16 * id) * (0.92 + 0.12 * vnoise(p * 3.0));
-  float grout = smoothstep(0.015, 0.035, e);
-  Mat m = matBase(mix(base * 0.72, c, grout));
-  m.n = normalize(vec3(0.0, 0.0, 1.0) + vec3((f - 0.5) * (1.0 - grout) * 0.6, 0.0));
+// ----------------------------------------------------------------- solids ---
+
+/** A face (isTop false: hit at pos with outward normal n) or the top of solid tile t. */
+Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
+  float top = ti.height;
+  float z = pos.z;
+  // The surface's frame: q in metres along T and B, nIn its normal.
+  vec2 q;
+  vec3 T;
+  vec3 B;
+  vec3 nIn;
+  float fu = 0.0;
+  float e = 1.0;
+  vec2 eg = vec2(0.0);
+  vec2 f = pos.xy - vec2(t);
+  if (isTop) {
+    q = pos.xy;
+    T = vec3(1.0, 0.0, 0.0);
+    B = vec3(0.0, 1.0, 0.0);
+    nIn = UP;
+    float h = top - 0.01;
+    vec4 expo = vec4(
+      heightAt(t + ivec2(-1, 0)) < h ? 1.0 : 0.0,
+      heightAt(t + ivec2(1, 0)) < h ? 1.0 : 0.0,
+      heightAt(t + ivec2(0, -1)) < h ? 1.0 : 0.0,
+      heightAt(t + ivec2(0, 1)) < h ? 1.0 : 0.0
+    );
+    vec4 diag = vec4(
+      expo.x + expo.z < 0.5 && heightAt(t + ivec2(-1, -1)) < h ? 1.0 : 0.0,
+      expo.y + expo.z < 0.5 && heightAt(t + ivec2(1, -1)) < h ? 1.0 : 0.0,
+      expo.x + expo.w < 0.5 && heightAt(t + ivec2(-1, 1)) < h ? 1.0 : 0.0,
+      expo.y + expo.w < 0.5 && heightAt(t + ivec2(1, 1)) < h ? 1.0 : 0.0
+    );
+    const float k = 0.004;
+    e = topEdge(f, expo, diag);
+    eg = vec2(topEdge(f + vec2(k, 0.0), expo, diag) - e, topEdge(f + vec2(0.0, k), expo, diag) - e) / k;
+  } else {
+    bool alongY = abs(n.x) > 0.5;
+    q = vec2(alongY ? pos.y : pos.x, z);
+    T = alongY ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    B = UP;
+    nIn = n;
+    fu = q.x - (alongY ? float(t.y) : float(t.x));
+  }
+  int wm = ti.wallMat;
+  Mat m;
+  if (wm == WALL_CRATE) {
+    // One crate per tile (two stacked on a wall-height stack); a lid on top.
+    float modH = top > 1.5 ? top * 0.5 : top;
+    float stack = floor(z / modH);
+    vec2 cq = isTop ? f.yx : vec2(fu, z - stack * modH);
+    m = crateMat(cq, isTop ? vec2(1.0) : vec2(1.0, modH), nIn, isTop ? B : T, isTop ? T : B, fract(ti.variant * 7.0 + stack * 0.37));
+  } else if (wm == WALL_SANDBAG) {
+    // From above, the bags lie along the wall's run (the axis with more solid neighbours; a berm two bags deep runs its long way).
+    float runX = step(0.01, heightAt(t + ivec2(-1, 0))) + step(0.01, heightAt(t + ivec2(1, 0)));
+    float runY = step(0.01, heightAt(t + ivec2(0, -1))) + step(0.01, heightAt(t + ivec2(0, 1)));
+    bool alongX = runX >= runY;
+    vec2 sq = isTop ? (alongX ? q : q.yx) : q;
+    vec3 sT = isTop ? (alongX ? T : B) : T;
+    vec3 sB = isTop ? (alongX ? B : T) : B;
+    m = sandbagSurface(sq, isTop ? 0.33 : 0.19, isTop ? 0.52 : 0.5, nIn, sT, sB);
+  } else if (wm == WALL_METAL) {
+    if (isTop) m = metalTop(q, e, eg);
+    else m = metalFace(q, n, T);
+  } else if (top < LOW_TOP) {
+    m = rubbleSurface(q * (isTop ? vec2(3.2) : vec2(3.2, 4.2)), nIn, T, B);
+    if (isTop) m.n = normalize(m.n + vec3(-eg * (1.0 - smoothstep(0.0, 0.1, e)) * 0.8, 0.0));
+  } else if (isTop) {
+    if (top > WALL_H + 0.1) m = roofMat(q, e, eg, (ti.flags & FLAG_TRIM) != 0, wm == WALL_PLASTER);
+    else m = copingMat(q, e, eg);
+  } else {
+    // Stone faces: lime plaster over ashlar, or bare ashlar.
+    float bare = 1.0;
+    float lip = 0.0;
+    Mat pl = matBase(vec3(0.0));
+    if (wm == WALL_PLASTER) pl = plasterFace(q, n, T, top, bare, lip);
+    if (bare > 0.001) {
+      Mat st = sandstoneFace(q, n, T, top);
+      if (wm == WALL_PLASTER) m = mixMat(pl, st, bare);
+      else m = st;
+    } else {
+      m = pl;
+    }
+  }
+  if (!isTop) {
+    // Where the face ends along its run: a convex corner (chipped), or a concave one (shadowed).
+    ivec2 side = abs(n.x) > 0.5 ? ivec2(0, 1) : ivec2(1, 0);
+    ivec2 front = ivec2(int(n.x), int(n.y));
+    float corner = 9.0;
+    float cornerSign = 0.0;
+    float inner = 9.0;
+    if (heightAt(t - side) < z) { corner = fu; cornerSign = -1.0; }
+    else if (heightAt(t - side + front) >= z) inner = fu;
+    if (heightAt(t + side) < z) { if (1.0 - fu < corner) { corner = 1.0 - fu; cornerSign = 1.0; } }
+    else if (heightAt(t + side + front) >= z) inner = min(inner, 1.0 - fu);
+    if ((wm == WALL_SANDSTONE || wm == WALL_PLASTER) && corner < 0.12) {
+      float jag = (vnoise(q * 17.0) - 0.5) * 0.05 + (vnoise(q * 4.0) - 0.5) * 0.03;
+      float b = 1.0 - smoothstep(0.0, 0.07, corner + jag);
+      m.n = normalize(m.n + T * cornerSign * b * 1.1);
+      m.albedo *= 1.0 - b * 0.12;
+    }
+    m.ao *= mix(0.58, 1.0, smoothstep(0.0, 0.9, z)) * mix(0.55, 1.0, smoothstep(0.0, 0.4, inner));
+  }
   return m;
-}
-
-Mat planksMat(vec2 p) {
-  float row = floor(p.y * 5.0);
-  float f = fract(p.y * 5.0);
-  float id = hash1(ivec2(int(floor(p.x * 0.7 + row * 0.37)), int(row)));
-  vec3 c = mix(vec3(0.42, 0.29, 0.17), vec3(0.55, 0.39, 0.24), id);
-  c *= 0.9 + 0.1 * sin(p.x * 40.0 + vnoise(p * 4.0) * 6.0);
-  c *= smoothstep(0.0, 0.08, f) * smoothstep(1.0, 0.92, f) * 0.35 + 0.65;
-  return matBase(c);
-}
-
-Mat floorMat(vec2 p, int mat) {
-  if (mat == FLOOR_EARTH) {
-    Mat m = matBase(vec3(0.56, 0.43, 0.31) * (0.85 + 0.25 * vnoise(p * 2.5)));
-    return m;
-  }
-  if (mat == FLOOR_PAVING) return slabMat(p, vec3(0.72, 0.63, 0.5), 1.0);
-  if (mat == FLOOR_STONE) return slabMat(p, vec3(0.5, 0.48, 0.45), 0.5);
-  if (mat == FLOOR_PLANKS) return planksMat(p);
-  return sandMat(p);
-}
-
-// ------------------------------------------------------------------ walls ---
-
-vec3 wallColor(int mat) {
-  if (mat == WALL_CRATE) return vec3(0.52, 0.37, 0.22);
-  if (mat == WALL_SANDBAG) return vec3(0.62, 0.56, 0.41);
-  if (mat == WALL_PLASTER) return vec3(0.84, 0.78, 0.68);
-  if (mat == WALL_METAL) return vec3(0.42, 0.44, 0.47);
-  return vec3(0.80, 0.65, 0.46);
-}
-
-/** A vertical face: u runs along the face, z up. */
-Mat wallFaceMat(float u, float z, vec3 n, int mat, float variant) {
-  vec3 c = wallColor(mat) * (0.9 + 0.12 * vnoise(vec2(u, z) * vec2(3.0, 5.0)));
-  if (mat == WALL_SANDSTONE || mat == WALL_PLASTER) {
-    // Plain block courses with faint mortar lines.
-    float course = 0.36;
-    float row = floor(z / course);
-    float fu = fract(u / 0.7 + row * 0.5 + variant);
-    float fz = fract(z / course);
-    float joint = min(min(fu, 1.0 - fu) * 0.7, min(fz, 1.0 - fz) * course);
-    c *= mix(0.78, 1.0, smoothstep(0.004, 0.018, joint));
-  } else if (mat == WALL_CRATE) {
-    float plank = fract(z / 0.19);
-    c *= mix(0.7, 1.0, smoothstep(0.0, 0.1, plank) * smoothstep(1.0, 0.9, plank));
-  }
-  Mat m = matBase(c);
-  m.n = n;
-  m.ao = mix(0.62, 1.0, smoothstep(0.0, 1.1, z));
-  return m;
-}
-
-/** The flat top of a solid; edge is the distance to its nearest exposed edge (tiles). */
-Mat wallTopMat(vec2 p, float edge, int mat, int flags) {
-  vec3 c = wallColor(mat) * 1.08 * (0.9 + 0.12 * vnoise(p * 4.0));
-  if ((flags & FLAG_TRIM) != 0) c *= mix(0.84, 1.0, smoothstep(0.1, 0.14, edge));
-  if (mat == WALL_CRATE) {
-    float plank = fract(p.x * 5.0);
-    c *= mix(0.72, 1.0, smoothstep(0.0, 0.08, plank) * smoothstep(1.0, 0.92, plank));
-  }
-  return matBase(c);
 }
 
 /** HOOK (M3): world decals over floors and roofs (premultiplied RGBA). */

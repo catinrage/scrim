@@ -1,2 +1,21 @@
-/** world+light track entity shaders (own file). Planned: palm, lantern, floodlight, barrel, well, rack, dome, vent, awning. */
-export const WORLD_ENTITY_SHADERS = {} as const;
+/**
+ * world+light track entity shaders (own file): the map's props, drawn as 3D
+ * objects by ray-casting on a quad (entity-props*.ts), lit by LIGHTING.
+ *  - palm:      palm trees (crown shared with the sun shadow, glsl/palm.ts)
+ *  - lamp:      hanging lanterns and the floodlight
+ *  - prop:      oil drums, the well, weapon racks, range signs
+ *  - roof-prop: domes and vents on the roofs
+ *  - awning:    canvas awnings over the arcade openings
+ */
+import { PALM_FS } from "./entity-props";
+import { LAMP_FS } from "./entity-props-lamps";
+import { AWNING_FS, ROOF_FS } from "./entity-props-roof";
+import { PROP_FS } from "./entity-props-yard";
+
+export const WORLD_ENTITY_SHADERS = {
+  palm: PALM_FS,
+  lamp: LAMP_FS,
+  prop: PROP_FS,
+  "roof-prop": ROOF_FS,
+  awning: AWNING_FS,
+} as const;
