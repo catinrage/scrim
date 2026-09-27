@@ -166,7 +166,8 @@ export const casing: Recipe = (c, out, t, cue) => {
       c.ring(out, t, shell ? 700 : 1800, [1, 2.3], 0.04, 0.05 * g);
       return;
     case "thud":
-      c.burst(out, t, { type: "lowpass", freq: 700, q: 0.7, attack: 0.002, decay: 0.03, gain: 0.12 * g });
+      // Soft, but still there: about 10 dB under the tinkle on stone.
+      c.burst(out, t, { type: "lowpass", freq: 900, q: 0.7, attack: 0.002, decay: 0.035, gain: 0.42 * g });
       return;
   }
 };
@@ -185,9 +186,9 @@ export const drop: Recipe = (c, out, t, cue) => {
   const g = cue.gain * (cue.weapon === "sidearm" || cue.weapon === "knife" ? 0.6 : 1);
   const s = cue.surface ?? "sand";
   if (s === "sand" || s === "earth" || s === "cloth") {
-    c.burst(out, t, { type: "lowpass", freq: 500, q: 0.7, attack: 0.003, decay: 0.08, gain: 0.3 * g });
-    c.click(out, t + 0.01, 1800, 0.08 * g);
-    c.burst(out, t + 0.01, { type: "highpass", freq: 3500, attack: 0.01, decay: 0.12, gain: 0.04 * g });
+    c.burst(out, t, { type: "lowpass", freq: 600, q: 0.7, attack: 0.003, decay: 0.08, gain: 0.5 * g });
+    c.click(out, t + 0.01, 1800, 0.13 * g);
+    c.burst(out, t + 0.01, { type: "highpass", freq: 3500, attack: 0.01, decay: 0.12, gain: 0.06 * g });
     return;
   }
   const f = s === "wood" ? 420 : 900;
@@ -207,6 +208,6 @@ export const scope: Recipe = (c, out, t, cue) => {
 };
 
 export const flashlight: Recipe = (c, out, t, cue) => {
-  c.click(out, t, cue.variant === "on" ? 3000 : 2600, 0.25 * cue.gain);
-  c.click(out, t + 0.03, 2200, 0.14 * cue.gain);
+  c.click(out, t, cue.variant === "on" ? 3000 : 2600, 0.55 * cue.gain);
+  c.click(out, t + 0.03, 2200, 0.3 * cue.gain);
 };

@@ -33,6 +33,15 @@ const settings = (page: Page, fields: Record<string, unknown>): Promise<unknown>
   run(page, `(() => { Object.assign(__echo.game.settings, ${JSON.stringify(fields)}); __echo.game.applySettings(); })()`);
 const me = "__echo.game.sim.soldier(__echo.game.localId)";
 
+/**
+ * Let the audio clock catch up. `?manual` steps seconds of sim in a few
+ * milliseconds of real time, so the voice budget (which runs on the audio
+ * clock, as it must live) sees a whole reload's foley as one instant and drops
+ * the next foley sound. Before each first-of-its-kind foley check, wait out the
+ * longest foley voice (drop, 0.55 s).
+ */
+const settle = (page: Page): Promise<void> => page.waitForTimeout(600);
+
 /** How long the page takes to produce the next animation frame (ms, gives up at 5 s): a stuck main thread or compositor shows here. */
 const frameLatency = (page: Page): Promise<number> =>
   page.evaluate(
@@ -97,23 +106,27 @@ async function guns(page: Page): Promise<void> {
     await step(page, g.reload);
   }
   // Dry fire: an empty sidearm clicks (then reloads itself).
+  await settle(page);
   await run(page, `${me}.slots[1].mag = 0`);
   await press(page, "Fire");
   await step(page, 2.2);
   // The knife: a slash, then a stab.
   await step(page, 0.05, "{ slot: 2 }");
   await step(page, 0.5);
+  await settle(page);
   await press(page, "Fire");
   await step(page, 0.7);
   await press(page, "Alt");
   await step(page, 1.2);
   // Drop the carbine and pick it up again.
   await equip(page, "carbine", 0, 30);
+  await settle(page);
   await press(page, "Drop");
   await step(page, 1.3);
   const drop = JSON.parse((await run(page, "JSON.stringify(__echo.game.sim.state.drops.find((d) => !d.fromRack) ?? null)")) as string) as { x: number; y: number } | null;
   if (drop) {
     await run(page, `__echo.teleport(${drop.x - 0.6}, ${drop.y})`);
+    await settle(page);
     await press(page, "Use");
     await step(page, 1.2);
   }
