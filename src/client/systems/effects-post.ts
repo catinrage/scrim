@@ -1,0 +1,126 @@
+/**
+ * Post layers from the local soldier (effects track, PLAN §3
+ * "Post-processing"): damage arcs toward where each blow came from, low-HP
+ * desaturation with a heartbeat, the sniper scope mask (and the camera pushed
+ * along the aim), the flashbang whiteout fading through a frozen afterimage,
+ * and short full-screen flashes from blasts close by. Transient layers are
+ * raised with Math.max every frame (client/post.ts).
+ */
+import { damp } from "../../core/math";
+import type { SimEventMap } from "../../sim/events";
+import { AIM_HEIGHT } from "../../sim/types";
+import { MAX_ARCS } from "../../render/frame-uniforms";
+import type { PostParams } from "../../render/frame";
+import { raiseFlash } from "../post";
+import type { ClientContext, FrameInfo } from "../system";
+import type { FxEnv } from "./effects-core";
+
+/** Seconds a damage arc takes to fade. */
+export const ARC_LIFE = 0.9;
+/** Blows closer than this (rad) share an arc. */
+const ARC_MERGE = 0.5;
+/** Below this HP the world starts to drain of colour. */
+export const LOW_HP = 45;
+/** Scope push along the aim (tiles) and mask radius (share of the screen height) per scope level. */
+const SCOPE_PUSH = [0, 3.5, 6] as const;
+const SCOPE_RADIUS = [0.44, 0.44, 0.38] as const;
+
+interface Arc {
+  angle: number;
+  amount: number;
+  age: number;
+}
+
+export class PostFx {
+  private readonly arcs: Arc[] = [];
+  private scope = 0;
+  /** An afterimage was captured and the whiteout has not yet faded. */
+  private afterimage = false;
+  private beat = 0;
+
+  /** A blow on the local soldier: an arc toward where it came from, stronger for bigger hits. */
+  onHit(ctx: ClientContext, e: SimEventMap["hit"]): void {
+    if (e.targetKind !== "soldier" || e.targetId !== ctx.localId) return;
+    const toward = e.angle + Math.PI;
+    const amount = Math.min(1, 0.45 + e.damage / 45);
+    const same = this.arcs.find((a) => Math.abs(Math.atan2(Math.sin(a.angle - toward), Math.cos(a.angle - toward))) < ARC_MERGE);
+    if (same) {
+      same.angle = toward;
+      same.amount = Math.min(1, Math.max(same.amount * (1 - same.age / ARC_LIFE), 0) + amount * 0.6);
+      same.age = 0;
+      return;
+    }
+    this.arcs.push({ angle: toward, amount, age: 0 });
+    if (this.arcs.length > MAX_ARCS) this.arcs.shift();
+    ctx.camera.kick(Math.cos(e.angle) * 0.06, Math.sin(e.angle) * 0.06);
+  }
+
+  update(fx: FxEnv, dt: number): void {
+    for (let i = this.arcs.length - 1; i >= 0; i--) {
+      const a = this.arcs[i]!;
+      a.age += dt;
+      if (a.age >= ARC_LIFE) this.arcs.splice(i, 1);
+    }
+    const { ctx } = fx;
+    const me = ctx.sim.soldier(ctx.localId);
+    const level = me?.alive ? Math.min(2, me.scope) : 0;
+    this.scope = damp(this.scope, level > 0 ? 1 : 0, 22, dt);
+    ctx.camera.scopePush = damp(ctx.camera.scopePush, SCOPE_PUSH[level] ?? 0, 6, dt);
+    this.beat += dt;
+    if (!me || me.flashBlind <= 0.01) this.afterimage = false;
+  }
+
+  draw(fx: FxEnv, frame: FrameInfo, post: PostParams): void {
+    const { ctx } = fx;
+    const me = ctx.sim.soldier(ctx.localId);
+    // Damage: every live arc, the strongest also as the general pulse.
+    for (const a of this.arcs) {
+      const k = a.amount * Math.pow(1 - a.age / ARC_LIFE, 1.5);
+      post.arcs?.push({ angle: a.angle, amount: k });
+      if (k > post.damage) {
+        post.damage = k;
+        post.damageDir = a.angle;
+      }
+    }
+    if (me) {
+      // Low HP: colour drains below LOW_HP, pulsing with a heartbeat that quickens as it falls.
+      const hp = me.alive ? me.hp : 0;
+      if (hp < LOW_HP) {
+        const k = 1 - hp / LOW_HP;
+        const rate = 1.1 + k * 1.2;
+        const pulse = Math.pow(Math.max(0, Math.sin(this.beat * rate * Math.PI * 2)), 8);
+        post.lowHp = Math.max(post.lowHp, Math.min(1, k * 0.85 + pulse * 0.15 * k));
+      }
+      if (!me.alive) post.lowHp = Math.max(post.lowHp, 0.9);
+      // Scope: a circle round the aim, the rest black.
+      if (this.scope > 0.01) {
+        post.scope = Math.max(post.scope, this.scope);
+        post.scopeRadius = SCOPE_RADIUS[Math.min(2, Math.max(0, me.scope))] ?? SCOPE_RADIUS[1];
+        const p = ctx.camera.worldToScreen(frame.aim.x, frame.aim.y, ctx.aspect(), AIM_HEIGHT);
+        post.scopeX = p.x;
+        post.scopeY = p.y;
+      }
+      // Flashbang: the whiteout follows the sim's blindness; the afterimage shows through as it fades.
+      const blind = Math.max(0, Math.min(1, me.flashBlind));
+      if (blind > 0.005) {
+        post.whiteout = Math.max(post.whiteout, Math.pow(Math.max(0, (blind - 0.25) / 0.75), 0.75));
+        if (this.afterimage) post.afterimage = Math.max(post.afterimage, Math.min(0.85, blind * 1.3));
+      }
+    }
+    if (fx.captureAfterimage) {
+      post.captureAfterimage = true;
+      fx.captureAfterimage = false;
+      this.afterimage = true;
+    }
+    for (const f of fx.screenFlashes) {
+      const t = f.age / f.life;
+      raiseFlash(post, f.color[0], f.color[1], f.color[2], f.amount * (1 - t) * (1 - t));
+    }
+  }
+
+  reset(): void {
+    this.arcs.length = 0;
+    this.afterimage = false;
+    this.scope = 0;
+  }
+}

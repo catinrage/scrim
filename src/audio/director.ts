@@ -5,6 +5,11 @@
  * the settings' volumes, muffles everything and rings while the local player
  * is flash-blind, and keeps the ambience on the time of day.
  *
+ * Timing is by sim time (`timing.ts`): an event keeps its place among the
+ * ticks of its frame, and repeats merge within their gap however the frame
+ * loop batches ticks. A flashbang's muffle and ringing start when its bang
+ * reaches the ear, so the bang itself is heard at full force.
+ *
  * Nothing is allocated per frame: `update` only reads the state and moves
  * audio params when a value changes. Sounds allocate their Web Audio nodes
  * when an event fires; before the first user gesture unlocks the context,
@@ -18,12 +23,13 @@ import { EYE_HEIGHT } from "../sim/types";
 import { Ambience } from "./ambience";
 import { ambienceMix, emptyMix, lampHum } from "./ambience-mix";
 import { soundByName } from "./catalog";
-import { CUE_INFO, cuesOf, makeCue, type Cue, type CueName, type CueWorld, type Point } from "./cues";
+import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
-import { emptyPlacement, place, placeDirect } from "./spatial";
-import { Ringing } from "./synth-grenades";
+import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
+import { EARS_SHUT_AFTER, MUFFLE_PER_BLIND, Ringing } from "./synth-grenades";
+import { RepeatGate, TickClock } from "./timing";
 
 /** Every event the sim can emit: the director listens to all of them. */
 const EVENT_TYPES: readonly SimEventType[] = [
@@ -31,8 +37,6 @@ const EVENT_TYPES: readonly SimEventType[] = [
   "melee", "scope", "flashlight", "pin", "throw", "bounce", "rest", "explode", "flash", "blind", "smoke", "smokeEnd",
   "drop", "pickup", "leave", "reset",
 ];
-/** Blindness → master muffle (a full flash shuts it; it lifts as the whiteout fades). */
-const MUFFLE_PER_BLIND = 1.15;
 /** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
 const TAIL_DUCK = 0.35;
 /** Sounds below this height are lifted a little for the wall test (a step behind a crate is not muffled). */
@@ -72,8 +76,8 @@ export class AudioDirector implements CueWorld {
   private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
   private readonly lastShot = new Map<number, Voice>();
   private readonly counts: Record<string, number> = {};
-  /** When each cue last played (context time), for CUE_INFO gaps. */
-  private readonly lastAt: Partial<Record<CueName, number>> = {};
+  private readonly clock = new TickClock();
+  private readonly gate = new RepeatGate();
   private events = 0;
   private cueCount = 0;
   private culled = 0;
@@ -87,6 +91,8 @@ export class AudioDirector implements CueWorld {
     this.game = game;
     this.localId = game.localId;
     this.rooms = new RoomCache(game.sim.map);
+    this.clock.reset();
+    this.gate.reset();
     this.lamps = game.sim.map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y }));
     const events = game.sim.events;
     for (const type of EVENT_TYPES) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
@@ -146,18 +152,13 @@ export class AudioDirector implements CueWorld {
   /** Place and play one cue (events, and the debug `play`). */
   play(cue: Cue): Voice | null {
     this.cueCount++;
+    const simTime = this.game?.sim.state.time ?? 0;
+    const at = this.core.start + this.clock.offset(simTime);
     if (cue.name === "tinnitus") {
-      this.ringing.start(cue.amount);
-      this.core.setMuffle(Math.min(1, cue.amount * MUFFLE_PER_BLIND), this.core.now, 0.01);
-      this.count(cue);
+      this.deafen(cue, at);
       return null;
     }
-    const gap = CUE_INFO[cue.name].gap;
-    if (gap !== undefined) {
-      const now = this.core.now;
-      if (now - (this.lastAt[cue.name] ?? -1) < gap) return null;
-      this.lastAt[cue.name] = now;
-    }
+    if (!this.gate.pass(cue, simTime)) return null;
     const p = this.placement;
     if (!cue.positional) placeDirect(p, cue.delay, cue.pan);
     else if (!place(p, cue.x, cue.y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, this.blocked(cue), cue.delay)) {
@@ -165,7 +166,7 @@ export class AudioDirector implements CueWorld {
       return null;
     }
     const room = cue.echo && this.rooms ? this.rooms.at(cue.x, cue.y) : null;
-    const v = playCue(this.core, cue, p, room);
+    const v = playCue(this.core, cue, p, room, at);
     if (!v) return null;
     this.count(cue);
     if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);
@@ -179,9 +180,25 @@ export class AudioDirector implements CueWorld {
     return !clearLine(map, cue.x, cue.y, Math.max(MIN_SOURCE_Z, cue.z), this.lx, this.ly, EYE_HEIGHT);
   }
 
+  /**
+   * Flash-blinded: the ears shut and ring once the bang (at the cue's point,
+   * the flash) has reached them — the bang itself is heard whole. Every
+   * frame after, `update` follows the blindness as it holds and fades.
+   */
+  private deafen(cue: Cue, at: number): void {
+    const arrive = at + distanceDelay(Math.hypot(cue.x - this.lx, cue.y - this.ly)) + EARS_SHUT_AFTER;
+    // A weaker second flash does not lift a stronger first one (the sim keeps the larger blindness).
+    const me = this.game ? this.local(this.game) : null;
+    const amount = Math.max(cue.amount, me?.flashBlind ?? 0);
+    this.ringing.start(amount, arrive);
+    this.core.setMuffle(Math.min(1, amount * MUFFLE_PER_BLIND), arrive, EARS_SHUT_AFTER);
+    this.count(cue);
+  }
+
   private duckTail(soldierId: number, v: Voice): void {
     const prev = this.lastShot.get(soldierId);
-    if (prev) {
+    // A stolen tail is already fading to nothing: ducking it would bring it back.
+    if (prev && !prev.stolen) {
       const g = prev.out.gain;
       g.setTargetAtTime(g.value * TAIL_DUCK, v.t, 0.03);
     }
@@ -201,6 +218,8 @@ export class AudioDirector implements CueWorld {
     this.ringing.stop();
     this.core.setMuffle(0);
     this.lastShot.clear();
+    this.gate.reset();
+    this.clock.reset();
   }
 
   // --------------------------------------------------------------------- frame
@@ -208,6 +227,7 @@ export class AudioDirector implements CueWorld {
   update(): void {
     const game = this.game;
     if (!game) return;
+    this.clock.mark(game.sim.state.time);
     const me = this.local(game);
     const alive = me !== null && me.alive;
     this.lx = alive ? me.x : game.camera.x;

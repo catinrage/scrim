@@ -1,0 +1,102 @@
+/**
+ * Decal stamps (effects track): instanced quads splatted into the world decal
+ * map (render/decals.ts), premultiplied RGBA blended over what is there. The
+ * scene reads the map in applyDecals() (glsl/materials.ts): albedo × (1 − a) + rgb.
+ *
+ * Per instance: aA = x, y, drawn radius, rotation · aB = rgb, alpha ·
+ * aC = kind, seed, true radius, 0. Shapes are built in metres, x along the
+ * rotation (the direction a shot or a step went), edges softened by a texel
+ * so small marks still land on the grid.
+ */
+import { DECAL_KIND, DECAL_RES } from "../decal-layout";
+import { HEADER, NOISE } from "./common";
+
+export const DECAL_VS = /* glsl */ `${HEADER}
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec4 aA;
+layout(location = 2) in vec4 aB;
+layout(location = 3) in vec4 aC;
+out vec2 vQ;
+flat out vec4 vCol;
+flat out int vKind;
+flat out float vSeed;
+flat out float vR;
+void main() {
+  float c = cos(aA.w);
+  float s = sin(aA.w);
+  vec2 local = aCorner * aA.z;
+  vec2 w = aA.xy + vec2(c * local.x - s * local.y, s * local.x + c * local.y);
+  vQ = local;
+  vCol = aB;
+  vKind = int(aC.x + 0.5);
+  vSeed = aC.y;
+  vR = aC.z;
+  gl_Position = vec4(w / MAP_SIZE * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+export const DECAL_FS = /* glsl */ `${HEADER}
+${NOISE}
+#define K_BLOOD ${DECAL_KIND.Blood}
+#define K_SCORCH ${DECAL_KIND.Scorch}
+#define K_HOLE ${DECAL_KIND.BulletHole}
+#define K_PRINT ${DECAL_KIND.Footprint}
+#define K_POOL ${DECAL_KIND.BloodPool}
+#define TEXEL ${(1 / DECAL_RES).toFixed(5)}
+in vec2 vQ;
+flat in vec4 vCol;
+flat in int vKind;
+flat in float vSeed;
+flat in float vR;
+out vec4 outColor;
+
+float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); }
+
+/** 1 inside a shape whose signed distance is d (m), softened by a texel. */
+float fill(float d) { return 1.0 - smoothstep(-TEXEL * 0.5, TEXEL * 0.7, d); }
+
+void main() {
+  vec2 q = vQ;
+  float R = max(vR, 1e-3);
+  float r = length(q);
+  float ang = atan(q.y, q.x);
+  float a = 0.0;
+  vec3 col = vCol.rgb;
+  if (vKind == K_BLOOD) {
+    // A splat: a ragged blob, and droplets flung ahead along the shot.
+    float edge = R * (0.5 + 0.14 * sin(ang * 3.0 + vSeed * 20.0) + 0.1 * sin(ang * 7.0 + vSeed * 7.0));
+    a = fill(r - edge) * (0.75 + 0.25 * vnoise(q * 30.0 + vSeed * 50.0));
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      float d = R * (0.55 + 0.5 * h1(fi));
+      float side = (h1(fi + 7.0) - 0.5) * 0.9;
+      vec2 c = vec2(cos(side), sin(side)) * d;
+      float rr = R * (0.05 + 0.1 * h1(fi + 3.0)) * (1.0 - 0.4 * d / R);
+      a = max(a, fill(length(q - c) - rr) * 0.9);
+    }
+    col *= mix(0.7, 1.15, smoothstep(0.0, R * 0.6, r));
+  } else if (vKind == K_POOL) {
+    // A pool: a smooth, slightly lobed blob, darker where it is deep.
+    float edge = R * (0.82 + 0.1 * sin(ang * 2.0 + vSeed * 13.0) + 0.06 * sin(ang * 5.0 + vSeed * 3.0));
+    a = fill(r - edge);
+    col *= mix(0.65, 1.1, smoothstep(0.0, edge, r));
+  } else if (vKind == K_SCORCH) {
+    // Soot: a black heart, streaks raying out, a brown fringe.
+    float streak = vnoise(vec2(ang * 5.0 + vSeed * 40.0, r * 1.5)) * 0.6 + vnoise(vec2(ang * 13.0, r * 3.0 + vSeed * 9.0)) * 0.4;
+    float k = r / R + (streak - 0.5) * 0.45 + (vnoise(q * 3.0 + vSeed * 20.0) - 0.5) * 0.25;
+    a = (1.0 - smoothstep(0.25, 1.0, k)) * 0.95;
+    col = mix(col, col * 3.5 + vec3(0.1, 0.06, 0.02), smoothstep(0.35, 0.95, k));
+  } else if (vKind == K_HOLE) {
+    // A bullet hole in the floor: a dark pit and a faint scuff round it.
+    a = max(fill(r - R * 0.5), (1.0 - smoothstep(0.0, R * 1.4 + TEXEL, r)) * 0.35);
+  } else if (vKind == K_PRINT) {
+    // A boot print, toe along +x: a sole and a heel.
+    float sole = length(max(abs(q - vec2(0.045, 0.0)) - vec2(0.075, 0.02), 0.0)) - 0.028;
+    float heel = length(max(abs(q - vec2(-0.1, 0.0)) - vec2(0.022, 0.012), 0.0)) - 0.026;
+    a = fill(min(sole, heel));
+  }
+  a *= vCol.a;
+  if (a < 0.002) discard;
+  outColor = vec4(col * a, a);
+}
+`;

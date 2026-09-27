@@ -31,6 +31,23 @@ export async function holdUntil(page: Page, key: string, condition: string, time
     .catch(() => {});
 }
 
+/**
+ * Reload the page with extra URL options (client/url-options.ts: `map=test-yard`,
+ * `ai=1`, `bots=2v3`) and wait until the shaders are built again. For a
+ * scenario that needs something other than the default page.
+ */
+export async function reopen(page: Page, query: string): Promise<void> {
+  const url = new URL(page.url());
+  for (const [k, v] of new URLSearchParams(query)) url.searchParams.set(k, v);
+  await page.goto(url.toString());
+  await page.waitForFunction("(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false", null, {
+    timeout: 120_000,
+    polling: 100,
+  });
+  const fatal = (await page.evaluate("document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''")) as string;
+  if (fatal) fail(`reopen(${query}): ${fatal}`);
+}
+
 /** Fail the run (exit code 1) with a message, without stopping the scenario. */
 export function fail(message: string): void {
   console.log(`[shot] CHECK FAILED: ${message}`);

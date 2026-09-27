@@ -7,15 +7,21 @@
  * `spatial.ts`), wall-echo taps on a channel (`echoes.ts`), a voice budget
  * (`voices.ts`: a stolen voice fades out in 20 ms), a master low-pass the
  * flashbang closes (everything muffled) with a `post` bus after it for the
- * ringing, master / sfx / ambience volumes, and a brick-wall limiter so a
- * firefight never clips. It runs on a live AudioContext (unlocked by the first
- * user gesture) or on an OfflineAudioContext (tools/render-sounds.ts).
+ * ringing, master / sfx / ambience volumes, a subsonic high-pass (the brown
+ * noise tails and gliding thumps carry energy below hearing that would only
+ * drive the compressor), a limiter so a firefight never clips, and a soft
+ * clipper after it that rounds off the odd sample the limiter lets through.
+ * A voice is disconnected once its budget time is up (or 80 ms after it is
+ * stolen), so finished sounds leave the graph. It runs on a live AudioContext
+ * (unlocked by the first user gesture) or on an OfflineAudioContext
+ * (tools/render-sounds.ts).
  *
  *   sfx ─┐                                         post (ringing) ─┐
- *   ambience ─┼─► mix ─► muffle low-pass ─► master (volume) ◄─────────┘ ─► compressor ─► limiter ─► out
+ *   ambience ─┼─► mix ─► muffle low-pass ─► master (volume) ◄─────────┘ ─► high-pass ─► compressor ─► limiter ─► clipper ─► out
  *   reverb ───┘
  */
 import { clamp } from "../core/math";
+import { makeImpulse, makeNoise, softClipCurve } from "./buffers";
 import type { EchoTap } from "./echoes";
 import type { Placement } from "./spatial";
 import { VoiceBudget, type VoiceKind } from "./voices";
@@ -27,6 +33,8 @@ export interface Voice {
   out: GainNode;
   /** Start time (context seconds), distance delay included. */
   t: number;
+  /** Taken over by a newer sound and fading out: leave its gain alone. */
+  stolen: boolean;
 }
 
 export interface Volumes {
@@ -45,8 +53,14 @@ export interface ChannelOptions {
 
 const MASTER_LEVEL = 0.8;
 /** Sounds start this far ahead of `currentTime`, so their first samples are never cut. */
-const LEAD = 0.006;
+export const LEAD = 0.006;
 const STEAL_FADE = 0.02;
+/** Below this (Hz) nothing is heard, only headroom lost. */
+const SUBSONIC = 25;
+/** The soft clipper is straight up to this level, then bends smoothly toward CLIP_CEILING. */
+const CLIP_KNEE = 0.85;
+const CLIP_CEILING = 0.99;
+const REVERB_SECONDS = 1.9;
 /** Master low-pass wide open, and fully shut by a flashbang (Hz). */
 const MUFFLE_OPEN = 20000;
 const MUFFLE_SHUT = 280;
@@ -63,7 +77,7 @@ export class AudioCore {
   post!: GainNode;
   noise!: AudioBuffer;
   brown!: AudioBuffer;
-  readonly budget = new VoiceBudget<GainNode>();
+  readonly budget = new VoiceBudget<Voice>();
   /** Oscillators and noise sources started so far (debug stats). */
   sources = 0;
   private master!: GainNode;
@@ -86,13 +100,23 @@ export class AudioCore {
     return this.ctx?.state ?? "locked";
   }
 
+  constructor() {
+    this.budget.onRelease = (v) => v.out.disconnect();
+  }
+
   /** Create (first call) and resume the live context. Call from a user gesture; safe to repeat. */
   unlock(): void {
     if (!this.ctx) {
       const w = globalThis as unknown as { AudioContext?: Ctor; webkitAudioContext?: Ctor };
       const C = w.AudioContext ?? w.webkitAudioContext;
       if (!C) return;
-      this.build(new C({ latencyHint: "interactive" }));
+      let ctx: AudioContext;
+      try {
+        ctx = new C({ latencyHint: "interactive" });
+      } catch {
+        return; // No audio device (or too many contexts): the game runs silent, the next gesture tries again.
+      }
+      this.build(ctx);
     }
     const ctx = this.ctx as AudioContext | null;
     if (ctx && !this.offline && ctx.state === "suspended") void ctx.resume().catch(() => {});
@@ -122,33 +146,48 @@ export class AudioCore {
     this.ambience.gain.setTargetAtTime(this.volumes.ambience, t, 0.05);
   }
 
-  /** Close the master low-pass: 0 open, 1 everything muffled (flashbang). `at` defaults to now. */
+  /**
+   * Close the master low-pass: 0 open, 1 everything muffled (flashbang), from
+   * `at` (default now). The latest call wins: a change still scheduled ahead
+   * (a bang yet to arrive) is dropped.
+   */
   setMuffle(amount: number, at = this.now, smoothing = 0.06): void {
     const a = clamp(amount, 0, 1);
     if (!this.ctx || Math.abs(a - this.muffle) < 0.005) return;
     this.muffle = a;
     // Exponential in frequency, so the muffle feels even as it lifts.
     const f = MUFFLE_OPEN * Math.pow(MUFFLE_SHUT / MUFFLE_OPEN, a);
-    this.muffleLp.frequency.setTargetAtTime(f, at, smoothing);
+    const freq = this.muffleLp.frequency;
+    freq.cancelScheduledValues(Math.min(at, this.now));
+    freq.setTargetAtTime(f, at, smoothing);
   }
 
   get muffled(): number {
     return this.muffle;
   }
 
+  /** When a sound scheduled now starts (context seconds): `currentTime` plus the lead. */
+  get start(): number {
+    return (this.ctx?.currentTime ?? 0) + LEAD;
+  }
+
   /**
    * A channel placed in the world: `p` gives its delay, gain, air low-pass
-   * and pan. Returns null when the voice budget drops it.
+   * and pan; `at` is when the event happens (its distance delay comes on
+   * top). Returns null when the voice budget drops it.
    */
-  channel(kind: VoiceKind, p: Placement, opts: ChannelOptions, enclosure = 0): Voice | null {
+  channel(kind: VoiceKind, p: Placement, opts: ChannelOptions, enclosure = 0, at = this.start): Voice | null {
     const ctx = this.ctx;
     if (!ctx) return null;
-    const t = ctx.currentTime + LEAD + p.delay;
+    const t = at + p.delay;
     const out = ctx.createGain();
-    if (!this.budget.admit(kind, ctx.currentTime, t + opts.dur, out, opts.priority)) return null;
+    const input = ctx.createGain();
+    const voice: Voice = { input, out, t, stolen: false };
+    // Admitted (and older voices expired and released) by the context's clock, never ahead of it: a voice whose
+    // time runs out between now and `at` is still sounding.
+    if (!this.budget.admit(kind, ctx.currentTime, t + opts.dur, voice, opts.priority)) return null;
     const stolen = this.budget.stolen;
     if (stolen) this.fadeOut(stolen);
-    const input = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = p.cutoff;
@@ -163,7 +202,7 @@ export class AudioCore {
       send.gain.value = sendLevel;
       out.connect(send).connect(this.reverbIn);
     }
-    return { input, out, t };
+    return voice;
   }
 
   /**
@@ -171,11 +210,12 @@ export class AudioCore {
    * thread stops pulling its still-scheduled sources (a stolen HE tail keeps
    * running for seconds otherwise).
    */
-  private fadeOut(out: GainNode): void {
+  private fadeOut(v: Voice): void {
     const ctx = this.ctx!;
-    out.gain.cancelScheduledValues(ctx.currentTime);
-    out.gain.setTargetAtTime(0, ctx.currentTime, STEAL_FADE / 3);
-    if (!this.offline) setTimeout(() => out.disconnect(), STEAL_FADE * 4000);
+    v.stolen = true;
+    v.out.gain.cancelScheduledValues(ctx.currentTime);
+    v.out.gain.setTargetAtTime(0, ctx.currentTime, STEAL_FADE / 3);
+    if (!this.offline) setTimeout(() => v.out.disconnect(), STEAL_FADE * 4000);
   }
 
   /** Wall echoes: delayed, darkened copies of the voice, panned toward each wall (at most `max` taps). */
@@ -201,7 +241,7 @@ export class AudioCore {
   stopAll(): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    this.budget.drain((g) => this.fadeOut(g));
+    this.budget.drain((v) => this.fadeOut(v));
   }
 
   /** Oscillator with an exponential pitch glide and a percussive envelope. */
@@ -281,9 +321,16 @@ export class AudioCore {
     comp.ratio.value = 4;
     comp.attack.value = 0.003;
     comp.release.value = 0.25;
+    const subsonic = ctx.createBiquadFilter();
+    subsonic.type = "highpass";
+    subsonic.frequency.value = SUBSONIC;
+    subsonic.Q.value = Math.SQRT1_2;
     this.master = ctx.createGain();
     this.master.gain.value = this.volumes.master * MASTER_LEVEL;
-    this.master.connect(comp).connect(limiter).connect(ctx.destination);
+    const clipper = ctx.createWaveShaper();
+    clipper.curve = softClipCurve(CLIP_KNEE, CLIP_CEILING);
+    clipper.oversample = "2x";
+    this.master.connect(subsonic).connect(comp).connect(limiter).connect(clipper).connect(ctx.destination);
 
     this.muffleLp = ctx.createBiquadFilter();
     this.muffleLp.type = "lowpass";
@@ -302,60 +349,14 @@ export class AudioCore {
     this.ambience.gain.value = this.volumes.ambience;
     this.ambience.connect(mix);
 
-    this.noise = this.makeNoise(false);
-    this.brown = this.makeNoise(true);
+    this.noise = makeNoise(ctx, false);
+    this.brown = makeNoise(ctx, true);
     const reverb = ctx.createConvolver();
-    reverb.buffer = this.makeImpulse(1.9);
+    reverb.buffer = makeImpulse(ctx, REVERB_SECONDS);
     this.reverbIn = ctx.createGain();
     this.reverbIn.gain.value = 0.8;
     const wet = ctx.createGain();
     wet.gain.value = 0.5;
     this.reverbIn.connect(reverb).connect(wet).connect(this.sfx);
-  }
-
-  private makeNoise(brown: boolean): AudioBuffer {
-    const ctx = this.ctx!;
-    const len = ctx.sampleRate * 3;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      if (brown) {
-        last = (last + 0.02 * white) / 1.02;
-        data[i] = last * 3.5;
-      } else {
-        data[i] = white;
-      }
-    }
-    return buf;
-  }
-
-  /**
-   * A sunlit courtyard rather than Sonic Sense's cave: a few hard early
-   * reflections off stone, then a shorter, brighter tail that darkens as it dies.
-   */
-  private makeImpulse(seconds: number): AudioBuffer {
-    const ctx = this.ctx!;
-    const rate = ctx.sampleRate;
-    const len = Math.floor(rate * seconds);
-    const buf = ctx.createBuffer(2, len, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buf.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / rate;
-        const decay = Math.pow(1 - t / seconds, 2) * Math.exp(-t * 2.4);
-        const darken = 0.3 + 0.65 * Math.exp(-t * 3);
-        lp += (Math.random() * 2 - 1 - lp) * darken;
-        data[i] = lp * decay * (t < 0.008 ? 0 : 0.8);
-      }
-      for (let k = 0; k < 10; k++) {
-        const t = 0.01 + Math.random() * 0.09;
-        const idx = Math.floor(t * rate);
-        if (idx < len) data[idx] = data[idx]! + (Math.random() < 0.5 ? -1 : 1) * (0.45 - t * 2.5);
-      }
-    }
-    return buf;
   }
 }

@@ -1,9 +1,10 @@
 /**
  * Occlusion-row semantics on the CPU (PLAN §3 "Light" and "Line of sight").
  * glsl/occlusion.ts computes exactly this per texel on the GPU; this module is
- * the reference: Visibility.canSee() uses it for the client systems, and the
- * tests check the two readings of a row agree (the `occlusion` shot scenario
- * compares it with the GPU rows).
+ * the reference: the tests check the two readings of a row agree (the
+ * `occlusion` shot scenario compares it with the GPU rows), and that the eye's
+ * row follows the sim's line of sight (sim/los.ts lineOfSight), which is what
+ * Visibility.canSee() asks for the client systems.
  *
  * From an origin, a ray is walked tile by tile (a DDA). It stops at the first
  * solid that is at least `hardHeight` tall (the eye: every solid, PLAN §3 —
@@ -121,7 +122,14 @@ export function marchReach(
   return out;
 }
 
-/** Shorten `reach` where the ray meets a dense smoke cloud (the eye row only). */
+/**
+ * Shorten `reach` where the ray crosses a dense smoke cloud (the eye row
+ * only), by the sim's rule (`smokeClear` in sim/los.ts): a cloud hides what
+ * lies more than SMOKE_SEE_INTO into it along the line. So the reach ends
+ * that far past where the ray enters the cloud (from inside it, that far
+ * from the eye), and a chord through the cloud no longer than that (a ray
+ * grazing its edge) hides nothing.
+ */
 export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], reach: number): number {
   let r = reach;
   for (const c of smokes) {
@@ -131,10 +139,11 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
     const b = fx * dx + fy * dy;
     const k = fx * fx + fy * fy - c.radius * c.radius;
     const disc = b * b - k;
-    if (disc < 0) continue;
+    if (disc <= 0) continue;
     const sq = Math.sqrt(disc);
-    if (-b + sq < 0) continue;
-    r = Math.min(r, Math.max(-b - sq, 0) + SMOKE_SEE_INTO);
+    const enter = Math.max(-b - sq, 0);
+    if (-b + sq - enter <= SMOKE_SEE_INTO) continue;
+    r = Math.min(r, enter + SMOKE_SEE_INTO);
   }
   return r;
 }

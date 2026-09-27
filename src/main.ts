@@ -1,10 +1,13 @@
 /**
  * Entry point: create the renderer, input and game, expose window.__echo,
  * and start the loop (unless the page was opened with ?manual).
+ *
+ * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`).
  */
 import { Input } from "./core/input";
 import { createDebugApi, type EchoDebug } from "./client/debug";
 import { Game } from "./client/game";
+import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 
 declare global {
@@ -35,7 +38,7 @@ function boot(): void {
     return;
   }
   const input = new Input(canvas);
-  const game = new Game(renderer, input);
+  const game = new Game(renderer, input, optionsFromQuery(params));
   game.onFatal = showFatal;
   game.onReady = () => document.getElementById("loading")?.setAttribute("hidden", "");
   window.__echo = createDebugApi(game);

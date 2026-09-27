@@ -9,8 +9,10 @@
  * no game), posts each render back as a 16-bit WAV, and draws a contact sheet
  * (waveform over a log-frequency spectrogram) saved as sheet.png. Prints peak
  * and RMS levels, flags clipping, and writes summary.json. Names limit the run
- * to those sounds (see `__echo.ext.audio.list()`, plus flashbang-blind,
- * ambience-day / -night / -arcade and firefight).
+ * to those sounds (see `__echo.ext.audio.list()`, plus the scenes and
+ * measurements in tools/render-sounds/jobs.ts). A full run then renders every
+ * one-cue sound dry and fails if any rings longer than its voice-budget
+ * `dur` (the engine releases the voice's nodes then).
  */
 import { chromium } from "playwright-core";
 import page from "./render-sounds/index.html";
@@ -34,6 +36,13 @@ const server = Bun.serve({
   },
   development: { hmr: false, console: false },
 });
+
+interface VoiceLength {
+  name: string;
+  cue: string;
+  length: number;
+  dur: number;
+}
 
 interface Result {
   name: string;
@@ -72,7 +81,15 @@ try {
     );
     if (r.clipped > 0 || r.peak < 0.001) failed = true;
   }
-  await Bun.write(`${outDir}/summary.json`, JSON.stringify(results, null, 2));
+  let lengths: VoiceLength[] = [];
+  if (only.length === 0) {
+    lengths = (await tab.evaluate("window.__voiceLengths()")) as VoiceLength[];
+    const over = lengths.filter((l) => l.length > l.dur + 0.01);
+    for (const l of over) console.log(`VOICE TOO SHORT: ${l.name} rings ${l.length.toFixed(2)} s, its ${l.cue} voice claims ${l.dur} s`);
+    if (over.length > 0) failed = true;
+    else console.log(`\nvoice lengths: all ${lengths.length} one-cue sounds fall silent within their budget dur`);
+  }
+  await Bun.write(`${outDir}/summary.json`, JSON.stringify({ results, lengths }, null, 2));
   await tab.screenshot({ path: `${outDir}/sheet.png`, fullPage: true });
   console.log(`\n${results.length} sounds rendered in ${((performance.now() - t0) / 1000).toFixed(1)}s → ${outDir} (WAVs, sheet.png, summary.json)`);
 } finally {

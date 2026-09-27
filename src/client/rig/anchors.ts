@@ -8,8 +8,13 @@
  * drawn yet, tests, a server) they fall back to the weapon at its ready
  * hold along the aim (grip ~0.3 m ahead at ~1.3 m, muzzle beyond it).
  *
- *   muzzleAnchor(soldier)          → the live pose (livePose(soldier.id))
- *   muzzleAnchor(soldier, pose)    → a given pose; null forces the fallback
+ * Same signature as the effects track's stand-in (client/systems/effects-anchors.ts),
+ * so switching over is a change of import path:
+ *
+ *   muzzleAnchor(soldier)                   the weapon in hand, the live pose (livePose(soldier.id))
+ *   muzzleAnchor(soldier, weapon, aim)      `weapon`: the live pose if it holds that weapon, else the
+ *                                           ready hold along `aim`
+ *   muzzleAnchor(soldier, weapon, aim, pose) a given pose (null: always the ready hold)
  *
  * Pure apart from reading the live-pose table the soldier system fills.
  */
@@ -43,22 +48,34 @@ export function publishPose(soldierId: number, pose: RigPose | null): void {
 /** Soldier system only: forget every pose (restart). */
 export const clearPoses = (): void => LIVE.clear();
 
-function anchorAt(soldier: Soldier, pose: RigPose | null | undefined, point: (id: WeaponId) => WPoint, side: (yaw: number, pitch: number) => [number, number, number]): Anchor {
+/** What the anchors need of a soldier (a full Soldier will do). */
+export type Holder = Pick<Soldier, "id" | "x" | "y" | "aim"> & Partial<Pick<Soldier, "activeSlot" | "slots" | "grenadeKind">>;
+
+function inHand(soldier: Holder): WeaponId {
+  return soldier.slots && soldier.activeSlot !== undefined && soldier.grenadeKind ? activeWeapon(soldier as Soldier) : "carbine";
+}
+
+function anchorAt(
+  soldier: Holder,
+  weapon: WeaponId,
+  aim: number,
+  pose: RigPose | null | undefined,
+  point: (id: WeaponId) => WPoint,
+  side: (yaw: number, pitch: number) => [number, number, number],
+): Anchor {
   const w = pose?.weapon;
-  if (w && w.id) {
-    const p = point(w.id);
-    const at = weaponPoint(w.origin, w.yaw, w.pitch, p);
+  if (w && w.id === weapon) {
+    const at = weaponPoint(w.origin, w.yaw, w.pitch, point(weapon));
     const [dx, dy, dz] = side(w.yaw, w.pitch);
     return { x: at.x, y: at.y, z: at.z, dirX: dx, dirY: dy, dirZ: dz };
   }
-  // No pose: the weapon at its ready hold (the rig's pose standing still), pointing along the aim.
-  const id = activeWeapon(soldier);
-  const hold = holdFor(id);
-  const c = Math.cos(soldier.aim);
-  const s = Math.sin(soldier.aim);
+  // No pose for that weapon: it sits at its ready hold (the rig's pose standing still), along the aim.
+  const hold = holdFor(weapon);
+  const c = Math.cos(aim);
+  const s = Math.sin(aim);
   const origin = { x: soldier.x + c * hold.forward - s * hold.right, y: soldier.y + s * hold.forward + c * hold.right, z: hold.up };
-  const at = weaponPoint(origin, soldier.aim, 0, point(id));
-  const [dx, dy, dz] = side(soldier.aim, 0);
+  const at = weaponPoint(origin, aim, 0, point(weapon));
+  const [dx, dy, dz] = side(aim, 0);
   return { x: at.x, y: at.y, z: at.z, dirX: dx, dirY: dy, dirZ: dz };
 }
 
@@ -78,11 +95,11 @@ function ejectDir(yaw: number, pitch: number): [number, number, number] {
 }
 
 /** The muzzle of the weapon in hand: where the flash and tracer start, and the barrel's direction. */
-export function muzzleAnchor(soldier: Soldier, pose: RigPose | null | undefined = livePose(soldier.id)): Anchor {
-  return anchorAt(soldier, pose, (id) => ({ x: WEAPON_GEOMETRY[id].muzzle, y: 0, z: WEAPON_GEOMETRY[id].bore }), along);
+export function muzzleAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id)): Anchor {
+  return anchorAt(soldier, weapon, aim, pose, (id) => ({ x: WEAPON_GEOMETRY[id].muzzle, y: 0, z: WEAPON_GEOMETRY[id].bore }), along);
 }
 
 /** The ejection port of the weapon in hand: where a casing appears, and the way it is thrown. */
-export function ejectAnchor(soldier: Soldier, pose: RigPose | null | undefined = livePose(soldier.id)): Anchor {
-  return anchorAt(soldier, pose, (id) => WEAPON_GEOMETRY[id].port, ejectDir);
+export function ejectAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id)): Anchor {
+  return anchorAt(soldier, weapon, aim, pose, (id) => WEAPON_GEOMETRY[id].port, ejectDir);
 }

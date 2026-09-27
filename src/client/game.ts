@@ -34,10 +34,37 @@ export interface GameInput extends InputSource {
   endFrame(): void;
 }
 
+/** Bots besides the local player: teammates (team 0) and enemies (team 1). */
+export interface BotRoster {
+  friends: number;
+  enemies: number;
+}
+
 export interface GameOptions {
   map?: MapDef;
   seed?: number;
   settings?: Partial<SandboxSettings>;
+  /** Default: one enemy, "Viper" (?bots=FvE in the page URL). */
+  bots?: BotRoster;
+}
+
+/** The sandbox roster without a panel (PLAN §4): one bot to fight. */
+export const DEFAULT_BOTS: BotRoster = { friends: 0, enemies: 1 };
+/** Most bots a side the URL may ask for. */
+export const MAX_BOTS_PER_TEAM = 8;
+const ENEMY_NAMES = ["Viper", "Cobra", "Jackal", "Mamba", "Hyena", "Adder", "Krait", "Taipan"] as const;
+const FRIEND_NAMES = ["Hawk", "Falcon", "Kestrel", "Merlin", "Harrier", "Osprey", "Kite", "Hobby"] as const;
+const ENEMY_GUNS = ["carbine", "longshot", "scattergun"] as const;
+const FRIEND_GUNS = ["carbine", "scattergun", "longshot"] as const;
+
+/** Add the roster's bots to the sim: Viper (the first enemy) right after the player, so it stays the first bot in the roster. */
+export function addBots(sim: Sim, bots: BotRoster): void {
+  const enemies = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots.enemies)));
+  const friends = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots.friends)));
+  for (let i = 0; i < Math.max(enemies, friends); i++) {
+    if (i < enemies) sim.addSoldier({ name: ENEMY_NAMES[i]!, team: 1, isBot: true, primary: ENEMY_GUNS[i % ENEMY_GUNS.length]! });
+    if (i < friends) sim.addSoldier({ name: FRIEND_NAMES[i]!, team: 0, isBot: true, primary: FRIEND_GUNS[i % FRIEND_GUNS.length]! });
+  }
 }
 
 /** Longest real frame the game catches up on (a longer hitch is dropped). */
@@ -93,8 +120,7 @@ export class Game implements ClientContext {
     this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings) });
     const me = this.sim.addSoldier({ name: "Player", team: 0 });
     this.localId = me.id;
-    // Someone to look at on the other team (M5 gives bots a brain).
-    this.sim.addSoldier({ name: "Viper", team: 1, isBot: true });
+    addBots(this.sim, opts.bots ?? DEFAULT_BOTS);
     this.textures = new LevelTextures(renderer.gl, this.sim.map.data);
     renderer.setLevel(this.textures);
     this.builder = new FrameBuilder(this.post);
@@ -202,7 +228,7 @@ export class Game implements ClientContext {
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
-    this.visibility.update(this.sim, this.localId, this.settings);
+    this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
     for (const s of this.systems) s.update?.(this, frame);
     this.glow.update(frame.dt);
     this.lit.update(frame.dt);

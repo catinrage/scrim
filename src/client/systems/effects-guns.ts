@@ -1,0 +1,198 @@
+/**
+ * Gunfire (effects track, PLAN §3 "Shot", "Casing", "Near miss", "Reload"):
+ * the star-shaped muzzle flash, its shadow-casting warm light (~60 ms), a
+ * smoke wisp, the camera kick; a tracer on every bullet (80 m/s, the bright
+ * round brighter, a round that whizzes past the local player bright too); brass
+ * thrown to the right that bounces on the floor and off walls; the flinch of a
+ * near miss; the magazine dropped on a reload.
+ */
+import type { SimEventMap } from "../../sim/events";
+import type { Soldier } from "../../sim/state";
+import type { WeaponId } from "../../sim/types";
+import { GLOW_KIND, LIT_KIND } from "../particles";
+import { ejectAnchor, muzzleAnchor } from "./effects-anchors";
+import { PRIORITY, TIER, type FxEnv } from "./effects-core";
+import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_BRIGHT, TRACER_DIM, scale, type GunLook } from "./effects-palette";
+
+/** Tracers fly this fast (m/s): slow enough for the eye to follow (PLAN §4). */
+export const TRACER_SPEED = 80;
+/** Seconds a muzzle flash (sprite and light) lasts. */
+export const FLASH_LIFE = 0.06;
+/** Casings and magazines lie this long (s) before they fade. */
+const CASING_LIFE = [14, 20] as const;
+const MAG_LIFE = 28;
+/** Steps along a hidden shooter's tracer to find where it comes into sight (m). */
+const SIGHT_STEP = 0.5;
+
+function lookOf(weapon: WeaponId): GunLook | undefined {
+  return GUN_LOOK[weapon];
+}
+
+/** A shot: flash, light, smoke, casing, kick. */
+export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
+  fx.count("shot");
+  const { ctx, rng } = fx;
+  const s = ctx.sim.soldier(e.soldierId);
+  const look = lookOf(e.weapon);
+  if (!s || !look) return;
+  const local = s.id === ctx.localId;
+  const dx = Math.cos(e.angle);
+  const dy = Math.sin(e.angle);
+  if (local) {
+    ctx.camera.kick(-dx * look.kick + rng.range(-0.02, 0.02), -dy * look.kick + rng.range(-0.02, 0.02));
+    ctx.camera.shake(look.shake);
+  }
+  // The muzzle: the rig's (fallback: aim × barrel), unless a wall pulled the sim's muzzle in closer.
+  const m = muzzleAnchor(s, e.weapon, e.angle);
+  const simReach = Math.hypot(e.x - s.x, e.y - s.y);
+  const mx = simReach < 0.5 ? e.x : m.x;
+  const my = simReach < 0.5 ? e.y : m.y;
+  if (fx.hidden(s.team, mx, my)) return;
+  const glow = ctx.glow;
+  const k = rng.range(0.85, 1.15);
+  // Star sprite: its back end at the muzzle, the long spike forward; a round glow under it for the bloom.
+  const reach = look.flash * (1 + look.stretch);
+  glow.spawn({ x: mx + dx * reach * 0.45, y: my + dy * reach * 0.45, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, k), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
+  glow.spawn({ x: mx + dx * 0.05, y: my + dy * 0.05, z: m.z, life: FLASH_LIFE * 1.3, size: look.flash * 1.8, color: scale(FLASH_SPRITE, 0.14 * k), kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: FLASH_LIFE });
+  const sparks = fx.budget(glow, e.weapon === "scattergun" ? 7 : 3, TIER.Cosmetic);
+  for (let i = 0; i < sparks; i++) {
+    const a = e.angle + rng.range(-0.35, 0.35);
+    const v = rng.range(5, 11);
+    glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
+  }
+  fx.lights.add({ x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z, color: scale(FLASH_LIGHT, look.light * k), radius: look.reach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
+  // A wisp of smoke drifting off the muzzle.
+  const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
+  for (let i = 0; i < puffs; i++) {
+    const v = rng.range(0.4, 1.4);
+    ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, kind: LIT_KIND.Puff, fadeIn: 0.05 });
+  }
+  if (look.casing) {
+    if (look.casing.delay <= 0) ejectCasing(fx, s, e.weapon, look);
+    else fx.after(look.casing.delay, () => {
+      const now = ctx.sim.soldier(e.soldierId);
+      if (now?.alive) ejectCasing(fx, now, e.weapon, look);
+    });
+  }
+}
+
+/** Brass (or a shotgun hull) out of the port, to the right, tumbling. */
+export function ejectCasing(fx: FxEnv, s: Soldier, weapon: WeaponId, look: GunLook): void {
+  const c = look.casing;
+  const { ctx, rng } = fx;
+  if (!c || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
+  const p = ejectAnchor(s, weapon);
+  const v = rng.range(1.3, 2.2);
+  const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(p.x), Math.floor(p.y))];
+  ctx.lit.spawn({
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    vx: p.dirX * v + s.vx + rng.range(-0.3, 0.3),
+    vy: p.dirY * v + s.vy + rng.range(-0.3, 0.3),
+    vz: p.dirZ * v + rng.range(0.6, 1.4),
+    life: rng.range(CASING_LIFE[0], CASING_LIFE[1]),
+    size: c.width,
+    color: c.color,
+    gravity: 9.8,
+    kind: LIT_KIND.Casing,
+    stretch: c.stretch,
+    walls: true,
+    restitution: floor.restitution + 0.08,
+    friction: 0.72,
+    slide: floor.slide,
+    angle: s.aim + Math.PI / 2 + rng.range(-0.6, 0.6),
+    spin: rng.range(14, 28) * (rng.chance(0.5) ? 1 : -1),
+    fadeIn: 1e-4,
+    fadeOut: 2,
+  });
+}
+
+/** A bullet's tracer, from the muzzle to where it stopped. */
+export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
+  fx.count("bullet");
+  const { ctx, rng } = fx;
+  const look = lookOf(e.weapon);
+  let x0 = e.x0;
+  let y0 = e.y0;
+  const dx = e.x1 - x0;
+  const dy = e.y1 - y0;
+  let len = Math.hypot(dx, dy);
+  if (len < 0.05) return;
+  const ux = dx / len;
+  const uy = dy / len;
+  const team = fx.teamOf(e.soldierId);
+  // A hidden enemy's tracer comes out of the fog where the eye first sees its path.
+  if (fx.hidden(team, x0, y0)) {
+    let t = SIGHT_STEP;
+    while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t)) t += SIGHT_STEP;
+    if (t >= len) return;
+    x0 += ux * t;
+    y0 += uy * t;
+    len -= t;
+  }
+  const passed = fx.nearMiss.delete(e.soldierId);
+  const bright = e.tracer || passed;
+  const pellet = e.weapon === "scattergun";
+  const w = (look?.tracer ?? 1) * (bright ? 0.05 : 0.034);
+  const tail = (bright ? 2.6 : 1.6) * (pellet ? 0.6 : 1);
+  const color = bright ? TRACER_BRIGHT : TRACER_DIM;
+  const k = rng.range(0.9, 1.1) * (pellet && !passed ? 0.55 : 1);
+  if (fx.budget(ctx.glow, 1, bright ? TIER.Vital : TIER.Normal) === 0) return;
+  ctx.glow.spawnTracer(x0, y0, e.z, ux, uy, len, TRACER_SPEED, tail, w, scale(color, k));
+}
+
+/** A round whizzed past someone: the local player flinches, and that round's tracer is drawn bright. */
+export function onWhizz(fx: FxEnv, e: SimEventMap["whizz"]): void {
+  fx.count("whizz");
+  const { ctx, rng } = fx;
+  if (e.soldierId !== ctx.localId) return;
+  fx.nearMiss.add(e.shooterId);
+  const me = ctx.sim.soldier(ctx.localId);
+  if (!me) return;
+  // Flinch away from where it passed, and a touch of shake.
+  const ax = me.x - e.x;
+  const ay = me.y - e.y;
+  const d = Math.hypot(ax, ay) || 1;
+  const k = 0.09 * (1 - Math.min(1, e.distance));
+  ctx.camera.kick((ax / d) * k + rng.range(-0.015, 0.015), (ay / d) * k + rng.range(-0.015, 0.015));
+  ctx.camera.shake(0.05 + 0.05 * (1 - Math.min(1, e.distance)));
+}
+
+/** A reload keyframe: at `magOut` the magazine falls from the gun and stays on the floor a while. */
+export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
+  if (e.stage !== "magOut") return;
+  fx.count("magOut");
+  const { ctx, rng } = fx;
+  const s = ctx.sim.soldier(e.soldierId);
+  const mag = lookOf(e.weapon)?.mag;
+  if (!s || !mag || fx.hidden(s.team, s.x, s.y)) return;
+  const c = Math.cos(s.aim);
+  const sn = Math.sin(s.aim);
+  const along = e.weapon === "sidearm" ? 0.32 : 0.34;
+  const x = s.x + c * along - sn * 0.03;
+  const y = s.y + sn * along + c * 0.03;
+  const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(x), Math.floor(y))];
+  ctx.lit.spawn({
+    x,
+    y,
+    z: 0.95,
+    vx: s.vx * 0.8 - sn * rng.range(-0.3, 0.5),
+    vy: s.vy * 0.8 + c * rng.range(-0.3, 0.5),
+    vz: rng.range(-0.4, 0.2),
+    life: MAG_LIFE,
+    size: mag.width,
+    color: [0.09, 0.09, 0.1],
+    gravity: 9.8,
+    kind: LIT_KIND.Brick,
+    stretch: mag.stretch,
+    walls: true,
+    restitution: floor.restitution * 0.6,
+    friction: 0.5,
+    slide: floor.slide * 1.5,
+    angle: s.aim + rng.range(-0.5, 0.5),
+    spin: rng.range(-4, 4),
+    fadeIn: 1e-4,
+    fadeOut: 3,
+  });
+}

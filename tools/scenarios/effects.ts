@@ -1,4 +1,316 @@
-/** effects track scenarios (own file). Planned: the golden-hour burst, explosions, smoke, flashbang, decals. */
-import type { Scenarios } from "./common";
+/**
+ * effects track scenarios (own file), on Dust Yard with the bots still
+ * (helpers in effects-kit.ts). Frames are taken right after the event they
+ * show (stepUntil), so a 60 ms flash is in them; each scenario fails the run
+ * if an effect it expects never happened.
+ *
+ * - `fx-burst`: the golden-hour carbine burst across the courtyard (PLAN §8
+ *   moment 1), with close-ups of the far wall and of the brass.
+ * - `fx-guns`: the Scattergun's pellet fan and the Longshot's bright round,
+ *   its bolt casing, and the scope mask.
+ * - `fx-impacts`: a crate, the range's metal backstop, the floor, a dummy and
+ *   a body; the reload's dropped magazine.
+ * - `fx-he`: an HE bank shot rolling into the grenade yard's corner (§8
+ *   moment 2): the arc while held, the throw, and frames across the blast.
+ * - `fx-flash`: a flashbang popped in front of the player: whiteout,
+ *   afterimage, recovery.
+ * - `fx-smoke`: a smoke cloud swelling, holding, drifting and thinning, sized
+ *   by smokeExtent().
+ * - `fx-death`: a kill and the blood pool spreading under the body.
+ * - `fx-steps`: running over sand: dust and footprints that fade.
+ * - `fx-night`: a night shot lighting the arcade (§8 moment 4).
+ */
+import { fail, log, run, type Scenarios } from "./common";
+import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
 
-export const EFFECTS_SCENARIOS: Scenarios = {};
+export const EFFECTS_SCENARIOS: Scenarios = {
+  /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
+  async "fx-burst"(page, snap) {
+    await still(page);
+    await run(page, "__echo.teleport(27.5, 18.5)");
+    await run(page, "__echo.setAim(39.4, 13.5)");
+    await run(page, "__echo.debugStep(0.4)");
+    await warmUp(page);
+    await snap("before");
+    await fireShots(page, 5);
+    await snap("mid-burst");
+    await hold(page, 2 / 64, { buttons: FIRE });
+    await fireShots(page, 3);
+    await hold(page, 3 / 64, { buttons: FIRE });
+    await snap("tracers");
+    await fireShots(page, 6);
+    await run(page, "__echo.debugStep(0.7)");
+    await snap("after-burst");
+    const s = await stats(page);
+    console.log(`[fx] after the burst: ${js(s)}`);
+    expectEvents(s, { shot: 14, bullet: 14, impact: 10 }, "burst");
+    if (s.wallMarks < 5) fail(`only ${s.wallMarks} bullet holes on the wall`);
+    // Close-ups: the far wall's faces (seen from the west, as the shooter sees them), the brass on the paving.
+    await pin(page, 35.6, 15.8, 5);
+    await run(page, "__echo.debugStep(0.02)");
+    await snap("wall-close");
+    await pin(page, 28.3, 20, 3.5);
+    await run(page, "__echo.debugStep(0.02)");
+    await snap("casings-close");
+    // A second burst seen closer, the flash and tracers large.
+    await pin(page, 31, 16.5, 8);
+    await fireShots(page, 4);
+    await snap("close-flash");
+    await hold(page, 3 / 64, { buttons: FIRE });
+    await snap("close-tracers");
+    await unpin(page);
+  },
+
+  /** The Scattergun's fan of pellets and the Longshot's round, bolt and scope. */
+  async "fx-guns"(page, snap) {
+    await still(page);
+    await run(page, "__echo.teleport(24.5, 13.5)");
+    await run(page, "__echo.setAim(34, 11.5)");
+    await arm(page, "scattergun");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    await pin(page, 28, 13, 9);
+    await fireShots(page, 1);
+    await snap("scattergun-flash");
+    await hold(page, 4 / 64);
+    await snap("scattergun-pellets");
+    await hold(page, 0.6);
+    await snap("scattergun-shell");
+    await arm(page, "longshot");
+    await run(page, "__echo.setAim(36, 12.5)");
+    await hold(page, 0.3);
+    await pin(page, 31, 13, 11);
+    await fireShots(page, 1);
+    await snap("longshot-flash");
+    await hold(page, 5 / 64);
+    await snap("longshot-round");
+    await hold(page, 0.8);
+    await unpin(page);
+    await hold(page, 0.1, { buttons: ALT });
+    await hold(page, 0.5);
+    await snap("scoped");
+    const p = await postState(page);
+    console.log(`[fx] scoped post: ${js(p)}`);
+    if (!(p.scope! > 0.9)) fail("the scope mask did not show");
+    expectEvents(await stats(page), { shot: 2, bullet: 13 }, "guns");
+  },
+
+  /** Impacts by surface, a body hit and a dummy, and a reload's dropped magazine. */
+  async "fx-impacts"(page, snap) {
+    await still(page);
+    // The range: dummies at 5 and 10 m, the corrugated metal backstop behind the berm.
+    await run(page, "__echo.teleport(4.5, 39.5)");
+    await run(page, "__echo.setAim(9.5, 39.5)");
+    await arm(page, "carbine");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    await pin(page, 7.5, 39.5, 6);
+    await fireShots(page, 2);
+    await hold(page, 3 / 64);
+    await snap("dummy-straw");
+    await run(page, "__echo.setAim(44.5, 41.5)");
+    await hold(page, 0.2);
+    await pin(page, 42.5, 41.5, 6);
+    await fireShots(page, 3);
+    await hold(page, 3 / 64);
+    await snap("sandbag-spurts");
+    // A crate in the courtyard: splinters; then the sand in front of it.
+    await unpin(page);
+    await run(page, "__echo.teleport(10.5, 12.5)");
+    await run(page, "__echo.setAim(15.5, 12.5)");
+    await hold(page, 0.3);
+    await pin(page, 13.5, 12.5, 5);
+    await fireShots(page, 3);
+    await hold(page, 4 / 64);
+    await snap("crate-splinters");
+    // A body: the Viper bot, placed in the open.
+    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.x = 14.5; b.y = 14.5; b.vx = 0; b.vy = 0; __echo.game.interp.reset(); })()`);
+    await run(page, "__echo.setAim(14.5, 14.5)");
+    await hold(page, 0.2);
+    await pin(page, 13.2, 13.8, 5);
+    await fireShots(page, 2);
+    await hold(page, 4 / 64);
+    await snap("body-hit");
+    await hold(page, 0.8);
+    await snap("blood-landed");
+    // Reload: the magazine falls and stays.
+    await unpin(page);
+    await hold(page, 0.05, { buttons: RELOAD });
+    await pin(page, 10.6, 12.6, 3);
+    await hold(page, 0.8);
+    await snap("mag-dropped");
+    await unpin(page);
+    const s = await stats(page);
+    console.log(`[fx] impacts: ${js(s)}`);
+    expectEvents(s, { impact: 4, hit: 2, magOut: 1 }, "impacts");
+  },
+
+  /** PLAN §8 moment 2: an HE banked into the corner of the grenade yard's L wall, then the blast; one more in the open. */
+  async "fx-he"(page, snap) {
+    await still(page);
+    await run(page, "__echo.teleport(48.5, 36.5)");
+    await grenadeInHand(page, "he");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    const aim = await findThrow(page, [53.3, 37.3, 55, 39], [50, 34.5, 62, 42], 2);
+    console.log(`[fx] bank shot aim: ${js(aim)}`);
+    if (!aim) fail("no throw ends in the corner");
+    await run(page, `__echo.setAim(${aim?.x ?? 56}, ${aim?.y ?? 38})`);
+    await pin(page, 53, 38.5, 9);
+    await hold(page, 0.3, { buttons: FIRE });
+    await snap("arc");
+    const dots = (await stats(page)).arcDots;
+    if (dots < 5) fail(`the predicted arc drew ${dots} dots`);
+    const before = await eventCount(page, "bounce");
+    await stepUntil(page, "__echo.game.sim.state.grenades.length > 0", 0.5);
+    await hold(page, 0.3);
+    await snap("in-flight");
+    await stepUntil(page, "(fx().events.explode || 0) > 0", 3);
+    console.log(`[fx] bounces before the blast: ${(await eventCount(page, "bounce")) - before}`);
+    await snap("boom");
+    await hold(page, 3 / 64);
+    await snap("fireball");
+    await hold(page, 0.12);
+    await snap("shockwave");
+    await hold(page, 0.35);
+    await snap("smoke-and-dust");
+    await hold(page, 2.5);
+    await snap("aftermath");
+    // In the open: the dust ring racing out over the sand.
+    await run(page, "__echo.teleport(50.5, 41.5)");
+    await grenadeInHand(page, "he");
+    await run(page, "__echo.setAim(56.5, 41.5)");
+    await pin(page, 54.5, 41.5, 9);
+    await hold(page, 0.3, { buttons: ALT });
+    await stepUntil(page, "(fx().events.explode || 0) > 1", 3);
+    await hold(page, 4 / 64);
+    await snap("open-fireball");
+    await hold(page, 0.25);
+    await snap("open-ring");
+    await hold(page, 0.9);
+    await snap("open-smoke");
+    const s = await stats(page);
+    console.log(`[fx] he: ${js(s)}`);
+    expectEvents(s, { explode: 2, bounce: 2 }, "he");
+    await unpin(page);
+  },
+
+  /** A flashbang lobbed ahead while facing it: whiteout, the afterimage, recovery. */
+  async "fx-flash"(page, snap) {
+    await still(page);
+    await run(page, "__echo.teleport(24.5, 13.5)");
+    await run(page, "__echo.setAim(29.5, 13.5)");
+    await grenadeInHand(page, "flash");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    await hold(page, 0.3, { buttons: ALT });
+    await snap("lob-arc");
+    await stepUntil(page, "(fx().events.flash || 0) > 0", 3);
+    await snap("pop");
+    const p0 = await postState(page);
+    await hold(page, 1.2);
+    await snap("whiteout");
+    await hold(page, 1.6);
+    await snap("afterimage");
+    const p1 = await postState(page);
+    await hold(page, 2.5);
+    await snap("recovered");
+    console.log(`[fx] flash post at the pop ${js(p0)}, later ${js(p1)}`);
+    if (!(p0.whiteout! > 0.5)) fail("no whiteout at the pop");
+    if (!(p1.afterimage! > 0)) fail("no afterimage while the whiteout fades");
+  },
+
+  /** A smoke grenade: the cloud swells for 2 s, holds, drifts, thins and ends; its size follows smokeExtent. */
+  async "fx-smoke"(page, snap) {
+    await still(page);
+    await run(page, "__echo.teleport(22.5, 17.5)");
+    await run(page, "__echo.setAim(26.5, 13.5)");
+    await grenadeInHand(page, "smoke");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    await pin(page, 25, 15, 13);
+    await hold(page, 0.3, { buttons: ALT });
+    await stepUntil(page, "(fx().events.smoke || 0) > 0", 3);
+    await hold(page, 0.5);
+    await snap("swelling-0.5s");
+    await hold(page, 1.0);
+    await snap("swelling-1.5s");
+    await hold(page, 2.5);
+    await snap("full-4s");
+    const size = (await run(page, `JSON.stringify(__echo.game.sim.state.smokes.map((c) => ({ age: c.age, radius: c.radius })))`)) as string;
+    console.log(`[fx] clouds: ${size}; puffs drawn ${(await stats(page)).smokePuffs}`);
+    await hold(page, 9);
+    await snap("holding-13s");
+    await hold(page, 2.2);
+    await snap("thinning-15s");
+    await hold(page, 1.5);
+    await snap("gone");
+    expectEvents(await stats(page), { smoke: 1 }, "smoke");
+    await unpin(page);
+  },
+
+  /** A kill: the blood pool spreads under the body. */
+  async "fx-death"(page, snap) {
+    await still(page);
+    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.x = 30.5; b.y = 13.5; b.vx = 0; b.vy = 0; __echo.game.interp.reset(); })()`);
+    await run(page, "__echo.teleport(24.5, 13.5)");
+    await run(page, "__echo.setAim(30.5, 13.5)");
+    await arm(page, "carbine");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    await pin(page, 29.5, 13.5, 5);
+    await stepUntil(page, "(fx().events.death || 0) > 0", 3, { buttons: FIRE });
+    await snap("kill");
+    await hold(page, 1);
+    await snap("pool-1s");
+    await hold(page, 2.5);
+    await snap("pool-3.5s");
+    await hold(page, 2);
+    await snap("pool-5.5s");
+    expectEvents(await stats(page), { death: 1 }, "death");
+    await unpin(page);
+  },
+
+  /** Running over sand: dust puffs and footprints, fading away. */
+  async "fx-steps"(page, snap) {
+    await still(page);
+    await run(page, "__echo.teleport(18.5, 13.5)");
+    await run(page, "__echo.setAim(30, 13.5)");
+    await run(page, "__echo.debugStep(0.3)");
+    await warmUp(page);
+    await hold(page, 1.2, { moveX: 1, moveY: 0 });
+    await hold(page, 0.8, { moveX: 0.6, moveY: 0.8 });
+    await pin(page, 22, 14.5, 6);
+    await hold(page, 0.05);
+    await snap("running");
+    await hold(page, 1.2);
+    await snap("footprints");
+    await hold(page, 12);
+    await snap("fading-13s");
+    await hold(page, 8);
+    await snap("gone-21s");
+    const s = await stats(page);
+    console.log(`[fx] steps: ${js(s.events)} prints ${s.decals.prints}`);
+    expectEvents(s, { step: 6 }, "steps");
+    await unpin(page);
+  },
+
+  /** PLAN §8 moment 4: at night one shot lights the arcade for a frame. */
+  async "fx-night"(page, snap) {
+    await still(page, "night");
+    await run(page, "__echo.teleport(25.5, 6.5)");
+    await run(page, "__echo.setAim(33.5, 7.5)");
+    await arm(page, "carbine");
+    await run(page, "__echo.debugStep(1.2)");
+    await warmUp(page);
+    await snap("dark");
+    await fireShots(page, 1);
+    await snap("shot-lights-the-room");
+    await hold(page, 4 / 64, { buttons: FIRE });
+    await fireShots(page, 1);
+    await snap("second-shot");
+    await hold(page, 0.4);
+    await snap("after");
+    await log(page, "night");
+  },
+};

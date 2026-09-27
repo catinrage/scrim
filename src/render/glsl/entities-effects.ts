@@ -1,2 +1,10 @@
-/** effects track entity shaders (own file). Planned: grenades, dropped magazines, casings (if not particles), scorch glows. */
-export const EFFECTS_ENTITY_SHADERS = {} as const;
+/**
+ * effects track entity shaders (own file):
+ *  - grenade: HE, flashbang and smoke grenades in flight, rolling and at rest,
+ *    and their soft shadows (entity-grenade.ts).
+ */
+import { GRENADE_FS } from "./entity-grenade";
+
+export const EFFECTS_ENTITY_SHADERS = {
+  grenade: GRENADE_FS,
+} as const;

@@ -1,18 +1,26 @@
 /**
  * Instanced particles, 12 floats each (see ParticleBatch):
- *   aPos = x, y, z, size · aColor = rgb, alpha · aVel = vx, vy, stretch, kind
+ *   aPos = x, y, z, size · aColor = rgb, alpha · aVel = vx, vy, stretch, kind + seed × 0.9
  *
- * Two kinds of batch:
+ * Two kinds of batch (client/particles.ts has the kind ids):
  *  - glow (additive, unlit): sparks, tracers, muzzle flashes, embers.
- *      kind 0 soft glow · 1 hard-cored spark · 2 thin ring · 3 streak (tracer)
- *  - lit (premultiplied alpha, lit by LIGHTING): smoke, dust, blood mist, debris.
- *      kind 0 soft puff · 1 dust mote · 2 hard chunk · 3 droplet
- * Velocity-stretched quads let tracers and sparks streak.
+ *      0 soft glow · 1 hard-cored spark · 2 thin ring · 3 streak · 4 star (muzzle
+ *      flash: spikes, the long one along the velocity) · 5 tracer (a segment
+ *      from its head back `stretch` metres) · 6 flame (a noisy fireball lick)
+ *  - lit (premultiplied alpha, lit by LIGHTING): smoke, dust, blood, debris.
+ *      0 soft puff · 1 dust mote · 2 hard chunk · 3 droplet · 4 casing (brass
+ *      cylinder along its direction, glints) · 5 slab (a flat chip) · 6 wall
+ *      mark (a bullet hole standing on a wall face; its direction is the face
+ *      normal) · 7 smoke (billowing, lit per vertex, never fogged) · 8 brick (a
+ *      rounded box: a dropped magazine, a block of debris)
+ * Velocity-stretched quads let tracers and sparks streak; oriented particles
+ * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
+ * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 
-const PARTICLE_VS_BODY = /* glsl */ `
+const ATTRIBUTES = /* glsl */ `
 layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec4 aPos;
 layout(location = 2) in vec4 aColor;
@@ -20,35 +28,116 @@ layout(location = 3) in vec4 aVel;
 out vec2 vLocal;
 out vec4 vColor;
 out vec3 vWorld;
+out vec3 vSun;
+out vec3 vAmb;
 flat out int vKind;
-void main() {
+flat out float vSeed;
+flat out float vStretch;
+flat out vec2 vDir;
+`;
+
+/** Places the corner of a particle quad in the world (shared by both batches). */
+const PLACE = /* glsl */ `
+#define K_TRACER 5
+#define K_MARK 6
+/** World position of this corner; lit: the batch is the lit one (wall marks stand on faces). */
+vec3 placeCorner(bool lit) {
+  float code = aVel.w + 0.001;
+  vKind = int(floor(code));
+  vSeed = clamp(fract(code) / 0.9, 0.0, 1.0);
+  vColor = aColor;
+  vLocal = aCorner;
   vec2 vel = aVel.xy;
   float speed = length(vel);
   vec2 dir = speed > 1e-4 ? vel / speed : vec2(1.0, 0.0);
   vec2 perp = vec2(-dir.y, dir.x);
+  vDir = dir;
+  float size = aPos.w;
+  if (!lit && vKind == K_TRACER) {
+    // From the head back along the path (stretch = length), a little past the head for its glow.
+    float len = aVel.z;
+    float along = mix(-len, size * 1.5, aCorner.x * 0.5 + 0.5);
+    vLocal = vec2(along, aCorner.y);
+    vStretch = len;
+    return vec3(aPos.xy + dir * along + perp * aCorner.y * size, aPos.z);
+  }
+  if (lit && vKind == K_MARK) {
+    // Upright on the wall face: across along the face, up the wall; a hair off the face.
+    vStretch = 1.0;
+    return vec3(aPos.xy + dir * 0.012 + perp * aCorner.x * size, aPos.z + aCorner.y * size);
+  }
   float stretch = 1.0 + speed * aVel.z;
-  vec2 w = aPos.xy + (dir * aCorner.x * stretch + perp * aCorner.y) * aPos.w;
-  vLocal = aCorner;
-  vColor = aColor;
-  vWorld = vec3(w, aPos.z);
-  vKind = int(aVel.w + 0.5);
-  gl_Position = projectWorld(w, aPos.z);
+  vStretch = stretch;
+  return vec3(aPos.xy + (dir * aCorner.x * stretch + perp * aCorner.y) * size, aPos.z);
 }
 `;
 
 export const PARTICLE_VS = /* glsl */ `${HEADER}
-${PARTICLE_VS_BODY}`;
+${ATTRIBUTES}
+${PLACE}
+void main() {
+  vec3 w = placeCorner(false);
+  vWorld = w;
+  vSun = vec3(0.0);
+  vAmb = vec3(1.0);
+  gl_Position = projectWorld(w.xy, w.z);
+}
+`;
 
-export const PARTICLE_FS = /* glsl */ `#version 300 es
-precision highp float;
+/** The lit batch's vertex shader: puffs, motes and smoke take their light here, once per corner. */
+export const LIT_PARTICLE_VS = /* glsl */ `${HEADER}
+${NOISE}
+${WORLD}
+${LIGHTING}
+${ATTRIBUTES}
+${PLACE}
+void main() {
+  vec3 w = placeCorner(true);
+  vWorld = w;
+  vSun = vec3(0.0);
+  vAmb = vec3(1.0);
+  if (vKind == 0 || vKind == 1 || vKind == 7) {
+    // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
+    // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
+    vec2 out2 = vDir * aCorner.x + vec2(-vDir.y, vDir.x) * aCorner.y;
+    vec3 n = normalize(vec3(out2 * 0.6, 0.8));
+    vSun = uSunCol.rgb * sunShadow(w, vec3(0.0, 0.0, 1.0));
+    vec3 diff = ambientLight(w, n);
+    vec3 spec = vec3(0.0);
+    pointLights(w, n, 8.0, diff, spec);
+    vAmb = diff;
+  }
+  gl_Position = projectWorld(w.xy, w.z);
+}
+`;
+
+export const PARTICLE_FS = /* glsl */ `${HEADER}
+${NOISE}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
+in vec3 vSun;
+in vec3 vAmb;
 flat in int vKind;
+flat in float vSeed;
+flat in float vStretch;
+flat in vec2 vDir;
 out vec4 outColor;
+
+/** A spike from the centre along u, \`len\` long, tapering from width w. */
+float spike(vec2 q, vec2 u, float len, float w) {
+  float a = dot(q, u);
+  if (a <= 0.0) return 0.0;
+  float p = abs(q.x * u.y - q.y * u.x);
+  float t = a / len;
+  float width = w * max(1.0 - t, 0.0) + 0.012;
+  return exp(-(p * p) / (width * width)) * (1.0 - smoothstep(0.55, 1.0, t));
+}
+
 void main() {
   float r = length(vLocal);
   float a;
+  vec3 col = vColor.rgb;
   if (vKind == 1) {
     a = exp(-r * r * 9.0) + exp(-r * r * 2.5) * 0.25;
   } else if (vKind == 2) {
@@ -56,11 +145,46 @@ void main() {
   } else if (vKind == 3) {
     // Streak: bright core along the length, thin across.
     a = exp(-vLocal.y * vLocal.y * 14.0) * (1.0 - smoothstep(0.6, 1.0, abs(vLocal.x)));
+  } else if (vKind == 4) {
+    // Star: a hot core and spikes, the long one forward (in units of the size; x stretched).
+    vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
+    float d2 = dot(q, q);
+    float s = vSeed * 6.2832;
+    a = exp(-d2 * 40.0) * 1.8 + exp(-d2 * 5.0) * 0.22;
+    a += spike(q, vec2(1.0, 0.0), vStretch, 0.26);
+    a += spike(q, vec2(cos(0.8 + 0.25 * sin(s)), sin(0.8 + 0.25 * sin(s))), 0.7 + 0.25 * fract(vSeed * 7.0), 0.13) * 0.8;
+    a += spike(q, vec2(cos(-0.8 + 0.25 * cos(s)), sin(-0.8 + 0.25 * cos(s))), 0.7 + 0.25 * fract(vSeed * 13.0), 0.13) * 0.8;
+    a += spike(q, vec2(cos(2.2), sin(2.2)), 0.4, 0.08) * 0.5;
+    a += spike(q, vec2(cos(-2.2), sin(-2.2)), 0.4, 0.08) * 0.5;
+    // White-hot where it is brightest.
+    col = mix(col, vec3(max(max(col.r, col.g), col.b)), clamp(exp(-d2 * 40.0), 0.0, 1.0) * 0.5);
+    outColor = vec4(col * a * vColor.a, 0.0);
+    return;
+  } else if (vKind == 5) {
+    // Tracer: vLocal.x is metres from the head (negative behind it), y across.
+    float len = max(vStretch, 1e-3);
+    float t = clamp(1.0 + vLocal.x / len, 0.0, 1.0);
+    float body = pow(t, 1.8) * exp(-vLocal.y * vLocal.y * 9.0) * step(vLocal.x, 0.0);
+    float halo = pow(t, 3.0) * exp(-vLocal.y * vLocal.y * 2.2) * 0.25 * step(vLocal.x, 0.0);
+    float hx = vLocal.x / 0.09;
+    float head = exp(-(hx * hx + vLocal.y * vLocal.y * 2.0) * 1.4);
+    a = body + halo + head;
+    outColor = vec4(col * a * vColor.a, 0.0);
+    return;
+  } else if (vKind == 6) {
+    // Flame: a noisy blob, white-hot inside.
+    vec2 q = vLocal * 2.4 + vec2(vSeed * 37.0, vSeed * 11.0);
+    float n = vnoise(q + vec2(0.0, -TIME * 2.0)) * 0.65 + vnoise(q * 2.3 + TIME) * 0.35;
+    float body = 1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 0.7);
+    a = body * (0.55 + n * 0.6);
+    col = mix(col, vec3(max(col.r, 1.0)) * vec3(1.0, 0.92, 0.75), pow(body, 3.0) * 0.55);
+    outColor = vec4(col * a * vColor.a, 0.0);
+    return;
   } else {
     a = exp(-r * r * 4.0);
   }
   a *= 1.0 - smoothstep(0.9, 1.0, r);
-  outColor = vec4(vColor.rgb * a * vColor.a, 0.0);
+  outColor = vec4(col * a * vColor.a, 0.0);
 }
 `;
 
@@ -71,28 +195,119 @@ ${LIGHTING}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
+in vec3 vSun;
+in vec3 vAmb;
 flat in int vKind;
+flat in float vSeed;
+flat in float vStretch;
+flat in vec2 vDir;
 out vec4 outColor;
+
+/** Distance from q to a segment on the x axis from -h to h. */
+float sdSegmentLen(vec2 q, float h) { return length(vec2(q.x - clamp(q.x, -h, h), q.y)); }
+
+/**
+ * Light on a soft round puff at local point q (its disc, |q| <= 1): the sun
+ * (from the vertex) turned by the puff's sphere normal, wrapped so the far
+ * side is not black, plus the sky and lamps; \`bump\` tilts it (folds).
+ */
+vec3 puffLight(vec2 q, float bump) {
+  float q2 = min(dot(q, q), 1.0);
+  vec2 perp = vec2(-vDir.y, vDir.x);
+  vec2 qw = vDir * q.x + perp * q.y;
+  vec3 n = normalize(vec3(qw, sqrt(1.0 - q2) + bump));
+  float wrap = clamp((dot(n, uSunDir.xyz) + 0.45) / 1.45, 0.0, 1.0);
+  return vSun * wrap + vAmb * (0.7 + 0.3 * n.z);
+}
+
+/** A local normal (x along the particle's direction, y across) in world axes. */
+vec3 worldN(vec3 n) {
+  vec2 perp = vec2(-vDir.y, vDir.x);
+  return normalize(vec3(vDir * n.x + perp * n.y, n.z));
+}
+
 void main() {
   float r = length(vLocal);
   float a;
-  vec3 n = vec3(0.0, 0.0, 1.0);
-  if (vKind == 2) {
-    a = 1.0 - smoothstep(0.7, 0.85, r);
-    n = normalize(vec3(vLocal * 0.8, 1.0));
-  } else if (vKind == 3) {
-    a = 1.0 - smoothstep(0.5, 0.9, r);
-    n = normalize(vec3(vLocal * 0.6, 1.0));
-  } else if (vKind == 1) {
-    a = exp(-r * r * 5.0);
+  vec3 col;
+  bool fog = true;
+  vec2 fogAt = vWorld.xy;
+  if (vKind == 0 || vKind == 1) {
+    // Puff (soft, a little noise so clouds do not look like discs) and dust mote: lit per vertex.
+    a = vKind == 1 ? exp(-r * r * 5.0) : exp(-r * r * 2.6) * (0.75 + 0.25 * vnoise(vLocal * 2.5 + vWorld.xy * 1.7));
+    col = vColor.rgb * puffLight(vLocal * 0.8, 0.0);
+  } else if (vKind == 7) {
+    // Smoke: a lumpy ball that turns slowly, dense inside, lit as a sphere (bright toward the sun,
+    // dark in its folds and on the far side).
+    float turn = vSeed * 6.2832 + TIME * (vSeed - 0.5) * 0.3;
+    vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vLocal;
+    float n = vnoise(q * 2.3 + vSeed * 31.0) * 0.55 + vnoise(q * 5.1 + vSeed * 17.0) * 0.3 + vnoise(q * 11.0 + vSeed * 5.0) * 0.15;
+    float edge = r + (n - 0.5) * 0.5;
+    float body = 1.0 - smoothstep(0.5, 0.86, edge);
+    a = body * (0.82 + 0.18 * n);
+    col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
+    fog = false;
+  } else if (vKind == 4) {
+    // Casing: a brass capsule along its direction; a cylinder normal across it catches the light.
+    vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
+    float half2 = max(vStretch - 1.0, 0.0);
+    float d = sdSegmentLen(q, half2);
+    a = 1.0 - smoothstep(0.72, 0.9, d);
+    float across = clamp(q.y / 0.8, -1.0, 1.0);
+    vec3 n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
+    float mouth = smoothstep(half2 - 0.1, half2 + 0.3, q.x) * (1.0 - smoothstep(0.35, 0.6, abs(q.y)));
+    vec3 alb = vColor.rgb * (1.0 - mouth * 0.75);
+    col = shade(vWorld, n, alb, 1.4, 48.0, 1.0);
+  } else if (vKind == 5) {
+    // Slab: a flat chip with a ragged outline; its facet tilts by the seed.
+    vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
+    float ang = atan(q.y, q.x);
+    float edge = 0.78 + 0.16 * sin(ang * 3.0 + vSeed * 20.0) + 0.08 * sin(ang * 5.0 + vSeed * 9.0);
+    float d = length(vec2(vLocal.x, vLocal.y)) - edge;
+    a = 1.0 - smoothstep(-0.08, 0.04, d);
+    vec3 n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
+    float rim = smoothstep(-0.25, 0.0, d);
+    col = shade(vWorld, n, vColor.rgb * (1.0 - rim * 0.35), 0.25, 18.0, 1.0);
+  } else if (vKind == 8) {
+    // Brick: a rounded box with a bevelled rim (a magazine, a block of debris).
+    vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
+    vec2 b = vec2(vStretch - 0.12, 0.88);
+    vec2 e = abs(q) - b + 0.22;
+    float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.22;
+    a = 1.0 - smoothstep(-0.06, 0.04, d);
+    float bevel = smoothstep(-0.3, 0.0, d);
+    vec2 g = normalize(max(e, vec2(0.0)) + vec2(1e-4));
+    vec3 n = worldN(normalize(vec3(g * bevel * 1.2, 1.0)));
+    col = shade(vWorld, n, vColor.rgb * (1.0 - bevel * 0.2), 0.45, 30.0, 1.0);
+  } else if (vKind == 6) {
+    // Wall mark (bullet hole): a dark pit, a pale chipped ring, a few cracks; shaded as the wall face.
+    float ang = atan(vLocal.y, vLocal.x);
+    float jag = 0.06 * sin(ang * 5.0 + vSeed * 30.0) + 0.04 * sin(ang * 9.0 + vSeed * 13.0);
+    float pit = 1.0 - smoothstep(0.26, 0.34, r + jag * 0.5);
+    float ring = (1.0 - smoothstep(0.5, 0.72, r + jag)) * (1.0 - pit);
+    float crack = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float ca = vSeed * 17.0 + float(i) * 2.1;
+      vec2 u = vec2(cos(ca), sin(ca));
+      float along = dot(vLocal, u);
+      float off = abs(vLocal.x * u.y - vLocal.y * u.x);
+      crack = max(crack, (1.0 - smoothstep(0.012, 0.03, off)) * step(0.2, along) * (1.0 - smoothstep(0.55, 0.95, along)));
+    }
+    a = max(pit, max(ring * 0.75, crack * 0.8)) * (1.0 - smoothstep(0.92, 1.0, r));
+    vec3 alb = mix(vColor.rgb * 1.35, vColor.rgb * 0.12, max(pit, crack * 0.6));
+    vec3 n = normalize(vec3(vDir, 0.0));
+    col = shade(vWorld, n, alb, 0.0, 8.0, 1.0);
+    fogAt = vWorld.xy + vDir * 0.1;
   } else {
-    // Puff: soft, with a little noise so clouds do not look like discs.
-    a = exp(-r * r * 2.6) * (0.75 + 0.25 * vnoise(vLocal * 2.5 + vWorld.xy * 1.7));
+    // Chunk and droplet: small solid bits with a rounded top; droplets are wet and glint.
+    bool drop = vKind == 3;
+    a = 1.0 - smoothstep(drop ? 0.5 : 0.7, drop ? 0.9 : 0.85, r);
+    vec3 n = normalize(vec3(vLocal * (drop ? 0.6 : 0.8), 1.0));
+    col = shade(vWorld, n, vColor.rgb, drop ? 0.6 : 0.05, drop ? 40.0 : 8.0, 1.0);
   }
   a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
   if (a < 0.003) discard;
-  vec3 col = shade(vWorld, n, vColor.rgb, 0.0, 8.0, 1.0);
-  col = applyFog(col, vWorld.xy);
+  if (fog) col = applyFog(col, fogAt);
   outColor = vec4(col * a, a);
 }
 `;

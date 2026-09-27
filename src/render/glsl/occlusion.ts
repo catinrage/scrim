@@ -68,7 +68,11 @@ vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
   return vec4(hard, nearS, min(farS, hard), height);
 }
 
-/** Shorten the eye's reach where the ray meets a dense smoke cloud. */
+/**
+ * Shorten the eye's reach where the ray crosses a dense smoke cloud, by the
+ * sim's rule (sim/los.ts): SMOKE_SEE_INTO past where it enters the cloud,
+ * unless its chord through the cloud is no longer than that.
+ */
 float smokeCut(vec2 o, vec2 d, float reach) {
   int n = min(SMOKE_COUNT, MAX_SMOKES);
   for (int i = 0; i < n; i++) {
@@ -78,10 +82,11 @@ float smokeCut(vec2 o, vec2 d, float reach) {
     float b = dot(f, d);
     float k = dot(f, f) - c.z * c.z;
     float disc = b * b - k;
-    if (disc < 0.0) continue;
+    if (disc <= 0.0) continue;
     float sq = sqrt(disc);
-    if (-b + sq < 0.0) continue;
-    reach = min(reach, max(-b - sq, 0.0) + SMOKE_SEE_INTO);
+    float enter = max(-b - sq, 0.0);
+    if (-b + sq - enter <= SMOKE_SEE_INTO) continue;
+    reach = min(reach, enter + SMOKE_SEE_INTO);
   }
   return reach;
 }
