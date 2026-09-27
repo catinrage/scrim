@@ -64,6 +64,8 @@ export class AudioCore {
   noise!: AudioBuffer;
   brown!: AudioBuffer;
   readonly budget = new VoiceBudget<GainNode>();
+  /** Oscillators and noise sources started so far (debug stats). */
+  sources = 0;
   private master!: GainNode;
   private muffleLp!: BiquadFilterNode;
   private offline = false;
@@ -214,6 +216,7 @@ export class AudioCore {
     env.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), t + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, t + attack + opts.decay);
     osc.connect(env).connect(out);
+    this.sources++;
     osc.start(t);
     osc.stop(t + attack + opts.decay + 0.05);
   }
@@ -240,6 +243,7 @@ export class AudioCore {
     env.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), t + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, t + attack + opts.decay);
     src.connect(f).connect(env).connect(out);
+    this.sources++;
     src.start(t, offset);
     src.stop(t + attack + opts.decay + 0.05);
   }

@@ -81,8 +81,8 @@ export const hitMarker: Recipe = (c, out, t, cue) => {
 /** You were hit: a dull thud in the chest, heavier with the damage. */
 export const hurt: Recipe = (c, out, t, cue) => {
   const g = Math.min(1, 0.4 + cue.amount / 60) * cue.gain;
-  c.tone(out, t, { f0: 80, f1: 45, decay: 0.18, gain: 0.4 * g });
-  c.burst(out, t, { type: "lowpass", freq: 320, q: 0.7, attack: 0.002, decay: 0.12, gain: 0.3 * g });
+  c.tone(out, t, { f0: 80, f1: 45, decay: 0.18, gain: 0.3 * g });
+  c.burst(out, t, { type: "lowpass", freq: 320, q: 0.7, attack: 0.002, decay: 0.12, gain: 0.22 * g });
 };
 
 /** A round passing close: a Doppler-falling hiss with a small supersonic snap. */
@@ -97,8 +97,8 @@ export const whizz: Recipe = (c, out, t, cue) => {
 export const death: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   const soft = cue.surface === "sand" || cue.surface === "earth";
-  c.burst(out, t, { type: "lowpass", freq: soft ? 220 : 300, q: 0.7, attack: 0.005, decay: 0.16, gain: 0.6 * g });
-  c.tone(out, t, { f0: 75, f1: 40, decay: 0.18, gain: 0.45 * g });
+  c.burst(out, t, { type: "lowpass", freq: soft ? 220 : 300, q: 0.7, attack: 0.005, decay: 0.16, gain: 0.5 * g });
+  c.tone(out, t, { f0: 75, f1: 40, decay: 0.18, gain: 0.38 * g });
   if (soft) c.burst(out, t + 0.01, { type: "highpass", freq: 3500, q: 0.6, attack: 0.02, decay: 0.2, gain: 0.05 * g });
   else c.burst(out, t, { freq: 1200, q: 1, attack: 0.001, decay: 0.03, gain: 0.2 * g });
   for (let i = 0; i < 3; i++) c.click(out, t + between(0.03, 0.14), between(1800, 2600), 0.06 * g);
@@ -107,8 +107,8 @@ export const death: Recipe = (c, out, t, cue) => {
 /** The dummy toppling (wood), and standing back up (a creak, then a thump). */
 export const dummyFall: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
-  c.ring(out, t, 230 * wobble(0.04), [1, 2.4], 0.12, 0.34 * g);
-  c.burst(out, t, { type: "lowpass", freq: 400, attack: 0.002, decay: 0.08, gain: 0.35 * g });
+  c.ring(out, t, 230 * wobble(0.04), [1, 2.4], 0.12, 0.24 * g);
+  c.burst(out, t, { type: "lowpass", freq: 400, attack: 0.002, decay: 0.08, gain: 0.25 * g });
   c.ring(out, t + 0.14, 250, [1, 2.4], 0.08, 0.18 * g);
 };
 
@@ -166,7 +166,7 @@ export const casing: Recipe = (c, out, t, cue) => {
       c.ring(out, t, shell ? 700 : 1800, [1, 2.3], 0.04, 0.05 * g);
       return;
     case "thud":
-      c.burst(out, t, { type: "lowpass", freq: 700, q: 0.7, attack: 0.002, decay: 0.03, gain: 0.06 * g });
+      c.burst(out, t, { type: "lowpass", freq: 700, q: 0.7, attack: 0.002, decay: 0.03, gain: 0.12 * g });
       return;
   }
 };
@@ -207,6 +207,6 @@ export const scope: Recipe = (c, out, t, cue) => {
 };
 
 export const flashlight: Recipe = (c, out, t, cue) => {
-  c.click(out, t, cue.variant === "on" ? 3000 : 2600, 0.14 * cue.gain);
-  c.click(out, t + 0.03, 2200, 0.08 * cue.gain);
+  c.click(out, t, cue.variant === "on" ? 3000 : 2600, 0.25 * cue.gain);
+  c.click(out, t + 0.03, 2200, 0.14 * cue.gain);
 };

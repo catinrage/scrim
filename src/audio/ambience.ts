@@ -13,7 +13,7 @@ const WIND_LEVEL = 0.1;
 const WHISTLE_LEVEL = 0.014;
 const CRICKET_LEVEL = 0.018;
 const HUM_LEVEL = 0.03;
-const BIRD_LEVEL = 0.022;
+const BIRD_LEVEL = 0.04;
 /** Seconds for a bed to swell or settle. */
 const SWELL = 0.8;
 /** Seconds between bird calls (at full daylight). */
