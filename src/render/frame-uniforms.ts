@@ -8,7 +8,8 @@ import type { FrameView } from "./frame";
 
 export const MAX_LIGHTS = 16;
 export const MAX_SHOCKS = 8;
-export const MAX_SMOKES = 8;
+/** Smoke clouds the eye's row reads: as many as the sim keeps (sim/blast.ts MAX_SMOKES), so fog and bots agree. */
+export const MAX_SMOKES = 16;
 export const MAX_CASTERS = 16;
 /** Damage arcs on the screen edge at once (effects track). */
 export const MAX_ARCS = 4;

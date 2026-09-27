@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { FRAME_BLOCK_GLSL, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import type { FrameView } from "../src/render/frame";
 import { buildDistances, packTiles, WALLDIST_MAX, WALLDIST_RES } from "../src/render/level-textures";
+import { MAX_SMOKES as SIM_MAX_SMOKES } from "../src/sim/blast";
 import { parseMap } from "../src/sim/map-parser";
 import { HEIGHT_UNITS_PER_METRE, SOLID_HEIGHT } from "../src/sim/map-types";
 import { skyAt, TIME_PRESETS } from "../src/client/sky";
@@ -27,13 +28,17 @@ function view(): FrameView {
 }
 
 describe("frame uniform block", () => {
-  test("is all vec4s, sized for 16 lights, 8 shocks and 8 smokes, and fits WebGL2's minimum UBO size", () => {
+  test("is all vec4s, sized for 16 lights, 8 shocks and 16 smokes, and fits WebGL2's minimum UBO size", () => {
     expect(UBO_FLOATS % 4).toBe(0);
     expect(UBO_FLOATS * 4).toBeLessThanOrEqual(16384);
     expect(UBO_OFFSET.uLightB - UBO_OFFSET.uLightA).toBe(MAX_LIGHTS * 4);
     expect(UBO_OFFSET.uShockB - UBO_OFFSET.uShockA).toBe(MAX_SHOCKS * 4);
     expect(UBO_OFFSET.uSmoke - UBO_OFFSET.uShockB).toBe(MAX_SHOCKS * 4);
     expect(UBO_OFFSET.uWorld - UBO_OFFSET.uSmoke).toBe(MAX_SMOKES * 4);
+  });
+
+  test("the eye's row reads every smoke cloud the sim keeps (fog of war = bots' sight)", () => {
+    expect(MAX_SMOKES).toBe(SIM_MAX_SMOKES);
   });
 
   test("the layout keeps the M0 offsets (append-only: moving a field breaks every shader track)", () => {

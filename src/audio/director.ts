@@ -75,6 +75,8 @@ export class AudioDirector implements CueWorld {
   private readonly mix = emptyMix();
   private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
   private readonly lastShot = new Map<number, Voice>();
+  /** Each soldier's last muzzle (sim `shot`): impacts sound when the tracer from it arrives. */
+  private readonly muzzles = new Map<number, Point>();
   private readonly counts: Record<string, number> = {};
   private readonly clock = new TickClock();
   private readonly gate = new RepeatGate();
@@ -134,13 +136,22 @@ export class AudioDirector implements CueWorld {
     return Math.random();
   }
 
+  muzzleOf(id: number): Point | null {
+    return this.muzzles.get(id) ?? null;
+  }
+
   // -------------------------------------------------------------------- events
   private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
     this.events++;
     if (type === "reset") return this.reset();
     if (type === "leave") {
       this.lastShot.delete((payload as SimEventMap["leave"]).soldierId);
+      this.muzzles.delete((payload as SimEventMap["leave"]).soldierId);
       return;
+    }
+    if (type === "shot") {
+      const e = payload as SimEventMap["shot"];
+      this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
     }
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
@@ -218,6 +229,7 @@ export class AudioDirector implements CueWorld {
     this.ringing.stop();
     this.core.setMuffle(0);
     this.lastShot.clear();
+    this.muzzles.clear();
     this.gate.reset();
     this.clock.reset();
   }

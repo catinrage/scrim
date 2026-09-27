@@ -24,6 +24,7 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { createPost } from "./post";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
+import { darkness } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
@@ -72,8 +73,21 @@ const MAX_FRAME = 0.25;
 /** Stick aim reaches this far from the soldier (m). */
 const STICK_AIM_RANGE = 6;
 
+/** Darkness (client/sky.ts, 0 day .. 1 night) from which bots carry their flashlights on: dusk to dawn. */
+export const FLASHLIGHT_DARKNESS = 0.7;
+
+/** Bots switch their flashlights on at this hour (the sim's `rules.botFlashlights`). */
+export const flashlightsAt = (hours: number): boolean => darkness(hours) >= FLASHLIGHT_DARKNESS;
+
 export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
-  return { godMode: s.godMode, infiniteAmmo: s.infiniteAmmo, armour: s.armour, botsAi: s.botsAi, botsFire: s.botsFire };
+  return {
+    godMode: s.godMode,
+    infiniteAmmo: s.infiniteAmmo,
+    armour: s.armour,
+    botsAi: s.botsAi,
+    botsFire: s.botsFire,
+    botFlashlights: flashlightsAt(s.timeOfDay),
+  };
 }
 
 export class Game implements ClientContext {
@@ -107,6 +121,8 @@ export class Game implements ClientContext {
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private running = false;
   private pausedFlag = false;
+  /** The hour the bots' flashlight rule was last set for (the slider may move without applySettings). */
+  private lightsHour = Number.NaN;
   private readyFired = false;
   private last = 0;
 
@@ -225,6 +241,7 @@ export class Game implements ClientContext {
     input.pollGamepad();
     this.updateAim();
     this.controls.latch(input);
+    this.followTimeOfDay();
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
@@ -235,6 +252,15 @@ export class Game implements ClientContext {
     this.updateCamera(realSeconds);
     if (render) this.render(frame);
     input.endFrame();
+  }
+
+  /** Night falls or lifts: the bots' flashlights follow the hour (a sandbox rule, pushed like applySettings). */
+  private followTimeOfDay(): void {
+    const hours = this.settings.timeOfDay;
+    if (hours === this.lightsHour) return;
+    this.lightsHour = hours;
+    const on = flashlightsAt(hours);
+    if (this.sim.rules.botFlashlights !== on) this.sim.rules = { ...this.sim.rules, botFlashlights: on };
   }
 
   /** Render the current state without advancing time. */
