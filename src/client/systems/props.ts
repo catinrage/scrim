@@ -12,7 +12,7 @@ import type { EntityShaderId } from "../../render/glsl/entities";
 import { PROP_INFO, type PropKind, type PropPlacement } from "../../sim/map-types";
 import { registerDebug } from "../debug-ext";
 import { occlusionRows, type RowLight } from "../sight";
-import { floodlightsOn } from "./map-lights";
+import { floodlightsOn, lanternPower } from "./map-lights";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
 import type { ClientContext, ClientSystem } from "../system";
 import { worldStats } from "./world-debug";
@@ -21,6 +21,8 @@ import { worldStats } from "./world-debug";
 const ORDER = { ground: 2, roof: 3, palm: 60, lamp: 61, awning: 62 } as const;
 const YARD_KIND: Partial<Record<PropKind, number>> = { barrel: 0, well: 1, rack: 2, sign: 3 };
 const GUN_INDEX = { carbine: 0, longshot: 1, scattergun: 2, sidearm: 0 } as const;
+/** How hot a lantern's glass and halo glow at full night; by day they burn lower (see lanternPower), still a warm spark in the shade. */
+const LANTERN_GLOW = 1.6;
 /** Opacity of an awning while someone stands under it. */
 const AWNING_SEE_THROUGH = 0.25;
 
@@ -144,7 +146,7 @@ export function propsSystem(): ClientSystem {
           case "lantern": {
             const light = PROP_INFO.lantern.light!;
             const b = projectedBounds(p.x, p.y, 0.75, light.height - 0.2, light.height + 0.8, light.height, cam.x, cam.y, H);
-            const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1);
+            const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1) * LANTERN_GLOW * (0.35 + 0.65 * lanternPower(hours));
             if (overlaps(b, view)) add(ctx, out, "lamp", b, light.height, ORDER.lamp, [p.x, p.y, light.height, 0], [p.seed, glow, p.rot, s], [...light.color, 0]);
             return;
           }

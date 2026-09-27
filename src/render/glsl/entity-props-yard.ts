@@ -166,7 +166,8 @@ vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
   zOut = 0.0;
   vec4 col = vec4(0.0);
   float along = rot + PI * 0.5;
-  vec3 wood = vec3(0.42, 0.28, 0.16);
+  // Sun-bleached planks, so the dark gun on them reads from the camera's height.
+  vec3 wood = vec3(0.6, 0.46, 0.3);
   float zt = hitBox(c, along, vec2(0.58, 0.2), 0.78, 0.84, n, l);
   if (zt > 0.0) {
     vec3 p = rayPoint(zt);
@@ -177,7 +178,7 @@ vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
       float w;
       float g = gunSdf(l.xy, gun, w);
       float a = 1.0 - smoothstep(-0.002, 0.004, g);
-      vec3 metal = vec3(0.13, 0.13, 0.14) * (0.8 + 0.4 * vnoise(l.xy * 30.0));
+      vec3 metal = vec3(0.1, 0.105, 0.115) * (0.8 + 0.4 * vnoise(l.xy * 30.0));
       vec3 furn = gun == 0 ? vec3(0.16, 0.15, 0.13) : vec3(0.36, 0.2, 0.1);
       alb = mix(alb * (1.0 - (1.0 - smoothstep(0.0, 0.04, g)) * 0.4), mix(metal, furn, w), a);
       // Rounded across the barrel and the stock, so the sun draws a soft highlight down the gun, not a rim.

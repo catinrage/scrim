@@ -6,16 +6,17 @@ contract changes the lead should fold into [ARCHITECTURE.md](../ARCHITECTURE.md)
 ## What is in M1
 
 **Dust Yard** (`src/maps/dust-yard.ts`, now `DEFAULT_MAP_ID`; the M0 test yard stays for tests). 64 × 48 tiles.
-Spawns A (west) and B (east), each a paved square with three weapon racks; three lanes between them:
+Spawns A (west) and B (east), each a paved square with three weapon racks (the spawn points stand on the paving:
+legend `@` / `$`, since the built-in `A` / `B` stand on sand); three lanes between them:
 
 - north: the **arcade** — covered paving, eight hanging lanterns, pillars every third tile with canvas awnings between
   them on the courtyard side (the "into the shade" walk), a crate stack and oil drums inside;
 - middle: the sunlit **courtyard** — a paved square round the **well** with a palm beside it, more palms on the sand,
   the yard **floodlight** on a pole in the north-east (aimed across the yard), an L wall, low fieldstone walls,
   sandbags, crates and drums for cover, packed-earth paths;
-- south: the dark covered **tunnel** under the south buildings, two tired lanterns hung beside its pillars (each
-  pillar throws a shadow down the tunnel at night), a covered passage north into the yard at its middle, and open
-  earth corridors joining it to both spawns.
+- south: the dark covered **tunnel** under the south buildings, four tired lanterns hung beside its pillars (each
+  pillar throws a shadow down the tunnel at night; dark stretches between the pools), a covered passage north into
+  the yard at its middle, and open earth corridors joining it to both spawns.
 
 South of the tunnel the training band: the **firing range** (paved firing line at `RANGE` = (4.5, 39.5), dummies due
 east at 5, 10, 20 and 35 m, a stone line and a numbered sign at each distance, a sandbag berm and a corrugated-metal
@@ -35,7 +36,7 @@ flagstones):
 | plaster | lime plaster falling away to the ashlar in patches, roof-beam ends (vigas) under tall parapets |
 | roofs | tall tops split into plots (mud plaster, lime wash, clay tiles) with ridges; parapet coping on every exposed edge; wall-height tops get coping stones |
 | crates | frame, diagonal brace, planks with gaps, nails, a worn "this way up" stencil on some; two per wall-height stack |
-| sandbags | stuffed pillows in running bond, one end tied, a stitched seam, burlap in fades and the odd olive bag; from above they run the berm's long way |
+| sandbags | stuffed pillows in running bond, one end tied, a stitched seam, burlap in fades and the odd olive bag; from above they run the berm's long way (counting only sandbag neighbours, two tiles out at half weight, so the backstop beside the berm does not turn a column sideways) |
 | low walls | rough fieldstones in mortar |
 | metal | corrugated, lapped and riveted, rusting up from the ground |
 
@@ -45,14 +46,18 @@ flagstones):
   - `sunMarch` (`lighting-sun.ts`): exact walk of the tile height field toward the sun, `SUN_STEPS` = 10 steps, each
     at least to the next tile and further when the wall-distance field says nothing tall enough is near (open sand
     clears in a few). Soft edges from 7 clearance samples at fixed fractions of the climb (+3 tail samples when the
-    steps ran out), penumbra = clearance / (softness × distance): sharp at the wall base, wide at the tip.
+    steps ran out), penumbra = clearance / (softness × distance): sharp at the wall base, wide at the tip. Where two
+    blocks touch only at a corner (Dust Yard has four such corners by the west and east corridors), a ray passing
+    between them is stopped, so no sliver of sun leaks through the seam.
   - `casterShadow`: props as analytic casters from the frame block (`uCasterA/B`, ≤ `MAX_CASTERS` = 16, culled on
     the CPU to those whose shadow reaches the view): cylinders (drums, the well, the floodlight pole, domes, vents)
     and palms (a leaning, tapering trunk + the crown, the same `palmFrond()` the palm entity draws, swaying with it).
 - Sky and bounce: hemisphere (sky above, sunlit-ground bounce below) × wall-distance AO; under a roof less sky the
   deeper in and warm bounce through the openings.
-- Point / cone / flash lights (`pointLights`, ≤ 16) each read their occlusion row once (`lightShadow`): a hard stop
-  at solids at least as tall as the light, and the shadow a lower solid throws beyond itself.
+- Point / cone / flash lights (`pointLights`, ≤ 16) each read their occlusion row (`lightShadow`): a hard stop at
+  solids at least as tall as the light, and the shadow a lower solid throws beyond itself. It reads the two nearest
+  texels (`texelFetch`) and blends their *shadows*: letting the sampler blend the texels would mix a low run with
+  "nothing there" and draw a thin phantom shadow along the edge of every crate's shadow, out to the light's radius.
 - Time of day (`client/sky.ts`): keys for night, dawn, morning, noon, afternoon, golden hour (18 h, default: 22°,
   orange sun, violet sky), dusk; any hour blends them (the sandbox slider is continuous). Night is a cold moon at 50°.
 - Eye adaptation (`systems/sky.ts`): the eye opens up by up to 45 % under a roof by day, over about a second.
@@ -78,12 +83,16 @@ they turn see-through while the player, or a soldier the player can see, stands 
 
 **Lamps** (`systems/map-lights.ts`): lanterns (steady, slight warm flicker; 40 % power by day), tired tunnel lanterns
 (dimmer, with dips and stutters), the floodlight (a cone; on from golden hour, when it runs at 15 %, to dawn at full
-power — the moon's elevation no longer switches it off at night). Every lamp casts shadows.
+power — the moon's elevation no longer switches it off at night). Every lamp casts shadows. Lanterns hang at 1.8 m,
+clear below the 2.2 m covered roof (at 2.0 m their caps poked through the roof plane and caught the sun and moon),
+with a 4.6 m reach, so lanterns four tiles apart leave pools with dimmer floor between them. Seen from above a lantern
+is a small dark cap in a ring of hot glass with a halo that blooms; its glow follows the lanterns' power by hour.
 
 **Idle world** (`systems/ambience.ts`, `systems/sky.ts`): dust motes drifting on the wind, thickest at the arcade and
 tunnel openings (lit particles, so they glow in sunbeams and vanish in shade; a settled population is spawned at once
-after a teleport or restart), moths round the lit lamps at night, heat haze over open sand at noon (up to 2 haze
-shocks), wind with slow gusts (palms, motes).
+after a teleport or restart; at night they fade to a quarter, or the moon turns them into a blue sprinkle), moths
+round the lit lamps at night, heat haze over open sand at noon (up to 2 haze shocks), wind with slow gusts (palms,
+motes).
 
 ## Contract changes (for ARCHITECTURE.md)
 
@@ -132,7 +141,8 @@ shocks), wind with slow gusts (palms, motes).
   shadows toward the lower right), sun, sky, ground bounce, covered ambient, softness, heat, exposure.
 - `client/systems/sky.ts` — `SHADE_BOOST` (0.45), `ADAPT_TO_LIGHT` / `ADAPT_TO_DARK`, `HAZE_SHOCKS`.
 - `client/systems/map-lights.ts` — `LAMP_POWER` (lantern 2.6, tired 1.9, floodlight 14), `LANTERN_DAY_POWER` (0.4),
-  `FLOOD_DAY_POWER` (0.15), `FLOOD_INNER` / `FLOOD_OUTER`.
+  `FLOOD_DAY_POWER` (0.15), `FLOOD_INNER` / `FLOOD_OUTER`; `sim/map-types.ts` `PROP_INFO` — lamp colour, reach
+  (lantern 4.6 m) and height (lantern 1.8 m, floodlight 3.2 m); `systems/props.ts` `LANTERN_GLOW` (1.6).
 - `client/systems/fog.ts` — `FOG_LOOK` (dim, desaturate, cool, focus angle and dim).
 - `client/systems/ambience.ts` — `MOTE_RATE`, `AT_OPENINGS`, `MOTH_RATE`, colours.
 - `client/world-props.ts` — palm height / crown / sway, lamp flicker; `glsl/palm.ts` — frond count and shape.

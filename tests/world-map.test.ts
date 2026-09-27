@@ -99,6 +99,14 @@ describe("Dust Yard", () => {
     }
   });
 
+  test("every spawn stands on its paved spawn square, which has no sand holes", () => {
+    for (const s of data.spawns) expect({ at: `${s.x},${s.y}`, floor: data.floor[idx(s.x, s.y)] }).toEqual({ at: `${s.x},${s.y}`, floor: FLOOR.paving });
+    // Each square is one solid run of paving: 5 wide (A: x 3–7, B: x 56–60), rows 13–22.
+    for (const x0 of [3, 56]) {
+      for (let y = 13; y <= 22; y++) for (let x = x0; x < x0 + 5; x++) expect({ x, y, floor: data.floor[idx(x, y)] }).toEqual({ x, y, floor: FLOOR.paving });
+    }
+  });
+
   test("waypoints stand on walkable floor, cover every area, and A* reaches each from spawn A", () => {
     const a = data.spawns.find((s) => s.team === 0)!;
     for (const w of data.waypoints) {

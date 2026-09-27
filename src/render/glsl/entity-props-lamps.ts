@@ -16,18 +16,21 @@ vec4 lantern(vec2 c, float zl, float glowAmt, vec3 lc, float scale, out float zO
   zOut = 0.0;
   float px = pxSize();
   vec3 n;
-  // The chain, up into the dark under the roof.
+  vec3 flame = lc * vec3(1.0, 0.85, 0.6) * glowAmt;
+  // The chain, up to the (unseen) roof.
   vec2 a = rayO + rayD * (zl + 0.18) - c;
-  vec2 b = rayO + rayD * (zl + 0.75) - c;
+  vec2 b = rayO + rayD * max(ROOF_H, zl + 0.3) - c;
   float chain = sdSegment(vec2(0.0), a, b);
   float link = 1.0 - smoothstep(0.012, 0.012 + px, chain);
-  // Cap, cage and glass: a squat hexagonal lantern, about 0.3 m across.
+  // Cap, cage and glass: a squat hexagonal lantern, about 0.3 m across. From
+  // above, the hot glass shows as a ring round the small cap, between the ribs.
   float r = 0.17 * scale;
-  float zCap = hitCylinder(c, r * 0.72, zl + 0.1, zl + 0.2, n);
+  float zCap = hitCylinder(c, r * 0.56, zl + 0.1, zl + 0.18, n);
   if (zCap > 0.0) {
     vec3 p = rayPoint(zCap);
     float ridge = 0.5 + 0.5 * cos(atan(p.y - c.y, p.x - c.x) * 6.0);
-    col = litLayer(vec3(0.24, 0.19, 0.12) * (0.8 + 0.3 * ridge), n + vec3(0.0, 0.0, 0.3), vec3(0.0), 0.8, 50.0, 1.0, p);
+    float rim = smoothstep(0.6, 1.0, length(p.xy - c) / (r * 0.56));
+    col = litLayer(vec3(0.24, 0.19, 0.12) * (0.8 + 0.3 * ridge), n + vec3(0.0, 0.0, 0.3), flame * rim * 0.35, 0.8, 50.0, 1.0, p);
     zOut = zCap;
   } else {
     float zBody = hitCylinder(c, r, zl - 0.2, zl + 0.1, n);
@@ -35,20 +38,20 @@ vec4 lantern(vec2 c, float zl, float glowAmt, vec3 lc, float scale, out float zO
       vec3 p = rayPoint(zBody);
       float ang = atan(p.y - c.y, p.x - c.x);
       float bar = 1.0 - smoothstep(0.06, 0.12, abs(fract(ang / TAU * 6.0) - 0.5) * 2.0 - 0.8);
-      float band = 1.0 - smoothstep(0.014, 0.024, min(abs(p.z - zl - 0.085), abs(p.z - zl + 0.185)));
-      float metal = max(bar, band);
-      vec3 glass = lc * glowAmt * (0.75 + 0.35 * vnoise(p.xy * 40.0 + p.z * 20.0)) * vec3(1.0, 0.85, 0.6);
+      float band = n.z > 0.5 ? 0.0 : 1.0 - smoothstep(0.014, 0.024, min(abs(p.z - zl - 0.085), abs(p.z - zl + 0.185)));
+      float metal = max(bar * 0.85, band);
+      vec3 glass = flame * 1.25 * (0.75 + 0.35 * vnoise(p.xy * 40.0 + p.z * 20.0));
       col = litLayer(mix(vec3(0.1), vec3(0.3, 0.23, 0.13), metal), n, glass * (1.0 - metal), mix(0.3, 0.9, metal), 40.0, 1.0, p);
       zOut = zBody;
     }
   }
   if (link > 0.0 && col.a < 0.99) {
-    col = under(col, litLayer(vec3(0.12, 0.1, 0.08), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.8, 40.0, link, rayPoint(zl + 0.4)));
+    col = under(col, litLayer(vec3(0.12, 0.1, 0.08), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.8, 40.0, link, rayPoint(zl + 0.3)));
     zOut = max(zOut, zl + 0.3);
   }
-  // Glow around it.
+  // Glow around it: a hot core that blooms, and a wide soft haze.
   float d = length(rayO + rayD * zl - c);
-  gHalo += lc * glowAmt * (exp(-d * 7.0) * 0.45 + exp(-d * 2.6) * 0.16);
+  gHalo += flame * (exp(-d * 9.0) * 0.9 + exp(-d * 3.0) * 0.2);
   return col;
 }
 

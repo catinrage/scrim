@@ -102,7 +102,7 @@ export const WORLD_SCENARIOS: Scenarios = {
     await goTo(page, { x: 4.5, y: 39.5, aimX: 20, aimY: 39.5, time: "golden" });
     await warmUp(page);
     await snap("firing-line");
-    await run(page, pin(24, 39.5, 17));
+    await run(page, pin(25, 39.2, 24));
     await run(page, `__echo.debugStep(0.2)`);
     await snap("lane-5-to-35m");
     await run(page, `__echo.camera(null)`);

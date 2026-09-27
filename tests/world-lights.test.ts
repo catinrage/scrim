@@ -20,7 +20,7 @@ import type { CasterView } from "../src/render/frame";
 import { MAX_CASTERS, MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
-import type { PropPlacement } from "../src/sim/map-types";
+import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT, type PropPlacement } from "../src/sim/map-types";
 
 const map = new GameMap(parseMap(DUST_YARD));
 const props = map.data.props;
@@ -34,7 +34,12 @@ describe("lamps", () => {
     const lanterns = lights.filter((l) => l.cone === undefined);
     expect(lanterns.length).toBeGreaterThanOrEqual(5);
     expect(lights.every((l) => l.shadows === true)).toBe(true);
-    for (const l of lanterns) expect(l.z).toBeCloseTo(2.0, 6);
+    // Each hangs clear below the covered roof, cap included (the lamp shader's cap tops out 0.18 m above the light),
+    // so no part of a lantern catches the sun, and it is lower than the arcade's pillars, which stop its light.
+    for (const l of lanterns) {
+      expect(l.z + 0.18).toBeLessThan(COVERED_ROOF_HEIGHT - 0.01);
+      expect(l.z).toBeLessThan(SOLID_HEIGHT[SOLID.Wall]!);
+    }
   });
 
   test("lanterns burn by day too, but weaker, so the arcade stays shade with warm pools", () => {
