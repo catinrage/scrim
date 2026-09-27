@@ -21,13 +21,24 @@
  * silhouette (gEdge, a few pixels wide whatever the zoom), which bodyOut()
  * lays under the body. It fades in only when the body is small on screen
  * (play zoom), so close-ups keep a clean, un-inked look.
+ *
+ * Body space (client/rig/space.ts): soldiers and their weapons are drawn
+ * DRAW_SCALE larger than life about the world's origin. setupBody() maps the
+ * camera ray into body space, where every part and every joint the rig sends
+ * keeps its natural size; bodyOut() takes the surface back to the world to
+ * light it and write its depth. Dummies stay at life size (no setupBody).
  */
+import { DRAW_SCALE } from "../../client/rig/space";
 import { ENTITY_PRELUDE } from "./entity-common";
+
+const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
 export const SOLDIER_PRELUDE = /* glsl */ `${ENTITY_PRELUDE}
 /** The silhouette edge: how dark (premultiplied colour) and how opaque at play zoom. */
 const vec3 EDGE_COL = vec3(0.012, 0.01, 0.008);
 const float EDGE_ALPHA = 0.6;
+/** client/rig/space.ts DRAW_SCALE: across the floor, and in height. */
+const vec2 DRAW_SCALE = vec2(${f(DRAW_SCALE.xy)}, ${f(DRAW_SCALE.z)});
 vec3 rO;
 vec3 rD;
 
@@ -35,20 +46,37 @@ vec3 rD;
 float gEdge = 0.0;
 float gEdgeW = 0.0;
 float gEdgePx = 1.0;
+/** A pixel's size on the floor in the world (m): how small the body is on screen. */
+float gPxWorld = 1.0;
+/** The scale of the space the parts are drawn in (1: the world). */
+vec2 gScale = vec2(1.0);
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
   rO = vec3(uCam.xy + w * (CAM_H / (CAM_H - uEnt.z)), 0.0);
   rD = vec3(-w / (CAM_H - uEnt.z), 1.0);
-  gEdgePx = pxSize();
+  gPxWorld = pxSize();
+  gEdgePx = gPxWorld;
   gEdgeW = gEdgePx * 1.1;
 }
+
+/** Move the ray into body space (a world height t is body height t / scale.y, still with rD.z = 1). */
+void setupBody() {
+  gScale = DRAW_SCALE;
+  rO.xy /= gScale.x;
+  rD.xy *= gScale.y / gScale.x;
+  gEdgePx = gPxWorld / gScale.x;
+  gEdgeW = gEdgePx * 1.1;
+}
+
+/** A pixel in the space the parts are drawn in (anti-aliasing width). */
+float bodyPx() { return gEdgePx; }
 
 /** A part's signed distance (m) feeds the silhouette edge. */
 void edge(float d) { gEdge = max(gEdge, cover(d - gEdgeW, gEdgePx)); }
 
 /** How much edge to draw: none in close-ups (a pixel under ~7 mm), all of it at play zoom. */
-float edgeStrength() { return smoothstep(0.007, 0.018, gEdgePx); }
+float edgeStrength() { return smoothstep(0.007, 0.018, gPxWorld); }
 
 vec3 rayAt(float z) { return rO + rD * z; }
 
@@ -188,8 +216,9 @@ void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
   if (s.a < 0.002 && e < 0.002) discard;
   vec3 col = vec3(0.0);
   if (s.a >= 0.002) {
-    vec3 N = normalize(s.n);
-    vec3 pos = rayAt(s.h);
+    // Back to the world: normals by the inverse scale, points by the scale.
+    vec3 N = normalize(normalize(s.n) / vec3(gScale.x, gScale.x, gScale.y));
+    vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
     col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
     col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
     col = applyFog(col, base);
@@ -197,7 +226,7 @@ void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
   float a = s.a * alpha;
   float ea = e * alpha;
   outColor = vec4(col * a + EDGE_COL * ea, a + ea);
-  gl_FragDepth = depthOf(max(s.h, 0.0));
+  gl_FragDepth = depthOf(max(s.h, 0.0) * gScale.y);
 }
 
 /** Night 0..1 from the sun's strength (the rim light and emissive markers grow in the dark). */

@@ -13,6 +13,7 @@
  */
 import { MOVE } from "../../sim/soldiers";
 import { angleDiff, clamp, easeInOutSine, smoothstep } from "../../core/math";
+import { DRAW_SCALE } from "./space";
 
 export interface Foot {
   /** Ground position and heading of the boot (while swinging: where it is now). */
@@ -61,8 +62,8 @@ export interface GaitInput {
 }
 
 export const GAIT = {
-  /** Longest step (m): the sim's footstep distance, so boots land with the footstep sounds. */
-  maxStep: MOVE.stride,
+  /** Longest step (body-space m): the sim's footstep distance in the world, so boots land with the footstep sounds. */
+  maxStep: MOVE.stride / DRAW_SCALE.xy,
   minStep: 0.3,
   /** Speeds between which the gait blends from shuffling to striding. */
   moveFrom: 0.25,

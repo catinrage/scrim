@@ -4,9 +4,10 @@
  * a flash or a tracer leaves along (muzzle) and a casing is thrown (port:
  * out to the right, a little up and back). Derived from the weapon geometry
  * (holds.ts, from sim/weapons-data's hold styles) and the rig pose the soldier
- * system publishes every frame; without a pose (a soldier the rig has not
+ * system publishes every frame (in body space: rig/space.ts takes it to the
+ * world, draw scale included); without a pose (a soldier the rig has not
  * drawn yet, tests, a server) they fall back to the weapon at its ready
- * hold along the aim (grip ~0.3 m ahead at ~1.3 m, muzzle beyond it).
+ * hold along the aim (grip ~0.3 m ahead at ~1.4 m, muzzle ~0.95 m out).
  *
  * Same signature as the effects track's stand-in (client/systems/effects-anchors.ts),
  * so switching over is a change of import path:
@@ -23,6 +24,7 @@ import { activeWeapon } from "../../sim/soldiers";
 import type { WeaponId } from "../../sim/types";
 import type { RigPose } from "./body";
 import { holdFor, WEAPON_GEOMETRY, weaponPoint, type WPoint } from "./holds";
+import { toBody, worldDir, worldPoint } from "./space";
 
 export interface Anchor {
   x: number;
@@ -36,7 +38,7 @@ export interface Anchor {
 
 const LIVE = new Map<number, RigPose>();
 
-/** The pose the soldier system drew for this soldier last frame (undefined: none yet). */
+/** The pose the soldier system drew for this soldier last frame, in body space (undefined: none yet). */
 export const livePose = (soldierId: number): RigPose | undefined => LIVE.get(soldierId);
 
 /** Soldier system only: publish (or, with null, forget) a soldier's pose. */
@@ -63,20 +65,27 @@ function anchorAt(
   point: (id: WeaponId) => WPoint,
   side: (yaw: number, pitch: number) => [number, number, number],
 ): Anchor {
+  // Worked out in body space (the rig's), then taken to the world (rig/space.ts).
   const w = pose?.weapon;
+  let at: { x: number; y: number; z: number };
+  let dir: [number, number, number];
   if (w && w.id === weapon) {
-    const at = weaponPoint(w.origin, w.yaw, w.pitch, point(weapon));
-    const [dx, dy, dz] = side(w.yaw, w.pitch);
-    return { x: at.x, y: at.y, z: at.z, dirX: dx, dirY: dy, dirZ: dz };
+    at = weaponPoint(w.origin, w.yaw, w.pitch, point(weapon));
+    dir = side(w.yaw, w.pitch);
+  } else {
+    // No pose for that weapon: it sits at its ready hold (the rig's pose standing still), along the aim.
+    const hold = holdFor(weapon);
+    const c = Math.cos(aim);
+    const s = Math.sin(aim);
+    const x = toBody(soldier.x);
+    const y = toBody(soldier.y);
+    const origin = { x: x + c * hold.forward - s * hold.right, y: y + s * hold.forward + c * hold.right, z: hold.up };
+    at = weaponPoint(origin, aim, 0, point(weapon));
+    dir = side(aim, 0);
   }
-  // No pose for that weapon: it sits at its ready hold (the rig's pose standing still), along the aim.
-  const hold = holdFor(weapon);
-  const c = Math.cos(aim);
-  const s = Math.sin(aim);
-  const origin = { x: soldier.x + c * hold.forward - s * hold.right, y: soldier.y + s * hold.forward + c * hold.right, z: hold.up };
-  const at = weaponPoint(origin, aim, 0, point(weapon));
-  const [dx, dy, dz] = side(aim, 0);
-  return { x: at.x, y: at.y, z: at.z, dirX: dx, dirY: dy, dirZ: dz };
+  const p = worldPoint(at);
+  const [dx, dy, dz] = worldDir(dir[0], dir[1], dir[2]);
+  return { x: p.x, y: p.y, z: p.z, dirX: dx, dirY: dy, dirZ: dz };
 }
 
 const along = (yaw: number, pitch: number): [number, number, number] => [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)];

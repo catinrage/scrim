@@ -33,8 +33,8 @@ void palette(float team, float night) {
   SKIN = vec3(0.36, 0.21, 0.14);
   if (RAIDER) {
     TEAM = vec3(0.62, 0.03, 0.07);
-    CLOTH = vec3(0.19, 0.155, 0.105);
-    PANTS = vec3(0.13, 0.115, 0.085);
+    CLOTH = vec3(0.12, 0.094, 0.062);
+    PANTS = vec3(0.082, 0.072, 0.052);
     VEST = vec3(0.2, 0.11, 0.055);
     STRAP = vec3(0.12, 0.065, 0.035);
     BOOT = vec3(0.11, 0.075, 0.045);
@@ -42,8 +42,8 @@ void palette(float team, float night) {
     PACK = vec3(0.17, 0.12, 0.075);
   } else {
     TEAM = vec3(0.05, 0.19, 0.78);
-    CLOTH = vec3(0.045, 0.05, 0.062);
-    PANTS = vec3(0.038, 0.043, 0.052);
+    CLOTH = vec3(0.03, 0.034, 0.042);
+    PANTS = vec3(0.026, 0.029, 0.036);
     VEST = vec3(0.035, 0.038, 0.042);
     STRAP = vec3(0.06, 0.065, 0.07);
     BOOT = vec3(0.04, 0.04, 0.045);
@@ -100,8 +100,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
   }
   // Plate carrier over slate fatigues: padded shoulder straps, three mag pouches along the front edge.
   vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
-  c = mix(c, STRAP * 1.5, strap);
-  c = mix(c, STRAP * 1.9 * (1.0 - 0.6 * seam), frontEdge);
+  c = mix(c, STRAP * 1.15, strap);
+  c = mix(c, STRAP * 1.3 * (1.0 - 0.6 * seam), frontEdge);
   c = mix(c, CLOTH, shoulder);
   return c;
 }
@@ -123,7 +123,7 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
   vec3 c = PACK * (1.0 + 0.4 * panel) * (0.9 + 0.2 * vnoise(p.q.yz * 20.0));
   c = mix(c, vec3(0.02), zip * 0.3 * step(-p.q.x, 0.9));
   // The ID panel on the flap, the team colour the camera sees on a soldier's back.
-  float id = (1.0 - smoothstep(0.5, 0.58, abs(p.q.y))) * smoothstep(-0.2, -0.05, p.q.z) * step(p.q.x, 0.2);
+  float id = (1.0 - smoothstep(0.36, 0.44, abs(p.q.y))) * smoothstep(0.0, 0.12, p.q.z) * step(p.q.x, 0.2);
   c = mix(c, TEAM * (0.8 + 0.15 * vnoise(p.q.yz * 40.0)), id);
   layHit(s, p, c * bodyAO(p.z, fallen), TEAM_EMI * id, 0.08, 12.0);
 }
