@@ -1,0 +1,245 @@
+/**
+ * What every effect shares (effects track): the environment handed to the
+ * event handlers (the client context, a cosmetic RNG, the decal queue), short
+ * lived lights and screen warps with their own clocks, delayed actions (a
+ * pump throws its shell a moment after the shot), the particle budget, and
+ * the fog-of-war rule for enemy effects.
+ */
+import type { RGB } from "../../core/math";
+import { Rng } from "../../core/rng";
+import type { ShockView } from "../../render/frame";
+import type { Team } from "../../sim/types";
+import type { LightInput, LightList } from "../frame-builder";
+import type { Particles } from "../particles";
+import type { ClientContext } from "../system";
+import { DecalQueue } from "./effects-decals";
+
+/** Light priorities: above the lamps (0), so a flash is never the one dropped. */
+export const PRIORITY = { muzzle: 2, flash: 4, explosion: 6 } as const;
+/** Effect lights alive at once (the weakest go first; explosions always win). */
+export const MAX_FX_LIGHTS = 10;
+/** Screen warps (rings, heat haze) at once; the world's noon haze uses up to 2 of the 8 slots. */
+export const MAX_FX_SHOCKS = 6;
+
+/** How much an effect matters when particles run short: cosmetic bits go first. */
+export const TIER = { Cosmetic: 0, Normal: 1, Vital: 2 } as const;
+export type Tier = (typeof TIER)[keyof typeof TIER];
+
+/** Pool fill (0..1) from which a tier starts thinning, and where it stops spawning. */
+const THIN: readonly (readonly [number, number])[] = [
+  [0.45, 0.75],
+  [0.65, 0.92],
+  [0.88, 1.0],
+];
+
+/** How many of `n` particles a tier may spawn with the pool this full (graceful dropping). */
+export function budgeted(pool: Pick<Particles, "count" | "capacity">, n: number, tier: Tier): number {
+  const fill = pool.count / Math.max(1, pool.capacity);
+  const [a, b] = THIN[tier]!;
+  const k = fill <= a ? 1 : fill >= b ? 0 : 1 - (fill - a) / (b - a);
+  return Math.floor(n * k + 0.5);
+}
+
+interface TimedLight extends LightInput {
+  age: number;
+  life: number;
+  /** Colour at full strength (the light's colour is rescaled each frame). */
+  base: RGB;
+  /** Share of the life held at full strength before it decays. */
+  hold: number;
+}
+
+/** Flash lights with a life: full for a moment, then a quick fall-off. */
+export class TimedLights {
+  private readonly list: TimedLight[] = [];
+
+  add(l: Omit<LightInput, "color"> & { color: RGB; life: number; hold?: number }): void {
+    const light: TimedLight = { ...l, color: [l.color[0], l.color[1], l.color[2]], base: l.color, age: 0, hold: l.hold ?? 0.25 };
+    if (this.list.length >= MAX_FX_LIGHTS) {
+      // Drop the weakest: lowest priority, then the most spent.
+      let worst = 0;
+      const score = (t: TimedLight) => (t.priority ?? 0) * 10 - t.age / t.life;
+      for (let i = 1; i < this.list.length; i++) if (score(this.list[i]!) < score(this.list[worst]!)) worst = i;
+      if (score(this.list[worst]!) > score(light)) return;
+      this.list.splice(worst, 1);
+    }
+    this.list.push(light);
+  }
+
+  update(dt: number): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const l = this.list[i]!;
+      l.age += dt;
+      if (l.age >= l.life) this.list.splice(i, 1);
+    }
+  }
+
+  draw(out: LightList): void {
+    for (const l of this.list) {
+      const t = l.age / l.life;
+      const k = t <= l.hold ? 1 : Math.pow(1 - (t - l.hold) / (1 - l.hold), 2);
+      const c = l.color as [number, number, number];
+      c[0] = l.base[0] * k;
+      c[1] = l.base[1] * k;
+      c[2] = l.base[2] * k;
+      out.add(l);
+    }
+  }
+
+  get count(): number {
+    return this.list.length;
+  }
+
+  clear(): void {
+    this.list.length = 0;
+  }
+}
+
+interface TimedShock {
+  x: number;
+  y: number;
+  kind: 0 | 1;
+  age: number;
+  life: number;
+  /** Ring: final radius (m), peak strength; haze: radius, strength. */
+  radius: number;
+  strength: number;
+  width: number;
+}
+
+/** Explosion rings racing outward and heat haze over the blast, fading with age. */
+export class TimedShocks {
+  private readonly list: TimedShock[] = [];
+
+  ring(x: number, y: number, radius: number, strength: number, life: number): void {
+    this.push({ x, y, kind: 0, age: 0, life, radius, strength, width: 1.1 });
+  }
+
+  haze(x: number, y: number, radius: number, strength: number, life: number): void {
+    this.push({ x, y, kind: 1, age: 0, life, radius, strength, width: 0 });
+  }
+
+  private push(s: TimedShock): void {
+    this.list.push(s);
+    if (this.list.length > MAX_FX_SHOCKS) this.list.shift();
+  }
+
+  update(dt: number): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const s = this.list[i]!;
+      s.age += dt;
+      if (s.age >= s.life) this.list.splice(i, 1);
+    }
+  }
+
+  draw(out: ShockView[]): void {
+    for (const s of this.list) {
+      const t = s.age / s.life;
+      if (s.kind === 0) {
+        // The front races out and slows; the warp fades as it spreads.
+        const front = s.radius * (1 - Math.pow(1 - t, 2.2));
+        out.unshift({ x: s.x, y: s.y, radius: 0.3 + front, width: s.width * (1 + t), strength: s.strength * Math.pow(1 - t, 1.6), kind: 0 });
+      } else {
+        const k = Math.min(1, t * 6) * Math.pow(1 - t, 1.3);
+        out.push({ x: s.x, y: s.y, radius: s.radius * (0.8 + 0.4 * t), width: 0, strength: s.strength * k, kind: 1 });
+      }
+    }
+  }
+
+  get count(): number {
+    return this.list.length;
+  }
+
+  clear(): void {
+    this.list.length = 0;
+  }
+}
+
+/** Counters for the debug helpers and tests. */
+export interface FxStats {
+  events: Record<string, number>;
+  hidden: number;
+  dropped: number;
+  wallMarks: number;
+}
+
+/** What the effect handlers work with. */
+export class FxEnv {
+  readonly rng = new Rng(0xe5ec75);
+  readonly lights = new TimedLights();
+  readonly shocks = new TimedShocks();
+  readonly decals = new DecalQueue();
+  readonly stats: FxStats = { events: {}, hidden: 0, dropped: 0, wallMarks: 0 };
+  /** Shooters whose next bullet whizzed past the local player (its tracer is drawn bright). */
+  readonly nearMiss = new Set<number>();
+  /** When each bullet hole still on a wall was made (effects-impacts keeps them bounded). */
+  readonly markTimes: number[] = [];
+  /** Game seconds since the system started. */
+  time = 0;
+  private readonly later: { at: number; run: () => void }[] = [];
+
+  constructor(readonly ctx: ClientContext) {}
+
+  /** Run `run` after `delay` game seconds (dropped on a restart). */
+  after(delay: number, run: () => void): void {
+    this.later.push({ at: this.time + delay, run });
+  }
+
+  update(dt: number): void {
+    this.time += dt;
+    this.lights.update(dt);
+    this.shocks.update(dt);
+    for (let i = 0; i < this.later.length; ) {
+      const job = this.later[i]!;
+      if (job.at <= this.time) {
+        this.later.splice(i, 1);
+        job.run();
+      } else i++;
+    }
+  }
+
+  reset(): void {
+    this.lights.clear();
+    this.shocks.clear();
+    this.decals.reset();
+    this.later.length = 0;
+    this.nearMiss.clear();
+    this.markTimes.length = 0;
+  }
+
+  /** The local soldier's team (null: spectating). */
+  get myTeam(): Team | null {
+    const me = this.ctx.sim.soldier(this.ctx.localId);
+    return me ? me.team : null;
+  }
+
+  /** The team of a soldier, or null when there is none (a dummy, a departed bot). */
+  teamOf(soldierId: number): Team | null {
+    return this.ctx.sim.soldier(soldierId)?.team ?? null;
+  }
+
+  /**
+   * Fog of war: an enemy's effect at (x, y) where the local eye cannot see is
+   * not drawn (explosion light and sound never hide). Counts what it hides.
+   */
+  hidden(team: Team | null, x: number, y: number): boolean {
+    const vis = this.ctx.visibility;
+    if (!vis.enabled || team === null) return false;
+    const mine = this.myTeam;
+    if (mine === null || team === mine) return false;
+    if (vis.canSee(x, y)) return false;
+    this.stats.hidden++;
+    return true;
+  }
+
+  count(event: string): void {
+    this.stats.events[event] = (this.stats.events[event] ?? 0) + 1;
+  }
+
+  /** Spawn up to `n` particles in `pool` by tier; returns how many to make. */
+  budget(pool: Particles, n: number, tier: Tier): number {
+    const k = budgeted(pool, n, tier);
+    if (k < n) this.stats.dropped += n - k;
+    return k;
+  }
+}

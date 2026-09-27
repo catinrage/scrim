@@ -11,9 +11,10 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * Lit batch kinds (alpha, lit): see render/glsl/particles.ts. APPEND-ONLY.
  * Casing: a brass cylinder that glints; Slab: a flat chip (stone, wood, straw,
  * a magazine); WallMark: a bullet hole standing on a wall face (its "velocity"
- * is the face normal); Smoke: a billowing puff lit per vertex, never fogged.
+ * is the face normal); Smoke: a billowing puff lit per vertex, never fogged;
+ * Brick: a rounded box (a dropped magazine, a block of debris).
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

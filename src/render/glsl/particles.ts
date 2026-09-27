@@ -11,7 +11,8 @@
  *      0 soft puff · 1 dust mote · 2 hard chunk · 3 droplet · 4 casing (brass
  *      cylinder along its direction, glints) · 5 slab (a flat chip) · 6 wall
  *      mark (a bullet hole standing on a wall face; its direction is the face
- *      normal) · 7 smoke (billowing, lit per vertex, never fogged)
+ *      normal) · 7 smoke (billowing, lit per vertex, never fogged) · 8 brick (a
+ *      rounded box: a dropped magazine, a block of debris)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -140,13 +141,14 @@ void main() {
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
     float d2 = dot(q, q);
     float s = vSeed * 6.2832;
-    a = exp(-d2 * 16.0) * 2.2 + exp(-d2 * 3.5) * 0.35;
-    a += spike(q, vec2(1.0, 0.0), vStretch, 0.3) * 1.6;
-    a += spike(q, vec2(cos(0.8 + 0.25 * sin(s)), sin(0.8 + 0.25 * sin(s))), 0.62 + 0.25 * fract(vSeed * 7.0), 0.16);
-    a += spike(q, vec2(cos(-0.8 + 0.25 * cos(s)), sin(-0.8 + 0.25 * cos(s))), 0.62 + 0.25 * fract(vSeed * 13.0), 0.16);
-    a += spike(q, vec2(cos(2.1), sin(2.1)), 0.34, 0.1) * 0.7;
-    a += spike(q, vec2(cos(-2.1), sin(-2.1)), 0.34, 0.1) * 0.7;
-    col = mix(col, vec3(1.0, 0.95, 0.85) * max(max(col.r, col.g), col.b), clamp(exp(-d2 * 20.0), 0.0, 1.0) * 0.6);
+    a = exp(-d2 * 40.0) * 1.8 + exp(-d2 * 5.0) * 0.22;
+    a += spike(q, vec2(1.0, 0.0), vStretch, 0.26);
+    a += spike(q, vec2(cos(0.8 + 0.25 * sin(s)), sin(0.8 + 0.25 * sin(s))), 0.7 + 0.25 * fract(vSeed * 7.0), 0.13) * 0.8;
+    a += spike(q, vec2(cos(-0.8 + 0.25 * cos(s)), sin(-0.8 + 0.25 * cos(s))), 0.7 + 0.25 * fract(vSeed * 13.0), 0.13) * 0.8;
+    a += spike(q, vec2(cos(2.2), sin(2.2)), 0.4, 0.08) * 0.5;
+    a += spike(q, vec2(cos(-2.2), sin(-2.2)), 0.4, 0.08) * 0.5;
+    // White-hot where it is brightest.
+    col = mix(col, vec3(max(max(col.r, col.g), col.b)), clamp(exp(-d2 * 40.0), 0.0, 1.0) * 0.5);
     outColor = vec4(col * a * vColor.a, 0.0);
     return;
   } else if (vKind == 5) {
@@ -157,7 +159,7 @@ void main() {
     float halo = pow(t, 3.0) * exp(-vLocal.y * vLocal.y * 2.2) * 0.25 * step(vLocal.x, 0.0);
     float hx = vLocal.x / 0.09;
     float head = exp(-(hx * hx + vLocal.y * vLocal.y * 2.0) * 1.4);
-    a = body + halo + head * 1.4;
+    a = body + halo + head;
     outColor = vec4(col * a * vColor.a, 0.0);
     return;
   } else if (vKind == 6) {
@@ -240,6 +242,17 @@ void main() {
     vec3 n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
     float rim = smoothstep(-0.25, 0.0, d);
     col = shade(vWorld, n, vColor.rgb * (1.0 - rim * 0.35), 0.25, 18.0, 1.0);
+  } else if (vKind == 8) {
+    // Brick: a rounded box with a bevelled rim (a magazine, a block of debris).
+    vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
+    vec2 b = vec2(vStretch - 0.12, 0.88);
+    vec2 e = abs(q) - b + 0.22;
+    float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.22;
+    a = 1.0 - smoothstep(-0.06, 0.04, d);
+    float bevel = smoothstep(-0.3, 0.0, d);
+    vec2 g = normalize(max(e, vec2(0.0)) + vec2(1e-4));
+    vec3 n = worldN(normalize(vec3(g * bevel * 1.2, 1.0)));
+    col = shade(vWorld, n, vColor.rgb * (1.0 - bevel * 0.2), 0.45, 30.0, 1.0);
   } else if (vKind == 6) {
     // Wall mark (bullet hole): a dark pit, a pale chipped ring, a few cracks; shaded as the wall face.
     float ang = atan(vLocal.y, vLocal.x);
