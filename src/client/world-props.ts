@@ -93,9 +93,9 @@ export function casterFor(p: PropPlacement, sway: number): CasterView | null {
     case "palm":
       return { ...base, top: palmTop(p), radius: PALM_TRUNK * s, kind: 1, crown: palmCrown(p) };
     case "barrel":
-      return { ...base, top: 0.92 * s, radius: PROP_INFO.barrel.block * s, kind: 0 };
+      return { ...base, top: PROP_INFO.barrel.top! * s, radius: PROP_INFO.barrel.block * s, kind: 0 };
     case "well":
-      return { ...base, top: 0.85 * s, radius: 0.78 * s, kind: 0 };
+      return { ...base, top: PROP_INFO.well.top! * s, radius: 0.78 * s, kind: 0 };
     case "floodlight":
       return { ...base, top: 3.3 * s, radius: 0.09 * s, kind: 0 };
     case "dome":

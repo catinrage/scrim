@@ -25,10 +25,13 @@ export interface Post {
 }
 
 /**
- * Tops (m, at scale 1) of the props a grenade can fly over or land on. The
- * others — a palm's trunk, a floodlight's pole — are taller than any throw.
+ * Tops (m, at scale 1) of the props a grenade can fly over or land on: the
+ * heights their shaders draw (`PROP_INFO.top`). The others — a palm's trunk,
+ * a floodlight's pole — are taller than any throw.
  */
-export const PROP_TOP: Readonly<Partial<Record<PropKind, number>>> = { barrel: 1.0, well: 0.9, rack: 1.6 };
+export const PROP_TOP: Readonly<Partial<Record<PropKind, number>>> = Object.fromEntries(
+  (Object.keys(PROP_INFO) as PropKind[]).flatMap((k) => (PROP_INFO[k].top === undefined ? [] : [[k, PROP_INFO[k].top]])),
+);
 /** What each prop's side and top are made of (wood when not listed). */
 export const PROP_SURFACE: Readonly<Partial<Record<PropKind, Surface>>> = {
   palm: "wood",
@@ -36,6 +39,7 @@ export const PROP_SURFACE: Readonly<Partial<Record<PropKind, Surface>>> = {
   well: "stone",
   rack: "wood",
   floodlight: "metal",
+  sign: "wood",
 };
 
 /** The map's blocking props as posts: the circle bodies walk round (PROP_INFO.block × scale). */

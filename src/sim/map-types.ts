@@ -84,6 +84,13 @@ export interface PropInfo {
   readonly onRoof: boolean;
   /** A light the prop carries (world+light track draws and flickers it). */
   readonly light?: { readonly color: readonly [number, number, number]; readonly radius: number; readonly height: number };
+  /**
+   * Height (m, at scale 1) of the top of the prop's blocking body, as its
+   * shader draws it: grenades fly over it, land on it and roll off it
+   * (sim/grenade-posts.ts), and its sun shadow is this tall. Omitted: taller
+   * than any throw (a palm's trunk, a floodlight's pole).
+   */
+  readonly top?: number;
 }
 
 export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
@@ -92,14 +99,16 @@ export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
   // lanterns four tiles apart leave pools of light with dimmer floor between them.
   lantern: { block: 0, onRoof: false, light: { color: [1.0, 0.62, 0.3], radius: 4.6, height: 1.8 } },
   floodlight: { block: 0.25, onRoof: false, light: { color: [1.0, 0.92, 0.8], radius: 11, height: 3.2 } },
-  barrel: { block: 0.32, onRoof: false },
-  well: { block: 0.75, onRoof: false },
-  rack: { block: 0.35, onRoof: false },
+  barrel: { block: 0.32, onRoof: false, top: 0.92 },
+  /** The stone ring's coping; the timber frame above it is too thin to stop a grenade. */
+  well: { block: 0.75, onRoof: false, top: 0.85 },
+  /** A trestle table with the gun lying on it. */
+  rack: { block: 0.35, onRoof: false, top: 0.84 },
   dome: { block: 0, onRoof: true },
   vent: { block: 0, onRoof: true },
   awning: { block: 0, onRoof: false },
   /** A firing-range distance board on a post (its `label` is the number painted on it). */
-  sign: { block: 0.08, onRoof: false },
+  sign: { block: 0.08, onRoof: false, top: 1.13 },
 };
 
 /** Tile under a legend character (defaults: open sand, uncovered). */

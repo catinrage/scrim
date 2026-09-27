@@ -7,11 +7,13 @@ import type { Action, InputSource } from "../core/input";
 import { BUTTON, IMPULSE_BUTTONS, type Command } from "../sim/command";
 import type { Slot } from "../sim/types";
 
-const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
+/** Actions → Command button bits (every BUTTON bit has one). */
+export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["fire", BUTTON.Fire],
   ["alt", BUTTON.Alt],
   ["reload", BUTTON.Reload],
   ["use", BUTTON.Use],
+  ["drop", BUTTON.Drop],
   ["walk", BUTTON.Walk],
   ["flashlight", BUTTON.Flashlight],
   ["next", BUTTON.Next],
@@ -20,7 +22,8 @@ const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["respawn", BUTTON.Respawn],
 ];
 
-const SLOT_ACTIONS: readonly (readonly [Action, Slot])[] = [
+/** Actions → Command.slot (keys 1–4). */
+export const SLOT_ACTIONS: readonly (readonly [Action, Slot])[] = [
   ["slot1", 0],
   ["slot2", 1],
   ["slot3", 2],

@@ -11,7 +11,7 @@
  * `__echo.ext.audio.stats()` tells what was played.
  */
 import type { Page } from "playwright-core";
-import { fail, run, type Scenarios } from "./common";
+import { fail, reopen, run, type Scenarios } from "./common";
 
 interface Stats {
   state: string;
@@ -156,6 +156,8 @@ async function surfaces(page: Page): Promise<void> {
 
 export const AUDIO_SCENARIOS: Scenarios = {
   async audio(page, snap) {
+    // Written for the M0 test yard (its dummy, rooms and surfaces); Dust Yard is the default map since M1 (lead).
+    await reopen(page, "map=test-yard");
     // Sound needs no pixels: a tiny viewport keeps SwiftShader from queueing a backlog of full-size frames
     // (every debugStep renders one; at 1280 × 720 a screenshot after ~50 of them timed out).
     await page.setViewportSize({ width: 320, height: 180 });

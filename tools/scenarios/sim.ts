@@ -13,9 +13,13 @@
  * Tracers, grenades, flashes and smoke are drawn by other tracks; until they
  * land the placeholder discs show soldiers and dummies, and the logs tell the
  * rest.
+ *
+ * These were written for the M0 test yard; since Dust Yard became the default
+ * map (M1) each one reopens the page on `map=test-yard` first (the lead's
+ * `fight` scenario shows gunplay, grenades and bots on Dust Yard).
  */
 import type { Page } from "playwright-core";
-import { fail, run, type Scenarios } from "./common";
+import { fail, reopen, run, type Scenarios } from "./common";
 
 /** Record every gameplay event of the sim into window.__simLog. */
 const HOOK = `(() => {
@@ -72,6 +76,7 @@ const finiteState = async (page: Page): Promise<boolean> =>
 
 export const SIM_SCENARIOS: Scenarios = {
   async gunplay(page, snap) {
+    await reopen(page, "map=test-yard");
     await run(page, HOOK);
     // The Viper bot stands still for this one (M5 bots fight back).
     await settings(page, { botsAi: false });
@@ -146,6 +151,7 @@ export const SIM_SCENARIOS: Scenarios = {
   },
 
   async grenades(page, snap) {
+    await reopen(page, "map=test-yard");
     await run(page, HOOK);
     await settings(page, { botsAi: false, godMode: true });
 
@@ -194,7 +200,10 @@ export const SIM_SCENARIOS: Scenarios = {
   },
 
   async skirmish(page, snap) {
+    await reopen(page, "map=test-yard");
     await run(page, HOOK);
+    // ?manual pages start with the bots' AI off; this one is all bots. Fog off: the camera watches the whole yard.
+    await settings(page, { botsAi: true, fogOfWar: false });
     // The player sits out: dead, never respawning. Three bots a side.
     await run(
       page,

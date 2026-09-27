@@ -14,6 +14,7 @@ export type Action =
   | "alt"
   | "reload"
   | "use"
+  | "drop"
   | "walk"
   | "flashlight"
   | "slot1"
@@ -29,7 +30,8 @@ export type Action =
   | "respawn"
   | "confirm";
 
-const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
+/** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
+export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   KeyW: ["up"],
   ArrowUp: ["up"],
   KeyS: ["down"],
@@ -42,6 +44,7 @@ const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   ShiftRight: ["walk"],
   KeyR: ["reload"],
   KeyE: ["use"],
+  KeyG: ["drop"],
   KeyF: ["flashlight"],
   KeyQ: ["last"],
   Digit1: ["slot1"],
@@ -72,6 +75,7 @@ const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [4, "slot4"], // LB: grenades
   [10, "walk"], // L3
   [12, "flashlight"], // d-pad up
+  [13, "drop"], // d-pad down
   [8, "scoreboard"], // back
   [9, "pause"], // start
 ];
