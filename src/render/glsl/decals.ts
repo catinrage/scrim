@@ -4,12 +4,14 @@
  * scene reads the map in applyDecals() (glsl/materials.ts): albedo × (1 − a) + rgb.
  *
  * Per instance: aA = x, y, drawn radius, rotation · aB = rgb, alpha ·
- * aC = kind, seed, true radius, 0. Shapes are built in metres, x along the
+ * aC = kind, seed, true radius, surface height (−1: any). A stamp with a
+ * height marks only the tiles whose ground is at that height (the tile
+ * texture), so a scorch by a wall stays off the wall's top. Shapes are built in metres, x along the
  * rotation (the direction a shot or a step went), edges softened by a texel
  * so small marks still land on the grid.
  */
 import { DECAL_KIND, DECAL_RES } from "../decal-layout";
-import { HEADER, NOISE } from "./common";
+import { HEADER, NOISE, WORLD } from "./common";
 
 export const DECAL_VS = /* glsl */ `${HEADER}
 layout(location = 0) in vec2 aCorner;
@@ -17,16 +19,20 @@ layout(location = 1) in vec4 aA;
 layout(location = 2) in vec4 aB;
 layout(location = 3) in vec4 aC;
 out vec2 vQ;
+out vec2 vW;
 flat out vec4 vCol;
 flat out int vKind;
 flat out float vSeed;
 flat out float vR;
+flat out float vZ;
 void main() {
   float c = cos(aA.w);
   float s = sin(aA.w);
   vec2 local = aCorner * aA.z;
   vec2 w = aA.xy + vec2(c * local.x - s * local.y, s * local.x + c * local.y);
   vQ = local;
+  vW = w;
+  vZ = aC.w;
   vCol = aB;
   vKind = int(aC.x + 0.5);
   vSeed = aC.y;
@@ -37,6 +43,7 @@ void main() {
 
 export const DECAL_FS = /* glsl */ `${HEADER}
 ${NOISE}
+${WORLD}
 #define K_BLOOD ${DECAL_KIND.Blood}
 #define K_SCORCH ${DECAL_KIND.Scorch}
 #define K_HOLE ${DECAL_KIND.BulletHole}
@@ -44,10 +51,12 @@ ${NOISE}
 #define K_POOL ${DECAL_KIND.BloodPool}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 in vec2 vQ;
+in vec2 vW;
 flat in vec4 vCol;
 flat in int vKind;
 flat in float vSeed;
 flat in float vR;
+flat in float vZ;
 out vec4 outColor;
 
 float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); }
@@ -56,6 +65,9 @@ float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); 
 float fill(float d) { return 1.0 - smoothstep(-TEXEL * 0.5, TEXEL * 0.7, d); }
 
 void main() {
+  // Only the surface it was made on: a mark at the floor stays off a wall's top, and one on a crate top
+  // stays on that crate.
+  if (vZ >= 0.0 && abs(groundAt(vW) - vZ) > 0.12) discard;
   vec2 q = vQ;
   float R = max(vR, 1e-3);
   float r = length(q);

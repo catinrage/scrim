@@ -6,7 +6,7 @@
  * is not; smoke clouds are exactly as big as smokeExtent() says.
  */
 import { describe, expect, test } from "bun:test";
-import { GLOW_KIND } from "../src/client/particles";
+import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { smokePuffs, smokeReach, SMOKE_PUFFS } from "../src/client/systems/effects-blasts";
 import { budgeted, MAX_FX_LIGHTS, MAX_FX_SHOCKS, PRIORITY, TIER, TimedLights } from "../src/client/systems/effects-core";
 import { LightList } from "../src/client/frame-builder";
@@ -52,6 +52,7 @@ describe("budgets", () => {
       sim.addSoldier({ name: `b${i}`, team: 1, isBot: true, primary: i === 1 ? "scattergun" : "carbine" });
     }
     let flamesAfterBlast = 0;
+    let fireAfterBlast = 0;
     let maxFxLights = 0;
     for (let tick = 0; tick < 64 * 24; tick++) {
       h.step();
@@ -60,8 +61,10 @@ describe("budgets", () => {
         const x = alive.reduce((m, s) => m + s.x, 0) / Math.max(1, alive.length);
         const y = alive.reduce((m, s) => m + s.y, 0) / Math.max(1, alive.length);
         const before = kinds(h.ctx.glow).get(GLOW_KIND.Flame) ?? 0;
+        const fireBefore = kinds(h.ctx.lit).get(LIT_KIND.Fire) ?? 0;
         h.emit("explode", { grenadeId: 1000 + tick, ownerId: alive[0]?.id ?? 0, x, y, z: 0, radius: 4.5 });
         flamesAfterBlast += (kinds(h.ctx.glow).get(GLOW_KIND.Flame) ?? 0) - before;
+        fireAfterBlast += (kinds(h.ctx.lit).get(LIT_KIND.Fire) ?? 0) - fireBefore;
       }
       if (tick % 4 === 0) {
         const view = h.build();
@@ -75,6 +78,7 @@ describe("budgets", () => {
       expect(h.ctx.lit.count).toBeLessThanOrEqual(h.ctx.lit.capacity);
     }
     expect(flamesAfterBlast).toBeGreaterThan(8);
+    expect(fireAfterBlast).toBeGreaterThan(16);
     expect(maxFxLights).toBeLessThanOrEqual(MAX_FX_LIGHTS);
     expect(MAX_FX_SHOCKS).toBeLessThanOrEqual(MAX_SHOCKS);
     // There was a fight.
@@ -137,6 +141,7 @@ describe("the fog of war", () => {
     const { h, them } = hiddenEnemy();
     h.emit("explode", { grenadeId: 7, ownerId: them.id, x: them.x, y: them.y, z: 0, radius: 4.5 });
     expect(kinds(h.ctx.glow).get(GLOW_KIND.Flame)).toBeUndefined();
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Fire)).toBeUndefined();
     expect(h.build().lights.some((l) => l.color[0] > 5 && l.shadowRow >= 0)).toBe(true);
     expect(h.ctx.camera.shakes.length).toBeGreaterThan(0);
   });

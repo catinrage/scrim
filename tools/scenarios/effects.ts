@@ -163,6 +163,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     if (dots < 5) fail(`the predicted arc drew ${dots} dots`);
     const before = await eventCount(page, "bounce");
     await stepUntil(page, "__echo.game.sim.state.grenades.length > 0", 0.5);
+    // The next grenade's arc would sit over the blast: carry the rifle while it goes off.
+    await arm(page, "carbine");
     await hold(page, 0.3);
     await snap("in-flight");
     await stepUntil(page, "(fx().events.explode || 0) > 0", 3);
@@ -182,6 +184,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await run(page, "__echo.setAim(56.5, 41.5)");
     await pin(page, 54.5, 41.5, 9);
     await hold(page, 0.3, { buttons: ALT });
+    await stepUntil(page, "__echo.game.sim.state.grenades.length > 0", 0.5);
+    await arm(page, "carbine");
     await stepUntil(page, "(fx().events.explode || 0) > 1", 3);
     await hold(page, 4 / 64);
     await snap("open-fireball");

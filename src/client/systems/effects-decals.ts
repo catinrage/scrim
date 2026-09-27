@@ -48,6 +48,8 @@ export class DecalQueue {
   private readonly newPrints: Print[] = [];
   private hidden: DecalStamp[] = [];
   private hiddenCursor = 0;
+  /** Scratch for update(): hidden marks seen this frame. */
+  private readonly seen = new Set<number>();
   private time = 0;
   private refadeAt = 0;
   /** A print was dropped or ran out: the layer must be rebuilt without it. */
@@ -94,7 +96,8 @@ export class DecalQueue {
     if (!visibility || n === 0) return;
     // A few each frame, round robin: a mark appears once the eye sees its spot.
     const checks = Math.min(HIDDEN_CHECKS, n);
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     for (let k = 0; k < checks; k++) {
       const i = (this.hiddenCursor + k) % n;
       const s = this.hidden[i]!;
@@ -109,12 +112,13 @@ export class DecalQueue {
 
   /** Hand the new stamps to this frame (DrawLists.decals), each exactly once. */
   flush(out: DecalStamp[]): void {
-    const fading = this.prints.some((p) => this.time - p.born > PRINT_HOLD);
+    // Prints are in birth order: the oldest is the first to fade.
+    const fading = this.prints.length > 0 && this.time - this.prints[0]!.born > PRINT_HOLD;
     const refade = this.dirty || (fading && this.time >= this.refadeAt);
     const room = MAX_STAMPS - (refade ? this.prints.length + 1 : this.newPrints.length);
     const n = Math.min(this.pending.length, Math.max(0, room));
     for (let i = 0; i < n; i++) out.push(this.pending[i]!);
-    this.pending = n === this.pending.length ? [] : this.pending.slice(n);
+    if (n > 0) this.pending.splice(0, n);
     this.sent += n;
     if (refade) {
       out.push(FADE_STAMP);
@@ -143,6 +147,6 @@ export class DecalQueue {
   }
 
   private printStamp(p: Print): DecalStamp {
-    return { x: p.x, y: p.y, radius: 0.17, rot: p.rot, kind: DECAL_KIND.Footprint, color: p.color, alpha: p.strength * printFade(this.time - p.born), seed: p.seed };
+    return { x: p.x, y: p.y, z: 0, radius: 0.17, rot: p.rot, kind: DECAL_KIND.Footprint, color: p.color, alpha: p.strength * printFade(this.time - p.born), seed: p.seed };
   }
 }
