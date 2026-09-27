@@ -1,0 +1,184 @@
+/**
+ * Map vocabulary shared by the sim, the renderer, audio and effects.
+ *
+ * A map is a grid of 1 m tiles. Every tile is either open floor or a solid
+ * block of one of three heights; solids block movement, bullets and sight.
+ * Registries in this file (materials, props, markers) are APPEND-ONLY: never
+ * renumber an entry, because ids are baked into textures and shaders.
+ */
+import type { Team } from "./types";
+
+/** Solid height classes. `Floor` is open ground. */
+export const SOLID = { Floor: 0, Low: 1, Wall: 2, Tall: 3 } as const;
+export type SolidKind = (typeof SOLID)[keyof typeof SOLID];
+export type SolidName = "low" | "wall" | "tall";
+export const SOLID_BY_NAME: Readonly<Record<SolidName, SolidKind>> = { low: SOLID.Low, wall: SOLID.Wall, tall: SOLID.Tall };
+
+/** Height in metres of each solid class (index = SolidKind). */
+export const SOLID_HEIGHT: readonly number[] = [0, 0.95, 2.2, 3.0];
+/** The tallest solid: the scene ray cast starts here. */
+export const MAX_TILE_HEIGHT = 3.0;
+/**
+ * Heights are stored in the tile texture as bytes of 1/80 m, so every standard
+ * height is exact (0.95 → 76, 2.2 → 176, 3.0 → 240) and doors can sit between.
+ */
+export const HEIGHT_UNITS_PER_METRE = 80;
+
+/** Floor materials (open tiles, and the ground under markers). Append-only. */
+export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4 } as const;
+export type FloorName = keyof typeof FLOOR;
+export type FloorMaterial = (typeof FLOOR)[FloorName];
+
+/** Wall materials (solid tiles). Append-only. */
+export const WALL = { sandstone: 0, crate: 1, sandbag: 2, plaster: 3, metal: 4 } as const;
+export type WallName = keyof typeof WALL;
+export type WallMaterial = (typeof WALL)[WallName];
+
+/** Per-tile flag bits (tile texture alpha). Append-only. */
+export const TILE_FLAG = {
+  /** Roofed: the sun does not reach it, the camera still sees in. */
+  Covered: 1,
+  /** Loose stones and grit (cosmetic). */
+  Rubble: 2,
+  /** Cracked slabs / weathered blocks (cosmetic). */
+  Cracks: 4,
+  /** A solid whose top carries parapet trim (cosmetic). */
+  Trim: 8,
+} as const;
+
+/**
+ * What something is made of, for impacts, footsteps and grenade bounces
+ * (sound, sparks, decals). Derived from the tile materials.
+ */
+export type Surface = "sand" | "earth" | "stone" | "wood" | "metal" | "cloth" | "flesh";
+
+export const FLOOR_SURFACE: Readonly<Record<FloorName, Surface>> = {
+  sand: "sand",
+  earth: "earth",
+  paving: "stone",
+  stone: "stone",
+  planks: "wood",
+};
+
+export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
+  sandstone: "stone",
+  crate: "wood",
+  sandbag: "cloth",
+  plaster: "stone",
+  metal: "metal",
+};
+
+/** Props drawn as SDF entities. Append-only. */
+export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning";
+
+export interface PropInfo {
+  /** Radius of the circle that blocks movement (0 = walk through / on a roof). */
+  readonly block: number;
+  /** Sits on a roof (the marker's tile is made tall unless the legend says otherwise). */
+  readonly onRoof: boolean;
+  /** A light the prop carries (world+light track draws and flickers it). */
+  readonly light?: { readonly color: readonly [number, number, number]; readonly radius: number; readonly height: number };
+}
+
+export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
+  palm: { block: 0.22, onRoof: false },
+  lantern: { block: 0, onRoof: false, light: { color: [1.0, 0.62, 0.3], radius: 5.5, height: 2.0 } },
+  floodlight: { block: 0.25, onRoof: false, light: { color: [1.0, 0.92, 0.8], radius: 11, height: 3.2 } },
+  barrel: { block: 0.32, onRoof: false },
+  well: { block: 0.75, onRoof: false },
+  rack: { block: 0.35, onRoof: false },
+  dome: { block: 0, onRoof: true },
+  vent: { block: 0, onRoof: true },
+  awning: { block: 0, onRoof: false },
+};
+
+/** Tile under a legend character (defaults: open sand, uncovered). */
+export interface TileSpec {
+  readonly solid?: SolidName;
+  /** Wall material of a solid (default sandstone). */
+  readonly wall?: WallName;
+  /** Floor material of open ground (or of the roof of a solid, default paving). */
+  readonly floor?: FloorName;
+  readonly covered?: boolean;
+  readonly rubble?: boolean;
+  readonly cracks?: boolean;
+  readonly trim?: boolean;
+}
+
+/** Something placed on a tile. */
+export type Marker =
+  | { readonly kind: "spawn"; readonly team: Team; readonly angle?: number }
+  | { readonly kind: "prop"; readonly prop: PropKind; readonly rot?: number; readonly scale?: number }
+  | { readonly kind: "dummy"; readonly facing?: number }
+  | { readonly kind: "waypoint"; readonly route?: string };
+
+/** One legend character: a tile, a marker on it, or both. */
+export interface LegendEntry {
+  readonly tile?: TileSpec;
+  readonly marker?: Marker;
+}
+
+/** Authoring format: an ASCII grid plus a legend for characters beyond the built-ins. */
+export interface MapDef {
+  readonly id: string;
+  readonly name: string;
+  /** Rows of characters; ragged rows are padded with ' ' (tall sandstone). */
+  readonly map: readonly string[];
+  readonly legend?: Readonly<Record<string, LegendEntry>>;
+  /** Seed for cosmetic tile variants (defaults to a hash of the id). */
+  readonly seed?: number;
+}
+
+export interface SpawnPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly team: Team;
+  readonly angle: number;
+}
+
+export interface PropPlacement {
+  readonly id: number;
+  readonly kind: PropKind;
+  readonly x: number;
+  readonly y: number;
+  readonly rot: number;
+  readonly scale: number;
+  /** Stable per-prop random in [0, 1) for cosmetic variety. */
+  readonly seed: number;
+}
+
+export interface DummyPlacement {
+  readonly x: number;
+  readonly y: number;
+  readonly facing: number;
+}
+
+export interface Waypoint {
+  readonly x: number;
+  readonly y: number;
+  /** Route name ('' = the shared pool). */
+  readonly route: string;
+}
+
+/** Parsed map: flat per-tile arrays (index = y * w + x) and placements. Plain data. */
+export interface MapData {
+  readonly def: MapDef;
+  readonly w: number;
+  readonly h: number;
+  /** SolidKind per tile. */
+  readonly solid: Uint8Array;
+  /** Height in metres per tile (SOLID_HEIGHT of the kind; doors may vary later). */
+  readonly height: Float32Array;
+  /** FloorMaterial per tile (open tiles; the roof of solids). */
+  readonly floor: Uint8Array;
+  /** WallMaterial per tile (solids). */
+  readonly wall: Uint8Array;
+  /** TILE_FLAG bits per tile. */
+  readonly flags: Uint8Array;
+  /** Cosmetic random byte per tile. */
+  readonly variant: Uint8Array;
+  readonly spawns: readonly SpawnPoint[];
+  readonly props: readonly PropPlacement[];
+  readonly dummies: readonly DummyPlacement[];
+  readonly waypoints: readonly Waypoint[];
+}

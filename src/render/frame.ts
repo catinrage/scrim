@@ -1,0 +1,174 @@
+/**
+ * FrameView: everything the renderer needs for one frame. The client's
+ * FrameBuilder fills it from the sim state and the client systems; the
+ * renderer never sees the sim. Fields for later milestones exist now (M0
+ * leaves them at rest) so tracks fill them without changing the contract.
+ */
+import type { RGB } from "../core/math";
+import type { EntityShaderId } from "./glsl/entities";
+
+export interface CameraView {
+  x: number;
+  y: number;
+  /** Tiles visible vertically on the floor plane. */
+  viewHeight: number;
+  /** Camera height above the floor (controls wall perspective). */
+  height: number;
+}
+
+/** Sun, sky and environment (world+light track; see client/sky.ts). */
+export interface SkyView {
+  /** Unit vector toward the sun (z up). */
+  sunDir: readonly [number, number, number];
+  /** Sun radiance (HDR). */
+  sunColor: RGB;
+  /** Penumbra softness factor for the sun shadow (M1). */
+  sunSoftness: number;
+  /** Hemisphere ambient: sky from above, warm sand bounce from below. */
+  skyColor: RGB;
+  groundColor: RGB;
+  /** Fraction of sky light that still reaches covered floors (0..1). */
+  coveredAmbient: number;
+  /** Ambient-occlusion strength from the wall-distance field (0..1). */
+  aoStrength: number;
+  /** Hours, 0..24 (12 noon, ~18 golden hour, 0 midnight). */
+  timeOfDay: number;
+  /** Wind for palms, dust and smoke drift (m/s) and a 0..1 gust factor. */
+  windX: number;
+  windY: number;
+  gust: number;
+  /** Global heat shimmer 0..1 (noon). */
+  heat: number;
+}
+
+/** A point or cone light. Up to MAX_LIGHTS per frame, culled by the client. */
+export interface LightView {
+  x: number;
+  y: number;
+  /** Height above the floor (m). */
+  z: number;
+  /** HDR colour × intensity. */
+  color: RGB;
+  radius: number;
+  /** Cone direction (unit, floor plane) and cosines of the inner/outer half-angles. Omni: coneOuter <= -1. */
+  coneX: number;
+  coneY: number;
+  coneInner: number;
+  coneOuter: number;
+  /** Occlusion row that holds this light's shadow reach, or -1 for no shadow (M1). */
+  shadowRow: number;
+}
+
+/** Line of sight / fog of war (M6). */
+export interface FogView {
+  /** 0 = off (everything visible), 1 = on. */
+  enabled: number;
+  eyeX: number;
+  eyeY: number;
+  eyeZ: number;
+  /** How much darker / greyer / cooler the unseen world is (0..1). */
+  outsideDim: number;
+  desaturate: number;
+  cool: number;
+  /** Soft forward focus cone: aim angle, cos of the half-angle, and dimming behind. */
+  aim: number;
+  focusCos: number;
+  focusDim: number;
+}
+
+/** A screen-warping ring (explosion shockwave) or heat-haze blob. Up to MAX_SHOCKS. */
+export interface ShockView {
+  x: number;
+  y: number;
+  /** Current front radius (ring) or blob radius (haze), metres. */
+  radius: number;
+  width: number;
+  strength: number;
+  /** 0 = ring, 1 = heat haze. */
+  kind: 0 | 1;
+}
+
+export interface PostParams {
+  exposure: number;
+  bloom: number;
+  chromatic: number;
+  grain: number;
+  vignette: number;
+  /** Fade to black 0..1. */
+  fade: number;
+  /** Additive full-screen flash: rgb, amount. */
+  flash: [number, number, number, number];
+  /** Flashbang whiteout 0..1, and how much of the captured afterimage shows (M4). */
+  whiteout: number;
+  afterimage: number;
+  /** Set for one frame to capture the current image as the afterimage. */
+  captureAfterimage: boolean;
+  /** Damage vignette pulse 0..1 and the screen angle the damage came from. */
+  damage: number;
+  damageDir: number;
+  /** Low-HP desaturation 0..1. */
+  lowHp: number;
+  /** Sniper scope mask 0..1, its radius (fraction of screen height) and centre (uv). */
+  scope: number;
+  scopeRadius: number;
+  scopeX: number;
+  scopeY: number;
+}
+
+export interface EntityDraw {
+  shader: EntityShaderId;
+  x: number;
+  y: number;
+  /** Height of the quad above the floor (m): drawn with perspective at that height. */
+  z: number;
+  rot: number;
+  /** Half extents of the quad (m). */
+  hw: number;
+  hh: number;
+  /** Four vec4 parameter slots (16 floats) → uP[4]. */
+  params: Float32Array;
+  /** Optional extra vec4 array → uExtra[16] (rig joints, etc.), at most 64 floats. */
+  extra?: Float32Array;
+  /** Additive entities are drawn after alpha-blended ones. */
+  additive?: boolean;
+  /** Draw order within the blend group (low first). */
+  order: number;
+}
+
+/** Instanced particles: 12 floats each — pos (x, y, z, size), colour (rgb, alpha), vel (vx, vy, stretch, kind). */
+export interface ParticleBatch {
+  count: number;
+  data: Float32Array;
+}
+
+/** A decal to splat into the world decal map this frame (M3: effects track). */
+export interface DecalStamp {
+  x: number;
+  y: number;
+  radius: number;
+  rot: number;
+  /** DECAL_KIND (render/decals.ts). */
+  kind: number;
+  color: RGB;
+  alpha: number;
+  seed: number;
+}
+
+export interface FrameView {
+  /** Seconds (sim time, interpolated); drives shader animation. */
+  time: number;
+  /** Seconds since the last rendered frame (scaled by slow motion). */
+  dt: number;
+  camera: CameraView;
+  sky: SkyView;
+  fog: FogView;
+  lights: readonly LightView[];
+  shocks: readonly ShockView[];
+  entities: readonly EntityDraw[];
+  /** Additive particles: sparks, tracers, flashes, embers. */
+  glow: ParticleBatch;
+  /** Alpha particles lit by the scene lighting: smoke, dust, blood mist, debris. */
+  lit: ParticleBatch;
+  decals: readonly DecalStamp[];
+  post: PostParams;
+}

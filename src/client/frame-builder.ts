@@ -1,0 +1,194 @@
+/**
+ * FrameBuilder: sim state + client systems → the renderer's FrameView (the
+ * role of Sonic Sense's SceneBuilder). Owns reusable draw lists so a frame
+ * allocates almost nothing; culls and budgets lights.
+ */
+import type { RGB } from "../core/math";
+import type {
+  DecalStamp,
+  EntityDraw,
+  FogView,
+  FrameView,
+  LightView,
+  PostParams,
+  ShockView,
+  SkyView,
+} from "../render/frame";
+import { MAX_LIGHTS, MAX_SHOCKS } from "../render/frame-uniforms";
+import type { EntityShaderId } from "../render/glsl/entities";
+import { resetTransientPost } from "./post";
+import { skyAt } from "./sky";
+import type { ClientContext, ClientSystem, FrameInfo } from "./system";
+
+/** Pooled entity draw calls. */
+export class EntityList {
+  private readonly pool: EntityDraw[] = [];
+  readonly items: EntityDraw[] = [];
+
+  clear(): void {
+    this.items.length = 0;
+  }
+
+  /**
+   * Add a quad drawn by `shader` at (x, y) and height z, rotated by `rot`,
+   * with half extents hw × hh. p0..p3 fill uP[0..3]; `extra` fills uExtra.
+   */
+  add(
+    shader: EntityShaderId,
+    x: number,
+    y: number,
+    z: number,
+    rot: number,
+    hw: number,
+    hh: number,
+    order: number,
+    p0: readonly number[],
+    p1?: readonly number[],
+    p2?: readonly number[],
+    p3?: readonly number[],
+    extra?: Float32Array,
+    additive = false,
+  ): EntityDraw {
+    let d = this.pool[this.items.length];
+    if (!d) {
+      d = { shader, x, y, z, rot, hw, hh, order, params: new Float32Array(16) };
+      this.pool.push(d);
+    }
+    d.shader = shader;
+    d.x = x;
+    d.y = y;
+    d.z = z;
+    d.rot = rot;
+    d.hw = hw;
+    d.hh = hh;
+    d.order = order;
+    d.additive = additive;
+    d.params.fill(0);
+    d.params.set(p0, 0);
+    if (p1) d.params.set(p1, 4);
+    if (p2) d.params.set(p2, 8);
+    if (p3) d.params.set(p3, 12);
+    d.extra = extra;
+    this.items.push(d);
+    return d;
+  }
+}
+
+export interface LightInput {
+  x: number;
+  y: number;
+  z: number;
+  color: RGB;
+  radius: number;
+  /** Cone direction (unit) and inner/outer half-angle cosines; omit for an omni light. */
+  cone?: { x: number; y: number; inner: number; outer: number };
+  /** Casts shadows through an occlusion row (M1). */
+  shadows?: boolean;
+  /** Higher wins when over budget (muzzle flashes and explosions beat lamps). */
+  priority?: number;
+}
+
+/** Lights requested this frame; culled to the view and budgeted to MAX_LIGHTS. */
+export class LightList {
+  readonly requests: LightInput[] = [];
+
+  clear(): void {
+    this.requests.length = 0;
+  }
+
+  add(light: LightInput): void {
+    this.requests.push(light);
+  }
+}
+
+export interface DrawLists {
+  entities: EntityList;
+  lights: LightList;
+  shocks: ShockView[];
+  decals: DecalStamp[];
+  post: PostParams;
+  sky: SkyView;
+  fog: FogView;
+}
+
+export class FrameBuilder {
+  private readonly lists: DrawLists;
+  private readonly lightViews: LightView[] = [];
+
+  constructor(post: PostParams) {
+    this.lists = {
+      entities: new EntityList(),
+      lights: new LightList(),
+      shocks: [],
+      decals: [],
+      post,
+      sky: skyAt(18),
+      fog: {
+        enabled: 0,
+        eyeX: 0,
+        eyeY: 0,
+        eyeZ: 1.6,
+        outsideDim: 0.55,
+        desaturate: 0.6,
+        cool: 0.5,
+        aim: 0,
+        focusCos: Math.cos((150 / 2) * (Math.PI / 180)),
+        focusDim: 0.15,
+      },
+    };
+  }
+
+  build(ctx: ClientContext, frame: FrameInfo, systems: readonly ClientSystem[]): FrameView {
+    const L = this.lists;
+    L.entities.clear();
+    L.lights.clear();
+    L.shocks.length = 0;
+    L.decals.length = 0;
+    resetTransientPost(L.post);
+    for (const s of systems) s.draw?.(ctx, frame, L);
+    const camera = ctx.camera.view();
+    return {
+      time: frame.time,
+      dt: frame.dt,
+      camera,
+      sky: L.sky,
+      fog: L.fog,
+      lights: this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight),
+      shocks: L.shocks.length > MAX_SHOCKS ? L.shocks.slice(0, MAX_SHOCKS) : L.shocks,
+      entities: L.entities.items,
+      glow: ctx.glow.batch(),
+      lit: ctx.lit.batch(),
+      decals: L.decals,
+      post: L.post,
+    };
+  }
+
+  /** Drop lights that cannot touch the view, then keep the MAX_LIGHTS most important. */
+  private budgetLights(cx: number, cy: number, viewW: number, viewH: number): LightView[] {
+    const hw = viewW / 2 + 1;
+    const hh = viewH / 2 + 1;
+    const visible = this.lists.lights.requests.filter((l) => Math.abs(l.x - cx) < hw + l.radius && Math.abs(l.y - cy) < hh + l.radius);
+    if (visible.length > MAX_LIGHTS) {
+      const score = (l: LightInput) => (l.priority ?? 0) * 1000 - Math.hypot(l.x - cx, l.y - cy);
+      visible.sort((a, b) => score(b) - score(a));
+      visible.length = MAX_LIGHTS;
+    }
+    const out = this.lightViews;
+    out.length = 0;
+    visible.forEach((l, i) => {
+      out.push({
+        x: l.x,
+        y: l.y,
+        z: l.z,
+        color: l.color,
+        radius: l.radius,
+        coneX: l.cone?.x ?? 1,
+        coneY: l.cone?.y ?? 0,
+        coneInner: l.cone?.inner ?? -2,
+        coneOuter: l.cone?.outer ?? -2,
+        shadowRow: l.shadows ? 1 + i : -1,
+      });
+    });
+    return out;
+  }
+}

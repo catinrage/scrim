@@ -1,0 +1,81 @@
+/**
+ * Player commands: the ONLY input to the simulation. One per soldier per tick.
+ * Buttons are the held state for that tick; the sim derives edges by comparing
+ * with the soldier's previous buttons (`Soldier.buttons`). One-shot inputs
+ * (wheel, number keys) are latched by the client until a tick consumes them.
+ */
+import type { Slot } from "./types";
+
+/** Button bits. APPEND-ONLY (bits are part of the network format later). */
+export const BUTTON = {
+  /** Fire / throw the held grenade (hold to see the arc, release to throw). */
+  Fire: 1 << 0,
+  /** Alternate: sniper scope, knife heavy stab, grenade lob. */
+  Alt: 1 << 1,
+  Reload: 1 << 2,
+  /** Pick up a weapon from the floor or a rack. */
+  Use: 1 << 3,
+  /** Walk: slower, silent, more accurate. */
+  Walk: 1 << 4,
+  Flashlight: 1 << 5,
+  /** Next weapon (wheel down). */
+  Next: 1 << 6,
+  /** Previous weapon (wheel up). */
+  Prev: 1 << 7,
+  /** Last-used weapon (Q). */
+  Last: 1 << 8,
+  /** Respawn now (sandbox: Space). */
+  Respawn: 1 << 9,
+  /** Drop the held weapon. */
+  Drop: 1 << 10,
+} as const;
+export type ButtonName = keyof typeof BUTTON;
+
+export interface Command {
+  /** Desired movement in world axes, length <= 1 (x right, y down). */
+  moveX: number;
+  moveY: number;
+  /** Aim direction (radians, atan2 in world axes). */
+  aimAngle: number;
+  /** Distance from the soldier to the aim point (m); drives grenade throw strength and scope push. */
+  aimDist: number;
+  /** BUTTON bitmask held this tick. */
+  buttons: number;
+  /**
+   * Slot jumped to this tick (keys 1–4), or -1. Selecting the grenade slot
+   * while it is already held cycles HE → flash → smoke.
+   */
+  slot: Slot | -1;
+}
+
+export function idleCommand(aimAngle = 0): Command {
+  return { moveX: 0, moveY: 0, aimAngle, aimDist: 4, buttons: 0, slot: -1 };
+}
+
+export const hasButton = (buttons: number, b: number): boolean => (buttons & b) !== 0;
+
+/** True on the tick a button goes down. */
+export const pressedNow = (cur: number, prev: number, b: number): boolean => (cur & b) !== 0 && (prev & b) === 0;
+
+/** True on the tick a button goes up. */
+export const releasedNow = (cur: number, prev: number, b: number): boolean => (cur & b) === 0 && (prev & b) !== 0;
+
+/** Clamp a command to valid ranges (the sim never trusts its input). */
+export function sanitizeCommand(c: Command): Command {
+  let mx = Number.isFinite(c.moveX) ? c.moveX : 0;
+  let my = Number.isFinite(c.moveY) ? c.moveY : 0;
+  const len = Math.hypot(mx, my);
+  if (len > 1) {
+    mx /= len;
+    my /= len;
+  }
+  const slot = c.slot === 0 || c.slot === 1 || c.slot === 2 || c.slot === 3 ? c.slot : -1;
+  return {
+    moveX: mx,
+    moveY: my,
+    aimAngle: Number.isFinite(c.aimAngle) ? c.aimAngle : 0,
+    aimDist: Number.isFinite(c.aimDist) ? Math.max(0, Math.min(64, c.aimDist)) : 4,
+    buttons: (c.buttons | 0) & 0xffff,
+    slot,
+  };
+}

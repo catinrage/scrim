@@ -1,0 +1,119 @@
+/**
+ * The Sonic Sense camera (straight down, perspective), adapted for a shooter:
+ * it follows the soldier and leans toward the cursor (about 30% of the way,
+ * capped at ~5 tiles), with trauma-based shake and small recoil kicks.
+ */
+import { clamp, damp } from "../core/math";
+import { gnoise1 } from "../core/noise";
+import type { CameraView } from "../render/frame";
+
+/** Camera height above the floor (m). Sonic Sense uses 17 over a 12.5-tile view (~40° vertical FOV). */
+export const CAMERA_HEIGHT = 20.4;
+/** Tiles visible vertically on the floor plane. */
+export const BASE_VIEW_HEIGHT = 15;
+export const LOOK_AHEAD = 0.3;
+export const LOOK_AHEAD_MAX = 5;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Where the camera wants to be: the soldier, leaned toward the aim point, capped. */
+export function lookAheadTarget(soldier: Point, aim: Point, fraction = LOOK_AHEAD, max = LOOK_AHEAD_MAX): Point {
+  let dx = (aim.x - soldier.x) * fraction;
+  let dy = (aim.y - soldier.y) * fraction;
+  const len = Math.hypot(dx, dy);
+  if (len > max) {
+    dx *= max / len;
+    dy *= max / len;
+  }
+  return { x: soldier.x + dx, y: soldier.y + dy };
+}
+
+export class Camera {
+  x = 0;
+  y = 0;
+  viewHeight = BASE_VIEW_HEIGHT;
+  /** Tunable in the sandbox. */
+  height = CAMERA_HEIGHT;
+  baseViewHeight = BASE_VIEW_HEIGHT;
+  lookAhead = LOOK_AHEAD;
+  lookAheadMax = LOOK_AHEAD_MAX;
+  /** 0 disables shake (settings). */
+  shakeScale = 1;
+  /** Follow stiffness (1/s). */
+  stiffness = 7;
+  /** Extra push along the aim line (sniper scope), tiles. */
+  scopePush = 0;
+  private trauma = 0;
+  private t = 0;
+  private offX = 0;
+  private offY = 0;
+  private kickX = 0;
+  private kickY = 0;
+
+  snap(x: number, y: number): void {
+    this.x = x;
+    this.y = y;
+  }
+
+  /** Add trauma (0..1): the shake is its square, so small hits stay small. */
+  shake(amount: number): void {
+    this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  /** A short positional kick (recoil) in world metres; springs back. */
+  kick(dx: number, dy: number): void {
+    this.kickX += dx;
+    this.kickY += dy;
+  }
+
+  /** Follow the soldier, leaning toward the aim point. */
+  update(dt: number, soldier: Point, aim: Point): void {
+    const target = lookAheadTarget(soldier, aim, this.lookAhead, this.lookAheadMax);
+    if (this.scopePush > 0) {
+      const ax = aim.x - soldier.x;
+      const ay = aim.y - soldier.y;
+      const len = Math.hypot(ax, ay) || 1;
+      target.x += (ax / len) * this.scopePush;
+      target.y += (ay / len) * this.scopePush;
+    }
+    this.x = damp(this.x, target.x, this.stiffness, dt);
+    this.y = damp(this.y, target.y, this.stiffness, dt);
+    this.t += dt;
+    this.trauma = Math.max(0, this.trauma - dt * 1.4);
+    const s = this.trauma * this.trauma * 0.45 * this.shakeScale;
+    this.offX = gnoise1(this.t * 22) * s;
+    this.offY = gnoise1(this.t * 22 + 91.3) * s;
+    this.kickX = damp(this.kickX, 0, 18, dt);
+    this.kickY = damp(this.kickY, 0, 18, dt);
+    this.viewHeight = damp(this.viewHeight, this.baseViewHeight, 3, dt);
+  }
+
+  view(): CameraView {
+    const k = this.shakeScale;
+    return { x: this.x + this.offX + this.kickX * k, y: this.y + this.offY + this.kickY * k, viewHeight: this.viewHeight, height: this.height };
+  }
+
+  /**
+   * World point under normalised screen coordinates (0..1, y down) at height
+   * z: aim at chest height so shots land where the crosshair is drawn.
+   */
+  screenToWorld(u: number, v: number, aspect: number, z = 0): Point {
+    const view = this.view();
+    const fx = view.x + (u - 0.5) * view.viewHeight * aspect;
+    const fy = view.y + (v - 0.5) * view.viewHeight;
+    const k = 1 - clamp(z, 0, view.height - 0.1) / view.height;
+    return { x: view.x + (fx - view.x) * k, y: view.y + (fy - view.y) * k };
+  }
+
+  /** Normalised screen coordinates (0..1, y down) of a world point at height z. */
+  worldToScreen(x: number, y: number, aspect: number, z = 0): Point {
+    const view = this.view();
+    const k = view.height / (view.height - clamp(z, 0, view.height - 0.1));
+    const px = view.x + (x - view.x) * k;
+    const py = view.y + (y - view.y) * k;
+    return { x: 0.5 + (px - view.x) / (view.viewHeight * aspect), y: 0.5 + (py - view.y) / view.viewHeight };
+  }
+}

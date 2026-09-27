@@ -1,0 +1,258 @@
+/**
+ * Keyboard, mouse and gamepad state (adapted from Sonic Sense).
+ *
+ * Actions are level-triggered (`isDown`) plus edge-triggered `pressed` /
+ * `released`, which `endFrame()` clears. Wheel notches arrive as a press and a
+ * release in the same frame. The mouse position is kept in canvas CSS pixels.
+ */
+export type Action =
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "fire"
+  | "alt"
+  | "reload"
+  | "use"
+  | "walk"
+  | "flashlight"
+  | "slot1"
+  | "slot2"
+  | "slot3"
+  | "slot4"
+  | "next"
+  | "prev"
+  | "last"
+  | "scoreboard"
+  | "panel"
+  | "pause"
+  | "respawn"
+  | "confirm";
+
+const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
+  KeyW: ["up"],
+  ArrowUp: ["up"],
+  KeyS: ["down"],
+  ArrowDown: ["down"],
+  KeyA: ["left"],
+  ArrowLeft: ["left"],
+  KeyD: ["right"],
+  ArrowRight: ["right"],
+  ShiftLeft: ["walk"],
+  ShiftRight: ["walk"],
+  KeyR: ["reload"],
+  KeyE: ["use"],
+  KeyF: ["flashlight"],
+  KeyQ: ["last"],
+  Digit1: ["slot1"],
+  Digit2: ["slot2"],
+  Digit3: ["slot3"],
+  Digit4: ["slot4"],
+  Tab: ["scoreboard"],
+  F1: ["panel"],
+  Backquote: ["panel"],
+  Escape: ["pause"],
+  Space: ["respawn", "confirm"],
+  Enter: ["confirm"],
+};
+
+/** Keys whose browser default (scrolling, focus change, help page) must never fire. */
+const PREVENT_DEFAULT = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F1", "Backquote"]);
+
+/** Gamepad buttons (standard mapping) → actions. */
+const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
+  [7, "fire"], // RT
+  [6, "alt"], // LT
+  [2, "reload"], // X
+  [1, "use"], // B
+  [0, "respawn"], // A
+  [0, "confirm"],
+  [3, "last"], // Y
+  [5, "next"], // RB
+  [4, "slot4"], // LB: grenades
+  [10, "walk"], // L3
+  [12, "flashlight"], // d-pad up
+  [8, "scoreboard"], // back
+  [9, "pause"], // start
+];
+
+const STICK_DEADZONE = 0.2;
+const AIM_DEADZONE = 0.35;
+
+/** What gameplay code reads from the input devices (implemented by Input; faked in tests). */
+export interface InputSource {
+  isDown(action: Action): boolean;
+  pressed(action: Action): boolean;
+  released(action: Action): boolean;
+  /** Movement vector from keys / left stick, length <= 1 (x right, y down). */
+  moveVector(): { x: number; y: number };
+  /** Right-stick aim direction, or null when the stick rests. */
+  aimStick(): { x: number; y: number } | null;
+  /** Mouse position in canvas CSS pixels. */
+  readonly mouseX: number;
+  readonly mouseY: number;
+  readonly mouseInside: boolean;
+  /** Canvas size in CSS pixels (to normalise the mouse position). */
+  readonly viewWidth: number;
+  readonly viewHeight: number;
+}
+
+export class Input implements InputSource {
+  private readonly down = new Set<Action>();
+  private readonly pressedSet = new Set<Action>();
+  private readonly releasedSet = new Set<Action>();
+  private readonly keysDown = new Set<string>();
+  private padPrev = new Set<Action>();
+
+  mouseX = 0;
+  mouseY = 0;
+  mouseInside = false;
+  mouseMoved = false;
+  anyKeyPressed = false;
+  /** When false, game actions are ignored (menus open). */
+  enabled = true;
+
+  constructor(private readonly target: HTMLElement) {
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onBlur);
+    target.addEventListener("pointermove", this.onPointerMove);
+    target.addEventListener("pointerdown", this.onPointerDown);
+    window.addEventListener("pointerup", this.onPointerUp);
+    target.addEventListener("pointerleave", () => (this.mouseInside = false));
+    target.addEventListener("contextmenu", (e) => e.preventDefault());
+    target.addEventListener("wheel", this.onWheel, { passive: false });
+  }
+
+  get viewWidth(): number {
+    return Math.max(1, this.target.clientWidth);
+  }
+
+  get viewHeight(): number {
+    return Math.max(1, this.target.clientHeight);
+  }
+
+  isDown(action: Action): boolean {
+    return this.down.has(action);
+  }
+
+  pressed(action: Action): boolean {
+    return this.pressedSet.has(action);
+  }
+
+  released(action: Action): boolean {
+    return this.releasedSet.has(action);
+  }
+
+  moveVector(): { x: number; y: number } {
+    let x = (this.isDown("right") ? 1 : 0) - (this.isDown("left") ? 1 : 0);
+    let y = (this.isDown("down") ? 1 : 0) - (this.isDown("up") ? 1 : 0);
+    const pad = this.gamepad();
+    if (pad) {
+      const ax = pad.axes[0] ?? 0;
+      const ay = pad.axes[1] ?? 0;
+      if (Math.hypot(ax, ay) > STICK_DEADZONE) {
+        x = ax;
+        y = ay;
+      }
+    }
+    const len = Math.hypot(x, y);
+    return len > 1 ? { x: x / len, y: y / len } : { x, y };
+  }
+
+  aimStick(): { x: number; y: number } | null {
+    const pad = this.gamepad();
+    if (!pad) return null;
+    const x = pad.axes[2] ?? 0;
+    const y = pad.axes[3] ?? 0;
+    const len = Math.hypot(x, y);
+    return len > AIM_DEADZONE ? { x: x / len, y: y / len } : null;
+  }
+
+  /** Clear edge-triggered state; call once at the end of every rendered frame. */
+  endFrame(): void {
+    this.pressedSet.clear();
+    this.releasedSet.clear();
+    this.anyKeyPressed = false;
+    this.mouseMoved = false;
+  }
+
+  /** Poll gamepad buttons once per frame (before reading input). */
+  pollGamepad(): void {
+    const pad = this.gamepad();
+    if (!pad) return;
+    const now = new Set<Action>();
+    for (const [button, action] of PAD_BINDINGS) if (pad.buttons[button]?.pressed) now.add(action);
+    for (const a of now) if (!this.padPrev.has(a)) this.press(a);
+    for (const a of this.padPrev) if (!now.has(a)) this.release(a);
+    this.padPrev = now;
+  }
+
+  private gamepad(): Gamepad | null {
+    if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return null;
+    for (const pad of navigator.getGamepads()) if (pad && pad.connected) return pad;
+    return null;
+  }
+
+  private keysHeldFor(action: Action): boolean {
+    for (const code of this.keysDown) if (KEY_BINDINGS[code]?.includes(action)) return true;
+    return false;
+  }
+
+  private press(action: Action): void {
+    if (!this.down.has(action)) this.pressedSet.add(action);
+    this.down.add(action);
+  }
+
+  private release(action: Action): void {
+    if (this.down.has(action)) this.releasedSet.add(action);
+    this.down.delete(action);
+  }
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (PREVENT_DEFAULT.has(e.code)) e.preventDefault();
+    if (!this.enabled || e.repeat) return;
+    this.keysDown.add(e.code);
+    this.anyKeyPressed = true;
+    for (const action of KEY_BINDINGS[e.code] ?? []) this.press(action);
+  };
+
+  private onKeyUp = (e: KeyboardEvent): void => {
+    this.keysDown.delete(e.code);
+    for (const action of KEY_BINDINGS[e.code] ?? []) if (!this.keysHeldFor(action)) this.release(action);
+  };
+
+  private onBlur = (): void => {
+    for (const action of [...this.down]) this.release(action);
+    this.keysDown.clear();
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    const rect = this.target.getBoundingClientRect();
+    this.mouseX = e.clientX - rect.left;
+    this.mouseY = e.clientY - rect.top;
+    this.mouseInside = true;
+    this.mouseMoved = true;
+  };
+
+  private onPointerDown = (e: PointerEvent): void => {
+    this.onPointerMove(e);
+    if (!this.enabled) return;
+    this.anyKeyPressed = true;
+    if (e.button === 0) this.press("fire");
+    if (e.button === 2) this.press("alt");
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (e.button === 0) this.release("fire");
+    if (e.button === 2) this.release("alt");
+  };
+
+  private onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    if (!this.enabled || e.deltaY === 0) return;
+    const action: Action = e.deltaY > 0 ? "next" : "prev";
+    this.press(action);
+    this.release(action);
+  };
+}

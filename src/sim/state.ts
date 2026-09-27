@@ -1,0 +1,271 @@
+/**
+ * The complete simulation state. PLAIN DATA ONLY: numbers, strings, booleans,
+ * arrays and plain objects — no classes, Maps, typed arrays or functions — so
+ * it can be hashed, cloned, snapshotted and later sent over the network.
+ *
+ * Fields for later milestones are declared now (and kept at rest in M0) so
+ * the tracks building on them read and write the same shape.
+ */
+import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
+import { MAX_HP, SOLDIER_RADIUS } from "./types";
+import { WEAPONS } from "./weapons-data";
+
+/** A gun (or knife) in an inventory slot or on the floor. */
+export interface WeaponItem {
+  id: WeaponId;
+  /** Rounds in the magazine. */
+  mag: number;
+  /** Spare rounds. */
+  reserve: number;
+}
+
+/** The last damage a body took (death direction, damage arcs, kill feed). */
+export interface HitInfo {
+  attackerId: number;
+  source: DamageSource;
+  /** Direction the damage travelled (radians): a body falls along it. */
+  angle: number;
+  damage: number;
+  tick: number;
+  headshot: boolean;
+}
+
+/** Reload progress; `stage` names the next keyframe (M3 emits `reload` events at each). */
+export type ReloadStage = "idle" | "start" | "magOut" | "magIn" | "shell" | "bolt";
+
+export interface Soldier {
+  readonly id: number;
+  name: string;
+  team: Team;
+  isBot: boolean;
+  alive: boolean;
+  hp: number;
+  armour: number;
+  /** Position (m) and velocity (m/s) on the floor plane. */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  /** Facing / aim angle (radians) and distance to the aim point. */
+  aim: number;
+  aimDist: number;
+  /** Buttons held on the previous tick (edge detection). */
+  buttons: number;
+  walking: boolean;
+  /** Distance walked since the last footstep (m) and which foot lands next (0 left, 1 right). */
+  stride: number;
+  foot: 0 | 1;
+
+  // ------------------------------------------------------------ weapons (M3)
+  /** Inventory by slot: primary, sidearm, knife; the grenade slot uses `grenades`. */
+  slots: [WeaponItem | null, WeaponItem | null, WeaponItem | null];
+  /** Grenades carried by kind. */
+  grenades: Record<GrenadeKind, number>;
+  /** Grenade selected in slot 3. */
+  grenadeKind: GrenadeKind;
+  activeSlot: Slot;
+  /** Slot to return to with "last weapon". */
+  lastSlot: Slot;
+  /** Seconds until the drawn weapon is ready (switching). */
+  drawTimer: number;
+  /** Seconds until the next shot is allowed. */
+  fireCooldown: number;
+  /** Seconds left in the current reload stage, and the stage (idle = not reloading). */
+  reloadTimer: number;
+  reloadStage: ReloadStage;
+  /** Consecutive shots in the current burst (indexes the recoil pattern). */
+  burst: number;
+  /** Current extra spread from firing (radians). */
+  spread: number;
+  /** Current recoil aim offset (radians), recovering toward 0. */
+  recoil: number;
+  /** Total shots ever fired by this soldier (seeds per-shot jitter). */
+  shotCount: number;
+  /** Sniper scope level (0 = unscoped). */
+  scope: number;
+  /** Grenade in hand: 0 none, 1 full throw primed, 2 lob primed. */
+  grenadeHold: 0 | 1 | 2;
+  /** Seconds the melee swing / throw animation has left. */
+  actionTimer: number;
+
+  // -------------------------------------------------------------- senses (M4/M6)
+  flashlight: boolean;
+  /** Flashbang whiteout 0..1 (decays), and seconds it holds before decaying. */
+  flashBlind: number;
+  flashHold: number;
+  lastHit: HitInfo | null;
+
+  // ---------------------------------------------------------------- score (M5)
+  kills: number;
+  deaths: number;
+  /** Seconds until respawn while dead. */
+  respawnTimer: number;
+  /** Index of the spawn point used last. */
+  spawnIndex: number;
+}
+
+export interface Grenade {
+  readonly id: number;
+  kind: GrenadeKind;
+  ownerId: number;
+  team: Team;
+  x: number;
+  y: number;
+  /** Height above the floor (m). */
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** Seconds until it goes off (smoke: until it may start). */
+  fuse: number;
+  /** Visual spin angle and rate. */
+  spin: number;
+  spinRate: number;
+  resting: boolean;
+  bounces: number;
+}
+
+export interface SmokeCloud {
+  readonly id: number;
+  x: number;
+  y: number;
+  /** Seconds since it started. */
+  age: number;
+  duration: number;
+  /** Full radius once swollen (m). */
+  radius: number;
+}
+
+export interface DroppedWeapon {
+  readonly id: number;
+  item: WeaponItem;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  rot: number;
+  spin: number;
+  /** Seconds on the floor (despawn later). */
+  age: number;
+  /** Racks keep a weapon that respawns after pickup. */
+  fromRack: boolean;
+}
+
+export interface Dummy {
+  readonly id: number;
+  x: number;
+  y: number;
+  facing: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  lastHit: HitInfo | null;
+  /** Seconds until it stands back up after "dying" (0 = standing). */
+  resetTimer: number;
+}
+
+/** Rules the sandbox panel can change. Read by the sim every tick. */
+export interface SimRules {
+  /** Human soldiers take no damage. */
+  godMode: boolean;
+  infiniteAmmo: boolean;
+  /** Soldiers spawn with armour. */
+  armour: boolean;
+  botsAi: boolean;
+  botsFire: boolean;
+  /** Seconds before an automatic respawn. */
+  respawnDelay: number;
+}
+
+export const DEFAULT_RULES: SimRules = {
+  godMode: false,
+  infiniteAmmo: true,
+  armour: false,
+  botsAi: true,
+  botsFire: true,
+  respawnDelay: 3,
+};
+
+export interface SimState {
+  tick: number;
+  /** Seconds since the start (tick × TICK_DT). */
+  time: number;
+  /** Gameplay RNG state (see sim/random.ts); cosmetic randomness never touches it. */
+  rng: number;
+  /** Next entity id (ids are unique across all entity kinds). */
+  nextId: number;
+  soldiers: Soldier[];
+  grenades: Grenade[];
+  smokes: SmokeCloud[];
+  drops: DroppedWeapon[];
+  dummies: Dummy[];
+}
+
+export function createState(seed: number): SimState {
+  return { tick: 0, time: 0, rng: seed >>> 0, nextId: 1, soldiers: [], grenades: [], smokes: [], drops: [], dummies: [] };
+}
+
+export interface SoldierInit {
+  name: string;
+  team: Team;
+  isBot?: boolean;
+  x: number;
+  y: number;
+  aim?: number;
+  primary?: GunId | null;
+}
+
+/** A weapon with a full magazine and reserve. */
+export const fullItem = (id: WeaponId): WeaponItem => ({ id, mag: WEAPONS[id].magazine, reserve: WEAPONS[id].reserve });
+
+/** A soldier at rest with the default sandbox loadout (primary, sidearm, knife, one of each grenade). */
+export function createSoldier(id: number, init: SoldierInit): Soldier {
+  const primary = init.primary === undefined ? "carbine" : init.primary;
+  return {
+    id,
+    name: init.name,
+    team: init.team,
+    isBot: init.isBot ?? false,
+    alive: true,
+    hp: MAX_HP,
+    armour: 0,
+    x: init.x,
+    y: init.y,
+    vx: 0,
+    vy: 0,
+    radius: SOLDIER_RADIUS,
+    aim: init.aim ?? 0,
+    aimDist: 4,
+    buttons: 0,
+    walking: false,
+    stride: 0,
+    foot: 0,
+    slots: [primary ? fullItem(primary) : null, fullItem("sidearm"), fullItem("knife")],
+    grenades: { he: 1, flash: 1, smoke: 1 },
+    grenadeKind: "he",
+    activeSlot: primary ? 0 : 1,
+    lastSlot: 2,
+    drawTimer: 0,
+    fireCooldown: 0,
+    reloadTimer: 0,
+    reloadStage: "idle",
+    burst: 0,
+    spread: 0,
+    recoil: 0,
+    shotCount: 0,
+    scope: 0,
+    grenadeHold: 0,
+    actionTimer: 0,
+    flashlight: false,
+    flashBlind: 0,
+    flashHold: 0,
+    lastHit: null,
+    kills: 0,
+    deaths: 0,
+    respawnTimer: 0,
+    spawnIndex: 0,
+  };
+}

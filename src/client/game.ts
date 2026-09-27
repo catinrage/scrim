@@ -1,0 +1,294 @@
+/**
+ * The client game: owns the sim, the fixed-step loop, input → commands, the
+ * camera, the client systems and the renderer. One rendered frame:
+ *
+ *   input → latch presses → N fixed ticks (capture for interpolation, command,
+ *   sim.step) → systems update → particles → camera → FrameBuilder → render
+ */
+import type { InputSource } from "../core/input";
+import { DEFAULT_MAP_ID, mapById } from "../maps";
+import { LevelTextures } from "../render/level-textures";
+import type { Renderer } from "../render/renderer";
+import type { Command } from "../sim/command";
+import { parseMap } from "../sim/map-parser";
+import type { MapDef } from "../sim/map-types";
+import { Sim } from "../sim/sim";
+import type { SimRules } from "../sim/state";
+import { AIM_HEIGHT, TICK_DT } from "../sim/types";
+import { Camera, type Point } from "./camera";
+import { CommandSampler } from "./controls";
+import { FrameBuilder } from "./frame-builder";
+import { Interpolator, type Pose } from "./interpolate";
+import { FixedStep } from "./loop";
+import { Particles } from "./particles";
+import { AdaptiveResolution } from "./perf";
+import { createPost } from "./post";
+import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
+import type { ClientContext, ClientSystem, FrameInfo } from "./system";
+import { SYSTEM_FACTORIES } from "./systems";
+
+/** What the game needs from the input devices. */
+export interface GameInput extends InputSource {
+  pollGamepad(): void;
+  endFrame(): void;
+}
+
+export interface GameOptions {
+  map?: MapDef;
+  seed?: number;
+  settings?: Partial<SandboxSettings>;
+}
+
+export interface CameraOverride {
+  x?: number;
+  y?: number;
+  viewHeight?: number;
+  height?: number;
+}
+
+/** Longest real frame the game catches up on (a longer hitch is dropped). */
+const MAX_FRAME = 0.25;
+/** Stick aim reaches this far from the soldier (m). */
+const STICK_AIM_RANGE = 6;
+
+export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
+  return { godMode: s.godMode, infiniteAmmo: s.infiniteAmmo, armour: s.armour, botsAi: s.botsAi, botsFire: s.botsFire };
+}
+
+export class Game implements ClientContext {
+  readonly sim: Sim;
+  readonly camera = new Camera();
+  readonly loop = new FixedStep();
+  readonly interp = new Interpolator();
+  readonly controls = new CommandSampler();
+  readonly glow = new Particles();
+  readonly lit = new Particles(3000);
+  readonly post = createPost();
+  readonly settings: SandboxSettings;
+  localId = -1;
+  /** Debug: fields forced into the local player's command every tick. */
+  forced: Partial<Command> | null = null;
+  /** Debug: aim at this world point instead of the cursor. */
+  aimOverride: Point | null = null;
+  /** Debug: pin camera fields. */
+  cameraOverride: CameraOverride | null = null;
+  onFatal: (message: string) => void = () => {};
+  /** Called once, when every shader is built and the first frame is drawn. */
+  onReady: () => void = () => {};
+
+  private readonly systems: ClientSystem[];
+  private readonly builder: FrameBuilder;
+  private readonly textures: LevelTextures;
+  private readonly perf: AdaptiveResolution;
+  private readonly commands = new Map<number, Command>();
+  private readonly aimPoint: Point = { x: 0, y: 0 };
+  private readonly aimOffset: Point = { x: 4, y: 0 };
+  private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  private running = false;
+  private pausedFlag = false;
+  private readyFired = false;
+  private last = 0;
+
+  constructor(
+    private readonly renderer: Renderer,
+    readonly input: GameInput,
+    opts: GameOptions = {},
+  ) {
+    const def = opts.map ?? mapById(DEFAULT_MAP_ID);
+    this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
+    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings) });
+    const me = this.sim.addSoldier({ name: "Player", team: 0 });
+    this.localId = me.id;
+    // Someone to look at on the other team (M5 gives bots a brain).
+    this.sim.addSoldier({ name: "Viper", team: 1, isBot: true });
+    this.textures = new LevelTextures(renderer.gl, this.sim.map.data);
+    renderer.setLevel(this.textures);
+    this.builder = new FrameBuilder(this.post);
+    this.perf = new AdaptiveResolution(renderer);
+    this.camera.snap(me.x, me.y);
+    this.aimOffset.x = Math.cos(me.aim) * 4;
+    this.aimOffset.y = Math.sin(me.aim) * 4;
+    this.aimPoint.x = me.x + this.aimOffset.x;
+    this.aimPoint.y = me.y + this.aimOffset.y;
+    this.systems = SYSTEM_FACTORIES.map((f) => f());
+    for (const s of this.systems) s.attach?.(this);
+    this.applySettings();
+  }
+
+  get ready(): boolean {
+    return this.renderer.ready;
+  }
+
+  aspect(): number {
+    return this.renderer.width / Math.max(1, this.renderer.height);
+  }
+
+  /** Push settings into the sim rules, the loop and the camera. */
+  applySettings(): void {
+    this.sim.rules = { ...this.sim.rules, ...rulesFrom(this.settings) };
+    this.loop.timeScale = this.pausedFlag ? 0 : this.settings.slowMotion;
+    this.camera.shakeScale = this.settings.screenShake ? 1 : 0;
+  }
+
+  get paused(): boolean {
+    return this.pausedFlag;
+  }
+
+  setPaused(paused: boolean): void {
+    this.pausedFlag = paused;
+    this.controls.enabled = !paused;
+    this.applySettings();
+  }
+
+  setControlsEnabled(enabled: boolean): void {
+    this.controls.enabled = enabled;
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame(this.frame);
+  }
+
+  private frame = (now: number): void => {
+    const raw = Math.max(0, (now - this.last) / 1000);
+    this.last = now;
+    try {
+      if (!this.renderer.ready) {
+        requestAnimationFrame(this.frame);
+        return;
+      }
+      if (!this.readyFired) {
+        this.readyFired = true;
+        this.perf.settle();
+        this.onReady();
+      }
+      this.perf.update(raw);
+      this.advance(Math.min(raw, MAX_FRAME));
+    } catch (err) {
+      this.onFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+      return;
+    }
+    requestAnimationFrame(this.frame);
+  };
+
+  /** Advance the game by `realSeconds` (ticking the sim as the accumulator dictates) and optionally render. */
+  advance(realSeconds: number, render = true): void {
+    const input = this.input;
+    input.pollGamepad();
+    this.updateAim();
+    this.controls.latch(input);
+    const ticks = this.loop.advance(realSeconds);
+    for (let i = 0; i < ticks; i++) this.tick();
+    const frame = this.frameInfo(realSeconds, ticks);
+    for (const s of this.systems) s.update?.(this, frame);
+    this.glow.update(frame.dt);
+    this.lit.update(frame.dt);
+    this.updateCamera(realSeconds);
+    if (render) this.render(frame);
+    input.endFrame();
+  }
+
+  /** Render the current state without advancing time. */
+  render(frame = this.frameInfo(0, 0)): void {
+    if (!this.renderer.ready) return;
+    this.renderer.render(this.builder.build(this, frame, this.systems));
+  }
+
+  /** The local player's aim point this frame (world, chest height). */
+  get aim(): Point {
+    return this.aimPoint;
+  }
+
+  private tick(): void {
+    this.interp.capture(this.sim.state);
+    this.commands.clear();
+    const me = this.sim.soldier(this.localId);
+    if (me) {
+      const dx = this.aimPoint.x - me.x;
+      const dy = this.aimPoint.y - me.y;
+      const aim = { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
+      let cmd = this.controls.next(this.input, aim);
+      if (this.forced) cmd = { ...cmd, ...this.forced };
+      this.commands.set(me.id, cmd);
+    }
+    this.sim.step(this.commands);
+  }
+
+  private frameInfo(realSeconds: number, ticks: number): FrameInfo {
+    const alpha = this.loop.alpha;
+    return {
+      dt: realSeconds * this.loop.timeScale,
+      realDt: realSeconds,
+      time: Math.max(0, this.sim.state.time - (1 - alpha) * TICK_DT),
+      alpha,
+      ticks,
+      interp: this.interp,
+      aim: this.aimPoint,
+    };
+  }
+
+  /** Interpolated pose of the local soldier (or the camera centre when there is none). */
+  private localPose(): Pose {
+    const me = this.sim.soldier(this.localId);
+    if (!me) return { x: this.camera.x, y: this.camera.y, z: 0, angle: 0 };
+    return this.interp.pose(me.id, me.x, me.y, 0, me.aim, this.loop.alpha, this.pose);
+  }
+
+  /** Aim from the cursor (unprojected at chest height), the right stick, or held relative to the soldier. */
+  private updateAim(): void {
+    const me = this.localPose();
+    const input = this.input;
+    if (this.aimOverride) {
+      this.aimPoint.x = this.aimOverride.x;
+      this.aimPoint.y = this.aimOverride.y;
+    } else if (input.mouseInside) {
+      const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), AIM_HEIGHT);
+      this.aimPoint.x = p.x;
+      this.aimPoint.y = p.y;
+    } else {
+      const stick = input.aimStick();
+      if (stick) {
+        this.aimOffset.x = stick.x * STICK_AIM_RANGE;
+        this.aimOffset.y = stick.y * STICK_AIM_RANGE;
+      }
+      this.aimPoint.x = me.x + this.aimOffset.x;
+      this.aimPoint.y = me.y + this.aimOffset.y;
+      return;
+    }
+    this.aimOffset.x = this.aimPoint.x - me.x;
+    this.aimOffset.y = this.aimPoint.y - me.y;
+  }
+
+  private updateCamera(realSeconds: number): void {
+    const me = this.localPose();
+    this.camera.update(realSeconds, me, this.aimPoint);
+    const o = this.cameraOverride;
+    if (!o) return;
+    if (o.x !== undefined) this.camera.x = o.x;
+    if (o.y !== undefined) this.camera.y = o.y;
+    if (o.viewHeight !== undefined) {
+      this.camera.baseViewHeight = o.viewHeight;
+      this.camera.viewHeight = o.viewHeight;
+    }
+    if (o.height !== undefined) this.camera.height = o.height;
+  }
+
+  /** Move a soldier instantly (debug): no interpolation smear, camera follows at once. */
+  teleport(x: number, y: number, id = this.localId): void {
+    const s = this.sim.soldier(id);
+    if (!s) throw new Error(`No soldier ${id}`);
+    s.x = x;
+    s.y = y;
+    s.vx = 0;
+    s.vy = 0;
+    this.interp.reset();
+    if (id === this.localId) this.camera.snap(x, y);
+  }
+
+  dispose(): void {
+    for (const s of this.systems) s.dispose?.();
+    this.textures.dispose(this.renderer.gl);
+  }
+}

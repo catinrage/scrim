@@ -1,0 +1,435 @@
+/**
+ * WebGL2 renderer (adapted from Sonic Sense). Kept: the parallel shader build
+ * queue, adaptive resolution (renderScale), the HDR target, entity and
+ * particle plumbing, six-level bloom, the shock pass and the composite.
+ * Dropped: sound fields and memory. Added: lights in the frame block, the
+ * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
+ *
+ * Per frame: occlusion rows → decal stamps → scene → entities (alpha) →
+ * lit particles → entities (additive) + glow particles → afterimage capture →
+ * shock → bloom → composite.
+ */
+import { Program, RenderTarget, type GL } from "./gl";
+import type { EntityDraw, FrameView, ParticleBatch } from "./frame";
+import { packFrame, UBO_FLOATS } from "./frame-uniforms";
+import { TEX_UNIT } from "./glsl/common";
+import { FULLSCREEN_VS, SCENE_FS } from "./glsl/scene";
+import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
+import { LIT_PARTICLE_FS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
+import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
+import type { LevelTextures } from "./level-textures";
+import { OcclusionMap } from "./occlusion";
+import { DecalMap } from "./decals";
+
+export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
+
+const BLOOM_LEVELS = 6;
+/** Internal resolution cap: the scene shader is heavy, so never shade more than ~1080p. */
+const MAX_RENDER_PIXELS = 1920 * 1080;
+const PARTICLE_FLOATS = 12;
+
+/**
+ * Lets render hooks (occlusion rows, decals, future passes) queue their own
+ * programs on the shared parallel build, without editing this file.
+ */
+export interface ProgramRegistry {
+  /** Queue a program; `assign` receives it at once, and it is finalized before the first frame. */
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void): void;
+}
+
+interface ProgramSpec {
+  label: string;
+  vs: string;
+  fs: string;
+  assign: (p: Program) => void;
+}
+
+/** A dynamic instance buffer + VAO for one particle batch. */
+interface ParticleStream {
+  vao: WebGLVertexArrayObject;
+  buffer: WebGLBuffer;
+  capacity: number;
+}
+
+export class Renderer implements ProgramRegistry {
+  readonly gl: GL;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ubo: WebGLBuffer;
+  private readonly uboData = new Float32Array(UBO_FLOATS);
+  private readonly emptyVao: WebGLVertexArrayObject;
+  private readonly quadVao: WebGLVertexArrayObject;
+  private readonly quadBuffer: WebGLBuffer;
+  private readonly glowStream: ParticleStream;
+  private readonly litStream: ParticleStream;
+
+  private scene!: Program;
+  private bloomDown!: Program;
+  private bloomUp!: Program;
+  private composite!: Program;
+  private shock!: Program;
+  private glowParticles!: Program;
+  private litParticles!: Program;
+  private readonly entityPrograms = new Map<EntityShaderId, Program>();
+  /** Programs not yet handed to the driver (only used without parallel compilation). */
+  private readonly programQueue: ProgramSpec[] = [];
+  private readonly builtPrograms: Program[] = [];
+  private readonly parallel: KHR_parallel_shader_compile | null;
+  private programsReady = false;
+
+  private readonly hdr: RenderTarget;
+  private readonly shockTarget: RenderTarget;
+  private readonly afterimage: RenderTarget;
+  private bloom: RenderTarget[] = [];
+  private readonly occlusion: OcclusionMap;
+  private readonly decals: DecalMap;
+  private level: LevelTextures | null = null;
+  width = 1;
+  height = 1;
+  /** Adaptive resolution factor (0.5..1), lowered by the client when frames run long. */
+  renderScale = 1;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const gl = canvas.getContext("webgl2", {
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: false,
+      powerPreference: "high-performance",
+    });
+    if (!gl) throw new Error("WebGL2 is not available in this browser.");
+    if (!gl.getExtension("EXT_color_buffer_float")) {
+      throw new Error("This GPU/browser lacks EXT_color_buffer_float (floating point render targets).");
+    }
+    gl.getExtension("OES_texture_float_linear");
+    this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+    this.gl = gl;
+
+    const ubo = gl.createBuffer();
+    if (!ubo) throw new Error("Could not create uniform buffer");
+    this.ubo = ubo;
+    gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
+    gl.bufferData(gl.UNIFORM_BUFFER, this.uboData.byteLength, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, ubo);
+
+    this.emptyVao = gl.createVertexArray()!;
+    this.quadBuffer = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    this.quadVao = this.createQuadVao();
+    this.glowStream = this.createParticleStream();
+    this.litStream = this.createParticleStream();
+
+    const q = this.programQueue;
+    q.push({ label: "scene", vs: FULLSCREEN_VS, fs: SCENE_FS, assign: (p) => (this.scene = p) });
+    q.push({ label: "bloomDown", vs: FULLSCREEN_VS, fs: BLOOM_DOWN_FS, assign: (p) => (this.bloomDown = p) });
+    q.push({ label: "bloomUp", vs: FULLSCREEN_VS, fs: BLOOM_UP_FS, assign: (p) => (this.bloomUp = p) });
+    q.push({ label: "composite", vs: FULLSCREEN_VS, fs: COMPOSITE_FS, assign: (p) => (this.composite = p) });
+    q.push({ label: "shock", vs: FULLSCREEN_VS, fs: SHOCK_FS, assign: (p) => (this.shock = p) });
+    q.push({ label: "glowParticles", vs: PARTICLE_VS, fs: PARTICLE_FS, assign: (p) => (this.glowParticles = p) });
+    q.push({ label: "litParticles", vs: PARTICLE_VS, fs: LIT_PARTICLE_FS, assign: (p) => (this.litParticles = p) });
+    for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
+      q.push({ label: `entity:${id}`, vs: ENTITY_VS, fs, assign: (p) => this.entityPrograms.set(id as EntityShaderId, p) });
+    }
+    // Hooks queue their own programs here.
+    this.occlusion = new OcclusionMap(gl, this);
+    this.decals = new DecalMap(gl, this);
+    // With parallel compilation the driver builds everything in the background at once.
+    if (this.parallel) while (q.length > 0) this.buildNextProgram();
+
+    this.hdr = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true);
+    this.shockTarget = new RenderTarget(gl, 1, 1, gl.RG16F, gl.RG, gl.HALF_FLOAT);
+    this.afterimage = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+    this.resize();
+  }
+
+  /** Match the drawing buffer to the canvas' CSS size (capped for performance). */
+  resize(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const cssW = Math.max(1, this.canvas.clientWidth);
+    const cssH = Math.max(1, this.canvas.clientHeight);
+    let w = Math.round(cssW * dpr);
+    let h = Math.round(cssH * dpr);
+    const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / (w * h))) * this.renderScale;
+    w = Math.max(1, Math.round(w * scale));
+    h = Math.max(1, Math.round(h * scale));
+    if (w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    const { gl } = this;
+    this.hdr.resize(w, h);
+    this.afterimage.resize(w, h);
+    this.shockTarget.resize(Math.max(1, w >> 2), Math.max(1, h >> 2));
+    for (const t of this.bloom) t.dispose();
+    this.bloom = [];
+    let bw = w;
+    let bh = h;
+    for (let i = 0; i < BLOOM_LEVELS; i++) {
+      bw = Math.max(1, bw >> 1);
+      bh = Math.max(1, bh >> 1);
+      this.bloom.push(new RenderTarget(gl, bw, bh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT));
+    }
+  }
+
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void): void {
+    if (this.programsReady) throw new Error(`[${label}] programs must be requested before the renderer is ready`);
+    this.programQueue.push({ label, vs, fs, assign });
+  }
+
+  /** Bind the map's textures and size its decal map. */
+  setLevel(level: LevelTextures): void {
+    this.level = level;
+    this.decals.resize(level.w, level.h);
+  }
+
+  /**
+   * True once every shader program is built. Non-blocking while the driver
+   * compiles in the background; throws if a program failed to compile.
+   */
+  get ready(): boolean {
+    if (this.programsReady) return true;
+    if (this.programQueue.length > 0) {
+      // No parallel compilation: build one program per frame so the page never locks up.
+      this.buildNextProgram().finalize();
+      return false;
+    }
+    const all = this.builtPrograms;
+    if (!all.every((p) => p.isComplete(this.parallel))) return false;
+    for (const p of all) p.finalize();
+    this.bindSamplers();
+    this.programsReady = true;
+    return true;
+  }
+
+  /** How far shader building has come, for a loading screen. */
+  get buildStatus(): { done: number; total: number; building: string } {
+    const total = this.builtPrograms.length + this.programQueue.length;
+    if (this.programsReady) return { done: total, total, building: "" };
+    let done = 0;
+    let building = this.programQueue[0]?.label ?? "";
+    for (const p of this.builtPrograms) {
+      if (p.isComplete(this.parallel)) done++;
+      else if (!building) building = p.label;
+    }
+    return { done, total, building };
+  }
+
+  private buildNextProgram(): Program {
+    const spec = this.programQueue.shift()!;
+    const program = new Program(this.gl, spec.vs, spec.fs, spec.label);
+    spec.assign(program);
+    this.builtPrograms.push(program);
+    return program;
+  }
+
+  render(view: FrameView): void {
+    const level = this.level;
+    const decals = this.decals;
+    if (!level || !this.ready) return;
+    const { gl } = this;
+    this.resize();
+    level.sync(gl);
+    packFrame(view, this.uboData, { width: this.width, height: this.height, mapW: level.w, mapH: level.h });
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo);
+    gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.uboData);
+
+    gl.bindVertexArray(this.emptyVao);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+
+    // 1–2. Hooks: occlusion rows (M1/M6) and decal stamps (M3).
+    this.occlusion.update(view, level);
+    decals.stamp(view.decals, level);
+    this.bindWorldTextures(level, decals);
+
+    // 3. Scene (writes depth).
+    this.hdr.bind();
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.ALWAYS);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.bindVertexArray(this.emptyVao);
+    this.scene.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 4–6. Entities, lit particles, additive entities and glow particles (depth-tested).
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawEntities(view.entities, false);
+    this.drawParticles(view.lit, this.litStream, this.litParticles);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    this.drawEntities(view.entities, true);
+    this.drawParticles(view.glow, this.glowStream, this.glowParticles);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+
+    if (view.post.captureAfterimage) this.captureAfterimage();
+
+    // 7. Shock distortion + bloom.
+    gl.bindVertexArray(this.emptyVao);
+    this.shockTarget.bind();
+    this.shock.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.renderBloom();
+
+    // 8. Composite to screen.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.width, this.height);
+    this.bindTex(TEX_UNIT.scene, this.hdr.texture);
+    this.bindTex(TEX_UNIT.bloom, this.bloom[0]!.texture);
+    this.bindTex(TEX_UNIT.shock, this.shockTarget.texture);
+    this.bindTex(TEX_UNIT.afterimage, this.afterimage.texture);
+    const p = view.post;
+    this.composite
+      .use()
+      .f4("uPost", p.exposure, p.bloom, p.chromatic, p.grain)
+      .f4("uPost2", p.vignette, p.fade, p.lowHp, p.damage)
+      .f4("uPost3", p.flash[0], p.flash[1], p.flash[2], p.flash[3])
+      .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)
+      .f4("uPost5", p.scopeRadius, p.scopeX, p.scopeY, 0)
+      .f2("uRes", this.width, this.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private bindTex(unit: number, tex: WebGLTexture): void {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+  }
+
+  private bindWorldTextures(level: LevelTextures, decals: DecalMap): void {
+    this.bindTex(TEX_UNIT.tiles, level.tiles);
+    this.bindTex(TEX_UNIT.wallDist, level.wallDist);
+    this.bindTex(TEX_UNIT.occlusion, this.occlusion.texture);
+    this.bindTex(TEX_UNIT.decals, decals.texture);
+  }
+
+  private bindSamplers(): void {
+    // Every program may read the world (unused sampler uniforms are simply absent).
+    for (const p of this.builtPrograms) {
+      p.use()
+        .i("uTiles", TEX_UNIT.tiles)
+        .i("uWallDist", TEX_UNIT.wallDist)
+        .i("uOcclusion", TEX_UNIT.occlusion)
+        .i("uDecals", TEX_UNIT.decals);
+    }
+    this.composite
+      .use()
+      .i("uScene", TEX_UNIT.scene)
+      .i("uBloom", TEX_UNIT.bloom)
+      .i("uShock", TEX_UNIT.shock)
+      .i("uAfterimage", TEX_UNIT.afterimage);
+    this.bloomDown.use().i("uSrc", TEX_UNIT.source);
+    this.bloomUp.use().i("uSrc", TEX_UNIT.source);
+  }
+
+  /** Freeze the current HDR image as the flashbang afterimage. */
+  private captureAfterimage(): void {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hdr.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.afterimage.fbo);
+    gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private renderBloom(): void {
+    const { gl } = this;
+    let src = this.hdr;
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
+    for (let i = 0; i < this.bloom.length; i++) {
+      const dst = this.bloom[i]!;
+      dst.bind();
+      gl.bindTexture(gl.TEXTURE_2D, src.texture);
+      this.bloomDown
+        .use()
+        .f2("uTexel", 1 / src.width, 1 / src.height)
+        .f("uThreshold", 1.0)
+        .i("uPrefilter", i === 0 ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      src = dst;
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = this.bloom.length - 1; i > 0; i--) {
+      const s = this.bloom[i]!;
+      const dst = this.bloom[i - 1]!;
+      dst.bind();
+      gl.bindTexture(gl.TEXTURE_2D, s.texture);
+      this.bloomUp
+        .use()
+        .f2("uTexel", 0.5 / s.width, 0.5 / s.height)
+        .f("uWeight", 1.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.disable(gl.BLEND);
+  }
+
+  private drawEntities(entities: readonly EntityDraw[], additive: boolean): void {
+    const { gl } = this;
+    const list = entities.filter((e) => !!e.additive === additive).sort((a, b) => a.order - b.order);
+    if (list.length === 0) return;
+    gl.bindVertexArray(this.quadVao);
+    for (const e of list) {
+      const prog = this.entityPrograms.get(e.shader);
+      if (!prog) continue;
+      prog.use();
+      prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
+      if (e.extra) prog.f4v("uExtra[0]", e.extra);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  }
+
+  private drawParticles(batch: ParticleBatch, stream: ParticleStream, program: Program): void {
+    if (batch.count === 0) return;
+    const { gl } = this;
+    gl.bindVertexArray(stream.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
+    const floats = batch.count * PARTICLE_FLOATS;
+    if (floats > stream.capacity) {
+      stream.capacity = Math.max(floats, stream.capacity * 2);
+      gl.bufferData(gl.ARRAY_BUFFER, stream.capacity * 4, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.data, 0, floats);
+    program.use();
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
+  }
+
+  private bindQuadCorners(): void {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  private createQuadVao(): WebGLVertexArrayObject {
+    const { gl } = this;
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    this.bindQuadCorners();
+    gl.bindVertexArray(null);
+    return vao;
+  }
+
+  private createParticleStream(): ParticleStream {
+    const { gl } = this;
+    const buffer = gl.createBuffer()!;
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    this.bindQuadCorners();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(1 + i);
+      gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PARTICLE_FLOATS * 4, i * 16);
+      gl.vertexAttribDivisor(1 + i, 1);
+    }
+    gl.bindVertexArray(null);
+    return { vao, buffer, capacity: 0 };
+  }
+}

@@ -1,0 +1,127 @@
+/**
+ * Soldier helpers: what is in hand, movement (M0) and spawning.
+ * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
+ */
+import type { CircleObstacle } from "./collision";
+import { moveCircle } from "./collision";
+import { BUTTON, type Command } from "./command";
+import type { GameMap } from "./game-map";
+import type { SpawnPoint } from "./map-types";
+import type { Soldier } from "./state";
+import type { WeaponId } from "./types";
+import { MAX_HP } from "./types";
+import { WEAPONS } from "./weapons-data";
+
+export const MOVE = {
+  /** m/s² toward the desired velocity. */
+  accel: 40,
+  /** m/s² of braking with no input. */
+  friction: 52,
+  /** Walking speed as a fraction of running. */
+  walkFactor: 0.5,
+  /** Metres per footstep. */
+  stride: 0.78,
+  /** Below this speed footsteps are silent even when running. */
+  quietSpeed: 2.6,
+} as const;
+
+/** Weapon currently in hand. */
+export function activeWeapon(s: Soldier): WeaponId {
+  if (s.activeSlot === 3) return s.grenadeKind;
+  return s.slots[s.activeSlot]?.id ?? "knife";
+}
+
+/** Top speed with the weapon in hand (walking halves it). */
+export function maxSpeed(s: Soldier, walking: boolean): number {
+  return WEAPONS[activeWeapon(s)].runSpeed * (walking ? MOVE.walkFactor : 1);
+}
+
+export interface StepInfo {
+  /** Distance travelled this tick (m). */
+  moved: number;
+  /** A footstep landed this tick. */
+  step: boolean;
+}
+
+/**
+ * Accelerate toward the commanded velocity, slide along walls and bodies,
+ * and advance the stride. Pure except for mutating `s`.
+ */
+export function moveSoldier(
+  s: Soldier,
+  cmd: Command,
+  map: GameMap,
+  bodies: readonly CircleObstacle[],
+  dt: number,
+): StepInfo {
+  s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
+  const top = maxSpeed(s, s.walking);
+  const wantX = cmd.moveX * top;
+  const wantY = cmd.moveY * top;
+  if (cmd.moveX !== 0 || cmd.moveY !== 0) {
+    const dx = wantX - s.vx;
+    const dy = wantY - s.vy;
+    const d = Math.hypot(dx, dy);
+    const k = d > MOVE.accel * dt ? (MOVE.accel * dt) / d : 1;
+    s.vx += dx * k;
+    s.vy += dy * k;
+  } else {
+    const sp = Math.hypot(s.vx, s.vy);
+    const next = Math.max(0, sp - MOVE.friction * dt);
+    const k = sp > 1e-9 ? next / sp : 0;
+    s.vx *= k;
+    s.vy *= k;
+  }
+  const speed = Math.hypot(s.vx, s.vy);
+  if (speed < 1e-6) {
+    s.vx = 0;
+    s.vy = 0;
+    return { moved: 0, step: false };
+  }
+  const x0 = s.x;
+  const y0 = s.y;
+  const obstacles = map.obstacles.length > 0 ? [...map.obstacles, ...bodies] : bodies;
+  const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt);
+  s.x = r.x;
+  s.y = r.y;
+  const mx = s.x - x0;
+  const my = s.y - y0;
+  const moved = Math.hypot(mx, my);
+  if (r.hit) {
+    // Keep only the velocity that actually carried us (sliding along the wall).
+    const vx = mx / dt;
+    const vy = my / dt;
+    const vs = Math.hypot(vx, vy);
+    const k = vs > speed ? speed / vs : 1;
+    s.vx = vx * k;
+    s.vy = vy * k;
+  }
+  s.stride += moved;
+  if (s.stride < MOVE.stride) return { moved, step: false };
+  s.stride -= MOVE.stride;
+  s.foot = s.foot === 0 ? 1 : 0;
+  return { moved, step: true };
+}
+
+/** Put a soldier (back) on a spawn point, fully healed and at rest. */
+export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): void {
+  s.x = spawn.x;
+  s.y = spawn.y;
+  s.vx = 0;
+  s.vy = 0;
+  s.aim = spawn.angle;
+  s.alive = true;
+  s.hp = MAX_HP;
+  s.armour = armour ? 100 : 0;
+  s.stride = 0;
+  s.respawnTimer = 0;
+  s.flashBlind = 0;
+  s.flashHold = 0;
+  s.reloadTimer = 0;
+  s.reloadStage = "idle";
+  s.grenadeHold = 0;
+  s.scope = 0;
+  s.spread = 0;
+  s.recoil = 0;
+  s.burst = 0;
+}

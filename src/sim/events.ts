@@ -1,0 +1,152 @@
+/**
+ * Everything the simulation announces. Effects, audio, the HUD and the
+ * soldier rig react to these; none of them reach into the sim to find out.
+ *
+ * APPEND-ONLY registry: add new event types or new optional fields, never
+ * rename or remove. Positions are metres, angles radians (world axes).
+ */
+import type { Surface } from "./map-types";
+import type { ReloadStage } from "./state";
+import type { DamageSource, GrenadeKind, Slot, Team, WeaponId } from "./types";
+
+export type BodyKind = "soldier" | "dummy";
+
+export interface SimEventMap {
+  /** A soldier (re)appeared. */
+  spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
+  /** A footstep landed. `loud` is false while walking (silent, no ping). */
+  step: { soldierId: number; x: number; y: number; foot: 0 | 1; surface: Surface; speed: number; loud: boolean };
+  /** A trigger pull (once per shot, even for 12 pellets): muzzle flash, sound, casing, kick. */
+  shot: {
+    soldierId: number;
+    weapon: WeaponId;
+    /** Muzzle position and height. */
+    x: number;
+    y: number;
+    z: number;
+    /** Aim angle after recoil (pellets fan out around it). */
+    angle: number;
+    /** Index within the burst (drives the recoil kick animation). */
+    burst: number;
+    /** Rounds left in the magazine after this shot. */
+    mag: number;
+  };
+  /** One bullet / pellet ray, from the muzzle to where it stopped. Tracers are drawn from these. */
+  bullet: {
+    soldierId: number;
+    weapon: WeaponId;
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    z: number;
+    /** Bright tracer round (every Nth). */
+    tracer: boolean;
+    end: "wall" | "floor" | "body" | "range";
+  };
+  /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
+  impact: {
+    soldierId: number;
+    weapon: WeaponId;
+    x: number;
+    y: number;
+    z: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    surface: Surface;
+    /** A glancing hit that may whine off (ricochet sound). */
+    ricochet: boolean;
+  };
+  /** A body took damage. `angle` is the direction the damage travelled. */
+  hit: {
+    targetId: number;
+    targetKind: BodyKind;
+    attackerId: number;
+    source: DamageSource;
+    damage: number;
+    armourDamage: number;
+    hpLeft: number;
+    x: number;
+    y: number;
+    z: number;
+    angle: number;
+    headshot: boolean;
+  };
+  /** A body died (soldiers) or fell over (dummies). */
+  death: {
+    victimId: number;
+    victimKind: BodyKind;
+    killerId: number;
+    source: DamageSource;
+    x: number;
+    y: number;
+    /** Direction of the killing blow: the body falls along it. */
+    angle: number;
+    headshot: boolean;
+  };
+  /** A dummy stood back up. */
+  dummyReset: { dummyId: number };
+  /** A bullet passed close to a soldier without hitting (whizz-by, camera flinch). */
+  whizz: { soldierId: number; shooterId: number; x: number; y: number; distance: number };
+  /** Trigger pulled on an empty magazine. */
+  dryfire: { soldierId: number; weapon: WeaponId };
+  /** A reload keyframe (start, magOut, magIn, shell, bolt) or its end / interruption. */
+  reload: { soldierId: number; weapon: WeaponId; stage: ReloadStage | "done" | "cancel" };
+  /** Weapon switch started; the new weapon is ready after `drawTime`. */
+  switch: { soldierId: number; slot: Slot; from: WeaponId | null; to: WeaponId; drawTime: number };
+  /** Knife swing (hits arrive as `hit` / `impact`). */
+  melee: { soldierId: number; heavy: boolean; angle: number };
+  /** Sniper scope level changed. */
+  scope: { soldierId: number; level: number };
+  flashlight: { soldierId: number; on: boolean };
+  /** Grenade pin pulled (fire or alt pressed with a grenade in hand). */
+  pin: { soldierId: number; kind: GrenadeKind };
+  /** A grenade left the hand. */
+  throw: {
+    soldierId: number;
+    grenadeId: number;
+    kind: GrenadeKind;
+    lob: boolean;
+    x: number;
+    y: number;
+    z: number;
+    vx: number;
+    vy: number;
+    vz: number;
+  };
+  /** A grenade hit a wall face or the floor/roof. */
+  bounce: {
+    grenadeId: number;
+    kind: GrenadeKind;
+    x: number;
+    y: number;
+    z: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    surface: Surface;
+    /** Impact speed (m/s) — loudness. */
+    speed: number;
+  };
+  /** A grenade came to rest. */
+  rest: { grenadeId: number; kind: GrenadeKind; x: number; y: number; z: number };
+  /** HE detonation. */
+  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number };
+  /** Flashbang pop. */
+  flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number };
+  /** A soldier was flashed: whiteout `amount` 0..1. */
+  blind: { soldierId: number; amount: number; fromX: number; fromY: number };
+  /** A smoke cloud started. */
+  smoke: { grenadeId: number; smokeId: number; x: number; y: number; radius: number; duration: number };
+  smokeEnd: { smokeId: number };
+  /** A weapon fell to the floor (death or drop). */
+  drop: { soldierId: number; dropId: number; weapon: WeaponId; x: number; y: number; vx: number; vy: number };
+  /** A weapon was picked up from the floor or a rack. */
+  pickup: { soldierId: number; dropId: number; weapon: WeaponId };
+}
+
+export type SimEventType = keyof SimEventMap;
+
+/** Discriminated union of all events, for logs, replays and tests. */
+export type SimEvent = { [K in SimEventType]: { type: K } & SimEventMap[K] }[SimEventType];

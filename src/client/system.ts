@@ -1,0 +1,69 @@
+/**
+ * Client systems: the plug-in point for every track that turns sim state and
+ * events into pictures, sound and HUD (effects, audio, soldier rig, props,
+ * lights, UI). A system subscribes to sim events in attach(), advances its
+ * own state in update(), and contributes to the frame in draw(). Systems
+ * never mutate the sim. Register a system with ONE line in systems/index.ts.
+ */
+import type { InputSource } from "../core/input";
+import type { Camera, Point } from "./camera";
+import type { Interpolator } from "./interpolate";
+import type { Particles } from "./particles";
+import type { SandboxSettings } from "./settings";
+import type { DrawLists } from "./frame-builder";
+import type { Sim } from "../sim/sim";
+
+export interface ClientContext {
+  /** The simulation (read its state, subscribe to sim.events; never mutate). */
+  readonly sim: Sim;
+  readonly camera: Camera;
+  readonly settings: SandboxSettings;
+  /** Additive particles (sparks, tracers, flashes). */
+  readonly glow: Particles;
+  /** Lit alpha particles (smoke, dust, blood mist, debris). */
+  readonly lit: Particles;
+  /** Soldier id of the local player (-1 = spectating). */
+  readonly localId: number;
+  /** Input devices (read actions such as "panel" or "scoreboard"; commands are built by the game). */
+  readonly input: InputSource;
+  /** True while the sim clock is stopped (pause menu). */
+  readonly paused: boolean;
+  /** Drawing-buffer aspect ratio (width / height). */
+  aspect(): number;
+  /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
+  setPaused(paused: boolean): void;
+  /** Stop turning input into commands (a panel has focus) without pausing. */
+  setControlsEnabled(enabled: boolean): void;
+  /** Push changed `settings` into the sim rules, the loop and the camera. */
+  applySettings(): void;
+}
+
+export interface FrameInfo {
+  /** Game seconds since the last frame (scaled by slow motion; 0 when paused). */
+  dt: number;
+  /** Real seconds since the last frame. */
+  realDt: number;
+  /** Interpolated sim time (seconds). */
+  time: number;
+  /** Blend between the previous and current tick. */
+  alpha: number;
+  /** Ticks the sim ran this frame. */
+  ticks: number;
+  interp: Interpolator;
+  /** The local player's aim point (world, chest height) this frame. */
+  aim: Point;
+}
+
+export interface ClientSystem {
+  readonly name: string;
+  /** Once, when the game starts or the map loads: subscribe to sim events here. */
+  attach?(ctx: ClientContext): void;
+  /** Every rendered frame, after the sim ticks. */
+  update?(ctx: ClientContext, frame: FrameInfo): void;
+  /** Every rendered frame: add entities, lights, shocks, decals; raise post layers. */
+  draw?(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void;
+  /** Unsubscribe and free resources. */
+  dispose?(): void;
+}
+
+export type SystemFactory = () => ClientSystem;
