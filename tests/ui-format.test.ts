@@ -107,9 +107,15 @@ describe("HUD view model", () => {
     expect(respawnModel(s, DEFAULT_RULES)).toEqual({ seconds: 3, canSkip: false, progress: 0 });
     s.respawnTimer = 2.44;
     expect(respawnModel(s, DEFAULT_RULES)).toMatchObject({ seconds: 2.5, canSkip: true });
-    expect(killedBy(s, (id) => sim.soldier(id)?.name ?? null)).toEqual({ name: "Viper", source: "carbine" });
+    const who = (id: number) => {
+      const k = sim.soldier(id);
+      return k ? { name: k.name, team: k.team } : null;
+    };
+    expect(killedBy(s, who)).toEqual({ name: "Viper", source: "carbine", team: 1 });
     s.lastHit = { ...s.lastHit, attackerId: s.id, source: "he" };
-    expect(killedBy(s, () => null)).toEqual({ name: "yourself", source: "he" });
+    expect(killedBy(s, () => null)).toEqual({ name: "yourself", source: "he", team: -1 });
+    s.lastHit = { ...s.lastHit, attackerId: 4242, source: "world" };
+    expect(killedBy(s, who)).toEqual({ name: "someone", source: "world", team: -1 });
   });
 });
 
