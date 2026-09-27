@@ -66,11 +66,18 @@ describe("engaging", () => {
       const sim = botSim(ARENA, {}, seed);
       const b = bot(sim, 5.5, 2.5, { aim: 0 });
       addAt(sim, 15.5, 2.5, { team: 0, aim: Math.PI });
-      const first = shotsBy(run(sim, 1), b.id)[0]!;
+      // It sees the enemy on the first tick and draws its reaction time then (one tick of it is spent).
+      const log = run(sim, TICK_DT);
+      expect(brain(b).mode).toBe("engage");
+      const drawn = brain(b).reactTimer + TICK_DT;
+      expect(drawn).toBeGreaterThanOrEqual(BOT.react[0]);
+      expect(drawn).toBeLessThanOrEqual(BOT.react[1]);
+      const first = shotsBy([...log, ...run(sim, 1)], b.id)[0]!;
       expect(first).toBeDefined();
+      // Never quicker than the reaction it drew (not even by a tick), and at most a tick slower.
       const seconds = (first.at - 1) * TICK_DT;
-      expect(seconds).toBeGreaterThanOrEqual(BOT.react[0] - TICK_DT);
-      expect(seconds).toBeLessThanOrEqual(BOT.react[1] + 2 * TICK_DT);
+      expect(seconds).toBeGreaterThanOrEqual(drawn - 1e-9);
+      expect(seconds).toBeLessThan(drawn + TICK_DT + 1e-9);
       reactions.add(first.at);
     }
     expect(BOT.react).toEqual([0.25, 0.4]);

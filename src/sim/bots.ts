@@ -149,6 +149,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   b.lastKnownY = t.y;
   b.lostTimer = 0;
   b.aimError = Math.max(BOT.aimErrorMin, b.aimError * Math.exp(-BOT.aimSettle * TICK_DT));
+  // Judged before this tick's share is spent, so the first shot never comes before the reaction drawn.
+  const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
   const def = WEAPONS[activeWeapon(s)];
   const item = heldItem(s);
@@ -161,11 +163,11 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   }
   const melee = def.mode === "melee";
   const loaded = melee || (item !== null && item.mag > 0 && !isReloading(s));
-  const ready = st.rules.botsFire && b.reactTimer <= 0 && s.drawTimer <= 0 && loaded && (!melee || dist <= BOT.knifeReach);
+  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && (!melee || dist <= BOT.knifeReach);
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, BOT.burst[def.id as GunId | "knife"] ?? [1, 1]);
   const shooting = ready && b.burstLeft > 0;
   const slow = Math.hypot(s.vx, s.vy) <= def.runSpeed * BOT.fireSpeed;
-  const hold = b.reactTimer > 0 || (shooting && !melee);
+  const hold = !reacted || (shooting && !melee);
   let buttons = 0;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.scopes && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
