@@ -1,0 +1,156 @@
+/**
+ * What grenades do when they go off (PLAN §4 "Grenades"):
+ *
+ * - **HE**: `explode`, then every body within HE.radius takes up to 95
+ *   damage, falling off linearly with the distance to its nearest point, if
+ *   the blast reaches its torso through the tile height field (`clearLine`:
+ *   walls stop it, a crate shields a blast on the floor, a grenade on a crate
+ *   top reaches over the block). It hurts the thrower, and teammates only with
+ *   friendly fire. Armour, god mode and deaths go through `damageTarget`.
+ * - **Flashbang**: `flash`, then each living soldier who could see it (the
+ *   height field, and dense smoke) is blinded by how directly they faced it
+ *   and how close it was (`blind`). The whiteout holds, then fades
+ *   (`decayBlind`, once per tick).
+ * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
+ *   starts (its size and density over time are `smokeExtent()`), then ends.
+ */
+import { smoothstep } from "../core/math";
+import type { SimContext } from "./context";
+import { damageTarget } from "./damage";
+import type { Target } from "./hitscan";
+import { clearLine, smokeClear } from "./los";
+import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
+import type { Grenade, SmokeCloud, Soldier } from "./state";
+import { EYE_HEIGHT, TICK_DT } from "./types";
+
+export const HE = {
+  /** Damage at the body, before armour. */
+  damage: 95,
+  /** Nothing beyond this reach (m, to the body's nearest point). */
+  radius: 4.5,
+  /** The blast's centre above the grenade (m), and the torso height it must reach. */
+  lift: 0.2,
+  bodyZ: 1.0,
+} as const;
+
+export const FLASH = {
+  /** Full effect up to `near` (m), none from `far`. */
+  near: 3,
+  far: 20,
+  /** Share of the effect left when facing directly away. */
+  behind: 0.1,
+  /** Seconds a full whiteout holds before it fades (scaled by the amount), and the fade per second. */
+  holdMax: 1.8,
+  decay: 0.45,
+  /** Weaker than this does nothing. */
+  min: 0.03,
+  /** The flash's height above the grenade (m). */
+  lift: 0.2,
+} as const;
+
+/** Full radius of a smoke cloud (m). */
+export const SMOKE_RADIUS = 3.5;
+/** Seconds a cloud lasts: dense enough to block sight for 15 s, then thinning away. */
+export const SMOKE_DURATION = 15 + SMOKE_FADE * SMOKE_BLOCKS_SIGHT;
+/** Clouds at once; the oldest ends first. */
+export const MAX_SMOKES = 16;
+
+/** HE damage (whole points) at `reach` metres from the body: 95 at the body, 0 from 4.5 m. */
+export function heDamageAt(reach: number): number {
+  if (reach >= HE.radius) return 0;
+  return Math.round(HE.damage * (1 - Math.max(0, reach) / HE.radius));
+}
+
+/** Flash whiteout 0..1 for a soldier facing it at `facingCos` (1 = straight at it) from `distance` m. */
+export function flashAmount(facingCos: number, distance: number): number {
+  const facing = 1 - (1 - FLASH.behind) * (1 - smoothstep(-0.3, 0.85, facingCos));
+  const near = 1 - smoothstep(FLASH.near, FLASH.far, distance);
+  return Math.min(1, Math.max(0, facing * near));
+}
+
+/** One tick of a soldier's flash blindness: it holds, then fades. */
+export function decayBlind(s: Soldier, dt = TICK_DT): void {
+  if (s.flashHold > 0) {
+    s.flashHold = Math.max(0, s.flashHold - dt);
+    return;
+  }
+  if (s.flashBlind > 0) s.flashBlind = Math.max(0, s.flashBlind - FLASH.decay * dt);
+}
+
+/** An HE grenade goes off. */
+export function explodeHe(ctx: SimContext, g: Grenade): void {
+  ctx.emit("explode", { grenadeId: g.id, ownerId: g.ownerId, x: g.x, y: g.y, z: g.z, radius: HE.radius });
+  const oz = g.z + HE.lift;
+  for (const t of blastTargets(ctx, g)) {
+    const distance = Math.hypot(t.x - g.x, t.y - g.y);
+    const damage = heDamageAt(distance - t.r);
+    if (damage <= 0 || !clearLine(ctx.map, g.x, g.y, oz, t.x, t.y, HE.bodyZ)) continue;
+    const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
+    damageTarget(ctx, t, {
+      attackerId: g.ownerId,
+      source: "he",
+      damage,
+      angle,
+      x: t.x - Math.cos(angle) * t.r,
+      y: t.y - Math.sin(angle) * t.r,
+      z: HE.bodyZ,
+      distance,
+    });
+  }
+}
+
+/** Bodies an HE blast can hurt: living soldiers (the thrower too; teammates only with friendly fire) and standing dummies. */
+function blastTargets(ctx: SimContext, g: Grenade): Target[] {
+  const ff = ctx.state.rules.friendlyFire;
+  const out: Target[] = [];
+  for (const s of ctx.state.soldiers) {
+    if (!s.alive || (!ff && s.team === g.team && s.id !== g.ownerId)) continue;
+    out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
+  }
+  for (const d of ctx.state.dummies) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  return out;
+}
+
+/** A flashbang pops: blind everyone who could see it, by how they faced it. */
+export function popFlash(ctx: SimContext, g: Grenade): void {
+  const st = ctx.state;
+  ctx.emit("flash", { grenadeId: g.id, ownerId: g.ownerId, x: g.x, y: g.y, z: g.z });
+  const oz = g.z + FLASH.lift;
+  for (const s of st.soldiers) {
+    if (!s.alive) continue;
+    const dx = g.x - s.x;
+    const dy = g.y - s.y;
+    const distance = Math.hypot(dx, dy);
+    const facing = distance > 1e-6 ? (dx * Math.cos(s.aim) + dy * Math.sin(s.aim)) / distance : 1;
+    const amount = flashAmount(facing, distance);
+    if (amount < FLASH.min) continue;
+    if (!clearLine(ctx.map, g.x, g.y, oz, s.x, s.y, EYE_HEIGHT) || !smokeClear(st.smokes, g.x, g.y, s.x, s.y)) continue;
+    s.flashBlind = Math.max(s.flashBlind, amount);
+    s.flashHold = Math.max(s.flashHold, amount * FLASH.holdMax);
+    ctx.emit("blind", { soldierId: s.id, amount, fromX: g.x, fromY: g.y });
+  }
+}
+
+/** A smoke grenade starts its cloud where it lies. */
+export function popSmoke(ctx: SimContext, g: Grenade): void {
+  const st = ctx.state;
+  const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS };
+  st.smokes.push(cloud);
+  ctx.emit("smoke", { grenadeId: g.id, smokeId: cloud.id, x: cloud.x, y: cloud.y, radius: cloud.radius, duration: cloud.duration });
+  while (st.smokes.length > MAX_SMOKES) ctx.emit("smokeEnd", { smokeId: st.smokes.shift()!.id });
+}
+
+/** Clouds age; spent ones end. */
+export function stepSmokes(ctx: SimContext): void {
+  const st = ctx.state;
+  for (let i = 0; i < st.smokes.length; ) {
+    const c = st.smokes[i]!;
+    c.age += TICK_DT;
+    if (c.age < c.duration) {
+      i++;
+      continue;
+    }
+    st.smokes.splice(i, 1);
+    ctx.emit("smokeEnd", { smokeId: c.id });
+  }
+}

@@ -107,8 +107,9 @@ describe("Sim behaviour", () => {
     expect(sim.state.time).toBe(64 * TICK_DT);
   });
 
-  test("a command moves and aims its soldier; others idle", () => {
+  test("a command moves and aims its soldier; others idle (bots too, with their AI off)", () => {
     const { sim, ids } = newSim();
+    sim.rules = { ...sim.rules, botsAi: false };
     const me = sim.soldier(ids[0]!)!;
     const other = sim.soldier(ids[1]!)!;
     const x0 = me.x;
@@ -128,7 +129,8 @@ describe("Sim behaviour", () => {
     const walk: Command = { ...idleCommand(), moveX: 1 };
     const light: Command = { ...walk, buttons: BUTTON.Flashlight };
     for (let i = 0; i < 64; i++) sim.step(new Map([[ids[0]!, i < 10 ? light : walk]]));
-    const steps = log.filter((e) => e.type === "step");
+    // The bots walk too (they patrol); only the player's steps matter here.
+    const steps = log.filter((e) => e.type === "step" && e.soldierId === ids[0]);
     const toggles = log.filter((e) => e.type === "flashlight");
     expect(steps.length).toBeGreaterThan(2);
     expect(steps[0]).toMatchObject({ soldierId: ids[0], surface: expect.any(String), loud: true });

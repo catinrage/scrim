@@ -1,0 +1,136 @@
+/**
+ * One trigger pull of a gun: the `shot` (muzzle flash, sound, casing, kick),
+ * then for each bullet or pellet a hitscan ray, the `whizz` of soldiers it
+ * passed close to, its `bullet` (tracer), and what it did at the end — an
+ * `impact` on a wall or the floor, or a `hit` on a body.
+ */
+import type { SimContext } from "./context";
+import { damageTarget, falloffDamage } from "./damage";
+import { nearMisses, traceRay, traceTiles, type RayResult, type Target } from "./hitscan";
+import { afterShot, shotDirections, spreadCone } from "./spread";
+import type { Soldier, WeaponItem } from "./state";
+import { AIM_HEIGHT } from "./types";
+import type { WeaponDef } from "./weapons-data";
+
+/** Muzzle distance from the soldier's centre (m); the shot starts closer when a wall is nearer. */
+export const MUZZLE_DISTANCE = 0.55;
+/** A bullet passing within this distance of a soldier's centre whizzes by them (m). */
+export const WHIZZ_RADIUS = 1.0;
+/** Hits this close to parallel with a wall face (|cos| of the incidence) may ricochet. */
+export const RICOCHET_COS = 0.35;
+
+/**
+ * Bodies a soldier's bullet or blade can hit: other living soldiers (not
+ * teammates unless friendly fire is on) and standing dummies.
+ */
+export function targetsFor(ctx: SimContext, shooter: Soldier): Target[] {
+  const ff = ctx.state.rules.friendlyFire;
+  const out: Target[] = [];
+  for (const o of ctx.state.soldiers) {
+    if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) continue;
+    out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
+  }
+  for (const d of ctx.state.dummies) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  return out;
+}
+
+/** Living soldiers other than the shooter: who can hear a bullet whizz by. */
+function listeners(ctx: SimContext, shooter: Soldier): Target[] {
+  const out: Target[] = [];
+  for (const o of ctx.state.soldiers) if (o.alive && o.id !== shooter.id) out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
+  return out;
+}
+
+const standing = (ctx: SimContext, t: Target): boolean =>
+  t.kind === "soldier"
+    ? ctx.state.soldiers.some((o) => o.id === t.id && o.alive)
+    : ctx.state.dummies.some((d) => d.id === t.id && d.resetTimer <= 0);
+
+/** Fire one round from `item` (the caller checked the trigger, timers and magazine). */
+export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: WeaponItem): void {
+  const shotIndex = s.shotCount++;
+  const cone = spreadCone(s);
+  const { center, rays } = shotDirections(s, def, s.aim, shotIndex, cone);
+  item.mag--;
+  const tracer = def.tracerEvery > 0 && shotIndex % def.tracerEvery === 0;
+  const cx = Math.cos(center);
+  const cy = Math.sin(center);
+  const wall = traceTiles(ctx.map, s.x, s.y, cx, cy, MUZZLE_DISTANCE);
+  const muzzle = wall ? Math.max(0, wall.t - 0.02) : MUZZLE_DISTANCE;
+  const mx = s.x + cx * muzzle;
+  const my = s.y + cy * muzzle;
+  ctx.emit("shot", { soldierId: s.id, weapon: def.id, x: mx, y: my, z: AIM_HEIGHT, angle: center, burst: s.burst, mag: item.mag, tracer, spread: cone });
+
+  let targets = targetsFor(ctx, s);
+  let ears = listeners(ctx, s);
+  const heard = new Set<number>();
+  for (const angle of rays) {
+    const r = traceRay(ctx.map, targets, s.x, s.y, angle, def.range);
+    for (const m of nearMisses(ears, s.x, s.y, angle, r.t, WHIZZ_RADIUS)) {
+      if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
+      heard.add(m.id);
+      ctx.emit("whizz", { soldierId: m.id, shooterId: s.id, x: m.x, y: m.y, distance: m.distance });
+    }
+    // The tracer starts at the muzzle distance along its own ray, so it draws exactly the path that was traced.
+    const start = Math.min(muzzle, r.t);
+    const x0 = s.x + Math.cos(angle) * start;
+    const y0 = s.y + Math.sin(angle) * start;
+    ctx.emit("bullet", { soldierId: s.id, weapon: def.id, x0, y0, x1: r.x, y1: r.y, z: AIM_HEIGHT, tracer, end: r.end });
+    if (r.target) {
+      const target = r.target;
+      damageTarget(ctx, target, {
+        attackerId: s.id,
+        source: def.id,
+        damage: falloffDamage(def, r.t),
+        angle,
+        x: r.x,
+        y: r.y,
+        z: AIM_HEIGHT,
+        distance: r.t,
+      });
+      // A body that just fell no longer stops (or hears) the next pellet.
+      if (!standing(ctx, target)) {
+        targets = targets.filter((t) => t !== target);
+        if (target.kind === "soldier") ears = ears.filter((t) => t.id !== target.id);
+      }
+    } else {
+      emitImpact(ctx, s.id, def, r, angle);
+    }
+  }
+  afterShot(s, def);
+}
+
+/** A bullet that ended on a wall face or, at the end of its range, on the floor. */
+function emitImpact(ctx: SimContext, soldierId: number, def: WeaponDef, r: RayResult, angle: number): void {
+  const map = ctx.map;
+  if (r.end === "wall" && r.wall) {
+    const w = r.wall;
+    const top = map.heightAt(w.tx, w.ty);
+    const incidence = Math.abs(Math.cos(angle) * w.nx + Math.sin(angle) * w.ny);
+    ctx.emit("impact", {
+      soldierId,
+      weapon: def.id,
+      x: r.x,
+      y: r.y,
+      z: Math.min(AIM_HEIGHT, Math.max(0.1, top - 0.1)),
+      nx: w.nx,
+      ny: w.ny,
+      nz: 0,
+      surface: map.wallSurface(w.tx, w.ty),
+      ricochet: incidence < RICOCHET_COS,
+    });
+    return;
+  }
+  ctx.emit("impact", {
+    soldierId,
+    weapon: def.id,
+    x: r.x,
+    y: r.y,
+    z: 0,
+    nx: 0,
+    ny: 0,
+    nz: 1,
+    surface: map.floorSurface(Math.floor(r.x), Math.floor(r.y)),
+    ricochet: false,
+  });
+}

@@ -15,7 +15,7 @@ import { WEAPONS } from "./weapons-data";
 export const MOVE = {
   /** m/s² toward the desired velocity. */
   accel: 40,
-  /** m/s² of braking with no input. */
+  /** m/s² of braking with no input (and of the velocity that opposes the input: counter-strafing). */
   friction: 52,
   /** Walking speed as a fraction of running. */
   walkFactor: 0.5,
@@ -44,6 +44,44 @@ export interface StepInfo {
 }
 
 /**
+ * Accelerate toward the wished velocity (`MOVE.accel`). First, the parts of
+ * the velocity that do not go where the input points — sideways drift,
+ * backwards motion (counter-strafing), speed above the target (run → walk) —
+ * brake with `MOVE.friction` as if the keys were released, so tapping the
+ * opposite key stops you faster than letting go (CS-style).
+ */
+function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number): void {
+  const len = Math.hypot(moveX, moveY);
+  const ux = moveX / len;
+  const uy = moveY / len;
+  const want = top * Math.min(1, len);
+  const brake = MOVE.friction * dt;
+  let along = s.vx * ux + s.vy * uy;
+  let px = s.vx - ux * along;
+  let py = s.vy - uy * along;
+  const side = Math.hypot(px, py);
+  const keep = side > brake ? (side - brake) / side : 0;
+  px *= keep;
+  py *= keep;
+  if (along < 0) along = Math.min(0, along + brake);
+  else if (along > want) along = Math.max(want, along - brake);
+  const vx = ux * along + px;
+  const vy = uy * along + py;
+  const dx = ux * want - vx;
+  const dy = uy * want - vy;
+  const d = Math.hypot(dx, dy);
+  if (d <= MOVE.accel * dt) {
+    // Reached: exactly the wished velocity (no rounding drift at top speed).
+    s.vx = ux * want;
+    s.vy = uy * want;
+    return;
+  }
+  const k = (MOVE.accel * dt) / d;
+  s.vx = vx + dx * k;
+  s.vy = vy + dy * k;
+}
+
+/**
  * Accelerate toward the commanded velocity, slide along walls and bodies,
  * and advance the stride. Pure except for mutating `s`.
  */
@@ -56,15 +94,8 @@ export function moveSoldier(
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
   const top = maxSpeed(s, s.walking);
-  const wantX = cmd.moveX * top;
-  const wantY = cmd.moveY * top;
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
-    const dx = wantX - s.vx;
-    const dy = wantY - s.vy;
-    const d = Math.hypot(dx, dy);
-    const k = d > MOVE.accel * dt ? (MOVE.accel * dt) / d : 1;
-    s.vx += dx * k;
-    s.vy += dy * k;
+    steer(s, cmd.moveX, cmd.moveY, top, dt);
   } else {
     const sp = Math.hypot(s.vx, s.vy);
     const next = Math.max(0, sp - MOVE.friction * dt);
