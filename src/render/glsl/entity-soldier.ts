@@ -1,0 +1,129 @@
+/**
+ * The soldier (PLAN §5): boots, legs, belt, pack, vest, shoulders, arms,
+ * gloves, the weapon in hand and the headgear, between the joints the CPU
+ * rig computes (client/rig/, packed by pack.ts into uExtra), drawn with
+ * SOLDIER_PRELUDE's analytic parts so the body has true height, leans with
+ * the walls, is lit by LIGHTING and keeps a rim light in the dark.
+ *
+ * uP[0]: base x, y (where it stands), team, local player (0/1)
+ * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
+ * uP[2]: rim strength, weapon light on (0/1), 0, 0
+ * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
+ */
+import { SOLDIER_PRELUDE } from "./entity-soldier-common";
+import { SOLDIER_PARTS } from "./entity-soldier-parts";
+import { WEAPON_GLSL } from "./entity-weapon";
+
+export const SOLDIER_FS = /* glsl */ `${SOLDIER_PRELUDE}
+${WEAPON_GLSL}
+${SOLDIER_PARTS}
+
+void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec) {
+  Hit h = tube(a, b, ra, rb, px);
+  // Creases across the cloth.
+  float crease = 0.9 + 0.1 * sin(h.s * 24.0 + dot(h.q, vec3(7.0)));
+  layHit(s, h, col * crease * bodyAO(h.z, fallen), vec3(0.0), spec, 14.0);
+}
+
+void main() {
+  setupRay();
+  float px = pxSize();
+  vec2 base = uP[0].xy;
+  float time = uP[1].x;
+  float seed = uP[1].z;
+  float fallen = uP[1].w;
+  palette(uP[0].z);
+
+  vec3 pelvis = uExtra[0].xyz;
+  float hipYaw = uExtra[0].w;
+  vec3 chest = uExtra[1].xyz;
+  vec3 head = uExtra[2].xyz;
+  float headYaw = uExtra[2].w;
+  vec3 fwd = uExtra[3].xyz;
+  float bob = uExtra[3].w;
+  vec3 kneeL = uExtra[4].xyz;
+  vec3 kneeR = uExtra[5].xyz;
+  vec3 ankleL = uExtra[6].xyz;
+  vec3 ankleR = uExtra[7].xyz;
+  vec3 shL = uExtra[8].xyz;
+  vec3 shR = uExtra[9].xyz;
+  vec3 elL = uExtra[10].xyz;
+  vec3 elR = uExtra[11].xyz;
+  vec3 haL = uExtra[12].xyz;
+  vec3 haR = uExtra[13].xyz;
+  int kind = int(uExtra[15].x + 0.5);
+  float mag = uExtra[15].w;
+  vec3 hr = yawRight(hipYaw);
+  vec3 hipL = pelvis - hr * 0.095;
+  vec3 hipR = pelvis + hr * 0.095;
+  // Torso frame: up the spine, forward out of the chest, right.
+  vec3 U = normalize(chest - pelvis + vec3(0.0, 0.0, 1e-4));
+  vec3 F = normalize(fwd - U * dot(fwd, U) + vec3(1e-4, 0.0, 0.0));
+  vec3 R = cross(U, F);
+  // Head frame: faces the aim standing, the chest's way lying.
+  vec3 fh = mix(yawFwd(headYaw), F, fallen);
+  fh = normalize(fh - U * dot(fh, U) + vec3(1e-4, 0.0, 0.0));
+  vec3 rh = cross(U, fh);
+  Surf s = surfEmpty();
+
+  // Boots and legs.
+  boot(s, uExtra[6].xyz, uExtra[4].w, px, fallen);
+  boot(s, uExtra[7].xyz, uExtra[5].w, px, fallen);
+  limb(s, kneeL, ankleL + vec3(0.0, 0.0, 0.03), 0.05, 0.043, PANTS, px, fallen, 0.1);
+  limb(s, kneeR, ankleR + vec3(0.0, 0.0, 0.03), 0.05, 0.043, PANTS, px, fallen, 0.1);
+  limb(s, hipL, kneeL, 0.068, 0.054, PANTS, px, fallen, 0.1);
+  limb(s, hipR, kneeR, 0.068, 0.054, PANTS, px, fallen, 0.1);
+  if (!RAIDER) {
+    Hit kpL = sphere(kneeL + yawFwd(uExtra[4].w) * 0.035, 0.044, px);
+    Hit kpR = sphere(kneeR + yawFwd(uExtra[5].w) * 0.035, 0.044, px);
+    layHit(s, kpL, VEST * bodyAO(kpL.z, fallen), vec3(0.0), 0.3, 20.0);
+    layHit(s, kpR, VEST * bodyAO(kpR.z, fallen), vec3(0.0), 0.3, 20.0);
+  }
+  // Belt round the hips.
+  Hit belt = ellipsoid(pelvis, yawFwd(hipYaw), hr, vec3(0.0, 0.0, 1.0), vec3(0.125, 0.17, 0.11), px);
+  float buckle = step(0.85, belt.q.x) * step(abs(belt.q.y), 0.2);
+  layHit(s, belt, mix(STRAP * 1.2, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
+
+  pack(s, chest, F, R, U, px, fallen);
+
+  // Vest over the torso, straps of the pack over the shoulders.
+  Hit ch = ellipsoid(chest + U * 0.02, F, R, U, vec3(0.145, 0.225, 0.28), px);
+  float vspec;
+  vec3 vc = vestColor(ch.q, vspec);
+  vc = mix(vc, STRAP, packStraps(ch.q));
+  layHit(s, ch, vc * bodyAO(ch.z, fallen), vec3(0.0), vspec, 20.0);
+  // Neck and a glimpse of the face under the headgear.
+  Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055, 0.05, px);
+  layHit(s, neck, (RAIDER ? TEAM * 0.6 : CLOTH) * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
+  Hit face = sphere(head, 0.088 * (1.0 + bob), px);
+  layHit(s, face, SKIN, vec3(0.0), 0.2, 16.0);
+
+  // Shoulders in team colour, arms, gloves.
+  vec3 sleeve = RAIDER ? CLOTH * 0.78 : CLOTH * 1.1;
+  vec3 forearm = RAIDER ? SKIN * 0.9 : CLOTH * 1.1;
+  limb(s, shL, elL, 0.05, 0.043, sleeve, px, fallen, 0.12);
+  limb(s, shR, elR, 0.05, 0.043, sleeve, px, fallen, 0.12);
+  Hit sL = sphere(shL - U * 0.012, 0.062 * (1.0 + bob), px);
+  Hit sR = sphere(shR - U * 0.012, 0.062 * (1.0 + bob), px);
+  float patchL = smoothstep(-0.2, 0.2, sL.q.z);
+  float patchR = smoothstep(-0.2, 0.2, sR.q.z);
+  layHit(s, sL, mix(sleeve, TEAM, patchL) * bodyAO(sL.z, fallen), vec3(0.0), 0.2, 16.0);
+  layHit(s, sR, mix(sleeve, TEAM, patchR) * bodyAO(sR.z, fallen), vec3(0.0), 0.2, 16.0);
+
+  // The weapon in hand, then the forearms and hands round it.
+  drawWeapon(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, px);
+  if (mag > 0.5 && mag != 2.0) drawHeld(s, kind, mag, haL, uExtra[14].w, px);
+  limb(s, elL, haL, 0.042, 0.036, forearm, px, fallen, 0.12);
+  limb(s, elR, haR, 0.042, 0.036, forearm, px, fallen, 0.12);
+  Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.038, px);
+  Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), 0.038, px);
+  layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.25, 16.0);
+  layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.25, 16.0);
+
+  headgear(s, head, fh, rh, U, bob, time, seed, px);
+
+  float rim = uP[2].x * (0.25 + 0.75 * darkness());
+  vec3 rimCol = mix(vec3(0.55, 0.65, 0.85), TEAM * 2.2 + 0.1, 0.45);
+  bodyOut(s, base, rim, rimCol, uP[1].y);
+}
+`;

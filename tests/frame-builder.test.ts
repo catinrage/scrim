@@ -55,7 +55,7 @@ function context(): ClientContext & { sim: Sim } {
 const frame = (): FrameInfo => ({ dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 0.5, ticks: 1, interp: new Interpolator(), aim: { x: 30, y: 10.5 } });
 
 describe("FrameBuilder with the registered systems", () => {
-  test("builds a complete frame: sky, soldiers as discs, lantern lights", () => {
+  test("builds a complete frame: sky, soldiers, dummies, lantern lights", () => {
     const ctx = context();
     const systems = SYSTEM_FACTORIES.map((f) => f());
     for (const s of systems) s.attach?.(ctx);
@@ -63,8 +63,8 @@ describe("FrameBuilder with the registered systems", () => {
     ctx.camera.snap(10, 16);
     const view = builder.build(ctx, frame(), systems);
     expect(view.sky.timeOfDay).toBe(DEFAULT_SETTINGS.timeOfDay);
-    const discs = view.entities.filter((e) => e.shader === "disc");
-    expect(discs.length).toBe(ctx.sim.state.soldiers.length + ctx.sim.state.dummies.length);
+    expect(view.entities.filter((e) => e.shader === "soldier").length).toBe(ctx.sim.state.soldiers.length);
+    expect(view.entities.filter((e) => e.shader === "dummy").length).toBe(ctx.sim.state.dummies.length);
     // The arcade's lanterns are in view and light the frame.
     expect(view.lights.length).toBeGreaterThan(0);
     expect(view.lights.length).toBeLessThanOrEqual(MAX_LIGHTS);
@@ -74,10 +74,12 @@ describe("FrameBuilder with the registered systems", () => {
   test("the local soldier faces the live aim point", () => {
     const ctx = context();
     const systems = SYSTEM_FACTORIES.map((f) => f());
-    const view = new FrameBuilder(createPost()).build(ctx, { ...frame(), aim: { x: 19.5, y: 0 } }, systems);
+    const info = { ...frame(), aim: { x: 19.5, y: 0 } };
+    for (const s of systems) s.update?.(ctx, info);
+    const view = new FrameBuilder(createPost()).build(ctx, info, systems);
     const me = ctx.sim.soldier(ctx.localId)!;
-    const disc = view.entities.find((e) => e.shader === "disc" && Math.abs(e.x - me.x) < 1e-6 && Math.abs(e.y - me.y) < 1e-6)!;
-    expect(disc.rot).toBeCloseTo(-Math.PI / 2, 6);
+    const body = view.entities.find((e) => e.shader === "soldier" && Math.abs(e.params[0]! - me.x) < 1e-6 && Math.abs(e.params[1]! - me.y) < 1e-6)!;
+    expect(body.rot).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   test("lights are culled to the view and budgeted, important ones first", () => {

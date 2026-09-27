@@ -77,6 +77,7 @@ export function deathPose(d: DeathInfo, t: number): RigPose {
   return {
     x: p.x,
     y: p.y,
+    aim: p.aim,
     pelvis,
     hipYaw,
     chest,

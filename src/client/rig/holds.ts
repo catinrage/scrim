@@ -131,8 +131,8 @@ export interface HoldPlacement {
 }
 
 export const HOLDS: Readonly<Record<HoldStyle, HoldPlacement>> = {
-  rifle: { forward: 0.27, right: 0.115, up: 1.31, shoulderYaw: 0.36, stanceYaw: 0.5, bladed: true, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0 },
-  pistol: { forward: 0.47, right: 0.04, up: 1.33, shoulderYaw: 0.1, stanceYaw: 0.15, bladed: false, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0 },
+  rifle: { forward: 0.27, right: 0.115, up: 1.34, shoulderYaw: 0.36, stanceYaw: 0.5, bladed: true, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0 },
+  pistol: { forward: 0.47, right: 0.04, up: 1.36, shoulderYaw: 0.1, stanceYaw: 0.15, bladed: false, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0 },
   knife: { forward: 0.3, right: 0.21, up: 1.1, shoulderYaw: 0.25, stanceYaw: 0.3, bladed: true, freeHand: P(0.24, -0.17, 1.2), yawOffset: -0.45 },
   grenade: { forward: 0.24, right: 0.15, up: 1.2, shoulderYaw: 0.15, stanceYaw: 0.25, bladed: false, freeHand: P(0.2, -0.1, 1.2), yawOffset: 0 },
 };

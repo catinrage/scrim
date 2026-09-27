@@ -267,11 +267,12 @@ export class SoldierRig {
     const origin = held ? handR : add(grip, kickBack);
     const pistol = shown === "sidearm";
     const armL = solveTwoBone(shoulderL, handL, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, pistol ? -0.55 : -0.4, -0.85));
-    const armR = solveTwoBone(shoulderR, handR, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, pistol ? 0.55 : 0.75, -0.65));
+    const armR = solveTwoBone(shoulderR, handR, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, pistol ? 0.5 : 0.45, -0.9));
 
     this.pose = {
       x: inp.x,
       y: inp.y,
+      aim: inp.aim,
       pelvis,
       hipYaw: this.hipYaw,
       chest,

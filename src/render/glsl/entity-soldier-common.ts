@@ -1,0 +1,175 @@
+/**
+ * Shared GLSL for the soldier track's bodies (soldiers, dummies, weapons in
+ * hand and on the floor), on ENTITY_PRELUDE.
+ *
+ * A body is drawn on a quad lying on the floor, but every fragment follows
+ * the camera ray through it (points at height z are rO + rD·z, rD.z = 1) and
+ * meets the body's parts analytically, like the props do: tapered tubes
+ * between joints (limbs), oriented ellipsoids (torso, pelvis, pack, helmet)
+ * and spheres (hands, shoulders, head), plus flat parts drawn at a height
+ * (boots, the gun). So a soldier leans away from the centre of the screen
+ * with the walls, the visible surface has a true height (lit there by
+ * LIGHTING: sun and its shadows, sky, lamps) and writes its depth.
+ *
+ * Parts are layered with lay(): a part above what is already there goes
+ * over it, one below goes under it (anti-aliased coverage either way), so
+ * the draw order only matters where parts overlap at the same height.
+ * bodyOut() lights the layered surface once, adds a rim light and fog of
+ * war (judged where the body stands) and writes premultiplied colour and depth.
+ */
+import { ENTITY_PRELUDE } from "./entity-common";
+
+export const SOLDIER_PRELUDE = /* glsl */ `${ENTITY_PRELUDE}
+vec3 rO;
+vec3 rD;
+
+void setupRay() {
+  vec2 w = vWorld - uCam.xy;
+  rO = vec3(uCam.xy + w * (CAM_H / (CAM_H - uEnt.z)), 0.0);
+  rD = vec3(-w / (CAM_H - uEnt.z), 1.0);
+}
+
+vec3 rayAt(float z) { return rO + rD * z; }
+
+/** A part met by the ray: coverage, height of the visible surface, world normal, param along (tubes), local point. */
+struct Hit { float a; float z; vec3 n; float s; vec3 q; };
+
+/** A tapered tube (capsule) from A (radius ra) to B (radius rb). */
+Hit tube(vec3 A, vec3 B, float ra, float rb, float px) {
+  vec3 U = B - A;
+  float c = max(dot(U, U), 1e-8);
+  vec3 W = rO - A;
+  float a = dot(rD, rD);
+  float b = dot(rD, U);
+  float den = a * c - b * b;
+  float s = den > 1e-9 ? clamp((a * dot(U, W) - b * dot(rD, W)) / den, 0.0, 1.0) : 0.5;
+  float t = dot(A + U * s - rO, rD) / a;
+  s = clamp(dot(rO + rD * t - A, U) / c, 0.0, 1.0);
+  vec3 S = A + U * s;
+  t = dot(S - rO, rD) / a;
+  float dist = length(rO + rD * t - S);
+  float r = mix(ra, rb, s);
+  Hit h;
+  h.a = cover(dist - r, px);
+  h.s = s;
+  float k = sqrt(max(r * r - dist * dist, 0.0));
+  float la = sqrt(a);
+  float sinT = (s <= 0.0 || s >= 1.0) ? 1.0 : length(cross(rD / la, U / sqrt(c)));
+  h.z = t + k / (max(sinT, 0.3) * la);
+  vec3 H = rO + rD * h.z;
+  float sh = clamp(dot(H - A, U) / c, 0.0, 1.0);
+  h.n = normalize(H - (A + U * sh) + vec3(0.0, 0.0, 1e-5));
+  h.q = H - (A + U * sh);
+  return h;
+}
+
+/** An ellipsoid at C with unit axes X, Y, Z and radii R. h.q: the hit on the unit sphere (x along X...). */
+Hit ellipsoid(vec3 C, vec3 X, vec3 Y, vec3 Z, vec3 R, float px) {
+  vec3 w = rO - C;
+  vec3 o = vec3(dot(w, X), dot(w, Y), dot(w, Z)) / R;
+  vec3 d = vec3(dot(rD, X), dot(rD, Y), dot(rD, Z)) / R;
+  float a = dot(d, d);
+  float b = dot(o, d);
+  float c = dot(o, o) - 1.0;
+  float t0 = -b / a;
+  vec3 v = o + d * t0;
+  float dist = length(v);
+  vec3 vw = X * (v.x * R.x) + Y * (v.y * R.y) + Z * (v.z * R.z);
+  float unit = dist > 1e-5 ? length(vw) / dist : min(R.x, min(R.y, R.z));
+  Hit h;
+  h.a = cover((dist - 1.0) * unit, px);
+  float disc = b * b - a * c;
+  float t = disc > 0.0 ? (-b + sqrt(disc)) / a : t0;
+  vec3 p = o + d * t;
+  h.z = t;
+  h.q = p;
+  h.s = 0.0;
+  h.n = normalize(X * (p.x / R.x) + Y * (p.y / R.y) + Z * (p.z / R.z));
+  return h;
+}
+
+Hit sphere(vec3 C, float r, float px) {
+  vec3 w = rO - C;
+  float a = dot(rD, rD);
+  float b = dot(w, rD);
+  float c = dot(w, w) - r * r;
+  float t0 = -b / a;
+  float dist = length(w + rD * t0);
+  Hit h;
+  h.a = cover(dist - r, px);
+  float disc = b * b - a * c;
+  float t = disc > 0.0 ? (-b + sqrt(disc)) / a : t0;
+  vec3 p = w + rD * t;
+  h.z = t;
+  h.n = normalize(p);
+  h.q = p / r;
+  h.s = 0.0;
+  return h;
+}
+
+/** Axes of a frame that yaws by \`yaw\` about z: forward, right (+y facing +x), up. */
+vec3 yawFwd(float yaw) { return vec3(cos(yaw), sin(yaw), 0.0); }
+vec3 yawRight(float yaw) { return vec3(-sin(yaw), cos(yaw), 0.0); }
+
+/** Where the ray is at height z, in a frame at o turned by yaw: (forward, right). */
+vec2 flatAt(float z, vec2 o, float yaw) {
+  vec2 d = rayAt(z).xy - o;
+  float c = cos(yaw);
+  float s = sin(yaw);
+  return vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
+}
+
+/** A normal for a flat part from its 2D distance gradient (local frame turned by yaw): domed toward the edge. */
+vec3 flatNormal(vec2 grad, float d, float r, float steep, float yaw) {
+  vec3 n = domeNormal(grad, d, r, steep);
+  float c = cos(yaw);
+  float s = sin(yaw);
+  return normalize(vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z));
+}
+
+/**
+ * Layer a part into the surface: over what is below it, under what is above
+ * it. a: coverage, z: the part's height there, n: world normal.
+ */
+void lay(inout Surf s, float a, float z, vec3 n, vec3 alb, vec3 emi, float spec, float gloss) {
+  if (a <= 0.002) return;
+  float k;
+  if (s.a < 0.002 || z >= s.h - 0.004) {
+    k = a;
+    s.h = s.a < 0.002 ? z : mix(s.h, z, a);
+    s.a = s.a + a * (1.0 - s.a);
+  } else {
+    float w = a * (1.0 - s.a);
+    k = w / max(s.a + w, 1e-4);
+    s.h = mix(s.h, z, k);
+    s.a += w;
+  }
+  s.alb = mix(s.alb, alb, k);
+  s.n = mix(s.n, n, k);
+  s.emi = mix(s.emi, emi, k);
+  s.spec = mix(s.spec, spec, k);
+  s.gloss = mix(s.gloss, gloss, k);
+}
+
+void layHit(inout Surf s, Hit h, vec3 alb, vec3 emi, float spec, float gloss) { lay(s, h.a, h.z, h.n, alb, emi, spec, gloss); }
+
+/**
+ * Light the layered surface where the ray meets it (world normals), add a rim
+ * light that keeps the silhouette readable in the dark, apply fog of war as
+ * seen at \`base\` (where the body stands), fade by \`alpha\`, write depth.
+ */
+void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
+  if (s.a < 0.002) discard;
+  vec3 N = normalize(s.n);
+  vec3 pos = rayAt(s.h);
+  vec3 col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
+  col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 2.2) * rim;
+  col = applyFog(col, base);
+  float a = s.a * alpha;
+  outColor = vec4(col * a, a);
+  gl_FragDepth = depthOf(max(s.h, 0.0));
+}
+
+/** Night 0..1 from the sun's strength (the rim light and emissive markers grow in the dark). */
+float darkness() { return 1.0 - smoothstep(0.05, 0.6, dot(uSunCol.rgb, vec3(0.3, 0.5, 0.2)) * max(uSunDir.z, 0.0) * 3.0); }
+`;

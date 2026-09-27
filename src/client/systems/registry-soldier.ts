@@ -1,8 +1,9 @@
 /**
- * soldier track systems (own file: edit freely). M2 replaces the placeholder
- * discs with the rigged soldier (rig + shader, contact and sun shadows).
+ * soldier track systems (own file: edit freely): the rigged soldiers, the
+ * training dummies, dropped weapons, bodies of the fallen and flashlights
+ * (systems/soldiers.ts, client/rig/).
  */
 import type { SystemFactory } from "../system";
-import { placeholderSoldierSystem } from "./placeholder-soldier";
+import { soldierSystem } from "./soldiers";
 
-export const SOLDIER_SYSTEMS: readonly SystemFactory[] = [placeholderSoldierSystem];
+export const SOLDIER_SYSTEMS: readonly SystemFactory[] = [soldierSystem];
