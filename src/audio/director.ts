@@ -1,0 +1,267 @@
+/**
+ * The audio director (after Sonic Sense's `AudioDirector`): sim events →
+ * cues (`cues.ts`) → placed, budgeted, synthesized voices. Each frame it
+ * moves the listener (the local soldier, or the camera while dead), follows
+ * the settings' volumes, muffles everything and rings while the local player
+ * is flash-blind, and keeps the ambience on the time of day.
+ *
+ * Nothing is allocated per frame: `update` only reads the state and moves
+ * audio params when a value changes. Sounds allocate their Web Audio nodes
+ * when an event fires; before the first user gesture unlocks the context,
+ * events are ignored outright.
+ */
+import type { ClientContext } from "../client/system";
+import { clearLine } from "../sim/los";
+import type { SimEventMap, SimEventType } from "../sim/events";
+import type { Soldier } from "../sim/state";
+import { EYE_HEIGHT } from "../sim/types";
+import { Ambience } from "./ambience";
+import { ambienceMix, emptyMix, lampHum } from "./ambience-mix";
+import { soundByName } from "./catalog";
+import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
+import { RoomCache } from "./echoes";
+import { AudioCore, type Voice, type Volumes } from "./engine";
+import { playCue } from "./recipes";
+import { emptyPlacement, place, placeDirect } from "./spatial";
+import { Ringing } from "./synth-grenades";
+
+/** Every event the sim can emit: the director listens to all of them. */
+const EVENT_TYPES: readonly SimEventType[] = [
+  "spawn", "step", "shot", "bullet", "impact", "hit", "death", "dummyReset", "whizz", "dryfire", "reload", "switch",
+  "melee", "scope", "flashlight", "pin", "throw", "bounce", "rest", "explode", "flash", "blind", "smoke", "smokeEnd",
+  "drop", "pickup", "leave", "reset",
+];
+/** Blindness → master muffle (a full flash shuts it; it lifts as the whiteout fades). */
+const MUFFLE_PER_BLIND = 1.15;
+/** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
+const TAIL_DUCK = 0.35;
+/** Sounds below this height are lifted a little for the wall test (a step behind a crate is not muffled). */
+const MIN_SOURCE_Z = 0.5;
+
+export interface AudioStats {
+  state: string;
+  events: number;
+  cues: number;
+  culled: number;
+  played: Record<string, number>;
+  voices: number;
+  admitted: number;
+  stolen: number;
+  dropped: number;
+  muffle: number;
+  ringing: boolean;
+  ambience: boolean;
+  rooms: number;
+}
+
+export class AudioDirector implements CueWorld {
+  readonly core = new AudioCore();
+  readonly ambience = new Ambience(this.core);
+  readonly ringing = new Ringing(this.core);
+  localId = -1;
+  private game: ClientContext | null = null;
+  private rooms: RoomCache | null = null;
+  private lamps: Point[] = [];
+  private readonly cues: Cue[] = [];
+  private readonly placement = emptyPlacement();
+  private readonly mix = emptyMix();
+  private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
+  private readonly lastShot = new Map<number, Voice>();
+  private readonly counts: Record<string, number> = {};
+  private events = 0;
+  private cueCount = 0;
+  private culled = 0;
+  private lx = 0;
+  private ly = 0;
+  private viewWidth = 26;
+  private off: (() => void)[] = [];
+
+  attach(game: ClientContext): void {
+    this.detach();
+    this.game = game;
+    this.localId = game.localId;
+    this.rooms = new RoomCache(game.sim.map);
+    this.lamps = game.sim.map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y }));
+    const events = game.sim.events;
+    for (const type of EVENT_TYPES) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
+  }
+
+  detach(): void {
+    for (const off of this.off) off();
+    this.off = [];
+    this.game = null;
+  }
+
+  /** Create / resume the context (first user gesture, or the debug API). */
+  unlock(): void {
+    this.core.unlock();
+  }
+
+  dispose(): void {
+    this.detach();
+    this.ambience.stop();
+    this.ringing.stop();
+    this.core.close();
+  }
+
+  // ------------------------------------------------------------------ CueWorld
+  floorSurface(x: number, y: number) {
+    const map = this.game?.sim.map;
+    return map ? map.floorSurface(Math.floor(x), Math.floor(y)) : "sand";
+  }
+
+  soldierAt(id: number): Point | null {
+    return this.game?.sim.soldier(id) ?? null;
+  }
+
+  dummyAt(id: number): Point | null {
+    return this.game?.sim.state.dummies.find((d) => d.id === id) ?? null;
+  }
+
+  random(): number {
+    return Math.random();
+  }
+
+  // -------------------------------------------------------------------- events
+  private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
+    this.events++;
+    if (type === "reset") return this.reset();
+    if (type === "leave") {
+      this.lastShot.delete((payload as SimEventMap["leave"]).soldierId);
+      return;
+    }
+    if (!this.core.ready || !this.game) return;
+    this.localId = this.game.localId;
+    this.cues.length = 0;
+    cuesOf(type, payload, this, this.cues);
+    for (const cue of this.cues) this.play(cue);
+  }
+
+  /** Place and play one cue (events, and the debug `play`). */
+  play(cue: Cue): Voice | null {
+    this.cueCount++;
+    if (cue.name === "tinnitus") {
+      this.ringing.start(cue.amount);
+      this.core.setMuffle(Math.min(1, cue.amount * MUFFLE_PER_BLIND), this.core.now, 0.01);
+      this.count(cue.name);
+      return null;
+    }
+    const p = this.placement;
+    if (!cue.positional) placeDirect(p, cue.delay, cue.pan);
+    else if (!place(p, cue.x, cue.y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, this.blocked(cue), cue.delay)) {
+      this.culled++;
+      return null;
+    }
+    const room = cue.echo && this.rooms ? this.rooms.at(cue.x, cue.y) : null;
+    const v = playCue(this.core, cue, p, room);
+    if (!v) return null;
+    this.count(cue.name);
+    if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);
+    return v;
+  }
+
+  /** A wall stands between the sound and the listener's ears (the sim's 3D line through the height field). */
+  private blocked(cue: Cue): boolean {
+    const map = this.game?.sim.map;
+    if (!map) return false;
+    return !clearLine(map, cue.x, cue.y, Math.max(MIN_SOURCE_Z, cue.z), this.lx, this.ly, EYE_HEIGHT);
+  }
+
+  private duckTail(soldierId: number, v: Voice): void {
+    const prev = this.lastShot.get(soldierId);
+    if (prev) {
+      const g = prev.out.gain;
+      g.setTargetAtTime(g.value * TAIL_DUCK, v.t, 0.03);
+    }
+    this.lastShot.set(soldierId, v);
+  }
+
+  private count(name: string): void {
+    this.counts[name] = (this.counts[name] ?? 0) + 1;
+  }
+
+  private reset(): void {
+    this.core.stopAll();
+    this.ringing.stop();
+    this.core.setMuffle(0);
+    this.lastShot.clear();
+  }
+
+  // --------------------------------------------------------------------- frame
+  /** Once per rendered frame: listener, volumes, flash muffle, ambience. No allocation. */
+  update(): void {
+    const game = this.game;
+    if (!game) return;
+    const me = this.local(game);
+    const alive = me !== null && me.alive;
+    this.lx = alive ? me.x : game.camera.x;
+    this.ly = alive ? me.y : game.camera.y;
+    this.viewWidth = game.camera.viewHeight * game.aspect();
+    if (!this.core.ctx) return;
+    this.applyVolumes(game);
+    const blind = me ? me.flashBlind : 0;
+    this.ringing.follow(blind);
+    this.core.setMuffle(Math.min(1, blind * MUFFLE_PER_BLIND));
+    if (!this.core.ready) return;
+    if (!this.ambience.active) this.ambience.start();
+    const map = game.sim.map;
+    const sheltered = map.isCovered(Math.floor(this.lx), Math.floor(this.ly));
+    ambienceMix(game.settings.timeOfDay, sheltered, lampHum(this.lx, this.ly, this.lamps), this.mix);
+    this.ambience.update(this.mix);
+  }
+
+  /** The local soldier, found without allocating (sim.soldier() takes a closure). */
+  private local(game: ClientContext): Soldier | null {
+    for (const s of game.sim.state.soldiers) if (s.id === game.localId) return s;
+    return null;
+  }
+
+  private applyVolumes(game: ClientContext): void {
+    const s = game.settings;
+    const v = this.volumes;
+    if (v.master === s.volumeMaster && v.sfx === s.volumeSfx && v.ambience === s.volumeAmbience) return;
+    v.master = s.volumeMaster;
+    v.sfx = s.volumeSfx;
+    v.ambience = s.volumeAmbience;
+    this.core.setVolumes(v);
+  }
+
+  // --------------------------------------------------------------------- debug
+  /** Play a catalogued sound (all its cues) `distance` m to the right of the listener, or at (x, y). */
+  playNamed(name: string, x?: number, y?: number): boolean {
+    const spec = soundByName(name);
+    if (!spec || !this.core.ready) return false;
+    const sx = x ?? this.lx + (spec.distance ?? 3);
+    const sy = y ?? this.ly;
+    let ok = false;
+    for (const { at, cue } of spec.cues) {
+      const full = makeCue(cue.name, sx, sy, { ...cue, x: sx, y: sy, delay: (cue.delay ?? 0) + at });
+      ok = this.play(full) !== null || cue.name === "tinnitus" || ok;
+    }
+    return ok;
+  }
+
+  stats(): AudioStats {
+    const b = this.core.budget;
+    return {
+      state: this.core.state,
+      events: this.events,
+      cues: this.cueCount,
+      culled: this.culled,
+      played: { ...this.counts },
+      voices: b.active(this.core.now),
+      admitted: b.stats.admitted,
+      stolen: b.stats.stolen,
+      dropped: b.stats.dropped,
+      muffle: this.core.muffled,
+      ringing: this.ringing.active,
+      ambience: this.ambience.active,
+      rooms: this.rooms?.size ?? 0,
+    };
+  }
+
+  /** The echo pattern heard at (x, y) (debug). */
+  room(x: number, y: number) {
+    return this.rooms?.at(x, y) ?? null;
+  }
+}

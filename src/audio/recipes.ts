@@ -1,0 +1,83 @@
+/**
+ * Every cue's recipe, and `playCue`: place a cue's voice (distance, walls,
+ * pan), claim it from the voice budget, synthesize it and add its wall
+ * echoes. Shared by the live director and the offline WAV renderer.
+ */
+import { CUE_INFO, type Cue, type CueName } from "./cues";
+import type { RoomEcho } from "./echoes";
+import type { AudioCore, Voice } from "./engine";
+import type { Placement } from "./spatial";
+import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
+import { bounce, debris, explode, flashbang, pin, smoke, throwSound } from "./synth-grenades";
+import type { Recipe } from "./synth-kit";
+import {
+  bodyHit,
+  casing,
+  death,
+  drop,
+  dummyFall,
+  dummyHit,
+  dummyUp,
+  flashlight,
+  hitMarker,
+  hurt,
+  impact,
+  pickup,
+  ricochet,
+  scope,
+  step,
+  whizz,
+} from "./synth-world";
+
+/** The ringing is not a one-shot: the director's `Ringing` plays it. */
+export type OneShot = Exclude<CueName, "tinnitus">;
+
+export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
+  shot,
+  cycle,
+  casing,
+  melee,
+  impact,
+  ricochet,
+  bodyHit,
+  dummyHit,
+  hitMarker,
+  hurt,
+  whizz,
+  reload,
+  draw,
+  dryfire,
+  pickup,
+  drop,
+  scope,
+  flashlight,
+  pin,
+  throw: throwSound,
+  bounce,
+  explode,
+  debris,
+  flashbang,
+  smoke,
+  death,
+  dummyFall,
+  dummyUp,
+  step,
+};
+
+/** Echo level of the loud cues (a shot's echoes a little under the shot). */
+const ECHO_LEVEL = 0.9;
+
+/**
+ * Play one cue placed at `p`, with the echoes of `room` for cues that echo.
+ * Returns the voice, or null when the budget dropped it (or no context).
+ */
+export function playCue(core: AudioCore, cue: Cue, p: Placement, room: RoomEcho | null): Voice | null {
+  if (cue.name === "tinnitus") return null;
+  const info = CUE_INFO[cue.name];
+  const enclosure = room?.enclosure ?? 0;
+  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? 0.2 : 0), priority: cue.local }, enclosure);
+  if (!v) return null;
+  RECIPES[cue.name](core, v.input, v.t, cue);
+  if (cue.echo && room && room.taps.length > 0) core.echoes(v, room.taps, p, ECHO_LEVEL);
+  return v;
+}

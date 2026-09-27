@@ -1,0 +1,111 @@
+/**
+ * Where a sound is, as the ear hears it: distance delay (sound travels at
+ * ~343 m/s), attenuation, air absorption (far sounds lose their top end), a
+ * muffle through walls, and a stereo pan by screen x (the camera never
+ * rotates, so left on screen is left in the ears). Pure math: no Web Audio,
+ * tested in tests/audio-spatial.test.ts.
+ */
+import { clamp, smoothstep } from "../core/math";
+
+/** Metres per second. */
+export const SPEED_OF_SOUND = 343;
+/** Top of the audible band a nearby sound keeps (Hz). */
+export const NEAR_CUTOFF = 18000;
+/** Air absorption: the low-pass cutoff halves every this many metres (roughly). */
+const AIR_HALF_DISTANCE = 9;
+/** Far sounds never lose more than this (Hz): a distant shot is still a thud, not silence. */
+const FAR_CUTOFF_MIN = 450;
+/** Cutoff through a wall (Hz) and the gain it leaves. */
+export const WALL_CUTOFF = 750;
+export const WALL_GAIN = 0.42;
+/** Pan at the edge of the screen (a source half a screen width to the side). */
+const PAN_AT_EDGE = 0.8;
+const PAN_MAX = 0.9;
+
+/** Seconds a sound takes to reach an ear `distance` metres away. */
+export const distanceDelay = (distance: number): number => Math.max(0, distance) / SPEED_OF_SOUND;
+
+/**
+ * Loudness left after `distance` metres, for a sound that is half as loud at
+ * `half` metres, fading smoothly to nothing between 70 % and 100 % of `max`.
+ */
+export function distanceGain(distance: number, half: number, max: number): number {
+  const d = Math.max(0, distance);
+  if (d >= max) return 0;
+  return (1 / (1 + d / Math.max(1e-3, half))) * (1 - smoothstep(max * 0.7, max, d));
+}
+
+/** Low-pass cutoff (Hz) after `distance` metres of air. */
+export const distanceCutoff = (distance: number): number =>
+  clamp(NEAR_CUTOFF / (1 + Math.max(0, distance) / AIR_HALF_DISTANCE), FAR_CUTOFF_MIN, NEAR_CUTOFF);
+
+/**
+ * Stereo pan (-1 left .. 1 right) of a source `dx` metres right of the
+ * listener, when the screen shows `viewWidth` metres across.
+ */
+export function panFor(dx: number, viewWidth: number): number {
+  const half = Math.max(1, viewWidth / 2);
+  return clamp((dx / half) * PAN_AT_EDGE, -PAN_MAX, PAN_MAX);
+}
+
+/** How a sound reaches the listener: when, how loud, how dark, from which side. */
+export interface Placement {
+  /** Seconds from now (the event's own delay plus the distance delay). */
+  delay: number;
+  /** Linear gain (distance and walls; the cue's own level is applied by the recipe). */
+  gain: number;
+  /** Low-pass cutoff (Hz). */
+  cutoff: number;
+  pan: number;
+  distance: number;
+  /** A wall stands between the source and the ear. */
+  muffled: boolean;
+}
+
+export const emptyPlacement = (): Placement => ({ delay: 0, gain: 1, cutoff: NEAR_CUTOFF, pan: 0, distance: 0, muffled: false });
+
+/** Reach of a sound: half as loud at `half` m, gone at `max` m. */
+export interface Reach {
+  readonly half: number;
+  readonly max: number;
+}
+
+/**
+ * Fill `out` for a source at (x, y) heard at (lx, ly). `blocked` says a wall
+ * stands in between (the caller asks the sim's line-of-sight helpers).
+ * Returns false when the sound is out of earshot (nothing to play).
+ */
+export function place(
+  out: Placement,
+  x: number,
+  y: number,
+  lx: number,
+  ly: number,
+  viewWidth: number,
+  reach: Reach,
+  blocked: boolean,
+  extraDelay = 0,
+): boolean {
+  const dx = x - lx;
+  const d = Math.hypot(dx, y - ly);
+  const g = distanceGain(d, reach.half, reach.max);
+  if (g <= 1e-4) return false;
+  out.distance = d;
+  out.delay = extraDelay + distanceDelay(d);
+  out.gain = blocked ? g * WALL_GAIN : g;
+  out.cutoff = blocked ? Math.min(WALL_CUTOFF, distanceCutoff(d)) : distanceCutoff(d);
+  out.pan = panFor(dx, viewWidth);
+  out.muffled = blocked;
+  return true;
+}
+
+/** A sound heard inside the head (the local player's own UI-like cues): no distance, centred. */
+export function placeDirect(out: Placement, extraDelay = 0, pan = 0): Placement {
+  out.distance = 0;
+  out.delay = extraDelay;
+  out.gain = 1;
+  out.cutoff = NEAR_CUTOFF;
+  out.pan = clamp(pan, -PAN_MAX, PAN_MAX);
+  out.muffled = false;
+  return out;
+}

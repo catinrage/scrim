@@ -1,0 +1,306 @@
+/**
+ * Sim events → sound cues (PLAN §3 "What you hear"). A cue names a recipe and
+ * says where, when (after the event) and how loud; the director places it
+ * (distance, walls, pan) and the recipes synthesize it. Pure and exhaustive:
+ * every SimEvent kind has an entry (the Record type makes the compiler check),
+ * and tests/audio-cues.test.ts checks which kinds sound and which stay silent.
+ */
+import { clamp } from "../core/math";
+import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
+import type { Surface } from "../sim/map-types";
+import type { WeaponId } from "../sim/types";
+import type { Reach } from "./spatial";
+import { bounceGain } from "./surfaces";
+import type { VoiceKind } from "./voices";
+
+export type CueName =
+  | "shot"
+  | "cycle"
+  | "casing"
+  | "melee"
+  | "impact"
+  | "ricochet"
+  | "bodyHit"
+  | "dummyHit"
+  | "hitMarker"
+  | "hurt"
+  | "whizz"
+  | "reload"
+  | "draw"
+  | "dryfire"
+  | "pickup"
+  | "drop"
+  | "scope"
+  | "flashlight"
+  | "pin"
+  | "throw"
+  | "bounce"
+  | "explode"
+  | "debris"
+  | "flashbang"
+  | "tinnitus"
+  | "smoke"
+  | "death"
+  | "dummyFall"
+  | "dummyUp"
+  | "step";
+
+export interface Cue {
+  name: CueName;
+  x: number;
+  y: number;
+  z: number;
+  /** False: heard in the head (hit marker, whizz, ringing), centred or panned by `pan`. */
+  positional: boolean;
+  /** Seconds after the event before it sounds (a casing falling, a body landing); distance delay comes on top. */
+  delay: number;
+  /** Level (1 = the recipe's nominal loudness). */
+  gain: number;
+  /** Made by the local player: a priority voice nobody else's sound may steal. */
+  local: boolean;
+  weapon: WeaponId | null;
+  surface: Surface | null;
+  /** Recipe variant: reload stage, "slash" / "stab", "wall" / "floor", "kill", "rack"… */
+  variant: string;
+  /** Recipe parameter: impact speed, blind amount, smoke duration, damage. */
+  amount: number;
+  /** Pan of a non-positional cue (-1..1). */
+  pan: number;
+  /** Echo off the walls around it (shots and blasts). */
+  echo: boolean;
+  /** Soldier who made it (-1: none): a new shot ducks the same soldier's previous shot tail. */
+  source: number;
+}
+
+export interface CueInfo {
+  readonly kind: VoiceKind;
+  readonly reach: Reach;
+  /** Seconds it rings (voice budget). */
+  readonly dur: number;
+  /** Reverb send. */
+  readonly reverb: number;
+}
+
+const r = (half: number, max: number): Reach => ({ half, max });
+
+export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
+  shot: { kind: "shot", reach: r(9, 110), dur: 1.5, reverb: 0.3 },
+  cycle: { kind: "foley", reach: r(2.5, 18), dur: 0.45, reverb: 0.15 },
+  casing: { kind: "casing", reach: r(2, 14), dur: 0.5, reverb: 0.1 },
+  melee: { kind: "foley", reach: r(3, 20), dur: 0.35, reverb: 0.1 },
+  impact: { kind: "impact", reach: r(4, 40), dur: 0.45, reverb: 0.25 },
+  ricochet: { kind: "impact", reach: r(6, 50), dur: 0.6, reverb: 0.3 },
+  bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1 },
+  dummyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.15 },
+  hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.15, reverb: 0 },
+  hurt: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0.05 },
+  whizz: { kind: "whizz", reach: r(1, 1), dur: 0.3, reverb: 0.05 },
+  reload: { kind: "foley", reach: r(2.5, 16), dur: 0.35, reverb: 0.1 },
+  draw: { kind: "foley", reach: r(2.5, 16), dur: 0.5, reverb: 0.1 },
+  dryfire: { kind: "foley", reach: r(2, 12), dur: 0.12, reverb: 0.05 },
+  pickup: { kind: "foley", reach: r(2.5, 16), dur: 0.4, reverb: 0.1 },
+  drop: { kind: "foley", reach: r(3, 20), dur: 0.55, reverb: 0.15 },
+  scope: { kind: "ui", reach: r(1, 1), dur: 0.2, reverb: 0 },
+  flashlight: { kind: "foley", reach: r(2, 10), dur: 0.12, reverb: 0.05 },
+  pin: { kind: "grenade", reach: r(2.5, 16), dur: 0.4, reverb: 0.1 },
+  throw: { kind: "grenade", reach: r(3, 18), dur: 0.35, reverb: 0.1 },
+  bounce: { kind: "grenade", reach: r(4, 35), dur: 0.4, reverb: 0.2 },
+  explode: { kind: "blast", reach: r(14, 160), dur: 3.2, reverb: 0.55 },
+  debris: { kind: "grenade", reach: r(5, 45), dur: 2.4, reverb: 0.2 },
+  flashbang: { kind: "blast", reach: r(12, 140), dur: 1.8, reverb: 0.5 },
+  tinnitus: { kind: "ui", reach: r(1, 1), dur: 0, reverb: 0 },
+  smoke: { kind: "grenade", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
+  death: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
+  dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
+  dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },
+  step: { kind: "step", reach: r(3, 24), dur: 0.25, reverb: 0.08 },
+};
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What the mapping needs to know beyond the event itself. */
+export interface CueWorld {
+  readonly localId: number;
+  floorSurface(x: number, y: number): Surface;
+  soldierAt(id: number): Point | null;
+  dummyAt(id: number): Point | null;
+  /** 0..1 (ricochets are occasional); tests pass a fixed sequence. */
+  random(): number;
+}
+
+/** Chance that a glancing hit whines off. */
+export const RICOCHET_CHANCE = 0.45;
+/** Seconds after the shot until the casing lands, and until a pump / bolt cycles. */
+const CASING_DELAY: Partial<Record<WeaponId, number>> = { carbine: 0.32, sidearm: 0.3, scattergun: 0.62, longshot: 0.85 };
+const CYCLE_DELAY: Partial<Record<WeaponId, number>> = { scattergun: 0.3, longshot: 0.5 };
+/** Where the casing lands: this far to the shooter's right and back (m). */
+const EJECT_SIDE = 0.9;
+const EJECT_BACK = 0.25;
+/** A body takes this long to hit the floor. */
+const FALL_TIME = 0.35;
+/** Debris starts raining down this long after the blast. */
+const DEBRIS_DELAY = 0.45;
+/** A tossed weapon lands after about this long. */
+const DROP_TIME = 0.3;
+
+function cue(name: CueName, x: number, y: number, fields: Partial<Cue> = {}): Cue {
+  return {
+    name,
+    x,
+    y,
+    z: 0,
+    positional: true,
+    delay: 0,
+    gain: 1,
+    local: false,
+    weapon: null,
+    surface: null,
+    variant: "",
+    amount: 0,
+    pan: 0,
+    echo: false,
+    source: -1,
+    ...fields,
+  };
+}
+
+type Handler<K extends SimEventType> = (e: SimEventMap[K], w: CueWorld, out: Cue[]) => void;
+type Handlers = { readonly [K in SimEventType]: Handler<K> };
+
+/** At a soldier (events that carry only an id); nothing when the soldier is gone. */
+function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: Partial<Cue>): void {
+  const p = w.soldierAt(id);
+  if (p) out.push(cue(name, p.x, p.y, { local: id === w.localId, ...fields }));
+}
+
+const silent = (): void => {};
+
+const HANDLERS: Handlers = {
+  spawn: silent,
+  bullet: silent,
+  rest: silent,
+  smokeEnd: silent,
+  leave: silent,
+  reset: silent,
+  step(e, w, out) {
+    // Walking is silent (PLAN §4): only a running step makes a sound.
+    if (!e.loud) return;
+    const local = e.soldierId === w.localId;
+    out.push(cue("step", e.x, e.y, { surface: e.surface, local, gain: clamp(e.speed / 4.7, 0.5, 1.1) * (local ? 0.8 : 1), variant: String(e.foot) }));
+  },
+  shot(e, w, out) {
+    const local = e.soldierId === w.localId;
+    out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId }));
+    const cycle = CYCLE_DELAY[e.weapon];
+    if (cycle !== undefined) out.push(cue("cycle", e.x, e.y, { weapon: e.weapon, local, delay: cycle }));
+    const fall = CASING_DELAY[e.weapon];
+    if (fall === undefined) return;
+    const cx = e.x - Math.sin(e.angle) * EJECT_SIDE - Math.cos(e.angle) * EJECT_BACK;
+    const cy = e.y + Math.cos(e.angle) * EJECT_SIDE - Math.sin(e.angle) * EJECT_BACK;
+    out.push(cue("casing", cx, cy, { weapon: e.weapon, surface: w.floorSurface(cx, cy), local, delay: fall }));
+  },
+  impact(e, w, out) {
+    const floor = e.nz > 0.7;
+    const pellet = e.weapon === "scattergun";
+    const local = e.soldierId === w.localId;
+    out.push(cue("impact", e.x, e.y, { z: e.z, surface: e.surface, weapon: e.weapon, variant: floor ? "floor" : "wall", gain: pellet ? 0.6 : 1, local }));
+    if (e.ricochet && !floor && e.weapon !== "knife" && w.random() < RICOCHET_CHANCE) {
+      out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.weapon, delay: 0.01, gain: pellet ? 0.5 : 1 }));
+    }
+  },
+  hit(e, w, out) {
+    const weapon = e.source === "he" || e.source === "world" ? null : e.source;
+    if (weapon) {
+      const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
+      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1 }));
+    }
+    if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
+      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage }));
+    }
+    if (e.targetKind === "soldier" && e.targetId === w.localId && e.damage > 0) {
+      out.push(cue("hurt", e.x, e.y, { positional: false, local: true, amount: e.damage }));
+    }
+  },
+  death(e, w, out) {
+    const surface = w.floorSurface(e.x, e.y);
+    const name = e.victimKind === "dummy" ? "dummyFall" : "death";
+    out.push(cue(name, e.x, e.y, { surface, delay: FALL_TIME, local: e.victimId === w.localId && e.victimKind === "soldier" }));
+  },
+  dummyReset(e, w, out) {
+    const p = w.dummyAt(e.dummyId);
+    if (p) out.push(cue("dummyUp", p.x, p.y));
+  },
+  whizz(e, w, out) {
+    if (e.soldierId !== w.localId) return;
+    const me = w.soldierAt(e.soldierId);
+    const side = me ? clamp((e.x - me.x) / Math.max(0.2, e.distance), -1, 1) : 0;
+    out.push(cue("whizz", e.x, e.y, { positional: false, local: true, pan: side * 0.7, gain: clamp(1.15 - e.distance, 0.35, 1), amount: e.distance }));
+  },
+  dryfire(e, w, out) {
+    atSoldier(w, e.soldierId, out, "dryfire", { weapon: e.weapon });
+  },
+  reload(e, w, out) {
+    if (e.stage === "done" || e.stage === "cancel" || e.stage === "idle") return;
+    atSoldier(w, e.soldierId, out, "reload", { weapon: e.weapon, variant: e.stage });
+  },
+  switch(e, w, out) {
+    atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });
+  },
+  melee(e, w, out) {
+    atSoldier(w, e.soldierId, out, "melee", { weapon: "knife", variant: e.heavy ? "stab" : "slash" });
+  },
+  scope(e, w, out) {
+    if (e.soldierId !== w.localId) return;
+    atSoldier(w, e.soldierId, out, "scope", { positional: false, amount: e.level });
+  },
+  flashlight(e, w, out) {
+    atSoldier(w, e.soldierId, out, "flashlight", { variant: e.on ? "on" : "off" });
+  },
+  pin(e, w, out) {
+    atSoldier(w, e.soldierId, out, "pin", { weapon: e.kind });
+  },
+  throw(e, w, out) {
+    out.push(cue("throw", e.x, e.y, { z: e.z, weapon: e.kind, local: e.soldierId === w.localId, gain: e.lob ? 0.6 : 1, variant: e.lob ? "lob" : "full" }));
+  },
+  bounce(e, _w, out) {
+    out.push(cue("bounce", e.x, e.y, { z: e.z, weapon: e.kind, surface: e.surface, amount: e.speed, gain: bounceGain(e.speed) }));
+  },
+  explode(e, w, out) {
+    out.push(cue("explode", e.x, e.y, { z: e.z, weapon: "he", echo: true, amount: e.radius }));
+    out.push(cue("debris", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: DEBRIS_DELAY, amount: e.radius }));
+  },
+  flash(e, _w, out) {
+    out.push(cue("flashbang", e.x, e.y, { z: e.z, weapon: "flash", echo: true }));
+  },
+  blind(e, w, out) {
+    if (e.soldierId !== w.localId) return;
+    out.push(cue("tinnitus", e.fromX, e.fromY, { positional: false, local: true, amount: e.amount }));
+  },
+  smoke(e, _w, out) {
+    out.push(cue("smoke", e.x, e.y, { weapon: "smoke", amount: e.duration }));
+  },
+  drop(e, w, out) {
+    const x = e.x + e.vx * DROP_TIME;
+    const y = e.y + e.vy * DROP_TIME;
+    out.push(cue("drop", x, y, { weapon: e.weapon, surface: w.floorSurface(x, y), delay: DROP_TIME, local: e.soldierId === w.localId }));
+  },
+  pickup(e, w, out) {
+    atSoldier(w, e.soldierId, out, "pickup", { weapon: e.weapon, variant: e.fromRack ? "rack" : "floor" });
+  },
+};
+
+/** Append the cues for one event to `out` (none for silent events). */
+export function cuesFor(e: SimEvent, w: CueWorld, out: Cue[]): void {
+  cuesOf(e.type, e as SimEventMap[typeof e.type], w, out);
+}
+
+/** The same, from an emitter payload (no event object built). */
+export function cuesOf<K extends SimEventType>(type: K, payload: SimEventMap[K], w: CueWorld, out: Cue[]): void {
+  (HANDLERS[type] as Handler<K>)(payload, w, out);
+}
+
+/** A cue with defaults (debug `play`, offline rendering, tests). */
+export const makeCue = cue;

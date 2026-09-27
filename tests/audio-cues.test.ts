@@ -1,0 +1,210 @@
+import { describe, expect, test } from "bun:test";
+import { CUE_INFO, RICOCHET_CHANCE, cuesFor, type Cue, type CueName, type CueWorld } from "../src/audio/cues";
+import { RECIPES } from "../src/audio/recipes";
+import type { SimEvent, SimEventMap, SimEventType } from "../src/sim/events";
+
+const ME = 1;
+const BOT = 2;
+
+function world(random = 0): CueWorld {
+  return {
+    localId: ME,
+    floorSurface: (x) => (x < 10 ? "sand" : "stone"),
+    soldierAt: (id) => (id === ME ? { x: 5, y: 5 } : id === BOT ? { x: 15, y: 5 } : null),
+    dummyAt: (id) => (id === 0 ? { x: 20, y: 8 } : null),
+    random: () => random,
+  };
+}
+
+/** One sample of every event (the Record type makes this list exhaustive). */
+const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
+  spawn: { soldierId: BOT, team: 1, x: 15, y: 5, angle: 0 },
+  step: { soldierId: BOT, x: 15, y: 5, foot: 0, surface: "stone", speed: 4.7, loud: true },
+  shot: { soldierId: BOT, weapon: "carbine", x: 15, y: 5, z: 1.2, angle: 0, burst: 0, mag: 29 },
+  bullet: { soldierId: BOT, weapon: "carbine", x0: 15, y0: 5, x1: 30, y1: 5, z: 1.2, tracer: false, end: "wall" },
+  impact: { soldierId: BOT, weapon: "carbine", x: 30, y: 5, z: 1.2, nx: -1, ny: 0, nz: 0, surface: "stone", ricochet: false },
+  hit: { targetId: BOT, targetKind: "soldier", attackerId: ME, source: "carbine", damage: 34, armourDamage: 0, hpLeft: 66, x: 15, y: 5, z: 1.2, angle: 0, headshot: false },
+  death: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", x: 15, y: 5, angle: 0, headshot: false },
+  dummyReset: { dummyId: 0 },
+  whizz: { soldierId: ME, shooterId: BOT, x: 5.4, y: 5, distance: 0.4 },
+  dryfire: { soldierId: BOT, weapon: "carbine" },
+  reload: { soldierId: BOT, weapon: "carbine", stage: "magOut" },
+  switch: { soldierId: BOT, slot: 1, from: "carbine", to: "sidearm", drawTime: 0.4 },
+  melee: { soldierId: BOT, heavy: false, angle: 0 },
+  scope: { soldierId: ME, level: 1 },
+  flashlight: { soldierId: BOT, on: true },
+  pin: { soldierId: BOT, kind: "he" },
+  throw: { soldierId: BOT, grenadeId: 1, kind: "he", lob: false, x: 15, y: 5, z: 1.2, vx: 10, vy: 0, vz: 4 },
+  bounce: { grenadeId: 1, kind: "he", x: 20, y: 5, z: 0, nx: 0, ny: 0, nz: 1, surface: "stone", speed: 6 },
+  rest: { grenadeId: 1, kind: "he", x: 21, y: 5, z: 0 },
+  explode: { grenadeId: 1, ownerId: BOT, x: 21, y: 5, z: 0.06, radius: 4.5 },
+  flash: { grenadeId: 2, ownerId: BOT, x: 21, y: 5, z: 0.06 },
+  blind: { soldierId: ME, amount: 0.9, fromX: 21, fromY: 5 },
+  smoke: { grenadeId: 3, smokeId: 0, x: 21, y: 5, radius: 3.5, duration: 16.25 },
+  smokeEnd: { smokeId: 0 },
+  drop: { soldierId: BOT, dropId: 0, weapon: "carbine", x: 15, y: 5, vx: 1, vy: 0 },
+  pickup: { soldierId: BOT, dropId: 0, weapon: "carbine" },
+  leave: { soldierId: BOT },
+  reset: { seed: 1 },
+};
+
+const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
+
+function cues(e: SimEvent, w = world()): Cue[] {
+  const out: Cue[] = [];
+  cuesFor(e, w, out);
+  return out;
+}
+
+const names = (e: SimEvent, w = world()): CueName[] => cues(e, w).map((c) => c.name);
+
+/** What each event kind should sound like (PLAN §3 "What you hear"), for the samples above. */
+const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
+  spawn: [],
+  step: ["step"],
+  shot: ["shot", "casing"],
+  bullet: [],
+  impact: ["impact"],
+  hit: ["bodyHit", "hitMarker"],
+  death: ["death"],
+  dummyReset: ["dummyUp"],
+  whizz: ["whizz"],
+  dryfire: ["dryfire"],
+  reload: ["reload"],
+  switch: ["draw"],
+  melee: ["melee"],
+  scope: ["scope"],
+  flashlight: ["flashlight"],
+  pin: ["pin"],
+  throw: ["throw"],
+  bounce: ["bounce"],
+  rest: [],
+  explode: ["explode", "debris"],
+  flash: ["flashbang"],
+  blind: ["tinnitus"],
+  smoke: ["smoke"],
+  smokeEnd: [],
+  drop: ["drop"],
+  pickup: ["pickup"],
+  leave: [],
+  reset: [],
+};
+
+describe("sim events → sound cues", () => {
+  test("every event kind is mapped as the plan's effects table says", () => {
+    for (const type of Object.keys(SAMPLES) as SimEventType[]) expect({ type, cues: names(event(type)) }).toEqual({ type, cues: [...EXPECTED[type]] });
+  });
+
+  test("every cue that can sound has a recipe and a voice budget entry", () => {
+    const all = new Set<CueName>();
+    for (const type of Object.keys(SAMPLES) as SimEventType[]) for (const n of EXPECTED[type]) all.add(n);
+    for (const n of ["cycle", "ricochet", "dummyHit", "hurt", "dummyFall"] as const) all.add(n);
+    for (const n of all) {
+      expect(CUE_INFO[n]).toBeDefined();
+      if (n !== "tinnitus") expect(typeof RECIPES[n]).toBe("function");
+    }
+    expect(Object.keys(RECIPES).sort()).toEqual((Object.keys(CUE_INFO) as CueName[]).filter((n) => n !== "tinnitus").sort());
+  });
+
+  test("walking is silent: only a loud (running) step makes a sound", () => {
+    expect(names(event("step", { loud: false }))).toEqual([]);
+    const [c] = cues(event("step"));
+    expect(c).toMatchObject({ name: "step", surface: "stone", positional: true });
+  });
+
+  test("shots echo, carry the weapon, and eject a casing to the shooter's right that lands on the floor below it", () => {
+    const [shot, casing] = cues(event("shot", { angle: 0 }));
+    expect(shot).toMatchObject({ name: "shot", weapon: "carbine", echo: true, source: BOT, local: false });
+    expect(casing!.name).toBe("casing");
+    expect(casing!.y).toBeGreaterThan(5); // aim east → right is +y (south)
+    expect(casing!.delay).toBeGreaterThan(0.2);
+    expect(casing!.surface).toBe("stone");
+    const mine = cues(event("shot", { soldierId: ME, x: 5 }));
+    expect(mine[0]!.local).toBe(true);
+    expect(mine[1]!.surface).toBe("sand");
+  });
+
+  test("every gun has its own shot; pump and bolt guns cycle after the shot; the knife only swings", () => {
+    for (const weapon of ["carbine", "scattergun", "longshot", "sidearm"] as const) {
+      const cs = cues(event("shot", { weapon }));
+      expect(cs[0]).toMatchObject({ name: "shot", weapon });
+      expect(cs.some((c) => c.name === "casing")).toBe(true);
+      expect(cs.some((c) => c.name === "cycle")).toBe(weapon === "scattergun" || weapon === "longshot");
+    }
+    expect(cues(event("melee", { heavy: true }))[0]).toMatchObject({ name: "melee", variant: "stab" });
+    expect(cues(event("melee", { heavy: false }))[0]).toMatchObject({ name: "melee", variant: "slash" });
+  });
+
+  test("impacts: a wall crack or a floor thud by surface; glancing hits whine off sometimes", () => {
+    expect(cues(event("impact"))[0]).toMatchObject({ variant: "wall", surface: "stone" });
+    expect(cues(event("impact", { nx: 0, nz: 1, surface: "sand" }))[0]).toMatchObject({ variant: "floor", surface: "sand" });
+    expect(names(event("impact", { ricochet: true }), world(RICOCHET_CHANCE - 0.01))).toEqual(["impact", "ricochet"]);
+    expect(names(event("impact", { ricochet: true }), world(RICOCHET_CHANCE + 0.01))).toEqual(["impact"]);
+    expect(names(event("impact", { ricochet: true, nx: 0, nz: 1 }), world(0))).toEqual(["impact"]);
+  });
+
+  test("hits: a wet hit on bodies, a thwack on dummies, the hit marker only for the local player's own hits", () => {
+    expect(names(event("hit", { attackerId: BOT, targetId: 3 }))).toEqual(["bodyHit"]);
+    expect(names(event("hit", { targetKind: "dummy", targetId: 0 }))).toEqual(["dummyHit", "hitMarker"]);
+    expect(cues(event("hit", { hpLeft: 0 }))[1]).toMatchObject({ name: "hitMarker", variant: "kill", positional: false });
+    expect(names(event("hit", { targetId: ME, attackerId: BOT }))).toEqual(["bodyHit", "hurt"]);
+    // A blast has its own boom: no bullet slap, but the marker and the hurt still sound.
+    expect(names(event("hit", { source: "he" }))).toEqual(["hitMarker"]);
+    expect(names(event("hit", { source: "he", targetId: ME, attackerId: BOT }))).toEqual(["hurt"]);
+  });
+
+  test("deaths thud after the fall; a dummy topples", () => {
+    const [d] = cues(event("death"));
+    expect(d).toMatchObject({ name: "death", surface: "stone" });
+    expect(d!.delay).toBeGreaterThan(0.2);
+    expect(names(event("death", { victimKind: "dummy", victimId: 0 }))).toEqual(["dummyFall"]);
+  });
+
+  test("whizz-bys are for the local player only, panned to the side the round passed", () => {
+    expect(names(event("whizz", { soldierId: BOT }))).toEqual([]);
+    const right = cues(event("whizz", { x: 5.4 }))[0]!;
+    const left = cues(event("whizz", { x: 4.6 }))[0]!;
+    expect(right.pan).toBeGreaterThan(0);
+    expect(left.pan).toBeLessThan(0);
+    expect(right.positional).toBe(false);
+  });
+
+  test("reload keyframes sound; the end and a cancel do not", () => {
+    for (const stage of ["start", "magOut", "magIn", "shell", "bolt"] as const) expect(cues(event("reload", { stage }))[0]).toMatchObject({ name: "reload", variant: stage });
+    expect(names(event("reload", { stage: "done" }))).toEqual([]);
+    expect(names(event("reload", { stage: "cancel" }))).toEqual([]);
+  });
+
+  test("events about a soldier who is gone are dropped quietly", () => {
+    for (const type of ["dryfire", "reload", "switch", "melee", "flashlight", "pin", "pickup"] as const) {
+      expect(names(event(type, { soldierId: 99 } as never))).toEqual([]);
+    }
+  });
+
+  test("the scope click and the flashbang ringing are the local player's alone", () => {
+    expect(names(event("scope", { soldierId: BOT }))).toEqual([]);
+    expect(names(event("blind", { soldierId: BOT }))).toEqual([]);
+    expect(cues(event("blind"))[0]).toMatchObject({ name: "tinnitus", amount: 0.9, local: true });
+  });
+
+  test("grenades: pin, a softer lob, bounces louder when faster, the boom with echoes and debris after it", () => {
+    expect(cues(event("throw", { lob: true }))[0]!.gain).toBeLessThan(cues(event("throw"))[0]!.gain);
+    expect(cues(event("bounce", { speed: 1 }))[0]!.gain).toBeLessThan(cues(event("bounce", { speed: 8 }))[0]!.gain);
+    const [boom, debris] = cues(event("explode"));
+    expect(boom).toMatchObject({ name: "explode", echo: true });
+    expect(debris!.delay).toBeGreaterThan(boom!.delay);
+    expect(cues(event("flash"))[0]).toMatchObject({ name: "flashbang", echo: true });
+  });
+
+  test("a dropped weapon clatters where it lands, on that floor", () => {
+    const [d] = cues(event("drop", { x: 9.9, vx: 1 }));
+    expect(d!.x).toBeGreaterThan(9.9);
+    expect(d!.surface).toBe("stone");
+    expect(d!.delay).toBeGreaterThan(0);
+  });
+
+  test("scattergun pellets are quieter one by one (twelve land at once)", () => {
+    expect(cues(event("impact", { weapon: "scattergun" }))[0]!.gain).toBeLessThan(1);
+    expect(cues(event("hit", { source: "scattergun" }))[0]!.gain).toBeLessThan(1);
+  });
+});
