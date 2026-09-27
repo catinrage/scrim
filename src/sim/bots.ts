@@ -119,12 +119,14 @@ function acquire(ctx: SimContext, b: BotBrain, t: Soldier): void {
   b.burstTimer = 0;
   b.strafeTimer = 0;
   b.lostTimer = 0;
+  b.stuckCount = 0;
 }
 
 /** The enemy went out of sight: search where it was (or patrol, if it died). */
 function lose(ctx: SimContext, b: BotBrain): void {
   const t = ctx.state.soldiers.find((o) => o.id === b.targetId);
   b.burstLeft = 0;
+  b.stuckCount = 0;
   if (!t || !t.alive) {
     toPatrol(b);
     return;

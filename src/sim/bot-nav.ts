@@ -7,7 +7,14 @@
  * plans again.
  *
  * Bots walk the tiles a soldier can stand on: floor, minus the tiles taken by
- * a blocking prop (a barrel, a palm's trunk, the well).
+ * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy.
+ *
+ * Bodies that move are not in the plan, so two soldiers can meet where only
+ * one fits. A stuck bot with a body in front gives way — backs off straight
+ * away from it — unless that body is a bot of higher id that is pushing too
+ * (the lower id goes first, so two bots never both back off for ever). A bot
+ * stuck NAV.giveUp times on the way to one goal gives the goal up
+ * (`navigate` fails: patrol picks another point, search ends).
  */
 import type { Vec2 } from "../core/math";
 import type { SimContext } from "./context";
@@ -15,6 +22,7 @@ import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
 import { nextRandom } from "./random";
+import type { CircleObstacle } from "./collision";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS, TICK_DT } from "./types";
 
@@ -33,6 +41,16 @@ export const NAV = {
   stuckDist: 0.35,
   /** Seconds of a sidestep. */
   dodgeTime: 0.5,
+  /** Seconds of backing off from a body in the way. */
+  yieldTime: 1.0,
+  /** A body this close (m, beyond touching) and ahead is what blocks the way. */
+  touch: 0.15,
+  /** Stuck this long with a body in front: act sooner than for a wall (s). */
+  bodyStuckTime: 0.4,
+  /** How long a bot waits for a pushing bot of higher id to give way before it gives way itself (s). */
+  patience: 2,
+  /** Times stuck on the way to one goal before giving it up. */
+  giveUp: 3,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -50,6 +68,17 @@ const CLEARANCE = SOLDIER_RADIUS + 0.05;
 
 const pointCache = new WeakMap<GameMap, readonly Vec2[]>();
 const gridCache = new WeakMap<GameMap, WalkGrid>();
+const obstacleCache = new WeakMap<GameMap, readonly CircleObstacle[]>();
+
+/** What never moves and blocks a body: blocking props, and training dummies (they stand back up where they fell). */
+export function navObstacles(map: GameMap): readonly CircleObstacle[] {
+  let list = obstacleCache.get(map);
+  if (!list) {
+    list = [...map.obstacles, ...map.data.dummies.map((d) => ({ x: d.x, y: d.y, r: SOLDIER_RADIUS }))];
+    obstacleCache.set(map, list);
+  }
+  return list;
+}
 
 /** Places bots patrol between: the map's waypoints, then its spawn points. */
 export function patrolPoints(map: GameMap): readonly Vec2[] {
@@ -63,12 +92,12 @@ export function patrolPoints(map: GameMap): readonly Vec2[] {
   return points;
 }
 
-/** The tiles a bot walks: floor not taken by a blocking prop. */
+/** The tiles a bot walks: floor not taken by a blocking prop or a dummy. */
 export function botGrid(map: GameMap): WalkGrid {
   let grid = gridCache.get(map);
   if (!grid) {
     const taken = new Uint8Array(map.w * map.h);
-    for (const o of map.obstacles) {
+    for (const o of navObstacles(map)) {
       const reach = o.r + SOLDIER_RADIUS;
       for (let ty = Math.floor(o.y - reach); ty <= Math.floor(o.y + reach); ty++) {
         for (let tx = Math.floor(o.x - reach); tx <= Math.floor(o.x + reach); tx++) {
@@ -88,6 +117,7 @@ export function setGoal(b: BotBrain, x: number, y: number): void {
   b.goalY = y;
   b.path = [];
   b.pathIndex = 0;
+  b.stuckCount = 0;
 }
 
 /** Forget the path (keep the goal): the next `navigate` plans again from where the bot is. */
@@ -100,6 +130,10 @@ export function replan(b: BotBrain): void {
 export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, gy: number): Steer {
   if (b.goalX < 0 || Math.hypot(gx - b.goalX, gy - b.goalY) > NAV.repath) setGoal(b, gx, gy);
   if (Math.hypot(b.goalX - s.x, b.goalY - s.y) <= NAV.arrive) return ARRIVED;
+  if (b.stuckCount >= NAV.giveUp) {
+    b.stuckCount = 0;
+    return FAILED;
+  }
   if (b.path.length === 0 && !plan(ctx.map, s, b)) return FAILED;
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
@@ -131,7 +165,7 @@ function plan(map: GameMap, s: Soldier, b: BotBrain): boolean {
   return true;
 }
 
-/** A body could walk straight from a to b: no solid within CLEARANCE of the line, no blocking prop. */
+/** A body could walk straight from a to b: no solid within CLEARANCE of the line, no blocking prop or dummy. */
 export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
   const len = Math.hypot(bx - ax, by - ay);
   if (len < 1e-6) return true;
@@ -140,7 +174,7 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
   for (const off of [-CLEARANCE, 0, CLEARANCE]) {
     if (traceTiles(map, ax - uy * off, ay + ux * off, ux, uy, len)) return false;
   }
-  for (const o of map.obstacles) {
+  for (const o of navObstacles(map)) {
     const along = Math.max(0, Math.min(len, (o.x - ax) * ux + (o.y - ay) * uy));
     if (Math.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
   }
@@ -148,12 +182,21 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
 }
 
 /**
- * The move a bot makes this tick given the one it wants: a sidestep while
- * one is running; otherwise, if it has tried to move without progress for
- * too long, start a sidestep (half back, half to a random side) and plan
- * again.
+ * The move a bot makes this tick given the one it wants: a sidestep (or
+ * backing off) while one is running; otherwise, if it has tried to move
+ * without progress for too long, get out of the way — back off from a body
+ * in front, straight back the way it was heading, or sidestep a wall (half
+ * back, half to a random side) — and plan again.
+ *
+ * Right of way: a bot pinned against a bot of higher id that pushes too
+ * keeps going (for up to NAV.patience), since the other gives way — unless
+ * that bot is backing off into it, giving way to someone else: then it
+ * gives way too, so a queue in a narrow passage unwinds. Being stuck counts
+ * toward giving the goal up, except when giving way to a bot that is on its
+ * way (it will clear the passage).
  */
 export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my: number): Vec2 {
+  const want = { x: mx, y: my };
   if (b.dodgeTimer > 0) {
     b.dodgeTimer = Math.max(0, b.dodgeTimer - TICK_DT);
     return { x: b.dodgeX, y: b.dodgeY };
@@ -162,19 +205,52 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
     b.anchorX = s.x;
     b.anchorY = s.y;
     b.stuckTimer = 0;
-    return { x: mx, y: my };
+    return want;
   }
   b.stuckTimer += TICK_DT;
-  if (b.stuckTimer < NAV.stuckTime) return { x: mx, y: my };
-  const side = nextRandom(ctx.state) < 0.5 ? 1 : -1;
-  const dx = -0.5 * mx - my * side;
-  const dy = -0.5 * my + mx * side;
+  if (b.stuckTimer < NAV.bodyStuckTime) return want;
+  const o = blockerAhead(ctx, s, mx, my);
+  const ob = o?.bot ?? null;
+  const pushing = ob !== null && (ob.stuckTimer > 0 || ob.dodgeTimer > 0);
+  // A bot backing off into this one (giving way to someone else) needs room: pass it on down the line.
+  const backingIn = ob !== null && ob.dodgeTimer > 0 && ob.dodgeX * -mx + ob.dodgeY * -my > 0;
+  if (o && pushing && !backingIn && o.id > s.id && b.stuckTimer < NAV.patience) return want;
+  if (!o && b.stuckTimer < NAV.stuckTime) return want;
+  b.stuckTimer = 0;
+  if (!pushing) b.stuckCount++;
+  let dx: number;
+  let dy: number;
+  if (o) {
+    // Straight back the way it was heading: along a corridor, out of a doorway.
+    dx = -mx;
+    dy = -my;
+    b.dodgeTimer = NAV.yieldTime;
+  } else {
+    const side = nextRandom(ctx.state) < 0.5 ? 1 : -1;
+    dx = -0.5 * mx - my * side;
+    dy = -0.5 * my + mx * side;
+    b.dodgeTimer = NAV.dodgeTime;
+  }
   const len = Math.hypot(dx, dy) || 1;
   b.dodgeX = dx / len;
   b.dodgeY = dy / len;
-  b.dodgeTimer = NAV.dodgeTime;
-  b.stuckTimer = 0;
   b.strafe = b.strafe === 1 ? -1 : 1;
   replan(b);
   return { x: b.dodgeX, y: b.dodgeY };
+}
+
+/** The nearest living soldier touching `s` and ahead of the way it wants to go. */
+function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Soldier | null {
+  let best: Soldier | null = null;
+  let bestD = Infinity;
+  for (const o of ctx.state.soldiers) {
+    if (o === s || !o.alive) continue;
+    const dx = o.x - s.x;
+    const dy = o.y - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d > s.radius + o.radius + NAV.touch || d >= bestD || dx * mx + dy * my <= 0) continue;
+    best = o;
+    bestD = d;
+  }
+  return best;
 }

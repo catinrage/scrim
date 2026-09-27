@@ -73,6 +73,9 @@ export interface BotBrain {
   dodgeTimer: number;
   dodgeX: number;
   dodgeY: number;
+  // appended (M5 review)
+  /** Times it got stuck on the way to the current goal; a few and it gives the goal up. */
+  stuckCount: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -99,6 +102,7 @@ export function createBotBrain(): BotBrain {
     dodgeTimer: 0,
     dodgeX: 0,
     dodgeY: 0,
+    stuckCount: 0,
   };
 }
 
