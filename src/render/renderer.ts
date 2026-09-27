@@ -15,7 +15,7 @@ import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS, SCENE_FS } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
-import { LIT_PARTICLE_FS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
+import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
 import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
 import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
@@ -128,7 +128,7 @@ export class Renderer implements ProgramRegistry {
     q.push({ label: "composite", vs: FULLSCREEN_VS, fs: COMPOSITE_FS, assign: (p) => (this.composite = p) });
     q.push({ label: "shock", vs: FULLSCREEN_VS, fs: SHOCK_FS, assign: (p) => (this.shock = p) });
     q.push({ label: "glowParticles", vs: PARTICLE_VS, fs: PARTICLE_FS, assign: (p) => (this.glowParticles = p) });
-    q.push({ label: "litParticles", vs: PARTICLE_VS, fs: LIT_PARTICLE_FS, assign: (p) => (this.litParticles = p) });
+    q.push({ label: "litParticles", vs: LIT_PARTICLE_VS, fs: LIT_PARTICLE_FS, assign: (p) => (this.litParticles = p) });
     for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
       q.push({ label: `entity:${id}`, vs: ENTITY_VS, fs, assign: (p) => this.entityPrograms.set(id as EntityShaderId, p) });
     }
