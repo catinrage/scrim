@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ECHO_RADIUS, MAX_TAPS, RoomCache, probeRoom } from "../src/audio/echoes";
+import { ECHO_RADIUS, MAX_TAP_GAIN, MAX_TAPS, RoomCache, echoEnergy, probeRoom } from "../src/audio/echoes";
 import { SPEED_OF_SOUND } from "../src/audio/spatial";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
@@ -23,6 +23,9 @@ const EAST_WALL = mapOf(
     return row.join("");
   }),
 );
+/** A 40 m courtyard, open to the sky, heard from its middle (the WAV tool's "yard"). */
+const YARD = mapOf("yard", Array.from({ length: 41 }, (_, y) => (y === 0 || y === 40 ? "H".repeat(41) : `H${y === 20 ? "A" : "."}${".".repeat(38)}H`)));
+
 /** The same ring at 3 m from the probe: tall walls, or waist-high crates. */
 function ringMap(char: string): GameMap {
   const rows = Array.from({ length: 11 }, (_, y) =>
@@ -74,6 +77,36 @@ describe("wall echoes (echoTaps, ported)", () => {
     const r = probeRoom(EAST_WALL, 14.5, 30.5);
     const loudest = [...r.taps].sort((a, b) => b.gain - a.gain)[0]!;
     expect(loudest.pan).toBeGreaterThan(0);
+  });
+
+  test("no echo comes back louder than the sound: the tunnel's slap is several taps, each below MAX_TAP_GAIN", () => {
+    const tunnel = probeRoom(TUNNEL, 5.5, 1.5);
+    expect(tunnel.taps.length).toBeGreaterThanOrEqual(3);
+    for (const t of tunnel.taps) expect(t.gain).toBeLessThanOrEqual(MAX_TAP_GAIN);
+    expect(tunnel.taps.filter((t) => t.delay < 0.06).length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("the courtyard answers late from both sides, softly, not as one mono copy", () => {
+    const yard = probeRoom(YARD, 20.5, 20.5);
+    expect(yard.taps.length).toBeGreaterThanOrEqual(2);
+    for (const t of yard.taps) expect(t.delay).toBeGreaterThan(0.1);
+    expect(yard.taps.some((t) => t.pan < -0.3)).toBe(true);
+    expect(yard.taps.some((t) => t.pan > 0.3)).toBe(true);
+    // Around -14 dB under the shot all told: clearly there, never a second shot.
+    expect(echoEnergy(yard)).toBeGreaterThan(0.1);
+    expect(echoEnergy(yard)).toBeLessThan(0.35);
+  });
+
+  test("echo energy: tunnel > small room > courtyard > open field", () => {
+    const tunnel = echoEnergy(probeRoom(TUNNEL, 5.5, 1.5));
+    const room = echoEnergy(probeRoom(ROOM, 3.5, 2.5));
+    const yard = echoEnergy(probeRoom(YARD, 20.5, 20.5));
+    const field = echoEnergy(probeRoom(FIELD, 30.5, 30.5));
+    expect(tunnel).toBeGreaterThan(room);
+    expect(room).toBeGreaterThan(yard);
+    expect(yard).toBeGreaterThan(field);
+    expect(field).toBe(0);
+    expect(tunnel).toBeLessThan(1.2);
   });
 
   test("waist-high crates reflect less than walls at the same distance", () => {

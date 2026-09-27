@@ -61,7 +61,8 @@ vec2 floorAtNdc(vec2 ndc) { return uCam.xy + vec2(ndc.x, -ndc.y) * uCam.zw; }
  *  - uTiles:     RGBA8 per tile — height (1/HEIGHT_UNITS m), variant, floor<<4 | wall material, flags
  *  - uWallDist:  RGBA8, WALLDIST_RES per tile — distance (0..WALLDIST_MAX tiles) to any solid,
  *                to solids >= wall height, to tall solids; signed distance to the covered edge
- *  - uOcclusion: R16F, OCC_ANGLES x OCC_ROWS — per-light reach per angle (M1; row 0 = eye LOS, M6)
+ *  - uOcclusion: RGBA16F, OCC_ANGLES x OCC_ROWS — row 0 the eye's line of sight, row 1 + i light i's shadow
+ *    reach per angle (texel layout: render/occlusion-layout.ts)
  *  - uDecals:    RGBA8, DECAL_RES per tile — premultiplied decal colour (M3)
  */
 export const WORLD = /* glsl */ `

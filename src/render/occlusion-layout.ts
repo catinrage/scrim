@@ -16,12 +16,15 @@
  *  - A: the tallest solid in that run (0 when there is none)
  *
  * The eye's row (PLAN §3: every solid blocks sight):
- *  - R: floor reach — metres to the first solid of any height, or into dense
- *       smoke (what Visibility.canSee tests)
+ *  - R: floor reach — metres to the first solid of any height, or
+ *       SMOKE_SEE_INTO past where the ray enters a dense smoke cloud it
+ *       crosses for more than that (the sim's rule, sim/los.ts: what
+ *       Visibility.canSee tests with lineOfSight)
  *  - G: low-top reach — when that solid is low (crates, sandbags, low walls),
  *       the far edge of its run: the eye looks down onto its whole top
  *  - B: = R; A: 0
  */
+import { SMOKE_SEE_DEPTH } from "../sim/los";
 import { MAX_LIGHTS } from "./frame-uniforms";
 
 /** Angles per row. */
@@ -32,8 +35,13 @@ export const OCC_ROWS = 1 + MAX_LIGHTS;
 export const OCC_FAR = 1000;
 /** How far the eye sees before giving up (m): past the corners of the widest view. */
 export const EYE_SIGHT_MAX = 48;
-/** The eye sees this far into a dense smoke cloud (m). */
-export const SMOKE_SEE_INTO = 0.4;
+/**
+ * The eye sees this far into a dense smoke cloud (m), and a cloud it crosses
+ * for less than this never hides anything: the sim's line of sight
+ * (SMOKE_SEE_DEPTH in sim/los.ts), so the fog of war, the bots and a future
+ * server agree on what smoke hides.
+ */
+export const SMOKE_SEE_INTO = SMOKE_SEE_DEPTH;
 /** Tile crossings a row walks at most (covers EYE_SIGHT_MAX diagonally). */
 export const SIGHT_STEPS = 100;
 /**

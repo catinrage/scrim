@@ -1,6 +1,6 @@
 /**
  * Which ambient beds play, and how loud (PLAN §3 "Idle world": wind; distant
- * birds by day and crickets by night; a lamp's hum near lanterns). Pure, so
+ * birds by day and crickets by night; a lamp's hum near lit lanterns). Pure, so
  * the time-of-day choice is tested (tests/audio-ambience.test.ts).
  */
 import { clamp01, smoothstep } from "../core/math";
@@ -37,12 +37,16 @@ export function lampHum(x: number, y: number, lamps: readonly { readonly x: numb
   return 1 - smoothstep(LAMP_NEAR, LAMP_FAR, best);
 }
 
-/** Fill `out`: wind always (less when sheltered), birds by day, crickets by night (they overlap at dusk). */
+/**
+ * Fill `out`: wind always (less when sheltered), birds by day, crickets by
+ * night (they overlap at dusk), and the nearest lamp's hum while lamps burn
+ * (dusk to dawn: an unlit lantern is silent).
+ */
 export function ambienceMix(hours: number, sheltered: boolean, hum: number, out: AmbienceMix = emptyMix()): AmbienceMix {
   const day = daylight(hours);
   out.wind = sheltered ? SHELTERED_WIND : 1;
   out.birds = day;
   out.crickets = clamp01(1 - day * 1.25);
-  out.hum = clamp01(hum);
+  out.hum = clamp01(hum) * (1 - day);
   return out;
 }

@@ -27,8 +27,9 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
 3. `FixedStep.advance(real dt × time scale)` → N ticks; each tick: `Interpolator.capture(state)`, build the local
-   command, `sim.step(commands)`;
-4. the `Visibility` eye follows the local soldier; every system's `update()`; particles advance;
+   command, `sim.step(commands)` (bots build their own commands inside the step);
+4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
+   every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
 6. `FrameBuilder.build()` resets the draw lists and transient post layers, calls every system's `draw()`, culls and
    budgets lights, copies the smoke clouds from the sim → `FrameView` → `Renderer.render()`; `ClientContext.stats`
@@ -44,31 +45,40 @@ composite.
 | Path | What |
 | --- | --- |
 | `index.ts` | Bun dev server (HTML import of `src/index.html`) |
-| `src/main.ts` | Boot: renderer, input, `Game`, `window.__echo`, `?manual` / `?live` |
-| `src/core/` | Ported from Sonic Sense: `events` (typed emitter), `rng`, `math`, `noise`, `input` (new bindings, wheel, right mouse, stick aim) |
-| `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random` |
+| `src/main.ts` | Boot: renderer, input, `Game` (options from the URL, `client/url-options.ts`), `window.__echo` |
+| `src/core/` | Ported from Sonic Sense: `events` (typed emitter), `rng`, `math`, `noise`, `input` (`KEY_BINDINGS`: PLAN §4 keys plus G = drop; mouse buttons, wheel, stick aim) |
+| `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random`. Track notes: [tracks/sim.md](tracks/sim.md) |
 | `src/sim/types.ts` | Tick rate (64 Hz), units, ids (`Team`, `Slot`, `WeaponId`, `GrenadeKind`), body constants |
 | `src/sim/command.ts` | `Command`, `BUTTON` bits, edge helpers, `sanitizeCommand` |
 | `src/sim/state.ts` | `SimState` (incl. `rules`), `Soldier` (incl. `bot: BotBrain`), `Grenade`, `SmokeCloud`, `DroppedWeapon`, `Dummy`, `SimRules` |
 | `src/sim/events.ts` | `SimEventMap` (every event in the plan, plus `leave` / `reset`) and the `SimEvent` union |
-| `src/sim/sim.ts` | `Sim`: `step(commands)`, `addSoldier`, `removeSoldier`, `reset`, `rules`, `stateHash`, `events`, `log` |
+| `src/sim/sim.ts` | `Sim` (implements `SimContext` = `state`, `map`, `emit`, `context.ts`): `step(commands)`, `addSoldier`, `removeSoldier`, `reset`, `rules`, `stateHash`, `events`, `log` |
 | `src/sim/smoke.ts` | `smokeExtent(cloud)`: radius and density by age — shared by LOS, the renderer's fog and the smoke visuals |
-| `src/sim/soldiers.ts` | Movement (accel 40 m/s², quick stop, walk = ½), spawning, what is in hand |
-| `src/sim/weapons-data.ts` | Weapon table from PLAN §4 (names, grips, rates, spread, recoil) |
+| `src/sim/soldiers.ts` | Movement (run speed by weapon, accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
+| `src/sim/weapons-data.ts` | Weapon table from PLAN §4 (names, grips, rates, spread, recoil, jitter, falloff, run and draw speeds) |
+| `src/sim/weapons.ts`, `switching.ts`, `reload.ts`, `loadout.ts` | `stepWeapons` once per tick per living soldier (timers, switching, E / G, reload, trigger, recovery); keys 1–4, wheel, Q, the grenade cycle; magazine and shell reloads with keyframes; `heldItem`, `resetLoadout` |
+| `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; DDA through tiles (corner rule), then circles; falloff, armour, death |
+| `src/sim/drops.ts`, `respawn.ts`, `dummies.ts` | Loose weapons (tumble, settle, E pickup with a clear line, G drop, racks that refill); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies |
+| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`, `throwLaunch`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
+| `src/sim/los.ts` | **The** line of sight: `lineOfSight` (every solid blocks; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it) for bots and the fog of war; `clearLine` (3D, over low solids) for blasts, flashes and sound |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts` | Bots think inside `step()` (patrol / engage / search), see by `lineOfSight`, hear sim events, A* with shortcuts, unstick and give way |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`) |
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
 | `src/sim/collision.ts`, `pathfinding.ts` | Copied from Sonic Sense (`moveCircle`, A*) |
 | `src/sim/random.ts`, `hash.ts` | RNG stored in the state; FNV hash of plain data |
-| `src/maps/` | Map definitions + registry (`test-yard` for M0; Dust Yard in M1) |
-| `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render |
+| `src/maps/` | Map definitions + registry: Dust Yard (`dust-yard.ts`, the default; `RANGE`, `SPOTS`) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
+| `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the roster (`addBots`, `DEFAULT_BOTS`: the player and Viper) |
+| `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE`, `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
 | `src/client/interpolate.ts` | `Interpolator`: previous-tick poses by entity id |
 | `src/client/controls.ts` | `CommandSampler`: input → `Command`, latching presses |
 | `src/client/camera.ts` | Sonic Sense camera: height 20.4, 15-tile view, look-ahead 30 % (≤ 5 tiles), shake, kick, scope push |
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
-| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them |
-| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y)` from the local eye — M6 fills it in |
+| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them. World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props`, `ambience`; soldier: `placeholder-soldier` (hides enemies out of sight); audio: `audio` |
+| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y)` = the sim's `lineOfSight` from the local eye, within `EYE_SIGHT_MAX` |
+| `src/client/sight.ts` | CPU reference of the occlusion rows (the GPU pass's exact walk): `marchReach`, `sightAlong`, `canSeePoint`, `eyeRow`, `sampleRow`, `occlusionRows` |
+| `src/client/world-props.ts` | Palm sizes and sway, lamp flicker, awnings, prop sun-shadow casters (`casterFor`, `cullCasters`) |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |
 | `src/client/post.ts`, `sky.ts`, `settings.ts`, `perf.ts`, `debug.ts` | Post defaults, time of day, sandbox settings, adaptive resolution, `window.__echo` |
@@ -78,19 +88,21 @@ composite.
 | `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale` |
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
 | `src/render/level-textures.ts` | Tile texture + wall-distance field |
-| `src/render/occlusion.ts`, `decals.ts` | Hooks: occlusion rows (M1/M6), world decal map (M3) |
-| `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting`, `materials`, `scene`, `post`, `particles`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` |
-| `src/ui/`, `src/audio/` | Not created yet: the ui and audio tracks add them |
+| `src/render/occlusion.ts`, `occlusion-layout.ts`, `decals.ts` | Occlusion rows (the pass, and the texel layout + sight constants shared by GLSL and the CPU reference); world decal map (M3 hook) |
+| `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings) |
+| `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md) |
+| `src/ui/` | Not created yet: the ui track adds it |
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots, production build |
-| `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, custom), one `<track>.ts` per track, `index.ts` merges |
-| `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports) |
+| `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, fight, custom), one `<track>.ts` per track, `index.ts` merges; `common.ts` helpers (`run`, `fail`, `holdUntil`, `reopen`) |
+| `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports); each track's `sim-*`, `world-*`, `audio-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options) |
 
 ## Contracts
 
 ### Sim (`src/sim/`)
 
-- **Input** is only `Command`s: `ReadonlyMap<soldierId, Command>` per `step()`. Missing soldiers idle; bots will get
-  their commands *inside* the sim (`sim/bots.ts`, M5) so a server runs them too. Commands are sanitised.
+- **Input** is only `Command`s: `ReadonlyMap<soldierId, Command>` per `step()`. Missing soldiers idle; bots build
+  their commands *inside* the sim (`botCommands` in `sim/bots.ts`, from the state the last tick left) so a server runs
+  them too; a command given for a bot drives it instead (tests, replays). Commands are sanitised.
   Buttons are held state and the sim edge-detects them against `Soldier.buttons` (`pressedNow`), **except**
   `IMPULSE_BUTTONS` (Next, Prev, Last): the client sets those on exactly one tick per press, and the sim acts on every
   tick they are set (`hasButton`), so two wheel notches on consecutive ticks are two switches.
@@ -109,9 +121,28 @@ composite.
   and `Math.random` out of `src/sim/`.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
   the smoke particles must all use it.
-- **Planned modules** (sim track): `hitscan.ts` (DDA vs tiles, then circles), `weapons.ts` (fire/reload/switch
-  state machine over `weapons-data.ts`), `damage.ts`, `grenades.ts` (2.5D physics, 4 sub-steps; exports a pure
-  `predictArc()` the client draws while a grenade is held), `los.ts` (line of sight, smoke), `bots.ts`, `dummies.ts`.
+- **Tick order** (`Sim.step`): bots without a command think → for each soldier in roster order: movement,
+  flashlight, `stepWeapons` (grenades in hand included), or `stepDead` → `stepDrops` → `stepDummies` →
+  `stepGrenades` (blindness fades, grenades fly and go off, clouds age). `Sim.emit` also feeds every event to bot
+  hearing (`hearEvent`). A soldier killed this tick starts its respawn clock next tick (every respawn takes exactly
+  the delay).
+- **Rules** (`SimRules`, pushed from `SandboxSettings` by `Game.applySettings`): god mode (humans only), infinite ammo
+  (the default; grenades too), armour, `botsAi` (off: bots stand still), `botsFire` (off: they aim, never fire),
+  `respawnDelay` 3 s, `botRespawnDelay` 4 s, `friendlyFire` (off).
+- **Line of sight** is one rule, `lineOfSight()` in `sim/los.ts`: every solid blocks (as for bullets, PLAN §3
+  "Scale"), and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than `SMOKE_SEE_DEPTH` (0.75 m) into
+  it along the line (per cloud; a grazing chord hides nothing). Bots see by it, `Visibility.canSee()` asks it (within
+  `EYE_SIGHT_MAX`, 48 m), and the GPU's eye row walks the same rule per angle (`SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`);
+  `tests/integration-dust-yard.test.ts` holds them together. Blasts, flashes and sound use `clearLine()` (3D, over
+  low solids).
+- **Grenade collisions** (`grenade-posts.ts`): props that block movement are upright cylinders (`GameMap.posts`:
+  radius `PROP_INFO.block × scale`, top `PROP_INFO.top × scale`, taller than any throw without one); bodies (soldiers,
+  standing dummies) are passed in each tick. `predictArc(map, launch, seconds)` runs the same exact physics (props
+  in, soldiers out), so the arc the client draws is the flight.
+- **Appended state** (M2–M5): `Soldier.sinceShot`, `spawnPrimary`; `SimState.racks`; `SimRules.friendlyFire`,
+  `botRespawnDelay`; `BotBrain` goal / stuck / dodge fields and `stuckCount`. Events appended: `shot.tracer?`,
+  `shot.spread?`, `hit.distance?`, `pickup.fromRack?`; the M0 grenade events are now emitted. Details, numbers and
+  tuning knobs: [tracks/sim.md](tracks/sim.md).
 
 ### Maps
 
@@ -128,7 +159,15 @@ ASCII rows plus a legend. Built-in characters (`BUILTIN_LEGEND` in `map-parser.t
 
 A legend entry is `{ tile?: TileSpec, marker?: Marker }` and may not shadow a built-in. Tile heights are stored in the
 tile texture as bytes of 1/80 m, so the standard heights are exact and doors can sit anywhere in between. A rack
-marker may name its gun (`{ kind: "prop", prop: "rack", weapon: "longshot" }` → `PropPlacement.weapon`).
+marker may name its gun (`{ kind: "prop", prop: "rack", weapon: "longshot" }` → `PropPlacement.weapon`); a marker's
+`label` reaches `PropPlacement.label` (the range signs' distances, prop kind `sign`). Dust Yard puts its spawns on
+paving with its own legend (`@` team 0, `$` team 1), since the built-in `A` / `B` stand on sand.
+
+**Props** (`PROP_INFO` in `map-types.ts`): `block` (the circle bodies walk round), `onRoof`, `light` (colour, reach,
+height: lanterns hang at 1.8 m under the 2.2 m roof), and `top` — the height of the body grenades fly over and land
+on, which is also what its shader draws (`#define`s in `entity-props-yard.ts`; for the barrel and the well, how tall
+its sun shadow is too): barrel 0.92, well 0.85, rack 0.84, sign 1.13 m; palms and the floodlight pole have none
+(taller than any throw).
 
 **Covered tiles** have an invisible roof at `COVERED_ROOF_HEIGHT` (2.2 m): below it nothing gets sun and sky light is
 reduced (`roofAt()` in `lighting.ts`, used by floors, wall faces, entities and lit particles). Solids never count as
@@ -137,7 +176,8 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 ### Renderer (`FrameView`, `src/render/frame.ts`)
 
 - `camera`, `time`, `dt`; `sky` (sun direction/colour/softness, sky and ground ambient, covered ambient, AO strength,
-  time of day, wind, heat); `fog` (eye, enabled, outside dim/desaturate/cool, 150° focus cone);
+  time of day, wind, heat, and `casters?`: ≤ `MAX_CASTERS` (16) prop sun-shadow casters, `CasterView`); `fog` (eye,
+  enabled, outside dim/desaturate/cool, 150° focus cone);
   `lights` (≤ 16: position + height, colour, radius, cone, `shadowRow`); `shocks` (≤ 8: ring or heat haze);
   `smokes` (≤ 8, nearest the camera, from the sim via `smokeExtent`: for the eye's occlusion row and fog of war);
   `entities`; `glow` and `lit` particle batches; `decals` (new stamps) and `clearDecals` (one frame after a restart);
@@ -145,7 +185,21 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 - **Uniform block** (`frame-uniforms.ts`): one layout table (name, array size by its `#define`, comment) generates both
   the GLSL `Frame` block and `packFrame`'s offsets. Append fields at the end only (a test pins the M0 offsets). Counts:
   lights `uCam3.z`, shocks `uCam3.w`, smokes `uFog2.z` (`LIGHT_COUNT`, `SHOCK_COUNT`, `SMOKE_COUNT` in GLSL). Post
-  parameters go to the composite as plain uniforms.
+  parameters go to the composite as plain uniforms. Appended in M1: `uWorld` (x: caster count), `uCasterA[16]` (base
+  xy, top, body radius), `uCasterB[16]` (kind 0 cylinder / 1 palm, seed, crown radius, sway).
+- **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
+  every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Row 0 is the eye: R floor reach (first
+  solid of any height, or `SMOKE_SEE_INTO` into dense smoke — the sim's rule), G low-top reach (the far edge of a low
+  solid that blocks the floor, whose top the eye still sees), B = R. Row 1 + i is light i (lights with
+  `shadows: true`, numbered by the FrameBuilder): R hard reach (first solid at least as tall as the light), G / B the
+  first lower-solid run, A its height. `client/sight.ts` is the CPU reference; the world `occlusion` scenario
+  compares the two texel by texel.
+- **LIGHTING** (`glsl/lighting*.ts`, one module for floors, walls, entities and lit particles): `occRow(row, dir)`,
+  `occReach`, `lightShadow(i, pos)` (reads the two nearest texels and blends their shadows), `pointLights`,
+  `sunShadow(pos, n)` = roof × `sunMarch` (exact walk of the height field, soft penumbra) × `casterShadow`
+  (`gSkipCaster`: a prop's own base), `roofAt`, `coveredAt`, `coverDepth`, `wallAO`, `ambientLight`, `shade`, and
+  the fog of war: `visibility(p)`, `visibilityOf(p, top)`, `seenAt(p)`, `applyFog(col, p)` (entities, particles),
+  `applyFogSurface(col, pos, n)` (the scene).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`): a new
   look is a new `entity-*.ts` exporting a fragment shader built on `ENTITY_PRELUDE` (`over()`, `finish()` lit by
   `LIGHTING`) plus one line in the track's own list. Ids must be unique (tested). Parameters: `uEnt`, `uHalf`,
@@ -165,13 +219,13 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 
 | Hook | Where | Milestone / track |
 | --- | --- | --- |
-| Occlusion rows (light shadows, eye LOS) | `render/occlusion.ts` `OcclusionMap.update(view, level)`; read via `occReach()` / `lightShadow()` in `lighting.ts` | M1 / M6, world+light |
-| Sun shadow ray march | `sunShadow()` in `glsl/lighting.ts` (uses `heightAt()` from `WORLD`, penumbra from `uWallDist`) | M1, world+light |
-| Fog of war | `visibility()` / `applyFog()` in `glsl/lighting.ts`; `DrawLists.fog` | M6, world+light |
-| Materials | `glsl/materials.ts` (`floorMat`, `wallFaceMat`, `wallTopMat`) | M1, world+light |
+| Occlusion rows (light shadows, eye LOS) | `render/occlusion.ts` `OcclusionMap.update(view, level)`; read via `occRow()` / `lightShadow()` in `lighting.ts` | done (M1), world+light |
+| Sun shadow ray march | `sunShadow()` in `glsl/lighting.ts` / `lighting-sun.ts` (height field, penumbra from `uWallDist`, prop casters) | done (M1), world+light |
+| Fog of war | `visibility()` / `applyFog()` / `applyFogSurface()` in `glsl/lighting-fog.ts`; `DrawLists.fog` (`systems/fog.ts`) | done (M1); M6 adds sound pings |
+| Materials | `glsl/materials.ts` (`floorMat(p, tile, ti)`, `solidMat(isTop, pos, n, tile, ti)`) | done (M1), world+light |
 | Decal map | `render/decals.ts` `DecalMap.stamp(stamps, level)`; read by `applyDecals()` in `materials.ts` | M3, effects |
 | Extra GPU programs | `ProgramRegistry.request()` from a hook's constructor (shares the parallel build queue) | any render hook |
-| Fog of war for systems | `client/visibility.ts` `Visibility.canSee()` (M0: always true) | M6, world+light |
+| Fog of war for systems | `client/visibility.ts` `Visibility.canSee()` — the sim's `lineOfSight`; hide enemies (bodies, their grenades and effects) where it is false | done; every track that draws enemies |
 | Client behaviour | a `ClientSystem` + one line in the track's `client/systems/registry-<track>.ts` | every client track |
 | Entity looks | an `entity-*.ts` + one line in the track's `render/glsl/entities-<track>.ts` | world+light, soldier, effects |
 | Shot scenarios | the track's `tools/scenarios/<track>.ts` | every track |
@@ -192,7 +246,8 @@ interface ClientSystem {
 
 `ClientContext` gives read access to the sim, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
 the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemies, their grenades and their
-effects where `canSee` is false; never hide explosion light or sound), `stats` (frame time, render scale, draw
+effects where `canSee` is false — the placeholder soldiers already hide enemy bodies; never hide explosion light or
+sound; `canSee` asks about a floor point, so a grenade resting on a crate top counts as hidden), `stats` (frame time, render scale, draw
 counts), and `setPaused` / `setControlsEnabled` / `applySettings` / `restart`. `FrameInfo` carries `dt`, `realDt`,
 interpolated `time`, `alpha`, the `Interpolator` and the local aim point. Draw order: world, soldier, effects, audio,
 ui (sky first), then list order within a track. Systems listen for `reset` and `leave` to drop per-soldier state.
@@ -200,16 +255,41 @@ ui (sky first), then list order within a track. Systems listen for `reset` and `
 `SandboxSettings` (`client/settings.ts`) already holds every panel and settings-menu field the plan names: time of
 day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, slow motion, screen shake, the debug
 views, camera `viewHeight` / `cameraHeight` (pushed into the camera by `applySettings`), volumes (master, sfx,
-ambience), damage numbers and the crosshair hit flash.
+ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3).
+
+### Input (`core/input.ts` → `client/controls.ts` → `Command`)
+
+`KEY_BINDINGS` (keyboard) plus the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
+actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
+arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, 1–4 slots (4 again cycles the grenade kind),
+wheel / Q next, previous, last, Space respawn; Tab, F1 / `` ` `` and Esc are the ui track's (scoreboard, panel,
+pause). Holding fire or alt with a grenade up pulls the pin (full throw / lob) and releasing throws.
+`tests/integration-controls.test.ts` drives every binding through the sampler into the sim, and the `live` scenario
+does it with real key, mouse and wheel events.
 
 ### Debug API (`window.__echo`, `client/debug.ts`)
 
 `ready`, `debugStep(seconds, fps?, command?)`, `hold(command | null)`, `teleport(x, y, id?)`, `setAim(x, y)` /
 `setAim(null)`, `camera({ x, y, viewHeight, height } | null)` (pins fields in `Camera.view()`; null shows the
 following camera again), `restart()`, `timeOfDay(hours | "noon" | "golden" | "night")`, `slowMotion(1 | 0.5 | 0.25)`,
-`dump()`, `soldier(id?)`, `BUTTON` (bits for commands), `ext.<track>` (per-track helpers), and `game` for anything
-else. `?manual` never starts the real-time loop (time moves only through `debugStep`); `?live` runs it. Shader or GL
-errors show in `#fatal`. Scenarios can fail a run with `fail()` from `tools/scenarios/common.ts`.
+`dump()`, `soldier(id?)`, `BUTTON` (bits for commands), `ext.<track>` (per-track helpers: `__echo.ext.world`
+`stats()` / `props()` / `cpuRows(lights)`, `__echo.ext.audio`), and `game` for anything else. Shader or GL errors show
+in `#fatal`. Scenarios can fail a run with `fail()` from `tools/scenarios/common.ts`.
+
+**Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
+
+| Option | Effect |
+| --- | --- |
+| `?manual` | Never starts the real-time loop: time moves only through `debugStep`. **Bots stand still** (their AI is off) so a scenario gets a still, controllable world; a scenario that wants them fighting passes `?ai=1` or sets `settings.botsAi = true` and calls `applySettings()` |
+| `?live` (or none) | The real-time loop; bots think |
+| `?ai=0` / `?ai=1` | Bots' AI off / on, whatever the mode |
+| `?bots=FvE` | F bot teammates and E enemy bots (≤ 8 a side); default `0v1`: the player and Viper (the first enemy, always right after the player in the roster) |
+| `?map=<id>` | A map from the registry: `dust-yard` (default) or `test-yard` |
+
+A scenario that needs other options than the harness gave calls `reopen(page, "map=test-yard")` (common.ts): the
+page reloads with them and the shaders build again. The sim track's `gunplay`, `grenades` and `skirmish` and the
+audio track's `audio` do this (they were written for the test yard); the lead's `fight` shows gunplay, grenades and a
+3 v 3 on Dust Yard.
 
 ## File ownership (parallel tracks)
 
@@ -229,8 +309,8 @@ editing shared paragraphs here; the lead folds them in.
 | `src/sim/map-types.ts` | world+light | **append-only registry** (materials, flags, props, markers) |
 | `src/sim/map-parser.ts`, `src/maps/**` | world+light | `maps/index.ts` is an append-only registry |
 | `src/sim/weapons-data.ts` | sim | read only (HUD names, rig grips, audio character) |
-| `src/render/glsl/lighting.ts`, `materials.ts`, `scene.ts` | **world+light** | read only |
-| `src/render/level-textures.ts`, `occlusion.ts`, `client/sky.ts`, `client/visibility.ts`, `client/systems/sky.ts`, `map-lights.ts`, `client/systems/registry-world.ts`, `render/glsl/entities-world.ts`, `render/glsl/entity-props*.ts` (new), `tools/scenarios/world.ts` | world+light | read only |
+| `src/render/glsl/lighting*.ts`, `materials*.ts`, `scene.ts`, `occlusion.ts`, `palm.ts` | **world+light** | read only |
+| `src/render/level-textures.ts`, `occlusion.ts`, `occlusion-layout.ts`, `client/sky.ts`, `client/sight.ts`, `client/visibility.ts` (its `canSee` rule is the sim's), `client/world-props.ts`, `client/systems/sky.ts`, `fog.ts`, `map-lights.ts`, `props.ts`, `ambience.ts`, `world-debug.ts`, `client/systems/registry-world.ts`, `render/glsl/entities-world.ts`, `render/glsl/entity-props*.ts`, `tools/scenarios/world.ts`, `tests/world-*.test.ts` | world+light | read only |
 | `src/render/renderer.ts`, `frame.ts`, `frame-uniforms.ts`, `glsl/common.ts`, `gl.ts` | lead | `frame.ts` / `frame-uniforms.ts` append-only (end of layout) |
 | `src/render/glsl/entities.ts` | lead | frozen: merges the per-track lists |
 | `src/render/glsl/entity-common.ts` | soldier | shared: additive helpers only |
@@ -238,7 +318,7 @@ editing shared paragraphs here; the lead folds them in.
 | `src/render/decals.ts`, `render/glsl/particles.ts`, `render/glsl/post.ts`, `client/particles.ts`, `client/post.ts`, `client/systems/effects*.ts` (new), `client/systems/registry-effects.ts`, `render/glsl/entities-effects.ts`, `entity-grenade*.ts` (new), `tools/scenarios/effects.ts` | **effects** | `post.ts` defaults shared: append-only |
 | `src/audio/**`, `client/systems/audio*.ts` (new), `client/systems/registry-audio.ts`, `tools/scenarios/audio.ts` | **audio** | read only |
 | `src/ui/**`, `src/index.html` (`#ui`), `src/styles.css`, `client/settings.ts`, `client/systems/hud*.ts` (new), `client/systems/registry-ui.ts`, `tools/scenarios/ui.ts`, `src/core/input.ts` bindings | **ui** | `settings.ts` append-only fields |
-| `src/client/game.ts`, `loop.ts`, `interpolate.ts`, `controls.ts`, `frame-builder.ts`, `system.ts`, `camera.ts`, `perf.ts`, `debug.ts`, `debug-ext.ts`, `src/main.ts` | lead | request changes; camera API (`shake`, `kick`, `scopePush`) is public |
+| `src/client/game.ts`, `loop.ts`, `interpolate.ts`, `controls.ts`, `url-options.ts`, `frame-builder.ts`, `system.ts`, `camera.ts`, `perf.ts`, `debug.ts`, `debug-ext.ts`, `src/main.ts`, `tests/integration-*.test.ts` | lead | request changes; camera API (`shake`, `kick`, `scopePush`) is public |
 | `src/client/systems/index.ts` | lead | frozen: concatenates the per-track lists |
 | `src/core/events.ts`, `rng.ts`, `math.ts`, `noise.ts` | lead | frozen (copied from Sonic Sense) |
 | `tools/shot.ts`, `tools/scenarios/common.ts`, `core.ts`, `index.ts` | lead | frozen; tracks use their own scenario file |
@@ -257,3 +337,28 @@ particle kinds in `client/particles.ts`, `client/settings.ts`. **Per-track lists
 Bun for everything; strict TypeScript (`noUncheckedIndexedAccess`); modules of 200–400 lines (800 max); no
 `console.log` in game code (tools may log); `bun test`, `bunx tsc --noEmit` and `bun run build` green at the end of
 every milestone, with shot-harness screenshots (`bun tools/shot.ts <scenario> <outDir>`; one browser at a time).
+
+## Integration status (lead)
+
+After M1 (world+light) and the M2–M5 sim merged, the lead wired them together. What changed against the track notes
+([world-light.md](tracks/world-light.md), [sim.md](tracks/sim.md)), which stay as each track's record:
+
+- **G drops** (`BUTTON.Drop`): bound in `core/input.ts` (and d-pad down on a gamepad) and `client/controls.ts`.
+- **One line of sight.** `Visibility.canSee()` asks the sim's `lineOfSight` (it no longer walks `client/sight.ts`),
+  from the interpolated eye the fog system gives the GPU. The eye row's smoke rule is now the sim's: 0.75 m into a
+  dense cloud (was 0.4 m) and a grazing chord hides nothing (it used to cut at any cloud the ray met).
+- **Prop heights** moved to `PROP_INFO.top` (world-owned registry, appended): `PROP_TOP` in `grenade-posts.ts` is
+  derived from it, the yard-prop shader and the barrel / well casters read it. The rack's top dropped from the sim's
+  guess of 1.6 m to the 0.84 m trestle the shader draws; barrel 1.0 → 0.92 m, well 0.9 → 0.85 m; signs got one.
+- **Enemies out of sight are not drawn** (placeholder soldiers; the soldier track keeps the check).
+- **Bots in `?manual`** stand still unless `?ai=1`; the sim and audio scenarios reopen on the test yard (one line at
+  the top of each); the core scenarios moved
+  to Dust Yard (`live` drives every binding with real events; `fight` is a 3 v 3 with grenades that also compares
+  the GPU fog row with the sim's line of sight, smoke included).
+- **Dust Yard soak**: bots never stick there (5 min 3 v 3, 3 min of eight patrolling, every area visited); random
+  grenade throws all rest, never inside a wall or a prop.
+
+Open: the sim and audio scenarios still run on the test yard (moving them to Dust Yard's range and grenade yard is
+theirs to do); on Dust Yard's long sightlines Scattergun bots rarely get close enough to score (bot tuning, `BOT` /
+`SENSES`); `canSee` asks about floor points, so an enemy grenade resting on a crate top counts as hidden; the GPU row
+reads at most `MAX_SMOKES` (8) clouds nearest the camera while the sim keeps up to 16.

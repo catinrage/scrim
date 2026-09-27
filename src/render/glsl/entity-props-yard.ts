@@ -8,9 +8,18 @@
  * uP[1]: seed, scale, argument (rack: 0 carbine, 1 longshot, 2 scattergun;
  * sign: the number), 0. The quad lies on the floor.
  */
+import { PROP_INFO } from "../../sim/map-types";
 import { PROP_PRELUDE } from "./entity-props";
 
+/** GLSL float literal. */
+const f = (v: number | undefined): string => (v ?? 0).toFixed(3);
+
 export const PROP_FS = /* glsl */ `${PROP_PRELUDE}
+// Tops of the bodies grenades land on (PROP_INFO.top): what is drawn is what the sim collides with.
+#define BARREL_TOP ${f(PROP_INFO.barrel.top)}
+#define WELL_TOP ${f(PROP_INFO.well.top)}
+#define RACK_TOP ${f(PROP_INFO.rack.top)}
+#define SIGN_TOP ${f(PROP_INFO.sign.top)}
 vec3 drumPaint(float seed) {
   int k = int(seed * 4.0);
   return k == 0 ? vec3(0.56, 0.19, 0.1) : (k == 1 ? vec3(0.36, 0.4, 0.21) : (k == 2 ? vec3(0.22, 0.36, 0.5) : vec3(0.7, 0.5, 0.16)));
@@ -18,7 +27,7 @@ vec3 drumPaint(float seed) {
 
 vec4 barrel(vec2 c, float seed, float s, out float zOut) {
   float r = 0.3 * s;
-  float h = 0.92 * s;
+  float h = BARREL_TOP * s;
   vec3 n;
   float z = hitCylinder(c, r, 0.0, h, n);
   zOut = max(z, 0.0);
@@ -53,7 +62,7 @@ vec4 barrel(vec2 c, float seed, float s, out float zOut) {
 vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
   float ro = 0.78 * s;
   float ri = 0.56 * s;
-  float h = 0.85 * s;
+  float h = WELL_TOP * s;
   vec2 side = vec2(-sin(rot), cos(rot));
   vec3 n;
   vec3 l;
@@ -168,7 +177,7 @@ vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
   float along = rot + PI * 0.5;
   // Sun-bleached planks, so the dark gun on them reads from the camera's height.
   vec3 wood = vec3(0.6, 0.46, 0.3);
-  float zt = hitBox(c, along, vec2(0.58, 0.2), 0.78, 0.84, n, l);
+  float zt = hitBox(c, along, vec2(0.58, 0.2), RACK_TOP - 0.06, RACK_TOP, n, l);
   if (zt > 0.0) {
     vec3 p = rayPoint(zt);
     vec3 alb = wood * (0.8 + 0.25 * sin(l.x * 40.0 + vnoise(l.xy * vec2(2.0, 20.0)) * 6.0) * 0.3 + 0.1 * hash1(ivec2(floor(l.y / 0.1), 3)));
@@ -191,7 +200,7 @@ vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
   for (int k = 0; k < 2 + LOOP_ZERO; k++) {
     if (col.a > 0.99) break;
     vec2 lc = c + rotV(vec2((k == 0 ? -0.46 : 0.46), 0.0), along);
-    float zl = hitBox(lc, along, vec2(0.035, 0.17), 0.0, 0.78, n, l);
+    float zl = hitBox(lc, along, vec2(0.035, 0.17), 0.0, RACK_TOP - 0.06, n, l);
     if (zl > 0.0) { col = under(col, litLayer(wood * 0.85, n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zl))); zOut = max(zOut, zl); }
   }
   return under(col, contactShadow(c, 0.45, 0.3));
@@ -216,7 +225,7 @@ vec4 rangeSign(vec2 c, float num, out float zOut) {
   vec3 l;
   zOut = 0.0;
   vec4 col = vec4(0.0);
-  float zt = hitBox(c, 0.0, vec2(0.3, 0.19), 1.08, 1.13, n, l);
+  float zt = hitBox(c, 0.0, vec2(0.3, 0.19), SIGN_TOP - 0.05, SIGN_TOP, n, l);
   if (zt > 0.0) {
     vec3 p = rayPoint(zt);
     vec3 alb = vec3(0.86, 0.82, 0.72) * (0.85 + 0.2 * vnoise(l.xy * 20.0));
@@ -241,7 +250,7 @@ vec4 rangeSign(vec2 c, float num, out float zOut) {
     zOut = zt;
   }
   if (col.a < 0.99) {
-    float zp = hitCylinder(c, 0.035, 0.0, 1.08, n);
+    float zp = hitCylinder(c, 0.035, 0.0, SIGN_TOP - 0.05, n);
     if (zp > 0.0) { col = under(col, litLayer(vec3(0.34, 0.24, 0.14), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zp))); zOut = max(zOut, zp); }
   }
   return under(col, contactShadow(c, 0.08, 0.3));

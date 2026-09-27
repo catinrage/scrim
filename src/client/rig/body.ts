@@ -1,0 +1,139 @@
+/**
+ * The soldier's proportions (metres) and the pose the rig hands the renderer.
+ * One soldier stands about 1.78 m tall inside the sim's 0.3 m collision circle;
+ * the shader (render/glsl/entity-soldier*.ts) draws the parts between these
+ * joints.
+ */
+import type { WeaponId } from "../../sim/types";
+import { v3, type V3 } from "./vec";
+
+export const BODY = {
+  /** Pelvis centre standing still, and how low it sinks at a full run. */
+  pelvisHeight: 0.985,
+  runCrouch: 0.06,
+  /** Hip joints either side of the pelvis centre. */
+  hipHalfWidth: 0.095,
+  thigh: 0.46,
+  shin: 0.46,
+  /** Ankle above the floor with the boot flat. */
+  ankleHeight: 0.085,
+  /** Chest centre above the pelvis, shoulder height and half-width. */
+  chestRise: 0.29,
+  shoulderHeight: 1.46,
+  shoulderHalfWidth: 0.19,
+  upperArm: 0.3,
+  forearm: 0.3,
+  /** Head centre above the floor. */
+  headHeight: 1.67,
+  /** Feet at rest, in the hip frame (forward, right): square, and a rifleman's bladed stance. */
+  feetSquare: [
+    [0.01, -0.12],
+    [-0.01, 0.12],
+  ],
+  feetBladed: [
+    [0.09, -0.13],
+    [-0.08, 0.11],
+  ],
+} as const;
+
+/** The held weapon as the renderer draws it. */
+export interface WeaponPose {
+  id: WeaponId | null;
+  /** The firing hand's grip point (weapon origin) and the barrel's direction. */
+  origin: V3;
+  yaw: number;
+  /** Muzzle up (+) or down (−), radians. */
+  pitch: number;
+  /** Pump, bolt or slide travel 0 (home) .. 1 (fully back). */
+  action: number;
+  /** MAG_STATE: where the magazine (or a shell) is. */
+  mag: number;
+}
+
+/** Where the magazine is during a reload (shader reads the code). */
+export const MAG_STATE = {
+  /** In the weapon. */
+  In: 0,
+  /** Out of the weapon, in the off hand (a fresh one, or the old one on its way down). */
+  InHand: 1,
+  /** Out, hand empty (the old one is falling). */
+  Out: 2,
+  /** A shotgun shell in the off hand. */
+  Shell: 3,
+  /** A grenade's pin in the off hand. */
+  Pin: 4,
+} as const;
+
+/** Every joint the renderer needs, in world coordinates (z up). */
+export interface RigPose {
+  /** Where the soldier stands (interpolated sim position) and where it aims (rad). */
+  x: number;
+  y: number;
+  aim: number;
+  pelvis: V3;
+  hipYaw: number;
+  chest: V3;
+  /** Unit vector out of the chest (the belly side): horizontal standing, up or down lying. */
+  chestForward: V3;
+  shoulderRoll: number;
+  head: V3;
+  headYaw: number;
+  /** Head-bob scale pulse (0 at rest, ±0.02 at a run). */
+  bob: number;
+  hipL: V3;
+  hipR: V3;
+  kneeL: V3;
+  kneeR: V3;
+  ankleL: V3;
+  ankleR: V3;
+  footYawL: number;
+  footYawR: number;
+  shoulderL: V3;
+  shoulderR: V3;
+  elbowL: V3;
+  elbowR: V3;
+  handL: V3;
+  handR: V3;
+  weapon: WeaponPose;
+  /** 0 standing .. 1 lying (death). */
+  fallen: number;
+}
+
+/** A soldier standing at (x, y) facing `yaw`, arms at rest: the pose before any update. */
+export function restPose(x: number, y: number, yaw: number): RigPose {
+  const at = (f: number, r: number, z: number): V3 => {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    return v3(x + c * f - s * r, y + s * f + c * r, z);
+  };
+  const w = BODY.shoulderHalfWidth;
+  return {
+    x,
+    y,
+    aim: yaw,
+    pelvis: at(0, 0, BODY.pelvisHeight),
+    hipYaw: yaw,
+    chest: at(0, 0, BODY.pelvisHeight + BODY.chestRise),
+    chestForward: v3(Math.cos(yaw), Math.sin(yaw), 0),
+    shoulderRoll: 0,
+    head: at(0.01, 0, BODY.headHeight),
+    headYaw: yaw,
+    bob: 0,
+    hipL: at(0, -BODY.hipHalfWidth, BODY.pelvisHeight),
+    hipR: at(0, BODY.hipHalfWidth, BODY.pelvisHeight),
+    kneeL: at(0.03, -0.11, 0.5),
+    kneeR: at(0.03, 0.11, 0.5),
+    ankleL: at(0, -0.12, BODY.ankleHeight),
+    ankleR: at(0, 0.12, BODY.ankleHeight),
+    footYawL: yaw,
+    footYawR: yaw,
+    shoulderL: at(0, -w, BODY.shoulderHeight),
+    shoulderR: at(0, w, BODY.shoulderHeight),
+    elbowL: at(0.02, -w - 0.03, 1.14),
+    elbowR: at(0.02, w + 0.03, 1.14),
+    handL: at(0.05, -w - 0.02, 0.86),
+    handR: at(0.05, w + 0.02, 0.86),
+    weapon: { id: null, origin: at(0.05, w, 0.86), yaw, pitch: 0, action: 0, mag: MAG_STATE.In },
+    fallen: 0,
+  };
+}
