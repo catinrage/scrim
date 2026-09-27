@@ -12,7 +12,9 @@
  *      cylinder along its direction, glints) · 5 slab (a flat chip) · 6 wall
  *      mark (a bullet hole standing on a wall face; its direction is the face
  *      normal) · 7 smoke (billowing, lit per vertex, never fogged) · 8 brick (a
- *      rounded box: a dropped magazine, a block of debris)
+ *      rounded box: a dropped magazine, a block of debris) · 9 flare (the muzzle
+ *      flash's star, emissive, covering what is under it so it holds its colour
+ *      against sunlit sand)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -72,6 +74,36 @@ vec3 placeCorner(bool lit) {
 }
 `;
 
+/** The muzzle flash's shape (both batches): a hot core and flame tongues fanning forward. */
+const STAR = /* glsl */ `
+/** A spike from the centre along u, len long, tapering from width w. */
+float spike(vec2 q, vec2 u, float len, float w) {
+  float a = dot(q, u);
+  if (a <= 0.0) return 0.0;
+  float p = abs(q.x * u.y - q.y * u.x);
+  float t = a / len;
+  float width = w * max(1.0 - t * 0.75, 0.0) + 0.02;
+  return exp(-(p * p) / (width * width)) * (1.0 - smoothstep(0.7, 1.0, t));
+}
+
+/** q in units of the size, x forward; L = its length (the stretch). */
+float starShape(vec2 q, float L, float seed) {
+  float d2 = dot(q, q);
+  float j = seed * 6.2832;
+  float a = exp(-d2 * 14.0) * 1.5 + exp(-d2 * 2.0) * 0.12;
+  a += spike(q, vec2(cos(0.05 * sin(j)), sin(0.05 * sin(j))), L, 0.34) * 1.05;
+  float f1 = 0.5 + 0.1 * sin(j * 2.0);
+  float f2 = 1.15 + 0.15 * cos(j * 3.0);
+  a += spike(q, vec2(cos(f1), sin(f1)), L * (0.68 + 0.12 * fract(seed * 7.0)), 0.26) * 0.95;
+  a += spike(q, vec2(cos(f1), -sin(f1)), L * (0.68 + 0.12 * fract(seed * 13.0)), 0.26) * 0.95;
+  a += spike(q, vec2(cos(f2), sin(f2)), L * 0.42, 0.18) * 0.8;
+  a += spike(q, vec2(cos(f2), -sin(f2)), L * 0.42, 0.18) * 0.8;
+  a += spike(q, vec2(cos(2.5), sin(2.5)), L * 0.22, 0.12) * 0.45;
+  a += spike(q, vec2(cos(2.5), -sin(2.5)), L * 0.22, 0.12) * 0.45;
+  return a;
+}
+`;
+
 export const PARTICLE_VS = /* glsl */ `${HEADER}
 ${ATTRIBUTES}
 ${PLACE}
@@ -113,6 +145,7 @@ void main() {
 
 export const PARTICLE_FS = /* glsl */ `${HEADER}
 ${NOISE}
+${STAR}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
@@ -123,16 +156,6 @@ flat in float vSeed;
 flat in float vStretch;
 flat in vec2 vDir;
 out vec4 outColor;
-
-/** A spike from the centre along u, \`len\` long, tapering from width w. */
-float spike(vec2 q, vec2 u, float len, float w) {
-  float a = dot(q, u);
-  if (a <= 0.0) return 0.0;
-  float p = abs(q.x * u.y - q.y * u.x);
-  float t = a / len;
-  float width = w * max(1.0 - t, 0.0) + 0.012;
-  return exp(-(p * p) / (width * width)) * (1.0 - smoothstep(0.55, 1.0, t));
-}
 
 void main() {
   float r = length(vLocal);
@@ -146,18 +169,12 @@ void main() {
     // Streak: bright core along the length, thin across.
     a = exp(-vLocal.y * vLocal.y * 14.0) * (1.0 - smoothstep(0.6, 1.0, abs(vLocal.x)));
   } else if (vKind == 4) {
-    // Star: a hot core and spikes, the long one forward (in units of the size; x stretched).
+    // Star: a hot core and tongues of flame fanning forward (the longest along the shot), short ones back.
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
     float d2 = dot(q, q);
-    float s = vSeed * 6.2832;
-    a = exp(-d2 * 40.0) * 1.8 + exp(-d2 * 5.0) * 0.22;
-    a += spike(q, vec2(1.0, 0.0), vStretch, 0.26);
-    a += spike(q, vec2(cos(0.8 + 0.25 * sin(s)), sin(0.8 + 0.25 * sin(s))), 0.7 + 0.25 * fract(vSeed * 7.0), 0.13) * 0.8;
-    a += spike(q, vec2(cos(-0.8 + 0.25 * cos(s)), sin(-0.8 + 0.25 * cos(s))), 0.7 + 0.25 * fract(vSeed * 13.0), 0.13) * 0.8;
-    a += spike(q, vec2(cos(2.2), sin(2.2)), 0.4, 0.08) * 0.5;
-    a += spike(q, vec2(cos(-2.2), sin(-2.2)), 0.4, 0.08) * 0.5;
-    // White-hot where it is brightest.
-    col = mix(col, vec3(max(max(col.r, col.g), col.b)), clamp(exp(-d2 * 40.0), 0.0, 1.0) * 0.5);
+    a = starShape(q, vStretch, vSeed);
+    // White-hot where it is brightest, the flame colour toward the tips.
+    col = mix(col, vec3(max(max(col.r, col.g), col.b)) * vec3(1.0, 0.95, 0.85), clamp(exp(-d2 * 12.0), 0.0, 1.0) * 0.6);
     outColor = vec4(col * a * vColor.a, 0.0);
     return;
   } else if (vKind == 5) {
@@ -192,6 +209,7 @@ export const LIT_PARTICLE_FS = /* glsl */ `${HEADER}
 ${NOISE}
 ${WORLD}
 ${LIGHTING}
+${STAR}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
@@ -268,6 +286,18 @@ void main() {
     vec3 n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
     float rim = smoothstep(-0.25, 0.0, d);
     col = shade(vWorld, n, vColor.rgb * (1.0 - rim * 0.35), 0.25, 18.0, 1.0);
+  } else if (vKind == 9) {
+    // Flare: an emissive muzzle-flash star that covers what is under it (unlit, unfogged).
+    vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
+    float k = starShape(q, vStretch, vSeed);
+    a = clamp(k, 0.0, 1.0);
+    col = vColor.rgb * (0.55 + 0.6 * clamp(k - 0.5, 0.0, 1.0));
+    col = mix(col, vec3(max(max(col.r, col.g), col.b)) * vec3(1.0, 0.94, 0.8), clamp(exp(-dot(q, q) * 10.0), 0.0, 1.0) * 0.55);
+    fog = false;
+    a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
+    if (a < 0.003) discard;
+    outColor = vec4(col * a, a);
+    return;
   } else if (vKind == 8) {
     // Brick: a rounded box with a bevelled rim (a magazine, a block of debris).
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);

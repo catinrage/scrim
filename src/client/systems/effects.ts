@@ -11,6 +11,7 @@
  */
 import { FUSE, predictArc, throwLaunch } from "../../sim/grenades";
 import { registerDebug } from "../debug-ext";
+import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
 import { drawSmokes, onBlind, onExplode, onFlash, onSmoke, smokeWisps } from "./effects-blasts";
 import { FxEnv } from "./effects-core";
@@ -68,6 +69,7 @@ export function effectsSystem(): ClientSystem {
     update(ctx, frame) {
       if (!fx) return;
       fx.update(frame.dt);
+      fx.dark = darkness(ctx.settings.timeOfDay);
       fx.decals.update(frame.dt, ctx.visibility);
       landDroplets(fx, ctx.lit.takeLanded());
       if (frame.dt > 0) {
