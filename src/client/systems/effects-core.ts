@@ -184,6 +184,8 @@ export class FxEnv {
   readonly canisters = new Map<number, number>();
   /** Game seconds since the system started. */
   time = 0;
+  /** How dark it is (0 day .. 1 night, client/sky darkness): flash lights stand out less against the sun. */
+  dark = 0;
   private readonly later: { at: number; run: () => void }[] = [];
 
   constructor(readonly ctx: ClientContext) {}

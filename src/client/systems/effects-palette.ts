@@ -87,15 +87,15 @@ export const BRASS: RGB = [0.88, 0.56, 0.16];
 const SHELL: RGB = [0.62, 0.08, 0.06];
 
 export const GUN_LOOK: Readonly<Partial<Record<WeaponId, GunLook>>> = {
-  carbine: { flash: 0.26, stretch: 1.5, light: 1, reach: 6.5, kick: 0.1, shake: 0.035, casing: { width: 0.028, stretch: 1.4, color: BRASS, delay: 0 }, mag: { width: 0.05, stretch: 1.6 }, smoke: 2, tracer: 1 },
-  sidearm: { flash: 0.18, stretch: 1.1, light: 0.7, reach: 5, kick: 0.07, shake: 0.025, casing: { width: 0.024, stretch: 0.9, color: BRASS, delay: 0 }, mag: { width: 0.04, stretch: 1.0 }, smoke: 1, tracer: 0.85 },
-  scattergun: { flash: 0.36, stretch: 1.1, light: 1.5, reach: 8, kick: 0.3, shake: 0.14, casing: { width: 0.036, stretch: 1.5, color: SHELL, delay: 0.32 }, mag: null, smoke: 4, tracer: 0.6 },
-  longshot: { flash: 0.32, stretch: 2.0, light: 1.6, reach: 9, kick: 0.38, shake: 0.18, casing: { width: 0.03, stretch: 2.0, color: BRASS, delay: 0.5 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 4, tracer: 1.25 },
+  carbine: { flash: 0.3, stretch: 1.8, light: 1, reach: 6.5, kick: 0.1, shake: 0.035, casing: { width: 0.028, stretch: 1.4, color: BRASS, delay: 0 }, mag: { width: 0.05, stretch: 1.6 }, smoke: 2, tracer: 1 },
+  sidearm: { flash: 0.22, stretch: 1.3, light: 0.7, reach: 5, kick: 0.07, shake: 0.025, casing: { width: 0.024, stretch: 0.9, color: BRASS, delay: 0 }, mag: { width: 0.04, stretch: 1.0 }, smoke: 1, tracer: 0.85 },
+  scattergun: { flash: 0.42, stretch: 1.4, light: 1.5, reach: 8, kick: 0.3, shake: 0.14, casing: { width: 0.036, stretch: 1.5, color: SHELL, delay: 0.32 }, mag: null, smoke: 4, tracer: 0.6 },
+  longshot: { flash: 0.36, stretch: 2.3, light: 1.6, reach: 9, kick: 0.38, shake: 0.18, casing: { width: 0.03, stretch: 2.0, color: BRASS, delay: 0.5 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 4, tracer: 1.25 },
 };
 
 /** The flash light's colour (× power). */
 export const FLASH_LIGHT: RGB = [2.7, 1.65, 0.72];
-export const FLASH_SPRITE: RGB = [3.4, 1.9, 0.62];
+export const FLASH_SPRITE: RGB = [2.7, 1.3, 0.3];
 
 /** Tracers: a bright round and an ordinary one (HDR). */
 export const TRACER_BRIGHT: RGB = [3.0, 1.55, 0.45];

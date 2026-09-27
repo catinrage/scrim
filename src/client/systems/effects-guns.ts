@@ -18,6 +18,8 @@ import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TR
 export const TRACER_SPEED = 80;
 /** Seconds a muzzle flash (sprite and light) lasts. */
 export const FLASH_LIFE = 0.06;
+/** Share of the flash light's power by full day (all of it at night). */
+export const DAY_LIGHT = 0.22;
 /** Casings and magazines lie this long (s) before they fade. */
 const CASING_LIFE = [14, 20] as const;
 const MAG_LIFE = 28;
@@ -50,17 +52,22 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   if (fx.hidden(s.team, mx, my)) return;
   const glow = ctx.glow;
   const k = rng.range(0.85, 1.15);
-  // Star sprite: its back end at the muzzle, the long spike forward; a round glow under it for the bloom.
+  // Star: flame tongues fanning out of the muzzle, the long one forward. An emissive flare that holds its
+  // colour on sunlit sand, and a glow star over it for the bloom.
   const reach = look.flash * (1 + look.stretch);
-  glow.spawn({ x: mx + dx * reach * 0.45, y: my + dy * reach * 0.45, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, k), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
-  glow.spawn({ x: mx + dx * 0.05, y: my + dy * 0.05, z: m.z, life: FLASH_LIFE * 1.3, size: look.flash * 1.8, color: scale(FLASH_SPRITE, 0.14 * k), kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: FLASH_LIFE });
+  const sx = mx + dx * reach * 0.12;
+  const sy = my + dy * reach * 0.12;
+  ctx.lit.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, k), alpha: 0.9, kind: LIT_KIND.Flare, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
+  glow.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, 0.28 * k), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
   const sparks = fx.budget(glow, e.weapon === "scattergun" ? 7 : 3, TIER.Cosmetic);
   for (let i = 0; i < sparks; i++) {
     const a = e.angle + rng.range(-0.35, 0.35);
     const v = rng.range(5, 11);
     glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
   }
-  fx.lights.add({ x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z, color: scale(FLASH_LIGHT, look.light * k), radius: look.reach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
+  // The flash light: by day the sun drowns most of it, at night it lights the room.
+  const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
+  fx.lights.add({ x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z, color: scale(FLASH_LIGHT, power), radius: look.reach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
   // A wisp of smoke drifting off the muzzle.
   const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
