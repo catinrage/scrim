@@ -97,7 +97,7 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   ricochet: { kind: "impact", reach: r(6, 50), dur: 0.6, reverb: 0.3 },
   bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1, gap: 0.015 },
   dummyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.15, gap: 0.015 },
-  hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.15, reverb: 0, gap: 0.04 },
+  hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.32, reverb: 0, gap: 0.04 },
   hurt: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0.05, gap: 0.06 },
   whizz: { kind: "whizz", reach: r(1, 1), dur: 0.3, reverb: 0.05, gap: 0.03 },
   reload: { kind: "foley", reach: r(2.5, 16), dur: 0.35, reverb: 0.1 },
@@ -184,6 +184,9 @@ function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: P
 
 const silent = (): void => {};
 
+/** Damage sources that strike a body with a round or a blade (a wet slap); blasts and the world have sounds of their own. */
+const BLOWS: ReadonlySet<string> = new Set<WeaponId>(["carbine", "scattergun", "longshot", "sidearm", "knife"]);
+
 const HANDLERS: Handlers = {
   spawn: silent,
   bullet: silent,
@@ -218,7 +221,7 @@ const HANDLERS: Handlers = {
     }
   },
   hit(e, w, out) {
-    const weapon = e.source === "he" || e.source === "world" ? null : e.source;
+    const weapon = BLOWS.has(e.source) ? (e.source as WeaponId) : null;
     if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
       out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1 }));

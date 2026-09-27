@@ -2,14 +2,23 @@
  * Wall echoes, ported from Sonic Sense's `echoTaps` (audio/director.ts):
  * probe the tile map in a ring of rays around a sound and turn each wall the
  * rays meet into a delayed, darkened copy of the sound — nearer walls answer
- * sooner and louder. A shot in the tunnel comes back as a dense, quick slap;
- * one in the open yard as a few late, soft returns off the far walls.
+ * sooner and louder. A shot in the tunnel comes back as a dense, quick slap
+ * from both sides and the roof; one in the open yard as soft, late returns
+ * off the far walls, left and right.
  *
  * Echo Strike adds: physical delays (the extra path out and back at 343 m/s,
  * plus a small offset that keeps close walls out of comb-filter range), low
  * blocks (crates, sandbags) that reflect only a little, the covered roof of an
  * arcade or tunnel as a reflector of its own, and an `enclosure` measure that
- * drives the reverb send. Pure: tested on test maps in tests/audio-echoes.test.ts.
+ * drives the reverb send.
+ *
+ * Reflections off different stretches of wall are incoherent, so rays that
+ * merge into one tap add by power (√Σg²), each ray carries 1/√RAYS of the
+ * room, and only rays on the same side (left / right of the source) merge:
+ * a symmetric corridor answers from both sides instead of collapsing into one
+ * mono copy. An odd ray count keeps mirror walls from answering in lockstep.
+ * No tap is ever louder than MAX_TAP_GAIN (a second shot, not an echo).
+ * Pure: tested on test maps in tests/audio-echoes.test.ts.
  */
 import { traceTiles, type TileQuery } from "../sim/hitscan";
 import { SPEED_OF_SOUND } from "./spatial";
@@ -39,18 +48,21 @@ export interface EchoMap extends TileQuery {
   isCovered(tx: number, ty: number): boolean;
 }
 
-export const ECHO_RAYS = 16;
+export const ECHO_RAYS = 17;
 export const MAX_TAPS = 6;
 /** How far the probe looks (m). */
 export const ECHO_RADIUS = 28;
-/** Taps closer together than this (s) merge into one. */
-const MERGE_GAP = 0.025;
+/** Taps from the same side closer together than this (s) merge into one (a few metres of wall). */
+const MERGE_GAP = 0.008;
+/** The loudest a single echo tap may be, relative to the sound itself. */
+export const MAX_TAP_GAIN = 0.5;
 /** Keeps the first reflection out of comb-filter range (s). */
 const BASE_DELAY = 0.02;
 /** A wall this tall or taller reflects fully; lower blocks proportionally less. */
 const FULL_HEIGHT = 1.8;
-/** Reflection strength and how fast it falls with distance. */
-const REFLECT = 1.7;
+/** Reflection strength (all rays together, by power) and how fast it falls with distance. */
+const REFLECT = 1.2;
+const RAY_GAIN = REFLECT / Math.sqrt(ECHO_RAYS);
 const REFLECT_FALLOFF = 0.22;
 /** A covered roof (2.2 m) answers almost at once and strongly. */
 const ROOF_TAP: Omit<EchoTap, "pan"> = { delay: BASE_DELAY + (2 * 2.2) / SPEED_OF_SOUND, gain: 0.28, cutoff: 5200 };
@@ -73,7 +85,7 @@ export function probeRoom(map: EchoMap, x: number, y: number, radius = ECHO_RADI
     enclosure += (1 - d / radius) * strength;
     raw.push({
       delay: BASE_DELAY + (2 * d) / SPEED_OF_SOUND,
-      gain: (REFLECT * strength) / (1 + d * REFLECT_FALLOFF) / ECHO_RAYS,
+      gain: (RAY_GAIN * strength) / (1 + d * REFLECT_FALLOFF),
       pan: dx * 0.8,
       cutoff: 7500 / (1 + d * 0.18),
     });
@@ -81,26 +93,47 @@ export function probeRoom(map: EchoMap, x: number, y: number, radius = ECHO_RADI
   const roofed = map.isCovered(Math.floor(x), Math.floor(y));
   if (roofed) raw.push({ ...ROOF_TAP, pan: 0 });
   const taps = strongest(merge(raw));
+  for (const t of taps) t.gain = Math.min(MAX_TAP_GAIN, t.gain);
   const open = Math.min(1, enclosure / ECHO_RAYS);
   return { taps, enclosure: Math.min(1, roofed ? open + ROOF_ENCLOSURE : open), roofed };
 }
 
-/** Merge taps closer than MERGE_GAP (gain-weighted pan and cutoff). */
+/** Which side of the source a tap answers from: -1 left, 1 right, 0 overhead (the roof). */
+const side = (t: EchoTap): number => Math.sign(t.pan);
+
+/**
+ * Merge same-side taps closer than MERGE_GAP: gains add by power, delay, pan
+ * and cutoff are power-weighted.
+ */
 function merge(raw: EchoTap[]): EchoTap[] {
   raw.sort((a, b) => a.delay - b.delay);
   const out: EchoTap[] = [];
+  const open: (EchoTap | undefined)[] = [undefined, undefined, undefined];
   for (const tap of raw) {
-    const last = out[out.length - 1];
+    const k = side(tap) + 1;
+    const last = open[k];
     if (last && tap.delay - last.delay < MERGE_GAP) {
-      const g = last.gain + tap.gain;
-      last.pan = (last.pan * last.gain + tap.pan * tap.gain) / g;
-      last.cutoff = (last.cutoff * last.gain + tap.cutoff * tap.gain) / g;
-      last.gain = g;
+      const a = last.gain * last.gain;
+      const b = tap.gain * tap.gain;
+      const w = a + b;
+      last.delay = (last.delay * a + tap.delay * b) / w;
+      last.pan = (last.pan * a + tap.pan * b) / w;
+      last.cutoff = (last.cutoff * a + tap.cutoff * b) / w;
+      last.gain = Math.sqrt(w);
     } else {
-      out.push({ ...tap });
+      const t = { ...tap };
+      out.push(t);
+      open[k] = t;
     }
   }
   return out;
+}
+
+/** The combined level of a room's echoes (incoherent: √Σg²), relative to the sound. */
+export function echoEnergy(room: RoomEcho): number {
+  let sum = 0;
+  for (const t of room.taps) sum += t.gain * t.gain;
+  return Math.sqrt(sum);
 }
 
 /** The MAX_TAPS loudest, back in delay order. */

@@ -70,15 +70,19 @@ const ECHO_LEVEL = 0.9;
 const ECHO_MID = 20;
 const ECHO_FAR = 45;
 
+/** The latest an echo tap can come back (s): the probe's radius out and back. */
+const ECHO_TAIL = 0.2;
+
 /**
- * Play one cue placed at `p`, with the echoes of `room` for cues that echo.
- * Returns the voice, or null when the budget dropped it (or no context).
+ * Play one cue placed at `p`, with the echoes of `room` for cues that echo,
+ * for an event happening at context time `at` (default: now). Returns the
+ * voice, or null when the budget dropped it (or no context).
  */
-export function playCue(core: AudioCore, cue: Cue, p: Placement, room: RoomEcho | null): Voice | null {
+export function playCue(core: AudioCore, cue: Cue, p: Placement, room: RoomEcho | null, at = core.start): Voice | null {
   if (cue.name === "tinnitus") return null;
   const info = CUE_INFO[cue.name];
   const enclosure = room?.enclosure ?? 0;
-  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? 0.2 : 0), priority: cue.local }, enclosure);
+  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? ECHO_TAIL : 0), priority: cue.local }, enclosure, at);
   if (!v) return null;
   RECIPES[cue.name](core, v.input, v.t, cue);
   if (cue.echo && room && room.taps.length > 0 && p.distance < ECHO_FAR) {

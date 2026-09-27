@@ -8,7 +8,9 @@
  * The local player's own sounds (priority) are never stolen by anyone else's.
  *
  * Pure logic over preallocated slots (no allocation per sound); the engine
- * passes the node to fade as the opaque handle. Tested without an AudioContext.
+ * passes its voice as the opaque handle, fades out what `stolen` names, and
+ * lets `onRelease` disconnect a voice that has rung out. Tested without an
+ * AudioContext.
  */
 
 export type VoiceKind = "shot" | "blast" | "impact" | "body" | "foley" | "step" | "casing" | "grenade" | "whizz" | "ui";
@@ -52,6 +54,8 @@ export class VoiceBudget<H> {
   /** The handle the last `admit` took over (fade it out), or null. */
   stolen: H | null = null;
   readonly stats: BudgetStats = { admitted: 0, stolen: 0, dropped: 0 };
+  /** Called once for each voice whose time ran out (not for stolen or drained ones: their owner fades them). */
+  onRelease: ((handle: H) => void) | null = null;
   private readonly slots: Slot<H>[];
 
   constructor(
@@ -118,8 +122,10 @@ export class VoiceBudget<H> {
   private expire(now: number): void {
     for (const s of this.slots) {
       if (s.used && s.end <= now) {
+        const h = s.handle;
         s.used = false;
         s.handle = null;
+        if (h !== null && this.onRelease) this.onRelease(h);
       }
     }
   }

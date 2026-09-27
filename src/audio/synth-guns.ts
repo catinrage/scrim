@@ -23,34 +23,40 @@ interface ShotVoice {
   action?: { at: number; freq: number; gain: number };
 }
 
-/** Carbine: mid, tight, quick; Scattergun: wide and low; Longshot: a whip crack and rolling thunder; Sidearm: snappy and small. */
+/**
+ * Carbine: mid, tight, quick; Scattergun: wide and low; Longshot: a whip crack
+ * and rolling thunder; Sidearm: snappy and small. The body (band-passed noise,
+ * 300 Hz – 2 kHz) carries each gun's character and most of its loudness; the
+ * thump adds weight underneath without owning the peak, so a shot still punches
+ * on small speakers (measured: tools/render-sounds.ts, docs/tracks/audio.md).
+ */
 const SHOTS: Readonly<Record<"carbine" | "scattergun" | "longshot" | "sidearm", ShotVoice>> = {
   carbine: {
-    crack: { freq: 2600, decay: 0.012, gain: 0.8 },
-    body: { freq: 1250, to: 480, q: 0.8, decay: 0.1, gain: 0.95 },
-    thump: { f0: 125, f1: 46, decay: 0.12, gain: 0.85 },
-    tail: { freq: 950, to: 240, decay: 0.55, gain: 0.34 },
-    action: { at: 0.032, freq: 3300, gain: 0.07 },
+    crack: { freq: 2600, decay: 0.012, gain: 0.9 },
+    body: { freq: 1250, to: 480, q: 0.8, decay: 0.1, gain: 2.4 },
+    thump: { f0: 125, f1: 50, decay: 0.1, gain: 0.6 },
+    tail: { freq: 950, to: 240, decay: 0.45, gain: 0.3 },
+    action: { at: 0.032, freq: 3300, gain: 0.1 },
   },
   scattergun: {
-    crack: { freq: 1800, decay: 0.02, gain: 0.75, doubled: true },
-    body: { freq: 720, to: 280, q: 0.6, decay: 0.19, gain: 1.1 },
-    thump: { f0: 96, f1: 34, decay: 0.2, gain: 1.15 },
-    tail: { freq: 700, to: 170, decay: 0.95, gain: 0.46 },
+    crack: { freq: 1800, decay: 0.02, gain: 0.8, doubled: true },
+    body: { freq: 600, to: 240, q: 0.6, decay: 0.24, gain: 2.6 },
+    thump: { f0: 92, f1: 36, decay: 0.22, gain: 0.8 },
+    tail: { freq: 700, to: 170, decay: 0.95, gain: 0.42 },
   },
   longshot: {
-    crack: { freq: 4200, decay: 0.007, gain: 1.05 },
-    body: { freq: 950, to: 340, q: 0.7, decay: 0.16, gain: 1.0 },
-    thump: { f0: 78, f1: 29, decay: 0.24, gain: 1.2 },
-    tail: { freq: 620, to: 150, decay: 1.25, gain: 0.5 },
+    crack: { freq: 4200, decay: 0.008, gain: 1.7 },
+    body: { freq: 950, to: 340, q: 0.7, decay: 0.16, gain: 2.1 },
+    thump: { f0: 80, f1: 32, decay: 0.22, gain: 0.9 },
+    tail: { freq: 620, to: 150, decay: 1.25, gain: 0.46 },
     roll: { at: 0.28, freq: 420, decay: 1.05, gain: 0.22 },
   },
   sidearm: {
-    crack: { freq: 3100, decay: 0.009, gain: 0.65 },
-    body: { freq: 1700, to: 700, q: 0.9, decay: 0.07, gain: 0.75 },
-    thump: { f0: 165, f1: 72, decay: 0.07, gain: 0.5 },
-    tail: { freq: 1250, to: 320, decay: 0.34, gain: 0.22 },
-    action: { at: 0.026, freq: 3900, gain: 0.08 },
+    crack: { freq: 3100, decay: 0.009, gain: 0.8 },
+    body: { freq: 1900, to: 800, q: 0.9, decay: 0.065, gain: 2.0 },
+    thump: { f0: 190, f1: 90, decay: 0.05, gain: 0.3 },
+    tail: { freq: 1400, to: 380, decay: 0.28, gain: 0.2 },
+    action: { at: 0.026, freq: 3900, gain: 0.1 },
   },
 };
 

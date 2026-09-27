@@ -151,6 +151,9 @@ describe("sim events → sound cues", () => {
     // A blast has its own boom: no bullet slap, but the marker and the hurt still sound.
     expect(names(event("hit", { source: "he" }))).toEqual(["hitMarker"]);
     expect(names(event("hit", { source: "he", targetId: ME, attackerId: BOT }))).toEqual(["hurt"]);
+    // Only a round or a blade slaps a body: a grenade striking someone, or the world, does not.
+    for (const source of ["flash", "smoke", "world"] as const) expect(names(event("hit", { source }))).toEqual(["hitMarker"]);
+    expect(cues(event("hit", { source: "knife" }))[0]).toMatchObject({ name: "bodyHit", weapon: "knife" });
   });
 
   test("deaths thud after the fall; a dummy topples", () => {
