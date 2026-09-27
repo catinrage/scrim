@@ -92,7 +92,27 @@ export class Radar {
     for (const b of f.friends) this.drawBlip(g, b, scale, false);
     for (const b of f.enemies) this.drawBlip(g, b, scale, true);
     g.restore();
+    this.drawBezel(g, half);
     this.drawSelf(g, half, f.aim, f.team);
+  }
+
+  /** Compass ticks round the rim: every 15°, longer at the cardinal points. */
+  private drawBezel(g: CanvasRenderingContext2D, half: number): void {
+    const k = this.size / 168;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.lineWidth = Math.max(1, k);
+    for (let i = 0; i < 24; i++) {
+      if (i === 18) continue; // north: the "N" stands there
+      const a = (i / 24) * Math.PI * 2;
+      const major = i % 6 === 0;
+      const r0 = half - (major ? 7 : 3.5) * k;
+      const r1 = half - 1.5 * k;
+      g.strokeStyle = major ? "rgba(255, 196, 120, 0.7)" : "rgba(255, 214, 160, 0.28)";
+      g.beginPath();
+      g.moveTo(half + Math.cos(a) * r0, half + Math.sin(a) * r0);
+      g.lineTo(half + Math.cos(a) * r1, half + Math.sin(a) * r1);
+      g.stroke();
+    }
   }
 
   /** Keep the backing store at the element's size × devicePixelRatio. */

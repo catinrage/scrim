@@ -33,6 +33,7 @@ const MARKUP = /* html */ `
     <div class="hud-grenades" data-ui="grenades"></div>
   </section>
   <p class="hud-hint" data-ui="hint" aria-live="polite"></p>
+  <p class="hud-status" data-ui="status" aria-label="Sandbox rules in force"></p>
   <section class="respawn" data-ui="respawn" hidden aria-live="polite">
     <p class="eyebrow respawn-eyebrow">Down</p>
     <p class="respawn-by" data-ui="respawn-by"></p>
@@ -67,7 +68,7 @@ export class HudView {
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys"]) {
+    for (const name of ["hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
     const strip = part(this.root, "slots");
@@ -120,6 +121,11 @@ export class HudView {
     p.hint!.classList.toggle("is-visible", hint !== "" && m.alive);
     p.hint!.classList.toggle("is-urgent", m.ammo === "empty" || m.ammo === "dry");
     this.renderRespawn(x);
+  }
+
+  /** The sandbox rules in force (sandboxStatus), top centre. */
+  set status(labels: readonly string[]) {
+    this.w.html(this.p.status!, labels.map((l) => `<span class="status-chip">${escapeHtml(l)}</span>`).join(""));
   }
 
   /** Fade the key reminder once the player has found their feet. */
