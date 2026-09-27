@@ -10,7 +10,7 @@
  * - **patrol**: walk to a random patrol point (waypoints and spawns) along an
  *   A* path, looking where it walks; then pick another.
  * - **engage** (an enemy in sight, sim/bot-senses.ts): react after 250–400 ms
- *   (half that on a target just lost), turn at BOT.turnRate, aim with an
+ *   (250–300 ms on a target just lost), turn at BOT.turnRate, aim with an
  *   error that starts at aimErrorStart and shrinks while the target stays in
  *   sight (swaying slowly either side). Fire bursts — stop first, so the shots
  *   land (counter-strafe) — and strafe between them; close in when out of the
@@ -37,9 +37,10 @@ import { WEAPONS, type WeaponDef } from "./weapons-data";
 type Span = readonly [number, number];
 
 export const BOT = {
-  /** Seconds before a bot that sees an enemy starts shooting. */
+  /** Seconds before a bot that sees an enemy starts shooting (PLAN §4: 250–400 ms). */
   react: [0.25, 0.4] as Span,
-  /** Seeing the same enemy again within this many seconds halves the reaction. */
+  /** Seeing the same enemy again within `reacquire` seconds: the quick end of that range, never quicker. */
+  reactAgain: [0.25, 0.3] as Span,
   reacquire: 2,
   /** Turn rate (rad/s). */
   turnRate: 6,
@@ -113,7 +114,8 @@ function acquire(ctx: SimContext, b: BotBrain, t: Soldier): void {
   const again = b.targetId === t.id && b.lostTimer < BOT.reacquire;
   b.mode = "engage";
   b.targetId = t.id;
-  b.reactTimer = randomRange(ctx.state, BOT.react[0], BOT.react[1]) * (again ? 0.5 : 1);
+  const react = again ? BOT.reactAgain : BOT.react;
+  b.reactTimer = randomRange(ctx.state, react[0], react[1]);
   b.aimError = again ? Math.max(b.aimError, BOT.aimErrorReacquire) : BOT.aimErrorStart;
   b.burstLeft = 0;
   b.burstTimer = 0;
