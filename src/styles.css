@@ -3,6 +3,7 @@
 @import "@fontsource/jost/latin-500.css";
 @import "./ui/css/hud.css";
 @import "./ui/css/menus.css";
+@import "./ui/css/radar.css";
 
 /* Cinzel, Sonic Sense's display face (copied from its @fontsource files; SIL OFL, see ui/fonts/CINZEL-OFL.txt). */
 @font-face {
@@ -61,6 +62,11 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* The whole overlay scales with the window: 16px at 1280 × 720, down to 11px, up to 19px. */
+html {
+  font-size: clamp(11px, 0.75vw + 0.5vh + 2.8px, 19px);
 }
 
 html,

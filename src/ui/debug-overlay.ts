@@ -1,0 +1,272 @@
+/**
+ * The sandbox's debug views (PLAN §4: "hitboxes, bullet rays, occlusion rows,
+ * light count, frame timings") on a 2D canvas over the game, projected with
+ * Camera.worldToScreen: body circles at chest height (where bullets fly),
+ * the rays of recent bullets, the eye's sight line and every shadowed
+ * light's reach (the CPU walk of the occlusion rows, client/sight.ts), and
+ * a stats card with a frame-time trace.
+ */
+import type { LightInput } from "../client/frame-builder";
+import { marchReach, sightAlong, type Reach, type Sight, type SmokeDisc } from "../client/sight";
+import type { FrameStats } from "../client/system";
+import type { GameMap } from "../sim/game-map";
+import type { SimState } from "../sim/state";
+import { AIM_HEIGHT } from "../sim/types";
+import { el } from "./dom";
+import { TEAM_CSS } from "./format";
+import type { Ray } from "./ui-events";
+
+export interface DebugFlags {
+  hitboxes: boolean;
+  rays: boolean;
+  occlusion: boolean;
+  stats: boolean;
+}
+
+export interface DebugFrame {
+  flags: DebugFlags;
+  state: SimState;
+  map: GameMap;
+  rays: readonly Ray[];
+  rayLife: number;
+  /** The local eye, or null (spectating: no sight line). */
+  eye: { x: number; y: number } | null;
+  smokes: readonly SmokeDisc[];
+  lights: readonly LightInput[];
+  stats: Readonly<FrameStats>;
+  realDt: number;
+  /** World → CSS px (always returns a point; off-screen is fine). */
+  project(x: number, y: number, z: number): { x: number; y: number };
+  width: number;
+  height: number;
+}
+
+const EYE_RAYS = 256;
+const LIGHT_RAYS = 96;
+const TRACE = 120;
+const RAY_COLOR: Readonly<Record<Ray["end"], string>> = { wall: "255, 190, 90", body: "255, 70, 80", floor: "230, 210, 170", range: "170, 170, 170" };
+
+export class DebugOverlay {
+  readonly canvas: HTMLCanvasElement;
+  private readonly card: HTMLElement;
+  private readonly g: CanvasRenderingContext2D | null;
+  private readonly times = new Float32Array(TRACE);
+  private head = 0;
+  private dpr = 1;
+  private drawn = false;
+  private readonly sight: Sight = { floor: 0, top: 0 };
+  private readonly reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
+  /** Last frame's counts (scenarios check them). */
+  readonly last = { bodies: 0, rays: 0, rows: 0, lights: 0 };
+
+  constructor(mount: HTMLElement) {
+    this.canvas = el("canvas", "debug-canvas");
+    this.canvas.setAttribute("aria-hidden", "true");
+    this.card = el("pre", "debug-card");
+    this.card.hidden = true;
+    mount.append(this.canvas, this.card);
+    this.g = this.canvas.getContext("2d");
+  }
+
+  render(f: DebugFrame): void {
+    this.times[this.head] = f.realDt;
+    this.head = (this.head + 1) % TRACE;
+    const any = f.flags.hitboxes || f.flags.rays || f.flags.occlusion;
+    this.card.hidden = !f.flags.stats;
+    if (f.flags.stats) this.renderCard(f);
+    const g = this.g;
+    if (!g) return;
+    if (!any && !f.flags.stats) {
+      if (this.drawn) g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.drawn = false;
+      this.last.bodies = this.last.rays = this.last.rows = this.last.lights = 0;
+      return;
+    }
+    this.fit(f.width, f.height);
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, f.width, f.height);
+    this.drawn = true;
+    this.last.rows = f.flags.occlusion ? this.drawRows(g, f) : 0;
+    this.last.rays = f.flags.rays ? this.drawRays(g, f) : 0;
+    this.last.bodies = f.flags.hitboxes ? this.drawBodies(g, f) : 0;
+    if (f.flags.stats) this.drawTrace(g, f);
+  }
+
+  private fit(w: number, h: number): void {
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const cw = Math.round(w * dpr);
+    const ch = Math.round(h * dpr);
+    if (this.canvas.width !== cw || this.canvas.height !== ch) {
+      this.canvas.width = cw;
+      this.canvas.height = ch;
+    }
+    this.dpr = dpr;
+  }
+
+  private drawBodies(g: CanvasRenderingContext2D, f: DebugFrame): number {
+    let n = 0;
+    g.font = "500 10px Jost, system-ui, sans-serif";
+    g.textAlign = "center";
+    for (const s of f.state.soldiers) {
+      if (!s.alive) continue;
+      const c = f.project(s.x, s.y, AIM_HEIGHT);
+      const edge = f.project(s.x + s.radius, s.y, AIM_HEIGHT);
+      const r = Math.max(2, edge.x - c.x);
+      const color = TEAM_CSS[s.team];
+      g.strokeStyle = color;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(c.x, c.y, r, 0, Math.PI * 2);
+      g.stroke();
+      const tip = f.project(s.x + Math.cos(s.aim) * 1.4, s.y + Math.sin(s.aim) * 1.4, AIM_HEIGHT);
+      g.beginPath();
+      g.moveTo(c.x, c.y);
+      g.lineTo(tip.x, tip.y);
+      g.stroke();
+      const mode = s.bot ? ` · ${s.bot.mode}` : "";
+      label(g, `#${s.id} ${s.name} ${Math.round(s.hp)}${s.armour > 0 ? `+${Math.round(s.armour)}` : ""}${mode}`, c.x, c.y - r - 6, color);
+      n++;
+    }
+    for (const d of f.state.dummies) {
+      if (d.resetTimer > 0) continue;
+      const c = f.project(d.x, d.y, AIM_HEIGHT);
+      const edge = f.project(d.x + d.radius, d.y, AIM_HEIGHT);
+      g.strokeStyle = "rgba(240, 225, 190, 0.9)";
+      g.setLineDash([3, 3]);
+      g.beginPath();
+      g.arc(c.x, c.y, Math.max(2, edge.x - c.x), 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      label(g, `${Math.round(d.hp)}`, c.x, c.y - (edge.x - c.x) - 6, "rgba(240, 225, 190, 0.9)");
+      n++;
+    }
+    for (const gr of f.state.grenades) {
+      const c = f.project(gr.x, gr.y, gr.z);
+      g.strokeStyle = "rgba(160, 255, 170, 0.95)";
+      g.beginPath();
+      g.arc(c.x, c.y, 4, 0, Math.PI * 2);
+      g.stroke();
+      n++;
+    }
+    return n;
+  }
+
+  private drawRays(g: CanvasRenderingContext2D, f: DebugFrame): number {
+    g.lineWidth = 1.2;
+    for (const r of f.rays) {
+      const a = f.project(r.x0, r.y0, AIM_HEIGHT);
+      const b = f.project(r.x1, r.y1, r.end === "floor" ? 0 : AIM_HEIGHT);
+      const alpha = Math.max(0, 1 - r.age / f.rayLife) * (r.local ? 0.95 : 0.6);
+      g.strokeStyle = `rgba(${RAY_COLOR[r.end]}, ${alpha.toFixed(3)})`;
+      g.beginPath();
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
+      g.stroke();
+      g.fillStyle = g.strokeStyle;
+      g.fillRect(b.x - 1.5, b.y - 1.5, 3, 3);
+    }
+    return f.rays.length;
+  }
+
+  /** Occlusion rows on the CPU: row 0 (the eye, floor reach) and each shadowed light's hard reach. */
+  private drawRows(g: CanvasRenderingContext2D, f: DebugFrame): number {
+    let rows = 0;
+    if (f.eye) {
+      const e = f.eye;
+      g.beginPath();
+      for (let i = 0; i < EYE_RAYS; i++) {
+        const a = ((i + 0.5) / EYE_RAYS) * Math.PI * 2 - Math.PI;
+        sightAlong(f.map, e.x, e.y, Math.cos(a), Math.sin(a), f.smokes, this.sight);
+        const p = f.project(e.x + Math.cos(a) * this.sight.floor, e.y + Math.sin(a) * this.sight.floor, 0);
+        if (i === 0) g.moveTo(p.x, p.y);
+        else g.lineTo(p.x, p.y);
+      }
+      g.closePath();
+      g.fillStyle = "rgba(108, 240, 255, 0.07)";
+      g.fill();
+      g.strokeStyle = "rgba(108, 240, 255, 0.85)";
+      g.lineWidth = 1.2;
+      g.stroke();
+      rows++;
+    }
+    let lights = 0;
+    for (const l of f.lights) {
+      if (!l.shadows) continue;
+      lights++;
+      const [r, gg, b] = l.color;
+      const m = Math.max(r, gg, b, 1e-3);
+      const css = `rgba(${Math.round((255 * r) / m)}, ${Math.round((255 * gg) / m)}, ${Math.round((255 * b) / m)}`;
+      g.beginPath();
+      for (let i = 0; i < LIGHT_RAYS; i++) {
+        const a = ((i + 0.5) / LIGHT_RAYS) * Math.PI * 2 - Math.PI;
+        marchReach(f.map, l.x, l.y, Math.cos(a), Math.sin(a), Math.max(l.radius, 0.1), l.z, this.reach);
+        const p = f.project(l.x + Math.cos(a) * this.reach.hard, l.y + Math.sin(a) * this.reach.hard, 0);
+        if (i === 0) g.moveTo(p.x, p.y);
+        else g.lineTo(p.x, p.y);
+      }
+      g.closePath();
+      g.fillStyle = `${css}, 0.06)`;
+      g.fill();
+      g.strokeStyle = `${css}, 0.7)`;
+      g.lineWidth = 1;
+      g.stroke();
+      const c = f.project(l.x, l.y, l.z);
+      g.fillStyle = `${css}, 1)`;
+      g.beginPath();
+      g.arc(c.x, c.y, 3, 0, Math.PI * 2);
+      g.fill();
+      rows++;
+    }
+    this.last.lights = lights;
+    return rows;
+  }
+
+  private drawTrace(g: CanvasRenderingContext2D, f: DebugFrame): void {
+    const w = 180;
+    const h = 36;
+    const x0 = 16;
+    const y0 = f.height - 200;
+    g.fillStyle = "rgba(14, 9, 4, 0.55)";
+    g.fillRect(x0, y0, w, h);
+    g.strokeStyle = "rgba(255, 179, 92, 0.25)";
+    const y16 = y0 + h - (h * (1 / 60)) / (1 / 20);
+    g.beginPath();
+    g.moveTo(x0, y16);
+    g.lineTo(x0 + w, y16);
+    g.stroke();
+    g.strokeStyle = "rgba(255, 196, 120, 0.95)";
+    g.beginPath();
+    for (let i = 0; i < TRACE; i++) {
+      const dt = this.times[(this.head + i) % TRACE]!;
+      const x = x0 + (i / (TRACE - 1)) * w;
+      const y = y0 + h - Math.min(1, dt / (1 / 20)) * h;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  private renderCard(f: DebugFrame): void {
+    const s = f.stats;
+    let worst = 0;
+    for (const t of this.times) worst = Math.max(worst, t);
+    const fps = s.frameTime > 0 ? 1 / s.frameTime : 0;
+    const shadowed = f.lights.filter((l) => l.shadows).length;
+    const text = [
+      `frame   ${(s.frameTime * 1000).toFixed(1)} ms  ${fps.toFixed(0)} fps`,
+      `worst   ${(worst * 1000).toFixed(1)} ms`,
+      `scale   ${s.renderScale.toFixed(2)}   ticks ${s.ticks}`,
+      `lights  ${s.lights} drawn · ${f.lights.length} asked · ${shadowed} shadowed`,
+      `ents    ${s.entities}   parts ${s.particles}`,
+    ].join("\n");
+    if (this.card.textContent !== text) this.card.textContent = text;
+  }
+}
+
+function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
+  g.fillStyle = "rgba(10, 6, 2, 0.75)";
+  const w = g.measureText(text).width + 8;
+  g.fillRect(x - w / 2, y - 10, w, 13);
+  g.fillStyle = color;
+  g.fillText(text, x, y);
+}

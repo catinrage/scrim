@@ -13,9 +13,12 @@ import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
 
 /** Height of a name tag above the floor (m): just over the helmet. */
 const TAG_HEIGHT = 2.05;
-/** Damage numbers start at chest height and rise this far (CSS px) over their life. */
+/** Damage numbers start above the target's head, off to one side of the crosshair, and rise over their life (CSS px). */
 const NUMBER_HEIGHT = 1.5;
-const NUMBER_RISE = 34;
+const NUMBER_LIFT = 24;
+const NUMBER_RISE = 30;
+/** Sideways offsets taken in turn, so numbers from a burst fan out instead of stacking. */
+const NUMBER_SPREAD = [14, 30, 6, 38, 22] as const;
 
 export interface Projector {
   /** CSS px of a world point at height z, or null when it is off screen. */
@@ -33,7 +36,8 @@ interface Tag {
 export class Floaters {
   readonly root: HTMLElement;
   private readonly tags = new Map<number, Tag>();
-  private readonly numbers = new Map<DamageNumber, HTMLElement>();
+  private readonly numbers = new Map<DamageNumber, { node: HTMLElement; dx: number }>();
+  private spread = 0;
 
   constructor(mount: HTMLElement) {
     this.root = el("div", "floaters");
@@ -62,20 +66,21 @@ export class Floaters {
   }
 
   renderNumbers(list: readonly DamageNumber[], enabled: boolean, proj: Projector): void {
-    for (const [n, node] of this.numbers) {
+    for (const [n, entry] of this.numbers) {
       if (enabled && list.includes(n)) continue;
-      node.remove();
+      entry.node.remove();
       this.numbers.delete(n);
     }
     if (!enabled) return;
     for (const n of list) {
       const at = proj.toScreen(n.x, n.y, NUMBER_HEIGHT);
-      let node = this.numbers.get(n);
-      if (!node) {
-        node = el("span", "dmg");
-        this.numbers.set(n, node);
-        this.root.append(node);
+      let entry = this.numbers.get(n);
+      if (!entry) {
+        entry = { node: el("span", "dmg"), dx: NUMBER_SPREAD[this.spread++ % NUMBER_SPREAD.length]! };
+        this.numbers.set(n, entry);
+        this.root.append(entry.node);
       }
+      const node = entry.node;
       if (!at) {
         node.style.opacity = "0";
         continue;
@@ -86,7 +91,7 @@ export class Floaters {
       node.classList.toggle("is-kill", n.kill);
       node.classList.toggle("is-big", n.amount >= 60);
       const rise = NUMBER_RISE * (1 - (1 - t) * (1 - t));
-      node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${(at.y - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;
+      node.style.transform = `translate3d(${(at.x + entry.dx).toFixed(1)}px, ${(at.y - NUMBER_LIFT - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;
       node.style.opacity = (t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3)).toFixed(2);
     }
   }
@@ -94,7 +99,7 @@ export class Floaters {
   clear(): void {
     for (const tag of this.tags.values()) tag.node.remove();
     this.tags.clear();
-    for (const node of this.numbers.values()) node.remove();
+    for (const e of this.numbers.values()) e.node.remove();
     this.numbers.clear();
   }
 

@@ -21,9 +21,9 @@ interface RingLook {
 
 /** Warm and faint: heard, not seen. */
 export const PING_LOOK: Readonly<Record<PingKind, RingLook>> = {
-  shot: { size: 0.35, sizeEnd: 3.4, life: 0.9, color: [0.55, 0.42, 0.26], echo: true },
-  blast: { size: 0.6, sizeEnd: 7.5, life: 1.3, color: [0.7, 0.45, 0.22], echo: true },
-  step: { size: 0.2, sizeEnd: 1.3, life: 0.6, color: [0.36, 0.3, 0.22], echo: false },
+  shot: { size: 0.35, sizeEnd: 3.4, life: 0.9, color: [0.46, 0.33, 0.18], echo: true },
+  blast: { size: 0.6, sizeEnd: 7.5, life: 1.3, color: [0.62, 0.38, 0.16], echo: true },
+  step: { size: 0.2, sizeEnd: 1.3, life: 0.6, color: [0.3, 0.24, 0.16], echo: false },
 };
 
 /** Ground height the rings are drawn at (just above the floor). */
