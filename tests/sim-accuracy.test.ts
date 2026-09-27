@@ -150,6 +150,28 @@ describe("spread", () => {
     expect(spreadCone(s)).toBeGreaterThan(0.1);
   });
 
+  test("scoped and still, every Longshot shot at its full rate is perfect (the spread settles while the bolt cycles)", () => {
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = addAt(sim, 5.5, 4.5);
+    arm(s, "longshot");
+    runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Alt })]]));
+    // A fresh press every other tick: each shot leaves the moment the bolt allows.
+    const log = runTicks(sim, 64 * 8, (i) => new Map([[s.id, cmd({ buttons: i % 2 === 1 ? BUTTON.Fire : 0 })]]));
+    const shots = of(log, "shot");
+    expect(shots.length).toBeGreaterThanOrEqual(5);
+    for (const e of shots) {
+      expect(e.spread).toBe(0);
+      expect(e.angle).toBe(0);
+    }
+    for (const a of bulletAngles(log, s.id)) expect(a).toBeCloseTo(0, 12);
+    // Unscoped, the same rhythm is still wild: at least the base spread on every shot.
+    runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    expect(s.scope).toBe(0);
+    const wild = of(runTicks(sim, 64 * 4, (i) => new Map([[s.id, cmd({ buttons: i % 2 === 1 ? BUTTON.Fire : 0 })]])), "shot");
+    for (const e of wild) expect(e.spread!).toBeGreaterThanOrEqual(WEAPONS.longshot.spread.base);
+  });
+
   test("the Scattergun fans its 12 pellets across its cone", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);

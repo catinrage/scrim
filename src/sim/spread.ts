@@ -102,14 +102,23 @@ export function afterShot(s: Soldier, def: WeaponDef): void {
 }
 
 /**
+ * Whether the extra spread may settle this tick. Automatic and semi-automatic
+ * guns recover only once they stop cycling, so sustained fire never
+ * recovers; a bolt-action's cycle is working the bolt, not firing, so it
+ * settles meanwhile — a scoped, still Longshot is perfect on every shot
+ * (PLAN §4), not only the first.
+ */
+const settles = (s: Soldier, def: WeaponDef): boolean => s.fireCooldown <= 0 || def.mode === "bolt";
+
+/**
  * Per-tick recovery on ticks without a shot: the extra spread shrinks while
- * the gun is not cycling, the kick settles back, and a rested trigger ends
- * the burst.
+ * the gun is not cycling (bolt-actions: also while the bolt is worked), the
+ * kick settles back, and a rested trigger ends the burst.
  */
 export function recoverAccuracy(s: Soldier, def: WeaponDef, dt: number, fired: boolean): void {
   if (fired) return;
   s.sinceShot = Math.min(SINCE_SHOT_CAP, s.sinceShot + dt);
-  if (s.fireCooldown <= 0 && s.spread > 0) s.spread = Math.max(0, s.spread - def.spread.recovery * dt);
+  if (settles(s, def) && s.spread > 0) s.spread = Math.max(0, s.spread - def.spread.recovery * dt);
   const reset = burstResetTime(def);
   if (s.recoil !== 0) {
     const settle = (recoilPeak(def) / reset) * dt;
