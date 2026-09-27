@@ -24,7 +24,7 @@
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
 import { visibleEnemy } from "./bot-senses";
-import { BUTTON, type Command } from "./command";
+import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
@@ -86,11 +86,19 @@ interface Intent {
 
 const ZERO: Vec2 = { x: 0, y: 0 };
 
-/** Commands for every living bot that was not given one this tick (none when the AI is off). */
+/**
+ * Commands for every living bot that was not given one this tick. With the AI
+ * off a bot stands still (no command), except to switch its flashlight to
+ * what `rules.botFlashlights` asks (night).
+ */
 export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>): Map<number, Command> {
   const out = new Map<number, Command>();
-  if (!ctx.state.rules.botsAi) return out;
-  for (const s of ctx.state.soldiers) if (s.bot && s.alive && !given.has(s.id)) out.set(s.id, think(ctx, s, s.bot));
+  const rules = ctx.state.rules;
+  for (const s of ctx.state.soldiers) {
+    if (!s.bot || !s.alive || given.has(s.id)) continue;
+    if (rules.botsAi) out.set(s.id, think(ctx, s, s.bot));
+    else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
+  }
   return out;
 }
 
@@ -105,6 +113,7 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   let buttons = intent.buttons;
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
+  buttons |= lamp(s, rules);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: weaponSlot(s, rules) };
 }
 
@@ -267,6 +276,9 @@ function trigger(s: Soldier): number {
 
 /** A press: the button down this tick only if it was up last tick. */
 const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
+
+/** Press F until the flashlight agrees with the rule (on at night). */
+const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== rules.botFlashlights ? edge(s, BUTTON.Flashlight) : 0);
 
 /** Out of a fight: reload a gun that is running low. */
 function tidy(s: Soldier, rules: SimRules): number {
