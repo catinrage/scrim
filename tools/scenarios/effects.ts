@@ -18,12 +18,18 @@
  *   by smokeExtent().
  * - `fx-death`: a kill and the blood pool spreading under the body.
  * - `fx-steps`: running over sand: dust and footprints that fade.
- * - `fx-night`: a night shot lighting the arcade (§8 moment 4).
+ * - `fx-soak`: a 3 v 3 bot firefight with two HEs, checking every budget.
+ * - `fx-night`: a night shot lighting the arcade (§8 moment 4), and one in
+ *   the open yard whose flash light throws a crate stack's shadow.
  */
 import { fail, log, run, type Scenarios } from "./common";
+import { soak } from "./effects-soak";
 import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hitMe, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
 
 export const EFFECTS_SCENARIOS: Scenarios = {
+  /** A bot firefight (?ai=1&bots=3v3) with two HEs in it: budgets, NaN, the blasts' fire, CPU time (effects-soak.ts). */
+  "fx-soak": soak,
+
   /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
   async "fx-burst"(page, snap) {
     await still(page);
@@ -332,5 +338,17 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await hold(page, 0.4);
     await snap("after");
     await log(page, "night");
+    // In the open yard by a crate stack: the flash light throws the stack's shadow across the dark sand.
+    await run(page, "__echo.teleport(13.0, 14.5)");
+    await run(page, "__echo.setAim(17, 12.5)");
+    await hold(page, 0.4);
+    await pin(page, 15, 13.5, 7);
+    await hold(page, 0.05);
+    await snap("yard-dark");
+    await fireShots(page, 1);
+    await snap("yard-flash-shadow");
+    await hold(page, 3 / 64);
+    await snap("yard-tracer");
+    await unpin(page);
   },
 };

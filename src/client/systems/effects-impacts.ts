@@ -88,18 +88,18 @@ function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void 
   for (let i = 0; i < sparks; i++) {
     const a = Math.atan2(e.ny, e.nx) + rng.range(-1.2, 1.2);
     const v = rng.range(1.5, 6.5);
-    ctx.glow.spawn({ x, y, z: e.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 2.5), life: rng.range(0.12, 0.38), size: rng.range(0.015, 0.028), color: scale(SPARK, rng.range(0.7, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.045, drag: 2, gravity: 7, bounce: true });
+    ctx.glow.spawn({ x, y, z: e.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 2.5), life: rng.range(0.12, 0.38), size: rng.range(0.015, 0.028), color: scale(SPARK, rng.range(0.7, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.045, drag: 2, gravity: 7, walls: true });
   }
   if (e.ricochet) {
     const a = Math.atan2(e.ny, e.nx) + rng.range(-1.3, 1.3);
-    ctx.glow.spawn({ x, y, z: e.z, vx: Math.cos(a) * 16, vy: Math.sin(a) * 16, vz: rng.range(0, 2), life: 0.1, size: 0.03, color: scale(SPARK, 1.5), kind: GLOW_KIND.Spark, stretch: 0.03 });
+    ctx.glow.spawn({ x, y, z: e.z, vx: Math.cos(a) * 16, vy: Math.sin(a) * 16, vz: rng.range(0, 2), life: 0.1, size: 0.03, color: scale(SPARK, 1.5), walls: true, kind: GLOW_KIND.Spark, stretch: 0.03 });
   }
   // A puff of dust off the face.
   const dust = DUST[surf];
   const puffs = fx.budget(ctx.lit, surf === "metal" ? 1 : pellet ? 1 : 3, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
     const v = rng.range(0.4, 1.4);
-    ctx.lit.spawn({ x, y, z: e.z + rng.range(-0.05, 0.05), vx: e.nx * v + rng.range(-0.3, 0.3), vy: e.ny * v + rng.range(-0.3, 0.3), vz: rng.range(-0.1, 0.3), life: rng.range(0.6, 1.3), size: rng.range(0.05, 0.09), sizeEnd: rng.range(0.28, 0.5), color: dust, alpha: rng.range(0.3, 0.5), drag: 3, gravity: 0.3, kind: LIT_KIND.Puff, fadeIn: 0.03 });
+    ctx.lit.spawn({ x, y, z: e.z + rng.range(-0.05, 0.05), vx: e.nx * v + rng.range(-0.3, 0.3), vy: e.ny * v + rng.range(-0.3, 0.3), vz: rng.range(-0.1, 0.3), life: rng.range(0.6, 1.3), size: rng.range(0.05, 0.09), sizeEnd: rng.range(0.28, 0.5), color: dust, alpha: rng.range(0.3, 0.5), drag: 3, gravity: 0.3, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
   // Chips that fall and bounce (splinters off crates, sand out of sandbags).
   chips(fx, x, y, e.z, e.nx, e.ny, surf, Math.round(CHIP_COUNT[surf] * k));
@@ -159,20 +159,20 @@ function floorImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void
     for (let i = 0; i < n; i++) {
       const a = dir + rng.range(-0.9, 0.9);
       const v = rng.range(0.4, 1.6);
-      ctx.lit.spawn({ x: e.x, y: e.y, z: 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1.2, 3.4), life: rng.range(0.5, 0.9), size: rng.range(0.012, 0.022), color: scale(DUST[surf], rng.range(0.9, 1.1)), gravity: 9.8, kind: LIT_KIND.Chunk, bounce: true, restitution: 0.1, friction: 0.3 });
+      ctx.lit.spawn({ x: e.x, y: e.y, z: 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1.2, 3.4), life: rng.range(0.5, 0.9), size: rng.range(0.012, 0.022), color: scale(DUST[surf], rng.range(0.9, 1.1)), gravity: 9.8, kind: LIT_KIND.Chunk, walls: true, restitution: 0.1, friction: 0.3 });
     }
   } else {
     const n = fx.budget(ctx.glow, surf === "stone" ? 3 : 0, TIER.Normal);
     for (let i = 0; i < n; i++) {
       const a = dir + rng.range(-1, 1);
       const v = rng.range(1.5, 4);
-      ctx.glow.spawn({ x: e.x, y: e.y, z: 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.5, 2), life: rng.range(0.1, 0.25), size: 0.018, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.04, gravity: 7, bounce: true });
+      ctx.glow.spawn({ x: e.x, y: e.y, z: 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.5, 2), life: rng.range(0.1, 0.25), size: 0.018, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.04, gravity: 7, walls: true });
     }
     chips(fx, e.x, e.y, 0.02, Math.cos(dir), Math.sin(dir), surf, pellet ? 1 : 2);
   }
   const puffs = fx.budget(ctx.lit, pellet ? 1 : 2, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
-    ctx.lit.spawn({ x: e.x, y: e.y, z: 0.05, vx: rng.range(-0.3, 0.3) + Math.cos(dir) * 0.3, vy: rng.range(-0.3, 0.3) + Math.sin(dir) * 0.3, vz: rng.range(0.2, 0.5), life: rng.range(0.7, 1.2), size: 0.06, sizeEnd: rng.range(0.3, 0.45), color: DUST[surf], alpha: soft ? 0.4 : 0.3, drag: 2.5, kind: LIT_KIND.Puff, fadeIn: 0.03 });
+    ctx.lit.spawn({ x: e.x, y: e.y, z: 0.05, vx: rng.range(-0.3, 0.3) + Math.cos(dir) * 0.3, vy: rng.range(-0.3, 0.3) + Math.sin(dir) * 0.3, vz: rng.range(0.2, 0.5), life: rng.range(0.7, 1.2), size: 0.06, sizeEnd: rng.range(0.3, 0.45), color: DUST[surf], alpha: soft ? 0.4 : 0.3, drag: 2.5, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
   fx.decals.add({ x: e.x, y: e.y, z: ctx.sim.map.groundAt(e.x, e.y), radius: soft ? 0.05 : 0.03, rot: dir, kind: DECAL_KIND.BulletHole, color: soft ? scale(DUST[surf], 0.45) : HOLE, alpha: soft ? 0.55 : 0.85, seed: rng.next() });
 }
@@ -199,7 +199,7 @@ function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   for (let i = 0; i < mist; i++) {
     const a = e.angle + rng.range(-0.6, 0.6);
     const v = rng.range(0.6, 2.2);
-    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z * rng.range(0.75, 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.1, 0.3), life: rng.range(0.3, 0.6), size: 0.06, sizeEnd: rng.range(0.25, 0.4), color: BLOOD, alpha: rng.range(0.35, 0.55), drag: 4, kind: LIT_KIND.Puff, fadeIn: 0.02 });
+    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z * rng.range(0.75, 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.1, 0.3), life: rng.range(0.3, 0.6), size: 0.06, sizeEnd: rng.range(0.25, 0.4), color: BLOOD, alpha: rng.range(0.35, 0.55), drag: 4, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.02 });
   }
   // Droplets flung along the blow; they land as decals.
   const drops = fx.budget(ctx.lit, Math.round((blast ? 14 : 9) * k), TIER.Normal);
@@ -220,7 +220,7 @@ function straw(fx: FxEnv, x: number, y: number, z: number, angle: number, n: num
   }
   const puffs = fx.budget(ctx.lit, 2, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
-    ctx.lit.spawn({ x, y, z, vx: Math.cos(angle) * 0.6 + rng.range(-0.3, 0.3), vy: Math.sin(angle) * 0.6 + rng.range(-0.3, 0.3), vz: rng.range(0, 0.3), life: rng.range(0.6, 1), size: 0.07, sizeEnd: 0.4, color: [0.78, 0.68, 0.48], alpha: 0.3, drag: 3, kind: LIT_KIND.Puff, fadeIn: 0.03 });
+    ctx.lit.spawn({ x, y, z, vx: Math.cos(angle) * 0.6 + rng.range(-0.3, 0.3), vy: Math.sin(angle) * 0.6 + rng.range(-0.3, 0.3), vz: rng.range(0, 0.3), life: rng.range(0.6, 1), size: 0.07, sizeEnd: 0.4, color: [0.78, 0.68, 0.48], alpha: 0.3, drag: 3, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
 }
 
@@ -273,6 +273,6 @@ export function onStep(fx: FxEnv, e: SimEventMap["step"]): void {
   for (let i = 0; i < n; i++) {
     const a = heading + Math.PI + rng.range(-1.2, 1.2);
     const v = rng.range(0.2, 0.7);
-    ctx.lit.spawn({ x: px, y: py, z: 0.04, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.1, 0.35), life: rng.range(0.6, 1.1), size: 0.05, sizeEnd: rng.range(0.22, 0.34), color: DUST[e.surface], alpha: rng.range(0.22, 0.34), drag: 2.5, kind: LIT_KIND.Puff, fadeIn: 0.04 });
+    ctx.lit.spawn({ x: px, y: py, z: 0.04, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.1, 0.35), life: rng.range(0.6, 1.1), size: 0.05, sizeEnd: rng.range(0.22, 0.34), color: DUST[e.surface], alpha: rng.range(0.22, 0.34), drag: 2.5, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.04 });
   }
 }
