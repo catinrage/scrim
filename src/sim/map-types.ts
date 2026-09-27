@@ -88,7 +88,9 @@ export interface PropInfo {
 
 export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
   palm: { block: 0.22, onRoof: false },
-  lantern: { block: 0, onRoof: false, light: { color: [1.0, 0.62, 0.3], radius: 5.5, height: 2.0 } },
+  // Hangs clear below a covered roof (COVERED_ROOF_HEIGHT), so no part of it catches the sun; a short reach, so
+  // lanterns four tiles apart leave pools of light with dimmer floor between them.
+  lantern: { block: 0, onRoof: false, light: { color: [1.0, 0.62, 0.3], radius: 4.6, height: 1.8 } },
   floodlight: { block: 0.25, onRoof: false, light: { color: [1.0, 0.92, 0.8], radius: 11, height: 3.2 } },
   barrel: { block: 0.32, onRoof: false },
   well: { block: 0.75, onRoof: false },

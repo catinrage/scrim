@@ -26,6 +26,8 @@ const MOTH_RATE = 14;
 /** Motes scatter sunlight toward the eye far more than a matte surface would: an albedo above 1. */
 const MOTE_COLOR = [2.3, 2.05, 1.7] as const;
 const MOTH_COLOR = [1.5, 1.4, 1.2] as const;
+/** How much fainter the motes are at full night. */
+const NIGHT_MOTE_FADE = 0.75;
 
 /** Points on the edges between covered floor and open floor: where the light falls in. */
 export function openings(map: GameMap): { x: number; y: number }[] {
@@ -56,8 +58,8 @@ export function ambienceSystem(): ClientSystem {
   let moths = 0;
   let lastX = Number.NaN;
   let lastY = Number.NaN;
-  /** One dust mote somewhere in the view (half of them at the openings); `life` in seconds. */
-  const spawnMote = (lit: ClientContext["lit"], view: ViewRect, inView: readonly { x: number; y: number }[], life: number) => {
+  /** One dust mote somewhere in the view (half of them at the openings); `life` in seconds, `fade` scales its opacity. */
+  const spawnMote = (lit: ClientContext["lit"], view: ViewRect, inView: readonly { x: number; y: number }[], life: number, fade: number) => {
     let x: number;
     let y: number;
     if (inView.length > 0 && rng.chance(AT_OPENINGS)) {
@@ -79,7 +81,7 @@ export function ambienceSystem(): ClientSystem {
       life,
       size: rng.range(0.035, 0.065),
       color: MOTE_COLOR,
-      alpha: rng.range(0.3, 0.6),
+      alpha: rng.range(0.3, 0.6) * fade,
       drag: 0.2,
       kind: LIT_KIND.Dust,
     });
@@ -103,15 +105,17 @@ export function ambienceSystem(): ClientSystem {
       const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1.5);
       const hours = ctx.settings.timeOfDay;
       const inView = arches.filter((a) => distToRect(view, a.x, a.y) === 0);
+      // At night the motes all but vanish: only lamplight would show them, and the moon turned them into a blue sprinkle.
+      const fade = 1 - NIGHT_MOTE_FADE * darkness(hours);
       // Dust: a settled view's worth at once after a jump (with their lives part spent), then a steady trickle.
       const jumped = !(Math.hypot(cam.x - lastX, cam.y - lastY) < JUMP);
       lastX = cam.x;
       lastY = cam.y;
-      if (jumped) for (let i = 0; i < MOTES_SETTLED; i++) spawnMote(ctx.lit, view, inView, rng.range(0.6, 9));
+      if (jumped) for (let i = 0; i < MOTES_SETTLED; i++) spawnMote(ctx.lit, view, inView, rng.range(0.6, 9), fade);
       moteDue += dt * MOTE_RATE;
       while (moteDue >= 1) {
         moteDue--;
-        spawnMote(ctx.lit, view, inView, rng.range(5, 9));
+        spawnMote(ctx.lit, view, inView, rng.range(5, 9), fade);
       }
       // Moths, round the lamps that are lit.
       const night = Math.max(0, darkness(hours) - 0.4) / 0.6;

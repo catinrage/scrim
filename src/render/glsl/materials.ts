@@ -128,6 +128,12 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
 
 // ----------------------------------------------------------------- solids ---
 
+/** 1 if tile t is a sandbag solid. */
+float bagAt(ivec2 t) {
+  Tile n = tileAt(t);
+  return n.height > 0.0 && n.wallMat == WALL_SANDBAG ? 1.0 : 0.0;
+}
+
 /** A face (isTop false: hit at pos with outward normal n) or the top of solid tile t. */
 Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
   float top = ti.height;
@@ -179,9 +185,10 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     vec2 cq = isTop ? f.yx : vec2(fu, z - stack * modH);
     m = crateMat(cq, isTop ? vec2(1.0) : vec2(1.0, modH), nIn, isTop ? B : T, isTop ? T : B, fract(ti.variant * 7.0 + stack * 0.37));
   } else if (wm == WALL_SANDBAG) {
-    // From above, the bags lie along the wall's run (the axis with more solid neighbours; a berm two bags deep runs its long way).
-    float runX = step(0.01, heightAt(t + ivec2(-1, 0))) + step(0.01, heightAt(t + ivec2(1, 0)));
-    float runY = step(0.01, heightAt(t + ivec2(0, -1))) + step(0.01, heightAt(t + ivec2(0, 1)));
+    // From above, the bags lie along the berm's run: the axis with more sandbags beside it (two tiles out
+    // count half, so a berm two bags deep runs its long way to its very ends; walls beside it do not count).
+    float runX = bagAt(t + ivec2(-1, 0)) + bagAt(t + ivec2(1, 0)) + 0.5 * (bagAt(t + ivec2(-2, 0)) + bagAt(t + ivec2(2, 0)));
+    float runY = bagAt(t + ivec2(0, -1)) + bagAt(t + ivec2(0, 1)) + 0.5 * (bagAt(t + ivec2(0, -2)) + bagAt(t + ivec2(0, 2)));
     bool alongX = runX >= runY;
     vec2 sq = isTop ? (alongX ? q : q.yx) : q;
     vec3 sT = isTop ? (alongX ? T : B) : T;
