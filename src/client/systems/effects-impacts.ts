@@ -115,7 +115,10 @@ function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void 
     marks.push(fx.time);
     fx.stats.wallMarks = marks.length;
     // Upright on the face: its direction is the face normal (an oriented particle that never moves).
-    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z, life: WALL_MARK_LIFE, size: pellet ? 0.07 : 0.1, color: CHIPS[surf], kind: LIT_KIND.WallMark, angle: Math.atan2(e.ny, e.nx), spin: 0, fadeIn: 1e-4, fadeOut: 4 });
+    // Kept below the top of the wall it is in (a low wall's hits are just under its top).
+    const size = pellet ? 0.09 : 0.13;
+    const top = ctx.sim.map.heightAt(Math.floor(e.x - e.nx * 0.05), Math.floor(e.y - e.ny * 0.05));
+    ctx.lit.spawn({ x: e.x, y: e.y, z: Math.max(size, Math.min(e.z, top - size)), life: WALL_MARK_LIFE, size, color: CHIPS[surf], kind: LIT_KIND.WallMark, angle: Math.atan2(e.ny, e.nx), spin: 0, fadeIn: 1e-4, fadeOut: 4 });
   }
 }
 
