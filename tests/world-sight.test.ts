@@ -149,6 +149,10 @@ describe("occlusion rows: the texture layout", () => {
     expect(rowAngle(OCC_ANGLES - 1, OCC_ANGLES)).toBeCloseTo(Math.PI - Math.PI / OCC_ANGLES, 9);
     const row = eyeRow(dust, SPOTS.well.x + 1, SPOTS.well.y + 1, [], OCC_ANGLES);
     for (const i of [0, 17, 255, 400, OCC_ANGLES - 1]) expect(sampleRow(row, rowAngle(i, OCC_ANGLES))).toBeCloseTo(row[i]!, 5);
+    // Due west (±π) sits between the last texel and the first: the texture wraps (REPEAT), it does not clamp.
+    const seam = (row[OCC_ANGLES - 1]! + row[0]!) / 2;
+    expect(sampleRow(row, Math.PI)).toBeCloseTo(seam, 4);
+    expect(sampleRow(row, -Math.PI)).toBeCloseTo(seam, 4);
   });
 
   test("row 0 is the eye, row 1 + i is light i; rows without a light are open (OCC_FAR)", () => {

@@ -214,13 +214,14 @@ export function eyeRow(
   return out;
 }
 
-/** Read a row the way the shader does: linear between the two nearest texels, clamped at the ends. */
+/** Read a row the way the shader does: linear between the two nearest texels, wrapping round at ±π (REPEAT). */
 export function sampleRow(row: Float32Array, angle: number): number {
   const n = row.length;
-  const f = Math.min(n - 1, Math.max(0, angleTexel(angle, n)));
-  const i = Math.floor(f);
-  const j = Math.min(n - 1, i + 1);
-  const t = f - i;
+  const f = angleTexel(angle, n);
+  const f0 = Math.floor(f);
+  const t = f - f0;
+  const i = ((f0 % n) + n) % n;
+  const j = (i + 1) % n;
   return row[i]! * (1 - t) + row[j]! * t;
 }
 

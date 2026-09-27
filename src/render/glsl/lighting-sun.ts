@@ -12,7 +12,8 @@
  * to anything that could block it (a 3D clearance, see sunClearance); the
  * penumbra widens with distance from the occluder (clearance / distance), and
  * inside the shadow the depth of the block below the ray softens the other
- * half.
+ * half. Two blocks that touch only at a corner leave no gap: a ray passing
+ * between them is stopped (no sliver of sun through the seam).
  *
  * casterShadow(): props that stand above the floor (palm trunks and crowns,
  * barrels, the well, lamp posts) as analytic shapes from the frame block
@@ -81,16 +82,28 @@ float sunMarch(vec3 P) {
     float h = ti.height;
     if ((ti.flags & FLAG_COVERED_L) != 0) h = max(h, ROOF_H);
     vec2 f = q - cell;
-    float exitS = min(
-      d.x > 1e-5 ? (1.0 - f.x) / d.x : (d.x < -1e-5 ? f.x / -d.x : 1e9),
-      d.y > 1e-5 ? (1.0 - f.y) / d.y : (d.y < -1e-5 ? f.y / -d.y : 1e9)
-    );
+    float tx = d.x > 1e-5 ? (1.0 - f.x) / d.x : (d.x < -1e-5 ? f.x / -d.x : 1e9);
+    float ty = d.y > 1e-5 ? (1.0 - f.y) / d.y : (d.y < -1e-5 ? f.y / -d.y : 1e9);
+    float exitS = min(tx, ty);
+    float blur = pen * s + 0.02;
     if (h > z) {
       // The ray runs into the side of this block. Umbra, except where it only
       // grazes it: under the top edge by a little, or across a corner.
       float depth = min(h - z, exitS * 0.7);
-      vis = min(vis, clamp(0.5 - depth / (pen * s + 0.02) * 0.5, 0.0, 1.0));
+      vis = min(vis, clamp(0.5 - depth / blur * 0.5, 0.0, 1.0));
       if (vis <= 0.001) return 0.0;
+    }
+    // Leaving the tile close to a corner: when both tiles beside that corner
+    // stand above the ray, it cannot slip between two blocks that touch only
+    // at the corner (each alone would pass for a soft graze).
+    if (abs(tx - ty) < blur * 1.6 + 0.02) {
+      float zc = z + exitS * slope;
+      ivec2 ic = ivec2(cell);
+      Tile sx = tileAt(ic + ivec2(d.x > 0.0 ? 1 : -1, 0));
+      Tile sy = tileAt(ic + ivec2(0, d.y > 0.0 ? 1 : -1));
+      float hx = (sx.flags & FLAG_COVERED_L) != 0 ? max(sx.height, ROOF_H) : sx.height;
+      float hy = (sy.flags & FLAG_COVERED_L) != 0 ? max(sy.height, ROOF_H) : sy.height;
+      if (min(hx, hy) > zc) return 0.0;
     }
     s += max(exitS + 1e-3, sunSkip(q, z) - 0.06);
   }
