@@ -94,6 +94,49 @@ export async function slide(page: Page, root: string, name: string, value: numbe
   await step(page, 1 / 30);
 }
 
+/**
+ * Every listed element (the visible ones) lies inside the window and no two overlap. Names the offenders.
+ */
+export async function checkLayout(page: Page, what: string, selectors: readonly string[]): Promise<void> {
+  await settle(page);
+  const boxes = await get<{ sel: string; x: number; y: number; r: number; b: number }[]>(
+    page,
+    `${js(selectors)}.flatMap((sel) => { const n = document.querySelector(sel); if (!n || n.offsetParent === null) return []; const b = n.getBoundingClientRect(); return [{ sel, x: b.left, y: b.top, r: b.right, b: b.bottom }]; })`,
+  );
+  const size = await get<{ w: number; h: number }>(page, "({ w: innerWidth, h: innerHeight })");
+  const out = boxes.filter((b) => b.x < -0.5 || b.y < -0.5 || b.r > size.w + 0.5 || b.b > size.h + 0.5).map((b) => b.sel);
+  const overlaps: string[] = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!;
+      const c = boxes[j]!;
+      if (a.x < c.r - 0.5 && c.x < a.r - 0.5 && a.y < c.b - 0.5 && c.y < a.b - 0.5) overlaps.push(`${a.sel} × ${c.sel}`);
+    }
+  }
+  check(out.length === 0, `${what} at ${size.w}×${size.h}: inside the window${out.length ? ` (out: ${out.join(", ")})` : ""}`);
+  check(overlaps.length === 0, `${what} at ${size.w}×${size.h}: nothing overlaps${overlaps.length ? ` (${overlaps.join("; ")})` : ""}`);
+}
+
+/**
+ * A busy moment for layout shots: counted ammo on a low magazine (a hint), a teammate and Viper in sight,
+ * a burst into Viper (hit marker, damage number) and four rows in the kill feed (dummies falling far away).
+ */
+export async function fillScene(page: Page): Promise<void> {
+  const { me, enemy } = await faceViper(page, true);
+  await run(
+    page,
+    `(() => { const g = __echo.game; const mate = g.sim.state.soldiers.find((s) => s.team === g.sim.soldier(${me}).team && s.id !== ${me}); if (mate) g.teleport(6.5, 19.5, mate.id); g.settings.infiniteAmmo = false; g.applySettings(); g.sim.soldier(${me}).slots[0].mag = 6; })()`,
+  );
+  await step(page, 0.3);
+  await step(page, 0.1, { buttons: 1 });
+  await run(
+    page,
+    `(() => { const g = __echo.game; const s = g.sim.state.soldiers; const d = g.sim.state.dummies; const kill = (k, v, source) => g.sim.events.emit("death", { victimId: d[v].id, victimKind: "dummy", killerId: k, source, x: -50, y: -50, angle: 0, headshot: false });
+      kill(s[s.length - 1].id, 0, "longshot"); kill(s[1].id, 1, "scattergun"); kill(${me}, 2, "knife"); kill(${enemy}, 3, "he"); })()`,
+  );
+  await step(page, 1 / 30);
+}
+
 /** Two bots a side (the scoreboard wants a crowd). */
 export async function reopenWithBots(page: Page): Promise<void> {
   const url = new URL(page.url());
