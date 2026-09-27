@@ -58,6 +58,8 @@ export async function ids(page: Page): Promise<{ me: number; enemy: number }> {
 }
 
 export const layer = (page: Page): Promise<string> => get(page, "__echo.ext.ui.layer()");
+/** The focused control's data-control name (or its tag). */
+export const focused = (page: Page): Promise<string> => get(page, `(() => { const a = document.activeElement; return a?.dataset?.control ?? a?.tagName ?? ""; })()`);
 export const text = (page: Page, sel: string): Promise<string> => get(page, `document.querySelector(${js(sel)})?.textContent ?? ""`);
 export const shown = (page: Page, sel: string): Promise<boolean> => get(page, `(() => { const n = document.querySelector(${js(sel)}); return !!n && !n.hidden && n.offsetParent !== null; })()`);
 

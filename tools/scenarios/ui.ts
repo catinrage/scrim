@@ -6,7 +6,7 @@
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
 import { run, type Scenarios } from "./common";
-import { check, checkLayout, clip, control, domWrites, faceViper, fillScene, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { check, checkLayout, clip, control, domWrites, faceViper, fillScene, focused, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = {
   /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, radar, an enemy's name tag. */
@@ -86,6 +86,16 @@ export const UI_SCENARIOS: Scenarios = {
     await page.click('[data-ui="pause"] [data-action="settings"]');
     await step(page, 1 / 30);
     check((await layer(page)) === "settings", "Settings opens");
+    // The keyboard: the first control has focus, → moves the slider, ↓ the focus, Space flips a switch.
+    await step(page, 0.1);
+    check((await focused(page)) === "master", `Settings opens on the first control (${await focused(page)})`);
+    await press(page, "ArrowRight");
+    check(Math.abs((await get<number>(page, "__echo.game.settings.volumeMaster")) - 0.84) < 1e-6, "→ turns the master volume up a step");
+    for (let i = 0; i < 5; i++) await press(page, "ArrowDown");
+    check((await focused(page)) === "screen-shake", `↓ moves through the controls (${await focused(page)})`);
+    await press(page, "Space");
+    check((await get<number>(page, "__echo.game.camera.shakeScale")) === 0, "Space flips Screen shake off (the camera's shake scale is 0)");
+    await press(page, "Space");
     await slide(page, "settings", "master", 0.35);
     await control(page, "settings", "damage-numbers");
     const s = await get<{ v: number; dn: boolean; stored: string }>(page, `({ v: __echo.game.settings.volumeMaster, dn: __echo.game.settings.damageNumbers, stored: localStorage.getItem("echo-strike:settings:v1") ?? "" })`);
@@ -178,6 +188,19 @@ export const UI_SCENARIOS: Scenarios = {
     check(!(await get<boolean>(page, "__echo.game.controls.enabled")), "the player's input is held while it is open");
     check(!(await get<boolean>(page, "__echo.game.paused")), "the world keeps running");
     const g = (expr: string) => get<unknown>(page, `(() => { const g = __echo.game; return ${expr}; })()`);
+
+    // The keyboard in the drawer: ↓ to the time presets, → picks the next one, ↓ ← → on the hour slider.
+    await press(page, "ArrowDown");
+    await press(page, "ArrowDown");
+    check((await focused(page)) === "time-of-day-noon", `↓ reaches the time presets (${await focused(page)})`);
+    await press(page, "ArrowRight");
+    await press(page, "ArrowRight");
+    check((await g("g.settings.timeOfDay")) === 0, "→ → chooses Night");
+    await press(page, "ArrowDown");
+    await press(page, "ArrowRight");
+    check((await g("g.settings.timeOfDay")) === 1, "→ on the hour slider: 01:00");
+    await press(page, "KeyD");
+    check((await g("g.settings.timeOfDay")) === 1 && (await focused(page)) === "hour", "D, the player's key, leaves the slider alone");
 
     const shots = await get<number>(page, "__echo.game.sim.soldier(__echo.game.localId).shotCount");
     await page.mouse.click(400, 360);

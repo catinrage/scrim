@@ -168,6 +168,37 @@ export function focusables(root: HTMLElement): HTMLElement[] {
   );
 }
 
+/** Slider steps per full range for a key press or a d-pad tap. */
+const NUDGE_STEPS = 24;
+
+/**
+ * ← / → (or the d-pad) on a focused control: a slider moves by 1/24 of its
+ * range (snapped to its step, firing "input" as a drag does); in a segmented
+ * choice the next option is focused and chosen. Returns false for anything else.
+ */
+export function nudge(node: HTMLElement, dir: 1 | -1): boolean {
+  if (node instanceof HTMLInputElement && node.type === "range") {
+    const min = Number(node.min);
+    const max = Number(node.max);
+    const step = Number(node.step) || 1;
+    const by = Math.max(step, Math.round((max - min) / NUDGE_STEPS / step) * step);
+    const value = Math.min(max, Math.max(min, Number(node.value) + dir * by));
+    if (value === Number(node.value)) return true;
+    node.value = String(value);
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+  const row = node.closest(".segmented");
+  if (!row) return false;
+  const options = [...row.querySelectorAll<HTMLElement>(".segment")];
+  const next = options[options.indexOf(node) + dir];
+  if (next) {
+    next.focus({ preventScroll: false });
+    next.click();
+  }
+  return true;
+}
+
 /** Move focus by `dir` through `root`'s controls (wrapping). */
 export function moveFocus(root: HTMLElement, dir: 1 | -1): void {
   const items = focusables(root);
@@ -175,5 +206,6 @@ export function moveFocus(root: HTMLElement, dir: 1 | -1): void {
   const idx = items.indexOf(document.activeElement as HTMLElement);
   const next = items[(idx + dir + items.length) % items.length]!;
   next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: "nearest" });
 }
 

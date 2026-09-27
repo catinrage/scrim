@@ -22,7 +22,7 @@ import { hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels } from ".
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
-import { Menus, moveFocus } from "./menus";
+import { Menus, moveFocus, nudge } from "./menus";
 import { browserStore, loadPrefs, savePrefs } from "./prefs";
 import { Radar, radarBlips } from "./radar";
 import { SandboxPanel } from "./sandbox-panel";
@@ -112,7 +112,7 @@ export class GameUi {
     if (layer === "settings") this.menus.sync();
     if (layer === "pause" || layer === "settings") {
       const screen = layer === "pause" ? this.menus.pause : this.menus.settingsScreen;
-      requestAnimationFrame(() => screen.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true }));
+      screen.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
     } else if (before !== "none" && layer === "none") {
       (document.activeElement as HTMLElement | null)?.blur();
       document.getElementById("view")?.focus({ preventScroll: true });
@@ -296,10 +296,11 @@ export class GameUi {
     if (!screen) return;
     if (input.pressed("menuUp")) moveFocus(screen, -1);
     if (input.pressed("menuDown")) moveFocus(screen, 1);
-    if (input.pressed("menuAccept")) {
-      const active = document.activeElement as HTMLElement | null;
-      if (active && screen.contains(active)) active.click();
-    }
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !screen.contains(active)) return;
+    if (input.pressed("menuLeft")) nudge(active, -1);
+    if (input.pressed("menuRight")) nudge(active, 1);
+    if (input.pressed("menuAccept")) active.click();
   }
 
   private layerRoot(): HTMLElement | null {
@@ -309,24 +310,33 @@ export class GameUi {
     return null;
   }
 
-  /** Leaving the window (alt-tab) pauses, so nobody is shot while away. */
+  /** Leaving the window (alt-tab) pauses, so nobody is shot while away (the drawer does not stop the world). */
   private onBlur = (): void => {
-    if (this.layer === "none") this.setLayer("pause");
+    if (this.layer === "none" || this.layer === "panel") this.setLayer("pause");
   };
 
-  /** Keyboard in menus: ↑ ↓ / W S move through the items, Space presses the focused one (Input blocks its default). */
+  /**
+   * Keyboard in menus (Input cancels the browser's own handling of these keys):
+   * ↑ ↓ move through the items (W S too in the pause menus; in the drawer they
+   * stay the player's), ← → move a slider or a choice, Space presses.
+   */
   private onKey = (e: KeyboardEvent): void => {
     const screen = this.layerRoot();
     if (!screen) return;
     const active = document.activeElement as HTMLElement | null;
-    if (e.code === "Space" && active && screen.contains(active) && active.matches("button, input[type=checkbox]")) {
+    const inside = !!active && screen.contains(active);
+    if (e.code === "Space" && inside && active!.matches("button, input[type=checkbox]")) {
       e.preventDefault();
-      if (!e.repeat) active.click();
+      if (!e.repeat) active!.click();
       return;
     }
-    if (this.layer === "panel") return;
-    const up = e.code === "ArrowUp" || e.code === "KeyW";
-    const down = e.code === "ArrowDown" || e.code === "KeyS";
+    if ((e.code === "ArrowLeft" || e.code === "ArrowRight") && inside) {
+      if (nudge(active!, e.code === "ArrowRight" ? 1 : -1)) e.preventDefault();
+      return;
+    }
+    const letters = this.layer !== "panel";
+    const up = e.code === "ArrowUp" || (letters && e.code === "KeyW");
+    const down = e.code === "ArrowDown" || (letters && e.code === "KeyS");
     if (!up && !down) return;
     e.preventDefault();
     moveFocus(screen, up ? -1 : 1);
