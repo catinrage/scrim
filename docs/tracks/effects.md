@@ -9,11 +9,12 @@ what is left.
 
 | Event | Effect |
 | --- | --- |
-| `shot` | A muzzle flash: an emissive star of flame tongues fanning out of the muzzle, the long one forward (lit kind `Flare`, so it keeps its colour on sunlit sand), a fainter additive star over it for the bloom, a few sparks; a warm **shadow-casting flash light** for 60 ms (priority over lamps; a fifth of its power by day, all of it at night, so one shot lights a dark room); a smoke wisp off the muzzle; the local player's **camera kick** back along the shot and a little shake, per weapon; **brass** thrown to the right (a shotgun hull 0.32 s later on the pump, the Longshot's case 0.5 s later on the bolt) |
-| `bullet` | A **tracer on every bullet**: a streak whose head flies at 80 m/s from the muzzle, stops at the impact and lets its tail catch up. The sim's tracer round (every 3rd for the carbine and sidearm) is brighter, thicker and longer; pellets are short and dim |
+| `shot` | A muzzle flash at the rig's drawn muzzle: an emissive star of flame tongues, the long one forward (lit kind `Flare`, so it keeps its colour on sunlit sand) — deep orange tips, orange-yellow tongues, white only in the small core — dimmer by day so its bloom does not haze it white, and a faint additive star over it for the bloom (stronger at night); a few sparks; a warm **shadow-casting flash light** for 60 ms (priority over lamps; a fifth of its power by day, all of it at night, so one shot lights a dark room); a smoke wisp off the muzzle; the local player's **camera kick** back along the shot and a little shake, per weapon; **brass** thrown to the right out of the rig's ejection port (a shotgun hull 0.32 s later on the pump, the Longshot's case 0.5 s later on the bolt) |
+| `bullet` | A **tracer on every bullet**, from the drawn muzzle (where the flash is) to where the bullet stopped, at the height it struck (a wall face, a low wall's face, a body, the floor at the end of the range): its head flies at 80 m/s, stops at the impact and lets its tail catch up. Two layers: an **emissive core** (lit kind `Tracer`, drawn over the scene so it holds its orange on sunlit sand: deep orange edges, orange-yellow flame, a yellow-white middle and head) and a **glow halo** (glow kind `Tracer`) that is faint by day and blooms at night. The sim's tracer round (every 3rd for the carbine and sidearm) is brighter, wider and longer (3.4 m tail, 2.4 m for the rest); pellets stay short and thin even on a tracer shot (a little hotter) |
+| impacts, hits | Everything a bullet strikes (sparks, dust, chips, holes, blood, straw, the pool) shows **when its tracer gets there** (`tracerDelay`: distance from the drawn muzzle / 80 m/s), not when the instant sim bullet lands; knife and blast hits show at once, and the damage arc, flinch and kick never wait |
 | `whizz` (local) | A flinch (a small kick away from where the round passed, a touch of shake) and that round's tracer is drawn bright as it streaks past |
 | casings | Lit, oriented brass cylinders that tumble, bounce on the floor (bouncy on stone, dead on sand) and off wall faces, land on crate tops, slide and rest, glint in the sun and in lamps (cylinder normal, specular), and stay 14–20 s |
-| `reload` `magOut` | The magazine falls from the gun (lit `Brick`), bounces once or twice and lies ~28 s |
+| `reload` `magOut` | The magazine falls out of the drawn gun's well (just under the rig's ejection port; lit `Brick`), bounces once or twice and lies ~28 s |
 | `impact` wall | Sparks off stone and metal (a streak off glancing hits), a dust puff in the wall's colour, chips that fall and bounce (splinters off crates, sand out of sandbags), and a **bullet hole** standing on the face (lit `WallMark`: an upright quad on the face, dark pit, pale chipped ring, cracks; 160 at most, 45 s each) |
 | `impact` floor | A spray of sand or earth thrown forward, or stone dust and a few sparks and chips; a small mark in the decal map |
 | `hit` body | Blood mist out of the far side and droplets flung along the blow that **land as blood decals** where they fall (particles report their landing); the local player gets a **damage arc** toward the source |
@@ -23,7 +24,7 @@ what is left.
 | grenades | **SDF grenades** (`grenade` entity): the HE an olive egg in a frag grid with the spoon and ring, the flashbang a pale steel tube with a black band and vents, the smoke a green-grey canister with a cream band; tumbling end over end in flight, rolling across their axis on the ground, a soft **shadow** thrown along the sun (longer and fainter the higher it flies), a faint trail in flight |
 | holding a grenade | The **predicted arc** (`predictArc` from the sim) as dots, faint before the pin is out and bright once it is; rings at the bounces and at the landing, in the grenade's colour |
 | `bounce` | Sparks off stone and metal, dust off sand and earth, by impact speed |
-| `explode` | A white-hot core and licks of flame, **lit smoke** boiling up (lit by the fire, then the sun), a **shockwave ring warping the screen** (shock pass), a **ground dust ring** racing out, bouncing **debris**, embers, a **scorch** decal, a **big shadowed light** flash plus a lingering fire glow, **heat haze** for 3.4 s, a **heavy shake** and kick by distance, a short warm screen flash when close |
+| `explode` | A white-hot flash at the heart, then a **fireball of balls of flame drawn over the scene** (lit kind `Fire`, so they hold their colour by day) that boil out and up and cool from white through yellow and orange to a sooty red as they fade, with glow licks over them for the bloom (strong at night only); **lit smoke** boiling up as the fire dies (lit by the fire's glow, then the sun), a **shockwave ring warping the screen** (shock pass) and a faint glowing ring, a **ground dust ring** of pale dust racing out along the floor, bouncing **debris**, embers, a **scorch** decal on the floor it was made on, a **big shadowed light** flash (walls and crates throw long shadows away from it) plus a lingering fire glow, **heat haze** for 3.4 s, a **heavy shake** and kick by distance, a short warm screen flash when close. Fire, smoke and dust stop at walls |
 | `flash` | A white shadowed light, a pop of sparks and white smoke, a shake; a short white screen flash nearby |
 | `blind` (local) | The **whiteout** follows the sim's `flashBlind` every frame; the frame of the bang is frozen as the **afterimage**, which shows through as the white fades |
 | `smoke` | A **thick lit cloud** recomputed every frame from `smokeExtent()` (28 seeded puffs turning slowly, spread and sized by the current radius, opacity by density), so it swells for 2 s, holds and thins exactly as the sim's line of sight and the fog of war do; wisps curl off its edge downwind; the canister lies at its heart hissing out its first seconds |
@@ -50,13 +51,12 @@ decal queue until it sees the spot, so a pool in the fog does not give a kill aw
 | `client/systems/effects.ts` | `effectsSystem()`: subscribes to the sim events, runs the handlers, draws lights, shocks, decals, grenades, clouds, the arc and the post layers; `__echo.ext.effects` |
 | `client/systems/effects-core.ts` | `FxEnv` (context, cosmetic RNG, decal queue, delayed jobs, stats, the fog-of-war rule `hidden()`, `budget()`), `TimedLights` (flash lights with a life, capped at `MAX_FX_LIGHTS`, explosions win), `TimedShocks` (rings, haze; `MAX_FX_SHOCKS`), `budgeted()` and `TIER` |
 | `client/systems/effects-guns.ts` | Shots, casings, tracers, whizz, magazines. `TRACER_SPEED`, `FLASH_LIFE`, `DAY_LIGHT` |
-| `client/systems/effects-impacts.ts` | Wall and floor impacts, bodies, dummies, droplet landings → decals, deaths, footsteps. `MAX_WALL_MARKS`, `WALL_MARK_LIFE` |
+| `client/systems/effects-impacts.ts` | Wall and floor impacts, bodies, dummies (shown when the tracer arrives: `tracerDelay`), droplet landings → decals, deaths, footsteps. `MAX_WALL_MARKS`, `WALL_MARK_LIFE` |
 | `client/systems/effects-grenades.ts` | Grenade entities and shadows, trails, the predicted arc, bounces. `GRENADE_LOOK` |
 | `client/systems/effects-blasts.ts` | HE, flashbang, afterimage capture, smoke clouds (`smokePuffs`, `smokeReach`, wisps). `SMOKE_PUFFS` |
 | `client/systems/effects-post.ts` | `PostFx`: damage arcs, low HP, scope and scope push, whiteout, afterimage, screen flashes |
 | `client/systems/effects-decals.ts` | `DecalQueue`: stamps sent once, bounded (pending 1024, prints 240, hidden 256), fading footprints (hold 5 s, fade 14 s, a `FadeLayer` rebuild every 0.5 s while they fade), marks held until seen |
 | `client/systems/effects-palette.ts` | Colours and per-surface looks; `GUN_LOOK` (flash, light, kick, casing, magazine, smoke, tracer per gun) |
-| `client/systems/effects-anchors.ts` | **Fallback** `muzzleAnchor` / `ejectAnchor` (see below) |
 | `client/particles.ts` | The pool, extended (below) |
 | `render/decals.ts`, `render/decal-layout.ts`, `render/glsl/decals.ts` | The decal map (below) |
 | `render/glsl/particles.ts` | Particle shaders: new kinds, per-vertex light for soft stuff, the shared star shape |
@@ -70,11 +70,16 @@ decal queue until it sees the spot, so a pool in the fog does not give a kill aw
   and it slides, then **rests** and stops costing physics), `angle` + `spin` (oriented quads: casings, chips,
   magazines, wall marks), `fadeIn` / `fadeOut` in seconds (defaults keep the old twelfth / third of the life, so the
   world's motes look the same), `stamp` (report the landing through `takeLanded()` and die: blood droplets).
-- `spawnTracer(x0, y0, z, dx, dy, length, speed, tail, width, color)`: a segment particle; `emit(p)`: a particle drawn
-  for one frame only (smoke-cloud puffs, arc dots) behind the pool's; `setWorld(map)`; `free`; `peek(i)` (tests).
+- `spawnTracer({ x0, y0, z0, x1, y1, z1?, speed, tail, width, color, alpha?, kind? })`: a segment particle in either
+  pool (glow `Tracer` halo, lit `Tracer` core); the head's height goes linearly from z0 to z1 along the path;
+  `emit(p)`: a particle drawn for one frame only (smoke-cloud puffs, arc dots) behind the pool's; `setWorld(map)`;
+  `free`; `peek(i)` (tests); `takeLanded()` hands out a list that stays valid until the next call (no garbage).
 - A per-particle seed rides in the kind's fraction (`kind + seed × 0.9`), so shapes and spins differ.
 - **Kinds appended** — glow: `Star` 4, `Tracer` 5, `Flame` 6; lit: `Casing` 4, `Slab` 5, `WallMark` 6, `Smoke` 7,
-  `Brick` 8, `Flare` 9.
+  `Brick` 8, `Flare` 9, `Tracer` 10 (a tracer's emissive core), `Fire` 11 (a boiling ball of flame, emissive, cooling
+  as it fades; its colour's red channel is its brightness).
+- Emissive colours are chosen through the tone curve: green saturates early under ACES, so an HDR "yellow" of
+  (1, 0.6, 0.15) × 3 shows near-white; orange wants green at ~0.12–0.3 of red (see the Fire, Tracer and Flare ramps).
 - Soft lit kinds (puff, mote, smoke) take their light **per vertex** (the sun reaching them and the sky, bounce and
   lamps round them), turned per pixel by the puff's round normal: big overlapping smoke is cheap and looks round.
   Small solid bits are lit per pixel (glints).
@@ -82,20 +87,22 @@ decal queue until it sees the spot, so a pool in the fog does not give a kill aw
 ### Decal map (`render/decals.ts`)
 
 World space, `DECAL_RES` = 16 texels per tile, RGBA8 premultiplied colour, read by `applyDecals()` for floors and
-roofs. Two layers: the **permanent** marks (blood, pools, scorch, holes) and the map the scene reads = permanent +
+roofs. A stamp with a surface height (`DecalStamp.z`) marks only the texels of tiles whose ground is at that height
+(the stamp shader reads the tile texture), so a blast at the foot of a wall does not scorch the wall's top and a
+droplet on a crate top stays on the crate; every mark the effects make carries one. Two layers: the **permanent** marks (blood, pools, scorch, holes) and the map the scene reads = permanent +
 **footprints**. Footprints never go into the permanent layer: a `FadeLayer` control stamp copies the permanent layer
 back (a blit) and the live prints are drawn again at their current strength. New marks go into both. One instanced
 draw per layer per frame, only for new stamps. `packStamps()` is pure (tested). Shapes: blood splat with droplets flung
 along the shot, a lobed pool (stamped growing), scorch with streaks and a brown fringe, a floor bullet hole, a boot
 print. `DECAL_KIND` appended: `FadeLayer` 5.
 
-## Anchor contract (soldier ↔ effects)
+## Anchors (soldier ↔ effects)
 
-`client/systems/effects-anchors.ts` exports `muzzleAnchor(soldier, weapon, aim?)` and `ejectAnchor(soldier, weapon,
-aim?)` → `{ x, y, z, dirX, dirY, dirZ }`: the fallback (aim × `BARREL[weapon]` at `GUN_HEIGHT` 1.12 m; the port a
-little behind the muzzle, throwing to the soldier's right, up and back). **At merge the lead can switch
-`effects-guns.ts` to `client/rig/anchors.ts`** (same names; only its import changes). When the sim pulled the muzzle
-in (a wall closer than 0.55 m), the flash sits at the sim's muzzle instead.
+The effects read the soldier track's `client/rig/anchors.ts` (`muzzleAnchor`, `ejectAnchor`: the drawn gun's muzzle
+and port from the live pose, draw scale included; the ready hold without one). The effects track's fallback
+(`effects-anchors.ts`) is gone. When the sim pulled the muzzle in (a wall closer than 0.5 m), the flash and the
+tracers start at the sim's muzzle instead. Each shot's muzzle is kept (`FxEnv.muzzles`) for its bullets' tracers and
+the tracer delay of what they strike.
 
 ## Contract changes (for ARCHITECTURE.md)
 
@@ -107,20 +114,24 @@ in (a wall closer than 0.55 m), the flash sits at the sim's muzzle instead.
   and smoke per vertex), and the import next to it.
 - `render/decals.ts`: `DECAL_KIND.FadeLayer` (control stamp); `DECAL_KIND` / `DECAL_RES` now live in
   `render/decal-layout.ts` (re-exported), so the stamp shaders import them without a cycle.
-- `client/particles.ts`: kinds appended (above); `ParticleSpec` options appended; `Particles` gained methods.
+- `client/particles.ts`: kinds appended (above); `ParticleSpec` options appended; `Particles` gained methods;
+  `spawnTracer` takes a `TracerSpec`.
+- `render/frame.ts` (append-only): `DecalStamp.z?` (surface height); `render/decals.ts` packs it in the stamp's last
+  float (−1: any) and binds the tile texture while stamping.
 
 ## Shared edits outside the track's own files
 
 - `src/render/renderer.ts` — the lit particle VS (2 lines).
-- `src/render/frame-uniforms.ts`, `src/render/frame.ts` — appended fields only (above).
+- `src/render/frame-uniforms.ts`, `src/render/frame.ts` — appended fields only (above; `DecalStamp.z` in this round).
 
 ## Tuning knobs
 
 `GUN_LOOK` (per gun: flash size and stretch, light power and reach, kick, shake, casing, magazine, smoke, tracer),
-`FLASH_LIGHT`, `FLASH_SPRITE`, `TRACER_BRIGHT` / `TRACER_DIM`, `DUST` / `CHIPS` / `SPARKS` / `CHIP_COUNT` /
-`FLOOR_BOUNCE` / `PRINT_STRENGTH` per surface (`effects-palette.ts`); `TRACER_SPEED`, `FLASH_LIFE`, `DAY_LIGHT`
-(`effects-guns.ts`); `MAX_WALL_MARKS`, `WALL_MARK_LIFE`, the pool steps (`effects-impacts.ts`); `HE_LIGHT`, the ring,
-haze and debris counts, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_REACH` / `PUFF_SIZE` (`effects-blasts.ts`); `ARC_LIFE`,
+`FLASH_LIGHT`, `FLASH_SPRITE`, `TRACER_LOOK` (bright / plain / pellet: tail, core and halo widths, colours),
+`TRACER_HALO_DAY`, `DUST` / `CHIPS` / `SPARKS` / `CHIP_COUNT` /
+`FLOOR_BOUNCE` / `PRINT_STRENGTH` per surface (`effects-palette.ts`); `TRACER_SPEED`, `FLASH_LIFE`, `DAY_LIGHT`, `FLASH_DAY`, `FLASH_BLOOM_DAY`
+(`effects-guns.ts`); `MAX_WALL_MARKS`, `WALL_MARK_LIFE`, the pool steps (`effects-impacts.ts`); `HE_LIGHT`, `FIRE_GLOW`, `HE` (fire, flames, smoke, dust ring,
+debris, embers counts), the ring and haze, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_REACH` / `PUFF_SIZE` (`effects-blasts.ts`); `ARC_LIFE`,
 `LOW_HP`, `SCOPE_PUSH`, `SCOPE_RADIUS` (`effects-post.ts`); `PRINT_HOLD`, `PRINT_FADE`, `REFADE_EVERY` and the caps
 (`effects-decals.ts`); `THIN` (budget tiers), `MAX_FX_LIGHTS`, `MAX_FX_SHOCKS`, `PRIORITY` (`effects-core.ts`).
 
@@ -133,7 +144,12 @@ haze and debris counts, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_REACH` / `PUFF_SIZE` 
   reverse); the FrameBuilder then keeps 16 by priority (muzzle 2, flash 4, explosion 6, above the lamps' 0).
 - Shocks: at most 6 of the 8 slots (the world's noon haze takes up to 2). Wall marks: 160 live. Decals: bounded queues.
 - A test runs a 3 v 3 bot firefight with two HEs in small pools (1500 glow, 900 lit): within every budget, no NaN,
-  and the blasts still draw their fire.
+  and the blasts still draw their fire (lit `Fire` and glow flames). The `fx-soak` scenario does it in the browser
+  on Dust Yard (`?ai=1&bots=3v3`): pools peaked at 59 glow / 882 lit of 6000, nothing dropped, worst tick (sim, bots,
+  effects, particles) 17 ms in SwiftShader.
+- **No garbage per frame**: what is redrawn every frame (smoke puffs, the per-frame particles, screen-warp views,
+  damage arcs, grenade entity parameters, the landings list, the decal queue) reuses its objects; the predicted
+  throw runs again only when the thrower, the aim or the grenade changes (a test pins the reuse).
 
 ## Debug and verification
 
@@ -143,26 +159,33 @@ haze and debris counts, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_REACH` / `PUFF_SIZE` 
 - Scenarios (`tools/scenarios/effects.ts`, helpers in `effects-kit.ts`; frames are taken right after the event they
   show, stepping tick by tick): `fx-burst` (§8 moment 1, with close-ups of the wall and the brass), `fx-guns`
   (Scattergun fan and hull, Longshot round, scope), `fx-impacts` (dummy straw, sandbag spurts, crate splinters, a body,
-  blood landing, the dropped magazine), `fx-he` (§8 moment 2: the arc, the throw, frames across a blast in the L wall's
-  corner, then one in the open), `fx-flash` (whiteout, afterimage, recovery), `fx-smoke` (0.5 s … gone), `fx-death`
-  (the pool spreading), `fx-steps` (prints and their fade), `fx-night` (§8 moment 4). Each fails the run if an effect
-  it expects never happened.
+  blood landing, the dropped magazine, a blow from the east — it fails unless the damage arc points east — and the
+  low-HP drain), `fx-he` (§8 moment 2: the arc, the throw, frames across a blast in the L wall's corner, then one in
+  the open; the rifle is carried while the grenade flies so no arc sits over the blast), `fx-flash` (whiteout,
+  afterimage, recovery), `fx-smoke` (0.5 s … gone), `fx-death` (the pool spreading), `fx-steps` (prints and their
+  fade), `fx-night` (§8 moment 4, then a shot in the dark yard whose flash light throws a crate stack's shadow),
+  `fx-soak` (`effects-soak.ts`, above). Each fails the run if an effect it expects never happened.
 - Tests: `effects-particles` (casing bounce physics: lower hops, rest on the floor, off wall faces, no tunnelling at
   30 m/s and 0.1 s frames, crate tops, covered roofs, landings, tracers, per-frame particles, the motes' fade, seeds),
   `effects-decals` (packing and bounds, stamps once, bounded queues, footprint fade through `FadeLayer`, hidden marks),
-  `effects-events` (event → effect for every event above), `effects-budget` (tiers, the light cap, the 3 v 3 + HE
-  soak, fog of war, smoke size = `smokeExtent`).
+  `effects-events` (event → effect for every event above; a tracer leaves the drawn muzzle and stops at the impact's
+  height; impacts wait for their tracer; the scorch keeps to its floor), `effects-budget` (tiers, the light cap, the
+  3 v 3 + HE soak, fog of war, smoke size = `smokeExtent`, no garbage per frame).
 
 ## Notes for other tracks
 
-- **soldier**: switch `effects-guns.ts`'s import to `client/rig/anchors.ts` once it lands; dead bodies are yours (the
-  pool is stamped along `death.angle`, 0.4 m from where the soldier stood). Dropped weapons (`state.drops`) are yours.
+- **soldier**: the effects use `client/rig/anchors.ts` (done). A magazine-well anchor would let the dropped magazine
+  leave the well exactly (it starts under the port now). Dead bodies are yours (the pool is stamped along
+  `death.angle`, 1 m from where the soldier stood: under the torso as `rig/death.ts` lays it, `POOL_ALONG`). Dropped weapons (`state.drops`) are yours. Tests that publish
+  poses leave them in the module table: the effects harness clears it (`clearPoses()`).
+- **audio**: impacts now show when their tracer arrives (up to half a second after the sim's event at 40 m); the
+  impact sounds still play at the event.
 - **world+light**: `applyDecals()` is unchanged. Wall faces do not read the decal map, so bullet holes on faces are
   lit particles standing on the face; from straight above a face is foreshortened, so they show best near the screen
   edges. A per-face atlas (PLAN's stretch goal) would need `scene.ts` to sample it.
 - **ui**: the crosshair hit flash, hit markers and damage numbers are the HUD's; the damage arcs, whiteout and scope
   are here. `camera.scopePush` is driven by `effects-post.ts` from `s.scope`.
-- **lead**: `renderer.ts` one-line change above. Screenshots in SwiftShader: a particle spawned by hand outside
+- **lead**: `renderer.ts` one-line change above; `DecalStamp.z` appended to `frame.ts`. Screenshots in SwiftShader: a particle spawned by hand outside
   `advance()` has age 0 and is invisible until the next update (its fade-in).
 
 ## Open issues
@@ -173,3 +196,8 @@ haze and debris counts, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_REACH` / `PUFF_SIZE` 
 - Smoke-cloud puffs are not fogged (the cloud is seen from above, as CS2D draws smoke); HE smoke is.
 - The HE is drawn as the sim's lowest point + its visual radius; very close to the camera centre the tumble
   foreshortening is the only 3D cue.
+- Impact sounds (audio) play at the sim's event, a little before the tracer and the sparks arrive at long range.
+- The first frame of an HE in the open (≈ 50 ms) is a bright yellow-white ball about 2.5 m across (the flash light on
+  the floor plus the white-hot fire); it turns orange within a few frames.
+- The dust puffs of impacts and the HE's dust ring are lit like the ground they rise from, so on bright sand they read
+  mostly by their shading and motion.
