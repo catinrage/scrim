@@ -383,8 +383,10 @@ export class Renderer implements ProgramRegistry {
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) prog.f4v("uExtra[0]", e.extra);
+      gl.depthMask(!additive && e.depth === true);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
+    gl.depthMask(false);
   }
 
   private drawParticles(batch: ParticleBatch, stream: ParticleStream, program: Program): void {

@@ -22,7 +22,7 @@ import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { DummyRig } from "../rig/dummy";
-import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers } from "../rig/draw";
+import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
@@ -66,6 +66,7 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  const look: SoldierLook = { team: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false };
   const unsub: (() => void)[] = [];
   let now = 0;
 
@@ -176,12 +177,18 @@ export function soldierSystem(): ClientSystem {
     const cam = ctx.camera.view();
     const state = ctx.sim.state;
     const me = ctx.sim.soldier(ctx.localId);
-    Object.assign(stats, { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 });
+    stats.drawn = stats.hidden = stats.corpses = stats.dummies = stats.drops = stats.flashlights = 0;
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
       const friendly = !me || me.team === c.team;
       if (!friendly && !ctx.visibility.canSee(c.pose.x * DRAW_SCALE.xy, c.pose.y * DRAW_SCALE.xy)) continue;
-      drawSoldier(out, cam, c.pose, { team: c.team, local: false, seed: c.seed, alpha: fade, rim: RIM * 0.5, flashlight: false }, c.buf, frame.time, ORDER.corpse);
+      look.team = c.team;
+      look.local = false;
+      look.seed = c.seed;
+      look.alpha = fade;
+      look.rim = RIM * 0.5;
+      look.flashlight = false;
+      drawSoldier(out, cam, c.pose, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
     for (const d of state.dummies) {
@@ -198,7 +205,7 @@ export function soldierSystem(): ClientSystem {
     for (const s of state.soldiers) {
       const b = bodyOf(s);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, activeWeapon(s), s.aim, b.rig.pose));
+        addFlashlight(out, muzzleAnchor(s, activeWeapon(s), s.aim, b.rig.pose, b.buf.muzzle), b.buf.light);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {
@@ -206,7 +213,12 @@ export function soldierSystem(): ClientSystem {
         continue;
       }
       const local = s.id === ctx.localId;
-      const look = { team: s.team, local, seed: b.rig.seed, alpha: b.seen, rim: local ? RIM_LOCAL : RIM, flashlight: s.alive && s.flashlight };
+      look.team = s.team;
+      look.local = local;
+      look.seed = b.rig.seed;
+      look.alpha = b.seen;
+      look.rim = local ? RIM_LOCAL : RIM;
+      look.flashlight = s.alive && s.flashlight;
       drawSoldier(out, cam, b.rig.pose, look, b.buf, frame.time, local ? ORDER.local : s.alive ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }

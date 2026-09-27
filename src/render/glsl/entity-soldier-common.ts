@@ -226,7 +226,9 @@ void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
   float a = s.a * alpha;
   float ea = e * alpha;
   outColor = vec4(col * a + EDGE_COL * ea, a + ea);
-  gl_FragDepth = depthOf(max(s.h, 0.0) * gScale.y);
+  // Depth (written by soldiers, dummies and dropped weapons: EntityDraw.depth): the body where it is
+  // mostly opaque, the floor on its fringe and edge, so what lies below shows through them.
+  gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : 0.0);
 }
 
 /** Night 0..1 from the sun's strength (the rim light and emissive markers grow in the dark). */

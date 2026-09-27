@@ -3,12 +3,13 @@
  * (render/glsl/entity-soldier.ts; body space, the shader scales its ray),
  * the capsules its shadow is cast from (entity-soldier-shadow.ts; world),
  * and the quad that covers a body as the camera sees it (world; higher
- * points project further from the view centre).
+ * points project further from the view centre). Nothing here allocates:
+ * it runs for every body every frame.
  */
 import type { WeaponId } from "../../sim/types";
 import type { RigPose } from "./body";
-import { WEAPON_GEOMETRY, weaponPoint } from "./holds";
-import { DRAW_SCALE, worldPoint } from "./space";
+import { WEAPON_GEOMETRY } from "./holds";
+import { DRAW_SCALE } from "./space";
 import type { V3 } from "./vec";
 
 /** Weapon kinds as the shaders number them (entity-weapon.ts). */
@@ -63,40 +64,66 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   return out;
 }
 
-export interface Capsule {
-  a: V3;
-  b: V3;
-  r: number;
+/** Floats per capsule in a shadow's uExtra array: A.xyz, radius, B.xyz, 0. At most 8 capsules. */
+const CAPSULE_FLOATS = 8;
+export const MAX_CAPSULES = 8;
+
+/** Write capsule i (world coordinates) into a shadow uExtra array. */
+export function putCapsule(out: Float32Array, i: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): void {
+  const k = i * CAPSULE_FLOATS;
+  out[k] = ax;
+  out[k + 1] = ay;
+  out[k + 2] = az;
+  out[k + 3] = r;
+  out[k + 4] = bx;
+  out[k + 5] = by;
+  out[k + 6] = bz;
+  out[k + 7] = 0;
 }
 
-/** Up to 8 capsules (world, draw scale included) that cast a soldier's shadow: legs, torso, shoulders, head, arms, the gun. */
-export function shadowCapsules(p: RigPose): Capsule[] {
-  const up = (v: V3, dz: number): V3 => ({ x: v.x, y: v.y, z: v.z + dz });
-  const out: Capsule[] = [
-    { a: p.hipL, b: p.ankleL, r: 0.07 },
-    { a: p.hipR, b: p.ankleR, r: 0.07 },
-    { a: p.pelvis, b: up(p.chest, 0.12), r: 0.17 },
-    { a: p.shoulderL, b: p.shoulderR, r: 0.08 },
-    { a: up(p.head, -0.02), b: up(p.head, 0.03), r: 0.12 },
-    { a: p.shoulderL, b: p.handL, r: 0.05 },
-    { a: p.shoulderR, b: p.handR, r: 0.05 },
-  ];
+const SX = DRAW_SCALE.xy;
+const SZ = DRAW_SCALE.z;
+
+/** A capsule between two body-space points, taken to the world. */
+function bodyCapsule(out: Float32Array, i: number, a: V3, adz: number, b: V3, bdz: number, r: number): void {
+  putCapsule(out, i, a.x * SX, a.y * SX, (a.z + adz) * SZ, b.x * SX, b.y * SX, (b.z + bdz) * SZ, r * SX);
+}
+
+/** A point on the weapon in hand, in the world (no allocation: into `gun`). */
+const gun = { x: 0, y: 0, z: 0 };
+function gunPoint(p: RigPose, along: number, up: number): void {
   const w = p.weapon;
-  if (w.id && WEAPON_GEOMETRY[w.id].muzzle > 0.1) {
-    const g = WEAPON_GEOMETRY[w.id];
-    out.push({ a: weaponPoint(w.origin, w.yaw, w.pitch, { x: g.butt, y: 0, z: g.bore }), b: weaponPoint(w.origin, w.yaw, w.pitch, { x: g.muzzle, y: 0, z: g.bore }), r: 0.03 });
-  }
-  return out.map((c) => ({ a: worldPoint(c.a), b: worldPoint(c.b), r: c.r * DRAW_SCALE.xy }));
+  const cp = Math.cos(w.pitch);
+  const sp = Math.sin(w.pitch);
+  const f = along * cp - up * sp;
+  gun.x = (w.origin.x + Math.cos(w.yaw) * f) * SX;
+  gun.y = (w.origin.y + Math.sin(w.yaw) * f) * SX;
+  gun.z = (w.origin.z + along * sp + up * cp) * SZ;
 }
 
-/** Capsules into a shadow uExtra array; returns how many. */
-export function packCapsules(caps: readonly Capsule[], out: Float32Array): number {
-  const n = Math.min(caps.length, 8);
-  for (let i = 0; i < n; i++) {
-    const c = caps[i]!;
-    out.set([c.a.x, c.a.y, c.a.z, c.r, c.b.x, c.b.y, c.b.z, 0], i * 8);
-  }
-  return n;
+/**
+ * The capsules (world, draw scale included) that cast a soldier's shadow —
+ * legs, torso, shoulders, head, arms, the gun — written into its shadow's
+ * uExtra array; returns how many (≤ MAX_CAPSULES).
+ */
+export function packShadow(p: RigPose, out: Float32Array): number {
+  bodyCapsule(out, 0, p.hipL, 0, p.ankleL, 0, 0.07);
+  bodyCapsule(out, 1, p.hipR, 0, p.ankleR, 0, 0.07);
+  bodyCapsule(out, 2, p.pelvis, 0, p.chest, 0.12, 0.17);
+  bodyCapsule(out, 3, p.shoulderL, 0, p.shoulderR, 0, 0.08);
+  bodyCapsule(out, 4, p.head, -0.02, p.head, 0.03, 0.12);
+  bodyCapsule(out, 5, p.shoulderL, 0, p.handL, 0, 0.05);
+  bodyCapsule(out, 6, p.shoulderR, 0, p.handR, 0, 0.05);
+  const id = p.weapon.id;
+  if (!id || WEAPON_GEOMETRY[id].muzzle <= 0.1) return 7;
+  const g = WEAPON_GEOMETRY[id];
+  gunPoint(p, g.butt, g.bore);
+  const ax = gun.x;
+  const ay = gun.y;
+  const az = gun.z;
+  gunPoint(p, g.muzzle, g.bore);
+  putCapsule(out, 7, ax, ay, az, gun.x, gun.y, gun.z, 0.03 * SX);
+  return 8;
 }
 
 export interface QuadBounds {
@@ -109,40 +136,83 @@ export interface QuadBounds {
 }
 
 /**
- * The floor-plane rectangle, turned by `rot`, that covers every point (each
- * grown by `pad`) as seen from a camera at (camX, camY, camH).
+ * The floor-plane rectangle, turned by `rot`, that covers a set of points
+ * (each grown by a pad) as a camera at (camX, camY, camH) sees them: higher
+ * points project further from the view centre. Reusable, no allocation:
+ * begin(), point() per point, end().
  */
-export function coverQuad(points: readonly V3[], pad: number, rot: number, camX: number, camY: number, camH: number): QuadBounds {
-  const c = Math.cos(rot);
-  const s = Math.sin(rot);
-  let u0 = Infinity;
-  let u1 = -Infinity;
-  let v0 = Infinity;
-  let v1 = -Infinity;
-  for (const p of points) {
-    const k = camH / Math.max(camH - p.z, 0.5);
-    const x = camX + (p.x - camX) * k;
-    const y = camY + (p.y - camY) * k;
-    const u = c * x + s * y;
-    const v = -s * x + c * y;
-    const r = pad * k;
-    u0 = Math.min(u0, u - r);
-    u1 = Math.max(u1, u + r);
-    v0 = Math.min(v0, v - r);
-    v1 = Math.max(v1, v + r);
+export class QuadCover implements QuadBounds {
+  cx = 0;
+  cy = 0;
+  rot = 0;
+  hw = 0;
+  hh = 0;
+  private c = 1;
+  private s = 0;
+  private u0 = 0;
+  private u1 = 0;
+  private v0 = 0;
+  private v1 = 0;
+  private camX = 0;
+  private camY = 0;
+  private camH = 1;
+
+  begin(rot: number, camX: number, camY: number, camH: number): this {
+    this.rot = rot;
+    this.c = Math.cos(rot);
+    this.s = Math.sin(rot);
+    this.camX = camX;
+    this.camY = camY;
+    this.camH = camH;
+    this.u0 = this.v0 = Infinity;
+    this.u1 = this.v1 = -Infinity;
+    return this;
   }
-  const mu = (u0 + u1) / 2;
-  const mv = (v0 + v1) / 2;
-  return { cx: c * mu - s * mv, cy: s * mu + c * mv, rot, hw: (u1 - u0) / 2, hh: (v1 - v0) / 2 };
+
+  /** Cover the world point (x, y, z) grown by `pad`. */
+  point(x: number, y: number, z: number, pad: number): this {
+    const k = this.camH / Math.max(this.camH - z, 0.5);
+    const px = this.camX + (x - this.camX) * k;
+    const py = this.camY + (y - this.camY) * k;
+    const u = this.c * px + this.s * py;
+    const v = -this.s * px + this.c * py;
+    const r = pad * k;
+    this.u0 = Math.min(this.u0, u - r);
+    this.u1 = Math.max(this.u1, u + r);
+    this.v0 = Math.min(this.v0, v - r);
+    this.v1 = Math.max(this.v1, v + r);
+    return this;
+  }
+
+  /** Cover a body-space point taken to the world. */
+  bodyPoint(v: V3, pad: number): this {
+    return this.point(v.x * SX, v.y * SX, v.z * SZ, pad);
+  }
+
+  end(): this {
+    const mu = (this.u0 + this.u1) / 2;
+    const mv = (this.v0 + this.v1) / 2;
+    this.cx = this.c * mu - this.s * mv;
+    this.cy = this.s * mu + this.c * mv;
+    this.hw = (this.u1 - this.u0) / 2;
+    this.hh = (this.v1 - this.v0) / 2;
+    return this;
+  }
 }
 
-/** The points (world) a body's quad must cover: every joint and both ends of the gun. */
-export function poseExtent(p: RigPose): V3[] {
-  const pts: V3[] = [p.pelvis, p.chest, p.head, p.kneeL, p.kneeR, p.ankleL, p.ankleR, p.shoulderL, p.shoulderR, p.elbowL, p.elbowR, p.handL, p.handR];
-  const w = p.weapon;
-  if (w.id) {
-    const g = WEAPON_GEOMETRY[w.id];
-    pts.push(weaponPoint(w.origin, w.yaw, w.pitch, { x: g.butt, y: 0, z: 0 }), weaponPoint(w.origin, w.yaw, w.pitch, { x: g.muzzle, y: 0, z: g.bore }));
+/** Cover every joint of a pose and both ends of its gun (world). */
+export function coverPose(q: QuadCover, p: RigPose, pad: number): QuadCover {
+  q.bodyPoint(p.pelvis, pad).bodyPoint(p.chest, pad).bodyPoint(p.head, pad);
+  q.bodyPoint(p.kneeL, pad).bodyPoint(p.kneeR, pad).bodyPoint(p.ankleL, pad).bodyPoint(p.ankleR, pad);
+  q.bodyPoint(p.shoulderL, pad).bodyPoint(p.shoulderR, pad).bodyPoint(p.elbowL, pad).bodyPoint(p.elbowR, pad);
+  q.bodyPoint(p.handL, pad).bodyPoint(p.handR, pad);
+  const id = p.weapon.id;
+  if (id) {
+    const g = WEAPON_GEOMETRY[id];
+    gunPoint(p, g.butt, 0);
+    q.point(gun.x, gun.y, gun.z, pad);
+    gunPoint(p, g.muzzle, g.bore);
+    q.point(gun.x, gun.y, gun.z, pad);
   }
-  return pts.map(worldPoint);
+  return q;
 }

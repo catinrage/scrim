@@ -66,6 +66,7 @@ export class EntityList {
     d.hh = hh;
     d.order = order;
     d.additive = additive;
+    d.depth = false;
     d.params.fill(0);
     d.params.set(p0, 0);
     if (p1) d.params.set(p1, 4);

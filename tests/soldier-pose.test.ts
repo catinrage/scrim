@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
 import { BODY, MAG_STATE, type RigPose } from "../src/client/rig/body";
-import { ejectAnchor, muzzleAnchor } from "../src/client/rig/anchors";
+import { ejectAnchor, magAnchor, muzzleAnchor } from "../src/client/rig/anchors";
 import { WEAPON_GEOMETRY, weaponPoint } from "../src/client/rig/holds";
 import { actionLayer, createActions } from "../src/client/rig/actions";
 import { FALL_TIME } from "../src/client/rig/death";
@@ -193,5 +193,22 @@ describe("anchors", () => {
       p = rig.update({ x: toBody(7), y: toBody(3), aim: 1, aimX: toBody(aim.x), aimY: toBody(aim.y), inHand: "carbine", grenadeHold: 0, time: i / 60, dt: 1 / 60 });
     }
     expect(dist3(muzzleAnchor(s, "carbine", 1, p), muzzleAnchor(s, "carbine", 1, null))).toBeLessThan(0.03);
+  });
+  test("the magazine well is under the drawn gun, behind the muzzle, and a magazine falls from it", () => {
+    const s = createSoldier(1, { name: "a", team: 0, x: 4, y: 6, aim: 0 });
+    const rig = new SoldierRig(1, toBody(4), toBody(6), 0);
+    const { poses } = drive(rig, { x: toBody(4), y: toBody(6), t: 0 }, 0, 0, 0, 0.5);
+    const p = poses.at(-1)!;
+    const well = magAnchor(s, "carbine", 0, p);
+    const muzzle = muzzleAnchor(s, "carbine", 0, p);
+    expect(well.x).toBeGreaterThan(4.2);
+    expect(well.x).toBeLessThan(muzzle.x - 0.3);
+    expect(well.z).toBeGreaterThan(1.2);
+    expect(well.z).toBeLessThan(muzzle.z);
+    expect(well.dirZ).toBeCloseTo(-1, 9);
+    // Written into `out` when given: no allocation.
+    const out = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
+    expect(magAnchor(s, "carbine", 0, p, out)).toBe(out);
+    expect(out.x).toBeCloseTo(well.x, 9);
   });
 });

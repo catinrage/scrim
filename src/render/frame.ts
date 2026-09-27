@@ -195,6 +195,12 @@ export interface EntityDraw {
   additive?: boolean;
   /** Draw order within the blend group (low first). */
   order: number;
+  /**
+   * Writes its depth (alpha-blended entities only; the shader writes gl_FragDepth and discards empty
+   * pixels), so particles below it — brass, a dropped magazine, droplets on the floor — are hidden
+   * under it instead of drawn over it. Soldiers, dummies and dropped weapons set it.
+   */
+  depth?: boolean;
 }
 
 /** Instanced particles: 12 floats each — pos (x, y, z, size), colour (rgb, alpha), vel (vx, vy, stretch, kind). */

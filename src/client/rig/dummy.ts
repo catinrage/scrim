@@ -6,8 +6,7 @@
  */
 import { clamp, easeOutBack } from "../../core/math";
 import { spring2, stepSpring2 } from "./torso";
-import type { Capsule } from "./pack";
-import { v3 } from "./vec";
+import { putCapsule } from "./pack";
 
 export const DUMMY_FALL = 0.5;
 export const DUMMY_RISE = 0.6;
@@ -63,17 +62,24 @@ export class DummyRig {
     this.tiltDir = Math.atan2(y, x);
   }
 
-  /** Shadow casters: the post, the sack, the arms, the head (tilted like the shader tilts them). */
-  capsules(x: number, y: number, facing: number): Capsule[] {
-    const d = v3(Math.cos(this.tiltDir), Math.sin(this.tiltDir), 0);
-    const up = (h: number) => v3(x + d.x * Math.sin(this.tilt) * h, y + d.y * Math.sin(this.tilt) * h, 0.06 + Math.cos(this.tilt) * h);
-    const side = v3(-Math.sin(facing), Math.cos(facing), 0);
-    const arms = up(1.22);
-    return [
-      { a: up(0), b: up(1.25), r: 0.035 },
-      { a: up(0.82), b: up(1.2), r: 0.19 },
-      { a: v3(arms.x - side.x * 0.36, arms.y - side.y * 0.36, arms.z), b: v3(arms.x + side.x * 0.36, arms.y + side.y * 0.36, arms.z), r: 0.045 },
-      { a: up(1.42), b: up(1.52), r: 0.12 },
-    ];
+  /**
+   * Shadow casters — the post, the sack, the arms, the head, tilted like the
+   * shader tilts them — into a shadow's uExtra array (world; dummies are life
+   * size); returns how many. No allocation.
+   */
+  packShadow(x: number, y: number, facing: number, out: Float32Array): number {
+    const dx = Math.cos(this.tiltDir) * Math.sin(this.tilt);
+    const dy = Math.sin(this.tiltDir) * Math.sin(this.tilt);
+    const dz = Math.cos(this.tilt);
+    postCapsule(out, 0, x, y, dx, dy, dz, 0, 1.25, 0, 0, 0.035);
+    postCapsule(out, 1, x, y, dx, dy, dz, 0.82, 1.2, 0, 0, 0.19);
+    postCapsule(out, 2, x, y, dx, dy, dz, 1.22, 1.22, -Math.sin(facing) * 0.36, Math.cos(facing) * 0.36, 0.045);
+    postCapsule(out, 3, x, y, dx, dy, dz, 1.42, 1.52, 0, 0, 0.12);
+    return 4;
   }
+}
+
+/** A capsule along the tilted post from height h0 to h1, its ends spread ±(sx, sy) across (the arms). */
+function postCapsule(out: Float32Array, i: number, x: number, y: number, dx: number, dy: number, dz: number, h0: number, h1: number, sx: number, sy: number, r: number): void {
+  putCapsule(out, i, x + dx * h0 - sx, y + dy * h0 - sy, 0.06 + dz * h0, x + dx * h1 + sx, y + dy * h1 + sy, 0.06 + dz * h1, r);
 }

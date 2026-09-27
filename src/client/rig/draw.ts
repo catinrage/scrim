@@ -2,29 +2,62 @@
  * Draw calls for the soldier track's bodies: a soldier (its shadow, then the
  * body), a corpse, a training dummy, a dropped weapon, and a flashlight's
  * cone light. The soldier system (client/systems/soldiers.ts) decides what
- * to draw; these only turn a pose into entities.
+ * to draw; these only turn a pose into entities. They run for every body
+ * every frame and allocate nothing: EntityList.add copies its parameters at
+ * once (one scratch set serves every draw), while the uExtra arrays and
+ * lights it keeps by reference belong to each body (BodyBuffers).
  */
-import type { DrawLists } from "../frame-builder";
+import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import type { DroppedWeapon } from "../../sim/state";
 import type { Team } from "../../sim/types";
+import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
-import { coverQuad, EXTRA_FLOATS, packCapsules, packPose, poseExtent, shadowCapsules, WEAPON_KIND, type Capsule } from "./pack";
+import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover, WEAPON_KIND } from "./pack";
 import { DRAW_SCALE } from "./space";
-import { v3, type V3 } from "./vec";
-import type { Anchor } from "./anchors";
 
 /** Draw order: drops on the floor, shadows, corpses and dummies, then soldiers (the local one last). */
 export const ORDER = { drop: 3, shadow: 4, corpse: 4.5, dummy: 5, soldier: 6, local: 6.5 } as const;
 
-/** Reusable uExtra arrays for one body (the renderer reads them when the frame is drawn). */
+/** The ground ring under a body (entity-soldier-shadow.ts): none, the team's, the local player's. */
+export const RING = { None: 0, Team: 1, Local: 2 } as const;
+
+/** A flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
+export const FLASHLIGHT = {
+  color: [2.3, 2.15, 1.85] as const,
+  radius: 14,
+  inner: Math.cos(0.2),
+  outer: Math.cos(0.42),
+  priority: 3,
+} as const;
+
+type ConeLight = LightInput & { cone: NonNullable<LightInput["cone"]> };
+
+/** What a body keeps between frames for the renderer: its uExtra arrays and its flashlight. */
 export interface BodyBuffers {
   pose: Float32Array;
   shadow: Float32Array;
+  light: ConeLight;
+  /** Scratch for the flashlight's muzzle anchor. */
+  muzzle: Anchor;
 }
 
-export const bodyBuffers = (): BodyBuffers => ({ pose: new Float32Array(EXTRA_FLOATS), shadow: new Float32Array(EXTRA_FLOATS) });
+export const bodyBuffers = (): BodyBuffers => ({
+  pose: new Float32Array(EXTRA_FLOATS),
+  shadow: new Float32Array(EXTRA_FLOATS),
+  light: {
+    x: 0,
+    y: 0,
+    z: 0,
+    color: FLASHLIGHT.color,
+    radius: FLASHLIGHT.radius,
+    cone: { x: 1, y: 0, inner: FLASHLIGHT.inner, outer: FLASHLIGHT.outer },
+    shadows: true,
+    priority: FLASHLIGHT.priority,
+  },
+  muzzle: { x: 0, y: 0, z: 0, dirX: 1, dirY: 0, dirZ: 0 },
+});
 
 export interface SoldierLook {
   team: Team;
@@ -37,89 +70,96 @@ export interface SoldierLook {
   flashlight: boolean;
 }
 
-/** The ground ring under a body (entity-soldier-shadow.ts): none, the team's, the local player's. */
-export const RING = { None: 0, Team: 1, Local: 2 } as const;
+const SX = DRAW_SCALE.xy;
+const P0 = [0, 0, 0, 0];
+const P1 = [0, 0, 0, 0];
+const P2 = [0, 0, 0, 0];
+const quad = new QuadCover();
 
-/** Sun shadow and contact shadow of a set of capsules standing at (x, y), and its ground ring. */
-export function drawShadow(out: DrawLists, cam: CameraView, caps: readonly Capsule[], x: number, y: number, contact: number, alpha: number, ring: number, team: Team, buf: Float32Array): void {
-  const n = packCapsules(caps, buf);
+function set4(a: number[], x: number, y: number, z: number, w: number): number[] {
+  a[0] = x;
+  a[1] = y;
+  a[2] = z;
+  a[3] = w;
+  return a;
+}
+
+/**
+ * The sun shadow and contact shadow of the `n` capsules packed in `buf`
+ * (world) for a body standing at (x, y), and its ground ring.
+ */
+export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, team: Team): void {
   const sun = out.sky.sunDir;
-  const pts: V3[] = [v3(x, y, 0)];
+  const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
+  quad.begin(Math.atan2(-sun[1], -sun[0]), cam.x, cam.y, cam.height).point(x, y, 0, pad);
   if (sun[2] > 0.03) {
-    const slope = Math.hypot(sun[0], sun[1]) / sun[2];
+    // Each capsule end, cast along the sun onto the floor.
     const d = Math.hypot(sun[0], sun[1]) || 1;
-    for (const c of caps) {
-      for (const p of [c.a, c.b]) pts.push(v3(p.x - (sun[0] / d) * slope * p.z, p.y - (sun[1] / d) * slope * p.z, 0));
+    const slope = d / sun[2];
+    const kx = (sun[0] / d) * slope;
+    const ky = (sun[1] / d) * slope;
+    for (let i = 0; i < n; i++) {
+      const k = i * 8;
+      quad.point(buf[k]! - kx * buf[k + 2]!, buf[k + 1]! - ky * buf[k + 2]!, 0, pad);
+      quad.point(buf[k + 4]! - kx * buf[k + 6]!, buf[k + 5]! - ky * buf[k + 6]!, 0, pad);
     }
   }
-  const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
-  const rot = Math.atan2(-sun[1], -sun[0]);
-  const q = coverQuad(pts, pad, rot, cam.x, cam.y, cam.height);
-  out.entities.add("soldier-shadow", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.shadow, [x, y, contact, ring], [n, alpha, team, 0], undefined, undefined, buf);
+  quad.end();
+  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, team, 0), undefined, undefined, buf);
 }
 
-/** A soldier (standing or dead) from its pose. */
+/** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
-  const x = pose.x * DRAW_SCALE.xy;
-  const y = pose.y * DRAW_SCALE.xy;
-  if (shadow) drawShadow(out, cam, shadowCapsules(pose), x, y, (0.45 + pose.fallen * 0.5) * DRAW_SCALE.xy, look.alpha, ring, look.team, buf.shadow);
+  const x = pose.x * SX;
+  const y = pose.y * SX;
+  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team);
   packPose(pose, buf.pose);
-  const q = coverQuad(poseExtent(pose), 0.16 * DRAW_SCALE.xy, pose.aim, cam.x, cam.y, cam.height);
+  coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();
   out.entities.add(
     "soldier",
-    q.cx,
-    q.cy,
+    quad.cx,
+    quad.cy,
     0,
-    q.rot,
-    q.hw,
-    q.hh,
+    quad.rot,
+    quad.hw,
+    quad.hh,
     order,
-    [x, y, look.team, look.local ? 1 : 0],
-    [time, look.alpha, look.seed, pose.fallen],
-    [look.rim, look.flashlight ? 1 : 0, 0, 0],
+    set4(P0, x, y, look.team, look.local ? 1 : 0),
+    set4(P1, time, look.alpha, look.seed, pose.fallen),
+    set4(P2, look.rim, look.flashlight ? 1 : 0, 0, 0),
     undefined,
     buf.pose,
-  );
+  ).depth = true;
 }
 
-/** A training dummy standing (or lying) at (x, y). */
+/** A training dummy standing (or lying) at (x, y); `buf` holds its shadow's capsules. */
 export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: number, y: number, facing: number, seed: number, time: number, buf: Float32Array): void {
-  const caps = rig.capsules(x, y, facing);
-  drawShadow(out, cam, caps, x, y, 0.36, 1, RING.None, 0, buf);
-  const pts = caps.flatMap((c) => [c.a, c.b]);
-  pts.push(v3(x, y, 0));
-  const q = coverQuad(pts, 0.36, facing, cam.x, cam.y, cam.height);
-  out.entities.add("dummy", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.dummy, [x, y, facing, 1], [rig.tiltDir, rig.tilt, time, seed]);
+  const n = rig.packShadow(x, y, facing, buf);
+  drawShadow(out, cam, buf, n, x, y, 0.36, 1, RING.None, 0);
+  quad.begin(facing, cam.x, cam.y, cam.height).point(x, y, 0, 0.36);
+  for (let i = 0; i < n; i++) {
+    const k = i * 8;
+    quad.point(buf[k]!, buf[k + 1]!, buf[k + 2]!, 0.36).point(buf[k + 4]!, buf[k + 5]!, buf[k + 6]!, 0.36);
+  }
+  quad.end();
+  out.entities.add("dummy", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.dummy, set4(P0, x, y, facing, 1), set4(P1, rig.tiltDir, rig.tilt, time, seed)).depth = true;
 }
 
 /** A weapon lying (or tumbling) on the floor (drawn at the soldiers' scale, rig/space.ts). */
 export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos: { x: number; y: number; z: number; angle: number }): void {
-  const kind = WEAPON_KIND[d.item.id];
-  const len = 0.6 * DRAW_SCALE.xy;
-  const q = coverQuad([v3(pos.x, pos.y, pos.z), v3(pos.x, pos.y, pos.z + 0.12)], len, pos.angle, cam.x, cam.y, cam.height);
-  out.entities.add("weapon", q.cx, q.cy, 0, q.rot, q.hw, q.hh, ORDER.drop, [pos.x, pos.y, pos.z, pos.angle], [kind, 0, 0, 0]);
+  const len = 0.6 * SX;
+  quad.begin(pos.angle, cam.x, cam.y, cam.height).point(pos.x, pos.y, pos.z, len).point(pos.x, pos.y, pos.z + 0.12, len).end();
+  out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.id], 0, 0, 0)).depth = true;
 }
 
-/** Flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
-export const FLASHLIGHT = {
-  color: [2.3, 2.15, 1.85] as const,
-  radius: 14,
-  inner: Math.cos(0.2),
-  outer: Math.cos(0.42),
-  priority: 3,
-} as const;
-
-export function addFlashlight(out: DrawLists, muzzle: Anchor): void {
+/** A flashlight's cone from `muzzle` (the weapon's light) along the barrel, into the body's own light. */
+export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight): void {
   const d = Math.hypot(muzzle.dirX, muzzle.dirY) || 1;
-  out.lights.add({
-    x: muzzle.x - (muzzle.dirX / d) * 0.25,
-    y: muzzle.y - (muzzle.dirY / d) * 0.25,
-    z: muzzle.z,
-    color: FLASHLIGHT.color,
-    radius: FLASHLIGHT.radius,
-    cone: { x: muzzle.dirX / d, y: muzzle.dirY / d, inner: FLASHLIGHT.inner, outer: FLASHLIGHT.outer },
-    shadows: true,
-    priority: FLASHLIGHT.priority,
-  });
+  light.x = muzzle.x - (muzzle.dirX / d) * 0.25;
+  light.y = muzzle.y - (muzzle.dirY / d) * 0.25;
+  light.z = muzzle.z;
+  light.cone.x = muzzle.dirX / d;
+  light.cone.y = muzzle.dirY / d;
+  out.lights.add(light);
 }
