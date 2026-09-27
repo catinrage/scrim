@@ -204,6 +204,23 @@ describe("respawn", () => {
     expect(victim.activeSlot).toBe(0);
   });
 
+  test("the respawn comes exactly the delay after the death, whether the killer steps before or after the victim", () => {
+    for (const killerFirst of [true, false]) {
+      const sim = rangeSim();
+      // Roster order is step order: the soldier added first acts first each tick.
+      const first = addAt(sim, 5.5, 4.5, { name: "first" });
+      const second = addAt(sim, 15.5, 4.5, { name: "second", team: 1, aim: Math.PI });
+      const [killer, victim] = killerFirst ? [first, second] : [second, first];
+      victim.hp = 1;
+      const aim = Math.atan2(victim.y - killer.y, victim.x - killer.x);
+      const log = runTicks(sim, 1, () => new Map([[killer.id, cmd({ aimAngle: aim, buttons: BUTTON.Fire })]]));
+      log.push(...runTicks(sim, Math.round(sim.rules.respawnDelay * 64) + 4));
+      const died = of(log, "death")[0]!.at;
+      const back = of(log, "spawn").find((e) => e.soldierId === victim.id)!.at;
+      expect({ killerFirst, ticks: back - died }).toEqual({ killerFirst, ticks: Math.round(sim.rules.respawnDelay * 64) });
+    }
+  });
+
   test("Space respawns at once, but not in the first moments after death", () => {
     const { sim, killer, victim } = duel(10);
     kill(sim, killer, victim);
