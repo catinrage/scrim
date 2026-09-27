@@ -178,7 +178,7 @@ export class FrameBuilder {
     this.clearDecalsNext = true;
   }
 
-  /** Smoke clouds as sight sees them (sim/smoke.ts), the nearest MAX_SMOKES to the camera. */
+  /** Smoke clouds as sight sees them (sim/smoke.ts): all of them (MAX_SMOKES = the sim's cap; the nearest to the camera if ever more). */
   private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number): SmokeView[] {
     const out = this.smokeViews;
     out.length = 0;
