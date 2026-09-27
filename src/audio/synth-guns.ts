@@ -170,8 +170,8 @@ export const draw: Recipe = (c, out, t, cue) => {
     return;
   }
   if (w === "sidearm") {
-    c.burst(out, t, { freq: 900, freq1: 1400, q: 1.2, attack: 0.04, decay: 0.12, gain: 0.12 * g });
-    c.click(out, t + 0.15, 3000, 0.22 * g);
+    c.burst(out, t, { freq: 900, freq1: 1400, q: 1.2, attack: 0.04, decay: 0.12, gain: 0.2 * g });
+    c.click(out, t + 0.15, 3000, 0.35 * g);
     return;
   }
   if (w === "he" || w === "flash" || w === "smoke") {

@@ -18,7 +18,7 @@ import { EYE_HEIGHT } from "../sim/types";
 import { Ambience } from "./ambience";
 import { ambienceMix, emptyMix, lampHum } from "./ambience-mix";
 import { soundByName } from "./catalog";
-import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
+import { CUE_INFO, cuesOf, makeCue, type Cue, type CueName, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
@@ -52,6 +52,10 @@ export interface AudioStats {
   ringing: boolean;
   ambience: boolean;
   rooms: number;
+  /** Oscillators and noise sources started so far. */
+  sources: number;
+  /** Context time (s). */
+  time: number;
 }
 
 export class AudioDirector implements CueWorld {
@@ -68,6 +72,8 @@ export class AudioDirector implements CueWorld {
   private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
   private readonly lastShot = new Map<number, Voice>();
   private readonly counts: Record<string, number> = {};
+  /** When each cue last played (context time), for CUE_INFO gaps. */
+  private readonly lastAt: Partial<Record<CueName, number>> = {};
   private events = 0;
   private cueCount = 0;
   private culled = 0;
@@ -143,8 +149,14 @@ export class AudioDirector implements CueWorld {
     if (cue.name === "tinnitus") {
       this.ringing.start(cue.amount);
       this.core.setMuffle(Math.min(1, cue.amount * MUFFLE_PER_BLIND), this.core.now, 0.01);
-      this.count(cue.name);
+      this.count(cue);
       return null;
+    }
+    const gap = CUE_INFO[cue.name].gap;
+    if (gap !== undefined) {
+      const now = this.core.now;
+      if (now - (this.lastAt[cue.name] ?? -1) < gap) return null;
+      this.lastAt[cue.name] = now;
     }
     const p = this.placement;
     if (!cue.positional) placeDirect(p, cue.delay, cue.pan);
@@ -155,7 +167,7 @@ export class AudioDirector implements CueWorld {
     const room = cue.echo && this.rooms ? this.rooms.at(cue.x, cue.y) : null;
     const v = playCue(this.core, cue, p, room);
     if (!v) return null;
-    this.count(cue.name);
+    this.count(cue);
     if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);
     return v;
   }
@@ -176,8 +188,12 @@ export class AudioDirector implements CueWorld {
     this.lastShot.set(soldierId, v);
   }
 
-  private count(name: string): void {
-    this.counts[name] = (this.counts[name] ?? 0) + 1;
+  /** Played sounds by name, and by name:weapon and name@surface (the audio scenario checks them). */
+  private count(cue: Cue): void {
+    const c = this.counts;
+    c[cue.name] = (c[cue.name] ?? 0) + 1;
+    if (cue.weapon) c[`${cue.name}:${cue.weapon}`] = (c[`${cue.name}:${cue.weapon}`] ?? 0) + 1;
+    if (cue.surface) c[`${cue.name}@${cue.surface}`] = (c[`${cue.name}@${cue.surface}`] ?? 0) + 1;
   }
 
   private reset(): void {
@@ -235,7 +251,8 @@ export class AudioDirector implements CueWorld {
     const sy = y ?? this.ly;
     let ok = false;
     for (const { at, cue } of spec.cues) {
-      const full = makeCue(cue.name, sx, sy, { ...cue, x: sx, y: sy, delay: (cue.delay ?? 0) + at });
+      // Debug plays are always heard: a priority voice, like the local player's own sounds.
+      const full = makeCue(cue.name, sx, sy, { local: true, ...cue, x: sx, y: sy, delay: (cue.delay ?? 0) + at });
       ok = this.play(full) !== null || cue.name === "tinnitus" || ok;
     }
     return ok;
@@ -257,6 +274,8 @@ export class AudioDirector implements CueWorld {
       ringing: this.ringing.active,
       ambience: this.ambience.active,
       rooms: this.rooms?.size ?? 0,
+      sources: this.core.sources,
+      time: this.core.now,
     };
   }
 
