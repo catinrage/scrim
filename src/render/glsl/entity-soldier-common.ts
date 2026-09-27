@@ -16,18 +16,39 @@
  * the draw order only matters where parts overlap at the same height.
  * bodyOut() lights the layered surface once, adds a rim light and fog of
  * war (judged where the body stands) and writes premultiplied colour and depth.
+ *
+ * Readability (PLAN §10): every part also grows a thin dark edge round the
+ * silhouette (gEdge, a few pixels wide whatever the zoom), which bodyOut()
+ * lays under the body. It fades in only when the body is small on screen
+ * (play zoom), so close-ups keep a clean, un-inked look.
  */
 import { ENTITY_PRELUDE } from "./entity-common";
 
 export const SOLDIER_PRELUDE = /* glsl */ `${ENTITY_PRELUDE}
+/** The silhouette edge: how dark (premultiplied colour) and how opaque at play zoom. */
+const vec3 EDGE_COL = vec3(0.012, 0.01, 0.008);
+const float EDGE_ALPHA = 0.6;
 vec3 rO;
 vec3 rD;
+
+/** Silhouette edge: coverage of the body grown by gEdgeW (m), and the pixel size it is measured in. */
+float gEdge = 0.0;
+float gEdgeW = 0.0;
+float gEdgePx = 1.0;
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
   rO = vec3(uCam.xy + w * (CAM_H / (CAM_H - uEnt.z)), 0.0);
   rD = vec3(-w / (CAM_H - uEnt.z), 1.0);
+  gEdgePx = pxSize();
+  gEdgeW = gEdgePx * 1.1;
 }
+
+/** A part's signed distance (m) feeds the silhouette edge. */
+void edge(float d) { gEdge = max(gEdge, cover(d - gEdgeW, gEdgePx)); }
+
+/** How much edge to draw: none in close-ups (a pixel under ~7 mm), all of it at play zoom. */
+float edgeStrength() { return smoothstep(0.007, 0.018, gEdgePx); }
 
 vec3 rayAt(float z) { return rO + rD * z; }
 
@@ -51,6 +72,7 @@ Hit tube(vec3 A, vec3 B, float ra, float rb, float px) {
   float r = mix(ra, rb, s);
   Hit h;
   h.a = cover(dist - r, px);
+  edge(dist - r);
   h.s = s;
   float k = sqrt(max(r * r - dist * dist, 0.0));
   float la = sqrt(a);
@@ -78,6 +100,7 @@ Hit ellipsoid(vec3 C, vec3 X, vec3 Y, vec3 Z, vec3 R, float px) {
   float unit = dist > 1e-5 ? length(vw) / dist : min(R.x, min(R.y, R.z));
   Hit h;
   h.a = cover((dist - 1.0) * unit, px);
+  edge((dist - 1.0) * unit);
   float disc = b * b - a * c;
   float t = disc > 0.0 ? (-b + sqrt(disc)) / a : t0;
   vec3 p = o + d * t;
@@ -97,6 +120,7 @@ Hit sphere(vec3 C, float r, float px) {
   float dist = length(w + rD * t0);
   Hit h;
   h.a = cover(dist - r, px);
+  edge(dist - r);
   float disc = b * b - a * c;
   float t = disc > 0.0 ? (-b + sqrt(disc)) / a : t0;
   vec3 p = w + rD * t;
@@ -156,17 +180,23 @@ void layHit(inout Surf s, Hit h, vec3 alb, vec3 emi, float spec, float gloss) { 
 /**
  * Light the layered surface where the ray meets it (world normals), add a rim
  * light that keeps the silhouette readable in the dark, apply fog of war as
- * seen at \`base\` (where the body stands), fade by \`alpha\`, write depth.
+ * seen at \`base\` (where the body stands), lay the dark silhouette edge
+ * under it, fade by \`alpha\`, write depth.
  */
 void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
-  if (s.a < 0.002) discard;
-  vec3 N = normalize(s.n);
-  vec3 pos = rayAt(s.h);
-  vec3 col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
-  col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 2.2) * rim;
-  col = applyFog(col, base);
+  float e = gEdge * edgeStrength() * (1.0 - s.a) * EDGE_ALPHA;
+  if (s.a < 0.002 && e < 0.002) discard;
+  vec3 col = vec3(0.0);
+  if (s.a >= 0.002) {
+    vec3 N = normalize(s.n);
+    vec3 pos = rayAt(s.h);
+    col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
+    col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
+    col = applyFog(col, base);
+  }
   float a = s.a * alpha;
-  outColor = vec4(col * a, a);
+  float ea = e * alpha;
+  outColor = vec4(col * a + EDGE_COL * ea, a + ea);
   gl_FragDepth = depthOf(max(s.h, 0.0));
 }
 

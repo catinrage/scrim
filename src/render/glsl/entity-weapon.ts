@@ -32,6 +32,7 @@ vec3 bar(vec2 q, float x0, float x1, float w0, float w1, float y0) {
 
 /** Lay one flat weapon part: bar result b, at height z, in the weapon frame turned by yaw. */
 void wpart(inout Surf s, vec3 b, float z, float yaw, float px, vec3 alb, vec3 emi, float spec, float gloss) {
+  edge(b.x);
   float a = cover(b.x, px);
   if (a <= 0.002) return;
   vec3 n = normalize(vec3(b.z, b.y, 1.0));
