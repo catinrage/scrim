@@ -368,11 +368,14 @@
 }
 
 /* Hints under the crosshair area (low ammo, reload, pickups, grenades) */
+/* A soft pool of shade behind the words: noon sand is nearly white. */
 .hud-hint {
   position: absolute;
   left: 50%;
   bottom: max(8.4rem, 15vh);
   margin: 0;
+  padding: 0.7rem 2.2rem;
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.66), rgba(14, 8, 3, 0.46) 62%, rgba(14, 8, 3, 0));
   transform: translate(-50%, 0.5rem);
   text-align: center;
   white-space: nowrap;
@@ -427,9 +430,12 @@
 
 .hud-keys {
   position: absolute;
-  left: var(--gutter);
-  bottom: calc(var(--gutter) * 0.55);
+  left: calc(var(--gutter) - 0.7rem);
+  bottom: calc(var(--gutter) * 0.55 - 0.3rem);
   margin: 0;
+  padding: 0.3rem 3rem 0.3rem 0.7rem;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(14, 8, 3, 0.5), rgba(14, 8, 3, 0.36) 70%, rgba(14, 8, 3, 0));
   font-size: 0.68rem;
   letter-spacing: 0.12em;
   color: var(--text-soft);
