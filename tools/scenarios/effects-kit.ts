@@ -103,4 +103,11 @@ export function expectEvents(s: FxStats, what: Record<string, number>, label: st
 
 /** The local soldier's post layers this frame. */
 export const postState = async (page: Page): Promise<Record<string, number>> =>
-  JSON.parse((await run(page, `JSON.stringify((({ whiteout, afterimage, damage, lowHp, scope, flash }) => ({ whiteout, afterimage, damage, lowHp, scope, flash: flash[3] }))(__echo.game.post))`)) as string) as Record<string, number>;
+  JSON.parse((await run(page, `JSON.stringify((({ whiteout, afterimage, damage, damageDir, lowHp, scope, flash }) => ({ whiteout, afterimage, damage, damageDir, lowHp, scope, flash: flash[3] }))(__echo.game.post))`)) as string) as Record<string, number>;
+
+/** The local soldier takes a blow travelling along `angle` (world, y down) without the sim's damage. */
+export const hitMe = (page: Page, angle: number, damage: number): Promise<unknown> =>
+  run(
+    page,
+    `(() => { const me = __echo.game.sim.soldier(__echo.game.localId); __echo.game.sim.events.emit("hit", { targetId: me.id, targetKind: "soldier", attackerId: -1, source: "carbine", damage: ${damage}, armourDamage: 0, hpLeft: me.hp, x: me.x, y: me.y, z: 1.2, angle: ${angle}, headshot: false }); })()`,
+  );

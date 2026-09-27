@@ -21,7 +21,7 @@
  * - `fx-night`: a night shot lighting the arcade (§8 moment 4).
  */
 import { fail, log, run, type Scenarios } from "./common";
-import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
+import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hitMe, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
 
 export const EFFECTS_SCENARIOS: Scenarios = {
   /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
@@ -108,41 +108,57 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await fireShots(page, 2);
     await hold(page, 3 / 64);
     await snap("dummy-straw");
+    // The sandbag berm, from the end of the lane (past the dummies): what a bullet strikes shows when its
+    // tracer gets there.
+    await run(page, "__echo.teleport(37.5, 41.5)");
     await run(page, "__echo.setAim(44.5, 41.5)");
     await hold(page, 0.2);
-    await pin(page, 42.5, 41.5, 6);
+    await pin(page, 41.5, 41.5, 6);
     await fireShots(page, 3);
-    await hold(page, 3 / 64);
+    await hold(page, 6 / 64);
     await snap("sandbag-spurts");
-    // A crate in the courtyard: splinters; then the sand in front of it.
+    // A crate stack in the courtyard: splinters.
     await unpin(page);
-    await run(page, "__echo.teleport(10.5, 12.5)");
-    await run(page, "__echo.setAim(15.5, 12.5)");
+    await run(page, "__echo.teleport(12.5, 16.5)");
+    await run(page, "__echo.setAim(15.9, 13.9)");
     await hold(page, 0.3);
-    await pin(page, 13.5, 12.5, 5);
+    await pin(page, 14.2, 15, 5);
     await fireShots(page, 3);
-    await hold(page, 4 / 64);
+    await hold(page, 5 / 64);
     await snap("crate-splinters");
     // A body: the Viper bot, placed in the open.
-    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.x = 14.5; b.y = 14.5; b.vx = 0; b.vy = 0; __echo.game.interp.reset(); })()`);
-    await run(page, "__echo.setAim(14.5, 14.5)");
+    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.x = 16.5; b.y = 16.5; b.vx = 0; b.vy = 0; __echo.game.interp.reset(); })()`);
+    await run(page, "__echo.setAim(16.5, 16.5)");
     await hold(page, 0.2);
-    await pin(page, 13.2, 13.8, 5);
+    await pin(page, 15.5, 16.5, 5);
     await fireShots(page, 2);
-    await hold(page, 4 / 64);
+    await hold(page, 5 / 64);
     await snap("body-hit");
     await hold(page, 0.8);
     await snap("blood-landed");
     // Reload: the magazine falls and stays.
     await unpin(page);
     await hold(page, 0.05, { buttons: RELOAD });
-    await pin(page, 10.6, 12.6, 3);
+    await pin(page, 12.6, 16.6, 3);
     await hold(page, 0.8);
     await snap("mag-dropped");
     await unpin(page);
     const s = await stats(page);
     console.log(`[fx] impacts: ${js(s)}`);
     expectEvents(s, { impact: 4, hit: 2, magOut: 1 }, "impacts");
+    // A blow from the east (it travels west): the damage arc stands on the right edge of the screen.
+    await hitMe(page, Math.PI, 30);
+    await hold(page, 2 / 64);
+    await snap("damage-from-east");
+    const p = await postState(page);
+    console.log(`[fx] damage post: ${js(p)}`);
+    if (!(p.damage! > 0.3) || Math.abs(Math.atan2(Math.sin(p.damageDir!), Math.cos(p.damageDir!))) > 0.1) fail("the damage arc does not point east");
+    // Low HP: the world drains of colour.
+    await run(page, "__echo.game.sim.soldier(__echo.game.localId).hp = 16");
+    await hold(page, 1);
+    await snap("low-hp");
+    if (!((await postState(page)).lowHp! > 0.4)) fail("no low-HP drain at 16 HP");
+    await run(page, "__echo.game.sim.soldier(__echo.game.localId).hp = 100");
   },
 
   /** PLAN §8 moment 2: an HE banked into the corner of the grenade yard's L wall, then the blast; one more in the open. */

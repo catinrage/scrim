@@ -93,6 +93,21 @@ describe("gunfire", () => {
     expect(b[head * 12 + 10]!).toBeGreaterThan(0.5); // the tail behind it
   });
 
+  test("what a bullet strikes shows when its tracer gets there, not before", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    const impacts: { x: number; y: number }[] = [];
+    h.ctx.sim.events.on("impact", (e) => impacts.push({ x: e.x, y: e.y }));
+    shootOnce(h, Math.atan2(13.5 - me.y, 13 - me.x));
+    const marks = () => kinds(h.ctx.lit).get(LIT_KIND.WallMark) ?? 0;
+    expect(marks()).toBe(0);
+    const m = muzzleAnchor(me, "carbine", me.aim);
+    const flight = Math.hypot(impacts[0]!.x - m.x, impacts[0]!.y - m.y) / TRACER_SPEED;
+    expect(flight).toBeGreaterThan(0.05);
+    for (let t = 0; t < flight + 0.02; t += 1 / 120) h.tick(1 / 120);
+    expect(marks()).toBe(1);
+  });
+
   test("a round that whizzes past the local player makes it flinch and draws its tracer bright", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
