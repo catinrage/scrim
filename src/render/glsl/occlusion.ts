@@ -9,7 +9,7 @@
  * world+light track. Requires HEADER and WORLD.
  */
 import { HEADER, WORLD } from "./common";
-import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
+import { EYE_SIGHT_MAX, LOW_TOP_PASS, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
 import { SMOKE_BLOCKS_SIGHT } from "../../sim/smoke";
 
 export const OCCLUSION_FS = /* glsl */ `${HEADER}
@@ -20,6 +20,7 @@ ${WORLD}
 #define SMOKE_SEE_INTO ${SMOKE_SEE_INTO.toFixed(3)}
 #define SMOKE_BLOCKS ${SMOKE_BLOCKS_SIGHT.toFixed(3)}
 #define SIGHT_STEPS ${SIGHT_STEPS}
+#define LOW_TOP_PASS ${LOW_TOP_PASS.toFixed(3)}
 
 out vec4 outColor;
 
@@ -91,8 +92,12 @@ void main() {
   vec2 d = vec2(cos(a), sin(a));
   if (row == 0) {
     if (uEye.w <= 0.0) { outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0); return; }
-    float r = smokeCut(uEye.xy, d, marchRow(uEye.xy, d, EYE_SIGHT_MAX, 0.0).x);
-    outColor = vec4(r, r, r, 0.0);
+    // Low solids pass as a run so the eye knows where their tops end; the floor beyond them is hidden.
+    vec4 m = marchRow(uEye.xy, d, EYE_SIGHT_MAX, LOW_TOP_PASS);
+    bool low = m.a > 0.0;
+    float floorR = smokeCut(uEye.xy, d, low ? m.y : m.x);
+    float topR = smokeCut(uEye.xy, d, low ? m.z : m.x);
+    outColor = vec4(floorR, topR, floorR, 0.0);
     return;
   }
   int i = row - 1;

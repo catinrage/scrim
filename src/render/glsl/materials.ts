@@ -179,8 +179,10 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     vec2 cq = isTop ? f.yx : vec2(fu, z - stack * modH);
     m = crateMat(cq, isTop ? vec2(1.0) : vec2(1.0, modH), nIn, isTop ? B : T, isTop ? T : B, fract(ti.variant * 7.0 + stack * 0.37));
   } else if (wm == WALL_SANDBAG) {
-    // From above, the bags lie along the wall's run.
-    bool alongX = heightAt(t + ivec2(-1, 0)) > 0.0 || heightAt(t + ivec2(1, 0)) > 0.0;
+    // From above, the bags lie along the wall's run (the axis with more solid neighbours; a berm two bags deep runs its long way).
+    float runX = step(0.01, heightAt(t + ivec2(-1, 0))) + step(0.01, heightAt(t + ivec2(1, 0)));
+    float runY = step(0.01, heightAt(t + ivec2(0, -1))) + step(0.01, heightAt(t + ivec2(0, 1)));
+    bool alongX = runX >= runY;
     vec2 sq = isTop ? (alongX ? q : q.yx) : q;
     vec3 sT = isTop ? (alongX ? T : B) : T;
     vec3 sB = isTop ? (alongX ? B : T) : B;

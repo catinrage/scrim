@@ -184,21 +184,35 @@ Mat crateMat(vec2 q, vec2 size, vec3 nIn, vec3 T, vec3 B, float seed) {
 
 // --------------------------------------------------------------- sandbags ---
 
-/** Bags laid in a running bond: q in metres (x along the run, y across / up). id: the bag. */
-float bagH(vec2 q, float rowH, float bagL, out vec2 id) {
+/**
+ * Bags laid in a running bond: q in metres (x along the run, y across / up).
+ * Each bag is a stuffed pillow (a domed rounded rectangle), nudged off the
+ * grid a little, one end gathered and tied. id: the bag; seam: 0..1 on its
+ * stitched seam.
+ */
+float bagH(vec2 q, float rowH, float bagL, out vec2 id, out float seam) {
   float row = floor(q.y / rowH);
-  float fy = q.y / rowH - row;
   float bx = q.x / bagL + mod(row, 2.0) * 0.5 + hash1(ivec2(int(row), 5)) * 0.2;
   float bi = floor(bx);
-  float fx = bx - bi;
   id = vec2(bi, row);
-  float h1 = hash1(ivec2(int(bi), int(row)) + ivec2(11, 0));
-  vec2 l = vec2(fx, fy) * 2.0 - 1.0;
-  float px = max(1.0 - pow(abs(l.x), 3.0), 0.0);
-  float py = max(1.0 - pow(abs(l.y), 2.2), 0.0);
-  float h = sqrt(px * py) * rowH * 0.42;
-  // The gathered, tied end, and creases in the cloth.
-  h *= 1.0 - smoothstep(0.7, 1.0, l.x * (h1 > 0.5 ? 1.0 : -1.0)) * 0.45;
+  ivec2 ci = ivec2(int(bi), int(row));
+  float h1 = hash1(ci + ivec2(11, 0));
+  float h2 = hash1(ci + ivec2(0, 23));
+  // Local metres from the bag's (jittered) centre.
+  vec2 l = vec2((bx - bi - 0.5) * bagL - (h1 - 0.5) * 0.03, (q.y / rowH - row - 0.5) * rowH - (h2 - 0.5) * rowH * 0.06);
+  float tie = h1 > 0.5 ? 1.0 : -1.0;
+  float endT = clamp(l.x * tie / (bagL * 0.5), 0.0, 1.0);
+  vec2 ext = vec2(bagL * (0.46 - 0.03 * h2), rowH * 0.45);
+  ext.y *= 1.0 - 0.32 * smoothstep(0.55, 1.0, endT);
+  float r = min(ext.x, ext.y) * 0.85;
+  float d = sdRoundBox(l, ext, r);
+  float fill = clamp(-d / ext.y, 0.0, 1.0);
+  float h = (1.0 - pow(1.0 - fill, 2.6)) * rowH * 0.42;
+  // A slack fold across the bag and a lengthwise stitched seam.
+  h -= exp(-pow((l.x - (h2 - 0.5) * bagL * 0.5) / 0.02, 2.0)) * 0.006 * fill;
+  float sy = abs(l.y - ext.y * 0.45);
+  seam = (1.0 - smoothstep(0.003, 0.008, sy)) * smoothstep(0.2, 0.4, fill) * (0.5 + 0.5 * step(0.5, fract(l.x / 0.025)));
+  h -= seam * 0.0015;
   h += (vnoise(q * 16.0 + h1 * 7.0) - 0.5) * 0.008;
   return h;
 }
@@ -207,21 +221,28 @@ Mat sandbagSurface(vec2 q, float rowH, float bagL, vec3 nIn, vec3 T, vec3 B) {
   const float k = 0.005;
   float hs[3];
   vec2 id = vec2(0.0);
+  float seam = 0.0;
   for (int i = 0; i < 3 + LOOP_ZERO; i++) {
     vec2 o = i == 1 ? vec2(k, 0.0) : (i == 2 ? vec2(0.0, k) : vec2(0.0));
     vec2 i2;
-    hs[i] = bagH(q + o, rowH, bagL, i2);
-    if (i == 0) id = i2;
+    float s2;
+    hs[i] = bagH(q + o, rowH, bagL, i2, s2);
+    if (i == 0) { id = i2; seam = s2; }
   }
   float bid = hash1(ivec2(id) + ivec2(3, 9));
-  vec3 c = mix(vec3(0.56, 0.49, 0.35), vec3(0.7, 0.62, 0.45), bid);
-  c *= 0.92 + 0.1 * (vnoise(q * 110.0) - 0.5) + 0.06 * vnoise(q * 9.0);
-  c *= mix(0.55, 1.0, smoothstep(0.0, rowH * 0.16, hs[0]));
+  // Burlap in several fades, now and then an olive army bag.
+  vec3 c = mix(vec3(0.6, 0.5, 0.34), vec3(0.74, 0.63, 0.45), fract(bid * 3.7));
+  c = mix(c, vec3(0.44, 0.45, 0.31), step(0.8, bid));
+  c *= 0.9 + 0.1 * (vnoise(q * 110.0) - 0.5) + 0.08 * vnoise(q * 9.0 + bid * 5.0);
+  c *= 1.0 - seam * 0.25;
+  // Dust settles in the creases between bags.
+  float lowH = smoothstep(0.0, rowH * 0.16, hs[0]);
+  c = mix(vec3(0.5, 0.4, 0.28), c, 0.35 + 0.65 * lowH);
   Mat m = matBase(c);
   m.n = normalize(nIn - T * (hs[1] - hs[0]) / k * 0.9 - B * (hs[2] - hs[0]) / k * 0.9);
   m.spec = 0.03;
   m.gloss = 8.0;
-  m.ao = mix(0.7, 1.0, smoothstep(0.0, rowH * 0.25, hs[0]));
+  m.ao = mix(0.55, 1.0, smoothstep(0.0, rowH * 0.25, hs[0]));
   return m;
 }
 

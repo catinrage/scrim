@@ -16,6 +16,7 @@ import {
   rowAngle,
   sampleRow,
   SIGHT_EPS,
+  sightAlong,
   sightReach,
   SMOKE_SEE_INTO,
   type HeightGrid,
@@ -114,6 +115,27 @@ describe("canSee: the eye's line of sight", () => {
     expect(sightReach(ROOM, 2.5, 8.5, -1, 0, dense)).toBeCloseTo(1.5, 6);
   });
 
+  test("the eye sees across the whole top of a low solid that blocks its view of the floor, not over a wall", () => {
+    // East from (2.5, 3.5): the floor is hidden from the crate's near edge (x = 5), its top up to its far edge (x = 6).
+    const s = sightAlong(ROOM, 2.5, 3.5, 1, 0, []);
+    expect(s.floor).toBeCloseTo(2.5, 6);
+    expect(s.top).toBeCloseTo(3.5, 6);
+    // A wall: nothing of it but its face.
+    const w = sightAlong(ROOM, 2.5, 5.5, 1, 0, []);
+    expect(w.top).toBeCloseTo(w.floor, 6);
+    // Open floor: both reach the far wall.
+    const o = sightAlong(ROOM, 2.5, 8.5, 1, 0, []);
+    expect([o.floor, o.top]).toEqual([8.5, 8.5]);
+    // A two-deep berm is seen across both rows; the floor behind it is not.
+    const berm = grid(["HHHHHHHH", "H......H", "H..nn..H", "H......H", "HHHHHHHH"]);
+    const b = sightAlong(berm, 1.5, 2.5, 1, 0, []);
+    expect([b.floor, b.top]).toEqual([1.5, 3.5]);
+    expect(canSeePoint(berm, 1.5, 2.5, 5.5, 2.5, [])).toBe(false);
+    // Dense smoke in front of the crate hides its top too.
+    const smoke = [{ x: 4.4, y: 3.5, radius: 0.5, density: 1 }];
+    expect(sightAlong(ROOM, 2.5, 3.5, 1, 0, smoke).top).toBeCloseTo(1.4 + SMOKE_SEE_INTO, 6);
+  });
+
   test("the eye never sees past EYE_SIGHT_MAX", () => {
     const open: HeightGrid = { w: 200, h: 200, heightAt: () => 0 };
     expect(sightReach(open, 100, 100, 1, 0, [])).toBeCloseTo(EYE_SIGHT_MAX, 6);
@@ -137,8 +159,12 @@ describe("occlusion rows: the texture layout", () => {
     expect(rows.length).toBe(OCC_ANGLES * OCC_ROWS * 4);
     const texel = (r: number, i: number) => Array.from(rows.subarray((r * OCC_ANGLES + i) * 4, (r * OCC_ANGLES + i) * 4 + 4));
     const east = OCC_ANGLES / 2; // angle ≈ 0 (texel centres sit half a texel off)
-    // The eye, due east: the crate at x = 5 is 1.5 m away.
-    expect(texel(0, east)[0]).toBeCloseTo(1.5, 1);
+    // The eye, due east: the crate at x = 5 is 1.5 m away; its top is seen to its far edge (x = 6); B repeats R.
+    const e = texel(0, east);
+    expect(e[0]).toBeCloseTo(1.5, 1);
+    expect(e[1]).toBeCloseTo(2.5, 1);
+    expect(e[2]).toBe(e[0]!);
+    expect(e[3]).toBe(0);
     // The lamp passes over the crate (a low run with its height) and stops at the east wall.
     const l = texel(1, east);
     expect(l[0]).toBeCloseTo(7, 0); // its radius ends it first
