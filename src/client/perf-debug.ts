@@ -1,0 +1,140 @@
+/**
+ * `__echo.ext.perf` (M6 performance pass): per-pass GPU timings, benchmarks
+ * of the current frame and of the client's CPU work, and the stress top-up.
+ *
+ *   gpu(on)            start / stop the per-pass GPU timer queries (render/gpu-timer.ts)
+ *   timings()          mean ms per pass since reset() (+ the smoothed live figures)
+ *   reset()            forget the accumulated means
+ *   bench(frames, o)   render the current frame `frames` times, each waited for (readPixels),
+ *                      and report wall ms per frame and the GPU passes (async: timer results
+ *                      only arrive once the page's task has returned to the event loop)
+ *   throughput(frames) render `frames` frames back to back and wait once: ms per frame when the
+ *                      GPU is kept busy (as in live play), stalls on busy buffers included
+ *   cpu(frames, dt)    advance the game `frames` times by dt and time the JS: sim + systems +
+ *                      particles (advance) and building + submitting the frame (render)
+ *   stress(cfg|null)   top every frame up to `lights` extra shadowed lights and `particles`
+ *                      particles in all (client/systems/perf-stress.ts)
+ *   info()             drawing-buffer size, render scale, the GPU's name
+ */
+import type { Renderer } from "../render/renderer";
+import { registerDebug } from "./debug-ext";
+import type { Game } from "./game";
+import { STRESS, type StressConfig } from "./systems/perf-stress";
+
+export interface BenchOptions {
+  /** Frames rendered first and not counted (default 8). */
+  warm?: number;
+  /** Time the passes with GPU queries (default true); off measures the wall time alone. */
+  gpu?: boolean;
+}
+
+interface Spread {
+  mean: number;
+  median: number;
+  min: number;
+  max: number;
+}
+
+function spread(xs: number[]): Spread {
+  if (xs.length === 0) return { mean: 0, median: 0, min: 0, max: 0 };
+  const s = [...xs].sort((a, b) => a - b);
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { mean: r(xs.reduce((a, b) => a + b, 0) / xs.length), median: r(s[s.length >> 1]!), min: r(s[0]!), max: r(s[s.length - 1]!) };
+}
+
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const round = (v: number): number => Math.round(v * 1000) / 1000;
+
+export function registerPerfDebug(game: Game, renderer: Renderer): void {
+  const gl = renderer.gl;
+  const pixel = new Uint8Array(4);
+  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  const timer = renderer.timer;
+
+  const timings = () => {
+    timer.poll();
+    const s = timer.summary();
+    const passes: Record<string, number> = {};
+    for (const [k, v] of Object.entries(s.passes)) passes[k] = round(v);
+    return { frames: s.frames, total: round(s.total), passes, dropped: timer.dropped };
+  };
+
+  registerDebug("perf", {
+    gpu: (on: boolean = true) => {
+      timer.enabled = on;
+      return { supported: timer.supported, enabled: timer.enabled };
+    },
+    reset: () => timer.reset(),
+    timings,
+    bench: async (frames: number = 60, o: BenchOptions = {}) => {
+      const was = timer.enabled;
+      timer.enabled = o.gpu !== false;
+      for (let i = 0; i < (o.warm ?? 8); i++) {
+        game.render();
+        sync();
+        await nextTask();
+      }
+      timer.poll();
+      timer.reset();
+      const wall: number[] = [];
+      for (let i = 0; i < frames; i++) {
+        const t0 = performance.now();
+        game.render();
+        sync();
+        wall.push(performance.now() - t0);
+        await nextTask();
+        timer.poll();
+      }
+      for (let k = 0; k < 30 && timer.enabled && timer.summary().frames < frames; k++) {
+        await nextTask();
+        timer.poll();
+      }
+      const gpu = timer.enabled ? timings() : null;
+      timer.enabled = was;
+      return { width: renderer.width, height: renderer.height, frames, wall: spread(wall), gpu };
+    },
+    throughput: (frames: number = 60) => {
+      for (let i = 0; i < 4; i++) game.render();
+      sync();
+      const t0 = performance.now();
+      for (let i = 0; i < frames; i++) game.render();
+      sync();
+      return round((performance.now() - t0) / frames);
+    },
+    cpu: (frames: number = 120, dt: number = 1 / 60) => {
+      const advance: number[] = [];
+      const render: number[] = [];
+      for (let i = 0; i < frames; i++) {
+        const t0 = performance.now();
+        game.advance(dt, false);
+        const t1 = performance.now();
+        game.render();
+        const t2 = performance.now();
+        sync();
+        advance.push(t1 - t0);
+        render.push(t2 - t1);
+      }
+      return { frames, advance: spread(advance), render: spread(render), total: spread(advance.map((a, i) => a + render[i]!)) };
+    },
+    stress: (cfg: Partial<StressConfig> | null = {}) => {
+      if (cfg === null) {
+        STRESS.lights = 0;
+        STRESS.particles = 0;
+        return { ...STRESS };
+      }
+      const view = game.camera.view();
+      Object.assign(STRESS, { lights: 16, particles: 3000, x: view.x, y: view.y }, cfg);
+      return { ...STRESS };
+    },
+    info: () => {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        width: renderer.width,
+        height: renderer.height,
+        renderScale: renderer.renderScale,
+        gpu: dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "unknown",
+        timerQueries: timer.supported,
+      };
+    },
+  });
+}

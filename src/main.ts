@@ -7,6 +7,7 @@
 import { Input } from "./core/input";
 import { createDebugApi, type EchoDebug } from "./client/debug";
 import { Game } from "./client/game";
+import { registerPerfDebug } from "./client/perf-debug";
 import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 
@@ -42,6 +43,7 @@ function boot(): void {
   game.onFatal = showFatal;
   game.onReady = () => document.getElementById("loading")?.setAttribute("hidden", "");
   window.__echo = createDebugApi(game);
+  registerPerfDebug(game, renderer);
   window.addEventListener("resize", () => renderer.resize());
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
