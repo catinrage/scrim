@@ -1,12 +1,14 @@
 /**
  * Rig → renderer: the joint layout the soldier shader reads from uExtra
- * (render/glsl/entity-soldier.ts), the capsules its shadow is cast from
- * (entity-soldier-shadow.ts), and the quad that covers a body as the camera
- * sees it (higher points project further from the view centre).
+ * (render/glsl/entity-soldier.ts; body space, the shader scales its ray),
+ * the capsules its shadow is cast from (entity-soldier-shadow.ts; world),
+ * and the quad that covers a body as the camera sees it (world; higher
+ * points project further from the view centre).
  */
 import type { WeaponId } from "../../sim/types";
 import type { RigPose } from "./body";
 import { WEAPON_GEOMETRY, weaponPoint } from "./holds";
+import { DRAW_SCALE, worldPoint } from "./space";
 import type { V3 } from "./vec";
 
 /** Weapon kinds as the shaders number them (entity-weapon.ts). */
@@ -67,7 +69,7 @@ export interface Capsule {
   r: number;
 }
 
-/** Up to 8 capsules that cast a soldier's shadow: legs, torso, shoulders, head, arms, the gun. */
+/** Up to 8 capsules (world, draw scale included) that cast a soldier's shadow: legs, torso, shoulders, head, arms, the gun. */
 export function shadowCapsules(p: RigPose): Capsule[] {
   const up = (v: V3, dz: number): V3 => ({ x: v.x, y: v.y, z: v.z + dz });
   const out: Capsule[] = [
@@ -84,7 +86,7 @@ export function shadowCapsules(p: RigPose): Capsule[] {
     const g = WEAPON_GEOMETRY[w.id];
     out.push({ a: weaponPoint(w.origin, w.yaw, w.pitch, { x: g.butt, y: 0, z: g.bore }), b: weaponPoint(w.origin, w.yaw, w.pitch, { x: g.muzzle, y: 0, z: g.bore }), r: 0.03 });
   }
-  return out;
+  return out.map((c) => ({ a: worldPoint(c.a), b: worldPoint(c.b), r: c.r * DRAW_SCALE.xy }));
 }
 
 /** Capsules into a shadow uExtra array; returns how many. */
@@ -134,7 +136,7 @@ export function coverQuad(points: readonly V3[], pad: number, rot: number, camX:
   return { cx: c * mu - s * mv, cy: s * mu + c * mv, rot, hw: (u1 - u0) / 2, hh: (v1 - v0) / 2 };
 }
 
-/** The points a body's quad must cover: every joint and both ends of the gun. */
+/** The points (world) a body's quad must cover: every joint and both ends of the gun. */
 export function poseExtent(p: RigPose): V3[] {
   const pts: V3[] = [p.pelvis, p.chest, p.head, p.kneeL, p.kneeR, p.ankleL, p.ankleR, p.shoulderL, p.shoulderR, p.elbowL, p.elbowR, p.handL, p.handR];
   const w = p.weapon;
@@ -142,5 +144,5 @@ export function poseExtent(p: RigPose): V3[] {
     const g = WEAPON_GEOMETRY[w.id];
     pts.push(weaponPoint(w.origin, w.yaw, w.pitch, { x: g.butt, y: 0, z: 0 }), weaponPoint(w.origin, w.yaw, w.pitch, { x: g.muzzle, y: 0, z: g.bore }));
   }
-  return pts;
+  return pts.map(worldPoint);
 }

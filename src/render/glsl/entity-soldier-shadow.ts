@@ -22,7 +22,7 @@
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 
 export const SHADOW_FS = /* glsl */ `${SOLDIER_PRELUDE}
-const float RING_RADIUS = 0.46;
+const float RING_RADIUS = 0.52;
 const float RING_ALPHA = 0.6;
 const float RING_ALPHA_LOCAL = 0.8;
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.5, 0.2)); }

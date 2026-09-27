@@ -27,7 +27,8 @@ void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, 
 
 void main() {
   setupRay();
-  float px = pxSize();
+  setupBody();
+  float px = bodyPx();
   vec2 base = uP[0].xy;
   float time = uP[1].x;
   float seed = uP[1].z;
