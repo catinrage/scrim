@@ -10,11 +10,12 @@
  * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy.
  *
  * Bodies that move are not in the plan, so two soldiers can meet where only
- * one fits. A stuck bot with a body in front gives way — backs off straight
- * away from it — unless that body is a bot of higher id that is pushing too
- * (the lower id goes first, so two bots never both back off for ever). A bot
- * stuck NAV.giveUp times on the way to one goal gives the goal up
- * (`navigate` fails: patrol picks another point, search ends).
+ * one fits. A stuck bot with a body in front gives way — backs off the way it
+ * came, or wherever there is room away from that body (at the elbow of a
+ * corridor straight back is a wall) — unless that body is a bot of higher id
+ * that is pushing too (the lower id goes first, so two bots never both back
+ * off for ever). A bot stuck NAV.giveUp times on the way to one goal gives
+ * the goal up (`navigate` fails: patrol picks another point, search ends).
  */
 import type { Vec2 } from "../core/math";
 import type { SimContext } from "./context";
@@ -51,6 +52,8 @@ export const NAV = {
   patience: 2,
   /** Times stuck on the way to one goal before giving it up. */
   giveUp: 3,
+  /** Giving way: how far ahead (m) a direction must have room for a body. */
+  yieldRoom: 0.5,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -184,9 +187,9 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
 /**
  * The move a bot makes this tick given the one it wants: a sidestep (or
  * backing off) while one is running; otherwise, if it has tried to move
- * without progress for too long, get out of the way — back off from a body
- * in front, straight back the way it was heading, or sidestep a wall (half
- * back, half to a random side) — and plan again.
+ * without progress for too long, get out of the way — give way to a body in
+ * front (`giveWay`: back the way it came, where there is room), or sidestep a
+ * wall (half back, half to a random side) — and plan again.
  *
  * Right of way: a bot pinned against a bot of higher id that pushes too
  * keeps going (for up to NAV.patience), since the other gives way — unless
@@ -221,9 +224,7 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
   let dx: number;
   let dy: number;
   if (o) {
-    // Straight back the way it was heading: along a corridor, out of a doorway.
-    dx = -mx;
-    dy = -my;
+    [dx, dy] = giveWay(ctx.map, s, o, mx, my);
     b.dodgeTimer = NAV.yieldTime;
   } else {
     const side = nextRandom(ctx.state) < 0.5 ? 1 : -1;
@@ -237,6 +238,52 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
   b.strafe = b.strafe === 1 ? -1 : 1;
   replan(b);
   return { x: b.dodgeX, y: b.dodgeY };
+}
+
+/** Turns tried when giving way, from straight back: 45°, 90° and 135° either side. */
+const YIELD_TURNS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 4);
+
+/**
+ * Which way to give way to the body `o` in front: straight back the way the
+ * bot was heading (-m: along a corridor, out of a doorway) if a body has room
+ * there, else the nearest turn from it that has room and does not lead
+ * toward `o`, turning away from `o` first (at a corridor's elbow straight
+ * back is a wall; back along the other leg is the way out). Straight back if
+ * nothing has room.
+ */
+function giveWay(map: GameMap, s: Soldier, o: Soldier, mx: number, my: number): [number, number] {
+  const ox = o.x - s.x;
+  const oy = o.y - s.y;
+  const od = Math.hypot(ox, oy) || 1;
+  // Turn first to the side away from the body: the sign of (−m) × (o − s).
+  const away = mx * oy - my * ox > 0 ? 1 : -1;
+  for (const turn of YIELD_TURNS) {
+    for (const side of turn === 0 ? [1] : [away, -away]) {
+      const a = Math.atan2(-my, -mx) + side * turn;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      if ((dx * ox + dy * oy) / od > 0.5) continue;
+      if (roomFor(map, s.x + dx * NAV.yieldRoom * 0.5, s.y + dy * NAV.yieldRoom * 0.5) && roomFor(map, s.x + dx * NAV.yieldRoom, s.y + dy * NAV.yieldRoom)) {
+        return [dx, dy];
+      }
+    }
+  }
+  return [-mx, -my];
+}
+
+/** A body could stand at (x, y): no solid tile, blocking prop or dummy overlapping it (touching is fine). */
+function roomFor(map: GameMap, x: number, y: number): boolean {
+  const r = SOLDIER_RADIUS - 0.02;
+  for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
+    for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+      if (!map.isSolid(tx, ty)) continue;
+      const cx = Math.min(tx + 1, Math.max(tx, x));
+      const cy = Math.min(ty + 1, Math.max(ty, y));
+      if (Math.hypot(x - cx, y - cy) < r) return false;
+    }
+  }
+  for (const o of navObstacles(map)) if (Math.hypot(x - o.x, y - o.y) < o.r + r) return false;
+  return true;
 }
 
 /** The nearest living soldier touching `s` and ahead of the way it wants to go. */

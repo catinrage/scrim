@@ -53,6 +53,18 @@ const DOORWAY = map("doorway", [
   "HHHHHHHHHHHHHHHHH",
 ]);
 
+/** Two rooms joined by a one-tile corridor with an elbow at (7, 1): east along y = 1, then down x = 7 to y = 5. */
+const ELBOW = map("elbow", [
+  "HHHHHHHHHHHHHHHH",
+  "H....HH.......wH",
+  "H....HH.HHHHHHHH",
+  "H....HH.HHHHHHHH",
+  "H....HH.HHHHHHHH",
+  "H.w.....HHHHHHHH",
+  "H.A..HHHHHHHHHHH",
+  "HHHHHHHHHHHHHHHH",
+]);
+
 interface Watch {
   /** Longest time (s) a bot stayed within `radius` m of one spot. */
   longestStall: number;
@@ -133,6 +145,36 @@ describe("teammates in narrow places", () => {
       expect(westArrived).toBeGreaterThan(0);
       expect(eastArrived).toBeGreaterThan(0);
       expect(Math.max(westArrived, eastArrived)).toBeLessThan(12);
+    }
+  });
+
+  test("two bots meeting at the elbow of a one-tile corridor get past each other", () => {
+    // Where they start decides where they meet: round the elbow, on either side of it.
+    for (const [ex, wy] of [
+      [9.5, 4.5],
+      [10.5, 4.5],
+      [11.5, 4.5],
+      [10.5, 3.5],
+      [12.5, 4.5],
+      [12.5, 2.5],
+    ] as const) {
+      for (const seed of [1, 2]) {
+        const sim = new Sim(ELBOW, { seed });
+        const east = addBot(sim, ex, 1.5, "east");
+        const west = addBot(sim, 7.5, wy, "west");
+        setGoal(east.bot!, 2.5, 5.5);
+        setGoal(west.bot!, 13.5, 1.5);
+        let eastArrived = -1;
+        let westArrived = -1;
+        let t = 0;
+        watch(sim, 20, 1.5, () => {
+          t++;
+          if (eastArrived < 0 && Math.hypot(east.x - 2.5, east.y - 5.5) < 1) eastArrived = t * TICK_DT;
+          if (westArrived < 0 && Math.hypot(west.x - 13.5, west.y - 1.5) < 1) westArrived = t * TICK_DT;
+        });
+        expect({ ex, wy, seed, east: eastArrived > 0, west: westArrived > 0 }).toEqual({ ex, wy, seed, east: true, west: true });
+        expect(Math.max(eastArrived, westArrived)).toBeLessThan(12);
+      }
     }
   });
 
