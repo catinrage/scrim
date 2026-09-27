@@ -7,9 +7,10 @@ import { createPost } from "../src/client/post";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { ClientContext, FrameInfo } from "../src/client/system";
 import { SYSTEM_FACTORIES } from "../src/client/systems";
+import { Visibility } from "../src/client/visibility";
 import type { InputSource } from "../src/core/input";
 import { TEST_YARD } from "../src/maps/test-yard";
-import { MAX_LIGHTS } from "../src/render/frame-uniforms";
+import { MAX_LIGHTS, MAX_SMOKES } from "../src/render/frame-uniforms";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 
@@ -41,10 +42,13 @@ function context(): ClientContext & { sim: Sim } {
     localId: me.id,
     input: idleInput,
     paused: false,
+    visibility: new Visibility(),
+    stats: { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 },
     aspect: () => 16 / 9,
     setPaused: () => {},
     setControlsEnabled: () => {},
     applySettings: () => {},
+    restart: () => sim.reset(),
   };
 }
 
@@ -93,6 +97,37 @@ describe("FrameBuilder with the registered systems", () => {
     expect(view.lights[0]!.shadowRow).toBe(1);
     expect(view.lights.every((l) => l.x < 100)).toBe(true);
     expect(view.lights[1]!.shadowRow).toBe(-1);
+  });
+
+  test("smoke clouds from the sim reach the frame, swelling, then thinning out", () => {
+    const ctx = context();
+    const builder = new FrameBuilder(createPost());
+    ctx.sim.state.smokes.push({ id: 900, x: 12, y: 9, age: 0.5, duration: 15, radius: 3.5 });
+    ctx.sim.state.smokes.push({ id: 901, x: 20, y: 9, age: 8, duration: 15, radius: 3.5 });
+    ctx.sim.state.smokes.push({ id: 902, x: 30, y: 9, age: 15, duration: 15, radius: 3.5 });
+    const smokes = builder.build(ctx, frame(), []).smokes;
+    expect(smokes).toHaveLength(2);
+    expect(smokes[0]!.radius).toBeGreaterThan(0);
+    expect(smokes[0]!.radius).toBeLessThan(3.5);
+    expect(smokes[1]).toEqual({ x: 20, y: 9, radius: 3.5, density: 1 });
+  });
+
+  test("more smoke clouds than the budget keeps the ones nearest the camera", () => {
+    const ctx = context();
+    ctx.camera.snap(0, 0);
+    for (let i = 0; i < MAX_SMOKES + 5; i++) ctx.sim.state.smokes.push({ id: 900 + i, x: 40 - i, y: 0, age: 5, duration: 15, radius: 3 });
+    const smokes = new FrameBuilder(createPost()).build(ctx, frame(), []).smokes;
+    expect(smokes).toHaveLength(MAX_SMOKES);
+    expect(Math.max(...smokes.map((s) => s.x))).toBe(40 - 5);
+  });
+
+  test("a decal clear is sent for exactly one frame", () => {
+    const ctx = context();
+    const builder = new FrameBuilder(createPost());
+    expect(builder.build(ctx, frame(), []).clearDecals).toBe(false);
+    builder.clearDecals();
+    expect(builder.build(ctx, frame(), []).clearDecals).toBe(true);
+    expect(builder.build(ctx, frame(), []).clearDecals).toBe(false);
   });
 
   test("transient post layers reset every frame", () => {

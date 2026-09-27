@@ -30,6 +30,58 @@ export interface HitInfo {
   headshot: boolean;
 }
 
+/** What a bot is doing (PLAN §4 "Targets and bots"). */
+export type BotMode = "idle" | "patrol" | "engage" | "search";
+
+/**
+ * A bot's mind (M5, sim track). Bots build their own commands inside the sim
+ * (sim/bots.ts), so this lives in the state: snapshots, hashes and a future
+ * server carry it. Other tracks may read it (debug overlays), never write it.
+ */
+export interface BotBrain {
+  mode: BotMode;
+  /** Soldier being engaged or searched for (-1: none). */
+  targetId: number;
+  /** Seconds until the bot reacts to a target it just saw (250–400 ms). */
+  reactTimer: number;
+  /** Current aim error (radians); shrinks while the target stays in sight. */
+  aimError: number;
+  /** Where the target was last seen or heard, and seconds since. */
+  lastKnownX: number;
+  lastKnownY: number;
+  lostTimer: number;
+  /** A* path being followed (tile centres) and the next point on it. */
+  path: { x: number; y: number }[];
+  pathIndex: number;
+  /** Index into the map's waypoints (patrol). */
+  waypoint: number;
+  /** Rounds left in the current burst, and seconds until the next one. */
+  burstLeft: number;
+  burstTimer: number;
+  /** Strafe direction between bursts (-1, 0, 1) and seconds until it changes. */
+  strafe: -1 | 0 | 1;
+  strafeTimer: number;
+}
+
+export function createBotBrain(): BotBrain {
+  return {
+    mode: "patrol",
+    targetId: -1,
+    reactTimer: 0,
+    aimError: 0,
+    lastKnownX: 0,
+    lastKnownY: 0,
+    lostTimer: 0,
+    path: [],
+    pathIndex: 0,
+    waypoint: 0,
+    burstLeft: 0,
+    burstTimer: 0,
+    strafe: 0,
+    strafeTimer: 0,
+  };
+}
+
 /** Reload progress; `stage` names the next keyframe (M3 emits `reload` events at each). */
 export type ReloadStage = "idle" | "start" | "magOut" | "magIn" | "shell" | "bolt";
 
@@ -38,6 +90,8 @@ export interface Soldier {
   name: string;
   team: Team;
   isBot: boolean;
+  /** The bot's mind (null for human players). */
+  bot: BotBrain | null;
   alive: boolean;
   hp: number;
   armour: number;
@@ -197,6 +251,8 @@ export interface SimState {
   rng: number;
   /** Next entity id (ids are unique across all entity kinds). */
   nextId: number;
+  /** Rules in force (part of the state, so the hash and snapshots cover them). */
+  rules: SimRules;
   soldiers: Soldier[];
   grenades: Grenade[];
   smokes: SmokeCloud[];
@@ -204,8 +260,19 @@ export interface SimState {
   dummies: Dummy[];
 }
 
-export function createState(seed: number): SimState {
-  return { tick: 0, time: 0, rng: seed >>> 0, nextId: 1, soldiers: [], grenades: [], smokes: [], drops: [], dummies: [] };
+export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
+  return {
+    tick: 0,
+    time: 0,
+    rng: seed >>> 0,
+    nextId: 1,
+    rules: { ...rules },
+    soldiers: [],
+    grenades: [],
+    smokes: [],
+    drops: [],
+    dummies: [],
+  };
 }
 
 export interface SoldierInit {
@@ -229,6 +296,7 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     name: init.name,
     team: init.team,
     isBot: init.isBot ?? false,
+    bot: init.isBot ? createBotBrain() : null,
     alive: true,
     hp: MAX_HP,
     armour: 0,

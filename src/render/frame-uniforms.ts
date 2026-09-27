@@ -8,47 +8,56 @@ import type { FrameView } from "./frame";
 
 export const MAX_LIGHTS = 16;
 export const MAX_SHOCKS = 8;
+export const MAX_SMOKES = 8;
 
-/** [name, vec4 count, comment]. */
+/** Array sizes, by the GLSL #define that names them. */
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } as const;
+type ArraySize = keyof typeof ARRAY_SIZES;
+
+/** [name, array size (null: a single vec4), comment]. APPEND-ONLY. */
 const LAYOUT = [
-  ["uCam", 1, "camera centre xy, half view size xy (floor plane, tiles)"],
-  ["uCam2", 1, "camera height, time, map width, map height"],
-  ["uCam3", 1, "px size (tiles), loop zero, light count, shock count"],
-  ["uSunDir", 1, "unit vector toward the sun xyz, time of day (hours)"],
-  ["uSunCol", 1, "sun radiance rgb, penumbra softness"],
-  ["uSky", 1, "sky ambient rgb, fraction reaching covered floors"],
-  ["uGround", 1, "ground bounce rgb, AO strength"],
-  ["uEye", 1, "eye xyz (fog of war), fog enabled 0..1"],
-  ["uFog", 1, "outside: dim, desaturate, cool; focus cone cos"],
-  ["uFog2", 1, "aim angle, focus dim, 0, 0"],
-  ["uEnv", 1, "wind xy (m/s), gust 0..1, heat shimmer 0..1"],
-  ["uLightA", MAX_LIGHTS, "position xy, height, radius"],
-  ["uLightB", MAX_LIGHTS, "colour rgb (HDR), occlusion row (-1 = unshadowed)"],
-  ["uLightC", MAX_LIGHTS, "cone dir xy, cos inner, cos outer (<= -1: omni)"],
-  ["uShockA", MAX_SHOCKS, "centre xy, radius, strength"],
-  ["uShockB", MAX_SHOCKS, "width, kind (0 ring, 1 haze), 0, 0"],
-] as const;
+  ["uCam", null, "camera centre xy, half view size xy (floor plane, tiles)"],
+  ["uCam2", null, "camera height, time, map width, map height"],
+  ["uCam3", null, "px size (tiles), loop zero, light count, shock count"],
+  ["uSunDir", null, "unit vector toward the sun xyz, time of day (hours)"],
+  ["uSunCol", null, "sun radiance rgb, penumbra softness"],
+  ["uSky", null, "sky ambient rgb, fraction reaching covered floors"],
+  ["uGround", null, "ground bounce rgb, AO strength"],
+  ["uEye", null, "eye xyz (fog of war), fog enabled 0..1"],
+  ["uFog", null, "outside: dim, desaturate, cool; focus cone cos"],
+  ["uFog2", null, "aim angle, focus dim, smoke count, 0"],
+  ["uEnv", null, "wind xy (m/s), gust 0..1, heat shimmer 0..1"],
+  ["uLightA", "MAX_LIGHTS", "position xy, height, radius"],
+  ["uLightB", "MAX_LIGHTS", "colour rgb (HDR), occlusion row (-1 = unshadowed)"],
+  ["uLightC", "MAX_LIGHTS", "cone dir xy, cos inner, cos outer (<= -1: omni)"],
+  ["uShockA", "MAX_SHOCKS", "centre xy, radius, strength"],
+  ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), 0, 0"],
+  ["uSmoke", "MAX_SMOKES", "centre xy, radius (m), density 0..1"],
+] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
 
+const vec4Count = (size: ArraySize | null): number => (size ? ARRAY_SIZES[size] : 1);
+
 function offsets(): Record<FieldName, number> {
-  const out = {} as Record<FieldName, number>;
+  const out: Record<string, number> = {};
   let at = 0;
-  for (const [name, count] of LAYOUT) {
+  for (const [name, size] of LAYOUT) {
     out[name] = at * 4;
-    at += count;
+    at += vec4Count(size);
   }
-  return out;
+  return out as Record<FieldName, number>;
 }
 
 /** Float offset of each field. */
 export const UBO_OFFSET: Readonly<Record<FieldName, number>> = offsets();
-export const UBO_FLOATS = LAYOUT.reduce((n, [, count]) => n + count * 4, 0);
+export const UBO_FLOATS = LAYOUT.reduce((n, [, size]) => n + vec4Count(size) * 4, 0);
 
-export const FRAME_BLOCK_GLSL = `#define MAX_LIGHTS ${MAX_LIGHTS}
-#define MAX_SHOCKS ${MAX_SHOCKS}
+export const FRAME_BLOCK_GLSL = `${Object.entries(ARRAY_SIZES)
+  .map(([define, n]) => `#define ${define} ${n}`)
+  .join("\n")}
 layout(std140) uniform Frame {
-${LAYOUT.map(([name, count, note]) => `  vec4 ${name}${count > 1 ? `[${name.startsWith("uLight") ? "MAX_LIGHTS" : "MAX_SHOCKS"}]` : ""}; // ${note}`).join("\n")}
+${LAYOUT.map(([name, size, note]) => `  vec4 ${name}${size ? `[${size}]` : ""}; // ${note}`).join("\n")}
 };`;
 
 export interface PackDims {
@@ -68,6 +77,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   d.fill(0);
   const lights = Math.min(view.lights.length, MAX_LIGHTS);
   const shocks = Math.min(view.shocks.length, MAX_SHOCKS);
+  const smokes = Math.min(view.smokes.length, MAX_SMOKES);
   d.set([cam.x, cam.y, halfH * aspect, halfH], o.uCam);
   d.set([cam.height, view.time, dims.mapW, dims.mapH], o.uCam2);
   d.set([cam.viewHeight / Math.max(1, dims.height), 0, lights, shocks], o.uCam3);
@@ -79,7 +89,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   const fog = view.fog;
   d.set([fog.eyeX, fog.eyeY, fog.eyeZ, fog.enabled], o.uEye);
   d.set([fog.outsideDim, fog.desaturate, fog.cool, fog.focusCos], o.uFog);
-  d.set([fog.aim, fog.focusDim, 0, 0], o.uFog2);
+  d.set([fog.aim, fog.focusDim, smokes, 0], o.uFog2);
   d.set([sky.windX, sky.windY, sky.gust, sky.heat], o.uEnv);
   for (let i = 0; i < lights; i++) {
     const l = view.lights[i]!;
@@ -91,5 +101,9 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     const s = view.shocks[i]!;
     d.set([s.x, s.y, s.radius, s.strength], o.uShockA + i * 4);
     d.set([s.width, s.kind, 0, 0], o.uShockB + i * 4);
+  }
+  for (let i = 0; i < smokes; i++) {
+    const s = view.smokes[i]!;
+    d.set([s.x, s.y, s.radius, s.density], o.uSmoke + i * 4);
   }
 }

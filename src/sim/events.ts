@@ -144,6 +144,13 @@ export interface SimEventMap {
   drop: { soldierId: number; dropId: number; weapon: WeaponId; x: number; y: number; vx: number; vy: number };
   /** A weapon was picked up from the floor or a rack. */
   pickup: { soldierId: number; dropId: number; weapon: WeaponId };
+  /** A soldier left the game (sandbox: a bot removed). Forget anything kept per soldier. */
+  leave: { soldierId: number };
+  /**
+   * The sim went back to its initial state (sandbox restart). Emitted before the
+   * soldiers respawn; clear every per-entity cache, particle, decal and sound.
+   */
+  reset: { seed: number };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -242,6 +242,7 @@ export class Renderer implements ProgramRegistry {
 
     // 1–2. Hooks: occlusion rows (M1/M6) and decal stamps (M3).
     this.occlusion.update(view, level);
+    if (view.clearDecals) decals.clear();
     decals.stamp(view.decals, level);
     this.bindWorldTextures(level, decals);
 

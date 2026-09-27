@@ -4,7 +4,7 @@
  * tick: a click or a key tap is never lost between ticks.
  */
 import type { Action, InputSource } from "../core/input";
-import { BUTTON, type Command } from "../sim/command";
+import { BUTTON, IMPULSE_BUTTONS, type Command } from "../sim/command";
 import type { Slot } from "../sim/types";
 
 const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
@@ -53,7 +53,8 @@ export class CommandSampler {
       return { moveX: 0, moveY: 0, aimAngle: aim.angle, aimDist: aim.dist, buttons: 0, slot: -1 };
     }
     let buttons = this.latched;
-    for (const [action, bit] of BUTTON_ACTIONS) if (input.isDown(action)) buttons |= bit;
+    // Held state for ordinary buttons; impulses only ever come from a latched press.
+    for (const [action, bit] of BUTTON_ACTIONS) if ((bit & IMPULSE_BUTTONS) === 0 && input.isDown(action)) buttons |= bit;
     const move = input.moveVector();
     const cmd: Command = {
       moveX: move.x,

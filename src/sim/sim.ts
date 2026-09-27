@@ -4,7 +4,9 @@
  * commands always produce the same state (see stateHash and tests/sim.test.ts).
  *
  * Event handlers run synchronously inside step(); they may read the state but
- * must never mutate it (the client only observes).
+ * must never mutate it (the client only observes). addSoldier, removeSoldier
+ * and reset are sandbox actions outside step(): their events reach handlers at
+ * once, and the per-step log drops them at the next step().
  */
 import { Emitter } from "../core/events";
 import type { CircleObstacle } from "./collision";
@@ -15,7 +17,10 @@ import { hashValue } from "./hash";
 import type { MapData, SpawnPoint } from "./map-types";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
-import { TICK_DT, type Team } from "./types";
+import { MAX_HP, SOLDIER_RADIUS, TICK_DT, type Team } from "./types";
+
+/** Default sandbox seed. */
+export const DEFAULT_SEED = 0x9e3779b9;
 
 export interface SimOptions {
   seed?: number;
@@ -27,29 +32,27 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 export class Sim {
   readonly map: GameMap;
+  /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
   readonly state: SimState;
   readonly events = new Emitter<SimEventMap>();
   /** Every event of the last step, in emission order (tests, replays, network). */
   readonly log: SimEvent[] = [];
-  rules: SimRules;
+  readonly seed: number;
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
-    this.state = createState(opts.seed ?? 0x9e3779b9);
-    this.rules = { ...DEFAULT_RULES, ...opts.rules };
-    for (const d of mapData.dummies) {
-      this.state.dummies.push({
-        id: this.state.nextId++,
-        x: d.x,
-        y: d.y,
-        facing: d.facing,
-        radius: 0.3,
-        hp: 100,
-        maxHp: 100,
-        lastHit: null,
-        resetTimer: 0,
-      });
-    }
+    this.seed = (opts.seed ?? DEFAULT_SEED) >>> 0;
+    this.state = createState(this.seed, { ...DEFAULT_RULES, ...opts.rules });
+    this.placeDummies();
+  }
+
+  /** Rules in force; they live in the state (hashed, snapshotted). Assign a new object to change them. */
+  get rules(): SimRules {
+    return this.state.rules;
+  }
+
+  set rules(rules: SimRules) {
+    this.state.rules = { ...rules };
   }
 
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
@@ -72,6 +75,29 @@ export class Sim {
 
   soldier(id: number): Soldier | undefined {
     return this.state.soldiers.find((s) => s.id === id);
+  }
+
+  /** Remove a soldier (sandbox: remove a bot). Emits `leave`. Returns false if there was none. */
+  removeSoldier(id: number): boolean {
+    const i = this.state.soldiers.findIndex((s) => s.id === id);
+    if (i < 0) return false;
+    this.state.soldiers.splice(i, 1);
+    this.emit("leave", { soldierId: id });
+    return true;
+  }
+
+  /**
+   * Back to the initial state (sandbox restart): same seed and rules, the same
+   * roster re-added in order (so ids repeat), dummies standing, nothing thrown
+   * or dropped. Emits `reset`, then a `spawn` per soldier.
+   */
+  reset(): void {
+    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot }));
+    Object.assign(this.state, createState(this.seed, this.state.rules));
+    this.log.length = 0;
+    this.placeDummies();
+    this.emit("reset", { seed: this.seed });
+    for (const r of roster) this.addSoldier(r);
   }
 
   /** Advance one tick. */
@@ -124,6 +150,22 @@ export class Sim {
     s.spawnIndex = (s.spawnIndex + 1) % spawns.length;
     placeAtSpawn(s, spawns[s.spawnIndex]!, this.rules.armour);
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
+  }
+
+  private placeDummies(): void {
+    for (const d of this.map.data.dummies) {
+      this.state.dummies.push({
+        id: this.state.nextId++,
+        x: d.x,
+        y: d.y,
+        facing: d.facing,
+        radius: SOLDIER_RADIUS,
+        hp: MAX_HP,
+        maxHp: MAX_HP,
+        lastHit: null,
+        resetTimer: 0,
+      });
+    }
   }
 
   private teamSpawns(team: Team): readonly SpawnPoint[] {

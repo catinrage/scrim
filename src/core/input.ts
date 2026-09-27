@@ -102,6 +102,8 @@ export class Input implements InputSource {
   private readonly pressedSet = new Set<Action>();
   private readonly releasedSet = new Set<Action>();
   private readonly keysDown = new Set<string>();
+  /** Actions held by mouse buttons (fire, alt). */
+  private readonly mouseHeld = new Set<Action>();
   private padPrev = new Set<Action>();
 
   mouseX = 0;
@@ -225,6 +227,7 @@ export class Input implements InputSource {
   private onBlur = (): void => {
     for (const action of [...this.down]) this.release(action);
     this.keysDown.clear();
+    this.mouseHeld.clear();
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -233,20 +236,41 @@ export class Input implements InputSource {
     this.mouseY = e.clientY - rect.top;
     this.mouseInside = true;
     this.mouseMoved = true;
+    // A second button pressed or released while another is held arrives only as a pointermove.
+    this.syncMouseButtons(e.buttons);
   };
 
   private onPointerDown = (e: PointerEvent): void => {
     this.onPointerMove(e);
-    if (!this.enabled) return;
-    this.anyKeyPressed = true;
-    if (e.button === 0) this.press("fire");
-    if (e.button === 2) this.press("alt");
   };
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (e.button === 0) this.release("fire");
-    if (e.button === 2) this.release("alt");
+    this.syncMouseButtons(e.buttons);
   };
+
+  /**
+   * Mouse buttons from the `buttons` bitmask (1 left, 2 right). Pointer events
+   * fire pointerdown / pointerup only for the first button down and the last
+   * one up; chorded presses (hold right to scope, click left to fire) arrive
+   * as pointermoves, so the mask is the only reliable source.
+   */
+  private syncMouseButtons(buttons: number): void {
+    this.setMouseAction("fire", (buttons & 1) !== 0);
+    this.setMouseAction("alt", (buttons & 2) !== 0);
+  }
+
+  private setMouseAction(action: Action, down: boolean): void {
+    if (down === this.mouseHeld.has(action)) return;
+    if (down) {
+      if (!this.enabled) return;
+      this.mouseHeld.add(action);
+      this.anyKeyPressed = true;
+      this.press(action);
+    } else {
+      this.mouseHeld.delete(action);
+      this.release(action);
+    }
+  }
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();

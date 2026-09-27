@@ -15,7 +15,7 @@ import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../sim/types";
-import { Camera, type Point } from "./camera";
+import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler } from "./controls";
 import { FrameBuilder } from "./frame-builder";
 import { Interpolator, type Pose } from "./interpolate";
@@ -24,8 +24,9 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { createPost } from "./post";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
-import type { ClientContext, ClientSystem, FrameInfo } from "./system";
+import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
+import { Visibility } from "./visibility";
 
 /** What the game needs from the input devices. */
 export interface GameInput extends InputSource {
@@ -37,13 +38,6 @@ export interface GameOptions {
   map?: MapDef;
   seed?: number;
   settings?: Partial<SandboxSettings>;
-}
-
-export interface CameraOverride {
-  x?: number;
-  y?: number;
-  viewHeight?: number;
-  height?: number;
 }
 
 /** Longest real frame the game catches up on (a longer hitch is dropped). */
@@ -65,13 +59,13 @@ export class Game implements ClientContext {
   readonly lit = new Particles(3000);
   readonly post = createPost();
   readonly settings: SandboxSettings;
+  readonly visibility = new Visibility();
+  readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
   localId = -1;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
   aimOverride: Point | null = null;
-  /** Debug: pin camera fields. */
-  cameraOverride: CameraOverride | null = null;
   onFatal: (message: string) => void = () => {};
   /** Called once, when every shader is built and the first frame is drawn. */
   onReady: () => void = () => {};
@@ -125,9 +119,35 @@ export class Game implements ClientContext {
 
   /** Push settings into the sim rules, the loop and the camera. */
   applySettings(): void {
-    this.sim.rules = { ...this.sim.rules, ...rulesFrom(this.settings) };
-    this.loop.timeScale = this.pausedFlag ? 0 : this.settings.slowMotion;
-    this.camera.shakeScale = this.settings.screenShake ? 1 : 0;
+    const s = this.settings;
+    this.sim.rules = { ...this.sim.rules, ...rulesFrom(s) };
+    this.loop.timeScale = this.pausedFlag ? 0 : s.slowMotion;
+    this.camera.shakeScale = s.screenShake ? 1 : 0;
+    this.camera.baseViewHeight = s.viewHeight;
+    this.camera.height = s.cameraHeight;
+  }
+
+  /** Debug: pin camera fields, or null to see the following camera again. */
+  set cameraOverride(o: CameraOverride | null) {
+    this.camera.override = o;
+  }
+
+  get cameraOverride(): CameraOverride | null {
+    return this.camera.override;
+  }
+
+  /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster. */
+  restart(): void {
+    const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
+    this.sim.reset();
+    this.localId = this.sim.state.soldiers[index]?.id ?? -1;
+    this.interp.reset();
+    this.loop.reset();
+    this.glow.clear();
+    this.lit.clear();
+    this.builder.clearDecals();
+    const me = this.sim.soldier(this.localId);
+    if (me) this.camera.snap(me.x, me.y);
   }
 
   get paused(): boolean {
@@ -182,6 +202,7 @@ export class Game implements ClientContext {
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
+    this.visibility.update(this.sim, this.localId, this.settings);
     for (const s of this.systems) s.update?.(this, frame);
     this.glow.update(frame.dt);
     this.lit.update(frame.dt);
@@ -193,7 +214,15 @@ export class Game implements ClientContext {
   /** Render the current state without advancing time. */
   render(frame = this.frameInfo(0, 0)): void {
     if (!this.renderer.ready) return;
-    this.renderer.render(this.builder.build(this, frame, this.systems));
+    const view = this.builder.build(this, frame, this.systems);
+    this.renderer.render(view);
+    const st = this.stats;
+    st.frameTime = this.perf.lastAverage;
+    st.renderScale = this.renderer.renderScale;
+    st.ticks = frame.ticks;
+    st.lights = view.lights.length;
+    st.entities = view.entities.length;
+    st.particles = view.glow.count + view.lit.count;
   }
 
   /** The local player's aim point this frame (world, chest height). */
@@ -262,17 +291,7 @@ export class Game implements ClientContext {
   }
 
   private updateCamera(realSeconds: number): void {
-    const me = this.localPose();
-    this.camera.update(realSeconds, me, this.aimPoint);
-    const o = this.cameraOverride;
-    if (!o) return;
-    if (o.x !== undefined) this.camera.x = o.x;
-    if (o.y !== undefined) this.camera.y = o.y;
-    if (o.viewHeight !== undefined) {
-      this.camera.baseViewHeight = o.viewHeight;
-      this.camera.viewHeight = o.viewHeight;
-    }
-    if (o.height !== undefined) this.camera.height = o.height;
+    this.camera.update(realSeconds, this.localPose(), this.aimPoint);
   }
 
   /** Move a soldier instantly (debug): no interpolation smear, camera follows at once. */

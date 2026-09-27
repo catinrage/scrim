@@ -4,7 +4,8 @@
  *              B: floor material << 4 | wall material; A: TILE_FLAG bits.
  *  - wallDist: RGBA8 at WALLDIST_RES texels per tile, distances capped at WALLDIST_MAX tiles:
  *              R to any solid, G to solids at least wall height, B to tall solids (AO, sun
- *              penumbra); A the signed distance to the covered edge (0.5 on it, lower inside).
+ *              penumbra); A the signed distance to the covered edge (0.5 on it, lower inside;
+ *              solids count as neither side, so pillars inside an arcade leave it fully roofed).
  */
 import { HEIGHT_UNITS_PER_METRE, SOLID, TILE_FLAG } from "../sim/map-types";
 import { createTexture, type GL } from "./gl";
@@ -118,7 +119,8 @@ export function buildDistances(src: TileSource, out: Uint8Array): void {
     wallUp[i] = s >= SOLID.Wall ? 1 : 0;
     tall[i] = s === SOLID.Tall ? 1 : 0;
     covered[i] = (src.flags[i]! & TILE_FLAG.Covered) !== 0 ? 1 : 0;
-    open[i] = covered[i] ? 0 : 1;
+    // Open sky is uncovered FLOOR: a pillar beside the arcade floor lets no sun in under the roof.
+    open[i] = covered[i] || anySolid[i] ? 0 : 1;
   }
   const R = WALLDIST_RES;
   const W = w * R;

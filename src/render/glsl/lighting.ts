@@ -14,17 +14,26 @@
  */
 import { OCC_ANGLES, OCC_ROWS } from "../occlusion";
 import { WALLDIST_MAX } from "../level-textures";
+import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
 
 export const LIGHTING = /* glsl */ `
 #define OCC_ANGLES ${OCC_ANGLES.toFixed(1)}
 #define OCC_ROWS ${OCC_ROWS.toFixed(1)}
 #define WALLDIST_MAX ${WALLDIST_MAX.toFixed(1)}
+#define ROOF_H ${COVERED_ROOF_HEIGHT.toFixed(3)}
 
 /** Wall-distance texel at a world point (see level-textures.ts). */
 vec4 wallDistAt(vec2 p) { return textureLod(uWallDist, p / MAP_SIZE, 0.0); }
 
 /** 0 open sky .. 1 under a roof, soft across the covered edge. */
 float coveredAt(vec2 p) { return 1.0 - smoothstep(0.47, 0.53, wallDistAt(p).a); }
+
+/**
+ * How roofed a surface is: covered tiles have a roof at ROOF_H, so floors,
+ * bodies, smoke and the faces of pillars below it are shaded. The lookup is
+ * nudged along the normal so a wall face reads the tile it faces.
+ */
+float roofAt(vec3 pos, vec3 n) { return pos.z < ROOF_H - 0.01 ? coveredAt(pos.xy + n.xy * 0.2) : 0.0; }
 
 /** How far light in occlusion row \`row\` travels toward \`dir\` before a wall (metres). */
 float occReach(float row, vec2 dir) {
@@ -34,8 +43,8 @@ float occReach(float row, vec2 dir) {
 
 /** Sun visibility 0..1 at a surface point. M1: soft ray-marched shadow. */
 float sunShadow(vec3 pos, vec3 n) {
-  // Roofed floors never see the sun (the roof is not drawn, so the camera still sees in).
-  return pos.z < 0.5 ? 1.0 - coveredAt(pos.xy) : 1.0;
+  // Nothing under a roof sees the sun (the roof is not drawn, so the camera still sees in).
+  return 1.0 - roofAt(pos, n);
 }
 
 /** Shadow term of light i toward a point (M1: occlusion row). */
@@ -58,8 +67,7 @@ float wallAO(vec3 pos) {
 vec3 ambientLight(vec3 pos, vec3 n) {
   float up = n.z * 0.5 + 0.5;
   vec3 amb = mix(uGround.rgb, uSky.rgb, up);
-  float cov = pos.z < 0.5 ? coveredAt(pos.xy) : 0.0;
-  return amb * mix(1.0, uSky.w, cov);
+  return amb * mix(1.0, uSky.w, roofAt(pos, n));
 }
 
 vec3 viewDir(vec3 pos) { return normalize(vec3(uCam.xy - pos.xy, CAM_H - pos.z)); }

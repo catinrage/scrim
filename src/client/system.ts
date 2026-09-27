@@ -11,7 +11,22 @@ import type { Interpolator } from "./interpolate";
 import type { Particles } from "./particles";
 import type { SandboxSettings } from "./settings";
 import type { DrawLists } from "./frame-builder";
+import type { VisibilityQuery } from "./visibility";
 import type { Sim } from "../sim/sim";
+
+/** What the last frame cost and held (debug overlay, perf scenario). */
+export interface FrameStats {
+  /** Average real frame time over the last second (s). */
+  frameTime: number;
+  /** Adaptive resolution factor (0.5..1). */
+  renderScale: number;
+  /** Sim ticks run in the last frame. */
+  ticks: number;
+  /** What the last rendered frame drew. */
+  lights: number;
+  entities: number;
+  particles: number;
+}
 
 export interface ClientContext {
   /** The simulation (read its state, subscribe to sim.events; never mutate). */
@@ -28,6 +43,10 @@ export interface ClientContext {
   readonly input: InputSource;
   /** True while the sim clock is stopped (pause menu). */
   readonly paused: boolean;
+  /** Fog of war: hide enemies and their effects where `canSee` is false (M6). */
+  readonly visibility: VisibilityQuery;
+  /** Last frame's timings and counts. */
+  readonly stats: Readonly<FrameStats>;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
@@ -36,6 +55,12 @@ export interface ClientContext {
   setControlsEnabled(enabled: boolean): void;
   /** Push changed `settings` into the sim rules, the loop and the camera. */
   applySettings(): void;
+  /**
+   * Sandbox restart: the sim goes back to its first tick (it emits `reset`,
+   * then a `spawn` per soldier), particles and interpolation are cleared and
+   * the decal map is wiped. `localId` may change.
+   */
+  restart(): void;
 }
 
 export interface FrameInfo {

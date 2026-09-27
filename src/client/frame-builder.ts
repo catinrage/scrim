@@ -13,9 +13,12 @@ import type {
   PostParams,
   ShockView,
   SkyView,
+  SmokeView,
 } from "../render/frame";
-import { MAX_LIGHTS, MAX_SHOCKS } from "../render/frame-uniforms";
+import { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
+import { smokeExtent } from "../sim/smoke";
+import type { SmokeCloud } from "../sim/state";
 import { resetTransientPost } from "./post";
 import { skyAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "./system";
@@ -114,6 +117,8 @@ export interface DrawLists {
 export class FrameBuilder {
   private readonly lists: DrawLists;
   private readonly lightViews: LightView[] = [];
+  private readonly smokeViews: SmokeView[] = [];
+  private clearDecalsNext = false;
 
   constructor(post: PostParams) {
     this.lists = {
@@ -147,6 +152,8 @@ export class FrameBuilder {
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
+    const clearDecals = this.clearDecalsNext;
+    this.clearDecalsNext = false;
     return {
       time: frame.time,
       dt: frame.dt,
@@ -155,12 +162,34 @@ export class FrameBuilder {
       fog: L.fog,
       lights: this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight),
       shocks: L.shocks.length > MAX_SHOCKS ? L.shocks.slice(0, MAX_SHOCKS) : L.shocks,
+      smokes: this.smokesNear(ctx.sim.state.smokes, camera.x, camera.y),
       entities: L.entities.items,
       glow: ctx.glow.batch(),
       lit: ctx.lit.batch(),
       decals: L.decals,
+      clearDecals,
       post: L.post,
     };
+  }
+
+  /** Wipe the decal map on the next frame (sandbox restart). */
+  clearDecals(): void {
+    this.clearDecalsNext = true;
+  }
+
+  /** Smoke clouds as sight sees them (sim/smoke.ts), the nearest MAX_SMOKES to the camera. */
+  private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number): SmokeView[] {
+    const out = this.smokeViews;
+    out.length = 0;
+    for (const c of clouds) {
+      const e = smokeExtent(c);
+      if (e.radius > 0 && e.density > 0) out.push({ x: c.x, y: c.y, radius: e.radius, density: e.density });
+    }
+    if (out.length > MAX_SMOKES) {
+      out.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      out.length = MAX_SMOKES;
+    }
+    return out;
   }
 
   /** Drop lights that cannot touch the view, then keep the MAX_LIGHTS most important. */

@@ -4,6 +4,8 @@
  * Sim-side rules (god mode, ammo, armour, bots) live in SimRules and are
  * pushed into the sim by Game.applySettings().
  */
+import { BASE_VIEW_HEIGHT, CAMERA_HEIGHT } from "./camera";
+
 export type SlowMotion = 1 | 0.5 | 0.25;
 
 export interface SandboxSettings {
@@ -22,7 +24,19 @@ export interface SandboxSettings {
   showHitboxes: boolean;
   showBulletRays: boolean;
   showOcclusion: boolean;
+  /** Frame timings, light / particle / entity counts (ClientContext.stats). */
   showStats: boolean;
+  /** Camera: tiles visible vertically and height above the floor (PLAN §3: 15 and 20.4). */
+  viewHeight: number;
+  cameraHeight: number;
+  /** Audio levels 0..1 (the audio track reads them, the ui track edits them). */
+  volumeMaster: number;
+  volumeSfx: number;
+  volumeAmbience: number;
+  /** Floating damage numbers over targets (firing range). */
+  damageNumbers: boolean;
+  /** Flash the crosshair on a hit. */
+  hitFlash: boolean;
 }
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
@@ -40,4 +54,11 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   showBulletRays: false,
   showOcclusion: false,
   showStats: false,
+  viewHeight: BASE_VIEW_HEIGHT,
+  cameraHeight: CAMERA_HEIGHT,
+  volumeMaster: 0.8,
+  volumeSfx: 1,
+  volumeAmbience: 0.7,
+  damageNumbers: true,
+  hitFlash: true,
 };

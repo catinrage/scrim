@@ -6,7 +6,7 @@
  * Registries in this file (materials, props, markers) are APPEND-ONLY: never
  * renumber an entry, because ids are baked into textures and shaders.
  */
-import type { Team } from "./types";
+import type { GunId, Team } from "./types";
 
 /** Solid height classes. `Floor` is open ground. */
 export const SOLID = { Floor: 0, Low: 1, Wall: 2, Tall: 3 } as const;
@@ -18,6 +18,12 @@ export const SOLID_BY_NAME: Readonly<Record<SolidName, SolidKind>> = { low: SOLI
 export const SOLID_HEIGHT: readonly number[] = [0, 0.95, 2.2, 3.0];
 /** The tallest solid: the scene ray cast starts here. */
 export const MAX_TILE_HEIGHT = 3.0;
+/**
+ * Covered tiles (arcade, tunnel) carry an invisible roof at this height: no
+ * sun and less sky below it — on the floor, on bodies, on smoke — while the
+ * camera still sees in. Wall-height pillars reach up to it.
+ */
+export const COVERED_ROOF_HEIGHT = 2.2;
 /**
  * Heights are stored in the tile texture as bytes of 1/80 m, so every standard
  * height is exact (0.95 → 76, 2.2 → 176, 3.0 → 240) and doors can sit between.
@@ -108,7 +114,14 @@ export interface TileSpec {
 /** Something placed on a tile. */
 export type Marker =
   | { readonly kind: "spawn"; readonly team: Team; readonly angle?: number }
-  | { readonly kind: "prop"; readonly prop: PropKind; readonly rot?: number; readonly scale?: number }
+  | {
+      readonly kind: "prop";
+      readonly prop: PropKind;
+      readonly rot?: number;
+      readonly scale?: number;
+      /** Gun held by a weapon rack (the sim decides a default when omitted). */
+      readonly weapon?: GunId;
+    }
   | { readonly kind: "dummy"; readonly facing?: number }
   | { readonly kind: "waypoint"; readonly route?: string };
 
@@ -145,6 +158,8 @@ export interface PropPlacement {
   readonly scale: number;
   /** Stable per-prop random in [0, 1) for cosmetic variety. */
   readonly seed: number;
+  /** Gun on a weapon rack, when the map names one. */
+  readonly weapon?: GunId;
 }
 
 export interface DummyPlacement {

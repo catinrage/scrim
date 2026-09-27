@@ -1,7 +1,8 @@
 /**
  * Player commands: the ONLY input to the simulation. One per soldier per tick.
  * Buttons are the held state for that tick; the sim derives edges by comparing
- * with the soldier's previous buttons (`Soldier.buttons`). One-shot inputs
+ * with the soldier's previous buttons (`Soldier.buttons`) — except the
+ * IMPULSE_BUTTONS, which the sim obeys whenever they are set. One-shot inputs
  * (wheel, number keys) are latched by the client until a tick consumes them.
  */
 import type { Slot } from "./types";
@@ -30,6 +31,14 @@ export const BUTTON = {
   Drop: 1 << 10,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
+
+/**
+ * One-shot buttons: the client sets them on exactly one tick per press and
+ * never while a key is merely held, so the sim acts on every tick they are set
+ * (use `hasButton`, not `pressedNow`) — two wheel notches on consecutive ticks
+ * are two weapon switches, not one held button.
+ */
+export const IMPULSE_BUTTONS = BUTTON.Next | BUTTON.Prev | BUTTON.Last;
 
 export interface Command {
   /** Desired movement in world axes, length <= 1 (x right, y down). */

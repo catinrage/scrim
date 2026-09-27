@@ -1,13 +1,20 @@
 /**
- * Entity shader registry. APPEND-ONLY: a new entity look is a new file
- * exporting its fragment shader (built on ENTITY_PRELUDE) plus ONE line here.
- * The renderer builds a program for every entry; FrameBuilder draws by id.
+ * Entity shader registry. Each track owns its own list file (a new entity
+ * look = a new entity-*.ts exporting a fragment shader built on
+ * ENTITY_PRELUDE, plus one line in that track's list); this file only merges
+ * them and should not need to change. The renderer builds a program for every
+ * entry; systems draw by id. Ids must be unique across tracks
+ * (tests/registries.test.ts).
  */
 import { ENTITY_VS } from "./entity-common";
-import { DISC_FS } from "./entity-disc";
+import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
+import { SOLDIER_ENTITY_SHADERS } from "./entities-soldier";
+import { WORLD_ENTITY_SHADERS } from "./entities-world";
 
 export const ENTITY_SHADERS = {
-  disc: DISC_FS,
+  ...WORLD_ENTITY_SHADERS,
+  ...SOLDIER_ENTITY_SHADERS,
+  ...EFFECTS_ENTITY_SHADERS,
 } as const;
 
 export type EntityShaderId = keyof typeof ENTITY_SHADERS;

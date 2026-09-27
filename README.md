@@ -29,12 +29,15 @@ and reach the simulation as commands; the milestones give them something to do.
 ## Develop
 
 ```bash
-bun test                 # unit tests (parser, collision, loop, determinism, camera, render contracts)
+bun test                 # unit tests (sim determinism, collision, loop, camera, render contracts, registries, conventions)
 bun run typecheck        # tsc --noEmit
 bun run build            # production bundle in dist/
-bun tools/shot.ts basic /tmp/shots   # headless screenshots: basic, walls, move, live, custom
+bun tools/shot.ts basic /tmp/shots   # headless screenshots: basic, walls, move, live, custom (+ each track's own)
 ```
 
+Scenarios live in `tools/scenarios/` (one file per track).
+
 `bun tools/shot.ts custom <dir>` runs `SHOT_SCRIPT` (`js;; snap name;; wait ms;; …`) against `window.__echo`
-(`debugStep`, `teleport`, `setAim`, `camera`, `timeOfDay`, `dump`…); `SHOT_LIVE=1` uses the real-time loop.
+(`debugStep`, `teleport`, `setAim`, `camera`, `restart`, `timeOfDay`, `dump`, `BUTTON`, `ext.<track>`…);
+`SHOT_LIVE=1` uses the real-time loop.
 Open the page with `?manual` to stop the clock (time only moves through `__echo.debugStep`).

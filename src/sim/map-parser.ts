@@ -114,6 +114,7 @@ export function parseMap(def: MapDef): MapData {
             rot: marker.rot ?? hash2(x, y, seed + 17) * Math.PI * 2,
             scale: marker.scale ?? 1,
             seed: hash2(x, y, seed + 31),
+            ...(marker.weapon ? { weapon: marker.weapon } : {}),
           });
           break;
         case "dummy":

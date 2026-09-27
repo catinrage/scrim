@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { FRAME_BLOCK_GLSL, MAX_LIGHTS, MAX_SHOCKS, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
+import { FRAME_BLOCK_GLSL, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import type { FrameView } from "../src/render/frame";
 import { buildDistances, packTiles, WALLDIST_MAX, WALLDIST_RES } from "../src/render/level-textures";
 import { parseMap } from "../src/sim/map-parser";
 import { HEIGHT_UNITS_PER_METRE, SOLID_HEIGHT } from "../src/sim/map-types";
 import { skyAt, TIME_PRESETS } from "../src/client/sky";
 import { createPost } from "../src/client/post";
-import { ENTITY_SHADERS } from "../src/render/glsl/entities";
 
 function view(): FrameView {
   return {
@@ -17,21 +16,31 @@ function view(): FrameView {
     fog: { enabled: 1, eyeX: 1, eyeY: 2, eyeZ: 1.6, outsideDim: 0.5, desaturate: 0.6, cool: 0.4, aim: 0.3, focusCos: 0.26, focusDim: 0.2 },
     lights: [{ x: 4, y: 6, z: 2, color: [1, 0.5, 0.25], radius: 5, coneX: 1, coneY: 0, coneInner: -2, coneOuter: -2, shadowRow: 1 }],
     shocks: [{ x: 7, y: 8, radius: 2, width: 0.4, strength: 0.3, kind: 0 }],
+    smokes: [{ x: 9, y: 3, radius: 3.5, density: 0.75 }],
     entities: [],
     glow: { count: 0, data: new Float32Array(0) },
     lit: { count: 0, data: new Float32Array(0) },
     decals: [],
+    clearDecals: false,
     post: createPost(),
   };
 }
 
 describe("frame uniform block", () => {
-  test("is all vec4s, sized for 16 lights and 8 shocks, and fits WebGL2's minimum UBO size", () => {
+  test("is all vec4s, sized for 16 lights, 8 shocks and 8 smokes, and fits WebGL2's minimum UBO size", () => {
     expect(UBO_FLOATS % 4).toBe(0);
     expect(UBO_FLOATS * 4).toBeLessThanOrEqual(16384);
     expect(UBO_OFFSET.uLightB - UBO_OFFSET.uLightA).toBe(MAX_LIGHTS * 4);
     expect(UBO_OFFSET.uShockB - UBO_OFFSET.uShockA).toBe(MAX_SHOCKS * 4);
-    expect(UBO_FLOATS - UBO_OFFSET.uShockB).toBe(MAX_SHOCKS * 4);
+    expect(UBO_OFFSET.uSmoke - UBO_OFFSET.uShockB).toBe(MAX_SHOCKS * 4);
+    expect(UBO_FLOATS - UBO_OFFSET.uSmoke).toBe(MAX_SMOKES * 4);
+  });
+
+  test("the layout keeps the M0 offsets (append-only: moving a field breaks every shader track)", () => {
+    expect(UBO_OFFSET.uCam).toBe(0);
+    expect(UBO_OFFSET.uEnv).toBe(10 * 4);
+    expect(UBO_OFFSET.uLightA).toBe(11 * 4);
+    expect(UBO_OFFSET.uShockA).toBe((11 + 3 * MAX_LIGHTS) * 4);
   });
 
   test("the GLSL block declares every field in layout order", () => {
@@ -44,6 +53,10 @@ describe("frame uniform block", () => {
     }
     expect(FRAME_BLOCK_GLSL).toContain("uLightA[MAX_LIGHTS]");
     expect(FRAME_BLOCK_GLSL).toContain("uShockB[MAX_SHOCKS]");
+    expect(FRAME_BLOCK_GLSL).toContain("uSmoke[MAX_SMOKES]");
+    for (const [define, n] of [["MAX_LIGHTS", MAX_LIGHTS], ["MAX_SHOCKS", MAX_SHOCKS], ["MAX_SMOKES", MAX_SMOKES]] as const) {
+      expect(FRAME_BLOCK_GLSL).toContain(`#define ${define} ${n}`);
+    }
   });
 
   test("packFrame writes camera, sun, lights and shocks where the shaders read them", () => {
@@ -63,6 +76,8 @@ describe("frame uniform block", () => {
     expect(at("uLightB", 0)).toEqual([1, 0.5, 0.25, 1]);
     expect(at("uShockA", 0)).toEqual([7, 8, 2, Math.fround(0.3)]);
     expect(at("uEye")).toEqual([1, 2, Math.fround(1.6), 1]);
+    expect(at("uFog2")[2]).toBe(1); // smoke count
+    expect(at("uSmoke", 0)).toEqual([9, 3, 3.5, 0.75]);
   });
 
   test("more lights than the budget are dropped, not overflowed", () => {
@@ -104,6 +119,22 @@ describe("level textures", () => {
     expect(texel(1.5, 3.5, 3)).toBeLessThan(0.5);
     expect(texel(5.5, 1.5, 3)).toBeGreaterThan(0.5);
   });
+
+  test("pillars inside an arcade are not open sky: the floor beside them stays fully roofed", () => {
+    // An arcade row: covered paving with a wall pillar in the middle, open sand beyond both ends.
+    const map = parseMap({ id: "arc", name: "arc", map: ["A........", "..---#---", "..-------", "........."] });
+    const R = WALLDIST_RES;
+    const W = map.w * R;
+    const out = new Uint8Array(W * map.h * R * 4);
+    buildDistances(map, out);
+    const alpha = (x: number, y: number) => out[(Math.floor(y * R) * W + Math.floor(x * R)) * 4 + 3]! / 255;
+    // Right against the pillar's west and south faces: still deep under the roof (coveredAt needs < 0.47).
+    expect(alpha(4.97, 1.5)).toBeLessThan(0.4);
+    expect(alpha(5.5, 2.03)).toBeLessThan(0.4);
+    // The open ends of the arcade are soft edges; the sand outside is open.
+    expect(alpha(2.03, 2.5)).toBeGreaterThan(0.4);
+    expect(alpha(5.5, 3.6)).toBeGreaterThan(0.53);
+  });
 });
 
 describe("sky", () => {
@@ -120,14 +151,5 @@ describe("sky", () => {
     expect(Math.asin(g.sunDir[2]) * (180 / Math.PI)).toBeCloseTo(22, 3);
     expect(g.sunColor[0]).toBeGreaterThan(g.sunColor[2]);
     expect(skyAt(TIME_PRESETS.noon).sunDir[2]).toBeGreaterThan(0.9);
-  });
-});
-
-describe("entity registry", () => {
-  test("every entity shader is built on the shared prelude", () => {
-    for (const fs of Object.values(ENTITY_SHADERS)) {
-      expect(fs).toContain("vec4 finish(Surf s)");
-      expect(fs).toContain("void main()");
-    }
   });
 });

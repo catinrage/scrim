@@ -19,6 +19,14 @@ export interface Point {
   y: number;
 }
 
+/** Debug: pinned camera fields (the camera keeps following underneath; clear to see it again). */
+export interface CameraOverride {
+  x?: number;
+  y?: number;
+  viewHeight?: number;
+  height?: number;
+}
+
 /** Where the camera wants to be: the soldier, leaned toward the aim point, capped. */
 export function lookAheadTarget(soldier: Point, aim: Point, fraction = LOOK_AHEAD, max = LOOK_AHEAD_MAX): Point {
   let dx = (aim.x - soldier.x) * fraction;
@@ -46,6 +54,8 @@ export class Camera {
   stiffness = 7;
   /** Extra push along the aim line (sniper scope), tiles. */
   scopePush = 0;
+  /** Debug: fields pinned in view() (shot harness, console). */
+  override: CameraOverride | null = null;
   private trauma = 0;
   private t = 0;
   private offX = 0;
@@ -93,7 +103,13 @@ export class Camera {
 
   view(): CameraView {
     const k = this.shakeScale;
-    return { x: this.x + this.offX + this.kickX * k, y: this.y + this.offY + this.kickY * k, viewHeight: this.viewHeight, height: this.height };
+    const o = this.override;
+    return {
+      x: o?.x ?? this.x + this.offX + this.kickX * k,
+      y: o?.y ?? this.y + this.offY + this.kickY * k,
+      viewHeight: o?.viewHeight ?? this.viewHeight,
+      height: o?.height ?? this.height,
+    };
   }
 
   /**

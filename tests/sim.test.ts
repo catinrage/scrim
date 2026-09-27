@@ -159,6 +159,52 @@ describe("Sim behaviour", () => {
     expect(Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.aim)).toBe(true);
   });
 
+  test("rules live in the state: changing one changes the hash", () => {
+    const a = newSim();
+    const b = newSim();
+    b.sim.rules = { ...b.sim.rules, godMode: true };
+    expect(b.sim.state.rules.godMode).toBe(true);
+    expect(a.sim.stateHash()).not.toBe(b.sim.stateHash());
+  });
+
+  test("bots carry a brain in the state; humans do not", () => {
+    const { sim, ids } = newSim();
+    expect(sim.soldier(ids[0]!)!.bot).toBeNull();
+    expect(sim.soldier(ids[1]!)!.bot).toMatchObject({ mode: "patrol", targetId: -1 });
+  });
+
+  test("removeSoldier drops the soldier and announces it", () => {
+    const { sim, ids } = newSim();
+    const left: number[] = [];
+    sim.events.on("leave", (e) => left.push(e.soldierId));
+    expect(sim.removeSoldier(ids[2]!)).toBe(true);
+    expect(sim.removeSoldier(ids[2]!)).toBe(false);
+    expect(left).toEqual([ids[2]!]);
+    expect(sim.state.soldiers.map((s) => s.id)).toEqual([ids[0]!, ids[1]!]);
+    sim.step(new Map());
+  });
+
+  test("reset returns to a fresh sim's exact state (same ids), keeping the rules", () => {
+    const { sim, ids } = newSim();
+    const fresh = newSim();
+    const events: string[] = [];
+    sim.events.on("reset", () => events.push("reset"));
+    sim.events.on("spawn", () => events.push("spawn"));
+    for (const frame of scriptedCommands(200, ids, 5)) sim.step(frame);
+    expect(sim.stateHash()).not.toBe(fresh.sim.stateHash());
+    sim.reset();
+    expect(sim.stateHash()).toBe(fresh.sim.stateHash());
+    expect(sim.state.soldiers.map((s) => s.id)).toEqual(ids);
+    expect(events).toEqual(["reset", "spawn", "spawn", "spawn"]);
+    // And it runs on identically.
+    const cmds = scriptedCommands(100, ids, 9);
+    for (const frame of cmds) {
+      sim.step(frame);
+      fresh.sim.step(frame);
+    }
+    expect(sim.stateHash()).toBe(fresh.sim.stateHash());
+  });
+
   test("dummies from the map are in the state", () => {
     const { sim } = newSim();
     expect(sim.state.dummies.length).toBe(MAP.dummies.length);

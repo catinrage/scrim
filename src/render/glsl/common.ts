@@ -39,6 +39,7 @@ ${FRAME_BLOCK_GLSL}
 #define CAM_H uCam2.x
 #define LIGHT_COUNT int(uCam3.z)
 #define SHOCK_COUNT int(uCam3.w)
+#define SMOKE_COUNT int(uFog2.z)
 
 /** Depth of a point at height z: nearer the camera is smaller. Scene and entities share it. */
 float depthOf(float z) { return clamp((CAM_H - z) / (CAM_H + 1.0), 0.0, 1.0); }

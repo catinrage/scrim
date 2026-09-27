@@ -132,6 +132,25 @@ describe("CommandSampler", () => {
     }
   });
 
+  test("impulse buttons (wheel, Q) come only from presses, never from a held key", () => {
+    const input = new FakeInput();
+    const sampler = new CommandSampler();
+    input.down.add("last");
+    input.pressedNow.add("last");
+    sampler.latch(input);
+    input.pressedNow.clear();
+    expect(sampler.next(input, aim).buttons & BUTTON.Last).toBe(BUTTON.Last);
+    // Still held: not sent again (the sim acts on every tick the bit is set).
+    expect(sampler.next(input, aim).buttons & BUTTON.Last).toBe(0);
+    // Two wheel notches on consecutive frames are two impulses.
+    for (let i = 0; i < 2; i++) {
+      input.pressedNow.add("next");
+      sampler.latch(input);
+      input.pressedNow.clear();
+      expect(sampler.next(input, aim).buttons & BUTTON.Next).toBe(BUTTON.Next);
+    }
+  });
+
   test("disabled sampling idles but keeps the aim", () => {
     const input = new FakeInput();
     const sampler = new CommandSampler();

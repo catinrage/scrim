@@ -3,12 +3,18 @@
  * `?manual` pages never start the real-time loop: time only moves through
  * debugStep(), so screenshots are deterministic. `?live` runs the loop.
  */
-import type { Command } from "../sim/command";
-import type { Game, CameraOverride } from "./game";
+import { BUTTON, type Command } from "../sim/command";
+import { DEBUG_EXT, type DebugHelpers } from "./debug-ext";
+import type { CameraOverride } from "./camera";
+import type { Game } from "./game";
 import { TIME_PRESETS, type TimePreset } from "./sky";
 
 export interface EchoDebug {
   readonly game: Game;
+  /** Button bits for `hold` / `debugStep` commands, e.g. { buttons: __echo.BUTTON.Fire }. */
+  readonly BUTTON: typeof BUTTON;
+  /** Per-track helpers registered with registerDebug() (client/debug-ext.ts). */
+  readonly ext: Readonly<Record<string, DebugHelpers>>;
   /** True once every shader is built. */
   readonly ready: boolean;
   /** Advance `seconds` of real time at `fps` frames per second, forcing command fields, then render. */
@@ -20,6 +26,8 @@ export interface EchoDebug {
   setAim(x: number | null, y?: number): void;
   /** Pin camera fields (x, y, viewHeight, height), or null to follow again. */
   camera(overrides: CameraOverride | null): void;
+  /** Sandbox restart (ClientContext.restart). */
+  restart(): void;
   /** Hours (0..24) or a preset name. */
   timeOfDay(t: number | TimePreset): void;
   /** 1, 0.5 or 0.25. */
@@ -33,6 +41,8 @@ export interface EchoDebug {
 export function createDebugApi(game: Game): EchoDebug {
   return {
     game,
+    BUTTON,
+    ext: DEBUG_EXT,
     get ready() {
       return game.ready;
     },
@@ -58,6 +68,9 @@ export function createDebugApi(game: Game): EchoDebug {
     },
     camera(overrides) {
       game.cameraOverride = overrides;
+    },
+    restart() {
+      game.restart();
     },
     timeOfDay(t) {
       game.settings.timeOfDay = typeof t === "number" ? t : TIME_PRESETS[t];

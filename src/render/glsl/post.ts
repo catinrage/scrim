@@ -66,8 +66,8 @@ uniform sampler2D uAfterimage;
 uniform vec4 uPost;   // exposure, bloom, chromatic aberration, grain
 uniform vec4 uPost2;  // vignette, fade, low hp, damage
 uniform vec4 uPost3;  // flash rgb, flash amount
-uniform vec4 uPost4;  // whiteout, afterimage, damage direction (screen angle), scope
-uniform vec4 uPost5;  // scope radius (fraction of height), scope centre uv, 0
+uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y down), scope
+uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), 0
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -117,7 +117,7 @@ void main() {
 
   // Sniper scope: black outside a circle around the aim, a thin dark lens rim.
   if (uPost4.w > 0.0) {
-    vec2 sc = (vUv - uPost5.yz) * vec2(uRes.x / uRes.y, 1.0);
+    vec2 sc = (vUv - vec2(uPost5.y, 1.0 - uPost5.z)) * vec2(uRes.x / uRes.y, 1.0);
     float sr = length(sc) / max(uPost5.x, 1e-3);
     float mask = smoothstep(1.0, 0.985, sr);
     col *= mix(1.0, mask * (1.0 - smoothstep(0.75, 1.0, sr) * 0.45), uPost4.w);

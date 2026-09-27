@@ -76,6 +76,19 @@ export interface FogView {
   focusDim: number;
 }
 
+/**
+ * A smoke cloud as sight sees it (radius and density from sim/smoke.ts). Up to
+ * MAX_SMOKES, filled by the FrameBuilder from the sim state: the eye's
+ * occlusion row and fog of war (M6) treat dense smoke as a wall; the visible
+ * cloud itself is lit particles (effects track).
+ */
+export interface SmokeView {
+  x: number;
+  y: number;
+  radius: number;
+  density: number;
+}
+
 /** A screen-warping ring (explosion shockwave) or heat-haze blob. Up to MAX_SHOCKS. */
 export interface ShockView {
   x: number;
@@ -103,12 +116,19 @@ export interface PostParams {
   afterimage: number;
   /** Set for one frame to capture the current image as the afterimage. */
   captureAfterimage: boolean;
-  /** Damage vignette pulse 0..1 and the screen angle the damage came from. */
+  /**
+   * Damage vignette pulse 0..1, and the direction toward the damage source as a
+   * world angle (atan2(dy, dx), y down). The camera never rotates, so 0 lights
+   * the right edge of the screen and PI / 2 the bottom.
+   */
   damage: number;
   damageDir: number;
   /** Low-HP desaturation 0..1. */
   lowHp: number;
-  /** Sniper scope mask 0..1, its radius (fraction of screen height) and centre (uv). */
+  /**
+   * Sniper scope mask 0..1, its radius (fraction of screen height) and centre in
+   * normalised screen coordinates (0..1, y DOWN, as Camera.worldToScreen returns).
+   */
   scope: number;
   scopeRadius: number;
   scopeX: number;
@@ -164,11 +184,14 @@ export interface FrameView {
   fog: FogView;
   lights: readonly LightView[];
   shocks: readonly ShockView[];
+  smokes: readonly SmokeView[];
   entities: readonly EntityDraw[];
   /** Additive particles: sparks, tracers, flashes, embers. */
   glow: ParticleBatch;
   /** Alpha particles lit by the scene lighting: smoke, dust, blood mist, debris. */
   lit: ParticleBatch;
   decals: readonly DecalStamp[];
+  /** Wipe the decal map before stamping (set for one frame after a sandbox restart). */
+  clearDecals: boolean;
   post: PostParams;
 }
