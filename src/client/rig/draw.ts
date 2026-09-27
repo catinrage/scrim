@@ -96,10 +96,10 @@ export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos:
 
 /** Flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
 export const FLASHLIGHT = {
-  color: [5.2, 4.8, 4.0] as const,
-  radius: 15,
-  inner: Math.cos(0.16),
-  outer: Math.cos(0.36),
+  color: [2.3, 2.15, 1.85] as const,
+  radius: 14,
+  inner: Math.cos(0.2),
+  outer: Math.cos(0.42),
   priority: 3,
 } as const;
 

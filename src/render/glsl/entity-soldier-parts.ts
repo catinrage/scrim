@@ -31,7 +31,7 @@ void palette(float team) {
     PANTS = vec3(0.24, 0.22, 0.15);
     VEST = vec3(0.26, 0.15, 0.08);
     STRAP = vec3(0.18, 0.1, 0.05);
-    BOOT = vec3(0.34, 0.25, 0.15);
+    BOOT = vec3(0.19, 0.13, 0.08);
     GLOVE = vec3(0.3, 0.22, 0.13);
     PACK = vec3(0.35, 0.3, 0.22);
   } else {
@@ -60,39 +60,40 @@ void boot(inout Surf s, vec3 ankle, float yaw, float px, float fallen) {
 }
 
 /**
- * The vest over the torso ellipsoid; q: the hit on the unit sphere (x out of
- * the chest, y right, z up the spine).
+ * The vest over the torso ellipsoid, laid out for the view from above; q: the
+ * hit on the unit sphere (x out of the chest, y right, z up the spine), so
+ * |q.y| near 1 is a shoulder, q.x > 0 the chest side, q.x < 0 the back.
  */
 vec3 vestColor(vec3 q, out float spec) {
   spec = 0.25;
-  float front = smoothstep(0.35, 0.55, q.x);
-  float side = 1.0 - smoothstep(0.55, 0.8, abs(q.y));
+  float shoulder = smoothstep(0.58, 0.7, abs(q.y));
+  float strap = 1.0 - smoothstep(0.05, 0.08, abs(abs(q.y) - 0.42));
+  float frontEdge = smoothstep(0.62, 0.72, q.x) * (1.0 - shoulder);
+  // Three pouch tops along the front edge, split by seams.
+  float seam = 1.0 - smoothstep(0.02, 0.045, abs(fract(q.y * 2.4 + 0.5) - 0.5));
   if (RAIDER) {
-    // Tunic under a leather chest rig: a bandolier from the left shoulder to the right hip, with brass
-    // rounds; a crimson scarf draped over the shoulders and down the back.
+    // Khaki tunic, a leather chest rig with a bandolier of brass rounds, a crimson
+    // scarf over the shoulders and down the back.
     vec3 c = CLOTH * (0.85 + 0.15 * vnoise(q.yz * 18.0));
-    float scarf = max(smoothstep(0.5, 0.62, q.z), smoothstep(-0.1, -0.3, q.x) * smoothstep(-0.2, 0.1, q.z));
-    float fringe = step(0.5, fract(atan(q.y, q.x) * 9.0)) * (1.0 - smoothstep(0.0, 0.08, abs(q.z - 0.5)));
-    scarf = clamp(scarf - fringe * 0.6, 0.0, 1.0);
-    float rig = front * side * step(q.z, 0.55);
-    c = mix(c, VEST, rig);
-    float band = 1.0 - smoothstep(0.1, 0.14, abs(q.y + q.z * 0.8 - 0.05));
+    c = mix(c, VEST, max(strap, frontEdge));
+    c = mix(c, VEST * 1.5 * (1.0 - 0.5 * seam), frontEdge);
+    float diag = abs(q.y * 0.8 - q.x * 0.6 + 0.05);
+    float band = (1.0 - smoothstep(0.1, 0.13, diag)) * (1.0 - shoulder);
+    float rounds = band * step(0.5, fract((q.y * 0.6 + q.x * 0.8) * 9.0)) * step(diag, 0.07);
     c = mix(c, STRAP, band);
-    float rounds = band * step(0.5, fract(q.z * 9.0)) * step(abs(q.y + q.z * 0.8 - 0.05), 0.07);
-    c = mix(c, vec3(0.7, 0.5, 0.18), rounds);
-    c = mix(c, TEAM * (0.8 + 0.3 * sin(atan(q.y, q.x) * 7.0)), scarf);
-    spec = mix(0.2, 0.9, rounds * (1.0 - scarf));
+    c = mix(c, vec3(0.72, 0.52, 0.2), rounds);
+    float back = smoothstep(-0.15, -0.35, q.x);
+    float fold = 0.8 + 0.3 * sin(atan(q.y, q.x) * 9.0 + q.z * 4.0);
+    float scarf = max(shoulder, back);
+    c = mix(c, TEAM * fold, scarf);
+    spec = mix(0.25, 0.9, rounds * (1.0 - scarf));
     return c;
   }
-  // Plate carrier: plates front and back, a cummerbund round the sides, three mag pouches on the front.
+  // Plate carrier over slate fatigues: padded shoulder straps, three mag pouches along the front edge.
   vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
-  float cummer = smoothstep(0.7, 0.85, abs(q.y)) * step(q.z, 0.3);
-  c = mix(c, STRAP * 1.3, cummer);
-  float pouches = front * step(-0.55, q.y) * step(q.y, 0.55) * step(-0.25, q.z) * step(q.z, 0.35);
-  float seam = 1.0 - smoothstep(0.02, 0.05, abs(fract(q.y * 2.7 + 0.5) - 0.5));
-  c = mix(c, STRAP * 1.6 * (1.0 - 0.6 * seam), pouches);
-  float flap = pouches * smoothstep(0.24, 0.3, q.z);
-  c = mix(c, vec3(0.1), flap * 0.5);
+  c = mix(c, STRAP * 1.5, strap);
+  c = mix(c, STRAP * 1.9 * (1.0 - 0.6 * seam), frontEdge);
+  c = mix(c, CLOTH, shoulder);
   return c;
 }
 
@@ -125,11 +126,12 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     Hit tail = tube(head - fh * 0.1 - uh * 0.02, head - fh * 0.2 - uh * 0.2 + rh * (0.03 * sin(time * 2.1 + seed * 6.0)), 0.045, 0.028, px);
     layHit(s, tail, TEAM * 0.8, vec3(0.0), 0.1, 10.0);
     Hit w = ellipsoid(head + uh * 0.02, fh, rh, uh, vec3(0.112, 0.104, 0.092) * k, px);
-    float wind = atan(w.q.y, w.q.x) * 1.2 + w.q.z * 5.0;
-    float fold = sin(wind * 3.0) * 0.5 + 0.5;
-    float check = step(0.5, fract(w.q.x * 7.0 + w.q.z * 3.0)) * step(0.5, fract(w.q.y * 7.0 - w.q.z * 3.0));
-    vec3 c = TEAM * (0.72 + 0.4 * fold) * (1.0 - 0.3 * check);
-    vec3 n = normalize(w.n + (rh * cos(wind * 3.0) * 0.25));
+    // Cloth wound round and round: folds running at a slant, a knot at the back.
+    float wind = w.q.z * 3.2 + atan(w.q.y, w.q.x) * 0.32;
+    float fold = sin(wind * TAU);
+    float knot = smoothstep(-0.6, -0.85, w.q.x) * smoothstep(0.5, 0.1, abs(w.q.y));
+    vec3 c = TEAM * (0.78 + 0.28 * fold) * (1.0 - 0.25 * knot);
+    vec3 n = normalize(w.n + uh * cos(wind * TAU) * 0.35 * (1.0 - knot));
     lay(s, w.a, w.z, n, c, vec3(0.0), 0.15, 12.0);
     // The eyes' slit where the wrap leaves the face open.
     float slit = step(0.6, w.q.x) * (1.0 - smoothstep(0.08, 0.14, abs(w.q.z + 0.05)));

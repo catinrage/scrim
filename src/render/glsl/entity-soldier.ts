@@ -81,8 +81,10 @@ void main() {
   }
   // Belt round the hips.
   Hit belt = ellipsoid(pelvis, yawFwd(hipYaw), hr, vec3(0.0, 0.0, 1.0), vec3(0.125, 0.17, 0.11), px);
-  float buckle = step(0.85, belt.q.x) * step(abs(belt.q.y), 0.2);
-  layHit(s, belt, mix(STRAP * 1.2, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
+  float band = smoothstep(0.45, 0.55, belt.q.z);
+  float buckle = band * step(0.85, belt.q.x) * step(abs(belt.q.y), 0.2);
+  vec3 beltCol = mix(PANTS, STRAP * 1.2, band);
+  layHit(s, belt, mix(beltCol, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
 
   pack(s, chest, F, R, U, px, fallen);
 
@@ -103,12 +105,11 @@ void main() {
   vec3 forearm = RAIDER ? SKIN * 0.9 : CLOTH * 1.1;
   limb(s, shL, elL, 0.05, 0.043, sleeve, px, fallen, 0.12);
   limb(s, shR, elR, 0.05, 0.043, sleeve, px, fallen, 0.12);
-  Hit sL = sphere(shL - U * 0.012, 0.062 * (1.0 + bob), px);
-  Hit sR = sphere(shR - U * 0.012, 0.062 * (1.0 + bob), px);
-  float patchL = smoothstep(-0.2, 0.2, sL.q.z);
-  float patchR = smoothstep(-0.2, 0.2, sR.q.z);
-  layHit(s, sL, mix(sleeve, TEAM, patchL) * bodyAO(sL.z, fallen), vec3(0.0), 0.2, 16.0);
-  layHit(s, sR, mix(sleeve, TEAM, patchR) * bodyAO(sR.z, fallen), vec3(0.0), 0.2, 16.0);
+  Hit sL = sphere(shL - U * 0.01, 0.058 * (1.0 + bob), px);
+  Hit sR = sphere(shR - U * 0.01, 0.058 * (1.0 + bob), px);
+  // A team patch on each shoulder (the raiders' scarf ends).
+  layHit(s, sL, mix(sleeve, TEAM, smoothstep(-0.5, -0.1, sL.q.z)) * bodyAO(sL.z, fallen), vec3(0.0), 0.2, 16.0);
+  layHit(s, sR, mix(sleeve, TEAM, smoothstep(-0.5, -0.1, sR.q.z)) * bodyAO(sR.z, fallen), vec3(0.0), 0.2, 16.0);
 
   // The weapon in hand, then the forearms and hands round it.
   drawWeapon(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, px);
@@ -123,7 +124,7 @@ void main() {
   headgear(s, head, fh, rh, U, bob, time, seed, px);
 
   float rim = uP[2].x * (0.25 + 0.75 * darkness());
-  vec3 rimCol = mix(vec3(0.55, 0.65, 0.85), TEAM * 2.2 + 0.1, 0.45);
+  vec3 rimCol = mix(vec3(0.55, 0.65, 0.85), TEAM * 2.0 + 0.1, 0.35);
   bodyOut(s, base, rim, rimCol, uP[1].y);
 }
 `;

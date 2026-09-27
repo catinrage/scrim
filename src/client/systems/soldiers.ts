@@ -33,8 +33,8 @@ const CORPSE_FADE = 2;
 /** How fast a soldier fades in and out of the fog of war (1/s). */
 const SEEN_RATE = 14;
 /** Rim light: every soldier's, and the local player's (the shader grows both at night). */
-const RIM = 0.22;
-const RIM_LOCAL = 0.36;
+const RIM = 0.11;
+const RIM_LOCAL = 0.2;
 
 interface Corpse {
   pose: RigPose;

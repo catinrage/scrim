@@ -56,7 +56,7 @@ void main() {
   float a = (1.0 - (1.0 - sunA * 0.94) * (1.0 - contact)) * uP[1].y;
   // The local player's faint ring, so you find yourself in a crowd.
   float ring = exp(-pow((dc - 0.5) / 0.008, 2.0)) * uP[0].w * uP[1].y;
-  vec3 glowCol = vec3(1.0, 0.85, 0.55) * ring * 0.12;
+  vec3 glowCol = vec3(1.0, 0.85, 0.55) * ring * 0.07;
   outColor = vec4(glowCol, a);
 }
 `;

@@ -150,7 +150,7 @@ export class SoldierRig {
 
   /** A blow travelling along `angle` (rad): the torso and head flinch away from it. */
   onHit(angle: number, damage: number): void {
-    const push = Math.min(2.6, 0.7 + damage * 0.025);
+    const push = Math.min(3.2, 0.9 + damage * 0.035);
     this.flinch.vx += Math.cos(angle) * push;
     this.flinch.vy += Math.sin(angle) * push;
     this.headFlinch.vx += Math.cos(angle) * push * 1.5;
@@ -189,7 +189,9 @@ export class SoldierRig {
     const kick = this.kick.v;
 
     // Shoulders to the aim, hips to the movement, the spine twisting between.
-    const shoulderYaw = inp.aim + hold.shoulderYaw + layer.twist + kick * 2.5;
+    // A blow twists the shoulders away from it (the flinch's sideways part, across the aim).
+    const flinchTwist = clamp((Math.cos(inp.aim) * this.flinch.y - Math.sin(inp.aim) * this.flinch.x) * 3.5, -0.5, 0.5);
+    const shoulderYaw = inp.aim + hold.shoulderYaw + layer.twist + kick * 2.5 + flinchTwist;
     const hip = hipTarget(inp.aim + hold.shoulderYaw, hold.stanceYaw - hold.shoulderYaw, Math.atan2(this.vy, this.vx), speed, this.backward);
     this.backward = hip.backward;
     this.hipYaw = limitTwist(shoulderYaw, dampAngle(this.hipYaw, hip.yaw, 9, dt));
@@ -242,7 +244,7 @@ export class SoldierRig {
     const gunBob = -0.012 * swing * moving;
     const grip = inFrame(frame, inp.aim, hold.forward + this.gun.forward, hold.right + this.gun.right, hold.up + this.gun.up + gunBob);
     const toAim = Math.hypot(inp.aimX - grip.x, inp.aimY - grip.y) > 1.5 ? Math.atan2(inp.aimY - grip.y, inp.aimX - grip.x) : inp.aim;
-    const gunYaw = inp.aim + clamp(angleDiff(inp.aim, toAim), -0.3, 0.3) + hold.yawOffset + this.gun.yaw;
+    const gunYaw = inp.aim + clamp(angleDiff(inp.aim, toAim), -0.3, 0.3) + hold.yawOffset + this.gun.yaw + kick * 0.5;
     const gunPitch = this.gun.pitch + kick * 1.4;
     const resolve = (ref: HandRef): V3 =>
       ref.frame === "gun" ? weaponPoint(grip, gunYaw, gunPitch, ref.p) : inFrame(frame, inp.aim, ref.p.x, ref.p.y, ref.p.z);
