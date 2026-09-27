@@ -1,0 +1,160 @@
+/**
+ * The HUD's corners (PLAN §4 "HUD (sketch)"): health ✚ and armour ◈ with
+ * their bars bottom-left; the slot strip, magazine │ reserve, the weapon and
+ * the grenade kinds bottom-right; the reload bar and hints; the respawn prompt.
+ * It prints a HudModel (format.ts) and writes the DOM only when a value moves.
+ */
+import type { DamageSource } from "../sim/types";
+import { el, escapeHtml, formatKeys, fromHtml, part, Writer } from "./dom";
+import { ammoHint, countText, type HudModel, type RespawnModel } from "./format";
+import { glyphSvg } from "./glyphs";
+
+/** Health at or below this pulses red. */
+const LOW_HP = 30;
+const SLOT_KEYS = ["1", "2", "3", "4"] as const;
+const RING = 2 * Math.PI * 46;
+
+const MARKUP = /* html */ `
+<div class="hud" data-ui="hud">
+  <section class="hud-vitals" aria-label="Health and armour">
+    <div class="vitals-row">
+      <span class="vital vital--hp" data-ui="hp"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 2.5h5.6v6.7h6.7v5.6h-6.7v6.7H9.2v-6.7H2.5V9.2h6.7z"/></svg><span class="vital-value" data-ui="hp-value">100</span></span>
+      <span class="vital vital--armour" data-ui="armour"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5L22.5 12L12 22.5L1.5 12ZM12 4.6L4.6 12L12 19.4L19.4 12Z"/><path d="M12 8L16 12L12 16L8 12Z"/></svg><span class="vital-value" data-ui="armour-value">0</span></span>
+    </div>
+    <span class="bar bar--hp" data-ui="hp-bar"><i></i></span>
+    <span class="bar bar--armour" data-ui="armour-bar"><i></i></span>
+  </section>
+  <section class="hud-arms" aria-label="Weapon">
+    <div class="hud-slots" data-ui="slots"></div>
+    <div class="ammo" data-ui="ammo">
+      <span class="ammo-mag" data-ui="mag">0</span><span class="ammo-rule" aria-hidden="true"></span><span class="ammo-reserve" data-ui="reserve">0</span>
+    </div>
+    <div class="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span></div>
+    <span class="bar bar--reload" data-ui="reload"><i></i></span>
+    <div class="hud-grenades" data-ui="grenades"></div>
+  </section>
+  <p class="hud-hint" data-ui="hint" aria-live="polite"></p>
+  <section class="respawn" data-ui="respawn" hidden aria-live="polite">
+    <p class="eyebrow respawn-eyebrow">Down</p>
+    <p class="respawn-by" data-ui="respawn-by"></p>
+    <div class="respawn-dial">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="dial-track" cx="50" cy="50" r="46"/><circle class="dial-fill" data-ui="respawn-ring" cx="50" cy="50" r="46" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${RING.toFixed(2)}"/></svg>
+      <span class="respawn-count" data-ui="respawn-count">3.0</span>
+    </div>
+    <p class="respawn-skip" data-ui="respawn-skip"><kbd class="kbd-wide">Space</kbd> respawn now</p>
+  </section>
+  <p class="hud-keys" data-ui="keys" aria-hidden="true">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>F1</kbd> sandbox <kbd>Esc</kbd> menu
+  </p>
+</div>`;
+
+export interface HudExtras {
+  /** A hint that outranks the ammo hint (a pickup in reach). */
+  hint: string;
+  respawn: RespawnModel | null;
+  killer: { name: string; source: DamageSource } | null;
+}
+
+export class HudView {
+  readonly root: HTMLElement;
+  private readonly w = new Writer();
+  private readonly p: Record<string, HTMLElement> = {};
+  private readonly slots: HTMLElement[] = [];
+  private readonly chips = new Map<string, { node: HTMLElement; count: HTMLElement }>();
+  private glyphFor = "";
+  private hintText = "";
+
+  constructor(mount: HTMLElement) {
+    this.root = fromHtml(MARKUP);
+    mount.append(this.root);
+    for (const name of ["hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys"]) {
+      this.p[name] = part(this.root, name);
+    }
+    const strip = part(this.root, "slots");
+    SLOT_KEYS.forEach((key, i) => {
+      const slot = el("span", "slot");
+      slot.dataset.slot = String(i);
+      slot.append(el("kbd", "", key));
+      strip.append(slot);
+      this.slots.push(slot);
+    });
+  }
+
+  render(m: HudModel, x: HudExtras): void {
+    const p = this.p;
+    const w = this.w;
+    this.root.classList.toggle("is-dead", !m.alive);
+    w.text(p["hp-value"]!, String(m.hp));
+    w.text(p["armour-value"]!, String(m.armour));
+    p.hp!.classList.toggle("is-low", m.alive && m.hp <= LOW_HP);
+    p.armour!.classList.toggle("is-empty", m.armour <= 0);
+    w.prop(p["hp-bar"]!, "--fill", m.hpFill.toFixed(3));
+    w.prop(p["armour-bar"]!, "--fill", m.armourFill.toFixed(3));
+    p["hp-bar"]!.classList.toggle("is-low", m.alive && m.hp <= LOW_HP);
+
+    this.slots.forEach((slot, i) => {
+      slot.classList.toggle("is-active", m.slot === i);
+      slot.classList.toggle("is-empty", !m.owned[i]);
+    });
+    p.ammo!.classList.toggle("is-none", !m.hasAmmo);
+    p.ammo!.dataset.state = m.ammo;
+    w.text(p.mag!, m.hasAmmo ? String(m.mag) : m.slot === 2 ? "—" : countText(m.grenades.find((g) => g.selected)?.count ?? 0));
+    w.text(p.reserve!, m.hasAmmo ? countText(m.reserve) : "");
+    w.text(p.weapon!, m.weaponName);
+    if (this.glyphFor !== m.weapon) {
+      this.glyphFor = m.weapon;
+      p["weapon-glyph"]!.innerHTML = glyphSvg(m.weapon);
+    }
+    p.reload!.classList.toggle("is-on", m.reload >= 0);
+    w.prop(p.reload!, "--fill", Math.max(0, m.reload).toFixed(3));
+    this.renderGrenades(m);
+
+    const hint = x.hint || ammoHint(m);
+    if (hint !== this.hintText) {
+      this.hintText = hint;
+      p.hint!.innerHTML = formatKeys(hint);
+    }
+    p.hint!.classList.toggle("is-visible", hint !== "" && m.alive);
+    p.hint!.classList.toggle("is-urgent", m.ammo === "empty" || m.ammo === "dry");
+    this.renderRespawn(x);
+  }
+
+  /** Fade the key reminder once the player has found their feet. */
+  set keysVisible(on: boolean) {
+    this.p.keys!.classList.toggle("is-faded", !on);
+  }
+
+  private renderGrenades(m: HudModel): void {
+    const box = this.p.grenades!;
+    box.classList.toggle("is-active", m.slot === 3);
+    for (const g of m.grenades) {
+      let chip = this.chips.get(g.kind);
+      if (!chip) {
+        const node = el("span", `chip chip--${g.kind}`);
+        node.innerHTML = glyphSvg(g.kind, "chip-glyph");
+        node.append(el("span", "chip-label", g.label));
+        const count = el("span", "chip-count");
+        node.append(count);
+        box.append(node);
+        chip = { node, count };
+        this.chips.set(g.kind, chip);
+      }
+      chip.node.classList.toggle("is-selected", g.selected);
+      chip.node.classList.toggle("is-empty", g.count <= 0);
+      this.w.text(chip.count, countText(g.count));
+    }
+  }
+
+  private renderRespawn(x: HudExtras): void {
+    const p = this.p;
+    const r = x.respawn;
+    p.respawn!.hidden = !r;
+    if (!r) return;
+    this.w.text(p["respawn-count"]!, r.seconds.toFixed(1));
+    this.w.prop(p["respawn-ring"]!, "stroke-dashoffset", (RING * (1 - r.progress)).toFixed(2));
+    p["respawn-skip"]!.classList.toggle("is-ready", r.canSkip);
+    const k = x.killer;
+    const by = k ? `<span class="respawn-name">${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(k.source)}` : "";
+    this.w.html(p["respawn-by"]!, by);
+  }
+}

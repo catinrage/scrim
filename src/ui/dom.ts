@@ -1,0 +1,87 @@
+/**
+ * Small DOM helpers for the overlay (the ui track). Text goes in through
+ * textContent; markup is built only from constants and escaped strings.
+ */
+
+/** Text made safe to place inside markup (copied from Sonic Sense's ui/html.ts). */
+export const escapeHtml = (s: string): string =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Hint text with [Key] tokens rendered as keycaps (Sonic Sense's formatHint). */
+export const formatKeys = (text: string): string => escapeHtml(text).replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>");
+
+/** Create an element with a class list and optional text. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** Create an element from trusted markup (constants and escaped strings only). */
+export function fromHtml(html: string): HTMLElement {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild as HTMLElement;
+}
+
+/** The descendant with `data-ui="name"` (throws when the markup lacks it). */
+export function part<T extends HTMLElement = HTMLElement>(root: ParentNode, name: string): T {
+  const node = root.querySelector<T>(`[data-ui="${name}"]`);
+  if (!node) throw new Error(`UI: missing [data-ui="${name}"]`);
+  return node;
+}
+
+/**
+ * Writes that skip the DOM when nothing changed: the HUD updates every frame
+ * but its numbers change a few times a second.
+ */
+export class Writer {
+  private readonly last = new WeakMap<Node, string>();
+
+  text(node: HTMLElement, value: string): void {
+    if (this.last.get(node) === value) return;
+    this.last.set(node, value);
+    node.textContent = value;
+  }
+
+  html(node: HTMLElement, value: string): void {
+    if (this.last.get(node) === `<${value}`) return;
+    this.last.set(node, `<${value}`);
+    node.innerHTML = value;
+  }
+
+  /** A CSS custom property (e.g. a bar's --fill). */
+  prop(node: HTMLElement, name: string, value: string): void {
+    const key = `${name}:${value}`;
+    const store = propCache(node);
+    if (store.get(name) === key) return;
+    store.set(name, key);
+    node.style.setProperty(name, value);
+  }
+}
+
+const PROPS = new WeakMap<Node, Map<string, string>>();
+function propCache(node: Node): Map<string, string> {
+  let m = PROPS.get(node);
+  if (!m) {
+    m = new Map();
+    PROPS.set(node, m);
+  }
+  return m;
+}
+
+/** Restart a CSS animation on `node` by toggling `cls` (a reflow in between). */
+export function replay(node: HTMLElement, cls: string): void {
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+}
+
+/** Paint a range input's filled part (Sonic Sense sliders read --fill). */
+export function paintSlider(input: HTMLInputElement): void {
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 100);
+  const t = max > min ? (Number(input.value) - min) / (max - min) : 0;
+  input.style.setProperty("--fill", `${(t * 100).toFixed(1)}%`);
+}

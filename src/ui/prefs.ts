@@ -1,0 +1,91 @@
+/**
+ * Settings that outlive the page (the settings menu's): volumes, screen
+ * shake, damage numbers, the hit flash, the camera, fog of war and sound
+ * pings. Sandbox rules (god mode, bots, slow motion…) start fresh every time.
+ *
+ * Storage can be missing or throw (private windows, blocked site data), so
+ * every access is wrapped and a failure just means "not remembered".
+ */
+import type { SandboxSettings } from "../client/settings";
+
+export const PREFS_KEY = "echo-strike:settings:v1";
+
+type NumberKey = "volumeMaster" | "volumeSfx" | "volumeAmbience" | "viewHeight" | "cameraHeight";
+type BoolKey = "screenShake" | "damageNumbers" | "hitFlash" | "fogOfWar" | "soundPings";
+
+/** Numeric preferences and the range each is clamped to. */
+export const NUMBER_PREFS: Readonly<Record<NumberKey, readonly [number, number]>> = {
+  volumeMaster: [0, 1],
+  volumeSfx: [0, 1],
+  volumeAmbience: [0, 1],
+  viewHeight: [9, 26],
+  cameraHeight: [12, 34],
+};
+export const BOOL_PREFS: readonly BoolKey[] = ["screenShake", "damageNumbers", "hitFlash", "fogOfWar", "soundPings"];
+
+export type Prefs = Partial<Pick<SandboxSettings, NumberKey | BoolKey>>;
+
+/** The subset of storage we use (localStorage, or a fake in tests). */
+export interface PrefStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** localStorage if the page may use it, else null. */
+export function browserStore(): PrefStore | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep only known keys with valid values (numbers clamped). */
+export function sanitizePrefs(raw: unknown): Prefs {
+  const out: Prefs = {};
+  if (!raw || typeof raw !== "object") return out;
+  const r = raw as Record<string, unknown>;
+  for (const [key, [lo, hi]] of Object.entries(NUMBER_PREFS) as [NumberKey, readonly [number, number]][]) {
+    const v = r[key];
+    if (typeof v === "number" && Number.isFinite(v)) out[key] = Math.min(hi, Math.max(lo, v));
+  }
+  for (const key of BOOL_PREFS) {
+    const v = r[key];
+    if (typeof v === "boolean") out[key] = v;
+  }
+  return out;
+}
+
+/** The preferences in `settings`. */
+export function pickPrefs(settings: SandboxSettings): Prefs {
+  const out: Prefs = {};
+  for (const key of Object.keys(NUMBER_PREFS) as NumberKey[]) out[key] = settings[key];
+  for (const key of BOOL_PREFS) out[key] = settings[key];
+  return out;
+}
+
+/** Read stored preferences into `settings` (in place). Returns what was applied. */
+export function loadPrefs(store: PrefStore | null, settings: SandboxSettings): Prefs {
+  if (!store) return {};
+  let prefs: Prefs = {};
+  try {
+    const text = store.getItem(PREFS_KEY);
+    prefs = text ? sanitizePrefs(JSON.parse(text)) : {};
+  } catch {
+    return {};
+  }
+  Object.assign(settings, prefs);
+  return prefs;
+}
+
+/** Store the preferences in `settings`; false when storage refused. */
+export function savePrefs(store: PrefStore | null, settings: SandboxSettings): boolean {
+  if (!store) return false;
+  try {
+    store.setItem(PREFS_KEY, JSON.stringify(pickPrefs(settings)));
+    return true;
+  } catch {
+    return false;
+  }
+}

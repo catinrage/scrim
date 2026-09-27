@@ -12,12 +12,8 @@
   <body>
     <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
 
-    <!-- DOM overlay: the UI track mounts the HUD, panels and menus here. -->
-    <div id="ui">
-      <p class="hud-keys" aria-hidden="true">
-        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>Mouse</kbd> aim
-      </p>
-    </div>
+    <!-- DOM overlay: the HUD, panels and menus (src/ui/game-ui.ts builds them here). -->
+    <div id="ui"></div>
 
     <div id="loading" class="loading" role="status">
       <p class="eyebrow">Echo Strike</p>
