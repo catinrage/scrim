@@ -10,23 +10,34 @@ import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
 import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
-import { skyAt } from "../sky";
+import { darkness, skyAt } from "../sky";
 import type { ClientSystem } from "../system";
 import { distToRect, lampFlicker, viewRect, type ViewRect } from "../world-props";
 import { worldStats } from "./world-debug";
 
-/** Brightness of each kind of lamp (× its PROP_INFO colour). */
-export const LAMP_POWER = { lantern: 2.6, tiredLantern: 1.9, floodlight: 22 } as const;
+/** Brightness of each kind of lamp (× its PROP_INFO colour); the floodlight's at full night. */
+export const LAMP_POWER = { lantern: 2.6, tiredLantern: 1.9, floodlight: 14 } as const;
 /** A tunnel lantern is placed smaller (scale < 1): it is old and tired. */
 const TIRED_SCALE = 0.95;
 /** Floodlight cone: full angles of the bright core and of the edge (degrees). */
 const FLOOD_INNER = 70;
 const FLOOD_OUTER = 125;
+/** Share of the floodlight's power while the sun is still up (golden hour): on, but no match for the sun. */
+const FLOOD_DAY_POWER = 0.15;
 
-/** How much the floodlights are on at an hour: off in full sun, on from golden hour to dawn. */
+/**
+ * How much the floodlights are on at an hour (0..1): off in full sun, on
+ * from golden hour (the sun below ~26°) through the night to dawn. The moon
+ * rides high, so night is told by darkness(), not by the elevation.
+ */
 export function floodlightsOn(hours: number): number {
   const elevation = (Math.asin(skyAt(hours).sunDir[2]) * 180) / Math.PI;
-  return 1 - smoothstep(26, 40, elevation);
+  return Math.max(darkness(hours), 1 - smoothstep(26, 40, elevation));
+}
+
+/** The floodlights' power at an hour, as a share of LAMP_POWER.floodlight. */
+export function floodlightPower(hours: number): number {
+  return floodlightsOn(hours) * (FLOOD_DAY_POWER + (1 - FLOOD_DAY_POWER) * darkness(hours));
 }
 
 const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
@@ -36,7 +47,7 @@ const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] *
  * requests (appended to `out`).
  */
 export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = []): LightInput[] {
-  const flood = floodlightsOn(hours);
+  const flood = floodlightPower(hours);
   for (const p of props) {
     const light = PROP_INFO[p.kind].light;
     if (!light) continue;

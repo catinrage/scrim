@@ -11,11 +11,13 @@ import type { GameMap } from "../../sim/game-map";
 import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
 import { LIT_KIND } from "../particles";
 import { darkness } from "../sky";
-import type { ClientSystem } from "../system";
-import { distToRect, viewRect } from "../world-props";
+import type { ClientContext, ClientSystem } from "../system";
+import { distToRect, viewRect, type ViewRect } from "../world-props";
 import { floodlightsOn } from "./map-lights";
 import { worldStats } from "./world-debug";
 
+/** The motes' drift (the mean wind; the sky system's gusts do not move them). */
+const WIND = { x: 0.93, y: 0.37 } as const;
 /** Motes spawned per second in view (about MOTE_RATE × 7 s alive), and the share spawned at the openings. */
 const MOTE_RATE = 18;
 const AT_OPENINGS = 0.5;
@@ -39,6 +41,11 @@ export function openings(map: GameMap): { x: number; y: number }[] {
   return out;
 }
 
+/** A view jump longer than this (m) — a teleport, a restart — refills the motes at once. */
+const JUMP = 6;
+/** Motes alive in a settled view: the spawn rate times their mean life. */
+const MOTES_SETTLED = Math.round(MOTE_RATE * 7);
+
 export function ambienceSystem(): ClientSystem {
   const rng = new Rng(0x5eed1e);
   let arches: { x: number; y: number }[] = [];
@@ -47,6 +54,37 @@ export function ambienceSystem(): ClientSystem {
   let mothDue = 0;
   let motes = 0;
   let moths = 0;
+  let lastX = Number.NaN;
+  let lastY = Number.NaN;
+  /** One dust mote somewhere in the view (half of them at the openings); `life` in seconds. */
+  const spawnMote = (lit: ClientContext["lit"], view: ViewRect, inView: readonly { x: number; y: number }[], life: number) => {
+    let x: number;
+    let y: number;
+    if (inView.length > 0 && rng.chance(AT_OPENINGS)) {
+      const a = rng.pick(inView);
+      const d = rng.disc(1.6);
+      x = a.x + d.x;
+      y = a.y + d.y;
+    } else {
+      x = rng.range(view.x0, view.x1);
+      y = rng.range(view.y0, view.y1);
+    }
+    lit.spawn({
+      x,
+      y,
+      z: rng.range(0.3, 2.4),
+      vx: WIND.x * rng.range(0.12, 0.3) + rng.range(-0.06, 0.06),
+      vy: WIND.y * rng.range(0.12, 0.3) + rng.range(-0.06, 0.06),
+      vz: rng.range(-0.04, 0.05),
+      life,
+      size: rng.range(0.035, 0.065),
+      color: MOTE_COLOR,
+      alpha: rng.range(0.3, 0.6),
+      drag: 0.2,
+      kind: LIT_KIND.Dust,
+    });
+    motes++;
+  };
   return {
     name: "ambience",
     attach(ctx) {
@@ -55,6 +93,7 @@ export function ambienceSystem(): ClientSystem {
       ctx.sim.events.on("reset", () => {
         moteDue = 0;
         mothDue = 0;
+        lastX = Number.NaN;
       });
     },
     update(ctx, frame) {
@@ -63,39 +102,16 @@ export function ambienceSystem(): ClientSystem {
       const cam = ctx.camera.view();
       const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1.5);
       const hours = ctx.settings.timeOfDay;
-      const wind = { x: 0.93, y: 0.37 };
-      // Dust.
       const inView = arches.filter((a) => distToRect(view, a.x, a.y) === 0);
+      // Dust: a settled view's worth at once after a jump (with their lives part spent), then a steady trickle.
+      const jumped = !(Math.hypot(cam.x - lastX, cam.y - lastY) < JUMP);
+      lastX = cam.x;
+      lastY = cam.y;
+      if (jumped) for (let i = 0; i < MOTES_SETTLED; i++) spawnMote(ctx.lit, view, inView, rng.range(0.6, 9));
       moteDue += dt * MOTE_RATE;
       while (moteDue >= 1) {
         moteDue--;
-        let x: number;
-        let y: number;
-        if (inView.length > 0 && rng.chance(AT_OPENINGS)) {
-          const a = rng.pick(inView);
-          const d = rng.disc(1.6);
-          x = a.x + d.x;
-          y = a.y + d.y;
-        } else {
-          x = rng.range(view.x0, view.x1);
-          y = rng.range(view.y0, view.y1);
-        }
-        const life = rng.range(5, 9);
-        ctx.lit.spawn({
-          x,
-          y,
-          z: rng.range(0.3, 2.4),
-          vx: wind.x * rng.range(0.12, 0.3) + rng.range(-0.06, 0.06),
-          vy: wind.y * rng.range(0.12, 0.3) + rng.range(-0.06, 0.06),
-          vz: rng.range(-0.04, 0.05),
-          life,
-          size: rng.range(0.035, 0.065),
-          color: MOTE_COLOR,
-          alpha: rng.range(0.3, 0.6),
-          drag: 0.2,
-          kind: LIT_KIND.Dust,
-        });
-        motes++;
+        spawnMote(ctx.lit, view, inView, rng.range(5, 9));
       }
       // Moths, round the lamps that are lit.
       const night = Math.max(0, darkness(hours) - 0.4) / 0.6;

@@ -79,7 +79,7 @@ export const DUST_YARD: MapDef = {
     "HH,,,,,,,,HHHHHHHHHHHHHHHHHHHH;;;;HHHHHHHHHHHHHHHHHHHH,,,,,,HHHH",
     "HH,e,,,,,,HHHHHHHHHHHHHHHHHHHH;;;;HHHHHHHHHHHHHHHHHHHH,,,e,,HHHH",
     "HH,,,,,,,,;;;;;;#;;;;;;;;;;;;;;u;;;;;;#;;;;;;;;;;;;;;;,,,,,,HHHH",
-    "HH,,,,,,,,;u;;;;;;;;u;t;;;;;;;;;;;;;;;;;;;t;u;;;;;;;u;,,,,,,HHHH",
+    "HH,,,,,,,,;u;;;;;;;;u;;;;;t;;;;;;;;;;;;;t;;;u;;;;;;;u;,,,,,,HHHH",
     "HH,,,,HHH;;;;;;;;;;;;;;;;;;;#;;;;;;;;;;;;;;;;;;#;;;;;;,,,,,,HHHH",
     "HH,,,,HHHHHHTTTTTTTTTTTHHHHHHHHHHHHTTTTTTTTTTTHHHHHHHHHH,,,,HHHH",
     "HH,e,,HHHHHHTTTTVTTTTTTH^HHHHHHHHHHTTTTTTTTTTTHHvHHHHHHH,e,,HHHH",
