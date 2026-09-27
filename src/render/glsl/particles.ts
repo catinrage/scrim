@@ -14,7 +14,8 @@
  *      normal) · 7 smoke (billowing, lit per vertex, never fogged) · 8 brick (a
  *      rounded box: a dropped magazine, a block of debris) · 9 flare (the muzzle
  *      flash's star, emissive, covering what is under it so it holds its colour
- *      against sunlit sand)
+ *      against sunlit sand) · 10 tracer core (the emissive streak of a tracer,
+ *      placed like the glow tracer; the glow one adds its halo)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -42,6 +43,7 @@ flat out vec2 vDir;
 const PLACE = /* glsl */ `
 #define K_TRACER 5
 #define K_MARK 6
+#define K_LTRACER 10
 /** World position of this corner; lit: the batch is the lit one (wall marks stand on faces). */
 vec3 placeCorner(bool lit) {
   float code = aVel.w + 0.001;
@@ -55,12 +57,13 @@ vec3 placeCorner(bool lit) {
   vec2 perp = vec2(-dir.y, dir.x);
   vDir = dir;
   float size = aPos.w;
-  if (!lit && vKind == K_TRACER) {
-    // From the head back along the path (stretch = length), a little past the head for its glow.
+  if ((!lit && vKind == K_TRACER) || (lit && vKind == K_LTRACER)) {
+    // From the head back along the path (stretch = length), a little past the head for its rounded
+    // end. vLocal and vStretch in half widths (size), so the shape keeps its proportions.
     float len = aVel.z;
-    float along = mix(-len, size * 1.5, aCorner.x * 0.5 + 0.5);
-    vLocal = vec2(along, aCorner.y);
-    vStretch = len;
+    float along = mix(-len, size * 2.0, aCorner.x * 0.5 + 0.5);
+    vLocal = vec2(along / size, aCorner.y);
+    vStretch = len / size;
     return vec3(aPos.xy + dir * along + perp * aCorner.y * size, aPos.z);
   }
   if (lit && vKind == K_MARK) {
@@ -178,14 +181,15 @@ void main() {
     outColor = vec4(col * a * vColor.a, 0.0);
     return;
   } else if (vKind == 5) {
-    // Tracer: vLocal.x is metres from the head (negative behind it), y across.
+    // Tracer halo (the lit batch draws the hot core): vLocal in half widths, x from the head (negative
+    // behind it). A soft glow along the streak, strongest at the head, for the bloom.
     float len = max(vStretch, 1e-3);
     float t = clamp(1.0 + vLocal.x / len, 0.0, 1.0);
-    float body = pow(t, 1.8) * exp(-vLocal.y * vLocal.y * 9.0) * step(vLocal.x, 0.0);
-    float halo = pow(t, 3.0) * exp(-vLocal.y * vLocal.y * 2.2) * 0.25 * step(vLocal.x, 0.0);
-    float hx = vLocal.x / 0.09;
-    float head = exp(-(hx * hx + vLocal.y * vLocal.y * 2.0) * 1.4);
-    a = body + halo + head;
+    float yy = vLocal.y * vLocal.y;
+    float body = pow(t, 2.2) * exp(-yy * 5.0) * step(vLocal.x, 0.0);
+    float hx = vLocal.x / 1.1;
+    float head = exp(-(hx * hx + yy) * 2.2);
+    a = body * 0.55 + head * 0.9;
     outColor = vec4(col * a * vColor.a, 0.0);
     return;
   } else if (vKind == 6) {
@@ -286,13 +290,36 @@ void main() {
     vec3 n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
     float rim = smoothstep(-0.25, 0.0, d);
     col = shade(vWorld, n, vColor.rgb * (1.0 - rim * 0.35), 0.25, 18.0, 1.0);
+  } else if (vKind == 10) {
+    // Tracer core: an emissive streak over the scene, so it holds its colour on sunlit sand (the glow
+    // batch adds the halo that blooms). vLocal in half widths, x from the head (negative behind it):
+    // white-hot along the middle and at the head, burning orange at the edges, fading toward the tail.
+    float len = max(vStretch, 1e-3);
+    float t = clamp(1.0 + vLocal.x / len, 0.0, 1.0);
+    float yy = vLocal.y * vLocal.y;
+    float hx = max(vLocal.x, 0.0);
+    float cap = exp(-hx * hx * 1.6);
+    float along = vLocal.x < 0.0 ? pow(t, 1.2) : 1.0;
+    float body = exp(-yy * 1.8) * along * cap;
+    float heat = exp(-yy * 4.5) * cap * mix(0.3, 1.0, t * t);
+    a = clamp(body * 1.45, 0.0, 1.0) * vColor.a;
+    // HDR ratios chosen through the tone curve: deep orange edges, orange-yellow flame, a yellow-white core.
+    float I = vColor.r;
+    col = mix(I * vec3(0.9, 0.16, 0.03), I * vec3(1.0, 0.42, 0.08), smoothstep(0.15, 0.55, heat));
+    col = mix(col, I * vec3(1.05, 0.88, 0.55), smoothstep(0.6, 0.95, heat));
+    if (a < 0.003) discard;
+    outColor = vec4(col * a, a);
+    return;
   } else if (vKind == 9) {
     // Flare: an emissive muzzle-flash star that covers what is under it (unlit, unfogged).
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
     float k = starShape(q, vStretch, vSeed);
-    a = clamp(k, 0.0, 1.0);
-    col = vColor.rgb * (0.55 + 0.6 * clamp(k - 0.5, 0.0, 1.0));
-    col = mix(col, vec3(max(max(col.r, col.g), col.b)) * vec3(1.0, 0.94, 0.8), clamp(exp(-dot(q, q) * 10.0), 0.0, 1.0) * 0.55);
+    a = clamp(k * 1.5, 0.0, 1.0);
+    // HDR ratios chosen through the tone curve: deep orange tips, orange-yellow tongues, and white only
+    // in the small hot core (where the tongues overlap they would add up to a white ball).
+    float I = vColor.r;
+    col = mix(I * vec3(0.85, 0.14, 0.025), I * vec3(1.0, 0.45, 0.08), smoothstep(0.2, 1.1, k));
+    col = mix(col, I * vec3(1.1, 0.95, 0.7), clamp(exp(-dot(q, q) * 9.0), 0.0, 1.0));
     fog = false;
     a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
     if (a < 0.003) discard;

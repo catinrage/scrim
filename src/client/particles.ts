@@ -14,9 +14,11 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * is the face normal); Smoke: a billowing puff lit per vertex, never fogged;
  * Brick: a rounded box (a dropped magazine, a block of debris); Flare: the
  * muzzle flash's star drawn emissive over the scene (it keeps its colour on
- * sunlit sand, where an additive glow washes out).
+ * sunlit sand, where an additive glow washes out); Tracer: a tracer's
+ * emissive core, a segment like the glow tracer (spawnTracer), drawn over the
+ * scene so it reads by day.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {
@@ -59,6 +61,24 @@ export interface ParticleSpec {
   fadeOut?: number;
   /** Report where it lands (takeLanded) and die there: blood droplets become decals. */
   stamp?: boolean;
+}
+
+/** A tracer segment (spawnTracer). */
+export interface TracerSpec {
+  x0: number;
+  y0: number;
+  z0: number;
+  x1: number;
+  y1: number;
+  /** Height at the end (default z0): the path climbs or dips linearly. */
+  z1?: number;
+  speed: number;
+  tail: number;
+  width: number;
+  color: RGB;
+  alpha?: number;
+  /** GLOW_KIND.Tracer (default) in the glow pool, LIT_KIND.Tracer in the lit one. */
+  kind?: number;
 }
 
 /** A particle that landed with `stamp` set. */
@@ -134,7 +154,9 @@ export class Particles {
   private readonly frameOut: Float32Array;
   private frameCount = 0;
   private world: ParticleWorld | null = null;
-  private readonly landed: Landing[] = [];
+  private landed: Landing[] = [];
+  /** The list handed out by the last takeLanded (swapped back in on the next: no allocation per frame). */
+  private taken: Landing[] = [];
   /** Spawn counter: each particle's seed (a golden-ratio sequence, well spread over 0..1). */
   private seq = 0;
   count = 0;
@@ -196,17 +218,24 @@ export class Particles {
   }
 
   /**
-   * A tracer: a streak whose head flies from (x0, y0) along (dx, dy) at
-   * `speed` for `length` metres, trailing `tail` metres behind it; the head
-   * stops at the end and the tail catches up. `width` is its half width.
+   * A tracer: a streak whose head flies from (x0, y0, z0) to (x1, y1, z1) at
+   * `speed`, trailing `tail` metres behind it; the head stops at the end and
+   * the tail catches up. `width` is its half width. Glow (the halo that
+   * blooms) or lit (LIT_KIND.Tracer: the emissive core that holds its colour
+   * on sunlit sand) by `kind`.
    */
-  spawnTracer(x0: number, y0: number, z: number, dx: number, dy: number, length: number, speed: number, tail: number, width: number, color: RGB, alpha = 1): void {
-    if (this.count >= this.capacity || length <= 0 || speed <= 0) return;
-    const d = Math.hypot(dx, dy) || 1;
-    this.spawn({ x: x0, y: y0, z, vx: (dx / d) * speed, vy: (dy / d) * speed, life: (length + tail) / speed, size: width, color, alpha, kind: GLOW_KIND.Tracer, stretch: tail, fadeIn: 1e-4, fadeOut: 1e-4 });
+  spawnTracer(t: TracerSpec): void {
+    const length = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
+    if (this.count >= this.capacity || length <= 1e-3 || t.speed <= 0) return;
+    const ux = (t.x1 - t.x0) / length;
+    const uy = (t.y1 - t.y0) / length;
+    const kind = t.kind ?? GLOW_KIND.Tracer;
+    this.spawn({ x: t.x0, y: t.y0, z: t.z0, vx: ux * t.speed, vy: uy * t.speed, life: (length + t.tail) / t.speed, size: t.width, color: t.color, alpha: t.alpha ?? 1, kind, stretch: t.tail, fadeIn: 1e-4, fadeOut: 1e-4 });
     const o = (this.count - 1) * FIELDS;
     this.s[o + 18] = F_SEGMENT;
     this.s[o + 23] = length;
+    // Segments never integrate: vz holds the climb (m per metre of path) from z0 to z1.
+    this.s[o + 5] = ((t.z1 ?? t.z0) - t.z0) / length;
   }
 
   /** Draw a particle this frame only (a system recomputes it every frame). Dropped when the frame list is full. */
@@ -228,10 +257,12 @@ export class Particles {
     o[k + 11] = kindCode(p.kind, p.seed ?? 0);
   }
 
-  /** Landings since the last call (particles spawned with `stamp`). */
-  takeLanded(): Landing[] {
-    const out = this.landed.slice();
+  /** Landings since the last call (particles spawned with `stamp`); valid until the next call. */
+  takeLanded(): readonly Landing[] {
+    const out = this.landed;
+    this.landed = this.taken;
     this.landed.length = 0;
+    this.taken = out;
     return out;
   }
 
@@ -416,7 +447,7 @@ export class Particles {
         const tail = Math.min(head, Math.max(0, run - s[o + 17]!));
         out[k] = s[o]! + dx * head;
         out[k + 1] = s[o + 1]! + dy * head;
-        out[k + 2] = s[o + 2]!;
+        out[k + 2] = s[o + 2]! + s[o + 5]! * head;
         out[k + 8] = dx;
         out[k + 9] = dy;
         out[k + 10] = head - tail;
