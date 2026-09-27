@@ -43,6 +43,12 @@ export function hudSystem(): ClientSystem {
         stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings }),
         feed: () => ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local })),
         crosshairGap: () => ui?.crosshair.currentGap ?? -1,
+        /** Which menu is up: none, pause, settings, panel. */
+        layer: () => ui?.layer ?? "none",
+        /** Open a menu as its key would (pause, panel, back). */
+        key: (k: "pause" | "panel" | "back") => ui?.key(k),
+        /** What the debug views drew last frame. */
+        debug: () => ({ ...(ui?.debug.last ?? {}) }),
       });
     },
     update(ctx, frame) {
@@ -52,8 +58,8 @@ export function hudSystem(): ClientSystem {
       else events.newPings.length = 0;
       ui?.update(ctx, frame);
     },
-    draw(ctx, frame) {
-      ui?.draw(ctx, frame);
+    draw(ctx, frame, out) {
+      ui?.draw(ctx, frame, out);
     },
     dispose() {
       ui?.dispose();

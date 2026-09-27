@@ -1,0 +1,92 @@
+/* ------------------------------------------------------------------ radar */
+
+.radar {
+  --size: clamp(8.5rem, 7rem + 4vw, 10.5rem);
+  position: absolute;
+  top: var(--gutter);
+  left: var(--gutter);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(28, 18, 8, 0.55), rgba(14, 9, 4, 0.8) 70%);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 0 0 4px rgba(14, 9, 4, 0.25),
+    0 6px 24px rgba(0, 0, 0, 0.35),
+    inset 0 0 18px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+/* Range rings */
+.radar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 32.6%, rgba(255, 214, 160, 0.1) 33%, transparent 33.6%),
+    radial-gradient(circle, transparent 65.8%, rgba(255, 214, 160, 0.1) 66.3%, transparent 66.8%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.radar-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Sonic Sense's sonar, slowed to a watchful sweep. */
+.radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 179, 92, 0) 0deg, rgba(255, 179, 92, 0) 300deg, rgba(255, 179, 92, 0.16) 358deg, rgba(255, 220, 170, 0.4) 360deg);
+  mix-blend-mode: screen;
+  animation: sweep 4.8s linear infinite;
+  pointer-events: none;
+}
+
+.radar-north {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--amber);
+  text-shadow: 0 0 6px var(--amber-glow);
+  z-index: 2;
+}
+
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------------------------------------ debug views */
+
+.debug-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.debug-card {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 12.8rem;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--amber);
+  background: rgba(14, 9, 4, 0.72);
+  font: 500 0.7rem/1.55 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.02em;
+  color: var(--text-soft);
+  white-space: pre;
+}

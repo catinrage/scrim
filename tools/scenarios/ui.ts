@@ -2,47 +2,243 @@
  * ui track scenarios (own file): the HUD at spawn and mid-fight (hit markers,
  * kill feed, damage numbers, name tags), the scoreboard, pause and settings,
  * the sandbox panel and every toggle in it, each debug view, the respawn
- * prompt. Each checks through the page that what it did took effect, and
- * fails the run (common.ts `fail`) when it did not.
+ * prompt, sound pings. Each checks through the page that what it did took
+ * effect, and fails the run (common.ts `fail`) when it did not.
  */
-import type { Page } from "playwright-core";
-import { fail, run, type Scenarios } from "./common";
-
-const js = (v: unknown): string => JSON.stringify(v);
-
-/** Evaluate and return a value. */
-const get = <T>(page: Page, expr: string): Promise<T> => run(page, expr) as Promise<T>;
-
-/** Advance the game (manual mode) by `seconds` at 30 fps. */
-const step = (page: Page, seconds: number, command?: object): Promise<unknown> =>
-  run(page, `__echo.debugStep(${seconds}, 30${command ? `, ${js(command)}` : ""})`);
-
-/** A still world at golden hour: bots idle, the player at a known spot facing east. */
-async function stage(page: Page, opts: { time?: string; fog?: boolean } = {}): Promise<void> {
-  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { botsAi: false, fogOfWar: ${opts.fog ?? true} }); g.applySettings(); __echo.timeOfDay(${js(opts.time ?? "golden")}); })()`);
-}
-
-/** Ids of the local player and the first enemy. */
-async function ids(page: Page): Promise<{ me: number; enemy: number }> {
-  return get(page, `(() => { const g = __echo.game; const me = g.localId; const e = g.sim.state.soldiers.find((s) => s.team !== g.sim.soldier(me).team); return { me, enemy: e ? e.id : -1 }; })()`);
-}
-
-function check(ok: boolean, what: string): void {
-  if (ok) console.log(`[ui] ok: ${what}`);
-  else fail(what);
-}
+import { run, type Scenarios } from "./common";
+import { check, clip, control, faceViper, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = {
-  /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, an enemy's name tag. */
+  /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, radar, an enemy's name tag. */
   async "ui-hud"(page, snap) {
     await stage(page);
-    const { enemy } = await ids(page);
-    await run(page, `__echo.teleport(9.5, 16.5, ${enemy})`);
-    await run(page, `__echo.setAim(8.2, 17.2)`);
+    await faceViper(page);
     await step(page, 0.6);
-    const mag = await get<string>(page, `document.querySelector('[data-ui="mag"]').textContent`);
-    check(mag === "30", `the magazine reads 30 (got ${mag})`);
-    check(await get<boolean>(page, `!!document.querySelector('.nametag')`), "the enemy in sight has a name tag");
-    await snap("spawn");
+    check((await text(page, '[data-ui="mag"]')) === "30", "the magazine reads 30");
+    check((await text(page, '[data-ui="hp-value"]')) === "100", "health reads 100");
+    check((await text(page, '[data-ui="weapon"]')) === "Carbine", "the weapon is the Carbine");
+    check(await shown(page, ".nametag"), "the enemy in sight has a name tag");
+    check(await shown(page, ".radar"), "the radar is up");
+    check(!(await shown(page, ".crosshair.is-hidden")), "the crosshair shows");
+    await shot(page, snap, "spawn");
+  },
+
+  /** Esc pauses (the sim stops), Settings opens and a change sticks, Esc backs out and resumes. */
+  async "ui-pause"(page, snap) {
+    await stage(page);
+    await step(page, 0.2);
+    await press(page, "Escape");
+    check((await layer(page)) === "pause", "Esc opens the pause menu");
+    check(await get<boolean>(page, "__echo.game.paused"), "the game is paused");
+    const t0 = await get<number>(page, "__echo.game.sim.state.tick");
+    await step(page, 0.5, { moveX: 1 });
+    check((await get<number>(page, "__echo.game.sim.state.tick")) === t0, "pausing freezes the sim");
+    check(await get<boolean>(page, "document.body.classList.contains('ui-cursor')"), "the OS cursor is back over the menu");
+    await shot(page, snap, "pause");
+    await page.click('[data-ui="pause"] [data-action="settings"]');
+    await step(page, 1 / 30);
+    check((await layer(page)) === "settings", "Settings opens");
+    await slide(page, "settings", "master", 0.35);
+    await control(page, "settings", "damage-numbers");
+    const s = await get<{ v: number; dn: boolean; stored: string }>(page, `({ v: __echo.game.settings.volumeMaster, dn: __echo.game.settings.damageNumbers, stored: localStorage.getItem("echo-strike:settings:v1") ?? "" })`);
+    check(Math.abs(s.v - 0.35) < 1e-6, `the master volume slider sets the volume (${s.v})`);
+    check(!s.dn, "the damage numbers switch turns them off");
+    check(s.stored.includes('"volumeMaster":0.35') && s.stored.includes('"damageNumbers":false'), "settings are remembered in localStorage");
+    await shot(page, snap, "settings");
+    await press(page, "Escape");
+    check((await layer(page)) === "pause", "Esc goes back from Settings to the menu");
+    await press(page, "Escape");
+    check((await layer(page)) === "none" && !(await get<boolean>(page, "__echo.game.paused")), "Esc again resumes");
+    await step(page, 0.3, { moveX: 1 });
+    check((await get<number>(page, "__echo.game.sim.state.tick")) > t0, "the sim runs again");
+  },
+
+  /** Tab shows the scoreboard while held. */
+  async "ui-score"(page, snap) {
+    await reopenWithBots(page);
+    await stage(page, { fog: false });
+    await run(page, `(() => { const s = __echo.game.sim.state.soldiers; s[0].kills = 3; s[0].deaths = 1; s[1].kills = 2; s[2].deaths = 2; })()`);
+    await page.keyboard.down("Tab");
+    await step(page, 0.1);
+    check(await shown(page, '[data-ui="scoreboard"]'), "Tab shows the scoreboard");
+    const rows = await get<number>(page, `document.querySelectorAll(".score-row").length`);
+    const total = await get<number>(page, "__echo.game.sim.state.soldiers.length");
+    check(rows === total, `one row per soldier (${rows} of ${total})`);
+    await shot(page, snap, "scoreboard");
+    await page.keyboard.up("Tab");
+    await step(page, 0.1);
+    check(!(await shown(page, '[data-ui="scoreboard"]')), "releasing Tab hides it");
+  },
+
+  /** Mid-fight: hit markers, damage numbers and the kill feed as the player guns Viper down. */
+  async "ui-fight"(page, snap) {
+    await stage(page);
+    const { enemy } = await faceViper(page, true);
+    await step(page, 0.3);
+    await step(page, 0.12, { buttons: 1 });
+    const hits = await get<{ hits: number; numbers: number }>(page, "__echo.ext.ui.stats()");
+    check(hits.hits > 0 && hits.numbers > 0, `shots land: ${hits.hits} hits, ${hits.numbers} damage numbers`);
+    check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-on")`), "a hit marker flashes");
+    await shot(page, snap, "hits", ["hitmark", "ripple"]);
+    await clip(page, "crosshair", 560, 220, 420, 260);
+    for (let i = 0; i < 12 && (await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)); i++) await step(page, 1 / 15, { buttons: 1 });
+    check(!(await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)), "Viper goes down");
+    await step(page, 1 / 30);
+    const feed = await get<{ killer: string; victim: string; source: string; local: boolean }[]>(page, "__echo.ext.ui.feed()");
+    check(feed.some((e) => e.victim === "Viper" && e.killer === "Player" && e.local), `the kill feed reads Player → Viper (${JSON.stringify(feed)})`);
+    check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-kill")`), "the kill marker is the red one");
+    await shot(page, snap, "kill", ["hitmark", "ripple"]);
+    await clip(page, "killfeed", 880, 0, 400, 120);
+  },
+
+  /** Viper kills the player: the respawn prompt counts down, then Space brings the player back. */
+  async "ui-respawn"(page, snap) {
+    await stage(page, { fog: false });
+    const { me, enemy } = await ids(page);
+    await run(page, `(() => { const g = __echo.game; g.teleport(7.5, 17.5, ${enemy}); g.sim.soldier(${me}).hp = 8; g.settings.botsAi = true; g.applySettings(); })()`);
+    await run(page, `__echo.setAim(7.5, 17.5)`);
+    for (let i = 0; i < 20 && (await get<boolean>(page, `__echo.game.sim.soldier(${me}).alive`)); i++) await step(page, 0.1);
+    check(!(await get<boolean>(page, `__echo.game.sim.soldier(${me}).alive`)), "the player is killed");
+    await run(page, `(() => { const g = __echo.game; g.settings.botsAi = false; g.applySettings(); })()`);
+    await step(page, 0.7);
+    check(await shown(page, '[data-ui="respawn"]'), "the respawn prompt shows");
+    const by = await text(page, '[data-ui="respawn-by"]');
+    check(by.includes("Viper"), `it names the killer (${by})`);
+    const c1 = Number(await text(page, '[data-ui="respawn-count"]'));
+    await step(page, 0.5);
+    const c2 = Number(await text(page, '[data-ui="respawn-count"]'));
+    check(c2 < c1 && c2 > 0, `the countdown runs (${c1} → ${c2})`);
+    check(await get<boolean>(page, `document.querySelector('[data-ui="respawn-skip"]').classList.contains("is-ready")`), "Space is offered once it may be used");
+    await shot(page, snap, "prompt");
+    await page.keyboard.press("Space");
+    await step(page, 0.1);
+    check(await get<boolean>(page, `__echo.game.sim.soldier(${me}).alive`), "Space respawns at once");
+    check(!(await shown(page, '[data-ui="respawn"]')), "the prompt goes away");
+  },
+
+  /** F1 opens the sandbox panel; every control in it changes the game, checked through the page. */
+  async "ui-panel"(page, snap) {
+    await stage(page);
+    await press(page, "F1");
+    check((await layer(page)) === "panel", "F1 opens the sandbox panel");
+    check(!(await get<boolean>(page, "__echo.game.controls.enabled")), "the player's input is held while it is open");
+    check(!(await get<boolean>(page, "__echo.game.paused")), "the world keeps running");
+    const g = (expr: string) => get<unknown>(page, `(() => { const g = __echo.game; return ${expr}; })()`);
+
+    await control(page, "sandbox", "time-of-day-night");
+    check((await g("g.settings.timeOfDay")) === 0, "Night sets the hour to 0");
+    await step(page, 0.3);
+    await shot(page, snap, "night");
+    await control(page, "sandbox", "time-of-day-noon");
+    check((await g("g.settings.timeOfDay")) === 12, "Noon sets 12");
+    await slide(page, "sandbox", "hour", 16.5);
+    check((await g("g.settings.timeOfDay")) === 16.5, "the hour slider sets 16.5");
+    await control(page, "sandbox", "time-of-day-golden");
+    check((await g("g.settings.timeOfDay")) === 18, "Golden sets 18");
+
+    await control(page, "sandbox", "fog-of-war");
+    check((await g("g.settings.fogOfWar")) === false && (await g("g.visibility.enabled")) === false, "fog of war off: everything is visible");
+    await control(page, "sandbox", "fog-of-war");
+    check((await g("g.visibility.enabled")) === true, "fog of war back on");
+    await control(page, "sandbox", "sound-pings");
+    check((await g("g.settings.soundPings")) === false, "sound pings off");
+    await control(page, "sandbox", "sound-pings");
+
+    await control(page, "sandbox", "god-mode");
+    check((await g("g.sim.rules.godMode")) === true, "god mode reaches the sim rules");
+    await control(page, "sandbox", "infinite-ammo");
+    check((await g("g.sim.rules.infiniteAmmo")) === false, "infinite ammo off reaches the sim rules");
+    await control(page, "sandbox", "armour");
+    check((await g("g.sim.rules.armour")) === true, "armour on reaches the sim rules");
+    await control(page, "sandbox", "bots-think");
+    check((await g("g.sim.rules.botsAi")) === true, "bots think (AI on)");
+    await control(page, "sandbox", "bots-think");
+    check((await g("g.sim.rules.botsAi")) === false, "bots stand still (AI off)");
+    await control(page, "sandbox", "bots-fire");
+    check((await g("g.sim.rules.botsFire")) === false, "bots hold fire");
+    await control(page, "sandbox", "bots-fire");
+
+    const before = (await g("[g.sim.state.soldiers.filter((s) => s.team === 0 && s.isBot).length, g.sim.state.soldiers.filter((s) => s.team === 1 && s.isBot).length]")) as number[];
+    await control(page, "sandbox", "raiders-add");
+    await control(page, "sandbox", "task-force-add");
+    await control(page, "sandbox", "task-force-add");
+    const after = (await g("[g.sim.state.soldiers.filter((s) => s.team === 0 && s.isBot).length, g.sim.state.soldiers.filter((s) => s.team === 1 && s.isBot).length]")) as number[];
+    check(after[0] === before[0]! + 1 && after[1] === before[1]! + 2, `bots added per team (${before} → ${after})`);
+    await control(page, "sandbox", "task-force-remove");
+    const removed = (await g("g.sim.state.soldiers.filter((s) => s.team === 1 && s.isBot).length")) as number;
+    check(removed === after[1]! - 1, "a bot removed");
+    await shot(page, snap, "panel");
+
+    await control(page, "sandbox", "slow-motion-quarter");
+    check((await g("g.settings.slowMotion")) === 0.25 && (await g("g.loop.timeScale")) === 0.25, "¼× slows the loop to a quarter");
+    await control(page, "sandbox", "slow-motion-half");
+    check((await g("g.loop.timeScale")) === 0.5, "½× to a half");
+    await control(page, "sandbox", "slow-motion-full");
+    check((await g("g.loop.timeScale")) === 1, "1× is full speed again");
+
+    await page.click('[data-ui="sandbox"] [data-action="restart"]');
+    await step(page, 0.1);
+    check((await layer(page)) === "none", "Restart closes the panel");
+    check((await g("g.sim.soldier(g.localId).armour")) === 100, "after the restart the player spawns armoured");
+    await press(page, "Backquote");
+    check((await layer(page)) === "panel", "` opens it too");
+    await press(page, "Escape");
+    check((await layer(page)) === "none" && (await get<boolean>(page, "__echo.game.controls.enabled")), "Esc closes it and hands the controls back");
+  },
+
+  /** Each debug view on its own, then all together: hitboxes, bullet rays, occlusion rows, frame stats. */
+  async "ui-debug"(page, snap) {
+    await stage(page, { time: "night" });
+    await faceViper(page, true);
+    await run(page, `(() => { const g = __echo.game; g.settings.godMode = true; g.applySettings(); })()`);
+    const views: [string, string][] = [
+      ["showHitboxes", "hitboxes"],
+      ["showBulletRays", "rays"],
+      ["showOcclusion", "occlusion"],
+      ["showStats", "stats"],
+    ];
+    for (const [key, name] of views) {
+      await run(page, `(() => { const s = __echo.game.settings; s.showHitboxes = s.showBulletRays = s.showOcclusion = s.showStats = false; s.${key} = true; })()`);
+      await step(page, 0.15, { buttons: 1 });
+      const d = await get<{ bodies: number; rays: number; rows: number; lights: number }>(page, "__echo.ext.ui.debug()");
+      if (name === "hitboxes") check(d.bodies >= 2, `hitboxes drawn round ${d.bodies} bodies`);
+      if (name === "rays") check(d.rays > 0, `${d.rays} bullet rays drawn`);
+      if (name === "occlusion") check(d.rows >= 2 && d.lights >= 1, `occlusion rows: the eye and ${d.lights} shadowed lights`);
+      if (name === "stats") check(await shown(page, ".debug-card"), "the frame stats card shows");
+      await shot(page, snap, name);
+    }
+    await run(page, `(() => { const s = __echo.game.settings; s.showHitboxes = s.showBulletRays = s.showOcclusion = s.showStats = false; })()`);
+    await step(page, 1 / 30);
+    const off = await get<{ bodies: number; rays: number; rows: number }>(page, "__echo.ext.ui.debug()");
+    check(off.bodies + off.rays + off.rows === 0 && !(await shown(page, ".debug-card")), "all views off: nothing drawn");
+  },
+
+  /** Sound pings: a shot and a blast out of sight ring in the world and on the radar; seen ones and switched-off ones do not. */
+  async "ui-pings"(page, snap) {
+    await stage(page);
+    await run(page, `__echo.setAim(12, 17.5)`);
+    await step(page, 0.2);
+    // Somewhere the player hears but cannot see (behind the spawn's north wall).
+    const spot = await get<{ x: number; y: number } | null>(
+      page,
+      `(() => { const v = __echo.game.visibility; for (const [x, y] of [[8.5, 11.5], [6.5, 11.5], [12.5, 11.5], [24.5, 13.5], [14.5, 22.5]]) if (!v.canSee(x, y)) return { x, y }; return null; })()`,
+    );
+    check(spot !== null, "found a spot out of sight");
+    if (!spot) return;
+    const emit = (type: string, extra: string) => run(page, `__echo.game.sim.events.emit(${JSON.stringify(type)}, { x: ${spot.x}, y: ${spot.y}, ${extra} })`);
+    const before = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    await emit("shot", `soldierId: 999, weapon: "carbine", z: 1.2, angle: 0, burst: 0, mag: 29`);
+    await emit("explode", `grenadeId: 998, ownerId: 999, z: 0.1, radius: 4.5`);
+    await step(page, 0.15);
+    const after = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    check(after.pings === before.pings + 2 && after.rings > before.rings, `two pings, ${after.rings - before.rings} rings in the world`);
+    await shot(page, snap, "rings");
+    await clip(page, "radar", 0, 0, 240, 240);
+    const n = after.pings;
+    await run(page, `__echo.game.sim.events.emit("shot", { soldierId: 999, weapon: "carbine", x: 6.5, y: 17.5, z: 1.2, angle: 0, burst: 0, mag: 29 })`);
+    check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "a shot in plain sight makes no ping");
+    await run(page, `__echo.game.settings.soundPings = false`);
+    await emit("explode", `grenadeId: 997, ownerId: 999, z: 0.1, radius: 4.5`);
+    check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "switched off: no pings");
   },
 };

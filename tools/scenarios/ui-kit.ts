@@ -1,0 +1,103 @@
+/**
+ * Helpers for the ui track's shot scenarios (tools/scenarios/ui.ts): stepping
+ * the manual clock, pressing keys, reading the overlay, settling CSS
+ * animations before a frame, close-up clips and checks that fail the run.
+ */
+import type { Page } from "playwright-core";
+import { fail, run } from "./common";
+
+export const js = (v: unknown): string => JSON.stringify(v);
+
+/** Evaluate and return a value. */
+export const get = <T>(page: Page, expr: string): Promise<T> => run(page, expr) as Promise<T>;
+
+/** Advance the game (manual mode) by `seconds` at 30 fps. */
+export const step = (page: Page, seconds: number, command?: object): Promise<unknown> =>
+  run(page, `__echo.debugStep(${seconds}, 30${command ? `, ${js(command)}` : ""})`);
+
+/**
+ * Finish CSS entry animations and transitions before a snap. In ?manual the
+ * page draws no frames of its own between debugSteps, so an animation that
+ * starts then waits for a start time that never comes (live play is fine).
+ */
+export const settle = (page: Page, keep: readonly string[] = []): Promise<unknown> =>
+  run(
+    page,
+    `document.getAnimations().forEach((a) => { try { if (!${js(keep)}.includes(a.animationName) && a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} })`,
+  );
+
+/** Settle (keeping the named animations where they are: a hit marker's flash), then save a frame. */
+export async function shot(page: Page, snap: (name: string) => Promise<void>, name: string, keep: readonly string[] = []): Promise<void> {
+  await settle(page, keep);
+  await snap(name);
+}
+
+let clips = 0;
+/** A close-up (1:1 pixels) of part of the page, next to the harness's frames. */
+export async function clip(page: Page, name: string, x: number, y: number, w: number, h: number): Promise<void> {
+  const dir = process.argv[3] ?? "/tmp/echo-strike-shots";
+  const file = `${dir}/${process.argv[2] ?? "ui"}-zoom-${String(clips++).padStart(2, "0")}-${name}.png`;
+  await page.screenshot({ path: file, clip: { x: Math.max(0, x), y: Math.max(0, y), width: w, height: h } });
+  console.log(`saved ${file}`);
+}
+
+/** Press a key and let one frame see it. */
+export async function press(page: Page, key: string): Promise<void> {
+  await page.keyboard.press(key);
+  await step(page, 1 / 30);
+}
+
+/** A still world: bots idle (AI off), fog of war on, golden hour unless asked. */
+export async function stage(page: Page, opts: { time?: string; fog?: boolean } = {}): Promise<void> {
+  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { botsAi: false, fogOfWar: ${opts.fog ?? true} }); g.applySettings(); __echo.timeOfDay(${js(opts.time ?? "golden")}); })()`);
+}
+
+/** Ids of the local player and the first enemy. */
+export async function ids(page: Page): Promise<{ me: number; enemy: number }> {
+  return get(page, `(() => { const g = __echo.game; const me = g.localId; const e = g.sim.state.soldiers.find((s) => s.team !== g.sim.soldier(me).team); return { me, enemy: e ? e.id : -1 }; })()`);
+}
+
+export const layer = (page: Page): Promise<string> => get(page, "__echo.ext.ui.layer()");
+export const text = (page: Page, sel: string): Promise<string> => get(page, `document.querySelector(${js(sel)})?.textContent ?? ""`);
+export const shown = (page: Page, sel: string): Promise<boolean> => get(page, `(() => { const n = document.querySelector(${js(sel)}); return !!n && !n.hidden && n.offsetParent !== null; })()`);
+
+export function check(ok: boolean, what: string): void {
+  if (ok) console.log(`[ui] ok: ${what}`);
+  else fail(what);
+}
+
+/** Viper stands in plain sight east of the spawn; the player aims near (or, with `onTarget`, at) him. */
+export async function faceViper(page: Page, onTarget = false): Promise<{ me: number; enemy: number }> {
+  const who = await ids(page);
+  await run(page, `__echo.teleport(9.5, 16.5, ${who.enemy})`);
+  await run(page, onTarget ? `__echo.setAim(9.5, 16.5)` : `__echo.setAim(8.2, 17.2)`);
+  return who;
+}
+
+/** Click a sandbox or settings control by its data-control name, then let a frame see it. */
+export async function control(page: Page, root: string, name: string): Promise<void> {
+  await page.click(`[data-ui="${root}"] [data-control="${name}"]`);
+  await step(page, 1 / 30);
+}
+
+/** Set a range input by its data-control name (fires "input" as a drag would). */
+export async function slide(page: Page, root: string, name: string, value: number): Promise<void> {
+  await page.$eval(
+    `[data-ui="${root}"] input[data-control="${name}"]`,
+    (n, v) => {
+      const input = n as HTMLInputElement;
+      input.value = String(v);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    value,
+  );
+  await step(page, 1 / 30);
+}
+
+/** Two bots a side (the scoreboard wants a crowd). */
+export async function reopenWithBots(page: Page): Promise<void> {
+  const url = new URL(page.url());
+  url.searchParams.set("bots", "2v3");
+  await page.goto(url.toString());
+  await page.waitForFunction("window.__echo && window.__echo.ready", null, { timeout: 120_000, polling: 100 });
+}
