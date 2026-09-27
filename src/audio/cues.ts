@@ -79,6 +79,11 @@ export interface CueInfo {
   readonly dur: number;
   /** Reverb send. */
   readonly reverb: number;
+  /**
+   * Seconds within which a second cue of this name is merged into the first
+   * (twelve pellets on one body make one slap and one hit-marker tick).
+   */
+  readonly gap?: number;
 }
 
 const r = (half: number, max: number): Reach => ({ half, max });
@@ -90,11 +95,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   melee: { kind: "foley", reach: r(3, 20), dur: 0.35, reverb: 0.1 },
   impact: { kind: "impact", reach: r(4, 40), dur: 0.45, reverb: 0.25 },
   ricochet: { kind: "impact", reach: r(6, 50), dur: 0.6, reverb: 0.3 },
-  bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1 },
-  dummyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.15 },
-  hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.15, reverb: 0 },
-  hurt: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0.05 },
-  whizz: { kind: "whizz", reach: r(1, 1), dur: 0.3, reverb: 0.05 },
+  bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1, gap: 0.015 },
+  dummyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.15, gap: 0.015 },
+  hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.15, reverb: 0, gap: 0.04 },
+  hurt: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0.05, gap: 0.06 },
+  whizz: { kind: "whizz", reach: r(1, 1), dur: 0.3, reverb: 0.05, gap: 0.03 },
   reload: { kind: "foley", reach: r(2.5, 16), dur: 0.35, reverb: 0.1 },
   draw: { kind: "foley", reach: r(2.5, 16), dur: 0.5, reverb: 0.1 },
   dryfire: { kind: "foley", reach: r(2, 12), dur: 0.12, reverb: 0.05 },
@@ -109,7 +114,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   debris: { kind: "grenade", reach: r(5, 45), dur: 2.4, reverb: 0.2 },
   flashbang: { kind: "blast", reach: r(12, 140), dur: 1.8, reverb: 0.5 },
   tinnitus: { kind: "ui", reach: r(1, 1), dur: 0, reverb: 0 },
-  smoke: { kind: "grenade", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
+  // A big, long event of its own (blast voices), never crowded out by the canister's bounces.
+  smoke: { kind: "blast", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
   death: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },

@@ -18,7 +18,7 @@ import { EYE_HEIGHT } from "../sim/types";
 import { Ambience } from "./ambience";
 import { ambienceMix, emptyMix, lampHum } from "./ambience-mix";
 import { soundByName } from "./catalog";
-import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
+import { CUE_INFO, cuesOf, makeCue, type Cue, type CueName, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
@@ -72,6 +72,8 @@ export class AudioDirector implements CueWorld {
   private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
   private readonly lastShot = new Map<number, Voice>();
   private readonly counts: Record<string, number> = {};
+  /** When each cue last played (context time), for CUE_INFO gaps. */
+  private readonly lastAt: Partial<Record<CueName, number>> = {};
   private events = 0;
   private cueCount = 0;
   private culled = 0;
@@ -149,6 +151,12 @@ export class AudioDirector implements CueWorld {
       this.core.setMuffle(Math.min(1, cue.amount * MUFFLE_PER_BLIND), this.core.now, 0.01);
       this.count(cue);
       return null;
+    }
+    const gap = CUE_INFO[cue.name].gap;
+    if (gap !== undefined) {
+      const now = this.core.now;
+      if (now - (this.lastAt[cue.name] ?? -1) < gap) return null;
+      this.lastAt[cue.name] = now;
     }
     const p = this.placement;
     if (!cue.positional) placeDirect(p, cue.delay, cue.pan);

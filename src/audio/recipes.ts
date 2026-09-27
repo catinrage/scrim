@@ -66,6 +66,9 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */
 const ECHO_LEVEL = 0.9;
+/** Beyond this distance (m) a sound brings fewer echo taps, and beyond ECHO_FAR none (cost; it is dark and far anyway). */
+const ECHO_MID = 20;
+const ECHO_FAR = 45;
 
 /**
  * Play one cue placed at `p`, with the echoes of `room` for cues that echo.
@@ -78,6 +81,8 @@ export function playCue(core: AudioCore, cue: Cue, p: Placement, room: RoomEcho 
   const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? 0.2 : 0), priority: cue.local }, enclosure);
   if (!v) return null;
   RECIPES[cue.name](core, v.input, v.t, cue);
-  if (cue.echo && room && room.taps.length > 0) core.echoes(v, room.taps, p, ECHO_LEVEL);
+  if (cue.echo && room && room.taps.length > 0 && p.distance < ECHO_FAR) {
+    core.echoes(v, room.taps, p, ECHO_LEVEL, p.distance > ECHO_MID ? 3 : room.taps.length);
+  }
   return v;
 }

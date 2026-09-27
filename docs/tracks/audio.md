@@ -43,11 +43,15 @@ sfx + ambience + reverb ─► mix ─► muffle low-pass (flashbang) ─► mas
 - **Walls**: `clearLine` from the source (at least 0.5 m up) to the ear (1.6 m) through the height field: a blocked
   sound is × 0.42 and low-passed to ≤ 750 Hz, and sends half as much to the reverb. Crates do not muffle a shot.
 - **Echoes**: shots, HE and flashbangs. In the test yard's open middle a shot answers late and soft off the far walls;
-  in the arcade the roof and the pillars answer at once and the reverb send doubles.
+  in the arcade the roof and the pillars answer at once and the reverb send doubles. Beyond 20 m a sound brings only
+  its 3 earliest taps, beyond 45 m none (cost; distance has darkened it anyway).
 - **Flashbang**: the `blind` cue closes the master low-pass (20 kHz → 280 Hz at full blindness, exponential) and
   starts the ringing (3350 + 3395 Hz); every frame both follow `flashBlind` as the sim holds and fades it.
-- **Voice budget** (per kind): shot 12, blast 4, impact 8, body 6, foley 8, step 8, casing 6, grenade 6, whizz 3,
-  ui 4; 56 in all. A shot ducks the same soldier's previous shot tail to 35 %, so auto fire stays clean.
+- **Voice budget** (per kind): shot 12, blast 4 (HE, flashbang, smoke hiss), impact 8, body 6, foley 8, step 8,
+  casing 6, grenade 6, whizz 3, ui 4; 56 in all. A stolen voice fades in 20 ms and is then cut from the mix (its
+  scheduled sources stop costing the audio thread). A shot ducks the same soldier's previous shot tail to 35 %, so
+  auto fire stays clean. Cues with a `gap` merge repeats within it: twelve pellets on one body make one slap
+  (15 ms) and one hit-marker tick (40 ms); `hurt` 60 ms, `whizz` 30 ms.
 - **Before the first gesture** the context does not exist and events are ignored (no nodes, no cost).
 - **No allocation per frame**: `update()` reads the state and moves audio params only when a value changes
   (volumes, muffle, ringing, ambience levels); the local soldier is found with a plain loop. Cues and Web Audio
@@ -96,7 +100,8 @@ admitted / stolen / dropped, muffle, ringing, ambience, rooms probed, sources st
   (wood is played directly: the test yard has no planks; the scenario runs on planks once a map has them), walks
   (must stay silent), throws HE, flash and smoke, then lets a 2 v 2 firefight run round the player. Fails if any of
   27 expected sounds never played, walking made a sound, the voice budget was exceeded, or the ambience never
-  started. It shrinks the viewport to 320 × 180 (see below) and runs in ~17 s after the shader build.
+  started. It shrinks the viewport to 320 × 180 (see below) and runs in 8–17 s after the shader build. Each phase logs
+  the audio clock, sources started, the voice budget and how long the next frame takes.
 
 ## Tests
 
@@ -134,10 +139,10 @@ queries (`floorSurface`, `isCovered`, `heightAt`) and the map's lantern / floodl
 
 ## Tuning knobs
 
-`CUE_INFO` (reach, duration, reverb per cue), `RICOCHET_CHANCE`, casing / cycle / fall / drop delays (`cues.ts`);
+`CUE_INFO` (reach, duration, reverb, gap per cue), `RICOCHET_CHANCE`, casing / cycle / fall / drop delays (`cues.ts`);
 `SHOTS` per gun (`synth-guns.ts`); `VOICE_LIMITS`, `MAX_VOICES`, `MIN_STEAL_AGE`; `WALL_CUTOFF` / `WALL_GAIN`, air
 absorption and pan width (`spatial.ts`); `ECHO_RAYS`, `MAX_TAPS`, `ECHO_RADIUS`, reflection strength (`echoes.ts`);
-`TAIL_DUCK`, `MUFFLE_PER_BLIND` (`director.ts`); muffle range and limiter (`engine.ts`); ambience levels and bird gaps
+`ECHO_MID` / `ECHO_FAR` (`recipes.ts`); `TAIL_DUCK`, `MUFFLE_PER_BLIND` (`director.ts`); muffle range and limiter (`engine.ts`); ambience levels and bird gaps
 (`ambience.ts`); daylight hours, shelter and lamp reach (`ambience-mix.ts`).
 
 ## Open issues

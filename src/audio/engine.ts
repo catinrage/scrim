@@ -147,10 +147,7 @@ export class AudioCore {
     const out = ctx.createGain();
     if (!this.budget.admit(kind, ctx.currentTime, t + opts.dur, out, opts.priority)) return null;
     const stolen = this.budget.stolen;
-    if (stolen) {
-      stolen.gain.cancelScheduledValues(ctx.currentTime);
-      stolen.gain.setTargetAtTime(0, ctx.currentTime, STEAL_FADE / 3);
-    }
+    if (stolen) this.fadeOut(stolen);
     const input = ctx.createGain();
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
@@ -169,11 +166,24 @@ export class AudioCore {
     return { input, out, t };
   }
 
-  /** Wall echoes: delayed, darkened copies of the voice, panned toward each wall. */
-  echoes(v: Voice, taps: readonly EchoTap[], p: Placement, level = 1): void {
+  /**
+   * Fade a voice out; live, also cut it from the mix once silent, so the audio
+   * thread stops pulling its still-scheduled sources (a stolen HE tail keeps
+   * running for seconds otherwise).
+   */
+  private fadeOut(out: GainNode): void {
+    const ctx = this.ctx!;
+    out.gain.cancelScheduledValues(ctx.currentTime);
+    out.gain.setTargetAtTime(0, ctx.currentTime, STEAL_FADE / 3);
+    if (!this.offline) setTimeout(() => out.disconnect(), STEAL_FADE * 4000);
+  }
+
+  /** Wall echoes: delayed, darkened copies of the voice, panned toward each wall (at most `max` taps). */
+  echoes(v: Voice, taps: readonly EchoTap[], p: Placement, level = 1, max = taps.length): void {
     const ctx = this.ctx;
     if (!ctx || level <= 0) return;
-    for (const tap of taps) {
+    for (let i = 0; i < taps.length && i < max; i++) {
+      const tap = taps[i]!;
       const delay = ctx.createDelay(0.5);
       delay.delayTime.value = Math.min(0.5, tap.delay);
       const lp = ctx.createBiquadFilter();
@@ -191,11 +201,7 @@ export class AudioCore {
   stopAll(): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const t = ctx.currentTime;
-    this.budget.drain((g) => {
-      g.gain.cancelScheduledValues(t);
-      g.gain.setTargetAtTime(0, t, STEAL_FADE / 3);
-    });
+    this.budget.drain((g) => this.fadeOut(g));
   }
 
   /** Oscillator with an exponential pitch glide and a percussive envelope. */
