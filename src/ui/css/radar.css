@@ -80,13 +80,25 @@
   position: absolute;
   left: var(--gutter);
   bottom: 12.8rem;
-  margin: 0;
-  padding: 0.7rem 0.9rem;
+  padding: 0.7rem 0.9rem 0.8rem;
   border: 1px solid var(--line);
   border-left: 2px solid var(--amber);
   background: rgba(14, 9, 4, 0.72);
+}
+
+.debug-card-text {
+  margin: 0;
   font: 500 0.7rem/1.55 ui-monospace, "SFMono-Regular", Menlo, monospace;
   letter-spacing: 0.02em;
   color: var(--text-soft);
   white-space: pre;
+}
+
+/* Frame times, newest on the right; the faint line is 60 fps. */
+.debug-trace {
+  display: block;
+  width: 100%;
+  height: 2.4rem;
+  margin-top: 0.55rem;
+  background: rgba(8, 5, 2, 0.5);
 }

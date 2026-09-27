@@ -95,6 +95,19 @@ export async function slide(page: Page, root: string, name: string, value: numbe
 }
 
 /**
+ * The DOM mutations in #ui while the game runs `seconds` (manual clock), as "attribute@class" / "childList@class"
+ * strings: the HUD updates every frame but should touch the DOM only when something changed.
+ */
+export async function domWrites(page: Page, seconds: number): Promise<string[]> {
+  await run(
+    page,
+    `(() => { const log = (window.__uiWrites = []); const note = (rs) => { for (const r of rs) { const t = r.target.nodeType === 1 ? r.target : r.target.parentElement; log.push(r.type + (r.attributeName ? ":" + r.attributeName : "") + "@" + (t?.getAttribute("class") || t?.nodeName)); } }; const o = new MutationObserver(note); o.observe(document.getElementById("ui"), { subtree: true, attributes: true, childList: true, characterData: true }); window.__uiObserver = { o, note }; })()`,
+  );
+  await step(page, seconds);
+  return get<string[]>(page, `(() => { const { o, note } = window.__uiObserver; note(o.takeRecords()); o.disconnect(); return window.__uiWrites; })()`);
+}
+
+/**
  * Every listed element (the visible ones) lies inside the window and no two overlap. Names the offenders.
  */
 export async function checkLayout(page: Page, what: string, selectors: readonly string[]): Promise<void> {

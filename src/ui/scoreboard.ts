@@ -5,7 +5,7 @@
  */
 import type { Soldier } from "../sim/state";
 import { TEAMS, type Team } from "../sim/types";
-import { el, fromHtml, part, Writer } from "./dom";
+import { el, fromHtml, part, show, Writer } from "./dom";
 import { TEAM_CSS, TEAM_NAME } from "./format";
 
 export interface ScoreRow {
@@ -84,7 +84,7 @@ export class Scoreboard {
   }
 
   show(on: boolean): void {
-    this.root.hidden = !on;
+    show(this.root, on);
   }
 
   render(soldiers: readonly Soldier[], localId: number): void {

@@ -12,7 +12,7 @@ import type { FrameStats } from "../client/system";
 import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
-import { el } from "./dom";
+import { el, show } from "./dom";
 import { TEAM_CSS } from "./format";
 import type { Ray } from "./ui-events";
 
@@ -34,7 +34,6 @@ export interface DebugFrame {
   smokes: readonly SmokeDisc[];
   lights: readonly LightInput[];
   stats: Readonly<FrameStats>;
-  realDt: number;
   /** World → CSS px (always returns a point; off-screen is fine). */
   project(x: number, y: number, z: number): { x: number; y: number };
   width: number;
@@ -44,11 +43,17 @@ export interface DebugFrame {
 const EYE_RAYS = 256;
 const LIGHT_RAYS = 96;
 const TRACE = 120;
+/** The trace canvas, in its own pixels (CSS stretches it to the card's width). */
+const TRACE_W = 240;
+const TRACE_H = 40;
 const RAY_COLOR: Readonly<Record<Ray["end"], string>> = { wall: "255, 190, 90", body: "255, 70, 80", floor: "230, 210, 170", range: "170, 170, 170" };
 
 export class DebugOverlay {
   readonly canvas: HTMLCanvasElement;
   private readonly card: HTMLElement;
+  private readonly cardText: HTMLElement;
+  private readonly trace: HTMLCanvasElement;
+  private readonly tg: CanvasRenderingContext2D | null;
   private readonly g: CanvasRenderingContext2D | null;
   private readonly times = new Float32Array(TRACE);
   private head = 0;
@@ -62,26 +67,35 @@ export class DebugOverlay {
   constructor(mount: HTMLElement) {
     this.canvas = el("canvas", "debug-canvas");
     this.canvas.setAttribute("aria-hidden", "true");
-    this.card = el("pre", "debug-card");
+    this.card = el("div", "debug-card");
     this.card.hidden = true;
+    this.cardText = el("pre", "debug-card-text");
+    this.trace = el("canvas", "debug-trace");
+    this.trace.width = TRACE_W;
+    this.trace.height = TRACE_H;
+    this.card.append(this.cardText, this.trace);
     mount.append(this.canvas, this.card);
+    this.tg = this.trace.getContext("2d");
     this.g = this.canvas.getContext("2d");
   }
 
+  /** Every view is off: clear what was drawn, touch nothing else. */
+  idle(): void {
+    show(this.card, false);
+    if (!this.drawn) return;
+    this.drawn = false;
+    this.g?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.last.bodies = this.last.rays = this.last.rows = this.last.lights = 0;
+  }
+
   render(f: DebugFrame): void {
-    this.times[this.head] = f.realDt;
-    this.head = (this.head + 1) % TRACE;
-    const any = f.flags.hitboxes || f.flags.rays || f.flags.occlusion;
-    this.card.hidden = !f.flags.stats;
-    if (f.flags.stats) this.renderCard(f);
+    show(this.card, f.flags.stats);
+    if (f.flags.stats) {
+      this.renderCard(f);
+      this.drawTrace();
+    }
     const g = this.g;
     if (!g) return;
-    if (!any && !f.flags.stats) {
-      if (this.drawn) g.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this.drawn = false;
-      this.last.bodies = this.last.rays = this.last.rows = this.last.lights = 0;
-      return;
-    }
     this.fit(f.width, f.height);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, f.width, f.height);
@@ -89,7 +103,12 @@ export class DebugOverlay {
     this.last.rows = f.flags.occlusion ? this.drawRows(g, f) : 0;
     this.last.rays = f.flags.rays ? this.drawRays(g, f) : 0;
     this.last.bodies = f.flags.hitboxes ? this.drawBodies(g, f) : 0;
-    if (f.flags.stats) this.drawTrace(g, f);
+  }
+
+  /** Once per game update: the frame-time trace (so the harness's stepped frames show in it too). */
+  record(realDt: number): void {
+    this.times[this.head] = realDt;
+    this.head = (this.head + 1) % TRACE;
   }
 
   private fit(w: number, h: number): void {
@@ -221,25 +240,27 @@ export class DebugOverlay {
     return rows;
   }
 
-  private drawTrace(g: CanvasRenderingContext2D, f: DebugFrame): void {
-    const w = 180;
-    const h = 36;
-    const x0 = 16;
-    const y0 = f.height - 200;
-    g.fillStyle = "rgba(14, 9, 4, 0.55)";
-    g.fillRect(x0, y0, w, h);
-    g.strokeStyle = "rgba(255, 179, 92, 0.25)";
-    const y16 = y0 + h - (h * (1 / 60)) / (1 / 20);
+  /** The last TRACE frame times on the card's own canvas: 0 at the bottom, 1/20 s at the top, a line at 60 fps. */
+  private drawTrace(): void {
+    const g = this.tg;
+    if (!g) return;
+    const w = TRACE_W;
+    const h = TRACE_H;
+    const full = 1 / 20;
+    g.clearRect(0, 0, w, h);
+    g.lineWidth = 1;
+    g.strokeStyle = "rgba(255, 179, 92, 0.3)";
+    const y60 = Math.round(h - (h * (1 / 60)) / full) + 0.5;
     g.beginPath();
-    g.moveTo(x0, y16);
-    g.lineTo(x0 + w, y16);
+    g.moveTo(0, y60);
+    g.lineTo(w, y60);
     g.stroke();
     g.strokeStyle = "rgba(255, 196, 120, 0.95)";
     g.beginPath();
     for (let i = 0; i < TRACE; i++) {
       const dt = this.times[(this.head + i) % TRACE]!;
-      const x = x0 + (i / (TRACE - 1)) * w;
-      const y = y0 + h - Math.min(1, dt / (1 / 20)) * h;
+      const x = (i / (TRACE - 1)) * w;
+      const y = h - 1 - Math.min(1, dt / full) * (h - 2);
       if (i === 0) g.moveTo(x, y);
       else g.lineTo(x, y);
     }
@@ -249,17 +270,23 @@ export class DebugOverlay {
   private renderCard(f: DebugFrame): void {
     const s = f.stats;
     let worst = 0;
-    for (const t of this.times) worst = Math.max(worst, t);
-    const fps = s.frameTime > 0 ? 1 / s.frameTime : 0;
+    let sum = 0;
+    for (const t of this.times) {
+      worst = Math.max(worst, t);
+      sum += t;
+    }
+    // The loop's own average when it runs; stepped by the harness, the trace's.
+    const frame = s.frameTime > 0 ? s.frameTime : sum / TRACE;
+    const fps = frame > 0 ? 1 / frame : 0;
     const shadowed = f.lights.filter((l) => l.shadows).length;
     const text = [
-      `frame   ${(s.frameTime * 1000).toFixed(1)} ms  ${fps.toFixed(0)} fps`,
+      `frame   ${(frame * 1000).toFixed(1)} ms  ${fps.toFixed(0)} fps`,
       `worst   ${(worst * 1000).toFixed(1)} ms`,
       `scale   ${s.renderScale.toFixed(2)}   ticks ${s.ticks}`,
       `lights  ${s.lights} drawn · ${f.lights.length} asked · ${shadowed} shadowed`,
       `ents    ${s.entities}   parts ${s.particles}`,
     ].join("\n");
-    if (this.card.textContent !== text) this.card.textContent = text;
+    if (this.cardText.textContent !== text) this.cardText.textContent = text;
   }
 }
 

@@ -6,7 +6,7 @@
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
 import { run, type Scenarios } from "./common";
-import { check, checkLayout, clip, control, faceViper, fillScene, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { check, checkLayout, clip, control, domWrites, faceViper, fillScene, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = {
   /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, radar, an enemy's name tag. */
@@ -20,7 +20,32 @@ export const UI_SCENARIOS: Scenarios = {
     check(await shown(page, ".nametag"), "the enemy in sight has a name tag");
     check(await shown(page, ".radar"), "the radar is up");
     check(!(await shown(page, ".crosshair.is-hidden")), "the crosshair shows");
+    await step(page, 1);
+    const writes = await domWrites(page, 0.5);
+    check(writes.length === 0, `a still world writes nothing to the DOM (${writes.length ? writes.slice(0, 6).join(", ") : "no mutations in 15 frames"})`);
     await shot(page, snap, "spawn");
+
+    // The crosshair sits on the cursor and its gap follows the spread cone: still, running, then firing.
+    await run(page, "__echo.setAim(null)");
+    await page.mouse.move(900, 300);
+    await step(page, 0.3);
+    await step(page, 1.2);
+    const at = await get<{ x: number; y: number }>(page, `(() => { const b = document.querySelector(".ch-dot").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+    check(Math.abs(at.x - 900) < 0.6 && Math.abs(at.y - 300) < 0.6, `the crosshair is centred on the cursor (${at.x}, ${at.y})`);
+    const still = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    const aimed = await get<{ x: number; y: number }>(page, `(() => { const g = __echo.game; const p = g.camera.worldToScreen(g.aim.x, g.aim.y, g.aspect(), 1.2); return { x: p.x * innerWidth, y: p.y * innerHeight }; })()`);
+    check(Math.hypot(aimed.x - 900, aimed.y - 300) < 2, `the aim point is under the cursor (${aimed.x.toFixed(1)}, ${aimed.y.toFixed(1)})`);
+    await step(page, 0.5, { moveX: -1 });
+    const running = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    check(running > still + 2, `running opens the crosshair (${still.toFixed(1)} → ${running.toFixed(1)} px)`);
+    await step(page, 1.2);
+    await step(page, 0.4, { buttons: 1 });
+    const firing = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    check(firing > still + 2, `a burst opens it (${still.toFixed(1)} → ${firing.toFixed(1)} px)`);
+    await step(page, 1.5);
+    const settled = await get<{ gap: number; target: number }>(page, "({ gap: __echo.ext.ui.crosshairGap(), target: __echo.ext.ui.crosshairTarget() })");
+    check(Math.abs(settled.gap - still) < 1 && Math.abs(settled.gap - settled.target) < 0.5, `and it closes again as the spread recovers (${settled.gap.toFixed(1)} px)`);
+    await faceViper(page);
 
     // Ammo hints: counted ammo, a nearly empty magazine, then a reload.
     await run(page, `(() => { const g = __echo.game; g.settings.infiniteAmmo = false; g.applySettings(); g.sim.soldier(g.localId).slots[0].mag = 3; })()`);
@@ -286,6 +311,15 @@ export const UI_SCENARIOS: Scenarios = {
     await stage(page);
     await run(page, `__echo.setAim(12, 17.5)`);
     await step(page, 0.2);
+    // The radar's lit area is the fog of war's line of sight: just inside each ray's reach is seen, just past it is not.
+    const agree = await get<{ n: number; bad: number; same: boolean }>(
+      page,
+      `(() => { const r = __echo.ext.ui.radarSight(); const v = __echo.game.visibility; let n = 0, bad = 0; const N = r.reach.length;
+        for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, d = r.reach[i], c = Math.cos(a), s = Math.sin(a); if (d > 30 || d < 0.6) continue; n++;
+          if (!v.canSee(r.x + c * (d - 0.3), r.y + s * (d - 0.3)) || v.canSee(r.x + c * (d + 0.3), r.y + s * (d + 0.3))) bad++; }
+        return { n, bad, same: Math.hypot(r.x - v.eyeX, r.y - v.eyeY) < 1e-6 }; })()`,
+    );
+    check(agree.same && agree.n > 60 && agree.bad <= agree.n * 0.05, `the radar's sight edge is the fog of war's (${agree.n - agree.bad} of ${agree.n} rays agree)`);
     // Somewhere the player hears but cannot see (behind the spawn's north wall).
     const spot = await get<{ x: number; y: number } | null>(
       page,
@@ -313,5 +347,9 @@ export const UI_SCENARIOS: Scenarios = {
     await run(page, `__echo.game.settings.soundPings = false`);
     await emit("explode", `grenadeId: 997, ownerId: 999, z: 0.1, radius: 4.5`);
     check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "switched off: no pings");
+    // Fog of war off: the world hides nothing, so the radar lights its whole disc.
+    await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = false; g.applySettings(); })()`);
+    await step(page, 0.1);
+    await clip(page, "radar-no-fog", 0, 0, 240, 240);
   },
 };
