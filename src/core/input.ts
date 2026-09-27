@@ -33,7 +33,9 @@ export type Action =
   | "menuUp"
   | "menuDown"
   | "menuAccept"
-  | "menuBack";
+  | "menuBack"
+  | "menuLeft"
+  | "menuRight";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -87,6 +89,8 @@ export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [13, "menuDown"],
   [0, "menuAccept"], // A presses the focused control
   [1, "menuBack"], // B backs out
+  [14, "menuLeft"], // d-pad left / right move a slider or a choice
+  [15, "menuRight"],
 ];
 
 const STICK_DEADZONE = 0.2;

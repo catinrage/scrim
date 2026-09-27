@@ -51,7 +51,7 @@ describe("bindings (PLAN §4 Controls)", () => {
     }
   });
 
-  test("a gamepad plays (triggers fire and throw) and works the menus (start, d-pad, A, B)", () => {
+  test("a gamepad plays (triggers fire and throw) and works the menus (start, d-pad, A, B; left / right move sliders)", () => {
     expect(padFor("fire")).toEqual([7]);
     expect(padFor("alt")).toEqual([6]);
     expect(padFor("pause")).toEqual([9]);
@@ -60,11 +60,13 @@ describe("bindings (PLAN §4 Controls)", () => {
     expect(padFor("menuDown")).toEqual([13]);
     expect(padFor("menuAccept")).toEqual([0]);
     expect(padFor("menuBack")).toEqual([1]);
+    expect(padFor("menuLeft")).toEqual([14]);
+    expect(padFor("menuRight")).toEqual([15]);
   });
 
   test("the menu keys never move the player (they are not command buttons)", () => {
     const commandActions = new Set<Action>([...BUTTON_ACTIONS.map(([a]) => a), ...SLOT_ACTIONS.map(([a]) => a)]);
-    for (const a of ["pause", "panel", "scoreboard", "menuUp", "menuDown", "menuAccept", "menuBack"] as Action[]) expect(commandActions.has(a)).toBe(false);
+    for (const a of ["pause", "panel", "scoreboard", "menuUp", "menuDown", "menuAccept", "menuBack", "menuLeft", "menuRight"] as Action[]) expect(commandActions.has(a)).toBe(false);
   });
 
   test("the pause menu's controls card lists the keys the plan names", () => {
