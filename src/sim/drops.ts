@@ -1,8 +1,8 @@
 /**
  * Weapons on the floor (PLAN §4): the gun a soldier dies with flies loose
  * along the killing blow and settles as a pickup; G drops the gun in hand;
- * E picks up the nearest floor or rack weapon within reach, swapping out
- * whatever was in that slot. Racks hand out a fresh weapon and refill after
+ * E picks up the nearest floor or rack weapon within reach (and not behind a
+ * wall, however close), swapping out whatever was in that slot. Racks hand out a fresh weapon and refill after
  * RACK_RESPAWN seconds. Loose weapons tumble in 2.5D (gravity, a bounce,
  * sliding friction, walls), disappear after DROP_LIFETIME, and at most
  * MAX_DROPS lie around at once (the oldest goes first).
@@ -15,6 +15,7 @@ import { cancelReload } from "./reload";
 import { activeWeapon } from "./soldiers";
 import { fullItem, type DroppedWeapon, type RackState, type SimState, type Soldier, type WeaponItem } from "./state";
 import type { GameMap } from "./game-map";
+import { tilesClear } from "./los";
 import { equip } from "./switching";
 import { TICK_DT, type GunId } from "./types";
 import { WEAPONS } from "./weapons-data";
@@ -136,14 +137,18 @@ export function dropHeld(ctx: SimContext, s: Soldier): void {
   equip(ctx, s, bestSlot(s), item.id);
 }
 
-/** The nearest weapon within reach (a rack's, or a loose one that has landed). */
-function reachable(st: SimState, s: Soldier): DroppedWeapon | null {
+/**
+ * The nearest weapon within reach (a rack's, or a loose one that has landed),
+ * with nothing solid in between: not through the corner where two blocks
+ * touch (the hitscan corner rule), into a room sealed off from this one.
+ */
+function reachable(ctx: SimContext, s: Soldier): DroppedWeapon | null {
   let best: DroppedWeapon | null = null;
   let bestD = PICKUP_RADIUS;
-  for (const d of st.drops) {
+  for (const d of ctx.state.drops) {
     if (!d.fromRack && d.z > PICKUP_MAX_Z) continue;
     const dist = Math.hypot(d.x - s.x, d.y - s.y);
-    if (dist <= bestD) {
+    if (dist <= bestD && tilesClear(ctx.map, s.x, s.y, d.x, d.y)) {
       best = d;
       bestD = dist;
     }
@@ -154,7 +159,7 @@ function reachable(st: SimState, s: Soldier): DroppedWeapon | null {
 /** E: pick up the nearest weapon in reach into its slot, dropping what was there, and raise it. */
 export function tryPickup(ctx: SimContext, s: Soldier): void {
   const st = ctx.state;
-  const d = reachable(st, s);
+  const d = reachable(ctx, s);
   if (!d) return;
   const slot = WEAPONS[d.item.id].slot;
   if (slot !== 0 && slot !== 1) return;
