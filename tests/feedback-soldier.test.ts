@@ -132,3 +132,64 @@ describe("the soldier system", () => {
     expect(body(after).x - body(before).x).toBeGreaterThan(0.5);
   });
 });
+
+describe("a flashed soldier's pose", () => {
+  /** Stand at (5, 5) aiming east with a carbine, blind `blind` from a flash toward `toFlash`, for `seconds`. */
+  function stand(rig: SoldierRig, t0: number, seconds: number, blind: number, toFlash: number | null = 0): { pose: RigPose; t: number } {
+    let t = t0;
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      t += DT;
+      rig.update({ x: 5, y: 5, aim: 0, aimX: 11, aimY: 5, inHand: "carbine", grenadeHold: 0, time: t, dt: DT, blind, toFlash });
+    }
+    return { pose: rig.pose, t };
+  }
+  const headGap = (p: RigPose) => dist3(p.handL, p.head);
+
+  test("unflashed, the pose is the rig's own", () => {
+    const a = new SoldierRig(5, 5, 5, 0);
+    const b = new SoldierRig(5, 5, 5, 0);
+    for (let i = 1; i <= 30; i++) {
+      a.update({ x: 5, y: 5, aim: 0, aimX: 11, aimY: 5, inHand: "carbine", grenadeHold: 0, time: i * DT, dt: DT });
+      b.update({ x: 5, y: 5, aim: 0, aimX: 11, aimY: 5, inHand: "carbine", grenadeHold: 0, time: i * DT, dt: DT, blind: 0, toFlash: 0 });
+    }
+    expect(b.pose).toEqual(a.pose);
+  });
+
+  test("blinded by a flash ahead: forearm over the eyes, head turned away, gun sagging; it recovers", () => {
+    const rig = new SoldierRig(6, 5, 5, 0);
+    const ready = stand(rig, 0, 0.5, 0);
+    const calm = ready.pose;
+    expect(headGap(calm)).toBeGreaterThan(0.4);
+    // A fifth of a second after the pop the arm is up.
+    const flashed = stand(rig, ready.t, 0.2, 0.95, 0);
+    const p = flashed.pose;
+    expect(headGap(p)).toBeLessThan(0.2);
+    expect(p.handL.z).toBeGreaterThan(p.shoulderL.z);
+    expect(Math.abs(p.headYaw - calm.headYaw)).toBeGreaterThan(0.6);
+    expect(p.weapon.pitch).toBeLessThan(calm.weapon.pitch - 0.3);
+    for (const [a, b] of [["shoulderL", "elbowL"], ["elbowL", "handL"], ["shoulderR", "elbowR"], ["elbowR", "handR"]] as const) {
+      expect(dist3(p[a], p[b])).toBeCloseTo(0.3, 3);
+    }
+    // The gun stays in the firing hand.
+    expect(dist3(p.handR, p.weapon.origin)).toBeCloseTo(dist3(calm.handR, calm.weapon.origin), 3);
+    // Whiteout over: the hand comes back down to the gun.
+    const after = stand(rig, flashed.t, 2.5, 0).pose;
+    expect(headGap(after)).toBeCloseTo(headGap(calm), 1);
+    expect(after.headYaw).toBeCloseTo(calm.headYaw, 2);
+  });
+
+  test("the pose scales with how blind: a side-on flash raises the arm part way", () => {
+    const gap = (blind: number) => headGap(stand(new SoldierRig(7, 5, 5, 0), 0, 1, blind, Math.PI / 2).pose);
+    const none = gap(0);
+    const some = gap(0.24);
+    const full = gap(0.9);
+    expect(some).toBeLessThan(none - 0.05);
+    expect(some).toBeGreaterThan(full + 0.05);
+  });
+
+  test("the head turns away from the flash, whichever side it is on", () => {
+    const yaw = (toFlash: number) => stand(new SoldierRig(8, 5, 5, 0), 0, 0.6, 0.9, toFlash).pose.headYaw;
+    expect(yaw(0.4)).toBeLessThan(-0.3);
+    expect(yaw(-0.4)).toBeGreaterThan(0.3);
+  });
+});

@@ -25,6 +25,7 @@ import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { smokeDisc } from "../sight-carve";
 import { carveAside } from "./effects-carve";
+import { flashGlint } from "./effects-flashed";
 import { pushParticles } from "./effects-push";
 import { drawGrenade } from "./effects-grenades";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
@@ -248,9 +249,13 @@ export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   }
 }
 
-/** The local player was flashed: freeze this frame as the afterimage the whiteout fades through. */
+/**
+ * Someone was flashed. The local player: freeze this frame as the afterimage
+ * the whiteout fades through. Anyone else: a glint at their eyes (effects-flashed).
+ */
 export function onBlind(fx: FxEnv, e: SimEventMap["blind"]): void {
   if (e.soldierId === fx.ctx.localId && e.amount > 0.1) fx.captureAfterimage = true;
+  flashGlint(fx, e);
 }
 
 /** A smoke grenade started its cloud: remember which way the canister lay. */

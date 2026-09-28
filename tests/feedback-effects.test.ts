@@ -4,7 +4,7 @@
  * smoke thrown out of a new hole.
  */
 import { describe, expect, test } from "bun:test";
-import { LIT_KIND, Particles } from "../src/client/particles";
+import { GLOW_KIND, LIT_KIND, Particles } from "../src/client/particles";
 import type { MapDef } from "../src/sim/map-types";
 import { carveAside } from "../src/client/systems/effects-carve";
 import type { CarveView } from "../src/render/frame";
@@ -110,5 +110,24 @@ describe("an HE blast shoves the particles round it", () => {
     h.emit("explode", { grenadeId: 1, ownerId: me.id, x: 5.5, y: 3.5, z: 0, radius: 4.5 });
     expect(h.ctx.lit.peek(0)!.vx).toBe(0);
     expect(h.ctx.lit.peek(1)!.vx).toBeLessThan(-3);
+  });
+});
+
+describe("a flash that worked", () => {
+  test("a flashed enemy gets a glint at its eyes; the local player, a faint flash and the unseen get none", () => {
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    const them = h.ctx.sim.state.soldiers.find((s) => s.id !== me.id)!;
+    const glow = () => h.ctx.glow.count;
+    h.emit("blind", { soldierId: me.id, amount: 0.9, fromX: me.x + 2, fromY: me.y });
+    expect(glow()).toBe(0);
+    h.emit("blind", { soldierId: them.id, amount: 0.1, fromX: them.x + 2, fromY: them.y });
+    expect(glow()).toBe(0);
+    h.emit("blind", { soldierId: them.id, amount: 0.9, fromX: them.x + 2, fromY: them.y });
+    const n = glow();
+    expect(n).toBeGreaterThan(3);
+    const k = kinds(h.ctx.glow);
+    expect(k.get(GLOW_KIND.Glow)).toBe(1);
+    expect(k.get(GLOW_KIND.Ring)).toBe(1);
   });
 });

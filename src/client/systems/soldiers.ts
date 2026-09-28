@@ -78,6 +78,12 @@ export function soldierSystem(): ClientSystem {
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const look: SoldierLook = { team: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false };
   const unsub: (() => void)[] = [];
+  /** Where the flash that last blinded each soldier went off (its head turns away from it). */
+  const flashes = new Map<number, { x: number; y: number }>();
+  const towardFlash = (s: Soldier): number | null => {
+    const f = flashes.get(s.id);
+    return f && (f.x !== s.x || f.y !== s.y) ? Math.atan2(f.y - s.y, f.x - s.x) : null;
+  };
   /** HE blasts since the last frame (they shove the fallen). */
   const blasts: { x: number; y: number; z: number }[] = [];
   const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
@@ -130,10 +136,12 @@ export function soldierSystem(): ClientSystem {
       else bodies.get(e.victimId)?.rig.onDeath(t(), e.angle);
     });
     on("dummyReset", (e) => dummyOf(e.dummyId).rig.onReset(t()));
+    on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
     // Blasts shove the fallen once the tick's deaths are in (a body the blast killed flies too).
     on("explode", (e) => blasts.push({ x: e.x, y: e.y, z: e.z }));
     on("leave", (e) => {
       bodies.delete(e.soldierId);
+      flashes.delete(e.soldierId);
       publishPose(e.soldierId, null);
     });
     on("reset", () => {
@@ -141,6 +149,7 @@ export function soldierSystem(): ClientSystem {
       dummies.clear();
       corpses.length = 0;
       blasts.length = 0;
+      flashes.clear();
       clearPoses();
     });
     registerDebug("soldier", {
@@ -208,6 +217,8 @@ export function soldierSystem(): ClientSystem {
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
+        blind: s.alive ? s.flashBlind : 0,
+        toFlash: towardFlash(s),
       });
       publishPose(s.id, pose);
       b.shown = pose;
