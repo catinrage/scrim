@@ -1,7 +1,7 @@
 /**
  * Gunfire (effects track, PLAN §3 "Shot", "Casing", "Near miss", "Reload"):
  * the star-shaped muzzle flash, its shadow-casting warm light (~60 ms), a
- * smoke wisp, the camera kick; a tracer on every bullet (80 m/s, the bright
+ * smoke wisp, the camera kick; a tracer on every bullet (300 m/s, the bright
  * round brighter, a round that whizzes past the local player bright too); brass
  * thrown to the right that bounces on the floor and off walls; the flinch of a
  * near miss; the magazine dropped on a reload.
