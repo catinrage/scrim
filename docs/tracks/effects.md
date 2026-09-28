@@ -32,8 +32,10 @@ what is left.
 Post layers from the local soldier (`effects-post.ts`): **damage arcs** (one per recent blow from a different
 direction, up to 4, fading over 0.9 s; the strongest also drives `damage` / `damageDir`), **low-HP** desaturation
 below 45 HP with a heartbeat that quickens as it falls (and full drain while dead), the **sniper scope** mask round the
-aim point (a lens rim, a fine cross with a gap and stadia ticks) with the camera pushed along the aim (3.5 / 6 tiles
-per level), the **flashbang whiteout and afterimage**, and short **screen flashes** from blasts close by. The
+aim point (a lens rim, a fine cross with a gap and stadia ticks) with the camera pushed along the aim (7 / 12 tiles
+per level) and the **line of fire** kept through the black (a dim lane, `SCOPE_LANE` 0.45 m each side, from the
+shooter to the circle, so a body in the way reads; name tags and damage numbers show only through the circle or the
+lane, `scopeShows` in client/post.ts), the **flashbang whiteout and afterimage**, and short **screen flashes** from blasts close by. The
 composite (`glsl/post.ts`) gained the arcs loop, the low-HP edge, the new scope; the shock's chromatic fringe was
 toned down (it outlined walls in rainbow).
 

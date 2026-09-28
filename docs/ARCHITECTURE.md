@@ -292,7 +292,10 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 - **Post layers:** `flash`, `whiteout` + `afterimage` (+ `captureAfterimage` for one frame), `damage` + `damageDir`
   (world angle toward the source, `atan2(dy, dx)` with y down; the camera never rotates), `arcs` (up to 4 damage arcs,
   one per recent direction), `lowHp`, `scope` (+ radius as a fraction of screen height, centre in normalised screen
-  coordinates; the camera is pushed 7 / 12 tiles along the aim per scope level), `fade`. Transient layers are zeroed
+  coordinates; the camera is pushed 7 / 12 tiles along the aim per scope level; appended in the fix round:
+  `scopeFromX/Y` + `scopeLane`, the line of fire kept through the black as a dim lane, `uPost6`; `scopeShows()` in
+  `client/post.ts` is the same shape for the ui's tags and numbers), `fade` (driven by `client/fade.ts`: restarts and
+  the local respawn fade in from black). Transient layers are zeroed
   each frame; systems raise them with `Math.max`.
 - **Screen coordinates** in TypeScript are always normalised 0..1 with **y down** (`Camera.worldToScreen`,
   `screenToWorld`, `scopeX/Y`); shaders flip to GL's y-up themselves.

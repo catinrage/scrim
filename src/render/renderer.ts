@@ -337,6 +337,7 @@ export class Renderer implements ProgramRegistry {
       .f4("uPost3", p.flash[0], p.flash[1], p.flash[2], p.flash[3])
       .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)
       .f4("uPost5", p.scopeRadius, p.scopeX, p.scopeY, 0)
+      .f4("uPost6", p.scopeFromX ?? 0.5, p.scopeFromY ?? 0.5, p.scopeLane ?? 0, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
