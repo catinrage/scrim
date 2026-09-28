@@ -9,8 +9,9 @@
  *   friendly fire. Armour, god mode and deaths go through `damageTarget`.
  *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
  *   hole through smoke (sim/smoke-carve.ts).
- * - **Flashbang**: `flash`, then each living soldier who could see it (the
- *   height field, and dense smoke) is blinded by how directly they faced it
+ * - **Flashbang**: `flash`, then each living soldier who could see it
+ *   (`lineOfSight` from the flash to their eyes: the height field, and dense
+ *   smoke) is blinded by how directly they faced it
  *   and how close it was (`blind`). The whiteout holds, then fades
  *   (`decayBlind`, once per tick).
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
@@ -23,7 +24,7 @@ import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
 import { damageTarget } from "./damage";
 import type { Target } from "./hitscan";
-import { clearLine, smokeClear } from "./los";
+import { clearLine, lineOfSight } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { Grenade, SmokeCloud, Soldier } from "./state";
@@ -134,7 +135,7 @@ export function popFlash(ctx: SimContext, g: Grenade): void {
     const facing = distance > 1e-6 ? (dx * Math.cos(s.aim) + dy * Math.sin(s.aim)) / distance : 1;
     const amount = flashAmount(facing, distance);
     if (amount < FLASH.min) continue;
-    if (!clearLine(ctx.map, g.x, g.y, oz, s.x, s.y, EYE_HEIGHT) || !smokeClear(st.smokes, g.x, g.y, s.x, s.y)) continue;
+    if (!lineOfSight(ctx.map, st.smokes, g.x, g.y, s.x, s.y, oz, EYE_HEIGHT)) continue;
     s.flashBlind = Math.max(s.flashBlind, amount);
     s.flashHold = Math.max(s.flashHold, amount * FLASH.holdMax);
     ctx.emit("blind", { soldierId: s.id, amount, fromX: g.x, fromY: g.y });

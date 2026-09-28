@@ -11,6 +11,7 @@ import { FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
 import { DECAL_KIND } from "../src/render/decals";
 import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
+import { AIM_HEIGHT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
 
 const fire = (h: Harness, aim: number): Map<number, Command> =>
@@ -71,11 +72,13 @@ describe("gunfire", () => {
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     const impacts: { x: number; y: number; z: number }[] = [];
     h.ctx.sim.events.on("impact", (e) => impacts.push({ x: e.x, y: e.y, z: e.z }));
-    // Toward the low wall south-west of the spawn: the bullet strikes it below aim height.
+    // Over the low wall south-west of the spawn (bullets fly level at chest height, over low solids)
+    // into the arcade's wall beyond it, below the drawn muzzle.
     const aim = Math.atan2(13.5 - me.y, 13 - me.x);
     shootOnce(h, aim);
     const hit = impacts[0]!;
-    expect(hit.z).toBeLessThan(1);
+    expect(hit.y).toBeGreaterThan(14);
+    expect(hit.z).toBeCloseTo(AIM_HEIGHT, 6);
     const m = muzzleAnchor(me, "carbine", aim);
     let core = -1;
     for (let i = 0; i < h.ctx.lit.count; i++) if (h.ctx.lit.peek(i)!.kind === LIT_KIND.Tracer) core = i;

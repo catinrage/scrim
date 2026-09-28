@@ -7,7 +7,8 @@
  *   its aim by the camera's look-ahead), so a bot never sees, and never
  *   shoots, anyone who could not see it back — in its field of view (or very
  *   close, or the target it is already fighting), in line of sight
- *   (sim/los.ts: every solid and dense smoke block it). A flashbang's
+ *   (sim/los.ts `soldiersSee`: eye to eye, over crates, sandbags and low
+ *   walls; walls, tall blocks and dense smoke block it). A flashbang's
  *   whiteout shrinks that screen, to nothing at the blind limit
  *   (sim/bot-blind.ts).
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
@@ -21,7 +22,7 @@ import { angleDiff } from "../core/math";
 import { BLIND, sightScale } from "./bot-blind";
 import type { SimContext } from "./context";
 import type { SimEvent, SimEventMap } from "./events";
-import { lineOfSight } from "./los";
+import { soldiersSee } from "./los";
 import type { BotBrain, SimRules, Soldier } from "./state";
 
 export const SENSES = {
@@ -96,7 +97,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
-    if (!lineOfSight(ctx.map, st.smokes, s.x, s.y, o.x, o.y)) continue;
+    if (!soldiersSee(ctx.map, st.smokes, s.x, s.y, o.x, o.y)) continue;
     best = o;
     bestScore = score;
   }

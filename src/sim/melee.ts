@@ -2,13 +2,15 @@
  * The knife (PLAN §4): Fire slashes (45), Alt stabs (65, slower). A swing
  * strikes the nearest body within reach (`range` from the centre, plus the
  * body's radius) inside a frontal arc, unless a wall is in the way; with no
- * body in reach it strikes a wall in front, if one is that close.
+ * body in reach it strikes a wall in front, if one is that close. The blade
+ * swings level at KNIFE_HEIGHT under the one line rule (sim/hitscan.ts
+ * `traceLine`): it passes over crates, sandbags and low walls.
  */
 import { angleDiff } from "../core/math";
 import type { SimContext } from "./context";
 import { damageTarget } from "./damage";
 import { targetsFor } from "./firing";
-import { traceTiles, type Target } from "./hitscan";
+import { traceLine, type Target } from "./hitscan";
 import type { Soldier } from "./state";
 import type { WeaponDef } from "./weapons-data";
 
@@ -30,7 +32,7 @@ export function swingKnife(ctx: SimContext, s: Soldier, def: WeaponDef, heavy: b
     if (d > def.range + t.r || d >= bestD) continue;
     if (d > 1e-6) {
       if (Math.abs(angleDiff(aim, Math.atan2(dy, dx))) > MELEE_ARC) continue;
-      if (traceTiles(ctx.map, s.x, s.y, dx / d, dy / d, Math.max(0, d - t.r))) continue;
+      if (traceLine(ctx.map, s.x, s.y, KNIFE_HEIGHT, dx / d, dy / d, 0, Math.max(0, d - t.r))) continue;
     }
     best = t;
     bestD = d;
@@ -50,7 +52,7 @@ export function swingKnife(ctx: SimContext, s: Soldier, def: WeaponDef, heavy: b
     });
     return;
   }
-  const wall = traceTiles(ctx.map, s.x, s.y, Math.cos(aim), Math.sin(aim), def.range);
+  const wall = traceLine(ctx.map, s.x, s.y, KNIFE_HEIGHT, Math.cos(aim), Math.sin(aim), 0, def.range);
   if (!wall) return;
   ctx.emit("impact", {
     soldierId: s.id,

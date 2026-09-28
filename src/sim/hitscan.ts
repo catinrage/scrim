@@ -1,17 +1,36 @@
 /**
- * Instant bullets (PLAN §4 "Hitscan"): a ray walks the tile grid (DDA) until
- * a solid stops it — every solid height blocks bullets in the sandbox — then
- * the bodies in front of that wall are tested as circles, and the nearest one
- * takes the bullet. Pure functions: the weapon code turns results into events.
+ * Lines through the tile grid (PLAN §3 "Scale", §4 "Hitscan").
  *
+ * **The one 2.5D line rule** (`traceLine`): a line — a bullet, a blade, a
+ * line of sight, a blast — is blocked by a solid tile only where the line's
+ * height inside that tile is below the tile's top; outside the map always
+ * blocks. So bullets, which fly level at chest height (AIM_HEIGHT 1.2 m), pass
+ * over crates, sandbags and low walls (0.95 m) and stop at walls (2.2 m) and
+ * tall blocks (3 m); a line that comes down into a low block meets its top.
+ * sim/los.ts builds sight and blasts on it; movement is not a line (every
+ * solid blocks a body: sim/collision.ts).
+ *
+ * `traceTiles` is the DDA underneath: the first tile a query calls solid.
  * Corner rule: a ray through the exact point where two tiles meet diagonally
- * is blocked if either tile beside that point is solid, so bullets never slip
- * between two blocks that touch only at a corner.
+ * is blocked if either tile beside that point (or the diagonal one) blocks,
+ * so nothing slips between two blocks that touch only at a corner.
+ *
+ * `traceRay` fires a bullet: the line, then the nearest body (circles) in
+ * front of what stopped it. Pure functions: the weapon code turns results
+ * into events.
  */
 import type { BodyKind } from "./events";
+import { AIM_HEIGHT } from "./types";
 
 export interface TileQuery {
   isSolid(tx: number, ty: number): boolean;
+}
+
+/** What the line rule needs from a map: each tile's top (0 = open floor). */
+export interface HeightQuery {
+  heightAt(tx: number, ty: number): number;
+  /** Outside it every line is blocked, however high (absent: `heightAt` alone decides). */
+  inBounds?(tx: number, ty: number): boolean;
 }
 
 /** Where a ray met a solid tile: distance, point, the tile, and the face normal (pointing out of it). */
@@ -23,6 +42,13 @@ export interface TileHit {
   ty: number;
   nx: number;
   ny: number;
+}
+
+/** Where a line met a solid: on a face (`nz` 0, the face normal in nx, ny) or, coming down into it, on its top (`nz` 1). */
+export interface LineHit extends TileHit {
+  /** Height of the line there (m): below the top on a face, the top itself on a top. */
+  z: number;
+  nz: number;
 }
 
 /** A body a bullet can hit. */
@@ -41,7 +67,7 @@ export interface RayResult {
   t: number;
   x: number;
   y: number;
-  wall: TileHit | null;
+  wall: LineHit | null;
   target: Target | null;
 }
 
@@ -55,6 +81,8 @@ export interface NearMiss {
 
 /** Ties closer than this are treated as passing exactly through a tile corner. */
 const CORNER_EPS = 1e-9;
+/** A line this close to a tile's top (m) grazes it: it passes. */
+const Z_EPS = 1e-9;
 
 /**
  * Walk the grid from (x0, y0) along the unit direction (dx, dy). Returns the
@@ -130,11 +158,81 @@ export function rayCircle(x0: number, y0: number, dx: number, dy: number, cx: nu
   return -b - Math.sqrt(disc);
 }
 
-/** Fire one ray: walls first, then the nearest body in front of the wall; otherwise it ends at `range`. */
-export function traceRay(map: TileQuery, targets: readonly Target[], x0: number, y0: number, angle: number, range: number): RayResult {
+/** The line `traceLine` is walking (scratch: set before each walk, never re-entered). */
+const line = { map: null as HeightQuery | null, x0: 0, y0: 0, z0: 0, dx: 0, dy: 0, rise: 0, len: 0 };
+
+/** The line rule as a tile query: the line passes below this tile's top somewhere inside it (off the map: always). */
+const underTop: TileQuery = {
+  isSolid(tx, ty) {
+    const map = line.map!;
+    if (map.inBounds && !map.inBounds(tx, ty)) return true;
+    const h = map.heightAt(tx, ty);
+    if (h <= 0) return false;
+    return lowestIn(tx, ty) < h - Z_EPS;
+  },
+};
+
+/** The line's lowest height inside tile (tx, ty), within [0, len] along it; a corner it only touches counts as that point. */
+function lowestIn(tx: number, ty: number): number {
+  const { x0, y0, z0, dx, dy, rise, len } = line;
+  if (rise === 0) return z0;
+  let t0 = 0;
+  let t1 = len;
+  if (Math.abs(dx) > 1e-12) {
+    const a = (tx - x0) / dx;
+    const b = (tx + 1 - x0) / dx;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  if (Math.abs(dy) > 1e-12) {
+    const a = (ty - y0) / dy;
+    const b = (ty + 1 - y0) / dy;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  if (t0 > t1) t0 = t1 = Math.min(len, Math.max(0, (t0 + t1) / 2));
+  return z0 + rise * (rise < 0 ? t1 : t0);
+}
+
+/**
+ * The one line rule. Walk from (x0, y0), `z0` above the floor, along the unit
+ * floor direction (dx, dy), climbing `rise` metres per metre along the floor
+ * (0: level, as bullets fly), for `maxDist` metres along the floor. Returns
+ * the first solid whose top the line passes below (on its face, or on its top
+ * where a falling line comes down into it), or null.
+ */
+export function traceLine(map: HeightQuery, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxDist: number): LineHit | null {
+  line.map = map;
+  line.x0 = x0;
+  line.y0 = y0;
+  line.z0 = z0;
+  line.dx = dx;
+  line.dy = dy;
+  line.rise = rise;
+  line.len = maxDist;
+  const hit = traceTiles(underTop, x0, y0, dx, dy, maxDist);
+  line.map = null;
+  if (!hit) return null;
+  const z = z0 + rise * hit.t;
+  const inside = !map.inBounds || map.inBounds(hit.tx, hit.ty);
+  const top = inside ? map.heightAt(hit.tx, hit.ty) : Infinity;
+  if (rise < 0 && z >= top - Z_EPS) {
+    // It came in above the top and down into the tile: it meets the top.
+    const t = (top - z0) / rise;
+    return { t, x: x0 + dx * t, y: y0 + dy * t, tx: hit.tx, ty: hit.ty, nx: 0, ny: 0, z: top, nz: 1 };
+  }
+  return { ...hit, z, nz: 0 };
+}
+
+/**
+ * Fire one bullet, level at height `z` (chest height): the first solid it
+ * cannot pass over, then the nearest body in front of that; otherwise it ends
+ * at `range`.
+ */
+export function traceRay(map: HeightQuery, targets: readonly Target[], x0: number, y0: number, angle: number, range: number, z = AIM_HEIGHT): RayResult {
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
-  const wall = traceTiles(map, x0, y0, dx, dy, range);
+  const wall = traceLine(map, x0, y0, z, dx, dy, 0, range);
   let best = wall ? wall.t : range;
   let target: Target | null = null;
   for (const b of targets) {
