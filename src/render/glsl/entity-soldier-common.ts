@@ -242,8 +242,8 @@ void veilBody(vec3 p, float cover) {
  * light that keeps the silhouette readable in the dark, apply fog of war as
  * seen at \`base\` (where the body stands), \`fogZ\` above the floor (a
  * soldier: its eyes, seen eye to eye as the systems draw it; a weapon on
- * the floor: 0), lay the dark silhouette edge under it, fade by \`alpha\`,
- * write depth.
+ * the floor: 0) and the weather's mist where the fragment is, lay the dark
+ * silhouette edge under it, fade by \`alpha\`, write depth.
  */
 void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alpha) {
   float e = gEdge * edgeStrength() * (1.0 - s.a) * EDGE_ALPHA;
@@ -255,10 +255,11 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
     vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
     col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
     col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
-    col = applyFogAt(col, base, fogZ);
+    col = applyMist(warFogAt(col, base, fogZ), pos);
   }
   float a = s.a * alpha;
-  float ea = e * alpha;
+  // The outline thins in the weather's mist with the body it rings.
+  float ea = e > 0.0 ? e * alpha * mistTransmit(vec3(base, fogZ * 0.5)) : 0.0;
   outColor = vec4(col * a + EDGE_COL * ea, a + ea);
   // Depth (written by soldiers, dummies and dropped weapons: EntityDraw.depth): the body where it is
   // mostly opaque, the floor on its fringe and edge, so what lies below shows through them.

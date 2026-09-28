@@ -1,19 +1,23 @@
 /**
  * MIST (weather round; part of LIGHTING, before the fog of war): ground mist
- * and the haze of rain and snow, applied to every lit surface — the scene's
- * floors, faces and tops, entities and lit particles — through the fog's own
- * entry points (applyFogAt / applyFogSurface in lighting-fog.ts).
+ * and the haze of rain and snow, applied to everything the camera sees at
+ * the point and height it is at — the scene's floors, faces and tops through
+ * applyFogSurface, every entity (props, awnings, soldiers and their shadows,
+ * dropped weapons, grenades, dummies, pools) and the lit particles through
+ * applyFogAt / applyMist / mistOver, and the glows, flames and flares, which
+ * dim and scatter by mistTransmit — so nothing stands crisp on a hazy floor.
  *
- * - **The layer**: mist lies low — thick on the floor, thinning with height
- *   (an exponential layer, MIST_SCALE), so crate tops and walls rise out of
- *   it and roofs stand clear — in banks and wisps that drift on the wind
- *   (the pattern moves by uWeather5.xy, the wind integrated on the CPU) and
- *   pool against walls, in corners and alleys; thinner under the roofs.
+ * - **The layer**: mist lies low — thickest on the floor, thinning with
+ *   height (an exponential layer, MIST_PROFILE.scale), so a soldier's feet
+ *   are lost in a bank before his head and a palm's crown reads clearer than
+ *   its trunk, yet all of them stand in it — in banks and wisps that drift on
+ *   the wind (the pattern moves by uWeather5.xy, the wind integrated on the
+ *   CPU) and pool against walls, in corners and alleys; thinner under roofs.
  * - **Distance**: things fade into it with their distance from the eye, by
  *   the same extinction the sim's visibility rule comes from (uWeather.w; at
  *   the visibility only 2 % of a thing's contrast is left, Koschmieder), so
  *   the fog of war's edge there is already mist. Rain and snow haze the
- *   distance the same way.
+ *   distance at every height; ground mist a little less high up.
  * - **Its light**: the sky from above, the sun where it reaches the ground
  *   under it (gSunVis, from shade()), and the lamps: each light's glow
  *   scattered along the view ray through the mist over this point (a closed
@@ -21,27 +25,62 @@
  *   own height — so lanterns wear soft halos, a flashlight's cone shows as a
  *   beam, and walls and pillars cut shafts through them.
  *
- * Free when the air is clear: one uniform test.
+ * Free when the air is clear: one uniform test, and compiled out of the
+ * weather-free programs (NO_WEATHER, render/weather-free.ts).
  * Requires HEADER, NOISE, WORLD and LIGHTING's helpers (wallDistAt,
- * coveredAt, lightShadow) before it.
+ * coveredAt, lightShadow) before it. MIST_PROFILE and mistVeilAt are its
+ * numbers and their CPU twin (tests/weather-mist.test.ts).
  */
 import { EXTINCTION } from "../../client/weather";
 
+/** The mist's profile; the GLSL below is generated from it. */
+export const MIST_PROFILE = {
+  /** The layer's scale height (m): thick on the floor, thinning upward, still over a soldier's head and a palm's crown. */
+  scale: 2.0,
+  /** Its optical depth over the floor in a bank at full mist. */
+  depth: 1.7,
+  /** Where the lamps' glow in it thins out (m). */
+  top: 4.5,
+  /** The thin haze between the banks (share of a bank's depth). */
+  haze: 0.1,
+  /** How high the distance fade keeps its full strength in ground mist (m, a scale): the walls and roofs fade a little less. */
+  fadeHeight: 4.0,
+} as const;
+
+/** Koschmieder's constant (−ln 0.02): at the visibility 2 % of a thing's contrast is left. */
+const CONTRAST = 3.912;
+
+/**
+ * CPU twin of the shader's mistVeil: at a point `z` m up, in a bank of
+ * `field` (0..1: MIST_PROFILE.haze between banks), `dist` m from the eye,
+ * with the weather's `mist` (0..1) and the air's extinction `sigma` (1/m):
+ * the layer's transmittance over it and its fade into the haze.
+ */
+export function mistVeilAt(sigma: number, mist: number, field: number, z: number, dist: number): { transmit: number; fade: number } {
+  const P = MIST_PROFILE;
+  const h = Math.max(z, 0);
+  const transmit = Math.exp(-mist * field * P.depth * Math.exp(-h / P.scale));
+  if (sigma <= 0) return { transmit, fade: 0 };
+  const x = (dist * sigma) / CONTRAST;
+  const share = Math.min(1, Math.max(0, (EXTINCTION.mist * mist) / sigma));
+  const fade = (1 - Math.exp(-CONTRAST * x * x * x)) * (1 + (Math.exp(-h / P.fadeHeight) - 1) * share);
+  return { transmit, fade };
+}
+
 export const MIST = /* glsl */ `
-/** The layer: its thickness scale (m), its optical depth over the floor in a bank at full mist, where its glow thins out (m). */
-#define MIST_SCALE 0.8
-#define MIST_DEPTH 1.7
-#define MIST_TOP 2.8
-/** A thin haze lies everywhere under the banks (share of a bank's depth). */
-#define MIST_HAZE 0.1
+/** The layer (MIST_PROFILE): its scale height (m), its optical depth over the floor in a bank at full mist, where its glow thins out (m), the haze between banks. */
+#define MIST_SCALE ${MIST_PROFILE.scale.toFixed(3)}
+#define MIST_DEPTH ${MIST_PROFILE.depth.toFixed(3)}
+#define MIST_TOP ${MIST_PROFILE.top.toFixed(3)}
+#define MIST_HAZE ${MIST_PROFILE.haze.toFixed(3)}
 /** How brightly the mist scatters the sky and the sun, and the lamps. */
 #define MIST_ALBEDO 0.85
 #define MIST_LAMP 0.16
 /** The mist's and the blowing dust's extinction at full strength (1/m; client/weather.ts EXTINCTION): their shares of the air's. */
 #define MIST_SIGMA ${EXTINCTION.mist.toFixed(4)}
 #define DUST_SIGMA ${EXTINCTION.dust.toFixed(4)}
-/** How high the distance fade reaches in ground mist (m): walls and roofs rise out of it. */
-#define MIST_FADE_HEIGHT 1.5
+/** How high the distance fade keeps its strength in ground mist (m, a scale). */
+#define MIST_FADE_HEIGHT ${MIST_PROFILE.fadeHeight.toFixed(3)}
 
 /**
  * How much of a bank lies over the ground at p, 0..1: banks a few metres
@@ -65,6 +104,32 @@ float mistField(vec2 p) {
 float mistFar(vec2 p) {
   float x = distance(p, uEye.xy) * uWeather.w / 3.912;
   return 1.0 - exp(-3.912 * x * x * x);
+}
+
+/**
+ * How the air veils pos: x the mist layer's transmittance over it (the mist
+ * between the camera and it), y how far it has faded into the haze with its
+ * distance from the eye; \`field\` the banks there. Needs uWeather.w > 0.
+ */
+vec2 mistVeil(vec3 pos, out float field) {
+  float z = max(pos.z, 0.0);
+  field = uWeather.z > 0.0 ? mistField(pos.xy) : 0.0;
+  float T = exp(-uWeather.z * field * MIST_DEPTH * exp(-z / MIST_SCALE));
+  float mistShare = clamp(MIST_SIGMA * uWeather.z / uWeather.w, 0.0, 1.0);
+  float far = mistFar(pos.xy) * mix(1.0, exp(-z / MIST_FADE_HEIGHT), mistShare);
+  return vec2(T, far);
+}
+
+/** How much of a thing's own light at pos reaches the camera through the mist and haze, 1 in clear air: glows, flames and halos dim (and scatter) by it. */
+float mistTransmit(vec3 pos) {
+#ifdef NO_WEATHER
+  return 1.0;
+#else
+  if (uWeather.w <= 0.0) return 1.0;
+  float field;
+  vec2 v = mistVeil(pos, field);
+  return v.x * (1.0 - v.y);
+#endif
 }
 
 /** The mist's own light at pos: the sky (its hue half gone in the grey), the sun where it reaches the ground below, a little bounce. */
@@ -117,20 +182,31 @@ vec3 applyMist(vec3 col, vec3 pos) {
   return col;
 #else
   if (uWeather.w <= 0.0) return col;
-  float z = max(pos.z, 0.0);
-  float field = uWeather.z > 0.0 ? mistField(pos.xy) : 0.0;
-  float T = exp(-uWeather.z * field * MIST_DEPTH * exp(-z / MIST_SCALE));
+  float field;
+  vec2 v = mistVeil(pos, field);
   vec3 light = mistLight(pos);
   // Blowing dust tints the haze the colour of the sand it carries.
   float dustShare = clamp(DUST_SIGMA * uWeather3.x / uWeather.w, 0.0, 1.0);
   light *= mix(vec3(1.0), vec3(1.3, 1.02, 0.7), dustShare);
-  vec3 c = col * T + light * (1.0 - T);
-  float mistShare = clamp(MIST_SIGMA * uWeather.z / uWeather.w, 0.0, 1.0);
-  float far = mistFar(pos.xy) * mix(1.0, exp(-z / MIST_FADE_HEIGHT), mistShare);
-  c = mix(c, light * 0.92, far);
+  vec3 c = col * v.x + light * (1.0 - v.x);
+  c = mix(c, light * 0.92, v.y);
   float dens = uWeather.z * field * 0.8 + uWeather.x * 0.18 + uWeather.y * 0.14;
   if (dens > 0.002 && LIGHT_COUNT > 0) c += mistLamps(pos, dens);
   return c;
+#endif
+}
+
+/**
+ * A premultiplied colour drawn over the scene at pos (a body's shadow and
+ * ring, a grenade's footprint) seen through the mist: applyMist on its own
+ * colour, so a shadow darkens only what lies under the mist, not the mist.
+ */
+vec4 mistOver(vec4 c, vec3 pos) {
+#ifdef NO_WEATHER
+  return c;
+#else
+  if (uWeather.w <= 0.0 || c.a <= 0.0) return c;
+  return vec4(applyMist(c.rgb / c.a, pos) * c.a, c.a);
 #endif
 }
 `;

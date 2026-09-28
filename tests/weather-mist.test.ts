@@ -1,0 +1,143 @@
+/**
+ * The mist over everything (weather round): its profile (glsl/weather-mist.ts
+ * MIST_PROFILE and its CPU twin mistVeilAt), every entity and particle seen
+ * through it at its own point and height, and the weather-free copies of the
+ * programs that keep clear weather free (render/weather-free.ts).
+ */
+import { describe, expect, test } from "bun:test";
+import { DEFAULT_WIND_FROM, PRESET_WIND, WeatherState } from "../src/client/weather";
+import { ENTITY_PRELUDE } from "../src/render/glsl/entity-common";
+import { GRENADE_FS } from "../src/render/glsl/entity-grenade";
+import { LAMP_FS } from "../src/render/glsl/entity-props-lamps";
+import { PROP_PRELUDE } from "../src/render/glsl/entity-props";
+import { SOLDIER_PRELUDE } from "../src/render/glsl/entity-soldier-common";
+import { SHADOW_FS } from "../src/render/glsl/entity-soldier-shadow";
+import { LIGHTING } from "../src/render/glsl/lighting";
+import { LIT_PARTICLE_FS, PARTICLE_VS } from "../src/render/glsl/particles";
+import { SCENE_FS } from "../src/render/glsl/scene";
+import { MIST, MIST_PROFILE, mistVeilAt } from "../src/render/glsl/weather-mist";
+import type { Program } from "../src/render/gl";
+import { clearLabel, WeatherFreePrograms, withoutWeather } from "../src/render/weather-free";
+
+/** The air of a preset at the panel's default intensity. */
+function airOf(weather: "mist" | "blizzard" | "rain"): { sigma: number; mist: number } {
+  const w = new WeatherState(() => 0.5);
+  w.settle({ weather, weatherIntensity: 0.8, windStrength: PRESET_WIND[weather], windFrom: DEFAULT_WIND_FROM }, { snowCover: weather === "blizzard" ? 1 : 0 });
+  return { sigma: w.extinction, mist: w.mix.mist };
+}
+
+describe("the mist's profile", () => {
+  test("in a bank, a soldier's feet are lost before his head and a palm's crown reads clearer than its trunk, yet all stand in it", () => {
+    const { sigma, mist } = airOf("mist");
+    const at = (z: number) => mistVeilAt(sigma, mist, 1, z, 1).transmit;
+    const floor = at(0);
+    const trunk = at(1);
+    const head = at(1.8);
+    const crown = at(3.5);
+    expect(floor).toBeLessThan(0.35);
+    expect(trunk).toBeGreaterThan(floor);
+    expect(head).toBeGreaterThan(trunk);
+    expect(crown).toBeGreaterThan(head);
+    // Nothing a soldier or a palm reaches stands clear of it.
+    expect(head).toBeLessThan(0.7);
+    expect(crown).toBeLessThan(0.85);
+    // Between the banks only a thin haze.
+    expect(mistVeilAt(sigma, mist, MIST_PROFILE.haze, 1.2, 1).transmit).toBeGreaterThan(0.9);
+  });
+
+  test("with distance everything fades into it; ground mist a little less high up, a blizzard at every height", () => {
+    const mist = airOf("mist");
+    const low = mistVeilAt(mist.sigma, mist.mist, 0, 0.2, 14).fade;
+    const high = mistVeilAt(mist.sigma, mist.mist, 0, 3.5, 14).fade;
+    expect(low).toBeGreaterThan(0.9);
+    expect(high).toBeLessThan(low);
+    expect(high).toBeGreaterThan(0.35);
+    const bliz = airOf("blizzard");
+    for (const z of [0.2, 1.2, 3.5]) expect(mistVeilAt(bliz.sigma, bliz.mist, 0, z, 10).fade).toBeGreaterThan(0.5);
+    // Close by, clear.
+    expect(mistVeilAt(bliz.sigma, bliz.mist, 0, 1.2, 1).fade).toBeLessThan(0.01);
+  });
+
+  test("clear air hides nothing", () => {
+    expect(mistVeilAt(0, 0, 1, 0, 30)).toEqual({ transmit: 1, fade: 0 });
+  });
+
+  test("the shader is built from the same numbers", () => {
+    const P = MIST_PROFILE;
+    expect(MIST).toContain(`#define MIST_SCALE ${P.scale.toFixed(3)}`);
+    expect(MIST).toContain(`#define MIST_DEPTH ${P.depth.toFixed(3)}`);
+    expect(MIST).toContain(`#define MIST_HAZE ${P.haze.toFixed(3)}`);
+    expect(MIST).toContain(`#define MIST_FADE_HEIGHT ${P.fadeHeight.toFixed(3)}`);
+    expect(SCENE_FS).toContain(`#define MIST_SCALE ${P.scale.toFixed(3)}`);
+  });
+});
+
+describe("everything under the same mist", () => {
+  test("props and awnings take it where the fragment is (the fog of war still over the base); lamps' halos dim in it", () => {
+    expect(PROP_PRELUDE).toContain("applyMist(warFogAt(c.rgb / c.a, base, z), rayPoint(max(z, 0.0)))");
+    expect(PROP_PRELUDE).toContain("col = applyMist(col / c.a, rayPoint(max(z, 0.0))) * c.a;");
+    expect(LAMP_FS).toContain("mistTransmit(vec3(c, zl))");
+    expect(LAMP_FS).toContain("mistTransmit(vec3(hc, zl))");
+  });
+
+  test("soldiers, dummies and dropped weapons at each fragment; their shadows, rings and outlines under it", () => {
+    expect(SOLDIER_PRELUDE).toContain("col = applyMist(warFogAt(col, base, fogZ), pos);");
+    expect(SOLDIER_PRELUDE).toContain("mistTransmit(vec3(base, fogZ * 0.5))");
+    expect(SHADOW_FS).toContain("outColor = mistOver(vec4(ringCol * o, o + a * (1.0 - o)), fp);");
+  });
+
+  test("grenades and their footprints, the generic finish at the fragment's own height", () => {
+    expect(ENTITY_PRELUDE).toContain("col = applyFogAt(col, vWorld, pos.z);");
+    expect(GRENADE_FS).toContain("mistOver(veiled(vec4(0.0, 0.0, 0.0, a)");
+  });
+
+  test("lit particles all take it (smoke and flames too); glows scatter and flames dim by what gets through", () => {
+    expect(LIT_PARTICLE_FS).toContain("col = fog ? applyFogAt(col, fogAt, vWorld.z) : applyMist(col, vWorld);");
+    expect(LIT_PARTICLE_FS.split("outColor = vec4(applyMist(col, vWorld) * a, a);").length - 1).toBe(3);
+    expect(PARTICLE_VS).toContain("float m = mistTransmit(aPos.xyz);");
+    expect(PARTICLE_VS).toContain("vVeil *= m;");
+  });
+
+  test("a shadow under the mist darkens the floor, not the mist: its own colour goes through applyMist", () => {
+    expect(LIGHTING).toContain("return vec4(applyMist(c.rgb / c.a, pos) * c.a, c.a);");
+  });
+});
+
+describe("weather-free copies", () => {
+  test("define NO_WEATHER right after the #version line, which compiles the weather out", () => {
+    const copy = withoutWeather(SCENE_FS);
+    const lines = copy.split("\n");
+    expect(lines[0]).toBe("#version 300 es");
+    expect(lines[1]).toBe("#define NO_WEATHER");
+    expect(() => withoutWeather("void main() {}")).toThrow();
+    // Each weather entry point has its weather-free body.
+    for (const fn of ["vec3 applyMist(vec3 col, vec3 pos) {\n#ifdef NO_WEATHER", "float mistTransmit(vec3 pos) {\n#ifdef NO_WEATHER", "vec4 mistOver(vec4 c, vec3 pos) {\n#ifdef NO_WEATHER"]) {
+      expect(MIST).toContain(fn);
+    }
+    expect(LIGHTING).toContain("float specLobe(vec3 n, vec3 H, vec3 L, vec3 V, float gloss) {\n#ifdef NO_WEATHER");
+    expect(PROP_PRELUDE).toContain("#ifndef NO_WEATHER\n  if (uWeather2.x > 0.0 || uWeather2.z > 0.0) {");
+  });
+
+  test("are drawn only while the weather does not show, and only while enabled", () => {
+    const full = { label: "entity:palm" } as Program;
+    const copy = { label: clearLabel("entity:palm") } as Program;
+    const other = { label: "entity:lamp" } as Program;
+    const free = new WeatherFreePrograms();
+    free.set("entity:palm", copy);
+    expect(free.pick(full, false)).toBe(copy);
+    expect(free.pick(full, true)).toBe(full);
+    expect(free.pick(other, false)).toBe(other);
+    free.enabled = false;
+    expect(free.pick(full, false)).toBe(full);
+    expect(free.count).toBe(1);
+  });
+
+  test("the renderer builds a copy of the scene, every entity look and both particle batches with the rest, and warms both sets on its first frame", async () => {
+    const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
+    expect(renderer).toContain('this.queueWeatherFree("scene", FULLSCREEN_VS, SCENE_CLEAR_FS);');
+    expect(renderer).toContain('this.queueWeatherFree("glowParticles", withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
+    expect(renderer).toContain('this.queueWeatherFree("litParticles", withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
+    expect(renderer).toContain("this.queueWeatherFree(`entity:${id}`, ENTITY_VS, withoutWeather(fs));");
+    expect(renderer).toContain("this.weatherShows = !shows;");
+  });
+});

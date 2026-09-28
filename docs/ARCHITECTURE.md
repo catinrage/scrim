@@ -109,7 +109,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
 | `src/render/level-textures.ts` | Tile texture + wall-distance field |
 | `src/render/occlusion.ts`, `occlusion-layout.ts` | Occlusion rows: the pass, and the texel layout + sight constants shared by GLSL and the CPU reference (`client/sight.ts`) |
-| `src/render/weather.ts` | The weather pass (weather round): rain, splashes and snow as instanced quads with no per-drop data, after the lit particles (GPU timer `weather`); `weatherOnScene(view.weather)` — false: the renderer draws `SCENE_CLEAR_FS`, the scene without the weather's code |
+| `src/render/weather.ts` | The weather pass (weather round): rain, splashes and snow as instanced quads with no per-drop data, after the lit particles (GPU timer `weather`); `weatherOnScene(view.weather)` — false: the renderer draws the weather-free copies |
+| `src/render/weather-free.ts` | The weather-free copies (`NO_WEATHER`) of the scene, every entity look and both particle batches, queued with the rest; `withoutWeather`, `WeatherFreePrograms.pick` |
 | `src/render/decals.ts`, `decal-layout.ts` | The world decal map (effects track): `DECAL_RES`, `DECAL_KIND`, two layers (permanent marks; + fading footprints) |
 | `src/render/face-decals.ts`, `face-slots.ts`, `face-layout.ts` | The wall-face decal layer (effects track): an atlas of 192 face slots handed out only to marked faces (least recently marked reused first) and a lookup texture (a texel per tile, a channel per side); `DecalMap` routes face stamps to it |
 | `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`), the weather's `weather-surface` (snow, blowing sand and snow, wet ground and puddles), `weather-mist`, `weather-precip` (rain, splashes), `weather-snow` |
@@ -320,8 +321,12 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 - **Weather** (weather round, [tracks/weather.md](tracks/weather.md)): the scene lays snow before the decals and
   blowing sand and snow and the wet after them (`glsl/weather-surface.ts`), stretches highlights on a water film
   (`specLobe`), and adds the mist after the fog of war, with it on or off (`glsl/weather-mist.ts`, in `applyFogAt` /
-  `applyFogSurface`). The renderer builds the scene twice, `SCENE_FS` and `SCENE_CLEAR_FS` (`#define NO_WEATHER`),
-  and draws the clear one whenever `weatherOnScene(view.weather)` is false, so clear weather costs the scene nothing.
+  `applyFogSurface`). Every entity and lit particle takes the mist at its own fragment's point and height (`propOut`
+  and `roofOut` at `rayPoint(z)`, `bodyOutAt` at the body's point, shadows and rings through `mistOver`; the fog of
+  war keeps its own judging point: `warFogAt`), glows scatter and flames dim by `mistTransmit`. The renderer builds
+  weather-free copies of the scene (`SCENE_CLEAR_FS`), every entity look and both particle batches
+  (`render/weather-free.ts`, `#define NO_WEATHER`) with the rest, draws them whenever `weatherOnScene(view.weather)`
+  is false, so clear weather costs nothing, and draws the world with both sets on its first frame.
   Rain, splashes and snow are the weather pass (`render/weather.ts`), after the lit particles, before the additive
   entities; a lightning flash is the sun for its moment (`client/weather-sky.ts` `lightningSky`).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`): a new

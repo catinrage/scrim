@@ -17,11 +17,11 @@ import { SNOW_FS, SNOW_VS } from "./glsl/weather-snow";
 const BOX_MARGIN = 4;
 
 /**
- * Does the weather show on the scene (the ground's memory, blowing sand or
- * snow, anything in the air)? When it does not, the renderer draws the scene
- * without the weather's code (glsl/scene.ts SCENE_CLEAR_FS), so clear weather
- * costs the scene nothing. Every part reaches exactly 0 in clear weather (the
- * mix snaps to its target, the ground dries and melts linearly).
+ * Does the weather show (the ground's memory, blowing sand or snow, anything
+ * in the air)? When it does not, the renderer draws the weather-free copies
+ * of the scene, the entities and the particles (render/weather-free.ts), so
+ * clear weather costs nothing. Every part reaches exactly 0 in clear weather
+ * (the mix snaps to its target, the ground dries and melts linearly).
  */
 export function weatherOnScene(w: WeatherView | undefined): boolean {
   if (!w) return false;

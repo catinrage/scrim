@@ -98,6 +98,7 @@ vec4 litLayer(vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3
   vec3 N = normalize(n);
   // The weather on props in the open (weather round): rain darkens them and makes them shine; snow settles on
   // whatever faces the sky (the well's rim, a drum's lid, the palms' fronds, the awnings).
+#ifndef NO_WEATHER
   if (uWeather2.x > 0.0 || uWeather2.z > 0.0) {
     float open = 1.0 - roofAt(pos, vec3(0.0, 0.0, 1.0));
     float wet = uWeather2.x * open;
@@ -107,6 +108,7 @@ vec4 litLayer(vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3
     float snow = uWeather2.z * open * smoothstep(0.35, 0.85, N.z);
     alb = mix(alb, vec3(0.85, 0.87, 0.91), snow * 0.9);
   }
+#endif
   vec3 col = shade(pos, N, alb, spec, gloss, 1.0) + emi;
   return vec4(col * a, a);
 }
@@ -114,10 +116,15 @@ vec4 litLayer(vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3
 /** Composite b under a (both premultiplied). */
 vec4 under(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
 
-/** Finish a prop fragment: fog of war judged over its base at its height (a palm's crown over a low wall is seen), the halo on top, depth at its height. */
+/**
+ * Finish a prop fragment: fog of war judged over its base at its height (a
+ * palm's crown over a low wall is seen), the weather's mist where the
+ * fragment itself is (rayPoint(z): a crown above a low bank clearer than its
+ * trunk), the halo on top, depth at its height.
+ */
 void propOut(vec4 c, vec2 base, float z) {
   gHalo *= 1.0 - smoothstep(0.55, 1.0, length(vLocal / uHalf));
-  vec3 col = c.a > 0.0 ? applyFogAt(c.rgb / c.a, base, z) * c.a : vec3(0.0);
+  vec3 col = c.a > 0.0 ? applyMist(warFogAt(c.rgb / c.a, base, z), rayPoint(max(z, 0.0))) * c.a : vec3(0.0);
   outColor = vec4(col + gHalo, c.a);
   gl_FragDepth = depthOf(max(z, 0.0));
 }
@@ -126,11 +133,14 @@ void propOut(vec4 c, vec2 base, float z) {
  * Finish a roof piece (an awning on the arcade's roof line, 2.1–2.55 m): like
  * the roofs and wall tops it hangs from, always seen by the fog of war — never
  * greyed by a pillar between the eye and it, so it cannot flip as the player
- * walks — only dimmed by the focus cone behind the aim. Depth at its height.
+ * walks — only dimmed by the focus cone behind the aim; in the weather's mist
+ * where it hangs, as the roof is. Depth at its height.
  */
 void roofOut(vec4 c, vec2 base, float z) {
   gHalo *= 1.0 - smoothstep(0.55, 1.0, length(vLocal / uHalf));
   vec3 col = c.a > 0.0 ? fogColor(c.rgb / c.a, 1.0, mix(1.0, focusAt(base), max(uEye.w, 0.0))) * c.a : vec3(0.0);
+  // In the weather's mist like the roof it hangs from (weather round).
+  if (c.a > 0.0) col = applyMist(col / c.a, rayPoint(max(z, 0.0))) * c.a;
   outColor = vec4(col + gHalo, c.a);
   gl_FragDepth = depthOf(max(z, 0.0));
 }

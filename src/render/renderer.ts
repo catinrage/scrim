@@ -21,6 +21,7 @@ import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
+import { clearLabel, WeatherFreePrograms, withoutWeather } from "./weather-free";
 import { GpuTimer } from "./gpu-timer";
 import { visibleEntities } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -69,8 +70,16 @@ export class Renderer implements ProgramRegistry {
   private readonly litStream: ParticleStream;
 
   private scene!: Program;
-  /** The scene without the weather's code, drawn whenever the weather does not show on it (render/weather.ts weatherOnScene). */
-  private sceneClear!: Program;
+  /**
+   * Weather-free copies of the scene, the entities and the particles, built with the rest and drawn
+   * whenever the weather does not show (render/weather-free.ts); `enabled` false always draws the full
+   * programs (perf proof).
+   */
+  readonly weatherFree = new WeatherFreePrograms();
+  /** Does the weather show this frame (render/weather.ts weatherOnScene)? */
+  private weatherShows = false;
+  /** The first frame draws the world with both sets of programs (see render()). */
+  private warmBoth = true;
   private bloomDown!: Program;
   private bloomUp!: Program;
   private composite!: Program;
@@ -150,15 +159,18 @@ export class Renderer implements ProgramRegistry {
 
     const q = this.programQueue;
     q.push({ label: "scene", vs: FULLSCREEN_VS, fs: SCENE_FS, assign: (p) => (this.scene = p) });
-    q.push({ label: "scene-clear", vs: FULLSCREEN_VS, fs: SCENE_CLEAR_FS, assign: (p) => (this.sceneClear = p) });
+    this.queueWeatherFree("scene", FULLSCREEN_VS, SCENE_CLEAR_FS);
     q.push({ label: "bloomDown", vs: FULLSCREEN_VS, fs: BLOOM_DOWN_FS, assign: (p) => (this.bloomDown = p) });
     q.push({ label: "bloomUp", vs: FULLSCREEN_VS, fs: BLOOM_UP_FS, assign: (p) => (this.bloomUp = p) });
     q.push({ label: "composite", vs: FULLSCREEN_VS, fs: COMPOSITE_FS, assign: (p) => (this.composite = p) });
     q.push({ label: "shock", vs: FULLSCREEN_VS, fs: SHOCK_FS, assign: (p) => (this.shock = p) });
     q.push({ label: "glowParticles", vs: PARTICLE_VS, fs: PARTICLE_FS, assign: (p) => (this.glowParticles = p) });
+    this.queueWeatherFree("glowParticles", withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
     q.push({ label: "litParticles", vs: LIT_PARTICLE_VS, fs: LIT_PARTICLE_FS, assign: (p) => (this.litParticles = p) });
+    this.queueWeatherFree("litParticles", withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
     for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
       q.push({ label: `entity:${id}`, vs: ENTITY_VS, fs, assign: (p) => this.entityPrograms.set(id as EntityShaderId, p) });
+      this.queueWeatherFree(`entity:${id}`, ENTITY_VS, withoutWeather(fs));
     }
     // Hooks queue their own programs here.
     this.occlusion = new OcclusionMap(gl, this);
@@ -284,37 +296,18 @@ export class Renderer implements ProgramRegistry {
     decals.stamp(view.decals, level);
     this.bindWorldTextures(level, decals);
 
-    // 3. Scene (writes depth).
-    timer.begin("scene");
-    this.hdr.bind();
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.ALWAYS);
-    gl.depthMask(true);
-    gl.clearDepth(1);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.bindVertexArray(this.emptyVao);
-    (this.sceneOverride ?? (weatherOnScene(view.weather) ? this.scene : this.sceneClear)).use();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // 4–6. Entities, lit particles, additive entities and glow particles (depth-tested).
-    gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(false);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    timer.begin("entities");
-    this.culledEntities = 0;
-    this.drawEntities(view.entities, view.camera, false);
-    timer.begin("lit");
-    this.drawParticles(view.lit, this.litStream, this.litParticles);
-    timer.begin("weather");
-    this.weather.draw(view.weather, view.camera.viewHeight * (this.width / Math.max(1, this.height)), view.camera.viewHeight, this.quadVao);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    timer.begin("glow");
-    this.drawEntities(view.entities, view.camera, true);
-    this.drawParticles(view.glow, this.glowStream, this.glowParticles);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.DEPTH_TEST);
-    gl.depthMask(true);
+    // 3–6. The world. The first frame draws it with both sets of programs, the weather's and the
+    // weather-free copies (render/weather-free.ts), the real one last (its scene covers every pixel): a
+    // driver that builds a program's pipeline on its first draw builds both now, not at the first change
+    // of weather.
+    const shows = weatherOnScene(view.weather);
+    if (this.warmBoth) {
+      this.warmBoth = false;
+      this.weatherShows = !shows;
+      this.drawWorld(view);
+    }
+    this.weatherShows = shows;
+    this.drawWorld(view);
 
     if (view.post.captureAfterimage) {
       timer.begin("afterimage");
@@ -352,6 +345,41 @@ export class Renderer implements ProgramRegistry {
     timer.endFrame();
   }
 
+  /** Scene (writes depth), entities, lit particles, the weather, additive entities and glow particles. */
+  private drawWorld(view: FrameView): void {
+    const { gl, timer } = this;
+    timer.begin("scene");
+    this.hdr.bind();
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.ALWAYS);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.bindVertexArray(this.emptyVao);
+    (this.sceneOverride ?? this.weatherFree.pick(this.scene, this.weatherShows)).use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Entities, lit particles, the weather, additive entities and glow particles (depth-tested).
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    timer.begin("entities");
+    this.culledEntities = 0;
+    this.drawEntities(view.entities, view.camera, false);
+    timer.begin("lit");
+    this.drawParticles(view.lit, this.litStream, this.weatherFree.pick(this.litParticles, this.weatherShows));
+    timer.begin("weather");
+    this.weather.draw(view.weather, view.camera.viewHeight * (this.width / Math.max(1, this.height)), view.camera.viewHeight, this.quadVao);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    timer.begin("glow");
+    this.drawEntities(view.entities, view.camera, true);
+    this.drawParticles(view.glow, this.glowStream, this.weatherFree.pick(this.glowParticles, this.weatherShows));
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+  }
+
   /**
    * Debug (perf experiments): draw the scene with this fragment shader
    * instead (built at once, blocking, and kept for the next switch to the same
@@ -367,8 +395,7 @@ export class Renderer implements ProgramRegistry {
     if (!p) {
       p = new Program(this.gl, FULLSCREEN_VS, fs, "scene-variant");
       p.finalize();
-      p.use().i("uTiles", TEX_UNIT.tiles).i("uWallDist", TEX_UNIT.wallDist).i("uOcclusion", TEX_UNIT.occlusion).i("uDecals", TEX_UNIT.decals);
-      p.i("uFaceSlots", TEX_UNIT.faceSlots).i("uFaceAtlas", TEX_UNIT.faceAtlas);
+      this.bindWorldSamplers(p);
       this.sceneVariants.set(fs, p);
     }
     this.sceneOverride = p;
@@ -389,17 +416,25 @@ export class Renderer implements ProgramRegistry {
     this.bindTex(TEX_UNIT.faceAtlas, decals.faces.atlas.texture);
   }
 
+  /** A program's world samplers (unused sampler uniforms are simply absent). */
+  private bindWorldSamplers(p: Program): void {
+    p.use()
+      .i("uTiles", TEX_UNIT.tiles)
+      .i("uWallDist", TEX_UNIT.wallDist)
+      .i("uOcclusion", TEX_UNIT.occlusion)
+      .i("uDecals", TEX_UNIT.decals)
+      .i("uFaceSlots", TEX_UNIT.faceSlots)
+      .i("uFaceAtlas", TEX_UNIT.faceAtlas);
+  }
+
+  /** Queue the weather-free copy of the program labelled `label` (render/weather-free.ts). */
+  private queueWeatherFree(label: string, vs: string, fs: string): void {
+    this.programQueue.push({ label: clearLabel(label), vs, fs, assign: (p) => this.weatherFree.set(label, p) });
+  }
+
   private bindSamplers(): void {
-    // Every program may read the world (unused sampler uniforms are simply absent).
-    for (const p of this.builtPrograms) {
-      p.use()
-        .i("uTiles", TEX_UNIT.tiles)
-        .i("uWallDist", TEX_UNIT.wallDist)
-        .i("uOcclusion", TEX_UNIT.occlusion)
-        .i("uDecals", TEX_UNIT.decals)
-        .i("uFaceSlots", TEX_UNIT.faceSlots)
-        .i("uFaceAtlas", TEX_UNIT.faceAtlas);
-    }
+    // Every program may read the world.
+    for (const p of this.builtPrograms) this.bindWorldSamplers(p);
     this.composite
       .use()
       .i("uScene", TEX_UNIT.scene)
@@ -466,8 +501,9 @@ export class Renderer implements ProgramRegistry {
     const skip = this.skipEntities;
     for (let i = 0; i < list.length; i++) {
       const e = list[i]!;
-      const prog = this.entityPrograms.get(e.shader);
-      if (!prog || skip?.has(e.shader)) continue;
+      const full = this.entityPrograms.get(e.shader);
+      if (!full || skip?.has(e.shader)) continue;
+      const prog = this.weatherFree.pick(full, this.weatherShows);
       if (detail) this.timer.begin(additive ? "glow" : "entities", `${additive ? "add" : "ent"}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
