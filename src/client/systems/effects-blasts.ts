@@ -37,8 +37,8 @@ const PUFF_REACH = 0.55;
 const PUFF_SIZE = [0.4, 0.56] as const;
 /** How far a smoke puff's billow shows, as a share of its size (glsl/particles.ts kind 7). */
 export const PUFF_VISIBLE = 0.75;
-/** A puff's opacity at full density. */
-const PUFF_ALPHA = 0.72;
+/** A puff's opacity at full density (the shader thins the cloud's rim puffs, glsl/particles.ts). */
+const PUFF_ALPHA = 1;
 /** Light drift of wisps and blast smoke (m/s): the mean wind. */
 const DRIFT = { x: 0.24, y: 0.1 } as const;
 
@@ -266,13 +266,31 @@ export function onSmoke(fx: FxEnv, e: SimEventMap["smoke"]): void {
 
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const puffs: SmokePuff[] = [];
+/** The puffs' drawing order: lowest first, so the camera above sees the cloud's top over its depths. */
+const order: number[] = [];
+
+/** Fill `out` with the indices of `list`, lowest puff first (insertion sort: a few dozen, reused, no garbage). */
+export function lowestFirst(list: readonly SmokePuff[], out: number[]): number[] {
+  out.length = list.length;
+  for (let i = 0; i < list.length; i++) {
+    const z = list[i]!.z;
+    let j = i;
+    while (j > 0 && list[out[j - 1]!]!.z > z) {
+      out[j] = out[j - 1]!;
+      j--;
+    }
+    out[j] = i;
+  }
+  return out;
+}
 /** The per-frame particle a smoke puff is handed over in (emit copies it). */
 const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.CarvedSmoke, seed: 0 };
 
 /**
  * Every cloud this frame: its puffs (from smokeExtent) and the canister at
  * its heart. The puffs are the cloud's own (CarvedSmoke: the shader cuts the
- * holes bullets and blasts carved through it), moved out of those holes.
+ * holes bullets and blasts carved through it), moved out of those holes, and
+ * drawn lowest first (the camera looks down on the cloud's sunlit top).
  */
 export function drawSmokes(fx: FxEnv, out: DrawLists): number {
   const { ctx } = fx;
@@ -285,7 +303,9 @@ export function drawSmokes(fx: FxEnv, out: DrawLists): number {
     drawGrenade(out, "smoke", c.x, c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
     if (extent.radius <= 0 || extent.density <= 0) continue;
     const carves = c.carves.length > 0 ? (smokeDisc(c)?.carves ?? []) : [];
-    for (const p of smokePuffs(c.id, c.age, extent, puffs)) {
+    smokePuffs(c.id, c.age, extent, puffs);
+    for (const k of lowestFirst(puffs, order)) {
+      const p = puffs[k]!;
       carveAside(carves, c.x + p.dx, c.y + p.dy, p.size, q);
       q.z = ground + p.z;
       q.size = p.size;

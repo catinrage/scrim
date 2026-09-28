@@ -50,6 +50,8 @@ float gEdgePx = 1.0;
 float gPxWorld = 1.0;
 /** The scale of the space the parts are drawn in (1: the world). */
 vec2 gScale = vec2(1.0);
+/** The least of the body smoke may hide (smoke-veil.ts): 0, or VEIL_LOCAL for the local player. */
+float gVeilFloor = 0.0;
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
@@ -205,6 +207,36 @@ void lay(inout Surf s, float a, float z, vec3 n, vec3 alb, vec3 emi, float spec,
 
 void layHit(inout Surf s, Hit h, vec3 alb, vec3 emi, float spec, float gloss) { lay(s, h.a, h.z, h.n, alb, emi, spec, gloss); }
 
+/** The smoke's own colour at p, lit as the cloud's puffs are (glsl/particles.ts puffLight, facing up). */
+vec3 smokeLitAt(vec3 p) {
+  vec3 up = vec3(0.0, 0.0, 1.0);
+  vec3 diff = ambientLight(p, up);
+  vec3 spec = vec3(0.0);
+  pointLights(p, up, 8.0, diff, spec);
+  float wrap = clamp((uSunDir.z + 0.45) / 1.45, 0.0, 1.0);
+  return vec3(0.8, 0.79, 0.77) * (uSunCol.rgb * sunShadow(p, up) * wrap + diff);
+}
+
+/**
+ * Smoke over the body at p (smoke-veil.ts), where it covers \`cover\`: its
+ * colour, rim, team glow and edge fade into the cloud, and once mostly hidden
+ * it writes the floor's depth, so the cloud's lower puffs (drawn next) cover
+ * it as they cover the floor round it. The local player (gVeilFloor > 0)
+ * stays a ghost of itself instead: what the smoke hides of it turns into the
+ * smoke's own lit colour, and its body is drawn over the cloud's puffs.
+ */
+void veilBody(vec3 p, float cover) {
+  float t = smokeVeil(p);
+  if (t >= 0.999) return;
+  if (gVeilFloor > 0.0) {
+    outColor.rgb = mix(smokeLitAt(p) * outColor.a, outColor.rgb, max(t, gVeilFloor));
+    if (cover >= 0.5) gl_FragDepth = depthOf(VEIL_TOP);
+    return;
+  }
+  outColor *= t;
+  if (t < VEIL_DEPTH_CUT) gl_FragDepth = depthOf(0.0);
+}
+
 /**
  * Light the layered surface where the ray meets it (world normals), add a rim
  * light that keeps the silhouette readable in the dark, apply fog of war as
@@ -231,6 +263,7 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
   // Depth (written by soldiers, dummies and dropped weapons: EntityDraw.depth): the body where it is
   // mostly opaque, the floor on its fringe and edge, so what lies below shows through them.
   gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : 0.0);
+  if (SMOKE_COUNT > 0) veilBody(rayAt(max(s.h, 0.0)) * vec3(gScale.x, gScale.x, gScale.y), s.a);
 }
 
 /** bodyOutAt() judged on the floor under \`base\` (a thing lying there). */

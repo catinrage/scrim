@@ -12,6 +12,7 @@ import type { ClientContext, FrameInfo } from "../client/system";
 import { PICKUP_RADIUS } from "../sim/drops";
 import { tilesClear } from "../sim/los";
 import { smokeDisc } from "../client/sight-carve";
+import { tagVeil } from "../client/smoke-veil";
 import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
 import { AIM_HEIGHT, type Team } from "../sim/types";
@@ -187,6 +188,7 @@ export class GameUi {
       (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y)),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
+      (s, p) => this.smokeVeil(ctx, myTeam, s, p.x, p.y),
     );
     this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj);
     this.drawDebug(ctx, frame, out, me, w, h);
@@ -215,6 +217,17 @@ export class GameUi {
     };
   }
 
+  /**
+   * How plainly soldier s at (x, y) shows through smoke, as its tag and blip do (client/smoke-veil.ts):
+   * teammates always; an enemy fades with its body and is gone once only a ghost of it shows.
+   */
+  private smokeVeil(ctx: ClientContext, team: Team | -1, s: Soldier, x: number, y: number): number {
+    const clouds = ctx.sim.state.smokes;
+    if (clouds.length === 0) return 1;
+    const me = ctx.sim.soldier(ctx.localId);
+    return tagVeil(clouds, s.team, team, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
+  }
+
   /** A body's name and team for the respawn prompt. */
   private whoIs(ctx: ClientContext, id: number): { name: string; team: Team | -1 } | null {
     const name = this.events.nameOf(id);
@@ -234,7 +247,7 @@ export class GameUi {
 
   private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
-    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y));
+    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y) && this.smokeVeil(ctx, me.team, s, s.x, s.y) > 0);
     this.radar.update({
       x: eye.x,
       y: eye.y,

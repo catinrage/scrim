@@ -32,7 +32,7 @@ void main() {
     // Soft footprint on the ground.
     float d = length(max(abs(p) - vec2(Lx - R * 0.6, 0.0), 0.0)) - R * 0.9;
     float a = (1.0 - smoothstep(-R * 0.6, R * 0.9, d)) * uP[1].z;
-    outColor = vec4(0.0, 0.0, 0.0, a);
+    outColor = veiled(vec4(0.0, 0.0, 0.0, a), vec3(vWorld, uEnt.z), 0.0);
     return;
   }
   // Body silhouette: an egg (HE) or a capsule-ended tube.
@@ -93,6 +93,7 @@ void main() {
   float rim = cover(abs(d) - px * 0.6, px) * 0.5;
   over(s, vec3(0.02), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.0, 8.0, rim * body);
   s.h = R;
-  outColor = finish(s);
+  // Inside a smoke cloud it fades with the smoke above it (smoke-veil.ts).
+  outColor = veiled(finish(s), vec3(vWorld, uEnt.z + R), 0.0);
 }
 `;
