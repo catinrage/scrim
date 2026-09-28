@@ -35,11 +35,12 @@ import { harness, kinds } from "./effects-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 
-/** The low wall of the user's night report: tiles x 18–20, y 18 (0.95 m), open earth either side. */
-export const WALL = { x0: 18, x1: 21, y0: 18, y1: 19 } as const;
-/** The player just south of it and Viper about 2 m behind its far side (the `heights-wall` scenario). */
-export const SOUTH = { x: 19.4, y: 19.75 } as const;
-export const NORTH = { x: 20.6, y: 15.9 } as const;
+/**
+ * The low wall of the user's night report is tiles x 18–20, y 18 (0.95 m), open earth either side: the player just
+ * south of it and Viper about 2 m behind its far side (the `heights-wall` scenario).
+ */
+const SOUTH = { x: 19.4, y: 19.75 } as const;
+const NORTH = { x: 20.6, y: 15.9 } as const;
 
 /** A Dust Yard sim with the local player at `at` and fog of war on; the eye is the player's. */
 function sighted(at: { x: number; y: number }, smokes: SmokeCloud[] = []): { sim: Sim; v: Visibility; me: number; bot: number } {
