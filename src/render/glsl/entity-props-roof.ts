@@ -9,7 +9,8 @@
  * toward the open side and overhanging it, with a scalloped valance that
  * flutters in the wind. uP[0]: tile centre xy, slope direction xy (unit).
  * uP[1]: seed, opacity (it fades while a soldier stands under it), 0, 0.
- * The quad lies at the awning's height.
+ * The quad lies at the awning's height. The fog of war sees it as the roof it
+ * hangs from (roofOut: always seen), not the floor tile under it.
  */
 import { PROP_PRELUDE } from "./entity-props";
 
@@ -149,6 +150,7 @@ void main() {
     // The shadowed rope line where the canvas is tied to the beam.
     col.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.05, s)) * 0.4;
   }
-  propOut(col, c, a > 0.0 ? z : 0.0);
+  // A roof piece: seen as the roof it hangs from is (never fogged by the pillars beside it).
+  roofOut(col, c, a > 0.0 ? z : 0.0);
 }
 `;

@@ -110,6 +110,19 @@ void propOut(vec4 c, vec2 base, float z) {
   gl_FragDepth = depthOf(max(z, 0.0));
 }
 
+/**
+ * Finish a roof piece (an awning on the arcade's roof line, 2.1–2.55 m): like
+ * the roofs and wall tops it hangs from, always seen by the fog of war — never
+ * greyed by a pillar between the eye and it, so it cannot flip as the player
+ * walks — only dimmed by the focus cone behind the aim. Depth at its height.
+ */
+void roofOut(vec4 c, vec2 base, float z) {
+  gHalo *= 1.0 - smoothstep(0.55, 1.0, length(vLocal / uHalf));
+  vec3 col = c.a > 0.0 ? fogColor(c.rgb / c.a, 1.0, mix(1.0, focusAt(base), max(uEye.w, 0.0))) * c.a : vec3(0.0);
+  outColor = vec4(col + gHalo, c.a);
+  gl_FragDepth = depthOf(max(z, 0.0));
+}
+
 /** A soft contact shadow on the floor around a base of radius r (premultiplied black). */
 vec4 contactShadow(vec2 base, float r, float strength) {
   float d = length(rayO - base);

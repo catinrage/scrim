@@ -17,6 +17,8 @@ import { createPost } from "../src/client/post";
 import { skyExposure } from "../src/client/sky";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import type { CasterView } from "../src/render/frame";
+import { PROP_PRELUDE } from "../src/render/glsl/entity-props";
+import { AWNING_FS } from "../src/render/glsl/entity-props-roof";
 import { MAX_CASTERS, MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
@@ -200,6 +202,17 @@ describe("props", () => {
     props.forEach((p, i) => p.kind === "awning" && bySeed.set(seeds[i]!, (bySeed.get(seeds[i]!) ?? 0) + 1));
     expect([...bySeed.values()].every((n) => n === 2)).toBe(true);
     expect(bySeed.size).toBe(awnings.length / 2);
+  });
+
+  test("the fog of war sees an awning as the roof it hangs from: never greyed by a pillar, so it cannot flip as you walk", () => {
+    // Regression: judged at the floor tile under it (and then at its height from the eye), the pillars between the
+    // eye and each bay greyed every awning but the one overhead, and they popped as the player walked the arcade.
+    const own = AWNING_FS.slice(AWNING_FS.indexOf(PROP_PRELUDE) + PROP_PRELUDE.length);
+    expect(own).toContain("roofOut(col, c,");
+    expect(own).not.toContain("propOut(");
+    const roofOut = PROP_PRELUDE.slice(PROP_PRELUDE.indexOf("void roofOut("), PROP_PRELUDE.indexOf("}", PROP_PRELUDE.indexOf("void roofOut(")));
+    expect(roofOut).toContain("fogColor(c.rgb / c.a, 1.0,");
+    expect(roofOut).not.toMatch(/seenAt|visibilityAt|applyFog/);
   });
 
   test("projected bounds hold the prop's foot and grow outward with its height, as the camera sees it", () => {
