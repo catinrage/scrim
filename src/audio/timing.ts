@@ -21,6 +21,16 @@ import { CUE_INFO, type Cue } from "./cues";
 /** The most a batch of ticks is spread over (s): the frame loop's MAX_FRAME. */
 export const MAX_BATCH = 0.25;
 
+/**
+ * A cue's own delay (a tracer's flight, a casing's fall, a body's) is game
+ * time: in slow motion it sounds that much later in real time, with the thing
+ * it belongs to on screen (an impact when the slowed tracer lands). The
+ * distance delay (sound in air) comes on top, unscaled.
+ */
+export function realDelay(gameSeconds: number, timeScale: number): number {
+  return gameSeconds / Math.max(0.05, timeScale);
+}
+
 export class TickClock {
   private batchStart = Number.NaN;
 

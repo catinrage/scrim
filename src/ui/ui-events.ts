@@ -6,13 +6,16 @@
  *
  * A hit is shown when its tracer arrives (client/tracer.ts), as the target's
  * flinch and blood are: the hit marker, the damage number and the kill-feed
- * row wait for it (the counters count the sim's events at once).
+ * row wait for it (the counters count the sim's events at once), and so do
+ * the health, armour and life the views print (`vitals`: the HUD's, a name
+ * tag's bar, the radar's blips).
  */
 import { CUE_INFO } from "../audio/cues";
 import { hearingRange } from "../audio/spatial";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
 import type { DamageSource, Team } from "../sim/types";
+import { ShownVitals } from "../client/shown-vitals";
 import { TracerClock } from "../client/tracer";
 
 export interface FeedEntry {
@@ -110,6 +113,8 @@ export class UiEvents {
   readonly newPings: Ping[] = [];
   private readonly lastPing = new Map<string, number>();
   private clock = 0;
+  /** Health, armour and life as shown: a blow counts when its tracer lands. */
+  readonly vitals: ShownVitals;
   /** Hits and kills wait for their tracer. */
   private readonly tracers: TracerClock;
   private readonly unsub: (() => void)[] = [];
@@ -120,8 +125,10 @@ export class UiEvents {
   ) {
     const ev = sim.events;
     this.tracers = new TracerClock(() => sim.state.time);
+    this.vitals = new ShownVitals(() => sim.state.time);
     this.unsub.push(
       this.tracers.follow(ev),
+      this.vitals.follow(ev),
       ev.on("death", (e) => this.onDeath(e)),
       ev.on("hit", (e) => this.onHit(e)),
       ev.on("bullet", (e) => this.onBullet(e)),
@@ -147,6 +154,7 @@ export class UiEvents {
   /** Age the lists by `dt` (real seconds); show the hits whose tracers have arrived by `time` (the sim's clock). */
   update(dt: number, time = this.sim.state.time): void {
     this.tracers.update(time);
+    this.vitals.update(time, this.sim.state.soldiers);
     this.clock += dt;
     age(this.feed, dt, FEED_LIFE);
     age(this.numbers, dt, NUMBER_LIFE);

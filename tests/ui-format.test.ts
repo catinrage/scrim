@@ -16,8 +16,10 @@ import {
   sandboxStatus,
   reloadProgress,
   respawnModel,
+  shownVitals,
   spreadPixels,
 } from "../src/ui/format";
+import { SIM_VITALS, type VitalsView } from "../src/client/shown-vitals";
 import { addAt, cmd, hold, rangeSim } from "./sim-fixtures";
 
 const VIEW = { viewHeight: 15, height: 20.4 };
@@ -56,6 +58,23 @@ describe("HUD view model", () => {
     // Alive, or with nothing remembered, the model is shown as it is.
     expect(heldWhileDown(alive, null)).toBe(alive);
     expect(heldWhileDown(dead, null)).toBe(dead);
+  });
+
+  test("health and life as shown: a killing round in flight keeps the player up, gun in hand, at its health", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    s.hp = 40;
+    const alive = hudModel(s, sim.rules);
+    s.alive = false;
+    s.hp = 0;
+    s.slots[0] = null;
+    s.activeSlot = 2;
+    const inFlight: VitalsView = { hp: (v) => v.hp + 40, armour: (v) => v.armour, alive: () => true };
+    const m = shownVitals(heldWhileDown(hudModel(s, sim.rules), alive), s, inFlight);
+    expect(m).toMatchObject({ alive: true, hp: 40, hpFill: 0.4, weapon: "carbine" });
+    // Nothing in flight: the model as it is.
+    const dead = hudModel(s, sim.rules);
+    expect(shownVitals(dead, s, SIM_VITALS)).toBe(dead);
   });
 
   test("infinite ammo shows ∞ for the reserve and every grenade", () => {

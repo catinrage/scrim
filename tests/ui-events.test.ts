@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import type { Sim } from "../src/sim/sim";
 import { FEED_LIFE, FEED_MAX, PING_GAP, UiEvents, type Listener } from "../src/ui/ui-events";
+import { TRACER_SPEED } from "../src/client/tracer";
 import { addAt, arm, cmd, DUMMY_RANGE, rangeSim, runTicks } from "./sim-fixtures";
 
 interface Ear {
@@ -41,7 +42,7 @@ describe("UI event memory", () => {
   test("shooting an enemy raises hit markers, damage numbers merged per target, and a kill in the feed", () => {
     const { sim, ui, me, foe } = setup();
     fire(sim, me, 0, 64);
-    // The hits show once their tracers have arrived (4 m at 80 m/s: long since, a second on).
+    // The hits show once their tracers have arrived (4 m at 300 m/s: long since, a second on).
     ui.update(0);
     expect(sim.soldier(foe)!.alive).toBe(false);
     expect(ui.counts.hits).toBeGreaterThanOrEqual(3);
@@ -82,12 +83,13 @@ describe("UI event memory", () => {
     expect(foe.alive).toBe(false);
     expect(ui.counts.hits).toBe(1);
     expect(ui.counts.kills).toBe(1);
-    // 24 m at 80 m/s: the round lands 0.3 s after the shot.
-    ui.update(0, t + 0.2);
+    // 24 m at TRACER_SPEED: the round lands a few frames after the shot.
+    const flight = 24 / TRACER_SPEED;
+    ui.update(0, t + flight * 0.5);
     expect(ui.takeMarker()).toBe(0);
     expect(ui.numbers).toHaveLength(0);
     expect(ui.feed).toHaveLength(0);
-    ui.update(0, t + 0.32);
+    ui.update(0, t + flight + 0.01);
     expect(ui.takeMarker()).toBe(2);
     expect(ui.numbers).toHaveLength(1);
     expect(ui.feed).toHaveLength(1);

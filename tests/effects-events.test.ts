@@ -18,7 +18,7 @@ const DAY_LIGHT_BEFORE = 0.22;
 import { DECAL_KIND } from "../src/render/decals";
 import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
-import { AIM_HEIGHT } from "../src/sim/types";
+import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
 
 const fire = (h: Harness, aim: number): Map<number, Command> =>
@@ -123,8 +123,9 @@ describe("gunfire", () => {
     const start = h.ctx.lit.peek(core)!;
     expect(Math.hypot(start.x - m.x, start.y - m.y)).toBeLessThan(0.02);
     expect(start.z).toBeCloseTo(m.z, 5);
-    // Just after the head arrives (80 m/s), while the tail is still coming in: the head waits at the impact.
-    h.tick(Math.hypot(hit.x - m.x, hit.y - m.y) / TRACER_SPEED + 0.005);
+    // Just after the head arrives, while the tail is still coming in: the head waits at the impact
+    // (the step that fired it has already flown it one tick).
+    h.tick(Math.hypot(hit.x - m.x, hit.y - m.y) / TRACER_SPEED - TICK_DT + 0.002);
     const b = h.ctx.lit.batch().data;
     let head = -1;
     for (let i = 0; i < h.ctx.lit.count; i++) if (h.ctx.lit.peek(i)!.kind === LIT_KIND.Tracer) head = i;
@@ -144,8 +145,11 @@ describe("gunfire", () => {
     expect(marks()).toBe(0);
     const m = muzzleAnchor(me, "carbine", me.aim);
     const flight = Math.hypot(impacts[0]!.x - m.x, impacts[0]!.y - m.y) / TRACER_SPEED;
-    expect(flight).toBeGreaterThan(0.05);
-    for (let t = 0; t < flight + 0.02; t += 1 / 120) h.tick(1 / 120);
+    // Longer than the tick that fired it (which the harness has already played).
+    expect(flight).toBeGreaterThan(TICK_DT * 1.5);
+    h.tick(flight - TICK_DT - 0.003);
+    expect(marks()).toBe(0);
+    h.tick(0.006);
     expect(marks()).toBe(1);
   });
 

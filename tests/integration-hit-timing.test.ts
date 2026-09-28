@@ -7,6 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { DEBUG_EXT } from "../src/client/debug-ext";
+import { TRACER_SPEED } from "../src/client/tracer";
 import { BUTTON } from "../src/sim/command";
 import { fullItem } from "../src/sim/state";
 import { headlessGame } from "./game-fixtures";
@@ -48,16 +49,17 @@ describe("hit feedback waits for the tracer", () => {
     expect(viper.alive).toBe(false);
     const killedAt = game.sim.state.time;
     const stats = () => ui.stats!() as { markers: number; numbers: number; feed: number; kills: number };
-    // The sim knows at once; the screen does not yet (24 m at 80 m/s is 0.3 s).
+    // The sim knows at once; the screen does not yet (24 m at TRACER_SPEED: a few frames).
+    const flight = 24 / TRACER_SPEED;
     expect(stats().kills).toBe(1);
     expect(soldier.fallen!(viper.id as never)).toBe(false);
     expect(stats()).toMatchObject({ markers: 0, numbers: 0, feed: 0 });
     expect(loose(h)).toBe(0);
-    while (game.sim.state.time < killedAt + 0.2) game.advance(DT);
+    while (game.sim.state.time < killedAt + flight * 0.5) game.advance(DT);
     expect(soldier.fallen!(viper.id as never)).toBe(false);
     expect(stats().feed).toBe(0);
     expect(loose(h)).toBe(0);
-    while (game.sim.state.time < killedAt + 0.34) game.advance(DT);
+    while (game.sim.state.time < killedAt + flight + 0.04) game.advance(DT);
     expect(soldier.fallen!(viper.id as never)).toBe(true);
     expect(stats().markers).toBeGreaterThan(0);
     expect(stats().numbers).toBe(1);
@@ -76,8 +78,9 @@ describe("hit feedback waits for the tracer", () => {
     const drop = game.sim.state.drops.find((d) => !d.fromRack)!;
     // Drawn about a tracer's flight behind the sim: close to the hands, well short of the sim's gun.
     const first = gun().params;
-    expect(Math.hypot(first[0]! - 29.5, first[1]! - 4.5)).toBeLessThan(0.25);
-    expect(Math.hypot(drop.x - 29.5, drop.y - 4.5)).toBeGreaterThan(0.4);
+    const drawn = Math.hypot(first[0]! - 29.5, first[1]! - 4.5);
+    expect(drawn).toBeLessThan(0.15);
+    expect(Math.hypot(drop.x - 29.5, drop.y - 4.5)).toBeGreaterThan(drawn + 0.2);
     // Once it has settled, it is drawn where the sim has it.
     for (let i = 0; i < 240 * 3; i++) game.advance(DT);
     const last = gun().params;

@@ -63,24 +63,26 @@ const hit = (x: number): SimEvent => ({
 });
 
 describe("impact sounds wait for the tracer", () => {
-  test("one tracer speed for the effects and the audio (PLAN §4: about 80 m/s)", () => {
+  test("one tracer speed for the effects and the audio (PLAN §4: about 300 m/s, a hit a few frames after the shot)", () => {
     expect(EFFECTS_TRACER_SPEED).toBe(TRACER_SPEED);
-    expect(TRACER_SPEED).toBe(80);
-    expect(tracerTime(0, 0, 40, 0)).toBeCloseTo(0.5, 6);
+    expect(TRACER_SPEED).toBe(300);
+    expect(tracerTime(0, 0, 30, 0)).toBeCloseTo(0.1, 6);
+    // A 24 m shot across the courtyard lands within five frames at 60 fps.
+    expect(tracerTime(0, 0, 24, 0)).toBeLessThan(5 / 60);
   });
 
-  test("a wall 40 m from the muzzle cracks (and whines) half a second after the shot", () => {
+  test("a wall 40 m from the muzzle cracks (and whines) when the tracer gets there", () => {
     const [crack, whine] = cues(impact("carbine", 40.5), world({ x: 0.5, y: 0 }));
     expect(crack).toMatchObject({ name: "impact" });
-    expect(crack!.delay).toBeCloseTo(0.5, 6);
+    expect(crack!.delay).toBeCloseTo(40 / TRACER_SPEED, 6);
     expect(whine).toMatchObject({ name: "ricochet" });
-    expect(whine!.delay).toBeCloseTo(0.51, 6);
+    expect(whine!.delay).toBeCloseTo(40 / TRACER_SPEED + 0.01, 6);
   });
 
   test("the body hit waits too, and so does the shooter's hit marker (it shows when the round lands)", () => {
     const out = cues(hit(24.5), world({ x: 0.5, y: 0 }));
-    expect(out.find((c) => c.name === "bodyHit")!.delay).toBeCloseTo(0.3, 6);
-    expect(out.find((c) => c.name === "hitMarker")!.delay).toBeCloseTo(0.3, 6);
+    expect(out.find((c) => c.name === "bodyHit")!.delay).toBeCloseTo(24 / TRACER_SPEED, 6);
+    expect(out.find((c) => c.name === "hitMarker")!.delay).toBeCloseTo(24 / TRACER_SPEED, 6);
   });
 
   test("the fallen body's thud waits for the killing tracer, then the fall", () => {
@@ -88,7 +90,7 @@ describe("impact sounds wait for the tracer", () => {
     const quick = cues({ ...death, source: "knife" }, world({ x: 0.5, y: 0 }))[0]!;
     const far = cues(death, world({ x: 0.5, y: 0 }))[0]!;
     expect(far.name).toBe("death");
-    expect(far.delay - quick.delay).toBeCloseTo(0.3, 6);
+    expect(far.delay - quick.delay).toBeCloseTo(24 / TRACER_SPEED, 6);
   });
 
   test("a knife strikes at once, and an unknown muzzle plays at the event", () => {

@@ -8,13 +8,11 @@
  */
 import type { SimEventMap } from "../../sim/events";
 import type { Surface } from "../../sim/map-types";
-import type { DamageSource } from "../../sim/types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
 import { FALLEN } from "../rig/death";
 import { DRAW_SCALE } from "../rig/space";
 import { TIER, type FxEnv } from "./effects-core";
-import { TRACER_SPEED } from "./effects-guns";
 import {
   BLOOD,
   BLOOD_DECAL,
@@ -56,29 +54,10 @@ function wallMarksAlive(fx: FxEnv): number[] {
   return list;
 }
 
-/** Guns whose bullets fly as tracers (a knife or a blast strikes at once). */
-const GUNS: ReadonlySet<DamageSource> = new Set<DamageSource>(["carbine", "scattergun", "longshot", "sidearm"]);
-
-/**
- * Seconds until the tracer of `shooter`'s last shot reaches (x, y) from the
- * drawn muzzle: what a bullet strikes shows when its tracer gets there, not
- * before (the sim's bullet is instant, the tracer flies at TRACER_SPEED).
- */
-export function tracerDelay(fx: FxEnv, shooterId: number, source: DamageSource, x: number, y: number): number {
-  const m = GUNS.has(source) ? fx.muzzles.get(shooterId) : undefined;
-  return m ? Math.hypot(x - m.x, y - m.y) / TRACER_SPEED : 0;
-}
-
-/** Run `show` when the tracer arrives (at once when it is already there). */
-function whenTracerArrives(fx: FxEnv, delay: number, show: () => void): void {
-  if (delay < 1 / 240) show();
-  else fx.after(delay, show);
-}
-
-/** A bullet (or a knife) struck a wall face or the floor: shown when its tracer gets there. */
+/** A bullet (or a knife) struck a wall face or the floor: shown when its tracer gets there (FxEnv.whenTracerArrives). */
 export function onImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
   fx.count("impact");
-  whenTracerArrives(fx, tracerDelay(fx, e.soldierId, e.weapon, e.x, e.y), () => showImpact(fx, e));
+  fx.whenTracerArrives(e.soldierId, e.weapon, e.x, e.y, () => showImpact(fx, e));
 }
 
 function showImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
@@ -197,7 +176,7 @@ function floorImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void
 /** A body took a blow: blood mist and droplets (soldiers), straw and dust (dummies), when the tracer gets there. */
 export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   fx.count("hit");
-  whenTracerArrives(fx, tracerDelay(fx, e.attackerId, e.source, e.x, e.y), () => showHit(fx, e));
+  fx.whenTracerArrives(e.attackerId, e.source, e.x, e.y, () => showHit(fx, e));
 }
 
 function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
@@ -253,7 +232,7 @@ export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
   fx.count("death");
   const { rng } = fx;
   if (e.victimKind === "dummy") {
-    whenTracerArrives(fx, tracerDelay(fx, e.killerId, e.source, e.x, e.y), () => {
+    fx.whenTracerArrives(e.killerId, e.source, e.x, e.y, () => {
       if (!fx.hidden(null, e.x, e.y)) straw(fx, e.x, e.y, 0.9, e.angle, 22);
     });
     return;
@@ -266,7 +245,7 @@ export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
   const hidden = fx.hidden(fx.teamOf(e.victimId), x, y, z);
   const size = rng.range(0.85, 1.15);
   const rot = rng.range(0, Math.PI * 2);
-  const delay = tracerDelay(fx, e.killerId, e.source, e.x, e.y);
+  const delay = fx.tracerDelay(e.killerId, e.source, e.x, e.y);
   POOL_STEPS.forEach((t, i) => {
     const r = POOL_RADIUS * size * Math.sqrt((i + 1) / POOL_STEPS.length);
     fx.after(delay + t, () => fx.decals.add({ x, y, z, radius: r, rot, kind: DECAL_KIND.BloodPool, color: BLOOD_POOL, alpha: 0.32, seed }, hidden));

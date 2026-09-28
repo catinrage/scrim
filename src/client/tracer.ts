@@ -1,6 +1,8 @@
 /**
  * Tracers (PLAN §4 "Hitscan"): the sim's bullet is instant; its tracer is only
- * a visual, flying at TRACER_SPEED so the eye can follow it. What a bullet
+ * a visual, flying at TRACER_SPEED: a bright streak that crosses the screen in
+ * two or three frames, so a hit feels instant and slow motion lets the eye
+ * follow it. What a bullet
  * strikes shows (effects), sounds (audio) and is felt (the target's flinch or
  * fall, the hit marker, the damage number, the kill feed) when its tracer gets
  * there: the sim stays authoritative, only the presentation waits.
@@ -10,8 +12,12 @@ import type { Emitter } from "../core/events";
 import type { SimEventMap } from "../sim/events";
 import type { DamageSource } from "../sim/types";
 
-/** Tracers fly this fast (m/s): slow enough for the eye to follow (PLAN §4). */
-export const TRACER_SPEED = 80;
+/**
+ * Tracers fly this fast (m/s, PLAN §4): 5 m a frame at 60 fps, so a hit across
+ * the courtyard lands a few frames after the shot (80 m/s, the first speed,
+ * showed the target hurt while the round was plainly still in the air).
+ */
+export const TRACER_SPEED = 300;
 
 /** Seconds a tracer takes from (x0, y0) to (x1, y1). */
 export const tracerTime = (x0: number, y0: number, x1: number, y1: number): number => Math.hypot(x1 - x0, y1 - y0) / TRACER_SPEED;

@@ -8,11 +8,15 @@
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
-import type { Team } from "../../sim/types";
+import type { DamageSource, Team } from "../../sim/types";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
+import { TRACER_SOURCES, tracerTime } from "../tracer";
 import { DecalQueue } from "./effects-decals";
+
+/** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
+const AT_ONCE = 1 / 240;
 
 /** Light priorities: above the lamps (0), so a flash is never the one dropped. */
 export const PRIORITY = { muzzle: 2, flash: 4, explosion: 6 } as const;
@@ -203,6 +207,23 @@ export class FxEnv {
   /** Run `run` after `delay` game seconds (dropped on a restart). */
   after(delay: number, run: () => void): void {
     this.later.push({ at: this.time + delay, run });
+  }
+
+  /**
+   * Seconds until the tracer of `shooterId`'s last shot reaches (x, y) from the
+   * drawn muzzle (client/tracer.ts: the sim's bullet is instant, its tracer flies
+   * at TRACER_SPEED); 0 for a knife, a blast or an unknown muzzle.
+   */
+  tracerDelay(shooterId: number, source: DamageSource, x: number, y: number): number {
+    const m = TRACER_SOURCES.has(source) ? this.muzzles.get(shooterId) : undefined;
+    return m ? tracerTime(m.x, m.y, x, y) : 0;
+  }
+
+  /** Run `show` when that tracer arrives (at once when it is already there): what a bullet strikes shows then, not before. */
+  whenTracerArrives(shooterId: number, source: DamageSource, x: number, y: number, show: () => void): void {
+    const delay = this.tracerDelay(shooterId, source, x, y);
+    if (delay < AT_ONCE) show();
+    else this.after(delay, show);
   }
 
   update(dt: number): void {
