@@ -24,7 +24,7 @@ import { handleSwitching } from "../switching";
 import { TICK_DT } from "../types";
 import { behaviourOf, type ButtonState } from "./behaviours";
 import type { ItemDef } from "./types";
-import { wielderOf, type Wielder } from "./wielder";
+import { wielderOf, type HandState, type Wielder } from "./wielder";
 
 /** One tick of a living soldier's hands. `cmd` is sanitised; `s.buttons` still holds last tick's buttons. */
 export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
@@ -52,6 +52,9 @@ type Button = { -readonly [K in keyof ButtonState]: ButtonState[K] };
 const fireButton: Button = { held: false, pressed: false, cycling: false };
 const altButton: Button = { held: false, pressed: false, cycling: false };
 
+/** The item is up and not reloading: an Alt that acts on its press, and R, work only then. */
+const ready = (h: HandState): boolean => h.drawTimer <= 0 && h.reloadStage === "idle";
+
 /** A button's state this tick, in one of the two scratch records (behaviours never keep it). */
 function button(out: Button, cmd: Command, prev: number, bit: number, cycling: boolean): ButtonState {
   out.held = hasButton(cmd.buttons, bit);
@@ -74,13 +77,12 @@ export function useHeld(
   cycling: boolean,
 ): boolean {
   const h = w.hands;
-  const ready = h.drawTimer <= 0 && h.reloadStage === "idle";
   const fire = button(fireButton, cmd, prev, BUTTON.Fire, cycling);
   const alt = button(altButton, cmd, prev, BUTTON.Alt, cycling);
   const onAlt = def.alt ? behaviourOf(def.alt) : null;
   // An Alt that acts on its press (a zoom), with the item up and not reloading.
-  if (def.alt && onAlt?.onPress && alt.pressed && ready) onAlt.use(ctx, w, item, def, def.alt, alt);
-  if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready && canReload(item, def.ammo, ctx.state.rules)) startReload(ctx, w, def);
+  if (def.alt && onAlt?.onPress && alt.pressed && ready(h)) onAlt.use(ctx, w, item, def, def.alt, alt);
+  if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready(h) && canReload(item, def.ammo, ctx.state.rules)) startReload(ctx, w, def);
   const fired = def.fire ? behaviourOf(def.fire).use(ctx, w, item, def, def.fire, fire) : false;
   // Alt's own action (the knife's stab) only while Fire is up and did nothing.
   if (fired || fire.held || !def.alt || !onAlt || onAlt.onPress) return fired;
