@@ -307,15 +307,19 @@ export const UI_SCENARIOS: Scenarios = patient({
     await stage(page);
     await run(page, `__echo.setAim(12, 17.5)`);
     await step(page, 0.2);
-    // The radar's lit area is the fog of war's line of sight: just inside each ray's reach is seen, just past it is not.
+    // The radar's lit area is the fog of war's line of sight: along each ray, what it lights (short of a low wall's
+    // shadow, then from its end to the reach) is what the eye sees, away from the edges.
     const agree = await get<{ n: number; bad: number; same: boolean }>(
       page,
       `(() => { const r = __echo.ext.ui.radarSight(); const v = __echo.game.visibility; let n = 0, bad = 0; const N = r.reach.length;
-        for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, d = r.reach[i], c = Math.cos(a), s = Math.sin(a); if (d > 30 || d < 0.6) continue; n++;
-          if (!v.canSee(r.x + c * (d - 0.3), r.y + s * (d - 0.3)) || v.canSee(r.x + c * (d + 0.3), r.y + s * (d + 0.3))) bad++; }
+        for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+          for (let d = 0.8; d < Math.min(30, r.reach[i] + 3); d += 0.5) {
+            if ([r.reach[i], r.from[i], r.to[i]].some((e) => Math.abs(d - e) < 0.3)) continue;
+            const lit = d < r.from[i] || (d >= r.to[i] && d < r.reach[i]);
+            n++; if (lit !== v.canSee(r.x + c * d, r.y + s * d)) bad++; } }
         return { n, bad, same: Math.hypot(r.x - v.eyeX, r.y - v.eyeY) < 1e-6 }; })()`,
     );
-    check(agree.same && agree.n > 60 && agree.bad <= agree.n * 0.05, `the radar's sight edge is the fog of war's (${agree.n - agree.bad} of ${agree.n} rays agree)`);
+    check(agree.same && agree.n > 600 && agree.bad <= agree.n * 0.05, `the radar's lit area is the fog of war's (${agree.n - agree.bad} of ${agree.n} points agree)`);
     // Somewhere the player hears but cannot see (behind the spawn's north wall).
     const spot = await get<{ x: number; y: number } | null>(
       page,

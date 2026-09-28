@@ -8,12 +8,12 @@
  * - grenades: random throws from all over the map come to rest, never inside
  *   a wall or a prop, and props collide at the heights their shaders draw;
  * - fog of war: the eye's occlusion row (client/sight.ts, the CPU reference of
- *   the GPU pass) follows the sim's line of sight (Visibility.canSee),
- *   smoke included;
+ *   the GPU pass) follows the sim's line of sight from eye height
+ *   (Visibility.canSee), low walls' shadows and smoke included;
  * - the page's URL options (?manual stills the bots).
  */
 import { describe, expect, test } from "bun:test";
-import { canSeePoint, EYE_SIGHT_MAX, SIGHT_EPS, sightReach, type SmokeDisc } from "../src/client/sight";
+import { canSeePoint, EYE_SIGHT_MAX, SIGHT_EPS, shadowEnd, sightAlong, sightReach, type SmokeDisc } from "../src/client/sight";
 import { optionsFromQuery } from "../src/client/url-options";
 import { DEFAULT_BOTS } from "../src/client/game";
 import { casterFor } from "../src/client/world-props";
@@ -27,7 +27,7 @@ import { PROP_INFO } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
 import { smokeExtent } from "../src/sim/smoke";
 import type { SmokeCloud } from "../src/sim/state";
-import { TICK_DT, type GunId } from "../src/sim/types";
+import { EYE_HEIGHT, TICK_DT, type GunId } from "../src/sim/types";
 import { Rng } from "../src/core/rng";
 
 const MAP = parseMap(DUST_YARD);
@@ -210,7 +210,7 @@ describe("grenades on Dust Yard", () => {
 describe("fog of war follows the sim's line of sight", () => {
   const cloud = (x: number, y: number, age: number): SmokeCloud => ({ id: 1, x, y, age, duration: 16.25, radius: 3.5, carves: [] });
 
-  test("on Dust Yard, with and without smoke, the eye row's exact ray and lineOfSight agree but on the reach boundary", () => {
+  test("on Dust Yard, with and without smoke, the eye row's exact ray and lineOfSight from eye height agree but on edges", () => {
     const rng = new Rng(21);
     const map = new Sim(MAP).map;
     const eyes = [
@@ -224,6 +224,7 @@ describe("fog of war follows the sim's line of sight", () => {
     ];
     let checked = 0;
     let disagree = 0;
+    let shadowed = 0;
     for (const [ex, ey] of eyes) {
       for (const clouds of [[], [cloud(ex! + rng.range(-5, 5), ey! + rng.range(-4, 4), 6)], [cloud(ex!, ey!, 1.2)]]) {
         const discs: SmokeDisc[] = clouds.map((c) => ({ x: c.x, y: c.y, ...smokeExtent(c) }));
@@ -233,18 +234,24 @@ describe("fog of war follows the sim's line of sight", () => {
           if (map.isSolid(Math.floor(x), Math.floor(y))) continue;
           const d = Math.hypot(x - ex!, y - ey!);
           if (d < 0.05) continue;
-          const row = canSeePoint(map, ex!, ey!, x, y, discs);
-          const sim = d <= EYE_SIGHT_MAX && lineOfSight(map, clouds, ex!, ey!, x, y);
+          const z = k % 4 === 0 ? EYE_HEIGHT : 0;
+          const row = canSeePoint(map, ex!, ey!, x, y, discs, z);
+          const sim = d <= EYE_SIGHT_MAX && lineOfSight(map, clouds, ex!, ey!, x, y, EYE_HEIGHT, z);
           checked++;
+          if (sim && !lineOfSight(map, clouds, ex!, ey!, x, y)) shadowed++;
           if (row === sim) continue;
           disagree++;
-          // Only where the point sits within the row's slack of its reach (a ray clipping a block's corner).
-          const reach = sightReach(map, ex!, ey!, (x - ex!) / d, (y - ey!) / d, discs);
-          expect(Math.abs(d - reach)).toBeLessThanOrEqual(SIGHT_EPS + 0.1);
+          // Only on an edge: within the row's slack of its reach (a ray clipping a block's corner) or of
+          // where a low wall's shadow ends, or behind a second low run the row does not keep.
+          const r = sightAlong(map, ex!, ey!, (x - ex!) / d, (y - ey!) / d, discs);
+          const edge = Math.min(Math.abs(d - r.hard), Math.abs(d - shadowEnd(r, EYE_HEIGHT)));
+          expect(edge <= SIGHT_EPS + 0.1 || (row && !sim && r.height > 0 && d > shadowEnd(r, EYE_HEIGHT))).toBe(true);
         }
       }
     }
     expect(checked).toBeGreaterThan(3000);
+    // The eye sees over low walls: floor-to-floor sight would have hidden these.
+    expect(shadowed).toBeGreaterThan(10);
     expect(disagree / checked).toBeLessThan(0.005);
   });
 

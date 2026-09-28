@@ -203,7 +203,7 @@ export const SIGNATURE_SCENARIOS: Scenarios = {
     // The firefight: the bots think and shoot; the player (god mode) fires back at whoever it sees.
     await run(page, `(() => { const g = __echo.game; g.puppets.clear(); Object.assign(g.settings, { botsAi: true, godMode: true }); g.applySettings(); })()`);
     const engage = `(() => { const g = __echo.game; const me = g.sim.soldier(g.localId);
-      const foes = g.sim.state.soldiers.filter((s) => s.alive && s.team !== me.team && g.visibility.canSee(s.x, s.y));
+      const foes = g.sim.state.soldiers.filter((s) => s.alive && s.team !== me.team && g.visibility.canSeeSoldier(s.x, s.y));
       foes.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
       if (foes[0]) __echo.setAim(foes[0].x, foes[0].y); return !!foes[0]; })()`;
     for (let i = 0; i < 6; i++) {

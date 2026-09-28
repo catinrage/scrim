@@ -8,7 +8,8 @@
  * queries are there, the GPU time per pass (gpu-readout.ts).
  */
 import type { LightInput } from "../client/frame-builder";
-import { marchReach, sightAlong, type Reach, type Sight, type SmokeDisc } from "../client/sight";
+import { marchReach, shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
+import { EYE_HEIGHT } from "../sim/types";
 import type { FrameStats } from "../client/system";
 import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
@@ -69,7 +70,7 @@ export class DebugOverlay {
   private drawn = false;
   /** Seconds since the card's text was written (Infinity: write at the next frame). */
   private cardAge = Infinity;
-  private readonly sight: Sight = { floor: 0, top: 0 };
+  private readonly sight: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   private readonly reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   /** Last frame's counts (scenarios check them). */
   readonly last = { bodies: 0, rays: 0, rows: 0, lights: 0 };
@@ -203,18 +204,31 @@ export class DebugOverlay {
     return f.rays.length;
   }
 
-  /** Occlusion rows on the CPU: row 0 (the eye, floor reach) and each shadowed light's hard reach. */
+  /**
+   * Occlusion rows on the CPU: row 0 (the eye: its reach, and a dark stroke
+   * along each ray over the floor a low wall's shadow hides) and each
+   * shadowed light's hard reach.
+   */
   private drawRows(g: CanvasRenderingContext2D, f: DebugFrame): number {
     let rows = 0;
     if (f.eye) {
       const e = f.eye;
+      const shade = new Path2D();
       g.beginPath();
       for (let i = 0; i < EYE_RAYS; i++) {
         const a = ((i + 0.5) / EYE_RAYS) * Math.PI * 2 - Math.PI;
-        sightAlong(f.map, e.x, e.y, Math.cos(a), Math.sin(a), f.smokes, this.sight);
-        const p = f.project(e.x + Math.cos(a) * this.sight.floor, e.y + Math.sin(a) * this.sight.floor, 0);
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        const r = sightAlong(f.map, e.x, e.y, c, s, f.smokes, this.sight);
+        const p = f.project(e.x + c * r.hard, e.y + s * r.hard, 0);
         if (i === 0) g.moveTo(p.x, p.y);
         else g.lineTo(p.x, p.y);
+        if (r.height <= 0) continue;
+        const end = Math.min(shadowEnd(r, EYE_HEIGHT), r.hard);
+        const q0 = f.project(e.x + c * r.far, e.y + s * r.far, 0);
+        const q1 = f.project(e.x + c * end, e.y + s * end, 0);
+        shade.moveTo(q0.x, q0.y);
+        shade.lineTo(q1.x, q1.y);
       }
       g.closePath();
       g.fillStyle = "rgba(108, 240, 255, 0.07)";
@@ -222,6 +236,9 @@ export class DebugOverlay {
       g.strokeStyle = "rgba(108, 240, 255, 0.85)";
       g.lineWidth = 1.2;
       g.stroke();
+      g.strokeStyle = "rgba(20, 40, 60, 0.55)";
+      g.lineWidth = 2;
+      g.stroke(shade);
       rows++;
     }
     let lights = 0;

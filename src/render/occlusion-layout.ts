@@ -8,21 +8,25 @@
  * covers the world angle rowAngle(i) = (i + 0.5) / OCC_ANGLES · 2π − π
  * (atan2 order, y down). Row 0 is the eye (fog of war), row 1 + i is light i.
  *
- * Light rows:
- *  - R: hard reach — metres to the first solid at least as tall as the light
- *  - G, B: where the first lower solid run along the ray starts and ends
- *       (= R when there is none): a light passes over a crate, but the crate
- *       still throws a shadow beyond it
+ * Every row is the one 2.5D line rule (sim/hitscan.ts) per angle from an
+ * origin at a height: a light at its own, the eye at EYE_HEIGHT (1.6 m).
+ *  - R: hard reach — metres to the first solid at least as tall as the
+ *       origin (the origin's own tile excepted). For the eye: walls and tall
+ *       blocks, or SMOKE_SEE_INTO past where the ray enters a dense smoke
+ *       cloud it crosses for more than that (the sim's smoke rule).
+ *  - G, B: where the low run along the ray starts and ends (= R when there
+ *       is none): solids lower than the origin, its own tile included; a
+ *       later run that starts inside the first one's shadow on the floor
+ *       joins it. A light passes over a crate but the crate shadows the
+ *       floor beyond it; the eye sees over it, and its top, but not the
+ *       floor just behind it.
  *  - A: the tallest solid in that run (0 when there is none)
- *
- * The eye's row (PLAN §3: every solid blocks sight):
- *  - R: floor reach — metres to the first solid of any height, or
- *       SMOKE_SEE_INTO past where the ray enters a dense smoke cloud it
- *       crosses for more than that (the sim's rule, sim/los.ts: what
- *       Visibility.canSee tests with lineOfSight)
- *  - G: low-top reach — when that solid is low (crates, sandbags, low walls),
- *       the far edge of its run: the eye looks down onto its whole top
- *  - B: = R; A: 0
+ * A point `dist` along the ray at height pz is lit (seen) when it is within
+ * R and, past the run, the line from the origin to it clears the run's far
+ * edge (rowShadow in glsl/lighting.ts, rowSees in client/sight.ts): so the
+ * floor behind a low wall is hidden up to far · 1.6 / (1.6 − 0.95) ≈ 2.5 ×
+ * far, the floor beyond is seen again, and anything above about 1.2 m
+ * behind it is always seen — the sim's lineOfSight from the eye.
  */
 import { SMOKE_SEE_DEPTH } from "../sim/los";
 import { MAX_LIGHTS } from "./frame-uniforms";
@@ -44,11 +48,6 @@ export const EYE_SIGHT_MAX = 48;
 export const SMOKE_SEE_INTO = SMOKE_SEE_DEPTH;
 /** Tile crossings a row walks at most (covers EYE_SIGHT_MAX diagonally). */
 export const SIGHT_STEPS = 100;
-/**
- * The eye's march lets solids up to this tall pass as a low run (so it knows
- * where their tops end); taller ones stop it. Just above the low height.
- */
-export const LOW_TOP_PASS = 1.0;
 /**
  * A smoke hole's axis shorter than this (m) is a disc (a blast's hole) —
  * float32's threshold on the GPU (glsl/smoke-carve.ts), used by the CPU

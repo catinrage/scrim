@@ -38,8 +38,7 @@ export async function gpuSightCheck(page: Page, label: string, box: [number, num
       `(() => {
         const g = __echo.game; g.render();
         const rows = g.renderer.occlusion.readRows();
-        const v = g.visibility; const N = 512; const [x0, y0, x1, y1] = ${js(box)};
-        const sample = (a) => { const f = (a / (2 * Math.PI) + 0.5) * N - 0.5; const f0 = Math.floor(f); const t = f - f0; const i = ((f0 % N) + N) % N; const j = (i + 1) % N; return rows[i * 4] * (1 - t) + rows[j * 4] * t; };
+        const v = g.visibility; const w = __echo.ext.world; const [x0, y0, x1, y1] = ${js(box)};
         let seed = 4242; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
         let n = 0, bad = 0, seen = 0;
         for (let k = 0; k < 6000; k++) {
@@ -49,10 +48,10 @@ export async function gpuSightCheck(page: Page, label: string, box: [number, num
           if (g.sim.map.isSolid(Math.floor(x), Math.floor(y))) continue;
           const d = Math.hypot(x - v.eyeX, y - v.eyeY);
           if (d < 0.5) continue;
-          const reach = sample(Math.atan2(y - v.eyeY, x - v.eyeX));
-          if (Math.abs(d - reach) < 0.1) continue;
-          const gpu = d <= reach;
+          const gpu = w.eyeSees(rows, x, y);
           const sim = v.canSee(x, y);
+          // Right on an edge the texels' angle and slack decide: skip points whose neighbours 0.1 m away disagree.
+          if (w.eyeSees(rows, x + 0.1, y) !== gpu || w.eyeSees(rows, x - 0.1, y) !== gpu || w.eyeSees(rows, x, y + 0.1) !== gpu || w.eyeSees(rows, x, y - 0.1) !== gpu) continue;
           n++; if (gpu !== sim) bad++; if (sim && !round) seen++;
         }
         return JSON.stringify({ n, bad, seen });

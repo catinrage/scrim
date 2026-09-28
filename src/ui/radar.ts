@@ -2,14 +2,17 @@
  * The round radar, top left (PLAN §4 "HUD (sketch)": "The round radar shows
  * your line of sight, teammates and recent sound pings"). North up (the
  * camera never rotates), centred on the local soldier: the map's walls from
- * a canvas drawn once, the eye's line of sight (the sim's sight rule, walls
- * then dense smoke, sampled round the eye like occlusion row 0), teammates,
- * enemies while seen, sound pings, and a slow Sonic Sense sweep.
+ * a canvas drawn once, the eye's line of sight (the sim's sight rule from eye
+ * height, sampled round the eye like occlusion row 0: lit out to the walls
+ * and dense smoke, but not the floor in a low wall's shadow — the fog of
+ * war's own rule, client/sight.ts), teammates, enemies while seen (eye to
+ * eye), sound pings, and a slow Sonic Sense sweep.
  */
 import type { GameMap } from "../sim/game-map";
 import type { SmokeCloud, Soldier } from "../sim/state";
 import type { Team } from "../sim/types";
-import { sightAlong, type Sight, type SmokeDisc } from "../client/sight";
+import { shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
+import { EYE_HEIGHT } from "../sim/types";
 import { smokeDisc } from "../client/sight-carve";
 import { el } from "./dom";
 import { TEAM_CSS } from "./format";
@@ -50,8 +53,11 @@ export class Radar {
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D | null;
   private mapLayer: HTMLCanvasElement | null = null;
+  /** Per direction: how far the eye sees, and the floor it does not see in between (a low wall's shadow: from, to). */
   private readonly reach = new Float32Array(SIGHT_RAYS);
-  private readonly sight: Sight = { floor: 0, top: 0 };
+  private readonly from = new Float32Array(SIGHT_RAYS);
+  private readonly to = new Float32Array(SIGHT_RAYS);
+  private readonly sight: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   private readonly discs: SmokeDisc[] = [];
   private sinceSight = Infinity;
   /** Where the last line of sight was cast from (the reaches are measured from there). */
@@ -141,9 +147,12 @@ export class Radar {
     this.canvas.height = want;
   }
 
-  /** The last cast, for scenarios: origin and reach per direction (i / SIGHT_RAYS of a turn from east). */
-  get lastSight(): { x: number; y: number; reach: number[] } {
-    return { x: this.castX, y: this.castY, reach: [...this.reach] };
+  /**
+   * The last cast, for scenarios: origin, and per direction (i / SIGHT_RAYS of
+   * a turn from east) the reach and the unseen stretch of floor [from, to).
+   */
+  get lastSight(): { x: number; y: number; reach: number[]; from: number[]; to: number[] } {
+    return { x: this.castX, y: this.castY, reach: [...this.reach], from: [...this.from], to: [...this.to] };
   }
 
   private castSight(f: RadarFrame): void {
@@ -154,10 +163,14 @@ export class Radar {
       const d = smokeDisc(c);
       if (d) this.discs.push(d);
     }
+    const cap = RADAR_RANGE * 1.5;
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
-      sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight);
-      this.reach[i] = Math.min(RADAR_RANGE * 1.5, this.sight.floor);
+      const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight);
+      const hard = Math.min(cap, s.hard);
+      this.reach[i] = hard;
+      this.from[i] = s.height > 0 ? Math.min(s.near, hard) : hard;
+      this.to[i] = s.height > 0 ? Math.min(shadowEnd(s, EYE_HEIGHT), hard) : hard;
     }
   }
 
@@ -171,17 +184,37 @@ export class Radar {
       g.fillRect(f.x - RADAR_RANGE, f.y - RADAR_RANGE, RADAR_RANGE * 2, RADAR_RANGE * 2);
       return;
     }
+    // Wedge by wedge: the floor seen up to a low wall's shadow, and again from its end to the reach (a wedge
+    // on the shadow's side edge, where one of its rays meets no low wall, is lit whole).
+    const x0 = this.castX;
+    const y0 = this.castY;
+    const at = (i: number, r: number): [number, number] => {
+      const a = (i / SIGHT_RAYS) * Math.PI * 2;
+      return [x0 + Math.cos(a) * r, y0 + Math.sin(a) * r];
+    };
+    const { from, to, reach } = this;
     g.beginPath();
     for (let i = 0; i < SIGHT_RAYS; i++) {
-      const a = (i / SIGHT_RAYS) * Math.PI * 2;
-      const r = this.reach[i]!;
-      const x = this.castX + Math.cos(a) * r;
-      const y = this.castY + Math.sin(a) * r;
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
+      const j = (i + 1) % SIGHT_RAYS;
+      const shaded = from[i]! < to[i]! && from[j]! < to[j]!;
+      g.moveTo(x0, y0);
+      g.lineTo(...at(i, shaded ? from[i]! : reach[i]!));
+      g.lineTo(...at(j, shaded ? from[j]! : reach[j]!));
+      g.closePath();
+      if (!shaded || (to[i]! >= reach[i]! && to[j]! >= reach[j]!)) continue;
+      g.moveTo(...at(i, to[i]!));
+      g.lineTo(...at(i, reach[i]!));
+      g.lineTo(...at(j, reach[j]!));
+      g.lineTo(...at(j, to[j]!));
+      g.closePath();
     }
-    g.closePath();
     g.fill();
+    g.beginPath();
+    for (let i = 0; i <= SIGHT_RAYS; i++) {
+      const p = at(i % SIGHT_RAYS, this.reach[i % SIGHT_RAYS]!);
+      if (i === 0) g.moveTo(...p);
+      else g.lineTo(...p);
+    }
     g.lineWidth = 1 / scale;
     g.strokeStyle = "rgba(255, 196, 120, 0.35)";
     g.stroke();
