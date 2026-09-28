@@ -1,8 +1,11 @@
 /**
- * ASCII map + legend → MapData (the Sonic Sense level-parser pattern).
+ * ASCII map + legend → MapData (the Sonic Sense level-parser pattern), then
+ * the def's lists: props anywhere (after the grid's markers), typed
+ * placements and the road graph (sim/map-placements.ts), all checked.
  * Throws a descriptive error on malformed input: maps fail fast at load time.
  */
 import { hash2 } from "../core/rng";
+import { isPlacementKind, NO_ROADS, roadProblems } from "./map-placements";
 import {
   FLOOR,
   PROP_INFO,
@@ -135,7 +138,34 @@ export function parseMap(def: MapDef): MapData {
     spawns.push({ x: s.x, y: s.y, team: s.marker.team, angle });
   }
 
-  return { def, w, h, ...out, spawns, props, dummies, waypoints };
+  const inside = (x: number, y: number) => Number.isFinite(x + y) && x >= 0 && y >= 0 && x <= w && y <= h;
+  for (const p of def.props ?? []) {
+    if (!(p.prop in PROP_INFO)) throw new Error(`Map "${def.id}": unknown prop "${p.prop}"`);
+    if (!inside(p.x, p.y)) throw new Error(`Map "${def.id}": prop "${p.prop}" at (${p.x}, ${p.y}) is off the map`);
+    // Cosmetic randomness from where it stands (an eighth of a tile), so a prop keeps its look when others move.
+    const qx = Math.floor(p.x * 8);
+    const qy = Math.floor(p.y * 8);
+    props.push({
+      id: props.length,
+      kind: p.prop,
+      x: p.x,
+      y: p.y,
+      rot: p.rot ?? hash2(qx, qy, seed + 17) * Math.PI * 2,
+      scale: p.scale ?? 1,
+      seed: hash2(qx, qy, seed + 31),
+      ...(p.weapon ? { weapon: p.weapon } : {}),
+      ...(p.label ? { label: p.label } : {}),
+    });
+  }
+  for (const e of def.entities ?? []) {
+    if (!isPlacementKind(e.kind)) throw new Error(`Map "${def.id}": unknown placement kind "${e.kind}"`);
+    if (!inside(e.x, e.y) || !Number.isFinite(e.angle)) throw new Error(`Map "${def.id}": placement "${e.kind}" at (${e.x}, ${e.y}) is off the map`);
+  }
+  const roads = def.roads ?? NO_ROADS;
+  const problems = roadProblems(roads);
+  if (problems.length > 0) throw new Error(`Map "${def.id}": ${problems.join("; ")}`);
+
+  return { def, w, h, ...out, spawns, props, dummies, waypoints, entities: def.entities ?? [], roads };
 }
 
 function applyTile(

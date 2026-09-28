@@ -7,6 +7,7 @@
  * Registries in this file (materials, props, markers) are APPEND-ONLY: never
  * renumber an entry, because ids are baked into textures and shaders.
  */
+import type { EntityPlacement, RoadGraph } from "./map-placements";
 import type { GunId, Team } from "./types";
 
 /** Solid height classes. `Floor` is open ground. */
@@ -171,7 +172,26 @@ export interface Lookout {
   readonly reach: number;
 }
 
-/** Authoring format: an ASCII grid plus a legend for characters beyond the built-ins. */
+/**
+ * A prop standing anywhere (not only at a tile centre, as a grid marker does):
+ * the map builder's props (src/maps/builder). Its seed comes from its place.
+ */
+export interface PropSpec {
+  readonly prop: PropKind;
+  readonly x: number;
+  readonly y: number;
+  readonly rot?: number;
+  readonly scale?: number;
+  readonly weapon?: GunId;
+  readonly label?: string;
+}
+
+/**
+ * Authoring format: an ASCII grid plus a legend for characters beyond the
+ * built-ins (the tile layer and markers at tile centres), and the lists of
+ * what stands anywhere. A map builder (src/maps/builder) writes the same
+ * format from its layers.
+ */
 export interface MapDef {
   readonly id: string;
   readonly name: string;
@@ -182,6 +202,15 @@ export interface MapDef {
   readonly seed?: number;
   /** Lookouts (appended in the fix round): where the camera reaches far (a firing range's platform). */
   readonly lookouts?: readonly Lookout[];
+  // appended (Dust Valley, the map builder)
+  /** Props anywhere, after the grid's prop markers (ids continue from theirs). */
+  readonly props?: readonly PropSpec[];
+  /** Typed placements for what comes next: vehicle spawns, emplacements, the drone station, items (sim/map-placements.ts). */
+  readonly entities?: readonly EntityPlacement[];
+  /** Roads vehicles will drive: junction nodes, centre-line edges with widths (sim/map-placements.ts). */
+  readonly roads?: RoadGraph;
+  /** How far the radar reaches from its centre to its rim on this map (m; default ui/radar.ts RADAR_RANGE). */
+  readonly radarRange?: number;
 }
 
 export interface SpawnPoint {
@@ -240,4 +269,9 @@ export interface MapData {
   readonly props: readonly PropPlacement[];
   readonly dummies: readonly DummyPlacement[];
   readonly waypoints: readonly Waypoint[];
+  // appended (Dust Valley)
+  /** The def's typed placements (checked by the parser: known kinds, on the map). */
+  readonly entities: readonly EntityPlacement[];
+  /** The def's road graph (checked by the parser), or none. */
+  readonly roads: RoadGraph;
 }

@@ -1,0 +1,194 @@
+/**
+ * What a map places for the features that come next (docs/ROADMAP.md Phase 2:
+ * vehicles, emplacements, the drone, item spawns) and the roads vehicles will
+ * drive. Plain data carried by `MapDef` / `MapData`; nothing in the sim
+ * consumes it yet — the tests check it and the radar and debug views draw it.
+ *
+ *  - An `EntityPlacement` is one generic shape, `{ kind, x, y, angle, params }`,
+ *    whose `kind` names a definition in `PLACEMENT_KINDS` (a car, a tank, an MG
+ *    nest's gun, a mortar, a drone station, an item). A new kind is one entry
+ *    there: its category and footprint (what the map tests keep clear).
+ *  - The `RoadGraph`: nodes at junctions and bends, edges along road centre
+ *    lines with their widths (for vehicle bots: plan on the graph, then drive
+ *    the lane).
+ *
+ * `PLACEMENT_KINDS` is APPEND-ONLY (ids end up in saved maps).
+ */
+import type { Team } from "./types";
+
+/** One placed thing: a definition id, where it stands, which way it faces, and kind-specific values. */
+export interface EntityPlacement {
+  /** A `PLACEMENT_KINDS` id ("tank", "mg", "item" …). */
+  readonly kind: string;
+  /** Centre of the footprint (m). */
+  readonly x: number;
+  readonly y: number;
+  /** Facing (rad, atan2 convention, y down): a vehicle's nose, an emplacement's arc centre. */
+  readonly angle: number;
+  /** Kind-specific values: `team` (0 / 1, who spawns it), `item` (what an item spawn holds), `arc` (rad) … */
+  readonly params?: Readonly<Record<string, string | number | boolean>>;
+}
+
+/** What a placement kind is, for grouping (radar glyphs, debug colours, the future entity kinds). */
+export type PlacementCategory = "vehicle" | "emplacement" | "station" | "item";
+
+/** A placement kind: its category and the ground it needs. */
+export interface PlacementKindDef {
+  readonly category: PlacementCategory;
+  /**
+   * Footprint on the ground: a box `length` (along the angle) × `width`, or a
+   * disc of `radius` when `length` is 0. It must stand on open floor, clear of
+   * solids and props.
+   */
+  readonly length: number;
+  readonly width: number;
+  readonly radius: number;
+  /** Too tall for a covered roof (COVERED_ROOF_HEIGHT): must stand under open sky. */
+  readonly openSky: boolean;
+}
+
+const vehicle = (length: number, width: number, openSky: boolean): PlacementKindDef => ({ category: "vehicle", length, width, radius: 0, openSky });
+const disc = (category: PlacementCategory, radius: number): PlacementKindDef => ({ category, length: 0, width: 0, radius, openSky: false });
+
+/** Every placement kind. APPEND-ONLY. Vehicle sizes are the future vehicles' hulls (m). */
+export const PLACEMENT_KINDS = {
+  car: vehicle(4.4, 1.9, false),
+  pickup: vehicle(5.3, 2.1, false),
+  humvee: vehicle(4.9, 2.3, false),
+  tank: vehicle(7.0, 3.6, true),
+  /** A mounted machine gun (the gun on its tripod; the nest round it is tiles). */
+  mg: disc("emplacement", 0.8),
+  /** A mortar in its pit. */
+  mortar: disc("emplacement", 1.0),
+  /** Where a pilot launches the quadcopter from. */
+  "drone-station": disc("station", 0.9),
+  /** An item spawn: `params.item` names what lies there (a gun id now; ammo, a medkit … later). */
+  item: disc("item", 0.45),
+} as const satisfies Readonly<Record<string, PlacementKindDef>>;
+
+export type PlacementKind = keyof typeof PLACEMENT_KINDS;
+
+export function isPlacementKind(kind: string): kind is PlacementKind {
+  return Object.hasOwn(PLACEMENT_KINDS, kind);
+}
+
+/** The team a placement belongs to (`params.team`), if any. */
+export function placementTeam(p: EntityPlacement): Team | null {
+  const t = p.params?.team;
+  return t === 0 || t === 1 ? t : null;
+}
+
+/** The corners of a placement's footprint box (a disc's bounding square), in order round it. */
+export function footprintCorners(p: EntityPlacement): { x: number; y: number }[] {
+  const def = PLACEMENT_KINDS[p.kind as PlacementKind];
+  const hl = def ? (def.length > 0 ? def.length / 2 : def.radius) : 0;
+  const hw = def ? (def.length > 0 ? def.width / 2 : def.radius) : 0;
+  const c = Math.cos(p.angle);
+  const s = Math.sin(p.angle);
+  return [
+    [hl, hw],
+    [-hl, hw],
+    [-hl, -hw],
+    [hl, -hw],
+  ].map(([u, v]) => ({ x: p.x + c * u! - s * v!, y: p.y + s * u! + c * v! }));
+}
+
+/** Points covering a placement's footprint (every `step` m, edges included): what must stand on open ground. */
+export function footprintPoints(p: EntityPlacement, step = 0.25): { x: number; y: number }[] {
+  const def = PLACEMENT_KINDS[p.kind as PlacementKind];
+  if (!def) return [{ x: p.x, y: p.y }];
+  const out: { x: number; y: number }[] = [];
+  const c = Math.cos(p.angle);
+  const s = Math.sin(p.angle);
+  const hl = def.length > 0 ? def.length / 2 : def.radius;
+  const hw = def.length > 0 ? def.width / 2 : def.radius;
+  const nu = Math.max(1, Math.ceil((2 * hl) / step));
+  const nv = Math.max(1, Math.ceil((2 * hw) / step));
+  for (let i = 0; i <= nu; i++) {
+    for (let j = 0; j <= nv; j++) {
+      const u = -hl + (2 * hl * i) / nu;
+      const v = -hw + (2 * hw * j) / nv;
+      if (def.length === 0 && u * u + v * v > def.radius * def.radius + 1e-9) continue;
+      out.push({ x: p.x + c * u - s * v, y: p.y + s * u + c * v });
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ roads ---
+
+/** What a road is: a paved highway, a town street, a road, a dirt track. */
+export type RoadKind = "highway" | "road" | "street" | "track";
+
+export interface RoadNode {
+  /** Unique within the graph. */
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  /** A name for debugging and tests ("base-gate", "plaza" …). */
+  readonly name?: string;
+}
+
+/** A stretch of road between two nodes, straight along its centre line. */
+export interface RoadEdge {
+  readonly a: number;
+  readonly b: number;
+  /** Drivable width (m), kerb to kerb. */
+  readonly width: number;
+  readonly kind: RoadKind;
+}
+
+export interface RoadGraph {
+  readonly nodes: readonly RoadNode[];
+  readonly edges: readonly RoadEdge[];
+}
+
+export const NO_ROADS: RoadGraph = { nodes: [], edges: [] };
+
+/** The nodes joined to each node id. */
+export function roadNeighbours(g: RoadGraph): Map<number, number[]> {
+  const out = new Map<number, number[]>(g.nodes.map((n) => [n.id, []]));
+  for (const e of g.edges) {
+    out.get(e.a)?.push(e.b);
+    out.get(e.b)?.push(e.a);
+  }
+  return out;
+}
+
+/** Every node reachable from every other along the edges (an empty graph counts as connected). */
+export function roadsConnected(g: RoadGraph): boolean {
+  if (g.nodes.length === 0) return true;
+  const next = roadNeighbours(g);
+  const seen = new Set<number>([g.nodes[0]!.id]);
+  const stack = [g.nodes[0]!.id];
+  while (stack.length > 0) {
+    for (const n of next.get(stack.pop()!) ?? []) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      stack.push(n);
+    }
+  }
+  return seen.size === g.nodes.length;
+}
+
+/** Problems with a graph's references (edges to missing nodes, duplicate ids, zero-length or unwide edges), or []. */
+export function roadProblems(g: RoadGraph): string[] {
+  const out: string[] = [];
+  const ids = new Map<number, RoadNode>();
+  for (const n of g.nodes) {
+    if (ids.has(n.id)) out.push(`road node ${n.id} is defined twice`);
+    ids.set(n.id, n);
+    if (!Number.isFinite(n.x + n.y)) out.push(`road node ${n.id} has no position`);
+  }
+  for (const e of g.edges) {
+    const a = ids.get(e.a);
+    const b = ids.get(e.b);
+    if (!a || !b) {
+      out.push(`road edge ${e.a}–${e.b} joins a missing node`);
+      continue;
+    }
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-6) out.push(`road edge ${e.a}–${e.b} has no length`);
+    if (!(e.width > 0)) out.push(`road edge ${e.a}–${e.b} has no width`);
+  }
+  return out;
+}
