@@ -118,7 +118,8 @@ export class Floaters {
     }
   }
 
-  renderNumbers(list: readonly DamageNumber[], enabled: boolean, proj: Projector): void {
+  /** Damage numbers over the local player's hits; `shows(n)` false hides one (behind the scope's black). */
+  renderNumbers(list: readonly DamageNumber[], enabled: boolean, proj: Projector, shows: (n: DamageNumber) => boolean = () => true): void {
     for (const [n, entry] of this.numbers) {
       if (enabled && list.includes(n)) continue;
       entry.node.remove();
@@ -134,7 +135,7 @@ export class Floaters {
         this.root.append(entry.node);
       }
       const node = entry.node;
-      if (!at) {
+      if (!at || !shows(n)) {
         node.style.opacity = "0";
         continue;
       }

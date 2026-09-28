@@ -82,7 +82,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death`, `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
-| `src/client/tracer.ts` | `TRACER_SPEED` (80 m/s) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there, and the audio plays the impact then too |
+| `src/client/tracer.ts` | `TRACER_SPEED` (80 m/s) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there, and the audio plays the impact then too; `TracerClock` (each shooter's last muzzle from the sim's `shot`, jobs on the sim's clock keyed by body) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
 | `src/client/perf-debug.ts` | `__echo.ext.perf` (perf track): GPU pass timings, benches, stress, CPU profile |
 | `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y, z = 0)` = the sim's `lineOfSight` from the local eye (`EYE_HEIGHT`) to z; `canSeeSoldier(x, y)` = `soldiersSee` (eye to eye, the bots' rule); both within `EYE_SIGHT_MAX` |
 | `src/client/sight.ts` | CPU reference of the occlusion rows (the GPU pass's exact walk): `marchReach` (the line rule per angle from a height: hard reach, the low run, the origin's own tile, joined runs), `sightAlong` (the eye's texel), `rowSees` / `rowSeesAt` / `shadowEnd` (the shader's verdict), `canSeePoint`, `eyeRow`, `sampleRow`, `occlusionRows` |
@@ -297,7 +297,10 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 - **Post layers:** `flash`, `whiteout` + `afterimage` (+ `captureAfterimage` for one frame), `damage` + `damageDir`
   (world angle toward the source, `atan2(dy, dx)` with y down; the camera never rotates), `arcs` (up to 4 damage arcs,
   one per recent direction), `lowHp`, `scope` (+ radius as a fraction of screen height, centre in normalised screen
-  coordinates; the camera is pushed 7 / 12 tiles along the aim per scope level), `fade`. Transient layers are zeroed
+  coordinates; the camera is pushed 7 / 12 tiles along the aim per scope level; appended in the fix round:
+  `scopeFromX/Y` + `scopeLane`, the line of fire kept through the black as a dim lane, `uPost6`; `scopeShows()` in
+  `client/post.ts` is the same shape for the ui's tags and numbers), `fade` (driven by `client/fade.ts`: restarts and
+  the local respawn fade in from black). Transient layers are zeroed
   each frame; systems raise them with `Math.max`.
 - **Screen coordinates** in TypeScript are always normalised 0..1 with **y down** (`Camera.worldToScreen`,
   `screenToWorld`, `scopeX/Y`); shaders flip to GL's y-up themselves.
@@ -477,7 +480,9 @@ After M1 (world+light) and the M2–M5 sim merged, the lead wired them together.
 soldier, effects, audio, ui, perf). What the lead changed on top:
 
 - **One smoke rule everywhere**: `MAX_SMOKES` = the sim's 16 (was 8), held equal by a test.
-- **Impact sounds wait for the tracer** (`client/tracer.ts`, shared by the effects and the audio director).
+- **Impact sounds wait for the tracer** (`client/tracer.ts`, shared by the effects and the audio director). Since the
+  fix round the hit's meaning waits too: the flinch and fall, the hit marker (and its tick), the damage number, the
+  kill-feed row and the fall's thud (PLAN pillar 1's "instant" hit marker now lands with the round it confirms).
 - **Night**: bots carry their flashlights at night (`rules.botFlashlights`); a muzzle flash reaches 1.8× further in
   the dark (`NIGHT_REACH`), so one shot lights a room; props throw shadows from every light (casters in the light
   rows); soldiers keep a rim and their team colour's glow under roofs by day.

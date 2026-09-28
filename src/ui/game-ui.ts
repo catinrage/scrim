@@ -9,6 +9,7 @@ import { cursorAimHeight } from "../client/aim";
 import type { Point } from "../client/camera";
 import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
+import { scopeShows } from "../client/post";
 import type { ClientContext, FrameInfo } from "../client/system";
 import { PICKUP_RADIUS } from "../sim/drops";
 import { tilesClear } from "../sim/los";
@@ -188,14 +189,20 @@ export class GameUi {
     this.feed.render(this.events.feed);
     this.scoreboard.render(ctx.sim.state.soldiers, ctx.localId);
     const myTeam = me?.team ?? -1;
+    // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
+    const aspect = ctx.aspect();
+    const seen = (x: number, y: number): boolean => {
+      const p = ctx.camera.worldToScreen(x, y, aspect, AIM_HEIGHT);
+      return scopeShows(out.post, p.x, p.y, aspect);
+    };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
       (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y)),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
-      (s, p) => this.smokeVeil(ctx, myTeam, s, p.x, p.y),
+      (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, myTeam, s, p.x, p.y) : 0),
     );
-    this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj);
+    this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y));
     this.drawDebug(ctx, frame, out, me, w, h);
   }
 

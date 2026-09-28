@@ -58,7 +58,7 @@ export function hudSystem(): ClientSystem {
     },
     update(ctx, frame) {
       if (!events) return;
-      events.update(ctx.paused ? 0 : frame.realDt);
+      events.update(ctx.paused ? 0 : frame.realDt, frame.time);
       if (ctx.settings.soundPings) rings += spawnPingRings(ctx.glow, events.newPings);
       else events.newPings.length = 0;
       ui?.update(ctx, frame);

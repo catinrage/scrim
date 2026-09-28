@@ -11,7 +11,7 @@ what is left.
 | --- | --- |
 | `shot` | A muzzle flash at the rig's drawn muzzle: an emissive star of flame tongues, the long one forward (lit kind `Flare`, so it keeps its colour on sunlit sand) — deep orange tips, orange-yellow tongues, white only in the small core — dimmer by day so its bloom does not haze it white, and a faint additive star over it for the bloom (stronger at night); a few sparks; a warm **shadow-casting flash light** for 60 ms (priority over lamps; a fifth of its power by day, all of it at night, so one shot lights a dark room); a smoke wisp off the muzzle; the local player's **camera kick** back along the shot and a little shake, per weapon; **brass** thrown to the right out of the rig's ejection port (a shotgun hull 0.32 s later on the pump, the Longshot's case 0.5 s later on the bolt) |
 | `bullet` | A **tracer on every bullet**, from the drawn muzzle (where the flash is) to where the bullet stopped, at the height it struck (a wall face, a low wall's face, a body, the floor at the end of the range): its head flies at 80 m/s, stops at the impact and lets its tail catch up. Two layers: an **emissive core** (lit kind `Tracer`, drawn over the scene so it holds its orange on sunlit sand: deep orange edges, orange-yellow flame, a yellow-white middle and head) and a **glow halo** (glow kind `Tracer`) that is faint by day and blooms at night. The sim's tracer round (every 3rd for the carbine and sidearm) is brighter, wider and longer (3.4 m tail, 2.4 m for the rest); pellets stay short and thin even on a tracer shot (a little hotter) |
-| impacts, hits | Everything a bullet strikes (sparks, dust, chips, holes, blood, straw, the pool) shows **when its tracer gets there** (`tracerDelay`: distance from the drawn muzzle / 80 m/s), not when the instant sim bullet lands; knife and blast hits show at once, and the damage arc, flinch and kick never wait |
+| impacts, hits | Everything a bullet strikes (sparks, dust, chips, holes, blood, straw, the pool) shows **when its tracer gets there** (`tracerDelay`: distance from the drawn muzzle / 80 m/s), not when the instant sim bullet lands — and so does what the hit means elsewhere (`TracerClock`, client/tracer.ts): the target's flinch and fall and the gun it lets go of (soldiers), the hit marker and its tick, the damage number, the kill-feed row and the thud of the fall; knife and blast hits show at once, and the local player's damage arc, the whizz flinch and the kick never wait |
 | `whizz` (local) | A flinch (a small kick away from where the round passed, a touch of shake) and that round's tracer is drawn bright as it streaks past |
 | casings | Lit, oriented brass cylinders that tumble, bounce on the floor (bouncy on stone, dead on sand) and off wall faces, land on crate tops, slide and rest, glint in the sun and in lamps (cylinder normal, specular), and stay 14–20 s |
 | `reload` `magOut` | The magazine falls out of the drawn gun's well (just under the rig's ejection port; lit `Brick`), bounces once or twice and lies ~28 s |
@@ -32,8 +32,10 @@ what is left.
 Post layers from the local soldier (`effects-post.ts`): **damage arcs** (one per recent blow from a different
 direction, up to 4, fading over 0.9 s; the strongest also drives `damage` / `damageDir`), **low-HP** desaturation
 below 45 HP with a heartbeat that quickens as it falls (and full drain while dead), the **sniper scope** mask round the
-aim point (a lens rim, a fine cross with a gap and stadia ticks) with the camera pushed along the aim (3.5 / 6 tiles
-per level), the **flashbang whiteout and afterimage**, and short **screen flashes** from blasts close by. The
+aim point (a lens rim, a fine cross with a gap and stadia ticks) with the camera pushed along the aim (7 / 12 tiles
+per level) and the **line of fire** kept through the black (a dim lane, `SCOPE_LANE` 0.45 m each side, from the
+shooter to the circle, so a body in the way reads; name tags and damage numbers show only through the circle or the
+lane, `scopeShows` in client/post.ts), the **flashbang whiteout and afterimage**, and short **screen flashes** from blasts close by. The
 composite (`glsl/post.ts`) gained the arcs loop, the low-HP edge, the new scope; the shock's chromatic fringe was
 toned down (it outlined walls in rainbow).
 

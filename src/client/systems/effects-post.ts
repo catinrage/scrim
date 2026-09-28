@@ -11,6 +11,7 @@ import type { SimEventMap } from "../../sim/events";
 import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
+import type { Pose } from "../interpolate";
 import { raiseFlash } from "../post";
 import type { ClientContext, FrameInfo } from "../system";
 import type { FxEnv } from "./effects-core";
@@ -24,6 +25,10 @@ export const LOW_HP = 45;
 /** Scope push along the aim (tiles, PLAN §3: "far along the aim line") and mask radius (share of the screen height) per scope level. */
 const SCOPE_PUSH = [0, 7, 12] as const;
 const SCOPE_RADIUS = [0.44, 0.44, 0.38] as const;
+/** Half width (m, at chest height) of the line of fire shown through the scope's black: a body in the way reads. */
+export const SCOPE_LANE = 0.45;
+/** Scratch: the local soldier's interpolated pose. */
+const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 
 interface Arc {
   angle: number;
@@ -100,9 +105,17 @@ export class PostFx {
       if (this.scope > 0.01) {
         post.scope = Math.max(post.scope, this.scope);
         post.scopeRadius = SCOPE_RADIUS[Math.min(2, Math.max(0, me.scope))] ?? SCOPE_RADIUS[1];
-        const p = ctx.camera.worldToScreen(frame.aim.x, frame.aim.y, ctx.aspect(), AIM_HEIGHT);
+        const aspect = ctx.aspect();
+        const p = ctx.camera.worldToScreen(frame.aim.x, frame.aim.y, aspect, AIM_HEIGHT);
         post.scopeX = p.x;
         post.scopeY = p.y;
+        // The line of fire, from the shooter's chest to the circle, at the lane's width on screen.
+        const at = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
+        const from = ctx.camera.worldToScreen(at.x, at.y, aspect, AIM_HEIGHT);
+        const side = ctx.camera.worldToScreen(at.x, at.y + SCOPE_LANE, aspect, AIM_HEIGHT);
+        post.scopeFromX = from.x;
+        post.scopeFromY = from.y;
+        post.scopeLane = Math.abs(side.y - from.y);
       }
       // Flashbang: the whiteout follows the sim's blindness; the afterimage shows through as it fades.
       const blind = Math.max(0, Math.min(1, me.flashBlind));
