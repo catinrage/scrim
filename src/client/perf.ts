@@ -15,6 +15,11 @@
  * raise that holds for a long spell forgets the failures. So near a cliff (a
  * level that barely does not fit) it tries again rarely instead of flapping.
  * The graphics quality sets the ceiling (maxScale).
+ *
+ * A drop must pay: if the next judged window is not at least ADAPT.gain
+ * faster, frames are not slow for their pixels (the CPU, the driver, another
+ * program on the GPU) and a lower resolution would only blur the picture, so
+ * the drop is undone and drops wait ADAPT.futile (doubling up to futileMax).
  */
 export interface Scalable {
   renderScale: number;
@@ -43,6 +48,11 @@ export const ADAPT = {
   failWithin: 12,
   /** A raise that holds this long (s) forgets the failures. */
   steady: 90,
+  /** A drop must make the judged frame this much faster (fraction), else it is undone. */
+  gain: 0.05,
+  /** Seconds with no drop after a futile one; doubled by each futile drop up to futileMax. */
+  futile: 30,
+  futileMax: 300,
   /** Judged above this (s, under 10 fps): drop panicDown instead of down. */
   panic: 0.1,
   panicDown: 0.2,
@@ -66,6 +76,11 @@ export class AdaptiveResolution {
   private lastDrop = -Infinity;
   private lastRaise = -Infinity;
   private retry: number = ADAPT.retry;
+  /** After a drop: the scale it left and the judged frame before it (-1: none pending). */
+  private probeFrom = -1;
+  private probeBefore = 0;
+  private noDropUntil = -Infinity;
+  private futileWait: number = ADAPT.futile;
 
   constructor(private readonly target: Scalable) {}
 
@@ -98,8 +113,9 @@ export class AdaptiveResolution {
     this.judgeWindow();
     this.resetWindow();
     if (this.cooldown > 0) return;
+    if (this.probeFrom >= 0 && !this.dropPaid()) return;
     const r = this.target;
-    if (this.lastJudged > ADAPT.slow && r.renderScale > ADAPT.minScale) this.drop();
+    if (this.lastJudged > ADAPT.slow && r.renderScale > ADAPT.minScale && this.clock >= this.noDropUntil) this.drop();
     else if (this.lastJudged < ADAPT.fast && r.renderScale < this.ceiling && this.clock - this.lastDrop >= this.retry) this.raise();
   }
 
@@ -115,15 +131,33 @@ export class AdaptiveResolution {
     this.lastAverage = this.windowTime / Math.max(1, n);
   }
 
-  /** Too slow: undo a raise that just failed (and wait longer to try again), else step down. */
+  /** Too slow: undo a raise that just failed (and wait longer to try again), else step down (and check it paid). */
   private drop(): void {
     const r = this.target;
     const failed = this.clock - this.lastRaise < ADAPT.failWithin;
     if (failed) this.retry = Math.min(ADAPT.retryMax, this.retry * 2);
     const step = this.lastJudged > ADAPT.panic ? ADAPT.panicDown : failed ? ADAPT.up : ADAPT.down;
+    // Undoing a failed raise returns to a level known to fit; any other drop is a bet on fill rate.
+    this.probeFrom = failed ? -1 : r.renderScale;
+    this.probeBefore = this.lastJudged;
     r.renderScale = Math.max(ADAPT.minScale, Math.round((r.renderScale - step) * 100) / 100);
     this.lastDrop = this.clock;
     this.cooldown = ADAPT.coolDown;
+  }
+
+  /** The first window judged after a drop: did it pay? If not, undo it and hold off (false: nothing more this window). */
+  private dropPaid(): boolean {
+    const from = this.probeFrom;
+    this.probeFrom = -1;
+    if (this.lastJudged < this.probeBefore * (1 - ADAPT.gain)) {
+      this.futileWait = ADAPT.futile;
+      return true;
+    }
+    this.target.renderScale = from;
+    this.noDropUntil = this.clock + this.futileWait;
+    this.futileWait = Math.min(ADAPT.futileMax, this.futileWait * 2);
+    this.cooldown = ADAPT.coolDown;
+    return false;
   }
 
   private raise(): void {
