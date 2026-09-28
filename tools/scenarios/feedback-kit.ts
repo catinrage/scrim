@@ -62,3 +62,18 @@ export async function gpuSightCheck(page: Page, label: string, box: [number, num
   console.log(`[fb] ${label}: GPU eye row vs the sim's line of sight: ${r.bad}/${r.n} points differ (${r.seen} seen in the box)`);
   if (r.n < 2000 || r.bad > r.n * 0.02) fail(`${label}: the fog of war and the sim's line of sight disagree on ${r.bad} of ${r.n} points`);
 }
+
+/** Where soldier `id`'s drawn body (its pelvis, world) and the nearest loose weapon to it lie. */
+export async function bodyAndDrop(page: Page, id: number): Promise<{ body: { x: number; y: number } | null; drop: { x: number; y: number } | null }> {
+  return JSON.parse(
+    (await run(
+      page,
+      `(() => { const b = __echo.ext.soldier.shown(${id}); const S = 1.18;
+        const body = b ? { x: +(b.pelvis.x * S).toFixed(2), y: +(b.pelvis.y * S).toFixed(2) } : null;
+        const drops = __echo.game.sim.state.drops.filter((d) => !d.fromRack);
+        let drop = null, best = Infinity;
+        for (const d of drops) { const k = body ? Math.hypot(d.x - body.x, d.y - body.y) : 0; if (k < best) { best = k; drop = { x: +d.x.toFixed(2), y: +d.y.toFixed(2) }; } }
+        return JSON.stringify({ body, drop }); })()`,
+    )) as string,
+  ) as { body: { x: number; y: number } | null; drop: { x: number; y: number } | null };
+}
