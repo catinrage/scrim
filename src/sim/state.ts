@@ -7,10 +7,10 @@
  * the tracks building on them read and write the same shape.
  */
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
+import { ITEMS } from "./content";
 import { validSkin } from "./skins";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
-import { WEAPONS } from "./weapons-data";
 
 /** A gun (or knife) in an inventory slot or on the floor. */
 export interface WeaponItem {
@@ -446,8 +446,11 @@ export interface SoldierInit {
   skin?: number;
 }
 
-/** A weapon with a full magazine and reserve. */
-export const fullItem = (id: WeaponId): WeaponItem => ({ id, mag: WEAPONS[id].magazine, reserve: WEAPONS[id].reserve });
+/** A weapon with a full magazine and reserve (its definition's; none for a blade). */
+export function fullItem(id: WeaponId): WeaponItem {
+  const ammo = ITEMS.get(id).ammo;
+  return { id, mag: ammo?.magazine ?? 0, reserve: ammo?.reserve ?? 0 };
+}
 
 /** A soldier at rest with the default sandbox loadout (primary, sidearm, knife, one of each grenade). */
 export function createSoldier(id: number, init: SoldierInit): Soldier {

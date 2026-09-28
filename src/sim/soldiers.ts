@@ -5,12 +5,13 @@
 import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
+import { ITEMS } from "./content";
 import type { GameMap } from "./game-map";
+import type { ItemDef } from "./items/types";
 import type { SpawnPoint } from "./map-types";
 import type { Soldier } from "./state";
 import type { WeaponId } from "./types";
 import { MAX_HP } from "./types";
-import { WEAPONS } from "./weapons-data";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -31,9 +32,12 @@ export function activeWeapon(s: Soldier): WeaponId {
   return s.slots[s.activeSlot]?.id ?? "knife";
 }
 
+/** The definition of what is in hand. */
+export const heldDef = (s: Soldier): ItemDef => ITEMS.get(activeWeapon(s));
+
 /** Top speed with the weapon in hand (walking halves it). */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return WEAPONS[activeWeapon(s)].runSpeed * (walking ? MOVE.walkFactor : 1);
+  return heldDef(s).runSpeed * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {
