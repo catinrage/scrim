@@ -50,3 +50,69 @@ describe("the Scattergun: deadly close, useless far (PLAN §4)", () => {
     for (const d of [13, 16, 20]) expect(scatterShot(d).damage).toBeLessThanOrEqual(12);
   });
 });
+
+/** Shots of a soldier clicking Fire: held `holdTicks` of every `period` ticks, for `ticks` ticks. */
+function clicking(gun: "sidearm" | "longshot", period: number, holdTicks: number, ticks: number): number[] {
+  const sim = rangeSim({ rules: { infiniteAmmo: true } });
+  const s = addAt(sim, 5.5, 4.5, { aim: -Math.PI / 2 });
+  arm(s, gun);
+  const log = runTicks(sim, ticks, (i) => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: i % period < holdTicks ? BUTTON.Fire : 0 })]]));
+  return of(log, "shot").map((e) => e.at);
+}
+
+describe("semi-automatic and bolt triggers keep a click made during the cycle (CS-style)", () => {
+  const cycle = (gun: "sidearm" | "longshot") => Math.round((60 / WEAPONS[gun].rpm) * 64);
+
+  test("a Sidearm click during the cycle, still held when it ends, fires then", () => {
+    // Press (tick 0), release (1), press again at tick 4 and hold: the second round goes as soon as the gun has cycled.
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = addAt(sim, 5.5, 4.5);
+    arm(s, "sidearm");
+    const log = runTicks(sim, 40, (i) => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: i === 0 || i >= 4 ? BUTTON.Fire : 0 })]]));
+    const at = of(log, "shot").map((e) => e.at);
+    expect(at).toHaveLength(2);
+    expect(at[1]! - at[0]!).toBeLessThanOrEqual(cycle("sidearm") + 1);
+  });
+
+  test("clicking faster than the cycle never fires slower than clicking at it", () => {
+    const rate = (period: number, holdTicks: number) => clicking("sidearm", period, holdTicks, 128).length;
+    const atCycle = rate(11, 5);
+    for (const [period, holdTicks] of [[8, 4], [8, 5], [9, 4], [10, 4], [10, 5]] as const) {
+      expect(rate(period, holdTicks)).toBeGreaterThanOrEqual(atCycle);
+    }
+    // Never faster than 400 rpm, and still one round per click (holding never makes it automatic).
+    for (const [period, holdTicks] of [[8, 4], [9, 4], [10, 5]] as const) {
+      const shots = clicking("sidearm", period, holdTicks, 128);
+      for (let i = 1; i < shots.length; i++) expect(shots[i]! - shots[i - 1]!).toBeGreaterThanOrEqual(cycle("sidearm") - 1);
+      expect(shots.length).toBeLessThanOrEqual(Math.ceil(128 / period));
+    }
+    expect(clicking("sidearm", 1000, 128, 128)).toHaveLength(1);
+  });
+
+  test("the Longshot: a click while the bolt is worked fires once the bolt is home, if still held", () => {
+    const shots = clicking("longshot", 90, 60, 180);
+    // Clicks at 0 and 90 (held to 150): the second round waits for the 1.5 s bolt, then goes at once.
+    expect(shots).toHaveLength(2);
+    expect(shots[1]! - shots[0]!).toBeLessThanOrEqual(cycle("longshot") + 1);
+    // A click let go with most of the bolt still to work is spent, as a released click is (CS)...
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = addAt(sim, 5.5, 4.5);
+    arm(s, "longshot");
+    const fire = (from: number, to: number) => (i: number) => i === 0 || (i >= from && i < to);
+    const run = (on: (i: number) => boolean) =>
+      of(runTicks(sim, 150, (i) => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: on(i) ? BUTTON.Fire : 0 })]])), "shot").length;
+    expect(run(fire(40, 45))).toBe(1);
+    // ...but a quick click in the bolt's last moment still goes (let go within TRIGGER_BUFFER of its end).
+    arm(s, "longshot");
+    s.fireCooldown = 0;
+    expect(run(fire(cycle("longshot") - 4, cycle("longshot") - 2))).toBe(2);
+  });
+
+  test("a press held through the draw is spent: no shot when the gun comes up", () => {
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = addAt(sim, 5.5, 4.5);
+    arm(s, "sidearm");
+    s.drawTimer = 0.3;
+    expect(of(runTicks(sim, 60, () => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })]])), "shot")).toHaveLength(0);
+  });
+});

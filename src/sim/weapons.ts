@@ -6,7 +6,11 @@
  *   → spread / recoil recovery
  *
  * Trigger rules: `auto` and `pump` fire while Fire is held; `semi` and `bolt`
- * need a fresh press (a press held through a draw or a reload is spent).
+ * need a fresh press (a press held through a draw or a reload is spent). A
+ * press made while the gun cycles is kept (`Soldier.triggerArmed`) and fires
+ * the moment the cycle ends — if Fire is still held then (CS), or was let go
+ * only within the cycle's last TRIGGER_BUFFER — so clicking faster than the
+ * gun cycles never fires slower; still one round per press.
  * Held auto fire carries the cooldown's remainder into the next shot so the
  * rate is exact on average; everything else waits a whole cycle. Firing an
  * empty gun clicks (`dryfire`) and starts a reload if there is anything to
@@ -29,6 +33,13 @@ import type { Soldier } from "./state";
 import { handleSwitching } from "./switching";
 import { TICK_DT } from "./types";
 import { fireInterval, WEAPONS, type WeaponDef } from "./weapons-data";
+
+/**
+ * A semi-automatic or bolt press made while the gun cycles survives being let
+ * go once the cycle has this long left (s): the Sidearm's whole cycle, the
+ * last moment of the Longshot's bolt.
+ */
+export const TRIGGER_BUFFER = 0.15;
 
 /** One tick of a living soldier's weapons. `cmd` is sanitised; `s.buttons` still holds last tick's buttons. */
 export function stepWeapons(ctx: SimContext, s: Soldier, cmd: Command): void {
@@ -64,20 +75,33 @@ function stepGun(ctx: SimContext, s: Soldier, def: WeaponDef, cmd: Command, prev
   if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready && s.reloadStage === "idle" && canReload(s, def, rules)) {
     startReload(ctx, s, def);
   }
-  if (!hasButton(cmd.buttons, BUTTON.Fire) || !ready) return false;
+  // A press held through a draw is spent.
+  if (!ready) {
+    s.triggerArmed = false;
+    return false;
+  }
+  const held = hasButton(cmd.buttons, BUTTON.Fire);
   const press = pressedNow(cmd.buttons, prev, BUTTON.Fire);
+  const needsPress = def.mode === "semi" || def.mode === "bolt";
+  if (needsPress && press) s.triggerArmed = true;
+  // Let go with more than TRIGGER_BUFFER of the cycle to run: that press is spent (a quick click near its end is kept).
+  if (!held && s.fireCooldown > TRIGGER_BUFFER) s.triggerArmed = false;
+  if (!held && !s.triggerArmed) return false;
   if (s.reloadStage !== "idle") {
-    if (def.reloadKind !== "shell" || !press || item.mag <= 0) return false;
+    s.triggerArmed = false;
+    if (!held || def.reloadKind !== "shell" || !press || item.mag <= 0) return false;
     cancelReload(ctx, s);
   }
   if (s.fireCooldown > 0) return false;
-  const needsPress = def.mode === "semi" || def.mode === "bolt";
-  if (needsPress && !press) return false;
+  if (needsPress && !s.triggerArmed) return false;
+  // The pull this tick: a fresh press, or (semi / bolt) one kept through the cycle.
+  const pull = press || (needsPress && s.triggerArmed);
+  s.triggerArmed = false;
   if (item.mag <= 0) {
     if (canReload(s, def, rules)) {
       ctx.emit("dryfire", { soldierId: s.id, weapon: def.id });
       startReload(ctx, s, def);
-    } else if (press) {
+    } else if (pull) {
       ctx.emit("dryfire", { soldierId: s.id, weapon: def.id });
     }
     return false;

@@ -57,7 +57,10 @@ brake at 52 m/s² before the 40 m/s² acceleration applies: sideways drift, back
 target (run to walk). Counter-strafing therefore stops in 4 ticks, faster than letting go.
 
 **Trigger.** `auto` (carbine) and `pump` (scattergun) fire while Fire is held; `semi` (sidearm) and `bolt`
-(longshot) need a fresh press. A press held through a draw or a reload is spent. Held auto fire carries the
+(longshot) need a fresh press. A press held through a draw or a reload is spent. A press made while the gun cycles
+is kept (`Soldier.triggerArmed`, fix round) and fires the moment the cycle ends, if Fire is still held or was let go
+only in the cycle's last `TRIGGER_BUFFER` (0.15 s: all of the sidearm's), so clicking faster never fires slower
+(CS-style); one round per press all the same. Held auto fire carries the
 cooldown's remainder, so 600 rpm is exact on average (single gaps are 6 or 7 ticks). Otherwise a shot waits a whole
 cycle, so the sidearm can never beat 400 rpm. An empty trigger pull emits `dryfire` and starts a reload if there is
 anything to load; with nothing to load it clicks on each press.
