@@ -15,9 +15,11 @@
  *   tile (a crate's top, a wall's); the depth buffer hides it behind walls.
  *   It shines with the sky it refracts, a little sun, the lamps near it and
  *   the lightning.
- * - **Splashes**: each instance lands somewhere in view once per cycle — a
- *   quick crown of spray, and in the puddles a ring that spreads and fades.
- *   Never under a roof; on a crate's top at its height.
+ * - **Splashes**: each instance lands somewhere in view once per cycle — on
+ *   the ground a fleck and a faint crown of spray, gone in a blink; on
+ *   standing water only the spray jumping from it (the rings are the water's
+ *   own: glsl/weather-surface.ts rainRipples). Never under a roof; on a
+ *   crate's top at its height.
  *
  * Both blend premultiplied over the lit particles (render/renderer.ts).
  */
@@ -173,7 +175,7 @@ void main() {
   Tile ti = tileAt(ivec2(floor(xy)));
   if ((ti.flags & FLAG_COVERED) != 0 && ti.height < ROOF_H) { hide(); return; }
   float s = age / SPLASH_LIFE;
-  // In the puddles a ring spreads; on the ground a fleck of spray, smaller and quicker.
+  // In the puddles spray jumping from the water; on the ground a fleck of spray, smaller and quicker.
   vPuddle = ti.height <= 0.0 ? step(0.5, puddleAt(xy, 0.0, 0.85)) : 0.0;
   float r = SPLASH_R * (0.6 + 0.8 * fract(h.y * 5.7)) * mix(0.3, 1.0, vPuddle);
   vec3 c = vec3(xy, ti.height + 0.012);

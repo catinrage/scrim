@@ -1,9 +1,9 @@
 /**
  * What the weather does to the light (weather round), on top of the time of
  * day (client/sky.ts): pure functions on the frame's SkyView, so they are
- * tested (tests/weather-sky.test.ts).
+ * tested (tests/weather-ui.test.ts, tests/weather-thunder.test.ts).
  *
- * - **Overcast**: a cloud deck dims the sun (and the moon) to a tenth, blurs
+ * - **Overcast**: a full cloud deck leaves the sun (and the moon) 2 %, blurs
  *   what shadows are left, drops the warm bounce off sunlit ground, and turns
  *   the sky's light into the cloud's own: a soft, even grey that carries a
  *   little of the hour's colour and some of the sunlight scattered through

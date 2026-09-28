@@ -23,7 +23,7 @@ describe("overcast light", () => {
     expect(b).toEqual(a);
   });
 
-  test("a full deck dims the sun to a tenth, blurs its shadows, and lights the sky grey and even", () => {
+  test("a full deck leaves the sun OVERCAST_SUN of itself, blurs its shadows, and lights the sky grey and even", () => {
     for (const hour of [TIME_PRESETS.noon, TIME_PRESETS.golden]) {
       const clear = skyAt(hour);
       const deck = skyAt(hour);

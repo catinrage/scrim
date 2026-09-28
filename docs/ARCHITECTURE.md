@@ -26,7 +26,8 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
-3. `FixedStep.advance(real dt × time scale)` → N ticks; each tick: `Interpolator.capture(state)`, build the local
+3. the weather eases toward the panel on game time and pushes the rules it changed into the sim (`followWeather`);
+   `FixedStep.advance(real dt × time scale)` → N ticks; each tick: `Interpolator.capture(state)`, build the local
    command, `sim.step(commands)` (bots build their own commands inside the step);
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
@@ -36,8 +37,9 @@ One rendered frame (`client/game.ts`, `Game.advance`):
    records what was drawn.
 
 Render pipeline (`render/renderer.ts`): occlusion rows (eye + shadowed lights, props cutting the light rows) → decal
-clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → scene ray cast (writes depth) →
-alpha entities (soldiers, dummies and dropped weapons write depth) → lit particles → additive entities + glow particles →
+clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → scene ray cast (writes depth; the
+weather-free program in clear weather) → alpha entities (soldiers, dummies and dropped weapons write depth) → lit
+particles → weather (rain, splashes, snow) → additive entities + glow particles →
 afterimage capture → shock → six-level bloom → composite. Every pass can be timed on the GPU (`render/gpu-timer.ts`,
 `__echo.ext.perf`).
 
@@ -64,6 +66,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
 | `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (drops, grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
+| `src/sim/weather.ts` | Weather as the sim sees it (weather round, [tracks/weather.md](tracks/weather.md)): `windAt(rules, time)` (the one wind: the rules' base with deterministic gusts and veer; smoke drifts on it, and every drawing of wind reads the same function), `withinVisibility`, `CLEAR_VISIBILITY`, `DEFAULT_WIND` |
 | `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
 | `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
@@ -80,14 +83,15 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/controls.ts` | `CommandSampler`: input → `Command`, latching presses |
 | `src/client/camera.ts` | Sonic Sense camera: height 20.4, 15-tile view, look-ahead 30 % (≤ 5 tiles), shake, kick, scope push |
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
-| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`, `-wall-blood`, `-wall-marks`, `-pools`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
+| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `weather` (+ `weather-drips`: the one wind for the frame, the overcast, lightning, the roofs' drips, `FrameView.weather`), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`, `-wall-blood`, `-wall-marks`, `-pools`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
 | `src/client/wall-splash.ts`, `wall-splash-marks.ts`, `face-marks.ts`, `blood-pool.ts` | Pure geometry for the effects (effects track): the spray behind a shot body and where it marks walls (the one line rule), its drips and the pool at the wall's foot; bullet holes and blast soot on faces; the pool under the dead (smooth growth, the move rule when a blast shoves the body). `client/rig/fallen.ts`: where each fallen body lies, published by the soldier system for the effects |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
+| `src/client/weather.ts`, `weather-sky.ts`, `lightning.ts`, `weather-roofs.ts`, `weather-cover.ts` | The weather (weather round, [tracks/weather.md](tracks/weather.md)): `WeatherState` (`ClientContext.weather`: the panel's preset eased into a mix, the ground's memory — wet, puddles, snow cover —, the roofs' drain, the lightning), `rulesOf` (the sim's wind, visibility 3.912 / σ and step hearing), `PRECIP_BUDGET`; `overcastSky` / `lightningSky` on the frame's `SkyView`; strikes and their flicker; where roofs drip; where snow lies and the lee of walls (CPU twins of the scene shader's rules) |
 | `src/client/tracer.ts` | `TRACER_SPEED` (300 m/s, PLAN §4) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there (`FxEnv.whenTracerArrives`), and the audio plays the impact, the body hit, the marker's tick and the hurt then too (a cue's delay is game time: `realDelay` stretches it in slow motion); `TracerClock` (each shooter's last muzzle from the sim's `shot`; jobs keyed by body on the tracers' own clock: game seconds added up frame by frame, as the tracer particle and the effects' delays age) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
 | `src/client/shown-vitals.ts` | `ShownVitals`: health, armour and life as shown — the sim's plus the damage still in flight (capped at what a killed soldier had), alive while its killing round flies; the HUD, name tags, radar blips (`UiEvents.vitals`, `__echo.ext.ui.vitals(id)`) and the effects' low-HP / down layers read it, so an enemy's round hurts the local player when it lands |
 | `src/client/perf-debug.ts` | `__echo.ext.perf` (perf track): GPU pass timings, benches, stress, CPU profile |
-| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y, z = 0)` = the sim's `lineOfSight` from the local eye (`EYE_HEIGHT`) to z; `canSeeSoldier(x, y)` = `soldiersSee` (eye to eye, the bots' rule); both within `EYE_SIGHT_MAX` |
+| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y, z = 0)` = the sim's `lineOfSight` from the local eye (`EYE_HEIGHT`) to z; `canSeeSoldier(x, y)` = `soldiersSee` (eye to eye, the bots' rule); both within `eyeSight(rules)` = min(`EYE_SIGHT_MAX`, `rules.visibility`), the weather's limit the bots share |
 | `src/client/sight.ts` | CPU reference of the occlusion rows (the GPU pass's exact walk): `marchReach` (the line rule per angle from a height: hard reach, the low run, the origin's own tile, joined runs), `sightAlong` (the eye's texel), `rowSees` / `rowSeesAt` / `shadowEnd` (the shader's verdict), `canSeePoint`, `eyeRow`, `sampleRow`, `occlusionRows` |
 | `src/client/world-props.ts` | Palm sizes and sway, lamp flicker, awnings, prop sun-shadow casters (`casterFor`, `cullCasters`) |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
@@ -104,10 +108,11 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
 | `src/render/level-textures.ts` | Tile texture + wall-distance field |
 | `src/render/occlusion.ts`, `occlusion-layout.ts` | Occlusion rows: the pass, and the texel layout + sight constants shared by GLSL and the CPU reference (`client/sight.ts`) |
+| `src/render/weather.ts` | The weather pass (weather round): rain, splashes and snow as instanced quads with no per-drop data, after the lit particles (GPU timer `weather`); `weatherOnScene(view.weather)` — false: the renderer draws `SCENE_CLEAR_FS`, the scene without the weather's code |
 | `src/render/decals.ts`, `decal-layout.ts` | The world decal map (effects track): `DECAL_RES`, `DECAL_KIND`, two layers (permanent marks; + fading footprints) |
 | `src/render/face-decals.ts`, `face-slots.ts`, `face-layout.ts` | The wall-face decal layer (effects track): an atlas of 192 face slots handed out only to marked faces (least recently marked reused first) and a lookup texture (a texel per tile, a channel per side); `DecalMap` routes face stamps to it |
-| `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`) |
-| `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md) |
+| `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`), the weather's `weather-surface` (snow, blowing sand and snow, wet ground and puddles), `weather-mist`, `weather-precip` (rain, splashes), `weather-snow` |
+| `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md); the weather's (`weather-mix`, `weather-sound`: the rain's beds, drips, splashing and crunching steps, thunder; the snow's hush on the sfx bus) |
 | `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). Notes: [tracks/ui.md](tracks/ui.md) |
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots (real GPU under WSL, `SHOT_GPU=0` for SwiftShader; `SHOT_VIDEO=1` saves `<outDir>/<scenario>.webm`), production build |
 | `tools/perf-diff.ts`, `tools/png.ts` | Before / after pixel diff of two shot directories (mean, PSNR, share over a threshold) |
@@ -138,8 +143,10 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `reset()` reproduces a fresh sim exactly), and `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
   and `Math.random` out of `src/sim/`.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
-  the smoke particles must all use it. A cloud drifts downwind in the state (fix round: `SMOKE_DRIFT` in
-  `sim/blast.ts`, ≈ 0.1 m/s, its carves with it, never off the ground its canister lies on); `SmokeCloud.x, y` is its
+  the smoke particles must all use it. A cloud drifts downwind in the state (fix round; since the weather round
+  `smokeDrift(rules, time)` in `sim/blast.ts`: `SMOKE_WIND_SHARE` 5 % of the one wind, gusts included, ≤
+  `SMOKE_DRIFT_MAX` 0.3 m/s, ≈ 0.1 m/s in the default breeze; its carves with it, never off the ground its canister
+  lies on); `SmokeCloud.x, y` is its
   centre now, `originX, originY` where the canister lies (the effects draw it there). Everything reads the centre
   from the state each frame, so sight, the eye row, the veil and the puffs move together (`tests/smoke-drift.test.ts`).
 - **Tick order** (`Sim.step`): bots without a command think → for each soldier in roster order: movement,
@@ -153,7 +160,10 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   F until its light agrees, AI on or off; the client sets it from the time of day, `flashlightsAt(hours)`: darkness ≥
   0.7, in `rulesFrom` and whenever the hour changes, so the sim stays pure), and `botViewHalfWidth` /
   `botViewHalfHeight` (appended in the feedback round: a bot's "screen", 13.3 × 7.5 m by default; `rulesFrom` pushes
-  the view height setting at 16:9).
+  the view height setting at 16:9). Appended in the weather round: `windX` / `windY` (the one wind, m/s, the way it
+  blows; `sim/weather.ts` `windAt` adds the gusts), `visibility` (m; `CLEAR_VISIBILITY` 1000 = no limit) and
+  `stepHearing` (the share of their range at which bots hear running steps), pushed by the Game from its
+  `WeatherState` whenever they change (`weatherRulesDiffer`).
 - **One 2.5D line rule** (`traceLine` in `sim/hitscan.ts`, PLAN §3 "Scale"): a line from (x0, y0, z0) climbing
   `rise` m per m is blocked by a solid tile only where its height inside that tile is below the tile's top (off the
   map: always); a falling line meets a low block's top (`LineHit.nz` 1), anything else a face. Bullets and pellets
@@ -170,12 +180,12 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   rule between the two heights, and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than
   `SMOKE_SEE_DEPTH` (0.75 m) into it along the line (per cloud; a grazing chord hides nothing). Soldiers see each
   other eye to eye (`soldiersSee`: `EYE_HEIGHT` at both ends, so it is mutual): over crates, sandbags and low walls.
-  Bots see by it; flashbangs use it from the flash to the eyes. The player sees by it too, within `EYE_SIGHT_MAX`
-  (48 m): `Visibility.canSeeSoldier()` is `soldiersSee` (bodies, corpses, name tags, radar blips, awnings, the pings
+  Bots see by it; flashbangs use it from the flash to the eyes. The player sees by it too, within `eyeSight(rules)`
+  = min(`EYE_SIGHT_MAX` 48 m, `rules.visibility`) (weather round: the limit the bots share): `Visibility.canSeeSoldier()` is `soldiersSee` (bodies, corpses, name tags, radar blips, awnings, the pings
   of shots and steps), so whoever can see and shoot the player over a low wall is drawn; `Visibility.canSee(x, y, z)`
   asks from the eye to a thing's own height (muzzle flashes and tracers at `AIM_HEIGHT`, grenades at theirs, blasts,
   impacts and decals where they are). The GPU's eye row is the same line per angle (a light's row from eye height,
-  `SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`): behind a low wall the floor is hidden only in its dead zone,
+  `SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`; no farther than the frame's sight, `uWeather2.w`): behind a low wall the floor is hidden only in its dead zone,
   far × 1.6 / (1.6 − h), and seen beyond; anything above about 1.2 m is seen. `tests/integration-dust-yard.test.ts`
   and `tests/heights-sight.test.ts` hold them together ([tracks/heights.md](tracks/heights.md)). Blasts and sound use
   `clearLine()` (the same line, no smoke).
@@ -189,9 +199,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   damage ignores smoke.
 - **Bots' sight** (`sim/bot-senses.ts`): a living enemy on the bot's screen (`botView`: the rules' view rectangle
   round the bot, leaned along its aim by `SENSES.lookAhead` × aim distance, ≤ `lookAheadMax` — the camera's
-  `LOOK_AHEAD`, `LOOK_AHEAD_MAX`, a test holds them equal), in line of sight, in its field of view (or within 3 m, or
-  its current target). A whiteout shrinks that screen (`sightScale`, to nothing at `BLIND.limit` 0.5). Hearing sends
-  a bot to search, never to fire.
+  `LOOK_AHEAD`, `LOOK_AHEAD_MAX`, a test holds them equal), in line of sight, within the rules' visibility (`withinVisibility`), in its field of
+  view (or within 3 m, or its current target). A whiteout shrinks that screen (`sightScale`, to nothing at `BLIND.limit` 0.5). Hearing sends
+  a bot to search, never to fire; running steps carry `SENSES.hearStep` × `rules.stepHearing`.
 - **Flashbangs on bots** (`sim/bot-blind.ts`): below `BLIND.limit` a bot's aim error grows by `BLIND.aimError` ×
   amount and its turn rate falls (`turnScale`); at or above it the bot enters mode `blind` (panic: maybe a 0.3–0.7 s
   wild spray at its last known enemy position if it was fighting, then it turns away from the flash and staggers back
@@ -267,7 +277,9 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   from the sim via `smokeExtent`); `entities` (`EntityDraw.depth?`: soldiers, dummies and dropped weapons write
   depth, so brass or blood on the floor under them is hidden); `glow` and `lit` particle batches; `decals` (new
   stamps; `DecalStamp.z?`: the surface height it marks, −1 any; `DecalStamp.face?`: a mark on a wall face, for the
-  face layer) and `clearDecals` (one frame after a restart); `post`.
+  face layer) and `clearDecals` (one frame after a restart); `post`; `weather?` (`WeatherView`, weather round: the mix,
+  the ground, the sight, blowing dust and snow, the flash, the mist's and sand's drift, how many drops, splashes and
+  flakes to draw).
 - **Uniform block** (`frame-uniforms.ts`): one layout table (name, array size by its `#define`, comment) generates both
   the GLSL `Frame` block and `packFrame`'s offsets. Append fields at the end only (a test pins the M0 offsets). Counts:
   lights `uCam3.z`, shocks `uCam3.w`, smokes `uFog2.z` (`LIGHT_COUNT`, `SHOCK_COUNT`, `SMOKE_COUNT` in GLSL). Post
@@ -275,7 +287,10 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   xy, top, body radius), `uCasterB[16]` (kind 0 cylinder / 1 palm, seed, crown radius, sway). Appended in M3:
   `uArcs[MAX_ARCS = 4]` (damage arcs: world angle toward the source, strength). `MAX_SMOKES` rose from 8 to 16 in M6.
   Appended in the fix round: `uLightD[MAX_LIGHTS]` (x: a light's distance² falloff, `LightView.falloff`, default
-  `LIGHT_FALLOFF` 0.35; a muzzle flash by day uses 0 and reaches further, so its shadows read against the sun).
+  `LIGHT_FALLOFF` 0.35; a muzzle flash by day uses 0 and reaches further, so its shadows read against the sun). Appended in the
+  weather round: `uWeather` (rain, snow, mist, extinction σ), `uWeather2` (wet, puddles, snow cover, sight: the eye
+  row's reach), `uWeather3` (blowing dust, blowing snow, flash, storm), `uWeather4` (the flash's direction,
+  overcast), `uWeather5` (the mist's and the sand's drift).
 - **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
   every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Every row is the one 2.5D line rule
   per angle from an origin at a height: row 0 the eye (`EYE_HEIGHT`; its reach also cut `SMOKE_SEE_INTO` into dense
@@ -300,6 +315,13 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   `applyFogSurface(col, pos, n)` (the scene; wall faces at the face point's height). Props finish through `propOut`
   (fogged at their own height over their base); the arcade's awnings through `roofOut` (always seen, like the roof
   they hang from, only the focus cone dims them; fix round).
+- **Weather** (weather round, [tracks/weather.md](tracks/weather.md)): the scene lays snow before the decals and
+  blowing sand and snow and the wet after them (`glsl/weather-surface.ts`), stretches highlights on a water film
+  (`specLobe`), and adds the mist after the fog of war, with it on or off (`glsl/weather-mist.ts`, in `applyFogAt` /
+  `applyFogSurface`). The renderer builds the scene twice, `SCENE_FS` and `SCENE_CLEAR_FS` (`#define NO_WEATHER`),
+  and draws the clear one whenever `weatherOnScene(view.weather)` is false, so clear weather costs the scene nothing.
+  Rain, splashes and snow are the weather pass (`render/weather.ts`), after the lit particles, before the additive
+  entities; a lightning flash is the sun for its moment (`client/weather-sky.ts` `lightningSky`).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`): a new
   look is a new `entity-*.ts` exporting a fragment shader built on `ENTITY_PRELUDE` (`over()`, `finish()` lit by
   `LIGHTING`) plus one line in the track's own list. Ids must be unique (tested). Parameters: `uEnt`, `uHalf`,
@@ -345,6 +367,7 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 | Shot scenarios | the track's `tools/scenarios/<track>.ts` | every track |
 | Debug helpers | `registerDebug("<track>", {...})` from a system's `attach()` → `__echo.ext.<track>` | every track |
 | Sandbox options | `client/settings.ts` fields; `ClientContext.applySettings()` | ui |
+| Weather | `ClientContext.weather` (`WeatherState`); `client/systems/weather.ts` fills `FrameView.weather`; `render/weather.ts` `WeatherPass` (programs through `ProgramRegistry.request()`); the scene's `applySnow` / `applyBlowing` / `applyWeatherSurface` / `applyMist` | done (weather round) |
 
 ### Soldier (`client/rig/`, soldier track)
 
@@ -375,6 +398,7 @@ interface ClientSystem {
 ```
 
 `ClientContext` gives read access to the sim, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
+`weather` (the `WeatherState`: mix, ground, lightning; the Game steps it on game time and pushes its rules),
 the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemy bodies where
 `canSeeSoldier` is false and their grenades and effects where `canSee(x, y, z)` is at their height; never hide
 explosion light or sound), `stats` (frame time, render scale, draw
@@ -386,7 +410,8 @@ ui (sky first), then list order within a track. Systems listen for `reset` and `
 day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, slow motion, screen shake, the debug
 views, camera `viewHeight` / `cameraHeight` (pushed into the camera by `applySettings`), volumes (master, sfx,
 ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3). M6 appended
-`graphicsQuality` (`client/quality.ts`; the settings menu's Graphics › Quality, remembered with the preferences).
+`graphicsQuality` (`client/quality.ts`; the settings menu's Graphics › Quality, remembered with the preferences). The weather round
+appended `weather`, `weatherIntensity`, `windStrength`, `windFrom` (the panel's Weather group, remembered too).
 
 ### Input (`core/input.ts` → `client/controls.ts` → `Command`)
 
@@ -411,7 +436,7 @@ weapons puts the pin back, as any switch does).
 following camera again), `restart()`, `timeOfDay(hours | "noon" | "golden" | "night")`, `slowMotion(1 | 0.5 | 0.25)`,
 `dump()`, `soldier(id?)`, `BUTTON` (bits for commands), `ext.<track>` (per-track helpers: `world` `stats()` /
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
-`audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`: [tracks/perf.md](tracks/perf.md)), and
+`audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
 its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`, and they and a
 lost GPU context halt the game for good (`Game.halt`: the loop stops, every system is disposed, so the sim, the bots
@@ -462,6 +487,7 @@ editing shared paragraphs here; the lead folds them in.
 | `src/ui/**`, `src/index.html` (`#ui`), `src/styles.css`, `client/settings.ts`, `client/systems/hud*.ts` (new), `client/systems/registry-ui.ts`, `tools/scenarios/ui.ts`, `src/core/input.ts` bindings | **ui** | `settings.ts` append-only fields |
 | `src/client/game.ts`, `loop.ts`, `interpolate.ts`, `controls.ts`, `url-options.ts`, `frame-builder.ts`, `system.ts`, `camera.ts`, `perf.ts`, `debug.ts`, `debug-ext.ts`, `src/main.ts`, `tests/integration-*.test.ts` | lead | request changes; camera API (`shake`, `kick`, `scopePush`) is public |
 | `src/client/systems/index.ts` | lead | frozen: concatenates the per-track lists |
+| `src/sim/weather.ts`, `client/weather*.ts`, `client/lightning.ts`, `client/systems/weather*.ts`, `render/weather.ts`, `render/glsl/weather-*.ts`, `audio/weather-*.ts`, `ui/weather-format.ts`, `tools/scenarios/weather.ts`, `tests/*weather*.test.ts` | **weather** | read only |
 | `src/core/events.ts`, `rng.ts`, `math.ts`, `noise.ts` | lead | frozen (copied from Sonic Sense) |
 | `tools/shot.ts`, `tools/scenarios/common.ts`, `core.ts`, `index.ts` | lead | frozen; tracks use their own scenario file |
 | `tools/build.ts`, `index.ts`, `package.json`, `tsconfig.json` | lead | ask |

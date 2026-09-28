@@ -33,7 +33,7 @@ URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots
 | `F` | Flashlight |
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard |
-| `F1` or `` ` `` | Sandbox panel: time of day, fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
+| `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality), restart |
 
 A gamepad works too: left stick moves, right stick aims, triggers fire and throw.
@@ -46,6 +46,10 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 - Grenades bounce off walls and floors and come to rest at the cursor. HE shoves loose guns, bodies and smoke;
   flashbangs blind bots too; smoke blocks sight, and bullets carve short-lived tunnels through it.
 - Fog of war hides what you can't see; sounds you can't see show as faint rings.
+- Weather changes the fight: mist, rain, snow and a blizzard shorten how far everyone sees (bots and your fog of war
+  alike), rain and wind drown running footsteps for the bots, and the wind carries smoke. Rain wets the ground and
+  floods its low spots, snow settles and drifts, storms flash and thunder
+  ([docs/tracks/weather.md](docs/tracks/weather.md)).
 
 ## Develop
 

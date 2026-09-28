@@ -2,7 +2,7 @@
  * How the weather sounds where the listener stands (weather round): which of
  * the rain's layers play and how loud, how often the roofs drip nearby, how
  * the rain outside is muffled from under a roof, and how much a blanket of
- * snow hushes the world. Pure (tests/weather-audio.test.ts); the graph that
+ * snow hushes the world. Pure (tests/weather-rain.test.ts); the graph that
  * plays it is audio/weather-sound.ts.
  */
 import { clamp01, smoothstep } from "../core/math";

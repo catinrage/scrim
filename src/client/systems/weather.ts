@@ -5,10 +5,15 @@
  *    interpolated sim time): the frame's wind and gust, which the palms'
  *    sway, the awnings' flutter, the smoke's frayed rim and the dust read;
  *  - the overcast: the sun dims, shadows blur, the sky turns to cloud and
- *    the eye opens up (client/weather-sky.ts).
+ *    the eye opens up (client/weather-sky.ts);
+ *  - lightning: while a strike flashes it is the sun, from its side;
+ *  - the roofs' drips (./weather-drips.ts), and the frame's WeatherView: the
+ *    mix, the ground, the sight, the mist's and sand's drift, and how many
+ *    drops, splashes and flakes the weather pass draws (PRECIP_BUDGET by
+ *    graphics quality).
  * The Game steps the weather itself (ctx.weather) and pushes its rules into
  * the sim. Debug: `__echo.ext.weather` — set(fields), settle(ground?),
- * state().
+ * strike(distance?, angle?), lightning(auto), state().
  */
 import { Rng } from "../../core/rng";
 import type { WindNow } from "../../sim/weather";

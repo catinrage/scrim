@@ -1,7 +1,7 @@
 /**
  * Words for the sandbox panel's Weather group (weather round): the wind's
  * strength on the Beaufort scale, the compass point it comes from, and how
- * heavy a preset is at an intensity. Pure (tests/ui-weather.test.ts).
+ * heavy a preset is at an intensity. Pure (tests/weather-ui.test.ts).
  */
 import type { WeatherKind } from "../client/weather";
 
