@@ -25,7 +25,7 @@ import { weaponId } from "./legacy";
 import { listeners, standing, targetsFor } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef } from "./types";
-import type { Wielder } from "./wielder";
+import { mountOf, type Wielder } from "./wielder";
 
 /** A bullet passing within this distance of a soldier's centre whizzes by them (m). */
 export const WHIZZ_RADIUS = 1.0;
@@ -56,7 +56,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
   const mx = w.x + cx * muzzle;
   const my = w.y + cy * muzzle;
-  ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone });
+  ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone, ...mountOf(w) });
 
   let targets = targetsFor(ctx, w);
   let ears = listeners(ctx, w);
@@ -72,7 +72,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const start = Math.min(muzzle, r.t);
     const x0 = w.x + Math.cos(angle) * start;
     const y0 = w.y + Math.sin(angle) * start;
-    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end });
+    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w) });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
     if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (r.target) {
@@ -120,6 +120,7 @@ function emitImpact(ctx: SimContext, w: Wielder, weapon: WeaponId, r: RayResult,
       nz: hit.nz,
       surface: hit.post?.surface ?? map.wallSurface(hit.tx, hit.ty),
       ricochet: hit.nz === 0 && incidence < RICOCHET_COS,
+      ...mountOf(w),
     });
     return;
   }
@@ -137,5 +138,6 @@ function emitImpact(ctx: SimContext, w: Wielder, weapon: WeaponId, r: RayResult,
     nz: 1,
     surface: ground > 0 ? map.wallSurface(tx, ty) : map.floorSurface(tx, ty),
     ricochet: false,
+    ...mountOf(w),
   });
 }

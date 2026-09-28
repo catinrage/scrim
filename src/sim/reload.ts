@@ -19,7 +19,7 @@
 import type { SimContext } from "./context";
 import { weaponId } from "./items/legacy";
 import type { AmmoUse, ItemDef, ReloadDef } from "./items/types";
-import { ownHands, type Hands, type HandState } from "./items/wielder";
+import { mountOf, ownHands, type Hands, type HandState } from "./items/wielder";
 import { scopeTo } from "./items/zoom";
 import { heldDef } from "./soldiers";
 import type { ReloadStage, SimRules, Soldier, WeaponItem } from "./state";
@@ -65,7 +65,7 @@ export function startReload(ctx: SimContext, w: Hands, def: ItemDef): void {
   scopeTo(ctx, w, 0);
   w.hands.reloadStage = "start";
   w.hands.reloadTimer = stageDuration(reloadOf(def), "start");
-  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "start" });
+  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "start", ...mountOf(w) });
 }
 
 /** Stop a soldier's reload in progress (a switch, a pickup, death). Rounds already loaded stay loaded. */
@@ -79,7 +79,7 @@ export function stopReload(ctx: SimContext, w: Hands, def: ItemDef): void {
   if (!isReloading(h)) return;
   h.reloadStage = "idle";
   h.reloadTimer = 0;
-  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "cancel" });
+  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "cancel", ...mountOf(w) });
 }
 
 /** A reload is in progress. */
@@ -97,13 +97,13 @@ export function stepReload(ctx: SimContext, w: Hands, item: WeaponItem | null, d
 function enter(ctx: SimContext, w: Hands, def: ItemDef, stage: ReloadStage): void {
   w.hands.reloadStage = stage;
   w.hands.reloadTimer += stageDuration(reloadOf(def), stage);
-  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage });
+  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage, ...mountOf(w) });
 }
 
 function finish(ctx: SimContext, w: Hands, def: ItemDef): void {
   w.hands.reloadStage = "idle";
   w.hands.reloadTimer = 0;
-  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "done" });
+  ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "done", ...mountOf(w) });
 }
 
 function advance(ctx: SimContext, w: Hands, item: WeaponItem | null, def: ItemDef): void {
@@ -137,7 +137,7 @@ function advance(ctx: SimContext, w: Hands, item: WeaponItem | null, def: ItemDe
     case "shell": {
       item.mag++;
       if (!infinite) item.reserve--;
-      ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "shell" });
+      ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "shell", ...mountOf(w) });
       if (item.mag < ammo.magazine && (infinite || item.reserve > 0)) h.reloadTimer += reload.perShell;
       else enter(ctx, w, def, "bolt");
       return;

@@ -16,7 +16,7 @@ import { weaponId } from "./legacy";
 import { targetsFor } from "./targets";
 import { botPressOf } from "./trigger";
 import type { ItemDef, MeleeAction } from "./types";
-import type { Wielder } from "./wielder";
+import { mountOf, type Wielder } from "./wielder";
 
 /**
  * A blade: a swing whenever its button is down and the hands are ready (drawn,
@@ -43,7 +43,7 @@ export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
 export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction): void {
   const aim = w.aim;
   const weapon = weaponId(def);
-  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim });
+  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w) });
   let best: Target | null = null;
   let bestD = Infinity;
   for (const t of targetsFor(ctx, w)) {
@@ -85,5 +85,6 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
     nz: 0,
     surface: wall.post?.surface ?? ctx.map.wallSurface(wall.tx, wall.ty),
     ricochet: false,
+    ...mountOf(w),
   });
 }

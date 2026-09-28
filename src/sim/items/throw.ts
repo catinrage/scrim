@@ -24,7 +24,7 @@ import type { GrenadeKind, Slot } from "../types";
 import type { ActionBehaviour } from "./behaviours";
 import { grenadeKind } from "./legacy";
 import type { ThrowAction } from "./types";
-import type { Wielder } from "./wielder";
+import { mountOf, type Wielder } from "./wielder";
 
 /** Tumble rate in the air (rad/s) of the strongest throw; a gentle one tumbles slower. */
 const THROW_SPIN = 16;
@@ -55,7 +55,7 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, held: boolean, acti
     if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !carries(s, s.grenadeKind, ctx.state.rules)) return;
     h.grenadeHold = 1;
     h.actionTimer = action.pin;
-    ctx.emit("pin", { soldierId: w.id, kind: s.grenadeKind });
+    ctx.emit("pin", { soldierId: w.id, kind: s.grenadeKind, ...mountOf(w) });
     return;
   }
   if (held || h.actionTimer > 0) return;
@@ -87,7 +87,7 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, action: Th
     bounces: 0,
   };
   st.grenades.push(g);
-  ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz });
+  ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
   w.hands.grenadeHold = 0;
   spend(ctx, s, kind, action.redraw);
   w.hands.actionTimer = action.swing;

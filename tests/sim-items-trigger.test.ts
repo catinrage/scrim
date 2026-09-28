@@ -40,7 +40,7 @@ function gun(id: string, mag: number, reserve: number) {
     triggerArmed: false,
     grenadeHold: 0,
   };
-  const w: Wielder = { hands: h, id: 7, jitterId: 7, team: 0, x: 0, y: 0, vx: 0, vy: 0, aim: 0, aimDist: 4, aimZ: 1.2, muzzleZ: 1.2, reach: 0.55, soldier: null };
+  const w: Wielder = { hands: h, id: 7, mountId: -1, jitterId: 7, team: 0, x: 0, y: 0, vx: 0, vy: 0, aim: 0, aimDist: 4, aimZ: 1.2, muzzleZ: 1.2, reach: 0.55, soldier: null };
   const def: ItemDef = ITEMS.get(id);
   const action = def.fire as HitscanAction;
   const item: WeaponItem = { id: id as WeaponId, mag, reserve };

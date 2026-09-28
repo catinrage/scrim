@@ -22,7 +22,7 @@ import type { WeaponItem } from "../state";
 import type { ButtonState } from "./behaviours";
 import { weaponId } from "./legacy";
 import type { ItemDef, TriggerDef } from "./types";
-import type { Wielder } from "./wielder";
+import { mountOf, type Wielder } from "./wielder";
 
 /**
  * A press made while the gun cycles survives being let go once the cycle
@@ -85,9 +85,9 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
 /** An empty gun clicks, and starts a reload if there is anything to load (else it clicks only on a fresh pull). */
 function dryFire(ctx: SimContext, w: Wielder, item: WeaponItem, def: ItemDef, pull: boolean): void {
   if (canReload(item, def.ammo, ctx.state.rules)) {
-    ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def) });
+    ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def), ...mountOf(w) });
     startReload(ctx, w, def);
   } else if (pull) {
-    ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def) });
+    ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def), ...mountOf(w) });
   }
 }

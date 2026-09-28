@@ -8,9 +8,9 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { behaviourOf } from "../src/sim/items/behaviours";
-import type { ActionDef, ItemDef, ReloadDef } from "../src/sim/items/types";
-import { MUZZLE_DISTANCE, wielderOf } from "../src/sim/items/wielder";
-import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration } from "../src/sim/reload";
+import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
+import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
+import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/reload";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, type WeaponId } from "../src/sim/types";
@@ -173,6 +173,34 @@ describe("wielders", () => {
     expect(w.hands).toBe(a);
     expect(w.soldier).toBe(a);
     expect(w).toMatchObject({ id: a.id, jitterId: a.id, team: 0, x: 3.5, y: 4.5, aim: 0.3, aimDist: 7, muzzleZ: AIM_HEIGHT, aimZ: AIM_HEIGHT, reach: MUZZLE_DISTANCE });
+  });
+
+  test("what a mount's hands do says so (mountId); a soldier's own hands' events carry none", () => {
+    const sim = rangeSim({ map: DUMMY_RANGE });
+    const s = addAt(sim, 3.5, 4.5);
+    const press = { held: true, pressed: true, cycling: false };
+    const mount: Wielder = { ...wielderOf(s), mountId: 42 };
+    const carbine = ITEMS.get("carbine");
+    const longshot = ITEMS.get("longshot");
+    const knife = ITEMS.get("knife");
+    sim.log.length = 0;
+    behaviourOf(carbine.fire!).use(sim, mount, s.slots[0], carbine, carbine.fire as HitscanAction, press);
+    behaviourOf(longshot.alt!).use(sim, mount, s.slots[0], longshot, longshot.alt as ZoomAction, press);
+    startReload(sim, mount, carbine);
+    // The same hands, the round's cycle over; a blade swung at the west wall, half a metre away.
+    s.fireCooldown = 0;
+    behaviourOf(knife.fire!).use(sim, { ...mount, x: 1.5, aim: Math.PI }, s.slots[2], knife, knife.fire as MeleeAction, press);
+    const fromHands = sim.log.filter((e) => ["shot", "bullet", "impact", "scope", "reload", "melee"].includes(e.type));
+    expect(new Set(fromHands.map((e) => e.type))).toEqual(new Set(["shot", "bullet", "scope", "reload", "melee", "impact"]));
+    for (const e of fromHands) expect({ type: e.type, mountId: (e as { mountId?: number }).mountId }).toEqual({ type: e.type, mountId: 42 });
+    // The blow is the gunner's: hits and deaths name the soldier, as every blow does.
+    expect(sim.log.find((e) => e.type === "hit")).toMatchObject({ attackerId: s.id });
+
+    const own = rangeSim({ map: DUMMY_RANGE });
+    const o = addAt(own, 3.5, 4.5);
+    const log = hold(own, o.id, cmd({ buttons: BUTTON.Fire }), 0.5);
+    expect(of(log, "shot").length).toBeGreaterThan(0);
+    for (const e of log) expect({ type: e.type, has: "mountId" in e }).toEqual({ type: e.type, has: false });
   });
 
   test("wielderOf fills one scratch object: the next call reuses it (never keep one)", () => {

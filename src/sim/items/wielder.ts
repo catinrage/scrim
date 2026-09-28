@@ -40,6 +40,8 @@ export interface Hands {
   readonly hands: HandState;
   /** The soldier credited and named in events (a mount's gunner). */
   readonly id: number;
+  /** -1: a soldier's own hands; else the mount entity's id (its events carry it: the flash goes on its barrel). */
+  readonly mountId: number;
 }
 
 /** Hands in the world: where they are and what they aim at. */
@@ -69,7 +71,12 @@ export interface Wielder extends Hands {
 }
 
 /** A soldier's own hands, for soldier-level code (a switch, a pickup, death): allocates, so never every tick. */
-export const ownHands = (s: Soldier): Hands => ({ hands: s, id: s.id });
+export const ownHands = (s: Soldier): Hands => ({ hands: s, id: s.id, mountId: -1 });
+
+const OWN_HANDS: { readonly mountId?: number } = Object.freeze({});
+
+/** What an event from these hands adds (sim/events.ts `mountId`): the mount, when it is one; nothing for a soldier's own. */
+export const mountOf = (w: Hands): { readonly mountId?: number } => (w.mountId >= 0 ? { mountId: w.mountId } : OWN_HANDS);
 
 type Scratch = { -readonly [K in keyof Wielder]: Wielder[K] };
 
@@ -90,6 +97,7 @@ const scratch: Scratch = {
     grenadeHold: 0,
   },
   id: -1,
+  mountId: -1,
   jitterId: -1,
   team: 0,
   x: 0,
@@ -109,6 +117,7 @@ export function wielderOf(s: Soldier): Wielder {
   const w = scratch;
   w.hands = s;
   w.id = s.id;
+  w.mountId = -1;
   w.jitterId = s.id;
   w.team = s.team;
   w.x = s.x;

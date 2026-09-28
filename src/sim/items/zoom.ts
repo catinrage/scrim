@@ -6,7 +6,7 @@
 import type { SimContext } from "../context";
 import type { ActionBehaviour } from "./behaviours";
 import type { ZoomAction } from "./types";
-import type { Hands } from "./wielder";
+import { mountOf, type Hands } from "./wielder";
 
 /** A scope on Alt: each press, the next level, then off (only when the item is up and not reloading: sim/items/hands.ts). */
 export const zoomBehaviour: ActionBehaviour<ZoomAction> = {
@@ -23,5 +23,5 @@ export const zoomBehaviour: ActionBehaviour<ZoomAction> = {
 export function scopeTo(ctx: SimContext, w: Hands, level: number): void {
   if (w.hands.scope === level) return;
   w.hands.scope = level;
-  ctx.emit("scope", { soldierId: w.id, level });
+  ctx.emit("scope", { soldierId: w.id, level, ...mountOf(w) });
 }
