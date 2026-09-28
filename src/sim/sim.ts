@@ -130,6 +130,7 @@ export class Sim implements SimContext {
     const i = this.state.soldiers.findIndex((s) => s.id === id);
     if (i < 0) return false;
     this.state.soldiers.splice(i, 1);
+    this.world.forgetSoldier(id);
     this.emit("leave", { soldierId: id });
     return true;
   }
@@ -173,6 +174,7 @@ export class Sim implements SimContext {
         if (s.alive) this.stepSoldier(s, cmd);
         else if (!wasAlive[i]) stepDead(this, s, cmd);
         s.buttons = cmd.buttons;
+        world.touch(s);
       });
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);

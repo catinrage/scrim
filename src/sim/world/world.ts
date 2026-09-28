@@ -11,23 +11,46 @@
  * by a soldier flies the same tick, a weapon a blast knocks loose tumbles
  * from the next — and one made during its own phase first steps next tick.
  *
+ * The spatial hash (sim/world/spatial-hash.ts) indexes every soldier under
+ * `LAYER.Body` and every entity whose kind has layers; `near` and `along`
+ * answer from it — ids ascending, tested against live positions — exactly
+ * what a scan of everything would. It is synced as the soldiers' stage and
+ * each phase start (a soldier also as its turn ends: a respawn is a jump);
+ * spawns and removals update it at once.
+ *
  * Everything here but `state.entities` is derived (the id map, the per-kind
- * lists): rebuilt on construction, `reset()` and a snapshot load
+ * lists, the hash): rebuilt on construction, `reset()` and a snapshot load
  * (`rebuild`). The sim holds one World (`ctx.world`).
  */
 import type { SimContext } from "../context";
 import type { SimEventMap } from "../events";
-import type { SimState } from "../state";
-import type { Entity, EntityFields, EntityKindDef, EntityKindId, Phase } from "./entity";
+import type { SimState, Soldier } from "../state";
+import { LAYER, type Entity, type EntityFields, type EntityKindDef, type EntityKindId, type Phase } from "./entity";
 import { ENTITY_KINDS, kindOf } from "./kinds";
+import { HASH_PAD, SpatialHash, type HashSlot } from "./spatial-hash";
 
-/** What the store needs from the sim: the state it lives in, and the event channel. */
+/** What the store needs from the sim: the state it lives in, the map's size, and the event channel. */
 export interface WorldHost {
   readonly state: SimState;
+  readonly map: { readonly w: number; readonly h: number };
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void;
 }
 
+/** What the hash holds: soldiers and entities. */
+type Thing = Soldier | Entity;
+
 const NONE: readonly Entity[] = [];
+
+/**
+ * The queries' exact tests take a nanometre more than asked, so the callers'
+ * own tests (a `Math.hypot` against the same bound) are never stricter than
+ * they are: what a query leaves out, a scan of everything would have too.
+ */
+const SLACK = 1e-9;
+
+const isEntity = (t: Thing): t is Entity => (t as Entity).kind !== undefined;
+/** How far a thing reaches from its centre now. */
+const extentOf = (t: Thing): number => (isEntity(t) ? kindOf(t).extent(t) : t.radius);
 
 export class World {
   /** Live and just-removed entities by id (derived). */
@@ -42,8 +65,15 @@ export class World {
   private stepping = false;
   /** The entities stepping in the current phase (reused). */
   private readonly due: Entity[] = [];
+  /** Soldiers and indexed entities by cell (derived). */
+  private readonly hash: SpatialHash<Thing>;
+  /** The soldiers in the hash, by id. */
+  private readonly soldiers = new Map<number, Soldier>();
+  /** A query's candidates (reused). */
+  private readonly found: HashSlot<Thing>[] = [];
 
   constructor(private readonly host: WorldHost) {
+    this.hash = new SpatialHash(host.map.w, host.map.h);
     this.rebuild();
   }
 
@@ -64,6 +94,7 @@ export class World {
     st.entities.push(e);
     this.byId.set(e.id, e);
     this.version++;
+    this.index(e);
     this.host.emit("entity", { entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, owner: e.owner });
     return e;
   }
@@ -74,6 +105,7 @@ export class World {
     e.dead = true;
     this.pending = true;
     this.version++;
+    this.hash.remove(e.id);
     this.host.emit("entityEnd", { entityId: e.id, kind: e.kind, reason });
     if (!this.stepping) this.compact();
   }
@@ -99,18 +131,22 @@ export class World {
     return (list.length > 0 ? list : NONE) as readonly E[];
   }
 
-  /** Forget everything derived and index `state.entities` afresh (construction, reset, a snapshot load). */
+  /** Forget everything derived and index `state.entities` and the soldiers afresh (construction, reset, a snapshot load). */
   rebuild(): void {
     this.byId.clear();
+    this.hash.clear();
+    this.soldiers.clear();
     for (const e of this.host.state.entities) this.byId.set(e.id, e);
     this.pending = this.host.state.entities.some((e) => e.dead);
     this.version++;
     if (!this.stepping) this.compact();
+    this.sync();
   }
 
-  /** `Sim.step` begins (removals wait for the phase's end) or ends. */
+  /** `Sim.step` begins (removals wait for the phase's end; the hash is synced for the soldiers' stage) or ends. */
   beginStep(): void {
     this.stepping = true;
+    this.sync();
   }
 
   endStep(): void {
@@ -125,6 +161,7 @@ export class World {
    * removed ones are compacted.
    */
   runPhase(ctx: SimContext, phase: Phase, before?: (ctx: SimContext) => void): void {
+    this.sync();
     before?.(ctx);
     const due = this.due;
     due.length = 0;
@@ -137,6 +174,119 @@ export class World {
     due.length = 0;
     this.compact();
   }
+
+  // ------------------------------------------------------------ the spatial hash
+
+  /**
+   * Re-bucket everything that moved to other cells since the last sync: every
+   * soldier (the living and the fallen: callers ask `alive`) and every
+   * indexed entity. Soldiers gone from the roster leave the hash.
+   */
+  sync(): void {
+    const roster = this.host.state.soldiers;
+    for (const s of roster) this.touch(s);
+    if (this.soldiers.size !== roster.length) this.sweepSoldiers();
+    for (const e of this.host.state.entities) if (!e.dead) this.index(e);
+  }
+
+  /** A soldier moved by fiat (its turn in the tick: a respawn is a jump): re-bucket it now. */
+  touch(s: Soldier): void {
+    this.soldiers.set(s.id, s);
+    this.hash.put(s.id, s, s.x, s.y, s.radius, LAYER.Body);
+  }
+
+  /** A soldier left the roster. */
+  forgetSoldier(id: number): void {
+    this.soldiers.delete(id);
+    this.hash.remove(id);
+  }
+
+  /** A soldier in the hash by id. */
+  soldier(id: number): Soldier | undefined {
+    return this.soldiers.get(id);
+  }
+
+  /**
+   * Ids (soldiers and entities) under `layers` whose reach — a soldier's
+   * radius, an entity kind's `extent` — comes within `r` of (x, y), where they
+   * are now; ascending. `out` is cleared and returned.
+   */
+  near(x: number, y: number, r: number, layers: number, out: number[]): number[] {
+    out.length = 0;
+    const found = this.found;
+    found.length = 0;
+    this.hash.gatherNear(x, y, r + HASH_PAD, layers, found);
+    for (const slot of found) {
+      const t = slot.thing;
+      if (isEntity(t) && t.dead) continue;
+      const reach = r + extentOf(t) + SLACK;
+      const dx = t.x - x;
+      const dy = t.y - y;
+      if (dx * dx + dy * dy <= reach * reach) out.push(slot.id);
+    }
+    found.length = 0;
+    return out.sort(ascending);
+  }
+
+  /** Ids under `layers` whose reach comes within `pad` of the segment (x0, y0)–(x1, y1), where they are now; ascending. */
+  along(x0: number, y0: number, x1: number, y1: number, pad: number, layers: number, out: number[]): number[] {
+    out.length = 0;
+    const found = this.found;
+    found.length = 0;
+    this.hash.gatherAlong(x0, y0, x1, y1, pad + HASH_PAD, layers, found);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len2 = dx * dx + dy * dy;
+    for (const slot of found) {
+      const t = slot.thing;
+      if (isEntity(t) && t.dead) continue;
+      const k = len2 > 0 ? Math.min(1, Math.max(0, ((t.x - x0) * dx + (t.y - y0) * dy) / len2)) : 0;
+      const ex = t.x - (x0 + dx * k);
+      const ey = t.y - (y0 + dy * k);
+      const reach = pad + extentOf(t) + SLACK;
+      if (ex * ex + ey * ey <= reach * reach) out.push(slot.id);
+    }
+    found.length = 0;
+    return out.sort(ascending);
+  }
+
+  /**
+   * Sync, then compare the hash with a fresh build: every soldier and indexed
+   * entity bucketed exactly over the cells its reach covers, under its layers,
+   * nothing else in it. [] when sound. Tests (the soaks run it every tick).
+   */
+  verify(): string[] {
+    this.sync();
+    const out = this.hash.problems();
+    const want = new Map<number, [Thing, number]>();
+    for (const s of this.host.state.soldiers) want.set(s.id, [s, LAYER.Body]);
+    for (const e of this.host.state.entities) {
+      const layers = kindOf(e).layers;
+      if (!e.dead && layers !== 0) want.set(e.id, [e, layers]);
+    }
+    for (const id of this.hash.ids()) if (!want.has(id)) out.push(`the hash holds ${id}, which is not in the world`);
+    for (const [id, [t]] of want) {
+      const range = this.hash.slotRange(id);
+      const should = this.hash.rangeOf(t.x, t.y, extentOf(t));
+      if (!range) out.push(`${id} is not in the hash`);
+      else if (range.join() !== should.join()) out.push(`${id} is bucketed over ${range.join()}, not ${should.join()}`);
+      else if (this.hash.thing(id) !== t) out.push(`${id} is bucketed as another object`);
+    }
+    return out;
+  }
+
+  private index(e: Entity): void {
+    const kind = kindOf(e);
+    if (kind.layers !== 0) this.hash.put(e.id, e, e.x, e.y, kind.extent(e), kind.layers);
+  }
+
+  private sweepSoldiers(): void {
+    const present = new Set<number>();
+    for (const s of this.host.state.soldiers) present.add(s.id);
+    for (const id of [...this.soldiers.keys()]) if (!present.has(id)) this.forgetSoldier(id);
+  }
+
+  // ------------------------------------------------------------------ compaction
 
   /** Drop the removed entities from `state.entities` (stable: the rest keep their order). */
   compact(): void {
@@ -152,3 +302,5 @@ export class World {
     this.version++;
   }
 }
+
+const ascending = (a: number, b: number): number => a - b;
