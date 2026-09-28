@@ -208,7 +208,7 @@ describe("grenades on Dust Yard", () => {
 });
 
 describe("fog of war follows the sim's line of sight", () => {
-  const cloud = (x: number, y: number, age: number): SmokeCloud => ({ id: 1, x, y, age, duration: 16.25, radius: 3.5 });
+  const cloud = (x: number, y: number, age: number): SmokeCloud => ({ id: 1, x, y, age, duration: 16.25, radius: 3.5, carves: [] });
 
   test("on Dust Yard, with and without smoke, the eye row's exact ray and lineOfSight agree but on the reach boundary", () => {
     const rng = new Rng(21);

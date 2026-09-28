@@ -22,6 +22,8 @@ export { TRACER_SPEED };
 export const FLASH_LIFE = 0.06;
 /** Share of the flash light's power by full day (all of it at night). */
 export const DAY_LIGHT = 0.22;
+/** At night the flash reaches this much further (× the gun's reach): one shot lights the whole room (PLAN §8.4). */
+export const NIGHT_REACH = 0.8;
 /** The flash's flame (× its colour) by full day: its HDR core blooms into a white haze on sunlit sand. */
 const FLASH_DAY = 0.72;
 /** The flash's glow star (× its colour) by full day: faint, or it washes the flame out to white; 0.3 at night. */
@@ -83,7 +85,8 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   }
   // The flash light: by day the sun drowns most of it, at night it lights the room.
   const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
-  fx.lights.add({ x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z, color: scale(FLASH_LIGHT, power), radius: look.reach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
+  const lightReach = look.reach * (1 + NIGHT_REACH * fx.dark);
+  fx.lights.add({ x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z, color: scale(FLASH_LIGHT, power), radius: lightReach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
   // A wisp of smoke drifting off the muzzle.
   const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {

@@ -6,7 +6,7 @@ import type { ParticleBatch } from "../render/frame";
  * Star: a muzzle flash (spikes along `angle`, the long one forward); Tracer: a
  * segment particle (spawnTracer); Flame: a noisy fireball lick.
  */
-export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6 } as const;
+export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6, Front: 7 } as const;
 /**
  * Lit batch kinds (alpha, lit): see render/glsl/particles.ts. APPEND-ONLY.
  * Casing: a brass cylinder that glints; Slab: a flat chip (stone, wood, straw,
@@ -162,8 +162,11 @@ export class Particles {
   /** Spawn counter: each particle's seed (a golden-ratio sequence, well spread over 0..1). */
   private seq = 0;
   count = 0;
+  /** Most particles alive at once (the graphics quality's budget; the pool's capacity at most). */
+  budget: number;
 
   constructor(readonly capacity = MAX_PARTICLES) {
+    this.budget = capacity;
     this.s = new Float32Array(capacity * FIELDS);
     this.aux = new Float32Array(capacity * 2);
     this.out = new Float32Array((capacity + MAX_FRAME_PARTICLES) * 12);
@@ -177,11 +180,16 @@ export class Particles {
 
   /** Free slots left in the pool. */
   get free(): number {
-    return this.capacity - this.count;
+    return Math.max(0, this.limit - this.count);
+  }
+
+  /** Particles alive at most: the budget, within the capacity. */
+  private get limit(): number {
+    return Math.min(this.capacity, this.budget);
   }
 
   spawn(p: ParticleSpec): void {
-    if (this.count >= this.capacity) return;
+    if (this.count >= this.limit) return;
     const i = this.count++;
     const o = i * FIELDS;
     const s = this.s;
@@ -228,7 +236,7 @@ export class Particles {
    */
   spawnTracer(t: TracerSpec): void {
     const length = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
-    if (this.count >= this.capacity || length <= 1e-3 || t.speed <= 0) return;
+    if (this.count >= this.limit || length <= 1e-3 || t.speed <= 0) return;
     const ux = (t.x1 - t.x0) / length;
     const uy = (t.y1 - t.y0) / length;
     const kind = t.kind ?? GLOW_KIND.Tracer;
@@ -306,7 +314,11 @@ export class Particles {
       }
       return true;
     }
-    const speed = Math.hypot(s[o + 3]!, s[o + 4]!, s[o + 5]!);
+    // sqrt, not Math.hypot (per particle per frame: hypot is several times slower in V8).
+    const vx = s[o + 3]!;
+    const vy = s[o + 4]!;
+    const vz = s[o + 5]!;
+    const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
     const steps = Math.min(8, Math.max(1, Math.ceil((speed * dt) / MAX_STEP)));
     const h = dt / steps;
     for (let k = 0; k < steps; k++) {
@@ -387,7 +399,7 @@ export class Particles {
     s[o + 3] = s[o + 3]! * k;
     s[o + 4] = s[o + 4]! * k;
     s[o + 20] = s[o + 20]! * k;
-    if (Math.hypot(s[o + 3]!, s[o + 4]!) < REST_SPEED) {
+    if (Math.sqrt(s[o + 3]! * s[o + 3]! + s[o + 4]! * s[o + 4]!) < REST_SPEED) {
       s[o + 3] = 0;
       s[o + 4] = 0;
       s[o + 20] = 0;
@@ -441,7 +453,7 @@ export class Particles {
       out[k + 11] = kindCode(s[o + 16]!, s[o + 24]!);
       if (flags & F_SEGMENT) {
         // Head and tail along the path; the head waits at the end while the tail comes in.
-        const speed = Math.hypot(s[o + 3]!, s[o + 4]!);
+        const speed = Math.sqrt(s[o + 3]! * s[o + 3]! + s[o + 4]! * s[o + 4]!);
         const dx = s[o + 3]! / speed;
         const dy = s[o + 4]! / speed;
         const run = age * speed;

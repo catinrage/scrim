@@ -10,7 +10,7 @@
  * shock → bloom → composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
-import type { EntityDraw, FrameView, ParticleBatch } from "./frame";
+import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS, SCENE_FS } from "./glsl/scene";
@@ -21,6 +21,8 @@ import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { GpuTimer } from "./gpu-timer";
+import { visibleEntities } from "./entity-list";
+import { ElementSize } from "../core/element-size";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 
@@ -55,6 +57,8 @@ interface ParticleStream {
 export class Renderer implements ProgramRegistry {
   readonly gl: GL;
   private readonly canvas: HTMLCanvasElement;
+  /** The canvas' CSS size, measured only after it changes (no forced layout per frame). */
+  private readonly cssSize: ElementSize;
   private readonly ubo: WebGLBuffer;
   private readonly uboData = new Float32Array(UBO_FLOATS);
   private readonly emptyVao: WebGLVertexArrayObject;
@@ -88,11 +92,23 @@ export class Renderer implements ProgramRegistry {
   height = 1;
   /** Adaptive resolution factor (0.5..1), lowered by the client when frames run long. */
   renderScale = 1;
+  /** Bloom levels drawn (graphics quality; 1..BLOOM_LEVELS): fewer, a tighter glow. */
+  bloomLevels = BLOOM_LEVELS;
   /** Per-pass GPU timings (debug; off by default and free when off): `__echo.ext.perf`. */
   readonly timer: GpuTimer;
+  /** Debug (perf experiments): entity shaders not to draw. */
+  skipEntities: ReadonlySet<string> | null = null;
+  /** Debug (perf experiments): a variant of the scene program drawn instead (see sceneVariant). */
+  private sceneOverride: Program | null = null;
+  private readonly sceneVariants = new Map<string, Program>();
+  /** The entities drawn in one blend pass (reused every frame). */
+  private readonly entityList: EntityDraw[] = [];
+  /** Entities skipped last frame because their quad misses the view (debug). */
+  culledEntities = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
+    this.cssSize = new ElementSize(canvas);
     const gl = canvas.getContext("webgl2", {
       antialias: false,
       alpha: false,
@@ -148,11 +164,16 @@ export class Renderer implements ProgramRegistry {
     this.resize();
   }
 
-  /** Match the drawing buffer to the canvas' CSS size (capped for performance). */
-  resize(): void {
+  /**
+   * Match the drawing buffer to the canvas' CSS size (capped for performance).
+   * `measure`: read the size again now (after a viewport change the observers
+   * have not reported yet, e.g. from the shot harness).
+   */
+  resize(measure = false): void {
+    if (measure) this.cssSize.invalidate();
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const cssW = Math.max(1, this.canvas.clientWidth);
-    const cssH = Math.max(1, this.canvas.clientHeight);
+    const cssW = this.cssSize.width;
+    const cssH = this.cssSize.height;
     let w = Math.round(cssW * dpr);
     let h = Math.round(cssH * dpr);
     const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / (w * h))) * this.renderScale;
@@ -263,7 +284,7 @@ export class Renderer implements ProgramRegistry {
     gl.clearDepth(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(this.emptyVao);
-    this.scene.use();
+    (this.sceneOverride ?? this.scene).use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 4–6. Entities, lit particles, additive entities and glow particles (depth-tested).
@@ -272,12 +293,13 @@ export class Renderer implements ProgramRegistry {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     timer.begin("entities");
-    this.drawEntities(view.entities, false);
+    this.culledEntities = 0;
+    this.drawEntities(view.entities, view.camera, false);
     timer.begin("lit");
     this.drawParticles(view.lit, this.litStream, this.litParticles);
     gl.blendFunc(gl.ONE, gl.ONE);
     timer.begin("glow");
-    this.drawEntities(view.entities, true);
+    this.drawEntities(view.entities, view.camera, true);
     this.drawParticles(view.glow, this.glowStream, this.glowParticles);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
@@ -316,6 +338,27 @@ export class Renderer implements ProgramRegistry {
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
+  }
+
+  /**
+   * Debug (perf experiments): draw the scene with this fragment shader
+   * instead (built at once, blocking, and kept for the next switch to the same
+   * source), or null for the real one again. Drivers may optimise a new
+   * program in the background for seconds: let it run before timing it.
+   */
+  sceneVariant(fs: string | null): void {
+    if (fs === null) {
+      this.sceneOverride = null;
+      return;
+    }
+    let p = this.sceneVariants.get(fs);
+    if (!p) {
+      p = new Program(this.gl, FULLSCREEN_VS, fs, "scene-variant");
+      p.finalize();
+      p.use().i("uTiles", TEX_UNIT.tiles).i("uWallDist", TEX_UNIT.wallDist).i("uOcclusion", TEX_UNIT.occlusion).i("uDecals", TEX_UNIT.decals);
+      this.sceneVariants.set(fs, p);
+    }
+    this.sceneOverride = p;
   }
 
   private bindTex(unit: number, tex: WebGLTexture): void {
@@ -362,8 +405,9 @@ export class Renderer implements ProgramRegistry {
   private renderBloom(): void {
     const { gl } = this;
     let src = this.hdr;
+    const levels = Math.max(1, Math.min(this.bloom.length, Math.floor(this.bloomLevels)));
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
-    for (let i = 0; i < this.bloom.length; i++) {
+    for (let i = 0; i < levels; i++) {
       const dst = this.bloom[i]!;
       dst.bind();
       gl.bindTexture(gl.TEXTURE_2D, src.texture);
@@ -377,7 +421,7 @@ export class Renderer implements ProgramRegistry {
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = this.bloom.length - 1; i > 0; i--) {
+    for (let i = levels - 1; i > 0; i--) {
       const s = this.bloom[i]!;
       const dst = this.bloom[i - 1]!;
       dst.bind();
@@ -391,14 +435,23 @@ export class Renderer implements ProgramRegistry {
     gl.disable(gl.BLEND);
   }
 
-  private drawEntities(entities: readonly EntityDraw[], additive: boolean): void {
+  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, additive: boolean): void {
     const { gl } = this;
-    const list = entities.filter((e) => !!e.additive === additive).sort((a, b) => a.order - b.order);
+    const halfH = cam.viewHeight / 2;
+    const halfW = halfH * (this.width / Math.max(1, this.height));
+    const list = visibleEntities(entities, additive, cam, halfW, halfH, this.entityList);
+    let kind = 0;
+    for (let i = 0; i < entities.length; i++) if (!!entities[i]!.additive === additive) kind++;
+    this.culledEntities += kind - list.length;
     if (list.length === 0) return;
     gl.bindVertexArray(this.quadVao);
-    for (const e of list) {
+    const detail = this.timer.detailed && this.timer.enabled;
+    const skip = this.skipEntities;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i]!;
       const prog = this.entityPrograms.get(e.shader);
-      if (!prog) continue;
+      if (!prog || skip?.has(e.shader)) continue;
+      if (detail) this.timer.begin(additive ? "glow" : "entities", `${additive ? "add" : "ent"}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) prog.f4v("uExtra[0]", e.extra);

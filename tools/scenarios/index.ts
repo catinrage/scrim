@@ -6,13 +6,15 @@ import type { Scenarios } from "./common";
 import { AUDIO_SCENARIOS } from "./audio";
 import { CORE_SCENARIOS } from "./core";
 import { EFFECTS_SCENARIOS } from "./effects";
+import { M6_SCENARIOS } from "./m6";
 import { PERF_SCENARIOS } from "./perf";
+import { SIGNATURE_SCENARIOS } from "./signature";
 import { SIM_SCENARIOS } from "./sim";
 import { SOLDIER_SCENARIOS } from "./soldier";
 import { UI_SCENARIOS } from "./ui";
 import { WORLD_SCENARIOS } from "./world";
 
-const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, EFFECTS_SCENARIOS, AUDIO_SCENARIOS, UI_SCENARIOS, PERF_SCENARIOS];
+const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, EFFECTS_SCENARIOS, AUDIO_SCENARIOS, UI_SCENARIOS, PERF_SCENARIOS, SIGNATURE_SCENARIOS, M6_SCENARIOS];
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

@@ -157,6 +157,13 @@ export interface SimEventMap {
    * soldiers respawn; clear every per-entity cache, particle, decal and sound.
    */
   reset: { seed: number };
+  // appended (feedback)
+  /**
+   * A bullet (a tunnel along its line) or an HE blast (a disc: both ends at its
+   * centre) cleared a hole through a smoke cloud. It is also in the cloud's
+   * `carves` (open `radius` m now, closing over `refill` s: sim/smoke-carve.ts).
+   */
+  smokeCarve: { smokeId: number; source: "bullet" | "blast"; ax: number; ay: number; bx: number; by: number; radius: number; refill: number };
 }
 
 export type SimEventType = keyof SimEventMap;

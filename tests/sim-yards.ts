@@ -90,6 +90,23 @@ export const ROOMS = parseMap({
   ],
 });
 
+/**
+ * 60 × 40 open sand with walls all round; both spawns on the west side (bots
+ * patrol there, away from the east). Fair bot vision, flashbangs on bots.
+ */
+export const FIELD = parseMap({
+  id: "test-field",
+  name: "Field",
+  map: Array.from({ length: 40 }, (_, y) =>
+    Array.from({ length: 60 }, (_, x) => {
+      if (x === 0 || y === 0 || x === 59 || y === 39) return "H";
+      if (x === 2 && y === 2) return "A";
+      if (x === 2 && y === 37) return "B";
+      return ".";
+    }).join(""),
+  ),
+});
+
 /** A grenade body at rest-free defaults. */
 export const body = (p: Partial<GrenadeBody>): GrenadeBody => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, resting: false, ...p });
 

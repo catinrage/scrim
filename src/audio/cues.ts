@@ -208,6 +208,7 @@ const HANDLERS: Handlers = {
   smokeEnd: silent,
   leave: silent,
   reset: silent,
+  smokeCarve: silent,
   step(e, w, out) {
     // Walking is silent (PLAN §4): only a running step makes a sound.
     if (!e.loud) return;

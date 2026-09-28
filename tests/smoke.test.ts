@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { SMOKE_SWELL, smokeExtent } from "../src/sim/smoke";
 
-const cloud = (age: number) => ({ id: 1, x: 0, y: 0, age, duration: 15, radius: 3.5 });
+const cloud = (age: number) => ({ id: 1, x: 0, y: 0, age, duration: 15, radius: 3.5, carves: [] });
 
 describe("smoke extent", () => {
   test("swells from nothing to full size over SMOKE_SWELL seconds", () => {

@@ -272,7 +272,7 @@ describe("grenades", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     h.ctx.sim.state.grenades.push({ id: 900, kind: "he", ownerId: me.id, team: 0, x: 5.5, y: 8.5, z: 1, vx: 5, vy: 0, vz: 1, fuse: 1, spin: 0.3, spinRate: 5, resting: false, bounces: 0 });
-    h.ctx.sim.state.smokes.push({ id: 901, x: 12.5, y: 12.5, age: 4, duration: 16.25, radius: 3.5 });
+    h.ctx.sim.state.smokes.push({ id: 901, x: 12.5, y: 12.5, age: 4, duration: 16.25, radius: 3.5, carves: [] });
     const view = h.build();
     const grenades = view.entities.filter((e) => e.shader === "grenade");
     expect(grenades).toHaveLength(4); // the HE and its shadow, the canister and its shadow

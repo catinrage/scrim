@@ -168,7 +168,7 @@ describe("the fog of war", () => {
 });
 
 describe("smoke clouds are as big as smokeExtent() says", () => {
-  const cloud = (age: number): SmokeCloud => ({ id: 3, x: 10, y: 10, age, duration: 16.25, radius: 3.5 });
+  const cloud = (age: number): SmokeCloud => ({ id: 3, x: 10, y: 10, age, duration: 16.25, radius: 3.5, carves: [] });
 
   test("the puffs reach the cloud's radius (no further) at every age, and fade with its density", () => {
     for (let age = 0.25; age < 16.25; age += 0.25) {
@@ -204,7 +204,7 @@ describe("smoke clouds are as big as smokeExtent() says", () => {
 
 describe("no garbage per frame", () => {
   test("what is redrawn every frame reuses its objects: smoke puffs, screen warps, damage arcs", () => {
-    const e = smokeExtent({ id: 3, x: 10, y: 10, age: 5, duration: 16.25, radius: 3.5 });
+    const e = smokeExtent({ id: 3, x: 10, y: 10, age: 5, duration: 16.25, radius: 3.5, carves: [] });
     const out: ReturnType<typeof smokePuffs> = [];
     const first = smokePuffs(3, 5, e, out)[0];
     expect(smokePuffs(3, 5.1, e, out)[0]).toBe(first!);

@@ -6,7 +6,10 @@
  *  - glow (additive, unlit): sparks, tracers, muzzle flashes, embers.
  *      0 soft glow · 1 hard-cored spark · 2 thin ring · 3 streak · 4 star (muzzle
  *      flash: spikes, the long one along the velocity) · 5 tracer (a segment
- *      from its head back `stretch` metres) · 6 flame (a noisy fireball lick)
+ *      from its head back `stretch` metres) · 6 flame (a noisy fireball lick) ·
+ *      7 sound front (a ping: Sonic Sense's wavefront, faint — a thin chromatic
+ *      line at 0.9 of the size with a soft halo and a short trail inside;
+ *      `stretch` is the line's width in metres)
  *  - lit (premultiplied alpha, lit by LIGHTING): smoke, dust, blood, debris.
  *      0 soft puff · 1 dust mote · 2 hard chunk · 3 droplet · 4 casing (brass
  *      cylinder along its direction, glints) · 5 slab (a flat chip) · 6 wall
@@ -45,6 +48,7 @@ const PLACE = /* glsl */ `
 #define K_TRACER 5
 #define K_MARK 6
 #define K_LTRACER 10
+#define K_FRONT 7
 /** World position of this corner; lit: the batch is the lit one (wall marks stand on faces). */
 vec3 placeCorner(bool lit) {
   float code = aVel.w + 0.001;
@@ -71,6 +75,11 @@ vec3 placeCorner(bool lit) {
     // Upright on the wall face: across along the face, up the wall; a hair off the face.
     vStretch = 1.0;
     return vec3(aPos.xy + dir * 0.012 + perp * aCorner.x * size, aPos.z + aCorner.y * size);
+  }
+  if (!lit && vKind == K_FRONT) {
+    // A sound front: vStretch is its line width as a share of the size, so it stays thin as it grows.
+    vStretch = aVel.z / max(size, 1e-3);
+    return vec3(aPos.xy + (dir * aCorner.x + perp * aCorner.y) * size, aPos.z);
   }
   float stretch = 1.0 + speed * aVel.z;
   vStretch = stretch;
@@ -202,6 +211,18 @@ void main() {
     // Hotter inside, at the lick's own brightness (a fixed white here turned a few licks into a white cloud).
     col = mix(col, vec3(max(col.r, col.g)) * vec3(1.0, 0.7, 0.35), pow(body, 3.0) * 0.5);
     outColor = vec4(col * a * vColor.a, 0.0);
+    return;
+  } else if (vKind == 7) {
+    // Sound front (glsl/sonar.ts in Sonic Sense, faint): a thin chromatic core, a soft halo, a trail inside.
+    float w = max(vStretch, 0.002);
+    float x = r - 0.9;
+    float ca = w * 0.7;
+    vec3 core = vec3(exp(-pow((x + ca) / w, 2.0)), exp(-pow(x / w, 2.0)), exp(-pow((x - ca) / w, 2.0)));
+    float halo = exp(-x * x / (w * w * 16.0));
+    float trail = x < 0.0 ? exp(x / (w * 10.0)) : 0.0;
+    vec3 white = mix(col, vec3(max(col.r, max(col.g, col.b))), 0.55);
+    vec3 front = core * col * 1.1 + white * core.g * 0.5 + col * (halo * 0.16 + trail * 0.12);
+    outColor = vec4(front * (1.0 - smoothstep(0.96, 1.0, r)) * vColor.a, 0.0);
     return;
   } else {
     a = exp(-r * r * 4.0);

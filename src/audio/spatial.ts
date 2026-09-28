@@ -109,3 +109,21 @@ export function placeDirect(out: Placement, extraDelay = 0, pan = 0): Placement 
   out.muffled = false;
   return out;
 }
+
+/**
+ * How far a sound with `reach` is still heard at `threshold` linear gain or
+ * more (through a wall when `blocked`): the sound pings' hearing range
+ * (ui/ui-events.ts), so a ring appears where the audio still plays.
+ */
+export function hearingRange(reach: Reach, threshold: number, blocked: boolean): number {
+  const k = blocked ? WALL_GAIN : 1;
+  let lo = 0;
+  let hi = reach.max;
+  if (distanceGain(0, reach.half, reach.max) * k < threshold) return 0;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (distanceGain(mid, reach.half, reach.max) * k >= threshold) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}

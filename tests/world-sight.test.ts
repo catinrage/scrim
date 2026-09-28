@@ -259,7 +259,7 @@ describe("Visibility (ctx.visibility)", () => {
     const me = s.soldier(id)!;
     me.x = SPOTS.courtyard.x;
     me.y = SPOTS.courtyard.y;
-    s.state.smokes.push({ id: 77, x: me.x + 4, y: me.y, age: 6, duration: 15, radius: 2 });
+    s.state.smokes.push({ id: 77, x: me.x + 4, y: me.y, age: 6, duration: 15, radius: 2, carves: [] });
     const v = new Visibility();
     v.update(s, id, { ...DEFAULT_SETTINGS, fogOfWar: true });
     expect(v.smokes).toHaveLength(1);

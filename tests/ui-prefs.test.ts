@@ -24,11 +24,11 @@ const throwing: PrefStore = {
 describe("settings persistence", () => {
   test("the settings menu's choices survive a reload", () => {
     const store = new MemoryStore();
-    const before = { ...DEFAULT_SETTINGS, volumeMaster: 0.3, screenShake: false, damageNumbers: false, fogOfWar: false, viewHeight: 19 };
+    const before = { ...DEFAULT_SETTINGS, volumeMaster: 0.3, screenShake: false, damageNumbers: false, fogOfWar: false, viewHeight: 19, graphicsQuality: "medium" as const };
     expect(savePrefs(store, before)).toBe(true);
     const after = { ...DEFAULT_SETTINGS };
     const applied = loadPrefs(store, after);
-    expect(after).toMatchObject({ volumeMaster: 0.3, screenShake: false, damageNumbers: false, fogOfWar: false, viewHeight: 19 });
+    expect(after).toMatchObject({ volumeMaster: 0.3, screenShake: false, damageNumbers: false, fogOfWar: false, viewHeight: 19, graphicsQuality: "medium" });
     expect(Object.keys(applied).sort()).toEqual(Object.keys(pickPrefs(before)).sort());
   });
 
@@ -44,6 +44,8 @@ describe("settings persistence", () => {
   });
 
   test("garbage in storage is ignored or clamped, never trusted", () => {
+    expect(sanitizePrefs({ graphicsQuality: "ultra" })).toEqual({});
+    expect(sanitizePrefs({ graphicsQuality: "low" })).toEqual({ graphicsQuality: "low" });
     expect(sanitizePrefs(null)).toEqual({});
     expect(sanitizePrefs("x")).toEqual({});
     expect(sanitizePrefs({ volumeMaster: 7, volumeSfx: -1, viewHeight: "big", fogOfWar: "yes", hitFlash: false, godMode: true })).toEqual({

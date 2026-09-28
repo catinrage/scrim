@@ -38,25 +38,39 @@ interface Bounds {
  * standing from zLo to zHi at (x, y), as the camera at (camX, camY, camH)
  * sees it (points higher up project further from the view centre).
  */
-export function projectedBounds(x: number, y: number, r: number, zLo: number, zHi: number, z0: number, camX: number, camY: number, camH: number): Bounds {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const z of [zLo, zHi]) {
-    const k = (camH - z0) / Math.max(camH - z, 0.5);
-    for (const sx of [-r, r]) {
-      for (const sy of [-r, r]) {
-        const px = camX + (x + sx - camX) * k;
-        const py = camY + (y + sy - camY) * k;
-        x0 = Math.min(x0, px);
-        x1 = Math.max(x1, px);
-        y0 = Math.min(y0, py);
-        y1 = Math.max(y1, py);
-      }
-    }
-  }
-  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - y0) / 2 };
+export function projectedBounds(
+  x: number,
+  y: number,
+  r: number,
+  zLo: number,
+  zHi: number,
+  z0: number,
+  camX: number,
+  camY: number,
+  camH: number,
+  out: Bounds = { cx: 0, cy: 0, hw: 0, hh: 0 },
+): Bounds {
+  // The box's corners at both heights; k > 0, so each extreme is a corner on that side at one of the two heights.
+  const kLo = (camH - z0) / Math.max(camH - zLo, 0.5);
+  const kHi = (camH - z0) / Math.max(camH - zHi, 0.5);
+  const x0 = Math.min(camX + (x - r - camX) * kLo, camX + (x - r - camX) * kHi);
+  const x1 = Math.max(camX + (x + r - camX) * kLo, camX + (x + r - camX) * kHi);
+  const y0 = Math.min(camY + (y - r - camY) * kLo, camY + (y - r - camY) * kHi);
+  const y1 = Math.max(camY + (y + r - camY) * kLo, camY + (y + r - camY) * kHi);
+  out.cx = (x0 + x1) / 2;
+  out.cy = (y0 + y1) / 2;
+  out.hw = (x1 - x0) / 2;
+  out.hh = (y1 - y0) / 2;
+  return out;
+}
+
+/** Fill a reused parameter array (the entity list copies it): no array literal per prop per frame. */
+function four(a: number[], x: number, y: number, z: number, w: number): number[] {
+  a[0] = x;
+  a[1] = y;
+  a[2] = z;
+  a[3] = w;
+  return a;
 }
 
 const overlaps = (b: Bounds, v: ViewRect) => b.cx + b.hw > v.x0 && b.cx - b.hw < v.x1 && b.cy + b.hh > v.y0 && b.cy - b.hh < v.y1;
@@ -89,6 +103,19 @@ export function propsSystem(): ClientSystem {
   let fades = new Float32Array(0);
   const casters: CasterView[] = [];
   const culled: CasterView[] = [];
+  // Reused every frame: a prop's screen bounds and its parameters.
+  const b: Bounds = { cx: 0, cy: 0, hw: 0, hh: 0 };
+  const P0 = [0, 0, 0, 0];
+  const P1 = [0, 0, 0, 0];
+  const P2 = [0, 0, 0, 0];
+  /** One caster per prop, refilled every frame. */
+  const casterPool: CasterView[] = [];
+  const caster = (i: number, p: PropPlacement, sway: number): void => {
+    const c = casterFor(p, sway, casterPool[i]);
+    if (!c) return;
+    casterPool[i] = c;
+    casters.push(c);
+  };
   const add = (ctx: ClientContext, out: Parameters<NonNullable<ClientSystem["draw"]>>[2], shader: EntityShaderId, b: Bounds, z: number, order: number, p0: number[], p1: number[], p2?: number[]) => {
     out.entities.add(shader, b.cx, b.cy, z, 0, b.hw, b.hh, order, p0, p1, p2);
     worldStats.props++;
@@ -105,7 +132,7 @@ export function propsSystem(): ClientSystem {
         props: () => props.map((p) => ({ kind: p.kind, x: p.x, y: p.y })),
         /** The occlusion rows on the CPU for the last frame's eye and these lights (see sight.ts). */
         cpuRows: (lights: readonly RowLight[]) =>
-          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY } : null, [], lights),
+          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY } : null, [], lights, culled),
       });
     },
     update(ctx, frame) {
@@ -131,60 +158,61 @@ export function propsSystem(): ClientSystem {
       const flood = floodlightsOn(hours);
       worldStats.props = 0;
       casters.length = 0;
-      props.forEach((p, i) => {
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i]!;
         const s = p.scale;
         switch (p.kind) {
           case "palm": {
             const sway = palmSway(t, p.seed, gust);
-            const c = casterFor(p, sway);
-            if (c) casters.push(c);
+            caster(i, p, sway);
             const top = palmTop(p);
-            const b = projectedBounds(p.x, p.y, palmCrown(p) + 0.9, 0, top + 0.3, 0, cam.x, cam.y, H);
-            if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, [p.x, p.y, top, PALM_TRUNK * s], [p.seed, palmCrown(p), sway, 0]);
-            return;
+            projectedBounds(p.x, p.y, palmCrown(p) + 0.9, 0, top + 0.3, 0, cam.x, cam.y, H, b);
+            if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, four(P0, p.x, p.y, top, PALM_TRUNK * s), four(P1, p.seed, palmCrown(p), sway, 0));
+            continue;
           }
           case "lantern": {
             const light = PROP_INFO.lantern.light!;
-            const b = projectedBounds(p.x, p.y, 0.75, light.height - 0.2, light.height + 0.8, light.height, cam.x, cam.y, H);
+            projectedBounds(p.x, p.y, 0.75, light.height - 0.2, light.height + 0.8, light.height, cam.x, cam.y, H, b);
+            if (!overlaps(b, view)) continue;
             const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1) * LANTERN_GLOW * (0.35 + 0.65 * lanternPower(hours));
-            if (overlaps(b, view)) add(ctx, out, "lamp", b, light.height, ORDER.lamp, [p.x, p.y, light.height, 0], [p.seed, glow, p.rot, s], [...light.color, 0]);
-            return;
+            const c = light.color;
+            add(ctx, out, "lamp", b, light.height, ORDER.lamp, four(P0, p.x, p.y, light.height, 0), four(P1, p.seed, glow, p.rot, s), four(P2, c[0], c[1], c[2], 0));
+            continue;
           }
           case "floodlight": {
             const light = PROP_INFO.floodlight.light!;
-            const c = casterFor(p, 0);
-            if (c) casters.push(c);
-            const b = projectedBounds(p.x + Math.cos(p.rot) * 0.3, p.y + Math.sin(p.rot) * 0.3, 1.0, 0, light.height + 0.3, 0, cam.x, cam.y, H);
-            if (overlaps(b, view)) add(ctx, out, "lamp", b, 0, ORDER.lamp, [p.x, p.y, light.height, 1], [p.seed, flood * lampFlicker(t * 0.2, p.seed, false), p.rot, s], [...light.color, 0]);
-            return;
+            caster(i, p, 0);
+            projectedBounds(p.x + Math.cos(p.rot) * 0.3, p.y + Math.sin(p.rot) * 0.3, 1.0, 0, light.height + 0.3, 0, cam.x, cam.y, H, b);
+            if (!overlaps(b, view)) continue;
+            const col = light.color;
+            add(ctx, out, "lamp", b, 0, ORDER.lamp, four(P0, p.x, p.y, light.height, 1), four(P1, p.seed, flood * lampFlicker(t * 0.2, p.seed, false), p.rot, s), four(P2, col[0], col[1], col[2], 0));
+            continue;
           }
           case "dome":
           case "vent": {
-            const c = casterFor(p, 0);
-            if (c) casters.push(c);
-            const b = projectedBounds(p.x, p.y, 1.0 * s, 3.0, 4.4, 3.0, cam.x, cam.y, H);
-            if (overlaps(b, view)) add(ctx, out, "roof-prop", b, 3.0, ORDER.roof, [p.x, p.y, p.kind === "dome" ? 0 : 1, p.rot], [p.seed, s, 0, 0]);
-            return;
+            caster(i, p, 0);
+            projectedBounds(p.x, p.y, 1.0 * s, 3.0, 4.4, 3.0, cam.x, cam.y, H, b);
+            if (overlaps(b, view)) add(ctx, out, "roof-prop", b, 3.0, ORDER.roof, four(P0, p.x, p.y, p.kind === "dome" ? 0 : 1, p.rot), four(P1, p.seed, s, 0, 0));
+            continue;
           }
           case "awning": {
             const d = awningDirs[i]!;
-            const b = projectedBounds(p.x + d.x * 0.25, p.y + d.y * 0.25, 0.95, 2.0, 2.6, 2.3, cam.x, cam.y, H);
-            if (overlaps(b, view)) add(ctx, out, "awning", b, 2.3, ORDER.awning, [p.x, p.y, d.x, d.y], [awningSeeds[i]!, fades[i]!, 0, 0]);
-            return;
+            projectedBounds(p.x + d.x * 0.25, p.y + d.y * 0.25, 0.95, 2.0, 2.6, 2.3, cam.x, cam.y, H, b);
+            if (overlaps(b, view)) add(ctx, out, "awning", b, 2.3, ORDER.awning, four(P0, p.x, p.y, d.x, d.y), four(P1, awningSeeds[i]!, fades[i]!, 0, 0));
+            continue;
           }
           default: {
             const kind = YARD_KIND[p.kind];
-            if (kind === undefined) return;
-            const c = casterFor(p, 0);
-            if (c) casters.push(c);
+            if (kind === undefined) continue;
+            caster(i, p, 0);
             const r = p.kind === "well" ? 1.35 : p.kind === "rack" ? 0.8 : 0.55;
             const zHi = p.kind === "well" ? 2.15 : p.kind === "sign" ? 1.2 : 0.95;
             const arg = p.kind === "rack" ? GUN_INDEX[p.weapon ?? "carbine"] : p.kind === "sign" ? Number(p.label ?? 0) : 0;
-            const b = projectedBounds(p.x, p.y, r * s, 0, zHi * s, 0, cam.x, cam.y, H);
-            if (overlaps(b, view)) add(ctx, out, "prop", b, 0, ORDER.ground, [p.x, p.y, kind, p.rot], [p.seed, s, arg, 0]);
+            projectedBounds(p.x, p.y, r * s, 0, zHi * s, 0, cam.x, cam.y, H, b);
+            if (overlaps(b, view)) add(ctx, out, "prop", b, 0, ORDER.ground, four(P0, p.x, p.y, kind, p.rot), four(P1, p.seed, s, arg, 0));
           }
         }
-      });
+      }
       out.sky.casters = cullCasters(casters, viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1), out.sky.sunDir, culled);
       worldStats.casters = culled.length;
     },

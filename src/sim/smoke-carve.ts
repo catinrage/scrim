@@ -1,0 +1,251 @@
+/**
+ * CS2-style smoke carving (user feedback): every bullet whose ray crosses a
+ * smoke cloud clears a tunnel along it for a moment — a capsule of
+ * CARVE.bullet.radius round the part of the ray inside the cloud — and an HE
+ * blast clears a disc of its radius. A hole is open when carved and closes to
+ * nothing over its `refill` seconds (`carveRadius`: slowly at first, then
+ * swirling shut). Carves live in the cloud (`SmokeCloud.carves`: plain data,
+ * hashed, at most CARVE.max, the most filled-in one giving way), so the sim's
+ * line of sight (sim/los.ts: bots, flashbangs, the fog of war) sees down a
+ * fresh tunnel. Hitscan damage ignores smoke, as before.
+ *
+ * Queries for the client (pure): `carveRadius` (a hole's open radius now),
+ * `carveOpenAt` / `smokeDensityAt` (how open, how thick at a point, with a
+ * soft edge CARVE.edge wide that is half open at the hole's radius), and
+ * `denseSpans` (the stretches of a ray in dense, uncarved smoke) under
+ * los.ts's `denseLength` and `smokeSeeReach` (the eye row's rule).
+ */
+import type { SimContext } from "./context";
+import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
+import type { SmokeCarve, SmokeCloud } from "./state";
+
+export interface CarveKind {
+  /** Radius (m) of the hole when carved. */
+  readonly radius: number;
+  /** Seconds it takes to fill back in. */
+  readonly refill: number;
+}
+
+export const CARVE = {
+  /** A bullet's tunnel. */
+  bullet: { radius: 0.45, refill: 1.75 } as CarveKind,
+  /** An HE blast's hole: its radius (HE.radius in sim/blast.ts; a test holds them equal). */
+  blast: { radius: 4.5, refill: 3 } as CarveKind,
+  /** Holes a cloud keeps at once; the most filled-in one gives way. */
+  max: 16,
+  /** Soft edge (m) of a hole for the density queries: half open at its radius. */
+  edge: 0.2,
+} as const;
+
+const ext: SmokeExtent = { radius: 0, density: 0 };
+
+/** Open radius (m) of a hole now: its full radius when carved, closing to 0 at its refill time. */
+export function carveRadius(c: Readonly<SmokeCloud>, k: Readonly<SmokeCarve>): number {
+  const x = (c.age - k.at) / k.refill;
+  if (x >= 1) return 0;
+  return x <= 0 ? k.radius : k.radius * (1 - x * x);
+}
+
+/** A bullet flew from (x0, y0) to (x1, y1): carve a tunnel through every cloud it crossed. */
+export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number, y1: number): void {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 1e-9) return;
+  const ux = (x1 - x0) / len;
+  const uy = (y1 - y0) / len;
+  for (const c of ctx.state.smokes) {
+    if (!present(c)) continue;
+    // The part of the ray inside the cloud's full disc (it may still be swelling).
+    const fx = x0 - c.x;
+    const fy = y0 - c.y;
+    const b = fx * ux + fy * uy;
+    const disc = b * b - (fx * fx + fy * fy - c.radius * c.radius);
+    if (disc <= 0) continue;
+    const sq = Math.sqrt(disc);
+    const t0 = Math.max(0, -b - sq);
+    const t1 = Math.min(len, -b + sq);
+    if (t1 <= t0) continue;
+    addCarve(ctx, c, "bullet", x0 + ux * t0, y0 + uy * t0, x0 + ux * t1, y0 + uy * t1, CARVE.bullet);
+  }
+}
+
+/** A blast at (x, y) clears a disc of `radius` through every cloud it reaches. */
+export function carveBlast(ctx: SimContext, x: number, y: number, radius: number): void {
+  const kind: CarveKind = radius === CARVE.blast.radius ? CARVE.blast : { radius, refill: CARVE.blast.refill };
+  for (const c of ctx.state.smokes) {
+    if (present(c) && Math.hypot(x - c.x, y - c.y) < c.radius + radius) addCarve(ctx, c, "blast", x, y, x, y, kind);
+  }
+}
+
+/** Forget the holes that have filled back in (once per tick, as the cloud ages). */
+export function pruneCarves(c: SmokeCloud): void {
+  for (let i = c.carves.length - 1; i >= 0; i--) if (c.age - c.carves[i]!.at >= c.carves[i]!.refill) c.carves.splice(i, 1);
+}
+
+/** How open the cloud is at (x, y) for its holes: 1 in a fresh hole, 0 in untouched smoke (soft edge). */
+export function carveOpenAt(c: Readonly<SmokeCloud>, x: number, y: number): number {
+  let open = 0;
+  for (const k of c.carves) {
+    const r = carveRadius(c, k);
+    if (r <= 0) continue;
+    open = Math.max(open, Math.min(1, Math.max(0, (r - segmentDistance(k, x, y)) / CARVE.edge + 0.5)));
+  }
+  return open;
+}
+
+/** Smoke density at (x, y): the cloud's own (smokeExtent) inside its disc, less what its holes cleared. */
+export function smokeDensityAt(c: Readonly<SmokeCloud>, x: number, y: number): number {
+  smokeExtent(c, ext);
+  if (ext.density <= 0 || Math.hypot(x - c.x, y - c.y) > ext.radius) return 0;
+  return ext.density * (1 - carveOpenAt(c, x, y));
+}
+
+/** Starts and ends of the dense stretches `denseSpans` found (reused; read them before the next call). */
+export const DENSE_START: number[] = [];
+export const DENSE_END: number[] = [];
+
+/**
+ * Where the ray from (ox, oy) along the unit direction (ux, uy), over
+ * [0, len], runs through dense smoke of this cloud: its disc (current radius)
+ * less its open holes, as sorted stretches in DENSE_START / DENSE_END.
+ * Returns how many (0 when the cloud is too thin to block sight).
+ */
+export function denseSpans(c: Readonly<SmokeCloud>, ox: number, oy: number, ux: number, uy: number, len: number): number {
+  smokeExtent(c, ext);
+  if (ext.density < SMOKE_BLOCKS_SIGHT || ext.radius <= 0) return 0;
+  const fx = ox - c.x;
+  const fy = oy - c.y;
+  const b = fx * ux + fy * uy;
+  const disc = b * b - (fx * fx + fy * fy - ext.radius * ext.radius);
+  if (disc <= 0) return 0;
+  const sq = Math.sqrt(disc);
+  const c0 = Math.max(0, -b - sq);
+  const c1 = Math.min(len, -b + sq);
+  if (c1 <= c0) return 0;
+  let cuts = 0;
+  for (const k of c.carves) {
+    const r = carveRadius(c, k);
+    if (r <= 0 || !capsuleSpan(k, r, ox, oy, ux, uy)) continue;
+    const s = Math.max(SPAN.lo, c0);
+    const e = Math.min(SPAN.hi, c1);
+    if (e <= s) continue;
+    // Insertion by start: a handful of holes at most.
+    let i = cuts++;
+    while (i > 0 && CUT_START[i - 1]! > s) {
+      CUT_START[i] = CUT_START[i - 1]!;
+      CUT_END[i] = CUT_END[i - 1]!;
+      i--;
+    }
+    CUT_START[i] = s;
+    CUT_END[i] = e;
+  }
+  let n = 0;
+  let at = c0;
+  for (let i = 0; i < cuts; i++) {
+    if (CUT_START[i]! > at) {
+      DENSE_START[n] = at;
+      DENSE_END[n++] = CUT_START[i]!;
+    }
+    at = Math.max(at, CUT_END[i]!);
+  }
+  if (at < c1) {
+    DENSE_START[n] = at;
+    DENSE_END[n++] = c1;
+  }
+  return n;
+}
+
+// ------------------------------------------------------------------ internals
+
+const CUT_START: number[] = [];
+const CUT_END: number[] = [];
+const SPAN = { lo: 0, hi: 0 };
+const BAND = { t0: 0, t1: 0 };
+
+/** A cloud there to carve: started, not yet gone. */
+function present(c: Readonly<SmokeCloud>): boolean {
+  smokeExtent(c, ext);
+  return ext.radius > 0 && ext.density > 0;
+}
+
+function addCarve(ctx: SimContext, c: SmokeCloud, source: "bullet" | "blast", ax: number, ay: number, bx: number, by: number, kind: CarveKind): void {
+  if (c.carves.length >= CARVE.max) c.carves.splice(mostFilled(c), 1);
+  c.carves.push({ ax, ay, bx, by, radius: kind.radius, at: c.age, refill: kind.refill });
+  ctx.emit("smokeCarve", { smokeId: c.id, source, ax, ay, bx, by, radius: kind.radius, refill: kind.refill });
+}
+
+/** Index of the hole closest to filled in (the first of equals). */
+function mostFilled(c: Readonly<SmokeCloud>): number {
+  let best = 0;
+  let most = -Infinity;
+  c.carves.forEach((k, i) => {
+    const filled = (c.age - k.at) / k.refill;
+    if (filled > most) {
+      most = filled;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** Distance from (x, y) to a hole's axis. */
+function segmentDistance(k: Readonly<SmokeCarve>, x: number, y: number): number {
+  const wx = k.bx - k.ax;
+  const wy = k.by - k.ay;
+  const l2 = wx * wx + wy * wy;
+  const t = l2 > 1e-18 ? Math.min(1, Math.max(0, ((x - k.ax) * wx + (y - k.ay) * wy) / l2)) : 0;
+  return Math.hypot(x - (k.ax + wx * t), y - (k.ay + wy * t));
+}
+
+/**
+ * Where the line (ox, oy) + t (ux, uy) is inside the capsule of radius r round
+ * a hole's axis: [SPAN.lo, SPAN.hi]. The capsule is convex, so that is the
+ * hull of the line's spans in its two end discs and its middle band.
+ */
+function capsuleSpan(k: Readonly<SmokeCarve>, r: number, ox: number, oy: number, ux: number, uy: number): boolean {
+  SPAN.lo = Infinity;
+  SPAN.hi = -Infinity;
+  discSpan(k.ax, k.ay, r, ox, oy, ux, uy);
+  discSpan(k.bx, k.by, r, ox, oy, ux, uy);
+  const wx = k.bx - k.ax;
+  const wy = k.by - k.ay;
+  const l = Math.hypot(wx, wy);
+  if (l > 1e-9) {
+    const ex = wx / l;
+    const ey = wy / l;
+    const px = ox - k.ax;
+    const py = oy - k.ay;
+    BAND.t0 = -Infinity;
+    BAND.t1 = Infinity;
+    // Along the axis within [0, l], across it within [-r, r].
+    band(px * ex + py * ey, ux * ex + uy * ey, 0, l);
+    band(-px * ey + py * ex, -ux * ey + uy * ex, -r, r);
+    if (BAND.t0 < BAND.t1) {
+      SPAN.lo = Math.min(SPAN.lo, BAND.t0);
+      SPAN.hi = Math.max(SPAN.hi, BAND.t1);
+    }
+  }
+  return SPAN.lo < SPAN.hi;
+}
+
+function discSpan(cx: number, cy: number, r: number, ox: number, oy: number, ux: number, uy: number): void {
+  const fx = ox - cx;
+  const fy = oy - cy;
+  const b = fx * ux + fy * uy;
+  const disc = b * b - (fx * fx + fy * fy - r * r);
+  if (disc <= 0) return;
+  const sq = Math.sqrt(disc);
+  SPAN.lo = Math.min(SPAN.lo, -b - sq);
+  SPAN.hi = Math.max(SPAN.hi, -b + sq);
+}
+
+/** Narrow [BAND.t0, BAND.t1] to where lo <= v0 + t dv <= hi. */
+function band(v0: number, dv: number, lo: number, hi: number): void {
+  if (Math.abs(dv) < 1e-12) {
+    if (v0 < lo || v0 > hi) BAND.t0 = Infinity;
+    return;
+  }
+  const a = (lo - v0) / dv;
+  const b = (hi - v0) / dv;
+  BAND.t0 = Math.max(BAND.t0, Math.min(a, b));
+  BAND.t1 = Math.min(BAND.t1, Math.max(a, b));
+}

@@ -9,7 +9,7 @@ import type { InputSource } from "../core/input";
 import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
-import type { Command } from "../sim/command";
+import { idleCommand, type Command } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
@@ -22,6 +22,7 @@ import { Interpolator, type Pose } from "./interpolate";
 import { FixedStep } from "./loop";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
+import { applyQuality } from "./quality";
 import { createPost } from "./post";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 import { darkness } from "./sky";
@@ -87,6 +88,9 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),
+    // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
+    botViewHalfHeight: s.viewHeight / 2,
+    botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
   };
 }
 
@@ -107,6 +111,12 @@ export class Game implements ClientContext {
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
   aimOverride: Point | null = null;
+  /**
+   * Debug: commands for other soldiers by id (shot scenarios, the console). A
+   * bot with one is a puppet (the sim's rule: a given command drives it); its
+   * missing fields idle, aiming where it aims now.
+   */
+  readonly puppets = new Map<number, Partial<Command>>();
   onFatal: (message: string) => void = () => {};
   /** Called once, when every shader is built and the first frame is drawn. */
   onReady: () => void = () => {};
@@ -167,6 +177,7 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
   }
 
   /** Debug: pin camera fields, or null to see the following camera again. */
@@ -182,6 +193,7 @@ export class Game implements ClientContext {
   restart(): void {
     const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
     this.sim.reset();
+    this.puppets.clear();
     this.localId = this.sim.state.soldiers[index]?.id ?? -1;
     this.interp.reset();
     this.loop.reset();
@@ -293,6 +305,10 @@ export class Game implements ClientContext {
       let cmd = this.controls.next(this.input, aim);
       if (this.forced) cmd = { ...cmd, ...this.forced };
       this.commands.set(me.id, cmd);
+    }
+    for (const [id, c] of this.puppets) {
+      const s = this.sim.soldier(id);
+      if (s?.alive && id !== this.localId) this.commands.set(id, { ...idleCommand(s.aim), ...c });
     }
     this.sim.step(this.commands);
   }
