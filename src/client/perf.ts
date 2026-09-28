@@ -91,7 +91,11 @@ export class AdaptiveResolution {
 
   set maxScale(v: number) {
     this.ceiling = Math.min(1, Math.max(ADAPT.minScale, v));
-    if (this.target.renderScale > this.ceiling) this.target.renderScale = this.ceiling;
+    if (this.target.renderScale > this.ceiling) {
+      this.target.renderScale = this.ceiling;
+      // A drop being judged no longer says anything about the new scale.
+      this.probeFrom = -1;
+    }
   }
 
   /** Give the resolution a few seconds to settle (after loading). */
@@ -153,7 +157,7 @@ export class AdaptiveResolution {
       this.futileWait = ADAPT.futile;
       return true;
     }
-    this.target.renderScale = from;
+    this.target.renderScale = Math.min(from, this.ceiling);
     this.noDropUntil = this.clock + this.futileWait;
     this.futileWait = Math.min(ADAPT.futileMax, this.futileWait * 2);
     this.cooldown = ADAPT.coolDown;
