@@ -14,13 +14,29 @@
  *   player's brass: the body slides and spins away, the carbine skitters,
  *   the brass flies; they settle (the blood pool stays).
  *
+ * - `fb-throw`: one throw, aimed at the cursor: at 4, 9 and 15 m the drawn
+ *   arc (its shadow on the floor) ends in its ring on the crosshair and the
+ *   grenade stops (or goes off) there; one aimed past a wall banks off it,
+ *   as drawn.
+ * - `fb-arc`: the held grenade's arc at golden hour, noon and night, near,
+ *   far and over a low wall, pin out and in: its dots' shadows cast along
+ *   the sun (close under the arc at noon, only near the landing at golden
+ *   hour, none at night).
+ * - `fb-flash`: a flashbang pops in front of one bot and beside another, AI
+ *   on: the one facing it is blinded (forearm over its eyes, head turned,
+ *   backing off, a star on its tag), sprays wild at most, then fights again;
+ *   the side-on one keeps fighting, badly. Their state is logged over time.
+ * - `fb-vision`: fair bot vision, AI on: a bot 11 m away (on the player's
+ *   screen) fights; one 21 m away (off it) never fires, though both have a
+ *   clear line.
+ *
  * Bots are puppets or stand still unless a scenario says otherwise, so the
  * stills are the same every run.
  */
 import { fail, run, type Scenarios } from "./common";
 import { arm, FIRE, grenadeInHand, hold, stepUntil, warmUp } from "./effects-kit";
-import { bodyAndDrop, gpuSightCheck, report, smokeAt } from "./feedback-kit";
-import { countEvents, expectCounts, frameAt, js, put, stage } from "./signature-kit";
+import { bodyAndDrop, botState, countShots, gpuSightCheck, report, smokeAt, throwAt } from "./feedback-kit";
+import { countEvents, expectCounts, frameAt, js, put, recruit, stage } from "./signature-kit";
 
 export const FEEDBACK_SCENARIOS: Scenarios = {
   async "fb-carve"(page, snap) {
@@ -97,6 +113,108 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await expectCounts(page, { death: 1, explode: 1, push: 1 }, "push");
     if (!before.body || !after.body || after.body.x - before.body.x < 0.4) fail("the blast did not shove Viper's body east");
     if (!before.drop || !after.drop || Math.hypot(after.drop.x - before.drop.x, after.drop.y - before.drop.y) < 0.5) fail("the blast did not shove the carbine");
+  },
+
+  async "fb-throw"(page, snap) {
+    const [me] = await stage(page, { time: "noon", keepBots: 0, ai: false, god: true });
+    await put(page, me!, 14.5, 17.5, 0);
+    await hold(page, 0.3);
+    await warmUp(page);
+    // Three lanes, so one blast's smoke does not hide the next throw.
+    for (const [d, y] of [
+      [4, 17.5],
+      [9, 16.2],
+      [15, 18.8],
+    ] as const) {
+      await throwAt(page, snap, `${String(d).padStart(2, "0")}m`, { x: 14.5 + d, y }, "he", [14.5 + d * 0.55, 17.5, Math.max(9, d + 5)]);
+    }
+    await put(page, me!, 33.5, 15.5, 0);
+    await throwAt(page, snap, "banked-off-a-wall", { x: 41, y: 12.8 }, "he", [36.5, 14, 11], true);
+  },
+
+  async "fb-arc"(page, snap) {
+    const [me] = await stage(page, { time: "golden", keepBots: 0, ai: false, god: true });
+    for (const time of ["golden", "noon", "night"] as const) {
+      await run(page, `__echo.timeOfDay(${js(time)})`);
+      // Open ground, east: a near and a far throw, the pin out.
+      await put(page, me!, 14.5, 17.5, 0);
+      await grenadeInHand(page, "he");
+      await run(page, "__echo.setAim(23.5, 17.2)");
+      await hold(page, 0.3, { buttons: FIRE });
+      await warmUp(page);
+      await frameAt(page, snap, `${time}-09m`, [19.5, 17.5, 10]);
+      await run(page, "__echo.setAim(29.5, 18.2)");
+      await frameAt(page, snap, `${time}-15m`, [22, 17.5, 14]);
+      // Over the low wall (18–21, 18–19), north: the shadow climbs onto its top and drops off it.
+      await put(page, me!, 19.4, 20.5, -Math.PI / 2);
+      await grenadeInHand(page, "flash");
+      await run(page, "__echo.setAim(19.6, 13.5)");
+      await hold(page, 0.3, { buttons: FIRE });
+      await frameAt(page, snap, `${time}-over-a-low-wall`, [19.5, 16.5, 10]);
+      // The pin back in (nothing thrown): the arc is faint, its shadows fainter.
+      await grenadeInHand(page, "smoke");
+      await hold(page, 0.05);
+      await frameAt(page, snap, `${time}-pin-in`, [19.5, 16.5, 10]);
+    }
+  },
+
+  async "fb-flash"(page, snap) {
+    const [me, a, second] = await stage(page, { time: "noon", keepBots: 2, ai: true, god: true });
+    const b = second ?? (await recruit(page, 1, "Kestrel"));
+    await put(page, me!, 21.5, 13.5, 0);
+    // Viper faces the flash's spot head on; the second bot has it square off his right shoulder.
+    await put(page, a!, 32.5, 13.5, Math.PI);
+    await put(page, b, 29.5, 17.5, Math.PI);
+    await run(page, `(() => { const g = __echo.game; g.puppets.set(${a}, { aimAngle: Math.PI }); g.puppets.set(${b}, { aimAngle: Math.PI }); })()`);
+    await hold(page, 0.3);
+    await warmUp(page);
+    const view: [number, number, number] = [27.5, 15, 11];
+    await grenadeInHand(page, "flash");
+    await run(page, "__echo.setAim(29.5, 13.5)");
+    await hold(page, 0.2, { buttons: FIRE });
+    // Thrown: the player turns his back on it (as in CS), so only the bots are blinded.
+    await hold(page, 0.05);
+    await run(page, "__echo.setAim(12, 13.5)");
+    await stepUntil(page, "(fx().events.flash || 0) >= 1", 3);
+    // The pop: the bots think for themselves from here; the player turns back to watch.
+    await run(page, `(() => { const g = __echo.game; g.puppets.delete(${a}); g.puppets.delete(${b}); })()`);
+    await run(page, "__echo.setAim(31, 15)");
+    const mine = (await run(page, `__echo.game.sim.soldier(${me}).flashBlind`)) as number;
+    console.log(`[fb] the player's own blindness: ${mine.toFixed(2)}`);
+    await botState(page, [a!, b], "pop");
+    await hold(page, 0.12);
+    await frameAt(page, snap, "00-pop", view);
+    for (const [t, label] of [
+      [0.35, "01-covering"],
+      [0.6, "02-panic"],
+      [1.0, "03-backing-off"],
+      [1.2, "04-recovering"],
+      [1.5, "05-fighting-again"],
+    ] as const) {
+      await hold(page, t);
+      await botState(page, [a!, b], label);
+      await frameAt(page, snap, label, view);
+    }
+  },
+
+  async "fb-vision"(page, snap) {
+    const [me, near, far] = await stage(page, { time: "noon", keepBots: 1, ai: true, god: true });
+    const second = far ?? (await recruit(page, 1, "Kestrel"));
+    await put(page, me!, 14.5, 17.5, 0);
+    await put(page, near!, 25.5, 17.5, Math.PI);
+    await put(page, second, 35.5, 16.8, Math.PI);
+    await run(page, "__echo.setAim(25.5, 17.5)");
+    await hold(page, 0.1);
+    await warmUp(page);
+    await countShots(page);
+    await hold(page, 1.4);
+    const shots = (await run(page, "JSON.stringify(window.__shots)")) as string;
+    console.log(`[fb] vision: shots by bot in 1.4 s: ${shots}`);
+    const by = JSON.parse(shots) as Record<string, number>;
+    if (!(by[near!] ?? 0)) fail("the bot on the player's screen never fired");
+    if (by[second] ?? 0) fail("the bot off the player's screen fired");
+    await frameAt(page, snap, "00-player-view", null);
+    await frameAt(page, snap, "01-both-bots-wide", [25, 17.5, 22]);
   },
 
   async "fb-he-smoke"(page, snap) {
