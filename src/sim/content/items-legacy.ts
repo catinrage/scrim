@@ -169,9 +169,9 @@ const grenade = (id: ItemId, name: string, projectile: ProjectileId): ItemDef =>
   fire: { kind: "throw", projectile, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 });
 
-export const HE = grenade("he", "HE grenade", "he");
-export const FLASH = grenade("flash", "Flashbang", "flash");
-export const SMOKE = grenade("smoke", "Smoke", "smoke");
+export const HE_GRENADE = grenade("he", "HE grenade", "he");
+export const FLASHBANG = grenade("flash", "Flashbang", "flash");
+export const SMOKE_GRENADE = grenade("smoke", "Smoke", "smoke");
 
 /** Today's eight, in the weapon table's order. */
-export const LEGACY_ITEMS: readonly ItemDef[] = [CARBINE, SCATTERGUN, LONGSHOT, SIDEARM, KNIFE, HE, FLASH, SMOKE];
+export const LEGACY_ITEMS: readonly ItemDef[] = [CARBINE, SCATTERGUN, LONGSHOT, SIDEARM, KNIFE, HE_GRENADE, FLASHBANG, SMOKE_GRENADE];
