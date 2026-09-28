@@ -14,6 +14,8 @@ import { FLOOR, TILE_FLAG } from "../../sim/map-types";
 export const GROUND_MATERIALS = /* glsl */ `
 #define FLOOR_ASPHALT ${FLOOR.asphalt}
 #define FLAG_LANE ${TILE_FLAG.Lane}
+#define FLAG_PAINT ${TILE_FLAG.Paint}
+#define FLAG_BAY ${TILE_FLAG.Bay}
 
 // ---------------------------------------------------------------- asphalt ---
 
@@ -92,6 +94,38 @@ Mat asphaltMat(vec2 p, ivec2 t, Tile ti) {
   m.gloss = 16.0;
   m.ao = 1.0 - crack * 0.25;
   return m;
+}
+
+// ------------------------------------------------------------------ paint ---
+
+bool bayAt(ivec2 t) {
+  Tile n = tileAt(t);
+  return n.height <= 0.0 && (n.flags & FLAG_BAY) != 0;
+}
+
+/**
+ * Paint on made ground: a painted tile (FLAG_PAINT) white all over; a bay
+ * (FLAG_BAY) a yellow line 0.15 m in from every side where the bay ends.
+ * Worn, scuffed and faded in patches.
+ */
+void applyPaint(inout Mat m, vec2 p, ivec2 t, int flags) {
+  vec2 f = p - vec2(t);
+  float white = (flags & FLAG_PAINT) != 0 ? 1.0 : 0.0;
+  float yellow = 0.0;
+  if ((flags & FLAG_BAY) != 0) {
+    const float IN = 0.18;
+    const float HALF = 0.065;
+    if (!bayAt(t + ivec2(-1, 0))) yellow = max(yellow, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(f.x - IN)));
+    if (!bayAt(t + ivec2(1, 0))) yellow = max(yellow, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(1.0 - f.x - IN)));
+    if (!bayAt(t + ivec2(0, -1))) yellow = max(yellow, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(f.y - IN)));
+    if (!bayAt(t + ivec2(0, 1))) yellow = max(yellow, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(1.0 - f.y - IN)));
+  }
+  float wear = smoothstep(0.3, 0.75, vnoise(p * 1.3 + 4.0) * 0.6 + vnoise(p * 7.0) * 0.4);
+  float grain = 0.75 + 0.25 * hash1(ivec2(floor(p * 36.0)));
+  float k = mix(0.95, 0.55, wear) * grain;
+  m.albedo = mix(m.albedo, vec3(0.86, 0.84, 0.77), white * k);
+  m.albedo = mix(m.albedo, vec3(0.86, 0.62, 0.1), yellow * k);
+  m.spec = max(m.spec, 0.06 * max(white, yellow));
 }
 
 // --------------------------------------------------------------- concrete ---

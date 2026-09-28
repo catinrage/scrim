@@ -6,7 +6,7 @@
  * minimum spacing where a test allows.
  */
 import { hash2, type Rng } from "../../core/rng";
-import { TILE_FLAG, type FloorName, type WallName } from "../../sim/map-types";
+import { TILE_FLAG, WALL, type FloorName, type WallName } from "../../sim/map-types";
 import type { MapBuilder, Rect } from "./map-builder";
 
 /** Smooth value noise in [0, 1) at (x, y) with features `scale` tiles apart. */
@@ -71,6 +71,12 @@ export interface OutcropOpts {
   readonly aspect?: number;
   /** What it is made of (default sandstone; natural rock: "rock"). */
   readonly material?: WallName;
+  /**
+   * How many rounded masses it is made of (default 1): more lobes, each
+   * with its own centre and size, make one ragged outcrop out of several
+   * humps instead of a single stepped cone.
+   */
+  readonly lobes?: number;
 }
 
 /**
@@ -85,19 +91,31 @@ export function outcrop(b: MapBuilder, cx: number, cy: number, o: OutcropOpts, s
   const aspect = o.aspect ?? 1;
   const tall = o.tall ?? 0.35;
   const wall = o.wall ?? 0.65;
-  const x0 = Math.floor(cx - R * Math.max(1, aspect) - 2);
-  const x1 = Math.ceil(cx + R * Math.max(1, aspect) + 2);
-  const y0 = Math.floor(cy - R / Math.min(1, aspect) - 2);
-  const y1 = Math.ceil(cy + R / Math.min(1, aspect) + 2);
+  // The masses: the first at the centre, the others round it, smaller.
+  const rng = b.rng(salt * 7 + 3);
+  const lobes: { x: number; y: number; r: number }[] = [{ x: cx, y: cy, r: R }];
+  for (let k = 1; k < (o.lobes ?? 1); k++) {
+    const a = rng.range(0, Math.PI * 2);
+    const d = rng.range(0.35, 0.75) * R;
+    lobes.push({ x: cx + Math.cos(a) * d * aspect, y: cy + (Math.sin(a) * d) / Math.max(aspect, 1e-3), r: R * rng.range(0.45, 0.75) });
+  }
+  const reach = R * 1.8 + 2;
+  const x0 = Math.floor(cx - reach * Math.max(1, aspect));
+  const x1 = Math.ceil(cx + reach * Math.max(1, aspect));
+  const y0 = Math.floor(cy - reach / Math.min(1, aspect));
+  const y1 = Math.ceil(cy + reach / Math.min(1, aspect));
+  const stone = { wall: o.material ?? "sandstone" } as const;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       if (!b.inside(x, y) || !b.isOpen(x, y) || !where(x, y)) continue;
-      const dx = (x + 0.5 - cx) / aspect;
-      const dy = (y + 0.5 - cy) * Math.min(1, aspect);
-      const n = (fbm2(x, y, 3.2, b.seed + salt) - 0.5) * 2 * ragged;
-      const d = Math.hypot(dx, dy) / R + n * 0.55;
+      let d = Infinity;
+      for (const l of lobes) {
+        const dx = (x + 0.5 - l.x) / aspect;
+        const dy = (y + 0.5 - l.y) * Math.min(1, aspect);
+        d = Math.min(d, Math.hypot(dx, dy) / l.r);
+      }
+      d += (fbm2(x, y, 3.2, b.seed + salt) - 0.5) * 2 * ragged * 0.55;
       const t = { x0: x, y0: y, x1: x + 1, y1: y + 1 };
-      const stone = { wall: o.material ?? "sandstone" } as const;
       if (d < tall) b.block(t, "tall", stone);
       else if (d < wall) b.block(t, "wall", stone);
       else if (d < 1) b.block(t, "low", stone);
@@ -279,4 +297,30 @@ function flood(b: MapBuilder, x: number, y: number): Uint8Array {
     }
   }
   return seen;
+}
+
+/**
+ * Fill with low rock every open tile squeezed to a tile's width between two
+ * solids of `wall` (a crack between two humps of an outcrop), until none is
+ * left. Returns how many were filled.
+ */
+export function fillCracks(b: MapBuilder, wall: WallName): number {
+  const id = WALL[wall];
+  const of = (x: number, y: number) => b.inside(x, y) && b.isSolid(x, y) && b.wall[b.index(x, y)] === id;
+  let filled = 0;
+  for (let pass = 0; pass < 10; pass++) {
+    let changed = 0;
+    for (let y = 1; y < b.h - 1; y++) {
+      for (let x = 1; x < b.w - 1; x++) {
+        if (!b.isOpen(x, y)) continue;
+        if ((of(x - 1, y) && of(x + 1, y)) || (of(x, y - 1) && of(x, y + 1))) {
+          b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "low", { wall });
+          changed++;
+        }
+      }
+    }
+    filled += changed;
+    if (changed === 0) break;
+  }
+  return filled;
 }

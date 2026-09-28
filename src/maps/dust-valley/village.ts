@@ -89,6 +89,14 @@ function square(b: MapBuilder): void {
   b.ground(rect(159, 17, 5, 5), "paving");
   b.prop("well", 161.5, 19.5);
   b.prop("palm", 159.3, 17.2, { scale: 1.1 }).prop("palm", 164.2, 22.1).prop("palm", 150.6, 20.4, { scale: 0.95 });
+  // A market on the square: two stalls under striped awnings, crates and drums, a lantern each.
+  for (const y0 of [24, 28]) {
+    b.ground(rect(161, y0, 3, 2), "earth", { covered: true });
+    for (let x = 161; x < 164; x++) b.prop("awning", x + 0.5, y0 + 1.5);
+    b.block(rect(162, y0, 1, 1), "low", { wall: "crate" });
+    b.prop("lantern", 162.5, y0 + 1.2);
+  }
+  b.prop("barrel", 164.4, 24.4).prop("barrel", 164.6, 28.5);
   b.prop("barrel", 145.2, 36.2).prop("barrel", 146, 36.6);
   b.prop("streetlight", 151.4, 21.4, { rot: Math.PI / 4 });
 }

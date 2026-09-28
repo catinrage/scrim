@@ -216,11 +216,21 @@ export function mortarPit(b: MapBuilder, cx: number, cy: number, entry: "n" | "s
   b.entity("mortar", cx + 0.5, cy + 0.5, angle, params);
 }
 
-/** A helipad's H in `mark` tiles on a pad (x, y: the pad's top-left; size tiles square, at least 9). */
-export function helipadH(b: MapBuilder, x: number, y: number, size: number, mark: FloorName): void {
+/**
+ * A helipad on a square pad (x, y: its top-left; size tiles, at least 9) of
+ * `floor`: a yellow border painted round it (a bay) and a white H.
+ */
+export function helipad(b: MapBuilder, x: number, y: number, size: number, floor: FloorName): void {
+  b.ground(rect(x, y, size, size), floor);
+  b.flag(rect(x, y, size, size), TILE_FLAG.Bay);
   const m = Math.floor(size / 2);
   const legH = size - 4;
-  b.paint(rect(x + m - 2, y + 2, 1, legH), mark);
-  b.paint(rect(x + m + 2, y + 2, 1, legH), mark);
-  b.paint(rect(x + m - 1, y + m, 3, 1), mark);
+  b.flag(rect(x + m - 2, y + 2, 1, legH), TILE_FLAG.Paint);
+  b.flag(rect(x + m + 2, y + 2, 1, legH), TILE_FLAG.Paint);
+  b.flag(rect(x + m - 1, y + m, 3, 1), TILE_FLAG.Paint);
+}
+
+/** A painted parking bay: a yellow line round the rectangle (the vehicle placed in it comes later). */
+export function parkingBay(b: MapBuilder, r: Rect): void {
+  b.flag(r, TILE_FLAG.Bay, true, (x, y) => b.isOpen(x, y));
 }

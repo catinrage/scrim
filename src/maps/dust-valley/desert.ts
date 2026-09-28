@@ -8,7 +8,7 @@
  * sniper's perch), and scattered cover — sandbag positions, crates, drums —
  * with bot waypoints across it all.
  */
-import { clearAround, nearRoad, outcrop, patch, rect, scatter, type MapBuilder, type OutcropOpts } from "../builder";
+import { clearAround, fillCracks, nearRoad, outcrop, patch, rect, scatter, type MapBuilder, type OutcropOpts } from "../builder";
 import { DISTRICTS } from "./layout";
 
 /** Hand-placed outcrops: x, y, and their shape. */
@@ -34,7 +34,15 @@ const OUTCROPS: readonly (readonly [number, number, OutcropOpts])[] = [
 ];
 
 export function desert(b: MapBuilder): void {
-  OUTCROPS.forEach(([x, y, o], i) => outcrop(b, x, y, { material: "rock", ...o }, 600 + i));
+  // Several humps each, ragged: rock, not stepped cones — kept off the roads and a stride clear of what is built.
+  const built = new Uint8Array(b.w * b.h);
+  b.each({ x0: 0, y0: 0, x1: b.w, y1: b.h }, (x, y, i) => {
+    if (b.isOpen(x, y)) return;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (b.inside(x + dx, y + dy)) built[b.index(x + dx, y + dy)] = 1;
+  });
+  const free = (x: number, y: number) => !b.isRoad(x, y) && built[b.index(x, y)] === 0;
+  OUTCROPS.forEach(([x, y, o], i) => outcrop(b, x, y, { material: "rock", lobes: o.radius > 3 ? 3 : 2, ragged: 0.6, ...o }, 600 + i, free));
+  fillCracks(b, "rock");
   oasis(b);
   ruins(b);
   cover(b);

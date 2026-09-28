@@ -41,7 +41,7 @@ export const STOPS: readonly Stop[] = [
   { name: "village", x: 138.5, y: 20.5, aimX: 132, aimY: 14 },
   { name: "village-square", x: 156.5, y: 25.5, aimX: 162, aimY: 20 },
   { name: "mosque", x: 170.5, y: 20.5, aimX: 170, aimY: 14 },
-  { name: "town-gate", x: 116.5, y: 66.5, aimX: 126, aimY: 66 },
+  { name: "town-gate", x: 120.5, y: 66.5, aimX: 129, aimY: 66 },
   { name: "gate-street", x: 136.5, y: 67.5, aimX: 144, aimY: 72 },
   { name: "bazaar", x: 139.5, y: 54.5, aimX: 136, aimY: 50 },
   { name: "plaza", x: 156.5, y: 66.5, aimX: 163, aimY: 60 },

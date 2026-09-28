@@ -13,7 +13,7 @@
  *  - south-east: the helipad with its H, floodlit, the drone station by the
  *    ops hut.
  */
-import { building, helipadH, mortarPit, rect, sandbagNest, wallRing, type MapBuilder } from "../builder";
+import { building, helipad, mortarPit, parkingBay, rect, sandbagNest, wallRing, type MapBuilder } from "../builder";
 import { DISTRICTS } from "./layout";
 
 const TEAM = { team: 1 } as const;
@@ -35,7 +35,7 @@ export function base(b: MapBuilder): void {
   motorPool(b);
   commandYard(b);
   spawnYard(b);
-  helipad(b);
+  helipadYard(b);
 }
 
 function towersAndBastions(b: MapBuilder): void {
@@ -61,14 +61,22 @@ function motorPool(b: MapBuilder): void {
   b.entity("humvee", 10.5, 43.5, Math.PI / 2, TEAM);
   b.entity("humvee", 15.5, 43.5, Math.PI / 2, TEAM);
   b.entity("pickup", 20.5, 43.5, Math.PI / 2, TEAM);
+  parkingBay(b, rect(9, 41, 3, 5));
+  parkingBay(b, rect(14, 41, 3, 5));
+  parkingBay(b, rect(19, 40, 3, 7));
   b.block(rect(13, 39, 2, 1), "low", { wall: "crate" });
   b.block(rect(18, 39, 1, 1), "low", { wall: "crate" });
   b.prop("barrel", 22.4, 39.7).prop("barrel", 22.5, 40.6).prop("barrel", 8.4, 47.4);
   b.prop("lantern", 13, 45.5).prop("lantern", 18, 45.5);
   // The apron: concrete, the tanks parked nose to the road.
   b.ground(rect(7, 49, 17, 13), "concrete");
-  b.entity("tank", 15.5, 53.5, 0, TEAM);
-  b.entity("tank", 15.5, 58.5, 0, TEAM);
+  b.entity("tank", 16, 53, 0, TEAM);
+  b.entity("tank", 16, 58, 0, TEAM);
+  parkingBay(b, rect(12, 51, 8, 4));
+  parkingBay(b, rect(12, 56, 8, 4));
+  // Tyre-worn drums and a crate stack at the apron's edge.
+  b.prop("barrel", 8.4, 50.4).prop("barrel", 9.2, 50.1).prop("barrel", 8.6, 51.2);
+  b.block(rect(7, 59, 2, 2), "wall", { wall: "crate" });
   b.prop("floodlight", 22.5, 49.5, { rot: (3 * Math.PI) / 4 });
   b.waypoint(15, 45).waypoint(10, 56).waypoint(21, 60);
 }
@@ -100,17 +108,22 @@ function spawnYard(b: MapBuilder): void {
   b.prop("rack", 7.6, 79.5, { rot: 0, weapon: "longshot" });
   b.prop("rack", 7.6, 83.5, { rot: 0, weapon: "scattergun" });
   for (const [x, y] of [[11, 75], [14, 77], [11, 79], [14, 81], [11, 83], [17, 79]] as const) b.spawn(1, x, y, 0);
+  // The muster point painted round the spawns; ammunition crates and drums along the square's edges.
+  parkingBay(b, rect(10, 74, 9, 11));
   b.block(rect(20, 73, 2, 1), "low", { wall: "crate" });
+  b.block(rect(21, 74, 1, 1), "wall", { wall: "crate" });
+  b.block(rect(20, 84, 2, 1), "low", { wall: "sandbag" });
+  b.prop("barrel", 8.4, 85.2).prop("barrel", 9.2, 85.5).prop("barrel", 20.6, 78.4);
+  b.prop("floodlight", 21.5, 85.5, { rot: (-3 * Math.PI) / 4 });
   // Mortar pits south of the square.
   mortarPit(b, 12, 90, "n", -Math.PI / 4, "earth", TEAM);
   mortarPit(b, 19, 90, "n", -Math.PI / 6, "earth", TEAM);
-  b.entity("item", 20.5, 84.5, 0, { item: "longshot" });
+  b.entity("item", 20.5, 82.5, 0, { item: "longshot" });
   b.waypoint(15, 72).waypoint(18, 76).waypoint(15, 87).waypoint(22, 93);
 }
 
-function helipad(b: MapBuilder): void {
-  b.ground(rect(35, 75, 13, 13), "concrete");
-  helipadH(b, 35, 75, 13, "paving");
+function helipadYard(b: MapBuilder): void {
+  helipad(b, 35, 75, 13, "asphalt");
   b.prop("floodlight", 34.5, 74.5, { rot: Math.PI / 4 });
   b.prop("floodlight", 48.5, 87.5, { rot: (-3 * Math.PI) / 4 });
   // The ops hut and the drone station beside it.

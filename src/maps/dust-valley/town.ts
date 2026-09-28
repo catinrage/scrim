@@ -9,7 +9,8 @@
  * covered bazaar, the old courtyard, the tunnel to the spawn, the mortar yard
  * and dense blocks of houses with alleys and courtyards.
  */
-import { rect, sandbagNest, wallRing, type MapBuilder } from "../builder";
+import { TILE_FLAG } from "../../sim/map-types";
+import { colonnade, rect, sandbagNest, wallRing, type MapBuilder } from "../builder";
 import { DISTRICTS } from "./layout";
 import { quarters } from "./town-quarters";
 
@@ -34,6 +35,8 @@ export function town(b: MapBuilder): void {
       { side: "n", at: 152, width: 8 },
     ],
   });
+  // The west gate's vault: the passage through the wall is roofed.
+  b.cover(rect(124, 62, 2, 10));
   gates(b);
   plaza(b);
   spawnSquare(b);
@@ -54,34 +57,59 @@ function gates(b: MapBuilder): void {
   b.waypoint(118, 66).waypoint(114, 60).waypoint(119, 102).waypoint(156, 44);
 }
 
-/** The plaza where the streets meet. */
+/**
+ * The plaza where the streets meet: limestone paving, white crossings where
+ * the streets come in, the fountain court under palms, the domed sabil (a
+ * public water kiosk), market stalls under striped awnings, two technicals
+ * parked at its edges, lamps at its corners.
+ */
 function plaza(b: MapBuilder): void {
   b.ground(rect(146, 57, 21, 21), "paving");
-  // Stone setts where the streets cross it, so they read on through.
-  b.paint(rect(152, 57, 8, 21), "stone");
-  b.paint(rect(146, 62, 21, 10), "stone");
-  // The fountain on the north-east corner of the crossing, palms on the others.
-  b.ground(rect(161, 58, 4, 4), "stone");
-  b.prop("well", 163, 60);
-  b.prop("palm", 147.8, 58.7, { scale: 1.1 }).prop("palm", 165.6, 76.4, { scale: 1.05 }).prop("palm", 166.4, 57.6, { scale: 0.9 });
+  // Crossings: white stripes across the mouths of the gate street, the market street and the south street.
+  for (let y = 62; y < 72; y += 2) b.flag(rect(144, y, 2, 1), TILE_FLAG.Paint);
+  for (let x = 152; x < 160; x += 2) b.flag(rect(x, 55, 1, 2), TILE_FLAG.Paint);
+  for (let x = 152; x < 160; x += 2) b.flag(rect(x, 78, 1, 2), TILE_FLAG.Paint);
+  // The fountain court: stone setts round the well, a palm at each corner.
+  b.ground(rect(161, 58, 5, 5), "stone");
+  b.prop("well", 163.5, 60.5);
+  b.prop("palm", 160.7, 57.9, { scale: 1.05 }).prop("palm", 160.8, 63.2, { scale: 0.95 }).prop("palm", 165.9, 63.4, { scale: 1.1 });
+  // The sabil: a small domed kiosk on the south-west quadrant.
+  b.block(rect(148, 73, 3, 3), "tall", { wall: "plaster", trim: true });
+  b.prop("dome", 149.5, 74.5, { scale: 1.25 });
+  // Market stalls along the south-east side: crates under striped awnings.
+  b.ground(rect(160, 75, 6, 2), "paving", { covered: true });
+  for (const x of [160, 161, 163, 164]) b.prop("awning", x + 0.5, 75.5);
+  for (const x of [160, 163]) b.block(rect(x, 76, 1, 1), "low", { wall: "crate" });
+  b.prop("barrel", 161.6, 76.5).prop("barrel", 164.6, 76.6);
+  b.prop("lantern", 161, 76).prop("lantern", 164, 76);
   // Technicals parked at the plaza's edges.
-  b.entity("pickup", 148.5, 74.5, -Math.PI / 2, RAIDERS);
-  b.entity("pickup", 162.5, 74.5, -Math.PI / 2, RAIDERS);
+  b.entity("pickup", 149, 60.5, 0, RAIDERS);
+  b.entity("pickup", 163.5, 72.8, Math.PI, RAIDERS);
   b.prop("streetlight", 146.6, 77.4, { rot: -Math.PI / 4 });
   b.prop("streetlight", 166.4, 57.6, { rot: (3 * Math.PI) / 4 });
-  b.waypoint(149, 66).waypoint(163, 66).waypoint(156, 58).waypoint(156, 76).waypoint(160, 62);
+  b.prop("streetlight", 146.6, 57.4, { rot: Math.PI / 4 });
+  b.waypoint(149, 66).waypoint(163, 67).waypoint(156, 58).waypoint(156, 76).waypoint(154, 72);
 }
 
 /** The spawn square at the east end, reached from the plaza by the east street. */
 function spawnSquare(b: MapBuilder): void {
   b.ground(rect(166, 63, 6, 8), "stone");
   b.ground(rect(172, 62, 14, 17), "paving");
+  // The armoury: a shaded portico along the town wall, the racks under it, lanterns.
+  colonnade(b, rect(182, 64, 4, 13), { floor: "paving", side: "w", every: 3, wall: "sandstone" });
   b.prop("rack", 185.4, 66.5, { rot: Math.PI, weapon: "carbine" });
   b.prop("rack", 185.4, 70.5, { rot: Math.PI, weapon: "longshot" });
   b.prop("rack", 185.4, 74.5, { rot: Math.PI, weapon: "scattergun" });
+  b.prop("lantern", 184, 68.5).prop("lantern", 184, 72.5);
+  b.block(rect(185, 64, 1, 1), "low", { wall: "crate" });
+  b.block(rect(185, 76, 1, 1), "low", { wall: "crate" });
   for (const [x, y] of [[176, 66], [179, 68], [176, 70], [179, 72], [176, 74], [173, 70]] as const) b.spawn(0, x, y, Math.PI);
-  b.entity("drone-station", 183.5, 63.5, Math.PI, RAIDERS);
-  b.prop("barrel", 172.6, 77.4).prop("barrel", 173.4, 77.7);
-  b.prop("palm", 172.8, 62.8, { scale: 0.95 });
-  b.waypoint(181, 64).waypoint(181, 76).waypoint(169, 67);
+  b.entity("drone-station", 178.5, 63.5, Math.PI, RAIDERS);
+  // Cover by the ways in: crate stacks in the north-west corner, a sandbag line beside the tunnel's mouth.
+  b.block(rect(172, 62, 2, 1), "wall", { wall: "crate" });
+  b.block(rect(172, 63, 1, 1), "low", { wall: "crate" });
+  b.block(rect(176, 76, 4, 1), "low", { wall: "sandbag" });
+  b.prop("barrel", 181.6, 77.4).prop("barrel", 182.4, 77.7).prop("barrel", 172.6, 76.8);
+  b.prop("palm", 174.8, 62.9, { scale: 0.95 });
+  b.waypoint(181, 64).waypoint(180, 76).waypoint(169, 67);
 }

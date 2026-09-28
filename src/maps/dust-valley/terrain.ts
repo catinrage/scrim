@@ -31,7 +31,7 @@ export function terrain(b: MapBuilder): void {
     [189, 40, 4, 0.8],
     [3, 110, 5, 0.8],
   ];
-  spurs.forEach(([x, y, r, aspect], i) => outcrop(b, x, y, { radius: r, aspect, tall: 0.5, wall: 0.75, material: "rock" }, 200 + i));
+  spurs.forEach(([x, y, r, aspect], i) => outcrop(b, x, y, { radius: r, aspect, tall: 0.5, wall: 0.75, material: "rock", lobes: 3, ragged: 0.6 }, 200 + i));
   // Hardpan and grit across the sand: broad patches of packed earth, the odd stony flat.
   const sandy = (x: number, y: number) => b.floorAt(x, y) === "sand";
   const flats: readonly [number, number, number, number][] = [

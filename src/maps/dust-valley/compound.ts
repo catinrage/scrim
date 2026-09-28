@@ -28,6 +28,9 @@ export function compound(b: MapBuilder): void {
   });
   b.block(rect(91, 85, 2, 2), "tall", { trim: true });
   b.block(rect(99, 85, 2, 2), "tall", { trim: true });
+  // The north gate is a vaulted passage through the wall, a lantern hung in it.
+  b.cover(rect(93, 86, 6, 1));
+  b.prop("lantern", 96, 86.5);
   forecourt(b);
   villa(b);
   garden(b);
