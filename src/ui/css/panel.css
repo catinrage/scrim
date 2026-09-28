@@ -212,7 +212,7 @@
   padding: 0.05rem 0.4rem;
   border: 1px solid var(--line);
   border-radius: 3px;
-  font-size: 0.56rem;
+  font-size: max(8px, 0.56rem);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--muted);
