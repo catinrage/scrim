@@ -130,9 +130,11 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
   140, 52, 52, 51; after 51, 51, 52, 52, 52, 51 (golden hour; night 37–41).
 - **A flashlight pushed into a wall**: flush against a wall (or a wall-height crate stack) the barrel's light sits
   inside it, and a light inside a solid at least as tall as itself skips its tile — so it lit the far side of the
-  wall (a crate top behind a crate stack read 131 with the light on, 26 off). `addFlashlight` now pulls such a light
-  back along the line from the soldier's centre to just in front of the wall's face (`traceLine` level at the
-  light's height; 26 / 27 after). Over a low crate it stays put (the crate's tile shadows the floor, above).
+  wall (a crate top behind a crate stack read 131 with the light on, 26 off). `keepLightOut` (rig/draw.ts) now pulls
+  such a light back along the line from the soldier's centre to just in front of the wall's face (`traceLine` level
+  at the light's height; 26 / 27 after) — the flashlight (`addFlashlight`) and the muzzle flash's light
+  (`effects-guns.ts`, drawn at the rig's muzzle while the sim's is pulled in only within 0.52 m). Over a low crate
+  it stays put (the crate's tile shadows the floor, above).
 - **Joined runs**: a later low run that starts inside the first one's floor shadow (before far · h / (h − height))
   joins it, so a sandbag line behind a crate darkens the floor behind both. One that starts beyond it is still not
   kept (one run per angle).
@@ -177,7 +179,7 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
 
 ### Files of other tracks edited (surgically)
 
-soldier: `systems/soldiers.ts`, `rig/draw.ts` (`addFlashlight` keeps out of walls), `glsl/entity-soldier-common.ts` (`bodyOutAt`), `entity-soldier.ts`,
+soldier: `systems/soldiers.ts`, `rig/draw.ts` (`keepLightOut`), `glsl/entity-soldier-common.ts` (`bodyOutAt`), `entity-soldier.ts`,
 `entity-dummy.ts`, `entity-soldier-shadow.ts`; world: `client/sight.ts`, `client/visibility.ts`,
 `systems/props.ts` (awnings, `eyeSees`), `render/occlusion-layout.ts`, `glsl/occlusion.ts`, `glsl/lighting.ts`,
 `glsl/lighting-fog.ts`, `glsl/entity-props.ts`, `tests/world-sight.test.ts`; effects: `systems/effects-core.ts`,
@@ -214,8 +216,9 @@ Client half:
   `visibilityAt(p, z)`, `seenAtZ(p, z)`, `applyFogAt(col, p, z)` (`visibilityOf` is gone); `EYE_H`; `bodyOutAt(s, base,
   fogZ, …)` beside `bodyOut`.
 - `__echo.ext.world.eyeSees(rows, x, y, z?)`; the radar's `lastSight` gained `from`, `to`.
-- `rig/draw.ts` `addFlashlight(out, muzzle, light, map?, x?, y?)`: with the map and the soldier's centre, a light
-  inside a solid at least as tall as itself is pulled back to its face.
+- `rig/draw.ts`: new `keepLightOut(map, x, y, light)`; `addFlashlight(out, muzzle, light, map?, x?, y?)` uses it
+  with the map and the soldier's centre (a light inside a solid at least as tall as itself is pulled back to its
+  face).
 
 ## Open issues
 

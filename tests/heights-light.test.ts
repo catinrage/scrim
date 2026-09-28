@@ -17,7 +17,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { DrawLists } from "../src/client/frame-builder";
-import { addFlashlight, bodyBuffers } from "../src/client/rig/draw";
+import { addFlashlight, bodyBuffers, keepLightOut } from "../src/client/rig/draw";
 import { LOW_TOP_SLACK, marchReach, rowSees, shadowEnd, SIGHT_EPS, type Reach } from "../src/client/sight";
 import { Rng } from "../src/core/rng";
 import { SHADOW_FS } from "../src/render/glsl/entity-soldier-shadow";
@@ -113,7 +113,7 @@ describe("a light over a low block", () => {
     expect(marchReach(YARD, 3.5, 7.5, 1, 0, 14, LANTERN_Z, reach()).hard).toBeCloseTo(2.5, 6);
   });
 
-  test("a flashlight the barrel pushes into a wall is pulled back to its face; over a crate it stays", () => {
+  test("a flashlight (or a muzzle flash) the barrel pushes into a wall is pulled back to its face; over a crate it stays", () => {
     const lights: unknown[] = [];
     const out = { lights: { add: (l: unknown) => lights.push(l) } } as unknown as DrawLists;
     const light = bodyBuffers().light;
@@ -125,6 +125,15 @@ describe("a light over a low block", () => {
     addFlashlight(out, { x: 10.65, y: 3.5, z: FLASHLIGHT_Z, dirX: 1, dirY: 0, dirZ: 0 }, light, YARD, 9.7, 3.5);
     expect(light.x).toBeCloseTo(10.4, 6);
     expect(lights).toHaveLength(2);
+    // A muzzle flash (chest height) at a barrel poking into the wall diagonally: back along the line from the soldier.
+    const flash = { x: 6.3, y: 7.3, z: 1.25 };
+    keepLightOut(YARD, 5.6, 6.6, flash);
+    expect(flash.x).toBeLessThan(6);
+    expect(flash.x - 5.6).toBeCloseTo(flash.y - 6.6, 6);
+    // Nothing in the way: untouched.
+    const open = { x: 4.3, y: 4.3, z: 1.25 };
+    keepLightOut(YARD, 3.6, 3.6, open);
+    expect([open.x, open.y]).toEqual([4.3, 4.3]);
   });
 
   test("round the lone crate the row and the line rule agree on the floor and on the crate's top, lights inside its tile included", () => {
