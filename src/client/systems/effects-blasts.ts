@@ -25,6 +25,7 @@ import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { smokeDisc } from "../sight-carve";
 import { carveAside } from "./effects-carve";
+import { pushParticles } from "./effects-push";
 import { drawGrenade } from "./effects-grenades";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
 
@@ -95,6 +96,8 @@ const HE = { fire: 14, flames: 7, smoke: 22, ring: 48, debris: 18, embers: 44 } 
 /** An HE blast. */
 export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fx.count("explode");
+  // Brass, magazines, chips, dust and smoke already lying or drifting round it are blown away first.
+  pushParticles(fx, e);
   const { ctx, rng } = fx;
   const map = ctx.sim.map;
   const ground = map.groundAt(e.x, e.y);

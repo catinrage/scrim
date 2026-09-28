@@ -85,6 +85,13 @@ export interface TracerSpec {
   kind?: number;
 }
 
+/** A velocity change (m/s) for `Particles.push`. */
+export interface PushVelocity {
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
 /** A particle that landed with `stamp` set. */
 export interface Landing {
   x: number;
@@ -267,6 +274,34 @@ export class Particles {
     o[k + 9] = p.dirY ?? 0;
     o[k + 10] = p.stretch ?? 0;
     o[k + 11] = kindCode(p.kind, p.seed ?? 0);
+  }
+
+  /**
+   * Shove the particles within `reach` of (x, y) (an HE blast, feedback
+   * round): `shove` gets each one's position and kind and returns the
+   * velocity to add, or null to leave it. A shoved particle stops resting and
+   * an oriented one spins up. Tracers are never shoved. Returns how many moved.
+   */
+  push(x: number, y: number, reach: number, shove: (px: number, py: number, pz: number, kind: number, i: number) => PushVelocity | null): number {
+    const s = this.s;
+    let moved = 0;
+    for (let i = 0; i < this.count; i++) {
+      const o = i * FIELDS;
+      const flags = s[o + 18]!;
+      if (flags & F_SEGMENT) continue;
+      const dx = s[o]! - x;
+      const dy = s[o + 1]! - y;
+      if (dx * dx + dy * dy >= reach * reach) continue;
+      const v = shove(s[o]!, s[o + 1]!, s[o + 2]!, s[o + 16]!, i);
+      if (!v) continue;
+      s[o + 3] = s[o + 3]! + v.vx;
+      s[o + 4] = s[o + 4]! + v.vy;
+      s[o + 5] = s[o + 5]! + v.vz;
+      s[o + 18] = flags & ~F_RESTING;
+      if (flags & F_ORIENTED) s[o + 20] = s[o + 20]! + Math.hypot(v.vx, v.vy) * (s[o + 24]! < 0.5 ? -2.5 : 2.5);
+      moved++;
+    }
+    return moved;
   }
 
   /** Landings since the last call (particles spawned with `stamp`); valid until the next call. */
