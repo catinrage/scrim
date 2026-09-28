@@ -15,9 +15,10 @@
  * hidden in them).
  */
 import type { Page } from "playwright-core";
-import { reopen, run, type Scenarios } from "./common";
+import { run, type Scenarios } from "./common";
+import { PERF_CPU_SCENARIOS } from "./perf-cpu";
 import { PERF_LIVE_SCENARIOS } from "./perf-live";
-import { FIRE, js, stageFight, VIEW } from "./perf-kit";
+import { FIRE, js, openPerf, stageFight, VIEW } from "./perf-kit";
 
 const RESOLUTIONS = [
   [1280, 720],
@@ -33,12 +34,12 @@ interface Bench {
   width: number;
   height: number;
   wall: { mean: number; median: number };
-  gpu: { total: number; median: number; passes: Record<string, number>; frames: number } | null;
+  gpu: { total: number; median: number; min: number; passes: Record<string, number>; medians: Record<string, number>; frames: number } | null;
 }
 
 async function resize(page: Page, w: number, h: number): Promise<void> {
   await page.setViewportSize({ width: w, height: h });
-  await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(); return [r.width, r.height]; })()`);
+  await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); return [r.width, r.height]; })()`);
 }
 
 async function bench(page: Page, label: string, snap: (name: string) => Promise<void>, out: Record<string, unknown>): Promise<void> {
@@ -49,9 +50,10 @@ async function bench(page: Page, label: string, snap: (name: string) => Promise<
     await run(page, `document.getElementById("ui").style.visibility = ""`);
     const latency = JSON.parse((await run(page, `JSON.stringify(__echo.ext.perf.latency(30))`)) as string) as { median: number };
     const b = JSON.parse((await run(page, `__echo.ext.perf.bench(${BENCH_FRAMES}, { detailed: ${DETAIL} }).then(JSON.stringify)`)) as string) as Bench;
-    const passes = b.gpu ? Object.entries(b.gpu.passes).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" · ") : "no timer queries";
+    // Medians: other programs sharing the GPU slow some frames down (the mean and min are in the report).
+    const passes = b.gpu ? Object.entries(b.gpu.medians).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" · ") : "no timer queries";
     console.log(
-      `[perf] ${label} ${b.width}×${b.height}: GPU ${b.gpu ? `${b.gpu.total.toFixed(2)} ms (median ${b.gpu.median.toFixed(2)})` : "?"} — ${passes}; ${b.wall.median.toFixed(2)} ms a frame back to back, ${latency.median.toFixed(2)} ms one at a time`,
+      `[perf] ${label} ${b.width}×${b.height}: GPU ${b.gpu ? `${b.gpu.median.toFixed(2)} ms median (mean ${b.gpu.total.toFixed(2)}, min ${b.gpu.min.toFixed(2)})` : "?"} — ${passes}; ${b.wall.median.toFixed(2)} ms a frame back to back, ${latency.median.toFixed(2)} ms one at a time`,
     );
     if (DETAIL && b.gpu) console.log(`[perf]   detail: ${JSON.stringify((b.gpu as unknown as { details: unknown }).details)}`);
     out[`${label}-${h}p`] = { width: b.width, height: b.height, wall: b.wall, latency, gpu: b.gpu };
@@ -87,10 +89,10 @@ async function lab(page: Page): Promise<void> {
     for (let r = 0; r < rounds; r++) {
       for (const v of r % 2 ? (["b", "a"] as const) : (["a", "b"] as const)) {
         await run(page, ex[v]);
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(80).then(JSON.stringify)`)) as string) as { wall: { median: number }; gpu: { median: number; passes: Record<string, number> } };
+        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(80).then(JSON.stringify)`)) as string) as { wall: { median: number }; gpu: { median: number; medians: Record<string, number> } };
         res[v].total.push(b.gpu.median);
         res[v].wall.push(b.wall.median);
-        for (const [k, ms] of Object.entries(b.gpu.passes)) (res[v].passes[k] ??= []).push(ms);
+        for (const [k, ms] of Object.entries(b.gpu.medians)) (res[v].passes[k] ??= []).push(ms);
       }
     }
     await run(page, ex.a);
@@ -105,8 +107,9 @@ async function lab(page: Page): Promise<void> {
 
 export const PERF_SCENARIOS: Scenarios = {
   ...PERF_LIVE_SCENARIOS,
+  ...PERF_CPU_SCENARIOS,
   async "perf-lab"(page) {
-    await reopen(page, "bots=2v3&ai=1");
+    await openPerf(page);
     await run(page, `(() => { Object.assign(__echo.game.settings, { fogOfWar: true, godMode: true }); __echo.game.applySettings(); __echo.timeOfDay(${js(process.env.PERF_TIME ?? "golden")}); })()`);
     await run(page, `__echo.debugStep(0.3, 64)`);
     await stageFight(page);
@@ -115,7 +118,7 @@ export const PERF_SCENARIOS: Scenarios = {
     await lab(page);
   },
   async perf(page, snap) {
-    await reopen(page, "bots=2v3&ai=1");
+    await openPerf(page);
     const info = await run(page, "JSON.stringify(__echo.ext.perf.info())");
     console.log(`[perf] ${info}`);
     const report: Record<string, unknown> = { info: JSON.parse(info as string) };

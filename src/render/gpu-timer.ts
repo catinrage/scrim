@@ -46,6 +46,8 @@ export interface GpuSummary {
   /** Median and fastest frame (ms, all passes): steadier than the mean on a GPU that changes clocks. */
   median: number;
   min: number;
+  /** Median milliseconds per pass (over the frames it ran in): robust to frames slowed by other work on the GPU. */
+  medians: Partial<Record<GpuPass, number>>;
   /** `detailed` mode: mean milliseconds per finer label (inside its pass). */
   details: Record<string, number>;
 }
@@ -71,6 +73,8 @@ export class GpuTimer {
   private sumTotal = 0;
   private frames = 0;
   private readonly totals: number[] = [];
+  /** Per pass, its time in each recorded frame (up to MAX_TOTALS), for the medians. */
+  private readonly samples: number[][] = GPU_PASSES.map(() => []);
   private readonly detailSums = new Map<string, number>();
   /** Frames thrown away (disjoint, or too many in flight). */
   dropped = 0;
@@ -106,6 +110,7 @@ export class GpuTimer {
     this.sumTotal = 0;
     this.frames = 0;
     this.totals.length = 0;
+    for (const s of this.samples) s.length = 0;
     this.detailSums.clear();
     this.dropped = 0;
   }
@@ -171,9 +176,14 @@ export class GpuTimer {
       if (this.ran[i]) passes[pass] = this.sums[i]! / n;
     });
     const sorted = [...this.totals].sort((a, b) => a - b);
+    const medians: Partial<Record<GpuPass, number>> = {};
+    GPU_PASSES.forEach((pass, i) => {
+      const s = [...this.samples[i]!].sort((a, b) => a - b);
+      if (s.length > 0) medians[pass] = s[s.length >> 1]!;
+    });
     const details: Record<string, number> = {};
     for (const [label, ms] of this.detailSums) details[label] = ms / n;
-    return { frames: this.frames, passes, total: this.sumTotal / n, median: sorted[sorted.length >> 1] ?? 0, min: sorted[0] ?? 0, details };
+    return { frames: this.frames, passes, total: this.sumTotal / n, median: sorted[sorted.length >> 1] ?? 0, min: sorted[0] ?? 0, medians, details };
   }
 
   private endPass(): void {
@@ -202,6 +212,8 @@ export class GpuTimer {
       if (t >= 0) {
         this.sums[k] = this.sums[k]! + t;
         this.ran[k] = 1;
+        const s = this.samples[k]!;
+        if (s.length < MAX_TOTALS) s.push(t);
         this.latest[pass] = prev === undefined ? t : prev + (t - prev) * EMA;
       } else if (prev !== undefined) {
         this.latest[pass] = prev * (1 - EMA);

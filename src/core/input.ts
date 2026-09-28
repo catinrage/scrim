@@ -5,6 +5,7 @@
  * `released`, which `endFrame()` clears. Wheel notches arrive as a press and a
  * release in the same frame. The mouse position is kept in canvas CSS pixels.
  */
+import { ElementSize } from "./element-size";
 export type Action =
   | "up"
   | "down"
@@ -131,7 +132,11 @@ export class Input implements InputSource {
   /** When false, game actions are ignored (menus open). */
   enabled = true;
 
+  /** The target's CSS size, measured only after it changes (no forced layout per frame). */
+  private readonly size: ElementSize;
+
   constructor(private readonly target: HTMLElement) {
+    this.size = new ElementSize(target);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -144,11 +149,11 @@ export class Input implements InputSource {
   }
 
   get viewWidth(): number {
-    return Math.max(1, this.target.clientWidth);
+    return this.size.width;
   }
 
   get viewHeight(): number {
-    return Math.max(1, this.target.clientHeight);
+    return this.size.height;
   }
 
   isDown(action: Action): boolean {

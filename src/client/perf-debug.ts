@@ -68,9 +68,11 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
     const s = timer.summary();
     const passes: Record<string, number> = {};
     for (const [k, v] of Object.entries(s.passes)) passes[k] = round(v);
+    const medians: Record<string, number> = {};
+    for (const [k, v] of Object.entries(s.medians)) medians[k] = round(v);
     const details: Record<string, number> = {};
     for (const [k, v] of Object.entries(s.details)) details[k] = round(v);
-    return { frames: s.frames, total: round(s.total), median: round(s.median), min: round(s.min), passes, details, dropped: timer.dropped };
+    return { frames: s.frames, total: round(s.total), median: round(s.median), min: round(s.min), passes, medians, details, dropped: timer.dropped };
   };
 
   registerDebug("perf", {
