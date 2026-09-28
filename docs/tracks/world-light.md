@@ -18,9 +18,12 @@ legend `@` / `$`, since the built-in `A` / `B` stand on sand); three lanes betwe
   pillar throws a shadow down the tunnel at night; dark stretches between the pools), a covered passage north into
   the yard at its middle, and open earth corridors joining it to both spawns.
 
-South of the tunnel the training band: the **firing range** (paved firing line at `RANGE` = (4.5, 39.5), dummies due
-east at 5, 10, 20 and 35 m, a stone line and a numbered sign at each distance, a sandbag berm and a corrugated-metal
-backstop) and the **grenade yard** (wall-height corners and an L, crate stacks, low walls, drums). Bot waypoints in
+South of the tunnel the training band: the **firing range** (a plank firing platform — the map's wood floor, so wood
+footsteps play — round `RANGE` = (4.5, 39.5); dummies due east at 5, 10, 20 and 35 m, each in its own lane,
+`RANGE.lanes` = y 37.5 / 41.5 / 38.5 / 40.5, so none stands in front of another from the platform's middle; a stone
+line and a numbered sign at each distance, a sandbag berm and a corrugated-metal backstop; the platform is a
+**lookout**, `MapDef.lookouts`: standing on it the camera leans 0.8 of the way to the cursor, up to 30 m,
+`client/systems/lookout.ts`, so the 20 and 35 m dummies come on screen; `tests/world-range.test.ts`) and the **grenade yard** (wall-height corners and an L, crate stacks, low walls, drums). Bot waypoints in
 every area. Corridors 2–4 tiles; `SPOTS` names the places the scenarios and tests use.
 
 **Materials** (`render/glsl/materials*.ts`, height functions → finite-difference normals, as Sonic Sense builds its

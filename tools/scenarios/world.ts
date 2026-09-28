@@ -97,11 +97,23 @@ export const WORLD_SCENARIOS: Scenarios = {
     console.log(`[world] exposure inside the arcade: ${e.toFixed(2)}`);
     if (!(e > 1.2)) fail(`the eye did not adapt to the shade (exposure ${e})`);
   },
-  /** The firing range: the paved firing line, distance lines and signs at 5, 10, 20 and 35 m, the berm and backstop. */
+  /**
+   * The firing range: the plank platform, the dummies in their lanes at 5, 10, 20 and 35 m with their distance lines
+   * and signs, the berm and backstop. On the platform (a lookout) the view follows the aim down the range: aiming at
+   * the 35 m dummy puts it on screen.
+   */
   async range(page, snap) {
-    await goTo(page, { x: 4.5, y: 39.5, aimX: 20, aimY: 39.5, time: "golden" });
+    await goTo(page, { x: 4.5, y: 39.5, aimX: 9.5, aimY: 37.5, time: "golden" });
     await warmUp(page);
     await snap("firing-line");
+    for (const [label, x, y] of [["aim-20m", 24.5, 38.5], ["aim-35m", 39.5, 40.5]] as const) {
+      await run(page, `__echo.setAim(${x}, ${y})`);
+      await run(page, `__echo.debugStep(2)`);
+      await snap(label);
+      const at = (await run(page, `(() => { const g = __echo.game; return g.camera.worldToScreen(${x}, ${y}, g.aspect(), 1.2); })()`)) as { x: number; y: number };
+      console.log(`[world] ${label}: dummy on screen at ${at.x.toFixed(2)}, ${at.y.toFixed(2)}`);
+      if (!(at.x > 0.02 && at.x < 0.98 && at.y > 0.02 && at.y < 0.98)) fail(`${label}: the dummy is off screen from the platform`);
+    }
     await run(page, pin(25, 39.2, 24));
     await run(page, `__echo.debugStep(0.2)`);
     await snap("lane-5-to-35m");
