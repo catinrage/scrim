@@ -7,6 +7,8 @@
  *   walls stop it, a crate shields a blast on the floor, a grenade on a crate
  *   top reaches over the block). It hurts the thrower, and teammates only with
  *   friendly fire. Armour, god mode and deaths go through `damageTarget`.
+ *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
+ *   hole through smoke (sim/smoke-carve.ts).
  * - **Flashbang**: `flash`, then each living soldier who could see it (the
  *   height field, and dense smoke) is blinded by how directly they faced it
  *   and how close it was (`blind`). The whiteout holds, then fades
@@ -18,6 +20,7 @@
  */
 import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
+import { pushLoose } from "./blast-push";
 import { damageTarget } from "./damage";
 import type { Target } from "./hitscan";
 import { clearLine, smokeClear } from "./los";
@@ -83,8 +86,10 @@ export function decayBlind(s: Soldier, dt = TICK_DT): void {
 /** An HE grenade goes off. */
 export function explodeHe(ctx: SimContext, g: Grenade): void {
   ctx.emit("explode", { grenadeId: g.id, ownerId: g.ownerId, x: g.x, y: g.y, z: g.z, radius: HE.radius });
-  // It blows a hole through any smoke it reaches (sim/smoke-carve.ts), which fills back in.
+  // It blows a hole through any smoke it reaches (sim/smoke-carve.ts), which fills back in,
+  // and shoves the weapons on the floor and the grenades about (sim/blast-push.ts).
   carveBlast(ctx, g.x, g.y, HE.radius);
+  pushLoose(ctx, g);
   const oz = g.z + HE.lift;
   for (const t of blastTargets(ctx, g)) {
     const distance = Math.hypot(t.x - g.x, t.y - g.y);
