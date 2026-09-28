@@ -16,6 +16,18 @@ import { SNOW_FS, SNOW_VS } from "./glsl/weather-snow";
 /** The air round the view the precipitation fills (m beyond the view on each side): drops blown in from off screen. */
 const BOX_MARGIN = 4;
 
+/**
+ * Does the weather show on the scene (the ground's memory, blowing sand or
+ * snow, anything in the air)? When it does not, the renderer draws the scene
+ * without the weather's code (glsl/scene.ts SCENE_CLEAR_FS), so clear weather
+ * costs the scene nothing. Every part reaches exactly 0 in clear weather (the
+ * mix snaps to its target, the ground dries and melts linearly).
+ */
+export function weatherOnScene(w: WeatherView | undefined): boolean {
+  if (!w) return false;
+  return w.extinction > 0 || w.wet > 0 || w.puddles > 0 || w.snowCover > 0 || w.dust > 0 || w.blowingSnow > 0;
+}
+
 export class WeatherPass {
   private rain: Program | null = null;
   private splash: Program | null = null;

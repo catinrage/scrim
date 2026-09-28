@@ -37,8 +37,9 @@ export const MIST = /* glsl */ `
 /** How brightly the mist scatters the sky and the sun, and the lamps. */
 #define MIST_ALBEDO 0.85
 #define MIST_LAMP 0.16
-/** The mist's extinction at full strength (1/m; client/weather.ts EXTINCTION.mist): its share of the air's. */
+/** The mist's and the blowing dust's extinction at full strength (1/m; client/weather.ts EXTINCTION): their shares of the air's. */
 #define MIST_SIGMA ${EXTINCTION.mist.toFixed(4)}
+#define DUST_SIGMA ${EXTINCTION.dust.toFixed(4)}
 /** How high the distance fade reaches in ground mist (m): walls and roofs rise out of it. */
 #define MIST_FADE_HEIGHT 1.5
 
@@ -112,11 +113,17 @@ vec3 mistLamps(vec3 pos, float dens) {
  * of it as the fog of war keeps them — and the lamps' glow in it.
  */
 vec3 applyMist(vec3 col, vec3 pos) {
+#ifdef NO_WEATHER
+  return col;
+#else
   if (uWeather.w <= 0.0) return col;
   float z = max(pos.z, 0.0);
   float field = uWeather.z > 0.0 ? mistField(pos.xy) : 0.0;
   float T = exp(-uWeather.z * field * MIST_DEPTH * exp(-z / MIST_SCALE));
   vec3 light = mistLight(pos);
+  // Blowing dust tints the haze the colour of the sand it carries.
+  float dustShare = clamp(DUST_SIGMA * uWeather3.x / uWeather.w, 0.0, 1.0);
+  light *= mix(vec3(1.0), vec3(1.3, 1.02, 0.7), dustShare);
   vec3 c = col * T + light * (1.0 - T);
   float mistShare = clamp(MIST_SIGMA * uWeather.z / uWeather.w, 0.0, 1.0);
   float far = mistFar(pos.xy) * mix(1.0, exp(-z / MIST_FADE_HEIGHT), mistShare);
@@ -124,5 +131,6 @@ vec3 applyMist(vec3 col, vec3 pos) {
   float dens = uWeather.z * field * 0.8 + uWeather.x * 0.18 + uWeather.y * 0.14;
   if (dens > 0.002 && LIGHT_COUNT > 0) c += mistLamps(pos, dens);
   return c;
+#endif
 }
 `;

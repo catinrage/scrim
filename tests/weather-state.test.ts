@@ -29,6 +29,9 @@ import {
   type WeatherKind,
   type WeatherSettings,
 } from "../src/client/weather";
+import { clearWeatherView } from "../src/client/frame-builder";
+import { SCENE_CLEAR_FS, SCENE_FS } from "../src/render/glsl/scene";
+import { weatherOnScene } from "../src/render/weather";
 import { DEFAULT_RULES } from "../src/sim/state";
 import { CLEAR_VISIBILITY } from "../src/sim/weather";
 
@@ -231,5 +234,59 @@ describe("rules", () => {
     }
     expect(w.rules.visibility).toBeLessThan(11);
     expect(Math.hypot(w.rules.windX, w.rules.windY)).toBeCloseTo(PRESET_WIND.mist, 1);
+  });
+});
+
+describe("clear weather costs the scene nothing", () => {
+  /** Does the weather show on the scene (what the renderer asks each frame to pick its scene program)? */
+  const onScene = (w: WeatherState): boolean =>
+    weatherOnScene({
+      ...clearWeatherView(),
+      extinction: w.extinction,
+      wet: w.ground.wet,
+      puddles: w.ground.puddles,
+      snowCover: w.ground.snowCover,
+      dust: w.dust,
+      blowingSnow: w.blowingSnow,
+    });
+  const after = (first: WeatherKind, seconds: number): WeatherState => {
+    const w = new WeatherState();
+    for (let t = 0; t < 240; t += 0.5) w.update(pick(first), 0.5);
+    for (let t = 0; t < seconds; t += 0.5) w.update(pick("clear"), 0.5);
+    return w;
+  };
+
+  test("clear weather leaves nothing on the scene; every other weather shows", () => {
+    const clear = new WeatherState();
+    clear.update(pick("clear"), 1 / 60);
+    expect(onScene(clear)).toBe(false);
+    expect(weatherOnScene(undefined)).toBe(false);
+    for (const k of WEATHER_KINDS) {
+      if (k === "clear") continue;
+      const w = new WeatherState();
+      w.update(pick(k), 1 / 60);
+      expect(onScene(w)).toBe(true);
+    }
+  });
+
+  test("the rain's wet ground and the snow still lying keep it on the scene until they are gone, then it is clear again", () => {
+    const rained = after("rain", 120);
+    expect(rained.extinction).toBe(0);
+    expect(rained.ground.wet).toBeGreaterThan(0);
+    expect(onScene(rained)).toBe(true);
+    expect(onScene(after("rain", 900))).toBe(false);
+    expect(onScene(after("snow", 120))).toBe(true);
+    expect(onScene(after("snow", 1500))).toBe(false);
+  });
+
+  test("the weather-free scene has none of the weather's code; the renderer draws it whenever the weather does not show", async () => {
+    for (const call of ["applySnow(", "applyBlowing(", "applyWeatherSurface("]) {
+      expect(SCENE_FS).toContain(call);
+      expect(SCENE_CLEAR_FS).not.toContain(call);
+    }
+    expect(SCENE_CLEAR_FS).toContain("#define NO_WEATHER");
+    expect(SCENE_FS).not.toContain("#define NO_WEATHER");
+    const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
+    expect(renderer).toContain("weatherOnScene(view.weather) ? this.scene : this.sceneClear");
   });
 });

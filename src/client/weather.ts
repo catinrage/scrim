@@ -182,7 +182,7 @@ export function blowingSnowOf(m: Readonly<WeatherMix>, g: Readonly<GroundState>)
 }
 
 /** Extinction (1/m) of each part at full strength: the renderer's mist knows the mist's own share (glsl/weather-mist.ts). */
-export const EXTINCTION = { mist: 0.39, rain: 0.12, snow: 0.1, blowingSnow: 0.12, dust: 0.06 } as const;
+export const EXTINCTION = { mist: 0.39, rain: 0.12, snow: 0.1, blowingSnow: 0.12, dust: 0.1 } as const;
 
 /** How much the air hides (extinction, 1/m): mist most, then blowing snow, rain, snow and dust. */
 export function extinctionOf(m: Readonly<WeatherMix>, g: Readonly<GroundState>): number {

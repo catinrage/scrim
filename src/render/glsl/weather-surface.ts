@@ -63,7 +63,7 @@ vec2 rainRipples(vec2 p) {
       g += d / max(r, 1e-3) * wave;
     }
   }
-  return g * 0.3;
+  return g * 0.5;
 }
 
 /** How a material takes rain: x darkening, y how much of a water film it keeps, z how readily water stands on it. */
@@ -146,11 +146,13 @@ void applyBlowing(inout Mat m, vec3 pos, bool top, Tile ti, bool solid) {
   vec2 q = pos.xy - uWeather5.zw;
   float along = dot(q, d);
   float across = dot(q, vec2(-d.y, d.x));
-  float n = gnoise(vec2(along * 0.3, across * 2.4)) * 0.6 + gnoise(vec2(along * 0.85, across * 5.5) + 3.1) * 0.4;
-  float streak = smoothstep(0.08, 0.62, n) * (1.0 - roofAt(pos, vec3(0.0, 0.0, 1.0)));
-  m.albedo = mix(m.albedo, vec3(0.93, 0.78, 0.56), streak * dust * 0.5);
-  m.albedo = mix(m.albedo, vec3(0.95, 0.96, 0.99), streak * snow * 0.6);
-  m.n = normalize(mix(m.n, vec3(0.0, 0.0, 1.0), streak * max(dust, snow) * 0.5));
+  // Snaking wisps, long along the wind and thin across it, carried in broader sheets by the gusts.
+  float wisp = gnoise(vec2(along * 0.28, across * 2.2)) * 0.65 + gnoise(vec2(along * 0.7 + 17.0, across * 4.8)) * 0.45;
+  float sheet = smoothstep(-0.25, 0.55, gnoise(q * 0.085 + vec2(3.7, 1.9)));
+  float streak = smoothstep(0.02, 0.5, wisp) * (0.35 + 0.65 * sheet) * (1.0 - roofAt(pos, vec3(0.0, 0.0, 1.0)));
+  m.albedo = mix(m.albedo, vec3(1.0, 0.85, 0.6), streak * dust * 0.8);
+  m.albedo = mix(m.albedo, vec3(0.96, 0.97, 1.0), streak * snow * 0.75);
+  m.n = normalize(mix(m.n, vec3(0.0, 0.0, 1.0), streak * max(dust, snow) * 0.6));
 }
 
 /** Wet the surface (the ground's memory, uWeather2.xy): darker, richer, a sheen; puddles in the low spots. */
@@ -197,7 +199,9 @@ void applyWeatherSurface(inout Mat m, vec3 pos, vec3 n, bool top, Tile ti, bool 
   vec3 R = reflect(-V, m.n);
   float horizon = 1.0 - clamp(R.z, 0.0, 1.0);
   vec3 sky = mix(vec3(dot(uSky.rgb, vec3(0.3, 0.59, 0.11))), uSky.rgb, 0.5);
-  m.albedo *= 1.0 - 0.35 * pd;
-  m.emissive += sky * (0.55 + 4.0 * horizon) * pd * 0.5;
+  // The water's edge: a thin dark line where it meets the wet ground.
+  float edge = smoothstep(0.0, 0.25, pd) * (1.0 - smoothstep(0.35, 0.8, pd));
+  m.albedo *= (1.0 - 0.35 * pd) * (1.0 - 0.3 * edge);
+  m.emissive += sky * (0.32 + 9.0 * horizon) * pd * 0.5;
 }
 `;

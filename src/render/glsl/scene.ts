@@ -29,14 +29,24 @@ void main() {
 }
 `;
 
-export const SCENE_FS = /* glsl */ `${HEADER}
+/**
+ * The scene's fragment shader, with the weather's code (snow, blowing sand,
+ * wet ground, mist: the weather round) or without it (`weather` false:
+ * NO_WEATHER strips the mist and the wet streaks from LIGHTING too). The
+ * renderer draws the weather-free one whenever the weather leaves nothing to
+ * draw, so clear weather costs the scene nothing (render/renderer.ts).
+ */
+export function sceneFs(weather: boolean): string {
+  const call = (c: string) => (weather ? c : "");
+  return /* glsl */ `${HEADER}
+${weather ? "" : "#define NO_WEATHER"}
 ${NOISE}
 ${SDF}
 ${WORLD}
 ${LIGHTING}
 ${MATERIALS}
 ${FACE_DECALS}
-${WEATHER_SURFACE}
+${weather ? WEATHER_SURFACE : ""}
 
 in vec2 vNdc;
 out vec4 outColor;
@@ -112,18 +122,18 @@ void main() {
   float ao;
   if (h.face == 1 || h.ti.height > 0.0) {
     m = solidMat(h.face == 0, h.pos, h.n, h.tile, h.ti);
-    applySnow(m, h.pos, h.n, h.face == 0);
+    ${call("applySnow(m, h.pos, h.n, h.face == 0);")}
     if (h.face == 0) applyDecals(m, h.pos.xy);
     else applyFaceDecals(m, h.pos, h.n, h.tile);
-    applyBlowing(m, h.pos, h.face == 0, h.ti, true);
-    applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);
+    ${call("applyBlowing(m, h.pos, h.face == 0, h.ti, true);")}
+    ${call("applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);")}
     ao = m.ao;
   } else {
     m = floorMat(h.pos.xy, h.tile, h.ti);
-    applySnow(m, h.pos, h.n, true);
+    ${call("applySnow(m, h.pos, h.n, true);")}
     applyDecals(m, h.pos.xy);
-    applyBlowing(m, h.pos, true, h.ti, false);
-    applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);
+    ${call("applyBlowing(m, h.pos, true, h.ti, false);")}
+    ${call("applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);")}
     ao = m.ao * wallAO(h.pos);
   }
 
@@ -132,3 +142,9 @@ void main() {
   outColor = vec4(col, 1.0);
 }
 `;
+}
+
+/** The scene with the weather's code (drawn while the weather leaves anything to draw). */
+export const SCENE_FS = sceneFs(true);
+/** The scene without it: clear, calm and dry. */
+export const SCENE_CLEAR_FS = sceneFs(false);

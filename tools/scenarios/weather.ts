@@ -17,6 +17,14 @@
  * - `weather-thunder`: a storm at golden hour and at night; a strike by
  *   hand, and frames at its flash, its flicker and after (the hard shadows
  *   it throws, the rain and the mist lit, the screen's edge glowing).
+ * - `weather-perf-ab`: what the weather costs the scene pass in clear
+ *   weather, in one GPU session, alternating rounds (WEATHER_PERF_ROUNDS,
+ *   default 5), medians: the scene as drawn (the weather-free program,
+ *   glsl/scene.ts SCENE_CLEAR_FS), the scene with the weather's code
+ *   (SCENE_FS, what rain or mist draws) and the scene with every weather
+ *   call stripped (as before the weather round), via
+ *   __echo.ext.perf.sceneVariant. The other passes add nothing when there is
+ *   no weather (render/weather.ts draws nothing).
  * - `weather-sight`: the GPU's eye row against the CPU's (client/sight.ts)
  *   in clear air and in mist, where both stop at the sim's visibility; fails
  *   if more than 1 % of texels differ, or if the mist's limit is not reached.
@@ -204,6 +212,50 @@ export const WEATHER_SCENARIOS: Scenarios = {
       await frameAt(page, snap, `${time}-storm-far-flash`, YARD);
       await hold(page, 1);
     }
+  },
+
+  async "weather-perf-ab"(page) {
+    const [me] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
+    await put(page, me!, 27.5, 15.5, 0.2);
+    await hold(page, 0.3);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
+    await warmUp(page);
+    await weatherNow(page, "clear");
+    // Every weather call out of the scene shader: the scene as it was before the weather round.
+    const strip = [
+      ["applySnow(m, h.pos, h.n, h.face == 0);", ""],
+      ["applySnow(m, h.pos, h.n, true);", ""],
+      ["applyBlowing(m, h.pos, h.face == 0, h.ti, true);", ""],
+      ["applyBlowing(m, h.pos, true, h.ti, false);", ""],
+      ["applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);", ""],
+      ["applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);", ""],
+      ["return applyMist(col, pos);", "return col;"],
+      ["return applyMist(col, vec3(p, z));", "return col;"],
+      ["spec += col * specLobe(n, H, L, V, gloss);", "spec += col * pow(max(dot(n, H), 0.0), gloss);"],
+      ["vec3 spec = uSunCol.rgb * sun * specLobe(n, H, L, V, gloss);", "vec3 spec = uSunCol.rgb * sun * pow(max(dot(n, H), 0.0), gloss);"],
+    ];
+    const variants = [
+      ["as drawn in clear weather", "null"],
+      ["with the weather's code", "[]"],
+      ["with the weather calls stripped", js(strip)],
+    ] as const;
+    for (const [, v] of variants) await run(page, `__echo.ext.perf.sceneVariant(${v})`);
+    await run(page, "__echo.ext.perf.sceneVariant(null)");
+    await run(page, "__echo.ext.perf.settle(6000)");
+    const rounds = Number(process.env.WEATHER_PERF_ROUNDS ?? 5);
+    const out: Record<string, number[]> = Object.fromEntries(variants.map(([name]) => [name, []]));
+    for (let r = 0; r < rounds; r++) {
+      for (const [name, v] of variants) {
+        await run(page, `__echo.ext.perf.sceneVariant(${v})`);
+        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(160).then(JSON.stringify)`)) as string) as { gpu: { medians: Record<string, number> } | null };
+        if (!b.gpu) return fail("no GPU timer queries");
+        out[name]!.push(b.gpu.medians.scene ?? 0);
+      }
+    }
+    await run(page, "__echo.ext.perf.sceneVariant(null)");
+    const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
+    for (const [name, v] of Object.entries(out)) console.log(`[weather] scene pass ${name}: median ${median(v).toFixed(3)} ms (${v.map((x) => x.toFixed(3)).join(" / ")})`);
   },
 
   async "weather-sight"(page, snap) {

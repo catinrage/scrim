@@ -13,14 +13,14 @@ import { Program, RenderTarget, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
-import { FULLSCREEN_VS, SCENE_FS } from "./glsl/scene";
+import { FULLSCREEN_VS, SCENE_CLEAR_FS, SCENE_FS } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
 import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
 import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
 import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
-import { WeatherPass } from "./weather";
+import { WeatherPass, weatherOnScene } from "./weather";
 import { GpuTimer } from "./gpu-timer";
 import { visibleEntities } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -69,6 +69,8 @@ export class Renderer implements ProgramRegistry {
   private readonly litStream: ParticleStream;
 
   private scene!: Program;
+  /** The scene without the weather's code, drawn whenever the weather does not show on it (render/weather.ts weatherOnScene). */
+  private sceneClear!: Program;
   private bloomDown!: Program;
   private bloomUp!: Program;
   private composite!: Program;
@@ -148,6 +150,7 @@ export class Renderer implements ProgramRegistry {
 
     const q = this.programQueue;
     q.push({ label: "scene", vs: FULLSCREEN_VS, fs: SCENE_FS, assign: (p) => (this.scene = p) });
+    q.push({ label: "scene-clear", vs: FULLSCREEN_VS, fs: SCENE_CLEAR_FS, assign: (p) => (this.sceneClear = p) });
     q.push({ label: "bloomDown", vs: FULLSCREEN_VS, fs: BLOOM_DOWN_FS, assign: (p) => (this.bloomDown = p) });
     q.push({ label: "bloomUp", vs: FULLSCREEN_VS, fs: BLOOM_UP_FS, assign: (p) => (this.bloomUp = p) });
     q.push({ label: "composite", vs: FULLSCREEN_VS, fs: COMPOSITE_FS, assign: (p) => (this.composite = p) });
@@ -290,7 +293,7 @@ export class Renderer implements ProgramRegistry {
     gl.clearDepth(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(this.emptyVao);
-    (this.sceneOverride ?? this.scene).use();
+    (this.sceneOverride ?? (weatherOnScene(view.weather) ? this.scene : this.sceneClear)).use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 4–6. Entities, lit particles, additive entities and glow particles (depth-tested).

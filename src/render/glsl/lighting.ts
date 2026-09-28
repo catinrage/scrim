@@ -153,6 +153,9 @@ float gStreakY = 0.0;
 
 /** The specular lobe for a light from L seen from V on normal n (H their half vector): a streak on wet ground, else Blinn-Phong. */
 float specLobe(vec3 n, vec3 H, vec3 L, vec3 V, float gloss) {
+#ifdef NO_WEATHER
+  return pow(max(dot(n, H), 0.0), gloss);
+#else
   if (gStreakX <= 0.0) return pow(max(dot(n, H), 0.0), gloss);
   vec3 t = V - L;
   t -= n * dot(t, n);
@@ -163,6 +166,7 @@ float specLobe(vec3 n, vec3 H, vec3 L, vec3 V, float gloss) {
   float hx = dot(H, t) / (hz * gStreakX);
   float hy = dot(H, b) / (hz * gStreakY);
   return exp(-(hx * hx + hy * hy));
+#endif
 }
 
 /** Diffuse + specular from every point / cone light. */
