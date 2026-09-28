@@ -60,9 +60,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/soldiers.ts` | Movement (run speed by weapon, accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
 | `src/sim/weapons-data.ts` | Weapon table from PLAN §4 (names, grips, rates, spread, recoil, jitter, falloff, run and draw speeds) |
 | `src/sim/weapons.ts`, `switching.ts`, `reload.ts`, `loadout.ts` | `stepWeapons` once per tick per living soldier (timers, switching, E / G, reload, trigger, recovery); keys 1–4, wheel, Q, the grenade cycle; magazine and shell reloads with keyframes; `heldItem`, `resetLoadout` |
-| `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at `AIM_HEIGHT`, then circles); falloff, armour, death |
-| `src/sim/drops.ts`, `respawn.ts`, `dummies.ts` | Loose weapons (tumble, settle, E pickup with a clear line, G drop, racks that refill); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies |
-| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`, `throwArc`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
+| `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts`, `death.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at `AIM_HEIGHT`, then circles); falloff, armour; death (`killSoldier`: the score, the respawn clock, the gun flung along the blow, `dropOnDeath`) |
+| `src/sim/drops.ts`, `pickup.ts`, `respawn.ts`, `dummies.ts` | Loose weapons (`spawnDrop`, tumble, settle, racks that refill); E pickup with a clear line, G drop, swaps (`pickup.ts`); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies |
+| `src/sim/grenade-hand.ts`, `grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`grenade-hand.ts`: `stepGrenadeHand`, `throwGrenade`), grenades in the world (`grenades.ts`: `FUSE`, `throwArc`, `stepGrenades`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
 | `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
 | `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (drops, grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
@@ -74,6 +74,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
 | `src/sim/collision.ts`, `pathfinding.ts` | Copied from Sonic Sense (`moveCircle`, A*) |
 | `src/sim/random.ts`, `hash.ts` | RNG stored in the state; FNV hash of plain data |
+| `src/sim/registry.ts` | The foundation's registries ([design/foundation.md](design/foundation.md) §3.2): `Registry` (ordered, append-only definitions by id; plain data only, deep-frozen), `deepFreeze`, `contentHash(registries)` |
 | `src/maps/` | Map definitions + registry: Dust Yard (`dust-yard.ts`, the default; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the roster (`addBots`, `DEFAULT_BOTS`: the player and Viper) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE`, `?map` (see Debug API) |
@@ -117,7 +118,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots (real GPU under WSL, `SHOT_GPU=0` for SwiftShader; `SHOT_VIDEO=1` saves `<outDir>/<scenario>.webm`), production build |
 | `tools/perf-diff.ts`, `tools/png.ts` | Before / after pixel diff of two shot directories (mean, PSNR, share over a threshold) |
 | `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, fight, custom), one `<track>.ts` per track (+ `*-kit.ts` helpers), the lead's `signature.ts` (PLAN §8 moments: stills and a real-time clip each) and `m6.ts` (sound pings, prop shadows); `index.ts` merges; `common.ts` helpers (`run`, `fail`, `holdUntil`, `reopen`, `warmUp`) |
-| `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports); each track's `sim-*`, `world-*`, `soldier-*`, `effects-*`, `audio-*`, `ui-*`, `perf-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options; night flashlights, tracer-timed impact sounds, sound pings, prop casters in light rows, bots on long sightlines) and `heights-*` (the client half of the line rule: soldiers eye to eye, things at their height, the eye row's dead zone, light rows over low blocks) |
+| `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity — the sim imports only `src/sim/**` and the pure core —, no `console.log`, module size, no cross-project imports); the golden master (`tests/golden/`: fifteen scripts whose event logs and view digests, in `tests/golden/recorded/`, every change must reproduce byte for byte; foundation §5.1); each track's `sim-*`, `world-*`, `soldier-*`, `effects-*`, `audio-*`, `ui-*`, `perf-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options; night flashlights, tracer-timed impact sounds, sound pings, prop casters in light rows, bots on long sightlines) and `heights-*` (the client half of the line rule: soldiers eye to eye, things at their height, the eye row's dead zone, light rows over low blocks) |
 
 ## Contracts
 
@@ -140,8 +141,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   panel). Their events reach handlers at once; the log drops them at the next `step()`.
 - **Determinism:** fixed `TICK_DT = 1/64`; randomness only from `state.rng` (`nextRandom`) or stateless
   `shotJitter(soldier, shotIndex)`. `stateHash()` hashes the whole state; `tests/sim.test.ts` guards it (also that
-  `reset()` reproduces a fresh sim exactly), and `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
-  and `Math.random` out of `src/sim/`.
+  `reset()` reproduces a fresh sim exactly), `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
+  and `Math.random` out of `src/sim/`, and the golden master (`tests/golden/`) holds today's behaviour tick by tick.
+  Ids are behaviour too: shot jitter, the bots' sway and a blast push's direction use them.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
   the smoke particles must all use it. A cloud drifts downwind in the state (fix round; since the weather round
   `smokeDrift(rules, time)` in `sim/blast.ts`: `SMOKE_WIND_SHARE` 5 % of the one wind, gusts included, ≤

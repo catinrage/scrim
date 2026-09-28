@@ -9,6 +9,9 @@ eight architecture rules and is more specific than they are; where the two diffe
 Written against `main` at `3cc6aa0` (the weather, the skins, the fallen and the map placements rounds). The skins'
 client half and the Dust Valley builder were in the working tree; crouch had not started. §3.13 says how each fits.
 
+**Status:** P0 (groundwork) has landed — the import rule, `sim/registry.ts`, the golden master in `tests/golden/`
+and the three splits; §5.2 says what, and what the next packages need to know. P1, P3a, P6a, P7a and P7b can start.
+
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
 · [5 Migration](#5-migration-plan) · [6 Testing](#6-testing-strategy) · [7 Performance](#7-performance) ·
@@ -1509,6 +1512,33 @@ Sizes: **S** ≤ 1 agent-day, **M** 1–3, **L** 3–5. Each step below is one c
 4. Pure splits, so packages can work in parallel without sharing a file: `grenades.ts` → `grenade-hand.ts` (pin,
    hold, throw: the items side) + `grenades.ts` (the world side); `drops.ts` → `pickup.ts` (E, G, swaps) + `drops.ts`
    (loose physics, racks); `damage.ts` → `damage.ts` + `death.ts` (death, scoring, the flung gun). Moves only.
+
+*Landed* (`aefcf75`, `021b496`, `2435704`, `40fba54`, `bf3ed9e`, `c19aa0e`), as planned. What the packages after it
+need to know:
+
+- **Registry.** `contentHash(registries)` takes the ordered list (`content/index.ts` will pass its
+  `CONTENT_REGISTRIES`), hashes keys sorted and leaves `test-` ids out. `Registry.add` also refuses a definition that
+  is not plain JSON-shaped data (a function, `undefined`, NaN, a class instance), and a bad batch adds nothing.
+- **The golden master** is `tests/golden/`: fifteen scripts (`scripts-*.ts`: the four guns, the knife, dummies,
+  switching, respawns, counted ammo, friendly fire, the grenade yard, HE pushes, smoke, a flashbang on two bots, the
+  90 s fight) on frozen maps (`maps.ts`: a golden range, and Dust Yard as of `4b421fa`, so the world track's map edits
+  never move it), driven only by commands and sandbox actions. `recorder.ts` writes `recorded/<name>.log`;
+  `golden.test.ts` compares them byte for byte (about 0.75 s for all fifteen, the full 90 s fight included, so there
+  is no separate long run). The canonical view reads the state only through `view.ts` (`handOf`, `blindnessOf`,
+  `killsOf`, `deathsOf`, `worldObjects`): a package that moves what they read updates them in the same commit.
+  Re-record only for a deliberate change, in its own commit: `bun tests/golden/record.ts [name …]`.
+- **The splits.** `death.ts` also took `dropOnDeath` from drops.ts (the flung gun is a death rule); `drops.ts`
+  exports `spawnDrop`, and keeps `PICKUP_RADIUS` (the ui's hint imports it); `grenades.ts` keeps `FUSE` and `throwArc`
+  and re-exports `PIN_TIME` / `THROW_TIME` / `REDRAW_TIME` for the rig (the soldier track's `client/rig/actions.ts`),
+  until P3a moves them into the throw item.
+- **Determinism, learnt on the way.** Ids are behaviour, not labels: `shotJitter`, the bots' aim sway and blind
+  spray and weave, and a blast push's direction and spin all use the soldier's or object's id, and bots give way by
+  id order. So P1's entities (racks and item spawns as entities, pickups) must not shift the ids today's soldiers and
+  objects get, or the golden master fails — rightly: the shots would differ. The logs are exact for one engine and
+  libm (Bun's JavaScriptCore on x86-64 Linux, where they were recorded): numbers are written to 12 significant digits
+  and the view is digested as that text, so a last-bit difference in `sin`, `atan2` or `exp` elsewhere shows only
+  where chaos grows it (the fight, bounces); re-record there if it ever does. Crouch, in flight, must keep standing
+  behaviour exactly; the golden master checks it.
 
 **P1 — The world (F1)** (sim-core agent, M)
 1. `world/entity.ts`, `world/world.ts`: `state.entities` (appended, empty), `EntityKindDef`, `ENTITY_KINDS`, `PHASE`,

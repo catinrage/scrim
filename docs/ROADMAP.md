@@ -90,7 +90,8 @@ run in parallel.
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
-- [~] P0 Groundwork: registry helpers, a golden-master event log of today's behaviour, pure file splits
+- [x] P0 Groundwork: registry helpers (`sim/registry.ts`), a golden-master event log of today's behaviour
+  (`tests/golden/`: fifteen scripts, byte-for-byte logs), pure file splits (`death.ts`, `pickup.ts`, `grenade-hand.ts`)
 - [ ] F1 Sim entity store + kind registry + spatial hash
 - [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
 - [ ] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
