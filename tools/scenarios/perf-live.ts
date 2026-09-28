@@ -44,7 +44,9 @@ const SAMPLE_LIVE = (ms: number): string => `(async () => {
   }
   const render = g.renderer.render;
   g.renderer.render = function (view) { for (const e of view.entities) { const k = e.shader + (e.additive ? "+" : "") + (e.depth ? "#" : ""); if (!seen.has(k)) { seen.add(k); fresh.push([frameNo, k]); } } return render.call(this, view); };
+  const scales = []; let scale = g.renderer.renderScale;
   g.advance = function (s, r) { const t0 = performance.now(); advance.call(this, s, r); const ms = performance.now() - t0; js.push(ms); frameNo++;
+    if (g.renderer.renderScale !== scale) { scale = g.renderer.renderScale; scales.push([Math.round(performance.now() - until + ${ms}), scale]); }
     if (ms > 50) hitches.push({ frame: frameNo, ms: Math.round(ms), fresh: fresh.filter(([f]) => f >= frameNo - 3).map(([, id]) => id) }); };
   perf.gpu(true); perf.reset();
   const until = performance.now() + ${ms};
@@ -56,14 +58,14 @@ const SAMPLE_LIVE = (ms: number): string => `(async () => {
   const mean = (xs) => Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 100) / 100;
   return JSON.stringify({ frames: gaps.length, fps: Math.round(1000 / mean(gaps) * 10) / 10, frame: { mean: mean(gaps), p50: q(gaps, 0.5), p95: q(gaps, 0.95), max: q(gaps, 1) },
     js: { mean: mean(js), p50: q(js, 0.5), p95: q(js, 0.95), max: q(js, 1) }, gpu: { total: gpu.total, median: gpu.median, passes: gpu.passes },
-    hitches, slow, scale: g.renderer.renderScale, size: [g.renderer.width, g.renderer.height], counts: { lights: g.stats.lights, entities: g.stats.entities, particles: g.stats.particles } });
+    hitches, slow, scales, scale: g.renderer.renderScale, size: [g.renderer.width, g.renderer.height], counts: { lights: g.stats.lights, entities: g.stats.entities, particles: g.stats.particles } });
 })()`;
 
 /** Open the live 3 v 3 at 1080p, render scale pinned to 1 and adaptive resolution frozen; the roster's [name, id]. */
 async function setupLive(page: Page): Promise<[string, number][]> {
   await openLive(page, PERF_QUERY);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { fogOfWar: true, godMode: true }); g.applySettings(); g.perf.cooldown = 1e9; g.renderer.renderScale = 1; })()`);
+  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { fogOfWar: true, godMode: true }); g.applySettings(); ${process.env.PERF_ADAPT ? "" : "g.perf.cooldown = 1e9;"} g.renderer.renderScale = 1; })()`);
   return JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
 }
 
