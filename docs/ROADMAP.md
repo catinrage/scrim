@@ -80,15 +80,17 @@ Status: `[x]` done · `[~]` in progress · `[ ]` queued. Phases run mostly in or
 run in parallel.
 
 ### Phase 0 — in flight
-- [~] Weather: wind, mist (shorter sight for all), rain (wet ground, puddles, masked footsteps), thunder, snow
-  (build-up, footprints), blizzard — sandbox panel presets
+- [x] Weather: wind, mist (shorter sight for all), rain (wet ground, puddles, masked footsteps), thunder, snow
+  (build-up, footprints), blizzard — sandbox panel presets (mist over entities: in progress)
 - [~] Team skins: 4 factions per team, pick yours in Settings, random for bots; fix bodies falling into walls and the
   corpse visibility point
 - [ ] Crouch (after skins)
-- [ ] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too
+- [ ] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too — done inside F2,
+  where "blinded" and "deafened" become status effects (doing it first would mean doing it twice)
 
 ### Phase 1 — Foundation (blocks phases 3–8)
-- [ ] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan, file layout
+- [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
+- [~] P0 Groundwork: registry helpers, a golden-master event log of today's behaviour, pure file splits
 - [ ] F1 Sim entity store + kind registry + spatial hash
 - [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
 - [ ] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the

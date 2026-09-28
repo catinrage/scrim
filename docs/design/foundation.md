@@ -1,0 +1,1771 @@
+# Echo Strike — foundation design (F0)
+
+The design for [ROADMAP.md](../ROADMAP.md) Phase 1, "Foundation" (F1–F8): the definitions, registries and frameworks
+that every feature of phases 3–8 and the "later" list builds on, the path from today's sandbox to them in small
+behaviour-preserving steps, and how the result stays fast, deterministic and good-looking. It follows the roadmap's
+eight architecture rules and is more specific than they are; where the two differ, this file wins.
+[ARCHITECTURE.md](../ARCHITECTURE.md) takes each contract as its package lands.
+
+Written against `main` at `3cc6aa0` (the weather, the skins, the fallen and the map placements rounds). The skins'
+client half and the Dust Valley builder were in the working tree; crouch had not started. §3.13 says how each fits.
+
+Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
+· [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
+· [5 Migration](#5-migration-plan) · [6 Testing](#6-testing-strategy) · [7 Performance](#7-performance) ·
+[8 Risks](#8-risks)
+
+---
+
+## 0. The design on one page
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 1 | **Soldiers stay the actors; every other world object is an entity.** `state.soldiers` keeps the commanded, rigged, inventory-carrying bodies (bots, and later zombies and hostages through an `ActorDef`). Everything else — grenades and every projectile, weapons on the floor, racks, dummies, smoke / fire / gas, mines, portals, emplacements, drones, vehicles, wrecks, flags, bombs — is a flat plain record in **one array, `state.entities`**, with a common header (`id, kind, x, y, z, vx, vy, vz, angle, owner, team, dead`) and its kind's own fields. | Soldiers are most of today's code paths and tests; making them generic entities buys nothing. The world objects are what the roadmap multiplies. |
+| 2 | **Content is data, behaviour is code.** Content registries (items, ammo, projectiles, areas, statuses, damage types, vehicles, emplacements, teams, actors) hold JSON-shaped definitions without functions; code registries (item behaviours, entity kinds, projectile motions, payloads, drive models, brains, game modes, placement spawners) hold behaviour, looked up by the `kind` string a definition names. | "Adding a gun = one definition + its look" (rule 1), no `if (id === "…")`; later, content packs can be plain JSON (asset loading). This is the answer to "a class per vehicle": a `VehicleDef` plus the `vehicle` entity kind plus a drive model — not class instances in the state, which must stay plain data for snapshots and the network. |
+| 3 | **One tick, fixed phases.** Soldiers in roster order, then entity phases (control, loose, spawners, static, deployed, status, projectile, area, mode), each in id order; the phases reproduce today's `stepDrops → stepDummies → stepGrenades` order exactly. | Determinism, and "the current behaviour exactly" during the migration. |
+| 4 | **Derived indexes live outside the state**: the spatial hash (4 m cells, synced at phase starts, padded queries, results sorted by id), id maps, the per-face lookup, the tile-change overlay's caches. | Snapshots and hashes cover only plain data; a restore rebuilds the rest. |
+| 5 | **One damage path.** `applyDamage(ctx, targetId, DamageInfo)` with a damage type and penetration, hooks, resistance profiles (soldier armour, facing armour, thresholds, breakable tiles) and **status effects as data in the state** (`Soldier.status`, `Entity.status`), ticked in their own phase. | Rule 3; one place for god mode, friendly fire, armour, vehicles, shields and scripts. |
+| 6 | **Items v2.** An `ItemDef` has a category, weight, ammo, and one `ActionDef` per button (Fire, Alt); the action's `kind` picks a behaviour (hitscan, projectile, beam, stream, melee, throw, deploy, consume, toggle, zoom, detonate). The inventory is an ordered list of `ItemInstance`s keyed to categories (keys 1–7; 1–4 keep today's numbers). The trigger state machine (auto, semi, bolt, pump, the kept press) is shared by every firing behaviour. Mounted guns fire through the same behaviours via a `Wielder`. | Rule 4; today's five weapons and three grenades become eight definitions with the same numbers. |
+| 7 | **Projectiles and areas are entity kinds configured by definitions**: `ProjectileDef` (motion, fuse, arming, what sets it off, payload) and `AreaDef` (lifetime, drift on the one wind, sight blocking and carving, statuses it applies, what smothers it). Payload handlers (blast, flash, area, portal, spawn) are shared by grenades, rockets, shells, mines, satchels, barrels and vehicles. | Rule 5; HE, flash and smoke become three projectile definitions with today's constants. |
+| 8 | **Seats and mounts.** Vehicles, emplacements and the drone are entities with seats; a seated soldier's command drives its seat's control (drive, aim, fly); a remote seat leaves the body where it stands (the drone pilot). | Phases 7–8 without special cases in the soldier loop. |
+| 9 | **Teams are indices into `state.teams` with a relation matrix** (a team hostile to itself is free-for-all). A `GameModeDef` owns loadouts, spawning, respawn, scoring, rounds and win conditions; Sandbox is the first mode and carries today's rules. | Rule 6; zombies, DM, TDM, CTF, defusal, hostages. |
+| 10 | **Presentation keyed by the same ids**: `ItemLook` (model, hold, anchors, reload and cycle styles, fire-effect style, sound look, icon), entity-kind renderers, team, status and mode looks. One data-driven **model shader** draws guns, items, projectiles, emplacements and vehicles from a parts atlas (a texture), the way the skins round made a skin a parameter set rather than a shader. | Rule 7; 35 guns without 35 GLSL functions, and every item as well modelled as the soldiers. |
+| 11 | **Hooks** — ordered, deterministic lists in the sim: pre/post step, damage, heal, spawn, death, use, interact, every event. Bots' hearing becomes the first event hook; modes and later scripts register the rest. | Rule 8; the scripting surface. |
+| 12 | **Migration in ~40 small commits in 9 work packages**, each green, each proven to change nothing by a golden-master event log recorded before the first change. New guns can start once items v2, the looks registry and the model atlas land; projectiles, areas, modes and hooks proceed in parallel. | "Current behaviour exactly"; parallel agents. |
+
+**How to read.** §1 is the inventory of what is closed today. §3 has the interfaces, one subsection per F-task plus
+seats (§3.8), determinism (§3.12), the work in flight (§3.13) and recipes (§3.14). §4 maps every roadmap item to what
+it needs. §5 is the order of work. Names in `UPPER_SNAKE` are registries; `code` in tables is a type, field or file.
+
+---
+
+## 1. Where the code is closed today
+
+The M0 contracts were sized for the sandbox. Every place below is one the roadmap will hit; line numbers are at
+`3cc6aa0`. What is already open is listed at the end, and stays.
+
+### 1.1 Identifiers and state (sim)
+
+| Where | What is closed | Hit by |
+| --- | --- | --- |
+| `sim/types.ts:13-14` | `Team = 0 \| 1`, `TEAMS` | N teams, free-for-all, zombies, hostages |
+| `sim/types.ts:17-19` | `Slot = 0..3`, `SLOT`, `SLOT_COUNT` | inventory by categories |
+| `sim/types.ts:21-27` | `GunId`, `GrenadeKind`, `WeaponId`, `GRENADE_KINDS`, `DamageSource` unions | every new item; damage from mines, fire, vehicles, statuses |
+| `sim/types.ts:32-34` | `EYE_HEIGHT`, `AIM_HEIGHT`: one height for every body | crouch, drones, vehicle gunners |
+| `sim/command.ts:57, 81, 86` | `slot` sanitised to 0..3; `aimDist` ≤ 64 m | seven category keys, direct selection, mortar targeting |
+| `sim/state.ts:160-167` | inventory = a 3-tuple of `slots` + `grenades: Record<GrenadeKind, number>` + `grenadeKind` + `activeSlot` / `lastSlot` | categories, stacks, weight, equipment |
+| `sim/state.ts:193-194` | flash blindness as two soldier fields | burning, bleeding, gassed, deafened, dazed |
+| `sim/state.ts:412-418` | one array per object type: `grenades`, `smokes`, `drops`, `dummies`, `racks` | every new world object |
+| `sim/state.ts:444, 454-479`; `loadout.ts:38-56` | the default loadout written into `createSoldier` and `resetLoadout`; `SoldierInit.primary: GunId` | game modes, the give-weapon picker |
+| `sim/events.ts:12` + `hitscan.ts:77` | `BodyKind = "soldier" \| "dummy"` | vehicles, drones, emplacements, breakables as targets |
+| `sim/events.ts` | `weapon: WeaponId`, `kind: GrenadeKind`; `grenadeId` in `explode`, `flash`, `smoke`, `push` | rockets, mines, satchels, vehicles going off |
+| `sim/skins.ts:17` | `SKINS_PER_TEAM = 4` for every team | the team registry |
+| `sim/map-types.ts:147, 185, 233` | a rack's / prop's `weapon?: GunId` | any item on a rack or a spawn |
+| `sim/map-placements.ts:78` | `placementTeam` accepts only 0 and 1 | N teams |
+
+### 1.2 Behaviour (sim)
+
+| Where | What is closed | Hit by |
+| --- | --- | --- |
+| `sim/weapons-data.ts:8-12, 70, 94` | `FireMode`, `HoldStyle`, `ReloadKind` unions; one `WeaponDef` shape for guns, the knife and grenades (grenades carry dummy gun fields); `WEAPONS` keyed by the closed union | every behaviour the roadmap adds |
+| `sim/weapons.ts:60-61, 85` | `def.mode === "melee"` / `"throw"` branches; `needsPress = semi \|\| bolt` | beam, stream, deploy, consume, toggles, charge and burst triggers |
+| `sim/spread.ts:115` | `def.mode === "bolt"` | new triggers |
+| `sim/firing.ts:37`, `blast.ts:142`, `damage.ts:106`, `bot-senses.ts:96, 155, 167`, `sim.ts:82` | teammates = `a.team === b.team` | relations (allies, free-for-all, neutral hostages) |
+| `sim/firing.ts:33-49`, `grenades.ts:143-148`, `sim.ts:190-195` | what a bullet, a grenade or a step meets = living soldiers + standing dummies, rebuilt per call (O(n²) per tick for movement) | vehicles, drones, shields, breakables; many bodies |
+| `sim/damage.ts:22-37, 52-60` | `DamageInfo` without a type or penetration; `damageTarget` switches soldier / dummy; one armour rule | damage types, facing armour, statuses, breakables |
+| `sim/damage.ts:93-119` | death = score + respawn clock + dropped gun (game-mode logic inside damage) | game modes |
+| `sim/reload.ts` | `mag` / `shell` only, fixed stage shares | belts, rockets, cells, fuel |
+| `sim/switching.ts:45, 78`; `loadout.ts:11, 20` | Q's fallback `[older, 2, 1, 0, 3]`; grenade cycling on slot 3; the grenade slot is 3 | categories |
+| `sim/soldiers.ts:30, 38` | `activeWeapon` from the slot tuple; speed from the held weapon only | weight |
+| `sim/drops.ts:32, 117-138, 173` | racks default to three guns; only slots 0 / 1 drop and pick up | any item on the floor |
+| `sim/grenades.ts:37, 135-136, 151` | `FUSE` by kind; `if (g.kind === "he") … else if ("flash") … else smoke`; smoke goes off at rest | every projectile |
+| `sim/blast.ts` | HE, flashbang and smoke wired to grenades | rockets, 40 mm, mortar, mines, satchels, barrels, vehicles |
+| `sim/blast-push.ts:87, 97` | pushes drops and grenades by name | every loose thing |
+| `sim/bots.ts:60-71, 205-240, 306-340` | `BOT.burst`, `range`, `fireRange` keyed by `GunId \| "knife"`; trigger by fire mode; `weaponSlot` chooses 0 / 1 / 2 | any gun; bots with new items and seats |
+| `sim/sim.ts:150-152, 185-186` | the tick calls `stepDrops`, `stepDummies`, `stepGrenades`; `populate` makes dummies and racks | every entity kind; map placements |
+
+### 1.3 Presentation (client, renderer, audio, UI)
+
+| Where | What is closed | Hit by |
+| --- | --- | --- |
+| `client/rig/pack.ts:16` | `WEAPON_KIND` numbers 1–8 read by the shader | every item model |
+| `client/rig/holds.ts:41-146` | `WEAPON_GEOMETRY` by `WeaponId`; four holds; per-id tweaks | bullpups, launchers, heavy guns, shields |
+| `client/rig/reloads.ts:63-127, 219-226` | reload keys per weapon (`id === "sidearm"`, `"longshot"`); the shell reload is the Scattergun's geometry; `CYCLE_TIME` by id | reload and cycle styles |
+| `client/rig/actions.ts:224` | `inHand === "knife"` | the melee family |
+| `render/glsl/entity-weapon.ts:151-205` | one GLSL function per gun, `kind` switches, bore and lengths by kind number | 35 guns |
+| `render/glsl/entity-grenade.ts` | three grenade kinds as shader branches | throwables, projectiles |
+| `render/glsl/entity-soldier-skins.ts:76` (in flight) | `RAIDER = team < 0.5`; skin rows = team × 4 | N teams |
+| `client/systems/effects-palette.ts:89, 139` | `GUN_LOOK`, `ARC_COLOR` by id | fire-effect styles |
+| `client/systems/effects-guns.ts:90, 193`; `effects-impacts.ts:57, 195-196` | `=== "scattergun"` (pellets), `=== "he"` (blast) | pellets and blasts from data |
+| `client/systems/effects-grenades.ts:26, 42, 145, 194` | `GRENADE_LOOK`, trails, rolling by kind | projectile looks |
+| `client/systems/effects-blasts.ts` | explosion, flash and smoke looks fixed to the three grenades | payload looks |
+| `client/tracer.ts:26` | `TRACER_SOURCES` = the four gun ids | any hitscan item |
+| `client/aim.ts:16-20`; `client/controls.ts:27-40` | the grenade slot is 3; keys 1–4 | categories, throw / deploy aim |
+| `client/interpolate.ts:37-39` | captures soldiers, grenades and drops by name | entity kinds |
+| `client/systems/soldiers.ts:339-349` | draws dummies and drops from their arrays | entity renderers |
+| `client/game.ts:63-72, 174` | the roster: teams 0 / 1, guns per team | teams, modes |
+| `audio/cues.ts:150-151, 195, 232-236, 305-318` | casing and cycle delays, blows, pellets by id; every explosion is `"he"` | sound looks |
+| `audio/synth-guns.ts:33-81, 97-176`; `audio/catalog.ts` | `SHOTS` for four guns; cycle, reload, draw by id; the `GUNS` list | sound looks |
+| `ui/format.ts:16-20, 115`; `ui/glyphs.ts:10` | `TEAM_NAME` / `TEAM_CSS` by `Team`; `GRENADE_SHORT`; four owned slots; glyphs by `DamageSource` | team looks, categories, icons |
+| `ui/killfeed.ts:45-46`, `ui/roster.ts:11-17`, `ui/scoreboard.ts:31, 65`, `ui/hud-view.ts:13` | two teams; four slot keys | teams, categories |
+| `core/input.ts:21-61` | actions `slot1`–`slot4` | category keys, equipment, crouch, seats |
+
+### 1.4 Already open (keep)
+
+The per-track lists (client systems, entity shaders, scenarios, debug helpers) and their frozen mergers; the
+append-only registries (`sim/events.ts`, `BUTTON`, `sim/map-types.ts`, particle kinds, the uniform `LAYOUT`,
+`DECAL_KIND`, `PLACEMENT_KINDS`); `SimRules` in the state; the one 2.5D line rule (`traceLine`) that already takes
+any start height and slope; `windAt()` from the weather round; `PROP_INFO`; the skins' "a look is a parameter set"
+tables; typed map placements and the road graph. These are the patterns the foundation extends.
+
+---
+
+## 2. Principles
+
+Every package keeps these; tests hold them (§6).
+
+1. **Plain state.** `SimState` is JSON-shaped: numbers, strings, booleans, `null`, arrays, plain objects — no
+   `undefined`, classes, `Map` / `Set`, typed arrays or functions. `hash(JSON.parse(JSON.stringify(state)))` equals
+   `hash(state)`. Fields are appended, never repurposed (as today).
+2. **Data and code are separate registries.** Content registries hold definitions without functions (a content pack
+   could be JSON). Code registries hold behaviour, keyed by the `kind` string a definition names. No gameplay,
+   presentation or bot code names an item, projectile, area or vehicle id: a lint test searches `src/` for the
+   legacy ids outside `src/sim/content/` and `src/client/looks/`.
+3. **Registries are append-only.** Built at boot from ordered lists; duplicate ids throw; definitions are deep-frozen;
+   nothing is removed. The content hash (every definition, in order) is what a server and client compare later.
+4. **Ids.** Soldiers and entities share `state.nextId` (as today). Item instances take theirs from a second counter,
+   `state.nextItemUid`, so migrating inventories moves no existing id.
+5. **Order.** Soldiers in roster order; entities by phase, then id; queries return ids ascending; nothing iterates a
+   `Map`, `Set` or object whose order depends on history (derived `Map`s are built in id order).
+6. **Randomness.** `state.rng` for discrete decisions (as today: bots, flung weapons). Per-shot and per-entity
+   variation from stateless hashes of (id, counter, salt), as `shotJitter` does — adding an entity never shifts
+   another's dice.
+7. **Commands are the only input.** New `Command` fields are optional, sanitised and appended; sandbox actions outside
+   `step()` stay the only other writes (`addSoldier`, `removeSoldier`, `reset`, `setSkin`, and new `give`).
+8. **Events are notifications, hooks are interventions.** Events stay append-only (new types, new optional fields; a
+   field's type may widen from a closed union to `string`). Listeners never write the sim; hooks may, at defined
+   points, deterministically.
+9. **Presentation is keyed by the same ids** and never reached by the sim. The renderer still sees only `FrameView`.
+10. **Small modules.** 200–400 lines, 800 at most (tested). Content lives in family files (`items-rifles.ts`, …).
+
+---
+
+## 3. Target design
+
+### 3.1 File layout
+
+New code goes into folders; an existing file moves only inside the package that rewrites it, in a commit that does
+nothing else. `tests/conventions.test.ts` learns folders first (it allows only `./` imports inside `src/sim` today).
+
+```
+src/sim/                      the core stays where it is: sim, context, command, events, state, types, random, hash
+  registry.ts                 Registry<T>, deep freeze, content hash                                        (P0)
+  hooks.ts                    hook lists                                                                     (F8)
+  world/                      entity.ts (Entity, EntityKindDef, PHASE, LAYER), world.ts (store, phases),     (F1)
+                              spatial-hash.ts, bodies.ts (BodyShape, lines against bodies), interact.ts
+  damage/                     damage.ts (applyDamage), profiles.ts, status.ts, heal.ts, tiles.ts             (F2)
+  items/                      types.ts, inventory.ts, trigger.ts, wielder.ts, behaviours.ts + one file per    (F3)
+                              behaviour (hitscan, melee, throw, zoom, projectile, beam, stream, deploy, consume,
+                              toggle, detonate); reload.ts, spread.ts, switching.ts move in here
+  projectiles/                projectile.ts (the kind), motion-bounce.ts (today's grenade-physics.ts),          (F4)
+                              motion-ballistic.ts, motion-rocket.ts, throw.ts (today's grenade-throw.ts),
+                              payloads.ts, blast.ts, flash.ts
+  areas/                      area.ts (the kind), smoke.ts, smoke-carve.ts, apply.ts (statuses, smothering)  (F5)
+  teams/                      teams.ts (relations), actors.ts, modes.ts, mode-sandbox.ts                     (F6)
+  seats/                      seats.ts, controls.ts, vehicle.ts, drive-wheeled.ts, drive-tracked.ts,          (ph. 7–8)
+                              emplacement.ts, drone.ts
+  placements.ts               map placement kind → spawner (vehicles, emplacements, item spawns …)           (F1)
+  content/                    THE DATA: damage-types, statuses, ammo, categories, items-<family>.ts,
+                              projectiles, areas, mines, vehicles, emplacements, drones, teams, actors, modes;
+                              index.ts fills and freezes the registries in one fixed order
+src/client/looks/             item-looks-<family>.ts, models-<family>.ts (parts), holds, reload-styles,       (F7)
+                              fire-styles/, sound-looks, icons, team-looks, status-looks, mode-huds
+src/client/renderers/         one file per entity kind + renderers-<track>.ts lists (as client systems)       (F7)
+src/render/glsl/entity-model.ts, model-atlas.ts   the parts shader and the atlas packer                       (F7)
+```
+
+### 3.2 Registries
+
+```ts
+// src/sim/registry.ts
+export interface Def { readonly id: string }
+
+/** An ordered, append-only set of definitions by id. Order = registration order (content/index.ts fixes it). */
+export class Registry<T extends Def> {
+  private readonly byId = new Map<string, T>();
+  private readonly list: T[] = [];
+  constructor(readonly what: string) {}
+
+  add(...defs: readonly T[]): this {
+    for (const d of defs) {
+      if (this.byId.has(d.id)) throw new Error(`Duplicate ${this.what} "${d.id}"`);
+      const frozen = deepFreeze(d);
+      this.byId.set(d.id, frozen);
+      this.list.push(frozen);
+    }
+    return this;
+  }
+  get(id: string): T {
+    const d = this.byId.get(id);
+    if (!d) throw new Error(`Unknown ${this.what} "${id}" (known: ${this.list.map((x) => x.id).join(", ")})`);
+    return d;
+  }
+  find(id: string): T | undefined { return this.byId.get(id); }
+  get all(): readonly T[] { return this.list; }
+  /** Index in registration order: what a shader or a network packet may carry instead of the string. */
+  index(id: string): number { return this.list.indexOf(this.get(id)); }
+}
+
+/** Every content registry hashed in a fixed order: equal on server and client, or they refuse to play. */
+export const contentHash = (): number => hashValue(CONTENT_REGISTRIES.map((r) => [r.what, r.all]));
+```
+
+Content registries are module singletons (`ITEMS`, `AMMO`, `CATEGORIES`, `DAMAGE_TYPES`, `PROFILES`, `STATUSES`,
+`PROJECTILES`, `AREAS`, `MINES`, `VEHICLES`, `EMPLACEMENTS`, `DRONES`, `TEAMS`, `ACTORS`), filled by
+`src/sim/content/index.ts` in one order whatever imports it first; `Sim` records `contentHash()` at construction.
+Tests may add test-only definitions under ids that start with `test-`. Code registries (`BEHAVIOURS`,
+`ENTITY_KINDS`, `MOTIONS`, `PAYLOADS`, `DRIVES`, `CONTROLS`, `BRAINS`, `MODES`, `SPAWNERS`) are plain `Record`s
+built in code: adding a behaviour is code and review; adding content is data.
+
+### 3.3 The world: entity store, kinds, phases, spatial hash (F1)
+
+**The record.** Plain, flat, one array (`state.entities`, appended to `SimState`), in id order:
+
+```ts
+// src/sim/world/entity.ts
+export type EntityKindId = string;
+
+/** The header every world object has. A kind adds its own fields beside these (flat: a grenade's `fuse`, a pickup's `item`). */
+export interface Entity {
+  readonly id: number;            // from state.nextId, shared with soldiers
+  readonly kind: EntityKindId;    // "projectile", "pickup", "rack", "dummy", "area", "mine", "portal", "emplacement", "drone", "vehicle", "wreck" …
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  /** What the renderer turns it by, interpolated: a grenade's tumble, a pickup's rotation, a rocket's or a hull's heading. */
+  angle: number;
+  /** The soldier credited for what it does (-1: the map). */
+  owner: number;
+  /** Who it fights for (-1: nobody): friendly fire, triggers, the fog of war. */
+  team: TeamId;
+  /** Died this phase: skipped by queries, compacted at the phase's end. Never true between ticks. */
+  dead: boolean;
+}
+
+/** A kind's fields, declared once: its factory is the only place that writes the whole record (fixed key order). */
+export interface PickupEntity extends Entity {
+  item: ItemInstance;             // the item lying there (a gun keeps its magazine and reserve)
+  spin: number;                   // rad/s while it tumbles (today's DroppedWeapon.spin; its `rot` is the header's angle)
+  age: number;                    // s on the floor (despawn)
+  rack: number;                   // entity id of the rack or item spawn holding it (-1: loose) — today's `fromRack`
+}
+```
+
+**The kind** (code registry `ENTITY_KINDS`):
+
+```ts
+export interface EntityKindDef<E extends Entity = Entity> {
+  readonly id: EntityKindId;
+  /** When it steps (PHASE); undefined: it never steps (a wreck, a portal). */
+  readonly phase?: Phase;
+  /** Spatial-hash layers it is found under (LAYER bits; 0: not indexed), and how far it reaches from x, y. */
+  readonly layers: number;
+  extent(e: E): number;
+  /** The client draws it between ticks (projectiles, pickups, vehicles, drones). */
+  readonly interpolate: boolean;
+  /** Cleared when a mode starts a round (projectiles, areas, loose pickups, mines). */
+  readonly roundScoped: boolean;
+  step?(ctx: SimContext, e: E): void;
+  /** What a bullet, a blade, a blast or an area meets (null: nothing now, e.g. a dummy lying down). */
+  body?(e: E): BodyShape | null;
+  /** A blow landed (after hooks and resistance). Default: `hp` / `maxHp` fields, `destroyed` at 0. */
+  damage?(ctx: SimContext, e: E, info: DamageInfo): number;
+  destroyed?(ctx: SimContext, e: E, info: DamageInfo): void;
+  /** Something walked into, drove over or crossed it (mines, tripwires, zones, flags). */
+  trigger?(ctx: SimContext, e: E, by: number): void;
+  interact?: InteractDef<E>;
+  seats?(e: E): readonly SeatDef[];
+}
+
+export const PHASE = { Control: 10, Loose: 20, Spawners: 21, Static: 30, Deployed: 35, Status: 40, Projectile: 50, Area: 60, Mode: 90 } as const;
+export const LAYER = { Body: 1, Trigger: 2, Interact: 4, Blocker: 8, Area: 16 } as const;
+```
+
+**The tick** (`Sim.step`), with today's order kept:
+
+| Stage | Phase | What steps | Today |
+| --- | --- | --- | --- |
+| hooks | — | `preStep` hooks | — |
+| think | — | brains build commands for bots without one (soldier bots, later zombies, drivers, gunners) | `botCommands` |
+| actors | — | each soldier in roster order: a seated soldier drives its seat's control (§3.8); else move, flashlight, items (`stepHands`); or dead | the soldier loop |
+| control | 10 | vehicles, drones and emplacements integrate what their seats asked | new |
+| loose | 20 | pickups tumble, settle, despawn | `stepDrops`, drops part |
+| spawners | 21 | racks and item spawns refill | `stepDrops`, racks part |
+| static | 30 | dummies stand up and heal | `stepDummies` |
+| deployed | 35 | mines, tripwires, satchels arm and trigger; portals; turrets | new |
+| status | 40 | status effects tick on soldiers and entities | `decayBlind` at the top of `stepGrenades` |
+| projectile | 50 | everything in flight | the grenade loop |
+| area | 60 | smoke, fire, gas: age, drift, carve, smother, apply | `stepSmokes` |
+| mode | 90 | the game mode's tick: timers, waves, win checks | new |
+| hooks | — | `postStep` hooks | — |
+
+Rules: within a phase, entities step in id order. An entity created during the tick steps in its own phase if that
+phase has not run yet — so a grenade thrown in the actor stage flies the same tick, and a cloud popped by a grenade
+ages the same tick, exactly as today. Dead entities are compacted at the end of each phase (a stable filter), so a
+grenade that went off is gone before the area phase, as today's `splice` makes it.
+
+**The world API** (`ctx.world`; `SimContext` gains `world` and `hooks`):
+
+```ts
+export interface World {
+  spawn<E extends Entity>(kind: EntityKindDef<E>, fields: Omit<E, "id" | "kind" | "dead">): E;   // takes an id, emits `entity`
+  remove(e: Entity, reason: string): void;                                                        // marks dead, emits `entityEnd`
+  get(id: number): Entity | undefined;
+  /** Every live entity of a kind, in id order (cached per phase). */
+  all<E extends Entity>(kind: EntityKindDef<E>): readonly E[];
+  /** Ids (soldiers and entities) under `layers` within r of (x, y), ascending. `out` is reused. */
+  near(x: number, y: number, r: number, layers: number, out: number[]): number[];
+  /** Ids under `layers` whose extent comes within `pad` of the segment, ascending. */
+  along(x0: number, y0: number, x1: number, y1: number, pad: number, layers: number, out: number[]): number[];
+  /** The areas that block sight (smoke), ≤ MAX_SMOKES, id order: what lineOfSight, the eye row and bots read. */
+  sightBlockers(): readonly AreaEntity[];
+}
+```
+
+**The spatial hash** is derived: never in the state, rebuilt on construction, `reset()` and snapshot loads.
+
+- 4 m cells over the map (things off the map clamp to edge cells). A thing sits in every cell its extent overlaps
+  (a vehicle 3–6 cells, a smoke cloud up to 9). Living soldiers are indexed under `LAYER.Body`.
+- `sync()` at the start of the actor stage and of every entity phase re-buckets what moved to another cell (an
+  integer compare per thing). Spawns and removals update it at once.
+- Queries pad by `HASH_PAD` = 1 m — more than anything indexed moves between two syncs (a soldier 0.08 m a tick, a
+  vehicle at 30 m/s 0.47 m) — then test exact live positions and return ids ascending. Results are therefore
+  exactly those of today's linear scans, only faster; projectiles are never query targets (they sweep their path
+  against the hash themselves, §3.6).
+- A test-only `verify()` compares the buckets with a rebuild after every tick of the soak tests.
+
+Where order mattered, callers keep it: movement resolves bodies before props, soldiers (roster order) before dummies
+(`sim.ts:190-195`), so its query sorts by (soldier first, roster index, id); shots and blasts sort by id (a tie at the
+same distance to two bodies has probability zero).
+
+**Bodies.** What a bullet, blade, blast or area can hit — soldiers, dummies, vehicles, drones, emplacements,
+breakable props — is a `BodyShape`:
+
+```ts
+export interface BodyShape {
+  readonly shape: "circle" | "box";
+  readonly r: number;          // circle radius, or a box's half length along the entity's angle
+  readonly hw: number;         // a box's half width (0 for a circle)
+  readonly z0: number;         // the height band it fills: a standing soldier 0–1.8 m, crouched 0–1.2, a drone 3.7–4.3,
+  readonly z1: number;         //   a Humvee 0–1.9, its exposed gunner 1.6–2.4
+  readonly profile: string;    // resistance profile id (§3.4)
+}
+```
+
+`bodiesAlong(ctx, line, filter)` replaces `traceRay`'s circle loop: a line (start, floor direction, rise, length) meets
+a body where it enters its circle or box **and** its height there is inside the band. Today's rays are level at
+1.2 m and every body spans 0–1.8 m, so the results are identical; crouch, drones and gunners fall out of the heights.
+`Target` (hitscan) becomes `{ id, x, y, shape }`; `BodyKind` widens to a string (`"soldier"` or an entity kind).
+
+**Interactions** (E): kinds may declare what E does to them.
+
+```ts
+export interface InteractDef<E extends Entity> {
+  readonly reach: number;      // m from the soldier's centre (today's PICKUP_RADIUS 1.2)
+  readonly hold: number;       // s to hold E (0: a press): defusing, leading a hostage, rearming
+  readonly prompt: string;     // text id for the HUD's hint ("pick-up", "enter", "man", "defuse", "resupply")
+  can(ctx: SimContext, s: Soldier, e: E): boolean;
+  use(ctx: SimContext, s: Soldier, e: E): void;
+}
+```
+
+E picks the nearest interactable under `LAYER.Interact` within its reach and with a clear floor line (`tilesClear`,
+today's rule), then the lowest id; a hold starts `Soldier.busy` (§3.5). Today's `tryPickup` is the pickup kind's
+`use`, `reachable` its `can` (a loose weapon only once it is below 0.5 m; a racked one always).
+
+**Example — the dummy as a kind** (behaviour unchanged, only where it lives):
+
+```ts
+export interface DummyEntity extends Entity { facing: number; radius: number; hp: number; maxHp: number; lastHit: HitInfo | null; resetTimer: number }
+
+export const DUMMY: EntityKindDef<DummyEntity> = {
+  id: "dummy", phase: PHASE.Static, layers: LAYER.Body, interpolate: false, roundScoped: false,
+  extent: (e) => e.radius,
+  body: (e) => (e.resetTimer <= 0 ? { shape: "circle", r: e.radius, hw: 0, z0: 0, z1: 1.8, profile: "dummy" } : null),
+  step: stepDummy,        // today's stepDummies, for one dummy
+  damage: damageDummy,    // today's damageDummy: the whole blow reported, hp floored at 0, falls over, stands up after 3 s
+};
+```
+
+**What moves onto the store**: dummies → `dummy`; grenades → `projectile` (§3.6); drops → `pickup`; racks → `rack`
+(an item spawn drawn as the rack prop; `placements.ts` makes one for every `item` placement too); smoke clouds →
+`area` (§3.7). New kinds are born there. Placements spawn entities through `SPAWNERS[placement.kind]` at `populate()`
+(the map round's `PLACEMENT_KINDS` stay the map vocabulary: `car`, `pickup`, `humvee`, `tank` → a vehicle of that
+def; `mg`, `mortar` → an emplacement; `drone-station` → a station; `item` → an item spawn).
+
+**Client side.** `Interpolator.capture` walks soldiers and every entity whose kind has `interpolate`. Generic
+`entity` / `entityEnd` events let systems drop per-entity caches (today `effects` clears grenade headings on
+`explode` / `flash` / `smoke`). Drawing moves to entity renderers (§3.10).
+
+### 3.4 Damage, resistance, status effects, healing (F2)
+
+**The blow.** `DamageInfo` keeps today's fields (`damage` is the raw amount before resistance) and gains four:
+
+```ts
+export interface DamageInfo {
+  attackerId: number;          // the soldier credited (-1: the world)
+  source: string;              // what did it: an item ("ak47", "he"), an entity def ("humvee"), a status ("burning"), "world" — the kill feed's icon
+  damage: number;
+  angle: number; x: number; y: number; z: number;
+  distance?: number;
+  headshot?: boolean;
+  // appended (F2)
+  type: DamageTypeId;          // "bullet" | "pellet" | "explosive" | "fire" | "gas" | "melee" | "laser" | "crush" | "fall" | "bleed"
+  penetration: number;         // 0..1 against armour classes: a pistol 0.1, an AK 0.35, an RPG 0.9, a tank's AP shell 1
+  byId: number;                // the entity that did it (a rocket, a mine, a vehicle; -1: the attacker's own hands)
+  fromAbove: boolean;          // top armour: a mortar shell, a drone's grenade
+}
+
+export interface DamageTypeDef {
+  readonly id: DamageTypeId;
+  readonly armour: boolean;    // body armour takes its share (every type today: HE included)
+  readonly blood: boolean;     // the client sprays blood (the look reads it; fire and gas do not)
+  readonly status?: { readonly id: StatusId; readonly perDamage: number; readonly chance: number };  // melee → bleeding
+}
+```
+
+**One path.** `applyDamage(ctx, targetId, info): number` (damage dealt) replaces `damageTarget`:
+
+1. `hooks.damage` in registration order may change or cancel the blow (a mode's rules, scripts). God mode stays a
+   rule checked here, for humans only, as today.
+2. The target's `ResistanceProfile`: the type's scale, then facing armour against the penetration, then the
+   threshold.
+3. Soldier armour absorbs its share of armour-taking types (today's `absorbArmour`: half, floored, while it lasts).
+4. hp; the `hit` event (appended `damageType`); statuses the type carries.
+5. At 0: a soldier dies (`death`, `hooks.death`, then the mode scores it and says what drops); an entity's kind
+   `destroyed` runs (a vehicle burns then explodes, a barrel explodes, a crate breaks).
+
+```ts
+export interface ResistanceProfile {
+  readonly id: string;                                               // "soldier", "dummy", "light-vehicle", "tank", "drone", "crate"
+  readonly scale?: Readonly<Partial<Record<DamageTypeId, number>>>;  // default 1: a tank × 0 gas, a drone × 2 explosive
+  readonly armour?: { readonly absorb: number; readonly types: readonly DamageTypeId[] };   // soldier kevlar: 0.5 (ARMOUR_ABSORB)
+  readonly facing?: { readonly front: number; readonly side: number; readonly rear: number; readonly top: number };   // armour class per face
+  readonly chip?: number;                                            // share that gets through armour it cannot beat
+  readonly threshold?: number;                                       // less than this after scaling does nothing
+}
+
+/** Share of a blow that gets through facing armour: all of it when the penetration beats the armour, a chip otherwise. */
+export function throughArmour(pen: number, armour: number, chip: number): number {
+  if (pen >= armour) return 1;
+  const k = pen / Math.max(armour, 1e-6);
+  return chip + (1 - chip) * k * k * k;
+}
+
+/** The face a blow travelling along `angle` strikes on a hull heading `heading` (front within ±45°, rear within ±45° of behind). */
+export function faceHit(angle: number, heading: number, fromAbove: boolean): "front" | "side" | "rear" | "top";
+```
+
+A tank (`facing` front 0.95, side 0.75, rear 0.55, top 0.4, `chip` 0.02): a rifle (0.35) chips it, an RPG (0.9)
+kills it from the side, the rear or above but loses most against the front. A Humvee (`facing` 0.3 / 0.2 / 0.2 /
+0.1, `chip` 0.15) is hurt a little by small arms and a lot by any explosive. A riot shield adds a frontal block
+through its worn passive (§3.5), not a profile.
+
+**Status effects** are data in the state (`Soldier.status`, and `status` on entity kinds that burn), defined in the
+`STATUSES` content registry and ticked in the status phase:
+
+```ts
+export interface StatusDef {
+  readonly id: StatusId;                  // "burning" | "bleeding" | "gassed" | "blinded" | "deafened" | "dazed" | "spotted" | "snared"
+  readonly stack: "max" | "add" | "refresh";   // a new dose keeps the larger amount and hold / adds up to maxAmount / starts over
+  readonly maxAmount: number;             // bleeding stacks to 3; the rest 1
+  readonly hold: number;                  // s held at full per unit of amount, before it decays
+  readonly decay: number;                 // amount lost per second after the hold
+  readonly damage?: { readonly type: DamageTypeId; readonly perSecond: number; readonly pulse: number };   // whole points every `pulse` s
+  readonly mods?: StatusMods;             // multipliers scaled by amount: speed, accuracy (spread), turn, hearing
+  readonly keepOnDeath: boolean;          // blinded yes (the whiteout fades while you are down); bleeding and burning no
+  readonly cleansedBy: readonly string[]; // item tags that end it: "bandage" ends bleeding, "medkit" bleeding and burning
+  readonly blockedBy: readonly string[];  // passive tags that make you immune: "gas-mask" blocks gassed
+}
+
+export interface StatusInstance { id: StatusId; amount: number; hold: number; source: string; by: number; pulse: number }
+```
+
+| Status | Stack | Hold / decay | Damage | Mods and readers | Cleansed / blocked |
+| --- | --- | --- | --- | --- | --- |
+| blinded | max | `FLASH.holdMax` per unit / `FLASH.decay` (today's `decayBlind`) | — | bots' `sightScale`, `blindAimError`, `turnScale` read the amount (non-linear, so not `mods`); the whiteout, the rig's arm over the eyes, the ringing | — / — (night vision on: dose × 1.6) |
+| deafened | max | 1.5 s / 0.4 | — | hearing × (1 − amount): bots' hearing ranges; the client's muffle and ringing | — |
+| dazed | max | 0.8 s / 0.8 | — | turn × 0.6, accuracy × 1.5, a sway (the rig) | — |
+| burning | refresh | 3 s | fire 8 / s, pulse 0.25 s | speed × 1.1 (running); bots break off and run | medkit |
+| bleeding | add (≤ 3) | 10 s / 0 | bleed 1.5 / s per stack, pulse 0.5 s | drips (the client) | bandage, medkit |
+| gassed | max | 1 s / 0.5 | gas 6 / s, pulse 0.5 s | accuracy × 1.6, speed × 0.85, a cough, a blur | leaving the gas / gas mask |
+| spotted | refresh | 2 s | — | the spotter's team sees it through the fog of war (radar, outline) | — |
+| snared | refresh | 0.3 s | — | speed × 0.4 (barbed wire, later) | — |
+
+The flashbang's blindness becomes `blinded` with exactly today's arithmetic: a pop applies
+`{ amount, hold: amount × holdMax }` stacking by max on both, and the tick holds, then decays by `FLASH.decay` —
+`decayBlind` moved, not changed. Readers call `blindness(s)` / `blindHold(s)` instead of the fields. The flashbang
+rework (Phase 0) then lands on statuses: light → `blinded`, bang → `deafened` + `dazed`.
+
+**Healing.** `heal(ctx, targetId, amount, source): number` caps at the body's max, emits `heal`, and runs
+`hooks.heal`. Medkits, bandages, dispensers and a mode's regeneration use it; a consumable's `cleanse` ends statuses
+by tag.
+
+**Breakable tiles** (for "later", but the state shape is fixed now). A wall material gains `hp` (0: unbreakable, every
+material today) and what it breaks into; damage to a tile goes through `damageTile(ctx, tx, ty, info)` (blasts reach
+the faces they can see; a satchel's `tiles` damage is large). Changes live in the state as a sorted sparse list,
+`state.tiles: { i, hp, solid, height, wall, flags }[]`; `GameMap` copies the parsed tile arrays per sim, applies the
+list and bumps a `version` that every cache keyed by the map checks (the bots' walk grid, the audio's echo rooms, the
+level textures — rebuilt only round the tile). A break emits `tile`.
+
+### 3.5 Items v2 (F3)
+
+#### Categories and keys
+
+`CATEGORIES` (content, append-only). The index is `Command.slot` and the HUD's order; 0–3 keep today's numbers, so
+keys 1–4 and every scenario that presses them mean what they mean now.
+
+| Index | Category | Key | Holds | Key again / wheel | Examples |
+| --- | --- | --- | --- | --- | --- |
+| 0 | primary | 1 | 1 | — | rifles, SMGs, shotguns, snipers, M249, Negev |
+| 1 | secondary | 2 | 1 | — | pistols |
+| 2 | melee | 3 | 1 | — | knife, machete, chainsaw |
+| 3 | grenade | 4 | 6 kinds, each a stack | next kind (today's HE → flash → smoke) | HE, flash, smoke, Molotov, gas, flare |
+| 4 | heavy | 5 | 1 | — | RPG, grenade launcher, M134, flamethrower, laser rifle, portal gun |
+| 5 | deployable | 6 | 4 kinds | next kind | AP mine, AT mine, tripwire, satchel, ammo box, drone |
+| 6 | consumable | 7 | 3 kinds | next kind | bandage, medkit |
+| 7 | equipment | — (worn) | 3 worn slots: face, eyes, arm | toggled by `Command.equip` | gas mask, night vision, riot shield |
+
+```ts
+export interface CategoryDef {
+  readonly id: CategoryId;
+  readonly index: number;          // Command.slot; HUD order
+  readonly key: string;            // "1".."7", "" when worn
+  readonly capacity: number;       // distinct item kinds carried (a full category swaps: the old one drops, as a pickup does today)
+  readonly cycles: boolean;        // its key again moves to the next kind in it
+  readonly worn: boolean;
+}
+```
+
+#### The definition
+
+```ts
+export interface ItemDef {
+  readonly id: ItemId;                      // "carbine", "ak47", "he", "medkit" — stable, in saves and on the wire
+  readonly name: string;                    // "AK-47": the only place a real model name lives
+  readonly category: CategoryId;
+  readonly tags: readonly string[];         // "rifle", "smg", "pistol", "shotgun", "sniper", "lmg", "automatic", "silenced", "anti-tank", "bandage", "medkit" …
+  readonly weight: number;                  // kg (speed, below)
+  readonly runSpeed: number;                // m/s while in hand, before weight (walking halves it: today's rule)
+  readonly drawTime: number;                // s to raise
+  readonly stack: number;                   // most carried of it (1 for a gun; bandages 3; AP mines 3)
+  readonly droppable: boolean;              // G drops it, death flings it (today: guns yes, knife and grenades no)
+  readonly aim: "chest" | "floor";          // what the cursor aims at with it in hand (client/aim.ts: throws and deploys at the floor)
+  readonly fire?: ActionDef;                // what Fire does
+  readonly alt?: ActionDef;                 // what Alt does
+  readonly ammo?: AmmoUse;
+  readonly heat?: HeatDef;                  // overheats: M134, mounted MGs, the laser rifle
+  readonly spin?: SpinDef;                  // spins or revs up first: M134, chainsaw
+  readonly modes?: readonly ItemMode[];     // variants a toggle switches: suppressor on / off, burst / auto (index 0 = default)
+  readonly worn?: WornDef;                  // equipment
+  readonly bot?: BotHints;                  // today's BOT.range / fireRange / burst, per item
+}
+
+export type ActionDef =
+  | HitscanAction | ProjectileAction | BeamAction | StreamAction | MeleeAction | ThrowAction
+  | DeployAction | ConsumeAction | ToggleAction | ZoomAction | DetonateAction;
+
+export interface TriggerDef {
+  /** hold: fires while held (auto, pump, chainsaw). press: one per press, a press made while it cycles is kept
+   *  (semi, bolt: Soldier.triggerArmed). burst: `burst.count` rounds per press. charge: hold to charge, fires when full or on release. */
+  readonly press: "hold" | "press" | "burst" | "charge";
+  readonly rpm: number;
+  readonly burst?: { readonly count: number; readonly rpm: number };
+  readonly charge?: { readonly time: number; readonly fire: "full" | "release" };
+  readonly settles?: boolean;     // its cycle is working the action, so the spread settles meanwhile (bolt-actions: today's `mode === "bolt"`)
+  readonly needsSpin?: boolean;   // fires only at full spin (M134)
+}
+
+export interface SpreadDef { readonly base: number; readonly scoped?: number; readonly moving: number; readonly perShot: number; readonly max: number; readonly recovery: number }
+
+export interface HitscanAction {
+  readonly kind: "hitscan";
+  readonly trigger: TriggerDef;
+  readonly damage: number;                  // per bullet or pellet
+  readonly damageType: DamageTypeId;        // "bullet" | "pellet"
+  readonly pellets: number;                 // > 1: spread evenly across the cone — shotguns; "pellets" is this, not a behaviour of its own
+  readonly range: number;
+  readonly falloff: number;
+  readonly falloffStart: number;
+  readonly spread: SpreadDef;
+  readonly recoil: readonly number[];
+  readonly recoilJitter: number;
+  readonly tracerEvery: number;
+}
+export interface ProjectileAction {
+  readonly kind: "projectile";
+  readonly trigger: TriggerDef;
+  readonly projectile: ProjectileId;        // the default; the loaded ammo may name another (40 mm HE / smoke, mortar shells)
+  readonly speed: number;                   // m/s at the muzzle
+  readonly pitch: "level" | "solve-low" | "solve-high";   // level (RPG); solved for the aim point, low arc (40 mm) or high arc (mortar)
+  readonly spread: SpreadDef;
+  readonly recoil: readonly number[];
+  readonly backblast?: { readonly length: number; readonly arc: number; readonly damage: number };
+}
+export interface BeamAction { readonly kind: "beam"; readonly trigger: TriggerDef; readonly range: number; readonly damage: number; readonly pulse: number; readonly damageType: DamageTypeId; readonly heatPerPulse: number; readonly burn: number }
+export interface StreamAction { readonly kind: "stream"; readonly trigger: TriggerDef; readonly range: number; readonly cone: number; readonly rays: number; readonly damage: number; readonly pulse: number; readonly status: StatusId; readonly patch: AreaId; readonly usePerSecond: number }
+export interface MeleeAction {
+  readonly kind: "melee";
+  readonly trigger: TriggerDef;
+  readonly damage: number;
+  readonly damageType: DamageTypeId;        // "melee"; a blade's type carries bleeding
+  readonly reach: number;                   // today's knife: 1.1 m + the body's radius
+  readonly arc: number;                     // MELEE_ARC 0.7
+  readonly height: number;                  // KNIFE_HEIGHT 1.1
+  readonly heavy: boolean;                  // the `melee` event's flag (stab, chop)
+  readonly pulse?: number;                  // continuous while held and revved (chainsaw): a hit every `pulse` s
+}
+export interface ThrowAction { readonly kind: "throw"; readonly projectile: ProjectileId; readonly pin: number; readonly swing: number; readonly redraw: number }   // PIN_TIME, THROW_TIME, REDRAW_TIME
+export interface DeployAction { readonly kind: "deploy"; readonly entity: EntityKindId; readonly def: string; readonly place: "floor" | "wall" | "ahead"; readonly reach: number; readonly time: number; readonly maxOwned: number; readonly pilot?: boolean }
+export interface ConsumeAction { readonly kind: "consume"; readonly time: number; readonly heal: number; readonly healOver: number; readonly cleanse: readonly StatusId[]; readonly refill: boolean }
+export interface ToggleAction { readonly kind: "toggle"; readonly what: "mode" | "worn"; readonly time: number }
+export interface ZoomAction { readonly kind: "zoom"; readonly levels: number }
+export interface DetonateAction { readonly kind: "detonate"; readonly entity: EntityKindId }
+
+export interface AmmoUse {
+  readonly types: readonly AmmoId[];        // what it loads; the first is the default
+  readonly magazine: number;
+  readonly reserve: number;                 // what a fresh one comes with; the most an ammo box refills to
+  readonly reload: ReloadDef;
+  readonly regen?: number;                  // rounds per second it recharges by itself (the laser rifle's cell)
+}
+export type ReloadDef =
+  | { readonly kind: "mag"; readonly time: number; readonly stages?: readonly (readonly [ReloadStage, number])[] }   // MAG_STAGES by default; belts, rockets, cells and fuel are mags with their own shares
+  | { readonly kind: "shell"; readonly perShell: number; readonly start: number; readonly pump: number }             // SHELL_START 0.25, SHELL_PUMP 0.3
+  | { readonly kind: "none" };
+
+export interface AmmoDef { readonly id: AmmoId; readonly name: string; readonly penetration: number; readonly projectile?: ProjectileId }
+
+export interface HeatDef { readonly perShot: number; readonly coolPerSecond: number; readonly lockAt: number; readonly unlockAt: number }
+export interface SpinDef { readonly up: number; readonly down: number; readonly by: "fire" | "alt" | "either" }
+export interface ItemMode { readonly id: string; readonly fire?: Partial<HitscanAction>; readonly tags: readonly string[] }
+export interface WornDef { readonly slot: "face" | "eyes" | "arm"; readonly toggle: number; readonly passive: Passive; readonly raisedWith?: readonly CategoryId[] }
+export interface Passive {
+  readonly immune?: readonly string[];                              // blocks statuses by tag while on (gas mask: "gassed")
+  readonly doses?: Readonly<Partial<Record<StatusId, number>>>;     // scales doses while on (night vision: blinded × 1.6)
+  readonly block?: { readonly arc: number; readonly types: readonly DamageTypeId[]; readonly scale: number };   // riot shield
+  readonly battery?: number;                                        // s of use (night vision)
+}
+export interface BotHints { readonly range: number; readonly fireRange: number; readonly burst: readonly [number, number]; readonly role: "fight" | "anti-tank" | "heal" | "none" }
+```
+
+#### Today's eight items, as data
+
+Every number stays; the table maps `WeaponDef` onto `ItemDef`:
+
+| `WeaponDef` today | `ItemDef` |
+| --- | --- |
+| `slot` 0 / 1 / 2 / 3 | `category` primary / secondary / melee / grenade |
+| `mode` auto, pump | `fire.trigger.press: "hold"` (the pump's shells are its `reload`; its pump animation and sound are the look's cycle style) |
+| `mode` semi | `press: "press"` |
+| `mode` bolt | `press: "press"`, `settles: true` (the look's cycle style "bolt") |
+| `mode` melee | `fire: melee`; the knife's `altDamage` / `altRpm` become `alt: melee` with `heavy: true` |
+| `mode` throw, `grenade` | `fire: { kind: "throw", projectile: "he" / "flash" / "smoke" }` |
+| `hold` | the look's `hold` — the sim never read it |
+| `damage`, `pellets`, `range`, `falloff`, `falloffStart`, `spread`, `recoil`, `recoilJitter`, `tracerEvery`, `rpm` | `fire` (hitscan) |
+| `magazine`, `reserve`, `reloadKind`, `reloadTime` | `ammo` |
+| `scopes` | `alt: { kind: "zoom", levels }` |
+| `drawTime`, `runSpeed` | unchanged |
+
+```ts
+// src/sim/content/items-legacy.ts — Dust Yard's arsenal, exactly as weapons-data.ts has it
+export const CARBINE: ItemDef = {
+  id: "carbine", name: "Carbine", category: "primary", tags: ["rifle", "automatic"],
+  weight: 3.3, runSpeed: 4.7, drawTime: 0.9, stack: 1, droppable: true, aim: "chest",
+  ammo: { types: ["556"], magazine: 30, reserve: 90, reload: { kind: "mag", time: 2.4 } },
+  fire: {
+    kind: "hitscan", trigger: { press: "hold", rpm: 600 },
+    damage: 34, damageType: "bullet", pellets: 1, range: 60, falloff: 0.96, falloffStart: 0,
+    spread: { base: 0.004, moving: 0.09, perShot: 0.012, max: 0.09, recovery: 0.28 },
+    recoil: [0, 0.01, 0.022, 0.034, 0.042, 0.048, 0.05, 0.046, 0.052, 0.058, 0.05, 0.044, 0.054], recoilJitter: 0.004,
+    tracerEvery: 3,
+  },
+  bot: { range: 22, fireRange: 60, burst: [3, 6], role: "fight" },
+};
+export const HE: ItemDef = {
+  id: "he", name: "HE grenade", category: "grenade", tags: ["grenade"],
+  weight: 0.4, runSpeed: 4.9, drawTime: 0.45, stack: 1, droppable: false, aim: "floor",
+  fire: { kind: "throw", projectile: "he", pin: 0.2, swing: 0.35, redraw: 0.6 },
+};
+```
+
+`WEAPONS` stays for one package as a view derived from `ITEMS` (a test compares it field by field with a frozen copy
+of today's table), then goes.
+
+New items are the same shape. Three that stretch it:
+
+```ts
+export const M134: ItemDef = {
+  id: "m134", name: "M134 Minigun", category: "heavy", tags: ["heavy", "automatic"],
+  weight: 18, runSpeed: 4.4, drawTime: 1.6, stack: 1, droppable: true, aim: "chest",
+  ammo: { types: ["762"], magazine: 500, reserve: 500, reload: { kind: "mag", time: 6, stages: [["start", 0.15], ["magOut", 0.35], ["magIn", 0.3], ["bolt", 0.2]] } },
+  spin: { up: 0.9, down: 1.4, by: "either" },                        // Alt spins it without firing
+  heat: { perShot: 0.004, coolPerSecond: 0.25, lockAt: 1, unlockAt: 0.35 },
+  fire: { kind: "hitscan", trigger: { press: "hold", rpm: 3000, needsSpin: true }, damage: 22, damageType: "bullet", pellets: 1, range: 55,
+          falloff: 0.93, falloffStart: 0, spread: { base: 0.03, moving: 0.12, perShot: 0.002, max: 0.08, recovery: 0.2 }, recoil: [0.004], recoilJitter: 0.012, tracerEvery: 3 },
+  bot: { range: 18, fireRange: 45, burst: [40, 90], role: "fight" },
+};
+export const GAS_MASK: ItemDef = {
+  id: "gas-mask", name: "Gas mask", category: "equipment", tags: ["gas-mask"],
+  weight: 0.8, runSpeed: 5, drawTime: 0, stack: 1, droppable: false, aim: "chest",
+  worn: { slot: "face", toggle: 1.0, passive: { immune: ["gassed"] } },
+};
+export const AP_MINE: ItemDef = {
+  id: "ap-mine", name: "AP mine", category: "deployable", tags: ["mine"],
+  weight: 1.2, runSpeed: 4.9, drawTime: 0.5, stack: 3, droppable: false, aim: "floor",
+  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 1.2, time: 1.0, maxOwned: 3 },
+};
+```
+
+#### What a soldier carries
+
+```ts
+export interface ItemInstance {
+  readonly uid: number;       // state.nextItemUid (a gun on the floor keeps its uid inside the pickup)
+  def: ItemId;
+  count: number;              // a stack: grenades, bandages, mines (1 for the rest)
+  mag: number;                // rounds, fuel or charge in it
+  reserve: number;            // spare rounds for it (CS-style: they travel with the gun, as today)
+  ammo: AmmoId;               // what it is loaded with
+  mode: number;               // ItemMode index
+  heat: number;               // 0..1
+  spin: number;               // 0..1
+  on: boolean;                // worn equipment on / raised
+}
+
+// Soldier, appended — replaces slots, grenades, grenadeKind, activeSlot, lastSlot
+items: ItemInstance[];        // by category index, then when picked up
+hand: number;                 // uid in hand (-1: none — seated, or hands busy)
+lastHand: number;             // Q
+picks: number[];              // per category, the uid last held in it (today's grenadeKind, for every cycling category)
+busy: Busy | null;            // a channelled use (bandaging, planting) or a held E (defusing): { what, ref, left, total }
+```
+
+Today's `grenades: { he: 1, flash: 1, smoke: 1 }` becomes three stacks in the grenade category. A stack thrown to 0
+stays in the belt until the next spawn, and is usable while `rules.infiniteAmmo` is on — exactly today's `carries()`
+and `hasGrenades()`, which read a record that always has all three kinds.
+
+**Rules.** `give(ctx, s, id)` puts an item in its category (stacks add up to `stack`; a full category swaps and drops
+the old one, as a pickup does today). A category's key holds its pick; pressed again, a cycling category moves to its
+next non-empty kind. The wheel moves through the non-empty categories in index order (today's `cycleSlot`); Q goes
+to `lastHand`, falling back in today's order (the one left, melee, secondary, primary, grenade, then heavy,
+deployable, consumable). `Command.item` holds a given uid (bots, the loadout picker).
+
+**Weight.** `speed = heldDef.runSpeed × load(s) × statusMods(s).speed × (walking ? 0.5 : 1)` with
+`load = clamp(1 − 0.025 × max(0, kg − 8), 0.6, 1)`. Today's loadouts weigh 5.7–6.9 kg, so their factor is exactly
+1 and every speed stays; an M134 (18 kg) with a pistol, knife and grenades moves at 0.69 of its run speed.
+
+#### One tick of a soldier's hands
+
+Today's `stepWeapons`, generalised, same order:
+
+```ts
+export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
+  const prev = s.buttons;
+  const cycling = s.fireCooldown > 0;               // was it cycling as the tick began (held auto fire carries the remainder)
+  s.fireCooldown -= TICK_DT;
+  s.drawTimer = Math.max(0, s.drawTimer - TICK_DT);
+  s.actionTimer = Math.max(0, s.actionTimer - TICK_DT);
+  handleSwitching(ctx, s, cmd);                     // cmd.slot, cmd.item, the wheel, Q, a belt's cycle
+  if (pressedNow(cmd.buttons, prev, BUTTON.Use)) interact(ctx, s);
+  if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
+  toggleWorn(ctx, s, cmd);                          // cmd.equip
+  const item = held(s);
+  const def = item ? ITEMS.get(item.def) : HANDS;   // HANDS: no actions (seated, busy)
+  stepReload(ctx, s, item, def);
+  const fired = useHeld(ctx, wielderOf(s), item, def, cmd, prev, cycling);
+  if (!fired) s.fireCooldown = Math.max(0, s.fireCooldown);
+  recoverAccuracy(s, def, TICK_DT, fired);
+  carryItems(ctx, s);                               // heat, spin, regen, batteries of everything carried (nothing for today's eight)
+}
+```
+
+`useHeld` keeps today's button order: an Alt that acts on a press (zoom, a toggle) when drawn and not reloading →
+R (`canReload`, as `stepGun` does) → Fire's behaviour → Alt's behaviour only while Fire is up (the knife's stab).
+Every firing behaviour (hitscan, projectile, beam, stream) goes through one **trigger gate**, `pullTrigger()`,
+which is today's `stepGun` from "a press held through a draw is spent" to the cooldown carry: the kept press
+(`triggerArmed`, `TRIGGER_BUFFER`), the shell reload a fresh press interrupts, dry fire and the automatic reload,
+plus bursts, charges and spin. Behaviours differ only in what a round does.
+
+```ts
+export interface ActionBehaviour<A extends ActionDef = ActionDef> {
+  readonly kind: A["kind"];
+  /** Acts on the button's press (zoom, toggles, detonate) instead of every tick. */
+  readonly onPress: boolean;
+  /** One tick with the item in hand. True when it fired, swung or used this tick (spread and recoil skip their recovery). */
+  use(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, action: A, button: ButtonState): boolean;
+  /** Bots: hold the button or tap it, and whether the action reaches `dist`. */
+  botPress(action: A): "hold" | "tap";
+  reaches(action: A, dist: number): boolean;
+}
+```
+
+| Behaviour | `use` | Events | Used by |
+| --- | --- | --- | --- |
+| hitscan | trigger gate; the cone and recoil (`shotDirections`); one line per bullet or pellet from the muzzle, rising from the wielder's chest toward `aimZ`; bodies by `bodiesAlong`; carve smoke; falloff; `applyDamage` | shot, bullet, whizz, impact, hit | every gun, mounted MGs, the tank's coax |
+| projectile | trigger gate; spawn a projectile (§3.6) at the muzzle with the action's speed and pitch; the backblast's cone | shot, launch | RPG, grenade launcher, mortar, tank cannon, portal gun |
+| beam | while held and not locked by heat: a line every pulse, damage, a chance to burn, heat | beam, hit, impact | laser rifle |
+| stream | while held with fuel: `rays` short lines across a cone every pulse; `burning`; fire patches where they end | stream, hit | flamethrower |
+| melee | a swing on the trigger, or a pulse while held and revved: the nearest body in reach and arc, walls between block (today's rule) | melee, hit, impact | knife, machete, chainsaw, the shield's bash |
+| throw | pin, hold to aim, release throws with `throwLaunch` (today's `stepGrenadeHand`, `throwGrenade`) | pin, throw | grenades, Molotov, gas, flare, satchel |
+| deploy | a channel of `time` (`busy`), then the entity where `place` says, if the spot is valid | deploy | mines, tripwires, a placed satchel, the ammo box, the drone |
+| consume | a channel of `time`, then heal, cleanse, refill | use, heal | bandage, medkit |
+| toggle | on a press: the item's next mode, or a worn item on / off after `time` | toggle | USP-S, M4A1-S, Glock-18, FAMAS, gas mask, night vision, riot shield |
+| zoom | on a press: the next scope level (today's `setScope`) | scope | Longshot, AWP, SSG 08, AUG, SG 553, G3SG1, SCAR-20 |
+| detonate | on a press: set off every entity of that kind the soldier owns | detonate | satchel charges |
+
+**Wielders.** Behaviours never take a `Soldier`; they take a `Wielder`, so a mounted gun fires through the same code.
+
+```ts
+/** The firing state: the Soldier's own fields today (so a Soldier is one), and a mount record's (same names). */
+export interface HandState {
+  drawTimer: number; fireCooldown: number; reloadTimer: number; reloadStage: ReloadStage;
+  burst: number; spread: number; recoil: number; shotCount: number; sinceShot: number;
+  scope: number; actionTimer: number; triggerArmed: boolean; grenadeHold: 0 | 1 | 2;
+}
+export interface Wielder {
+  readonly hands: HandState;
+  readonly id: number;          // the soldier credited and named in events (a mount's gunner)
+  readonly jitterId: number;    // seeds shotJitter: the soldier's id, or the mount's entity id
+  readonly team: TeamId;
+  readonly x: number; readonly y: number; readonly vx: number; readonly vy: number;
+  readonly aim: number; readonly aimDist: number; readonly aimZ: number;
+  readonly muzzleZ: number;     // a standing soldier's AIM_HEIGHT; its stance's chest; a turret's barrel
+  readonly reach: number;       // MUZZLE_DISTANCE; a barrel's length
+  readonly mountId: number;     // -1: a soldier's own gun; else the entity (events carry it: the flash goes on its barrel)
+}
+```
+
+`wielderOf(s)` fills one scratch object per tick (no allocation); events gain an optional `mountId`.
+
+**Bots.** `BOT.burst / range / fireRange` move to `ItemDef.bot`; the trigger comes from `botPress` (today: auto, pump
+and melee held, semi and bolt tapped); `weaponSlot` becomes "the best usable item for this distance" by
+`bot.fireRange` with today's hysteresis (`BOT.swapBack`); scoping asks whether Alt is a zoom. Nothing a bot does
+with today's guns changes.
+
+**Commands** (appended, optional, sanitised to defaults, so today's literal commands stay valid):
+
+```ts
+export interface Command {
+  moveX: number; moveY: number; aimAngle: number; aimDist: number; buttons: number;
+  slot: number;         // a category index (−1 none): 0–3 mean what they mean today
+  // appended (F3)
+  aimZ?: number;        // height of the aim point: chest by default (client/aim.ts), the floor for throws, a drone's height when the cursor is on it
+  item?: number;        // hold this item (uid) now; −1 none
+  equip?: number;       // toggle this worn slot (0 face, 1 eyes, 2 arm); −1 none
+  seat?: number;        // move to this seat (§3.8); −1 none
+}
+// sanitise: aimDist up to 512 m (mortar targeting); aimZ within 0..20 m
+// BUTTON, appended: Crouch (the crouch round), Gadget (V: the arm slot's action — the shield's bash)
+```
+
+**Events** appended: `deploy`, `use`, `toggle`, `beam`, `stream`, `detonate`, `busy` (a channel starts or ends),
+`give`. Existing fields widen: `weapon` and `kind` become `ItemId` (the same strings for today's items), `switch.slot`
+a category index.
+
+### 3.6 Projectiles (F4)
+
+Everything in flight is one entity kind, `projectile`, configured by a `ProjectileDef` (content). Today's grenade
+physics is its `bounce` motion, untouched.
+
+```ts
+export interface ProjectileDef {
+  readonly id: ProjectileId;            // "he", "flash", "smoke", "molotov", "gas", "flare", "satchel", "40mm-he", "rpg-rocket", "mortar-he", "tank-ap", "portal-bolt"
+  readonly motion: "bounce" | "ballistic" | "rocket";   // MOTIONS (code)
+  readonly radius: number;              // GRENADE.radius 0.06
+  readonly gravity: number;             // 9.8
+  readonly drag: number;                // 1/s (0 for grenades, as today)
+  readonly bounce?: BounceDef;          // today's GRENADE numbers: restitutions, frictions, rollSpeed, quietImpact, substeps
+  readonly thrust?: { readonly accel: number; readonly burn: number; readonly top: number };   // RPG
+  readonly arm?: { readonly distance: number; readonly time: number };   // before it, a dud that bounces (a 40 mm arms at 10 m)
+  readonly fuse: number;                // s from launch (−1: none): HE 1.6, flash 1.4, smoke 1.5 (FUSE)
+  readonly trigger: "fuse" | "impact" | "rest-or-fuse" | "command";      // HE and flash: fuse; smoke: at rest or its fuse; rockets and shells: impact; satchel: the detonator
+  readonly hitsBodies: boolean;         // strikes bodies (rockets, shells), or bounces off them (grenades)
+  readonly tumble: number;              // rad/s at full throw (THROW_SPIN 16)
+  readonly payload: PayloadDef;
+  readonly incoming?: number;           // s before impact to announce it (the mortar's whistle, `incoming`)
+}
+
+export interface ProjectileEntity extends Entity {
+  def: ProjectileId;
+  item: ItemId;           // what launched it: the kill feed's icon, the look ("he", "rpg")
+  fuse: number;           // today's Grenade.fuse (−1: none)
+  spinRate: number;       // today's (the header's angle is today's spin)
+  resting: boolean;       // today's
+  bounces: number;        // today's
+  travelled: number;      // m flown (arming)
+  armed: boolean;
+}
+```
+
+Today's `Grenade` maps field for field: `kind` → `item` and `def` (the same strings), `ownerId` → `owner`, `spin` →
+`angle`. The three definitions carry today's constants: `he` → payload `blast` { 95, 4.5 m, lift 0.2, torso 1.0,
+push, carve }; `flash` → payload `flash` (the `FLASH` numbers); `smoke` → trigger `rest-or-fuse`, payload `area`
+`smoke`.
+
+**Motions** (`MOTIONS`, code):
+
+| Motion | What | Used by |
+| --- | --- | --- |
+| bounce | today's `stepGrenadeBody`: exact 2.5D flight in sub-steps, walls, floors, roofs, props and bodies as posts, rolling to rest; `predictArc` runs it for the client's arc | grenades, Molotov bottles, gas, flares, satchels, a 40 mm dud, the drone's bomb |
+| ballistic | gravity and drag, no bounce; each tick a swept line under the one line rule (rising or falling) against tiles, stems, dynamic blockers and bodies (`world.along`); impact → payload | 40 mm, mortar shells (high arcs clear walls: the line rule knows heights), tank shells |
+| rocket | thrust for `burn` s up to `top`, then ballistic; swept the same way | RPG |
+
+**Launching.** A throw keeps `throwLaunch` (speed solved by bisection with the sim's own physics so it ends at the
+cursor). A projectile action's `pitch: "solve-low" | "solve-high"` solves the pitch the same way for a fixed muzzle
+speed (a 40 mm lands on the cursor; a mortar shell drops on it from above), and the client draws the same prediction.
+
+**Payloads** (`PAYLOADS`, code; data in the definition), shared by projectiles, mines, satchels, barrels and vehicles:
+
+```ts
+export type PayloadDef =
+  | { readonly kind: "blast"; readonly damage: number; readonly radius: number; readonly lift: number; readonly bodyZ: number;
+      readonly penetration: number; readonly push: boolean; readonly carve: boolean; readonly tiles: number;
+      readonly doses?: Readonly<Partial<Record<StatusId, number>>>; readonly leaves?: AreaId }   // doses: deafened, dazed near it; leaves: burning ground
+  | { readonly kind: "flash"; readonly near: number; readonly far: number; readonly behind: number; readonly holdMax: number; readonly lift: number; readonly min: number }
+  | { readonly kind: "area"; readonly area: AreaId }
+  | { readonly kind: "portal" }
+  | { readonly kind: "spawn"; readonly entity: EntityKindId; readonly def: string; readonly count: number }
+  | { readonly kind: "none" };
+```
+
+`blast` is today's `explodeHe` generalised: the `explode` event (its `grenadeId` field names whatever went off;
+appended `item`, `payload`), smoke carved, loose things pushed (every kind marked `pushable`, walked kind by kind in
+today's order: weapons on the floor, then projectiles), bodies within the radius through `clearLine`, linear falloff,
+`applyDamage` of type `explosive` with the payload's penetration; tile damage and status doses only when the
+definition asks (never for today's HE). `flash` is today's `popFlash` giving `blinded` doses. `area` is today's
+`popSmoke` for any area definition (the cap, the `smoke` event for smoke).
+
+### 3.7 Areas (F5)
+
+Smoke, fire and gas are one entity kind, `area`, configured by an `AreaDef`. Smoke's definition holds today's
+constants, and the kind's fields keep `SmokeCloud`'s names, so an area **is** a `SmokeCloud` to the code that reads
+clouds: `lineOfSight`, `denseSpans`, the eye row, the veil, the FrameBuilder and the effects keep their signatures and
+receive `world.sightBlockers()` where they took `state.smokes`.
+
+```ts
+export interface AreaDef {
+  readonly id: AreaId;                  // "smoke" | "fire" | "fire-patch" | "gas" | "flare" | "zone"
+  readonly radius: number;              // SMOKE_RADIUS 3.5
+  readonly duration: number;            // SMOKE_DURATION
+  readonly swell: number;               // SMOKE_SWELL 2
+  readonly fade: number;                // SMOKE_FADE 2.5
+  readonly drift: { readonly share: number; readonly max: number };   // SMOKE_WIND_SHARE 0.05, SMOKE_DRIFT_MAX 0.3, on windAt; never off its ground
+  readonly sight?: { readonly blocks: number; readonly depth: number };                          // SMOKE_BLOCKS_SIGHT 0.5, SMOKE_SEE_DEPTH 0.75
+  readonly carve?: { readonly bullet: CarveKind; readonly blast: CarveKind; readonly max: number };  // CARVE
+  readonly apply?: { readonly status: StatusId; readonly dose: number; readonly z0: number; readonly z1: number; readonly walls: boolean };
+  readonly smotheredBy?: { readonly area: AreaId; readonly rate: number };     // CS2: smoke puts a Molotov out
+  readonly max: number;                 // at once, the oldest ending first (smoke: MAX_SMOKES 16, the uniform budget)
+}
+
+export interface AreaEntity extends Entity {
+  def: AreaId;
+  item: ItemId;              // what made it (the look, the kill feed)
+  age: number; duration: number; radius: number;   // SmokeCloud's names
+  carves: SmokeCarve[];
+  originX: number; originY: number;                // where the canister or bottle lies (always present now)
+  strength: number;          // 0..1: a fire being smothered, a flare burning out (1 for smoke)
+}
+```
+
+One tick of an area (phase 60): age and prune its holes (today); drift on the one wind (today's `driftSmoke`,
+`share` and `max` from the definition); be smothered where a dense `smotheredBy` area overlaps it (strength falls at
+`rate`, it ends at 0); apply its status to the bodies inside its current radius, within its height band, not
+through walls when `walls` (a `clearLine` from its centre at 0.5 m, as blasts reach bodies); end (`smokeEnd` for
+smoke, `areaEnd` for all). `smokeExtent(cloud)` becomes `areaExtent(area)` with swell and fade from the definition —
+the same numbers for smoke.
+
+| Area | Radius / life | Drift | Sight | Applies | Interactions |
+| --- | --- | --- | --- | --- | --- |
+| smoke | 3.5 m / 16.25 s | 0.05 of the wind, ≤ 0.3 m/s | blocks, carved by bullets and blasts | — | smothers fire |
+| fire (Molotov) | 2.5 m / 7 s | none | no | `burning` 0–1 m, not through walls | smothered by smoke |
+| fire-patch (flamethrower, burning debris, wrecks) | 0.8 m / 4 s | none | no | `burning` | smothered by smoke |
+| gas | 4 m / 14 s | 0.25 of the wind, ≤ 1 m/s | thins sight a little (later) | `gassed` 0–2 m, not through walls | — |
+| flare | 0.5 m / 30 s (a light) | none | no | optional `spotted` for the thrower's team at night | — |
+| zone | a mode's (bomb site, rescue zone, capture point) | none | no | — (the mode reads who is inside) | — |
+
+### 3.8 Seats, mounts, vehicles, emplacements, the drone (phases 7–8)
+
+Not an F-task: the roadmap's rule 5 names "seats and mounts" as a framework, and phases 7 and 8 build it first. The
+shape is fixed here so F1 and F3 leave room for it (the `Control` phase, `Wielder`, `Command.seat`).
+
+```ts
+export interface SeatDef {
+  readonly name: string;                 // "driver", "gunner", "passenger", "operator", "pilot"
+  readonly at: Point3 | "remote";        // where the soldier sits (entity frame); remote: its body stays where it stood (the drone's pilot)
+  readonly control: "drive" | "aim" | "fly" | "none";   // CONTROLS (code): what the seated soldier's command drives
+  readonly mounts: readonly number[];    // what it fires: Fire → mounts[0], Alt → mounts[1] (a tank's cannon and coax)
+  readonly exposure: number;             // 0 inside the armour .. 1 in the open: the band of its body left hittable (a Humvee's gunner 0.6)
+  readonly exit: Point3;                 // where it steps out (entity frame)
+}
+export interface MountDef {
+  readonly item: ItemId;                 // "m2", "pkm", "tank-cannon", "mortar-tube": ordinary items with a hitscan or projectile action
+  readonly at: Point3;                   // pivot (entity frame)
+  readonly arc: number;                  // half arc round the entity's facing (π: all round)
+  readonly turn: number;                 // rad/s toward the aim
+  readonly pitch: readonly [number, number];   // elevation limits (the mortar)
+}
+/** A mount in the state: a HandState (the soldier's field names) plus its item and where it points. */
+export interface MountState extends HandState { item: ItemInstance; yaw: number; pitch: number }
+
+// Soldier, appended: seat (entity id, −1 none), seatIndex
+// Seated kinds carry: seats: number[] (soldier id per seat, −1 empty), mounts: MountState[]
+```
+
+**The actor stage.** A seated soldier's command goes to `CONTROLS[seat.control]`: `drive` writes throttle, steer and
+brake into the vehicle's `input` fields; `aim` turns its mounts toward the aim (within arc and turn rate) and runs
+`stepHands` with the mount as the wielder (the same trigger gate, reloads, heat, events with `mountId`); `fly` steers
+the drone. E leaves (to the seat's exit if clear, else the nearest free spot); `Command.seat` changes seat. The vehicle
+moves in the control phase; its seated soldiers follow their seats there (a remote seat's body stays put, and can be
+shot). A seat's occupant is a body only in its exposure band; when the hull burns, occupants bail out, when it blows
+they take the blast.
+
+**Vehicles.** One entity kind, `vehicle`, driven by a `VehicleDef` and a drive model. Adding a vehicle is a
+definition and a look.
+
+```ts
+export interface VehicleDef {
+  readonly id: string;                   // the map's placement kinds: "car", "pickup", "humvee", "tank"
+  readonly name: string;
+  readonly size: { readonly length: number; readonly width: number; readonly height: number };   // the hull box; lines below its height stop at it
+  readonly drive: "wheeled" | "tracked"; // DRIVES (code)
+  readonly mass: number;                 // kg: pushes, crush damage, anti-tank mines
+  readonly engine: { readonly accel: number; readonly brake: number; readonly top: number; readonly reverse: number; readonly turn: number; readonly grip: number };
+  readonly hp: number;
+  readonly profile: string;              // facing armour (§3.4)
+  readonly seats: readonly SeatDef[];
+  readonly mounts: readonly MountDef[];
+  readonly damage: { readonly smoking: number; readonly burning: number; readonly burnTime: number };   // hp shares; seconds a fire burns before it blows
+  readonly explosion: PayloadDef;
+  readonly wreck: string;                // what is left: a box obstacle and line blocker with a fire patch for a while
+}
+
+export const HUMVEE: VehicleDef = {
+  id: "humvee", name: "Humvee", size: { length: 4.9, width: 2.3, height: 1.9 }, drive: "wheeled", mass: 2700,
+  engine: { accel: 6, brake: 12, top: 19, reverse: 6, turn: 1.6, grip: 9 }, hp: 900, profile: "light-vehicle",
+  seats: [
+    { name: "driver", at: { x: 0.3, y: -0.5, z: 0.8 }, control: "drive", mounts: [], exposure: 0.1, exit: { x: 0.3, y: -1.7, z: 0 } },
+    { name: "gunner", at: { x: -0.4, y: 0, z: 1.3 }, control: "aim", mounts: [0], exposure: 0.6, exit: { x: -2.9, y: 0, z: 0 } },
+    { name: "passenger", at: { x: 0.3, y: 0.5, z: 0.8 }, control: "none", mounts: [], exposure: 0.1, exit: { x: 0.3, y: 1.7, z: 0 } },
+  ],
+  mounts: [{ item: "m2", at: { x: -0.4, y: 0, z: 2.0 }, arc: Math.PI, turn: 2.5, pitch: [-0.2, 0.4] }],
+  damage: { smoking: 0.5, burning: 0.2, burnTime: 6 },
+  explosion: { kind: "blast", damage: 120, radius: 6, lift: 0.8, bodyZ: 1, penetration: 0.5, push: true, carve: true, tiles: 40 },
+  wreck: "humvee-wreck",
+};
+```
+
+Drive models step a 2D rigid body (position, heading, velocity, spin): `wheeled` a bicycle model with grip and
+slip, `tracked` skid steering that turns on the spot. The hull is a box against every solid tile (a car cannot
+climb a low wall), the props' posts, soldiers (pushed aside; above a speed, `crush` damage by mass × closing speed)
+and other hulls. Grenades bounce off hulls (the bounce motion's posts gain boxes); lines stop at them (dynamic line
+blockers, `LAYER.Blocker`, consulted by `traceWorld()` = `traceLine` + blockers — bullets, sight, blasts).
+Controls come in two styles, a setting: "tank" (W / S throttle, A / D steer) and "arcade" (drive toward the stick).
+
+**Emplacements** (`EmplacementDef`: one mount, one seat, hp, profile): the MG nest (mount `m2` or `pkm`, heat, an
+operator exposed at 0.5) and the mortar pit (mount `mortar-tube`: a projectile action with `pitch: "solve-high"`,
+ammo HE / smoke / illumination, a seat whose look opens the targeting view). A **turret** later is an emplacement a
+brain operates instead of a soldier.
+
+**The drone** (`DroneDef`: speed, altitude 4 m, battery, hp, bombs, spotting): a `drone` entity (body band 3.7–4.3 m:
+over walls and roofs, hit only by lines aimed up at it — `Command.aimZ`) with a remote `pilot` seat. `fly` moves it;
+Fire drops a bomb (a bounce projectile falling from 4 m); every 0.5 s it gives `spotted` to hostile soldiers on its
+screen (the bots' `botView` from its point) in line of sight from its height. At 0 battery it falls and blows; the
+pilot's seat frees. Deploying the `drone` item spawns it and seats the pilot at once (`DeployAction.pilot`).
+
+**The camera** follows what the local player controls: the drone from a remote seat, a vehicle (a wider view, the
+look-ahead along its velocity), the mortar's targeting view, else the soldier (client, from the seat's look).
+
+**Bots** gain brain kinds (`BRAINS`, code): `driver` (A* on the map's road graph, then keeping to the lane), `gunner`
+and `operator` (the soldier bot's senses from the mount's height, turn limits, bursts); a soldier bot decides to
+enter a seat in phase 9.
+
+### 3.9 Teams and game modes (F6)
+
+```ts
+export type TeamId = number;             // an index into state.teams; −1: none (the map, a dummy)
+
+export interface TeamDef {
+  readonly id: string;                   // "raiders", "taskforce", "zombies", "hostages", "everyone" (free-for-all)
+  readonly name: string;                 // "Raiders"
+  readonly skins: number;                // how many looks (the client's TEAM_LOOKS lists them); SKINS_PER_TEAM today
+  readonly actor: ActorId;               // its members' body: "soldier", "zombie", "hostage"
+  readonly roster: { readonly names: readonly string[]; readonly primaries: readonly ItemId[] };   // bot names and guns (client/game.ts, ui/roster.ts today)
+}
+export interface TeamState { def: string; spawns: number; score: number }   // spawns: the map's spawn group (a placement's team number) it uses
+
+// SimState, appended
+teams: TeamState[];
+relations: number[];                     // n × n: REL.Ally 0, REL.Enemy 1, REL.Neutral 2 (REL.Self −1 is never stored) — set by the mode; a team hostile to itself is free-for-all
+mode: { id: string; state: JsonObject };
+```
+
+Every `a.team === b.team` becomes a relation:
+
+```ts
+export function relation(ctx: SimContext, a: Side, b: Side): Relation {
+  if (a.id === b.id) return REL.Self;
+  if (a.team < 0 || b.team < 0) return REL.Neutral;
+  return ctx.state.relations[a.team * ctx.state.teams.length + b.team] as Relation;
+}
+export const friendly = (ctx: SimContext, a: Side, b: Side): boolean => relation(ctx, a, b) <= REL.Ally;   // Self or Ally
+export const hostile = (ctx: SimContext, a: Side, b: Side): boolean => relation(ctx, a, b) === REL.Enemy;
+```
+
+With two teams, each allied with itself and hostile to the other, today's rules come out unchanged: bullets skip
+friends unless friendly fire is on (`targetsFor`), a blast skips friends but not the thrower (`blastTargets`), kills
+count against enemies only, bots fight and hear enemies only. The skins' `SKINS_PER_TEAM` becomes each team's
+`skins`, and `placementTeam` accepts any team index the mode maps a spawn group to.
+
+**Actors** (`ACTORS`, content) give a soldier its body: radius, hp, the heights per stance (eye, chest, top — the
+crouch round's numbers move here), a speed factor, its resistance profile, the categories it may carry and its
+default brain. `Soldier.actor` is appended (`"soldier"` for everyone today); a zombie is a soldier whose actor is
+`zombie` (claws: a built-in melee item) on the zombies team; a hostage one whose actor is `hostage`.
+
+```ts
+export interface GameModeDef<S extends JsonObject = JsonObject> {
+  readonly id: string;                                 // "sandbox", "tdm", "dm", "ctf", "defuse", "hostage", "zombies"
+  readonly teams: readonly string[];                   // TeamDef ids, in team-index order
+  relations?(a: number, b: number): Relation;          // default: allied with itself, hostile to the rest
+  readonly rules?: Partial<SimRules>;                  // the defaults it plays with
+  setup(ctx: SimContext): S;                           // its state; flags, bomb sites, zones, waves spawned as entities
+  loadout(ctx: SimContext, s: Soldier, st: S): readonly LoadoutEntry[];   // what a (re)spawn carries
+  spawnAt(ctx: SimContext, s: Soldier, st: S): SpawnSpot | null;
+  respawnDelay(ctx: SimContext, s: Soldier, st: S): number | null;       // null: waits for the next round
+  onKill(ctx: SimContext, victim: Soldier, info: DamageInfo, st: S): void; // scoring
+  onEvent?(ctx: SimContext, e: SimEvent, st: S): void;
+  tick?(ctx: SimContext, st: S): void;                 // timers, waves, win checks → `mode` events
+}
+```
+
+**Sandbox**, the first mode, is today's rules moved behind the interface: teams raiders and task force; the loadout
+of `resetLoadout` (the soldier's spawn primary, sidearm, knife, one of each grenade); `spawnSpot(team, index + 1)`;
+`rules.respawnDelay` / `botRespawnDelay` with Space after `MIN_DEAD_TIME`; `onKill` = today's `kills` / `deaths`
+and the gun flung along the blow. Modes with rounds call `world.clearRound()` (removes round-scoped kinds) and
+respawn everyone; their round number, timers, money, flags and waves live in `state.mode.state`.
+
+### 3.10 Presentation registries (F7)
+
+Everything a player sees and hears of a definition is found by its id, in the client, in the definition's own
+family file. The sim never imports it; the lint test (principle 2) keeps id strings out of the systems.
+
+```ts
+// src/client/looks/
+export interface ItemLook {
+  readonly id: ItemId;                      // the item it dresses
+  readonly model: ModelId;                  // in hand, on the floor, on a rack, in flight (a thrown grenade)
+  readonly hold: HoldStyleId;               // "rifle" | "pistol" | "knife" | "grenade" | "heavy-hip" | "launcher" | "shield-pistol" | "chainsaw" | "flamer" | "item"
+  readonly holdOffset?: Point3;             // today's holdFor tweaks (the Longshot sits 2 cm further forward and up)
+  readonly reload: ReloadStyleId;           // "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "belt-box" | "rocket" | "cell" | "canister" | "none"
+  readonly cycle?: "pump" | "bolt";         // the action worked after each shot (today's CYCLE_TIME)
+  readonly fire: FireStyleId;               // "gun" | "shotgun" | "suppressed" | "minigun" | "beam" | "stream" | "launch" | "melee" | "throw" | "none"
+  readonly gun?: GunLook;                   // the gun styles' parameters: today's GUN_LOOK entry
+  readonly sound: SoundLook;
+  readonly icon: IconId;                    // kill feed, HUD, pickup hint, loadout picker
+  readonly crosshair: "cone" | "dot" | "arc" | "none";
+  readonly arc?: boolean;                   // draw the predicted path while held (throws, launchers)
+}
+```
+
+**Models from parts.** A model is a list of primitive parts in its own frame; the weapon frame is today's (x along
+the barrel from the firing hand's grip, y right, z up).
+
+```ts
+export type PartShape = "bar" | "tube" | "box" | "disc" | "sphere" | "cluster" | "custom";
+export interface PartDef {
+  readonly shape: PartShape;
+  readonly x0: number; readonly x1: number;  // along the axis
+  readonly y: number; readonly z: number;    // across, up
+  readonly w0: number; readonly w1: number;  // half widths at x0 and x1 (a taper)
+  readonly h: number;                        // half height; 0 = a flat part laid at z (guns, today's `bar` / `wpart`)
+  readonly mat: MaterialId;                  // "black", "metal", "steel", "tan", "olive", "wood", "brass", "glass", "lens-red", "emissive"
+  readonly anim?: "action" | "spin" | "mag" | "heat" | "light" | "turret" | "barrel" | "wheel" | "track";
+  readonly n?: number;                       // a cluster's barrels (the M134's six)
+  readonly custom?: number;                  // the escape hatch: a hand-written GLSL part
+}
+export interface ModelDef {
+  readonly id: ModelId;
+  readonly parts: readonly PartDef[];        // ≤ 32 for items, ≤ 64 for vehicles and emplacements
+  readonly anchors: WeaponGeometry;          // today's butt, muzzle, bore, support, port, magWell, handle, travel, kick: the rig's grips and the effects' anchors
+}
+
+// A sketch of today's Carbine as parts (the look test compares it with drawCarbine side by side):
+const CARBINE_MODEL: ModelDef = {
+  id: "carbine",
+  anchors: { butt: -0.31, muzzle: 0.53, bore: 0.05, support: P(0.27, -0.005, 0.01), port: P(0.07, 0.03, 0.05), magWell: P(0.085, 0, -0.03), handle: P(-0.08, 0, 0.07), travel: 0.06, kick: 0.055 },
+  parts: [
+    { shape: "bar", x0: -0.31, x1: -0.14, y: 0, z: -0.005, w0: 0.036, w1: 0.024, h: 0, mat: "black" },            // stock
+    { shape: "bar", x0: -0.15, x1: 0.13, y: 0, z: 0.012, w0: 0.017, w1: 0.017, h: 0, mat: "black" },              // receiver
+    { shape: "bar", x0: 0.13, x1: 0.37, y: 0, z: 0.004, w0: 0.022, w1: 0.02, h: 0, mat: "tan" },                  // handguard
+    { shape: "bar", x0: 0.37, x1: 0.5, y: 0, z: 0, w0: 0.008, w1: 0.008, h: 0, mat: "metal" },                    // barrel
+    { shape: "bar", x0: -0.1, x1: -0.075, y: 0, z: 0.02, w0: 0.03, w1: 0.03, h: 0, mat: "black", anim: "action" },  // charging handle
+    { shape: "disc", x0: 0.055, x1: 0.055, y: 0, z: 0.045, w0: 0.009, w1: 0.009, h: 0, mat: "lens-red" },         // red dot
+    // … sight body, muzzle device, weapon light (anim "light")
+  ],
+};
+```
+
+At boot every `ModelDef` is packed into the **model atlas**, an RGBA32F texture with a row per model and three texels
+per part, bound on texture unit 11 (free per ARCHITECTURE.md). GLSL gets `drawModel(s, row, origin, yaw, pitch, anim,
+px)`, which loops the row's parts, each culled by its own bounds first. The soldier shader draws the held item with
+it (`uExtra[15].x` becomes the model row, not `WEAPON_KIND`); one `model` entity shader draws pickups, racks,
+projectiles, emplacements, drones and vehicles. Flat parts are laid at their height (guns, today's technique);
+solid parts (`h > 0`) are met by the camera ray, as the soldier's limbs are (hulls, wheels, turrets, sandbag rings).
+This is the skins round's idea — a look is a parameter set, not a new shader — at scale: small tables (palettes,
+team colours) stay generated GLSL constants as the skins do; models go in a texture because 35 guns × ~20 parts is
+too much for constant arrays (compile time, registers) and must load from data later. Today's five guns and three
+grenades first become `custom` parts (pixel-identical); ports to plain parts come with side-by-side screenshots, and
+a gun keeps its custom part if the port looks worse.
+
+**Rig styles.** `HOLDS` gains hold styles (heavy-hip, launcher on the shoulder, shield and pistol, chainsaw, flamer,
+item in both hands, and a seated pose from the seat's look); `holdFor`'s per-id tweaks become `holdOffset`. Reload and
+cycle keyframes become styles computed from the model's anchors: today's `magReloadKeys(id)` with its two id tests
+becomes `magReloadKeys(anchors, style)`, the shell reload reads the model's anchors instead of the Scattergun's,
+`CYCLE_TIME` comes from the cycle style. New styles: belt box (cover up, belt out, belt in, cover down), rocket (a
+round into the tube), cell and canister (swap), none.
+
+**Fire-effect styles** (`FIRE_STYLES`, code, one module each, handlers for the events it answers, parameters from
+the look):
+
+| Style | What it draws | From |
+| --- | --- | --- |
+| gun | muzzle star and its shadowed light, smoke wisp, brass, tracer, the magazine on a reload, kick and shake (the local player) | today's `effects-guns.ts` with `GunLook` |
+| shotgun | gun + pellet tracers and extra sparks | today's `=== "scattergun"` branches (`pellets > 1` in the def) |
+| suppressed | gun with a small flash, no light, a faint tracer | a mode tag (USP-S, M4A1-S) or the item (MP5-SD) |
+| minigun | gun with a flash light every third shot, one casing in four, a smoke plume, the barrels glowing with heat | M134 |
+| beam | a core and a halo segment from the muzzle to the end every frame, lights along it, scorch decals, heat glow | laser rifle |
+| stream | flame particles (lit `Fire`) with drag and gravity along the stream, nozzle and mid lights, heat haze | flamethrower |
+| launch | muzzle blast, the backblast's dust cone, the projectile renderer's smoke trail | RPG, 40 mm, mortar, tank |
+| melee | a swoosh trail, sparks off walls | knife, machete, chainsaw, bash |
+
+Hits and impacts dispatch by damage type and surface: bullets and pellets as today, explosive, fire (no blood, an
+ember), laser (a scorch and a glow), crush. Payload looks (blast, flash, area) are today's `effects-blasts.ts`
+parameterised by size (a mortar's blast is an HE's scaled up; a vehicle's adds a fireball column and a wreck fire).
+
+**Sound looks.** Today's `ShotVoice` is already a parameter set (crack, body, thump, tail, roll, action): 35 guns are
+35 of them, in the looks, not in `synth-guns.ts`.
+
+```ts
+export interface SoundLook {
+  readonly shot?: ShotVoice | { readonly loop: LoopId };   // a one-shot voice, or a loop (the M134's burr)
+  readonly cycle?: "pump" | "bolt";
+  readonly reload: { readonly light: number };             // today's `pistolish` 1.35
+  readonly draw: "rifle" | "pistol" | "knife" | "grenade" | "heavy";
+  readonly casing: "brass" | "shell" | "none";
+  readonly casingDelay?: number; readonly cycleDelay?: number;   // today's CASING_DELAY, CYCLE_DELAY
+}
+```
+
+**Loops** (`LOOPS`, client code) are new: voices started, driven every frame from the state and stopped by the audio
+director — engines by throttle, the chainsaw's rev, the M134's spin and burr, the flamethrower's hiss, the laser's
+hum, fire crackle, the drone's buzz, a gas hiss — the nearest 12 at once (one-shots keep `MAX_VOICES` 56).
+
+**HUD and icons.** `ICONS` (SVG paths in today's 64 × 20 kill-feed frame; `ui/glyphs.ts`'s paths are the first
+entries) for items, entity defs, statuses and "world"; the slot strip becomes the category strip (keys 1–7, owned,
+active); belts show chips for the grenade, deployable and consumable categories; the held item's gauges come from its
+definition (magazine and reserve, heat, spin, fuel, battery, mode); statuses as icons; a channel's progress
+(bandaging, planting, defusing); a seat HUD by control (speed, the hull by face, the mount's ammo and heat); the mode's
+HUD by mode id (`MODE_HUDS`: timers, scores, flags).
+
+**Entity renderers** (`ENTITY_RENDERERS`, one file per kind, per-track lists as client systems have):
+
+```ts
+export interface EntityRenderer<E extends Entity = Entity> {
+  readonly kind: EntityKindId;
+  attach?(ctx: ClientContext): void;        // its own events (a mine's click, a hull going up)
+  draw(ctx: ClientContext, frame: FrameInfo, e: E, pose: Pose, out: DrawLists): void;
+  /** Default: drawn when friendly, or seen at its height (Visibility.canSee). Mines: their team only. Areas: always. */
+  visible?(ctx: ClientContext, e: E): boolean;
+}
+```
+
+One `entities` client system walks `state.entities`, interpolates, applies the fog of war once and calls the
+renderer. Today's `drawGrenades`, the soldier system's dummies and drops and `drawSmokes` become the first renderers
+(the same draw calls and `order` values).
+
+**Team, status and mode looks.** `TEAM_LOOKS`: name, CSS colour, and per skin the soldier palette's row — the shader
+takes a palette row (`uP[0].z`), not a team number, so `RAIDER = team < 0.5` goes and N teams are N × skins rows of
+the generated tables. `STATUS_LOOKS`: burning (flames on the body and a flickering light), bleeding (drips, a trail
+of decals), gassed (a cough, a blur and a green tint for the local player), dazed (a sway), spotted (an outline and a
+radar mark for the spotter's team).
+
+### 3.11 The hook layer (F8)
+
+```ts
+export interface HookList<F extends (...args: never[]) => unknown> {
+  add(fn: F, order?: number): () => void;   // lower order first, then registration order; returns the removal
+}
+export interface SimHooks {
+  readonly preStep: HookList<(ctx: SimContext) => void>;
+  readonly postStep: HookList<(ctx: SimContext) => void>;
+  readonly damage: HookList<(ctx: SimContext, targetId: number, info: DamageInfo) => DamageInfo | null>;   // change or cancel a blow
+  readonly heal: HookList<(ctx: SimContext, targetId: number, amount: number, source: string) => number>;
+  readonly spawn: HookList<(ctx: SimContext, s: Soldier) => void>;
+  readonly death: HookList<(ctx: SimContext, victimId: number, info: DamageInfo) => void>;
+  readonly use: HookList<(ctx: SimContext, s: Soldier, item: ItemInstance, action: ActionDef) => boolean>;   // false vetoes
+  readonly interact: HookList<(ctx: SimContext, s: Soldier, e: Entity) => boolean>;                           // false vetoes
+  readonly event: HookList<(ctx: SimContext, e: SimEvent) => void>;       // every emitted event, after the listeners, inside emit
+}
+```
+
+Rules: hooks are configuration, like the map — a Sim built with the same mode and scripts has the same hooks in the
+same order, so determinism holds. A hook writes the sim only through its API (`applyDamage`, `heal`, `give`,
+`world.spawn`, the mode's state), never reads a clock or `Math.random` (`ctx.random()` draws from `state.rng`), and
+keeps its own data in `state.script` (a JSON object, hashed and snapshotted). The bots' hearing — `hearEvent`, called
+inside `emit` today — becomes the first `event` hook; the mode registers its own at setup. Later, scripts run in a
+sandboxed interpreter that sees only this API, each hook with an instruction budget, and content packs register
+definitions before the first Sim.
+
+### 3.12 Determinism, snapshots, multiplayer
+
+- **What keeps it deterministic**: principles 1–6; phases (§3.3); queries sorted by id; hooks as configuration; the
+  derived hash synced, never read stale.
+- **Randomness streams**: `state.rng` for decisions (bots, flung weapons, as today); `shotJitter(jitterId, shot,
+  salt)` for spread and recoil (as today); `entityJitter(id, counter, salt)` for per-entity variation (a fire's
+  flicker in the sim, a mine's arming delay), so one entity's draws never shift another's; the client's cosmetic
+  `Rng` stays separate.
+- **Hashes**: `stateHash()` covers everything that changes behaviour, entities and mode state included; derived
+  indexes are outside the state by construction. `contentHash()` covers the definitions.
+- **Snapshots**: `structuredClone(state)`; `new Sim(map, { snapshot })` rebuilds the derived indexes and checks the
+  content hash; `state.version` (appended) lets saved states migrate later.
+- **Multiplayer** (later): the server runs the Sim; clients send numbered commands; snapshots go out at 20–30 Hz as
+  per-id deltas (soldiers and entities are id-keyed records, so the diff is generic), filtered by what each player
+  can see or hear with the sim's own `lineOfSight` and hearing ranges — the fog of war becomes real; each client
+  predicts its own soldier with the same code and interpolates the rest (today's `Interpolator`); lag compensation
+  keeps a short history of body positions beside the hash. String ids travel as registry indices.
+- **Engines**: V8 (the browser) and JavaScriptCore (Bun) may differ in the last bit of `Math.sin` or `atan2`. The
+  plan is server-authoritative, so a client never needs the server's bits and `stateHash` compares runs of one
+  engine (tests, replays). If lockstep across engines is ever wanted, a `sim/fmath.ts` of polynomial trigonometry
+  (like the weather's integer-hashed noise) replaces those calls.
+
+### 3.13 How the work in flight fits
+
+| Round | What it adds | How it fits |
+| --- | --- | --- |
+| Weather (landed: `694221b`, `fe4154d`) | `rules.windX / windY / visibility / stepHearing`, `windAt()`, the client's `WeatherState` | areas drift on `windAt` with per-definition shares (smoke's are today's); gas drifts faster, flares sway; `visibility` also limits drone spotting and gunners; rain dousing fires later is an appended `rules.wetness` that fire areas read |
+| Team skins (sim landed `2712763`; client in flight) | `Soldier.skin`, `SKINS_PER_TEAM`, the skin table and its generated GLSL | `TeamDef.skins` replaces the constant; `validSkin(skin, team)`; the shader's `RAIDER = team < 0.5` becomes a palette row from `TEAM_LOOKS` (P6a); zombies and hostages are more rows |
+| The fallen (`aa128cf`) | bodies stay on their floor, judged where they lie | unchanged; a soldier killed in a seat falls with the hull as its wall |
+| Crouch (queued) | `Soldier.stance`, `BUTTON.Crouch`, stance heights, chest-to-chest bullets | the heights move into `ACTORS` (eye, chest and top per stance); a body's band is its stance's top; hitscan lines start at the wielder's chest and rise toward `aimZ`, so a crouched body behind a low wall is covered by the line rule, no special case. Crouch should land before P3a.2 (the hitscan behaviour), or P3a.2 adopts its helpers as they are |
+| Dust Valley (placements landed `3cc6aa0`; builder in flight) | `EntityPlacement { kind, x, y, angle, params }`, `PLACEMENT_KINDS`, `RoadGraph`, props anywhere, `radarRange` | `SPAWNERS[kind]` turns placements into entities at `populate()`; a rack's `weapon` and `params.item` become ItemIds; `params.team` a team index; the road graph feeds the driver brain; the static prop index (§7) keeps lines and movement fast among its many props |
+| Flashbang rework (queued) | light and bang, partial whiteouts, bots too | best on F2: the light gives `blinded`, the bang `deafened` and `dazed`; if it lands first, F2 migrates its fields as it migrates today's |
+
+### 3.14 Recipes: what adding something takes
+
+| To add | Sim (data) | Sim (code) | Client | Nothing else |
+| --- | --- | --- | --- | --- |
+| a gun (the AK-47) | an `ItemDef` in `content/items-rifles.ts` | — | an `ItemLook` + a `ModelDef` (parts) + a `ShotVoice` + an icon path in the rifles' look files | no system, HUD, bot or audio file changes; the content lint and the arsenal scenario pick it up |
+| a throwable (the Molotov) | `ItemDef` (throw) + `ProjectileDef` (bounce, trigger `impact`, payload area `fire`) | — | look, model, the fire area's renderer (shared) | — |
+| a mechanic (a charge trigger, a new behaviour) | the definition field | one behaviour or trigger module + one registry line + its tests | a fire style if it looks new | — |
+| a vehicle (a quad bike) | a `VehicleDef` + a placement kind on the map | — (a new drive model, e.g. a boat, is one `DRIVES` entry) | a model (hull, wheels, lights), an engine loop, an icon, the seat camera | — |
+| a status (poisoned) | a `StatusDef` | — | a `StatusLook` | — |
+| a mode (TDM) | `TeamDef`s | a `GameModeDef` module | a mode HUD | — |
+
+---
+
+## 4. Coverage: every roadmap item
+
+Each row names what the item needs from the foundation. "Code" is a behaviour, kind, motion, payload, drive, control
+or brain that already exists in the design; the few rows that add code say so, and that code is one module behind a
+registry entry, not a branch in someone else's file. Presentation: model (parts), hold, reload / cycle style, fire
+style, sound look or loop, icon, renderer.
+
+### Phase 3 — guns
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver | nine secondary `ItemDef`s; ammo 9mm, .45, 5.7, .50 AE, .357; Glock-18: `modes` semi / burst 3 on Alt; USP-S: `modes` suppressed / bare (damage, spread and a `silenced` tag), 1.2 s toggle; CZ75-Auto: `press: "hold"`; R8: `press: "charge"` 0.4 s, Alt a fast fan (`press: "hold"`, wide spread) | hitscan, toggle; trigger press / burst / hold / charge | bullet; penetration per ammo (Five-SeveN high) | pistol hold; slide as an `action` part; mag-pistol reload (R8: a cylinder-swing style); gun or suppressed style (by mode tag); nine `ShotVoice`s; icons |
+| SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon | seven primary `ItemDef`s, `press: "hold"`; MP5-SD tagged `silenced`; P90 50 rounds, Bizon 64 | hitscan | bullet | rifle hold (compact models); the P90's top magazine and the Bizon's helical one are parts; mag-rifle reload; gun / suppressed style |
+| Shotguns: Nova, XM1014, Sawed-Off, MAG-7 | four primary defs, `pellets` 8–12, `falloffStart`; Nova and Sawed-Off shell reload + pump; XM1014 `press: "hold"`, shell reload; MAG-7 a magazine (`reload: mag`) | hitscan (pellets) | pellet | pump cycle (Nova, Sawed-Off); shotgun style; shell or mag-rifle reload; shell casings |
+| Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000 | eight primary defs; FAMAS `modes` auto / burst 3; M4A1-S suppressor mode; SG 553 and AUG `alt: zoom` 1 level; ammo 5.56, 7.62 | hitscan, toggle, zoom | bullet (7.62 penetrates more) | rifle hold; the bullpups (AUG, F2000) are models whose anchors put the grip and magazine well behind the trigger — the rig's IK follows the anchors, no new hold; gun / suppressed style |
+| Snipers: SSG 08, AWP, G3SG1, SCAR-20 | four primary defs; SSG 08 and AWP `press: "press"` + `settles` (bolt), G3SG1 and SCAR-20 semi-auto; all `alt: zoom` 2; `.338`, 7.62 | hitscan, zoom | bullet, high penetration | bolt cycle (SSG, AWP); rifle hold with a `holdOffset`; scope parts; the existing scope post layer |
+| Heavy: M249, Negev, M134 minigun | M249, Negev primary (`lmg`), belt 100 / 150; Negev's spread tightens as it fires (`SpreadDef.perShot` < 0 after a count — one optional field); M134 heavy with `spin` (Alt spins up), `heat`, weight 18 kg (slow) | hitscan; spin and heat in `carryItems` | bullet | heavy-hip hold (M134); belt-box reload; minigun style (lights rate-limited, a casing in four, heat glow on a `cluster` of six spinning barrels); M134 spin and burr loops |
+| Sandbox "give weapon" picker; racks and spawns | `sim.give(id, item)` (a sandbox action, `give` event); racks and `item` placements hold any `ItemId` | the rack / item-spawn kind (P1.5) | — | the panel lists `ITEMS` by category with icons and names; the rack renderer draws any item's model |
+
+### Phase 4 — melee and special weapons
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Machete | melee def: wider `arc`, `reach` 1.3, Alt a heavy chop | melee | `blade` (a damage type that carries `bleeding`; today's knife keeps `melee`, no bleeding) | knife hold, machete model, melee style (swoosh), chop sounds |
+| Chainsaw | melee def with `pulse` (continuous while held) + `spin` (revs with Alt or Fire, fires only revved) + fuel as its magazine (canister reload), 7 kg | melee, spin | `blade`, bleeding | chainsaw hold; a chain `anim` part; continuous sparks and blood; idle / rev loop |
+| Laser rifle | heavy def: `beam` (range 40 m, damage per 1/32 s pulse), `heat` (locks), a cell magazine with `regen` | beam | `laser`; a chance of `burning` | beam style (core, halo, lights along it, scorches, the barrel glowing), hum loop |
+| Flamethrower | heavy def: `stream` (7 m, 0.25 rad cone, 5 rays per 1/16 s pulse), fuel magazine, 20 kg | stream; area `fire-patch` where the rays end | `fire`; `burning` | flamer hold, a tank on the back (a worn model part), stream style (flames, lights, heat haze), hiss loop |
+| Portal gun | heavy def: `projectile` (`portal-bolt`) on Fire (blue) and on Alt (orange); payload `portal` | **new code**: the `portal` kind (a pair per owner on wall faces) and one `transit` query consulted by soldier movement, the bounce and ballistic motions and hitscan lines (two hops at most); bots do not path through portals | — | a portal renderer on the face (a swirling rim, not a view through), a light, a whoosh |
+| Riot shield | equipment, worn `arm`, `raisedWith` secondary and melee (a primary or heavy lowers it); passive `block` { arc 1.2 rad; bullets, pellets, melee × 0; explosive × 0.4 }; `Gadget` = bash (melee, heavy, a `dazed` dose); 6 kg | the passive block in `applyDamage`: a blocked blow becomes an `impact` on the shield (metal), not a `hit` | melee, dazed | shield-pistol hold, a shield model as a worn part, sparks on it, a bash style |
+
+### Phase 5 — explosives, throwables, deployables
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| RPG | heavy def: `projectile` `rpg-rocket` (`pitch: "level"`, backblast 4 m), `alt: zoom` 1; ammo `rpg-heat` (penetration 0.9), one round, rocket reload | projectile; motion `rocket` (thrust, arms at 5 m, impact); payload `blast` (+ tile damage) | explosive; backblast damage and push | launcher hold; launch style (backblast dust); rocket renderer (flame, smoke trail, light); whoosh loop; a big blast |
+| Grenade launcher (40 mm) | heavy def: `projectile` `40mm-he` (`pitch: "solve-low"`: it lands on the cursor), one round; ammo `40mm-he` (a smoke round is another ammo type naming another projectile) | projectile; motion `ballistic` (arms at 10 m; a dud before bounces) | explosive | launch style (small), the predicted arc, a small blast |
+| Molotov | grenade def (throw) → `molotov` (bounce; trigger `impact`: it breaks) → payload area `fire` | throw, bounce, payload `area`, area `fire` (smothered by smoke) | fire; `burning` | a bottle with a burning rag (a light), the fire area's renderer (flames, light, heat haze, scorch), crackle loop |
+| Gas grenade | grenade def → `gas` (bounce, fuse 1.5) → area `gas` (drifts at 0.25 of the wind) | area `gas` applies `gassed`; the gas mask's passive blocks it | gas; `gassed` | a yellow-green lit haze, hiss, the local player's cough, blur and tint |
+| Flare | grenade def → `flare` (bounce, fuse 0.5) → area `flare` (a 30 s light; at night optionally `spotted` for the thrower's team) | area | — (glare: `blinded` doses to night-vision users near it) | a red, flickering, shadowed light, sparks, smoke, hiss |
+| Mines: anti-personnel and anti-tank | deployable defs → `mine` kind with a `MineDef` (who sets it off: bodies — AP; ≥ 1000 kg hulls — AT; radius; arming 2 s; payload; seen only by its team; 10 hp, so shooting one sets it off) | deploy; kind `mine` (`trigger` from the hash, `LAYER.Trigger`) | explosive; AT: penetration 1 (it beats every face) | a half-buried disc (AT: a larger one), an outline for its team, a click before it goes |
+| Laser tripwire mines on walls | deployable def, `place: "wall"` (a face within 1.5 m) → `tripwire` kind: its beam runs along the face's normal to the next solid (≤ 8 m); a body crossing it (`world.along`) sets it off; payload `blast` with a forward cone | deploy; kind `tripwire` | explosive | a small box on the wall, a thin red line (faint to enemies, bright to its team and through night vision), a beep |
+| Satchel charge | deployable def (throw it or place it: a projectile with trigger `command`), `alt: detonate`; payload `blast` with large tile damage (breaks walls once they are breakable) | throw, detonate | explosive | a canvas pack with a blinking LED, the detonator's click |
+
+### Phase 6 — equipment and consumables
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Bandage | consumable: `consume` { 2 s channel, 10 hp over 3 s, cleanse bleeding } | consume, `heal`, `busy` | ends `bleeding` | item hold, a wrap animation, a rip, the HUD's channel bar |
+| Medkit | consumable: `consume` { 3.5 s, 50 hp, cleanse bleeding and burning } | consume | ends both | a case model, zip sounds |
+| Ammo box | deployable: `deploy` (ahead, 1 s) → `supply` kind (interact: refills the reserves of the guns you carry to their `ammo.reserve`; 4 uses; its team) | deploy, interact | — | a crate model, the HUD's prompt, a clack |
+| Gas mask | equipment, worn `face`, 1 s toggle; passive `immune: ["gassed"]` | toggle | blocks `gassed` | a mask part on the head, a vignette and breathing loop for the local player |
+| Night vision | equipment, worn `eyes`, 0.5 s toggle; passive `doses: { blinded: 1.6 }`, battery 120 s | toggle, batteries in `carryItems` | more `blinded` from flashes and flares | goggles part (flipped down), a new post layer (green phosphor, amplified light, noise, lights blooming) for the local player |
+
+### Phase 7 — emplacements and the drone
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Mounted machine-gun nests | placement `mg` → emplacement `mg-nest`: mount `m2` / `pkm` (hitscan, `heat`), an operator seat (control `aim`, exposure 0.5), arc ± 60° | seats, control `aim`, hitscan through a mount wielder; brain `operator` (bots man them) | bullet; the operator is hittable in its band | tripod gun model (turret anim), sandbag ring, a kneeling pose, heat glow, the E prompt |
+| Mortar pit | placement `mortar` → emplacement `mortar-pit`: mount `mortar-tube` (`projectile`, `pitch: "solve-high"`, one round); ammo HE / smoke / illumination (each names its projectile); `mortar-he` ballistic, impact, `incoming` 1.5 s, `fromAbove` | seats, projectile, motion `ballistic`, payloads `blast` / `area` | explosive (top armour) | a targeting view (the camera over the aim point, the landing circle and flight time), the tube, a thump, the whistle on `incoming`, a big blast |
+| Piloted quadcopter drone | item `drone` (deploy with `pilot`) or placement `drone-station` (interact: launch) → `drone` kind with a `DroneDef` (speed, 4 m altitude, battery, 40 hp, two bombs, spotting) and a remote `pilot` seat | control `fly`; spotting in its step; bombs are bounce projectiles; `Command.aimZ` lets lines climb to it | `spotted` on enemies it sees; it can be shot down | a quadcopter model (four spinning rotor discs), its shadow, a buzz loop, the camera switched to it with a battery and bombs HUD, spotted marks for the team |
+
+### Phase 8 — vehicles
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Vehicle framework | `VehicleDef` (hull, drive, mass, engine, seats, mounts, armour profile, damage states, explosion, wreck) | kind `vehicle` (phase control, `LAYER.Body \| Blocker \| Interact`), `DRIVES` wheeled and tracked, controls `drive` / `aim`, box collisions, crush, line blockers (`traceWorld`), enter / exit / seat switch, wreck kind | facing armour, chip, threshold; `burning` on the hull → explosion → wreck with a fire patch | vehicle renderer (parts with wheel, track, turret and barrel anims), headlights as cone lights at night, wheel dust and track marks, engine loop, smoke and fire by damage state, the driving camera and seat HUD |
+| Car and pickup | two `VehicleDef`s (wheeled; no mounts; `light-vehicle` profile) | as above | small arms hurt them a little | models, horns |
+| Humvee with an M2 gunner turret | `VehicleDef` (§3.8) with mount `m2` | control `aim` for the gunner | the gunner exposed at 0.6 | turret anim, gunner pose |
+| Tank (cannon + coaxial MG) | tracked `VehicleDef`; a gunner seat with Fire → cannon (`projectile`, ammo AP / HE) and Alt → coax (`pkm`); `tank` profile | drive `tracked`, two mounts per seat | AP penetration 1; the tank's front resists RPGs | turret and barrel recoil anims, launch style scaled up, tracks |
+| Anti-tank balance | profiles and penetrations as data; a tuning table test (time to kill per weapon × face) | — | small arms chip, AT weapons kill | the hull's damage states |
+| Bots driving (road graph) and gunning | the map's `RoadGraph` | brains `driver` (A* on the graph, lane keeping) and `gunner` | — | — |
+
+### Phase 9 — integration
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Bots use the new weapons, items, emplacements; balance; perf with many entities | `ItemDef.bot` (`role`: anti-tank, heal …), brain per seat | the soldier brain picks items by role and range; seat-taking | — | §7's budgets and the max-load bench scenario |
+
+### Later (not scheduled)
+
+| Item | Data | Code | Damage / status | Presentation |
+| --- | --- | --- | --- | --- |
+| Zombies and zombie mode | `ActorDef` `zombie` (speed, hp, built-in claws, carries nothing); team `zombies` hostile to humans | brain `zombie` (chase by A*, strike); mode `zombies` (waves from zones; infection: a human killed by a zombie respawns on the zombies' team with the zombie actor) | melee; bleeding | zombie palette rows, a shambling gait variant (rig parameters per actor), groans, a claw style |
+| Capture the flag | team defs; area `zone` (capture points) | kind `flag` (carried: follows its carrier, drops on death, returns after 20 s; interact "take"); mode `ctf` | — | a flag renderer (cloth in the one wind), HUD flag states |
+| Deathmatch | team `everyone`, hostile to itself | mode `dm` (spawn far from enemies, score kills) | — | the free-for-all scoreboard |
+| Team deathmatch; multiple teams | N `TeamDef`s, a relation matrix | mode `tdm` (score limit, timer) | — | `TEAM_LOOKS` rows, N-team scoreboard and radar colours |
+| Advanced map editor | `MapDef` is already layers + props anywhere + typed placements + roads (the map builder is its seed) | the editor writes `MapDef` JSON; `SPAWNERS` make entities; `PLACEMENT_KINDS` lists what can be placed; the map tests (footprints on open ground) validate | — | an editor UI over the same renderer |
+| Console (CS-style) | a `RULE_INFO` table (range, label) for each `SimRules` field; client settings | cvars over rules and settings; commands over the debug API and sandbox actions (`give`, `bot`, `mode`, `kill`); in multiplayer, admin commands through the server | — | a console overlay |
+| Breakable walls and objects | wall materials' `hp` and what they break into; breakable props as entities with hp (crates, exploding barrels: payload `blast`) | `damageTile` (§3.4), tile changes in the state, `map.version` | explosive, crush, tile damage | debris, rubble decals, local texture rebuilds |
+| Hostages | `ActorDef` `hostage`, team `hostages` (neutral) | brain `hostage` (idle, follow its leader); interact "lead" (hold E 1 s); area `zone` (rescue); mode `hostage` (a damage hook penalises hurting them) | — | civilian palette rows, a follow indicator |
+| Bomb defusal | item `c4` (deploy, only inside a `bomb-site` zone); equipment `defuse-kit` (passive tag) | kind `bomb` (timer, beeps; interact "defuse", hold 10 s, 5 s with a kit); mode `defuse` (rounds, freeze time, money in mode state, a buy menu: appended `Command.buy`) | a huge blast | the bomb model and its beeping light, the round HUD, the buy menu |
+| Buildings, turrets, dispensers, suppliers, wall types, barbed wire | deployables with placement rules (grid snap, open floor, footprint clear, a limit per owner or team) | kinds: `turret` (an emplacement a brain operates), `dispenser` (an area that heals allies: `heal` instead of a status), `supply` (the ammo box's), a placed wall (a tile change with a material and hp), `wire` (an area applying `snared` and `bleeding`) | as their payloads | models, a build channel, a build menu under the deployable key |
+| Multiplayer, a custom server | nothing new: commands are the only input, state is plain, ids are stable | the Bun WebSocket server runs `Sim`; snapshots as per-id deltas; relevance by line of sight and hearing; own-soldier prediction; lag compensation (§3.12) | — | the client's interpolation (today's) |
+| Safe custom scripts with hooks / events | `state.script` | F8's hook lists + a sandboxed interpreter with an instruction budget; typed events as the read API | via `applyDamage`, `heal` | — |
+| Asset loading | every content registry is JSON-shaped (principle 2): content packs of items, projectiles, areas, statuses, vehicles, teams — validated against schemas, registered before the first Sim, covered by the content hash | loading and validation; behaviours stay built-in code (packs name them by `kind`) | — | looks are data too (parts models, `ShotVoice`s, icons as SVG paths, palettes); shaders are not loadable |
+
+---
+
+## 5. Migration plan
+
+About forty commits in nine work packages. Every commit is behaviour-preserving and independently green: `bun test`,
+`bunx tsc --noEmit`, `bun run build`, the golden master, and the owning track's shot scenarios. Today's five weapons
+and three grenades keep every number, every event and every tick; existing scenarios keep passing (their kits change
+with the state they poke, in the same commit).
+
+### 5.1 The safety net: a golden master (P0.3)
+
+Before the first change, record what the sim does today and make every later step reproduce it exactly.
+
+- **Scripts** (seeded, deterministic, in `tests/golden/`): each gun on the test range — held fire, taps faster than
+  its cycle, walking and running, both scope levels, a reload, a shell reload interrupted, dry fire; the knife's
+  slash and stab on a dummy and a wall; switching by keys, by wheel impulses on consecutive ticks, Q, the grenade
+  cycle, G, E (swap, racks refilling); each grenade thrown at 4, 8 and 16 m in Dust Yard's grenade yard, a bank shot,
+  one landing on a crate; an HE among loose weapons and grenades (pushes); smoke carved by bullets and a blast and
+  drifting in the wind; a flashbang on two bots (panic, spray, recovery); respawns (timed and Space); dummies down and
+  up; a 90 s 3 v 3 bot fight on Dust Yard with AI on; counted ammo and friendly fire both ways.
+- **Recorded** per tick: every event of today's 30 types with its fields in a fixed order (numbers to 12 significant
+  digits); and a digest of a canonical view — soldiers (id, x, y, vx, vy, aim, hp, armour, alive, the item in hand,
+  its magazine and reserve, blindness) and world objects sorted by id (id, what — `grenade:he`, `drop:carbine`,
+  `dummy`, `smoke` —, x, y, z, vx, vy, vz).
+- The canonical view reads the sim through a few accessors in `tests/golden/view.ts` that each step keeps working, so
+  the view — and the logs — do not change when the state's shape does.
+- **Rule**: a step passes only if every log matches byte for byte. Event types and fields added by a step are outside
+  the comparison. A step that means to change behaviour (none in the foundation) re-records in its own commit and says
+  why.
+
+### 5.2 Work packages
+
+Sizes: **S** ≤ 1 agent-day, **M** 1–3, **L** 3–5. Each step below is one commit unless it says otherwise.
+
+**P0 — Groundwork** (lead, S; blocks everything)
+1. `tests/conventions.test.ts` resolves import paths: `src/sim/**` may import anything under `src/sim/` and the pure
+   core modules (today only `./` imports pass, which forbids folders).
+2. `src/sim/registry.ts`: `Registry`, `deepFreeze`, `contentHash`; tests.
+3. The golden master (§5.1).
+4. Pure splits, so packages can work in parallel without sharing a file: `grenades.ts` → `grenade-hand.ts` (pin,
+   hold, throw: the items side) + `grenades.ts` (the world side); `drops.ts` → `pickup.ts` (E, G, swaps) + `drops.ts`
+   (loose physics, racks); `damage.ts` → `damage.ts` + `death.ts` (death, scoring, the flung gun). Moves only.
+
+**P1 — The world (F1)** (sim-core agent, M)
+1. `world/entity.ts`, `world/world.ts`: `state.entities` (appended, empty), `EntityKindDef`, `ENTITY_KINDS`, `PHASE`,
+   the phase loop in `Sim.step` calling today's steps from their phases, `entity` / `entityEnd` events; unit tests.
+2. `world/spatial-hash.ts`, `world.near` / `along`, `verify()`; randomised tests against brute force. Unused yet.
+3. Dummies → the `dummy` kind; `state.dummies` goes; shot targets, grenade bodies and movement bodies read the world;
+   the soldier system draws dummies from it; tests and scenarios use a `dummies(sim)` helper.
+4. Grenades → the `projectile` kind (fields as §3.6; its step calls today's physics and `explodeHe` / `popFlash` /
+   `popSmoke`); `state.grenades` goes; blast pushes, the interpolator (every `interpolate` kind) and the effects read
+   the world.
+5. Drops → `pickup`, racks → `rack`; `state.drops`, `state.racks` go; E through `InteractDef`; the client's drops
+   and `DropLag` read pickups.
+6. The hash behind the queries — movement bodies (soldiers in roster order, then dummies, then props, as today), shot
+   targets, blast targets, grenade bodies, pickup reach; a bench (64 moving bodies: allocations and ms per tick,
+   before and after).
+7. `placements.ts`: `SPAWNERS` for the `item` placement (item spawns are racks); other placement kinds wait for their
+   entity kinds.
+
+**P2 — Damage and status (F2)** (damage agent, M; after P1.3)
+1. `damage/`: `DAMAGE_TYPES`, `PROFILES` (soldier, dummy), `DamageInfo`'s four new fields, `applyDamage` for soldiers
+   and entity kinds, the `hooks.damage` point (empty), `damageType` appended to `hit` and `death`.
+2. `damage/status.ts`: `STATUSES`, `Soldier.status`, the status phase; `blinded` replaces `flashBlind` / `flashHold`
+   in one commit with its readers (bot-blind, effects' whiteout, the rig's blind layer, the audio's muffle and ringing,
+   the HUD) through `blindness(s)` / `blindHold(s)`.
+3. Burning, bleeding, gassed, deafened, dazed, spotted; `mods` read by movement, spread and bots' senses (neutral with
+   no status); `heal()`; `status` and `heal` events; unit tests with test doses.
+4. Facing armour (`throughArmour`, `faceHit`, profiles with `facing`) and the tile layer (`state.tiles`, the `GameMap`
+   overlay and `version`, `damageTile`, `tile`, the level textures rebuilt round a tile); unit tests. Nothing breaks
+   yet (every material's hp is 0).
+
+**P3a — Items: definitions and behaviours (F3, sim only)** (items agent, M; parallel with P1)
+1. `items/types.ts`; `content/categories.ts`, `ammo.ts`, `items-legacy.ts` (the eight); `WEAPONS` derived from `ITEMS`,
+   compared field by field with a frozen copy of today's table.
+2. `items/trigger.ts` (`pullTrigger`: today's `stepGun` rules); behaviours `hitscan` (from `firing.ts`), `melee`,
+   `throw` (from `grenade-hand.ts`), `zoom`; `stepWeapons` → `stepHands`, dispatching by action kind; spread, recoil
+   and reloads take a `HandState` and definitions. No `def.mode` left.
+3. `Wielder` and `wielderOf(s)`; behaviours take one; events gain an optional `mountId`.
+
+**P3b — Items: the inventory (F3)** (items agent, L; after P3a and P1.5)
+1. Sim: `ItemInstance`, `Soldier.items / hand / lastHand / picks / busy`, `state.nextItemUid`; categories (0–3 as
+   today), switching, the wheel, Q, belts, `give`; pickups carry instances; `activeWeapon` → `heldDef`; fixtures
+   (`arm()`), scenario kits and tests in the same commit.
+2. Client and UI: the HUD model (category strip, belts), `controls.ts` (`pinOut`), `aim.ts` (`ItemDef.aim`), the rig's
+   item in hand, the roster; the ui scenarios' stills unchanged.
+
+**P3c — Items: extensions (F3)** (items agent, M; after P3b)
+1. Weight (`load()`); refilling reserves; `ItemDef.bot` replaces `BOT.range / fireRange / burst`; the bots' weapon
+   choice by item hints.
+2. `Command.aimZ / item / equip / seat`, sanitising, the `CommandSampler`; hitscan rises toward `aimZ` (default chest:
+   level, as today); `BUTTON.Gadget`.
+3. New mechanics, each with test-only items: burst, charge, spin, heat, modes and the `toggle` behaviour, regen,
+   `consume`, `deploy`, `detonate`.
+
+**P4 — Projectiles (F4)** (M; after P1.4, P2.1, P3a.2)
+1. `PROJECTILES`, `MOTIONS`, `PAYLOADS`; `he`, `flash`, `smoke` definitions with today's constants; `explodeHe` /
+   `popFlash` / `popSmoke` become the payloads `blast` / `flash` / `area`; `FUSE` from the definitions; the bounce
+   motion is today's code.
+2. Motions `ballistic` and `rocket`, arming, impact triggers, swept bodies through the hash, `launch` and `incoming`
+   events, `predictArc` for any bounce projectile and the solved pitches; unit tests with test definitions.
+
+**P5 — Areas (F5)** (M; after P1, P2.3, P4.1)
+1. `AREAS`; smoke clouds → `area` entities (`SmokeCloud`'s names kept); `state.smokes` → `world.sightBlockers()` in
+   line of sight, the FrameBuilder, the effects and the ui; tests add clouds with `addCloud(sim, …)`; the GPU fog vs
+   sim scenarios (`fight`, `occlusion`) unchanged.
+2. `fire`, `fire-patch`, `gas`, `flare`, `zone`; applying statuses, smothering, `areaEnd`; unit tests.
+
+**P6a — Teams (F6)** (teams agent, M; parallel with P1)
+1. Sim: `TeamId = number`, `TEAMS` (raiders, task force), `state.teams`, `state.relations`, `relation / friendly /
+   hostile`; every `a.team === b.team` goes (firing, blast, bot senses, scoring, `sim.ts`); `placementTeam` takes any
+   index; skins per team.
+2. Client: `TEAM_LOOKS`; the soldier shader takes a palette row (after the skins round lands); kill feed, scoreboard,
+   radar, tags, the panel's bots per team and the effects' fog rule read looks and relations. Stills unchanged.
+
+**P6b — Game modes (F6)** (M; after P3b, P6a)
+1. `GameModeDef`, `MODES`, `ACTORS` (`soldier`, with the crouch round's heights), `Soldier.actor`, `state.mode`;
+   Sandbox is today's loadout, spawning, respawn and scoring moved out of `loadout.ts`, `respawn.ts` and `death.ts`;
+   `new Sim(map, { mode })`, Sandbox by default.
+
+**P7a — Looks (F7)** (presentation agent, M; from the start: the ids do not change)
+1. Effects, audio, icons: `ITEM_LOOKS` for the eight (`GunLook`, grenade looks, arc colours, `SoundLook`s with the
+   `ShotVoice`s, delays, cycle, draw and light), `ICONS` (the glyph paths); effects, cues, synth and the kill feed
+   dispatch by look; `TRACER_SOURCES` from the hitscan items. The lint test forbids legacy id strings outside
+   `content/` and `looks/`. Stills unchanged; the WAV catalog renders to the same samples.
+2. Rig (after P3b.2): holds, `holdOffset`, reload and cycle styles from anchors. The pose tests unchanged.
+
+**P7b — The model atlas (F7)** (GPU agent, L; from the start)
+1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every
+   primitive, flat and solid, by day and night); today's guns and grenades as `custom` parts behind `drawModel`
+   (pixel-identical). Texture unit 11 is bound in `renderer.ts` (the lead's file: a small PR).
+2. The five guns and three grenades as primitive parts, side by side with the originals in the `arsenal` scenario;
+   the user chooses; a bespoke part stays wherever the port looks worse.
+
+**P7c — Entity renderers (F7)** (S; after P1.5, and P5.1 for smoke)
+1. `ENTITY_RENDERERS` and the `entities` client system; dummies, pickups, projectiles and smoke drawn through it (the
+   same calls and order); `entity` / `entityEnd` drop per-entity caches. Stills unchanged.
+
+**P7d — Status looks and loops (F7)** (M; after P2.3)
+1. `STATUS_LOOKS`; `LOOPS` and their budget in the audio director; HUD status icons and the channel bar; a
+   `statuses` scenario.
+
+**P8 — Hooks (F8)** (S; after P2.1, P6b)
+1. `sim/hooks.ts`; the points in `step`, `applyDamage`, `heal`, spawn, death, item use, interact and `emit`; the
+   bots' hearing is the first event hook; tests (order, veto, cancel, determinism with hooks, snapshot and restore
+   with `state.script`).
+
+### 5.3 Order and parallelism
+
+```
+P0 ──┬──► P1.1–1.3 ──┬──► P1.4–1.7 ──────────┬──► P4.1 ──┬──► P4.2
+     │               └──► P2.1–2.4 ──────────┤           └──► P5.1–5.2 ──┐
+     ├──► P3a ────────────────────────► P3b (needs P1.5) ──┬──► P3c ─────┼──► Phase 3 guns (+ P7a.1, P7b.1)
+     ├──► P6a.1 ──► P6a.2                                  ├──► P6b ──► P8
+     ├──► P7a.1 ───────────────────────────────────────────┴──► P7a.2
+     └──► P7b.1 ──► P7b.2          P7c after P1.5 / P5.1 · P7d after P2.3
+```
+
+| Wave | In parallel | Agents |
+| --- | --- | --- |
+| 1 | P0 | the lead |
+| 2 | P1.1–1.3 · P3a · P6a.1 · P7a.1 · P7b.1 | 5 |
+| 3 | P1.4–1.7 · P2 (from P1.3) · P6a.2 · P7b.2 | 4 |
+| 4 | P3b · P4.1 · P7c | 3 |
+| 5 | P3c · P4.2 · P5 · P6b · P7a.2 · P7d | 6 |
+| 6 | P8 | 1 |
+
+**Critical path to the new guns** (Phase 3): P0 → P3a → P3b → P3c, with P7a.1 and P7b.1 beside it. Plain guns can
+start once P3b and P7a.1 land (a new gun needs a definition, a look and a model); bursts, suppressors and the M134
+need P3c.3. Phase 4 needs P2.3, P3c.3, P4 and P5; Phase 5 needs P4, P5 and P3c.3; Phase 6 needs P2.3, P3c.3 and P7d;
+Phases 7 and 8 open with the seats framework (§3.8) and, for 8, P2.4.
+
+**Who owns what** while the packages run (ARCHITECTURE.md's rules still apply; the splits in P0.4 make most of these
+disjoint):
+
+| Package | Owns | Shared, append-only |
+| --- | --- | --- |
+| P1 | `sim/world/**`, `sim/sim.ts`, `sim/dummies.ts`, `sim/drops.ts`, `sim/grenades.ts` (world side), `sim/blast-push.ts`, `sim/placements.ts`, `client/interpolate.ts`, the soldier system's dummy and drop drawing, `effects-grenades.ts`'s reading of grenades | `sim/state.ts`, `sim/events.ts` |
+| P2 | `sim/damage/**`, `sim/damage.ts`, `sim/death.ts`; reads in `bot-blind.ts`, `effects-post.ts`, `rig/blind.ts`, `audio/director.ts` | `sim/state.ts`, `sim/events.ts` |
+| P3a–c | `sim/items/**`, `sim/content/items-*.ts`, `sim/weapons*.ts`, `firing.ts`, `melee.ts`, `spread.ts`, `reload.ts`, `switching.ts`, `loadout.ts`, `pickup.ts`, `grenade-hand.ts`, `soldiers.ts`, the weapon choice in `bots.ts`, `client/controls.ts`, `client/aim.ts`, `ui/format.ts`, `ui/hud-view.ts`, `tests/sim-fixtures.ts`, the scenario kits | `sim/command.ts`, `sim/state.ts`, `sim/events.ts` |
+| P4, P5 | `sim/projectiles/**`, `sim/areas/**`, `sim/blast.ts`, `sim/smoke*.ts`, `sim/los.ts` (signature kept) | `sim/state.ts` |
+| P6a–b | `sim/teams/**`, `sim/types.ts` (`Team`), `sim/bot-senses.ts`, `sim/respawn.ts`, the team parts of `ui/*`, the palette in `entity-soldier-skins.ts` (with the soldier track) | `sim/state.ts` |
+| P7a–d | `client/looks/**`, `client/renderers/**`, `effects-guns.ts`, `effects-impacts.ts`, `effects-palette.ts`, `client/tracer.ts`, `audio/cues.ts`, `audio/synth-guns.ts`, `audio/catalog.ts`, `ui/glyphs.ts`, `ui/killfeed.ts`, `render/glsl/entity-model.ts`, `model-atlas.ts`, `entity-weapon.ts` | `render/renderer.ts` (texture unit 11: the lead) |
+| P8 | `sim/hooks.ts`; the hook points in the files above, after their packages | — |
+
+`sim/state.ts` is where everyone appends; each package appends its own commented block at the end of `SimState` /
+`Soldier`, and the lead merges.
+
+---
+
+## 6. Testing strategy
+
+- **The golden master** (§5.1) at every step of the migration; after it, the same logs guard today's weapons while
+  new content lands.
+- **Unit tests per module**, written first: the registry (duplicates, order, freezing, the content hash); the world
+  (spawn, remove, compaction, phase order, the same-tick rules of §3.3); the spatial hash against brute force
+  (randomised positions, radii, layers, moves between syncs, `verify()`); bodies (lines against circles and boxes
+  with height bands); `applyDamage` (hooks, scales, armour, facing armour as tables of `throughArmour` and `faceHit`,
+  thresholds); statuses (stacking, hold and decay, whole-point pulses, immunity, cleansing, death); each behaviour with
+  test-only items (every trigger kind, spin and heat locks, modes, each reload kind, channels cancelled by switching,
+  zoom, detonation); the inventory (give, swap, stacks, belts, the wheel, Q's fallbacks); each motion (no tunnelling
+  at top speed — the grenade tests' method —, arming, impact, swept bodies; the predicted arc equals the flight); areas
+  (drift on `windAt`, carving, smothering, statuses not through walls); relations (two teams, free-for-all, neutral
+  hostages); Sandbox equals today (the golden master) and a toy mode.
+- **Invariants**: `hash(JSON.parse(JSON.stringify(state))) === hash(state)`; snapshot → restore → run on equals run
+  on; two sims with the same seed and commands hash equal every tick through a five-minute soak with every kind
+  active; no NaN anywhere in the state; entity counts stay under their caps; `verify()` of the hash every tick in
+  soaks.
+- **Content lint** (one test file): unique ids per registry; every reference resolves (ammo, projectile, area, status,
+  damage type, entity kind, category, model, icon, sound look); every item has a look, every entity kind a renderer
+  (or says it is invisible), every status and team a look (with a palette row per skin); numbers finite and in range;
+  legacy id strings only under `content/` and `looks/`.
+- **Tuning tables as tests**: time to kill for each gun at 5, 10, 20 and 40 m, bare and armoured; shots to kill each
+  vehicle face by weapon. They change only on purpose, in a tuning commit that says so.
+- **Visual**: a shot scenario per package in its track's file — `models` (every primitive), `arsenal` (every gun
+  held, dropped and fired, golden hour and night, as a contact sheet), `statuses`, `areas` (smoke, fire and gas in
+  wind), `projectiles` (rocket trail, 40 mm, mortar), later `vehicles` and `drone`; each fails on a console error or
+  when what it shows did not happen, as today; "unchanged" steps compare stills with `tools/perf-diff.ts`.
+- **Audio**: `tools/render-sounds.ts` renders every sound look; level checks (no clipping, loudness bounds) as the
+  audio tests do today.
+- **Performance**: the max-load bench (§7) in the perf scenarios and a CPU test of sim milliseconds per tick.
+
+---
+
+## 7. Performance
+
+| Resource | Budget at the max load | Today | How |
+| --- | --- | --- | --- |
+| Sim tick (64 Hz) | ≤ 1 ms with 32 soldiers (100 zombies in that mode) and ~500 entities | a fraction of 1.3 ms JS per frame | the hash; phases O(phases × n); no allocation in queries |
+| Client JS per frame | ≤ 3 ms | 1.3 ms | renderers cull to the view before building draws; no per-frame garbage |
+| GPU at 1080p | ≤ 8 ms on the target machine | 2.5–3.5 ms | below |
+| Entity draws | ≤ 150 a frame | 54 in the staged fight | cull, sort by shader, instancing, LOD |
+| Shadowed lights | 16 (unchanged) | 16 | priorities; rate limits per source |
+| Particles | 6,000 pooled + 1,024 per frame | same | tiers; per-emitter caps |
+| Sight-blocking areas | 16 (the uniform budget) | 16 | `AreaDef.max` |
+| Voices | 56 one-shots + 12 loops | 56 | nearest first |
+
+- **Entity counts**: loose pickups ≤ 32 (`MAX_DROPS`) plus spawns; projectiles ≤ 64 live; smoke ≤ 16, other areas
+  ≤ 32; mines ≤ 3 per soldier (`maxOwned`); vehicles, emplacements ≤ 16 each; drones ≤ 4 a team; breakable props
+  ≤ 300 (they have no phase: never stepped).
+- **The spatial hash**: 4 m cells, synced per phase with an integer compare per thing, queries into reused arrays.
+  Beside it a **static prop index**: `GameMap` buckets `stems`, `posts` and `obstacles` per tile at load, so
+  `traceLine` tests only the stems of the tiles its DDA visits and `moveCircle` only the props its circle overlaps.
+  Today every line tests every stem and every move every prop — fine among Dust Yard's few palms, not among Dust
+  Valley's hundreds of props, where bots' sight tests every pair of soldiers every tick.
+- **Bots on big maps**: A*'s `maxNodes` (4,000) cannot cross a 200-tile map; long trips go over a waypoint graph
+  (the map's waypoints, placements and road graph) with A* between neighbours and paths cached per goal; sight
+  candidates come from the hash's view-rectangle query; new brains stagger their expensive senses by id (zombies
+  think every fourth tick).
+- **Entities on the GPU**: today every entity costs a program switch and a draw. With many: cull before the list
+  (done: `visibleEntities`), sort by shader within an order band (fewer switches), instance many small same-shader
+  entities (pickups, mines, projectiles, rotor discs: one draw per shader, parameters in a texture), LOD (bodies and
+  models under ~24 px lose small parts and the rim; zombies a cheaper body), per-part bounds in the parts loop, a
+  vehicle's quad fitted to its hull. The model atlas is small (256 models × 96 texels RGBA32F ≈ 400 KB).
+- **Lights**: an M134 at 3,000 rpm would ask for 50 flash lights a second — the minigun style lights every third shot
+  and holds one sustained light while firing; a beam is two or three point lights along it; fire shares a light per
+  3 m; explosions keep their priority.
+- **Particles**: one M134 casing in four; a flamethrower's stream ≤ 150 live particles, recycled along it; fire areas
+  emit by area and distance to the camera (nothing off screen); the existing tiers thin cosmetic bits first.
+- **Events**: an M134 emits ~150 events a second — cheap in the sim; the client merges (a burr loop instead of 50 shot
+  cues, a tracer every third).
+- **Big maps' memory** (for the Dust Valley round): the decal map is 16 texels per tile per layer — 3 MB for Dust
+  Yard, 64 MB per layer for 256 × 256 tiles — so it wants pages round the camera or a lower far resolution; the
+  wall-distance texture (16 MB at 256 tiles) is fine; a broken tile rebuilds only its neighbourhood (± 2 tiles).
+- **Hashing** walks the whole state (~10,000 values at the max load): tests and desync checks only, never per frame.
+
+---
+
+## 8. Risks
+
+| Risk | Likelihood / impact | Mitigation |
+| --- | --- | --- |
+| Behaviour drifts during the migration: tick order, RNG draw order, collision resolution order, same-tick spawns, the order of float operations | high / high | the golden master at every step; phases mirror today's order; queries keep today's orders where they matter (movement bodies, pushes); no arithmetic rewritten while it moves |
+| Test and scenario churn: hundreds of references to `slots`, `activeSlot`, `state.smokes`, `"carbine"` | certain / medium | helpers in fixtures and kits; the churn lands in the commit that changes the shape; string ids never change |
+| Parallel agents collide in shared files (`state.ts`, `events.ts`, `sim.ts`, fixtures) | high / medium | P0.4's splits, the ownership table, appended blocks, waves; the lead merges |
+| Behaviours grow flags for single items until they are the old `if` chains again | medium / high | one behaviour per mechanic; a flag only one item uses is a smell, so a new behaviour; the lint test keeps ids out of behaviour code |
+| Presentation cost with many SDF entities (vehicles, zombies, pickups) | medium / high | the atlas with per-part culling, LOD, instancing, sorting; the max-load bench; GPU time tracked per package |
+| The five guns look worse as parts | medium / medium | custom parts first (pixel-identical), ports reviewed side by side, bespoke parts kept where better |
+| Fixed GPU budgets (16 lights, 16 smokes, the uniform block) | medium / medium | priorities, rate limits, per-definition caps; the layout stays append-only |
+| Floating point differs across engines (Bun's JavaScriptCore, browsers' V8) | certain / low for this plan | server-authoritative snapshots, no lockstep; `fmath` if ever needed |
+| The portal gun cuts across movement, physics and lines | medium / medium | one `transit` query at three call sites, tests per integrator; no bot pathing and no view through portals (documented) |
+| Vehicles block the sim's sight but not the GPU's eye row | medium / medium | vehicle boxes join the occlusion pass as casters (the eye and light rows, as props did in M6) with the CPU reference and the agreement test extended; until then they block bullets and bots, and the fog draws them seen (documented) |
+| Big maps: A*, decal memory, props in every line | high / medium | the waypoint graph, paged decals, the static prop index (§7) |
+| Crouch lands mid-migration and moves the heights | medium / low | crouch before P3a.2, or P3a.2 adopts its helpers; `ACTORS` (P6b) takes its numbers |
+| State shape changes break saved snapshots or scenario dumps | low / low (nothing is released) | `state.version`; scenarios read through accessors |
+
+### Open questions (with what I'd pick)
+
+1. **Categories.** M249 and Negev as primaries (as in CS), the M134 as heavy? — Yes.
+2. **Reserves.** Per gun, travelling with it (CS, and today), rather than pools per ammo type? — Per gun; ammo types
+   still set penetration and a launcher's projectile, and the ammo box refills every carried gun.
+3. **Weight.** An 8 kg allowance so today's loadouts keep their speed, then slower per kilogram? — Yes.
+4. **Gas mask.** A toggle that takes a second and narrows the view (Battlefield 1) rather than always on? — Toggle.
+5. **Riot shield.** Raised automatically with a pistol or a blade in hand, bash on V (Gadget)? — Yes.
+6. **Vehicle controls.** Tank style (W / S throttle, A / D steer) on the keyboard and arcade on a pad, a setting for
+   both? — Yes.
+7. **Vehicles and the fog of war.** Block the eye row on the GPU in Phase 8 (casters), or only the sim's sight? —
+   Both, in Phase 8.
+
+This file is the plan; each package updates ARCHITECTURE.md's contracts as it lands and ticks its F-task in
+ROADMAP.md.
+
