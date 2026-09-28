@@ -189,6 +189,15 @@ export interface PostParams {
    * strongest one.
    */
   arcs?: DamageArc[];
+  /**
+   * The line of fire through the scope mask (fix round): a dim lane from the
+   * shooter's screen point (0..1, y down) to the circle, `scopeLane` wide on
+   * each side (fraction of screen height; 0 or missing: none), so a body in
+   * the way reads before the shot hits it.
+   */
+  scopeFromX?: number;
+  scopeFromY?: number;
+  scopeLane?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

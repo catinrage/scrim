@@ -2,13 +2,18 @@
  * What the HUD remembers from the sim's events (pure, no DOM; tested): the
  * kill feed, the local player's hit markers and damage numbers, sound pings
  * (things heard but not seen) and the bullet rays of the debug view. The
- * views read these lists every frame; `update(dt)` ages them.
+ * views read these lists every frame; `update(dt, time)` ages them.
+ *
+ * A hit is shown when its tracer arrives (client/tracer.ts), as the target's
+ * flinch and blood are: the hit marker, the damage number and the kill-feed
+ * row wait for it (the counters count the sim's events at once).
  */
 import { CUE_INFO } from "../audio/cues";
 import { hearingRange } from "../audio/spatial";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
 import type { DamageSource, Team } from "../sim/types";
+import { TracerClock } from "../client/tracer";
 
 export interface FeedEntry {
   killer: string;
@@ -105,6 +110,8 @@ export class UiEvents {
   readonly newPings: Ping[] = [];
   private readonly lastPing = new Map<string, number>();
   private clock = 0;
+  /** Hits and kills wait for their tracer. */
+  private readonly tracers: TracerClock;
   private readonly unsub: (() => void)[] = [];
 
   constructor(
@@ -112,7 +119,9 @@ export class UiEvents {
     private readonly listener: Listener,
   ) {
     const ev = sim.events;
+    this.tracers = new TracerClock(() => sim.state.time);
     this.unsub.push(
+      this.tracers.follow(ev),
       ev.on("death", (e) => this.onDeath(e)),
       ev.on("hit", (e) => this.onHit(e)),
       ev.on("bullet", (e) => this.onBullet(e)),
@@ -135,7 +144,9 @@ export class UiEvents {
     return i >= 0 ? `Dummy ${i + 1}` : null;
   }
 
-  update(dt: number): void {
+  /** Age the lists by `dt` (real seconds); show the hits whose tracers have arrived by `time` (the sim's clock). */
+  update(dt: number, time = this.sim.state.time): void {
+    this.tracers.update(time);
     this.clock += dt;
     age(this.feed, dt, FEED_LIFE);
     age(this.numbers, dt, NUMBER_LIFE);
@@ -175,9 +186,9 @@ export class UiEvents {
 
   private onDeath(e: SimEventMap["death"]): void {
     const local = this.listener.localId;
-    const killer = e.killerId === e.victimId ? "" : (this.nameOf(e.killerId) ?? "");
-    this.feed.push({
-      killer,
+    // Names and teams as they are now (a bot may leave before the row shows).
+    const entry: FeedEntry = {
+      killer: e.killerId === e.victimId ? "" : (this.nameOf(e.killerId) ?? ""),
       killerTeam: this.teamOf(e.killerId),
       victim: this.nameOf(e.victimId) ?? "?",
       victimTeam: e.victimKind === "dummy" ? -1 : this.teamOf(e.victimId),
@@ -185,16 +196,24 @@ export class UiEvents {
       local: e.killerId === local || e.victimId === local,
       self: e.killerId === e.victimId,
       age: 0,
-    });
-    while (this.feed.length > FEED_MAX) this.feed.shift();
+    };
     if (e.victimKind === "soldier") this.counts.kills++;
-    if (e.killerId === local && e.victimId !== local) this.raise(2);
+    const marker = e.killerId === local && e.victimId !== local;
+    this.tracers.when(`k${e.victimId}`, e.killerId, e.source, e.x, e.y, () => {
+      this.feed.push(entry);
+      while (this.feed.length > FEED_MAX) this.feed.shift();
+      if (marker) this.raise(2);
+    });
   }
 
   private onHit(e: SimEventMap["hit"]): void {
     const local = this.listener.localId;
     if (e.attackerId !== local || e.targetId === local) return;
     this.counts.hits++;
+    this.tracers.when(`h${e.targetId}`, e.attackerId, e.source, e.x, e.y, () => this.showHit(e));
+  }
+
+  private showHit(e: SimEventMap["hit"]): void {
     const kill = e.hpLeft <= 0;
     this.raise(kill ? 2 : 1);
     const merge = this.numbers.find((n) => n.targetId === e.targetId && n.age < NUMBER_MERGE);

@@ -7,6 +7,11 @@
  * HE blast shoves away (rig/corpse-push.ts); and flashlights (shadowed cone
  * lights from the weapon's light).
  *
+ * A blow is felt when its tracer arrives (client/tracer.ts): the flinch, the
+ * fall and a dummy's wobble wait for it, the rig keeps the gun in hand
+ * meanwhile, and the gun the fallen lets go of is drawn behind the sim from
+ * the moment the fall shows (rig/drop-lag.ts).
+ *
  * Fog of war: an enemy the local eye cannot see eye to eye
  * (ctx.visibility.canSeeSoldier, the bots' own rule: over low walls, not
  * through walls) is not drawn — nor its shadow or its body — never the
@@ -20,17 +25,19 @@ import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-p
 import type { GameMap } from "../../sim/game-map";
 import { activeWeapon } from "../../sim/soldiers";
 import type { Soldier } from "../../sim/state";
-import type { Team } from "../../sim/types";
+import type { Team, WeaponId } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
 import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
+import { DropLag } from "../rig/drop-lag";
 import { DummyRig } from "../rig/dummy";
 import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { TracerClock } from "../tracer";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -60,6 +67,8 @@ interface Body {
   /** A fallen body's shove by blasts (feedback round), and the pose drawn (the rig's, moved by it). */
   motion: CorpseMotion;
   shown: RigPose;
+  /** What it held last while alive: still in hand until its fall shows. */
+  hand: WeaponId | null;
 }
 
 export interface SoldierStats {
@@ -90,12 +99,16 @@ export function soldierSystem(): ClientSystem {
   const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
   const vel = { vx: 0, vy: 0, vz: 0 };
   let now = 0;
+  let simTime = (): number => 0;
+  /** Flinches and falls wait for the tracer (keys: `s<id>` soldiers, `d<id>` dummies). */
+  const tracers = new TracerClock(() => simTime());
+  const lagged = new DropLag();
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null };
       bodies.set(s.id, b);
     }
     return b;
@@ -114,9 +127,13 @@ export function soldierSystem(): ClientSystem {
     const soldier = (id: number) => ctx.sim.soldier(id);
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
+    simTime = t;
+    unsub.push(tracers.follow(ev));
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
       if (!s) return;
+      // A fall still waiting for its tracer is shown first (it leaves a corpse).
+      tracers.flush(`s${e.soldierId}`);
       const b = bodyOf(s);
       if (b.rig.dead) keepCorpse(b, s.team);
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
@@ -129,18 +146,33 @@ export function soldierSystem(): ClientSystem {
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
     on("hit", (e) => {
-      if (e.targetKind === "dummy") dummyOf(e.targetId).rig.onHit(e.angle, e.damage + e.armourDamage);
-      else bodies.get(e.targetId)?.rig.onHit(e.angle, e.damage + e.armourDamage);
+      const dummy = e.targetKind === "dummy";
+      tracers.when(`${dummy ? "d" : "s"}${e.targetId}`, e.attackerId, e.source, e.x, e.y, () => {
+        if (dummy) dummyOf(e.targetId).rig.onHit(e.angle, e.damage + e.armourDamage);
+        else bodies.get(e.targetId)?.rig.onHit(e.angle, e.damage + e.armourDamage);
+      });
     });
     on("death", (e) => {
-      if (e.victimKind === "dummy") dummyOf(e.victimId).rig.onDeath(t(), e.angle);
-      else bodies.get(e.victimId)?.rig.onDeath(t(), e.angle);
+      const dummy = e.victimKind === "dummy";
+      tracers.when(`${dummy ? "d" : "s"}${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => {
+        if (dummy) dummyOf(e.victimId).rig.onDeath(at, e.angle);
+        else {
+          bodies.get(e.victimId)?.rig.onDeath(at, e.angle);
+          lagged.reveal(e.victimId, at);
+        }
+      });
+    });
+    // The gun a soldier lets go of as it dies waits for its fall to show.
+    on("drop", (e) => {
+      if (!soldier(e.soldierId)?.alive && tracers.pending(`s${e.soldierId}`)) lagged.hold(e.dropId, e.soldierId, t());
     });
     on("dummyReset", (e) => dummyOf(e.dummyId).rig.onReset(t()));
     on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
     // Blasts shove the fallen once the tick's deaths are in (a body the blast killed flies too).
     on("explode", (e) => blasts.push({ x: e.x, y: e.y, z: e.z }));
     on("leave", (e) => {
+      tracers.cancel(`s${e.soldierId}`);
+      lagged.prune(() => true, e.soldierId);
       bodies.delete(e.soldierId);
       flashes.delete(e.soldierId);
       publishPose(e.soldierId, null);
@@ -151,6 +183,7 @@ export function soldierSystem(): ClientSystem {
       corpses.length = 0;
       blasts.length = 0;
       flashes.clear();
+      lagged.clear();
       clearPoses();
     });
     registerDebug("soldier", {
@@ -160,6 +193,8 @@ export function soldierSystem(): ClientSystem {
       /** The pose as drawn (a fallen body carried by blasts; body space). */
       shown: (id?: number) => bodies.get(id ?? ctx.localId)?.shown ?? null,
       corpses: () => corpses.length,
+      /** Does the rig show soldier `id` fallen? (Its fall waits for the killing tracer.) */
+      fallen: (id: number) => bodies.get(id)?.rig.dead ?? false,
     });
   }
 
@@ -199,8 +234,12 @@ export function soldierSystem(): ClientSystem {
 
   function update(ctx: ClientContext, frame: FrameInfo): void {
     now = frame.time;
+    tracers.update(frame.time);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
+      // Down in the sim, its fall not shown yet: it still stands, gun in hand.
+      const up = s.alive || !b.rig.dead;
+      if (s.alive) b.hand = activeWeapon(s);
       frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
       // The local soldier faces the live cursor: no tick of latency on the aim.
@@ -214,11 +253,11 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: s.alive ? activeWeapon(s) : null,
+        inHand: s.alive ? activeWeapon(s) : up ? b.hand : null,
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
-        blind: s.alive ? s.flashBlind : 0,
+        blind: up ? s.flashBlind : 0,
         toFlash: towardFlash(s),
       });
       publishPose(s.id, pose);
@@ -230,6 +269,14 @@ export function soldierSystem(): ClientSystem {
     for (const b of bodies.values()) if (b.rig.dead) b.shown = carry(b.rig.pose, b.motion, map, frame.dt);
     for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
     for (const d of ctx.sim.state.dummies) dummyOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
+    if (lagged.size > 0) {
+      const drops = ctx.sim.state.drops;
+      lagged.prune((id) => drops.some((d) => d.id === id));
+      for (const d of drops) {
+        frame.interp.pose(d.id, d.x, d.y, d.z, d.rot, frame.alpha, interp);
+        lagged.record(d.id, frame.time, interp, Math.hypot(d.vx, d.vy, d.vz) > 1e-3);
+      }
+    }
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
   }
 
@@ -259,6 +306,7 @@ export function soldierSystem(): ClientSystem {
     for (const d of state.drops) {
       if (d.fromRack) continue;
       frame.interp.pose(d.id, d.x, d.y, d.z, d.rot, frame.alpha, interp);
+      if (!lagged.pose(d.id, frame.time, interp)) continue;
       drawDrop(out, cam, d, interp);
       stats.drops++;
     }
@@ -279,7 +327,7 @@ export function soldierSystem(): ClientSystem {
       look.alpha = b.seen;
       look.rim = local ? RIM_LOCAL : RIM;
       look.flashlight = s.alive && s.flashlight;
-      drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive ? ORDER.soldier : ORDER.corpse);
+      drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }
   }

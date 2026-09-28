@@ -26,7 +26,33 @@ export function createPost(): PostParams {
     scopeX: 0.5,
     scopeY: 0.5,
     arcs: [],
+    scopeFromX: 0.5,
+    scopeFromY: 0.5,
+    scopeLane: 0,
   };
+}
+
+/** Scope mask strength from which the black outside the circle hides what is drawn over it (DOM tags, numbers). */
+export const SCOPE_HIDES = 0.5;
+
+/**
+ * Does the scope let the screen point (x, y) through (normalised 0..1, y
+ * down; `aspect` = width / height)? Inside its circle, or on the lane of the
+ * line of fire; anything when not scoped. The composite's mask
+ * (glsl/post.ts) draws the same shape.
+ */
+export function scopeShows(p: PostParams, x: number, y: number, aspect: number): boolean {
+  if (p.scope < SCOPE_HIDES) return true;
+  const dx = (x - p.scopeX) * aspect;
+  const dy = y - p.scopeY;
+  if (Math.hypot(dx, dy) <= p.scopeRadius) return true;
+  const lane = p.scopeLane ?? 0;
+  if (lane <= 0) return false;
+  const ax = ((p.scopeFromX ?? p.scopeX) - p.scopeX) * aspect;
+  const ay = (p.scopeFromY ?? p.scopeY) - p.scopeY;
+  const len2 = ax * ax + ay * ay;
+  const t = len2 > 0 ? Math.min(1, Math.max(0, (dx * ax + dy * ay) / len2)) : 0;
+  return Math.hypot(dx - ax * t, dy - ay * t) <= lane;
 }
 
 /** Zero the transient layers at the start of a frame. */

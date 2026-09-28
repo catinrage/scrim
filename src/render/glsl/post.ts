@@ -68,6 +68,7 @@ uniform vec4 uPost2;  // vignette, fade, low hp, damage
 uniform vec4 uPost3;  // flash rgb, flash amount
 uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y down), scope
 uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), 0
+uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -142,7 +143,17 @@ void main() {
     vec2 tick = abs(sc) / R;
     float ticks = (step(abs(fract(tick.x * 10.0 + 0.5) - 0.5), 0.04) * step(tick.y * R, px * 4.0) + step(abs(fract(tick.y * 10.0 + 0.5) - 0.5), 0.04) * step(tick.x * R, px * 4.0)) * step(sr, 0.55) * gap;
     inside = mix(inside, vec3(0.015), clamp(cross + ticks, 0.0, 1.0) * 0.9);
-    col = mix(col, inside * mask, uPost4.w);
+    // The line of fire from the shooter to the circle: a dim, cool lane through the black, so a body
+    // in the way reads before the shot hits it (client/post.ts scopeShows is the same shape).
+    float lane = 0.0;
+    if (uPost6.z > 0.0) {
+      vec2 ab = (vec2(uPost6.x, 1.0 - uPost6.y) - vec2(uPost5.y, 1.0 - uPost5.z)) * vec2(uRes.x / uRes.y, 1.0);
+      float t = clamp(dot(sc, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+      float d = length(sc - ab * t);
+      lane = 1.0 - smoothstep(uPost6.z * 0.75, uPost6.z, d);
+    }
+    vec3 outside = col * vec3(0.42, 0.45, 0.5) * lane;
+    col = mix(col, mix(outside, inside, mask), uPost4.w);
   }
 
   // Flashbang whiteout.
