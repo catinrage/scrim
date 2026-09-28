@@ -1,0 +1,129 @@
+/**
+ * The heights round, client half (lead; docs/tracks/heights.md): everything
+ * the player sees follows the one 2.5D line rule. Each scenario reproduces
+ * one of the user's reports on Dust Yard (the default page).
+ *
+ * - `heights-wall` (fog-blocked-by-low-wall-3): night, flashlights on, the
+ *   player south of the low wall at (18–21, 18) and Viper about 2 m behind
+ *   its far side. The fog of war hides the floor behind the wall only in its
+ *   geometric dead zone (from the eye at 1.6 m) and shows it beyond; Viper,
+ *   who sees the player eye to eye over the wall, is drawn (and his name tag
+ *   and radar blip shown), and so are his muzzle flashes and tracers when he
+ *   fires over it. The radar lights the same area as the fog.
+ * - `heights-crate` (low-block-1, low-block-flashlight-2): golden hour and
+ *   night, the player's flashlight on, flush against the north side of the
+ *   crate pair at (15–17, 12) aiming south-east over it, then stepping back
+ *   a little at a time: the crate's shadow in the cone stays where the
+ *   geometry puts it (it used to vanish while the light was over the
+ *   crate's own tile and come back a step later).
+ *
+ * Bots are puppets or stand still, so the frames are the same every run.
+ */
+import type { Page } from "playwright-core";
+import { fail, run, type Scenarios } from "./common";
+import { FIRE, hold, warmUp } from "./effects-kit";
+import { brightness, frameAt, js, put, stage } from "./signature-kit";
+
+function check(ok: boolean, label: string): void {
+  console.log(`[heights] ${ok ? "ok" : "FAILED"}: ${label}`);
+  if (!ok) fail(label);
+}
+
+/** What the player's systems say about soldier `id`: seen (the soldier rule), drawn, name tag. */
+async function seenState(page: Page, id: number): Promise<{ seen: boolean; hidden: number; drawn: number }> {
+  return JSON.parse(
+    (await run(
+      page,
+      `(() => { const g = __echo.game; const v = g.visibility; const s = g.sim.soldier(${id});
+        const seen = v.canSeeSoldier ? v.canSeeSoldier(s.x, s.y) : v.canSee(s.x, s.y);
+        g.render(); const st = __echo.ext.soldier.stats();
+        return JSON.stringify({ seen, hidden: st.hidden, drawn: st.drawn }); })()`,
+    )) as string,
+  ) as { seen: boolean; hidden: number; drawn: number };
+}
+
+/** The fog's verdict on floor points north of the wall, straight up from the eye (x), every 0.5 m (1 seen, 0 not). */
+async function floorLine(page: Page, x: number, y0: number, y1: number): Promise<string> {
+  return (await run(
+    page,
+    `(() => { const v = __echo.game.visibility; let s = ""; for (let y = ${y0}; y >= ${y1}; y -= 0.5) s += v.canSee(${x}, y) ? "1" : "0"; return s; })()`,
+  )) as string;
+}
+
+/** Normalised screen rectangle (y down) round the world point (x, y) at the floor, ± r metres. */
+const rectAt = (page: Page, x: number, y: number, r: number): Promise<[number, number, number, number]> =>
+  run(
+    page,
+    `(() => { const g = __echo.game; const a = g.aspect(); const p = g.camera.worldToScreen(${x - r}, ${y - r}, a); const q = g.camera.worldToScreen(${x + r}, ${y + r}, a);
+      return [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)]; })()`,
+  ) as Promise<[number, number, number, number]>;
+
+export const HEIGHTS_SCENARIOS: Scenarios = {
+  async "heights-wall"(page, snap) {
+    const [me, viper] = await stage(page, { time: "night", keepBots: 1, ai: false, god: true });
+    // The player just south of the low wall (18–21, 18–19), facing north-east; Viper behind it, facing the player.
+    await put(page, me!, 19.4, 19.75, Math.atan2(15.9 - 19.75, 20.6 - 19.4));
+    await put(page, viper!, 20.6, 15.9, Math.atan2(19.75 - 15.9, 19.4 - 20.6));
+    for (const id of [me, viper]) await run(page, `__echo.game.sim.soldier(${id}).flashlight = true`);
+    await run(page, "__echo.setAim(20.6, 15.9)");
+    await hold(page, 0.4);
+    await warmUp(page);
+    const view: [number, number, number] = [20.2, 17.2, 11];
+    await frameAt(page, snap, "night-across-the-low-wall", view);
+    console.log(`[heights] Viper: ${await run(page, `JSON.stringify((({ alive, x, y, flashlight, hp }) => ({ alive, x, y, flashlight, hp }))(__echo.game.sim.soldier(${viper})))`)}`);
+    const s = await seenState(page, viper!);
+    check(s.seen, `Viper, who sees the player eye to eye over the wall, is seen (drawn ${s.drawn}, hidden ${s.hidden})`);
+    // Straight north of the eye: the wall (y 18–19), its dead zone (to 19.75 - 1.75 × 1.6 / 0.65 ≈ 15.4), then seen again.
+    const line = await floorLine(page, 19.4, 17.75, 12.25);
+    console.log(`[heights] floor north of the wall, y 17.75 → 12.25 every 0.5 m (1 seen): ${line}`);
+    check(/^0+1+$/.test(line), `the floor behind the wall is hidden only in its dead zone, then seen (${line})`);
+    // Viper fires over the wall at the player (god mode): his flashes and tracers are drawn.
+    const hid0 = ((await run(page, "__echo.ext.effects.stats().hidden")) as number) ?? 0;
+    await run(page, `__echo.game.puppets.set(${viper}, { aimAngle: ${Math.atan2(19.75 - 15.9, 19.4 - 20.6)}, buttons: ${FIRE} })`);
+    await hold(page, 0.12);
+    await frameAt(page, snap, "viper-fires-over-the-wall", view);
+    await hold(page, 0.3);
+    await run(page, `__echo.game.puppets.delete(${viper})`);
+    const hid1 = ((await run(page, "__echo.ext.effects.stats().hidden")) as number) ?? 0;
+    check(hid1 === hid0, `none of Viper's shot effects are hidden (${hid1 - hid0} hidden)`);
+    await hold(page, 0.6);
+    await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = false; g.applySettings(); })()`);
+    await hold(page, 0.4);
+    await frameAt(page, snap, "no-fog-reference", view);
+    await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = true; g.applySettings(); })()`);
+    // Viper steps back beyond the dead zone: the floor round him is seen too.
+    await put(page, viper!, 20.9, 13.6, Math.atan2(19.75 - 13.6, 19.4 - 20.9));
+    await hold(page, 0.3);
+    await frameAt(page, snap, "viper-beyond-the-dead-zone", view);
+    await run(page, "__echo.camera(null)");
+  },
+
+  async "heights-crate"(page, snap) {
+    const [me] = await stage(page, { time: "golden", keepBots: 0, ai: false, god: true });
+    await run(page, `__echo.game.sim.soldier(${me}).flashlight = true`);
+    const view: [number, number, number] = [16.9, 12.9, 7];
+    // The floor behind the crate pair, inside the cone: in the crate's flashlight shadow from every step below.
+    const behind: [number, number] = [17.5, 13.4];
+    const levels: string[] = [];
+    for (const time of ["golden", "night"]) {
+      await run(page, `__echo.timeOfDay(${js(time)})`);
+      const lum: number[] = [];
+      for (const [i, y] of [11.7, 11.55, 11.4, 11.25, 11.1, 10.9].entries()) {
+        await put(page, me!, 15.95, y, Math.atan2(14.5 - y, 18.5 - 15.95));
+        await run(page, "__echo.setAim(18.5, 14.5)");
+        await hold(page, 0.25);
+        if (i === 0 && time === "golden") await warmUp(page);
+        await run(page, `__echo.camera(${js({ x: view[0], y: view[1], viewHeight: view[2] })})`);
+        lum.push(await brightness(page, await rectAt(page, behind[0], behind[1], 0.15)));
+        if (i === 0 || i === 2 || i === 4) await frameAt(page, snap, `${time}-flashlight-over-crate-y${y.toFixed(2)}`, view);
+      }
+      levels.push(`${time}: ${lum.map((l) => l.toFixed(0)).join(" ")}`);
+      // The shadow does not pop: every step back keeps the floor behind the crate about as lit as the last one.
+      const jump = Math.max(...lum.slice(1).map((l, k) => Math.abs(l - lum[k]!)));
+      const span = Math.max(...lum) - Math.min(...lum);
+      check(jump <= Math.max(6, span * 0.6) && span < 25, `${time}: the crate's flashlight shadow stays put as the player steps back (luminance ${lum.map((l) => l.toFixed(0)).join(", ")})`);
+    }
+    console.log(`[heights] floor behind the crate: ${levels.join(" | ")}`);
+    await run(page, "__echo.camera(null)");
+  },
+};
