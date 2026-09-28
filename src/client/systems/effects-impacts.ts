@@ -11,6 +11,8 @@ import type { Surface } from "../../sim/map-types";
 import type { DamageSource } from "../../sim/types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
+import { FALLEN } from "../rig/death";
+import { DRAW_SCALE } from "../rig/space";
 import { TIER, type FxEnv } from "./effects-core";
 import { TRACER_SPEED } from "./effects-guns";
 import {
@@ -33,15 +35,19 @@ import {
 /** Bullet holes left on wall faces at once (each stays WALL_MARK_LIFE seconds). */
 export const MAX_WALL_MARKS = 160;
 export const WALL_MARK_LIFE = 45;
-/** A blood pool spreads under a body over these seconds, to about this radius (m). */
-const POOL_STEPS = [0.1, 0.45, 0.9, 1.5, 2.3, 3.3, 4.6] as const;
-const POOL_RADIUS = 0.66;
 /**
- * How far along the killing blow the pool gathers (m): under the torso of the
- * fallen body (rig/death.ts slides the pelvis ~0.75 m along the fall and the
- * chest lies beyond it; the body is drawn 1.18× across the floor).
+ * A blood pool spreads from under a body over these seconds, to about this
+ * radius (m; its lobed edge lies at ~0.82 of it): wider than the fallen body,
+ * so it shows round the chest, the head and beyond them at play zoom.
  */
-const POOL_ALONG = 1.0;
+const POOL_STEPS = [0.1, 0.45, 0.9, 1.5, 2.3, 3.3, 4.6] as const;
+export const POOL_RADIUS = 1.05;
+/**
+ * How far along the killing blow the pool gathers (m): under the upper body
+ * as the rig lays it down (rig/death.ts FALLEN, between the chest and the
+ * head, drawn DRAW_SCALE.xy across the floor).
+ */
+export const POOL_ALONG = DRAW_SCALE.xy * (FALLEN.chest + FALLEN.head) * 0.5;
 
 /** Spawn times of the wall marks still alive (kept under MAX_WALL_MARKS). */
 function wallMarksAlive(fx: FxEnv): number[] {

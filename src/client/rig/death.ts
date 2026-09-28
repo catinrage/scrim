@@ -14,6 +14,21 @@ import { add, addScaled, cross, mix3, norm, rotAxis, scale, v3, type V3 } from "
 /** Seconds from the blow to lying still. */
 export const FALL_TIME = 0.75;
 
+/** How far the pelvis slides along the fall: while the knees go, then as it lands. */
+const SINK_SLIDE = 0.15;
+const FALL_SLIDE = 0.6;
+
+/**
+ * Where the body lies once still, as distances along the fall from where it
+ * stood (body space; × DRAW_SCALE.xy in the world): the pelvis, the chest and
+ * the head. The effects gather the blood pool under the upper body by it.
+ */
+export const FALLEN = {
+  pelvis: SINK_SLIDE + FALL_SLIDE,
+  chest: SINK_SLIDE + FALL_SLIDE + BODY.chestRise,
+  head: SINK_SLIDE + FALL_SLIDE + BODY.headHeight - BODY.pelvisHeight,
+} as const;
+
 export interface DeathInfo {
   /** Pose when the blow landed. */
   from: RigPose;
@@ -44,8 +59,8 @@ export function deathPose(d: DeathInfo, t: number): RigPose {
   // The pelvis sinks as the knees go, then slides along the fall and lands.
   const sink = easeOutCubic(clamp(t / 0.3, 0, 1));
   const pelvis = v3(
-    base.x + u.x * (0.15 * sink + 0.6 * fall * fall),
-    base.y + u.y * (0.15 * sink + 0.6 * fall * fall),
+    base.x + u.x * (SINK_SLIDE * sink + FALL_SLIDE * fall * fall),
+    base.y + u.y * (SINK_SLIDE * sink + FALL_SLIDE * fall * fall),
     Math.max(0.14, BODY.pelvisHeight - 0.3 * sink - 0.5 * fall),
   );
   const chest = addScaled(pelvis, spine, BODY.chestRise);
