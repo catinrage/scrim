@@ -120,18 +120,21 @@ describe("Dust Yard", () => {
     }
   });
 
-  test("the range: dummies at 5, 10, 20 and 35 m due east of the firing position, in the clear, each with its sign", () => {
+  test("the range: dummies at 5, 10, 20 and 35 m due east of the platform, each in its own lane, each with its sign", () => {
     const ds = [...data.dummies].sort((p, q) => p.x - q.x);
     expect(ds.map((d) => d.x - RANGE.x)).toEqual([...RANGE.distances]);
-    for (const d of ds) {
-      expect(d.y).toBe(RANGE.y);
+    ds.forEach((d, i) => {
+      expect(d.y).toBe(RANGE.lanes[i]!);
       expect(d.facing).toBeCloseTo(Math.PI, 6);
-      // A clear line of fire from the firing line: nothing solid in between.
-      for (let x = Math.floor(RANGE.x); x <= Math.floor(d.x); x++) expect(map.isSolid(x, Math.floor(RANGE.y))).toBe(false);
+      // A clear line of fire along its lane from the platform: nothing solid in between (tests/world-range.test.ts:
+      // no other dummy either, from the lane and from the platform's middle).
+      for (let x = Math.floor(RANGE.x); x <= Math.floor(d.x); x++) expect(map.isSolid(x, Math.floor(d.y))).toBe(false);
       const sign = data.props.find((p) => p.kind === "sign" && Math.abs(p.x - d.x) < 0.01);
       expect(sign?.label).toBe(String(d.x - RANGE.x));
-    }
-    expect(data.floor[idx(RANGE.x, RANGE.y)]).toBe(FLOOR.paving);
+    });
+    expect(new Set(RANGE.lanes).size).toBe(RANGE.lanes.length);
+    // The firing platform is planks: the map's wood floor (wood footsteps).
+    expect(data.floor[idx(RANGE.x, RANGE.y)]).toBe(FLOOR.planks);
     // Beyond the last dummy: a sandbag berm, then the metal backstop, across the whole lane.
     for (let y = 36; y <= 43; y++) {
       expect(data.wall[idx(43, y)]).toBe(WALL.sandbag);

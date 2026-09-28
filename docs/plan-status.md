@@ -145,7 +145,7 @@ end.
 
 | Bullet | State | Evidence |
 | --- | --- | --- |
-| Firing range: dummies at 5, 10, 20, 35 m; floating damage numbers (toggle) | done | `RANGE` in `dust-yard.ts`, `sim/dummies.ts`; `ui/floaters.ts`, `settings.damageNumbers`; `ui-fight`, `fx-impacts` |
+| Firing range: dummies at 5, 10, 20, 35 m; floating damage numbers (toggle) | done | `RANGE` in `dust-yard.ts` (a lane per dummy, a plank platform that is a lookout: the camera reaches the 35 m dummy, `client/systems/lookout.ts`), `sim/dummies.ts`; `ui/floaters.ts`, `settings.damageNumbers`; `tests/world-range.test.ts`; `range`, `ui-fight`, `fx-impacts` |
 | Bots patrol with A* between points | done | `bot-nav.ts`, `sim/pathfinding.ts`; `tests/sim-bot-nav.test.ts`, `integration-dust-yard` (every area visited) |
 | Engage: react after 250–400 ms, limited turn rate, bursts with shrinking aim error, strafing between bursts | done | `BOT` in `bots.ts`; `tests/sim-bots.test.ts`; on long sightlines they close in (M6: `BOT.fireRange`, the sidearm while the primary is out of reach; `tests/integration-bots.test.ts`) |
 | Search where the enemy was last seen or heard | done | `search()` in `bots.ts`, hearing in `bot-senses.ts` |

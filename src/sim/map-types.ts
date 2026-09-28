@@ -147,6 +147,21 @@ export interface LegendEntry {
   readonly marker?: Marker;
 }
 
+/**
+ * A lookout: a rectangle of tiles (x0, y0 inclusive; x1, y1 exclusive) where
+ * the local player's camera leans much further toward the cursor, up to
+ * `reach` m, so far targets come on screen — a firing range's platform
+ * (client/systems/lookout.ts). Only the player's view: a bot's screen keeps
+ * the plain lean, so it never sees more than a player would.
+ */
+export interface Lookout {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+  readonly reach: number;
+}
+
 /** Authoring format: an ASCII grid plus a legend for characters beyond the built-ins. */
 export interface MapDef {
   readonly id: string;
@@ -156,6 +171,8 @@ export interface MapDef {
   readonly legend?: Readonly<Record<string, LegendEntry>>;
   /** Seed for cosmetic tile variants (defaults to a hash of the id). */
   readonly seed?: number;
+  /** Lookouts (appended in the fix round): where the camera reaches far (a firing range's platform). */
+  readonly lookouts?: readonly Lookout[];
 }
 
 export interface SpawnPoint {

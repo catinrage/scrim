@@ -104,13 +104,13 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** Impacts by surface, a body hit and a dummy, and a reload's dropped magazine. */
   async "fx-impacts"(page, snap) {
     await still(page);
-    // The range: dummies at 5 and 10 m, the corrugated metal backstop behind the berm.
-    await run(page, "__echo.teleport(4.5, 39.5)");
-    await run(page, "__echo.setAim(9.5, 39.5)");
+    // The range: the 5 m dummy, down its lane from the plank platform.
+    await run(page, "__echo.teleport(4.5, 37.5)");
+    await run(page, "__echo.setAim(9.5, 37.5)");
     await arm(page, "carbine");
     await run(page, "__echo.debugStep(0.3)");
     await warmUp(page);
-    await pin(page, 7.5, 39.5, 6);
+    await pin(page, 7.5, 37.5, 6);
     await fireShots(page, 2);
     await hold(page, 3 / 64);
     await snap("dummy-straw");

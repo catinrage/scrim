@@ -10,9 +10,11 @@
  *    lamps hung beside its pillars so the pillars throw long shadows down
  *    it (dark stretches between the pools), with a covered passage up into
  *    the courtyard.
- * South of the tunnel, the training band: a firing range in the west (dummies
- * at 5, 10, 20 and 35 m from the paved firing line, a stone line and a sign at
- * each distance, a sandbag berm and a metal backstop) and a grenade yard in
+ * South of the tunnel, the training band: a firing range in the west (a plank
+ * firing platform — the map's wood floor — and dummies at 5, 10, 20 and 35 m,
+ * each in its own lane so none stands in front of another, a stone line and a
+ * sign at each distance, a sandbag berm and a metal backstop; standing on the
+ * platform, the camera reaches down the lane: a lookout) and a grenade yard in
  * the east (wall-height corners, crate stacks and low walls to bank grenades
  * off). Weapon racks stand in both spawns; bot waypoints cover every area.
  * Corridors are 2–4 tiles wide.
@@ -21,11 +23,15 @@ import type { MapDef } from "../sim/map-types";
 
 /** The firing range: where to stand, and where the dummies are (metres along the lane, due east). */
 export const RANGE = {
-  /** Firing position on the paved firing line (tile centre). */
+  /** Firing position in the middle of the plank platform (tile centre): every dummy is in the clear from here. */
   x: 4.5,
   y: 39.5,
-  /** Distances of the dummies from the firing position. */
+  /** Distances of the dummies, due east of the platform's edge line (x). */
   distances: [5, 10, 20, 35] as const,
+  /** Each dummy's lane (the y of its row, by distance): from (x, lane) it stands exactly its distance due east. */
+  lanes: [37.5, 41.5, 38.5, 40.5] as const,
+  /** The plank firing platform (tiles, x0/y0 inclusive, x1/y1 exclusive): its lookout. */
+  platform: { x0: 1, y0: 37, x1: 5, y1: 43 },
 } as const;
 
 /** Spots the shot harness and tests use (tile centres). */
@@ -50,6 +56,8 @@ export const SPOTS = {
 export const DUST_YARD: MapDef = {
   id: "dust-yard",
   name: "Dust Yard",
+  // On the range's platform (and a step off it) the view reaches the 35 m dummy.
+  lookouts: [{ x0: RANGE.platform.x0, y0: RANGE.platform.y0 - 1, x1: RANGE.platform.x1 + 1, y1: RANGE.platform.y1 + 1, reach: 30 }],
   map: [
     "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
     "HHHHHHHHHHHHHHHHHTTTTTTTTTTHHHHHHHHTTTTTTTTTTHHHHHHHHHHHHHHHHHHH",
@@ -88,12 +96,12 @@ export const DUST_YARD: MapDef = {
     "HH,,,,HHHHHHTTTTTTTTTTTHHHHHHHHHHHHTTTTTQTTTTTHHHHHHHHHH,,,,HHHH",
     "H,,,,,,HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHMH................H",
     "H,,,s,,,,f,,,,g,nnn,,,,,j,,,,,nnn,,,,,,y,,,ssMH..w.............H",
-    "H____,,,,:,,,,:,,,,,,,,,:,,,,,,,,,,,,,,:,,,ssMH..nnn...#...Xx..H",
-    "H____,,,,:,,,,:,,,,,e,,,:,,,,,,,,,,,,,,:,,,ssMH..n.....#.......H",
-    "H____,,,,d,,,,d,,,,,,,,,d,,,,,,,,,,,,,,d,,,ssMH..n..####....o..H",
-    "H____,,,e:,,,,:,,,,,,,,,:,,,,,,,,,,,,,,:,,,ssMH................H",
-    "H____,,,,:,,,,:,,,,,,,,,:,,,,,,,,,,,e,,:,,,ssMH..o...w...nn.w..H",
-    "H____,,,,:,,,,:,,,,,,,,,:,,,,,,,,,,,,,,:,,,ssMH............n...H",
+    "H====,,,,d,,,,:,,,,,,,,,:,,,,,,,,,,,,,,:,,,ssMH..nnn...#...Xx..H",
+    "H====,,,,:,,,,:,,,,,,,,,d,,,,,,,,,,,,,,:,,,ssMH..n.....#.......H",
+    "H====,,,,:,,,,:,,,,,e,,,:,,,,,,,,,,,,,,:,,,ssMH..n..####....o..H",
+    "H====,,,,:,,,,:,,,,,,,,,:,,,,,,,,,,,,,,d,,,ssMH................H",
+    "H====,,,,:,,,,d,,,,,,,,,:,,,,,,,,,,,,,,:,,,ssMH..o...w...nn.w..H",
+    "H====,,,e:,,,,:,,,,,,,,,:,,,,,,,,,,,e,,:,,,ssMH............n...H",
     "H,,,s,,,,:,,,,:,nnn,,,,,:,,,,,nnn,,,,,,:,,,ssMH..ssss..XX......H",
     "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHMH........X....#..H",
     "HHHHHHHH^HHHHHHHHHHHHHHHHHHHHHHHH^HHHHHHHHHHHHH.w...........#..H",
@@ -116,7 +124,7 @@ export const DUST_YARD: MapDef = {
     // The well and the palm on the paved square.
     W: { tile: { floor: "paving" }, marker: { kind: "prop", prop: "well" } },
     Y: { tile: { floor: "paving" }, marker: { kind: "prop", prop: "palm" } },
-    // Range dummies stand on the earth lane and face the firing line (west).
+    // Range dummies stand on the earth lanes and face the platform (west).
     d: { tile: { floor: "earth" }, marker: { kind: "dummy", facing: Math.PI } },
     // Range signs at the north end of each distance line.
     f: { tile: { floor: "stone" }, marker: { kind: "prop", prop: "sign", label: "5", rot: Math.PI / 2 } },
