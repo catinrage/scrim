@@ -25,9 +25,12 @@
  *   (effects-tracer.ts).
  * - `blood-walls`: blood on the wall behind a body — a sandstone wall, a crate
  *   stack and a low wall, three guns, day and night (effects-blood.ts).
+ * - `blood-pools`: a pool spreading smoothly and baked unseen, and a corpse an
+ *   HE throws: the smear, the drops, the new pool (effects-pools.ts).
  */
 import { fail, log, run, type Scenarios } from "./common";
 import { bloodWalls } from "./effects-blood";
+import { bloodPools } from "./effects-pools";
 import { soak } from "./effects-soak";
 import { tracer } from "./effects-tracer";
 import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hitMe, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
@@ -39,6 +42,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   "fx-tracer": tracer,
   /** Blood on the wall behind a body: three walls, three guns, day and night (effects-blood.ts). */
   "blood-walls": bloodWalls,
+  /** The pool under the dead: smooth growth, an unseen bake, a corpse thrown by an HE (effects-pools.ts). */
+  "blood-pools": bloodPools,
 
   /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
   async "fx-burst"(page, snap) {
