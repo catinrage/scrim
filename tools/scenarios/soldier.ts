@@ -13,13 +13,18 @@
  *  - soldier-read:    readability at play zoom: both teams on sand, paving, in wall shade and under the arcade
  *                     roof, noon / golden hour / night, plus the following camera over the player
  *
- * Every scenario switches the bots' AI off (they stand where they are put).
+ * Every scenario switches the bots' AI off (they stand where they are put). The team skins' scenarios
+ * (skins-*) are in skins.ts, the falls short of walls and the fallen seen where they lie in soldier-fall.ts.
  */
 import { BUTTON } from "../../src/sim/command";
 import { fail, run, type Scenarios } from "./common";
+import { SKINS_SCENARIOS } from "./skins";
+import { FALL_SCENARIOS } from "./soldier-fall";
 import { film, frames, js, lineup, pin, place, press, ready, recruit, stage, stats, warmUp, WEAPONS, type Weapon } from "./soldier-kit";
 
 export const SOLDIER_SCENARIOS: Scenarios = {
+  ...SKINS_SCENARIOS,
+  ...FALL_SCENARIOS,
   async "soldier-look"(page, snap) {
     await stage(page, "noon", false);
     await lineup(page, 27.5, 20.8, WEAPONS);

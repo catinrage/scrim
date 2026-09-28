@@ -24,7 +24,7 @@ import { WEAPONS } from "../../sim/weapons-data";
 import { actionLayer, createActions, type ActionState } from "./actions";
 import { blindLayer, easeBlind } from "./blind";
 import { BODY, MAG_STATE, restPose, type RigPose } from "./body";
-import { deathPose, type DeathInfo } from "./death";
+import { deathPose, type DeathInfo, type FallLay } from "./death";
 import { createGait, gaitPhase, snapGait, stepGait, type Gait } from "./gait";
 import { holdFor, WEAPON_GEOMETRY, weaponPoint } from "./holds";
 import { solveTwoBone } from "./ik";
@@ -165,9 +165,13 @@ export class SoldierRig {
     this.headFlinch.vy += Math.sin(angle) * push * 1.5;
   }
 
-  onDeath(at: number, angle: number): void {
+  /**
+   * The killing blow landed, travelling along `angle`: the body goes down along it — or along `lay` (rig/fall-room.ts:
+   * turned along a wall, with the room there), which keeps it on its own floor, short of walls.
+   */
+  onDeath(at: number, angle: number, lay?: FallLay): void {
     if (this.death) return;
-    this.death = { from: this.pose, angle, seed: this.seed, at };
+    this.death = { from: this.pose, angle: lay?.angle ?? angle, seed: this.seed, at, room: lay?.room, back: lay?.back, side: lay?.side };
   }
 
   // ------------------------------------------------------------------ update

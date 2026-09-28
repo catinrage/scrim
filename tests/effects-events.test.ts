@@ -284,7 +284,8 @@ describe("impacts, bodies and feet", () => {
 
   test("a body shot against a wall: its pool stays on its own floor, short of the wall (never on the wall's top)", () => {
     // Regression (user report): 1.46 m along the blow put the pool inside the wall behind the body; it took the
-    // wall's height and painted the wall's top. The test yard's wall (x = 27) stands 0.5 m east of the body.
+    // wall's height and painted the wall's top. The test yard's wall (x = 27) stands 0.5 m east of the body, which
+    // crumples against it, its seat pulled back (rig/fall-room.ts): the pool gathers under it.
     const h = harness();
     const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
     h.emit("death", { victimId: them.id, victimKind: "soldier", killerId: h.ctx.localId, source: "carbine", x: 26.5, y: 4.5, angle: 0, headshot: false });
@@ -292,7 +293,7 @@ describe("impacts, bodies and feet", () => {
     expect(pools).toHaveLength(1);
     for (const p of pools) {
       expect(p.z).toBe(0);
-      expect(p.x).toBeGreaterThanOrEqual(26.5);
+      expect(p.x).toBeGreaterThan(26.5 - 0.5);
       expect(p.x).toBeLessThanOrEqual(27 - POOL.wall + 1e-9);
       expect(h.ctx.sim.map.groundAt(p.x, p.y)).toBe(0);
     }

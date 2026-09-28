@@ -69,6 +69,11 @@ export interface SoldierLook {
   /** Rim light strength (scaled up by the shader at night). */
   rim: number;
   flashlight: boolean;
+  /**
+   * Where a fallen body lies (world, rig/fallen.ts lyingPoint): its fog of war, roof and contact shadow are judged
+   * there, not where it stood. null: standing, at its feet.
+   */
+  lie: { x: number; y: number } | null;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -112,8 +117,8 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
-  const x = pose.x * SX;
-  const y = pose.y * SX;
+  const x = look.lie ? look.lie.x : pose.x * SX;
+  const y = look.lie ? look.lie.y : pose.y * SX;
   if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team);
   packPose(pose, buf.pose);
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();

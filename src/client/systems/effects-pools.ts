@@ -17,18 +17,21 @@ import type { SimEventMap } from "../../sim/events";
 import { Bleed, POOL, onFloor, type BleedOut, type PoolMark } from "../blood-pool";
 import type { DrawLists } from "../frame-builder";
 import { LIT_KIND } from "../particles";
-import { FALLEN } from "../rig/death";
+import { bleedAlong } from "../rig/death";
+import { layFall } from "../rig/fall-room";
 import { fallenAt, fallenKey } from "../rig/fallen";
 import { DRAW_SCALE } from "../rig/space";
 import { TIER, type FxEnv } from "./effects-core";
 import { BLOOD, BLOOD_POOL } from "./effects-palette";
 
 /**
- * How far along the killing blow the pool gathers (m): under the upper body
- * as the rig lays it down (rig/death.ts FALLEN, between the chest and the
- * head, drawn DRAW_SCALE.xy across the floor).
+ * How far along the killing blow the pool gathers in the open (m): under the
+ * upper body as the rig lays it down (rig/death.ts bleedAlong: between the
+ * chest and the head, drawn DRAW_SCALE.xy across the floor). Short of a wall
+ * the body falls turned along it or crumpled against it (rig/fall-room.ts),
+ * and the pool gathers where that lays it.
  */
-export const POOL_ALONG = DRAW_SCALE.xy * (FALLEN.chest + FALLEN.head) * 0.5;
+export const POOL_ALONG = DRAW_SCALE.xy * bleedAlong();
 /** Bodies whose blood is followed at once (the oldest is let go, its pool baked as it is). */
 export const MAX_BLEEDS = 16;
 /** Entity order: under everything else lying on the floor (dropped guns 3, shadows 4, bodies 4.5). */
@@ -71,12 +74,15 @@ export function smearStamps(pieces: BleedOut["smear"], z: number, seed: number):
 export class Pools {
   private readonly list: Tracked[] = [];
 
-  /** A soldier died: its blood gathers under its upper body, on its floor, once its fall shows. */
+  /** A soldier died: its blood gathers under its upper body (where the rig lays it down), on its floor, once its fall shows. */
   onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
     if (e.victimKind !== "soldier") return;
     const { rng, ctx } = fx;
     const map = ctx.sim.map;
-    const centre = onFloor(map, e.x, e.y, Math.cos(e.angle), Math.sin(e.angle), POOL_ALONG);
+    const lay = layFall(map, e.x, e.y, e.angle);
+    const along = DRAW_SCALE.xy * bleedAlong(lay.room);
+    const dir = along < 0 ? -1 : 1;
+    const centre = onFloor(map, e.x, e.y, dir * Math.cos(lay.angle), dir * Math.sin(lay.angle), Math.abs(along));
     const team = fx.teamOf(e.victimId);
     const key = fallenKey(e.victimId, ctx.sim.soldier(e.victimId)?.deaths ?? 0);
     const full = POOL.radius * rng.range(0.85, 1.15);
