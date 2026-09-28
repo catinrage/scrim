@@ -24,10 +24,10 @@ Yard the mean hit distance fell from about 20 m to about 10 m with as many death
 
 `explodeHe` calls `pushLoose`: every loose weapon (`drops`, not `fromRack`) and every grenade (resting, rolling or
 flying) within `PUSH.radius` (6 m) gets a shove straight away from the blast — strength `1 − d / 6` along the floor
-direction, × `PUSH.drop` (9 m/s) or `PUSH.grenade` (11 m/s), plus `PUSH.lift` (0.45) of it upward — if the blast
+direction, × `PUSH.drop` (6.5 m/s) or `PUSH.grenade` (8 m/s), plus `PUSH.lift` (0.45) of it upward — if the blast
 reaches it through the height field (`clearLine` from 0.2 m above the blast to 0.15 m above the thing: walls stop it,
 a crate shields a floor blast). A weapon gets spin; a grenade stops resting and tumbles. They fly, bounce and settle
-with their own physics (a weapon a metre off flies about 7 m and settles in 1.6 s; a grenade about 11 m). Each shove
+with their own physics (a weapon a metre off skitters about 4 m and settles in about a second; a grenade about 6 m). Each shove
 emits `push` `{ grenadeId, targetKind: "drop" | "grenade", targetId, x, y, z, vx, vy, vz }`. Living soldiers get no
 knockback.
 

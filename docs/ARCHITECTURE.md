@@ -172,7 +172,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `predictArc` of that launch for exactly the fuse's ticks (`fuseTicks`): what the client draws.
 - **Blast pushes** (`sim/blast-push.ts`): an HE shoves every loose drop (not racked) and every grenade by
   `blastPush` (strength 1 − d / 6 m along the floor direction away from the blast, blocked by `clearLine`) ×
-  `PUSH.drop` 9 / `PUSH.grenade` 11 m/s, lift 0.45 of it, with spin; each emits `push`. The client applies the same
+  `PUSH.drop` 6.5 / `PUSH.grenade` 8 m/s, lift 0.45 of it, with spin; each emits `push`. The client applies the same
   rule to corpses (`PUSH.corpse`) and particles (`PUSH.particle`) on `explode`. Living soldiers: no knockback.
 - **Grenade collisions** (`grenade-posts.ts`): props that block movement are upright cylinders (`GameMap.posts`:
   radius `PROP_INFO.block × scale`, top `PROP_INFO.top × scale`, taller than any throw without one); bodies (soldiers,
