@@ -10,9 +10,10 @@
  *    smoke it crosses to reach the puff and the sky's by the smoke above it,
  *    so the sunny side and the tops glow and the far side and the depths are
  *    shaded; `smokeCore`: how deep in its cloud a puff sits.
- *  - SMOKE_LOOK_FS: `smokeBody`, a lumpy ball turning slowly, firm and dense
- *    at the cloud's heart, softer and thinner at its rim, its finest lumps
- *    the cloud's own, drifting on the wind across its puffs so the edge frays.
+ *  - SMOKE_LOOK_FS: `smokeBody`, a lumpy ball turning slowly; a cloud's
+ *    puff firm and dense at the cloud's heart, softer and thinner at its rim,
+ *    its finest lumps the cloud's own, drifting on the wind across its puffs
+ *    so the edge frays (blast and muzzle smoke keep their own shape).
  *
  * No particles are added: the look is in how the existing puffs are shaped
  * and lit (the cloud draws its puffs lowest first, effects-blasts.ts).
@@ -50,14 +51,15 @@ void smokeSelfShadow(vec3 top, inout vec3 sun, inout vec3 amb) {
 export const SMOKE_LOOK_FS = /* glsl */ `
 /**
  * A smoke puff's coverage at local point l (|l| = r <= 1, seed 0..1, world
- * point w), \`core\` 1 at its cloud's heart .. 0 at the rim (and for blast
- * smoke); n: its lumps (0..1), for the shading.
+ * point w); a cloud's own puff (\`cloud\`) by \`core\`, 1 at the cloud's
+ * heart .. 0 at its rim. n: its lumps (0..1), for the shading.
  */
-float smokeBody(vec2 l, float r, float seed, vec2 w, float core, out float n) {
+float smokeBody(vec2 l, float r, float seed, vec2 w, bool cloud, float core, out float n) {
   float turn = seed * 6.2832 + TIME * (seed - 0.5) * 0.3;
   vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * l;
-  vec2 drift = w * 1.7 - uEnv.xy * TIME * 0.45 + vec2(TIME * 0.07, 0.0);
-  n = vnoise(q * 2.3 + seed * 31.0) * 0.55 + vnoise(q * 5.1 + seed * 17.0) * 0.3 + vnoise(drift) * 0.15;
+  vec2 fine = cloud ? w * 1.7 - uEnv.xy * TIME * 0.45 + vec2(TIME * 0.07, 0.0) : q * 11.0 + seed * 5.0;
+  n = vnoise(q * 2.3 + seed * 31.0) * 0.55 + vnoise(q * 5.1 + seed * 17.0) * 0.3 + vnoise(fine) * 0.15;
+  if (!cloud) return (1.0 - smoothstep(0.5, 0.86, r + (n - 0.5) * 0.5)) * (0.82 + 0.18 * n);
   float edge = r + (n - 0.5) * mix(0.62, 0.45, core);
   float body = 1.0 - smoothstep(mix(0.34, 0.52, core), 0.86, edge);
   return body * mix(0.8, 1.0, core) * (0.82 + 0.18 * n);

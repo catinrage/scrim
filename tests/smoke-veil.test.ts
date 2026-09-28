@@ -61,6 +61,17 @@ describe("the smoke veil over a point (client/smoke-veil.ts)", () => {
     expect(soldierVeil([tunnel(5 - CARVE.bullet.refill)], 0, 0)).toBeCloseTo(soldierVeil([cloud()], 0, 0), 10);
   });
 
+  test("whoever fires from inside a cloud is not shown by his own tunnel; what it runs past is", () => {
+    // The sim carves from the shooter's centre (sim/firing.ts): here from (0, 0) south to the rim.
+    const own = cloud([{ ax: 0, ay: 0, bx: 0, by: 3.5, radius: CARVE.bullet.radius, at: 5, refill: CARVE.bullet.refill }]);
+    expect(soldierVeil([own], 0, 0)).toBeLessThan(0.05);
+    expect(soldierVeil([own], 0, 2)).toBeGreaterThan(0.95);
+    // Dug from outside, a tunnel opens right at the rim it came in by.
+    const from = cloud([{ ax: -3.5, ay: 0, bx: 0, by: 0, radius: CARVE.bullet.radius, at: 5, refill: CARVE.bullet.refill }]);
+    expect(soldierVeil([from], -3.3, 0)).toBe(1);
+    expect(soldierVeil([from], -2.5, 0)).toBeGreaterThan(0.95);
+  });
+
   test("an HE's hole clears the heart", () => {
     const blast = cloud([{ ax: 0.5, ay: 0, bx: 0.5, by: 0, radius: CARVE.blast.radius, at: 5, refill: CARVE.blast.refill }]);
     expect(soldierVeil([blast], 0, 0)).toBeGreaterThan(0.99);
@@ -126,6 +137,8 @@ describe("the veil's profile", () => {
       ["VEIL_BUBBLE_IN", VEIL.bubble.inner],
       ["VEIL_BUBBLE_OUT", VEIL.bubble.outer],
       ["VEIL_BUBBLE_THIN", VEIL.bubble.thin],
+      ["VEIL_ROOT_IN", VEIL.root.in],
+      ["VEIL_ROOT_OUT", VEIL.root.out],
     ] as const) {
       expect(SMOKE_VEIL).toContain(`#define ${name} ${v.toFixed(4)}`);
     }

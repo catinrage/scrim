@@ -81,6 +81,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
 | `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death`, `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
+| `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/tracer.ts` | `TRACER_SPEED` (80 m/s) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there, and the audio plays the impact then too |
 | `src/client/perf-debug.ts` | `__echo.ext.perf` (perf track): GPU pass timings, benches, stress, CPU profile |
 | `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y, z = 0)` = the sim's `lineOfSight` from the local eye (`EYE_HEIGHT`) to z; `canSeeSoldier(x, y)` = `soldiersSee` (eye to eye, the bots' rule); both within `EYE_SIGHT_MAX` |
@@ -486,8 +487,9 @@ soldier, effects, audio, ui, perf). What the lead changed on top:
 the line rule. Soldiers are seen eye to eye (`canSeeSoldier` = `soldiersSee`, the bots' test), everything else at its
 own height (`canSee(x, y, z)`); occlusion row 0 is a light's row from eye height, so behind a low wall only the floor
 in its dead zone is fogged; the radar lights the same area; light rows count the light's own tile (a flashlight over a
-crate no longer pops its shadow) and join a low run inside the first one's shadow; a soldier's sun shadow takes only
-the sun's share of the light. Scenarios `heights-wall` and `heights-crate` reproduce the user's reports.
+crate no longer pops its shadow) and join a low run inside the first one's shadow; a gun's light pushed into a wall
+is pulled back to its face (`keepLightOut`: flashlights, muzzle flashes); a soldier's sun shadow takes only the sun's
+share of the light. Scenarios `heights-wall` and `heights-crate` reproduce the user's reports.
 
 Open: the ui's debug
 view of the occlusion rows walks the tiles only (props are not drawn in its light rows); casters are culled by the

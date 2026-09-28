@@ -9,10 +9,13 @@
  *    reference; keep the two in step.
  *  - SMOKE_CARVE_LOOK, for the smoke particles (glsl/particles.ts, lit kind
  *    CarvedSmoke): `carveMask` (vertex: which holes can touch a particle's
- *    quad) and `carveOpen` (fragment: how clear the holes leave the smoke at
- *    a world point, their edges ragged and swirling shut as they refill).
+ *    quad; `carveRootMask`: which of them stay shut round their root there)
+ *    and `carveOpen` (fragment: how clear the holes leave the smoke at a
+ *    world point, their edges ragged and swirling shut as they refill).
  *
- * Requires HEADER (the frame block); SMOKE_CARVE_LOOK also NOISE.
+ * Requires HEADER (the frame block); SMOKE_CARVE_LOOK also NOISE and
+ * SMOKE_VEIL (carveRooted / carveRootAt: a tunnel dug from inside a cloud
+ * opens a little way from its shooter, glsl/smoke-veil.ts).
  */
 import { CARVE_AXIS_MIN, SMOKE_SEE_INTO } from "../occlusion-layout";
 
@@ -132,13 +135,23 @@ uint carveMask(vec2 c, float reach) {
   return mask;
 }
 
+/** Of the holes in \`mask\`, the tunnels dug from inside their cloud whose shut root can reach the quad (carveRooted). */
+uint carveRootMask(uint mask, vec2 c, float reach) {
+  uint roots = 0u;
+  for (int k = 0; k < CARVE_COUNT; k++) {
+    if ((mask & (1u << uint(k))) != 0u && length(c - uCarveA[k].xy) < reach + VEIL_ROOT_OUT && carveRooted(k)) roots |= 1u << uint(k);
+  }
+  return roots;
+}
+
 /**
  * How clear the holes in \`mask\` leave the smoke at world point p: 1 in a
  * fresh hole, 0 in untouched smoke. A hole's rim is soft and ragged and
  * drifts with time; as it fills back in (uCarveB.z) the rim grows softer and
  * more ragged and blobs of smoke curl back into it, so a tunnel swirls shut.
+ * The holes in \`roots\` stay shut round their root (carveRootMask).
  */
-float carveOpen(vec2 p, uint mask) {
+float carveOpen(vec2 p, uint mask, uint roots) {
   if (mask == 0u) return 0.0;
   float open = 0.0;
   for (int k = 0; k < CARVE_COUNT; k++) {
@@ -151,6 +164,7 @@ float carveOpen(vec2 p, uint mask) {
     float r = B.x + swirl * (0.12 + 0.4 * fill);
     float edge = 0.08 + 0.25 * fill + 0.06 * B.x;
     float o = 1.0 - smoothstep(r - edge, r + edge * 0.5, d);
+    if ((roots & (1u << uint(k))) != 0u) o *= carveRootAt(k, p);
     // Smoke curling back in: soft blobs drifting across the hole, more of them as it fills.
     float n = vnoise(p * 2.6 + vec2(-TIME * 0.7, TIME * 0.5) + float(k) * 2.3) * 0.9 + 0.15;
     o *= smoothstep(fill - 0.3, fill + 0.12, n);

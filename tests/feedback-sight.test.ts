@@ -179,6 +179,7 @@ describe("the frame carries the holes to the GPU", () => {
     expect(FRAME_BLOCK_GLSL).toContain("uCarveB[MAX_CARVES]");
     expect(OCCLUSION_FS).toContain("carvedReach(i, o, d, enter");
     expect(LIT_PARTICLE_VS).toContain("carveMask(");
-    expect(LIT_PARTICLE_FS).toContain("carveOpen(vWorld.xy, vCarves)");
+    expect(LIT_PARTICLE_FS).toContain("carveOpen(vWorld.xy, vCarves, vRoots)");
+    expect(LIT_PARTICLE_VS).toContain("carveRootMask(vCarves");
   });
 });

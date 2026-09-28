@@ -30,7 +30,7 @@
  */
 import { smokeExtent, type SmokeExtent } from "../sim/smoke";
 import { CARVE, carveRadius } from "../sim/smoke-carve";
-import type { SmokeCloud } from "../sim/state";
+import type { SmokeCarve, SmokeCloud } from "../sim/state";
 import { EYE_HEIGHT, type Team } from "../sim/types";
 
 export const VEIL = {
@@ -44,6 +44,12 @@ export const VEIL = {
   top: 2.8,
   /** A carved hole's soft rim (m), half open at its open radius (the sim's CARVE.edge). */
   carveEdge: CARVE.edge,
+  /**
+   * A bullet's tunnel dug from inside its cloud (the sim carves from the shooter's centre) stays shut
+   * round its root, opening from `in` to `out` m along it: whoever fires from inside a cloud is not
+   * shown by his own tunnel (his flashes and tracers still are). A tunnel dug from outside opens at the rim.
+   */
+  root: { in: 0.45, out: 0.95 },
   /** The local player never fades below this: you always know where you are. */
   localMin: 0.45,
   /** Round the local eye the smoke thins by `thin`, fully within `inner` m, not at all from `outer` m. */
@@ -105,8 +111,20 @@ export function veilBubble(d: number): number {
   return 1 - b.thin * (1 - smoothstep(b.inner, b.outer, d));
 }
 
-/** How open a cloud's holes leave it at (x, y): the sim's carveOpenAt, with VEIL.carveEdge. */
-function holesAt(c: Readonly<SmokeCloud>, x: number, y: number): number {
+/**
+ * How much of a hole's opening shows at (x, y) for its root (VEIL.root): 1, or less within a metre
+ * of where a tunnel dug from inside the cloud (current radius `radius`) starts.
+ */
+export function carveRoot(c: Readonly<{ x: number; y: number }>, radius: number, k: Readonly<SmokeCarve>, x: number, y: number): number {
+  const wx = k.bx - k.ax;
+  const wy = k.by - k.ay;
+  const l = Math.hypot(wx, wy);
+  if (l < 1e-3 || Math.hypot(k.ax - c.x, k.ay - c.y) > radius - 0.3) return 1;
+  return smoothstep(VEIL.root.in, VEIL.root.out, ((x - k.ax) * wx + (y - k.ay) * wy) / l);
+}
+
+/** How open a cloud's holes leave it at (x, y): the sim's carveOpenAt, with VEIL.carveEdge and the roots shut. */
+function holesAt(c: Readonly<SmokeCloud>, radius: number, x: number, y: number): number {
   let open = 0;
   for (const k of c.carves) {
     const r = carveRadius(c, k);
@@ -116,7 +134,7 @@ function holesAt(c: Readonly<SmokeCloud>, x: number, y: number): number {
     const l2 = wx * wx + wy * wy;
     const t = l2 > 1e-18 ? Math.min(1, Math.max(0, ((x - k.ax) * wx + (y - k.ay) * wy) / l2)) : 0;
     const d = Math.hypot(x - (k.ax + wx * t), y - (k.ay + wy * t));
-    open = Math.max(open, Math.min(1, Math.max(0, (r - d) / VEIL.carveEdge + 0.5)));
+    open = Math.max(open, Math.min(1, Math.max(0, (r - d) / VEIL.carveEdge + 0.5)) * carveRoot(c, radius, k, x, y));
   }
   return open;
 }
@@ -147,7 +165,7 @@ export function smokeVeil(clouds: readonly Readonly<SmokeCloud>[], x: number, y:
     const qy = y + dy * half;
     const r = Math.hypot(qx - c.x, qy - c.y) / ext.radius;
     if (r >= VEIL.outer) continue;
-    let rho = ext.density * veilProfile(r) * (1 - holesAt(c, qx, qy));
+    let rho = ext.density * veilProfile(r) * (1 - holesAt(c, ext.radius, qx, qy));
     if (eye) rho *= veilBubble(Math.hypot(qx - eye.x, qy - eye.y));
     depth += rho * veilColumn(zr);
   }

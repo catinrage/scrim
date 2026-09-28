@@ -150,11 +150,12 @@ export const LIT_PARTICLE_VS = /* glsl */ `${HEADER}
 ${NOISE}
 ${WORLD}
 ${LIGHTING}
-${SMOKE_CARVE_LOOK}
 ${SMOKE_VEIL}
+${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_VS}
 ${ATTRIBUTES}
 flat out uint vCarves;
+flat out uint vRoots;
 flat out float vCore;
 ${PLACE}
 #define K_CARVED 12
@@ -168,6 +169,7 @@ void main() {
   // A cloud's puff: which carved holes can reach its quad (the fragments test only those), and how
   // deep in its cloud it sits (a puff at the heart is dense and firm, one at the rim soft and thin).
   vCarves = vKind == K_CARVED ? carveMask(aPos.xy, aPos.w * 1.42) : 0u;
+  vRoots = vCarves != 0u ? carveRootMask(vCarves, aPos.xy, aPos.w * 1.42) : 0u;
   vCore = vKind == K_CARVED ? smokeCore(aPos.xy, 0.62) : 0.0;
   if (vKind == 0 || vKind == 1 || vKind == 7 || vKind == K_CARVED) {
     // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
@@ -276,8 +278,8 @@ ${NOISE}
 ${WORLD}
 ${LIGHTING}
 ${STAR}
-${SMOKE_CARVE_LOOK}
 ${SMOKE_VEIL}
+${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_FS}
 in vec2 vLocal;
 in vec4 vColor;
@@ -289,6 +291,7 @@ flat in float vSeed;
 flat in float vStretch;
 flat in vec2 vDir;
 flat in uint vCarves;
+flat in uint vRoots;
 flat in float vCore;
 out vec4 outColor;
 
@@ -331,8 +334,8 @@ void main() {
     // through it: a clean tunnel along a bullet's line, swirling shut as it refills.
     // Its shape (smoke-look.ts): firm at the cloud's heart (vCore), frayed and drifting at its rim.
     float n;
-    a = smokeBody(vLocal, r, vSeed, vWorld.xy, vCore, n);
-    if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves)) * veilBubble(vWorld.xy);
+    a = smokeBody(vLocal, r, vSeed, vWorld.xy, vKind == 12, vCore, n);
+    if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves, vRoots)) * veilBubble(vWorld.xy);
     col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
     fog = false;
   } else if (vKind == 4) {
