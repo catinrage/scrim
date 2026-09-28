@@ -2,7 +2,9 @@
  * Bot tuning for Dust Yard's long sightlines (lead, M6): a bot never fires a
  * gun from beyond its reach (BOT.fireRange); a Scattergun bot draws its
  * sidearm out there, keeps closing in, and takes the Scattergun back once the
- * target is well within its reach.
+ * target is well within its reach. Since bots see only what a player would
+ * have on screen (sim/bot-senses.ts botView), "far" is the edge of that view:
+ * 14 m east, beyond the Scattergun's 13 m reach.
  */
 import { describe, expect, test } from "bun:test";
 import { BOT } from "../src/sim/bots";
@@ -14,7 +16,7 @@ import { ARENA } from "./sim-yards";
 function duel(seed: number): { sim: Sim; bot: number; foe: number; log: Logged[]; slots: number[]; dists: number[] } {
   const sim = new Sim(ARENA, { seed, rules: { godMode: true } });
   const bot = addAt(sim, 2.5, 2.5, { team: 1, isBot: true, name: "bot", primary: "scattergun", aim: 0 });
-  const foe = addAt(sim, 27.5, 2.5, { team: 0, name: "target", aim: Math.PI });
+  const foe = addAt(sim, 16.5, 2.5, { team: 0, name: "target", aim: Math.PI });
   const log: Logged[] = [];
   const slots: number[] = [];
   const dists: number[] = [];
@@ -45,7 +47,7 @@ describe("bots on long sightlines", () => {
   test("a carbine bot keeps its carbine at the same range", () => {
     const sim = new Sim(ARENA, { seed: 4, rules: { godMode: true } });
     const bot = addAt(sim, 2.5, 1.5, { team: 1, isBot: true, name: "bot", primary: "carbine", aim: 0 });
-    addAt(sim, 27.5, 1.5, { team: 0, name: "target", aim: Math.PI });
+    addAt(sim, 16.5, 1.5, { team: 0, name: "target", aim: Math.PI });
     const log = runTicks(sim, Math.round(3 / TICK_DT));
     expect(bot.activeSlot).toBe(0);
     expect(of(log, "shot").filter((e) => e.soldierId === bot.id && e.weapon === "carbine").length).toBeGreaterThan(0);

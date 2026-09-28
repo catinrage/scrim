@@ -1,24 +1,29 @@
 /**
  * What a bot perceives (PLAN §4 "Targets and bots").
  *
- * - **Sight** (`visibleEnemy`): a living enemy within SENSES.sightRange, in
- *   the bot's field of view (or very close, or the target it is already
- *   fighting), in line of sight (sim/los.ts: every solid and dense smoke
- *   block it), while the bot is not flash-blinded.
+ * - **Sight** (`visibleEnemy`): a living enemy on the bot's "screen" — the
+ *   view a player standing where it stands would have (`botView`: the 16:9
+ *   rectangle of rules.botViewHalfWidth × botViewHalfHeight, pushed along
+ *   its aim by the camera's look-ahead), so a bot never sees, and never
+ *   shoots, anyone who could not see it back — in its field of view (or very
+ *   close, or the target it is already fighting), in line of sight
+ *   (sim/los.ts: every solid and dense smoke block it; smoke carves open
+ *   it), while the bot is not flash-blinded.
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire, running
  *   footsteps (walking is silent) and explosions within their ranges, through
  *   walls, send a bot that is not fighting to search there. A blow from an
- *   enemy it did not see sends it toward where the blow came from.
+ *   enemy it did not see sends it toward where the blow came from. Hearing
+ *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
 import type { SimContext } from "./context";
 import type { SimEvent, SimEventMap } from "./events";
 import { lineOfSight } from "./los";
-import type { BotBrain, Soldier } from "./state";
+import type { BotBrain, SimRules, Soldier } from "./state";
 
 export const SENSES = {
-  /** Farthest a bot notices anyone (m). */
+  /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
   sightRange: 40,
   /** Half-angle of its field of view (radians, about 110°). */
   fovHalf: 1.9,
@@ -32,7 +37,44 @@ export const SENSES = {
   hearBlast: 40,
   /** How far back along a blow to look when its distance is unknown (m). */
   hitGuess: 8,
+  /**
+   * The camera's look-ahead (client/camera.ts LOOK_AHEAD, LOOK_AHEAD_MAX; a
+   * test holds them equal): a bot's screen leans along its aim by this share
+   * of its aim distance, capped (m).
+   */
+  lookAhead: 0.3,
+  lookAheadMax: 5,
 } as const;
+
+/** A bot's screen: the centre of the view rectangle and its half extents (m, world axes). */
+export interface BotView {
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfHeight: number;
+}
+
+/**
+ * What a player standing where the bot stands would see: the rules' view
+ * rectangle centred on the bot, leaned along its aim like the camera leans
+ * toward the cursor (a share of the aim distance, capped).
+ */
+export function botView(s: Readonly<Soldier>, rules: Readonly<SimRules>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
+  const lean = Math.min(SENSES.lookAhead * Math.max(0, s.aimDist), SENSES.lookAheadMax);
+  out.x = s.x + Math.cos(s.aim) * lean;
+  out.y = s.y + Math.sin(s.aim) * lean;
+  out.halfWidth = rules.botViewHalfWidth;
+  out.halfHeight = rules.botViewHalfHeight;
+  return out;
+}
+
+const view: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 };
+
+/** (x, y) is on the bot's screen. */
+export function inBotView(s: Readonly<Soldier>, rules: Readonly<SimRules>, x: number, y: number): boolean {
+  botView(s, rules, view);
+  return Math.abs(x - view.x) <= view.halfWidth && Math.abs(y - view.y) <= view.halfHeight;
+}
 
 /** The enemy a bot sees and should fight: the one it already fights if still in sight, else the nearest. */
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
@@ -42,7 +84,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   let best: Soldier | null = null;
   let bestScore = Infinity;
   for (const o of st.soldiers) {
-    if (!o.alive || o.team === s.team) continue;
+    if (!o.alive || o.team === s.team || !inBotView(s, st.rules, o.x, o.y)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
