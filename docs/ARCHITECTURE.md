@@ -60,9 +60,12 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/weapons.ts`, `switching.ts`, `reload.ts`, `loadout.ts` | `stepWeapons` once per tick per living soldier (timers, switching, E / G, reload, trigger, recovery); keys 1–4, wheel, Q, the grenade cycle; magazine and shell reloads with keyframes; `heldItem`, `resetLoadout` |
 | `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; DDA through tiles (corner rule), then circles; falloff, armour, death |
 | `src/sim/drops.ts`, `respawn.ts`, `dummies.ts` | Loose weapons (tumble, settle, E pickup with a clear line, G drop, racks that refill); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies |
-| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`, `throwLaunch`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
-| `src/sim/los.ts` | **The** line of sight: `lineOfSight` (every solid blocks; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it) for bots and the fog of war; `clearLine` (3D, over low solids) for blasts, flashes and sound |
-| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts` | Bots think inside `step()` (patrol / engage / search), see by `lineOfSight`, hear sim events, A* with shortcuts, unstick and give way |
+| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`, `throwArc`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
+| `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
+| `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (drops, grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
+| `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
+| `src/sim/los.ts` | **The** line of sight: `lineOfSight` (every solid blocks; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out) for bots and the fog of war; `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule); `clearLine` (3D, over low solids) for blasts, flashes and sound |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `lineOfSight`, hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`) |
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
@@ -136,13 +139,41 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (the default; grenades too), armour, `botsAi` (off: bots stand still), `botsFire` (off: they aim, never fire),
   `respawnDelay` 3 s, `botRespawnDelay` 4 s, `friendlyFire` (off), `botFlashlights` (appended in M6: each bot presses
   F until its light agrees, AI on or off; the client sets it from the time of day, `flashlightsAt(hours)`: darkness ≥
-  0.7, in `rulesFrom` and whenever the hour changes, so the sim stays pure).
+  0.7, in `rulesFrom` and whenever the hour changes, so the sim stays pure), and `botViewHalfWidth` /
+  `botViewHalfHeight` (appended in the feedback round: a bot's "screen", 13.3 × 7.5 m by default; `rulesFrom` pushes
+  the view height setting at 16:9).
 - **Line of sight** is one rule, `lineOfSight()` in `sim/los.ts`: every solid blocks (as for bullets, PLAN §3
   "Scale"), and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than `SMOKE_SEE_DEPTH` (0.75 m) into
   it along the line (per cloud; a grazing chord hides nothing). Bots see by it, `Visibility.canSee()` asks it (within
   `EYE_SIGHT_MAX`, 48 m), and the GPU's eye row walks the same rule per angle (`SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`);
   `tests/integration-dust-yard.test.ts` holds them together. Blasts, flashes and sound use `clearLine()` (3D, over
   low solids).
+- **Smoke carving** (`sim/smoke-carve.ts`): a bullet whose ray crosses a cloud adds a carve to `SmokeCloud.carves` —
+  a capsule of `CARVE.bullet.radius` (0.45 m) round the part of the ray inside the cloud — and an HE blast a disc of
+  its radius (4.5 m); a carve's open radius is `carveRadius()` = radius × (1 − (age / refill)²), refill 1.75 s
+  (bullet) / 3 s (blast); at most `CARVE.max` (16) per cloud (the most filled-in gives way), pruned once filled. Only
+  the *dense* stretches of a line count toward `SMOKE_SEE_DEPTH` (`denseSpans`: the cloud's disc less the open
+  carves), so `lineOfSight` — bots, flashbangs, `Visibility.canSee` — sees down a fresh tunnel. The eye row must walk
+  the same rule per angle (`smokeSeeReach(cloud, eye, dir, max)` is the CPU reference of one cloud's cut). Hitscan
+  damage ignores smoke.
+- **Bots' sight** (`sim/bot-senses.ts`): a living enemy on the bot's screen (`botView`: the rules' view rectangle
+  round the bot, leaned along its aim by `SENSES.lookAhead` × aim distance, ≤ `lookAheadMax` — the camera's
+  `LOOK_AHEAD`, `LOOK_AHEAD_MAX`, a test holds them equal), in line of sight, in its field of view (or within 3 m, or
+  its current target). A whiteout shrinks that screen (`sightScale`, to nothing at `BLIND.limit` 0.5). Hearing sends
+  a bot to search, never to fire.
+- **Flashbangs on bots** (`sim/bot-blind.ts`): below `BLIND.limit` a bot's aim error grows by `BLIND.aimError` ×
+  amount and its turn rate falls (`turnScale`); at or above it the bot enters mode `blind` (panic: maybe a 0.3–0.7 s
+  wild spray at its last known enemy position if it was fighting, then it turns away from the flash and staggers back
+  while `flashHold` lasts), and on recovery searches with a fresh reaction plus `BLIND.daze` (0.3–0.6 s, once).
+- **The throw** (`sim/grenade-throw.ts`): one mode. `throwLaunch(map, { x, y, aim, aimDist }, fuse)` leaves at
+  `THROW.pitch` from `THROW.height` with the speed (≤ `maxSpeed`) that, flown by `stepGrenadeBody` over the map's
+  floors with no walls, roofs or props, ends `min(aimDist, THROW.maxRange)` along the aim within the fuse (at rest, or
+  where the fuse runs out); the thrower's velocity is not added. `throwArc(map, thrower, kind)` (grenades.ts) is
+  `predictArc` of that launch for exactly the fuse's ticks (`fuseTicks`): what the client draws.
+- **Blast pushes** (`sim/blast-push.ts`): an HE shoves every loose drop (not racked) and every grenade by
+  `blastPush` (strength 1 − d / 6 m along the floor direction away from the blast, blocked by `clearLine`) ×
+  `PUSH.drop` 9 / `PUSH.grenade` 11 m/s, lift 0.45 of it, with spin; each emits `push`. The client applies the same
+  rule to corpses (`PUSH.corpse`) and particles (`PUSH.particle`) on `explode`. Living soldiers: no knockback.
 - **Grenade collisions** (`grenade-posts.ts`): props that block movement are upright cylinders (`GameMap.posts`:
   radius `PROP_INFO.block × scale`, top `PROP_INFO.top × scale`, taller than any throw without one); bodies (soldiers,
   standing dummies) are passed in each tick. `predictArc(map, launch, seconds)` runs the same exact physics (props
@@ -151,6 +182,12 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `botRespawnDelay`; `BotBrain` goal / stuck / dodge fields and `stuckCount`. Events appended: `shot.tracer?`,
   `shot.spread?`, `hit.distance?`, `pickup.fromRack?`; the M0 grenade events are now emitted. M6: `SimRules.botFlashlights`.
   Details, numbers and tuning knobs: [tracks/sim.md](tracks/sim.md).
+- **Appended state** (the feedback round): `SimRules.botViewHalfWidth`, `botViewHalfHeight`; `BotMode` `"blind"`;
+  `BotBrain.flashX` / `flashY` (where the flash that blinded it went off), `sprayTimer`, `dazeTimer`;
+  `SmokeCloud.carves: SmokeCarve[]` (`ax, ay, bx, by, radius, at` — the cloud's age when carved — `refill`).
+  `Soldier.grenadeHold` 2 (the lob) is no longer used. Events appended: `smokeCarve` (smokeId, source bullet / blast,
+  the axis, radius, refill) and `push` (the blast's grenadeId, drop or grenade, its id, where it was, the velocity
+  change). Notes: [tracks/feedback.md](tracks/feedback.md).
 - **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
   (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
   which the bot fires walking in until the target is well inside the primary's reach.
@@ -303,7 +340,8 @@ ambience), damage numbers and the crosshair hit flash. Fog of war is on by defau
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
 arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, 1–4 slots (4 again cycles the grenade kind),
 wheel / Q next, previous, last, Space respawn; Tab, F1 / `` ` `` and Esc are the ui track's (scoreboard, panel,
-pause). Holding fire or alt with a grenade up pulls the pin (full throw / lob) and releasing throws.
+pause). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
+throw's distance); alt does nothing with a grenade in hand.
 `tests/integration-controls.test.ts` drives every binding through the sampler into the sim, and the `live` scenario
 does it with real key, mouse and wheel events. The ui appended gamepad menu actions (`menuUp`, `menuDown`,
 `menuAccept`, `menuBack`, exported with `PAD_BINDINGS`); menu keys never reach a command. Any open menu layer holds
