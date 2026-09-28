@@ -134,6 +134,8 @@ export class Game implements ClientContext {
   private readonly aimOffset: Point = { x: 4, y: 0 };
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private running = false;
+  /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
+  private haltedFlag = false;
   private pausedFlag = false;
   /** The hour the bots' flashlight rule was last set for (the slider may move without applySettings). */
   private lightsHour = Number.NaN;
@@ -238,7 +240,35 @@ export class Game implements ClientContext {
     requestAnimationFrame(this.frame);
   }
 
+  /**
+   * Stop for good after a fatal error or a lost GPU context: no more frames or
+   * ticks (the sim and the bots stop), the controls go, and every system is
+   * disposed (the audio closes its context, so no gunfire or ambience plays on
+   * behind the overlay). Then `onFatal` shows the message.
+   */
+  halt(message: string): void {
+    if (this.haltedFlag) return;
+    this.haltedFlag = true;
+    this.running = false;
+    this.controls.enabled = false;
+    this.loop.timeScale = 0;
+    const errors: string[] = [];
+    for (const s of this.systems) {
+      try {
+        s.dispose?.();
+      } catch (err) {
+        errors.push(`(${s.name} dispose: ${err instanceof Error ? err.message : String(err)})`);
+      }
+    }
+    this.onFatal([message, ...errors].join("\n"));
+  }
+
+  get halted(): boolean {
+    return this.haltedFlag;
+  }
+
   private frame = (now: number): void => {
+    if (!this.running) return;
     const raw = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     try {
@@ -254,7 +284,7 @@ export class Game implements ClientContext {
       this.perf.update(raw);
       this.advance(Math.min(raw, MAX_FRAME));
     } catch (err) {
-      this.onFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+      this.halt(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
       return;
     }
     requestAnimationFrame(this.frame);
@@ -262,6 +292,7 @@ export class Game implements ClientContext {
 
   /** Advance the game by `realSeconds` (ticking the sim as the accumulator dictates) and optionally render. */
   advance(realSeconds: number, render = true): void {
+    if (this.haltedFlag) return;
     const input = this.input;
     input.pollGamepad();
     this.updateAim();
@@ -291,7 +322,7 @@ export class Game implements ClientContext {
 
   /** Render the current state without advancing time. */
   render(frame = this.frameInfo(0, 0)): void {
-    if (!this.renderer.ready) return;
+    if (this.haltedFlag || !this.renderer.ready) return;
     const view = this.builder.build(this, frame, this.systems);
     this.renderer.render(view);
     const st = this.stats;
