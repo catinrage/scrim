@@ -52,8 +52,10 @@ export class Camera {
   shakeScale = 1;
   /** Follow stiffness (1/s). */
   stiffness = 7;
-  /** Extra push along the aim line (sniper scope), tiles. */
+  /** Extra push along the scope's axis (sniper scope), tiles. */
   scopePush = 0;
+  /** The scope's axis (rad): client/scope-aim.ts turns it smoothly toward the aim. */
+  scopeAngle = 0;
   /** Debug: fields pinned in view() (shot harness, console). */
   override: CameraOverride | null = null;
   private trauma = 0;
@@ -83,11 +85,8 @@ export class Camera {
   update(dt: number, soldier: Point, aim: Point): void {
     const target = lookAheadTarget(soldier, aim, this.lookAhead, this.lookAheadMax);
     if (this.scopePush > 0) {
-      const ax = aim.x - soldier.x;
-      const ay = aim.y - soldier.y;
-      const len = Math.hypot(ax, ay) || 1;
-      target.x += (ax / len) * this.scopePush;
-      target.y += (ay / len) * this.scopePush;
+      target.x += Math.cos(this.scopeAngle) * this.scopePush;
+      target.y += Math.sin(this.scopeAngle) * this.scopePush;
     }
     this.x = damp(this.x, target.x, this.stiffness, dt);
     this.y = damp(this.y, target.y, this.stiffness, dt);

@@ -26,6 +26,7 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
 import { createPost } from "./post";
+import { ScopeAim } from "./scope-aim";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 import { darkness } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
@@ -132,6 +133,8 @@ export class Game implements ClientContext {
   private readonly commands = new Map<number, Command>();
   private readonly aimPoint: Point = { x: 0, y: 0 };
   private readonly aimOffset: Point = { x: 4, y: 0 };
+  /** Scoped: the camera's push axis, and the aim kept away from the player (client/scope-aim.ts). */
+  private readonly scopeAim = new ScopeAim();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private running = false;
   /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
@@ -295,7 +298,7 @@ export class Game implements ClientContext {
     if (this.haltedFlag) return;
     const input = this.input;
     input.pollGamepad();
-    this.updateAim();
+    this.updateAim(realSeconds);
     this.controls.latch(input);
     this.followTimeOfDay();
     const ticks = this.loop.advance(realSeconds);
@@ -378,19 +381,25 @@ export class Game implements ClientContext {
     return this.interp.pose(me.id, me.x, me.y, 0, me.aim, this.loop.alpha, this.pose);
   }
 
-  /** Aim from the cursor (unprojected at chest height), the right stick, or held relative to the soldier. */
-  private updateAim(): void {
+  /**
+   * Aim from the cursor (unprojected at chest height), the right stick, or held relative to the soldier; scoped,
+   * the aim stays SCOPE_MIN_DIST along the scope's axis (a debug override is honoured as given).
+   */
+  private updateAim(dt: number): void {
     const me = this.localPose();
     const input = this.input;
+    const soldier = this.sim.soldier(this.localId);
+    let fromCursor = false;
     if (this.aimOverride) {
       this.aimPoint.x = this.aimOverride.x;
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
       // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
-      const height = cursorAimHeight(this.sim.soldier(this.localId)?.activeSlot ?? 0);
+      const height = cursorAimHeight(soldier?.activeSlot ?? 0);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
       this.aimPoint.x = p.x;
       this.aimPoint.y = p.y;
+      fromCursor = true;
     } else {
       const stick = input.aimStick();
       if (stick) {
@@ -399,10 +408,14 @@ export class Game implements ClientContext {
       }
       this.aimPoint.x = me.x + this.aimOffset.x;
       this.aimPoint.y = me.y + this.aimOffset.y;
-      return;
     }
-    this.aimOffset.x = this.aimPoint.x - me.x;
-    this.aimOffset.y = this.aimPoint.y - me.y;
+    const level = soldier?.alive ? soldier.scope : 0;
+    this.scopeAim.update(dt, level, me, me.angle, this.aimPoint, !this.aimOverride);
+    this.camera.scopeAngle = this.scopeAim.angle;
+    if (fromCursor || this.aimOverride) {
+      this.aimOffset.x = this.aimPoint.x - me.x;
+      this.aimOffset.y = this.aimPoint.y - me.y;
+    }
   }
 
   private updateCamera(realSeconds: number): void {
