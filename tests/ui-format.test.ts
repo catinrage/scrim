@@ -10,6 +10,7 @@ import {
   CROSSHAIR_MAX_GAP,
   CROSSHAIR_MIN_GAP,
   dayPart,
+  heldWhileDown,
   hudModel,
   killedBy,
   sandboxStatus,
@@ -35,6 +36,26 @@ describe("HUD view model", () => {
       ["smoke", 1, false],
     ]);
     expect(ammoHint(m)).toBe("");
+  });
+
+  test("while down, the fading arms block keeps the gun lost at death (not '0 | Knife')", () => {
+    // Regression: dropOnDeath empties the slot, activeWeapon falls back to the knife, and the ammo
+    // block showed "0 / Knife" for the 0.4 s it takes to fade out.
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    s.slots[0]!.mag = 12;
+    const alive = hudModel(s, sim.rules);
+    s.alive = false;
+    s.hp = 0;
+    s.slots[0] = null;
+    s.activeSlot = 2;
+    const dead = hudModel(s, sim.rules);
+    expect(dead.weapon).toBe("knife");
+    const shown = heldWhileDown(dead, alive);
+    expect(shown).toMatchObject({ alive: false, hp: 0, weapon: "carbine", weaponName: "Carbine", mag: 12, hasAmmo: true, slot: 0, reload: -1 });
+    // Alive, or with nothing remembered, the model is shown as it is.
+    expect(heldWhileDown(alive, null)).toBe(alive);
+    expect(heldWhileDown(dead, null)).toBe(dead);
   });
 
   test("infinite ammo shows ∞ for the reserve and every grenade", () => {
