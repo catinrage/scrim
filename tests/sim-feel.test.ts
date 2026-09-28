@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { falloffDamage } from "../src/sim/damage";
+import { RECOIL_TAIL, recoilAt } from "../src/sim/spread";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
 
@@ -114,5 +115,41 @@ describe("semi-automatic and bolt triggers keep a click made during the cycle (C
     arm(s, "sidearm");
     s.drawTimer = 0.3;
     expect(of(runTicks(sim, 60, () => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })]])), "shot")).toHaveLength(0);
+  });
+});
+
+describe("recoil and switching", () => {
+  test("a long Sidearm spam loops the pattern's tail, never the first shot's zero", () => {
+    const def = WEAPONS.sidearm;
+    expect(recoilAt(def, 0)).toBe(0);
+    for (let k = 1; k < 40; k++) expect(recoilAt(def, k)).toBeGreaterThan(0);
+    // Patterns longer than the tail loop their last RECOIL_TAIL entries, as before.
+    const carbine = WEAPONS.carbine;
+    const n = carbine.recoil.length;
+    for (let k = n; k < n + 12; k++) expect(recoilAt(carbine, k)).toBe(carbine.recoil[n - RECOIL_TAIL + ((k - n) % RECOIL_TAIL)]!);
+  });
+
+  test("Q after dropping the primary with G toggles between the sidearm and the knife", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5.5, 4.5, { primary: "carbine" });
+    const tick = (buttons: number) => runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons })]]));
+    tick(BUTTON.Drop);
+    expect(s.slots[0]).toBeNull();
+    expect(s.activeSlot).toBe(1);
+    tick(0);
+    const q1 = of(tick(BUTTON.Last), "switch");
+    expect(q1.map((e) => e.to)).toEqual(["knife"]);
+    const q2 = of(tick(BUTTON.Last), "switch");
+    expect(q2.map((e) => e.to)).toEqual(["sidearm"]);
+  });
+
+  test("with no grenades left, the slot left by a drop never becomes Q's target", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5.5, 4.5, { primary: "carbine" });
+    s.grenades = { he: 0, flash: 0, smoke: 0 };
+    s.lastSlot = 3;
+    runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Drop })]]));
+    expect(s.activeSlot).toBe(1);
+    expect(s.lastSlot as number).toBe(2);
   });
 });

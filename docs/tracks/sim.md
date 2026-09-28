@@ -73,7 +73,8 @@ dropping and dying also cancel. `stageDuration(def, stage)` gives the rig its ti
 (`rules.infiniteAmmo`, the sandbox default) never spends the reserve; you still reload.
 
 **Switching.** Every switch emits `switch` with the draw time (carbine 0.9, scattergun 0.9, longshot 1.1, sidearm
-0.4, knife 0.3, grenades 0.45 s). The wheel skips empty slots and wraps. Q goes to `lastSlot`. The grenade slot
+0.4, knife 0.3, grenades 0.45 s). The wheel skips empty slots and wraps. Q goes to `lastSlot`; when the slot left
+was just emptied (G, the last counted grenade) it keeps the one before it, else the knife (fix round). The grenade slot
 counts as owned while any grenade is carried, and always with infinite ammo. A switch cancels the reload, drops the
 scope and resets the burst, spread and fire cooldown.
 
@@ -89,7 +90,8 @@ scope and resets the burst, spread and fire cooldown.
   still Longshot is perfect on every shot).
 - A burst ends, and the pattern restarts, once the trigger has rested for one cycle plus 0.15 s (0.25 s for the
   carbine).
-- Long bursts loop the last 4 entries of the pattern.
+- Long bursts loop the last 4 entries of the pattern, never its first (the Sidearm's four-shot pattern loops its last
+  three, so a spam no longer snaps back to the crosshair every fifth round).
 - Single bullets use a triangular distribution. The 12 pellets are spread evenly across the cone, each jittered
   within its own slice.
 - All shot randomness is `shotJitter(soldierId, shotIndex, salt)`, so a shot depends only on who fired it and how
