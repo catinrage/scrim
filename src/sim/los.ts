@@ -8,9 +8,10 @@
  *   plus smoke. Soldiers see each other eye to eye (`soldiersSee`: EYE_HEIGHT
  *   at both ends, so seeing is mutual): over crates, sandbags and low walls,
  *   never through walls or tall blocks — as bullets fly (level at chest
- *   height). At the floor (both heights 0, the default) every solid blocks:
- *   what the fog of war asks about a floor point until its client half
- *   adopts the heights (docs/tracks/heights.md).
+ *   height). The fog of war asks from the eye (EYE_HEIGHT) to a point at its
+ *   own height (client/visibility.ts): the floor just behind a low wall is
+ *   in its shadow. At the floor (both heights 0, the default) every solid
+ *   blocks.
  * - **Blasts, flashes and sound** (`clearLine`): the same line without smoke.
  *   A grenade on the floor behind a crate is shielded from a torso on the far
  *   side; one sitting on the crate reaches over it.

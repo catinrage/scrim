@@ -215,7 +215,8 @@ full after 2.5 s without a hit. Dummy kills do not score.
   two soldiers close together inside a cloud still see each other. Soldiers see each other eye to eye
   (`soldiersSee`: `EYE_HEIGHT` both ends, so it is mutual) — over low solids, as their bullets fly — so a bot sees,
   and shoots, a player across a low wall, and never through a wall. The default heights (0, 0) run along the floor,
-  where every solid blocks: the question `Visibility.canSee` still asks until the client half.
+  where every solid blocks. The fog of war asks from the eye to each thing's own height (`Visibility.canSee(x, y, z)`)
+  and sees soldiers by `soldiersSee` (`canSeeSoldier`): [heights.md](heights.md).
 - **Blasts, flashes and sound** (`clearLine`, and `lineOfSight` from the flash to the eyes): a 3D segment through the
   height field. All follow the hitscan corner rule and are symmetric (tested).
 

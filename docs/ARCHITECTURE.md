@@ -64,7 +64,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
 | `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (drops, grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
-| `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: bots, and the fog of war's bodies next), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
+| `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
 | `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`) |
@@ -83,8 +83,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death`, `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
 | `src/client/tracer.ts` | `TRACER_SPEED` (80 m/s) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there, and the audio plays the impact then too |
 | `src/client/perf-debug.ts` | `__echo.ext.perf` (perf track): GPU pass timings, benches, stress, CPU profile |
-| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y)` = the sim's `lineOfSight` from the local eye, within `EYE_SIGHT_MAX` |
-| `src/client/sight.ts` | CPU reference of the occlusion rows (the GPU pass's exact walk): `marchReach`, `sightAlong`, `canSeePoint`, `eyeRow`, `sampleRow`, `occlusionRows` |
+| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y, z = 0)` = the sim's `lineOfSight` from the local eye (`EYE_HEIGHT`) to z; `canSeeSoldier(x, y)` = `soldiersSee` (eye to eye, the bots' rule); both within `EYE_SIGHT_MAX` |
+| `src/client/sight.ts` | CPU reference of the occlusion rows (the GPU pass's exact walk): `marchReach` (the line rule per angle from a height: hard reach, the low run, the origin's own tile, joined runs), `sightAlong` (the eye's texel), `rowSees` / `rowSeesAt` / `shadowEnd` (the shader's verdict), `canSeePoint`, `eyeRow`, `sampleRow`, `occlusionRows` |
 | `src/client/world-props.ts` | Palm sizes and sway, lamp flicker, awnings, prop sun-shadow casters (`casterFor`, `cullCasters`) |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |
@@ -107,7 +107,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots (real GPU under WSL, `SHOT_GPU=0` for SwiftShader; `SHOT_VIDEO=1` saves `<outDir>/<scenario>.webm`), production build |
 | `tools/perf-diff.ts`, `tools/png.ts` | Before / after pixel diff of two shot directories (mean, PSNR, share over a threshold) |
 | `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, fight, custom), one `<track>.ts` per track (+ `*-kit.ts` helpers), the lead's `signature.ts` (PLAN §8 moments: stills and a real-time clip each) and `m6.ts` (sound pings, prop shadows); `index.ts` merges; `common.ts` helpers (`run`, `fail`, `holdUntil`, `reopen`, `warmUp`) |
-| `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports); each track's `sim-*`, `world-*`, `soldier-*`, `effects-*`, `audio-*`, `ui-*`, `perf-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options; night flashlights, tracer-timed impact sounds, sound pings, prop casters in light rows, bots on long sightlines) |
+| `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports); each track's `sim-*`, `world-*`, `soldier-*`, `effects-*`, `audio-*`, `ui-*`, `perf-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options; night flashlights, tracer-timed impact sounds, sound pings, prop casters in light rows, bots on long sightlines) and `heights-*` (the client half of the line rule: soldiers eye to eye, things at their height, the eye row's dead zone, light rows over low blocks) |
 
 ## Contracts
 
@@ -157,11 +157,15 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   rule between the two heights, and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than
   `SMOKE_SEE_DEPTH` (0.75 m) into it along the line (per cloud; a grazing chord hides nothing). Soldiers see each
   other eye to eye (`soldiersSee`: `EYE_HEIGHT` at both ends, so it is mutual): over crates, sandbags and low walls.
-  Bots see by it; flashbangs use it from the flash to the eyes. `Visibility.canSee()` still asks it floor to floor
-  (the default heights: every solid blocks, within `EYE_SIGHT_MAX`, 48 m), and the GPU's eye row walks that per angle
-  (`SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`); `tests/integration-dust-yard.test.ts` holds them together. The client half
-  (eye row, `canSee` with heights, radar, light rows) adopts the rule next: [tracks/heights.md](tracks/heights.md).
-  Blasts and sound use `clearLine()` (the same line, no smoke).
+  Bots see by it; flashbangs use it from the flash to the eyes. The player sees by it too, within `EYE_SIGHT_MAX`
+  (48 m): `Visibility.canSeeSoldier()` is `soldiersSee` (bodies, corpses, name tags, radar blips, awnings, the pings
+  of shots and steps), so whoever can see and shoot the player over a low wall is drawn; `Visibility.canSee(x, y, z)`
+  asks from the eye to a thing's own height (muzzle flashes and tracers at `AIM_HEIGHT`, grenades at theirs, blasts,
+  impacts and decals where they are). The GPU's eye row is the same line per angle (a light's row from eye height,
+  `SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`): behind a low wall the floor is hidden only in its dead zone,
+  far × 1.6 / (1.6 − h), and seen beyond; anything above about 1.2 m is seen. `tests/integration-dust-yard.test.ts`
+  and `tests/heights-sight.test.ts` hold them together ([tracks/heights.md](tracks/heights.md)). Blasts and sound use
+  `clearLine()` (the same line, no smoke).
 - **Smoke carving** (`sim/smoke-carve.ts`): a bullet whose ray crosses a cloud adds a carve to `SmokeCloud.carves` —
   a capsule of `CARVE.bullet.radius` (0.45 m) round the part of the ray inside the cloud — and an HE blast a disc of
   its radius (4.5 m); a carve's open radius is `carveRadius()` = radius × (1 − (age / refill)²), refill 1.75 s
@@ -252,11 +256,13 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   xy, top, body radius), `uCasterB[16]` (kind 0 cylinder / 1 palm, seed, crown radius, sway). Appended in M3:
   `uArcs[MAX_ARCS = 4]` (damage arcs: world angle toward the source, strength). `MAX_SMOKES` rose from 8 to 16 in M6.
 - **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
-  every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Row 0 is the eye: R floor reach (first
-  solid of any height, or `SMOKE_SEE_INTO` into dense smoke — the sim's rule), G low-top reach (the far edge of a low
-  solid that blocks the floor, whose top the eye still sees), B = R. Row 1 + i is light i (lights with
-  `shadows: true`, numbered by the FrameBuilder): R hard reach (first solid at least as tall as the light), G / B the
-  first lower-solid run, A its height. Since M6 the frame's prop casters cut the light rows too (`casterCut`): a
+  every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Every row is the one 2.5D line rule
+  per angle from an origin at a height: row 0 the eye (`EYE_HEIGHT`; its reach also cut `SMOKE_SEE_INTO` into dense
+  smoke, the sim's rule), row 1 + i light i (lights with `shadows: true`, numbered by the FrameBuilder). R hard reach
+  (first solid at least as tall as the origin, its own tile excepted: a lamp on a wall), G / B the low run (lower
+  solids, the origin's own tile included — a flashlight held over a crate; a later run starting inside the first
+  one's floor shadow joins it), A its height. A point is lit (seen) within R and, past the run, where the line from
+  the origin to it clears the run's far edge (`rowShadow` in GLSL, `rowSees` on the CPU). Since M6 the frame's prop casters cut the light rows too (`casterCut`): a
   prop at least as tall as the light (a palm trunk, a pole) stops it, a lower one (a barrel, the well) becomes the low
   run when it comes first; the eye's row never sees props (the sim's line of sight). `client/sight.ts` is the CPU
   reference (`occlusionRows(grid, eye, smokes, lights, casters)`); the world `occlusion` scenario compares the two
@@ -264,9 +270,11 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 - **LIGHTING** (`glsl/lighting*.ts`, one module for floors, walls, entities and lit particles): `occRow(row, dir)`,
   `occReach`, `lightShadow(i, pos)` (reads the two nearest texels and blends their shadows), `pointLights`,
   `sunShadow(pos, n)` = roof × `sunMarch` (exact walk of the height field, soft penumbra) × `casterShadow`
-  (`gSkipCaster`: a prop's own base), `roofAt`, `coveredAt`, `coverDepth`, `wallAO`, `ambientLight`, `shade`, and
-  the fog of war: `visibility(p)`, `visibilityOf(p, top)`, `seenAt(p)`, `applyFog(col, p)` (entities, particles),
-  `applyFogSurface(col, pos, n)` (the scene).
+  (`gSkipCaster`: a prop's own base), `roofAt`, `coveredAt`, `coverDepth`, `wallAO`, `ambientLight`, `shade`,
+  `rowLight(row, origin, height, pos)` (a row read like a light's: the two nearest texels' verdicts), and the fog of
+  war: `visibilityAt(p, z)`, `visibility(p)`, `seenAtZ(p, z)`, `seenAt(p)`, `applyFogAt(col, p, z)` (entities and
+  particles at their height; soldiers and dummies at `EYE_H`: `bodyOutAt`), `applyFog(col, p)` (on the ground),
+  `applyFogSurface(col, pos, n)` (the scene; wall faces at the face point's height).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`): a new
   look is a new `entity-*.ts` exporting a fragment shader built on `ENTITY_PRELUDE` (`over()`, `finish()` lit by
   `LIGHTING`) plus one line in the track's own list. Ids must be unique (tested). Parameters: `uEnt`, `uHalf`,
@@ -300,7 +308,7 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 | Materials | `glsl/materials.ts` (`floorMat(p, tile, ti)`, `solidMat(isTop, pos, n, tile, ti)`) | done (M1), world+light |
 | Decal map | `render/decals.ts` `DecalMap.stamp(stamps, level)`; read by `applyDecals()` in `materials.ts` | done (M3), effects |
 | Extra GPU programs | `ProgramRegistry.request()` from a hook's constructor (shares the parallel build queue) | any render hook |
-| Fog of war for systems | `client/visibility.ts` `Visibility.canSee()` — the sim's `lineOfSight`; hide enemies (bodies, their grenades and effects) where it is false | done; every track that draws enemies |
+| Fog of war for systems | `client/visibility.ts` `Visibility.canSeeSoldier()` (bodies: `soldiersSee`) and `canSee(x, y, z)` (the sim's `lineOfSight` from the eye to z); hide enemies (bodies, their grenades and effects) where they are false | done; every track that draws enemies |
 | Client behaviour | a `ClientSystem` + one line in the track's `client/systems/registry-<track>.ts` | every client track |
 | Entity looks | an `entity-*.ts` + one line in the track's `render/glsl/entities-<track>.ts` | world+light, soldier, effects |
 | Shot scenarios | the track's `tools/scenarios/<track>.ts` | every track |
@@ -336,9 +344,9 @@ interface ClientSystem {
 ```
 
 `ClientContext` gives read access to the sim, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
-the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemies, their grenades and their
-effects where `canSee` is false — the placeholder soldiers already hide enemy bodies; never hide explosion light or
-sound; `canSee` asks about a floor point, so a grenade resting on a crate top counts as hidden), `stats` (frame time, render scale, draw
+the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemy bodies where
+`canSeeSoldier` is false and their grenades and effects where `canSee(x, y, z)` is at their height; never hide
+explosion light or sound), `stats` (frame time, render scale, draw
 counts), and `setPaused` / `setControlsEnabled` / `applySettings` / `restart`. `FrameInfo` carries `dt`, `realDt`,
 interpolated `time`, `alpha`, the `Interpolator` and the local aim point. Draw order: world, soldier, effects, audio,
 ui (sky first), then list order within a track. Systems listen for `reset` and `leave` to drop per-soldier state.
@@ -474,6 +482,13 @@ soldier, effects, audio, ui, perf). What the lead changed on top:
   `m6-prop-shadows`; every core scenario warms the GPU up first; `Game.puppets` drives bots exactly.
 - PLAN coverage, item by item: [plan-status.md](plan-status.md).
 
-Open: `canSee` asks about floor points, so an enemy grenade resting on a crate top counts as hidden; the ui's debug
+**Heights round, client half** (notes in [tracks/heights.md](tracks/heights.md)): what the player sees follows
+the line rule. Soldiers are seen eye to eye (`canSeeSoldier` = `soldiersSee`, the bots' test), everything else at its
+own height (`canSee(x, y, z)`); occlusion row 0 is a light's row from eye height, so behind a low wall only the floor
+in its dead zone is fogged; the radar lights the same area; light rows count the light's own tile (a flashlight over a
+crate no longer pops its shadow) and join a low run inside the first one's shadow; a soldier's sun shadow takes only
+the sun's share of the light. Scenarios `heights-wall` and `heights-crate` reproduce the user's reports.
+
+Open: the ui's debug
 view of the occlusion rows walks the tiles only (props are not drawn in its light rows); casters are culled by the
 sun's shadow reach into the view, so a prop just off screen may not shade a light's pool that is on screen.

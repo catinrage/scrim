@@ -1,4 +1,4 @@
-# Heights round — one 2.5D line rule (sim half)
+# Heights round — one 2.5D line rule
 
 The user's report, with two screenshots of a low solid (0.95 m) beside a crate:
 
@@ -12,7 +12,8 @@ as a full wall (PLAN §3 "Scale": "all blocking movement, bullets and sight in t
 
 **The lead's decision: one rule for every line.** A line — a bullet, a blade, a line of sight, a blast, light — is
 blocked by a solid tile only where the line's height at that tile is below the tile's top. Movement and grenade flight
-are unchanged. This part is the sim; the client half (fog of war, radar, light rows) comes next, from the notes below.
+are unchanged. The sim half comes first (below); the client half — what the player sees: bodies, effects, the fog of
+war, the radar, light rows — follows it exactly ([Client half](#client-half-lead)).
 
 ## The rule (`sim/hitscan.ts`)
 
@@ -57,7 +58,7 @@ The heights that matter: low solids 0.95 m, **bullets 1.2 m** (`AIM_HEIGHT`), **
   still blocks sight; carved holes let it through), hitscan damage ignoring smoke, the audio's echo taps (sound
   reflects off low walls too).
 
-## Tests
+## Tests (sim half)
 
 `tests/sim-heights.test.ts` (25): the height classes; `traceLine` level over low tops and into walls, grazing a top,
 a falling line on a top (t, point, z), a climbing line on a face, the corner rule for walls (41 angles, no slipping)
@@ -73,59 +74,113 @@ sight on the test yard. The Dust Yard soak (`integration-dust-yard`) is unchange
 
 Live check (`bun tools/shot.ts heights <outDir>`, real GPU, Dust Yard's grenade yard): across the sandbag line
 (x 49–52, y 43) Viper fired 7 shots over it and hit the player 7 times; the player's 3 bullets all flew over it into
-Viper (hit markers, damage numbers); no impact on the sandbags. The same frames show the window below: with the fog
-of war on, Viper behind the sandbags is not drawn (only its sound pings), while it shoots.
+Viper (hit markers, damage numbers); no impact on the sandbags. With the sim half alone the same frames showed an
+unfair window — with the fog of war on, Viper behind the sandbags was not drawn (only its sound pings) while it shot;
+the client half closed it (the scenario now fails unless the player sees Viper there).
 
 Two tests pinned the retired rule and now follow the new one: `sim.test.ts` (the per-step log test turns the bots off:
 on the test yard they now see the player over the crates and open fire) and `effects-events.test.ts` (the tracer
 test's shot now flies over the low wall into the arcade wall beyond, at chest height, still below the drawn muzzle).
 
-## For the client half (fog of war, radar, light rows)
+## Client half (lead)
 
-**Until it lands, the player's view is unfair:** a bot behind a low wall sees the player eye to eye and shoots, while
-`Visibility.canSee(x, y)` still asks floor to floor (every solid blocks) and the soldiers system hides that bot's body.
-Do this first.
+The user's next report, at night (`fog-blocked-by-low-wall-3`): "fog of war vision is blocked by the low wall, while I
+can shoot through it, which is not logical" — and worse, bots saw and shot the player over low walls while the
+player's screen hid them. Plus, from the first report, "the flashlight's light sometimes gets blocked by that box's
+shadow". Everything the player sees now mirrors the sim's helpers (no second rule):
 
-Mirror exactly these calls — do not re-derive the rule:
+**0. Bodies and effects** (`client/visibility.ts`):
 
-1. **Bodies** (soldiers.ts `ctx.visibility.canSee(s.x, s.y)` for enemies and corpses, the radar blips and name tags in
-   `ui/game-ui.ts`, the awnings' see-through test in `systems/props.ts`, the sound pings' "unseen" test in
-   `ui/ui-events.ts`): `soldiersSee(map, smokes, eyeX, eyeY, s.x, s.y)` within `EYE_SIGHT_MAX` — the bots' own test,
-   so what you see and what sees you agree.
-2. **Everything else** asks at its own height: `lineOfSight(map, smokes, eyeX, eyeY, x, y, EYE_HEIGHT, z)` —
-   grenades at `g.z + GRENADE.radius`, drops and decals at `map.groundAt(x, y)` (a grenade on a crate top is then
-   seen: today's open issue), muzzle flashes and tracers at `AIM_HEIGHT`, impacts at `e.z`. A suggested shape:
-   `canSee(x, y, z = 0)` plus `canSeeSoldier(x, y)`.
-3. **The eye row** (GPU `glsl/occlusion.ts`, CPU `client/sight.ts`, texel layout `render/occlusion-layout.ts`): a floor
-   point at distance d behind a low run [near, far] of top h is hidden while the line from the eye (1.6 m) to the floor
-   passes below h at the run's far edge, i.e. up to d = far × 1.6 / (1.6 − h) (2.46 × far for 0.95 m), and seen again
-   beyond (until the next run or a wall); anything at or above ~1.2 m behind a low run is seen. That is exactly a light
-   row's low-run shadow with the light at `EYE_HEIGHT`: build row 0 like a light row (hard reach = first solid at least
-   `EYE_HEIGHT` tall, cut by smoke at `SMOKE_SEE_INTO` as now; G/B/A = the first low run) and judge the fog with the
-   lights' `rowShadow(o, dist, EYE_HEIGHT, pz)`. Then point `integration-dust-yard`'s eye-row test at
-   `lineOfSight(map, clouds, ex, ey, x, y, EYE_HEIGHT, 0)`. One run per angle is an approximation (a second low run
-   behind the first is ignored); the CPU `sightAlong` can walk them all if a test wants the exact rule.
-4. **Light rows** already approximate `clearLine(light at hl → point at pz)`: hard stop at solids at least as tall as
-   the light, and the first lower run's shadow (`rowShadow` checks the ray's height at the run's far edge). Three
-   differences, one of them likely the user's "sometimes":
-   - `marchReach` (CPU) and the GPU walk skip the light's own tile (`if (i > 0)`). A flashlight sits 0.25 m behind the
-     muzzle, about 0.7 m ahead of the body's centre (`rig/draw.ts`), so a soldier flush against a crate (centre 0.3 m
-     from its face) has the light 0.4 m inside the crate's tile: that crate throws no shadow at all, and stepping back
-     about half a metre brings a long one back. The shadow pops in and out as the player moves. The rule includes the
-     start tile (`clearLine` does: the part of the start tile the line crosses below its top blocks).
-   - Only the first low run shadows; a sandbag line behind a crate throws none.
-   - Geometry, not a bug: a light at ~1.47 m (the flashlight) over a 0.95 m block shadows the floor up to 2.8 × the
-     distance of the block's far edge, so about 2 m of floor right behind a crate stays dark when you shine over it
-     from a metre back. If that still reads wrong once the pop is fixed, the levers are the light's height or a softer
-     penumbra, not a different rule.
-5. Comments that still state the retired rule, all in client-owned files: `client/visibility.ts` (header: "every solid
-   blocks"), `client/sight.ts` (header: "the eye: every solid, PLAN §3 — all solids block sight"),
-   `render/occlusion-layout.ts` ("The eye's row (PLAN §3: every solid blocks sight)"), `render/glsl/occlusion.ts`.
-6. **Effects**: `effects-impacts.ts floorImpact` spawns its particles at z 0.02; a bullet that runs out over a low
-   block now reports `impact` z = the block's top with nz 1 (the decal already uses `groundAt`). Level bullets no longer
-   mark low walls' faces (`wallImpact`'s "a low wall's hits are just under its top" path now only serves a falling line).
+- `canSeeSoldier(x, y)` = `soldiersSee(map, smokes, eye, x, y)` within `EYE_SIGHT_MAX` — the bots' own test, so it is
+  mutual: whoever can see (and shoot) the player is drawn. Used for enemy bodies and corpses (`soldiers.ts`), name
+  tags and radar blips (`ui/game-ui.ts`), the awnings' see-through (`props.ts`), the pings of shots and steps
+  (`ui/ui-events.ts`: the `Listener` gained `canSeeSoldier`; blasts ask `canSee` at their `z`), and what a soldier's
+  body shows (a reload's magazine, a flashed soldier's glint, blood on a hit: `effects-core.ts hiddenSoldier`).
+- `canSee(x, y, z = 0)` = `lineOfSight(map, smokes, eye, x, y, EYE_HEIGHT, z)`: muzzle flashes and tracers at
+  `AIM_HEIGHT` (a hidden enemy's tracer still comes out of the fog where its path is seen at that height), grenades at
+  `z + GRENADE.radius`, bounces, blasts and impacts at their `z`, decals and blood pools at the ground there, footprints
+  at the ground (`effects-core.ts hidden(team, x, y, z)`). A grenade on a crate top is now seen.
+
+**1. The eye row** (`glsl/occlusion.ts`, CPU `client/sight.ts`, layout `render/occlusion-layout.ts`): row 0 is built
+exactly like a light's row with the light at the eye's height (`uEye.z` = `EYE_HEIGHT`): R the hard reach (walls and
+tall blocks, cut `SMOKE_SEE_INTO` into dense smoke as before — smoke carving included), G/B/A the low run. The fog
+(`glsl/lighting-fog.ts`) reads it as a light's shadow is read (`rowLight`: the two nearest texels' `rowShadow`
+verdicts, blended — never the blended texels), with the old crisp reach edge for the eye. So behind a low run the
+floor is hidden only in its geometric dead zone, far × 1.6 / (1.6 − h) (2.46 × far for 0.95 m), and seen beyond it;
+anything above about 1.2 m behind a low run is seen. What counts as seen: floors at 0; wall faces from the tile in front
+at the face point's height (the upper courses of a wall behind a low wall are seen); low tops at their top; roofs
+always; entities, props and lit particles at their own height (`applyFogAt`); soldiers and dummies at `EYE_H`
+(`bodyOutAt`), so a body drawn by `canSeeSoldier` is never greyed. `LOW_TOP_PASS` and the low-top reach are gone.
+CPU: `sightAlong` returns the texel (`Reach`); `rowSees(r, dist, z, pz)` is `rowShadow` without its soft edges;
+`rowSeesAt(row, angle, …)` reads an RGBA row as the shader does; `shadowEnd(r, z)`; `canSeePoint(…, z)`; `eyeRow`
+returns RGBA texels. Debug: `__echo.ext.world.eyeSees(rows, x, y, z)` judges the GPU's row (the `fight`, `fb-*` and
+`ui-pings` checks use it).
+
+**2. The radar** (`ui/radar.ts`): each of its 120 rays keeps the reach and the unseen stretch [near, shadow end); it
+fills the wedges out to the low wall's shadow and again from its end to the reach (a wedge on the shadow's side edge is
+lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dead zones along the eye's rays.
+
+**3. Light rows** (`marchReach` / `marchRow`, shared with the eye):
+
+- **The flashlight pop** (the user's "sometimes"): the walk skipped the light's own tile. Flush against a crate the
+  flashlight sits 0.4 m inside the crate's tile, so that crate threw no shadow, and half a metre back it threw a long
+  one. The walk now counts the origin's own tile when it is lower than the light (a low run from 0); a light inside a
+  solid at least as tall as itself (a lamp on a wall) still ignores its tile and shines out. Measured on the real GPU
+  (`heights-crate`, the floor behind the crate pair in the cone, stepping back 0.15 m at a time): before 150, 145,
+  140, 52, 52, 51; after 51, 51, 52, 52, 52, 51 (golden hour; night 37–41).
+- **Joined runs**: a later low run that starts inside the first one's floor shadow (before far · h / (h − height))
+  joins it, so a sandbag line behind a crate darkens the floor behind both. One that starts beyond it is still not
+  kept (one run per angle).
+- The shadow itself is geometry: a flashlight (~1.47 m) over a 0.95 m crate darkens the floor up to 2.8 × the distance
+  of the crate's far edge, so flush against a crate about 1 m of floor behind it stays dark, and the cone lights the
+  floor beyond. The levers, if it still reads wrong, are the light's height or a softer penumbra, not the rule.
+- **Sun shadows never eat a point light**: `shade()` adds point lights after the sun term, independent of
+  `sunShadow`; the one place that did not was a soldier's own sun shadow (`entity-soldier-shadow.ts`), which took
+  away the sun's share of sun + sky only, so a player's long golden-hour shadow darkened their own flashlight's pool.
+  It now counts the point lights at that spot (`pointLights`) in the share.
+
+### Tests
+
+- `tests/heights-sight.test.ts` (11): `canSeeSoldier` is `soldiersSee` and mutual at 2600+ random pairs over Dust Yard
+  with and without smoke (some seen only over low solids); across the night report's low wall the player sees Viper,
+  whose feet are fogged and whose eyes are not, and Viper engages the player; walls and dense smoke hide both ways;
+  fog off; `canSee(x, y, z)` is `lineOfSight` from the eye at five heights; the floor at the wall's foot hidden, a muzzle
+  over it seen, the floor beyond seen; Viper's flash and tracer drawn over the wall, not through the building; pings;
+  the eye row's dead zone behind that wall matches `canSee` every 5 cm and chest height is always seen; round every
+  low solid on Dust Yard the shader's reading of the RGBA row agrees with `lineOfSight` from the eye but on edges
+  (1.1 %, each checked to flip on a neighbouring texel or a 10 cm step); the GPU builds row 0 from `uEye.z`.
+- `tests/heights-light.test.ts` (6): a flashlight inside a crate's tile shadows the floor behind it and lights its
+  top (and the line rule agrees); stepping back 1 cm at a time moves the shadow's end by at most 1.8 cm, where the
+  geometry puts it; joined runs (flashlight, lantern) and the floodlight's unjoined one; a lamp inside a wall; round a
+  lone crate the row and `clearLine` agree on floors and tops (lights inside its tile included) but on edges; the
+  soldier's shadow counts point lights.
+- Updated: `world-sight` (the eye sees over a low solid: its top, not the floor in its shadow, the floor beyond; the
+  texel layout; the shader's reading vs the exact ray at floor and eye height), `integration-dust-yard` (the eye row
+  vs `lineOfSight` from eye height, floors and eye height: 0 of 3936 differ), fakes of `Listener` /
+  `VisibilityQuery`.
+- Scenarios (`tools/scenarios/heights.ts`, real GPU): `heights-wall` (night, flashlights, the player south of the low
+  wall at (18–21, 18), Viper 2 m behind it: before, Viper hidden, 10 of his effects hidden, the floor behind the wall
+  hidden to the building; after, Viper drawn with his name tag and blip, 0 hidden, the floor hidden only to y 15.4 and
+  seen beyond) and `heights-crate` (golden and night, the flashlight over the crate pair, stepping back; the numbers
+  above). The `occlusion` scenario: 0/2048 texels differ on every row (eye worst 0.016 m). `fight`: 16/3510 points on
+  edges; `fb-carve` / `fb-he-smoke`: 0/5200+ (the carved smoke still agrees); `ui-pings`: the radar's lit area is the
+  fog's at 2656/2656 points; the sim's `heights` now fails if the player does not see Viper over the sandbags.
+
+### Files of other tracks edited (surgically)
+
+soldier: `systems/soldiers.ts`, `glsl/entity-soldier-common.ts` (`bodyOutAt`), `entity-soldier.ts`,
+`entity-dummy.ts`, `entity-soldier-shadow.ts`; world: `client/sight.ts`, `client/visibility.ts`,
+`systems/props.ts` (awnings, `eyeSees`), `render/occlusion-layout.ts`, `glsl/occlusion.ts`, `glsl/lighting.ts`,
+`glsl/lighting-fog.ts`, `glsl/entity-props.ts`, `tests/world-sight.test.ts`; effects: `systems/effects-core.ts`,
+`effects-guns.ts`, `effects-grenades.ts`, `effects-blasts.ts`, `effects-impacts.ts`, `effects-flashed.ts`,
+`effects-decals.ts`, `glsl/entity-common.ts`, `glsl/particles.ts`, `tests/effects-decals.test.ts`; ui:
+`ui/game-ui.ts`, `ui/ui-events.ts`, `ui/radar.ts`, `ui/debug-overlay.ts`, `systems/hud.ts`,
+`tests/ui-events.test.ts`; sim (comments only): `sim/los.ts`, `tests/sim-heights.test.ts`, `docs/tracks/sim.md`;
+scenarios: `core.ts`, `feedback-kit.ts`, `ui.ts`, `sim.ts`, `signature.ts`, `perf-kit.ts`.
 
 ## Contract changes
+
+Sim half:
 
 - `hitscan.ts`: new `traceLine`, `HeightQuery` (moved here; `los.ts` re-exports it), `LineHit` (`TileHit` + `z`, `nz`);
   `traceRay` takes a `HeightQuery` and an optional height (default `AIM_HEIGHT`); `RayResult.wall` is a `LineHit`.
@@ -136,9 +191,31 @@ Mirror exactly these calls — do not re-derive the rule:
 - `bot-senses.ts` uses `soldiersSee`; `blast.ts` flash uses `lineOfSight` with heights; `melee.ts` and `firing.ts` use
   `traceLine`.
 
+Client half:
+
+- `Visibility` / `VisibilityQuery`: `canSee(x, y, z = 0)` (from `EYE_HEIGHT` to z), new `canSeeSoldier(x, y)`.
+  `ui/ui-events.ts` `Listener`: `canSee(x, y, z?)`, new `canSeeSoldier`. `effects-core.ts`: `hidden(team, x, y, z = 0)`,
+  new `hiddenSoldier`.
+- Occlusion row 0 has the light rows' layout (R hard reach, G/B low run, A its height), from `uEye.z`; `LOW_TOP_PASS`
+  removed. `marchReach` / `marchRow` count the origin's own tile when lower than the origin and join a run inside the
+  first one's floor shadow.
+- `client/sight.ts`: `sightAlong` returns a `Reach` (the `Sight` type is gone); new `rowSees`, `rowSeesAt`,
+  `shadowEnd`, `LOW_TOP_SLACK`; `canSeePoint(…, z = 0)`; `sightReach` is the hard reach; `eyeRow` returns RGBA texels.
+- GLSL: `rowLight(row, origin, height, pos)` (lighting.ts; `lightShadow` uses it), `rowShadow(…, eye)`; the fog's
+  `visibilityAt(p, z)`, `seenAtZ(p, z)`, `applyFogAt(col, p, z)` (`visibilityOf` is gone); `EYE_H`; `bodyOutAt(s, base,
+  fogZ, …)` beside `bodyOut`.
+- `__echo.ext.world.eyeSees(rows, x, y, z?)`; the radar's `lastSight` gained `from`, `to`.
+
 ## Open issues
 
-- The client half above (fog of war, radar, name tags, pings, light rows) — the unfair window until it lands.
-- Props (palms, barrels, the well) still block no line: bullets and sight pass through them, as before.
+- One low run per angle: a low run that starts beyond the first one's floor shadow is not kept by the eye row or a
+  light row, so its own shadow is missing there (the fog shows floor `canSee` calls hidden; on Dust Yard 0 of 3936
+  random points differ, round every low solid about 1 % on edges). A second run per row would fix it.
+- Corpses are seen eye to eye (as soldiers), though a body on the floor right behind a low wall is physically below
+  the line; its blood pool follows the floor rule and shows once the eye sees that floor.
+- Props (palms, barrels, the well) still block no line: bullets and sight pass through them, as before; their
+  shadows in light rows are unchanged (casters).
 - Covered roofs (2.2 m) are not solids for lines (as before): nothing a line starts from is that high under a roof.
 - There is no vertical aim: bullets are level, so they never strike a low block's top except at their range's end.
+- A flashlight over a crate still leaves about 1 m of floor behind it dark (geometry at 1.47 m); if playtests find it
+  odd, raise the light a little or soften its low-run penumbra.
