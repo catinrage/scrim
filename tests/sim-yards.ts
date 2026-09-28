@@ -107,6 +107,35 @@ export const FIELD = parseMap({
   ),
 });
 
+/**
+ * 40 × 13 yard of lanes (the heights track): open sand with one solid tile at
+ * x = 10 in every other row — a crate (y 2), sandbags (y 4), a low sandstone
+ * wall (y 6), all 0.95 m; a wall (y 8, 2.2 m) and a tall block (y 10, 3 m).
+ * Stand west of the tile at x 5.5 and the target east at x 15.5, on the lane's
+ * row (y + 0.5). Spawns A (1, 1) and B (38, 11).
+ */
+const lane = (c: string): string => `H${".".repeat(9)}${c}${".".repeat(28)}H`;
+const open = `H${".".repeat(38)}H`;
+export const LANES_ROWS: readonly string[] = [
+  "H".repeat(40),
+  `HA${".".repeat(37)}H`,
+  lane("x"),
+  open,
+  lane("s"),
+  open,
+  lane("n"),
+  open,
+  lane("#"),
+  open,
+  lane("H"),
+  `H${".".repeat(37)}BH`,
+  "H".repeat(40),
+];
+export const LANES = parseMap({ id: "test-lanes", name: "Lanes", map: LANES_ROWS });
+export const LANES_MAP = new GameMap(LANES);
+/** The lanes' rows (y of the tile), by what stands at x = 10. */
+export const LANE = { crate: 2, sandbags: 4, lowWall: 6, wall: 8, tall: 10 } as const;
+
 /** A grenade body at rest-free defaults. */
 export const body = (p: Partial<GrenadeBody>): GrenadeBody => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, resting: false, ...p });
 

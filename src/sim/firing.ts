@@ -4,10 +4,15 @@
  * passed close to, its `bullet` (tracer), and what it did at the end — an
  * `impact` on a wall or the floor, or a `hit` on a body. A bullet through a
  * smoke cloud carves a tunnel along its line (`smokeCarve`, sim/smoke-carve.ts).
+ *
+ * Bullets fly level at chest height (AIM_HEIGHT) under the one line rule
+ * (sim/hitscan.ts `traceLine`): over crates, sandbags and low walls, into
+ * walls and tall blocks. One that runs out of range over a low block comes
+ * down on its top.
  */
 import type { SimContext } from "./context";
 import { damageTarget, falloffDamage } from "./damage";
-import { nearMisses, traceRay, traceTiles, type RayResult, type Target } from "./hitscan";
+import { nearMisses, traceLine, traceRay, type RayResult, type Target } from "./hitscan";
 import { carveBullet } from "./smoke-carve";
 import { afterShot, shotDirections, spreadCone } from "./spread";
 import type { Soldier, WeaponItem } from "./state";
@@ -57,7 +62,7 @@ export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: Weapo
   const tracer = def.tracerEvery > 0 && shotIndex % def.tracerEvery === 0;
   const cx = Math.cos(center);
   const cy = Math.sin(center);
-  const wall = traceTiles(ctx.map, s.x, s.y, cx, cy, MUZZLE_DISTANCE);
+  const wall = traceLine(ctx.map, s.x, s.y, AIM_HEIGHT, cx, cy, 0, MUZZLE_DISTANCE);
   const muzzle = wall ? Math.max(0, wall.t - 0.02) : MUZZLE_DISTANCE;
   const mx = s.x + cx * muzzle;
   const my = s.y + cy * muzzle;
@@ -67,7 +72,7 @@ export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: Weapo
   let ears = listeners(ctx, s);
   const heard = new Set<number>();
   for (const angle of rays) {
-    const r = traceRay(ctx.map, targets, s.x, s.y, angle, def.range);
+    const r = traceRay(ctx.map, targets, s.x, s.y, angle, def.range, AIM_HEIGHT);
     for (const m of nearMisses(ears, s.x, s.y, angle, r.t, WHIZZ_RADIUS)) {
       if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
       heard.add(m.id);
@@ -104,37 +109,43 @@ export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: Weapo
   afterShot(s, def);
 }
 
-/** A bullet that ended on a wall face or, at the end of its range, on the floor. */
+/**
+ * A bullet that ended on a solid (its face, where it met it — or its top, had
+ * it come down into one) or, at the end of its range, on the ground under it:
+ * the floor, or the top of a low block it was passing over.
+ */
 function emitImpact(ctx: SimContext, soldierId: number, def: WeaponDef, r: RayResult, angle: number): void {
   const map = ctx.map;
-  if (r.end === "wall" && r.wall) {
-    const w = r.wall;
-    const top = map.heightAt(w.tx, w.ty);
+  const w = r.wall;
+  if (r.end === "wall" && w) {
     const incidence = Math.abs(Math.cos(angle) * w.nx + Math.sin(angle) * w.ny);
     ctx.emit("impact", {
       soldierId,
       weapon: def.id,
       x: r.x,
       y: r.y,
-      z: Math.min(AIM_HEIGHT, Math.max(0.1, top - 0.1)),
+      z: w.z,
       nx: w.nx,
       ny: w.ny,
-      nz: 0,
+      nz: w.nz,
       surface: map.wallSurface(w.tx, w.ty),
-      ricochet: incidence < RICOCHET_COS,
+      ricochet: w.nz === 0 && incidence < RICOCHET_COS,
     });
     return;
   }
+  const tx = Math.floor(r.x);
+  const ty = Math.floor(r.y);
+  const ground = map.heightAt(tx, ty);
   ctx.emit("impact", {
     soldierId,
     weapon: def.id,
     x: r.x,
     y: r.y,
-    z: 0,
+    z: ground,
     nx: 0,
     ny: 0,
     nz: 1,
-    surface: map.floorSurface(Math.floor(r.x), Math.floor(r.y)),
+    surface: ground > 0 ? map.wallSurface(tx, ty) : map.floorSurface(tx, ty),
     ricochet: false,
   });
 }

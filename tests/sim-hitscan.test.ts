@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { nearMisses, rayCircle, traceRay, traceTiles, type Target } from "../src/sim/hitscan";
 
-/** A tile grid from rows: '#' is solid, anything else open; outside the rows is solid. */
+/** A tile grid from rows: '#' is a solid 3 m tall, anything else open floor; outside the rows is solid. */
 function grid(rows: readonly string[]) {
-  return {
-    isSolid: (tx: number, ty: number): boolean =>
-      ty < 0 || ty >= rows.length || tx < 0 || tx >= rows[ty]!.length || rows[ty]![tx] === "#",
-  };
+  const inBounds = (tx: number, ty: number): boolean => ty >= 0 && ty < rows.length && tx >= 0 && tx < rows[ty]!.length;
+  const isSolid = (tx: number, ty: number): boolean => !inBounds(tx, ty) || rows[ty]![tx] === "#";
+  return { inBounds, isSolid, heightAt: (tx: number, ty: number): number => (isSolid(tx, ty) ? 3 : 0) };
 }
 
 const ROOM = grid(["##########", "#........#", "#........#", "#........#", "##########"]);

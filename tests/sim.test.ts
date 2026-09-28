@@ -141,6 +141,8 @@ describe("Sim behaviour", () => {
 
   test("the per-step log holds only the last step's events", () => {
     const { sim, ids } = newSim();
+    // Only the player's steps: the bots, who see over the test yard's crates, would open fire.
+    sim.rules = { ...sim.rules, botsAi: false };
     const walk: Command = { ...idleCommand(), moveX: 1 };
     let sawStep = false;
     for (let i = 0; i < 64; i++) {
