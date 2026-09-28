@@ -62,6 +62,10 @@ export const TILE_FLAG = {
   Trim: 8,
   /** Asphalt beside a road's middle: the dashed centre line is painted along it (appended, Dust Valley's roads). */
   Lane: 16,
+  /** Painted over (white road paint, worn): a helipad's H, a crossing's stripes (appended). */
+  Paint: 32,
+  /** Inside a painted bay: a yellow line runs round the edge of the flagged area (parking bays, a pad's border; appended). */
+  Bay: 64,
 } as const;
 
 /**
@@ -159,6 +163,9 @@ export interface TileSpec {
   readonly trim?: boolean;
   /** Asphalt beside a road's middle, where the centre line is painted (TILE_FLAG.Lane; appended). */
   readonly lane?: boolean;
+  /** Painted over, and inside a painted bay (TILE_FLAG.Paint, Bay; appended). */
+  readonly paint?: boolean;
+  readonly bay?: boolean;
 }
 
 /** Something placed on a tile. */

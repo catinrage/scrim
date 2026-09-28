@@ -8,7 +8,7 @@
  * sniper's perch), and scattered cover — sandbag positions, crates, drums —
  * with bot waypoints across it all.
  */
-import { clearAround, nearRoad, outcrop, patch, rect, scatter, type MapBuilder, type OutcropOpts } from "../builder";
+import { clearAround, fillCracks, nearRoad, outcrop, patch, rect, scatter, type MapBuilder, type OutcropOpts } from "../builder";
 import { DISTRICTS } from "./layout";
 
 /** Hand-placed outcrops: x, y, and their shape. */
@@ -34,10 +34,19 @@ const OUTCROPS: readonly (readonly [number, number, OutcropOpts])[] = [
 ];
 
 export function desert(b: MapBuilder): void {
-  OUTCROPS.forEach(([x, y, o], i) => outcrop(b, x, y, { material: "rock", ...o }, 600 + i));
+  // Several humps each, ragged: rock, not stepped cones — kept off the roads and a stride clear of what is built.
+  const built = new Uint8Array(b.w * b.h);
+  b.each({ x0: 0, y0: 0, x1: b.w, y1: b.h }, (x, y, i) => {
+    if (b.isOpen(x, y)) return;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (b.inside(x + dx, y + dy)) built[b.index(x + dx, y + dy)] = 1;
+  });
+  const free = (x: number, y: number) => !b.isRoad(x, y) && built[b.index(x, y)] === 0;
+  OUTCROPS.forEach(([x, y, o], i) => outcrop(b, x, y, { material: "rock", lobes: o.radius > 3 ? 3 : 2, ragged: 0.6, ...o }, 600 + i, free));
+  fillCracks(b, "rock");
   oasis(b);
   ruins(b);
   cover(b);
+  boulders(b);
   for (const [x, y] of [[40, 30], [52, 36], [70, 40], [84, 32], [56, 52], [80, 56], [110, 56], [115, 76], [104, 86], [70, 78], [58, 92], [44, 112], [64, 104], [86, 122 - 8], [50, 18], [72, 18], [96, 12], [16, 30], [14, 104], [124, 110], [118, 88]] as const) {
     if (b.isOpen(x, y)) b.waypoint(x, y);
   }
@@ -115,6 +124,39 @@ function cover(b: MapBuilder): void {
         b.prop("palm", p.x, p.y, { scale: 0.8 + r.range(0, 0.3) });
     }
   });
+}
+
+/**
+ * Boulders strewn over the open sand: clumps of one to four rocks, low, the
+ * odd one head-high — the desert's own cover, between the outcrops and along
+ * the roads' verges (never on a road, never squeezing a passage).
+ */
+function boulders(b: MapBuilder): void {
+  const r = b.rng(640);
+  const nodes = b.roads.nodes;
+  const free = (x: number, y: number) =>
+    b.floorAt(Math.floor(x), Math.floor(y)) !== "paving" &&
+    clearAround(b, x, y, 3.6) &&
+    !nearRoad(b, x, y, 2.2) &&
+    !onDistrict(x, y) &&
+    nodes.every((n) => Math.hypot(n.x - x, n.y - y) > 7) &&
+    b.props.every((q) => Math.hypot(q.x - x, q.y - y) > 2.6) &&
+    b.entities.every((e) => Math.hypot(e.x - x, e.y - y) > 5);
+  const spots = scatter({ x0: 8, y0: 8, x1: 186, y1: 122 }, 60, 7, r, free);
+  const stone = { wall: "rock" } as const;
+  for (const p of spots) {
+    const x = Math.floor(p.x);
+    const y = Math.floor(p.y);
+    b.block(rect(x, y, 1, 1), r.chance(0.3) ? "wall" : "low", stone);
+    // One to three more rocks round it, touching it (no gaps a body could not pass).
+    const around = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]] as const;
+    const n = r.int(0, 4);
+    for (let k = 0; k < n; k++) {
+      const [dx, dy] = around[r.int(0, around.length)]!;
+      b.block(rect(x + dx, y + dy, 1, 1), "low", stone);
+    }
+  }
+  fillCracks(b, "rock");
 }
 
 /** Inside a district's rectangle (they dress themselves). */

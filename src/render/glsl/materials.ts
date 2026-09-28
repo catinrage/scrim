@@ -124,6 +124,7 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
       bool setts = mat == FLOOR_STONE;
       m = slabMat(p, setts ? 2.0 : 1.0, setts ? vec3(0.43, 0.39, 0.34) : vec3(0.66, 0.56, 0.43), setts ? vec3(0.57, 0.51, 0.43) : vec3(0.8, 0.7, 0.55), setts || (ti.flags & FLAG_CRACKS) != 0 || ti.variant > 0.6);
     }
+    if ((ti.flags & (FLAG_PAINT | FLAG_BAY)) != 0) applyPaint(m, p, t, ti.flags);
     // Sand drifts over the edges from sandy neighbours, and gathers at wall bases.
     float jag = (vnoise(p * 3.5) - 0.5) * 0.4 + (vnoise(p * 14.0) - 0.5) * 0.12;
     sand = 1.0 - smoothstep(0.0, 0.42, distToFloor(p, t, FLOOR_SAND) + jag);

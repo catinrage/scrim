@@ -129,7 +129,9 @@ float starShape(vec2 q, float L, float seed) {
 `;
 
 export const PARTICLE_VS = /* glsl */ `${HEADER}
+${NOISE}
 ${WORLD}
+${LIGHTING}
 ${SMOKE_VEIL}
 ${ATTRIBUTES}
 flat out float vVeil;
@@ -138,6 +140,13 @@ void main() {
   vec3 w = placeCorner(false);
   // Sparks, flashes and glows seen through smoke (not tracers in their own tunnel, rings, flames, pings).
   vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 ? smokeVeil(aPos.xyz) : 1.0;
+  // ...and through the weather's mist and haze where they are (weather-mist.ts): glows, sparks, rings and
+  // flashes scatter into a soft, dimmer glow as it thickens; tracers' halos and flames dim. Not the sound pings.
+  if (vKind != 7) {
+    float m = mistTransmit(aPos.xyz);
+    if (vKind == 5 || vKind == 6) vColor.a *= mix(0.45, 1.0, m);
+    else vVeil *= m;
+  }
   vWorld = w;
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
@@ -377,7 +386,7 @@ void main() {
     col = mix(I * vec3(0.9, 0.16, 0.03), I * vec3(1.0, 0.42, 0.08), smoothstep(0.15, 0.55, heat));
     col = mix(col, I * vec3(1.05, 0.88, 0.55), smoothstep(0.6, 0.95, heat));
     if (a < 0.003) discard;
-    outColor = vec4(col * a, a);
+    outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
   } else if (vKind == 11) {
     // Fire: a ball of flame over the scene (emissive: it covers what is under it, so it holds its colour
@@ -396,7 +405,7 @@ void main() {
     col = mix(col, I * vec3(1.1, 0.85, 0.5), smoothstep(0.7, 1.0, heat));
     a = body * clamp(vColor.a * 1.6, 0.0, 1.0);
     if (a < 0.003) discard;
-    outColor = vec4(col * a, a);
+    outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
   } else if (vKind == 9) {
     // Flare: an emissive muzzle-flash star that covers what is under it (unlit, unfogged).
@@ -411,7 +420,7 @@ void main() {
     fog = false;
     a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
     if (a < 0.003) discard;
-    outColor = vec4(col * a, a);
+    outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
   } else if (vKind == 8) {
     // Brick: a rounded box with a bevelled rim (a magazine, a block of debris).
@@ -452,7 +461,8 @@ void main() {
   }
   a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
   if (a < 0.003) discard;
-  if (fog) col = applyFogAt(col, fogAt, vWorld.z);
+  // The fog of war where it is judged, the weather's mist where it is (smoke: the mist only).
+  col = fog ? applyFogAt(col, fogAt, vWorld.z) : applyMist(col, vWorld);
   outColor = vec4(col * a, a);
 }
 `;

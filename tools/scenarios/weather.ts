@@ -13,18 +13,17 @@
  *   default rain) with the player walking; run with SHOT_VIDEO=1.
  * - `weather-perf`: GPU time per pass at 1920×1080 in each weather (golden
  *   hour; WEATHER_PERF_TIME=night), the courtyard with four soldiers,
- *   alternating rounds (WEATHER_PERF_ROUNDS, default 3), medians.
+ *   alternating rounds (WEATHER_PERF_ROUNDS, default 3), medians;
+ *   WEATHER_PERF_DETAIL=1 times each entity look too.
  * - `weather-thunder`: a storm at golden hour and at night; a strike by
  *   hand, and frames at its flash, its flicker and after (the hard shadows
  *   it throws, the rain and the mist lit, the screen's edge glowing).
- * - `weather-perf-ab`: what the weather costs the scene pass in clear
- *   weather, in one GPU session, alternating rounds (WEATHER_PERF_ROUNDS,
- *   default 5), medians: the scene as drawn (the weather-free program,
- *   glsl/scene.ts SCENE_CLEAR_FS), the scene with the weather's code
- *   (SCENE_FS, what rain or mist draws) and the scene with every weather
- *   call stripped (as before the weather round), via
- *   __echo.ext.perf.sceneVariant. The other passes add nothing when there is
- *   no weather (render/weather.ts draws nothing).
+ * - `weather-perf-ab`: what the weather's code costs in clear weather, in
+ *   one GPU session, alternating rounds (WEATHER_PERF_ROUNDS, default 5),
+ *   medians of the scene, entities, lit and glow passes: as drawn (the
+ *   weather-free copies, render/weather-free.ts) against the full programs
+ *   (`renderer.weatherFree.enabled = false`). The weather pass draws nothing
+ *   in clear weather.
  * - `weather-sight`: the GPU's eye row against the CPU's (client/sight.ts)
  *   in clear air and in mist, where both stop at the sim's visibility; fails
  *   if more than 1 % of texels differ, or if the mist's limit is not reached.
@@ -92,6 +91,9 @@ export async function weatherNow(page: Page, preset: Preset, o: { intensity?: nu
       w.set({ weather: k, weatherIntensity: ${o.intensity ?? 0.75}, windStrength: { clear: 2, windy: 9, mist: 0.8, rain: 3.5, storm: 11, snow: 2.5, blizzard: 14 }[k] });
       w.settle(${js(g)}); })()`,
   );
+  // A frame waited for: the first change of weather may build the weather's programs' pipelines (the
+  // weather-free copies drew until now), which a screenshot's timeout would not wait for.
+  await warmUp(page);
   await hold(page, 1);
 }
 
@@ -159,6 +161,8 @@ export const WEATHER_SCENARIOS: Scenarios = {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
     await warmUp(page);
+    // WEATHER_PERF_DETAIL=1: each entity look timed on its own too.
+    const detail = process.env.WEATHER_PERF_DETAIL === "1";
     await run(page, "__echo.ext.perf.settle(6000)");
     const presets = pick(process.env.WEATHER_ONLY, PRESETS);
     const rounds = Number(process.env.WEATHER_PERF_ROUNDS ?? 3);
@@ -168,8 +172,8 @@ export const WEATHER_SCENARIOS: Scenarios = {
         await weatherNow(page, preset);
         await run(page, "__echo.game.render()");
         if (r === 0) await snap(`perf-${preset}`);
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
-          gpu: { median: number; medians: Record<string, number> } | null;
+        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120, { detailed: ${detail} }).then(JSON.stringify)`)) as string) as {
+          gpu: { median: number; medians: Record<string, number>; details: Record<string, number> } | null;
         };
         if (!b.gpu) {
           fail("no GPU timer queries");
@@ -178,6 +182,7 @@ export const WEATHER_SCENARIOS: Scenarios = {
         const into = (results[preset] ??= {});
         (into.total ??= []).push(b.gpu.median);
         for (const [pass, ms] of Object.entries(b.gpu.medians)) (into[pass] ??= []).push(ms);
+        if (detail) for (const [look, ms] of Object.entries(b.gpu.details)) (into[look] ??= []).push(ms);
       }
     }
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
@@ -215,47 +220,37 @@ export const WEATHER_SCENARIOS: Scenarios = {
   },
 
   async "weather-perf-ab"(page) {
-    const [me] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
+    const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
     await put(page, me!, 27.5, 15.5, 0.2);
+    await put(page, viper!, 33.5, 13.2, Math.PI);
     await hold(page, 0.3);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
     await warmUp(page);
     await weatherNow(page, "clear");
-    // Every weather call out of the scene shader: the scene as it was before the weather round.
-    const strip = [
-      ["applySnow(m, h.pos, h.n, h.face == 0);", ""],
-      ["applySnow(m, h.pos, h.n, true);", ""],
-      ["applyBlowing(m, h.pos, h.face == 0, h.ti, true);", ""],
-      ["applyBlowing(m, h.pos, true, h.ti, false);", ""],
-      ["applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);", ""],
-      ["applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);", ""],
-      ["return applyMist(col, pos);", "return col;"],
-      ["return applyMist(col, vec3(p, z));", "return col;"],
-      ["spec += col * specLobe(n, H, L, V, gloss);", "spec += col * pow(max(dot(n, H), 0.0), gloss);"],
-      ["vec3 spec = uSunCol.rgb * sun * specLobe(n, H, L, V, gloss);", "vec3 spec = uSunCol.rgb * sun * pow(max(dot(n, H), 0.0), gloss);"],
-    ];
+    console.log(`[weather] weather-free copies: ${await run(page, "__echo.game.renderer.weatherFree.count")}`);
     const variants = [
-      ["as drawn in clear weather", "null"],
-      ["with the weather's code", "[]"],
-      ["with the weather calls stripped", js(strip)],
+      ["the weather-free copies (as drawn)", "true"],
+      ["the full programs", "false"],
     ] as const;
-    for (const [, v] of variants) await run(page, `__echo.ext.perf.sceneVariant(${v})`);
-    await run(page, "__echo.ext.perf.sceneVariant(null)");
     await run(page, "__echo.ext.perf.settle(6000)");
+    const passes = ["scene", "entities", "lit", "glow"] as const;
     const rounds = Number(process.env.WEATHER_PERF_ROUNDS ?? 5);
-    const out: Record<string, number[]> = Object.fromEntries(variants.map(([name]) => [name, []]));
+    const out: Record<string, Record<string, number[]>> = {};
     for (let r = 0; r < rounds; r++) {
       for (const [name, v] of variants) {
-        await run(page, `__echo.ext.perf.sceneVariant(${v})`);
+        await run(page, `(__echo.game.renderer.weatherFree.enabled = ${v})`);
         const b = JSON.parse((await run(page, `__echo.ext.perf.bench(160).then(JSON.stringify)`)) as string) as { gpu: { medians: Record<string, number> } | null };
         if (!b.gpu) return fail("no GPU timer queries");
-        out[name]!.push(b.gpu.medians.scene ?? 0);
+        const into = (out[name] ??= {});
+        for (const p of passes) (into[p] ??= []).push(b.gpu.medians[p] ?? 0);
       }
     }
-    await run(page, "__echo.ext.perf.sceneVariant(null)");
+    await run(page, "(__echo.game.renderer.weatherFree.enabled = true)");
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
-    for (const [name, v] of Object.entries(out)) console.log(`[weather] scene pass ${name}: median ${median(v).toFixed(3)} ms (${v.map((x) => x.toFixed(3)).join(" / ")})`);
+    for (const [name, byPass] of Object.entries(out)) {
+      console.log(`[weather] clear weather, ${name}: ${passes.map((p) => `${p} ${median(byPass[p]!).toFixed(3)} (${byPass[p]!.map((x) => x.toFixed(3)).join("/")})`).join(" · ")}`);
+    }
   },
 
   async "weather-sight"(page, snap) {

@@ -184,5 +184,7 @@ function applyTile(
   if (spec.cracks) flags |= TILE_FLAG.Cracks;
   if (spec.trim) flags |= TILE_FLAG.Trim;
   if (spec.lane) flags |= TILE_FLAG.Lane;
+  if (spec.paint) flags |= TILE_FLAG.Paint;
+  if (spec.bay) flags |= TILE_FLAG.Bay;
   out.flags[i] = flags;
 }

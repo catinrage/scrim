@@ -41,7 +41,7 @@ export const STOPS: readonly Stop[] = [
   { name: "village", x: 138.5, y: 20.5, aimX: 132, aimY: 14 },
   { name: "village-square", x: 156.5, y: 25.5, aimX: 162, aimY: 20 },
   { name: "mosque", x: 170.5, y: 20.5, aimX: 170, aimY: 14 },
-  { name: "town-gate", x: 116.5, y: 66.5, aimX: 126, aimY: 66 },
+  { name: "town-gate", x: 120.5, y: 66.5, aimX: 129, aimY: 66 },
   { name: "gate-street", x: 136.5, y: 67.5, aimX: 144, aimY: 72 },
   { name: "bazaar", x: 139.5, y: 54.5, aimX: 136, aimY: 50 },
   { name: "plaza", x: 156.5, y: 66.5, aimX: 163, aimY: 60 },
@@ -131,6 +131,72 @@ async function radarZooms(page: Page, snap: (name: string) => Promise<void>): Pr
   }
 }
 
+/** Where each map is measured: busy views of both (the player's own spot, aiming across it). */
+const PERF_SPOTS: Readonly<Record<string, readonly Stop[]>> = {
+  "dust-valley": [
+    { name: "plaza", x: 150.5, y: 66.5, aimX: 158, aimY: 64 },
+    { name: "crossroads", x: 96.5, y: 64.5, aimX: 104, aimY: 58 },
+    { name: "base", x: 22.5, y: 60.5, aimX: 30, aimY: 67 },
+  ],
+  "dust-yard": [
+    { name: "courtyard", x: 24.5, y: 13.5, aimX: 31, aimY: 18 },
+    { name: "arcade", x: 28.5, y: 7.5, aimX: 34, aimY: 7 },
+    { name: "spawn-a", x: 6.5, y: 17.5, aimX: 12, aimY: 18 },
+  ],
+};
+
+interface PerfRow {
+  map: string;
+  spot: string;
+  hour: string;
+  gpu: Record<string, number>;
+  gpuTotal: number;
+  cpuAdvance: number;
+  cpuRender: number;
+  lights: number;
+  entities: number;
+}
+
+/**
+ * The page's map measured (run at SHOT_W=1920 SHOT_H=1080, once per map, the
+ * rounds alternating: SHOT_QUERY="map=dust-valley&bots=2v3&ai=1", then
+ * "map=dust-yard&bots=2v3&ai=1" — no reload inside a run, a reload right after
+ * the first build can wait a long time on the GPU process): per spot and hour,
+ * the GPU time of every pass (timer queries, medians of 120 frames, after the
+ * driver settles) and the CPU cost of a frame (advance: sim, bots and systems;
+ * render: building and submitting it).
+ */
+async function perfMeasure(page: Page): Promise<void> {
+  const map = (await run(page, `__echo.game.sim.map.data.def.id`)) as string;
+  const spots = PERF_SPOTS[map];
+  if (!spots) {
+    fail(`valley-perf: no spots for ${map}`);
+    return;
+  }
+  await run(page, `(() => { const g = __echo.game; g.settings.botsAi = true; g.applySettings(); })()`);
+  await run(page, `__echo.ext.perf.settle(8000)`);
+  const rows: PerfRow[] = [];
+  for (const hour of ["golden", "night"]) {
+    await run(page, `__echo.timeOfDay(${js(hour)})`);
+    for (const s of spots) {
+      await goTo(page, s, 1.0);
+      const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then((r) => JSON.stringify(r))`)) as string) as { gpu: { medians: Record<string, number>; median: number } | null };
+      const cpu = JSON.parse((await run(page, `JSON.stringify(__echo.ext.perf.cpu(120, 1 / 60))`)) as string) as { advance: { median: number }; render: { median: number } };
+      const stats = JSON.parse((await run(page, `JSON.stringify(__echo.game.stats)`)) as string) as { lights: number; entities: number };
+      const row: PerfRow = { map, spot: s.name, hour, gpu: b.gpu?.medians ?? {}, gpuTotal: b.gpu?.median ?? -1, cpuAdvance: cpu.advance.median, cpuRender: cpu.render.median, lights: stats.lights, entities: stats.entities };
+      rows.push(row);
+      console.log(`[valley-perf] ${JSON.stringify(row)}`);
+    }
+  }
+  const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0;
+  for (const hour of ["golden", "night"]) {
+    const rs = rows.filter((r) => r.hour === hour);
+    const passes = [...new Set(rs.flatMap((r) => Object.keys(r.gpu)))];
+    const gpu = Object.fromEntries(passes.map((p) => [p, med(rs.map((r) => r.gpu[p] ?? 0))]));
+    console.log(`[valley-perf] summary ${map} ${hour}: GPU ${med(rs.map((r) => r.gpuTotal)).toFixed(2)} ms ${JSON.stringify(gpu)}; CPU advance ${med(rs.map((r) => r.cpuAdvance)).toFixed(2)} ms, render ${med(rs.map((r) => r.cpuRender)).toFixed(2)} ms; lights ${med(rs.map((r) => r.lights))}, entities ${med(rs.map((r) => r.entities))}`);
+  }
+}
+
 export const VALLEY_SCENARIOS: Scenarios = {
   async valley(page, snap) {
     await onValley(page);
@@ -149,6 +215,9 @@ export const VALLEY_SCENARIOS: Scenarios = {
   async "valley-radar"(page, snap) {
     await onValley(page);
     await radarZooms(page, snap);
+  },
+  async "valley-perf"(page) {
+    await perfMeasure(page);
   },
   async "valley-overview"(page, snap) {
     await onValley(page);

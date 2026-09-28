@@ -5,23 +5,33 @@
  * SOLDIER_PRELUDE's analytic parts so the body has true height, leans with
  * the walls, is lit by LIGHTING and keeps a rim light in the dark.
  *
- * uP[0]: base x, y (where it stands), team, local player (0/1)
+ * Its team's skin (client/rig/skins.ts, entity-soldier-skins.ts) picks the
+ * colours and camo, the headgear, what is worn over the torso and the pack.
+ *
+ * uP[0]: base x, y (where it stands, or where it lies fallen), team, local player (0/1)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
- * uP[2]: rim strength, weapon light on (0/1), 0, 0
+ * uP[2]: rim strength, weapon light on (0/1), skin (which of its team's), 0
  * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
+import { SOLDIER_HEADS } from "./entity-soldier-heads";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
 import { WEAPON_GLSL } from "./entity-weapon";
 
 export const SOLDIER_FS = /* glsl */ `${SOLDIER_PRELUDE}
 ${WEAPON_GLSL}
 ${SOLDIER_PARTS}
+${SOLDIER_HEADS}
 
-void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec) {
+/**
+ * A limb of cloth (creased) in its pattern (camo(): its kind; the cloth's coordinates round and along it). The body
+ * draws its limbs in loops the compiler keeps rolled, so the pattern's code is in the program three times, not eight.
+ */
+void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern) {
   Hit h = tube(a, b, ra, rb, px);
   // Creases across the cloth.
   float crease = 0.9 + 0.1 * sin(h.s * 24.0 + dot(h.q, vec3(7.0)));
+  if (pattern != CAMO_NONE && h.a > 0.002) col = camo(col, pattern, vec2((h.q.x - h.q.y) * 0.7 + h.q.z, h.s * length(b - a)));
   layHit(s, h, col * crease * bodyAO(h.z, fallen), vec3(0.0), spec, 10.0);
 }
 
@@ -36,7 +46,7 @@ void main() {
   float night = darkness();
   // Under a roof it is dim by day too (a covered tunnel is dark): the rim and the team colour's own glow grow there.
   float dim = max(night, coveredAt(base) * SHADE_DIM);
-  palette(uP[0].z, dim);
+  palette(uP[0].z, uP[2].z, dim);
   gVeilFloor = uP[0].w > 0.5 ? VEIL_LOCAL : 0.0;
 
   vec3 pelvis = uExtra[0].xyz;
@@ -74,11 +84,16 @@ void main() {
   // Boots and legs.
   boot(s, uExtra[6].xyz, uExtra[4].w, px, fallen);
   boot(s, uExtra[7].xyz, uExtra[5].w, px, fallen);
-  limb(s, kneeL, ankleL + vec3(0.0, 0.0, 0.03), 0.06, 0.05, PANTS, px, fallen, 0.04);
-  limb(s, kneeR, ankleR + vec3(0.0, 0.0, 0.03), 0.06, 0.05, PANTS, px, fallen, 0.04);
-  limb(s, hipL, kneeL, 0.082, 0.064, PANTS, px, fallen, 0.04);
-  limb(s, hipR, kneeR, 0.082, 0.064, PANTS, px, fallen, 0.04);
-  if (!RAIDER) {
+  // Shins, then thighs (left, right).
+  for (int i = 0; i < 4 + LOOP_ZERO; i++) {
+    bool left = i == 0 || i == 2;
+    bool thigh = i >= 2;
+    vec3 knee = left ? kneeL : kneeR;
+    vec3 a = thigh ? (left ? hipL : hipR) : knee;
+    vec3 b = thigh ? knee : (left ? ankleL : ankleR) + vec3(0.0, 0.0, 0.03);
+    limb(s, a, b, thigh ? 0.082 : 0.06, thigh ? 0.064 : 0.05, PANTS, px, fallen, 0.04, CAMO_LEGS);
+  }
+  if (KNEES) {
     Hit kpL = sphere(kneeL + yawFwd(uExtra[4].w) * 0.035, 0.044, px);
     Hit kpR = sphere(kneeR + yawFwd(uExtra[5].w) * 0.035, 0.044, px);
     layHit(s, kpL, VEST * bodyAO(kpL.z, fallen), vec3(0.0), 0.3, 20.0);
@@ -94,7 +109,7 @@ void main() {
   pack(s, chest, F, R, U, px, fallen);
 
   // Vest over the torso, straps of the pack over the shoulders.
-  Hit ch = ellipsoid(chest + U * 0.02, F, R, U, vec3(0.17, 0.26, 0.28), px);
+  Hit ch = ellipsoid(chest + U * 0.02, F, R, U, TORSO_R, px);
   float vspec;
   float vteam;
   vec3 vc = vestColor(ch.q, vspec, vteam);
@@ -103,28 +118,28 @@ void main() {
   layHit(s, ch, vc * bodyAO(ch.z, fallen), TEAM_EMI * vteam * (1.0 - straps), vspec, 20.0);
   // Neck and a glimpse of the face under the headgear.
   Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055, 0.05, px);
-  layHit(s, neck, (RAIDER ? TEAM * 0.6 : CLOTH) * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
+  layHit(s, neck, NECK * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
   Hit face = sphere(head, 0.088 * (1.0 + bob), px);
-  layHit(s, face, SKIN, vec3(0.0), 0.2, 16.0);
+  layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
 
-  // Shoulders in team colour, arms, gloves.
+  // Shoulders in team colour (the SWAT's are armoured: bigger, all of it), arms, gloves.
   vec3 sleeve = RAIDER ? CLOTH * 0.9 : CLOTH * 1.1;
-  vec3 forearm = sleeve;
-  limb(s, shL, elL, 0.062, 0.052, sleeve, px, fallen, 0.04);
-  limb(s, shR, elR, 0.062, 0.052, sleeve, px, fallen, 0.04);
-  Hit sL = sphere(shL - U * 0.01, 0.076 * (1.0 + bob), px);
-  Hit sR = sphere(shR - U * 0.01, 0.076 * (1.0 + bob), px);
+  vec3 forearm = ROLLED ? SKIN * 0.9 : sleeve;
+  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? shL : shR, i == 0 ? elL : elR, 0.062, 0.052, sleeve, px, fallen, 0.04, CAMO_TOP);
+  bool armour = TORSO_STYLE == TORSO_HEAVY;
+  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob);
+  Hit sL = sphere(shL - U * (armour ? 0.0 : 0.01), pad, px);
+  Hit sR = sphere(shR - U * (armour ? 0.0 : 0.01), pad, px);
   // A team patch on each shoulder (the raiders' scarf ends).
-  float tL = smoothstep(-0.5, -0.1, sL.q.z);
-  float tR = smoothstep(-0.5, -0.1, sR.q.z);
+  float tL = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z);
+  float tR = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z);
   layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
   layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
 
   // The weapon in hand, then the forearms and hands round it.
   drawWeapon(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, px);
   if (mag > 0.5 && mag != 2.0) drawHeld(s, kind, mag, haL, uExtra[14].w, px);
-  limb(s, elL, haL, 0.05, 0.043, forearm, px, fallen, 0.04);
-  limb(s, elR, haR, 0.05, 0.043, forearm, px, fallen, 0.04);
+  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
   Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.043, px);
   Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), 0.043, px);
   layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);

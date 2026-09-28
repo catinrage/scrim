@@ -24,6 +24,8 @@
  *  - entities and particles: at their own height (applyFogAt): a soldier is
  *    judged at eye height (seen eye to eye, as the systems draw it), a
  *    grenade in the air over a low wall is seen, a spark at its foot is not.
+ *    The weather's mist (weather-mist.ts) is always taken where the thing
+ *    itself is: a soldier's or a prop's fragment at its own point and height.
  * Requires the helpers of LIGHTING (rowLight, heightAt).
  */
 export const FOG = /* glsl */ `
@@ -65,11 +67,19 @@ vec3 fogColor(vec3 col, float vis, float focus) {
   return mix(unseen, col, vis) * focus;
 }
 
-/** Darken, desaturate and cool what the eye cannot see at p, z above the floor (entities, particles); then the weather's mist. */
-vec3 applyFogAt(vec3 col, vec2 p, float z) {
-  if (uEye.w > 0.0) col = fogColor(col, mix(1.0, seenAtZ(p, z), uEye.w), mix(1.0, focusAt(p), uEye.w));
-  return applyMist(col, vec3(p, z));
+/** The fog of war alone: darken, desaturate and cool what the eye cannot see at p, z above the floor. */
+vec3 warFogAt(vec3 col, vec2 p, float z) {
+  if (uEye.w <= 0.0) return col;
+  return fogColor(col, mix(1.0, seenAtZ(p, z), uEye.w), mix(1.0, focusAt(p), uEye.w));
 }
+
+/**
+ * The fog of war at p, z above the floor (entities, particles), then the
+ * weather's mist at the same point. A thing judged by the fog of war
+ * somewhere else than it stands (a soldier at his eyes, a prop over its
+ * base) takes warFogAt there and applyMist at its own point instead.
+ */
+vec3 applyFogAt(vec3 col, vec2 p, float z) { return applyMist(warFogAt(col, p, z), vec3(p, z)); }
 
 /** The same judged on the ground under p (a thing lying there). */
 vec3 applyFog(vec3 col, vec2 p) { return applyFogAt(col, p, 0.0); }

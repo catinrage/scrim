@@ -1,5 +1,5 @@
 import { FRAME_BLOCK_GLSL } from "../frame-uniforms";
-import { FLOOR, HEIGHT_UNITS_PER_METRE, MAX_TILE_HEIGHT, TILE_FLAG, WALL } from "../../sim/map-types";
+import { HEIGHT_UNITS_PER_METRE, MAX_TILE_HEIGHT, TILE_FLAG } from "../../sim/map-types";
 
 /**
  * Shared GLSL: the header (version, precision, the Frame uniform block,
@@ -75,11 +75,19 @@ uniform sampler2D uDecals;
 
 struct Tile { float height; float variant; int floorMat; int wallMat; int flags; };
 
-/** Decoded tile; outside the map is a tall sandstone block with a paved roof. */
+/**
+ * Decoded tile. Outside the map is a tall block of whatever the map's edge
+ * is made of (the nearest edge tile's materials and parapet trim): Dust
+ * Yard's sandstone buildings go on as buildings, Dust Valley's rock ridges
+ * as rock.
+ */
 Tile tileAt(ivec2 t) {
   Tile ti;
   if (t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y)) {
-    ti.height = MAX_H; ti.variant = 0.5; ti.floorMat = ${FLOOR.paving}; ti.wallMat = ${WALL.sandstone}; ti.flags = ${TILE_FLAG.Trim};
+    vec4 e = texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0);
+    int eb = int(e.b * 255.0 + 0.5);
+    ti.height = MAX_H; ti.variant = e.g; ti.floorMat = eb >> 4; ti.wallMat = eb & 15;
+    ti.flags = int(e.a * 255.0 + 0.5) & ${TILE_FLAG.Trim};
     return ti;
   }
   vec4 v = texelFetch(uTiles, t, 0);

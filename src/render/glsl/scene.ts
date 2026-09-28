@@ -34,7 +34,7 @@ void main() {
  * wet ground, mist: the weather round) or without it (`weather` false:
  * NO_WEATHER strips the mist and the wet streaks from LIGHTING too). The
  * renderer draws the weather-free one whenever the weather leaves nothing to
- * draw, so clear weather costs the scene nothing (render/renderer.ts).
+ * draw, so clear weather costs the scene nothing (render/weather-free.ts).
  */
 export function sceneFs(weather: boolean): string {
   const call = (c: string) => (weather ? c : "");

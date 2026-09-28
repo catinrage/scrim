@@ -24,7 +24,7 @@ the share of their range at which bots hear running steps.
 | --- | --- | --- | --- | --- |
 | Clear | 2 m/s | — | 100 % | The old default breeze. Nothing is drawn, nothing plays, and the scene is drawn without the weather's code (below). |
 | Windy | 9 m/s | 50 m | 85 % | Palms and awnings thrash, gusts come and go (slow noise, a little veer); sand streams over the sand and packed earth in snaking wisps carried in broader sheets; a sand-coloured haze (flashlight beams and floodlight cones show in it); gusts in the wind bed; smoke drifts faster; a thin deck of cloud. |
-| Mist | 0.8 m/s | 12.5 m | 100 % | Ground mist in drifting banks with clear lanes between them, pooled against walls and in corners, thinner under the roofs; the distance fades into it low down, so walls and roofs rise out of it; lamps glow in halos and cone lights draw beams, cut by the same occlusion rows that shade them. |
+| Mist | 0.8 m/s | 12.5 m | 100 % | Ground mist in drifting banks with clear lanes between them, pooled against walls and in corners, thinner under the roofs, thickest on the floor and thinning upward (a 2 m scale height): everything stands in it at its own height — a soldier walking into a bank loses his feet before his head, a palm's crown reads clearer than its trunk, the awnings and roofs are veiled too — and the distance fades into it, a little less high up; lamps glow in halos and cone lights draw beams, cut by the same occlusion rows that shade them. |
 | Rain | 3.5 m/s | 27 m | 56 % | A full deck: the sun goes (2 % of it left), shadows soften, the light turns cool grey and the eye opens up. Streaks run toward the view's centre as the drops fall away from the camera, slanted by the wind, each drawn over one exposure (motion blur), bigger and softer near the lens. Flecks of spray where they land. The ground darkens and shines within half a minute; lamps, muzzle flashes and lightning stretch into long streaks on it; puddles gather in low spots and joints over a couple of minutes, ringed by the rain, mirroring the sky. Covered floors stay dry; roofs and the awnings' valances drip, and keep dripping ~40 s after it stops. Sound: the hiss all round, the patter close by, drumming on the roof above you (the rain outside muffled), rain on canvas under the awnings, plinks off roof edges, splashing running steps. |
 | Storm | 11 m/s | 24 m | 30 % | Rain in a gale, and lightning every ~12 s (never closer than 3.5 s): two to four strokes flicker down one channel; for that moment the strike is the sun — a blue-white light from its side throwing hard shadows across the map (softer for a distant one), the cloud deck lit, a glow at the screen's edge toward it — stunning at night. Thunder comes distance / 343 m/s later: a crack when it is close (< 900 m), then the long roll. |
 | Snow | 2.5 m/s | 35 m | 88 % | Flakes of every size at every depth: the lens is focused on the ground, so the near ones are big soft discs that pass fast (parallax), the far ones small and sharp; each swirls on its own little circle on the wind. Snow settles on open floors, tops and props (never under a roof) over a minute or two, deeper in the lee of walls (downwind); footprints last up to six times longer; the world is hushed (sound effects lose their top end) and running steps crunch. It melts slowly afterwards (fast in rain), and the melt wets the ground. |
@@ -48,7 +48,8 @@ the share of their range at which bots hear running steps.
 | `client/systems/ambience.ts`, `effects-blasts.ts`, `effects-impacts.ts` | Dust motes on the wind (thicker in a strong wind over dry sand, washed out of the air by rain and snow); wisps and blast smoke drift on the one wind; footprints in snow (`SNOW_PRINT_*`) |
 | `render/weather.ts`, `glsl/weather-precip.ts`, `glsl/weather-snow.ts` | The weather pass: rain, splashes and snow as instanced quads with no per-drop data (each instance hashes its drop from its index and cycle), depth-tested, premultiplied, after the lit particles; `weatherOnScene` |
 | `glsl/weather-surface.ts` | In the scene: `applySnow` (before the decals, so blood and prints lie on it), `applyBlowing` and `applyWeatherSurface` (wet, puddles, ripples; after the decals); `wetness` per material |
-| `glsl/weather-mist.ts` | `applyMist` (after the fog of war, also with it off): the banks' layer, the distance fade, the mist's own light, the lamps' in-scatter in closed form |
+| `glsl/weather-mist.ts` | `applyMist` (after the fog of war, also with it off): the banks' layer, the distance fade, the mist's own light, the lamps' in-scatter in closed form; `mistVeil`, `mistTransmit` (how much of a glow gets through), `mistOver` (a premultiplied shadow or ring under the mist); `MIST_PROFILE` and its CPU twin `mistVeilAt`. Every entity takes it at its own fragment's point and height: props and awnings (`propOut`, `roofOut`: the fog of war still judged over the base), soldiers, dummies and dropped weapons (`bodyOutAt`), their shadows and rings, grenades and their footprints, pools; lit particles (smoke, flares, fire and tracers too); glows scatter and flames dim by `mistTransmit` |
+| `render/weather-free.ts` | The weather-free copies of the scene, every entity look and both particle batches (`NO_WEATHER`), built in the renderer's queue and drawn while `weatherOnScene` is false |
 | `glsl/lighting.ts` | `specLobe`: on a water film a light's highlight stretches toward the eye (`gStreakX/Y`, set by `applyWeatherSurface`) |
 | `glsl/entity-props.ts` | Props wet (darker, a sheen) and carry snow on their sky-facing surfaces, not under roofs |
 | `glsl/post.ts` | The lightning's glow at the screen's edge toward the strike |
@@ -63,11 +64,16 @@ the share of their range at which bots hear running steps.
 - **Order in the scene**: material → snow → decals → blowing sand and snow → wet and puddles → shade (the wet streak
   lobe) → fog of war → mist. Rain and snow never fall over a covered tile below its roof (`openAir`), and stop at the
   top of the tile they fall on (a crate, a wall); walls hide them through the depth buffer.
-- **Two scene programs**: `SCENE_FS` with the weather's code and `SCENE_CLEAR_FS` without it (`#define NO_WEATHER`
-  also strips the mist and the streak lobe). The renderer draws the clear one whenever `weatherOnScene(view.weather)`
-  is false — every part reaches exactly 0 in clear weather (the mix snaps to its target, the ground dries and melts
-  linearly). A uniform branch round the calls did not help: the cost was the larger shader's register pressure, not
-  its work.
+- **Weather-free copies** (`render/weather-free.ts`): the scene (`SCENE_CLEAR_FS`), every entity look and both
+  particle batches are built twice, with the weather's code and without it (`#define NO_WEATHER` compiles out the
+  mist, the streak lobe, the props' wet and snow), and the renderer draws the copies whenever
+  `weatherOnScene(view.weather)` is false — every part reaches exactly 0 in clear weather (the mix snaps to its
+  target, the ground dries and melts linearly). A uniform branch round the calls did not help: the cost was the
+  larger programs' register pressure, not their work. The copies are built with the rest before the renderer is
+  ready (a driver that claims background compilation but blocks when asked froze the game 26 s when they came in
+  later). A driver that builds a program's pipeline only on its first draw (the WSL harness's) builds the weather's
+  set at the first change of weather; `weatherNow` in the scenarios waits for that frame. Drawing both sets on the
+  first frame instead would double every scenario's warm-up there (24 → 48 s).
 - **Lightning** reuses the sun's shadow march: for the length of a flash the sun comes from the strike.
 
 ## Performance
@@ -86,8 +92,15 @@ GPU time per pass (`__echo.ext.perf` timer queries, `weather-perf`: 1920 × 1080
 | Snow | 1.777 | 1.308 | 0.011 | 0.227 |
 | Blizzard | 2.007 | 1.405 | 0.020 | 0.228 |
 
-- **Clear costs nothing**: `weather-perf-ab` (8 alternating rounds in one session) — the scene as drawn 0.970 ms, with
-  every weather call stripped (as before the round) 0.970 ms, with the weather's code 1.002 ms.
+(Measured on a quiet GPU before the mist reached the entities, below.)
+
+- **Clear costs nothing**: `weather-perf-ab` (8 alternating rounds in one session) — as drawn (the weather-free
+  copies): scene 0.978 ms, entities 0.204, lit 0.020; the full programs: 1.018, 0.208, 0.022. The price is at load:
+  the copies are 15 more programs to build (on the WSL harness, whose compiler works one program at a time, the
+  page is ready in ~10 s instead of ~5).
+- **The mist over the entities** costs the entities pass ≈ 0.07 ms in mist and a blizzard (0.224 ms clear, 0.299 mist,
+  0.305 blizzard in one session, while other agents shared the GPU): every covered fragment takes the mist once,
+  shadows and awnings included.
 - **Where rain's scene time goes** (a `sceneVariant` lab at the harness's default size): the haze and the lamps'
   glow in it ≈ 60 %, the puddles ≈ 25 %, their ripples ≈ 10 %.
 - **Budgets by graphics quality** (`PRECIP_BUDGET`, at full rain / snow): low 1,600 drops, 420 splashes, 1,800
@@ -103,7 +116,7 @@ GPU time per pass (`__echo.ext.perf` timer queries, `weather-perf`: 1920 × 1080
 | Gust strength, pace and veer | `sim/weather.ts` `WIND` |
 | Overcast sun, softness, scatter, hue, exposure; the flash's radiance, day share, softness near / far | `client/weather-sky.ts` |
 | Strike gap, wait, distances, stroke decay, glow | `client/lightning.ts` `LIGHTNING` |
-| Mist height scale, depth, top, haze floor, albedo, lamp glow, fade height | `glsl/weather-mist.ts` |
+| Mist scale height, depth, top, haze floor, fade height (`MIST_PROFILE`); albedo, lamp glow | `glsl/weather-mist.ts` |
 | Puddle basins, ripples, wetness per material, snow depth and lee, blowing streaks | `glsl/weather-surface.ts` (lee: `client/weather-cover.ts` `LEE_*`) |
 | Drop width, exposure, alpha, box height; splash size and life | `glsl/weather-precip.ts` |
 | Flake sizes, exposure, box height, defocus | `glsl/weather-snow.ts` |
@@ -131,7 +144,8 @@ the panel's words, remembered settings, the wind bed and the day's sounds), `wea
 for `canSee`, `canSeeSoldier` and the bots, mutual sight, the eye row in mist, the GPU row reads the frame's sight),
 `weather-rain.test.ts` (roofs and drips, the sound of rain in the open and under a roof, canvas, the snow's hush,
 splashing steps, the drop texture, the pass's budget and roof rule), `weather-thunder.test.ts` (strikes, flicker, the
-flash's light, thunder's delay), `weather-snow.test.ts` (where snow lies, lee drifts, prints, the flakes' budget);
+flash's light, thunder's delay), `weather-snow.test.ts` (where snow lies, lee drifts, prints, the flakes' budget), `weather-mist.test.ts` (the mist's
+profile, every entity and particle under it, the weather-free copies);
 `smoke-drift.test.ts` and `heights-sight.test.ts` follow the new rules.
 
 ## Open

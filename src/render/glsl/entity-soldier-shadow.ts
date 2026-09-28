@@ -95,7 +95,8 @@ void main() {
     vec3 paint = uP[1].z < 0.5 ? vec3(0.8, 0.03, 0.07) : vec3(0.04, 0.2, 0.95);
     ringCol = paint * irr + paint * 0.06 * max(night, coveredAt(base) * SHADE_DIM);
   }
-  outColor = vec4(ringCol * o, o + a * (1.0 - o));
+  // Under the weather's mist, like the floor they lie on (weather-mist.ts: the shadow darkens the floor, not the mist).
+  outColor = mistOver(vec4(ringCol * o, o + a * (1.0 - o)), fp);
   // Smoke over the floor here hides the shadow and the ring (smoke-veil.ts; the local player's stays a ghost).
   if (SMOKE_COUNT > 0) outColor *= max(smokeVeil(fp), local ? VEIL_LOCAL : 0.0);
 }
