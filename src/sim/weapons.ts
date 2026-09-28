@@ -21,11 +21,11 @@
  */
 import { BUTTON, hasButton, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
-import { dropHeld, tryPickup } from "./drops";
 import { fireGun } from "./firing";
 import { stepGrenadeHand } from "./grenades";
 import { heldItem, setScope } from "./loadout";
 import { swingKnife } from "./melee";
+import { dropHeld, tryPickup } from "./pickup";
 import { cancelReload, canReload, startReload, stepReload } from "./reload";
 import { activeWeapon } from "./soldiers";
 import { recoverAccuracy } from "./spread";

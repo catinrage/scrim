@@ -1,26 +1,20 @@
 /**
- * Weapons on the floor (PLAN §4): the gun a soldier dies with flies loose
- * along the killing blow (sim/death.ts) and settles as a pickup; G drops the gun in hand;
- * E picks up the nearest floor or rack weapon within reach (and not behind a
- * wall, however close), swapping out whatever was in that slot. Racks hand out a fresh weapon and refill after
- * RACK_RESPAWN seconds. Loose weapons tumble in 2.5D (gravity, a bounce,
- * sliding friction, walls), disappear after DROP_LIFETIME, and at most
- * MAX_DROPS lie around at once (the oldest goes first).
+ * Weapons on the floor (PLAN §4). Every gun let go of — flung along a
+ * killing blow (sim/death.ts), tossed by G or swapped out by E
+ * (sim/pickup.ts) — leaves the hands here (`spawnDrop`) and settles as a
+ * pickup. Racks hand out a fresh weapon and refill RACK_RESPAWN seconds after
+ * theirs is taken. Loose weapons tumble in 2.5D (gravity, a bounce, sliding
+ * friction, walls), disappear after DROP_LIFETIME, and at most MAX_DROPS lie
+ * around at once (the oldest goes first).
  */
 import { moveCircle } from "./collision";
 import type { SimContext } from "./context";
-import { bestSlot, setScope } from "./loadout";
 import { nextRandom } from "./random";
-import { cancelReload } from "./reload";
-import { activeWeapon } from "./soldiers";
 import { fullItem, type DroppedWeapon, type RackState, type SimState, type Soldier, type WeaponItem } from "./state";
 import type { GameMap } from "./game-map";
-import { tilesClear } from "./los";
-import { equip } from "./switching";
 import { TICK_DT, type GunId } from "./types";
-import { WEAPONS } from "./weapons-data";
 
-/** Reach of E from the soldier's centre to the weapon (m). */
+/** Reach of E from the soldier's centre to the weapon (m): sim/pickup.ts, and the ui's pickup hint. */
 export const PICKUP_RADIUS = 1.2;
 /** Seconds before a rack holds a fresh weapon again. */
 export const RACK_RESPAWN = 10;
@@ -43,13 +37,8 @@ const BOUNCE_MIN = 1.0;
 /** Sliding deceleration on the floor (m/s²) and how much speed a bounce or a wall costs. */
 const SLIDE_FRICTION = 6;
 const IMPACT_KEEP = 0.6;
-/** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */
-const TOSS = { speed: 3, up: 1.2 } as const;
-const SWAP = { speed: 1.2, up: 0.8 } as const;
 /** Spin (rad/s) a thrown weapon gets, at most. */
 const MAX_SPIN = 10;
-/** A loose weapon can be picked up once it is this low (m). */
-const PICKUP_MAX_Z = 0.5;
 
 /** Hang a weapon on every rack of the map. */
 export function createRacks(state: SimState, map: GameMap): void {
@@ -105,64 +94,6 @@ export function spawnDrop(ctx: SimContext, s: Soldier, item: WeaponItem, angle: 
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.id, x: d.x, y: d.y, vx, vy });
   const loose = st.drops.filter((x) => !x.fromRack);
   if (loose.length > MAX_DROPS) st.drops.splice(st.drops.indexOf(loose[0]!), 1);
-}
-
-/** G: toss the gun in hand forward and raise the next best weapon. */
-export function dropHeld(ctx: SimContext, s: Soldier): void {
-  const slot = s.activeSlot;
-  if (slot !== 0 && slot !== 1) return;
-  const item = s.slots[slot];
-  if (!item) return;
-  cancelReload(ctx, s);
-  setScope(ctx, s, 0);
-  s.slots[slot] = null;
-  spawnDrop(ctx, s, item, s.aim, TOSS);
-  equip(ctx, s, bestSlot(s), item.id);
-}
-
-/**
- * The nearest weapon within reach (a rack's, or a loose one that has landed),
- * with nothing solid in between: not through the corner where two blocks
- * touch (the hitscan corner rule), into a room sealed off from this one.
- */
-function reachable(ctx: SimContext, s: Soldier): DroppedWeapon | null {
-  let best: DroppedWeapon | null = null;
-  let bestD = PICKUP_RADIUS;
-  for (const d of ctx.state.drops) {
-    if (!d.fromRack && d.z > PICKUP_MAX_Z) continue;
-    const dist = Math.hypot(d.x - s.x, d.y - s.y);
-    if (dist <= bestD && tilesClear(ctx.map, s.x, s.y, d.x, d.y)) {
-      best = d;
-      bestD = dist;
-    }
-  }
-  return best;
-}
-
-/** E: pick up the nearest weapon in reach into its slot, dropping what was there, and raise it. */
-export function tryPickup(ctx: SimContext, s: Soldier): void {
-  const st = ctx.state;
-  const d = reachable(ctx, s);
-  if (!d) return;
-  const slot = WEAPONS[d.item.id].slot;
-  if (slot !== 0 && slot !== 1) return;
-  const from = activeWeapon(s);
-  cancelReload(ctx, s);
-  st.drops.splice(st.drops.indexOf(d), 1);
-  let item = d.item;
-  if (d.fromRack) {
-    const rack = st.racks.find((r) => r.dropId === d.id);
-    if (rack) {
-      rack.dropId = -1;
-      rack.timer = RACK_RESPAWN;
-    }
-    item = fullItem(d.item.id);
-  }
-  ctx.emit("pickup", { soldierId: s.id, dropId: d.id, weapon: item.id, ...(d.fromRack ? { fromRack: true } : {}) });
-  const old = s.slots[slot];
-  if (old) spawnDrop(ctx, s, old, s.aim, SWAP);
-  s.slots[slot] = item;
-  equip(ctx, s, slot, from);
 }
 
 /** Loose weapons tumble and settle; empty racks refill. */
