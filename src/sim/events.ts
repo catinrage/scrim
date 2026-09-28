@@ -171,6 +171,19 @@ export interface SimEventMap {
    * client's: push them with `blastPush` on `explode`.
    */
   push: { grenadeId: number; targetKind: "drop" | "grenade"; targetId: number; x: number; y: number; z: number; vx: number; vy: number; vz: number };
+  // appended (foundation P1: the world's entities, sim/world/)
+  /**
+   * A world object joined the entity store (sim/world/world.ts `spawn`): its
+   * kind, where it is and whose it is. Anything kept per entity is keyed by
+   * its id.
+   */
+  entity: { entityId: number; kind: string; x: number; y: number; z: number; owner: number };
+  /**
+   * A world object left the store (`remove`), and why: "went-off" (a
+   * grenade), "picked-up", "expired", "evicted" (a weapon on the floor).
+   * Drop whatever was kept for it.
+   */
+  entityEnd: { entityId: number; kind: string; reason: string };
 }
 
 export type SimEventType = keyof SimEventMap;

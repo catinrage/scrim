@@ -96,8 +96,8 @@ export function spawnDrop(ctx: SimContext, s: Soldier, item: WeaponItem, angle: 
   if (loose.length > MAX_DROPS) st.drops.splice(st.drops.indexOf(loose[0]!), 1);
 }
 
-/** Loose weapons tumble and settle; empty racks refill. */
-export function stepDrops(ctx: SimContext): void {
+/** Loose weapons tumble and settle, and go after DROP_LIFETIME (the tick's loose phase). */
+export function stepLooseDrops(ctx: SimContext): void {
   const st = ctx.state;
   for (let i = st.drops.length - 1; i >= 0; i--) {
     const d = st.drops[i]!;
@@ -106,6 +106,11 @@ export function stepDrops(ctx: SimContext): void {
     if (d.age >= DROP_LIFETIME) st.drops.splice(i, 1);
     else moveDrop(ctx.map, d, TICK_DT);
   }
+}
+
+/** Empty racks refill after RACK_RESPAWN (the tick's spawners phase). */
+export function stepRacks(ctx: SimContext): void {
+  const st = ctx.state;
   for (const rack of st.racks) {
     if (rack.dropId >= 0) continue;
     rack.timer -= TICK_DT;

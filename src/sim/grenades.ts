@@ -1,15 +1,15 @@
 /**
  * Grenades in the world (PLAN §4 "Grenades"), once they have left the hand
- * (sim/grenade-hand.ts: pin, hold, throw). `stepGrenades`, once per tick
- * after the soldiers: flash blindness fades, every grenade flies its physics
- * (`bounce` for each audible contact, `rest` when it stops) — off the walls,
- * the props, and the soldiers and standing dummies where they now stand —
- * fuses burn (FUSE, by kind), and HE, flashbangs and smoke go off
- * (sim/blast.ts); smoke clouds age and end. `throwArc` is the path a held
- * grenade would fly: what the client draws.
+ * (sim/grenade-hand.ts: pin, hold, throw). `stepGrenades`, once per tick in
+ * the projectile phase (sim/world/entity.ts PHASE): every grenade flies its
+ * physics (`bounce` for each audible contact, `rest` when it stops) — off
+ * the walls, the props, and the soldiers and standing dummies where they now
+ * stand — fuses burn (FUSE, by kind), and HE, flashbangs and smoke go off
+ * (sim/blast.ts). `throwArc` is the path a held grenade would fly: what the
+ * client draws.
  */
 import type { SimContext } from "./context";
-import { decayBlind, explodeHe, popFlash, popSmoke, stepSmokes } from "./blast";
+import { explodeHe, popFlash, popSmoke } from "./blast";
 import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, type Contact, type PhysicsMap } from "./grenade-physics";
 import { bodyPost, type Post } from "./grenade-posts";
 import { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
@@ -35,10 +35,9 @@ export function throwArc(map: PhysicsMap, t: Thrower, kind: GrenadeKind): ArcPre
   return predictArc(map, throwLaunch(map, t, FUSE[kind]), fuseTicks(FUSE[kind]) * TICK_DT);
 }
 
-/** One tick of everything thrown: blindness fades, grenades fly and go off, clouds age. */
+/** One tick of the grenades in the world (the tick's projectile phase): they fly, and go off. */
 export function stepGrenades(ctx: SimContext): void {
   const st = ctx.state;
-  for (const s of st.soldiers) decayBlind(s);
   const contacts: Contact[] = [];
   const bodies = st.grenades.some((g) => !g.resting) ? bodiesInTheWay(st) : [];
   for (let i = 0; i < st.grenades.length; ) {
@@ -54,7 +53,6 @@ export function stepGrenades(ctx: SimContext): void {
     else if (g.kind === "flash") popFlash(ctx, g);
     else popSmoke(ctx, g);
   }
-  stepSmokes(ctx);
 }
 
 /** Living soldiers and standing dummies, where they stand after this tick's moves: grenades bounce off them. */

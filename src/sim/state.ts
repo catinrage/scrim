@@ -8,6 +8,7 @@
  */
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { validSkin } from "./skins";
+import type { Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import { WEAPONS } from "./weapons-data";
@@ -416,6 +417,9 @@ export interface SimState {
   // appended (M3)
   /** Weapon racks (map props) and their refill timers. */
   racks: RackState[];
+  // appended (foundation P1: the world, sim/world/)
+  /** Every world object but the soldiers — dummies, pickups, racks, projectiles … — in id order (sim/world/world.ts). */
+  entities: Entity[];
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -431,6 +435,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     drops: [],
     dummies: [],
     racks: [],
+    entities: [],
   };
 }
 
