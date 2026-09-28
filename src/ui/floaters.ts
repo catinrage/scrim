@@ -1,6 +1,7 @@
 /**
  * Things pinned to the world: name tags over soldiers (team colours; enemies
- * only while the local eye sees them; a white star while flashed) and the
+ * only while the local eye sees them, fading with their body in smoke; a
+ * white star while flashed) and the
  * floating damage numbers of the local player's hits (settings.damageNumbers). DOM pools positioned with
  * transforms from Camera.worldToScreen every frame.
  */
@@ -53,7 +54,13 @@ interface Tag {
   team: Team | -1;
   /** The flash blindness last shown (feedback round: a flashed soldier's tag glints white). */
   blind: number;
+  /** The opacity last written (smoke track: an enemy's tag fades with its body in smoke). */
+  opacity: number;
 }
+
+/** Tags fainter than this are taken down; opacity changes smaller than OPACITY_STEP are not written. */
+const OPACITY_SHOWN = 0.01;
+const OPACITY_STEP = 0.02;
 
 /** Below this blindness a tag shows no flash; changes smaller than FLASH_STEP are not written. */
 const FLASH_SHOWN = 0.05;
@@ -85,15 +92,21 @@ export class Floaters {
   }
 
   /** Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones. */
-  renderTags(soldiers: readonly Soldier[], show: (s: Soldier) => boolean, pose: (s: Soldier) => Point, proj: Projector): void {
+  renderTags(soldiers: readonly Soldier[], show: (s: Soldier) => boolean, pose: (s: Soldier) => Point, proj: Projector, opacity: (s: Soldier, at: Point) => number = () => 1): void {
     const seen = new Set<number>();
     for (const s of soldiers) {
       if (!s.alive || !show(s)) continue;
       const p = pose(s);
+      const o = opacity(s, p);
+      if (o < OPACITY_SHOWN) continue;
       const at = tagAnchor(proj, p.x, p.y);
       if (!at) continue;
       seen.add(s.id);
       const tag = this.tagFor(s);
+      if (Math.abs(o - tag.opacity) >= OPACITY_STEP || (o === 1) !== (tag.opacity === 1)) {
+        tag.opacity = o;
+        tag.node.style.opacity = o === 1 ? "" : o.toFixed(2);
+      }
       tag.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       tag.bar.style.setProperty("--fill", Math.max(0, Math.min(1, s.hp / MAX_HP)).toFixed(2));
       flashTag(tag, s.flashBlind);
@@ -152,7 +165,7 @@ export class Floaters {
       node.append(name, bar);
       this.root.append(node);
       node.dataset.id = String(s.id);
-      tag = { node, name, bar, text: "", team: -1, blind: 0 };
+      tag = { node, name, bar, text: "", team: -1, blind: 0, opacity: 1 };
       this.tags.set(s.id, tag);
     }
     if (tag.text !== s.name) {
