@@ -28,9 +28,13 @@ ${SMOKE_CARVE_SIGHT}
 out vec4 outColor;
 
 /**
- * Walk from o along the unit direction d for at most maxD metres. Solids at
- * least hardH tall stop the ray (0: every solid). Returns (hard reach, start
- * and end of the first lower solid run, its tallest height).
+ * Walk from o along the unit direction d for at most maxD metres, from a
+ * light (or the eye) hardH above the floor. Solids at least that tall stop
+ * the ray (0: every solid), all but the origin's own tile; lower ones, the
+ * origin's own tile included, are a low run it passes over, and a later
+ * run that starts inside the first one's shadow on the floor (before
+ * far · hardH / (hardH − height)) joins it. Returns (hard reach, start and
+ * end of the low run, its tallest height). client/sight.ts marchReach().
  */
 vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
   ivec2 t = ivec2(floor(o));
@@ -46,21 +50,21 @@ vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
   float nearS = -1.0;
   float farS = -1.0;
   float height = 0.0;
-  bool closed = false;
+  bool open = false;
   for (int i = 0; i < SIGHT_STEPS + LOOP_ZERO; i++) {
     float exitS = min(tMax.x, tMax.y);
-    if (i > 0) {
-      float h = heightAt(t);
-      if (h > 0.0 && h >= hardH) { hard = s; break; }
-      if (h > 0.0) {
-        if (!closed) {
-          if (nearS < 0.0) nearS = s;
-          farS = min(exitS, maxD);
-          height = max(height, h);
-        }
-      } else if (nearS >= 0.0) {
-        closed = true;
+    float h = heightAt(t);
+    if (h > 0.0 && h >= hardH) {
+      if (i > 0) { hard = s; break; }
+    } else if (h > 0.0) {
+      if (nearS < 0.0) { nearS = s; open = true; }
+      else if (!open && s < farS * hardH / (hardH - height)) open = true;
+      if (open) {
+        farS = min(exitS, maxD);
+        height = max(height, h);
       }
+    } else {
+      open = false;
     }
     if (exitS >= maxD) break;
     if (tMax.x < tMax.y) { s = tMax.x; tMax.x += tDelta.x; t.x += stp.x; }
