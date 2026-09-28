@@ -18,9 +18,11 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * emissive core, a segment like the glow tracer (spawnTracer), drawn over the
  * scene so it reads by day; Fire: a boiling ball of flame drawn over the scene
  * (emissive), cooling from white-hot to a sooty red as it fades (its colour's
- * red channel is its brightness).
+ * red channel is its brightness); CarvedSmoke: a smoke cloud's own puff (the
+ * Smoke look), cut where bullets and blasts carved holes through the cloud
+ * (the frame's uCarve holes, feedback round).
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

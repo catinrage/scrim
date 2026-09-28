@@ -115,6 +115,28 @@ export interface SmokeView {
   y: number;
   radius: number;
   density: number;
+  /**
+   * Holes carved through it now (feedback round, sim/smoke-carve.ts): the
+   * eye's row sees down them as the sim's line of sight does, and the cloud's
+   * smoke is cut there. At most MAX_CARVES over all clouds (the FrameBuilder
+   * keeps the newest).
+   */
+  carves?: readonly CarveView[];
+}
+
+/**
+ * A hole through a smoke cloud (a bullet's tunnel, a blast's disc) as it is
+ * this frame: a capsule round the axis a–b (a = b for a blast) whose open
+ * radius is `radius` (sim/smoke-carve.ts carveRadius), and how far it has
+ * filled back in (`fill` 0 fresh .. 1 closed).
+ */
+export interface CarveView {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  radius: number;
+  fill: number;
 }
 
 /** A screen-warping ring (explosion shockwave) or heat-haze blob. Up to MAX_SHOCKS. */

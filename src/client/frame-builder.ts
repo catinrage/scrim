@@ -14,11 +14,12 @@ import type {
   ShockView,
   SkyView,
   SmokeView,
+  CarveView,
 } from "../render/frame";
 import { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
-import { smokeExtent } from "../sim/smoke";
 import type { SmokeCloud } from "../sim/state";
+import { limitCarves, smokeDisc } from "./sight-carve";
 import { resetTransientPost } from "./post";
 import { skyAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "./system";
@@ -121,7 +122,7 @@ export class FrameBuilder {
   private readonly lists: DrawLists;
   private readonly lightViews: LightView[] = [];
   private readonly visibleLights: LightInput[] = [];
-  private readonly smokeViews: SmokeView[] = [];
+  private readonly smokeViews: (SmokeView & { carves: CarveView[] })[] = [];
   private clearDecalsNext = false;
 
   constructor(post: PostParams) {
@@ -181,18 +182,23 @@ export class FrameBuilder {
     this.clearDecalsNext = true;
   }
 
-  /** Smoke clouds as sight sees them (sim/smoke.ts): all of them (MAX_SMOKES = the sim's cap; the nearest to the camera if ever more). */
+  /**
+   * Smoke clouds as sight sees them (sim/smoke.ts): all of them (MAX_SMOKES =
+   * the sim's cap; the nearest to the camera if ever more), with the holes
+   * carved through them (the least filled in, MAX_CARVES over all).
+   */
   private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number): SmokeView[] {
     const out = this.smokeViews;
     out.length = 0;
     for (const c of clouds) {
-      const e = smokeExtent(c);
-      if (e.radius > 0 && e.density > 0) out.push({ x: c.x, y: c.y, radius: e.radius, density: e.density });
+      const d = smokeDisc(c);
+      if (d) out.push(d);
     }
     if (out.length > MAX_SMOKES) {
       out.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
       out.length = MAX_SMOKES;
     }
+    limitCarves(out);
     return out;
   }
 

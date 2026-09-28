@@ -14,6 +14,7 @@ import { registerDebug } from "../debug-ext";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
 import { drawSmokes, onBlind, onExplode, onFlash, onSmoke, smokeWisps } from "./effects-blasts";
+import { onSmokeCarve } from "./effects-carve";
 import { FxEnv } from "./effects-core";
 import { drawArc, drawGrenades, grenadeTrails, onBounce } from "./effects-grenades";
 import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
@@ -50,6 +51,7 @@ export function effectsSystem(): ClientSystem {
         ev.on("flash", (e) => onFlash(env, e)),
         ev.on("blind", (e) => onBlind(env, e)),
         ev.on("smoke", (e) => onSmoke(env, e)),
+        ev.on("smokeCarve", (e) => onSmokeCarve(env, e)),
         ev.on("reset", () => {
           env.reset();
           post.reset();

@@ -17,6 +17,7 @@
  * solids that block its view of the floor (sightAlong).
  */
 import { SMOKE_BLOCKS_SIGHT } from "../sim/smoke";
+import { carvedReach, type CarveCapsule } from "./sight-carve";
 import { EYE_SIGHT_MAX, LOW_TOP_PASS, OCC_ANGLES, OCC_FAR, OCC_ROWS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
 
 export { EYE_SIGHT_MAX, LOW_TOP_PASS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
@@ -28,12 +29,14 @@ export interface HeightGrid {
   heightAt(tx: number, ty: number): number;
 }
 
-/** A smoke cloud as sight sees it (FrameView.smokes / smokeExtent). */
+/** A smoke cloud as sight sees it (FrameView.smokes / smokeExtent; `smokeDisc` in sight-carve.ts builds one). */
 export interface SmokeDisc {
   readonly x: number;
   readonly y: number;
   readonly radius: number;
   readonly density: number;
+  /** Holes carved through it now (bullet tunnels, blast discs): sight sees down them (sight-carve.ts). */
+  readonly carves?: readonly CarveCapsule[];
 }
 
 /** How far a ray travels (metres) and the first lower solid it passed over. */
@@ -124,11 +127,12 @@ export function marchReach(
 
 /**
  * Shorten `reach` where the ray crosses a dense smoke cloud (the eye row
- * only), by the sim's rule (`smokeClear` in sim/los.ts): a cloud hides what
- * lies more than SMOKE_SEE_INTO into it along the line. So the reach ends
- * that far past where the ray enters the cloud (from inside it, that far
- * from the eye), and a chord through the cloud no longer than that (a ray
- * grazing its edge) hides nothing.
+ * only), by the sim's rule (`smokeClear` / `smokeSeeReach` in sim/los.ts): a
+ * cloud hides what lies more than SMOKE_SEE_INTO into it along the line. So
+ * the reach ends that far past where the ray enters the cloud (from inside
+ * it, that far from the eye), and a chord through the cloud no longer than
+ * that (a ray grazing its edge) hides nothing. Holes carved through the
+ * cloud are not dense: only the smoke between them counts (carvedReach).
  */
 export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], reach: number): number {
   let r = reach;
@@ -143,6 +147,10 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
     const sq = Math.sqrt(disc);
     const enter = Math.max(-b - sq, 0);
     if (-b + sq - enter <= SMOKE_SEE_INTO) continue;
+    if (c.carves && c.carves.length > 0) {
+      if (enter < r) r = Math.min(r, carvedReach(c.carves, ox, oy, dx, dy, enter, Math.min(-b + sq, r)));
+      continue;
+    }
     r = Math.min(r, enter + SMOKE_SEE_INTO);
   }
   return r;
