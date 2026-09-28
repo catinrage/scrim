@@ -71,8 +71,9 @@ the share of their range at which bots hear running steps.
   target, the ground dries and melts linearly). A uniform branch round the calls did not help: the cost was the
   larger programs' register pressure, not their work. The copies are built with the rest before the renderer is
   ready (a driver that claims background compilation but blocks when asked froze the game 26 s when they came in
-  later), and the first frame draws the world with both sets, so a driver that builds a pipeline on its first draw
-  does it then, not at the first change of weather.
+  later). A driver that builds a program's pipeline only on its first draw (the WSL harness's) builds the weather's
+  set at the first change of weather; `weatherNow` in the scenarios waits for that frame. Drawing both sets on the
+  first frame instead would double every scenario's warm-up there (24 → 48 s).
 - **Lightning** reuses the sun's shadow march: for the length of a flash the sun comes from the strike.
 
 ## Performance

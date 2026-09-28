@@ -132,12 +132,12 @@ describe("weather-free copies", () => {
     expect(free.count).toBe(1);
   });
 
-  test("the renderer builds a copy of the scene, every entity look and both particle batches with the rest, and warms both sets on its first frame", async () => {
+  test("the renderer builds a copy of the scene, every entity look and both particle batches with the rest", async () => {
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
     expect(renderer).toContain('this.queueWeatherFree("scene", FULLSCREEN_VS, SCENE_CLEAR_FS);');
     expect(renderer).toContain('this.queueWeatherFree("glowParticles", withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
     expect(renderer).toContain('this.queueWeatherFree("litParticles", withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
     expect(renderer).toContain("this.queueWeatherFree(`entity:${id}`, ENTITY_VS, withoutWeather(fs));");
-    expect(renderer).toContain("this.weatherShows = !shows;");
+    expect(renderer).toContain("this.weatherShows = weatherOnScene(view.weather);");
   });
 });
