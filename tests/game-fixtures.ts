@@ -1,0 +1,68 @@
+/**
+ * A headless Game for integration tests (not a test file itself): the real
+ * Game, its sim, systems and FrameBuilder, over a fake renderer whose GL is a
+ * no-op proxy and an idle input. No DOM, no WebGL, no audio device.
+ */
+import { Game, type GameInput, type GameOptions } from "../src/client/game";
+import type { Action } from "../src/core/input";
+import type { FrameView } from "../src/render/frame";
+import type { Renderer } from "../src/render/renderer";
+
+/** GL constants read as 1, every method is a no-op returning an empty object. */
+const NULL_GL = new Proxy({}, { get: (_t, k) => (typeof k === "string" && /^[A-Z_0-9]+$/.test(k) ? 1 : () => ({})) });
+
+export interface FakeRenderer {
+  gl: unknown;
+  ready: boolean;
+  width: number;
+  height: number;
+  renderScale: number;
+  bloomLevels: number;
+  /** Every frame handed to render(). */
+  frames: FrameView[];
+  /** Throw this from render() (a fatal). */
+  failWith: Error | null;
+  setLevel(): void;
+  render(view: FrameView): void;
+}
+
+export class ScriptedInput implements GameInput {
+  readonly down = new Set<Action>();
+  readonly pressedNow = new Set<Action>();
+  mouseX = 640;
+  mouseY = 360;
+  mouseInside = false;
+  viewWidth = 1280;
+  viewHeight = 720;
+  move = { x: 0, y: 0 };
+  isDown = (a: Action) => this.down.has(a);
+  pressed = (a: Action) => this.pressedNow.has(a);
+  released = () => false;
+  moveVector = () => this.move;
+  aimStick = () => null;
+  pollGamepad(): void {}
+  endFrame(): void {
+    this.pressedNow.clear();
+  }
+}
+
+export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: FakeRenderer; input: ScriptedInput } {
+  const renderer: FakeRenderer = {
+    gl: NULL_GL,
+    ready: true,
+    width: 1280,
+    height: 720,
+    renderScale: 1,
+    bloomLevels: 6,
+    frames: [],
+    failWith: null,
+    setLevel() {},
+    render(view) {
+      if (this.failWith) throw this.failWith;
+      this.frames.push(view);
+    },
+  };
+  const input = new ScriptedInput();
+  const game = new Game(renderer as unknown as Renderer, input, opts);
+  return { game, renderer, input };
+}

@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
+import { DEBUG_EXT } from "../src/client/debug-ext";
 import { muzzleAnchor } from "../src/client/rig/anchors";
 import { FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
 import { DECAL_KIND } from "../src/render/decals";
@@ -283,5 +284,37 @@ describe("grenades", () => {
     const shadow = grenades.find((e) => e.params[3] === 1 && Math.abs(e.x - 5.5) < 3)!;
     expect(shadow.z).toBeLessThan(0.1);
     expect(view.post.whiteout).toBe(0);
+  });
+});
+
+describe("bounded memory", () => {
+  const held = () => (DEBUG_EXT.effects!.stats!() as { held: Record<string, number> }).held;
+
+  test("per-grenade, per-cloud and per-soldier entries go with what they belong to", () => {
+    // Regression: headings and canisters grew by one per throw for the whole session; the
+    // muzzles and near misses of bots removed from the panel stayed.
+    const h = harness();
+    const sim = h.ctx.sim;
+    const me = sim.soldier(h.ctx.localId)!;
+    for (let n = 0; n < 30; n++) {
+      const kind = (["he", "flash", "smoke"] as const)[n % 3]!;
+      sim.state.grenades.push({ id: 5000 + n, kind, ownerId: me.id, team: 0, x: 6.5 + (n % 5), y: 8.5, z: 0, vx: 0, vy: 0, vz: 0, fuse: 0.05, spin: 0, spinRate: 0, resting: true, bounces: 0 });
+      h.build(); // drawn once: its heading is remembered
+      for (let i = 0; i < 8; i++) h.step();
+    }
+    expect(held().headings).toBe(0);
+    expect(held().canisters).toBeGreaterThan(0);
+    // Clouds end (or the oldest gives way): their canisters go too.
+    for (let i = 0; i < 64 * 20; i++) h.step();
+    expect(sim.state.smokes).toHaveLength(0);
+    expect(held().canisters).toBe(0);
+    // A bot that fired and whizzed a round past, then left the game.
+    const bot = sim.state.soldiers.find((s) => s.isBot)!;
+    h.emit("shot", { soldierId: bot.id, weapon: "carbine", x: bot.x, y: bot.y, z: 1.2, angle: 0, burst: 0, mag: 29 });
+    h.emit("whizz", { soldierId: me.id, shooterId: bot.id, x: me.x, y: me.y, distance: 0.3 });
+    expect(held().muzzles).toBeGreaterThan(0);
+    sim.removeSoldier(bot.id);
+    expect(held().muzzles).toBe(0);
+    expect(held().nearMiss).toBe(0);
   });
 });
