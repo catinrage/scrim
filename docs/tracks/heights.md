@@ -71,6 +71,11 @@ bullets that crossed the wall and hit, deaths); two minutes of 3 v 3 on **Dust Y
 no face impact at or above a tile's top, every floor impact at the ground's height, deaths. `sim-los` gained mutual
 sight on the test yard. The Dust Yard soak (`integration-dust-yard`) is unchanged and green under the new rule.
 
+Live check (`bun tools/shot.ts heights <outDir>`, real GPU, Dust Yard's grenade yard): across the sandbag line
+(x 49–52, y 43) Viper fired 7 shots over it and hit the player 7 times; the player's 3 bullets all flew over it into
+Viper (hit markers, damage numbers); no impact on the sandbags. The same frames show the window below: with the fog
+of war on, Viper behind the sandbags is not drawn (only its sound pings), while it shoots.
+
 Two tests pinned the retired rule and now follow the new one: `sim.test.ts` (the per-step log test turns the bots off:
 on the test yard they now see the player over the crates and open fire) and `effects-events.test.ts` (the tracer
 test's shot now flies over the low wall into the arcade wall beyond, at chest height, still below the drawn muzzle).
