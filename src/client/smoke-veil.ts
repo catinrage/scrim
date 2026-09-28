@@ -51,7 +51,7 @@ export const VEIL = {
    */
   root: { in: 0.45, out: 0.95 },
   /** The local player never fades below this: you always know where you are. */
-  localMin: 0.45,
+  localMin: 0.55,
   /** Round the local eye the smoke thins by `thin`, fully within `inner` m, not at all from `outer` m. */
   bubble: { inner: 0.5, outer: 1.3, thin: 0.6 },
   /** Bodies whose veil lets less than this through stop writing their depth (the cloud's puffs cover them). */

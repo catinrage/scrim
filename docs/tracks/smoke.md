@@ -49,7 +49,7 @@ bubble and the GLSL constants.
   unchanged.
 - **The local player**: round the local eye the smoke thins (`VEIL.bubble`: 60 % thinner within 0.5 m, none from
   1.3 m) — for the veil and for the cloud's puffs — so you see yourself and whoever is right by you (the sim's line of
-  sight sees 0.75 m into a cloud). The local player's body never fades below `VEIL.localMin` (0.45): what the smoke
+  sight sees 0.75 m into a cloud). The local player's body never fades below `VEIL.localMin` (0.55): what the smoke
   hides of him turns into the smoke's lit colour (`smokeLitAt`), and he keeps a depth over the puffs so they do not
   bury him. His ring does the same.
 - **Free without smoke**: every entry point tests `SMOKE_COUNT` (a uniform) first; a cloud a point is outside of costs
