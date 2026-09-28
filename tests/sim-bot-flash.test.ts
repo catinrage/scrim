@@ -233,7 +233,7 @@ describe("a flashbang it cannot see", () => {
   test("inside a dense smoke cloud: nothing happens", () => {
     unaffected(
       FIELD,
-      (sim, b) => void sim.state.smokes.push({ id: sim.state.nextId++, x: b.x + 3, y: b.y - 6, age: 5, duration: 16, radius: 3.5 }),
+      (sim, b) => void sim.state.smokes.push({ id: sim.state.nextId++, x: b.x + 3, y: b.y - 6, age: 5, duration: 16, radius: 3.5, carves: [] }),
       (b) => ({ x: b.x + 3, y: b.y - 6 }),
     );
   });

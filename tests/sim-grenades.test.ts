@@ -359,7 +359,7 @@ describe("flashbangs", () => {
     const sim = yardSim();
     const walled = addAt(sim, 18.5, 6.5, { aim: Math.PI });
     const smoked = addAt(sim, 20.5, 1.5, { aim: Math.PI });
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 17, y: 1.5, age: 5, duration: SMOKE_DURATION, radius: SMOKE_RADIUS });
+    sim.state.smokes.push({ id: sim.state.nextId++, x: 17, y: 1.5, age: 5, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] });
     place(sim, "flash", 15.5, 6.5);
     place(sim, "flash", 12.5, 1.5);
     const aims = new Map([

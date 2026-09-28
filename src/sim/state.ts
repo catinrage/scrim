@@ -240,6 +240,27 @@ export interface SmokeCloud {
   duration: number;
   /** Full radius once swollen (m). */
   radius: number;
+  // appended (feedback: CS2-style smoke carving, sim/smoke-carve.ts)
+  /** Holes bullets and blasts cleared through it, filling back in (at most CARVE.max). */
+  carves: SmokeCarve[];
+}
+
+/**
+ * A hole cleared through a smoke cloud (sim/smoke-carve.ts): a capsule round
+ * the segment (ax, ay)–(bx, by) — a bullet's tunnel; a blast's is a disc,
+ * both ends at its centre — open to `radius` when carved, closing to nothing
+ * over `refill` seconds.
+ */
+export interface SmokeCarve {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Full radius (m) when carved. */
+  radius: number;
+  /** The cloud's age when it was carved, and the seconds it takes to fill back in. */
+  at: number;
+  refill: number;
 }
 
 export interface DroppedWeapon {

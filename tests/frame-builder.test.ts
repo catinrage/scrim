@@ -104,9 +104,9 @@ describe("FrameBuilder with the registered systems", () => {
   test("smoke clouds from the sim reach the frame, swelling, then thinning out", () => {
     const ctx = context();
     const builder = new FrameBuilder(createPost());
-    ctx.sim.state.smokes.push({ id: 900, x: 12, y: 9, age: 0.5, duration: 15, radius: 3.5 });
-    ctx.sim.state.smokes.push({ id: 901, x: 20, y: 9, age: 8, duration: 15, radius: 3.5 });
-    ctx.sim.state.smokes.push({ id: 902, x: 30, y: 9, age: 15, duration: 15, radius: 3.5 });
+    ctx.sim.state.smokes.push({ id: 900, x: 12, y: 9, age: 0.5, duration: 15, radius: 3.5, carves: [] });
+    ctx.sim.state.smokes.push({ id: 901, x: 20, y: 9, age: 8, duration: 15, radius: 3.5, carves: [] });
+    ctx.sim.state.smokes.push({ id: 902, x: 30, y: 9, age: 15, duration: 15, radius: 3.5, carves: [] });
     const smokes = builder.build(ctx, frame(), []).smokes;
     expect(smokes).toHaveLength(2);
     expect(smokes[0]!.radius).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe("FrameBuilder with the registered systems", () => {
   test("more smoke clouds than the budget keeps the ones nearest the camera", () => {
     const ctx = context();
     ctx.camera.snap(0, 0);
-    for (let i = 0; i < MAX_SMOKES + 5; i++) ctx.sim.state.smokes.push({ id: 900 + i, x: 40 - i, y: 0, age: 5, duration: 15, radius: 3 });
+    for (let i = 0; i < MAX_SMOKES + 5; i++) ctx.sim.state.smokes.push({ id: 900 + i, x: 40 - i, y: 0, age: 5, duration: 15, radius: 3, carves: [] });
     const smokes = new FrameBuilder(createPost()).build(ctx, frame(), []).smokes;
     expect(smokes).toHaveLength(MAX_SMOKES);
     expect(Math.max(...smokes.map((s) => s.x))).toBe(40 - 5);
