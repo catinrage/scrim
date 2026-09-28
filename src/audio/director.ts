@@ -16,6 +16,7 @@
  * events are ignored outright.
  */
 import type { ClientContext } from "../client/system";
+import { TILES_ONLY } from "../sim/hitscan";
 import { clearLine } from "../sim/los";
 import type { SimEventMap, SimEventType } from "../sim/events";
 import type { Soldier } from "../sim/state";
@@ -188,7 +189,8 @@ export class AudioDirector implements CueWorld {
   private blocked(cue: Cue): boolean {
     const map = this.game?.sim.map;
     if (!map) return false;
-    return !clearLine(map, cue.x, cue.y, Math.max(MIN_SOURCE_Z, cue.z), this.lx, this.ly, EYE_HEIGHT);
+    // Tiles only: sound bends round a palm's trunk or a pole.
+    return !clearLine(map, cue.x, cue.y, Math.max(MIN_SOURCE_Z, cue.z), this.lx, this.ly, EYE_HEIGHT, TILES_ONLY);
   }
 
   /**

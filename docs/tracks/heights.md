@@ -235,3 +235,16 @@ Client half:
 - There is no vertical aim: bullets are level, so they never strike a low block's top except at their range's end.
 - A flashlight over a crate still leaves about 1 m of floor behind it dark (geometry at 1.47 m); if playtests find it
   odd, raise the light a little or soften its low-run penumbra.
+
+## Fix round: thin posts
+
+Palm trunks and the floodlight's pole used to let bullets and sight through (hitscan and `lineOfSight` walked tiles
+only), while grenades bounced off them. They now follow the line rule as thin posts: `PROP_INFO.stem` (palm 0.17 m,
+floodlight 0.09 m: what their shaders draw at chest and eye height, and their sun casters' radii) builds
+`GameMap.stems`; `traceLine` meets them after the tile walk (`LinePost`; `LineHit.post` names the post, and impacts
+take its surface: wood, metal), so bullets, the knife, sight, HE damage, flashbangs and blast pushes stop at them.
+`tilesClear` (reach) and the audio's occlusion pass `TILES_ONLY`. The client mirrors it: `sightAlong` cuts at the
+grid's stems (the radar, `canSeePoint`), and the eye's occlusion row at the frame's casters at least as tall as the
+eye standing on open floor (`stemCasters` / `stemCut`, `glsl/occlusion.ts`), which are the stems by construction
+(`tests/sim-stems.test.ts`; the world `occlusion` scenario compares GPU and CPU beside the courtyard palm). A range
+sign's board (1.13 m) and the low props stay under the rule's lines: bullets fly over them.

@@ -189,7 +189,10 @@ end.
   is not in the frame, so it cannot shade a light pool on screen.
 - **Low cover in the fog of war**: the sim sees and shoots over low solids (PLAN §3 "Scale"); the eye row, `canSee`
   and the radar do not yet ([tracks/heights.md](tracks/heights.md) lists the client half).
-- **Props never block sight** (the sim's line of sight is tile-only, PLAN §3 "Scale"), so a palm trunk does not hide
-  an enemy; a grenade resting on a crate top counts as hidden (`canSee` asks about floor points).
+- **Props in the line rule** (fix round): palm trunks and the floodlight's pole are thin posts every line meets
+  (`GameMap.stems`: bullets strike them, sight, blasts and flashbangs stop at them; the eye row cuts at the same posts,
+  `stemCut`). Props under chest height (barrels, the well, racks, sign boards) stay out of it: bullets and eye-to-eye
+  sight pass over them, but the floor just behind them is not hidden and they shield no grenade on the floor. A
+  grenade resting on a crate top counts as hidden (`canSee` asks about floor points).
 - **60 fps on the target machine**: the perf track's numbers are the record (`perf` scenario); this pass did not
   re-measure.

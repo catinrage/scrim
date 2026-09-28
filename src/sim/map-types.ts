@@ -92,14 +92,22 @@ export interface PropInfo {
    * than any throw (a palm's trunk, a floodlight's pole).
    */
   readonly top?: number;
+  /**
+   * Radius (m, at scale 1) of the thin upright part standing at chest and eye
+   * height — a palm's trunk, a floodlight's pole — which every line meets
+   * under the one 2.5D rule (bullets, sight, blasts: `GameMap.stems`,
+   * sim/hitscan.ts), and its sun-shadow caster's radius (client/world-props.ts).
+   * Appended in the fix round; lower props (tops under chest height) have none.
+   */
+  readonly stem?: number;
 }
 
 export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
-  palm: { block: 0.22, onRoof: false },
+  palm: { block: 0.22, onRoof: false, stem: 0.17 },
   // Hangs clear below a covered roof (COVERED_ROOF_HEIGHT), so no part of it catches the sun; a short reach, so
   // lanterns four tiles apart leave pools of light with dimmer floor between them.
   lantern: { block: 0, onRoof: false, light: { color: [1.0, 0.62, 0.3], radius: 4.6, height: 1.8 } },
-  floodlight: { block: 0.25, onRoof: false, light: { color: [1.0, 0.92, 0.8], radius: 11, height: 3.2 } },
+  floodlight: { block: 0.25, onRoof: false, light: { color: [1.0, 0.92, 0.8], radius: 11, height: 3.2 }, stem: 0.09 },
   barrel: { block: 0.32, onRoof: false, top: 0.92 },
   /** The stone ring's coping; the timber frame above it is too thin to stop a grenade. */
   well: { block: 0.75, onRoof: false, top: 0.85 },

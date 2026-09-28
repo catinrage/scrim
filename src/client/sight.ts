@@ -30,7 +30,11 @@ export interface HeightGrid {
   readonly w: number;
   readonly h: number;
   heightAt(tx: number, ty: number): number;
+  /** Thin posts that stop sight (GameMap.stems: palm trunks, the floodlight's pole); absent: none. */
+  readonly stems?: readonly RowCaster[];
 }
+
+const NO_STEMS: readonly RowCaster[] = [];
 
 /** A smoke cloud as sight sees it (FrameView.smokes / smokeExtent; `smokeDisc` in sight-carve.ts builds one). */
 export interface SmokeDisc {
@@ -207,9 +211,18 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
  * walls): their tops are seen, the floor just behind them is not, up to
  * shadowEnd(), and the floor beyond is seen again (rowSees).
  */
-export function sightAlong(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], out: Reach = { hard: 0, near: 0, far: 0, height: 0 }): Reach {
+export function sightAlong(
+  grid: HeightGrid,
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  smokes: readonly SmokeDisc[],
+  out: Reach = { hard: 0, near: 0, far: 0, height: 0 },
+  stems: readonly RowCaster[] = grid.stems ?? NO_STEMS,
+): Reach {
   marchReach(grid, ox, oy, dx, dy, EYE_SIGHT_MAX, EYE_HEIGHT, out);
-  const hard = smokeCut(ox, oy, dx, dy, smokes, out.hard);
+  const hard = smokeCut(ox, oy, dx, dy, smokes, stemCut(ox, oy, dx, dy, EYE_HEIGHT, stems, out.hard));
   out.hard = hard;
   if (out.height <= 0 || out.near >= hard) {
     out.near = out.far = hard;
@@ -353,11 +366,42 @@ export function casterCut(reach: Reach, ox: number, oy: number, dx: number, dy: 
 }
 
 /**
+ * Sight's reach cut at the thin posts at least as tall as the eye (a palm's
+ * trunk, the floodlight's pole): where the ray meets the first one — the
+ * sim's line rule for `GameMap.stems` (sim/hitscan.ts), glsl/occlusion.ts
+ * stemCut() on the GPU. An origin inside one sees nothing past it.
+ */
+export function stemCut(ox: number, oy: number, dx: number, dy: number, height: number, stems: readonly RowCaster[], reach: number): number {
+  for (const c of stems) {
+    if (c.top < height) continue;
+    const fx = ox - c.x;
+    const fy = oy - c.y;
+    const k = fx * fx + fy * fy - c.radius * c.radius;
+    const b = fx * dx + fy * dy;
+    if (k > 0 && b >= 0) continue;
+    const disc = b * b - k;
+    if (disc <= 0) continue;
+    reach = Math.min(reach, Math.max(0, -b - Math.sqrt(disc)));
+  }
+  return reach;
+}
+
+/**
+ * The frame's casters that are thin posts for sight (the GPU's rule): at
+ * least as tall as `height`, standing on the open floor (a dome or a vent on a
+ * roof is not one). With the casters built from PROP_INFO.stem, these are
+ * exactly the sim's `GameMap.stems` in view.
+ */
+export function stemCasters(casters: readonly RowCaster[], grid: HeightGrid, height: number): RowCaster[] {
+  return casters.filter((c) => c.top >= height && grid.heightAt(Math.floor(c.x), Math.floor(c.y)) <= 0);
+}
+
+/**
  * The whole occlusion texture on the CPU, laid out as the GPU writes it
  * (OCC_ANGLES × OCC_ROWS × RGBA, row 0 first): the reference the `occlusion`
  * shot scenario compares the GPU rows with. `casters` (the frame's props)
  * cut the light rows (casterCut); the eye's row is the sim's line of sight,
- * which props never block.
+ * which the thin posts among them stop (stemCasters, stemCut) — as on the GPU.
  */
 export function occlusionRows(
   grid: HeightGrid,
@@ -370,12 +414,13 @@ export function occlusionRows(
   for (let r = 0; r < OCC_ROWS; r++) for (let i = 0; i < OCC_ANGLES; i++) out[(r * OCC_ANGLES + i) * 4 + 3] = 0;
   const reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   const sight: Reach = { hard: 0, near: 0, far: 0, height: 0 };
+  const stems = stemCasters(casters, grid, EYE_HEIGHT);
   for (let i = 0; i < OCC_ANGLES; i++) {
     const a = rowAngle(i, OCC_ANGLES);
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     if (eye) {
-      sightAlong(grid, eye.x, eye.y, dx, dy, smokes, sight);
+      sightAlong(grid, eye.x, eye.y, dx, dy, smokes, sight, stems);
       out.set([sight.hard, sight.near, sight.far, sight.height], i * 4);
     }
     lights.forEach((l, k) => {

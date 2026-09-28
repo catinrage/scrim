@@ -37,8 +37,8 @@ export function distToRect(r: ViewRect, x: number, y: number): number {
 export const palmTop = (p: PropPlacement): number => (3.7 + p.seed * 1.1) * p.scale;
 /** Radius of a palm's crown (m). */
 export const palmCrown = (p: PropPlacement): number => (1.55 + ((p.seed * 7.3) % 1) * 0.45) * p.scale;
-/** Trunk radius at the base (m). */
-export const PALM_TRUNK = 0.17;
+/** Trunk radius at the base (m): the sim's thin post for lines (PROP_INFO.palm.stem), so the eye row and the sim agree. */
+export const PALM_TRUNK = PROP_INFO.palm.stem!;
 
 /** How far a palm's crown sways (rad) at a time, in a wind gusting 0..1. */
 export function palmSway(time: number, seed: number, gust: number): number {
@@ -105,7 +105,7 @@ export function casterFor(p: PropPlacement, sway: number, out?: CasterView): Cas
       break;
     case "floodlight":
       top = 3.3 * s;
-      radius = 0.09 * s;
+      radius = PROP_INFO.floodlight.stem! * s;
       break;
     case "dome":
       top = 3.0 + 0.75 * s;

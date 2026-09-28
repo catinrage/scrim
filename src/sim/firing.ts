@@ -7,8 +7,8 @@
  *
  * Bullets fly level at chest height (AIM_HEIGHT) under the one line rule
  * (sim/hitscan.ts `traceLine`): over crates, sandbags and low walls, into
- * walls and tall blocks. One that runs out of range over a low block comes
- * down on its top.
+ * walls, tall blocks and thin posts (palm trunks, the floodlight's pole). One
+ * that runs out of range over a low block comes down on its top.
  */
 import type { SimContext } from "./context";
 import { damageTarget, falloffDamage } from "./damage";
@@ -128,7 +128,7 @@ function emitImpact(ctx: SimContext, soldierId: number, def: WeaponDef, r: RayRe
       nx: w.nx,
       ny: w.ny,
       nz: w.nz,
-      surface: map.wallSurface(w.tx, w.ty),
+      surface: w.post?.surface ?? map.wallSurface(w.tx, w.ty),
       ricochet: w.nz === 0 && incidence < RICOCHET_COS,
     });
     return;
