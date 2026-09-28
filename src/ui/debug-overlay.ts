@@ -38,6 +38,8 @@ export interface DebugFrame {
   stats: Readonly<FrameStats>;
   /** GPU time per pass for the stats card (gpu-readout.ts). */
   gpu: GpuState;
+  /** The graphics quality preset (settings.graphicsQuality). */
+  quality: string;
   /** World → CSS px (always returns a point; off-screen is fine). */
   project(x: number, y: number, z: number): { x: number; y: number };
   width: number;
@@ -297,7 +299,7 @@ export class DebugOverlay {
     const lines = [
       `frame   ${(frame * 1000).toFixed(1)} ms  ${fps.toFixed(0)} fps`,
       `worst   ${(worst * 1000).toFixed(1)} ms`,
-      `scale   ${s.renderScale.toFixed(2)}   ticks ${s.ticks}`,
+      `scale   ${s.renderScale.toFixed(2)}   ${f.quality} quality   ticks ${s.ticks}`,
       `lights  ${s.lights} drawn · ${f.lights.length} asked · ${shadowed} shadowed`,
       `ents    ${s.entities}   parts ${s.particles}`,
     ];

@@ -122,6 +122,14 @@ export const UI_SCENARIOS: Scenarios = patient({
     check(cam.base === 20 && cam.h === 26, `View and Height move the camera (${cam.base} tiles, ${cam.h} m)`);
     check(!cam.fog && !cam.drawn, "Fog of war off: visibility and the renderer's fog both off");
     await control(page, "settings", "fog-of-war");
+    // Quality: the presets' budgets reach the renderer, the particle pools and the resolution ceiling (client/quality.ts).
+    const quality = (q: string) => control(page, "settings", `quality-${q}`).then(() => get<{ q: string; bloom: number; glow: number; lit: number; lights: number; scale: number }>(page, `(() => { const g = __echo.game; return { q: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels, glow: g.glow.budget, lit: g.lit.budget, lights: g.builder.lightBudget, scale: g.perf.maxScale }; })()`));
+    const low = await quality("low");
+    check(low.q === "low" && low.bloom === 4 && low.glow === 2500 && low.lit === 1200 && low.lights === 8 && low.scale === 0.7, `Quality Low reaches the game (${JSON.stringify(low)})`);
+    const medium = await quality("medium");
+    check(medium.bloom === 5 && medium.lights === 12 && medium.scale === 0.85, "Quality Medium: 5 bloom levels, 12 lights, 0.85 scale at most");
+    const high = await quality("high");
+    check(high.bloom === 6 && high.scale === 1 && high.glow === 6000, "Quality High: the game as designed");
     await slide(page, "settings", "view", 15);
     await slide(page, "settings", "height", 20.4);
     await slide(page, "settings", "effects", 0.5);

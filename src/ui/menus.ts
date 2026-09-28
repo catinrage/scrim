@@ -6,7 +6,7 @@
  * them (prefs.ts).
  */
 import type { SandboxSettings } from "../client/settings";
-import { formatKeys, fromHtml, part } from "./dom";
+import { el, formatKeys, fromHtml, part } from "./dom";
 import { choice, group, percent, slider, toggle, type Control } from "./form";
 import type { GraphicsQuality } from "../client/quality";
 
@@ -82,24 +82,29 @@ export class Menus {
         </div>
       </section>`);
     const grid = part(this.settingsScreen, "settings-grid");
+    // Three columns: Graphics sits under Camera (the shortest), not alone on a second row.
+    const middle = el("div", "settings-column");
+    middle.append(
+      group("Camera", [
+        this.slide("View", "viewHeight", 9, 26, 0.5, (v) => `${v.toFixed(1)} tiles`),
+        this.slide("Height", "cameraHeight", 12, 34, 0.2, (v) => `${v.toFixed(1)} m`),
+        this.flag("Screen shake", "screenShake"),
+      ]),
+      group("Graphics", [this.quality()]),
+    );
     grid.append(
       group("Sound", [
         this.slide("Master", "volumeMaster", 0, 1, 0.01, percent),
         this.slide("Effects", "volumeSfx", 0, 1, 0.01, percent),
         this.slide("Ambience", "volumeAmbience", 0, 1, 0.01, percent),
       ]),
-      group("Camera", [
-        this.slide("View", "viewHeight", 9, 26, 0.5, (v) => `${v.toFixed(1)} tiles`),
-        this.slide("Height", "cameraHeight", 12, 34, 0.2, (v) => `${v.toFixed(1)} m`),
-        this.flag("Screen shake", "screenShake"),
-      ]),
+      middle,
       group("Display", [
         this.flag("Damage numbers", "damageNumbers"),
         this.flag("Hit flash", "hitFlash", "The crosshair lights on a hit"),
         this.flag("Fog of war", "fogOfWar", "Walls hide what you cannot see"),
         this.flag("Sound pings", "soundPings", "Rings where unseen shots ring out"),
       ]),
-      group("Graphics", [this.quality()]),
     );
     mount.append(this.pause, this.settingsScreen);
     for (const screen of [this.pause, this.settingsScreen]) screen.addEventListener("click", this.onClick);
