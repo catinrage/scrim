@@ -1,0 +1,86 @@
+/**
+ * The player's kit (team skins, client/rig/skins.ts): picked for each team in
+ * the settings menu (ui/kit-picker.ts, each skin previewed as a top-down
+ * figure: ui/kit-figure.ts), remembered with the preferences, and worn at
+ * once — the game dresses the player in its pick (Sim.setSkin), through
+ * restarts; the sandbox's bots are still dealt theirs.
+ */
+import { describe, expect, test } from "bun:test";
+import { ALL_SKINS, pickedSkin, SKINS, TEAM_COLOR } from "../src/client/rig/skins";
+import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { kitFigure, kitSwatches, swatch } from "../src/ui/kit-figure";
+import { loadPrefs, PREFS_KEY, sanitizePrefs, savePrefs, type PrefStore } from "../src/ui/prefs";
+import { addBot } from "../src/ui/roster";
+import { headlessGame } from "./game-fixtures";
+
+class MemoryStore implements PrefStore {
+  readonly data = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.data.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.data.set(key, value);
+  }
+}
+
+describe("the player's pick", () => {
+  test("a settings id for each team; an unknown one is the team's classic look", () => {
+    expect(pickedSkin({ skinRaiders: "street", skinTaskForce: "arctic" }, 0)).toBe(1);
+    expect(pickedSkin({ skinRaiders: "street", skinTaskForce: "arctic" }, 1)).toBe(2);
+    expect(pickedSkin({ skinRaiders: "nope", skinTaskForce: "street" }, 0)).toBe(0);
+    expect(pickedSkin({ skinRaiders: "nope", skinTaskForce: "street" }, 1)).toBe(0);
+    expect(pickedSkin(DEFAULT_SETTINGS, 0)).toBe(0);
+    expect(pickedSkin(DEFAULT_SETTINGS, 1)).toBe(0);
+  });
+});
+
+describe("the settings menu's kit", () => {
+  test("a figure per look in its own colours (the team's on the head and shoulders), and four swatches", () => {
+    for (const team of [0, 1] as const) {
+      for (const look of SKINS[team]) {
+        const svg = kitFigure(look, team);
+        expect(svg.startsWith("<svg")).toBe(true);
+        expect(svg).toContain(swatch(TEAM_COLOR[team]));
+        expect(svg).toContain(`kit-torso-${look.id}`);
+        const sw = kitSwatches(look);
+        expect(sw).toHaveLength(4);
+        for (const c of sw) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+      }
+    }
+    // Each figure is its own drawing: the headgear differs.
+    expect(new Set(ALL_SKINS.map((s, i) => kitFigure(s, i < 4 ? 0 : 1))).size).toBe(8);
+    expect(swatch([0, 0, 0])).toBe("#000000");
+    expect(swatch([1, 1, 1])).toBe("#ffffff");
+  });
+
+  test("the picks are remembered with the preferences; garbage in storage is dropped", () => {
+    const store = new MemoryStore();
+    expect(savePrefs(store, { ...DEFAULT_SETTINGS, skinRaiders: "guerrilla", skinTaskForce: "recon" })).toBe(true);
+    const after = { ...DEFAULT_SETTINGS };
+    loadPrefs(store, after);
+    expect([after.skinRaiders, after.skinTaskForce]).toEqual(["guerrilla", "recon"]);
+    expect(sanitizePrefs({ skinRaiders: "recon", skinTaskForce: "swat" })).toEqual({ skinTaskForce: "swat" });
+    expect(sanitizePrefs({ skinRaiders: 2, skinTaskForce: null })).toEqual({});
+    store.setItem(PREFS_KEY, JSON.stringify({ skinRaiders: "clown" }));
+    const fresh = { ...DEFAULT_SETTINGS };
+    loadPrefs(store, fresh);
+    expect(fresh.skinRaiders).toBe("desert");
+  });
+});
+
+describe("the game dresses the player", () => {
+  test("in its pick at once, through a restart; the sandbox's bots are dealt theirs", () => {
+    const { game } = headlessGame({ settings: { skinRaiders: "mercenary" }, bots: { friends: 0, enemies: 1 } });
+    const me = () => game.sim.soldier(game.localId)!;
+    expect(me().skin).toBe(3);
+    game.settings.skinRaiders = "street";
+    game.applySettings();
+    expect(me().skin).toBe(1);
+    game.restart(false);
+    expect(me().skin).toBe(1);
+    // The panel's add-bot: four more on the task force, and the team wears every look.
+    for (let i = 0; i < 3; i++) expect(addBot(game.sim, 1)).toBeGreaterThan(0);
+    const force = game.sim.state.soldiers.filter((s) => s.team === 1).map((s) => s.skin);
+    expect([...force].sort()).toEqual([0, 1, 2, 3]);
+  });
+});

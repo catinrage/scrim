@@ -38,7 +38,7 @@ first map, 64 × 48 m), `?map=test-yard`.
 | `Tab` | Scoreboard |
 | `M` | Radar zoom: near, far, the whole map |
 | `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
-| `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality), restart |
+| `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
 
 A gamepad works too: left stick moves, right stick aims, triggers fire and throw.
 
@@ -56,6 +56,12 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 - Grenades bounce off walls and floors and come to rest at the cursor. HE shoves loose guns, bodies and smoke;
   flashbangs blind bots too; smoke blocks sight, and bullets carve short-lived tunnels through it.
 - Fog of war hides what you can't see; sounds you can't see show as faint rings.
+- Each team has four faction skins, as in Counter-Strike: the raiders are Desert Raiders, Street Crew, Guerrilla and
+  Mercenary; the task force is Task Force, Urban SWAT, Arctic and Recon — each its own uniform, headgear, vest or rig
+  and pack, different in shape from above. Bots are dealt one; you pick yours for each team in Settings › Kit
+  (remembered). Every skin keeps its team's crimson or cobalt on the head and shoulders, the team ring and the dark
+  edge, so the sides read at a glance ([docs/tracks/soldier.md](docs/tracks/soldier.md)).
+- The fallen go down on their own floor: turned along a wall, or slumped against it, never into it.
 - Weather changes the fight: mist, rain, snow and a blizzard shorten how far everyone sees (bots and your fog of war
   alike), rain and wind drown running footsteps for the bots, and the wind carries smoke. Rain wets the ground and
   floods its low spots, snow settles and drifts, storms flash and thunder

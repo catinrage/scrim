@@ -48,6 +48,10 @@ export interface SandboxSettings {
   /** The wind: its strength (m/s) and the compass bearing it comes from (degrees, 0 = from the top of the screen). */
   windStrength: number;
   windFrom: number;
+  // appended (team skins, client/rig/skins.ts: the settings menu's Kit, remembered)
+  /** The look the player wears on each team (a skin's settings id). */
+  skinRaiders: string;
+  skinTaskForce: string;
 }
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
@@ -77,4 +81,6 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   weatherIntensity: 0.8,
   windStrength: PRESET_WIND.clear,
   windFrom: DEFAULT_WIND_FROM,
+  skinRaiders: "desert",
+  skinTaskForce: "taskforce",
 };
