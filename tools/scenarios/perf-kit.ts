@@ -1,6 +1,6 @@
 /**
  * The perf scenarios' fight (PLAN §9): a 3 v 3 on Dust Yard (?bots=2v3), the
- * soldiers placed facing each other across the courtyard, a smoke lobbed
+ * soldiers placed facing each other across the courtyard, a smoke thrown
  * between the teams and an HE on the nearest enemy, stepped tick by tick so
  * the measured frame is the same on every run.
  */
@@ -8,7 +8,6 @@ import type { Page } from "playwright-core";
 import { fail, reopen, run } from "./common";
 
 export const FIRE = 1;
-const ALT = 2;
 export const js = (v: unknown): string => JSON.stringify(v);
 
 /** The page options every perf scenario runs with (pass them as SHOT_QUERY to skip a reload). */
@@ -57,19 +56,19 @@ const stepUntil = (page: Page, cond: string, max: number, cmd: Record<string, un
       g.render(); return t; })()`,
   );
 
-/** Throw the held grenade kind at (x, y): full throw (Fire) or lob (Alt). */
-async function throwGrenade(page: Page, kind: "he" | "smoke", x: number, y: number, lob: boolean): Promise<void> {
+/** Throw the held grenade kind at (x, y): one throw, to the aim point. */
+async function throwGrenade(page: Page, kind: "he" | "smoke", x: number, y: number): Promise<void> {
   await run(page, `__echo.debugStep(0.05, 64, { slot: 3 })`);
   await run(page, `(() => { __echo.game.sim.soldier(__echo.game.localId).grenadeKind = ${js(kind)}; })()`);
   await run(page, `__echo.setAim(${x}, ${y})`);
   await run(page, `__echo.debugStep(0.45, 64)`);
-  await run(page, `__echo.debugStep(0.3, 64, { buttons: ${lob ? ALT : FIRE} })`);
+  await run(page, `__echo.debugStep(0.3, 64, { buttons: ${FIRE} })`);
   // Release (the throw), let it leave the hand, then back to the gun.
   await run(page, `__echo.debugStep(0.3, 64)`);
   await run(page, `__echo.debugStep(0.05, 64, { slot: 0 })`);
 }
 
-/** The fight up to the frame that is measured: the smoke lobbed between the teams, then an HE, measured just after it blows. */
+/** The fight up to the frame that is measured: the smoke thrown between the teams, then an HE, measured just after it blows. */
 export async function stageFight(page: Page): Promise<void> {
   const ids = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
   for (const [name, id] of ids) {
@@ -78,11 +77,11 @@ export async function stageFight(page: Page): Promise<void> {
   }
   await run(page, `(() => { window.__blasts = 0; __echo.game.sim.events.on("explode", () => window.__blasts++); })()`);
   await stepUntil(page, "false", 0.8, { buttons: FIRE });
-  await throwGrenade(page, "smoke", 28.5, 12.5, true);
+  await throwGrenade(page, "smoke", 28.5, 12.5);
   await stepUntil(page, "false", 1.0, { buttons: FIRE });
   const target = (await run(page, ENGAGE)) as string;
   const foe = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.find((s) => s.name === ${js(target || "Viper")}))`)) as string) as { x: number; y: number };
-  await throwGrenade(page, "he", foe.x, foe.y, false);
+  await throwGrenade(page, "he", foe.x, foe.y);
   const t = (await stepUntil(page, "window.__blasts > 0", 4, { buttons: FIRE })) as number;
   if (!((await run(page, "window.__blasts")) as number)) fail("the HE never went off");
   await stepUntil(page, "false", 0.25, { buttons: FIRE });

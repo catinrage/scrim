@@ -19,7 +19,7 @@ import { DEFAULT_BOTS } from "../src/client/game";
 import { casterFor } from "../src/client/world-props";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { PROP_FS } from "../src/render/glsl/entity-props-yard";
-import { predictArc, throwLaunch } from "../src/sim/grenades";
+import { FUSE, predictArc, throwLaunch } from "../src/sim/grenades";
 import { GRENADE } from "../src/sim/grenade-physics";
 import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
@@ -164,10 +164,10 @@ describe("grenades on Dust Yard", () => {
     const map = sim.map;
     for (let k = 0; k < 300; k++) {
       const [tx, ty] = open[Math.floor(rng.next() * open.length)]!;
-      const thrower = { x: tx + 0.2 + rng.next() * 0.6, y: ty + 0.2 + rng.next() * 0.6, vx: rng.range(-4, 4), vy: rng.range(-4, 4), aim: rng.range(-Math.PI, Math.PI) };
+      const thrower = { x: tx + 0.2 + rng.next() * 0.6, y: ty + 0.2 + rng.next() * 0.6, aimDist: rng.range(0, 20), aim: rng.range(-Math.PI, Math.PI) };
       // Where a soldier can stand: never inside a prop.
       if (map.posts.some((q) => Math.hypot(thrower.x - q.x, thrower.y - q.y) < q.r + 0.3)) continue;
-      const arc = predictArc(map, throwLaunch(thrower, rng.next() < 0.3), 12);
+      const arc = predictArc(map, throwLaunch(map, thrower, FUSE.he), 12);
       expect(arc.rested).toBe(true);
       for (const p of arc.points) {
         expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
