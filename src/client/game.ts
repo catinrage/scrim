@@ -88,6 +88,9 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),
+    // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
+    botViewHalfHeight: s.viewHeight / 2,
+    botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
   };
 }
 

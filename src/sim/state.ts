@@ -297,7 +297,20 @@ export interface SimRules {
    * (client/game.ts), so the sim stays free of clocks and skies.
    */
   botFlashlights: boolean;
+  // appended (feedback: fair bot vision)
+  /**
+   * Half the width and height (m) of a bot's "screen": a bot sees only what a
+   * player standing where it stands would have in view (sim/bot-senses.ts
+   * `botView`). The defaults are a 1920 × 1080 player's view (15 m tall at
+   * 16:9); the client pushes its own view height (client/game.ts).
+   */
+  botViewHalfWidth: number;
+  botViewHalfHeight: number;
 }
+
+/** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
+const VIEW_HALF_HEIGHT = 7.5;
+const VIEW_ASPECT = 16 / 9;
 
 export const DEFAULT_RULES: SimRules = {
   godMode: false,
@@ -309,6 +322,8 @@ export const DEFAULT_RULES: SimRules = {
   friendlyFire: false,
   botRespawnDelay: 4,
   botFlashlights: false,
+  botViewHalfWidth: VIEW_HALF_HEIGHT * VIEW_ASPECT,
+  botViewHalfHeight: VIEW_HALF_HEIGHT,
 };
 
 export interface SimState {
