@@ -9,6 +9,7 @@
  */
 import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
+import { traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { DroppedWeapon } from "../../sim/state";
 import type { Team } from "../../sim/types";
 import type { Anchor } from "./anchors";
@@ -153,13 +154,37 @@ export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos:
   out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.id], 0, 0, 0)).depth = true;
 }
 
-/** A flashlight's cone from `muzzle` (the weapon's light) along the barrel, into the body's own light. */
-export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight): void {
+/** How far a gun's light stays from the face of a wall its barrel pokes into (m). */
+const LIGHT_CLEARANCE = 0.04;
+
+/**
+ * A light on a soldier's gun (a flashlight, a muzzle flash) held from the soldier's centre (x, y): flush against
+ * a wall the barrel pokes into it, so a light inside a solid at least as tall as itself is pulled back along the
+ * line from the centre to just in front of the face (the one 2.5D line rule, level at the light's height) — it
+ * lights the room, not the far side of the wall. Over a lower solid (a crate) it stays: the light rows count that
+ * tile, so the crate still shadows the floor behind it.
+ */
+export function keepLightOut(map: HeightQuery, x: number, y: number, light: { x: number; y: number; z: number }): void {
+  const len = Math.hypot(light.x - x, light.y - y);
+  if (len < 1e-6) return;
+  const hit = traceLine(map, x, y, light.z, (light.x - x) / len, (light.y - y) / len, 0, len);
+  if (!hit) return;
+  const t = Math.max(0, hit.t - LIGHT_CLEARANCE) / len;
+  light.x = x + (light.x - x) * t;
+  light.y = y + (light.y - y) * t;
+}
+
+/**
+ * A flashlight's cone from `muzzle` (the weapon's light) along the barrel, into the body's own light; with `map`
+ * and the body's centre (x, y), kept out of the walls the barrel pokes into (keepLightOut).
+ */
+export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight, map?: HeightQuery, x = 0, y = 0): void {
   const d = Math.hypot(muzzle.dirX, muzzle.dirY) || 1;
   light.x = muzzle.x - (muzzle.dirX / d) * 0.25;
   light.y = muzzle.y - (muzzle.dirY / d) * 0.25;
   light.z = muzzle.z;
   light.cone.x = muzzle.dirX / d;
   light.cone.y = muzzle.dirY / d;
+  if (map) keepLightOut(map, x, y, light);
   out.lights.add(light);
 }

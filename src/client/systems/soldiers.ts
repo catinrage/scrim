@@ -265,7 +265,7 @@ export function soldierSystem(): ClientSystem {
     for (const s of state.soldiers) {
       const b = bodyOf(s);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, activeWeapon(s), s.aim, b.rig.pose, b.buf.muzzle), b.buf.light);
+        addFlashlight(out, muzzleAnchor(s, activeWeapon(s), s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {
