@@ -7,7 +7,11 @@
  *
  * Serves the game on a random port, drives it through a scenario via the
  * debug API (window.__echo) and writes PNG frames. Browser console errors are
- * echoed and make the run fail (exit code 1).
+ * echoed and make the run fail (exit code 1), as do a fatal error on the page
+ * and a shader build that does not finish (common.ts LOAD_TIMEOUT). The
+ * scenario starts once the shaders are built and a first frame is drawn
+ * (common.ts waitForGame warms the GPU up), so its first screenshot does not
+ * wait on the driver.
  *
  * Environment:
  *   SHOT_SCRIPT  "js;; snap name;; js…" for the `custom` scenario
@@ -23,6 +27,7 @@
 import { chromium, type Video } from "playwright-core";
 import index from "../src/index.html";
 import { pageMapFor, SCENARIOS } from "./scenarios";
+import { openGame, PAGE_TIMEOUT } from "./scenarios/common";
 
 const name = process.argv[2] ?? "basic";
 const outDir = process.argv[3] ?? "/tmp/echo-strike-shots";
@@ -82,25 +87,22 @@ try {
       } as typeof original;
     });
   }
+  // A GPU shared with other runs makes Playwright's 30 s default too short for a screenshot (common.ts PAGE_TIMEOUT).
+  page.setDefaultTimeout(PAGE_TIMEOUT);
   // The scenario's own map unless SHOT_QUERY names one (Dust Yard for everything written before Dust Valley).
   const extra = process.env.SHOT_QUERY ?? "";
   const query = /(^|&)map=/.test(extra) ? extra : [`map=${pageMapFor(name)}`, extra].filter(Boolean).join("&");
   const manual = name !== "live" && !process.env.SHOT_LIVE;
-  await page.goto(`${server.url}?${manual ? "manual" : "live"}${query ? "&" + query : ""}`);
-  await page.waitForFunction("window.__echo !== undefined || document.getElementById('fatal')?.hidden === false", null, {
-    timeout: 60_000,
-  });
-  await page
-    .waitForFunction("(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false", null, {
-      timeout: 120_000,
-      polling: 100,
-    })
-    .catch((e) => console.log(`shader build wait failed: ${e}`));
-  const fatal = await page.evaluate("document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''");
-  if (fatal) {
-    errors++;
-    console.log(`FATAL:\n${fatal}`);
-  } else {
+  // The shaders built and the first frame drawn, or the run fails here: never a scenario over black frames.
+  const started = await openGame(page, `${server.url}?${manual ? "manual" : "live"}${query ? "&" + query : ""}`).then(
+    () => true,
+    (e: unknown) => {
+      errors++;
+      console.log(`[shot] FATAL: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    },
+  );
+  if (started) {
     await Bun.$`mkdir -p ${outDir}`;
     let n = 0;
     const snap = async (label: string) => {
@@ -127,6 +129,6 @@ try {
   server.stop(true);
 }
 if (errors > 0) {
-  console.log(`${errors} browser error(s)`);
+  console.log(`${errors} error(s) (browser console, page, or the page never started)`);
   process.exitCode = 1;
 }

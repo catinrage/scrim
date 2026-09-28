@@ -6,19 +6,23 @@
  * prints the functions that take the most time.
  */
 import type { Page } from "playwright-core";
-import { run, type Scenarios } from "./common";
+import { openGame, run, type Scenarios } from "./common";
 import { js, PERF_QUERY, PLACES, VIEW } from "./perf-kit";
 import { printProfile, type CpuProfile } from "./perf-profile";
 
-/** Reload the page on the real-time loop (not ?manual) with `query`, and wait for the shaders. */
+/**
+ * Reload the page on the real-time loop (not ?manual) with `query`, keeping its other options (the map: PLACES and
+ * VIEW are Dust Yard's), and wait for the shaders and a first frame (common.ts openGame).
+ */
 async function openLive(page: Page, query: string): Promise<void> {
   const url = new URL(page.url());
-  const want = new URLSearchParams(`live&${query}`);
-  const have = new URLSearchParams(url.search);
+  const want = new URLSearchParams(query);
+  const have = url.searchParams;
   if ([...want].every(([k, v]) => have.get(k) === v) && !have.has("manual")) return;
-  url.search = `?${want}`;
-  await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
-  await page.waitForFunction("window.__echo && window.__echo.ready", null, { timeout: 120_000, polling: 100 });
+  have.delete("manual");
+  have.set("live", "");
+  for (const [k, v] of want) have.set(k, v);
+  await openGame(page, url.toString());
 }
 
 /**
