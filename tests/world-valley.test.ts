@@ -7,7 +7,7 @@
  * along every edge, with room to turn it at every junction and bend.
  */
 import { describe, expect, test } from "bun:test";
-import { mapById, MAPS } from "../src/maps";
+import { DEFAULT_MAP_ID, mapById, MAPS } from "../src/maps";
 import { DISTRICTS, DUST_VALLEY, SPOTS } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { botGrid } from "../src/sim/bot-nav";
@@ -47,7 +47,8 @@ function reachable(sx: number, sy: number): Uint8Array {
 const inProp = (x: number, y: number, pad = 0) => map.obstacles.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + pad);
 
 describe("Dust Valley", () => {
-  test("is registered, eight times Dust Yard's area, and Dust Yard stays", () => {
+  test("is the default map, eight times Dust Yard's area, and Dust Yard stays", () => {
+    expect(DEFAULT_MAP_ID).toBe(DUST_VALLEY.id);
     expect(mapById("dust-valley")).toBe(DUST_VALLEY);
     expect(MAPS).toContain(DUST_YARD);
     const yard = parseMap(DUST_YARD);

@@ -10,7 +10,8 @@
  *  - `?ai=0|1` — the bots' AI off / on, whatever the mode;
  *  - `?bots=FvE` — F bot teammates and E enemy bots (default 0v1: Viper), at
  *    most MAX_BOTS_PER_TEAM a side;
- *  - `?map=<id>` — a map from the registry (default Dust Yard; `test-yard`).
+ *  - `?map=<id>` — a map from the registry (default Dust Valley; `dust-yard`,
+ *    `test-yard`).
  */
 import { mapById } from "../maps";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";

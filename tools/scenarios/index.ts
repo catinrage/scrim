@@ -33,3 +33,13 @@ function merge(): Scenarios {
 }
 
 export const SCENARIOS: Scenarios = merge();
+
+/**
+ * The map a scenario's page opens on (tools/shot.ts adds `map=` unless
+ * SHOT_QUERY names one): Dust Yard for every scenario written before Dust
+ * Valley became the default map (their spots are Dust Yard's), Dust Valley
+ * for its own. A scenario may still `reopen` on another map.
+ */
+export function pageMapFor(name: string): string {
+  return name in VALLEY_SCENARIOS ? "dust-valley" : "dust-yard";
+}

@@ -13,7 +13,7 @@
  *   SHOT_SCRIPT  "js;; snap name;; js…" for the `custom` scenario
  *   SHOT_LIVE=1  run `custom` against the live loop instead of ?manual
  *   SHOT_W / SHOT_H  viewport (default 1280×720)
- *   SHOT_QUERY   extra URL query
+ *   SHOT_QUERY   extra URL query (a `map=` in it overrides the scenario's map, tools/scenarios/index.ts pageMapFor)
  *   SHOT_VIDEO=1 record a real-time video of the run, saved as <outDir>/<scenario>.webm
  *   SHOT_NO_PARALLEL=1  simulate a browser without KHR_parallel_shader_compile
  *   SHOT_GPU=0   force SwiftShader (default: the real GPU when running under WSL with d3d12)
@@ -22,7 +22,7 @@
  */
 import { chromium, type Video } from "playwright-core";
 import index from "../src/index.html";
-import { SCENARIOS } from "./scenarios";
+import { pageMapFor, SCENARIOS } from "./scenarios";
 
 const name = process.argv[2] ?? "basic";
 const outDir = process.argv[3] ?? "/tmp/echo-strike-shots";
@@ -82,7 +82,9 @@ try {
       } as typeof original;
     });
   }
-  const query = process.env.SHOT_QUERY ?? "";
+  // The scenario's own map unless SHOT_QUERY names one (Dust Yard for everything written before Dust Valley).
+  const extra = process.env.SHOT_QUERY ?? "";
+  const query = /(^|&)map=/.test(extra) ? extra : [`map=${pageMapFor(name)}`, extra].filter(Boolean).join("&");
   const manual = name !== "live" && !process.env.SHOT_LIVE;
   await page.goto(`${server.url}?${manual ? "manual" : "live"}${query ? "&" + query : ""}`);
   await page.waitForFunction("window.__echo !== undefined || document.getElementById('fatal')?.hidden === false", null, {

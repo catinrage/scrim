@@ -1,6 +1,7 @@
 /**
- * Dust Yard (world+light track): the map parses, is the default, is closed,
- * every area is reachable and patrolled, and the range is measured right.
+ * Dust Yard (world+light track): the map parses, stays registered beside the
+ * default (Dust Valley), is closed, every area is reachable and patrolled,
+ * and the range is measured right.
  */
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_MAP_ID, mapById, MAPS } from "../src/maps";
@@ -32,8 +33,9 @@ const AREAS = {
 const inArea = (x: number, y: number, [x0, y0, x1, y1]: readonly number[]) => x >= x0! && x <= x1! + 1 && y >= y0! && y <= y1! + 1;
 
 describe("Dust Yard", () => {
-  test("is registered, is the default map, and the M0 test yard is kept", () => {
-    expect(DEFAULT_MAP_ID).toBe(DUST_YARD.id);
+  test("is registered beside the default (Dust Valley), and the M0 test yard is kept", () => {
+    expect(DEFAULT_MAP_ID).toBe("dust-valley");
+    expect(MAPS).toContain(DUST_YARD);
     expect(mapById("dust-yard")).toBe(DUST_YARD);
     expect(MAPS).toContain(TEST_YARD);
     expect(data.w).toBe(64);

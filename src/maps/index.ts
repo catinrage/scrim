@@ -1,6 +1,8 @@
 /**
  * Map registry. APPEND-ONLY: add a line per map. DEFAULT_MAP_ID names the map
- * the game loads (Dust Yard since M1; the M0 test yard stays for tests).
+ * the game loads: Dust Valley, the big map (Phase 2). Dust Yard (M1–M6) stays
+ * for the tests and shot scenarios written on it (`?map=dust-yard`), the M0
+ * test yard for the tests that use it.
  */
 import type { MapDef } from "../sim/map-types";
 import { DUST_VALLEY } from "./dust-valley";
@@ -9,7 +11,7 @@ import { TEST_YARD } from "./test-yard";
 
 export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY];
 
-export const DEFAULT_MAP_ID = DUST_YARD.id;
+export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 
 export function mapById(id: string): MapDef {
   const def = MAPS.find((m) => m.id === id);
