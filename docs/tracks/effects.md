@@ -166,7 +166,9 @@ debris, embers counts), the ring and haze, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_RE
   the open; the rifle is carried while the grenade flies so no arc sits over the blast), `fx-flash` (whiteout,
   afterimage, recovery), `fx-smoke` (0.5 s … gone), `fx-death` (the pool spreading), `fx-steps` (prints and their
   fade), `fx-night` (§8 moment 4, then a shot in the dark yard whose flash light throws a crate stack's shadow),
-  `fx-soak` (`effects-soak.ts`, above). Each fails the run if an effect it expects never happened.
+  `fx-soak` (`effects-soak.ts`, above), `fx-tracer` (`effects-tracer.ts`: every frame of a 24 m shot at Viper and
+  of a four-round burst, by day and by night, at 1× and 0.25×; it logs the frame the hit showed in). Each fails the
+  run if an effect it expects never happened.
 - Tests: `effects-particles` (casing bounce physics: lower hops, rest on the floor, off wall faces, no tunnelling at
   30 m/s and 0.1 s frames, crate tops, covered roofs, landings, tracers, per-frame particles, the motes' fade, seeds),
   `effects-decals` (packing and bounds, stamps once, bounded queues, footprint fade through `FadeLayer`, hidden marks),
