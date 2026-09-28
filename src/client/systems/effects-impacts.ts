@@ -14,6 +14,7 @@ import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
 import { FALLEN } from "../rig/death";
 import { DRAW_SCALE } from "../rig/space";
 import { TIER, type FxEnv } from "./effects-core";
+import { wallSplash } from "./effects-wall-blood";
 import {
   BLOOD,
   BLOOD_DECAL,
@@ -192,10 +193,21 @@ function floorImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void
   fx.decals.add({ x: e.x, y: e.y, z: ctx.sim.map.groundAt(e.x, e.y), radius: soft ? 0.05 : 0.03, rot: dir, kind: DECAL_KIND.BulletHole, color: soft ? scale(DUST[surf], 0.45) : HOLE, alpha: soft ? 0.55 : 0.85, seed: rng.next() });
 }
 
-/** A body took a blow: blood mist and droplets (soldiers), straw and dust (dummies), when the tracer gets there. */
+/**
+ * A body took a blow: blood mist and droplets (soldiers), straw and dust
+ * (dummies), and the spray on the wall behind a soldier (effects-wall-blood),
+ * when the tracer gets there.
+ */
 export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   fx.count("hit");
-  fx.whenTracerArrives(e.attackerId, e.source, e.x, e.y, () => showHit(fx, e));
+  // Where the body stood as the round went through it: the spray leaves its far side.
+  const body = e.targetKind === "soldier" ? fx.ctx.sim.soldier(e.targetId) : null;
+  const bx = body?.x;
+  const by = body?.y;
+  fx.whenTracerArrives(e.attackerId, e.source, e.x, e.y, () => {
+    showHit(fx, e);
+    wallSplash(fx, e, bx, by);
+  });
 }
 
 function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {

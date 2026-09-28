@@ -173,6 +173,8 @@ export interface FxStats {
   hidden: number;
   dropped: number;
   wallMarks: number;
+  /** Hits whose spray reached a wall behind the body (effects-wall-blood.ts). */
+  wallSplashes: number;
 }
 
 /** What the effect handlers work with. */
@@ -181,7 +183,7 @@ export class FxEnv {
   readonly lights = new TimedLights();
   readonly shocks = new TimedShocks();
   readonly decals = new DecalQueue();
-  readonly stats: FxStats = { events: {}, hidden: 0, dropped: 0, wallMarks: 0 };
+  readonly stats: FxStats = { events: {}, hidden: 0, dropped: 0, wallMarks: 0, wallSplashes: 0 };
   /** Shooters whose next bullet whizzed past the local player (its tracer is drawn bright). */
   readonly nearMiss = new Set<number>();
   /** Where each soldier's last shot left the drawn muzzle (the flash): its bullets' tracers start there. */

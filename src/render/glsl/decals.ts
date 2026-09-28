@@ -49,6 +49,7 @@ ${WORLD}
 #define K_HOLE ${DECAL_KIND.BulletHole}
 #define K_PRINT ${DECAL_KIND.Footprint}
 #define K_POOL ${DECAL_KIND.BloodPool}
+#define K_FOOT ${DECAL_KIND.BloodFoot}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 in vec2 vQ;
 in vec2 vW;
@@ -92,6 +93,21 @@ void main() {
     float edge = R * (0.82 + 0.1 * sin(ang * 2.0 + vSeed * 13.0) + 0.06 * sin(ang * 5.0 + vSeed * 3.0));
     a = fill(r - edge);
     col *= mix(0.65, 1.1, smoothstep(0.0, edge, r));
+  } else if (vKind == K_FOOT) {
+    // Blood run down a wall, gathered at its foot: a pool stretched along the wall (x), thin away from it,
+    // with a few drops beside it. Stamped on the face's plane: the half inside the wall stands on another
+    // height and is dropped, leaving a straight edge at the foot.
+    vec2 e = vec2(q.x, q.y / 0.5);
+    float r = length(e);
+    float ang = atan(e.y, e.x);
+    float edge = R * (0.78 + 0.12 * sin(ang * 3.0 + vSeed * 17.0) + 0.08 * sin(ang * 7.0 + vSeed * 5.0));
+    a = fill((r - edge) * 0.5);
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      vec2 c = vec2((h1(fi) - 0.5) * 1.8 * R, (0.5 + 0.35 * h1(fi + 5.0)) * R * (h1(fi + 9.0) > 0.5 ? 1.0 : -1.0));
+      a = max(a, fill(length(q - c) - R * (0.05 + 0.06 * h1(fi + 2.0))) * 0.85);
+    }
+    col *= mix(0.7, 1.05, smoothstep(0.0, edge, r));
   } else if (vKind == K_SCORCH) {
     // Soot: a black heart, streaks raying out, a brown fringe.
     float streak = vnoise(vec2(ang * 5.0 + vSeed * 40.0, r * 1.5)) * 0.6 + vnoise(vec2(ang * 13.0, r * 3.0 + vSeed * 9.0)) * 0.4;

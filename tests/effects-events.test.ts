@@ -12,6 +12,8 @@ import { FALLEN } from "../src/client/rig/death";
 import { DRAW_SCALE } from "../src/client/rig/space";
 import { DAY_LIGHT, DAY_REACH, FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
 import { POOL_ALONG, POOL_WALL, poolCentre } from "../src/client/systems/effects-impacts";
+import { DRIED, DRY_STEPS } from "../src/client/systems/effects-wall-blood";
+import { FACE_SIDE } from "../src/render/face-layout";
 import { LIGHT_FALLOFF } from "../src/render/frame-uniforms";
 
 /** The flash light's share of its power by day before the fix round. */
@@ -264,6 +266,65 @@ describe("impacts, bodies and feet", () => {
     }
     // In the open it still gathers the full way along the blow.
     expect(poolCentre(h.ctx.sim.map, 20.5, 12.5, 0).x).toBeCloseTo(20.5 + POOL_ALONG, 9);
+  });
+
+  test("a body shot against a wall splashes the wall's face when the tracer arrives; the blood runs, gathers and dries", () => {
+    // The test yard's wall (x = 27, rows 2–5): Viper 0.15 m west of it, the player 12 m west, shooting east.
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
+    Object.assign(them, { x: 26.55, y: 4.5, hp: 1000 });
+    Object.assign(me, { x: 14.5, y: 4.5 });
+    let hits = 0;
+    h.ctx.sim.events.on("hit", () => hits++);
+    shootOnce(h, 0);
+    expect(hits).toBe(1);
+    // Nothing on the wall while the round's tracer is still on its way (11 m at TRACER_SPEED), all of it after.
+    const flight = 11 / TRACER_SPEED;
+    const first = [...h.build().decals, ...stampsOver(h, flight - TICK_DT - 0.01, 0.005)];
+    const later = stampsOver(h, 0.3);
+    expect(first.filter((s) => s.face)).toHaveLength(0);
+    const faces = later.filter((s) => s.face && !s.face.dry);
+    expect(faces.some((s) => s.kind === DECAL_KIND.FaceSpatter)).toBe(true);
+    for (const s of faces) {
+      expect([s.face!.tx, s.face!.side]).toEqual([27, FACE_SIDE.NegX]);
+      expect(s.face!.ty).toBeGreaterThanOrEqual(3);
+      expect(s.face!.ty).toBeLessThanOrEqual(5);
+    }
+    const rest = stampsOver(h, 25);
+    // Drips run down in steps, the blood gathers at the wall's foot (on the floor), and the marks dry.
+    expect(rest.some((s) => s.kind === DECAL_KIND.FaceDrip)).toBe(true);
+    const foot = [...later, ...rest].filter((s) => s.kind === DECAL_KIND.BloodFoot);
+    expect(foot.length).toBeGreaterThan(0);
+    for (const s of foot) {
+      expect(s.z).toBe(0);
+      expect(s.x).toBeGreaterThan(26.9);
+      expect(s.x).toBeLessThan(27);
+    }
+    const dry = rest.filter((s) => s.face?.dry);
+    expect(dry.length).toBeGreaterThanOrEqual(DRY_STEPS.length);
+    expect(h.ctx.sim.map.heightAt(27, 4)).toBeCloseTo(2.2, 5);
+  });
+
+  test("a splash the local eye cannot see waits, dry, until it can", () => {
+    const h = harness({ fog: true });
+    const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
+    Object.assign(them, { x: 26.55, y: 4.5, hp: 1000 });
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    // The player far off behind the tall blocks: an enemy's hit on Viper cannot be seen from there.
+    Object.assign(me, { x: 5.5, y: 4.5 });
+    h.tick();
+    h.emit("hit", { targetId: them.id, targetKind: "soldier", attackerId: them.id, source: "carbine", damage: 34, armourDamage: 0, hpLeft: 900, x: 26.25, y: 4.5, z: 1.2, angle: 0, headshot: false });
+    expect(h.ctx.sim.map.heightAt(8, 4)).toBeGreaterThan(2);
+    expect(stampsOver(h, 0.3).filter((s) => s.face)).toHaveLength(0);
+    // In the open with a clear view of the wall: the marks show, dry by now, with no wet stage.
+    Object.assign(me, { x: 20.5, y: 4.5 });
+    const seen = stampsOver(h, 0.3).filter((s) => s.face);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const s of seen) {
+      expect(s.face!.dry).toBeFalsy();
+      expect(s.color).toEqual(DRIED);
+    }
   });
 
   test("footsteps print on sand and puff dust when running; walking leaves prints only", () => {
