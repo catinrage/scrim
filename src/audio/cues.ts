@@ -239,13 +239,14 @@ const HANDLERS: Handlers = {
   },
   hit(e, w, out) {
     const weapon = BLOWS.has(e.source) ? (e.source as WeaponId) : null;
+    // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too).
+    const delay = flight(w, e.attackerId, e.source, e.x, e.y);
     if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
-      const delay = flight(w, e.attackerId, e.source, e.x, e.y);
       out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay }));
     }
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
-      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage }));
+      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage, delay }));
     }
     if (e.targetKind === "soldier" && e.targetId === w.localId && e.damage > 0) {
       out.push(cue("hurt", e.x, e.y, { positional: false, local: true, amount: e.damage }));
@@ -254,7 +255,9 @@ const HANDLERS: Handlers = {
   death(e, w, out) {
     const surface = w.floorSurface(e.x, e.y);
     const name = e.victimKind === "dummy" ? "dummyFall" : "death";
-    out.push(cue(name, e.x, e.y, { surface, delay: FALL_TIME, local: e.victimId === w.localId && e.victimKind === "soldier" }));
+    // The body starts to fall when the killing tracer arrives (client/tracer.ts), then lands.
+    const delay = FALL_TIME + flight(w, e.killerId, e.source, e.x, e.y);
+    out.push(cue(name, e.x, e.y, { surface, delay, local: e.victimId === w.localId && e.victimKind === "soldier" }));
   },
   dummyReset(e, w, out) {
     const p = w.dummyAt(e.dummyId);

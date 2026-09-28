@@ -41,6 +41,8 @@ describe("UI event memory", () => {
   test("shooting an enemy raises hit markers, damage numbers merged per target, and a kill in the feed", () => {
     const { sim, ui, me, foe } = setup();
     fire(sim, me, 0, 64);
+    // The hits show once their tracers have arrived (4 m at 80 m/s: long since, a second on).
+    ui.update(0);
     expect(sim.soldier(foe)!.alive).toBe(false);
     expect(ui.counts.hits).toBeGreaterThanOrEqual(3);
     expect(ui.takeMarker()).toBe(2);
@@ -58,8 +60,37 @@ describe("UI event memory", () => {
     const ear: Ear = { localId: me.id, soundPings: true, seen: true, x: me.x, y: me.y };
     const ui = new UiEvents(sim, listener(ear));
     fire(sim, me.id, 0, 200);
+    ui.update(0);
     expect(ui.feed.some((e) => e.victim === "Dummy 1" && e.victimTeam === -1)).toBe(true);
     expect(ui.nameOf(sim.state.dummies[1]!.id)).toBe("Dummy 2");
+  });
+
+  test("the hit marker, the damage number and the kill-feed row wait for the tracer (the counters do not)", () => {
+    // Regression: they showed on the sim's instant hit, a tracer's flight before the round got there.
+    const sim = rangeSim({ rules: { botsAi: false, infiniteAmmo: true } });
+    const me = addAt(sim, 5.5, 4.5, { name: "Player" });
+    const foe = addAt(sim, 29.5, 4.5, { team: 1, name: "Viper", isBot: true });
+    arm(me, "longshot");
+    foe.hp = 20;
+    const ear: Ear = { localId: me.id, soundPings: true, seen: true, x: me.x, y: me.y };
+    const ui = new UiEvents(sim, listener(ear));
+    let t = -1;
+    for (let i = 0; i < 64 && foe.alive; i++) {
+      fire(sim, me.id, 0, 1);
+      t = sim.state.time;
+    }
+    expect(foe.alive).toBe(false);
+    expect(ui.counts.hits).toBe(1);
+    expect(ui.counts.kills).toBe(1);
+    // 24 m at 80 m/s: the round lands 0.3 s after the shot.
+    ui.update(0, t + 0.2);
+    expect(ui.takeMarker()).toBe(0);
+    expect(ui.numbers).toHaveLength(0);
+    expect(ui.feed).toHaveLength(0);
+    ui.update(0, t + 0.32);
+    expect(ui.takeMarker()).toBe(2);
+    expect(ui.numbers).toHaveLength(1);
+    expect(ui.feed).toHaveLength(1);
   });
 
   test("hits on others by others raise no marker; the feed ages out and keeps a few rows", () => {

@@ -245,7 +245,9 @@ export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
   fx.count("death");
   const { rng } = fx;
   if (e.victimKind === "dummy") {
-    if (!fx.hidden(null, e.x, e.y)) straw(fx, e.x, e.y, 0.9, e.angle, 22);
+    whenTracerArrives(fx, tracerDelay(fx, e.killerId, e.source, e.x, e.y), () => {
+      if (!fx.hidden(null, e.x, e.y)) straw(fx, e.x, e.y, 0.9, e.angle, 22);
+    });
     return;
   }
   // The body falls along the killing blow: the pool gathers under the chest (hidden where the eye cannot see that floor).

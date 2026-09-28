@@ -3,7 +3,8 @@
  * gets there. The sim's bullet is instant; the effects delay the sparks,
  * blood and holes by the tracer's flight (client/tracer.ts) and the audio
  * delays the impact and body-hit sounds by the same flight from the shooter's
- * last muzzle. The hit marker (the shooter's own feedback) never waits.
+ * last muzzle. What the hit means waits too: the target's flinch and fall (the
+ * rig), the hit marker and its tick, the damage number and the kill-feed row.
  */
 import { describe, expect, test } from "bun:test";
 import { cuesFor, type Cue, type CueWorld } from "../src/audio/cues";
@@ -76,10 +77,18 @@ describe("impact sounds wait for the tracer", () => {
     expect(whine!.delay).toBeCloseTo(0.51, 6);
   });
 
-  test("the body hit waits too; the shooter's hit marker does not", () => {
+  test("the body hit waits too, and so does the shooter's hit marker (it shows when the round lands)", () => {
     const out = cues(hit(24.5), world({ x: 0.5, y: 0 }));
     expect(out.find((c) => c.name === "bodyHit")!.delay).toBeCloseTo(0.3, 6);
-    expect(out.find((c) => c.name === "hitMarker")!.delay).toBe(0);
+    expect(out.find((c) => c.name === "hitMarker")!.delay).toBeCloseTo(0.3, 6);
+  });
+
+  test("the fallen body's thud waits for the killing tracer, then the fall", () => {
+    const death: SimEvent = { type: "death", victimId: BOT, victimKind: "soldier", killerId: ME, source: "longshot", x: 24.5, y: 0, angle: 0, headshot: false };
+    const quick = cues({ ...death, source: "knife" }, world({ x: 0.5, y: 0 }))[0]!;
+    const far = cues(death, world({ x: 0.5, y: 0 }))[0]!;
+    expect(far.name).toBe("death");
+    expect(far.delay - quick.delay).toBeCloseTo(0.3, 6);
   });
 
   test("a knife strikes at once, and an unknown muzzle plays at the event", () => {
