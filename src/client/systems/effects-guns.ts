@@ -13,6 +13,7 @@ import { AIM_HEIGHT, type WeaponId } from "../../sim/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
 import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
+import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_HALO_DAY, TRACER_LOOK, scale, type GunLook } from "./effects-palette";
 
@@ -86,7 +87,9 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   // The flash light: by day the sun drowns most of it, at night it lights the room.
   const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
   const lightReach = look.reach * (1 + NIGHT_REACH * fx.dark);
-  fx.lights.add({ x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z, color: scale(FLASH_LIGHT, power), radius: lightReach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
+  const at = { x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z };
+  keepLightOut(ctx.sim.map, s.x, s.y, at);
+  fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
   // A wisp of smoke drifting off the muzzle.
   const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
