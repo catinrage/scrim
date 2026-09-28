@@ -135,4 +135,36 @@ describe("adaptive resolution (client/perf.ts)", () => {
     const up = simulate(120, fill(0.004), { adapt, target });
     expect(up.target.renderScale).toBe(1);
   });
+
+  test("a lower ceiling set while a drop is being judged holds (a futile drop is undone only up to it)", () => {
+    // Regression: CPU-bound frames (a drop never pays). The scale drops 1 → 0.9, the player picks Low (0.7)
+    // before the drop is judged, and the undo used to restore 1.0 above the ceiling, for good.
+    const target = { renderScale: 1 };
+    const again = new AdaptiveResolution(target);
+    const cpu = () => 0.03;
+    // Run to the moment of the first drop and set the ceiling right after it.
+    let t = 0;
+    while (target.renderScale === 1 && t < 30) {
+      again.update(0.03);
+      t += 0.03;
+    }
+    expect(target.renderScale).toBeCloseTo(0.9, 6);
+    again.maxScale = 0.7;
+    expect(target.renderScale).toBe(0.7);
+    const after = simulate(400, cpu, { adapt: again, target });
+    expect(after.target.renderScale).toBeLessThanOrEqual(0.7);
+    expect(Math.max(0.7, ...after.scales)).toBeLessThanOrEqual(0.7);
+    const fast = simulate(120, fill(0.004), { adapt: again, target });
+    expect(fast.target.renderScale).toBe(0.7);
+  });
+
+  test("a ceiling between the dropped and the old scale caps the undo of a futile drop", () => {
+    const target = { renderScale: 1 };
+    const adapt = new AdaptiveResolution(target);
+    while (target.renderScale === 1) adapt.update(0.03);
+    expect(target.renderScale).toBeCloseTo(0.9, 6);
+    adapt.maxScale = 0.95;
+    const after = simulate(400, () => 0.03, { adapt, target });
+    expect(Math.max(target.renderScale, ...after.scales)).toBeLessThanOrEqual(0.95);
+  });
 });

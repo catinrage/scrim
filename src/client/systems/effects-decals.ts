@@ -25,13 +25,10 @@ export const PRINT_FADE = 14;
 export const REFADE_EVERY = 0.5;
 
 interface Print {
-  x: number;
-  y: number;
-  rot: number;
   strength: number;
-  color: RGB;
-  seed: number;
   born: number;
+  /** Its stamp, made once and re-sent (its alpha updated) at every rebuild. */
+  stamp: DecalStamp;
 }
 
 /** A footprint's strength (0..1 of its own) at `age` seconds. */
@@ -77,7 +74,8 @@ export class DecalQueue {
 
   /** A footprint (toe along `rot`), `strength` 0..1 by surface. */
   addPrint(x: number, y: number, rot: number, strength: number, color: RGB, seed: number): void {
-    const p: Print = { x, y, rot, strength, color, seed, born: this.time };
+    const stamp: DecalStamp = { x, y, z: 0, radius: 0.17, rot, kind: DECAL_KIND.Footprint, color, alpha: strength, seed };
+    const p: Print = { strength, born: this.time, stamp };
     this.prints.push(p);
     this.newPrints.push(p);
     if (this.prints.length > MAX_PRINTS) {
@@ -112,9 +110,10 @@ export class DecalQueue {
 
   /** Hand the new stamps to this frame (DrawLists.decals), each exactly once. */
   flush(out: DecalStamp[]): void {
-    // Prints are in birth order: the oldest is the first to fade.
+    // Prints are in birth order: the oldest is the first to fade. A print dropped or run out
+    // waits for the next rebuild too (at most REFADE_EVERY): each one is a full-map copy.
     const fading = this.prints.length > 0 && this.time - this.prints[0]!.born > PRINT_HOLD;
-    const refade = this.dirty || (fading && this.time >= this.refadeAt);
+    const refade = (this.dirty || fading) && this.time >= this.refadeAt;
     const room = MAX_STAMPS - (refade ? this.prints.length + 1 : this.newPrints.length);
     const n = Math.min(this.pending.length, Math.max(0, room));
     for (let i = 0; i < n; i++) out.push(this.pending[i]!);
@@ -146,7 +145,9 @@ export class DecalQueue {
     return { pending: this.pending.length, prints: this.prints.length, hidden: this.hidden.length, sent: this.sent, dropped: this.dropped };
   }
 
+  /** The print's own stamp at its current strength (the renderer packs it this frame). */
   private printStamp(p: Print): DecalStamp {
-    return { x: p.x, y: p.y, z: 0, radius: 0.17, rot: p.rot, kind: DECAL_KIND.Footprint, color: p.color, alpha: p.strength * printFade(this.time - p.born), seed: p.seed };
+    p.stamp.alpha = p.strength * printFade(this.time - p.born);
+    return p.stamp;
   }
 }

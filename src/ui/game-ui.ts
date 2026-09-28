@@ -22,7 +22,7 @@ import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels } from "./format";
+import { heldWhileDown, hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels, type HudModel } from "./format";
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -54,6 +54,8 @@ export class GameUi {
   private played = 0;
   /** The view's CSS height at the last draw (the crosshair's spread is sized against it). */
   private viewH = 720;
+  /** The HUD model of the last frame the player was alive (the arms block fades out on it while down). */
+  private lastAlive: HudModel | null = null;
   private readonly store = browserStore();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
@@ -168,7 +170,9 @@ export class GameUi {
     this.viewH = h;
     const proj = this.projector(ctx, w, h);
     if (me) {
-      const model = hudModel(me, ctx.sim.rules);
+      const live = hudModel(me, ctx.sim.rules);
+      if (live.alive) this.lastAlive = live;
+      const model = heldWhileDown(live, this.lastAlive);
       this.hud.render(model, {
         hint: me.alive ? this.pickupHint(ctx, me) : "",
         respawn: me.alive ? null : respawnModel(me, ctx.sim.rules),

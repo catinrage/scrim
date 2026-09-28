@@ -3,7 +3,9 @@
  * frames between ticks are drawn smoothly (alpha from FixedStep).
  * Captures positions (and angles) by entity id — soldiers, grenades, drops.
  */
+import type { Emitter } from "../core/events";
 import { angleDiff, lerp } from "../core/math";
+import type { SimEventMap } from "../sim/events";
 import type { SimState } from "../sim/state";
 
 export interface Pose {
@@ -42,6 +44,21 @@ export class Interpolator {
   /** Forget history (teleports, map loads): the next frame draws the current state as is. */
   reset(): void {
     this.prev.clear();
+  }
+
+  /** Forget one entity's history: its next frame draws it where it is. */
+  forget(id: number): void {
+    this.prev.delete(id);
+  }
+
+  /**
+   * Forget a soldier whenever the sim moves it by fiat: a respawn is a jump
+   * across the map, not a glide from the corpse (the body, the fog eye and the
+   * name tag would sit midway for a frame). Returns the unsubscribe.
+   */
+  follow(events: Emitter<SimEventMap>): () => void {
+    const offs = [events.on("spawn", (e) => this.forget(e.soldierId)), events.on("leave", (e) => this.forget(e.soldierId))];
+    return () => offs.forEach((off) => off());
   }
 
   /** Blend an entity's previous pose toward its current one. */
