@@ -3,8 +3,9 @@
  * "Smoke"):
  *  - HE: a white-hot core and licks of flame, lit smoke rising, a shockwave
  *    ring warping the screen, a ground dust ring racing out, debris that
- *    bounces, embers, a scorch mark, a big shadowed light, heat haze, and a
- *    heavy shake for the local player;
+ *    bounces, embers, a scorch mark, a big shadowed light, heat haze, a few
+ *    burning bits that land round it and burn a while (each a small shadowed
+ *    light), and a heavy shake for the local player;
  *  - flashbang: a white light and a pop of sparks and smoke; the whiteout is
  *    effects-post's (it follows the sim's blindness), this freezes the
  *    afterimage;
@@ -40,6 +41,8 @@ const DRIFT = { x: 0.24, y: 0.1 } as const;
 /** The blast's flash light (HDR, × falloff) and the fire's lingering glow. */
 const HE_LIGHT = [5.5, 1.9, 0.45] as const;
 const FIRE_GLOW = [2.4, 0.75, 0.16] as const;
+/** Burning debris (PLAN §3 lights): how many bits, how far they land (m), how long they burn (s), their light. */
+const BURNING = { count: 3, reach: [1.4, 3.6], life: [2.6, 4.2], light: [1.5, 0.58, 0.15], radius: 3.2 } as const;
 const FLASH_LIGHT = [34, 34, 38] as const;
 
 /** One puff of a cloud this frame: offset from the centre (m), height, size, opacity, shade. */
@@ -111,6 +114,7 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fireball(fx, e.x, e.y, z);
   blastSmoke(fx, e.x, e.y, z);
   groundRing(fx, e.x, e.y, z);
+  burningDebris(fx, e.x, e.y, z);
   // Debris: stones and clods thrown high, bouncing off walls; embers raining.
   const surf = map.floorSurface(Math.floor(e.x), Math.floor(e.y));
   const debris = fx.budget(ctx.lit, HE.debris, TIER.Vital);
@@ -159,6 +163,39 @@ function fireball(fx: FxEnv, x: number, y: number, z: number): void {
 }
 
 /** Smoke boiling up out of the fire as it dies: lit by it at first (the lingering glow), then by the sun. */
+/**
+ * A few burning bits land round the blast (short of any wall) a moment after
+ * it and burn a while: a small cooling flame, a shadowed light and sparks
+ * rising off it.
+ */
+function burningDebris(fx: FxEnv, x: number, y: number, z: number): void {
+  const { ctx, rng } = fx;
+  const map = ctx.sim.map;
+  for (let i = 0; i < BURNING.count; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    let d = rng.range(BURNING.reach[0], BURNING.reach[1]);
+    for (let s = 0.25; s <= d; s += 0.25) {
+      if (map.isSolid(Math.floor(x + Math.cos(a) * s), Math.floor(y + Math.sin(a) * s))) {
+        d = s - 0.35;
+        break;
+      }
+    }
+    if (d < 0.6) continue;
+    const bx = x + Math.cos(a) * d;
+    const by = y + Math.sin(a) * d;
+    const life = rng.range(BURNING.life[0], BURNING.life[1]);
+    fx.after(0.3 + d * 0.08, () => {
+      const gz = Math.max(map.groundAt(bx, by), z - 0.5);
+      fx.lights.add({ x: bx, y: by, z: gz + 0.3, color: BURNING.light, radius: BURNING.radius, shadows: true, priority: PRIORITY.explosion - 2, life, hold: 0.45 });
+      ctx.lit.spawn({ x: bx, y: by, z: gz + 0.06, life, size: rng.range(0.1, 0.15), color: [1.5, 0.45, 0.1], kind: LIT_KIND.Fire, fadeIn: 0.05, fadeOut: life * 0.5 });
+      const sparks = fx.budget(ctx.glow, 5, TIER.Cosmetic);
+      for (let k = 0; k < sparks; k++) {
+        ctx.glow.spawn({ x: bx, y: by, z: gz + 0.1, vx: rng.range(-0.3, 0.3), vy: rng.range(-0.3, 0.3), vz: rng.range(0.6, 1.6), life: rng.range(0.6, life * 0.6), size: 0.018, color: [3.2, 1.2, 0.3], kind: GLOW_KIND.Spark, stretch: 0.02, drag: 1.2 });
+      }
+    });
+  }
+}
+
 function blastSmoke(fx: FxEnv, x: number, y: number, z: number): void {
   const { ctx, rng } = fx;
   const n = fx.budget(ctx.lit, HE.smoke, TIER.Vital);
