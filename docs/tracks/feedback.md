@@ -1,7 +1,9 @@
-# Feedback round — the sim side (lead, part 1 of 3)
+# Feedback round (lead)
 
-The user played main and asked for five changes. This part does the sim side of all five, test-first, plus the plan
-and architecture updates; the client side (effects, soldier, render/world, ui) builds on the APIs below.
+The user played main and asked for five changes. Part 1 did the sim side of all five, test-first, plus the plan and
+architecture updates (sections 1–5 below); part 2 the client side — what the player sees (effects, soldier,
+render/world, ui) on the sim's APIs; the user tested both on main: "works great". Part 3 is polish (the arc's
+shadows, a grenade aimed at the floor under the cursor) and a live check of all five together.
 
 1. "Bots can see me when I can't" → **fair bot vision**.
 2. "Explosions should have effect on weapons on the ground or bodies" → **blasts shove loose things**.
@@ -99,6 +101,84 @@ a side-on or distant flash did nothing — and a blinded bot just lost its targe
   away, stagger — scaled by it); `s.bot.mode === "blind"` is the panic; `blind` events carry the amount and where the
   flash was. The local player's whiteout and afterimage are unchanged (they read the same fields).
 
+## The client side (part 2)
+
+**Carving, seen** (`client/sight-carve.ts`, `render/glsl/smoke-carve.ts`, `systems/effects-carve.ts`). The frame
+carries up to `MAX_CARVES` (32) holes (`uCarve`, `uCarveA`, `uCarveB` appended to the frame block; the least filled
+in are kept, `limitCarves`). The GPU eye row walks each cloud's disc less its holes by the sim's rule (`carvedReach`
+= `smokeSeeReach`); `sight-carve.ts` is its CPU reference, tested equal to the sim on 4000 random rays, so the fog of
+war, `Visibility.canSee` and the bots agree on what a tunnel shows. A cloud's puffs are the lit kind `CarvedSmoke`:
+the particle shader cuts them where the holes are (a ragged rim swirling shut as it refills), `carveAside` shoulders
+them out of the holes, a bullet's tunnel throws wisps off its walls and a blast's hole a ring of smoke. The radar and
+the debug views use the same discs (`smokeDisc`). The smoke track later reworked the cloud's look and the tunnel's
+roots (`docs/tracks/smoke.md`) on these hooks.
+
+**Pushes** (`client/rig/corpse-push.ts`, `systems/effects-push.ts`). On `explode` the soldier system shoves every
+fallen body by `blastPush` × `PUSH.corpse`: it slides, lifts a little, spins and rocks, bounces and settles, stopped by
+solid tiles and props; the blood pool stays where it bled; kept corpses keep their motion. `Particles.push` shoves the
+lit particles round a blast (brass, magazines, chips, debris, dust and smoke; never bullet holes or tracers). The sim
+moves the weapons and grenades on the floor.
+
+**Flashed** (`client/rig/blind.ts`, `systems/effects-flashed.ts`). Scaled by the rig's eased `flashBlind` (up in a
+flinch, down with the whiteout), the off-hand forearm goes over the eyes, the head turns away from the flash, the
+upper body leans back and sways, the gun sags; both arms are solved again (legs untouched: the sim walks a panicking
+bot backwards). The soldier system feeds it the flash's direction from `blind` events. A flashed soldier other than
+the player gets a white glint at its eyes and a white star on its name tag (`ui/floaters.ts`, `ui/css/marks.css`).
+
+## Polish and the live check (part 3)
+
+**The arc's shadows** (`systems/effects-arc-shadow.ts`, `effects-grenades.ts drawArc`). Each dot of the held
+grenade's arc casts a soft footprint (the grenade entity's shadow mode) where the sun puts it: `sunShadowAt` walks the
+tile height field toward the sun (a solid or a roof in the way: no shadow) and away from it down the ray, onto the
+floor or a solid's top; none on a wall's face, under a roof, or with the sun below `MIN_SUN` (sin 0.2). Darkness ×
+the dot's alpha × (1 − darkness of the hour): none at night (the moon casts none worth seeing). Softer and fainter with
+height, a little long along the sun. A shadow falling more than `ARC_SHADOW.reach` (1.5 m) from its dot fades out over
+`reachFade` (1.5 m): at golden hour (sun 22° up, 2.5 m of floor per metre of height) a high arc's shadows would land
+metres away as a stray dotted line, so only the low end of the throw keeps them, meeting the arc where it lands; at
+noon (72°) every dot's shadow runs close under it — the gap between dot and shadow reads the height, over a low wall's
+top too. Checked on the GPU (`fb-arc`, golden hour, noon and night): a height cue, not clutter; about 20 extra entity
+draws while a grenade is held.
+
+**Aimed at the floor** (`client/aim.ts`, `client/game.ts updateAim`, `ui/game-ui.ts`). Found while building the live check
+(and visible in the first `fb-arc` stills: the crosshair ~17 px beyond the ring's centre): the throw landed short of
+the crosshair. The cursor aims at chest height (`AIM_HEIGHT`, so shots land where the crosshair is
+drawn), and the perspective camera puts the floor point under a chest-height point about 6 % of its distance from the
+view's centre closer to it (half a metre near the screen's edge; the HE ring's radius is 0.45 m). With a grenade in hand
+the cursor now aims at the floor under it (`cursorAimHeight(slot)`: 0 for the grenade slot); the stick's crosshair is
+drawn at the same height. `frame.aim` is that point, so the arc, the ring and the throw all end on the crosshair.
+Tested with the real camera settling on the cursor (`feedback-throw-aim`: within 2 px at 1280 × 720, anywhere on
+screen; at chest height it was 10+ px short at the edge). Scenario throws with `__echo.setAim` are unchanged (the aim
+point is the target).
+
+**Scenarios** (`tools/scenarios/feedback.ts`, `feedback-live.ts`; all run clean on the GPU):
+
+| Scenario | Shows and checks |
+| --- | --- |
+| `fb-carve` | A tunnel down a bullet's line, a burst, refilling, closed; Viper shows down the tunnel; the GPU eye row vs the sim's line of sight: 0 of ~5200 points differ at every step |
+| `fb-he-smoke` | An HE in a cloud blows a 4.5 m hole (the fog opens: 0 of 5336 differ), refilling over 3 s, closed |
+| `fb-push` | Viper's body shoved 0.9 m and his carbine 1.3 m; the brass flies; the blood pool stays |
+| `fb-throw` | HE at 4, 9 and 15 m: 0.00, 0.02 and 0.25 m from the aim point (the 15 m one still rolling when its fuse ran out), each where the arc said; one banked off a wall ends as drawn |
+| `fb-flash` | A facing bot: blind 1.0, backs off 4 m, searching by 3.3 s, fighting by 4.8 s; a side-on one: 0.25, keeps fighting; the player (back turned): 0.08 |
+| `fb-vision` | The bot 11 m off (on the player's screen) fires 6 times in 1.4 s; the one 21 m off never |
+| `fb-arc` | The arc's shadows at golden hour, noon and night: near, far, over a low wall, pin out and in |
+| `fb-live` | All five together in the live loop (below) |
+
+**The live check**: `SHOT_LIVE=1 SHOT_QUERY="ai=1&bots=3v3" bun tools/shot.ts fb-live <outDir>` — real mouse and keys,
+three bot teammates against three enemies, AI on, the player in god mode, about 100 s. Enemies are staged (teleported,
+held as puppets until the moment) only where a check needs one in place. Measured:
+
+- Fair vision: of 24 enemy shots at the player, none came from off the screen the player has looking its way; 4 came
+  from off the screen as it was — three with the player looking 125–155° away (the camera leaned away), one while the
+  camera was still swinging round (29°). Symmetric by design: a bot sees what a player standing there would.
+- Throws: every HE, flash and smoke thrown with the mouse on open sand (9 and 15 m, the flash, the push, the smoke and
+  the HE into it) ended 0.00 m from the floor point under the cursor, the drawn ring 0 px from the crosshair.
+- A flash 4 m in front of an enemy facing the player: blind 0.99, mode `"blind"` at once (the star on its tag, the
+  forearm up), out of its panic (searching) within 6 s; the player, looking away, 0.09.
+- An enemy shot dead, an HE at its feet: the body shoved 1.49 m and its gun 2.67 m (3 `push` events).
+- A smoke thrown 9 m off hides the enemy behind it; a short burst carves tunnels (4 carve events), the enemy shows down them
+  (`canSeeSoldier`), the GPU eye row agrees with the sim (0 of 5189 points differ); an HE into the cloud blows a hole
+  (0 of 5281 differ).
+
 ## Contract changes (all appends)
 
 - `state.ts`: `SimRules.botViewHalfWidth`, `botViewHalfHeight`; `BotMode` `"blind"`; `BotBrain.flashX`, `flashY`,
@@ -109,6 +189,9 @@ a side-on or distant flash did nothing — and a blinded bot just lost its targe
   re-exports `throwLaunch`, `fuseTicks` and adds `throwArc`; `throwGrenade(ctx, s)` lost its `lob` argument.
 - `los.ts`: `smokeClear` honours carves; new `denseLength`, `smokeSeeReach`. `bot-senses.ts`: `inBotView(..., scale)`,
   `SENSES.blindLimit` = `BLIND.limit`; `investigate` leaves a blinded bot's mode alone.
+- Client (parts 2–3): the frame block's `uCarve`, `uCarveA`, `uCarveB` (`MAX_CARVES` 32); lit kind `CarvedSmoke`
+  (12); `Particles.push`; `FrameInfo.aim` is on the floor while the local player holds a grenade (`client/aim.ts`);
+  `drawArc(fx, frame, out)` takes the draw lists (for the shadows' entities).
 
 ### Files of other tracks edited (surgically)
 
@@ -121,6 +204,12 @@ a side-on or distant flash did nothing — and a blinded bot just lost its targe
 - Tests of other tracks whose smoke literals needed `carves: []`: `smoke`, `world-sight`, `integration-dust-yard`,
   `effects-budget`, `frame-builder`, `effects-events`; `integration-controls` (alt does nothing with a grenade),
   `integration-dust-yard` (random throws are real aimed throws).
+- Part 2: `client/frame-builder.ts`, `particles.ts`, `sight.ts`, `visibility.ts`, `systems/effects.ts`,
+  `effects-blasts.ts`, `soldiers.ts`, `rig/rig.ts`; `render/frame.ts`, `frame-uniforms.ts`, `occlusion-layout.ts`,
+  `glsl/occlusion.ts`, `glsl/particles.ts`; `ui/game-ui.ts`, `radar.ts`, `floaters.ts`, `css/marks.css`;
+  `tests/frame-builder.test.ts`.
+- Part 3: `client/game.ts` (`updateAim`), `client/system.ts` (the `FrameInfo.aim` doc), `ui/game-ui.ts` (the stick's
+  crosshair height), `systems/effects-grenades.ts`, `effects.ts`.
 
 ## Tests
 
@@ -131,19 +220,31 @@ a side-on or distant flash did nothing — and a blinded bot just lost its targe
 | `sim-smoke-carve` | A tunnel down the bullet's line (clear along it, blocked across and beside it), ends on the rim, `smokeCarve`; refills and is pruned; misses and unborn clouds; damage ignores smoke; a bot sees down the tunnel and loses it; HE disc clears then refills; out of reach; bounded (the most filled gives way; a blast outlives bullets); hashed and deterministic; density / openness queries; `denseLength` and `smokeSeeReach` agree with `smokeClear` (4000 segments) |
 | `sim-blast-push` | Direction, falloff, lift, reach; walls and crates block; on top of it; weapons shoved, spun, `push`, settled; wall and rack; never through a wall (40); no knockback on soldiers; grenades shoved, bounce, rest again; an HE blown by another goes off where it was blown; never through a wall (60); determinism |
 | `sim-grenade-throw` | The launch (pitch, height, peak under 2.2 m); speed monotonic in distance, ≤ max, every kind reaches 16 m; a running thrower still hits the aim point; every kind within 0.5 m of the cursor, 2–16 m, any direction, on sand and on mixed floors; a near throw rests at the cursor; clamped at 16 m; banks off a wall; one pin, one throw, `lob` false; Alt does nothing; `throwArc` is the throw tick for tick, ending where it goes off |
+| `feedback-sight` | The eye row's smoke cut (CPU reference) equals `smokeSeeReach` on 4000 rays; down a fresh tunnel, beside it, refilling, filled; the CPU row vs `lineOfSight` round an eye in carved smoke; the frame carries the holes (`smokeDisc`, packing, `MAX_CARVES`, the shaders declare and walk them) |
+| `feedback-effects` | Puffs shouldered out of a tunnel and a blast's hole; wisps and a ring thrown out; the cloud drawn as carved smoke; `Particles.push`; brass skitters, bullet holes and brass behind a wall stay; a flashed enemy's glint |
+| `feedback-soldier` | A body shoved: slides, lifts, spins, rocks, settles; walls stop it; the pose goes with it; the soldier system shoves the fallen, not the living; the flashed pose (forearm, head away from the flash, scaled by blindness) |
+| `feedback-arc-shadow` | `sunShadowAt`: on the floor, straight under at noon, on a low wall's top, beyond it, none on a wall's face, where a solid keeps the sun off, under a roof, with a low sun, on the ground; the arc's shadows close under it at noon (fainter with the pin in), only near the landing at golden hour, none at night |
+| `feedback-throw-aim` | A grenade aims at the floor, a gun at chest height; thrown with the mouse it lands within 2 px of the cursor anywhere on screen; at chest height it would land 10+ px short at the edge |
 
 ## Tuning knobs
 
 `SENSES.lookAhead` / `lookAheadMax` (keep equal to the camera's), `SimRules.botViewHalfWidth/Height`; `BLIND` (limit,
 aimError, turnLoss, sprayChance, spray, sprayError, spraySway, stagger, staggerRate, daze, fightMemory); `PUSH` (radius,
 drop, grenade, corpse, particle, lift, spin, tumble); `CARVE` (bullet and blast radius / refill, max, edge); `THROW`
-(pitch, height, maxSpeed, maxRange, solveSteps).
+(pitch, height, maxSpeed, maxRange, solveSteps). Client: `ARC_SHADOW` (radius, spread, dark, fade, reach, reachFade)
+and `MIN_SUN` (effects-arc-shadow.ts); `MAX_CARVES`.
 
 ## Open issues
 
-- The GPU eye row and `client/sight.ts` do not yet honour carves (client part): until they do, the fog of war draws
-  smoke-hidden ground dark while `Visibility.canSee` (the sim's rule) already shows enemies down a tunnel.
 - `SENSES.sightRange` (40 m) is no longer reached (the screen is smaller); kept as a safety cap.
 - A flashed bot's partial blindness uses the whiteout amount directly; bots do not yet "hear" the flash pop to turn
   away before it goes off, nor avoid looking at a grenade in flight (CS players do).
 - Carves are 2D (a blast's disc ignores walls between it and a cloud on the other side of a wall).
+- An enemy can shoot the player from off the screen as it is when the player looks away (the camera leans up to 5 m
+  toward the cursor, so the far side shows less): 4 of 24 shots in the live check. By design (a bot sees what a player
+  standing there would, and a player looking its way sees it), but the first thing to check if the user reports being
+  shot from off screen again.
+- A throw past `THROW.maxRange` (16 m) stops short of the cursor (the ring shows where); near the screen's edge with the
+  camera leaned, the cursor can be 18 m off.
+- The arc's shadows fall on the tile height field only: not on props, bodies or wall faces; at golden hour a high throw
+  shows its shadows only near the landing (by design, above).
