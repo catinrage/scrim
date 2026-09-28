@@ -162,8 +162,11 @@ export class Particles {
   /** Spawn counter: each particle's seed (a golden-ratio sequence, well spread over 0..1). */
   private seq = 0;
   count = 0;
+  /** Most particles alive at once (the graphics quality's budget; the pool's capacity at most). */
+  budget: number;
 
   constructor(readonly capacity = MAX_PARTICLES) {
+    this.budget = capacity;
     this.s = new Float32Array(capacity * FIELDS);
     this.aux = new Float32Array(capacity * 2);
     this.out = new Float32Array((capacity + MAX_FRAME_PARTICLES) * 12);
@@ -177,11 +180,16 @@ export class Particles {
 
   /** Free slots left in the pool. */
   get free(): number {
-    return this.capacity - this.count;
+    return Math.max(0, this.limit - this.count);
+  }
+
+  /** Particles alive at most: the budget, within the capacity. */
+  private get limit(): number {
+    return Math.min(this.capacity, this.budget);
   }
 
   spawn(p: ParticleSpec): void {
-    if (this.count >= this.capacity) return;
+    if (this.count >= this.limit) return;
     const i = this.count++;
     const o = i * FIELDS;
     const s = this.s;
@@ -228,7 +236,7 @@ export class Particles {
    */
   spawnTracer(t: TracerSpec): void {
     const length = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
-    if (this.count >= this.capacity || length <= 1e-3 || t.speed <= 0) return;
+    if (this.count >= this.limit || length <= 1e-3 || t.speed <= 0) return;
     const ux = (t.x1 - t.x0) / length;
     const uy = (t.y1 - t.y0) / length;
     const kind = t.kind ?? GLOW_KIND.Tracer;
