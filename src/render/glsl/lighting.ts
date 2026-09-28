@@ -154,7 +154,7 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     float ndl = dot(n, L);
     if (ndl <= 0.0) continue;
     float u = d / A.w;
-    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * 0.35);
+    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
     vec4 C = uLightC[i];
     if (C.w > -1.0) {
       float c = dot(-L.xy / max(length(L.xy), 1e-4), C.xy);

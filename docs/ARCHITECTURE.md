@@ -265,6 +265,8 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   parameters go to the composite as plain uniforms. Appended in M1: `uWorld` (x: caster count), `uCasterA[16]` (base
   xy, top, body radius), `uCasterB[16]` (kind 0 cylinder / 1 palm, seed, crown radius, sway). Appended in M3:
   `uArcs[MAX_ARCS = 4]` (damage arcs: world angle toward the source, strength). `MAX_SMOKES` rose from 8 to 16 in M6.
+  Appended in the fix round: `uLightD[MAX_LIGHTS]` (x: a light's distance² falloff, `LightView.falloff`, default
+  `LIGHT_FALLOFF` 0.35; a muzzle flash by day uses 0 and reaches further, so its shadows read against the sun).
 - **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
   every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Every row is the one 2.5D line rule
   per angle from an origin at a height: row 0 the eye (`EYE_HEIGHT`; its reach also cut `SMOKE_SEE_INTO` into dense
