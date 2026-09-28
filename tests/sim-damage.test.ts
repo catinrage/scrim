@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { absorbArmour, falloffDamage } from "../src/sim/damage";
 import { PICKUP_RADIUS, RACK_RESPAWN } from "../src/sim/drops";
+import { nextRandom } from "../src/sim/random";
 import { MIN_DEAD_TIME } from "../src/sim/respawn";
 import { Sim } from "../src/sim/sim";
 import { fullItem, type Soldier } from "../src/sim/state";
@@ -131,6 +132,28 @@ describe("death", () => {
     expect(d.fromRack).toBe(false);
     expect([d.z, d.vx, d.vy, d.vz]).toEqual([0, 0, 0, 0]);
     expect(d.x).toBeGreaterThan(fellAt + 0.5);
+  });
+
+  test("the gun comes to rest clear of the fallen body: past its head or off to one side of the blow", () => {
+    // Regression: it flew straight along the blow at 2.2 m/s and settled under the corpse's head (1.8 m).
+    // The body lies along the blow from where it stood to ~1.9 m, about 0.35 m either side (rig/death.ts).
+    const sides = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { sim, killer, victim } = duel(10);
+      for (let i = 0; i < seed; i++) nextRandom(sim.state);
+      arm(victim, "longshot");
+      const at = { x: victim.x, y: victim.y };
+      kill(sim, killer, victim);
+      runTicks(sim, 64 * 3);
+      const d = sim.state.drops.find((x) => !x.fromRack)!;
+      const along = d.x - at.x;
+      const aside = d.y - at.y;
+      expect(Math.abs(aside) > 0.6 || along > 2.3).toBe(true);
+      expect(along).toBeGreaterThan(1);
+      sides.add(Math.sign(aside));
+    }
+    // Either side, by the sim's own dice.
+    expect(sides.size).toBe(2);
   });
 
   test("E picks up a floor weapon, swapping out the one in that slot", () => {

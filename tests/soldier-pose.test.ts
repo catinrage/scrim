@@ -5,7 +5,7 @@ import { BODY, MAG_STATE, type RigPose } from "../src/client/rig/body";
 import { ejectAnchor, magAnchor, muzzleAnchor } from "../src/client/rig/anchors";
 import { WEAPON_GEOMETRY, weaponPoint } from "../src/client/rig/holds";
 import { actionLayer, createActions } from "../src/client/rig/actions";
-import { FALL_TIME } from "../src/client/rig/death";
+import { FALL_TIME, FALLEN } from "../src/client/rig/death";
 import { dist3 } from "../src/client/rig/vec";
 import { toBody, worldPoint } from "../src/client/rig/space";
 import { createSoldier } from "../src/sim/state";
@@ -116,6 +116,11 @@ describe("the soldier rig", () => {
     expect(end.weapon.id).toBeNull();
     // Shot from the front, it lands on its back.
     expect(end.chestForward.z).toBeGreaterThan(0.9);
+    // FALLEN says where it lies (the blood pool gathers by it): pelvis, chest and head along the fall.
+    const start = { x: 5, y: 5 };
+    expect(end.pelvis.x - start.x).toBeCloseTo(FALLEN.pelvis, 1);
+    expect(end.chest.x - start.x).toBeCloseTo(FALLEN.chest, 1);
+    expect(end.head.x - start.x).toBeCloseTo(FALLEN.head, 1);
   });
 });
 
