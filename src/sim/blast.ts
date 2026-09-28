@@ -17,7 +17,10 @@
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
  *   starts (its size and density over time are `smokeExtent()`), then ends.
  *   Bullets and HE blasts carve holes through it for a moment
- *   (sim/smoke-carve.ts).
+ *   (sim/smoke-carve.ts). It drifts slowly downwind (SMOKE_DRIFT, its holes
+ *   with it) from the canister (`originX`, `originY`), never off the ground
+ *   the canister lies on: everything that reads the cloud — sight, the eye's
+ *   row, the veil, the puffs — follows its centre in the state.
  */
 import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
@@ -61,6 +64,11 @@ export const SMOKE_RADIUS = 3.5;
 export const SMOKE_DURATION = 15 + SMOKE_FADE * SMOKE_BLOCKS_SIGHT;
 /** Clouds at once; the oldest ends first. */
 export const MAX_SMOKES = 16;
+/**
+ * The wind a cloud drifts on (m/s): about 1.5 m over its life, the way the
+ * client's wisps and blast smoke drift (effects-blasts.ts DRIFT, faster).
+ */
+export const SMOKE_DRIFT = { x: 0.092, y: 0.038 } as const;
 
 /** HE damage (whole points) at `reach` metres from the body: 95 at the body, 0 from 4.5 m. */
 export function heDamageAt(reach: number): number {
@@ -145,13 +153,13 @@ export function popFlash(ctx: SimContext, g: Grenade): void {
 /** A smoke grenade starts its cloud where it lies. */
 export function popSmoke(ctx: SimContext, g: Grenade): void {
   const st = ctx.state;
-  const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] };
+  const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, originX: g.x, originY: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] };
   st.smokes.push(cloud);
   ctx.emit("smoke", { grenadeId: g.id, smokeId: cloud.id, x: cloud.x, y: cloud.y, radius: cloud.radius, duration: cloud.duration });
   while (st.smokes.length > MAX_SMOKES) ctx.emit("smokeEnd", { smokeId: st.smokes.shift()!.id });
 }
 
-/** Clouds age; spent ones end. */
+/** Clouds age and drift; spent ones end. */
 export function stepSmokes(ctx: SimContext): void {
   const st = ctx.state;
   for (let i = 0; i < st.smokes.length; ) {
@@ -159,10 +167,38 @@ export function stepSmokes(ctx: SimContext): void {
     c.age += TICK_DT;
     if (c.age < c.duration) {
       pruneCarves(c);
+      driftSmoke(ctx, c);
       i++;
       continue;
     }
     st.smokes.splice(i, 1);
     ctx.emit("smokeEnd", { smokeId: c.id });
+  }
+}
+
+/**
+ * One tick of wind: the centre moves SMOKE_DRIFT × TICK_DT, its holes with
+ * it, as long as it stays over ground as high as the canister's (not into a
+ * wall, not off a crate top); blocked on one axis, it slides along the other.
+ */
+function driftSmoke(ctx: SimContext, c: SmokeCloud): void {
+  c.originX ??= c.x;
+  c.originY ??= c.y;
+  const ground = ctx.map.groundAt(c.originX, c.originY);
+  const over = (x: number, y: number) => ctx.map.inBounds(Math.floor(x), Math.floor(y)) && ctx.map.groundAt(x, y) === ground;
+  let dx = SMOKE_DRIFT.x * TICK_DT;
+  let dy = SMOKE_DRIFT.y * TICK_DT;
+  if (!over(c.x + dx, c.y + dy)) {
+    if (over(c.x + dx, c.y)) dy = 0;
+    else if (over(c.x, c.y + dy)) dx = 0;
+    else return;
+  }
+  c.x += dx;
+  c.y += dy;
+  for (const k of c.carves) {
+    k.ax += dx;
+    k.ay += dy;
+    k.bx += dx;
+    k.by += dy;
   }
 }

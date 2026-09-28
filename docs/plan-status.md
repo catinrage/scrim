@@ -83,7 +83,7 @@ end.
 | Reload: the magazine drops and stays, hands, bolt | done | `effects-guns.ts` (`magAnchor`), `rig/reloads.ts`; `soldier-reload`, `fx-impacts` "mag-dropped" |
 | HE: fireball, shockwave warping the screen, dust ring, debris, scorch, big shadowed light, heavy shake | done | `effects-blasts.ts`; `sig-bank` |
 | Flashbang: white light, whiteout for players facing it, afterimage | done | `effects-blasts.ts`, `effects-post.ts`; `fx-flash` |
-| Smoke: a lit cloud that swells for 2 s, drifts and blocks sight ~15 s | done | `effects-blasts.ts` (`smokeExtent`), `sim/los.ts`; `fx-smoke`, `fight` |
+| Smoke: a lit cloud that swells for 2 s, drifts and blocks sight ~15 s | done | `effects-blasts.ts` (`smokeExtent`), `sim/los.ts`, the drift in the sim state (`SMOKE_DRIFT`, `sim/blast.ts`; `tests/smoke-drift.test.ts`); `fx-smoke`, `fight` |
 | Death: falls along the killing shot, the weapon flies loose, a blood pool spreads | done | `rig/death.ts`, `sim/drops.ts`, `effects-impacts.ts`; `fx-death`, `soldier-hit` |
 | Footstep: dust on sand, prints that fade; walking silent | done | `effects-impacts.ts`, `effects-decals.ts`; `fx-steps` |
 | Idle world: motes in sunbeams, heat shimmer at noon, fronds swaying, lamps flickering, moths at night (wind, birds, crickets) | done | `systems/ambience.ts`, `systems/sky.ts` (haze), `world-props.ts` (sway, flicker), `audio/ambience.ts` |

@@ -134,7 +134,10 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `reset()` reproduces a fresh sim exactly), and `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
   and `Math.random` out of `src/sim/`.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
-  the smoke particles must all use it.
+  the smoke particles must all use it. A cloud drifts downwind in the state (fix round: `SMOKE_DRIFT` in
+  `sim/blast.ts`, ≈ 0.1 m/s, its carves with it, never off the ground its canister lies on); `SmokeCloud.x, y` is its
+  centre now, `originX, originY` where the canister lies (the effects draw it there). Everything reads the centre
+  from the state each frame, so sight, the eye row, the veil and the puffs move together (`tests/smoke-drift.test.ts`).
 - **Tick order** (`Sim.step`): bots without a command think → for each soldier in roster order: movement,
   flashlight, `stepWeapons` (grenades in hand included), or `stepDead` → `stepDrops` → `stepDummies` →
   `stepGrenades` (blindness fades, grenades fly and go off, clouds age). `Sim.emit` also feeds every event to bot
