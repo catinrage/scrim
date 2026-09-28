@@ -33,6 +33,12 @@ void main() {
   vec2 base = uP[0].xy;
   int count = int(uP[1].x + 0.5);
   vec3 L = uSunDir.xyz;
+  vec3 fp = vec3(P, 0.0);
+  vec3 up = vec3(0.0, 0.0, 1.0);
+  // The floor's sun and sky here, computed once and only where a shadow or the ring needs them
+  // (the quad is long at golden hour: a sun march on every pixel of it was most of its cost).
+  float sunVis = -1.0;
+  vec3 amb = vec3(0.0);
   float sunA = 0.0;
   if (L.z > 0.03 && length(L.xy) > 1e-3) {
     vec2 d = normalize(L.xy);
@@ -52,10 +58,10 @@ void main() {
       sunA = max(sunA, 1.0 - smoothstep(-blur, blur, st.x - A.w));
     }
     if (sunA > 0.002) {
-      vec3 fp = vec3(P, 0.0);
-      vec3 up = vec3(0.0, 0.0, 1.0);
-      float ls = luma(uSunCol.rgb) * L.z * sunShadow(fp, up);
-      float la = luma(ambientLight(fp, up) * wallAO(fp));
+      sunVis = sunShadow(fp, up);
+      amb = ambientLight(fp, up);
+      float ls = luma(uSunCol.rgb) * L.z * sunVis;
+      float la = luma(amb * wallAO(fp));
       sunA *= ls / max(ls + la, 1e-4);
     }
   }
@@ -70,14 +76,19 @@ void main() {
   float line = exp(-pow((dc - RING_RADIUS) / w, 2.0));
   float night = darkness();
   bool local = kind > 1.5;
-  // Painted on the floor and lit like it (so it holds its hue in any light), plus a little glow in the dark.
-  vec3 fp = vec3(P, 0.0);
-  vec3 up = vec3(0.0, 0.0, 1.0);
-  vec3 irr = uSunCol.rgb * max(L.z, 0.0) * sunShadow(fp, up) + ambientLight(fp, up);
-  vec3 paint = uP[1].z < 0.5 ? vec3(0.8, 0.03, 0.07) : vec3(0.04, 0.2, 0.95);
-  vec3 ringCol = paint * irr + paint * 0.06 * night;
   float zoom = local ? 1.0 : smoothstep(0.007, 0.018, px);
   float o = line * zoom * step(0.5, kind) * uP[1].y * (local ? RING_ALPHA_LOCAL : RING_ALPHA);
+  // Painted on the floor and lit like it (so it holds its hue in any light), plus a little glow in the dark.
+  vec3 ringCol = vec3(0.0);
+  if (o > 0.0) {
+    if (sunVis < 0.0) {
+      sunVis = sunShadow(fp, up);
+      amb = ambientLight(fp, up);
+    }
+    vec3 irr = uSunCol.rgb * max(L.z, 0.0) * sunVis + amb;
+    vec3 paint = uP[1].z < 0.5 ? vec3(0.8, 0.03, 0.07) : vec3(0.04, 0.2, 0.95);
+    ringCol = paint * irr + paint * 0.06 * night;
+  }
   outColor = vec4(ringCol * o, o + a * (1.0 - o));
 }
 `;
