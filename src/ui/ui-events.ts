@@ -4,6 +4,8 @@
  * (things heard but not seen) and the bullet rays of the debug view. The
  * views read these lists every frame; `update(dt)` ages them.
  */
+import { CUE_INFO } from "../audio/cues";
+import { hearingRange } from "../audio/spatial";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
 import type { DamageSource, Team } from "../sim/types";
@@ -59,8 +61,21 @@ export const NUMBER_MERGE = 0.18;
 export const RAY_LIFE = 2.2;
 export const RAY_MAX = 96;
 export const PING_LIFE: Readonly<Record<PingKind, number>> = { shot: 1.3, blast: 1.8, step: 0.9 };
-/** How far each kind of sound carries to the local ear (m). */
-export const PING_REACH: Readonly<Record<PingKind, number>> = { shot: 45, blast: 70, step: 14 };
+/**
+ * Loudness (linear gain, after the wall's muffle) below which a sound no
+ * longer pings: about −24 dB, where the audio's shot is a distant thud.
+ */
+export const PING_HEARD = 0.06;
+/**
+ * How far each kind of sound carries to the local ear (m): the audio's own
+ * reach for that cue (CUE_INFO), heard through a wall down to PING_HEARD —
+ * about 54 m for a shot, 84 m for a blast, 18 m for a running step.
+ */
+export const PING_REACH: Readonly<Record<PingKind, number>> = {
+  shot: hearingRange(CUE_INFO.shot.reach, PING_HEARD, true),
+  blast: hearingRange(CUE_INFO.explode.reach, PING_HEARD, true),
+  step: hearingRange(CUE_INFO.step.reach, PING_HEARD, true),
+};
 /** One ping per source and kind at most this often (s): a carbine burst is one ring, not ten. */
 export const PING_GAP = 0.3;
 export const PING_MAX = 48;
@@ -100,8 +115,9 @@ export class UiEvents {
       ev.on("hit", (e) => this.onHit(e)),
       ev.on("bullet", (e) => this.onBullet(e)),
       ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot")),
-      ev.on("explode", (e) => this.hear(-1, e.x, e.y, "blast")),
-      ev.on("flash", (e) => this.hear(-1, e.x, e.y, "blast")),
+      // The player's own grenades never ping (it knows where it threw them); others' do, once per blast.
+      ev.on("explode", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast")),
+      ev.on("flash", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast")),
       ev.on("step", (e) => {
         if (e.loud) this.hear(e.soldierId, e.x, e.y, "step");
       }),
