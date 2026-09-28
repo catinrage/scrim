@@ -486,8 +486,9 @@ soldier, effects, audio, ui, perf). What the lead changed on top:
 the line rule. Soldiers are seen eye to eye (`canSeeSoldier` = `soldiersSee`, the bots' test), everything else at its
 own height (`canSee(x, y, z)`); occlusion row 0 is a light's row from eye height, so behind a low wall only the floor
 in its dead zone is fogged; the radar lights the same area; light rows count the light's own tile (a flashlight over a
-crate no longer pops its shadow) and join a low run inside the first one's shadow; a soldier's sun shadow takes only
-the sun's share of the light. Scenarios `heights-wall` and `heights-crate` reproduce the user's reports.
+crate no longer pops its shadow) and join a low run inside the first one's shadow; a gun's light pushed into a wall
+is pulled back to its face (`keepLightOut`: flashlights, muzzle flashes); a soldier's sun shadow takes only the sun's
+share of the light. Scenarios `heights-wall` and `heights-crate` reproduce the user's reports.
 
 Open: the ui's debug
 view of the occlusion rows walks the tiles only (props are not drawn in its light rows); casters are culled by the
