@@ -28,6 +28,8 @@ export interface ToggleSpec extends Bound<boolean> {
 
 export interface ChoiceSpec<T> extends Bound<T> {
   label: string;
+  /** Small print under the buttons. */
+  note?: string;
   /** `key` names the option's data-control when its label has no letters (e.g. "½×"). */
   options: readonly { value: T; label: string; key?: string }[];
 }
@@ -122,6 +124,7 @@ export function choice<T>(spec: ChoiceSpec<T>): Control {
     return b;
   });
   node.append(row);
+  if (spec.note) node.append(el("span", "field-note", spec.note));
   const sync = () => {
     const v = spec.get();
     spec.options.forEach((o, i) => {

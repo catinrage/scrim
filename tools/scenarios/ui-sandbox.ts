@@ -228,8 +228,13 @@ export const UI_SANDBOX_SCENARIOS: Scenarios = {
       if (name === "occlusion-rows") check(d.rows >= 2 && d.lights >= 1 && d.rays === 0, `occlusion rows: the eye and ${d.lights} shadowed lights`);
       if (name === "frame-stats") {
         await step(page, 0.6);
+        // Timer query results come back a frame or more late, once the page's task has ended: give them real time.
+        for (let i = 0; i < 30 && !/ms per frame|no timer queries/.test(await text(page, ".debug-card-text")); i++) {
+          await page.waitForTimeout(100);
+          await step(page, 1 / 30);
+        }
         const card = await text(page, ".debug-card-text");
-        check((await shown(page, ".debug-card")) && /lights\s+\d+ drawn/.test(card) && card.includes("high quality") && card.includes("gpu"), `the frame stats card shows the light count, the quality and the GPU line:\n${card}`);
+        check((await shown(page, ".debug-card")) && /lights\s+\d+ drawn/.test(card) && card.includes("high quality") && /ms per frame|no timer queries/.test(card), `the frame stats card shows the light count, the quality and the GPU time per pass:\n${card}`);
       }
       await shot(page, snap, name);
     }

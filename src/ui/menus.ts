@@ -136,6 +136,7 @@ export class Menus {
   private quality(): Control {
     const c = choice<GraphicsQuality>({
       label: "Quality",
+      note: "Resolution, lamps, particles and glow",
       options: [
         { value: "low", label: "Low" },
         { value: "medium", label: "Medium" },

@@ -23,9 +23,9 @@ cobalt for the two teams.
 | Over targets | Floating damage numbers for the player's hits (pellets and bursts on one target within 0.18 s add up), lifting off the target and fanning out; red on a kill (`settings.damageNumbers`) |
 | In the world | **Sound pings**: a gunshot, blast or running footstep the player hears but cannot see rings out where it happened — a warm double front for shots and blasts, a small one for steps (glow `Ring` particles; `settings.soundPings`) |
 | Tab (held) | The scoreboard: both teams side by side in their colours, team kill totals, rows by kills then fewest deaths, `bot` and `down` tags, the player's row lit |
-| Esc | Pause (the sim stops): the map's name in gradient Cinzel, Resume / Settings / Sandbox / Restart with ringed items, and PLAN §4's control table in keycaps. Settings ("Sound & Sight"): master / effects / ambience volumes, camera view (tiles) and height, screen shake, damage numbers, hit flash, fog of war, sound pings — applied at once and remembered |
+| Esc | Pause (the sim stops): the map's name in gradient Cinzel, Resume / Settings / Sandbox / Restart with ringed items, and PLAN §4's control table in keycaps. Settings ("Sound & Sight"): master / effects / ambience volumes, camera view (tiles) and height, screen shake, the graphics quality (Low / Medium / High, the perf track's presets in `client/quality.ts`, under Camera), damage numbers, hit flash, fog of war, sound pings — applied at once and remembered |
 | F1 or ` | The sandbox drawer on the right (the world keeps running, the player's commands are held): time of day (Noon / Golden / Night and an hour slider with a clock and the hour's name), fog of war, sound pings, slow motion 1× / ½× / ¼×, god mode, infinite ammo and grenades, armour (from the next spawn), bots per team (− n +), bots think, bots fire, the debug views, Restart the yard |
-| Debug views | A 2D canvas over the game: **hitboxes** (body circles at chest height where bullets fly, facing, `#id name hp+armour · bot mode`, dummies dashed, grenades), **bullet rays** (every bullet's traced segment, coloured by how it ended, fading over 2.2 s), **occlusion rows** (the eye's row 0 in Sonic Sense cyan and each shadowed light's reach in its own colour, walked on the CPU exactly as the GPU pass does, `client/sight.ts`), **frame stats** (frame time and fps, the worst frame, render scale, ticks, lights drawn / asked / shadowed, entities, particles, a frame-time trace and, from the perf track's timer queries, the GPU time per frame and its six slowest passes; the numbers are rewritten 4× a second) |
+| Debug views | A 2D canvas over the game: **hitboxes** (body circles at chest height where bullets fly, facing, `#id name hp+armour · bot mode`, dummies dashed, grenades), **bullet rays** (every bullet's traced segment, coloured by how it ended, fading over 2.2 s), **occlusion rows** (the eye's row 0 in Sonic Sense cyan and each shadowed light's reach in its own colour, walked on the CPU exactly as the GPU pass does, `client/sight.ts`), **frame stats** (frame time and fps, the worst frame, render scale and quality preset, ticks, lights drawn / asked / shadowed, entities, particles, a frame-time trace and, from the perf track's timer queries, the GPU time per frame and its six slowest passes; the numbers are rewritten 4× a second) |
 
 Every panel control really changes the game: settings fields go through `ctx.applySettings()` (sim rules, loop time
 scale, camera), the world reads `timeOfDay` / `fogOfWar` each frame, the audio reads the volumes each frame, bots come
@@ -138,11 +138,10 @@ anywhere on screen at three zooms), `ui-gpu-readout` (the timer on only with the
 
 ## Open issues
 
-- Sound pings use fixed hearing ranges (`PING_REACH`), not the audio's wall test; the audio track suggests
-  `CUE_INFO[...].reach` and its "heard through walls" rule for a closer match.
+- Sound pings reach as far as the audio's own cue carries through a wall (`PING_REACH` from `CUE_INFO` and
+  `hearingRange`, the feedback track's change); they do not test whether a wall is actually in the way.
 - Armour from the panel applies from the next spawn (the sim's rule; living soldiers keep what they have).
 - The frame stats read `ctx.stats.frameTime`, which is 0 in `?manual` (no real loop); the card then shows the
   stepped frames' times. They are meaningful live.
 - The GPU lines switch the perf track's timer off when the card closes, even if a console session had switched it on.
-- No graphics-quality setting yet: the perf track has not added one to `settings.ts`; when it does, it belongs in
-  Settings' Display group.
+- The graphics quality's note names what the presets trade, not the numbers (`client/quality.ts`).
