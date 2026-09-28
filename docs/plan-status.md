@@ -88,7 +88,7 @@ end.
 | Footstep: dust on sand, prints that fade; walking silent | done | `effects-impacts.ts`, `effects-decals.ts`; `fx-steps` |
 | Idle world: motes in sunbeams, heat shimmer at noon, fronds swaying, lamps flickering, moths at night (wind, birds, crickets) | done | `systems/ambience.ts`, `systems/sky.ts` (haze), `world-props.ts` (sway, flicker), `audio/ambience.ts` |
 | Decals in a world-space map at 16 texels per tile (blood, scorch, holes, prints) | done | `render/decals.ts`; `tests/effects-decals.test.ts` |
-| Bullet holes on wall faces in a per-face atlas (stretch goal) | partial | holes on faces are lit particles standing on the face (160 at most, 45 s), not an atlas; from straight above a face is foreshortened, so they show best near the screen edges |
+| Bullet holes on wall faces in a per-face atlas (stretch goal) | done | the wall-face decal layer (`render/face-decals.ts`): an atlas of face slots given only to marked faces, read by the scene where it shades a face; it also holds the blood splashed behind a shot body and HE soot (`tests/effects-face-decals.test.ts`, `effects-wall-splash.test.ts`; `blood-walls`). Holes in palm trunks and poles stay particles. From straight above a face is foreshortened, so its marks show best near the screen edges |
 
 ### Post-processing
 
@@ -181,8 +181,8 @@ end.
 
 ## What is left
 
-- **Bullet holes on wall faces** are particles standing on the faces, not the per-face atlas PLAN §3 names as a
-  stretch goal; they read near the screen edges, hardly from straight above.
+- **Marks on wall faces** (holes, blood, soot) now live in the per-face atlas, but a face seen from straight above is
+  foreshortened: they read near the screen edges, hardly under the camera.
 - **Casters are culled for the sun** (`cullCasters`): a prop just off screen whose sun shadow does not reach the view
   is not in the frame, so it cannot shade a light pool on screen.
 - **Low cover in the fog of war**: the sim sees and shoots over low solids (PLAN §3 "Scale"); the eye row, `canSee`

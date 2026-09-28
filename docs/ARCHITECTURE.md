@@ -80,8 +80,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/controls.ts` | `CommandSampler`: input → `Command`, latching presses |
 | `src/client/camera.ts` | Sonic Sense camera: height 20.4, 15-tile view, look-ahead 30 % (≤ 5 tiles), shake, kick, scope push |
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
-| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
+| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`, `-wall-blood`, `-wall-marks`, `-pools`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
+| `src/client/wall-splash.ts`, `wall-splash-marks.ts`, `face-marks.ts`, `blood-pool.ts` | Pure geometry for the effects (effects track): the spray behind a shot body and where it marks walls (the one line rule), its drips and the pool at the wall's foot; bullet holes and blast soot on faces; the pool under the dead (smooth growth, the move rule when a blast shoves the body). `client/rig/fallen.ts`: where each fallen body lies, published by the soldier system for the effects |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/tracer.ts` | `TRACER_SPEED` (300 m/s, PLAN §4) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there (`FxEnv.whenTracerArrives`), and the audio plays the impact, the body hit, the marker's tick and the hurt then too (a cue's delay is game time: `realDelay` stretches it in slow motion); `TracerClock` (each shooter's last muzzle from the sim's `shot`; jobs keyed by body on the tracers' own clock: game seconds added up frame by frame, as the tracer particle and the effects' delays age) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
 | `src/client/shown-vitals.ts` | `ShownVitals`: health, armour and life as shown — the sim's plus the damage still in flight (capped at what a killed soldier had), alive while its killing round flies; the HUD, name tags, radar blips (`UiEvents.vitals`, `__echo.ext.ui.vitals(id)`) and the effects' low-HP / down layers read it, so an enemy's round hurts the local player when it lands |
@@ -104,6 +105,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/render/level-textures.ts` | Tile texture + wall-distance field |
 | `src/render/occlusion.ts`, `occlusion-layout.ts` | Occlusion rows: the pass, and the texel layout + sight constants shared by GLSL and the CPU reference (`client/sight.ts`) |
 | `src/render/decals.ts`, `decal-layout.ts` | The world decal map (effects track): `DECAL_RES`, `DECAL_KIND`, two layers (permanent marks; + fading footprints) |
+| `src/render/face-decals.ts`, `face-slots.ts`, `face-layout.ts` | The wall-face decal layer (effects track): an atlas of 192 face slots handed out only to marked faces (least recently marked reused first) and a lookup texture (a texel per tile, a channel per side); `DecalMap` routes face stamps to it |
 | `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`) |
 | `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md) |
 | `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). Notes: [tracks/ui.md](tracks/ui.md) |
@@ -264,7 +266,8 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   `smokes` (≤ `MAX_SMOKES` = 16, the sim's own cap, so the eye's row, `Visibility.canSee` and the bots always agree;
   from the sim via `smokeExtent`); `entities` (`EntityDraw.depth?`: soldiers, dummies and dropped weapons write
   depth, so brass or blood on the floor under them is hidden); `glow` and `lit` particle batches; `decals` (new
-  stamps; `DecalStamp.z?`: the surface height it marks, −1 any) and `clearDecals` (one frame after a restart); `post`.
+  stamps; `DecalStamp.z?`: the surface height it marks, −1 any; `DecalStamp.face?`: a mark on a wall face, for the
+  face layer) and `clearDecals` (one frame after a restart); `post`.
 - **Uniform block** (`frame-uniforms.ts`): one layout table (name, array size by its `#define`, comment) generates both
   the GLSL `Frame` block and `packFrame`'s offsets. Append fields at the end only (a test pins the M0 offsets). Counts:
   lights `uCam3.z`, shocks `uCam3.w`, smokes `uFog2.z` (`LIGHT_COUNT`, `SHOCK_COUNT`, `SMOKE_COUNT` in GLSL). Post
@@ -309,7 +312,10 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   landings (`stamp`); `spawnTracer`, `emit` (one frame only). Details: [tracks/effects.md](tracks/effects.md).
 - **Decals** (`render/decals.ts`): 16 texels per tile, RGBA8 premultiplied; the permanent layer (blood, pools, scorch,
   holes) and the map the scene reads (+ footprints, rebuilt through `DECAL_KIND.FadeLayer` while they fade). A stamp
-  with `z` marks only tiles whose ground is at that height.
+  with `z` marks only tiles whose ground is at that height. Wall faces have their own layer (`render/face-decals.ts`):
+  a stamp with `face` goes to its face's slot of the face atlas (64 × 48 texels per metre; `face.dry` darkens what is
+  there instead); the scene reads it in `applyFaceDecals` where it shades a face (a lookup texel per face, the atlas
+  only for marked faces).
 - **Post layers:** `flash`, `whiteout` + `afterimage` (+ `captureAfterimage` for one frame), `damage` + `damageDir`
   (world angle toward the source, `atan2(dy, dx)` with y down; the camera never rotates), `arcs` (up to 4 damage arcs,
   one per recent direction), `lowHp`, `scope` (+ radius as a fraction of screen height, centre in normalised screen
@@ -321,7 +327,7 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
 - **Screen coordinates** in TypeScript are always normalised 0..1 with **y down** (`Camera.worldToScreen`,
   `screenToWorld`, `scopeX/Y`); shaders flip to GL's y-up themselves.
 - **Texture units** (`TEX_UNIT` in `glsl/common.ts`): 0 tiles, 1 wall distance, 2 occlusion, 3 decals, 4 scene,
-  5 bloom, 6 shock, 7 bloom source, 8 afterimage. 9+ are free for hooks.
+  5 bloom, 6 shock, 7 bloom source, 8 afterimage, 9 face-decal lookup, 10 face-decal atlas. 11+ are free for hooks.
 
 ### Hook points (documented in each file)
 

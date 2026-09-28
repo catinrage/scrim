@@ -15,16 +15,17 @@ what is left.
 | `whizz` (local) | A flinch (a small kick away from where the round passed, a touch of shake) as that round's tracer streaks past, the tracer drawn bright |
 | casings | Lit, oriented brass cylinders that tumble, bounce on the floor (bouncy on stone, dead on sand) and off wall faces, land on crate tops, slide and rest, glint in the sun and in lamps (cylinder normal, specular), and stay 14–20 s |
 | `reload` `magOut` | The magazine falls out of the drawn gun's well (just under the rig's ejection port; lit `Brick`), bounces once or twice and lies ~28 s |
-| `impact` wall | Sparks off stone and metal (a streak off glancing hits), a dust puff in the wall's colour, chips that fall and bounce (splinters off crates, sand out of sandbags), and a **bullet hole** standing on the face (lit `WallMark`: an upright quad on the face, dark pit, pale chipped ring, cracks; 160 at most, 45 s each) |
+| `impact` wall | Sparks off stone and metal (a streak off glancing hits), a dust puff in the wall's colour, chips that fall and bounce (splinters off crates, sand out of sandbags), and a **bullet hole** in the face (the wall-face decal layer, below: dark pit, pale chipped ring in the chips' colour, cracks; it stays, lit, shadowed and hidden with the wall; on both faces near their join). A round into a palm's trunk or a pole keeps the old hole particle standing on it (lit `WallMark`; 160 at most, 45 s each) |
 | `impact` floor | A spray of sand or earth thrown forward, or stone dust and a few sparks and chips; a small mark in the decal map |
-| `hit` body | Blood mist out of the far side and droplets flung along the blow that **land as blood decals** where they fall (particles report their landing); the local player gets a **damage arc** toward the source |
+| `hit` body | Blood mist out of the far side and droplets flung along the blow that **land as blood decals** where they fall (particles report their landing); the local player gets a **damage arc** toward the source. A bullet's hit on a soldier also **splashes the wall behind the body** (below) |
+| blood on walls | The spray out of the exit wound (`client/wall-splash.ts`): from the far side of the body along the blow, its axis falling 0.08 m per m, in a cone (per gun), traced by a fan of 30 probe lines under the one line rule up to 1.9 m behind the body. A wall or tall block's **face** takes a spatter centred where the cone's axis meets it: fine mist, a thick core close up, drops stretched by their own impact angle with tails pointing the way they flew, the whole pattern stretched along a slanting shot; a low block's face only where the line is below its top, and what comes down on its top leaves drops there (never a wall's top); a nearer low block shadows the foot of the wall behind it. **Drips** run down the face over 1.2 s, the blood that ran down **gathers on the floor at the wall's foot** (`BloodFoot`, a straight edge at the wall), and the marks **dry** darker and browner (to about half their red) over 20 s (drying stamps). Bigger and denser for the Longshot, a fine spray per Scattergun pellet, fewer drops the farther the wall. Shown when the tracer arrives; out of the eye's sight the marks wait in the decal queue, already dry |
 | `hit` / `death` dummy | Straw and a puff of hay dust |
-| `death` soldier | A **blood pool** that spreads under the body (where it falls, along the killing blow) over ~4.6 s |
+| `death` soldier | A **blood pool** that spreads smoothly under the body (where it falls, along the killing blow, on the floor it lies on, stopping 0.3 m short of a wall) over 4.6 s: drawn live every frame as a `pool` entity that draws exactly what the decal map will hold (the same shape at the map's texel centres, lit and fogged like the floor), then baked once, invisibly. When a blast shoves the body so its bleeding point moves > 0.3 m (slid, flung or spun), the pool stops as it is, blood is **smeared** along the way it slid on the floor (`BloodSmear`), drops fall while it flies, and a pool 0.6 the size spreads where it rests (`client/blood-pool.ts`; the soldier system publishes where each fallen body lies, `client/rig/fallen.ts`) |
 | `step` | A **footprint** that fades (sand, earth; faint on stone; left and right feet), and a dust puff when running on sand or earth |
 | grenades | **SDF grenades** (`grenade` entity): the HE an olive egg in a frag grid with the spoon and ring, the flashbang a pale steel tube with a black band and vents, the smoke a green-grey canister with a cream band; tumbling end over end in flight, rolling across their axis on the ground, a soft **shadow** thrown along the sun (longer and fainter the higher it flies), a faint trail in flight |
 | holding a grenade | The **predicted arc** (`predictArc` from the sim) as dots, faint before the pin is out and bright once it is; rings at the bounces and at the landing, in the grenade's colour |
 | `bounce` | Sparks off stone and metal, dust off sand and earth, by impact speed |
-| `explode` | A white-hot flash at the heart, then a **fireball of balls of flame drawn over the scene** (lit kind `Fire`, so they hold their colour by day) that boil out and up and cool from white through yellow and orange to a sooty red as they fade, with glow licks over them for the bloom (strong at night only); **lit smoke** boiling up as the fire dies (lit by the fire's glow, then the sun), a **shockwave ring warping the screen** (shock pass) and a faint glowing ring, a **ground dust ring** of pale dust racing out along the floor, bouncing **debris**, embers, a **scorch** decal on the floor it was made on, a **big shadowed light** flash (walls and crates throw long shadows away from it) plus a lingering fire glow, **heat haze** for 3.4 s, a **heavy shake** and kick by distance, a short warm screen flash when close. Fire, smoke and dust stop at walls |
+| `explode` | **Soot on the wall faces** within 1.9 m in front of it that it reaches (the face layer: a black heart over the blast climbing the wall in streaks). A white-hot flash at the heart, then a **fireball of balls of flame drawn over the scene** (lit kind `Fire`, so they hold their colour by day) that boil out and up and cool from white through yellow and orange to a sooty red as they fade, with glow licks over them for the bloom (strong at night only); **lit smoke** boiling up as the fire dies (lit by the fire's glow, then the sun), a **shockwave ring warping the screen** (shock pass) and a faint glowing ring, a **ground dust ring** of pale dust racing out along the floor, bouncing **debris**, embers, a **scorch** decal on the floor it was made on, a **big shadowed light** flash (walls and crates throw long shadows away from it) plus a lingering fire glow, **heat haze** for 3.4 s, a **heavy shake** and kick by distance, a short warm screen flash when close. Fire, smoke and dust stop at walls |
 | `flash` | A white shadowed light, a pop of sparks and white smoke, a shake; a short white screen flash nearby |
 | `blind` (local) | The **whiteout** follows the sim's `flashBlind` every frame; the frame of the bang is frozen as the **afterimage**, which shows through as the white fades |
 | `smoke` | A **thick lit cloud** recomputed every frame from `smokeExtent()` (28 seeded puffs turning slowly, spread and sized by the current radius, opacity by density), so it swells for 2 s, holds and thins exactly as the sim's line of sight and the fog of war do; wisps curl off its edge downwind; the canister lies at its heart hissing out its first seconds |
@@ -58,9 +59,15 @@ decal queue until it sees the spot, so a pool in the fog does not give a kill aw
 | `client/systems/effects-blasts.ts` | HE, flashbang, afterimage capture, smoke clouds (`smokePuffs`, `smokeReach`, wisps). `SMOKE_PUFFS` |
 | `client/systems/effects-post.ts` | `PostFx`: damage arcs, low HP, scope and scope push, whiteout, afterimage, screen flashes |
 | `client/systems/effects-decals.ts` | `DecalQueue`: stamps sent once, bounded (pending 1024, prints 240, hidden 256), fading footprints (hold 5 s, fade 14 s, a `FadeLayer` rebuild every 0.5 s while they fade), marks held until seen |
+| `client/wall-splash.ts`, `wall-splash-marks.ts` | Pure: the spray's probe fan, the pattern on each plane of faces it meets (`planSplash`, `SPLASH`, `SPLASH_LOOK` per gun), drips and the foot pool (`planDrips`, `footOf`) |
+| `client/systems/effects-wall-blood.ts` | A hit's splash → face stamps (spatter, growing drips, drying steps `DRY_STEPS`), the foot pool, drops on low tops; `WALL_BLOOD`, `DRIED` |
+| `client/face-marks.ts`, `client/systems/effects-wall-marks.ts` | Bullet holes (`holeMark`) and blast soot (`sootMarks`, `SOOT`) on faces, and their stamps |
+| `client/blood-pool.ts`, `client/systems/effects-pools.ts` | The pool under the dead: `poolGrowth`, `onFloor`, `Bleed` (the move rule: bake, smear, drops, a new pool; `POOL`), the live `pool` entities and the one-time bake (`Pools`) |
 | `client/systems/effects-palette.ts` | Colours and per-surface looks; `GUN_LOOK` (flash, light, kick, casing, magazine, smoke, tracer per gun) |
 | `client/particles.ts` | The pool, extended (below) |
 | `render/decals.ts`, `render/decal-layout.ts`, `render/glsl/decals.ts` | The decal map (below) |
+| `render/face-decals.ts`, `face-slots.ts`, `face-layout.ts`, `glsl/face-decals.ts` | The wall-face decal layer (below) |
+| `render/glsl/pool.ts`, `entity-pool.ts` | The pool's shape (shared by its stamp and its live entity) and the live pool |
 | `render/glsl/particles.ts` | Particle shaders: new kinds, per-vertex light for soft stuff, the shared star shape |
 | `render/glsl/post.ts` | Composite: damage arcs, low-HP edge, scope; shock fringe toned down |
 | `render/glsl/entity-grenade.ts`, `entities-effects.ts` | The `grenade` entity shader (three kinds, roll, tumble, shadow mode) |
@@ -96,7 +103,24 @@ droplet on a crate top stays on the crate; every mark the effects make carries o
 back (a blit) and the live prints are drawn again at their current strength. New marks go into both. One instanced
 draw per layer per frame, only for new stamps. `packStamps()` is pure (tested). Shapes: blood splat with droplets flung
 along the shot, a lobed pool (stamped growing), scorch with streaks and a brown fringe, a floor bullet hole, a boot
-print. `DECAL_KIND` appended: `FadeLayer` 5.
+print. `DECAL_KIND` appended: `FadeLayer` 5, `BloodFoot` 6 (blood at a wall's foot: stamped on the face's plane, the
+half in the wall dropped), `Face*` 7–10 (face stamps), `BloodSmear` 11. A pool is now one stamp (`glsl/pool.ts`: thick
+and dark in the middle, a thinner rim), baked when it stops spreading.
+
+### Wall-face decal layer (`render/face-decals.ts`)
+
+The decal map covers floors and roofs; wall faces have their own layer. An **atlas** of 192 slots (RGBA8
+premultiplied, 2048 × 864), each one face of a solid tile — 1 m across × 3 m (`MAX_TILE_HEIGHT`) at 64 × 48 texels
+per metre — and a **lookup** texture with a texel per tile and a channel per side (−x, +x, −y, +y: slot + 1, 0 none).
+A face takes a slot only when first marked (`FaceSlots.acquire`); when all are taken the face marked least recently
+is wiped (a scissored clear) and its slot reused; a restart clears it all. A face stamp (`DecalStamp.face`: tile,
+side, the quad drawn in face metres — u across from the tile's edge, z up — and twelve shape parameters) is one
+instanced quad drawn into its face's slot, once, when new: `FaceSpatter`, `FaceDrip`, `FaceHole`, `FaceScorch`
+(`glsl/face-decals.ts`). A stamp with `face.dry` darkens what lies under its shape instead (a multiply by its colour,
+alpha kept) and never takes a slot. The scene shader (`applyFaceDecals`, where it shades a face) fetches the lookup
+texel and samples the atlas only for marked faces. Textures on units 9 and 10 (`TEX_UNIT.faceSlots`, `faceAtlas`).
+Cost (1080p golden fight, one GPU session, alternating rounds): +0.013 ms on a 1.12 ms scene pass with no marks,
++0.009 ms more with every face in view marked.
 
 ## Anchors (soldier ↔ effects)
 
@@ -167,26 +191,40 @@ debris, embers counts), the ring and haze, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_RE
   afterimage, recovery), `fx-smoke` (0.5 s … gone), `fx-death` (the pool spreading), `fx-steps` (prints and their
   fade), `fx-night` (§8 moment 4, then a shot in the dark yard whose flash light throws a crate stack's shadow),
   `fx-soak` (`effects-soak.ts`, above), `fx-tracer` (`effects-tracer.ts`: every frame of a 24 m shot at Viper and
-  of a four-round burst, by day and by night, at 1× and 0.25×; it logs the frame the hit showed in). Each fails the
-  run if an effect it expects never happened.
+  of a four-round burst, by day and by night, at 1× and 0.25×; it logs the frame the hit showed in), `blood-walls`
+  (`effects-blood.ts`: Viper against a sandstone wall, a crate stack and a low wall, carbine square on and at a
+  slant, Longshot, Scattergun, day and night; frames as each round leaves and lands, as the drips run, dried; low
+  close-ups; a burst and an HE into a clean wall for the holes and soot), `blood-pools` (`effects-pools.ts`: a pool
+  every 0.25 s, the frames either side of its bake compared pixel by pixel, a corpse thrown by an HE). Each fails
+  the run if an effect it expects never happened.
 - Tests: `effects-particles` (casing bounce physics: lower hops, rest on the floor, off wall faces, no tunnelling at
   30 m/s and 0.1 s frames, crate tops, covered roofs, landings, tracers, per-frame particles, the motes' fade, seeds),
   `effects-decals` (packing and bounds, stamps once, bounded queues, footprint fade through `FadeLayer`, hidden marks),
   `effects-events` (event → effect for every event above; a tracer leaves the drawn muzzle and stops at the impact's
   height; impacts wait for their tracer; the scorch keeps to its floor), `effects-budget` (tiers, the light cap, the
-  3 v 3 + HE soak, fog of war, smoke size = `smokeExtent`, no garbage per frame).
+  3 v 3 + HE soak, fog of war, smoke size = `smokeExtent`, no garbage per frame), `effects-wall-splash` (which wall
+  and face the spray marks, where, how far behind the body counts, the low-block height rule, the shadow of a nearer
+  low block, the slant, per gun, drips and the foot pool, drying), `effects-face-decals` (the atlas layout, slots
+  taken, kept and given up oldest first, packing, holes and soot placement), `effects-blood-pool` (the growth curve,
+  the one bake, the move rule: bake as it is, smear where it slid not where it flew, drops, a smaller pool on the
+  floor short of walls, spins count).
 
 ## Notes for other tracks
 
+- **soldier**: `client/systems/soldiers.ts` publishes where each fallen body lies (`client/rig/fallen.ts`: the pelvis
+  at rest and the blast's carry, keyed by soldier and death count) so its blood follows it. Two things seen while
+  testing, left to the soldier track: a body shot against a wall is laid 1.46 m along the blow, into the wall, where
+  it vanishes; and a kept corpse is judged by the fog of war at its rotated "stand" point, which can sit behind a palm
+  trunk while the body is in plain view (it then disappears on respawn).
 - **soldier**: the effects use `client/rig/anchors.ts` (done). A magazine-well anchor would let the dropped magazine
   leave the well exactly (it starts under the port now). Dead bodies are yours (the pool is stamped along
   `death.angle`, 1 m from where the soldier stood: under the torso as `rig/death.ts` lays it, `POOL_ALONG`). Dropped weapons (`state.drops`) are yours. Tests that publish
   poses leave them in the module table: the effects harness clears it (`clearPoses()`).
 - **audio**: impacts now show when their tracer arrives (up to half a second after the sim's event at 40 m); the
   impact sounds still play at the event.
-- **world+light**: `applyDecals()` is unchanged. Wall faces do not read the decal map, so bullet holes on faces are
-  lit particles standing on the face; from straight above a face is foreshortened, so they show best near the screen
-  edges. A per-face atlas (PLAN's stretch goal) would need `scene.ts` to sample it.
+- **world+light**: `applyDecals()` is unchanged. Wall faces read the face atlas (`applyFaceDecals`, one line in
+  `scene.ts`, the chunk in `glsl/face-decals.ts`); from straight above a face is foreshortened, so its marks show
+  best near the screen edges (the blood at a wall's foot is on the floor for that reason).
 - **ui**: the crosshair hit flash, hit markers and damage numbers are the HUD's; the damage arcs, whiteout and scope
   are here. `camera.scopePush` is driven by `effects-post.ts` from `s.scope`.
 - **lead**: `renderer.ts` one-line change above; `DecalStamp.z` appended to `frame.ts`. Screenshots in SwiftShader: a particle spawned by hand outside
@@ -196,7 +234,10 @@ debris, embers counts), the ring and haze, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_RE
 
 - Muzzle-flash light is 2D (occlusion rows): palms and props do not shadow it (world track's open issue).
 - Casings do not collide with soldiers or props (only the tile grid); they rest under a barrel's footprint.
-- Bullet holes on wall faces are hard to see from straight above (see world+light note).
+- Bullet holes and blood on wall faces are hard to see from straight above (a face is foreshortened near the screen
+  centre); the floor mark at a wall's foot carries the splash there. The atlas has no mip levels: a strongly
+  foreshortened face with fine spatter can shimmer a little while the camera moves.
+- The face atlas holds 192 faces; in a long session the oldest-marked faces lose their marks.
 - Smoke-cloud puffs are not fogged (the cloud is seen from above, as CS2D draws smoke); HE smoke is.
 - The HE is drawn as the sim's lowest point + its visual radius; very close to the camera centre the tumble
   foreshortening is the only 3D cue.
