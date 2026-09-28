@@ -6,13 +6,23 @@
  * theirs is taken. Loose weapons tumble in 2.5D (gravity, a bounce, sliding
  * friction, walls), disappear after DROP_LIFETIME, and at most MAX_DROPS lie
  * around at once (the oldest goes first).
+ *
+ * Both are entities (sim/world/, foundation §3.3): a weapon lying anywhere is
+ * a `pickup` (found under LAYER.Interact: E picks it up through the kind's
+ * InteractDef), stepping in the loose phase; a rack — or an item spawn the
+ * map places (sim/placements.ts) — is a `rack`, stepping in the spawners
+ * phase. Racks take their ids from the map's range (`World.place`), so they
+ * never shift the ids of soldiers and of what they throw and drop.
  */
 import { moveCircle } from "./collision";
 import type { SimContext } from "./context";
 import { nextRandom } from "./random";
-import { fullItem, type DroppedWeapon, type RackState, type SimState, type Soldier, type WeaponItem } from "./state";
+import { fullItem, type Soldier, type WeaponItem } from "./state";
 import type { GameMap } from "./game-map";
+import { pickUp, PICKUP_MAX_Z } from "./pickup";
 import { TICK_DT, type GunId } from "./types";
+import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
+import type { World } from "./world/world";
 
 /** Reach of E from the soldier's centre to the weapon (m): sim/pickup.ts, and the ui's pickup hint. */
 export const PICKUP_RADIUS = 1.2;
@@ -28,7 +38,7 @@ export const RACK_DEFAULTS: readonly GunId[] = ["longshot", "scattergun", "carbi
 const GRAVITY = 9.8;
 /** Collision radius of a loose weapon (m), and the height a rack holds its gun at. */
 const DROP_RADIUS = 0.15;
-const RACK_HEIGHT = 0.9;
+export const RACK_HEIGHT = 0.9;
 /** Hand height a weapon leaves from. */
 const HAND_HEIGHT = 1.0;
 /** Floor bounce: fraction of vertical speed kept, and below which it just lands. */
@@ -40,85 +50,133 @@ const IMPACT_KEEP = 0.6;
 /** Spin (rad/s) a thrown weapon gets, at most. */
 const MAX_SPIN = 10;
 
-/** Hang a weapon on every rack of the map. */
-export function createRacks(state: SimState, map: GameMap): void {
+/** A weapon lying (or tumbling) in the world. The header's `angle` is its rotation (was `rot`); `owner` who let go of it. */
+export interface PickupEntity extends Entity {
+  /** The weapon, with its magazine and reserve (an ItemInstance from F3 on). */
+  item: WeaponItem;
+  /** Tumble (rad/s). */
+  spin: number;
+  /** Seconds on the floor (despawn). */
+  age: number;
+  /** The rack or item spawn holding it (entity id; -1: loose). Was `fromRack`. */
+  rack: number;
+}
+
+/** A weapon rack, or an item spawn: it holds one weapon at a time and refills RACK_RESPAWN s after it is taken. */
+export interface RackEntity extends Entity {
+  /** The rack's index in the map's props (-1: an item spawn, drawn with no rack). */
+  prop: number;
+  /** What it holds. */
+  weapon: GunId;
+  /** Height its weapon lies at (m): a rack's trestle, an item spawn's ground. */
+  shelf: number;
+  /** The pickup lying on it (entity id; -1: empty). */
+  pickup: number;
+  /** Seconds until an empty one is refilled. */
+  timer: number;
+}
+
+export const PICKUP: EntityKindDef<PickupEntity> = {
+  id: "pickup",
+  phase: PHASE.Loose,
+  layers: LAYER.Interact,
+  extent: () => DROP_RADIUS,
+  interpolate: true,
+  roundScoped: true,
+  step: stepPickup,
+  interact: {
+    reach: PICKUP_RADIUS,
+    hold: 0,
+    prompt: "pick-up",
+    // A racked weapon always; a loose one once it is down (not while it flies past).
+    can: (_ctx, _s, d) => d.rack >= 0 || d.z <= PICKUP_MAX_Z,
+    use: (ctx, s, d) => pickUp(ctx, s, d),
+  },
+};
+
+export const RACK: EntityKindDef<RackEntity> = {
+  id: "rack",
+  phase: PHASE.Spawners,
+  layers: 0,
+  extent: () => 0,
+  interpolate: false,
+  roundScoped: false,
+  step: stepRack,
+};
+
+/** Hang a weapon on every rack of the map, in the map's order. */
+export function createRacks(world: World, map: GameMap): void {
   for (const p of map.data.props) {
     if (p.kind !== "rack") continue;
-    const weapon = p.weapon ?? RACK_DEFAULTS[state.racks.length % RACK_DEFAULTS.length]!;
-    const rack: RackState = { propId: p.id, weapon, x: p.x, y: p.y, rot: p.rot, dropId: -1, timer: 0 };
-    state.racks.push(rack);
-    fillRack(state, rack);
+    const weapon = p.weapon ?? RACK_DEFAULTS[world.all(RACK).length % RACK_DEFAULTS.length]!;
+    placeRack(world, { x: p.x, y: p.y, angle: p.rot, prop: p.id, weapon, shelf: RACK_HEIGHT });
   }
 }
 
-function fillRack(state: SimState, rack: RackState): void {
-  const d: DroppedWeapon = {
-    id: state.nextId++,
-    item: fullItem(rack.weapon),
+/** What the map puts down to hand out a weapon: a rack prop's, or an item spawn's. */
+export interface RackPlacement {
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly prop: number;
+  readonly weapon: GunId;
+  readonly shelf: number;
+}
+
+/** A rack (or item spawn) into the world, holding its weapon. */
+export function placeRack(world: World, r: RackPlacement): RackEntity {
+  const rack = world.place(RACK, { x: r.x, y: r.y, z: 0, vx: 0, vy: 0, vz: 0, angle: r.angle, owner: -1, team: -1, prop: r.prop, weapon: r.weapon, shelf: r.shelf, pickup: -1, timer: 0 });
+  fillRack(world, rack);
+  return rack;
+}
+
+function fillRack(world: World, rack: RackEntity): void {
+  const d = world.spawn(PICKUP, {
     x: rack.x,
     y: rack.y,
-    z: RACK_HEIGHT,
+    z: rack.shelf,
     vx: 0,
     vy: 0,
     vz: 0,
-    rot: rack.rot,
+    angle: rack.angle,
+    owner: -1,
+    team: -1,
+    item: fullItem(rack.weapon),
     spin: 0,
     age: 0,
-    fromRack: true,
-  };
-  state.drops.push(d);
-  rack.dropId = d.id;
+    rack: rack.id,
+  });
+  rack.pickup = d.id;
   rack.timer = 0;
 }
 
 /** Let go of a weapon at a soldier's hands with a throw velocity. */
 export function spawnDrop(ctx: SimContext, s: Soldier, item: WeaponItem, angle: number, fling: { speed: number; up: number }): void {
-  const st = ctx.state;
   const vx = Math.cos(angle) * fling.speed;
   const vy = Math.sin(angle) * fling.speed;
-  const d: DroppedWeapon = {
-    id: st.nextId++,
-    item: { ...item },
-    x: s.x,
-    y: s.y,
-    z: HAND_HEIGHT,
-    vx,
-    vy,
-    vz: fling.up,
-    rot: s.aim,
-    spin: (nextRandom(st) * 2 - 1) * MAX_SPIN,
-    age: 0,
-    fromRack: false,
-  };
-  st.drops.push(d);
+  const spin = (nextRandom(ctx.state) * 2 - 1) * MAX_SPIN;
+  const d = ctx.world.spawn(PICKUP, { x: s.x, y: s.y, z: HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.id, x: d.x, y: d.y, vx, vy });
-  const loose = st.drops.filter((x) => !x.fromRack);
-  if (loose.length > MAX_DROPS) st.drops.splice(st.drops.indexOf(loose[0]!), 1);
+  const loose = ctx.world.all(PICKUP).filter((x) => x.rack < 0);
+  if (loose.length > MAX_DROPS) ctx.world.remove(loose[0]!, "evicted");
 }
 
-/** Loose weapons tumble and settle, and go after DROP_LIFETIME (the tick's loose phase). */
-export function stepLooseDrops(ctx: SimContext): void {
-  const st = ctx.state;
-  for (let i = st.drops.length - 1; i >= 0; i--) {
-    const d = st.drops[i]!;
-    if (d.fromRack) continue;
-    d.age += TICK_DT;
-    if (d.age >= DROP_LIFETIME) st.drops.splice(i, 1);
-    else moveDrop(ctx.map, d, TICK_DT);
-  }
+/** A loose weapon tumbles and settles, and goes after DROP_LIFETIME (a racked one waits). */
+function stepPickup(ctx: SimContext, d: PickupEntity): void {
+  if (d.rack >= 0) return;
+  d.age += TICK_DT;
+  if (d.age >= DROP_LIFETIME) ctx.world.remove(d, "expired");
+  else moveDrop(ctx.map, d, TICK_DT);
 }
 
-/** Empty racks refill after RACK_RESPAWN (the tick's spawners phase). */
-export function stepRacks(ctx: SimContext): void {
-  const st = ctx.state;
-  for (const rack of st.racks) {
-    if (rack.dropId >= 0) continue;
-    rack.timer -= TICK_DT;
-    if (rack.timer <= 0) fillRack(st, rack);
-  }
+/** An empty rack refills after RACK_RESPAWN. */
+function stepRack(ctx: SimContext, rack: RackEntity): void {
+  if (rack.pickup >= 0) return;
+  rack.timer -= TICK_DT;
+  if (rack.timer <= 0) fillRack(ctx.world, rack);
 }
 
-function moveDrop(map: GameMap, d: DroppedWeapon, dt: number): void {
+function moveDrop(map: GameMap, d: PickupEntity, dt: number): void {
   if (d.z > 0 || d.vz !== 0) {
     d.vz -= GRAVITY * dt;
     d.z += d.vz * dt;
@@ -155,5 +213,5 @@ function moveDrop(map: GameMap, d: DroppedWeapon, dt: number): void {
       d.vy *= IMPACT_KEEP;
     }
   }
-  d.rot += d.spin * dt;
+  d.angle += d.spin * dt;
 }

@@ -18,9 +18,18 @@ import type { Soldier } from "../state";
 /** A kind's id: "dummy", "pickup", "rack", "projectile" (later "area", "mine", "vehicle" …). */
 export type EntityKindId = string;
 
+/**
+ * Where the ids of what the map places at populate (`World.place`: racks,
+ * item spawns; later vehicles, emplacements) start: a range of their own,
+ * above anything `state.nextId` reaches, so adding a map object never moves
+ * the ids soldiers and what they throw and drop get (ids are behaviour:
+ * shot jitter, pushes, bots giving way). They sort after the rest.
+ */
+export const MAP_IDS = 1_000_000_000;
+
 /** The header every world object has. A kind adds its own fields beside these (flat: a grenade's `fuse`, a pickup's `item`). */
 export interface Entity {
-  /** From `state.nextId`, shared with soldiers (what a map places at populate: `state.nextMapId`, sim/world/world.ts). */
+  /** From `state.nextId`, shared with soldiers (what the map places at populate: from `state.nextMapId`, MAP_IDS). */
   readonly id: number;
   readonly kind: EntityKindId;
   /** Position (m; z above the floor) and velocity (m/s). */

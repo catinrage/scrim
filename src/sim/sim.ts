@@ -17,7 +17,7 @@ import type { CircleObstacle } from "./collision";
 import { idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
 import type { SimContext } from "./context";
 import { createDummies, DUMMY } from "./dummies";
-import { createRacks, stepLooseDrops, stepRacks } from "./drops";
+import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
@@ -44,13 +44,11 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
  * What else runs in each phase of the tick, before its entities step: the
- * soldiers' blindness, and the world objects not yet on the entity store —
- * today's `stepDrops → stepDummies → stepGrenades` order, phase by phase
- * (dummies and grenades step as entities, in the static and projectile phases).
+ * soldiers' blindness, and the smoke clouds, not yet on the entity store.
+ * The phases keep the order of before the store: loose weapons, racks,
+ * dummies, blindness, grenades, smoke.
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
-  [PHASE.Loose]: stepLooseDrops,
-  [PHASE.Spawners]: stepRacks,
   [PHASE.Status]: (ctx) => {
     for (const s of ctx.state.soldiers) decayBlind(s);
   },
@@ -212,7 +210,7 @@ export class Sim implements SimContext {
   /** The map's dummies and weapon racks, in a fixed order (ids repeat after reset). */
   private populate(): void {
     createDummies(this.world, this.map);
-    createRacks(this.state, this.map);
+    createRacks(this.world, this.map);
   }
 
   /** Living bodies other than `id`, as collision circles. */

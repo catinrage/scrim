@@ -8,7 +8,7 @@
  */
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { validSkin } from "./skins";
-import type { Entity } from "./world/entity";
+import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import { WEAPONS } from "./weapons-data";
@@ -267,40 +267,6 @@ export interface SmokeCarve {
   refill: number;
 }
 
-export interface DroppedWeapon {
-  readonly id: number;
-  item: WeaponItem;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  rot: number;
-  spin: number;
-  /** Seconds on the floor (despawn later). */
-  age: number;
-  /** Racks keep a weapon that respawns after pickup. */
-  fromRack: boolean;
-}
-
-/**
- * A weapon rack (map prop). Its weapon lies in `drops` (fromRack) until taken;
- * then the rack stays empty for a while and a fresh one appears.
- */
-export interface RackState {
-  /** Index of the rack in the map's props. */
-  readonly propId: number;
-  readonly weapon: GunId;
-  readonly x: number;
-  readonly y: number;
-  readonly rot: number;
-  /** Drop currently on the rack (-1: empty). */
-  dropId: number;
-  /** Seconds until an empty rack is refilled. */
-  timer: number;
-}
-
 /** Rules the sandbox panel can change. Read by the sim every tick. */
 export interface SimRules {
   /** Human soldiers take no damage. */
@@ -377,13 +343,11 @@ export interface SimState {
   rules: SimRules;
   soldiers: Soldier[];
   smokes: SmokeCloud[];
-  drops: DroppedWeapon[];
-  // appended (M3)
-  /** Weapon racks (map props) and their refill timers. */
-  racks: RackState[];
   // appended (foundation P1: the world, sim/world/)
-  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/grenades.ts), later pickups, racks … — in id order (sim/world/world.ts). */
+  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/grenades.ts), weapons and racks (sim/drops.ts) … — in id order (sim/world/world.ts). */
   entities: Entity[];
+  /** Next id for what the map places at populate (racks, item spawns: `World.place`), from MAP_IDS. */
+  nextMapId: number;
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -395,9 +359,8 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     rules: { ...rules },
     soldiers: [],
     smokes: [],
-    drops: [],
-    racks: [],
     entities: [],
+    nextMapId: MAP_IDS,
   };
 }
 

@@ -12,6 +12,7 @@ import { BUTTON } from "../src/sim/command";
 import { fullItem } from "../src/sim/state";
 import { headlessGame } from "./game-fixtures";
 import { RANGE_DEF } from "./sim-fixtures";
+import { PICKUP } from "../src/sim/drops";
 
 const DT = 1 / 120;
 
@@ -75,7 +76,7 @@ describe("hit feedback waits for the tracer", () => {
     game.forced = null;
     while (loose(h) === 0) game.advance(DT);
     const gun = () => h.renderer.frames.at(-1)!.entities.find((e) => e.shader === "weapon" && e.order === 3)!;
-    const drop = game.sim.state.drops.find((d) => !d.fromRack)!;
+    const drop = game.sim.world.all(PICKUP).find((d) => d.rack < 0)!;
     // Drawn about a tracer's flight behind the sim: close to the hands, well short of the sim's gun.
     const first = gun().params;
     const drawn = Math.hypot(first[0]! - 29.5, first[1]! - 4.5);

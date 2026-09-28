@@ -14,11 +14,11 @@ import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/grenades";
-import { fullItem, type DroppedWeapon } from "../src/sim/state";
+import type { PickupEntity } from "../src/sim/drops";
 import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
 import { insideSolid } from "./sim-yards";
-import { addGrenade } from "./world-fixtures";
+import { addGrenade, addPickup } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -48,10 +48,8 @@ const YARD_MAP = new GameMap(YARD);
 
 const yardSim = (seed = 1): Sim => new Sim(YARD, { seed, rules: { infiniteAmmo: false } });
 
-function dropAt(sim: Sim, x: number, y: number): DroppedWeapon {
-  const d: DroppedWeapon = { id: sim.state.nextId++, item: fullItem("carbine"), x, y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, age: 5, fromRack: false };
-  sim.state.drops.push(d);
-  return d;
+function dropAt(sim: Sim, x: number, y: number): PickupEntity {
+  return addPickup(sim, "carbine", x, y, { age: 5 });
 }
 
 function grenadeAt(sim: Sim, kind: GrenadeKind, x: number, y: number, fuse: number, resting = true): ProjectileEntity {
@@ -118,7 +116,7 @@ describe("an HE blast shoves loose weapons", () => {
     const sim = yardSim();
     const behind = dropAt(sim, 16.5, 4.5);
     const racked = dropAt(sim, 12.5, 5.5);
-    racked.fromRack = true;
+    racked.rack = 1; // held by a rack (any rack id): not loose
     racked.z = 0.9;
     heAt(sim, 13.5, 4.5);
     const log = runTicks(sim, ticks(1));

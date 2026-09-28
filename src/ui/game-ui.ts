@@ -11,8 +11,7 @@ import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
 import { scopeShows } from "../client/post";
 import type { ClientContext, FrameInfo } from "../client/system";
-import { PICKUP_RADIUS } from "../sim/drops";
-import { tilesClear } from "../sim/los";
+import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
@@ -20,6 +19,7 @@ import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
 import { AIM_HEIGHT, type Team } from "../sim/types";
 import { WEAPONS } from "../sim/weapons-data";
+import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, type Projector } from "./floaters";
@@ -37,8 +37,6 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
-/** A loose gun higher than this is still in the air for E (sim/drops.ts PICKUP_MAX_Z, not exported). */
-const PICKUP_REACH_Z = 0.5;
 /** Keep projected points this far outside the screen (px) before dropping them. */
 const SCREEN_MARGIN = 60;
 
@@ -324,19 +322,10 @@ export class GameUi {
     return proj.toScreen(frame.aim.x, frame.aim.y, height);
   }
 
-  /** "[E] Pick up Longshot" when E would take a weapon: the sim's reach rule (sim/drops.ts `reachable`). */
+  /** "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts). */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
-    let best = PICKUP_RADIUS;
-    let name = "";
-    for (const d of ctx.sim.state.drops) {
-      if (!d.fromRack && d.z > PICKUP_REACH_Z) continue;
-      const dist = Math.hypot(d.x - me.x, d.y - me.y);
-      if (dist <= best && tilesClear(ctx.sim.map, me.x, me.y, d.x, d.y)) {
-        best = dist;
-        name = WEAPONS[d.item.id].name;
-      }
-    }
-    return name ? `[E] Pick up ${name}` : "";
+    const e = interactable(ctx.sim, me);
+    return e?.kind === PICKUP.id ? `[E] Pick up ${WEAPONS[(e as PickupEntity).item.id].name}` : "";
   }
 
   /** A gamepad in a menu: d-pad moves, A presses, B backs out. */

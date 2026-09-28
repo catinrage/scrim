@@ -80,7 +80,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     await press(page, "KeyG");
     await step(page, 1.2);
     check(!(await text(page, '[data-ui="hint"]')).includes("Pick up"), "G tosses the Carbine out of reach: no pickup hint");
-    await run(page, `(() => { const d = __echo.game.sim.state.drops.find((x) => !x.fromRack); __echo.teleport(d.x - 0.8, d.y); })()`);
+    await run(page, `(() => { const d = __echo.game.sim.state.entities.find((x) => x.kind === "pickup" && x.rack < 0); __echo.teleport(d.x - 0.8, d.y); })()`);
     await step(page, 0.2);
     check((await text(page, '[data-ui="hint"]')).includes("Pick up Carbine"), `a gun within reach: ${await text(page, '[data-ui="hint"]')}`);
     await press(page, "KeyE");

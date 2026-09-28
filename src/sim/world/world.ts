@@ -26,7 +26,7 @@ import type { SimContext } from "../context";
 import type { SimEventMap } from "../events";
 import type { SimState, Soldier } from "../state";
 import { LAYER, type Entity, type EntityFields, type EntityKindDef, type EntityKindId, type Phase } from "./entity";
-import { ENTITY_KINDS, kindOf } from "./kinds";
+import { entityKinds, kindOf } from "./kinds";
 import { HASH_PAD, SpatialHash, type HashSlot } from "./spatial-hash";
 
 /** What the store needs from the sim: the state it lives in, the map's size, and the event channel. */
@@ -88,10 +88,28 @@ export class World {
    * factory per kind keeps the record's shape fixed). Emits `entity`.
    */
   spawn<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>): E {
-    const st = this.host.state;
+    return this.add(kind, fields, this.host.state.nextId++);
+  }
+
+  /**
+   * Put what the map places into the world at populate (racks, item spawns;
+   * later vehicles, emplacements): as `spawn`, with an id from the map's own
+   * range (`state.nextMapId`, MAP_IDS). The dummies keep theirs from
+   * `nextId`, as they had them before the store.
+   */
+  place<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>): E {
+    return this.add(kind, fields, this.host.state.nextMapId++);
+  }
+
+  private add<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>, id: number): E {
     const { x, y, z, vx, vy, vz, angle, owner, team, ...own } = fields as EntityFields<Entity> & Record<string, unknown>;
-    const e = { id: st.nextId++, kind: kind.id, x, y, z, vx, vy, vz, angle, owner, team, dead: false, ...own } as unknown as E;
-    st.entities.push(e);
+    const e = { id, kind: kind.id, x, y, z, vx, vy, vz, angle, owner, team, dead: false, ...own } as unknown as E;
+    // In id order: after everything with a lower id (a spawn goes before the map's range at the end).
+    const list = this.host.state.entities;
+    let at = list.length;
+    while (at > 0 && list[at - 1]!.id > id) at--;
+    if (at === list.length) list.push(e);
+    else list.splice(at, 0, e);
     this.byId.set(e.id, e);
     this.version++;
     this.index(e);
@@ -166,8 +184,9 @@ export class World {
     const due = this.due;
     due.length = 0;
     for (const e of this.host.state.entities) if (!e.dead && kindOf(e).phase === phase) due.push(e);
-    for (const id in ENTITY_KINDS) {
-      const kind = ENTITY_KINDS[id]!;
+    const kinds = entityKinds();
+    for (const id in kinds) {
+      const kind = kinds[id]!;
       if (kind.phase === phase) kind.begin?.(ctx);
     }
     for (const e of due) if (!e.dead) kindOf(e).step?.(ctx, e);

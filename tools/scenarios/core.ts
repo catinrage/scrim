@@ -194,8 +194,8 @@ export const CORE_SCENARIOS: Scenarios = {
     await expectEvent(page, "1 draws the carbine", "switch", () => page.keyboard.press("Digit1"));
     await until(page, idle);
     await expectEvent(page, "G drops the carbine", "drop", () => page.keyboard.press("KeyG"));
-    await until(page, `__echo.game.sim.state.drops.some((d) => !d.fromRack && d.z <= 0.001 && Math.hypot(d.vx, d.vy) < 0.05)`);
-    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.drops.find((d) => !d.fromRack))`)) as string) as { x: number; y: number };
+    await until(page, `__echo.game.sim.state.entities.some((d) => d.kind === "pickup" && d.rack < 0 && d.z <= 0.001 && Math.hypot(d.vx, d.vy) < 0.05)`);
+    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.entities.find((d) => d.kind === "pickup" && d.rack < 0))`)) as string) as { x: number; y: number };
     await run(page, `__echo.teleport(${drop.x - 0.5}, ${drop.y})`);
     await expectEvent(page, "E picks it up", "pickup", () => page.keyboard.press("KeyE"));
     await expectEvent(page, "F: flashlight", "flashlight", () => page.keyboard.press("KeyF"));

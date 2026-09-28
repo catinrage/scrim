@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { Sim } from "../src/sim/sim";
 import { LAYER, type Entity } from "../src/sim/world/entity";
-import { addTestKind } from "../src/sim/world/kinds";
+import { addTestKind, kindOf } from "../src/sim/world/kinds";
 import { HASH_CELL, HASH_PAD, SpatialHash, type HashSlot } from "../src/sim/world/spatial-hash";
 import { DUST_YARD } from "./golden/maps";
 import { RANGE } from "./sim-fixtures";
@@ -105,12 +105,13 @@ describe("World.near / along / verify", () => {
     const out: number[] = [];
     const layersOf = (id: number): number => {
       const e = sim.world.get(id);
-      if (e) return e.kind === BLOB.id ? BLOB.layers : e.kind === TRIGGER.id ? TRIGGER.layers : 0;
+      if (e) return kindOf(e).layers;
       return sim.state.soldiers.some((s) => s.id === id) ? LAYER.Body : 0;
     };
+    // Everything: the soldiers, the blobs, and what the range holds itself (its rack's weapon).
     const everything = () => [
       ...sim.state.soldiers.map((s) => ({ id: s.id, x: s.x, y: s.y, e: s.radius })),
-      ...sim.state.entities.filter((e) => !e.dead).map((e) => ({ id: e.id, x: e.x, y: e.y, e: (e as Blob).r })),
+      ...sim.state.entities.filter((e) => !e.dead).map((e) => ({ id: e.id, x: e.x, y: e.y, e: kindOf(e).extent(e) })),
     ];
     for (let round = 0; round < 400; round++) {
       // Everything drifts up to HASH_PAD from where it was last synced; now and then some go, some come, and a sync.

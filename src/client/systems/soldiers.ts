@@ -28,6 +28,7 @@
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import { PICKUP } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
 import { activeWeapon } from "../../sim/soldiers";
@@ -299,10 +300,10 @@ export function soldierSystem(): ClientSystem {
     for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
     for (const d of ctx.sim.world.all(DUMMY)) dummyOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
     if (lagged.size > 0) {
-      const drops = ctx.sim.state.drops;
-      lagged.prune((id) => drops.some((d) => d.id === id));
-      for (const d of drops) {
-        frame.interp.pose(d.id, d.x, d.y, d.z, d.rot, frame.alpha, interp);
+      const world = ctx.sim.world;
+      lagged.prune((id) => world.get(id)?.kind === PICKUP.id);
+      for (const d of world.all(PICKUP)) {
+        frame.interp.pose(d.id, d.x, d.y, d.z, d.angle, frame.alpha, interp);
         lagged.record(d.id, frame.time, interp, Math.hypot(d.vx, d.vy, d.vz) > 1e-3);
       }
     }
@@ -342,9 +343,9 @@ export function soldierSystem(): ClientSystem {
       drawDummy(out, cam, r.rig, d.x, d.y, d.facing, r.seed, frame.time, r.buf);
       stats.dummies++;
     }
-    for (const d of state.drops) {
-      if (d.fromRack) continue;
-      frame.interp.pose(d.id, d.x, d.y, d.z, d.rot, frame.alpha, interp);
+    for (const d of ctx.sim.world.all(PICKUP)) {
+      if (d.rack >= 0) continue;
+      frame.interp.pose(d.id, d.x, d.y, d.z, d.angle, frame.alpha, interp);
       if (!lagged.pose(d.id, frame.time, interp)) continue;
       drawDrop(out, cam, d, interp);
       stats.drops++;

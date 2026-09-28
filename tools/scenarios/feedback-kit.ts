@@ -70,7 +70,7 @@ export async function bodyAndDrop(page: Page, id: number): Promise<{ body: { x: 
       page,
       `(() => { const b = __echo.ext.soldier.shown(${id}); const S = 1.18;
         const body = b ? { x: +(b.pelvis.x * S).toFixed(2), y: +(b.pelvis.y * S).toFixed(2) } : null;
-        const drops = __echo.game.sim.state.drops.filter((d) => !d.fromRack);
+        const drops = __echo.game.sim.state.entities.filter((d) => d.kind === "pickup" && d.rack < 0);
         let drop = null, best = Infinity;
         for (const d of drops) { const k = body ? Math.hypot(d.x - body.x, d.y - body.y) : 0; if (k < best) { best = k; drop = { x: +d.x.toFixed(2), y: +d.y.toFixed(2) }; } }
         return JSON.stringify({ body, drop }); })()`,

@@ -5,10 +5,11 @@ import { PICKUP_RADIUS, RACK_RESPAWN } from "../src/sim/drops";
 import { nextRandom } from "../src/sim/random";
 import { MIN_DEAD_TIME } from "../src/sim/respawn";
 import { Sim } from "../src/sim/sim";
-import { fullItem, type Soldier } from "../src/sim/state";
+import type { Soldier } from "../src/sim/state";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 import { DIAG } from "./sim-yards";
+import { addPickup, loose, pickups, racks } from "./world-fixtures";
 
 /** Tap the trigger every 20 ticks (each shot a first shot: on target). */
 const taps = (sim: Sim, id: number, n: number, aimAngle = 0): Logged[] =>
@@ -127,9 +128,9 @@ describe("death", () => {
     expect(drops[0]).toMatchObject({ soldierId: victim.id, weapon: "longshot" });
     expect(drops[0]!.vx).toBeGreaterThan(0);
     runTicks(sim, 64 * 3);
-    const d = sim.state.drops.find((x) => x.id === drops[0]!.dropId)!;
+    const d = pickups(sim).find((x) => x.id === drops[0]!.dropId)!;
     expect(d.item).toEqual({ id: "longshot", mag: 3, reserve: WEAPONS.longshot.reserve });
-    expect(d.fromRack).toBe(false);
+    expect(d.rack).toBe(-1);
     expect([d.z, d.vx, d.vy, d.vz]).toEqual([0, 0, 0, 0]);
     expect(d.x).toBeGreaterThan(fellAt + 0.5);
   });
@@ -145,7 +146,7 @@ describe("death", () => {
       const at = { x: victim.x, y: victim.y };
       kill(sim, killer, victim);
       runTicks(sim, 64 * 3);
-      const d = sim.state.drops.find((x) => !x.fromRack)!;
+      const d = loose(sim)[0]!;
       const along = d.x - at.x;
       const aside = d.y - at.y;
       expect(Math.abs(aside) > 0.6 || along > 2.3).toBe(true);
@@ -162,7 +163,7 @@ describe("death", () => {
     victim.slots[0]!.mag = 3;
     kill(sim, killer, victim);
     runTicks(sim, 64 * 2);
-    const drop = sim.state.drops.find((d) => !d.fromRack)!;
+    const drop = loose(sim)[0]!;
     killer.x = drop.x - PICKUP_RADIUS * 0.8;
     killer.y = drop.y;
     const log = runTicks(sim, 2, (i) => new Map([[killer.id, cmd({ buttons: i === 0 ? BUTTON.Use : 0 })]]));
@@ -173,7 +174,7 @@ describe("death", () => {
     const swapped = of(log, "drop");
     expect(swapped).toHaveLength(1);
     expect(swapped[0]).toMatchObject({ soldierId: killer.id, weapon: "carbine" });
-    expect(sim.state.drops.some((d) => d.id === drop.id)).toBe(false);
+    expect(pickups(sim).some((d) => d.id === drop.id)).toBe(false);
   });
 
   test("E out of reach does nothing", () => {
@@ -188,8 +189,7 @@ describe("death", () => {
     // The diagonal room: blocks at (k, k) touch at their corners and seal the lower-left half from the rest.
     const sim = new Sim(DIAG, { seed: 1, rules: { botsAi: false } });
     const s = addAt(sim, 7.7, 8.3);
-    const beyond = { id: sim.state.nextId++, item: fullItem("longshot"), x: 8.15, y: 7.85, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, age: 0, fromRack: false };
-    sim.state.drops.push(beyond);
+    const beyond = addPickup(sim, "longshot", 8.15, 7.85);
     expect(Math.hypot(beyond.x - s.x, beyond.y - s.y)).toBeLessThan(PICKUP_RADIUS);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Use })]]));
     expect(of(log, "pickup")).toHaveLength(0);
@@ -202,16 +202,16 @@ describe("death", () => {
 
   test("a rack hands out a fresh weapon and refills after a while", () => {
     const sim = rangeSim();
-    expect(sim.state.racks).toHaveLength(1);
-    const rackDrop = sim.state.drops.find((d) => d.fromRack)!;
+    expect(racks(sim)).toHaveLength(1);
+    const rackDrop = pickups(sim).find((d) => d.rack >= 0)!;
     expect(rackDrop.item.id).toBe("longshot");
     const s = addAt(sim, rackDrop.x + 0.8, rackDrop.y);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Use })]]));
     expect(of(log, "pickup")[0]).toMatchObject({ weapon: "longshot", fromRack: true });
     expect(s.slots[0]).toEqual({ id: "longshot", mag: WEAPONS.longshot.magazine, reserve: WEAPONS.longshot.reserve });
-    expect(sim.state.drops.some((d) => d.fromRack)).toBe(false);
+    expect(pickups(sim).some((d) => d.rack >= 0)).toBe(false);
     runTicks(sim, Math.ceil((RACK_RESPAWN * 64) / 1) + 2);
-    expect(sim.state.drops.filter((d) => d.fromRack)).toHaveLength(1);
+    expect(pickups(sim).filter((d) => d.rack >= 0)).toHaveLength(1);
   });
 
   test("a soldier can drop the gun in hand", () => {
