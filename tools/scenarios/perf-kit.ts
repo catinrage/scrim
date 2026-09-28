@@ -5,11 +5,25 @@
  * the measured frame is the same on every run.
  */
 import type { Page } from "playwright-core";
-import { fail, run } from "./common";
+import { fail, reopen, run } from "./common";
 
 export const FIRE = 1;
 const ALT = 2;
 export const js = (v: unknown): string => JSON.stringify(v);
+
+/** The page options every perf scenario runs with (pass them as SHOT_QUERY to skip a reload). */
+export const PERF_QUERY = "bots=2v3&ai=1";
+
+/**
+ * Reload with PERF_QUERY unless the harness already opened the page with it
+ * (a reload right after the first build can wait a long time on a GPU process
+ * still optimising the first page's programs).
+ */
+export async function openPerf(page: Page): Promise<void> {
+  const have = new URL(page.url()).searchParams;
+  if ([...new URLSearchParams(PERF_QUERY)].every(([k, v]) => have.get(k) === v)) return;
+  await reopen(page, PERF_QUERY);
+}
 
 /** Where the fight is framed (the camera is pinned here for every measured frame). */
 export const VIEW = { x: 28, y: 13 };

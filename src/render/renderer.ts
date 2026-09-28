@@ -22,6 +22,7 @@ import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { GpuTimer } from "./gpu-timer";
 import { visibleEntities } from "./entity-list";
+import { ElementSize } from "../core/element-size";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 
@@ -56,6 +57,8 @@ interface ParticleStream {
 export class Renderer implements ProgramRegistry {
   readonly gl: GL;
   private readonly canvas: HTMLCanvasElement;
+  /** The canvas' CSS size, measured only after it changes (no forced layout per frame). */
+  private readonly cssSize: ElementSize;
   private readonly ubo: WebGLBuffer;
   private readonly uboData = new Float32Array(UBO_FLOATS);
   private readonly emptyVao: WebGLVertexArrayObject;
@@ -103,6 +106,7 @@ export class Renderer implements ProgramRegistry {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
+    this.cssSize = new ElementSize(canvas);
     const gl = canvas.getContext("webgl2", {
       antialias: false,
       alpha: false,
@@ -158,11 +162,16 @@ export class Renderer implements ProgramRegistry {
     this.resize();
   }
 
-  /** Match the drawing buffer to the canvas' CSS size (capped for performance). */
-  resize(): void {
+  /**
+   * Match the drawing buffer to the canvas' CSS size (capped for performance).
+   * `measure`: read the size again now (after a viewport change the observers
+   * have not reported yet, e.g. from the shot harness).
+   */
+  resize(measure = false): void {
+    if (measure) this.cssSize.invalidate();
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const cssW = Math.max(1, this.canvas.clientWidth);
-    const cssH = Math.max(1, this.canvas.clientHeight);
+    const cssW = this.cssSize.width;
+    const cssH = this.cssSize.height;
     let w = Math.round(cssW * dpr);
     let h = Math.round(cssH * dpr);
     const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / (w * h))) * this.renderScale;

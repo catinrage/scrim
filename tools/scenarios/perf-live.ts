@@ -7,7 +7,8 @@
  */
 import type { Page } from "playwright-core";
 import { run, type Scenarios } from "./common";
-import { js, PLACES, VIEW } from "./perf-kit";
+import { js, PERF_QUERY, PLACES, VIEW } from "./perf-kit";
+import { printProfile, type CpuProfile } from "./perf-profile";
 
 /** Reload the page on the real-time loop (not ?manual) with `query`, and wait for the shaders. */
 async function openLive(page: Page, query: string): Promise<void> {
@@ -29,22 +30,27 @@ const SAMPLE_LIVE = (ms: number): string => `(async () => {
   const g = __echo.game; const perf = __echo.ext.perf;
   const js = []; const gaps = [];
   const advance = g.advance;
-  g.advance = function (s, r) { const t0 = performance.now(); advance.call(this, s, r); js.push(performance.now() - t0); };
+  // Hitches: frames over 50 ms, with the entity shaders drawn for the first time just before them.
+  const seen = window.__seenShaders ??= new Set(); const fresh = []; const hitches = []; let frameNo = 0;
+  const render = g.renderer.render;
+  g.renderer.render = function (view) { for (const e of view.entities) if (!seen.has(e.shader)) { seen.add(e.shader); fresh.push([frameNo, e.shader + (e.additive ? "+" : "")]); } return render.call(this, view); };
+  g.advance = function (s, r) { const t0 = performance.now(); advance.call(this, s, r); const ms = performance.now() - t0; js.push(ms); frameNo++;
+    if (ms > 50) hitches.push({ frame: frameNo, ms: Math.round(ms), fresh: fresh.filter(([f]) => f >= frameNo - 3).map(([, id]) => id) }); };
   perf.gpu(true); perf.reset();
   const until = performance.now() + ${ms};
   let last = 0;
   await new Promise((done) => { const tick = (now) => { if (last) gaps.push(now - last); last = now; if (now < until) requestAnimationFrame(tick); else done(); }; requestAnimationFrame(tick); });
-  const gpu = perf.timings(); perf.gpu(false); delete g.advance;
+  const gpu = perf.timings(); perf.gpu(false); delete g.advance; delete g.renderer.render;
   const q = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return Math.round(s[Math.min(s.length - 1, Math.floor(s.length * f))] * 100) / 100; };
   const mean = (xs) => Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 100) / 100;
   return JSON.stringify({ frames: gaps.length, fps: Math.round(1000 / mean(gaps) * 10) / 10, frame: { mean: mean(gaps), p50: q(gaps, 0.5), p95: q(gaps, 0.95), max: q(gaps, 1) },
     js: { mean: mean(js), p50: q(js, 0.5), p95: q(js, 0.95), max: q(js, 1) }, gpu: { total: gpu.total, median: gpu.median, passes: gpu.passes },
-    scale: g.renderer.renderScale, size: [g.renderer.width, g.renderer.height], counts: { lights: g.stats.lights, entities: g.stats.entities, particles: g.stats.particles } });
+    hitches, scale: g.renderer.renderScale, size: [g.renderer.width, g.renderer.height], counts: { lights: g.stats.lights, entities: g.stats.entities, particles: g.stats.particles } });
 })()`;
 
 /** Open the live 3 v 3 at 1080p, render scale pinned to 1 and adaptive resolution frozen; the roster's [name, id]. */
 async function setupLive(page: Page): Promise<[string, number][]> {
-  await openLive(page, "bots=2v3&ai=1");
+  await openLive(page, PERF_QUERY);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { fogOfWar: true, godMode: true }); g.applySettings(); g.perf.cooldown = 1e9; g.renderer.renderScale = 1; })()`);
   return JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
@@ -60,46 +66,6 @@ async function stageLive(page: Page, ids: [string, number][], time: "golden" | "
   const stress = process.env.PERF_STRESS !== "0";
   await run(page, stress ? `__echo.ext.perf.stress({ lights: 16, particles: 3000, x: ${VIEW.x}, y: ${VIEW.y} })` : "__echo.ext.perf.stress(null)");
   await run(page, `__echo.ext.perf.settle(3000)`);
-}
-
-interface CpuProfile {
-  nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; children?: number[] }[];
-  samples: number[];
-  timeDeltas: number[];
-}
-
-/** Top functions by self time and by total time (ms per frame). */
-function printProfile(profile: CpuProfile, frames: number): void {
-  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
-  const self = new Map<number, number>();
-  profile.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000));
-  const parent = new Map<number, number>();
-  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
-  const key = (id: number): string => {
-    const f = byId.get(id)!.callFrame;
-    return `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
-  };
-  const selfBy = new Map<string, number>();
-  const totalBy = new Map<string, number>();
-  for (const [id, ms] of self) {
-    selfBy.set(key(id), (selfBy.get(key(id)) ?? 0) + ms);
-    // Count each function once per sample stack (recursion).
-    const seen = new Set<string>();
-    for (let at: number | undefined = id; at !== undefined; at = parent.get(at)) {
-      const k = key(at);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      totalBy.set(k, (totalBy.get(k) ?? 0) + ms);
-    }
-  }
-  const top = (m: Map<string, number>, n: number) =>
-    [...m.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, n)
-      .map(([k, ms]) => `  ${(ms / frames).toFixed(3).padStart(7)} ms/frame  ${k}`)
-      .join("\n");
-  console.log(`[perf-profile] self time, ${frames} frames:\n${top(selfBy, Number(process.env.PERF_TOP ?? 30))}`);
-  console.log(`[perf-profile] total time:\n${top(totalBy, Number(process.env.PERF_TOP ?? 30))}`);
 }
 
 export const PERF_LIVE_SCENARIOS: Scenarios = {
@@ -137,6 +103,6 @@ export const PERF_LIVE_SCENARIOS: Scenarios = {
     const live = JSON.parse((await run(page, SAMPLE_LIVE(Number(process.env.PERF_MS ?? 5000)))) as string) as Record<string, unknown>;
     const { profile } = await cdp.send("Profiler.stop");
     console.log(`[perf-profile] ${JSON.stringify(live)}`);
-    printProfile(profile as unknown as CpuProfile, live.frames as number);
+    await printProfile(page, profile as unknown as CpuProfile, live.frames as number);
   },
 };
