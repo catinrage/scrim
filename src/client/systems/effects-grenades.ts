@@ -2,7 +2,8 @@
  * Grenades before they go off (effects track, PLAN §4 "Grenades", §3): the
  * SDF grenades in flight (tumbling, a faint trail) and rolling, with a soft
  * shadow cast along the sun; the predicted arc as a dot trail while the local
- * player holds one (the sim's predictArc, bounces and landing marked); sparks
+ * player holds one (the sim's throwArc, the dots' shadows cast along the sun
+ * by effects-arc-shadow.ts, bounces and landing marked); sparks
  * and dust where they bounce. The smoke canister is drawn at its cloud once
  * the cloud starts (effects-blasts).
  */
@@ -16,6 +17,7 @@ import type { GrenadeKind } from "../../sim/types";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
+import { sunShadowAt } from "./effects-arc-shadow";
 import type { FrameInfo } from "../system";
 import { TIER, type FxEnv } from "./effects-core";
 import { ARC_COLOR, DUST, SPARK, scale } from "./effects-palette";
@@ -56,6 +58,34 @@ function predicted(map: GameMap, s: Soldier, aim: number, dist: number): ArcPred
   c.kind = s.grenadeKind;
   c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist }, s.grenadeKind);
   return c.arc;
+}
+
+/** An arc dot's shadow: the grenade's soft footprint (shadow mode), set down where the sun casts it. */
+const spot = { x: 0, y: 0, z: 0 };
+const SHADOW_P0 = [0, 0, 0, 1];
+const SHADOW_P1 = [0, 0, 0, 0];
+/**
+ * Its radius (m) at the ground, growing with height; its darkness against
+ * the dot's alpha, fading with height; and how far along the floor from its
+ * dot it may fall (m) before it fades out: a low sun throws the shadows of a
+ * high arc metres away, where they read as a stray dotted line, not as the
+ * arc's height. So at noon every dot has its shadow close under it; at golden
+ * hour only the low end of the throw does, meeting the arc where it lands.
+ */
+const ARC_SHADOW = { radius: 0.045, spread: 0.3, dark: 0.75, fade: 0.35, reach: 1.5, reachFade: 1.5 };
+
+function arcShadow(out: DrawLists, map: GameMap, x: number, y: number, z: number, alpha: number): void {
+  const sun = out.sky.sunDir;
+  if (alpha < 0.01 || !sunShadowAt(map, x, y, z, sun, spot)) return;
+  const far = Math.min(1, Math.max(0, (Math.hypot(spot.x - x, spot.y - y) - ARC_SHADOW.reach) / ARC_SHADOW.reachFade));
+  if (far >= 1) return;
+  const h = z - spot.z;
+  const r = ARC_SHADOW.radius * (1 + h * ARC_SHADOW.spread);
+  SHADOW_P1[0] = r;
+  SHADOW_P1[1] = r;
+  SHADOW_P1[2] = ((1 - far) * alpha * ARC_SHADOW.dark) / (1 + h * ARC_SHADOW.fade);
+  // Drawn a little long along the sun, as the grenade's own shadow is.
+  out.entities.add("grenade", spot.x, spot.y, spot.z + 0.004, Math.atan2(sun[1], sun[0]), r * 2.4, r * 2.4, ORDER_SHADOW, SHADOW_P0, SHADOW_P1);
 }
 
 function emitDot(fx: FxEnv, x: number, y: number, z: number, size: number, color: RGB, alpha: number, kind: number): void {
@@ -132,25 +162,31 @@ export function grenadeTrails(fx: FxEnv): void {
 }
 
 /**
- * While the local player holds a grenade: the throw it would make, as dots
- * (bright once the pin is out), bounce marks and a ring where it ends up.
+ * While the local player holds a grenade: the throw it would make — one
+ * throw, aimed at the cursor (sim/grenades.ts throwArc) — as dots (bright
+ * once the pin is out) with their shadows cast along the sun (so the eye
+ * reads how high it flies; none by night: the moon casts none worth seeing),
+ * bounce marks, and a ring where it ends up: on open ground, on the cursor.
  */
-export function drawArc(fx: FxEnv, frame: FrameInfo): number {
+export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   const { ctx } = fx;
   const s = ctx.sim.soldier(ctx.localId);
   if (!s || !s.alive || s.activeSlot !== 3 || s.drawTimer > 0 || s.actionTimer > 0) return 0;
   const kind = s.grenadeKind;
+  const map = ctx.sim.map;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
-  const arc = predicted(ctx.sim.map, s, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
+  const arc = predicted(map, s, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
   const pinned = s.grenadeHold > 0;
   const color = ARC_COLOR[kind];
   const strength = pinned ? 1 : 0.4;
+  const sunlit = 1 - fx.dark;
   const n = arc.points.length;
   let dots = 0;
   for (let i = ARC_EVERY; i < n; i += ARC_EVERY) {
     const p = arc.points[i]!;
-    const t = i / n;
-    emitDot(fx, p.x, p.y, p.z + 0.06, 0.05, color, strength * (0.9 - t * 0.45), GLOW_KIND.Glow);
+    const alpha = strength * (0.9 - (i / n) * 0.45);
+    emitDot(fx, p.x, p.y, p.z + 0.06, 0.05, color, alpha, GLOW_KIND.Glow);
+    arcShadow(out, map, p.x, p.y, p.z + 0.06, alpha * sunlit);
     dots++;
   }
   for (const b of arc.bounces) emitDot(fx, b.x, b.y, b.z + 0.03, 0.14, color, strength * 0.8, GLOW_KIND.Ring);
