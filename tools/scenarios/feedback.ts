@@ -30,15 +30,19 @@
  *   screen) fights; one 21 m away (off it) never fires, though both have a
  *   clear line.
  *
+ * - `fb-live` (feedback-live.ts): all five together in the real-time loop.
+ *
  * Bots are puppets or stand still unless a scenario says otherwise, so the
  * stills are the same every run.
  */
 import { fail, run, type Scenarios } from "./common";
 import { arm, FIRE, grenadeInHand, hold, stepUntil, warmUp } from "./effects-kit";
 import { bodyAndDrop, botState, countShots, gpuSightCheck, report, smokeAt, throwAt } from "./feedback-kit";
+import { FEEDBACK_LIVE_SCENARIOS } from "./feedback-live";
 import { countEvents, expectCounts, frameAt, js, put, recruit, stage } from "./signature-kit";
 
 export const FEEDBACK_SCENARIOS: Scenarios = {
+  ...FEEDBACK_LIVE_SCENARIOS,
   async "fb-carve"(page, snap) {
     const [me, viper] = await stage(page, { time: "noon", keepBots: 1, ai: false, god: true });
     // The player on courtyard sand, a cloud east of him, Viper behind it.
