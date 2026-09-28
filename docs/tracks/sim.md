@@ -114,7 +114,9 @@ scope and resets the burst, spread and fire cooldown.
   block would strike its top (`nz` 1, z = the top); level bullets never do.
 
 **Damage and death.**
-- `damage × falloff^(distance / 10)`, rounded, at least 1.
+- `damage × falloff^((distance − falloffStart) / 10)`, rounded, at least 1: full damage within `falloffStart` (0 but
+  for the Scattergun: 4 m, where all twelve pellets of a still shot land, 9 × 12 = 108, a kill; then falloff 0.35 per
+  10 m, so two pumps at 5–6 m and next to nothing from 13 m; `tests/sim-feel.test.ts`).
 - Armour takes ⌊damage / 2⌋ while it lasts. `hit.damage` is what the hp lost, and `hit.armourDamage` is what the
   armour took.
 - God mode spares humans only. The hit is still emitted, with damage 0.
@@ -236,7 +238,7 @@ full after 2.5 s without a hit. Dummy kills do not score.
   6 rad/s; aim error 0.14 rad on first sight (0.05 on a quick re-sight) shrinking at 1.6/s to 0.012 while the target
   stays in sight, swaying slowly either side. Bursts (carbine 3–6, sidearm 2–3, scattergun and Longshot 1): it stops
   first and shoots only below 55 % of run speed (counter-strafe), pauses 0.3–0.7 s, strafes between bursts (0.35–0.8 s
-  legs), closes in beyond its weapon's range (carbine 22, sidearm 14, scattergun 7, Longshot 45 m), backs off inside
+  legs), closes in beyond its weapon's range (carbine 22, sidearm 14, scattergun 4 — its one-shot range —, Longshot 45 m), backs off inside
   2.5 m. Semi-automatic and bolt guns are pressed afresh each shot. Reloads when empty; scopes the Longshot. Knife only:
   closes in and slashes.
 - **search**: path to where the enemy was last seen or heard, look round for 1.5 s, give up after 7 s (or when there is
