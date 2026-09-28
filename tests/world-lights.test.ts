@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { FrameBuilder, type DrawLists, type LightInput } from "../src/client/frame-builder";
 import { TIME_PRESETS } from "../src/client/sky";
 import { openings } from "../src/client/systems/ambience";
-import { floodlightPower, floodlightsOn, LAMP_POWER, lampLights, lanternPower } from "../src/client/systems/map-lights";
+import { floodlightPower, floodlightsOn, LAMP_POWER, LANTERN_NIGHT, lampLights, lanternPower, lanternShape } from "../src/client/systems/map-lights";
 import { awningRunSeeds, projectedBounds } from "../src/client/systems/props";
 import { coverAround, targetExposure } from "../src/client/systems/sky";
 import type { ClientContext, FrameInfo } from "../src/client/system";
@@ -19,7 +19,7 @@ import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import type { CasterView } from "../src/render/frame";
 import { PROP_PRELUDE } from "../src/render/glsl/entity-props";
 import { AWNING_FS } from "../src/render/glsl/entity-props-roof";
-import { MAX_CASTERS, MAX_LIGHTS } from "../src/render/frame-uniforms";
+import { LIGHT_FALLOFF, MAX_CASTERS, MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT, type PropPlacement } from "../src/sim/map-types";
@@ -51,8 +51,39 @@ describe("lamps", () => {
     const at = (h: number) => lampLights(props, h, 3, view(SPOTS.arcadeInside.x, SPOTS.arcadeInside.y)).filter((l) => !l.cone);
     const day = at(TIME_PRESETS.golden);
     const night = at(TIME_PRESETS.night);
-    expect(day.length).toBe(night.length);
-    expect(lum(day[0]!)).toBeLessThan(lum(night[0]!) * 0.6);
+    // At night the arcade's lanterns reach less far, so fewer of them touch the view; each burns brighter.
+    expect(night.length).toBeGreaterThanOrEqual(5);
+    for (const n of night) {
+      const d = day.find((l) => l.x === n.x && l.y === n.y)!;
+      expect(lum(d)).toBeLessThan(lum(n) * 0.6);
+    }
+  });
+
+  /** The floor's light at (x, y) from these lights, as the shader's pointLights adds it up (no shadows). */
+  const floorLight = (lights: readonly LightInput[], x: number, y: number): number =>
+    lights.reduce((sum, l) => {
+      const d = Math.hypot(l.x - x, l.y - y, l.z);
+      if (d > l.radius) return sum;
+      const u = d / l.radius;
+      return sum + (lum(l) * (1 - u * u) ** 2 * (l.z / d)) / (1 + d * d * (l.falloff ?? LIGHT_FALLOFF));
+    }, 0);
+
+  test("at night the arcade's pools stand apart, dark floor between them; by day they blend into the shade", () => {
+    // Regression: at full power with their day reach (4.6 m, four tiles apart) the pools overlapped and the arcade
+    // was brighter and flatter at night than by day, so a muzzle flash barely registered.
+    const lanternsAt = (h: number) => lampLights(props, h, 3, view(30.5, 6.5)).filter((l) => !l.cone);
+    const lantern = props.find((p) => p.kind === "lantern" && p.x === 30.5 && p.y === 6.5)!;
+    expect(lantern).toBeDefined();
+    const ratio = (h: number) => {
+      const ls = lanternsAt(h);
+      return floorLight(ls, lantern.x + 2, lantern.y) / floorLight(ls, lantern.x, lantern.y);
+    };
+    expect(ratio(TIME_PRESETS.night)).toBeLessThan(0.3);
+    expect(ratio(TIME_PRESETS.golden)).toBeGreaterThan(0.4);
+    // The day's arcade is as it was: its lanterns keep their reach and falloff.
+    for (const l of lanternsAt(TIME_PRESETS.golden)) expect(l.falloff).toBeCloseTo(LIGHT_FALLOFF, 6);
+    expect(lanternShape(TIME_PRESETS.golden)).toEqual({ reach: 1, falloff: LIGHT_FALLOFF, gain: 1 });
+    expect(lanternShape(TIME_PRESETS.night).reach).toBeCloseTo(LANTERN_NIGHT.reach, 2);
   });
 
   test("lamps whose light cannot reach the view are culled", () => {
@@ -246,7 +277,8 @@ describe("eye adaptation", () => {
     const g = TIME_PRESETS.golden;
     expect(targetExposure(g, 1)).toBeGreaterThan(skyExposure(g) * 1.35);
     expect(targetExposure(g, 0)).toBeCloseTo(skyExposure(g), 6);
+    // At night a roof does not open the eye at all: there is no glare outside to adapt from, and the lanterns do the work.
     const n = TIME_PRESETS.night;
-    expect(targetExposure(n, 1) / targetExposure(n, 0)).toBeLessThan(1.15);
+    expect(targetExposure(n, 1)).toBeCloseTo(targetExposure(n, 0), 2);
   });
 });
