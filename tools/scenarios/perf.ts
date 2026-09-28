@@ -7,7 +7,9 @@
  * GPU time of every pass (timer queries), plus the calm courtyard before the
  * fight and the CPU cost of a frame of the fight (sim, systems, particles,
  * frame building). `[perf] REPORT {…}` carries everything as JSON (and
- * PERF_REPORT=<file> writes it there).
+ * PERF_REPORT=<file> writes it there). PERF_QUICK=1: the golden fight at
+ * 1080p only; PERF_DETAIL=1: every entity draw timed; PERF_NOCULL=1: no
+ * entity culling (for a pixel diff against the culled frames).
  *
  * Deterministic (`?manual`, fixed steps, seeded sim and effects), so the same
  * frames can be compared before and after a rendering change:
@@ -124,6 +126,8 @@ export const PERF_SCENARIOS: Scenarios = {
     const info = await run(page, "JSON.stringify(__echo.ext.perf.info())");
     console.log(`[perf] ${info}`);
     const report: Record<string, unknown> = { info: JSON.parse(info as string) };
+    // PERF_NOCULL=1: draw every entity quad (the frames must match the culled ones pixel for pixel).
+    if (process.env.PERF_NOCULL) await run(page, "__echo.game.renderer.cullEntities = false");
     // The driver optimises freshly built programs in the background for several seconds: measure after that.
     await run(page, "__echo.ext.perf.settle(10000)");
     await run(page, `(() => { Object.assign(__echo.game.settings, { fogOfWar: true, godMode: true }); __echo.game.applySettings(); })()`);

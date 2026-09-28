@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { TEST_YARD } from "../src/maps/test-yard";
 import { GameMap } from "../src/sim/game-map";
-import { GRENADE, predictArc, stepGrenadeBody, THROW, throwLaunch, type Contact, type GrenadeBody } from "../src/sim/grenade-physics";
+import { GRENADE, predictArc, stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/grenade-physics";
+import { launchAt, THROW } from "../src/sim/grenade-throw";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
 import { TICK_DT } from "../src/sim/types";
@@ -35,27 +36,6 @@ describe("grenade flight", () => {
     expect(b.y).toBeCloseTo(2.5 + 0.5 * t, 9);
     expect(b.z).toBeCloseTo(1.5 + 4 * t - (G * t * t) / 2, 9);
     expect(b.vz).toBeCloseTo(4 - G * t, 9);
-  });
-
-  test("a throw leaves at the plan's speeds and angles, plus the thrower's velocity", () => {
-    const still = throwLaunch({ x: 5, y: 5, vx: 0, vy: 0, aim: 0.3 }, false);
-    expect(Math.hypot(still.vx, still.vy, still.vz)).toBeCloseTo(14, 9);
-    expect((Math.atan2(still.vz, Math.hypot(still.vx, still.vy)) * 180) / Math.PI).toBeCloseTo(18, 9);
-    expect(Math.atan2(still.vy, still.vx)).toBeCloseTo(0.3, 9);
-    expect(still).toMatchObject({ x: 5, y: 5, z: THROW.full.height, resting: false });
-    const lob = throwLaunch({ x: 5, y: 5, vx: 0, vy: 0, aim: 0 }, true);
-    expect(Math.hypot(lob.vx, lob.vy, lob.vz)).toBeCloseTo(7, 9);
-    expect((Math.atan2(lob.vz, lob.vx) * 180) / Math.PI).toBeCloseTo(35, 9);
-    expect(lob.z).toBeLessThan(still.z);
-    // A full throw clears low walls but never a 2.2 m wall.
-    const peak = still.z + still.vz ** 2 / (2 * G);
-    expect(peak).toBeGreaterThan(0.95 + 1);
-    expect(peak).toBeLessThan(PHYS_MAP.heightAt(16, 5) - 0.8);
-    expect(peak).toBeLessThan(2.2);
-    const running = throwLaunch({ x: 5, y: 5, vx: 4, vy: -1, aim: 0.3 }, false);
-    expect(running.vx - still.vx).toBeCloseTo(4 * THROW.inherit, 9);
-    expect(running.vy - still.vy).toBeCloseTo(-1 * THROW.inherit, 9);
-    expect(running.vz).toBe(still.vz);
   });
 });
 
@@ -269,7 +249,11 @@ describe("coming to rest", () => {
         x = rng.range(1.4, yard.w - 1.4);
         y = rng.range(1.4, yard.h - 1.4);
       } while (!clearOfSolids(x, y));
-      const b = throwLaunch({ x, y, vx: rng.range(-5, 5), vy: rng.range(-5, 5), aim: rng.range(-Math.PI, Math.PI) }, rng.chance(0.4));
+      // Throws of every strength, plus a random running start (the physics must take anything).
+      const [vx, vy, aim] = [rng.range(-5, 5), rng.range(-5, 5), rng.range(-Math.PI, Math.PI)];
+      const b = launchAt(x, y, aim, rng.chance(0.4) ? 7 : THROW.maxSpeed);
+      b.vx += vx;
+      b.vy += vy;
       fly(yard, b, 20, (g) => {
         expect(insideSolid(yard, g)).toBe(false);
         expect([g.x, g.y, g.z, g.vx, g.vy, g.vz].every(Number.isFinite)).toBe(true);
@@ -291,7 +275,7 @@ describe("coming to rest", () => {
 
 describe("predictArc", () => {
   test("is exactly the path the grenade will fly, bounces included", () => {
-    const launch = throwLaunch({ x: 3.5, y: 7.5, vx: 0, vy: 0, aim: -0.55 }, false);
+    const launch = launchAt(3.5, 7.5, -0.55, THROW.maxSpeed);
     const arc = predictArc(PHYS_MAP, launch, 4);
     const b = { ...launch };
     const real: { x: number; y: number; z: number }[] = [{ x: b.x, y: b.y, z: b.z }];
@@ -304,7 +288,7 @@ describe("predictArc", () => {
   });
 
   test("stops once the grenade rests, and leaves the launch body alone", () => {
-    const launch = throwLaunch({ x: 12.5, y: 2.5, vx: 0, vy: 0, aim: 0 }, true);
+    const launch = launchAt(12.5, 2.5, 0, 7);
     const copy = { ...launch };
     const arc = predictArc(PHYS_MAP, launch, 30);
     expect(launch).toEqual(copy);

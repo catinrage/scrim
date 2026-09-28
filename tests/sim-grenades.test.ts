@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { FLASH, flashAmount, HE, heDamageAt, SMOKE_DURATION, SMOKE_RADIUS } from "../src/sim/blast";
 import { BUTTON } from "../src/sim/command";
-import { predictArc, THROW, throwLaunch } from "../src/sim/grenade-physics";
-import { FUSE, PIN_TIME, REDRAW_TIME } from "../src/sim/grenades";
+import { THROW, throwSpeed } from "../src/sim/grenade-throw";
+import { FUSE, PIN_TIME, REDRAW_TIME, throwArc } from "../src/sim/grenades";
 import { lineOfSight } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";
 import type { Grenade, SimRules, Soldier } from "../src/sim/state";
@@ -47,7 +47,7 @@ function place(sim: Sim, kind: GrenadeKind, x: number, y: number, o: { z?: numbe
 }
 
 describe("throwing", () => {
-  test("Fire pulls the pin; releasing throws a full throw along the aim", () => {
+  test("Fire pulls the pin; releasing throws along the aim, as hard as the aim point is far", () => {
     const sim = yardSim();
     const s = addAt(sim, 3.5, 7.5, { aim: 0 });
     holding(s, "he");
@@ -57,24 +57,15 @@ describe("throwing", () => {
     expect(s.grenadeHold).toBe(1);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd()]]));
     const t = of(log, "throw")[0]!;
-    expect(t).toMatchObject({ soldierId: s.id, kind: "he", lob: false, x: 3.5, y: 7.5, z: THROW.full.height });
-    expect(Math.hypot(t.vx, t.vy, t.vz)).toBeCloseTo(14, 6);
+    expect(t).toMatchObject({ soldierId: s.id, kind: "he", lob: false, x: 3.5, y: 7.5, z: THROW.height });
+    // The command's aim point is 4 m off (cmd's default aimDist).
+    expect(Math.hypot(t.vx, t.vy, t.vz)).toBeCloseTo(throwSpeed(sim.map, 3.5, 7.5, 0, 4, FUSE.he), 9);
+    expect(Math.hypot(t.vx, t.vy, t.vz)).toBeLessThan(THROW.maxSpeed);
     expect(Math.atan2(t.vz, Math.hypot(t.vx, t.vy))).toBeCloseTo((18 * Math.PI) / 180, 6);
     expect(Math.atan2(t.vy, t.vx)).toBeCloseTo(0, 9);
     expect(sim.state.grenades.map((g) => g.id)).toEqual([t.grenadeId]);
     expect(sim.state.grenades[0]).toMatchObject({ kind: "he", ownerId: s.id, team: 0 });
     expect(s.grenadeHold).toBe(0);
-  });
-
-  test("Alt lobs: a short underhand throw", () => {
-    const sim = yardSim();
-    const s = addAt(sim, 3.5, 7.5);
-    holding(s, "flash");
-    hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), 0.4);
-    expect(s.grenadeHold).toBe(2);
-    const t = of(runTicks(sim, 1), "throw")[0]!;
-    expect(t).toMatchObject({ kind: "flash", lob: true, z: THROW.lob.height });
-    expect(Math.hypot(t.vx, t.vy, t.vz)).toBeCloseTo(7, 6);
   });
 
   test("a quick tap still throws, as soon as the pin is out", () => {
@@ -136,13 +127,15 @@ describe("throwing", () => {
     const s = addAt(sim, 3.5, 7.5, { aim: -0.4 });
     holding(s, "he");
     hold(sim, s.id, cmd({ aimAngle: -0.4, buttons: BUTTON.Fire }), 0.3);
-    const arc = predictArc(sim.map, throwLaunch(s, false), FUSE.he);
+    const arc = throwArc(sim.map, s, "he");
     runTicks(sim, 1, () => new Map([[s.id, cmd({ aimAngle: -0.4 })]]));
     const g = sim.state.grenades[0]!;
+    // Tick for tick until it rests (a 4 m throw rests before its fuse), then it lies where the arc ends.
     for (let k = 1; k < ticks(FUSE.he) - 1; k++) {
-      expect({ x: g.x, y: g.y, z: g.z }).toEqual(arc.points[k]!);
+      expect({ x: g.x, y: g.y, z: g.z }).toEqual(arc.points[Math.min(k, arc.points.length - 1)]!);
       runTicks(sim, 1);
     }
+    expect(arc.rested).toBe(true);
   });
 
   test("a soldier who dies holding a grenade never throws it", () => {
@@ -169,12 +162,12 @@ describe("throwing", () => {
 });
 
 describe("fuses", () => {
-  function throwAndWatch(kind: GrenadeKind, seconds: number, aim = 0, lob = false) {
+  /** A throw along the yard's open top row, aimed as far as a throw goes (so it is still rolling when the fuse runs out). */
+  function throwAndWatch(kind: GrenadeKind, seconds: number, aim = 0, aimDist: number = THROW.maxRange) {
     const sim = yardSim();
     const s = addAt(sim, 3.5, 1.5, { aim });
     holding(s, kind);
-    const button = lob ? BUTTON.Alt : BUTTON.Fire;
-    const log = runTicks(sim, ticks(seconds), (i) => new Map([[s.id, cmd({ aimAngle: aim, buttons: i < 16 ? button : 0 })]]));
+    const log = runTicks(sim, ticks(seconds), (i) => new Map([[s.id, cmd({ aimAngle: aim, aimDist, buttons: i < 16 ? BUTTON.Fire : 0 })]]));
     return { sim, s, log, thrown: of(log, "throw")[0]! };
   }
 

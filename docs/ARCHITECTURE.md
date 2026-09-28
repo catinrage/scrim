@@ -60,9 +60,12 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/weapons.ts`, `switching.ts`, `reload.ts`, `loadout.ts` | `stepWeapons` once per tick per living soldier (timers, switching, E / G, reload, trigger, recovery); keys 1–4, wheel, Q, the grenade cycle; magazine and shell reloads with keyframes; `heldItem`, `resetLoadout` |
 | `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; DDA through tiles (corner rule), then circles; falloff, armour, death |
 | `src/sim/drops.ts`, `respawn.ts`, `dummies.ts` | Loose weapons (tumble, settle, E pickup with a clear line, G drop, racks that refill); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies |
-| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`, `throwLaunch`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
-| `src/sim/los.ts` | **The** line of sight: `lineOfSight` (every solid blocks; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it) for bots and the fog of war; `clearLine` (3D, over low solids) for blasts, flashes and sound |
-| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts` | Bots think inside `step()` (patrol / engage / search), see by `lineOfSight`, hear sim events, A* with shortcuts, unstick and give way |
+| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`, `throwArc`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
+| `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
+| `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (drops, grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
+| `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
+| `src/sim/los.ts` | **The** line of sight: `lineOfSight` (every solid blocks; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out) for bots and the fog of war; `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule); `clearLine` (3D, over low solids) for blasts, flashes and sound |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `lineOfSight`, hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`) |
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
@@ -85,20 +88,24 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/world-props.ts` | Palm sizes and sway, lamp flicker, awnings, prop sun-shadow casters (`casterFor`, `cullCasters`) |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |
-| `src/client/post.ts`, `sky.ts`, `settings.ts`, `perf.ts`, `debug.ts` | Post defaults, time of day, sandbox settings, adaptive resolution, `window.__echo` |
+| `src/client/post.ts`, `sky.ts`, `settings.ts`, `perf.ts`, `debug.ts` | Post defaults, time of day, sandbox settings, adaptive resolution (M6: judged on trimmed one-second windows, backoff, undoes drops that do not pay; [tracks/perf.md](tracks/perf.md)), `window.__echo` |
+| `src/client/quality.ts` | Graphics quality presets (low / medium / high): resolution ceiling, light budget, particle budgets, bloom levels; applied by `Game.applySettings` |
+| `src/client/perf-debug.ts`, `src/client/systems/perf-stress.ts` | `__echo.ext.perf` (GPU timings, benches, CPU timing, A/B shader variants) and the stress top-up (16 lights, ~3,000 particles) |
+| `src/core/element-size.ts` | An element's CSS size, measured only after a ResizeObserver / window resize marks it stale (no forced layout per frame) |
 | `src/client/debug-ext.ts` | `registerDebug(track, helpers)`: per-track helpers under `__echo.ext.<track>` |
 | `src/render/frame.ts` | `FrameView` and everything in it — the renderer's only input |
 | `src/render/frame-uniforms.ts` | The std140 `Frame` block: layout table → GLSL + `packFrame` |
-| `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale` |
+| `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale`, `bloomLevels` (quality) |
+| `src/render/gpu-timer.ts`, `entity-list.ts` | Per-pass GPU timer queries (off and free unless asked); the entity draw list (quads that cannot reach the view are skipped, stable order, no allocation) |
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
 | `src/render/level-textures.ts` | Tile texture + wall-distance field |
 | `src/render/occlusion.ts`, `occlusion-layout.ts` | Occlusion rows: the pass, and the texel layout + sight constants shared by GLSL and the CPU reference (`client/sight.ts`) |
 | `src/render/decals.ts`, `decal-layout.ts` | The world decal map (effects track): `DECAL_RES`, `DECAL_KIND`, two layers (permanent marks; + fading footprints) |
-| `src/render/gpu-timer.ts` | Per-pass GPU timer queries (off by default, free when off) |
 | `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`) |
 | `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md) |
 | `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). Notes: [tracks/ui.md](tracks/ui.md) |
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots (real GPU under WSL, `SHOT_GPU=0` for SwiftShader; `SHOT_VIDEO=1` saves `<outDir>/<scenario>.webm`), production build |
+| `tools/perf-diff.ts`, `tools/png.ts` | Before / after pixel diff of two shot directories (mean, PSNR, share over a threshold) |
 | `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, fight, custom), one `<track>.ts` per track (+ `*-kit.ts` helpers), the lead's `signature.ts` (PLAN §8 moments: stills and a real-time clip each) and `m6.ts` (sound pings, prop shadows); `index.ts` merges; `common.ts` helpers (`run`, `fail`, `holdUntil`, `reopen`, `warmUp`) |
 | `tests/` | `bun test`: parser, collision, loop/interpolation/commands, sim determinism + reset, camera, render contracts, frame builder, smoke, registries, conventions (sim purity, no `console.log`, module size, no cross-project imports); each track's `sim-*`, `world-*`, `soldier-*`, `effects-*`, `audio-*`, `ui-*`, `perf-*`; the lead's `integration-*` (input → every sim feature; Dust Yard soak, grenades, fog of war vs the sim's line of sight, URL options; night flashlights, tracer-timed impact sounds, sound pings, prop casters in light rows, bots on long sightlines) |
 
@@ -136,13 +143,41 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (the default; grenades too), armour, `botsAi` (off: bots stand still), `botsFire` (off: they aim, never fire),
   `respawnDelay` 3 s, `botRespawnDelay` 4 s, `friendlyFire` (off), `botFlashlights` (appended in M6: each bot presses
   F until its light agrees, AI on or off; the client sets it from the time of day, `flashlightsAt(hours)`: darkness ≥
-  0.7, in `rulesFrom` and whenever the hour changes, so the sim stays pure).
+  0.7, in `rulesFrom` and whenever the hour changes, so the sim stays pure), and `botViewHalfWidth` /
+  `botViewHalfHeight` (appended in the feedback round: a bot's "screen", 13.3 × 7.5 m by default; `rulesFrom` pushes
+  the view height setting at 16:9).
 - **Line of sight** is one rule, `lineOfSight()` in `sim/los.ts`: every solid blocks (as for bullets, PLAN §3
   "Scale"), and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than `SMOKE_SEE_DEPTH` (0.75 m) into
   it along the line (per cloud; a grazing chord hides nothing). Bots see by it, `Visibility.canSee()` asks it (within
   `EYE_SIGHT_MAX`, 48 m), and the GPU's eye row walks the same rule per angle (`SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`);
   `tests/integration-dust-yard.test.ts` holds them together. Blasts, flashes and sound use `clearLine()` (3D, over
   low solids).
+- **Smoke carving** (`sim/smoke-carve.ts`): a bullet whose ray crosses a cloud adds a carve to `SmokeCloud.carves` —
+  a capsule of `CARVE.bullet.radius` (0.45 m) round the part of the ray inside the cloud — and an HE blast a disc of
+  its radius (4.5 m); a carve's open radius is `carveRadius()` = radius × (1 − (age / refill)²), refill 1.75 s
+  (bullet) / 3 s (blast); at most `CARVE.max` (16) per cloud (the most filled-in gives way), pruned once filled. Only
+  the *dense* stretches of a line count toward `SMOKE_SEE_DEPTH` (`denseSpans`: the cloud's disc less the open
+  carves), so `lineOfSight` — bots, flashbangs, `Visibility.canSee` — sees down a fresh tunnel. The eye row must walk
+  the same rule per angle (`smokeSeeReach(cloud, eye, dir, max)` is the CPU reference of one cloud's cut). Hitscan
+  damage ignores smoke.
+- **Bots' sight** (`sim/bot-senses.ts`): a living enemy on the bot's screen (`botView`: the rules' view rectangle
+  round the bot, leaned along its aim by `SENSES.lookAhead` × aim distance, ≤ `lookAheadMax` — the camera's
+  `LOOK_AHEAD`, `LOOK_AHEAD_MAX`, a test holds them equal), in line of sight, in its field of view (or within 3 m, or
+  its current target). A whiteout shrinks that screen (`sightScale`, to nothing at `BLIND.limit` 0.5). Hearing sends
+  a bot to search, never to fire.
+- **Flashbangs on bots** (`sim/bot-blind.ts`): below `BLIND.limit` a bot's aim error grows by `BLIND.aimError` ×
+  amount and its turn rate falls (`turnScale`); at or above it the bot enters mode `blind` (panic: maybe a 0.3–0.7 s
+  wild spray at its last known enemy position if it was fighting, then it turns away from the flash and staggers back
+  while `flashHold` lasts), and on recovery searches with a fresh reaction plus `BLIND.daze` (0.3–0.6 s, once).
+- **The throw** (`sim/grenade-throw.ts`): one mode. `throwLaunch(map, { x, y, aim, aimDist }, fuse)` leaves at
+  `THROW.pitch` from `THROW.height` with the speed (≤ `maxSpeed`) that, flown by `stepGrenadeBody` over the map's
+  floors with no walls, roofs or props, ends `min(aimDist, THROW.maxRange)` along the aim within the fuse (at rest, or
+  where the fuse runs out); the thrower's velocity is not added. `throwArc(map, thrower, kind)` (grenades.ts) is
+  `predictArc` of that launch for exactly the fuse's ticks (`fuseTicks`): what the client draws.
+- **Blast pushes** (`sim/blast-push.ts`): an HE shoves every loose drop (not racked) and every grenade by
+  `blastPush` (strength 1 − d / 6 m along the floor direction away from the blast, blocked by `clearLine`) ×
+  `PUSH.drop` 6.5 / `PUSH.grenade` 8 m/s, lift 0.45 of it, with spin; each emits `push`. The client applies the same
+  rule to corpses (`PUSH.corpse`) and particles (`PUSH.particle`) on `explode`. Living soldiers: no knockback.
 - **Grenade collisions** (`grenade-posts.ts`): props that block movement are upright cylinders (`GameMap.posts`:
   radius `PROP_INFO.block × scale`, top `PROP_INFO.top × scale`, taller than any throw without one); bodies (soldiers,
   standing dummies) are passed in each tick. `predictArc(map, launch, seconds)` runs the same exact physics (props
@@ -151,6 +186,12 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `botRespawnDelay`; `BotBrain` goal / stuck / dodge fields and `stuckCount`. Events appended: `shot.tracer?`,
   `shot.spread?`, `hit.distance?`, `pickup.fromRack?`; the M0 grenade events are now emitted. M6: `SimRules.botFlashlights`.
   Details, numbers and tuning knobs: [tracks/sim.md](tracks/sim.md).
+- **Appended state** (the feedback round): `SimRules.botViewHalfWidth`, `botViewHalfHeight`; `BotMode` `"blind"`;
+  `BotBrain.flashX` / `flashY` (where the flash that blinded it went off), `sprayTimer`, `dazeTimer`;
+  `SmokeCloud.carves: SmokeCarve[]` (`ax, ay, bx, by, radius, at` — the cloud's age when carved — `refill`).
+  `Soldier.grenadeHold` 2 (the lob) is no longer used. Events appended: `smokeCarve` (smokeId, source bullet / blast,
+  the axis, radius, refill) and `push` (the blast's grenadeId, drop or grenade, its id, where it was, the velocity
+  change). Notes: [tracks/feedback.md](tracks/feedback.md).
 - **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
   (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
   which the bot fires walking in until the target is well inside the primary's reach.
@@ -295,7 +336,8 @@ ui (sky first), then list order within a track. Systems listen for `reset` and `
 `SandboxSettings` (`client/settings.ts`) already holds every panel and settings-menu field the plan names: time of
 day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, slow motion, screen shake, the debug
 views, camera `viewHeight` / `cameraHeight` (pushed into the camera by `applySettings`), volumes (master, sfx,
-ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3).
+ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3). M6 appended
+`graphicsQuality` (`client/quality.ts`; the settings menu's Graphics › Quality, remembered with the preferences).
 
 ### Input (`core/input.ts` → `client/controls.ts` → `Command`)
 
@@ -303,7 +345,8 @@ ambience), damage numbers and the crosshair hit flash. Fog of war is on by defau
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
 arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, 1–4 slots (4 again cycles the grenade kind),
 wheel / Q next, previous, last, Space respawn; Tab, F1 / `` ` `` and Esc are the ui track's (scoreboard, panel,
-pause). Holding fire or alt with a grenade up pulls the pin (full throw / lob) and releasing throws.
+pause). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
+throw's distance); alt does nothing with a grenade in hand.
 `tests/integration-controls.test.ts` drives every binding through the sampler into the sim, and the `live` scenario
 does it with real key, mouse and wheel events. The ui appended gamepad menu actions (`menuUp`, `menuDown`,
 `menuAccept`, `menuBack`, exported with `PAD_BINDINGS`); menu keys never reach a command. Any open menu layer holds
@@ -317,7 +360,7 @@ sim (`setPaused`).
 following camera again), `restart()`, `timeOfDay(hours | "noon" | "golden" | "night")`, `slowMotion(1 | 0.5 | 0.25)`,
 `dump()`, `soldier(id?)`, `BUTTON` (bits for commands), `ext.<track>` (per-track helpers: `world` `stats()` /
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
-`audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()`, `perf` GPU timings, benches and stress), and
+`audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`: [tracks/perf.md](tracks/perf.md)), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
 its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`. Scenarios can fail
 a run with `fail()` from `tools/scenarios/common.ts`.

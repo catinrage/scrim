@@ -2,9 +2,10 @@
  * Integration (lead): the local player's input reaches every sim feature.
  * A scripted InputSource goes through the real CommandSampler, one latch per
  * rendered frame and one command per tick (as Game.advance does), into a Sim
- * on Dust Yard; each binding must produce its sim event: fire, alt (scope,
- * lob), reload, use (pickup), drop (G), the slots 1–4, the wheel, Q, walk,
- * the flashlight, grenade hold / throw, and Space to respawn.
+ * on Dust Yard; each binding must produce its sim event: fire, alt (scope;
+ * nothing with a grenade), reload, use (pickup), drop (G), the slots 1–4,
+ * the wheel, Q, walk, the flashlight, grenade hold / throw, and Space to
+ * respawn.
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON_ACTIONS, CommandSampler, SLOT_ACTIONS } from "../src/client/controls";
@@ -170,7 +171,7 @@ describe("the local player's input reaches the sim", () => {
     expect(p.me.slots[0]?.id).toBe("carbine");
   });
 
-  test("holding fire with a grenade pulls the pin, releasing throws it; alt lobs; HE goes off", () => {
+  test("holding fire with a grenade pulls the pin, releasing throws it at the aim point; alt does nothing; HE goes off", () => {
     const p = new Player();
     p.tap("slot4", 0.6);
     p.press("fire");
@@ -185,10 +186,11 @@ describe("the local player's input reaches the sim", () => {
     expect(p.events.some((e) => e.type === "explode")).toBe(true);
     p.press("alt");
     p.wait(0.4);
-    expect(p.me.grenadeHold).toBe(2);
+    expect(p.me.grenadeHold).toBe(0);
     p.release("alt");
     p.wait(0.1);
-    expect(p.of("throw")[1]).toMatchObject({ lob: true });
+    expect(p.of("throw")).toHaveLength(1);
+    expect(p.of("pin")).toHaveLength(1);
   });
 
   test("F toggles the flashlight; Space respawns a dead player early", () => {

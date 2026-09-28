@@ -122,7 +122,7 @@ export const countText = (n: number): string => (Number.isFinite(n) ? String(n) 
 export function ammoHint(m: HudModel): string {
   if (!m.alive) return "";
   if (m.reload >= 0) return "Reloading";
-  if (m.slot === 3) return "Hold [LMB] to throw · [RMB] to lob · [4] next kind";
+  if (m.slot === 3) return "Hold [LMB] to throw at the cursor · [4] next kind";
   switch (m.ammo) {
     case "dry":
       return "Out of ammo — [Q] switch weapon";

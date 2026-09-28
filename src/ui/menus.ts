@@ -23,7 +23,7 @@ export interface MenuHandlers {
 /** PLAN §4's control table, as the pause menu lists it. */
 export const CONTROLS: readonly (readonly [string, string])[] = [
   ["[W][A][S][D]", "Move"],
-  ["[Mouse]", "Aim · [LMB] fire · [RMB] scope, stab, lob"],
+  ["[Mouse]", "Aim · [LMB] fire, throw to the cursor · [RMB] scope, stab"],
   ["[R]", "Reload"],
   ["[1][2][3][4]", "Weapons · [4] again: grenade kind"],
   ["[Wheel] [Q]", "Next · last weapon"],

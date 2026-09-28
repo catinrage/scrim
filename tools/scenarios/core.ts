@@ -247,14 +247,14 @@ export const CORE_SCENARIOS: Scenarios = {
     for (let i = 1; i <= 12; i++) {
       const target = (await run(page, engage)) as string;
       if (i === 4 || i === 7) {
-        // An HE thrown at the nearest enemy (or east), then a smoke lobbed north into the open yard, where it
-        // cuts the player's sight toward the arcade (a full throw east would bounce back off the palm).
+        // An HE thrown at the nearest enemy (or east), then a smoke thrown north into the open yard, where it
+        // cuts the player's sight toward the arcade (a hard throw east would bounce back off the palm).
         const he = i === 4;
         if (!he) await run(page, "__echo.setAim(24.5, 8)");
         await run(page, "__echo.debugStep(0.05, 60, { slot: 3 })");
         await run(page, `(() => { ${ME}.grenadeKind = "${he ? "he" : "smoke"}"; })()`);
         await run(page, "__echo.debugStep(0.5)");
-        await run(page, `__echo.debugStep(0.3, 60, { buttons: __echo.BUTTON.${he ? "Fire" : "Alt"} })`);
+        await run(page, "__echo.debugStep(0.3, 60, { buttons: __echo.BUTTON.Fire })");
         await run(page, "__echo.debugStep(2.0)");
         await run(page, "__echo.debugStep(0.05, 60, { slot: 0 })");
       } else {

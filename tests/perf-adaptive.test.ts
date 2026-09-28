@@ -108,6 +108,22 @@ describe("adaptive resolution (client/perf.ts)", () => {
     expect(r.changes).toBeLessThanOrEqual(2);
   });
 
+  test("a drop that does not speed frames up is undone (not fill-bound: CPU, driver, another program)", () => {
+    // 30 ms whatever the resolution: lowering it would only blur the picture.
+    const r = simulate(600, () => 0.03);
+    expect(r.target.renderScale).toBe(1);
+    // It probes now and then (each futile probe waits twice as long), never ratchets down.
+    const drops = r.scales.filter((s, i) => s < (i > 0 ? r.scales[i - 1]! : 1)).length;
+    expect(drops).toBeLessThanOrEqual(6);
+    expect(Math.min(...r.scales)).toBeGreaterThanOrEqual(0.9 - 1e-9);
+  });
+
+  test("partly fill-bound frames still lower the scale as far as it helps", () => {
+    const r = simulate(120, (s) => 0.012 + 0.02 * s * s);
+    expect(r.target.renderScale).toBeLessThan(1);
+    expect(0.012 + 0.02 * r.target.renderScale ** 2).toBeLessThanOrEqual(ADAPT.slow);
+  });
+
   test("respects the quality ceiling (and lowers to it at once)", () => {
     const target = { renderScale: 1 };
     const adapt = new AdaptiveResolution(target);

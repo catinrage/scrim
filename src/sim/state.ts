@@ -180,7 +180,7 @@ export interface Soldier {
   shotCount: number;
   /** Sniper scope level (0 = unscoped). */
   scope: number;
-  /** Grenade in hand: 0 none, 1 full throw primed, 2 lob primed. */
+  /** Grenade in hand: 0 none, 1 pin pulled (2 was the lob, gone: one throw, aimed at the cursor). */
   grenadeHold: 0 | 1 | 2;
   /** Seconds the melee swing / throw animation has left. */
   actionTimer: number;

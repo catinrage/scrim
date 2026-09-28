@@ -105,6 +105,8 @@ export class Renderer implements ProgramRegistry {
   private readonly entityList: EntityDraw[] = [];
   /** Entities skipped last frame because their quad misses the view (debug). */
   culledEntities = 0;
+  /** Debug (perf proof): false draws every entity quad, as before the culling. */
+  cullEntities = true;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -437,7 +439,7 @@ export class Renderer implements ProgramRegistry {
 
   private drawEntities(entities: readonly EntityDraw[], cam: CameraView, additive: boolean): void {
     const { gl } = this;
-    const halfH = cam.viewHeight / 2;
+    const halfH = this.cullEntities ? cam.viewHeight / 2 : Infinity;
     const halfW = halfH * (this.width / Math.max(1, this.height));
     const list = visibleEntities(entities, additive, cam, halfW, halfH, this.entityList);
     let kind = 0;

@@ -6,7 +6,7 @@
  * and dust where they bounce. The smoke canister is drawn at its cloud once
  * the cloud starts (effects-blasts).
  */
-import { FUSE, predictArc, throwLaunch } from "../../sim/grenades";
+import { throwArc, type ArcPrediction } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";
@@ -41,20 +41,19 @@ const TRAIL: Readonly<Record<GrenadeKind, RGB>> = { he: scale(ARC_COLOR.he, 0.22
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
 
 /** The last predicted throw and what it was predicted from: while nothing changes it is not run again. */
-const last = { map: null as GameMap | null, x: NaN, y: NaN, vx: NaN, vy: NaN, aim: NaN, lob: false, kind: "he" as GrenadeKind, arc: null as ReturnType<typeof predictArc> | null };
+const last = { map: null as GameMap | null, x: NaN, y: NaN, aim: NaN, dist: NaN, kind: "he" as GrenadeKind, arc: null as ArcPrediction | null };
 
-function predicted(map: GameMap, s: Soldier, aim: number, lob: boolean): ReturnType<typeof predictArc> {
+/** The throw at the aim point (`dist` m along `aim`): the sim's throwArc, exactly the throw. */
+function predicted(map: GameMap, s: Soldier, aim: number, dist: number): ArcPrediction {
   const c = last;
-  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.vx === s.vx && c.vy === s.vy && c.aim === aim && c.lob === lob && c.kind === s.grenadeKind) return c.arc;
+  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.aim === aim && c.dist === dist && c.kind === s.grenadeKind) return c.arc;
   c.map = map;
   c.x = s.x;
   c.y = s.y;
-  c.vx = s.vx;
-  c.vy = s.vy;
   c.aim = aim;
-  c.lob = lob;
+  c.dist = dist;
   c.kind = s.grenadeKind;
-  c.arc = predictArc(map, throwLaunch({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim }, lob), FUSE[s.grenadeKind]);
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist }, s.grenadeKind);
   return c.arc;
 }
 
@@ -141,8 +140,7 @@ export function drawArc(fx: FxEnv, frame: FrameInfo): number {
   if (!s || !s.alive || s.activeSlot !== 3 || s.drawTimer > 0 || s.actionTimer > 0) return 0;
   const kind = s.grenadeKind;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
-  const lob = s.grenadeHold === 2;
-  const arc = predicted(ctx.sim.map, s, aim, lob);
+  const arc = predicted(ctx.sim.map, s, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
   const pinned = s.grenadeHold > 0;
   const color = ARC_COLOR[kind];
   const strength = pinned ? 1 : 0.4;

@@ -9,7 +9,8 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { BUTTON } from "../src/sim/command";
 import { GameMap } from "../src/sim/game-map";
-import { GRENADE, predictArc, throwLaunch, type GrenadeBody } from "../src/sim/grenade-physics";
+import { GRENADE, predictArc, type GrenadeBody } from "../src/sim/grenade-physics";
+import { launchAt, THROW } from "../src/sim/grenade-throw";
 import { PROP_TOP } from "../src/sim/grenade-posts";
 import { parseMap } from "../src/sim/map-parser";
 import { PROP_INFO } from "../src/sim/map-types";
@@ -82,7 +83,7 @@ describe("props", () => {
   });
 
   test("a full throw at a palm's trunk bounces off it at chest height", () => {
-    const launch = throwLaunch({ x: 2.5, y: 4.5, vx: 0, vy: 0, aim: 0 }, false);
+    const launch = launchAt(2.5, 4.5, 0, THROW.maxSpeed);
     const b = { ...launch };
     let deepest = 0;
     const walls = fly(MAP, b, 3, (g) => (deepest = Math.max(deepest, depth(g, PALM)))).filter((c) => c.kind === "wall");
@@ -113,7 +114,7 @@ describe("props", () => {
 
   test("the predicted arc bounces off props exactly as the grenade will", () => {
     // Off-centre at the palm, so it glances off its trunk.
-    const launch = throwLaunch({ x: 2.5, y: 3.5, vx: 0, vy: 0, aim: Math.atan2(1, 3) + 0.05 }, false);
+    const launch = launchAt(2.5, 3.5, Math.atan2(1, 3) + 0.05, THROW.maxSpeed);
     const arc = predictArc(MAP, launch, 3);
     const b = { ...launch };
     const real: { x: number; y: number; z: number }[] = [{ x: b.x, y: b.y, z: b.z }];
@@ -126,11 +127,12 @@ describe("props", () => {
 describe("bodies", () => {
   const sim = (): Sim => new Sim(PROPS, { seed: 3, rules: { infiniteAmmo: true, botsAi: false } });
 
+  /** A hard throw along `aim` (aimed as far as a throw goes), straight at whoever stands in the way. */
   function throwAt(s: Sim, thrower: Soldier, aim: number): void {
     thrower.activeSlot = 3;
     thrower.drawTimer = 0;
-    hold(s, thrower.id, cmd({ aimAngle: aim, buttons: BUTTON.Fire }), 0.3);
-    runTicks(s, 1, () => new Map([[thrower.id, cmd({ aimAngle: aim })]]));
+    hold(s, thrower.id, cmd({ aimAngle: aim, aimDist: THROW.maxRange, buttons: BUTTON.Fire }), 0.3);
+    runTicks(s, 1, () => new Map([[thrower.id, cmd({ aimAngle: aim, aimDist: THROW.maxRange })]]));
   }
 
   test("a grenade thrown at a soldier bounces off them, not off the thrower's own hand", () => {

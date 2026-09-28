@@ -2,6 +2,10 @@
 
 Pure, deterministic gameplay in `src/sim/`, built test-first.
 
+> **Superseded in part by the feedback round** ([feedback.md](feedback.md)): one grenade throw aimed at the cursor
+> (no lob; `THROW` and `throwLaunch` now live in `grenade-throw.ts`), bots see only a player's screen and are blinded
+> by flashbangs, bullets and blasts carve smoke, and HE blasts shove weapons and grenades.
+
 - **Part 1** (PLAN §4 "Movement" and "Weapons"): the fire / reload / switch state machine, spread and recoil, hitscan,
   damage and death, drops and pickups, racks, respawn and training dummies.
 - **Part 2** (PLAN §4 "Grenades" and "Targets and bots", §3 "Line of sight"): 2.5D grenade physics with a predicted
