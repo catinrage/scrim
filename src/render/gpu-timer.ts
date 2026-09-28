@@ -31,6 +31,8 @@ interface TimerExt {
 interface FrameQueries {
   /** Index into GPU_PASSES of each query. */
   passes: number[];
+  /** Finer label of each query ("" for none): `detailed` mode, e.g. one per entity shader. */
+  details: string[];
   queries: WebGLQuery[];
 }
 
@@ -41,7 +43,15 @@ export interface GpuSummary {
   passes: Partial<Record<GpuPass, number>>;
   /** Mean milliseconds per frame, all passes. */
   total: number;
+  /** Median and fastest frame (ms, all passes): steadier than the mean on a GPU that changes clocks. */
+  median: number;
+  min: number;
+  /** `detailed` mode: mean milliseconds per finer label (inside its pass). */
+  details: Record<string, number>;
 }
+
+/** Frame totals kept for the median (the oldest are forgotten). */
+const MAX_TOTALS = 1024;
 
 export class GpuTimer {
   /** Whether the extension exists (timings stay empty without it). */
@@ -60,8 +70,12 @@ export class GpuTimer {
   private readonly frameMs = new Float64Array(GPU_PASSES.length);
   private sumTotal = 0;
   private frames = 0;
+  private readonly totals: number[] = [];
+  private readonly detailSums = new Map<string, number>();
   /** Frames thrown away (disjoint, or too many in flight). */
   dropped = 0;
+  /** Debug: time finer pieces too (the renderer gives each entity shader its own query). */
+  detailed = false;
 
   constructor(private readonly gl: GL) {
     this.ext = gl.getExtension("EXT_disjoint_timer_query_webgl2") as TimerExt | null;
@@ -91,6 +105,8 @@ export class GpuTimer {
     this.ran.fill(0);
     this.sumTotal = 0;
     this.frames = 0;
+    this.totals.length = 0;
+    this.detailSums.clear();
     this.dropped = 0;
   }
 
@@ -98,11 +114,11 @@ export class GpuTimer {
   beginFrame(): void {
     if (!this.on) return;
     this.poll();
-    this.current = { passes: [], queries: [] };
+    this.current = { passes: [], details: [], queries: [] };
   }
 
-  /** Time the GPU work issued from here until the next begin() or endFrame(). */
-  begin(pass: GpuPass): void {
+  /** Time the GPU work issued from here until the next begin() or endFrame(); `detail` labels it finer. */
+  begin(pass: GpuPass, detail = ""): void {
     const f = this.current;
     if (!f) return;
     this.endPass();
@@ -111,6 +127,7 @@ export class GpuTimer {
     this.gl.beginQuery(this.ext!.TIME_ELAPSED_EXT, q);
     this.open = true;
     f.passes.push(GPU_PASSES.indexOf(pass));
+    f.details.push(detail);
     f.queries.push(q);
   }
 
@@ -153,7 +170,10 @@ export class GpuTimer {
     GPU_PASSES.forEach((pass, i) => {
       if (this.ran[i]) passes[pass] = this.sums[i]! / n;
     });
-    return { frames: this.frames, passes, total: this.sumTotal / n };
+    const sorted = [...this.totals].sort((a, b) => a - b);
+    const details: Record<string, number> = {};
+    for (const [label, ms] of this.detailSums) details[label] = ms / n;
+    return { frames: this.frames, passes, total: this.sumTotal / n, median: sorted[sorted.length >> 1] ?? 0, min: sorted[0] ?? 0, details };
   }
 
   private endPass(): void {
@@ -172,6 +192,8 @@ export class GpuTimer {
       const k = f.passes[i]!;
       ms[k] = Math.max(0, ms[k]!) + t;
       total += t;
+      const label = f.details[i]!;
+      if (label) this.detailSums.set(label, (this.detailSums.get(label) ?? 0) + t);
     }
     for (let k = 0; k < GPU_PASSES.length; k++) {
       const pass = GPU_PASSES[k]!;
@@ -186,6 +208,7 @@ export class GpuTimer {
       }
     }
     this.sumTotal += total;
+    if (this.totals.length < MAX_TOTALS) this.totals.push(total);
     this.latestTotal += (total - this.latestTotal) * (this.frames === 0 ? 1 : EMA);
     this.frames++;
   }
@@ -194,5 +217,6 @@ export class GpuTimer {
     for (const q of f.queries) this.pool.push(q);
     f.queries.length = 0;
     f.passes.length = 0;
+    f.details.length = 0;
   }
 }
