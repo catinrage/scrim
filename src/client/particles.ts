@@ -6,7 +6,7 @@ import type { ParticleBatch } from "../render/frame";
  * Star: a muzzle flash (spikes along `angle`, the long one forward); Tracer: a
  * segment particle (spawnTracer); Flame: a noisy fireball lick.
  */
-export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6 } as const;
+export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6, Front: 7 } as const;
 /**
  * Lit batch kinds (alpha, lit): see render/glsl/particles.ts. APPEND-ONLY.
  * Casing: a brass cylinder that glints; Slab: a flat chip (stone, wood, straw,

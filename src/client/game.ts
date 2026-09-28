@@ -9,7 +9,7 @@ import type { InputSource } from "../core/input";
 import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
-import type { Command } from "../sim/command";
+import { idleCommand, type Command } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
@@ -107,6 +107,12 @@ export class Game implements ClientContext {
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
   aimOverride: Point | null = null;
+  /**
+   * Debug: commands for other soldiers by id (shot scenarios, the console). A
+   * bot with one is a puppet (the sim's rule: a given command drives it); its
+   * missing fields idle, aiming where it aims now.
+   */
+  readonly puppets = new Map<number, Partial<Command>>();
   onFatal: (message: string) => void = () => {};
   /** Called once, when every shader is built and the first frame is drawn. */
   onReady: () => void = () => {};
@@ -182,6 +188,7 @@ export class Game implements ClientContext {
   restart(): void {
     const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
     this.sim.reset();
+    this.puppets.clear();
     this.localId = this.sim.state.soldiers[index]?.id ?? -1;
     this.interp.reset();
     this.loop.reset();
@@ -293,6 +300,10 @@ export class Game implements ClientContext {
       let cmd = this.controls.next(this.input, aim);
       if (this.forced) cmd = { ...cmd, ...this.forced };
       this.commands.set(me.id, cmd);
+    }
+    for (const [id, c] of this.puppets) {
+      const s = this.sim.soldier(id);
+      if (s?.alive && id !== this.localId) this.commands.set(id, { ...idleCommand(s.aim), ...c });
     }
     this.sim.step(this.commands);
   }
