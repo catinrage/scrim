@@ -156,7 +156,12 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   map: always); a falling line meets a low block's top (`LineHit.nz` 1), anything else a face. Bullets and pellets
   (`traceRay`, level at `AIM_HEIGHT` 1.2), the knife (level at `KNIFE_HEIGHT` 1.1), the muzzle pull-in, sight, HE,
   flashbangs, blast pushes and the audio's occlusion all walk it; movement (`moveCircle`, bot shortcuts) and reach
-  (`tilesClear`: a pickup, the ui's pickup hint) keep every solid. A bullet that runs out of range over a low block
+  (`tilesClear`: a pickup, the ui's pickup hint) keep every solid. **Thin posts** (fix round): `GameMap.stems` — a
+  palm's trunk, the floodlight's pole (`PROP_INFO.stem` radius, taller than any line) — follow the same rule in
+  `traceLine` (`LinePost`, `LineHit.post`: a bullet strikes the trunk, wood or metal), so bullets, the knife, sight,
+  HE, flashbangs and blast pushes stop at them; reach and the audio's occlusion pass `TILES_ONLY`. Props below chest
+  height (barrels, the well, racks, the range signs' boards) are no stems: level bullets and eye-to-eye sight pass
+  over them, and their floor dead zones are not modelled. A bullet that runs out of range over a low block
   lands on its top (`impact` z = the top, nz 1, the top's surface). Notes: [tracks/heights.md](tracks/heights.md).
 - **Line of sight** is one rule, `lineOfSight(map, smokes, ax, ay, bx, by, az = 0, bz = 0)` in `sim/los.ts`: the line
   rule between the two heights, and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than
@@ -276,7 +281,9 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   one's floor shadow joins it), A its height. A point is lit (seen) within R and, past the run, where the line from
   the origin to it clears the run's far edge (`rowShadow` in GLSL, `rowSees` on the CPU). Since M6 the frame's prop casters cut the light rows too (`casterCut`): a
   prop at least as tall as the light (a palm trunk, a pole) stops it, a lower one (a barrel, the well) becomes the low
-  run when it comes first; the eye's row never sees props (the sim's line of sight). `client/sight.ts` is the CPU
+  run when it comes first; the eye's row is cut only by the thin posts among them (`stemCut`: casters at least as tall
+  as the eye on the open floor — palm trunks, the floodlight's pole — exactly the sim's `GameMap.stems`, fix round).
+  `client/sight.ts` is the CPU
   reference (`occlusionRows(grid, eye, smokes, lights, casters)`); the world `occlusion` scenario compares the two
   texel by texel.
 - **LIGHTING** (`glsl/lighting*.ts`, one module for floors, walls, entities and lit particles): `occRow(row, dir)`,

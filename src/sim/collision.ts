@@ -60,21 +60,31 @@ function resolveTiles(q: BlockQuery, x: number, y: number, r: number): { x: numb
   return { x, y, hit };
 }
 
+/**
+ * Push a circle out of the obstacles it overlaps. A few passes, so one pushed
+ * out of a body into a prop behind it (squeezed between the two) is pushed
+ * back out of that too, as resolveTiles does for tiles.
+ */
 function resolveCircles(obstacles: readonly CircleObstacle[], x: number, y: number, r: number): { x: number; y: number } {
-  for (const o of obstacles) {
-    const dx = x - o.x;
-    const dy = y - o.y;
-    const min = r + o.r;
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= min * min) continue;
-    if (d2 < 1e-12) {
-      // Exactly on top of it (two soldiers spawned on one point): out along +x, the same way every time.
-      x = o.x + min;
-      continue;
+  for (let iter = 0; iter < 4; iter++) {
+    let moved = false;
+    for (const o of obstacles) {
+      const dx = x - o.x;
+      const dy = y - o.y;
+      const min = r + o.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= min * min * (1 - 1e-12)) continue;
+      moved = true;
+      if (d2 < 1e-12) {
+        // Exactly on top of it (two soldiers spawned on one point): out along +x, the same way every time.
+        x = o.x + min;
+        continue;
+      }
+      const d = Math.sqrt(d2);
+      x = o.x + (dx / d) * min;
+      y = o.y + (dy / d) * min;
     }
-    const d = Math.sqrt(d2);
-    x = o.x + (dx / d) * min;
-    y = o.y + (dy / d) * min;
+    if (!moved) break;
   }
   return { x, y };
 }

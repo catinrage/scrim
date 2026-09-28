@@ -55,15 +55,18 @@ describe("props in the light rows", () => {
     expect(casterCut(open(10), 5, 0, 1, 0, 1.45, [TRUNK])).toEqual(open(10));
   });
 
-  test("occlusionRows cuts the light rows with the casters, never the eye's row", () => {
+  test("occlusionRows cuts the light rows with the casters, and the eye's row with the thin posts among them only", () => {
     const lamp = { x: 3.5, y: 2.5, z: 1.8, radius: 9, shadowRow: 1 };
     const palm: RowCaster = { x: 7.5, y: 2.5, top: 4.5, radius: 0.2 };
+    const barrel: RowCaster = { x: 7.5, y: 2.5, top: 0.92, radius: 0.32 };
     const eye = { x: 3.5, y: 2.5 };
     const east = OCC_ANGLES / 2;
     const without = occlusionRows(OPEN, eye, [], [lamp]);
     const withPalm = occlusionRows(OPEN, eye, [], [lamp], [palm]);
     expect(without[(OCC_ANGLES + east) * 4]).toBeCloseTo(9, 3);
     expect(withPalm[(OCC_ANGLES + east) * 4]).toBeCloseTo(4 - 0.2, 1);
-    expect(withPalm[east * 4]).toBe(without[east * 4]!);
+    // The palm's trunk stops sight as it stops the sim's line of sight (fix round: GameMap.stems); a barrel does not.
+    expect(withPalm[east * 4]).toBeCloseTo(4 - 0.2, 1);
+    expect(occlusionRows(OPEN, eye, [], [lamp], [barrel])[east * 4]).toBe(without[east * 4]!);
   });
 });

@@ -111,7 +111,8 @@ export function moveSoldier(
   }
   const x0 = s.x;
   const y0 = s.y;
-  const obstacles = map.obstacles.length > 0 ? [...map.obstacles, ...bodies] : bodies;
+  // Bodies first, props last: squeezed between a body and a prop, a soldier ends up out of the prop (bodies give).
+  const obstacles = map.obstacles.length > 0 ? [...bodies, ...map.obstacles] : bodies;
   const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt);
   s.x = r.x;
   s.y = r.y;

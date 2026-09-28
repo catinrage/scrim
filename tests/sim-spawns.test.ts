@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { moveCircle } from "../src/sim/collision";
+import { idleCommand } from "../src/sim/command";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -72,6 +73,20 @@ describe("spawn spreading", () => {
     const q = { isBlocked: () => false };
     const r = moveCircle(q, [{ x: 5, y: 5, r: SOLDIER_RADIUS }], 5, 5, SOLDIER_RADIUS, 0, 0);
     expect(Math.hypot(r.x - 5, r.y - 5)).toBeCloseTo(2 * SOLDIER_RADIUS, 9);
+  });
+
+  test("a soldier squeezed between a body and a prop (the well) ends up out of the prop, not in it", () => {
+    const sim = new Sim(DUST, { rules: { botsAi: false } });
+    const well = sim.map.posts.find((p) => p.surface === "stone")!;
+    const a = sim.addSoldier({ name: "a", team: 0, x: well.x - 1.3, y: well.y - 0.94 });
+    const b = sim.addSoldier({ name: "b", team: 0, x: well.x - 0.916, y: well.y - 0.479 });
+    for (const [mx, my] of [[1, 0], [1, 1], [0, 1], [1, -1]] as const) {
+      for (let i = 0; i < 40; i++) {
+        sim.step(new Map([[b.id, { ...idleCommand(0), moveX: mx, moveY: my }]]));
+        expect(Math.hypot(b.x - well.x, b.y - well.y)).toBeGreaterThanOrEqual(well.r + b.radius - 1e-6);
+      }
+    }
+    expect(a.alive && b.alive).toBe(true);
   });
 
   test("still deterministic: the same roster lands on the same spots", () => {

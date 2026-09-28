@@ -15,7 +15,7 @@ import { explodeHe, popFlash } from "../src/sim/blast";
 import { BUTTON } from "../src/sim/command";
 import { MUZZLE_DISTANCE } from "../src/sim/firing";
 import { GameMap } from "../src/sim/game-map";
-import { traceLine, traceTiles } from "../src/sim/hitscan";
+import { TILES_ONLY, traceLine, traceTiles } from "../src/sim/hitscan";
 import { clearLine, lineOfSight, soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { SOLID, SOLID_HEIGHT } from "../src/sim/map-types";
@@ -175,8 +175,13 @@ describe("traceLine: the one line rule", () => {
       const [ax, ay, bx, by] = [rng.range(1, 40), rng.range(1, 20), rng.range(1, 40), rng.range(1, 20)];
       const len = Math.hypot(bx - ax, by - ay);
       const flat = traceTiles(yard, ax, ay, (bx - ax) / len, (by - ay) / len, len) === null;
-      expect(clearLine(yard, ax, ay, 0, bx, by, 0)).toBe(flat);
-      expect(lineOfSight(yard, [], ax, ay, bx, by)).toBe(flat);
+      expect(clearLine(yard, ax, ay, 0, bx, by, 0, TILES_ONLY)).toBe(flat);
+      // Sight also stops at the thin posts (palm trunks: GameMap.stems, tests/sim-stems.test.ts).
+      const stemFree = yard.stems.every((p) => {
+        const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / (len * len)));
+        return Math.hypot(ax + (bx - ax) * t - p.x, ay + (by - ay) * t - p.y) >= p.radius;
+      });
+      expect(lineOfSight(yard, [], ax, ay, bx, by)).toBe(flat && stemFree);
     }
   });
 });
@@ -408,6 +413,8 @@ describe("Dust Yard", () => {
         if (e.z !== sim.map.groundAt(e.x, e.y)) bad.push(`floor impact at z ${e.z} over ground ${sim.map.groundAt(e.x, e.y)}`);
         return;
       }
+      // On a palm's trunk or the floodlight's pole (a thin post, taller than any line: tests/sim-stems.test.ts).
+      if (sim.map.stems.some((p) => Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - p.radius) < 1e-6)) return;
       const tx = Math.floor(e.x - e.nx * 1e-3);
       const ty = Math.floor(e.y - e.ny * 1e-3);
       if (sim.map.inBounds(tx, ty) && sim.map.heightAt(tx, ty) <= e.z) bad.push(`face impact at z ${e.z} on a ${sim.map.heightAt(tx, ty)} m tile (${tx}, ${ty})`);

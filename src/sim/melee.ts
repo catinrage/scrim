@@ -63,7 +63,7 @@ export function swingKnife(ctx: SimContext, s: Soldier, def: WeaponDef, heavy: b
     nx: wall.nx,
     ny: wall.ny,
     nz: 0,
-    surface: ctx.map.wallSurface(wall.tx, wall.ty),
+    surface: wall.post?.surface ?? ctx.map.wallSurface(wall.tx, wall.ty),
     ricochet: false,
   });
 }

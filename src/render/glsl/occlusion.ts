@@ -3,7 +3,8 @@
  * texel of an OCC_ANGLES × OCC_ROWS target (layout in occlusion-layout.ts).
  * Each texel walks the tile grid from its row's origin along its angle (a
  * DDA, one step per tile crossed) and writes how far the ray gets; a light's
- * row is cut by the frame's props too (casterCut).
+ * row is cut by the frame's props too (casterCut), the eye's by the thin
+ * posts among them (stemCut: palm trunks, the floodlight's pole).
  *
  * client/sight.ts is the CPU reference of exactly this walk (the fog of war
  * for client systems, and the tests); keep the two in step. Owned by the
@@ -135,15 +136,36 @@ vec4 casterCut(vec2 o, vec2 d, float hl, vec4 m) {
   return m;
 }
 
+/**
+ * The eye's reach cut at the props at least as tall as it standing on the
+ * open floor — a palm's trunk, the floodlight's pole: the sim's thin posts
+ * (GameMap.stems), which stop its line of sight. client/sight.ts stemCut().
+ */
+float stemCut(vec2 o, vec2 d, float hl, float reach) {
+  int n = min(int(uWorld.x), MAX_CASTERS);
+  for (int i = 0; i < n; i++) {
+    vec4 c = uCasterA[i];
+    if (c.z < hl || heightAt(ivec2(floor(c.xy))) > 0.0) continue;
+    vec2 f = o - c.xy;
+    float k = dot(f, f) - c.w * c.w;
+    float b = dot(f, d);
+    if (k > 0.0 && b >= 0.0) continue;
+    float disc = b * b - k;
+    if (disc <= 0.0) continue;
+    reach = min(reach, max(0.0, -b - sqrt(disc)));
+  }
+  return reach;
+}
+
 void main() {
   int row = int(gl_FragCoord.y);
   float a = gl_FragCoord.x / OCC_ANGLES * TAU - PI;
   vec2 d = vec2(cos(a), sin(a));
   if (row == 0) {
     if (uEye.w <= 0.0) { outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0); return; }
-    // The eye's row is a light's row from eye height (the sim's line of sight), its reach cut by dense smoke.
+    // The eye's row is a light's row from eye height (the sim's line of sight), its reach cut by thin posts and dense smoke.
     vec4 m = marchRow(uEye.xy, d, EYE_SIGHT_MAX, uEye.z);
-    float hard = smokeCut(uEye.xy, d, m.x);
+    float hard = smokeCut(uEye.xy, d, stemCut(uEye.xy, d, uEye.z, m.x));
     outColor = m.w <= 0.0 || m.y >= hard ? vec4(hard, hard, hard, 0.0) : vec4(hard, m.y, min(m.z, hard), m.w);
     return;
   }

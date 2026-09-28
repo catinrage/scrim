@@ -16,7 +16,10 @@
  *   A grenade on the floor behind a crate is shielded from a torso on the far
  *   side; one sitting on the crate reaches over it.
  * - **Reach** (`tilesClear`): along the floor, so every solid blocks (a hand
- *   reaching for a weapon on the floor).
+ *   reaching for a weapon on the floor); tiles only.
+ *
+ * Thin posts (a palm's trunk, a floodlight's pole: `GameMap.stems`) follow
+ * the same rule for sight and blasts: taller than any line, they stop it.
  *
  * Every one follows the hitscan corner rule: a line through the exact point
  * where two tiles meet is blocked if either side (or the diagonal) blocks it.
@@ -28,7 +31,7 @@
  * blasts carved through a cloud (sim/smoke-carve.ts) are not dense: only
  * the dense stretches of the line count toward that depth.
  */
-import { traceLine, type HeightQuery } from "./hitscan";
+import { TILES_ONLY, traceLine, type HeightQuery, type LinePost } from "./hitscan";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
 import { DENSE_END, DENSE_START, denseSpans } from "./smoke-carve";
 import type { SmokeCloud } from "./state";
@@ -42,9 +45,9 @@ export const SMOKE_SEE_DEPTH = 0.75;
 const Z_EPS = 1e-9;
 const extent: SmokeExtent = { radius: 0, density: 0 };
 
-/** No solid tile on the segment from a to b along the floor, where every solid blocks (reach: a pickup). */
+/** No solid tile on the segment from a to b along the floor, where every solid blocks (reach: a pickup; tiles only). */
 export function tilesClear(map: HeightQuery, ax: number, ay: number, bx: number, by: number): boolean {
-  return clearLine(map, ax, ay, 0, bx, by, 0);
+  return clearLine(map, ax, ay, 0, bx, by, 0, TILES_ONLY);
 }
 
 /** Length (m) of the segment a–b inside a cloud of the given radius (its current one by default). */
@@ -121,15 +124,25 @@ export function soldiersSee(map: HeightQuery, smokes: readonly SmokeCloud[], ax:
 
 /**
  * A 3D segment from (ax, ay, az) to (bx, by, bz) is clear: it passes above
- * every tile it crosses (the line rule, `traceLine`; outside the map always
- * blocks). Heights in metres above the floor.
+ * every tile it crosses and every thin post (`stems`: the map's own by
+ * default; TILES_ONLY for tiles alone) — the line rule, `traceLine`; outside
+ * the map always blocks. Heights in metres above the floor.
  */
-export function clearLine(map: HeightQuery, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+export function clearLine(
+  map: HeightQuery,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  stems: readonly LinePost[] = map.stems ?? TILES_ONLY,
+): boolean {
   const len = Math.hypot(bx - ax, by - ay);
   if (len < 1e-9) {
     const tx = Math.floor(ax);
     const ty = Math.floor(ay);
     return (!map.inBounds || map.inBounds(tx, ty)) && Math.min(az, bz) >= map.heightAt(tx, ty) - Z_EPS;
   }
-  return traceLine(map, ax, ay, az, (bx - ax) / len, (by - ay) / len, (bz - az) / len, len) === null;
+  return traceLine(map, ax, ay, az, (bx - ax) / len, (by - ay) / len, (bz - az) / len, len, stems) === null;
 }
