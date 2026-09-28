@@ -109,6 +109,64 @@ describe("the decal queue", () => {
     expect(out).toHaveLength(0);
   });
 
+  test("a busy fight rebuilds the fade layer at most every half second, whatever drops or expires", () => {
+    // Regression: a print pushed out by MAX_PRINTS, or one running out, used to rebuild the
+    // whole layer (a full-map copy plus every live print) on the very next frame.
+    const q = new DecalQueue();
+    const dt = 1 / 60;
+    const seconds = 40;
+    const perSecond = 40;
+    let refades = 0;
+    let printsSent = 0;
+    let t = 0;
+    let owed = 0;
+    for (let f = 0; f < seconds * 60; f++) {
+      t += dt;
+      owed += perSecond * dt;
+      for (; owed >= 1; owed--) q.addPrint((t * 7) % 50, 3, 0, 0.5, [0.1, 0.08, 0.05], 0.2);
+      q.update(dt, null);
+      const out: DecalStamp[] = [];
+      q.flush(out);
+      if (out.some((s) => s.kind === DECAL_KIND.FadeLayer)) refades++;
+      printsSent += out.filter((s) => s.kind === DECAL_KIND.Footprint).length;
+    }
+    expect(refades / seconds).toBeLessThanOrEqual(1 / REFADE_EVERY + 0.1);
+    // New prints are still sent incrementally between rebuilds (about MAX_PRINTS per rebuild plus the new ones).
+    expect(printsSent / seconds).toBeLessThan((MAX_PRINTS + 1) / REFADE_EVERY + perSecond * 1.5);
+  });
+
+  test("a steady trickle of expiring prints does not rebuild every time one runs out", () => {
+    const q = new DecalQueue();
+    const dt = 1 / 60;
+    let refades = 0;
+    let owed = 0;
+    const seconds = 60;
+    for (let f = 0; f < seconds * 60; f++) {
+      owed += 5 * dt;
+      for (; owed >= 1; owed--) q.addPrint(f % 50, 3, 0, 0.5, [0.1, 0.08, 0.05], 0.2);
+      q.update(dt, null);
+      const out: DecalStamp[] = [];
+      q.flush(out);
+      if (out.some((s) => s.kind === DECAL_KIND.FadeLayer)) refades++;
+    }
+    expect(refades / seconds).toBeLessThanOrEqual(1 / REFADE_EVERY + 0.1);
+  });
+
+  test("a print's stamp is reused between rebuilds (no allocation per print per rebuild)", () => {
+    const q = new DecalQueue();
+    q.addPrint(5, 5, 0, 0.6, [0.1, 0.08, 0.05], 0.3);
+    const first: DecalStamp[] = [];
+    q.flush(first);
+    let later: DecalStamp | undefined;
+    for (let i = 0; i < 60 * (PRINT_HOLD + 1) && !later; i++) {
+      q.update(1 / 60, null);
+      const out: DecalStamp[] = [];
+      q.flush(out);
+      later = out.find((s) => s.kind === DECAL_KIND.Footprint);
+    }
+    expect(later).toBe(first[0]);
+  });
+
   test("marks made where the eye cannot see wait until it can", () => {
     const q = new DecalQueue();
     q.add(stamp(10, 10), true);
