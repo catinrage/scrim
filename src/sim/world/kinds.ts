@@ -5,6 +5,7 @@
  * Tests may add kinds of their own under ids starting with `test-`
  * (`addTestKind`).
  */
+import { DUMMY } from "../dummies";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -16,6 +17,8 @@ function add(def: EntityKindDef): void {
   if (Object.hasOwn(KINDS, def.id)) throw new Error(`Duplicate entity kind "${def.id}"`);
   KINDS[def.id] = def;
 }
+
+add(DUMMY);
 
 /** The kind of an entity (throws on a kind nobody registered: the state and the code disagree). */
 export function kindOf<E extends Entity>(e: E): EntityKindDef<E> {

@@ -8,6 +8,7 @@ import { Sim } from "../src/sim/sim";
 import type { Grenade, SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind, type Team } from "../src/sim/types";
 import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { dummies } from "./world-fixtures";
 import { PHYS } from "./sim-yards";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -318,7 +319,7 @@ describe("HE damage", () => {
   test("training dummies take blast damage too", () => {
     const sim = rangeSim({ map: DUMMY_RANGE });
     const owner = addAt(sim, 3.5, 2.5);
-    const dummy = sim.state.dummies[0]!;
+    const dummy = dummies(sim)[0]!;
     place(sim, "he", dummy.x + 2, dummy.y, { owner });
     const hits = of(runTicks(sim, 8), "hit").filter((h) => h.targetKind === "dummy");
     expect(hits).toEqual([expect.objectContaining({ targetId: dummy.id, damage: heDamageAt(2 - SOLDIER_RADIUS), source: "he" })]);

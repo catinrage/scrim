@@ -13,7 +13,8 @@ import { explodeHe, popFlash, popSmoke } from "./blast";
 import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, type Contact, type PhysicsMap } from "./grenade-physics";
 import { bodyPost, type Post } from "./grenade-posts";
 import { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
-import type { Grenade, SimState } from "./state";
+import { DUMMY } from "./dummies";
+import type { Grenade } from "./state";
 import { TICK_DT, type GrenadeKind } from "./types";
 
 // The arc the client draws while a grenade is held (ARCHITECTURE: grenades.ts exports predictArc and throwArc).
@@ -39,7 +40,7 @@ export function throwArc(map: PhysicsMap, t: Thrower, kind: GrenadeKind): ArcPre
 export function stepGrenades(ctx: SimContext): void {
   const st = ctx.state;
   const contacts: Contact[] = [];
-  const bodies = st.grenades.some((g) => !g.resting) ? bodiesInTheWay(st) : [];
+  const bodies = st.grenades.some((g) => !g.resting) ? bodiesInTheWay(ctx) : [];
   for (let i = 0; i < st.grenades.length; ) {
     const g = st.grenades[i]!;
     g.fuse = Math.max(0, g.fuse - TICK_DT);
@@ -56,10 +57,10 @@ export function stepGrenades(ctx: SimContext): void {
 }
 
 /** Living soldiers and standing dummies, where they stand after this tick's moves: grenades bounce off them. */
-function bodiesInTheWay(st: SimState): Post[] {
+function bodiesInTheWay(ctx: SimContext): Post[] {
   const out: Post[] = [];
-  for (const s of st.soldiers) if (s.alive) out.push(bodyPost(s.x, s.y, s.radius, "flesh"));
-  for (const d of st.dummies) if (d.resetTimer <= 0) out.push(bodyPost(d.x, d.y, d.radius, "cloth"));
+  for (const s of ctx.state.soldiers) if (s.alive) out.push(bodyPost(s.x, s.y, s.radius, "flesh"));
+  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push(bodyPost(d.x, d.y, d.radius, "cloth"));
   return out;
 }
 

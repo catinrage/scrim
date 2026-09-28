@@ -305,19 +305,6 @@ export interface DroppedWeapon {
   fromRack: boolean;
 }
 
-export interface Dummy {
-  readonly id: number;
-  x: number;
-  y: number;
-  facing: number;
-  radius: number;
-  hp: number;
-  maxHp: number;
-  lastHit: HitInfo | null;
-  /** Seconds until it stands back up after "dying" (0 = standing). */
-  resetTimer: number;
-}
-
 /**
  * A weapon rack (map prop). Its weapon lies in `drops` (fromRack) until taken;
  * then the rack stays empty for a while and a fresh one appears.
@@ -413,12 +400,11 @@ export interface SimState {
   grenades: Grenade[];
   smokes: SmokeCloud[];
   drops: DroppedWeapon[];
-  dummies: Dummy[];
   // appended (M3)
   /** Weapon racks (map props) and their refill timers. */
   racks: RackState[];
   // appended (foundation P1: the world, sim/world/)
-  /** Every world object but the soldiers — dummies, pickups, racks, projectiles … — in id order (sim/world/world.ts). */
+  /** Every world object but the soldiers — dummies (sim/dummies.ts), later pickups, racks, projectiles … — in id order (sim/world/world.ts). */
   entities: Entity[];
 }
 
@@ -433,7 +419,6 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     grenades: [],
     smokes: [],
     drops: [],
-    dummies: [],
     racks: [],
     entities: [],
   };

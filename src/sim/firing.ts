@@ -12,6 +12,7 @@
  */
 import type { SimContext } from "./context";
 import { damageTarget, falloffDamage } from "./damage";
+import { DUMMY, type DummyEntity } from "./dummies";
 import { nearMisses, traceLine, traceRay, type RayResult, type Target } from "./hitscan";
 import { carveBullet } from "./smoke-carve";
 import { afterShot, shotDirections, spreadCone } from "./spread";
@@ -37,7 +38,7 @@ export function targetsFor(ctx: SimContext, shooter: Soldier): Target[] {
     if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) continue;
     out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
   }
-  for (const d of ctx.state.dummies) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
   return out;
 }
 
@@ -48,10 +49,11 @@ function listeners(ctx: SimContext, shooter: Soldier): Target[] {
   return out;
 }
 
-const standing = (ctx: SimContext, t: Target): boolean =>
-  t.kind === "soldier"
-    ? ctx.state.soldiers.some((o) => o.id === t.id && o.alive)
-    : ctx.state.dummies.some((d) => d.id === t.id && d.resetTimer <= 0);
+function standing(ctx: SimContext, t: Target): boolean {
+  if (t.kind === "soldier") return ctx.state.soldiers.some((o) => o.id === t.id && o.alive);
+  const d = ctx.world.get(t.id) as DummyEntity | undefined;
+  return d !== undefined && d.resetTimer <= 0;
+}
 
 /** Fire one round from `item` (the caller checked the trigger, timers and magazine). */
 export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: WeaponItem): void {

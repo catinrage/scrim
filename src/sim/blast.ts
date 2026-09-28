@@ -27,6 +27,7 @@ import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
 import { damageTarget } from "./damage";
+import { DUMMY } from "./dummies";
 import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
@@ -142,7 +143,7 @@ function blastTargets(ctx: SimContext, g: Grenade): Target[] {
     if (!s.alive || (!ff && s.team === g.team && s.id !== g.ownerId)) continue;
     out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
-  for (const d of ctx.state.dummies) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
   return out;
 }
 

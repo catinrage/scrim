@@ -8,6 +8,7 @@ import { nextRandom } from "../src/sim/random";
 import { Sim } from "../src/sim/sim";
 import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
+import { dummies } from "./world-fixtures";
 
 const MAP = parseMap(TEST_YARD);
 
@@ -209,8 +210,8 @@ describe("Sim behaviour", () => {
     expect(sim.stateHash()).toBe(fresh.sim.stateHash());
   });
 
-  test("dummies from the map are in the state", () => {
+  test("dummies from the map are in the world", () => {
     const { sim } = newSim();
-    expect(sim.state.dummies.length).toBe(MAP.dummies.length);
+    expect(dummies(sim).length).toBe(MAP.dummies.length);
   });
 });

@@ -14,6 +14,7 @@ import { TEST_YARD } from "../src/maps/test-yard";
 import { MAX_LIGHTS, MAX_SMOKES } from "../src/render/frame-uniforms";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
+import { dummies } from "./world-fixtures";
 
 const idleInput: InputSource = {
   isDown: () => false,
@@ -66,7 +67,7 @@ describe("FrameBuilder with the registered systems", () => {
     const view = builder.build(ctx, frame(), systems);
     expect(view.sky.timeOfDay).toBe(DEFAULT_SETTINGS.timeOfDay);
     expect(view.entities.filter((e) => e.shader === "soldier").length).toBe(ctx.sim.state.soldiers.length);
-    expect(view.entities.filter((e) => e.shader === "dummy").length).toBe(ctx.sim.state.dummies.length);
+    expect(view.entities.filter((e) => e.shader === "dummy").length).toBe(dummies(ctx.sim).length);
     // The arcade's lanterns are in view and light the frame.
     expect(view.lights.length).toBeGreaterThan(0);
     expect(view.lights.length).toBeLessThanOrEqual(MAX_LIGHTS);

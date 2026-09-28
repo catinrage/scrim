@@ -24,6 +24,7 @@ import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
+import { dummies } from "./world-fixtures";
 
 const fire = (h: Harness, aim: number): Map<number, Command> =>
   new Map<number, Command>([[h.ctx.localId, { moveX: 0, moveY: 0, aimAngle: aim, aimDist: 5, buttons: BUTTON.Fire, slot: -1 }]]);
@@ -232,7 +233,7 @@ describe("impacts, bodies and feet", () => {
 
   test("a dummy hit throws straw, not blood", () => {
     const h = harness();
-    const d = h.ctx.sim.state.dummies[0]!;
+    const d = dummies(h.ctx.sim)[0]!;
     h.emit("hit", { targetId: d.id, targetKind: "dummy", attackerId: h.ctx.localId, source: "carbine", damage: 34, armourDamage: 0, hpLeft: 66, x: d.x, y: d.y, z: 1.2, angle: 0, headshot: false });
     const lit = kinds(h.ctx.lit);
     expect(lit.get(LIT_KIND.Slab) ?? 0).toBeGreaterThan(3);

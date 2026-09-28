@@ -16,7 +16,7 @@ import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
 import { idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
 import type { SimContext } from "./context";
-import { createDummies, stepDummies } from "./dummies";
+import { createDummies, DUMMY } from "./dummies";
 import { createRacks, stepLooseDrops, stepRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
@@ -46,12 +46,12 @@ export type CommandSet = ReadonlyMap<number, Command>;
 /**
  * What else runs in each phase of the tick, before its entities step: the
  * soldiers' blindness, and the world objects not yet on the entity store —
- * today's `stepDrops → stepDummies → stepGrenades` order, phase by phase.
+ * today's `stepDrops → stepDummies → stepGrenades` order, phase by phase
+ * (the dummies step in the static phase, as entities).
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
   [PHASE.Loose]: stepLooseDrops,
   [PHASE.Spawners]: stepRacks,
-  [PHASE.Static]: stepDummies,
   [PHASE.Status]: (ctx) => {
     for (const s of ctx.state.soldiers) decayBlind(s);
   },
@@ -213,7 +213,7 @@ export class Sim implements SimContext {
 
   /** The map's dummies and weapon racks, in a fixed order (ids repeat after reset). */
   private populate(): void {
-    createDummies(this.state, this.map);
+    createDummies(this.world, this.map);
     createRacks(this.state, this.map);
   }
 
@@ -221,7 +221,7 @@ export class Sim implements SimContext {
   private bodiesExcept(id: number): CircleObstacle[] {
     const out: CircleObstacle[] = [];
     for (const o of this.state.soldiers) if (o.alive && o.id !== id) out.push({ x: o.x, y: o.y, r: o.radius });
-    for (const d of this.state.dummies) if (d.resetTimer <= 0) out.push({ x: d.x, y: d.y, r: d.radius });
+    for (const d of this.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ x: d.x, y: d.y, r: d.radius });
     return out;
   }
 }

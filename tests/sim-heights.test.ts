@@ -23,6 +23,7 @@ import { Sim } from "../src/sim/sim";
 import type { Grenade, SimRules, SmokeCloud, Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT, type GrenadeKind, type Team } from "../src/sim/types";
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { dummies } from "./world-fixtures";
 import { DIAG_MAP, LANE, LANES, LANES_MAP, LANES_ROWS } from "./sim-yards";
 
 /** A low solid's top as the map stores it (0.95 m, in float32). */
@@ -222,7 +223,7 @@ describe("bullets over low cover", () => {
     const sim = new Sim(LANES_WITH_DUMMY, { seed: 3, rules: { infiniteAmmo: true } });
     const s = addAt(sim, 5.5, LANE.lowWall + 0.5);
     const log = fireOnce(sim, s);
-    expect(of(log, "hit")).toEqual([expect.objectContaining({ targetKind: "dummy", targetId: sim.state.dummies[0]!.id })]);
+    expect(of(log, "hit")).toEqual([expect.objectContaining({ targetKind: "dummy", targetId: dummies(sim)[0]!.id })]);
   });
 
   test("a shotgun's pellets all fly over a crate at close range: none strikes it", () => {

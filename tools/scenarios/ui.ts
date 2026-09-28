@@ -196,7 +196,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     await clip(page, "killfeed", viewport().w - 400, 0, 400, 120);
 
     // Damage numbers and the hit flash switched off: hits on a range dummy show neither.
-    await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { damageNumbers: false, hitFlash: false }); g.applySettings(); const d = g.sim.state.dummies[0]; g.teleport(d.x - 4, d.y); __echo.setAim(d.x, d.y); })()`);
+    await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { damageNumbers: false, hitFlash: false }); g.applySettings(); const d = g.sim.state.entities.find((e) => e.kind === "dummy"); g.teleport(d.x - 4, d.y); __echo.setAim(d.x, d.y); })()`);
     await step(page, 0.5);
     const h0 = (await get<{ hits: number }>(page, "__echo.ext.ui.stats()")).hits;
     await step(page, 0.12, { buttons: 1 });

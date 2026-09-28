@@ -28,6 +28,7 @@
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
 import { activeWeapon } from "../../sim/soldiers";
 import type { Soldier } from "../../sim/state";
@@ -296,7 +297,7 @@ export function soldierSystem(): ClientSystem {
       if (b) b.seen = damp(b.seen, visible(ctx, s, b) ? 1 : 0, SEEN_RATE, frame.realDt);
     }
     for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
-    for (const d of ctx.sim.state.dummies) dummyOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
+    for (const d of ctx.sim.world.all(DUMMY)) dummyOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
     if (lagged.size > 0) {
       const drops = ctx.sim.state.drops;
       lagged.prune((id) => drops.some((d) => d.id === id));
@@ -336,7 +337,7 @@ export function soldierSystem(): ClientSystem {
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
-    for (const d of state.dummies) {
+    for (const d of ctx.sim.world.all(DUMMY)) {
       const r = dummyOf(d.id);
       drawDummy(out, cam, r.rig, d.x, d.y, d.facing, r.seed, frame.time, r.buf);
       stats.dummies++;
