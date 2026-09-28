@@ -4,9 +4,24 @@
  * animations before a frame, close-up clips and checks that fail the run.
  */
 import type { Page } from "playwright-core";
-import { fail, run } from "./common";
+import { fail, run, type Scenarios } from "./common";
 
 export const js = (v: unknown): string => JSON.stringify(v);
+
+/** Playwright's waits (screenshots, clicks, navigations): the GPU is shared with other runs, so 30 s can be short. */
+const PAGE_TIMEOUT = 120_000;
+
+/** The scenarios with the longer PAGE_TIMEOUT for every wait. */
+export function patient(list: Scenarios): Scenarios {
+  const out: Record<string, Scenarios[string]> = {};
+  for (const [name, scenario] of Object.entries(list)) {
+    out[name] = async (page, snap) => {
+      page.setDefaultTimeout(PAGE_TIMEOUT);
+      await scenario(page, snap);
+    };
+  }
+  return out;
+}
 
 /** Evaluate and return a value. */
 export const get = <T>(page: Page, expr: string): Promise<T> => run(page, expr) as Promise<T>;
@@ -156,6 +171,7 @@ export async function fillScene(page: Page): Promise<void> {
 export async function reopenWithBots(page: Page): Promise<void> {
   const url = new URL(page.url());
   url.searchParams.set("bots", "2v3");
-  await page.goto(url.toString());
+  // The page that just drew its first frame can stay busy for a while (a GPU shared with other runs): wait longer than 30 s.
+  await page.goto(url.toString(), { waitUntil: "commit", timeout: 180_000 });
   await page.waitForFunction("window.__echo && window.__echo.ready", null, { timeout: 120_000, polling: 100 });
 }

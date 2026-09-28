@@ -15,95 +15,31 @@
  * hidden in them).
  */
 import type { Page } from "playwright-core";
-import { fail, reopen, run, type Scenarios } from "./common";
+import { run, type Scenarios } from "./common";
+import { PERF_CPU_SCENARIOS } from "./perf-cpu";
+import { PERF_LIVE_SCENARIOS } from "./perf-live";
+import { FIRE, js, openPerf, stageFight, VIEW } from "./perf-kit";
 
-const FIRE = 1;
-const ALT = 2;
-const js = (v: unknown): string => JSON.stringify(v);
-
-/** Where the fight is framed (the camera is pinned here for every measured frame). */
-const VIEW = { x: 28, y: 13 };
-/** Roster with ?bots=2v3: Player, Viper, Hawk, Cobra, Falcon, Jackal (addBots interleaves them). */
-const PLACES: Record<string, [number, number]> = {
-  Player: [24.5, 14.5],
-  Hawk: [22.5, 16.5],
-  Falcon: [23.5, 11.5],
-  Viper: [32.5, 13.5],
-  Cobra: [34.5, 15.5],
-  Jackal: [31.5, 11.5],
-};
 const RESOLUTIONS = [
   [1280, 720],
   [1920, 1080],
 ] as const;
-const BENCH_FRAMES = 60;
+const BENCH_FRAMES = 120;
 /** PERF_QUICK=1: only the golden-hour fight at 1080p (for quick A/B while optimising). */
 const QUICK = !!process.env.PERF_QUICK;
-
-/** Aim the player at the nearest enemy it can see (else east); the target's name. */
-const ENGAGE = `(() => {
-  const g = __echo.game; const me = g.sim.soldier(g.localId);
-  if (!me || !me.alive) return "";
-  const foes = g.sim.state.soldiers.filter((s) => s.alive && s.team !== me.team && g.visibility.canSee(s.x, s.y));
-  foes.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-  const f = foes[0];
-  __echo.setAim(f ? f.x : me.x + 8, f ? f.y : me.y);
-  return f ? f.name : "";
-})()`;
-
-/** Step tick by tick (64 Hz) holding `cmd`, re-aiming each tick, until page JS `cond` holds or `max` s pass. */
-const stepUntil = (page: Page, cond: string, max: number, cmd: Record<string, unknown> | null): Promise<unknown> =>
-  run(
-    page,
-    `(() => { const g = __echo.game; const before = g.forced; let t = 0;
-      try { while (t < ${max}) { ${ENGAGE}; g.forced = ${cmd ? `{ ...before, ...${js(cmd)} }` : "before"}; g.advance(1 / 64, false); t += 1 / 64; if (${cond}) break; } }
-      finally { g.forced = before; }
-      g.render(); return t; })()`,
-  );
-
-/** Throw the held grenade kind at (x, y): full throw (Fire) or lob (Alt). */
-async function throwGrenade(page: Page, kind: "he" | "smoke", x: number, y: number, lob: boolean): Promise<void> {
-  await run(page, `__echo.debugStep(0.05, 64, { slot: 3 })`);
-  await run(page, `(() => { __echo.game.sim.soldier(__echo.game.localId).grenadeKind = ${js(kind)}; })()`);
-  await run(page, `__echo.setAim(${x}, ${y})`);
-  await run(page, `__echo.debugStep(0.45, 64)`);
-  await run(page, `__echo.debugStep(0.3, 64, { buttons: ${lob ? ALT : FIRE} })`);
-  // Release (the throw), let it leave the hand, then back to the gun.
-  await run(page, `__echo.debugStep(0.3, 64)`);
-  await run(page, `__echo.debugStep(0.05, 64, { slot: 0 })`);
-}
-
-/** The fight up to the frame that is measured: the smoke lobbed between the teams, then an HE, measured just after it blows. */
-async function stageFight(page: Page): Promise<void> {
-  const ids = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
-  for (const [name, id] of ids) {
-    const at = PLACES[name];
-    if (at) await run(page, `__echo.teleport(${at[0]}, ${at[1]}, ${id})`);
-  }
-  await run(page, `(() => { window.__blasts = 0; __echo.game.sim.events.on("explode", () => window.__blasts++); })()`);
-  await stepUntil(page, "false", 0.8, { buttons: FIRE });
-  await throwGrenade(page, "smoke", 28.5, 12.5, true);
-  await stepUntil(page, "false", 1.0, { buttons: FIRE });
-  const target = (await run(page, ENGAGE)) as string;
-  const foe = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.find((s) => s.name === ${js(target || "Viper")}))`)) as string) as { x: number; y: number };
-  await throwGrenade(page, "he", foe.x, foe.y, false);
-  const t = (await stepUntil(page, "window.__blasts > 0", 4, { buttons: FIRE })) as number;
-  if (!((await run(page, "window.__blasts")) as number)) fail("the HE never went off");
-  await stepUntil(page, "false", 0.25, { buttons: FIRE });
-  console.log(`[perf] HE after ${t.toFixed(2)} s; ${await run(page, `JSON.stringify(__echo.ext.effects.stats().events)`)}`);
-}
+/** PERF_DETAIL=1: time every entity draw too (by shader). */
+const DETAIL = !!process.env.PERF_DETAIL;
 
 interface Bench {
   width: number;
   height: number;
   wall: { mean: number; median: number };
-  throughput?: number;
-  gpu: { total: number; passes: Record<string, number>; frames: number } | null;
+  gpu: { total: number; median: number; min: number; passes: Record<string, number>; medians: Record<string, number>; frames: number } | null;
 }
 
 async function resize(page: Page, w: number, h: number): Promise<void> {
   await page.setViewportSize({ width: w, height: h });
-  await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(); return [r.width, r.height]; })()`);
+  await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); return [r.width, r.height]; })()`);
 }
 
 async function bench(page: Page, label: string, snap: (name: string) => Promise<void>, out: Record<string, unknown>): Promise<void> {
@@ -112,14 +48,15 @@ async function bench(page: Page, label: string, snap: (name: string) => Promise<
     await run(page, `(() => { document.getElementById("ui").style.visibility = "hidden"; __echo.game.render(); })()`);
     await snap(`${label}-${h}p`);
     await run(page, `document.getElementById("ui").style.visibility = ""`);
-    const wallOnly = JSON.parse((await run(page, `__echo.ext.perf.bench(${BENCH_FRAMES}, { gpu: false }).then(JSON.stringify)`)) as string) as Bench;
-    const b = JSON.parse((await run(page, `__echo.ext.perf.bench(${BENCH_FRAMES}).then(JSON.stringify)`)) as string) as Bench;
-    const throughput = (await run(page, `__echo.ext.perf.throughput(${BENCH_FRAMES})`)) as number;
-    const passes = b.gpu ? Object.entries(b.gpu.passes).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" · ") : "no timer queries";
+    const latency = JSON.parse((await run(page, `JSON.stringify(__echo.ext.perf.latency(30))`)) as string) as { median: number };
+    const b = JSON.parse((await run(page, `__echo.ext.perf.bench(${BENCH_FRAMES}, { detailed: ${DETAIL} }).then(JSON.stringify)`)) as string) as Bench;
+    // Medians: other programs sharing the GPU slow some frames down (the mean and min are in the report).
+    const passes = b.gpu ? Object.entries(b.gpu.medians).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" · ") : "no timer queries";
     console.log(
-      `[perf] ${label} ${b.width}×${b.height}: GPU ${b.gpu ? b.gpu.total.toFixed(2) : "?"} ms — ${passes}; wall ${wallOnly.wall.median.toFixed(2)} ms synced, ${throughput.toFixed(2)} ms back to back`,
+      `[perf] ${label} ${b.width}×${b.height}: GPU ${b.gpu ? `${b.gpu.median.toFixed(2)} ms median (mean ${b.gpu.total.toFixed(2)}, min ${b.gpu.min.toFixed(2)})` : "?"} — ${passes}; ${b.wall.median.toFixed(2)} ms a frame back to back, ${latency.median.toFixed(2)} ms one at a time`,
     );
-    out[`${label}-${h}p`] = { width: b.width, height: b.height, wall: wallOnly.wall, throughput, gpu: b.gpu };
+    if (DETAIL && b.gpu) console.log(`[perf]   detail: ${JSON.stringify((b.gpu as unknown as { details: unknown }).details)}`);
+    out[`${label}-${h}p`] = { width: b.width, height: b.height, wall: b.wall, latency, gpu: b.gpu };
   }
 }
 
@@ -130,12 +67,63 @@ async function counts(page: Page): Promise<string> {
   )) as string;
 }
 
+/**
+ * A/B experiments on the staged golden fight (1080p, stress on), in one GPU
+ * session so clocks and load are shared: PERF_LAB is a JSON list of
+ * { name, a, b } page-JS snippets that switch to variant A or B; each variant
+ * is benched `PERF_ROUNDS` times, alternating, and the medians compared.
+ */
+async function lab(page: Page): Promise<void> {
+  const experiments = JSON.parse(process.env.PERF_LAB ?? "[]") as { name: string; a: string; b: string }[];
+  const rounds = Number(process.env.PERF_ROUNDS ?? 4);
+  const med = (xs: number[]) => [...xs].sort((p, q) => p - q)[xs.length >> 1] ?? 0;
+  // Build every variant first, then let the driver finish optimising them (it does so in the background).
+  for (const ex of experiments) {
+    await run(page, ex.a);
+    await run(page, ex.b);
+  }
+  await run(page, `__echo.ext.perf.settle(${Number(process.env.PERF_SETTLE ?? 12_000)})`);
+  for (const ex of experiments) {
+    type Acc = { total: number[]; wall: number[]; passes: Record<string, number[]> };
+    const res: Record<"a" | "b", Acc> = { a: { total: [], wall: [], passes: {} }, b: { total: [], wall: [], passes: {} } };
+    for (let r = 0; r < rounds; r++) {
+      for (const v of r % 2 ? (["b", "a"] as const) : (["a", "b"] as const)) {
+        await run(page, ex[v]);
+        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(80).then(JSON.stringify)`)) as string) as { wall: { median: number }; gpu: { median: number; medians: Record<string, number> } };
+        res[v].total.push(b.gpu.median);
+        res[v].wall.push(b.wall.median);
+        for (const [k, ms] of Object.entries(b.gpu.medians)) (res[v].passes[k] ??= []).push(ms);
+      }
+    }
+    await run(page, ex.a);
+    const line = (v: "a" | "b") =>
+      `GPU ${med(res[v].total).toFixed(3)} ms, wall ${med(res[v].wall).toFixed(2)} ms [${Object.entries(res[v].passes)
+        .filter(([, xs]) => med(xs) > 0.02)
+        .map(([k, xs]) => `${k} ${med(xs).toFixed(3)}`)
+        .join(" · ")}]`;
+    console.log(`[lab] ${ex.name}: A ${line("a")}  |  B ${line("b")}`);
+  }
+}
+
 export const PERF_SCENARIOS: Scenarios = {
+  ...PERF_LIVE_SCENARIOS,
+  ...PERF_CPU_SCENARIOS,
+  async "perf-lab"(page) {
+    await openPerf(page);
+    await run(page, `(() => { Object.assign(__echo.game.settings, { fogOfWar: true, godMode: true }); __echo.game.applySettings(); __echo.timeOfDay(${js(process.env.PERF_TIME ?? "golden")}); })()`);
+    await run(page, `__echo.debugStep(0.3, 64)`);
+    await stageFight(page);
+    await run(page, `(() => { __echo.camera(${js(VIEW)}); __echo.ext.perf.stress({ lights: 16, particles: 3000, x: ${VIEW.x}, y: ${VIEW.y} }); })()`);
+    await resize(page, 1920, 1080);
+    await lab(page);
+  },
   async perf(page, snap) {
-    await reopen(page, "bots=2v3&ai=1");
+    await openPerf(page);
     const info = await run(page, "JSON.stringify(__echo.ext.perf.info())");
     console.log(`[perf] ${info}`);
     const report: Record<string, unknown> = { info: JSON.parse(info as string) };
+    // The driver optimises freshly built programs in the background for several seconds: measure after that.
+    await run(page, "__echo.ext.perf.settle(10000)");
     await run(page, `(() => { Object.assign(__echo.game.settings, { fogOfWar: true, godMode: true }); __echo.game.applySettings(); })()`);
     for (const time of QUICK ? (["golden"] as const) : (["golden", "night"] as const)) {
       await run(page, `(() => { __echo.game.restart(); __echo.timeOfDay(${js(time)}); __echo.ext.perf.stress(null); __echo.camera(null); })()`);
