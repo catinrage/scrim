@@ -184,7 +184,7 @@ export class GameUi {
     const myTeam = me?.team ?? -1;
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSee(s.x, s.y)),
+      (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y)),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
     );
@@ -234,7 +234,7 @@ export class GameUi {
 
   private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
-    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSee(s.x, s.y));
+    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y));
     this.radar.update({
       x: eye.x,
       y: eye.y,

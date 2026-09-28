@@ -101,7 +101,7 @@ export class DecalQueue {
     for (let k = 0; k < checks; k++) {
       const i = (this.hiddenCursor + k) % n;
       const s = this.hidden[i]!;
-      if (visibility.canSee(s.x, s.y)) seen.add(i);
+      if (visibility.canSee(s.x, s.y, Math.max(0, s.z ?? 0))) seen.add(i);
     }
     if (seen.size > 0) {
       for (const i of seen) this.add(this.hidden[i]!);

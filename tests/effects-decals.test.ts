@@ -11,7 +11,7 @@ import type { DecalStamp } from "../src/render/frame";
 
 const stamp = (x: number, y: number, kind: number = DECAL_KIND.Blood, radius = 0.2): DecalStamp => ({ x, y, radius, rot: 0.5, kind, color: [0.3, 0.02, 0.02], alpha: 0.9, seed: 0.25 });
 
-const eye = (see: (x: number, y: number) => boolean): VisibilityQuery => ({ enabled: true, eyeX: 0, eyeY: 0, eyeZ: 1.6, canSee: see });
+const eye = (see: (x: number, y: number) => boolean): VisibilityQuery => ({ enabled: true, eyeX: 0, eyeY: 0, eyeZ: 1.6, canSee: see, canSeeSoldier: see });
 
 describe("packing stamps", () => {
   test("every field lands at its offset; quads reach past the radius for satellite drops", () => {

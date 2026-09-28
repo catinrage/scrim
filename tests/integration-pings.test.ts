@@ -12,7 +12,7 @@ import { PING_HEARD, PING_REACH, UiEvents, type Listener, type Ping } from "../s
 import { addAt, rangeSim } from "./sim-fixtures";
 
 function unseen(localId: number, x: number, y: number): Listener {
-  return { localId, soundPings: true, ear: () => ({ x, y }), canSee: () => false };
+  return { localId, soundPings: true, ear: () => ({ x, y }), canSee: () => false, canSeeSoldier: () => false };
 }
 
 describe("sound pings", () => {

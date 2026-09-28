@@ -6,8 +6,10 @@
  * in a frame squashed by sin(elevation) along the sun's azimuth, exactly a
  * 2D capsule, so the silhouette is analytic, with a penumbra that widens
  * with height. The sun shadow takes away only the sun's share of the floor's
- * light, so it vanishes where the floor is already in a wall's shadow or
- * under a roof, and the shade it leaves is the sky's colour.
+ * light (sun, sky and the lamps, flashlights and flashes there), so it
+ * vanishes where the floor is already in a wall's shadow or under a roof,
+ * never darkens a flashlight's pool, and the shade it leaves is the sky's
+ * colour.
  *
  * A thin ring on the ground round the feet helps find a soldier at play
  * zoom (PLAN §10): team-coloured, faint, painted rather than added and lit
@@ -60,9 +62,13 @@ void main() {
     if (sunA > 0.002) {
       sunVis = sunShadow(fp, up);
       amb = ambientLight(fp, up);
+      vec3 pd = vec3(0.0);
+      vec3 ps = vec3(0.0);
+      pointLights(fp, up, 8.0, pd, ps);
       float ls = luma(uSunCol.rgb) * L.z * sunVis;
       float la = luma(amb * wallAO(fp));
-      sunA *= ls / max(ls + la, 1e-4);
+      float lp = luma(pd);
+      sunA *= ls / max(ls + la + lp, 1e-4);
     }
   }
   float r = uP[0].z;

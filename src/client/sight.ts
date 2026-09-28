@@ -55,7 +55,19 @@ export const SIGHT_EPS = 0.05;
 
 /**
  * Walk from (ox, oy) along the unit direction (dx, dy) for at most `maxDist`
- * metres. Solids at least `hardHeight` tall stop the ray (0: every solid).
+ * metres, from a light (or the eye) `hardHeight` above the floor: the one
+ * 2.5D line rule per angle (sim/hitscan.ts traceLine).
+ *
+ * - Solids at least that tall stop the ray (0: every solid) — all but the
+ *   origin's own tile (a lamp hung on a wall lights the room).
+ * - A lower solid is a low run the light passes over but that shadows what
+ *   lies beyond it, the origin's own tile included (a flashlight held over
+ *   a crate: the crate still shadows the floor behind it).
+ * - A later low run that starts inside the first one's shadow on the floor
+ *   (before far · h / (h − height), where the line from the light to the
+ *   floor clears the run's far edge) joins it: one longer run, so a sandbag
+ *   line behind a crate shadows the floor behind both. One that starts
+ *   beyond it is not kept (one run per angle).
  */
 export function marchReach(
   grid: HeightGrid,
@@ -82,24 +94,28 @@ export function marchReach(
   let near = -1;
   let far = -1;
   let height = 0;
-  let closed = false;
+  let open = false;
   for (let i = 0; i < SIGHT_STEPS; i++) {
     const exit = Math.min(tmx, tmy);
-    if (i > 0) {
-      const h = grid.heightAt(tx, ty);
-      if (h > 0 && h >= hardHeight) {
+    const h = grid.heightAt(tx, ty);
+    if (h > 0 && h >= hardHeight) {
+      if (i > 0) {
         hard = s;
         break;
       }
-      if (h > 0) {
-        if (!closed) {
-          if (near < 0) near = s;
-          far = Math.min(exit, maxDist);
-          height = Math.max(height, h);
-        }
-      } else if (near >= 0) {
-        closed = true;
+    } else if (h > 0) {
+      if (near < 0) {
+        near = s;
+        open = true;
+      } else if (!open && s < (far * hardHeight) / (hardHeight - height)) {
+        open = true;
       }
+      if (open) {
+        far = Math.min(exit, maxDist);
+        height = Math.max(height, h);
+      }
+    } else {
+      open = false;
     }
     if (exit >= maxDist) break;
     if (tmx < tmy) {
@@ -123,6 +139,30 @@ export function marchReach(
     out.height = height;
   }
   return out;
+}
+
+/** A point on a low run counts as on its top (lit, seen) from this far below the run's height (m): rowShadow's midpoint. */
+export const LOW_TOP_SLACK = 0.07;
+
+/**
+ * The row's verdict for one texel, without the soft edges (the CPU twin of
+ * rowShadow() in glsl/lighting.ts): does the light (or eye) `z` above the
+ * floor reach a point `dist` along the ray, `pz` above the floor? Past the
+ * hard reach, no. On the low run, its top and anything above it. Beyond it,
+ * only where the line from the origin to the point clears the run's far
+ * edge: the floor right behind a crate is in its shadow, the floor further
+ * back and anything tall enough behind it are not.
+ */
+export function rowSees(r: Readonly<Reach>, dist: number, z: number, pz: number): boolean {
+  if (dist > r.hard + SIGHT_EPS) return false;
+  if (r.height <= 0 || dist <= r.near) return true;
+  if (dist <= r.far) return pz >= r.height - LOW_TOP_SLACK;
+  return z + (pz - z) * (r.far / dist) >= r.height;
+}
+
+/** Where a low run's shadow on the floor ends (m along the ray), seen from `z` above the floor: far · z / (z − height). */
+export function shadowEnd(r: Readonly<Reach>, z: number): number {
+  return r.height > 0 && r.height < z ? (r.far * z) / (z - r.height) : r.near;
 }
 
 /**

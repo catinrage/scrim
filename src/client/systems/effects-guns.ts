@@ -9,7 +9,7 @@
 import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
 import type { Soldier } from "../../sim/state";
-import type { WeaponId } from "../../sim/types";
+import { AIM_HEIGHT, type WeaponId } from "../../sim/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
 import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
@@ -65,7 +65,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   muzzle.x = mx;
   muzzle.y = my;
   muzzle.z = m.z;
-  if (fx.hidden(s.team, mx, my)) return;
+  if (fx.hidden(s.team, mx, my, AIM_HEIGHT)) return;
   const glow = ctx.glow;
   const k = rng.range(0.85, 1.15);
   // Star: flame tongues fanning out of the muzzle, the long one forward. An emissive flare that holds its
@@ -165,9 +165,9 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const uy = (e.y1 - y0) / len;
   const z1 = endHeight(ctx.sim.map, e, ux, uy);
   // A hidden enemy's tracer comes out of the fog where the eye first sees its path.
-  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0)) {
+  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0, AIM_HEIGHT)) {
     let t = SIGHT_STEP;
-    while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t)) t += SIGHT_STEP;
+    while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t, AIM_HEIGHT)) t += SIGHT_STEP;
     if (t >= len) return;
     x0 += ux * t;
     y0 += uy * t;
@@ -214,7 +214,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const mag = lookOf(e.weapon)?.mag;
-  if (!s || !mag || fx.hidden(s.team, s.x, s.y)) return;
+  if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y)) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
   // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.

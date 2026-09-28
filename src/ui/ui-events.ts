@@ -86,8 +86,10 @@ export interface Listener {
   readonly soundPings: boolean;
   /** Where the local ear is (null: no local soldier, no pings). */
   ear(): { x: number; y: number } | null;
-  /** The local eye can see the floor point (fog of war). */
-  canSee(x: number, y: number): boolean;
+  /** The local eye can see the point (x, y), `z` above the floor (fog of war: Visibility.canSee). */
+  canSee(x: number, y: number, z?: number): boolean;
+  /** The local eye can see a soldier standing there (eye to eye: Visibility.canSeeSoldier). */
+  canSeeSoldier(x: number, y: number): boolean;
 }
 
 export class UiEvents {
@@ -116,8 +118,8 @@ export class UiEvents {
       ev.on("bullet", (e) => this.onBullet(e)),
       ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot")),
       // The player's own grenades never ping (it knows where it threw them); others' do, once per blast.
-      ev.on("explode", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast")),
-      ev.on("flash", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast")),
+      ev.on("explode", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
+      ev.on("flash", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
       ev.on("step", (e) => {
         if (e.loud) this.hear(e.soldierId, e.x, e.y, "step");
       }),
@@ -214,13 +216,17 @@ export class UiEvents {
     if (this.rays.length > RAY_MAX) this.rays.splice(0, this.rays.length - RAY_MAX);
   }
 
-  /** A sound the local player hears but cannot see becomes a ping. */
-  private hear(sourceId: number, x: number, y: number, kind: PingKind): void {
+  /**
+   * A sound the local player hears but cannot see becomes a ping: a shot or
+   * a step when its soldier is out of sight (eye to eye), a blast when the
+   * eye cannot see its point (`z` above the floor).
+   */
+  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0): void {
     const l = this.listener;
     if (!l.soundPings || sourceId === l.localId) return;
     const ear = l.ear();
     if (!ear || Math.hypot(x - ear.x, y - ear.y) > PING_REACH[kind]) return;
-    if (l.canSee(x, y)) return;
+    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y)) return;
     const key = `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
     this.lastPing.set(key, this.clock);
