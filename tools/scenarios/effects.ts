@@ -21,14 +21,19 @@
  * - `fx-soak`: a 3 v 3 bot firefight with two HEs, checking every budget.
  * - `fx-night`: a night shot lighting the arcade (§8 moment 4), and one in
  *   the open yard whose flash light throws a crate stack's shadow.
+ * - `fx-tracer`: the tracer frame by frame, day and night, at 1× and 0.25×
+ *   (effects-tracer.ts).
  */
 import { fail, log, run, type Scenarios } from "./common";
 import { soak } from "./effects-soak";
+import { tracer } from "./effects-tracer";
 import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hitMe, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
 
 export const EFFECTS_SCENARIOS: Scenarios = {
   /** A bot firefight (?ai=1&bots=3v3) with two HEs in it: budgets, NaN, the blasts' fire, CPU time (effects-soak.ts). */
   "fx-soak": soak,
+  /** The tracer at its speed, frame by frame, day and night, at 1× and 0.25× (effects-tracer.ts). */
+  "fx-tracer": tracer,
 
   /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
   async "fx-burst"(page, snap) {
@@ -42,7 +47,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("mid-burst");
     await hold(page, 2 / 64, { buttons: FIRE });
     await fireShots(page, 3);
-    await hold(page, 3 / 64, { buttons: FIRE });
+    // One tick on: at 300 m/s a round is in the air for a few frames only.
+    await hold(page, 1 / 64, { buttons: FIRE });
     await snap("tracers");
     await fireShots(page, 6);
     await run(page, "__echo.debugStep(0.7)");
@@ -62,7 +68,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await pin(page, 31, 16.5, 8);
     await fireShots(page, 4);
     await snap("close-flash");
-    await hold(page, 3 / 64, { buttons: FIRE });
+    await hold(page, 1 / 64, { buttons: FIRE });
     await snap("close-tracers");
     await unpin(page);
   },
@@ -78,7 +84,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await pin(page, 28, 13, 9);
     await fireShots(page, 1);
     await snap("scattergun-flash");
-    await hold(page, 4 / 64);
+    await hold(page, 1 / 64);
     await snap("scattergun-pellets");
     await hold(page, 0.6);
     await snap("scattergun-shell");
@@ -88,7 +94,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await pin(page, 31, 13, 11);
     await fireShots(page, 1);
     await snap("longshot-flash");
-    await hold(page, 5 / 64);
+    await hold(page, 1 / 64);
     await snap("longshot-round");
     await hold(page, 0.8);
     await unpin(page);
@@ -347,7 +353,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("yard-dark");
     await fireShots(page, 1);
     await snap("yard-flash-shadow");
-    await hold(page, 3 / 64);
+    await hold(page, 1 / 64);
     await snap("yard-tracer");
     await unpin(page);
   },

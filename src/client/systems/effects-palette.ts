@@ -98,10 +98,11 @@ export const FLASH_LIGHT: RGB = [2.7, 1.65, 0.72];
 export const FLASH_SPRITE: RGB = [2.7, 1.3, 0.3];
 
 /**
- * A tracer's look: the tail behind the head (m), the emissive core's and the
- * glow halo's half widths (m, × the gun's `tracer`), the core's hot colour
- * (the shader burns it orange toward the edges) and the halo's (HDR; scaled
- * down by day, where it would wash the core out to white).
+ * A tracer's look: the bolt's own length behind the head (m; the streak adds
+ * what the head flies in TRACER_BLUR), the emissive core's and the glow
+ * halo's half widths (m, × the gun's `tracer`), the core's hot colour (the
+ * shader burns it orange toward the edges) and the halo's (HDR; scaled down by
+ * day, where it would wash the core out to white).
  */
 export interface TracerLook {
   tail: number;
@@ -113,13 +114,26 @@ export interface TracerLook {
 
 /** The bright round (every third, or one that whizzed past you), an ordinary one, a shotgun pellet. */
 export const TRACER_LOOK: Readonly<Record<"bright" | "plain" | "pellet", TracerLook>> = {
-  bright: { tail: 3.4, core: 0.08, halo: 0.17, color: [3.4, 2.2, 1.0], glow: [2.6, 1.0, 0.24] },
-  plain: { tail: 2.4, core: 0.062, halo: 0.11, color: [2.6, 1.6, 0.7], glow: [1.4, 0.52, 0.12] },
-  pellet: { tail: 1.2, core: 0.042, halo: 0.07, color: [2.2, 1.3, 0.55], glow: [0.9, 0.34, 0.08] },
+  bright: { tail: 2.6, core: 0.1, halo: 0.17, color: [3.4, 2.2, 1.0], glow: [2.6, 1.0, 0.24] },
+  plain: { tail: 1.9, core: 0.078, halo: 0.11, color: [2.6, 1.6, 0.7], glow: [1.4, 0.52, 0.12] },
+  pellet: { tail: 1.0, core: 0.05, halo: 0.07, color: [2.2, 1.3, 0.55], glow: [0.9, 0.34, 0.08] },
 };
 
-/** Share of a tracer halo's brightness by full day (all of it at night, where it blooms). */
-export const TRACER_HALO_DAY = 0.4;
+/**
+ * Share of a tracer halo's brightness by full day (all of it at night, where
+ * it blooms): at 300 m/s a round is on screen for a handful of frames, so it
+ * glows enough by day to be caught.
+ */
+export const TRACER_HALO_DAY = 0.6;
+
+/**
+ * A tracer's streak also covers what its head flies in this much real time
+ * (s): one 60 fps frame. At 300 m/s the head jumps 5 m a frame; a streak that
+ * long runs on unbroken from frame to frame (a bright line crossing the view,
+ * not dashes) and is still there, touching what it hit, in the frame the round
+ * lands. In slow motion it shortens to the bolt itself, which the eye follows.
+ */
+export const TRACER_BLUR = 1 / 60;
 
 /** Grenade looks: arc dot colour (HDR) by kind. */
 export const ARC_COLOR: Readonly<Record<GrenadeKind, RGB>> = {
