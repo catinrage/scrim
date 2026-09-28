@@ -57,7 +57,10 @@ brake at 52 m/s² before the 40 m/s² acceleration applies: sideways drift, back
 target (run to walk). Counter-strafing therefore stops in 4 ticks, faster than letting go.
 
 **Trigger.** `auto` (carbine) and `pump` (scattergun) fire while Fire is held; `semi` (sidearm) and `bolt`
-(longshot) need a fresh press. A press held through a draw or a reload is spent. Held auto fire carries the
+(longshot) need a fresh press. A press held through a draw or a reload is spent. A press made while the gun cycles
+is kept (`Soldier.triggerArmed`, fix round) and fires the moment the cycle ends, if Fire is still held or was let go
+only in the cycle's last `TRIGGER_BUFFER` (0.15 s: all of the sidearm's), so clicking faster never fires slower
+(CS-style); one round per press all the same. Held auto fire carries the
 cooldown's remainder, so 600 rpm is exact on average (single gaps are 6 or 7 ticks). Otherwise a shot waits a whole
 cycle, so the sidearm can never beat 400 rpm. An empty trigger pull emits `dryfire` and starts a reload if there is
 anything to load; with nothing to load it clicks on each press.
@@ -70,7 +73,8 @@ dropping and dying also cancel. `stageDuration(def, stage)` gives the rig its ti
 (`rules.infiniteAmmo`, the sandbox default) never spends the reserve; you still reload.
 
 **Switching.** Every switch emits `switch` with the draw time (carbine 0.9, scattergun 0.9, longshot 1.1, sidearm
-0.4, knife 0.3, grenades 0.45 s). The wheel skips empty slots and wraps. Q goes to `lastSlot`. The grenade slot
+0.4, knife 0.3, grenades 0.45 s). The wheel skips empty slots and wraps. Q goes to `lastSlot`; when the slot left
+was just emptied (G, the last counted grenade) it keeps the one before it, else the knife (fix round). The grenade slot
 counts as owned while any grenade is carried, and always with infinite ammo. A switch cancels the reload, drops the
 scope and resets the burst, spread and fire cooldown.
 
@@ -86,7 +90,8 @@ scope and resets the burst, spread and fire cooldown.
   still Longshot is perfect on every shot).
 - A burst ends, and the pattern restarts, once the trigger has rested for one cycle plus 0.15 s (0.25 s for the
   carbine).
-- Long bursts loop the last 4 entries of the pattern.
+- Long bursts loop the last 4 entries of the pattern, never its first (the Sidearm's four-shot pattern loops its last
+  three, so a spam no longer snaps back to the crosshair every fifth round).
 - Single bullets use a triangular distribution. The 12 pellets are spread evenly across the cone, each jittered
   within its own slice.
 - All shot randomness is `shotJitter(soldierId, shotIndex, salt)`, so a shot depends only on who fired it and how
@@ -114,7 +119,9 @@ scope and resets the burst, spread and fire cooldown.
   block would strike its top (`nz` 1, z = the top); level bullets never do.
 
 **Damage and death.**
-- `damage × falloff^(distance / 10)`, rounded, at least 1.
+- `damage × falloff^((distance − falloffStart) / 10)`, rounded, at least 1: full damage within `falloffStart` (0 but
+  for the Scattergun: 4 m, where all twelve pellets of a still shot land, 9 × 12 = 108, a kill; then falloff 0.35 per
+  10 m, so two pumps at 5–6 m and next to nothing from 13 m; `tests/sim-feel.test.ts`).
 - Armour takes ⌊damage / 2⌋ while it lasts. `hit.damage` is what the hp lost, and `hit.armourDamage` is what the
   armour took.
 - God mode spares humans only. The hit is still emitted, with damage 0.
@@ -122,8 +129,11 @@ scope and resets the burst, spread and fire cooldown.
   weapon, the direction of the killing blow). Kills count for enemies only.
 - Also on death: `respawnTimer` is set to `respawnDelay` (3 s) or `botRespawnDelay` (4 s), and the gun in hand (else
   primary, else sidearm) flies loose along the killing blow (`drop`). The dead soldier's slot is emptied.
-- Respawn happens at the next team spawn, healed, with the spawn loadout and armour if `rules.armour`. Space works
-  after 0.5 s dead.
+- Respawn happens at the next team spawn no living body holds (`spawnSpot`; `addSoldier` too), healed, with the
+  spawn loadout and armour if `rules.armour`. With more soldiers than points (8 a side on Dust Yard's 5), the rest
+  take the first free spot on two rings round the points (0.75 and 1.5 m, eight directions), clear of walls, props
+  and bodies; two circles on exactly one spot are pushed apart along +x (`resolveCircles`). Space works after 0.5 s
+  dead. `tests/sim-spawns.test.ts`.
 
 **Drops and racks.**
 - Loose weapons tumble with gravity, one floor bounce and sliding friction, and collide with tiles and prop circles.
@@ -236,7 +246,7 @@ full after 2.5 s without a hit. Dummy kills do not score.
   6 rad/s; aim error 0.14 rad on first sight (0.05 on a quick re-sight) shrinking at 1.6/s to 0.012 while the target
   stays in sight, swaying slowly either side. Bursts (carbine 3–6, sidearm 2–3, scattergun and Longshot 1): it stops
   first and shoots only below 55 % of run speed (counter-strafe), pauses 0.3–0.7 s, strafes between bursts (0.35–0.8 s
-  legs), closes in beyond its weapon's range (carbine 22, sidearm 14, scattergun 7, Longshot 45 m), backs off inside
+  legs), closes in beyond its weapon's range (carbine 22, sidearm 14, scattergun 4 — its one-shot range —, Longshot 45 m), backs off inside
   2.5 m. Semi-automatic and bolt guns are pressed afresh each shot. Reloads when empty; scopes the Longshot. Knife only:
   closes in and slashes.
 - **search**: path to where the enemy was last seen or heard, look round for 1.5 s, give up after 7 s (or when there is

@@ -33,9 +33,13 @@ export interface DamageInfo {
   headshot?: boolean;
 }
 
-/** Whole-point damage of one bullet or pellet after `distance` metres: damage × falloff^(distance / 10 m), at least 1. */
+/**
+ * Whole-point damage of one bullet or pellet after `distance` metres: full
+ * within `falloffStart`, then damage × falloff^((distance − falloffStart) / 10 m), at least 1.
+ */
 export function falloffDamage(def: WeaponDef, distance: number): number {
-  return Math.max(1, Math.round(def.damage * Math.pow(def.falloff, Math.max(0, distance) / 10)));
+  const past = Math.max(0, distance - (def.falloffStart ?? 0));
+  return Math.max(1, Math.round(def.damage * Math.pow(def.falloff, past / 10)));
 }
 
 /** Split a hit between health and armour: armour takes half (rounded down) while it lasts. */

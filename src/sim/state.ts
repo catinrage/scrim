@@ -205,6 +205,15 @@ export interface Soldier {
   sinceShot: number;
   /** Primary the soldier (re)spawns with (null: sidearm only). */
   spawnPrimary: GunId | null;
+
+  // ------------------------------------------------------ appended (fix round)
+  /**
+   * A semi-automatic or bolt press not yet answered (sim/weapons.ts): made
+   * while the gun cycles, it fires as soon as the cycle ends if Fire is still
+   * held, or was let go only in the cycle's last TRIGGER_BUFFER; the shot, a
+   * draw or a reload spends it.
+   */
+  triggerArmed: boolean;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -460,5 +469,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     spawnIndex: 0,
     sinceShot: SINCE_SHOT_CAP,
     spawnPrimary: primary,
+    triggerArmed: false,
   };
 }

@@ -50,13 +50,17 @@ export function spreadCone(s: Soldier): number {
   return baseSpread(def, s.scope > 0) + def.spread.moving * movingFactor(speed, def.runSpeed) + s.spread;
 }
 
-/** Recoil offset (radians) of the `burst`-th shot of a burst; long bursts loop the pattern's tail. */
+/**
+ * Recoil offset (radians) of the `burst`-th shot of a burst; long bursts loop
+ * the pattern's tail — its last RECOIL_TAIL entries, never the first shot's
+ * (a short pattern such as the Sidearm's would snap back to the crosshair).
+ */
 export function recoilAt(def: WeaponDef, burst: number): number {
   const p = def.recoil;
   const n = p.length;
   if (n === 0) return 0;
   if (burst < n) return p[burst]!;
-  const tail = Math.min(RECOIL_TAIL, n);
+  const tail = Math.min(RECOIL_TAIL, Math.max(1, n - 1));
   return p[n - tail + ((burst - n) % tail)]!;
 }
 

@@ -62,7 +62,7 @@ export const BOT = {
   pause: [0.3, 0.7] as Span,
   strafe: [0.35, 0.8] as Span,
   /** Distance a bot likes to fight at, by weapon (it closes in beyond it), and too close (it backs off). */
-  range: { carbine: 22, sidearm: 14, scattergun: 7, longshot: 45, knife: 0 } as Readonly<Record<GunId | "knife", number>>,
+  range: { carbine: 22, sidearm: 14, scattergun: 4, longshot: 45, knife: 0 } as Readonly<Record<GunId | "knife", number>>,
   /**
    * Farthest a bot opens fire from, by weapon: beyond it the gun does next to
    * nothing (the Scattergun's pellets fall off, the sidearm's spread), so it

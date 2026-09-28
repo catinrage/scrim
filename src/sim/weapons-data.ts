@@ -35,9 +35,11 @@ export interface WeaponDef {
   readonly drawTime: number;
   /** Running speed while holding it (m/s); walking is half. */
   readonly runSpeed: number;
-  /** Hitscan range (m) and damage falloff: damage × falloff^(distance / 10 m). */
+  /** Hitscan range (m) and damage falloff: damage × falloff^((distance − falloffStart) / 10 m). */
   readonly range: number;
   readonly falloff: number;
+  /** Metres of full damage before the falloff starts (0 when omitted): the Scattergun's deadly close range. */
+  readonly falloffStart?: number;
   /**
    * Spread cone half-angle (radians): standing base (`scoped` replaces it while
    * scoped), added at full run speed, added per shot, cap, recovery per second
@@ -128,8 +130,11 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     drawTime: 0.9,
     runSpeed: 4.6,
     range: 22,
-    falloff: 0.55,
-    spread: { base: 0.07, moving: 0.05, perShot: 0.02, max: 0.1, recovery: 0.3 },
+    // Deadly close, useless far (PLAN §4): full damage to 4 m, where all twelve pellets of a still shot land on a
+    // body (9 × 12 = 108, a kill), then it falls away fast (tests/sim-weapons.test.ts pins the kill ranges).
+    falloff: 0.35,
+    falloffStart: 4,
+    spread: { base: 0.065, moving: 0.05, perShot: 0.02, max: 0.1, recovery: 0.3 },
     recoil: [0],
     recoilJitter: 0.01,
     tracerEvery: 1,

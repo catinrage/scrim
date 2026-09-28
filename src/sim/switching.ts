@@ -22,8 +22,11 @@ export function equip(ctx: SimContext, s: Soldier, slot: Slot, from: WeaponId | 
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   if (slot !== s.activeSlot) {
+    const older = s.lastSlot;
     s.lastSlot = s.activeSlot;
     s.activeSlot = slot;
+    // The slot left was just emptied (G, the last grenade): Q keeps something still carried to go back to.
+    if (!ownsSlot(s, s.lastSlot, ctx.state.rules)) s.lastSlot = otherSlot(s, ctx.state.rules, older);
   }
   const to = activeWeapon(s);
   const drawTime = WEAPONS[to].drawTime;
@@ -35,6 +38,12 @@ export function equip(ctx: SimContext, s: Soldier, slot: Slot, from: WeaponId | 
   s.grenadeHold = 0;
   s.actionTimer = 0;
   ctx.emit("switch", { soldierId: s.id, slot, from, to, drawTime });
+}
+
+/** Q's target when the slot left is empty: the one before it if still carried, else the knife, sidearm, primary, grenades. */
+function otherSlot(s: Soldier, rules: SimRules, older: Slot): Slot {
+  for (const slot of [older, 2, 1, 0, 3] as const) if (slot !== s.activeSlot && ownsSlot(s, slot, rules)) return slot;
+  return s.activeSlot;
 }
 
 /** Switch to another slot if it holds something. */

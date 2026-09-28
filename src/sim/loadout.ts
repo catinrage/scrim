@@ -52,4 +52,5 @@ export function resetLoadout(s: Soldier): void {
   s.grenadeHold = 0;
   s.actionTimer = 0;
   s.sinceShot = SINCE_SHOT_CAP;
+  s.triggerArmed = false;
 }

@@ -21,7 +21,7 @@ import { GameMap } from "./game-map";
 import { stepGrenades } from "./grenades";
 import { hashValue } from "./hash";
 import type { MapData } from "./map-types";
-import { stepDead, teamSpawns } from "./respawn";
+import { spawnSpot, stepDead, teamSpawns } from "./respawn";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
@@ -71,14 +71,14 @@ export class Sim implements SimContext {
     hearEvent(this, e);
   }
 
-  /** Add a soldier at its team's next spawn point. */
+  /** Add a soldier at its team's next free spawn point (a spare spot beside them when all are held). */
   addSoldier(init: Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }): Soldier {
     const spawns = teamSpawns(this.map, init.team);
-    const index = this.state.soldiers.filter((s) => s.team === init.team).length % Math.max(1, spawns.length);
-    const spawn = spawns[index] ?? this.map.data.spawns[0]!;
-    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spawn.x, y: init.y ?? spawn.y });
-    if (init.x === undefined) placeAtSpawn(s, spawn, this.rules.armour);
-    s.spawnIndex = index;
+    const next = this.state.soldiers.filter((s) => s.team === init.team).length % Math.max(1, spawns.length);
+    const spot = spawnSpot(this, init.team, next) ?? { index: 0, spawn: this.map.data.spawns[0]! };
+    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spot.spawn.x, y: init.y ?? spot.spawn.y });
+    if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
+    s.spawnIndex = spot.index;
     this.state.soldiers.push(s);
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     return s;
