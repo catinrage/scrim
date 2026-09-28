@@ -75,12 +75,13 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the roster (`addBots`, `DEFAULT_BOTS`: the player and Viper) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE`, `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
-| `src/client/interpolate.ts` | `Interpolator`: previous-tick poses by entity id |
+| `src/client/interpolate.ts` | `Interpolator`: previous-tick poses by entity id; `follow(events)` forgets a soldier on `spawn` / `leave` (a respawn is a jump, not a glide) |
+| `src/client/fade.ts` | `ScreenFade`: the post chain's fade to black, cut on a restart (0.7 s) and the local respawn (0.45 s, the camera snaps under it), on real time |
 | `src/client/controls.ts` | `CommandSampler`: input → `Command`, latching presses |
 | `src/client/camera.ts` | Sonic Sense camera: height 20.4, 15-tile view, look-ahead 30 % (≤ 5 tiles), shake, kick, scope push |
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
 | `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
-| `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death`, `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
+| `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/tracer.ts` | `TRACER_SPEED` (80 m/s) and `tracerTime()`: the effects show what a bullet strikes when its tracer gets there, and the audio plays the impact then too; `TracerClock` (each shooter's last muzzle from the sim's `shot`, jobs on the sim's clock keyed by body) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
 | `src/client/perf-debug.ts` | `__echo.ext.perf` (perf track): GPU pass timings, benches, stress, CPU profile |
@@ -394,7 +395,9 @@ following camera again), `restart()`, `timeOfDay(hours | "noon" | "golden" | "ni
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
 `audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`: [tracks/perf.md](tracks/perf.md)), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
-its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`. Scenarios can fail
+its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`, and they and a
+lost GPU context halt the game for good (`Game.halt`: the loop stops, every system is disposed, so the sim, the bots
+and the audio stop behind the overlay). Scenarios can fail
 a run with `fail()` from `tools/scenarios/common.ts`.
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
