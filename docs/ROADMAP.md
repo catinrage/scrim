@@ -1,0 +1,144 @@
+# Echo Strike — roadmap after the sandbox
+
+The sandbox (PLAN.md M0–M6) is done. This file is the plan for what comes next: the decisions taken with the user, the
+architecture every new feature builds on, and the task queue. Keep it current: tick tasks off, add new ones at the end
+of their phase.
+
+## Decisions (agreed with the user)
+
+- **Direction.** CS was the inspiration, not the limit: Echo Strike grows into a combined-arms sandbox (vehicles, heavy
+  weapons, gadgets), keeping the tactical, readable top-down feel. Looks and visuals are a first-class requirement for
+  every item: each gets its own model, animations, effects and sounds, as good as the soldiers and the world.
+- **Flashbangs** are two effects. *Light* = direct glare (facing) + reflected glare (distance; much stronger indoors /
+  under cover); a wall between you and the flash blocks it. *Bang* = distance only (ringing, muffle, a short daze),
+  weakened through walls. Partial flashes show as partial whiteouts. Bots follow the same rules. Rough targets: 3 m in
+  the open — facing ~3–4 s full white, side-on ~70 % for ~2 s, facing away ~40 % for ~1 s.
+- **Emplacements first, then vehicles.** Mounted machine guns, a mortar (operated from a fixed mortar pit) and a
+  piloted quadcopter drone (the camera switches to the drone; your soldier stands vulnerable; it spots enemies for the
+  team, drops a grenade, can be shot down) fit the current game as is.
+- **Vehicles** need a much bigger map: cars, a Humvee with a gunner turret, a tank. Each has a driver and a gunner seat
+  (bots included), burns and explodes into a burning wreck, is hurt a little by small arms and a lot by several
+  anti-tank weapons. The helicopter is skipped for now (awkward from a straight-down camera at 20 m); the drone gives
+  the fun at small scale.
+- **Crouch**: hold Ctrl (toggle in Settings); slower, silent, more accurate; bullets travel chest to chest, so a
+  crouched soldier behind a low wall is covered — peek over it, stand up to shoot.
+- **Weapon names**: real model names (as the user asked: AK-47, AWP, FN F2000, M134 …) live only in data, so they can
+  be renamed in one place.
+
+## Architecture for what's next (the foundation)
+
+The M0 contracts were sized for the sandbox: two teams, four fixed slots, a closed `WeaponId` union, three grenade
+kinds and one array per object type in `SimState`. The next features would turn that into special cases, so the
+foundation phase replaces them with **definitions + registries**. The rules:
+
+1. **Everything is a definition in a registry.** Items (guns, melee, throwables, deployables, consumables, equipment),
+   entity kinds (projectiles, areas, mines, vehicles, emplacements, drones), vehicles, damage types, status effects,
+   teams and game modes are plain data objects registered by id. Behaviour is looked up by the definition's kind
+   (a fire behaviour, a step function), never by `if (id === "…")`. Adding a gun = one definition + its look.
+2. **One generic entity store in the sim.** New world objects are entities `{ id, kind, pos, vel, angle, owner, team,
+   hp, data }` in one store with a kind registry (step, collision shape, damage response, serialisation) and a spatial
+   hash for queries. Existing arrays (grenades, drops, smokes, dummies) migrate onto it over time.
+3. **One damage model.** Every hit is a `DamageInfo` (type — bullet, pellet, explosive, fire, gas, melee, laser,
+   crush —, amount, penetration, source, position, direction); targets have resistance/armour profiles (soldier armour,
+   vehicle armour by facing, later breakable walls). Lasting effects are **status effects** (burning, bleeding, gassed,
+   blinded, deafened, dazed) from a registry, with durations and stacking.
+4. **Inventory by categories, not fixed slots.** Primary, secondary, melee, grenade belt (several kinds with counts),
+   equipment (gas mask, night vision, shield …), consumables (bandage, medkit, ammo), heavy/special. Weight changes
+   speed. Keys map to categories; the HUD and the rig read the definitions.
+5. **Frameworks for the shared mechanics**: projectiles (rockets, 40 mm, flares, shells, bombs, thrown items: gravity,
+   drag, thrust, arming, fuse, impact behaviours), areas (fire, gas, smoke: shape, lifetime, wind drift, interactions
+   such as smoke putting out fire), deployables (mines, tripwires, satchels, emplacements), seats and mounts (vehicles,
+   emplacements, the drone's pilot link).
+6. **Teams and game modes are pluggable.** A team registry (N teams: name, colours, skins, spawns, relations) and a
+   `GameMode` interface (setup, loadouts, spawning, respawn, scoring, win conditions, per-tick hooks). Sandbox is the
+   first mode; the rules live in its config.
+7. **Presentation is data too.** The client has registries keyed by definition id: parametric SDF models (a gun is
+   assembled from receiver, barrel, stock, magazine, optics, bullpup layout, suppressor, drum/belt, spinning barrels…;
+   vehicles from hull, wheels/tracks, turret, lights), hold styles for the rig, fire-effect styles (muzzle, tracer,
+   casing, beam, stream), sound recipes and HUD icons. A new item ships with its look in its own files.
+8. **The sim stays pure and deterministic, driven only by commands** (multiplayer later runs it on a server), and every
+   extension point emits typed events and exposes hooks — the seed of the future scripting API.
+
+### Built for what's coming later (not scheduled yet)
+
+The user listed these so the foundation leaves room for them; nothing here is implemented now.
+
+| Later | What the foundation gives it |
+| --- | --- |
+| Zombies & zombie mode | Entity kinds with AI + `GameMode` (waves, infection) + N teams |
+| Capture the flag, deathmatch, team deathmatch, multiple teams | `GameMode` interface + team registry (N teams, relations) |
+| Advanced map editor | Maps as data: layers (tiles, heights, materials) + typed placements (spawns, props, entities, vehicles, emplacements); the ASCII format stays a loader |
+| Console (CS-style) | A command/cvar registry over settings and the debug API |
+| Breakable walls and objects | Damage model on tiles/props (resistance profiles, damage states) + map textures updatable at runtime |
+| Hostages, bomb defusal | Entity kinds (hostage AI, bomb/sites) + `GameMode` |
+| Buildings, turrets, dispensers, suppliers, wall types, barbed wire | Deployables + entity kinds + damage model + placement rules |
+| Multiplayer, custom server, safe custom scripts, asset loading | Deterministic command-driven sim, visibility-based sending, typed events + hook layer as the scripting surface (sandboxed), asset/definition registries loadable from data |
+
+## Task queue
+
+Status: `[x]` done · `[~]` in progress · `[ ]` queued. Phases run mostly in order; independent tasks inside a phase
+run in parallel.
+
+### Phase 0 — in flight
+- [~] Weather: wind, mist (shorter sight for all), rain (wet ground, puddles, masked footsteps), thunder, snow
+  (build-up, footprints), blizzard — sandbox panel presets
+- [~] Team skins: 4 factions per team, pick yours in Settings, random for bots; fix bodies falling into walls and the
+  corpse visibility point
+- [ ] Crouch (after skins)
+- [ ] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too
+
+### Phase 1 — Foundation (blocks phases 3–8)
+- [ ] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan, file layout
+- [ ] F1 Sim entity store + kind registry + spatial hash
+- [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
+- [ ] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
+  current 5 weapons and 3 grenades with identical behaviour
+- [ ] F4 Projectile framework
+- [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
+- [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+- [ ] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
+  HUD icons; entity-kind renderers
+- [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
+
+### Phase 2 — A much bigger map (can start now, in parallel)
+- [~] "Dust Valley": several times Dust Yard's area — a town, roads, a checkpoint, a walled compound, a village, open
+  desert and a military base; room for vehicles; placements for vehicle spawns, MG nests, mortar pits, item spawns; a
+  road graph for vehicle bots; radar that scales. Dust Yard stays for tests and scenarios.
+
+### Phase 3 — Guns (CS2-style arsenal)
+- [ ] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver
+- [ ] SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon
+- [ ] Shotguns: Nova, XM1014, Sawed-Off, MAG-7
+- [ ] Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000
+- [ ] Snipers: SSG 08, AWP, G3SG1, SCAR-20
+- [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
+- [ ] Sandbox "give weapon" loadout picker; racks and spawns for the new guns
+
+### Phase 4 — Melee and special weapons
+- [ ] Machete · chainsaw (continuous, revving)
+- [ ] Laser rifle (beam, heat, burns, light)
+- [ ] Flamethrower (stream, burning, fire patches)
+- [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
+- [ ] Riot shield (blocks bullets from the front, pistol only, bash)
+
+### Phase 5 — Explosives, throwables, deployables
+- [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
+- [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
+- [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
+
+### Phase 6 — Equipment and consumables
+- [ ] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode)
+
+### Phase 7 — Emplacements and drone
+- [ ] Mounted machine gun nests (E to man, arc, overheat; bots can man them)
+- [ ] Mortar pit (targeting view, flight time, incoming whistle, shell types)
+- [ ] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down)
+
+### Phase 8 — Vehicles
+- [ ] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage
+  states), physics and collisions, enter/exit and seat switching, driving camera, burning wrecks
+- [ ] Car and pickup · Humvee with an M2 gunner turret · tank (cannon + coaxial MG)
+- [ ] Anti-tank balance: small arms chip, AT weapons kill; bots driving (road graph) and gunning
+
+### Phase 9 — Integration
+- [ ] Bots use the new weapons, items and emplacements · balance pass · performance pass with many entities · docs
