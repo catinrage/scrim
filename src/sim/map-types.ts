@@ -2,7 +2,8 @@
  * Map vocabulary shared by the sim, the renderer, audio and effects.
  *
  * A map is a grid of 1 m tiles. Every tile is either open floor or a solid
- * block of one of three heights; solids block movement, bullets and sight.
+ * block of one of three heights; solids block movement, and block a line (a
+ * bullet, sight, a blast) only below their top (sim/hitscan.ts `traceLine`).
  * Registries in this file (materials, props, markers) are APPEND-ONLY: never
  * renumber an entry, because ids are baked into textures and shaders.
  */

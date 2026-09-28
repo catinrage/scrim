@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { TEST_YARD } from "../src/maps/test-yard";
 import { GameMap } from "../src/sim/game-map";
-import { clearLine, lineOfSight, SMOKE_SEE_DEPTH, smokeChord, smokeClear, tilesClear } from "../src/sim/los";
+import { clearLine, lineOfSight, SMOKE_SEE_DEPTH, smokeChord, smokeClear, soldiersSee, tilesClear } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { SMOKE_SWELL, smokeExtent } from "../src/sim/smoke";
 import type { SmokeCloud } from "../src/sim/state";
@@ -10,15 +10,17 @@ import { DIAG_MAP, PHYS_MAP } from "./sim-yards";
 
 const cloud = (x: number, y: number, age = 5, radius = 3.5, duration = 16): SmokeCloud => ({ id: 1, x, y, age, duration, radius, carves: [] });
 
-describe("line of sight through tiles", () => {
+describe("along the floor (reach, and the fog of war's floor points until its client half)", () => {
   test("clear across open ground, blocked by a wall", () => {
     expect(tilesClear(PHYS_MAP, 2.5, 1.5, 21.5, 1.5)).toBe(true);
     expect(tilesClear(PHYS_MAP, 14.5, 6.5, 18.5, 6.5)).toBe(false);
     expect(tilesClear(PHYS_MAP, 14.5, 2.5, 18.5, 2.5)).toBe(true);
   });
 
-  test("every solid blocks sight in the sandbox, low crates too", () => {
+  test("every solid blocks a line along the floor, low crates too; eye to eye sees over them", () => {
     expect(tilesClear(PHYS_MAP, 3.5, 4.5, 11.5, 4.5)).toBe(false);
+    expect(lineOfSight(PHYS_MAP, [], 3.5, 4.5, 11.5, 4.5)).toBe(false);
+    expect(soldiersSee(PHYS_MAP, [], 3.5, 4.5, 11.5, 4.5)).toBe(true);
   });
 
   test("a gap between two blocks that touch only at a corner blocks sight", () => {
@@ -48,7 +50,7 @@ describe("line of sight through tiles", () => {
   });
 });
 
-describe("3D lines through the height field (blasts and flashes)", () => {
+describe("3D lines through the height field (the one line rule: blasts, flashes, sight)", () => {
   test("a line passes over a crate above its top and is stopped below it", () => {
     expect(clearLine(PHYS_MAP, 3.5, 4.5, 1.6, 11.5, 4.5, 1.6)).toBe(true);
     expect(clearLine(PHYS_MAP, 3.5, 4.5, 0.5, 11.5, 4.5, 0.5)).toBe(false);
@@ -79,6 +81,15 @@ describe("3D lines through the height field (blasts and flashes)", () => {
   test("the corner rule holds in 3D too, and the map's edge always blocks", () => {
     expect(clearLine(DIAG_MAP, 3.5, 4.5, 1, 4.5, 3.5, 1)).toBe(false);
     expect(clearLine(PHYS_MAP, 2.5, 2.5, 5, -3, 2.5, 5)).toBe(false);
+  });
+
+  test("soldiers' sight is mutual (eye to eye), on the test yard", () => {
+    const yard = new GameMap(parseMap(TEST_YARD));
+    const rng = new Rng(5);
+    for (let i = 0; i < 400; i++) {
+      const [ax, ay, bx, by] = [rng.range(1, 40), rng.range(1, 20), rng.range(1, 40), rng.range(1, 20)];
+      expect(soldiersSee(yard, [], ax, ay, bx, by)).toBe(soldiersSee(yard, [], bx, by, ax, ay));
+    }
   });
 
   test("is symmetric", () => {

@@ -9,6 +9,9 @@
  *   feet, a smoke that swells, blocks sight and ends.
  * - `skirmish` (M5): three bots a side fight for half a minute, the camera
  *   pulled out over the whole yard; the player sits out (dead, no respawn).
+ * - `heights` (the heights round, on Dust Yard): across the grenade yard's
+ *   sandbag line (0.95 m), Viper sees the player and fires over it, and the
+ *   player's bullets fly over it into Viper; no bullet strikes the sandbags.
  *
  * Tracers, grenades, flashes and smoke are drawn by other tracks; until they
  * land the placeholder discs show soldiers and dummies, and the logs tell the
@@ -231,6 +234,58 @@ export const SIM_SCENARIOS: Scenarios = {
     console.log(`totals: ${JSON.stringify(c)}`);
     if ((c.death ?? 0) < 2) fail("fewer than two deaths in 30 s of 3v3");
     if ((c.shot ?? 0) < 20) fail("bots hardly fired");
+    if (!(await finiteState(page))) fail("a NaN in the sim state");
+  },
+
+  async heights(page, snap) {
+    // Dust Yard (the default page), the grenade yard's sandbag line: x 49–52, y 43, 0.95 m tall.
+    await run(page, HOOK);
+    await settings(page, { botsAi: false, godMode: true });
+    const meId = (await run(page, "__echo.game.localId")) as number;
+    const viper = (await run(page, "__echo.game.sim.state.soldiers.find((s) => s.isBot).id")) as number;
+    const face = async () => {
+      await run(page, "__echo.teleport(50.5, 41.5)");
+      await run(page, `__echo.teleport(50.5, 45.5, ${viper})`);
+      await run(page, "__echo.setAim(50.5, 45.5)");
+    };
+    await face();
+    await run(page, "__echo.camera({ x: 50.5, y: 43.5, viewHeight: 11 })");
+    await run(page, "__echo.debugStep(0.5)");
+    await snap("across-the-sandbags");
+
+    // 1. Viper sees the player over the sandbags and opens fire (the player is spared: god mode).
+    await clearLog(page);
+    await settings(page, { botsAi: true });
+    await run(page, "__echo.debugStep(1.5)");
+    await snap("viper-fires-over");
+    const botHits = (await events(page, "hit")).filter((e) => e.attackerId === viper && e.targetId === meId);
+    console.log(`Viper: ${(await events(page, "shot")).filter((e) => e.soldierId === viper).length} shots, ${botHits.length} hits on the player`);
+    if (botHits.length === 0) fail("Viper did not hit the player over the sandbags");
+    const seen = await run(page, `(() => { const v = __echo.game.sim.soldier(${viper}); return __echo.game.visibility.canSee(v.x, v.y); })()`);
+    console.log(`fog of war: the player ${seen ? "sees" : "does not see"} Viper (floor to floor until the client half, tracks/heights.md)`);
+    await settings(page, { fogOfWar: false });
+    await run(page, "__echo.debugStep(1 / 60)");
+    await snap("viper-fires-over-no-fog");
+    await settings(page, { fogOfWar: true, botsAi: false });
+
+    // 2. The player fires back over the sandbags.
+    await face();
+    await run(page, "__echo.debugStep(0.3)");
+    await clearLog(page);
+    for (let i = 0; i < 3; i++) {
+      await run(page, "__echo.debugStep(1 / 60, 60, { buttons: __echo.BUTTON.Fire })");
+      await run(page, "__echo.debugStep(0.03)");
+      if (i === 0) await snap("player-fires-over");
+      await run(page, "__echo.debugStep(0.2)");
+    }
+    const bullets = (await events(page, "bullet")).filter((e) => e.soldierId === meId);
+    const over = bullets.filter((e) => Math.min(Number(e.y0), Number(e.y1)) < 43 && Math.max(Number(e.y0), Number(e.y1)) > 44);
+    const hits = (await events(page, "hit")).filter((e) => e.attackerId === meId && e.targetId === viper);
+    const onBags = (await events(page, "impact")).filter((e) => e.nz === 0 && Number(e.y) > 42.9 && Number(e.y) < 44.1 && Number(e.x) > 48.9 && Number(e.x) < 53.1);
+    console.log(`player: ${bullets.length} bullets, ${over.length} over the sandbags, ${hits.length} hits on Viper, ${onBags.length} impacts on the sandbags`);
+    if (hits.length === 0 || over.length === 0) fail("the player's bullets did not fly over the sandbags into Viper");
+    if (onBags.length > 0) fail("a level bullet struck the sandbags");
+    await run(page, "__echo.camera(null)");
     if (!(await finiteState(page))) fail("a NaN in the sim state");
   },
 };

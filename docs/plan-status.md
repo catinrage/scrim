@@ -39,7 +39,7 @@ end.
 | Bullet | State | Evidence |
 | --- | --- | --- |
 | 1 tile = 1 m; a soldier is a 0.3 m circle; corridors 2–4 tiles | done | `sim/types.ts`; `dust-yard.ts` |
-| Solids low 0.9–1.0, wall 2.2, tall 3.0; all block movement, bullets and sight | done | `sim/map-types.ts` `SOLID_HEIGHT`; `sim/hitscan.ts`, `sim/los.ts` |
+| Solids low 0.9–1.0, wall 2.2, tall 3.0; all block movement; one 2.5D line rule for bullets, sight, blasts and light (a solid blocks a line only below its top: bullets and bots see and shoot over low solids) | sim done; fog of war, radar and light rows next ([tracks/heights.md](tracks/heights.md)) | `sim/map-types.ts` `SOLID_HEIGHT`; `sim/hitscan.ts` `traceLine`, `sim/los.ts` |
 
 ### The world
 
@@ -67,6 +67,7 @@ end.
 | Row 0 is the local player's view from eye height, 360°, blocked by walls | done | `glsl/occlusion.ts` row 0; `tests/world-sight.test.ts` |
 | Outside it: darker, desaturated, cooler; enemies, their grenades and effects not drawn; explosion light spills | done | `lighting-fog.ts`; `systems/soldiers.ts` (fades hidden enemies), effects `hidden()`; `tests/effects-budget.test.ts` (fog of war) |
 | A soft 150° forward focus cone | done | `FogView.focusCos` (`systems/fog.ts`) |
+| One rule for everyone: the 2.5D line rule from the eye (soldiers seen eye to eye over low solids) + smoke | sim done (bots, flashbangs: `soldiersSee`, `lineOfSight` with heights); the fog of war, radar and `Visibility.canSee` still ask floor to floor, so an enemy behind a low wall is hidden from the player while it sees and shoots over it — the client half is next ([tracks/heights.md](tracks/heights.md)) | `sim/los.ts`; `tests/sim-heights.test.ts` |
 | Sound made visible: unseen gunfire, explosions and running footsteps ring out faintly where they happened; switchable | done (M6) | `ui/ui-events.ts` (the one ping list; reach = the audio's `hearingRange`), `systems/hud-pings.ts` (glow kind `Front`, Sonic Sense's wavefront), the radar; `tests/integration-pings.test.ts`, `ui-events`; `m6-pings`, `ui-pings` |
 
 ### Effects catalogue ("What you see"; the "What you hear" column is the audio track's, all built)
@@ -186,6 +187,8 @@ end.
   shadow thrown by a flash (props cut the light rows since M6) is plain at night and faint at golden hour.
 - **Casters are culled for the sun** (`cullCasters`): a prop just off screen whose sun shadow does not reach the view
   is not in the frame, so it cannot shade a light pool on screen.
+- **Low cover in the fog of war**: the sim sees and shoots over low solids (PLAN §3 "Scale"); the eye row, `canSee`
+  and the radar do not yet ([tracks/heights.md](tracks/heights.md) lists the client half).
 - **Props never block sight** (the sim's line of sight is tile-only, PLAN §3 "Scale"), so a palm trunk does not hide
   an enemy; a grenade resting on a crate top counts as hidden (`canSee` asks about floor points).
 - **60 fps on the target machine**: the perf track's numbers are the record (`perf` scenario); this pass did not
