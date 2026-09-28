@@ -115,6 +115,17 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
   };
 }
 
+/**
+ * While the player is down the arms block fades out; it keeps what was in hand
+ * at the moment of death (the last live model), not the knife the dropped gun
+ * leaves behind. Health, armour and `alive` stay current.
+ */
+export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
+  if (m.alive || !lastAlive) return m;
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, grenades, owned } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, grenades, owned, reload: -1 };
+}
+
 /** "∞" for infinite counts, else the number. */
 export const countText = (n: number): string => (Number.isFinite(n) ? String(n) : "∞");
 

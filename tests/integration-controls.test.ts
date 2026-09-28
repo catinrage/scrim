@@ -8,7 +8,7 @@
  * respawn.
  */
 import { describe, expect, test } from "bun:test";
-import { BUTTON_ACTIONS, CommandSampler, SLOT_ACTIONS } from "../src/client/controls";
+import { BUTTON_ACTIONS, CommandSampler, SLOT_ACTIONS, pinOut } from "../src/client/controls";
 import { KEY_BINDINGS, type Action, type InputSource } from "../src/core/input";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import { BUTTON } from "../src/sim/command";
@@ -64,7 +64,7 @@ class Player {
     this.sampler.latch(this.input);
     this.input.pressedNow.clear();
     for (let i = 0; i < ticks; i++) {
-      const cmd = this.sampler.next(this.input, { angle: this.aim, dist: 6 });
+      const cmd = this.sampler.next(this.input, { angle: this.aim, dist: 6 }, pinOut(this.me));
       this.sim.step(new Map([[this.id, cmd]]));
       this.events.push(...this.sim.log);
     }
@@ -191,6 +191,65 @@ describe("the local player's input reaches the sim", () => {
     p.wait(0.1);
     expect(p.of("throw")).toHaveLength(1);
     expect(p.of("pin")).toHaveLength(1);
+  });
+
+  test("a menu opened with the pin out never throws: the hand stays cocked until the player lets go in play", () => {
+    // Regression: F1 with the button held sent buttons 0 on the next tick, which the sim read as a
+    // release, and the grenade left the hand toward wherever the cursor was.
+    const p = new Player();
+    p.tap("slot4", 0.6);
+    p.press("fire");
+    p.wait(0.4);
+    expect(p.me.grenadeHold).toBe(1);
+    // The panel takes the controls (the world keeps running); the player lets go over it.
+    p.sampler.enabled = false;
+    p.wait(0.3);
+    p.release("fire");
+    p.wait(1.0);
+    expect(p.of("throw")).toHaveLength(0);
+    expect(p.me.grenadeHold).toBe(1);
+    // Back in play with the button up: still cocked, nothing thrown.
+    p.sampler.enabled = true;
+    p.wait(0.5);
+    expect(p.of("throw")).toHaveLength(0);
+    expect(p.me.grenadeHold).toBe(1);
+    // A click (press, release) in play throws it.
+    p.press("fire");
+    p.wait(0.2);
+    expect(p.of("throw")).toHaveLength(0);
+    p.release("fire");
+    p.wait(0.1);
+    expect(p.of("throw")).toHaveLength(1);
+    expect(p.me.grenadeHold).toBe(0);
+  });
+
+  test("a menu closed with the button still held carries on the aim; switching weapons puts the pin back", () => {
+    const p = new Player();
+    p.tap("slot4", 0.6);
+    p.press("fire");
+    p.wait(0.4);
+    p.sampler.enabled = false;
+    p.wait(0.5);
+    p.sampler.enabled = true;
+    p.wait(0.3);
+    expect(p.of("throw")).toHaveLength(0);
+    p.release("fire");
+    p.wait(0.1);
+    expect(p.of("throw")).toHaveLength(1);
+    // Pin out, into the panel, button let go, back, then 1: the pin goes back in and no gun fires.
+    p.wait(0.8);
+    p.press("fire");
+    p.wait(0.4);
+    expect(p.of("pin")).toHaveLength(2);
+    p.sampler.enabled = false;
+    p.release("fire");
+    p.wait(0.3);
+    p.sampler.enabled = true;
+    p.tap("slot1", 1.0);
+    expect(p.me.activeSlot).toBe(0);
+    expect(p.me.grenadeHold).toBe(0);
+    expect(p.of("throw")).toHaveLength(1);
+    expect(p.of("shot")).toHaveLength(0);
   });
 
   test("F toggles the flashlight; Space respawns a dead player early", () => {

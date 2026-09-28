@@ -370,7 +370,9 @@ throw's distance); alt does nothing with a grenade in hand.
 does it with real key, mouse and wheel events. The ui appended gamepad menu actions (`menuUp`, `menuDown`,
 `menuAccept`, `menuBack`, exported with `PAD_BINDINGS`); menu keys never reach a command. Any open menu layer holds
 the player's commands (`setControlsEnabled(false)`); the pause menu and leaving the window (live play only) pause the
-sim (`setPaused`).
+sim (`setPaused`). A menu never throws a grenade: with the pin out (`pinOut`), the `CommandSampler` keeps Fire held
+while the controls are away, and back in play until the player presses Fire again (letting go then throws; switching
+weapons puts the pin back, as any switch does).
 
 ### Debug API (`window.__echo`, `client/debug.ts`)
 
