@@ -8,6 +8,8 @@ import { describe, expect, test } from "bun:test";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { muzzleAnchor } from "../src/client/rig/anchors";
+import { FALLEN } from "../src/client/rig/death";
+import { DRAW_SCALE } from "../src/client/rig/space";
 import { FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
 import { DECAL_KIND } from "../src/render/decals";
 import type { DecalStamp } from "../src/render/frame";
@@ -195,6 +197,15 @@ describe("impacts, bodies and feet", () => {
     for (let i = 1; i < pools.length; i++) expect(pools[i]!.radius).toBeGreaterThan(pools[i - 1]!.radius);
     expect(pools[pools.length - 1]!.radius).toBeGreaterThan(0.45);
     expect(pools[0]!.x).toBeGreaterThan(them.x); // it falls along the blow
+    // Regression: it gathered under the pelvis at 0.54 m and hid under the corpse. It lies under the upper
+    // body as the rig lays it down (chest to head, drawn DRAW_SCALE across), and its edge (~0.82 of its
+    // radius) reaches well past the shoulders (±0.35 m) and the head.
+    const along = pools[0]!.x - them.x;
+    expect(along).toBeGreaterThan(DRAW_SCALE.xy * FALLEN.chest - 1e-6);
+    expect(along).toBeLessThan(DRAW_SCALE.xy * FALLEN.head + 1e-6);
+    const edge = pools[pools.length - 1]!.radius * 0.82;
+    expect(edge).toBeGreaterThan(0.65);
+    expect(along + edge).toBeGreaterThan(DRAW_SCALE.xy * FALLEN.head + 0.3);
   });
 
   test("footsteps print on sand and puff dust when running; walking leaves prints only", () => {
