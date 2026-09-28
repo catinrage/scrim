@@ -299,8 +299,9 @@ export function drawSmokes(fx: FxEnv, out: DrawLists): number {
   const q = puff;
   for (const c of ctx.sim.state.smokes) {
     smokeExtent(c, extent);
+    // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts SMOKE_DRIFT), over the same ground.
     const ground = map.groundAt(c.x, c.y);
-    drawGrenade(out, "smoke", c.x, c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
+    drawGrenade(out, "smoke", c.originX ?? c.x, c.originY ?? c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
     if (extent.radius <= 0 || extent.density <= 0) continue;
     const carves = c.carves.length > 0 ? (smokeDisc(c)?.carves ?? []) : [];
     smokePuffs(c.id, c.age, extent, puffs);
@@ -330,7 +331,7 @@ export function smokeWisps(fx: FxEnv, dt: number): void {
     const ground = map.groundAt(c.x, c.y);
     if (c.age < 4 && rng.chance(dt * 14) && fx.budget(ctx.lit, 1, TIER.Cosmetic) > 0) {
       const a = rng.range(0, Math.PI * 2);
-      ctx.lit.spawn({ x: c.x, y: c.y, z: ground + 0.1, vx: Math.cos(a) * rng.range(0.3, 0.9), vy: Math.sin(a) * rng.range(0.3, 0.9), vz: rng.range(0.6, 1.4), life: rng.range(1.2, 1.8), size: 0.12, sizeEnd: rng.range(0.7, 1.0), color: SMOKE_GREY, alpha: 0.5, drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.05 });
+      ctx.lit.spawn({ x: c.originX ?? c.x, y: c.originY ?? c.y, z: ground + 0.1, vx: Math.cos(a) * rng.range(0.3, 0.9), vy: Math.sin(a) * rng.range(0.3, 0.9), vz: rng.range(0.6, 1.4), life: rng.range(1.2, 1.8), size: 0.12, sizeEnd: rng.range(0.7, 1.0), color: SMOKE_GREY, alpha: 0.5, drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.05 });
     }
     if (extent.density < 0.2 || extent.radius < 1 || !rng.chance(dt * 5) || fx.budget(ctx.lit, 1, TIER.Cosmetic) === 0) continue;
     const a = rng.range(0, Math.PI * 2);
