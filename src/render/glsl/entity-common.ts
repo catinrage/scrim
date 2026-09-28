@@ -93,7 +93,7 @@ vec4 finish(Surf s) {
   vec3 N = toWorldN(normalize(s.n));
   vec3 pos = vec3(vWorld, uEnt.z + s.h);
   vec3 col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
-  col = applyFog(col, vWorld);
+  col = applyFogAt(col, vWorld, pos.z);
   return vec4(col * s.a + gHalo, s.a);
 }
 `;

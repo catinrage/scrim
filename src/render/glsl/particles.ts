@@ -418,7 +418,7 @@ void main() {
   }
   a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
   if (a < 0.003) discard;
-  if (fog) col = applyFog(col, fogAt);
+  if (fog) col = applyFogAt(col, fogAt, vWorld.z);
   outColor = vec4(col * a, a);
 }
 `;

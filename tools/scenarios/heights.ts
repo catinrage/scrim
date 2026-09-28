@@ -73,9 +73,10 @@ export const HEIGHTS_SCENARIOS: Scenarios = {
     console.log(`[heights] Viper: ${await run(page, `JSON.stringify((({ alive, x, y, flashlight, hp }) => ({ alive, x, y, flashlight, hp }))(__echo.game.sim.soldier(${viper})))`)}`);
     const s = await seenState(page, viper!);
     check(s.seen, `Viper, who sees the player eye to eye over the wall, is seen (drawn ${s.drawn}, hidden ${s.hidden})`);
-    // Straight north of the eye: the wall (y 18–19), its dead zone (to 19.75 - 1.75 × 1.6 / 0.65 ≈ 15.4), then seen again.
-    const line = await floorLine(page, 19.4, 17.75, 12.25);
-    console.log(`[heights] floor north of the wall, y 17.75 → 12.25 every 0.5 m (1 seen): ${line}`);
+    // Straight north of the eye: the wall (y 18–19), its dead zone (to 19.75 - 1.75 × 1.6 / 0.65 ≈ 15.4), then seen
+    // again up to the wall at (19, 10–12).
+    const line = await floorLine(page, 19.4, 17.75, 13.25);
+    console.log(`[heights] floor north of the wall, y 17.75 → 13.25 every 0.5 m (1 seen): ${line}`);
     check(/^0+1+$/.test(line), `the floor behind the wall is hidden only in its dead zone, then seen (${line})`);
     // Viper fires over the wall at the player (god mode): his flashes and tracers are drawn.
     const hid0 = ((await run(page, "__echo.ext.effects.stats().hidden")) as number) ?? 0;

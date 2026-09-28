@@ -13,13 +13,15 @@
  *  - Point, cone and flash lights (≤ MAX_LIGHTS, culled on the CPU): each
  *    reads its occlusion row once (lightShadow): hard reach for walls at least
  *    as tall as the light, and the shadow a lower solid throws beyond itself.
- *  - Fog of war: visibility() / applyFog() (lighting-fog.ts) read row 0.
+ *  - Fog of war: visibility() / applyFog() (lighting-fog.ts) read row 0, the
+ *    eye's, as a light's row from eye height (rowLight).
  *
  * Requires HEADER, NOISE and WORLD before it.
  */
 import { OCC_ANGLES, OCC_ROWS } from "../occlusion-layout";
 import { WALLDIST_MAX } from "../level-textures";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
+import { EYE_HEIGHT } from "../../sim/types";
 import { FOG } from "./lighting-fog";
 import { SUN } from "./lighting-sun";
 import { PALM } from "./palm";
@@ -32,6 +34,7 @@ export const LIGHTING = /* glsl */ `
 #define LOW_H ${SOLID_HEIGHT[SOLID.Low]!.toFixed(3)}
 #define WALL_H ${SOLID_HEIGHT[SOLID.Wall]!.toFixed(3)}
 #define TALL_H ${SOLID_HEIGHT[SOLID.Tall]!.toFixed(3)}
+#define EYE_H ${EYE_HEIGHT.toFixed(3)}
 
 /** Wall-distance texel at a world point (see level-textures.ts). */
 vec4 wallDistAt(vec2 p) { return textureLod(uWallDist, p / MAP_SIZE, 0.0); }
@@ -61,10 +64,14 @@ float occReach(float row, vec2 dir) { return occRow(row, dir).r; }
 ${PALM}
 ${SUN}
 
-/** One texel of a light's row: how lit a point \`dist\` from the light (at height pz; light at hl) is. */
-float rowShadow(vec4 o, float dist, float hl, float pz) {
+/**
+ * One texel of a row: how lit (seen) a point \`dist\` from the origin (at height pz; the origin at hl) is. A
+ * light's reach softens with distance; the eye's (row 0) is a crisp edge just past it, so a wall's face and the
+ * floor at its foot stay seen.
+ */
+float rowShadow(vec4 o, float dist, float hl, float pz, bool eye) {
   float soft = 0.05 + dist * 0.025;
-  float vis = 1.0 - smoothstep(o.r - soft * 0.4, o.r + soft, dist);
+  float vis = 1.0 - (eye ? smoothstep(o.r - 0.04, o.r + 0.3, dist) : smoothstep(o.r - soft * 0.4, o.r + soft, dist));
   if (o.a > 0.0 && dist > o.g + 0.05) {
     if (dist <= o.b) {
       // Within the run (this texel's ray may leave it a little later than the point's own ray): the solid's top
@@ -80,24 +87,31 @@ float rowShadow(vec4 o, float dist, float hl, float pz) {
 }
 
 /**
- * Shadow term of light i toward a point: walls stop it, lower solids shade
- * what lies beyond them. The two nearest texels are read and their shadows
- * blended: blending the texels themselves would invent a low run that is in
- * neither (a thin phantom shadow along the edge of every crate's shadow).
+ * How lit (seen) the point pos is from row \`row\`'s origin o, hl above the
+ * floor (a light, or the eye for row 0): walls stop it, lower solids shade
+ * what lies just beyond them. The two nearest texels are read and their
+ * verdicts blended: blending the texels themselves would invent a low run
+ * that is in neither (a thin phantom shadow along the edge of every crate's
+ * shadow). client/sight.ts rowSeesAt() is the CPU reading.
  */
-float lightShadow(int i, vec3 pos) {
-  float row = uLightB[i].w;
-  if (row < 0.0) return 1.0;
-  vec2 d = pos.xy - uLightA[i].xy;
+float rowLight(float row, vec2 o, float hl, vec3 pos) {
+  vec2 d = pos.xy - o;
   float dist = length(d);
   if (dist < 1e-3) return 1.0;
   float u = (atan(d.y, d.x) / TAU + 0.5) * OCC_ANGLES - 0.5;
   float u0 = floor(u);
   int y = int(row);
-  float hl = uLightA[i].z;
-  float a = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0, OCC_ANGLES)), y), 0), dist, hl, pos.z);
-  float b = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0), dist, hl, pos.z);
+  bool eye = y == 0;
+  float a = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
+  float b = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
   return mix(a, b, u - u0);
+}
+
+/** Shadow term of light i toward a point (its occlusion row). */
+float lightShadow(int i, vec3 pos) {
+  float row = uLightB[i].w;
+  if (row < 0.0) return 1.0;
+  return rowLight(row, uLightA[i].xy, uLightA[i].z, pos);
 }
 
 /** Ambient occlusion from the wall-distance field: wall bases, corners and narrow alleys darken. */

@@ -134,6 +134,6 @@ void main() {
   // Rim: a faint sheen on the silhouette by day, a team-tinted moonlit edge at night.
   float rim = uP[2].x * (0.35 + 0.4 * dim);
   vec3 rimCol = mix(vec3(0.9, 0.88, 0.82), mix(vec3(0.45, 0.58, 0.95), TEAM * 2.0 + 0.1, 0.25), night);
-  bodyOut(s, base, rim, rimCol, uP[1].y);
+  bodyOutAt(s, base, EYE_H, rim, rimCol, uP[1].y);
 }
 `;

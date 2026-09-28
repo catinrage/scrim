@@ -102,10 +102,10 @@ vec4 litLayer(vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3
 /** Composite b under a (both premultiplied). */
 vec4 under(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
 
-/** Finish a prop fragment: fog of war judged at its base, the halo on top, depth at its height. */
+/** Finish a prop fragment: fog of war judged over its base at its height (a palm's crown over a low wall is seen), the halo on top, depth at its height. */
 void propOut(vec4 c, vec2 base, float z) {
   gHalo *= 1.0 - smoothstep(0.55, 1.0, length(vLocal / uHalf));
-  vec3 col = c.a > 0.0 ? applyFog(c.rgb / c.a, base) * c.a : vec3(0.0);
+  vec3 col = c.a > 0.0 ? applyFogAt(c.rgb / c.a, base, z) * c.a : vec3(0.0);
   outColor = vec4(col + gHalo, c.a);
   gl_FragDepth = depthOf(max(z, 0.0));
 }

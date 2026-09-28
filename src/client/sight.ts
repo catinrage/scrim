@@ -3,24 +3,27 @@
  * glsl/occlusion.ts computes exactly this per texel on the GPU; this module is
  * the reference: the tests check the two readings of a row agree (the
  * `occlusion` shot scenario compares it with the GPU rows), and that the eye's
- * row follows the sim's line of sight (sim/los.ts lineOfSight), which is what
- * Visibility.canSee() asks for the client systems.
+ * row follows the sim's line of sight (sim/los.ts lineOfSight from the eye,
+ * EYE_HEIGHT, to the point's height), which is what Visibility.canSee()
+ * asks for the client systems.
  *
- * From an origin, a ray is walked tile by tile (a DDA). It stops at the first
- * solid that is at least `hardHeight` tall (the eye: every solid, PLAN §3 —
- * all solids block sight; a lamp: solids at least as tall as the lamp). A
- * lower solid before that (a crate under a lantern) is remembered as a
- * "partial" blocker — where its run starts and ends and how tall it is — so
- * the light passes over it but still throws its shadow beyond. For the eye,
- * dense smoke also stops sight a little way into the cloud, and the same
- * low-run bookkeeping says how far the eye sees across the tops of the low
- * solids that block its view of the floor (sightAlong).
+ * Every row is the one 2.5D line rule per angle, from an origin at a height
+ * (a light, or the eye at EYE_HEIGHT): a ray is walked tile by tile (a DDA)
+ * and stops at the first solid at least as tall as the origin (for the eye:
+ * walls and tall blocks). A lower solid before that (a crate, sandbags, a
+ * low wall) is remembered as a low run — where it starts and ends and how
+ * tall it is — so the light (the eye) passes over it but it still shadows
+ * (hides) the floor just beyond it: up to far · h / (h − height), where the
+ * line from the origin to the floor clears the run's far edge. Anything tall
+ * enough behind it is lit (seen) all the same (rowSees). For the eye, dense
+ * smoke also stops sight a little way into the cloud (smokeCut).
  */
 import { SMOKE_BLOCKS_SIGHT } from "../sim/smoke";
+import { EYE_HEIGHT } from "../sim/types";
 import { carvedReach, type CarveCapsule } from "./sight-carve";
-import { EYE_SIGHT_MAX, LOW_TOP_PASS, OCC_ANGLES, OCC_FAR, OCC_ROWS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
+import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, OCC_ROWS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
 
-export { EYE_SIGHT_MAX, LOW_TOP_PASS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
+export { EYE_SIGHT_MAX, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
 
 /** Tiles as sight sees them (GameMap satisfies it): heights in metres, outside the map is tall. */
 export interface HeightGrid {
@@ -196,46 +199,39 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
   return r;
 }
 
-/** What the eye sees along one direction (occlusion row 0). */
-export interface Sight {
-  /** Floor reach: to the first solid of any height (or into dense smoke). What canSee() tests. */
-  floor: number;
-  /**
-   * Low-top reach: when that first solid is low (a crate, sandbags, a low
-   * wall), the far edge of its run, since the eye looks down onto its top;
-   * otherwise the floor reach. Smoke cuts it too.
-   */
-  top: number;
-}
-
 /**
- * What the eye at (ox, oy) sees along the unit direction (dx, dy): the
- * march lets low solids pass as a "low run" so the eye knows where their
- * tops end, but sight on the floor still stops at the first of them.
+ * What the eye at (ox, oy), EYE_HEIGHT above the floor, sees along the unit
+ * direction (dx, dy) — one texel of occlusion row 0, laid out as a light's:
+ * `hard` how far it sees at all (a wall or a tall block, or SMOKE_SEE_INTO
+ * into dense smoke), and the low run it looks over (crates, sandbags, low
+ * walls): their tops are seen, the floor just behind them is not, up to
+ * shadowEnd(), and the floor beyond is seen again (rowSees).
  */
-export function sightAlong(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], out: Sight = { floor: 0, top: 0 }): Sight {
-  const r = marchReach(grid, ox, oy, dx, dy, EYE_SIGHT_MAX, LOW_TOP_PASS, SCRATCH);
-  const low = r.height > 0;
-  out.floor = smokeCut(ox, oy, dx, dy, smokes, low ? r.near : r.hard);
-  out.top = smokeCut(ox, oy, dx, dy, smokes, low ? r.far : r.hard);
+export function sightAlong(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], out: Reach = { hard: 0, near: 0, far: 0, height: 0 }): Reach {
+  marchReach(grid, ox, oy, dx, dy, EYE_SIGHT_MAX, EYE_HEIGHT, out);
+  const hard = smokeCut(ox, oy, dx, dy, smokes, out.hard);
+  out.hard = hard;
+  if (out.height <= 0 || out.near >= hard) {
+    out.near = out.far = hard;
+    out.height = 0;
+  } else out.far = Math.min(out.far, hard);
   return out;
 }
 
-/** How far the eye at (ox, oy) sees the floor along the unit direction (dx, dy): solids, then smoke. */
+/** How far the eye at (ox, oy) sees along the unit direction (dx, dy) at all: walls and tall blocks, then smoke. */
 export function sightReach(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[]): number {
-  return sightAlong(grid, ox, oy, dx, dy, smokes, SIGHT_SCRATCH).floor;
+  return sightAlong(grid, ox, oy, dx, dy, smokes, SCRATCH).hard;
 }
 
 const SCRATCH: Reach = { hard: 0, near: 0, far: 0, height: 0 };
-const SIGHT_SCRATCH: Sight = { floor: 0, top: 0 };
 
-/** True when the eye at (ex, ey) sees the floor point (x, y). */
-export function canSeePoint(grid: HeightGrid, ex: number, ey: number, x: number, y: number, smokes: readonly SmokeDisc[]): boolean {
+/** True when the eye at (ex, ey) sees the point (x, y), `z` above the floor (the floor by default), along its own ray. */
+export function canSeePoint(grid: HeightGrid, ex: number, ey: number, x: number, y: number, smokes: readonly SmokeDisc[], z = 0): boolean {
   const dx = x - ex;
   const dy = y - ey;
   const d = Math.hypot(dx, dy);
   if (d < 1e-6) return true;
-  return d <= sightReach(grid, ex, ey, dx / d, dy / d, smokes) + SIGHT_EPS;
+  return rowSees(sightAlong(grid, ex, ey, dx / d, dy / d, smokes, SCRATCH), d, EYE_HEIGHT, z);
 }
 
 /** World angle of texel `i` of a row with `angles` texels (texel centres; matches occReach() in lighting.ts). */
@@ -249,26 +245,48 @@ export function angleTexel(angle: number, angles: number): number {
 }
 
 /**
- * The eye's row on the CPU: the floor reach per texel angle (tests compare it
- * with canSee and with the GPU row); `tops` (optional) gets the low-top reach.
+ * The eye's row on the CPU, texel by texel as the GPU writes it (RGBA:
+ * hard reach, low-run start and end, its height), `angles` texels.
  */
-export function eyeRow(
-  grid: HeightGrid,
-  ex: number,
-  ey: number,
-  smokes: readonly SmokeDisc[],
-  angles: number,
-  out = new Float32Array(angles),
-  tops?: Float32Array,
-): Float32Array {
-  const s: Sight = { floor: 0, top: 0 };
+export function eyeRow(grid: HeightGrid, ex: number, ey: number, smokes: readonly SmokeDisc[], angles: number, out = new Float32Array(angles * 4)): Float32Array {
+  const s: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   for (let i = 0; i < angles; i++) {
     const a = rowAngle(i, angles);
     sightAlong(grid, ex, ey, Math.cos(a), Math.sin(a), smokes, s);
-    out[i] = s.floor;
-    if (tops) tops[i] = s.top;
+    out[i * 4] = s.hard;
+    out[i * 4 + 1] = s.near;
+    out[i * 4 + 2] = s.far;
+    out[i * 4 + 3] = s.height;
   }
   return out;
+}
+
+const TEXEL: Reach = { hard: 0, near: 0, far: 0, height: 0 };
+
+/** rowSees() for texel i of an RGBA row (wrapping round). */
+function texelSees(row: ArrayLike<number>, i: number, dist: number, z: number, pz: number): boolean {
+  const n = row.length / 4;
+  const k = (((i % n) + n) % n) * 4;
+  TEXEL.hard = row[k]!;
+  TEXEL.near = row[k + 1]!;
+  TEXEL.far = row[k + 2]!;
+  TEXEL.height = row[k + 3]!;
+  return rowSees(TEXEL, dist, z, pz);
+}
+
+/**
+ * Read an RGBA row the way the shader does (lightShadow / the fog's
+ * visibilityAt): the verdicts of the two nearest texels toward `angle`,
+ * blended by the angle — so a point is seen (lit) when that blend is at least
+ * a half. `row` is one row of OCC_ANGLES texels (occlusionRows or the GPU's).
+ */
+export function rowSeesAt(row: ArrayLike<number>, angle: number, dist: number, z: number, pz: number): boolean {
+  const f = angleTexel(angle, row.length / 4);
+  const i = Math.floor(f);
+  const t = f - i;
+  const a = texelSees(row, i, dist, z, pz) ? 1 - t : 0;
+  const b = texelSees(row, i + 1, dist, z, pz) ? t : 0;
+  return a + b >= 0.5;
 }
 
 /** Read a row the way the shader does: linear between the two nearest texels, wrapping round at ±π (REPEAT). */
@@ -351,14 +369,14 @@ export function occlusionRows(
   const out = new Float32Array(OCC_ANGLES * OCC_ROWS * 4).fill(OCC_FAR);
   for (let r = 0; r < OCC_ROWS; r++) for (let i = 0; i < OCC_ANGLES; i++) out[(r * OCC_ANGLES + i) * 4 + 3] = 0;
   const reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
-  const sight: Sight = { floor: 0, top: 0 };
+  const sight: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   for (let i = 0; i < OCC_ANGLES; i++) {
     const a = rowAngle(i, OCC_ANGLES);
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     if (eye) {
       sightAlong(grid, eye.x, eye.y, dx, dy, smokes, sight);
-      out.set([sight.floor, sight.top, sight.floor, 0], i * 4);
+      out.set([sight.hard, sight.near, sight.far, sight.height], i * 4);
     }
     lights.forEach((l, k) => {
       if (l.shadowRow !== k + 1) return;
