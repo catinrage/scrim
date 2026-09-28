@@ -8,6 +8,7 @@
 import type { SandboxSettings } from "../client/settings";
 import { el, formatKeys, fromHtml, part } from "./dom";
 import { choice, group, percent, slider, toggle, type Control } from "./form";
+import { kitPicker } from "./kit-picker";
 import type { GraphicsQuality } from "../client/quality";
 
 export interface MenuHandlers {
@@ -107,6 +108,10 @@ export class Menus {
         this.flag("Sound pings", "soundPings", "Rings where unseen shots ring out"),
       ]),
     );
+    // The kit worn on each team (ui/kit-picker.ts), across the whole screen under the rest.
+    const kit = kitPicker(settings, () => this.h.changed());
+    this.controls.push(kit);
+    grid.append(group("Kit", [kit], "group--kit"));
     mount.append(this.pause, this.settingsScreen);
     for (const screen of [this.pause, this.settingsScreen]) screen.addEventListener("click", this.onClick);
   }
