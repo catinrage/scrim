@@ -17,7 +17,7 @@ import type { SimRules } from "../sim/state";
 import { TICK_DT } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
-import { CommandSampler } from "./controls";
+import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
 import { FrameBuilder } from "./frame-builder";
 import { Interpolator, type Pose } from "./interpolate";
@@ -316,7 +316,7 @@ export class Game implements ClientContext {
       const dx = this.aimPoint.x - me.x;
       const dy = this.aimPoint.y - me.y;
       const aim = { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
-      let cmd = this.controls.next(this.input, aim);
+      let cmd = this.controls.next(this.input, aim, pinOut(me));
       if (this.forced) cmd = { ...cmd, ...this.forced };
       this.commands.set(me.id, cmd);
     }
