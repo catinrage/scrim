@@ -45,9 +45,9 @@ function boot(): void {
   window.__echo = createDebugApi(game);
   registerPerfDebug(game, renderer);
   window.addEventListener("resize", () => renderer.resize());
-  canvas.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    showFatal("The graphics context was lost (the GPU may have been reset). Please reload the page.");
+  canvas.addEventListener("webglcontextlost", () => {
+    // No restore path (the renderer's programs and targets would all need rebuilding): stop the game for good.
+    game.halt("The graphics context was lost (the GPU may have been reset). Please reload the page.");
   });
   canvas.focus({ preventScroll: true });
   if (params.has("manual")) {
@@ -60,7 +60,7 @@ function boot(): void {
           return;
         }
       } catch (err) {
-        showFatal(err instanceof Error ? err.message : String(err));
+        game.halt(err instanceof Error ? err.message : String(err));
         return;
       }
       requestAnimationFrame(poll);
