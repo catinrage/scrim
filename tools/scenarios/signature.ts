@@ -70,7 +70,7 @@ export const SIGNATURE_SCENARIOS: Scenarios = {
     await countEvents(page, ["throw", "bounce", "explode"]);
     await hold(page, 0.35, { buttons: FIRE });
     await frameAt(page, snap, "arc", view);
-    await stepUntil(page, "__echo.game.sim.state.grenades.length > 0", 0.5);
+    await stepUntil(page, "__echo.game.sim.state.entities.some((e) => e.kind === 'projectile')", 0.5);
     await arm(page, "carbine");
     for (let i = 1; i <= 4; i++) {
       const n = (await run(page, "window.__sig.bounce")) as number;

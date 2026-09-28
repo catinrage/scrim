@@ -6,6 +6,7 @@
  * (`addTestKind`).
  */
 import { DUMMY } from "../dummies";
+import { PROJECTILE } from "../grenades";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -19,6 +20,7 @@ function add(def: EntityKindDef): void {
 }
 
 add(DUMMY);
+add(PROJECTILE);
 
 /** The kind of an entity (throws on a kind nobody registered: the state and the code disagree). */
 export function kindOf<E extends Entity>(e: E): EntityKindDef<E> {

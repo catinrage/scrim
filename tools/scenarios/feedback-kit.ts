@@ -99,8 +99,8 @@ export async function throwAt(
   await frameAt(page, snap, `${label}-arc`, view);
   await hold(page, 0.05);
   // Until it rests or is about to go off.
-  await stepUntil(page, `(() => { const g = __echo.game.sim.state.grenades.at(-1); return !g || g.fuse < 0.04 || (g.resting && Math.hypot(g.vx, g.vy) < 1e-3); })()`, 3);
-  const g = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.grenades.at(-1) || null)`)) as string) as { x: number; y: number; resting: boolean } | null;
+  await stepUntil(page, `(() => { const g = __echo.game.sim.state.entities.findLast((e) => e.kind === "projectile"); return !g || g.fuse < 0.04 || (g.resting && Math.hypot(g.vx, g.vy) < 1e-3); })()`, 3);
+  const g = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.entities.findLast((e) => e.kind === "projectile") || null)`)) as string) as { x: number; y: number; resting: boolean } | null;
   await frameAt(page, snap, `${label}-landed`, view);
   const off = g ? Math.hypot(g.x - aim.x, g.y - aim.y) : NaN;
   const drawn = g ? Math.hypot(g.x - arc.end.x, g.y - arc.end.y) : NaN;

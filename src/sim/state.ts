@@ -231,27 +231,6 @@ export interface Soldier {
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
 export const SINCE_SHOT_CAP = 10;
 
-export interface Grenade {
-  readonly id: number;
-  kind: GrenadeKind;
-  ownerId: number;
-  team: Team;
-  x: number;
-  y: number;
-  /** Height above the floor (m). */
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  /** Seconds until it goes off (smoke: until it may start). */
-  fuse: number;
-  /** Visual spin angle and rate. */
-  spin: number;
-  spinRate: number;
-  resting: boolean;
-  bounces: number;
-}
-
 export interface SmokeCloud {
   readonly id: number;
   x: number;
@@ -397,14 +376,13 @@ export interface SimState {
   /** Rules in force (part of the state, so the hash and snapshots cover them). */
   rules: SimRules;
   soldiers: Soldier[];
-  grenades: Grenade[];
   smokes: SmokeCloud[];
   drops: DroppedWeapon[];
   // appended (M3)
   /** Weapon racks (map props) and their refill timers. */
   racks: RackState[];
   // appended (foundation P1: the world, sim/world/)
-  /** Every world object but the soldiers — dummies (sim/dummies.ts), later pickups, racks, projectiles … — in id order (sim/world/world.ts). */
+  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/grenades.ts), later pickups, racks … — in id order (sim/world/world.ts). */
   entities: Entity[];
 }
 
@@ -416,7 +394,6 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
-    grenades: [],
     smokes: [],
     drops: [],
     racks: [],

@@ -12,7 +12,7 @@ import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { carveBullet } from "../src/sim/smoke-carve";
-import type { Grenade, SmokeCloud } from "../src/sim/state";
+import type { SmokeCloud } from "../src/sim/state";
 import { EYE_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness } from "./effects-fixtures";
 import { RANGE } from "./sim-fixtures";
@@ -23,8 +23,7 @@ const steps = (sim: Sim, seconds: number) => {
 
 /** Pop a smoke cloud at (x, y) as a smoke grenade coming to rest there would. */
 function pop(sim: Sim, x: number, y: number): SmokeCloud {
-  const g = { id: 999, kind: "smoke", x, y, z: 0 } as Grenade;
-  popSmoke(sim, g);
+  popSmoke(sim, { id: 999, x, y });
   return sim.state.smokes[sim.state.smokes.length - 1]!;
 }
 

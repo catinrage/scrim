@@ -20,7 +20,6 @@ import { createDummies, DUMMY } from "./dummies";
 import { createRacks, stepLooseDrops, stepRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
-import { stepGrenades } from "./grenades";
 import { hashValue } from "./hash";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
@@ -47,7 +46,7 @@ export type CommandSet = ReadonlyMap<number, Command>;
  * What else runs in each phase of the tick, before its entities step: the
  * soldiers' blindness, and the world objects not yet on the entity store —
  * today's `stepDrops → stepDummies → stepGrenades` order, phase by phase
- * (the dummies step in the static phase, as entities).
+ * (dummies and grenades step as entities, in the static and projectile phases).
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
   [PHASE.Loose]: stepLooseDrops,
@@ -55,7 +54,6 @@ const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> =
   [PHASE.Status]: (ctx) => {
     for (const s of ctx.state.soldiers) decayBlind(s);
   },
-  [PHASE.Projectile]: stepGrenades,
   [PHASE.Area]: stepSmokes,
 };
 

@@ -14,9 +14,9 @@
 import { BUTTON, hasButton, type Command } from "./command";
 import type { SimContext } from "./context";
 import { THROW, throwLaunch } from "./grenade-throw";
-import { FUSE } from "./grenades";
+import { FUSE, spawnGrenade, type ProjectileEntity } from "./grenades";
 import { bestSlot, ownsSlot } from "./loadout";
-import type { Grenade, SimRules, Soldier } from "./state";
+import type { SimRules, Soldier } from "./state";
 import { equip, nextGrenade } from "./switching";
 import type { GrenadeKind, Slot } from "./types";
 
@@ -46,29 +46,12 @@ export function stepGrenadeHand(ctx: SimContext, s: Soldier, cmd: Command): void
 }
 
 /** The grenade in hand leaves it, from the soldier's centre, toward its aim point (sim/grenade-throw.ts). */
-export function throwGrenade(ctx: SimContext, s: Soldier): Grenade {
-  const st = ctx.state;
-  const rules = st.rules;
+export function throwGrenade(ctx: SimContext, s: Soldier): ProjectileEntity {
+  const rules = ctx.state.rules;
   const kind = s.grenadeKind;
   const b = throwLaunch(ctx.map, s, FUSE[kind]);
-  const g: Grenade = {
-    id: st.nextId++,
-    kind,
-    ownerId: s.id,
-    team: s.team,
-    x: b.x,
-    y: b.y,
-    z: b.z,
-    vx: b.vx,
-    vy: b.vy,
-    vz: b.vz,
-    fuse: FUSE[kind],
-    spin: 0,
-    spinRate: THROW_SPIN * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed),
-    resting: false,
-    bounces: 0,
-  };
-  st.grenades.push(g);
+  const spinRate = THROW_SPIN * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
+  const g = spawnGrenade(ctx, { kind, owner: s.id, team: s.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, fuse: FUSE[kind], spinRate });
   ctx.emit("throw", { soldierId: s.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz });
   s.grenadeHold = 0;
   if (!rules.infiniteAmmo) s.grenades[kind] = Math.max(0, s.grenades[kind] - 1);

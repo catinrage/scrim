@@ -32,7 +32,8 @@ import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
-import type { Grenade, SimRules, SmokeCloud, Soldier } from "./state";
+import type { ProjectileEntity } from "./grenades";
+import type { SimRules, SmokeCloud, Soldier } from "./state";
 import { EYE_HEIGHT, TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
 
@@ -110,8 +111,8 @@ export function decayBlind(s: Soldier, dt = TICK_DT): void {
 }
 
 /** An HE grenade goes off. */
-export function explodeHe(ctx: SimContext, g: Grenade): void {
-  ctx.emit("explode", { grenadeId: g.id, ownerId: g.ownerId, x: g.x, y: g.y, z: g.z, radius: HE.radius });
+export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
+  ctx.emit("explode", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z, radius: HE.radius });
   // It blows a hole through any smoke it reaches (sim/smoke-carve.ts), which fills back in,
   // and shoves the weapons on the floor and the grenades about (sim/blast-push.ts).
   carveBlast(ctx, g.x, g.y, HE.radius);
@@ -123,7 +124,7 @@ export function explodeHe(ctx: SimContext, g: Grenade): void {
     if (damage <= 0 || !clearLine(ctx.map, g.x, g.y, oz, t.x, t.y, HE.bodyZ)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
     damageTarget(ctx, t, {
-      attackerId: g.ownerId,
+      attackerId: g.owner,
       source: "he",
       damage,
       angle,
@@ -136,11 +137,11 @@ export function explodeHe(ctx: SimContext, g: Grenade): void {
 }
 
 /** Bodies an HE blast can hurt: living soldiers (the thrower too; teammates only with friendly fire) and standing dummies. */
-function blastTargets(ctx: SimContext, g: Grenade): Target[] {
+function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
   const ff = ctx.state.rules.friendlyFire;
   const out: Target[] = [];
   for (const s of ctx.state.soldiers) {
-    if (!s.alive || (!ff && s.team === g.team && s.id !== g.ownerId)) continue;
+    if (!s.alive || (!ff && s.team === g.team && s.id !== g.owner)) continue;
     out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
   for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
@@ -148,9 +149,9 @@ function blastTargets(ctx: SimContext, g: Grenade): Target[] {
 }
 
 /** A flashbang pops: blind everyone who could see it, by how they faced it. */
-export function popFlash(ctx: SimContext, g: Grenade): void {
+export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
   const st = ctx.state;
-  ctx.emit("flash", { grenadeId: g.id, ownerId: g.ownerId, x: g.x, y: g.y, z: g.z });
+  ctx.emit("flash", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z });
   const oz = g.z + FLASH.lift;
   for (const s of st.soldiers) {
     if (!s.alive) continue;
@@ -168,7 +169,7 @@ export function popFlash(ctx: SimContext, g: Grenade): void {
 }
 
 /** A smoke grenade starts its cloud where it lies. */
-export function popSmoke(ctx: SimContext, g: Grenade): void {
+export function popSmoke(ctx: SimContext, g: Readonly<Pick<ProjectileEntity, "id" | "x" | "y">>): void {
   const st = ctx.state;
   const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, originX: g.x, originY: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] };
   st.smokes.push(cloud);

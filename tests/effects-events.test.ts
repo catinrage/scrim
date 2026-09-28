@@ -24,7 +24,7 @@ import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
-import { dummies } from "./world-fixtures";
+import { addGrenade, dummies } from "./world-fixtures";
 
 const fire = (h: Harness, aim: number): Map<number, Command> =>
   new Map<number, Command>([[h.ctx.localId, { moveX: 0, moveY: 0, aimAngle: aim, aimDist: 5, buttons: BUTTON.Fire, slot: -1 }]]);
@@ -439,7 +439,7 @@ describe("grenades", () => {
   test("grenades in the air and on the ground are drawn with a shadow; a smoke cloud with its canister", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
-    h.ctx.sim.state.grenades.push({ id: 900, kind: "he", ownerId: me.id, team: 0, x: 5.5, y: 8.5, z: 1, vx: 5, vy: 0, vz: 1, fuse: 1, spin: 0.3, spinRate: 5, resting: false, bounces: 0 });
+    addGrenade(h.ctx.sim, "he", 5.5, 8.5, { owner: me.id, team: 0, z: 1, vx: 5, vz: 1, fuse: 1, angle: 0.3, spinRate: 5 });
     h.ctx.sim.state.smokes.push({ id: 901, x: 12.5, y: 12.5, age: 4, duration: 16.25, radius: 3.5, carves: [] });
     const view = h.build();
     const grenades = view.entities.filter((e) => e.shader === "grenade");
@@ -462,7 +462,7 @@ describe("bounded memory", () => {
     const me = sim.soldier(h.ctx.localId)!;
     for (let n = 0; n < 30; n++) {
       const kind = (["he", "flash", "smoke"] as const)[n % 3]!;
-      sim.state.grenades.push({ id: 5000 + n, kind, ownerId: me.id, team: 0, x: 6.5 + (n % 5), y: 8.5, z: 0, vx: 0, vy: 0, vz: 0, fuse: 0.05, spin: 0, spinRate: 0, resting: true, bounces: 0 });
+      addGrenade(sim, kind, 6.5 + (n % 5), 8.5, { owner: me.id, team: 0, fuse: 0.05, resting: true });
       h.build(); // drawn once: its heading is remembered
       for (let i = 0; i < 8; i++) h.step();
     }

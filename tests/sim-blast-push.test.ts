@@ -13,10 +13,12 @@ import { blastPush, PUSH, pushVelocity } from "../src/sim/blast-push";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import { fullItem, type DroppedWeapon, type Grenade } from "../src/sim/state";
-import { TICK_DT } from "../src/sim/types";
+import type { ProjectileEntity } from "../src/sim/grenades";
+import { fullItem, type DroppedWeapon } from "../src/sim/state";
+import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
 import { insideSolid } from "./sim-yards";
+import { addGrenade } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -52,14 +54,12 @@ function dropAt(sim: Sim, x: number, y: number): DroppedWeapon {
   return d;
 }
 
-function grenadeAt(sim: Sim, kind: Grenade["kind"], x: number, y: number, fuse: number, resting = true): Grenade {
-  const g: Grenade = { id: sim.state.nextId++, kind, ownerId: -1, team: 0, x, y, z: 0, vx: 0, vy: 0, vz: 0, fuse, spin: 0, spinRate: 0, resting, bounces: 0 };
-  sim.state.grenades.push(g);
-  return g;
+function grenadeAt(sim: Sim, kind: GrenadeKind, x: number, y: number, fuse: number, resting = true): ProjectileEntity {
+  return addGrenade(sim, kind, x, y, { fuse, resting });
 }
 
 /** An HE that goes off at (x, y) on the next tick. */
-const heAt = (sim: Sim, x: number, y: number): Grenade => grenadeAt(sim, "he", x, y, TICK_DT / 2);
+const heAt = (sim: Sim, x: number, y: number): ProjectileEntity => grenadeAt(sim, "he", x, y, TICK_DT / 2);
 
 describe("the push rule (blastPush)", () => {
   test("points away from the blast, fades to nothing at PUSH.radius, and lifts", () => {
