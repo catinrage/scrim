@@ -66,6 +66,8 @@ flagstones):
 `render/occlusion-layout.ts`): 512 angles × 17 rows, RGBA16F, rebuilt per frame by one fullscreen pass (a DDA per
 texel). Row 0 = the local eye, row 1 + i = light i (only lights with `shadows: true`; the FrameBuilder numbers them).
 GPU and CPU agree texel for texel (the `occlusion` scenario: 0 of 2048 texels differ per row, worst 0.009 m).
+(Heights round: row 0 is now a light's row from eye height and the rows count the light's own tile — the eye-row
+layout, the fog's reading and "every solid blocks sight" below are superseded by [heights.md](heights.md).)
 
 **Fog of war** (`glsl/lighting-fog.ts`, `systems/fog.ts`, `client/visibility.ts`): outside the eye's line of sight the
 world is darker (50 %), mostly desaturated (85 %) and a little cooler (a grey, so it does not pass for a violet
