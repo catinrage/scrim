@@ -56,6 +56,12 @@ export class GameUi {
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly gpu = new GpuReadout();
+  /**
+   * The controls come back at the end of an update, not at once. A key or click that closed a menu between frames
+   * (Space on Resume) is still "pressed" when the game latches the next frame's presses and would respawn the
+   * player; the game latches before the systems update, so by then that frame went by with the controls off.
+   */
+  private controlsDue = false;
   private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
 
   constructor(
@@ -113,7 +119,8 @@ export class GameUi {
     this.root.classList.toggle("has-panel", layer === "panel");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
-    ctx.setControlsEnabled(controlsOn(layer));
+    ctx.setControlsEnabled(false);
+    this.controlsDue = controlsOn(layer);
     if (layer === "settings") this.menus.sync();
     if (layer === "pause" || layer === "settings") {
       const screen = layer === "pause" ? this.menus.pause : this.menus.settingsScreen;
@@ -144,6 +151,10 @@ export class GameUi {
     if (me) {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
       this.crosshair.tick(frame.realDt, spreadPixels(spreadCone(me), dist, ctx.camera.view(), this.viewH, AIM_HEIGHT));
+    }
+    if (this.controlsDue) {
+      this.controlsDue = false;
+      ctx.setControlsEnabled(true);
     }
   }
 
