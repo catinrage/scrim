@@ -11,6 +11,8 @@
  *    current strength (the effects system sends one every half second while
  *    prints fade). New marks go into both layers.
  * Stamps arrive only when new (FrameView.decals), as one instanced draw each.
+ * Stamps on wall faces (DecalStamp.face) go to the face atlas instead
+ * (render/face-decals.ts), which the scene reads where it shades a face.
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { DecalStamp } from "./frame";
@@ -19,6 +21,7 @@ import type { ProgramRegistry } from "./renderer";
 import { DECAL_KIND, DECAL_RES } from "./decal-layout";
 import { TEX_UNIT } from "./glsl/common";
 import { DECAL_FS, DECAL_VS } from "./glsl/decals";
+import { FaceDecals } from "./face-decals";
 
 export { DECAL_KIND, DECAL_RES } from "./decal-layout";
 
@@ -40,7 +43,7 @@ export function packStamps(stamps: readonly DecalStamp[], out: Float32Array, inc
   let n = 0;
   for (const s of stamps) {
     if (n >= max) break;
-    if (s.kind === DECAL_KIND.FadeLayer || !include(s)) continue;
+    if (s.kind === DECAL_KIND.FadeLayer || s.face || !include(s)) continue;
     if (!(s.radius > 0) || !Number.isFinite(s.x + s.y + s.rot)) continue;
     const o = n++ * STAMP_FLOATS;
     out[o] = s.x;
@@ -70,6 +73,8 @@ export class DecalMap {
   private readonly vao: WebGLVertexArrayObject;
   private readonly buffer: WebGLBuffer;
   private readonly packed = new Float32Array(MAX_STAMPS * STAMP_FLOATS);
+  /** Marks on wall faces (the face atlas and its lookup). */
+  readonly faces: FaceDecals;
   mapW = 1;
   mapH = 1;
   /** Stamps drawn so far (debug). */
@@ -83,6 +88,7 @@ export class DecalMap {
     this.permanent = new RenderTarget(gl, DECAL_RES, DECAL_RES, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     this.buffer = gl.createBuffer()!;
     this.vao = this.createVao();
+    this.faces = new FaceDecals(gl, programs);
     this.clear();
     programs.request("decals", DECAL_VS, DECAL_FS, (p) => (this.program = p));
   }
@@ -93,6 +99,7 @@ export class DecalMap {
     this.mapH = mapH;
     this.target.resize(mapW * DECAL_RES, mapH * DECAL_RES);
     this.permanent.resize(mapW * DECAL_RES, mapH * DECAL_RES);
+    this.faces.resize(mapW, mapH);
     this.clear();
   }
 
@@ -109,6 +116,7 @@ export class DecalMap {
     }
     gl.clearColor(0, 0, 0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.faces.clear();
   }
 
   /**
@@ -137,11 +145,13 @@ export class DecalMap {
     this.stamped += marks + prints;
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.faces.stamp(stamps);
   }
 
   dispose(): void {
     this.target.dispose();
     this.permanent.dispose();
+    this.faces.dispose();
     this.gl.deleteBuffer(this.buffer);
     this.gl.deleteVertexArray(this.vao);
   }

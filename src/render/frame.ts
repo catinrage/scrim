@@ -259,6 +259,36 @@ export interface DecalStamp {
    * wall's top. Omitted: every tile under it (effects track, appended).
    */
   z?: number;
+  /**
+   * A mark on a wall face (the face atlas, render/face-decals.ts) instead of
+   * the floor map. x, y, z are then a point just in front of it, where the fog
+   * of war judges it (effects track, appended).
+   */
+  face?: FaceMark;
+}
+
+/**
+ * Where a face stamp goes and its shape, in face metres: u across the face
+ * from its tile's edge (0..1, the way x or y grows), z up from the floor.
+ */
+export interface FaceMark {
+  /** The solid tile, and which of its faces (render/face-layout.ts FACE_SIDE: −x, +x, −y, +y). */
+  tx: number;
+  ty: number;
+  side: number;
+  /** The part of the face drawn. */
+  u0: number;
+  z0: number;
+  u1: number;
+  z1: number;
+  /** The shape's parameters by kind (render/glsl/face-decals.ts), at most FACE_PARAMS. */
+  p: readonly number[];
+  /**
+   * Drying: darken what lies under the same shape by the stamp's colour (a
+   * multiply) instead of drawing it. It never takes a slot: a face that lost
+   * its slot meanwhile is left alone.
+   */
+  dry?: boolean;
 }
 
 export interface FrameView {

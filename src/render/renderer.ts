@@ -359,6 +359,7 @@ export class Renderer implements ProgramRegistry {
       p = new Program(this.gl, FULLSCREEN_VS, fs, "scene-variant");
       p.finalize();
       p.use().i("uTiles", TEX_UNIT.tiles).i("uWallDist", TEX_UNIT.wallDist).i("uOcclusion", TEX_UNIT.occlusion).i("uDecals", TEX_UNIT.decals);
+      p.i("uFaceSlots", TEX_UNIT.faceSlots).i("uFaceAtlas", TEX_UNIT.faceAtlas);
       this.sceneVariants.set(fs, p);
     }
     this.sceneOverride = p;
@@ -375,6 +376,8 @@ export class Renderer implements ProgramRegistry {
     this.bindTex(TEX_UNIT.wallDist, level.wallDist);
     this.bindTex(TEX_UNIT.occlusion, this.occlusion.texture);
     this.bindTex(TEX_UNIT.decals, decals.texture);
+    this.bindTex(TEX_UNIT.faceSlots, decals.faces.lookup);
+    this.bindTex(TEX_UNIT.faceAtlas, decals.faces.atlas.texture);
   }
 
   private bindSamplers(): void {
@@ -384,7 +387,9 @@ export class Renderer implements ProgramRegistry {
         .i("uTiles", TEX_UNIT.tiles)
         .i("uWallDist", TEX_UNIT.wallDist)
         .i("uOcclusion", TEX_UNIT.occlusion)
-        .i("uDecals", TEX_UNIT.decals);
+        .i("uDecals", TEX_UNIT.decals)
+        .i("uFaceSlots", TEX_UNIT.faceSlots)
+        .i("uFaceAtlas", TEX_UNIT.faceAtlas);
     }
     this.composite
       .use()

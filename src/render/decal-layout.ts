@@ -12,5 +12,23 @@ export const DECAL_RES = 16;
  * "rebuild the fading layer" — the map is copied back from the permanent
  * marks, then this frame's footprints (the whole live set, at their current
  * strength) are drawn over it. Footprints never go into the permanent layer.
+ *
+ * Appended (wall faces): `BloodFoot` (floor map) — blood gathered at the foot
+ * of a wall, a pool stretched along x, stamped on the face's plane so the
+ * half inside the wall is dropped (a straight edge where it meets the wall).
+ * `Face*` are face stamps (DecalStamp.face, render/face-decals.ts): a spatter
+ * of blood, a drip running down, a bullet hole, a blast's soot.
  */
-export const DECAL_KIND = { Blood: 0, Scorch: 1, BulletHole: 2, Footprint: 3, BloodPool: 4, FadeLayer: 5 } as const;
+export const DECAL_KIND = {
+  Blood: 0,
+  Scorch: 1,
+  BulletHole: 2,
+  Footprint: 3,
+  BloodPool: 4,
+  FadeLayer: 5,
+  BloodFoot: 6,
+  FaceSpatter: 7,
+  FaceDrip: 8,
+  FaceHole: 9,
+  FaceScorch: 10,
+} as const;

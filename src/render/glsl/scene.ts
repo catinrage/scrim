@@ -6,10 +6,13 @@
  * Writes depth so entities and particles are hidden behind walls.
  *
  * Pipeline per pixel: ray cast → material (MATERIALS: floors, faces, tops)
- * → decals → lighting (LIGHTING: sun, sky, lights, shadows) → fog of war.
+ * → decals (the world decal map on floors and tops, the face atlas on wall
+ * faces: FACE_DECALS) → lighting (LIGHTING: sun, sky, lights, shadows) → fog
+ * of war.
  * Owned by the world+light track.
  */
 import { HEADER, NOISE, SDF, WORLD } from "./common";
+import { FACE_DECALS } from "./face-decals";
 import { LIGHTING } from "./lighting";
 import { MATERIALS } from "./materials";
 
@@ -30,6 +33,7 @@ ${SDF}
 ${WORLD}
 ${LIGHTING}
 ${MATERIALS}
+${FACE_DECALS}
 
 in vec2 vNdc;
 out vec4 outColor;
@@ -106,6 +110,7 @@ void main() {
   if (h.face == 1 || h.ti.height > 0.0) {
     m = solidMat(h.face == 0, h.pos, h.n, h.tile, h.ti);
     if (h.face == 0) applyDecals(m, h.pos.xy);
+    else applyFaceDecals(m, h.pos, h.n, h.tile);
     ao = m.ao;
   } else {
     m = floorMat(h.pos.xy, h.tile, h.ti);
