@@ -294,7 +294,9 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   `rowLight(row, origin, height, pos)` (a row read like a light's: the two nearest texels' verdicts), and the fog of
   war: `visibilityAt(p, z)`, `visibility(p)`, `seenAtZ(p, z)`, `seenAt(p)`, `applyFogAt(col, p, z)` (entities and
   particles at their height; soldiers and dummies at `EYE_H`: `bodyOutAt`), `applyFog(col, p)` (on the ground),
-  `applyFogSurface(col, pos, n)` (the scene; wall faces at the face point's height).
+  `applyFogSurface(col, pos, n)` (the scene; wall faces at the face point's height). Props finish through `propOut`
+  (fogged at their own height over their base); the arcade's awnings through `roofOut` (always seen, like the roof
+  they hang from, only the focus cone dims them; fix round).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`): a new
   look is a new `entity-*.ts` exporting a fragment shader built on `ENTITY_PRELUDE` (`over()`, `finish()` lit by
   `LIGHTING`) plus one line in the track's own list. Ids must be unique (tested). Parameters: `uEnt`, `uHalf`,

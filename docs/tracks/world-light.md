@@ -63,7 +63,8 @@ flagstones):
   "nothing there" and draw a thin phantom shadow along the edge of every crate's shadow, out to the light's radius.
 - Time of day (`client/sky.ts`): keys for night, dawn, morning, noon, afternoon, golden hour (18 h, default: 22°,
   orange sun, violet sky), dusk; any hour blends them (the sandbox slider is continuous). Night is a cold moon at 50°.
-- Eye adaptation (`systems/sky.ts`): the eye opens up by up to 45 % under a roof by day, over about a second.
+- Eye adaptation (`systems/sky.ts`): the eye opens up by up to 45 % under a roof by day, over about a second; not at
+  all at night (fix round: it opened 11 %, which lifted the lantern-lit arcade above its golden-hour brightness).
 
 **Occlusion rows** (`render/occlusion.ts` + `glsl/occlusion.ts`; CPU reference `client/sight.ts`; layout in
 `render/occlusion-layout.ts`): 512 angles × 17 rows, RGBA16F, rebuilt per frame by one fullscreen pass (a DDA per
@@ -91,7 +92,12 @@ they turn see-through while the player, or a soldier the player can see, stands 
 (dimmer, with dips and stutters), the floodlight (a cone; on from golden hour, when it runs at 15 %, to dawn at full
 power — the moon's elevation no longer switches it off at night). Every lamp casts shadows. Lanterns hang at 1.8 m,
 clear below the 2.2 m covered roof (at 2.0 m their caps poked through the roof plane and caught the sun and moon),
-with a 4.6 m reach, so lanterns four tiles apart leave pools with dimmer floor between them. Seen from above a lantern
+with a 4.6 m reach, so by day lanterns four tiles apart leave soft pools in the arcade's shade. At night an arcade
+lantern takes `LANTERN_NIGHT` (fix round: reach × 0.76, distance² falloff 1.1 instead of `LIGHT_FALLOFF` 0.35, power
+× 1.8, eased in with the darkness): the pools stand apart with floor between them darker than by day (about 40 % of
+a pool's peak on screen; at full power and day reach they overlapped into one flat wash brighter than by day), and a
+muzzle flash visibly lights the room (the arcade's mean luma rises about a third, was 13 %). The tunnel's tired
+lamps keep their reach. Seen from above a lantern
 is a small dark cap in a ring of hot glass with a halo that blooms; its glow follows the lanterns' power by hour.
 
 **Idle world** (`systems/ambience.ts`, `systems/sky.ts`): dust motes drifting on the wind, thickest at the arcade and
@@ -147,6 +153,7 @@ motes).
   shadows toward the lower right), sun, sky, ground bounce, covered ambient, softness, heat, exposure.
 - `client/systems/sky.ts` — `SHADE_BOOST` (0.45), `ADAPT_TO_LIGHT` / `ADAPT_TO_DARK`, `HAZE_SHOCKS`.
 - `client/systems/map-lights.ts` — `LAMP_POWER` (lantern 2.6, tired 1.9, floodlight 14), `LANTERN_DAY_POWER` (0.4),
+  `LANTERN_NIGHT` (reach 0.76, falloff 1.1, gain 1.8: the arcade's lanterns at full night),
   `FLOOD_DAY_POWER` (0.15), `FLOOD_INNER` / `FLOOD_OUTER`; `sim/map-types.ts` `PROP_INFO` — lamp colour, reach
   (lantern 4.6 m) and height (lantern 1.8 m, floodlight 3.2 m); `systems/props.ts` `LANTERN_GLOW` (1.6).
 - `client/systems/fog.ts` — `FOG_LOOK` (dim, desaturate, cool, focus angle and dim).

@@ -205,12 +205,16 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   ctx.glow.spawnTracer({ ...path, width: style.halo * w, color: scale(style.glow, halo), kind: GLOW_KIND.Tracer });
 }
 
-/** A round whizzed past someone: the local player flinches, and that round's tracer is drawn bright. */
+/** A round whizzed past someone: that round's tracer is drawn bright, and the local player flinches as it streaks by. */
 export function onWhizz(fx: FxEnv, e: SimEventMap["whizz"]): void {
   fx.count("whizz");
-  const { ctx, rng } = fx;
-  if (e.soldierId !== ctx.localId) return;
+  if (e.soldierId !== fx.ctx.localId) return;
   fx.nearMiss.add(e.shooterId);
+  fx.afterFlight(fx.flight(e.shooterId, e.x, e.y), () => flinch(fx, e));
+}
+
+function flinch(fx: FxEnv, e: SimEventMap["whizz"]): void {
+  const { ctx, rng } = fx;
   const me = ctx.sim.soldier(ctx.localId);
   if (!me) return;
   // Flinch away from where it passed, and a touch of shake.

@@ -9,6 +9,7 @@
  */
 import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
+import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
 import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
 import { darkness, sunElevation } from "../sky";
@@ -44,6 +45,27 @@ export function lanternPower(hours: number): number {
   return LANTERN_DAY_POWER + (1 - LANTERN_DAY_POWER) * darkness(hours);
 }
 
+/**
+ * An arcade lantern's light at full night: it carries less far (× its
+ * PROP_INFO radius), falls off faster (the distance² falloff, LIGHT_FALLOFF by
+ * day) and burns hotter close in (× its power), so the pools under the
+ * lanterns stand apart with floor between them darker than by day, and a
+ * muzzle flash visibly lights the room (PLAN §3 "Night"; the pools overlapped
+ * at 4.6 m, four tiles apart). By day the arcade keeps its shade with warm
+ * pools. The tunnel's tired lamps keep their own reach.
+ */
+export const LANTERN_NIGHT = { reach: 0.76, falloff: 1.1, gain: 1.8 } as const;
+
+/** A lantern's reach, falloff and gain at an hour (day → LANTERN_NIGHT with the darkness). */
+export function lanternShape(hours: number): { reach: number; falloff: number; gain: number } {
+  const d = darkness(hours);
+  return {
+    reach: 1 + (LANTERN_NIGHT.reach - 1) * d,
+    falloff: LIGHT_FALLOFF + (LANTERN_NIGHT.falloff - LIGHT_FALLOFF) * d,
+    gain: 1 + (LANTERN_NIGHT.gain - 1) * d,
+  };
+}
+
 /** The floodlights' power at an hour, as a share of LAMP_POWER.floodlight. */
 export function floodlightPower(hours: number): number {
   return floodlightsOn(hours) * (FLOOD_DAY_POWER + (1 - FLOOD_DAY_POWER) * darkness(hours));
@@ -58,12 +80,17 @@ const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] *
 export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = []): LightInput[] {
   const flood = floodlightPower(hours);
   const lantern = lanternPower(hours);
+  const shape = lanternShape(hours);
   for (const p of props) {
     const light = PROP_INFO[p.kind].light;
     if (!light) continue;
-    const radius = light.radius * Math.max(p.scale, 0.8);
+    const isFlood = p.kind === "floodlight";
+    const tired = p.scale < TIRED_SCALE;
+    // The arcade's lanterns take the night shape; the tunnel's tired lamps already leave dark stretches.
+    const night = !isFlood && !tired;
+    const radius = light.radius * Math.max(p.scale, 0.8) * (night ? shape.reach : 1);
     if (distToRect(view, p.x, p.y) > radius) continue;
-    if (p.kind === "floodlight") {
+    if (isFlood) {
       if (flood <= 0.01) continue;
       const k = LAMP_POWER.floodlight * flood * lampFlicker(time * 0.2, p.seed, false);
       out.push({
@@ -77,9 +104,8 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
       });
       continue;
     }
-    const tired = p.scale < TIRED_SCALE;
-    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern) * lantern * lampFlicker(time, p.seed, tired);
-    out.push({ x: p.x, y: p.y, z: light.height, color: scaled(light.color, k), radius, shadows: true });
+    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern * shape.gain) * lantern * lampFlicker(time, p.seed, tired);
+    out.push({ x: p.x, y: p.y, z: light.height, color: scaled(light.color, k), radius, shadows: true, falloff: night ? shape.falloff : LIGHT_FALLOFF });
   }
   return out;
 }

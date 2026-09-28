@@ -45,7 +45,7 @@ end.
 
 | Bullet | State | Evidence |
 | --- | --- | --- |
-| Materials: wind-rippled sand, packed earth, paving slabs, sandstone blocks with mortar and chipped corners, parapet trim, domes and vents, crates with planks / nails / a stencil, canvas awnings | done | `glsl/materials-floor.ts`, `-wall.ts` (`crateStencil`), `-top.ts`, `entity-props-roof.ts`, `entity-props.ts`; `walls`, `overview` |
+| Materials: wind-rippled sand, packed earth, paving slabs, sandstone blocks with mortar and chipped corners, parapet trim, domes and vents, crates with planks / nails / a stencil, canvas awnings | done | `glsl/materials-floor.ts`, `-wall.ts` (`crateStencil`), `-top.ts`, `entity-props-roof.ts`, `entity-props.ts` (awnings are seen by the fog of war as the roof they hang from: `roofOut`, fix round); `walls`, `overview` |
 | Props as SDF entities: palms swaying and casting canopy shadows, lanterns, a floodlight, barrels, a well, weapon racks | done | `entity-props*.ts`, `glsl/palm.ts`, `client/world-props.ts`; sun casters (`lighting-sun.ts`) and, since M6, light shadows (`m6-prop-shadows`) |
 | Covered areas (arcade, tunnel): no sun, seen inside, lit by lanterns; the walk into the shade | done | `roofAt()` / `coveredAt()` in `lighting.ts`, eye adaptation in `systems/sky.ts`; `sig-shade` (exposure 1.0 → 1.44 inside) |
 
@@ -58,7 +58,7 @@ end.
 | Point, cone and flash lights that all cast shadows: muzzle flashes (~60 ms; by day a broad, flat wash, so the palm's shadow shows at golden hour, PLAN §8.1), explosions (~0.4 s), lamps (flicker), flashlights (cones), burning debris | done | `effects-guns.ts` (`FLASH_LIFE` 0.06), `effects-blasts.ts` (HE light 0.4 s; burning debris since M6), `map-lights.ts`, `rig/draw.ts` `addFlashlight`; `tests/integration-burning.test.ts`; `sig-night`, `fx-night`, `m6-prop-shadows` |
 | Occlusion row per light (512 angles), one fetch per light per pixel | done | `render/occlusion.ts`, `occlusion-layout.ts`, `lightShadow()`; `occlusion` (GPU = CPU, 0 texels differ) |
 | Up to 16 shadowing lights, culled by radius on the CPU | done | `MAX_LIGHTS`, `FrameBuilder` light budget; `perf` scenario (16 lights) |
-| Time-of-day presets (noon, golden hour default, night) and a slider | done | `client/sky.ts` `TIME_PRESETS`; `ui-panel`; `overview` |
+| Time-of-day presets (noon, golden hour default, night) and a slider | done | `client/sky.ts` `TIME_PRESETS`; `ui-panel`; `overview`. Night in the arcade (fix round): its lanterns' pools stand apart, darker between than by day, and a shot lifts the room about a third (`LANTERN_NIGHT` in `map-lights.ts`, no night shade boost in `systems/sky.ts`; `night`, `fx-night`, `tests/world-lights.test.ts`) |
 
 ### Line of sight
 

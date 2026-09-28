@@ -18,7 +18,7 @@ import { worldStats } from "./world-debug";
 
 /** Haze shocks the sky may add at noon (of the frame's MAX_SHOCKS; explosions need the rest). */
 export const HAZE_SHOCKS = 2;
-/** How much a roof over the eye opens the exposure up by day. */
+/** How much a roof over the eye opens the exposure up by day (none at night: under a roof the lanterns do the work). */
 const SHADE_BOOST = 0.45;
 /** Eye adaptation time constants (1/s): the eye darkens faster than it opens up. */
 const ADAPT_TO_LIGHT = 3.2;
@@ -46,7 +46,7 @@ export function coverAround(map: GameMap, x: number, y: number): number {
 
 /** The exposure the eye settles on at an hour, standing in `cover` (0..1) shade. */
 export function targetExposure(hours: number, cover: number): number {
-  return skyExposure(hours) * (1 + SHADE_BOOST * cover * (1 - darkness(hours) * 0.75));
+  return skyExposure(hours) * (1 + SHADE_BOOST * cover * (1 - darkness(hours)));
 }
 
 /** Open, uncovered sand tiles on a coarse grid: where the noon haze may shimmer. */
