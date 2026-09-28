@@ -26,6 +26,7 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
 import { createPost } from "./post";
+import { pickedSkin } from "./rig/skins";
 import { ScopeAim } from "./scope-aim";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 import { darkness } from "./sky";
@@ -171,7 +172,7 @@ export class Game implements ClientContext {
     const def = opts.map ?? mapById(DEFAULT_MAP_ID);
     this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
     this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings) });
-    const me = this.sim.addSoldier({ name: "Player", team: 0 });
+    const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, 0) });
     this.localId = me.id;
     addBots(this.sim, opts.bots ?? DEFAULT_BOTS);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
@@ -212,6 +213,9 @@ export class Game implements ClientContext {
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
     applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
+    // The player wears the kit picked for its team (client/rig/skins.ts; the sim's sandbox action).
+    const me = this.sim.soldier(this.localId);
+    if (me && me.skin !== pickedSkin(s, me.team)) this.sim.setSkin(me.id, pickedSkin(s, me.team));
   }
 
   /** Debug: pin camera fields, or null to see the following camera again. */
