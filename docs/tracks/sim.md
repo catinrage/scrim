@@ -450,3 +450,20 @@ Part 1:
 - Review in part 2 found no defects in part 1. Two cosmetic points were left as they are: a pellet can `whizz` a
   soldier that a later pellet of the same shot hits, and `lastHit` survives a respawn (it carries its tick).
 - `BUTTON.Drop` (G) still has no key: the ui track or the lead binds it in `core/input.ts` and `client/controls.ts`.
+
+## Fix round (sim, world and gameplay feel)
+
+After the final review, each confirmed finding was reproduced first, then fixed with a regression test:
+
+| Finding | Fix | Test |
+| --- | --- | --- |
+| The Scattergun never one-shot past ~1 m | `falloffStart` 4 m (full damage), falloff 0.35, still cone 0.065; bots close in to 4 m | `sim-feel` (kills at 1–4 m, two pumps at 5–6 m, ≤ 12 from 13 m) |
+| A semi / bolt click during the cycle was lost | `Soldier.triggerArmed` + `TRIGGER_BUFFER` (0.15 s) | `sim-feel` |
+| The Sidearm's recoil looped back to 0 | the tail loop skips the pattern's first entry | `sim-feel` |
+| Q did nothing after G | `equip` keeps a carried slot for Q | `sim-feel` |
+| More than 5 a side spawned stacked | `spawnSpot` (free points, then rings round them); coincident circles pushed apart | `sim-spawns` |
+| (found by the soak) squeezed into the well | circles resolved in passes, bodies before props | `sim-spawns` |
+| Range dummies shielded each other, 20 / 35 m off screen | a lane per dummy, the plank platform (wood footsteps), a lookout camera | `world-range`, `world-map` |
+| Palm trunks / the floodlight pole let bullets and sight through | `GameMap.stems` in `traceLine`, mirrored in the eye row | `sim-stems`, the world `occlusion` scenario |
+| Smoke never drifted | `SMOKE_DRIFT` in `stepSmokes`, carves with it, the canister stays (`originX / Y`) | `smoke-drift` |
+| Top-of-block impacts sprayed from the floor | `floorImpact` spawns at the impact's z | `effects-block-top` |
