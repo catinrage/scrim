@@ -19,8 +19,8 @@ import { TICK_DT, type GrenadeKind } from "./types";
 // The arc the client draws while a grenade is held (ARCHITECTURE: grenades.ts exports predictArc and throwArc).
 export { predictArc, type ArcPrediction } from "./grenade-physics";
 export { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
-// The throw's timings belong to the hand; the rig (client/rig/actions.ts) and the tests read them here.
-export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./items/throw";
+// The throw's timings are the grenades' throw actions (content/items-legacy.ts); the rig (client/rig/actions.ts) and the tests read them here.
+export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./content/items-legacy";
 
 /** Seconds from the throw until it goes off (smoke: until it starts at the latest). */
 export const FUSE: Readonly<Record<GrenadeKind, number>> = { he: 1.6, flash: 1.4, smoke: 1.5 };

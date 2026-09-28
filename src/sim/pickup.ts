@@ -7,15 +7,16 @@
  * seconds. The weapons themselves — loose ones tumbling, racks refilling —
  * are sim/drops.ts.
  */
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { PICKUP_RADIUS, RACK_RESPAWN, spawnDrop } from "./drops";
+import { slotOf } from "./items/legacy";
 import { bestSlot, setScope } from "./loadout";
 import { tilesClear } from "./los";
 import { cancelReload } from "./reload";
 import { activeWeapon } from "./soldiers";
 import { fullItem, type DroppedWeapon, type Soldier } from "./state";
 import { equip } from "./switching";
-import { WEAPONS } from "./weapons-data";
 
 /** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */
 const TOSS = { speed: 3, up: 1.2 } as const;
@@ -60,7 +61,7 @@ export function tryPickup(ctx: SimContext, s: Soldier): void {
   const st = ctx.state;
   const d = reachable(ctx, s);
   if (!d) return;
-  const slot = WEAPONS[d.item.id].slot;
+  const slot = slotOf(ITEMS.get(d.item.id));
   if (slot !== 0 && slot !== 1) return;
   const from = activeWeapon(s);
   cancelReload(ctx, s);

@@ -5,39 +5,44 @@
  *   timers → switching (1–4, wheel, Q) → E pickup / G drop → reload → trigger
  *   → spread / recoil recovery
  *
- * Trigger rules: `auto` and `pump` fire while Fire is held; `semi` and `bolt`
- * need a fresh press (a press held through a draw or a reload is spent). A
- * press made while the gun cycles is kept (`Soldier.triggerArmed`) and fires
- * the moment the cycle ends — if Fire is still held then (CS), or was let go
- * only within the cycle's last TRIGGER_BUFFER — so clicking faster than the
- * gun cycles never fires slower; still one round per press.
- * Held auto fire carries the cooldown's remainder into the next shot so the
- * rate is exact on average; everything else waits a whole cycle. Firing an
- * empty gun clicks (`dryfire`) and starts a reload if there is anything to
- * load. A shell reload is interrupted by a fresh trigger press with a shell
- * in the tube. Alt scopes the Longshot (level 1, 2, off) and stabs with the
- * knife. Grenades (slot 4) are switched to here and thrown by
+ * What is in hand is an item definition (sim/items/types.ts); its Fire
+ * action's kind says what happens. Trigger rules: a `hold` trigger fires
+ * while Fire is held; a `press` trigger needs a fresh press (a press held
+ * through a draw or a reload is spent). A press made while the gun cycles is
+ * kept (`HandState.triggerArmed`) and fires the moment the cycle ends — if
+ * Fire is still held then (CS), or was let go only within the cycle's last
+ * TRIGGER_BUFFER — so clicking faster than the gun cycles never fires
+ * slower; still one round per press. Held automatic fire carries the
+ * cooldown's remainder into the next shot so the rate is exact on average;
+ * everything else waits a whole cycle. Firing an empty gun clicks
+ * (`dryfire`) and starts a reload if there is anything to load. A shell
+ * reload is interrupted by a fresh trigger press with a shell in the tube.
+ * A zoom Alt scopes (the Longshot: level 1, 2, off); a melee Alt stabs with
+ * the knife. Grenades (slot 4) are switched to here and thrown by
  * sim/items/throw.ts (pin, hold to aim, release to throw).
  */
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import type { SimContext } from "../context";
-import { fireGun } from "./hitscan";
-import { stepGrenadeHand } from "./throw";
-import { heldItem, setScope } from "../loadout";
-import { swingKnife } from "./melee";
+import { heldItem } from "../loadout";
 import { dropHeld, tryPickup } from "../pickup";
-import { cancelReload, canReload, startReload, stepReload } from "../reload";
-import { activeWeapon } from "../soldiers";
+import { canReload, startReload, stepReload, stopReload } from "../reload";
+import { heldDef } from "../soldiers";
 import { recoverAccuracy } from "../spread";
-import type { Soldier } from "../state";
+import type { Soldier, WeaponItem } from "../state";
 import { handleSwitching } from "../switching";
 import { TICK_DT } from "../types";
-import { fireInterval, WEAPONS, type WeaponDef } from "../weapons-data";
+import { fireGun } from "./hitscan";
+import { weaponId } from "./legacy";
+import { swing } from "./melee";
+import { stepGrenadeHand } from "./throw";
+import type { HitscanAction, ItemDef } from "./types";
+import { wielderOf, type Wielder } from "./wielder";
+import { scopeTo } from "./zoom";
 
 /**
- * A semi-automatic or bolt press made while the gun cycles survives being let
- * go once the cycle has this long left (s): the Sidearm's whole cycle, the
- * last moment of the Longshot's bolt.
+ * A press made while the gun cycles survives being let go once the cycle
+ * has this long left (s): the Sidearm's whole cycle, the last moment of the
+ * Longshot's bolt.
  */
 export const TRIGGER_BUFFER = 0.15;
 
@@ -54,73 +59,89 @@ export function stepWeapons(ctx: SimContext, s: Soldier, cmd: Command): void {
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
 
-  const def = WEAPONS[activeWeapon(s)];
-  stepReload(ctx, s, def);
+  const def = heldDef(s);
+  const item = heldItem(s);
+  const w = wielderOf(s);
+  stepReload(ctx, w, item, def);
+  const fire = def.fire;
   let fired = false;
-  if (def.mode === "melee") fired = stepKnife(ctx, s, def, cmd, cycling);
-  else if (def.mode === "throw") stepGrenadeHand(ctx, s, cmd);
-  else fired = stepGun(ctx, s, def, cmd, prev, cycling);
+  if (fire?.kind === "melee") fired = stepKnife(ctx, w, def, cmd, cycling);
+  else if (fire?.kind === "throw") stepGrenadeHand(ctx, w, hasButton(cmd.buttons, BUTTON.Fire), fire);
+  else if (fire?.kind === "hitscan") fired = stepGun(ctx, w, item, def, fire, cmd, prev, cycling);
   if (!fired) s.fireCooldown = Math.max(0, s.fireCooldown);
   recoverAccuracy(s, def, TICK_DT, fired);
 }
 
-function stepGun(ctx: SimContext, s: Soldier, def: WeaponDef, cmd: Command, prev: number, cycling: boolean): boolean {
-  const item = heldItem(s);
-  if (!item || item.id !== def.id) return false;
+function stepGun(
+  ctx: SimContext,
+  w: Wielder,
+  item: WeaponItem | null,
+  def: ItemDef,
+  action: HitscanAction,
+  cmd: Command,
+  prev: number,
+  cycling: boolean,
+): boolean {
+  if (!item) return false;
+  const h = w.hands;
   const rules = ctx.state.rules;
-  const ready = s.drawTimer <= 0;
-  if (def.scopes && pressedNow(cmd.buttons, prev, BUTTON.Alt) && ready && s.reloadStage === "idle") {
-    setScope(ctx, s, (s.scope + 1) % (def.scopes + 1));
+  const ready = h.drawTimer <= 0;
+  const zoom = def.alt?.kind === "zoom" ? def.alt : null;
+  if (zoom && pressedNow(cmd.buttons, prev, BUTTON.Alt) && ready && h.reloadStage === "idle") {
+    scopeTo(ctx, w, (h.scope + 1) % (zoom.levels + 1));
   }
-  if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready && s.reloadStage === "idle" && canReload(s, def, rules)) {
-    startReload(ctx, s, def);
+  if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready && h.reloadStage === "idle" && canReload(item, def.ammo, rules)) {
+    startReload(ctx, w, def);
   }
   // A press held through a draw is spent.
   if (!ready) {
-    s.triggerArmed = false;
+    h.triggerArmed = false;
     return false;
   }
   const held = hasButton(cmd.buttons, BUTTON.Fire);
   const press = pressedNow(cmd.buttons, prev, BUTTON.Fire);
-  const needsPress = def.mode === "semi" || def.mode === "bolt";
-  if (needsPress && press) s.triggerArmed = true;
+  const needsPress = action.trigger.press === "press";
+  if (needsPress && press) h.triggerArmed = true;
   // Let go with more than TRIGGER_BUFFER of the cycle to run: that press is spent (a quick click near its end is kept).
-  if (!held && s.fireCooldown > TRIGGER_BUFFER) s.triggerArmed = false;
-  if (!held && !s.triggerArmed) return false;
-  if (s.reloadStage !== "idle") {
-    s.triggerArmed = false;
-    if (!held || def.reloadKind !== "shell" || !press || item.mag <= 0) return false;
-    cancelReload(ctx, s);
+  if (!held && h.fireCooldown > TRIGGER_BUFFER) h.triggerArmed = false;
+  if (!held && !h.triggerArmed) return false;
+  if (h.reloadStage !== "idle") {
+    h.triggerArmed = false;
+    if (!held || def.ammo?.reload.kind !== "shell" || !press || item.mag <= 0) return false;
+    stopReload(ctx, w, def);
   }
-  if (s.fireCooldown > 0) return false;
-  if (needsPress && !s.triggerArmed) return false;
-  // The pull this tick: a fresh press, or (semi / bolt) one kept through the cycle.
-  const pull = press || (needsPress && s.triggerArmed);
-  s.triggerArmed = false;
+  if (h.fireCooldown > 0) return false;
+  if (needsPress && !h.triggerArmed) return false;
+  // The pull this tick: a fresh press, or (a press trigger) one kept through the cycle.
+  const pull = press || (needsPress && h.triggerArmed);
+  h.triggerArmed = false;
   if (item.mag <= 0) {
-    if (canReload(s, def, rules)) {
-      ctx.emit("dryfire", { soldierId: s.id, weapon: def.id });
-      startReload(ctx, s, def);
+    if (canReload(item, def.ammo, rules)) {
+      ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def) });
+      startReload(ctx, w, def);
     } else if (pull) {
-      ctx.emit("dryfire", { soldierId: s.id, weapon: def.id });
+      ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def) });
     }
     return false;
   }
-  const carry = cycling && !needsPress ? s.fireCooldown : 0;
-  fireGun(ctx, s, def, item);
-  s.fireCooldown = fireInterval(def) + carry;
+  const carry = cycling && !needsPress ? h.fireCooldown : 0;
+  fireGun(ctx, w, def, action, item);
+  h.fireCooldown = 60 / action.trigger.rpm + carry;
   return true;
 }
 
-function stepKnife(ctx: SimContext, s: Soldier, def: WeaponDef, cmd: Command, cycling: boolean): boolean {
-  if (s.drawTimer > 0 || s.fireCooldown > 0) return false;
+/** A blade: Fire's swing while Fire is held, else Alt's (the knife's stab) while Alt is. */
+function stepKnife(ctx: SimContext, w: Wielder, def: ItemDef, cmd: Command, cycling: boolean): boolean {
+  const h = w.hands;
+  if (h.drawTimer > 0 || h.fireCooldown > 0) return false;
   const slash = hasButton(cmd.buttons, BUTTON.Fire);
   const stab = !slash && hasButton(cmd.buttons, BUTTON.Alt);
-  if (!slash && !stab) return false;
-  swingKnife(ctx, s, def, stab);
-  const interval = 60 / (stab ? (def.altRpm ?? def.rpm) : def.rpm);
-  s.fireCooldown = interval + (cycling ? s.fireCooldown : 0);
-  s.actionTimer = interval;
-  s.sinceShot = 0;
+  const action = slash ? def.fire : stab ? def.alt : undefined;
+  if (action?.kind !== "melee") return false;
+  swing(ctx, w, def, action);
+  const interval = 60 / action.trigger.rpm;
+  h.fireCooldown = interval + (cycling ? h.fireCooldown : 0);
+  h.actionTimer = interval;
+  h.sinceShot = 0;
   return true;
 }

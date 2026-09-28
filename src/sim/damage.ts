@@ -12,7 +12,6 @@ import { damageDummy } from "./dummies";
 import type { Target } from "./hitscan";
 import type { Soldier } from "./state";
 import type { DamageSource } from "./types";
-import type { WeaponDef } from "./weapons-data";
 
 /** Share of each hit armour takes while it lasts. */
 export const ARMOUR_ABSORB = 0.5;
@@ -32,11 +31,19 @@ export interface DamageInfo {
   headshot?: boolean;
 }
 
+/** A round's damage and how it falls off with distance (a hitscan action's). */
+export interface Falloff {
+  readonly damage: number;
+  readonly falloff: number;
+  /** Metres of full damage (0 when absent). */
+  readonly falloffStart?: number;
+}
+
 /**
  * Whole-point damage of one bullet or pellet after `distance` metres: full
  * within `falloffStart`, then damage × falloff^((distance − falloffStart) / 10 m), at least 1.
  */
-export function falloffDamage(def: WeaponDef, distance: number): number {
+export function falloffDamage(def: Falloff, distance: number): number {
   const past = Math.max(0, distance - (def.falloffStart ?? 0));
   return Math.max(1, Math.round(def.damage * Math.pow(def.falloff, past / 10)));
 }

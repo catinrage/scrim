@@ -5,13 +5,19 @@
  */
 import type { SimContext } from "../context";
 import type { Target } from "../hitscan";
-import type { Soldier } from "../state";
+import type { Team } from "../types";
+
+/** Who fires or swings: the soldier credited, and its team. */
+export interface Shooter {
+  readonly id: number;
+  readonly team: Team;
+}
 
 /**
  * Bodies a soldier's bullet or blade can hit: other living soldiers (not
  * teammates unless friendly fire is on) and standing dummies.
  */
-export function targetsFor(ctx: SimContext, shooter: Soldier): Target[] {
+export function targetsFor(ctx: SimContext, shooter: Shooter): Target[] {
   const ff = ctx.state.rules.friendlyFire;
   const out: Target[] = [];
   for (const o of ctx.state.soldiers) {
@@ -23,7 +29,7 @@ export function targetsFor(ctx: SimContext, shooter: Soldier): Target[] {
 }
 
 /** Living soldiers other than the shooter: who can hear a bullet whizz by. */
-export function listeners(ctx: SimContext, shooter: Soldier): Target[] {
+export function listeners(ctx: SimContext, shooter: Shooter): Target[] {
   const out: Target[] = [];
   for (const o of ctx.state.soldiers) if (o.alive && o.id !== shooter.id) out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
   return out;

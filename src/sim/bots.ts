@@ -34,7 +34,7 @@ import type { SimContext } from "./context";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./reload";
-import { activeWeapon } from "./soldiers";
+import { activeWeapon, heldDef } from "./soldiers";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { TICK_DT, type GunId, type Slot } from "./types";
 import { WEAPONS, type WeaponDef } from "./weapons-data";
@@ -318,7 +318,7 @@ const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== rules.bo
 function tidy(s: Soldier, rules: SimRules): number {
   const def = WEAPONS[activeWeapon(s)];
   const item = heldItem(s);
-  if (!item || isReloading(s) || item.mag >= def.magazine * BOT.reloadBelow || !canReload(s, def, rules)) return 0;
+  if (!item || isReloading(s) || item.mag >= def.magazine * BOT.reloadBelow || !canReload(item, heldDef(s).ammo, rules)) return 0;
   return edge(s, BUTTON.Reload);
 }
 
