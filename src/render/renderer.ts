@@ -441,13 +441,14 @@ export class Renderer implements ProgramRegistry {
     const halfW = halfH * (this.width / Math.max(1, this.height));
     const list = visibleEntities(entities, additive, cam, halfW, halfH, this.entityList);
     let kind = 0;
-    for (const e of entities) if (!!e.additive === additive) kind++;
+    for (let i = 0; i < entities.length; i++) if (!!entities[i]!.additive === additive) kind++;
     this.culledEntities += kind - list.length;
     if (list.length === 0) return;
     gl.bindVertexArray(this.quadVao);
     const detail = this.timer.detailed && this.timer.enabled;
     const skip = this.skipEntities;
-    for (const e of list) {
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i]!;
       const prog = this.entityPrograms.get(e.shader);
       if (!prog || skip?.has(e.shader)) continue;
       if (detail) this.timer.begin(additive ? "glow" : "entities", `${additive ? "add" : "ent"}:${e.shader}`);
