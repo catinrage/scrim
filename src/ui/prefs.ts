@@ -1,13 +1,15 @@
 /**
  * Settings that outlive the page (the settings menu's): volumes, screen
  * shake, damage numbers, the hit flash, the camera, fog of war, sound pings,
- * the graphics quality and the weather (preset, intensity, wind). Sandbox
- * rules (god mode, bots, slow motion…) start fresh every time.
+ * the graphics quality, the weather (preset, intensity, wind) and the kit the
+ * player wears on each team (client/rig/skins.ts). Sandbox rules (god mode,
+ * bots, slow motion…) start fresh every time.
  *
  * Storage can be missing or throw (private windows, blocked site data), so
  * every access is wrapped and a failure just means "not remembered".
  */
 import { GRAPHICS_QUALITIES } from "../client/quality";
+import { skinIds } from "../client/rig/skins";
 import type { SandboxSettings } from "../client/settings";
 import { MAX_WIND, WEATHER_KINDS } from "../client/weather";
 
@@ -30,10 +32,12 @@ export const NUMBER_PREFS: Readonly<Record<NumberKey, readonly [number, number]>
 export const BOOL_PREFS: readonly BoolKey[] = ["screenShake", "damageNumbers", "hitFlash", "fogOfWar", "soundPings"];
 
 /** Preferences that take one of a few values, and those values. */
-type ChoiceKey = "graphicsQuality" | "weather";
+type ChoiceKey = "graphicsQuality" | "weather" | "skinRaiders" | "skinTaskForce";
 export const CHOICE_PREFS: Readonly<Record<ChoiceKey, readonly string[]>> = {
   graphicsQuality: GRAPHICS_QUALITIES,
   weather: WEATHER_KINDS,
+  skinRaiders: skinIds(0),
+  skinTaskForce: skinIds(1),
 };
 
 export type Prefs = Partial<Pick<SandboxSettings, NumberKey | BoolKey | ChoiceKey>>;

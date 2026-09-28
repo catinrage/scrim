@@ -75,6 +75,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
 | `src/sim/collision.ts`, `pathfinding.ts` | Copied from Sonic Sense (`moveCircle`, A*) |
 | `src/sim/random.ts`, `hash.ts` | RNG stored in the state; FNV hash of plain data |
+| `src/sim/skins.ts` | Team skins, the sim's half (skins round, [tracks/soldier.md](tracks/soldier.md)): `SKINS_PER_TEAM` (4), `validSkin`, `botSkin` (a bot is dealt one of the skins its team wears least, by a hash of the seed and its id: no gameplay RNG drawn) |
 | `src/sim/registry.ts` | The foundation's registries ([design/foundation.md](design/foundation.md) §3.2): `Registry` (ordered, append-only definitions by id; plain data only, deep-frozen), `deepFreeze`, `contentHash(registries)` |
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
@@ -88,7 +89,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/camera.ts` | Sonic Sense camera: height 20.4, 15-tile view, look-ahead 30 % (≤ 5 tiles), shake, kick, scope push |
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
 | `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf). World: `sky` (time of day, eye adaptation, haze), `weather` (+ `weather-drips`: the one wind for the frame, the overcast, lightning, the roofs' drips, `FrameView.weather`), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`, `-wall-blood`, `-wall-marks`, `-pools`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks) |
-| `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well) |
+| `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (grips per weapon), `actions` / `reloads` / `keys` (keyframed actions), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well), `fall-room` (`layFall`: a body goes down on its own floor, short of walls and props), `fallen` (+ `lyingPoint`: where the fog of war judges a fallen body), `skins` (the team skins' one table: `SKINS`, `pickedSkin`) |
 | `src/client/wall-splash.ts`, `wall-splash-marks.ts`, `face-marks.ts`, `blood-pool.ts` | Pure geometry for the effects (effects track): the spray behind a shot body and where it marks walls (the one line rule), its drips and the pool at the wall's foot; bullet holes and blast soot on faces; the pool under the dead (smooth growth, the move rule when a blast shoves the body). `client/rig/fallen.ts`: where each fallen body lies, published by the soldier system for the effects |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/weather.ts`, `weather-sky.ts`, `lightning.ts`, `weather-roofs.ts`, `weather-cover.ts` | The weather (weather round, [tracks/weather.md](tracks/weather.md)): `WeatherState` (`ClientContext.weather`: the panel's preset eased into a mix, the ground's memory — wet, puddles, snow cover —, the roofs' drain, the lightning), `rulesOf` (the sim's wind, visibility 3.912 / σ and step hearing), `PRECIP_BUDGET`; `overcastSky` / `lightningSky` on the frame's `SkyView`; strikes and their flicker; where roofs drip; where snow lies and the lee of walls (CPU twins of the scene shader's rules) |
@@ -141,8 +142,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 - **Events** go through `sim.events` (typed `Emitter<SimEventMap>`) and `sim.log` (this step's `SimEvent[]`).
   Handlers run synchronously inside `step()` and must not mutate the sim.
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
-  `spawn` per soldier; same seed, rules and roster, so ids repeat) — are the only writes other tracks may make (the ui
-  panel). Their events reach handlers at once; the log drops them at the next `step()`.
+  `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
+  emits nothing) — are the only writes other tracks may make (the ui panel, the Game dressing the player). Their
+  events reach handlers at once; the log drops them at the next `step()`.
 - **Determinism:** fixed `TICK_DT = 1/64`; randomness only from `state.rng` (`nextRandom`) or stateless
   `shotJitter(soldier, shotIndex)`. `stateHash()` hashes the whole state; `tests/sim.test.ts` guards it (also that
   `reset()` reproduces a fresh sim exactly), `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
@@ -235,6 +237,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `Soldier.grenadeHold` 2 (the lob) is no longer used. Events appended: `smokeCarve` (smokeId, source bullet / blast,
   the axis, radius, refill) and `push` (the blast's grenadeId, drop or grenade, its id, where it was, the velocity
   change). Notes: [tracks/feedback.md](tracks/feedback.md).
+- **Appended state** (the skins round): `Soldier.skin` (which of its team's skins it wears, `sim/skins.ts`; kept
+  through respawns and restarts), `SoldierInit.skin`. Notes: [tracks/soldier.md](tracks/soldier.md).
 - **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
   (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
   which the bot fires walking in until the target is well inside the primary's reach.
@@ -424,6 +428,15 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   parameters per look are in [tracks/soldier.md](tracks/soldier.md).
 - **Flashlights**: a shadowed cone light from the weapon's light along the barrel (`FLASHLIGHT`); an enemy's is kept
   when its body is hidden (light spills, like explosion light).
+- **Team skins** (skins round): four faction skins a team, one table (`rig/skins.ts` `SKINS`: names, part styles,
+  colours) from which the soldier shader's tables are generated (`glsl/entity-soldier-skins.ts`; `-heads.ts` the
+  headgear, `-parts.ts` the vests and packs); the body's skin goes in `uP[2].z` and the shader branches on it
+  (uniform per draw: one program for every skin). Every skin keeps the team's crimson or cobalt on the head and
+  shoulders. The settings menu's Kit previews them (`ui/kit-figure.ts`).
+- **Falls** (fix round): `rig.onDeath(at, angle, lay?)` with `layFall(map, x, y, angle)` (`rig/fall-room.ts`): the
+  full fall along the blow where there is room, else turned along a wall, lying flat with a shorter slide or
+  crumpled against it (`death.ts` `fallLayout`); the blood pool gathers where it lies (`bleedAlong`). A fallen body
+  is judged by the fog of war, and based, where it lies (`fallen.ts` `lyingPoint`, `SoldierLook.lie`).
 
 ### Client systems (`src/client/system.ts`)
 
@@ -451,7 +464,9 @@ day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, s
 views, camera `viewHeight` / `cameraHeight` (pushed into the camera by `applySettings`), volumes (master, sfx,
 ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3). M6 appended
 `graphicsQuality` (`client/quality.ts`; the settings menu's Graphics › Quality, remembered with the preferences). The weather round
-appended `weather`, `weatherIntensity`, `windStrength`, `windFrom` (the panel's Weather group, remembered too).
+appended `weather`, `weatherIntensity`, `windStrength`, `windFrom` (the panel's Weather group, remembered too). The
+skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on each team: Settings › Kit,
+`ui/kit-picker.ts`, remembered; the Game dresses the player in it, `pickedSkin`).
 
 ### Input (`core/input.ts` → `client/controls.ts` → `Command`)
 

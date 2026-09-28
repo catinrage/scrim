@@ -34,12 +34,13 @@ sim's events; the shader draws the parts between the joints it returns):
 - **Hits** flinch the torso and head on springs and twist the shoulders away from the blow. **Death**: the knees
   go, the body tips over along the killing shot and lands with a small bounce, arms flopping loose; the weapon is
   the sim's `DroppedWeapon` (drawn tumbling and lying); bodies stay 30 s after their soldier respawns (10 at most).
+  The fall keeps to the body's own floor, short of walls, crates and props (below, "The fallen").
 - **Training dummies** wobble when hit, topple along the blow and swing back up on `dummyReset`.
 
 **The look** (`render/glsl/entity-soldier*.ts`, `entity-weapon.ts`, `entity-dummy.ts`): analytic parts met by the
 camera ray (tapered tubes, ellipsoids, spheres, flat weapon parts at a height), so a body has true height, leans away
 from the screen centre with the walls, is lit by `LIGHTING` (sun and its shadows, sky, lamps, flashlights) with
-height-field normals, and writes its depth. Two teams:
+height-field normals, and writes its depth. Two teams, four skins each (below, "Team skins"); the classic looks:
 
 - **Desert raiders** (team 0): dark earth-brown tunic and trousers with full sleeves, a leather chest rig with a
   brass bandolier, a crimson shemagh wound round the head with its tail down the neck, a crimson scarf over the
@@ -80,6 +81,86 @@ silhouettes with crimson or cobalt heads; at golden hour the player is found at 
 in the shade by its cobalt head and ring; at night both teams read by their team colour, ring and rim where before
 the player was a dark red smudge.
 
+## Team skins (skins round)
+
+The user asked for "different sets of skin for each team like in real Counter-Strike". Each team has four faction
+skins; a skin is a parameter set of the one soldier shader (the soldiers are SDF shaders), not a new shader:
+
+| Team | Skin | Uniform and camo | Headgear (from above) | Over the torso | Pack |
+| --- | --- | --- | --- | --- | --- |
+| Raiders | **Desert Raiders** (classic) | earth-brown tunic and trousers | crimson shemagh, its tail down the back | leather chest rig, brass bandolier, crimson scarf over the shoulders | satchel |
+| Raiders | **Street Crew** | black hoodie, black jeans (denim), white trainers, bare hands | crimson hood over a black balaclava, its back lying on the shoulders | hoodie: crimson raglan shoulders and a stripe down the back, kangaroo pocket, drawstrings | none |
+| Raiders | **Guerrilla** | tiger-stripe jungle camo, rolled sleeves | crimson headwrap knotted at the back, two tails flying | canvas chest rig of four pouches, X harness on the back, crimson neckerchief ends on the shoulders | small pack with a blanket rolled across its top |
+| Raiders | **Mercenary** | dark shirt and trousers, tan gloves and boots | crimson cap, its bill out over the brow, shades under it | coyote plate carrier (a tan slab round the neck from above), webbing rows, a crimson badge on the back plate | none |
+| Task force | **Task Force** (classic) | near-black fatigues, knee pads | cobalt helmet with a night-vision mount and side rails | plate carrier, mag pouches | assault pack with a cobalt ID panel |
+| Task force | **Urban SWAT** | all black, balaclava, knee pads | a bigger cobalt riot helmet, its smoked shield raised across the brow (a black band from above) | heavy vest: high collar, big pouches, a cobalt ID panel across the whole back; big cobalt shoulder armour | none |
+| Task force | **Arctic** | white and grey snow camo, grey mittens, snow boots | cobalt parka hood framing the face in a cream fur ruff | puffy parka under a light rig | big white ruck with a roll on top |
+| Task force | **Recon** | woodland camo, face paint | boonie: a wide camo brim bound in cobalt round a cobalt crown | light rig | olive ruck with a bedroll |
+
+Every skin keeps its team's identity where the camera looks — crimson or cobalt on the head and both shoulders (plus
+the team ring and the silhouette edge, drawn for everyone) — so the sides read at a glance at play zoom at noon,
+golden hour and night (`skins-mix`). The skins differ within a team by shape from above (the headgear, the pack,
+the torso's size, shoulder armour), not only by colour; the kits stay dark or cool, never sand-coloured (a raider in
+khaki vanished on sand), the arctic whites aside, which read as cool grey against the warm sand.
+
+- **The sim carries the skin** (`sim/skins.ts`, `Soldier.skin`, appended): which of its team's skins a soldier
+  wears (0 the classic look), in the state, so snapshots, hashes and a future server carry it. A bot is dealt one of
+  the skins its team wears least (`botSkin`: four bots on a team wear all four), by a hash of the sim's seed and its
+  id — deterministic, and it draws nothing from the gameplay RNG, so adding a bot changes nothing that happens
+  afterwards. A player wears `SoldierInit.skin`; `Sim.setSkin(id, skin)` is a new sandbox action (it emits nothing);
+  skins survive respawns and restarts (`reset` carries them in the roster).
+- **The player picks theirs** for each team in Settings › Kit (`ui/kit-picker.ts`): a card per skin with its
+  top-down figure drawn in its own colours (`ui/kit-figure.ts`: the same headgear, torso, pack and shoulders as the
+  shader, on a sand-lit disc), its name, four swatches and its description on hover; ← / → and the d-pad move along
+  a row. `settings.skinRaiders` / `skinTaskForce` (appended; ids), remembered with the preferences (`CHOICE_PREFS`);
+  `Game` adds the player in its pick and `applySettings` dresses it (`pickedSkin`), so a pick shows at once.
+- **One table** (`client/rig/skins.ts` `SKINS`): names, notes, part styles (`HEAD`, `TORSO`, `PACK`, `CAMO`),
+  colours in linear light, the torso's size. The shader's tables are generated from it
+  (`render/glsl/entity-soldier-skins.ts`), and the menu's figures and swatches read it.
+- **The shader** (`entity-soldier.ts`, `-parts.ts`, `-heads.ts`, `-skins.ts`): the draw passes the skin in
+  `uP[2].z`; `palette()` picks the look (`SKIN_K` = team × 4 + skin), and the styles branch on it — uniform per draw,
+  so a body takes one path. Two things keep the program lean: the palette is read from the tables where it is used
+  (copied into globals, the colours stayed live in registers through the whole shader and cost every pixel ~5 %),
+  and the limbs are drawn in loops the compiler keeps rolled, with one two-layer camo pattern (`camo()`, shaped per
+  kind by `CAMO_SHAPE`), so the pattern's code is in the program a few times, not eight. One program for every skin:
+  a new soldier program costs this driver ~0.5 s to build and ~4.7 s at its first draw, and every entity look is
+  now built twice (the weather-free copies), so a program per skin would add a minute of loading.
+- **Performance** (GPU timer queries in detailed mode, `skins-perf` with `SKINS_LAB`: six soldiers at 1080p, the
+  pre-skin shader built from the parent commit and swapped in, rounds interleaved in one session, medians; the GPU
+  was shared with other agents' runs, so single rounds swing ±15 %):
+
+  | Soldier draws (6 soldiers) | before skins | with skins | |
+  | --- | --- | --- | --- |
+  | close up (5 tiles), mixed skins | 0.372 ms | 0.457 ms | +23 % |
+  | play zoom (15 tiles), mixed skins | 0.158 ms | 0.207 ms | +31 % |
+  | close up, everyone in the classic looks (quiet GPU) | 0.339 ms | 0.402 ms | +19 % |
+
+  At play zoom that is ~0.05 ms a frame for six soldiers (~3 % of a 1.6 ms GPU frame; ~0.13 ms for 8 v 8). Where
+  it goes (ablations): ~10 % is the new variants' code (headgear, torsos, packs, camo) even when a body takes the
+  classic path, ~7 % the plumbing (the table lookups, the torso's size as a uniform). Tried and dropped: the palette
+  copied into globals (5 % more), eight inlined camo copies (12 % more), a program per skin (compile-time
+  specialised: ~8 % over the old shader, but each program costs ~0.5 s to build and ~4.7 s at its first draw on this
+  driver, twice with the weather-free copies), and an early exit discarding the quad's empty margins (pixel-exact,
+  but no faster: a warp with one body pixel runs the whole shader anyway).
+
+## The fallen: on their own floor, seen where they lie (fix round)
+
+- **A body stays on its floor** (`client/rig/fall-room.ts`). The rig laid a body ~1.7 m along the killing blow (its
+  head's centre, drawn `DRAW_SCALE` across), so one shot with its back to a wall fell into it and vanished under the
+  wall's top. `layFall(map, x, y, blow)` walks discs of the body's half width (0.3 m, its shoulders) along the blow
+  and turns up to 60° either side: the full fall where there is room; else, weighing a turn (1 m per rad) against a
+  shorter slide, turned along the wall (it slides along it) or lying flat with a shorter slide, its feet sliding
+  out; with no room to lie flat anywhere it crumples along the blow — the seat drops and pulls back, the back and
+  head rest against the wall, the legs slide out in front, never further than the floor behind it (`fallLayout`,
+  `FallLay.room / back`). Arms flop out only as far as the floor beside them (`side`); against a wall they tuck in,
+  the elbow bent up. Walls, crates, the map's edge and props (`GameMap.obstacles`) all count. The blood pool
+  gathers where the body now lies (`bleedAlong(room)`, `effects-pools.ts`).
+- **The fallen are seen where they lie** (`client/rig/fallen.ts` `lyingPoint`). A kept corpse was judged for the fog
+  of war at its standing point turned about its pelvis by a blast's shove, which could sit behind a palm trunk while
+  the body lay in plain view (and a body not yet a corpse at the spot it stood on). A fallen body is now judged at
+  the first of its pelvis, chest and head the local eye sees (eye to eye, as soldiers are), and drawn with its base
+  there (`SoldierLook.lie`), so its fog, its roof and its contact shadow are judged where it lies too.
+
 ## Modules
 
 | File | What |
@@ -91,18 +172,24 @@ the player was a dark red smudge.
 | `client/rig/body.ts` | `BODY` proportions, `RigPose`, `WeaponPose`, `MAG_STATE`, `restPose` |
 | `client/rig/holds.ts` | `WEAPON_GEOMETRY` (grip-frame points the weapon shader draws: butt, muzzle, bore, support, port, magazine well, handle, travel, kick), `HOLDS` per `HoldStyle`, `weaponPoint` |
 | `client/rig/actions.ts`, `reloads.ts`, `keys.ts` | The action layer (switch, reload, pump / bolt after a shot, knife, pin / cock, throw) and its keyframe helpers |
-| `client/rig/death.ts`, `dummy.ts` | The fall along the killing blow; the dummy's wobble, fall and rise |
+| `client/rig/death.ts`, `dummy.ts` | The fall along the killing blow, short of walls (`FallLay`, `fallLayout`, `bleedAlong`); the dummy's wobble, fall and rise |
+| `client/rig/fall-room.ts` | `layFall`, `roomAlong`: how a body goes down on its own floor (the room along the blow, turns along a wall, the room behind and beside it); `FALL_ROOM` |
+| `client/rig/fallen.ts` | Where each fallen body lies, published for the effects (`publishFallen`, `fallenAt`); `lyingPoint`, where the fog of war judges a fallen body |
+| `client/rig/skins.ts` | The team skins' one table: `SKINS`, `ALL_SKINS`, `HEAD` / `TORSO` / `PACK` / `CAMO`, `TEAM_COLOR`, `skinLook`, `skinIndex`, `skinIds`, `pickedSkin` |
 | `client/rig/space.ts` | `DRAW_SCALE`, `toBody`, `worldPoint`, `worldDir` (below) |
 | `client/rig/pack.ts` | `packPose` (the uExtra layout), `packShadow` (capsules), `QuadCover` / `coverPose` (the quad a body covers), `WEAPON_KIND` |
 | `client/rig/draw.ts` | `drawSoldier`, `drawShadow`, `drawDummy`, `drawDrop`, `addFlashlight`, `RING`, `ORDER`, `FLASHLIGHT`, `BodyBuffers` |
 | `client/rig/anchors.ts` | `muzzleAnchor`, `ejectAnchor`, `magAnchor` (below), the live-pose table |
-| `client/systems/soldiers.ts` | The system: one rig per soldier fed by the sim's events, fog of war, corpses, dummies, drops, flashlights; `__echo.ext.soldier` (`stats()`, `pose(id?)`, `corpses()`) |
+| `client/systems/soldiers.ts` | The system: one rig per soldier fed by the sim's events, falls laid out (`layFall`), fog of war (the fallen where they lie), corpses (with their skins), dummies, drops, flashlights; `__echo.ext.soldier` (`stats()`, `pose(id?)`, `shown(id?)`, `corpses()`, `fallen(id)`) |
 | `render/glsl/entity-soldier-common.ts` | `SOLDIER_PRELUDE`: the ray, body space (`setupBody`), analytic parts (`tube`, `ellipsoid`, `sphere`), `lay()` layering, the silhouette edge, `bodyOut()`, `darkness()` |
-| `render/glsl/entity-soldier.ts`, `-parts.ts` | The soldier: palettes, boots, vest, pack, headgear, limbs, the weapon in hand, rim |
+| `render/glsl/entity-soldier.ts`, `-parts.ts`, `-heads.ts` | The soldier: boots, limbs (rolled loops), what is worn over the torso, the pack, the headgear per skin, the weapon in hand, rim |
+| `render/glsl/entity-soldier-skins.ts` | `SKIN_GLSL`: the skin tables generated from `client/rig/skins.ts`, `palette()` (`SKIN_K`; the palette read where used), `camo()` / `CAMO_SHAPE` |
 | `render/glsl/entity-soldier-shadow.ts` | Sun shadow, contact shadow, the ground ring |
 | `render/glsl/entity-weapon.ts` | `WEAPON_GLSL` (every weapon and grenade, in hand and held items) and `WEAPON_FS` (dropped weapons) |
 | `render/glsl/entity-dummy.ts` | The training dummy |
-| `tools/scenarios/soldier.ts`, `soldier-kit.ts` | Scenarios (below) and their helpers |
+| `tools/scenarios/soldier.ts`, `soldier-kit.ts`, `skins.ts`, `soldier-fall.ts` | Scenarios (below) and their helpers |
+| `sim/skins.ts` | `SKINS_PER_TEAM`, `DEFAULT_SKIN`, `validSkin`, `botSkin` (the sim's half of the skins) |
+| `ui/kit-picker.ts`, `ui/kit-figure.ts`, `ui/css/kit.css` | Settings › Kit: the picker, a skin's top-down figure and swatches |
 
 ## Contracts
 
@@ -124,8 +211,8 @@ the player was a dark red smudge.
   forward + bob, knee L + foot yaw L, knee R + foot yaw R, ankles, shoulders, elbows, hands, weapon grip + yaw,
   (kind, pitch, action travel, `MAG_STATE`). Weapon kinds (`WEAPON_KIND`): 1 carbine, 2 scattergun, 3 longshot,
   4 sidearm, 5 knife, 6 HE, 7 flash, 8 smoke.
-- **Entity parameters**: soldier `uP[0]` base x, y (world), team, local; `uP[1]` time, alpha, seed, fallen;
-  `uP[2]` rim, weapon light. Shadow `uP[0]` base x, y, contact radius, ring (`RING`: 0 none, 1 team, 2 local);
+- **Entity parameters**: soldier `uP[0]` base x, y (world: where it stands, or where it lies fallen), team, local;
+  `uP[1]` time, alpha, seed, fallen; `uP[2]` rim, weapon light, skin. Shadow `uP[0]` base x, y, contact radius, ring (`RING`: 0 none, 1 team, 2 local);
   `uP[1]` capsule count, alpha, team; uExtra: up to 8 capsules (A.xyz, r, B.xyz, 0; world). Dropped weapon
   `uP[0]` x, y, z (lowest point), yaw; `uP[1]` kind. Dummy `uP[0]` x, y, facing, alpha; `uP[1]` tilt direction,
   tilt, time, seed.
@@ -133,8 +220,12 @@ the player was a dark red smudge.
   magazine or blood droplets on the floor below them are hidden under them (particles are drawn after entities;
   before this they were painted over any soldier standing above them). Their shaders discard empty pixels and
   write the floor's depth on their faint fringe and edge. Props and grenades do not set it.
-- **Fog of war**: an enemy the local eye cannot see (`ctx.visibility.canSee`) fades out (14/s) with its shadow; its
-  body too; never the local player or a teammate. A flashlight's light is kept (it spills, like explosion light).
+- **Fog of war**: an enemy the local eye cannot see (`ctx.visibility.canSeeSoldier`) fades out (14/s) with its
+  shadow; its body too, judged where it lies (`lyingPoint`); never the local player or a teammate. A flashlight's
+  light is kept (it spills, like explosion light).
+- **Skins**: `Soldier.skin` (sim), `SoldierLook.skin` → `uP[2].z`; the table is `client/rig/skins.ts` (append a
+  skin to a team's list, never reorder: the index is the sim's). `rig.onDeath(at, angle, lay?)`: a `FallLay` from
+  `layFall` (direction, room along, behind and beside); without one, the full fall along `angle`.
 
 ## Contract changes (for ARCHITECTURE.md)
 
@@ -145,6 +236,11 @@ the player was a dark red smudge.
 - The soldier track now draws the soldiers larger than life (`DRAW_SCALE`); `RigPose` is in body space.
 - `client/rig/anchors.ts`: `magAnchor` added; every anchor takes an optional `out`.
 - ARCHITECTURE's module map row for `client/systems/`: the soldier system is `soldiers` (the placeholder is gone).
+- Skins round: `Soldier.skin`, `SoldierInit.skin`, `Sim.setSkin` (sim); `settings.skinRaiders` / `skinTaskForce`
+  and their `CHOICE_PREFS` (ui); `Game` dresses the player (lead's file, three lines); the settings screen mounts
+  the Kit (`ui/menus.ts`, four lines); `styles.css` imports `ui/css/kit.css`.
+- Fix round: the blood pool follows the body's lay (`effects-pools.ts`, the effects track's file: `layFall` and
+  `bleedAlong` instead of the blow and `FALLEN`).
 
 ## Shared edits outside the track's own files
 
@@ -160,7 +256,10 @@ the player was a dark red smudge.
 `SEEN_RATE`, `CORPSE_TIME`, `MAX_CORPSES` (`systems/soldiers.ts`); `FLASHLIGHT` (`draw.ts`); in GLSL: the palettes
 and `TEAM_EMI` (`entity-soldier-parts.ts`), `EDGE_COL`, `EDGE_ALPHA`, `edgeStrength()` (`entity-soldier-common.ts`),
 `RING_RADIUS`, `RING_ALPHA`, `RING_ALPHA_LOCAL` and the contact shadow (`entity-soldier-shadow.ts`), the rim
-(`entity-soldier.ts`).
+(`entity-soldier.ts`). Skins: `SKINS` (every colour, part and size, `client/rig/skins.ts`), `CAMO_SHAPE`
+(`entity-soldier-skins.ts`), the headgear sizes (`entity-soldier-heads.ts`), `EXPOSURE` (the menu's swatches,
+`ui/kit-figure.ts`). Falls: `FALL_ROOM` (`fall-room.ts`), `SLUMP_TIP`, `ROOM_MARGIN`, `FOOT_AHEAD`, `FLOP_OUT`,
+`ARM_MARGIN` (`death.ts`).
 
 ## Scenarios and tests
 
@@ -178,16 +277,29 @@ Scenarios (`bun tools/shot.ts <name> <dir>`; bots' AI off; `SHOT_W=640 SHOT_H=40
 | `soldier-throw` | Pin, cock, throw, the next grenade; the knife's slash and stab |
 | `soldier-hit` | Flinch; the killing shot and the fall along it; a dummy wobbles, falls and stands up |
 | `soldier-night` | The tunnel at night with three flashlights |
+| `skins-look` | All eight skins side by side on open sand, play zoom and each team's row close up, noon / golden / night |
+| `skins-mix` | A 4 v 4, the bots dealt their skins, over the courtyard at play zoom, noon / golden / night, then the following camera |
+| `skins-perf` | GPU cost of six soldiers (1080p, close and play zoom); `SKINS_AB=1` mixed vs classic skins; `SKINS_LAB` A/B of shader variants (patches or a whole source) in one session |
+| `soldier-wall-fall` | Shot with its back to the L wall, on its far face, and along it: crumpled, crumpled, turned along it (0.25×) |
+| `soldier-palm-body` | Fog of war on: a body killed behind the palm's trunk falls into view and is drawn, then kept as a corpse |
 
 Tests: `soldier-rig` (IK: lengths, pole, reach; feet: standing still, alternation, one swing at a time walking,
 running keeps up, **starting off without a split or a dip**, strafe and backpedal, shuffling home after a stop and a
 turn, determinism; hips and spine limit), `soldier-pose` (limb lengths through a run, strafe, backpedal and turn;
 hands on the rifle's grips; determinism; recoil; death along the blow; reload and switch keys; anchors: fallback,
-the drawn muzzle through body space, the ready hold matching the drawn muzzle, the magazine well).
+the drawn muzzle through body space, the ready hold matching the drawn muzzle, the magazine well), `skins-sim` (the
+skin's range, dealing: every skin before repeats, deterministic, no gameplay RNG drawn; a player's pick, `setSkin`
+and the hash, respawns and restarts), `skins-look` (the table, distinct headgear and kits, the shader's tables are
+the table), `skins-kit` (the pick by id, the figures and swatches, remembered and sanitised, the game dressing the
+player through a restart, the panel's bots dealt theirs), `soldier-fall` (room along a way, the lay in the open, by a
+wall and square against one, the layout never past the room, bodies against walls at any distance and angle, in a
+corner, across a one-tile corridor and by a barrel never inside a solid, limbs whole; in the game: the test yard's
+wall and its pool, a body behind a palm trunk drawn and kept where it lies, `lyingPoint`).
 
 ## Performance
 
-The rig and its draw calls cost ~8.5 µs per soldier per frame (Bun, 8 soldiers). The draw path (shadow capsules,
+The skins' GPU cost is above ("Team skins"). The rig and its draw calls cost ~8.5 µs per soldier per frame (Bun, 8
+soldiers). The draw path (shadow capsules,
 quads, parameters, lights, anchors) allocates nothing per body per frame. The rig itself still computes with small
 immutable vectors: ~150 short-lived objects per soldier per frame (most scalar-replaced by the JIT; the pose's 27
 joints escape). If a profile on the target machine shows GC pauses, the next step is a reused pose plus out-param
@@ -211,3 +323,9 @@ pose must be copied there).
 - Reaching for the vest pouch in a reload, the off-hand elbow swings well out to the side (plausible, a little wide).
 - The rig's vectors allocate (above).
 - The raiders' shemagh pattern reads as a swirl close up.
+- Skins: within a team the four read apart close up and by silhouette; at play zoom (~30 px) it is the headgear, the
+  pack and the arctic whites that tell them apart. Faces (balaclava, shades, paint) show only close up. Bots keep the
+  skin they were dealt for their life in the sandbox; a round system might re-deal them.
+- The fall's room is measured along the spine; a flung hand can still graze a wall beside the body where the walk to
+  the side misses a corner, and a body shoved by a blast slides as a 0.4 m circle (`corpse-push.ts`), so its head
+  can end over a low crate's edge.
