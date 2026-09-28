@@ -71,6 +71,17 @@ export const HEIGHTS_SCENARIOS: Scenarios = {
     const view: [number, number, number] = [20.2, 17.2, 11];
     await frameAt(page, snap, "night-across-the-low-wall", view);
     console.log(`[heights] Viper: ${await run(page, `JSON.stringify((({ alive, x, y, flashlight, hp }) => ({ alive, x, y, flashlight, hp }))(__echo.game.sim.soldier(${viper})))`)}`);
+    // The GPU's eye row, low runs and all, is the CPU reference's texel for texel.
+    const rows = JSON.parse(
+      (await run(
+        page,
+        `(() => { const g = __echo.game; g.render(); const gpu = g.renderer.occlusion.readRows(); const cpu = __echo.ext.world.cpuRows([]);
+          let bad = 0, worst = 0, runs = 0;
+          for (let i = 0; i < 512; i++) { if (cpu[i * 4 + 3] > 0) runs++; for (let c = 0; c < 4; c++) { const d = Math.abs(gpu[i * 4 + c] - cpu[i * 4 + c]); worst = Math.max(worst, d); if (d > 0.06 + Math.abs(cpu[i * 4 + c]) * 0.004) bad++; } }
+          return JSON.stringify({ bad, worst: +worst.toFixed(3), runs }); })()`,
+      )) as string,
+    ) as { bad: number; worst: number; runs: number };
+    check(rows.bad === 0 && rows.runs > 20, `the GPU's eye row is the CPU's: ${rows.bad} of 2048 values differ (worst ${rows.worst} m), ${rows.runs} texels look over a low run`);
     const s = await seenState(page, viper!);
     check(s.seen, `Viper, who sees the player eye to eye over the wall, is seen (drawn ${s.drawn}, hidden ${s.hidden})`);
     // Straight north of the eye: the wall (y 18–19), its dead zone (to 19.75 - 1.75 × 1.6 / 0.65 ≈ 15.4), then seen
