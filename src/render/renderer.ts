@@ -92,6 +92,8 @@ export class Renderer implements ProgramRegistry {
   height = 1;
   /** Adaptive resolution factor (0.5..1), lowered by the client when frames run long. */
   renderScale = 1;
+  /** Bloom levels drawn (graphics quality; 1..BLOOM_LEVELS): fewer, a tighter glow. */
+  bloomLevels = BLOOM_LEVELS;
   /** Per-pass GPU timings (debug; off by default and free when off): `__echo.ext.perf`. */
   readonly timer: GpuTimer;
   /** Debug (perf experiments): entity shaders not to draw. */
@@ -403,8 +405,9 @@ export class Renderer implements ProgramRegistry {
   private renderBloom(): void {
     const { gl } = this;
     let src = this.hdr;
+    const levels = Math.max(1, Math.min(this.bloom.length, Math.floor(this.bloomLevels)));
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
-    for (let i = 0; i < this.bloom.length; i++) {
+    for (let i = 0; i < levels; i++) {
       const dst = this.bloom[i]!;
       dst.bind();
       gl.bindTexture(gl.TEXTURE_2D, src.texture);
@@ -418,7 +421,7 @@ export class Renderer implements ProgramRegistry {
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = this.bloom.length - 1; i > 0; i--) {
+    for (let i = levels - 1; i > 0; i--) {
       const s = this.bloom[i]!;
       const dst = this.bloom[i - 1]!;
       dst.bind();

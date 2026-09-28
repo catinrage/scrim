@@ -5,6 +5,7 @@
  * pushed into the sim by Game.applySettings().
  */
 import { BASE_VIEW_HEIGHT, CAMERA_HEIGHT } from "./camera";
+import type { GraphicsQuality } from "./quality";
 
 export type SlowMotion = 1 | 0.5 | 0.25;
 
@@ -37,6 +38,8 @@ export interface SandboxSettings {
   damageNumbers: boolean;
   /** Flash the crosshair on a hit. */
   hitFlash: boolean;
+  /** Graphics quality preset (client/quality.ts): resolution ceiling, light, particle and bloom budgets. */
+  graphicsQuality: GraphicsQuality;
 }
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
@@ -61,4 +64,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   volumeAmbience: 0.7,
   damageNumbers: true,
   hitFlash: true,
+  graphicsQuality: "high",
 };
