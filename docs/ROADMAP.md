@@ -104,9 +104,20 @@ run in parallel.
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)
-- [~] "Dust Valley": several times Dust Yard's area — a town, roads, a checkpoint, a walled compound, a village, open
-  desert and a military base; room for vehicles; placements for vehicle spawns, MG nests, mortar pits, item spawns; a
-  road graph for vehicle bots; radar that scales. Dust Yard stays for tests and scenarios.
+- [x] "Dust Valley", the default map (`?map=dust-yard` for the old one): 192 × 128 m, eight times Dust Yard, a desert
+  valley between rock ridges. The task force's base in the west (motor pool with painted bays, helipad, MG bastions,
+  mortar pits, drone station), the raiders' walled town in the east (bazaar, plaza, old courtyard, tunnel, mortar
+  yard, armoury), 150 m apart; the highway through a checkpoint and a crossroads, the north road through a village
+  and its mosque, a track past a walled villa, ruins, an oasis, rock outcrops, a wadi. Built as data by the map
+  builder (`src/maps/builder`: layers + shapes → the parser's `MapDef`, the seed of the editor). 34 typed placements
+  (`sim/map-placements.ts`: 2 tanks, 3 Humvees, 5 pickups, 3 cars, 9 MG nests, 3 mortars, 2 drone stations, 7 items)
+  and a connected road graph (19 nodes, 20 edges, 6–10 m wide, room to turn a tank at every junction). New
+  materials: asphalt with painted lines, concrete, gravel, natural rock, painted bays; street lamps. The radar zooms
+  (M: near, far, whole map) and draws roads and placements. Bots patrol it (a 4 v 4 soak). At 1080p it costs about
+  what Dust Yard does: GPU 1.7–2.3 ms a frame (scene 1.3–1.4 ms v 0.9–1.3), JS 0.8–1.0 ms a frame (v 0.9–1.3),
+  measured with `valley-perf` on a shared GPU.
+- [ ] Draw what the placements stand for once it exists (vehicles, emplacements, the drone station; Phases 7–8): until
+  then they show on the radar and in the tests only.
 
 ### Phase 3 — Guns (CS2-style arsenal)
 - [ ] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver
