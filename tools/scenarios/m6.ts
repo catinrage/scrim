@@ -8,12 +8,16 @@
  *   and the radar shows them. The player's own shots and grenades, sounds in
  *   plain sight and the switched-off setting make none. Golden hour and night.
  *
+ * - `m6-prop-shadows`: props throw shadows from lights (casters in the
+ *   light rows): at night a shot by the palm on the well square throws the
+ *   trunk's and the well's shadows across the paving; the floodlight too.
+ *
  * Bots are puppets here (`__echo.game.puppets`): each follows the command it
  * is given, so the frames are the same every run.
  */
 import type { Page } from "playwright-core";
 import { fail, run, type Scenarios } from "./common";
-import { FIRE, hold, warmUp } from "./effects-kit";
+import { FIRE, fireShots, hold, warmUp } from "./effects-kit";
 import { frameAt, js, put, stage } from "./signature-kit";
 
 /** Fronts spawned in the world so far (the ui system's running count: two per shot or blast, one per step). */
@@ -49,6 +53,23 @@ async function tunnelFight(page: Page, snap: (n: string) => Promise<void>, label
 }
 
 export const M6_SCENARIOS: Scenarios = {
+  async "m6-prop-shadows"(page, snap) {
+    const [me] = await stage(page, { time: "night" });
+    const view: [number, number, number] = [29.2, 17.4, 8];
+    await put(page, me!, 27.2, 17.9, 0);
+    await run(page, "__echo.setAim(36, 17.2)");
+    await hold(page, 0.4);
+    await warmUp(page);
+    await frameAt(page, snap, "night-before", view);
+    await fireShots(page, 1);
+    await frameAt(page, snap, "shot-palm-and-well-shadows", view);
+    const rows = (await run(page, "__echo.ext.world.stats().casters")) as number;
+    check(rows > 0, `the frame carries ${rows} prop casters into the light rows`);
+    await hold(page, 0.4);
+    await frameAt(page, snap, "floodlight-and-lamps", [34, 15, 16]);
+  },
+
+
   async "m6-pings"(page, snap) {
     await tunnelFight(page, snap, "golden", "golden");
     const [me] = (await run(page, "__echo.game.sim.state.soldiers.map((s) => s.id)")) as number[];
