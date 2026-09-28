@@ -49,3 +49,9 @@ export const SIGHT_STEPS = 100;
  * where their tops end); taller ones stop it. Just above the low height.
  */
 export const LOW_TOP_PASS = 1.0;
+/**
+ * A smoke hole's axis shorter than this (m) is a disc (a blast's hole) —
+ * float32's threshold on the GPU (glsl/smoke-carve.ts), used by the CPU
+ * reference too (client/sight-carve.ts).
+ */
+export const CARVE_AXIS_MIN = 1e-5;

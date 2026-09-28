@@ -19,13 +19,16 @@
  *      flash's star, emissive, covering what is under it so it holds its colour
  *      against sunlit sand) · 10 tracer core (the emissive streak of a tracer,
  *      placed like the glow tracer; the glow one adds its halo) · 11 fire (a
- *      boiling ball of flame, emissive, cooling as it fades)
+ *      boiling ball of flame, emissive, cooling as it fades) · 12 carved smoke
+ *      (a smoke cloud's puff: the smoke look, cut where bullets and blasts
+ *      carved holes through the cloud, glsl/smoke-carve.ts)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
+import { SMOKE_CARVE_LOOK } from "./smoke-carve";
 
 const ATTRIBUTES = /* glsl */ `
 layout(location = 0) in vec2 aCorner;
@@ -134,14 +137,19 @@ export const LIT_PARTICLE_VS = /* glsl */ `${HEADER}
 ${NOISE}
 ${WORLD}
 ${LIGHTING}
+${SMOKE_CARVE_LOOK}
 ${ATTRIBUTES}
+flat out uint vCarves;
 ${PLACE}
+#define K_CARVED 12
 void main() {
   vec3 w = placeCorner(true);
   vWorld = w;
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
-  if (vKind == 0 || vKind == 1 || vKind == 7) {
+  // A cloud's puff: which carved holes can reach its quad (the fragments test only those).
+  vCarves = vKind == K_CARVED ? carveMask(aPos.xy, aPos.w * 1.42) : 0u;
+  if (vKind == 0 || vKind == 1 || vKind == 7 || vKind == K_CARVED) {
     // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
     // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
     vec2 out2 = vDir * aCorner.x + vec2(-vDir.y, vDir.x) * aCorner.y;
@@ -237,6 +245,7 @@ ${NOISE}
 ${WORLD}
 ${LIGHTING}
 ${STAR}
+${SMOKE_CARVE_LOOK}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
@@ -246,6 +255,7 @@ flat in int vKind;
 flat in float vSeed;
 flat in float vStretch;
 flat in vec2 vDir;
+flat in uint vCarves;
 out vec4 outColor;
 
 /** Distance from q to a segment on the x axis from -h to h. */
@@ -281,15 +291,17 @@ void main() {
     // Puff (soft, a little noise so clouds do not look like discs) and dust mote: lit per vertex.
     a = vKind == 1 ? exp(-r * r * 5.0) : exp(-r * r * 2.6) * (0.75 + 0.25 * vnoise(vLocal * 2.5 + vWorld.xy * 1.7));
     col = vColor.rgb * puffLight(vLocal * 0.8, 0.0);
-  } else if (vKind == 7) {
+  } else if (vKind == 7 || vKind == 12) {
     // Smoke: a lumpy ball that turns slowly, dense inside, lit as a sphere (bright toward the sun,
-    // dark in its folds and on the far side).
+    // dark in its folds and on the far side). A cloud's own puffs (12) are cut by the holes carved
+    // through it: a clean tunnel along a bullet's line, swirling shut as it refills.
     float turn = vSeed * 6.2832 + TIME * (vSeed - 0.5) * 0.3;
     vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vLocal;
     float n = vnoise(q * 2.3 + vSeed * 31.0) * 0.55 + vnoise(q * 5.1 + vSeed * 17.0) * 0.3 + vnoise(q * 11.0 + vSeed * 5.0) * 0.15;
     float edge = r + (n - 0.5) * 0.5;
     float body = 1.0 - smoothstep(0.5, 0.86, edge);
     a = body * (0.82 + 0.18 * n);
+    if (vKind == 12) a *= 1.0 - carveOpen(vWorld.xy, vCarves);
     col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
     fog = false;
   } else if (vKind == 4) {

@@ -12,6 +12,7 @@
 import { HEADER, WORLD } from "./common";
 import { EYE_SIGHT_MAX, LOW_TOP_PASS, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
 import { SMOKE_BLOCKS_SIGHT } from "../../sim/smoke";
+import { SMOKE_CARVE_SIGHT } from "./smoke-carve";
 
 export const OCCLUSION_FS = /* glsl */ `${HEADER}
 ${WORLD}
@@ -22,6 +23,7 @@ ${WORLD}
 #define SMOKE_BLOCKS ${SMOKE_BLOCKS_SIGHT.toFixed(3)}
 #define SIGHT_STEPS ${SIGHT_STEPS}
 #define LOW_TOP_PASS ${LOW_TOP_PASS.toFixed(3)}
+${SMOKE_CARVE_SIGHT}
 
 out vec4 outColor;
 
@@ -72,10 +74,13 @@ vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
 /**
  * Shorten the eye's reach where the ray crosses a dense smoke cloud, by the
  * sim's rule (sim/los.ts): SMOKE_SEE_INTO past where it enters the cloud,
- * unless its chord through the cloud is no longer than that.
+ * unless its chord through the cloud is no longer than that. Holes carved
+ * through a cloud are not dense: only the smoke between them counts
+ * (carvedReach, glsl/smoke-carve.ts).
  */
 float smokeCut(vec2 o, vec2 d, float reach) {
   int n = min(SMOKE_COUNT, MAX_SMOKES);
+  bool carved = CARVE_COUNT > 0;
   for (int i = 0; i < n; i++) {
     vec4 c = uSmoke[i];
     if (c.w < SMOKE_BLOCKS || c.z <= 0.0) continue;
@@ -87,6 +92,10 @@ float smokeCut(vec2 o, vec2 d, float reach) {
     float sq = sqrt(disc);
     float enter = max(-b - sq, 0.0);
     if (-b + sq - enter <= SMOKE_SEE_INTO) continue;
+    if (carved) {
+      if (enter < reach) reach = min(reach, carvedReach(i, o, d, enter, min(-b + sq, reach)));
+      continue;
+    }
     reach = min(reach, enter + SMOKE_SEE_INTO);
   }
   return reach;

@@ -23,6 +23,8 @@ import { DECAL_KIND } from "../../render/decals";
 import type { DrawLists } from "../frame-builder";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
+import { smokeDisc } from "../sight-carve";
+import { carveAside } from "./effects-carve";
 import { drawGrenade } from "./effects-grenades";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
 
@@ -257,9 +259,13 @@ export function onSmoke(fx: FxEnv, e: SimEventMap["smoke"]): void {
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const puffs: SmokePuff[] = [];
 /** The per-frame particle a smoke puff is handed over in (emit copies it). */
-const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.Smoke, seed: 0 };
+const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.CarvedSmoke, seed: 0 };
 
-/** Every cloud this frame: its puffs (from smokeExtent) and the canister at its heart. */
+/**
+ * Every cloud this frame: its puffs (from smokeExtent) and the canister at
+ * its heart. The puffs are the cloud's own (CarvedSmoke: the shader cuts the
+ * holes bullets and blasts carved through it), moved out of those holes.
+ */
 export function drawSmokes(fx: FxEnv, out: DrawLists): number {
   const { ctx } = fx;
   const map = ctx.sim.map;
@@ -270,9 +276,9 @@ export function drawSmokes(fx: FxEnv, out: DrawLists): number {
     const ground = map.groundAt(c.x, c.y);
     drawGrenade(out, "smoke", c.x, c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
     if (extent.radius <= 0 || extent.density <= 0) continue;
+    const carves = c.carves.length > 0 ? (smokeDisc(c)?.carves ?? []) : [];
     for (const p of smokePuffs(c.id, c.age, extent, puffs)) {
-      q.x = c.x + p.dx;
-      q.y = c.y + p.dy;
+      carveAside(carves, c.x + p.dx, c.y + p.dy, p.size, q);
       q.z = ground + p.z;
       q.size = p.size;
       q.color[0] = SMOKE_GREY[0] * p.shade;
@@ -302,6 +308,6 @@ export function smokeWisps(fx: FxEnv, dt: number): void {
     const a = rng.range(0, Math.PI * 2);
     const r = extent.radius * rng.range(0.78, 1.0);
     const v = rng.range(0.12, 0.3);
-    ctx.lit.spawn({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, z: ground + rng.range(0.3, 1.6), vx: Math.cos(a) * v + DRIFT.x, vy: Math.sin(a) * v + DRIFT.y, vz: rng.range(0, 0.12), life: rng.range(2, 3.5), size: rng.range(0.5, 0.7), sizeEnd: rng.range(0.9, 1.3), color: SMOKE_GREY, alpha: 0.2 * extent.density, drag: 0.6, kind: LIT_KIND.Smoke, fadeIn: 0.5, fadeOut: 1.4 });
+    ctx.lit.spawn({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, z: ground + rng.range(0.3, 1.6), vx: Math.cos(a) * v + DRIFT.x, vy: Math.sin(a) * v + DRIFT.y, vz: rng.range(0, 0.12), life: rng.range(2, 3.5), size: rng.range(0.5, 0.7), sizeEnd: rng.range(0.9, 1.3), color: SMOKE_GREY, alpha: 0.2 * extent.density, drag: 0.6, kind: LIT_KIND.CarvedSmoke, fadeIn: 0.5, fadeOut: 1.4 });
   }
 }

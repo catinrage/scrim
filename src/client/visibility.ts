@@ -17,11 +17,11 @@
 import type { GameMap } from "../sim/game-map";
 import { lineOfSight } from "../sim/los";
 import type { Sim } from "../sim/sim";
-import { smokeExtent } from "../sim/smoke";
 import type { SmokeCloud } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import type { SandboxSettings } from "./settings";
 import { EYE_SIGHT_MAX, type SmokeDisc } from "./sight";
+import { smokeDisc } from "./sight-carve";
 
 export interface VisibilityQuery {
   /** Fog of war is on (settings.fogOfWar) and there is a local eye. */
@@ -44,7 +44,7 @@ export class Visibility implements VisibilityQuery {
   eyeX = 0;
   eyeY = 0;
   eyeZ = EYE_HEIGHT;
-  /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts), as the GPU row gets them. */
+  /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts, their open holes), as the GPU row gets them. */
   readonly smokes: SmokeDisc[] = [];
   private map: GameMap | null = null;
   private clouds: readonly SmokeCloud[] = [];
@@ -60,8 +60,8 @@ export class Visibility implements VisibilityQuery {
     this.clouds = sim.state.smokes;
     this.smokes.length = 0;
     for (const c of sim.state.smokes) {
-      const e = smokeExtent(c);
-      if (e.radius > 0 && e.density > 0) this.smokes.push({ x: c.x, y: c.y, radius: e.radius, density: e.density });
+      const d = smokeDisc(c);
+      if (d) this.smokes.push(d);
     }
     const me = sim.soldier(localId);
     this.enabled = settings.fogOfWar && !!me;

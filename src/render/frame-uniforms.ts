@@ -13,9 +13,11 @@ export const MAX_SMOKES = 16;
 export const MAX_CASTERS = 16;
 /** Damage arcs on the screen edge at once (effects track). */
 export const MAX_ARCS = 4;
+/** Holes carved through smoke clouds the frame carries (feedback round): the newest, over all clouds. */
+export const MAX_CARVES = 32;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /** [name, array size (null: a single vec4), comment]. APPEND-ONLY. */
@@ -41,6 +43,9 @@ const LAYOUT = [
   ["uCasterA", "MAX_CASTERS", "caster base xy, top height (m), body radius (m)"],
   ["uCasterB", "MAX_CASTERS", "caster kind (0 cylinder, 1 palm), seed, crown radius (m), sway (rad)"],
   ["uArcs", "MAX_ARCS", "damage arcs: world angle toward the source (y down), strength 0..1, 0, 0"],
+  ["uCarve", null, "smoke carve count, 0, 0, 0"],
+  ["uCarveA", "MAX_CARVES", "smoke carve axis: end a xy, end b xy (m; a = b for a blast)"],
+  ["uCarveB", "MAX_CARVES", "smoke carve: open radius (m), its cloud's index in uSmoke, fill 0 fresh .. 1 closed, 0"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -124,4 +129,14 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   }
   const arcs = view.post.arcs ?? [];
   for (let i = 0; i < Math.min(arcs.length, MAX_ARCS); i++) d.set([arcs[i]!.angle, arcs[i]!.amount, 0, 0], o.uArcs + i * 4);
+  let carves = 0;
+  for (let i = 0; i < smokes; i++) {
+    for (const k of view.smokes[i]!.carves ?? []) {
+      if (carves >= MAX_CARVES) break;
+      d.set([k.ax, k.ay, k.bx, k.by], o.uCarveA + carves * 4);
+      d.set([k.radius, i, k.fill, 0], o.uCarveB + carves * 4);
+      carves++;
+    }
+  }
+  d.set([carves, 0, 0, 0], o.uCarve);
 }

@@ -7,10 +7,10 @@
  * enemies while seen, sound pings, and a slow Sonic Sense sweep.
  */
 import type { GameMap } from "../sim/game-map";
-import { smokeExtent } from "../sim/smoke";
 import type { SmokeCloud, Soldier } from "../sim/state";
 import type { Team } from "../sim/types";
 import { sightAlong, type Sight, type SmokeDisc } from "../client/sight";
+import { smokeDisc } from "../client/sight-carve";
 import { el } from "./dom";
 import { TEAM_CSS } from "./format";
 import type { Ping } from "./ui-events";
@@ -151,8 +151,8 @@ export class Radar {
     this.castY = f.y;
     this.discs.length = 0;
     for (const c of f.smokes) {
-      const e = smokeExtent(c);
-      if (e.radius > 0 && e.density > 0) this.discs.push({ x: c.x, y: c.y, radius: e.radius, density: e.density });
+      const d = smokeDisc(c);
+      if (d) this.discs.push(d);
     }
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;

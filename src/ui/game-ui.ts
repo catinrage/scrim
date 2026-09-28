@@ -11,7 +11,7 @@ import type { Pose } from "../client/interpolate";
 import type { ClientContext, FrameInfo } from "../client/system";
 import { PICKUP_RADIUS } from "../sim/drops";
 import { tilesClear } from "../sim/los";
-import { smokeExtent } from "../sim/smoke";
+import { smokeDisc } from "../client/sight-carve";
 import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
 import { AIM_HEIGHT, type Team } from "../sim/types";
@@ -261,7 +261,7 @@ export class GameUi {
     }
     const aspect = ctx.aspect();
     const eye = me ? frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose) : null;
-    const smokes = flags.occlusion ? ctx.sim.state.smokes.map((c) => ({ x: c.x, y: c.y, ...smokeExtent(c) })).filter((d) => d.radius > 0 && d.density > 0) : [];
+    const smokes = flags.occlusion ? ctx.sim.state.smokes.map(smokeDisc).filter((d) => d !== null) : [];
     this.debug.render({
       flags,
       state: ctx.sim.state,
