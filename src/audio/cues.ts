@@ -268,7 +268,10 @@ const HANDLERS: Handlers = {
     if (e.soldierId !== w.localId) return;
     const me = w.soldierAt(e.soldierId);
     const side = me ? clamp((e.x - me.x) / Math.max(0.2, e.distance), -1, 1) : 0;
-    out.push(cue("whizz", e.x, e.y, { positional: false, local: true, pan: side * 0.7, gain: clamp(1.15 - e.distance, 0.35, 1), amount: e.distance }));
+    // It whizzes by as its tracer streaks past.
+    const m = w.muzzleOf?.(e.shooterId);
+    const delay = m ? tracerTime(m.x, m.y, e.x, e.y) : 0;
+    out.push(cue("whizz", e.x, e.y, { positional: false, local: true, pan: side * 0.7, gain: clamp(1.15 - e.distance, 0.35, 1), amount: e.distance, delay }));
   },
   dryfire(e, w, out) {
     atSoldier(w, e.soldierId, out, "dryfire", { weapon: e.weapon });

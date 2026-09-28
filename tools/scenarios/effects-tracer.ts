@@ -24,9 +24,17 @@ async function frame(page: Page, snap: (name: string) => Promise<void>, label: s
 const viper = (page: Page): Promise<{ sim: number; shown: number }> =>
   run(page, `(() => { const v = __echo.game.sim.state.soldiers.find((s) => s.isBot); return { sim: v.hp, shown: __echo.ext.ui.vitals(v.id).hp }; })()`) as Promise<{ sim: number; shown: number }>;
 
+/** Viper back on its mark (up again if a burst felled it) with `hp` health. */
+async function placeViper(page: Page, hp: number): Promise<void> {
+  await run(page, `(() => { const v = __echo.game.sim.state.soldiers.find((s) => s.isBot); if (!v.alive) v.respawnTimer = 0; })()`);
+  await run(page, "__echo.debugStep(0.05)");
+  await run(page, `(() => { const v = __echo.game.sim.state.soldiers.find((s) => s.isBot); __echo.teleport(${TARGET.x}, ${TARGET.y}, v.id); v.hp = ${hp}; })()`);
+}
+
 /** One shot at `scale` (slow motion), then `frames` frames saved; logs the frame at which Viper's shown health dropped. */
 async function oneShot(page: Page, snap: (name: string) => Promise<void>, tag: string, frames: number, scale = 1): Promise<void> {
-  await run(page, `(() => { const v = __echo.game.sim.state.soldiers.find((s) => s.isBot); v.hp = 100; })()`);
+  await run(page, "__echo.slowMotion(1)");
+  await placeViper(page, 100);
   // The spread settles at full speed first, so the one round goes where it is aimed.
   await run(page, "__echo.slowMotion(1)");
   await run(page, "__echo.debugStep(0.6)");
@@ -45,6 +53,21 @@ async function oneShot(page: Page, snap: (name: string) => Promise<void>, tag: s
   if (landed < 0) fail(`${tag}: the hit never showed`);
 }
 
+/** Hold the trigger for four rounds at `scale`, then keep holding it `frames` frames, each saved. */
+async function burst(page: Page, snap: (name: string) => Promise<void>, tag: string, scale: number, frames: number): Promise<void> {
+  await run(page, "__echo.slowMotion(1)");
+  // Viper soaks the burst (a bot is not spared by god mode).
+  await placeViper(page, 5000);
+  await run(page, "__echo.debugStep(0.6)");
+  await run(page, `__echo.slowMotion(${scale})`);
+  await fireShots(page, 4);
+  await snap(tag);
+  for (let i = 1; i <= frames; i++) {
+    await run(page, `(() => { const g = __echo.game; g.forced = { buttons: 1 }; g.advance(1 / 60); g.forced = null; })()`);
+    await snap(`${tag}-f${i}`);
+  }
+}
+
 export async function tracer(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, "golden");
   await run(page, `__echo.teleport(${FROM.x}, ${FROM.y})`);
@@ -59,17 +82,16 @@ export async function tracer(page: Page, snap: (name: string) => Promise<void>):
   await oneShot(page, snap, "day-1x", 6);
   await oneShot(page, snap, "day-quarter", 22, 0.25);
   await run(page, "__echo.slowMotion(1)");
-  // A burst: several rounds in the air at once.
-  await fireShots(page, 4);
-  await snap("day-burst");
-  await frame(page, snap, "day-burst-next");
+  // A burst at 1× (one or two rounds in the air at a time) and at 0.25× (the bolts follow one another).
+  await burst(page, snap, "day-burst", 1, 3);
+  await burst(page, snap, "day-burst-quarter", 0.25, 8);
   await run(page, `__echo.timeOfDay(${js("night")})`);
   await run(page, "__echo.debugStep(1.5)");
   await snap("night-before");
   await oneShot(page, snap, "night-1x", 6);
   await oneShot(page, snap, "night-quarter", 22, 0.25);
+  await burst(page, snap, "night-burst", 1, 3);
+  await burst(page, snap, "night-burst-quarter", 0.25, 8);
   await run(page, "__echo.slowMotion(1)");
-  await fireShots(page, 4);
-  await snap("night-burst");
   await unpin(page);
 }

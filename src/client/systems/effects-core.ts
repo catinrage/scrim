@@ -215,15 +215,24 @@ export class FxEnv {
    * at TRACER_SPEED); 0 for a knife, a blast or an unknown muzzle.
    */
   tracerDelay(shooterId: number, source: DamageSource, x: number, y: number): number {
-    const m = TRACER_SOURCES.has(source) ? this.muzzles.get(shooterId) : undefined;
+    return TRACER_SOURCES.has(source) ? this.flight(shooterId, x, y) : 0;
+  }
+
+  /** Seconds until the tracer of `shooterId`'s last shot passes (x, y) (0 for an unknown muzzle). */
+  flight(shooterId: number, x: number, y: number): number {
+    const m = this.muzzles.get(shooterId);
     return m ? tracerTime(m.x, m.y, x, y) : 0;
   }
 
   /** Run `show` when that tracer arrives (at once when it is already there): what a bullet strikes shows then, not before. */
   whenTracerArrives(shooterId: number, source: DamageSource, x: number, y: number, show: () => void): void {
-    const delay = this.tracerDelay(shooterId, source, x, y);
-    if (delay < AT_ONCE) show();
-    else this.after(delay, show);
+    this.afterFlight(this.tracerDelay(shooterId, source, x, y), show);
+  }
+
+  /** Run `show` after a tracer's `flight` (at once when it is already there). */
+  afterFlight(flight: number, show: () => void): void {
+    if (flight < AT_ONCE) show();
+    else this.after(flight, show);
   }
 
   update(dt: number): void {

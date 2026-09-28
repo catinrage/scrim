@@ -271,6 +271,14 @@ describe("the hurt sound, and slow motion", () => {
     expect(out.find((c) => c.name === "bodyHit")!.delay).toBeCloseTo(30 / TRACER_SPEED, 6);
   });
 
+  test("a near miss whizzes by as its tracer streaks past, not on the sim's instant bullet", () => {
+    const e: SimEvent = { type: "whizz", soldierId: 2, shooterId: 1, x: 30, y: 0.4, distance: 0.4 };
+    const out: Cue[] = [];
+    cuesFor(e, world, out);
+    expect(out[0]!.name).toBe("whizz");
+    expect(out[0]!.delay).toBeCloseTo(Math.hypot(30, 0.4) / TRACER_SPEED, 6);
+  });
+
   test("a cue's game-time delay plays that much later in slow motion (the tracer is slowed too)", () => {
     expect(realDelay(0.1, 1)).toBeCloseTo(0.1, 9);
     expect(realDelay(0.1, 0.5)).toBeCloseTo(0.2, 9);
