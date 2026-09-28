@@ -18,10 +18,15 @@
  *   Longshot.
  * - **search**: go to where the enemy was last seen or heard, look round,
  *   and after BOT.searchTime give up and patrol.
+ * - **blind** (a flashbang, sim/bot-blind.ts): a partly blinded bot sees a
+ *   smaller screen, aims worse and turns slower; a fully blinded one panics
+ *   (may spray, turns away, staggers back), then searches with a fresh
+ *   reaction plus a daze.
  * Dying, dropping the gun and respawning are the soldiers' rules; a bot comes
  * back with a fresh mind (sim/respawn.ts).
  */
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
+import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
 import { visibleEnemy } from "./bot-senses";
 import { BUTTON, idleCommand, type Command } from "./command";
@@ -80,7 +85,7 @@ export const BOT = {
 } as const;
 
 /** What a bot wants this tick, before turning limits and the trigger. */
-interface Intent {
+export interface Intent {
   move: Vec2;
   aim: number;
   aimDist: number;
@@ -111,13 +116,21 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 }
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
-  const rules = ctx.state.rules;
+  // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
+  if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null);
+  if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
   if (target) acquire(ctx, b, target);
   else if (b.mode === "engage") lose(ctx, b);
   const intent = target ? combat(ctx, s, b, target) : b.mode === "search" ? search(ctx, s, b) : patrol(ctx, s, b);
+  return command(ctx, s, b, intent, target);
+}
+
+/** An intent made a command: moving round what is in the way, turning at its (blinded) rate, the trigger. */
+function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null): Command {
+  const rules = ctx.state.rules;
   const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
-  const aim = turn(s.aim, intent.aim, BOT.turnRate * TICK_DT);
+  const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(s.flashBlind) * TICK_DT);
   let buttons = intent.buttons;
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
@@ -132,7 +145,9 @@ function acquire(ctx: SimContext, b: BotBrain, t: Soldier): void {
   b.mode = "engage";
   b.targetId = t.id;
   const react = again ? BOT.reactAgain : BOT.react;
-  b.reactTimer = randomRange(ctx.state, react[0], react[1]);
+  // Just over a flash: the daze comes on top, once.
+  b.reactTimer = randomRange(ctx.state, react[0], react[1]) + b.dazeTimer;
+  b.dazeTimer = 0;
   b.aimError = again ? Math.max(b.aimError, BOT.aimErrorReacquire) : BOT.aimErrorStart;
   b.burstLeft = 0;
   b.burstTimer = 0;
@@ -157,6 +172,7 @@ function lose(ctx: SimContext, b: BotBrain): void {
 function toPatrol(b: BotBrain): void {
   b.mode = "patrol";
   b.targetId = -1;
+  b.dazeTimer = 0;
   setGoal(b, -1, -1);
 }
 
@@ -170,6 +186,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   b.lastKnownY = t.y;
   b.lostTimer = 0;
   b.aimError = Math.max(BOT.aimErrorMin, b.aimError * Math.exp(-BOT.aimSettle * TICK_DT));
+  // A whiteout (a flash off to the side, or one wearing off) makes the aim wander much further.
+  const error = b.aimError + blindAimError(s.flashBlind);
   // Judged before this tick's share is spent, so the first shot never comes before the reaction drawn.
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
@@ -197,11 +215,11 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   if (def.scopes && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   return {
     move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def),
-    aim: exact + b.aimError * Math.sin(st.time * BOT.aimSway + s.id * 1.7),
+    aim: exact + error * Math.sin(st.time * BOT.aimSway + s.id * 1.7),
     aimDist: dist,
     fire: shooting && (slow || melee),
     exact,
-    tolerance: b.aimError + Math.atan2(t.radius, dist) + 0.005,
+    tolerance: error + Math.atan2(t.radius, dist) + 0.005,
     buttons,
   };
 }

@@ -12,25 +12,11 @@ import { rulesFrom } from "../src/client/game";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { botView, inBotView, SENSES, visibleEnemy } from "../src/sim/bot-senses";
 import { BUTTON } from "../src/sim/command";
-import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES, type Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { addAt, cmd, of, runTicks, type Logged } from "./sim-fixtures";
-
-/** 60 × 40 open sand with walls all round; both spawns on the west side (bots patrol there, away from the east). */
-const FIELD = parseMap({
-  id: "test-field",
-  name: "Field",
-  map: Array.from({ length: 40 }, (_, y) =>
-    Array.from({ length: 60 }, (_, x) => {
-      if (x === 0 || y === 0 || x === 59 || y === 39) return "H";
-      if (x === 2 && y === 2) return "A";
-      if (x === 2 && y === 37) return "B";
-      return ".";
-    }).join(""),
-  ),
-});
+import { FIELD } from "./sim-yards";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 

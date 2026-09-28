@@ -30,8 +30,11 @@ export interface HitInfo {
   headshot: boolean;
 }
 
-/** What a bot is doing (PLAN §4 "Targets and bots"). */
-export type BotMode = "idle" | "patrol" | "engage" | "search";
+/**
+ * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
+ * flashbang blinded it past SENSES.blindLimit, and it panics (sim/bot-blind.ts).
+ */
+export type BotMode = "idle" | "patrol" | "engage" | "search" | "blind";
 
 /**
  * A bot's mind (M5, sim track). Bots build their own commands inside the sim
@@ -76,6 +79,14 @@ export interface BotBrain {
   // appended (M5 review)
   /** Times it got stuck on the way to the current goal; a few and it gives the goal up. */
   stuckCount: number;
+  // appended (feedback: flashbangs blind bots, sim/bot-blind.ts)
+  /** Where the flash that blinded it went off: it turns and backs away from it. */
+  flashX: number;
+  flashY: number;
+  /** Seconds of wild, blind spraying left (at where it last saw an enemy). */
+  sprayTimer: number;
+  /** Daze after a blindness wore off (s): added once to its next reaction. */
+  dazeTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -103,6 +114,10 @@ export function createBotBrain(): BotBrain {
     dodgeX: 0,
     dodgeY: 0,
     stuckCount: 0,
+    flashX: 0,
+    flashY: 0,
+    sprayTimer: 0,
+    dazeTimer: 0,
   };
 }
 
