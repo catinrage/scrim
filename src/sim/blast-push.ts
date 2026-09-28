@@ -23,8 +23,8 @@ export const PUSH = {
   /** Nothing is pushed beyond this reach (m). */
   radius: 6,
   /** Horizontal speed (m/s) a shove gives right at the blast, by what is pushed (the client's are suggestions). */
-  drop: 9,
-  grenade: 11,
+  drop: 6.5,
+  grenade: 8,
   corpse: 3.5,
   particle: 12,
   /** The upward share of a shove (a bit of lift). */

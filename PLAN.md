@@ -130,6 +130,13 @@ same way Sonic Sense shares its `SONAR` module.
 - Outside it the world is still drawn, but darker, desaturated and cooler. Enemies, their grenades and their effects
   there are not drawn at all. Explosion light still spills into view.
 - A soft 150° forward "focus" cone makes the space behind you slightly dimmer, without hiding it.
+- **One rule for everyone** (the sim's `lineOfSight`): every solid blocks sight, and a dense smoke cloud hides what
+  lies more than 0.75 m into it. Bullets and HE blasts **carve holes through smoke** for a moment (CS2-style: see the
+  effects table), and the rule honours them — the fog of war, bots and flashbangs alike see down a fresh tunnel.
+- **Bots see what a player would see** (fair vision): only enemies on their own "screen" — the 16:9 view a player
+  standing where the bot stands would have (15 m tall at the default zoom, the view height setting pushes it),
+  leaned toward where it aims as the camera leans toward the cursor — and in line of sight. So a bot never sees, or
+  shoots, anyone who could not see it back. Hearing only sends a bot to look.
 - **Sound made visible** (the Sonic Sense signature): gunfire, explosions and running footsteps you cannot see appear
   as a brief ring where they happened, like Sonic Sense's sound fronts but faint. You hear fights through walls, just
   as the audio does. It can be switched off.
@@ -145,9 +152,9 @@ same way Sonic Sense shares its `SONAR` module.
 | Hit on a body | Blood mist, droplets that land as decals, a flinch | A wet hit; your own hits get a hit-marker tick |
 | Near miss | A tracer streaks past you | A whizz-by, with a slight camera flinch |
 | Reload | The magazine drops (it stays on the floor), the hand moves to the rifle, the bolt is pulled | Mag out, mag in, bolt |
-| HE grenade | Fireball (glow and lit smoke), a shockwave ring warping the screen, a ground dust ring, bouncing debris, a scorch decal, a big light flash with shadows, heavy shake | A boom with echoes, then falling debris |
+| HE grenade | Fireball (glow and lit smoke), a shockwave ring warping the screen, a ground dust ring, bouncing debris, a scorch decal, a big light flash with shadows, heavy shake. The blast **shoves loose things** away from it with a bit of lift, harder the nearer they are (none beyond 6 m, none through walls): weapons on the floor and grenades fly, tumble and settle (sim); corpses slide and turn, casings, magazines, chips and debris scatter (client, by the same rule). Living soldiers get no knockback, only the flinch and shake. It **blows a hole in any smoke** it reaches (its radius), which fills back in over about 3 s | A boom with echoes, then falling debris |
 | Flashbang | A white flash light; the screen whites out for players facing it, with a fading afterimage | A bang, then ringing that muffles everything |
-| Smoke | A thick lit smoke cloud that swells for 2 s, drifts and blocks sight for about 15 s | A hiss |
+| Smoke | A thick lit smoke cloud that swells for 2 s, drifts and blocks sight for about 15 s. **Bullets carve it** (CS2): every bullet through a cloud leaves a clean tunnel along its line (about 0.45 m across) that swirls closed over about 1.75 s, and you — and bots — can see down it meanwhile; hitscan damage ignores smoke as before | A hiss |
 | Death | The body falls along the killing shot, the weapon flies loose, and a blood pool spreads | A thud |
 | Footstep | A dust puff on sand; footprints that fade | Surface-dependent (sand, stone, wood); walking is silent |
 | Idle world | Dust motes in sunbeams, heat shimmer at noon, palm fronds swaying, lamps flickering, moths at night | Wind; distant birds by day and crickets by night |
@@ -180,8 +187,8 @@ New pieces:
 | --- | --- |
 | `W A S D` | Move (world-aligned; the camera never rotates) |
 | Mouse | Aim: the soldier turns to face the cursor |
-| Left click | Fire, or throw the held grenade (hold to see the arc, release to throw) |
-| Right click | Alternate: sniper scope, knife heavy stab, or grenade lob (short underhand throw) |
+| Left click | Fire, or throw the held grenade where the cursor is (hold to see the arc, release to throw) |
+| Right click | Alternate: sniper scope, knife heavy stab (nothing with a grenade in hand) |
 | `R` | Reload |
 | `1` `2` `3` `4` | Primary, sidearm, knife, grenades (press `4` again to cycle HE, flash, smoke) |
 | Mouse wheel / `Q` | Next weapon / last weapon |
@@ -220,28 +227,41 @@ too: left stick to move, right stick to aim, triggers to fire and throw.
 
 ### Grenades — "they bounce off the walls"
 
-- **Throwing.** A full throw leaves at about 14 m/s, 18° up. A lob (right click) leaves at about 7 m/s, 35° up. The
-  predicted arc is drawn as dots while you hold the button, bounces included.
+- **Throwing: one throw, aimed at the cursor.** Hold left click to pull the pin and see the arc, release to throw.
+  Every throw leaves at the same low angle (18° up, from chest height); its strength is how far the cursor is, up to
+  16 m: the launch speed is solved with the sim's own physics so that on open flat ground the grenade ends at the
+  cursor — it comes to rest there, or, thrown far and still rolling when its fuse runs out, goes off there. Walls and
+  props then deflect it naturally (a bank shot is aiming past the wall). The strongest throw (14 m/s) peaks at
+  2.16 m: over crates and low walls, never over a 2.2 m wall. Running does not add to the throw. The predicted arc
+  is drawn as dots while you hold the button, bounces included, ending where it will stop or go off.
 - **Real 2.5D physics.** Each grenade has a position (x, y, height z) and a velocity, gravity pulls it down, and it runs
   4 sub-steps per tick so it never tunnels through a wall.
   - It bounces off wall faces (restitution about 0.5) and off the floor (about 0.35, losing speed to friction), then
     rolls to a stop.
   - It can land on crates and low walls and roll off their edges.
   - Bounce sounds and sparks depend on what it hits.
-- **HE.** Blows 1.6 s after the throw, with a 4.5 m radius; walls block the damage.
+- **HE.** Blows 1.6 s after the throw, with a 4.5 m radius; walls block the damage. It shoves weapons on the floor,
+  grenades, corpses and debris away from it (none through walls), and blows a hole in smoke that fills back in.
 - **Flashbang.** Blows after 1.4 s. How white your screen goes depends on how directly you faced it and whether you
-  could see it.
+  could see it. Bots are blinded by the same amount (below).
 - **Smoke.** Starts when it comes to rest (or after 1.5 s at most) and fills a 3.5 m radius for 15 s. It blocks line of
-  sight, for bots too.
+  sight, for bots too. Bullets and blasts carve it open for a moment (CS2).
 
 ### Targets and bots
 
 - **Firing range.** Dummies at 5, 10, 20 and 35 m. Toggleable floating damage numbers help tune the guns.
 - **Bots**, with a simple state machine:
   - *patrol:* walk between points using A* on the tile grid (ported from Sonic Sense)
-  - *engage:* once they have line of sight they react after 250–400 ms, turn at a limited speed, and fire bursts with
-    aim error that shrinks while they keep you in sight, strafing between bursts
-  - *search:* go to where you were last seen or heard
+  - *engage:* once they see you they react after 250–400 ms, turn at a limited speed, and fire bursts with
+    aim error that shrinks while they keep you in sight, strafing between bursts. They **see only what a player
+    would have on screen** where they stand (the 16:9 view, leaned toward their aim like the camera), in line of
+    sight — never from off your screen.
+  - *search:* go to where you were last seen or heard (hearing never lets them fire at what they do not see)
+  - *blind:* **flashbangs blind bots** as much as players, by how directly they faced it. Partly blinded, a bot's view
+    shrinks, its aim wanders far wider and it turns slower; fully blinded (half a whiteout or more) it sees nothing and
+    panics CS-style: it drops the fight, may spray wildly for a moment at where it last saw you, turns its face away
+    and staggers back while the whiteout holds. When it can see again it searches, and must re-acquire you with a
+    fresh reaction plus a short daze. The soldier shows it (forearm over the eyes, head turned away, a stagger).
   - They die, drop their weapon, and respawn after a few seconds. Teams are shown by uniform and name tag.
 - **You** respawn at your team's spawn (sandbox: press `Space`, or wait 3 s). The kill feed runs top-right, CS2D-style.
 
