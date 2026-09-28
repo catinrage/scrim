@@ -73,10 +73,15 @@ the DOM or WebGL. That way, when multiplayer comes, the same code runs on a Bun 
 ### Scale
 
 - 1 tile = 1 m. A soldier is a 0.3 m-radius circle. Corridors are 2–4 tiles wide.
-- Solid tiles come in three heights, all blocking movement, bullets and sight in the sandbox:
+- Solid tiles come in three heights. Every one blocks movement:
   - **low**, 0.9–1.0: crates, sandbags, low walls
   - **wall**, 2.2
   - **tall**, 3.0: building blocks with flat roofs, trim and domes
+- **One 2.5D rule for every line** (bullets, sight, blasts, light): a solid tile blocks a line only where the line's
+  height at that tile is below the tile's top. Bullets fly level at chest height (1.2 m) and eyes are at 1.6 m, so a
+  low solid is cover you can see, shoot and throw over (and be shot over); walls and tall blocks stop all of it. A
+  grenade on the floor behind a low wall is shielded by it; one on its top is not. Grenades fly over low solids and
+  land on them (§4). A line that comes down into a low block meets its top.
 
 ### The world: "Dust Yard"
 
@@ -130,9 +135,11 @@ same way Sonic Sense shares its `SONAR` module.
 - Outside it the world is still drawn, but darker, desaturated and cooler. Enemies, their grenades and their effects
   there are not drawn at all. Explosion light still spills into view.
 - A soft 150° forward "focus" cone makes the space behind you slightly dimmer, without hiding it.
-- **One rule for everyone** (the sim's `lineOfSight`): every solid blocks sight, and a dense smoke cloud hides what
-  lies more than 0.75 m into it. Bullets and HE blasts **carve holes through smoke** for a moment (CS2-style: see the
-  effects table), and the rule honours them — the fog of war, bots and flashbangs alike see down a fresh tunnel.
+- **One rule for everyone** (the sim's `lineOfSight`): the 2.5D line rule of "Scale" from the eye (1.6 m) — soldiers
+  see each other eye to eye over low solids, never through walls or tall blocks; the floor just behind a low wall is
+  in its shadow — and a dense smoke cloud hides what lies more than 0.75 m into it. Bullets and HE blasts **carve
+  holes through smoke** for a moment (CS2-style: see the effects table), and the rule honours them — the fog of war,
+  bots and flashbangs alike see down a fresh tunnel.
 - **Bots see what a player would see** (fair vision): only enemies on their own "screen" — the 16:9 view a player
   standing where the bot stands would have (15 m tall at the default zoom, the view height setting pushes it),
   leaned toward where it aims as the camera leans toward the cursor — and in line of sight. So a bot never sees, or
@@ -219,8 +226,9 @@ too: left stick to move, right stick to aim, triggers to fire and throw.
 | 3 | **Knife** | melee | 45 slash / 65 stab | — | — | — | Fastest movement |
 | 4 | **HE / Flash / Smoke** | throw | up to 95 (HE, falls off, blocked by walls) | — | 1 each (infinite in the sandbox) | — | See below |
 
-- **Hitscan.** Bullets are instant: a ray through the tiles (DDA) against walls, then circles for bodies. The tracer is
-  only a visual, flying at about 80 m/s so the eye can follow it.
+- **Hitscan.** Bullets are instant: a level ray at chest height through the tiles (DDA) under the line rule of §3
+  "Scale" (over low cover, into walls), then circles for bodies. The tracer is only a visual, flying at about 80 m/s
+  so the eye can follow it.
 - **Spread and recoil.** Spread grows with each shot and recovers over time. Each weapon has a fixed recoil pattern
   plus small seeded jitter, so shots can be reproduced in tests. The crosshair shows the current spread.
 - **Damage.** Damage falls off with distance per weapon. 100 HP; armour (0–100, a sandbox toggle) absorbs half.
@@ -490,7 +498,7 @@ The shot harness captures each of these, and each must look right in stills and 
 - **`bun test`**:
   - sim determinism: the same commands give the same state hash
   - collision (circle against tiles)
-  - hitscan DDA (walls, corners, bodies)
+  - hitscan DDA (walls, corners, bodies, over low cover)
   - weapon timings (rate, reload, switch), recoil pattern, spread growth and recovery
   - grenade physics (reflection angles, restitution, sub-stepping, rest, landing on crates)
   - LOS and occlusion rows (agreement with a CPU ray)

@@ -58,14 +58,14 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/soldiers.ts` | Movement (run speed by weapon, accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
 | `src/sim/weapons-data.ts` | Weapon table from PLAN §4 (names, grips, rates, spread, recoil, jitter, falloff, run and draw speeds) |
 | `src/sim/weapons.ts`, `switching.ts`, `reload.ts`, `loadout.ts` | `stepWeapons` once per tick per living soldier (timers, switching, E / G, reload, trigger, recovery); keys 1–4, wheel, Q, the grenade cycle; magazine and shell reloads with keyframes; `heldItem`, `resetLoadout` |
-| `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; DDA through tiles (corner rule), then circles; falloff, armour, death |
+| `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at `AIM_HEIGHT`, then circles); falloff, armour, death |
 | `src/sim/drops.ts`, `respawn.ts`, `dummies.ts` | Loose weapons (tumble, settle, E pickup with a clear line, G drop, racks that refill); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies |
 | `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`stepGrenadeHand`, `throwArc`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
 | `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
 | `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (drops, grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
-| `src/sim/los.ts` | **The** line of sight: `lineOfSight` (every solid blocks; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out) for bots and the fog of war; `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule); `clearLine` (3D, over low solids) for blasts, flashes and sound |
-| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `lineOfSight`, hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
+| `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: bots, and the fog of war's bodies next), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`) |
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
@@ -146,12 +146,22 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   0.7, in `rulesFrom` and whenever the hour changes, so the sim stays pure), and `botViewHalfWidth` /
   `botViewHalfHeight` (appended in the feedback round: a bot's "screen", 13.3 × 7.5 m by default; `rulesFrom` pushes
   the view height setting at 16:9).
-- **Line of sight** is one rule, `lineOfSight()` in `sim/los.ts`: every solid blocks (as for bullets, PLAN §3
-  "Scale"), and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than `SMOKE_SEE_DEPTH` (0.75 m) into
-  it along the line (per cloud; a grazing chord hides nothing). Bots see by it, `Visibility.canSee()` asks it (within
-  `EYE_SIGHT_MAX`, 48 m), and the GPU's eye row walks the same rule per angle (`SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`);
-  `tests/integration-dust-yard.test.ts` holds them together. Blasts, flashes and sound use `clearLine()` (3D, over
-  low solids).
+- **One 2.5D line rule** (`traceLine` in `sim/hitscan.ts`, PLAN §3 "Scale"): a line from (x0, y0, z0) climbing
+  `rise` m per m is blocked by a solid tile only where its height inside that tile is below the tile's top (off the
+  map: always); a falling line meets a low block's top (`LineHit.nz` 1), anything else a face. Bullets and pellets
+  (`traceRay`, level at `AIM_HEIGHT` 1.2), the knife (level at `KNIFE_HEIGHT` 1.1), the muzzle pull-in, sight, HE,
+  flashbangs, blast pushes and the audio's occlusion all walk it; movement (`moveCircle`, bot shortcuts) and reach
+  (`tilesClear`: a pickup, the ui's pickup hint) keep every solid. A bullet that runs out of range over a low block
+  lands on its top (`impact` z = the top, nz 1, the top's surface). Notes: [tracks/heights.md](tracks/heights.md).
+- **Line of sight** is one rule, `lineOfSight(map, smokes, ax, ay, bx, by, az = 0, bz = 0)` in `sim/los.ts`: the line
+  rule between the two heights, and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than
+  `SMOKE_SEE_DEPTH` (0.75 m) into it along the line (per cloud; a grazing chord hides nothing). Soldiers see each
+  other eye to eye (`soldiersSee`: `EYE_HEIGHT` at both ends, so it is mutual): over crates, sandbags and low walls.
+  Bots see by it; flashbangs use it from the flash to the eyes. `Visibility.canSee()` still asks it floor to floor
+  (the default heights: every solid blocks, within `EYE_SIGHT_MAX`, 48 m), and the GPU's eye row walks that per angle
+  (`SMOKE_SEE_INTO` = `SMOKE_SEE_DEPTH`); `tests/integration-dust-yard.test.ts` holds them together. The client half
+  (eye row, `canSee` with heights, radar, light rows) adopts the rule next: [tracks/heights.md](tracks/heights.md).
+  Blasts and sound use `clearLine()` (the same line, no smoke).
 - **Smoke carving** (`sim/smoke-carve.ts`): a bullet whose ray crosses a cloud adds a carve to `SmokeCloud.carves` —
   a capsule of `CARVE.bullet.radius` (0.45 m) round the part of the ray inside the cloud — and an HE blast a disc of
   its radius (4.5 m); a carve's open radius is `carveRadius()` = radius × (1 − (age / refill)²), refill 1.75 s

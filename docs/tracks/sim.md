@@ -5,6 +5,10 @@ Pure, deterministic gameplay in `src/sim/`, built test-first.
 > **Superseded in part by the feedback round** ([feedback.md](feedback.md)): one grenade throw aimed at the cursor
 > (no lob; `THROW` and `throwLaunch` now live in `grenade-throw.ts`), bots see only a player's screen and are blinded
 > by flashbangs, bullets and blasts carve smoke, and HE blasts shove weapons and grenades.
+>
+> **And by the heights round** ([heights.md](heights.md)): one 2.5D line rule (`traceLine`) — a solid blocks a line
+> only below its top — so bullets, the knife and bots' sight pass over crates, sandbags and low walls. The
+> "sandbox rule" (every solid blocks bullets and sight) below is retired.
 
 - **Part 1** (PLAN §4 "Movement" and "Weapons"): the fire / reload / switch state machine, spread and recoil, hitscan,
   damage and death, drops and pickups, racks, respawn and training dummies.
@@ -23,8 +27,8 @@ Pure, deterministic gameplay in `src/sim/`, built test-first.
 | `reload.ts` | Magazine and shell-by-shell reloads, keyframes, `stageDuration`, `isReloading`, `canReload`, `cancelReload` |
 | `spread.ts` | `spreadCone(s)` (what the crosshair shows), `movingFactor`, `recoilAt`, `shotDirections`, recovery |
 | `firing.ts` | One trigger pull: `shot`, then per bullet or pellet `whizz`, `bullet`, then `impact` or `hit`. `targetsFor()` |
-| `melee.ts` | The knife: slash (Fire, 45) and stab (Alt, 65) in a ±0.7 rad arc, reach 1.1 m plus the body's radius, walls block |
-| `hitscan.ts` | `traceTiles` (DDA; corner rule), `rayCircle`, `traceRay` (walls, then the nearest body), `nearMisses` |
+| `melee.ts` | The knife: slash (Fire, 45) and stab (Alt, 65) in a ±0.7 rad arc, reach 1.1 m plus the body's radius, walls block (the blade swings level at `KNIFE_HEIGHT`, over low solids) |
+| `hitscan.ts` | `traceTiles` (DDA; corner rule), **`traceLine`** (the one 2.5D line rule, on `traceTiles`), `rayCircle`, `traceRay` (level at `AIM_HEIGHT` by `traceLine`, then the nearest body), `nearMisses` |
 | `damage.ts` | `falloffDamage`, `absorbArmour`, `damageTarget` / `damageSoldier`, death (score, respawn clock, drop) |
 | `dummies.ts` | `createDummies`, `damageDummy`, `stepDummies` (down 3 s, heal after 2.5 s idle) |
 | `drops.ts` | Death drops, G (drop), E (pickup / swap), racks (`createRacks`, refill), loose-weapon physics, despawn and cap |
@@ -33,8 +37,8 @@ Pure, deterministic gameplay in `src/sim/`, built test-first.
 | `grenade-posts.ts` | Review. Round things grenades bounce off: `Post` (upright cylinder), `PROP_TOP`, `PROP_SURFACE`, `propPosts` (→ `GameMap.posts`), `bodyPost`, the exact rim crossing (`rimState`) |
 | `grenades.ts` | Part 2. `stepGrenadeHand` (pin, hold, release; called by `stepWeapons` for slot 4), `throwGrenade`, `stepGrenades` (fly, fuse, go off; blindness fades; clouds age). `FUSE`, `PIN_TIME`, `THROW_TIME`, `REDRAW_TIME`. Re-exports `predictArc` / `throwLaunch` |
 | `blast.ts` | Part 2. `explodeHe`, `popFlash`, `popSmoke`, `stepSmokes`, `decayBlind`; `heDamageAt`, `flashAmount`; `HE`, `FLASH`, `SMOKE_RADIUS`, `SMOKE_DURATION`, `MAX_SMOKES` |
-| `los.ts` | Part 2. `lineOfSight` / `tilesClear` (the sandbox sight rule), `smokeClear` / `smokeChord`, `clearLine` (3D through the height field) |
-| `bot-senses.ts` | Part 2. `visibleEnemy` (sight), `hearEvent` (hearing, fed by `Sim.emit`), `investigate`; `SENSES` |
+| `los.ts` | Part 2. `lineOfSight` (the line rule between two heights, plus smoke), `soldiersSee` (eye to eye), `clearLine` (the line rule), `tilesClear` (along the floor: reach), `smokeClear` / `smokeChord` |
+| `bot-senses.ts` | Part 2. `visibleEnemy` (sight, `soldiersSee`), `hearEvent` (hearing, fed by `Sim.emit`), `investigate`; `SENSES` |
 | `bot-nav.ts` | Part 2. `navigate` (A* path, shortcuts), `patrolPoints`, `botGrid`, `walkClear`, `unstick`; `NAV` |
 | `bots.ts` | Part 2. `botCommands(ctx, given)`: a Command per thinking bot; the patrol / engage / search machine; `BOT` |
 
@@ -89,20 +93,25 @@ scope and resets the burst, spread and fire cooldown.
   many shots they had fired before.
 
 **Hitscan.**
-- Rays start at the soldier's centre at `AIM_HEIGHT` and walk the tile grid. Every solid blocks bullets, and outside
-  the map counts as solid.
-- Corner rule: a ray through the exact point where tiles meet is blocked if either side tile, or the diagonal one, is
-  solid, so nothing slips between two blocks that touch only at a corner.
+- Rays start at the soldier's centre at `AIM_HEIGHT` and fly level through the tile grid under the one line rule
+  (`traceLine`, [heights.md](heights.md)): a solid stops a bullet only where the bullet is below its top. At 1.2 m
+  they pass over crates, sandbags and low walls (0.95 m) and stop at walls (2.2 m) and tall blocks (3 m); outside the
+  map counts as solid.
+- Corner rule: a ray through the exact point where tiles meet is blocked if either side tile, or the diagonal one,
+  blocks it, so nothing slips between two walls that touch only at a corner (two low blocks touching at a corner are
+  flown over like any low block).
 - Bodies are circles. The nearest body in front of the wall takes the bullet, and there is no penetration.
 - Bullets pass through teammates unless `rules.friendlyFire` is on.
-- A bullet that reaches its range ends on the floor: `bullet.end = "floor"` and a floor `impact` with normal
-  (0, 0, 1).
-- The `shot` muzzle is 0.55 m out along the aim (pulled in when a wall is closer). Each `bullet` starts at that
-  distance along its own ray, so a tracer draws exactly the path that was traced.
+- A bullet that reaches its range ends on the ground under it: `bullet.end = "floor"` and an `impact` with normal
+  (0, 0, 1) at the floor (z 0, its surface), or on the top of a low block it was passing over (z = the top, the
+  block's surface).
+- The `shot` muzzle is 0.55 m out along the aim (pulled in when a wall is closer; a low block in front does not).
+  Each `bullet` starts at that distance along its own ray, so a tracer draws exactly the path that was traced.
 - A living soldier (not the shooter, not the one hit) whose centre the path passes within 1 m of gets one `whizz` per
   shot.
-- Wall impacts carry the wall surface, the face normal, and `z = min(AIM_HEIGHT, height − 0.1)`. `ricochet` is true
-  when the hit is glancing (|cos| < 0.35).
+- Wall impacts carry the wall surface, the face normal, and the bullet's height there (`AIM_HEIGHT`, always below
+  the top it struck). `ricochet` is true when the hit is glancing (|cos| < 0.35). A line that comes down into a low
+  block would strike its top (`nz` 1, z = the top); level bullets never do.
 
 **Damage and death.**
 - `damage × falloff^(distance / 10)`, rounded, at least 1.
@@ -198,13 +207,17 @@ full after 2.5 s without a hit. Dummy kills do not score.
 
 ### Line of sight (`los.ts`)
 
-- **Sight** (`lineOfSight`, used by bots, and by the fog of war when M6 wires it): the sandbox rule — every solid,
-  whatever its height, blocks sight as it blocks bullets (PLAN §3 "Scale"), so a bot never "sees" what it cannot
-  shoot, and the eye's occlusion row agrees. Plus smoke: a cloud at density 0.5 or more (`SMOKE_BLOCKS_SIGHT`) hides
-  what lies more than 0.75 m (`SMOKE_SEE_DEPTH`) into it along the line, so two soldiers close together inside a cloud
-  still see each other.
-- **Blasts and flashes** (`clearLine`): a 3D segment through the height field; a tile stops it only where the segment
-  passes below the tile's top. Both follow the hitscan corner rule. Both are symmetric (tested).
+- **The line rule** (heights round, [heights.md](heights.md)): every line — bullets, the knife, sight, blasts — is
+  `traceLine`: a solid tile blocks it only where the line is below the tile's top. The old sandbox rule (every solid
+  blocks bullets and sight) is retired.
+- **Sight** (`lineOfSight(map, smokes, a, b, az, bz)`): the line between two heights, plus smoke: a cloud at density
+  0.5 or more (`SMOKE_BLOCKS_SIGHT`) hides what lies more than 0.75 m (`SMOKE_SEE_DEPTH`) into it along the line, so
+  two soldiers close together inside a cloud still see each other. Soldiers see each other eye to eye
+  (`soldiersSee`: `EYE_HEIGHT` both ends, so it is mutual) — over low solids, as their bullets fly — so a bot sees,
+  and shoots, a player across a low wall, and never through a wall. The default heights (0, 0) run along the floor,
+  where every solid blocks: the question `Visibility.canSee` still asks until the client half.
+- **Blasts, flashes and sound** (`clearLine`, and `lineOfSight` from the flash to the eyes): a 3D segment through the
+  height field. All follow the hitscan corner rule and are symmetric (tested).
 
 ### Bots (`bots.ts`, `bot-senses.ts`, `bot-nav.ts`)
 
@@ -345,7 +358,8 @@ strip; a room split by a diagonal of blocks touching at corners; a bot arena rou
 | `sim-gunplay-determinism` | 30 s of scripted 2 v 2 gunplay (grenades included): identical hashes and event logs every tick, JSON round trip, `reset()` equals a fresh sim, replay reproduces every event |
 | `sim-grenade-physics` | Exact parabola; throw speeds, angles, chest-height peak, thrower's velocity; wall reflection (normal × 0.5, sliding × 0.85, angle law at 5–80°, vertical untouched); crate faces and flying over; drop-bounce height = h e², softer impacts, rest; Coulomb floor friction, never reversing; landing and resting on a crate top, rolling off its edge, rolling into its face; covered roof and roof edge; no tunnelling at 60 m/s through a one-tile wall (123 throws) or between corner-touching blocks (270 throws), exact corner hits (tip, inside corner, face beside a corner); 160 random throws in the test yard all rest, never inside a wall, all finite; `predictArc` equals the flight tick for tick |
 | `sim-grenades` | Pin and full throw, lob, tap, hold and switch away, infinite redraw, counted grenades running out (next kind, then previous weapon), a thrown grenade flies the predicted arc, dying with the pin out; HE 1.6 s, flash 1.4 s, smoke at rest or 1.5 s; smoke radius, sight blocked at 2.5 s and 14 s, `smokeEnd`; HE falloff curve, damage at 1–5 m, walls, a crate shielding vs a grenade on its top, thrower / teammates / friendly fire / armour, kill credit, dummies; flash by facing, walls and smoke stop it, distance, hold then fade; bounce surfaces and normals, `rest` |
-| `sim-los` | Open ground, walls, crates (sandbox rule), corner-touching blocks, grazing a face, symmetry, a point; 3D lines over and under crates, floor blast behind a crate, grenade on a crate top, tall walls, corners, off the map, zero length, symmetry; smoke chord, see-depth, thin young and old clouds, sight needs both |
+| `sim-los` | Open ground, walls, crates along the floor, corner-touching blocks, grazing a face, symmetry, a point; 3D lines over and under crates, floor blast behind a crate, grenade on a crate top, tall walls, corners, off the map, zero length, symmetry; smoke chord, see-depth, thin young and old clouds, sight needs both |
+| `sim-heights` | The heights round ([heights.md](heights.md)): `traceLine` (level over low tops, grazing, a falling line on a top, a climbing one on a face, the corner rule for walls and over low blocks, off the map, the floor line = the 2D rule); bullets over a crate, sandbags and a low wall into a soldier or a dummy, walls and tall blocks with their impacts, pellets, range ends on a crate top, whizz over a low wall, the muzzle; the knife; sight eye to eye, smoke, a bot engaging across a low wall; flashbang and HE over and behind a low wall; determinism; Dust Yard: bullets cross low cover to hit, no face impact below chest height |
 | `sim-pathfinding` | Straight and diagonal optimal paths, round a block ending on the goal centre, across the test yard, no path into a sealed room or onto a wall, start = goal, `nearestWalkable` |
 | `sim-bots` | Patrol visits several points; reaction 0.25–0.4 s over 8 seeds; turn rate limit; aim error shrinking to its floor; bursts ≤ 6 with pauses ≥ 0.3 s, shooting only below 55 % run speed, strafing; hold fire; AI off; no teammate targets; walls, smoke and flash blindness hide enemies; hears gunfire and running (not walking) through walls, goes to look and engages; a blow from beyond earshot; death, drop, respawn with a fresh brain; puppet commands; determinism and plain-data state; a re-sight is still at least 250 ms |
 | `sim-bot-soak` | **Five simulated minutes of 3 v 3 bots on the test yard** (carbine, scattergun and Longshot on each side): state hash equal to a second run every half second, no non-finite number anywhere in the state, no bot alive for 8 s without moving 1 m or firing, more than 10 deaths (about 210 in practice), every bot scores, all three modes used, nobody inside a wall. Runs in under a second. Then **three minutes on a maze** with one-tile doorways and an elbowed one-tile passage: a 4 v 4 fight (same 8 s window) and eight teammates patrolling (12 s window: a crowd queues at the passage; a jam lasts for ever) |
