@@ -116,7 +116,7 @@ export const SIM_SCENARIOS: Scenarios = {
     const death = (await events(page, "death")).find((e) => e.victimKind === "soldier");
     if (!death) fail("the bot did not die");
     console.log(`kill: ${JSON.stringify(death)}; drop: ${JSON.stringify((await events(page, "drop"))[0] ?? null)}`);
-    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.drops.find((d) => !d.fromRack) ?? null)`)) as string) as {
+    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.entities.find((d) => d.kind === "pickup" && d.rack < 0) ?? null)`)) as string) as {
       x: number;
       y: number;
     } | null;

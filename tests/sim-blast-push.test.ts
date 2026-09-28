@@ -13,10 +13,12 @@ import { blastPush, PUSH, pushVelocity } from "../src/sim/blast-push";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import { fullItem, type DroppedWeapon, type Grenade } from "../src/sim/state";
-import { TICK_DT } from "../src/sim/types";
+import type { ProjectileEntity } from "../src/sim/grenades";
+import type { PickupEntity } from "../src/sim/drops";
+import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
 import { insideSolid } from "./sim-yards";
+import { addGrenade, addPickup } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -46,20 +48,16 @@ const YARD_MAP = new GameMap(YARD);
 
 const yardSim = (seed = 1): Sim => new Sim(YARD, { seed, rules: { infiniteAmmo: false } });
 
-function dropAt(sim: Sim, x: number, y: number): DroppedWeapon {
-  const d: DroppedWeapon = { id: sim.state.nextId++, item: fullItem("carbine"), x, y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, age: 5, fromRack: false };
-  sim.state.drops.push(d);
-  return d;
+function dropAt(sim: Sim, x: number, y: number): PickupEntity {
+  return addPickup(sim, "carbine", x, y, { age: 5 });
 }
 
-function grenadeAt(sim: Sim, kind: Grenade["kind"], x: number, y: number, fuse: number, resting = true): Grenade {
-  const g: Grenade = { id: sim.state.nextId++, kind, ownerId: -1, team: 0, x, y, z: 0, vx: 0, vy: 0, vz: 0, fuse, spin: 0, spinRate: 0, resting, bounces: 0 };
-  sim.state.grenades.push(g);
-  return g;
+function grenadeAt(sim: Sim, kind: GrenadeKind, x: number, y: number, fuse: number, resting = true): ProjectileEntity {
+  return addGrenade(sim, kind, x, y, { fuse, resting });
 }
 
 /** An HE that goes off at (x, y) on the next tick. */
-const heAt = (sim: Sim, x: number, y: number): Grenade => grenadeAt(sim, "he", x, y, TICK_DT / 2);
+const heAt = (sim: Sim, x: number, y: number): ProjectileEntity => grenadeAt(sim, "he", x, y, TICK_DT / 2);
 
 describe("the push rule (blastPush)", () => {
   test("points away from the blast, fades to nothing at PUSH.radius, and lifts", () => {
@@ -118,7 +116,7 @@ describe("an HE blast shoves loose weapons", () => {
     const sim = yardSim();
     const behind = dropAt(sim, 16.5, 4.5);
     const racked = dropAt(sim, 12.5, 5.5);
-    racked.fromRack = true;
+    racked.rack = 1; // held by a rack (any rack id): not loose
     racked.z = 0.9;
     heAt(sim, 13.5, 4.5);
     const log = runTicks(sim, ticks(1));

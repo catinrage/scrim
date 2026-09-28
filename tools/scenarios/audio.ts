@@ -123,7 +123,7 @@ async function guns(page: Page): Promise<void> {
   await settle(page);
   await press(page, "Drop");
   await step(page, 1.3);
-  const drop = JSON.parse((await run(page, "JSON.stringify(__echo.game.sim.state.drops.find((d) => !d.fromRack) ?? null)")) as string) as { x: number; y: number } | null;
+  const drop = JSON.parse((await run(page, "JSON.stringify(__echo.game.sim.state.entities.find((d) => d.kind === 'pickup' && d.rack < 0) ?? null)")) as string) as { x: number; y: number } | null;
   if (drop) {
     await run(page, `__echo.teleport(${drop.x - 0.6}, ${drop.y})`);
     await settle(page);

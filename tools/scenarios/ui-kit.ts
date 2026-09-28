@@ -161,7 +161,7 @@ export async function fillScene(page: Page): Promise<void> {
   await step(page, 0.1, { buttons: 1 });
   await run(
     page,
-    `(() => { const g = __echo.game; const s = g.sim.state.soldiers; const d = g.sim.state.dummies; const kill = (k, v, source) => g.sim.events.emit("death", { victimId: d[v].id, victimKind: "dummy", killerId: k, source, x: -50, y: -50, angle: 0, headshot: false });
+    `(() => { const g = __echo.game; const s = g.sim.state.soldiers; const d = g.sim.state.entities.filter((e) => e.kind === "dummy"); const kill = (k, v, source) => g.sim.events.emit("death", { victimId: d[v].id, victimKind: "dummy", killerId: k, source, x: -50, y: -50, angle: 0, headshot: false });
       kill(s[s.length - 1].id, 0, "longshot"); kill(s[1].id, 1, "scattergun"); kill(${me}, 2, "knife"); kill(${enemy}, 3, "he"); })()`,
   );
   await step(page, 1 / 30);

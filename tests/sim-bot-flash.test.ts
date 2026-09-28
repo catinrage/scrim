@@ -13,11 +13,13 @@ import { BLIND, blindAimError, sightScale, turnScale } from "../src/sim/bot-blin
 import { SENSES, visibleEnemy } from "../src/sim/bot-senses";
 import { BOT } from "../src/sim/bots";
 import { Sim } from "../src/sim/sim";
-import type { Grenade, Soldier } from "../src/sim/state";
+import type { ProjectileEntity } from "../src/sim/grenades";
+import type { Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapData } from "../src/sim/map-types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
+import { addGrenade } from "./world-fixtures";
 import { FIELD } from "./sim-yards";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -27,10 +29,8 @@ const fieldSim = (seed = 3): Sim => new Sim(FIELD, { seed, rules: { godMode: tru
 const bot = (sim: Sim, x: number, y: number, aim = 0, team: Team = 1): Soldier => addAt(sim, x, y, { team, aim, isBot: true, name: "bot" });
 
 /** A flashbang that pops next tick at (x, y), thrown by `owner`. */
-function flashAt(sim: Sim, x: number, y: number, owner: Soldier): Grenade {
-  const g: Grenade = { id: sim.state.nextId++, kind: "flash", ownerId: owner.id, team: owner.team, x, y, z: 0, vx: 0, vy: 0, vz: 0, fuse: TICK_DT / 2, spin: 0, spinRate: 0, resting: true, bounces: 0 };
-  sim.state.grenades.push(g);
-  return g;
+function flashAt(sim: Sim, x: number, y: number, owner: Soldier): ProjectileEntity {
+  return addGrenade(sim, "flash", x, y, { owner: owner.id, team: owner.team, fuse: TICK_DT / 2, resting: true });
 }
 
 interface Sample {

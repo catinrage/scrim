@@ -16,6 +16,7 @@
  * events are ignored outright.
  */
 import type { ClientContext } from "../client/system";
+import { DUMMY } from "../sim/dummies";
 import { TILES_ONLY } from "../sim/hitscan";
 import { clearLine } from "../sim/los";
 import type { SimEventMap, SimEventType } from "../sim/events";
@@ -145,7 +146,8 @@ export class AudioDirector implements CueWorld {
   }
 
   dummyAt(id: number): Point | null {
-    return this.game?.sim.state.dummies.find((d) => d.id === id) ?? null;
+    const d = this.game?.sim.world.get(id);
+    return d?.kind === DUMMY.id ? d : null;
   }
 
   random(): number {

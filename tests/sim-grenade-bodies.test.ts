@@ -19,6 +19,7 @@ import type { Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS } from "../src/sim/types";
 import { addAt, cmd, hold, of, runTicks } from "./sim-fixtures";
 import { body, fly } from "./sim-yards";
+import { grenades } from "./world-fixtures";
 
 /** 20 × 9 sand yard: a barrel at (5.5, 2.5), a palm at (5.5, 4.5), the well at (5.5, 6.5), a dummy at (15.5, 6.5). */
 const PROPS = parseMap({
@@ -140,7 +141,7 @@ describe("bodies", () => {
     const thrower = addAt(s, 9.5, 2.5);
     const enemy = addAt(s, 12.5, 2.5, { team: 1, aim: Math.PI });
     throwAt(s, thrower, 0);
-    const g = s.state.grenades[0]!;
+    const g = grenades(s)[0]!;
     let deepest = 0;
     const log = runTicks(s, 40, () => {
       deepest = Math.max(deepest, SOLDIER_RADIUS + REACH - Math.hypot(g.x - enemy.x, g.y - enemy.y));
@@ -160,7 +161,7 @@ describe("bodies", () => {
     throwAt(s, thrower, 0);
     const log = runTicks(s, 30);
     expect(of(log, "bounce")[0]).toMatchObject({ surface: "cloth" });
-    expect(s.state.grenades[0]!.x).toBeLessThan(15.5);
+    expect(grenades(s)[0]!.x).toBeLessThan(15.5);
   });
 
   test("a grenade in flight never goes through the soldiers it passes", () => {
@@ -170,7 +171,7 @@ describe("bodies", () => {
       const thrower = addAt(s, 9.5, 4.5);
       const others = [addAt(s, 12 + rng.range(0, 3), 2 + rng.range(0, 5), { team: 1 }), addAt(s, 12 + rng.range(0, 3), 2 + rng.range(0, 5))];
       throwAt(s, thrower, rng.range(-0.8, 0.8));
-      const g = s.state.grenades[0]!;
+      const g = grenades(s)[0]!;
       for (let t = 0; t < 60; t++) {
         runTicks(s, 1);
         for (const o of others) expect(Math.hypot(g.x - o.x, g.y - o.y)).toBeGreaterThan(SOLDIER_RADIUS + REACH - 1e-6);

@@ -10,7 +10,7 @@
 import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import { traceLine, type HeightQuery } from "../../sim/hitscan";
-import type { DroppedWeapon } from "../../sim/state";
+import type { PickupEntity } from "../../sim/drops";
 import type { Team } from "../../sim/types";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
@@ -155,7 +155,7 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
 }
 
 /** A weapon lying (or tumbling) on the floor (drawn at the soldiers' scale, rig/space.ts). */
-export function drawDrop(out: DrawLists, cam: CameraView, d: DroppedWeapon, pos: { x: number; y: number; z: number; angle: number }): void {
+export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
   const len = 0.6 * SX;
   quad.begin(pos.angle, cam.x, cam.y, cam.height).point(pos.x, pos.y, pos.z, len).point(pos.x, pos.y, pos.z + 0.12, len).end();
   out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.id], 0, 0, 0)).depth = true;

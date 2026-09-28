@@ -7,6 +7,7 @@ import type { Sim } from "../src/sim/sim";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { dummies } from "./world-fixtures";
 
 const taps = (sim: Sim, id: number, n: number, aimAngle = 0): Logged[] =>
   runTicks(sim, n * 20, (i) => new Map([[id, cmd({ aimAngle, buttons: i % 20 === 0 ? BUTTON.Fire : 0 })]]));
@@ -15,7 +16,7 @@ describe("training dummies", () => {
   function range() {
     const sim = rangeSim({ map: DUMMY_RANGE });
     const s = addAt(sim, 5.5, 4.5);
-    const [near, far] = sim.state.dummies;
+    const [near, far] = dummies(sim);
     return { sim, s, near: near!, far: far! };
   }
 

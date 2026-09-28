@@ -12,6 +12,7 @@
  */
 import { CUE_INFO } from "../audio/cues";
 import { hearingRange } from "../audio/spatial";
+import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
 import type { DamageSource, Team } from "../sim/types";
@@ -147,7 +148,7 @@ export class UiEvents {
   nameOf(id: number): string | null {
     const s = this.sim.soldier(id);
     if (s) return s.name;
-    const i = this.sim.state.dummies.findIndex((d) => d.id === id);
+    const i = this.sim.world.all(DUMMY).findIndex((d) => d.id === id);
     return i >= 0 ? `Dummy ${i + 1}` : null;
   }
 
