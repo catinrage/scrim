@@ -19,18 +19,18 @@ cobalt for the two teams.
 | Top right | The kill feed, CS2D-style: killer, weapon silhouette (muzzle toward the victim), victim, in team colours; dummies by name ("Dummy 3"); rows the player is in are framed in amber; 6 rows, 7 s each, fading |
 | Top centre | Quiet chips for the sandbox rules in force that change play: ½× / ¼× time, God mode, Counted ammo, No fog of war, Bots idle / Bots hold fire (none at the defaults) |
 | Top left | The round radar, north up, centred on the player: the map as a plan drawing (solids outlined), the eye's **line of sight** (the sim's rule, walls then dense smoke, cast round the eye at 20 Hz), teammates (with facing ticks, a cross when dead), enemies only while seen, sound pings as rings, compass ticks on the rim, a slow Sonic Sense sweep |
-| Over soldiers | Name tags in team colours with a thin health line; teammates always, enemies only while the local eye sees them (`visibility.canSee`) |
+| Over soldiers | Name tags in team colours with a thin health line; teammates always, enemies only while the local eye sees them (`visibility.canSee`). A tag stands just north of whichever reaches higher on screen — the soldier's team ring on the floor or the drawn body at head height (the body leans away from the screen's centre with height) — so it never covers the ring or the uniform, at any zoom or place on screen (`tagAnchor`) |
 | Over targets | Floating damage numbers for the player's hits (pellets and bursts on one target within 0.18 s add up), lifting off the target and fanning out; red on a kill (`settings.damageNumbers`) |
 | In the world | **Sound pings**: a gunshot, blast or running footstep the player hears but cannot see rings out where it happened — a warm double front for shots and blasts, a small one for steps (glow `Ring` particles; `settings.soundPings`) |
 | Tab (held) | The scoreboard: both teams side by side in their colours, team kill totals, rows by kills then fewest deaths, `bot` and `down` tags, the player's row lit |
 | Esc | Pause (the sim stops): the map's name in gradient Cinzel, Resume / Settings / Sandbox / Restart with ringed items, and PLAN §4's control table in keycaps. Settings ("Sound & Sight"): master / effects / ambience volumes, camera view (tiles) and height, screen shake, damage numbers, hit flash, fog of war, sound pings — applied at once and remembered |
 | F1 or ` | The sandbox drawer on the right (the world keeps running, the player's commands are held): time of day (Noon / Golden / Night and an hour slider with a clock and the hour's name), fog of war, sound pings, slow motion 1× / ½× / ¼×, god mode, infinite ammo and grenades, armour (from the next spawn), bots per team (− n +), bots think, bots fire, the debug views, Restart the yard |
-| Debug views | A 2D canvas over the game: **hitboxes** (body circles at chest height where bullets fly, facing, `#id name hp+armour · bot mode`, dummies dashed, grenades), **bullet rays** (every bullet's traced segment, coloured by how it ended, fading over 2.2 s), **occlusion rows** (the eye's row 0 in Sonic Sense cyan and each shadowed light's reach in its own colour, walked on the CPU exactly as the GPU pass does, `client/sight.ts`), **frame stats** (frame time and fps, the worst frame, render scale, ticks, lights drawn / asked / shadowed, entities, particles, and a frame-time trace) |
+| Debug views | A 2D canvas over the game: **hitboxes** (body circles at chest height where bullets fly, facing, `#id name hp+armour · bot mode`, dummies dashed, grenades), **bullet rays** (every bullet's traced segment, coloured by how it ended, fading over 2.2 s), **occlusion rows** (the eye's row 0 in Sonic Sense cyan and each shadowed light's reach in its own colour, walked on the CPU exactly as the GPU pass does, `client/sight.ts`), **frame stats** (frame time and fps, the worst frame, render scale, ticks, lights drawn / asked / shadowed, entities, particles, a frame-time trace and, from the perf track's timer queries, the GPU time per frame and its six slowest passes; the numbers are rewritten 4× a second) |
 
 Every panel control really changes the game: settings fields go through `ctx.applySettings()` (sim rules, loop time
 scale, camera), the world reads `timeOfDay` / `fogOfWar` each frame, the audio reads the volumes each frame, bots come
 and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read the display and debug flags. The
-`ui-panel` scenario checks each one through the page.
+`ui-panel` scenario clicks each one and checks its effect in the game (`tools/scenarios/ui-sandbox.ts`).
 
 ## Modules
 
@@ -48,6 +48,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 | `ui/roster.ts` | `addBot` / `removeBot` / `botCount` (the game's names and guns, `MAX_BOTS_PER_TEAM`) |
 | `ui/prefs.ts` | Settings that outlive the page (localStorage, every access in try/catch; sanitised and clamped on load) |
 | `ui/debug-overlay.ts` | The debug canvas and stats card |
+| `ui/gpu-readout.ts` | The stats card's GPU lines: the perf track's timer queries through `__echo.ext.perf` (`gpu`, `timings`, `reset`), on only while the card shows, a reading every 0.5 s |
 | `ui/glyphs.ts`, `dom.ts` | Weapon silhouettes (64 × 20 SVG, CS2D side view), DOM helpers (`Writer` skips unchanged writes) |
 | `styles.css`, `ui/css/{hud,menus,radar}.css` | Tokens and base, the HUD, menus / panel / scoreboard / form, radar and debug |
 | `ui/fonts/` | Cinzel 400 / 600 copied from Sonic Sense's `@fontsource/cinzel` (SIL OFL, licence alongside) |
@@ -55,13 +56,16 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 ## Contracts used and changed
 
 - **Input** (`core/input.ts`, the ui track's bindings): every PLAN §4 key was already bound; appended actions
-  `menuUp`, `menuDown`, `menuAccept`, `menuBack` on the gamepad (d-pad up / down, A, B — the same buttons also keep
-  their play actions) and exported `PAD_BINDINGS` for the binding tests. The keyboard moves through menus with the
-  focused DOM controls (↑ ↓ / W S, Space or Enter presses).
+  `menuUp`, `menuDown`, `menuAccept`, `menuBack`, `menuLeft`, `menuRight` on the gamepad (d-pad, A, B — the same
+  buttons also keep their play actions) and exported `PAD_BINDINGS` for the binding tests. The keyboard moves through
+  menus with the focused DOM controls (↑ ↓ / W S, ← → move a slider or a choice, Space or Enter presses); the focused
+  control's row label lights up.
 - **Leaving the window pauses** (live play; never in `?manual`), so nobody is shot while alt-tabbed.
 - **Menus never leak into play**: menus and the panel take pointer events (clicks never reach the canvas); any open
   layer calls `ctx.setControlsEnabled(false)`; the pause menu calls `ctx.setPaused(true)` (the loop's time scale goes
-  to 0, the sim clock stops). The OS cursor comes back over menus (`body.ui-cursor`).
+  to 0, the sim clock stops). Closing a layer hands the controls back at the end of the next ui update, after the game
+  has latched that frame's presses, so the key or button that closed it (Space or A on Resume, B backing out) never
+  respawns the player or picks up a gun. The OS cursor comes back over menus (`body.ui-cursor`).
 - **Settings** (`client/settings.ts`): no fields added — every field the plan names was there. Persisted: the
   settings menu's fields plus fog of war and sound pings; never the sandbox rules. Not loaded in `?manual` (the shot
   harness gets the defaults).
@@ -72,29 +76,45 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 
 ## Debug (`__echo.ext.ui`)
 
-`stats()` (kills, hits, markers, pings, rings spawned, list sizes), `feed()`, `crosshairGap()` (px), `layer()`,
-`key("pause" | "panel" | "back")`, `debug()` (what the debug views drew last frame: bodies, rays, rows, shadowed
-lights).
+`stats()` (kills, hits, markers, pings, rings spawned, list sizes), `feed()`, `crosshairGap()` and
+`crosshairTarget()` (px: drawn, and the spread's gap it eases toward), `layer()`, `key("pause" | "panel" | "back")`,
+`radarSight()` (the radar's last line-of-sight cast), `debug()` (what the debug views drew last frame: bodies, rays,
+rows, shadowed lights). Name tags carry `data-id` (the soldier's id).
 
-## Scenarios (`tools/scenarios/ui.ts`, helpers in `ui-kit.ts`)
+## Scenarios (`tools/scenarios/ui.ts`, `ui-sandbox.ts`, `ui-live.ts`; helpers in `ui-kit.ts`)
 
 Each logs `[ui] ok: …` per check and fails the run otherwise. Entry animations are finished before a frame is saved
 (in `?manual` the page draws no frames of its own between debugSteps, so a CSS animation that starts then never gets
-its start time; live play is unaffected).
+its start time; live play is unaffected). Every ui scenario waits up to 120 s for Playwright (the GPU is shared with
+other runs). `ui-layout` and the others are meant to be run at 1280×720, 1920×1080 and 960×540 (`SHOT_W` / `SHOT_H`).
 
 - `ui-hud`: the HUD at spawn (magazine, health, weapon, a name tag, radar, crosshair); counted ammo and a low
   magazine (amber, "Low ammo"), R (reload bar, "Reloading", 30 │ 63 after), 4 and 4 again (the HE, then the
   flashbang chip lit, the throw keys).
 - `ui-fight`: gunning Viper down — hits, damage numbers, the hit marker, the kill marker, the kill feed (plus close-ups).
 - `ui-respawn`: Viper kills the player; the prompt names him, counts down, Space respawns at once.
-- `ui-pause`: Esc pauses (the sim tick stops), Settings changes the master volume and damage numbers and stores them,
-  Esc backs out, a click on Resume does not fire, Esc resumes.
+- `ui-pause`: Esc pauses (the sim tick stops), the keyboard in Settings (→ a slider, ↓ the focus, Space a switch),
+  View / Height reach the camera, fog of war the renderer, the volumes and damage numbers are stored, Esc backs out, a
+  click on Resume does not fire, Esc resumes.
 - `ui-score`: Tab shows one row per soldier (on `?bots=2v3`), releasing hides it.
-- `ui-panel`: F1 opens it, controls held, the world running; a click on the game does not fire; each preset and the
-  hour slider, fog of war (`visibility.enabled`), sound pings, god mode, infinite ammo, armour (the player spawns
-  armoured after Restart), bots think / fire, add and remove bots per team, slow motion (loop time scale), Restart, ` ,
-  Esc.
-- `ui-debug`: each debug view alone (bodies, rays, eye + light rows, stats card), then all off.
+- `ui-panel` (`ui-sandbox.ts`): F1 opens it, controls held, the world running; the keyboard in the drawer; a click on
+  the game does not fire; each control's effect in the game — the sky draws each preset and the slider's hour, fog of
+  war off turns the renderer's fog off, an unseen shot rings out only with sound pings on, Viper engages but never
+  shoots with bots holding fire, his hits do no harm under god mode and hurt without it, a reload keeps the reserve and
+  a thrown HE stays with infinite ammo (and both are used up without), bots walk or stand, bots join and leave the sim
+  per team, the sim ticks at ¼ and ½ the rate, Restart restarts the yard (the player armoured), ` and Esc.
+- `ui-debug` (`ui-sandbox.ts`): each debug view switched on from the drawer (bodies, rays, eye + light rows, the stats
+  card with the light count and the GPU line), then all off.
+- `ui-tags`: every other soldier round the screen's edges — each tag clears its soldier's ring and body; with fog of
+  war an enemy out of sight has no tag, a teammate keeps his.
+- `ui-layout`: the busy HUD, scoreboard, pause, settings and the drawer fit the window without overlapping.
+- `ui-live` (`ui-live.ts`, on the live loop: real clock, real input): a click in play fires; Esc pauses (no tick in
+  0.6 s), hides the crosshair, Tab shows nothing; Resume by click or by Space never fires; a trigger held into the
+  menu is not stuck; down, Space on Resume does not respawn; Settings and back; F1 from pause opens the drawer (the
+  world runs, D does not move the player, clicks and drags from the drawer never fire, Tab shows the scoreboard); Esc
+  hands the controls back; leaving the window pauses. Then settings changed through the menus survive a real reload
+  and are applied (camera view, shake), sandbox rules start fresh, the settings screen shows what was loaded, and
+  garbage or unreadable storage falls back to clamped values or the defaults.
 - `ui-pings`: an unseen shot and running step ring in the world and on the radar, an unseen blast pings, a seen shot
   and a switched-off setting do not.
 
@@ -105,19 +125,24 @@ respawn and killer, crosshair size, clock and day names), `ui-prefs` (round trip
 clamped or dropped, storage that throws), `ui-events` (markers, merged numbers and the kill feed from real sim fire,
 dummies' names, aging and caps, pings heard-not-seen and every way they are suppressed, reset, rays), `ui-controls`
 (PLAN §4 key table, every command button reachable, gamepad play and menu buttons, menu keys never command, the pause
-menu's control card, the layer machine, scoreboard sorting, the bot roster).
+menu's control card, the layer machine, scoreboard sorting, the bot roster), `ui-tags` (tags clear the ring and body
+anywhere on screen at three zooms), `ui-gpu-readout` (the timer on only with the card, readings, no timer queries).
 
 ## Tuning knobs
 
 `LOW_AMMO`, `CROSSHAIR_MIN_GAP` / `MAX_GAP` (`format.ts`); `FLASH_TIME`, `GAP_RATE` (`crosshair.ts`); `FEED_LIFE`,
 `FEED_MAX`, `NUMBER_LIFE`, `NUMBER_MERGE`, `RAY_LIFE`, `PING_LIFE`, `PING_REACH`, `PING_GAP` (`ui-events.ts`);
-`PING_LOOK` (`hud-pings.ts`); `RADAR_RANGE`, `SIGHT_RAYS`, `SIGHT_EVERY` (`radar.ts`); `TAG_HEIGHT`, `NUMBER_*`
-(`floaters.ts`); `KEYS_FADE_AFTER` (`game-ui.ts`); the root font size clamp (`styles.css`).
+`PING_LOOK` (`hud-pings.ts`); `RADAR_RANGE`, `SIGHT_RAYS`, `SIGHT_EVERY` (`radar.ts`); `RING_RADIUS`, `BODY_NORTH`,
+`BODY_TOP`, `TAG_GAP`, `NUMBER_*` (`floaters.ts`); `CARD_EVERY` (`debug-overlay.ts`), `GPU_READ_EVERY`
+(`gpu-readout.ts`); `KEYS_FADE_AFTER` (`game-ui.ts`); the root font size clamp (`styles.css`).
 
 ## Open issues
 
 - Sound pings use fixed hearing ranges (`PING_REACH`), not the audio's wall test; the audio track suggests
   `CUE_INFO[...].reach` and its "heard through walls" rule for a closer match.
 - Armour from the panel applies from the next spawn (the sim's rule; living soldiers keep what they have).
-- The frame stats read `ctx.stats.frameTime`, which is 0 in `?manual` (no real loop); they are meaningful live.
-- A gamepad moves through menus and presses buttons, but cannot drag a slider yet.
+- The frame stats read `ctx.stats.frameTime`, which is 0 in `?manual` (no real loop); the card then shows the
+  stepped frames' times. They are meaningful live.
+- The GPU lines switch the perf track's timer off when the card closes, even if a console session had switched it on.
+- No graphics-quality setting yet: the perf track has not added one to `settings.ts`; when it does, it belongs in
+  Settings' Display group.

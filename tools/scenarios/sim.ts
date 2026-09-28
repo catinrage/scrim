@@ -170,22 +170,22 @@ export const SIM_SCENARIOS: Scenarios = {
     if (!bounces.some((b) => b.nz === 0)) fail("the HE did not bounce off a wall");
     if (!blast) fail("the HE did not go off");
 
-    // 2. Flashbang lobbed a few metres ahead, looking at it.
+    // 2. Flashbang thrown a few metres ahead, looking at it.
     await clearLog(page);
     await grenadeInHand(page, "flash");
     await run(page, "__echo.setAim(25.5, 3.5)");
-    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Alt })");
+    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Fire })");
     await run(page, "__echo.debugStep(1.6)");
     const blind = (await events(page, "blind"))[0];
     console.log(`flash: ${JSON.stringify((await events(page, "flash"))[0] ?? null)}; blind ${JSON.stringify(blind ?? null)}`);
     if (!blind || Number(blind.amount) < 0.5) fail("the flashbang did not blind the player facing it");
 
-    // 3. Smoke lobbed into the open yard: it swells, blocks sight for about 15 s, then ends.
+    // 3. Smoke thrown into the open yard: it swells, blocks sight for about 15 s, then ends.
     await clearLog(page);
     await run(page, "__echo.teleport(12.5, 6.5)");
     await grenadeInHand(page, "smoke");
     await run(page, "__echo.setAim(16, 6.5)");
-    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Alt })");
+    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Fire })");
     await run(page, "__echo.debugStep(3)");
     const smoke = (await events(page, "smoke"))[0];
     if (smoke) await run(page, `__echo.camera({ x: ${smoke.x}, y: ${smoke.y}, viewHeight: 12 })`);

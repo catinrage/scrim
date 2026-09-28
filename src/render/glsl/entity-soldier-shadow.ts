@@ -87,7 +87,7 @@ void main() {
     }
     vec3 irr = uSunCol.rgb * max(L.z, 0.0) * sunVis + amb;
     vec3 paint = uP[1].z < 0.5 ? vec3(0.8, 0.03, 0.07) : vec3(0.04, 0.2, 0.95);
-    ringCol = paint * irr + paint * 0.06 * night;
+    ringCol = paint * irr + paint * 0.06 * max(night, coveredAt(base) * SHADE_DIM);
   }
   outColor = vec4(ringCol * o, o + a * (1.0 - o));
 }

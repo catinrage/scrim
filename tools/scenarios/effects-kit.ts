@@ -82,12 +82,12 @@ export async function grenadeInHand(page: Page, kind: string): Promise<void> {
 }
 
 /** Search the aim points on a grid for a throw that ends inside a box (x0, y0)–(x1, y1) with `bounces`+ bounces. */
-export async function findThrow(page: Page, box: [number, number, number, number], grid: [number, number, number, number], bounces: number, lob = false): Promise<{ x: number; y: number } | null> {
+export async function findThrow(page: Page, box: [number, number, number, number], grid: [number, number, number, number], bounces: number): Promise<{ x: number; y: number } | null> {
   return (await run(
     page,
     `(() => { const [x0, y0, x1, y1] = ${js(box)}; const [gx0, gy0, gx1, gy1] = ${js(grid)};
       for (let y = gy0; y <= gy1; y += 0.25) for (let x = gx0; x <= gx1; x += 0.25) {
-        const a = __echo.ext.effects.arc(x, y, ${lob}); if (!a) return null;
+        const a = __echo.ext.effects.arc(x, y); if (!a) return null;
         if (a.bounces >= ${bounces} && a.end.x > x0 && a.end.x < x1 && a.end.y > y0 && a.end.y < y1) return { x, y };
       } return null; })()`,
   )) as { x: number; y: number } | null;

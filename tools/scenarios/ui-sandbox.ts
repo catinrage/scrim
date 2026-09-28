@@ -105,6 +105,7 @@ async function rulesAndBots(page: Page): Promise<void> {
   const bleeds = await stepUntil(page, `${ME}.hp < 100`, 4);
   check(bleeds, `god mode off: the next hits hurt (${await game<number>(page, `${ME}.hp`)} HP)`);
   await control(page, "sandbox", "bots-think");
+  await control(page, "sandbox", "god-mode"); // on again: the HE thrown below bounces back off the west wall
   await run(page, `(() => { const g = __echo.game; const m = ${ME}; if (m.alive) m.hp = 100; })()`);
 
   // Bots think: Viper walks off; off: he stands.
@@ -148,6 +149,7 @@ async function rulesAndBots(page: Page): Promise<void> {
 
   await control(page, "sandbox", "armour");
   check((await game(page, "g.sim.rules.armour")) === true, "armour on reaches the sim rules (checked on the next spawn, after Restart)");
+  check((await game<number>(page, `${ME}.hp`)) === 100, "and the player is unhurt (god mode is on again)");
 }
 
 async function rosterTimeRestart(page: Page, snap: (name: string) => Promise<void>): Promise<void> {

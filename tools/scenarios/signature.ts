@@ -145,7 +145,7 @@ export const SIGNATURE_SCENARIOS: Scenarios = {
     const viper = ids[1]!;
     const cobra = await recruit(page, 1, "Cobra", "carbine");
     const hawk = await recruit(page, 0, "Hawk", "scattergun");
-    const wide: [number, number, number] = [30.5, 30.5, 15];
+    const wide: [number, number, number] = [29.8, 30.5, 15];
     const tunnel: [number, number, number, number] = [0, 0.4, 1, 0.6];
     // The enemies deep in the tunnel sweep their lights (puppets: the command is their aim); the player and a
     // teammate hold its west end.
@@ -231,7 +231,7 @@ export const SIGNATURE_SCENARIOS: Scenarios = {
   /** §8.5: at 0.25×, close up: the player strafes, stops, turns and fires — feet plant, hips and shoulders twist, recoil rolls through the arms. */
   async "sig-body"(page, snap) {
     const [me] = await stage(page, { time: "golden" });
-    const start: [number, number] = [22.5, 21.5];
+    const start: [number, number] = [19.5, 19.5];
     const setUp = async () => {
       await put(page, me!, start[0], start[1], -Math.PI / 2);
       await run(page, `__echo.setAim(${start[0]}, 12)`);

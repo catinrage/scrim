@@ -11,7 +11,7 @@ import type { Slot } from "./types";
 export const BUTTON = {
   /** Fire / throw the held grenade (hold to see the arc, release to throw). */
   Fire: 1 << 0,
-  /** Alternate: sniper scope, knife heavy stab, grenade lob. */
+  /** Alternate: sniper scope, knife heavy stab (nothing with a grenade in hand). */
   Alt: 1 << 1,
   Reload: 1 << 2,
   /** Pick up a weapon from the floor or a rack. */
@@ -46,7 +46,7 @@ export interface Command {
   moveY: number;
   /** Aim direction (radians, atan2 in world axes). */
   aimAngle: number;
-  /** Distance from the soldier to the aim point (m); drives grenade throw strength and scope push. */
+  /** Distance from the soldier to the aim point (m): where a grenade is thrown to (sim/grenade-throw.ts), the scope push. */
   aimDist: number;
   /** BUTTON bitmask held this tick. */
   buttons: number;

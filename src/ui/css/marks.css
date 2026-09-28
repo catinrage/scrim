@@ -235,7 +235,7 @@
   padding: 1px 0.45em 1px 0.6em;
   border-radius: 2px;
   background: rgba(14, 9, 4, 0.5);
-  font-size: 0.62rem;
+  font-size: max(8.5px, 0.62rem);
   font-weight: 500;
   letter-spacing: 0.18em;
   margin-right: -0.18em;

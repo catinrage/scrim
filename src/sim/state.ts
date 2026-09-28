@@ -30,8 +30,11 @@ export interface HitInfo {
   headshot: boolean;
 }
 
-/** What a bot is doing (PLAN §4 "Targets and bots"). */
-export type BotMode = "idle" | "patrol" | "engage" | "search";
+/**
+ * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
+ * flashbang blinded it past SENSES.blindLimit, and it panics (sim/bot-blind.ts).
+ */
+export type BotMode = "idle" | "patrol" | "engage" | "search" | "blind";
 
 /**
  * A bot's mind (M5, sim track). Bots build their own commands inside the sim
@@ -76,6 +79,14 @@ export interface BotBrain {
   // appended (M5 review)
   /** Times it got stuck on the way to the current goal; a few and it gives the goal up. */
   stuckCount: number;
+  // appended (feedback: flashbangs blind bots, sim/bot-blind.ts)
+  /** Where the flash that blinded it went off: it turns and backs away from it. */
+  flashX: number;
+  flashY: number;
+  /** Seconds of wild, blind spraying left (at where it last saw an enemy). */
+  sprayTimer: number;
+  /** Daze after a blindness wore off (s): added once to its next reaction. */
+  dazeTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -103,6 +114,10 @@ export function createBotBrain(): BotBrain {
     dodgeX: 0,
     dodgeY: 0,
     stuckCount: 0,
+    flashX: 0,
+    flashY: 0,
+    sprayTimer: 0,
+    dazeTimer: 0,
   };
 }
 
@@ -165,7 +180,7 @@ export interface Soldier {
   shotCount: number;
   /** Sniper scope level (0 = unscoped). */
   scope: number;
-  /** Grenade in hand: 0 none, 1 full throw primed, 2 lob primed. */
+  /** Grenade in hand: 0 none, 1 pin pulled (2 was the lob, gone: one throw, aimed at the cursor). */
   grenadeHold: 0 | 1 | 2;
   /** Seconds the melee swing / throw animation has left. */
   actionTimer: number;
@@ -225,6 +240,27 @@ export interface SmokeCloud {
   duration: number;
   /** Full radius once swollen (m). */
   radius: number;
+  // appended (feedback: CS2-style smoke carving, sim/smoke-carve.ts)
+  /** Holes bullets and blasts cleared through it, filling back in (at most CARVE.max). */
+  carves: SmokeCarve[];
+}
+
+/**
+ * A hole cleared through a smoke cloud (sim/smoke-carve.ts): a capsule round
+ * the segment (ax, ay)–(bx, by) — a bullet's tunnel; a blast's is a disc,
+ * both ends at its centre — open to `radius` when carved, closing to nothing
+ * over `refill` seconds.
+ */
+export interface SmokeCarve {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Full radius (m) when carved. */
+  radius: number;
+  /** The cloud's age when it was carved, and the seconds it takes to fill back in. */
+  at: number;
+  refill: number;
 }
 
 export interface DroppedWeapon {
@@ -297,7 +333,20 @@ export interface SimRules {
    * (client/game.ts), so the sim stays free of clocks and skies.
    */
   botFlashlights: boolean;
+  // appended (feedback: fair bot vision)
+  /**
+   * Half the width and height (m) of a bot's "screen": a bot sees only what a
+   * player standing where it stands would have in view (sim/bot-senses.ts
+   * `botView`). The defaults are a 1920 × 1080 player's view (15 m tall at
+   * 16:9); the client pushes its own view height (client/game.ts).
+   */
+  botViewHalfWidth: number;
+  botViewHalfHeight: number;
 }
+
+/** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
+const VIEW_HALF_HEIGHT = 7.5;
+const VIEW_ASPECT = 16 / 9;
 
 export const DEFAULT_RULES: SimRules = {
   godMode: false,
@@ -309,6 +358,8 @@ export const DEFAULT_RULES: SimRules = {
   friendlyFire: false,
   botRespawnDelay: 4,
   botFlashlights: false,
+  botViewHalfWidth: VIEW_HALF_HEIGHT * VIEW_ASPECT,
+  botViewHalfHeight: VIEW_HALF_HEIGHT,
 };
 
 export interface SimState {

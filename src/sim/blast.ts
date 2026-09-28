@@ -7,19 +7,25 @@
  *   walls stop it, a crate shields a blast on the floor, a grenade on a crate
  *   top reaches over the block). It hurts the thrower, and teammates only with
  *   friendly fire. Armour, god mode and deaths go through `damageTarget`.
+ *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
+ *   hole through smoke (sim/smoke-carve.ts).
  * - **Flashbang**: `flash`, then each living soldier who could see it (the
  *   height field, and dense smoke) is blinded by how directly they faced it
  *   and how close it was (`blind`). The whiteout holds, then fades
  *   (`decayBlind`, once per tick).
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
  *   starts (its size and density over time are `smokeExtent()`), then ends.
+ *   Bullets and HE blasts carve holes through it for a moment
+ *   (sim/smoke-carve.ts).
  */
 import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
+import { pushLoose } from "./blast-push";
 import { damageTarget } from "./damage";
 import type { Target } from "./hitscan";
 import { clearLine, smokeClear } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
+import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { Grenade, SmokeCloud, Soldier } from "./state";
 import { EYE_HEIGHT, TICK_DT } from "./types";
 
@@ -80,6 +86,10 @@ export function decayBlind(s: Soldier, dt = TICK_DT): void {
 /** An HE grenade goes off. */
 export function explodeHe(ctx: SimContext, g: Grenade): void {
   ctx.emit("explode", { grenadeId: g.id, ownerId: g.ownerId, x: g.x, y: g.y, z: g.z, radius: HE.radius });
+  // It blows a hole through any smoke it reaches (sim/smoke-carve.ts), which fills back in,
+  // and shoves the weapons on the floor and the grenades about (sim/blast-push.ts).
+  carveBlast(ctx, g.x, g.y, HE.radius);
+  pushLoose(ctx, g);
   const oz = g.z + HE.lift;
   for (const t of blastTargets(ctx, g)) {
     const distance = Math.hypot(t.x - g.x, t.y - g.y);
@@ -134,7 +144,7 @@ export function popFlash(ctx: SimContext, g: Grenade): void {
 /** A smoke grenade starts its cloud where it lies. */
 export function popSmoke(ctx: SimContext, g: Grenade): void {
   const st = ctx.state;
-  const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS };
+  const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] };
   st.smokes.push(cloud);
   ctx.emit("smoke", { grenadeId: g.id, smokeId: cloud.id, x: cloud.x, y: cloud.y, radius: cloud.radius, duration: cloud.duration });
   while (st.smokes.length > MAX_SMOKES) ctx.emit("smokeEnd", { smokeId: st.smokes.shift()!.id });
@@ -147,6 +157,7 @@ export function stepSmokes(ctx: SimContext): void {
     const c = st.smokes[i]!;
     c.age += TICK_DT;
     if (c.age < c.duration) {
+      pruneCarves(c);
       i++;
       continue;
     }

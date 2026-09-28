@@ -48,6 +48,18 @@ export async function reopen(page: Page, query: string): Promise<void> {
   if (fatal) fail(`reopen(${query}): ${fatal}`);
 }
 
+/**
+ * Render one frame and wait for the GPU: the first frame after the shaders
+ * are built still takes the driver tens of seconds (it finishes each program
+ * on first use), longer than a screenshot waits.
+ */
+export async function warmUp(page: Page): Promise<void> {
+  const ms = await page.evaluate(
+    "(() => { const g = __echo.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()",
+  );
+  console.log(`[shot] warm-up frame: ${ms} ms`);
+}
+
 /** Fail the run (exit code 1) with a message, without stopping the scenario. */
 export function fail(message: string): void {
   console.log(`[shot] CHECK FAILED: ${message}`);

@@ -16,10 +16,13 @@
  * Smoke: a cloud whose density is at least SMOKE_BLOCKS_SIGHT hides what lies
  * more than SMOKE_SEE_DEPTH into it along the line (two soldiers standing
  * close together inside a cloud still see each other). Sizes come from
- * `smokeExtent()` so the renderer's fog and the sim agree.
+ * `smokeExtent()` so the renderer's fog and the sim agree. Holes bullets and
+ * blasts carved through a cloud (sim/smoke-carve.ts) are not dense: only
+ * the dense stretches of the line count toward that depth.
  */
 import { traceTiles, type TileQuery } from "./hitscan";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
+import { DENSE_END, DENSE_START, denseSpans } from "./smoke-carve";
 import type { SmokeCloud } from "./state";
 
 /** Metres of dense smoke a line of sight can cross before it is blocked. */
@@ -56,14 +59,43 @@ export function smokeChord(c: Readonly<SmokeCloud>, ax: number, ay: number, bx: 
   return Math.max(0, Math.min(len, -b + s) - Math.max(0, -b - s));
 }
 
-/** No dense cloud hides b from a. */
+/** No dense cloud hides b from a (holes bullets and blasts carved through a cloud let sight through). */
 export function smokeClear(smokes: readonly SmokeCloud[], ax: number, ay: number, bx: number, by: number): boolean {
   for (const c of smokes) {
     smokeExtent(c, extent);
     if (extent.density < SMOKE_BLOCKS_SIGHT) continue;
-    if (smokeChord(c, ax, ay, bx, by, extent.radius) > SMOKE_SEE_DEPTH) return false;
+    const dense = c.carves.length > 0 ? denseLength(c, ax, ay, bx, by) : smokeChord(c, ax, ay, bx, by, extent.radius);
+    if (dense > SMOKE_SEE_DEPTH) return false;
   }
   return true;
+}
+
+/** Metres of the segment a–b in dense smoke of this cloud, its carved holes left out (0 for a thin cloud). */
+export function denseLength(c: Readonly<SmokeCloud>, ax: number, ay: number, bx: number, by: number): number {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1e-12) return 0;
+  const n = denseSpans(c, ax, ay, (bx - ax) / len, (by - ay) / len, len);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += DENSE_END[i]! - DENSE_START[i]!;
+  return sum;
+}
+
+/**
+ * How far along the ray from (ox, oy) in the unit direction (dx, dy) this
+ * cloud lets the eye see the floor (Infinity: it hides nothing): where the
+ * dense smoke crossed, holes left out, reaches SMOKE_SEE_DEPTH. A segment of
+ * length len is clear of the cloud exactly when len <= the reach — the eye
+ * row's rule (client/sight.ts, the GPU) and `smokeClear`'s agree.
+ */
+export function smokeSeeReach(c: Readonly<SmokeCloud>, ox: number, oy: number, dx: number, dy: number, max: number): number {
+  const n = denseSpans(c, ox, oy, dx, dy, max);
+  let seen = 0;
+  for (let i = 0; i < n; i++) {
+    const span = DENSE_END[i]! - DENSE_START[i]!;
+    if (seen + span > SMOKE_SEE_DEPTH) return DENSE_START[i]! + (SMOKE_SEE_DEPTH - seen);
+    seen += span;
+  }
+  return Infinity;
 }
 
 /** Sight between two floor points: no solid tile and no dense smoke in between. */

@@ -9,7 +9,7 @@
  * whiteout). Enemies' effects the local eye cannot see are not drawn (the
  * fog of war); explosion light always is.
  */
-import { FUSE, predictArc, throwLaunch } from "../../sim/grenades";
+import { throwArc } from "../../sim/grenades";
 import { registerDebug } from "../debug-ext";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
@@ -57,11 +57,11 @@ export function effectsSystem(): ClientSystem {
       );
       registerDebug("effects", {
         stats: () => ({ ...debugStats(env, ctx), ...drawn }),
-        /** Where the local player's grenade would end up thrown at (x, y): end point, bounces, rested. */
-        arc: (x: number, y: number, lob = false) => {
+        /** Where the local player's grenade would end up thrown at (x, y) (one throw, aimed there): end point, bounces, rested. */
+        arc: (x: number, y: number) => {
           const s = ctx.sim.soldier(ctx.localId);
           if (!s) return null;
-          const a = predictArc(ctx.sim.map, throwLaunch({ x: s.x, y: s.y, vx: 0, vy: 0, aim: Math.atan2(y - s.y, x - s.x) }, lob), FUSE[s.grenadeKind]);
+          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y) }, s.grenadeKind);
           return { end: a.end, bounces: a.bounces.length, rested: a.rested };
         },
       });

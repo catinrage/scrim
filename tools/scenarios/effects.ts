@@ -205,7 +205,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await grenadeInHand(page, "he");
     await run(page, "__echo.setAim(56.5, 41.5)");
     await pin(page, 54.5, 41.5, 9);
-    await hold(page, 0.3, { buttons: ALT });
+    await hold(page, 0.3, { buttons: FIRE });
     await stepUntil(page, "__echo.game.sim.state.grenades.length > 0", 0.5);
     await arm(page, "carbine");
     await stepUntil(page, "(fx().events.explode || 0) > 1", 3);
@@ -221,7 +221,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await unpin(page);
   },
 
-  /** A flashbang lobbed ahead while facing it: whiteout, the afterimage, recovery. */
+  /** A flashbang thrown a few metres ahead while facing it: whiteout, the afterimage, recovery. */
   async "fx-flash"(page, snap) {
     await still(page);
     await run(page, "__echo.teleport(24.5, 13.5)");
@@ -229,8 +229,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await grenadeInHand(page, "flash");
     await run(page, "__echo.debugStep(0.3)");
     await warmUp(page);
-    await hold(page, 0.3, { buttons: ALT });
-    await snap("lob-arc");
+    await hold(page, 0.3, { buttons: FIRE });
+    await snap("throw-arc");
     await stepUntil(page, "(fx().events.flash || 0) > 0", 3);
     await snap("pop");
     const p0 = await postState(page);
@@ -255,7 +255,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await run(page, "__echo.debugStep(0.3)");
     await warmUp(page);
     await pin(page, 25, 15, 13);
-    await hold(page, 0.3, { buttons: ALT });
+    await hold(page, 0.3, { buttons: FIRE });
     await stepUntil(page, "(fx().events.smoke || 0) > 0", 3);
     await hold(page, 0.5);
     await snap("swelling-0.5s");

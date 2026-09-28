@@ -75,11 +75,11 @@ async function equip(page: Page, id: string, slot: number, mag: number): Promise
   await step(page, 1.2);
 }
 
-/** Pin, hold, release: a full throw at (x, y) with a grenade of `kind` drawn. */
-async function throwGrenade(page: Page, kind: string, x: number, y: number, lob = false): Promise<void> {
+/** Pin, hold, release: a throw to (x, y) with a grenade of `kind` drawn. */
+async function throwGrenade(page: Page, kind: string, x: number, y: number): Promise<void> {
   await run(page, `(() => { const s = ${me}; s.activeSlot = 3; s.grenadeKind = "${kind}"; s.drawTimer = 0; s.actionTimer = 0; })()`);
   await run(page, `__echo.setAim(${x}, ${y})`);
-  await step(page, 0.35, `{ buttons: __echo.BUTTON.${lob ? "Alt" : "Fire"} }`);
+  await step(page, 0.35, "{ buttons: __echo.BUTTON.Fire }");
   await step(page, 1 / 60);
 }
 
@@ -136,12 +136,12 @@ async function grenades(page: Page): Promise<void> {
   await run(page, "__echo.teleport(21.5, 3.5)");
   await throwGrenade(page, "he", 27, 4.5);
   await step(page, 2.2);
-  await throwGrenade(page, "flash", 25.5, 3.5, true);
+  await throwGrenade(page, "flash", 25.5, 3.5);
   await step(page, 1.8);
   const s = await stats(page);
   console.log(`after the flashbang: muffle ${JSON.stringify(await run(page, "__echo.ext.audio.stats().muffle"))}, ringing ${JSON.stringify(await run(page, "__echo.ext.audio.stats().ringing"))}, played ${s.played.tinnitus ?? 0} ringing cue(s)`);
   await run(page, "__echo.teleport(12.5, 6.5)");
-  await throwGrenade(page, "smoke", 16, 6.5, true);
+  await throwGrenade(page, "smoke", 16, 6.5);
   await step(page, 3);
   await run(page, "__echo.setAim(null)");
   // Let the cloud run out before anything else (rendering from inside smoke is slow under SwiftShader).

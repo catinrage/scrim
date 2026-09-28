@@ -2,11 +2,13 @@
  * One trigger pull of a gun: the `shot` (muzzle flash, sound, casing, kick),
  * then for each bullet or pellet a hitscan ray, the `whizz` of soldiers it
  * passed close to, its `bullet` (tracer), and what it did at the end — an
- * `impact` on a wall or the floor, or a `hit` on a body.
+ * `impact` on a wall or the floor, or a `hit` on a body. A bullet through a
+ * smoke cloud carves a tunnel along its line (`smokeCarve`, sim/smoke-carve.ts).
  */
 import type { SimContext } from "./context";
 import { damageTarget, falloffDamage } from "./damage";
 import { nearMisses, traceRay, traceTiles, type RayResult, type Target } from "./hitscan";
+import { carveBullet } from "./smoke-carve";
 import { afterShot, shotDirections, spreadCone } from "./spread";
 import type { Soldier, WeaponItem } from "./state";
 import { AIM_HEIGHT } from "./types";
@@ -76,6 +78,8 @@ export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: Weapo
     const x0 = s.x + Math.cos(angle) * start;
     const y0 = s.y + Math.sin(angle) * start;
     ctx.emit("bullet", { soldierId: s.id, weapon: def.id, x0, y0, x1: r.x, y1: r.y, z: AIM_HEIGHT, tracer, end: r.end });
+    // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
+    if (ctx.state.smokes.length > 0) carveBullet(ctx, s.x, s.y, r.x, r.y);
     if (r.target) {
       const target = r.target;
       damageTarget(ctx, target, {

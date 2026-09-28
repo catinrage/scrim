@@ -1,0 +1,137 @@
+/**
+ * Flashbangs on bots (user feedback: "flash bangs do not have any effect on
+ * bots"). A bot's whiteout is the soldier's `flashBlind` (sim/blast.ts: it
+ * holds for `flashHold`, then fades), and it scales everything smoothly:
+ *
+ * - **Partly blinded** (below BLIND.limit): its screen shrinks
+ *   (`sightScale`, sim/bot-senses.ts), its aim wanders much further
+ *   (`blindAimError`, added to the brain's settled error) and it turns
+ *   slower (`turnScale`).
+ * - **Blinded** (at BLIND.limit or more): it sees nothing, drops the fight
+ *   and panics like a CS player (`panic`, mode "blind"): a bot flashed
+ *   mid-fight may spray briefly and wildly at where it last saw the enemy;
+ *   then it turns its face away from the flash and staggers back from it
+ *   while the whiteout holds, and stands turned away while it fades.
+ * - **Recovering** (`recover`): it goes to look where it last saw (or heard)
+ *   the enemy — or where the flash came from — and the next enemy it sees
+ *   takes a fresh reaction (no quick re-sight) plus a short daze, with a
+ *   fresh aim error, while what is left of the whiteout still shrinks its
+ *   view and spoils its aim.
+ *
+ * Teammates' flashes blind bots just the same (sim/blast.ts blinds everyone
+ * who could see the flash). Everything here is deterministic: randomness only
+ * from the state's RNG.
+ */
+import type { Vec2 } from "../core/math";
+import type { Intent } from "./bots";
+import { BUTTON } from "./command";
+import type { SimContext } from "./context";
+import { heldItem } from "./loadout";
+import { nextRandom, randomRange } from "./random";
+import { isReloading } from "./reload";
+import { activeWeapon } from "./soldiers";
+import type { BotBrain, Soldier } from "./state";
+import { TICK_DT } from "./types";
+import { WEAPONS } from "./weapons-data";
+
+type Span = readonly [number, number];
+
+export const BLIND = {
+  /** At or past this whiteout a bot sees nothing and panics. */
+  limit: 0.5,
+  /** Extra aim error (rad) at a full whiteout, scaled by the amount. */
+  aimError: 0.8,
+  /** Share of the turn rate lost at the limit (and beyond). */
+  turnLoss: 0.7,
+  /** Chance that a bot blinded mid-fight sprays at where it last saw the enemy, and for how long (s). */
+  sprayChance: 0.5,
+  spray: [0.3, 0.7] as Span,
+  /** How wild the spray is: aim swing (rad) either side, and how fast it swings (rad/s). */
+  sprayError: 0.35,
+  spraySway: 9,
+  /** How far it sways from side to side as it staggers back (share of its step), and how fast (rad/s). */
+  stagger: 0.45,
+  staggerRate: 5,
+  /** Daze added once to its first reaction after the blindness wears off (s). */
+  daze: [0.3, 0.6] as Span,
+  /** A fight lost this recently (s) still counts as a fight when the flash hits (it may spray). */
+  fightMemory: 1,
+} as const;
+
+const ZERO: Vec2 = { x: 0, y: 0 };
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** Share of its screen a bot still sees at this whiteout: 1 clear, shrinking smoothly to 0 at the limit. */
+export function sightScale(amount: number): number {
+  const k = clamp01(amount / BLIND.limit);
+  return 1 - k * k;
+}
+
+/** Extra aim error (rad) at this whiteout. */
+export const blindAimError = (amount: number): number => BLIND.aimError * clamp01(amount);
+
+/** Share of its turn rate a bot keeps at this whiteout. */
+export const turnScale = (amount: number): number => 1 - BLIND.turnLoss * clamp01(amount / BLIND.limit);
+
+/** Blinded past the limit: it sees nothing and panics. */
+export const isBlinded = (s: Readonly<Soldier>): boolean => s.flashBlind >= BLIND.limit;
+
+/** A fully blinded bot's tick: drop the fight (the first tick), maybe spray, then turn away and stagger back. */
+export function panic(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
+  if (b.mode !== "blind") enterPanic(ctx, s, b);
+  if (b.sprayTimer > 0) {
+    b.sprayTimer = Math.max(0, b.sprayTimer - TICK_DT);
+    const toward = Math.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x);
+    const aim = toward + BLIND.sprayError * Math.sin(ctx.state.time * BLIND.spraySway + s.id * 1.3);
+    const aimDist = Math.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y);
+    return { move: ZERO, aim, aimDist, fire: ctx.state.rules.botsFire && loaded(s), exact: aim, tolerance: Math.PI, buttons: 0 };
+  }
+  const dx = s.x - b.flashX;
+  const dy = s.y - b.flashY;
+  const away = Math.hypot(dx, dy) > 1e-6 ? Math.atan2(dy, dx) : s.aim + Math.PI;
+  // While the whiteout holds it staggers back, weaving; as it fades it stands, still turned away.
+  if (s.flashHold <= 0) return { move: ZERO, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: 0 };
+  const weave = BLIND.stagger * Math.sin(ctx.state.time * BLIND.staggerRate + s.id * 2.1);
+  const mx = Math.cos(away) - Math.sin(away) * weave;
+  const my = Math.sin(away) + Math.cos(away) * weave;
+  const len = Math.hypot(mx, my);
+  return { move: { x: mx / len, y: my / len }, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: BUTTON.Walk };
+}
+
+/**
+ * The blindness wore off (below the limit): go and look where it last saw or
+ * heard the enemy (or where the flash came from). The next enemy it sees is
+ * a fresh sight, with a daze on top of the reaction.
+ */
+export function recover(ctx: SimContext, b: BotBrain): void {
+  b.mode = "search";
+  b.targetId = -1;
+  b.lostTimer = 0;
+  b.sprayTimer = 0;
+  b.dazeTimer = randomRange(ctx.state, BLIND.daze[0], BLIND.daze[1]);
+}
+
+/** Flashed past the limit: forget the target (a fresh reaction later), and maybe spray if it was fighting. */
+function enterPanic(ctx: SimContext, s: Soldier, b: BotBrain): void {
+  const fighting = b.mode === "engage" || (b.mode === "search" && b.lostTimer < BLIND.fightMemory);
+  b.mode = "blind";
+  b.targetId = -1;
+  b.burstLeft = 0;
+  b.stuckCount = 0;
+  if (!fighting) {
+    // Not fighting: it will go and look where the flash came from.
+    b.lastKnownX = b.flashX;
+    b.lastKnownY = b.flashY;
+    b.sprayTimer = 0;
+    return;
+  }
+  b.sprayTimer = loaded(s) && nextRandom(ctx.state) < BLIND.sprayChance ? randomRange(ctx.state, BLIND.spray[0], BLIND.spray[1]) : 0;
+}
+
+/** A gun in hand with rounds in it (the knife never sprays). */
+function loaded(s: Soldier): boolean {
+  if (WEAPONS[activeWeapon(s)].mode === "melee") return false;
+  const item = heldItem(s);
+  return item !== null && item.mag > 0 && !isReloading(s) && s.drawTimer <= 0;
+}

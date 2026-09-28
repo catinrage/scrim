@@ -67,20 +67,6 @@ export const ROLL_FRICTION: Readonly<Record<Surface, number>> = {
   flesh: 7,
 };
 
-const DEG = Math.PI / 180;
-
-/**
- * Throws (PLAN §4): a full throw and a short underhand lob. Released at chest
- * height, a full throw peaks at 2.16 m: over crates and low walls, never over
- * a 2.2 m wall — grenades bank off walls (PLAN §8 "Bank shot").
- */
-export const THROW = {
-  full: { speed: 14, pitch: 18 * DEG, height: 1.2 },
-  lob: { speed: 7, pitch: 35 * DEG, height: 1.0 },
-  /** Share of the thrower's own velocity the grenade carries. */
-  inherit: 1,
-} as const;
-
 export interface GrenadeBody {
   x: number;
   y: number;
@@ -135,21 +121,6 @@ const PULL_BACK = 1e-7;
 /** Events handled in one sub-step at most (a corner can take a few). */
 const MAX_EVENTS = 8;
 
-/** The body's velocity as it leaves the hand: aim direction, the throw's speed and pitch, plus the thrower's velocity. */
-export function throwLaunch(thrower: { x: number; y: number; vx: number; vy: number; aim: number }, lob: boolean): GrenadeBody {
-  const p = lob ? THROW.lob : THROW.full;
-  const h = p.speed * Math.cos(p.pitch);
-  return {
-    x: thrower.x,
-    y: thrower.y,
-    z: p.height,
-    vx: Math.cos(thrower.aim) * h + thrower.vx * THROW.inherit,
-    vy: Math.sin(thrower.aim) * h + thrower.vy * THROW.inherit,
-    vz: p.speed * Math.sin(p.pitch),
-    resting: false,
-  };
-}
-
 /**
  * Advance a body by `dt` (one tick by default), appending every contact to
  * `contacts`. `bodies`: soldiers and dummies in the way this tick (a body
@@ -182,8 +153,7 @@ export interface ArcPrediction {
  * The path a grenade leaving with `launch` will fly for `seconds` (its fuse,
  * say) or until it rests — exactly, since it runs the same physics (props
  * included; soldiers, who move, are not). Pure: the client calls it every
- * frame while a grenade is held
- * (`predictArc(sim.map, throwLaunch(soldier, lob), FUSE[kind])`).
+ * frame while a grenade is held (grenades.ts `throwArc`).
  */
 export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, seconds = 3): ArcPrediction {
   const b: GrenadeBody = { x: launch.x, y: launch.y, z: launch.z, vx: launch.vx, vy: launch.vy, vz: launch.vz, resting: launch.resting };
