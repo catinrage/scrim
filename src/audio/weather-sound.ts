@@ -14,6 +14,7 @@
  * - **Drips**: plinks off a roof's edge close by, a few a second.
  * - **Splash**: a running step on wet ground splashes (on the step's own
  *   voice, so it is placed, delayed and budgeted with it).
+ * - **Crunch**: a running step in lying snow packs it down.
  * - **Thunder**: a strike's crack and roll, delayed by its distance.
  */
 import type { AudioCore, Voice } from "./engine";
@@ -105,6 +106,21 @@ export class WeatherSound {
     if (!v || level < 0.03 || !this.core.ctx) return;
     this.core.burst(v.input, v.t, { freq: between(2000, 2800), freq1: 1300, q: 0.8, attack: 0.002, decay: between(0.05, 0.09), gain: 0.55 * level });
     if (puddles > 0.2) this.core.burst(v.input, v.t + 0.01, { freq: between(480, 700), freq1: 300, q: 1.2, attack: 0.004, decay: 0.12, gain: 0.4 * puddles * level });
+  }
+
+  /**
+   * A running step in lying snow (`depth` 0..1): the crunch of packing snow — a rapid run of tiny crackles over
+   * a soft, low thump — on the step's own voice.
+   */
+  crunch(v: Voice | null, depth: number): void {
+    if (!v || depth < 0.2 || !this.core.ctx) return;
+    const n = 4 + Math.floor(Math.random() * 4);
+    let t = v.t;
+    for (let k = 0; k < n; k++) {
+      this.core.burst(v.input, t, { freq: between(1300, 3600), q: between(1.5, 4), attack: 0.0008, decay: between(0.004, 0.012), gain: between(0.25, 0.6) * depth });
+      t += between(0.006, 0.016);
+    }
+    this.core.burst(v.input, v.t, { brown: true, type: "lowpass", freq: 320, q: 0.7, attack: 0.004, decay: 0.08, gain: 0.35 * depth });
   }
 
   /**

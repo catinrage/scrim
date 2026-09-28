@@ -7,7 +7,8 @@
  *
  * Pipeline per pixel: ray cast → material (MATERIALS: floors, faces, tops)
  * → decals (the world decal map on floors and tops, the face atlas on wall
- * faces: FACE_DECALS) → the weather on it (WEATHER_SURFACE: wet, puddles)
+ * faces: FACE_DECALS; snow lies under them, blowing sand and snow and the
+ * wet over them: WEATHER_SURFACE)
  * → lighting (LIGHTING: sun, sky, lights, shadows) → fog of war and mist.
  * Owned by the world+light track.
  */
@@ -111,13 +112,17 @@ void main() {
   float ao;
   if (h.face == 1 || h.ti.height > 0.0) {
     m = solidMat(h.face == 0, h.pos, h.n, h.tile, h.ti);
+    applySnow(m, h.pos, h.n, h.face == 0);
     if (h.face == 0) applyDecals(m, h.pos.xy);
     else applyFaceDecals(m, h.pos, h.n, h.tile);
+    applyBlowing(m, h.pos, h.face == 0, h.ti, true);
     applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);
     ao = m.ao;
   } else {
     m = floorMat(h.pos.xy, h.tile, h.ti);
+    applySnow(m, h.pos, h.n, true);
     applyDecals(m, h.pos.xy);
+    applyBlowing(m, h.pos, true, h.ti, false);
     applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);
     ao = m.ao * wallAO(h.pos);
   }

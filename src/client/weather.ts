@@ -50,7 +50,7 @@ export const WEATHER_LOOK: Readonly<Record<WeatherKind, WeatherLook>> = {
   mist: { rain: 0, snow: 0, mist: 1, storm: 0, overcast: 0.38 },
   rain: { rain: 1, snow: 0, mist: 0.15, storm: 0, overcast: 1 },
   storm: { rain: 1, snow: 0, mist: 0.22, storm: 1, overcast: 1 },
-  snow: { rain: 0, snow: 1, mist: 0.1, storm: 0, overcast: 0.9 },
+  snow: { rain: 0, snow: 1, mist: 0.1, storm: 0, overcast: 1 },
   blizzard: { rain: 0, snow: 1, mist: 0.35, storm: 0, overcast: 1 },
 };
 

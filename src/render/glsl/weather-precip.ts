@@ -29,7 +29,7 @@ import { PUDDLE_BASIN } from "./weather-surface";
 export const RAIN_TOP = 11;
 
 /** What a drop and a splash share: the box round the view, the hashes, and the light at a point. */
-const PRECIP_COMMON = /* glsl */ `
+export const PRECIP_COMMON = /* glsl */ `
 #define ROOF_H ${COVERED_ROOF_HEIGHT.toFixed(3)}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
 layout(location = 0) in vec2 aCorner;

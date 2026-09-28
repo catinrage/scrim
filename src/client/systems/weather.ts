@@ -120,6 +120,7 @@ export function weatherSystem(): ClientSystem {
       const budget = PRECIP_BUDGET[ctx.settings.graphicsQuality] ?? PRECIP_BUDGET.high;
       out.weather.drops = Math.round(budget.drops * ctx.weather.mix.rain);
       out.weather.splashes = Math.round(budget.splashes * ctx.weather.mix.rain);
+      out.weather.flakes = Math.round(budget.flakes * Math.min(1, ctx.weather.mix.snow * (1 + 0.35 * ctx.weather.blowingSnow)));
     },
   };
 }

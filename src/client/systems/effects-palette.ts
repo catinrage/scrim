@@ -50,6 +50,10 @@ export const FLOOR_BOUNCE: Readonly<Record<Surface, { restitution: number; slide
 /** Footprint strength by surface (0 = none) and the colour it presses in (premultiplied by the queue's alpha). */
 export const PRINT_STRENGTH: Readonly<Record<Surface, number>> = { sand: 0.62, earth: 0.45, stone: 0.14, wood: 0, metal: 0, cloth: 0, flesh: 0 };
 export const PRINT_COLOR: RGB = [0.1, 0.075, 0.05];
+/** A boot pressed into snow (weather round): a blue-grey hollow, strong, lasting SNOW_PRINT_LIFE times as long (less while it snows). */
+export const SNOW_PRINT_COLOR: RGB = [0.2, 0.24, 0.32];
+export const SNOW_PRINT_STRENGTH = 0.5;
+export const SNOW_PRINT_LIFE = 6;
 
 export const SPARK: RGB = [5.5, 3.2, 1.3];
 export const BLOOD: RGB = [0.46, 0.025, 0.02];

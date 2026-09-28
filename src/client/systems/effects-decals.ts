@@ -27,14 +27,17 @@ export const REFADE_EVERY = 0.5;
 interface Print {
   strength: number;
   born: number;
+  /** How much longer than a print on bare ground it holds and fades (snow keeps them: weather round). */
+  life: number;
   /** Its stamp, made once and re-sent (its alpha updated) at every rebuild. */
   stamp: DecalStamp;
 }
 
-/** A footprint's strength (0..1 of its own) at `age` seconds. */
-export function printFade(age: number): number {
-  if (age <= PRINT_HOLD) return 1;
-  return Math.max(0, 1 - (age - PRINT_HOLD) / PRINT_FADE);
+/** A footprint's strength (0..1 of its own) at `age` seconds; `life` stretches its hold and fade (snow). */
+export function printFade(age: number, life = 1): number {
+  const a = age / Math.max(life, 1e-3);
+  if (a <= PRINT_HOLD) return 1;
+  return Math.max(0, 1 - (a - PRINT_HOLD) / PRINT_FADE);
 }
 
 const FADE_STAMP: DecalStamp = { x: 0, y: 0, radius: 1, rot: 0, kind: DECAL_KIND.FadeLayer, color: [0, 0, 0], alpha: 0, seed: 0 };
@@ -72,10 +75,10 @@ export class DecalQueue {
     }
   }
 
-  /** A footprint (toe along `rot`), `strength` 0..1 by surface. */
-  addPrint(x: number, y: number, rot: number, strength: number, color: RGB, seed: number): void {
+  /** A footprint (toe along `rot`), `strength` 0..1 by surface; `life` stretches how long it lasts (snow). */
+  addPrint(x: number, y: number, rot: number, strength: number, color: RGB, seed: number, life = 1): void {
     const stamp: DecalStamp = { x, y, z: 0, radius: 0.17, rot, kind: DECAL_KIND.Footprint, color, alpha: strength, seed };
-    const p: Print = { strength, born: this.time, stamp };
+    const p: Print = { strength, born: this.time, life, stamp };
     this.prints.push(p);
     this.newPrints.push(p);
     if (this.prints.length > MAX_PRINTS) {
@@ -88,7 +91,7 @@ export class DecalQueue {
   update(dt: number, visibility: VisibilityQuery | null): void {
     this.time += dt;
     const before = this.prints.length;
-    while (this.prints.length > 0 && printFade(this.time - this.prints[0]!.born) <= 0) this.prints.shift();
+    while (this.prints.length > 0 && printFade(this.time - this.prints[0]!.born, this.prints[0]!.life) <= 0) this.prints.shift();
     if (this.prints.length !== before) this.dirty = true;
     const n = this.hidden.length;
     if (!visibility || n === 0) return;
@@ -112,7 +115,7 @@ export class DecalQueue {
   flush(out: DecalStamp[]): void {
     // Prints are in birth order: the oldest is the first to fade. A print dropped or run out
     // waits for the next rebuild too (at most REFADE_EVERY): each one is a full-map copy.
-    const fading = this.prints.length > 0 && this.time - this.prints[0]!.born > PRINT_HOLD;
+    const fading = this.prints.length > 0 && this.time - this.prints[0]!.born > PRINT_HOLD * this.prints[0]!.life;
     const refade = (this.dirty || fading) && this.time >= this.refadeAt;
     const room = MAX_STAMPS - (refade ? this.prints.length + 1 : this.newPrints.length);
     const n = Math.min(this.pending.length, Math.max(0, room));
@@ -147,7 +150,7 @@ export class DecalQueue {
 
   /** The print's own stamp at its current strength (the renderer packs it this frame). */
   private printStamp(p: Print): DecalStamp {
-    p.stamp.alpha = p.strength * printFade(this.time - p.born);
+    p.stamp.alpha = p.strength * printFade(this.time - p.born, p.life);
     return p.stamp;
   }
 }

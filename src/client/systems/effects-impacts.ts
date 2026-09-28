@@ -25,6 +25,9 @@ import {
   HOLE,
   PRINT_COLOR,
   PRINT_STRENGTH,
+  SNOW_PRINT_COLOR,
+  SNOW_PRINT_LIFE,
+  SNOW_PRINT_STRENGTH,
   SPARK,
   SPARKS,
   STRAW,
@@ -257,8 +260,12 @@ export function onStep(fx: FxEnv, e: SimEventMap["step"]): void {
   const side = e.foot === 0 ? 1 : -1;
   const px = e.x + Math.sin(heading) * 0.1 * side;
   const py = e.y - Math.cos(heading) * 0.1 * side;
-  const strength = PRINT_STRENGTH[e.surface];
-  if (strength > 0 && ctx.sim.map.groundAt(px, py) === 0) fx.decals.addPrint(px, py, heading, strength, PRINT_COLOR, rng.next());
+  // In lying snow (weather round) a boot presses a blue-grey hollow that lasts, whatever lies under it; falling snow fills it sooner.
+  const snow = ctx.weather.ground.snowCover;
+  const inSnow = snow > 0.25 && !ctx.sim.map.isCovered(Math.floor(px), Math.floor(py));
+  const strength = inSnow ? Math.max(PRINT_STRENGTH[e.surface], SNOW_PRINT_STRENGTH * Math.min(1, (snow - 0.25) / 0.35)) : PRINT_STRENGTH[e.surface];
+  const life = inSnow ? SNOW_PRINT_LIFE * (1 - 0.5 * ctx.weather.mix.snow) : 1;
+  if (strength > 0 && ctx.sim.map.groundAt(px, py) === 0) fx.decals.addPrint(px, py, heading, strength, inSnow ? SNOW_PRINT_COLOR : PRINT_COLOR, rng.next(), life);
   if (!e.loud || (e.surface !== "sand" && e.surface !== "earth")) return;
   const n = fx.budget(ctx.lit, e.surface === "sand" ? 3 : 2, TIER.Cosmetic);
   for (let i = 0; i < n; i++) {

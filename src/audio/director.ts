@@ -197,10 +197,11 @@ export class AudioDirector implements CueWorld {
     const room = cue.echo && this.rooms ? this.rooms.at(cue.x, cue.y) : null;
     const v = playCue(this.core, cue, p, room, at);
     if (!v) return null;
-    // A running step on wet, open ground splashes (weather round).
+    // A running step on wet, open ground splashes; in lying snow it crunches (weather round).
     const ground = this.game?.weather.ground;
-    if (cue.name === "step" && ground && ground.wet > 0.1 && !this.game!.sim.map.isCovered(Math.floor(cue.x), Math.floor(cue.y))) {
-      this.weather.splash(v, splashLevel(ground.wet, ground.puddles), ground.puddles);
+    if (cue.name === "step" && ground && !this.game!.sim.map.isCovered(Math.floor(cue.x), Math.floor(cue.y))) {
+      if (ground.snowCover > 0.3) this.weather.crunch(v, ground.snowCover);
+      else if (ground.wet > 0.1) this.weather.splash(v, splashLevel(ground.wet, ground.puddles), ground.puddles);
     }
     this.count(cue);
     if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);

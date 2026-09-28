@@ -95,7 +95,19 @@ float hitBox(vec2 c, float rot, vec2 he, float z0, float z1, out vec3 n, out vec
 
 /** Light one layer of a prop at a world point with a world normal (premultiplied). */
 vec4 litLayer(vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3 pos) {
-  vec3 col = shade(pos, normalize(n), alb, spec, gloss, 1.0) + emi;
+  vec3 N = normalize(n);
+  // The weather on props in the open (weather round): rain darkens them and makes them shine; snow settles on
+  // whatever faces the sky (the well's rim, a drum's lid, the palms' fronds, the awnings).
+  if (uWeather2.x > 0.0 || uWeather2.z > 0.0) {
+    float open = 1.0 - roofAt(pos, vec3(0.0, 0.0, 1.0));
+    float wet = uWeather2.x * open;
+    alb *= 1.0 - 0.3 * wet;
+    spec = mix(spec, 0.35, wet * 0.6);
+    gloss = mix(gloss, 50.0, wet * 0.6);
+    float snow = uWeather2.z * open * smoothstep(0.35, 0.85, N.z);
+    alb = mix(alb, vec3(0.85, 0.87, 0.91), snow * 0.9);
+  }
+  vec3 col = shade(pos, N, alb, spec, gloss, 1.0) + emi;
   return vec4(col * a, a);
 }
 

@@ -14,10 +14,14 @@
  * - **Shelter**: covered tiles stay dry; a drip line just outside a roof's
  *   edge, where the water pours off, is soaked and floods first; blown rain
  *   wets a hand's breadth in under the edge.
+ * - **Snow** lies on the tops in the open (applySnow, before the decals):
+ *   hollows first, drifts in the lee of walls; sand and snow blow along the
+ *   ground in a gale (applyBlowing).
  *
  * Free when dry: one uniform test. Requires HEADER, NOISE, WORLD, LIGHTING
  * and MATERIALS (the Mat struct) before it.
  */
+import { LEE_HEIGHT, LEE_REACH, LEE_STEPS } from "../../client/weather-cover";
 import { FLOOR, WALL } from "../../sim/map-types";
 
 /** How low spots are laid out across the ground (splashes read it too, glsl/weather-precip.ts). */
@@ -86,6 +90,67 @@ vec2 rainExposure(vec3 pos, vec3 n) {
   float open = mix(1.0, blown, roof);
   float drip = pos.z < 0.05 ? (1.0 - smoothstep(0.08, 0.5, outside)) * step(0.0, outside) : 0.0;
   return vec2(max(open, drip), drip);
+}
+
+/**
+ * Snow lying on a top (uWeather2.z, the ground's memory): in the open only;
+ * thin, it gathers in the hollows and joints first and the bumps poke
+ * through; deep, it smooths everything; it piles into drifts in the lee of
+ * walls (solids upwind); a gale scours the open ground. Before the decals, so
+ * prints and blood lie on it.
+ */
+void applySnow(inout Mat m, vec3 pos, vec3 n, bool top) {
+  float cover = uWeather2.z;
+  if (cover <= 0.0 || !top) return;
+  float open = 1.0 - roofAt(pos, n);
+  if (open <= 0.001) return;
+  // The lee of walls upwind (client/weather-cover.ts leeOf is the CPU twin).
+  vec2 wd = length(uEnv.xy) > 0.05 ? normalize(uEnv.xy) : vec2(0.93, 0.37);
+  float lee = 0.0;
+  for (int k = 1; k <= 3 + LOOP_ZERO; k++) {
+    float d = float(k) * ${LEE_STEPS[0].toFixed(3)};
+    float h = heightAt(ivec2(floor(pos.xy - wd * d)));
+    if (h > pos.z + 0.3) lee = max(lee, (1.0 - d / ${LEE_REACH.toFixed(3)}) * min(1.0, (h - pos.z) / ${LEE_HEIGHT.toFixed(3)}));
+  }
+  vec3 un = vnoiseD(pos.xy * 0.8 + 7.0);
+  float uneven = un.x * 0.65 + vnoise(pos.xy * 3.1) * 0.35;
+  float cavity = 1.0 - m.ao;
+  float bumps = 1.0 - m.n.z;
+  float depth = cover * (0.72 + 0.5 * uneven) + cavity * 0.5 * cover - bumps * 0.8 * (1.0 - cover) + lee * cover * 0.9 - uWeather3.y * 0.18 * (1.0 - lee);
+  float c = smoothstep(0.26, 0.52, depth) * open;
+  if (c <= 0.001) return;
+  // Snow: white with a little grain, gently rolling; a glint here and there where the sun catches a crystal.
+  vec3 snowAlb = vec3(0.85, 0.87, 0.91) * (0.93 + 0.07 * uneven);
+  vec3 sn = normalize(vec3(-un.yz * (0.08 + 0.1 * lee), 1.0));
+  float glint = step(0.994, hash1(ivec2(floor(pos.xy * 90.0)))) * smoothstep(0.6, 0.9, c);
+  m.albedo = mix(m.albedo, snowAlb, c);
+  m.n = normalize(mix(m.n, sn, c));
+  m.spec = mix(m.spec, 0.1 + glint * 3.0, c);
+  m.gloss = mix(m.gloss, 24.0 + glint * 300.0, c);
+  m.ao = mix(m.ao, 1.0, c * 0.7);
+}
+
+/**
+ * Sand and snow blown along the ground (uWeather3.xy): pale streamers racing
+ * downwind over the floors, long along the wind and thin across it, their
+ * pattern drifting with it (uWeather5.zw). After the decals: they blow over
+ * everything on the ground.
+ */
+void applyBlowing(inout Mat m, vec3 pos, bool top, Tile ti, bool solid) {
+  float dust = solid ? 0.0 : uWeather3.x * (ti.floorMat == ${FLOOR.sand} ? 1.0 : 0.45);
+  float snow = uWeather3.y * smoothstep(0.2, 0.6, uWeather2.z);
+  if ((dust <= 0.0 && snow <= 0.0) || !top || pos.z > 1.2) return;
+  float speed = length(uEnv.xy);
+  if (speed < 0.5) return;
+  vec2 d = uEnv.xy / speed;
+  vec2 q = pos.xy - uWeather5.zw;
+  float along = dot(q, d);
+  float across = dot(q, vec2(-d.y, d.x));
+  float n = gnoise(vec2(along * 0.3, across * 2.4)) * 0.6 + gnoise(vec2(along * 0.85, across * 5.5) + 3.1) * 0.4;
+  float streak = smoothstep(0.08, 0.62, n) * (1.0 - roofAt(pos, vec3(0.0, 0.0, 1.0)));
+  m.albedo = mix(m.albedo, vec3(0.93, 0.78, 0.56), streak * dust * 0.5);
+  m.albedo = mix(m.albedo, vec3(0.95, 0.96, 0.99), streak * snow * 0.6);
+  m.n = normalize(mix(m.n, vec3(0.0, 0.0, 1.0), streak * max(dust, snow) * 0.5));
 }
 
 /** Wet the surface (the ground's memory, uWeather2.xy): darker, richer, a sheen; puddles in the low spots. */
