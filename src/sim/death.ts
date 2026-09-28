@@ -1,0 +1,76 @@
+/**
+ * A soldier's death (PLAN §4) — the game's rules for it, apart from the
+ * damage that caused it (sim/damage.ts): the reload and scope stop, the body
+ * stops where it stands, the score counts it (not for teammates or
+ * yourself), the respawn clock starts (sim/respawn.ts brings it back), and
+ * the gun in hand flies loose along the killing blow, a little to one side,
+ * clear of the body. The foundation's Sandbox mode takes the scoring and the
+ * flung gun as its `onKill` (docs/design/foundation.md §3.9).
+ */
+import type { SimContext } from "./context";
+import type { DamageInfo } from "./damage";
+import { spawnDrop } from "./drops";
+import { setScope } from "./loadout";
+import { nextRandom } from "./random";
+import { cancelReload } from "./reload";
+import type { Soldier } from "./state";
+
+/**
+ * Throw speeds (m/s) of the gun a soldier dies with: it flies past where the
+ * body falls and off to one side of the blow (`side`, rad, either way), so it
+ * comes to rest clear of the corpse (the body lies ~1.9 m along the blow,
+ * rig/death.ts).
+ */
+export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
+
+/**
+ * Death: the reload and scope stop, the body stops where it stands, the score
+ * counts it (not for teammates or yourself), the respawn clock starts, and the
+ * weapon in hand falls along the killing blow.
+ */
+export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {
+  const st = ctx.state;
+  cancelReload(ctx, victim);
+  setScope(ctx, victim, 0);
+  victim.alive = false;
+  victim.hp = 0;
+  victim.vx = 0;
+  victim.vy = 0;
+  victim.drawTimer = 0;
+  victim.grenadeHold = 0;
+  victim.actionTimer = 0;
+  victim.deaths++;
+  const killer = st.soldiers.find((o) => o.id === info.attackerId);
+  if (killer && killer !== victim && killer.team !== victim.team) killer.kills++;
+  victim.respawnTimer = victim.isBot ? st.rules.botRespawnDelay : st.rules.respawnDelay;
+  ctx.emit("death", {
+    victimId: victim.id,
+    victimKind: "soldier",
+    killerId: info.attackerId,
+    source: info.source,
+    x: victim.x,
+    y: victim.y,
+    angle: info.angle,
+    headshot: info.headshot ?? false,
+  });
+  dropOnDeath(ctx, victim, info.angle);
+}
+
+/** The slot of the gun a dead soldier lets go of: the one in hand, else the best one carried. */
+function deathSlot(s: Soldier): 0 | 1 | null {
+  if ((s.activeSlot === 0 || s.activeSlot === 1) && s.slots[s.activeSlot]) return s.activeSlot;
+  if (s.slots[0]) return 0;
+  return s.slots[1] ? 1 : null;
+}
+
+/** A dead soldier's gun flies loose along the killing blow. */
+export function dropOnDeath(ctx: SimContext, s: Soldier, angle: number): void {
+  const slot = deathSlot(s);
+  if (slot === null) return;
+  const item = s.slots[slot]!;
+  s.slots[slot] = null;
+  const st = ctx.state;
+  const [least, most] = DEATH_FLING.side;
+  const side = (nextRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * nextRandom(st));
+  spawnDrop(ctx, s, item, angle + side, DEATH_FLING);
+}

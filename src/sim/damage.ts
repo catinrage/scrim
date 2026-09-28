@@ -1,16 +1,15 @@
 /**
  * Damage (PLAN §4): per-weapon falloff with distance, armour (0–100) absorbing
- * half of each hit while it lasts, god mode for human soldiers, and death —
- * killer, weapon and direction (the body falls along it; the kill feed shows
- * it), the score, and the weapon dropped as a pickup. Grenades (sim track,
- * part 2) deal their damage through `damageTarget` too.
+ * half of each hit while it lasts, god mode for human soldiers, and the `hit`
+ * — then, at 0 hp, death (sim/death.ts: killer, weapon and direction — the
+ * body falls along it; the kill feed shows it —, the score, and the weapon
+ * dropped as a pickup). Grenades (sim track, part 2) deal their damage
+ * through `damageTarget` too.
  */
 import type { SimContext } from "./context";
+import { killSoldier } from "./death";
 import { damageDummy } from "./dummies";
-import { dropOnDeath } from "./drops";
 import type { Target } from "./hitscan";
-import { setScope } from "./loadout";
-import { cancelReload } from "./reload";
 import type { Soldier } from "./state";
 import type { DamageSource } from "./types";
 import type { WeaponDef } from "./weapons-data";
@@ -83,37 +82,4 @@ export function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo
     ...(info.distance !== undefined ? { distance: info.distance } : {}),
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, info);
-}
-
-/**
- * Death: the reload and scope stop, the body stops where it stands, the score
- * counts it (not for teammates or yourself), the respawn clock starts, and the
- * weapon in hand falls along the killing blow.
- */
-function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {
-  const st = ctx.state;
-  cancelReload(ctx, victim);
-  setScope(ctx, victim, 0);
-  victim.alive = false;
-  victim.hp = 0;
-  victim.vx = 0;
-  victim.vy = 0;
-  victim.drawTimer = 0;
-  victim.grenadeHold = 0;
-  victim.actionTimer = 0;
-  victim.deaths++;
-  const killer = st.soldiers.find((o) => o.id === info.attackerId);
-  if (killer && killer !== victim && killer.team !== victim.team) killer.kills++;
-  victim.respawnTimer = victim.isBot ? st.rules.botRespawnDelay : st.rules.respawnDelay;
-  ctx.emit("death", {
-    victimId: victim.id,
-    victimKind: "soldier",
-    killerId: info.attackerId,
-    source: info.source,
-    x: victim.x,
-    y: victim.y,
-    angle: info.angle,
-    headshot: info.headshot ?? false,
-  });
-  dropOnDeath(ctx, victim, info.angle);
 }

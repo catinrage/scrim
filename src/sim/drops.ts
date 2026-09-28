@@ -1,6 +1,6 @@
 /**
  * Weapons on the floor (PLAN §4): the gun a soldier dies with flies loose
- * along the killing blow (a little to one side, clear of the body) and settles as a pickup; G drops the gun in hand;
+ * along the killing blow (sim/death.ts) and settles as a pickup; G drops the gun in hand;
  * E picks up the nearest floor or rack weapon within reach (and not behind a
  * wall, however close), swapping out whatever was in that slot. Racks hand out a fresh weapon and refill after
  * RACK_RESPAWN seconds. Loose weapons tumble in 2.5D (gravity, a bounce,
@@ -43,13 +43,7 @@ const BOUNCE_MIN = 1.0;
 /** Sliding deceleration on the floor (m/s²) and how much speed a bounce or a wall costs. */
 const SLIDE_FRICTION = 6;
 const IMPACT_KEEP = 0.6;
-/**
- * Throw speeds (m/s): a death flings the gun; G tosses it forward; a swap just
- * lets go. The dying soldier's gun flies past where the body falls and off to
- * one side of the blow (`side`, rad, either way), so it comes to rest clear of
- * the corpse (the body lies ~1.9 m along the blow, rig/death.ts).
- */
-export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
+/** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */
 const TOSS = { speed: 3, up: 1.2 } as const;
 const SWAP = { speed: 1.2, up: 0.8 } as const;
 /** Spin (rad/s) a thrown weapon gets, at most. */
@@ -89,7 +83,7 @@ function fillRack(state: SimState, rack: RackState): void {
 }
 
 /** Let go of a weapon at a soldier's hands with a throw velocity. */
-function spawnDrop(ctx: SimContext, s: Soldier, item: WeaponItem, angle: number, fling: { speed: number; up: number }): void {
+export function spawnDrop(ctx: SimContext, s: Soldier, item: WeaponItem, angle: number, fling: { speed: number; up: number }): void {
   const st = ctx.state;
   const vx = Math.cos(angle) * fling.speed;
   const vy = Math.sin(angle) * fling.speed;
@@ -111,25 +105,6 @@ function spawnDrop(ctx: SimContext, s: Soldier, item: WeaponItem, angle: number,
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.id, x: d.x, y: d.y, vx, vy });
   const loose = st.drops.filter((x) => !x.fromRack);
   if (loose.length > MAX_DROPS) st.drops.splice(st.drops.indexOf(loose[0]!), 1);
-}
-
-/** The slot of the gun a dead soldier lets go of: the one in hand, else the best one carried. */
-function deathSlot(s: Soldier): 0 | 1 | null {
-  if ((s.activeSlot === 0 || s.activeSlot === 1) && s.slots[s.activeSlot]) return s.activeSlot;
-  if (s.slots[0]) return 0;
-  return s.slots[1] ? 1 : null;
-}
-
-/** A dead soldier's gun flies loose along the killing blow. */
-export function dropOnDeath(ctx: SimContext, s: Soldier, angle: number): void {
-  const slot = deathSlot(s);
-  if (slot === null) return;
-  const item = s.slots[slot]!;
-  s.slots[slot] = null;
-  const st = ctx.state;
-  const [least, most] = DEATH_FLING.side;
-  const side = (nextRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * nextRandom(st));
-  spawnDrop(ctx, s, item, angle + side, DEATH_FLING);
 }
 
 /** G: toss the gun in hand forward and raise the next best weapon. */
