@@ -45,6 +45,41 @@ async function stats(page: Page, label: string): Promise<void> {
   if (world.props <= 0) fail(`${label}: no props drawn`);
 }
 
+/** The GPU's occlusion rows against the CPU reference (client/sight.ts): fail if a row disagrees on more than 1 %. */
+async function compareRows(page: Page, label: string, minRows: number): Promise<void> {
+  const report = (await run(
+    page,
+    `(() => {
+      const g = __echo.game;
+      g.render();
+      const gpu = g.renderer.occlusion.readRows();
+      const lights = g.builder.lightViews.map((l) => ({ x: l.x, y: l.y, z: l.z, radius: l.radius, shadowRow: l.shadowRow }));
+      const cpu = __echo.ext.world.cpuRows(lights);
+      const rows = [0, ...lights.map((l) => l.shadowRow).filter((r) => r > 0)];
+      const out = [];
+      for (const r of rows) {
+        let bad = 0; let worst = 0; let n = 0;
+        for (let i = 0; i < 512; i++) {
+          for (let c = 0; c < 4; c++) {
+            const k = (r * 512 + i) * 4 + c;
+            const d = Math.abs(gpu[k] - cpu[k]);
+            const tol = 0.06 + Math.abs(cpu[k]) * 0.004;
+            n++;
+            if (d > tol) bad++;
+            worst = Math.max(worst, d);
+          }
+        }
+        out.push({ row: r, bad, n, worst: +worst.toFixed(3), reach0: +gpu[r * 512 * 4].toFixed(2) });
+      }
+      return JSON.stringify(out);
+    })()`,
+  )) as string;
+  const rows = JSON.parse(report) as { row: number; bad: number; n: number; worst: number }[];
+  for (const r of rows) console.log(`[world] ${label}: occlusion row ${r.row}: ${r.bad}/${r.n} texels differ (worst ${r.worst} m)`);
+  if (rows.length < minRows) fail(`${label}: expected at least ${minRows} rows, got ${rows.length}`);
+  for (const r of rows) if (r.bad > r.n * 0.01) fail(`${label}: occlusion row ${r.row}: ${r.bad} of ${r.n} texels disagree with the CPU`);
+}
+
 const pin = (x: number, y: number, viewHeight: number, height?: number) => `__echo.camera(${js({ x, y, viewHeight, ...(height ? { height } : {}) })})`;
 
 export const WORLD_SCENARIOS: Scenarios = {
@@ -150,37 +185,11 @@ export const WORLD_SCENARIOS: Scenarios = {
     await goTo(page, { x: 28.5, y: 7.5, aimX: 34, aimY: 7, time: "night", settle: 0.5 });
     await warmUp(page);
     await snap("night-arcade");
-    const report = (await run(
-      page,
-      `(() => {
-        const g = __echo.game;
-        g.render();
-        const gpu = g.renderer.occlusion.readRows();
-        const lights = g.builder.lightViews.map((l) => ({ x: l.x, y: l.y, z: l.z, radius: l.radius, shadowRow: l.shadowRow }));
-        const cpu = __echo.ext.world.cpuRows(lights);
-        const rows = [0, ...lights.map((l) => l.shadowRow).filter((r) => r > 0)];
-        const out = [];
-        for (const r of rows) {
-          let bad = 0; let worst = 0; let n = 0;
-          for (let i = 0; i < 512; i++) {
-            for (let c = 0; c < 4; c++) {
-              const k = (r * 512 + i) * 4 + c;
-              const d = Math.abs(gpu[k] - cpu[k]);
-              const tol = 0.06 + Math.abs(cpu[k]) * 0.004;
-              n++;
-              if (d > tol) bad++;
-              worst = Math.max(worst, d);
-            }
-          }
-          out.push({ row: r, bad, n, worst: +worst.toFixed(3), reach0: +gpu[r * 512 * 4].toFixed(2) });
-        }
-        return JSON.stringify(out);
-      })()`,
-    )) as string;
-    const rows = JSON.parse(report) as { row: number; bad: number; n: number; worst: number }[];
-    for (const r of rows) console.log(`[world] occlusion row ${r.row}: ${r.bad}/${r.n} texels differ (worst ${r.worst} m)`);
-    if (rows.length < 3) fail(`expected the eye row and lamp rows, got ${rows.length}`);
-    for (const r of rows) if (r.bad > r.n * 0.01) fail(`occlusion row ${r.row}: ${r.bad} of ${r.n} texels disagree with the CPU`);
+    await compareRows(page, "arcade", 3);
+    // Beside the courtyard palm: its trunk stops the eye's row as the sim's thin posts stop sight (GameMap.stems).
+    await goTo(page, { x: 24.5, y: 16.5, aimX: 30, aimY: 16.5, time: "night", settle: 0.5 });
+    await snap("night-palm");
+    await compareRows(page, "palm", 1);
     // Frame stats: a few frames, each waited for (SwiftShader times, not a real GPU's).
     const timing = (await run(
       page,

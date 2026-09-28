@@ -20,18 +20,37 @@
  * into events.
  */
 import type { BodyKind } from "./events";
+import type { Surface } from "./map-types";
 import { AIM_HEIGHT } from "./types";
 
 export interface TileQuery {
   isSolid(tx: number, ty: number): boolean;
 }
 
-/** What the line rule needs from a map: each tile's top (0 = open floor). */
+/**
+ * A thin upright post every line meets under the same rule as a tile (a
+ * palm's trunk, a floodlight's pole: `GameMap.stems`): a circle standing from
+ * the floor to `top`; a line crossing it below the top stops at its side.
+ */
+export interface LinePost {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly top: number;
+  readonly surface: Surface;
+}
+
+/** What the line rule needs from a map: each tile's top (0 = open floor), and the thin posts standing on it. */
 export interface HeightQuery {
   heightAt(tx: number, ty: number): number;
   /** Outside it every line is blocked, however high (absent: `heightAt` alone decides). */
   inBounds?(tx: number, ty: number): boolean;
+  /** Thin posts lines meet as well (absent: tiles only). */
+  readonly stems?: readonly LinePost[];
 }
+
+/** No posts: a line through the tiles only (reach along the floor, sound). */
+export const TILES_ONLY: readonly LinePost[] = [];
 
 /** Where a ray met a solid tile: distance, point, the tile, and the face normal (pointing out of it). */
 export interface TileHit {
@@ -49,6 +68,8 @@ export interface LineHit extends TileHit {
   /** Height of the line there (m): below the top on a face, the top itself on a top. */
   z: number;
   nz: number;
+  /** The thin post it met instead of a tile (tx, ty: the tile under the point). */
+  post?: LinePost;
 }
 
 /** A body a bullet can hit. */
@@ -199,9 +220,67 @@ function lowestIn(tx: number, ty: number): number {
  * floor direction (dx, dy), climbing `rise` metres per metre along the floor
  * (0: level, as bullets fly), for `maxDist` metres along the floor. Returns
  * the first solid whose top the line passes below (on its face, or on its top
- * where a falling line comes down into it), or null.
+ * where a falling line comes down into it), or null. `stems` (the map's thin
+ * posts by default; TILES_ONLY for none) follow the same rule.
  */
-export function traceLine(map: HeightQuery, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxDist: number): LineHit | null {
+export function traceLine(
+  map: HeightQuery,
+  x0: number,
+  y0: number,
+  z0: number,
+  dx: number,
+  dy: number,
+  rise: number,
+  maxDist: number,
+  stems: readonly LinePost[] = map.stems ?? TILES_ONLY,
+): LineHit | null {
+  const tile = traceTileLine(map, x0, y0, z0, dx, dy, rise, maxDist);
+  return stems.length > 0 ? (postLine(stems, x0, y0, z0, dx, dy, rise, tile ? tile.t : maxDist) ?? tile) : tile;
+}
+
+/**
+ * The first post the line passes below the top of, nearer than `maxDist`, or
+ * null. A line starting inside a post meets it at once (so sight both ways
+ * agrees; nothing that casts a line stands inside a post in play).
+ */
+function postLine(stems: readonly LinePost[], x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxDist: number): LineHit | null {
+  let best: LineHit | null = null;
+  let bestT = maxDist;
+  for (const p of stems) {
+    const fx = x0 - p.x;
+    const fy = y0 - p.y;
+    const c = fx * fx + fy * fy - p.radius * p.radius;
+    const b = fx * dx + fy * dy;
+    if (c > 0 && b >= 0) continue;
+    const disc = b * b - c;
+    if (disc <= 0) continue;
+    const sq = Math.sqrt(disc);
+    const enter = Math.max(0, -b - sq);
+    if (enter >= bestT) continue;
+    const exit = Math.min(-b + sq, maxDist);
+    const zIn = z0 + rise * enter;
+    let t = enter;
+    let nz = 0;
+    if (zIn >= p.top - Z_EPS) {
+      // In above its top: blocked only where a falling line comes down onto it inside.
+      if (rise >= 0 || z0 + rise * exit >= p.top - Z_EPS) continue;
+      t = (p.top - z0) / rise;
+      nz = 1;
+    }
+    if (t >= bestT) continue;
+    const x = x0 + dx * t;
+    const y = y0 + dy * t;
+    const out = Math.hypot(x - p.x, y - p.y);
+    const nx = nz ? 0 : out > 1e-12 ? (x - p.x) / out : -dx;
+    const ny = nz ? 0 : out > 1e-12 ? (y - p.y) / out : -dy;
+    best = { t, x, y, tx: Math.floor(x), ty: Math.floor(y), nx, ny, z: nz ? p.top : zIn, nz, post: p };
+    bestT = t;
+  }
+  return best;
+}
+
+/** The line rule through the tiles alone. */
+function traceTileLine(map: HeightQuery, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxDist: number): LineHit | null {
   line.map = map;
   line.x0 = x0;
   line.y0 = y0;

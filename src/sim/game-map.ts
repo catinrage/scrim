@@ -3,7 +3,8 @@
  * hitscan, grenades and sound. Outside the map counts as a tall wall.
  */
 import type { BlockQuery, CircleObstacle } from "./collision";
-import { propPosts, type Post } from "./grenade-posts";
+import { PROP_SURFACE, propPosts, type Post } from "./grenade-posts";
+import type { LinePost } from "./hitscan";
 import type { WalkGrid } from "./pathfinding";
 import {
   FLOOR_SURFACE,
@@ -30,6 +31,8 @@ export class GameMap implements BlockQuery, WalkGrid {
   readonly obstacles: readonly CircleObstacle[];
   /** The same props as upright cylinders, for grenades (sim/grenade-posts.ts). */
   readonly posts: readonly Post[];
+  /** The thin posts every line meets (palm trunks, floodlight poles: PROP_INFO.stem; sim/hitscan.ts traceLine). */
+  readonly stems: readonly LinePost[];
 
   constructor(readonly data: MapData) {
     this.w = data.w;
@@ -38,6 +41,12 @@ export class GameMap implements BlockQuery, WalkGrid {
       .filter((p) => PROP_INFO[p.kind].block > 0)
       .map((p) => ({ x: p.x, y: p.y, r: PROP_INFO[p.kind].block * p.scale }));
     this.posts = propPosts(data);
+    this.stems = data.props.flatMap((p) => {
+      const stem = PROP_INFO[p.kind].stem;
+      if (!stem) return [];
+      const top = PROP_INFO[p.kind].top;
+      return [{ x: p.x, y: p.y, radius: stem * p.scale, top: top === undefined ? Infinity : top * p.scale, surface: PROP_SURFACE[p.kind] ?? "wood" }];
+    });
   }
 
   inBounds(tx: number, ty: number): boolean {
