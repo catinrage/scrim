@@ -87,7 +87,7 @@ export function effectsSystem(): ClientSystem {
       fx.decals.flush(out.decals);
       drawGrenades(fx, frame, out);
       drawn.smokePuffs = drawSmokes(fx, out);
-      drawn.arcDots = drawArc(fx, frame);
+      drawn.arcDots = drawArc(fx, frame, out);
       post.draw(fx, frame, out.post);
     },
     dispose() {
