@@ -47,11 +47,25 @@ export function effectsSystem(): ClientSystem {
         ev.on("death", (e) => onDeath(env, e)),
         ev.on("step", (e) => onStep(env, e)),
         ev.on("bounce", (e) => onBounce(env, e)),
-        ev.on("explode", (e) => onExplode(env, e)),
-        ev.on("flash", (e) => onFlash(env, e)),
+        ev.on("explode", (e) => {
+          onExplode(env, e);
+          env.headings.delete(e.grenadeId);
+        }),
+        ev.on("flash", (e) => {
+          onFlash(env, e);
+          env.headings.delete(e.grenadeId);
+        }),
         ev.on("blind", (e) => onBlind(env, e)),
-        ev.on("smoke", (e) => onSmoke(env, e)),
+        ev.on("smoke", (e) => {
+          onSmoke(env, e);
+          env.headings.delete(e.grenadeId);
+        }),
+        ev.on("smokeEnd", (e) => env.canisters.delete(e.smokeId)),
         ev.on("smokeCarve", (e) => onSmokeCarve(env, e)),
+        ev.on("leave", (e) => {
+          env.muzzles.delete(e.soldierId);
+          env.nearMiss.delete(e.soldierId);
+        }),
         ev.on("reset", () => {
           env.reset();
           post.reset();
@@ -107,6 +121,8 @@ function debugStats(fx: FxEnv, ctx: ClientContext) {
     lights: fx.lights.count,
     shocks: fx.shocks.count,
     decals: fx.decals.counts,
+    /** Per-entity entries held (each is dropped when its grenade, cloud or soldier goes). */
+    held: { headings: fx.headings.size, canisters: fx.canisters.size, muzzles: fx.muzzles.size, nearMiss: fx.nearMiss.size },
     ...fx.stats,
   };
 }
