@@ -1,7 +1,7 @@
 /**
  * Things pinned to the world: name tags over soldiers (team colours; enemies
- * only while the local eye sees them) and the floating damage numbers of the
- * local player's hits (settings.damageNumbers). DOM pools positioned with
+ * only while the local eye sees them; a white star while flashed) and the
+ * floating damage numbers of the local player's hits (settings.damageNumbers). DOM pools positioned with
  * transforms from Camera.worldToScreen every frame.
  */
 import type { Point } from "../client/camera";
@@ -51,6 +51,25 @@ interface Tag {
   bar: HTMLElement;
   text: string;
   team: Team | -1;
+  /** The flash blindness last shown (feedback round: a flashed soldier's tag glints white). */
+  blind: number;
+}
+
+/** Below this blindness a tag shows no flash; changes smaller than FLASH_STEP are not written. */
+const FLASH_SHOWN = 0.05;
+const FLASH_STEP = 0.03;
+
+/**
+ * A flashed soldier's tag (feedback round: so the player sees a flash
+ * worked): a white star by the name and a white glow on its pill, fading
+ * with the whiteout (Soldier.flashBlind).
+ */
+function flashTag(tag: Tag, blind: number): void {
+  const b = blind < FLASH_SHOWN ? 0 : Math.min(1, blind);
+  if (Math.abs(b - tag.blind) < FLASH_STEP && (b === 0) === (tag.blind === 0)) return;
+  tag.blind = b;
+  tag.node.classList.toggle("is-flashed", b > 0);
+  tag.node.style.setProperty("--blind", b.toFixed(2));
 }
 
 export class Floaters {
@@ -77,6 +96,7 @@ export class Floaters {
       const tag = this.tagFor(s);
       tag.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       tag.bar.style.setProperty("--fill", Math.max(0, Math.min(1, s.hp / MAX_HP)).toFixed(2));
+      flashTag(tag, s.flashBlind);
     }
     for (const [id, tag] of this.tags) {
       if (seen.has(id)) continue;
@@ -132,7 +152,7 @@ export class Floaters {
       node.append(name, bar);
       this.root.append(node);
       node.dataset.id = String(s.id);
-      tag = { node, name, bar, text: "", team: -1 };
+      tag = { node, name, bar, text: "", team: -1, blind: 0 };
       this.tags.set(s.id, tag);
     }
     if (tag.text !== s.name) {

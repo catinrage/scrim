@@ -10,7 +10,8 @@
  *    flinch spring on hits and a recoil kick on shots;
  *  - two-bone arms from the shoulders to the weapon's grips (holds.ts), with
  *    keyframed reloads, switches, knife swings and throws (actions.ts);
- *  - death: a fall along the killing blow (death.ts).
+ *  - death: a fall along the killing blow (death.ts);
+ *  - flashed: the off-hand over the eyes, the head turned away (blind.ts).
  *
  * Time comes from the frame (slow-motion scaled dt and the interpolated sim
  * time), so the rig is smooth at any frame rate and in slow motion.
@@ -21,6 +22,7 @@ import type { ReloadStage } from "../../sim/state";
 import type { WeaponId } from "../../sim/types";
 import { WEAPONS } from "../../sim/weapons-data";
 import { actionLayer, createActions, type ActionState } from "./actions";
+import { blindLayer, easeBlind } from "./blind";
 import { BODY, MAG_STATE, restPose, type RigPose } from "./body";
 import { deathPose, type DeathInfo } from "./death";
 import { createGait, gaitPhase, snapGait, stepGait, type Gait } from "./gait";
@@ -46,6 +48,9 @@ export interface RigInput {
   /** Interpolated sim time (s) and slow-motion scaled seconds since the last frame. */
   time: number;
   dt: number;
+  /** How blind a flashbang left it (Soldier.flashBlind, 0..1), and the world angle toward that flash (blind.ts). */
+  blind?: number;
+  toFlash?: number | null;
 }
 
 /** Recoil impulse per metre of the weapon's kick (m/s per m). */
@@ -74,6 +79,8 @@ export class SoldierRig {
   private handL: V3 | null = null;
   private handR: V3 | null = null;
   private death: (DeathInfo & { at: number }) | null = null;
+  /** Blindness, eased (blind.ts). */
+  private blind = 0;
 
   constructor(
     readonly id: number,
@@ -110,6 +117,7 @@ export class SoldierRig {
     this.kick.v = this.kick.dv = 0;
     this.handL = this.handR = null;
     this.death = null;
+    this.blind = 0;
   }
 
   // ------------------------------------------------------------------ events
@@ -300,6 +308,9 @@ export class SoldierRig {
       weapon: { id: shown, origin, yaw: gunYaw, pitch: gunPitch, action: layer.action, mag: shown ? layer.mag : MAG_STATE.In },
       fallen: 0,
     };
+    // Flashed: the off-hand over the eyes, the head turned away, a stagger.
+    this.blind = easeBlind(this.blind, inp.blind ?? 0, dt);
+    if (this.blind > 1e-3) this.pose = blindLayer(this.pose, { amount: this.blind, toFlash: inp.toFlash ?? null, time: inp.time, seed: this.seed });
     return this.pose;
   }
 

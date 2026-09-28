@@ -247,6 +247,38 @@
     0 0 8px rgba(0, 0, 0, 0.6);
 }
 
+/* Flashed (feedback round): a white star by the name and a white glow on the pill, fading with the whiteout. */
+.nametag.is-flashed .nametag-name {
+  color: color-mix(in srgb, var(--team), #fff calc(var(--blind, 0) * 55%));
+  box-shadow: 0 0 calc(2px + var(--blind, 0) * 10px) rgba(255, 252, 240, calc(var(--blind, 0) * 0.75));
+}
+
+.nametag.is-flashed .nametag-name::before {
+  content: "";
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.4em 0 -0.15em;
+  vertical-align: -0.12em;
+  background: #fffdf4;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: calc(0.35 + var(--blind, 0) * 0.65);
+  filter: drop-shadow(0 0 3px rgba(255, 250, 230, 0.9));
+  animation: nametag-flash 0.9s linear infinite;
+}
+
+@keyframes nametag-flash {
+  to {
+    rotate: 90deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nametag.is-flashed .nametag-name::before {
+    animation: none;
+  }
+}
+
 .nametag-bar {
   position: relative;
   width: 1.8rem;

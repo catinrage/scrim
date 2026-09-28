@@ -3,8 +3,9 @@
  * fed the interpolated sim position, the aim and the sim's events, drawn by
  * the soldier shader with its sun and contact shadows; training dummies that
  * wobble, fall and stand back up; weapons lying on the floor; the bodies of
- * the fallen, which stay a while after their soldier respawns; and
- * flashlights (shadowed cone lights from the weapon's light).
+ * the fallen, which stay a while after their soldier respawns and which an
+ * HE blast shoves away (rig/corpse-push.ts); and flashlights (shadowed cone
+ * lights from the weapon's light).
  *
  * Fog of war: an enemy the local eye cannot see (ctx.visibility.canSee) is
  * not drawn — nor its shadow or its body — never the local player or a
@@ -14,6 +15,8 @@
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
+import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import type { GameMap } from "../../sim/game-map";
 import { activeWeapon } from "../../sim/soldiers";
 import type { Soldier } from "../../sim/state";
 import type { Team } from "../../sim/types";
@@ -21,6 +24,7 @@ import { registerDebug } from "../debug-ext";
 import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
+import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { DummyRig } from "../rig/dummy";
 import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
@@ -38,7 +42,10 @@ const RIM = 0.2;
 const RIM_LOCAL = 0.26;
 
 interface Corpse {
+  /** Its pose where it fell, and as drawn (carried by a blast's shove). */
   pose: RigPose;
+  shown: RigPose;
+  motion: CorpseMotion;
   team: Team;
   seed: number;
   at: number;
@@ -49,6 +56,9 @@ interface Body {
   rig: SoldierRig;
   buf: BodyBuffers;
   seen: number;
+  /** A fallen body's shove by blasts (feedback round), and the pose drawn (the rig's, moved by it). */
+  motion: CorpseMotion;
+  shown: RigPose;
 }
 
 export interface SoldierStats {
@@ -68,12 +78,23 @@ export function soldierSystem(): ClientSystem {
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const look: SoldierLook = { team: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false };
   const unsub: (() => void)[] = [];
+  /** Where the flash that last blinded each soldier went off (its head turns away from it). */
+  const flashes = new Map<number, { x: number; y: number }>();
+  const towardFlash = (s: Soldier): number | null => {
+    const f = flashes.get(s.id);
+    return f && (f.x !== s.x || f.y !== s.y) ? Math.atan2(f.y - s.y, f.x - s.x) : null;
+  };
+  /** HE blasts since the last frame (they shove the fallen). */
+  const blasts: { x: number; y: number; z: number }[] = [];
+  const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
+  const vel = { vx: 0, vy: 0, vz: 0 };
   let now = 0;
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
-      b = { rig: new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim), buf: bodyBuffers(), seen: 1 };
+      const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose };
       bodies.set(s.id, b);
     }
     return b;
@@ -98,6 +119,7 @@ export function soldierSystem(): ClientSystem {
       const b = bodyOf(s);
       if (b.rig.dead) keepCorpse(b, s.team);
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
+      resetMotion(b.motion);
     });
     on("shot", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon));
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
@@ -114,27 +136,57 @@ export function soldierSystem(): ClientSystem {
       else bodies.get(e.victimId)?.rig.onDeath(t(), e.angle);
     });
     on("dummyReset", (e) => dummyOf(e.dummyId).rig.onReset(t()));
+    on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
+    // Blasts shove the fallen once the tick's deaths are in (a body the blast killed flies too).
+    on("explode", (e) => blasts.push({ x: e.x, y: e.y, z: e.z }));
     on("leave", (e) => {
       bodies.delete(e.soldierId);
+      flashes.delete(e.soldierId);
       publishPose(e.soldierId, null);
     });
     on("reset", () => {
       bodies.clear();
       dummies.clear();
       corpses.length = 0;
+      blasts.length = 0;
+      flashes.clear();
       clearPoses();
     });
     registerDebug("soldier", {
       stats: () => ({ ...stats }),
       /** The rig's pose (body space: multiply floor coordinates by DRAW_SCALE for the world). */
       pose: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.pose ?? null,
+      /** The pose as drawn (a fallen body carried by blasts; body space). */
+      shown: (id?: number) => bodies.get(id ?? ctx.localId)?.shown ?? null,
       corpses: () => corpses.length,
     });
   }
 
   function keepCorpse(b: Body, team: Team): void {
-    corpses.push({ pose: b.rig.pose, team, seed: b.rig.seed, at: now, buf: bodyBuffers() });
+    corpses.push({ pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
+  }
+
+  /** Shove every fallen body the blasts since the last frame reach (sim/blast-push.ts's rule, PUSH.corpse). */
+  function shoveBodies(map: GameMap): void {
+    for (const e of blasts) {
+      const shove = (pose: RigPose, m: CorpseMotion, seed: number) => {
+        const x = pose.pelvis.x * DRAW_SCALE.xy + m.x;
+        const y = pose.pelvis.y * DRAW_SCALE.xy + m.y;
+        if (!blastPush(map, e.x, e.y, e.z, x, y, map.groundAt(x, y), seed * 997, push)) return;
+        pushVelocity(push, PUSH.corpse, vel);
+        shoveCorpse(m, vel.vx, vel.vy, vel.vz, seed);
+      };
+      for (const b of bodies.values()) if (b.rig.dead) shove(b.rig.pose, b.motion, b.rig.seed);
+      for (const c of corpses) shove(c.pose, c.motion, c.seed);
+    }
+    blasts.length = 0;
+  }
+
+  /** A fallen body's motion this frame, and the pose it is drawn in. */
+  function carry(pose: RigPose, m: CorpseMotion, map: GameMap, dt: number): RigPose {
+    stepCorpse(m, dt, map, pose.pelvis.x * DRAW_SCALE.xy, pose.pelvis.y * DRAW_SCALE.xy);
+    return movedPose(pose, m);
   }
 
   /** Can the local player see soldier s (itself and teammates always)? */
@@ -165,10 +217,17 @@ export function soldierSystem(): ClientSystem {
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
+        blind: s.alive ? s.flashBlind : 0,
+        toFlash: towardFlash(s),
       });
       publishPose(s.id, pose);
+      b.shown = pose;
       b.seen = damp(b.seen, visible(ctx, s) ? 1 : 0, SEEN_RATE, frame.realDt);
     }
+    const map = ctx.sim.map;
+    shoveBodies(map);
+    for (const b of bodies.values()) if (b.rig.dead) b.shown = carry(b.rig.pose, b.motion, map, frame.dt);
+    for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
     for (const d of ctx.sim.state.dummies) dummyOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
   }
@@ -181,14 +240,14 @@ export function soldierSystem(): ClientSystem {
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
       const friendly = !me || me.team === c.team;
-      if (!friendly && !ctx.visibility.canSee(c.pose.x * DRAW_SCALE.xy, c.pose.y * DRAW_SCALE.xy)) continue;
+      if (!friendly && !ctx.visibility.canSee(c.shown.x * DRAW_SCALE.xy, c.shown.y * DRAW_SCALE.xy)) continue;
       look.team = c.team;
       look.local = false;
       look.seed = c.seed;
       look.alpha = fade;
       look.rim = RIM * 0.5;
       look.flashlight = false;
-      drawSoldier(out, cam, c.pose, look, c.buf, frame.time, ORDER.corpse);
+      drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
     for (const d of state.dummies) {
@@ -219,7 +278,7 @@ export function soldierSystem(): ClientSystem {
       look.alpha = b.seen;
       look.rim = local ? RIM_LOCAL : RIM;
       look.flashlight = s.alive && s.flashlight;
-      drawSoldier(out, cam, b.rig.pose, look, b.buf, frame.time, local ? ORDER.local : s.alive ? ORDER.soldier : ORDER.corpse);
+      drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }
   }

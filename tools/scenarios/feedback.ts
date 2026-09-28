@@ -10,13 +10,17 @@
  * - `fb-he-smoke`: an HE thrown into a cloud blows a big hole in it (the smoke
  *   blown outward, the fog of war opening), which fills back in over 3 s.
  *
+ * - `fb-push`: an HE goes off by Viper's body, his dropped carbine and the
+ *   player's brass: the body slides and spins away, the carbine skitters,
+ *   the brass flies; they settle (the blood pool stays).
+ *
  * Bots are puppets or stand still unless a scenario says otherwise, so the
  * stills are the same every run.
  */
 import { fail, run, type Scenarios } from "./common";
 import { arm, FIRE, grenadeInHand, hold, stepUntil, warmUp } from "./effects-kit";
-import { gpuSightCheck, report, smokeAt } from "./feedback-kit";
-import { frameAt, put, stage } from "./signature-kit";
+import { bodyAndDrop, gpuSightCheck, report, smokeAt } from "./feedback-kit";
+import { countEvents, expectCounts, frameAt, js, put, stage } from "./signature-kit";
 
 export const FEEDBACK_SCENARIOS: Scenarios = {
   async "fb-carve"(page, snap) {
@@ -59,6 +63,40 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await report(page, "closed");
     if ((await run(page, "__echo.game.visibility.canSee(36.5, 13.6)")) as boolean) fail("the tunnel never closed");
     await frameAt(page, snap, "07-closed", wide);
+  },
+
+  async "fb-push"(page, snap) {
+    const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true });
+    await put(page, me!, 24.5, 13.5, 0);
+    await put(page, viper!, 28.5, 13.5, Math.PI);
+    // Viper falls to the first round and stays down for the scene.
+    await run(page, `(() => { __echo.game.sim.soldier(${viper}).hp = 1; __echo.game.sim.state.rules.botRespawnDelay = 60; })()`);
+    await run(page, "__echo.setAim(28.5, 13.5)");
+    await hold(page, 0.3);
+    await warmUp(page);
+    await countEvents(page, ["death", "push", "explode"]);
+    // Three rounds: Viper falls, his carbine drops, brass lies round the player.
+    await stepUntil(page, "(fx().events.shot || 0) >= 3", 1, { buttons: FIRE });
+    await hold(page, 1.2);
+    const view: [number, number, number] = [27.2, 13.8, 9];
+    await frameAt(page, snap, "00-before", view);
+    const before = await bodyAndDrop(page, viper!);
+    await grenadeInHand(page, "he");
+    await run(page, "__echo.setAim(27.4, 14.3)");
+    await hold(page, 0.2, { buttons: FIRE });
+    await stepUntil(page, "(fx().events.explode || 0) >= 1", 4);
+    await frameAt(page, snap, "01-blast", view);
+    await hold(page, 0.15);
+    await frameAt(page, snap, "02-flying", view);
+    await hold(page, 0.35);
+    await frameAt(page, snap, "03-landing", view);
+    await hold(page, 2);
+    await frameAt(page, snap, "04-settled", view);
+    const after = await bodyAndDrop(page, viper!);
+    console.log(`[fb] push: body ${js(before.body)} -> ${js(after.body)}, carbine ${js(before.drop)} -> ${js(after.drop)}`);
+    await expectCounts(page, { death: 1, explode: 1, push: 1 }, "push");
+    if (!before.body || !after.body || after.body.x - before.body.x < 0.4) fail("the blast did not shove Viper's body east");
+    if (!before.drop || !after.drop || Math.hypot(after.drop.x - before.drop.x, after.drop.y - before.drop.y) < 0.5) fail("the blast did not shove the carbine");
   },
 
   async "fb-he-smoke"(page, snap) {
