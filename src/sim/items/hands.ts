@@ -17,22 +17,22 @@
  * load. A shell reload is interrupted by a fresh trigger press with a shell
  * in the tube. Alt scopes the Longshot (level 1, 2, off) and stabs with the
  * knife. Grenades (slot 4) are switched to here and thrown by
- * sim/grenades.ts (pin, hold to aim, release to throw).
+ * sim/items/throw.ts (pin, hold to aim, release to throw).
  */
-import { BUTTON, hasButton, pressedNow, type Command } from "./command";
-import type { SimContext } from "./context";
-import { fireGun } from "./firing";
-import { stepGrenadeHand } from "./grenade-hand";
-import { heldItem, setScope } from "./loadout";
+import { BUTTON, hasButton, pressedNow, type Command } from "../command";
+import type { SimContext } from "../context";
+import { fireGun } from "./hitscan";
+import { stepGrenadeHand } from "./throw";
+import { heldItem, setScope } from "../loadout";
 import { swingKnife } from "./melee";
-import { dropHeld, tryPickup } from "./pickup";
-import { cancelReload, canReload, startReload, stepReload } from "./reload";
-import { activeWeapon } from "./soldiers";
-import { recoverAccuracy } from "./spread";
-import type { Soldier } from "./state";
-import { handleSwitching } from "./switching";
-import { TICK_DT } from "./types";
-import { fireInterval, WEAPONS, type WeaponDef } from "./weapons-data";
+import { dropHeld, tryPickup } from "../pickup";
+import { cancelReload, canReload, startReload, stepReload } from "../reload";
+import { activeWeapon } from "../soldiers";
+import { recoverAccuracy } from "../spread";
+import type { Soldier } from "../state";
+import { handleSwitching } from "../switching";
+import { TICK_DT } from "../types";
+import { fireInterval, WEAPONS, type WeaponDef } from "../weapons-data";
 
 /**
  * A semi-automatic or bolt press made while the gun cycles survives being let

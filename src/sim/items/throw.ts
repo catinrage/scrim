@@ -11,14 +11,14 @@
  * Infinite ammo (the sandbox default) never uses one up. What a grenade does
  * once it has left the hand is sim/grenades.ts.
  */
-import { BUTTON, hasButton, type Command } from "./command";
-import type { SimContext } from "./context";
-import { THROW, throwLaunch } from "./grenade-throw";
-import { FUSE } from "./grenades";
-import { bestSlot, ownsSlot } from "./loadout";
-import type { Grenade, SimRules, Soldier } from "./state";
-import { equip, nextGrenade } from "./switching";
-import type { GrenadeKind, Slot } from "./types";
+import { BUTTON, hasButton, type Command } from "../command";
+import type { SimContext } from "../context";
+import { THROW, throwLaunch } from "../grenade-throw";
+import { FUSE } from "../grenades";
+import { bestSlot, ownsSlot } from "../loadout";
+import type { Grenade, SimRules, Soldier } from "../state";
+import { equip, nextGrenade } from "../switching";
+import type { GrenadeKind, Slot } from "../types";
 
 /** Seconds to pull the pin before a grenade can leave the hand. */
 export const PIN_TIME = 0.2;

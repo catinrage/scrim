@@ -27,7 +27,7 @@ import { botSkin, validSkin } from "./skins";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
-import { stepWeapons } from "./weapons";
+import { stepWeapons } from "./items/hands";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;

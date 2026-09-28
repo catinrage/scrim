@@ -1,6 +1,6 @@
 /**
  * Grenades in the world (PLAN §4 "Grenades"), once they have left the hand
- * (sim/grenade-hand.ts: pin, hold, throw). `stepGrenades`, once per tick
+ * (sim/items/throw.ts: pin, hold, throw). `stepGrenades`, once per tick
  * after the soldiers: flash blindness fades, every grenade flies its physics
  * (`bounce` for each audible contact, `rest` when it stops) — off the walls,
  * the props, and the soldiers and standing dummies where they now stand —
@@ -20,7 +20,7 @@ import { TICK_DT, type GrenadeKind } from "./types";
 export { predictArc, type ArcPrediction } from "./grenade-physics";
 export { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
 // The throw's timings belong to the hand; the rig (client/rig/actions.ts) and the tests read them here.
-export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./grenade-hand";
+export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./items/throw";
 
 /** Seconds from the throw until it goes off (smoke: until it starts at the latest). */
 export const FUSE: Readonly<Record<GrenadeKind, number>> = { he: 1.6, flash: 1.4, smoke: 1.5 };

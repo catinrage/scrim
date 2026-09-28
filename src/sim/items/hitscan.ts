@@ -10,14 +10,15 @@
  * walls, tall blocks and thin posts (palm trunks, the floodlight's pole). One
  * that runs out of range over a low block comes down on its top.
  */
-import type { SimContext } from "./context";
-import { damageTarget, falloffDamage } from "./damage";
-import { nearMisses, traceLine, traceRay, type RayResult, type Target } from "./hitscan";
-import { carveBullet } from "./smoke-carve";
-import { afterShot, shotDirections, spreadCone } from "./spread";
-import type { Soldier, WeaponItem } from "./state";
-import { AIM_HEIGHT } from "./types";
-import type { WeaponDef } from "./weapons-data";
+import type { SimContext } from "../context";
+import { damageTarget, falloffDamage } from "../damage";
+import { nearMisses, traceLine, traceRay, type RayResult } from "../hitscan";
+import { carveBullet } from "../smoke-carve";
+import { afterShot, shotDirections, spreadCone } from "../spread";
+import type { Soldier, WeaponItem } from "../state";
+import { AIM_HEIGHT } from "../types";
+import type { WeaponDef } from "../weapons-data";
+import { listeners, standing, targetsFor } from "./targets";
 
 /** Muzzle distance from the soldier's centre (m); the shot starts closer when a wall is nearer. */
 export const MUZZLE_DISTANCE = 0.55;
@@ -25,33 +26,6 @@ export const MUZZLE_DISTANCE = 0.55;
 export const WHIZZ_RADIUS = 1.0;
 /** Hits this close to parallel with a wall face (|cos| of the incidence) may ricochet. */
 export const RICOCHET_COS = 0.35;
-
-/**
- * Bodies a soldier's bullet or blade can hit: other living soldiers (not
- * teammates unless friendly fire is on) and standing dummies.
- */
-export function targetsFor(ctx: SimContext, shooter: Soldier): Target[] {
-  const ff = ctx.state.rules.friendlyFire;
-  const out: Target[] = [];
-  for (const o of ctx.state.soldiers) {
-    if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) continue;
-    out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
-  }
-  for (const d of ctx.state.dummies) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
-  return out;
-}
-
-/** Living soldiers other than the shooter: who can hear a bullet whizz by. */
-function listeners(ctx: SimContext, shooter: Soldier): Target[] {
-  const out: Target[] = [];
-  for (const o of ctx.state.soldiers) if (o.alive && o.id !== shooter.id) out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
-  return out;
-}
-
-const standing = (ctx: SimContext, t: Target): boolean =>
-  t.kind === "soldier"
-    ? ctx.state.soldiers.some((o) => o.id === t.id && o.alive)
-    : ctx.state.dummies.some((d) => d.id === t.id && d.resetTimer <= 0);
 
 /** Fire one round from `item` (the caller checked the trigger, timers and magazine). */
 export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: WeaponItem): void {

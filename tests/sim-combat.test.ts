@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { falloffDamage } from "../src/sim/damage";
-import { MUZZLE_DISTANCE } from "../src/sim/firing";
+import { MUZZLE_DISTANCE } from "../src/sim/items/hitscan";
 import { DUMMY_DOWN_TIME, DUMMY_HEAL_DELAY } from "../src/sim/dummies";
 import type { Sim } from "../src/sim/sim";
 import { AIM_HEIGHT } from "../src/sim/types";

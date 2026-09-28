@@ -6,13 +6,13 @@
  * swings level at KNIFE_HEIGHT under the one line rule (sim/hitscan.ts
  * `traceLine`): it passes over crates, sandbags and low walls.
  */
-import { angleDiff } from "../core/math";
-import type { SimContext } from "./context";
-import { damageTarget } from "./damage";
-import { targetsFor } from "./firing";
-import { traceLine, type Target } from "./hitscan";
-import type { Soldier } from "./state";
-import type { WeaponDef } from "./weapons-data";
+import { angleDiff } from "../../core/math";
+import type { SimContext } from "../context";
+import { damageTarget } from "../damage";
+import { targetsFor } from "./targets";
+import { traceLine, type Target } from "../hitscan";
+import type { Soldier } from "../state";
+import type { WeaponDef } from "../weapons-data";
 
 /** Half-angle of the swing (radians). */
 export const MELEE_ARC = 0.7;
