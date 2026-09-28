@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { cuesFor, type Cue, type CueWorld } from "../src/audio/cues";
 import { realDelay } from "../src/audio/timing";
 import { DEBUG_EXT } from "../src/client/debug-ext";
+import { GLOW_KIND } from "../src/client/particles";
 import { ShownVitals } from "../src/client/shown-vitals";
 import { TRACER_SPEED } from "../src/client/tracer";
 import { Emitter } from "../src/core/events";
@@ -107,17 +108,85 @@ describe("the local player is hurt when the enemy's tracer lands", () => {
   });
 });
 
+/** Frames (1/60 s) after the trigger until: the tracer's head reached the end of its path, and each thing waiting for it showed. */
+function firstFrames(h: ReturnType<typeof stage>, fire: () => void, target: { x: number; y: number }, shows: Record<string, () => boolean>): Record<string, number> {
+  const { game } = h;
+  const end = { x: 0, y: 0 };
+  const off = game.sim.events.on("bullet", (e) => {
+    end.x = e.x1;
+    end.y = e.y1;
+  });
+  const first: Record<string, number> = {};
+  const note = (name: string, frame: number) => {
+    if (first[name] === undefined) first[name] = frame;
+  };
+  fire();
+  for (let frame = 1; frame <= 20; frame++) {
+    game.advance(1 / 60);
+    const glow = h.renderer.frames.at(-1)!.glow;
+    for (let i = 0; i < glow.count; i++) {
+      const k = i * 12;
+      if ((glow.data[k + 11]! | 0) === GLOW_KIND.Tracer && Math.hypot(glow.data[k]! - end.x, glow.data[k + 1]! - end.y) < 0.05) note("head", frame);
+    }
+    for (const [name, show] of Object.entries(shows)) if (show()) note(name, frame);
+  }
+  off();
+  expect(Math.hypot(end.x - target.x, end.y - target.y)).toBeLessThan(0.5);
+  return first;
+}
+
+describe("one clock: what waits for a tracer shows in the frame its head gets there", () => {
+  test("the local player's round on Viper: the head, the marker, the number, the tag's health", () => {
+    const h = stage();
+    const { game, viper } = h;
+    const ui = DEBUG_EXT.ui!;
+    const stats = () => ui.stats!() as { markers: number; numbers: number };
+    const first = firstFrames(
+      h,
+      () => {
+        game.forced = { buttons: BUTTON.Fire };
+        while (viper.hp === 100) game.advance(1 / 240, false);
+        game.forced = null;
+      },
+      { x: viper.x, y: viper.y },
+      {
+        marker: () => stats().markers > 0,
+        number: () => stats().numbers > 0,
+        tag: () => (ui.vitals!(viper.id as never) as Shown).hp < 100,
+      },
+    );
+    expect(first.head).toBeGreaterThanOrEqual(3);
+    expect(first).toEqual({ head: first.head!, marker: first.head!, number: first.head!, tag: first.head! });
+  });
+
+  test("Viper's round on the local player: the head, the arc, the HUD's health", () => {
+    const h = stage();
+    const { game, me, viper } = h;
+    const first = firstFrames(
+      h,
+      () => {
+        game.puppets.set(viper.id, { aimAngle: Math.PI, aimDist: GAP, buttons: BUTTON.Fire });
+        while (me.hp === 100) game.advance(1 / 240, false);
+        game.puppets.set(viper.id, { aimAngle: Math.PI, aimDist: GAP, buttons: 0 });
+      },
+      { x: me.x, y: me.y },
+      {
+        arc: () => post(h).damage > 0,
+        hud: () => shown().hp < 100,
+      },
+    );
+    expect(first.head).toBeGreaterThanOrEqual(3);
+    expect(first).toEqual({ head: first.head!, arc: first.head!, hud: first.head! });
+  });
+});
+
 describe("ShownVitals", () => {
   function rig() {
     const events = new Emitter<SimEventMap>();
-    let now = 0;
-    const v = new ShownVitals(() => now);
+    const v = new ShownVitals();
     v.follow(events);
     const soldier = { id: 2, hp: 100, armour: 50, alive: true };
-    const at = (t: number) => {
-      now = t;
-    };
-    return { events, v, soldier, at };
+    return { events, v, soldier };
   }
 
   const hit = (damage: number, armourDamage: number, hpLeft: number, source: SimEventMap["hit"]["source"] = "carbine"): SimEventMap["hit"] => ({ targetId: 2, targetKind: "soldier", attackerId: 1, source, damage, armourDamage, hpLeft, x: 30, y: 0, z: 1.2, angle: 0, headshot: false });
@@ -131,9 +200,10 @@ describe("ShownVitals", () => {
     events.emit("hit", hit(17, 17, 83));
     expect(v.hp(soldier)).toBe(100);
     expect(v.armour(soldier)).toBe(50);
+    // The clock moves on frame by frame (game seconds), as the tracer flies.
     v.update(29 / TRACER_SPEED);
     expect(v.hp(soldier)).toBe(100);
-    v.update(30 / TRACER_SPEED + 1e-6);
+    v.update(1 / TRACER_SPEED + 1e-6);
     expect(v.hp(soldier)).toBe(83);
     expect(v.armour(soldier)).toBe(33);
     expect(v.pending(2)).toBe(false);
@@ -166,7 +236,7 @@ describe("ShownVitals", () => {
   });
 
   test("a death in flight shows alive until it lands; a respawn forgets what was owed", () => {
-    const { events, v, soldier, at } = rig();
+    const { events, v, soldier } = rig();
     events.emit("shot", shot("longshot"));
     soldier.hp = 0;
     soldier.alive = false;
@@ -174,7 +244,7 @@ describe("ShownVitals", () => {
     events.emit("death", { victimId: 2, victimKind: "soldier", killerId: 1, source: "longshot", x: 30, y: 0, angle: 0, headshot: false });
     expect(v.alive(soldier)).toBe(true);
     expect(v.hp(soldier)).toBe(100);
-    at(0.5);
+    v.update(0.01);
     soldier.hp = 100;
     soldier.alive = true;
     events.emit("spawn", { soldierId: 2, team: 1, x: 5, y: 5, angle: 0 });

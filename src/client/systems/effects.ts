@@ -34,7 +34,7 @@ export function effectsSystem(): ClientSystem {
     attach(ctx) {
       const env = new FxEnv(ctx);
       fx = env;
-      const shown = new ShownVitals(() => ctx.sim.state.time);
+      const shown = new ShownVitals();
       vitals = shown;
       ctx.lit.setWorld(ctx.sim.map);
       ctx.glow.setWorld(ctx.sim.map);
@@ -91,7 +91,7 @@ export function effectsSystem(): ClientSystem {
     update(ctx, frame) {
       if (!fx) return;
       fx.update(frame.dt);
-      vitals?.update(frame.time, ctx.sim.state.soldiers);
+      vitals?.update(frame.dt, ctx.sim.state.soldiers);
       fx.dark = darkness(ctx.settings.timeOfDay);
       fx.decals.update(frame.dt, ctx.visibility);
       landDroplets(fx, ctx.lit.takeLanded());

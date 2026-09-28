@@ -42,15 +42,10 @@ interface InFlight {
 }
 
 export class ShownVitals implements VitalsView {
-  private readonly clock: TracerClock;
+  private readonly clock = new TracerClock();
   private readonly owed = new Map<number, InFlight>();
   /** Each soldier's health in the sim as last seen (a killing blow's damage may be more than it had). */
   private readonly known = new Map<number, number>();
-
-  /** `now`: the sim's clock (seconds) when an event arrives. */
-  constructor(now: () => number) {
-    this.clock = new TracerClock(now);
-  }
 
   /** Follow the sim's events; returns the unsubscribe. */
   follow(events: Emitter<SimEventMap>): () => void {
@@ -93,12 +88,12 @@ export class ShownVitals implements VitalsView {
   }
 
   /**
-   * Count the blows whose tracers have arrived by `time` (the render clock,
-   * game seconds), and note the sim's health of `soldiers` (a sandbox tool may
-   * set it without an event).
+   * Move on by `dt` game seconds (the frame's) and count the blows whose
+   * tracers have arrived, and note the sim's health of `soldiers` (a sandbox
+   * tool may set it without an event).
    */
-  update(time: number, soldiers: Iterable<VitalsOf> = []): void {
-    this.clock.update(time);
+  update(dt: number, soldiers: Iterable<VitalsOf> = []): void {
+    this.clock.advance(dt);
     for (const s of soldiers) this.known.set(s.id, s.hp);
   }
 

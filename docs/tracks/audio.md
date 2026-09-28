@@ -79,7 +79,7 @@ sfx + ambience + reverb ─► mix ─► muffle low-pass (flashbang) ─► mas
 | --- | --- |
 | `shot` | `shot` (per weapon, echoes), `casing` (lands 0.9 m right of the shooter after 0.3–0.85 s, by the floor there), `cycle` (Scattergun pump 0.3 s, Longshot bolt 0.5 s) |
 | `impact` | `impact` (wall or floor by surface; knife clink; pellets × 0.6), `ricochet` for 45 % of glancing wall hits |
-| `hit` | `bodyHit` / `dummyHit` for a round or a blade only, `hitMarker` for the local player's hits (kill variant, never merged away), `hurt` when the local player is hit |
+| `hit` | `bodyHit` / `dummyHit` for a round or a blade only, `hitMarker` for the local player's hits (kill variant, never merged away), `hurt` when the local player is hit — all when the round's tracer lands (`client/tracer.ts`) |
 | `death` | `death` / `dummyFall` after 0.35 s, by the floor |
 | `whizz` | `whizz` for the local player only, panned to the side the round passed |
 | `reload` | `reload` per stage (start, magOut, magIn, shell, bolt = charging handle / slide / bolt / pump); nothing for done / cancel |
@@ -208,7 +208,7 @@ hours, shelter and lamp reach (`ambience-mix.ts`).
 
 ## Open issues
 
-- Slow motion does not slow or pitch the sound.
+- Slow motion does not slow or pitch the sound itself; only a cue's own delay (a tracer's flight, a casing's fall, a body's) is game time and stretches with it (`realDelay`, timing.ts), so an impact still sounds when the slowed tracer lands.
 - No Doppler, no HRTF: stereo panning only (the camera looks straight down, so front / back is not heard).
 - Echo taps are probed from the tile centre and ignore wall materials (sandbags reflect like stone); props (palms,
   barrels) do not reflect.

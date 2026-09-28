@@ -19,7 +19,8 @@
  *  - tops of low solids (crates, sandbags): at their top — seen over any
  *    low run in front of them;
  *  - roofs and wall tops at wall height and above: always seen (CS2D draws
- *    the walls; only what stands on the floor behind them is hidden);
+ *    the walls; only what stands on the floor behind them is hidden) — and
+ *    so are the arcade's awnings on its roof line (roofOut, entity-props.ts);
  *  - entities and particles: at their own height (applyFogAt): a soldier is
  *    judged at eye height (seen eye to eye, as the systems draw it), a
  *    grenade in the air over a low wall is seen, a spark at its foot is not.

@@ -16,7 +16,7 @@ import { TRACER_SPEED } from "../tracer";
 import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
-import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_HALO_DAY, TRACER_LOOK, scale, type GunLook } from "./effects-palette";
+import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale, type GunLook } from "./effects-palette";
 
 /** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
 export { TRACER_SPEED };
@@ -196,7 +196,9 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const k = rng.range(0.9, 1.1) * (pellet && bright ? 1.25 : 1);
   const tier = bright ? TIER.Vital : TIER.Normal;
   if (fx.budget(ctx.lit, 1, tier) === 0) return;
-  const path = { x0, y0, z0, x1: e.x1, y1: e.y1, z1, speed: TRACER_SPEED, tail: style.tail };
+  // The streak: the bolt plus a real frame's flight (slow motion: game time runs slower, the streak shortens).
+  const tail = style.tail + TRACER_SPEED * TRACER_BLUR * ctx.settings.slowMotion;
+  const path = { x0, y0, z0, x1: e.x1, y1: e.y1, z1, speed: TRACER_SPEED, tail };
   ctx.lit.spawnTracer({ ...path, width: style.core * w, color: scale(style.color, k), kind: LIT_KIND.Tracer });
   if (fx.budget(ctx.glow, 1, tier) === 0) return;
   const halo = k * (TRACER_HALO_DAY + (1 - TRACER_HALO_DAY) * fx.dark);

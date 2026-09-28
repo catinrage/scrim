@@ -128,7 +128,7 @@ end.
 | Bullet | State | Evidence |
 | --- | --- | --- |
 | The table: Carbine 34 / 600 rpm / 30+90 / 2.4 s; Scattergun 9 × 12 / 70 rpm / 7+28 / shells; Longshot 110 / 40 rpm / 5+20 / 3.2 s; Sidearm 26 / ≤ 400 rpm / 12+36 / 1.8 s; Knife 45 / 65; grenades (HE up to 95) | done | `sim/weapons-data.ts`; `tests/sim-weapons.test.ts` |
-| Hitscan: DDA through the tiles, then circles; the tracer is a visual at ~80 m/s | done | `sim/hitscan.ts`; `tests/sim-hitscan.test.ts`; `client/tracer.ts` (the effects and, since M6, the impact sounds follow it: `tests/integration-tracer.test.ts`) |
+| Hitscan: DDA through the tiles, then circles; the tracer is a visual at ~300 m/s (was 80: hits showed with the round still in the air) | done | `sim/hitscan.ts`; `tests/sim-hitscan.test.ts`; `client/tracer.ts` (the effects, sounds, rig, ui and — for the local player — the damage arc, HUD health and hurt sound follow it on one clock: `tests/integration-tracer.test.ts`, `integration-hit-timing`, `integration-hurt-timing`) |
 | Spread grows per shot and recovers; fixed recoil pattern + seeded jitter; the crosshair shows it | done | `sim/spread.ts`, `shotJitter`; `tests/sim-weapons.test.ts`, `sim-gunplay-determinism` |
 | Damage falls off with distance; 100 HP; armour (a sandbox toggle) absorbs half | done | `sim/damage.ts` (`falloffDamage`, `ARMOUR_ABSORB` 0.5); `tests/sim-damage.test.ts` |
 

@@ -19,7 +19,6 @@ interface Sample {
 
 interface Lagged {
   owner: number;
-  bornAt: number;
   /** Seconds behind the sim; -1 while hidden (the fall not shown yet). */
   lag: number;
   trail: Sample[];
@@ -32,14 +31,14 @@ const MAX_SAMPLES = 150;
 export class DropLag {
   private readonly drops = new Map<number, Lagged>();
 
-  /** A gun let go of by `owner`, whose fall is not shown yet (born at sim time `bornAt`). */
-  hold(dropId: number, owner: number, bornAt: number): void {
-    this.drops.set(dropId, { owner, bornAt, lag: -1, trail: [], stillSince: Number.POSITIVE_INFINITY });
+  /** A gun let go of by `owner`, whose fall is not shown yet. */
+  hold(dropId: number, owner: number): void {
+    this.drops.set(dropId, { owner, lag: -1, trail: [], stillSince: Number.POSITIVE_INFINITY });
   }
 
-  /** `owner`'s fall shows at sim time `at`: its guns appear, `at - bornAt` behind the sim. */
-  reveal(owner: number, at: number): void {
-    for (const d of this.drops.values()) if (d.owner === owner && d.lag < 0) d.lag = Math.max(0, at - d.bornAt);
+  /** `owner`'s fall shows, `lag` seconds (the killing tracer's flight) after the sim let its guns go: they appear that far behind the sim. */
+  reveal(owner: number, lag: number): void {
+    for (const d of this.drops.values()) if (d.owner === owner && d.lag < 0) d.lag = Math.max(0, lag);
   }
 
   /** Record this frame's drawn pose of a lagged gun (`moving`: it still flies or slides). */
