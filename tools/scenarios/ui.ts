@@ -5,7 +5,7 @@
  * prompt, sound pings. Each checks through the page that what it did took
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
-import { run, type Scenarios } from "./common";
+import { run, viewport, type Scenarios } from "./common";
 import { UI_LIVE_SCENARIOS } from "./ui-live";
 import { UI_SANDBOX_SCENARIOS } from "./ui-sandbox";
 import { check, checkLayout, patient, clip, control, domWrites, faceViper, fillScene, focused, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
@@ -177,7 +177,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-on")`), "a hit marker flashes");
     check(await get<boolean>(page, `document.querySelector(".crosshair").classList.contains("is-flash") && document.querySelectorAll(".dmg").length > 0`), "the hit flash lights the crosshair and a damage number floats");
     await shot(page, snap, "hits", ["hitmark", "ripple"]);
-    await clip(page, "crosshair", 560, 220, 420, 260);
+    await clip(page, "crosshair", viewport().w / 2 - 80, viewport().h / 2 - 140, 420, 260);
     for (let i = 0; i < 12 && (await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)); i++) await step(page, 1 / 15, { buttons: 1 });
     check(!(await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)), "Viper goes down");
     await step(page, 1 / 30);
@@ -185,7 +185,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     check(feed.some((e) => e.victim === "Viper" && e.killer === "Player" && e.local), `the kill feed reads Player → Viper (${JSON.stringify(feed)})`);
     check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-kill")`), "the kill marker is the red one");
     await shot(page, snap, "kill", ["hitmark", "ripple"]);
-    await clip(page, "killfeed", 880, 0, 400, 120);
+    await clip(page, "killfeed", viewport().w - 400, 0, 400, 120);
 
     // Damage numbers and the hit flash switched off: hits on a range dummy show neither.
     await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { damageNumbers: false, hitFlash: false }); g.applySettings(); const d = g.sim.state.dummies[0]; g.teleport(d.x - 4, d.y); __echo.setAim(d.x, d.y); })()`);
