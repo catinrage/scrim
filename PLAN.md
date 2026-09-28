@@ -234,8 +234,13 @@ too: left stick to move, right stick to aim, triggers to fire and throw.
 | 4 | **HE / Flash / Smoke** | throw | up to 95 (HE, falls off, blocked by walls) | — | 1 each (infinite in the sandbox) | — | See below |
 
 - **Hitscan.** Bullets are instant: a level ray at chest height through the tiles (DDA) under the line rule of §3
-  "Scale" (over low cover, into walls), then circles for bodies. The tracer is only a visual, flying at about 80 m/s
-  so the eye can follow it.
+  "Scale" (over low cover, into walls), then circles for bodies. The tracer is only a visual, flying at about
+  **300 m/s**: a bright streak that crosses the screen in two or three frames, so a hit feels instant. (It first flew
+  at 80 m/s, slow enough to follow, but then a target across the courtyard was hurt while the round was plainly still
+  in the air.) Everything a hit means is shown when its tracer arrives, on the tracer's own clock — the sparks and
+  blood, the impact and hurt sounds, the target's flinch and fall, the hit marker, damage number and kill-feed row,
+  a name tag's health, and when an enemy hits you, your damage flash and arc, your health on the HUD and "down" —
+  while the sim stays authoritative. The sandbox's 0.25× slow motion slows the tracer too, to admire it.
 - **Spread and recoil.** Spread grows with each shot and recovers over time. Each weapon has a fixed recoil pattern
   plus small seeded jitter, so shots can be reproduced in tests. The crosshair shows the current spread.
 - **Damage.** Damage falls off with distance per weapon. 100 HP; armour (0–100, a sandbox toggle) absorbs half.
