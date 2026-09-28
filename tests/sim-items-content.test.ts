@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src/sim/content";
+import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import { SLOT } from "../src/sim/types";
 
@@ -60,7 +61,8 @@ describe("the content registries", () => {
     for (const a of AMMO.all) expect({ id: a.id, penetration: a.penetration >= 0 && a.penetration <= 1 }).toEqual({ id: a.id, penetration: true });
   });
 
-  test("today's actions are the four kinds that have behaviours: hitscan, melee, throw, zoom", () => {
+  test("every action of every item has a behaviour; today's are hitscan, melee, throw and zoom", () => {
+    for (const d of ITEMS.all) for (const a of actions(d)) expect({ id: d.id, kind: a.kind, runs: hasBehaviour(a.kind) }).toEqual({ id: d.id, kind: a.kind, runs: true });
     const kinds = new Set(TODAY.flatMap((id) => actions(ITEMS.get(id)).map((a) => a.kind)));
     expect([...kinds].sort()).toEqual(["hitscan", "melee", "throw", "zoom"]);
     // Every trigger today is a hold or a press (bursts and charges come with P3c).

@@ -210,7 +210,7 @@ export interface Soldier {
 
   // ------------------------------------------------------ appended (fix round)
   /**
-   * A semi-automatic or bolt press not yet answered (sim/weapons.ts): made
+   * A semi-automatic or bolt press not yet answered (sim/items/trigger.ts): made
    * while the gun cycles, it fires as soon as the cycle ends if Fire is still
    * held, or was let go only in the cycle's last TRIGGER_BUFFER; the shot, a
    * draw or a reload spends it.

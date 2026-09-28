@@ -21,12 +21,28 @@ import { bestSlot, ownsSlot } from "../loadout";
 import type { Grenade, SimRules, Soldier } from "../state";
 import { equip, nextGrenade } from "../switching";
 import type { GrenadeKind, Slot } from "../types";
+import type { ActionBehaviour } from "./behaviours";
 import { grenadeKind } from "./legacy";
 import type { ThrowAction } from "./types";
 import type { Wielder } from "./wielder";
 
 /** Tumble rate in the air (rad/s) of the strongest throw; a gentle one tumbles slower. */
 const THROW_SPIN = 16;
+
+/**
+ * Grenades: the pin on the button, aim while it is held, the throw when it is
+ * let go. A throw is no shot (it returns false): the hands' spread and
+ * recoil go on recovering meanwhile. Bots tap it (they never hold grenades).
+ */
+export const throwBehaviour: ActionBehaviour<ThrowAction> = {
+  kind: "throw",
+  onPress: false,
+  use(ctx, w, _item, _def, action, button) {
+    stepGrenadeHand(ctx, w, button.held, action);
+    return false;
+  },
+  botPress: () => "tap",
+};
 
 const carries = (s: Soldier, kind: GrenadeKind, rules: SimRules): boolean => rules.infiniteAmmo || s.grenades[kind] > 0;
 

@@ -27,7 +27,7 @@ import { botSkin, validSkin } from "./skins";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
-import { stepWeapons } from "./items/hands";
+import { stepHands } from "./items/hands";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -177,7 +177,7 @@ export class Sim implements SimContext {
       s.flashlight = !s.flashlight;
       this.emit("flashlight", { soldierId: s.id, on: s.flashlight });
     }
-    stepWeapons(this, s, cmd);
+    stepHands(this, s, cmd);
   }
 
   /** The map's dummies and weapon racks, in a fixed order (ids repeat after reset). */

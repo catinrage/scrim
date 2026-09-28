@@ -11,10 +11,33 @@ import { angleDiff } from "../../core/math";
 import type { SimContext } from "../context";
 import { damageTarget } from "../damage";
 import { traceLine, type Target } from "../hitscan";
+import type { ActionBehaviour } from "./behaviours";
 import { weaponId } from "./legacy";
 import { targetsFor } from "./targets";
+import { botPressOf } from "./trigger";
 import type { ItemDef, MeleeAction } from "./types";
 import type { Wielder } from "./wielder";
+
+/**
+ * A blade: a swing whenever its button is down and the hands are ready (drawn,
+ * the last swing over), then a cooldown of one swing at the action's rate —
+ * carrying the last one's remainder while swings follow each other.
+ */
+export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
+  kind: "melee",
+  onPress: false,
+  use(ctx, w, _item, def, action, button) {
+    const h = w.hands;
+    if (!button.held || h.drawTimer > 0 || h.fireCooldown > 0) return false;
+    swing(ctx, w, def, action);
+    const interval = 60 / action.trigger.rpm;
+    h.fireCooldown = interval + (button.cycling ? h.fireCooldown : 0);
+    h.actionTimer = interval;
+    h.sinceShot = 0;
+    return true;
+  },
+  botPress: (action) => botPressOf(action.trigger),
+};
 
 /** One swing of `action`. */
 export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction): void {

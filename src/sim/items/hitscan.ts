@@ -1,5 +1,6 @@
 /**
- * One round of a hitscan action (a gun's Fire): the `shot` (muzzle flash,
+ * The hitscan behaviour (a gun's Fire): the trigger gate
+ * (sim/items/trigger.ts), then a round. A round is the `shot` (muzzle flash,
  * sound, casing, kick), then for each bullet or pellet a hitscan ray, the
  * `whizz` of soldiers it passed close to, its `bullet` (tracer), and what it
  * did at the end — an `impact` on a wall or the floor, or a `hit` on a body.
@@ -19,8 +20,10 @@ import { carveBullet } from "../smoke-carve";
 import { afterShot, coneOf, shotDirections } from "../spread";
 import type { WeaponItem } from "../state";
 import type { WeaponId } from "../types";
+import type { ActionBehaviour } from "./behaviours";
 import { weaponId } from "./legacy";
 import { listeners, standing, targetsFor } from "./targets";
+import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef } from "./types";
 import type { Wielder } from "./wielder";
 
@@ -28,6 +31,14 @@ import type { Wielder } from "./wielder";
 export const WHIZZ_RADIUS = 1.0;
 /** Hits this close to parallel with a wall face (|cos| of the incidence) may ricochet. */
 export const RICOCHET_COS = 0.35;
+
+/** Guns: the trigger gate, then a round of bullets or pellets from the magazine in hand. */
+export const hitscanBehaviour: ActionBehaviour<HitscanAction> = {
+  kind: "hitscan",
+  onPress: false,
+  use: (ctx, w, item, def, action, button) => item !== null && pullTrigger(ctx, w, item, def, action, button, fireGun),
+  botPress: (action) => botPressOf(action.trigger),
+};
 
 /** Fire one round of `action` from `item` (the caller checked the trigger, timers and magazine). */
 export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: WeaponItem): void {
