@@ -140,16 +140,16 @@ export const SOLDIER_SCENARIOS: Scenarios = {
     await run(page, `__echo.debugStep(2)`);
     await stats(page, "after the kill");
     // The range: a dummy at 5 m wobbles, falls, and stands back up.
-    await ready(page, 4.5, 39.5, "carbine");
-    await run(page, `__echo.setAim(9.5, 39.5)`);
+    await ready(page, 4.5, 37.5, "carbine");
+    await run(page, `__echo.setAim(9.5, 37.5)`);
     await run(page, `__echo.debugStep(0.3)`);
-    await frames(page, snap, "dummy-ready", 1, 0.1, {}, 3.2, [9.5, 39.5]);
+    await frames(page, snap, "dummy-ready", 1, 0.1, {}, 3.2, [9.5, 37.5]);
     await press(page, { buttons: BUTTON.Fire });
-    await frames(page, snap, "dummy-wobble", 3, 0.08, {}, 3.2, [9.5, 39.5]);
+    await frames(page, snap, "dummy-wobble", 3, 0.08, {}, 3.2, [9.5, 37.5]);
     await run(page, `__echo.debugStep(1.2, 60, { buttons: ${BUTTON.Fire} })`);
-    await frames(page, snap, "dummy-down", 2, 0.4, {}, 3.2, [9.5, 39.5]);
+    await frames(page, snap, "dummy-down", 2, 0.4, {}, 3.2, [9.5, 37.5]);
     await run(page, `__echo.debugStep(2.6)`);
-    await frames(page, snap, "dummy-up", 4, 0.15, {}, 3.2, [9.5, 39.5]);
+    await frames(page, snap, "dummy-up", 4, 0.15, {}, 3.2, [9.5, 37.5]);
   },
 
   /** Both teams side by side at play zoom (15 tiles), at noon, golden hour and night: they must read at a glance. */

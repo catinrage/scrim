@@ -168,26 +168,28 @@ function floorImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void
   const shooter = ctx.sim.soldier(e.soldierId);
   const dir = shooter ? Math.atan2(e.y - shooter.y, e.x - shooter.x) : rng.range(0, Math.PI * 2);
   const soft = surf === "sand" || surf === "earth";
+  // The ground it landed on: the floor, or the top of a low block it ran out over (e.z, nz 1).
+  const z0 = e.z;
   if (soft) {
     // A spray of sand thrown up and forward.
     const n = fx.budget(ctx.lit, pellet ? 4 : 10, TIER.Normal);
     for (let i = 0; i < n; i++) {
       const a = dir + rng.range(-0.9, 0.9);
       const v = rng.range(0.4, 1.6);
-      ctx.lit.spawn({ x: e.x, y: e.y, z: 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1.2, 3.4), life: rng.range(0.5, 0.9), size: rng.range(0.012, 0.022), color: scale(DUST[surf], rng.range(0.9, 1.1)), gravity: 9.8, kind: LIT_KIND.Chunk, walls: true, restitution: 0.1, friction: 0.3 });
+      ctx.lit.spawn({ x: e.x, y: e.y, z: z0 + 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1.2, 3.4), life: rng.range(0.5, 0.9), size: rng.range(0.012, 0.022), color: scale(DUST[surf], rng.range(0.9, 1.1)), gravity: 9.8, kind: LIT_KIND.Chunk, walls: true, restitution: 0.1, friction: 0.3 });
     }
   } else {
     const n = fx.budget(ctx.glow, surf === "stone" ? 3 : 0, TIER.Normal);
     for (let i = 0; i < n; i++) {
       const a = dir + rng.range(-1, 1);
       const v = rng.range(1.5, 4);
-      ctx.glow.spawn({ x: e.x, y: e.y, z: 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.5, 2), life: rng.range(0.1, 0.25), size: 0.018, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.04, gravity: 7, walls: true });
+      ctx.glow.spawn({ x: e.x, y: e.y, z: z0 + 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.5, 2), life: rng.range(0.1, 0.25), size: 0.018, color: SPARK, kind: GLOW_KIND.Spark, stretch: 0.04, gravity: 7, walls: true });
     }
-    chips(fx, e.x, e.y, 0.02, Math.cos(dir), Math.sin(dir), surf, pellet ? 1 : 2);
+    chips(fx, e.x, e.y, z0 + 0.02, Math.cos(dir), Math.sin(dir), surf, pellet ? 1 : 2);
   }
   const puffs = fx.budget(ctx.lit, pellet ? 1 : 2, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
-    ctx.lit.spawn({ x: e.x, y: e.y, z: 0.05, vx: rng.range(-0.3, 0.3) + Math.cos(dir) * 0.3, vy: rng.range(-0.3, 0.3) + Math.sin(dir) * 0.3, vz: rng.range(0.2, 0.5), life: rng.range(0.7, 1.2), size: 0.06, sizeEnd: rng.range(0.3, 0.45), color: DUST[surf], alpha: soft ? 0.4 : 0.3, drag: 2.5, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
+    ctx.lit.spawn({ x: e.x, y: e.y, z: z0 + 0.05, vx: rng.range(-0.3, 0.3) + Math.cos(dir) * 0.3, vy: rng.range(-0.3, 0.3) + Math.sin(dir) * 0.3, vz: rng.range(0.2, 0.5), life: rng.range(0.7, 1.2), size: 0.06, sizeEnd: rng.range(0.3, 0.45), color: DUST[surf], alpha: soft ? 0.4 : 0.3, drag: 2.5, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
   fx.decals.add({ x: e.x, y: e.y, z: ctx.sim.map.groundAt(e.x, e.y), radius: soft ? 0.05 : 0.03, rot: dir, kind: DECAL_KIND.BulletHole, color: soft ? scale(DUST[surf], 0.45) : HOLE, alpha: soft ? 0.55 : 0.85, seed: rng.next() });
 }

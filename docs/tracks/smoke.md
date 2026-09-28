@@ -152,3 +152,13 @@ scatter (`scattered()` in `glsl/particles.ts`).
 - The GPU sees at most `MAX_CARVES` (32) holes, the newest; the CPU veil every hole the sim keeps (16 per cloud).
 - Spectating with no local soldier, the bubble stays where the eye last was.
 - At noon the cloud reads as a soft grey relief against the bleached sand (the sun overhead lights every top alike).
+
+## Fix round: the cloud drifts
+
+PLAN §3 says the cloud "swells for 2 s, drifts and blocks sight". It now does, in the sim: `stepSmokes` moves each
+cloud's centre by `SMOKE_DRIFT` (0.092, 0.038) m/s — the direction of the effects' `DRIFT`, slower, about 1.5 m
+over its life — and its carves with it, as long as the centre stays over ground as high as the canister's (it slides
+along a wall, never climbs off or onto a crate). `SmokeCloud.originX / originY` (appended) keep where the canister
+lies: the effects draw it and its first-seconds hiss there. Nothing else changed: the sim's line of sight, the eye
+row (`smokeDisc`), the veil (CPU and GPU: `groundAt` of the centre, the canister's ground by the rule above) and the
+puffs all read the cloud's centre from the state, so they stay in step. `tests/smoke-drift.test.ts`.

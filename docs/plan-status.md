@@ -83,7 +83,7 @@ end.
 | Reload: the magazine drops and stays, hands, bolt | done | `effects-guns.ts` (`magAnchor`), `rig/reloads.ts`; `soldier-reload`, `fx-impacts` "mag-dropped" |
 | HE: fireball, shockwave warping the screen, dust ring, debris, scorch, big shadowed light, heavy shake | done | `effects-blasts.ts`; `sig-bank` |
 | Flashbang: white light, whiteout for players facing it, afterimage | done | `effects-blasts.ts`, `effects-post.ts`; `fx-flash` |
-| Smoke: a lit cloud that swells for 2 s, drifts and blocks sight ~15 s | done | `effects-blasts.ts` (`smokeExtent`), `sim/los.ts`; `fx-smoke`, `fight` |
+| Smoke: a lit cloud that swells for 2 s, drifts and blocks sight ~15 s | done | `effects-blasts.ts` (`smokeExtent`), `sim/los.ts`, the drift in the sim state (`SMOKE_DRIFT`, `sim/blast.ts`; `tests/smoke-drift.test.ts`); `fx-smoke`, `fight` |
 | Death: falls along the killing shot, the weapon flies loose, a blood pool spreads | done | `rig/death.ts`, `sim/drops.ts`, `effects-impacts.ts`; `fx-death`, `soldier-hit` |
 | Footstep: dust on sand, prints that fade; walking silent | done | `effects-impacts.ts`, `effects-decals.ts`; `fx-steps` |
 | Idle world: motes in sunbeams, heat shimmer at noon, fronds swaying, lamps flickering, moths at night (wind, birds, crickets) | done | `systems/ambience.ts`, `systems/sky.ts` (haze), `world-props.ts` (sway, flicker), `audio/ambience.ts` |
@@ -145,7 +145,7 @@ end.
 
 | Bullet | State | Evidence |
 | --- | --- | --- |
-| Firing range: dummies at 5, 10, 20, 35 m; floating damage numbers (toggle) | done | `RANGE` in `dust-yard.ts`, `sim/dummies.ts`; `ui/floaters.ts`, `settings.damageNumbers`; `ui-fight`, `fx-impacts` |
+| Firing range: dummies at 5, 10, 20, 35 m; floating damage numbers (toggle) | done | `RANGE` in `dust-yard.ts` (a lane per dummy, a plank platform that is a lookout: the camera reaches the 35 m dummy, `client/systems/lookout.ts`), `sim/dummies.ts`; `ui/floaters.ts`, `settings.damageNumbers`; `tests/world-range.test.ts`; `range`, `ui-fight`, `fx-impacts` |
 | Bots patrol with A* between points | done | `bot-nav.ts`, `sim/pathfinding.ts`; `tests/sim-bot-nav.test.ts`, `integration-dust-yard` (every area visited) |
 | Engage: react after 250–400 ms, limited turn rate, bursts with shrinking aim error, strafing between bursts | done | `BOT` in `bots.ts`; `tests/sim-bots.test.ts`; on long sightlines they close in (M6: `BOT.fireRange`, the sidearm while the primary is out of reach; `tests/integration-bots.test.ts`) |
 | Search where the enemy was last seen or heard | done | `search()` in `bots.ts`, hearing in `bot-senses.ts` |

@@ -71,7 +71,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
 | `src/sim/collision.ts`, `pathfinding.ts` | Copied from Sonic Sense (`moveCircle`, A*) |
 | `src/sim/random.ts`, `hash.ts` | RNG stored in the state; FNV hash of plain data |
-| `src/maps/` | Map definitions + registry: Dust Yard (`dust-yard.ts`, the default; `RANGE`, `SPOTS`) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
+| `src/maps/` | Map definitions + registry: Dust Yard (`dust-yard.ts`, the default; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the roster (`addBots`, `DEFAULT_BOTS`: the player and Viper) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE`, `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
@@ -134,7 +134,10 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `reset()` reproduces a fresh sim exactly), and `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
   and `Math.random` out of `src/sim/`.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
-  the smoke particles must all use it.
+  the smoke particles must all use it. A cloud drifts downwind in the state (fix round: `SMOKE_DRIFT` in
+  `sim/blast.ts`, ≈ 0.1 m/s, its carves with it, never off the ground its canister lies on); `SmokeCloud.x, y` is its
+  centre now, `originX, originY` where the canister lies (the effects draw it there). Everything reads the centre
+  from the state each frame, so sight, the eye row, the veil and the puffs move together (`tests/smoke-drift.test.ts`).
 - **Tick order** (`Sim.step`): bots without a command think → for each soldier in roster order: movement,
   flashlight, `stepWeapons` (grenades in hand included), or `stepDead` → `stepDrops` → `stepDummies` →
   `stepGrenades` (blindness fades, grenades fly and go off, clouds age). `Sim.emit` also feeds every event to bot
@@ -235,6 +238,11 @@ height: lanterns hang at 1.8 m under the 2.2 m roof), and `top` — the height o
 on, which is also what its shader draws (`#define`s in `entity-props-yard.ts`; for the barrel and the well, how tall
 its sun shadow is too): barrel 0.92, well 0.85, rack 0.84, sign 1.13 m; palms and the floodlight pole have none
 (taller than any throw).
+
+**Lookouts** (`MapDef.lookouts`, appended in the fix round): tile rectangles where the local player's camera leans
+`LOOKOUT.lean` (0.8) of the way to the cursor, up to the lookout's `reach` (m), instead of 0.3 capped at 5 m, so far
+targets can be aimed at (Dust Yard's range platform: the 35 m dummy); `client/systems/lookout.ts` (world registry)
+eases the camera's `lookAhead` / `lookAheadMax` in and out. Bots' screens keep the plain lean.
 
 **Covered tiles** have an invisible roof at `COVERED_ROOF_HEIGHT` (2.2 m): below it nothing gets sun and sky light is
 reduced (`roofAt()` in `lighting.ts`, used by floors, wall faces, entities and lit particles). Solids never count as

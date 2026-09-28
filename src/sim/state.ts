@@ -252,6 +252,10 @@ export interface SmokeCloud {
   // appended (feedback: CS2-style smoke carving, sim/smoke-carve.ts)
   /** Holes bullets and blasts cleared through it, filling back in (at most CARVE.max). */
   carves: SmokeCarve[];
+  // appended (fix round: the cloud drifts, sim/blast.ts SMOKE_DRIFT; x, y is its centre now)
+  /** Where the canister lies, the cloud's start (absent on a cloud made by hand: its x, y at its first tick). */
+  originX?: number;
+  originY?: number;
 }
 
 /**
