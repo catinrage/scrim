@@ -4,14 +4,14 @@
  * animations before a frame, close-up clips and checks that fail the run.
  */
 import type { Page } from "playwright-core";
-import { fail, run, type Scenarios } from "./common";
+import { fail, PAGE_TIMEOUT, reopen, run, type Scenarios } from "./common";
 
 export const js = (v: unknown): string => JSON.stringify(v);
 
-/** Playwright's waits (screenshots, clicks, navigations): the GPU is shared with other runs, so 30 s can be short. */
-const PAGE_TIMEOUT = 120_000;
-
-/** The scenarios with the longer PAGE_TIMEOUT for every wait. */
+/**
+ * The scenarios with the longer PAGE_TIMEOUT (common.ts) for every wait: the GPU is shared with other runs, so
+ * Playwright's 30 s can be short (tools/shot.ts now gives every page this default too).
+ */
 export function patient(list: Scenarios): Scenarios {
   const out: Record<string, Scenarios[string]> = {};
   for (const [name, scenario] of Object.entries(list)) {
@@ -167,11 +167,7 @@ export async function fillScene(page: Page): Promise<void> {
   await step(page, 1 / 30);
 }
 
-/** Two bots a side (the scoreboard wants a crowd). */
+/** Two bots a side (the scoreboard wants a crowd): the page reloads, builds and warms up again (common.ts reopen). */
 export async function reopenWithBots(page: Page): Promise<void> {
-  const url = new URL(page.url());
-  url.searchParams.set("bots", "2v3");
-  // The page that just drew its first frame can stay busy for a while (a GPU shared with other runs): wait longer than 30 s.
-  await page.goto(url.toString(), { waitUntil: "commit", timeout: 180_000 });
-  await page.waitForFunction("window.__echo && window.__echo.ready", null, { timeout: 120_000, polling: 100 });
+  await reopen(page, "bots=2v3");
 }
