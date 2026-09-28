@@ -25,10 +25,17 @@
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
+ *
+ * Inside a smoke cloud (smoke-veil.ts, per vertex): lit things fade with the
+ * smoke above them (brass, blood, chips, a muzzle flash's star, dust — not
+ * the cloud's own puffs, blast smoke or fire), and glows are scattered into
+ * a soft, dimmer glow of their own size (a muzzle flash in smoke lights it
+ * up from inside instead of showing its star).
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 import { SMOKE_CARVE_LOOK } from "./smoke-carve";
+import { SMOKE_VEIL } from "./smoke-veil";
 
 const ATTRIBUTES = /* glsl */ `
 layout(location = 0) in vec2 aCorner;
@@ -121,10 +128,15 @@ float starShape(vec2 q, float L, float seed) {
 `;
 
 export const PARTICLE_VS = /* glsl */ `${HEADER}
+${WORLD}
+${SMOKE_VEIL}
 ${ATTRIBUTES}
+flat out float vVeil;
 ${PLACE}
 void main() {
   vec3 w = placeCorner(false);
+  // Sparks, flashes and glows seen through smoke (not tracers in their own tunnel, rings, flames, pings).
+  vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 ? smokeVeil(aPos.xyz) : 1.0;
   vWorld = w;
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
@@ -138,12 +150,15 @@ ${NOISE}
 ${WORLD}
 ${LIGHTING}
 ${SMOKE_CARVE_LOOK}
+${SMOKE_VEIL}
 ${ATTRIBUTES}
 flat out uint vCarves;
 ${PLACE}
 #define K_CARVED 12
 void main() {
   vec3 w = placeCorner(true);
+  // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
+  if (vKind != 7 && vKind != K_CARVED && vKind != 11) vColor.a *= smokeVeil(w);
   vWorld = w;
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
@@ -176,7 +191,14 @@ flat in int vKind;
 flat in float vSeed;
 flat in float vStretch;
 flat in vec2 vDir;
+flat in float vVeil;
 out vec4 outColor;
+
+/** A glow seen through smoke (vVeil < 1): its shape scattered into a soft glow over its quad, dimmer. */
+float scattered(float a, float r) {
+  if (vVeil >= 0.999) return a;
+  return mix(exp(-r * r * 3.0) * 0.45, a, vVeil * vVeil);
+}
 
 void main() {
   float r = length(vLocal);
@@ -196,7 +218,7 @@ void main() {
     a = starShape(q, vStretch, vSeed);
     // White-hot where it is brightest, the flame colour toward the tips.
     col = mix(col, vec3(max(max(col.r, col.g), col.b)) * vec3(1.0, 0.95, 0.85), clamp(exp(-d2 * 12.0), 0.0, 1.0) * 0.6);
-    outColor = vec4(col * a * vColor.a, 0.0);
+    outColor = vec4(col * scattered(a, r) * vColor.a, 0.0);
     return;
   } else if (vKind == 5) {
     // Tracer halo (the lit batch draws the hot core): vLocal in half widths, x from the head (negative
@@ -235,7 +257,7 @@ void main() {
   } else {
     a = exp(-r * r * 4.0);
   }
-  a *= 1.0 - smoothstep(0.9, 1.0, r);
+  a = scattered(a, r) * (1.0 - smoothstep(0.9, 1.0, r));
   outColor = vec4(col * a * vColor.a, 0.0);
 }
 `;
@@ -246,6 +268,7 @@ ${WORLD}
 ${LIGHTING}
 ${STAR}
 ${SMOKE_CARVE_LOOK}
+${SMOKE_VEIL}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
@@ -301,7 +324,7 @@ void main() {
     float edge = r + (n - 0.5) * 0.5;
     float body = 1.0 - smoothstep(0.5, 0.86, edge);
     a = body * (0.82 + 0.18 * n);
-    if (vKind == 12) a *= 1.0 - carveOpen(vWorld.xy, vCarves);
+    if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves)) * veilBubble(vWorld.xy);
     col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
     fog = false;
   } else if (vKind == 4) {

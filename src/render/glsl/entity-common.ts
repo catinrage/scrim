@@ -2,13 +2,15 @@
  * Shared plumbing for procedurally drawn entities (ported from Sonic Sense).
  * An entity is a quad at height uEnt.z, rotated by uEnt.w; its fragment
  * shader layers parts with over() into one surface and calls finish(), which
- * lights it with the same LIGHTING module as the world.
+ * lights it with the same LIGHTING module as the world. SMOKE_VEIL
+ * (smoke-veil.ts) fades what stands inside a smoke cloud.
  *
  * Uniforms: uEnt (x, y, z, rot), uHalf (half extents), uP[4] (16 params),
  * uExtra[16] (e.g. rig joints computed on the CPU).
  */
 import { HEADER, NOISE, SDF, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
+import { SMOKE_VEIL } from "./smoke-veil";
 
 export const ENTITY_VS = /* glsl */ `${HEADER}
 layout(location = 0) in vec2 aCorner;
@@ -32,6 +34,7 @@ ${NOISE}
 ${SDF}
 ${WORLD}
 ${LIGHTING}
+${SMOKE_VEIL}
 uniform vec4 uEnt;
 uniform vec2 uHalf;
 uniform vec4 uP[4];

@@ -15,7 +15,7 @@
  * zoom (PLAN §10): team-coloured, faint, painted rather than added and lit
  * like the floor so it holds its hue on bright sand, glowing a little at
  * night; it fades out in close-ups. The local player's is a little stronger
- * and shows at every zoom.
+ * and shows at every zoom. Smoke over the floor hides both (smoke-veil.ts).
  *
  * uP[0]: base x, y, contact radius, ring (0 none, 1 team, 2 local player)
  * uP[1]: capsule count (≤ 8), alpha, team, 0
@@ -96,5 +96,7 @@ void main() {
     ringCol = paint * irr + paint * 0.06 * max(night, coveredAt(base) * SHADE_DIM);
   }
   outColor = vec4(ringCol * o, o + a * (1.0 - o));
+  // Smoke over the floor here hides the shadow and the ring (smoke-veil.ts; the local player's stays a ghost).
+  if (SMOKE_COUNT > 0) outColor *= max(smokeVeil(fp), local ? VEIL_LOCAL : 0.0);
 }
 `;

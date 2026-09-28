@@ -37,6 +37,7 @@ void main() {
   // Under a roof it is dim by day too (a covered tunnel is dark): the rim and the team colour's own glow grow there.
   float dim = max(night, coveredAt(base) * SHADE_DIM);
   palette(uP[0].z, dim);
+  gVeilFloor = uP[0].w > 0.5 ? VEIL_LOCAL : 0.0;
 
   vec3 pelvis = uExtra[0].xyz;
   float hipYaw = uExtra[0].w;
