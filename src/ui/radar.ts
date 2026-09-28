@@ -1,12 +1,17 @@
 /**
  * The round radar, top left (PLAN §4 "HUD (sketch)": "The round radar shows
  * your line of sight, teammates and recent sound pings"). North up (the
- * camera never rotates), centred on the local soldier: the map's walls from
- * a canvas drawn once, the eye's line of sight (the sim's sight rule from eye
- * height, sampled round the eye like occlusion row 0: lit out to the walls
- * and dense smoke, but not the floor in a low wall's shadow — the fog of
- * war's own rule, client/sight.ts), teammates, enemies while seen (eye to
- * eye), sound pings, and a slow Sonic Sense sweep.
+ * camera never rotates), centred on the local soldier: the map's plan from a
+ * canvas drawn once (ui/radar-map.ts: walls, roads, what the map places),
+ * the eye's line of sight (the sim's sight rule from eye height, sampled
+ * round the eye like occlusion row 0: lit out to the walls and dense smoke,
+ * but not the floor in a low wall's shadow — the fog of war's own rule,
+ * client/sight.ts), teammates, enemies while seen (eye to eye), sound pings,
+ * and a slow Sonic Sense sweep.
+ *
+ * Zoom (M cycles it, for the big maps): near — the map's own range
+ * (`MapDef.radarRange`, else RADAR_RANGE) —, far (RADAR_FAR × that), and the
+ * whole map, centred on the map with the player's arrow where they stand.
  */
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import type { GameMap } from "../sim/game-map";
@@ -15,17 +20,37 @@ import type { Team } from "../sim/types";
 import { shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
 import { EYE_HEIGHT } from "../sim/types";
 import { smokeDisc } from "../client/sight-carve";
+import { EYE_SIGHT_MAX } from "../render/occlusion-layout";
 import { el } from "./dom";
 import { TEAM_CSS } from "./format";
+import { drawPlan, PLAN_PX } from "./radar-map";
 import type { Ping } from "./ui-events";
 
-/** Metres from the centre to the rim. */
+/** Metres from the centre to the rim, on a map that names no range of its own. */
 export const RADAR_RANGE = 22;
+/** The far zoom's range, as a multiple of the near one. */
+export const RADAR_FAR = 1.6;
+/** The zoom levels, in the order M cycles them. */
+export const RADAR_ZOOMS = ["near", "far", "map"] as const;
+export type RadarZoom = (typeof RADAR_ZOOMS)[number];
 /** Directions sampled for the line of sight, and how often (s) it is re-cast. */
 const SIGHT_RAYS = 120;
 const SIGHT_EVERY = 1 / 20;
-/** Pixels per tile of the pre-drawn map. */
-const MAP_PX = 8;
+
+/** What the radar shows: centred on (x, y), `range` metres to the rim. */
+export interface RadarView {
+  x: number;
+  y: number;
+  range: number;
+}
+
+/** The radar's view at a zoom, for a player at (px, py) on a w × h map whose near range is `near`. */
+export function radarView(zoom: RadarZoom, near: number, px: number, py: number, w: number, h: number): RadarView {
+  if (zoom === "near") return { x: px, y: py, range: near };
+  if (zoom === "far") return { x: px, y: py, range: near * RADAR_FAR };
+  // The whole map: its long side across the disc (the corners are the ridges' rock).
+  return { x: w / 2, y: h / 2, range: (Math.max(w, h) / 2) * 1.03 };
+}
 
 export interface RadarBlip {
   x: number;
@@ -55,7 +80,12 @@ export class Radar {
   readonly root: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D | null;
-  private mapLayer: HTMLCanvasElement | null = null;
+  /** The plan at each resolution, drawn the first time it is needed. */
+  private readonly plans = new Map<number, HTMLCanvasElement | null>();
+  private readonly zoomLabel: HTMLElement;
+  private zoomIndex = 0;
+  /** Metres from the centre to the rim at the near zoom (the map's range). */
+  readonly nearRange: number;
   /** Per direction: how far the eye sees, and the floor it does not see in between (a low wall's shadow: from, to). */
   private readonly reach = new Float32Array(SIGHT_RAYS);
   private readonly from = new Float32Array(SIGHT_RAYS);
@@ -77,9 +107,24 @@ export class Radar {
     this.root = el("div", "radar");
     this.root.setAttribute("aria-hidden", "true");
     this.canvas = el("canvas", "radar-canvas");
-    this.root.append(this.canvas, el("span", "radar-sweep"), el("span", "radar-north", "N"));
+    this.nearRange = map.data.def.radarRange ?? RADAR_RANGE;
+    this.zoomLabel = el("span", "radar-zoom", zoomText("near", this.nearRange));
+    this.root.append(this.canvas, el("span", "radar-sweep"), el("span", "radar-north", "N"), this.zoomLabel);
     mount.append(this.root);
     this.g = this.canvas.getContext("2d");
+  }
+
+  get zoom(): RadarZoom {
+    return RADAR_ZOOMS[this.zoomIndex]!;
+  }
+
+  /** The next zoom level (near → far → whole map → near). */
+  cycleZoom(): RadarZoom {
+    this.zoomIndex = (this.zoomIndex + 1) % RADAR_ZOOMS.length;
+    this.zoomLabel.textContent = zoomText(this.zoom, this.nearRange);
+    this.root.dataset.zoom = this.zoom;
+    this.sinceSight = Infinity;
+    return this.zoom;
   }
 
   /** Once per game update: the clock of the line-of-sight re-cast (SIGHT_EVERY). */
@@ -97,23 +142,24 @@ export class Radar {
     }
     const n = this.size;
     const half = n / 2;
-    const scale = half / RADAR_RANGE;
+    const view = radarView(this.zoom, this.nearRange, f.x, f.y, this.map.w, this.map.h);
+    const scale = half / view.range;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, n, n);
     g.save();
     g.beginPath();
     g.arc(half, half, half - 1, 0, Math.PI * 2);
     g.clip();
-    // World → radar: centred on the eye, metres × scale.
-    g.setTransform(scale, 0, 0, scale, half - f.x * scale, half - f.y * scale);
-    this.drawSight(g, f, scale);
-    this.drawMap(g);
+    // World → radar: centred on the view, metres × scale.
+    g.setTransform(scale, 0, 0, scale, half - view.x * scale, half - view.y * scale);
+    this.drawSight(g, f, scale, view.range);
+    this.drawMap(g, scale);
     this.drawPings(g, f.pings, scale);
     for (const b of f.friends) this.drawBlip(g, b, scale, false);
     for (const b of f.enemies) this.drawBlip(g, b, scale, true);
     g.restore();
     this.drawBezel(g, half);
-    this.drawSelf(g, half, f.aim);
+    this.drawSelf(g, half + (f.x - view.x) * scale, half + (f.y - view.y) * scale, f.aim);
   }
 
   /** Compass ticks round the rim: every 15°, longer at the cardinal points. */
@@ -166,7 +212,8 @@ export class Radar {
       const d = smokeDisc(c);
       if (d) this.discs.push(d);
     }
-    const cap = RADAR_RANGE * 1.5;
+    // Out past the rim (the sweep reads the fan's edge), never beyond what the eye can see.
+    const cap = Math.min(this.nearRange * (this.zoom === "near" ? 1.5 : RADAR_FAR * 1.5), EYE_SIGHT_MAX);
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
       const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight, undefined, f.sight);
@@ -177,14 +224,15 @@ export class Radar {
     }
   }
 
-  private drawSight(g: CanvasRenderingContext2D, f: RadarFrame, scale: number): void {
-    const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, RADAR_RANGE);
+  private drawSight(g: CanvasRenderingContext2D, f: RadarFrame, scale: number, range: number): void {
+    const glow = Math.min(range, this.nearRange * RADAR_FAR);
+    const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, glow);
     grad.addColorStop(0, "rgba(255, 190, 110, 0.42)");
     grad.addColorStop(0.6, "rgba(255, 170, 80, 0.2)");
     grad.addColorStop(1, "rgba(255, 160, 70, 0.08)");
     g.fillStyle = grad;
     if (!f.fog) {
-      g.fillRect(f.x - RADAR_RANGE, f.y - RADAR_RANGE, RADAR_RANGE * 2, RADAR_RANGE * 2);
+      g.fillRect(f.x - glow, f.y - glow, glow * 2, glow * 2);
       return;
     }
     // Wedge by wedge: the floor seen up to a low wall's shadow, and again from its end to the reach (a wedge
@@ -223,11 +271,14 @@ export class Radar {
     g.stroke();
   }
 
-  private drawMap(g: CanvasRenderingContext2D): void {
-    const layer = this.mapLayer ?? (this.mapLayer = drawMapLayer(this.map));
-    if (!layer) return;
+  /** The plan: the close one while a tile is several pixels across, the overview beyond. */
+  private drawMap(g: CanvasRenderingContext2D, scale: number): void {
+    const px = scale >= 2.5 ? PLAN_PX.detail : PLAN_PX.overview;
+    if (!this.plans.has(px)) this.plans.set(px, drawPlan(this.map, px));
+    const plan = this.plans.get(px);
+    if (!plan) return;
     g.imageSmoothingEnabled = true;
-    g.drawImage(layer, 0, 0, this.map.w, this.map.h);
+    g.drawImage(plan, 0, 0, this.map.w, this.map.h);
   }
 
   private drawPings(g: CanvasRenderingContext2D, pings: readonly Ping[], scale: number): void {
@@ -268,10 +319,10 @@ export class Radar {
     g.stroke();
   }
 
-  private drawSelf(g: CanvasRenderingContext2D, half: number, aim: number): void {
+  private drawSelf(g: CanvasRenderingContext2D, x: number, y: number, aim: number): void {
     const k = this.size / 168;
     g.save();
-    g.translate(half, half);
+    g.translate(x, y);
     g.rotate(aim);
     g.beginPath();
     g.moveTo(7 * k, 0);
@@ -287,44 +338,6 @@ export class Radar {
   }
 }
 
-/**
- * The walls, once, as a plan drawing: solids a quiet fill, their edges on
- * open ground a bright line (low solids fainter), covered floors a shade.
- */
-function drawMapLayer(map: GameMap): HTMLCanvasElement | null {
-  if (typeof document === "undefined") return null;
-  const c = document.createElement("canvas");
-  c.width = map.w * MAP_PX;
-  c.height = map.h * MAP_PX;
-  const g = c.getContext("2d");
-  if (!g) return null;
-  const open = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && map.heightAt(tx, ty) <= 0;
-  for (let ty = 0; ty < map.h; ty++) {
-    for (let tx = 0; tx < map.w; tx++) {
-      const h = map.heightAt(tx, ty);
-      const x = tx * MAP_PX;
-      const y = ty * MAP_PX;
-      if (h <= 0) {
-        if (map.isCovered(tx, ty)) {
-          g.fillStyle = "rgba(255, 214, 160, 0.06)";
-          g.fillRect(x, y, MAP_PX, MAP_PX);
-        }
-        continue;
-      }
-      const low = h < 1.5;
-      g.fillStyle = low ? "rgba(255, 214, 160, 0.1)" : "rgba(255, 214, 160, 0.17)";
-      g.fillRect(x, y, MAP_PX, MAP_PX);
-      g.fillStyle = low ? "rgba(255, 214, 160, 0.4)" : "rgba(255, 222, 176, 0.78)";
-      const e = low ? 1 : 1.5;
-      if (open(tx, ty - 1)) g.fillRect(x, y, MAP_PX, e);
-      if (open(tx, ty + 1)) g.fillRect(x, y + MAP_PX - e, MAP_PX, e);
-      if (open(tx - 1, ty)) g.fillRect(x, y, e, MAP_PX);
-      if (open(tx + 1, ty)) g.fillRect(x + MAP_PX - e, y, e, MAP_PX);
-    }
-  }
-  return c;
-}
-
 /** Friends and seen enemies as radar blips; alive as shown (`vitals`: down when the killing round lands). */
 export function radarBlips(soldiers: readonly Soldier[], localId: number, team: Team, seen: (s: Soldier) => boolean, vitals: VitalsView = SIM_VITALS): { friends: RadarBlip[]; enemies: RadarBlip[] } {
   const friends: RadarBlip[] = [];
@@ -337,4 +350,9 @@ export function radarBlips(soldiers: readonly Soldier[], localId: number, team: 
     else if (alive && seen(s)) enemies.push(blip);
   }
   return { friends, enemies };
+}
+
+/** The label under the radar: the near and far ranges in metres, or the whole map. */
+function zoomText(zoom: RadarZoom, near: number): string {
+  return zoom === "map" ? "map" : `${Math.round(zoom === "near" ? near : near * RADAR_FAR)} m`;
 }

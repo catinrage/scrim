@@ -116,6 +116,21 @@ async function overview(page: Page, snap: (name: string) => Promise<void>, hours
   await run(page, `(__echo.game.settings.fogOfWar = true)`);
 }
 
+/** The radar at each zoom (M cycles it), standing on the highway: near, far, the whole map. */
+async function radarZooms(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await run(page, `__echo.timeOfDay("golden")`);
+  await goTo(page, { name: "radar", x: 96.5, y: 64.5, aimX: 104, aimY: 58 });
+  await warmUp(page);
+  for (const zoom of ["near", "far", "map"]) {
+    const now = (await run(page, `__echo.ext.ui.radarZoom()`)) as string;
+    if (now !== zoom) fail(`radar: expected the ${zoom} zoom, got ${now}`);
+    await run(page, `__echo.debugStep(0.25)`);
+    await snap(`radar-${zoom}`);
+    await page.keyboard.press("KeyM");
+    await run(page, `__echo.debugStep(0.05)`);
+  }
+}
+
 export const VALLEY_SCENARIOS: Scenarios = {
   async valley(page, snap) {
     await onValley(page);
@@ -130,6 +145,10 @@ export const VALLEY_SCENARIOS: Scenarios = {
   async "valley-night"(page, snap) {
     await onValley(page);
     await tour(page, snap, "night");
+  },
+  async "valley-radar"(page, snap) {
+    await onValley(page);
+    await radarZooms(page, snap);
   },
   async "valley-overview"(page, snap) {
     await onValley(page);

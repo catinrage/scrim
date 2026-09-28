@@ -141,6 +141,7 @@ export class GameUi {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
     if (input.pressed("panel")) this.key("panel");
+    if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
     if (this.layer !== "none") this.padMenu(ctx);
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;

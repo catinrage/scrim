@@ -29,6 +29,7 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["KeyG", "drop"],
       ["KeyF", "flashlight"],
       ["Tab", "scoreboard"],
+      ["KeyM", "radar"],
       ["F1", "panel"],
       ["Backquote", "panel"],
       ["Escape", "pause"],
@@ -66,12 +67,12 @@ describe("bindings (PLAN §4 Controls)", () => {
 
   test("the menu keys never move the player (they are not command buttons)", () => {
     const commandActions = new Set<Action>([...BUTTON_ACTIONS.map(([a]) => a), ...SLOT_ACTIONS.map(([a]) => a)]);
-    for (const a of ["pause", "panel", "scoreboard", "menuUp", "menuDown", "menuAccept", "menuBack", "menuLeft", "menuRight"] as Action[]) expect(commandActions.has(a)).toBe(false);
+    for (const a of ["pause", "panel", "scoreboard", "radar", "menuUp", "menuDown", "menuAccept", "menuBack", "menuLeft", "menuRight"] as Action[]) expect(commandActions.has(a)).toBe(false);
   });
 
   test("the pause menu's controls card lists the keys the plan names", () => {
     const text = CONTROLS.map(([k, v]) => `${k} ${v}`).join(" ");
-    for (const key of ["[W]", "[R]", "[1]", "[4]", "[Q]", "[Shift]", "[E]", "[G]", "[F]", "[Tab]", "[F1]", "[`]", "[Space]", "[LMB]", "[RMB]"]) expect(text).toContain(key);
+    for (const key of ["[W]", "[R]", "[1]", "[4]", "[Q]", "[Shift]", "[E]", "[G]", "[F]", "[Tab]", "[M]", "[F1]", "[`]", "[Space]", "[LMB]", "[RMB]"]) expect(text).toContain(key);
   });
 });
 

@@ -61,6 +61,21 @@
   z-index: 2;
 }
 
+/* The zoom (M): the range at the near and far zoom, "map" for the whole map. */
+.radar-zoom {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.5rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  opacity: 0.75;
+  z-index: 2;
+}
+
 @keyframes sweep {
   to {
     transform: rotate(360deg);

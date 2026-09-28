@@ -57,6 +57,8 @@ export function hudSystem(): ClientSystem {
         key: (k: "pause" | "panel" | "back") => ui?.key(k),
         /** The radar's last line-of-sight cast: origin and reach per direction. */
         radarSight: () => ui?.radar.lastSight ?? null,
+        /** The radar's zoom (M cycles it): near, far or the whole map. */
+        radarZoom: () => ui?.radar.zoom ?? null,
         /** What the debug views drew last frame. */
         debug: () => ({ ...(ui?.debug.last ?? {}) }),
       });

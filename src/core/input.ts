@@ -27,6 +27,8 @@ export type Action =
   | "last"
   | "scoreboard"
   | "panel"
+  // appended (Dust Valley): cycle the radar's zoom
+  | "radar"
   | "pause"
   | "respawn"
   | "confirm"
@@ -60,6 +62,7 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   Digit3: ["slot3"],
   Digit4: ["slot4"],
   Tab: ["scoreboard"],
+  KeyM: ["radar"],
   F1: ["panel"],
   Backquote: ["panel"],
   Escape: ["pause"],

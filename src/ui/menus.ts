@@ -31,6 +31,7 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ["[E] [G]", "Pick up · drop"],
   ["[F]", "Flashlight"],
   ["[Tab]", "Scoreboard"],
+  ["[M]", "Radar zoom: near · far · whole map"],
   ["[F1] [`]", "Sandbox panel"],
   ["[Space]", "Respawn"],
 ];
