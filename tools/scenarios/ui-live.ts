@@ -1,0 +1,266 @@
+/**
+ * ui track scenarios on the live loop (the real clock and real input events,
+ * not ?manual's stepped frames): the menus' Esc / Tab / F1 interplay, menus
+ * never firing the gun, pause freezing the sim over real time, leaving the
+ * window, and the settings surviving a real page reload.
+ */
+import type { Page } from "playwright-core";
+import { fail, run, type Scenarios } from "./common";
+import { check, get, js, layer, shown } from "./ui-kit";
+
+/** Wait for `n` frames of the live loop (the game's frame callback runs first: it was registered earlier). */
+const frames = (page: Page, n = 2): Promise<void> =>
+  page.evaluate(
+    (k) =>
+      new Promise<void>((done) => {
+        let left = k;
+        const f = () => (--left <= 0 ? done() : requestAnimationFrame(f));
+        requestAnimationFrame(f);
+      }),
+    n,
+  );
+
+/**
+ * A page that has just drawn its first frame can stay busy for a while (shaders still building, a GPU shared with
+ * other runs), so leaving it may take far longer than Playwright's 30 s default: wait for the commit, then for ready.
+ */
+const NAVIGATE = { waitUntil: "commit", timeout: 180_000 } as const;
+
+async function waitReady(page: Page): Promise<void> {
+  await page.waitForFunction("(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false", null, {
+    timeout: 120_000,
+    polling: 100,
+  });
+  const fatal = await get<string>(page, "document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''");
+  if (fatal) fail(`the page failed to start: ${fatal}`);
+  await frames(page, 4);
+}
+
+/** Reopen the page on the live loop (no ?manual) with extra URL options. */
+async function openLive(page: Page, query = ""): Promise<void> {
+  const url = new URL(page.url());
+  url.searchParams.delete("manual");
+  url.searchParams.set("live", "");
+  for (const [k, v] of new URLSearchParams(query)) url.searchParams.set(k, v);
+  await page.goto(url.toString(), NAVIGATE);
+  await waitReady(page);
+}
+
+/** Press a key and let the loop see it. */
+async function key(page: Page, code: string): Promise<void> {
+  await page.keyboard.press(code);
+  await frames(page, 2);
+}
+
+/** Evaluate `expr` with `g` bound to the game. */
+const game = <T>(page: Page, expr: string): Promise<T> => get<T>(page, `(() => { const g = __echo.game; return ${expr}; })()`);
+const ME = "g.sim.soldier(g.localId)";
+const shots = (page: Page) => game<number>(page, `${ME}.shotCount`);
+const tick = (page: Page) => game<number>(page, "g.sim.state.tick");
+const where = (page: Page) => game<[number, number]>(page, `[${ME}.x, ${ME}.y]`);
+const paused = (page: Page) => game<boolean>(page, "g.paused");
+
+/** Hold a key for `ms` of real time. */
+async function hold(page: Page, code: string, ms: number): Promise<void> {
+  await page.keyboard.down(code);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(code);
+  await frames(page, 2);
+}
+
+/** A spot on the game left of the drawer and away from the HUD. */
+const GAME_SPOT = { x: 420, y: 330 };
+
+async function menus(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { godMode: true, botsAi: false }); g.applySettings(); })()`);
+  await page.mouse.move(GAME_SPOT.x, GAME_SPOT.y);
+  await frames(page, 3);
+
+  // Sanity: in play a click on the game fires, so the checks below can see a shot.
+  let n = await shots(page);
+  await page.mouse.click(GAME_SPOT.x, GAME_SPOT.y);
+  await frames(page, 4);
+  check((await shots(page)) > n, "in play a click on the game fires (live input reaches the gun)");
+
+  // Esc pauses: no ticks over real time, the crosshair hides, the OS cursor is back; Tab shows nothing.
+  await key(page, "Escape");
+  check((await layer(page)) === "pause" && (await paused(page)), "Esc pauses");
+  const t0 = await tick(page);
+  await page.waitForTimeout(600);
+  check((await tick(page)) === t0, "paused: the sim runs no tick in 0.6 s of real time");
+  check(await shown(page, ".crosshair.is-hidden"), "the crosshair hides over the menu");
+  check(await get<boolean>(page, "document.body.classList.contains('ui-cursor')"), "the OS cursor is back");
+  await page.keyboard.down("Tab");
+  await frames(page, 2);
+  check(!(await shown(page, '[data-ui="scoreboard"]')), "Tab shows no scoreboard over the pause menu");
+  await page.keyboard.up("Tab");
+  await page.waitForTimeout(400);
+  await snap("pause");
+
+  // A click on Resume closes the menu without a shot; the sim runs again.
+  n = await shots(page);
+  await page.click('[data-ui="pause"] [data-action="resume"]');
+  await frames(page, 4);
+  check((await layer(page)) === "none" && !(await paused(page)), "a click on Resume resumes");
+  check((await shots(page)) === n, "the click on Resume does not fire");
+  const t1 = await tick(page);
+  await page.waitForTimeout(300);
+  check((await tick(page)) > t1, "the sim ticks again");
+
+  // The trigger held into the menu is not stuck when play resumes.
+  await page.mouse.move(GAME_SPOT.x, GAME_SPOT.y);
+  await page.mouse.down();
+  await frames(page, 3);
+  await key(page, "Escape");
+  await page.mouse.up();
+  await frames(page, 2);
+  await key(page, "Escape");
+  n = await shots(page);
+  await page.waitForTimeout(400);
+  check((await layer(page)) === "none" && (await shots(page)) === n, "a trigger released over the menu is not stuck on resume");
+
+  // Space on the focused Resume button resumes and does not fire.
+  await key(page, "Escape");
+  check((await get<string>(page, "document.activeElement?.dataset?.action ?? ''")) === "resume", "the pause menu opens on Resume");
+  n = await shots(page);
+  await key(page, "Space");
+  await frames(page, 3);
+  check((await layer(page)) === "none" && (await shots(page)) === n, "Space on Resume resumes without a shot");
+
+  // Settings: Esc goes back to the menu, Esc again resumes.
+  await key(page, "Escape");
+  await page.click('[data-ui="pause"] [data-action="settings"]');
+  await frames(page, 2);
+  check((await layer(page)) === "settings" && (await paused(page)), "Settings opens, still paused");
+  await key(page, "Escape");
+  check((await layer(page)) === "pause", "Esc: back to the menu");
+  await key(page, "Escape");
+  check((await layer(page)) === "none" && !(await paused(page)), "Esc again: back in play");
+
+  // F1 from the pause menu opens the drawer: the world runs, the player's keys are held, clicks never fire.
+  await key(page, "Escape");
+  await key(page, "F1");
+  check((await layer(page)) === "panel" && !(await paused(page)), "F1 from the pause menu opens the sandbox drawer and unpauses");
+  const t2 = await tick(page);
+  await page.waitForTimeout(300);
+  check((await tick(page)) > t2, "the world runs behind the drawer");
+  const p0 = await where(page);
+  await hold(page, "KeyD", 400);
+  const p1 = await where(page);
+  check(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 0.01, "D does not move the player while the drawer is open");
+  n = await shots(page);
+  await page.mouse.click(GAME_SPOT.x, GAME_SPOT.y);
+  await frames(page, 4);
+  check((await shots(page)) === n, "a click on the game beside the drawer does not fire");
+  await page.keyboard.down("Tab");
+  await frames(page, 2);
+  check(await shown(page, '[data-ui="scoreboard"]'), "Tab shows the scoreboard beside the drawer");
+  await page.keyboard.up("Tab");
+  await frames(page, 2);
+  check(!(await shown(page, '[data-ui="scoreboard"]')), "and releasing Tab hides it");
+  await page.waitForTimeout(400);
+  await snap("panel");
+  // A drag that starts on the drawer and ends over the game does not fire either.
+  const knob = await get<{ x: number; y: number }>(
+    page,
+    `(() => { const b = document.querySelector('[data-ui="sandbox"] input[data-control="hour"]').getBoundingClientRect(); return { x: b.left + 8, y: b.top + b.height / 2 }; })()`,
+  );
+  n = await shots(page);
+  await page.mouse.move(knob.x, knob.y);
+  await page.mouse.down();
+  await page.mouse.move(GAME_SPOT.x, GAME_SPOT.y, { steps: 6 });
+  await frames(page, 3);
+  await page.mouse.up();
+  await frames(page, 3);
+  check((await shots(page)) === n, "a drag from the drawer onto the game does not fire");
+  await key(page, "Escape");
+  check((await layer(page)) === "none" && (await game<boolean>(page, "g.controls.enabled")), "Esc closes the drawer and hands the controls back");
+  await hold(page, "KeyD", 400);
+  const p2 = await where(page);
+  check(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) > 0.3, "and D moves the player again");
+
+  // Leaving the window pauses, from play and from the drawer (which alone does not stop the world).
+  await run(page, `window.dispatchEvent(new Event("blur"))`);
+  await frames(page, 2);
+  check((await layer(page)) === "pause" && (await paused(page)), "leaving the window pauses");
+  await key(page, "Escape");
+  await key(page, "F1");
+  await run(page, `window.dispatchEvent(new Event("blur"))`);
+  await frames(page, 2);
+  check((await layer(page)) === "pause" && (await paused(page)), "leaving the window with the drawer open pauses too");
+  await key(page, "Escape");
+}
+
+/** Settings changed through the menus as a player would, then a real reload: the settings are back and applied, the sandbox rules are not. */
+async function persistence(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await key(page, "Escape");
+  await page.click('[data-ui="pause"] [data-action="settings"]');
+  await frames(page, 2);
+  await key(page, "ArrowRight"); // master 0.80 → 0.84 (the focus starts on it)
+  await key(page, "ArrowRight"); // → 0.88
+  await page.click('[data-ui="settings"] [data-control="damage-numbers"]');
+  await page.click('[data-ui="settings"] [data-control="screen-shake"]');
+  await page.$eval('[data-ui="settings"] input[data-control="view"]', (n) => {
+    const input = n as HTMLInputElement;
+    input.value = "18";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await frames(page, 2);
+  await key(page, "Escape");
+  await key(page, "Escape");
+  await key(page, "F1");
+  await page.click('[data-ui="sandbox"] [data-control="sound-pings"]');
+  await page.click('[data-ui="sandbox"] [data-control="god-mode"]');
+  await page.click('[data-ui="sandbox"] [data-control="time-of-day-noon"]');
+  await frames(page, 2);
+  await key(page, "Escape");
+  const before = await game<Record<string, unknown>>(page, "({ ...g.settings })");
+
+  await page.reload(NAVIGATE);
+  await waitReady(page);
+  const s = await game<{ master: number; dn: boolean; view: number; camView: number; shake: number; pings: boolean; god: boolean; ruleGod: boolean; hour: number }>(
+    page,
+    "({ master: g.settings.volumeMaster, dn: g.settings.damageNumbers, view: g.settings.viewHeight, camView: g.camera.baseViewHeight, shake: g.camera.shakeScale, pings: g.settings.soundPings, god: g.settings.godMode, ruleGod: g.sim.rules.godMode, hour: g.settings.timeOfDay })",
+  );
+  check(Math.abs(s.master - 0.88) < 1e-6, `after a reload the master volume is back (${s.master}; set ${before.volumeMaster})`);
+  check(!s.dn, "damage numbers stay off");
+  check(s.view === 18 && s.camView === 18, `the camera view is back and applied (${s.view} tiles, the camera shows ${s.camView})`);
+  check(s.shake === 0, "screen shake stays off (the camera's shake scale is 0)");
+  check(!s.pings, "sound pings stay off (set in the sandbox drawer)");
+  check(!s.god && !s.ruleGod && s.hour === 18, "sandbox rules start fresh: no god mode, golden hour");
+
+  // The menus show what was loaded.
+  await key(page, "Escape");
+  await page.click('[data-ui="pause"] [data-action="settings"]');
+  await frames(page, 2);
+  const shownValues = await get<{ view: string; readout: string; dn: boolean; shake: boolean }>(
+    page,
+    `(() => { const q = (s) => document.querySelector('[data-ui="settings"] ' + s); const view = q('input[data-control="view"]');
+      return { view: view.value, readout: view.closest(".field").querySelector(".field-value")?.textContent ?? "", dn: q('input[data-control="damage-numbers"]').checked, shake: q('input[data-control="screen-shake"]').checked }; })()`,
+  );
+  check(shownValues.view === "18" && shownValues.readout.includes("18.0") && !shownValues.dn && !shownValues.shake, `the settings screen shows the loaded values (${js(shownValues)})`);
+  await page.waitForTimeout(400);
+  await snap("settings-reloaded");
+  await key(page, "Escape");
+  await key(page, "Escape");
+
+  // Garbage in storage: the page still starts, known values are clamped, bad ones dropped.
+  await run(page, `localStorage.setItem("echo-strike:settings:v1", JSON.stringify({ volumeMaster: "loud", viewHeight: 400, hitFlash: 1, soundPings: true }))`);
+  await page.reload(NAVIGATE);
+  await waitReady(page);
+  const junk = await game<{ master: number; view: number; flash: boolean; pings: boolean }>(page, "({ master: g.settings.volumeMaster, view: g.camera.baseViewHeight, flash: g.settings.hitFlash, pings: g.settings.soundPings })");
+  check(junk.master === 0.8 && junk.view === 26 && junk.flash && junk.pings, `stored garbage: defaults kept, the view clamped to 26 (${js(junk)})`);
+  await run(page, `localStorage.setItem("echo-strike:settings:v1", "{not json")`);
+  await page.reload(NAVIGATE);
+  await waitReady(page);
+  check((await game<number>(page, "g.camera.baseViewHeight")) === 15, "unreadable storage: the page starts on the defaults");
+}
+
+export const UI_LIVE_SCENARIOS: Scenarios = {
+  /** The menus on the live loop, then the settings across real reloads. */
+  async "ui-live"(page, snap) {
+    await openLive(page, "ai=0");
+    await menus(page, snap);
+    await persistence(page, snap);
+  },
+};

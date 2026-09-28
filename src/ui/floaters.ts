@@ -11,14 +11,22 @@ import { el } from "./dom";
 import { TEAM_CSS } from "./format";
 import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
 
-/** Height of a name tag above the floor (m): just over the helmet. */
-const TAG_HEIGHT = 2.05;
 /**
- * The tag stands this far north of the body (m; the camera looks straight
- * down, so "up the screen" is north): its health line clears the helmet at
- * any zoom instead of crossing it.
+ * Where a tag sits: just north ("up the screen": the camera looks straight
+ * down) of whichever reaches further up the screen, the soldier's team ring
+ * on the floor or the drawn body at head height. The body leans away from
+ * the centre of the screen with height, so near the top of the screen the
+ * head is the higher, near the bottom the ring; a fixed offset from one point
+ * (as before) covered the ring and chest of soldiers low on the screen.
  */
-const TAG_NORTH = 0.55;
+/** The team ring's radius on the floor (render/glsl/entity-soldier-shadow.ts RING_RADIUS, m). */
+const RING_RADIUS = 0.52;
+/** How far north of its centre a drawn body reaches at head height (m; rig/space.ts draws bodies 1.18× broad). */
+const BODY_NORTH = 0.36;
+/** Head height of a drawn body (m; 1.06× life size). */
+const BODY_TOP = 1.8;
+/** Clear floor between the tag and the ring or head (m). */
+const TAG_GAP = 0.14;
 /** Damage numbers start just over the target's tag (the CSS lifts them by the tag's height) and rise (CSS px). */
 const NUMBER_RISE = 26;
 /** Sideways offsets taken in turn, so numbers from a burst fan out instead of stacking. */
@@ -27,6 +35,14 @@ const NUMBER_SPREAD = [0, 30, -30, 56, -56] as const;
 export interface Projector {
   /** CSS px of a world point at height z, or null when it is off screen. */
   toScreen(x: number, y: number, z: number): Point | null;
+}
+
+/** The screen point a name tag (or a damage number) stands on for a body at (x, y): its bottom centre, CSS px. */
+export function tagAnchor(proj: Projector, x: number, y: number): Point | null {
+  const head = proj.toScreen(x, y - BODY_NORTH - TAG_GAP, BODY_TOP);
+  const ring = proj.toScreen(x, y - RING_RADIUS - TAG_GAP, 0);
+  if (!head || !ring) return head ?? ring;
+  return { x: head.x, y: Math.min(head.y, ring.y) };
 }
 
 interface Tag {
@@ -55,7 +71,7 @@ export class Floaters {
     for (const s of soldiers) {
       if (!s.alive || !show(s)) continue;
       const p = pose(s);
-      const at = proj.toScreen(p.x, p.y - TAG_NORTH, TAG_HEIGHT);
+      const at = tagAnchor(proj, p.x, p.y);
       if (!at) continue;
       seen.add(s.id);
       const tag = this.tagFor(s);
@@ -77,7 +93,7 @@ export class Floaters {
     }
     if (!enabled) return;
     for (const n of list) {
-      const at = proj.toScreen(n.x, n.y - TAG_NORTH, TAG_HEIGHT);
+      const at = tagAnchor(proj, n.x, n.y);
       let entry = this.numbers.get(n);
       if (!entry) {
         entry = { node: el("span", "dmg"), dx: NUMBER_SPREAD[this.spread++ % NUMBER_SPREAD.length]! };
@@ -115,6 +131,7 @@ export class Floaters {
       const bar = el("span", "nametag-bar");
       node.append(name, bar);
       this.root.append(node);
+      node.dataset.id = String(s.id);
       tag = { node, name, bar, text: "", team: -1 };
       this.tags.set(s.id, tag);
     }

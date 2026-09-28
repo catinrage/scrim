@@ -19,6 +19,7 @@ import { WEAPONS } from "../sim/weapons-data";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, type Projector } from "./floaters";
+import { GpuReadout } from "./gpu-readout";
 import { hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels } from "./format";
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
@@ -54,6 +55,7 @@ export class GameUi {
   private readonly store = browserStore();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  private readonly gpu = new GpuReadout();
   private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
 
   constructor(
@@ -137,6 +139,7 @@ export class GameUi {
     // Timers run here, on the step's real time (the harness's stepped frames draw only once).
     this.radar.tick(frame.realDt);
     this.debug.record(frame.realDt);
+    this.gpu.update(frame.realDt, ctx.settings.showStats);
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
@@ -181,6 +184,7 @@ export class GameUi {
   dispose(): void {
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
+    this.gpu.dispose();
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
     this.root.classList.remove("is-live", "has-panel");
@@ -257,6 +261,7 @@ export class GameUi {
       smokes,
       lights: out.lights.requests,
       stats: ctx.stats,
+      gpu: this.gpu.state,
       project: (x, y, z) => {
         const p = ctx.camera.worldToScreen(x, y, aspect, z);
         return { x: p.x * w, y: p.y * h };

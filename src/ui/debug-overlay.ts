@@ -4,7 +4,8 @@
  * Camera.worldToScreen: body circles at chest height (where bullets fly),
  * the rays of recent bullets, the eye's sight line and every shadowed
  * light's reach (the CPU walk of the occlusion rows, client/sight.ts), and
- * a stats card with a frame-time trace.
+ * a stats card with a frame-time trace and, when the perf track's timer
+ * queries are there, the GPU time per pass (gpu-readout.ts).
  */
 import type { LightInput } from "../client/frame-builder";
 import { marchReach, sightAlong, type Reach, type Sight, type SmokeDisc } from "../client/sight";
@@ -13,6 +14,7 @@ import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
 import { el, show } from "./dom";
+import { gpuLines, type GpuState } from "./gpu-readout";
 import { TEAM_CSS } from "./format";
 import type { Ray } from "./ui-events";
 
@@ -34,6 +36,8 @@ export interface DebugFrame {
   smokes: readonly SmokeDisc[];
   lights: readonly LightInput[];
   stats: Readonly<FrameStats>;
+  /** GPU time per pass for the stats card (gpu-readout.ts). */
+  gpu: GpuState;
   /** World → CSS px (always returns a point; off-screen is fine). */
   project(x: number, y: number, z: number): { x: number; y: number };
   width: number;
@@ -46,6 +50,8 @@ const TRACE = 120;
 /** The trace canvas, in its own pixels (CSS stretches it to the card's width). */
 const TRACE_W = 240;
 const TRACE_H = 40;
+/** Seconds between rewrites of the card's numbers (a readout that changes every frame cannot be read). */
+const CARD_EVERY = 0.25;
 const RAY_COLOR: Readonly<Record<Ray["end"], string>> = { wall: "255, 190, 90", body: "255, 70, 80", floor: "230, 210, 170", range: "170, 170, 170" };
 
 export class DebugOverlay {
@@ -59,6 +65,8 @@ export class DebugOverlay {
   private head = 0;
   private dpr = 1;
   private drawn = false;
+  /** Seconds since the card's text was written (Infinity: write at the next frame). */
+  private cardAge = Infinity;
   private readonly sight: Sight = { floor: 0, top: 0 };
   private readonly reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   /** Last frame's counts (scenarios check them). */
@@ -82,6 +90,7 @@ export class DebugOverlay {
   /** Every view is off: clear what was drawn, touch nothing else. */
   idle(): void {
     show(this.card, false);
+    this.cardAge = Infinity;
     if (!this.drawn) return;
     this.drawn = false;
     this.g?.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -90,8 +99,12 @@ export class DebugOverlay {
 
   render(f: DebugFrame): void {
     show(this.card, f.flags.stats);
-    if (f.flags.stats) {
-      this.renderCard(f);
+    if (!f.flags.stats) this.cardAge = Infinity;
+    else {
+      if (this.cardAge >= CARD_EVERY) {
+        this.cardAge = 0;
+        this.renderCard(f);
+      }
       this.drawTrace();
     }
     const g = this.g;
@@ -109,6 +122,7 @@ export class DebugOverlay {
   record(realDt: number): void {
     this.times[this.head] = realDt;
     this.head = (this.head + 1) % TRACE;
+    this.cardAge += realDt;
   }
 
   private fit(w: number, h: number): void {
@@ -278,14 +292,20 @@ export class DebugOverlay {
     // The loop's own average when it runs; stepped by the harness, the trace's.
     const frame = s.frameTime > 0 ? s.frameTime : sum / TRACE;
     const fps = frame > 0 ? 1 / frame : 0;
-    const shadowed = f.lights.filter((l) => l.shadows).length;
-    const text = [
+    let shadowed = 0;
+    for (const l of f.lights) if (l.shadows) shadowed++;
+    const lines = [
       `frame   ${(frame * 1000).toFixed(1)} ms  ${fps.toFixed(0)} fps`,
       `worst   ${(worst * 1000).toFixed(1)} ms`,
       `scale   ${s.renderScale.toFixed(2)}   ticks ${s.ticks}`,
       `lights  ${s.lights} drawn · ${f.lights.length} asked · ${shadowed} shadowed`,
       `ents    ${s.entities}   parts ${s.particles}`,
-    ].join("\n");
+    ];
+    const gpu = f.gpu;
+    if (gpu === "waiting") lines.push("gpu     timing…");
+    else if (gpu === "none") lines.push("gpu     no timer queries here");
+    else if (gpu) lines.push(`gpu     ${gpu.total.toFixed(2)} ms per frame`, ...gpuLines(gpu));
+    const text = lines.join("\n");
     if (this.cardText.textContent !== text) this.cardText.textContent = text;
   }
 }

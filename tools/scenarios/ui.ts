@@ -6,9 +6,11 @@
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
 import { run, type Scenarios } from "./common";
-import { check, checkLayout, clip, control, domWrites, faceViper, fillScene, focused, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { UI_LIVE_SCENARIOS } from "./ui-live";
+import { check, checkLayout, patient, clip, control, domWrites, faceViper, fillScene, focused, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
 
-export const UI_SCENARIOS: Scenarios = {
+export const UI_SCENARIOS: Scenarios = patient({
+  ...UI_LIVE_SCENARIOS,
   /** The HUD at spawn: vitals, ammo, weapon, grenades, the crosshair at the aim, radar, an enemy's name tag. */
   async "ui-hud"(page, snap) {
     await stage(page);
@@ -422,4 +424,4 @@ export const UI_SCENARIOS: Scenarios = {
     await step(page, 0.1);
     await clip(page, "radar-no-fog", 0, 0, 240, 240);
   },
-};
+});
