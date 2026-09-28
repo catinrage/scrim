@@ -12,6 +12,7 @@ import type { Particles } from "./particles";
 import type { SandboxSettings } from "./settings";
 import type { DrawLists } from "./frame-builder";
 import type { VisibilityQuery } from "./visibility";
+import type { WeatherState } from "./weather";
 import type { Sim } from "../sim/sim";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
@@ -47,6 +48,12 @@ export interface ClientContext {
   readonly visibility: VisibilityQuery;
   /** Last frame's timings and counts. */
   readonly stats: Readonly<FrameStats>;
+  /**
+   * The weather (client/weather.ts, appended): the sky's mix easing toward
+   * the panel's pick, what it left on the ground, and the rules it hands the
+   * sim. The Game steps it once a frame; systems read it.
+   */
+  readonly weather: WeatherState;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

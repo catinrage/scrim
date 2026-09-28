@@ -9,6 +9,7 @@ import { applyQuality, GRAPHICS_QUALITIES, QUALITY, type QualityPreset } from ".
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { ClientContext, FrameInfo } from "../src/client/system";
 import { Visibility } from "../src/client/visibility";
+import { WeatherState } from "../src/client/weather";
 import { TEST_YARD } from "../src/maps/test-yard";
 import { MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { parseMap } from "../src/sim/map-parser";
@@ -31,6 +32,7 @@ function context(): ClientContext {
     input: { isDown: () => false, pressed: () => false, released: () => false, moveVector: () => ({ x: 0, y: 0 }), aimStick: () => null, mouseX: 0, mouseY: 0, mouseInside: false, viewWidth: 1280, viewHeight: 720 },
     paused: false,
     visibility: new Visibility(),
+    weather: new WeatherState(),
     stats: { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 },
     aspect: () => 16 / 9,
     setPaused: () => {},

@@ -32,6 +32,7 @@ import { darkness } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
+import { WeatherState } from "./weather";
 
 /** What the game needs from the input devices. */
 export interface GameInput extends InputSource {
@@ -83,6 +84,21 @@ export const FLASHLIGHT_DARKNESS = 0.7;
 /** Bots switch their flashlights on at this hour (the sim's `rules.botFlashlights`). */
 export const flashlightsAt = (hours: number): boolean => darkness(hours) >= FLASHLIGHT_DARKNESS;
 
+/**
+ * The weather's rules have moved enough to push again: the wind by 2 cm/s, the hearing by half a percent, the
+ * visibility by 0.3 %; once the weather has `settled`, any difference at all (so the sim ends on the exact values).
+ */
+export function weatherRulesDiffer(now: Readonly<SimRules>, next: Readonly<Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing">>, settled = false): boolean {
+  if (now.windX === next.windX && now.windY === next.windY && now.visibility === next.visibility && now.stepHearing === next.stepHearing) return false;
+  return (
+    settled ||
+    Math.abs(now.windX - next.windX) > 0.02 ||
+    Math.abs(now.windY - next.windY) > 0.02 ||
+    Math.abs(now.stepHearing - next.stepHearing) > 0.005 ||
+    Math.abs(now.visibility - next.visibility) > Math.min(now.visibility, next.visibility) * 0.003
+  );
+}
+
 export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
   return {
     godMode: s.godMode,
@@ -111,6 +127,8 @@ export class Game implements ClientContext {
   /** The post chain's fade to black: restarts and the local player's respawns cut through it. */
   readonly fade = new ScreenFade();
   readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
+  /** The weather: eased toward the settings' pick on game time; its rules are pushed into the sim (followWeather). */
+  readonly weather = new WeatherState();
   localId = -1;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
@@ -301,6 +319,7 @@ export class Game implements ClientContext {
     this.updateAim(realSeconds);
     this.controls.latch(input);
     this.followTimeOfDay();
+    this.followWeather(realSeconds * this.loop.timeScale);
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
@@ -321,6 +340,16 @@ export class Game implements ClientContext {
     this.lightsHour = hours;
     const on = flashlightsAt(hours);
     if (this.sim.rules.botFlashlights !== on) this.sim.rules = { ...this.sim.rules, botFlashlights: on };
+  }
+
+  /**
+   * The weather eases toward the panel's pick on game time (slow motion slows it, a pause holds it), and the rules
+   * it hands the sim — wind, visibility, step hearing — are pushed as they change (like the bots' flashlights).
+   */
+  private followWeather(dt: number): void {
+    const w = this.weather;
+    w.update(this.settings, dt, 1 - darkness(this.settings.timeOfDay));
+    if (weatherRulesDiffer(this.sim.rules, w.rules, w.settled)) this.sim.rules = { ...this.sim.rules, ...w.rules };
   }
 
   /** Render the current state without advancing time. */

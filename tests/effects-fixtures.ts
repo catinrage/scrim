@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS, type SandboxSettings } from "../src/client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../src/client/system";
 import { effectsSystem } from "../src/client/systems/effects";
 import { Visibility } from "../src/client/visibility";
+import { WeatherState } from "../src/client/weather";
 import type { InputSource } from "../src/core/input";
 import { TEST_YARD } from "../src/maps/test-yard";
 import type { FrameView } from "../src/render/frame";
@@ -96,6 +97,7 @@ export function harness(opts: HarnessOptions = {}): Harness {
     input: idleInput,
     paused: false,
     visibility,
+    weather: new WeatherState(),
     stats: { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 },
     aspect: () => 16 / 9,
     setPaused: () => {},

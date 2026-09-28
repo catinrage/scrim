@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { ClientContext, FrameInfo } from "../src/client/system";
 import { SYSTEM_FACTORIES } from "../src/client/systems";
 import { Visibility } from "../src/client/visibility";
+import { WeatherState } from "../src/client/weather";
 import type { InputSource } from "../src/core/input";
 import { TEST_YARD } from "../src/maps/test-yard";
 import { MAX_LIGHTS, MAX_SMOKES } from "../src/render/frame-uniforms";
@@ -43,6 +44,7 @@ function context(): ClientContext & { sim: Sim } {
     input: idleInput,
     paused: false,
     visibility: new Visibility(),
+    weather: new WeatherState(),
     stats: { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 },
     aspect: () => 16 / 9,
     setPaused: () => {},

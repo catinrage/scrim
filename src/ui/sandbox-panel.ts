@@ -1,6 +1,7 @@
 /**
  * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
- * Time of day (presets and a slider), fog of war and sound pings, god mode,
+ * Time of day (presets and a slider), the weather (a preset, its intensity,
+ * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
  * infinite ammo and grenades, armour, bots per team with AI and fire
  * switches, slow motion, and the debug views. Every control writes
  * `settings` and calls applySettings(), or uses the sim's sandbox actions
@@ -8,12 +9,24 @@
  */
 import type { SandboxSettings, SlowMotion } from "../client/settings";
 import { TIME_PRESETS } from "../client/sky";
+import { MAX_WIND, PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../client/weather";
 import type { Sim } from "../sim/sim";
 import type { Team } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { clockText, dayPart, TEAM_CSS, TEAM_NAME } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
+import { intensityText, windFromText, windText } from "./weather-format";
+
+const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = {
+  clear: "Clear",
+  windy: "Windy",
+  mist: "Mist",
+  rain: "Rain",
+  storm: "Storm",
+  snow: "Snow",
+  blizzard: "Blizzard",
+};
 
 export interface PanelHandlers {
   /** A setting changed: push it into the game (applySettings). */
@@ -78,6 +91,7 @@ export class SandboxPanel {
     const body = part(this.root, "sandbox-body");
     body.append(
       group("Light", this.keep([preset, time])),
+      group("Weather", this.keep(this.weather())),
       group("World", [this.flag("Fog of war", "fogOfWar"), this.flag("Sound pings", "soundPings"), this.keep([slow])[0]!]),
       group("Rules", [
         this.flag("God mode", "godMode"),
@@ -118,6 +132,50 @@ export class SandboxPanel {
   private keep(list: Control[]): Control[] {
     this.controls.push(...list);
     return list;
+  }
+
+  /** The weather: a preset (it sets its own wind strength), how much of it, and the wind's strength and bearing. */
+  private weather(): Control[] {
+    const s = this.settings;
+    const kind = choice<WeatherKind>({
+      label: "Weather",
+      options: WEATHER_KINDS.map((k) => ({ value: k, label: WEATHER_NAME[k] })),
+      get: () => s.weather,
+      set: (v) =>
+        this.set(() => {
+          s.weather = v;
+          s.windStrength = PRESET_WIND[v];
+        }),
+    });
+    kind.node.querySelector(".segmented")?.classList.add("segmented--wrap");
+    const intensity = slider({
+      label: "Intensity",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      format: (v) => intensityText(s.weather, v),
+      get: () => s.weatherIntensity,
+      set: (v) => this.set(() => (s.weatherIntensity = v)),
+    });
+    const wind = slider({
+      label: "Wind",
+      min: 0,
+      max: MAX_WIND,
+      step: 0.5,
+      format: windText,
+      get: () => s.windStrength,
+      set: (v) => this.set(() => (s.windStrength = v)),
+    });
+    const from = slider({
+      label: "Wind from",
+      min: 0,
+      max: 359,
+      step: 1,
+      format: windFromText,
+      get: () => s.windFrom,
+      set: (v) => this.set(() => (s.windFrom = v)),
+    });
+    return [kind, intensity, wind, from];
   }
 
   private flag(label: string, key: Flag, note?: string): Control {

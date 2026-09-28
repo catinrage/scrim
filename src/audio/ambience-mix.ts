@@ -50,3 +50,25 @@ export function ambienceMix(hours: number, sheltered: boolean, hum: number, out:
   out.hum = clamp01(hum) * (1 - day);
   return out;
 }
+
+/**
+ * How loud the wind bed is for a wind of `speed` m/s (weather round): 1 in
+ * the default breeze (2 m/s), rising as a gale howls (capped), nothing when
+ * it is still.
+ */
+export function windLoudness(speed: number): number {
+  return Math.min(3, Math.pow(Math.max(0, speed) / 2, 0.75));
+}
+
+/**
+ * The weather's hand on the day's sounds (weather round): the wind bed
+ * follows the wind; birds fall silent in rain and snow, crickets too.
+ * `wet` 0..1 is how hard it rains or snows. Changes `mix` in place.
+ */
+export function weatherAmbience(mix: AmbienceMix, speed: number, wet: number): AmbienceMix {
+  const w = clamp01(wet);
+  mix.wind *= windLoudness(speed);
+  mix.birds *= 1 - 0.95 * smoothstep(0, 0.5, w);
+  mix.crickets *= 1 - smoothstep(0, 0.4, w);
+  return mix;
+}

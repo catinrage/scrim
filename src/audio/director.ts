@@ -21,8 +21,9 @@ import { clearLine } from "../sim/los";
 import type { SimEventMap, SimEventType } from "../sim/events";
 import type { Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
+import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
-import { ambienceMix, emptyMix, lampHum } from "./ambience-mix";
+import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
 import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
@@ -74,6 +75,7 @@ export class AudioDirector implements CueWorld {
   private readonly cues: Cue[] = [];
   private readonly placement = emptyPlacement();
   private readonly mix = emptyMix();
+  private readonly wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
   private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
   private readonly lastShot = new Map<number, Voice>();
   /** Each soldier's last muzzle (sim `shot`): impacts sound when the tracer from it arrives. */
@@ -259,7 +261,12 @@ export class AudioDirector implements CueWorld {
     const map = game.sim.map;
     const sheltered = map.isCovered(Math.floor(this.lx), Math.floor(this.ly));
     ambienceMix(game.settings.timeOfDay, sheltered, lampHum(this.lx, this.ly, this.lamps), this.mix);
+    // The weather: the wind bed follows the one wind (sim/weather.ts), birds and crickets hush in rain and snow.
+    const weather = game.weather.mix;
+    windAt(game.sim.rules, game.sim.state.time, this.wind);
+    weatherAmbience(this.mix, this.wind.speed, Math.max(weather.rain, weather.snow));
     this.ambience.update(this.mix);
+    this.ambience.gusts(this.wind.speed, this.wind.gust);
   }
 
   /** The local soldier, found without allocating (sim.soldier() takes a closure). */

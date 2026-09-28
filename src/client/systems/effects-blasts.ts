@@ -19,8 +19,10 @@ import { hash2 } from "../../core/rng";
 import type { SimEventMap } from "../../sim/events";
 import { smokeExtent, type SmokeExtent } from "../../sim/smoke";
 import type { SmokeCloud } from "../../sim/state";
+import { windAt, type WindNow } from "../../sim/weather";
 import { DECAL_KIND } from "../../render/decals";
 import type { DrawLists } from "../frame-builder";
+import type { ClientContext } from "../system";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { smokeDisc } from "../sight-carve";
@@ -41,8 +43,18 @@ const PUFF_SIZE = [0.4, 0.56] as const;
 export const PUFF_VISIBLE = 0.75;
 /** A puff's opacity at full density (the shader thins the cloud's rim puffs, glsl/particles.ts). */
 const PUFF_ALPHA = 1;
-/** Light drift of wisps and blast smoke (m/s): the mean wind. */
-const DRIFT = { x: 0.24, y: 0.1 } as const;
+/** Wisps and blast smoke drift at this share of the wind (sim/weather.ts windAt: 0.26 m/s in the default breeze). */
+const DRIFT_SHARE = 0.13;
+const gusting: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
+const DRIFT = { x: 0, y: 0 };
+
+/** The drift of wisps and blast smoke now (written into DRIFT): the one wind, as the sim's cloud drifts on it. */
+function drift(ctx: ClientContext): typeof DRIFT {
+  windAt(ctx.sim.rules, ctx.sim.state.time, gusting);
+  DRIFT.x = gusting.x * DRIFT_SHARE;
+  DRIFT.y = gusting.y * DRIFT_SHARE;
+  return DRIFT;
+}
 
 /** The blast's flash light (HDR, × falloff) and the fire's lingering glow. */
 const HE_LIGHT = [5.5, 1.9, 0.45] as const;
@@ -213,7 +225,8 @@ function blastSmoke(fx: FxEnv, x: number, y: number, z: number): void {
     const a = rng.range(0, Math.PI * 2);
     const r = rng.range(0, 1.1);
     const v = rng.range(0.3, 1.8);
-    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.4, 1.6), vx: Math.cos(a) * v + DRIFT.x, vy: Math.sin(a) * v + DRIFT.y, vz: rng.range(0.5, 1.7), life: rng.range(2.6, 4.6), size: rng.range(0.45, 0.75), sizeEnd: rng.range(1.6, 2.4), color: scale([0.075, 0.072, 0.07], rng.range(0.8, 1.25)), alpha: rng.range(0.6, 0.85), drag: 1.1, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: rng.range(0.15, 0.4), fadeOut: 1.8 });
+    const D = drift(ctx);
+    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + rng.range(0.4, 1.6), vx: Math.cos(a) * v + D.x, vy: Math.sin(a) * v + D.y, vz: rng.range(0.5, 1.7), life: rng.range(2.6, 4.6), size: rng.range(0.45, 0.75), sizeEnd: rng.range(1.6, 2.4), color: scale([0.075, 0.072, 0.07], rng.range(0.8, 1.25)), alpha: rng.range(0.6, 0.85), drag: 1.1, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: rng.range(0.15, 0.4), fadeOut: 1.8 });
   }
 }
 
@@ -249,7 +262,8 @@ export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   const puffs = fx.budget(ctx.lit, 7, TIER.Normal);
   for (let i = 0; i < puffs; i++) {
     const a = rng.range(0, Math.PI * 2);
-    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z + 0.2, vx: Math.cos(a) * 0.7 + DRIFT.x, vy: Math.sin(a) * 0.7 + DRIFT.y, vz: rng.range(0.2, 0.7), life: rng.range(1.6, 2.6), size: 0.25, sizeEnd: rng.range(0.8, 1.2), color: [0.86, 0.86, 0.86], alpha: 0.4, drag: 1.4, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: 0.05 });
+    const D = drift(ctx);
+    ctx.lit.spawn({ x: e.x, y: e.y, z: e.z + 0.2, vx: Math.cos(a) * 0.7 + D.x, vy: Math.sin(a) * 0.7 + D.y, vz: rng.range(0.2, 0.7), life: rng.range(1.6, 2.6), size: 0.25, sizeEnd: rng.range(0.8, 1.2), color: [0.86, 0.86, 0.86], alpha: 0.4, drag: 1.4, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: 0.05 });
   }
 }
 
@@ -303,7 +317,7 @@ export function drawSmokes(fx: FxEnv, out: DrawLists): number {
   const q = puff;
   for (const c of ctx.sim.state.smokes) {
     smokeExtent(c, extent);
-    // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts SMOKE_DRIFT), over the same ground.
+    // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts smokeDrift, on the one wind), over the same ground.
     const ground = map.groundAt(c.x, c.y);
     drawGrenade(out, "smoke", c.originX ?? c.x, c.originY ?? c.y, ground, fx.canisters.get(c.id) ?? 0, 0, 1, ground);
     if (extent.radius <= 0 || extent.density <= 0) continue;
@@ -341,6 +355,7 @@ export function smokeWisps(fx: FxEnv, dt: number): void {
     const a = rng.range(0, Math.PI * 2);
     const r = extent.radius * rng.range(0.78, 1.0);
     const v = rng.range(0.12, 0.3);
-    ctx.lit.spawn({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, z: ground + rng.range(0.3, 1.6), vx: Math.cos(a) * v + DRIFT.x, vy: Math.sin(a) * v + DRIFT.y, vz: rng.range(0, 0.12), life: rng.range(2, 3.5), size: rng.range(0.5, 0.7), sizeEnd: rng.range(0.9, 1.3), color: SMOKE_GREY, alpha: 0.2 * extent.density, drag: 0.6, kind: LIT_KIND.CarvedSmoke, fadeIn: 0.5, fadeOut: 1.4 });
+    const D = drift(ctx);
+    ctx.lit.spawn({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, z: ground + rng.range(0.3, 1.6), vx: Math.cos(a) * v + D.x, vy: Math.sin(a) * v + D.y, vz: rng.range(0, 0.12), life: rng.range(2, 3.5), size: rng.range(0.5, 0.7), sizeEnd: rng.range(0.9, 1.3), color: SMOKE_GREY, alpha: 0.2 * extent.density, drag: 0.6, kind: LIT_KIND.CarvedSmoke, fadeIn: 0.5, fadeOut: 1.4 });
   }
 }

@@ -59,6 +59,17 @@
   scrollbar-color: rgba(255, 179, 92, 0.35) transparent;
 }
 
+/* The weather's seven presets wrap into two rows (four, then three), each row filled. */
+.segmented--wrap {
+  flex-wrap: wrap;
+}
+
+.segmented--wrap .segment {
+  flex: 1 1 22%;
+  padding: 0 0.3rem;
+  letter-spacing: 0.08em;
+}
+
 .sandbox-foot {
   padding: 0.4rem 1.4rem 1.2rem;
   border-top: 1px solid var(--line-soft);

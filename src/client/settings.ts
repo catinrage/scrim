@@ -6,6 +6,7 @@
  */
 import { BASE_VIEW_HEIGHT, CAMERA_HEIGHT } from "./camera";
 import type { GraphicsQuality } from "./quality";
+import { DEFAULT_WIND_FROM, PRESET_WIND, type WeatherKind } from "./weather";
 
 export type SlowMotion = 1 | 0.5 | 0.25;
 
@@ -40,6 +41,13 @@ export interface SandboxSettings {
   hitFlash: boolean;
   /** Graphics quality preset (client/quality.ts): resolution ceiling, light, particle and bloom budgets. */
   graphicsQuality: GraphicsQuality;
+  // appended (weather round, client/weather.ts: the sandbox panel's Weather group, remembered)
+  /** The weather preset, and how much of it (0..1). */
+  weather: WeatherKind;
+  weatherIntensity: number;
+  /** The wind: its strength (m/s) and the compass bearing it comes from (degrees, 0 = from the top of the screen). */
+  windStrength: number;
+  windFrom: number;
 }
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
@@ -65,4 +73,8 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   damageNumbers: true,
   hitFlash: true,
   graphicsQuality: "high",
+  weather: "clear",
+  weatherIntensity: 0.8,
+  windStrength: PRESET_WIND.clear,
+  windFrom: DEFAULT_WIND_FROM,
 };

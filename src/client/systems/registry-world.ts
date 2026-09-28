@@ -1,6 +1,7 @@
 /**
  * world+light track systems (own file: edit freely), in draw order: the sky
- * first (later systems read out.sky), then fog of war, lamps, props (which
+ * first (later systems read out.sky), the weather on it (wind, overcast:
+ * the weather round), then fog of war, lamps, props (which
  * also fill the sun-shadow casters) and the idle ambience (dust, moths); the
  * map's lookouts lean the camera far (the range's platform).
  */
@@ -11,5 +12,6 @@ import { lookoutSystem } from "./lookout";
 import { mapLightsSystem } from "./map-lights";
 import { propsSystem } from "./props";
 import { skySystem } from "./sky";
+import { weatherSystem } from "./weather";
 
-export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, fogSystem, mapLightsSystem, propsSystem, ambienceSystem, lookoutSystem];
+export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, weatherSystem, fogSystem, mapLightsSystem, propsSystem, ambienceSystem, lookoutSystem];

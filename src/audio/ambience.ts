@@ -10,6 +10,9 @@ import type { AudioCore } from "./engine";
 import { between } from "./synth-kit";
 
 const WIND_LEVEL = 0.1;
+/** The wind bed's band centre (Hz) in still air, and how far it climbs per m/s of wind (weather round). */
+const WIND_BAND = 340;
+const WIND_BAND_PER_MS = 40;
 const WHISTLE_LEVEL = 0.014;
 const CRICKET_LEVEL = 0.018;
 const HUM_LEVEL = 0.03;
@@ -39,6 +42,11 @@ export class Ambience {
   private hum: GainNode | null = null;
   private applied = { wind: -1, crickets: -1, hum: -1 };
   private nextBird = 1.5;
+  /** The wind bed's parts the weather moves (weather round): its band, gust gain and whistle. */
+  private windBand: BiquadFilterNode | null = null;
+  private windGust: GainNode | null = null;
+  private windWhistle: GainNode | null = null;
+  private windApplied = { band: -1, gust: -1, whistle: -1 };
 
   constructor(private readonly core: AudioCore) {}
 
@@ -77,8 +85,34 @@ export class Ambience {
     for (const s of this.sources) s.stop(t + SWELL);
     this.sources = [];
     this.wind = this.crickets = this.hum = null;
+    this.windBand = this.windGust = this.windWhistle = null;
     this.applied = { wind: -1, crickets: -1, hum: -1 };
+    this.windApplied = { band: -1, gust: -1, whistle: -1 };
     this.running = false;
+  }
+
+  /**
+   * The wind of the weather (m/s) and how hard it gusts now (-1..1): the bed's band climbs as it blows harder (a
+   * gale howls), each gust swells it, and the thin whistle comes up in a strong wind. Moves params only on change.
+   */
+  gusts(speed: number, gust: number, now = this.core.now): void {
+    if (!this.running) return;
+    const band = WIND_BAND + WIND_BAND_PER_MS * Math.min(speed, 18);
+    const swell = 0.65 * (1 + 0.45 * gust * Math.min(1, speed / 3));
+    const whistle = (WHISTLE_LEVEL / WIND_LEVEL) * (0.6 + 2.6 * Math.min(1, Math.max(0, (speed - 3) / 9)));
+    const a = this.windApplied;
+    if (this.windBand && Math.abs(a.band - band) > 4) {
+      a.band = band;
+      this.windBand.frequency.setTargetAtTime(band, now, 0.6);
+    }
+    if (this.windGust && Math.abs(a.gust - swell) > 0.01) {
+      a.gust = swell;
+      this.windGust.gain.setTargetAtTime(swell, now, 0.25);
+    }
+    if (this.windWhistle && Math.abs(a.whistle - whistle) > 0.005) {
+      a.whistle = whistle;
+      this.windWhistle.gain.setTargetAtTime(whistle, now, 0.8);
+    }
   }
 
   private level(g: GainNode | null, key: keyof Ambience["applied"], value: number, now: number): void {
@@ -116,9 +150,11 @@ export class Ambience {
     src.loop = true;
     const band = ctx.createBiquadFilter();
     band.type = "bandpass";
-    band.frequency.value = 420;
+    band.frequency.value = WIND_BAND + WIND_BAND_PER_MS * 2;
     band.Q.value = 0.55;
     src.connect(band).connect(gust);
+    this.windBand = band;
+    this.windGust = gust;
     this.lfo(ctx, 0.07, 220, band.frequency, at);
     this.lfo(ctx, 0.13, 0.35, gust.gain, at);
     this.startSource(src, at);
@@ -133,6 +169,7 @@ export class Ambience {
     const whistle = ctx.createGain();
     whistle.gain.value = WHISTLE_LEVEL / WIND_LEVEL;
     hiss.connect(whistleBand).connect(whistle).connect(gust);
+    this.windWhistle = whistle;
     this.lfo(ctx, 0.05, 350, whistleBand.frequency, at);
     this.startSource(hiss, at);
     return out;

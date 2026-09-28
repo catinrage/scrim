@@ -1,17 +1,19 @@
 /**
  * Settings that outlive the page (the settings menu's): volumes, screen
- * shake, damage numbers, the hit flash, the camera, fog of war, sound pings
- * and the graphics quality. Sandbox rules (god mode, bots, slow motion…) start fresh every time.
+ * shake, damage numbers, the hit flash, the camera, fog of war, sound pings,
+ * the graphics quality and the weather (preset, intensity, wind). Sandbox
+ * rules (god mode, bots, slow motion…) start fresh every time.
  *
  * Storage can be missing or throw (private windows, blocked site data), so
  * every access is wrapped and a failure just means "not remembered".
  */
 import { GRAPHICS_QUALITIES } from "../client/quality";
 import type { SandboxSettings } from "../client/settings";
+import { MAX_WIND, WEATHER_KINDS } from "../client/weather";
 
 export const PREFS_KEY = "echo-strike:settings:v1";
 
-type NumberKey = "volumeMaster" | "volumeSfx" | "volumeAmbience" | "viewHeight" | "cameraHeight";
+type NumberKey = "volumeMaster" | "volumeSfx" | "volumeAmbience" | "viewHeight" | "cameraHeight" | "weatherIntensity" | "windStrength" | "windFrom";
 type BoolKey = "screenShake" | "damageNumbers" | "hitFlash" | "fogOfWar" | "soundPings";
 
 /** Numeric preferences and the range each is clamped to. */
@@ -21,13 +23,17 @@ export const NUMBER_PREFS: Readonly<Record<NumberKey, readonly [number, number]>
   volumeAmbience: [0, 1],
   viewHeight: [9, 26],
   cameraHeight: [12, 34],
+  weatherIntensity: [0, 1],
+  windStrength: [0, MAX_WIND],
+  windFrom: [0, 360],
 };
 export const BOOL_PREFS: readonly BoolKey[] = ["screenShake", "damageNumbers", "hitFlash", "fogOfWar", "soundPings"];
 
 /** Preferences that take one of a few values, and those values. */
-type ChoiceKey = "graphicsQuality";
+type ChoiceKey = "graphicsQuality" | "weather";
 export const CHOICE_PREFS: Readonly<Record<ChoiceKey, readonly string[]>> = {
   graphicsQuality: GRAPHICS_QUALITIES,
+  weather: WEATHER_KINDS,
 };
 
 export type Prefs = Partial<Pick<SandboxSettings, NumberKey | BoolKey | ChoiceKey>>;

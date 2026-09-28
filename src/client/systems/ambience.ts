@@ -9,6 +9,7 @@
 import { Rng } from "../../core/rng";
 import type { GameMap } from "../../sim/game-map";
 import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
+import { windAt, type WindNow } from "../../sim/weather";
 import { LIT_KIND } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
@@ -16,8 +17,10 @@ import { distToRect, viewRect, type ViewRect } from "../world-props";
 import { floodlightsOn } from "./map-lights";
 import { worldStats } from "./world-debug";
 
-/** The motes' drift (the mean wind; the sky system's gusts do not move them). */
-const WIND = { x: 0.93, y: 0.37 } as const;
+/** Motes drift at this share of the wind (sim/weather.ts windAt): sheltered air near the ground. */
+const MOTE_WIND: readonly [number, number] = [0.06, 0.15];
+/** A strong wind over dry sand fills the air with dust (the weather's dust): up to this many times the motes. */
+const DUST_MOTES = 2.5;
 /** Motes spawned per second in view (about MOTE_RATE × 7 s alive), and the share spawned at the openings. */
 const MOTE_RATE = 18;
 const AT_OPENINGS = 0.5;
@@ -50,6 +53,7 @@ const MOTES_SETTLED = Math.round(MOTE_RATE * 7);
 
 export function ambienceSystem(): ClientSystem {
   const rng = new Rng(0x5eed1e);
+  const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
   let arches: { x: number; y: number }[] = [];
   let lamps: readonly PropPlacement[] = [];
   let moteDue = 0;
@@ -75,8 +79,8 @@ export function ambienceSystem(): ClientSystem {
       x,
       y,
       z: rng.range(0.3, 2.4),
-      vx: WIND.x * rng.range(0.12, 0.3) + rng.range(-0.06, 0.06),
-      vy: WIND.y * rng.range(0.12, 0.3) + rng.range(-0.06, 0.06),
+      vx: wind.x * rng.range(MOTE_WIND[0], MOTE_WIND[1]) + rng.range(-0.06, 0.06),
+      vy: wind.y * rng.range(MOTE_WIND[0], MOTE_WIND[1]) + rng.range(-0.06, 0.06),
       vz: rng.range(-0.04, 0.05),
       life,
       size: rng.range(0.035, 0.065),
@@ -106,13 +110,17 @@ export function ambienceSystem(): ClientSystem {
       const hours = ctx.settings.timeOfDay;
       const inView = arches.filter((a) => distToRect(view, a.x, a.y) === 0);
       // At night the motes all but vanish: only lamplight would show them, and the moon turned them into a blue sprinkle.
-      const fade = 1 - NIGHT_MOTE_FADE * darkness(hours);
+      // Rain and snow wash the dust out of the air; a strong wind over dry sand fills it (the weather round).
+      windAt(ctx.sim.rules, frame.time, wind);
+      const w = ctx.weather;
+      const fade = (1 - NIGHT_MOTE_FADE * darkness(hours)) * (1 - 0.92 * Math.max(w.mix.rain, w.mix.snow));
+      const rate = MOTE_RATE * (1 + DUST_MOTES * w.dust);
       // Dust: a settled view's worth at once after a jump (with their lives part spent), then a steady trickle.
       const jumped = !(Math.hypot(cam.x - lastX, cam.y - lastY) < JUMP);
       lastX = cam.x;
       lastY = cam.y;
       if (jumped) for (let i = 0; i < MOTES_SETTLED; i++) spawnMote(ctx.lit, view, inView, rng.range(0.6, 9), fade);
-      moteDue += dt * MOTE_RATE;
+      moteDue += dt * rate;
       while (moteDue >= 1) {
         moteDue--;
         spawnMote(ctx.lit, view, inView, rng.range(5, 9), fade);

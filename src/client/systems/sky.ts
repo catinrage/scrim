@@ -1,14 +1,12 @@
 /**
  * Sun, sky and environment for the frame (world+light track):
  *  - the time of day from the settings (client/sky.ts turns hours into light);
- *  - wind with slow gusts (palms, dust, smoke drift);
  *  - eye adaptation: stepping from the blazing yard under a roof opens the
  *    eye up over about a second (post.exposure; the sky system owns it);
  *  - heat haze over the sunlit sand at noon (up to HAZE_SHOCKS haze shocks).
  * Runs first, so later systems can read out.sky.
  */
 import { damp } from "../../core/math";
-import { gnoise1 } from "../../core/noise";
 import type { ShockView } from "../../render/frame";
 import type { GameMap } from "../../sim/game-map";
 import { darkness, skyAt, skyExposure } from "../sky";
@@ -87,10 +85,7 @@ export function skySystem(): ClientSystem {
     draw(ctx, frame, out) {
       const sky = skyAt(ctx.settings.timeOfDay, out.sky);
       const t = frame.time;
-      sky.gust = Math.min(1, Math.max(0, 0.35 + gnoise1(t * 0.13) * 0.4 + gnoise1(t * 0.9 + 3) * 0.12));
-      const w = 0.7 + sky.gust * 1.6;
-      sky.windX = 0.93 * w;
-      sky.windY = 0.37 * w;
+      // The wind (sky.windX, windY, gust) is the weather system's: the sim's one wind (systems/weather.ts).
       if (adapt > 0) out.post.exposure = adapt;
       worldStats.exposure = out.post.exposure;
       if (sky.heat <= 0.05 || spots.length === 0) return;
