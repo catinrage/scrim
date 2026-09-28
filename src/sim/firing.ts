@@ -15,6 +15,7 @@ import { damageTarget, falloffDamage } from "./damage";
 import { DUMMY, type DummyEntity } from "./dummies";
 import { nearMisses, traceLine, traceRay, type RayResult, type Target } from "./hitscan";
 import { carveBullet } from "./smoke-carve";
+import { LAYER } from "./world/entity";
 import { afterShot, shotDirections, spreadCone } from "./spread";
 import type { Soldier, WeaponItem } from "./state";
 import { AIM_HEIGHT } from "./types";
@@ -29,17 +30,48 @@ export const RICOCHET_COS = 0.35;
 
 /**
  * Bodies a soldier's bullet or blade can hit: other living soldiers (not
- * teammates unless friendly fire is on) and standing dummies.
+ * teammates unless friendly fire is on) and standing dummies — soldiers in
+ * roster order, then dummies. Only among `near` (ids ascending, a query of
+ * the world's hash under LAYER.Body) when given: the same list less what the
+ * round or the blade cannot reach.
  */
-export function targetsFor(ctx: SimContext, shooter: Soldier): Target[] {
+export function targetsFor(ctx: SimContext, shooter: Soldier, near?: readonly number[]): Target[] {
   const ff = ctx.state.rules.friendlyFire;
   const out: Target[] = [];
-  for (const o of ctx.state.soldiers) {
-    if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) continue;
+  const soldier = (o: Soldier): void => {
+    if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) return;
     out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
+  };
+  const dummy = (d: DummyEntity): void => {
+    if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  };
+  if (!near) {
+    for (const o of ctx.state.soldiers) soldier(o);
+    for (const d of ctx.world.all(DUMMY)) dummy(d);
+    return out;
   }
-  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  for (const id of near) {
+    const o = ctx.world.soldier(id);
+    if (o) soldier(o);
+  }
+  for (const id of near) {
+    const d = ctx.world.get(id);
+    if (d?.kind === DUMMY.id) dummy(d as DummyEntity);
+  }
   return out;
+}
+
+const found: number[] = [];
+
+/**
+ * The bodies a shot from `s` along `center` can meet within `range`, its rays
+ * fanning `spread` rad either side at most: those whose reach comes within
+ * range × sin(spread) of the centre line (a scan of everyone less the rest).
+ */
+function shotTargets(ctx: SimContext, s: Soldier, center: number, spread: number, range: number): Target[] {
+  if (spread >= Math.PI / 2) return targetsFor(ctx, s, ctx.world.near(s.x, s.y, range, LAYER.Body, found));
+  const pad = range * Math.sin(spread);
+  return targetsFor(ctx, s, ctx.world.along(s.x, s.y, s.x + Math.cos(center) * range, s.y + Math.sin(center) * range, pad, LAYER.Body, found));
 }
 
 /** Living soldiers other than the shooter: who can hear a bullet whizz by. */
@@ -70,7 +102,9 @@ export function fireGun(ctx: SimContext, s: Soldier, def: WeaponDef, item: Weapo
   const my = s.y + cy * muzzle;
   ctx.emit("shot", { soldierId: s.id, weapon: def.id, x: mx, y: my, z: AIM_HEIGHT, angle: center, burst: s.burst, mag: item.mag, tracer, spread: cone });
 
-  let targets = targetsFor(ctx, s);
+  let spread = 0;
+  for (const a of rays) spread = Math.max(spread, Math.abs(a - center));
+  let targets = shotTargets(ctx, s, center, spread, def.range);
   let ears = listeners(ctx, s);
   const heard = new Set<number>();
   for (const angle of rays) {

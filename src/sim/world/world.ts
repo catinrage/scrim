@@ -16,7 +16,8 @@
  * answer from it — ids ascending, tested against live positions — exactly
  * what a scan of everything would. It is synced as the soldiers' stage and
  * each phase start (a soldier also as its turn ends: a respawn is a jump);
- * spawns and removals update it at once.
+ * spawns and removals update it at once; a query outside `Sim.step` (a
+ * sandbox action, a test moving things by hand) syncs first.
  *
  * Everything here but `state.entities` is derived (the id map, the per-kind
  * lists, the hash): rebuilt on construction, `reset()` and a snapshot load
@@ -231,6 +232,7 @@ export class World {
    * are now; ascending. `out` is cleared and returned.
    */
   near(x: number, y: number, r: number, layers: number, out: number[]): number[] {
+    if (!this.stepping) this.sync();
     out.length = 0;
     const found = this.found;
     found.length = 0;
@@ -249,6 +251,7 @@ export class World {
 
   /** Ids under `layers` whose reach comes within `pad` of the segment (x0, y0)–(x1, y1), where they are now; ascending. */
   along(x0: number, y0: number, x1: number, y1: number, pad: number, layers: number, out: number[]): number[] {
+    if (!this.stepping) this.sync();
     out.length = 0;
     const found = this.found;
     found.length = 0;
