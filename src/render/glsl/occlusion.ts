@@ -2,7 +2,8 @@
  * The occlusion-row pass (PLAN §3 "Light", "Line of sight"): one fragment per
  * texel of an OCC_ANGLES × OCC_ROWS target (layout in occlusion-layout.ts).
  * Each texel walks the tile grid from its row's origin along its angle (a
- * DDA, one step per tile crossed) and writes how far the ray gets.
+ * DDA, one step per tile crossed) and writes how far the ray gets; a light's
+ * row is cut by the frame's props too (casterCut).
  *
  * client/sight.ts is the CPU reference of exactly this walk (the fog of war
  * for client systems, and the tests); keep the two in step. Owned by the
@@ -91,6 +92,37 @@ float smokeCut(vec2 o, vec2 d, float reach) {
   return reach;
 }
 
+/**
+ * Props (the frame's casters: base xy, top, radius) cut a light's row as
+ * solids do: one at least as tall as the light (a palm's trunk, a pole)
+ * stops it where the ray meets it; a lower one (a barrel, the well) becomes
+ * the low run when it comes before the tiles' own. client/sight.ts
+ * casterCut() is the CPU reference.
+ */
+vec4 casterCut(vec2 o, vec2 d, float hl, vec4 m) {
+  int n = min(int(uWorld.x), MAX_CASTERS);
+  for (int i = 0; i < n; i++) {
+    vec4 c = uCasterA[i];
+    vec2 f = o - c.xy;
+    float k = dot(f, f) - c.w * c.w;
+    float b = dot(f, d);
+    if (k <= 0.0 || b >= 0.0) continue;
+    float disc = b * b - k;
+    if (disc <= 0.0) continue;
+    float sq = sqrt(disc);
+    float enter = -b - sq;
+    if (enter >= m.x) continue;
+    if (c.z >= hl) {
+      m.x = enter;
+      if (m.w <= 0.0 || m.y >= enter) m = vec4(enter, enter, enter, 0.0);
+      else m.z = min(m.z, enter);
+    } else if (m.w <= 0.0 || enter < m.y) {
+      m = vec4(m.x, enter, min(-b + sq, m.x), c.z);
+    }
+  }
+  return m;
+}
+
 void main() {
   int row = int(gl_FragCoord.y);
   float a = gl_FragCoord.x / OCC_ANGLES * TAU - PI;
@@ -111,6 +143,6 @@ void main() {
     return;
   }
   vec4 L = uLightA[i];
-  outColor = marchRow(L.xy, d, max(L.w, 0.1), L.z);
+  outColor = casterCut(L.xy, d, L.z, marchRow(L.xy, d, max(L.w, 0.1), L.z));
 }
 `;

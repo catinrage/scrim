@@ -105,7 +105,7 @@ export function propsSystem(): ClientSystem {
         props: () => props.map((p) => ({ kind: p.kind, x: p.x, y: p.y })),
         /** The occlusion rows on the CPU for the last frame's eye and these lights (see sight.ts). */
         cpuRows: (lights: readonly RowLight[]) =>
-          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY } : null, [], lights),
+          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY } : null, [], lights, culled),
       });
     },
     update(ctx, frame) {

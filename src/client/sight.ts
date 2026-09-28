@@ -243,12 +243,63 @@ export interface RowLight {
   readonly shadowRow: number;
 }
 
+/** A prop as a light's row sees it: an upright cylinder (FrameView.sky.casters, CasterView). */
+export interface RowCaster {
+  readonly x: number;
+  readonly y: number;
+  /** Height of its top (m). */
+  readonly top: number;
+  readonly radius: number;
+}
+
+/**
+ * Props cut a light's reach as solids do (glsl/occlusion.ts does exactly
+ * this per texel): a prop at least as tall as the light (a palm's trunk, a
+ * pole) stops the ray where it meets it; a lower one (a barrel, the well)
+ * becomes the row's low run when it comes before the one the tiles gave.
+ * A light inside a prop's circle ignores it.
+ */
+export function casterCut(reach: Reach, ox: number, oy: number, dx: number, dy: number, lightZ: number, casters: readonly RowCaster[]): Reach {
+  for (const c of casters) {
+    const fx = ox - c.x;
+    const fy = oy - c.y;
+    const k = fx * fx + fy * fy - c.radius * c.radius;
+    const b = fx * dx + fy * dy;
+    if (k <= 0 || b >= 0) continue;
+    const disc = b * b - k;
+    if (disc <= 0) continue;
+    const sq = Math.sqrt(disc);
+    const enter = -b - sq;
+    if (enter >= reach.hard) continue;
+    if (c.top >= lightZ) {
+      reach.hard = enter;
+      if (reach.height <= 0 || reach.near >= enter) {
+        reach.near = reach.far = enter;
+        reach.height = 0;
+      } else reach.far = Math.min(reach.far, enter);
+    } else if (reach.height <= 0 || enter < reach.near) {
+      reach.near = enter;
+      reach.far = Math.min(-b + sq, reach.hard);
+      reach.height = c.top;
+    }
+  }
+  return reach;
+}
+
 /**
  * The whole occlusion texture on the CPU, laid out as the GPU writes it
  * (OCC_ANGLES × OCC_ROWS × RGBA, row 0 first): the reference the `occlusion`
- * shot scenario compares the GPU rows with.
+ * shot scenario compares the GPU rows with. `casters` (the frame's props)
+ * cut the light rows (casterCut); the eye's row is the sim's line of sight,
+ * which props never block.
  */
-export function occlusionRows(grid: HeightGrid, eye: { x: number; y: number } | null, smokes: readonly SmokeDisc[], lights: readonly RowLight[]): Float32Array {
+export function occlusionRows(
+  grid: HeightGrid,
+  eye: { x: number; y: number } | null,
+  smokes: readonly SmokeDisc[],
+  lights: readonly RowLight[],
+  casters: readonly RowCaster[] = [],
+): Float32Array {
   const out = new Float32Array(OCC_ANGLES * OCC_ROWS * 4).fill(OCC_FAR);
   for (let r = 0; r < OCC_ROWS; r++) for (let i = 0; i < OCC_ANGLES; i++) out[(r * OCC_ANGLES + i) * 4 + 3] = 0;
   const reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
@@ -264,6 +315,7 @@ export function occlusionRows(grid: HeightGrid, eye: { x: number; y: number } | 
     lights.forEach((l, k) => {
       if (l.shadowRow !== k + 1) return;
       marchReach(grid, l.x, l.y, dx, dy, Math.max(l.radius, 0.1), l.z, reach);
+      casterCut(reach, l.x, l.y, dx, dy, l.z, casters);
       out.set([reach.hard, reach.near, reach.far, reach.height], ((k + 1) * OCC_ANGLES + i) * 4);
     });
   }
