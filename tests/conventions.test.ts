@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
+import { posix } from "node:path";
 
 const ROOT = `${import.meta.dir}/..`;
 
@@ -11,15 +12,51 @@ async function sources(pattern: string): Promise<{ path: string; text: string }[
 
 const importsOf = (text: string): string[] => [...text.matchAll(/(?:import|export)[^;]*?from\s+"([^"]+)"/g)].map((m) => m[1]!);
 
+/** The core modules the sim may use: pure, no DOM, no clock, no Math.random (checked below). */
+const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math"]);
+
+/**
+ * Where an import of `spec` from the file at `from` (a path from the project root) leads, without its `.ts`
+ * extension; null for a bare specifier (a package, `node:` or `bun:`), which the sim never imports.
+ */
+function resolveImport(from: string, spec: string): string | null {
+  if (!spec.startsWith("./") && !spec.startsWith("../")) return null;
+  return posix.normalize(posix.join(posix.dirname(from), spec)).replace(/\.ts$/, "");
+}
+
+/** A sim module may import anything under src/sim/ (any folder) and the pure core modules. */
+function simMayImport(from: string, spec: string): boolean {
+  const target = resolveImport(from, spec);
+  return target !== null && (target.startsWith("src/sim/") || PURE_CORE.has(target));
+}
+
 describe("project conventions", () => {
-  test("the sim imports only itself and the pure core modules (no DOM, WebGL or client code)", async () => {
-    const allowed = new Set(["../core/events", "../core/rng", "../core/math"]);
+  test("the sim imports only itself (any folder under src/sim) and the pure core modules (no DOM, WebGL or client code)", async () => {
     for (const { path, text } of await sources("src/sim/**/*.ts")) {
       for (const spec of importsOf(text)) {
-        const ok = spec.startsWith("./") || allowed.has(spec);
-        if (!ok) throw new Error(`${path} imports "${spec}"`);
+        if (!simMayImport(path, spec)) throw new Error(`${path} imports "${spec}"`);
       }
     }
+  });
+
+  test("the sim's import rule resolves paths: folders inside the sim pass, anything outside it fails", () => {
+    const cases: readonly (readonly [string, string, boolean])[] = [
+      ["src/sim/sim.ts", "./world/world", true],
+      ["src/sim/items/trigger.ts", "../world/entity", true],
+      ["src/sim/items/trigger.ts", "./behaviours.ts", true],
+      ["src/sim/content/items/rifles.ts", "../../registry", true],
+      ["src/sim/sim.ts", "../core/math", true],
+      ["src/sim/items/trigger.ts", "../../core/rng", true],
+      ["src/sim/sim.ts", "../core/noise", false],
+      ["src/sim/sim.ts", "../core/input", false],
+      ["src/sim/items/trigger.ts", "../../core/input", false],
+      ["src/sim/items/trigger.ts", "../../client/aim", false],
+      ["src/sim/world/world.ts", "../../render/frame", false],
+      ["src/sim/sim.ts", "../simulation/x", false],
+      ["src/sim/sim.ts", "bun", false],
+      ["src/sim/sim.ts", "node:fs", false],
+    ];
+    for (const [from, spec, ok] of cases) expect({ from, spec, ok: simMayImport(from, spec) }).toEqual({ from, spec, ok });
   });
 
   test("the sim and the core modules it uses never read the clock or Math.random", async () => {
