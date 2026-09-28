@@ -77,6 +77,8 @@ export class AudioDirector implements CueWorld {
   private readonly weatherMix = emptyWeatherMix();
   private awnings: Point[] = [];
   private edges: Point[] = [];
+  /** The last lightning strike whose thunder is on its way. */
+  private lastStrike = 0;
   private game: ClientContext | null = null;
   private rooms: RoomCache | null = null;
   private lamps: Point[] = [];
@@ -289,6 +291,20 @@ export class AudioDirector implements CueWorld {
     weatherSoundMix(weather.rain, weather.snow, w.drain, sheltered ? 1 : 0, nearest(this.awnings, this.lx, this.ly), nearest(this.edges, this.lx, this.ly), w.ground.snowCover, this.weatherMix);
     this.weather.update(this.weatherMix);
     this.core.setHush(this.weatherMix.hush);
+    this.thunder(game);
+  }
+
+  /** Each new lightning strike's thunder, delayed by its distance (343 m/s; slow motion stretches the wait). */
+  private thunder(game: ClientContext): void {
+    const strikes = game.weather.lightning.strikes;
+    for (let i = 0; i < strikes.length; i++) {
+      const s = strikes[i]!;
+      if (s.id <= this.lastStrike) continue;
+      this.lastStrike = s.id;
+      const since = game.weather.lightning.time - s.at;
+      const wait = realDelay(Math.max(0, distanceDelay(s.distance) - since), game.settings.slowMotion);
+      this.weather.thunder(this.core.start + wait, s.distance, s.strength, Math.cos(s.angle) * 0.7);
+    }
   }
 
   /** The local soldier, found without allocating (sim.soldier() takes a closure). */

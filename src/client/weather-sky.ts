@@ -74,3 +74,45 @@ export function overcastExposure(overcast: number, daylight: number): number {
 
 /** How hard it blows for the eye (palms, awnings, dust): the wind's speed over 6 m/s, capped. */
 export const gustOf = (speed: number): number => Math.min(1.8, Math.max(0, speed / 6));
+
+/**
+ * The light of a lightning flash at its brightest (a near strike, flash 1): radiance at night — by day the eye,
+ * used to the daylight, takes it as less of a blow — its colour, and the clouds' glow.
+ */
+export const FLASH_RADIANCE = 2.0;
+const FLASH_DAY = 0.42;
+const FLASH_COLOR: readonly [number, number, number] = [0.86, 0.92, 1.0];
+const FLASH_SKY: readonly [number, number, number] = [0.11, 0.13, 0.17];
+/** A flash's shadows: hard from a near bolt (small, bright), softer from a far one (a glowing reach of cloud). */
+const FLASH_SOFT_NEAR = 0.012;
+const FLASH_SOFT_FAR = 0.055;
+
+/**
+ * Light the world with a lightning flash (`amount`, client/lightning.ts
+ * strikeFlash) from `angle` (world, toward the strike) at `elevation`: while
+ * it outshines what is left of the sun, it takes the sun's place — so every
+ * wall, palm and body throws a hard shadow away from it — and the clouds
+ * light the sky. `night` 0..1 (darkness: brighter to a dark-adapted eye),
+ * `distance` (m: a far strike's light is softer). Changes `sky` in place.
+ */
+export function lightningSky(sky: SkyView, amount: number, angle: number, elevation: number, night = 1, distance = 600): void {
+  if (amount <= 0) return;
+  const sun = sky.sunColor as [number, number, number];
+  const skyC = sky.skyColor as [number, number, number];
+  const flash = amount * FLASH_RADIANCE * (FLASH_DAY + (1 - FLASH_DAY) * Math.min(1, Math.max(0, night)));
+  const far = Math.min(1, Math.max(0, (distance - 500) / 3500));
+  const soft = FLASH_SOFT_NEAR + (FLASH_SOFT_FAR - FLASH_SOFT_NEAR) * far;
+  const share = flash / (flash + lum(sun) + 1e-6);
+  if (share > 0.5) {
+    const dir = sky.sunDir as [number, number, number];
+    const c = Math.cos(elevation);
+    dir[0] = Math.cos(angle) * c;
+    dir[1] = Math.sin(angle) * c;
+    dir[2] = Math.sin(elevation);
+    sky.sunSoftness += (soft - sky.sunSoftness) * Math.min(1, (share - 0.5) * 4);
+  }
+  for (let i = 0; i < 3; i++) {
+    sun[i] = sun[i]! * (1 - share) + FLASH_COLOR[i]! * flash;
+    skyC[i] = skyC[i]! + FLASH_SKY[i]! * amount;
+  }
+}

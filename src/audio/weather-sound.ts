@@ -14,6 +14,7 @@
  * - **Drips**: plinks off a roof's edge close by, a few a second.
  * - **Splash**: a running step on wet ground splashes (on the step's own
  *   voice, so it is placed, delayed and budgeted with it).
+ * - **Thunder**: a strike's crack and roll, delayed by its distance.
  */
 import type { AudioCore, Voice } from "./engine";
 import { between } from "./synth-kit";
@@ -24,6 +25,10 @@ const PATTER_LEVEL = 0.07;
 const ROOF_LEVEL = 0.11;
 const CANVAS_LEVEL = 0.075;
 const DRIP_LEVEL = 0.05;
+/** A near strike's thunder at full strength (into the sound effects, like a blast). */
+const THUNDER_LEVEL = 0.62;
+/** Closer than this (m) a strike cracks before it rumbles. */
+const CRACK_WITHIN = 900;
 /** Seconds for a bed to swell or settle. */
 const SWELL = 1.2;
 /** The drop texture: seconds long, and drops per second in it. */
@@ -100,6 +105,41 @@ export class WeatherSound {
     if (!v || level < 0.03 || !this.core.ctx) return;
     this.core.burst(v.input, v.t, { freq: between(2000, 2800), freq1: 1300, q: 0.8, attack: 0.002, decay: between(0.05, 0.09), gain: 0.55 * level });
     if (puddles > 0.2) this.core.burst(v.input, v.t + 0.01, { freq: between(480, 700), freq1: 300, q: 1.2, attack: 0.004, decay: 0.12, gain: 0.4 * puddles * level });
+  }
+
+  /**
+   * Thunder: at context time `at` (its flash plus the distance at 343 m/s), from a strike `distance` m off,
+   * `strength` 0..1, panned toward it. A close one tears the air with a crack and a boom before it rolls; a far
+   * one only rolls, lower, longer and softer. Straight into the effects bus (it is never budgeted away).
+   */
+  thunder(at: number, distance: number, strength: number, pan: number): void {
+    const ctx = this.core.ctx;
+    if (!ctx) return;
+    const out = ctx.createGain();
+    out.gain.value = THUNDER_LEVEL * Math.pow(Math.max(0.05, strength), 0.8);
+    const air = ctx.createBiquadFilter();
+    air.type = "lowpass";
+    air.frequency.value = Math.max(260, 5200 / (1 + distance / 700));
+    air.Q.value = 0.5;
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
+    out.connect(air).connect(p).connect(this.core.sfx);
+    const close = distance < CRACK_WITHIN;
+    let t = at;
+    if (close) {
+      this.core.burst(out, t, { freq: 2600, freq1: 500, q: 0.45, attack: 0.003, decay: 0.28, gain: 1.1 });
+      this.core.burst(out, t + 0.01, { brown: true, type: "lowpass", freq: 220, freq1: 55, q: 0.7, attack: 0.012, decay: 1.5, gain: 1.7 });
+      t += 0.18;
+    }
+    // The roll: swells coming in over seconds (the stroke's far parts are farther), lower the farther off.
+    const length = Math.min(9, 2.4 + distance / 800);
+    const swells = 4 + Math.floor(Math.random() * 4);
+    const low = distance < 2500 ? 1 : 0.7;
+    for (let k = 0; k < swells; k++) {
+      const s = t + Math.pow(Math.random(), 1.4) * length * 0.75;
+      const f = between(110, 300) * low;
+      this.core.burst(out, s, { brown: true, type: "lowpass", freq: f, freq1: f * 0.6, q: 0.6, attack: between(0.08, 0.45), decay: between(0.9, 2.4), gain: between(0.45, 1) * (k === 0 && !close ? 1 : 0.8) });
+    }
   }
 
   stop(): void {

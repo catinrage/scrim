@@ -24,6 +24,7 @@
  */
 import { clamp01, damp, smoothstep } from "../core/math";
 import type { SimRules } from "../sim/state";
+import { Lightning } from "./lightning";
 import type { GraphicsQuality } from "./quality";
 import { CLEAR_VISIBILITY, DEFAULT_WIND, DEFAULT_WIND_SPEED } from "../sim/weather";
 
@@ -259,6 +260,8 @@ export function stepMix(m: WeatherMix, target: Readonly<WeatherMix>, dt: number)
  * pushes `rules` into the sim.
  */
 export class WeatherState {
+  /** Lightning while it storms (client/lightning.ts): the flash and the thunder read its strikes. */
+  readonly lightning: Lightning;
   readonly mix: WeatherMix = emptyMix();
   readonly target: WeatherMix = emptyMix();
   readonly ground: GroundState = { wet: 0, puddles: 0, snowCover: 0 };
@@ -267,6 +270,11 @@ export class WeatherState {
   /** How hard the roofs run (0..1): with the rain, then easing off over ROOF_DRAIN seconds after it (drips, their sound). */
   drain = 0;
   private started = false;
+
+  /** `random` drives the lightning (Math.random in the game; seeded in tests). */
+  constructor(random: () => number = Math.random) {
+    this.lightning = new Lightning(random);
+  }
 
   /** Ease toward the settings' weather over dt game seconds; `sun` 0..1 dries the ground faster. */
   update(s: Readonly<WeatherSettings>, dt: number, sun = 0): void {
@@ -278,6 +286,7 @@ export class WeatherState {
     } else stepMix(this.mix, this.target, dt);
     stepGround(this.ground, this.mix, dt, sun);
     this.drain = Math.max(this.mix.rain, this.drain - Math.max(0, dt) / ROOF_DRAIN);
+    this.lightning.update(dt, this.mix.storm);
     rulesOf(this.mix, this.ground, this.rules);
   }
 

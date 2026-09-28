@@ -14,6 +14,9 @@
  * - `weather-perf`: GPU time per pass at 1920×1080 in each weather (golden
  *   hour; WEATHER_PERF_TIME=night), the courtyard with four soldiers,
  *   alternating rounds (WEATHER_PERF_ROUNDS, default 3), medians.
+ * - `weather-thunder`: a storm at golden hour and at night; a strike by
+ *   hand, and frames at its flash, its flicker and after (the hard shadows
+ *   it throws, the rain and the mist lit, the screen's edge glowing).
  * - `weather-sight`: the GPU's eye row against the CPU's (client/sight.ts)
  *   in clear air and in mist, where both stop at the sim's visibility; fails
  *   if more than 1 % of texels differ, or if the mist's limit is not reached.
@@ -121,6 +124,8 @@ const pick = <T extends string>(env: string | undefined, all: readonly T[]): T[]
 export const WEATHER_SCENARIOS: Scenarios = {
   async weather(page, snap) {
     const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
+    // Lightning only by hand, so the stills are the same every run.
+    await run(page, "__echo.ext.weather.lightning(false)");
     await put(page, me!, 27.5, 15.5, 0.2);
     await put(page, viper!, 33.5, 13.2, Math.PI);
     await run(page, "__echo.setAim(31, 14.8)");
@@ -170,6 +175,34 @@ export const WEATHER_SCENARIOS: Scenarios = {
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
     for (const [name, passes] of Object.entries(results)) {
       console.log(`[weather] perf ${name}: ${Object.entries(passes).map(([k, v]) => `${k} ${median(v).toFixed(3)} (${v.map((x) => x.toFixed(3)).join("/")})`).join(" · ")}`);
+    }
+  },
+
+  async "weather-thunder"(page, snap) {
+    const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
+    await put(page, me!, 27.5, 15.5, 0.2);
+    await put(page, viper!, 33.5, 13.2, Math.PI);
+    await run(page, "__echo.ext.weather.lightning(false)");
+    await run(page, "__echo.setAim(31, 14.8)");
+    await warmUp(page);
+    for (const time of pick(process.env.WEATHER_TIMES, ["golden", "night"] as const)) {
+      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await weatherNow(page, "storm");
+      await frameAt(page, snap, `${time}-storm-before`, YARD);
+      // A strike 600 m off to the north-west: its light comes from there, the shadows fall to the south-east.
+      await run(page, "__echo.ext.weather.strike(600, -2.4)");
+      await hold(page, 1 / 64);
+      await frameAt(page, snap, `${time}-storm-flash`, YARD);
+      await frameAt(page, snap, `${time}-storm-flash-close`, CLOSE);
+      await hold(page, 5 / 64);
+      await frameAt(page, snap, `${time}-storm-flicker`, YARD);
+      await hold(page, 0.5);
+      await frameAt(page, snap, `${time}-storm-after`, YARD);
+      // A far strike: a dimmer flash, low from the east.
+      await run(page, "__echo.ext.weather.strike(4200, 0.3)");
+      await hold(page, 1 / 64);
+      await frameAt(page, snap, `${time}-storm-far-flash`, YARD);
+      await hold(page, 1);
     }
   },
 

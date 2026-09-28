@@ -20,7 +20,7 @@ import type { ClientSystem } from "../system";
 import { eyeSight } from "../visibility";
 import { PRECIP_BUDGET, type GroundState, type WeatherSettings, type WeatherState } from "../weather";
 import type { WeatherView } from "../../render/frame";
-import { gustOf, overcastExposure, overcastSky } from "../weather-sky";
+import { gustOf, lightningSky, overcastExposure, overcastSky } from "../weather-sky";
 import { viewRect } from "../world-props";
 import { DRAIN_SHARE, RoofDrips } from "./weather-drips";
 
@@ -43,7 +43,10 @@ export function weatherSystem(): ClientSystem {
     name: "weather",
     attach(ctx) {
       drips = new RoofDrips(ctx.sim.map);
-      ctx.sim.events.on("reset", () => drips?.clear());
+      ctx.sim.events.on("reset", () => {
+        drips?.clear();
+        ctx.weather.lightning.clear();
+      });
       registerDebug("weather", {
         /** Change the panel's weather fields (weather, weatherIntensity, windStrength, windFrom); it blends in. */
         set: (fields: WeatherFields) => {
@@ -55,6 +58,10 @@ export function weatherSystem(): ClientSystem {
           ctx.weather.settle(ctx.settings, ground);
           return { mix: { ...ctx.weather.mix }, ground: { ...ctx.weather.ground } };
         },
+        /** A lightning strike now, `distance` m off toward `angle` (world, radians), or at random. */
+        strike: (distance?: number, angle?: number) => ({ ...ctx.weather.lightning.strike(distance, angle) }),
+        /** Let strikes come by themselves in a storm (true, the default) or only by hand (false: stills stay the same every run). */
+        lightning: (auto: boolean) => (ctx.weather.lightning.auto = auto),
         state: () => {
           const w = ctx.weather;
           const r = ctx.sim.rules;
@@ -98,7 +105,18 @@ export function weatherSystem(): ClientSystem {
         out.post.exposure = exposureIn * overcastExposure(overcast, 1 - darkness(ctx.settings.timeOfDay));
       } else out.post.exposure = exposureIn;
       exposureOut = out.post.exposure;
+      // Lightning: while a strike flashes it is the light of the world, from its side (client/weather-sky.ts).
+      const { amount, strike } = ctx.weather.lightning.flash();
+      if (strike && amount > 0.004) lightningSky(sky, amount, strike.angle, strike.elevation, darkness(ctx.settings.timeOfDay), strike.distance);
       fillView(out.weather, ctx.weather, eyeSight(ctx.sim.rules), drift);
+      const v = out.weather;
+      v.flash = amount;
+      if (strike) {
+        const c = Math.cos(strike.elevation);
+        v.flashDirX = Math.cos(strike.angle) * c;
+        v.flashDirY = Math.sin(strike.angle) * c;
+        v.flashDirZ = Math.sin(strike.elevation);
+      }
       const budget = PRECIP_BUDGET[ctx.settings.graphicsQuality] ?? PRECIP_BUDGET.high;
       out.weather.drops = Math.round(budget.drops * ctx.weather.mix.rain);
       out.weather.splashes = Math.round(budget.splashes * ctx.weather.mix.rain);

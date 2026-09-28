@@ -144,6 +144,13 @@ void main() {
   col = mix(col, col * vec3(1.0, 0.35, 0.35), dmg * 0.75);
   col += vec3(0.32, 0.01, 0.02) * dmg;
 
+  // Lightning (weather round): the sky toward the strike glows on that edge of the screen as it flashes.
+  if (uWeather3.z > 0.0) {
+    float toward = 0.5 + 0.5 * cos(ang - atan(uWeather4.y, uWeather4.x));
+    float rim = smoothstep(0.3, 1.25, length(vv));
+    col += vec3(0.62, 0.7, 0.9) * min(uWeather3.z, 1.5) * pow(toward, 3.0) * rim * 0.22;
+  }
+
   // Low HP also closes in a little: the edges darken.
   col *= 1.0 - edge * uPost2.z * 0.35;
   col *= 1.0 - smoothstep(0.3, 1.15, length(vv)) * uPost2.x;
