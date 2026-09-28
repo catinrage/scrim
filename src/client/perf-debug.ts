@@ -2,30 +2,42 @@
  * `__echo.ext.perf` (M6 performance pass): per-pass GPU timings, benchmarks
  * of the current frame and of the client's CPU work, and the stress top-up.
  *
- *   gpu(on)            start / stop the per-pass GPU timer queries (render/gpu-timer.ts)
+ *   gpu(on, detailed)  start / stop the per-pass GPU timer queries (render/gpu-timer.ts); detailed:
+ *                      each entity draw timed too (by shader), in bench() and timings()
  *   timings()          mean ms per pass since reset() (+ the smoothed live figures)
  *   reset()            forget the accumulated means
- *   bench(frames, o)   render the current frame `frames` times, each waited for (readPixels),
- *                      and report wall ms per frame and the GPU passes (async: timer results
- *                      only arrive once the page's task has returned to the event loop)
+ *   settle(ms)         render back to back for a while: some drivers (d3d12 here) optimise a new
+ *                      program in the background for seconds, and the GPU clocks up
+ *   bench(frames, o)   warm the GPU up, then render the current frame `frames` times (a few back
+ *                      to back, then wait) and report wall ms per frame and the GPU passes
+ *                      (async: timer results only arrive once the page's task has returned to
+ *                      the event loop)
+ *   latency(frames)    one frame at a time, each waited for (readPixels): wall ms
  *   throughput(frames) render `frames` frames back to back and wait once: ms per frame when the
  *                      GPU is kept busy (as in live play), stalls on busy buffers included
  *   cpu(frames, dt)    advance the game `frames` times by dt and time the JS: sim + systems +
  *                      particles (advance) and building + submitting the frame (render)
+ *   sceneVariant(p)    draw the scene with a patched copy of its shader (A/B experiments), null: the real one
  *   stress(cfg|null)   top every frame up to `lights` extra shadowed lights and `particles`
  *                      particles in all (client/systems/perf-stress.ts)
  *   info()             drawing-buffer size, render scale, the GPU's name
  */
+import { SCENE_FS } from "../render/glsl/scene";
 import type { Renderer } from "../render/renderer";
 import { registerDebug } from "./debug-ext";
 import type { Game } from "./game";
 import { STRESS, type StressConfig } from "./systems/perf-stress";
 
+/** Frames rendered back to back between waits while benchmarking (≤ the timer's frames in flight). */
+const BATCH = 4;
+
 export interface BenchOptions {
-  /** Frames rendered first and not counted (default 8). */
-  warm?: number;
+  /** Milliseconds of rendering first, not counted (default 800): the GPU clocks up. */
+  warmMs?: number;
   /** Time the passes with GPU queries (default true); off measures the wall time alone. */
   gpu?: boolean;
+  /** Time every entity draw too, by shader (default false). */
+  detailed?: boolean;
 }
 
 interface Spread {
@@ -56,32 +68,50 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
     const s = timer.summary();
     const passes: Record<string, number> = {};
     for (const [k, v] of Object.entries(s.passes)) passes[k] = round(v);
-    return { frames: s.frames, total: round(s.total), passes, dropped: timer.dropped };
+    const details: Record<string, number> = {};
+    for (const [k, v] of Object.entries(s.details)) details[k] = round(v);
+    return { frames: s.frames, total: round(s.total), median: round(s.median), min: round(s.min), passes, details, dropped: timer.dropped };
   };
 
   registerDebug("perf", {
-    gpu: (on: boolean = true) => {
+    gpu: (on: boolean = true, detailed: boolean = false) => {
       timer.enabled = on;
-      return { supported: timer.supported, enabled: timer.enabled };
+      timer.detailed = detailed;
+      return { supported: timer.supported, enabled: timer.enabled, detailed };
     },
     reset: () => timer.reset(),
-    timings,
-    bench: async (frames: number = 60, o: BenchOptions = {}) => {
-      const was = timer.enabled;
-      timer.enabled = o.gpu !== false;
-      for (let i = 0; i < (o.warm ?? 8); i++) {
-        game.render();
+    /** Render back to back for `ms` (drivers finish optimising new programs in the background; the GPU clocks up). */
+    settle: async (ms: number = 10_000) => {
+      const until = performance.now() + ms;
+      while (performance.now() < until) {
+        for (let i = 0; i < 4; i++) game.render();
         sync();
         await nextTask();
       }
-      timer.poll();
+    },
+    timings,
+    bench: async (frames: number = 120, o: BenchOptions = {}) => {
+      // Keep the GPU busy first: a laptop GPU idles at low clocks between single frames.
+      const was = timer.enabled;
+      timer.enabled = false;
+      const warmUntil = performance.now() + (o.warmMs ?? 800);
+      while (performance.now() < warmUntil) {
+        for (let i = 0; i < 4; i++) game.render();
+        sync();
+        await nextTask();
+      }
+      timer.enabled = o.gpu !== false;
+      const wasDetailed = timer.detailed;
+      timer.detailed = o.detailed === true;
       timer.reset();
       const wall: number[] = [];
-      for (let i = 0; i < frames; i++) {
+      let done = 0;
+      while (done < frames) {
         const t0 = performance.now();
-        game.render();
+        for (let i = 0; i < BATCH; i++) game.render();
         sync();
-        wall.push(performance.now() - t0);
+        wall.push((performance.now() - t0) / BATCH);
+        done += BATCH;
         await nextTask();
         timer.poll();
       }
@@ -91,7 +121,19 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
       }
       const gpu = timer.enabled ? timings() : null;
       timer.enabled = was;
+      timer.detailed = wasDetailed;
       return { width: renderer.width, height: renderer.height, frames, wall: spread(wall), gpu };
+    },
+    /** One frame at a time, each waited for: the latency of a frame, round trip to the GPU included. */
+    latency: (frames: number = 30) => {
+      const wall: number[] = [];
+      for (let i = 0; i < frames; i++) {
+        const t0 = performance.now();
+        game.render();
+        sync();
+        wall.push(performance.now() - t0);
+      }
+      return spread(wall);
     },
     throughput: (frames: number = 60) => {
       for (let i = 0; i < 4; i++) game.render();
@@ -125,6 +167,16 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
       const view = game.camera.view();
       Object.assign(STRESS, { lights: 16, particles: 3000, x: view.x, y: view.y }, cfg);
       return { ...STRESS };
+    },
+    /** Draw the scene with SCENE_FS patched by [find, replace] pairs (every occurrence; each must match), or the real one (null). */
+    sceneVariant: (patches: [string, string][] | null) => {
+      if (patches === null) return renderer.sceneVariant(null);
+      let fs = SCENE_FS;
+      for (const [find, replace] of patches) {
+        if (!fs.includes(find)) throw new Error(`sceneVariant: "${find}" is not in the scene shader`);
+        fs = fs.split(find).join(replace);
+      }
+      renderer.sceneVariant(fs);
     },
     info: () => {
       const dbg = gl.getExtension("WEBGL_debug_renderer_info");
