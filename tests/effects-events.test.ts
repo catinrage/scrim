@@ -145,7 +145,8 @@ describe("gunfire", () => {
     const impacts: { x: number; y: number }[] = [];
     h.ctx.sim.events.on("impact", (e) => impacts.push({ x: e.x, y: e.y }));
     shootOnce(h, Math.atan2(13.5 - me.y, 13 - me.x));
-    const marks = () => kinds(h.ctx.lit).get(LIT_KIND.WallMark) ?? 0;
+    // The hole it leaves in the wall's face (the face decal layer).
+    const marks = () => (DEBUG_EXT.effects!.stats!() as { wallMarks: number }).wallMarks;
     expect(marks()).toBe(0);
     const m = muzzleAnchor(me, "carbine", me.aim);
     const flight = Math.hypot(impacts[0]!.x - m.x, impacts[0]!.y - m.y) / TRACER_SPEED;
@@ -185,7 +186,7 @@ describe("gunfire", () => {
 });
 
 describe("impacts, bodies and feet", () => {
-  test("a wall hit: sparks off stone, dust, chips that bounce, a hole on the face", () => {
+  test("a wall hit: sparks off stone, dust, chips that bounce, a hole in the face", () => {
     const h = harness();
     h.emit("impact", { soldierId: h.ctx.localId, weapon: "carbine", x: 27, y: 4.5, z: 1.2, nx: -1, ny: 0, nz: 0, surface: "stone", ricochet: false });
     const glow = kinds(h.ctx.glow);
@@ -193,13 +194,20 @@ describe("impacts, bodies and feet", () => {
     expect(glow.get(GLOW_KIND.Spark) ?? 0).toBeGreaterThan(2);
     expect(lit.get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(0);
     expect(lit.get(LIT_KIND.Slab) ?? 0).toBeGreaterThan(0);
-    expect(lit.get(LIT_KIND.WallMark)).toBe(1);
-    // The hole stands on the face and never moves.
-    for (let t = 0; t < 2; t += 1 / 60) h.tick();
-    for (let i = 0; i < h.ctx.lit.count; i++) {
-      const p = h.ctx.lit.peek(i)!;
-      if (p.kind === LIT_KIND.WallMark) expect([p.x, p.y, p.z]).toEqual([27, 4.5, expect.closeTo(1.2, 5)]);
-    }
+    // The hole goes into the face it struck (tile (27, 4), its −x face), where it met it; no particle.
+    expect(lit.get(LIT_KIND.WallMark)).toBeUndefined();
+    const holes = stampsOver(h, 0.05).filter((s) => s.kind === DECAL_KIND.FaceHole);
+    expect(holes).toHaveLength(1);
+    expect([holes[0]!.face!.tx, holes[0]!.face!.ty, holes[0]!.face!.side]).toEqual([27, 4, FACE_SIDE.NegX]);
+    expect(holes[0]!.face!.p.slice(0, 2)).toEqual([0.5, expect.closeTo(1.2, 5)]);
+  });
+
+  test("a round into a palm's trunk keeps the hole standing on it (no tile face there)", () => {
+    const h = harness();
+    // The test yard's palm stands at (23.5, 6.5): struck on its west side, the normal points west-north-west.
+    h.emit("impact", { soldierId: h.ctx.localId, weapon: "carbine", x: 23.35, y: 6.45, z: 1.2, nx: -0.94, ny: -0.33, nz: 0, surface: "wood", ricochet: false });
+    expect(kinds(h.ctx.lit).get(LIT_KIND.WallMark)).toBe(1);
+    expect(stampsOver(h, 0.05).filter((s) => s.face)).toHaveLength(0);
   });
 
   test("a floor hit sprays sand and leaves a small mark in the decal map", () => {

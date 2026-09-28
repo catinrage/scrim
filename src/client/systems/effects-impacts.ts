@@ -13,6 +13,8 @@ import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
 import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
+import { holeStamps } from "./effects-wall-marks";
+import { holeMark } from "../face-marks";
 import {
   BLOOD,
   BLOOD_DECAL,
@@ -29,7 +31,11 @@ import {
   scale,
 } from "./effects-palette";
 
-/** Bullet holes left on wall faces at once (each stays WALL_MARK_LIFE seconds). */
+/**
+ * Bullet holes: on tile faces they go in the face decal layer and stay; on
+ * trunks and poles they are particles, at most this many, each WALL_MARK_LIFE
+ * s. `stats.wallMarks` counts the holes of the last WALL_MARK_LIFE s.
+ */
 export const MAX_WALL_MARKS = 160;
 export const WALL_MARK_LIFE = 45;
 /** Spawn times of the wall marks still alive (kept under MAX_WALL_MARKS). */
@@ -79,16 +85,23 @@ function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void 
   }
   // Chips that fall and bounce (splinters off crates, sand out of sandbags).
   chips(fx, x, y, e.z, e.nx, e.ny, surf, Math.round(CHIP_COUNT[surf] * k));
-  // The hole.
+  // The hole: in the face decal layer where it struck a tile's face (it stays, lit with the wall).
+  const size = pellet ? 0.09 : 0.13;
   const marks = wallMarksAlive(fx);
+  const hole = holeMark(ctx.sim.map, e.x, e.y, e.z, e.nx, e.ny, size);
+  if (hole) {
+    for (const s of holeStamps(hole, CHIPS[surf], rng.next())) fx.decals.add(s);
+    marks.push(fx.time);
+    fx.stats.wallMarks = marks.length;
+    return;
+  }
+  // On a palm's trunk or a pole (no tile face): a hole particle standing on it, bounded.
   if (marks.length < MAX_WALL_MARKS && fx.budget(ctx.lit, 1, TIER.Normal) > 0) {
     marks.push(fx.time);
     fx.stats.wallMarks = marks.length;
-    // Upright on the face: its direction is the face normal (an oriented particle that never moves).
-    // Kept below the top of the wall it is in (a low wall's hits are just under its top).
-    const size = pellet ? 0.09 : 0.13;
+    // Upright on the surface: its direction is the normal (an oriented particle that never moves).
     const top = ctx.sim.map.heightAt(Math.floor(e.x - e.nx * 0.05), Math.floor(e.y - e.ny * 0.05));
-    ctx.lit.spawn({ x: e.x, y: e.y, z: Math.max(size, Math.min(e.z, top - size)), life: WALL_MARK_LIFE, size, color: CHIPS[surf], kind: LIT_KIND.WallMark, angle: Math.atan2(e.ny, e.nx), spin: 0, fadeIn: 1e-4, fadeOut: 4 });
+    ctx.lit.spawn({ x: e.x, y: e.y, z: Math.max(size, top > 0 ? Math.min(e.z, top - size) : e.z), life: WALL_MARK_LIFE, size, color: CHIPS[surf], kind: LIT_KIND.WallMark, angle: Math.atan2(e.ny, e.nx), spin: 0, fadeIn: 1e-4, fadeOut: 4 });
   }
 }
 

@@ -27,6 +27,9 @@ import { DECAL_KIND, STAMP_FLOATS, packStamps } from "../src/render/decals";
 import type { DecalStamp } from "../src/render/frame";
 import { FACE_PARAMS } from "../src/render/glsl/face-decals";
 import { MAX_TILE_HEIGHT } from "../src/sim/map-types";
+import { holeMark, sootMarks } from "../src/client/face-marks";
+import { GameMap } from "../src/sim/game-map";
+import { parseMap } from "../src/sim/map-parser";
 
 describe("the face atlas's layout", () => {
   test("a slot holds a whole face; the atlas fits every GPU and the lookup's byte", () => {
@@ -167,5 +170,54 @@ describe("packing face stamps", () => {
     const floor: DecalStamp = { x: 1, y: 1, radius: 0.2, rot: 0, kind: DECAL_KIND.Blood, color: [0.3, 0.02, 0.02], alpha: 0.9, seed: 0.5 };
     expect(packStamps([face(1), floor, face(2, true)], out)).toBe(1);
     expect(out[0]).toBe(1);
+  });
+});
+
+describe("bullet holes and blast soot on faces", () => {
+  /** 16 × 10: a wall (2.2 m) along y = 2 from x = 4 to 9, a second wall at y = 5 from x = 4 to 9, a palm at (12.5, 7.5). */
+  const map = new GameMap(
+    parseMap({
+      id: "marks-test",
+      name: "marks",
+      map: ["HHHHHHHHHHHHHHHH", "H..............H", "H...######.....H", "H..............H", "H..............H", "H...######.....H", "H.A............H", "H...........P..H", "H.............BH", "HHHHHHHHHHHHHHHH"],
+    }),
+  );
+
+  test("a round into a wall's face leaves its hole there, on both faces when it strikes near their join", () => {
+    const h = holeMark(map, 6.5, 3, 1.2, 0, 1, 0.13)!;
+    expect(h.side).toBe(FACE_SIDE.PosY);
+    expect(h.along).toBe(6.5);
+    expect(h.spans.map((s) => [s.tx, s.ty])).toEqual([[6, 2]]);
+    const edge = holeMark(map, 7.05, 3, 1.2, 0, 1, 0.13)!;
+    expect(edge.spans.map((s) => [s.tx, s.ty, +s.u0.toFixed(2), +s.u1.toFixed(2)])).toEqual([
+      [6, 2, 0.92, 1],
+      [7, 2, 0, 0.18],
+    ]);
+  });
+
+  test("no face, no hole: a palm's trunk, a glancing corner, a floor, a point above the top", () => {
+    expect(holeMark(map, 12.35, 7.5, 1.2, -1, 0, 0.13)).toBeNull();
+    expect(holeMark(map, 6.5, 3, 1.2, Math.SQRT1_2, Math.SQRT1_2, 0.13)).toBeNull();
+    expect(holeMark(map, 6.5, 3, 2.5, 0, 1, 0.13)).toBeNull();
+  });
+
+  test("a blast blackens the faces round it it reaches, more the closer; none too far or behind a wall", () => {
+    // 0.5 m south of the north wall (its south face at y = 3), the second wall 1.5 m to its south.
+    const near = sootMarks(map, 6.5, 3.5, 0);
+    const north = near.find((m) => m.side === FACE_SIDE.PosY)!;
+    const south = near.find((m) => m.side === FACE_SIDE.NegY)!;
+    expect(north.strength).toBeGreaterThan(south.strength);
+    expect(north.radius).toBeGreaterThan(south.radius);
+    expect(north.spans.every((s) => s.ty === 2)).toBe(true);
+    expect(south.spans.every((s) => s.ty === 5)).toBe(true);
+    expect(north.z).toBeCloseTo(0.45, 9);
+    // Beyond reach: nothing.
+    expect(sootMarks(map, 12.5, 3.5, 0).filter((m) => m.side === FACE_SIDE.PosY)).toHaveLength(0);
+    // North of the north wall: its north face (y = 2) takes soot (and the map's edge wall 0.5 m to the north its
+    // south face), the north wall's south face, on the far side, none.
+    const behind = sootMarks(map, 6.5, 1.5, 0);
+    expect(behind.some((m) => m.side === FACE_SIDE.NegY && m.spans.some((s) => s.ty === 2))).toBe(true);
+    expect(behind.some((m) => m.side === FACE_SIDE.PosY && m.spans.some((s) => s.ty === 0))).toBe(true);
+    expect(behind.some((m) => m.side === FACE_SIDE.PosY && m.spans.some((s) => s.ty === 2))).toBe(false);
   });
 });

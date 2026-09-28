@@ -208,15 +208,15 @@ vec4 hole(vec2 p) {
   return vec4(alb * a, a);
 }
 
-/** Soot from a blast: a dark heart that climbs the wall in streaks, a brown fringe. Premultiplied. */
+/** Soot from a blast: a black heart that climbs the wall in streaks, greying at its edge. Premultiplied. */
 vec4 scorch(vec2 p) {
   vec2 q = (p - vP0.xy) / max(vP0.z, 0.05);
-  q.y = q.y > 0.0 ? q.y * 0.6 : q.y * 1.7;
+  q.y = q.y > 0.0 ? q.y * 0.5 : q.y * 1.6;
   float r = length(q);
   float streak = vnoise(vec2(p.x * 9.0 + vA.w * 40.0, p.y * 1.3)) * 0.6 + vnoise(vec2(p.x * 23.0, p.y * 3.0 + vA.w * 9.0)) * 0.4;
   float k = r + (streak - 0.5) * 0.5 + (vnoise(p * 6.0 + vA.w * 20.0) - 0.5) * 0.25;
-  float a = (1.0 - smoothstep(0.2, 1.0, k)) * clamp(vP0.w, 0.0, 1.0) * 0.92;
-  vec3 col = mix(vC.rgb, vC.rgb * 3.5 + vec3(0.1, 0.06, 0.02), smoothstep(0.35, 0.95, k));
+  float a = (1.0 - smoothstep(0.3, 1.0, k)) * pow(clamp(vP0.w, 0.0, 1.0), 0.4);
+  vec3 col = mix(vC.rgb, vC.rgb * 2.0 + vec3(0.05, 0.043, 0.035), smoothstep(0.4, 0.95, k));
   return vec4(col * a, a);
 }
 

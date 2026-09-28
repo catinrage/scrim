@@ -4,10 +4,12 @@
  * Dust Yard and shot by the carbine, the Longshot and the Scattergun, at golden
  * hour and at night; frames just before and after each tracer arrives, as the
  * drips run and once the blood has dried, from the game's camera and in
- * close-ups (the camera pinned low, so the face is seen at a slant). It fails
- * if a wall behind a body gets no spatter, if a mark lands on a face that does
- * not face the shot, or if blood lands on a wall's top (a regression: a body's
- * pool once painted the top of the wall it fell against).
+ * close-ups (the camera pinned low, so the face is seen at a slant); then a
+ * burst and an HE into a clean wall (the same layer's bullet holes and soot).
+ * It fails if a wall behind a body gets no spatter, if a mark lands on a face
+ * that does not face the shot, if blood lands on a wall's top (a regression: a
+ * body's pool once painted the top of the wall it fell against), or if a burst
+ * into a wall leaves no holes.
  */
 import type { Page } from "playwright-core";
 import { fail, run } from "./common";
@@ -62,7 +64,10 @@ async function faceView(page: Page, snap: Snap, name: string, x: number, y: numb
   await withoutViper(page, async () => {
     await run(page, `__echo.camera(${js({ x: x + nx * 1.6, y: y + ny * 1.6, viewHeight: 6.5, height: 4.5 })})`);
     await stepUntil(page, "false", 0.02);
+    // The HUD's crosshair and tags would sit over the face.
+    await run(page, `document.getElementById("ui").style.visibility = "hidden"`);
     await snap(name);
+    await run(page, `document.getElementById("ui").style.visibility = ""`);
   });
 }
 
@@ -204,6 +209,23 @@ export async function bloodWalls(page: Page, snap: Snap): Promise<void> {
     [38, 13, 0],
     [38, 14, 0],
   ]);
-  console.log(`[blood] faces marked: ${await facesMarked(page)}; splashes ${await splashCount(page)}; decals ${js(await run(page, "__echo.ext.effects.stats().decals"))}`);
+  // 5. The same layer holds bullet holes and blast soot: a carbine burst into a clean wall (the grenade yard's
+  //    east wall, its west face at x = 60), then an HE going off 0.7 m in front of it.
+  await run(page, `__echo.timeOfDay("golden")`);
+  await placeViper(page, 50.5, 41.5, 0);
+  await shooter(page, 55.5, 45.4, 60, 45.2, "carbine");
+  const marks = (await run(page, "__echo.ext.effects.stats().wallMarks")) as number;
+  await stepUntil(page, `(fx().events.shot || 0) >= ${(await eventCount(page, "shot")) + 6}`, 3, { buttons: FIRE });
+  await stepUntil(page, "false", 0.3);
+  const holes = ((await run(page, "__echo.ext.effects.stats().wallMarks")) as number) - marks;
+  if (holes < 3) fail(`a burst into a wall left ${holes} holes`);
+  await faceView(page, snap, "holes-close", 60, 45.2, -1, 0);
+  await run(page, `__echo.game.sim.events.emit("explode", { grenadeId: 9998, ownerId: __echo.game.localId, x: 59.3, y: 45.6, z: 0, radius: 4.5 })`);
+  await stepUntil(page, "false", 4);
+  await faceView(page, snap, "soot-close", 60, 45.4, -1, 0);
+  await pin(page, 57.5, 45.2, 7);
+  await stepUntil(page, "false", 0.02);
+  await snap("holes-soot");
+  console.log(`[blood] faces marked: ${await facesMarked(page)}; splashes ${await splashCount(page)}; holes ${holes}; decals ${js(await run(page, "__echo.ext.effects.stats().decals"))}`);
   await unpin(page);
 }

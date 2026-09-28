@@ -29,6 +29,8 @@ import { flashGlint } from "./effects-flashed";
 import { pushParticles } from "./effects-push";
 import { drawGrenade } from "./effects-grenades";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
+import { sootStamps } from "./effects-wall-marks";
+import { sootMarks } from "../face-marks";
 
 /** Puffs drawn per smoke cloud each frame. */
 export const SMOKE_PUFFS = 28;
@@ -109,6 +111,8 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fx.shocks.ring(e.x, e.y, 11, 0.55, 0.6);
   fx.shocks.haze(e.x, e.y, 2.6, 1, 3.4);
   fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
+  // And on the wall faces round it that it reaches: soot climbing them.
+  for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
   const me = ctx.sim.soldier(ctx.localId);
   const cam = ctx.camera;
   const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(cam.x - e.x, cam.y - e.y);

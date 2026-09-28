@@ -65,7 +65,7 @@ export interface SplashStamps {
 }
 
 /** A face stamp on `span`, judged by the fog of war just in front of (u across, z) on it. */
-function faceStamp(kind: number, span: FaceSpan, quad: readonly [number, number, number, number], p: number[], color: RGB, seed: number, u: number, z: number): DecalStamp {
+export function faceStamp(kind: number, span: FaceSpan, quad: readonly [number, number, number, number], p: number[], color: RGB, seed: number, u: number, z: number): DecalStamp {
   const [nx, ny] = sideNormal(span.side);
   const plane = facePlane(span.side, span.tx, span.ty);
   const along = span.start + Math.min(1, Math.max(0, u));
