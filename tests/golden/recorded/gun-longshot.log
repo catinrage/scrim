@@ -1,0 +1,1355 @@
+# gun-longshot: the Longshot on the 10 m lane: both scope levels and off, a scoped kill, taps faster than the bolt, a reload, running and walking, emptied
+# 1216 ticks; events: tick type fields; view: tick view digest (whole every 64 ticks)
+0 spawn soldierId=4 team=0 x=3.5 y=3.5 angle=0
+0 view 95c79353
+0 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=5 reserve=20 blind=0 kills=0 deaths=0
+0 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1 view 95c79353
+2 view 95c79353
+3 view 95c79353
+4 view 95c79353
+5 view 95c79353
+6 view 95c79353
+7 view 95c79353
+8 view 95c79353
+9 view 95c79353
+10 view 95c79353
+11 view 95c79353
+12 view 95c79353
+13 view 95c79353
+14 view 95c79353
+15 view 95c79353
+16 view 95c79353
+17 scope soldierId=4 level=1
+17 view 95c79353
+18 view 95c79353
+19 view 95c79353
+20 view 95c79353
+21 view 95c79353
+22 view 95c79353
+23 view 95c79353
+24 view 95c79353
+25 view 95c79353
+26 view 95c79353
+27 view 95c79353
+28 view 95c79353
+29 view 95c79353
+30 view 95c79353
+31 view 95c79353
+32 view 95c79353
+33 view 95c79353
+34 scope soldierId=4 level=2
+34 view 95c79353
+35 view 95c79353
+36 view 95c79353
+37 view 95c79353
+38 view 95c79353
+39 view 95c79353
+40 view 95c79353
+41 view 95c79353
+42 view 95c79353
+43 view 95c79353
+44 view 95c79353
+45 view 95c79353
+46 view 95c79353
+47 view 95c79353
+48 view 95c79353
+49 view 95c79353
+50 view 95c79353
+51 scope soldierId=4 level=0
+51 view 95c79353
+52 view 95c79353
+53 view 95c79353
+54 view 95c79353
+55 view 95c79353
+56 view 95c79353
+57 view 95c79353
+58 view 95c79353
+59 view 95c79353
+60 view 95c79353
+61 view 95c79353
+62 view 95c79353
+63 view 95c79353
+64 view 95c79353
+64 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=5 reserve=20 blind=0 kills=0 deaths=0
+64 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+65 view 95c79353
+66 view 95c79353
+67 view 95c79353
+68 scope soldierId=4 level=1
+68 view 95c79353
+69 view 95c79353
+70 view 95c79353
+71 view 95c79353
+72 view 95c79353
+73 view 95c79353
+74 view 95c79353
+75 view 95c79353
+76 view 95c79353
+77 view 95c79353
+78 view 95c79353
+79 view 95c79353
+80 view 95c79353
+81 view 95c79353
+82 view 95c79353
+83 view 95c79353
+84 view 95c79353
+85 view 95c79353
+86 view 95c79353
+87 view 95c79353
+88 shot soldierId=4 weapon=longshot x=4.05 y=3.5 z=1.2 angle=0 burst=0 mag=4 tracer=true spread=0
+88 bullet soldierId=4 weapon=longshot x0=4.05 y0=3.5 x1=13.2 y1=3.5 z=1.2 tracer=true end=body
+88 hit targetId=1 targetKind=dummy attackerId=4 source=longshot damage=109 armourDamage=0 hpLeft=0 x=13.2 y=3.5 z=1.2 angle=0 headshot=false distance=9.7
+88 death victimId=1 victimKind=dummy killerId=4 source=longshot x=13.5 y=3.5 angle=0 headshot=false
+88 view 512459c9
+89 view 512459c9
+90 view 512459c9
+91 view 512459c9
+92 view 512459c9
+93 view 512459c9
+94 view 512459c9
+95 view 512459c9
+96 view 512459c9
+97 view 512459c9
+98 view 512459c9
+99 view 512459c9
+100 view 512459c9
+101 view 512459c9
+102 view 512459c9
+103 view 512459c9
+104 view 512459c9
+105 view 512459c9
+106 view 512459c9
+107 view 512459c9
+108 view 512459c9
+109 view 512459c9
+110 view 512459c9
+111 view 512459c9
+112 view 512459c9
+113 view 512459c9
+114 view 512459c9
+115 view 512459c9
+116 view 512459c9
+117 view 512459c9
+118 view 512459c9
+119 view 512459c9
+120 view 512459c9
+121 view 512459c9
+122 view 512459c9
+123 view 512459c9
+124 view 512459c9
+125 view 512459c9
+126 view 512459c9
+127 view 512459c9
+128 view 512459c9
+128 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=4 reserve=20 blind=0 kills=0 deaths=0
+128 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
+128 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+128 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+129 view 512459c9
+130 view 512459c9
+131 view 512459c9
+132 view 512459c9
+133 view 512459c9
+134 view 512459c9
+135 view 512459c9
+136 view 512459c9
+137 view 512459c9
+138 view 512459c9
+139 view 512459c9
+140 view 512459c9
+141 view 512459c9
+142 view 512459c9
+143 view 512459c9
+144 view 512459c9
+145 view 512459c9
+146 view 512459c9
+147 view 512459c9
+148 view 512459c9
+149 view 512459c9
+150 view 512459c9
+151 view 512459c9
+152 view 512459c9
+153 view 512459c9
+154 view 512459c9
+155 view 512459c9
+156 view 512459c9
+157 view 512459c9
+158 view 512459c9
+159 view 512459c9
+160 view 512459c9
+161 view 512459c9
+162 view 512459c9
+163 view 512459c9
+164 view 512459c9
+165 view 512459c9
+166 view 512459c9
+167 view 512459c9
+168 view 512459c9
+169 view 512459c9
+170 view 512459c9
+171 view 512459c9
+172 view 512459c9
+173 view 512459c9
+174 view 512459c9
+175 view 512459c9
+176 view 512459c9
+177 view 512459c9
+178 view 512459c9
+179 view 512459c9
+180 view 512459c9
+181 view 512459c9
+182 view 512459c9
+183 view 512459c9
+184 shot soldierId=4 weapon=longshot x=4.05 y=3.5 z=1.2 angle=0 burst=1 mag=3 tracer=true spread=0
+184 bullet soldierId=4 weapon=longshot x0=4.05 y0=3.5 x1=43 y1=3.5 z=1.2 tracer=true end=wall
+184 impact soldierId=4 weapon=longshot x=43 y=3.5 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+184 view dcb44f26
+185 view dcb44f26
+186 view dcb44f26
+187 view dcb44f26
+188 view dcb44f26
+189 view dcb44f26
+190 view dcb44f26
+191 view dcb44f26
+192 view dcb44f26
+192 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=3 reserve=20 blind=0 kills=0 deaths=0
+192 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
+192 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+192 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+193 view dcb44f26
+194 view dcb44f26
+195 view dcb44f26
+196 view dcb44f26
+197 view dcb44f26
+198 view dcb44f26
+199 view dcb44f26
+200 view dcb44f26
+201 view dcb44f26
+202 view dcb44f26
+203 view dcb44f26
+204 view dcb44f26
+205 view dcb44f26
+206 view dcb44f26
+207 view dcb44f26
+208 view dcb44f26
+209 view dcb44f26
+210 view dcb44f26
+211 view dcb44f26
+212 view dcb44f26
+213 view dcb44f26
+214 view dcb44f26
+215 view dcb44f26
+216 view dcb44f26
+217 view dcb44f26
+218 view dcb44f26
+219 view dcb44f26
+220 view dcb44f26
+221 view dcb44f26
+222 view dcb44f26
+223 view dcb44f26
+224 view dcb44f26
+225 view dcb44f26
+226 view dcb44f26
+227 view dcb44f26
+228 view dcb44f26
+229 view dcb44f26
+230 view dcb44f26
+231 view dcb44f26
+232 view dcb44f26
+233 view dcb44f26
+234 view dcb44f26
+235 view dcb44f26
+236 view dcb44f26
+237 view dcb44f26
+238 view dcb44f26
+239 view dcb44f26
+240 view dcb44f26
+241 view dcb44f26
+242 view dcb44f26
+243 view dcb44f26
+244 view dcb44f26
+245 view dcb44f26
+246 view dcb44f26
+247 view dcb44f26
+248 view dcb44f26
+249 view dcb44f26
+250 view dcb44f26
+251 view dcb44f26
+252 view dcb44f26
+253 view dcb44f26
+254 view dcb44f26
+255 view dcb44f26
+256 view dcb44f26
+256 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=3 reserve=20 blind=0 kills=0 deaths=0
+256 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
+256 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+257 view dcb44f26
+258 view dcb44f26
+259 view dcb44f26
+260 view dcb44f26
+261 view dcb44f26
+262 view dcb44f26
+263 view dcb44f26
+264 view dcb44f26
+265 view dcb44f26
+266 view dcb44f26
+267 view dcb44f26
+268 view dcb44f26
+269 view dcb44f26
+270 view dcb44f26
+271 view dcb44f26
+272 view dcb44f26
+273 view dcb44f26
+274 view dcb44f26
+275 view dcb44f26
+276 view dcb44f26
+277 view dcb44f26
+278 view dcb44f26
+279 dummyReset dummyId=1
+279 view a51b8d51
+280 shot soldierId=4 weapon=longshot x=4.05 y=3.5 z=1.2 angle=0 burst=2 mag=2 tracer=true spread=0
+280 bullet soldierId=4 weapon=longshot x0=4.05 y0=3.5 x1=13.2 y1=3.5 z=1.2 tracer=true end=body
+280 hit targetId=1 targetKind=dummy attackerId=4 source=longshot damage=109 armourDamage=0 hpLeft=0 x=13.2 y=3.5 z=1.2 angle=0 headshot=false distance=9.7
+280 death victimId=1 victimKind=dummy killerId=4 source=longshot x=13.5 y=3.5 angle=0 headshot=false
+280 view 644dcdf7
+281 view 644dcdf7
+282 view 644dcdf7
+283 view 644dcdf7
+284 view 644dcdf7
+285 view 644dcdf7
+286 view 644dcdf7
+287 view 644dcdf7
+288 view 644dcdf7
+289 view 644dcdf7
+290 view 644dcdf7
+291 view 644dcdf7
+292 view 644dcdf7
+293 view 644dcdf7
+294 view 644dcdf7
+295 view 644dcdf7
+296 view 644dcdf7
+297 view 644dcdf7
+298 view 644dcdf7
+299 view 644dcdf7
+300 view 644dcdf7
+301 view 644dcdf7
+302 view 644dcdf7
+303 view 644dcdf7
+304 view 644dcdf7
+305 view 644dcdf7
+306 view 644dcdf7
+307 view 644dcdf7
+308 view 644dcdf7
+309 view 644dcdf7
+310 view 644dcdf7
+311 view 644dcdf7
+312 view 644dcdf7
+313 view 644dcdf7
+314 view 644dcdf7
+315 view 644dcdf7
+316 view 644dcdf7
+317 view 644dcdf7
+318 view 644dcdf7
+319 view 644dcdf7
+320 view 644dcdf7
+320 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=2 reserve=20 blind=0 kills=0 deaths=0
+320 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
+320 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+320 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+321 view 644dcdf7
+322 view 644dcdf7
+323 view 644dcdf7
+324 view 644dcdf7
+325 view 644dcdf7
+326 view 644dcdf7
+327 view 644dcdf7
+328 view 644dcdf7
+329 view 644dcdf7
+330 view 644dcdf7
+331 view 644dcdf7
+332 view 644dcdf7
+333 view 644dcdf7
+334 view 644dcdf7
+335 view 644dcdf7
+336 view 644dcdf7
+337 view 644dcdf7
+338 view 644dcdf7
+339 view 644dcdf7
+340 view 644dcdf7
+341 view 644dcdf7
+342 view 644dcdf7
+343 view 644dcdf7
+344 view 644dcdf7
+345 view 644dcdf7
+346 view 644dcdf7
+347 view 644dcdf7
+348 view 644dcdf7
+349 view 644dcdf7
+350 view 644dcdf7
+351 view 644dcdf7
+352 view 644dcdf7
+353 view 644dcdf7
+354 view 644dcdf7
+355 view 644dcdf7
+356 view 644dcdf7
+357 view 644dcdf7
+358 view 644dcdf7
+359 view 644dcdf7
+360 view 644dcdf7
+361 view 644dcdf7
+362 view 644dcdf7
+363 view 644dcdf7
+364 view 644dcdf7
+365 view 644dcdf7
+366 view 644dcdf7
+367 view 644dcdf7
+368 view 644dcdf7
+369 view 644dcdf7
+370 view 644dcdf7
+371 scope soldierId=4 level=0
+371 reload soldierId=4 weapon=longshot stage=start
+371 view 644dcdf7
+372 view 644dcdf7
+373 view 644dcdf7
+374 view 644dcdf7
+375 view 644dcdf7
+376 view 644dcdf7
+377 view 644dcdf7
+378 view 644dcdf7
+379 view 644dcdf7
+380 view 644dcdf7
+381 view 644dcdf7
+382 view 644dcdf7
+383 view 644dcdf7
+384 view 644dcdf7
+384 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=2 reserve=20 blind=0 kills=0 deaths=0
+384 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
+384 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+384 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+385 view 644dcdf7
+386 view 644dcdf7
+387 view 644dcdf7
+388 view 644dcdf7
+389 view 644dcdf7
+390 view 644dcdf7
+391 view 644dcdf7
+392 view 644dcdf7
+393 view 644dcdf7
+394 view 644dcdf7
+395 view 644dcdf7
+396 view 644dcdf7
+397 view 644dcdf7
+398 view 644dcdf7
+399 view 644dcdf7
+400 view 644dcdf7
+401 view 644dcdf7
+402 reload soldierId=4 weapon=longshot stage=magOut
+402 view 644dcdf7
+403 view 644dcdf7
+404 view 644dcdf7
+405 view 644dcdf7
+406 view 644dcdf7
+407 view 644dcdf7
+408 view 644dcdf7
+409 view 644dcdf7
+410 view 644dcdf7
+411 view 644dcdf7
+412 view 644dcdf7
+413 view 644dcdf7
+414 view 644dcdf7
+415 view 644dcdf7
+416 view 644dcdf7
+417 view 644dcdf7
+418 view 644dcdf7
+419 view 644dcdf7
+420 view 644dcdf7
+421 view 644dcdf7
+422 view 644dcdf7
+423 view 644dcdf7
+424 view 644dcdf7
+425 view 644dcdf7
+426 view 644dcdf7
+427 view 644dcdf7
+428 view 644dcdf7
+429 view 644dcdf7
+430 view 644dcdf7
+431 view 644dcdf7
+432 view 644dcdf7
+433 view 644dcdf7
+434 view 644dcdf7
+435 view 644dcdf7
+436 view 644dcdf7
+437 view 644dcdf7
+438 view 644dcdf7
+439 view 644dcdf7
+440 view 644dcdf7
+441 view 644dcdf7
+442 view 644dcdf7
+443 view 644dcdf7
+444 view 644dcdf7
+445 view 644dcdf7
+446 view 644dcdf7
+447 view 644dcdf7
+448 view 644dcdf7
+448 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=2 reserve=20 blind=0 kills=0 deaths=0
+448 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
+448 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+448 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+449 view 644dcdf7
+450 view 644dcdf7
+451 view 644dcdf7
+452 view 644dcdf7
+453 view 644dcdf7
+454 view 644dcdf7
+455 view 644dcdf7
+456 view 644dcdf7
+457 view 644dcdf7
+458 view 644dcdf7
+459 view 644dcdf7
+460 view 644dcdf7
+461 view 644dcdf7
+462 view 644dcdf7
+463 view 644dcdf7
+464 view 644dcdf7
+465 view 644dcdf7
+466 view 644dcdf7
+467 view 644dcdf7
+468 view 644dcdf7
+469 view 644dcdf7
+470 view 644dcdf7
+471 dummyReset dummyId=1
+471 view 7c4f06c4
+472 view 7c4f06c4
+473 view 7c4f06c4
+474 view 7c4f06c4
+475 view 7c4f06c4
+476 view 7c4f06c4
+477 view 7c4f06c4
+478 view 7c4f06c4
+479 view 7c4f06c4
+480 view 7c4f06c4
+481 view 7c4f06c4
+482 view 7c4f06c4
+483 view 7c4f06c4
+484 view 7c4f06c4
+485 view 7c4f06c4
+486 view 7c4f06c4
+487 view 7c4f06c4
+488 view 7c4f06c4
+489 view 7c4f06c4
+490 view 7c4f06c4
+491 view 7c4f06c4
+492 view 7c4f06c4
+493 view 7c4f06c4
+494 reload soldierId=4 weapon=longshot stage=magIn
+494 view 7c4f06c4
+495 view 7c4f06c4
+496 view 7c4f06c4
+497 view 7c4f06c4
+498 view 7c4f06c4
+499 view 7c4f06c4
+500 view 7c4f06c4
+501 view 7c4f06c4
+502 view 7c4f06c4
+503 view 7c4f06c4
+504 view 7c4f06c4
+505 view 7c4f06c4
+506 view 7c4f06c4
+507 view 7c4f06c4
+508 view 7c4f06c4
+509 view 7c4f06c4
+510 view 7c4f06c4
+511 view 7c4f06c4
+512 view 7c4f06c4
+512 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=2 reserve=20 blind=0 kills=0 deaths=0
+512 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+513 view 7c4f06c4
+514 view 7c4f06c4
+515 view 7c4f06c4
+516 view 7c4f06c4
+517 view 7c4f06c4
+518 view 7c4f06c4
+519 view 7c4f06c4
+520 view 7c4f06c4
+521 view 7c4f06c4
+522 view 7c4f06c4
+523 view 7c4f06c4
+524 view 7c4f06c4
+525 view 7c4f06c4
+526 view 7c4f06c4
+527 view 7c4f06c4
+528 view 7c4f06c4
+529 view 7c4f06c4
+530 view 7c4f06c4
+531 view 7c4f06c4
+532 view 7c4f06c4
+533 view 7c4f06c4
+534 view 7c4f06c4
+535 reload soldierId=4 weapon=longshot stage=bolt
+535 view 7c4f06c4
+536 view 7c4f06c4
+537 view 7c4f06c4
+538 view 7c4f06c4
+539 view 7c4f06c4
+540 view 7c4f06c4
+541 view 7c4f06c4
+542 view 7c4f06c4
+543 view 7c4f06c4
+544 view 7c4f06c4
+545 view 7c4f06c4
+546 view 7c4f06c4
+547 view 7c4f06c4
+548 view 7c4f06c4
+549 view 7c4f06c4
+550 view 7c4f06c4
+551 view 7c4f06c4
+552 view 7c4f06c4
+553 view 7c4f06c4
+554 view 7c4f06c4
+555 view 7c4f06c4
+556 view 7c4f06c4
+557 view 7c4f06c4
+558 view 7c4f06c4
+559 view 7c4f06c4
+560 view 7c4f06c4
+561 view 7c4f06c4
+562 view 7c4f06c4
+563 view 7c4f06c4
+564 view 7c4f06c4
+565 view 7c4f06c4
+566 view 7c4f06c4
+567 view 7c4f06c4
+568 view 7c4f06c4
+569 view 7c4f06c4
+570 view 7c4f06c4
+571 view 7c4f06c4
+572 view 7c4f06c4
+573 view 7c4f06c4
+574 view 7c4f06c4
+575 view 7c4f06c4
+576 reload soldierId=4 weapon=longshot stage=done
+576 view 95c79353
+576 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=5 reserve=20 blind=0 kills=0 deaths=0
+576 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+577 view 95c79353
+578 view 95c79353
+579 view 95c79353
+580 view 95c79353
+581 view 95c79353
+582 view 95c79353
+583 view 95c79353
+584 view 95c79353
+585 view 95c79353
+586 view 95c79353
+587 view 95c79353
+588 view 95c79353
+589 view 95c79353
+590 view 95c79353
+591 view 95c79353
+592 view 95c79353
+593 view 95c79353
+594 view 95c79353
+595 view 95c79353
+596 view 95c79353
+597 view 95c79353
+598 view 95c79353
+599 view 95c79353
+600 view 95c79353
+601 view 95c79353
+602 shot soldierId=4 weapon=longshot x=4.05 y=3.509765625 z=1.2 angle=0 burst=0 mag=4 tracer=true spread=0.09
+602 bullet soldierId=4 weapon=longshot x0=4.04971147648 y0=3.52757833454 x1=43 y1=4.78971348304 z=1.2 tracer=true end=wall
+602 impact soldierId=4 weapon=longshot x=43 y=4.78971348304 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+602 view 98588473
+603 view 45cf93da
+604 view 7e832a19
+605 view 774ef6df
+606 view 44060b35
+607 view f2db3845
+608 view 95607290
+609 view e1995cf4
+610 view a4e774f9
+611 view d91959fa
+612 view 664e4743
+613 view 4fd26314
+614 view ba5fcb76
+615 view 029ec2f3
+616 step soldierId=4 x=3.5 y=4.3234375 foot=1 surface=sand speed=4.4 loud=true
+616 view 71804c01
+617 view 667fccfd
+618 view 97d8fe98
+619 view 5a62c79a
+620 view bda47f29
+621 view 1bd788b6
+622 view eec9d8eb
+623 view 03af40e0
+624 view 72599379
+625 view 19d9057e
+626 view 33e2fedc
+627 step soldierId=4 x=3.5 y=5.0796875 foot=0 surface=sand speed=4.4 loud=true
+627 view 16dfb9eb
+628 view 3ec2f66f
+629 view 3d4e7d26
+630 view c99ad8c8
+631 view 75ff5e07
+632 view cf996b0b
+633 view 18014687
+634 view fe44e944
+635 view 7a81c110
+636 view ef90dcbb
+637 view dbcb4b3a
+638 view 18f6b671
+639 step soldierId=4 x=3.5 y=5.9046875 foot=1 surface=sand speed=4.4 loud=true
+639 view 85d2901c
+640 view bdc5d545
+640 S 4 x=3.5 y=5.9734375 vx=0 vy=4.4 aim=0 hp=100 armour=0 alive=true hand=longshot mag=4 reserve=20 blind=0 kills=0 deaths=0
+640 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+641 view 63be890b
+642 view 13936f7e
+643 view 918920a9
+644 view 296116d3
+645 view 0866c464
+646 view 2f4fc9c6
+647 view 1bb2e4b7
+648 view 6716e1b5
+649 view ea6fb9d9
+650 step soldierId=4 x=3.5 y=6.6609375 foot=0 surface=sand speed=4.4 loud=true
+650 view 7c0f5828
+651 view 21f4966a
+652 view 0adda279
+653 view 8220a562
+654 view 015e2d9f
+655 view 3925d991
+656 view 27c8a290
+657 view bf30c70f
+658 view 6dafb0ac
+659 view 0f66853b
+660 view 7b4e303f
+661 step soldierId=4 x=3.5 y=7.4171875 foot=1 surface=sand speed=4.4 loud=true
+661 view de269872
+662 view b564a114
+663 view 98e99063
+664 view ce06f4db
+665 view 514f3657
+666 view 5c534814
+667 view 1fb2184c
+668 view 3d741447
+669 view 6009e37e
+670 view 7064217a
+671 view 48448e8b
+672 view 177546e2
+673 step soldierId=4 x=3.5 y=8.2421875 foot=0 surface=sand speed=4.4 loud=true
+673 view 55d1c867
+674 view 090c7102
+675 view 9c98c75d
+676 view e7d1fa2b
+677 view 3dc57f7c
+678 view 52754ace
+679 view a2e5cadb
+680 view 314bd0b9
+681 view f2915655
+682 view 0b0adfa8
+683 view b0f01dea
+684 step soldierId=4 x=3.5 y=8.9984375 foot=1 surface=sand speed=4.4 loud=true
+684 view 99d929f9
+685 view 049766eb
+686 view 821246fe
+687 view 9700bcf5
+688 view ad75eee4
+689 view 26afdb7b
+690 view 1a6c033c
+691 view f9d8924b
+692 view 27aefe4f
+693 view dfd1a786
+694 view 3fb60e28
+695 step soldierId=4 x=3.5 y=9.7546875 foot=0 surface=sand speed=4.4 loud=true
+695 view 76297567
+696 view 06043a53
+697 view 22dd4e8f
+698 shot soldierId=4 weapon=longshot x=4.05 y=9.9609375 z=1.2 angle=0 burst=1 mag=3 tracer=true spread=0.25
+698 bullet soldierId=4 weapon=longshot x0=4.04998640425 y0=9.9570703121 x1=43 y1=9.68319623074 z=1.2 tracer=true end=wall
+698 impact soldierId=4 weapon=longshot x=43 y=9.68319623074 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+698 view 1999988b
+699 view 7e08532d
+700 view f34558fe
+701 view e104452b
+702 view 66020f4c
+703 view 26334015
+704 view 277f21a4
+704 S 4 x=3.5 y=10.3509765625 vx=0 vy=2.9625 aim=0 hp=100 armour=0 alive=true hand=longshot mag=3 reserve=20 blind=0 kills=0 deaths=0
+704 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+705 view c8447ee7
+706 view 8c24cd83
+707 view dccabd6e
+708 view e68f5478
+709 view 7cc3d15f
+710 view c3d104a5
+711 view 52d61f53
+712 step soldierId=4 x=3.5 y=10.214453125 foot=1 surface=sand speed=2.2 loud=false
+712 view 265a8fca
+713 view a37a671d
+714 view bbe3f39b
+715 view e5f8385f
+716 view 9530699b
+717 view 30ccff51
+718 view 0648582c
+719 view 41c46ffa
+720 view a5f14bc6
+721 view 561e18e8
+722 view e8011d56
+723 view 9711b333
+724 view 675961f1
+725 view 90f3017d
+726 view 2396b2a1
+727 view a6aded20
+728 view f7fa281b
+729 view 76116977
+730 view b8566eb8
+731 view 6569271a
+732 view ee1f8039
+733 view 57d9a86e
+734 view 1afdb79b
+735 step soldierId=4 x=3.5 y=9.423828125 foot=0 surface=sand speed=2.2 loud=false
+735 view 49c8b8e0
+736 view 7a759759
+737 view 7ee32379
+738 view 9566982a
+739 view c5ae8924
+740 view 6ec9d148
+741 view 7f1cdb99
+742 view 182d695a
+743 view 032a754c
+744 view e2d1ba81
+745 view 0883aeac
+746 view 86743612
+747 view 353fec42
+748 view 64c1f79b
+749 view 005e8d51
+750 view d5d9e62c
+751 view accccce6
+752 view 554e69da
+753 view 70e3fb6c
+754 view 2558ca4c
+755 view dee40c45
+756 view 1837339f
+757 step soldierId=4 x=3.5 y=8.667578125 foot=1 surface=sand speed=2.2 loud=false
+757 view 0770a9b9
+758 view a3acd12d
+759 view a0eda126
+760 view c3785195
+761 view f7d24c79
+762 view 768c9174
+763 view 832a780e
+764 view aa408535
+765 view 27eaa200
+766 view 65bf0f0d
+767 view 640dfe56
+768 view a068ff3d
+768 S 4 x=3.5 y=8.289453125 vx=0 vy=-2.2 aim=0 hp=100 armour=0 alive=true hand=longshot mag=3 reserve=20 blind=0 kills=0 deaths=0
+768 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+769 view 2e714425
+770 view eec73186
+771 view 0cc82c22
+772 view 1524899e
+773 view 71da5883
+774 view 6474280e
+775 view dbaa9108
+776 view 4af8ccbd
+777 view 0f655bd3
+778 view 964aa4fd
+779 view 6465af81
+780 step soldierId=4 x=3.5 y=7.876953125 foot=0 surface=sand speed=2.2 loud=false
+780 view 34657df9
+781 view 25381f33
+782 view d49c7176
+783 view 6e731142
+784 view 041b359e
+785 view d8902a40
+786 view bf7d26be
+787 view 32b4cb8b
+788 view e7900fc9
+789 view 6dbb7921
+790 view df16d685
+791 view fb040034
+792 view fb715f1f
+793 view 267ef5e3
+794 shot soldierId=4 weapon=longshot x=4.05 y=7.395703125 z=1.2 angle=0 burst=2 mag=2 tracer=true spread=0.09
+794 bullet soldierId=4 weapon=longshot x0=4.04964285604 y0=7.41552056174 x1=43 y1=8.8198801929 z=1.2 tracer=true end=wall
+794 impact soldierId=4 weapon=longshot x=43 y=8.8198801929 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+794 view 91dcbf35
+795 view 54332067
+796 view f8d9503c
+797 view 811bb49b
+798 view dc32008e
+799 view 03622add
+800 view c31fbe28
+801 view ed968f80
+802 view ee4de65b
+803 step soldierId=4 x=3.5 y=7.086328125 foot=1 surface=sand speed=2.2 loud=false
+803 view 9016c0d5
+804 view 1b24f231
+805 view bea598d0
+806 view 1e25bcd2
+807 view 2b4c33a4
+808 view 1eb8e418
+809 view 1eb8e418
+810 view 1eb8e418
+811 view 1eb8e418
+812 view 1eb8e418
+813 view 1eb8e418
+814 view 1eb8e418
+815 view 1eb8e418
+816 view 1eb8e418
+817 view 1eb8e418
+818 view 1eb8e418
+819 view 1eb8e418
+820 view 1eb8e418
+821 view 1eb8e418
+822 view 1eb8e418
+823 view 1eb8e418
+824 view 1eb8e418
+825 view 1eb8e418
+826 view 1eb8e418
+827 view 1eb8e418
+828 view 1eb8e418
+829 view 1eb8e418
+830 view 1eb8e418
+831 view 1eb8e418
+832 view 1eb8e418
+832 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=2 reserve=20 blind=0 kills=0 deaths=0
+832 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+833 view 1eb8e418
+834 view 1eb8e418
+835 view 1eb8e418
+836 view 1eb8e418
+837 view 1eb8e418
+838 view 1eb8e418
+839 view 1eb8e418
+840 view 1eb8e418
+841 view 1eb8e418
+842 view 1eb8e418
+843 view 1eb8e418
+844 view 1eb8e418
+845 view 1eb8e418
+846 view 1eb8e418
+847 view 1eb8e418
+848 view 1eb8e418
+849 view 1eb8e418
+850 view 1eb8e418
+851 view 1eb8e418
+852 view 1eb8e418
+853 view 1eb8e418
+854 view 1eb8e418
+855 view 1eb8e418
+856 view 1eb8e418
+857 view 1eb8e418
+858 view 1eb8e418
+859 view 1eb8e418
+860 view 1eb8e418
+861 view 1eb8e418
+862 view 1eb8e418
+863 view 1eb8e418
+864 view 1eb8e418
+865 view 1eb8e418
+866 view 1eb8e418
+867 view 1eb8e418
+868 view 1eb8e418
+869 view 1eb8e418
+870 view 1eb8e418
+871 view 1eb8e418
+872 view 1eb8e418
+873 view 1eb8e418
+874 view 1eb8e418
+875 view 1eb8e418
+876 view 1eb8e418
+877 view 1eb8e418
+878 view 1eb8e418
+879 view 1eb8e418
+880 view 1eb8e418
+881 view 1eb8e418
+882 view 1eb8e418
+883 view 1eb8e418
+884 view 1eb8e418
+885 view 1eb8e418
+886 view 1eb8e418
+887 view 1eb8e418
+888 view 1eb8e418
+889 view 1eb8e418
+890 shot soldierId=4 weapon=longshot x=4.05 y=6.9869140625 z=1.2 angle=0 burst=3 mag=1 tracer=true spread=0.09
+890 bullet soldierId=4 weapon=longshot x0=4.04989180071 y0=6.97600500589 x1=43 y1=6.20329129268 z=1.2 tracer=true end=wall
+890 impact soldierId=4 weapon=longshot x=43 y=6.20329129268 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+890 view 13f55b6b
+891 view 13f55b6b
+892 view 13f55b6b
+893 view 13f55b6b
+894 view 13f55b6b
+895 view 13f55b6b
+896 view 13f55b6b
+896 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=1 reserve=20 blind=0 kills=0 deaths=0
+896 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+897 view 13f55b6b
+898 view 13f55b6b
+899 view 13f55b6b
+900 view 13f55b6b
+901 view 13f55b6b
+902 view 13f55b6b
+903 view 13f55b6b
+904 view 13f55b6b
+905 view 13f55b6b
+906 view 13f55b6b
+907 view 13f55b6b
+908 view 13f55b6b
+909 view 13f55b6b
+910 view 13f55b6b
+911 view 13f55b6b
+912 view 13f55b6b
+913 view 13f55b6b
+914 view 13f55b6b
+915 view 13f55b6b
+916 view 13f55b6b
+917 view 13f55b6b
+918 view 13f55b6b
+919 view 13f55b6b
+920 view 13f55b6b
+921 view 13f55b6b
+922 view 13f55b6b
+923 view 13f55b6b
+924 view 13f55b6b
+925 view 13f55b6b
+926 view 13f55b6b
+927 view 13f55b6b
+928 view 13f55b6b
+929 view 13f55b6b
+930 view 13f55b6b
+931 view 13f55b6b
+932 view 13f55b6b
+933 view 13f55b6b
+934 view 13f55b6b
+935 view 13f55b6b
+936 view 13f55b6b
+937 view 13f55b6b
+938 view 13f55b6b
+939 view 13f55b6b
+940 view 13f55b6b
+941 view 13f55b6b
+942 view 13f55b6b
+943 view 13f55b6b
+944 view 13f55b6b
+945 view 13f55b6b
+946 view 13f55b6b
+947 view 13f55b6b
+948 view 13f55b6b
+949 view 13f55b6b
+950 view 13f55b6b
+951 view 13f55b6b
+952 view 13f55b6b
+953 view 13f55b6b
+954 view 13f55b6b
+955 view 13f55b6b
+956 view 13f55b6b
+957 view 13f55b6b
+958 view 13f55b6b
+959 view 13f55b6b
+960 view 13f55b6b
+960 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=1 reserve=20 blind=0 kills=0 deaths=0
+960 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+961 view 13f55b6b
+962 view 13f55b6b
+963 view 13f55b6b
+964 view 13f55b6b
+965 view 13f55b6b
+966 view 13f55b6b
+967 view 13f55b6b
+968 view 13f55b6b
+969 view 13f55b6b
+970 view 13f55b6b
+971 view 13f55b6b
+972 view 13f55b6b
+973 view 13f55b6b
+974 view 13f55b6b
+975 view 13f55b6b
+976 view 13f55b6b
+977 view 13f55b6b
+978 view 13f55b6b
+979 view 13f55b6b
+980 view 13f55b6b
+981 view 13f55b6b
+982 view 13f55b6b
+983 view 13f55b6b
+984 view 13f55b6b
+985 view 13f55b6b
+986 shot soldierId=4 weapon=longshot x=4.05 y=6.9869140625 z=1.2 angle=0 burst=4 mag=0 tracer=true spread=0.09
+986 bullet soldierId=4 weapon=longshot x0=4.04992147474 y0=6.97762042943 x1=43 y1=6.31936692488 z=1.2 tracer=true end=wall
+986 impact soldierId=4 weapon=longshot x=43 y=6.31936692488 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+986 view b73634ce
+987 view b73634ce
+988 view b73634ce
+989 view b73634ce
+990 view b73634ce
+991 view b73634ce
+992 view b73634ce
+993 view b73634ce
+994 view b73634ce
+995 view b73634ce
+996 view b73634ce
+997 view b73634ce
+998 view b73634ce
+999 view b73634ce
+1000 view b73634ce
+1001 view b73634ce
+1002 view b73634ce
+1003 view b73634ce
+1004 view b73634ce
+1005 view b73634ce
+1006 view b73634ce
+1007 view b73634ce
+1008 view b73634ce
+1009 view b73634ce
+1010 view b73634ce
+1011 view b73634ce
+1012 view b73634ce
+1013 view b73634ce
+1014 view b73634ce
+1015 view b73634ce
+1016 view b73634ce
+1017 view b73634ce
+1018 view b73634ce
+1019 view b73634ce
+1020 view b73634ce
+1021 view b73634ce
+1022 view b73634ce
+1023 view b73634ce
+1024 view b73634ce
+1024 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=0 reserve=20 blind=0 kills=0 deaths=0
+1024 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1025 view b73634ce
+1026 view b73634ce
+1027 view b73634ce
+1028 view b73634ce
+1029 view b73634ce
+1030 view b73634ce
+1031 view b73634ce
+1032 view b73634ce
+1033 view b73634ce
+1034 view b73634ce
+1035 view b73634ce
+1036 view b73634ce
+1037 view b73634ce
+1038 view b73634ce
+1039 view b73634ce
+1040 view b73634ce
+1041 view b73634ce
+1042 view b73634ce
+1043 view b73634ce
+1044 view b73634ce
+1045 view b73634ce
+1046 view b73634ce
+1047 view b73634ce
+1048 view b73634ce
+1049 view b73634ce
+1050 view b73634ce
+1051 view b73634ce
+1052 view b73634ce
+1053 view b73634ce
+1054 view b73634ce
+1055 view b73634ce
+1056 view b73634ce
+1057 view b73634ce
+1058 view b73634ce
+1059 view b73634ce
+1060 view b73634ce
+1061 view b73634ce
+1062 view b73634ce
+1063 view b73634ce
+1064 view b73634ce
+1065 view b73634ce
+1066 view b73634ce
+1067 view b73634ce
+1068 view b73634ce
+1069 view b73634ce
+1070 view b73634ce
+1071 view b73634ce
+1072 view b73634ce
+1073 view b73634ce
+1074 view b73634ce
+1075 view b73634ce
+1076 view b73634ce
+1077 view b73634ce
+1078 view b73634ce
+1079 view b73634ce
+1080 view b73634ce
+1081 view b73634ce
+1082 dryfire soldierId=4 weapon=longshot
+1082 reload soldierId=4 weapon=longshot stage=start
+1082 view b73634ce
+1083 view b73634ce
+1084 view b73634ce
+1085 view b73634ce
+1086 view b73634ce
+1087 view b73634ce
+1088 view b73634ce
+1088 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=0 reserve=20 blind=0 kills=0 deaths=0
+1088 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1089 view b73634ce
+1090 view b73634ce
+1091 view b73634ce
+1092 view b73634ce
+1093 view b73634ce
+1094 view b73634ce
+1095 view b73634ce
+1096 view b73634ce
+1097 view b73634ce
+1098 view b73634ce
+1099 view b73634ce
+1100 view b73634ce
+1101 view b73634ce
+1102 view b73634ce
+1103 view b73634ce
+1104 view b73634ce
+1105 view b73634ce
+1106 view b73634ce
+1107 view b73634ce
+1108 view b73634ce
+1109 view b73634ce
+1110 view b73634ce
+1111 view b73634ce
+1112 view b73634ce
+1113 reload soldierId=4 weapon=longshot stage=magOut
+1113 view b73634ce
+1114 view b73634ce
+1115 view b73634ce
+1116 view b73634ce
+1117 view b73634ce
+1118 view b73634ce
+1119 view b73634ce
+1120 view b73634ce
+1121 view b73634ce
+1122 view b73634ce
+1123 view b73634ce
+1124 view b73634ce
+1125 view b73634ce
+1126 view b73634ce
+1127 view b73634ce
+1128 view b73634ce
+1129 view b73634ce
+1130 view b73634ce
+1131 view b73634ce
+1132 view b73634ce
+1133 view b73634ce
+1134 view b73634ce
+1135 view b73634ce
+1136 view b73634ce
+1137 view b73634ce
+1138 view b73634ce
+1139 view b73634ce
+1140 view b73634ce
+1141 view b73634ce
+1142 view b73634ce
+1143 view b73634ce
+1144 view b73634ce
+1145 view b73634ce
+1146 view b73634ce
+1147 view b73634ce
+1148 view b73634ce
+1149 view b73634ce
+1150 view b73634ce
+1151 view b73634ce
+1152 view b73634ce
+1152 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=0 reserve=20 blind=0 kills=0 deaths=0
+1152 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1153 view b73634ce
+1154 view b73634ce
+1155 view b73634ce
+1156 view b73634ce
+1157 view b73634ce
+1158 view b73634ce
+1159 view b73634ce
+1160 view b73634ce
+1161 view b73634ce
+1162 view b73634ce
+1163 view b73634ce
+1164 view b73634ce
+1165 view b73634ce
+1166 view b73634ce
+1167 view b73634ce
+1168 view b73634ce
+1169 view b73634ce
+1170 view b73634ce
+1171 view b73634ce
+1172 view b73634ce
+1173 view b73634ce
+1174 view b73634ce
+1175 view b73634ce
+1176 view b73634ce
+1177 view b73634ce
+1178 view b73634ce
+1179 view b73634ce
+1180 view b73634ce
+1181 view b73634ce
+1182 view b73634ce
+1183 view b73634ce
+1184 view b73634ce
+1185 view b73634ce
+1186 view b73634ce
+1187 view b73634ce
+1188 view b73634ce
+1189 view b73634ce
+1190 view b73634ce
+1191 view b73634ce
+1192 view b73634ce
+1193 view b73634ce
+1194 view b73634ce
+1195 view b73634ce
+1196 view b73634ce
+1197 view b73634ce
+1198 view b73634ce
+1199 view b73634ce
+1200 view b73634ce
+1201 view b73634ce
+1202 view b73634ce
+1203 view b73634ce
+1204 view b73634ce
+1205 reload soldierId=4 weapon=longshot stage=magIn
+1205 view b73634ce
+1206 view b73634ce
+1207 view b73634ce
+1208 view b73634ce
+1209 view b73634ce
+1210 view b73634ce
+1211 view b73634ce
+1212 view b73634ce
+1213 view b73634ce
+1214 view b73634ce
+1215 view b73634ce
+1216 view b73634ce
+1216 S 4 x=3.5 y=6.9869140625 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=longshot mag=0 reserve=20 blind=0 kills=0 deaths=0
+1216 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1216 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+1216 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0

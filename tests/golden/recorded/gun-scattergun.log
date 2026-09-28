@@ -1,0 +1,1641 @@
+# gun-scattergun: the Scattergun on the 6 m lane: held fire, taps, a shell reload interrupted by the trigger, a full one, running and walking, emptied
+# 1184 ticks; events: tick type fields; view: tick view digest (whole every 64 ticks)
+0 spawn soldierId=4 team=0 x=3.5 y=8.5 angle=0
+0 view b577db7a
+0 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=7 reserve=28 blind=0 kills=0 deaths=0
+0 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1 shot soldierId=4 weapon=scattergun x=4.04999797307 y=8.49850680776 z=1.2 angle=-0.0027148983255 burst=0 mag=6 tracer=true spread=0.065
+1 bullet soldierId=4 weapon=scattergun x0=4.04901279124 y0=8.46706134408 x1=25.4605116496 y1=7.18245376305 z=1.2 tracer=true end=floor
+1 impact soldierId=4 weapon=scattergun x=25.4605116496 y=7.18245376305 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+1 bullet soldierId=4 weapon=scattergun x0=4.04911155947 y0=8.46875107589 x1=25.4644623787 y1=7.25004303552 z=1.2 tracer=true end=floor
+1 impact soldierId=4 weapon=scattergun x=25.4644623787 y=7.25004303552 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+1 bullet soldierId=4 weapon=scattergun x0=4.04959830692 y0=8.4789833153 x1=9.2979018044 y1=8.27828775555 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=93 x=9.2979018044 y=8.27828775555 z=1.2 angle=-0.0382214594889 headshot=false distance=5.80213940309
+1 bullet soldierId=4 weapon=scattergun x0=4.04981101685 y0=8.48558314352 x1=9.24049577423 y1=8.34947572685 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=86 x=9.24049577423 y=8.34947572685 z=1.2 angle=-0.0262154689846 headshot=false distance=5.74246891944
+1 bullet soldierId=4 weapon=scattergun x0=4.04985405986 y0=8.48733063331 x1=9.23062081155 y1=8.36795889719 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=78 x=9.23062081155 y=8.36795889719 z=1.2 angle=-0.0230372498202 headshot=false distance=5.73214181076
+1 bullet soldierId=4 weapon=scattergun x0=4.04995352331 y0=8.49285002121 x1=9.20932783789 y1=8.4257726858 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=70 x=9.20932783789 y=8.4257726858 z=1.2 angle=-0.0130003276355 headshot=false distance=5.70981033439
+1 bullet soldierId=4 weapon=scattergun x0=4.04998768737 y0=8.50368018265 x1=9.20243651833 y1=8.53815723233 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=62 x=9.20243651833 y=8.53815723233 z=1.2 angle=0.0066912911227 headshot=false distance=5.70256417939
+1 bullet soldierId=4 weapon=scattergun x0=4.04990766759 y0=8.51007755565 x1=9.21890195601 y1=8.60480405366 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=54 x=9.21890195601 y=8.60480405366 z=1.2 angle=0.0183238538465 headshot=false distance=5.71986218996
+1 bullet soldierId=4 weapon=scattergun x0=4.04980336744 y0=8.51470568428 x1=9.24229854653 y1=8.65359023693 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=47 x=9.24229854653 y=8.65359023693 z=1.2 angle=0.0267407945926 headshot=false distance=5.7443522314
+1 bullet soldierId=4 weapon=scattergun x0=4.04965944746 y0=8.51935179117 x1=9.27955531847 y1=8.7034800786 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=40 x=9.27955531847 y=8.7034800786 z=1.2 angle=0.0351923386914 headshot=false distance=5.78313615797
+1 bullet soldierId=4 weapon=scattergun x0=4.04937661134 y0=8.52617897849 x1=9.39464656456 y1=8.78089260161 z=1.2 tracer=true end=body
+1 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=33 x=9.39464656456 y=8.78089260161 z=1.2 angle=0.0476161339842 headshot=false distance=5.90133533827
+1 bullet soldierId=4 weapon=scattergun x0=4.04922196128 y0=8.5292444396 x1=25.4688784512 y1=9.66977758389 z=1.2 tracer=true end=floor
+1 impact soldierId=4 weapon=scattergun x=25.4688784512 y=9.66977758389 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+1 view 26ddbf9c
+2 view 26ddbf9c
+3 view 26ddbf9c
+4 view 26ddbf9c
+5 view 26ddbf9c
+6 view 26ddbf9c
+7 view 26ddbf9c
+8 view 26ddbf9c
+9 view 26ddbf9c
+10 view 26ddbf9c
+11 view 26ddbf9c
+12 view 26ddbf9c
+13 view 26ddbf9c
+14 view 26ddbf9c
+15 view 26ddbf9c
+16 view 26ddbf9c
+17 view 26ddbf9c
+18 view 26ddbf9c
+19 view 26ddbf9c
+20 view 26ddbf9c
+21 view 26ddbf9c
+22 view 26ddbf9c
+23 view 26ddbf9c
+24 view 26ddbf9c
+25 view 26ddbf9c
+26 view 26ddbf9c
+27 view 26ddbf9c
+28 view 26ddbf9c
+29 view 26ddbf9c
+30 view 26ddbf9c
+31 view 26ddbf9c
+32 view 26ddbf9c
+33 view 26ddbf9c
+34 view 26ddbf9c
+35 view 26ddbf9c
+36 view 26ddbf9c
+37 view 26ddbf9c
+38 view 26ddbf9c
+39 view 26ddbf9c
+40 view 26ddbf9c
+41 view 26ddbf9c
+42 view 26ddbf9c
+43 view 26ddbf9c
+44 view 26ddbf9c
+45 view 26ddbf9c
+46 view 26ddbf9c
+47 view 26ddbf9c
+48 view 26ddbf9c
+49 view 26ddbf9c
+50 view 26ddbf9c
+51 view 26ddbf9c
+52 view 26ddbf9c
+53 view 26ddbf9c
+54 view 26ddbf9c
+55 view 26ddbf9c
+56 shot soldierId=4 weapon=scattergun x=4.04999997112 y=8.50017823836 z=1.2 angle=0.000324069745839 burst=1 mag=5 tracer=true spread=0.085
+56 bullet soldierId=4 weapon=scattergun x0=4.04809838862 y0=8.45430365007 x1=25.4239355446 y1=6.67214600269 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4239355446 y=6.67214600269 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 bullet soldierId=4 weapon=scattergun x0=4.04888284883 y0=8.4649626163 x1=25.4553139533 y1=7.09850465186 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4553139533 y=7.09850465186 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 bullet soldierId=4 weapon=scattergun x0=4.0491459725 y0=8.46936177417 x1=25.4658389002 y1=7.2744709668 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4658389002 y=7.2744709668 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 bullet soldierId=4 weapon=scattergun x0=4.04966121364 y0=8.48069843998 x1=9.27905213438 y1=8.29706641314 z=1.2 tracer=true end=body
+56 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=26 x=9.27905213438 y=8.29706641314 z=1.2 angle=-0.0351009528968 headshot=false distance=5.78261408124
+56 bullet soldierId=4 weapon=scattergun x0=4.04992882824 y0=8.49115218268 x1=9.21443548014 y1=8.40806031869 z=1.2 tracer=true end=body
+56 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=18 x=9.21443548014 y=8.40806031869 z=1.2 angle=-0.0160876345169 headshot=false distance=5.71517504209
+56 bullet soldierId=4 weapon=scattergun x0=4.0499991082 y0=8.49900955672 x1=9.20017566598 y1=8.48973507298 z=1.2 tracer=true end=body
+56 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=10 x=9.20017566598 y=8.48973507298 z=1.2 angle=-0.00180080694418 headshot=false distance=5.70018490855
+56 bullet soldierId=4 weapon=scattergun x0=4.04998961987 y0=8.50337905752 x1=9.20205249235 y1=8.53503259459 z=1.2 tracer=true end=body
+56 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=2 x=9.20205249235 y=8.53503259459 z=1.2 angle=0.00614377960485 headshot=false distance=5.70216010896
+56 bullet soldierId=4 weapon=scattergun x0=4.0497883705 y0=8.51525606963 x1=9.2458776668 y1=8.65944227723 z=1.2 tracer=true end=body
+56 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=0 x=9.2458776668 y=8.65944227723 z=1.2 angle=0.0277418666954 headshot=false distance=5.74808942185
+56 death victimId=2 victimKind=dummy killerId=4 source=scattergun x=9.5 y=8.5 angle=0.0277418666954 headshot=false
+56 bullet soldierId=4 weapon=scattergun x0=4.04962095535 y0=8.5204158134 x1=25.4848382141 y1=9.31663253615 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4848382141 y=9.31663253615 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 bullet soldierId=4 weapon=scattergun x0=4.04943754902 y0=8.5248672421 x1=25.4775019607 y1=9.494689684 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4775019607 y=9.494689684 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 bullet soldierId=4 weapon=scattergun x0=4.04861258837 y0=8.5390413612 x1=25.4445035347 y1=10.0616544482 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4445035347 y=10.0616544482 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 bullet soldierId=4 weapon=scattergun x0=4.04830190959 y0=8.54318583035 x1=25.4320763835 y1=10.2274332139 z=1.2 tracer=true end=floor
+56 impact soldierId=4 weapon=scattergun x=25.4320763835 y=10.2274332139 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+56 view 5cf0af6f
+57 view 5cf0af6f
+58 view 5cf0af6f
+59 view 5cf0af6f
+60 view 5cf0af6f
+61 view 5cf0af6f
+62 view 5cf0af6f
+63 view 5cf0af6f
+64 view 5cf0af6f
+64 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=5 reserve=28 blind=0 kills=0 deaths=0
+64 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=0
+64 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+65 view 5cf0af6f
+66 view 5cf0af6f
+67 view 5cf0af6f
+68 view 5cf0af6f
+69 view 5cf0af6f
+70 view 5cf0af6f
+71 view 5cf0af6f
+72 view 5cf0af6f
+73 view 5cf0af6f
+74 view 5cf0af6f
+75 view 5cf0af6f
+76 view 5cf0af6f
+77 view 5cf0af6f
+78 view 5cf0af6f
+79 view 5cf0af6f
+80 view 5cf0af6f
+81 view 5cf0af6f
+82 view 5cf0af6f
+83 view 5cf0af6f
+84 view 5cf0af6f
+85 view 5cf0af6f
+86 view 5cf0af6f
+87 view 5cf0af6f
+88 view 5cf0af6f
+89 view 5cf0af6f
+90 view 5cf0af6f
+91 view 5cf0af6f
+92 view 5cf0af6f
+93 view 5cf0af6f
+94 view 5cf0af6f
+95 view 5cf0af6f
+96 view 5cf0af6f
+97 view 5cf0af6f
+98 view 5cf0af6f
+99 view 5cf0af6f
+100 view 5cf0af6f
+101 view 5cf0af6f
+102 view 5cf0af6f
+103 view 5cf0af6f
+104 view 5cf0af6f
+105 view 5cf0af6f
+106 view 5cf0af6f
+107 view 5cf0af6f
+108 view 5cf0af6f
+109 view 5cf0af6f
+110 view 5cf0af6f
+111 shot soldierId=4 weapon=scattergun x=4.04999472075 y=8.49759019833 z=1.2 angle=-0.0043814716069 burst=2 mag=4 tracer=true spread=0.105
+111 bullet soldierId=4 weapon=scattergun x0=4.04756420481 y0=8.44829466552 x1=25.4025681923 y1=6.43178662093 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4025681923 y=6.43178662093 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04834859569 y0=8.45741106246 x1=25.4339438277 y1=6.79644249843 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4339438277 y=6.79644249843 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04881998602 y0=8.46399134902 x1=25.4527994408 y1=7.0596539609 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4527994408 y=7.0596539609 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.0491851784 y0=8.47007275773 x1=25.4674071359 y1=7.30291030934 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4674071359 y=7.30291030934 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04963369106 y0=8.4799299813 x1=25.4853476424 y1=7.6971992519 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4853476424 y=7.6971992519 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04996217272 y0=8.49354952903 x1=25.4984869089 y1=8.2419811613 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4984869089 y=8.2419811613 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04999272161 y0=8.50282951906 x1=25.4997088643 y1=8.61318076237 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4997088643 y=8.61318076237 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04986141609 y0=8.51234597492 x1=25.4944566436 y1=8.99383899675 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4944566436 y=8.99383899675 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04947405821 y0=8.52404702384 x1=25.4789623284 y1=9.46188095341 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4789623284 y=9.46188095341 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04912207265 y0=8.5310636335 x1=25.4648829061 y1=9.74254534001 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4648829061 y=9.74254534001 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04814885299 y0=8.54508697119 x1=25.4259541194 y1=10.3034788474 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4259541194 y=10.3034788474 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 bullet soldierId=4 weapon=scattergun x0=4.04763187603 y0=8.5509836087 x1=25.4052750412 y1=10.5393443481 z=1.2 tracer=true end=floor
+111 impact soldierId=4 weapon=scattergun x=25.4052750412 y=10.5393443481 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+111 view 22131e86
+112 view 22131e86
+113 view 22131e86
+114 view 22131e86
+115 view 22131e86
+116 view 22131e86
+117 view 22131e86
+118 view 22131e86
+119 view 22131e86
+120 view 22131e86
+121 view 22131e86
+122 view 22131e86
+123 view 22131e86
+124 view 22131e86
+125 view 22131e86
+126 view 22131e86
+127 view 22131e86
+128 view 22131e86
+128 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=4 reserve=28 blind=0 kills=0 deaths=0
+128 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+128 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=0
+128 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+129 view 22131e86
+130 view 22131e86
+131 view 22131e86
+132 view 22131e86
+133 view 22131e86
+134 view 22131e86
+135 view 22131e86
+136 view 22131e86
+137 view 22131e86
+138 view 22131e86
+139 view 22131e86
+140 view 22131e86
+141 view 22131e86
+142 view 22131e86
+143 view 22131e86
+144 view 22131e86
+145 view 22131e86
+146 view 22131e86
+147 view 22131e86
+148 view 22131e86
+149 view 22131e86
+150 view 22131e86
+151 view 22131e86
+152 view 22131e86
+153 view 22131e86
+154 view 22131e86
+155 view 22131e86
+156 view 22131e86
+157 view 22131e86
+158 view 22131e86
+159 view 22131e86
+160 view 22131e86
+161 view 22131e86
+162 view 22131e86
+163 view 22131e86
+164 view 22131e86
+165 view 22131e86
+166 view 22131e86
+167 view 22131e86
+168 view 22131e86
+169 shot soldierId=4 weapon=scattergun x=4.04997979488 y=8.50471436335 z=1.2 angle=0.00857167468872 burst=3 mag=3 tracer=true spread=0.1109375
+169 bullet soldierId=4 weapon=scattergun x0=4.04771678071 y0=8.44993675871 x1=25.4086712284 y1=6.49747034859 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4086712284 y=6.49747034859 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04850069994 y0=8.45941697192 x1=25.4400279975 y1=6.87667887685 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4400279975 y=6.87667887685 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04904681153 y0=8.4676333698 x1=25.4618724611 y1=7.20533479203 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4618724611 y=7.20533479203 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04971890562 y0=8.48241805467 x1=25.4887562249 y1=7.79672218693 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4887562249 y=7.79672218693 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04989988864 y0=8.48950655108 x1=25.4959955457 y1=8.08026204308 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4959955457 y=8.08026204308 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.0499999977 y0=8.50005029371 x1=25.499999908 y1=8.50201174824 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.499999908 y=8.50201174824 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04984920017 y0=8.51287855088 x1=25.4939680068 y1=9.01514203511 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4939680068 y=9.01514203511 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04977003082 y0=8.51590324545 x1=25.4908012327 y1=9.13612981785 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4908012327 y=9.13612981785 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04920986074 y0=8.52947081374 x1=25.4683944297 y1=9.67883254972 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4683944297 y=9.67883254972 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04856236636 y0=8.53974078772 x1=25.4424946546 y1=10.0896315087 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4424946546 y=10.0896315087 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04786144946 y0=8.54845443419 x1=25.4144579785 y1=10.4381773676 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.4144579785 y=10.4381773676 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 bullet soldierId=4 weapon=scattergun x0=4.04698167383 y0=8.55754171093 x1=25.3792669531 y1=10.8016684372 z=1.2 tracer=true end=floor
+169 impact soldierId=4 weapon=scattergun x=25.3792669531 y=10.8016684372 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+169 view 9f642129
+170 view 9f642129
+171 view 9f642129
+172 view 9f642129
+173 view 9f642129
+174 view 9f642129
+175 view 9f642129
+176 view 9f642129
+177 view 9f642129
+178 view 9f642129
+179 view 9f642129
+180 view 9f642129
+181 view 9f642129
+182 view 9f642129
+183 view 9f642129
+184 view 9f642129
+185 view 9f642129
+186 view 9f642129
+187 view 9f642129
+188 view 9f642129
+189 view 9f642129
+190 view 9f642129
+191 view 9f642129
+192 view 9f642129
+192 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=3 reserve=28 blind=0 kills=0 deaths=0
+192 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+192 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=0
+192 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+193 view 9f642129
+194 view 9f642129
+195 view 9f642129
+196 view 9f642129
+197 view 9f642129
+198 view 9f642129
+199 view 9f642129
+200 view 9f642129
+201 view 9f642129
+202 view 9f642129
+203 view 9f642129
+204 view 9f642129
+205 view 9f642129
+206 view 9f642129
+207 view 9f642129
+208 view 9f642129
+209 view 9f642129
+210 view 9f642129
+211 view 9f642129
+212 view 9f642129
+213 view 9f642129
+214 view 9f642129
+215 view 9f642129
+216 view 9f642129
+217 view 9f642129
+218 view 9f642129
+219 view 9f642129
+220 view 9f642129
+221 view 9f642129
+222 view 9f642129
+223 view 9f642129
+224 view 9f642129
+225 shot soldierId=4 weapon=scattergun x=4.04999962446 y=8.49935727605 z=1.2 angle=-0.00116858926602 burst=4 mag=2 tracer=true spread=0.12625
+225 bullet soldierId=4 weapon=scattergun x0=4.04584201902 y0=8.43249822024 x1=25.3336807608 y1=5.79992880942 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.3336807608 y=5.79992880942 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04788940128 y0=8.45186265523 x1=25.4155760513 y1=6.57450620918 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4155760513 y=6.57450620918 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04841540734 y0=8.45828020865 x1=25.4366162937 y1=6.83120834591 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4366162937 y=6.83120834591 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04904402419 y0=8.46758612177 x1=25.4617609676 y1=7.20344487099 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4617609676 y=7.20344487099 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04959060071 y0=8.47878275214 x1=25.4836240286 y1=7.65131008559 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4836240286 y=7.65131008559 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04999928187 y0=8.49911121141 x1=25.4999712747 y1=8.46444845641 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4999712747 y=8.46444845641 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04999981489 y0=8.50045123818 x1=25.4999925958 y1=8.51804952707 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4999925958 y=8.51804952707 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.0498016679 y0=8.51476908843 x1=25.492066716 y1=9.09076353717 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.492066716 y=9.09076353717 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04899650878 y0=8.53320893475 x1=25.4598603512 y1=9.82835738997 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4598603512 y=9.82835738997 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04845844696 y0=8.54115011498 x1=25.4383378782 y1=10.1460045994 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4383378782 y=10.1460045994 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.0476817611 y0=8.55044490612 x1=25.4072704442 y1=10.5177962449 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.4072704442 y=10.5177962449 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 bullet soldierId=4 weapon=scattergun x0=4.04648427771 y0=8.56208811657 x1=25.3593711083 y1=10.9835246627 z=1.2 tracer=true end=floor
+225 impact soldierId=4 weapon=scattergun x=25.3593711083 y=10.9835246627 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+225 view 1a3ed9b0
+226 view 1a3ed9b0
+227 view 1a3ed9b0
+228 view 1a3ed9b0
+229 view 1a3ed9b0
+230 view 1a3ed9b0
+231 view 1a3ed9b0
+232 view 1a3ed9b0
+233 view 1a3ed9b0
+234 view 1a3ed9b0
+235 view 1a3ed9b0
+236 view 1a3ed9b0
+237 view 1a3ed9b0
+238 view 1a3ed9b0
+239 view 1a3ed9b0
+240 view 1a3ed9b0
+241 view 1a3ed9b0
+242 view 1a3ed9b0
+243 view 1a3ed9b0
+244 view 1a3ed9b0
+245 view 1a3ed9b0
+246 view 1a3ed9b0
+247 dummyReset dummyId=2
+247 view c5f611b3
+248 view c5f611b3
+249 view c5f611b3
+250 view c5f611b3
+251 view c5f611b3
+252 view c5f611b3
+253 view c5f611b3
+254 view c5f611b3
+255 view c5f611b3
+256 view c5f611b3
+256 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=2 reserve=28 blind=0 kills=0 deaths=0
+256 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+257 view c5f611b3
+258 view c5f611b3
+259 view c5f611b3
+260 view c5f611b3
+261 view c5f611b3
+262 view c5f611b3
+263 view c5f611b3
+264 view c5f611b3
+265 view c5f611b3
+266 view c5f611b3
+267 view c5f611b3
+268 view c5f611b3
+269 view c5f611b3
+270 view c5f611b3
+271 view c5f611b3
+272 view c5f611b3
+273 view c5f611b3
+274 view c5f611b3
+275 view c5f611b3
+276 view c5f611b3
+277 view c5f611b3
+278 view c5f611b3
+279 view c5f611b3
+280 view c5f611b3
+281 shot soldierId=4 weapon=scattergun x=4.04998685985 y=8.49619815997 z=1.2 angle=-0.00691249146126 burst=5 mag=1 tracer=true spread=0.1415625
+281 bullet soldierId=4 weapon=scattergun x0=4.04461106769 y0=8.4231964522 x1=25.2844427074 y1=5.42785808811 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.2844427074 y=5.42785808811 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04660391992 y0=8.43897414706 x1=25.3641567969 y1=6.05896588257 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.3641567969 y=6.05896588257 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04720604957 y0=8.44463268735 x1=25.3882419829 y1=6.28530749382 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.3882419829 y=6.28530749382 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04910751756 y0=8.46868013149 x1=25.4643007022 y1=7.2472052596 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.4643007022 y=7.2472052596 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04931178198 y0=8.47249425188 x1=25.4724712791 y1=7.39977007534 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.4724712791 y=7.39977007534 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04983452233 y0=8.48650933454 x1=9.23504817962 y1=8.35928563372 z=1.2 tracer=true end=body
+281 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=93 x=9.23504817962 y=8.35928563372 z=1.2 angle=-0.0245309428928 headshot=false distance=5.73677419422
+281 bullet soldierId=4 weapon=scattergun x0=4.04994625461 y0=8.50768876071 x1=9.21081984407 y1=8.57984257896 z=1.2 tracer=true end=body
+281 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=85 x=9.21081984407 y=8.57984257896 z=1.2 angle=0.0139800203063 headshot=false distance=5.71137795359
+281 bullet soldierId=4 weapon=scattergun x0=4.04986685496 y0=8.51210131484 x1=9.22776828058 y1=8.62605511072 z=1.2 tracer=true end=body
+281 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=77 x=9.22776828058 y=8.62605511072 z=1.2 angle=0.0220041662474 headshot=false distance=5.72915520534
+281 bullet soldierId=4 weapon=scattergun x0=4.04942073637 y0=8.52523597522 x1=9.36829196801 y1=8.76954219393 z=1.2 tracer=true end=body
+281 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=70 x=9.36829196801 y=8.76954219393 z=1.2 angle=0.0458997063939 headshot=false distance=5.87447900806
+281 bullet soldierId=4 weapon=scattergun x0=4.04855086423 y0=8.53989924004 x1=25.4420345691 y1=10.0959696015 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.4420345691 y=10.0959696015 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04736305875 y0=8.55379295415 x1=25.39452235 y1=10.6517181662 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.39452235 y=10.6517181662 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 bullet soldierId=4 weapon=scattergun x0=4.04610962238 y0=8.56530145742 x1=25.3443848953 y1=11.1120582966 z=1.2 tracer=true end=floor
+281 impact soldierId=4 weapon=scattergun x=25.3443848953 y=11.1120582966 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+281 view 0c98f1ac
+282 view 0c98f1ac
+283 view 0c98f1ac
+284 view 0c98f1ac
+285 view 0c98f1ac
+286 view 0c98f1ac
+287 view 0c98f1ac
+288 view 0c98f1ac
+289 view 0c98f1ac
+290 view 0c98f1ac
+291 view 0c98f1ac
+292 view 0c98f1ac
+293 view 0c98f1ac
+294 view 0c98f1ac
+295 view 0c98f1ac
+296 view 0c98f1ac
+297 view 0c98f1ac
+298 view 0c98f1ac
+299 view 0c98f1ac
+300 view 0c98f1ac
+301 view 0c98f1ac
+302 view 0c98f1ac
+303 view 0c98f1ac
+304 view 0c98f1ac
+305 view 0c98f1ac
+306 view 0c98f1ac
+307 view 0c98f1ac
+308 reload soldierId=4 weapon=scattergun stage=start
+308 view 0c98f1ac
+309 view 0c98f1ac
+310 view 0c98f1ac
+311 view 0c98f1ac
+312 view 0c98f1ac
+313 view 0c98f1ac
+314 view 0c98f1ac
+315 view 0c98f1ac
+316 view 0c98f1ac
+317 view 0c98f1ac
+318 view 0c98f1ac
+319 view 0c98f1ac
+320 view 0c98f1ac
+320 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=1 reserve=28 blind=0 kills=0 deaths=0
+320 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+320 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=70
+320 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+321 view 0c98f1ac
+322 view 0c98f1ac
+323 view 0c98f1ac
+324 view 0c98f1ac
+325 view 0c98f1ac
+326 view 0c98f1ac
+327 view 0c98f1ac
+328 view 0c98f1ac
+329 view 0c98f1ac
+330 view 0c98f1ac
+331 view 0c98f1ac
+332 view 0c98f1ac
+333 view 0c98f1ac
+334 view 0c98f1ac
+335 view 0c98f1ac
+336 view 0c98f1ac
+337 view 0c98f1ac
+338 view 0c98f1ac
+339 view 0c98f1ac
+340 view 0c98f1ac
+341 view 0c98f1ac
+342 view 0c98f1ac
+343 view 0c98f1ac
+344 view 0c98f1ac
+345 view 0c98f1ac
+346 view 0c98f1ac
+347 view 0c98f1ac
+348 view 0c98f1ac
+349 view 0c98f1ac
+350 view 0c98f1ac
+351 view 0c98f1ac
+352 view 0c98f1ac
+353 view 0c98f1ac
+354 view 0c98f1ac
+355 view 0c98f1ac
+356 reload soldierId=4 weapon=scattergun stage=shell
+356 view 14d36c79
+357 view 14d36c79
+358 view 14d36c79
+359 view 14d36c79
+360 view 14d36c79
+361 view 14d36c79
+362 view 14d36c79
+363 view 14d36c79
+364 view 14d36c79
+365 view 14d36c79
+366 view 14d36c79
+367 reload soldierId=4 weapon=scattergun stage=cancel
+367 shot soldierId=4 weapon=scattergun x=4.04999808492 y=8.49854859343 z=1.2 angle=-0.00263892409857 burst=0 mag=1 tracer=true spread=0.065
+367 bullet soldierId=4 weapon=scattergun x0=4.04899873611 y0=8.46682790714 x1=25.4599494446 y1=7.17311628568 z=1.2 tracer=true end=floor
+367 impact soldierId=4 weapon=scattergun x=25.4599494446 y=7.17311628568 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+367 bullet soldierId=4 weapon=scattergun x0=4.04919047292 y0=8.4701700745 x1=25.4676189167 y1=7.30680297998 z=1.2 tracer=true end=floor
+367 impact soldierId=4 weapon=scattergun x=25.4676189167 y=7.30680297998 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+367 bullet soldierId=4 weapon=scattergun x0=4.04950549817 y0=8.47668246399 x1=9.330316845 y1=8.25259824797 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=63 x=9.330316845 y=8.25259824797 z=1.2 angle=-0.0424082304504 headshot=false distance=5.83556356662
+367 bullet soldierId=4 weapon=scattergun x0=4.04974299996 y0=8.48318827791 x1=9.2570934767 y1=8.32394199552 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=56 x=9.2570934767 y=8.32394199552 z=1.2 angle=-0.0305715293237 headshot=false distance=5.75978486755
+367 bullet soldierId=4 weapon=scattergun x0=4.04987974829 y0=8.48849946002 x1=9.22492990221 y1=8.38026512079 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=48 x=9.22492990221 y=8.38026512079 z=1.2 angle=-0.0209115967523 headshot=false distance=5.72618187158
+367 bullet soldierId=4 weapon=scattergun x0=4.04998237866 y0=8.495597368 x1=9.20349457925 y1=8.45434328674 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=40 x=9.20349457925 y=8.45434328674 z=1.2 angle=-0.00800487094714 headshot=false distance=5.70367731827
+367 bullet soldierId=4 weapon=scattergun x0=4.04999413744 y0=8.50253944457 x1=9.20115710955 y1=8.52632350329 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=32 x=9.20115710955 y=8.52632350329 z=1.2 angle=0.00461718835849 headshot=false distance=5.70121787994
+367 bullet soldierId=4 weapon=scattergun x0=4.04997008713 y0=8.50573613642 x1=9.2059621717 y1=8.55951265017 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=24 x=9.2059621717 y=8.55951265017 z=1.2 angle=0.0104295280155 headshot=false distance=5.70627251894
+367 bullet soldierId=4 weapon=scattergun x0=4.04986018836 y0=8.51240053465 x1=9.22925000169 y1=8.62920695962 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=16 x=9.22925000169 y=8.62920695962 z=1.2 angle=0.0225483372833 headshot=false distance=5.73070676446
+367 bullet soldierId=4 weapon=scattergun x0=4.04955467974 y0=8.52212812636 x1=9.31231096409 y1=8.7340359498 z=1.2 tracer=true end=body
+367 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=9 x=9.31231096409 y=8.7340359498 z=1.2 angle=0.0402438190465 headshot=false distance=5.81702084998
+367 bullet soldierId=4 weapon=scattergun x0=4.04928841369 y0=8.52796852846 x1=25.4715365477 y1=9.61874113847 z=1.2 tracer=true end=floor
+367 impact soldierId=4 weapon=scattergun x=25.4715365477 y=9.61874113847 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+367 bullet soldierId=4 weapon=scattergun x0=4.04902695292 y0=8.53270175781 x1=25.4610781169 y1=9.80807031254 z=1.2 tracer=true end=floor
+367 impact soldierId=4 weapon=scattergun x=25.4610781169 y=9.80807031254 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+367 view a4d051f0
+368 view a4d051f0
+369 view a4d051f0
+370 view a4d051f0
+371 view a4d051f0
+372 view a4d051f0
+373 view a4d051f0
+374 view a4d051f0
+375 view a4d051f0
+376 view a4d051f0
+377 view a4d051f0
+378 view a4d051f0
+379 view a4d051f0
+380 view a4d051f0
+381 view a4d051f0
+382 view a4d051f0
+383 view a4d051f0
+384 view a4d051f0
+384 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=1 reserve=28 blind=0 kills=0 deaths=0
+384 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+384 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=9
+384 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+385 view a4d051f0
+386 view a4d051f0
+387 view a4d051f0
+388 view a4d051f0
+389 view a4d051f0
+390 view a4d051f0
+391 view a4d051f0
+392 view a4d051f0
+393 view a4d051f0
+394 view a4d051f0
+395 view a4d051f0
+396 view a4d051f0
+397 view a4d051f0
+398 view a4d051f0
+399 view a4d051f0
+400 view a4d051f0
+401 view a4d051f0
+402 view a4d051f0
+403 view a4d051f0
+404 view a4d051f0
+405 reload soldierId=4 weapon=scattergun stage=start
+405 view a4d051f0
+406 view a4d051f0
+407 view a4d051f0
+408 view a4d051f0
+409 view a4d051f0
+410 view a4d051f0
+411 view a4d051f0
+412 view a4d051f0
+413 view a4d051f0
+414 view a4d051f0
+415 view a4d051f0
+416 view a4d051f0
+417 view a4d051f0
+418 view a4d051f0
+419 view a4d051f0
+420 view a4d051f0
+421 view a4d051f0
+422 view a4d051f0
+423 view a4d051f0
+424 view a4d051f0
+425 view a4d051f0
+426 view a4d051f0
+427 view a4d051f0
+428 view a4d051f0
+429 view a4d051f0
+430 view a4d051f0
+431 view a4d051f0
+432 view a4d051f0
+433 view a4d051f0
+434 view a4d051f0
+435 view a4d051f0
+436 view a4d051f0
+437 view a4d051f0
+438 view a4d051f0
+439 view a4d051f0
+440 view a4d051f0
+441 view a4d051f0
+442 view a4d051f0
+443 view a4d051f0
+444 view a4d051f0
+445 view a4d051f0
+446 view a4d051f0
+447 view a4d051f0
+448 view a4d051f0
+448 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=1 reserve=28 blind=0 kills=0 deaths=0
+448 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+448 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=9
+448 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+449 view a4d051f0
+450 view a4d051f0
+451 view a4d051f0
+452 view a4d051f0
+453 reload soldierId=4 weapon=scattergun stage=shell
+453 view 59ef603b
+454 view 59ef603b
+455 view 59ef603b
+456 view 59ef603b
+457 view 59ef603b
+458 view 59ef603b
+459 view 59ef603b
+460 view 59ef603b
+461 view 59ef603b
+462 view 59ef603b
+463 view 59ef603b
+464 view 59ef603b
+465 view 59ef603b
+466 view 59ef603b
+467 view 59ef603b
+468 view 59ef603b
+469 view 59ef603b
+470 view 59ef603b
+471 view 59ef603b
+472 view 59ef603b
+473 view 59ef603b
+474 view 59ef603b
+475 view 59ef603b
+476 view 59ef603b
+477 view 59ef603b
+478 view 59ef603b
+479 view 59ef603b
+480 view 59ef603b
+481 view 59ef603b
+482 view 59ef603b
+483 view 59ef603b
+484 view 59ef603b
+485 reload soldierId=4 weapon=scattergun stage=shell
+485 view c3598ff6
+486 view c3598ff6
+487 view c3598ff6
+488 view c3598ff6
+489 view c3598ff6
+490 view c3598ff6
+491 view c3598ff6
+492 view c3598ff6
+493 view c3598ff6
+494 view c3598ff6
+495 view c3598ff6
+496 view c3598ff6
+497 view c3598ff6
+498 view c3598ff6
+499 view c3598ff6
+500 view c3598ff6
+501 view c3598ff6
+502 view c3598ff6
+503 view c3598ff6
+504 view c3598ff6
+505 view c3598ff6
+506 view c3598ff6
+507 view c3598ff6
+508 view c3598ff6
+509 view c3598ff6
+510 view c3598ff6
+511 view c3598ff6
+512 view c3598ff6
+512 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=3 reserve=28 blind=0 kills=0 deaths=0
+512 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=9
+512 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+513 view c3598ff6
+514 view c3598ff6
+515 view c3598ff6
+516 view c3598ff6
+517 reload soldierId=4 weapon=scattergun stage=shell
+517 view 5a134979
+518 view 5a134979
+519 view 5a134979
+520 view 5a134979
+521 view 5a134979
+522 view 5a134979
+523 view 5a134979
+524 view 5a134979
+525 view 5a134979
+526 view 5a134979
+527 view e1276961
+528 view e1276961
+529 view e1276961
+530 view e1276961
+531 view e1276961
+532 view e1276961
+533 view e1276961
+534 view e1276961
+535 view e1276961
+536 view e1276961
+537 view e1276961
+538 view e1276961
+539 view e1276961
+540 view e1276961
+541 view e1276961
+542 view e1276961
+543 view e1276961
+544 view e1276961
+545 view e1276961
+546 view e1276961
+547 view e1276961
+548 view e1276961
+549 reload soldierId=4 weapon=scattergun stage=shell
+549 view b1834414
+550 view b1834414
+551 view b1834414
+552 view b1834414
+553 view b1834414
+554 view b1834414
+555 view b1834414
+556 view b1834414
+557 view b1834414
+558 view b1834414
+559 view b1834414
+560 view b1834414
+561 view b1834414
+562 view b1834414
+563 view b1834414
+564 view b1834414
+565 view b1834414
+566 view b1834414
+567 view b1834414
+568 view b1834414
+569 view b1834414
+570 view b1834414
+571 view b1834414
+572 view b1834414
+573 view b1834414
+574 view b1834414
+575 view b1834414
+576 view b1834414
+576 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=5 reserve=28 blind=0 kills=0 deaths=0
+576 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+577 view b1834414
+578 view b1834414
+579 view b1834414
+580 view b1834414
+581 reload soldierId=4 weapon=scattergun stage=shell
+581 view 87c4a5c7
+582 view 87c4a5c7
+583 view 87c4a5c7
+584 view 87c4a5c7
+585 view 87c4a5c7
+586 view 87c4a5c7
+587 view 87c4a5c7
+588 view 87c4a5c7
+589 view 87c4a5c7
+590 view 87c4a5c7
+591 view 87c4a5c7
+592 view 87c4a5c7
+593 view 87c4a5c7
+594 view 87c4a5c7
+595 view 87c4a5c7
+596 view 87c4a5c7
+597 view 87c4a5c7
+598 view 87c4a5c7
+599 view 87c4a5c7
+600 view 87c4a5c7
+601 view 87c4a5c7
+602 view 87c4a5c7
+603 view 87c4a5c7
+604 view 87c4a5c7
+605 view 87c4a5c7
+606 view 87c4a5c7
+607 view 87c4a5c7
+608 view 87c4a5c7
+609 view 87c4a5c7
+610 view 87c4a5c7
+611 view 87c4a5c7
+612 view 87c4a5c7
+613 reload soldierId=4 weapon=scattergun stage=shell
+613 reload soldierId=4 weapon=scattergun stage=bolt
+613 view b577db7a
+614 view b577db7a
+615 view b577db7a
+616 view b577db7a
+617 view b577db7a
+618 view b577db7a
+619 view b577db7a
+620 view b577db7a
+621 view b577db7a
+622 view b577db7a
+623 view b577db7a
+624 view b577db7a
+625 view b577db7a
+626 view b577db7a
+627 view b577db7a
+628 view b577db7a
+629 view b577db7a
+630 view b577db7a
+631 view b577db7a
+632 view b577db7a
+633 reload soldierId=4 weapon=scattergun stage=done
+633 view b577db7a
+634 view b577db7a
+635 view b577db7a
+636 view b577db7a
+637 view b577db7a
+638 view b577db7a
+639 view b577db7a
+640 view b577db7a
+640 S 4 x=3.5 y=8.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=7 reserve=28 blind=0 kills=0 deaths=0
+640 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+641 view b577db7a
+642 view b577db7a
+643 view b577db7a
+644 view b577db7a
+645 view b577db7a
+646 view b577db7a
+647 view b577db7a
+648 view b577db7a
+649 view b577db7a
+650 view b577db7a
+651 view b577db7a
+652 view b577db7a
+653 view b577db7a
+654 view b577db7a
+655 view b577db7a
+656 view b577db7a
+657 view b577db7a
+658 view b577db7a
+659 view b577db7a
+660 view b577db7a
+661 view b577db7a
+662 shot soldierId=4 weapon=scattergun x=4.04999515727 y=8.48792634887 z=1.2 angle=-0.00419642346911 burst=0 mag=6 tracer=true spread=0.065
+662 bullet soldierId=4 weapon=scattergun x0=4.04879721973 y0=8.45388039841 x1=25.4518887893 y1=7.0360753113 z=1.2 tracer=true end=floor
+662 impact soldierId=4 weapon=scattergun x=25.4518887893 y=7.0360753113 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+662 bullet soldierId=4 weapon=scattergun x0=4.04936711418 y0=8.46385684928 x1=9.44719803263 y1=8.20468330179 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=93 x=9.44719803263 y=8.20468330179 z=1.2 angle=-0.0479775416859 headshot=false distance=5.95404936617
+662 bullet soldierId=4 weapon=scattergun x0=4.04960012593 y0=8.46926531257 x1=9.3090717067 y1=8.26859907775 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=86 x=9.3090717067 y=8.26859907775 z=1.2 angle=-0.0381348103943 headshot=false distance=5.81329822893
+662 bullet soldierId=4 weapon=scattergun x0=4.04974239597 y0=8.47340291417 x1=9.26483103355 y1=8.31373256533 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=79 x=9.26483103355 y=8.31373256533 z=1.2 angle=-0.0306074347516 headshot=false distance=5.76753237826
+662 bullet soldierId=4 weapon=scattergun x0=4.04993532474 y0=8.48180000455 x1=9.21626384096 y1=8.40256390784 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=71 x=9.21626384096 y=8.40256390784 z=1.2 angle=-0.0153358201256 headshot=false distance=5.7169361034
+662 bullet soldierId=4 weapon=scattergun x0=4.04999140565 y0=8.48715968579 x1=9.20290489663 y1=8.45835267652 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=63 x=9.20290489663 y=8.45835267652 z=1.2 angle=-0.0055903731401 headshot=false distance=5.70299401216
+662 bullet soldierId=4 weapon=scattergun x0=4.04999904123 y0=8.48920741604 x1=9.20069508341 y1=8.47959002934 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=55 x=9.20069508341 y=8.47959002934 z=1.2 angle=-0.00186719919904 headshot=false distance=5.70070502097
+662 bullet soldierId=4 weapon=scattergun x0=4.04998604804 y0=8.49415189524 x1=9.20159005664 y1=8.53084648608 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=47 x=9.20159005664 y=8.53084648608 z=1.2 angle=0.0071228243104 headshot=false distance=5.70173469372
+662 bullet soldierId=4 weapon=scattergun x0=4.04981300152 y0=8.50457534283 x1=9.23457049077 y1=8.63981121425 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=39 x=9.23457049077 y=8.63981121425 z=1.2 angle=0.0260774424556 headshot=false distance=5.73652089201
+662 bullet soldierId=4 weapon=scattergun x0=4.04975994973 y0=8.50648238009 x1=9.24626866999 y1=8.66006377532 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=32 x=9.24626866999 y=8.66006377532 z=1.2 angle=0.0295461260754 headshot=false distance=5.74877775296
+662 bullet soldierId=4 weapon=scattergun x0=4.04938764424 y0=8.51618078823 x1=9.36351641787 y1=8.76715581934 z=1.2 tracer=true end=body
+662 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=25 x=9.36351641787 y=8.76715581934 z=1.2 angle=0.0471928124968 headshot=false distance=5.87005198179
+662 bullet soldierId=4 weapon=scattergun x0=4.04912755857 y0=8.52120087975 x1=25.4651023429 y1=9.72889456508 z=1.2 tracer=true end=floor
+662 impact soldierId=4 weapon=scattergun x=25.4651023429 y=9.72889456508 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+662 view bd0c99fd
+663 view 54daae96
+664 view 2dea75ee
+665 view c24d3624
+666 view c6ff5c77
+667 view aeacce9b
+668 view a741d2e0
+669 view ce113555
+670 view c668cc51
+671 view 6643957c
+672 view fac3f604
+673 view fc01e5ba
+674 view 4d62df6a
+675 view b908edb7
+676 step soldierId=4 x=3.5 y=7.6515625 foot=1 surface=sand speed=4.6 loud=true
+676 view c5434dde
+677 view 7584b891
+678 view f947a20c
+679 view 7c58b484
+680 view fdc126c8
+681 view 0250a420
+682 view 90378189
+683 view fa51e73e
+684 view 3403267b
+685 view 0275c492
+686 step soldierId=4 x=3.5 y=6.9328125 foot=0 surface=sand speed=4.6 loud=true
+686 view 4a088403
+687 view 5216c825
+688 view 6114e77e
+689 view c703c88b
+690 view 09bea1cb
+691 view 579d4523
+692 view 98130539
+693 view f904b98c
+694 view 368acc38
+695 view 5105b0de
+696 view 997f7833
+697 step soldierId=4 x=3.5 y=6.1421875 foot=1 surface=sand speed=4.6 loud=true
+697 view c8506d47
+698 view 034bd2b9
+699 view d25398c1
+700 view 12e922e1
+701 view 45cea42e
+702 view 2db27a19
+703 view 02744174
+704 view 15567f88
+704 S 4 x=3.5 y=5.946875 vx=0 vy=1.25 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=6 reserve=28 blind=0 kills=0 deaths=0
+704 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=25
+704 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+705 view 1f4d6c39
+706 view c934276d
+707 view 89f71551
+708 view 220bef6c
+709 view 5acb4f26
+710 view c2fec469
+711 view 7af2865e
+712 view efcef6e1
+713 view eee6a72a
+714 view 5724df21
+715 view 6c7d40c5
+716 view 560bedff
+717 shot soldierId=4 weapon=scattergun x=4.04999489707 y=6.40979109291 z=1.2 angle=0.00430768225808 burst=1 mag=5 tracer=true spread=0.085
+717 bullet soldierId=4 weapon=scattergun x0=4.04861887998 y0=6.36846902495 x1=25.4447551993 y1=4.84930787284 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4447551993 y=4.84930787284 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04888881517 y0=6.37247808321 x1=25.4555526067 y1=5.00967020334 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4555526067 y=5.00967020334 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04945597379 y0=6.38296511994 x1=25.4782389515 y1=5.42915167271 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4782389515 y=5.42915167271 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04969993132 y0=6.38925637187 x1=25.4879972529 y1=5.68080174979 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4879972529 y=5.68080174979 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04987485192 y0=6.39568955933 x1=25.4949940766 y1=5.93812924808 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4949940766 y=5.93812924808 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04999923606 y0=6.40650517607 x1=25.4999694423 y1=6.37075391769 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4999694423 y=6.37075391769 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04999142412 y0=6.41049325898 x1=25.4996569646 y1=6.53027723427 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4996569646 y=6.53027723427 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04976217614 y0=6.42359437288 x1=25.4904870455 y1=7.05432179007 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4904870455 y=7.05432179007 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04956430473 y0=6.42930965613 x1=25.4825721893 y1=7.28293312019 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4825721893 y=7.28293312019 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04937156918 y0=6.43370645175 x1=25.4748627673 y1=7.45880494516 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4748627673 y=7.45880494516 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04871427585 y0=6.44500702464 x1=25.4485710342 y1=7.91082786043 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4485710342 y=7.91082786043 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+717 bullet soldierId=4 weapon=scattergun x0=4.04820789636 y0=6.45178517483 x1=25.4283158543 y1=8.18195386804 z=1.2 tracer=true end=floor
+717 impact soldierId=4 weapon=scattergun x=25.4283158543 y=8.18195386804 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+717 view e4961c68
+718 view 423e0459
+719 step soldierId=4 x=3.5 y=6.479296875 foot=0 surface=sand speed=2.3 loud=false
+719 view 0969af43
+720 view 1352d613
+721 view b60aea22
+722 view 217d4aff
+723 view cf2f6e2f
+724 view 26d9f58b
+725 view 80da012d
+726 view f5c5739d
+727 view ec4f2053
+728 view 1a11ad55
+729 view 4e19dc3d
+730 view 9f204349
+731 view 1ce0a6e5
+732 view 80d201ba
+733 view 68319aa0
+734 view fbeaae98
+735 view c502dedd
+736 view b53c1f3e
+737 view 89dbc5c1
+738 view 02588c35
+739 view dc8abbe7
+740 view 55d0dcc3
+741 step soldierId=4 x=3.5 y=7.269921875 foot=1 surface=sand speed=2.3 loud=false
+741 view ae5c9f18
+742 view 5272e2d8
+743 view d622051b
+744 view e9566b3f
+745 view 1f7ca375
+746 view d21b7b7c
+747 view 5d792d3b
+748 view 51f08ea2
+749 view db821b17
+750 view 30b10b02
+751 view fa79f763
+752 view db5eaff8
+753 view 3b0cf3f6
+754 view 9e2bc489
+755 view 81a62144
+756 view 0222e01b
+757 view 82cf2795
+758 view cc282ef2
+759 view a31de42d
+760 view e54017f6
+761 view fc375f30
+762 step soldierId=4 x=3.5 y=8.024609375 foot=0 surface=sand speed=2.3 loud=false
+762 view 792cfa58
+763 view 0094261f
+764 view dc8de076
+765 view f45b3a7b
+766 view dd8becef
+767 view c626eec7
+768 view e3b5e98c
+768 S 4 x=3.5 y=8.240234375 vx=0 vy=2.3 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=5 reserve=28 blind=0 kills=0 deaths=0
+768 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=25
+768 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+769 view 87ede156
+770 view 39152cdd
+771 view 46fef189
+772 shot soldierId=4 weapon=scattergun x=4.04999924182 y=8.38489760844 z=1.2 angle=0.00166042520665 burst=2 mag=4 tracer=true spread=0.105
+772 bullet soldierId=4 weapon=scattergun x0=4.04792102448 y0=8.33620832526 x1=25.4168409793 y1=6.4729423854 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4168409793 y=6.4729423854 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04855739582 y0=8.34417503569 x1=25.4422958326 y1=6.79161080273 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4422958326 y=6.79161080273 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04878832398 y0=8.34749635694 x1=25.4515329592 y1=6.92446365251 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4515329592 y=6.92446365251 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04968371935 y0=8.36533474551 x1=25.4873487741 y1=7.63799919559 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4873487741 y=7.63799919559 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04971755023 y0=8.36636010297 x1=25.4887020094 y1=7.6790134937 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4887020094 y=7.6790134937 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04999780846 y0=8.38243173382 x1=9.23069549211 y1=8.36780664907 z=1.2 tracer=true end=body
+772 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=17 x=9.23069549211 y=8.36780664907 z=1.2 angle=-0.00282298771141 headshot=false distance=5.73071832688
+772 bullet soldierId=4 weapon=scattergun x0=4.04993434088 y0=8.3924826523 x1=9.20130128334 y1=8.47208805513 z=1.2 tracer=true end=body
+772 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=9 x=9.20130128334 y=8.47208805513 z=1.2 angle=0.0154520281608 headshot=false distance=5.70198198716
+772 bullet soldierId=4 weapon=scattergun x0=4.04978813839 y0=8.39924880705 x1=9.20300049262 y1=8.54232366499 z=1.2 tracer=true end=body
+772 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=1 x=9.20300049262 y=8.54232366499 z=1.2 angle=0.0277570769377 headshot=false distance=5.70519815165
+772 bullet soldierId=4 weapon=scattergun x0=4.04948639737 y0=8.40774777344 x1=9.23050722495 y1=8.6318091203 z=1.2 tracer=true end=body
+772 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=0 x=9.23050722495 y=8.6318091203 z=1.2 angle=0.0432196329895 headshot=false distance=5.73586350601
+772 death victimId=2 victimKind=dummy killerId=4 source=scattergun x=9.5 y=8.5 angle=0.0432196329895 headshot=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04875791509 y0=8.42092690635 x1=25.4503166037 y1=9.86168562896 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4503166037 y=9.86168562896 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04788803308 y0=8.43213728986 x1=25.4155213231 y1=10.3101009695 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.4155213231 y=10.3101009695 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 bullet soldierId=4 weapon=scattergun x0=4.04712198666 y0=8.44017629359 x1=25.3848794663 y1=10.6316611186 z=1.2 tracer=true end=floor
+772 impact soldierId=4 weapon=scattergun x=25.3848794663 y=10.6316611186 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+772 view 9b64de18
+773 view eb699ad4
+774 view 7523ec0d
+775 view cacab69c
+776 view 36a96ec7
+777 view c6547f1e
+778 view 5a4cc3a0
+779 view 45f7ba88
+780 view 45f7ba88
+781 view 45f7ba88
+782 view 45f7ba88
+783 view 45f7ba88
+784 view 45f7ba88
+785 view 45f7ba88
+786 view 45f7ba88
+787 view 45f7ba88
+788 view 45f7ba88
+789 view 45f7ba88
+790 view 45f7ba88
+791 view 45f7ba88
+792 view 45f7ba88
+793 view 45f7ba88
+794 view 45f7ba88
+795 view 45f7ba88
+796 view 45f7ba88
+797 view 45f7ba88
+798 view 45f7ba88
+799 view 45f7ba88
+800 view 45f7ba88
+801 view 45f7ba88
+802 view 45f7ba88
+803 view 45f7ba88
+804 view 45f7ba88
+805 view 45f7ba88
+806 view 45f7ba88
+807 view 45f7ba88
+808 view 45f7ba88
+809 view 45f7ba88
+810 view 45f7ba88
+811 view 45f7ba88
+812 view 45f7ba88
+813 view 45f7ba88
+814 view 45f7ba88
+815 view 45f7ba88
+816 view 45f7ba88
+817 view 45f7ba88
+818 view 45f7ba88
+819 view 45f7ba88
+820 view 45f7ba88
+821 view 45f7ba88
+822 view 45f7ba88
+823 view 45f7ba88
+824 view 45f7ba88
+825 view 45f7ba88
+826 view 45f7ba88
+827 shot soldierId=4 weapon=scattergun x=4.04999947487 y=8.56228346376 z=1.2 angle=0.00138186636381 burst=3 mag=3 tracer=true spread=0.125
+827 bullet soldierId=4 weapon=scattergun x0=4.04598049331 y0=8.49515099649 x1=25.3392197324 y1=5.90662579705 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.3392197324 y=5.90662579705 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.0479371656 y0=8.51393286543 x1=25.4174866242 y1=6.65790055487 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4174866242 y=6.65790055487 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04896735408 y0=8.52783598944 x1=25.4586941631 y1=7.21402551494 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4586941631 y=7.21402551494 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.0491367001 y0=8.53071946685 x1=25.4654680038 y1=7.32936461163 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4654680038 y=7.32936461163 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04979840945 y0=8.54663354278 x1=25.4919363781 y1=7.96592764858 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4919363781 y=7.96592764858 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04995950287 y0=8.55484921785 x1=25.4983801146 y1=8.2945546514 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4983801146 y=8.2945546514 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04988511975 y0=8.57276421489 x1=25.49540479 y1=9.01115453297 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.49540479 y=9.01115453297 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04983906081 y0=8.57482784287 x1=25.4935624326 y1=9.09369965249 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4935624326 y=9.09369965249 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04923881134 y0=8.59044969058 x1=25.4695524536 y1=9.71857356085 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4695524536 y=9.71857356085 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04811961794 y0=8.60696443696 x1=25.4247847175 y1=10.3791634159 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.4247847175 y=10.3791634159 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04777741068 y0=8.61091886597 x1=25.411096427 y1=10.5373405762 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.411096427 y=10.5373405762 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 bullet soldierId=4 weapon=scattergun x0=4.04611576896 y0=8.62677347113 x1=25.3446307586 y1=11.1715247826 z=1.2 tracer=true end=floor
+827 impact soldierId=4 weapon=scattergun x=25.3446307586 y=11.1715247826 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+827 view 163edd67
+828 view 163edd67
+829 view 163edd67
+830 view 163edd67
+831 view 163edd67
+832 view 163edd67
+832 S 4 x=3.5 y=8.5615234375 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=3 reserve=28 blind=0 kills=0 deaths=0
+832 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=0
+832 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+833 view 163edd67
+834 view 163edd67
+835 view 163edd67
+836 view 163edd67
+837 view 163edd67
+838 view 163edd67
+839 view 163edd67
+840 view 163edd67
+841 view 163edd67
+842 view 163edd67
+843 view 163edd67
+844 view 163edd67
+845 view 163edd67
+846 view 163edd67
+847 view 163edd67
+848 view 163edd67
+849 view 163edd67
+850 view 163edd67
+851 view 163edd67
+852 view 163edd67
+853 view 163edd67
+854 view 163edd67
+855 view 163edd67
+856 view 163edd67
+857 view 163edd67
+858 view 163edd67
+859 view 163edd67
+860 view 163edd67
+861 view 163edd67
+862 view 163edd67
+863 view 163edd67
+864 view 163edd67
+865 view 163edd67
+866 view 163edd67
+867 view 163edd67
+868 view 163edd67
+869 view 163edd67
+870 view 163edd67
+871 view 163edd67
+872 view 163edd67
+873 view 163edd67
+874 view 163edd67
+875 view 163edd67
+876 view 163edd67
+877 view 163edd67
+878 view 163edd67
+879 view 163edd67
+880 view 163edd67
+881 view 163edd67
+882 shot soldierId=4 weapon=scattergun x=4.04997712505 y=8.56653960345 z=1.2 angle=0.00912042817101 burst=4 mag=2 tracer=true spread=0.145
+882 bullet soldierId=4 weapon=scattergun x0=4.04525456245 y0=8.48943001113 x1=25.310182498 y1=5.67778638258 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.310182498 y=5.67778638258 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04746895379 y0=8.50881912424 x1=25.3987581516 y1=6.45335090692 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.3987581516 y=6.45335090692 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04887484298 y0=8.52636086162 x1=25.4549937192 y1=7.15502040215 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4549937192 y=7.15502040215 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04935060497 y0=8.53480429036 x1=25.4740241986 y1=7.49275755172 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4740241986 y=7.49275755172 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04968635201 y0=8.54295156605 x1=25.4874540806 y1=7.81864857962 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4874540806 y=7.81864857962 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.0499961231 y0=8.55945835186 x1=25.4998449239 y1=8.47892001179 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4998449239 y=8.47892001179 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04992006812 y0=8.57089993365 x1=25.4968027248 y1=8.93658328332 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4968027248 y=8.93658328332 z=0.949999988079 nx=0 ny=0 nz=1 surface=wood ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04938011652 y0=8.58762875448 x1=25.4752046607 y1=9.60573611675 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4752046607 y=9.60573611675 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04901665414 y0=8.5943976443 x1=25.4606661658 y1=9.87649170933 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.4606661658 y=9.87649170933 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04708329056 y0=8.6180908591 x1=25.3833316225 y1=10.8242203015 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.3833316225 y=10.8242203015 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.04592617379 y0=8.62834119538 x1=25.3370469517 y1=11.2342337526 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.3370469517 y=11.2342337526 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 bullet soldierId=4 weapon=scattergun x0=4.0448033194 y0=8.63695117228 x1=25.2921327759 y1=11.5786328289 z=1.2 tracer=true end=floor
+882 impact soldierId=4 weapon=scattergun x=25.2921327759 y=11.5786328289 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+882 view 742dafde
+883 view 742dafde
+884 view 742dafde
+885 view 742dafde
+886 view 742dafde
+887 view 742dafde
+888 view 742dafde
+889 view 742dafde
+890 view 742dafde
+891 view 742dafde
+892 view 742dafde
+893 view 742dafde
+894 view 742dafde
+895 view 742dafde
+896 view 742dafde
+896 S 4 x=3.5 y=8.5615234375 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=2 reserve=28 blind=0 kills=0 deaths=0
+896 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=0
+896 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+897 view 742dafde
+898 view 742dafde
+899 view 742dafde
+900 view 742dafde
+901 view 742dafde
+902 view 742dafde
+903 view 742dafde
+904 view 742dafde
+905 view 742dafde
+906 view 742dafde
+907 view 742dafde
+908 view 742dafde
+909 view 742dafde
+910 view 742dafde
+911 view 742dafde
+912 view 742dafde
+913 view 742dafde
+914 view 742dafde
+915 view 742dafde
+916 view 742dafde
+917 view 742dafde
+918 view 742dafde
+919 view 742dafde
+920 view 742dafde
+921 view 742dafde
+922 view 742dafde
+923 view 742dafde
+924 view 742dafde
+925 view 742dafde
+926 view 742dafde
+927 view 742dafde
+928 view 742dafde
+929 view 742dafde
+930 view 742dafde
+931 view 742dafde
+932 view 742dafde
+933 view 742dafde
+934 view 742dafde
+935 view 742dafde
+936 view 742dafde
+937 shot soldierId=4 weapon=scattergun x=4.049996123 y=8.55945832486 z=1.2 angle=-0.00375475908164 burst=5 mag=1 tracer=true spread=0.165
+937 bullet soldierId=4 weapon=scattergun x0=4.04397951086 y0=8.48036746564 x1=25.2591804343 y1=5.31528456326 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.2591804343 y=5.31528456326 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04599570571 y0=8.49527625384 x1=25.3398282285 y1=5.91163609091 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.3398282285 y=5.91163609091 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.047444691 y0=8.5085676985 x1=25.3977876401 y1=6.44329387742 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.3977876401 y=6.44329387742 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04896230957 y0=8.52775388505 x1=25.4584923828 y1=7.21074133967 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.4584923828 y=7.21074133967 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04939994125 y0=8.53583872308 x1=25.47599765 y1=7.53413486063 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.47599765 y=7.53413486063 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04974089609 y0=8.54464305952 x1=25.4896358438 y1=7.88630831833 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.4896358438 y=7.88630831833 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04988866407 y0=8.5725894723 x1=25.4955465628 y1=9.0041648297 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.4955465628 y=9.0041648297 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04935537355 y0=8.58814436059 x1=25.4742149422 y1=9.62636036128 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.4742149422 y=9.62636036128 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.0487763068 y0=8.5981917493 x1=25.4510522722 y1=10.0282559096 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.4510522722 y=10.0282559096 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04783974865 y0=8.61022261408 x1=25.413589946 y1=10.5094905008 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.413589946 y=10.5094905008 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04600381347 y0=8.62770376449 x1=25.3401525387 y1=11.208736517 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.3401525387 y=11.208736517 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 bullet soldierId=4 weapon=scattergun x0=4.04289684079 y0=8.6496314409 x1=25.2158736315 y1=12.0858435736 z=1.2 tracer=true end=floor
+937 impact soldierId=4 weapon=scattergun x=25.2158736315 y=12.0858435736 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+937 view 5c530aa5
+938 view 5c530aa5
+939 view 5c530aa5
+940 view 5c530aa5
+941 view 5c530aa5
+942 view 5c530aa5
+943 view 5c530aa5
+944 view 5c530aa5
+945 view 5c530aa5
+946 view 5c530aa5
+947 view 5c530aa5
+948 view 5c530aa5
+949 view 5c530aa5
+950 view 5c530aa5
+951 view 5c530aa5
+952 view 5c530aa5
+953 view 5c530aa5
+954 view 5c530aa5
+955 view 5c530aa5
+956 view 5c530aa5
+957 view 5c530aa5
+958 view 5c530aa5
+959 view 5c530aa5
+960 view 5c530aa5
+960 S 4 x=3.5 y=8.5615234375 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=1 reserve=28 blind=0 kills=0 deaths=0
+960 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=0
+960 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+961 view 5c530aa5
+962 view 5c530aa5
+963 dummyReset dummyId=2
+963 view 245cf052
+964 view 245cf052
+965 view 245cf052
+966 view 245cf052
+967 view 245cf052
+968 view 245cf052
+969 view 245cf052
+970 view 245cf052
+971 view 245cf052
+972 view 245cf052
+973 view 245cf052
+974 view 245cf052
+975 view 245cf052
+976 view 245cf052
+977 view 245cf052
+978 view 245cf052
+979 view 245cf052
+980 view 245cf052
+981 view 245cf052
+982 view 245cf052
+983 view 245cf052
+984 view 245cf052
+985 view 245cf052
+986 view 245cf052
+987 view 245cf052
+988 view 245cf052
+989 view 245cf052
+990 view 245cf052
+991 view 245cf052
+992 shot soldierId=4 weapon=scattergun x=4.04999587814 y=8.55939411071 z=1.2 angle=-0.00387151293457 burst=6 mag=0 tracer=true spread=0.165
+992 bullet soldierId=4 weapon=scattergun x0=4.04364464879 y0=8.47815380368 x1=25.2457859515 y1=5.22673808457 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.2457859515 y=5.22673808457 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04587101127 y0=8.49425651353 x1=25.3348404506 y1=5.87084647887 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.3348404506 y=5.87084647887 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.0476737223 y0=8.51099132985 x1=25.4069488919 y1=6.5402391314 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.4069488919 y=6.5402391314 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04890483943 y0=8.52683226789 x1=25.4561935773 y1=7.17387665311 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.4561935773 y=7.17387665311 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04969849322 y0=8.54331446848 x1=9.22879302297 y1=8.37175501722 z=1.2 tracer=true end=body
+992 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=92 x=9.22879302297 y=8.37175501722 z=1.2 angle=-0.0331132674584 headshot=false distance=5.73193523632
+992 bullet soldierId=4 weapon=scattergun x0=4.04979103655 y0=8.54636375002 x1=9.21580227414 y1=8.40391851055 z=1.2 tracer=true end=body
+992 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=8 armourDamage=0 hpLeft=84 x=9.21580227414 y=8.40391851055 z=1.2 angle=-0.0275665593817 headshot=false distance=5.7179747245
+992 bullet soldierId=4 weapon=scattergun x0=4.04994187963 y0=8.56951900069 x1=9.23733492209 y1=8.64493811385 z=1.2 tracer=true end=body
+992 hit targetId=2 targetKind=dummy attackerId=4 source=scattergun damage=7 armourDamage=0 hpLeft=77 x=9.23733492209 y=8.64493811385 z=1.2 angle=0.0145378997078 headshot=false distance=5.73794126987
+992 bullet soldierId=4 weapon=scattergun x0=4.04934348091 y0=8.58838865625 x1=25.4737392365 y1=9.63613218752 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.4737392365 y=9.63613218752 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04868354459 y0=8.59955458129 x1=25.4473417835 y1=10.0827691889 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.4473417835 y=10.0827691889 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04726256121 y0=8.6163293596 x1=25.3905024484 y1=10.7537603215 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.3905024484 y=10.7537603215 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04658469945 y0=8.6227212016 x1=25.3633879779 y1=11.0094340013 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.3633879779 y=11.0094340013 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 bullet soldierId=4 weapon=scattergun x0=4.04427838817 y0=8.64065014711 x1=25.2711355267 y1=11.7265918219 z=1.2 tracer=true end=floor
+992 impact soldierId=4 weapon=scattergun x=25.2711355267 y=11.7265918219 z=0 nx=0 ny=0 nz=1 surface=sand ricochet=false
+992 view 332e289c
+993 view 332e289c
+994 view 332e289c
+995 view 332e289c
+996 view 332e289c
+997 view 332e289c
+998 view 332e289c
+999 view 332e289c
+1000 view 332e289c
+1001 view 332e289c
+1002 view 332e289c
+1003 view 332e289c
+1004 view 332e289c
+1005 view 332e289c
+1006 view 332e289c
+1007 view 332e289c
+1008 view 332e289c
+1009 view 332e289c
+1010 view 332e289c
+1011 view 332e289c
+1012 view 332e289c
+1013 view 332e289c
+1014 view 332e289c
+1015 view 332e289c
+1016 view 332e289c
+1017 view 332e289c
+1018 view 332e289c
+1019 view 332e289c
+1020 view 332e289c
+1021 view 332e289c
+1022 view 332e289c
+1023 view 332e289c
+1024 view 332e289c
+1024 S 4 x=3.5 y=8.5615234375 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=0 reserve=28 blind=0 kills=0 deaths=0
+1024 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=77
+1024 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1025 view 332e289c
+1026 view 332e289c
+1027 view 332e289c
+1028 view 332e289c
+1029 view 332e289c
+1030 view 332e289c
+1031 view 332e289c
+1032 view 332e289c
+1033 view 332e289c
+1034 view 332e289c
+1035 view 332e289c
+1036 view 332e289c
+1037 view 332e289c
+1038 view 332e289c
+1039 view 332e289c
+1040 view 332e289c
+1041 view 332e289c
+1042 view 332e289c
+1043 view 332e289c
+1044 view 332e289c
+1045 view 332e289c
+1046 dryfire soldierId=4 weapon=scattergun
+1046 reload soldierId=4 weapon=scattergun stage=start
+1046 view 332e289c
+1047 view 332e289c
+1048 view 332e289c
+1049 view 332e289c
+1050 view 332e289c
+1051 view 332e289c
+1052 view 332e289c
+1053 view 332e289c
+1054 view 332e289c
+1055 view 332e289c
+1056 view 332e289c
+1057 view 332e289c
+1058 view 332e289c
+1059 view 332e289c
+1060 view 332e289c
+1061 view 332e289c
+1062 view 332e289c
+1063 view 332e289c
+1064 view 332e289c
+1065 view 332e289c
+1066 view 332e289c
+1067 view 332e289c
+1068 view 332e289c
+1069 view 332e289c
+1070 view 332e289c
+1071 view 332e289c
+1072 view 332e289c
+1073 view 332e289c
+1074 view 332e289c
+1075 view 332e289c
+1076 view 332e289c
+1077 view 332e289c
+1078 view 332e289c
+1079 view 332e289c
+1080 view 332e289c
+1081 view 332e289c
+1082 view 332e289c
+1083 view 332e289c
+1084 view 332e289c
+1085 view 332e289c
+1086 view 332e289c
+1087 view 332e289c
+1088 view 332e289c
+1088 S 4 x=3.5 y=8.5615234375 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=0 reserve=28 blind=0 kills=0 deaths=0
+1088 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=77
+1088 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1089 view 332e289c
+1090 view 332e289c
+1091 view 332e289c
+1092 view 332e289c
+1093 view 332e289c
+1094 reload soldierId=4 weapon=scattergun stage=shell
+1094 view f532f243
+1095 view f532f243
+1096 view f532f243
+1097 view f532f243
+1098 view f532f243
+1099 view f532f243
+1100 view f532f243
+1101 view f532f243
+1102 view f532f243
+1103 view f532f243
+1104 view f532f243
+1105 view f532f243
+1106 view f532f243
+1107 view f532f243
+1108 view f532f243
+1109 view f532f243
+1110 view f532f243
+1111 view f532f243
+1112 view f532f243
+1113 view f532f243
+1114 view f532f243
+1115 view f532f243
+1116 view f532f243
+1117 view f532f243
+1118 view f532f243
+1119 view f532f243
+1120 view f532f243
+1121 view f532f243
+1122 view f532f243
+1123 view f532f243
+1124 view f532f243
+1125 view f532f243
+1126 reload soldierId=4 weapon=scattergun stage=shell
+1126 view 524d0822
+1127 view 524d0822
+1128 view 524d0822
+1129 view 524d0822
+1130 view 524d0822
+1131 view 524d0822
+1132 view 524d0822
+1133 view 524d0822
+1134 view 524d0822
+1135 view 524d0822
+1136 view 524d0822
+1137 view 524d0822
+1138 view 524d0822
+1139 view 524d0822
+1140 view 524d0822
+1141 view 524d0822
+1142 view 524d0822
+1143 view 524d0822
+1144 view 524d0822
+1145 view 524d0822
+1146 view 524d0822
+1147 view 524d0822
+1148 view 524d0822
+1149 view 524d0822
+1150 view 524d0822
+1151 view 524d0822
+1152 view 3b0e09b9
+1152 S 4 x=3.5 y=8.5615234375 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=scattergun mag=2 reserve=28 blind=0 kills=0 deaths=0
+1152 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
+1153 view 3b0e09b9
+1154 view 3b0e09b9
+1155 view 3b0e09b9
+1156 view 3b0e09b9
+1157 view 3b0e09b9
+1158 reload soldierId=4 weapon=scattergun stage=shell
+1158 view d72df06c
+1159 view d72df06c
+1160 view d72df06c
+1161 view d72df06c
+1162 view d72df06c
+1163 view d72df06c
+1164 view d72df06c
+1165 view d72df06c
+1166 view d72df06c
+1167 view d72df06c
+1168 view d72df06c
+1169 view d72df06c
+1170 view d72df06c
+1171 view d72df06c
+1172 view d72df06c
+1173 view d72df06c
+1174 view d72df06c
+1175 view d72df06c
+1176 view d72df06c
+1177 view d72df06c
+1178 view d72df06c
+1179 view d72df06c
+1180 view d72df06c
+1181 view d72df06c
+1182 view d72df06c
+1183 view d72df06c
+1184 view d72df06c

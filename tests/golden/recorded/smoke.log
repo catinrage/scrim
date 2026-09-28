@@ -1,0 +1,2143 @@
+# smoke: a smoke cloud in Dust Yard's courtyard carved by rounds and an HE, drifting on a gale into a wall and sliding along it; seventeen clouds end the oldest
+# 1408 ticks; events: tick type fields; view: tick view digest (whole every 64 ticks)
+0 spawn soldierId=11 team=0 x=33.5 y=21.5 angle=0
+0 spawn soldierId=12 team=0 x=33.5 y=26.5 angle=0
+0 spawn soldierId=13 team=0 x=26.5 y=13.5 angle=3.14159265359
+0 view 1c6509c4
+0 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+0 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+0 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+0 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+0 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+0 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+0 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+0 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+0 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+0 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1 switch soldierId=11 slot=3 from=carbine to=he drawTime=0.45
+1 switch soldierId=13 slot=3 from=carbine to=he drawTime=0.45
+1 view c180d759
+2 view c180d759
+3 view c180d759
+4 view c180d759
+5 view c180d759
+6 view c180d759
+7 view c180d759
+8 view c180d759
+9 view c180d759
+10 view c180d759
+11 view c180d759
+12 view c180d759
+13 view c180d759
+14 view c180d759
+15 view c180d759
+16 view c180d759
+17 view c180d759
+18 view c180d759
+19 switch soldierId=11 slot=3 from=he to=flash drawTime=0.45
+19 switch soldierId=13 slot=3 from=he to=flash drawTime=0.45
+19 view 00a5e5af
+20 view 00a5e5af
+21 view 00a5e5af
+22 view 00a5e5af
+23 view 00a5e5af
+24 view 00a5e5af
+25 view 00a5e5af
+26 view 00a5e5af
+27 view 00a5e5af
+28 view 00a5e5af
+29 view 00a5e5af
+30 view 00a5e5af
+31 view 00a5e5af
+32 view 00a5e5af
+33 view 00a5e5af
+34 view 00a5e5af
+35 view 00a5e5af
+36 view 00a5e5af
+37 view 00a5e5af
+38 switch soldierId=11 slot=3 from=flash to=smoke drawTime=0.45
+38 switch soldierId=13 slot=3 from=flash to=smoke drawTime=0.45
+38 view d6cacfdf
+39 view d6cacfdf
+40 view d6cacfdf
+41 view d6cacfdf
+42 view d6cacfdf
+43 view d6cacfdf
+44 view d6cacfdf
+45 view d6cacfdf
+46 view d6cacfdf
+47 view d6cacfdf
+48 view d6cacfdf
+49 view d6cacfdf
+50 view d6cacfdf
+51 view d6cacfdf
+52 view d6cacfdf
+53 view d6cacfdf
+54 view d6cacfdf
+55 view d6cacfdf
+56 view d6cacfdf
+57 view d6cacfdf
+58 view d6cacfdf
+59 view d6cacfdf
+60 view d6cacfdf
+61 view d6cacfdf
+62 view d6cacfdf
+63 view d6cacfdf
+64 view d6cacfdf
+64 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+64 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+64 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+64 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+64 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+64 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+64 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+64 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+64 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+64 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+65 view d6cacfdf
+66 view d6cacfdf
+67 view d6cacfdf
+68 view d6cacfdf
+69 view d6cacfdf
+70 view d6cacfdf
+71 view d6cacfdf
+72 view d6cacfdf
+73 view d6cacfdf
+74 view d6cacfdf
+75 view d6cacfdf
+76 view d6cacfdf
+77 pin soldierId=13 kind=smoke
+77 view 4a5096d7
+78 view 4a5096d7
+79 view 4a5096d7
+80 view 4a5096d7
+81 view 4a5096d7
+82 view 4a5096d7
+83 view 4a5096d7
+84 view 4a5096d7
+85 view 4a5096d7
+86 view 4a5096d7
+87 view 4a5096d7
+88 view 4a5096d7
+89 view 4a5096d7
+90 view 4a5096d7
+91 view 4a5096d7
+92 view 4a5096d7
+93 view 4a5096d7
+94 view 4a5096d7
+95 view 4a5096d7
+96 pin soldierId=11 kind=smoke
+96 throw soldierId=13 grenadeId=14 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=3.5980054331 vz=1.81470154503
+96 view a2cde725
+97 view 6832b7ab
+98 view 680dd3d5
+99 view 548f11e5
+100 view 7aa7d47c
+101 view b20d9b55
+102 view a9734d50
+103 view 27e19ca8
+104 view 258a092a
+105 view 4e94af27
+106 view e71520be
+107 view c1bb6e64
+108 view 18a84982
+109 view 580b2f2a
+110 view 1aeef1a5
+111 view 9f8d5c32
+112 view bfdc275c
+113 view 6fe0a440
+114 view ff9a0b13
+115 throw soldierId=11 grenadeId=15 kind=smoke lob=false x=33.5 y=21.5 z=1.2 vx=6.08716837131 vy=2.02905612377 vz=2.0848273625
+115 view 41cef44e
+116 view ff059ee7
+117 view 965e72d3
+118 view d1126cf9
+119 view fa1cd279
+120 view 6bcdbc58
+121 view 5d90ce5f
+122 view ac7b3d2a
+123 view 8fbd3e31
+124 view 0a4f583e
+125 view 4902f1b6
+126 view 70d4f9aa
+127 view 850c4857
+128 view 5244d0cd
+128 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+128 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+128 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+128 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+128 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+128 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+128 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+128 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+128 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+128 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+128 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+128 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+128 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+128 O 14 grenade:smoke x=24.2974033663 y=15.3552215514 z=0.832946695094 vx=-4.27170256239 vy=3.5980054331 vz=-3.23842345497
+128 O 15 grenade:smoke x=34.8315680812 y=21.9438560271 z=1.4215833293 vx=6.08716837131 vy=2.02905612377 vz=-0.0589226374986
+129 view 6f7c8657
+130 view 93484631
+131 view 94c8fb04
+132 view b296eaca
+133 view d26c7346
+134 view 2d0e3d67
+135 pin soldierId=13 kind=smoke
+135 view b644a776
+136 view ab89090f
+137 view 623f8cfe
+138 view cac97490
+139 view 6251bf55
+140 view 561903a2
+141 bounce grenadeId=14 kind=smoke x=23.4519038389 y=16.0673759791 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+141 view 5dd86ea2
+142 view 4adeeba1
+143 view 91a5a7ab
+144 view d7ba699f
+145 view 82b2f119
+146 view f88730a8
+147 view c7e83cf6
+148 view 89b8d097
+149 view 963380d1
+150 view a3f27d7a
+151 view a2e02183
+152 view 66c5c970
+153 view 4a1155aa
+154 throw soldierId=13 grenadeId=16 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.24646899873 vy=1.91511068178 vz=1.81470154503
+154 view 9f0e41a9
+155 view 8415ed32
+156 view b7942f44
+157 view d42d836f
+158 view adeabdf3
+159 view 1482f487
+160 view 9ed99359
+161 view 76e76dd9
+162 view 301c675a
+163 bounce grenadeId=15 kind=smoke x=38.0738864096 y=23.0246288032 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.27887347182
+163 view c9d198c9
+164 view f945f979
+165 bounce grenadeId=14 kind=smoke x=22.761834174 y=16.6486136395 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+165 view 2c990e77
+166 view e917ccfb
+167 view 4b581915
+168 view 0a10d59a
+169 view 12479dcd
+170 view bb5e2784
+171 view 2ca4e5b6
+172 view 33a4e004
+173 view 803e1958
+174 view 9ab12ab2
+175 view 55d13d94
+176 rest grenadeId=14 kind=smoke x=22.675628666 y=16.7212235372 z=0
+176 smoke grenadeId=14 smokeId=17 x=22.675628666 y=16.7212235372 radius=3.5 duration=16.25
+176 view 7abc75dc
+177 view f0e1f6ca
+178 view ba46826d
+179 view b8539f1c
+180 view f1813120
+181 view 441db79b
+182 view 9083aa7e
+183 view 5f92d759
+184 view 95a357c6
+185 view 18c00385
+186 view 0efe11ff
+187 bounce grenadeId=15 kind=smoke x=39.2219739223 y=23.4073246408 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.84760571514
+187 view a1d1a794
+188 view d9b0b8ad
+189 view d02de801
+190 view 0d383691
+191 view 44887fc2
+192 view bbb4a5b2
+192 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+192 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+192 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+192 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+192 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+192 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+192 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+192 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+192 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+192 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+192 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+192 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+192 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+192 O 15 grenade:smoke x=39.3687847426 y=23.4562615809 z=0 vx=1.29813339536 vy=0.432711131785 vz=0
+192 O 16 grenade:smoke x=23.3029329539 y=14.6670205717 z=0.486278089941 vx=-5.24646899873 vy=1.91511068178 vz=-4.15717345497
+192 O 17 smoke x=22.7477222824 y=16.7551735696 z=0 vx=0 vy=0 vz=0
+193 pin soldierId=13 kind=smoke
+193 view f02881e7
+194 view d6783b63
+195 view a1199ce7
+196 view f6d114fc
+197 view f7e34e10
+198 view f3faf96f
+199 bounce grenadeId=16 kind=smoke x=22.7563540459 y=14.8665374478 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+199 view 9fa71020
+200 view 47a34fc3
+201 view bb6fe3eb
+202 view 9e57c6bd
+203 rest grenadeId=15 kind=smoke x=39.4772780473 y=23.4924260158 z=0
+203 smoke grenadeId=15 smokeId=18 x=39.4772780473 y=23.4924260158 radius=3.5 duration=16.25
+203 view 53717381
+204 view 8642b658
+205 view 820befc4
+206 view 56b8e6aa
+207 view a9c2a448
+208 view a5f954ba
+209 view a147c5d2
+210 view 2138ad0d
+211 view 3149b79a
+212 throw soldierId=13 grenadeId=19 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.58507707003 vy=6.8397467568e-16 vz=1.81470154503
+212 view c99bec10
+213 view cbb01477
+214 view 336d60b8
+215 view a6439e79
+216 view 6be2219c
+217 view dec9db64
+218 view 24dcc54f
+219 view c7b76be7
+220 view fb558339
+221 view 0e24eb3a
+222 view 4b41e87d
+223 bounce grenadeId=16 kind=smoke x=21.9088163134 y=15.1759128706 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+223 view a369a943
+224 shot soldierId=12 weapon=carbine x=34.0046708228 y=26.2813510563 z=1.2 angle=-0.408838184534 burst=0 mag=29 tracer=true spread=0.004
+224 bullet soldierId=12 weapon=carbine x0=34.0040926823 y0=26.2800214383 x1=63 y1=13.6266380201 z=1.2 tracer=true end=wall
+224 smokeCarve smokeId=18 source=bullet ax=36.4866694346 ay=25.1966618052 bx=42.8800141949 by=22.4067010811 radius=0.45 refill=1.75
+224 impact soldierId=12 weapon=carbine x=63 y=13.6266380201 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+224 view 5acee7b5
+225 view 3474a5ad
+226 view fac9cc67
+227 view db9f226b
+228 view 0fa3328b
+229 view e83d0e77
+230 view b4d5a96d
+231 shot soldierId=12 weapon=carbine x=34.0075803278 y=26.2881929869 z=1.2 angle=-0.395320143268 burst=1 mag=28 tracer=false spread=0.016
+231 bullet soldierId=12 weapon=carbine x0=34.0074816742 y0=26.2879567252 x1=63 y1=14.1738867119 z=1.2 tracer=false end=wall
+231 smokeCarve smokeId=18 source=bullet ax=36.5293954282 ay=25.2342145342 bx=42.9513333948 by=22.5509082662 radius=0.45 refill=1.75
+231 impact soldierId=12 weapon=carbine x=63 y=14.1738867119 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+231 view db67e634
+232 view 64b72395
+233 view a48fd8a2
+234 rest grenadeId=16 kind=smoke x=21.8029394369 y=15.2145609475 z=0
+234 smoke grenadeId=16 smokeId=20 x=21.8029394369 y=15.2145609475 radius=3.5 duration=16.25
+234 view f117b183
+235 view ee9e0fb5
+236 view 2282790b
+237 shot soldierId=12 weapon=carbine x=34.010511511 y=26.2953588578 z=1.2 angle=-0.381243313859 burst=2 mag=27 tracer=false spread=0.028
+237 bullet soldierId=12 weapon=carbine x0=34.0085908898 y0=26.2906311704 x1=63 y1=14.3558963671 z=1.2 tracer=false end=wall
+237 smokeCarve smokeId=18 source=bullet ax=36.5533116621 ay=25.2430598899 bx=42.986252004 by=22.594846528 radius=0.45 refill=1.75
+237 impact soldierId=12 weapon=carbine x=63 y=14.3558963671 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+237 view c761b10f
+238 view a8b77710
+239 view 2bef8487
+240 view 49d54fcc
+241 view cfe11d01
+242 view d0590641
+243 view c2005b98
+244 shot soldierId=12 weapon=carbine x=34.0130291943 y=26.3017550862 z=1.2 angle=-0.368745237014 burst=3 mag=26 tracer=true spread=0.04
+244 bullet soldierId=12 weapon=carbine x0=34.0132224039 y0=26.3022558115 x1=63 y1=15.1336732046 z=1.2 tracer=true end=wall
+244 smokeCarve smokeId=18 source=bullet ax=36.6085221488 ay=25.3022888612 bx=43.0681485495 by=22.8133998902 radius=0.45 refill=1.75
+244 impact soldierId=12 weapon=carbine x=63 y=15.1336732046 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+244 view 3bda8c58
+245 view 8158c390
+246 view 64b31f21
+247 view 61d4cb14
+248 view 0d698a2b
+249 view af8d0788
+250 shot soldierId=12 weapon=carbine x=34.0145177668 y=26.3056511702 z=1.2 angle=-0.361162001541 burst=4 mag=25 tracer=false spread=0.052
+250 bullet soldierId=12 weapon=carbine x0=34.0190104234 y0=26.3179885158 x1=52 y1=20.0122450221 z=1.2 tracer=false end=wall
+250 smokeCarve smokeId=18 source=bullet ax=36.676197568 ay=25.3861409955 bx=43.1457997276 by=23.117319719 radius=0.45 refill=1.75
+250 impact soldierId=12 weapon=carbine x=52 y=20.0122450221 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+250 view c2370a9c
+251 pin soldierId=13 kind=smoke
+251 view 4d483270
+252 view 83b12a38
+253 view 94ca60dc
+254 view 8f25a941
+255 view e3d95497
+256 view f152672e
+256 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+256 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=25 reserve=90 blind=0 kills=0 deaths=0
+256 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.49159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+256 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+256 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+256 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+256 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+256 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+256 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+256 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+256 O 17 smoke x=23.0199124588 y=16.8813155315 z=0 vx=0 vy=0 vz=0
+256 O 18 smoke x=39.70701969 y=23.598683632 z=0 vx=0 vy=0 vz=0
+256 O 19 grenade:smoke x=22.5729926851 y=13.5 z=0.0534766722873 vx=-5.58507707003 vy=6.8397467568e-16 vz=-5.07592345497
+256 O 20 smoke x=21.9008993572 y=15.2595873535 z=0 vx=0 vy=0 vz=0
+257 bounce grenadeId=19 kind=smoke x=22.5147384495 y=13.5 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+257 view 79955680
+258 view ffbde320
+259 view 6347db88
+260 view 86eb5627
+261 view c5eecf08
+262 view 821973ac
+263 view 8e071084
+264 view b9c3bf25
+265 view 955c5ea9
+266 view 61a24e03
+267 view 5e67116b
+268 view 43c93c66
+269 view aa507ae6
+270 throw soldierId=13 grenadeId=21 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.24646899873 vy=-1.91511068178 vz=1.81470154503
+270 view 042cd283
+271 view 54558b8a
+272 view 903b54ca
+273 view ddadccec
+274 view 9173916e
+275 view dec7feae
+276 view 0d003791
+277 view 1f00f6dc
+278 view b567ea89
+279 view bd41926c
+280 view e82423e6
+281 bounce grenadeId=19 kind=smoke x=21.6125004763 y=13.5 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+281 view 3b55c641
+282 view e2fd5788
+283 view be3c85d6
+284 view 7182e276
+285 view 40d79bd1
+286 view 3e053c3e
+287 view 6ad60e7d
+288 view 44897d21
+289 view 31959197
+290 view bcd221ec
+291 view 17b712ad
+292 rest grenadeId=19 kind=smoke x=21.4997902868 y=13.5 z=0
+292 smoke grenadeId=19 smokeId=22 x=21.4997902868 y=13.5 radius=3.5 duration=16.25
+292 view 9cf83a7e
+293 view b8041f81
+294 view fec269d5
+295 view 435e942d
+296 view 9b0a82c3
+297 view 35ad57ff
+298 view d6622bfe
+299 view 26385b76
+300 view 4c147907
+301 view b0972085
+302 view fe0bab46
+303 view c79789bf
+304 view e563a2a6
+305 view 32c2dfbc
+306 view 9e9b93d0
+307 view c6d0c53f
+308 view 7883dfe1
+309 pin soldierId=13 kind=smoke
+309 view c12e0fe1
+310 view 0bb43ca6
+311 view 506c3ba0
+312 view f47bd304
+313 view dcc9893f
+314 view c4f333c6
+315 bounce grenadeId=21 kind=smoke x=22.7563540459 y=12.1334625522 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+315 view 8b06de44
+316 view 9181026e
+317 view 3257123e
+318 view e59339cc
+319 view 24c8f801
+320 shot soldierId=12 weapon=carbine x=34.0054835475 y=26.2832365731 z=1.2 angle=-0.405105062694 burst=0 mag=24 tracer=false spread=0.004
+320 bullet soldierId=12 weapon=carbine x0=34.0058010305 y0=26.2839784327 x1=63 y1=13.900903021 z=1.2 tracer=false end=wall
+320 smokeCarve smokeId=18 source=bullet ax=36.7624321575 ay=25.1066542664 bx=43.1998571827 by=22.3573070736 radius=0.45 refill=1.75
+320 impact soldierId=12 weapon=carbine x=63 y=13.900903021 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+320 view b60785a0
+320 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+320 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=24 reserve=90 blind=0 kills=0 deaths=0
+320 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.84159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+320 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+320 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+320 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+320 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+320 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+320 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+320 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+320 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+320 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+320 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+320 O 17 smoke x=23.2933152097 y=17.0048074054 z=0 vx=0 vy=0 vz=0
+320 O 18 smoke x=39.9804224409 y=23.722175506 z=0 vx=0 vy=0 vz=0
+320 O 20 smoke x=22.1743021082 y=15.3830792274 z=0 vx=0 vy=0 vz=0
+320 O 21 grenade:smoke x=22.5654299551 y=12.0637698187 z=0.116987715476 vx=-2.29146498961 vy=-0.836450016113 vz=0.99581656675
+320 O 22 smoke x=21.6238228804 y=13.5556317454 z=0 vx=0 vy=0 vz=0
+321 view 3bc0ceaf
+322 view 1be3775b
+323 view a2e03ada
+324 view a24b12f7
+325 view 68fb221f
+326 view 5bea4912
+327 shot soldierId=12 weapon=carbine x=34.0069879274 y=26.2867788905 z=1.2 angle=-0.398107723916 burst=1 mag=23 tracer=true spread=0.016
+327 bullet soldierId=12 weapon=carbine x0=34.0083787394 y0=26.2901165626 x1=63 y1=14.3209670776 z=1.2 tracer=true end=wall
+327 smokeCarve smokeId=18 source=bullet ax=36.8000433758 ay=25.1375817993 bx=43.2688616811 by=22.4669393889 radius=0.45 refill=1.75
+327 impact soldierId=12 weapon=carbine x=63 y=14.3209670776 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+327 view 7b423e6d
+328 throw soldierId=13 grenadeId=23 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=-3.5980054331 vz=1.81470154503
+328 view 54e0064d
+329 view 8d50ee0b
+330 view 6fa01596
+331 view aa518298
+332 view ddf4f371
+333 shot soldierId=12 weapon=carbine x=34.010466005 y=26.2952453718 z=1.2 angle=-0.381465622353 burst=2 mag=22 tracer=false spread=0.028
+333 bullet soldierId=12 weapon=carbine x0=34.0128651404 y0=26.30133106 x1=63 y1=15.0725636875 z=1.2 tracer=false end=wall
+333 smokeCarve smokeId=18 source=bullet ax=36.8496769782 ay=25.202433209 bx=43.3653417415 by=22.6784554423 radius=0.45 refill=1.75
+333 impact soldierId=12 weapon=carbine x=63 y=15.0725636875 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+333 view 7b732714
+334 view 3fea58db
+335 view 04c7fc8a
+336 view 0b139b1d
+337 view 11b969ca
+338 view faffe8d3
+339 bounce grenadeId=21 kind=smoke x=21.9088163134 y=11.8240871294 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+339 view 07d9b256
+340 shot soldierId=12 weapon=carbine x=34.0127990268 y=26.3011604713 z=1.2 angle=-0.369904524323 burst=3 mag=21 tracer=false spread=0.04
+340 bullet soldierId=12 weapon=carbine x0=34.0101039889 y0=26.2943451423 x1=63 y1=14.6067028801 z=1.2 tracer=false end=wall
+340 smokeCarve smokeId=18 source=bullet ax=36.8501081087 ay=25.1493616569 bx=43.3402315452 by=22.5327865256 radius=0.45 refill=1.75
+340 impact soldierId=12 weapon=carbine x=63 y=14.6067028801 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+340 view 134158ac
+341 view 9e410292
+342 view e31e245c
+343 view aef626d0
+344 view bccf6d5b
+345 view 06cdfd4b
+346 shot soldierId=12 weapon=carbine x=34.0138969172 y=26.3040154125 z=1.2 angle=-0.364343123583 burst=4 mag=20 tracer=true spread=0.052
+346 bullet soldierId=12 weapon=carbine x0=34.0089247204 y0=26.2914439428 x1=63 y1=14.4109749585 z=1.2 tracer=true end=wall
+346 smokeCarve smokeId=18 source=bullet ax=36.8598152133 ay=25.1231562628 bx=43.3368251004 by=22.4688940689 radius=0.45 refill=1.75
+346 impact soldierId=12 weapon=carbine x=63 y=14.4109749585 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+346 view 1d39011e
+347 view 35b775ee
+348 view 6214224d
+349 view 70a27917
+350 rest grenadeId=21 kind=smoke x=21.8029394369 y=11.7854390525 z=0
+350 smoke grenadeId=21 smokeId=24 x=21.8029394369 y=11.7854390525 radius=3.5 duration=16.25
+350 view afd0df22
+351 view f8279d1c
+352 view 225e2003
+353 shot soldierId=12 weapon=carbine x=34.0155579623 y=26.3084275921 z=1.2 angle=-0.355771300394 burst=5 mag=19 tracer=false spread=0.064
+353 bullet soldierId=12 weapon=carbine x0=34.0095672384 y0=26.29301877 x1=63 y1=14.5173884303 z=1.2 tracer=false end=wall
+353 smokeCarve smokeId=18 source=bullet ax=36.8850867583 ay=25.1250108558 bx=43.3702960642 by=22.4907822435 radius=0.45 refill=1.75
+353 impact soldierId=12 weapon=carbine x=63 y=14.5173884303 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+353 view 3ecc58ea
+354 view 39967d50
+355 view d464c9f9
+356 view f2e194fc
+357 view fadeeac3
+358 view 2fb20022
+359 shot soldierId=12 weapon=carbine x=34.0150351588 y=26.3070264649 z=1.2 angle=-0.358490368259 burst=6 mag=18 tracer=false spread=0.076
+359 bullet soldierId=12 weapon=carbine x0=34.0054039181 y0=26.2830509747 x1=63 y1=13.8368685599 z=1.2 tracer=false end=wall
+359 smokeCarve smokeId=18 source=bullet ax=36.8765483984 ay=25.050587248 bx=43.3042363136 by=22.2914463353 radius=0.45 refill=1.75
+359 impact soldierId=12 weapon=carbine x=63 y=13.8368685599 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+359 view 185b4e91
+360 view ce725eba
+361 view 473e6d36
+362 view 69dfbbc2
+363 view fcc11d3e
+364 view afc603df
+365 shot soldierId=12 weapon=carbine x=34.0147823318 y=26.3063530251 z=1.2 angle=-0.359798250027 burst=7 mag=17 tracer=true spread=0.088
+365 bullet soldierId=12 weapon=carbine x0=34.0229523163 y0=26.3296448566 x1=52 y1=20.4735037905 z=1.2 tracer=true end=wall
+365 smokeCarve smokeId=18 source=bullet ax=37.0285108725 ay=25.3505644649 bx=43.6170232171 by=23.2043134017 radius=0.45 refill=1.75
+365 impact soldierId=12 weapon=carbine x=52 y=20.4735037905 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+365 view d60e40e8
+366 view 5acd0a1f
+367 pin soldierId=13 kind=smoke
+367 view 7852ee86
+368 view 9c7c1b93
+369 view 307147c2
+370 view 621b24cb
+371 view 322c36b7
+372 view 48dad46a
+373 bounce grenadeId=23 kind=smoke x=23.4519038389 y=10.9326240209 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+373 view 9ae2c500
+374 view 6b41d4b2
+375 view 2d34a5e1
+376 view c32a1ee2
+377 view b2350f4a
+378 view ed54ede8
+379 view c19abd75
+380 view 528b963e
+381 view f97b7d03
+382 view 570121d1
+383 view 895d605b
+384 switch soldierId=11 slot=3 from=smoke to=he drawTime=0.45
+384 view 6dced58f
+384 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+384 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=17 reserve=90 blind=0 kills=0 deaths=0
+384 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=2.44159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+384 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+384 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+384 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+384 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+384 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+384 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+384 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+384 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+384 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+384 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+384 O 17 smoke x=23.5678607715 y=17.1257376439 z=0 vx=0 vy=0 vz=0
+384 O 18 smoke x=40.2549680027 y=23.8431057445 z=0 vx=0 vy=0 vz=0
+384 O 20 smoke x=22.4488476699 y=15.504009466 z=0 vx=0 vy=0 vz=0
+384 O 22 smoke x=21.8983684422 y=13.676561984 z=0 vx=0 vy=0 vz=0
+384 O 23 grenade:smoke x=23.12154093 y=10.6543631815 z=0.167279112359 vx=-1.86572280711 vy=-1.5714766416 vz=0.0770665667505
+384 O 24 smoke x=21.9532171433 y=11.8512650527 z=0 vx=0 vy=0 vz=0
+385 view 7607df56
+386 throw soldierId=13 grenadeId=25 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=3.5980054331 vz=1.81470154503
+386 view c15ea578
+387 view 42ce379f
+388 view 3a80a342
+389 view 9d12dd18
+390 view a6aac364
+391 view b1eebf52
+392 view 76a9d332
+393 view 51223d72
+394 view f4972fec
+395 view aeb63fd9
+396 view 61322467
+397 bounce grenadeId=23 kind=smoke x=22.761834174 y=10.3513863605 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+397 view 309876f9
+398 view a0913f2a
+399 view 6c3ee6fe
+400 view 57986d97
+401 view 8c3157db
+402 view 3cb33733
+403 view 91185bf7
+404 view 782439e5
+405 view 1295b700
+406 view afc58eff
+407 view 6fe4ab47
+408 rest grenadeId=23 kind=smoke x=22.675628666 y=10.2787764628 z=0
+408 smoke grenadeId=23 smokeId=26 x=22.675628666 y=10.2787764628 radius=3.5 duration=16.25
+408 view d96043d6
+409 view 25c19cec
+410 view b75d6066
+411 view cf288a06
+412 view 37478ebc
+413 view 49292524
+414 view 8d19f02b
+415 view 2f6ebc58
+416 view ba57dee3
+417 view 6a519502
+418 view 654abaee
+419 view 1bff2b9f
+420 view b0f682a7
+421 view 466fe177
+422 view 30215dcc
+423 view ebc36554
+424 view f1718918
+425 pin soldierId=13 kind=smoke
+425 view 30cf8638
+426 view 1f02fee6
+427 view 7c35fde7
+428 view 4f335788
+429 view 1600dcad
+430 view 02e80ab1
+431 bounce grenadeId=25 kind=smoke x=23.4519038389 y=16.0673759791 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+431 view 4ab39d6f
+432 view fa297860
+433 view 0328fa4c
+434 view 126a81a0
+435 pin soldierId=11 kind=he
+435 view bdf421d0
+436 view 2349ad3d
+437 view a976efd7
+438 view 31e3d42c
+439 view c67ca40e
+440 view ad103984
+441 view 493a08f0
+442 view fac21fb7
+443 view 10ac3696
+444 throw soldierId=13 grenadeId=27 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.24646899873 vy=1.91511068178 vz=1.81470154503
+444 view 02e3f96d
+445 view c93ab96f
+446 view a775a9c9
+447 view a4ed37da
+448 view c36e141a
+448 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0.321750554397 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+448 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=17 reserve=90 blind=0 kills=0 deaths=0
+448 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=2.79159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+448 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+448 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+448 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+448 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+448 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+448 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+448 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+448 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+448 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+448 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+448 O 17 smoke x=23.8434338138 y=17.2443083355 z=0 vx=0 vy=0 vz=0
+448 O 18 smoke x=40.530541045 y=23.961676436 z=0 vx=0 vy=0 vz=0
+448 O 20 smoke x=22.7244207123 y=15.6225801575 z=0 vx=0 vy=0 vz=0
+448 O 22 smoke x=22.1739414845 y=13.7951326755 z=0 vx=0 vy=0 vz=0
+448 O 24 smoke x=22.2287901857 y=11.9698357443 z=0 vx=0 vy=0 vz=0
+448 O 25 grenade:smoke x=22.9466294168 y=16.4929627537 z=0.131437696742 vx=-1.86572280711 vy=1.5714766416 vz=-0.84168343325
+448 O 26 smoke x=22.8522787349 y=10.354477916 z=0 vx=0 vy=0 vz=0
+448 O 27 grenade:smoke x=26.0901196095 y=13.649618022 z=1.31186633164 vx=-5.24646899873 vy=1.91511068178 vz=1.04907654503
+449 view 0562b871
+450 view 414cb675
+451 view f5272819
+452 view c31a873e
+453 view e4594e28
+454 throw soldierId=11 grenadeId=28 kind=he lob=false x=33.5 y=21.5 z=1.2 vx=6.08716837131 vy=2.02905612377 vz=2.0848273625
+454 view 543d6b7a
+455 bounce grenadeId=25 kind=smoke x=22.761834174 y=16.6486136395 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+455 view 8e6431cc
+456 view 696da559
+457 view bfaa2552
+458 view eac43380
+459 view a7eee01d
+460 view 6fa4ebab
+461 view 93f40b27
+462 view 6e12b6b0
+463 view abc3c1b3
+464 view e69354f0
+465 view 280b68e7
+466 rest grenadeId=25 kind=smoke x=22.675628666 y=16.7212235372 z=0
+466 smoke grenadeId=25 smokeId=29 x=22.675628666 y=16.7212235372 radius=3.5 duration=16.25
+466 view 7e657380
+467 view 79e119bc
+468 view f94cc085
+469 view f2dfc8ad
+470 view 1f4bd462
+471 view 7651757f
+472 view aaff8df4
+473 view 3e71ec25
+474 view 7c82fa65
+475 view 9d88f383
+476 view 26d8ad3d
+477 view 7619760a
+478 view 662f660d
+479 view e3e4e558
+480 view b4fd6ba4
+481 view 8855da9f
+482 view 9c89d24d
+483 pin soldierId=13 kind=smoke
+483 view 4a569748
+484 view 4e4b7650
+485 view 08609f46
+486 view ef2f163a
+487 view 9e4899b3
+488 view f8aaf041
+489 bounce grenadeId=27 kind=smoke x=22.7563540459 y=14.8665374478 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+489 view db40f199
+490 view e7b2e63a
+491 view 1b8fb699
+492 view 081ab1f9
+493 view 9b3230a3
+494 view f526991a
+495 view deef310c
+496 view 914163ef
+497 view 022bac13
+498 view 9b8c2a49
+499 view 63567e5f
+500 view 1ac7f29c
+501 view 5a77b5e3
+502 throw soldierId=13 grenadeId=30 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.58507707003 vy=6.8397467568e-16 vz=1.81470154503
+502 bounce grenadeId=28 kind=he x=38.0738864096 y=23.0246288032 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.27887347182
+502 view 00f79ca9
+503 view 40e56393
+504 view d44b631f
+505 view 18ca6090
+506 view da30111f
+507 view efd88ab4
+508 view dbda769e
+509 view 767a6cf2
+510 view 0448bda3
+511 view 07963975
+512 view 64ae4e52
+512 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+512 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=17 reserve=90 blind=0 kills=0 deaths=0
+512 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+512 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+512 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+512 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+512 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+512 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+512 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+512 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+512 O 17 smoke x=24.1198841719 y=17.3608195011 z=0 vx=0 vy=0 vz=0
+512 O 18 smoke x=40.8069914031 y=24.0781876016 z=0 vx=0 vy=0 vz=0
+512 O 20 smoke x=23.0008710703 y=15.7390913231 z=0 vx=0 vy=0 vz=0
+512 O 22 smoke x=22.4503918426 y=13.9116438411 z=0 vx=0 vy=0 vz=0
+512 O 24 smoke x=22.5052405437 y=12.0863469099 z=0 vx=0 vy=0 vz=0
+512 O 26 smoke x=23.128729093 y=10.4709890816 z=0 vx=0 vy=0 vz=0
+512 O 27 grenade:smoke x=21.9209554267 y=15.1714817483 z=0.00946346862478 vx=-2.29146498961 vy=0.836450016113 vz=-1.76043343325
+512 O 28 grenade:he x=38.5929582364 y=23.1976527455 z=0.172568474766 vx=3.04482107095 vy=1.01494035698 vz=0.176931549452
+512 O 29 smoke x=22.8787256218 y=16.8065999306 z=0 vx=0 vy=0 vz=0
+512 O 30 grenade:smoke x=25.5400648786 y=13.5 z=1.36715085149 vx=-5.58507707003 vy=6.8397467568e-16 vz=0.130326545031
+513 bounce grenadeId=27 kind=smoke x=21.9088163134 y=15.1759128706 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+513 view 0dc834a0
+514 view 1e66545f
+515 view 7ad5c89d
+516 view 41ab416a
+517 view 262644d8
+518 view 1db97589
+519 view 96c96fd6
+520 view 9b66afb5
+521 view 320bbf71
+522 view 5563489a
+523 view a424efc5
+524 rest grenadeId=27 kind=smoke x=21.8029394369 y=15.2145609475 z=0
+524 smoke grenadeId=27 smokeId=31 x=21.8029394369 y=15.2145609475 radius=3.5 duration=16.25
+524 view 792e6b4b
+525 view 207dcace
+526 bounce grenadeId=28 kind=he x=39.2219739223 y=23.4073246408 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.84760571514
+526 view 58395918
+527 view 5dad307b
+528 view aac861cd
+529 view ce980f82
+530 view e1d4b2b2
+531 view b0010758
+532 view 6270883f
+533 view 7ae75094
+534 view 17c83c9c
+535 view db34ef94
+536 view e4112d70
+537 view af8a9469
+538 view 63b6d7a0
+539 view 786e2d36
+540 view a90f63ff
+541 pin soldierId=13 kind=smoke
+541 view f474da41
+542 rest grenadeId=28 kind=he x=39.4772780473 y=23.4924260158 z=0
+542 view c5ab96b5
+543 view 6679c344
+544 view 7dc11e71
+545 view be2c7647
+546 view 1b8b10b2
+547 bounce grenadeId=30 kind=smoke x=22.5147384495 y=13.5 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+547 view 0f0d0e14
+548 view a68ba9c0
+549 view efd9aa45
+550 view d6be074c
+551 view f4c665a1
+552 view 4b46ac45
+553 view 2d9654ee
+554 view e2b012a4
+555 view 25b768a0
+556 explode grenadeId=28 ownerId=11 x=39.4772780473 y=23.4924260158 z=0 radius=4.5
+556 smokeCarve smokeId=18 source=blast ax=39.4772780473 ay=23.4924260158 bx=39.4772780473 by=23.4924260158 radius=4.5 refill=3
+556 view 514fc7bd
+557 view 857ca581
+558 view 0686cecb
+559 view cfb4d698
+560 throw soldierId=13 grenadeId=32 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.24646899873 vy=-1.91511068178 vz=1.81470154503
+560 view e7a790f3
+561 view b3fc0e22
+562 view dd06af85
+563 view f2f735df
+564 view 8ada5714
+565 view 5b482f46
+566 view c7794a3e
+567 view 38f66bdf
+568 view 38f923bd
+569 view 0fda6c04
+570 view efda64bb
+571 bounce grenadeId=30 kind=smoke x=21.6125004763 y=13.5 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+571 view 55920d8c
+572 view df182fbb
+573 view 97ee2d97
+574 view f2c3ac26
+575 view fdf90bfa
+576 view 3241c609
+576 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+576 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=17 reserve=90 blind=0 kills=0 deaths=0
+576 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+576 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+576 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+576 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+576 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+576 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+576 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+576 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+576 O 17 smoke x=24.3970360004 y=17.4756526585 z=0 vx=0 vy=0 vz=0
+576 O 18 smoke x=41.0841432316 y=24.193020759 z=0 vx=0 vy=0 vz=0
+576 O 20 smoke x=23.2780228989 y=15.8539244805 z=0 vx=0 vy=0 vz=0
+576 O 22 smoke x=22.7275436711 y=14.0264769985 z=0 vx=0 vy=0 vz=0
+576 O 24 smoke x=22.7823923722 y=12.2011800673 z=0 vx=0 vy=0 vz=0
+576 O 26 smoke x=23.4058809215 y=10.585822239 z=0 vx=0 vy=0 vz=0
+576 O 29 smoke x=23.1558774503 y=16.921433088 z=0 vx=0 vy=0 vz=0
+576 O 30 grenade:smoke x=21.5250035197 y=13.5 z=0 vx=-0.650854381833 vy=7.97066735423e-17 vz=0
+576 O 31 smoke x=22.0325005172 y=15.3095494113 z=0 vx=0 vy=0 vz=0
+576 O 32 grenade:smoke x=25.1064066722 y=12.9912987252 z=1.33630255884 vx=-5.24646899873 vy=-1.91511068178 vz=-0.788423454969
+577 view dfd74dc0
+578 view d494070a
+579 view 623f449b
+580 view e1aeb3fe
+581 view 15ae6f98
+582 rest grenadeId=30 kind=smoke x=21.4997902868 y=13.5 z=0
+582 smoke grenadeId=30 smokeId=33 x=21.4997902868 y=13.5 radius=3.5 duration=16.25
+582 view f89eacc6
+583 view 8298996e
+584 view 46703acd
+585 view acf2ca3b
+586 view ce175da0
+587 view 302607de
+588 view 633e453c
+589 view 8ec50a0f
+590 view f69a3277
+591 view 6c1cdda0
+592 view e881d093
+593 view 7a257592
+594 view 51c1f3a7
+595 view 9a5560cd
+596 view ef21b752
+597 view d96b8778
+598 view db46e1ca
+599 pin soldierId=13 kind=smoke
+599 view a7353f2c
+600 view 863e5462
+601 view dcedc306
+602 view d63d24e8
+603 view f2489bc4
+604 view 267b197f
+605 bounce grenadeId=32 kind=smoke x=22.7563540459 y=12.1334625522 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+605 view ce6b37f0
+606 view 71a6ef52
+607 view 7ef244f7
+608 shot soldierId=12 weapon=carbine x=34.006337025 y=26.285237766 z=1.2 angle=-0.401149439918 burst=0 mag=16 tracer=false spread=0.004
+608 bullet soldierId=12 weapon=carbine x0=34.0062458604 y0=26.2850229573 x1=63 y1=13.9728402639 z=1.2 tracer=false end=wall
+608 smokeCarve smokeId=18 source=bullet ax=37.7473965629 ay=24.6963452473 bx=43.9516155859 by=22.0617268493 radius=0.45 refill=1.75
+608 impact soldierId=12 weapon=carbine x=63 y=13.9728402639 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+608 view dee950f2
+609 view 6f9a9b44
+610 view 56a098c6
+611 view b986b1ba
+612 view ddcea5ec
+613 view 1938938f
+614 view 53b60a38
+615 shot soldierId=12 weapon=carbine x=34.0069021629 y=26.2865750781 z=1.2 angle=-0.398509764392 burst=1 mag=15 tracer=false spread=0.016
+615 bullet soldierId=12 weapon=carbine x0=34.0070776586 y0=26.2869923753 x1=63 y1=14.1079633542 z=1.2 tracer=false end=wall
+615 smokeCarve smokeId=18 source=bullet ax=37.7770715307 ay=24.703334673 bx=43.995512577 by=22.0911601197 radius=0.45 refill=1.75
+615 impact soldierId=12 weapon=carbine x=63 y=14.1079633542 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+615 view 38bbe5db
+616 view 0ec7fa3c
+617 view 5f2aed9c
+618 throw soldierId=13 grenadeId=34 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=-3.5980054331 vz=1.81470154503
+618 view b542ec7f
+619 view 448137d1
+620 view 59546301
+621 shot soldierId=12 weapon=carbine x=34.0104491487 y=26.295203353 z=1.2 angle=-0.38154793836 burst=2 mag=14 tracer=true spread=0.028
+621 bullet soldierId=12 weapon=carbine x0=34.0065945997 y0=26.2858460565 x1=63 y1=14.0293946344 z=1.2 tracer=true end=wall
+621 smokeCarve smokeId=18 source=bullet ax=37.7992477951 ay=24.6825687247 bx=43.991873748 by=22.0647451845 radius=0.45 refill=1.75
+621 impact soldierId=12 weapon=carbine x=63 y=14.0293946344 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+621 view dbd9697e
+622 view aaae4c8a
+623 view 90d73373
+624 view a081b68e
+625 view a6b1a562
+626 view 5bbc34b9
+627 view 25612cd3
+628 shot soldierId=12 weapon=carbine x=34.0132249703 y=26.3022624724 z=1.2 angle=-0.367756425264 burst=3 mag=13 tracer=false spread=0.04
+628 bullet soldierId=12 weapon=carbine x0=34.0083250371 y0=26.2899865321 x1=63 y1=14.3121342608 z=1.2 tracer=false end=wall
+628 smokeCarve smokeId=18 source=bullet ax=37.831495355 ay=24.7104513954 bx=44.0675028486 by=22.1340574266 radius=0.45 refill=1.75
+628 impact soldierId=12 weapon=carbine x=63 y=14.3121342608 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+628 view 1bae9f12
+629 bounce grenadeId=32 kind=smoke x=21.9088163134 y=11.8240871294 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+629 view 109b12e1
+630 view eac8f72a
+631 view 6c087bf0
+632 view 7f91074d
+633 view 5103e840
+634 shot soldierId=12 weapon=carbine x=34.0141477954 y=26.3046745167 z=1.2 angle=-0.363060875673 burst=4 mag=12 tracer=false spread=0.052
+634 bullet soldierId=12 weapon=carbine x0=34.004034824 y0=26.2798889002 x1=63 y1=13.6174031352 z=1.2 tracer=false end=wall
+634 smokeCarve smokeId=18 source=bullet ax=37.8450195921 ay=24.6025377704 bx=43.927175626 by=21.9464711855 radius=0.45 refill=1.75
+634 impact soldierId=12 weapon=carbine x=63 y=13.6174031352 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+634 view ece7a522
+635 view 01a7a791
+636 view aa1e3369
+637 view 4e5357a3
+638 view 3a9d6846
+639 view 8de943c2
+640 rest grenadeId=32 kind=smoke x=21.8029394369 y=11.7854390525 z=0
+640 smoke grenadeId=32 smokeId=35 x=21.8029394369 y=11.7854390525 radius=3.5 duration=16.25
+640 view 5641c6c7
+640 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+640 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=12 reserve=90 blind=0 kills=0 deaths=0
+640 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+640 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+640 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+640 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+640 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+640 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+640 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+640 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+640 O 17 smoke x=24.6746953329 y=17.5892537096 z=0 vx=0 vy=0 vz=0
+640 O 18 smoke x=41.3618025641 y=24.3066218101 z=0 vx=0 vy=0 vz=0
+640 O 20 smoke x=23.5556822314 y=15.9675255316 z=0 vx=0 vy=0 vz=0
+640 O 22 smoke x=23.0052030036 y=14.1400780496 z=0 vx=0 vy=0 vz=0
+640 O 24 smoke x=23.0600517048 y=12.3147811184 z=0 vx=0 vy=0 vz=0
+640 O 26 smoke x=23.683540254 y=10.6994232901 z=0 vx=0 vy=0 vz=0
+640 O 29 smoke x=23.4335367828 y=17.0350341391 z=0 vx=0 vy=0 vz=0
+640 O 31 smoke x=22.3101598497 y=15.4231504624 z=0 vx=0 vy=0 vz=0
+640 O 33 smoke x=21.7557731545 y=13.6046877309 z=0 vx=0 vy=0 vz=0
+640 O 34 grenade:smoke x=24.9648568916 y=12.2069667975 z=1.21932145368 vx=-4.27170256239 vy=-3.5980054331 vz=-1.70717345497
+640 O 35 smoke x=21.8072807306 y=11.7872070529 z=0 vx=0 vy=0 vz=0
+641 shot soldierId=12 weapon=carbine x=34.0153589297 y=26.3078928071 z=1.2 angle=-0.356808794262 burst=5 mag=11 tracer=true spread=0.064
+641 bullet soldierId=12 weapon=carbine x0=34.0153722101 y0=26.3079284376 x1=63 y1=15.5057884773 z=1.2 tracer=true end=wall
+641 smokeCarve smokeId=18 source=bullet ax=37.9055266138 ay=24.8581257132 bx=44.335997895 by=22.4615846469 radius=0.45 refill=1.75
+641 impact soldierId=12 weapon=carbine x=63 y=15.5057884773 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+641 view ad27789a
+642 view 5b2cf994
+643 view ac21fd91
+644 view 6c027486
+645 view 19297e41
+646 view 7ace5e20
+647 view dbdc66a3
+648 view 6a8ae1ac
+649 view 10fcf445
+650 view 62e6ce0f
+651 view 98181fd8
+652 view fbee5429
+653 view 478cc747
+654 view 925444bc
+655 view 7a528f5d
+656 view e232eced
+657 pin soldierId=13 kind=smoke
+657 view 36437bc6
+658 view ac415557
+659 view 440e3082
+660 view 436f8dea
+661 view 50efaec4
+662 view 583c347b
+663 bounce grenadeId=34 kind=smoke x=23.4519038389 y=10.9326240209 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+663 view f00c7228
+664 view f4ba8c6a
+665 view 9fae3403
+666 view 9d3f6e3c
+667 view 29b2dd70
+668 view 77ad88c0
+669 view 84545044
+670 view 10e097eb
+671 view 26ffa4f8
+672 view b90723d4
+673 view c93bf0f5
+674 view ed0e83ff
+675 view b56d998c
+676 throw soldierId=13 grenadeId=36 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=3.5980054331 vz=1.81470154503
+676 view 54484b78
+677 view 048f3d61
+678 view b86e670d
+679 view cecaec0c
+680 view dd0eb007
+681 view 1150fa56
+682 view 8a3eaaf0
+683 view b97359c3
+684 view e2f6aaa3
+685 view 5a4517c5
+686 view 83ed5158
+687 bounce grenadeId=34 kind=smoke x=22.761834174 y=10.3513863605 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+687 view 2b2302de
+688 view 8bf9b6ac
+689 view 4dad6529
+690 view 2b441e77
+691 view 3cf07983
+692 view bf3536c2
+693 view f7407db3
+694 view 977f7602
+695 view 74e12a68
+696 view a4ae11b3
+697 view e535e3d4
+698 rest grenadeId=34 kind=smoke x=22.675628666 y=10.2787764628 z=0
+698 smoke grenadeId=34 smokeId=37 x=22.675628666 y=10.2787764628 radius=3.5 duration=16.25
+698 view 3c585bea
+699 view db045bbd
+700 view 4a165bc3
+701 view 81c0ecb0
+702 view e8dc9ccc
+703 view 8a516803
+704 view 18af7d4c
+704 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+704 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+704 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+704 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+704 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+704 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+704 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+704 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+704 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+704 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+704 O 17 smoke x=24.9526562052 y=17.7021152639 z=0 vx=0 vy=0 vz=0
+704 O 18 smoke x=41.6397634364 y=24.4194833645 z=0 vx=0 vy=0 vz=0
+704 O 20 smoke x=23.8336431036 y=16.080387086 z=0 vx=0 vy=0 vz=0
+704 O 22 smoke x=23.2831638759 y=14.252939604 z=0 vx=0 vy=0 vz=0
+704 O 24 smoke x=23.338012577 y=12.4276426727 z=0 vx=0 vy=0 vz=0
+704 O 26 smoke x=23.9615011263 y=10.8122848444 z=0 vx=0 vy=0 vz=0
+704 O 29 smoke x=23.7114976551 y=17.1478956935 z=0 vx=0 vy=0 vz=0
+704 O 31 smoke x=22.588120722 y=15.5360120167 z=0 vx=0 vy=0 vz=0
+704 O 33 smoke x=22.0337340268 y=13.7175492852 z=0 vx=0 vy=0 vz=0
+704 O 35 smoke x=22.0852416028 y=11.9000686072 z=0 vx=0 vy=0 vz=0
+704 O 36 grenade:smoke x=24.5643847764 y=15.1303462119 z=1.01620753603 vx=-4.27170256239 vy=3.5980054331 vz=-2.62592345497
+704 O 37 smoke x=22.706038824 y=10.2911005227 z=0 vx=0 vy=0 vz=0
+705 view 7e247d8a
+706 view 03250392
+707 view 60f322c0
+708 view 9c4983d0
+709 view 90fdd745
+710 view ff1ef813
+711 view dd094a3e
+712 view 39c116be
+713 view b6baf6f6
+714 view 0cef90c5
+715 pin soldierId=13 kind=smoke
+715 view 9cb5feb0
+716 view 52782b7d
+717 view aaee7a82
+718 view 4e6d6351
+719 view b67b6711
+720 view a7be6216
+721 bounce grenadeId=36 kind=smoke x=23.4519038389 y=16.0673759791 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+721 view b3c1223f
+722 view ca2a4799
+723 view d4078f91
+724 view 0f2a7fb6
+725 view ee72e04a
+726 view 519a5bff
+727 view 5917bb30
+728 view 38429d38
+729 view 80f39594
+730 view a146d21e
+731 view 11fa33b3
+732 view 23f4dc43
+733 view adb7ae55
+734 throw soldierId=13 grenadeId=38 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.24646899873 vy=1.91511068178 vz=1.81470154503
+734 view a27e44c6
+735 view 189a7577
+736 view d9b9254f
+737 view bf586819
+738 view 2ede05d8
+739 view 517f936d
+740 view cde505c7
+741 view 58816575
+742 view bdee975f
+743 view b76dc861
+744 view cfde6e10
+745 bounce grenadeId=36 kind=smoke x=22.761834174 y=16.6486136395 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+745 view 6bd42876
+746 view 03b9b164
+747 view 97924dba
+748 view b13345ba
+749 view 670842ff
+750 view e9139209
+751 view 9e77d24e
+752 view 8dc898b4
+753 view 17fef6c1
+754 view 7aac2d3c
+755 view 1cc28a24
+756 rest grenadeId=36 kind=smoke x=22.675628666 y=16.7212235372 z=0
+756 smoke grenadeId=36 smokeId=39 x=22.675628666 y=16.7212235372 radius=3.5 duration=16.25
+756 view 1908b541
+757 view 308636a7
+758 view 71efc00f
+759 view 43751048
+760 view 1eb85155
+761 view 7d15f919
+762 view 584fdb8c
+763 view c8a6b030
+764 view 161eaaa4
+765 view ab9070fd
+766 view 9182964a
+767 view ce92b960
+768 view 95fc6244
+768 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+768 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+768 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+768 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+768 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+768 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+768 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+768 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+768 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+768 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+768 O 17 smoke x=25.2307056455 y=17.8147585419 z=0 vx=0 vy=0 vz=0
+768 O 18 smoke x=41.9178128767 y=24.5321266424 z=0 vx=0 vy=0 vz=0
+768 O 20 smoke x=24.111692544 y=16.1930303639 z=0 vx=0 vy=0 vz=0
+768 O 22 smoke x=23.5612133162 y=14.3655828819 z=0 vx=0 vy=0 vz=0
+768 O 24 smoke x=23.6160620173 y=12.5402859507 z=0 vx=0 vy=0 vz=0
+768 O 26 smoke x=24.2395505666 y=10.9249281224 z=0 vx=0 vy=0 vz=0
+768 O 29 smoke x=23.9895470954 y=17.2605389714 z=0 vx=0 vy=0 vz=0
+768 O 31 smoke x=22.8661701623 y=15.6486552947 z=0 vx=0 vy=0 vz=0
+768 O 33 smoke x=22.3117834671 y=13.8301925632 z=0 vx=0 vy=0 vz=0
+768 O 35 smoke x=22.3632910431 y=12.0127118852 z=0 vx=0 vy=0 vz=0
+768 O 37 smoke x=22.9840882643 y=10.4037438007 z=0 vx=0 vy=0 vz=0
+768 O 38 grenade:smoke x=23.6308372663 y=14.5473261541 z=0.726960805876 vx=-5.24646899873 vy=1.91511068178 vz=-3.54467345497
+768 O 39 smoke x=22.7321041771 y=16.7441123017 z=0 vx=0 vy=0 vz=0
+769 view 10b1d8e5
+770 view 97ba4600
+771 view a5f0bb12
+772 view 833fbf47
+773 pin soldierId=13 kind=smoke
+773 view 312b5f42
+774 view 46724412
+775 view 29748796
+776 view b64f29ca
+777 view 371cc4d7
+778 view 63050a56
+779 bounce grenadeId=38 kind=smoke x=22.7563540459 y=14.8665374478 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+779 view d2a23df4
+780 view 6f61db84
+781 view 314cd9fa
+782 view 0c8b02de
+783 view 5ed696fe
+784 view fe4bc63e
+785 view 5c6429f2
+786 view 37c9b6f6
+787 view 5222bde7
+788 view 335c57d0
+789 view e6f40748
+790 view 6ea7ae6b
+791 view 948ba168
+792 throw soldierId=13 grenadeId=40 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.58507707003 vy=6.8397467568e-16 vz=1.81470154503
+792 view dd3ec2bb
+793 view d0006104
+794 view de04921a
+795 view 7cef8db0
+796 view 9f15bf49
+797 view cd8825fa
+798 view a8990d0d
+799 view da3131a9
+800 view 6c8f8296
+801 view f993d523
+802 view 1a2f5f31
+803 bounce grenadeId=38 kind=smoke x=21.9088163134 y=15.1759128706 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+803 view 199853c6
+804 view bc35e705
+805 view e060c553
+806 view 09578c6d
+807 view 5faf65b4
+808 view efeb4cc4
+809 view 913d7714
+810 view f8ef48be
+811 view d74675e6
+812 view 7f43e910
+813 view 26c2669e
+814 rest grenadeId=38 kind=smoke x=21.8029394369 y=15.2145609475 z=0
+814 smoke grenadeId=38 smokeId=41 x=21.8029394369 y=15.2145609475 radius=3.5 duration=16.25
+814 view 48688fe1
+815 view 6f2097d2
+816 view 8441f7d8
+817 view 1fd870aa
+818 view df38d683
+819 view 0cc50b8b
+820 view a4b27a3d
+821 view 46363ae2
+822 view 8ac26344
+823 view 956843f8
+824 view 9ca29bdd
+825 view 66e72299
+826 view a2e991c0
+827 view 2dc23ac6
+828 view 61d301b9
+829 view f752aa08
+830 view f3654606
+831 pin soldierId=13 kind=smoke
+831 view 371258d2
+832 view 63207f8a
+832 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+832 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+832 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.49159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+832 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+832 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+832 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+832 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+832 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+832 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+832 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+832 O 17 smoke x=25.5086279391 y=17.9277150195 z=0 vx=0 vy=0 vz=0
+832 O 18 smoke x=41.9960006878 y=24.64508312 z=0 vx=0 vy=0 vz=0
+832 O 20 smoke x=24.3896148376 y=16.3059868415 z=0 vx=0 vy=0 vz=0
+832 O 22 smoke x=23.8391356098 y=14.4785393595 z=0 vx=0 vy=0 vz=0
+832 O 24 smoke x=23.893984311 y=12.6532424283 z=0 vx=0 vy=0 vz=0
+832 O 26 smoke x=24.5174728602 y=11.0378845999 z=0 vx=0 vy=0 vz=0
+832 O 29 smoke x=24.267469389 y=17.373495449 z=0 vx=0 vy=0 vz=0
+832 O 31 smoke x=23.1440924559 y=15.7616117722 z=0 vx=0 vy=0 vz=0
+832 O 33 smoke x=22.5897057608 y=13.9431490407 z=0 vx=0 vy=0 vz=0
+832 O 35 smoke x=22.6412133368 y=12.1256683628 z=0 vx=0 vy=0 vz=0
+832 O 37 smoke x=23.2620105579 y=10.5167002782 z=0 vx=0 vy=0 vz=0
+832 O 39 smoke x=23.0100264708 y=16.8570687793 z=0 vx=0 vy=0 vz=0
+832 O 40 grenade:smoke x=22.922060002 y=13.5 z=0.351581263223 vx=-5.58507707003 vy=6.8397467568e-16 vz=-4.46342345497
+832 O 41 smoke x=21.8854215746 y=15.2481589448 z=0 vx=0 vy=0 vz=0
+833 view ac2b2b77
+834 view 6b36f312
+835 view f9d683ee
+836 view 67d845c0
+837 bounce grenadeId=40 kind=smoke x=22.5147384495 y=13.5 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+837 view def1081d
+838 view aa2f3f33
+839 view f0f6bc84
+840 view 8c47d1ea
+841 view e0fa24d5
+842 view 8c353f31
+843 view 58ec8e80
+844 view e4e49ac9
+845 view 4f6fbd38
+846 view c1923397
+847 view d20e565f
+848 view 6f77fdd8
+849 view 9a2a462d
+850 throw soldierId=13 grenadeId=42 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-5.24646899873 vy=-1.91511068178 vz=1.81470154503
+850 view 967fbd42
+851 view cc9b41c2
+852 view 8a93b0ac
+853 view 944a2359
+854 view d2036cde
+855 view 516e7738
+856 view 1768dccd
+857 view 04703cc8
+858 view 9d9cd00c
+859 view 78ca2d73
+860 view 0b44d970
+861 bounce grenadeId=40 kind=smoke x=21.6125004763 y=13.5 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+861 view 4a4befa1
+862 view ea1514e4
+863 view 1608f60a
+864 view 9a6b2614
+865 view ad482517
+866 view fe16bacb
+867 view 9d1553cd
+868 view cd6a9523
+869 view 01e5e07e
+870 view 3599e9ae
+871 view b1e6e0fa
+872 rest grenadeId=40 kind=smoke x=21.4997902868 y=13.5 z=0
+872 smoke grenadeId=40 smokeId=43 x=21.4997902868 y=13.5 radius=3.5 duration=16.25
+872 view 17717c34
+873 view 47511574
+874 view 953ec747
+875 view 1011354d
+876 view a6d16f28
+877 view 9a6c69a1
+878 view ce6d9100
+879 view 8308699f
+880 view ef2523b5
+881 view 4ea5be86
+882 view 918b42ae
+883 view 4db02ec7
+884 view f9811392
+885 view 0ddab731
+886 view 364c6856
+887 view 2ecf86e5
+888 view 3e3fa4ab
+889 pin soldierId=13 kind=smoke
+889 view 2b4c95e4
+890 view f87a410e
+891 view 87233bce
+892 view fcdfaaca
+893 view 73d83f73
+894 view 73a76a23
+895 bounce grenadeId=42 kind=smoke x=22.7563540459 y=12.1334625522 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+895 view 9d973d78
+896 view 21363abb
+896 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+896 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+896 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.84159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+896 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+896 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+896 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+896 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+896 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+896 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+896 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+896 O 17 smoke x=25.7862086396 y=18.0415079823 z=0 vx=0 vy=0 vz=0
+896 O 18 smoke x=41.9960006878 y=24.7588760829 z=0 vx=0 vy=0 vz=0
+896 O 20 smoke x=24.667195538 y=16.4197798044 z=0 vx=0 vy=0 vz=0
+896 O 22 smoke x=24.1167163103 y=14.5923323224 z=0 vx=0 vy=0 vz=0
+896 O 24 smoke x=24.1715650114 y=12.7670353911 z=0 vx=0 vy=0 vz=0
+896 O 26 smoke x=24.7950535607 y=11.1516775628 z=0 vx=0 vy=0 vz=0
+896 O 29 smoke x=24.5450500895 y=17.4872884119 z=0 vx=0 vy=0 vz=0
+896 O 31 smoke x=23.4216731564 y=15.8754047351 z=0 vx=0 vy=0 vz=0
+896 O 33 smoke x=22.8672864612 y=14.0569420036 z=0 vx=0 vy=0 vz=0
+896 O 35 smoke x=22.9187940372 y=12.2394613256 z=0 vx=0 vy=0 vz=0
+896 O 37 smoke x=23.5395912584 y=10.6304932411 z=0 vx=0 vy=0 vz=0
+896 O 39 smoke x=23.2876071712 y=16.9708617421 z=0 vx=0 vy=0 vz=0
+896 O 41 smoke x=22.1630022751 y=15.3619519077 z=0 vx=0 vy=0 vz=0
+896 O 42 grenade:smoke x=22.7086465169 y=12.1160479447 z=0.0356085550543 vx=-2.29146498961 vy=-0.836450016113 vz=1.60831656675
+896 O 43 smoke x=21.6081660767 y=13.5445824497 z=0 vx=0 vy=0 vz=0
+897 view 574f55c0
+898 view 2a6e2bec
+899 view 4978dda3
+900 view 83109bf3
+901 view fe67eb52
+902 view ed780a55
+903 view 65507c43
+904 view d6944134
+905 view 5a05b661
+906 view a2a9f31b
+907 view ee73e0c9
+908 throw soldierId=13 grenadeId=44 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=-3.5980054331 vz=1.81470154503
+908 view 31740dab
+909 view 4786bad4
+910 view f42a6f7f
+911 view 1966edb7
+912 view 18ca9d08
+913 view 570a28ac
+914 view 19f94208
+915 view 46572172
+916 view 3da49bbf
+917 view 49a8ddc4
+918 view 5fc9e92e
+919 bounce grenadeId=42 kind=smoke x=21.9088163134 y=11.8240871294 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+919 view bcf81af8
+920 view 7aa7a8a2
+921 view e8859de1
+922 view bca9be2c
+923 view ff7e9d2c
+924 view cdc73861
+925 view 11415b73
+926 view 8e48e7b6
+927 view 0439aed9
+928 view 0bd23c10
+929 view 5279b064
+930 rest grenadeId=42 kind=smoke x=21.8029394369 y=11.7854390525 z=0
+930 smoke grenadeId=42 smokeId=45 x=21.8029394369 y=11.7854390525 radius=3.5 duration=16.25
+930 view d3df8c6a
+931 view 8630e423
+932 view dff3712c
+933 view 843143c4
+934 view b2278a69
+935 view 89685b7b
+936 view b2bca6bc
+937 view 5fbe5397
+938 view 2ff0d634
+939 view 50306dde
+940 view 9520abee
+941 view dc5ad170
+942 view e078fc91
+943 view d51a49db
+944 view 12d0c9f8
+945 view 8a2fe35a
+946 view f79b6cc1
+947 pin soldierId=13 kind=smoke
+947 view 4cb73288
+948 view aeff61de
+949 view a8019d63
+950 view 8e9d60be
+951 view 4b22e69b
+952 view 0fe2908b
+953 bounce grenadeId=44 kind=smoke x=23.4519038389 y=10.9326240209 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+953 view d84c9505
+954 view 4bffd48f
+955 view 491af836
+956 view 60ad6c7e
+957 view 66037e6b
+958 view 4401156f
+959 view 31a6d332
+960 view a7f5ca05
+960 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+960 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+960 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=2.44159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+960 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+960 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+960 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+960 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+960 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+960 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+960 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+960 O 17 smoke x=26.0632388225 y=18.1566341603 z=0 vx=0 vy=0 vz=0
+960 O 18 smoke x=41.9960006878 y=24.8740022608 z=0 vx=0 vy=0 vz=0
+960 O 20 smoke x=24.944225721 y=16.5349059823 z=0 vx=0 vy=0 vz=0
+960 O 22 smoke x=24.3937464932 y=14.7074585003 z=0 vx=0 vy=0 vz=0
+960 O 24 smoke x=24.4485951944 y=12.8821615691 z=0 vx=0 vy=0 vz=0
+960 O 26 smoke x=25.0720837436 y=11.2668037407 z=0 vx=0 vy=0 vz=0
+960 O 29 smoke x=24.8220802724 y=17.6024145898 z=0 vx=0 vy=0 vz=0
+960 O 31 smoke x=23.6987033394 y=15.990530913 z=0 vx=0 vy=0 vz=0
+960 O 33 smoke x=23.1443166442 y=14.1720681815 z=0 vx=0 vy=0 vz=0
+960 O 35 smoke x=23.1958242202 y=12.3545875036 z=0 vx=0 vy=0 vz=0
+960 O 37 smoke x=23.8166214413 y=10.745619419 z=0 vx=0 vy=0 vz=0
+960 O 39 smoke x=23.5646373542 y=17.08598792 z=0 vx=0 vy=0 vz=0
+960 O 41 smoke x=22.440032458 y=15.4770780856 z=0 vx=0 vy=0 vz=0
+960 O 43 smoke x=21.8851962596 y=13.6597086276 z=0 vx=0 vy=0 vz=0
+960 O 44 grenade:smoke x=23.2381486054 y=10.7525804716 z=0.143321826937 vx=-1.86572280711 vy=-1.5714766416 vz=0.68956656675
+960 O 45 smoke x=21.9370443543 y=11.8413995609 z=0 vx=0 vy=0 vz=0
+961 view 4ef302bd
+962 view 8dc1c069
+963 view 8736f26c
+964 view 7bd3b7e5
+965 view 611b0006
+966 throw soldierId=13 grenadeId=46 kind=smoke lob=false x=26.5 y=13.5 z=1.2 vx=-4.27170256239 vy=3.5980054331 vz=1.81470154503
+966 view 9630f4d1
+967 view b32aab1e
+968 view 8187f6fd
+969 view f175c5a5
+970 view 4961100a
+971 view 0f41dbf7
+972 view 16f79c6c
+973 view 1021dd04
+974 view a7e79fc2
+975 view b2d9401a
+976 view c8960022
+977 bounce grenadeId=44 kind=smoke x=22.761834174 y=10.3513863605 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+977 view aa22d2b3
+978 view 67a089a6
+979 view 50120f91
+980 view a07e93f1
+981 view 85e75700
+982 view 62f68762
+983 view d28dbd74
+984 view 77ec703b
+985 view 7952b9a6
+986 view 37496926
+987 view 0a518347
+988 rest grenadeId=44 kind=smoke x=22.675628666 y=10.2787764628 z=0
+988 smoke grenadeId=44 smokeId=47 x=22.675628666 y=10.2787764628 radius=3.5 duration=16.25
+988 view e0d5fc44
+989 view c64d5d8f
+990 view b7fed003
+991 view cac21733
+992 view 72600798
+993 view 390373d9
+994 view dae915e1
+995 view 9b573a04
+996 view bf7eaad3
+997 view 359829af
+998 view 4203f57a
+999 view 7eac82ba
+1000 view acecca0b
+1001 view 19c47619
+1002 view 71de060c
+1003 view 1e4256e0
+1004 view d279f043
+1005 view 2b639504
+1006 view 02dcdaf4
+1007 view 9642b7b8
+1008 view a9aaa1a2
+1009 view 3953a7ed
+1010 view 5a3571a3
+1011 bounce grenadeId=46 kind=smoke x=23.4519038389 y=16.0673759791 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.17814075683
+1011 view e7ef927e
+1012 view 5a083df7
+1013 view 1828efbc
+1014 view 1236632c
+1015 view 90225290
+1016 view b291392d
+1017 view e726c2b6
+1018 view 5a556a94
+1019 view 27d7bfb3
+1020 view 2ecd45e7
+1021 view e762e5fa
+1022 view 2265e54c
+1023 view 16953a4a
+1024 view 4c4a2743
+1024 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1024 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1024 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1024 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1024 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1024 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1024 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1024 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1024 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1024 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1024 O 17 smoke x=26.3395200594 y=18.2735456124 z=0 vx=0 vy=0 vz=0
+1024 O 18 smoke x=41.9960006878 y=24.9909137129 z=0 vx=0 vy=0 vz=0
+1024 O 20 smoke x=25.2205069579 y=16.6518174344 z=0 vx=0 vy=0 vz=0
+1024 O 22 smoke x=24.6700277301 y=14.8243699524 z=0 vx=0 vy=0 vz=0
+1024 O 24 smoke x=24.7248764313 y=12.9990730212 z=0 vx=0 vy=0 vz=0
+1024 O 26 smoke x=25.3483649805 y=11.3837151929 z=0 vx=0 vy=0 vz=0
+1024 O 29 smoke x=25.0983615093 y=17.7193260419 z=0 vx=0 vy=0 vz=0
+1024 O 31 smoke x=23.9749845762 y=16.1074423652 z=0 vx=0 vy=0 vz=0
+1024 O 33 smoke x=23.4205978811 y=14.2889796337 z=0 vx=0 vy=0 vz=0
+1024 O 35 smoke x=23.4721054571 y=12.4714989557 z=0 vx=0 vy=0 vz=0
+1024 O 37 smoke x=24.0929026782 y=10.8625308711 z=0 vx=0 vy=0 vz=0
+1024 O 39 smoke x=23.8409185911 y=17.2028993722 z=0 vx=0 vy=0 vz=0
+1024 O 41 smoke x=22.7163136949 y=15.5939895377 z=0 vx=0 vy=0 vz=0
+1024 O 43 smoke x=22.1614774965 y=13.7766200798 z=0 vx=0 vy=0 vz=0
+1024 O 45 smoke x=22.2133255911 y=11.9583110131 z=0 vx=0 vy=0 vz=0
+1024 O 46 grenade:smoke x=23.0632370923 y=16.3947454636 z=0.16490228632 vx=-1.86572280711 vy=1.5714766416 vz=-0.22918343325
+1024 O 47 smoke x=22.8352514597 y=10.3466077451 z=0 vx=0 vy=0 vz=0
+1025 view a014da8e
+1026 view 3e3927d5
+1027 view ede5f290
+1028 view 3f5cda19
+1029 view 79afdcc9
+1030 view 463f44a9
+1031 view 9b46723e
+1032 view 7ed6b425
+1033 view 28a45285
+1034 view 4aeaeac3
+1035 bounce grenadeId=46 kind=smoke x=22.761834174 y=16.6486136395 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.81234926489
+1035 view 35d1d678
+1036 view 778cd534
+1037 view ee45d829
+1038 view 3da7ca91
+1039 view 5516de58
+1040 view e738eaf7
+1041 view 0305a93b
+1042 view 413540d0
+1043 view 4f696d71
+1044 view 51e40549
+1045 view 1be78f22
+1046 rest grenadeId=46 kind=smoke x=22.675628666 y=16.7212235372 z=0
+1046 smoke grenadeId=46 smokeId=48 x=22.675628666 y=16.7212235372 radius=3.5 duration=16.25
+1046 smokeEnd smokeId=17
+1046 view 82525865
+1047 view 4b0e7b50
+1048 view cdfb20c4
+1049 view 6f9aa0e2
+1050 view be0c9d35
+1051 view f0849e80
+1052 view 3c87a455
+1053 view ae3928c8
+1054 view 111095ea
+1055 view b8cddf7d
+1056 view f12cb1dd
+1057 view f987365f
+1058 view f823e402
+1059 view e84355e4
+1060 view aa24f432
+1061 view 6914b625
+1062 view feedb393
+1063 view 80fc300d
+1064 view 857152ea
+1065 view 57bb17aa
+1066 view 4cee9a31
+1067 view 7fc37ddc
+1068 view 90100317
+1069 view 64df24c5
+1070 view cd81e4ed
+1071 view 644813f7
+1072 view 7a168bbd
+1073 view 7ae2f5ed
+1074 view c861e01a
+1075 view 31ee32f5
+1076 view a7cc9973
+1077 view df2079da
+1078 view b2111feb
+1079 view d77d2ec6
+1080 view fbd766c6
+1081 view 297ef712
+1082 view 8bce89e4
+1083 view b3cfabdb
+1084 view e90937cc
+1085 view 9aa179f6
+1086 view 7fdc54a1
+1087 view 11799df3
+1088 view 02c2daa7
+1088 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1088 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1088 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1088 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1088 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1088 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1088 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1088 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1088 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1088 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1088 O 18 smoke x=41.9960006878 y=25.1100001301 z=0 vx=0 vy=0 vz=0
+1088 O 20 smoke x=25.4958574267 y=16.7709038516 z=0 vx=0 vy=0 vz=0
+1088 O 22 smoke x=24.9453781989 y=14.9434563696 z=0 vx=0 vy=0 vz=0
+1088 O 24 smoke x=25.0002269001 y=13.1181594384 z=0 vx=0 vy=0 vz=0
+1088 O 26 smoke x=25.6237154493 y=11.5028016101 z=0 vx=0 vy=0 vz=0
+1088 O 29 smoke x=25.3737119781 y=17.8384124591 z=0 vx=0 vy=0 vz=0
+1088 O 31 smoke x=24.250335045 y=16.2265287824 z=0 vx=0 vy=0 vz=0
+1088 O 33 smoke x=23.6959483499 y=14.4080660509 z=0 vx=0 vy=0 vz=0
+1088 O 35 smoke x=23.7474559259 y=12.5905853729 z=0 vx=0 vy=0 vz=0
+1088 O 37 smoke x=24.368253147 y=10.9816172884 z=0 vx=0 vy=0 vz=0
+1088 O 39 smoke x=24.1162690599 y=17.3219857894 z=0 vx=0 vy=0 vz=0
+1088 O 41 smoke x=22.9916641637 y=15.7130759549 z=0 vx=0 vy=0 vz=0
+1088 O 43 smoke x=22.4368279653 y=13.895706497 z=0 vx=0 vy=0 vz=0
+1088 O 45 smoke x=22.4886760599 y=12.0773974303 z=0 vx=0 vy=0 vz=0
+1088 O 47 smoke x=23.1106019285 y=10.4656941623 z=0 vx=0 vy=0 vz=0
+1088 O 48 smoke x=22.8605188976 y=16.8014913871 z=0 vx=0 vy=0 vz=0
+1089 view 00fe6562
+1090 view 62d3a78a
+1091 view ca0b33fe
+1092 view 85839d40
+1093 view 52c72568
+1094 view 15aab6be
+1095 view 5f230278
+1096 view 8581d0e3
+1097 view 9e08b6f7
+1098 view 40e3d6a9
+1099 view 65b10402
+1100 view acdee9c0
+1101 view 95c6c0ff
+1102 view 88eef956
+1103 view 90823def
+1104 view 0a74b1c0
+1105 view 6a8ec0d2
+1106 view 56c4f129
+1107 view 5529c0e5
+1108 view d5b561f0
+1109 view f0c53936
+1110 view 4b25a7db
+1111 view 81f0e710
+1112 view e8363264
+1113 view 3e6b6a1b
+1114 view fca08bd7
+1115 view 901196fd
+1116 view 8b3834e7
+1117 view 69e33129
+1118 view ed20347a
+1119 view 06935fb0
+1120 view 66842e72
+1121 view f291b06a
+1122 view 8d9e444e
+1123 view 65939876
+1124 view 168b579f
+1125 view a8d3369f
+1126 view ac17da6a
+1127 view 0d505d52
+1128 view 41e7291a
+1129 view 7f91e3fb
+1130 view fc82bfe1
+1131 view f89f5bac
+1132 view d425ffb3
+1133 view f8b8f570
+1134 view 842d2af5
+1135 view a1776cca
+1136 view 174ffa6d
+1137 view a8ae3aba
+1138 view f2f5887f
+1139 view b81d67f4
+1140 view 3a93b78d
+1141 view da1658b3
+1142 view 94a2e140
+1143 view 97555abd
+1144 view bda1e37d
+1145 view 65e51257
+1146 view 898de068
+1147 view 188af85f
+1148 view 0ffbcb64
+1149 view 004cccbe
+1150 view 0b572882
+1151 view b8094df7
+1152 view 63e1d487
+1152 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1152 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1152 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1152 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1152 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1152 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1152 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1152 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1152 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1152 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1152 O 18 smoke x=41.9960006878 y=25.231571707 z=0 vx=0 vy=0 vz=0
+1152 O 20 smoke x=25.7701194763 y=16.8924754285 z=0 vx=0 vy=0 vz=0
+1152 O 22 smoke x=25.2196402485 y=15.0650279465 z=0 vx=0 vy=0 vz=0
+1152 O 24 smoke x=25.2744889497 y=13.2397310152 z=0 vx=0 vy=0 vz=0
+1152 O 26 smoke x=25.8979774989 y=11.6243731869 z=0 vx=0 vy=0 vz=0
+1152 O 29 smoke x=25.6479740277 y=17.959984036 z=0 vx=0 vy=0 vz=0
+1152 O 31 smoke x=24.5245970946 y=16.3481003592 z=0 vx=0 vy=0 vz=0
+1152 O 33 smoke x=23.9702103995 y=14.5296376277 z=0 vx=0 vy=0 vz=0
+1152 O 35 smoke x=24.0217179755 y=12.7121569497 z=0 vx=0 vy=0 vz=0
+1152 O 37 smoke x=24.6425151966 y=11.1031888652 z=0 vx=0 vy=0 vz=0
+1152 O 39 smoke x=24.3905311095 y=17.4435573662 z=0 vx=0 vy=0 vz=0
+1152 O 41 smoke x=23.2659262133 y=15.8346475318 z=0 vx=0 vy=0 vz=0
+1152 O 43 smoke x=22.7110900149 y=14.0172780738 z=0 vx=0 vy=0 vz=0
+1152 O 45 smoke x=22.7629381095 y=12.1989690071 z=0 vx=0 vy=0 vz=0
+1152 O 47 smoke x=23.3848639781 y=10.5872657391 z=0 vx=0 vy=0 vz=0
+1152 O 48 smoke x=23.1347809472 y=16.9230629639 z=0 vx=0 vy=0 vz=0
+1153 view 15acf713
+1154 view bc63e3ee
+1155 view bda8cffe
+1156 view 45be6b5a
+1157 view 4a4706f9
+1158 view fafdae3b
+1159 view 82d9fbe6
+1160 view 9cc78cfc
+1161 view 2938c7fc
+1162 view 8fe93b95
+1163 view 8566dacb
+1164 view 39b88baf
+1165 view 42fadd28
+1166 view d656f883
+1167 view 451f1962
+1168 view aff18c05
+1169 view 22aa1f45
+1170 view 70f550ec
+1171 view 6c092f2d
+1172 view 2e7720ff
+1173 view 240972a0
+1174 view 1a098c2b
+1175 view dcb8980b
+1176 view bca20126
+1177 view 48c1174f
+1178 view cb152cde
+1179 view e38f14c9
+1180 view c23d5d45
+1181 view 6aff5f3a
+1182 view 49246f1c
+1183 view 26b8521c
+1184 view 2460c33b
+1185 view 4821248f
+1186 view 65144900
+1187 view 2d325479
+1188 view 3c72102b
+1189 view e53d983a
+1190 view ffa7dea5
+1191 view 239b7fb5
+1192 view 88387b26
+1193 view ddd576f5
+1194 view c88a92b9
+1195 view d0bb68e8
+1196 view f410738e
+1197 view 3514ee6d
+1198 view 5314e61c
+1199 view 7f2bb638
+1200 view 3562efa2
+1201 view 04bd4278
+1202 view 143706a2
+1203 view 83f69b33
+1204 view fb60315e
+1205 view 8cb709f9
+1206 view da3f3045
+1207 view bc8721a4
+1208 view 862affc7
+1209 view 3654421d
+1210 view 283abe5c
+1211 view 907c8c4d
+1212 view f93cb771
+1213 view 8cd802f7
+1214 view 95d9df3e
+1215 view e17721da
+1216 view 574efa91
+1216 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1216 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1216 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1216 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1216 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1216 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1216 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1216 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1216 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1216 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1216 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1216 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1216 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1216 O 18 smoke x=41.9960006878 y=25.3558427067 z=0 vx=0 vy=0 vz=0
+1216 O 20 smoke x=26.0431688225 y=17.0167464282 z=0 vx=0 vy=0 vz=0
+1216 O 22 smoke x=25.4926895947 y=15.1892989462 z=0 vx=0 vy=0 vz=0
+1216 O 24 smoke x=25.5475382959 y=13.3640020149 z=0 vx=0 vy=0 vz=0
+1216 O 26 smoke x=26.1710268451 y=11.7486441866 z=0 vx=0 vy=0 vz=0
+1216 O 29 smoke x=25.921023374 y=18.0842550357 z=0 vx=0 vy=0 vz=0
+1216 O 31 smoke x=24.7976464409 y=16.4723713589 z=0 vx=0 vy=0 vz=0
+1216 O 33 smoke x=24.2432597457 y=14.6539086274 z=0 vx=0 vy=0 vz=0
+1216 O 35 smoke x=24.2947673217 y=12.8364279494 z=0 vx=0 vy=0 vz=0
+1216 O 37 smoke x=24.9155645428 y=11.2274598649 z=0 vx=0 vy=0 vz=0
+1216 O 39 smoke x=24.6635804557 y=17.5678283659 z=0 vx=0 vy=0 vz=0
+1216 O 41 smoke x=23.5389755595 y=15.9589185315 z=0 vx=0 vy=0 vz=0
+1216 O 43 smoke x=22.9841393611 y=14.1415490735 z=0 vx=0 vy=0 vz=0
+1216 O 45 smoke x=23.0359874558 y=12.3232400068 z=0 vx=0 vy=0 vz=0
+1216 O 47 smoke x=23.6579133243 y=10.7115367388 z=0 vx=0 vy=0 vz=0
+1216 O 48 smoke x=23.4078302935 y=17.0473339636 z=0 vx=0 vy=0 vz=0
+1217 view 3508759b
+1218 view 62be921f
+1219 view 48e97acf
+1220 view 114e0340
+1221 view 3f000cc2
+1222 view 86fc4e7f
+1223 view d1a1e71e
+1224 view 894750e4
+1225 view 7c42e2cd
+1226 view 9e32a6a2
+1227 view 75faec92
+1228 view 72d1807c
+1229 view aa1c93ff
+1230 view 59e80cac
+1231 view 0d51955f
+1232 view f304f67d
+1233 view a8b0025b
+1234 view 448c14fe
+1235 view 00ede4f4
+1236 view f4c6329f
+1237 view 3165b093
+1238 view 32f1a3e4
+1239 view 065584f7
+1240 view fa9541fa
+1241 view 152a87ae
+1242 smokeEnd smokeId=18
+1242 view aca45e1d
+1243 view 83e49ab5
+1244 view ccd6425d
+1245 view eed39ac8
+1246 view 677ac732
+1247 view a7341dae
+1248 view a5ff6d2e
+1249 view 28d50d3d
+1250 view 63be7531
+1251 view db83d468
+1252 view 8d918bda
+1253 view 21d16ef9
+1254 view 14f3e2ca
+1255 view 1d53e2b6
+1256 view 36a7804e
+1257 view 6833b3bf
+1258 view 0b257263
+1259 view dc6d691d
+1260 view c836bcd4
+1261 view e637fc39
+1262 view e23b71e5
+1263 view 861506c9
+1264 view 884d1fe8
+1265 view b24969b1
+1266 view 65bd0855
+1267 view 1d8c4733
+1268 view 429110e0
+1269 view 2cd3127d
+1270 view 9373661f
+1271 view a70a8949
+1272 view 653ac457
+1273 smokeEnd smokeId=20
+1273 view 8a1dab44
+1274 view dd3a13ad
+1275 view 8b743ed1
+1276 view 5964185e
+1277 view 22f698aa
+1278 view 05ea53bd
+1279 view 68ccbb6c
+1280 view 39499277
+1280 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1280 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1280 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1280 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1280 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1280 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1280 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1280 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1280 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1280 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1280 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1280 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1280 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1280 O 22 smoke x=25.7644461533 y=15.3163720296 z=0 vx=0 vy=0 vz=0
+1280 O 24 smoke x=25.8192948545 y=13.4910750983 z=0 vx=0 vy=0 vz=0
+1280 O 26 smoke x=26.4427834037 y=11.87571727 z=0 vx=0 vy=0 vz=0
+1280 O 29 smoke x=26.1927799325 y=18.2113281191 z=0 vx=0 vy=0 vz=0
+1280 O 31 smoke x=25.0694029994 y=16.5994444423 z=0 vx=0 vy=0 vz=0
+1280 O 33 smoke x=24.5150163042 y=14.7809817108 z=0 vx=0 vy=0 vz=0
+1280 O 35 smoke x=24.5665238803 y=12.9635010328 z=0 vx=0 vy=0 vz=0
+1280 O 37 smoke x=25.1873211014 y=11.3545329483 z=0 vx=0 vy=0 vz=0
+1280 O 39 smoke x=24.9353370143 y=17.6949014493 z=0 vx=0 vy=0 vz=0
+1280 O 41 smoke x=23.8107321181 y=16.0859916149 z=0 vx=0 vy=0 vz=0
+1280 O 43 smoke x=23.2558959197 y=14.2686221569 z=0 vx=0 vy=0 vz=0
+1280 O 45 smoke x=23.3077440143 y=12.4503130902 z=0 vx=0 vy=0 vz=0
+1280 O 47 smoke x=23.9296698829 y=10.8386098222 z=0 vx=0 vy=0 vz=0
+1280 O 48 smoke x=23.679586852 y=17.174407047 z=0 vx=0 vy=0 vz=0
+1281 view 151239eb
+1282 view 1a3887af
+1283 view 99d427ad
+1284 view f2866017
+1285 view f9125ea5
+1286 view d1801052
+1287 view 63a2e7cd
+1288 view 1ea13737
+1289 view bbf9f8f8
+1290 view bd5ea81d
+1291 view 1d957208
+1292 view b02a8de8
+1293 view e05d3ade
+1294 view 59701b65
+1295 view 4ba57f19
+1296 view 1b2fc26b
+1297 view 19af5333
+1298 view 9e73b725
+1299 view 4d9b7a06
+1300 view ae2a888e
+1301 view b4ef8164
+1302 view 91ad4b22
+1303 view 1282db6f
+1304 view b5034391
+1305 view 633e2346
+1306 view 8f9f44c6
+1307 view f3a1e858
+1308 view 2217ea78
+1309 view cb1d9ac1
+1310 view 29ad307f
+1311 view 11f28353
+1312 view 78a66908
+1313 view d037da59
+1314 view 8479aeda
+1315 view 532c2a37
+1316 view 80644ef1
+1317 view 2682c3db
+1318 view 12b326c0
+1319 view a12cf83d
+1320 view c277b34d
+1321 view 31d7c71c
+1322 view 9530d6db
+1323 view 9d303933
+1324 view dcc39fff
+1325 view 970ed08a
+1326 view 03c7dc87
+1327 view 0604065a
+1328 view 8149671a
+1329 view 5eb1ae8e
+1330 view 697b066a
+1331 smokeEnd smokeId=22
+1331 view c7d23cd9
+1332 view 6b54ad41
+1333 view eb40acc4
+1334 view f31b2201
+1335 view 5349f924
+1336 view b801132a
+1337 view fcca79a5
+1338 view 77c33e8e
+1339 view db60f0ac
+1340 view ef2374f0
+1341 view 4a985301
+1342 view 8963d16b
+1343 view 0ea834f4
+1344 view 3405c93e
+1344 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1344 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1344 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1344 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1344 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1344 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1344 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1344 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1344 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1344 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1344 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1344 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1344 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1344 O 24 smoke x=26.0897350116 y=13.6209264026 z=0 vx=0 vy=0 vz=0
+1344 O 26 smoke x=26.7132235609 y=12.0055685743 z=0 vx=0 vy=0 vz=0
+1344 O 29 smoke x=26.4632200897 y=18.3411794233 z=0 vx=0 vy=0 vz=0
+1344 O 31 smoke x=25.3398431566 y=16.7292957466 z=0 vx=0 vy=0 vz=0
+1344 O 33 smoke x=24.7854564614 y=14.9108330151 z=0 vx=0 vy=0 vz=0
+1344 O 35 smoke x=24.8369640374 y=13.0933523371 z=0 vx=0 vy=0 vz=0
+1344 O 37 smoke x=25.4577612585 y=11.4843842526 z=0 vx=0 vy=0 vz=0
+1344 O 39 smoke x=25.2057771714 y=17.8247527536 z=0 vx=0 vy=0 vz=0
+1344 O 41 smoke x=24.0811722753 y=16.2158429191 z=0 vx=0 vy=0 vz=0
+1344 O 43 smoke x=23.5263360768 y=14.3984734612 z=0 vx=0 vy=0 vz=0
+1344 O 45 smoke x=23.5781841715 y=12.5801643945 z=0 vx=0 vy=0 vz=0
+1344 O 47 smoke x=24.20011004 y=10.9684611265 z=0 vx=0 vy=0 vz=0
+1344 O 48 smoke x=23.9500270092 y=17.3042583513 z=0 vx=0 vy=0 vz=0
+1345 view 375a09b2
+1346 view 83b471e4
+1347 view e58dea4c
+1348 view 9b27889c
+1349 view a2ed610c
+1350 view 1da842ae
+1351 view be12ff40
+1352 view 93f1a489
+1353 view 04cd200c
+1354 view 66ad29f0
+1355 view 3cd5ccef
+1356 view d6f9a835
+1357 view 8cac21bf
+1358 view a0ea1603
+1359 view 250286b6
+1360 view eee838ad
+1361 view 7db5132a
+1362 view 2070033a
+1363 view 4b54813c
+1364 view 48616031
+1365 view 0c889bd8
+1366 view 8e7df484
+1367 view 988a1ce1
+1368 view 77f0a16d
+1369 view fd4ae125
+1370 view 44b91619
+1371 view 572e3516
+1372 view 7152da8c
+1373 view d38d22f0
+1374 view 8dac9b65
+1375 view 05877000
+1376 view 04b85c15
+1377 view fa6e7ad7
+1378 view 74456a09
+1379 view b1fd7912
+1380 view 251aea1c
+1381 view 095646ef
+1382 view 04e3855b
+1383 view d953d2bc
+1384 view 55bb2834
+1385 view 99dcd11c
+1386 view b8867ccc
+1387 view 619abbd4
+1388 view 496b4471
+1389 smokeEnd smokeId=24
+1389 view af21f8dd
+1390 view c8917807
+1391 view 37141fba
+1392 view c0783b63
+1393 view fe1bfe54
+1394 view cca086c2
+1395 view d8a3a06f
+1396 view b67371d9
+1397 view d5b13111
+1398 view 1c643b45
+1399 view 40c5f1e9
+1400 view c2e1189a
+1401 view 39c2d9d9
+1402 view 09b435a5
+1403 view da5e426c
+1404 view 0f4f01a1
+1405 view 6468fc1d
+1406 view fdafa607
+1407 view 004a2b5f
+1408 view d6d9ef42
+1408 S 11 x=33.5 y=21.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=he mag=1 reserve=0 blind=0 kills=0 deaths=0
+1408 S 12 x=33.5 y=26.5 vx=0 vy=0 aim=-0.404891786285 hp=100 armour=0 alive=true hand=carbine mag=11 reserve=90 blind=0 kills=0 deaths=0
+1408 S 13 x=26.5 y=13.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=smoke mag=1 reserve=0 blind=0 kills=0 deaths=0
+1408 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
+1408 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
+1408 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
+1408 O 4 dummy x=14.5 y=41.5 z=0 vx=0 vy=0 vz=0 hp=100
+1408 O 5 drop:carbine x=1.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1408 O 6 drop:carbine x=62.5 y=13.5 z=0.9 vx=0 vy=0 vz=0
+1408 O 7 drop:longshot x=1.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1408 O 8 drop:longshot x=62.5 y=16.5 z=0.9 vx=0 vy=0 vz=0
+1408 O 9 drop:scattergun x=1.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1408 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
+1408 O 26 smoke x=26.9823934516 y=12.1380334054 z=0 vx=0 vy=0 vz=0
+1408 O 29 smoke x=26.7323899805 y=18.4736442545 z=0 vx=0 vy=0 vz=0
+1408 O 31 smoke x=25.6090130474 y=16.8617605777 z=0 vx=0 vy=0 vz=0
+1408 O 33 smoke x=25.0546263522 y=15.0432978462 z=0 vx=0 vy=0 vz=0
+1408 O 35 smoke x=25.1061339282 y=13.2258171682 z=0 vx=0 vy=0 vz=0
+1408 O 37 smoke x=25.7269311493 y=11.6168490837 z=0 vx=0 vy=0 vz=0
+1408 O 39 smoke x=25.4749470622 y=17.9572175847 z=0 vx=0 vy=0 vz=0
+1408 O 41 smoke x=24.350342166 y=16.3483077503 z=0 vx=0 vy=0 vz=0
+1408 O 43 smoke x=23.7955059676 y=14.5309382923 z=0 vx=0 vy=0 vz=0
+1408 O 45 smoke x=23.8473540623 y=12.7126292256 z=0 vx=0 vy=0 vz=0
+1408 O 47 smoke x=24.4692799308 y=11.1009259576 z=0 vx=0 vy=0 vz=0
+1408 O 48 smoke x=24.2191969 y=17.4367231824 z=0 vx=0 vy=0 vz=0
