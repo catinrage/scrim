@@ -9,6 +9,8 @@
  *    (SMOKE_COUNT 0) and a few instructions per cloud a point is outside.
  *  - veiled(c, p, floorT): premultiplied colour c seen through the veil at p,
  *    never fainter than floorT (the local player's VEIL.localMin).
+ *  - carveRoot(k, p): a tunnel dug from inside its cloud stays shut round
+ *    its root, the shooter (SMOKE_CARVE_LOOK's holes use it too).
  *  - veilBubble(q): what is left of the smoke at q round the local eye
  *    (uEye.xy; VEIL.bubble) — the veil and the cloud's puffs both thin there.
  *  - smokeDensity(p), smokeSunDepth(p), smokeSkyDepth(p): the same volume
@@ -33,6 +35,22 @@ export const SMOKE_VEIL = /* glsl */ `
 #define VEIL_BUBBLE_IN ${f(VEIL.bubble.inner)}
 #define VEIL_BUBBLE_OUT ${f(VEIL.bubble.outer)}
 #define VEIL_BUBBLE_THIN ${f(VEIL.bubble.thin)}
+#define VEIL_ROOT_IN ${f(VEIL.root.in)}
+#define VEIL_ROOT_OUT ${f(VEIL.root.out)}
+
+/**
+ * How much of hole k's opening shows at p for its root: a bullet's tunnel dug from inside its cloud
+ * stays shut within a metre of where it starts (the shooter), so whoever fires from inside a cloud is
+ * not shown by his own tunnel; 1 for a tunnel dug from outside (it opens at the rim) or a blast's disc.
+ */
+float carveRoot(int k, vec2 p) {
+  vec4 A = uCarveA[k];
+  vec2 w = A.zw - A.xy;
+  float l = length(w);
+  vec4 c = uSmoke[int(uCarveB[k].y + 0.5)];
+  if (l < 1e-3 || length(A.xy - c.xy) > c.z - 0.3) return 1.0;
+  return smoothstep(VEIL_ROOT_IN, VEIL_ROOT_OUT, dot(p - A.xy, w / l));
+}
 
 /** What is left of the smoke at q round the local player's eye: 1 − VEIL_BUBBLE_THIN close by, 1 further off. */
 float veilBubble(vec2 q) {
@@ -56,7 +74,7 @@ float veilHoles(int cloud, vec2 q) {
     vec4 A = uCarveA[k];
     vec2 w = A.zw - A.xy;
     float t = clamp(dot(q - A.xy, w) / max(dot(w, w), 1e-10), 0.0, 1.0);
-    open = max(open, clamp((B.x - length(q - A.xy - w * t)) / VEIL_EDGE + 0.5, 0.0, 1.0));
+    open = max(open, clamp((B.x - length(q - A.xy - w * t)) / VEIL_EDGE + 0.5, 0.0, 1.0) * carveRoot(k, q));
   }
   return open;
 }

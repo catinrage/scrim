@@ -150,8 +150,8 @@ export const LIT_PARTICLE_VS = /* glsl */ `${HEADER}
 ${NOISE}
 ${WORLD}
 ${LIGHTING}
-${SMOKE_CARVE_LOOK}
 ${SMOKE_VEIL}
+${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_VS}
 ${ATTRIBUTES}
 flat out uint vCarves;
@@ -276,8 +276,8 @@ ${NOISE}
 ${WORLD}
 ${LIGHTING}
 ${STAR}
-${SMOKE_CARVE_LOOK}
 ${SMOKE_VEIL}
+${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_FS}
 in vec2 vLocal;
 in vec4 vColor;
