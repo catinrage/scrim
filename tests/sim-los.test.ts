@@ -8,7 +8,7 @@ import { SMOKE_SWELL, smokeExtent } from "../src/sim/smoke";
 import type { SmokeCloud } from "../src/sim/state";
 import { DIAG_MAP, PHYS_MAP } from "./sim-yards";
 
-const cloud = (x: number, y: number, age = 5, radius = 3.5, duration = 16): SmokeCloud => ({ id: 1, x, y, age, duration, radius });
+const cloud = (x: number, y: number, age = 5, radius = 3.5, duration = 16): SmokeCloud => ({ id: 1, x, y, age, duration, radius, carves: [] });
 
 describe("line of sight through tiles", () => {
   test("clear across open ground, blocked by a wall", () => {
