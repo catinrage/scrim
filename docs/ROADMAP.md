@@ -94,8 +94,14 @@ run in parallel.
   (`tests/golden/`: fifteen scripts, byte-for-byte logs), pure file splits (`death.ts`, `pickup.ts`, `grenade-hand.ts`)
 - [ ] F1 Sim entity store + kind registry + spatial hash
 - [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
-- [ ] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
+- [~] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
   current 5 weapons and 3 grenades with identical behaviour
+  - [x] P3a Items: definitions and behaviours (sim only) — `ITEMS`, `CATEGORIES`, `AMMO` (`src/sim/content/`),
+    today's eight as definitions (`WEAPONS` a view of them), the trigger gate and the hitscan, melee, throw and zoom
+    behaviours (`src/sim/items/`), `stepHands`, `Wielder`; the golden master unchanged byte for byte
+  - [ ] P3b The inventory by categories: item instances, keys 1–7, belts, `give` (after P1.5)
+  - [ ] P3c Weight, the bots' item hints, `Command.aimZ` / `item` / `equip` / `seat`, and the new mechanics (burst,
+    charge, spin, heat, modes, consume, deploy, detonate)
 - [ ] F4 Projectile framework
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
 - [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode

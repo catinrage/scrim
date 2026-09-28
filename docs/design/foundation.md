@@ -1577,6 +1577,48 @@ need to know:
    and reloads take a `HandState` and definitions. No `def.mode` left.
 3. `Wielder` and `wielderOf(s)`; behaviours take one; events gain an optional `mountId`.
 
+*Landed* (`f02c0c7`, `9eab695`, `3f05890`, `cbcd5b4`, `20445a5`, `eb256b2`), as planned: the moves first (so the
+packages running beside it edit the new files), then P3a.1, P3a.2 in two steps, the `Wielder` with the first of them
+(where the hand code first needed "whose hands"), and the events last. The golden master matched at every step. What
+the packages after it need to know:
+
+- **Where things are.** `src/sim/items/`: `types.ts` (every shape of §3.5), `behaviours.ts` (`ActionBehaviour`, the
+  `BEHAVIOURS` code registry, `behaviourOf`), `trigger.ts` (`pullTrigger`, `TRIGGER_BUFFER`, `botPressOf`), `hands.ts`
+  (`stepHands`, `useHeld`), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `ownHands`, `mountOf`,
+  `MUZZLE_DISTANCE`), one module per behaviour — `hitscan.ts` (from firing.ts), `melee.ts`, `throw.ts` (from
+  grenade-hand.ts), `zoom.ts` (with `scopeTo`) —, `targets.ts` (`targetsFor`, `listeners`, `standing`, from firing.ts:
+  what P1's world queries replace) and `legacy.ts` (the casts to today's `WeaponId`, `GrenadeKind` and `Slot`, which
+  P3b and P4 delete). `src/sim/content/`: `categories.ts` (all eight), `ammo.ts` (the four rounds today's guns load:
+  `556`, `12g`, `338`, `9mm`), `items-legacy.ts` (the eight, and `PIN_TIME` / `THROW_TIME` / `REDRAW_TIME`, which
+  `grenades.ts` re-exports for the rig), `index.ts` (`CATEGORIES`, `AMMO`, `ITEMS`, `CONTENT_REGISTRIES`,
+  `contentHash`). `spread.ts`, `reload.ts` and `switching.ts` stay in `src/sim/` for now (crouch is about to touch
+  `spread.ts`); P3b can move them, each in a commit of its own.
+- **Where it differs from §3.5.** A shell `ReloadDef`'s `start` and `pump` are optional (SHELL_START and SHELL_PUMP by
+  default, as a magazine's `stages` default to MAG_STAGES). Both aimed actions share an `Aimed` part (trigger, spread,
+  recoil, `recoilJitter`), so `ProjectileAction` has a `recoilJitter`. `ActionBehaviour` has no `reaches` yet: nothing
+  asks before P3c's bot choice (bots keep `BOT.knifeReach`, which is not the knife's reach). `Wielder` also carries
+  `soldier`, the soldier using its own hands (null for a mount): the throw reaches the belt through it — the grenades
+  carried, the switch when they run out — until P3b's inventory takes that over. The items carry no `bot` hints yet:
+  P3c moves `BOT.range / fireRange / burst` onto them in the commit that makes bots read them.
+- **What reads what.** The sim reads only definitions: `heldDef(s)` (soldiers.ts) is the definition of what is in
+  hand; nothing in the sim reads a fire mode, `scopes` or `WEAPONS`. `WEAPONS` (weapons-data.ts) is today's table
+  computed from `ITEMS` for the readers outside the sim (the rig's grips and reloads, the HUD's names and magazines,
+  the effects' blood scale), held to a frozen copy field by field (tests/sim-items-legacy.test.ts); P3b and P7a take
+  its readers away, then it goes. It still names `"he"` (for the blast's 95 in the table) and derives the hold style
+  from the category: the P7a lint should allow it until it goes. `stageDuration` takes a `ReloadDef` (the rig and the
+  HUD pass `reloadOf(def)`); `falloffDamage` takes any `{ damage, falloff, falloffStart? }`, `recoilAt` any `{ recoil }`.
+- **The hands.** `useHeld` keeps today's button order: an Alt that acts on its press (the zoom) with the item up and
+  not reloading → R → Fire's behaviour → Alt's own only while Fire is up and did nothing (the stab). A throw returns
+  false (no shot: the recovery runs on, as it did). An item that does not aim recovers only `sinceShot`. Hand-level
+  code takes `Hands` (a hand state, `id`, `mountId`); soldier-level code keeps `cancelReload(ctx, s)` and
+  `setScope(ctx, s, level)`. `wielderOf` fills one scratch object and only `stepHands` calls it: code that runs inside
+  a behaviour for another soldier (a kill → `killSoldier` → `cancelReload`) uses `ownHands(s)`, which allocates.
+- **Events.** `mountId?` is appended to shot, bullet, impact, dryfire, reload, melee, scope, pin and throw, present only
+  for a mount (`mountOf(w)`): every event today is what it was. `weapon` and `kind` are still today's unions.
+- **Test-only items** (`test-…`) work end to end in the sim — a gun, a blade, a magazine with stages of its own
+  (tests/sim-items-behaviours.test.ts) — but `WeaponItem.id` is still typed as today's union, so tests cast; P3b's
+  `ItemInstance.def` ends that.
+
 **P3b — Items: the inventory (F3)** (items agent, L; after P3a and P1.5)
 1. Sim: `ItemInstance`, `Soldier.items / hand / lastHand / picks / busy`, `state.nextItemUid`; categories (0–3 as
    today), switching, the wheel, Q, belts, `give`; pickups carry instances; `activeWeapon` → `heldDef`; fixtures
