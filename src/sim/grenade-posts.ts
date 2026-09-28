@@ -40,6 +40,7 @@ export const PROP_SURFACE: Readonly<Partial<Record<PropKind, Surface>>> = {
   rack: "wood",
   floodlight: "metal",
   sign: "wood",
+  streetlight: "metal",
 };
 
 /** The map's blocking props as posts: the circle bodies walk round (PROP_INFO.block × scale). */

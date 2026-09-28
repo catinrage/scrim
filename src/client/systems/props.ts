@@ -9,13 +9,13 @@
 import { damp } from "../../core/math";
 import type { CasterView } from "../../render/frame";
 import type { EntityShaderId } from "../../render/glsl/entities";
-import { PROP_INFO, type PropKind, type PropPlacement } from "../../sim/map-types";
+import { PROP_INFO, STREET_ARM, type PropKind, type PropPlacement } from "../../sim/map-types";
 import { registerDebug } from "../debug-ext";
 import { eyeSight } from "../visibility";
 import { OCC_ANGLES } from "../../render/occlusion-layout";
 import { EYE_HEIGHT } from "../../sim/types";
 import { occlusionRows, rowSeesAt, type RowLight } from "../sight";
-import { floodlightsOn, lanternPower } from "./map-lights";
+import { floodlightPower, floodlightsOn, lanternPower } from "./map-lights";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
 import type { ClientContext, ClientSystem } from "../system";
 import { worldStats } from "./world-debug";
@@ -164,6 +164,7 @@ export function propsSystem(): ClientSystem {
       const gust = out.sky.gust;
       const hours = ctx.settings.timeOfDay;
       const flood = floodlightsOn(hours);
+      const street = floodlightPower(hours);
       worldStats.props = 0;
       casters.length = 0;
       for (let i = 0; i < props.length; i++) {
@@ -194,6 +195,17 @@ export function propsSystem(): ClientSystem {
             if (!overlaps(b, view)) continue;
             const col = light.color;
             add(ctx, out, "lamp", b, 0, ORDER.lamp, four(P0, p.x, p.y, light.height, 1), four(P1, p.seed, flood * lampFlicker(t * 0.2, p.seed, false), p.rot, s), four(P2, col[0], col[1], col[2], 0));
+            continue;
+          }
+          case "streetlight": {
+            const light = PROP_INFO.streetlight.light!;
+            caster(i, p, 0);
+            const arm = STREET_ARM * s;
+            projectedBounds(p.x + Math.cos(p.rot) * arm * 0.5, p.y + Math.sin(p.rot) * arm * 0.5, arm * 0.5 + 0.45 * s, 0, (light.height + 0.3) * s, 0, cam.x, cam.y, H, b);
+            if (!overlaps(b, view)) continue;
+            const glow = Math.min(1, street * 2.2) * lampFlicker(t * 0.3, p.seed, false);
+            const col = light.color;
+            add(ctx, out, "streetlight", b, 0, ORDER.lamp, four(P0, p.x, p.y, (light.height + 0.2) * s, arm), four(P1, p.seed, glow, p.rot, s), four(P2, col[0], col[1], col[2], 0));
             continue;
           }
           case "dome":

@@ -77,7 +77,7 @@ export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
 };
 
 /** Props drawn as SDF entities. Append-only. */
-export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning" | "sign";
+export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning" | "sign" | "streetlight";
 
 export interface PropInfo {
   /** Radius of the circle that blocks movement (0 = walk through / on a roof). */
@@ -120,7 +120,16 @@ export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
   awning: { block: 0, onRoof: false },
   /** A firing-range distance board on a post (its `label` is the number painted on it). */
   sign: { block: 0.08, onRoof: false, top: 1.13 },
+  /**
+   * A street lamp (appended, Dust Valley): a steel pole, an arm reaching
+   * STREET_ARM m out over the road along `rot`, the lamp under its head; on
+   * from dusk to dawn (client/systems/map-lights.ts).
+   */
+  streetlight: { block: 0.16, onRoof: false, light: { color: [1.0, 0.74, 0.44], radius: 14, height: 5.0 }, stem: 0.08 },
 };
+
+/** How far a street lamp's arm reaches out from its pole (m, at scale 1): the lamp hangs there. */
+export const STREET_ARM = 2.4;
 
 /** Tile under a legend character (defaults: open sand, uncovered). */
 export interface TileSpec {

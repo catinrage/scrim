@@ -107,6 +107,10 @@ export function casterFor(p: PropPlacement, sway: number, out?: CasterView): Cas
       top = 3.3 * s;
       radius = PROP_INFO.floodlight.stem! * s;
       break;
+    case "streetlight":
+      top = (PROP_INFO.streetlight.light!.height + 0.25) * s;
+      radius = PROP_INFO.streetlight.stem! * s;
+      break;
     case "dome":
       top = 3.0 + 0.75 * s;
       radius = 0.62 * s;

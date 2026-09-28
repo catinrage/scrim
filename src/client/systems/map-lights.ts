@@ -10,15 +10,15 @@
 import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
 import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
-import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
+import { PROP_INFO, STREET_ARM, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
 import { darkness, sunElevation } from "../sky";
 import type { ClientSystem } from "../system";
 import { distToRect, lampFlicker, viewRect, type ViewRect } from "../world-props";
 import { worldStats } from "./world-debug";
 
-/** Brightness of each kind of lamp (× its PROP_INFO colour); the floodlight's at full night. */
-export const LAMP_POWER = { lantern: 2.6, tiredLantern: 1.9, floodlight: 14 } as const;
+/** Brightness of each kind of lamp (× its PROP_INFO colour); the floodlight's and the street lamp's at full night. */
+export const LAMP_POWER = { lantern: 2.6, tiredLantern: 1.9, floodlight: 14, street: 11 } as const;
 /** A tunnel lantern is placed smaller (scale < 1): it is old and tired. */
 const TIRED_SCALE = 0.95;
 /** Floodlight cone: full angles of the bright core and of the edge (degrees). */
@@ -85,6 +85,15 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
     const light = PROP_INFO[p.kind].light;
     if (!light) continue;
     const isFlood = p.kind === "floodlight";
+    if (p.kind === "streetlight") {
+      // Street lamps come on with the floodlights, dimly while the sun is still up.
+      if (flood <= 0.01) continue;
+      const radius = light.radius * p.scale;
+      if (distToRect(view, p.x, p.y) > radius + STREET_ARM) continue;
+      const k = LAMP_POWER.street * flood * lampFlicker(time * 0.3, p.seed, false);
+      out.push({ x: p.x + Math.cos(p.rot) * STREET_ARM * p.scale, y: p.y + Math.sin(p.rot) * STREET_ARM * p.scale, z: light.height * p.scale, color: scaled(light.color, k), radius, shadows: true });
+      continue;
+    }
     const tired = p.scale < TIRED_SCALE;
     // The arcade's lanterns take the night shape; the tunnel's tired lamps already leave dark stretches.
     const night = !isFlood && !tired;
