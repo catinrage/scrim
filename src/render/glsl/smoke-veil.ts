@@ -10,7 +10,8 @@
  *  - veiled(c, p, floorT): premultiplied colour c seen through the veil at p,
  *    never fainter than floorT (the local player's VEIL.localMin).
  *  - carveRoot(k, p): a tunnel dug from inside its cloud stays shut round
- *    its root, the shooter (SMOKE_CARVE_LOOK's holes use it too).
+ *    its root, the shooter (SMOKE_CARVE_LOOK's holes too: carveRooted per
+ *    particle in the vertex shader, carveRootAt per fragment).
  *  - veilBubble(q): what is left of the smoke at q round the local eye
  *    (uEye.xy; VEIL.bubble) — the veil and the cloud's puffs both thin there.
  *  - smokeDensity(p), smokeSunDepth(p), smokeSkyDepth(p): the same volume
@@ -38,19 +39,26 @@ export const SMOKE_VEIL = /* glsl */ `
 #define VEIL_ROOT_IN ${f(VEIL.root.in)}
 #define VEIL_ROOT_OUT ${f(VEIL.root.out)}
 
+/** Hole k is a bullet's tunnel dug from inside its cloud (it starts where the shooter stands, not on the rim). */
+bool carveRooted(int k) {
+  vec4 A = uCarveA[k];
+  vec4 c = uSmoke[int(uCarveB[k].y + 0.5)];
+  return length(A.zw - A.xy) >= 1e-3 && length(A.xy - c.xy) < c.z - 0.3;
+}
+
+/** How much of a rooted hole k's opening shows at p: shut round its root, open from VEIL_ROOT_OUT m along it. */
+float carveRootAt(int k, vec2 p) {
+  vec4 A = uCarveA[k];
+  vec2 w = A.zw - A.xy;
+  return smoothstep(VEIL_ROOT_IN, VEIL_ROOT_OUT, dot(p - A.xy, w) / max(length(w), 1e-3));
+}
+
 /**
  * How much of hole k's opening shows at p for its root: a bullet's tunnel dug from inside its cloud
  * stays shut within a metre of where it starts (the shooter), so whoever fires from inside a cloud is
  * not shown by his own tunnel; 1 for a tunnel dug from outside (it opens at the rim) or a blast's disc.
  */
-float carveRoot(int k, vec2 p) {
-  vec4 A = uCarveA[k];
-  vec2 w = A.zw - A.xy;
-  float l = length(w);
-  vec4 c = uSmoke[int(uCarveB[k].y + 0.5)];
-  if (l < 1e-3 || length(A.xy - c.xy) > c.z - 0.3) return 1.0;
-  return smoothstep(VEIL_ROOT_IN, VEIL_ROOT_OUT, dot(p - A.xy, w / l));
-}
+float carveRoot(int k, vec2 p) { return carveRooted(k) ? carveRootAt(k, p) : 1.0; }
 
 /** What is left of the smoke at q round the local player's eye: 1 − VEIL_BUBBLE_THIN close by, 1 further off. */
 float veilBubble(vec2 q) {

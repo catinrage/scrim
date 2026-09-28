@@ -201,7 +201,7 @@ export const SMOKE_SCENARIOS: Scenarios = {
         }
         const into = (results[name] ??= {});
         (into.total ??= []).push(b.gpu.median);
-        for (const pass of ["scene", "entities", "lit", "glow"]) (into[pass] ??= []).push(b.gpu.medians[pass] ?? 0);
+        for (const [pass, ms] of Object.entries(b.gpu.medians)) (into[pass] ??= []).push(ms);
       }
     }
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
