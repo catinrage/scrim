@@ -54,6 +54,8 @@ export const NAV = {
   giveUp: 3,
   /** Giving way: how far ahead (m) a direction must have room for a body. */
   yieldRoom: 0.5,
+  /** A* gives up after expanding this many tiles, or a quarter of a bigger map's (Dust Valley: 6,144). */
+  searchNodes: 4000,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -159,7 +161,7 @@ function plan(map: GameMap, s: Soldier, b: BotBrain): boolean {
   const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;
-  const tiles = findPath(grid, start.x, start.y, end.x, end.y);
+  const tiles = findPath(grid, start.x, start.y, end.x, end.y, Math.max(NAV.searchNodes, (map.w * map.h) >> 2));
   if (!tiles) return false;
   const inTile = Math.floor(b.goalX) === end.x && Math.floor(b.goalY) === end.y;
   const last = inTile ? { x: b.goalX, y: b.goalY } : { x: end.x + 0.5, y: end.y + 0.5 };

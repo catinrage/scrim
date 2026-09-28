@@ -3,10 +3,11 @@
  * the game loads (Dust Yard since M1; the M0 test yard stays for tests).
  */
 import type { MapDef } from "../sim/map-types";
+import { DUST_VALLEY } from "./dust-valley";
 import { DUST_YARD } from "./dust-yard";
 import { TEST_YARD } from "./test-yard";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY];
 
 export const DEFAULT_MAP_ID = DUST_YARD.id;
 
