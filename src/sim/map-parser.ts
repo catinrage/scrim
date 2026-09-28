@@ -183,5 +183,6 @@ function applyTile(
   if (spec.rubble) flags |= TILE_FLAG.Rubble;
   if (spec.cracks) flags |= TILE_FLAG.Cracks;
   if (spec.trim) flags |= TILE_FLAG.Trim;
+  if (spec.lane) flags |= TILE_FLAG.Lane;
   out.flags[i] = flags;
 }

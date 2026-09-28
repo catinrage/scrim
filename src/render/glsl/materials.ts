@@ -19,6 +19,8 @@
  */
 import { FLOOR, SOLID, SOLID_HEIGHT, TILE_FLAG, WALL } from "../../sim/map-types";
 import { FLOOR_MATERIALS } from "./materials-floor";
+import { GROUND_MATERIALS } from "./materials-ground";
+import { ROCK_MATERIALS } from "./materials-rock";
 import { TOP_MATERIALS } from "./materials-top";
 import { WALL_MATERIALS } from "./materials-wall";
 
@@ -33,6 +35,10 @@ export const MATERIALS = /* glsl */ `
 #define WALL_SANDBAG ${WALL.sandbag}
 #define WALL_PLASTER ${WALL.plaster}
 #define WALL_METAL ${WALL.metal}
+#define WALL_ROCK ${WALL.rock}
+#define WALL_CONCRETE ${WALL.concrete}
+#define FLOOR_CONCRETE ${FLOOR.concrete}
+#define FLOOR_GRAVEL ${FLOOR.gravel}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
 #define FLAG_CRACKS ${TILE_FLAG.Cracks}
 #define FLAG_TRIM ${TILE_FLAG.Trim}
@@ -78,8 +84,10 @@ vec3 vnoiseD(vec2 p) {
 }
 
 ${FLOOR_MATERIALS}
+${GROUND_MATERIALS}
 ${WALL_MATERIALS}
 ${TOP_MATERIALS}
+${ROCK_MATERIALS}
 
 // ----------------------------------------------------------------- floors ---
 
@@ -109,6 +117,9 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
   if (!sandy) {
     if (mat == FLOOR_EARTH) m = earthMat(p);
     else if (mat == FLOOR_PLANKS) m = planksMat(p);
+    else if (mat == FLOOR_ASPHALT) m = asphaltMat(p, t, ti);
+    else if (mat == FLOOR_CONCRETE) m = concreteMat(p);
+    else if (mat == FLOOR_GRAVEL) m = gravelMat(p);
     else {
       bool setts = mat == FLOOR_STONE;
       m = slabMat(p, setts ? 2.0 : 1.0, setts ? vec3(0.43, 0.39, 0.34) : vec3(0.66, 0.56, 0.43), setts ? vec3(0.57, 0.51, 0.43) : vec3(0.8, 0.7, 0.55), setts || (ti.flags & FLAG_CRACKS) != 0 || ti.variant > 0.6);
@@ -197,6 +208,10 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
   } else if (wm == WALL_METAL) {
     if (isTop) m = metalTop(q, e, eg);
     else m = metalFace(q, n, T);
+  } else if (wm == WALL_ROCK) {
+    m = rockSurface(isTop, q, nIn, T, B, e, eg);
+  } else if (wm == WALL_CONCRETE) {
+    m = concreteSurface(isTop, q, nIn, T, B, e, eg);
   } else if (top < LOW_TOP) {
     m = rubbleSurface(q * (isTop ? vec2(3.2) : vec2(3.2, 4.2)), nIn, T, B);
     if (isTop) m.n = normalize(m.n + vec3(-eg * (1.0 - smoothstep(0.0, 0.1, e)) * 0.8, 0.0));
@@ -228,7 +243,7 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     else if (heightAt(t - side + front) >= z) inner = fu;
     if (heightAt(t + side) < z) { if (1.0 - fu < corner) { corner = 1.0 - fu; cornerSign = 1.0; } }
     else if (heightAt(t + side + front) >= z) inner = min(inner, 1.0 - fu);
-    if ((wm == WALL_SANDSTONE || wm == WALL_PLASTER) && corner < 0.12) {
+    if ((wm == WALL_SANDSTONE || wm == WALL_PLASTER || wm == WALL_ROCK) && corner < 0.12) {
       float jag = (vnoise(q * 17.0) - 0.5) * 0.05 + (vnoise(q * 4.0) - 0.5) * 0.03;
       float b = 1.0 - smoothstep(0.0, 0.07, corner + jag);
       m.n = normalize(m.n + T * cornerSign * b * 1.1);

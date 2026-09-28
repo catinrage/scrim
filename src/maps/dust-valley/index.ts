@@ -39,7 +39,7 @@ export function buildDustValley(): MapDef {
   town(b);
   desert(b);
   // Where the ridges meet what was built at their foot: rock over the corners no one could use.
-  sealBorder(b, 7, Math.floor(SPOTS.plaza.x), Math.floor(SPOTS.plaza.y));
+  sealBorder(b, 7, Math.floor(SPOTS.plaza.x), Math.floor(SPOTS.plaza.y), "rock");
   b.pruneRoofProps();
   return encodeMap(b, { id: "dust-valley", name: "Dust Valley", radarRange: VALLEY_RADAR_RANGE });
 }

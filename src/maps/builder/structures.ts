@@ -6,7 +6,7 @@
  * tile rectangles; see map-builder.ts for the layers.
  */
 import type { RoadKind } from "../../sim/map-placements";
-import type { FloorName, SolidName, WallName } from "../../sim/map-types";
+import { TILE_FLAG, type FloorName, type SolidName, type WallName } from "../../sim/map-types";
 import { rect, type MapBuilder, type Rect, type SolidOpts } from "./map-builder";
 
 // --------------------------------------------------------------- roads ---
@@ -22,6 +22,8 @@ export interface RoadOpts {
   readonly keepSolids?: boolean;
   /** The drivable width the road graph records, when less than the band (a checkpoint's lane between barriers). */
   readonly lane?: number;
+  /** Paint the dashed centre line (TILE_FLAG.Lane) from node to node (clearLanes() takes it off junctions). */
+  readonly lanes?: boolean;
 }
 
 /**
@@ -38,18 +40,38 @@ export function road(b: MapBuilder, from: string, to: string, o: RoadOpts): Rect
   const band = horizontal
     ? { x0: Math.round(Math.min(a.x, c.x) - half), x1: Math.round(Math.max(a.x, c.x) + half), y0: Math.round(a.y - half), y1: Math.round(a.y + half) }
     : { x0: Math.round(a.x - half), x1: Math.round(a.x + half), y0: Math.round(Math.min(a.y, c.y) - half), y1: Math.round(Math.max(a.y, c.y) + half) };
+  // Laid over another road (a junction, the next stretch of a straight road): repaint it, keeping its marks.
+  const lay = (r: Rect, floor: FloorName, overRoads: boolean) =>
+    b.each(r, (x, y, i) => {
+      const t = rect(x, y, 1, 1);
+      if (o.keepSolids || (b.roadTiles[i] === 1 && b.isOpen(x, y))) {
+        if (overRoads || b.roadTiles[i] !== 1) b.paint(t, floor);
+      } else b.ground(t, floor);
+    });
   if (o.shoulder) {
     const s = o.shoulder.width;
     const outer = horizontal ? { ...band, y0: band.y0 - s, y1: band.y1 + s } : { ...band, x0: band.x0 - s, x1: band.x1 + s };
-    if (o.keepSolids) b.paint(outer, o.shoulder.floor);
-    else b.ground(outer, o.shoulder.floor);
+    // A shoulder never paints over another road's surface.
+    lay(outer, o.shoulder.floor, false);
     b.markRoad(outer);
   }
-  if (o.keepSolids) b.paint(band, o.floor);
-  else b.ground(band, o.floor);
+  lay(band, o.floor, true);
   b.markRoad(band);
+  if (o.lanes) {
+    // The rows either side of the middle (even widths), or the middle row (odd), between the nodes.
+    const mid = horizontal ? a.y : a.x;
+    const rows = o.width % 2 === 0 ? [Math.round(mid) - 1, Math.round(mid)] : [Math.floor(mid)];
+    const from = Math.floor(Math.min(horizontal ? a.x : a.y, horizontal ? c.x : c.y));
+    const to = Math.ceil(Math.max(horizontal ? a.x : a.y, horizontal ? c.x : c.y));
+    for (const r of rows) b.flag(horizontal ? { x0: from, y0: r, x1: to, y1: r + 1 } : { x0: r, y0: from, x1: r + 1, y1: to }, TILE_FLAG.Lane);
+  }
   b.roadEdge(a.id, c.id, o.lane ?? o.width, o.kind);
   return band;
+}
+
+/** Take the centre line off a junction: no Lane flag within `r` tiles of (x, y). */
+export function clearLanes(b: MapBuilder, x: number, y: number, r: number): void {
+  b.flag({ x0: Math.floor(x - r), y0: Math.floor(y - r), x1: Math.ceil(x + r), y1: Math.ceil(y + r) }, TILE_FLAG.Lane, false);
 }
 
 // ----------------------------------------------------------- buildings ---
@@ -120,10 +142,14 @@ export interface Gate {
 /** A wall round a rectangle (its outermost ring, `thickness` tiles) with gates cut through it. */
 export function wallRing(b: MapBuilder, r: Rect, o: SolidOpts & { height: SolidName; thickness?: number; gates?: readonly Gate[] }): void {
   const t = o.thickness ?? 1;
-  const under = new Map<number, FloorName>();
-  for (const g of o.gates ?? []) gateTiles(r, g, t, (x, y) => under.set(b.index(x, y), g.floor ?? b.floorAt(x, y)));
+  // What lay in each gateway before the wall (its floor, and its marks when it was open ground: a road's centre line).
+  const under = new Map<number, { floor: FloorName; flags: number }>();
+  for (const g of o.gates ?? []) gateTiles(r, g, t, (x, y) => under.set(b.index(x, y), { floor: g.floor ?? b.floorAt(x, y), flags: b.isOpen(x, y) ? b.flags[b.index(x, y)]! : 0 }));
   for (let k = 0; k < t; k++) b.ring({ x0: r.x0 + k, y0: r.y0 + k, x1: r.x1 - k, y1: r.y1 - k }, o.height, o);
-  for (const [i, floor] of under) b.ground(rect(i % b.w, Math.floor(i / b.w), 1, 1), floor);
+  for (const [i, was] of under) {
+    b.ground(rect(i % b.w, Math.floor(i / b.w), 1, 1), was.floor);
+    b.flags[i] = was.flags;
+  }
 }
 
 function gateTiles(r: Rect, g: Gate, t: number, fn: (x: number, y: number) => void): void {

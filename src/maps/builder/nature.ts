@@ -6,7 +6,7 @@
  * minimum spacing where a test allows.
  */
 import { hash2, type Rng } from "../../core/rng";
-import { TILE_FLAG, type FloorName } from "../../sim/map-types";
+import { TILE_FLAG, type FloorName, type WallName } from "../../sim/map-types";
 import type { MapBuilder, Rect } from "./map-builder";
 
 /** Smooth value noise in [0, 1) at (x, y) with features `scale` tiles apart. */
@@ -44,16 +44,16 @@ export interface RidgeDepths {
  * tiles deep (± `wobble` by noise) — a tall cliff face stepping down through
  * wall-height and low ledges to loose stones on the sand at its foot.
  */
-export function ridges(b: MapBuilder, depth: RidgeDepths, wobble: number, salt: number): void {
+export function ridges(b: MapBuilder, depth: RidgeDepths, wobble: number, salt: number, wall: WallName = "sandstone"): void {
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
       const edge = Math.min(x, y, b.w - 1 - x, b.h - 1 - y);
       // The deepest of the sides' reaches here (each side's depth counted from its own edge).
       const n = (fbm2(x, y, 9, b.seed + salt) - 0.5) * 2 * wobble;
       const into = Math.max(depth.n - y, depth.s - (b.h - 1 - y), depth.w - x, depth.e - (b.w - 1 - x)) + n;
-      if (edge === 0 || into > 2.2) b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "tall");
-      else if (into > 1.2) b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "wall");
-      else if (into > 0.4) b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "low");
+      if (edge === 0 || into > 2.2) b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "tall", { wall });
+      else if (into > 1.2) b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "wall", { wall });
+      else if (into > 0.4) b.block({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, "low", { wall });
       else if (into > -1.2 && b.isOpen(x, y)) b.flag({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, TILE_FLAG.Rubble);
     }
   }
@@ -69,6 +69,8 @@ export interface OutcropOpts {
   readonly ragged?: number;
   /** Stretch along x (> 1) or y (< 1). */
   readonly aspect?: number;
+  /** What it is made of (default sandstone; natural rock: "rock"). */
+  readonly material?: WallName;
 }
 
 /**
@@ -95,9 +97,10 @@ export function outcrop(b: MapBuilder, cx: number, cy: number, o: OutcropOpts, s
       const n = (fbm2(x, y, 3.2, b.seed + salt) - 0.5) * 2 * ragged;
       const d = Math.hypot(dx, dy) / R + n * 0.55;
       const t = { x0: x, y0: y, x1: x + 1, y1: y + 1 };
-      if (d < tall) b.block(t, "tall");
-      else if (d < wall) b.block(t, "wall");
-      else if (d < 1) b.block(t, "low");
+      const stone = { wall: o.material ?? "sandstone" } as const;
+      if (d < tall) b.block(t, "tall", stone);
+      else if (d < wall) b.block(t, "wall", stone);
+      else if (d < 1) b.block(t, "low", stone);
       else if (d < 1.35) b.flag(t, TILE_FLAG.Rubble);
     }
   }
@@ -165,7 +168,7 @@ export function nearRoad(b: MapBuilder, x: number, y: number, r: number): boolea
  * off from (x, y) or squeezed to a tile's width between two solids. Repeats
  * until nothing changes (filling can squeeze a neighbour).
  */
-export function sealBorder(b: MapBuilder, margin: number, x: number, y: number): number {
+export function sealBorder(b: MapBuilder, margin: number, x: number, y: number, wall: WallName = "sandstone"): number {
   let filled = 0;
   for (let pass = 0; pass < 20; pass++) {
     const seen = new Uint8Array(b.w * b.h);
@@ -189,7 +192,7 @@ export function sealBorder(b: MapBuilder, margin: number, x: number, y: number):
         if (!b.isOpen(tx, ty) || Math.min(tx, ty, b.w - 1 - tx, b.h - 1 - ty) > margin) continue;
         const squeezed = (b.isSolid(tx - 1, ty) && b.isSolid(tx + 1, ty)) || (b.isSolid(tx, ty - 1) && b.isSolid(tx, ty + 1));
         if (!seen[b.index(tx, ty)] || squeezed) {
-          b.block({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1 }, "low");
+          b.block({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1 }, "low", { wall });
           changed++;
         }
       }

@@ -67,8 +67,8 @@ function plaza(b: MapBuilder): void {
   // Technicals parked at the plaza's edges.
   b.entity("pickup", 148.5, 74.5, -Math.PI / 2, RAIDERS);
   b.entity("pickup", 162.5, 74.5, -Math.PI / 2, RAIDERS);
-  b.prop("floodlight", 146.5, 72.5, { rot: -Math.PI / 4 });
-  b.prop("floodlight", 166.5, 61.5, { rot: (3 * Math.PI) / 4 });
+  b.prop("streetlight", 146.6, 77.4, { rot: -Math.PI / 4 });
+  b.prop("streetlight", 166.4, 57.6, { rot: (3 * Math.PI) / 4 });
   b.waypoint(149, 66).waypoint(163, 66).waypoint(156, 58).waypoint(156, 76).waypoint(160, 62);
 }
 

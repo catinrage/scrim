@@ -26,6 +26,7 @@ describe("map builder", () => {
     b.block(rect(8, 3, 2, 2), "wall", { wall: "plaster", trim: true, roof: "stone" });
     b.block(rect(11, 3, 1, 1), "low", { wall: "crate" });
     b.paint(rect(3, 8, 6, 2), "earth");
+    b.ground(rect(3, 12, 6, 2), "asphalt").flag(rect(3, 12, 6, 1), TILE_FLAG.Lane);
     b.waypoint(5, 9).dummy(12, 9, 1);
     b.prop("palm", 14.3, 9.7).entity("tank", 16, 11, 0, { team: 1 }).lookout(rect(3, 3, 2, 2), 20);
     const def = encodeMap(b, { id: "trip", name: "Trip" });

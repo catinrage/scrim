@@ -20,16 +20,16 @@ const TASK_FORCE = { team: 1 } as const;
 export function checkpoint(b: MapBuilder): void {
   // The canopy: a covered strip across the road on four pillars off its verges.
   b.cover(rect(65, 61, 4, 12));
-  b.ground(rect(65, 60, 4, 1), "paving", { covered: true });
-  b.ground(rect(65, 73, 4, 1), "paving", { covered: true });
-  for (const [x, y] of [[65, 60], [68, 60], [65, 73], [68, 73]] as const) b.block(rect(x, y, 1, 1), "wall", { wall: "plaster", covered: true });
+  b.ground(rect(65, 60, 4, 1), "concrete", { covered: true });
+  b.ground(rect(65, 73, 4, 1), "concrete", { covered: true });
+  for (const [x, y] of [[65, 60], [68, 60], [65, 73], [68, 73]] as const) b.block(rect(x, y, 1, 1), "wall", { wall: "concrete", covered: true });
   // Guard booths facing the lane.
-  building(b, rect(61, 55, 5, 5), { height: "wall", wall: "plaster", hollow: "paving", doors: [{ x: 63, y: 59, w: 2 }] });
-  building(b, rect(69, 74, 5, 5), { height: "wall", wall: "plaster", hollow: "paving", doors: [{ x: 70, y: 74, w: 2 }] });
+  building(b, rect(61, 55, 5, 5), { height: "wall", wall: "concrete", hollow: "concrete", doors: [{ x: 63, y: 59, w: 2 }] });
+  building(b, rect(69, 74, 5, 5), { height: "wall", wall: "concrete", hollow: "concrete", doors: [{ x: 70, y: 74, w: 2 }] });
   // Barriers: two-tile blocks on the road's outer strips, leaving the middle lane (y 64–69).
   for (const x of [58, 62, 70, 74]) {
-    b.block(rect(x, 62, 2, 2), "low", { wall: "metal" });
-    b.block(rect(x, 70, 2, 2), "low", { wall: "metal" });
+    b.block(rect(x, 62, 2, 2), "low", { wall: "concrete" });
+    b.block(rect(x, 70, 2, 2), "low", { wall: "concrete" });
   }
   // Sandbag walls along the verges, with gaps to walk through.
   b.block(rect(56, 59, 3, 1), "low", { wall: "sandbag" });
@@ -57,9 +57,9 @@ export function crossroads(b: MapBuilder): void {
   b.ground(rect(86, 54, 5, 5), "paving");
   b.prop("well", 88.5, 56.5);
   b.prop("palm", 86.6, 59.8, { scale: 1.05 }).prop("palm", 90.9, 53.8, { scale: 0.9 }).prop("palm", 84.8, 55.4);
-  // Lamps on poles at two corners, lighting the junction.
-  b.prop("floodlight", 91.5, 60.5, { rot: Math.PI / 4 });
-  b.prop("floodlight", 100.5, 73.5, { rot: (-3 * Math.PI) / 4 });
+  // Street lamps on two corners, their arms out over the junction.
+  b.prop("streetlight", 90.6, 60.6, { rot: Math.PI / 4 });
+  b.prop("streetlight", 100.4, 73.4, { rot: (-3 * Math.PI) / 4 });
   b.entity("car", 106.5, 61.2, Math.PI);
   b.entity("item", 82.5, 75.5, 0, { item: "scattergun" });
   b.waypoint(89, 58).waypoint(102, 58).waypoint(82, 76).waypoint(104, 71).waypoint(88, 66).waypoint(103, 66);

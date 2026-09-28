@@ -14,7 +14,7 @@ import { botGrid } from "../src/sim/bot-nav";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { footprintPoints, PLACEMENT_KINDS, placementTeam, roadNeighbours, roadsConnected, type PlacementKind } from "../src/sim/map-placements";
-import { PROP_INFO, type MapData } from "../src/sim/map-types";
+import { FLOOR, PROP_INFO, TILE_FLAG, WALL, type MapData } from "../src/sim/map-types";
 import { findPath } from "../src/sim/pathfinding";
 
 const data: MapData = parseMap(DUST_VALLEY);
@@ -214,6 +214,25 @@ describe("Dust Valley", () => {
       } else if (map.isSolid(tx, ty)) bad.push(`${p.kind} at ${p.x},${p.y} stands in a wall`);
     }
     expect(bad).toEqual([]);
+  });
+
+  test("made of the right stuff: asphalt highway with its centre line, rock ridges and outcrops, a concrete apron", () => {
+    const at2 = (x: number, y: number) => y * data.w + x;
+    // The highway between the checkpoint and the crossroads: asphalt kerb to kerb, the lane rows either side of y 67.
+    for (let y = 62; y < 72; y++) expect(data.floor[at2(84, y)]).toBe(FLOOR.asphalt);
+    expect([66, 67].every((y) => (data.flags[at2(84, y)]! & TILE_FLAG.Lane) !== 0)).toBe(true);
+    expect((data.flags[at2(84, 64)]! & TILE_FLAG.Lane) === 0).toBe(true);
+    // No centre line across the crossroads.
+    expect((data.flags[at2(96, 66)]! & TILE_FLAG.Lane) === 0).toBe(true);
+    // The valley's walls and its outcrops are rock, not masonry.
+    expect(data.wall[at2(0, 60)]).toBe(WALL.rock);
+    expect(data.wall[at2(96, 0)]).toBe(WALL.rock);
+    expect(data.floor[at2(15, 55)]).toBe(FLOOR.concrete);
+    // The base's yard is gravel (the most of its open ground).
+    const counts = new Map<number, number>();
+    const r = DISTRICTS.base;
+    for (let y = r.y0 + 1; y < r.y1 - 1; y++) for (let x = r.x0 + 1; x < r.x1 - 1; x++) if (!map.isSolid(x, y)) counts.set(data.floor[at2(x, y)]!, (counts.get(data.floor[at2(x, y)]!) ?? 0) + 1);
+    expect([...counts].sort((a, b) => b[1] - a[1])[0]![0]).toBe(FLOOR.gravel);
   });
 
   test("lit at night: lamps in every inhabited district", () => {

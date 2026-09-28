@@ -20,7 +20,7 @@ export const WADI: readonly (readonly [number, number])[] = [
 ];
 
 export function terrain(b: MapBuilder): void {
-  ridges(b, { n: 5.5, s: 5.5, w: 4, e: 4 }, 2.6, 11);
+  ridges(b, { n: 5.5, s: 5.5, w: 4, e: 4 }, 2.6, 11, "rock");
   // Spurs: the ridges reach into the valley here and there.
   const spurs: readonly [number, number, number, number][] = [
     [84, 5, 6, 1.6],
@@ -31,7 +31,7 @@ export function terrain(b: MapBuilder): void {
     [189, 40, 4, 0.8],
     [3, 110, 5, 0.8],
   ];
-  spurs.forEach(([x, y, r, aspect], i) => outcrop(b, x, y, { radius: r, aspect, tall: 0.5, wall: 0.75 }, 200 + i));
+  spurs.forEach(([x, y, r, aspect], i) => outcrop(b, x, y, { radius: r, aspect, tall: 0.5, wall: 0.75, material: "rock" }, 200 + i));
   // Hardpan and grit across the sand: broad patches of packed earth, the odd stony flat.
   const sandy = (x: number, y: number) => b.floorAt(x, y) === "sand";
   const flats: readonly [number, number, number, number][] = [

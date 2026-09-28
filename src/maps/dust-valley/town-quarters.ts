@@ -148,7 +148,7 @@ function tunnel(b: MapBuilder): void {
   b.waypoint(166, 89).waypoint(174, 83);
 }
 
-/** Lamps on poles along the gate street's north side. */
+/** Street lamps along the gate street's north side, their arms out over the asphalt. */
 function streetLamps(b: MapBuilder): void {
-  for (const x of [128.5, 139.5, 150.5]) if (b.isOpen(Math.floor(x), 61)) b.prop("floodlight", x, 61.5, { rot: Math.PI / 2 });
+  for (const x of [130.5, 141.5]) if (b.isOpen(Math.floor(x), 61)) b.prop("streetlight", x, 61.4, { rot: Math.PI / 2 });
 }

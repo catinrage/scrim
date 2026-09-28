@@ -20,8 +20,8 @@ const TEAM = { team: 1 } as const;
 
 export function base(b: MapBuilder): void {
   const R = DISTRICTS.base;
-  // Packed earth inside (the roads keep their own surface).
-  b.paint(R, "earth", (x, y) => b.floorAt(x, y) === "sand");
+  // Gravel inside (the roads keep their own surface).
+  b.paint(R, "gravel", (x, y) => b.floorAt(x, y) === "sand" || b.floorAt(x, y) === "earth");
   wallRing(b, R, {
     height: "wall",
     wall: "sandbag",
@@ -56,7 +56,7 @@ function towersAndBastions(b: MapBuilder): void {
 
 function motorPool(b: MapBuilder): void {
   // The vehicle bay: a metal shed backing onto the north-west corner, open to the apron between two pillars.
-  building(b, rect(6, 38, 18, 11), { height: "wall", wall: "metal", hollow: "paving", doors: [{ x: 7, y: 48, w: 5 }, { x: 13, y: 48, w: 5 }, { x: 19, y: 48, w: 4 }] });
+  building(b, rect(6, 38, 18, 11), { height: "wall", wall: "metal", hollow: "concrete", doors: [{ x: 7, y: 48, w: 5 }, { x: 13, y: 48, w: 5 }, { x: 19, y: 48, w: 4 }] });
   b.block(rect(6, 38, 3, 3), "tall", { wall: "metal" });
   b.entity("humvee", 10.5, 43.5, Math.PI / 2, TEAM);
   b.entity("humvee", 15.5, 43.5, Math.PI / 2, TEAM);
@@ -65,8 +65,8 @@ function motorPool(b: MapBuilder): void {
   b.block(rect(18, 39, 1, 1), "low", { wall: "crate" });
   b.prop("barrel", 22.4, 39.7).prop("barrel", 22.5, 40.6).prop("barrel", 8.4, 47.4);
   b.prop("lantern", 13, 45.5).prop("lantern", 18, 45.5);
-  // The apron: paved, the tanks parked nose to the road.
-  b.ground(rect(7, 49, 17, 13), "paving");
+  // The apron: concrete, the tanks parked nose to the road.
+  b.ground(rect(7, 49, 17, 13), "concrete");
   b.entity("tank", 15.5, 53.5, 0, TEAM);
   b.entity("tank", 15.5, 58.5, 0, TEAM);
   b.prop("floodlight", 22.5, 49.5, { rot: (3 * Math.PI) / 4 });
@@ -77,7 +77,7 @@ function commandYard(b: MapBuilder): void {
   // Containers in rows, lanes between them.
   for (const [x, y, w] of [[33, 41, 6], [41, 41, 3], [33, 45, 4], [39, 45, 5], [35, 49, 6]] as const) b.block(rect(x, y, w, 2), "wall", { wall: "metal" });
   // The command post: a plastered block with a room inside, its door on the road.
-  building(b, rect(33, 53, 10, 8), { height: "wall", wall: "plaster", hollow: "paving", doors: [{ x: 37, y: 60, w: 2 }, { x: 42, y: 56, w: 2 }] });
+  building(b, rect(33, 53, 10, 8), { height: "wall", wall: "concrete", hollow: "concrete", doors: [{ x: 37, y: 60, w: 2 }, { x: 42, y: 56, w: 2 }] });
   b.prop("lantern", 37.5, 56.5);
   b.block(rect(34, 54, 2, 1), "low", { wall: "crate" });
   // The supply dump: crate stacks and drums behind a sandbag wall.
@@ -109,12 +109,12 @@ function spawnYard(b: MapBuilder): void {
 }
 
 function helipad(b: MapBuilder): void {
-  b.ground(rect(35, 75, 13, 13), "paving");
-  helipadH(b, 35, 75, 13, "stone");
+  b.ground(rect(35, 75, 13, 13), "concrete");
+  helipadH(b, 35, 75, 13, "paving");
   b.prop("floodlight", 34.5, 74.5, { rot: Math.PI / 4 });
   b.prop("floodlight", 48.5, 87.5, { rot: (-3 * Math.PI) / 4 });
   // The ops hut and the drone station beside it.
-  building(b, rect(33, 89, 7, 5), { height: "wall", wall: "plaster", hollow: "paving", doors: [{ x: 36, y: 89, w: 2 }] });
+  building(b, rect(33, 89, 7, 5), { height: "wall", wall: "concrete", hollow: "concrete", doors: [{ x: 36, y: 89, w: 2 }] });
   b.prop("lantern", 36.5, 91.5);
   b.entity("drone-station", 42.5, 91.5, -Math.PI / 2, TEAM);
   b.prop("barrel", 41.3, 94.3).prop("barrel", 42.2, 94.8);

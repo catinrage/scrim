@@ -43,6 +43,7 @@ export function tileSpec(solid: number, floor: number, wall: number, flags: numb
   if (flags & TILE_FLAG.Covered) spec.covered = true;
   if (flags & TILE_FLAG.Rubble) spec.rubble = true;
   if (flags & TILE_FLAG.Cracks) spec.cracks = true;
+  if (flags & TILE_FLAG.Lane) spec.lane = true;
   return spec;
 }
 
@@ -68,6 +69,7 @@ function normalise(t: TileSpec): TileSpec {
   if (t.rubble) flags |= TILE_FLAG.Rubble;
   if (t.cracks) flags |= TILE_FLAG.Cracks;
   if (t.trim) flags |= TILE_FLAG.Trim;
+  if (t.lane) flags |= TILE_FLAG.Lane;
   return tileSpec(solid, floor, wall, flags);
 }
 

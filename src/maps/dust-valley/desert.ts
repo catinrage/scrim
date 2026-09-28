@@ -34,7 +34,7 @@ const OUTCROPS: readonly (readonly [number, number, OutcropOpts])[] = [
 ];
 
 export function desert(b: MapBuilder): void {
-  OUTCROPS.forEach(([x, y, o], i) => outcrop(b, x, y, o, 600 + i));
+  OUTCROPS.forEach(([x, y, o], i) => outcrop(b, x, y, { material: "rock", ...o }, 600 + i));
   oasis(b);
   ruins(b);
   cover(b);

@@ -32,13 +32,21 @@ export const COVERED_ROOF_HEIGHT = 2.2;
  */
 export const HEIGHT_UNITS_PER_METRE = 80;
 
-/** Floor materials (open tiles, and the ground under markers). Append-only. */
-export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4 } as const;
+/**
+ * Floor materials (open tiles, and the ground under markers). Append-only
+ * (four bits in the tile texture: at most 16). Appended for Dust Valley:
+ * asphalt (roads, with painted lines), concrete (aprons, pads), gravel.
+ */
+export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4, asphalt: 5, concrete: 6, gravel: 7 } as const;
 export type FloorName = keyof typeof FLOOR;
 export type FloorMaterial = (typeof FLOOR)[FloorName];
 
-/** Wall materials (solid tiles). Append-only. */
-export const WALL = { sandstone: 0, crate: 1, sandbag: 2, plaster: 3, metal: 4 } as const;
+/**
+ * Wall materials (solid tiles). Append-only (four bits in the tile texture).
+ * Appended for Dust Valley: rock (the ridges and outcrops: bedded sandstone,
+ * not masonry), concrete (T-walls, road barriers).
+ */
+export const WALL = { sandstone: 0, crate: 1, sandbag: 2, plaster: 3, metal: 4, rock: 5, concrete: 6 } as const;
 export type WallName = keyof typeof WALL;
 export type WallMaterial = (typeof WALL)[WallName];
 
@@ -52,6 +60,8 @@ export const TILE_FLAG = {
   Cracks: 4,
   /** A solid whose top carries parapet trim (cosmetic). */
   Trim: 8,
+  /** Asphalt beside a road's middle: the dashed centre line is painted along it (appended, Dust Valley's roads). */
+  Lane: 16,
 } as const;
 
 /**
@@ -66,6 +76,9 @@ export const FLOOR_SURFACE: Readonly<Record<FloorName, Surface>> = {
   paving: "stone",
   stone: "stone",
   planks: "wood",
+  asphalt: "stone",
+  concrete: "stone",
+  gravel: "earth",
 };
 
 export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
@@ -74,6 +87,8 @@ export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
   sandbag: "cloth",
   plaster: "stone",
   metal: "metal",
+  rock: "stone",
+  concrete: "stone",
 };
 
 /** Props drawn as SDF entities. Append-only. */
@@ -142,6 +157,8 @@ export interface TileSpec {
   readonly rubble?: boolean;
   readonly cracks?: boolean;
   readonly trim?: boolean;
+  /** Asphalt beside a road's middle, where the centre line is painted (TILE_FLAG.Lane; appended). */
+  readonly lane?: boolean;
 }
 
 /** Something placed on a tile. */

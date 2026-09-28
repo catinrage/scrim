@@ -90,7 +90,7 @@ function square(b: MapBuilder): void {
   b.prop("well", 161.5, 19.5);
   b.prop("palm", 159.3, 17.2, { scale: 1.1 }).prop("palm", 164.2, 22.1).prop("palm", 150.6, 20.4, { scale: 0.95 });
   b.prop("barrel", 145.2, 36.2).prop("barrel", 146, 36.6);
-  b.prop("floodlight", 151.5, 21.5, { rot: Math.PI / 4 });
+  b.prop("streetlight", 151.4, 21.4, { rot: Math.PI / 4 });
 }
 
 /** A grove of date palms in rows against the north ridge, west of the village, on earth. */
