@@ -22,7 +22,7 @@
 import { BUTTON, hasButton, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
 import { fireGun } from "./firing";
-import { stepGrenadeHand } from "./grenades";
+import { stepGrenadeHand } from "./grenade-hand";
 import { heldItem, setScope } from "./loadout";
 import { swingKnife } from "./melee";
 import { dropHeld, tryPickup } from "./pickup";
