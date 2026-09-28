@@ -9,15 +9,28 @@
 import type { SimContext } from "../context";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
-import type { Entity } from "./entity";
-import { kindOf } from "./kinds";
+import { LAYER, type Entity } from "./entity";
+import { entityKinds, kindOf } from "./kinds";
 
-/** What E would act on now (null: nothing in reach). */
+const near: number[] = [];
+let farthest = -1;
+
+/** The longest reach of any kind's E (m). */
+function reachOfAll(): number {
+  if (farthest < 0) {
+    const kinds = entityKinds();
+    for (const id in kinds) farthest = Math.max(farthest, kinds[id]!.interact?.reach ?? 0);
+  }
+  return farthest;
+}
+
+/** What E would act on now (null: nothing in reach). Among the world's hash under LAYER.Interact, in id order. */
 export function interactable(ctx: SimContext, s: Soldier): Entity | null {
   let best: Entity | null = null;
   let bestD = Infinity;
-  for (const e of ctx.state.entities) {
-    if (e.dead) continue;
+  for (const id of ctx.world.near(s.x, s.y, reachOfAll(), LAYER.Interact, near)) {
+    const e = ctx.world.get(id);
+    if (!e) continue;
     const it = kindOf(e).interact;
     if (!it || !it.can(ctx, s, e)) continue;
     const dist = Math.hypot(e.x - s.x, e.y - s.y);

@@ -13,11 +13,15 @@ import { targetsFor } from "./firing";
 import { traceLine, type Target } from "./hitscan";
 import type { Soldier } from "./state";
 import type { WeaponDef } from "./weapons-data";
+import { LAYER } from "./world/entity";
 
 /** Half-angle of the swing (radians). */
 export const MELEE_ARC = 0.7;
 /** Height of the blade (m). */
 export const KNIFE_HEIGHT = 1.1;
+
+/** The bodies in reach of a swing (the world's hash; reused). */
+const near: number[] = [];
 
 /** One swing. `heavy` = the stab. */
 export function swingKnife(ctx: SimContext, s: Soldier, def: WeaponDef, heavy: boolean): void {
@@ -25,7 +29,7 @@ export function swingKnife(ctx: SimContext, s: Soldier, def: WeaponDef, heavy: b
   ctx.emit("melee", { soldierId: s.id, heavy, angle: aim });
   let best: Target | null = null;
   let bestD = Infinity;
-  for (const t of targetsFor(ctx, s)) {
+  for (const t of targetsFor(ctx, s, ctx.world.near(s.x, s.y, def.range, LAYER.Body, near))) {
     const dx = t.x - s.x;
     const dy = t.y - s.y;
     const d = Math.hypot(dx, dy);

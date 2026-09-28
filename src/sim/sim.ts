@@ -16,11 +16,12 @@ import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
 import { idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
 import type { SimContext } from "./context";
-import { createDummies, DUMMY } from "./dummies";
+import { createDummies, DUMMY, type DummyEntity } from "./dummies";
 import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
+import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
 import { botSkin, validSkin } from "./skins";
@@ -28,11 +29,18 @@ import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
 import { stepWeapons } from "./weapons";
-import { PHASE, PHASES, type Phase } from "./world/entity";
+import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
+
+/**
+ * How far round a moving soldier the bodies it may bump are looked for (m):
+ * far more than a tick's move carries it, pushes out of bodies, props and
+ * walls included (a soldier runs 0.08 m a tick; a push is at most two radii).
+ */
+const MOVE_REACH = 2;
 
 export interface SimOptions {
   seed?: number;
@@ -65,6 +73,10 @@ export class Sim implements SimContext {
   readonly seed: number;
   /** The entity store over `state.entities` (sim/world/world.ts). */
   readonly world: World;
+  /** The movement bodies of one soldier's move, their circles and the query's ids (reused). */
+  private readonly moveBodies: CircleObstacle[] = [];
+  private readonly circles: CircleObstacle[] = [];
+  private readonly nearIds: number[] = [];
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
@@ -187,7 +199,7 @@ export class Sim implements SimContext {
   private stepSoldier(s: Soldier, cmd: Command): void {
     s.aim = cmd.aimAngle;
     s.aimDist = cmd.aimDist;
-    const moved = moveSoldier(s, cmd, this.map, this.bodiesExcept(s.id), TICK_DT);
+    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT);
     if (moved.step) {
       const speed = Math.hypot(s.vx, s.vy);
       this.emit("step", {
@@ -207,17 +219,40 @@ export class Sim implements SimContext {
     stepWeapons(this, s, cmd);
   }
 
-  /** The map's dummies and weapon racks, in a fixed order (ids repeat after reset). */
+  /** The map's dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
   private populate(): void {
     createDummies(this.world, this.map);
     createRacks(this.world, this.map);
+    spawnPlacements(this.world, this.map);
   }
 
-  /** Living bodies other than `id`, as collision circles. */
-  private bodiesExcept(id: number): CircleObstacle[] {
-    const out: CircleObstacle[] = [];
-    for (const o of this.state.soldiers) if (o.alive && o.id !== id) out.push({ x: o.x, y: o.y, r: o.radius });
-    for (const d of this.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ x: d.x, y: d.y, r: d.radius });
+  /**
+   * The living bodies round soldier `s` it may bump into as it moves, as
+   * collision circles, in the order they are resolved: soldiers in roster
+   * order (the roster is in id order), then standing dummies in id order —
+   * a scan of everything in that order, less what is too far to touch
+   * (sim/world's hash). The list and its circles are reused.
+   */
+  private bodiesNear(s: Soldier): CircleObstacle[] {
+    const out = this.moveBodies;
+    out.length = 0;
+    const ids = this.world.near(s.x, s.y, MOVE_REACH, LAYER.Body, this.nearIds);
+    for (const id of ids) {
+      const o = this.world.soldier(id);
+      if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, o.radius);
+    }
+    for (const id of ids) {
+      const d = this.world.get(id);
+      if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) this.circle(out, d.x, d.y, (d as DummyEntity).radius);
+    }
     return out;
+  }
+
+  private circle(out: CircleObstacle[], x: number, y: number, r: number): void {
+    const c = this.circles[out.length] ?? (this.circles[out.length] = { x: 0, y: 0, r: 0 });
+    c.x = x;
+    c.y = y;
+    c.r = r;
+    out.push(c);
   }
 }

@@ -27,7 +27,7 @@ import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
 import { damageTarget } from "./damage";
-import { DUMMY } from "./dummies";
+import { DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
@@ -36,6 +36,7 @@ import type { ProjectileEntity } from "./grenades";
 import type { SimRules, SmokeCloud, Soldier } from "./state";
 import { EYE_HEIGHT, TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
+import { LAYER } from "./world/entity";
 
 export const HE = {
   /** Damage at the body, before armour. */
@@ -136,15 +137,26 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
   }
 }
 
-/** Bodies an HE blast can hurt: living soldiers (the thrower too; teammates only with friendly fire) and standing dummies. */
+const near: number[] = [];
+
+/**
+ * Bodies an HE blast can hurt: living soldiers (the thrower too; teammates
+ * only with friendly fire), then standing dummies — those whose reach comes
+ * within HE.radius (the world's hash: ids ascending, soldiers in roster order).
+ */
 function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
   const ff = ctx.state.rules.friendlyFire;
   const out: Target[] = [];
-  for (const s of ctx.state.soldiers) {
-    if (!s.alive || (!ff && s.team === g.team && s.id !== g.owner)) continue;
+  const ids = ctx.world.near(g.x, g.y, HE.radius, LAYER.Body, near);
+  for (const id of ids) {
+    const s = ctx.world.soldier(id);
+    if (!s || !s.alive || (!ff && s.team === g.team && s.id !== g.owner)) continue;
     out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
-  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
+  for (const id of ids) {
+    const d = ctx.world.get(id);
+    if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: (d as DummyEntity).radius });
+  }
   return out;
 }
 

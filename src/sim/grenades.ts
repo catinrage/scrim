@@ -17,7 +17,7 @@ import { bodyPost, type Post } from "./grenade-posts";
 import { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
 import { DUMMY } from "./dummies";
 import { TICK_DT, type GrenadeKind, type Team } from "./types";
-import { PHASE, type Entity, type EntityKindDef } from "./world/entity";
+import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 
 // The arc the client draws while a grenade is held (ARCHITECTURE: grenades.ts exports predictArc and throwArc).
 export { predictArc, type ArcPrediction } from "./grenade-physics";
@@ -63,10 +63,22 @@ export interface ProjectileEntity extends Entity {
   armed: boolean;
 }
 
-/** Bodies grenades bounce off this tick, gathered as the projectile phase starts (derived, never in the state). */
-let bodies: readonly Post[] = [];
-/** One grenade's contacts this tick (reused). */
+/**
+ * Bodies grenades bounce off this tick, by id: the living soldiers and
+ * standing dummies as the projectile phase starts (one killed by a blast this
+ * tick still stops the grenades after it, as it did before the store).
+ * Derived, never in the state; reused.
+ */
+const bodyPosts = new Map<number, Post>();
+/** One grenade's contacts, the bodies near it and the query's ids (reused). */
 const contacts: Contact[] = [];
+const nearBodies: Post[] = [];
+const nearIds: number[] = [];
+/**
+ * How far past a tick's flight a body can be met (m): the grenade's radius
+ * and a body's, and a margin (the flight itself is its speed, gravity added, × TICK_DT).
+ */
+const BODY_MARGIN = GRENADE.radius + 0.3 + 0.25;
 
 export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   id: "projectile",
@@ -77,7 +89,8 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   interpolate: true,
   roundScoped: true,
   begin: (ctx) => {
-    bodies = ctx.world.all(PROJECTILE).some((g) => !g.resting) ? bodiesInTheWay(ctx) : [];
+    bodyPosts.clear();
+    if (ctx.world.all(PROJECTILE).some((g) => !g.resting)) gatherBodies(ctx);
   },
   step: stepGrenade,
 };
@@ -132,11 +145,29 @@ function stepGrenade(ctx: SimContext, g: ProjectileEntity): void {
 }
 
 /** Living soldiers and standing dummies, where they stand after this tick's moves: grenades bounce off them. */
-function bodiesInTheWay(ctx: SimContext): Post[] {
-  const out: Post[] = [];
-  for (const s of ctx.state.soldiers) if (s.alive) out.push(bodyPost(s.x, s.y, s.radius, "flesh"));
-  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) out.push(bodyPost(d.x, d.y, d.radius, "cloth"));
-  return out;
+function gatherBodies(ctx: SimContext): void {
+  for (const s of ctx.state.soldiers) if (s.alive) bodyPosts.set(s.id, bodyPost(s.x, s.y, s.radius, "flesh"));
+  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) bodyPosts.set(d.id, bodyPost(d.x, d.y, d.radius, "cloth"));
+}
+
+/**
+ * The bodies gathered this tick that grenade `g` can reach in one tick, in
+ * the order grenades always met them: soldiers (roster order), then dummies.
+ */
+function bodiesNear(ctx: SimContext, g: ProjectileEntity): readonly Post[] {
+  nearBodies.length = 0;
+  if (bodyPosts.size === 0) return nearBodies;
+  const flight = (Math.hypot(g.vx, g.vy, g.vz) + GRENADE.gravity * TICK_DT) * TICK_DT;
+  const ids = ctx.world.near(g.x, g.y, flight + BODY_MARGIN, LAYER.Body, nearIds);
+  for (const id of ids) {
+    const p = bodyPosts.get(id);
+    if (p && ctx.world.soldier(id)) nearBodies.push(p);
+  }
+  for (const id of ids) {
+    const p = bodyPosts.get(id);
+    if (p && !ctx.world.soldier(id)) nearBodies.push(p);
+  }
+  return nearBodies;
 }
 
 /** HE and flashbangs on their fuse; smoke once it rests, or when its fuse runs out. */
@@ -144,7 +175,7 @@ const goesOff = (g: ProjectileEntity): boolean => g.fuse <= 0 || (g.def === "smo
 
 function fly(ctx: SimContext, g: ProjectileEntity): void {
   contacts.length = 0;
-  stepGrenadeBody(ctx.map, g, TICK_DT, contacts, bodies);
+  stepGrenadeBody(ctx.map, g, TICK_DT, contacts, bodiesNear(ctx, g));
   for (const c of contacts) {
     if (!isAudible(c)) continue;
     g.bounces++;

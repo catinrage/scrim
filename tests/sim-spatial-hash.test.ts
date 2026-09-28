@@ -113,10 +113,14 @@ describe("World.near / along / verify", () => {
       ...sim.state.soldiers.map((s) => ({ id: s.id, x: s.x, y: s.y, e: s.radius })),
       ...sim.state.entities.filter((e) => !e.dead).map((e) => ({ id: e.id, x: e.x, y: e.y, e: kindOf(e).extent(e) })),
     ];
+    // Inside a step the hash is synced only as each phase starts: queries there see things moved since.
+    sim.world.beginStep();
     for (let round = 0; round < 400; round++) {
       // Everything drifts up to HASH_PAD from where it was last synced; now and then some go, some come, and a sync.
       if (round % 7 === 0) {
+        sim.world.endStep();
         expect(sim.world.verify()).toEqual([]);
+        sim.world.beginStep();
         for (const s of sim.state.soldiers) {
           s.x += rng.range(-1, 1) * HASH_PAD * Math.SQRT1_2;
           s.y += rng.range(-1, 1) * HASH_PAD * Math.SQRT1_2;
@@ -149,24 +153,23 @@ describe("World.near / along / verify", () => {
         .sort((a, b) => a - b);
       expect(sim.world.along(x, y, x1, y1, pad, layers, out)).toEqual(wantAlong);
     }
+    sim.world.endStep();
     expect(sim.world.verify()).toEqual([]);
   });
 
-  test("soldiers join at the next sync, leave at once; verify notices a thing moved behind the hash's back only until it syncs", () => {
+  test("outside a step every query sees the soldiers as they are: joined, left, moved by hand", () => {
     const sim = new Sim(RANGE, { seed: 9 });
-    const a = sim.addSoldier({ name: "a", team: 0, x: 5.5, y: 4.5 });
     const out: number[] = [];
-    sim.step(new Map());
+    const a = sim.addSoldier({ name: "a", team: 0, x: 5.5, y: 4.5 });
     expect(sim.world.near(5.5, 4.5, 0.5, LAYER.Body, out)).toEqual([a.id]);
     sim.removeSoldier(a.id);
     expect(sim.world.near(5.5, 4.5, 0.5, LAYER.Body, out)).toEqual([]);
-    expect(sim.world.verify()).toEqual([]);
     const b = sim.addSoldier({ name: "b", team: 0, x: 20.5, y: 4.5 });
     sim.step(new Map());
     b.x = 40.5;
-    expect(sim.world.near(40.5, 4.5, 0.5, LAYER.Body, out)).toEqual([]);
-    expect(sim.world.verify()).toEqual([]);
     expect(sim.world.near(40.5, 4.5, 0.5, LAYER.Body, out)).toEqual([b.id]);
+    expect(sim.world.along(35, 4.5, 45, 4.5, 0, LAYER.Body, out)).toEqual([b.id]);
+    expect(sim.world.verify()).toEqual([]);
   });
 });
 
