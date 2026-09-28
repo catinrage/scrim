@@ -4,14 +4,23 @@
  */
 import type { Page } from "playwright-core";
 import { BUTTON } from "../../src/sim/command";
-import { fail, run } from "./common";
+import { fail, reopen, run } from "./common";
 
 export const js = (v: unknown) => JSON.stringify(v);
 
 export type Weapon = "carbine" | "scattergun" | "longshot" | "sidearm" | "knife" | "he" | "flash" | "smoke";
 
-/** Bots still, fog of war as asked, the hour, and the soldiers' ids ([0] = the player). */
+/**
+ * The soldier scenarios are staged on Dust Yard (its courtyard, walls and palms): reopen on it unless the page is
+ * already (Dust Valley is the default map; SHOT_QUERY="map=dust-yard" skips the reload).
+ */
+export async function onDustYard(page: Page): Promise<void> {
+  if (((await run(page, `__echo.game.sim.map.data.def.id`)) as string) !== "dust-yard") await reopen(page, "map=dust-yard");
+}
+
+/** On Dust Yard: bots still, fog of war as asked, the hour, and the soldiers' ids ([0] = the player). */
 export async function stage(page: Page, time: string | number, fog = true): Promise<number[]> {
+  await onDustYard(page);
   await run(page, `(() => { const g = __echo.game; g.settings.botsAi = false; g.settings.fogOfWar = ${fog}; g.applySettings(); })()`);
   await run(page, `__echo.timeOfDay(${js(time)})`);
   return (await run(page, `__echo.game.sim.state.soldiers.map((s) => s.id)`)) as number[];
