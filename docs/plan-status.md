@@ -55,7 +55,7 @@ end.
 | --- | --- | --- |
 | Sun: direction and colour by time of day, exact soft shadows marched through the height field (22° → ~5.4 tiles for 2.2 m), penumbra from the wall-distance field, nothing baked | done | `glsl/lighting-sun.ts`; world track review ("shadow lengths … 5.4 along it"), `overview` |
 | Sky and bounce: hemisphere ambient × AO from the wall-distance field | done | `ambientLight`, `wallAO` in `lighting.ts` |
-| Point, cone and flash lights that all cast shadows: muzzle flashes (~60 ms), explosions (~0.4 s), lamps (flicker), flashlights (cones), burning debris | done | `effects-guns.ts` (`FLASH_LIFE` 0.06), `effects-blasts.ts` (HE light 0.4 s; burning debris since M6), `map-lights.ts`, `rig/draw.ts` `addFlashlight`; `tests/integration-burning.test.ts`; `sig-night`, `fx-night`, `m6-prop-shadows` |
+| Point, cone and flash lights that all cast shadows: muzzle flashes (~60 ms; by day a broad, flat wash, so the palm's shadow shows at golden hour, PLAN §8.1), explosions (~0.4 s), lamps (flicker), flashlights (cones), burning debris | done | `effects-guns.ts` (`FLASH_LIFE` 0.06), `effects-blasts.ts` (HE light 0.4 s; burning debris since M6), `map-lights.ts`, `rig/draw.ts` `addFlashlight`; `tests/integration-burning.test.ts`; `sig-night`, `fx-night`, `m6-prop-shadows` |
 | Occlusion row per light (512 angles), one fetch per light per pixel | done | `render/occlusion.ts`, `occlusion-layout.ts`, `lightShadow()`; `occlusion` (GPU = CPU, 0 texels differ) |
 | Up to 16 shadowing lights, culled by radius on the CPU | done | `MAX_LIGHTS`, `FrameBuilder` light budget; `perf` scenario (16 lights) |
 | Time-of-day presets (noon, golden hour default, night) and a slider | done | `client/sky.ts` `TIME_PRESETS`; `ui-panel`; `overview` |
@@ -183,8 +183,6 @@ end.
 
 - **Bullet holes on wall faces** are particles standing on the faces, not the per-face atlas PLAN §3 names as a
   stretch goal; they read near the screen edges, hardly from straight above.
-- **§8.1 by day**: a muzzle flash is 22 % of its night power under the golden sun (`DAY_LIGHT`), so the palm's
-  shadow thrown by a flash (props cut the light rows since M6) is plain at night and faint at golden hour.
 - **Casters are culled for the sun** (`cullCasters`): a prop just off screen whose sun shadow does not reach the view
   is not in the frame, so it cannot shade a light pool on screen.
 - **Low cover in the fog of war**: the sim sees and shoots over low solids (PLAN §3 "Scale"); the eye row, `canSee`

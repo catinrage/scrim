@@ -10,7 +10,11 @@ import { DEBUG_EXT } from "../src/client/debug-ext";
 import { muzzleAnchor } from "../src/client/rig/anchors";
 import { FALLEN } from "../src/client/rig/death";
 import { DRAW_SCALE } from "../src/client/rig/space";
-import { FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
+import { DAY_LIGHT, DAY_REACH, FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
+import { LIGHT_FALLOFF } from "../src/render/frame-uniforms";
+
+/** The flash light's share of its power by day before the fix round. */
+const DAY_LIGHT_BEFORE = 0.22;
 import { DECAL_KIND } from "../src/render/decals";
 import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
@@ -55,6 +59,37 @@ describe("gunfire", () => {
     // The flash is gone after its short life.
     for (let t = 0; t < FLASH_LIFE + 0.03; t += 1 / 60) h.tick();
     expect(h.build().lights.filter((l) => l.shadowRow >= 0 && l.z > 1 && l.z < 1.3)).toHaveLength(0);
+  });
+
+  test("by day the flash light washes further and flatter (its shadows show against the sun); at night it fades like any light", () => {
+    // Regression (PLAN §8.1): at golden hour the flash added under 1/255 to the sunlit sand where the
+    // palm's shadow falls, so no shadow showed.
+    const flashLight = (h: Harness) => h.build().lights.find((l) => l.shadowRow >= 0 && l.color[0] > l.color[2] * 2)!;
+    const day = harness();
+    day.ctx.settings.timeOfDay = 18;
+    day.tick();
+    shootOnce(day);
+    const d = flashLight(day);
+    const night = harness();
+    night.ctx.settings.timeOfDay = 0;
+    night.tick();
+    shootOnce(night);
+    const n = flashLight(night);
+    expect(d.falloff!).toBeLessThan(LIGHT_FALLOFF / 4);
+    expect(n.falloff!).toBeCloseTo(LIGHT_FALLOFF, 3);
+    // Reaching the far side of a palm 4 m away: the day flash lands at least 3× what it used to there.
+    const fall = (r: number, reach: number, k: number) => {
+      const dist = Math.hypot(r, 1.2);
+      const u = dist / reach;
+      return ((1 - u * u) ** 2 / (1 + k * dist * dist)) * (1.2 / dist);
+    };
+    const now = d.color[0] * fall(4, d.radius, d.falloff!);
+    const before = (d.color[0] * (DAY_LIGHT_BEFORE / DAY_LIGHT)) * fall(4, d.radius / (1 + DAY_REACH), LIGHT_FALLOFF);
+    expect(now / before).toBeGreaterThan(3);
+    // Not blown out: at the shooter's feet the day flash is no brighter than the same flash at night.
+    const feet = d.color[0] * fall(0.8, d.radius, d.falloff!);
+    const feetNight = n.color[0] * fall(0.8, n.radius, n.falloff!);
+    expect(feet).toBeLessThan(feetNight);
   });
 
   test("the casing flies to the shooter's right and comes to rest on the floor", () => {

@@ -91,6 +91,8 @@ export interface LightInput {
   shadows?: boolean;
   /** Higher wins when over budget (muzzle flashes and explosions beat lamps). */
   priority?: number;
+  /** Distance² falloff coefficient (render/frame-uniforms LIGHT_FALLOFF when missing): lower reaches further. */
+  falloff?: number;
 }
 
 /** Lights requested this frame; culled to the view and budgeted to MAX_LIGHTS. */
@@ -229,6 +231,7 @@ export class FrameBuilder {
         coneInner: l.cone?.inner ?? -2,
         coneOuter: l.cone?.outer ?? -2,
         shadowRow: l.shadows ? 1 + i : -1,
+        falloff: l.falloff,
       });
     });
     return out;

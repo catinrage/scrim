@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FRAME_BLOCK_GLSL, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
+import { FRAME_BLOCK_GLSL, LIGHT_FALLOFF, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import type { FrameView } from "../src/render/frame";
 import { buildDistances, packTiles, WALLDIST_MAX, WALLDIST_RES } from "../src/render/level-textures";
 import { MAX_SMOKES as SIM_MAX_SMOKES } from "../src/sim/blast";
@@ -79,6 +79,11 @@ describe("frame uniform block", () => {
     expect(at("uSunDir")[3]).toBe(18);
     expect(at("uLightA", 0)).toEqual([4, 6, 2, 5]);
     expect(at("uLightB", 0)).toEqual([1, 0.5, 0.25, 1]);
+    // A light's own falloff (fix round), LIGHT_FALLOFF when it names none.
+    expect(at("uLightD", 0)[0]).toBeCloseTo(LIGHT_FALLOFF, 6);
+    v.lights = [{ ...v.lights[0]!, falloff: 0.05 }];
+    packFrame(v, d, { width: 1600, height: 900, mapW: 41, mapH: 21 });
+    expect(at("uLightD", 0)[0]).toBeCloseTo(0.05, 6);
     expect(at("uShockA", 0)).toEqual([7, 8, 2, Math.fround(0.3)]);
     expect(at("uEye")).toEqual([1, 2, Math.fround(1.6), 1]);
     expect(at("uFog2")[2]).toBe(1); // smoke count

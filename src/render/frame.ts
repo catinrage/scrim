@@ -85,6 +85,8 @@ export interface LightView {
   coneOuter: number;
   /** Occlusion row that holds this light's shadow reach, or -1 for no shadow (M1). */
   shadowRow: number;
+  /** Distance² falloff coefficient (frame-uniforms LIGHT_FALLOFF when missing; fix round). */
+  falloff?: number;
 }
 
 /** Line of sight / fog of war (M6). */

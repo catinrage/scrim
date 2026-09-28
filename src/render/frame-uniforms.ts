@@ -15,6 +15,12 @@ export const MAX_CASTERS = 16;
 export const MAX_ARCS = 4;
 /** Holes carved through smoke clouds the frame carries (feedback round): the newest, over all clouds. */
 export const MAX_CARVES = 32;
+/**
+ * How fast a point light fades with distance: fall = (1 − u²)² / (1 + LIGHT_FALLOFF · d²)
+ * (glsl/lighting.ts pointLights). A light may set its own (LightView.falloff): a muzzle
+ * flash by day reaches further across sunlit sand, so its shadows show.
+ */
+export const LIGHT_FALLOFF = 0.35;
 
 /** Array sizes, by the GLSL #define that names them. */
 const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES } as const;
@@ -46,6 +52,7 @@ const LAYOUT = [
   ["uCarve", null, "smoke carve count, 0, 0, 0"],
   ["uCarveA", "MAX_CARVES", "smoke carve axis: end a xy, end b xy (m; a = b for a blast)"],
   ["uCarveB", "MAX_CARVES", "smoke carve: open radius (m), its cloud's index in uSmoke, fill 0 fresh .. 1 closed, 0"],
+  ["uLightD", "MAX_LIGHTS", "light falloff: distance² coefficient (LIGHT_FALLOFF by default), 0, 0, 0"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -109,6 +116,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     d.set([l.x, l.y, l.z, l.radius], o.uLightA + i * 4);
     d.set([l.color[0], l.color[1], l.color[2], l.shadowRow], o.uLightB + i * 4);
     d.set([l.coneX, l.coneY, l.coneInner, l.coneOuter], o.uLightC + i * 4);
+    d.set([l.falloff ?? LIGHT_FALLOFF, 0, 0, 0], o.uLightD + i * 4);
   }
   for (let i = 0; i < shocks; i++) {
     const s = view.shocks[i]!;
