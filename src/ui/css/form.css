@@ -78,7 +78,8 @@
 }
 
 .field-note {
-  font-size: 0.66rem;
+  /* Small print, but never below 9 px (a 960×540 window makes the root font 12.7 px). */
+  font-size: max(9px, 0.66rem);
   letter-spacing: 0.06em;
   text-transform: none;
   color: var(--muted);
