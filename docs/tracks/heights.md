@@ -199,6 +199,8 @@ Sim half:
   `soldiersSee`; `clearLine` and `tilesClear` are `traceLine` underneath (`tilesClear` now takes a `HeightQuery`).
 - Events unchanged in shape. Behaviour: `impact` at a range end over a low block has z = its top and its surface;
   wall-face impacts carry the line's height (`AIM_HEIGHT` for bullets, as before for walls); `ricochet` only on faces.
+  The effects spray such a top impact's dust, sparks, chips and puffs from the top (`floorImpact` spawns at `e.z`;
+  fix round, `tests/effects-block-top.test.ts`), not from the floor inside the block.
 - `bot-senses.ts` uses `soldiersSee`; `blast.ts` flash uses `lineOfSight` with heights; `melee.ts` and `firing.ts` use
   `traceLine`.
 
