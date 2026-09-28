@@ -136,8 +136,10 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
   floor beyond. The levers, if it still reads wrong, are the light's height or a softer penumbra, not the rule.
 - **Sun shadows never eat a point light**: `shade()` adds point lights after the sun term, independent of
   `sunShadow`; the one place that did not was a soldier's own sun shadow (`entity-soldier-shadow.ts`), which took
-  away the sun's share of sun + sky only, so a player's long golden-hour shadow darkened their own flashlight's pool.
-  It now counts the point lights at that spot (`pointLights`) in the share.
+  away the sun's share of sun + sky only, so a player's long golden-hour shadow cut a dark stripe through their own
+  flashlight's beam whenever they aimed down-sun. It now counts the point lights at that spot (`pointLights`) in the
+  share. Measured (`heights-crate`, courtyard sand, two points equally lit by the beam, one in the shadow): light off,
+  183 beside / 119 in it; light on, before 210 / 154, after 210 / 188.
 
 ### Tests
 
@@ -161,8 +163,9 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
 - Scenarios (`tools/scenarios/heights.ts`, real GPU): `heights-wall` (night, flashlights, the player south of the low
   wall at (18–21, 18), Viper 2 m behind it: before, Viper hidden, 10 of his effects hidden, the floor behind the wall
   hidden to the building; after, Viper drawn with his name tag and blip, 0 hidden, the floor hidden only to y 15.4 and
-  seen beyond) and `heights-crate` (golden and night, the flashlight over the crate pair, stepping back; the numbers
-  above). The `occlusion` scenario: 0/2048 texels differ on every row (eye worst 0.016 m). `fight`: 16/3510 points on
+  seen beyond; the GPU eye row equals the CPU's there, 0 of 2048 values, 204 texels over a low run) and
+  `heights-crate` (golden and night, the flashlight over the crate pair, stepping back; the player's own shadow along
+  the beam; the numbers above). The `occlusion` scenario: 0/2048 texels differ on every row (eye worst 0.016 m). `fight`: 16/3510 points on
   edges; `fb-carve` / `fb-he-smoke`: 0/5200+ (the carved smoke still agrees); `ui-pings`: the radar's lit area is the
   fog's at 2656/2656 points; the sim's `heights` now fails if the player does not see Viper over the sandbags.
 

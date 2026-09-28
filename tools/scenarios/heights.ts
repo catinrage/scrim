@@ -15,7 +15,9 @@
  *   crate pair at (15–17, 12) aiming south-east over it, then stepping back
  *   a little at a time: the crate's shadow in the cone stays where the
  *   geometry puts it (it used to vanish while the light was over the
- *   crate's own tile and come back a step later).
+ *   crate's own tile and come back a step later). Then on the courtyard's
+ *   sunlit sand the player's own long shadow falls along the cone: it takes
+ *   the sun's light, not the flashlight's.
  *
  * Bots are puppets or stand still, so the frames are the same every run.
  */
@@ -136,6 +138,32 @@ export const HEIGHTS_SCENARIOS: Scenarios = {
       check(jump <= Math.max(6, span * 0.6) && span < 25, `${time}: the crate's flashlight shadow stays put as the player steps back (luminance ${lum.map((l) => l.toFixed(0)).join(", ")})`);
     }
     console.log(`[heights] floor behind the crate: ${levels.join(" | ")}`);
+
+    // The player's own long golden-hour shadow falls along the flashlight's cone (both toward the south-east, on the
+    // courtyard's sunlit sand): it takes away the sun's light there, never the flashlight's, so it darkens the floor
+    // no more with the light on than with it off (a little less on screen, where the tone curve flattens). Two
+    // points 2.5 m from the light, equally lit by it: one on the cone's axis, in the shadow; one 0.19 rad off it.
+    await run(page, `__echo.timeOfDay("golden")`);
+    const [px, py] = [24.5, 13.5];
+    await put(page, me!, px, py, Math.PI / 4);
+    await run(page, `__echo.setAim(${px + 4}, ${py + 4})`);
+    const ownView: [number, number, number] = [px + 1.8, py + 1.8, 7];
+    const [lx, ly] = [px + 0.45 * Math.SQRT1_2, py + 0.45 * Math.SQRT1_2];
+    const [sx, sy] = [lx + 2.5 * Math.cos(Math.PI / 4), ly + 2.5 * Math.sin(Math.PI / 4)];
+    const [ox, oy] = [lx + 2.5 * Math.cos(Math.PI / 4 - 0.19), ly + 2.5 * Math.sin(Math.PI / 4 - 0.19)];
+    const darkening: number[] = [];
+    for (const on of [false, true]) {
+      await run(page, `__echo.game.sim.soldier(${me}).flashlight = ${on}`);
+      await hold(page, 0.25);
+      await run(page, `__echo.camera(${js({ x: ownView[0], y: ownView[1], viewHeight: ownView[2] })})`);
+      const inShadow = await brightness(page, await rectAt(page, sx, sy, 0.06));
+      const beside = await brightness(page, await rectAt(page, ox, oy, 0.06));
+      darkening.push(beside - inShadow);
+      console.log(`[heights] own shadow, flashlight ${on ? "on" : "off"}: floor beside it ${beside.toFixed(0)}, in it ${inShadow.toFixed(0)}`);
+      await frameAt(page, snap, `golden-own-shadow-flashlight-${on ? "on" : "off"}`, ownView);
+    }
+    // Measured: off 183 beside / 119 in it; on 210 / 188 (a shadow that also took the flashlight's share: 210 / 154).
+    check(darkening[1]! < darkening[0]! * 0.6, `the player's sun shadow leaves the flashlight's pool lit (it darkens ${darkening[1]!.toFixed(0)} with the light on, ${darkening[0]!.toFixed(0)} off)`);
     await run(page, "__echo.camera(null)");
   },
 };
