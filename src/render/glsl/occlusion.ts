@@ -27,6 +27,12 @@ ${SMOKE_CARVE_SIGHT}
 
 out vec4 outColor;
 
+/** How far the eye's row marches (m): EYE_SIGHT_MAX, less in mist, rain and snow (client/visibility.ts eyeSight). */
+float eyeSightMax() {
+  float s = uWeather2.w;
+  return s > 0.0 ? min(s, EYE_SIGHT_MAX) : EYE_SIGHT_MAX;
+}
+
 /**
  * Walk from o along the unit direction d for at most maxD metres, from a
  * light (or the eye) hardH above the floor. Solids at least that tall stop
@@ -163,8 +169,9 @@ void main() {
   vec2 d = vec2(cos(a), sin(a));
   if (row == 0) {
     if (uEye.w <= 0.0) { outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0); return; }
-    // The eye's row is a light's row from eye height (the sim's line of sight), its reach cut by thin posts and dense smoke.
-    vec4 m = marchRow(uEye.xy, d, EYE_SIGHT_MAX, uEye.z);
+    // The eye's row is a light's row from eye height (the sim's line of sight), its reach cut by thin posts and dense
+    // smoke, and no farther than the weather lets anyone see (uWeather2.w: the sim's rules.visibility, as the bots).
+    vec4 m = marchRow(uEye.xy, d, eyeSightMax(), uEye.z);
     float hard = smokeCut(uEye.xy, d, stemCut(uEye.xy, d, uEye.z, m.x));
     outColor = m.w <= 0.0 || m.y >= hard ? vec4(hard, hard, hard, 0.0) : vec4(hard, m.y, min(m.z, hard), m.w);
     return;

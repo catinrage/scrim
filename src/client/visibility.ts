@@ -20,15 +20,23 @@
  * The soldier, effects and ui tracks ask before drawing anything that
  * belongs to an enemy (bodies, their grenades, muzzle flashes, tracers,
  * radar blips). Explosion light and all sound are never hidden.
+ *
+ * Weather (weather round): mist, rain and snow shorten how far anyone sees —
+ * the sim's `rules.visibility`, the very limit the bots see by — so both
+ * questions stop at `eyeSight(rules)`, and the GPU's eye row marches no
+ * farther (uWeather2.w).
  */
 import type { GameMap } from "../sim/game-map";
 import { lineOfSight, soldiersSee } from "../sim/los";
 import type { Sim } from "../sim/sim";
-import type { SmokeCloud } from "../sim/state";
+import type { SimRules, SmokeCloud } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import type { SandboxSettings } from "./settings";
 import { EYE_SIGHT_MAX, type SmokeDisc } from "./sight";
 import { smokeDisc } from "./sight-carve";
+
+/** How far the local eye sees (m): EYE_SIGHT_MAX, or the weather's visibility when that is shorter (the bots' limit). */
+export const eyeSight = (rules: Readonly<Pick<SimRules, "visibility">>): number => Math.min(EYE_SIGHT_MAX, rules.visibility);
 
 export interface VisibilityQuery {
   /** Fog of war is on (settings.fogOfWar) and there is a local eye. */
@@ -60,6 +68,8 @@ export class Visibility implements VisibilityQuery {
   eyeX = 0;
   eyeY = 0;
   eyeZ = EYE_HEIGHT;
+  /** How far the eye sees this frame (m): eyeSight of the sim's rules. */
+  sight = EYE_SIGHT_MAX;
   /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts, their open holes), as the GPU row gets them. */
   readonly smokes: SmokeDisc[] = [];
   private map: GameMap | null = null;
@@ -74,6 +84,7 @@ export class Visibility implements VisibilityQuery {
   update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number }): void {
     this.map = sim.map;
     this.clouds = sim.state.smokes;
+    this.sight = eyeSight(sim.rules);
     this.smokes.length = 0;
     for (const c of sim.state.smokes) {
       const d = smokeDisc(c);
@@ -90,7 +101,7 @@ export class Visibility implements VisibilityQuery {
     if (!this.enabled || !this.map) return true;
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
-    if (dx * dx + dy * dy > EYE_SIGHT_MAX * EYE_SIGHT_MAX) return false;
+    if (dx * dx + dy * dy > this.sight * this.sight) return false;
     return lineOfSight(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, z);
   }
 
@@ -98,7 +109,7 @@ export class Visibility implements VisibilityQuery {
     if (!this.enabled || !this.map) return true;
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
-    if (dx * dx + dy * dy > EYE_SIGHT_MAX * EYE_SIGHT_MAX) return false;
+    if (dx * dx + dy * dy > this.sight * this.sight) return false;
     return soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y);
   }
 }

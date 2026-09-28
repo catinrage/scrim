@@ -293,6 +293,48 @@ export interface FaceMark {
   dry?: boolean;
 }
 
+/**
+ * The weather as the renderer draws it (weather round, client/systems/weather.ts;
+ * appended): the sky's mix, what lies on the ground, the air's extinction and
+ * the eye's sight limit (the sim's visibility rule), the lightning, the drift
+ * of the mist's and the blowing sand's patterns, and how many raindrops,
+ * snowflakes and splashes to draw (render/weather.ts).
+ */
+export interface WeatherView {
+  /** How hard it rains / snows, the ground mist, thunder (0..1 each). */
+  rain: number;
+  snow: number;
+  mist: number;
+  storm: number;
+  /** What the air hides (1/m): the visual haze, from the same number as the visibility rule. */
+  extinction: number;
+  /** Damp surfaces, standing water, lying snow (0..1 each). */
+  wet: number;
+  puddles: number;
+  snowCover: number;
+  /** How far the eye sees (m): EYE_SIGHT_MAX, or less in mist, rain and snow (the sim's rules.visibility). */
+  sight: number;
+  /** Blowing sand and blowing snow (0..1). */
+  dust: number;
+  blowingSnow: number;
+  /** Lightning now (0 none, 1 a near strike at its brightest) and a unit vector toward it (z up). */
+  flash: number;
+  flashDirX: number;
+  flashDirY: number;
+  flashDirZ: number;
+  /** Cloud cover 0..1. */
+  overcast: number;
+  /** How far the mist's pattern and the blowing sand's have drifted on the wind (m). */
+  mistDriftX: number;
+  mistDriftY: number;
+  sandDriftX: number;
+  sandDriftY: number;
+  /** Raindrops, snowflakes and splashes to draw this frame (0: that pass is skipped). */
+  drops: number;
+  flakes: number;
+  splashes: number;
+}
+
 export interface FrameView {
   /** Seconds (sim time, interpolated); drives shader animation. */
   time: number;
@@ -313,4 +355,6 @@ export interface FrameView {
   /** Wipe the decal map before stamping (set for one frame after a sandbox restart). */
   clearDecals: boolean;
   post: PostParams;
+  /** The weather (weather round, appended); absent: clear, calm and dry. */
+  weather?: WeatherView;
 }

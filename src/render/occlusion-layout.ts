@@ -29,7 +29,7 @@
  * behind it is always seen — the sim's lineOfSight from the eye.
  */
 import { SMOKE_SEE_DEPTH } from "../sim/los";
-import { MAX_LIGHTS } from "./frame-uniforms";
+import { EYE_SIGHT_LIMIT, MAX_LIGHTS } from "./frame-uniforms";
 
 /** Angles per row. */
 export const OCC_ANGLES = 512;
@@ -37,8 +37,12 @@ export const OCC_ANGLES = 512;
 export const OCC_ROWS = 1 + MAX_LIGHTS;
 /** "Nothing in the way" for rows with no light (and the eye row while fog of war is off). */
 export const OCC_FAR = 1000;
-/** How far the eye sees before giving up (m): past the corners of the widest view. */
-export const EYE_SIGHT_MAX = 48;
+/**
+ * How far the eye sees before giving up (m): past the corners of the widest
+ * view. Mist, rain and snow shorten it (the sim's rules.visibility: the eye
+ * row marches min(EYE_SIGHT_MAX, visibility), uWeather2.w).
+ */
+export const EYE_SIGHT_MAX = EYE_SIGHT_LIMIT;
 /**
  * The eye sees this far into a dense smoke cloud (m), and a cloud it crosses
  * for less than this never hides anything: the sim's line of sight

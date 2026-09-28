@@ -21,6 +21,12 @@ export const MAX_CARVES = 32;
  * flash by day reaches further across sunlit sand, so its shadows show.
  */
 export const LIGHT_FALLOFF = 0.35;
+/**
+ * How far the eye sees at most (m): past the corners of the widest view. The
+ * occlusion layout's EYE_SIGHT_MAX is this; the frame carries the weather's
+ * limit (uWeather2.w, never more than this), and it is this with no weather.
+ */
+export const EYE_SIGHT_LIMIT = 48;
 
 /** Array sizes, by the GLSL #define that names them. */
 const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES } as const;
@@ -53,6 +59,11 @@ const LAYOUT = [
   ["uCarveA", "MAX_CARVES", "smoke carve axis: end a xy, end b xy (m; a = b for a blast)"],
   ["uCarveB", "MAX_CARVES", "smoke carve: open radius (m), its cloud's index in uSmoke, fill 0 fresh .. 1 closed, 0"],
   ["uLightD", "MAX_LIGHTS", "light falloff: distance² coefficient (LIGHT_FALLOFF by default), 0, 0, 0"],
+  ["uWeather", null, "weather: rain, snow, mist (0..1), extinction of the air (1/m)"],
+  ["uWeather2", null, "ground: wet, puddles, snow cover (0..1); the eye's sight limit (m)"],
+  ["uWeather3", null, "blowing sand, blowing snow (0..1), lightning flash (0..~1.5), storm (0..1)"],
+  ["uWeather4", null, "lightning: unit vector toward the strike (xyz, z up), overcast (0..1)"],
+  ["uWeather5", null, "drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -147,4 +158,12 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     }
   }
   d.set([carves, 0, 0, 0], o.uCarve);
+  const w = view.weather;
+  if (w) {
+    d.set([w.rain, w.snow, w.mist, w.extinction], o.uWeather);
+    d.set([w.wet, w.puddles, w.snowCover, w.sight], o.uWeather2);
+    d.set([w.dust, w.blowingSnow, w.flash, w.storm], o.uWeather3);
+    d.set([w.flashDirX, w.flashDirY, w.flashDirZ, w.overcast], o.uWeather4);
+    d.set([w.mistDriftX, w.mistDriftY, w.sandDriftX, w.sandDriftY], o.uWeather5);
+  } else d[o.uWeather2 + 3] = EYE_SIGHT_LIMIT;
 }

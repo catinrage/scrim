@@ -47,6 +47,8 @@ export interface RadarFrame {
   smokes: readonly SmokeCloud[];
   /** Fog of war is on: the lit area is the line of sight; off, the whole disc (the world hides nothing). */
   fog: boolean;
+  /** How far the eye sees (m; mist and snow shorten it, the sim's rules.visibility): client/visibility.ts eyeSight. */
+  sight?: number;
 }
 
 export class Radar {
@@ -167,7 +169,7 @@ export class Radar {
     const cap = RADAR_RANGE * 1.5;
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
-      const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight);
+      const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight, undefined, f.sight);
       const hard = Math.min(cap, s.hard);
       this.reach[i] = hard;
       this.from[i] = s.height > 0 ? Math.min(s.near, hard) : hard;

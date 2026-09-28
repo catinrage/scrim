@@ -15,8 +15,9 @@ import type {
   SkyView,
   SmokeView,
   CarveView,
+  WeatherView,
 } from "../render/frame";
-import { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
+import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
 import type { SmokeCloud } from "../sim/state";
 import { limitCarves, smokeDisc } from "./sight-carve";
@@ -116,6 +117,37 @@ export interface DrawLists {
   post: PostParams;
   sky: SkyView;
   fog: FogView;
+  /** The weather as the renderer draws it (the weather system fills it every frame; weather round). */
+  weather: WeatherView;
+}
+
+/** Clear, calm, dry: the weather view before any system fills it. */
+export function clearWeatherView(): WeatherView {
+  return {
+    rain: 0,
+    snow: 0,
+    mist: 0,
+    storm: 0,
+    extinction: 0,
+    wet: 0,
+    puddles: 0,
+    snowCover: 0,
+    sight: EYE_SIGHT_LIMIT,
+    dust: 0,
+    blowingSnow: 0,
+    flash: 0,
+    flashDirX: 0,
+    flashDirY: 0,
+    flashDirZ: 1,
+    overcast: 0,
+    mistDriftX: 0,
+    mistDriftY: 0,
+    sandDriftX: 0,
+    sandDriftY: 0,
+    drops: 0,
+    flakes: 0,
+    splashes: 0,
+  };
 }
 
 export class FrameBuilder {
@@ -147,6 +179,7 @@ export class FrameBuilder {
         focusCos: Math.cos((150 / 2) * (Math.PI / 180)),
         focusDim: 0.15,
       },
+      weather: clearWeatherView(),
     };
   }
 
@@ -176,6 +209,7 @@ export class FrameBuilder {
       decals: L.decals,
       clearDecals,
       post: L.post,
+      weather: L.weather,
     };
   }
 

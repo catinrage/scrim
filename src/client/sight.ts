@@ -207,9 +207,11 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
  * What the eye at (ox, oy), EYE_HEIGHT above the floor, sees along the unit
  * direction (dx, dy) — one texel of occlusion row 0, laid out as a light's:
  * `hard` how far it sees at all (a wall or a tall block, or SMOKE_SEE_INTO
- * into dense smoke), and the low run it looks over (crates, sandbags, low
- * walls): their tops are seen, the floor just behind them is not, up to
- * shadowEnd(), and the floor beyond is seen again (rowSees).
+ * into dense smoke, or `maxDist`: EYE_SIGHT_MAX, less in mist — the sim's
+ * rules.visibility, see eyeSight in visibility.ts), and the low run it looks
+ * over (crates, sandbags, low walls): their tops are seen, the floor just
+ * behind them is not, up to shadowEnd(), and the floor beyond is seen again
+ * (rowSees).
  */
 export function sightAlong(
   grid: HeightGrid,
@@ -220,8 +222,9 @@ export function sightAlong(
   smokes: readonly SmokeDisc[],
   out: Reach = { hard: 0, near: 0, far: 0, height: 0 },
   stems: readonly RowCaster[] = grid.stems ?? NO_STEMS,
+  maxDist = EYE_SIGHT_MAX,
 ): Reach {
-  marchReach(grid, ox, oy, dx, dy, EYE_SIGHT_MAX, EYE_HEIGHT, out);
+  marchReach(grid, ox, oy, dx, dy, Math.min(maxDist, EYE_SIGHT_MAX), EYE_HEIGHT, out);
   const hard = smokeCut(ox, oy, dx, dy, smokes, stemCut(ox, oy, dx, dy, EYE_HEIGHT, stems, out.hard));
   out.hard = hard;
   if (out.height <= 0 || out.near >= hard) {
@@ -231,20 +234,20 @@ export function sightAlong(
   return out;
 }
 
-/** How far the eye at (ox, oy) sees along the unit direction (dx, dy) at all: walls and tall blocks, then smoke. */
-export function sightReach(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[]): number {
-  return sightAlong(grid, ox, oy, dx, dy, smokes, SCRATCH).hard;
+/** How far the eye at (ox, oy) sees along the unit direction (dx, dy) at all: walls and tall blocks, then smoke (and the mist's limit). */
+export function sightReach(grid: HeightGrid, ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], maxDist = EYE_SIGHT_MAX): number {
+  return sightAlong(grid, ox, oy, dx, dy, smokes, SCRATCH, undefined, maxDist).hard;
 }
 
 const SCRATCH: Reach = { hard: 0, near: 0, far: 0, height: 0 };
 
-/** True when the eye at (ex, ey) sees the point (x, y), `z` above the floor (the floor by default), along its own ray. */
-export function canSeePoint(grid: HeightGrid, ex: number, ey: number, x: number, y: number, smokes: readonly SmokeDisc[], z = 0): boolean {
+/** True when the eye at (ex, ey) sees the point (x, y), `z` above the floor (the floor by default), along its own ray, within `maxDist`. */
+export function canSeePoint(grid: HeightGrid, ex: number, ey: number, x: number, y: number, smokes: readonly SmokeDisc[], z = 0, maxDist = EYE_SIGHT_MAX): boolean {
   const dx = x - ex;
   const dy = y - ey;
   const d = Math.hypot(dx, dy);
   if (d < 1e-6) return true;
-  return rowSees(sightAlong(grid, ex, ey, dx / d, dy / d, smokes, SCRATCH), d, EYE_HEIGHT, z);
+  return rowSees(sightAlong(grid, ex, ey, dx / d, dy / d, smokes, SCRATCH, undefined, maxDist), d, EYE_HEIGHT, z);
 }
 
 /** World angle of texel `i` of a row with `angles` texels (texel centres; matches occReach() in lighting.ts). */
@@ -261,11 +264,11 @@ export function angleTexel(angle: number, angles: number): number {
  * The eye's row on the CPU, texel by texel as the GPU writes it (RGBA:
  * hard reach, low-run start and end, its height), `angles` texels.
  */
-export function eyeRow(grid: HeightGrid, ex: number, ey: number, smokes: readonly SmokeDisc[], angles: number, out = new Float32Array(angles * 4)): Float32Array {
+export function eyeRow(grid: HeightGrid, ex: number, ey: number, smokes: readonly SmokeDisc[], angles: number, out = new Float32Array(angles * 4), maxDist = EYE_SIGHT_MAX): Float32Array {
   const s: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   for (let i = 0; i < angles; i++) {
     const a = rowAngle(i, angles);
-    sightAlong(grid, ex, ey, Math.cos(a), Math.sin(a), smokes, s);
+    sightAlong(grid, ex, ey, Math.cos(a), Math.sin(a), smokes, s, undefined, maxDist);
     out[i * 4] = s.hard;
     out[i * 4 + 1] = s.near;
     out[i * 4 + 2] = s.far;
@@ -405,7 +408,7 @@ export function stemCasters(casters: readonly RowCaster[], grid: HeightGrid, hei
  */
 export function occlusionRows(
   grid: HeightGrid,
-  eye: { x: number; y: number } | null,
+  eye: { x: number; y: number; sight?: number } | null,
   smokes: readonly SmokeDisc[],
   lights: readonly RowLight[],
   casters: readonly RowCaster[] = [],
@@ -420,7 +423,7 @@ export function occlusionRows(
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     if (eye) {
-      sightAlong(grid, eye.x, eye.y, dx, dy, smokes, sight, stems);
+      sightAlong(grid, eye.x, eye.y, dx, dy, smokes, sight, stems, eye.sight);
       out.set([sight.hard, sight.near, sight.far, sight.height], i * 4);
     }
     lights.forEach((l, k) => {

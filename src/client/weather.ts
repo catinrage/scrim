@@ -45,7 +45,7 @@ export interface WeatherLook {
 export const WEATHER_LOOK: Readonly<Record<WeatherKind, WeatherLook>> = {
   clear: { rain: 0, snow: 0, mist: 0, storm: 0, overcast: 0 },
   windy: { rain: 0, snow: 0, mist: 0, storm: 0, overcast: 0.2 },
-  mist: { rain: 0, snow: 0, mist: 1, storm: 0, overcast: 0.55 },
+  mist: { rain: 0, snow: 0, mist: 1, storm: 0, overcast: 0.38 },
   rain: { rain: 1, snow: 0, mist: 0.15, storm: 0, overcast: 0.8 },
   storm: { rain: 1, snow: 0, mist: 0.22, storm: 1, overcast: 1 },
   snow: { rain: 0, snow: 1, mist: 0.1, storm: 0, overcast: 0.72 },
@@ -165,9 +165,13 @@ export function blowingSnowOf(m: Readonly<WeatherMix>, g: Readonly<GroundState>)
   return smoothstep(5, 12, windSpeed(m)) * Math.max(g.snowCover, m.snow);
 }
 
+/** Extinction (1/m) of each part at full strength: the renderer's mist knows the mist's own share (glsl/weather-mist.ts). */
+export const EXTINCTION = { mist: 0.39, rain: 0.12, snow: 0.1, blowingSnow: 0.12, dust: 0.06 } as const;
+
 /** How much the air hides (extinction, 1/m): mist most, then blowing snow, rain, snow and dust. */
 export function extinctionOf(m: Readonly<WeatherMix>, g: Readonly<GroundState>): number {
-  return 0.39 * m.mist + 0.12 * m.rain + 0.1 * m.snow + 0.12 * blowingSnowOf(m, g) + 0.06 * dustOf(m, g);
+  const E = EXTINCTION;
+  return E.mist * m.mist + E.rain * m.rain + E.snow * m.snow + E.blowingSnow * blowingSnowOf(m, g) + E.dust * dustOf(m, g);
 }
 
 /** Never closer than this (m): a blizzard in fog still leaves the soldier's own surroundings. */

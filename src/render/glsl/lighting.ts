@@ -14,7 +14,8 @@
  *    reads its occlusion row once (lightShadow): hard reach for walls at least
  *    as tall as the light, and the shadow a lower solid throws beyond itself.
  *  - Fog of war: visibility() / applyFog() (lighting-fog.ts) read row 0, the
- *    eye's, as a light's row from eye height (rowLight).
+ *    eye's, as a light's row from eye height (rowLight); the weather's mist
+ *    and haze go on after it (weather-mist.ts).
  *
  * Requires HEADER, NOISE and WORLD before it.
  */
@@ -25,6 +26,7 @@ import { EYE_HEIGHT } from "../../sim/types";
 import { FOG } from "./lighting-fog";
 import { SUN } from "./lighting-sun";
 import { PALM } from "./palm";
+import { MIST } from "./weather-mist";
 
 export const LIGHTING = /* glsl */ `
 #define OCC_ANGLES ${OCC_ANGLES.toFixed(1)}
@@ -170,11 +172,15 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
   }
 }
 
+/** How sunlit the last point shade() lit is (its sun shadow; a face turned away: partly): the weather's mist over it is lit alike. */
+float gSunVis = 1.0;
+
 /** Light a surface: albedo, normal, specular strength and gloss, ambient occlusion. */
 vec3 shade(vec3 pos, vec3 n, vec3 albedo, float specAmt, float gloss, float ao) {
   vec3 L = uSunDir.xyz;
   float ndl = max(dot(n, L), 0.0);
-  float sun = ndl > 0.0 ? ndl * sunShadow(pos, n) : 0.0;
+  gSunVis = ndl > 0.0 ? sunShadow(pos, n) : 0.3;
+  float sun = ndl * gSunVis;
   vec3 V = viewDir(pos);
   vec3 H = normalize(L + V);
   vec3 diff = uSunCol.rgb * sun + ambientLight(pos, n) * ao;
@@ -183,5 +189,6 @@ vec3 shade(vec3 pos, vec3 n, vec3 albedo, float specAmt, float gloss, float ao) 
   return albedo * diff + spec * specAmt;
 }
 
+${MIST}
 ${FOG}
 `;

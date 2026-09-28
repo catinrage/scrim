@@ -14,6 +14,7 @@ import type { ClientContext, FrameInfo } from "../client/system";
 import { PICKUP_RADIUS } from "../sim/drops";
 import { tilesClear } from "../sim/los";
 import { smokeDisc } from "../client/sight-carve";
+import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
 import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
@@ -274,6 +275,7 @@ export class GameUi {
       pings: ctx.settings.soundPings ? this.events.pings : [],
       smokes: ctx.sim.state.smokes,
       fog: ctx.visibility.enabled,
+      sight: eyeSight(ctx.sim.rules),
     });
   }
 
@@ -298,6 +300,7 @@ export class GameUi {
       rays: this.events.rays,
       rayLife: RAY_LIFE,
       eye,
+      sight: eyeSight(ctx.sim.rules),
       smokes,
       lights: out.lights.requests,
       stats: ctx.stats,

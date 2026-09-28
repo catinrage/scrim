@@ -11,11 +11,17 @@
  *   the hours.
  * - `weather-clip`: a real-time clip of one weather (WEATHER_CLIP=rain,
  *   default rain) with the player walking; run with SHOT_VIDEO=1.
+ * - `weather-perf`: GPU time per pass at 1920×1080 in each weather (golden
+ *   hour; WEATHER_PERF_TIME=night), the courtyard with four soldiers,
+ *   alternating rounds (WEATHER_PERF_ROUNDS, default 3), medians.
+ * - `weather-sight`: the GPU's eye row against the CPU's (client/sight.ts)
+ *   in clear air and in mist, where both stop at the sim's visibility; fails
+ *   if more than 1 % of texels differ, or if the mist's limit is not reached.
  *
  * Bots are puppets or stand still, so the stills are the same every run.
  */
 import type { Page } from "playwright-core";
-import { run, type Scenarios } from "./common";
+import { fail, run, type Scenarios } from "./common";
 import { hold, js, warmUp } from "./effects-kit";
 import { frameAt, play, put, stage } from "./signature-kit";
 
@@ -43,7 +49,7 @@ export async function weatherNow(page: Page, preset: Preset, o: { intensity?: nu
   await run(
     page,
     `(() => { const w = __echo.ext.weather; const k = ${js(preset)};
-      w.set({ weather: k, weatherIntensity: ${o.intensity ?? 0.85}, windStrength: { clear: 2, windy: 9, mist: 0.8, rain: 3.5, storm: 11, snow: 2.5, blizzard: 14 }[k] });
+      w.set({ weather: k, weatherIntensity: ${o.intensity ?? 0.75}, windStrength: { clear: 2, windy: 9, mist: 0.8, rain: 3.5, storm: 11, snow: 2.5, blizzard: 14 }[k] });
       w.settle(${js(g)}); })()`,
   );
   await hold(page, 1);
@@ -53,6 +59,32 @@ export async function weatherNow(page: Page, preset: Preset, o: { intensity?: nu
 export async function logWeather(page: Page, label: string): Promise<void> {
   const s = (await run(page, "JSON.stringify(__echo.ext.weather.state())")) as string;
   console.log(`[weather] ${label}: ${s}`);
+}
+
+/** Row 0 on the GPU against the CPU reference (eye only): texels that differ, and how many stop at the sight limit. */
+async function eyeRowCheck(page: Page, label: string): Promise<void> {
+  const r = JSON.parse(
+    (await run(
+      page,
+      `(() => { const g = __echo.game; g.render();
+        const gpu = g.renderer.occlusion.readRows();
+        const cpu = __echo.ext.world.cpuRows([]);
+        const sight = Math.min(48, g.sim.rules.visibility);
+        let bad = 0, worst = 0, limited = 0;
+        for (let i = 0; i < 512; i++) {
+          for (let c = 0; c < 4; c++) {
+            const k = i * 4 + c; const d = Math.abs(gpu[k] - cpu[k]);
+            if (d > 0.06 + Math.abs(cpu[k]) * 0.004) bad++;
+            worst = Math.max(worst, d);
+          }
+          if (Math.abs(gpu[i * 4] - sight) < 0.01) limited++;
+        }
+        return JSON.stringify({ bad, n: 2048, worst: +worst.toFixed(3), limited, sight: +sight.toFixed(2) }); })()`,
+    )) as string,
+  ) as { bad: number; n: number; worst: number; limited: number; sight: number };
+  console.log(`[weather] ${label}: eye row ${r.bad}/${r.n} texels differ (worst ${r.worst} m), ${r.limited} stop at the sight limit ${r.sight} m`);
+  if (r.bad > r.n * 0.01) fail(`${label}: the GPU's eye row disagrees with the CPU on ${r.bad} texels`);
+  if (r.sight < 15 && r.limited < 40) fail(`${label}: only ${r.limited} texels stop at the mist's limit`);
 }
 
 const pick = <T extends string>(env: string | undefined, all: readonly T[]): T[] => (env ? (env.split(",").filter((x) => (all as readonly string[]).includes(x)) as T[]) : [...all]);
@@ -73,6 +105,57 @@ export const WEATHER_SCENARIOS: Scenarios = {
         await frameAt(page, snap, `${time}-${preset}-close`, CLOSE);
       }
     }
+  },
+
+  async "weather-perf"(page, snap) {
+    const [me, viper] = await stage(page, { time: (process.env.WEATHER_PERF_TIME as "golden" | "night") ?? "golden", keepBots: 1, ai: false, god: true, fog: true });
+    await put(page, me!, 27.5, 15.5, 0.2);
+    await put(page, viper!, 33.5, 13.2, Math.PI);
+    await run(page, "__echo.setAim(31, 14.8)");
+    await hold(page, 0.3);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
+    await warmUp(page);
+    await run(page, "__echo.ext.perf.settle(6000)");
+    const presets = pick(process.env.WEATHER_ONLY, PRESETS);
+    const rounds = Number(process.env.WEATHER_PERF_ROUNDS ?? 3);
+    const results: Record<string, Record<string, number[]>> = {};
+    for (let r = 0; r < rounds; r++) {
+      for (const preset of presets) {
+        await weatherNow(page, preset);
+        await run(page, "__echo.game.render()");
+        if (r === 0) await snap(`perf-${preset}`);
+        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
+          gpu: { median: number; medians: Record<string, number> } | null;
+        };
+        if (!b.gpu) {
+          fail("no GPU timer queries");
+          return;
+        }
+        const into = (results[preset] ??= {});
+        (into.total ??= []).push(b.gpu.median);
+        for (const [pass, ms] of Object.entries(b.gpu.medians)) (into[pass] ??= []).push(ms);
+      }
+    }
+    const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
+    for (const [name, passes] of Object.entries(results)) {
+      console.log(`[weather] perf ${name}: ${Object.entries(passes).map(([k, v]) => `${k} ${median(v).toFixed(3)} (${v.map((x) => x.toFixed(3)).join("/")})`).join(" · ")}`);
+    }
+  },
+
+  async "weather-sight"(page, snap) {
+    const [me] = await stage(page, { time: "golden", keepBots: 0, ai: false, god: true, fog: true });
+    await put(page, me!, 27.5, 15.5, 0.2);
+    await warmUp(page);
+    await weatherNow(page, "clear");
+    await eyeRowCheck(page, "clear");
+    for (const i of [0.4, 0.75, 1]) {
+      await weatherNow(page, "mist", { intensity: i });
+      await eyeRowCheck(page, `mist ${i}`);
+      await frameAt(page, snap, `mist-${i}`, null);
+    }
+    await weatherNow(page, "blizzard");
+    await eyeRowCheck(page, "blizzard");
   },
 
   async "weather-clip"(page) {

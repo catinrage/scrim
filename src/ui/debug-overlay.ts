@@ -34,6 +34,8 @@ export interface DebugFrame {
   rayLife: number;
   /** The local eye, or null (spectating: no sight line). */
   eye: { x: number; y: number } | null;
+  /** How far it sees (m; the weather's limit, client/visibility.ts eyeSight). */
+  sight?: number;
   smokes: readonly SmokeDisc[];
   lights: readonly LightInput[];
   stats: Readonly<FrameStats>;
@@ -219,7 +221,7 @@ export class DebugOverlay {
         const a = ((i + 0.5) / EYE_RAYS) * Math.PI * 2 - Math.PI;
         const c = Math.cos(a);
         const s = Math.sin(a);
-        const r = sightAlong(f.map, e.x, e.y, c, s, f.smokes, this.sight);
+        const r = sightAlong(f.map, e.x, e.y, c, s, f.smokes, this.sight, undefined, f.sight);
         const p = f.project(e.x + c * r.hard, e.y + s * r.hard, 0);
         if (i === 0) g.moveTo(p.x, p.y);
         else g.lineTo(p.x, p.y);

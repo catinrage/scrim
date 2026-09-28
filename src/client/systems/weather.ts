@@ -16,13 +16,21 @@ import { registerDebug } from "../debug-ext";
 import type { SandboxSettings } from "../settings";
 import { darkness } from "../sky";
 import type { ClientSystem } from "../system";
-import type { GroundState, WeatherSettings } from "../weather";
+import { eyeSight } from "../visibility";
+import type { GroundState, WeatherSettings, WeatherState } from "../weather";
+import type { WeatherView } from "../../render/frame";
 import { gustOf, overcastExposure, overcastSky } from "../weather-sky";
 
 type WeatherFields = Partial<Pick<SandboxSettings, keyof WeatherSettings>>;
 
+/** The mist's banks drift at this share of the wind (low air is slower), the blowing sand and snow at about the wind's speed. */
+const MIST_DRIFT = 0.55;
+const SAND_DRIFT = 1.1;
+
 export function weatherSystem(): ClientSystem {
   const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
+  /** The wind integrated over game time (m): where the mist's and the blowing sand's patterns have drifted to. */
+  const drift = { mistX: 0, mistY: 0, sandX: 0, sandY: 0 };
   // The exposure the sky set this frame (it may not set one on a frame drawn before any update: never compound).
   let exposureIn = 1;
   let exposureOut = Number.NaN;
@@ -56,6 +64,14 @@ export function weatherSystem(): ClientSystem {
         },
       });
     },
+    update(ctx, frame) {
+      if (frame.dt <= 0) return;
+      windAt(ctx.sim.rules, frame.time, wind);
+      drift.mistX += wind.x * MIST_DRIFT * frame.dt;
+      drift.mistY += wind.y * MIST_DRIFT * frame.dt;
+      drift.sandX += wind.x * SAND_DRIFT * frame.dt;
+      drift.sandY += wind.y * SAND_DRIFT * frame.dt;
+    },
     draw(ctx, frame, out) {
       const sky = out.sky;
       windAt(ctx.sim.rules, frame.time, wind);
@@ -69,6 +85,29 @@ export function weatherSystem(): ClientSystem {
         out.post.exposure = exposureIn * overcastExposure(overcast, 1 - darkness(ctx.settings.timeOfDay));
       } else out.post.exposure = exposureIn;
       exposureOut = out.post.exposure;
+      fillView(out.weather, ctx.weather, eyeSight(ctx.sim.rules), drift);
     },
   };
+}
+
+/** The renderer's weather for this frame (no allocation). */
+function fillView(v: WeatherView, w: WeatherState, sight: number, drift: { mistX: number; mistY: number; sandX: number; sandY: number }): void {
+  const m = w.mix;
+  const g = w.ground;
+  v.rain = m.rain;
+  v.snow = m.snow;
+  v.mist = m.mist;
+  v.storm = m.storm;
+  v.extinction = w.extinction;
+  v.wet = g.wet;
+  v.puddles = g.puddles;
+  v.snowCover = g.snowCover;
+  v.sight = sight;
+  v.dust = w.dust;
+  v.blowingSnow = w.blowingSnow;
+  v.overcast = m.overcast;
+  v.mistDriftX = drift.mistX;
+  v.mistDriftY = drift.mistY;
+  v.sandDriftX = drift.sandX;
+  v.sandDriftY = drift.sandY;
 }

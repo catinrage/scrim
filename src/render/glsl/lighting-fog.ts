@@ -65,26 +65,28 @@ vec3 fogColor(vec3 col, float vis, float focus) {
   return mix(unseen, col, vis) * focus;
 }
 
-/** Darken, desaturate and cool what the eye cannot see at p, z above the floor (entities, particles). */
+/** Darken, desaturate and cool what the eye cannot see at p, z above the floor (entities, particles); then the weather's mist. */
 vec3 applyFogAt(vec3 col, vec2 p, float z) {
-  if (uEye.w <= 0.0) return col;
-  return fogColor(col, mix(1.0, seenAtZ(p, z), uEye.w), mix(1.0, focusAt(p), uEye.w));
+  if (uEye.w > 0.0) col = fogColor(col, mix(1.0, seenAtZ(p, z), uEye.w), mix(1.0, focusAt(p), uEye.w));
+  return applyMist(col, vec3(p, z));
 }
 
 /** The same judged on the ground under p (a thing lying there). */
 vec3 applyFog(vec3 col, vec2 p) { return applyFogAt(col, p, 0.0); }
 
-/** The scene's surfaces: a wall face is judged from the open tile just in front of it, at its height. */
+/** The scene's surfaces: a wall face is judged from the open tile just in front of it, at its height; then the mist. */
 vec3 applyFogSurface(vec3 col, vec3 pos, vec3 n) {
-  if (uEye.w <= 0.0) return col;
-  vec2 p = pos.xy;
-  float vis;
-  if (abs(n.z) < 0.5) {
-    p += n.xy * 0.06;
-    vis = visibilityAt(p, pos.z);
-  } else {
-    vis = seenAtZ(p, pos.z);
+  if (uEye.w > 0.0) {
+    vec2 p = pos.xy;
+    float vis;
+    if (abs(n.z) < 0.5) {
+      p += n.xy * 0.06;
+      vis = visibilityAt(p, pos.z);
+    } else {
+      vis = seenAtZ(p, pos.z);
+    }
+    col = fogColor(col, mix(1.0, vis, uEye.w), mix(1.0, focusAt(p), uEye.w));
   }
-  return fogColor(col, mix(1.0, vis, uEye.w), mix(1.0, focusAt(p), uEye.w));
+  return applyMist(col, pos);
 }
 `;
