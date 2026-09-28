@@ -22,7 +22,7 @@ const TAG_NORTH = 0.55;
 /** Damage numbers start just over the target's tag (the CSS lifts them by the tag's height) and rise (CSS px). */
 const NUMBER_RISE = 26;
 /** Sideways offsets taken in turn, so numbers from a burst fan out instead of stacking. */
-const NUMBER_SPREAD = [0, 20, -20, 38, -38] as const;
+const NUMBER_SPREAD = [0, 30, -30, 56, -56] as const;
 
 export interface Projector {
   /** CSS px of a world point at height z, or null when it is off screen. */

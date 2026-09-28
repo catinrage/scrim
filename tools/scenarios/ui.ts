@@ -69,6 +69,19 @@ export const UI_SCENARIOS: Scenarios = {
     await step(page, 0.6);
     check((await text(page, ".chip.is-selected .chip-label")) === "Flash", "4 again: the flashbang");
     await shot(page, snap, "grenade");
+
+    // A gun on the floor: G tosses the Carbine, walking up to it the hint offers it, E takes it.
+    await press(page, "Digit1");
+    await step(page, 0.8);
+    await press(page, "KeyG");
+    await step(page, 1.2);
+    check(!(await text(page, '[data-ui="hint"]')).includes("Pick up"), "G tosses the Carbine out of reach: no pickup hint");
+    await run(page, `(() => { const d = __echo.game.sim.state.drops.find((x) => !x.fromRack); __echo.teleport(d.x - 0.8, d.y); })()`);
+    await step(page, 0.2);
+    check((await text(page, '[data-ui="hint"]')).includes("Pick up Carbine"), `a gun within reach: ${await text(page, '[data-ui="hint"]')}`);
+    await press(page, "KeyE");
+    await step(page, 0.8);
+    check((await text(page, '[data-ui="weapon"]')) === "Carbine" && !(await text(page, '[data-ui="hint"]')).includes("Pick up"), "E picks it up and the hint goes");
   },
 
   /** Esc pauses (the sim stops), Settings opens and a change sticks, Esc backs out and resumes. */
@@ -96,6 +109,20 @@ export const UI_SCENARIOS: Scenarios = {
     await press(page, "Space");
     check((await get<number>(page, "__echo.game.camera.shakeScale")) === 0, "Space flips Screen shake off (the camera's shake scale is 0)");
     await press(page, "Space");
+    // Camera and display settings reach the game, not just the settings object.
+    await slide(page, "settings", "view", 20);
+    await slide(page, "settings", "height", 26);
+    await control(page, "settings", "fog-of-war");
+    const cam = await get<{ base: number; h: number; fog: boolean; drawn: number }>(page, `(() => { const g = __echo.game; __echo.debugStep(0.05, 30); return { base: g.camera.baseViewHeight, h: g.camera.height, fog: g.visibility.enabled, drawn: g.builder.lists.fog.enabled }; })()`);
+    check(cam.base === 20 && cam.h === 26, `View and Height move the camera (${cam.base} tiles, ${cam.h} m)`);
+    check(!cam.fog && !cam.drawn, "Fog of war off: visibility and the renderer's fog both off");
+    await control(page, "settings", "fog-of-war");
+    await slide(page, "settings", "view", 15);
+    await slide(page, "settings", "height", 20.4);
+    await slide(page, "settings", "effects", 0.5);
+    await slide(page, "settings", "ambience", 0.25);
+    const vol = await get<number[]>(page, "[__echo.game.settings.volumeSfx, __echo.game.settings.volumeAmbience]");
+    check(vol[0] === 0.5 && vol[1] === 0.25, `the effects and ambience sliders set their volumes (${vol}; the audio reads them every frame)`);
     await slide(page, "settings", "master", 0.35);
     await control(page, "settings", "damage-numbers");
     const s = await get<{ v: number; dn: boolean; stored: string }>(page, `({ v: __echo.game.settings.volumeMaster, dn: __echo.game.settings.damageNumbers, stored: localStorage.getItem("echo-strike:settings:v1") ?? "" })`);
@@ -143,6 +170,7 @@ export const UI_SCENARIOS: Scenarios = {
     const hits = await get<{ hits: number; numbers: number }>(page, "__echo.ext.ui.stats()");
     check(hits.hits > 0 && hits.numbers > 0, `shots land: ${hits.hits} hits, ${hits.numbers} damage numbers`);
     check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-on")`), "a hit marker flashes");
+    check(await get<boolean>(page, `document.querySelector(".crosshair").classList.contains("is-flash") && document.querySelectorAll(".dmg").length > 0`), "the hit flash lights the crosshair and a damage number floats");
     await shot(page, snap, "hits", ["hitmark", "ripple"]);
     await clip(page, "crosshair", 560, 220, 420, 260);
     for (let i = 0; i < 12 && (await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)); i++) await step(page, 1 / 15, { buttons: 1 });
@@ -153,6 +181,14 @@ export const UI_SCENARIOS: Scenarios = {
     check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-kill")`), "the kill marker is the red one");
     await shot(page, snap, "kill", ["hitmark", "ripple"]);
     await clip(page, "killfeed", 880, 0, 400, 120);
+
+    // Damage numbers and the hit flash switched off: hits on a range dummy show neither.
+    await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { damageNumbers: false, hitFlash: false }); g.applySettings(); const d = g.sim.state.dummies[0]; g.teleport(d.x - 4, d.y); __echo.setAim(d.x, d.y); })()`);
+    await step(page, 0.5);
+    const h0 = (await get<{ hits: number }>(page, "__echo.ext.ui.stats()")).hits;
+    await step(page, 0.12, { buttons: 1 });
+    const off = await get<{ hits: number; dmg: number; flash: boolean }>(page, `({ hits: __echo.ext.ui.stats().hits, dmg: document.querySelectorAll(".dmg").length, flash: document.querySelector(".crosshair").classList.contains("is-flash") })`);
+    check(off.hits > h0 && off.dmg === 0 && !off.flash, `switched off: ${off.hits - h0} hits on a dummy, no numbers, no flash`);
   },
 
   /** Viper kills the player: the respawn prompt counts down, then Space brings the player back. */
@@ -216,9 +252,11 @@ export const UI_SCENARIOS: Scenarios = {
     check((await g("g.settings.timeOfDay")) === 16.5, "the hour slider sets 16.5");
     await control(page, "sandbox", "time-of-day-golden");
     check((await g("g.settings.timeOfDay")) === 18, "Golden sets 18");
+    await step(page, 1 / 30);
+    check((await g("g.builder.lists.sky.timeOfDay")) === 18, "and the sky draws 18:00");
 
     await control(page, "sandbox", "fog-of-war");
-    check((await g("g.settings.fogOfWar")) === false && (await g("g.visibility.enabled")) === false, "fog of war off: everything is visible");
+    check((await g("g.settings.fogOfWar")) === false && (await g("g.visibility.enabled")) === false && (await g("g.builder.lists.fog.enabled")) === 0, "fog of war off: everything is visible, the renderer's fog is off");
     await control(page, "sandbox", "fog-of-war");
     check((await g("g.visibility.enabled")) === true, "fog of war back on");
     await control(page, "sandbox", "sound-pings");
@@ -232,10 +270,19 @@ export const UI_SCENARIOS: Scenarios = {
     check((await g("g.sim.rules.infiniteAmmo")) === false, "infinite ammo off reaches the sim rules");
     await control(page, "sandbox", "armour");
     check((await g("g.sim.rules.armour")) === true, "armour on reaches the sim rules");
+    const viper = "g.sim.state.soldiers.find((s) => s.isBot)";
+    const where = async () => (await g(`[${viper}.x, ${viper}.y]`)) as number[];
     await control(page, "sandbox", "bots-think");
-    check((await g("g.sim.rules.botsAi")) === true, "bots think (AI on)");
+    const a0 = await where();
+    await step(page, 1.5);
+    const a1 = await where();
+    check((await g("g.sim.rules.botsAi")) === true && Math.hypot(a1[0]! - a0[0]!, a1[1]! - a0[1]!) > 0.5, `bots think: Viper moves (${Math.hypot(a1[0]! - a0[0]!, a1[1]! - a0[1]!).toFixed(1)} m)`);
     await control(page, "sandbox", "bots-think");
-    check((await g("g.sim.rules.botsAi")) === false, "bots stand still (AI off)");
+    await step(page, 0.3);
+    const b0 = await where();
+    await step(page, 1);
+    const b1 = await where();
+    check((await g("g.sim.rules.botsAi")) === false && Math.hypot(b1[0]! - b0[0]!, b1[1]! - b0[1]!) < 0.05, "bots stand still (AI off): Viper stops");
     await control(page, "sandbox", "bots-fire");
     check((await g("g.sim.rules.botsFire")) === false, "bots hold fire");
     await control(page, "sandbox", "bots-fire");
