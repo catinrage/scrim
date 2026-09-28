@@ -70,7 +70,8 @@ export function createDebugApi(game: Game): EchoDebug {
       game.cameraOverride = overrides;
     },
     restart() {
-      game.restart();
+      // No fade to black: scenario stills right after a restart stay deterministic.
+      game.restart(false);
     },
     timeOfDay(t) {
       game.settings.timeOfDay = typeof t === "number" ? t : TIME_PRESETS[t];

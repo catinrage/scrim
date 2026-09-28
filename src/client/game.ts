@@ -18,6 +18,7 @@ import { TICK_DT } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler } from "./controls";
+import { FADE, ScreenFade } from "./fade";
 import { FrameBuilder } from "./frame-builder";
 import { Interpolator, type Pose } from "./interpolate";
 import { FixedStep } from "./loop";
@@ -106,6 +107,8 @@ export class Game implements ClientContext {
   readonly post = createPost();
   readonly settings: SandboxSettings;
   readonly visibility = new Visibility();
+  /** The post chain's fade to black: restarts and the local player's respawns cut through it. */
+  readonly fade = new ScreenFade();
   readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
   localId = -1;
   /** Debug: fields forced into the local player's command every tick. */
@@ -148,6 +151,13 @@ export class Game implements ClientContext {
     const me = this.sim.addSoldier({ name: "Player", team: 0 });
     this.localId = me.id;
     addBots(this.sim, opts.bots ?? DEFAULT_BOTS);
+    // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
+    this.interp.follow(this.sim.events);
+    this.sim.events.on("spawn", (e) => {
+      if (e.soldierId !== this.localId) return;
+      this.camera.snap(e.x, e.y);
+      this.fade.cut(FADE.respawn);
+    });
     this.textures = new LevelTextures(renderer.gl, this.sim.map.data);
     renderer.setLevel(this.textures);
     this.builder = new FrameBuilder(this.post);
@@ -190,8 +200,8 @@ export class Game implements ClientContext {
     return this.camera.override;
   }
 
-  /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster. */
-  restart(): void {
+  /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster; fades in from black unless `fade` is false (debug stills). */
+  restart(fade = true): void {
     const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
     this.sim.reset();
     this.puppets.clear();
@@ -203,6 +213,8 @@ export class Game implements ClientContext {
     this.builder.clearDecals();
     const me = this.sim.soldier(this.localId);
     if (me) this.camera.snap(me.x, me.y);
+    if (fade) this.fade.cut(FADE.restart);
+    else this.fade.clear(this.post);
   }
 
   get paused(): boolean {
@@ -262,6 +274,7 @@ export class Game implements ClientContext {
     for (const s of this.systems) s.update?.(this, frame);
     this.glow.update(frame.dt);
     this.lit.update(frame.dt);
+    this.fade.update(realSeconds, this.post);
     this.updateCamera(realSeconds);
     if (render) this.render(frame);
     input.endFrame();
