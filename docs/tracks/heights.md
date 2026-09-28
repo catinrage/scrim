@@ -128,6 +128,11 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
   solid at least as tall as itself (a lamp on a wall) still ignores its tile and shines out. Measured on the real GPU
   (`heights-crate`, the floor behind the crate pair in the cone, stepping back 0.15 m at a time): before 150, 145,
   140, 52, 52, 51; after 51, 51, 52, 52, 52, 51 (golden hour; night 37–41).
+- **A flashlight pushed into a wall**: flush against a wall (or a wall-height crate stack) the barrel's light sits
+  inside it, and a light inside a solid at least as tall as itself skips its tile — so it lit the far side of the
+  wall (a crate top behind a crate stack read 131 with the light on, 26 off). `addFlashlight` now pulls such a light
+  back along the line from the soldier's centre to just in front of the wall's face (`traceLine` level at the
+  light's height; 26 / 27 after). Over a low crate it stays put (the crate's tile shadows the floor, above).
 - **Joined runs**: a later low run that starts inside the first one's floor shadow (before far · h / (h − height))
   joins it, so a sandbag line behind a crate darkens the floor behind both. One that starts beyond it is still not
   kept (one run per angle).
@@ -151,11 +156,12 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
   the eye row's dead zone behind that wall matches `canSee` every 5 cm and chest height is always seen; round every
   low solid on Dust Yard the shader's reading of the RGBA row agrees with `lineOfSight` from the eye but on edges
   (1.1 %, each checked to flip on a neighbouring texel or a 10 cm step); the GPU builds row 0 from `uEye.z`.
-- `tests/heights-light.test.ts` (6): a flashlight inside a crate's tile shadows the floor behind it and lights its
+- `tests/heights-light.test.ts` (7): a flashlight inside a crate's tile shadows the floor behind it and lights its
   top (and the line rule agrees); stepping back 1 cm at a time moves the shadow's end by at most 1.8 cm, where the
   geometry puts it; joined runs (flashlight, lantern) and the floodlight's unjoined one; a lamp inside a wall; round a
   lone crate the row and `clearLine` agree on floors and tops (lights inside its tile included) but on edges; the
-  soldier's shadow counts point lights.
+  soldier's shadow counts point lights; a flashlight pushed into a wall is pulled back to its face, one over a crate
+  stays.
 - Updated: `world-sight` (the eye sees over a low solid: its top, not the floor in its shadow, the floor beyond; the
   texel layout; the shader's reading vs the exact ray at floor and eye height), `integration-dust-yard` (the eye row
   vs `lineOfSight` from eye height, floors and eye height: 0 of 3936 differ), fakes of `Listener` /
@@ -165,13 +171,13 @@ lit whole). `lastSight` carries `from` / `to`. The debug overlay strokes the dea
   hidden to the building; after, Viper drawn with his name tag and blip, 0 hidden, the floor hidden only to y 15.4 and
   seen beyond; the GPU eye row equals the CPU's there, 0 of 2048 values, 204 texels over a low run) and
   `heights-crate` (golden and night, the flashlight over the crate pair, stepping back; the player's own shadow along
-  the beam; the numbers above). The `occlusion` scenario: 0/2048 texels differ on every row (eye worst 0.016 m). `fight`: 16/3510 points on
+  the beam; flush against the wall-height crate stack; the numbers above). The `occlusion` scenario: 0/2048 texels differ on every row (eye worst 0.016 m). `fight`: 16/3510 points on
   edges; `fb-carve` / `fb-he-smoke`: 0/5200+ (the carved smoke still agrees); `ui-pings`: the radar's lit area is the
   fog's at 2656/2656 points; the sim's `heights` now fails if the player does not see Viper over the sandbags.
 
 ### Files of other tracks edited (surgically)
 
-soldier: `systems/soldiers.ts`, `glsl/entity-soldier-common.ts` (`bodyOutAt`), `entity-soldier.ts`,
+soldier: `systems/soldiers.ts`, `rig/draw.ts` (`addFlashlight` keeps out of walls), `glsl/entity-soldier-common.ts` (`bodyOutAt`), `entity-soldier.ts`,
 `entity-dummy.ts`, `entity-soldier-shadow.ts`; world: `client/sight.ts`, `client/visibility.ts`,
 `systems/props.ts` (awnings, `eyeSees`), `render/occlusion-layout.ts`, `glsl/occlusion.ts`, `glsl/lighting.ts`,
 `glsl/lighting-fog.ts`, `glsl/entity-props.ts`, `tests/world-sight.test.ts`; effects: `systems/effects-core.ts`,
@@ -208,6 +214,8 @@ Client half:
   `visibilityAt(p, z)`, `seenAtZ(p, z)`, `applyFogAt(col, p, z)` (`visibilityOf` is gone); `EYE_H`; `bodyOutAt(s, base,
   fogZ, …)` beside `bodyOut`.
 - `__echo.ext.world.eyeSees(rows, x, y, z?)`; the radar's `lastSight` gained `from`, `to`.
+- `rig/draw.ts` `addFlashlight(out, muzzle, light, map?, x?, y?)`: with the map and the soldier's centre, a light
+  inside a solid at least as tall as itself is pulled back to its face.
 
 ## Open issues
 

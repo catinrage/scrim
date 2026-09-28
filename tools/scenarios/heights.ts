@@ -17,7 +17,9 @@
  *   geometry puts it (it used to vanish while the light was over the
  *   crate's own tile and come back a step later). Then on the courtyard's
  *   sunlit sand the player's own long shadow falls along the cone: it takes
- *   the sun's light, not the flashlight's.
+ *   the sun's light, not the flashlight's. Last, flush against the
+ *   wall-height crate stack at (15, 13) facing it: the barrel pokes into it,
+ *   but its light does not shine through to the crates behind.
  *
  * Bots are puppets or stand still, so the frames are the same every run.
  */
@@ -164,6 +166,22 @@ export const HEIGHTS_SCENARIOS: Scenarios = {
     }
     // Measured: off 183 beside / 119 in it; on 210 / 188 (a shadow that also took the flashlight's share: 210 / 154).
     check(darkening[1]! < darkening[0]! * 0.6, `the player's sun shadow leaves the flashlight's pool lit (it darkens ${darkening[1]!.toFixed(0)} with the light on, ${darkening[0]!.toFixed(0)} off)`);
+
+    // Flush against the wall-height crate stack (15, 13) facing it, at night: the barrel pokes into it, but the light
+    // stays in front of its face, so the crate pair behind the stack is not lit through it.
+    await run(page, `__echo.timeOfDay("night")`);
+    const wallView: [number, number, number] = [15.5, 13.5, 6];
+    const behindStack: number[] = [];
+    for (const on of [false, true]) {
+      await run(page, `__echo.game.sim.soldier(${me}).flashlight = ${on}`);
+      await put(page, me!, 15.5, 14.3, -Math.PI / 2);
+      await run(page, "__echo.setAim(15.5, 11)");
+      await hold(page, 0.25);
+      await run(page, `__echo.camera(${js({ x: wallView[0], y: wallView[1], viewHeight: wallView[2] })})`);
+      behindStack.push(await brightness(page, await rectAt(page, 15.5, 12.5, 0.2)));
+      if (on) await frameAt(page, snap, "night-flashlight-into-a-wall-crate", wallView);
+    }
+    check(Math.abs(behindStack[1]! - behindStack[0]!) < 3, `a flashlight pushed into a wall lights nothing behind it (the crate top behind: ${behindStack.map((b) => b.toFixed(0)).join(" off, ")} on)`);
     await run(page, "__echo.camera(null)");
   },
 };
