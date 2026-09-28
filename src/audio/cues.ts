@@ -5,11 +5,11 @@
  * every SimEvent kind has an entry (the Record type makes the compiler check),
  * and tests/audio-cues.test.ts checks which kinds sound and which stay silent.
  */
-import { tracerTime } from "../client/tracer";
+import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import type { Surface } from "../sim/map-types";
-import type { WeaponId } from "../sim/types";
+import type { DamageSource, WeaponId } from "../sim/types";
 import type { Reach } from "./spatial";
 import { bounceGain } from "./surfaces";
 import type { VoiceKind } from "./voices";
@@ -194,9 +194,9 @@ const silent = (): void => {};
 /** Damage sources that strike a body with a round or a blade (a wet slap); blasts and the world have sounds of their own. */
 const BLOWS: ReadonlySet<string> = new Set<WeaponId>(["carbine", "scattergun", "longshot", "sidearm", "knife"]);
 
-/** Seconds until the tracer of `shooter`'s last shot reaches (x, y); 0 for the knife and when the muzzle is unknown. */
-function flight(w: CueWorld, shooter: number, weapon: string, x: number, y: number): number {
-  if (weapon === "knife" || !BLOWS.has(weapon)) return 0;
+/** Seconds until the tracer of `shooter`'s last shot reaches (x, y); 0 for the knife, a blast and an unknown muzzle. */
+function flight(w: CueWorld, shooter: number, source: DamageSource, x: number, y: number): number {
+  if (!TRACER_SOURCES.has(source)) return 0;
   const m = w.muzzleOf?.(shooter);
   return m ? tracerTime(m.x, m.y, x, y) : 0;
 }
@@ -248,8 +248,9 @@ const HANDLERS: Handlers = {
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
       out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage, delay }));
     }
+    // An enemy's round hurts when it lands, with the damage flash and the health drop.
     if (e.targetKind === "soldier" && e.targetId === w.localId && e.damage > 0) {
-      out.push(cue("hurt", e.x, e.y, { positional: false, local: true, amount: e.damage }));
+      out.push(cue("hurt", e.x, e.y, { positional: false, local: true, amount: e.damage, delay }));
     }
   },
   death(e, w, out) {

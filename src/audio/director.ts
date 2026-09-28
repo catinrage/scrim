@@ -30,7 +30,7 @@ import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_BLIND, Ringing } from "./synth-grenades";
-import { RepeatGate, TickClock } from "./timing";
+import { realDelay, RepeatGate, TickClock } from "./timing";
 
 /** Every event the sim can emit: the director listens to all of them. */
 const EVENT_TYPES: readonly SimEventType[] = [
@@ -172,8 +172,10 @@ export class AudioDirector implements CueWorld {
     }
     if (!this.gate.pass(cue, simTime)) return null;
     const p = this.placement;
-    if (!cue.positional) placeDirect(p, cue.delay, cue.pan);
-    else if (!place(p, cue.x, cue.y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, this.blocked(cue), cue.delay)) {
+    // Slow motion slows what a cue waits for (the tracer, the fall): its delay is game time.
+    const delay = realDelay(cue.delay, this.game?.settings.slowMotion ?? 1);
+    if (!cue.positional) placeDirect(p, delay, cue.pan);
+    else if (!place(p, cue.x, cue.y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, this.blocked(cue), delay)) {
       this.culled++;
       return null;
     }

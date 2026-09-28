@@ -5,6 +5,10 @@
  * along the aim), the flashbang whiteout fading through a frozen afterimage,
  * and short full-screen flashes from blasts close by. Transient layers are
  * raised with Math.max every frame (client/post.ts).
+ *
+ * A blow on the local player is felt when its tracer lands (client/tracer.ts),
+ * as the HUD's health drop and the hurt sound are: the arc, its kick, the
+ * low-HP drain and the "down" grey wait for it (client/shown-vitals.ts).
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
@@ -13,6 +17,7 @@ import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
 import type { Pose } from "../interpolate";
 import { raiseFlash } from "../post";
+import { SIM_VITALS, type VitalsView } from "../shown-vitals";
 import type { ClientContext, FrameInfo } from "../system";
 import type { FxEnv } from "./effects-core";
 
@@ -45,9 +50,14 @@ export class PostFx {
   private afterimage = false;
   private beat = 0;
 
-  /** A blow on the local soldier: an arc toward where it came from, stronger for bigger hits. */
-  onHit(ctx: ClientContext, e: SimEventMap["hit"]): void {
-    if (e.targetKind !== "soldier" || e.targetId !== ctx.localId) return;
+  /** A blow on the local soldier: an arc toward where it came from, when its tracer lands. */
+  onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
+    if (e.targetKind !== "soldier" || e.targetId !== fx.ctx.localId) return;
+    fx.whenTracerArrives(e.attackerId, e.source, e.x, e.y, () => this.hurt(fx.ctx, e));
+  }
+
+  /** The arc toward where the blow came from, stronger for bigger hits, and a kick. */
+  private hurt(ctx: ClientContext, e: SimEventMap["hit"]): void {
     const toward = e.angle + Math.PI;
     const amount = Math.min(1, 0.45 + e.damage / 45);
     const same = this.arcs.find((a) => Math.abs(Math.atan2(Math.sin(a.angle - toward), Math.cos(a.angle - toward))) < ARC_MERGE);
@@ -77,7 +87,8 @@ export class PostFx {
     if (!me || me.flashBlind <= 0.01) this.afterimage = false;
   }
 
-  draw(fx: FxEnv, frame: FrameInfo, post: PostParams): void {
+  /** `vitals`: the local player's health and life as shown (a blow counts when its tracer lands). */
+  draw(fx: FxEnv, frame: FrameInfo, post: PostParams, vitals: VitalsView = SIM_VITALS): void {
     const { ctx } = fx;
     const me = ctx.sim.soldier(ctx.localId);
     // Damage: every live arc, the strongest also as the general pulse.
@@ -93,14 +104,15 @@ export class PostFx {
     }
     if (me) {
       // Low HP: colour drains below LOW_HP, pulsing with a heartbeat that quickens as it falls.
-      const hp = me.alive ? me.hp : 0;
+      const up = vitals.alive(me);
+      const hp = up ? vitals.hp(me) : 0;
       if (hp < LOW_HP) {
         const k = 1 - hp / LOW_HP;
         const rate = 1.1 + k * 1.2;
         const pulse = Math.pow(Math.max(0, Math.sin(this.beat * rate * Math.PI * 2)), 8);
         post.lowHp = Math.max(post.lowHp, Math.min(1, k * 0.85 + pulse * 0.15 * k));
       }
-      if (!me.alive) post.lowHp = Math.max(post.lowHp, 0.9);
+      if (!up) post.lowHp = Math.max(post.lowHp, 0.9);
       // Scope: a circle round the aim, the rest black.
       if (this.scope > 0.01) {
         post.scope = Math.max(post.scope, this.scope);

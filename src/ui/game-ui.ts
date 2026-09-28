@@ -23,7 +23,7 @@ import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hudModel, killedBy, respawnModel, sandboxStatus, spreadPixels, type HudModel } from "./format";
+import { heldWhileDown, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -170,17 +170,20 @@ export class GameUi {
     const h = ctx.input.viewHeight;
     this.viewH = h;
     const proj = this.projector(ctx, w, h);
+    const vitals = this.events.vitals;
     if (me) {
       const live = hudModel(me, ctx.sim.rules);
       if (live.alive) this.lastAlive = live;
-      const model = heldWhileDown(live, this.lastAlive);
+      // Hurt (and down) when the enemy's round lands, not on the sim's instant bullet.
+      const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
+      const up = model.alive;
       this.hud.render(model, {
         hint: me.alive ? this.pickupHint(ctx, me) : "",
-        respawn: me.alive ? null : respawnModel(me, ctx.sim.rules),
-        killer: me.alive ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
+        respawn: up ? null : respawnModel(me, ctx.sim.rules),
+        killer: up ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(me.activeSlot));
-      const visible = me.alive && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
+      const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me);
     } else {
@@ -201,6 +204,7 @@ export class GameUi {
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
       (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, myTeam, s, p.x, p.y) : 0),
+      vitals,
     );
     this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y));
     this.drawDebug(ctx, frame, out, me, w, h);
@@ -259,7 +263,7 @@ export class GameUi {
 
   private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
-    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y) && this.smokeVeil(ctx, me.team, s, s.x, s.y) > 0);
+    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y) && this.smokeVeil(ctx, me.team, s, s.x, s.y) > 0, this.events.vitals);
     this.radar.update({
       x: eye.x,
       y: eye.y,

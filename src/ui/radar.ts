@@ -8,6 +8,7 @@
  * war's own rule, client/sight.ts), teammates, enemies while seen (eye to
  * eye), sound pings, and a slow Sonic Sense sweep.
  */
+import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import type { GameMap } from "../sim/game-map";
 import type { SmokeCloud, Soldier } from "../sim/state";
 import type { Team } from "../sim/types";
@@ -322,15 +323,16 @@ function drawMapLayer(map: GameMap): HTMLCanvasElement | null {
   return c;
 }
 
-/** Friends and seen enemies as radar blips. */
-export function radarBlips(soldiers: readonly Soldier[], localId: number, team: Team, seen: (s: Soldier) => boolean): { friends: RadarBlip[]; enemies: RadarBlip[] } {
+/** Friends and seen enemies as radar blips; alive as shown (`vitals`: down when the killing round lands). */
+export function radarBlips(soldiers: readonly Soldier[], localId: number, team: Team, seen: (s: Soldier) => boolean, vitals: VitalsView = SIM_VITALS): { friends: RadarBlip[]; enemies: RadarBlip[] } {
   const friends: RadarBlip[] = [];
   const enemies: RadarBlip[] = [];
   for (const s of soldiers) {
     if (s.id === localId) continue;
-    const blip = { x: s.x, y: s.y, aim: s.aim, team: s.team, alive: s.alive };
+    const alive = vitals.alive(s);
+    const blip = { x: s.x, y: s.y, aim: s.aim, team: s.team, alive };
     if (s.team === team) friends.push(blip);
-    else if (s.alive && seen(s)) enemies.push(blip);
+    else if (alive && seen(s)) enemies.push(blip);
   }
   return { friends, enemies };
 }

@@ -11,6 +11,7 @@
  */
 import { throwArc } from "../../sim/grenades";
 import { registerDebug } from "../debug-ext";
+import { ShownVitals } from "../shown-vitals";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
 import { drawSmokes, onBlind, onExplode, onFlash, onSmoke, smokeWisps } from "./effects-blasts";
@@ -23,6 +24,8 @@ import { PostFx } from "./effects-post";
 
 export function effectsSystem(): ClientSystem {
   let fx: FxEnv | null = null;
+  /** The local player's health as shown (the low-HP drain waits for the tracer). */
+  let vitals: ShownVitals | null = null;
   const post = new PostFx();
   const offs: (() => void)[] = [];
   const drawn = { arcDots: 0, smokePuffs: 0 };
@@ -31,10 +34,13 @@ export function effectsSystem(): ClientSystem {
     attach(ctx) {
       const env = new FxEnv(ctx);
       fx = env;
+      const shown = new ShownVitals(() => ctx.sim.state.time);
+      vitals = shown;
       ctx.lit.setWorld(ctx.sim.map);
       ctx.glow.setWorld(ctx.sim.map);
       const ev = ctx.sim.events;
       offs.push(
+        shown.follow(ev),
         ev.on("shot", (e) => onShot(env, e)),
         ev.on("bullet", (e) => onBullet(env, e)),
         ev.on("whizz", (e) => onWhizz(env, e)),
@@ -42,7 +48,7 @@ export function effectsSystem(): ClientSystem {
         ev.on("impact", (e) => onImpact(env, e)),
         ev.on("hit", (e) => {
           onHit(env, e);
-          post.onHit(ctx, e);
+          post.onHit(env, e);
         }),
         ev.on("death", (e) => onDeath(env, e)),
         ev.on("step", (e) => onStep(env, e)),
@@ -85,6 +91,7 @@ export function effectsSystem(): ClientSystem {
     update(ctx, frame) {
       if (!fx) return;
       fx.update(frame.dt);
+      vitals?.update(frame.time, ctx.sim.state.soldiers);
       fx.dark = darkness(ctx.settings.timeOfDay);
       fx.decals.update(frame.dt, ctx.visibility);
       landDroplets(fx, ctx.lit.takeLanded());
@@ -102,12 +109,13 @@ export function effectsSystem(): ClientSystem {
       drawGrenades(fx, frame, out);
       drawn.smokePuffs = drawSmokes(fx, out);
       drawn.arcDots = drawArc(fx, frame, out);
-      post.draw(fx, frame, out.post);
+      post.draw(fx, frame, out.post, vitals ?? undefined);
     },
     dispose() {
       for (const off of offs) off();
       offs.length = 0;
       fx = null;
+      vitals = null;
     },
   };
 }

@@ -1,8 +1,9 @@
 /**
  * The HUD's view model (pure, tested): what the bottom corners, the hints and
  * the respawn prompt show for the local soldier, computed from sim state
- * alone. The DOM views only print it.
+ * (health and life as shown: `shownVitals`). The DOM views only print it.
  */
+import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { heldItem } from "../sim/loadout";
 import { MAG_STAGES, stageDuration } from "../sim/reload";
 import { MIN_DEAD_TIME } from "../sim/respawn";
@@ -124,6 +125,19 @@ export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel
   if (m.alive || !lastAlive) return m;
   const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, grenades, owned } = lastAlive;
   return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, grenades, owned, reload: -1 };
+}
+
+/**
+ * The model as the screen shows it: health, armour and life counted when each
+ * blow's tracer lands (`v`, client/shown-vitals.ts). While the killing round
+ * is in flight the player still shows alive, at the health it had.
+ */
+export function shownVitals(m: HudModel, s: VitalsOf, v: VitalsView): HudModel {
+  const hp = v.hp(s);
+  const armour = v.armour(s);
+  const alive = v.alive(s);
+  if (hp === s.hp && armour === s.armour && alive === s.alive) return m;
+  return { ...m, alive, hp: Math.max(0, Math.round(hp)), armour: Math.max(0, Math.round(armour)), hpFill: clamp01(hp / MAX_HP), armourFill: clamp01(armour / MAX_ARMOUR) };
 }
 
 /** "∞" for infinite counts, else the number. */

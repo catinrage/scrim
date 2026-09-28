@@ -6,6 +6,7 @@
  * transforms from Camera.worldToScreen every frame.
  */
 import type { Point } from "../client/camera";
+import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import type { Soldier } from "../sim/state";
 import { MAX_HP, type Team } from "../sim/types";
 import { el } from "./dom";
@@ -91,11 +92,14 @@ export class Floaters {
     mount.append(this.root);
   }
 
-  /** Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones. */
-  renderTags(soldiers: readonly Soldier[], show: (s: Soldier) => boolean, pose: (s: Soldier) => Point, proj: Projector, opacity: (s: Soldier, at: Point) => number = () => 1): void {
+  /**
+   * Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones; health and
+   * life as shown (`vitals`: a blow counts when its tracer lands).
+   */
+  renderTags(soldiers: readonly Soldier[], show: (s: Soldier) => boolean, pose: (s: Soldier) => Point, proj: Projector, opacity: (s: Soldier, at: Point) => number = () => 1, vitals: VitalsView = SIM_VITALS): void {
     const seen = new Set<number>();
     for (const s of soldiers) {
-      if (!s.alive || !show(s)) continue;
+      if (!vitals.alive(s) || !show(s)) continue;
       const p = pose(s);
       const o = opacity(s, p);
       if (o < OPACITY_SHOWN) continue;
@@ -108,7 +112,7 @@ export class Floaters {
         tag.node.style.opacity = o === 1 ? "" : o.toFixed(2);
       }
       tag.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
-      tag.bar.style.setProperty("--fill", Math.max(0, Math.min(1, s.hp / MAX_HP)).toFixed(2));
+      tag.bar.style.setProperty("--fill", Math.max(0, Math.min(1, vitals.hp(s) / MAX_HP)).toFixed(2));
       flashTag(tag, s.flashBlind);
     }
     for (const [id, tag] of this.tags) {
