@@ -81,3 +81,6 @@ The shot harness renders on the real GPU under WSL (Mesa d3d12); `SHOT_GPU=0` fo
 environment variables: `SHOT_W` / `SHOT_H` (viewport), `SHOT_QUERY` (extra URL query, e.g. `ai=1&bots=3v3`),
 `SHOT_LIVE=1` (real-time loop), `SHOT_VIDEO=1` (record a clip), and `SHOT_SCRIPT` for the `custom` scenario, which
 drives `window.__echo` (`debugStep`, `teleport`, `setAim`, `camera`, `restart`, `timeOfDay`, `dump`, `ext.<track>`…).
+A scenario starts once the shaders are built and a first frame is drawn (about half a minute on d3d12); a run fails
+(exit 1) on a browser error, a fatal page error, a failed check, or a shader build that does not finish in 3 minutes.
+Run one browser at a time.
