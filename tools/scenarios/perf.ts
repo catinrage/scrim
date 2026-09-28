@@ -18,6 +18,7 @@ import type { Page } from "playwright-core";
 import { run, type Scenarios } from "./common";
 import { PERF_CPU_SCENARIOS } from "./perf-cpu";
 import { PERF_LIVE_SCENARIOS } from "./perf-live";
+import { PERF_QUALITY_SCENARIOS } from "./perf-quality";
 import { FIRE, js, openPerf, stageFight, VIEW } from "./perf-kit";
 
 const RESOLUTIONS = [
@@ -108,6 +109,7 @@ async function lab(page: Page): Promise<void> {
 export const PERF_SCENARIOS: Scenarios = {
   ...PERF_LIVE_SCENARIOS,
   ...PERF_CPU_SCENARIOS,
+  ...PERF_QUALITY_SCENARIOS,
   async "perf-lab"(page) {
     await openPerf(page);
     await run(page, `(() => { Object.assign(__echo.game.settings, { fogOfWar: true, godMode: true }); __echo.game.applySettings(); __echo.timeOfDay(${js(process.env.PERF_TIME ?? "golden")}); })()`);

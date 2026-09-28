@@ -7,7 +7,8 @@
  */
 import type { SandboxSettings } from "../client/settings";
 import { formatKeys, fromHtml, part } from "./dom";
-import { group, percent, slider, toggle, type Control } from "./form";
+import { choice, group, percent, slider, toggle, type Control } from "./form";
+import type { GraphicsQuality } from "../client/quality";
 
 export interface MenuHandlers {
   resume(): void;
@@ -98,6 +99,7 @@ export class Menus {
         this.flag("Fog of war", "fogOfWar", "Walls hide what you cannot see"),
         this.flag("Sound pings", "soundPings", "Rings where unseen shots ring out"),
       ]),
+      group("Graphics", [this.quality()]),
     );
     mount.append(this.pause, this.settingsScreen);
     for (const screen of [this.pause, this.settingsScreen]) screen.addEventListener("click", this.onClick);
@@ -118,6 +120,25 @@ export class Menus {
       get: () => this.settings[key],
       set: (v) => {
         this.settings[key] = v;
+        this.h.changed();
+      },
+    });
+    this.controls.push(c);
+    return c;
+  }
+
+  /** Graphics quality (client/quality.ts): the resolution ceiling and the light, particle and bloom budgets. */
+  private quality(): Control {
+    const c = choice<GraphicsQuality>({
+      label: "Quality",
+      options: [
+        { value: "low", label: "Low" },
+        { value: "medium", label: "Medium" },
+        { value: "high", label: "High" },
+      ],
+      get: () => this.settings.graphicsQuality,
+      set: (v) => {
+        this.settings.graphicsQuality = v;
         this.h.changed();
       },
     });

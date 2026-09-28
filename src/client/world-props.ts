@@ -86,25 +86,50 @@ export function awningDir(map: OpenQuery, p: PropPlacement): { x: number; y: num
 // ----------------------------------------------------------------- casters ---
 
 /** The shadow-casting body of a prop, or null if it casts none worth drawing. */
-export function casterFor(p: PropPlacement, sway: number): CasterView | null {
+export function casterFor(p: PropPlacement, sway: number, out?: CasterView): CasterView | null {
   const s = p.scale;
-  const base = { x: p.x, y: p.y, seed: p.seed, sway, crown: 0 };
+  let top: number;
+  let radius: number;
   switch (p.kind as PropKind) {
     case "palm":
-      return { ...base, top: palmTop(p), radius: PALM_TRUNK * s, kind: 1, crown: palmCrown(p) };
+      top = palmTop(p);
+      radius = PALM_TRUNK * s;
+      break;
     case "barrel":
-      return { ...base, top: PROP_INFO.barrel.top! * s, radius: PROP_INFO.barrel.block * s, kind: 0 };
+      top = PROP_INFO.barrel.top! * s;
+      radius = PROP_INFO.barrel.block * s;
+      break;
     case "well":
-      return { ...base, top: PROP_INFO.well.top! * s, radius: 0.78 * s, kind: 0 };
+      top = PROP_INFO.well.top! * s;
+      radius = 0.78 * s;
+      break;
     case "floodlight":
-      return { ...base, top: 3.3 * s, radius: 0.09 * s, kind: 0 };
+      top = 3.3 * s;
+      radius = 0.09 * s;
+      break;
     case "dome":
-      return { ...base, top: 3.0 + 0.75 * s, radius: 0.62 * s, kind: 0 };
+      top = 3.0 + 0.75 * s;
+      radius = 0.62 * s;
+      break;
     case "vent":
-      return { ...base, top: 3.45, radius: 0.28 * s, kind: 0 };
+      top = 3.45;
+      radius = 0.28 * s;
+      break;
     default:
       return null;
   }
+  // `out` (reused every frame by the props system) or a new one.
+  const c = out ?? { x: 0, y: 0, top: 0, radius: 0, kind: 0, crown: 0, seed: 0, sway: 0 };
+  const palm = p.kind === "palm";
+  c.x = p.x;
+  c.y = p.y;
+  c.top = top;
+  c.radius = radius;
+  c.kind = palm ? 1 : 0;
+  c.crown = palm ? palmCrown(p) : 0;
+  c.seed = p.seed;
+  c.sway = sway;
+  return c;
 }
 
 /**

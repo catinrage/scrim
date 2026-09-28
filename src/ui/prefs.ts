@@ -1,11 +1,12 @@
 /**
  * Settings that outlive the page (the settings menu's): volumes, screen
- * shake, damage numbers, the hit flash, the camera, fog of war and sound
- * pings. Sandbox rules (god mode, bots, slow motion…) start fresh every time.
+ * shake, damage numbers, the hit flash, the camera, fog of war, sound pings
+ * and the graphics quality. Sandbox rules (god mode, bots, slow motion…) start fresh every time.
  *
  * Storage can be missing or throw (private windows, blocked site data), so
  * every access is wrapped and a failure just means "not remembered".
  */
+import { GRAPHICS_QUALITIES } from "../client/quality";
 import type { SandboxSettings } from "../client/settings";
 
 export const PREFS_KEY = "echo-strike:settings:v1";
@@ -23,7 +24,13 @@ export const NUMBER_PREFS: Readonly<Record<NumberKey, readonly [number, number]>
 };
 export const BOOL_PREFS: readonly BoolKey[] = ["screenShake", "damageNumbers", "hitFlash", "fogOfWar", "soundPings"];
 
-export type Prefs = Partial<Pick<SandboxSettings, NumberKey | BoolKey>>;
+/** Preferences that take one of a few values, and those values. */
+type ChoiceKey = "graphicsQuality";
+export const CHOICE_PREFS: Readonly<Record<ChoiceKey, readonly string[]>> = {
+  graphicsQuality: GRAPHICS_QUALITIES,
+};
+
+export type Prefs = Partial<Pick<SandboxSettings, NumberKey | BoolKey | ChoiceKey>>;
 
 /** The subset of storage we use (localStorage, or a fake in tests). */
 export interface PrefStore {
@@ -54,6 +61,10 @@ export function sanitizePrefs(raw: unknown): Prefs {
     const v = r[key];
     if (typeof v === "boolean") out[key] = v;
   }
+  for (const [key, values] of Object.entries(CHOICE_PREFS) as [ChoiceKey, readonly string[]][]) {
+    const v = r[key];
+    if (typeof v === "string" && values.includes(v)) (out as Record<string, unknown>)[key] = v;
+  }
   return out;
 }
 
@@ -62,6 +73,7 @@ export function pickPrefs(settings: SandboxSettings): Prefs {
   const out: Prefs = {};
   for (const key of Object.keys(NUMBER_PREFS) as NumberKey[]) out[key] = settings[key];
   for (const key of BOOL_PREFS) out[key] = settings[key];
+  for (const key of Object.keys(CHOICE_PREFS) as ChoiceKey[]) (out as Record<string, unknown>)[key] = settings[key];
   return out;
 }
 

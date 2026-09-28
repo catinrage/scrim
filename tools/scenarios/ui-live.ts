@@ -127,6 +127,18 @@ async function menus(page: Page, snap: (name: string) => Promise<void>): Promise
   await frames(page, 3);
   check((await layer(page)) === "none" && (await shots(page)) === n, "Space on Resume resumes without a shot");
 
+  // Down, Space on Resume resumes but does not respawn: the key that closed a menu never reaches the game.
+  await run(page, `(() => { const g = __echo.game; const m = ${ME}; m.alive = false; m.hp = 0; m.respawnTimer = g.sim.rules.respawnDelay; })()`);
+  await page.waitForTimeout(800);
+  await key(page, "Escape");
+  await key(page, "Space");
+  await frames(page, 3);
+  check((await layer(page)) === "none" && !(await game<boolean>(page, `${ME}.alive`)), "down: Space on Resume resumes without respawning");
+  await key(page, "Space");
+  await frames(page, 2);
+  check(await game<boolean>(page, `${ME}.alive`), "and Space in play respawns");
+  await page.mouse.move(GAME_SPOT.x, GAME_SPOT.y);
+
   // Settings: Esc goes back to the menu, Esc again resumes.
   await key(page, "Escape");
   await page.click('[data-ui="pause"] [data-action="settings"]');

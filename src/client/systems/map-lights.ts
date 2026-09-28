@@ -11,7 +11,7 @@ import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
 import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
-import { darkness, skyAt } from "../sky";
+import { darkness, sunElevation } from "../sky";
 import type { ClientSystem } from "../system";
 import { distToRect, lampFlicker, viewRect, type ViewRect } from "../world-props";
 import { worldStats } from "./world-debug";
@@ -32,7 +32,7 @@ const FLOOD_DAY_POWER = 0.15;
  * rides high, so night is told by darkness(), not by the elevation.
  */
 export function floodlightsOn(hours: number): number {
-  const elevation = (Math.asin(skyAt(hours).sunDir[2]) * 180) / Math.PI;
+  const elevation = sunElevation(hours);
   return Math.max(darkness(hours), 1 - smoothstep(26, 40, elevation));
 }
 

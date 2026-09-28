@@ -46,6 +46,23 @@
   color: var(--amber);
 }
 
+/* Where the keyboard is: the focused control keeps its own ring, and its row's label lights up. */
+.field-label {
+  transition:
+    color var(--dur-fast) ease,
+    text-shadow var(--dur-fast) ease;
+}
+
+.field:has(:focus-visible) .field-label {
+  text-shadow:
+    0 0 10px var(--amber-glow),
+    0 0 1px currentColor;
+}
+
+.field:not(.field--stepper):has(:focus-visible) .field-label {
+  color: var(--text);
+}
+
 .field--toggle {
   flex-direction: row;
   align-items: center;

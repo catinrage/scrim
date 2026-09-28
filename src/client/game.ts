@@ -22,6 +22,7 @@ import { Interpolator, type Pose } from "./interpolate";
 import { FixedStep } from "./loop";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
+import { applyQuality } from "./quality";
 import { createPost } from "./post";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 import { darkness } from "./sky";
@@ -173,6 +174,7 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
   }
 
   /** Debug: pin camera fields, or null to see the following camera again. */

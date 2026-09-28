@@ -37,7 +37,8 @@ export function visibleEntities(
   out: EntityDraw[],
 ): EntityDraw[] {
   out.length = 0;
-  for (const e of entities) {
+  for (let j = 0; j < entities.length; j++) {
+    const e = entities[j]!;
     if (!!e.additive !== additive || !entityOnScreen(e, cam, halfW, halfH)) continue;
     let i = out.length;
     out.push(e);

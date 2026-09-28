@@ -85,14 +85,25 @@ export async function printProfile(page: Page, profile: CpuProfile, frames: numb
 /** Bytes allocated per frame by function (sampled), largest first. */
 export async function printAllocations(page: Page, head: AllocNode, frames: number, top: number): Promise<void> {
   const all: AllocNode[] = [];
+  const parents = new Map<AllocNode, AllocNode>();
   const collect = (n: AllocNode) => {
     all.push(n);
-    for (const c of n.children) collect(c);
+    for (const c of n.children) {
+      parents.set(c, n);
+      collect(c);
+    }
   };
   collect(head);
   const name = await namer(page, all.map((n) => n.callFrame));
+  // A native allocator (an iterator's next, Math.hypot…) is named with the script function that called it.
+  const label = (n: AllocNode): string => {
+    if (n.callFrame.url) return name(n.callFrame);
+    let p = parents.get(n);
+    while (p && !p.callFrame.url) p = parents.get(p);
+    return p ? `${name(n.callFrame)} ← ${name(p.callFrame)}` : name(n.callFrame);
+  };
   const by = new Map<string, number>();
-  for (const n of all) if (n.selfSize > 0) by.set(name(n.callFrame), (by.get(name(n.callFrame)) ?? 0) + n.selfSize);
+  for (const n of all) if (n.selfSize > 0) by.set(label(n), (by.get(label(n)) ?? 0) + n.selfSize);
   const total = [...by.values()].reduce((a, b) => a + b, 0);
   const kb = (v: number) => `${(v / frames / 1024).toFixed(2).padStart(8)} KB/frame`;
   console.log(`[perf-cpu] allocations: ${(total / frames / 1024).toFixed(1)} KB/frame sampled\n${table(by, top, kb)}`);

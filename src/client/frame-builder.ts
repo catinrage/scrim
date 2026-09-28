@@ -116,8 +116,11 @@ export interface DrawLists {
 }
 
 export class FrameBuilder {
+  /** Lights drawn at most (the graphics quality's budget; MAX_LIGHTS at most). */
+  lightBudget = MAX_LIGHTS;
   private readonly lists: DrawLists;
   private readonly lightViews: LightView[] = [];
+  private readonly visibleLights: LightInput[] = [];
   private readonly smokeViews: SmokeView[] = [];
   private clearDecalsNext = false;
 
@@ -193,15 +196,18 @@ export class FrameBuilder {
     return out;
   }
 
-  /** Drop lights that cannot touch the view, then keep the MAX_LIGHTS most important. */
+  /** Drop lights that cannot touch the view, then keep the lightBudget (≤ MAX_LIGHTS) most important. */
   private budgetLights(cx: number, cy: number, viewW: number, viewH: number): LightView[] {
     const hw = viewW / 2 + 1;
     const hh = viewH / 2 + 1;
-    const visible = this.lists.lights.requests.filter((l) => Math.abs(l.x - cx) < hw + l.radius && Math.abs(l.y - cy) < hh + l.radius);
-    if (visible.length > MAX_LIGHTS) {
+    const visible = this.visibleLights;
+    visible.length = 0;
+    for (const l of this.lists.lights.requests) if (Math.abs(l.x - cx) < hw + l.radius && Math.abs(l.y - cy) < hh + l.radius) visible.push(l);
+    const budget = Math.max(0, Math.min(MAX_LIGHTS, Math.floor(this.lightBudget)));
+    if (visible.length > budget) {
       const score = (l: LightInput) => (l.priority ?? 0) * 1000 - Math.hypot(l.x - cx, l.y - cy);
       visible.sort((a, b) => score(b) - score(a));
-      visible.length = MAX_LIGHTS;
+      visible.length = budget;
     }
     const out = this.lightViews;
     out.length = 0;
