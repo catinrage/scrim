@@ -14,7 +14,8 @@ import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
-import { AIM_HEIGHT, TICK_DT } from "../sim/types";
+import { TICK_DT } from "../sim/types";
+import { cursorAimHeight } from "./aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler } from "./controls";
 import { FrameBuilder } from "./frame-builder";
@@ -289,7 +290,7 @@ export class Game implements ClientContext {
     st.particles = view.glow.count + view.lit.count;
   }
 
-  /** The local player's aim point this frame (world, chest height). */
+  /** The local player's aim point this frame (world: chest height, or the floor with a grenade in hand). */
   get aim(): Point {
     return this.aimPoint;
   }
@@ -341,7 +342,9 @@ export class Game implements ClientContext {
       this.aimPoint.x = this.aimOverride.x;
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
-      const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), AIM_HEIGHT);
+      // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
+      const height = cursorAimHeight(this.sim.soldier(this.localId)?.activeSlot ?? 0);
+      const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
       this.aimPoint.x = p.x;
       this.aimPoint.y = p.y;
     } else {

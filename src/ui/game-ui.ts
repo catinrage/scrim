@@ -5,6 +5,7 @@
  * gamepad in menus) and moves timers; draw() places everything pinned to the
  * world after the camera has moved, and draws the radar and debug views.
  */
+import { cursorAimHeight } from "../client/aim";
 import type { Point } from "../client/camera";
 import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
@@ -173,7 +174,7 @@ export class GameUi {
         respawn: me.alive ? null : respawnModel(me, ctx.sim.rules),
         killer: me.alive ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
-      const at = this.crosshairAt(ctx, frame, proj);
+      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(me.activeSlot));
       const visible = me.alive && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me);
@@ -297,10 +298,11 @@ export class GameUi {
   }
 
   /** The cursor itself when the mouse is over the game (no lag), else the aim point (stick, debug aim). */
-  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector): Point | null {
+  /** On the mouse, or over the stick's aim point at the height it aims at (client/aim.ts: a grenade's is the floor). */
+  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number): Point | null {
     const input = ctx.input;
     if (input.mouseInside) return { x: input.mouseX, y: input.mouseY };
-    return proj.toScreen(frame.aim.x, frame.aim.y, AIM_HEIGHT);
+    return proj.toScreen(frame.aim.x, frame.aim.y, height);
   }
 
   /** "[E] Pick up Longshot" when E would take a weapon: the sim's reach rule (sim/drops.ts `reachable`). */

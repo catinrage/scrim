@@ -75,7 +75,7 @@ export interface FrameInfo {
   /** Ticks the sim ran this frame. */
   ticks: number;
   interp: Interpolator;
-  /** The local player's aim point (world, chest height) this frame. */
+  /** The local player's aim point (world) this frame: at chest height, or on the floor with a grenade in hand (client/aim.ts). */
   aim: Point;
 }
 
