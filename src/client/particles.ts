@@ -314,7 +314,11 @@ export class Particles {
       }
       return true;
     }
-    const speed = Math.hypot(s[o + 3]!, s[o + 4]!, s[o + 5]!);
+    // sqrt, not Math.hypot (per particle per frame: hypot is several times slower in V8).
+    const vx = s[o + 3]!;
+    const vy = s[o + 4]!;
+    const vz = s[o + 5]!;
+    const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
     const steps = Math.min(8, Math.max(1, Math.ceil((speed * dt) / MAX_STEP)));
     const h = dt / steps;
     for (let k = 0; k < steps; k++) {
@@ -395,7 +399,7 @@ export class Particles {
     s[o + 3] = s[o + 3]! * k;
     s[o + 4] = s[o + 4]! * k;
     s[o + 20] = s[o + 20]! * k;
-    if (Math.hypot(s[o + 3]!, s[o + 4]!) < REST_SPEED) {
+    if (Math.sqrt(s[o + 3]! * s[o + 3]! + s[o + 4]! * s[o + 4]!) < REST_SPEED) {
       s[o + 3] = 0;
       s[o + 4] = 0;
       s[o + 20] = 0;
@@ -449,7 +453,7 @@ export class Particles {
       out[k + 11] = kindCode(s[o + 16]!, s[o + 24]!);
       if (flags & F_SEGMENT) {
         // Head and tail along the path; the head waits at the end while the tail comes in.
-        const speed = Math.hypot(s[o + 3]!, s[o + 4]!);
+        const speed = Math.sqrt(s[o + 3]! * s[o + 3]! + s[o + 4]! * s[o + 4]!);
         const dx = s[o + 3]! / speed;
         const dy = s[o + 4]! / speed;
         const run = age * speed;

@@ -102,10 +102,19 @@ const KEYS: readonly SkyKey[] = [
 export const TIME_PRESETS = { noon: 12, golden: 18, night: 0 } as const;
 export type TimePreset = keyof typeof TIME_PRESETS;
 
-const mix3 = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+/** a → b by t, written into `out` (the frame's sky is refilled in place: no garbage per frame). */
+function mix3(out: [number, number, number], a: RGB, b: RGB, t: number): RGB {
+  out[0] = lerp(a[0], b[0], t);
+  out[1] = lerp(a[1], b[1], t);
+  out[2] = lerp(a[2], b[2], t);
+  return out;
+}
 
 /** Wrap hours into [0, 24). */
 export const wrapHours = (h: number): number => ((h % 24) + 24) % 24;
+
+/** The two keys around an hour and how far between them (one reused object: read it before the next call). */
+const span: { a: SkyKey; b: SkyKey; t: number; h: number } = { a: KEYS[0]!, b: KEYS[1]!, t: 0, h: 0 };
 
 function keysAt(hours: number): { a: SkyKey; b: SkyKey; t: number; h: number } {
   const h = wrapHours(hours);
@@ -114,8 +123,12 @@ function keysAt(hours: number): { a: SkyKey; b: SkyKey; t: number; h: number } {
   const a = KEYS[i]!;
   const b = KEYS[i + 1]!;
   const t = b.hour > a.hour ? (h - a.hour) / (b.hour - a.hour) : 0;
+  span.a = a;
+  span.b = b;
   // Ease between keys so the light never changes speed abruptly at a key.
-  return { a, b, t: t * t * (3 - 2 * t), h };
+  span.t = t * t * (3 - 2 * t);
+  span.h = h;
+  return span;
 }
 
 /** Sky for an hour of the day (wraps at 24). Writes into `out` when given. */
@@ -138,10 +151,13 @@ export function skyAt(hours: number, out?: SkyView): SkyView {
     gust: 0.3,
     heat: 0,
   };
-  sky.sunDir = [Math.cos(az) * c, Math.sin(az) * c, Math.sin(el)];
-  sky.sunColor = mix3(a.sun, b.sun, t);
-  sky.skyColor = mix3(a.sky, b.sky, t);
-  sky.groundColor = mix3(a.ground, b.ground, t);
+  const dir = sky.sunDir as [number, number, number];
+  dir[0] = Math.cos(az) * c;
+  dir[1] = Math.sin(az) * c;
+  dir[2] = Math.sin(el);
+  sky.sunColor = mix3(sky.sunColor as [number, number, number], a.sun, b.sun, t);
+  sky.skyColor = mix3(sky.skyColor as [number, number, number], a.sky, b.sky, t);
+  sky.groundColor = mix3(sky.groundColor as [number, number, number], a.ground, b.ground, t);
   sky.coveredAmbient = lerp(a.covered, b.covered, t);
   sky.sunSoftness = lerp(a.softness, b.softness, t);
   sky.heat = lerp(a.heat, b.heat, t);
@@ -155,9 +171,22 @@ export function skyExposure(hours: number): number {
   return lerp(a.exposure, b.exposure, t);
 }
 
+/** Scratch sky for darkness() and the last hour it was asked for (several systems ask every frame, for the same hour). */
+const darkSky = skyAt(0);
+let darkHours = Number.NaN;
+let darkValue = 0;
+
 /** 0 in daylight .. 1 at night: lamps glow, moths come out, floodlights switch on before it. */
 export function darkness(hours: number): number {
-  const s = skyAt(hours);
+  if (hours === darkHours) return darkValue;
+  const s = skyAt(hours, darkSky);
   const lum = s.sunColor[0] * 0.3 + s.sunColor[1] * 0.59 + s.sunColor[2] * 0.11;
-  return Math.min(1, Math.max(0, 1 - (lum * Math.max(s.sunDir[2], 0) - 0.06) / 0.3));
+  darkHours = hours;
+  darkValue = Math.min(1, Math.max(0, 1 - (lum * Math.max(s.sunDir[2], 0) - 0.06) / 0.3));
+  return darkValue;
+}
+
+/** Sun elevation (degrees) at an hour, without a new sky per call. */
+export function sunElevation(hours: number): number {
+  return (Math.asin(skyAt(hours, darkSky).sunDir[2]) * 180) / Math.PI;
 }

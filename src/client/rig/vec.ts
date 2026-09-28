@@ -17,11 +17,20 @@ export const scale = (a: V3, k: number): V3 => v3(a.x * k, a.y * k, a.z * k);
 export const addScaled = (a: V3, b: V3, k: number): V3 => v3(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
 export const dot = (a: V3, b: V3): number => a.x * b.x + a.y * b.y + a.z * b.z;
 export const cross = (a: V3, b: V3): V3 => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-export const len = (a: V3): number => Math.hypot(a.x, a.y, a.z);
-export const dist3 = (a: V3, b: V3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+// sqrt, not Math.hypot: far faster in V8, and no overflow to guard against at a body's scale.
+export const len = (a: V3): number => Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+export const dist3 = (a: V3, b: V3): number => {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dz = a.z - b.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+};
 export const mix3 = (a: V3, b: V3, t: number): V3 => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 
-export function norm(a: V3, fallback: V3 = v3(1, 0, 0)): V3 {
+/** norm's fallback (a default parameter would build a new one on every call). */
+const X_AXIS: V3 = Object.freeze(v3(1, 0, 0));
+
+export function norm(a: V3, fallback: V3 = X_AXIS): V3 {
   const l = len(a);
   return l > 1e-9 ? scale(a, 1 / l) : fallback;
 }
