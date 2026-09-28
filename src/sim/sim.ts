@@ -21,6 +21,7 @@ import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
+import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
 import { botSkin, validSkin } from "./skins";
@@ -218,10 +219,11 @@ export class Sim implements SimContext {
     stepWeapons(this, s, cmd);
   }
 
-  /** The map's dummies and weapon racks, in a fixed order (ids repeat after reset). */
+  /** The map's dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
   private populate(): void {
     createDummies(this.world, this.map);
     createRacks(this.world, this.map);
+    spawnPlacements(this.world, this.map);
   }
 
   /**

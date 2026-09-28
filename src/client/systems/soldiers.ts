@@ -28,7 +28,7 @@
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
-import { PICKUP } from "../../sim/drops";
+import { PICKUP, type RackEntity } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
 import { activeWeapon } from "../../sim/soldiers";
@@ -344,7 +344,8 @@ export function soldierSystem(): ClientSystem {
       stats.dummies++;
     }
     for (const d of ctx.sim.world.all(PICKUP)) {
-      if (d.rack >= 0) continue;
+      // A rack draws the gun on it (the props system); an item spawn has no rack: its gun lies here.
+      if (d.rack >= 0 && ((ctx.sim.world.get(d.rack) as RackEntity | undefined)?.prop ?? -1) >= 0) continue;
       frame.interp.pose(d.id, d.x, d.y, d.z, d.angle, frame.alpha, interp);
       if (!lagged.pose(d.id, frame.time, interp)) continue;
       drawDrop(out, cam, d, interp);
