@@ -129,8 +129,11 @@ scope and resets the burst, spread and fire cooldown.
   weapon, the direction of the killing blow). Kills count for enemies only.
 - Also on death: `respawnTimer` is set to `respawnDelay` (3 s) or `botRespawnDelay` (4 s), and the gun in hand (else
   primary, else sidearm) flies loose along the killing blow (`drop`). The dead soldier's slot is emptied.
-- Respawn happens at the next team spawn, healed, with the spawn loadout and armour if `rules.armour`. Space works
-  after 0.5 s dead.
+- Respawn happens at the next team spawn no living body holds (`spawnSpot`; `addSoldier` too), healed, with the
+  spawn loadout and armour if `rules.armour`. With more soldiers than points (8 a side on Dust Yard's 5), the rest
+  take the first free spot on two rings round the points (0.75 and 1.5 m, eight directions), clear of walls, props
+  and bodies; two circles on exactly one spot are pushed apart along +x (`resolveCircles`). Space works after 0.5 s
+  dead. `tests/sim-spawns.test.ts`.
 
 **Drops and racks.**
 - Loose weapons tumble with gravity, one floor bounce and sliding friction, and collide with tiles and prop circles.

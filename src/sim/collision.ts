@@ -67,7 +67,12 @@ function resolveCircles(obstacles: readonly CircleObstacle[], x: number, y: numb
     const min = r + o.r;
     const d2 = dx * dx + dy * dy;
     if (d2 >= min * min) continue;
-    const d = Math.sqrt(d2) || 1e-4;
+    if (d2 < 1e-12) {
+      // Exactly on top of it (two soldiers spawned on one point): out along +x, the same way every time.
+      x = o.x + min;
+      continue;
+    }
+    const d = Math.sqrt(d2);
     x = o.x + (dx / d) * min;
     y = o.y + (dy / d) * min;
   }
