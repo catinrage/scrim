@@ -6,7 +6,8 @@
  * Event handlers run synchronously inside step(); they may read the state but
  * must never mutate it (the client only observes). addSoldier, removeSoldier
  * and reset are sandbox actions outside step(): their events reach handlers at
- * once, and the per-step log drops them at the next step().
+ * once, and the per-step log drops them at the next step(). setSkin (a
+ * soldier's look, sim/skins.ts) is one too, and emits nothing.
  */
 import { Emitter } from "../core/events";
 import { hearEvent } from "./bot-senses";
@@ -22,6 +23,7 @@ import { stepGrenades } from "./grenades";
 import { hashValue } from "./hash";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
+import { botSkin, validSkin } from "./skins";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
@@ -71,12 +73,17 @@ export class Sim implements SimContext {
     hearEvent(this, e);
   }
 
-  /** Add a soldier at its team's next free spawn point (a spare spot beside them when all are held). */
+  /**
+   * Add a soldier at its team's next free spawn point (a spare spot beside them when all are held). A bot given no
+   * skin is dealt one of the skins its team wears least (sim/skins.ts botSkin); anyone else wears `init.skin`.
+   */
   addSoldier(init: Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }): Soldier {
     const spawns = teamSpawns(this.map, init.team);
-    const next = this.state.soldiers.filter((s) => s.team === init.team).length % Math.max(1, spawns.length);
+    const mates = this.state.soldiers.filter((s) => s.team === init.team);
+    const next = mates.length % Math.max(1, spawns.length);
     const spot = spawnSpot(this, init.team, next) ?? { index: 0, spawn: this.map.data.spawns[0]! };
     const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spot.spawn.x, y: init.y ?? spot.spawn.y });
+    if (init.isBot && init.skin === undefined) s.skin = botSkin(this.seed, s.id, mates.map((m) => m.skin));
     if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
     s.spawnIndex = spot.index;
     this.state.soldiers.push(s);
@@ -86,6 +93,14 @@ export class Sim implements SimContext {
 
   soldier(id: number): Soldier | undefined {
     return this.state.soldiers.find((s) => s.id === id);
+  }
+
+  /** Dress soldier `id` in its team's skin `skin` (sim/skins.ts; an unknown skin: the classic look). False if there is none. */
+  setSkin(id: number, skin: number): boolean {
+    const s = this.soldier(id);
+    if (!s) return false;
+    s.skin = validSkin(skin);
+    return true;
   }
 
   /** Remove a soldier (sandbox: remove a bot). Emits `leave`. Returns false if there was none. */
@@ -100,11 +115,11 @@ export class Sim implements SimContext {
   /**
    * Back to the initial state (sandbox restart): same seed and rules, the same
    * roster re-added in order with the same loadouts (so ids repeat), dummies
-   * standing, racks full, nothing thrown or dropped. Emits `reset`, then a
-   * `spawn` per soldier.
+   * standing, racks full, nothing thrown or dropped; everyone keeps their
+   * skin. Emits `reset`, then a `spawn` per soldier.
    */
   reset(): void {
-    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary }));
+    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin }));
     Object.assign(this.state, createState(this.seed, this.state.rules));
     this.log.length = 0;
     this.populate();

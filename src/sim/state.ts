@@ -7,6 +7,7 @@
  * the tracks building on them read and write the same shape.
  */
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
+import { validSkin } from "./skins";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { WEAPONS } from "./weapons-data";
 
@@ -214,6 +215,15 @@ export interface Soldier {
    * draw or a reload spends it.
    */
   triggerArmed: boolean;
+
+  // ------------------------------------------------------- appended (skins)
+  /**
+   * Which of its team's skins it wears (sim/skins.ts: 0 .. SKINS_PER_TEAM − 1,
+   * 0 the team's classic look; client/rig/skins.ts draws them). Set when it
+   * joins — a bot's is dealt, a player's is their pick — and kept through
+   * respawns and restarts; `Sim.setSkin` changes it.
+   */
+  skin: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -419,6 +429,8 @@ export interface SoldierInit {
   y: number;
   aim?: number;
   primary?: GunId | null;
+  /** Which of its team's skins it wears (sim/skins.ts); absent: the classic look, or a dealt one for a bot. */
+  skin?: number;
 }
 
 /** A weapon with a full magazine and reserve. */
@@ -474,5 +486,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     sinceShot: SINCE_SHOT_CAP,
     spawnPrimary: primary,
     triggerArmed: false,
+    skin: validSkin(init.skin),
   };
 }
