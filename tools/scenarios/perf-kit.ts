@@ -39,7 +39,7 @@ export const PLACES: Record<string, [number, number]> = {
 const ENGAGE = `(() => {
   const g = __echo.game; const me = g.sim.soldier(g.localId);
   if (!me || !me.alive) return "";
-  const foes = g.sim.state.soldiers.filter((s) => s.alive && s.team !== me.team && g.visibility.canSee(s.x, s.y));
+  const foes = g.sim.state.soldiers.filter((s) => s.alive && s.team !== me.team && g.visibility.canSeeSoldier(s.x, s.y));
   foes.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   const f = foes[0];
   __echo.setAim(f ? f.x : me.x + 8, f ? f.y : me.y);

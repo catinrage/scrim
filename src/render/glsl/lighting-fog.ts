@@ -1,35 +1,40 @@
 /**
  * Fog of war (part of LIGHTING, world+light track; PLAN §3 "Line of sight").
  *
- * visibility(p) reads occlusion row 0: how far the local eye sees toward p.
- * Past that reach the world is still drawn, but darker, desaturated and
- * cooler (uFog.xyz). A soft 150° forward focus cone (uFog.w, uFog2.xy) dims
- * what lies behind the aim a little, without hiding it.
+ * visibilityAt(p, z) reads occlusion row 0 — the eye's, built like a light's
+ * row from eye height (glsl/occlusion.ts) — the way a light's shadow is read
+ * (rowLight): the one 2.5D line rule from the eye (EYE_HEIGHT) to the point
+ * at its height, the sim's lineOfSight. Past that the world is still drawn,
+ * but darker, desaturated and cooler (uFog.xyz). A soft 150° forward focus
+ * cone (uFog.w, uFog2.xy) dims what lies behind the aim a little, without
+ * hiding it.
  *
  * What counts as "seen" for a surface:
- *  - floors: the point itself, against the row's floor reach (R);
- *  - wall faces: the open tile just in front of the face (applyFogSurface);
- *  - tops of low solids (crates, sandbags): seen from above — against the
- *    row's low-top reach (G), which runs to the far edge of the low solids
- *    that block the eye;
+ *  - floors: the point itself at its height (0): the floor just behind a low
+ *    wall is in its shadow, up to about 2.5 × the distance of its far edge,
+ *    and seen again beyond;
+ *  - wall faces: the open tile just in front of the face, at the face
+ *    point's height (applyFogSurface): a wall's upper courses behind a low
+ *    wall are seen, its foot is not;
+ *  - tops of low solids (crates, sandbags): at their top — seen over any
+ *    low run in front of them;
  *  - roofs and wall tops at wall height and above: always seen (CS2D draws
- *    the walls; only what stands on the floor behind them is hidden).
- * Requires the helpers at the top of LIGHTING (occRow, tileAt).
+ *    the walls; only what stands on the floor behind them is hidden);
+ *  - entities and particles: at their own height (applyFogAt): a soldier is
+ *    judged at eye height (seen eye to eye, as the systems draw it), a
+ *    grenade in the air over a low wall is seen, a spark at its foot is not.
+ * Requires the helpers of LIGHTING (rowLight, heightAt).
  */
 export const FOG = /* glsl */ `
-/** 1 where the eye sees the point p, 0 where it cannot (soft edge); top: p is on a low solid's top. */
-float visibilityOf(vec2 p, bool top) {
+/** 1 where the eye sees the point p, z above the floor (soft edges), 0 where it cannot. */
+float visibilityAt(vec2 p, float z) {
   if (uEye.w <= 0.0) return 1.0;
-  vec2 d = p - uEye.xy;
-  float dist = length(d);
-  if (dist < 0.35) return 1.0;
-  vec4 o = occRow(0.0, d / dist);
-  float reach = top ? o.g : o.r;
-  return 1.0 - smoothstep(reach - 0.04, reach + 0.3, dist);
+  if (length(p - uEye.xy) < 0.35) return 1.0;
+  return rowLight(0.0, uEye.xy, uEye.z, vec3(p, z));
 }
 
 /** 1 where the eye sees the floor point p, 0 where it cannot (soft edge). */
-float visibility(vec2 p) { return visibilityOf(p, false); }
+float visibility(vec2 p) { return visibilityAt(p, 0.0); }
 
 /** 1 ahead of the aim, down to 1 - focusDim behind it (the 150° focus cone). */
 float focusAt(vec2 p) {
@@ -42,12 +47,15 @@ float focusAt(vec2 p) {
   return 1.0 - behind * uFog2.y * smoothstep(0.5, 2.5, dist);
 }
 
-/** How seen a point standing on the tile under p is (see the rules above): roofs always, low tops by the low-top reach. */
-float seenAt(vec2 p) {
+/** How seen a point z above the floor over the tile under p is: roofs always, else at max(z, the ground there). */
+float seenAtZ(vec2 p, float z) {
   float h = heightAt(ivec2(floor(p)));
   if (h >= WALL_H - 0.01) return 1.0;
-  return visibilityOf(p, h > 0.0);
+  return visibilityAt(p, max(z, h));
 }
+
+/** How seen a point standing on the tile under p is: the floor, a low top, or a roof (always). */
+float seenAt(vec2 p) { return seenAtZ(p, 0.0); }
 
 vec3 fogColor(vec3 col, float vis, float focus) {
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
@@ -56,22 +64,25 @@ vec3 fogColor(vec3 col, float vis, float focus) {
   return mix(unseen, col, vis) * focus;
 }
 
-/** Darken, desaturate and cool what the eye cannot see (entities, particles: p is where they stand). */
-vec3 applyFog(vec3 col, vec2 p) {
+/** Darken, desaturate and cool what the eye cannot see at p, z above the floor (entities, particles). */
+vec3 applyFogAt(vec3 col, vec2 p, float z) {
   if (uEye.w <= 0.0) return col;
-  return fogColor(col, mix(1.0, seenAt(p), uEye.w), mix(1.0, focusAt(p), uEye.w));
+  return fogColor(col, mix(1.0, seenAtZ(p, z), uEye.w), mix(1.0, focusAt(p), uEye.w));
 }
 
-/** The scene's surfaces: a wall face is judged from the open tile just in front of it. */
+/** The same judged on the ground under p (a thing lying there). */
+vec3 applyFog(vec3 col, vec2 p) { return applyFogAt(col, p, 0.0); }
+
+/** The scene's surfaces: a wall face is judged from the open tile just in front of it, at its height. */
 vec3 applyFogSurface(vec3 col, vec3 pos, vec3 n) {
   if (uEye.w <= 0.0) return col;
   vec2 p = pos.xy;
   float vis;
   if (abs(n.z) < 0.5) {
     p += n.xy * 0.06;
-    vis = visibility(p);
+    vis = visibilityAt(p, pos.z);
   } else {
-    vis = seenAt(p);
+    vis = seenAtZ(p, pos.z);
   }
   return fogColor(col, mix(1.0, vis, uEye.w), mix(1.0, focusAt(p), uEye.w));
 }

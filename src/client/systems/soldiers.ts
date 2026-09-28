@@ -7,9 +7,10 @@
  * HE blast shoves away (rig/corpse-push.ts); and flashlights (shadowed cone
  * lights from the weapon's light).
  *
- * Fog of war: an enemy the local eye cannot see (ctx.visibility.canSee) is
- * not drawn — nor its shadow or its body — never the local player or a
- * teammate. A flashlight's light is kept (like explosion light, it spills).
+ * Fog of war: an enemy the local eye cannot see eye to eye
+ * (ctx.visibility.canSeeSoldier, the bots' own rule: over low walls, not
+ * through walls) is not drawn — nor its shadow or its body — never the
+ * local player or a teammate. A flashlight's light is kept (like explosion light, it spills).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
  * registers __echo.ext.soldier.
  */

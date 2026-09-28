@@ -261,8 +261,9 @@ export const SIM_SCENARIOS: Scenarios = {
     const botHits = (await events(page, "hit")).filter((e) => e.attackerId === viper && e.targetId === meId);
     console.log(`Viper: ${(await events(page, "shot")).filter((e) => e.soldierId === viper).length} shots, ${botHits.length} hits on the player`);
     if (botHits.length === 0) fail("Viper did not hit the player over the sandbags");
-    const seen = await run(page, `(() => { const v = __echo.game.sim.soldier(${viper}); return __echo.game.visibility.canSee(v.x, v.y); })()`);
-    console.log(`fog of war: the player ${seen ? "sees" : "does not see"} Viper (floor to floor until the client half, tracks/heights.md)`);
+    const seen = await run(page, `(() => { const v = __echo.game.sim.soldier(${viper}); return __echo.game.visibility.canSeeSoldier(v.x, v.y); })()`);
+    console.log(`fog of war: the player ${seen ? "sees" : "does not see"} Viper over the sandbags (eye to eye)`);
+    if (!seen) fail("the player does not see Viper, who fires at him over the sandbags");
     await settings(page, { fogOfWar: false });
     await run(page, "__echo.debugStep(1 / 60)");
     await snap("viper-fires-over-no-fog");

@@ -10,14 +10,21 @@
  *   `lineOfSight` from the eye (EYE_HEIGHT) to z; the effects ask it for
  *   muzzle flashes and tracers at chest height, grenades at theirs, sparks at
  *   the impact's.
+ * - The fog of war's eye row (occlusion row 0, CPU reference client/sight.ts)
+ *   is a light's row from eye height: behind a low run the floor is hidden
+ *   only in its geometric dead zone (far · 1.6 / (1.6 − h)) and seen beyond,
+ *   and anything at chest height or above is seen — as canSee says.
  */
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { canSeePoint, eyeRow, rowSees, rowSeesAt, shadowEnd, SIGHT_EPS, sightAlong } from "../src/client/sight";
 import { Visibility } from "../src/client/visibility";
 import { GLOW_KIND } from "../src/client/particles";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { EYE_SIGHT_MAX } from "../src/render/occlusion-layout";
+import { OCCLUSION_FS } from "../src/render/glsl/occlusion";
+import { LIGHTING } from "../src/render/glsl/lighting";
+import { EYE_SIGHT_MAX, OCC_ANGLES } from "../src/render/occlusion-layout";
 import { lineOfSight, soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -28,11 +35,12 @@ import { harness, kinds } from "./effects-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 
-/** The low wall of the user's night report: tiles x 18–20, y 18 (0.95 m), open earth either side. */
-export const WALL = { x0: 18, x1: 21, y0: 18, y1: 19 } as const;
-/** The player just south of it and Viper about 2 m behind its far side (the `heights-wall` scenario). */
-export const SOUTH = { x: 19.4, y: 19.75 } as const;
-export const NORTH = { x: 20.6, y: 15.9 } as const;
+/**
+ * The low wall of the user's night report is tiles x 18–20, y 18 (0.95 m), open earth either side: the player just
+ * south of it and Viper about 2 m behind its far side (the `heights-wall` scenario).
+ */
+const SOUTH = { x: 19.4, y: 19.75 } as const;
+const NORTH = { x: 20.6, y: 15.9 } as const;
 
 /** A Dust Yard sim with the local player at `at` and fog of war on; the eye is the player's. */
 function sighted(at: { x: number; y: number }, smokes: SmokeCloud[] = []): { sim: Sim; v: Visibility; me: number; bot: number } {
@@ -183,5 +191,76 @@ describe("everything else is seen at its own height", () => {
     // The same blast on the wall's top is seen: no ping.
     sim.events.emit("explode", { grenadeId: 2, ownerId: bot, x: SOUTH.x, y: 18.5, z: 1.01, radius: 4.5 });
     expect(ui.pings).toHaveLength(1);
+  });
+});
+
+describe("the fog of war's eye row is a light's row from eye height", () => {
+  const map = new Sim(DUST).map;
+
+  test("behind the low wall of the night report the floor is hidden only in its dead zone, as canSee says", () => {
+    const r = sightAlong(map, SOUTH.x, SOUTH.y, 0, -1, []);
+    expect(r.near).toBeCloseTo(0.75, 6);
+    expect(r.far).toBeCloseTo(1.75, 6);
+    expect(r.height).toBeCloseTo(0.95, 5);
+    const end = shadowEnd(r, EYE_HEIGHT);
+    expect(end).toBeCloseTo((1.75 * EYE_HEIGHT) / (EYE_HEIGHT - r.height), 4);
+    const { v } = sighted(SOUTH);
+    let behind = 0;
+    for (let d = 0.2; d < 6.5; d += 0.05) {
+      if (Math.abs(d - end) < 0.02 || (d > 0.7 && d < 1.8)) continue;
+      const row = rowSees(r, d, EYE_HEIGHT, 0);
+      expect(row).toBe(d < 0.75 || d > end);
+      expect(row).toBe(v.canSee(SOUTH.x, SOUTH.y - d));
+      if (row && d > end) behind++;
+      // Chest height and above: seen all along, as the line rule says.
+      expect(rowSees(r, d, EYE_HEIGHT, AIM_HEIGHT)).toBe(true);
+      expect(v.canSee(SOUTH.x, SOUTH.y - d, AIM_HEIGHT)).toBe(true);
+    }
+    expect(behind).toBeGreaterThan(20);
+  });
+
+  test("round every low solid on Dust Yard the row, read as the shader reads it, is the line rule from the eye but on edges", () => {
+    const rng = new Rng(17);
+    const lows: [number, number][] = [];
+    for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) if (map.heightAt(tx, ty) > 0 && map.heightAt(tx, ty) < 1) lows.push([tx, ty]);
+    let checked = 0;
+    let disagree = 0;
+    let overLow = 0;
+    for (const [tx, ty] of lows) {
+      // An eye on open floor 0.4–2 m from the low tile.
+      const a = rng.range(-Math.PI, Math.PI);
+      const k = rng.range(0.9, 2.5);
+      const ex = tx + 0.5 + Math.cos(a) * k;
+      const ey = ty + 0.5 + Math.sin(a) * k;
+      if (map.isSolid(Math.floor(ex), Math.floor(ey))) continue;
+      const row = eyeRow(map, ex, ey, [], OCC_ANGLES);
+      for (let j = 0; j < 80; j++) {
+        const b = a + Math.PI + rng.range(-0.8, 0.8);
+        const d = rng.range(0.6, 12);
+        const x = ex + Math.cos(b) * d;
+        const y = ey + Math.sin(b) * d;
+        const top = map.heightAt(Math.floor(x), Math.floor(y));
+        if (top > 1) continue;
+        const z = top > 0 ? top : [0, 0, AIM_HEIGHT, EYE_HEIGHT][j % 4]!;
+        const want = lineOfSight(map, [], ex, ey, x, y, EYE_HEIGHT, z);
+        const got = rowSeesAt(row, Math.atan2(y - ey, x - ex), d, EYE_HEIGHT, z);
+        checked++;
+        if (want && !lineOfSight(map, [], ex, ey, x, y)) overLow++;
+        if (want === got) continue;
+        disagree++;
+        // On an edge: a neighbouring texel's direction, or a small step along the ray, flips the exact verdict.
+        const step = (Math.PI * 2) / OCC_ANGLES;
+        const exact = (dj: number, dd: number) => canSeePoint(map, ex, ey, ex + Math.cos(b + dj * step) * dd, ey + Math.sin(b + dj * step) * dd, [], z);
+        expect([-1, 1].some((dj) => exact(dj, d) !== want) || exact(0, d - SIGHT_EPS * 2) !== want || exact(0, d + SIGHT_EPS * 2) !== want).toBe(true);
+      }
+    }
+    expect(checked).toBeGreaterThan(1500);
+    expect(overLow).toBeGreaterThan(300);
+    expect(disagree / checked).toBeLessThan(0.03);
+  });
+
+  test("the GPU builds row 0 from the eye's height and reads it like a light's row", () => {
+    expect(OCCLUSION_FS).toContain("marchRow(uEye.xy, d, EYE_SIGHT_MAX, uEye.z)");
+    expect(LIGHTING).toContain("rowLight(0.0, uEye.xy, uEye.z, vec3(p, z))");
   });
 });

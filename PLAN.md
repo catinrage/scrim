@@ -120,8 +120,10 @@ same way Sonic Sense shares its `SONAR` module.
   - flashlights at night (cones)
   - burning debris
   - *How shadows work:* each frame a tiny GPU pass writes an **occlusion row** per light (512 angles: how far light
-    travels in that direction before hitting a wall). The scene and entity shaders then need one texture fetch per
-    light per pixel.
+    travels in that direction before hitting a wall at least as tall as the light, and the low run it passes over).
+    A low block's shadow is the line rule of "Scale": the floor behind it is dark where the line from the light
+    passes below its top, lit beyond; the light's own tile counts, so a flashlight held over a crate shadows the floor
+    behind it however close you stand. The scene and entity shaders then read two texels per light per pixel.
   - *Budget:* up to 16 shadowing lights at once, culled by radius on the CPU, typically 2–6 live.
 - **Time-of-day presets** (plus a slider in the sandbox panel):
   - **Noon**: white-gold light, high sun, short hard shadows, bleached sand.
@@ -131,13 +133,18 @@ same way Sonic Sense shares its `SONAR` module.
 
 ### Line of sight (fog of war)
 
-- Row 0 of the occlusion pass is the local player's view from eye height (360°, blocked by walls).
+- Row 0 of the occlusion pass is the local player's view from eye height (360°), built like a light's row: walls
+  stop it, and a low wall hides only the floor in its shadow — from the eye at 1.6 m over a 0.95 m wall, about 2.5
+  times as far as the wall's far edge — then the floor is seen again.
 - Outside it the world is still drawn, but darker, desaturated and cooler. Enemies, their grenades and their effects
   there are not drawn at all. Explosion light still spills into view.
 - A soft 150° forward "focus" cone makes the space behind you slightly dimmer, without hiding it.
 - **One rule for everyone** (the sim's `lineOfSight`): the 2.5D line rule of "Scale" from the eye (1.6 m) — soldiers
   see each other eye to eye over low solids, never through walls or tall blocks; the floor just behind a low wall is
-  in its shadow — and a dense smoke cloud hides what lies more than 0.75 m into it. Bullets and HE blasts **carve
+  in its shadow — and a dense smoke cloud hides what lies more than 0.75 m into it. The player's screen follows it
+  exactly: an enemy is drawn when the two see each other eye to eye (so whoever can shoot you over a low wall is on
+  your screen, and you can shoot back), everything else at its own height (a muzzle flash over a low wall is seen, a
+  grenade at its foot is not); the radar lights the same area. Bullets and HE blasts **carve
   holes through smoke** for a moment (CS2-style: see the effects table), and the rule honours them — the fog of war,
   bots and flashbangs alike see down a fresh tunnel.
 - **Bots see what a player would see** (fair vision): only enemies on their own "screen" — the 16:9 view a player

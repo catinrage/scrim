@@ -71,6 +71,6 @@ void main() {
   float face = step(0.55, head.q.x) * (1.0 - smoothstep(0.1, 0.16, abs(abs(head.q.y) - 0.3))) * (1.0 - smoothstep(0.06, 0.1, abs(head.q.z - 0.15)));
   layHit(s, head, mix(BURLAP * (0.9 + 0.15 * vnoise(head.q.xy * 8.0)), vec3(0.12, 0.08, 0.05), face), vec3(0.0), 0.08, 8.0);
 
-  bodyOut(s, base, 0.1 * darkness(), vec3(0.6, 0.6, 0.55), uP[0].w);
+  bodyOutAt(s, base, EYE_H, 0.1 * darkness(), vec3(0.6, 0.6, 0.55), uP[0].w);
 }
 `;

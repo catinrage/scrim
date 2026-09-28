@@ -1,9 +1,10 @@
 /**
  * Line of sight and occlusion rows on the CPU (client/sight.ts, the reference
  * the GPU pass glsl/occlusion.ts is checked against by the `occlusion` shot
- * scenario): what blocks the eye, what blocks a lamp, how smoke cuts sight,
- * and that reading a 512-texel row the way the shader does agrees with the
- * exact ray (Visibility.canSee) everywhere but on the reach boundary.
+ * scenario): what blocks the eye (walls; a low solid only shadows the floor
+ * just behind it — the one 2.5D line rule from eye height), what blocks a
+ * lamp, how smoke cuts sight, and that reading a 512-texel row the way the
+ * shader does agrees with the exact ray everywhere but on shadow edges.
  */
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
@@ -14,8 +15,10 @@ import {
   marchReach,
   occlusionRows,
   rowAngle,
+  rowSees,
+  rowSeesAt,
   sampleRow,
-  SIGHT_EPS,
+  shadowEnd,
   sightAlong,
   sightReach,
   SMOKE_SEE_INTO,
@@ -29,6 +32,7 @@ import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { SMOKE_BLOCKS_SIGHT } from "../src/sim/smoke";
 import { Sim } from "../src/sim/sim";
+import { EYE_HEIGHT } from "../src/sim/types";
 
 /** A small map: '.' floor, 'n' low crate (0.95 m), '#' wall (2.2 m), 'H' tall (3 m); a spawn on the first floor tile. */
 function grid(rows: string[]): GameMap {
@@ -55,7 +59,7 @@ const ROOM = grid([
 const dust = new GameMap(parseMap(DUST_YARD));
 
 describe("marchReach: how far a ray gets", () => {
-  test("the eye (hard height 0) stops at the first solid of any height, a low crate included", () => {
+  test("at the floor (hard height 0) the first solid of any height stops the ray, a low crate included", () => {
     // From (2.5, 3.5) due east: the crate 'n' at x = 5 is entered after 2.5 m.
     expect(marchReach(ROOM, 2.5, 3.5, 1, 0, 40, 0).hard).toBeCloseTo(2.5, 6);
     // Due east along row 4: nothing until the east wall at x = 11.
@@ -95,11 +99,17 @@ describe("marchReach: how far a ray gets", () => {
 });
 
 describe("canSee: the eye's line of sight", () => {
-  test("every solid blocks sight: walls, tall blocks and low crates alike", () => {
+  test("walls hide what lies behind them; a low crate hides only the floor in its shadow", () => {
     expect(canSeePoint(ROOM, 2.5, 3.5, 4.5, 3.5, [])).toBe(true);
-    expect(canSeePoint(ROOM, 2.5, 3.5, 7.5, 3.5, [])).toBe(false);
+    // The wall '#' at (5, 5): nothing behind it, at any height.
     expect(canSeePoint(ROOM, 2.5, 5.5, 8.5, 5.5, [])).toBe(false);
+    expect(canSeePoint(ROOM, 2.5, 5.5, 8.5, 5.5, [], EYE_HEIGHT)).toBe(false);
     expect(canSeePoint(ROOM, 2.5, 8.5, 9.5, 8.5, [])).toBe(true);
+    // The crate 'n' (x 5–6, y 3) from 2 m west of it: the floor is hidden up to 2 · 1.6 / 0.65 ≈ 4.9 m, seen beyond.
+    expect(canSeePoint(ROOM, 4.0, 3.5, 8.5, 3.5, [])).toBe(false);
+    expect(canSeePoint(ROOM, 4.0, 3.5, 9.5, 3.5, [])).toBe(true);
+    // A soldier's head right behind it is seen.
+    expect(canSeePoint(ROOM, 4.0, 3.5, 6.5, 3.5, [], EYE_HEIGHT)).toBe(true);
   });
 
   test("dense smoke stops sight a little way in; thin smoke does not", () => {
@@ -115,25 +125,31 @@ describe("canSee: the eye's line of sight", () => {
     expect(sightReach(ROOM, 2.5, 8.5, -1, 0, dense)).toBeCloseTo(1.5, 6);
   });
 
-  test("the eye sees across the whole top of a low solid that blocks its view of the floor, not over a wall", () => {
-    // East from (2.5, 3.5): the floor is hidden from the crate's near edge (x = 5), its top up to its far edge (x = 6).
+  test("the eye sees over a low solid: its whole top, not the floor in its shadow, the floor beyond; not over a wall", () => {
+    // East from (2.5, 3.5): the crate is a low run from its near edge (x = 5) to its far edge (x = 6); the east wall ends it.
     const s = sightAlong(ROOM, 2.5, 3.5, 1, 0, []);
-    expect(s.floor).toBeCloseTo(2.5, 6);
-    expect(s.top).toBeCloseTo(3.5, 6);
-    // A wall: nothing of it but its face.
+    expect([s.hard, s.near, s.far]).toEqual([8.5, 2.5, 3.5]);
+    expect(s.height).toBeCloseTo(0.95, 5);
+    expect(rowSees(s, 3.2, EYE_HEIGHT, s.height)).toBe(true);
+    expect(rowSees(s, 4, EYE_HEIGHT, 0)).toBe(false);
+    expect(shadowEnd(s, EYE_HEIGHT)).toBeCloseTo((3.5 * EYE_HEIGHT) / (EYE_HEIGHT - s.height), 4);
+    // A wall: its face, nothing behind.
     const w = sightAlong(ROOM, 2.5, 5.5, 1, 0, []);
-    expect(w.top).toBeCloseTo(w.floor, 6);
-    // Open floor: both reach the far wall.
+    expect([w.hard, w.height]).toEqual([2.5, 0]);
+    // Open floor: to the far wall.
     const o = sightAlong(ROOM, 2.5, 8.5, 1, 0, []);
-    expect([o.floor, o.top]).toEqual([8.5, 8.5]);
-    // A two-deep berm is seen across both rows; the floor behind it is not.
-    const berm = grid(["HHHHHHHH", "H......H", "H..nn..H", "H......H", "HHHHHHHH"]);
+    expect([o.hard, o.height]).toEqual([8.5, 0]);
+    // A two-deep berm is seen across both rows; the floor right behind it is not.
+    const berm = grid(["HHHHHHHHHHHHHHHH", "H..............H", "H..nn..........H", "H..............H", "HHHHHHHHHHHHHHHH"]);
     const b = sightAlong(berm, 1.5, 2.5, 1, 0, []);
-    expect([b.floor, b.top]).toEqual([1.5, 3.5]);
+    expect([b.near, b.far]).toEqual([1.5, 3.5]);
     expect(canSeePoint(berm, 1.5, 2.5, 5.5, 2.5, [])).toBe(false);
-    // Dense smoke in front of the crate hides its top too.
+    expect(canSeePoint(berm, 1.5, 2.5, 12.5, 2.5, [])).toBe(true);
+    // Dense smoke in front of the crate: the eye sees 0.75 m into it and no further, the crate's run is gone.
     const smoke = [{ x: 4.4, y: 3.5, radius: 0.5, density: 1 }];
-    expect(sightAlong(ROOM, 2.5, 3.5, 1, 0, smoke).top).toBeCloseTo(1.4 + SMOKE_SEE_INTO, 6);
+    const m = sightAlong(ROOM, 2.5, 3.5, 1, 0, smoke);
+    expect(m.hard).toBeCloseTo(1.4 + SMOKE_SEE_INTO, 6);
+    expect(m.height).toBe(0);
   });
 
   test("the eye never sees past EYE_SIGHT_MAX", () => {
@@ -147,7 +163,8 @@ describe("occlusion rows: the texture layout", () => {
   test("rowAngle covers the circle in atan2 order and sampleRow reads a row back at those angles", () => {
     expect(rowAngle(0, OCC_ANGLES)).toBeCloseTo(-Math.PI + Math.PI / OCC_ANGLES, 9);
     expect(rowAngle(OCC_ANGLES - 1, OCC_ANGLES)).toBeCloseTo(Math.PI - Math.PI / OCC_ANGLES, 9);
-    const row = eyeRow(dust, SPOTS.well.x + 1, SPOTS.well.y + 1, [], OCC_ANGLES);
+    const rgba = eyeRow(dust, SPOTS.well.x + 1, SPOTS.well.y + 1, [], OCC_ANGLES);
+    const row = Float32Array.from({ length: OCC_ANGLES }, (_, i) => rgba[i * 4]!);
     for (const i of [0, 17, 255, 400, OCC_ANGLES - 1]) expect(sampleRow(row, rowAngle(i, OCC_ANGLES))).toBeCloseTo(row[i]!, 5);
     // Due west (±π) sits between the last texel and the first: the texture wraps (REPEAT), it does not clamp.
     const seam = (row[OCC_ANGLES - 1]! + row[0]!) / 2;
@@ -163,12 +180,13 @@ describe("occlusion rows: the texture layout", () => {
     expect(rows.length).toBe(OCC_ANGLES * OCC_ROWS * 4);
     const texel = (r: number, i: number) => Array.from(rows.subarray((r * OCC_ANGLES + i) * 4, (r * OCC_ANGLES + i) * 4 + 4));
     const east = OCC_ANGLES / 2; // angle ≈ 0 (texel centres sit half a texel off)
-    // The eye, due east: the crate at x = 5 is 1.5 m away; its top is seen to its far edge (x = 6); B repeats R.
+    // The eye, due east, laid out as a light's row from eye height: it sees to the east wall (x = 11) over the crate,
+    // a low run from 1.5 m to 2.5 m, 0.95 m tall.
     const e = texel(0, east);
-    expect(e[0]).toBeCloseTo(1.5, 1);
-    expect(e[1]).toBeCloseTo(2.5, 1);
-    expect(e[2]).toBe(e[0]!);
-    expect(e[3]).toBe(0);
+    expect(e[0]).toBeCloseTo(7.5, 1);
+    expect(e[1]).toBeCloseTo(1.5, 1);
+    expect(e[2]).toBeCloseTo(2.5, 1);
+    expect(e[3]).toBeCloseTo(0.95, 5);
     // The lamp passes over the crate (a low run with its height) and stops at the east wall.
     const l = texel(1, east);
     expect(l[0]).toBeCloseTo(7, 0); // its radius ends it first
@@ -185,7 +203,7 @@ describe("occlusion rows: the texture layout", () => {
     for (let i = 0; i < OCC_ANGLES; i++) expect(rows[i * 4]).toBe(OCC_FAR);
   });
 
-  test("on Dust Yard, reading the row as the shader does agrees with the exact ray except at the reach boundary", () => {
+  test("on Dust Yard, reading the row as the shader does agrees with the exact ray except on shadow edges", () => {
     const rng = new Rng(7);
     const spots = [SPOTS.courtyard, SPOTS.arcadeInside, SPOTS.tunnel, SPOTS.range, SPOTS.grenadeYard, SPOTS.spawnA, SPOTS.well];
     let checked = 0;
@@ -199,18 +217,18 @@ describe("occlusion rows: the texture layout", () => {
         const y = ey + rng.range(-10, 10);
         const d = Math.hypot(x - ex, y - ey);
         if (d < 0.5) continue;
-        const exact = canSeePoint(dust, ex, ey, x, y, []);
-        const reach = sampleRow(row, Math.atan2(y - ey, x - ex));
-        const gpu = d <= reach + SIGHT_EPS;
+        const z = k % 3 === 0 ? EYE_HEIGHT : 0;
+        const exact = canSeePoint(dust, ex, ey, x, y, [], z);
+        const a = Math.atan2(y - ey, x - ex);
+        const gpu = rowSeesAt(row, a, d, EYE_HEIGHT, z);
         checked++;
         if (exact === gpu) continue;
         disagree++;
-        // Where they differ, the point sits on the edge of a shadow: the exact reach is near the point
-        // for a neighbouring direction (the row is 512 angles, 0.7° apart).
-        const a = Math.atan2(y - ey, x - ex);
+        // Where they differ, the point sits on the edge of a shadow: a neighbouring direction (the row is
+        // 512 angles, 0.7° apart) or a step along the ray gives the other verdict.
         const step = (Math.PI * 2) / OCC_ANGLES;
-        const near = [-1, 0, 1].map((j) => sightReach(dust, ex, ey, Math.cos(a + j * step), Math.sin(a + j * step), []));
-        expect(Math.min(...near.map((r) => Math.abs(r - d))) < 1.2 || (Math.min(...near) < d && Math.max(...near) > d)).toBe(true);
+        const along = (j: number, dd: number) => canSeePoint(dust, ex, ey, ex + Math.cos(a + j * step) * dd, ey + Math.sin(a + j * step) * dd, [], z);
+        expect([-1, 1].some((j) => along(j, d) !== exact) || along(0, d - 0.1) !== exact || along(0, d + 0.1) !== exact).toBe(true);
       }
     }
     expect(checked).toBeGreaterThan(2500);

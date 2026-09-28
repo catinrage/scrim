@@ -240,10 +240,12 @@ void veilBody(vec3 p, float cover) {
 /**
  * Light the layered surface where the ray meets it (world normals), add a rim
  * light that keeps the silhouette readable in the dark, apply fog of war as
- * seen at \`base\` (where the body stands), lay the dark silhouette edge
- * under it, fade by \`alpha\`, write depth.
+ * seen at \`base\` (where the body stands), \`fogZ\` above the floor (a
+ * soldier: its eyes, seen eye to eye as the systems draw it; a weapon on
+ * the floor: 0), lay the dark silhouette edge under it, fade by \`alpha\`,
+ * write depth.
  */
-void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
+void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alpha) {
   float e = gEdge * edgeStrength() * (1.0 - s.a) * EDGE_ALPHA;
   if (s.a < 0.002 && e < 0.002) discard;
   vec3 col = vec3(0.0);
@@ -253,7 +255,7 @@ void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
     vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
     col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
     col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
-    col = applyFog(col, base);
+    col = applyFogAt(col, base, fogZ);
   }
   float a = s.a * alpha;
   float ea = e * alpha;
@@ -263,6 +265,9 @@ void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
   gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : 0.0);
   if (SMOKE_COUNT > 0) veilBody(rayAt(max(s.h, 0.0)) * vec3(gScale.x, gScale.x, gScale.y), s.a);
 }
+
+/** bodyOutAt() judged on the floor under \`base\` (a thing lying there). */
+void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) { bodyOutAt(s, base, 0.0, rim, rimCol, alpha); }
 
 /** How dim a roofed floor counts by day (0 day .. 1 night): the rim and the team colour's glow grow under cover. */
 #define SHADE_DIM 0.6

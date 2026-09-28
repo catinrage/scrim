@@ -303,7 +303,7 @@ describe("sight", () => {
     expect(soldiersSee(LANES_MAP, [cloud(12.5, LANE.lowWall + 0.5)], 5.5, LANE.lowWall + 0.5, 15.5, LANE.lowWall + 0.5)).toBe(false);
   });
 
-  test("along the floor (lineOfSight's default heights, the fog of war's question until its client half lands) every solid blocks", () => {
+  test("along the floor (lineOfSight's default heights) every solid blocks", () => {
     for (const y of [...LOW_LANES, ...HIGH_LANES]) expect(lineOfSight(LANES_MAP, [], 5.5, y + 0.5, 15.5, y + 0.5)).toBe(false);
   });
 
