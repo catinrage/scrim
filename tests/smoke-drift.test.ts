@@ -7,7 +7,7 @@
  * started on (off a crate, into a wall).
  */
 import { describe, expect, test } from "bun:test";
-import { popSmoke, SMOKE_DRIFT } from "../src/sim/blast";
+import { popSmoke, SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/blast";
 import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -29,16 +29,41 @@ function pop(sim: Sim, x: number, y: number): SmokeCloud {
 }
 
 describe("smoke drift", () => {
-  test("the cloud creeps downwind at SMOKE_DRIFT; the canister stays where it came to rest", () => {
+  test("the cloud creeps downwind on the rules' wind (gusts and all); the canister stays where it came to rest", () => {
     const sim = new Sim(RANGE);
     const c = pop(sim, 12.5, 4.5);
     expect([c.originX, c.originY]).toEqual([12.5, 4.5]);
-    steps(sim, 10);
-    expect(c.x - 12.5).toBeCloseTo(SMOKE_DRIFT.x * 10, 6);
-    expect(c.y - 4.5).toBeCloseTo(SMOKE_DRIFT.y * 10, 6);
+    // The drift, tick by tick, is smokeDrift at each tick's sim time (sim/weather.ts windAt).
+    let ex = 0;
+    let ey = 0;
+    const d = { x: 0, y: 0 };
+    for (let i = 0; i < Math.round(10 / TICK_DT); i++) {
+      sim.step(new Map());
+      smokeDrift(sim.rules, sim.state.time, d);
+      ex += d.x * TICK_DT;
+      ey += d.y * TICK_DT;
+    }
+    expect(c.x - 12.5).toBeCloseTo(ex, 6);
+    expect(c.y - 4.5).toBeCloseTo(ey, 6);
+    // Downwind: the default breeze blows east-south-east.
+    expect(ex).toBeGreaterThan(0);
+    expect(ey).toBeGreaterThan(0);
     expect([c.originX, c.originY]).toEqual([12.5, 4.5]);
-    // Slow: a metre or two over its whole life.
-    expect(Math.hypot(SMOKE_DRIFT.x, SMOKE_DRIFT.y) * c.duration).toBeLessThan(2.5);
+    // Slow in the default breeze: a metre or two over its whole life.
+    expect(Math.hypot(ex, ey) * (c.duration / 10)).toBeLessThan(2.5);
+    expect(Math.hypot(ex, ey) * (c.duration / 10)).toBeGreaterThan(0.8);
+  });
+
+  test("a gale drives it harder, but never faster than SMOKE_DRIFT_MAX; no wind, no drift", () => {
+    const gale = new Sim(RANGE, { rules: { windX: 14, windY: 0 } });
+    const c = pop(gale, 12.5, 4.5);
+    steps(gale, 5);
+    expect(c.x - 12.5).toBeGreaterThan(1.2);
+    expect(c.x - 12.5).toBeLessThanOrEqual(SMOKE_DRIFT_MAX * 5 + 1e-9);
+    const calm = new Sim(RANGE, { rules: { windX: 0, windY: 0 } });
+    const k = pop(calm, 12.5, 4.5);
+    steps(calm, 5);
+    expect([k.x, k.y]).toEqual([12.5, 4.5]);
   });
 
   test("the sim's line of sight moves with it: the downwind edge closes over a sightline in time", () => {

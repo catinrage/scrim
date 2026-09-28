@@ -9,6 +9,7 @@
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { validSkin } from "./skins";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
+import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import { WEAPONS } from "./weapons-data";
 
 /** A gun (or knife) in an inventory slot or on the floor. */
@@ -365,6 +366,14 @@ export interface SimRules {
    */
   botViewHalfWidth: number;
   botViewHalfHeight: number;
+  // appended (weather round: the client pushes them as the weather blends, client/weather.ts; sim/weather.ts)
+  /** The base wind (m/s, the way it blows); gusts ride on it (sim/weather.ts windAt). Smoke drifts on it. */
+  windX: number;
+  windY: number;
+  /** How far anyone sees (m): mist, rain and snow shorten it for bots and the player's fog of war alike (CLEAR_VISIBILITY: no limit). */
+  visibility: number;
+  /** Share of their usual range at which bots hear running footsteps (rain and wind mask them; 1: dry and calm). */
+  stepHearing: number;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -383,6 +392,10 @@ export const DEFAULT_RULES: SimRules = {
   botFlashlights: false,
   botViewHalfWidth: VIEW_HALF_HEIGHT * VIEW_ASPECT,
   botViewHalfHeight: VIEW_HALF_HEIGHT,
+  windX: DEFAULT_WIND.x,
+  windY: DEFAULT_WIND.y,
+  visibility: CLEAR_VISIBILITY,
+  stepHearing: 1,
 };
 
 export interface SimState {

@@ -8,13 +8,16 @@
  *   shoots, anyone who could not see it back — in its field of view (or very
  *   close, or the target it is already fighting), in line of sight
  *   (sim/los.ts `soldiersSee`: eye to eye, over crates, sandbags and low
- *   walls; walls, tall blocks and dense smoke block it). A flashbang's
+ *   walls; walls, tall blocks and dense smoke block it), and no farther
+ *   than the weather lets anyone see (`rules.visibility`, sim/weather.ts:
+ *   the player's fog of war stops at the same distance). A flashbang's
  *   whiteout shrinks that screen, to nothing at the blind limit
  *   (sim/bot-blind.ts).
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire, running
- *   footsteps (walking is silent) and explosions within their ranges, through
- *   walls, send a bot that is not fighting to search there. A blow from an
+ *   footsteps (walking is silent; rain and wind mask them: `rules.stepHearing`)
+ *   and explosions within their ranges, through walls, send a bot that is not
+ *   fighting to search there. A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
@@ -24,6 +27,7 @@ import type { SimContext } from "./context";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import type { BotBrain, SimRules, Soldier } from "./state";
+import { withinVisibility } from "./weather";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -93,7 +97,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
-    if (d > SENSES.sightRange) continue;
+    if (d > SENSES.sightRange || !withinVisibility(st.rules, dx, dy)) continue;
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
@@ -120,7 +124,7 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
       noise(ctx, e.soldierId, e.x, e.y, SENSES.hearShot);
       return;
     case "step":
-      if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep);
+      if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep * ctx.state.rules.stepHearing);
       return;
     case "explode":
       noise(ctx, e.ownerId, e.x, e.y, SENSES.hearBlast);

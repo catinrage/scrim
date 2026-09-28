@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
-import { HE, SMOKE_DRIFT } from "../src/sim/blast";
+import { HE, smokeDrift } from "../src/sim/blast";
 import { visibleEnemy } from "../src/sim/bot-senses";
 import { denseLength, lineOfSight, SMOKE_SEE_DEPTH, smokeClear, smokeSeeReach } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";
@@ -78,7 +78,8 @@ describe("a bullet through smoke", () => {
     const carve = c.carves[0]!;
     expect(e[0]).toMatchObject({ smokeId: c.id, source: "bullet", radius: CARVE.bullet.radius, refill: CARVE.bullet.refill });
     // The event says where it was carved; the cloud, and the hole in it, has drifted one tick downwind since.
-    const [dx, dy] = [SMOKE_DRIFT.x * TICK_DT, SMOKE_DRIFT.y * TICK_DT];
+    const drift = smokeDrift(sim.rules, sim.state.time);
+    const [dx, dy] = [drift.x * TICK_DT, drift.y * TICK_DT];
     expect([e[0]!.ax, e[0]!.ay, e[0]!.bx, e[0]!.by].map((v) => v.toFixed(9))).toEqual([carve.ax - dx, carve.ay - dy, carve.bx - dx, carve.by - dy].map((v) => v.toFixed(9)));
   });
 
