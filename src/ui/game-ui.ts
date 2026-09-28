@@ -273,6 +273,7 @@ export class GameUi {
       lights: out.lights.requests,
       stats: ctx.stats,
       gpu: this.gpu.state,
+      quality: ctx.settings.graphicsQuality,
       project: (x, y, z) => {
         const p = ctx.camera.worldToScreen(x, y, aspect, z);
         return { x: p.x * w, y: p.y * h };

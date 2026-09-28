@@ -212,6 +212,7 @@ async function persistence(page: Page, snap: (name: string) => Promise<void>): P
   await key(page, "ArrowRight"); // → 0.88
   await page.click('[data-ui="settings"] [data-control="damage-numbers"]');
   await page.click('[data-ui="settings"] [data-control="screen-shake"]');
+  await page.click('[data-ui="settings"] [data-control="quality-medium"]');
   await page.$eval('[data-ui="settings"] input[data-control="view"]', (n) => {
     const input = n as HTMLInputElement;
     input.value = "18";
@@ -230,15 +231,16 @@ async function persistence(page: Page, snap: (name: string) => Promise<void>): P
 
   await page.reload(NAVIGATE);
   await waitReady(page);
-  const s = await game<{ master: number; dn: boolean; view: number; camView: number; shake: number; pings: boolean; god: boolean; ruleGod: boolean; hour: number }>(
+  const s = await game<{ master: number; dn: boolean; view: number; camView: number; shake: number; pings: boolean; god: boolean; ruleGod: boolean; hour: number; quality: string; bloom: number }>(
     page,
-    "({ master: g.settings.volumeMaster, dn: g.settings.damageNumbers, view: g.settings.viewHeight, camView: g.camera.baseViewHeight, shake: g.camera.shakeScale, pings: g.settings.soundPings, god: g.settings.godMode, ruleGod: g.sim.rules.godMode, hour: g.settings.timeOfDay })",
+    "({ master: g.settings.volumeMaster, dn: g.settings.damageNumbers, view: g.settings.viewHeight, camView: g.camera.baseViewHeight, shake: g.camera.shakeScale, pings: g.settings.soundPings, god: g.settings.godMode, ruleGod: g.sim.rules.godMode, hour: g.settings.timeOfDay, quality: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels })",
   );
   check(Math.abs(s.master - 0.88) < 1e-6, `after a reload the master volume is back (${s.master}; set ${before.volumeMaster})`);
   check(!s.dn, "damage numbers stay off");
   check(s.view === 18 && s.camView === 18, `the camera view is back and applied (${s.view} tiles, the camera shows ${s.camView})`);
   check(s.shake === 0, "screen shake stays off (the camera's shake scale is 0)");
   check(!s.pings, "sound pings stay off (set in the sandbox drawer)");
+  check(s.quality === "medium" && s.bloom === 5, `the graphics quality stays Medium and is applied (${s.bloom} bloom levels)`);
   check(!s.god && !s.ruleGod && s.hour === 18, "sandbox rules start fresh: no god mode, golden hour");
 
   // The menus show what was loaded.

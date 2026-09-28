@@ -187,6 +187,13 @@
   gap: 1.6rem 2.6rem;
 }
 
+.settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+  min-width: 0;
+}
+
 .text-button {
   margin-top: 0.6rem;
   padding: 0.4rem 0;

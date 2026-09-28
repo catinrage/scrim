@@ -229,7 +229,7 @@ export const UI_SANDBOX_SCENARIOS: Scenarios = {
       if (name === "frame-stats") {
         await step(page, 0.6);
         const card = await text(page, ".debug-card-text");
-        check((await shown(page, ".debug-card")) && /lights\s+\d+ drawn/.test(card) && card.includes("gpu"), `the frame stats card shows the light count and the GPU line:\n${card}`);
+        check((await shown(page, ".debug-card")) && /lights\s+\d+ drawn/.test(card) && card.includes("high quality") && card.includes("gpu"), `the frame stats card shows the light count, the quality and the GPU line:\n${card}`);
       }
       await shot(page, snap, name);
     }
