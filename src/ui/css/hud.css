@@ -281,7 +281,7 @@
   width: 34rem;
   height: 22rem;
   transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.72), rgba(14, 8, 3, 0.45) 55%, rgba(14, 8, 3, 0));
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.78), rgba(14, 8, 3, 0.6) 60%, rgba(14, 8, 3, 0));
   z-index: -1;
 }
 
@@ -368,6 +368,7 @@
 
 .respawn-skip.is-ready {
   opacity: 1;
+  color: var(--text);
 }
 
 @media (max-width: 720px) {
