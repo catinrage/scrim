@@ -11,6 +11,7 @@ import { muzzleAnchor } from "../src/client/rig/anchors";
 import { FALLEN } from "../src/client/rig/death";
 import { DRAW_SCALE } from "../src/client/rig/space";
 import { DAY_LIGHT, DAY_REACH, FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
+import { POOL_ALONG, POOL_WALL, poolCentre } from "../src/client/systems/effects-impacts";
 import { LIGHT_FALLOFF } from "../src/render/frame-uniforms";
 
 /** The flash light's share of its power by day before the fix round. */
@@ -245,6 +246,24 @@ describe("impacts, bodies and feet", () => {
     const edge = pools[pools.length - 1]!.radius * 0.82;
     expect(edge).toBeGreaterThan(0.65);
     expect(along + edge).toBeGreaterThan(DRAW_SCALE.xy * FALLEN.head + 0.3);
+  });
+
+  test("a body shot against a wall: its pool stays on its own floor, short of the wall (never on the wall's top)", () => {
+    // Regression (user report): 1.46 m along the blow put the pool inside the wall behind the body; it took the
+    // wall's height and painted the wall's top. The test yard's wall (x = 27) stands 0.5 m east of the body.
+    const h = harness();
+    const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
+    h.emit("death", { victimId: them.id, victimKind: "soldier", killerId: h.ctx.localId, source: "carbine", x: 26.5, y: 4.5, angle: 0, headshot: false });
+    const pools = stampsOver(h, 6).filter((s) => s.kind === DECAL_KIND.BloodPool);
+    expect(pools.length).toBeGreaterThanOrEqual(5);
+    for (const p of pools) {
+      expect(p.z).toBe(0);
+      expect(p.x).toBeGreaterThanOrEqual(26.5);
+      expect(p.x).toBeLessThanOrEqual(27 - POOL_WALL + 1e-9);
+      expect(h.ctx.sim.map.groundAt(p.x, p.y)).toBe(0);
+    }
+    // In the open it still gathers the full way along the blow.
+    expect(poolCentre(h.ctx.sim.map, 20.5, 12.5, 0).x).toBeCloseTo(20.5 + POOL_ALONG, 9);
   });
 
   test("footsteps print on sand and puff dust when running; walking leaves prints only", () => {

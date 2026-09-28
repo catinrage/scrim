@@ -7,6 +7,7 @@
  * footprints under running feet.
  */
 import type { SimEventMap } from "../../sim/events";
+import { TILES_ONLY, traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
@@ -46,6 +47,24 @@ export const POOL_RADIUS = 1.05;
  * head, drawn DRAW_SCALE.xy across the floor).
  */
 export const POOL_ALONG = DRAW_SCALE.xy * (FALLEN.chest + FALLEN.head) * 0.5;
+/** A pool never gathers closer than this (m) to a solid standing along the blow: it spreads up to the wall's foot. */
+export const POOL_WALL = 0.3;
+
+/**
+ * Where a body's pool gathers: POOL_ALONG along the killing blow from where
+ * it stood, on the floor it stood on. A body shot against a wall or a crate
+ * falls short of it, so the pool stops POOL_WALL before it (its far side is
+ * cut off at the wall's foot), never inside the solid, where the mark would
+ * take the solid's height and paint its top.
+ */
+export function poolCentre(map: HeightQuery, x: number, y: number, angle: number): { x: number; y: number; z: number } {
+  const z = map.heightAt(Math.floor(x), Math.floor(y));
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const wall = traceLine(map, x, y, z + 0.02, dx, dy, 0, POOL_ALONG + POOL_WALL, TILES_ONLY);
+  const along = wall ? Math.max(0, Math.min(POOL_ALONG, wall.t - POOL_WALL)) : POOL_ALONG;
+  return { x: x + dx * along, y: y + dy * along, z };
+}
 
 /** Spawn times of the wall marks still alive (kept under MAX_WALL_MARKS). */
 function wallMarksAlive(fx: FxEnv): number[] {
@@ -237,11 +256,10 @@ export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
     });
     return;
   }
-  // The body falls along the killing blow: the pool gathers under the chest (hidden where the eye cannot see that floor).
-  const x = e.x + Math.cos(e.angle) * POOL_ALONG;
-  const y = e.y + Math.sin(e.angle) * POOL_ALONG;
+  // The body falls along the killing blow: the pool gathers under the chest, on the floor the body lies on
+  // (hidden where the eye cannot see that floor).
+  const { x, y, z } = poolCentre(fx.ctx.sim.map, e.x, e.y, e.angle);
   const seed = rng.next();
-  const z = fx.ctx.sim.map.groundAt(x, y);
   const hidden = fx.hidden(fx.teamOf(e.victimId), x, y, z);
   const size = rng.range(0.85, 1.15);
   const rot = rng.range(0, Math.PI * 2);
