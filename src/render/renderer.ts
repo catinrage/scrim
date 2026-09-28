@@ -78,8 +78,6 @@ export class Renderer implements ProgramRegistry {
   readonly weatherFree = new WeatherFreePrograms();
   /** Does the weather show this frame (render/weather.ts weatherOnScene)? */
   private weatherShows = false;
-  /** The first frame draws the world with both sets of programs (see render()). */
-  private warmBoth = true;
   private bloomDown!: Program;
   private bloomUp!: Program;
   private composite!: Program;
@@ -296,17 +294,9 @@ export class Renderer implements ProgramRegistry {
     decals.stamp(view.decals, level);
     this.bindWorldTextures(level, decals);
 
-    // 3–6. The world. The first frame draws it with both sets of programs, the weather's and the
-    // weather-free copies (render/weather-free.ts), the real one last (its scene covers every pixel): a
-    // driver that builds a program's pipeline on its first draw builds both now, not at the first change
-    // of weather.
-    const shows = weatherOnScene(view.weather);
-    if (this.warmBoth) {
-      this.warmBoth = false;
-      this.weatherShows = !shows;
-      this.drawWorld(view);
-    }
-    this.weatherShows = shows;
+    // 3–6. The world, with the weather-free copies of its programs while the weather does not show
+    // (render/weather-free.ts).
+    this.weatherShows = weatherOnScene(view.weather);
     this.drawWorld(view);
 
     if (view.post.captureAfterimage) {

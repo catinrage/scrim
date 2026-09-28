@@ -62,6 +62,8 @@ export const bodyBuffers = (): BodyBuffers => ({
 
 export interface SoldierLook {
   team: Team;
+  /** Which of its team's skins it wears (sim/skins.ts; client/rig/skins.ts draws them). */
+  skin: number;
   local: boolean;
   seed: number;
   /** 0..1 fade (fog of war, a corpse going). */
@@ -133,7 +135,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     order,
     set4(P0, x, y, look.team, look.local ? 1 : 0),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
-    set4(P2, look.rim, look.flashlight ? 1 : 0, 0, 0),
+    set4(P2, look.rim, look.flashlight ? 1 : 0, look.skin, 0),
     undefined,
     buf.pose,
   ).depth = true;

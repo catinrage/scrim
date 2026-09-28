@@ -65,6 +65,8 @@ interface Corpse {
   shown: RigPose;
   motion: CorpseMotion;
   team: Team;
+  /** The skin it died in. */
+  skin: number;
   seed: number;
   at: number;
   buf: BodyBuffers;
@@ -98,7 +100,7 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { team: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null };
+  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null };
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -148,7 +150,7 @@ export function soldierSystem(): ClientSystem {
       // A fall still waiting for its tracer is shown first (it leaves a corpse).
       tracers.flush(`s${e.soldierId}`);
       const b = bodyOf(s);
-      if (b.rig.dead) keepCorpse(b, s.team, fallenKey(s.id, s.deaths));
+      if (b.rig.dead) keepCorpse(b, s.team, s.skin, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
@@ -215,8 +217,8 @@ export function soldierSystem(): ClientSystem {
     });
   }
 
-  function keepCorpse(b: Body, team: Team, key: string): void {
-    corpses.push({ key, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, seed: b.rig.seed, at: now, buf: bodyBuffers() });
+  function keepCorpse(b: Body, team: Team, skin: number, key: string): void {
+    corpses.push({ key, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, skin, seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -324,6 +326,7 @@ export function soldierSystem(): ClientSystem {
       const friendly = !me || me.team === c.team;
       if (!lyingPoint(c.shown, canSee, lie) && !friendly) continue;
       look.team = c.team;
+      look.skin = c.skin;
       look.local = false;
       look.seed = c.seed;
       look.alpha = fade;
@@ -357,6 +360,7 @@ export function soldierSystem(): ClientSystem {
       }
       const local = s.id === ctx.localId;
       look.team = s.team;
+      look.skin = s.skin;
       look.local = local;
       look.seed = b.rig.seed;
       look.alpha = b.seen;

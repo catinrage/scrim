@@ -91,6 +91,9 @@ export async function weatherNow(page: Page, preset: Preset, o: { intensity?: nu
       w.set({ weather: k, weatherIntensity: ${o.intensity ?? 0.75}, windStrength: { clear: 2, windy: 9, mist: 0.8, rain: 3.5, storm: 11, snow: 2.5, blizzard: 14 }[k] });
       w.settle(${js(g)}); })()`,
   );
+  // A frame waited for: the first change of weather may build the weather's programs' pipelines (the
+  // weather-free copies drew until now), which a screenshot's timeout would not wait for.
+  await warmUp(page);
   await hold(page, 1);
 }
 

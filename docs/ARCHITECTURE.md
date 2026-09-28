@@ -326,7 +326,7 @@ open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to 
   war keeps its own judging point: `warFogAt`), glows scatter and flames dim by `mistTransmit`. The renderer builds
   weather-free copies of the scene (`SCENE_CLEAR_FS`), every entity look and both particle batches
   (`render/weather-free.ts`, `#define NO_WEATHER`) with the rest, draws them whenever `weatherOnScene(view.weather)`
-  is false, so clear weather costs nothing, and draws the world with both sets on its first frame.
+  is false, so clear weather costs nothing.
   Rain, splashes and snow are the weather pass (`render/weather.ts`), after the lit particles, before the additive
   entities; a lightning flash is the sun for its moment (`client/weather-sky.ts` `lightningSky`).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`): a new
