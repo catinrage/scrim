@@ -124,18 +124,41 @@ export function buildDistances(src: TileSource, out: Uint8Array): void {
   }
   const R = WALLDIST_RES;
   const W = w * R;
+  // Open desert on a big map: a tile with nothing within reach has the same texels throughout (the capped distances,
+  // "far outside any roof"), so it is filled at once instead of measured texel by texel.
+  const far = encode(WALLDIST_MAX);
+  const near = [0, 1, 2, 3].map(() => new Float64Array((2 * REACH + 1) ** 2 * 2));
+  const farEdge = Math.round(Math.min(1, Math.max(0, 0.5 + WALLDIST_MAX / (2 * WALLDIST_MAX))) * 255);
   for (let ty = 0; ty < h; ty++) {
     for (let tx = 0; tx < w; tx++) {
       const inCover = covered[ty * w + tx] === 1;
+      if (!inCover && nothingNear(anySolid, covered, w, h, tx, ty)) {
+        for (let sy = 0; sy < R; sy++) {
+          for (let sx = 0; sx < R; sx++) {
+            const o = ((ty * R + sy) * W + tx * R + sx) * 4;
+            out[o] = far;
+            out[o + 1] = far;
+            out[o + 2] = far;
+            out[o + 3] = farEdge;
+          }
+        }
+        continue;
+      }
+      // The flagged tiles round this one, per layer, measured from every texel inside it.
+      const nSolid = gather(anySolid, 1, w, h, tx, ty, near[0]!);
+      const nWall = gather(wallUp, 1, w, h, tx, ty, near[1]!);
+      const nTall = gather(tall, 1, w, h, tx, ty, near[2]!);
+      const nEdge = inCover ? gather(open, 0, w, h, tx, ty, near[3]!) : gather(covered, 0, w, h, tx, ty, near[3]!);
       for (let sy = 0; sy < R; sy++) {
         for (let sx = 0; sx < R; sx++) {
           const x = tx + (sx + 0.5) / R;
           const y = ty + (sy + 0.5) / R;
           const o = ((ty * R + sy) * W + tx * R + sx) * 4;
-          out[o] = encode(nearest(anySolid, w, h, x, y, tx, ty, 1));
-          out[o + 1] = encode(nearest(wallUp, w, h, x, y, tx, ty, 1));
-          out[o + 2] = encode(nearest(tall, w, h, x, y, tx, ty, 1));
-          const edge = inCover ? -nearest(open, w, h, x, y, tx, ty, 0) : nearest(covered, w, h, x, y, tx, ty, 0);
+          out[o] = encode(nearestOf(near[0]!, nSolid, x, y));
+          out[o + 1] = encode(nearestOf(near[1]!, nWall, x, y));
+          out[o + 2] = encode(nearestOf(near[2]!, nTall, x, y));
+          const d = nearestOf(near[3]!, nEdge, x, y);
+          const edge = inCover ? -d : d;
           out[o + 3] = Math.round(Math.min(1, Math.max(0, 0.5 + edge / (2 * WALLDIST_MAX))) * 255);
         }
       }
@@ -146,22 +169,47 @@ export function buildDistances(src: TileSource, out: Uint8Array): void {
 const REACH = Math.ceil(WALLDIST_MAX);
 
 /**
- * Distance from (x, y) to the nearest flagged tile near (tx, ty), capped at
- * WALLDIST_MAX. Out-of-bounds tiles count as `outside`.
+ * No solid and no covered tile within REACH tiles of (tx, ty), and the map's
+ * edge (which counts as solid) no nearer either: every distance from inside
+ * the tile is capped.
  */
-function nearest(mask: Uint8Array, w: number, h: number, x: number, y: number, tx: number, ty: number, outside: number): number {
-  let best = WALLDIST_MAX;
+function nothingNear(anySolid: Uint8Array, covered: Uint8Array, w: number, h: number, tx: number, ty: number): boolean {
+  if (tx < REACH || ty < REACH || tx >= w - REACH || ty >= h - REACH) return false;
+  for (let dy = -REACH; dy <= REACH; dy++) {
+    const row = (ty + dy) * w;
+    for (let dx = -REACH; dx <= REACH; dx++) if (anySolid[row + tx + dx] || covered[row + tx + dx]) return false;
+  }
+  return true;
+}
+
+/**
+ * The centres of the flagged tiles within REACH of (tx, ty) (out-of-bounds
+ * tiles count as `outside`), written as x, y pairs; returns how many.
+ */
+function gather(mask: Uint8Array, outside: number, w: number, h: number, tx: number, ty: number, out: Float64Array): number {
+  let n = 0;
   for (let dy = -REACH; dy <= REACH; dy++) {
     const ny = ty + dy;
     for (let dx = -REACH; dx <= REACH; dx++) {
       const nx = tx + dx;
       const flagged = nx < 0 || ny < 0 || nx >= w || ny >= h ? outside : mask[ny * w + nx];
       if (!flagged) continue;
-      const qx = Math.max(Math.abs(x - (nx + 0.5)) - 0.5, 0);
-      const qy = Math.max(Math.abs(y - (ny + 0.5)) - 0.5, 0);
-      const d = Math.sqrt(qx * qx + qy * qy);
-      if (d < best) best = d;
+      out[n * 2] = nx + 0.5;
+      out[n * 2 + 1] = ny + 0.5;
+      n++;
     }
+  }
+  return n;
+}
+
+/** Distance from (x, y) to the nearest of `n` gathered tiles (their squares), capped at WALLDIST_MAX. */
+function nearestOf(tiles: Float64Array, n: number, x: number, y: number): number {
+  let best = WALLDIST_MAX;
+  for (let k = 0; k < n; k++) {
+    const qx = Math.max(Math.abs(x - tiles[k * 2]!) - 0.5, 0);
+    const qy = Math.max(Math.abs(y - tiles[k * 2 + 1]!) - 0.5, 0);
+    const d = Math.sqrt(qx * qx + qy * qy);
+    if (d < best) best = d;
   }
   return best;
 }
