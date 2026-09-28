@@ -67,6 +67,7 @@ export function resetTransientPost(p: PostParams): void {
   p.damage = 0;
   p.lowHp = 0;
   p.scope = 0;
+  p.scopeBlur = 0;
   if (p.arcs) p.arcs.length = 0;
 }
 

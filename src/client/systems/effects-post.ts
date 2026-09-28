@@ -12,7 +12,10 @@
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
+import { activeWeapon } from "../../sim/soldiers";
+import { movingFactor } from "../../sim/spread";
 import { AIM_HEIGHT } from "../../sim/types";
+import { WEAPONS } from "../../sim/weapons-data";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
 import type { Pose } from "../interpolate";
@@ -29,7 +32,9 @@ const ARC_MERGE = 0.5;
 export const LOW_HP = 45;
 /** Scope push along the aim (tiles, PLAN §3: "far along the aim line") and mask radius (share of the screen height) per scope level. */
 const SCOPE_PUSH = [0, 7, 12] as const;
-const SCOPE_RADIUS = [0.44, 0.44, 0.38] as const;
+const SCOPE_RADIUS = [0.38, 0.38, 0.19] as const;
+/** How fast the scope's blur follows the soldier's speed (1/s). */
+const SCOPE_BLUR_RATE = 10;
 /** Half width (m, at chest height) of the line of fire shown through the scope's black: a body in the way reads. */
 export const SCOPE_LANE = 0.45;
 /** Scratch: the local soldier's interpolated pose. */
@@ -46,6 +51,8 @@ interface Arc {
 export class PostFx {
   private readonly arcs: Arc[] = [];
   private scope = 0;
+  /** Scoped and moving: the view through the scope blurs as the gun loses its accuracy (0..1). */
+  private blur = 0;
   /** An afterimage was captured and the whiteout has not yet faded. */
   private afterimage = false;
   private beat = 0;
@@ -83,6 +90,9 @@ export class PostFx {
     const level = me?.alive ? Math.min(2, me.scope) : 0;
     this.scope = damp(this.scope, level > 0 ? 1 : 0, 22, dt);
     ctx.camera.scopePush = damp(ctx.camera.scopePush, SCOPE_PUSH[level] ?? 0, 6, dt);
+    // Sharp standing or walking, blurred running: the sim's own measure of how movement spoils the aim.
+    const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), WEAPONS[activeWeapon(me)].runSpeed) : 0;
+    this.blur = damp(this.blur, moving, SCOPE_BLUR_RATE, dt);
     this.beat += dt;
     if (!me || me.flashBlind <= 0.01) this.afterimage = false;
   }
@@ -117,6 +127,7 @@ export class PostFx {
       if (this.scope > 0.01) {
         post.scope = Math.max(post.scope, this.scope);
         post.scopeRadius = SCOPE_RADIUS[Math.min(2, Math.max(0, me.scope))] ?? SCOPE_RADIUS[1];
+        post.scopeBlur = this.blur;
         const aspect = ctx.aspect();
         const p = ctx.camera.worldToScreen(frame.aim.x, frame.aim.y, aspect, AIM_HEIGHT);
         post.scopeX = p.x;
@@ -151,5 +162,6 @@ export class PostFx {
     this.arcs.length = 0;
     this.afterimage = false;
     this.scope = 0;
+    this.blur = 0;
   }
 }

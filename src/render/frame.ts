@@ -200,6 +200,8 @@ export interface PostParams {
   scopeFromX?: number;
   scopeFromY?: number;
   scopeLane?: number;
+  /** Scoped and moving: how blurred the view through the scope is (0 sharp .. 1 fully blurred). */
+  scopeBlur?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

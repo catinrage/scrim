@@ -67,7 +67,7 @@ uniform vec4 uPost;   // exposure, bloom, chromatic aberration, grain
 uniform vec4 uPost2;  // vignette, fade, low hp, damage
 uniform vec4 uPost3;  // flash rgb, flash amount
 uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y down), scope
-uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), 0
+uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), scope blur 0..1
 uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
 uniform vec2 uRes;
 in vec2 vUv;
@@ -82,6 +82,24 @@ vec3 aces(vec3 x) {
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
+/** Widest blur through a moving scope (fraction of the screen height). */
+#define SCOPE_BLUR 0.014
+#define SCOPE_BLUR_TAPS 16
+
+/** The scene through a moving scope: a disc of taps on a golden-angle spiral, turned per pixel so it shows no pattern. */
+vec3 scopeBlur(vec2 uv, float amount) {
+  vec2 scale = vec2(uRes.y / uRes.x, 1.0) * amount * SCOPE_BLUR;
+  float turn = hash1(ivec2(gl_FragCoord.xy)) * TAU;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < SCOPE_BLUR_TAPS; i++) {
+    float fi = float(i) + 0.5;
+    float a = fi * 2.39996323 + turn;
+    // Explicit LOD: no gradients inside the loop (drivers translating to D3D stall on those).
+    sum += textureLod(uScene, uv + vec2(cos(a), sin(a)) * sqrt(fi / float(SCOPE_BLUR_TAPS)) * scale, 0.0).rgb;
+  }
+  return sum / float(SCOPE_BLUR_TAPS);
+}
+
 void main() {
   vec2 uv = vUv;
   vec2 shock = texture(uShock, uv).rg;
@@ -90,9 +108,14 @@ void main() {
   float r2 = dot(dc, dc);
   vec2 caOff = dc * uPost.z * (0.25 + r2 * 2.5) + shock * 0.12;
   vec3 col;
-  col.r = texture(uScene, uv - caOff).r;
-  col.g = texture(uScene, uv).g;
-  col.b = texture(uScene, uv + caOff).b;
+  float blur = uPost4.w * uPost5.w;
+  if (blur > 0.002) {
+    col = scopeBlur(uv, blur);
+  } else {
+    col.r = texture(uScene, uv - caOff).r;
+    col.g = texture(uScene, uv).g;
+    col.b = texture(uScene, uv + caOff).b;
+  }
   col += texture(uBloom, uv).rgb * uPost.y;
   // Flashbang afterimage: the frozen frame of the bang, fading out.
   col = mix(col, texture(uAfterimage, vUv).rgb * 1.4, uPost4.y);
