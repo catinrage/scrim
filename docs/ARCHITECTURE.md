@@ -69,13 +69,16 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/weather.ts` | Weather as the sim sees it (weather round, [tracks/weather.md](tracks/weather.md)): `windAt(rules, time)` (the one wind: the rules' base with deterministic gusts and veer; smoke drifts on it, and every drawing of wind reads the same function), `withinVisibility`, `CLEAR_VISIBILITY`, `DEFAULT_WIND` |
 | `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
 | `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events, A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic`, `recover`; `BLIND`) |
-| `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` |
-| `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`) |
+| `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` (Dust Valley appended: floors asphalt / concrete / gravel, walls rock / concrete, flags `Lane` / `Paint` / `Bay`, prop `streetlight` + `STREET_ARM`, `PropSpec`, `MapDef.props` / `entities` / `roads` / `radarRange`, `MapData.entities` / `roads`) |
+| `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`), then the def's props anywhere, typed placements and road graph, all checked |
+| `src/sim/map-placements.ts` | What a map places for what comes next: `EntityPlacement` `{ kind, x, y, angle, params }`, the `PLACEMENT_KINDS` registry (car, pickup, humvee, tank, mg, mortar, drone-station, item: category, footprint, open sky), footprint helpers; the `RoadGraph` (nodes, edges with widths and kinds) and its checks (`roadsConnected`, `roadProblems`, `roadNeighbours`) |
 | `src/sim/game-map.ts` | Tile queries (`isSolid`, `heightAt`, surfaces, `obstacles`) for collision, A*, hitscan, grenades |
 | `src/sim/collision.ts`, `pathfinding.ts` | Copied from Sonic Sense (`moveCircle`, A*) |
 | `src/sim/random.ts`, `hash.ts` | RNG stored in the state; FNV hash of plain data |
 | `src/sim/registry.ts` | The foundation's registries ([design/foundation.md](design/foundation.md) §3.2): `Registry` (ordered, append-only definitions by id; plain data only, deep-frozen), `deepFreeze`, `contentHash(registries)` |
-| `src/maps/` | Map definitions + registry: Dust Yard (`dust-yard.ts`, the default; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
+| `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
+| `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
+| `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the roster (`addBots`, `DEFAULT_BOTS`: the player and Viper) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE`, `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
@@ -107,15 +110,15 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale`, `bloomLevels` (quality) |
 | `src/render/gpu-timer.ts`, `entity-list.ts` | Per-pass GPU timer queries (off and free unless asked); the entity draw list (quads that cannot reach the view are skipped, stable order, no allocation) |
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
-| `src/render/level-textures.ts` | Tile texture + wall-distance field |
+| `src/render/level-textures.ts` | Tile texture + wall-distance field (open ground far from any solid or roof is filled tile by tile: Dust Valley builds in ~170 ms) |
 | `src/render/occlusion.ts`, `occlusion-layout.ts` | Occlusion rows: the pass, and the texel layout + sight constants shared by GLSL and the CPU reference (`client/sight.ts`) |
 | `src/render/weather.ts` | The weather pass (weather round): rain, splashes and snow as instanced quads with no per-drop data, after the lit particles (GPU timer `weather`); `weatherOnScene(view.weather)` — false: the renderer draws the weather-free copies |
 | `src/render/weather-free.ts` | The weather-free copies (`NO_WEATHER`) of the scene, every entity look and both particle batches, queued with the rest; `withoutWeather`, `WeatherFreePrograms.pick` |
 | `src/render/decals.ts`, `decal-layout.ts` | The world decal map (effects track): `DECAL_RES`, `DECAL_KIND`, two layers (permanent marks; + fading footprints) |
 | `src/render/face-decals.ts`, `face-slots.ts`, `face-layout.ts` | The wall-face decal layer (effects track): an atlas of 192 face slots handed out only to marked faces (least recently marked reused first) and a lookup texture (a texel per tile, a channel per side); `DecalMap` routes face stamps to it |
-| `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`), the weather's `weather-surface` (snow, blowing sand and snow, wet ground and puddles), `weather-mist`, `weather-precip` (rain, splashes), `weather-snow` |
+| `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`, `-ground`: asphalt with its painted lines, concrete, gravel, road paint and bays; `-rock`: natural rock, cast concrete), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings, street lamps; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`), the weather's `weather-surface` (snow, blowing sand and snow, wet ground and puddles), `weather-mist`, `weather-precip` (rain, splashes), `weather-snow` |
 | `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md); the weather's (`weather-mix`, `weather-sound`: the rain's beds, drips, splashing and crunching steps, thunder; the snow's hush on the sfx bus) |
-| `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). Notes: [tracks/ui.md](tracks/ui.md) |
+| `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). The radar zooms (M: near — the map's `radarRange`, else 22 m —, far `RADAR_FAR` × that, the whole map) over a plan drawn once per resolution (`ui/radar-map.ts`: walls, roads, placements, spawns). Notes: [tracks/ui.md](tracks/ui.md) |
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots (real GPU under WSL, `SHOT_GPU=0` for SwiftShader; `SHOT_VIDEO=1` saves `<outDir>/<scenario>.webm`), production build |
 | `tools/perf-diff.ts`, `tools/png.ts` | Before / after pixel diff of two shot directories (mean, PSNR, share over a threshold) |
 | `tools/scenarios/` | Shot scenarios: `core.ts` (basic, walls, move, live, fight, custom), one `<track>.ts` per track (+ `*-kit.ts` helpers), the lead's `signature.ts` (PLAN §8 moments: stills and a real-time clip each) and `m6.ts` (sound pings, prop shadows); `index.ts` merges; `common.ts` helpers (`run`, `fail`, `holdUntil`, `reopen`, `warmUp`) |
@@ -269,6 +272,36 @@ eases the camera's `lookAhead` / `lookAheadMax` in and out. Bots' screens keep t
 **Covered tiles** have an invisible roof at `COVERED_ROOF_HEIGHT` (2.2 m): below it nothing gets sun and sky light is
 reduced (`roofAt()` in `lighting.ts`, used by floors, wall faces, entities and lit particles). Solids never count as
 open sky, so pillars inside an arcade keep it roofed; flag a solid `covered` to roof its top too.
+
+**Maps as data: the builder** (`src/maps/builder/`, Phase 2). A big map is authored by code over layers, not typed
+as ASCII: per tile a solid class (the height), a floor material (open ground, or a solid's roof), a wall material and
+flag bits; markers at tile centres (spawns, waypoints, dummies); props, typed placements and lookouts anywhere; the
+road graph. `encodeMap` writes the same `MapDef` the parser reads (a built-in character wherever one means exactly the
+tile, else the next free character, Latin letters past ASCII), so the ASCII format stays a loader and a def round-trips
+(`tests/map-builder.test.ts`). Shapes are plain functions over tile rectangles (roads, buildings, walls with gates,
+nests, pits, town blocks, rocks); randomness only from `b.rng(salt)`, so the same seed builds the same map.
+
+**Props anywhere** (`MapDef.props`, `PropSpec`): after the grid's markers, at any point, their cosmetic seed and
+default rotation from where they stand.
+
+**Typed placements** (`MapDef.entities`, `sim/map-placements.ts`): one generic shape for what comes next —
+`{ kind, x, y, angle, params }`, the kind a `PLACEMENT_KINDS` definition (car 4.4 × 1.9, pickup 5.3 × 2.1, humvee
+4.9 × 2.3, tank 7 × 3.6 m — too tall for a covered roof —, mg, mortar, drone-station, item), `params.team` for a team's
+own, `params.item` for what an item spawn holds. Nothing in the sim consumes them yet; the parser checks the kinds,
+the map tests keep every footprint on open ground of its own, the radar and its plan draw them.
+
+**The road graph** (`MapDef.roads`): nodes at junctions and bends, edges along road centre lines with their drivable
+width and kind (highway, road, street, track) — for vehicle bots, plan on the graph, then drive the lane. The builder's
+`road()` paints a band and adds its edge (`lane` records a narrower drivable width, a checkpoint's). Dust Valley's tests
+hold it connected, every edge at least the tank's width + 2 m and clear of walls and props along its whole length, and
+room to turn the tank on the spot (a 3.9 m disc) at every junction and bend.
+
+**Made ground and rock** (appended materials): asphalt (bleached, patched, cracked; an edge line wherever it meets
+other ground; a dashed centre line along tiles flagged `TILE_FLAG.Lane`), concrete, gravel; walls of natural `rock`
+(bedded faces, wind-scoured rounded tops — the ridges and outcrops) and cast `concrete` (barriers, T-walls). Flags
+`Paint` (white road paint over the tile: a helipad's H, crossings) and `Bay` (a yellow line round the flagged area:
+parking bays, a pad's border) paint any made ground. Street lamps (prop `streetlight`: a pole, an arm `STREET_ARM`
+out over the road, a shadowed point light under its head from dusk to dawn, `client/systems/map-lights.ts`).
 
 ### Renderer (`FrameView`, `src/render/frame.ts`)
 
@@ -425,7 +458,7 @@ appended `weather`, `weatherIntensity`, `windStrength`, `windFrom` (the panel's 
 `KEY_BINDINGS` (keyboard) plus the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
 arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, 1–4 slots (4 again cycles the grenade kind),
-wheel / Q next, previous, last, Space respawn; Tab, F1 / `` ` `` and Esc are the ui track's (scoreboard, panel,
+wheel / Q next, previous, last, Space respawn; Tab, M (the radar's zoom), F1 / `` ` `` and Esc are the ui track's (scoreboard, radar, panel,
 pause). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
 throw's distance); alt does nothing with a grenade in hand.
 `tests/integration-controls.test.ts` drives every binding through the sampler into the sim, and the `live` scenario
@@ -458,12 +491,14 @@ a run with `fail()` from `tools/scenarios/common.ts`.
 | `?live` (or none) | The real-time loop; bots think |
 | `?ai=0` / `?ai=1` | Bots' AI off / on, whatever the mode |
 | `?bots=FvE` | F bot teammates and E enemy bots (≤ 8 a side); default `0v1`: the player and Viper (the first enemy, always right after the player in the roster) |
-| `?map=<id>` | A map from the registry: `dust-yard` (default) or `test-yard` |
+| `?map=<id>` | A map from the registry: `dust-valley` (default), `dust-yard` or `test-yard` |
 
 A scenario that needs other options than the harness gave calls `reopen(page, "map=test-yard")` (common.ts): the
 page reloads with them and the shaders build again. The sim track's `gunplay`, `grenades` and `skirmish` and the
 audio track's `audio` do this (they were written for the test yard); the lead's `fight` shows gunplay, grenades and a
-3 v 3 on Dust Yard.
+3 v 3 on Dust Yard. The harness opens every scenario on its own map (`pageMapFor` in `tools/scenarios/index.ts`): Dust Yard for every
+scenario written before Dust Valley became the default (their spots are Dust Yard's), Dust Valley for the `valley*`
+ones; a `map=` in `SHOT_QUERY` wins.
 
 ## File ownership (parallel tracks)
 

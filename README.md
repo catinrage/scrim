@@ -4,9 +4,11 @@ A top-down tactical shooter in the spirit of CS2D, drawn the way Sonic Sense is 
 camera, walls rising in 3D, procedural materials and characters, real-time light and shadow, and cinematic
 post-processing.
 
-This is the **sandbox prototype** described in [PLAN.md](PLAN.md): one map (Dust Yard), guns, grenades, bots, and the
-effects that make it feel good. Code layout and contracts are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); what is
-built, bullet by bullet, is in [docs/plan-status.md](docs/plan-status.md).
+This is the **sandbox prototype** described in [PLAN.md](PLAN.md), growing into a combined-arms sandbox
+([docs/ROADMAP.md](docs/ROADMAP.md)): guns, grenades, bots, and the effects that make it feel good, on **Dust Valley**
+— a 192 × 128 m desert valley built for the vehicles to come — or the original **Dust Yard** (`?map=dust-yard`). Code
+layout and contracts are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); what is built, bullet by bullet, is in
+[docs/plan-status.md](docs/plan-status.md).
 
 ## Run
 
@@ -15,7 +17,8 @@ bun install
 bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 ```
 
-URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=test-yard`.
+URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=dust-yard` (the
+first map, 64 × 48 m), `?map=test-yard`.
 
 ## Controls
 
@@ -33,6 +36,7 @@ URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots
 | `F` | Flashlight |
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard |
+| `M` | Radar zoom: near, far, the whole map |
 | `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality), restart |
 
@@ -40,6 +44,12 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 
 ## How it plays
 
+- **Dust Valley** (the default map): the task force's base in the west (motor pool, helipad, MG bastions, mortar
+  pits) and the raiders' walled town in the east (bazaar, plaza, alleys and courtyards, a tunnel to the spawn), 150 m
+  apart; between them the highway through a checkpoint and a crossroads, the north road through a village, a track
+  past a walled villa, old ruins, an oasis, rock outcrops and a wadi. Street lamps light the roads at night. It is
+  built as data with a map builder, and places what comes next — vehicle spawns, MG nests, mortar pits, drone
+  stations, item spawns — and a road graph for vehicle bots ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) › Maps).
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
 - Bullets are hitscan at chest height: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.
