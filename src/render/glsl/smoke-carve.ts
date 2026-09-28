@@ -12,7 +12,9 @@
  *    quad) and `carveOpen` (fragment: how clear the holes leave the smoke at
  *    a world point, their edges ragged and swirling shut as they refill).
  *
- * Requires HEADER (the frame block); SMOKE_CARVE_LOOK also NOISE.
+ * Requires HEADER (the frame block); SMOKE_CARVE_LOOK also NOISE and
+ * SMOKE_VEIL (carveRoot: a tunnel dug from inside a cloud opens a little
+ * way from its shooter, glsl/smoke-veil.ts).
  */
 import { CARVE_AXIS_MIN, SMOKE_SEE_INTO } from "../occlusion-layout";
 
@@ -150,7 +152,7 @@ float carveOpen(vec2 p, uint mask) {
     float swirl = vnoise(q) * 0.65 + vnoise(q * 2.3 + 5.1) * 0.35 - 0.5;
     float r = B.x + swirl * (0.12 + 0.4 * fill);
     float edge = 0.08 + 0.25 * fill + 0.06 * B.x;
-    float o = 1.0 - smoothstep(r - edge, r + edge * 0.5, d);
+    float o = (1.0 - smoothstep(r - edge, r + edge * 0.5, d)) * carveRoot(k, p);
     // Smoke curling back in: soft blobs drifting across the hole, more of them as it fills.
     float n = vnoise(p * 2.6 + vec2(-TIME * 0.7, TIME * 0.5) + float(k) * 2.3) * 0.9 + 0.15;
     o *= smoothstep(fill - 0.3, fill + 0.12, n);

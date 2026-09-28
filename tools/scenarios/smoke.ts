@@ -53,6 +53,7 @@ async function crossing(page: Page, snap: (n: string) => Promise<void>, viper: n
   for (const [x, where] of [
     [34.2, "outside"],
     [33.0, "edge"],
+    [32.5, "rim"],
     [32.0, "fringe"],
     [30.8, "inside"],
     [29.6, "heart"],
@@ -127,6 +128,19 @@ export const SMOKE_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "e-night-heart", WIDE);
     const night = await tagOf(page, viper!);
     if (night.shown) fail("night: Viper's tag shows at the heart of the cloud");
+
+    // 5. Viper fires from the heart of the cloud (south, away from the player): his muzzle flash is a
+    //    diffuse glow lighting the smoke, not his star; by night, then at golden hour.
+    for (const time of ["night", "golden"]) {
+      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `(() => { const s = __echo.game.sim.soldier(${viper}); s.hp = 1e5; s.aim = Math.PI / 2; s.fireCooldown = 0; })()`);
+      const shots = (await run(page, "__echo.ext.effects.stats().events.shot || 0")) as number;
+      await run(page, `__echo.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8, buttons: ${FIRE} })`);
+      await stepUntil(page, `(__echo.ext.effects.stats().events.shot || 0) > ${shots}`, 1);
+      await run(page, `__echo.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8 })`);
+      await frameAt(page, snap, `f-fires-${time}`, WIDE);
+      await hold(page, 0.4);
+    }
   },
 
   /** Quick look at a cloud: the player inside it, Viper at its rim, Hawk by the player; golden hour, noon, night. */
