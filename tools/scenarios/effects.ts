@@ -23,8 +23,11 @@
  *   the open yard whose flash light throws a crate stack's shadow.
  * - `fx-tracer`: the tracer frame by frame, day and night, at 1× and 0.25×
  *   (effects-tracer.ts).
+ * - `blood-walls`: blood on the wall behind a body — a sandstone wall, a crate
+ *   stack and a low wall, three guns, day and night (effects-blood.ts).
  */
 import { fail, log, run, type Scenarios } from "./common";
+import { bloodWalls } from "./effects-blood";
 import { soak } from "./effects-soak";
 import { tracer } from "./effects-tracer";
 import { ALT, FIRE, RELOAD, arm, eventCount, expectEvents, findThrow, fireShots, grenadeInHand, hitMe, hold, js, pin, postState, stats, stepUntil, still, unpin, warmUp } from "./effects-kit";
@@ -34,6 +37,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   "fx-soak": soak,
   /** The tracer at its speed, frame by frame, day and night, at 1× and 0.25× (effects-tracer.ts). */
   "fx-tracer": tracer,
+  /** Blood on the wall behind a body: three walls, three guns, day and night (effects-blood.ts). */
+  "blood-walls": bloodWalls,
 
   /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
   async "fx-burst"(page, snap) {

@@ -139,8 +139,10 @@ function topStamps(tops: readonly TopDrop[], angle: number, blow: number, rand: 
     const y = drops.reduce((n, t) => n + t.y * t.share, 0) / share;
     const z = drops[0]!.z;
     out.push({ x, y, z, radius: 0.7 * Math.sqrt(share) * blow, rot: angle, kind: DECAL_KIND.Blood, color: BLOOD_DECAL, alpha: 1, seed: rand() });
+    // Scattered a little, but on that top.
+    const on = (v: number, jitter: number) => Math.min(Math.floor(v) + 0.98, Math.max(Math.floor(v) + 0.02, v + jitter));
     for (const t of drops.slice(0, 6)) {
-      out.push({ x: t.x + (rand() - 0.5) * 0.12, y: t.y + (rand() - 0.5) * 0.12, z, radius: 0.035 + 0.035 * rand(), rot: angle, kind: DECAL_KIND.Blood, color: BLOOD_DECAL, alpha: 0.95, seed: rand() });
+      out.push({ x: on(t.x, (rand() - 0.5) * 0.12), y: on(t.y, (rand() - 0.5) * 0.12), z, radius: 0.035 + 0.035 * rand(), rot: angle, kind: DECAL_KIND.Blood, color: BLOOD_DECAL, alpha: 0.95, seed: rand() });
     }
   }
   return out;
