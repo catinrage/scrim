@@ -7,7 +7,9 @@ What was measured, what changed, the numbers, and what is left.
 
 - **GPU: already inside budget before the pass.** Measured the steady way (after the driver has settled, medians),
   the heaviest frame the perf scenario makes costs about **2.5–3.5 ms of GPU time at 1920×1080** on this machine
-  (RTX 3070 Laptop through WSL's d3d12 Mesa driver). The aim was ≤ 12 ms, and it was met from the start.
+  (RTX 3070 Laptop through WSL's d3d12 Mesa driver). The aim was ≤ 12 ms, and it was met from the start. On a
+  quiet machine, the final build measured **1.85 ms of GPU**, 3.0 ms a frame back to back and ~5 ms one at a time
+  (golden hour and night alike).
 - The lead's baseline (25.6 ms a frame at 1080p) timed a single frame waited for with `readPixels`, shortly after
   load. Under WSL that includes a fixed round trip of about 5–10 ms (the calm courtyard costs 1.4 ms of GPU but
   10–13 ms waited for one at a time), and several seconds during which the driver re-optimises freshly built
@@ -68,6 +70,16 @@ These are round 2, the quieter one. Pass by pass at 1080p (fight, night, after):
 
 The pixel-bound passes (scene, lit particles, bloom, composite) did not change: the only shader change is
 pixel-identical by design. The GPU differences between rounds are the machine's noise.
+
+**Pixel proof:**
+
+| Frames compared | Result |
+| --- | --- |
+| before / after the soldier-shadow change | max difference 0 on all six |
+| culled / `PERF_NOCULL` | max difference 0 on all six |
+| main / this branch after the last merge | max difference 0 on all six |
+
+`bun tools/perf-diff.ts <dirA> <dirB>` compares the perf scenario's six frames (HUD hidden).
 
 **Where the scene's ~1.1 ms goes** (lab, 1080p golden fight):
 
