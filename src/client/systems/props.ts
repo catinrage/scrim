@@ -138,7 +138,7 @@ export function propsSystem(): ClientSystem {
     update(ctx, frame) {
       // Awnings turn see-through while someone the player can see stands under them (never giving away a hidden enemy).
       const soldiers = ctx.sim.state.soldiers;
-      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSee(s.x, s.y);
+      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y);
       props.forEach((p, i) => {
         if (p.kind !== "awning") return;
         const d = awningDirs[i]!;

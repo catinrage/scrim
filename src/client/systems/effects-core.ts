@@ -249,15 +249,26 @@ export class FxEnv {
   }
 
   /**
-   * Fog of war: an enemy's effect at (x, y) where the local eye cannot see is
-   * not drawn (explosion light and sound never hide). Counts what it hides.
+   * Fog of war: an enemy's effect at (x, y), `z` above the floor, where the
+   * local eye cannot see it (the line rule from the eye: a muzzle flash over
+   * a low wall is seen, a spark at its far foot is not) is not drawn
+   * (explosion light and sound never hide). Counts what it hides.
    */
-  hidden(team: Team | null, x: number, y: number): boolean {
+  hidden(team: Team | null, x: number, y: number, z = 0): boolean {
+    return this.hides(team, x, y, z, false);
+  }
+
+  /** The same for what a soldier's own body shows (a reload, a flinch, a glint): hidden when the soldier is (canSeeSoldier). */
+  hiddenSoldier(team: Team | null, x: number, y: number): boolean {
+    return this.hides(team, x, y, 0, true);
+  }
+
+  private hides(team: Team | null, x: number, y: number, z: number, soldier: boolean): boolean {
     const vis = this.ctx.visibility;
     if (!vis.enabled || team === null) return false;
     const mine = this.myTeam;
     if (mine === null || team === mine) return false;
-    if (vis.canSee(x, y)) return false;
+    if (soldier ? vis.canSeeSoldier(x, y) : vis.canSee(x, y, z)) return false;
     this.stats.hidden++;
     return true;
   }

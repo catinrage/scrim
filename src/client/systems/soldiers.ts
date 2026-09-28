@@ -189,11 +189,11 @@ export function soldierSystem(): ClientSystem {
     return movedPose(pose, m);
   }
 
-  /** Can the local player see soldier s (itself and teammates always)? */
+  /** Can the local player see soldier s (itself and teammates always; others eye to eye, as they see the player)? */
   function visible(ctx: ClientContext, s: Soldier): boolean {
     const me = ctx.sim.soldier(ctx.localId);
     if (s.id === ctx.localId || (me && me.team === s.team)) return true;
-    return ctx.visibility.canSee(s.x, s.y);
+    return ctx.visibility.canSeeSoldier(s.x, s.y);
   }
 
   function update(ctx: ClientContext, frame: FrameInfo): void {
@@ -240,7 +240,7 @@ export function soldierSystem(): ClientSystem {
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
       const friendly = !me || me.team === c.team;
-      if (!friendly && !ctx.visibility.canSee(c.shown.x * DRAW_SCALE.xy, c.shown.y * DRAW_SCALE.xy)) continue;
+      if (!friendly && !ctx.visibility.canSeeSoldier(c.shown.x * DRAW_SCALE.xy, c.shown.y * DRAW_SCALE.xy)) continue;
       look.team = c.team;
       look.local = false;
       look.seed = c.seed;

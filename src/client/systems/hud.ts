@@ -23,7 +23,8 @@ export function listenerFor(ctx: ClientContext): Listener {
       const me = ctx.sim.soldier(ctx.localId);
       return me ? { x: me.x, y: me.y } : null;
     },
-    canSee: (x, y) => ctx.visibility.canSee(x, y),
+    canSee: (x, y, z) => ctx.visibility.canSee(x, y, z),
+    canSeeSoldier: (x, y) => ctx.visibility.canSeeSoldier(x, y),
   };
 }
 

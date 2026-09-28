@@ -22,6 +22,7 @@ function listener(ear: Ear): Listener {
     },
     ear: () => ({ x: ear.x, y: ear.y }),
     canSee: () => ear.seen,
+    canSeeSoldier: () => ear.seen,
   };
 }
 

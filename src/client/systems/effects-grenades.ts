@@ -6,6 +6,7 @@
  * and dust where they bounce. The smoke canister is drawn at its cloud once
  * the cloud starts (effects-blasts).
  */
+import { GRENADE } from "../../sim/grenade-physics";
 import { throwArc, type ArcPrediction } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
@@ -102,7 +103,7 @@ export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void 
   const map = ctx.sim.map;
   for (const g of ctx.sim.state.grenades) {
     frame.interp.pose(g.id, g.x, g.y, g.z, g.spin, frame.alpha, pose);
-    if (fx.hidden(g.team, pose.x, pose.y)) continue;
+    if (fx.hidden(g.team, pose.x, pose.y, pose.z + GRENADE.radius)) continue;
     const ground = map.groundAt(pose.x, pose.y);
     const speed = Math.hypot(g.vx, g.vy);
     const headings = fx.headings;
@@ -124,7 +125,7 @@ export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void 
 export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
   for (const g of ctx.sim.state.grenades) {
-    if (g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y)) continue;
+    if (g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y, g.z + GRENADE.radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
     ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.kind].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: TRAIL[g.kind], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
@@ -164,7 +165,7 @@ export function onBounce(fx: FxEnv, e: SimEventMap["bounce"]): void {
   fx.count("bounce");
   const { ctx, rng } = fx;
   const g: Grenade | undefined = ctx.sim.state.grenades.find((q) => q.id === e.grenadeId);
-  if (fx.hidden(g?.team ?? null, e.x, e.y)) return;
+  if (fx.hidden(g?.team ?? null, e.x, e.y, e.z)) return;
   const k = Math.min(1, e.speed / 8);
   const hard = e.surface === "stone" || e.surface === "metal";
   if (hard) {
