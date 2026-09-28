@@ -51,7 +51,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 | `ui/gpu-readout.ts` | The stats card's GPU lines: the perf track's timer queries through `__echo.ext.perf` (`gpu`, `timings`, `reset`), on only while the card shows, a reading every 0.5 s |
 | `ui/glyphs.ts`, `dom.ts` | Weapon silhouettes (64 × 20 SVG, CS2D side view), DOM helpers (`Writer` skips unchanged writes) |
 | `styles.css`, `ui/css/{hud,menus,radar}.css` | Tokens and base, the HUD, menus / panel / scoreboard / form, radar and debug |
-| `ui/fonts/` | Cinzel 400 / 600 copied from Sonic Sense's `@fontsource/cinzel` (SIL OFL, licence alongside) |
+| `ui/fonts/` | Cinzel 400 / 600 copied from Sonic Sense's `@fontsource/cinzel` and Jost 300 / 400 / 500 from `@fontsource/jost` (SIL OFL, licences alongside): woff2 only, the weights the CSS uses — the bundler inlines each face into the stylesheet, so no WOFF fallbacks (`tests/ui-fonts.test.ts`) |
 
 ## Contracts used and changed
 
