@@ -231,6 +231,9 @@ void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) {
   gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : 0.0);
 }
 
+/** How dim a roofed floor counts by day (0 day .. 1 night): the rim and the team colour's glow grow under cover. */
+#define SHADE_DIM 0.6
+
 /** Night 0..1 from the sun's strength (the rim light and emissive markers grow in the dark). */
 float darkness() { return 1.0 - smoothstep(0.05, 0.6, dot(uSunCol.rgb, vec3(0.3, 0.5, 0.2)) * max(uSunDir.z, 0.0) * 3.0); }
 `;

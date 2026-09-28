@@ -34,7 +34,9 @@ void main() {
   float seed = uP[1].z;
   float fallen = uP[1].w;
   float night = darkness();
-  palette(uP[0].z, night);
+  // Under a roof it is dim by day too (a covered tunnel is dark): the rim and the team colour's own glow grow there.
+  float dim = max(night, coveredAt(base) * SHADE_DIM);
+  palette(uP[0].z, dim);
 
   vec3 pelvis = uExtra[0].xyz;
   float hipYaw = uExtra[0].w;
@@ -130,7 +132,7 @@ void main() {
   headgear(s, head, fh, rh, U, bob, time, seed, px);
 
   // Rim: a faint sheen on the silhouette by day, a team-tinted moonlit edge at night.
-  float rim = uP[2].x * (0.35 + 0.4 * night);
+  float rim = uP[2].x * (0.35 + 0.4 * dim);
   vec3 rimCol = mix(vec3(0.9, 0.88, 0.82), mix(vec3(0.45, 0.58, 0.95), TEAM * 2.0 + 0.1, 0.25), night);
   bodyOut(s, base, rim, rimCol, uP[1].y);
 }
