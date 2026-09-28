@@ -2,23 +2,20 @@
  * What bullets and bodies leave behind (effects track, PLAN §3 "Impact on a
  * wall", "on the floor", "Hit on a body", "Death", "Footstep"): sparks, dust,
  * bouncing chips and a bullet hole on walls; sand spray or stone dust on the
- * floor; blood mist and droplets that land as decals on bodies, straw on
- * dummies; a blood pool spreading under the dead; dust puffs and fading
- * footprints under running feet.
+ * floor; blood mist and droplets that land as decals on bodies (and the
+ * spray on the wall behind them: effects-wall-blood.ts), straw on dummies;
+ * dust puffs and fading footprints under running feet. The pool under the
+ * dead is effects-pools.ts's.
  */
 import type { SimEventMap } from "../../sim/events";
-import { TILES_ONLY, traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
-import { FALLEN } from "../rig/death";
-import { DRAW_SCALE } from "../rig/space";
 import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
 import {
   BLOOD,
   BLOOD_DECAL,
-  BLOOD_POOL,
   CHIPS,
   CHIP_COUNT,
   DUST,
@@ -35,38 +32,6 @@ import {
 /** Bullet holes left on wall faces at once (each stays WALL_MARK_LIFE seconds). */
 export const MAX_WALL_MARKS = 160;
 export const WALL_MARK_LIFE = 45;
-/**
- * A blood pool spreads from under a body over these seconds, to about this
- * radius (m; its lobed edge lies at ~0.82 of it): wider than the fallen body,
- * so it shows round the chest, the head and beyond them at play zoom.
- */
-const POOL_STEPS = [0.1, 0.45, 0.9, 1.5, 2.3, 3.3, 4.6] as const;
-export const POOL_RADIUS = 1.05;
-/**
- * How far along the killing blow the pool gathers (m): under the upper body
- * as the rig lays it down (rig/death.ts FALLEN, between the chest and the
- * head, drawn DRAW_SCALE.xy across the floor).
- */
-export const POOL_ALONG = DRAW_SCALE.xy * (FALLEN.chest + FALLEN.head) * 0.5;
-/** A pool never gathers closer than this (m) to a solid standing along the blow: it spreads up to the wall's foot. */
-export const POOL_WALL = 0.3;
-
-/**
- * Where a body's pool gathers: POOL_ALONG along the killing blow from where
- * it stood, on the floor it stood on. A body shot against a wall or a crate
- * falls short of it, so the pool stops POOL_WALL before it (its far side is
- * cut off at the wall's foot), never inside the solid, where the mark would
- * take the solid's height and paint its top.
- */
-export function poolCentre(map: HeightQuery, x: number, y: number, angle: number): { x: number; y: number; z: number } {
-  const z = map.heightAt(Math.floor(x), Math.floor(y));
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-  const wall = traceLine(map, x, y, z + 0.02, dx, dy, 0, POOL_ALONG + POOL_WALL, TILES_ONLY);
-  const along = wall ? Math.max(0, Math.min(POOL_ALONG, wall.t - POOL_WALL)) : POOL_ALONG;
-  return { x: x + dx * along, y: y + dy * along, z };
-}
-
 /** Spawn times of the wall marks still alive (kept under MAX_WALL_MARKS). */
 function wallMarksAlive(fx: FxEnv): number[] {
   const list = fx.markTimes;
@@ -258,27 +223,12 @@ export function landDroplets(fx: FxEnv, landed: readonly Landing[]): void {
   }
 }
 
-/** A death: a pool of blood spreading under the body (soldiers); a burst of straw (dummies). */
+/** A death: a burst of straw (dummies). A soldier's blood pool is effects-pools.ts's. */
 export function onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
   fx.count("death");
-  const { rng } = fx;
-  if (e.victimKind === "dummy") {
-    fx.whenTracerArrives(e.killerId, e.source, e.x, e.y, () => {
-      if (!fx.hidden(null, e.x, e.y)) straw(fx, e.x, e.y, 0.9, e.angle, 22);
-    });
-    return;
-  }
-  // The body falls along the killing blow: the pool gathers under the chest, on the floor the body lies on
-  // (hidden where the eye cannot see that floor).
-  const { x, y, z } = poolCentre(fx.ctx.sim.map, e.x, e.y, e.angle);
-  const seed = rng.next();
-  const hidden = fx.hidden(fx.teamOf(e.victimId), x, y, z);
-  const size = rng.range(0.85, 1.15);
-  const rot = rng.range(0, Math.PI * 2);
-  const delay = fx.tracerDelay(e.killerId, e.source, e.x, e.y);
-  POOL_STEPS.forEach((t, i) => {
-    const r = POOL_RADIUS * size * Math.sqrt((i + 1) / POOL_STEPS.length);
-    fx.after(delay + t, () => fx.decals.add({ x, y, z, radius: r, rot, kind: DECAL_KIND.BloodPool, color: BLOOD_POOL, alpha: 0.32, seed }, hidden));
+  if (e.victimKind !== "dummy") return;
+  fx.whenTracerArrives(e.killerId, e.source, e.x, e.y, () => {
+    if (!fx.hidden(null, e.x, e.y)) straw(fx, e.x, e.y, 0.9, e.angle, 22);
   });
 }
 

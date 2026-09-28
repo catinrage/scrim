@@ -11,7 +11,8 @@ import { muzzleAnchor } from "../src/client/rig/anchors";
 import { FALLEN } from "../src/client/rig/death";
 import { DRAW_SCALE } from "../src/client/rig/space";
 import { DAY_LIGHT, DAY_REACH, FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
-import { POOL_ALONG, POOL_WALL, poolCentre } from "../src/client/systems/effects-impacts";
+import { POOL, onFloor } from "../src/client/blood-pool";
+import { POOL_ALONG } from "../src/client/systems/effects-pools";
 import { DRIED, DRY_STEPS } from "../src/client/systems/effects-wall-blood";
 import { FACE_SIDE } from "../src/render/face-layout";
 import { LIGHT_FALLOFF } from "../src/render/frame-uniforms";
@@ -230,22 +231,45 @@ describe("impacts, bodies and feet", () => {
     expect(lit.get(LIT_KIND.Droplet)).toBeUndefined();
   });
 
-  test("a death: a blood pool that spreads under the body over a few seconds", () => {
+  test("a death: a blood pool that spreads smoothly under the body, then is baked into the decal map once", () => {
     const h = harness();
     const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
     h.emit("death", { victimId: them.id, victimKind: "soldier", killerId: h.ctx.localId, source: "carbine", x: them.x, y: them.y, angle: 0, headshot: false });
-    const pools = stampsOver(h, 6).filter((s) => s.kind === DECAL_KIND.BloodPool);
-    expect(pools.length).toBeGreaterThanOrEqual(5);
-    for (let i = 1; i < pools.length; i++) expect(pools[i]!.radius).toBeGreaterThan(pools[i - 1]!.radius);
-    expect(pools[pools.length - 1]!.radius).toBeGreaterThan(0.45);
-    expect(pools[0]!.x).toBeGreaterThan(them.x); // it falls along the blow
+    // Frame by frame: the live pool (an entity) grows every frame, no pool stamp until it stops spreading.
+    const radii: number[] = [];
+    const stamps: DecalStamp[] = [];
+    let bakedAt = -1;
+    for (let f = 0; f < 6 * 60; f++) {
+      h.tick(1 / 60);
+      const view = h.build();
+      const live = view.entities.filter((e) => e.shader === "pool");
+      const baked = view.decals.filter((s) => s.kind === DECAL_KIND.BloodPool);
+      stamps.push(...baked);
+      if (baked.length > 0) bakedAt = f;
+      // Never both in one frame: the entity is gone the frame the stamp is baked.
+      expect(live.length > 0 && baked.length > 0).toBe(false);
+      if (live.length > 0) radii.push(live[0]!.params[2]!);
+    }
+    expect(stamps).toHaveLength(1);
+    expect(radii.length).toBeGreaterThan(200);
+    for (let i = 1; i < radii.length; i++) {
+      expect(radii[i]!).toBeGreaterThanOrEqual(radii[i - 1]!);
+      // Smooth: no frame's growth is a visible step (under 2.5 cm at 60 fps).
+      expect(radii[i]! - radii[i - 1]!).toBeLessThan(0.025);
+    }
+    const pool = stamps[0]!;
+    // The baked pool is the live one grown full: the same size it last drew (within a frame's growth).
+    expect(Math.abs(pool.radius - radii[radii.length - 1]!)).toBeLessThan(0.01);
+    expect(bakedAt).toBeGreaterThan(4 * 60);
+    expect(pool.alpha).toBe(1);
+    expect(pool.x).toBeGreaterThan(them.x); // it falls along the blow
     // Regression: it gathered under the pelvis at 0.54 m and hid under the corpse. It lies under the upper
     // body as the rig lays it down (chest to head, drawn DRAW_SCALE across), and its edge (~0.82 of its
     // radius) reaches well past the shoulders (±0.35 m) and the head.
-    const along = pools[0]!.x - them.x;
+    const along = pool.x - them.x;
     expect(along).toBeGreaterThan(DRAW_SCALE.xy * FALLEN.chest - 1e-6);
     expect(along).toBeLessThan(DRAW_SCALE.xy * FALLEN.head + 1e-6);
-    const edge = pools[pools.length - 1]!.radius * 0.82;
+    const edge = pool.radius * 0.82;
     expect(edge).toBeGreaterThan(0.65);
     expect(along + edge).toBeGreaterThan(DRAW_SCALE.xy * FALLEN.head + 0.3);
   });
@@ -257,15 +281,15 @@ describe("impacts, bodies and feet", () => {
     const them = h.ctx.sim.state.soldiers.find((s) => s.isBot)!;
     h.emit("death", { victimId: them.id, victimKind: "soldier", killerId: h.ctx.localId, source: "carbine", x: 26.5, y: 4.5, angle: 0, headshot: false });
     const pools = stampsOver(h, 6).filter((s) => s.kind === DECAL_KIND.BloodPool);
-    expect(pools.length).toBeGreaterThanOrEqual(5);
+    expect(pools).toHaveLength(1);
     for (const p of pools) {
       expect(p.z).toBe(0);
       expect(p.x).toBeGreaterThanOrEqual(26.5);
-      expect(p.x).toBeLessThanOrEqual(27 - POOL_WALL + 1e-9);
+      expect(p.x).toBeLessThanOrEqual(27 - POOL.wall + 1e-9);
       expect(h.ctx.sim.map.groundAt(p.x, p.y)).toBe(0);
     }
     // In the open it still gathers the full way along the blow.
-    expect(poolCentre(h.ctx.sim.map, 20.5, 12.5, 0).x).toBeCloseTo(20.5 + POOL_ALONG, 9);
+    expect(onFloor(h.ctx.sim.map, 20.5, 12.5, 1, 0, POOL_ALONG).x).toBeCloseTo(20.5 + POOL_ALONG, 9);
   });
 
   test("a body shot against a wall splashes the wall's face when the tracer arrives; the blood runs, gathers and dries", () => {

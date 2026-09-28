@@ -20,6 +20,7 @@ import { FxEnv } from "./effects-core";
 import { drawArc, drawGrenades, grenadeTrails, onBounce } from "./effects-grenades";
 import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
 import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impacts";
+import { Pools } from "./effects-pools";
 import { PostFx } from "./effects-post";
 
 export function effectsSystem(): ClientSystem {
@@ -27,8 +28,9 @@ export function effectsSystem(): ClientSystem {
   /** The local player's health as shown (the low-HP drain waits for the tracer). */
   let vitals: ShownVitals | null = null;
   const post = new PostFx();
+  const pools = new Pools();
   const offs: (() => void)[] = [];
-  const drawn = { arcDots: 0, smokePuffs: 0 };
+  const drawn = { arcDots: 0, smokePuffs: 0, pools: 0 };
   return {
     name: "effects",
     attach(ctx) {
@@ -50,7 +52,10 @@ export function effectsSystem(): ClientSystem {
           onHit(env, e);
           post.onHit(env, e);
         }),
-        ev.on("death", (e) => onDeath(env, e)),
+        ev.on("death", (e) => {
+          onDeath(env, e);
+          pools.onDeath(env, e);
+        }),
         ev.on("step", (e) => onStep(env, e)),
         ev.on("bounce", (e) => onBounce(env, e)),
         ev.on("explode", (e) => {
@@ -75,10 +80,11 @@ export function effectsSystem(): ClientSystem {
         ev.on("reset", () => {
           env.reset();
           post.reset();
+          pools.reset();
         }),
       );
       registerDebug("effects", {
-        stats: () => ({ ...debugStats(env, ctx), ...drawn }),
+        stats: () => ({ ...debugStats(env, ctx), ...drawn, bleeding: pools.counts }),
         /** Where the local player's grenade would end up thrown at (x, y) (one throw, aimed there): end point, bounces, rested. */
         arc: (x: number, y: number) => {
           const s = ctx.sim.soldier(ctx.localId);
@@ -91,6 +97,7 @@ export function effectsSystem(): ClientSystem {
     update(ctx, frame) {
       if (!fx) return;
       fx.update(frame.dt);
+      pools.update(fx, frame.dt);
       vitals?.update(frame.dt, ctx.sim.state.soldiers);
       fx.dark = darkness(ctx.settings.timeOfDay);
       fx.decals.update(frame.dt, ctx.visibility);
@@ -105,6 +112,7 @@ export function effectsSystem(): ClientSystem {
       if (!fx) return;
       fx.lights.draw(out.lights);
       fx.shocks.draw(out.shocks);
+      drawn.pools = pools.draw(out);
       fx.decals.flush(out.decals);
       drawGrenades(fx, frame, out);
       drawn.smokePuffs = drawSmokes(fx, out);

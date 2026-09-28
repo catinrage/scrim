@@ -31,6 +31,7 @@ import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
+import { beginFallen, clearFallen, endFallen, fallenKey, publishFallen } from "../rig/fallen";
 import { DropLag } from "../rig/drop-lag";
 import { DummyRig } from "../rig/dummy";
 import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
@@ -50,6 +51,8 @@ const RIM = 0.2;
 const RIM_LOCAL = 0.26;
 
 interface Corpse {
+  /** The body's key in rig/fallen.ts (the soldier and its death count). */
+  key: string;
   /** Its pose where it fell, and as drawn (carried by a blast's shove). */
   pose: RigPose;
   shown: RigPose;
@@ -133,7 +136,7 @@ export function soldierSystem(): ClientSystem {
       // A fall still waiting for its tracer is shown first (it leaves a corpse).
       tracers.flush(`s${e.soldierId}`);
       const b = bodyOf(s);
-      if (b.rig.dead) keepCorpse(b, s.team);
+      if (b.rig.dead) keepCorpse(b, s.team, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
@@ -184,6 +187,7 @@ export function soldierSystem(): ClientSystem {
       flashes.clear();
       lagged.clear();
       clearPoses();
+      clearFallen();
     });
     registerDebug("soldier", {
       stats: () => ({ ...stats }),
@@ -197,8 +201,8 @@ export function soldierSystem(): ClientSystem {
     });
   }
 
-  function keepCorpse(b: Body, team: Team): void {
-    corpses.push({ pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, seed: b.rig.seed, at: now, buf: bodyBuffers() });
+  function keepCorpse(b: Body, team: Team, key: string): void {
+    corpses.push({ key, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -277,6 +281,14 @@ export function soldierSystem(): ClientSystem {
       }
     }
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
+    // Where each fallen body lies now, so the blood it bleeds can follow it (rig/fallen.ts).
+    beginFallen();
+    for (const s of ctx.sim.state.soldiers) {
+      const b = bodies.get(s.id);
+      if (b?.rig.dead) publishFallen(fallenKey(s.id, s.deaths), b.rig.pose.pelvis.x * DRAW_SCALE.xy, b.rig.pose.pelvis.y * DRAW_SCALE.xy, b.motion);
+    }
+    for (const c of corpses) publishFallen(c.key, c.pose.pelvis.x * DRAW_SCALE.xy, c.pose.pelvis.y * DRAW_SCALE.xy, c.motion);
+    endFallen();
   }
 
   function draw(ctx: ClientContext, frame: FrameInfo, out: Parameters<NonNullable<ClientSystem["draw"]>>[2]): void {

@@ -17,7 +17,8 @@ export const DECAL_RES = 16;
  * of a wall, a pool stretched along x, stamped on the face's plane so the
  * half inside the wall is dropped (a straight edge where it meets the wall).
  * `Face*` are face stamps (DecalStamp.face, render/face-decals.ts): a spatter
- * of blood, a drip running down, a bullet hole, a blast's soot.
+ * of blood, a drip running down, a bullet hole, a blast's soot. `BloodSmear`
+ * (floor map): blood smeared along x by a body a blast shoved across the floor.
  */
 export const DECAL_KIND = {
   Blood: 0,
@@ -31,4 +32,5 @@ export const DECAL_KIND = {
   FaceDrip: 8,
   FaceHole: 9,
   FaceScorch: 10,
+  BloodSmear: 11,
 } as const;

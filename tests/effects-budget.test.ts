@@ -6,6 +6,7 @@
  * is not; smoke clouds are exactly as big as smokeExtent() says.
  */
 import { describe, expect, test } from "bun:test";
+import { DECAL_KIND } from "../src/render/decals";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { smokePuffs, smokeReach, SMOKE_PUFFS } from "../src/client/systems/effects-blasts";
 import { budgeted, MAX_FX_LIGHTS, MAX_FX_SHOCKS, PRIORITY, TIER, TimedLights, TimedShocks } from "../src/client/systems/effects-core";
@@ -151,19 +152,26 @@ describe("the fog of war", () => {
     const { h, me, them } = hiddenEnemy();
     h.emit("death", { victimId: them.id, victimKind: "soldier", killerId: me.id, source: "carbine", x: them.x, y: them.y, angle: 0, headshot: false });
     let stamped = 0;
+    let live = 0;
     for (let t = 0; t < 6; t += 1 / 30) {
       h.tick(1 / 30);
-      stamped += h.build().decals.length;
+      const view = h.build();
+      stamped += view.decals.length;
+      live += view.entities.filter((e) => e.shader === "pool").length;
     }
+    // Nothing spreads live out of sight, and nothing is stamped yet.
     expect(stamped).toBe(0);
-    // Walk into the room's doorway line of sight: the pool appears.
+    expect(live).toBe(0);
+    // Walk into the room's doorway line of sight: the pool appears, grown.
     me.x = 30.5;
     me.y = 5.5;
+    const pools: number[] = [];
     for (let t = 0; t < 1; t += 1 / 30) {
       h.tick(1 / 30);
-      stamped += h.build().decals.length;
+      for (const s of h.build().decals) if (s.kind === DECAL_KIND.BloodPool) pools.push(s.radius);
     }
-    expect(stamped).toBeGreaterThan(3);
+    expect(pools).toHaveLength(1);
+    expect(pools[0]!).toBeGreaterThan(0.8);
   });
 });
 

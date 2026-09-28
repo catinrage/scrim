@@ -12,6 +12,7 @@
  */
 import { DECAL_KIND, DECAL_RES } from "../decal-layout";
 import { HEADER, NOISE, WORLD } from "./common";
+import { POOL_SHAPE } from "./pool";
 
 export const DECAL_VS = /* glsl */ `${HEADER}
 layout(location = 0) in vec2 aCorner;
@@ -50,6 +51,7 @@ ${WORLD}
 #define K_PRINT ${DECAL_KIND.Footprint}
 #define K_POOL ${DECAL_KIND.BloodPool}
 #define K_FOOT ${DECAL_KIND.BloodFoot}
+#define K_SMEAR ${DECAL_KIND.BloodSmear}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 in vec2 vQ;
 in vec2 vW;
@@ -59,6 +61,7 @@ flat in float vSeed;
 flat in float vR;
 flat in float vZ;
 out vec4 outColor;
+${POOL_SHAPE}
 
 float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); }
 
@@ -89,10 +92,17 @@ void main() {
     }
     col *= mix(0.7, 1.15, smoothstep(0.0, R * 0.6, r));
   } else if (vKind == K_POOL) {
-    // A pool: a smooth, slightly lobed blob, darker where it is deep.
-    float edge = R * (0.82 + 0.1 * sin(ang * 2.0 + vSeed * 13.0) + 0.06 * sin(ang * 5.0 + vSeed * 3.0));
-    a = fill(r - edge);
-    col *= mix(0.65, 1.1, smoothstep(0.0, edge, r));
+    // A pool (glsl/pool.ts): what the spreading pool's entity drew, baked once it stops spreading.
+    vec2 pool = poolShape(q, R, vSeed, TEXEL);
+    a = pool.x;
+    col *= pool.y;
+  } else if (vKind == K_SMEAR) {
+    // Blood smeared by a body dragged along x: a band as wide as a body, streaked along the drag and worn
+    // through in places (the stamp's alpha fades it along the whole path).
+    float band = 0.13 * (0.75 + 0.5 * vnoise(vec2(q.x * 3.0, vSeed * 20.0)));
+    float streak = vnoise(vec2(q.y * 45.0 + vSeed * 30.0, q.x * 2.5));
+    a = fill(abs(q.y) - band) * fill(abs(q.x) - R) * smoothstep(0.2, 0.6, streak + 0.25) * (0.7 + 0.3 * streak);
+    col *= 0.85 + 0.3 * streak;
   } else if (vKind == K_FOOT) {
     // Blood run down a wall, gathered at its foot: a pool stretched along the wall (x), thin away from it,
     // with a few drops beside it. Stamped on the face's plane: the half inside the wall stands on another
