@@ -29,6 +29,7 @@ export const TRACER_SOURCES: ReadonlySet<DamageSource> = new Set<DamageSource>([
 const AT_ONCE = 1 / 240;
 
 interface Job {
+  /** When it is due, on the clock the tracers fly on. */
   at: number;
   key: string;
   run: (at: number) => void;
@@ -37,16 +38,20 @@ interface Job {
 /**
  * Holds the presentation of what a bullet strikes until its tracer gets there.
  * It follows the sim's events for each shooter's last muzzle (`shot`), and runs
- * jobs on the sim's clock (game time: slow motion slows them, a pause holds
- * them). Jobs carry a key (the body they belong to) so a respawn can play its
- * pending fall first and a leaving soldier's can be dropped.
+ * jobs on the clock the tracers themselves fly on: game seconds added up frame
+ * by frame (`advance(frame.dt)`, as a tracer particle ages and as the effects'
+ * delayed actions run), so what waits for a tracer shows in the frame its head
+ * gets there — slow motion slows it, a pause holds it. Jobs carry a key (the
+ * body they belong to) so a respawn can play its pending fall first and a
+ * leaving soldier's can be dropped.
  */
 export class TracerClock {
   private readonly muzzles = new Map<number, { x: number; y: number }>();
   private jobs: Job[] = [];
-
-  /** `now`: the sim's clock (seconds) when an event arrives. */
-  constructor(private readonly now: () => number) {}
+  /** Game seconds added up (frame.dt): the tracers' clock. */
+  private clock = 0;
+  /** The caller's time at the last advance (what a job's `at` is told in). */
+  private time = 0;
 
   /** Track muzzles from the sim's events; returns the unsubscribe. */
   follow(events: Emitter<SimEventMap>): () => void {
@@ -65,15 +70,15 @@ export class TracerClock {
   }
 
   /**
-   * Run `run(at)` when the tracer of `shooterId`'s last shot reaches (x, y):
-   * `at` is the sim time it arrives (at once for no flight). `key` names the
-   * body the job belongs to.
+   * Run `run(at)` when the tracer of `shooterId`'s last shot reaches (x, y)
+   * (at once for no flight): `at` is when it arrived, in the time the caller
+   * passes to `advance` (the rig's frame time). `key` names the body the job
+   * belongs to.
    */
   when(key: string, shooterId: number, source: DamageSource, x: number, y: number, run: (at: number) => void): void {
     const d = this.delay(shooterId, source, x, y);
-    const at = this.now() + d;
-    if (d < AT_ONCE) run(at);
-    else this.jobs.push({ at, key, run });
+    if (d < AT_ONCE) run(this.time);
+    else this.jobs.push({ at: this.clock + d, key, run });
   }
 
   /** Is anything still waiting for `key`? */
@@ -81,14 +86,20 @@ export class TracerClock {
     return this.jobs.some((j) => j.key === key);
   }
 
-  /** Run every job due by `time` (the render clock, game seconds), in order. */
-  update(time: number): void {
+  /**
+   * Move the clock on by `dt` game seconds (the frame's, slow motion
+   * included) and run every job now due, in order. `time`: the caller's own
+   * clock now (default: this one), which each job's arrival is told in.
+   */
+  advance(dt: number, time = this.clock + dt): void {
+    this.clock += Math.max(0, dt);
+    this.time = time;
     if (this.jobs.length === 0) return;
-    const due = this.jobs.filter((j) => j.at <= time);
+    const due = this.jobs.filter((j) => j.at <= this.clock);
     if (due.length === 0) return;
-    this.jobs = this.jobs.filter((j) => j.at > time);
+    this.jobs = this.jobs.filter((j) => j.at > this.clock);
     due.sort((a, b) => a.at - b.at);
-    for (const j of due) j.run(j.at);
+    for (const j of due) j.run(this.told(j));
   }
 
   /** Run `key`'s jobs now (a respawn: its fall is shown before it stands up elsewhere). */
@@ -96,7 +107,7 @@ export class TracerClock {
     const mine = this.jobs.filter((j) => j.key === key);
     if (mine.length === 0) return;
     this.jobs = this.jobs.filter((j) => j.key !== key);
-    for (const j of mine) j.run(j.at);
+    for (const j of mine) j.run(this.told(j));
   }
 
   /** Forget `key`'s jobs (the body left the game). */
@@ -107,5 +118,10 @@ export class TracerClock {
   clear(): void {
     this.jobs = [];
     this.muzzles.clear();
+  }
+
+  /** A job's arrival in the caller's time. */
+  private told(j: Job): number {
+    return this.time - (this.clock - j.at);
   }
 }

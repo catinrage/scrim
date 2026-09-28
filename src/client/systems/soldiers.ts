@@ -99,9 +99,8 @@ export function soldierSystem(): ClientSystem {
   const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
   const vel = { vx: 0, vy: 0, vz: 0 };
   let now = 0;
-  let simTime = (): number => 0;
-  /** Flinches and falls wait for the tracer (keys: `s<id>` soldiers, `d<id>` dummies). */
-  const tracers = new TracerClock(() => simTime());
+  /** Flinches and falls wait for the tracer (keys: `s<id>` soldiers, `d<id>` dummies); `at` is told in frame time. */
+  const tracers = new TracerClock();
   const lagged = new DropLag();
 
   const bodyOf = (s: Soldier): Body => {
@@ -127,7 +126,6 @@ export function soldierSystem(): ClientSystem {
     const soldier = (id: number) => ctx.sim.soldier(id);
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
-    simTime = t;
     unsub.push(tracers.follow(ev));
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
@@ -154,17 +152,18 @@ export function soldierSystem(): ClientSystem {
     });
     on("death", (e) => {
       const dummy = e.victimKind === "dummy";
+      const flight = tracers.delay(e.killerId, e.source, e.x, e.y);
       tracers.when(`${dummy ? "d" : "s"}${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => {
         if (dummy) dummyOf(e.victimId).rig.onDeath(at, e.angle);
         else {
           bodies.get(e.victimId)?.rig.onDeath(at, e.angle);
-          lagged.reveal(e.victimId, at);
+          lagged.reveal(e.victimId, flight);
         }
       });
     });
     // The gun a soldier lets go of as it dies waits for its fall to show.
     on("drop", (e) => {
-      if (!soldier(e.soldierId)?.alive && tracers.pending(`s${e.soldierId}`)) lagged.hold(e.dropId, e.soldierId, t());
+      if (!soldier(e.soldierId)?.alive && tracers.pending(`s${e.soldierId}`)) lagged.hold(e.dropId, e.soldierId);
     });
     on("dummyReset", (e) => dummyOf(e.dummyId).rig.onReset(t()));
     on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
@@ -234,7 +233,7 @@ export function soldierSystem(): ClientSystem {
 
   function update(ctx: ClientContext, frame: FrameInfo): void {
     now = frame.time;
-    tracers.update(frame.time);
+    tracers.advance(frame.dt, frame.time);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.

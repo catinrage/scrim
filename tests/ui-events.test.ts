@@ -43,7 +43,7 @@ describe("UI event memory", () => {
     const { sim, ui, me, foe } = setup();
     fire(sim, me, 0, 64);
     // The hits show once their tracers have arrived (4 m at 300 m/s: long since, a second on).
-    ui.update(0);
+    ui.update(0, 1);
     expect(sim.soldier(foe)!.alive).toBe(false);
     expect(ui.counts.hits).toBeGreaterThanOrEqual(3);
     expect(ui.takeMarker()).toBe(2);
@@ -61,7 +61,7 @@ describe("UI event memory", () => {
     const ear: Ear = { localId: me.id, soundPings: true, seen: true, x: me.x, y: me.y };
     const ui = new UiEvents(sim, listener(ear));
     fire(sim, me.id, 0, 200);
-    ui.update(0);
+    ui.update(0, 1);
     expect(ui.feed.some((e) => e.victim === "Dummy 1" && e.victimTeam === -1)).toBe(true);
     expect(ui.nameOf(sim.state.dummies[1]!.id)).toBe("Dummy 2");
   });
@@ -75,21 +75,17 @@ describe("UI event memory", () => {
     foe.hp = 20;
     const ear: Ear = { localId: me.id, soundPings: true, seen: true, x: me.x, y: me.y };
     const ui = new UiEvents(sim, listener(ear));
-    let t = -1;
-    for (let i = 0; i < 64 && foe.alive; i++) {
-      fire(sim, me.id, 0, 1);
-      t = sim.state.time;
-    }
+    for (let i = 0; i < 64 && foe.alive; i++) fire(sim, me.id, 0, 1);
     expect(foe.alive).toBe(false);
     expect(ui.counts.hits).toBe(1);
     expect(ui.counts.kills).toBe(1);
-    // 24 m at TRACER_SPEED: the round lands a few frames after the shot.
+    // 24 m at TRACER_SPEED: the round lands a few frames after the shot (the tracers' clock moves by game dt).
     const flight = 24 / TRACER_SPEED;
-    ui.update(0, t + flight * 0.5);
+    ui.update(0, flight * 0.9);
     expect(ui.takeMarker()).toBe(0);
     expect(ui.numbers).toHaveLength(0);
     expect(ui.feed).toHaveLength(0);
-    ui.update(0, t + flight + 0.01);
+    ui.update(0, flight * 0.1 + 0.01);
     expect(ui.takeMarker()).toBe(2);
     expect(ui.numbers).toHaveLength(1);
     expect(ui.feed).toHaveLength(1);

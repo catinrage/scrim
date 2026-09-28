@@ -124,8 +124,8 @@ export class UiEvents {
     private readonly listener: Listener,
   ) {
     const ev = sim.events;
-    this.tracers = new TracerClock(() => sim.state.time);
-    this.vitals = new ShownVitals(() => sim.state.time);
+    this.tracers = new TracerClock();
+    this.vitals = new ShownVitals();
     this.unsub.push(
       this.tracers.follow(ev),
       this.vitals.follow(ev),
@@ -151,10 +151,14 @@ export class UiEvents {
     return i >= 0 ? `Dummy ${i + 1}` : null;
   }
 
-  /** Age the lists by `dt` (real seconds); show the hits whose tracers have arrived by `time` (the sim's clock). */
-  update(dt: number, time = this.sim.state.time): void {
-    this.tracers.update(time);
-    this.vitals.update(time, this.sim.state.soldiers);
+  /**
+   * Age the lists by `dt` (real seconds); move the tracers on by `gameDt`
+   * (the frame's game seconds: slow motion included) and show the hits whose
+   * tracers have arrived.
+   */
+  update(dt: number, gameDt = dt): void {
+    this.tracers.advance(gameDt);
+    this.vitals.update(gameDt, this.sim.state.soldiers);
     this.clock += dt;
     age(this.feed, dt, FEED_LIFE);
     age(this.numbers, dt, NUMBER_LIFE);
