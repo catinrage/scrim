@@ -1,58 +1,28 @@
 /**
- * The soldier's kit, part by part (soldier track): the two team looks
- * (PLAN §5 "Look"), boots, the vest and its pouches, the pack, and the
- * headgear. Team 0, desert raiders: a dark earth-brown tunic and trousers, a
- * leather chest rig with a bandolier, a crimson shemagh wrapped round the
- * head with a tail hanging down the back, a crimson scarf over the shoulders
- * and down the back, a satchel. Team 1, the task force: slate fatigues, a
- * black plate carrier with mag pouches, a cobalt helmet with a night-vision
- * mount, cobalt shoulder patches and a cobalt ID panel on the assault pack.
+ * The soldier's kit, part by part (soldier track): boots, what is worn over
+ * the torso, the pack. Which one is the skin's (entity-soldier-skins.ts
+ * `palette`, from client/rig/skins.ts); the headgear is in
+ * entity-soldier-heads.ts.
+ *
+ * Over the torso: the raiders' leather chest rig with its brass bandolier
+ * and crimson scarf (Desert Raiders), a hoodie with crew-coloured shoulders
+ * (Street Crew), a canvas chest rig over tiger stripe with an X harness on
+ * the back (Guerrilla), a coyote plate carrier over a dark shirt
+ * (Mercenary); the task force's black plate carrier with mag pouches (Task
+ * Force), a heavy vest with a collar and a cobalt ID panel across the back
+ * (Urban SWAT), a snow-camo parka under a light rig (Arctic), a light rig
+ * over woodland camo (Recon). On the back: a satchel, a small pack with a
+ * rolled blanket across its top, an assault pack with its cobalt ID panel,
+ * a big ruck with a roll on top, or nothing.
  *
  * Readability (PLAN §10): from above at play zoom a soldier is ~30 px, so the
- * kit is dark (it must not melt into sand, a raider in khaki did) and the
- * team colour covers what the camera sees most — head, shoulders and back —
- * in hues far from the sand's orange: a blue-leaning crimson and a cobalt.
+ * team colour covers what the camera sees most — head, shoulders, often the
+ * back — in hues far from the sand's orange: a blue-leaning crimson and a
+ * cobalt.
  */
+import { SKIN_GLSL } from "./entity-soldier-skins";
 
-export const SOLDIER_PARTS = /* glsl */ `
-vec3 TEAM;
-/** What the team colour gives off by itself (reflective ID cloth): a trace by day, more at night. */
-vec3 TEAM_EMI;
-vec3 CLOTH;
-vec3 PANTS;
-vec3 VEST;
-vec3 STRAP;
-vec3 BOOT;
-vec3 GLOVE;
-vec3 SKIN;
-vec3 PACK;
-bool RAIDER;
-
-void palette(float team, float night) {
-  RAIDER = team < 0.5;
-  SKIN = vec3(0.36, 0.21, 0.14);
-  if (RAIDER) {
-    TEAM = vec3(0.62, 0.03, 0.07);
-    CLOTH = vec3(0.12, 0.094, 0.062);
-    PANTS = vec3(0.082, 0.072, 0.052);
-    VEST = vec3(0.2, 0.11, 0.055);
-    STRAP = vec3(0.12, 0.065, 0.035);
-    BOOT = vec3(0.11, 0.075, 0.045);
-    GLOVE = vec3(0.16, 0.11, 0.065);
-    PACK = vec3(0.17, 0.12, 0.075);
-  } else {
-    TEAM = vec3(0.05, 0.19, 0.78);
-    CLOTH = vec3(0.03, 0.034, 0.042);
-    PANTS = vec3(0.026, 0.029, 0.036);
-    VEST = vec3(0.035, 0.038, 0.042);
-    STRAP = vec3(0.06, 0.065, 0.07);
-    BOOT = vec3(0.04, 0.04, 0.045);
-    GLOVE = vec3(0.045, 0.045, 0.05);
-    PACK = vec3(0.06, 0.065, 0.07);
-  }
-  TEAM_EMI = TEAM * mix(0.025, 0.15, night);
-}
-
+export const SOLDIER_PARTS = /* glsl */ `${SKIN_GLSL}
 /** Sky-facing parts high on the body see more light; legs under the torso less. */
 float bodyAO(float z, float fallen) { return mix(mix(0.55, 1.0, smoothstep(0.05, 1.3, z)), 0.9, fallen); }
 
@@ -63,13 +33,20 @@ void boot(inout Surf s, vec3 ankle, float yaw, float px, float fallen) {
   Hit b = tube(heel, toe, 0.056, 0.05, px);
   float lace = (1.0 - smoothstep(0.012, 0.02, abs(dot(b.q.xy, yawRight(yaw).xy)))) * step(0.2, b.s) * step(b.s, 0.75) * step(0.02, b.q.z);
   vec3 col = BOOT * (1.0 - 0.35 * lace) * bodyAO(b.z + 0.25, fallen);
+  // Trainers (Street Crew): a dark sole under the white.
+  if (TORSO_STYLE == TORSO_HOODIE) col *= mix(0.25, 1.0, smoothstep(-0.02, 0.012, b.q.z));
   layHit(s, b, col, vec3(0.0), 0.35, 24.0);
 }
 
+/** Pouch tops along the front edge (the seams between them), for q on the torso's unit sphere. */
+float pouchSeams(vec3 q, float n) { return 1.0 - smoothstep(0.02, 0.045, abs(fract(q.y * n + 0.5) - 0.5)); }
+
 /**
- * The vest over the torso ellipsoid, laid out for the view from above; q: the
- * hit on the unit sphere (x out of the chest, y right, z up the spine), so
- * |q.y| near 1 is a shoulder, q.x > 0 the chest side, q.x < 0 the back.
+ * What is worn over the torso ellipsoid, laid out for the view from above;
+ * q: the hit on the unit sphere (x out of the chest, y right, z up the
+ * spine), so |q.y| near 1 is a shoulder, q.x > 0 the chest side, q.x < 0 the
+ * back. spec: its shine; team: how much of it is the team's colour (it glows
+ * a little).
  */
 vec3 vestColor(vec3 q, out float spec, out float team) {
   spec = 0.08;
@@ -77,9 +54,10 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
   float shoulder = smoothstep(0.58, 0.7, abs(q.y));
   float strap = 1.0 - smoothstep(0.05, 0.08, abs(abs(q.y) - 0.42));
   float frontEdge = smoothstep(0.62, 0.72, q.x) * (1.0 - shoulder);
-  // Three pouch tops along the front edge, split by seams.
-  float seam = 1.0 - smoothstep(0.02, 0.045, abs(fract(q.y * 2.4 + 0.5) - 0.5));
-  if (RAIDER) {
+  float seam = pouchSeams(q, 2.4);
+  // The top's pattern (in the program once, whatever wears it).
+  vec3 cloth = CAMO_TOP != CAMO_NONE ? camo(CLOTH, CAMO_TOP, torsoCloth(q)) : CLOTH;
+  if (TORSO_STYLE == TORSO_BANDOLIER) {
     // Earth-brown tunic, a leather chest rig with a bandolier of brass rounds, a crimson
     // scarf over the shoulders and down the back.
     vec3 c = CLOTH * (0.85 + 0.15 * vnoise(q.yz * 18.0));
@@ -98,6 +76,73 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = scarf;
     return c;
   }
+  if (TORSO_STYLE == TORSO_HOODIE) {
+    // Fleece, a kangaroo pocket, the drawstrings at the neck; raglan shoulders and a stripe down the back in the crew's colour.
+    vec3 c = CLOTH * (0.88 + 0.2 * vnoise(q.yz * 24.0));
+    float pocket = smoothstep(0.5, 0.58, q.x) * (1.0 - smoothstep(-0.12, -0.04, q.z)) * step(-0.8, q.z) * (1.0 - smoothstep(0.4, 0.47, abs(q.y)));
+    c = mix(c, CLOTH * 0.6, pocket * 0.7);
+    float cord = smoothstep(0.66, 0.72, q.x) * step(0.1, q.z) * (1.0 - smoothstep(0.012, 0.028, abs(abs(q.y) - 0.1)));
+    c = mix(c, STRAP, cord);
+    float stripe = (1.0 - smoothstep(0.07, 0.1, abs(q.y))) * smoothstep(-0.25, -0.4, q.x);
+    float crew = max(smoothstep(0.55, 0.66, abs(q.y)), stripe);
+    c = mix(c, TEAM * (0.78 + 0.12 * vnoise(q.yz * 24.0)), crew);
+    team = crew;
+    return c;
+  }
+  if (TORSO_STYLE == TORSO_CHESTRIG) {
+    // Tiger stripe; a canvas rig of four pouches across the chest, its X harness on the back, and a crimson
+    // neckerchief whose ends lie over the shoulders.
+    vec3 c = cloth;
+    float rig = smoothstep(0.46, 0.56, q.x) * step(q.z, 0.3) * step(-0.55, q.z) * (1.0 - shoulder);
+    c = mix(c, VEST * (0.85 + 0.25 * vnoise(q.yz * 30.0)) * (1.0 - 0.45 * pouchSeams(q, 3.2)), rig);
+    float cross1 = abs(q.y * 0.85 + q.z * 0.75);
+    float cross2 = abs(q.y * 0.85 - q.z * 0.75);
+    float harness = (1.0 - smoothstep(0.05, 0.08, min(cross1, cross2))) * smoothstep(-0.1, -0.25, q.x) * (1.0 - shoulder);
+    c = mix(c, STRAP, max(harness, strap * step(0.15, q.z) * (1.0 - rig)));
+    float fold = 0.8 + 0.3 * sin(atan(q.y, q.x) * 9.0 + q.z * 4.0);
+    float scarf = smoothstep(0.62, 0.74, abs(q.y)) * smoothstep(-0.2, 0.3, q.z);
+    c = mix(c, TEAM * fold, scarf);
+    team = scarf;
+    return c;
+  }
+  if (TORSO_STYLE == TORSO_TANCARRIER) {
+    // A coyote plate carrier over a dark shirt: plates front and back joined by padded straps over the top (from
+    // above a tan slab round the neck), rows of webbing on the plates; the shirt at the sides under the arms and at the
+    // collar; a crimson badge on the back plate.
+    vec3 c = CLOTH * (0.9 + 0.15 * vnoise(q.yz * 26.0));
+    float underArm = smoothstep(0.5, 0.58, abs(q.y)) * (1.0 - smoothstep(0.2, 0.42, abs(q.x))) * step(q.z, 0.55);
+    float collar = smoothstep(0.84, 0.9, q.z) * (1.0 - smoothstep(0.22, 0.3, abs(q.y)));
+    float carrier = (1.0 - underArm) * (1.0 - collar) * (1.0 - smoothstep(0.7, 0.8, abs(q.y)));
+    float plates = smoothstep(0.25, 0.35, abs(q.x)) * step(q.z, 0.62);
+    float webbing = mix(1.0, 0.8 + 0.2 * step(0.5, fract(q.z * 6.5)), plates);
+    c = mix(c, VEST * webbing * (0.92 + 0.14 * vnoise(q.yz * 34.0)), carrier);
+    c = mix(c, VEST * 0.8 * (1.0 - 0.5 * seam), frontEdge * step(q.z, 0.4));
+    float badge = (1.0 - smoothstep(0.17, 0.21, abs(q.y))) * smoothstep(-0.55, -0.65, q.x) * step(0.05, q.z) * step(q.z, 0.4);
+    c = mix(c, TEAM * 0.9, badge);
+    team = badge;
+    return c;
+  }
+  if (TORSO_STYLE == TORSO_HEAVY) {
+    // A heavy vest: a high collar, big pouches along the front, the cobalt ID panel across the whole back.
+    vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
+    c = mix(c, STRAP * 1.2 * (1.0 - 0.6 * pouchSeams(q, 2.0)), frontEdge * step(q.z, 0.45));
+    float collar = smoothstep(0.74, 0.84, q.z) * (1.0 - smoothstep(0.42, 0.54, abs(q.y)));
+    c = mix(c, STRAP * 0.8, collar);
+    c = mix(c, CLOTH, shoulder);
+    float panel = (1.0 - smoothstep(0.46, 0.52, abs(q.y))) * smoothstep(0.05, -0.12, q.x) * step(-0.45, q.z) * (1.0 - collar);
+    c = mix(c, TEAM * (0.85 + 0.1 * vnoise(q.yz * 40.0)), panel);
+    team = panel;
+    spec = 0.12;
+    return c;
+  }
+  if (TORSO_STYLE == TORSO_PARKA || TORSO_STYLE == TORSO_LIGHTRIG) {
+    // Camo (snow or woodland) under a light rig: pouches across the chest, shoulder straps.
+    vec3 c = cloth;
+    float rig = smoothstep(0.52, 0.62, q.x) * step(q.z, 0.25) * step(-0.5, q.z) * (1.0 - shoulder);
+    c = mix(c, VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0)) * (1.0 - 0.5 * pouchSeams(q, 2.8)), rig);
+    c = mix(c, STRAP, strap * step(0.1, q.z) * (1.0 - rig));
+    return c;
+  }
   // Plate carrier over slate fatigues: padded shoulder straps, three mag pouches along the front edge.
   vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
   c = mix(c, STRAP * 1.15, strap);
@@ -106,15 +151,50 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
   return c;
 }
 
-/** Straps of the pack over the shoulders. */
-float packStraps(vec3 q) { return (1.0 - smoothstep(0.07, 0.11, abs(abs(q.y) - 0.5))) * smoothstep(0.35, 0.6, q.z) * step(q.x, 0.6); }
+/** Straps of the pack over the shoulders (none without a pack). */
+float packStraps(vec3 q) {
+  if (PACK_STYLE == PACK_NONE) return 0.0;
+  return (1.0 - smoothstep(0.07, 0.11, abs(abs(q.y) - 0.5))) * smoothstep(0.35, 0.6, q.z) * step(q.x, 0.6);
+}
+
+/** A roll (blanket, mat) lying across the back from A to B: two straps round it, the wound layers at its ends. */
+void bedroll(inout Surf s, vec3 a, vec3 b, float r, vec3 col, float px, float fallen) {
+  Hit h = tube(a, b, r, r, px);
+  float tie = 1.0 - smoothstep(0.03, 0.06, min(abs(h.s - 0.22), abs(h.s - 0.78)));
+  vec3 c = col * (0.88 + 0.18 * vnoise(vec2(h.s * 20.0, h.q.z * 30.0)));
+  c = mix(c, STRAP, tie);
+  layHit(s, h, c * bodyAO(h.z, fallen), vec3(0.0), 0.06, 10.0);
+}
 
 void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fallen) {
-  if (RAIDER) {
+  if (PACK_STYLE == PACK_NONE) return;
+  if (PACK_STYLE == PACK_SATCHEL) {
     // A leather satchel low on the back, its flap buckled.
     Hit sat = ellipsoid(chest - F * 0.17 - U * 0.02, F, R, U, vec3(0.088, 0.155, 0.17), px);
     float flap = smoothstep(0.1, 0.2, sat.q.z) * step(-0.2, -sat.q.x);
     layHit(s, sat, mix(PACK, STRAP * 1.4, flap) * bodyAO(sat.z, fallen), vec3(0.0), 0.1, 12.0);
+    return;
+  }
+  if (PACK_STYLE == PACK_BEDROLL) {
+    // A small canvas pack, a blanket rolled across its top.
+    Hit p = ellipsoid(chest - F * 0.165 - U * 0.04, F, R, U, vec3(0.08, 0.14, 0.15), px);
+    float flap = smoothstep(0.15, 0.25, p.q.z) * step(p.q.x, 0.3);
+    layHit(s, p, mix(PACK, STRAP * 1.3, flap) * (0.9 + 0.2 * vnoise(p.q.yz * 20.0)) * bodyAO(p.z, fallen), vec3(0.0), 0.08, 10.0);
+    vec3 top = chest - F * 0.19 + U * 0.14;
+    bedroll(s, top - R * 0.21, top + R * 0.21, 0.055, GEAR, px, fallen);
+    return;
+  }
+  if (PACK_STYLE == PACK_RUCK) {
+    // A big ruck: compression straps down it, a lid; a roll on top.
+    Hit p = ellipsoid(chest - F * 0.2 - U * 0.01, F, R, U, vec3(0.11, 0.185, 0.23), px);
+    float straps = 1.0 - smoothstep(0.03, 0.06, abs(abs(p.q.y) - 0.45));
+    float lid = smoothstep(0.35, 0.45, p.q.z);
+    vec3 c = PACK * (0.9 + 0.2 * vnoise(p.q.yz * 18.0));
+    c = mix(c, PACK * 0.8, lid);
+    c = mix(c, STRAP, straps * (1.0 - lid));
+    layHit(s, p, c * bodyAO(p.z, fallen), vec3(0.0), 0.08, 12.0);
+    vec3 top = chest - F * 0.2 + U * 0.23;
+    bedroll(s, top - R * 0.17, top + R * 0.17, 0.05, TORSO_STYLE == TORSO_PARKA ? CAMO_B : VEST * 1.2, px, fallen);
     return;
   }
   Hit p = ellipsoid(chest - F * 0.18 + U * 0.02, F, R, U, vec3(0.092, 0.175, 0.21), px);
@@ -126,41 +206,5 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
   float id = (1.0 - smoothstep(0.36, 0.44, abs(p.q.y))) * smoothstep(0.0, 0.12, p.q.z) * step(p.q.x, 0.2);
   c = mix(c, TEAM * (0.8 + 0.15 * vnoise(p.q.yz * 40.0)), id);
   layHit(s, p, c * bodyAO(p.z, fallen), TEAM_EMI * id, 0.08, 12.0);
-}
-
-/**
- * Headgear. Raiders: a shemagh wound round the head (bands of folds, a dark
- * check) with its tail down the back. Task force: a helmet with a
- * night-vision mount and side rails. fh / rh / uh: the head's axes.
- */
-void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float time, float seed, float px) {
-  float k = 1.0 + bob;
-  if (RAIDER) {
-    // The tail hangs down the back of the neck (from above: a fold behind the head, not a spike).
-    Hit tail = tube(head - fh * 0.09 - uh * 0.05, head - fh * 0.13 - uh * 0.26 + rh * (0.025 * sin(time * 2.1 + seed * 6.0)), 0.04, 0.03, px);
-    layHit(s, tail, TEAM * 0.62, TEAM_EMI * 0.6, 0.05, 10.0);
-    Hit w = ellipsoid(head + uh * 0.02, fh, rh, uh, vec3(0.13, 0.121, 0.106) * k, px);
-    // Cloth wound round and round: folds running at a slant, a knot at the back.
-    float wind = w.q.z * 3.2 + atan(w.q.y, w.q.x) * 0.32;
-    float fold = sin(wind * TAU);
-    float knot = smoothstep(-0.6, -0.85, w.q.x) * smoothstep(0.5, 0.1, abs(w.q.y));
-    vec3 c = TEAM * (0.86 + 0.16 * fold) * (1.0 - 0.2 * knot);
-    vec3 n = normalize(w.n + uh * cos(wind * TAU) * 0.25 * (1.0 - knot));
-    lay(s, w.a, w.z, n, c, TEAM_EMI, 0.15, 12.0);
-    // The eyes' slit where the wrap leaves the face open.
-    float slit = step(0.6, w.q.x) * (1.0 - smoothstep(0.08, 0.14, abs(w.q.z + 0.05)));
-    lay(s, w.a * slit, w.z + 0.001, w.n, SKIN * 0.6, vec3(0.0), 0.2, 20.0);
-    return;
-  }
-  Hit h = ellipsoid(head + uh * 0.03, fh, rh, uh, vec3(0.136, 0.125, 0.112) * k, px);
-  float rim = smoothstep(-0.05, -0.25, h.q.z);
-  float rail = (1.0 - smoothstep(0.05, 0.09, abs(h.q.z + 0.05))) * step(0.75, abs(h.q.y));
-  vec3 c = TEAM * (0.85 + 0.25 * vnoise(h.q.xy * 12.0));
-  c = mix(c, TEAM * 0.45, rim);
-  c = mix(c, vec3(0.03), rail);
-  layHit(s, h, c, TEAM_EMI * (1.0 - rail) * (1.0 - 0.5 * rim), 0.35, 28.0);
-  // Night-vision mount on the brow.
-  Hit mount = ellipsoid(head + fh * 0.115 + uh * 0.065, fh, rh, uh, vec3(0.03, 0.036, 0.026) * k, px);
-  layHit(s, mount, vec3(0.03), vec3(0.0), 0.7, 50.0);
 }
 `;
