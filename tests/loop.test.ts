@@ -6,6 +6,7 @@ import type { Action, InputSource } from "../src/core/input";
 import { BUTTON } from "../src/sim/command";
 import { createState, createSoldier } from "../src/sim/state";
 import { TICK_DT, TICK_RATE } from "../src/sim/types";
+import { addAt, rangeSim } from "./sim-fixtures";
 
 describe("FixedStep", () => {
   test("runs one tick per 1/64 s and carries the remainder", () => {
@@ -65,6 +66,38 @@ describe("Interpolator", () => {
     const out: Pose = { x: 0, y: 0, z: 0, angle: 0 };
     interp.pose(99, 4, 5, 1, 0.3, 0.5, out);
     expect(out).toEqual({ x: 4, y: 5, z: 1, angle: 0.3 });
+  });
+
+  test("a respawn is a jump, not a glide: the frame after it draws the soldier at the spawn", () => {
+    // Regression: the interpolator kept the corpse's pose, so for a frame the body, the fog eye and
+    // the name tag sat midway between the corpse and the spawn (17 m from both on Dust Yard).
+    const sim = rangeSim();
+    const s = addAt(sim, 40.5, 4.5);
+    const interp = new Interpolator();
+    const unfollow = interp.follow(sim.events);
+    s.alive = false;
+    s.hp = 0;
+    s.respawnTimer = TICK_DT / 2;
+    interp.capture(sim.state);
+    sim.step(new Map());
+    expect(s.alive).toBe(true);
+    const spawn = { x: s.x, y: s.y };
+    expect(Math.hypot(spawn.x - 40.5, spawn.y - 4.5)).toBeGreaterThan(10);
+    const out: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+    interp.pose(s.id, s.x, s.y, 0, s.aim, 0.5, out);
+    expect(out.x).toBeCloseTo(spawn.x, 9);
+    expect(out.y).toBeCloseTo(spawn.y, 9);
+    // The next tick blends again as usual.
+    interp.capture(sim.state);
+    sim.step(new Map());
+    interp.pose(s.id, s.x, s.y, 0, s.aim, 0.5, out);
+    expect(Math.hypot(out.x - spawn.x, out.y - spawn.y)).toBeLessThan(0.2);
+    // A soldier who leaves is forgotten too (ids are never reused within a sim, but restarts reuse them).
+    interp.capture(sim.state);
+    sim.removeSoldier(s.id);
+    interp.pose(s.id, 1, 1, 0, 0, 0.5, out);
+    expect(out).toMatchObject({ x: 1, y: 1 });
+    unfollow();
   });
 
   test("angles take the short way round", () => {
