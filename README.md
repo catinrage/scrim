@@ -4,11 +4,9 @@ A top-down tactical shooter in the spirit of CS2D, drawn the way Sonic Sense is 
 camera, walls rising in 3D, procedural materials and characters, real-time light and shadow, and cinematic
 post-processing.
 
-The first stage is a **sandbox prototype**; see [PLAN.md](PLAN.md). The code layout, contracts and file ownership are
-in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-**Status: M0 (skeleton).** A sand yard with walls of three heights renders through the Sonic Sense camera; a
-placeholder soldier (a disc) moves with WASD and faces the mouse, driven by a deterministic 64 Hz simulation.
+This is the **sandbox prototype** described in [PLAN.md](PLAN.md): one map (Dust Yard), guns, grenades, bots, and the
+effects that make it feel good. Code layout and contracts are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); what is
+built, bullet by bullet, is in [docs/plan-status.md](docs/plan-status.md).
 
 ## Run
 
@@ -17,27 +15,49 @@ bun install
 bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 ```
 
+URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=test-yard`.
+
+## Controls
+
 | Input | Action |
 | --- | --- |
 | `W A S D` | Move (world-aligned) |
-| Mouse | Aim: the soldier faces the cursor; the camera leans toward it |
-| `Shift` | Walk (half speed, silent) |
+| Mouse | Aim; the camera leans toward the cursor |
+| Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
+| Right click | Sniper scope, knife stab |
+| `R` | Reload |
+| `1` `2` `3` `4` | Primary, sidearm, knife, grenades (`4` again cycles HE, flash, smoke) |
+| Wheel / `Q` | Next weapon / last weapon |
+| `Shift` | Walk: slower, silent, more accurate |
+| `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
+| `F` | Flashlight |
+| `Space` | Respawn now (after death) |
+| `Tab` | Scoreboard |
+| `F1` or `` ` `` | Sandbox panel: time of day, fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
+| `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality), restart |
 
-The other bindings from PLAN §4 (fire, reload, slots, use, flashlight, panel…) are already read by the input layer
-and reach the simulation as commands; the milestones give them something to do.
+A gamepad works too: left stick moves, right stick aims, triggers fire and throw.
+
+## How it plays
+
+- Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
+- Bullets are hitscan at chest height: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
+  exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.
+- Grenades bounce off walls and floors and come to rest at the cursor. HE shoves loose guns, bodies and smoke;
+  flashbangs blind bots too; smoke blocks sight, and bullets carve short-lived tunnels through it.
+- Fog of war hides what you can't see; sounds you can't see show as faint rings.
 
 ## Develop
 
 ```bash
-bun test                 # unit tests (sim determinism, collision, loop, camera, render contracts, registries, conventions)
+bun test                 # unit + integration tests (sim determinism, physics, sight, render contracts, UI logic, …)
 bun run typecheck        # tsc --noEmit
 bun run build            # production bundle in dist/
-bun tools/shot.ts basic /tmp/shots   # headless screenshots: basic, walls, move, live, custom (+ each track's own)
+bun tools/shot.ts <scenario> <outDir>   # headless screenshots of a scenario
 ```
 
-Scenarios live in `tools/scenarios/` (one file per track).
-
-`bun tools/shot.ts custom <dir>` runs `SHOT_SCRIPT` (`js;; snap name;; wait ms;; …`) against `window.__echo`
-(`debugStep`, `teleport`, `setAim`, `camera`, `restart`, `timeOfDay`, `dump`, `BUTTON`, `ext.<track>`…);
-`SHOT_LIVE=1` uses the real-time loop.
-Open the page with `?manual` to stop the clock (time only moves through `__echo.debugStep`).
+The shot harness renders on the real GPU under WSL (Mesa d3d12); `SHOT_GPU=0` forces SwiftShader. Scenarios live in
+`tools/scenarios/` (signature moments are `sig-burst`, `sig-bank`, `sig-shade`, `sig-night`, `sig-body`). Useful
+environment variables: `SHOT_W` / `SHOT_H` (viewport), `SHOT_QUERY` (extra URL query, e.g. `ai=1&bots=3v3`),
+`SHOT_LIVE=1` (real-time loop), `SHOT_VIDEO=1` (record a clip), and `SHOT_SCRIPT` for the `custom` scenario, which
+drives `window.__echo` (`debugStep`, `teleport`, `setAim`, `camera`, `restart`, `timeOfDay`, `dump`, `ext.<track>`…).
