@@ -14,13 +14,13 @@
  *   SHOT_LIVE=1  run `custom` against the live loop instead of ?manual
  *   SHOT_W / SHOT_H  viewport (default 1280×720)
  *   SHOT_QUERY   extra URL query
- *   SHOT_VIDEO=1 record a real-time video of the run
+ *   SHOT_VIDEO=1 record a real-time video of the run, saved as <outDir>/<scenario>.webm
  *   SHOT_NO_PARALLEL=1  simulate a browser without KHR_parallel_shader_compile
  *   SHOT_GPU=0   force SwiftShader (default: the real GPU when running under WSL with d3d12)
  *   SHOT_GPU_ADAPTER  d3d12 adapter name to prefer (default NVIDIA)
  *   SHOT_UNCAPPED=1  no vsync / frame-rate cap (live frame times show the real cost, not 16.7 ms)
  */
-import { chromium } from "playwright-core";
+import { chromium, type Video } from "playwright-core";
 import index from "../src/index.html";
 import { SCENARIOS } from "./scenarios";
 
@@ -55,6 +55,8 @@ const browser = await chromium.launch({
 });
 console.log(`renderer: ${useGpu ? "GPU (WSL d3d12)" : "SwiftShader"}`);
 let errors = 0;
+let video: Video | null = null;
+let closePage: (() => Promise<void>) | null = null;
 
 try {
   const page = await browser.newPage({
@@ -62,6 +64,8 @@ try {
     deviceScaleFactor: 1,
     ...(process.env.SHOT_VIDEO ? { recordVideo: { dir: outDir, size: { width, height } } } : {}),
   });
+  video = page.video();
+  closePage = () => page.close();
   page.on("console", (msg) => {
     if (msg.type() === "error") errors++;
     if (msg.type() === "error" || msg.type() === "warning") console.log(`[browser ${msg.type()}] ${msg.text()}`);
@@ -107,8 +111,17 @@ try {
     console.log(`scenario "${name}" finished in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
   }
 } finally {
+  // The video is complete once its page closes; name it after the scenario.
+  await closePage?.().catch(() => {});
+  if (video) {
+    const file = `${outDir}/${name}.webm`;
+    await video
+      .saveAs(file)
+      .then(() => video?.delete())
+      .then(() => console.log(`video written to ${file}`))
+      .catch((e) => console.log(`video not saved: ${e}`));
+  }
   await browser.close();
-  if (process.env.SHOT_VIDEO) console.log(`video written to ${outDir}`);
   server.stop(true);
 }
 if (errors > 0) {
