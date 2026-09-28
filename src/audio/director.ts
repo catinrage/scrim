@@ -32,6 +32,9 @@ import { playCue } from "./recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_BLIND, Ringing } from "./synth-grenades";
 import { realDelay, RepeatGate, TickClock } from "./timing";
+import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
+import { WeatherSound } from "./weather-sound";
+import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
 
 /** Every event the sim can emit: the director listens to all of them. */
 const EVENT_TYPES: readonly SimEventType[] = [
@@ -68,7 +71,12 @@ export class AudioDirector implements CueWorld {
   readonly core = new AudioCore();
   readonly ambience = new Ambience(this.core);
   readonly ringing = new Ringing(this.core);
+  /** Rain, drips, splashes and thunder (weather round). */
+  readonly weather = new WeatherSound(this.core);
   localId = -1;
+  private readonly weatherMix = emptyWeatherMix();
+  private awnings: Point[] = [];
+  private edges: Point[] = [];
   private game: ClientContext | null = null;
   private rooms: RoomCache | null = null;
   private lamps: Point[] = [];
@@ -99,6 +107,8 @@ export class AudioDirector implements CueWorld {
     this.clock.reset();
     this.gate.reset();
     this.lamps = game.sim.map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y }));
+    this.awnings = awningSpots(game.sim.map);
+    this.edges = dripSources(game.sim.map);
     const events = game.sim.events;
     for (const type of EVENT_TYPES) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
   }
@@ -118,6 +128,7 @@ export class AudioDirector implements CueWorld {
     this.detach();
     this.ambience.stop();
     this.ringing.stop();
+    this.weather.stop();
     this.core.close();
   }
 
@@ -184,6 +195,11 @@ export class AudioDirector implements CueWorld {
     const room = cue.echo && this.rooms ? this.rooms.at(cue.x, cue.y) : null;
     const v = playCue(this.core, cue, p, room, at);
     if (!v) return null;
+    // A running step on wet, open ground splashes (weather round).
+    const ground = this.game?.weather.ground;
+    if (cue.name === "step" && ground && ground.wet > 0.1 && !this.game!.sim.map.isCovered(Math.floor(cue.x), Math.floor(cue.y))) {
+      this.weather.splash(v, splashLevel(ground.wet, ground.puddles), ground.puddles);
+    }
     this.count(cue);
     if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);
     return v;
@@ -267,6 +283,12 @@ export class AudioDirector implements CueWorld {
     weatherAmbience(this.mix, this.wind.speed, Math.max(weather.rain, weather.snow));
     this.ambience.update(this.mix);
     this.ambience.gusts(this.wind.speed, this.wind.gust);
+    // The rain where the listener stands (under a roof: drumming on it, the rain outside muffled), drips off the
+    // roofs nearby, and snow's hush on everything.
+    const w = game.weather;
+    weatherSoundMix(weather.rain, weather.snow, w.drain, sheltered ? 1 : 0, nearest(this.awnings, this.lx, this.ly), nearest(this.edges, this.lx, this.ly), w.ground.snowCover, this.weatherMix);
+    this.weather.update(this.weatherMix);
+    this.core.setHush(this.weatherMix.hush);
   }
 
   /** The local soldier, found without allocating (sim.soldier() takes a closure). */

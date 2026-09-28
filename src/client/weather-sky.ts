@@ -18,7 +18,7 @@ import type { SkyView } from "../render/frame";
 const lum = (c: RGB): number => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
 
 /** Under a full deck the sun keeps this share. */
-export const OVERCAST_SUN = 0.12;
+export const OVERCAST_SUN = 0.02;
 /**
  * Shadow softness under a full deck (the sky's own is 0.02–0.05): what is
  * left of the shadows is blurred, but no further than the sun's march keeps
@@ -50,6 +50,9 @@ export function overcastSky(sky: SkyView, overcast: number): void {
   const skyC = sky.skyColor as [number, number, number];
   const ground = sky.groundColor as [number, number, number];
   const elevation = Math.max(0, sky.sunDir[2]);
+  // The deck closes over the sun faster than it greys the sky: a full deck leaves no shadows to speak of.
+  const hidden = Math.min(1, k / 0.9);
+  const keep = 1 - (1 - OVERCAST_SUN) * hidden * hidden * (3 - 2 * hidden);
   // The deck's brightness: the sky it hides plus the sunlight it scatters down.
   const deck = lum(skyC) + lum(sun) * elevation * SCATTER;
   hue(skyC, skyHue);
@@ -57,7 +60,7 @@ export function overcastSky(sky: SkyView, overcast: number): void {
   for (let i = 0; i < 3; i++) {
     const tint = (1 + (skyHue[i]! - 1) * SKY_HUE + (sunHue[i]! - 1) * SUN_HUE) * COOL[i]!;
     skyC[i] = skyC[i]! + (deck * tint * 0.85 - skyC[i]!) * k;
-    sun[i] = sun[i]! * (1 - (1 - OVERCAST_SUN) * k);
+    sun[i] = sun[i]! * keep;
     ground[i] = ground[i]! * (1 - 0.7 * k);
   }
   sky.sunSoftness += (OVERCAST_SOFTNESS - sky.sunSoftness) * k;

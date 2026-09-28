@@ -24,6 +24,7 @@
  */
 import { clamp01, damp, smoothstep } from "../core/math";
 import type { SimRules } from "../sim/state";
+import type { GraphicsQuality } from "./quality";
 import { CLEAR_VISIBILITY, DEFAULT_WIND, DEFAULT_WIND_SPEED } from "../sim/weather";
 
 export type WeatherKind = "clear" | "windy" | "mist" | "rain" | "storm" | "snow" | "blizzard";
@@ -46,10 +47,10 @@ export const WEATHER_LOOK: Readonly<Record<WeatherKind, WeatherLook>> = {
   clear: { rain: 0, snow: 0, mist: 0, storm: 0, overcast: 0 },
   windy: { rain: 0, snow: 0, mist: 0, storm: 0, overcast: 0.2 },
   mist: { rain: 0, snow: 0, mist: 1, storm: 0, overcast: 0.38 },
-  rain: { rain: 1, snow: 0, mist: 0.15, storm: 0, overcast: 0.8 },
+  rain: { rain: 1, snow: 0, mist: 0.15, storm: 0, overcast: 1 },
   storm: { rain: 1, snow: 0, mist: 0.22, storm: 1, overcast: 1 },
-  snow: { rain: 0, snow: 1, mist: 0.1, storm: 0, overcast: 0.72 },
-  blizzard: { rain: 0, snow: 1, mist: 0.35, storm: 0, overcast: 0.92 },
+  snow: { rain: 0, snow: 1, mist: 0.1, storm: 0, overcast: 0.9 },
+  blizzard: { rain: 0, snow: 1, mist: 0.35, storm: 0, overcast: 1 },
 };
 
 /** The wind each preset brings (m/s): picking a preset moves the wind slider here. */
@@ -61,6 +62,16 @@ export const PRESET_WIND: Readonly<Record<WeatherKind, number>> = {
   storm: 11,
   snow: 2.5,
   blizzard: 14,
+};
+
+/**
+ * Raindrops, splashes and snowflakes drawn at full rain / snow, by graphics
+ * quality (the renderer's weather pass: render/weather.ts); fewer as it eases.
+ */
+export const PRECIP_BUDGET: Readonly<Record<GraphicsQuality, { drops: number; splashes: number; flakes: number }>> = {
+  low: { drops: 1600, splashes: 420, flakes: 1800 },
+  medium: { drops: 3200, splashes: 820, flakes: 3500 },
+  high: { drops: 5200, splashes: 1300, flakes: 6000 },
 };
 
 /** The strongest wind the panel offers (m/s): a full gale. */
@@ -102,6 +113,9 @@ export interface GroundState {
   /** Snow lying on open floors and tops. */
   snowCover: number;
 }
+
+/** Seconds the roofs keep running after the rain stops. */
+export const ROOF_DRAIN = 40;
 
 /** How fast each part of the sky eases toward its target (1/s): about 3 / rate seconds to get there. */
 export const BLEND = { rain: 0.42, snow: 0.36, mist: 0.24, storm: 0.5, overcast: 0.26, wind: 0.55 } as const;
@@ -145,7 +159,8 @@ export function weatherTarget(s: Readonly<WeatherSettings>, out: WeatherMix = em
   out.snow = look.snow * k;
   out.mist = look.mist * k;
   out.storm = look.storm * Math.min(1, k * 1.6);
-  out.overcast = look.overcast * (0.45 + 0.55 * k);
+  // Rain and snow fall from a deck of cloud however light they are; a windy day or a mist is as cloudy as it is strong.
+  out.overcast = look.rain + look.snow > 0 ? look.overcast * (0.85 + 0.15 * k) : look.overcast * (0.6 + 0.4 * k);
   windVector(s.windFrom, Math.max(0, s.windStrength), blowing);
   out.windX = blowing.x;
   out.windY = blowing.y;
@@ -249,6 +264,8 @@ export class WeatherState {
   readonly ground: GroundState = { wet: 0, puddles: 0, snowCover: 0 };
   /** The sim rules for the current mix (read after update). */
   readonly rules: Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing"> = { windX: 0, windY: 0, visibility: CLEAR_VISIBILITY, stepHearing: 1 };
+  /** How hard the roofs run (0..1): with the rain, then easing off over ROOF_DRAIN seconds after it (drips, their sound). */
+  drain = 0;
   private started = false;
 
   /** Ease toward the settings' weather over dt game seconds; `sun` 0..1 dries the ground faster. */
@@ -260,6 +277,7 @@ export class WeatherState {
       Object.assign(this.mix, this.target);
     } else stepMix(this.mix, this.target, dt);
     stepGround(this.ground, this.mix, dt, sun);
+    this.drain = Math.max(this.mix.rain, this.drain - Math.max(0, dt) / ROOF_DRAIN);
     rulesOf(this.mix, this.ground, this.rules);
   }
 
@@ -268,6 +286,7 @@ export class WeatherState {
     weatherTarget(s, this.target);
     Object.assign(this.mix, this.target);
     if (ground) Object.assign(this.ground, ground);
+    this.drain = this.mix.rain;
     this.started = true;
     rulesOf(this.mix, this.ground, this.rules);
   }

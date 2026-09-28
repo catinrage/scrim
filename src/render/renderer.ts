@@ -6,8 +6,8 @@
  * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
  *
  * Per frame: occlusion rows → decal stamps → scene → entities (alpha) →
- * lit particles → entities (additive) + glow particles → afterimage capture →
- * shock → bloom → composite.
+ * lit particles → weather (rain, splashes, snow) → entities (additive) + glow
+ * particles → afterimage capture → shock → bloom → composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
@@ -20,6 +20,7 @@ import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities"
 import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
+import { WeatherPass } from "./weather";
 import { GpuTimer } from "./gpu-timer";
 import { visibleEntities } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -87,6 +88,8 @@ export class Renderer implements ProgramRegistry {
   private bloom: RenderTarget[] = [];
   private readonly occlusion: OcclusionMap;
   private readonly decals: DecalMap;
+  /** Rain, splashes and snow (weather round): instanced, after the lit particles. */
+  private readonly weather: WeatherPass;
   private level: LevelTextures | null = null;
   width = 1;
   height = 1;
@@ -157,6 +160,7 @@ export class Renderer implements ProgramRegistry {
     // Hooks queue their own programs here.
     this.occlusion = new OcclusionMap(gl, this);
     this.decals = new DecalMap(gl, this);
+    this.weather = new WeatherPass(gl, this);
     // With parallel compilation the driver builds everything in the background at once.
     if (this.parallel) while (q.length > 0) this.buildNextProgram();
 
@@ -299,6 +303,8 @@ export class Renderer implements ProgramRegistry {
     this.drawEntities(view.entities, view.camera, false);
     timer.begin("lit");
     this.drawParticles(view.lit, this.litStream, this.litParticles);
+    timer.begin("weather");
+    this.weather.draw(view.weather, view.camera.viewHeight * (this.width / Math.max(1, this.height)), view.camera.viewHeight, this.quadVao);
     gl.blendFunc(gl.ONE, gl.ONE);
     timer.begin("glow");
     this.drawEntities(view.entities, view.camera, true);

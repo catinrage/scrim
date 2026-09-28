@@ -10,6 +10,7 @@
  * the sim. Debug: `__echo.ext.weather` — set(fields), settle(ground?),
  * state().
  */
+import { Rng } from "../../core/rng";
 import type { WindNow } from "../../sim/weather";
 import { windAt } from "../../sim/weather";
 import { registerDebug } from "../debug-ext";
@@ -17,9 +18,11 @@ import type { SandboxSettings } from "../settings";
 import { darkness } from "../sky";
 import type { ClientSystem } from "../system";
 import { eyeSight } from "../visibility";
-import type { GroundState, WeatherSettings, WeatherState } from "../weather";
+import { PRECIP_BUDGET, type GroundState, type WeatherSettings, type WeatherState } from "../weather";
 import type { WeatherView } from "../../render/frame";
 import { gustOf, overcastExposure, overcastSky } from "../weather-sky";
+import { viewRect } from "../world-props";
+import { DRAIN_SHARE, RoofDrips } from "./weather-drips";
 
 type WeatherFields = Partial<Pick<SandboxSettings, keyof WeatherSettings>>;
 
@@ -29,6 +32,8 @@ const SAND_DRIFT = 1.1;
 
 export function weatherSystem(): ClientSystem {
   const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
+  const rng = new Rng(0x7a1d5);
+  let drips: RoofDrips | null = null;
   /** The wind integrated over game time (m): where the mist's and the blowing sand's patterns have drifted to. */
   const drift = { mistX: 0, mistY: 0, sandX: 0, sandY: 0 };
   // The exposure the sky set this frame (it may not set one on a frame drawn before any update: never compound).
@@ -37,6 +42,8 @@ export function weatherSystem(): ClientSystem {
   return {
     name: "weather",
     attach(ctx) {
+      drips = new RoofDrips(ctx.sim.map);
+      ctx.sim.events.on("reset", () => drips?.clear());
       registerDebug("weather", {
         /** Change the panel's weather fields (weather, weatherIntensity, windStrength, windFrom); it blends in. */
         set: (fields: WeatherFields) => {
@@ -71,6 +78,12 @@ export function weatherSystem(): ClientSystem {
       drift.mistY += wind.y * MIST_DRIFT * frame.dt;
       drift.sandX += wind.x * SAND_DRIFT * frame.dt;
       drift.sandY += wind.y * SAND_DRIFT * frame.dt;
+      // Rain runs off the roofs, and they keep dripping a while after it stops.
+      const rain = ctx.weather.mix.rain;
+      if (drips) {
+        const cam = ctx.camera.view();
+        drips.update(ctx.lit, rng, frame.dt, Math.max(rain, ctx.weather.drain * DRAIN_SHARE), wind.x, wind.y, viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1));
+      }
     },
     draw(ctx, frame, out) {
       const sky = out.sky;
@@ -86,6 +99,9 @@ export function weatherSystem(): ClientSystem {
       } else out.post.exposure = exposureIn;
       exposureOut = out.post.exposure;
       fillView(out.weather, ctx.weather, eyeSight(ctx.sim.rules), drift);
+      const budget = PRECIP_BUDGET[ctx.settings.graphicsQuality] ?? PRECIP_BUDGET.high;
+      out.weather.drops = Math.round(budget.drops * ctx.weather.mix.rain);
+      out.weather.splashes = Math.round(budget.splashes * ctx.weather.mix.rain);
     },
   };
 }

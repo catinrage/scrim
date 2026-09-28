@@ -142,6 +142,29 @@ vec3 ambientLight(vec3 pos, vec3 n) {
 
 vec3 viewDir(vec3 pos) { return normalize(vec3(uCam.xy - pos.xy, CAM_H - pos.z)); }
 
+/**
+ * Wet ground (weather round, weather-surface.ts sets these for the pixel it
+ * shades): lights reflect in it as long streaks drawn toward the viewer —
+ * the slope widths of an anisotropic lobe along and across that direction.
+ * 0: the plain Blinn-Phong highlight.
+ */
+float gStreakX = 0.0;
+float gStreakY = 0.0;
+
+/** The specular lobe for a light from L seen from V on normal n (H their half vector): a streak on wet ground, else Blinn-Phong. */
+float specLobe(vec3 n, vec3 H, vec3 L, vec3 V, float gloss) {
+  if (gStreakX <= 0.0) return pow(max(dot(n, H), 0.0), gloss);
+  vec3 t = V - L;
+  t -= n * dot(t, n);
+  float tl = length(t);
+  t = tl > 1e-4 ? t / tl : vec3(1.0, 0.0, 0.0);
+  vec3 b = cross(n, t);
+  float hz = max(dot(H, n), 1e-3);
+  float hx = dot(H, t) / (hz * gStreakX);
+  float hy = dot(H, b) / (hz * gStreakY);
+  return exp(-(hx * hx + hy * hy));
+}
+
 /** Diffuse + specular from every point / cone light. */
 void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec) {
   vec3 V = viewDir(pos);
@@ -168,7 +191,7 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     vec3 col = uLightB[i].rgb * fall;
     diff += col * ndl;
     vec3 H = normalize(L + V);
-    spec += col * pow(max(dot(n, H), 0.0), gloss);
+    spec += col * specLobe(n, H, L, V, gloss);
   }
 }
 
@@ -184,7 +207,7 @@ vec3 shade(vec3 pos, vec3 n, vec3 albedo, float specAmt, float gloss, float ao) 
   vec3 V = viewDir(pos);
   vec3 H = normalize(L + V);
   vec3 diff = uSunCol.rgb * sun + ambientLight(pos, n) * ao;
-  vec3 spec = uSunCol.rgb * sun * pow(max(dot(n, H), 0.0), gloss);
+  vec3 spec = uSunCol.rgb * sun * specLobe(n, H, L, V, gloss);
   pointLights(pos, n, gloss, diff, spec);
   return albedo * diff + spec * specAmt;
 }

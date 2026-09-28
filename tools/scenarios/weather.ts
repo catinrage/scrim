@@ -22,7 +22,7 @@
  */
 import type { Page } from "playwright-core";
 import { fail, run, type Scenarios } from "./common";
-import { hold, js, warmUp } from "./effects-kit";
+import { arm, fireShots, hold, js, warmUp } from "./effects-kit";
 import { frameAt, play, put, stage } from "./signature-kit";
 
 export type Preset = "clear" | "windy" | "mist" | "rain" | "storm" | "snow" | "blizzard";
@@ -42,6 +42,35 @@ const GROUND: Readonly<Record<Preset, { wet: number; puddles: number; snowCover:
 /** The courtyard frame: the palm, the well's square, the arcade's awnings to the north. */
 const YARD: [number, number, number] = [29, 14.5, 15];
 const CLOSE: [number, number, number] = [30.5, 15.2, 8];
+/** The arcade's front: awnings, the covered floor behind them, the courtyard in front. */
+const ARCADE: [number, number, number] = [26.5, 9.8, 7];
+/** The floodlit east of the yard. */
+const FLOOD: [number, number, number] = [39.5, 14.5, 13];
+
+/** Extra frames a preset gets at an hour: rain shows off its roofs and its reflections, snow its footprints. */
+async function extras(page: Page, snap: (n: string) => Promise<void>, time: string, preset: Preset, me: number): Promise<void> {
+  const wet = preset === "rain" || preset === "storm";
+  const white = preset === "snow" || preset === "blizzard";
+  if (wet || white || preset === "mist") await frameAt(page, snap, `${time}-${preset}-arcade`, ARCADE);
+  if (time === "night" && (wet || preset === "mist")) await frameAt(page, snap, `${time}-${preset}-flood`, FLOOD);
+  if (time === "night" && wet) {
+    // A burst in the wet: every flash lights the rain and streaks across the puddles.
+    await arm(page, "carbine");
+    await run(page, "__echo.setAim(33, 14.5)");
+    await fireShots(page, 1);
+    await frameAt(page, snap, `${time}-${preset}-fire`, CLOSE);
+    await hold(page, 0.6);
+    await run(page, "__echo.setAim(31, 14.8)");
+  }
+  if (white) {
+    // Tracks in the snow: a walk across the square.
+    await put(page, me, 27.5, 16.5, 0);
+    await hold(page, 1.6, { moveX: 1, moveY: 0.2 });
+    await hold(page, 0.4);
+    await frameAt(page, snap, `${time}-${preset}-prints`, CLOSE);
+    await put(page, me, 27.5, 15.5, 0.2);
+  }
+}
 
 /** Set the panel's weather, jump straight to it with its ground, and let a second of it play. */
 export async function weatherNow(page: Page, preset: Preset, o: { intensity?: number; ground?: Partial<(typeof GROUND)[Preset]> } = {}): Promise<void> {
@@ -103,6 +132,7 @@ export const WEATHER_SCENARIOS: Scenarios = {
         await logWeather(page, `${time} ${preset}`);
         await frameAt(page, snap, `${time}-${preset}`, YARD);
         await frameAt(page, snap, `${time}-${preset}-close`, CLOSE);
+        await extras(page, snap, time, preset, me!);
       }
     }
   },

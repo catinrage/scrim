@@ -16,7 +16,7 @@
  * (unlocked by the first user gesture) or on an OfflineAudioContext
  * (tools/render-sounds.ts).
  *
- *   sfx ─┐                                         post (ringing) ─┐
+ *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐
  *   ambience ─┼─► mix ─► muffle low-pass ─► master (volume) ◄─────────┘ ─► high-pass ─► compressor ─► limiter ─► clipper ─► out
  *   reverb ───┘
  */
@@ -65,6 +65,9 @@ const REVERB_SECONDS = 1.9;
 const MUFFLE_OPEN = 20000;
 const MUFFLE_SHUT = 280;
 const TAP_PAN_SPREAD = 0.5;
+/** Snow's hush: a high shelf this deep (dB) above this frequency (Hz) at full hush. */
+const HUSH_FREQ = 2200;
+const HUSH_DB = -11;
 
 type Ctor = new (opts?: AudioContextOptions) => AudioContext;
 
@@ -85,6 +88,9 @@ export class AudioCore {
   private offline = false;
   private volumes: Volumes = { master: 0.8, sfx: 1, ambience: 0.7 };
   private muffle = 0;
+  /** Snow's hush (weather round): a high shelf on the sound effects, 0 open .. 1 a deep snowfall. */
+  private hushShelf!: BiquadFilterNode;
+  private hush = 0;
 
   /** True when sounds can be scheduled (a running live context, or an offline one). */
   get ready(): boolean {
@@ -164,6 +170,18 @@ export class AudioCore {
 
   get muffled(): number {
     return this.muffle;
+  }
+
+  /**
+   * Snow on the ground and in the air hushes the world (weather round): the
+   * sound effects lose their top end, up to HUSH_DB above HUSH_FREQ. 0 open,
+   * 1 a deep snowfall; moves the param only on a change.
+   */
+  setHush(amount: number, at = this.now): void {
+    const a = clamp(amount, 0, 1);
+    if (!this.ctx || Math.abs(a - this.hush) < 0.01) return;
+    this.hush = a;
+    this.hushShelf.gain.setTargetAtTime(HUSH_DB * a, at, 0.6);
   }
 
   /** When a sound scheduled now starts (context seconds): `currentTime` plus the lead. */
@@ -344,7 +362,12 @@ export class AudioCore {
 
     this.sfx = ctx.createGain();
     this.sfx.gain.value = this.volumes.sfx;
-    this.sfx.connect(mix);
+    this.hush = 0;
+    this.hushShelf = ctx.createBiquadFilter();
+    this.hushShelf.type = "highshelf";
+    this.hushShelf.frequency.value = HUSH_FREQ;
+    this.hushShelf.gain.value = 0;
+    this.sfx.connect(this.hushShelf).connect(mix);
     this.ambience = ctx.createGain();
     this.ambience.gain.value = this.volumes.ambience;
     this.ambience.connect(mix);

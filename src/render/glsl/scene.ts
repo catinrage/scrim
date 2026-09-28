@@ -7,14 +7,15 @@
  *
  * Pipeline per pixel: ray cast → material (MATERIALS: floors, faces, tops)
  * → decals (the world decal map on floors and tops, the face atlas on wall
- * faces: FACE_DECALS) → lighting (LIGHTING: sun, sky, lights, shadows) → fog
- * of war.
+ * faces: FACE_DECALS) → the weather on it (WEATHER_SURFACE: wet, puddles)
+ * → lighting (LIGHTING: sun, sky, lights, shadows) → fog of war and mist.
  * Owned by the world+light track.
  */
 import { HEADER, NOISE, SDF, WORLD } from "./common";
 import { FACE_DECALS } from "./face-decals";
 import { LIGHTING } from "./lighting";
 import { MATERIALS } from "./materials";
+import { WEATHER_SURFACE } from "./weather-surface";
 
 export const FULLSCREEN_VS = /* glsl */ `#version 300 es
 out vec2 vNdc;
@@ -34,6 +35,7 @@ ${WORLD}
 ${LIGHTING}
 ${MATERIALS}
 ${FACE_DECALS}
+${WEATHER_SURFACE}
 
 in vec2 vNdc;
 out vec4 outColor;
@@ -111,10 +113,12 @@ void main() {
     m = solidMat(h.face == 0, h.pos, h.n, h.tile, h.ti);
     if (h.face == 0) applyDecals(m, h.pos.xy);
     else applyFaceDecals(m, h.pos, h.n, h.tile);
+    applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);
     ao = m.ao;
   } else {
     m = floorMat(h.pos.xy, h.tile, h.ti);
     applyDecals(m, h.pos.xy);
+    applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);
     ao = m.ao * wallAO(h.pos);
   }
 
