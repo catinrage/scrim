@@ -164,6 +164,13 @@ export interface SimEventMap {
    * `carves` (open `radius` m now, closing over `refill` s: sim/smoke-carve.ts).
    */
   smokeCarve: { smokeId: number; source: "bullet" | "blast"; ax: number; ay: number; bx: number; by: number; radius: number; refill: number };
+  /**
+   * An HE blast (`grenadeId`) shoved a loose thing — a weapon on the floor
+   * (`drops`) or a grenade — that was at (x, y, z): its velocity changed by
+   * (vx, vy, vz) m/s (sim/blast-push.ts). Corpses and particles are the
+   * client's: push them with `blastPush` on `explode`.
+   */
+  push: { grenadeId: number; targetKind: "drop" | "grenade"; targetId: number; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 }
 
 export type SimEventType = keyof SimEventMap;
