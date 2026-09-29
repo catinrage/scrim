@@ -49,7 +49,7 @@ export const ROUND_40MM: ProjectileDef = {
   radius: 0.02,
   gravity: 9.8,
   drag: 0.02,
-  bounce: { substeps: 4, wallRestitution: 0.3, wallFriction: 0.3, floorRestitution: 0.25, floorFriction: 0.5, rollSpeed: 1, quietImpact: 0.4 },
+  bounce: { substeps: 4, wallRestitution: 0.3, wallFriction: 0.3, floorRestitution: 0.25, floorFriction: 1.2, rollSpeed: 1, quietImpact: 0.4 },
   arm: { distance: 12, time: 0 },
   fuse: -1,
   trigger: "impact",
