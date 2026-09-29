@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { absorbArmour, falloffDamage } from "../src/sim/damage";
+import { absorbArmour, falloffDamage } from "../src/sim/damage/damage";
 import { PICKUP_RADIUS, RACK_RESPAWN } from "../src/sim/drops";
 import { nextRandom } from "../src/sim/random";
 import { MIN_DEAD_TIME } from "../src/sim/respawn";

@@ -17,7 +17,7 @@
  * out of range over a low block comes down on its top.
  */
 import type { SimContext } from "../context";
-import { damageTarget, falloffDamage } from "../damage";
+import { damageTarget, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";

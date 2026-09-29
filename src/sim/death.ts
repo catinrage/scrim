@@ -8,7 +8,7 @@
  * flung gun as its `onKill` (docs/design/foundation.md §3.9).
  */
 import type { SimContext } from "./context";
-import type { DamageInfo } from "./damage";
+import type { DamageInfo } from "./damage/damage";
 import { spawnDrop } from "./drops";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";

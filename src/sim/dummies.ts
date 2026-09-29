@@ -8,7 +8,7 @@
  * body under LAYER.Body while it stands, stepping in the static phase.
  */
 import type { SimContext } from "./context";
-import type { DamageInfo } from "./damage";
+import type { DamageInfo } from "./damage/damage";
 import type { GameMap } from "./game-map";
 import type { HitInfo } from "./state";
 import { MAX_HP, SOLDIER_RADIUS, TICK_DT } from "./types";

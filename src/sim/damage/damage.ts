@@ -6,12 +6,12 @@
  * dropped as a pickup). Grenades (sim track, part 2) deal their damage
  * through `damageTarget` too.
  */
-import type { SimContext } from "./context";
-import { killSoldier } from "./death";
-import { damageDummy, DUMMY, type DummyEntity } from "./dummies";
-import type { Target } from "./hitscan";
-import type { Soldier } from "./state";
-import type { DamageSource } from "./types";
+import type { SimContext } from "../context";
+import { killSoldier } from "../death";
+import { damageDummy, DUMMY, type DummyEntity } from "../dummies";
+import type { Target } from "../hitscan";
+import type { Soldier } from "../state";
+import type { DamageSource } from "../types";
 
 /** Share of each hit armour takes while it lasts. */
 export const ARMOUR_ABSORB = 0.5;

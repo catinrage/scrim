@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { falloffDamage } from "../src/sim/damage";
+import { falloffDamage } from "../src/sim/damage/damage";
 import { MUZZLE_DISTANCE } from "../src/sim/items/wielder";
 import { DUMMY_DOWN_TIME, DUMMY_HEAL_DELAY } from "../src/sim/dummies";
 import type { Sim } from "../src/sim/sim";

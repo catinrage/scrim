@@ -12,7 +12,7 @@
  */
 import { angleDiff } from "../../core/math";
 import type { SimContext } from "../context";
-import { damageTarget } from "../damage";
+import { damageTarget } from "../damage/damage";
 import { traceLine, type Target } from "../hitscan";
 import { heldDrop, heldDropAt } from "../stance";
 import type { ActionBehaviour } from "./behaviours";
