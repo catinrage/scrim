@@ -20,6 +20,7 @@
  * each by its own definition's carve kinds (`AreaDef.carve`; smoke's are
  * CARVE): a hole means something only where the area hides what is behind it.
  */
+import { floodGaps, floodsPoint, GAP_END, GAP_START } from "./areas/flood";
 import type { CarveKind } from "./areas/types";
 import { AREAS } from "./content";
 import { SMOKE_AREA } from "./content/areas";
@@ -100,10 +101,10 @@ export function carveOpenAt(c: Readonly<SmokeCloud>, x: number, y: number): numb
   return open;
 }
 
-/** Smoke density at (x, y): the cloud's own (smokeExtent) inside its disc, less what its holes cleared. */
+/** Smoke density at (x, y): the cloud's own (smokeExtent) inside its disc and its flood, less what its holes cleared. */
 export function smokeDensityAt(c: Readonly<SmokeCloud>, x: number, y: number): number {
   smokeExtent(c, ext);
-  if (ext.density <= 0 || Math.hypot(x - c.x, y - c.y) > ext.radius) return 0;
+  if (ext.density <= 0 || Math.hypot(x - c.x, y - c.y) > ext.radius || !floodsPoint(c.flood, x, y)) return 0;
   return ext.density * (1 - carveOpenAt(c, x, y));
 }
 
@@ -114,8 +115,9 @@ export const DENSE_END: number[] = [];
 /**
  * Where the ray from (ox, oy) along the unit direction (ux, uy), over
  * [0, len], runs through dense smoke of this cloud: its disc (current radius)
- * less its open holes, as sorted stretches in DENSE_START / DENSE_END.
- * Returns how many (0 when the cloud is too thin to block sight).
+ * where it floods (sim/areas/flood.ts: never beyond a wall) less its open
+ * holes, as sorted stretches in DENSE_START / DENSE_END. Returns how many (0
+ * when the cloud is too thin to block sight).
  */
 export function denseSpans(c: Readonly<SmokeCloud>, ox: number, oy: number, ux: number, uy: number, len: number): number {
   smokeExtent(c, ext);
@@ -130,6 +132,14 @@ export function denseSpans(c: Readonly<SmokeCloud>, ox: number, oy: number, ux: 
   const c1 = Math.min(len, -b + sq);
   if (c1 <= c0) return 0;
   let cuts = 0;
+  // Where the ray leaves the cloud's flood: past a wall, beyond its reach round a doorway (in order already).
+  if (c.flood) {
+    const gaps = floodGaps(c.flood, ox, oy, ux, uy, c0, c1);
+    for (let i = 0; i < gaps; i++) {
+      CUT_START[cuts] = GAP_START[i]!;
+      CUT_END[cuts++] = GAP_END[i]!;
+    }
+  }
   for (const k of c.carves) {
     const r = carveRadius(c, k);
     if (r <= 0 || !capsuleSpan(k, r, ox, oy, ux, uy)) continue;

@@ -12,6 +12,10 @@
  * - **One tick** (id order): it ages; spent, it ends ("expired"); else its
  *   filled-in holes are forgotten and it drifts on the one wind (its
  *   definition's share and cap, sim/areas/drift.ts).
+ * - **Where it is** (sim/areas/flood.ts): the tiles it floods from its
+ *   centre — never through or over a wall — flooded as it starts and again
+ *   when its centre crosses into another tile, its reach grows or the map
+ *   changes. It is where its disc and its flood meet.
  * - **End** (`endArea`): out of the world (`entityEnd`), `smokeEnd` for a
  *   sight blocker, `areaEnd` for every area.
  *
@@ -26,9 +30,11 @@ import type { ItemId } from "../items/types";
 import { extentAt, type SmokeExtent } from "../smoke";
 import { pruneCarves } from "../smoke-carve";
 import { TICK_DT } from "../types";
+import type { GameMap } from "../game-map";
 import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/entity";
 import type { World } from "../world/world";
 import { driftArea } from "./drift";
+import { emptyFlood, floodFrom, floodReach } from "./flood";
 import type { AreaDef, AreaEntity } from "./types";
 
 export type { AreaEntity } from "./types";
@@ -67,14 +73,20 @@ export interface AreaStart {
 /** What an area record may be given besides where it is and whose (tests, the debug helpers): its age, life and size, holes, origin. */
 export type AreaFields = Partial<Pick<AreaEntity, "age" | "duration" | "radius" | "carves" | "originX" | "originY" | "strength" | "doseIn">>;
 
+/** Where an area record is made: the world it joins and the map it floods. */
+export interface AreaHost {
+  readonly world: World;
+  readonly map: GameMap;
+}
+
 /**
  * The area record of definition `def` at `at` — the kind's one factory (the
  * record's keys in a fixed order): the next id; its definition's life and
- * radius unless given. No events but the world's `entity`, no cap: what a
- * test or the debug API puts down by hand. Play starts areas with
- * `startArea`.
+ * radius unless given; flooded from where it starts. No events but the
+ * world's `entity`, no cap: what a test or the debug API puts down by hand.
+ * Play starts areas with `startArea`.
  */
-export function spawnArea(world: World, def: AreaDef, at: AreaStart, o: AreaFields = {}): AreaEntity {
+export function spawnArea(host: AreaHost, def: AreaDef, at: AreaStart, o: AreaFields = {}): AreaEntity {
   const fields: EntityFields<AreaEntity> = {
     x: at.x,
     y: at.y,
@@ -96,8 +108,23 @@ export function spawnArea(world: World, def: AreaDef, at: AreaStart, o: AreaFiel
     strength: o.strength ?? 1,
     doseIn: o.doseIn ?? 0,
     source: at.source,
+    flood: emptyFlood(),
   };
-  return world.spawn(AREA, fields);
+  const a = host.world.spawn(AREA, fields);
+  reflood(host.map, a, def);
+  return a;
+}
+
+/** The map version each area was last flooded at (derived: a restored state floods again, to the same bits). */
+const flooded = new WeakMap<AreaEntity, number>();
+
+/** Flood area `a` again when its centre has crossed into another tile, its reach has changed or the map has. */
+function reflood(map: GameMap, a: AreaEntity, def: AreaDef): void {
+  const f = a.flood;
+  const reach = floodReach(a.radius);
+  if (f.w > 0 && f.cx === Math.floor(a.x) && f.cy === Math.floor(a.y) && f.reach === reach && flooded.get(a) === map.version) return;
+  floodFrom(map, a.x, a.y, reach, def.pool, map.groundAt(a.originX, a.originY), f);
+  flooded.set(a, map.version);
 }
 
 /**
@@ -108,7 +135,7 @@ export function spawnArea(world: World, def: AreaDef, at: AreaStart, o: AreaFiel
  */
 export function startArea(ctx: SimContext, id: string, at: AreaStart): AreaEntity {
   const def = AREAS.get(id);
-  const a = spawnArea(ctx.world, def, at);
+  const a = spawnArea(ctx, def, at);
   if (def.sight) {
     ctx.emit("smoke", { grenadeId: at.source, smokeId: a.id, x: a.x, y: a.y, radius: a.radius, duration: a.duration, item: at.item });
   }
@@ -141,4 +168,5 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   const def = areaDef(a);
   if (def.carve) pruneCarves(a);
   if (def.drift) driftArea(ctx, a, def.drift);
+  reflood(ctx.map, a, def);
 }
