@@ -2164,8 +2164,12 @@ Sandbox is today's rules to the bit; the assists' ledger draws no dice and their
 and the sandbox's overlay is as it was but for the scoreboard's A column and foot line (assists). Two real modes, not
 the default, prove the interface — Team Deathmatch and Deathmatch, from the "later" list — with unit tests (the
 lifecycle, scoring, the limits, a draw, the freeze, the next match, determinism with bots through an end) and the
-`modes-tdm` / `modes-dm` / `assists` shot scenarios (`tools/scenarios/modes.ts`). What the packages after it need to
-know:
+`modes-tdm` / `modes-dm` / `assists` shot scenarios (`tools/scenarios/modes.ts`, Dust Yard, real GPU, bots fighting):
+TDM's bar at 2 – 1 and 3:52, Tab with K · A · D and the goal, the end at 6 – 4 ("Raiders win", the podium, nobody
+moving for a second), the next match at 0 – 0 and 4:00, the last 20 s in red, a match the clock ended ("Task Force
+win", 2 – 3); DM's "You · 5th" beside the leader and the top three, one Tab section, "Cobra wins" at 5 with the
+podium; the feed's "Player + Hawk [carbine] Viper" and "Hawk + [flash] Player [carbine] Cobra". What the packages
+after it need to know:
 
 - **Where things are.** `src/sim/teams/`: `modes.ts` (`GameModeDef`, `ModeState` — plain JSON —, `ModeOptions`,
   `ModeInPlay`; the registry `modes()` — MODES, filled on first use, as `entityKinds()` is, since the modes' modules
