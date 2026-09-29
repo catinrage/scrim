@@ -23,9 +23,9 @@ import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
 import { afterShot, coneOf, shotDirections } from "./spread";
-import type { WeaponItem } from "../state";
 import type { WeaponId } from "../types";
 import type { ActionBehaviour } from "./behaviours";
+import type { ItemInstance } from "./inventory";
 import { weaponId } from "./legacy";
 import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
@@ -46,7 +46,7 @@ export const hitscanBehaviour: ActionBehaviour<HitscanAction> = {
 };
 
 /** Fire one round of `action` from `item` (the caller checked the trigger, timers and magazine). */
-export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: WeaponItem): void {
+export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: ItemInstance): void {
   const h = w.hands;
   const weapon = weaponId(def);
   const z = w.muzzleZ;

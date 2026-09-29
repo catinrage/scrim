@@ -1,32 +1,21 @@
 /**
- * What a soldier carries: the item in hand, which slots are usable, the
- * scope, and the fresh loadout a soldier (re)spawns with.
+ * The loadout: what is in hand as a gun or a blade sees it, the scope, and
+ * the fresh kit a soldier (re)spawns with (content/kits.ts: the sandbox's —
+ * a primary, a sidearm, a knife, one of each grenade). What a soldier
+ * carries and its queries are sim/items/inventory.ts.
  */
+import { SANDBOX_KIT } from "./content/kits";
 import type { SimContext } from "./context";
+import { categoryAt, categoryIndex, fillKit, held, inCategory, newItem, onBelt, pickOf, stow, unstow, type ItemInstance, type ItemUids } from "./items/inventory";
+import type { ItemId } from "./items/types";
 import { ownHands } from "./items/wielder";
 import { scopeTo } from "./items/zoom";
-import { fullItem, SINCE_SHOT_CAP, type SimRules, type Soldier, type WeaponItem } from "./state";
-import { GRENADE_KINDS, type Slot } from "./types";
+import { SINCE_SHOT_CAP, type Soldier } from "./state";
 
-/** The gun or knife in hand (null with a grenade in hand or an empty slot). */
-export function heldItem(s: Soldier): WeaponItem | null {
-  return s.activeSlot === 3 ? null : s.slots[s.activeSlot];
-}
-
-/** Grenades never run out when ammo is infinite (the sandbox default). */
-export const hasGrenades = (s: Soldier, rules: SimRules): boolean =>
-  rules.infiniteAmmo || GRENADE_KINDS.some((k) => s.grenades[k] > 0);
-
-/** Whether a slot holds something to switch to. */
-export function ownsSlot(s: Soldier, slot: Slot, rules: SimRules): boolean {
-  return slot === 3 ? hasGrenades(s, rules) : s.slots[slot] !== null;
-}
-
-/** The best thing to hold: primary, then sidearm, then the knife. */
-export function bestSlot(s: Soldier): Slot {
-  if (s.slots[0]) return 0;
-  if (s.slots[1]) return 1;
-  return 2;
+/** The gun or blade in hand, with its magazine (null: nothing, or a stack from a belt — a grenade). */
+export function heldItem(s: Soldier): ItemInstance | null {
+  const it = held(s);
+  return it && !onBelt(it.def) ? it : null;
 }
 
 /** Change a soldier's scope level, announcing it. */
@@ -34,13 +23,9 @@ export function setScope(ctx: SimContext, s: Soldier, level: number): void {
   if (s.scope !== level) scopeTo(ctx, ownHands(s), level);
 }
 
-/** Primary (if any), sidearm, knife and one of each grenade; every weapon timer at rest. */
-export function resetLoadout(s: Soldier): void {
-  s.slots = [s.spawnPrimary ? fullItem(s.spawnPrimary) : null, fullItem("sidearm"), fullItem("knife")];
-  s.grenades = { he: 1, flash: 1, smoke: 1 };
-  s.grenadeKind = "he";
-  s.activeSlot = s.slots[0] ? 0 : 1;
-  s.lastSlot = 2;
+/** A fresh kit — the soldier's spawn primary (if any), a sidearm, a knife, one of each grenade — and every weapon timer at rest. */
+export function resetLoadout(uids: ItemUids, s: Soldier): void {
+  fillKit(s, uids, SANDBOX_KIT, s.spawnPrimary);
   s.drawTimer = 0;
   s.fireCooldown = 0;
   s.reloadTimer = 0;
@@ -53,4 +38,44 @@ export function resetLoadout(s: Soldier): void {
   s.actionTimer = 0;
   s.sinceShot = SINCE_SHOT_CAP;
   s.triggerArmed = false;
+}
+
+// --------------------------------------------- shortcuts (tests, the debug API)
+
+/**
+ * A fresh `id` in its category at once — the tests' and the debug API's
+ * shortcut, never a rule of play (no event; nothing drops): in place of what
+ * the category holds of it, or of the one a full category last held; a
+ * belt's kind already carried stays as it is. The hand follows it when it
+ * took the place of what was in hand.
+ */
+export function putIn(uids: ItemUids, s: Soldier, id: ItemId): ItemInstance {
+  const carried = onBelt(id) ? s.items.find((x) => x.def === id) : undefined;
+  if (carried) return carried;
+  const index = categoryIndex(id);
+  const it = newItem(uids, id);
+  const there = inCategory(s, index);
+  const full = there.length >= (categoryAt(index)?.capacity ?? 1);
+  const out = there.find((x) => x.def === id) ?? (full ? (pickOf(s, index, { infiniteAmmo: true }) ?? there[0] ?? null) : null);
+  if (out) {
+    unstow(s, out.uid);
+    if (s.hand === out.uid) s.hand = it.uid;
+    if (s.picks[index] === out.uid) s.picks[index] = it.uid;
+  }
+  stow(s, it);
+  return it;
+}
+
+/** Hold `it` (carried) at once: no draw, no event (tests, the debug API). */
+export function holdNow(s: Soldier, it: ItemInstance): void {
+  s.hand = it.uid;
+  s.picks[categoryIndex(it.def)] = it.uid;
+}
+
+/** `putIn`, then in hand, drawn and ready to use. */
+export function armWith(uids: ItemUids, s: Soldier, id: ItemId): ItemInstance {
+  const it = putIn(uids, s, id);
+  holdNow(s, it);
+  s.drawTimer = 0;
+  return it;
 }

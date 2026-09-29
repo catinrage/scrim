@@ -13,8 +13,9 @@ import type { ButtonState } from "../src/sim/items/behaviours";
 import { pullTrigger, TRIGGER_BUFFER } from "../src/sim/items/trigger";
 import type { HitscanAction, ItemDef } from "../src/sim/items/types";
 import type { HandState, Wielder } from "../src/sim/items/wielder";
-import { DEFAULT_RULES, type WeaponItem } from "../src/sim/state";
-import { TICK_DT, type WeaponId } from "../src/sim/types";
+import { newItem } from "../src/sim/items/inventory";
+import { DEFAULT_RULES } from "../src/sim/state";
+import { TICK_DT } from "../src/sim/types";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -43,7 +44,8 @@ function gun(id: string, mag: number, reserve: number) {
   const w: Wielder = { hands: h, id: 7, mountId: -1, jitterId: 7, team: 0, x: 0, y: 0, vx: 0, vy: 0, aim: 0, aimDist: 4, aimZ: 1.2, muzzleZ: 1.2, reach: 0.55, soldier: null, steady: 1 };
   const def: ItemDef = ITEMS.get(id);
   const action = def.fire as HitscanAction;
-  const item: WeaponItem = { id: id as WeaponId, mag, reserve };
+  // An item instance of any item, today's or a test's: no cast (foundation P3b).
+  const item = { ...newItem({ nextItemUid: 1 }, id), mag, reserve };
   /** Ticks (1-based) a round went off on. */
   const rounds: number[] = [];
   let t = 0;

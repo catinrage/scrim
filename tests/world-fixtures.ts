@@ -7,9 +7,10 @@
 import { PICKUP, RACK, type PickupEntity, type RackEntity } from "../src/sim/drops";
 import { DUMMY, type DummyEntity } from "../src/sim/dummies";
 import { PROJECTILE, type ProjectileEntity } from "../src/sim/grenades";
+import { newItem } from "../src/sim/items/inventory";
+import type { ItemId } from "../src/sim/items/types";
 import type { Sim } from "../src/sim/sim";
-import { fullItem } from "../src/sim/state";
-import type { GrenadeKind, GunId, Team } from "../src/sim/types";
+import type { GrenadeKind, Team } from "../src/sim/types";
 
 /** Every weapon lying in the world (loose and racked), in id order. */
 export const pickups = (sim: Sim): readonly PickupEntity[] => sim.world.all(PICKUP);
@@ -20,9 +21,9 @@ export const loose = (sim: Sim): PickupEntity[] => pickups(sim).filter((d) => d.
 /** The racks and item spawns, in id order (the map's order). */
 export const racks = (sim: Sim): readonly RackEntity[] => sim.world.all(RACK);
 
-/** A weapon with a full magazine lying loose at (x, y) (next id), as one let go of and settled. */
-export function addPickup(sim: Sim, gun: GunId, x: number, y: number, o: { z?: number; age?: number } = {}): PickupEntity {
-  return sim.world.spawn(PICKUP, { x, y, z: o.z ?? 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: -1, item: fullItem(gun), spin: 0, age: o.age ?? 0, rack: -1 });
+/** A fresh item (a gun: a full magazine) lying loose at (x, y) (next id), as one let go of and settled. */
+export function addPickup(sim: Sim, gun: ItemId, x: number, y: number, o: { z?: number; age?: number } = {}): PickupEntity {
+  return sim.world.spawn(PICKUP, { x, y, z: o.z ?? 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: -1, item: newItem(sim.state, gun), spin: 0, age: o.age ?? 0, rack: -1 });
 }
 
 /** The map's training dummies, in id order (the map's order). */

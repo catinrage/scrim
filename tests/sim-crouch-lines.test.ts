@@ -28,7 +28,7 @@ import { chestAt, CROUCH, eyeHeight, throwHeight } from "../src/sim/stance";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, arm, cmd, holdSlot, type Logged, of, runTicks } from "./sim-fixtures";
 import { LANE, LANES, LANES_MAP } from "./sim-yards";
 import { blindness } from "../src/sim/damage/status";
 
@@ -140,7 +140,7 @@ describe("chest to chest: the low-wall duel", () => {
   test("every pellet of a Scattergun at a crouched soldier behind a crate ends on the crate", () => {
     const sim = lanes();
     const s = addAt(sim, 7.5, LANE.crate + 0.5);
-    arm(s, "scattergun");
+    arm(sim, s, "scattergun");
     const t = addAt(sim, 11.5, LANE.crate + 0.5, { team: 1, aim: Math.PI });
     runTicks(sim, 16, () => new Map([[t.id, cmd({ buttons: BUTTON.Crouch })]]));
     const log = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Fire : 0 })], [t.id, cmd({ buttons: BUTTON.Crouch })]]));
@@ -210,7 +210,7 @@ describe("crouched: steadier", () => {
   test("a crouched, still, scoped Longshot is perfect on every shot; unscoped it is tighter than standing", () => {
     const sim = lanes();
     const s = addAt(sim, 5.5, OPEN_ROW);
-    arm(s, "longshot");
+    arm(sim, s, "longshot");
     runTicks(sim, 16, () => new Map([[s.id, cmd({ buttons: BUTTON.Crouch })]]));
     expect(spreadCone(s)).toBeCloseTo(WEAPONS.longshot.spread.base * CROUCH.spread, 12);
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Crouch | BUTTON.Alt })]]));
@@ -229,8 +229,8 @@ describe("crouched: the knife", () => {
   test("a standing knifer reaches a crouched body in the open, and strikes it low", () => {
     const sim = lanes();
     const s = addAt(sim, 5.5, OPEN_ROW);
-    arm(s, "carbine");
-    s.activeSlot = 2;
+    arm(sim, s, "carbine");
+    holdSlot(s, 2);
     const t = addAt(sim, 6.4, OPEN_ROW, { team: 1, aim: Math.PI });
     runTicks(sim, 16, () => new Map([[t.id, cmd({ buttons: BUTTON.Crouch })]]));
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Fire })], [t.id, cmd({ buttons: BUTTON.Crouch })]]));
@@ -243,7 +243,7 @@ describe("crouched: the knife", () => {
     for (const crouched of [true, false]) {
       const sim = lanes();
       const s = addAt(sim, 9.4, LANE.crate + 0.5);
-      s.activeSlot = 2;
+      holdSlot(s, 2);
       runTicks(sim, 16, () => new Map([[s.id, cmd({ buttons: stance(crouched) })]]));
       const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: stance(crouched) | BUTTON.Fire })]]));
       const imp = of(log, "impact");
@@ -257,7 +257,7 @@ describe("crouched: grenades", () => {
   test("a crouched throw leaves the hand lower, and throwArc with that hand is the throw tick for tick", () => {
     const sim = lanes();
     const s = addAt(sim, 5.5, OPEN_ROW);
-    s.activeSlot = 3;
+    holdSlot(s, 3);
     runTicks(sim, 40, () => new Map([[s.id, cmd({ buttons: BUTTON.Crouch, aimDist: 9 })]]));
     const hand = throwHeight(s, THROW.height);
     expect(hand).toBeCloseTo(THROW.height - CROUCH.chestDrop, 12);

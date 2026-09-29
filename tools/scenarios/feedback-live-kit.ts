@@ -89,7 +89,7 @@ export async function throwWithMouse(
   target: Point,
   o: { rest: number; turnAway?: Point; open?: boolean },
 ): Promise<void> {
-  await run(page, `(() => { const g = __echo.game; g.sim.soldier(g.localId).grenadeKind = ${JSON.stringify(kind)}; })()`);
+  await run(page, `void __echo.pick(${JSON.stringify(kind)})`);
   await mouseAt(page, target.x, target.y, 0);
   const n = (await run(page, "window.__fbl.throws.length")) as number;
   await page.mouse.down();

@@ -15,9 +15,9 @@ import { clearLine, soldiersSee, tilesClear } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { PROP_INFO } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
-import { fullItem, type Soldier } from "../src/sim/state";
+import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT } from "../src/sim/types";
-import { cmd, of, runTicks } from "./sim-fixtures";
+import { arm, cmd, of, runTicks } from "./sim-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 const PALM = SPOTS.palm;
@@ -28,9 +28,7 @@ function duel(ax: number, ay: number, bx: number, by: number): { sim: Sim; a: So
   const sim = new Sim(DUST, { rules: { botsAi: false, botsFire: false } });
   const a = sim.addSoldier({ name: "a", team: 0, x: ax, y: ay });
   const b = sim.addSoldier({ name: "b", team: 1, x: bx, y: by, isBot: true });
-  a.slots[0] = fullItem("longshot");
-  a.activeSlot = 0;
-  a.drawTimer = 0;
+  arm(sim, a, "longshot");
   a.scope = 1;
   return { sim, a, b };
 }

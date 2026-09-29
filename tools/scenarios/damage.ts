@@ -124,7 +124,7 @@ export const DAMAGE_SCENARIOS: Scenarios = {
       await run(page, `__echo.setAim(${flash.x}, ${flash.y})`);
       await hold(page, 0.25, { buttons: FIRE });
       await hold(page, 0.05);
-      await run(page, `(() => { const s = __echo.game.sim.soldier(${me}); s.slots[0] = { id: "carbine", mag: 30, reserve: 90 }; s.activeSlot = 0; s.drawTimer = 0; s.grenadeHold = 0; __echo.setAim(18.5, 13.5); })()`);
+      await run(page, `(() => { const s = __echo.game.sim.soldier(${me}); __echo.stow("carbine", { mag: 30, reserve: 90 }, ${me}); __echo.pick("carbine", ${me}); s.drawTimer = 0; s.grenadeHold = 0; __echo.setAim(18.5, 13.5); })()`);
       await hold(page, 0.6, { buttons: FIRE });
       await hold(page, 0.35);
       await frameAt(page, snap, `hud-${label}-0-before`, null);

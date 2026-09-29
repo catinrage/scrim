@@ -20,8 +20,8 @@
  *
  * Pure apart from reading the live-pose table the soldier system fills.
  */
+import { heldWeapon } from "../../sim/items/legacy";
 import type { Soldier } from "../../sim/state";
-import { activeWeapon } from "../../sim/soldiers";
 import type { WeaponId } from "../../sim/types";
 import type { RigPose } from "./body";
 import { holdFor, WEAPON_GEOMETRY, weaponPoint, type WPoint } from "./holds";
@@ -51,11 +51,11 @@ export function publishPose(soldierId: number, pose: RigPose | null): void {
 /** Soldier system only: forget every pose (restart). */
 export const clearPoses = (): void => LIVE.clear();
 
-/** What the anchors need of a soldier (a full Soldier will do). */
-export type Holder = Pick<Soldier, "id" | "x" | "y" | "aim"> & Partial<Pick<Soldier, "activeSlot" | "slots" | "grenadeKind">>;
+/** What the anchors need of a soldier (a full Soldier will do: its inventory says what is in hand). */
+export type Holder = Pick<Soldier, "id" | "x" | "y" | "aim"> & Partial<Pick<Soldier, "items" | "hand">>;
 
 function inHand(soldier: Holder): WeaponId {
-  return soldier.slots && soldier.activeSlot !== undefined && soldier.grenadeKind ? activeWeapon(soldier as Soldier) : "carbine";
+  return (soldier.items && soldier.hand !== undefined ? heldWeapon({ items: soldier.items, hand: soldier.hand }) : null) ?? "carbine";
 }
 
 function anchorAt(

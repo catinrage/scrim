@@ -5,11 +5,14 @@
  */
 import { idleCommand, type Command } from "../src/sim/command";
 import type { SimEvent, SimEventType } from "../src/sim/events";
+import { categoryIndex, handCategory, inCategory, itemOf, pickOf, type ItemInstance } from "../src/sim/items/inventory";
+import type { ItemId } from "../src/sim/items/types";
+import { armWith } from "../src/sim/loadout";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { Sim, type SimOptions } from "../src/sim/sim";
-import { fullItem, type Soldier } from "../src/sim/state";
-import type { GunId, Team } from "../src/sim/types";
+import type { Soldier } from "../src/sim/state";
+import type { Team } from "../src/sim/types";
 import { TICK_DT } from "../src/sim/types";
 
 /**
@@ -48,7 +51,7 @@ export function rangeSim(opts: SimOptions & { map?: typeof RANGE } = {}): Sim {
 
 export interface PlaceOpts {
   team?: Team;
-  primary?: GunId | null;
+  primary?: ItemId | null;
   isBot?: boolean;
   aim?: number;
   name?: string;
@@ -67,12 +70,60 @@ export function addAt(sim: Sim, x: number, y: number, o: PlaceOpts = {}): Soldie
   });
 }
 
-/** Put a gun in a soldier's hand, ready to fire. */
-export function arm(s: Soldier, gun: GunId): void {
-  const slot = gun === "sidearm" ? 1 : 0;
-  s.slots[slot] = fullItem(gun);
-  s.activeSlot = slot;
+/** Put an item in a soldier's hand, ready: a fresh gun in place of its category's (nothing drops), a belt's kind raised. */
+export const arm = (sim: Sim, s: Soldier, id: ItemId): ItemInstance => armWith(sim.state, s, id);
+
+/** Category indices (Command.slot): today's four keys. */
+export const SLOT = { primary: 0, sidearm: 1, knife: 2, grenades: 3 } as const;
+
+/** The item a category holds (its pick, used up or not), or null: what `s.slots[i]` was. */
+export const slotItem = (s: Soldier, index: number): ItemInstance | null => pickOf(s, index, { infiniteAmmo: true });
+
+/** The category in hand (what `s.activeSlot` was; -1: nothing). */
+export const handSlot = (s: Soldier): number => handCategory(s);
+
+/** Hold what category `index` holds at once, no draw (what setting `s.activeSlot` did). */
+export function holdSlot(s: Soldier, index: number): ItemInstance {
+  const it = slotItem(s, index);
+  if (!it) throw new Error(`nothing in category ${index}`);
+  s.hand = it.uid;
+  s.picks[index] = it.uid;
+  return it;
+}
+
+/** Raise the carried `id` at once, drawn (what setting `s.activeSlot` and `s.grenadeKind` did). */
+export function raise(s: Soldier, id: ItemId): ItemInstance {
+  const it = s.items.find((x) => x.def === id);
+  if (!it) throw new Error(`${id} is not carried`);
+  s.hand = it.uid;
+  s.picks[categoryIndex(id)] = it.uid;
   s.drawTimer = 0;
+  return it;
+}
+
+/** The category Q goes back to (what `s.lastSlot` was; -1: none). */
+export function lastSlot(s: Soldier): number {
+  const it = itemOf(s, s.lastHand);
+  return it ? categoryIndex(it.def) : -1;
+}
+
+/** Q's target: what category `index` holds (what setting `s.lastSlot` did). */
+export function setLastSlot(s: Soldier, index: number): void {
+  s.lastHand = slotItem(s, index)!.uid;
+}
+
+/** How many of each grenade the belt holds (what `s.grenades` was). */
+export const belt = (s: Soldier): Record<string, number> =>
+  Object.fromEntries(inCategory(s, categoryIndex("he")).map((it) => [it.def, it.count]));
+
+/** Set how many of each grenade the belt holds. */
+export function setBelt(s: Soldier, counts: Record<string, number>): void {
+  for (const it of inCategory(s, categoryIndex("he"))) if (counts[it.def] !== undefined) it.count = counts[it.def]!;
+}
+
+/** Drop what category `index` holds without a trace (what `s.slots[i] = null` did). */
+export function emptySlot(s: Soldier, index: number): void {
+  s.items = s.items.filter((it) => categoryIndex(it.def) !== index);
 }
 
 export const cmd = (p: Partial<Command> = {}): Command => ({ ...idleCommand(p.aimAngle ?? 0), ...p });
