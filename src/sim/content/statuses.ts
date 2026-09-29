@@ -11,7 +11,8 @@ import type { StatusDef } from "../damage/types";
 export const STATUS_DEFS: readonly StatusDef[] = [
   // A flashbang's light (sim/projectiles/flash.ts): the whiteout; a flash doses its own hold (FLASH.holdMax × a²). The bots'
   // sight, aim and turn read its amount (sim/bot-blind.ts: not mods — those rules are not linear). It fades while you are down.
-  { id: "blinded", stack: "max", maxAmount: 1, hold: 3, decay: 0.6, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
+  // A solid whiteout (0.5, where bots panic) earns the flasher an assist if an enemy kills the blinded (sim/assists.ts).
+  { id: "blinded", stack: "max", maxAmount: 1, hold: 3, decay: 0.6, keepOnDeath: true, cleansedBy: [], blockedBy: [], assist: 0.5 },
   // A bang close by (sim/projectiles/flash.ts): the ears ring and everything is muffled (the audio); a bot hears less far.
   { id: "deafened", stack: "max", maxAmount: 1, hold: 1.5, decay: 0.4, mods: { hearing: 0 }, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
   // Knocked silly for a moment (a bang, later a shield's bash): slower to turn, a wider cone, a sway (the rig).

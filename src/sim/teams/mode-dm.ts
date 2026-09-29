@@ -14,7 +14,7 @@ import type { SimContext } from "../context";
 import { kitLoadout } from "../items/inventory";
 import { roomFor, spawnInTurn, spawnSpot, teamSpawns, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
-import { matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
+import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 import { hostile, REL } from "./teams";
@@ -42,13 +42,7 @@ export function soldierLead(ctx: Pick<SimContext, "state">): Standing {
 
 const PLAYERS_SCORE: Standings = {
   lead: soldierLead,
-  clear: (ctx) => {
-    for (const t of ctx.state.teams) t.score = 0;
-    for (const s of ctx.state.soldiers) {
-      s.kills = 0;
-      s.deaths = 0;
-    }
-  },
+  clear: clearScores,
 };
 
 /**
@@ -81,8 +75,8 @@ export const DM: GameModeDef<MatchState> = {
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnAway(ctx, s, joining),
   respawnDelay: rulesDelay,
-  onKill: (ctx, victim, info, st) => {
-    if (playing(st)) scoreEnemyKill(ctx, victim, info, false);
+  onKill: (ctx, victim, info, st, assist) => {
+    if (playing(st)) scoreEnemyKill(ctx, victim, info, assist, false);
   },
   onDeath: flingGun,
   frozen: (_ctx, st) => matchOver(st),

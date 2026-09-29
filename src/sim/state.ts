@@ -7,6 +7,7 @@
  * the tracks building on them read and write the same shape.
  */
 import { SANDBOX_KIT } from "./content/kits";
+import type { Contribution } from "./assists";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
@@ -271,6 +272,12 @@ export interface Soldier {
    * resistance profile. Its team's actor when it joins: "soldier" today.
    */
   actor: string;
+
+  // ------------------------------------------- appended (assists: the playtest round, sim/assists.ts)
+  /** Kills it helped an ally make (41+ damage to the victim, or its flash's whiteout): the scoreboard's A. */
+  assists: number;
+  /** Its enemies' part in its present life — hit points taken off it, solid whiteouts dosed — for the assist at its death. Emptied at every spawn and at death. */
+  ledger: Contribution[];
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -577,6 +584,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     burstLeft: 0,
     charge: 0,
     actor: actor.id,
+    assists: 0,
+    ledger: [],
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

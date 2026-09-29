@@ -60,6 +60,16 @@ export interface Standings {
   clear(ctx: SimContext): void;
 }
 
+/** Every score back to 0: the teams', the soldiers' kills, assists and deaths (a new match's `Standings.clear`). */
+export function clearScores(ctx: SimContext): void {
+  for (const t of ctx.state.teams) t.score = 0;
+  for (const s of ctx.state.soldiers) {
+    s.kills = 0;
+    s.assists = 0;
+    s.deaths = 0;
+  }
+}
+
 /** A match's state as it begins, with the mode's knobs over MATCH_OPTIONS. */
 export function startMatch(ctx: SimContext, o: ModeOptions, match = 1): MatchState {
   const knob = (k: keyof typeof MATCH_OPTIONS): number => Math.max(0, o[k] ?? MATCH_OPTIONS[k]);

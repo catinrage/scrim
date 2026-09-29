@@ -131,6 +131,11 @@ export interface SimEventMap {
     headshot: boolean;
     /** The killing blow's damage type (appended, foundation P2). */
     damageType?: string;
+    // appended (assists: the playtest round, sim/assists.ts)
+    /** Who helped the killer (an enemy of the victim: 41+ damage, or the flash it died blinded by); absent: nobody. */
+    assisterId?: number;
+    /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
+    flashAssist?: boolean;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };

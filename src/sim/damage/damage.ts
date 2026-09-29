@@ -23,6 +23,7 @@
 import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
+import { noteDamage } from "../assists";
 import { killSoldier } from "../death";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
@@ -92,6 +93,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(armourShare(profile, blow.type), blow));
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
+  // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts).
+  noteDamage(ctx, victim, blow.attackerId, split.hp);
   const headshot = blow.headshot ?? false;
   const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };

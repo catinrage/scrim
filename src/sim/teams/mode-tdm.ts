@@ -14,7 +14,7 @@ import { SANDBOX_TEAMS } from "../content/teams";
 import type { SimContext } from "../context";
 import { kitLoadout } from "../items/inventory";
 import { spawnInTurn } from "../respawn";
-import { matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
+import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 
@@ -35,13 +35,7 @@ export function teamLead(ctx: Pick<SimContext, "state">): Standing {
 
 const TEAMS_SCORE: Standings = {
   lead: teamLead,
-  clear: (ctx) => {
-    for (const t of ctx.state.teams) t.score = 0;
-    for (const s of ctx.state.soldiers) {
-      s.kills = 0;
-      s.deaths = 0;
-    }
-  },
+  clear: clearScores,
 };
 
 export const TDM: GameModeDef<MatchState> = {
@@ -53,8 +47,8 @@ export const TDM: GameModeDef<MatchState> = {
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnInTurn(ctx, s, joining),
   respawnDelay: rulesDelay,
-  onKill: (ctx, victim, info, st) => {
-    if (playing(st)) scoreEnemyKill(ctx, victim, info);
+  onKill: (ctx, victim, info, st, assist) => {
+    if (playing(st)) scoreEnemyKill(ctx, victim, info, assist);
   },
   onDeath: flingGun,
   frozen: (_ctx, st) => matchOver(st),

@@ -15,12 +15,14 @@
  * - Respawn: `rules.respawnDelay` (3 s), a bot's `rules.botRespawnDelay`
  *   (4 s); Space after MIN_DEAD_TIME.
  * - A kill of an enemy scores for the killer (`kills`) and its team
- *   (`TeamState.score`); a friend's, a neutral's or one's own does not.
+ *   (`TeamState.score`), and its assist for the assister (`assists`,
+ *   sim/assists.ts); a friend's, a neutral's or one's own does not.
  * - A death flings the gun in hand along the blow (sim/death.ts).
  * - No clock, no rounds, no end: it plays until the sandbox restarts.
  */
 import { SANDBOX_KIT } from "../content/kits";
 import { SANDBOX_TEAMS } from "../content/teams";
+import type { Assist } from "../assists";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { dropOnDeath } from "../death";
@@ -33,13 +35,18 @@ import { hostile, score } from "./teams";
 /** The sandbox keeps nothing of its own. */
 export type SandboxState = Record<string, never>;
 
-/** A kill of an enemy scores for the killer and its team (sim/teams/teams.ts): not a friend's, a neutral's, one's own. */
-export function scoreEnemyKill(ctx: SimContext, victim: Soldier, info: DamageInfo, team = true): void {
+/**
+ * A kill of an enemy scores for the killer and (`team`) its team (sim/teams/teams.ts): not a friend's, a neutral's,
+ * one's own; its assist (sim/assists.ts: only an enemy kill has one) for the assister.
+ */
+export function scoreEnemyKill(ctx: SimContext, victim: Soldier, info: DamageInfo, assist: Assist | null, team = true): void {
   const st = ctx.state;
   const killer = st.soldiers.find((o) => o.id === info.attackerId);
   if (!killer || !hostile(st, killer, victim)) return;
   killer.kills++;
   if (team) score(st, killer.team);
+  const helper = assist ? st.soldiers.find((o) => o.id === assist.id) : undefined;
+  if (helper) helper.assists++;
 }
 
 /** The respawn delay the rules give (s): a bot's, or a player's. */
@@ -56,6 +63,6 @@ export const SANDBOX: GameModeDef<SandboxState> = {
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnInTurn(ctx, s, joining),
   respawnDelay: rulesDelay,
-  onKill: (ctx, victim, info) => scoreEnemyKill(ctx, victim, info),
+  onKill: (ctx, victim, info, _st, assist) => scoreEnemyKill(ctx, victim, info, assist),
   onDeath: flingGun,
 };

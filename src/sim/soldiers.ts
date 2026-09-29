@@ -3,6 +3,7 @@
  * sim/items/inventory.ts (`held`, `heldDef`).
  * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
  */
+import { clearLedger } from "./assists";
 import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
@@ -159,4 +160,6 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.recoil = 0;
   s.burst = 0;
   resetStance(s);
+  // A new life: nobody has a part in it yet (sim/assists.ts).
+  clearLedger(s);
 }

@@ -26,6 +26,7 @@
  * they can be (content/kits.ts, content/modes.ts). Tests add toy modes under
  * `test-` ids (`addTestMode`).
  */
+import type { Assist } from "../assists";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 import type { LoadoutEntry } from "../items/inventory";
@@ -77,8 +78,11 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   spawnAt(ctx: SimContext, s: Soldier, st: S, joining: boolean): SpawnSpot | null;
   /** Seconds a soldier who just died waits before it comes back (null: until the mode brings it back — the next round). */
   respawnDelay(ctx: SimContext, s: Soldier, st: S): number | null;
-  /** A soldier died (it is down, its `deaths` counted): what it scores, and for whom. Before the `death` event. */
-  onKill(ctx: SimContext, victim: Soldier, info: DamageInfo, st: S): void;
+  /**
+   * A soldier died (it is down, its `deaths` counted): what it scores, and for whom — the killer, its team, the
+   * assister who helped (sim/assists.ts; null: nobody). Before the `death` event.
+   */
+  onKill(ctx: SimContext, victim: Soldier, info: DamageInfo, st: S, assist: Assist | null): void;
   /** After the `death` event and the statuses that end with it: what the body leaves behind (the gun in hand, flung). */
   onDeath?(ctx: SimContext, victim: Soldier, info: DamageInfo, st: S): void;
   /** Play is held this tick (a match's end): nobody moves, fires, thinks or comes back; the world goes on. */
