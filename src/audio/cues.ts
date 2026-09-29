@@ -232,6 +232,13 @@ const HANDLERS: Handlers = {
   sighting: silent,
   // A sandbox give (foundation P3b): the switch that raises it sounds its draw; a stack topped up is silent.
   give: silent,
+  // The item mechanics (foundation P3c): their sounds are their items' looks (Phase 3–6: a revolver's hammer, the
+  // M134's spin and burr, a bandage's rip); the rounds they fire sound as every shot does.
+  charge: silent,
+  overheat: silent,
+  busy: silent,
+  toggle: silent,
+  use: silent,
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch: silent,

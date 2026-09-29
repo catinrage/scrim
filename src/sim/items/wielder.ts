@@ -35,6 +35,11 @@ export interface HandState {
   actionTimer: number;
   triggerArmed: boolean;
   grenadeHold: 0 | 1 | 2;
+  // appended (foundation P3c: sim/items/trigger.ts)
+  /** Rounds still to come in a burst trigger's burst under way (0: none). */
+  burstLeft: number;
+  /** Seconds a charge trigger has been charged (0: not charging). */
+  charge: number;
 }
 
 /** A hand state and whose it is: what hand-level code reads and writes, and names in its events. */
@@ -103,6 +108,8 @@ const scratch: Scratch = {
     actionTimer: 0,
     triggerArmed: false,
     grenadeHold: 0,
+    burstLeft: 0,
+    charge: 0,
   },
   id: -1,
   mountId: -1,

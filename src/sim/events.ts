@@ -267,6 +267,31 @@ export interface SimEventMap {
    * category let go of a gun, and a `switch` when it is raised.
    */
   give: { soldierId: number; item: string };
+  // appended (foundation P3c: the item mechanics, sim/items/)
+  /**
+   * A charge trigger (sim/items/trigger.ts): charging began (`start`), filled — a charge fired on release is ready
+   * (`full`) — or was lost: let go early, switched away, killed (`cancel`). The round itself is its `shot`.
+   */
+  charge: { soldierId: number; item: string; stage: "start" | "full" | "cancel"; mountId?: number };
+  /**
+   * An item overheated (`locked`: it fires nothing until it has cooled — sim/items/heat.ts) or cooled enough to fire
+   * again (`locked` false). Its heat, 0..1, is the item instance's (the HUD's bar).
+   */
+  overheat: { soldierId: number; item: string; locked: boolean; mountId?: number };
+  /**
+   * A channelled use (sim/items/channel.ts: a consumable being used, a deployable being placed, a toggle taking its
+   * time): it began (`start`: it takes `time` s — `Soldier.busy` counts it down), ran its time (`done`: what it does
+   * follows — `use`, `deploy`, `toggle`) or stopped short (`cancel`: let go of, switched away from, killed). `what` is
+   * the kind of action that started it, `item` what it is on.
+   */
+  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number };
+  /**
+   * An item changed (sim/items/toggle.ts): to its next mode (`what` "mode": `mode` is its index now — a fire
+   * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
+   */
+  toggle: { soldierId: number; item: string; what: string; mode: number; on: boolean };
+  /** A consumable was used (sim/items/consume.ts): its `heal`, `status` (a heal over time) and `statusEnd` (cleansed) follow. */
+  use: { soldierId: number; item: string };
   // appended (foundation P4: the projectile framework, sim/projectiles/)
   /**
    * A projectile left a launcher (sim/projectiles/launch.ts; a throw is

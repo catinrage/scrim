@@ -39,7 +39,7 @@ export interface ItemInstance {
   def: ItemId;
   /** How many of it: a stack's size (grenades); 1 for the rest. A stack used up stays carried at 0. */
   count: number;
-  /** Rounds, fuel or charge in it (0: nothing to load — a blade, a grenade). */
+  /** Rounds, fuel or charge in it (0: nothing to load — a blade, a grenade; worn with a battery: its seconds of use left). */
   mag: number;
   /** Spare rounds for it. */
   reserve: number;
@@ -53,14 +53,27 @@ export interface ItemInstance {
   spin: number;
   /** Worn equipment switched on, or raised. */
   on: boolean;
+  // appended (foundation P3c: the item mechanics)
+  /** Overheated (ItemDef.heat, sim/items/heat.ts): it will not fire until it has cooled to its `unlockAt`. */
+  locked: boolean;
+  /** How much of its next round a magazine that refills by itself has put back, 0..1 (AmmoUse.regen, sim/items/regen.ts). */
+  regen: number;
 }
 
-/** A channelled use (bandaging, planting) or a held E (defusing): what, on what, and seconds left of how many. P3c brings the first. */
+/**
+ * A channelled use (bandaging, planting, a suppressor screwed on: sim/items/channel.ts) or a held E (defusing, later):
+ * what (the action kind that started it), on what (an item's uid), and seconds left of how many.
+ */
 export interface Busy {
   what: string;
   ref: number;
   left: number;
   total: number;
+  // appended (foundation P3c)
+  /** The item it is on (its id: `ref`'s definition, kept for the events once the item is gone). */
+  item: string;
+  /** The button (a BUTTON bit) it needs held all along — letting go cancels it; 0: none. */
+  hold: number;
 }
 
 /** Where item uids come from: the state's counter (a standalone soldier in a test brings its own). */
@@ -74,10 +87,24 @@ export type Carrier = Pick<Soldier, "items" | "hand">;
 /** Which rules decide whether a stack is usable. */
 type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 
-/** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round. */
+/** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery: charged). */
 export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
-  const ammo = ITEMS.get(id).ammo;
-  return { uid: uids.nextItemUid++, def: id, count, mag: ammo?.magazine ?? 0, reserve: ammo?.reserve ?? 0, ammo: ammo?.types[0] ?? "", mode: 0, heat: 0, spin: 0, on: false };
+  const def = ITEMS.get(id);
+  const ammo = def.ammo;
+  return {
+    uid: uids.nextItemUid++,
+    def: id,
+    count,
+    mag: ammo?.magazine ?? def.worn?.passive.battery ?? 0,
+    reserve: ammo?.reserve ?? 0,
+    ammo: ammo?.types[0] ?? "",
+    mode: 0,
+    heat: 0,
+    spin: 0,
+    on: false,
+    locked: false,
+    regen: 0,
+  };
 }
 
 // ------------------------------------------------------------ categories
@@ -170,8 +197,8 @@ export function nextOnBelt(s: Carrier, it: ItemInstance, rules: AmmoRules): Item
 
 // ------------------------------------------------------------- the order
 
-/** The best thing to hold, by category: what a drop, or a belt run dry, falls back to. */
-const BEST: readonly CategoryId[] = ["primary", "heavy", "secondary", "melee"];
+/** The best thing to hold, by category: what a drop, or a belt run dry, falls back to (and the order bots rank their weapons in). */
+export const BEST: readonly CategoryId[] = ["primary", "heavy", "secondary", "melee"];
 /** Where Q goes when what was left is gone: the one held before it, else these categories' picks, in order. */
 const LAST: readonly CategoryId[] = ["melee", "secondary", "primary", "grenade", "heavy", "deployable", "consumable"];
 

@@ -15,6 +15,7 @@ import { CATEGORIES, ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
 import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, type ItemInstance } from "./items/inventory";
+import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
 import { equip } from "./items/switching";
 import type { ItemId } from "./items/types";
@@ -32,6 +33,7 @@ export const PICKUP_MAX_Z = 0.5;
 export function dropHeld(ctx: SimContext, s: Soldier): void {
   const it = held(s);
   if (!it || !ITEMS.get(it.def).droppable) return;
+  cancelChannel(ctx, s);
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   unstow(s, it.uid);
@@ -74,6 +76,8 @@ export function give(ctx: SimContext, s: Soldier, id: ItemId): ItemInstance {
   ctx.emit("give", { soldierId: s.id, item: id });
   const stack = topUp(s, id);
   if (stack) return stack;
+  // Worn equipment is carried, never raised: it goes on with Command.equip (sim/items/toggle.ts).
+  if (CATEGORIES.get(ITEMS.get(id).category).worn) return receive(ctx, s, newItem(ctx.state, id));
   const from = held(s);
   cancelReload(ctx, s);
   const it = receive(ctx, s, newItem(ctx.state, id));
@@ -102,8 +106,11 @@ function receive(ctx: SimContext, s: Soldier, it: ItemInstance): ItemInstance {
   if (stack) return stack;
   const category = CATEGORIES.get(ITEMS.get(it.def).category);
   const there = inCategory(s, category.index);
-  if (there.length >= category.capacity) {
-    const out = pickOf(s, category.index, { infiniteAmmo: true }) ?? there[0]!;
+  // Worn equipment takes the place of what is worn in its slot (one gas mask on a face).
+  const slot = ITEMS.get(it.def).worn?.slot;
+  const sameSlot = slot === undefined ? undefined : there.find((x) => ITEMS.get(x.def).worn?.slot === slot);
+  if (sameSlot || there.length >= category.capacity) {
+    const out = sameSlot ?? pickOf(s, category.index, { infiniteAmmo: true }) ?? there[0]!;
     unstow(s, out.uid);
     if (ITEMS.get(out.def).droppable) spawnDrop(ctx, s, out, s.aim, SWAP);
   }
