@@ -20,7 +20,10 @@ after P6b. P3b (the inventory by categories) has landed (§5.2 P3b): P3c can sta
 P7a.1 does, and plain Phase 3 guns once P7a.1 and P7b.1 do. P7a (the looks) has landed (§5.2 P7a, with the recipe for
 a new gun: a definition, a look and a model): events name items by id, and the effects, the audio, the rig, the HUD
 and the kill feed read an item's look. P7b (the model atlas) has landed (§5.2 P7b): a gun, an item, later a vehicle
-is a model of parts drawn by one shader loop, and today's weapons are drawn from parts.
+is a model of parts drawn by one shader loop, and today's weapons are drawn from parts. P3c (the item mechanics) has
+landed (§5.2 P3c): weight, the bots' item hints, the commands' vertical aim, items and worn slots, and bursts, charges,
+spin, heat, modes, toggles, regen, consume, deploy and detonate — so every item of phases 3–6 is a definition (plus
+its look, and a deployable's entity kind).
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1865,6 +1868,111 @@ before P3b as well). What the packages after it need to know:
 3. New mechanics, each with test-only items: burst, charge, spin, heat, modes and the `toggle` behaviour, regen,
    `consume`, `deploy`, `detonate`.
 
+*Landed* (`1981dc9` weight, `ea315fe` the commands, `3cd271b` the bots' hints and choice, `c7733f6` bursts and
+charges, `e6be16c` spin and heat, `dedf3b7` modes, toggles, worn equipment and channels, `d34ebac` regen and
+batteries, `1c065a4` consume, `ed697d6` deploy and detonate, `c4dd7b4` the HUD's heat bar, `aa210e1` the bots' weapon
+choice into its own module), as planned: the golden master matched byte for byte at every step (the 90 s fight
+included: the bots' new choice is the old primary / sidearm / knife rule for today's kit), and `gunplay`, `fx-guns`,
+`crouch-duel` and `ui-hud` logged exactly what they did on the main before P3c (`182d00b`), their stills within
+run-to-run noise. Every mechanic is proven by a test-only item (`tests/sim-items-*.test.ts`,
+`tests/sim-bot-items.test.ts`, `tests/sim-commands.test.ts`); no real item was added. What the items of phases 3–6,
+and the packages after it, need to know:
+
+- **Where things are** (`src/sim/items/`): `weight.ts` (`LOAD`, `carriedWeight`, `load`), `trigger.ts` (the burst and
+  charge rules; `botPressOf` → `BotPress`, `charged`, `releaseTrigger`, `dropCharge`), `heat.ts` (`heatUp`,
+  `coolDown`), `spin.ts` (`spinHeld`, `spinStep`), `carry.ts` (`carryItems`: once a tick after the hands, over
+  everything carried), `modes.ts` (`fireOf`, `modeOf`, `tagsOf`), `toggle.ts` (`toggleBehaviour`, `toggleNow`,
+  `toggleWorn`, `wornIn`), `passives.ts` (`statusBlocked`, `doseScale`: what `applyStatus` asks), `regen.ts`
+  (`regenerate`, `runBattery`, `canSwitchOn`, `BATTERY_ON`), `channel.ts` (`startChannel`, `stepChannel`,
+  `cancelChannel`), `consume.ts` (`MENDING`), `deploy.ts` (`deploySpot`, `WALL_Z`), `detonate.ts`; `inventory.ts` adds
+  `refillReserves` and `stocked` (a stack to use up) and exports `BEST`. The bots' side is `sim/bot-arms.ts`
+  (`hintsOf`, `armoury`, `weaponChoice`, `strikeReach`); the vertical aim `sim/shot-line.ts` (`AimPoint`,
+  `MIN_AIM_DIST`, `topOf`); the command's limits `AIM_Z_MAX` (20 m), `AIM_DIST_MAX` (512 m), `SEAT_MAX` (16).
+- **Appended.** State: `Soldier.aimZ` (null: none), `burstLeft`, `charge` (both also `HandState`'s),
+  `ItemInstance.locked` (overheated), `regen` (the next round's regenerated share), `Busy.item`, `Busy.hold`.
+  Types: `BotHints.reach`, `Passive.recharge`, `StatusDef.heal`, `WORN_SLOTS`, `ButtonState.bit`,
+  `ActionBehaviour.finish`, `EntityKindDef.deploy` / `detonate` and `DeploySpot`. Content: the five weapons' `bot`
+  hints; the `mending` status (a heal over time: its amount is hit points a second). `BUTTON.Gadget` (V, the d-pad's
+  right; nothing in the sim reads it yet: the riot shield's bash will). Events: `charge`, `overheat`, `busy`,
+  `toggle`, `use`, `deploy`, `detonate` (their cues are silent placeholders in `audio/cues.ts`: the items' looks sound
+  them); `entityEnd` gains the reason "replaced" (a deployable past `maxOwned`).
+- **Commands.** `aimZ`, `item`, `equip`, `seat` are optional and come out of `sanitizeCommand` with their defaults
+  (`aimZ` only when a finite height was given). `Command.item` raises an item as its key would (`holdItem`: carried,
+  usable, not worn); the bots choose through it. The sampler carries `Aim.z` as `aimZ` and latches `holdItem`,
+  `toggleWorn` and `takeSeat` for one tick; nothing calls them yet — the worn slots' keys come with the gas mask and
+  night vision (Phase 6), the loadout wheel and the seats later. `Command.seat` is sanitised and unread.
+- **One vertical aim** (`traceShot`): a round flies from the muzzle through its aim point. The command's `aimZ` at
+  `aimDist` when given — the line goes on past it to the first solid, the floor (coming down), or the first body whose
+  band it crosses inside its circle (the floor to its stance's top), through the side or down through the top; a
+  round aimed over a crouched body flies over it. Without one, chest to chest — the same rule with the aim point on
+  the first body's chest — gives exactly the old lines. The client sends no `aimZ` for a gun (chest to chest is what
+  a gun wants); a drone overhead or a mine on the floor will. `reaches()` (the bots' fire discipline) stays chest to
+  chest.
+- **The trigger kinds.** `burst`: `burst.count` rounds `60 / burst.rpm` apart per press, the button down or not;
+  then the trigger's own cycle (`60 / rpm`); a press during a burst is kept for the next; running dry ends it without
+  a click. `charge`: hold for `charge.time`; `"full"` goes off as it fills and, held on, charges the next after the
+  cycle (the R8), `"release"` on letting go full; early, lost (`charge` "cancel"). R and a press-Alt wait while a
+  burst runs or a charge builds; a switch and death release the trigger. Bots tap bursts, hold a full charge, and
+  hold a release charge until `charged`, then let go (`botPress` may answer "charge").
+- **Spin and heat.** `SpinDef` spins while its button (`by`: Fire, Alt, either) is held with the item up and the
+  hands free, runs down otherwise (in hand or not); `needsSpin` fires only at 1. `HeatDef`: every round heats by
+  `perShot`; what is not being fired (not fired this tick, cycle over) cools, in hand or put away; at `lockAt` it
+  locks (`overheat`) — no press, no round — until `unlockAt`. With the design's M134 numbers it locks after about
+  5 s of fire and frees 2.6 s later. The HUD draws a heat bar under the reload bar for an item that heats
+  (`HudModel.heat`, `overheated`, the "Overheated — cooling" hint).
+- **Modes and toggles.** `fireOf(def, item)` is the Fire a mode makes (its `fire` fields over the definition's,
+  frozen, made once); the hands, the spread's recovery, the crosshair and the bots' trigger read it. A mode's `tags`
+  add to the item's (`tagsOf`: "silenced" for the looks). The `toggle` behaviour, on a press: the next mode, or `on`
+  (`what: "worn"`: a light on a gun) — at once, or over its `time` as a channel (the USP-S's 1.2 s). Worn equipment
+  (the equipment category) is carried, never raised (`give` keeps it off the hand; one item per worn slot, a new one
+  takes the old one's place); `Command.equip` toggles the one in a slot over its `worn.toggle` (a channel). While on:
+  `passive.immune` lends tags, and a status whose `blockedBy` names one does not take (`statusBlocked`: the gas
+  mask); `passive.doses` scales a status's dose (`doseScale`: night vision's `blinded` × 1.6); a battery (its charge
+  is the instance's `mag`, seconds of use) drains, switches off flat and recharges off at `passive.recharge`; it
+  switches on only with a tenth of it back (`BATTERY_ON`). `passive.block` (the riot shield) and `raisedWith` are data
+  only: Phase 4 brings the shield.
+- **Channels** (`Soldier.busy`: what started it — the action's kind —, the item, seconds left of how many, the button
+  it needs held): the hands do nothing else meanwhile (no round, reload, scope; the item's spin runs down); letting
+  go of its button, a switch, G, E, death cancel it (`busy` "cancel"); done (`busy` "done"), the behaviour's `finish`
+  does what it does. P7d's channel bar reads `busy.left / busy.total`.
+- **Consume**: Fire held for `time`, then `use`, `heal` (at once, or `healOver` s as the `mending` status: whole points
+  every half second through `heal()`), the statuses its `cleanse` tags end, `refill` (every carried gun's reserve),
+  and `useUp` (infinite ammo never uses one up). **Deploy**: a spot first (the floor where the cursor is, within
+  `reach`, open, with a clear floor line and no prop; `reach` ahead; the wall face in front at `WALL_Z` 0.3 m), Fire
+  held for `time`, then the entity kind's `deploy` factory makes its record (given the action's `def`: a mine's
+  `MineDef`), owned by the soldier and its team; past `maxOwned` the oldest goes. **Detonate**: on a press, every
+  entity of the kind the soldier owns goes off through the kind's `detonate`; a detonator stays carried with none of
+  its stack left (`carried`), so what is out there can still be set off.
+- **Regen**: `AmmoUse.regen` puts whole rounds back while the item is not being fired, up to its magazine, no reserve
+  spent (the laser rifle's cell). The HUD shows a magazine with no reload.
+- **Weight**: `load(s)` over `s.items` (a stack weighs as many as it holds), exactly 1 within 8 kg; `maxSpeed` is the
+  held item's run speed × the load (× ½ walking); the statuses' speed and the stance come after. The spread's moving
+  penalty stays relative to the item's own run speed (a heavy load slows, it does not shake). `refillReserves(s)`
+  tops every carried gun's reserve up to a fresh one's (never lowering one).
+- **The bots.** `ItemDef.bot` (range, fireRange, burst, role; a blade's `reach`): today's five carry the old tables'
+  numbers. The choice (`weaponChoice`): its fighting items (hints with role "fight") in the inventory's BEST order,
+  the first gun with rounds that reaches the distance — one better than the gun in hand only within `BOT.swapBack` —,
+  else the last of them, else its blade. An item without hints is never chosen (and, held, fires one round a burst
+  from any range). A new gun wants its `bot` hints.
+- **Where it differs from §3.5.** `ConsumeAction.cleanse` is cleansing tags (P2's `cleansedBy`), not status ids;
+  `Passive.immune` lends tags a status's `blockedBy` names, not status ids. `BotHints` gained `reach`, and `botPress`
+  a third answer ("charge"); behaviours have no `reaches(action, dist)`: the hints decide. `ToggleAction.what: "worn"`
+  flips the `on` of the item the action is on; worn equipment has no action — `Command.equip` runs its toggle. The
+  channel's `Busy` gained `item` and `hold`; toggles are channels too. Heat cools only while the item is not being
+  fired (else the design's M134 would never lock). A battery's charge lives in `mag`, and recharges only with
+  `passive.recharge`. The Gadget button is bound but unread, `Command.seat` sanitised but unread.
+- **For the items of phases 3–6**, each is a definition (and a look, and — for the deployables — an entity kind):
+  the Glock-18 and the FAMAS are `modes` whose `fire.trigger` is `burst`, with `alt: { kind: "toggle", what: "mode",
+  time: 0 }`; the USP-S and the M4A1-S are modes of `damage` / `spread` / `tags: ["silenced"]` toggled over 1.2 s; the
+  R8 is `press: "charge"` (0.4 s, `"full"`); the CZ75-Auto `hold`; the M134 `spin` (`by: "either"`), `needsSpin`,
+  `heat` and its 18 kg (and `bot` hints); the laser rifle's cell `ammo.regen` with `heat` (its `beam` is Phase 4's);
+  the bandage and the medkit `consume`; the ammo box `deploy`s a `supply` kind (its factory and an E interaction,
+  Phase 6); mines, tripwires and a placed satchel `deploy` their kinds (Phase 5: each kind's `deploy` factory, its
+  trigger; the satchel's `detonate` sets off its payload, P4); the gas mask and night vision are worn equipment with
+  `immune` / `doses` / `battery` (bind their keys to the sampler's `toggleWorn`). Not done: the Negev's tightening
+  spread (one optional `SpreadDef` field), the riot shield's block and bash (Phase 4), the HUD's fire-mode label and
+  channel bar (P7d), and bots using anything but guns and blades (Phase 9).
+
 **P4 — Projectiles (F4)** (M; after P1.4, P2.1, P3a.2)
 1. `PROJECTILES`, `MOTIONS`, `PAYLOADS`; `he`, `flash`, `smoke` definitions with today's constants; `explodeHe` /
    `popFlash` / `popSmoke` become the payloads `blast` / `flash` / `area`; `FUSE` from the definitions; the bounce
@@ -1959,8 +2067,7 @@ know:
   3. *Model*: a `ModelDef` in `src/client/looks/model-<family>.ts` (P7b's parts kit), with its `anchors` (butt,
      muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
   The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
-  catalog, add its reference sounds to `audio/catalog.ts`. Until P3c moves the bots' tables onto the items, a bot
-  holding it takes their fallbacks (a burst of one, no fire range).
+  catalog, add its reference sounds to `audio/catalog.ts`. Give it `bot` hints (P3c) or bots never choose it.
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every

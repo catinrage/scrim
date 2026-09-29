@@ -63,7 +63,9 @@ const worn = (id: string, name: string, w: ItemDef["worn"]): ItemDef => ({
 const MASK = worn("test-toggle-mask", "Test gas mask", { slot: "face", toggle: 1, passive: { immune: ["gas-mask"] } });
 const MASK_2 = worn("test-toggle-mask-2", "Test gas mask, another", { slot: "face", toggle: 1, passive: { immune: ["gas-mask"] } });
 const GOGGLES = worn("test-toggle-goggles", "Test night vision", { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 } } });
-for (const d of [SELECTOR, SUPPRESSED, LIT, MASK, MASK_2, GOGGLES]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+/** A gun that fires as a 0.5 s charge fills. */
+const CHARGER: ItemDef = { ...carbine, id: "test-toggle-charger", name: "Test charge gun", fire: { ...carbineFire, trigger: { press: "charge", rpm: 60, charge: { time: 0.5, fire: "full" } } } };
+for (const d of [SELECTOR, SUPPRESSED, LIT, MASK, MASK_2, GOGGLES, CHARGER]) if (!ITEMS.has(d.id)) ITEMS.add(d);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const FACE = 0;
@@ -191,6 +193,19 @@ describe("worn equipment", () => {
     applyStatus(sim, bare, "blinded", 0.5, { source: "test", by: -1 });
     expect(statusAmount(s, "blinded")).toBeCloseTo(0.8, 12);
     expect(statusAmount(bare, "blinded")).toBe(0.5);
+  });
+
+  test("putting it on lets go of the trigger: a charge building is lost, and nothing fires until the hands are free", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 3.5, 4.5);
+    sim.give(s.id, MASK.id);
+    arm(sim, s, CHARGER.id);
+    const log = runTicks(sim, ticks(2), (i) => new Map([[s.id, cmd({ buttons: BUTTON.Fire, ...(i === ticks(0.25) ? { equip: FACE } : {}) })]]));
+    expect(of(log, "charge").map((e) => e.stage).slice(0, 2)).toEqual(["start", "cancel"]);
+    const done = of(log, "busy").find((e) => e.state === "done")!;
+    // Held on, it charges afresh once the mask is on: its round 0.5 s after that.
+    expect(of(log, "shot").every((e) => e.at > done.at)).toBe(true);
+    expect(of(log, "shot")).toHaveLength(1);
   });
 
   test("an empty slot, or hands already busy, toggle nothing; a second face item takes the first one's place", () => {

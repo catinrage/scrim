@@ -52,8 +52,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/core/` | Ported from Sonic Sense: `events` (typed emitter), `rng`, `math`, `noise`, `input` (`KEY_BINDINGS`: PLAN §4 keys plus G = drop; mouse buttons, wheel, stick aim) |
 | `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random`. Track notes: [tracks/sim.md](tracks/sim.md) |
 | `src/sim/types.ts` | Tick rate (64 Hz), units, ids (`Team`, `WeaponId`, `GrenadeKind`; the slots gave way to the inventory's categories in P3b), body constants |
-| `src/sim/command.ts` | `Command`, `BUTTON` bits, edge helpers, `sanitizeCommand` |
-| `src/sim/state.ts` | `SimState` (incl. `rules`, the world's `entities` and `nextMapId`, the changed tiles `tiles`, each team's `sightings`, the inventory's `nextItemUid`), `Soldier` (incl. `bot: BotBrain`, its status effects `status`, what it carries: `items`, `hand`, `lastHand`, `picks`, `busy`), `SmokeCloud`, `SimRules`, `Sighting` |
+| `src/sim/command.ts` | `Command` (P3c appended the optional `aimZ`, `item`, `equip`, `seat`), `BUTTON` bits (P3c: `Gadget`), edge helpers, `sanitizeCommand` (`AIM_Z_MAX`, `AIM_DIST_MAX`, `SEAT_MAX`) |
+| `src/sim/state.ts` | `SimState` (incl. `rules`, the world's `entities` and `nextMapId`, the changed tiles `tiles`, each team's `sightings`, the inventory's `nextItemUid`), `Soldier` (incl. `bot: BotBrain`, its status effects `status`, what it carries: `items`, `hand`, `lastHand`, `picks`, `busy`; P3c: the command's `aimZ`, a burst's `burstLeft`, a trigger's `charge`), `SmokeCloud`, `SimRules`, `Sighting` |
 | `src/sim/events.ts` | `SimEventMap` (every event in the plan, plus `leave` / `reset`) and the `SimEvent` union |
 | `src/sim/sim.ts` | `Sim` (implements `SimContext` = `state`, `map`, `world`, `hooks`, `emit`, `context.ts`): `step(commands)` (the soldiers, then the world's phases; `PHASE_STEPS` for what is not an entity yet: the status effects, the smoke), `addSoldier`, `removeSoldier`, `reset`, `setSkin`, `give` (an item: the give-weapon picker), `rules`, `stateHash`, `events`, `log` |
 | `src/sim/damage/` | The damage model (foundation F2, [design/foundation.md](design/foundation.md) §3.4, §5.2 P2): `types.ts` (`DamageInfo`, `DamageTypeDef`, `ResistanceProfile`, `HitZone`, `StatusDef`, `StatusInstance`, `TileChange` …), `damage.ts` (`applyDamage`: the one path every blow takes; `falloffDamage`, `absorbArmour`), `profiles.ts` (`resist`: scale, hit zone, facing armour, threshold; `hitZone`, `throughArmour`, `faceHit`), `status.ts` (`applyStatus`, `statusAmount`, `blindness`, `blindHold`, `deafness`, `statusMod`, `cleanse`, `endStatusesAtDeath`), `status-phase.ts` (`stepStatuses`: hold, fade, damage pulses), `heal.ts` (`heal`), `tiles.ts` (`damageTile`, `changeTile`, `tileHp`) |
@@ -64,9 +64,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/world/` | The world (foundation F1, [design/foundation.md](design/foundation.md) §3.3): `entity.ts` (`Entity`, `EntityKindDef`, `InteractDef`, `BodyShape`, `PHASE`, `PHASES`, `LAYER`, `MAP_IDS`), `kinds.ts` (`entityKinds()` = ENTITY_KINDS, `kindOf`, `addTestKind`), `world.ts` (`World`: the store over `state.entities` — `spawn`, `place`, `remove`, `get`, `all`, `runPhase` — and the hash's `near`, `along`, `verify`), `spatial-hash.ts` (`SpatialHash`, `HASH_CELL` 4 m, `HASH_PAD` 1 m), `interact.ts` (E: `interact`, `interactable`) |
 | `src/sim/placements.ts` | `SPAWNERS`: a map placement's kind → the entities it makes at populate (`item` → an item spawn); `spawnPlacements` |
 | `src/sim/smoke.ts` | `smokeExtent(cloud)`: radius and density by age — shared by LOS, the renderer's fog and the smoke visuals |
-| `src/sim/soldiers.ts` | Movement (run speed by weapon, accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
+| `src/sim/soldiers.ts` | Movement (run speed by weapon × the load, `items/weight.ts`; accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
 | `src/sim/content/` | The content registries (foundation P3a; [design/foundation.md](design/foundation.md) §3.2, §3.5): `categories.ts` (the eight inventory categories, 0–3 today's slots), `ammo.ts` (kinds of round), `items-legacy.ts` (today's five weapons and three grenades as item definitions, every number the old table had; the grenades' `PIN_TIME` / `THROW_TIME` / `REDRAW_TIME`), `kits.ts` (P3b: `SANDBOX_KIT`, what a soldier spawns with; `RACK_DEFAULTS`; P7a: `BOT_PRIMARIES`, the roster's bots' — data, not registries), `index.ts` (`CATEGORIES`, `AMMO`, `ITEMS` filled in one order, `CONTENT_REGISTRIES`, `contentHash`) |
-| `src/sim/items/` | Items v2, the sim side (foundation P3a, P3b): `types.ts` (`ItemDef`, the eleven `ActionDef` shapes, `TriggerDef`, `SpreadDef`, `AmmoUse` / `ReloadDef` …), `behaviours.ts` (`ActionBehaviour`, the `BEHAVIOURS` code registry by action kind), `trigger.ts` (`pullTrigger`: the trigger gate every firing behaviour goes through), `hands.ts` (`stepHands` once per tick per living soldier: timers, switching, E / G, reload, `useHeld`, recovery), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `mountOf`, `MUZZLE_DISTANCE`), the behaviours `hitscan.ts` (one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`), `melee.ts` (a swing), `throw.ts` (pin, hold, throw: `throwGrenade`), `zoom.ts` (`scopeTo`); `targets.ts` (who a round or a blade can hit); the inventory (P3b): `inventory.ts` (`ItemInstance`, `newItem`, `held`, `heldDef`, `handCategory`, `pickOf`, `owns`, `carried`, `nextOnBelt`, `stow` / `unstow`, `bestItem`, `lastFallback`, `fillKit`, HANDS), `switching.ts` (`equip`, `switchTo`, `cycleCategory`, `handleSwitching`: keys, a belt's key again, the wheel, Q; `useUp`: a kind used up in hand), `reload.ts` and `spread.ts` (moved here). Events name items by id (P7a): nothing converts an item to a legacy id |
+| `src/sim/items/` | Items v2, the sim side (foundation P3a, P3b): `types.ts` (`ItemDef`, the eleven `ActionDef` shapes, `TriggerDef`, `SpreadDef`, `AmmoUse` / `ReloadDef` …), `behaviours.ts` (`ActionBehaviour`, the `BEHAVIOURS` code registry by action kind), `trigger.ts` (`pullTrigger`: the trigger gate every firing behaviour goes through), `hands.ts` (`stepHands` once per tick per living soldier: timers, switching, E / G, reload, `useHeld`, recovery), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `mountOf`, `MUZZLE_DISTANCE`), the behaviours `hitscan.ts` (one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`), `melee.ts` (a swing), `throw.ts` (pin, hold, throw: `throwGrenade`), `zoom.ts` (`scopeTo`); `targets.ts` (who a round or a blade can hit); the inventory (P3b): `inventory.ts` (`ItemInstance`, `newItem`, `held`, `heldDef`, `handCategory`, `pickOf`, `owns`, `carried`, `nextOnBelt`, `stow` / `unstow`, `bestItem`, `lastFallback`, `fillKit`, HANDS), `switching.ts` (`equip`, `switchTo`, `cycleCategory`, `handleSwitching`: keys, a belt's key again, a given item — `holdItem` —, the wheel, Q; `useUp`: a kind used up in hand), `reload.ts` and `spread.ts` (moved here). Events name items by id (P7a): nothing converts an item to a legacy id. The mechanics (P3c): `weight.ts` (`load`), `carry.ts` (`carryItems`: once a tick over everything carried), `heat.ts`, `spin.ts`, `regen.ts` (magazines that refill, batteries), `modes.ts` (`fireOf`: the Fire a mode makes), `channel.ts` (`Soldier.busy`: channelled uses), `passives.ts` (worn equipment in `applyStatus`), and the behaviours `toggle.ts` (modes, on / off, `Command.equip`'s worn toggles), `consume.ts`, `deploy.ts`, `detonate.ts` |
 | `src/sim/items/switching.ts`, `items/reload.ts`, `loadout.ts` | Keys by category, the wheel, Q, a belt's next kind; reloads of an item's `ReloadDef` in a pair of hands (magazine stages, shells), `stageDuration`, `reloadOf`; `heldItem` (the gun or blade in hand), `setScope`, `resetLoadout` (the kit), and the tests' and debug API's shortcuts `putIn` / `holdNow` / `armWith` |
 | `src/sim/items/spread.ts`, `hitscan.ts`, `death.ts` | Spread cone of an aimed action in a hand state (`coneOf`; `spreadCone(s)` for the crosshair; the stance's steadiness × the statuses' accuracy), recoil patterns + seeded jitter; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at the muzzle's height, then circles); death (`killSoldier`: the score, the respawn clock, the statuses that end with it, the gun flung along the blow, `dropOnDeath`) |
 | `src/sim/drops.ts`, `pickup.ts`, `respawn.ts`, `dummies.ts` | Items on the floor and racks as entities (`PICKUP`: the very item instance let go of; `RACK`: `spawnDrop`, tumble, settle; racks and item spawns that refill with a fresh one, `placeRack`); E's use of an item (`pickUp`), G drop, swaps, `give` (`pickup.ts`); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies (`DUMMY`) |
@@ -76,7 +76,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
 | `src/sim/weather.ts` | Weather as the sim sees it (weather round, [tracks/weather.md](tracks/weather.md)): `windAt(rules, time)` (the one wind: the rules' base with deterministic gusts and veer; smoke drifts on it, and every drawing of wind reads the same function), `withinVisibility`, `CLEAR_VISIBILITY`, `DEFAULT_WIND` |
 | `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
-| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events (less far deafened), A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`) |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts`, `bot-arms.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events (less far deafened), A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`); what they fight with (`bot-arms.ts`, P3c: the items' hints `ItemDef.bot` — `hintsOf` —, and `weaponChoice` over everything carried, raised by `Command.item`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` (Dust Valley appended: floors asphalt / concrete / gravel, walls rock / concrete, flags `Lane` / `Paint` / `Bay`, prop `streetlight` + `STREET_ARM`, `PropSpec`, `MapDef.props` / `entities` / `roads` / `radarRange`, `MapData.entities` / `roads`) |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`), then the def's props anywhere, typed placements and road graph, all checked |
 | `src/sim/map-placements.ts` | What a map places for what comes next: `EntityPlacement` `{ kind, x, y, angle, params }`, the `PLACEMENT_KINDS` registry (car, pickup, humvee, tank, mg, mortar, drone-station, item: category, footprint, open sky), footprint helpers; the `RoadGraph` (nodes, edges with widths and kinds) and its checks (`roadsConnected`, `roadProblems`, `roadNeighbours`) |
@@ -211,6 +211,14 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   height (barrels, the well, racks, the range signs' boards) are no stems: level bullets and eye-to-eye sight pass
   over them, and their floor dead zones are not modelled. A bullet that runs out of range over a low block
   lands on its top (`impact` z = the top, nz 1, the top's surface). Notes: [tracks/heights.md](tracks/heights.md).
+- **One vertical aim** (`traceShot` in `sim/shot-line.ts`; the crouch round, foundation P3c): a round flies in a
+  straight line from the muzzle (the wielder's chest) through its aim point. By default — the aim every soldier takes
+  without a thought — chest to chest: the chest of the first body along the aim in plan where the round enters it,
+  else level (standing to standing that is `traceRay`, to the bit). A command's `aimZ` (at `aimDist`, sanitised to
+  0..20 m; `Soldier.aimZ`, `Wielder.aimZ`: null for none) replaces the default: the line goes on past it to the first
+  solid, the floor (coming down) or the first body whose band — the floor to its stance's top — it crosses inside its
+  circle, through the side or down through the top. The client sends no `aimZ` for a gun (a drone overhead and a mine
+  on the floor will); bots never do (`reaches()`, their fire discipline, is chest to chest).
 - **Line of sight** is one rule, `lineOfSight(map, smokes, ax, ay, bx, by, az = 0, bz = 0)` in `sim/los.ts`: the line
   rule between the two heights, and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than
   `SMOKE_SEE_DEPTH` (0.75 m) into it along the line (per cloud; a grazing chord hides nothing). Soldiers see each
@@ -325,14 +333,22 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (the blade swung), `explode.item`, `flash.item`, `smoke.item` (what was thrown); `ProjectileEntity.item` is the item
   thrown (its look), beside `def`, what flies. Gone: `sim/items/legacy.ts`, `DamageSource`, `shownSource`;
   `sim/weapons-data.ts` (a test fixture now). `grenadeOf` (sim/grenades.ts): only today's three grenades fly (P4).
-- **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
-  (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
-  which the bot fires walking in until the target is well inside the primary's reach.
+- **Appended state** (foundation P3c): `Soldier.aimZ`, `burstLeft`, `charge` (the last two also `HandState`'s),
+  `ItemInstance.locked`, `regen`, `Busy.item`, `hold`; `Command.aimZ`, `item`, `equip`, `seat` (optional),
+  `BUTTON.Gadget`; types `BotHints.reach`, `Passive.recharge`, `StatusDef.heal`, `WORN_SLOTS`, `ButtonState.bit`,
+  `ActionBehaviour.finish`, `EntityKindDef.deploy` / `detonate`, `DeploySpot`; content: today's weapons' `bot` hints,
+  the `mending` status. Events appended: `charge`, `overheat`, `busy`, `toggle`, `use`, `deploy`, `detonate`; the
+  `entityEnd` reason "replaced".
+- **Bots on long sightlines** (M6; the hints since P3c: `ItemDef.bot`, `BOT.swapBack`): no gun is fired from beyond
+  its reach (its hints' `fireRange`: Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a gun out of
+  reach gives way to a lesser one that reaches (`weaponChoice`, `sim/bot-arms.ts`: its guns best first, the knife
+  last), which the bot fires walking in until the target is well inside the better one's reach. An item without
+  hints is never a bot's weapon.
 - **Items** (foundation P3a, [design/foundation.md](design/foundation.md) §3.5): everything a soldier holds is an
   `ItemDef` in `ITEMS` (`src/sim/content/`), plain frozen data — a category (`CATEGORIES`: its index is today's slot),
   a weight, `ammo` (the rounds it loads from `AMMO`, magazine, reserve, a `ReloadDef`) and one `ActionDef` per button,
   Fire and Alt, whose `kind` picks the behaviour that runs it (`BEHAVIOURS`, `src/sim/items/behaviours.ts`: hitscan,
-  melee, throw and zoom today). The sim reads the definition of what is in hand (`heldDef(s)`), never an item's id, so
+  melee, throw and zoom for today's eight; toggle, consume, deploy and detonate since P3c). The sim reads the definition of what is in hand (`heldDef(s)`), never an item's id, so
   an item that is only data fires, swings and moves by its own numbers (`tests/sim-items-behaviours.test.ts`).
   `stepHands` keeps the old order and `useHeld` the old button order (a zoom Alt on its press → R → Fire → Alt's own
   action while Fire is up); every firing behaviour goes through `pullTrigger` (the kept press, dry fire, the shell
@@ -359,15 +375,30 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (`Soldier.items`: `ItemInstance` — its own `uid` from `state.nextItemUid`, `def`, `count` (a stack), `mag`,
   `reserve`, `ammo`, `mode`, `heat`, `spin`, `on`) by category index, then in the order they came; `hand` is the uid
   in hand (-1: nothing — a dead soldier whose gun flew; `heldDef` is then HANDS, bare hands), `lastHand` what Q goes
-  back to, `picks` per category the uid last held in it (what its key raises), `busy` a channelled use (null: none, P3c
-  brings the first). `Command.slot` is a category's index (sanitised to `CATEGORIES`): keys 1–4 as ever, 5–7 heavy,
+  back to, `picks` per category the uid last held in it (what its key raises), `busy` a channelled use (null: none; P3c's
+  `items/channel.ts`). `Command.slot` is a category's index (sanitised to `CATEGORIES`): keys 1–4 as ever, 5–7 heavy,
   deployables, consumables; a belt (a category that cycles: the grenades) moves to its next kind still carried on its
   key again; the wheel steps through the categories that hold something; Q falls back, when what was left is gone, to
   the one before it, then the knife, sidearm, primary, grenades, heavy, deployables, consumables. A kind used up stays
   on its belt at 0 until the next spawn (`carried`: one left, or infinite ammo); a throw uses one up (`useUp`: the next
   of it after its `redraw`, else the belt's next kind, else what was held before, else the best). Pickups carry the
   very instance let go of (magazine, reserve, uid); racks and item spawns a fresh one; E into a full category lets go
-  of its pick (a gun tossed aside), `give` the same. The spawn kit is data (`content/kits.ts`).
+  of its pick (a gun tossed aside), `give` the same. The spawn kit is data (`content/kits.ts`). A load over 8 kg
+  slows its soldier (`load`, `items/weight.ts`: 2.5 % of the run speed a kilogram, to 0.6; today's loadouts weigh
+  5.7–6.9 kg). `Command.item` raises a given item as its key would.
+- **Item mechanics** (foundation P3c, `src/sim/items/`; every one proven by test-only items, none used by today's
+  eight): the trigger's `burst` (count rounds per press at its own rate) and `charge` (hold to charge; fires full or
+  on release); `spin` (spins up while its button is held; `needsSpin` fires only at full spin) and `heat` (rounds heat
+  it; at `lockAt` it overheats — nothing fires — until it cools to `unlockAt`; the HUD's heat bar); `modes` (a mode
+  reshapes Fire: `fireOf`) and the `toggle` behaviour (the next mode, or on / off, at once or over a channel); worn
+  equipment (carried, never held; `Command.equip` toggles a worn slot over its toggle time; while on, its passive
+  keeps statuses its tags block off and scales doses — `applyStatus` — and its battery drains); `AmmoUse.regen`
+  (magazines that refill while not fired); channels (`Soldier.busy`: a consumable used, a deployable placed, a
+  toggle's time — the hands busy, cancelled by letting go, a switch, a drop or death); `consume` (heal — over time
+  as `mending` —, cleanse by tag, refill reserves), `deploy` (an entity kind's `deploy` factory at a spot on the
+  floor, ahead or on a wall; `maxOwned`) and `detonate` (every entity of a kind the soldier owns, through the kind's
+  `detonate`). `carryItems` runs heat, spin, regen and batteries after the hands each tick. Details and the recipes
+  for the items of phases 3–6: foundation §5.2 P3c.
 
 ### Maps
 
@@ -619,10 +650,13 @@ skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on
 
 `KEY_BINDINGS` (keyboard) plus the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
-arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, 1–7 the categories (`SLOT_ACTIONS`: 1–4 the
+arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, C crouch, V the gadget (the d-pad's right; the
+arm slot's action, unread until the riot shield), 1–7 the categories (`SLOT_ACTIONS`: 1–4 the
 primary, sidearm, knife, grenades — 4 again cycles the grenade kind —; 5–7 heavy, deployables, consumables),
 wheel / Q next, previous, last, Space respawn; Tab, M (the radar's zoom), F1 / `` ` `` and Esc are the ui track's (scoreboard, radar, panel,
-pause). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
+pause). The sampler also carries a vertical aim when the aim has one (`Aim.z` → `Command.aimZ`), and one-tick
+requests with no key yet (foundation P3c): `holdItem(uid)` (`Command.item`), `toggleWorn(slot)` (`Command.equip`),
+`takeSeat(index)` (`Command.seat`). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
 throw's distance); alt does nothing with a grenade in hand.
 `tests/integration-controls.test.ts` drives every binding through the sampler into the sim, and the `live` scenario
 does it with real key, mouse and wheel events. The ui appended gamepad menu actions (`menuUp`, `menuDown`,

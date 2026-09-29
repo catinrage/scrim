@@ -126,7 +126,7 @@ run in parallel.
   `sim/damage/` — `applyDamage` with damage types, resistance profiles, the damage hook, facing armour; statuses as
   data in the state, ticked in the status phase, with mods for movement, spread and bots; `heal`; the tile layer for
   breakable walls — every material unbreakable yet)
-- [~] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
+- [x] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
   current 5 weapons and 3 grenades with identical behaviour
   - [x] P3a Items: definitions and behaviours (sim only) — `ITEMS`, `CATEGORIES`, `AMMO` (`src/sim/content/`),
     today's eight as definitions (`WEAPONS` a view of them), the trigger gate and the hitscan, melee, throw and zoom
@@ -135,8 +135,13 @@ run in parallel.
     its magazine and uid on the floor), keys 1–7 by category (5–7 for heavy weapons, deployables, consumables), belts
     (the grenades: 4 again for the next kind), the wheel and Q over categories, `give` (`Sim.give`); the HUD's key
     strip and belts; the golden master unchanged byte for byte
-  - [ ] P3c Weight, the bots' item hints, `Command.aimZ` / `item` / `equip` / `seat`, and the new mechanics (burst,
-    charge, spin, heat, modes, consume, deploy, detonate)
+  - [x] P3c Weight (an 8 kg allowance: today's speeds kept, heavier is slower), the bots' item hints
+    (`ItemDef.bot`: the weapon choice runs over everything carried), `Command.aimZ` / `item` / `equip` / `seat` and
+    `BUTTON.Gadget` (V), one vertical aim (a given aim point, else chest to chest), and the mechanics every later item
+    is data for — bursts, charges, spin-up, heat and overheat (the HUD's heat bar), fire modes and the `toggle`
+    behaviour, worn equipment toggled by `Command.equip` (a gas mask's immunity, night vision's doses, batteries),
+    regen, `consume`, `deploy`, `detonate` — each proven by test-only items; the golden master unchanged byte for
+    byte
 - [ ] F4 Projectile framework
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
 - [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
