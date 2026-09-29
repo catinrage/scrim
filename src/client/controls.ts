@@ -22,6 +22,7 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["last", BUTTON.Last],
   ["respawn", BUTTON.Respawn],
   ["crouch", BUTTON.Crouch],
+  ["gadget", BUTTON.Gadget],
 ];
 
 /**
@@ -41,6 +42,11 @@ export const SLOT_ACTIONS: readonly (readonly [Action, number])[] = [
 export interface Aim {
   angle: number;
   dist: number;
+  /**
+   * Height of the aim point (m: `Command.aimZ`), given only where the cursor is on something to aim up or down at
+   * (a drone overhead, later). Absent: chest to chest, the sim's own vertical aim — what a gun wants.
+   */
+  z?: number;
 }
 
 /** The soldier holds a grenade with its pin pulled (letting go of Fire would throw it): a throw in hand, pinned. */
@@ -49,6 +55,10 @@ export const pinOut = (s: Soldier | undefined): boolean => !!s && s.alive && s.g
 export class CommandSampler {
   private latched = 0;
   private latchedSlot = -1;
+  /** One-shot requests for the next tick (foundation P3c): an item to hold, a worn slot to toggle, a seat to take (-1: none). */
+  private latchedItem = -1;
+  private latchedEquip = -1;
+  private latchedSeat = -1;
   /**
    * A menu took the controls while a pin was out: Fire stays held for it (a
    * menu never throws a grenade) until the player presses Fire again in play,
@@ -74,6 +84,21 @@ export class CommandSampler {
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
   }
 
+  /** Hold item `uid` on the next tick (`Command.item`: a loadout wheel, later). */
+  holdItem(uid: number): void {
+    if (this.enabled) this.latchedItem = uid;
+  }
+
+  /** Toggle the equipment worn in slot `slot` on the next tick (`Command.equip`, WORN_SLOTS: 0 face, 1 eyes, 2 arm). */
+  toggleWorn(slot: number): void {
+    if (this.enabled) this.latchedEquip = slot;
+  }
+
+  /** Move to seat `index` on the next tick (`Command.seat`: vehicles and emplacements, phases 7–8). */
+  takeSeat(index: number): void {
+    if (this.enabled) this.latchedSeat = index;
+  }
+
   /** Stand up in toggle mode (the soldier died, or the mode changed): the next crouch press goes down again. */
   standUp(): void {
     this.crouched = false;
@@ -93,11 +118,10 @@ export class CommandSampler {
   next(input: InputSource, aim: Aim, pinned = false): Command {
     if (!pinned) this.holdPin = false;
     if (!this.enabled) {
-      this.latched = 0;
-      this.latchedSlot = -1;
+      this.clearLatches();
       if (pinned) this.holdPin = true;
       // A menu never throws a grenade, nor stands a toggled crouch up.
-      return { moveX: 0, moveY: 0, aimAngle: aim.angle, aimDist: aim.dist, buttons: (pinned ? BUTTON.Fire : 0) | this.crouchBit(), slot: -1 };
+      return { moveX: 0, moveY: 0, aimAngle: aim.angle, aimDist: aim.dist, buttons: (pinned ? BUTTON.Fire : 0) | this.crouchBit(), slot: -1, ...aimZ(aim) };
     }
     let buttons = this.latched | this.crouchBit();
     // Held state for ordinary buttons; impulses only ever come from a latched press.
@@ -115,9 +139,23 @@ export class CommandSampler {
       aimDist: aim.dist,
       buttons,
       slot: this.latchedSlot,
+      ...aimZ(aim),
+      item: this.latchedItem,
+      equip: this.latchedEquip,
+      seat: this.latchedSeat,
     };
-    this.latched = 0;
-    this.latchedSlot = -1;
+    this.clearLatches();
     return cmd;
   }
+
+  private clearLatches(): void {
+    this.latched = 0;
+    this.latchedSlot = -1;
+    this.latchedItem = -1;
+    this.latchedEquip = -1;
+    this.latchedSeat = -1;
+  }
 }
+
+/** The command's vertical aim: the aim's height when it has one (else none: chest to chest). */
+const aimZ = (aim: Aim): { aimZ?: number } => (aim.z !== undefined ? { aimZ: aim.z } : {});

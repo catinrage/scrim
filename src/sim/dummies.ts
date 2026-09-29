@@ -8,7 +8,7 @@
  * body under LAYER.Body while it stands, stepping in the static phase.
  */
 import type { SimContext } from "./context";
-import { shownSource, type DamageInfo } from "./damage/damage";
+import type { DamageInfo } from "./damage/damage";
 import type { GameMap } from "./game-map";
 import type { HitInfo } from "./state";
 import { MAX_HP, SOLDIER_RADIUS, TICK_DT } from "./types";
@@ -76,7 +76,7 @@ export function createDummies(world: World, map: GameMap): void {
 function damageDummy(ctx: SimContext, d: DummyEntity, info: DamageInfo): number {
   if (d.resetTimer > 0) return 0;
   const damage = Math.max(0, info.damage);
-  const source = shownSource(info.source);
+  const source = info.source;
   d.hp = Math.max(0, d.hp - damage);
   d.lastHit = { attackerId: info.attackerId, source, angle: info.angle, damage, tick: ctx.state.tick, headshot: false };
   ctx.emit("hit", {

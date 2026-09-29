@@ -17,7 +17,6 @@ import { traceLine, type Target } from "../hitscan";
 import { heldDrop, heldDropAt } from "../stance";
 import type { ActionBehaviour } from "./behaviours";
 import { LAYER } from "../world/entity";
-import { weaponId } from "./legacy";
 import { targetsFor } from "./targets";
 import { botPressOf } from "./trigger";
 import type { ItemDef, MeleeAction } from "./types";
@@ -50,10 +49,10 @@ const near: number[] = [];
 /** One swing of `action`. */
 export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction): void {
   const aim = w.aim;
-  const weapon = weaponId(def);
+  const weapon = def.id;
   // Where the blade is (lower crouched): the action's height standing, exactly.
   const blade = action.height - (w.soldier ? heldDrop(w.soldier) : 0);
-  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w) });
+  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w), item: def.id });
   let best: Target | null = null;
   let bestD = Infinity;
   for (const t of targetsFor(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {

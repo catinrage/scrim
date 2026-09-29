@@ -10,7 +10,7 @@ import { SANDBOX_KIT } from "./content/kits";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
 import type { ItemId } from "./items/types";
-import type { DamageSource, Team } from "./types";
+import type { Team } from "./types";
 import { validSkin } from "./skins";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
@@ -19,7 +19,8 @@ import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
   attackerId: number;
-  source: DamageSource;
+  /** What dealt it: an item id or "world" (the kill feed's icon is its look's). */
+  source: string;
   /** Direction the damage travelled (radians): a body falls along it. */
   angle: number;
   damage: number;
@@ -247,6 +248,13 @@ export interface Soldier {
   picks: number[];
   /** A channelled use or a held E in progress (null: none; P3c brings the first). */
   busy: Busy | null;
+
+  // ------------------------------- appended (foundation P3c: the item mechanics, sim/items/)
+  /**
+   * Height of the aim point its last command gave (m; `Command.aimZ`): a round flies from the muzzle through it
+   * (sim/shot-line.ts). null: none given — chest to chest.
+   */
+  aimZ: number | null;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -498,6 +506,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     lastHand: NO_ITEM,
     picks: [],
     busy: null,
+    aimZ: null,
   };
   fillKit(s, uids, SANDBOX_KIT, primary);
   return s;

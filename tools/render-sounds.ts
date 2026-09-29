@@ -13,6 +13,10 @@
  * measurements in tools/render-sounds/jobs.ts). A full run then renders every
  * one-cue sound dry and fails if any rings longer than its voice-budget
  * `dur` (the engine releases the voice's nodes then).
+ *
+ * Renders are reproducible: each sound draws from a Math.random seeded by its
+ * name (render-sounds/page.ts), so the same code renders the same samples, and
+ * a change that must not move a sound is checked by comparing the WAVs.
  */
 import { chromium } from "playwright-core";
 import page from "./render-sounds/index.html";

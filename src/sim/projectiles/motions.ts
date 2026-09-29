@@ -17,7 +17,7 @@
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { DUMMY } from "../dummies";
-import { TICK_DT, type GrenadeKind } from "../types";
+import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { bounceOf, isAudible, stepGrenadeBody, type BounceBody, type Contact } from "./motion-bounce";
 import { bodyPost, type Post } from "./posts";
@@ -35,13 +35,6 @@ export interface Motion {
 }
 
 const TAU = Math.PI * 2;
-
-/**
- * A projectile's item as today's `bounce` and `rest` events name it: a
- * GrenadeKind, until the looks read every item by id (P7a widens the field;
- * an item the client has no look for makes no special sound or mark).
- */
-export const eventKind = (p: Readonly<ProjectileEntity>): GrenadeKind => p.item as GrenadeKind;
 
 // ------------------------------------------------------------------ bounce
 
@@ -98,13 +91,13 @@ const bounce: Motion = {
     for (const c of contacts) {
       if (!isAudible(c, body.bounce)) continue;
       p.bounces++;
-      ctx.emit("bounce", { grenadeId: p.id, kind: eventKind(p), x: c.x, y: c.y, z: c.z, nx: c.nx, ny: c.ny, nz: c.nz, surface: c.surface, speed: c.speed });
+      ctx.emit("bounce", { grenadeId: p.id, kind: p.item, x: c.x, y: c.y, z: c.z, nx: c.nx, ny: c.ny, nz: c.nz, surface: c.surface, speed: c.speed });
     }
     // Tumbling in the air; rolling on the ground spins it by its speed.
     if (p.resting) p.spinRate = 0;
     else if (p.vz === 0) p.spinRate = Math.hypot(p.vx, p.vy) / body.radius;
     p.angle = (p.angle + p.spinRate * TICK_DT) % TAU;
-    if (p.resting) ctx.emit("rest", { grenadeId: p.id, kind: eventKind(p), x: p.x, y: p.y, z: p.z });
+    if (p.resting) ctx.emit("rest", { grenadeId: p.id, kind: p.item, x: p.x, y: p.y, z: p.z });
   },
 };
 

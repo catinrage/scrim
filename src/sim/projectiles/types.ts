@@ -170,9 +170,13 @@ export interface FlashBangDef extends BangDef {
   readonly dazeFrom: number;
 }
 
-/** A flashbang (sim/projectiles/flash.ts): light → `blinded`, bang → `deafened` and `dazed`. */
+/**
+ * A flashbang (sim/projectiles/flash.ts): light → `blinded`, bang → `deafened`
+ * and `dazed`. (Its kind is "flashbang", the mechanism: no code names an item,
+ * and "flash" is the flashbang item's id.)
+ */
 export interface FlashPayload {
-  readonly kind: "flash";
+  readonly kind: "flashbang";
   /** The flash's height above where it went off (m). */
   readonly lift: number;
   readonly light: FlashLightDef;

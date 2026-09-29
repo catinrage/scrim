@@ -53,7 +53,7 @@ export const HE_BLAST = {
  * dazing past 0.4.
  */
 export const FLASHBANG_POP = {
-  kind: "flash",
+  kind: "flashbang",
   lift: 0.2,
   light: { near: 3, far: 18, reflectOpen: 0.42, reflectIn: 0.85, reflectNear: 1.5, reflectFar: 14, holdMax: 3, min: 0.03 },
   enclose: { rays: 16, near: 2, reach: 6, z: 1, from: 0.2, full: 0.9 },

@@ -42,8 +42,29 @@ export interface VoiceLength {
   dur: number;
 }
 
+/**
+ * Every render draws the same randomness — the synth's wobble, the debris,
+ * the noise buffers —: Math.random is seeded from the job's name before it
+ * renders, so two runs of the same code render the same samples, and the
+ * renders of a change can be compared with the ones before it sample for
+ * sample (a refactor that must not change a sound: `cmp` the WAVs).
+ */
+function seedRandom(name: string): void {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 0x01000193);
+  let a = h >>> 0;
+  // mulberry32
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /** Render a job; returns its channels with the pre-roll trimmed off. */
 async function render(job: Job, dry = false): Promise<{ channels: Float32Array[]; core: AudioCore }> {
+  seedRandom(job.name);
   const lead = Math.round((PRE_ROLL * SR) / QUANTUM) * QUANTUM;
   const total = lead + Math.ceil(job.seconds * SR);
   const ctx = new OfflineAudioContext(2, total, SR);

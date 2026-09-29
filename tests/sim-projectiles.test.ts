@@ -98,7 +98,7 @@ describe("today's grenades as projectile definitions", () => {
       bang: { near: 3, far: 14, throughWall: 0.5, min: 0.05, z: 1 },
     });
     expect(PROJECTILES.get("flash").payload).toEqual({
-      kind: "flash",
+      kind: "flashbang",
       lift: 0.2,
       light: { near: 3, far: 18, reflectOpen: 0.42, reflectIn: 0.85, reflectNear: 1.5, reflectFar: 14, holdMax: 3, min: 0.03 },
       enclose: { rays: 16, near: 2, reach: 6, z: 1, from: 0.2, full: 0.9 },
@@ -119,7 +119,7 @@ describe("today's grenades as projectile definitions", () => {
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
     for (const d of PROJECTILES.all) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
-      expect(["blast", "flash", "area", "none"]).toContain(d.payload.kind);
+      expect(["blast", "flashbang", "area", "none"]).toContain(d.payload.kind);
       if (d.payload.kind === "area") expect(d.payload.area).toBe("smoke");
       expect(Number.isFinite(d.fuse) && (d.fuse >= 0 || d.fuse === -1)).toBe(true);
       expect(d.radius > 0 && d.gravity >= 0 && d.drag >= 0).toBe(true);

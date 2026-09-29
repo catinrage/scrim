@@ -18,3 +18,9 @@ export const SANDBOX_KIT: Kit = { primary: "carbine", rest: ["sidearm", "knife",
 
 /** What a weapon rack holds when the map names nothing, by rack order (sim/drops.ts). */
 export const RACK_DEFAULTS: readonly ItemId[] = ["longshot", "scattergun", "carbine"];
+
+/** The primaries the sandbox roster's bots carry, by team, dealt in turn (client/game.ts addBots; the ui's roster). */
+export const BOT_PRIMARIES: readonly (readonly ItemId[])[] = [
+  ["carbine", "scattergun", "longshot"],
+  ["carbine", "longshot", "scattergun"],
+];

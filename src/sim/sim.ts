@@ -224,6 +224,8 @@ export class Sim implements SimContext {
   private stepSoldier(s: Soldier, cmd: Command): void {
     s.aim = cmd.aimAngle;
     s.aimDist = cmd.aimDist;
+    // A vertical aim when the command gives one (a drone overhead, a mine on the floor): else chest to chest.
+    s.aimZ = cmd.aimZ ?? null;
     // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
     stepStance(this, s, cmd);
     const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT);

@@ -1,10 +1,10 @@
 /**
  * Dust Yard's arsenal as item definitions (docs/design/foundation.md §3.5
  * "Today's eight items, as data"): the sandbox's five weapons and three
- * grenades with every number the weapon table had. `WEAPONS`
- * (sim/weapons-data.ts) is derived from these, and
- * tests/sim-items-legacy.test.ts compares it field by field with a frozen
- * copy of the table they replaced.
+ * grenades with every number the weapon table had:
+ * tests/sim-items-legacy.test.ts compares a view of them (tests/weapons-view.ts)
+ * field by field with a frozen copy of the table they replaced. Their looks
+ * are client/looks/item-looks-legacy.ts.
  */
 import type { ItemDef, ItemId, ProjectileId } from "../items/types";
 

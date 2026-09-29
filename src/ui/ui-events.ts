@@ -16,7 +16,7 @@ import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
 import { eyeHeight } from "../sim/stance";
-import { EYE_HEIGHT, type DamageSource, type Team } from "../sim/types";
+import { EYE_HEIGHT, type Team } from "../sim/types";
 import { ShownVitals } from "../client/shown-vitals";
 import { TracerClock } from "../client/tracer";
 
@@ -25,7 +25,8 @@ export interface FeedEntry {
   killerTeam: Team | -1;
   victim: string;
   victimTeam: Team | -1;
-  source: DamageSource;
+  /** What killed (an item, "world"): the row shows its look's icon. */
+  source: string;
   /** The local player killed or died. */
   local: boolean;
   /** The killer is the victim (own grenade). */

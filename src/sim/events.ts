@@ -5,14 +5,21 @@
  * APPEND-ONLY registry: add new event types or new optional fields, never
  * rename or remove. Positions are metres, angles radians (world axes).
  *
+ * What an event is about is an item id (foundation P7a widened `weapon`,
+ * `kind`, `from` / `to` and a blow's `source` from today's closed unions:
+ * the same strings for today's eight): any item of ITEMS, which the client
+ * finds its look by (client/looks). A blow's `source` is an item id or
+ * "world" (later an entity definition's).
+ *
  * `mountId?` (appended, foundation P3a.3) is on every event a pair of hands
  * emits — shot, bullet, impact, dryfire, reload, melee, scope, pin, throw:
  * the mount entity it came from (the flash goes on its barrel); absent for a
  * soldier's own hands, so `soldierId` alone says where.
  */
 import type { Surface } from "./map-types";
+import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
-import type { DamageSource, GrenadeKind, Team, WeaponId } from "./types";
+import type { Team } from "./types";
 
 export type BodyKind = "soldier" | "dummy";
 
@@ -24,7 +31,7 @@ export interface SimEventMap {
   /** A trigger pull (once per shot, even for 12 pellets): muzzle flash, sound, casing, kick. */
   shot: {
     soldierId: number;
-    weapon: WeaponId;
+    weapon: ItemId;
     /** Muzzle position and height. */
     x: number;
     y: number;
@@ -45,7 +52,7 @@ export interface SimEventMap {
   /** One bullet / pellet ray, from the muzzle to where it stopped. Tracers are drawn from these. */
   bullet: {
     soldierId: number;
-    weapon: WeaponId;
+    weapon: ItemId;
     x0: number;
     y0: number;
     x1: number;
@@ -66,7 +73,7 @@ export interface SimEventMap {
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
     soldierId: number;
-    weapon: WeaponId;
+    weapon: ItemId;
     x: number;
     y: number;
     z: number;
@@ -84,7 +91,7 @@ export interface SimEventMap {
     targetId: number;
     targetKind: BodyKind;
     attackerId: number;
-    source: DamageSource;
+    source: string;
     damage: number;
     armourDamage: number;
     hpLeft: number;
@@ -109,7 +116,7 @@ export interface SimEventMap {
     victimId: number;
     victimKind: BodyKind;
     killerId: number;
-    source: DamageSource;
+    source: string;
     x: number;
     y: number;
     /** Direction of the killing blow: the body falls along it. */
@@ -123,27 +130,27 @@ export interface SimEventMap {
   /** A bullet passed close to a soldier without hitting (whizz-by, camera flinch). */
   whizz: { soldierId: number; shooterId: number; x: number; y: number; distance: number };
   /** Trigger pulled on an empty magazine. */
-  dryfire: { soldierId: number; weapon: WeaponId; mountId?: number };
+  dryfire: { soldierId: number; weapon: ItemId; mountId?: number };
   /** A reload keyframe (start, magOut, magIn, shell, bolt) or its end / interruption. */
-  reload: { soldierId: number; weapon: WeaponId; stage: ReloadStage | "done" | "cancel"; mountId?: number };
+  reload: { soldierId: number; weapon: ItemId; stage: ReloadStage | "done" | "cancel"; mountId?: number };
   /**
    * Weapon switch started; the new weapon is ready after `drawTime`. `slot` is
    * the category raised (foundation P3b widened it from today's four slots to
    * a category index: 0–3 mean what they meant, CATEGORIES has the rest).
    */
-  switch: { soldierId: number; slot: number; from: WeaponId | null; to: WeaponId; drawTime: number };
-  /** Knife swing (hits arrive as `hit` / `impact`). */
-  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number };
+  switch: { soldierId: number; slot: number; from: ItemId | null; to: ItemId; drawTime: number };
+  /** Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). */
+  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string };
   /** Sniper scope level changed. */
   scope: { soldierId: number; level: number; mountId?: number };
   flashlight: { soldierId: number; on: boolean };
   /** Grenade pin pulled (fire or alt pressed with a grenade in hand). */
-  pin: { soldierId: number; kind: GrenadeKind; mountId?: number };
+  pin: { soldierId: number; kind: ItemId; mountId?: number };
   /** A grenade left the hand. */
   throw: {
     soldierId: number;
     grenadeId: number;
-    kind: GrenadeKind;
+    kind: ItemId;
     lob: boolean;
     x: number;
     y: number;
@@ -157,7 +164,7 @@ export interface SimEventMap {
   /** A grenade hit a wall face or the floor/roof. */
   bounce: {
     grenadeId: number;
-    kind: GrenadeKind;
+    kind: ItemId;
     x: number;
     y: number;
     z: number;
@@ -169,7 +176,7 @@ export interface SimEventMap {
     speed: number;
   };
   /** A grenade came to rest. */
-  rest: { grenadeId: number; kind: GrenadeKind; x: number; y: number; z: number };
+  rest: { grenadeId: number; kind: ItemId; x: number; y: number; z: number };
   /** HE detonation. `item` (appended, P7a): what was thrown (its look). */
   explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string };
   /** Flashbang pop. `item` (appended, P7a): what was thrown (its look). */
@@ -180,9 +187,9 @@ export interface SimEventMap {
   smoke: { grenadeId: number; smokeId: number; x: number; y: number; radius: number; duration: number; item?: string };
   smokeEnd: { smokeId: number };
   /** A weapon fell to the floor (death or drop). */
-  drop: { soldierId: number; dropId: number; weapon: WeaponId; x: number; y: number; vx: number; vy: number };
+  drop: { soldierId: number; dropId: number; weapon: ItemId; x: number; y: number; vx: number; vy: number };
   /** A weapon was picked up from the floor or a rack. */
-  pickup: { soldierId: number; dropId: number; weapon: WeaponId; fromRack?: boolean };
+  pickup: { soldierId: number; dropId: number; weapon: ItemId; fromRack?: boolean };
   /** A soldier left the game (sandbox: a bot removed). Forget anything kept per soldier. */
   leave: { soldierId: number };
   /**

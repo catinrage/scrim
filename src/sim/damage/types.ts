@@ -18,9 +18,8 @@ export interface DamageInfo {
   attackerId: number;
   /**
    * What did it: an item ("carbine", "he"), later an entity definition ("humvee")
-   * or what dosed a status — the kill feed's icon. Events and `lastHit` still
-   * carry today's `DamageSource` (the client's icons are keyed by it) until the
-   * looks take any id (P7a).
+   * or what dosed a status — the kill feed's icon (its look's). Events and
+   * `lastHit` carry it as it is (P7a).
    */
   source: string;
   /** Raw amount, whole points, before resistance and armour. */

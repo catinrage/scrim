@@ -6,7 +6,7 @@
  * `PayloadSource`), never a projectile.
  *
  * - **blast** — an explosion (sim/projectiles/blast.ts): today's HE.
- * - **flash** — a flashbang (sim/projectiles/flash.ts): light and bang.
+ * - **flashbang** — light and bang (sim/projectiles/flash.ts).
  * - **area** — an area starts where it went off: smoke today
  *   (sim/smoke-clouds.ts); fire, gas and flares with the areas framework (F5).
  * - **none** — nothing.
@@ -50,7 +50,7 @@ function startArea(ctx: SimContext, at: PayloadSource, payload: AreaPayload): vo
 /** Every payload, by kind. */
 const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kind: K }>> } = {
   blast,
-  flash: popFlash,
+  flashbang: popFlash,
   area: startArea,
   none: () => {},
 };

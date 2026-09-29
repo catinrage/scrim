@@ -1,0 +1,70 @@
+/**
+ * The looks scenarios (foundation F7; the model atlas, P7b):
+ *
+ *  - models: every primitive, flat and solid, in every material (a row per material, in the order of
+ *            client/looks/model-materials.ts; columns: flat box, solid box, tapered box, flat tube, solid tube, cone,
+ *            flat ball, solid ball, flat disc, solid disc, ring, rotary cluster, a tube turned across), the surface
+ *            patterns (ribs, serrations, frag grid, vents, knurling, slots, a bore), and a small armoured car built of
+ *            the same parts (its turret turned, its gun raised), on open sand at noon, golden hour and night (the
+ *            player's flashlight on the grid by night), close up and at play zoom.
+ *  - arsenal: today's weapons and grenades beside their ports to parts, in hand and on the floor (looks-arsenal.ts).
+ *  - arsenal-perf: the atlas's cost to the entities pass, six armed soldiers and twelve weapons on the floor
+ *            (looks-perf.ts).
+ */
+import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
+import { SHOW_STEP } from "../../src/client/looks/model-showcase";
+import { fail, run, type Scenarios } from "./common";
+import { arsenal } from "./looks-arsenal";
+import { arsenalPerf } from "./looks-perf";
+import { drawn, look, show, studio, type Display } from "./looks-kit";
+import { js, place, warmUp } from "./soldier-kit";
+
+/** The grid's corner on Dust Yard's open sand (east of the L wall), and its rows' spacing. */
+const GRID = { x: 40.4, y: 12.9, row: 0.1 } as const;
+const ROWS = MATERIAL_DEFS.length + 1;
+const CAR = { x: 44.6, y: 15.2 } as const;
+
+function gallery(): Display[] {
+  const list: Display[] = MATERIAL_DEFS.map((m, i) => ({ model: `show-${m.id}`, x: GRID.x, y: GRID.y + i * GRID.row, scale: 1 }));
+  list.push({ model: "show-details", x: GRID.x, y: GRID.y + MATERIAL_DEFS.length * GRID.row, scale: 1 });
+  list.push({ model: "show-turret", x: CAR.x, y: CAR.y, yaw: -0.5, scale: 1, shadow: 0.5, anim2: [0, 0.7, 0.18, 0] });
+  return list;
+}
+
+const WIDTH = 12 * SHOW_STEP;
+
+export const LOOKS_SCENARIOS: Scenarios = {
+  arsenal,
+  "arsenal-perf": arsenalPerf,
+  async models(page, snap) {
+    const ids = await studio(page, "noon");
+    // The player beside the grid, its flashlight toward it (on by night).
+    await place(page, ids[0]!, GRID.x - 0.9, GRID.y + 1.2, 0);
+    await run(page, `__echo.setAim(${GRID.x + 3}, ${GRID.y + 1.2})`);
+    await place(page, ids[1]!, 30, 6, 0);
+    await show(page, gallery());
+    await run(page, `__echo.debugStep(0.3)`);
+    await warmUp(page);
+    const cx = GRID.x + WIDTH / 2;
+    const thirds = [0, 1, 2].map((k) => GRID.y + ((k + 0.5) * ROWS * GRID.row) / 3);
+    for (const time of ["noon", "golden", "night"]) {
+      await run(page, `__echo.timeOfDay(${js(time)})`);
+      if (time === "night") await run(page, `(() => { const s = __echo.soldier(); if (!s.flashlight) __echo.debugStep(0.05, 60, { buttons: __echo.BUTTON.Flashlight }); })()`);
+      await look(page, cx + 1.2, GRID.y + (ROWS * GRID.row) / 2, 5.5);
+      await snap(`${time}-all`);
+      for (let k = 0; k < 3; k++) {
+        await look(page, cx, thirds[k]!, 1.1);
+        await snap(`${time}-rows${k + 1}`);
+      }
+      await look(page, CAR.x, CAR.y, 3.2);
+      await snap(`${time}-car`);
+      if (time === "noon") {
+        await look(page, cx + 1.2, GRID.y + 1.2, 15);
+        await snap(`${time}-play`);
+      }
+    }
+    if ((await drawn(page, "gallery")) !== ROWS + 1) fail("every showcase model should be drawn");
+    await show(page, null);
+    await run(page, `__echo.camera(null)`);
+  },
+};

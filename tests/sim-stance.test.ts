@@ -10,7 +10,7 @@ import { BUTTON } from "../src/sim/command";
 import { MOVE } from "../src/sim/soldiers";
 import { BODY_TOP, bodyTop, chestAt, chestHeight, CROUCH, crouchOf, eyeAt, eyeHeight, isCrouched, steadiness, strideOf } from "../src/sim/stance";
 import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
 
 const TICKS_DOWN = Math.ceil(CROUCH.time / TICK_DT - 1e-9);
