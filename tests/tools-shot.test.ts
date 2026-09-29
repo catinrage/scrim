@@ -51,8 +51,8 @@ describe("shot harness: opening a page", () => {
       () => null,
       (e: unknown) => e as Error,
     );
-    expect(err?.message).toContain(`the shaders were not built within ${LOAD_TIMEOUT / 1000} s`);
-    expect(err?.message).toContain("Timeout");
+    expect(err?.message).toContain("the page never got its shaders built");
+    expect(err?.message).toContain(`Timeout ${LOAD_TIMEOUT}ms exceeded`);
     expect(warmedUp(calls.evaluated)).toBe(false);
   });
 

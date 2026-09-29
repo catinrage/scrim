@@ -61,7 +61,8 @@ export async function waitForGame(page: Page): Promise<void> {
   );
   const fatal = (await page.evaluate(FATAL).catch(() => "")) as string;
   if (fatal) throw new Error(`the page failed to start:\n${fatal}`);
-  if (failure !== null) throw new Error(`the shaders were not built within ${LOAD_TIMEOUT / 1000} s: ${failure}`);
+  // `failure` says why: Playwright's "Timeout 180000ms exceeded" (LOAD_TIMEOUT), a crashed page …
+  if (failure !== null) throw new Error(`the page never got its shaders built: ${failure}`);
   await warmUp(page);
 }
 
