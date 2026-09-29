@@ -86,8 +86,9 @@ interface Body {
   /** A fallen body's shove by blasts (feedback round), and the pose drawn (the rig's, moved by it). */
   motion: CorpseMotion;
   shown: RigPose;
-  /** What it held last while alive: still in hand until its fall shows. */
+  /** What it held last while alive, and in which mode: still in hand until its fall shows. */
   hand: ItemId | null;
+  mode: number;
   /** Fallen: where it lies as the fog of war judges it (world, rig/fallen.ts lyingPoint). */
   lie: { x: number; y: number };
 }
@@ -136,7 +137,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, lie: { x: 0, y: 0 } };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 } };
       bodies.set(s.id, b);
     }
     return b;
@@ -171,6 +172,8 @@ export function soldierSystem(): ClientSystem {
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
     on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
     on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
+    on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
+    on("busy", (e) => bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (soldier(e.soldierId) && held(soldier(e.soldierId)!)?.mode) ?? 0));
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
     on("hit", (e) => {
@@ -276,7 +279,10 @@ export function soldierSystem(): ClientSystem {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
-      if (s.alive) b.hand = inHands(s);
+      if (s.alive) {
+        b.hand = inHands(s);
+        b.mode = held(s)?.mode ?? 0;
+      }
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
@@ -292,6 +298,7 @@ export function soldierSystem(): ClientSystem {
         aimX: toBody(aimX),
         aimY: toBody(aimY),
         inHand: s.alive ? inHands(s) : up ? b.hand : null,
+        mode: b.mode,
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,

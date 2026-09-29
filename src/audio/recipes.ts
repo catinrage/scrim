@@ -8,6 +8,7 @@ import type { RoomEcho } from "./echoes";
 import type { AudioCore, Voice } from "./engine";
 import type { Placement } from "./spatial";
 import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
+import { charge, toggle } from "./synth-mechanics";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
 import {
@@ -64,6 +65,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   dummyUp,
   step,
   rustle,
+  charge,
+  toggle,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

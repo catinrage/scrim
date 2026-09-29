@@ -32,9 +32,9 @@ function shotLayers(c: AudioCore, out: AudioNode, t: number, v: ShotVoice, level
   if (v.action) c.click(out, t + v.action.at, v.action.freq * w, v.action.gain * level);
 }
 
-/** A gun's shot: its look's voice (nothing for an item without one). */
+/** A gun's shot: its look's voice in the mode it fired in (nothing for an item without one). */
 export const shot: Recipe = (c, out, t, cue) => {
-  const voice = soundOf(cue.weapon)?.shot;
+  const voice = lookOf(cue.weapon, cue.mode)?.sound.shot;
   if (voice) shotLayers(c, out, t, voice, cue.gain);
 };
 
@@ -104,11 +104,18 @@ export const reload: Recipe = (c, out, t, cue) => {
   }
 };
 
-/** The reload's last stage, as the look says: the pump or bolt cycled, a slide released, or a charging handle. */
+/** The reload's last stage, as the look says: the pump or bolt cycled, a slide released, a cylinder shut, or a charging handle. */
 function boltSound(c: AudioCore, out: AudioNode, t: number, weapon: string | null, g: number): void {
   const bolt = soundOf(weapon)?.reload?.bolt;
   if (bolt === "cycle") {
     cycleSound(c, out, t, weapon, g);
+    return;
+  }
+  if (bolt === "cylinder") {
+    // A revolver's cylinder snapped shut: a solid, ringing clack.
+    c.click(out, t, 2900, 0.46 * g, 0.018);
+    c.tone(out, t, { f0: 560, f1: 400, decay: 0.05, gain: 0.22 * g });
+    c.ring(out, t + 0.003, 3100, [1, 2.2, 3.5], 0.12, 0.04 * g);
     return;
   }
   if (bolt === "slide") {

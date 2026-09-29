@@ -48,15 +48,15 @@ const SIGHT_STEP = 0.5;
 /** A bullet starts at the shot's drawn muzzle when the sim's muzzle is within this of it (m). */
 const MUZZLE_MATCH = 1.2;
 
-/** A gun's shots, by its look (none: an item that does not shoot, or has no look). */
-const gunLook = (item: ItemId): GunLook | undefined => lookOf(item)?.gun;
+/** A gun's shots, by its look in the mode it fired in (none: an item that does not shoot, or has no look). */
+const gunLook = (item: ItemId, mode?: number): GunLook | undefined => lookOf(item, mode)?.gun;
 
-/** A shot: flash, light, smoke, casing, kick — as the gun's look (client/looks) says. */
+/** A shot: flash, light, smoke, casing, kick — as the gun's look (client/looks) says, in the mode it fired in. */
 export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   fx.count("shot");
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
-  const item = lookOf(e.weapon);
+  const item = lookOf(e.weapon, e.mode);
   const look = item?.gun;
   if (!s || !item || !look) return;
   const local = s.id === ctx.localId;
@@ -96,13 +96,15 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     const v = rng.range(5, 11);
     glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, walls: true, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
   }
-  // The flash light: by day the sun drowns most of it, at night it lights the room.
-  const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
-  const lightReach = look.reach * (1 + DAY_REACH * (1 - fx.dark) + NIGHT_REACH * fx.dark);
-  const falloff = DAY_FALLOFF + (LIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
-  const at = { x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z };
-  keepLightOut(ctx.sim.map, s.x, s.y, at);
-  fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, falloff, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
+  // The flash light: by day the sun drowns most of it, at night it lights the room (a suppressed shot has none).
+  if (look.light > 0) {
+    const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
+    const lightReach = look.reach * (1 + DAY_REACH * (1 - fx.dark) + NIGHT_REACH * fx.dark);
+    const falloff = DAY_FALLOFF + (LIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
+    const at = { x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z };
+    keepLightOut(ctx.sim.map, s.x, s.y, at);
+    fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, falloff, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
+  }
   // A wisp of smoke drifting off the muzzle.
   const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
@@ -170,7 +172,8 @@ function endHeight(map: GameMap, e: SimEventMap["bullet"], ux: number, uy: numbe
 export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   fx.count("bullet");
   const { ctx, rng } = fx;
-  const look = gunLook(e.weapon);
+  const item = lookOf(e.weapon, e.mode);
+  const look = item?.gun;
   const pathLen = Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
   if (pathLen < 0.05) return;
   const m = fx.muzzles.get(e.soldierId);
@@ -204,7 +207,8 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const pellet = firesPellets(e.weapon);
   const style = pellet ? TRACER_LOOK.pellet : bright ? TRACER_LOOK.bright : TRACER_LOOK.plain;
   const w = look?.tracer ?? 1;
-  const k = rng.range(0.9, 1.1) * (pellet && bright ? 1.25 : 1);
+  // A suppressed round's tracer barely glows (its fire style's).
+  const k = rng.range(0.9, 1.1) * (pellet && bright ? 1.25 : 1) * (item ? (FIRE_STYLES[item.fire].tracerGlow ?? 1) : 1);
   const tier = bright ? TIER.Vital : TIER.Normal;
   if (fx.budget(ctx.lit, 1, tier) === 0) return;
   // The streak: the bolt plus a real frame's flight (slow motion: game time runs slower, the streak shortens).
@@ -237,14 +241,20 @@ function flinch(fx: FxEnv, e: SimEventMap["whizz"]): void {
   ctx.camera.shake(0.05 + 0.05 * (1 - Math.min(1, e.distance)));
 }
 
-/** A reload keyframe: at `magOut` the magazine falls from the gun and stays on the floor a while. */
+/**
+ * A reload keyframe: at `magOut` the magazine falls from the gun and stays on the floor a while — or a revolver's
+ * empties fall out of its cylinder all at once (its look's `dump`).
+ */
 export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   if (e.stage !== "magOut") return;
   fx.count("magOut");
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
-  const mag = gunLook(e.weapon)?.mag;
-  if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
+  const look = gunLook(e.weapon);
+  if (!s || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
+  if (look?.dump) dumpEmpties(fx, s, e.weapon, look.dump);
+  const mag = look?.mag;
+  if (!mag) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
   // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.
@@ -274,4 +284,38 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
     fadeIn: 1e-4,
     fadeOut: 3,
   });
+}
+
+/** A revolver's empties, out of its swung cylinder (the model's port anchor) all at once: a spill of brass tumbling down. */
+function dumpEmpties(fx: FxEnv, s: Soldier, weapon: ItemId, dump: NonNullable<GunLook["dump"]>): void {
+  const { ctx, rng } = fx;
+  const n = fx.budget(ctx.lit, dump.count, TIER.Normal);
+  const p = ejectAnchor(s, weapon);
+  const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(p.x), Math.floor(p.y))];
+  for (let i = 0; i < n; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const v = rng.range(0.15, 0.7);
+    ctx.lit.spawn({
+      x: p.x + Math.cos(a) * 0.012,
+      y: p.y + Math.sin(a) * 0.012,
+      z: p.z + rng.range(-0.01, 0.02),
+      vx: Math.cos(a) * v + s.vx * 0.8,
+      vy: Math.sin(a) * v + s.vy * 0.8,
+      vz: rng.range(-0.8, 0.3),
+      life: rng.range(CASING_LIFE[0], CASING_LIFE[1]),
+      size: dump.width,
+      color: dump.color,
+      gravity: 9.8,
+      kind: LIT_KIND.Casing,
+      stretch: dump.stretch,
+      walls: true,
+      restitution: floor.restitution + 0.08,
+      friction: 0.72,
+      slide: floor.slide,
+      angle: rng.range(0, Math.PI * 2),
+      spin: rng.range(8, 20) * (rng.chance(0.5) ? 1 : -1),
+      fadeIn: 1e-4,
+      fadeOut: 2,
+    });
+  }
 }

@@ -28,13 +28,15 @@ export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade";
  * How the rig reloads it (client/rig/reloads.ts), from its model's anchors:
  * a magazine at a rifle's tilt with the off hand on the charging handle, at a
  * pistol's, or with the firing hand working a bolt (`bolt-right`); shells
- * into a tube one by one, then the pump; nothing.
+ * into a tube one by one, then the pump; nothing; a revolver's cylinder
+ * swung out, emptied, loaded from a speedloader and snapped shut (`cylinder`:
+ * a magazine's stages, the model's cylinder hidden while it is out).
  */
-export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none";
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
-/** What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts). */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw";
+/** What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can. */
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -42,7 +44,11 @@ export type CasingSoundId = "brass" | "shell" | "none";
 /** A thrown one striking things: a solid body's clack, a hollow canister's ring over it. */
 export type BounceSoundId = "solid" | "hollow";
 /** The reload's last stage (a bolt, a slide, a charging handle), as heard: the charging handle, the slide released, the pump or bolt cycled. */
-export type BoltSoundId = "handle" | "slide" | "cycle";
+export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder";
+/** What a toggle sounds like and how the hands work it (the rig): a fire selector's click, a suppressor screwed on or off. */
+export type ToggleStyleId = "selector" | "suppressor";
+/** What a charge sounds like as it builds: a revolver's hammer drawn back. */
+export type ChargeSoundId = "hammer";
 
 /** A tweak to its hold's grip spot (m, in the aim frame): a longer gun sits a little further forward and up. */
 export interface HoldOffset {
@@ -71,6 +77,9 @@ export interface GunLook {
   readonly tracer: number;
   /** How its round's exit wound sprays the wall behind a body (client/wall-splash.ts). */
   readonly splash: SplashLook;
+  // appended (Phase 3: the revolver)
+  /** Empties that fall all at once on a reload (its `magOut`) out of where its port anchor is: a revolver's cylinder. */
+  readonly dump?: { readonly count: number; readonly width: number; readonly stretch: number; readonly color: RGB };
 }
 
 /** A thrown one, in flight, rolling and as its arc is predicted (client/systems/effects-grenades.ts). */
@@ -126,6 +135,11 @@ export interface SoundLook {
   readonly clatter?: number;
   /** Thrown: what it sounds like striking things. */
   readonly bounce?: BounceSoundId;
+  // appended (Phase 3: the item mechanics' sounds)
+  /** A charge building (its `charge` event's start): a revolver's hammer. */
+  readonly charge?: ChargeSoundId;
+  /** A toggle (a fire selector's click; a suppressor's thread, then its seat). */
+  readonly toggle?: ToggleStyleId;
 }
 
 /** Everything a player sees and hears of an item (ITEM_LOOKS, by the item's id). */
@@ -150,6 +164,27 @@ export interface ItemLook {
   readonly short?: string;
   /** Which gun a weapon rack's shader draws on it (render/glsl/entity-props-yard.ts: 0 a carbine, 1 a sniper, 2 a shotgun). */
   readonly rack?: number;
+  // appended (Phase 3: guns with modes)
+  /** What its modes change (ItemDef.modes, by the mode's id): a suppressor screwed on or off. */
+  readonly modes?: readonly ModeLook[];
+  /** How the hands work its toggle (the rig): a thumb on the selector, the off hand turning a can. */
+  readonly toggle?: ToggleStyleId;
+}
+
+/**
+ * How an item looks in one of its modes (`ItemDef.modes`: a USP-S or an M4A1-S with the can on or off): what
+ * differs from its look. The systems ask for the look in the mode a shot or an item instance says (`lookOf(item,
+ * mode)`); a mode without one looks as the item does.
+ */
+export interface ModeLook {
+  /** The mode it dresses (an ItemMode's id). */
+  readonly mode: string;
+  /** Drawn with this model (its anchors: the muzzle at the can's end or the barrel's). */
+  readonly model?: ModelId;
+  readonly fire?: FireStyleId;
+  readonly gun?: GunLook;
+  /** Its shot's voice. */
+  readonly shot?: ShotVoice;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

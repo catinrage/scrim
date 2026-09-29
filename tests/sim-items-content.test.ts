@@ -20,7 +20,8 @@ const finite = (n: number): boolean => Number.isFinite(n);
 describe("the content registries", () => {
   test("are filled in one fixed order: categories, ammunition, items (later packages append theirs)", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what).slice(0, 3)).toEqual(["category", "ammo", "item"]);
-    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([...TODAY]);
+    // Today's eight first, then the arsenal's families (content/arsenal/: their own files, their own tests).
+    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id).slice(0, TODAY.length)).toEqual([...TODAY]);
   });
 
   test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {
