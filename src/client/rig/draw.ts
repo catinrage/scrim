@@ -1,26 +1,24 @@
 /**
  * Draw calls for the soldier track's bodies: a soldier (its shadow, then the
- * body), a corpse, a training dummy, a dropped weapon, and a flashlight's
- * cone light. The soldier system (client/systems/soldiers.ts) decides what
- * to draw; these only turn a pose into entities. They run for every body
- * every frame and allocate nothing: EntityList.add copies its parameters at
- * once (one scratch set serves every draw), while the uExtra arrays and
- * lights it keeps by reference belong to each body (BodyBuffers).
+ * body), a corpse, a training dummy, and a flashlight's cone light. The
+ * soldier system (client/systems/soldiers.ts) and the dummy renderer
+ * (client/renderers/dummy.ts) decide what to draw; these only turn a pose
+ * into entities. They run for every body every frame and allocate nothing:
+ * EntityList.add copies its parameters at once (one scratch set serves every
+ * draw), while the uExtra arrays and lights it keeps by reference belong to
+ * each body (BodyBuffers).
  */
 import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import { traceLine, type HeightQuery } from "../../sim/hitscan";
-import type { PickupEntity } from "../../sim/drops";
 import type { Team } from "../../sim/types";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
-import { drawLying } from "../looks/model-draw";
-import { itemModelRow } from "../looks/model-items";
 import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
 import { DRAW_SCALE } from "./space";
 
-/** Draw order: drops on the floor, shadows, corpses and dummies, then soldiers (the local one last). */
+/** Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, then soldiers (the local one last). */
 export const ORDER = { drop: 3, shadow: 4, corpse: 4.5, dummy: 5, soldier: 6, local: 6.5 } as const;
 
 /** The ground ring under a body (entity-soldier-shadow.ts): none, the team's, the local player's. */
@@ -162,11 +160,6 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
   }
   quad.end();
   out.entities.add("dummy", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.dummy, set4(P0, x, y, facing, 1), set4(P1, rig.tiltDir, rig.tilt, time, seed)).depth = true;
-}
-
-/** A weapon lying (or tumbling) on the floor: its item's model (the `model` shader), at the soldiers' scale (rig/space.ts). */
-export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
-  drawLying(out, cam, itemModelRow(d.item.def), pos.x, pos.y, pos.z, pos.angle, ORDER.drop);
 }
 
 /** How far a gun's light stays from the face of a wall its barrel pokes into (m). */

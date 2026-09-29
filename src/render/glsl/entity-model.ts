@@ -6,12 +6,15 @@
  * every part, lit by LIGHTING at its true height, a rim light, the play-zoom
  * silhouette edge, the fog of war judged on the floor where it lies, the
  * weather's mist where each fragment is and the smoke veil; it writes its
- * depth (EntityDraw.depth).
+ * depth (EntityDraw.depth). Its fog of war is judged over its base point at
+ * the height uP[3].z gives: the floor it lies on (a weapon on the ground, on a
+ * rack's top) or the height it flies at (a grenade in the air).
  *
  * uP[0]: x, y, z, yaw — a legacy weapon (the atlas's legacy rest flag): where it lies; any other model: its origin
  * uP[1]: atlas row, pitch, roll, scale (< 0 the soldiers' draw scale, as items in hand; 0 or 1 life size; else ×)
  * uP[2]: action, light, spin, heat (the model's animation)
- * uP[3]: base x, y (where the fog of war judges it), the floor's height there, contact shadow strength (0 none)
+ * uP[3]: base x, y and height (where the fog of war judges it: the floor it lies on, or where it flies), contact
+ *        shadow strength (0 none; the shadow lies on that floor)
  * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
@@ -67,6 +70,6 @@ void main() {
     float sh = (1.0 - smoothstep(-soft, soft, sdRoundBox(q, size, min(size.y, soft)))) * uP[3].w;
     lay(s, sh, floorZ, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
   }
-  bodyOut(s, uP[3].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
+  bodyOutAt(s, uP[3].xy, uP[3].z, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
 }
 `;

@@ -1,0 +1,46 @@
+/**
+ * Entity renderers (foundation §3.10, F7, P7c): how each entity kind of the
+ * sim's world (sim/world/: `state.entities`) is drawn — one renderer per
+ * kind, found by the kind's id, in per-track lists (renderers-<track>.ts)
+ * merged by ENTITY_RENDERERS (index.ts), as client systems are. The
+ * `entities` client system (client/systems/entities.ts) walks the world in id
+ * order, interpolates each entity whose kind asks (the Interpolator, by
+ * `kindOf(e).interpolate`), applies the fog of war once and calls its
+ * renderer; it drops a renderer's per-entity state when its entity comes and
+ * goes (`entity`, `entityEnd`) and on a restart (`reset`).
+ */
+import type { Entity, EntityKindId } from "../../sim/world/entity";
+import type { DrawLists } from "../frame-builder";
+import type { Pose } from "../interpolate";
+import type { ClientContext, FrameInfo } from "../system";
+
+export interface EntityRenderer<E extends Entity = Entity> {
+  /** The entity kind it draws (an ENTITY_KINDS id: "dummy", "pickup", "projectile" …). */
+  readonly kind: EntityKindId;
+  /** Once, when the game starts: its own events (a dummy's wobble; later a mine's click, a hull going up). */
+  attach?(ctx: ClientContext): void;
+  /** Once a frame, before anything is drawn, seen or not: what it animates between ticks (a dummy's rig, a clock). */
+  update?(ctx: ClientContext, frame: FrameInfo): void;
+  /**
+   * Is it drawn? Default (the system's): unless it is an enemy's (a team the local player is not on) the local eye
+   * cannot see at its height (`Visibility.canSee`); what belongs to nobody (team -1) always is. `pose`: interpolated.
+   */
+  visible?(ctx: ClientContext, e: E, pose: Pose): boolean;
+  /** Draw one entity at its interpolated pose (the renderer may move `pose`: it is the frame's scratch). */
+  draw(ctx: ClientContext, frame: FrameInfo, e: E, pose: Pose, out: DrawLists): void;
+  /**
+   * Once a frame after the world's entities: what they left behind that is not an entity (yet) — the smoke
+   * grenade's canister under its cloud until the areas framework (P5) makes clouds entities.
+   */
+  drawAfter?(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void;
+  /** Forget what it keeps for entity `id`: it joined the world (an id reused after a restart) or left it. */
+  forget?(id: number, ended: boolean): void;
+  /** A restart: forget everything kept. */
+  reset?(): void;
+  /** What it keeps (per-entity entries), for the debug stats and the bounded-memory tests. */
+  held?(): number;
+  dispose?(): void;
+}
+
+/** A renderer is made once per game (it may keep per-entity state). */
+export type RendererFactory = () => EntityRenderer;

@@ -12,7 +12,6 @@ import type { CasterView } from "../../render/frame";
 import type { EntityShaderId } from "../../render/glsl/entities";
 import { PROP_INFO, STREET_ARM, type PropKind, type PropPlacement } from "../../sim/map-types";
 import { registerDebug } from "../debug-ext";
-import { lookOf } from "../looks";
 import { eyeSight } from "../visibility";
 import { OCC_ANGLES } from "../../render/occlusion-layout";
 import { occlusionRows, rowSeesAt, type RowLight } from "../sight";
@@ -23,9 +22,8 @@ import { worldStats } from "./world-debug";
 
 /** Draw order: ground props under the soldiers (5–6), tall things over them. */
 const ORDER = { ground: 2, roof: 3, palm: 60, lamp: 61, awning: 62 } as const;
+/** A rack is its trestle only: the gun on it is a world entity, drawn by the pickup renderer (client/renderers/pickup.ts). */
 const YARD_KIND: Partial<Record<PropKind, number>> = { barrel: 0, well: 1, rack: 2, sign: 3 };
-/** Which gun the rack's shader draws on it: the one its look names (client/looks `rack`; 0 when it names none). */
-const rackGun = (item: string | undefined): number => lookOf(item)?.rack ?? 0;
 /** How hot a lantern's glass and halo glow at full night; by day they burn lower (see lanternPower), still a warm spark in the shade. */
 const LANTERN_GLOW = 1.6;
 /** Opacity of an awning while someone stands under it. */
@@ -229,7 +227,7 @@ export function propsSystem(): ClientSystem {
             caster(i, p, 0);
             const r = p.kind === "well" ? 1.35 : p.kind === "rack" ? 0.8 : 0.55;
             const zHi = p.kind === "well" ? 2.15 : p.kind === "sign" ? 1.2 : 0.95;
-            const arg = p.kind === "rack" ? rackGun(p.weapon) : p.kind === "sign" ? Number(p.label ?? 0) : 0;
+            const arg = p.kind === "sign" ? Number(p.label ?? 0) : 0;
             projectedBounds(p.x, p.y, r * s, 0, zHi * s, 0, cam.x, cam.y, H, b);
             if (overlaps(b, view)) add(ctx, out, "prop", b, 0, ORDER.ground, four(P0, p.x, p.y, kind, p.rot), four(P1, p.seed, s, arg, 0));
           }

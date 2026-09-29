@@ -23,7 +23,7 @@ import type { ClientContext, ClientSystem } from "../system";
 import { drawSmokes, onBlind, onExplode, onFlash, onSmoke, smokeWisps } from "./effects-blasts";
 import { onSmokeCarve } from "./effects-carve";
 import { FxEnv } from "./effects-core";
-import { drawArc, drawGrenades, grenadeTrails, onBounce } from "./effects-grenades";
+import { drawArc, grenadeTrails, onBounce } from "./effects-grenades";
 import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
 import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impacts";
 import { Pools } from "./effects-pools";
@@ -64,20 +64,10 @@ export function effectsSystem(): ClientSystem {
         }),
         ev.on("step", (e) => onStep(env, e)),
         ev.on("bounce", (e) => onBounce(env, e)),
-        ev.on("explode", (e) => {
-          onExplode(env, e);
-          env.headings.delete(e.grenadeId);
-        }),
-        ev.on("flash", (e) => {
-          onFlash(env, e);
-          env.headings.delete(e.grenadeId);
-        }),
+        ev.on("explode", (e) => onExplode(env, e)),
+        ev.on("flash", (e) => onFlash(env, e)),
         ev.on("blind", (e) => onBlind(env, e)),
-        ev.on("smoke", (e) => {
-          onSmoke(env, e);
-          env.headings.delete(e.grenadeId);
-        }),
-        ev.on("smokeEnd", (e) => env.canisters.delete(e.smokeId)),
+        ev.on("smoke", () => onSmoke(env)),
         ev.on("smokeCarve", (e) => onSmokeCarve(env, e)),
         ev.on("leave", (e) => {
           env.muzzles.delete(e.soldierId);
@@ -123,8 +113,7 @@ export function effectsSystem(): ClientSystem {
       fx.shocks.draw(out.shocks);
       drawn.pools = pools.draw(out);
       fx.decals.flush(out.decals);
-      drawGrenades(fx, frame, out);
-      drawn.smokePuffs = drawSmokes(fx, out);
+      drawn.smokePuffs = drawSmokes(fx);
       drawn.arcDots = drawArc(fx, frame, out);
       post.draw(fx, frame, out.post, vitals ?? undefined);
     },
@@ -158,8 +147,8 @@ function debugStats(fx: FxEnv, ctx: ClientContext) {
     lights: fx.lights.count,
     shocks: fx.shocks.count,
     decals: fx.decals.counts,
-    /** Per-entity entries held (each is dropped when its grenade, cloud or soldier goes). */
-    held: { headings: fx.headings.size, canisters: fx.canisters.size, muzzles: fx.muzzles.size, nearMiss: fx.nearMiss.size },
+    /** Per-soldier entries held (each is dropped when its soldier goes; the grenades' are the renderers', __echo.ext.entities). */
+    held: { muzzles: fx.muzzles.size, nearMiss: fx.nearMiss.size },
     ...fx.stats,
   };
 }

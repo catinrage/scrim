@@ -73,18 +73,23 @@ export interface GunLook {
   readonly splash: SplashLook;
 }
 
-/** A thrown one, in flight, rolling and as its arc is predicted (client/systems/effects-grenades.ts). */
+/**
+ * A thrown one: its model in flight, rolling and at rest (client/renderers/projectile.ts), the arc predicted while
+ * it is held and the trail behind it (client/systems/effects-grenades.ts).
+ */
 export interface GrenadeLook {
-  /** Drawn size (m): half length and radius, a little larger than life to read from above. */
+  /** How much larger than life its model is drawn in the world (it reads from the camera's height). */
+  readonly scale: number;
+  /**
+   * Its sprite before it had a model (render/glsl/entity-grenade.ts: 0 a frag, 1 a flashbang, 2 a smoke canister),
+   * drawn half length × radius (m) — the arsenal scenario's originals; the trail flies at `radius`.
+   */
   readonly half: number;
   readonly radius: number;
-  /** Which of the grenade shader's looks draws it (render/glsl/entity-grenade.ts: 0 a frag, 1 a flashbang, 2 a smoke canister). */
   readonly shader: number;
   /** The predicted arc's dots (HDR), and the faint trail behind it in flight. */
   readonly arc: RGB;
   readonly trail: RGB;
-  /** A tube (a canister) rolls across its axis; a round frag along its heading. */
-  readonly tube: boolean;
   /** The ring where the predicted arc ends (m). */
   readonly ring: number;
 }
@@ -148,8 +153,6 @@ export interface ItemLook {
   readonly icon: IconId;
   /** A short label for a belt's chip on the HUD ("HE"); its name when absent. */
   readonly short?: string;
-  /** Which gun a weapon rack's shader draws on it (render/glsl/entity-props-yard.ts: 0 a carbine, 1 a sniper, 2 a shotgun). */
-  readonly rack?: number;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

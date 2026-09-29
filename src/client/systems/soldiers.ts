@@ -1,16 +1,15 @@
 /**
  * The soldiers (soldier track, M2): one CPU rig per soldier (client/rig/),
  * fed the interpolated sim position, the aim and the sim's events, drawn by
- * the soldier shader with its sun and contact shadows; training dummies that
- * wobble, fall and stand back up; weapons lying on the floor; the bodies of
- * the fallen, which stay a while after their soldier respawns and which an
- * HE blast shoves away (rig/corpse-push.ts); and flashlights (shadowed cone
- * lights from the weapon's light).
+ * the soldier shader with its sun and contact shadows; the bodies of the
+ * fallen, which stay a while after their soldier respawns and which an HE
+ * blast shoves away (rig/corpse-push.ts); and flashlights (shadowed cone
+ * lights from the weapon's light). Training dummies and weapons on the floor
+ * are world entities, drawn by their renderers (client/renderers/, P7c).
  *
- * A blow is felt when its tracer arrives (client/tracer.ts): the flinch, the
- * fall and a dummy's wobble wait for it, the rig keeps the gun in hand
- * meanwhile, and the gun the fallen lets go of is drawn behind the sim from
- * the moment the fall shows (rig/drop-lag.ts).
+ * A blow is felt when its tracer arrives (client/tracer.ts): the flinch and
+ * the fall wait for it, and the rig keeps the gun in hand meanwhile (the gun
+ * the fallen lets go of waits for the fall too: renderers/pickup.ts).
  *
  * A body goes down on its own floor, short of walls and props: along the
  * killing blow when there is room, else turned along the wall, lying flat
@@ -29,8 +28,6 @@ import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
 import { blindness } from "../../sim/damage/status";
-import { PICKUP, type RackEntity } from "../../sim/drops";
-import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
 import { held } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
@@ -46,9 +43,7 @@ import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
 import { beginFallen, clearFallen, endFallen, fallenKey, lyingPoint, publishFallen } from "../rig/fallen";
-import { DropLag } from "../rig/drop-lag";
-import { DummyRig } from "../rig/dummy";
-import { addFlashlight, bodyBuffers, drawDrop, drawDummy, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
+import { addFlashlight, bodyBuffers, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
@@ -96,8 +91,6 @@ export interface SoldierStats {
   drawn: number;
   hidden: number;
   corpses: number;
-  dummies: number;
-  drops: number;
   flashlights: number;
 }
 
@@ -109,9 +102,8 @@ function inHands(s: Soldier): ItemId | null {
 
 export function soldierSystem(): ClientSystem {
   const bodies = new Map<number, Body>();
-  const dummies = new Map<number, { rig: DummyRig; buf: Float32Array; seed: number }>();
   const corpses: Corpse[] = [];
-  const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 };
+  const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
@@ -128,9 +120,8 @@ export function soldierSystem(): ClientSystem {
   const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
   const vel = { vx: 0, vy: 0, vz: 0 };
   let now = 0;
-  /** Flinches and falls wait for the tracer (keys: `s<id>` soldiers, `d<id>` dummies); `at` is told in frame time. */
+  /** Flinches and falls wait for the tracer (keys: `s<id>`); `at` is told in frame time. */
   const tracers = new TracerClock();
-  const lagged = new DropLag();
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -140,14 +131,6 @@ export function soldierSystem(): ClientSystem {
       bodies.set(s.id, b);
     }
     return b;
-  };
-  const dummyOf = (id: number) => {
-    let d = dummies.get(id);
-    if (!d) {
-      d = { rig: new DummyRig(), buf: new Float32Array(64), seed: ((id * 0.618034) % 1 + 1) % 1 };
-      dummies.set(id, d);
-    }
-    return d;
   };
 
   function attach(ctx: ClientContext): void {
@@ -173,48 +156,31 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
+    // A dummy's blows are its renderer's (renderers/dummy.ts).
     on("hit", (e) => {
-      const dummy = e.targetKind === "dummy";
-      tracers.when(`${dummy ? "d" : "s"}${e.targetId}`, e.attackerId, e.source, e.x, e.y, () => {
-        if (dummy) dummyOf(e.targetId).rig.onHit(e.angle, e.damage + e.armourDamage);
-        else bodies.get(e.targetId)?.rig.onHit(e.angle, e.damage + e.armourDamage);
-      });
+      if (e.targetKind === "dummy") return;
+      tracers.when(`s${e.targetId}`, e.attackerId, e.source, e.x, e.y, () => bodies.get(e.targetId)?.rig.onHit(e.angle, e.damage + e.armourDamage));
     });
     on("death", (e) => {
-      const dummy = e.victimKind === "dummy";
-      const flight = tracers.delay(e.killerId, e.source, e.x, e.y);
+      if (e.victimKind === "dummy") return;
       // Down on its own floor, short of walls: along the blow, or turned along the wall, or crumpled against it.
-      const lay = dummy ? undefined : layFall(ctx.sim.map, e.x, e.y, e.angle);
-      tracers.when(`${dummy ? "d" : "s"}${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => {
-        if (dummy) dummyOf(e.victimId).rig.onDeath(at, e.angle);
-        else {
-          bodies.get(e.victimId)?.rig.onDeath(at, e.angle, lay);
-          lagged.reveal(e.victimId, flight);
-        }
-      });
+      const lay = layFall(ctx.sim.map, e.x, e.y, e.angle);
+      tracers.when(`s${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => bodies.get(e.victimId)?.rig.onDeath(at, e.angle, lay));
     });
-    // The gun a soldier lets go of as it dies waits for its fall to show.
-    on("drop", (e) => {
-      if (!soldier(e.soldierId)?.alive && tracers.pending(`s${e.soldierId}`)) lagged.hold(e.dropId, e.soldierId);
-    });
-    on("dummyReset", (e) => dummyOf(e.dummyId).rig.onReset(t()));
     on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
     // Blasts shove the fallen once the tick's deaths are in (a body the blast killed flies too).
     on("explode", (e) => blasts.push({ x: e.x, y: e.y, z: e.z }));
     on("leave", (e) => {
       tracers.cancel(`s${e.soldierId}`);
-      lagged.prune(() => true, e.soldierId);
       bodies.delete(e.soldierId);
       flashes.delete(e.soldierId);
       publishPose(e.soldierId, null);
     });
     on("reset", () => {
       bodies.clear();
-      dummies.clear();
       corpses.length = 0;
       blasts.length = 0;
       flashes.clear();
-      lagged.clear();
       clearPoses();
       clearFallen();
     });
@@ -311,15 +277,6 @@ export function soldierSystem(): ClientSystem {
       if (b) b.seen = damp(b.seen, visible(ctx, s, b) ? 1 : 0, SEEN_RATE, frame.realDt);
     }
     for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
-    for (const d of ctx.sim.world.all(DUMMY)) dummyOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
-    if (lagged.size > 0) {
-      const world = ctx.sim.world;
-      lagged.prune((id) => world.get(id)?.kind === PICKUP.id);
-      for (const d of world.all(PICKUP)) {
-        frame.interp.pose(d.id, d.x, d.y, d.z, d.angle, frame.alpha, interp);
-        lagged.record(d.id, frame.time, interp, Math.hypot(d.vx, d.vy, d.vz) > 1e-3);
-      }
-    }
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
     // Where each fallen body lies now, so the blood it bleeds can follow it (rig/fallen.ts).
     beginFallen();
@@ -335,7 +292,7 @@ export function soldierSystem(): ClientSystem {
     const cam = ctx.camera.view();
     const state = ctx.sim.state;
     const me = ctx.sim.soldier(ctx.localId);
-    stats.drawn = stats.hidden = stats.corpses = stats.dummies = stats.drops = stats.flashlights = 0;
+    stats.drawn = stats.hidden = stats.corpses = stats.flashlights = 0;
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
       const friendly = !me || me.team === c.team;
@@ -352,19 +309,6 @@ export function soldierSystem(): ClientSystem {
       look.crouch = 0;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
-    }
-    for (const d of ctx.sim.world.all(DUMMY)) {
-      const r = dummyOf(d.id);
-      drawDummy(out, cam, r.rig, d.x, d.y, d.facing, r.seed, frame.time, r.buf);
-      stats.dummies++;
-    }
-    for (const d of ctx.sim.world.all(PICKUP)) {
-      // A rack draws the gun on it (the props system); an item spawn has no rack: its gun lies here.
-      if (d.rack >= 0 && ((ctx.sim.world.get(d.rack) as RackEntity | undefined)?.prop ?? -1) >= 0) continue;
-      frame.interp.pose(d.id, d.x, d.y, d.z, d.angle, frame.alpha, interp);
-      if (!lagged.pose(d.id, frame.time, interp)) continue;
-      drawDrop(out, cam, d, interp);
-      stats.drops++;
     }
     for (const s of state.soldiers) {
       const b = bodyOf(s);
