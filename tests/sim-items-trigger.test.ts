@@ -67,7 +67,7 @@ function gun(id: string, mag: number, reserve: number) {
   const run = (n: number, held: (i: number) => boolean): void => {
     for (let i = 0; i < n; i++) tick(held(i));
   };
-  return { h, item, events, rounds, tick, run, ofType: (type: string) => events.filter((e) => e.type === type) };
+  return { h, w, item, events, rounds, tick, run, ofType: (type: string) => events.filter((e) => e.type === type) };
 }
 
 describe("the trigger gate", () => {
@@ -147,6 +147,12 @@ describe("the trigger gate", () => {
     g.tick(true);
     expect(g.ofType("dryfire")).toHaveLength(2);
     expect(g.ofType("reload")).toHaveLength(0);
+  });
+
+  test("a trigger kind with no rule yet is refused, not fired as a hold", () => {
+    const g = gun("carbine", 30, 0);
+    const burst: HitscanAction = { ...(ITEMS.get("carbine").fire as HitscanAction), trigger: { press: "burst", rpm: 900, burst: { count: 3, rpm: 900 } } };
+    expect(() => pullTrigger({} as SimContext, g.w, g.item, ITEMS.get("carbine"), burst, { held: true, pressed: true, cycling: false }, () => {})).toThrow(/burst/);
   });
 
   test("a fresh press with a shell in the tube cuts a shell reload short and fires; a magazine reload spends the press", () => {

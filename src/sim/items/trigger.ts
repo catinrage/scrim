@@ -57,7 +57,9 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     return false;
   }
   const { held, pressed } = button;
-  const tapped = action.trigger.press === "press";
+  const press = action.trigger.press;
+  if (press !== "hold" && press !== "press") throw new Error(`No rule for a "${press}" trigger yet (P3c brings bursts and charges)`);
+  const tapped = press === "press";
   if (tapped && pressed) h.triggerArmed = true;
   // Let go with more than TRIGGER_BUFFER of the cycle to run: that press is spent (a quick click near its end is kept).
   if (!held && h.fireCooldown > TRIGGER_BUFFER) h.triggerArmed = false;
