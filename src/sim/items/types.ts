@@ -315,8 +315,12 @@ export interface ItemMode {
   readonly tags: readonly string[];
 }
 
+/** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (a riot shield). */
+export const WORN_SLOTS = ["face", "eyes", "arm"] as const;
+export type WornSlot = (typeof WORN_SLOTS)[number];
+
 export interface WornDef {
-  readonly slot: "face" | "eyes" | "arm";
+  readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
   readonly raisedWith?: readonly CategoryId[];

@@ -247,6 +247,13 @@ export interface Soldier {
   picks: number[];
   /** A channelled use or a held E in progress (null: none; P3c brings the first). */
   busy: Busy | null;
+
+  // ------------------------------- appended (foundation P3c: the item mechanics, sim/items/)
+  /**
+   * Height of the aim point its last command gave (m; `Command.aimZ`): a round flies from the muzzle through it
+   * (sim/shot-line.ts). null: none given — chest to chest.
+   */
+  aimZ: number | null;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -498,6 +505,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     lastHand: NO_ITEM,
     picks: [],
     busy: null,
+    aimZ: null,
   };
   fillKit(s, uids, SANDBOX_KIT, primary);
   return s;

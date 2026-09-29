@@ -6,6 +6,7 @@
  * (wheel, number keys) are latched by the client until a tick consumes them.
  */
 import { CATEGORIES } from "./content";
+import { WORN_SLOTS } from "./items/types";
 
 /** Button bits. APPEND-ONLY (bits are part of the network format later). */
 export const BUTTON = {
@@ -32,6 +33,12 @@ export const BUTTON = {
   // appended (the crouch round, sim/stance.ts)
   /** Crouch while held: lower (eye, chest, body), slower, silent, steadier. The client turns a toggle into a hold. */
   Crouch: 1 << 11,
+  // appended (foundation P3c)
+  /**
+   * The gadget (V): the arm slot's action — the riot shield's bash (Phase 4). Nothing in the sim reads it yet: its
+   * first item does.
+   */
+  Gadget: 1 << 12,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
 
@@ -61,7 +68,27 @@ export interface Command {
    * (Foundation P3b widened it from today's four slots.)
    */
   slot: number;
+  // appended (foundation P3c: docs/design/foundation.md §3.5 "Commands"; optional, so today's literal commands stay valid)
+  /**
+   * Height of the aim point (m, 0..AIM_Z_MAX): a round flies from the muzzle through it, `aimDist` along the aim
+   * (sim/shot-line.ts) — at a drone overhead, at a mine on the floor. Absent: chest to chest, the aim every soldier
+   * takes without a thought (a round goes to the chest of the first body along the aim, else level).
+   */
+  aimZ?: number;
+  /** Hold this item (a uid the soldier carries) now: the bots' choice, later a loadout wheel. -1 (or absent): none. */
+  item?: number;
+  /** Toggle the equipment worn in this slot (WORN_SLOTS: 0 face, 1 eyes, 2 arm). -1 (or absent): none. */
+  equip?: number;
+  /** Move to this seat of what the soldier rides (phases 7–8; nothing reads it yet). -1 (or absent): none. */
+  seat?: number;
 }
+
+/** The highest aim point a command may give (m): above any roof and a drone's flight. */
+export const AIM_Z_MAX = 20;
+/** The farthest aim point a command may give (m): a mortar's targeting reaches across a big map. */
+export const AIM_DIST_MAX = 512;
+/** Seats a command may name (phases 7–8: the most any vehicle or emplacement has). */
+export const SEAT_MAX = 16;
 
 export function idleCommand(aimAngle = 0): Command {
   return { moveX: 0, moveY: 0, aimAngle, aimDist: 4, buttons: 0, slot: -1 };
@@ -75,7 +102,13 @@ export const pressedNow = (cur: number, prev: number, b: number): boolean => (cu
 /** True on the tick a button goes up. */
 export const releasedNow = (cur: number, prev: number, b: number): boolean => (cur & b) === 0 && (prev & b) !== 0;
 
-/** Clamp a command to valid ranges (the sim never trusts its input). */
+/** An index in [0, n), or -1: what `item`, `equip` and `seat` accept (absent, fractional or out of range: none). */
+const indexIn = (v: number | undefined, n: number): number => (v !== undefined && Number.isInteger(v) && v >= 0 && v < n ? v : -1);
+
+/**
+ * Clamp a command to valid ranges (the sim never trusts its input). The appended fields come out with their
+ * defaults (`item`, `equip`, `seat` -1), `aimZ` only when a finite height was given.
+ */
 export function sanitizeCommand(c: Command): Command {
   let mx = Number.isFinite(c.moveX) ? c.moveX : 0;
   let my = Number.isFinite(c.moveY) ? c.moveY : 0;
@@ -90,8 +123,13 @@ export function sanitizeCommand(c: Command): Command {
     moveX: mx,
     moveY: my,
     aimAngle: Number.isFinite(c.aimAngle) ? c.aimAngle : 0,
-    aimDist: Number.isFinite(c.aimDist) ? Math.max(0, Math.min(64, c.aimDist)) : 4,
+    aimDist: Number.isFinite(c.aimDist) ? Math.max(0, Math.min(AIM_DIST_MAX, c.aimDist)) : 4,
     buttons: (c.buttons | 0) & 0xffff,
     slot,
+    // appended (foundation P3c)
+    ...(c.aimZ !== undefined && Number.isFinite(c.aimZ) ? { aimZ: Math.max(0, Math.min(AIM_Z_MAX, c.aimZ)) } : {}),
+    item: indexIn(c.item, Number.MAX_SAFE_INTEGER),
+    equip: indexIn(c.equip, WORN_SLOTS.length),
+    seat: indexIn(c.seat, SEAT_MAX),
   };
 }
