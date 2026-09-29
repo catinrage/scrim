@@ -3,7 +3,8 @@
  * Time of day (presets and a slider), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
  * infinite ammo and grenades, armour, bots per team with AI and fire
- * switches, slow motion, and the debug views. Every control writes
+ * switches, slow motion, the Give group (ui/give-picker.ts: any item into
+ * the player's hands, refill ammo), and the debug views. Every control writes
  * `settings` and calls applySettings(), or uses the sim's sandbox actions
  * (bots), so each one really changes the game.
  */
@@ -14,6 +15,7 @@ import type { Sim } from "../sim/sim";
 import type { Team } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
+import { givePicker } from "./give-picker";
 import { clockText, dayPart, TEAM_CSS, TEAM_NAME } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
 import { intensityText, windFromText, windText } from "./weather-format";
@@ -33,6 +35,8 @@ export interface PanelHandlers {
   changed(): void;
   close(): void;
   restart(): void;
+  /** The player's soldier id (the Give group gives to it). */
+  localId?(): number;
 }
 
 type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "armour" | "friendlyFire" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
@@ -100,6 +104,7 @@ export class SandboxPanel {
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
       ]),
       group("Bots", [this.team(0), this.team(1), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
+      this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
       group("Debug views", [
         this.flag("Hitboxes", "showHitboxes"),
         this.flag("Bullet rays", "showBulletRays"),

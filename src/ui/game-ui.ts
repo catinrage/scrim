@@ -98,6 +98,7 @@ export class GameUi {
       changed: () => this.settingsChanged(),
       close: () => this.setLayer("none"),
       restart: () => this.restart(),
+      localId: () => ctx.localId,
     });
     this.menus = new Menus(root, ctx.settings, mapName, {
       resume: () => this.setLayer("none"),

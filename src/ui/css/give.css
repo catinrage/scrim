@@ -1,0 +1,108 @@
+/* ------------------------------------------------------- the Give group */
+/* The sandbox panel's Give group (ui/give-picker.ts): families of keycap chips, the item's silhouette and its name. */
+
+.give-refill {
+  align-self: flex-start;
+  margin-top: 0;
+}
+
+.give-refill.is-done {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+
+.give-family {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.give-family-title {
+  font-size: max(9px, 0.64rem);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.give-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.give-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  height: 2.15rem;
+  padding: 0 0.5rem 0 0.35rem;
+  border: 1px solid rgba(255, 214, 160, 0.2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(30, 20, 10, 0.55);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: left;
+  color: var(--text-soft);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background var(--dur-fast) ease,
+    box-shadow var(--dur) ease;
+}
+
+.give-glyph {
+  flex: none;
+  width: 3.3rem;
+  height: 1.05rem;
+  opacity: 0.85;
+  transition: opacity var(--dur-fast) ease;
+}
+
+.give-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.give-item:hover,
+.give-item:focus-visible {
+  color: var(--text);
+  border-color: rgba(255, 179, 92, 0.6);
+  background: rgba(44, 29, 13, 0.7);
+  outline: none;
+}
+
+.give-item:hover .give-glyph,
+.give-item:focus-visible .give-glyph {
+  opacity: 1;
+}
+
+.give-item:active {
+  transform: translateY(1px);
+}
+
+/* What is in the player's hands: lit amber, as a chosen segment is. */
+.give-item.is-held {
+  color: var(--amber-hot);
+  border-color: var(--amber);
+  box-shadow:
+    0 0 12px rgba(255, 179, 92, 0.22),
+    inset 0 0 10px rgba(255, 179, 92, 0.12);
+}
+
+.give-item.is-held .give-glyph {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--amber-glow));
+}
+
+.give-item.is-refused,
+.give-refill.is-refused {
+  color: var(--blood);
+  border-color: var(--blood);
+}

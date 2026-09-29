@@ -8,7 +8,8 @@
  * and reset are sandbox actions outside step(): their events reach handlers at
  * once, and the per-step log drops them at the next step(). setSkin (a
  * soldier's look, sim/skins.ts) is one too, and emits nothing; give (an item,
- * sim/pickup.ts: the give-weapon picker) is the last.
+ * sim/pickup.ts: the give-weapon picker) and refill (the picker's restock,
+ * silent as setSkin) are the last.
  */
 import { Emitter } from "../core/events";
 import { stepSmokes } from "./blast";
@@ -36,6 +37,7 @@ import { stepTeamSight } from "./team-sight";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
 import { stepHands } from "./items/hands";
+import { restock } from "./items/inventory";
 import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
 
@@ -150,6 +152,18 @@ export class Sim implements SimContext {
     const s = this.soldier(id);
     if (!s || !s.alive || !ITEMS.find(item)) return false;
     give(this, s, item);
+    return true;
+  }
+
+  /**
+   * Restock living soldier `id` (sandbox: the Give panel's "Refill ammo"; sim/items/inventory.ts `restock`): every
+   * carried magazine and reserve full, every belt's kind used up back to one. Emits nothing (the HUD reads the
+   * state). False if there is no such soldier alive.
+   */
+  refill(id: number): boolean {
+    const s = this.soldier(id);
+    if (!s || !s.alive) return false;
+    restock(s);
     return true;
   }
 
