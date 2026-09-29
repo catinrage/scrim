@@ -92,8 +92,8 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   const hold = dose.hold ?? amount * def.hold;
   let inst = statusOf(bearer, id);
   if (!inst) {
-    // Its damage (if any) comes a pulse after it starts.
-    inst = { id, amount: 0, hold: 0, source: dose.source, by: dose.by, pulse: def.damage?.pulse ?? 0, carry: 0 };
+    // Its damage (or healing) comes a pulse after it starts.
+    inst = { id, amount: 0, hold: 0, source: dose.source, by: dose.by, pulse: def.damage?.pulse ?? def.heal?.pulse ?? 0, carry: 0 };
     bearer.status.push(inst);
   }
   const dosed = Math.min(def.maxAmount, amount);

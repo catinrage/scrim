@@ -208,29 +208,46 @@ export interface ThrowAction {
   readonly redraw: number;
 }
 
+/** Placed over a channel (sim/items/deploy.ts): a mine, a charge, an ammo box. */
 export interface DeployAction {
   readonly kind: "deploy";
+  /** The entity kind it places (its `deploy` makes the record). */
   readonly entity: EntityKindId;
+  /** Which of that kind's definitions (a mine's), handed to its `deploy`. */
   readonly def: string;
+  /** On the floor where the cursor is (within reach), `reach` straight ahead, or on the wall face in front. */
   readonly place: "floor" | "wall" | "ahead";
+  /** m from the soldier's centre it can be placed at. */
   readonly reach: number;
+  /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
+  /** The most of these a soldier has placed at once: another takes the place of the oldest. */
   readonly maxOwned: number;
+  /** It seats its owner at once (the drone: phase 7). */
   readonly pilot?: boolean;
 }
 
+/** Used up over a channel (sim/items/consume.ts): a bandage, a medkit. */
 export interface ConsumeAction {
   readonly kind: "consume";
+  /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
+  /** Hit points it gives back (whole points). */
   readonly heal: number;
+  /** s it gives them back over (the `mending` status); 0: at once. */
   readonly healOver: number;
-  readonly cleanse: readonly StatusId[];
+  /** The tags it cleanses with: a status ends when its `cleansedBy` names one (a bandage "bandage" ends bleeding). */
+  readonly cleanse: readonly string[];
+  /** Every carried gun's reserve back to full (an ammo pack). */
   readonly refill: boolean;
 }
 
+/** On a press (sim/items/toggle.ts): the item's next mode, or on / off. */
 export interface ToggleAction {
   readonly kind: "toggle";
+  /** "mode": the next of `ItemDef.modes`; "worn": `ItemInstance.on` (a light, equipment). */
   readonly what: "mode" | "worn";
+  /** s it takes (a channel; 0: at once). */
   readonly time: number;
 }
 
@@ -240,6 +257,7 @@ export interface ZoomAction {
   readonly levels: number;
 }
 
+/** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels). */
 export interface DetonateAction {
   readonly kind: "detonate";
   readonly entity: EntityKindId;

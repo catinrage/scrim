@@ -290,6 +290,8 @@ export interface SimEventMap {
    * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
    */
   toggle: { soldierId: number; item: string; what: string; mode: number; on: boolean };
+  /** A consumable was used (sim/items/consume.ts): its `heal`, `status` (a heal over time) and `statusEnd` (cleansed) follow. */
+  use: { soldierId: number; item: string };
 }
 
 export type SimEventType = keyof SimEventMap;

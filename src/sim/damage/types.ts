@@ -145,6 +145,9 @@ export interface StatusDef {
   readonly cleansedBy: readonly string[];
   /** Tags of worn equipment that make its bearer immune: "gas-mask" blocks gassed. */
   readonly blockedBy: readonly string[];
+  // appended (foundation P3c: a consumable's heal over time, sim/items/consume.ts)
+  /** Hit points it gives back while it lasts: `perSecond` × amount, in whole points every `pulse` s (the fraction carried). */
+  readonly heal?: { readonly perSecond: number; readonly pulse: number };
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */
@@ -157,9 +160,9 @@ export interface StatusInstance {
   source: string;
   /** The soldier credited for what it does (-1: nobody). */
   by: number;
-  /** Seconds to its next damage pulse. */
+  /** Seconds to its next damage (or heal) pulse. */
   pulse: number;
-  /** Damage owed below a whole point, carried to the next pulse. */
+  /** Damage (or healing) owed below a whole point, carried to the next pulse. */
   carry: number;
 }
 
