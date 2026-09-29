@@ -2167,7 +2167,7 @@ lifecycle, scoring, the limits, a draw, the freeze, the next match, determinism 
 `modes-tdm` / `modes-dm` / `assists` shot scenarios (`tools/scenarios/modes.ts`, Dust Yard, real GPU, bots fighting):
 TDM's bar at 2 – 1 and 3:52, Tab with K · A · D and the goal, the end at 6 – 4 ("Raiders win", the podium, nobody
 moving for a second), the next match at 0 – 0 and 4:00, the last 20 s in red, a match the clock ended ("Task Force
-win", 2 – 3); DM's "You · 5th" beside the leader and the top three, one Tab section, "Cobra wins" at 5 with the
+win", 2 – 3); DM's "You 5th" beside the leader and the top three, one Tab section, "Cobra wins" at 5 with the
 podium; the feed's "Player + Hawk [carbine] Viper" and "Hawk + [flash] Player [carbine] Cobra". What the packages
 after it need to know:
 
