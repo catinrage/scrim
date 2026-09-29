@@ -25,7 +25,7 @@ import { AREA_DEFS } from "./areas";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
-import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS } from "./emplacements";
+import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS, EMPLACEMENT_PROJECTILES } from "./emplacements";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -79,6 +79,7 @@ export const ACTORS = new Registry<ActorDef>("actor").add(...ACTOR_DEFS);
 // appended (the emplacements, content/emplacements.ts): the mounted weapons, their rounds, the nests and pits
 AMMO.add(...EMPLACEMENT_AMMO);
 ITEMS.add(...EMPLACEMENT_ITEMS);
+PROJECTILES.add(...EMPLACEMENT_PROJECTILES);
 /** What the map's crewed placements stand for: an MG nest, a mortar pit (seats and mounts: sim/seats/). */
 export const EMPLACEMENTS = new Registry<EmplacementDef>("emplacement").add(...EMPLACEMENT_DEFS);
 

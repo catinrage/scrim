@@ -164,6 +164,19 @@ export interface ProjectileAction extends Aimed {
   readonly pitch: "level" | "solve-low" | "solve-high";
   /** Hot gas out of the back of the tube as it fires (an RPG's: sim/items/backblast.ts). */
   readonly backblast?: BackblastDef;
+  // appended (the emplacements: the mortar)
+  /**
+   * Each round lands somewhere in a circle round the aim point that grows with the range (a mortar's): `base` m
+   * across plus `perMetre` m for every metre of it, radius — a seeded point in that disc (sim/items/dispersion.ts).
+   * Absent: it goes where it is aimed (its cone aside).
+   */
+  readonly dispersion?: DispersionDef;
+}
+
+/** How far off its aim point a round may land, by the range (m): `base` + `perMetre` × the range. */
+export interface DispersionDef {
+  readonly base: number;
+  readonly perMetre: number;
 }
 
 /**

@@ -20,7 +20,12 @@ import type { ShockView } from "../../render/frame";
 import { NO_ANIM2, drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import { MAG_STATE } from "../rig/body";
-import { mountAt, mountFrame, mountLook, onGun } from "../mounts";
+import { loaderHand, loaderHolds, mountAt, mountFrame, mountLook, onGun } from "../mounts";
+import { inFrame } from "../../sim/seats/mount";
+import { DRAW_SCALE } from "../rig/space";
+import type { CameraView } from "../../render/frame";
+import type { DrawLists } from "../frame-builder";
+import type { MountLook } from "../looks/emplacement-looks";
 import type { EntityRenderer } from "./types";
 
 /** Draw orders: the base and the brass on the floor (under a loose weapon, 3), the gun among the soldiers (6). */
@@ -113,7 +118,7 @@ export function emplacementRenderer(): EntityRenderer<EmplacementEntity> {
         gun.y = frame.y - Math.sin(frame.yaw) * back;
         gun.z = frame.z;
         gun.yaw = frame.yaw;
-        gun.pitch = 0;
+        gun.pitch = frame.pitch;
         gun.roll = 0;
         gun.scale = -1;
         gunAnim[0] = handle(stage, m.reloadTimer, stageDuration(reloadOf(item), "bolt"));
@@ -124,6 +129,10 @@ export function emplacementRenderer(): EntityRenderer<EmplacementEntity> {
         gun.floor = 0;
         gun.shadow = 0.18;
         drawModel(out, cam, modelRow(mount.model), gun, EMPLACEMENT_ORDER.gun);
+        // A mortar's bipod under its tube, where the pitched tube passes over its yoke; its rounds at hand, and the one in
+        // the loader's hand.
+        if (mount.bipod) drawBipod(out, cam, mount.bipod.model, mount.bipod.yoke);
+        if (mount.rounds) drawRounds(out, cam, e, i, mount);
         // A hot barrel shimmers over it.
         const heat = m.item.heat;
         if (mount.haze && heat > HAZE.from) {
@@ -149,6 +158,40 @@ export function emplacementRenderer(): EntityRenderer<EmplacementEntity> {
     },
   };
 }
+
+/** A mortar's bipod: its column's foot under the yoke, `yoke` m up the pitched tube from its breech (`frame`: the tube's). */
+function drawBipod(out: DrawLists, cam: CameraView, model: string, yoke: number): void {
+  const run = yoke * Math.cos(frame.pitch) * DRAW_SCALE.xy;
+  onFloor(frame.x + Math.cos(frame.yaw) * run, frame.y + Math.sin(frame.yaw) * run, frame.yaw, 0.2);
+  drawModel(out, cam, modelRow(model), base, EMPLACEMENT_ORDER.gun - 0.1);
+}
+
+/** The rounds at hand (as many as its magazine holds, one per spot) and, while its loader holds one, the round in its hand. */
+function drawRounds(out: DrawLists, cam: CameraView, e: EmplacementEntity, index: number, look: MountLook): void {
+  const rounds = look.rounds!;
+  const m = e.mounts[index]!;
+  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+  pivotOf(e, def, pivot);
+  const shown = Math.min(rounds.spots.length, m.item.mag);
+  const row = modelRow(rounds.model);
+  for (let k = 0; k < shown; k++) {
+    const p = rounds.spots[k]!;
+    inFrame(pivot.x, pivot.y, e.angle, { x: p.x * DRAW_SCALE.xy, y: p.y * DRAW_SCALE.xy }, spot);
+    onFloor(spot.x, spot.y, e.angle + (rounds.yaws[k] ?? 0), 0.12);
+    base.z = p.z * DRAW_SCALE.z;
+    drawModel(out, cam, row, base, EMPLACEMENT_ORDER.brass);
+  }
+  // The next round, in the loader's hand (over the muzzle, fins down, or on its way there).
+  if (!e.seats.some((id) => id >= 0) || !loaderHolds(e, index)) return;
+  loaderHand(e, index, frame, look, hand);
+  onFloor(hand.x, hand.y, frame.yaw, 0);
+  base.z = hand.z - 0.12;
+  base.pitch = Math.PI / 2;
+  drawModel(out, cam, modelRow(rounds.inHand[m.item.ammo] ?? rounds.model), base, EMPLACEMENT_ORDER.gun + 0.1);
+}
+
+const spot = { x: 0, y: 0 };
+const hand = { x: 0, y: 0, z: 0 };
 
 /** The base's place: on the floor at (x, y), turned `yaw`, at the soldiers' scale, with a contact shadow of `shadow`. */
 function onFloor(x: number, y: number, yaw: number, shadow: number): void {
