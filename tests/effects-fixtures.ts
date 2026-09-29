@@ -1,7 +1,8 @@
 /**
  * A headless client for the effects tests: a real Sim on a map, a camera
  * that records kicks and shakes, the two particle pools, fog of war, and the
- * effects system attached — no DOM, no WebGL.
+ * effects system attached (with `entities`, the entity renderers' system too:
+ * the grenades, dummies and weapons on the floor) — no DOM, no WebGL.
  */
 import { Camera } from "../src/client/camera";
 import { FrameBuilder } from "../src/client/frame-builder";
@@ -12,6 +13,7 @@ import { createPost } from "../src/client/post";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../src/client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../src/client/system";
 import { effectsSystem } from "../src/client/systems/effects";
+import { entitiesSystem } from "../src/client/systems/entities";
 import { Visibility } from "../src/client/visibility";
 import { WeatherState } from "../src/client/weather";
 import type { InputSource } from "../src/core/input";
@@ -54,12 +56,14 @@ export class SpyCamera extends Camera {
 export interface Harness {
   ctx: ClientContext & { sim: Sim; camera: SpyCamera; settings: SandboxSettings; visibility: Visibility; localId: number };
   fx: ClientSystem;
+  /** The entity renderers' system (null unless the harness was asked for it). */
+  entities: ClientSystem | null;
   frame(dt?: number): FrameInfo;
   /** Run the effects and particles for `dt` (no sim step). */
   tick(dt?: number): void;
   /** Step the sim once with these commands, then the client. */
   step(commands?: Map<number, Command>): void;
-  /** Build a frame with the effects system only. */
+  /** Build a frame with the effects system (and the entities system, when asked for). */
   build(): FrameView;
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void;
 }
@@ -71,6 +75,8 @@ export interface HarnessOptions {
   fog?: boolean;
   /** Add the local player (team 0) and an enemy bot (team 1). */
   players?: boolean;
+  /** Attach the entity renderers' system (client/systems/entities.ts) too. */
+  entities?: boolean;
 }
 
 export function harness(opts: HarnessOptions = {}): Harness {
@@ -107,6 +113,9 @@ export function harness(opts: HarnessOptions = {}): Harness {
   };
   const fx = effectsSystem();
   fx.attach?.(ctx);
+  const entities = opts.entities ? entitiesSystem() : null;
+  entities?.attach?.(ctx);
+  const systems = entities ? [fx, entities] : [fx];
   const interp = new Interpolator();
   const builder = new FrameBuilder(createPost());
   const frame = (dt = 1 / 60): FrameInfo => {
@@ -115,13 +124,14 @@ export function harness(opts: HarnessOptions = {}): Harness {
   };
   const tick = (dt = 1 / 60) => {
     visibility.update(sim, localId, settings);
-    fx.update?.(ctx, frame(dt));
+    for (const s of systems) s.update?.(ctx, frame(dt));
     ctx.glow.update(dt);
     ctx.lit.update(dt);
   };
   return {
     ctx,
     fx,
+    entities,
     frame,
     tick,
     step(commands = new Map()) {
@@ -129,7 +139,7 @@ export function harness(opts: HarnessOptions = {}): Harness {
       sim.step(commands);
       tick(TICK_DT);
     },
-    build: () => builder.build(ctx, frame(0), [fx]),
+    build: () => builder.build(ctx, frame(0), systems),
     emit: (type, payload) => sim.events.emit(type, payload),
   };
 }

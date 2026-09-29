@@ -4,7 +4,7 @@
  * given times, heard from a given distance, optionally in a synthetic room
  * (the open yard or a covered tunnel) so the echoes can be compared.
  */
-import { ARSENAL_LOOKS } from "../client/looks/arsenal";
+import { ARSENAL_SOUNDS } from "./catalog-arsenal";
 import type { Cue, CueName } from "./cues";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
@@ -32,8 +32,6 @@ const one = (name: string, cue: CueFields, seconds: number, extra: Partial<Sound
 });
 
 const GUNS = ["carbine", "scattergun", "longshot", "sidearm"] as const;
-/** The Phase 3 arsenal's guns (client/looks/arsenal), every family's: each with a shot of its own. */
-export const ARSENAL_GUNS: readonly string[] = ARSENAL_LOOKS.filter((l) => l.sound.shot !== undefined).map((l) => l.id);
 const STEPS = ["sand", "earth", "stone", "wood", "metal"] as const;
 
 /** Reload keyframes at the sim's timings (MAG_STAGES: 0, 0.15, 0.6, 0.8 of the reload time). */
@@ -66,7 +64,6 @@ const SHELL_RELOAD: SoundSpec = {
 
 export const SOUNDS: readonly SoundSpec[] = [
   ...GUNS.map((w) => one(`shot-${w}`, { name: "shot", weapon: w, echo: true }, 2.2, { room: "yard" })),
-  ...ARSENAL_GUNS.map((w) => one(`shot-${w}`, { name: "shot", weapon: w, echo: true }, 2.2, { room: "yard" })),
   one("shot-carbine-tunnel", { name: "shot", weapon: "carbine", echo: true }, 2.2, { room: "tunnel" }),
   one("shot-carbine-far", { name: "shot", weapon: "carbine", echo: true }, 2.4, { room: "yard", distance: 45 }),
   one("shot-carbine-wall", { name: "shot", weapon: "carbine", echo: true }, 2.2, { room: "yard", distance: 12, blocked: true }),
@@ -131,6 +128,8 @@ export const SOUNDS: readonly SoundSpec[] = [
     distance: 2,
     seconds: 1.3,
   })),
+  // The Phase 3 arsenal: every gun's shot, pump or bolt and reload, from its definition and look (catalog-arsenal.ts).
+  ...ARSENAL_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

@@ -8,15 +8,17 @@
  */
 import { Ambience } from "../../src/audio/ambience";
 import { ambienceMix, emptyMix } from "../../src/audio/ambience-mix";
-import { ARSENAL_GUNS, SOUNDS, syntheticRoom, type SoundSpec } from "../../src/audio/catalog";
+import { SOUNDS, syntheticRoom, type SoundSpec } from "../../src/audio/catalog";
 import { CUE_INFO, makeCue, type Cue, type CueName } from "../../src/audio/cues";
 import type { RoomEcho } from "../../src/audio/echoes";
 import type { AudioCore } from "../../src/audio/engine";
 import { playCue } from "../../src/audio/recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "../../src/audio/spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "../../src/audio/synth-grenades";
-import { ITEMS, STATUSES } from "../../src/sim/content";
-import type { HitscanAction } from "../../src/sim/items/types";
+import { lookOf } from "../../src/client/looks";
+import { STATUSES } from "../../src/sim/content";
+import { ARSENAL_ITEMS } from "../../src/sim/content/arsenal";
+import type { HitscanAction, ItemDef } from "../../src/sim/items/types";
 
 /** Metres the screen shows across (15-tile view at 16:9). */
 const VIEW_WIDTH = 26.7;
@@ -164,10 +166,14 @@ function single(name: string, cue: Cue, distance: number, seconds: number, room:
 
 const LINEUP_DISTANCE = 10;
 
-/** Eight rounds of an arsenal gun at its rate, 10 m off in the yard, each ducking the last one's tail as the director does: a burst's character (the MAC-10's buzz). */
-function burstJob(weapon: string): Job {
-  const fire = ITEMS.get(weapon).fire as HitscanAction;
+/**
+ * Eight rounds of an arsenal gun that fires while held, at its rate, 10 m off in the yard (catalog-arsenal.ts has its
+ * single shots): what a burst sounds like — the MAC-10's buzz, the UMP-45's thump.
+ */
+function burstJob(def: ItemDef): Job {
+  const fire = def.fire as HitscanAction;
   const gap = 60 / fire.trigger.rpm;
+  const weapon = def.id;
   return {
     name: `burst-${weapon}`,
     seconds: 8 * gap + 1.2,
@@ -178,16 +184,16 @@ function burstJob(weapon: string): Job {
   };
 }
 
+/** The arsenal's automatic guns with a voice: each gets a burst job. */
+const AUTOMATIC = ARSENAL_ITEMS.filter((d) => d.fire?.kind === "hitscan" && d.fire.trigger.press === "hold" && lookOf(d.id)?.sound.shot !== undefined);
+
 const MEASUREMENTS: readonly Job[] = [
   ...GUNS.map((w) => single(`level-${w}`, at("shot", 0, 0, { weapon: w, echo: true }), LINEUP_DISTANCE, 2, syntheticRoom("yard"))),
   single("level-he", at("explode", 0, 0, { weapon: "he", echo: true }), LINEUP_DISTANCE, 3, syntheticRoom("yard")),
   single("level-flashbang", at("flashbang", 0, 0, { weapon: "flash", echo: true }), LINEUP_DISTANCE, 2, syntheticRoom("yard")),
   // The local player's own shots: the muzzle half a metre away, the loudest a gun gets.
   ...GUNS.map((w) => single(`local-${w}`, at("shot", 0, 0, { weapon: w, echo: true, local: true }), 0.5, 2, syntheticRoom("yard"))),
-  // The Phase 3 arsenal's, measured as today's are: at 10 m in the yard, and in the player's own hands.
-  ...ARSENAL_GUNS.map((w) => single(`level-${w}`, at("shot", 0, 0, { weapon: w, echo: true }), LINEUP_DISTANCE, 2, syntheticRoom("yard"))),
-  ...ARSENAL_GUNS.map((w) => single(`local-${w}`, at("shot", 0, 0, { weapon: w, echo: true, local: true }), 0.5, 2, syntheticRoom("yard"))),
-  ...ARSENAL_GUNS.filter((w) => (ITEMS.get(w).fire as HitscanAction).trigger.press === "hold").map(burstJob),
+  ...AUTOMATIC.map(burstJob),
   // Distance delay: a shot 34 m away should arrive 34 / 343 ≈ 0.099 s after one at the ear (no room: no early echo to confuse the onset).
   single("delay-0m", at("shot", 0, 0, { weapon: "carbine" }), 0, 1, null),
   single("delay-34m", at("shot", 0, 0, { weapon: "carbine" }), 34, 1.2, null),

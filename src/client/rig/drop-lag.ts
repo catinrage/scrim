@@ -1,5 +1,6 @@
 /**
- * A gun a soldier lets go of as it dies, drawn behind the sim (soldier track).
+ * A gun a soldier lets go of as it dies, drawn behind the sim (soldier track;
+ * kept by the pickup renderer, client/renderers/pickup.ts).
  * The fall waits for the killing tracer to arrive (client/tracer.ts), but the
  * sim throws the gun loose at once: until the fall shows, the rig still holds
  * the gun and the loose one is hidden; from then on the loose gun is drawn

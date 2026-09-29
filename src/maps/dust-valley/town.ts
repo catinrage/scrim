@@ -97,7 +97,8 @@ function spawnSquare(b: MapBuilder): void {
   b.ground(rect(172, 62, 14, 17), "paving");
   // The armoury: a shaded portico along the town wall, the racks under it, lanterns.
   colonnade(b, rect(182, 64, 4, 13), { floor: "paving", side: "w", every: 3, wall: "sandstone" });
-  b.prop("rack", 185.4, 66.5, { rot: Math.PI, weapon: "carbine" });
+  // The raiders' rifle on the first rack (CS: the terrorists' AK).
+  b.prop("rack", 185.4, 66.5, { rot: Math.PI, weapon: "ak47" });
   b.prop("rack", 185.4, 70.5, { rot: Math.PI, weapon: "longshot" });
   b.prop("rack", 185.4, 74.5, { rot: Math.PI, weapon: "scattergun" });
   b.prop("lantern", 184, 68.5).prop("lantern", 184, 72.5);

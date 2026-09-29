@@ -146,7 +146,16 @@ run in parallel.
     byte
 - [ ] F4 Projectile framework
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
-- [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+- [~] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+  - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
+    `state.teams`, with a relation matrix, `state.relations` (allies, enemies, neutral; a team hostile to itself is a
+    free-for-all): every friend-or-foe rule — friendly fire, blasts, the bots' sight and hearing, scoring, team
+    sight — and the client's (the fog of war, tags, the radar's friends, the effects) asks it (`src/sim/teams/`);
+    spawns by a team's spawn group; the team looks (`TEAM_LOOKS`: colours, ring, the soldier palette's rows) dress any
+    number of teams — the scoreboard, the kill feed, the radar, the panel's bots per team; `?teams=`, `?ffa`. Proven
+    with a test-only third team and a free-for-all (tests; `teams-three`, `teams-ffa`); the default sandbox, the
+    golden master and the stills unchanged (foundation §5.2 P6a)
+  - [ ] P6b Game modes: `GameModeDef`, `MODES`, `ACTORS`, `state.mode`; Sandbox as the first mode
 - [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
@@ -184,9 +193,24 @@ run in parallel.
 ### Phase 3 — Guns (CS2-style arsenal)
 - [ ] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver
 - [ ] SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon
-- [ ] Shotguns: Nova, XM1014, Sawed-Off, MAG-7
+- [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
+  terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
+  3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past
+  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); pumps rack after every shot, tubes load
+  shell by shell; wide bursts of flame (`GunLook.burst`), red, black and green hulls, each pump its own tone
+  (`SoundLook.cycleTone`); models: a polymer Nova, the XM1014's gas pistons, a bird's-head Sawed-Off with its shell
+  saddle, the MAG-7's box in its grip ([arsenal-shotguns](../tests/arsenal-shotguns.test.ts), scenarios
+  `arsenal-long`, `arsenal-shotguns`)
 - [ ] Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000
-- [ ] Snipers: SSG 08, AWP, G3SG1, SCAR-20
+- [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
+  and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
+  the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
+  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Kevlar still takes half of every round, so
+  against armour even the AWP needs two. Bolt-actions work their bolt (a light one and a heavy one: `cycleTone`) and
+  reload by it; the G3's reload ends in the HK slap far forward on its cocking tube. Long flashes, bright tracers,
+  the AWP's thunder; models: the AWP's thumbhole stock, monopod and big scope, the SSG's skeleton stock and thin
+  barrel, the G3's classic lines and drum sight, the SCAR's railed flat-dark-earth upper
+  ([arsenal-snipers](../tests/arsenal-snipers.test.ts), scenarios `arsenal-long`, `arsenal-snipers`)
 - [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
 - [ ] Sandbox "give weapon" loadout picker; racks and spawns for the new guns
 

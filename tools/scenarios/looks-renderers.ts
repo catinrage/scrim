@@ -8,8 +8,9 @@
  *    rolling and at rest, a flashbang in flight and at rest, a smoke grenade rolling and its canister as the cloud
  *    starts — then all of it at play zoom. Their fuses are held back so they rest.
  *  - renderers-perf: the entities pass with a floor of sixteen grenades at rest and ten dropped guns, at 1080p close
- *    up (5 m) and at play zoom (15 m), benched with GPU timer queries (docs/tracks/perf.md): the pass whole and each
- *    entity shader's draws (detailed timers), RENDERERS_PERF_ROUNDS rounds (default 5), medians and minima.
+ *    up (5 m) and at play zoom (15 m), benched with GPU timer queries (docs/tracks/perf.md): the pass whole, and
+ *    without the `model` and `grenade` shaders (skipEntities) — what the grenades and guns cost is the difference —,
+ *    RENDERERS_PERF_ROUNDS rounds (default 5), medians and minima.
  */
 import type { Page } from "playwright-core";
 import { fail, run, type Scenario } from "./common";
@@ -165,7 +166,7 @@ async function grenades(page: Page, snap: Snap, id: number): Promise<void> {
   const can: [number, number, number] = [cloud?.[0] ?? rolling[0], cloud?.[1] ?? rolling[1], 2.5];
   // The canister as the cloud starts, and as it thins out round it at the end.
   await atTimes(page, snap, "smoke-pop", can);
-  await hold(page, 14.9);
+  await hold(page, 15.6);
   await atTimes(page, snap, "smoke-thinning", can);
   const left = (await run(page, `JSON.stringify(${PROJECTILES}.map((e) => ({ def: e.def, resting: e.resting, x: +e.x.toFixed(2), y: +e.y.toFixed(2) })))`)) as string;
   console.log(`[renderers] grenades at rest: ${left}`);
@@ -191,7 +192,7 @@ const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[xs.length
 const PERF = { x: 31.5, y: 40.0 } as const;
 
 interface Bench {
-  gpu: { medians: Record<string, number>; details: Record<string, number> };
+  gpu: { medians: Record<string, number> };
 }
 
 export const renderersPerf: Scenario = async (page, snap) => {
@@ -224,24 +225,38 @@ export const renderersPerf: Scenario = async (page, snap) => {
   await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); return [r.width, r.height]; })()`);
   await run(page, `__echo.ext.perf.settle(${Number(process.env.RENDERERS_PERF_SETTLE ?? 6000)})`);
   const rounds = Number(process.env.RENDERERS_PERF_ROUNDS ?? 5);
+  // The entities pass whole (one timer: per-draw timers cost more than these small draws), then without the grenades'
+  // and guns' shaders: what they cost is the difference (docs/tracks/perf.md: skipEntities A/B). Before P7c a grenade
+  // is the `grenade` shader (its sprite and footprint), after it a `model` and a `grenade` footprint; guns are models.
+  const skips: [string, string[]][] = [
+    ["all", []],
+    ["no-model", ["model"]],
+    ["no-grenade", ["grenade"]],
+    ["neither", ["model", "grenade"]],
+  ];
   for (const [label, view] of [
     ["close", 5],
     ["play", 15],
   ] as const) {
     await look(page, PERF.x, PERF.y, view);
-    const pass: number[] = [];
-    const shaders: Record<string, number[]> = {};
+    const res: Record<string, number[]> = {};
     for (let r = 0; r < rounds; r++) {
-      await run(page, `__echo.ext.perf.settle(600)`);
-      const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120, { detailed: true }).then(JSON.stringify)`)) as string) as Bench;
-      pass.push(b.gpu.medians.entities ?? 0);
-      for (const [k, v] of Object.entries(b.gpu.details)) (shaders[k] ??= []).push(v);
+      for (let j = 0; j < skips.length; j++) {
+        const [name, skip] = skips[r % 2 ? skips.length - 1 - j : j]!;
+        await run(page, `__echo.game.renderer.skipEntities = ${skip.length ? `new Set(${js(skip)})` : "null"}`);
+        await run(page, `__echo.ext.perf.settle(600)`);
+        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120, { detailed: false }).then(JSON.stringify)`)) as string) as Bench;
+        (res[name] ??= []).push(b.gpu.medians.entities ?? 0);
+      }
     }
+    await run(page, `__echo.game.renderer.skipEntities = null`);
     await run(page, `__echo.game.render()`);
     await snap(`perf-${label}`);
     const f = (xs: number[]) => `median ${median(xs).toFixed(3)} least ${Math.min(...xs).toFixed(3)} [${xs.map((x) => x.toFixed(3)).join(" ")}]`;
-    console.log(`[renderers-perf] ${label} (${view} m): entities pass ${f(pass)} ms`);
-    for (const [k, xs] of Object.entries(shaders)) console.log(`[renderers-perf]   ${k}: ${f(xs)} ms`);
+    for (const [name, xs] of Object.entries(res)) console.log(`[renderers-perf] ${label} (${view} m) ${name}: entities pass ${f(xs)} ms`);
+    const least = (xs: number[]) => Math.min(...xs);
+    const cost = (other: string, m: (xs: number[]) => number) => (m(res.all!) - m(res[other]!)).toFixed(3);
+    console.log(`[renderers-perf] ${label}: grenades and guns (all − neither) ${cost("neither", median)} ms median, ${cost("neither", least)} least; model shader ${cost("no-model", median)}; grenade shader ${cost("no-grenade", median)}`);
   }
   await run(page, `__echo.camera(null)`);
 };
