@@ -1,0 +1,144 @@
+/**
+ * The area kind (docs/design/foundation.md §3.3, §3.7, F5): smoke — later
+ * fire, gas, a flare's light, a mode's zone — is an entity of the `area`
+ * kind, configured by its definition (AREAS, content: sim/areas/types.ts
+ * `AreaDef`), stepping in the area phase.
+ *
+ * - **Start** (`startArea`: the `area` payload, sim/projectiles/payloads.ts,
+ *   and whatever else starts one): a record where it went off, owned by
+ *   whoever set it off; a sight blocker (smoke) announces itself as
+ *   `smoke`, every area as `area`; past its definition's `max` the oldest of
+ *   it ends ("evicted").
+ * - **One tick** (id order): it ages; spent, it ends ("expired"); else its
+ *   filled-in holes are forgotten and it drifts on the one wind (its
+ *   definition's share and cap, sim/areas/drift.ts).
+ * - **End** (`endArea`): out of the world (`entityEnd`), `smokeEnd` for a
+ *   sight blocker, `areaEnd` for every area.
+ *
+ * An area's size and density now are `areaExtent` (its definition's swell
+ * and fade; for smoke, `smokeExtent`'s numbers). The world lists the sight
+ * blockers (`World.sightBlockers`: what `lineOfSight`, the eye row, the veil
+ * and the bots read), in id order.
+ */
+import { AREAS } from "../content";
+import type { SimContext } from "../context";
+import type { ItemId } from "../items/types";
+import { extentAt, type SmokeExtent } from "../smoke";
+import { pruneCarves } from "../smoke-carve";
+import { TICK_DT } from "../types";
+import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/entity";
+import type { World } from "../world/world";
+import { driftArea } from "./drift";
+import type { AreaDef, AreaEntity } from "./types";
+
+export type { AreaEntity } from "./types";
+
+export const AREA: EntityKindDef<AreaEntity> = {
+  id: "area",
+  phase: PHASE.Area,
+  layers: LAYER.Area,
+  extent: (a) => a.radius,
+  interpolate: false,
+  roundScoped: true,
+  step: stepArea,
+  blocksSight: (a) => areaDef(a).sight !== undefined,
+};
+
+/** An area's definition. */
+export const areaDef = (a: Readonly<Pick<AreaEntity, "def">>): AreaDef => AREAS.get(a.def);
+
+/** Its size and density now (written into `out` when given): its definition's swell and fade over its life (sim/smoke.ts extentAt). */
+export function areaExtent(a: Readonly<AreaEntity>, out: SmokeExtent = { radius: 0, density: 0 }): SmokeExtent {
+  const def = areaDef(a);
+  return extentAt(a.age, a.duration, a.radius, def.swell, def.fade, out);
+}
+
+/** Where an area starts and whose it is: what went off (its id, -1: nothing), the soldier credited and its team, what made it. */
+export interface AreaStart {
+  readonly x: number;
+  readonly y: number;
+  readonly owner: number;
+  readonly team: number;
+  readonly item: ItemId;
+  /** The entity that made it (a grenade, a bottle), named by its events; -1: none. */
+  readonly source: number;
+}
+
+/** What an area record may be given besides where it is and whose (tests, the debug helpers): its age, life and size, holes, origin. */
+export type AreaFields = Partial<Pick<AreaEntity, "age" | "duration" | "radius" | "carves" | "originX" | "originY" | "strength" | "doseIn">>;
+
+/**
+ * The area record of definition `def` at `at` — the kind's one factory (the
+ * record's keys in a fixed order): the next id; its definition's life and
+ * radius unless given. No events but the world's `entity`, no cap: what a
+ * test or the debug API puts down by hand. Play starts areas with
+ * `startArea`.
+ */
+export function spawnArea(world: World, def: AreaDef, at: AreaStart, o: AreaFields = {}): AreaEntity {
+  const fields: EntityFields<AreaEntity> = {
+    x: at.x,
+    y: at.y,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    angle: 0,
+    owner: at.owner,
+    team: at.team,
+    def: def.id,
+    item: at.item,
+    age: o.age ?? 0,
+    duration: o.duration ?? def.duration,
+    radius: o.radius ?? def.radius,
+    carves: o.carves ?? [],
+    originX: o.originX ?? at.x,
+    originY: o.originY ?? at.y,
+    strength: o.strength ?? 1,
+    doseIn: o.doseIn ?? 0,
+    source: at.source,
+  };
+  return world.spawn(AREA, fields);
+}
+
+/**
+ * Start an area of definition `id` at `at` (the `area` payload; later a
+ * burning wreck, a flamethrower's patch, a mode's zone). A sight blocker
+ * announces itself as `smoke`, every area as `area`; past its definition's
+ * `max`, the oldest of it ends.
+ */
+export function startArea(ctx: SimContext, id: string, at: AreaStart): AreaEntity {
+  const def = AREAS.get(id);
+  const a = spawnArea(ctx.world, def, at);
+  if (def.sight) {
+    ctx.emit("smoke", { grenadeId: at.source, smokeId: a.id, x: a.x, y: a.y, radius: a.radius, duration: a.duration, item: at.item });
+  }
+  ctx.emit("area", { areaId: a.id, def: def.id, item: at.item, sourceId: at.source, owner: at.owner, x: a.x, y: a.y, radius: a.radius, duration: a.duration });
+  evictBeyond(ctx, def);
+  return a;
+}
+
+/** End area `a` now (`reason`: "expired", "evicted", "smothered", "removed"): out of the world, then its events. */
+export function endArea(ctx: SimContext, a: AreaEntity, reason: string): void {
+  if (a.dead) return;
+  ctx.world.remove(a, reason);
+  if (areaDef(a).sight) ctx.emit("smokeEnd", { smokeId: a.id });
+  ctx.emit("areaEnd", { areaId: a.id, def: a.def, reason, x: a.x, y: a.y });
+}
+
+/** More of a definition than its `max`: the oldest end first. */
+function evictBeyond(ctx: SimContext, def: AreaDef): void {
+  const mine = ctx.world.all(AREA).filter((a) => a.def === def.id);
+  for (let i = 0; i < mine.length - def.max; i++) endArea(ctx, mine[i]!, "evicted");
+}
+
+/** One tick of an area: it ages; spent, it ends; else its filled-in holes go and it drifts. */
+function stepArea(ctx: SimContext, a: AreaEntity): void {
+  a.age += TICK_DT;
+  if (a.duration >= 0 && a.age >= a.duration) {
+    endArea(ctx, a, "expired");
+    return;
+  }
+  const def = areaDef(a);
+  if (def.carve) pruneCarves(a);
+  if (def.drift) driftArea(ctx, a, def.drift);
+}

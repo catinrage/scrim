@@ -90,7 +90,7 @@ export function stepTeamSight(ctx: SimContext): void {
       const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && inView(st, b, a);
       if (!aLooks && !bLooks) continue;
       // Eye to eye is mutual: one line serves both ways.
-      if (!soldiersSee(ctx.map, st.smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
+      if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
       if (aLooks) mark(st, a.team, b, a.id, now);
       if (bLooks) mark(st, b.team, a, b.id, now);
     }
