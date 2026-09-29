@@ -101,6 +101,18 @@ export interface HudModel {
   heat: number;
   /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
   overheated: boolean;
+  // appended (Phase 3: guns with modes)
+  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Bare"); "" when not. */
+  mode: string;
+}
+
+/** An item's mode as the HUD names it: its id, capitalised ("burst" → "Burst"); "" for an item with one mode or none. */
+export function modeLabel(s: Carrier): string {
+  const it = held(s);
+  const modes = it ? ITEMS.get(it.def).modes : undefined;
+  if (!it || !modes || modes.length < 2) return "";
+  const id = modes[it.mode]?.id ?? "";
+  return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -200,6 +212,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     crouch: s.alive ? s.crouch : 0,
     heat: item && def.heat ? item.heat : -1,
     overheated: !!item && item.locked,
+    mode: modeLabel(s),
   };
 }
 
@@ -210,8 +223,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, reload: -1 };
 }
 
 /**
