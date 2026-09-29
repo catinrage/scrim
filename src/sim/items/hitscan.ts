@@ -32,6 +32,9 @@ import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef, ItemId } from "./types";
 import { mountOf, type Wielder } from "./wielder";
 
+/** What an item without modes adds to its events: nothing. */
+const NO_MODE = {} as const;
+
 /** A bullet passing within this distance of a soldier's centre whizzes by them (m). */
 export const WHIZZ_RADIUS = 1.0;
 /** Hits this close to parallel with a wall face (|cos| of the incidence) may ricochet. */
@@ -61,7 +64,9 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
   const mx = w.x + cx * muzzle;
   const my = w.y + cy * muzzle;
-  ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone, ...mountOf(w) });
+  // An item with modes says which it fired in (its look may differ: a suppressor on or off).
+  const mode = def.modes ? { mode: item.mode } : NO_MODE;
+  ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone, ...mountOf(w), ...mode });
 
   let spread = 0;
   for (const a of rays) spread = Math.max(spread, Math.abs(a - center));
@@ -82,7 +87,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const start = Math.min(muzzle, r.t);
     const x0 = w.x + Math.cos(angle) * start;
     const y0 = w.y + Math.sin(angle) * start;
-    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z });
+    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
     if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (r.target) {
@@ -102,6 +107,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
         fromAbove: false,
         // How far off its centre the ray passed: the body's hit zone (sim/damage/profiles.ts).
         offset: rayOffset(target, w.x, w.y, angle),
+        ...(action.armourPierce !== undefined ? { armourPierce: action.armourPierce } : {}),
       });
       // A body that just fell no longer stops (or hears) the next pellet.
       if (!standing(ctx, target)) {

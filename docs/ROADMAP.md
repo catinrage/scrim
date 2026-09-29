@@ -109,6 +109,7 @@ run in parallel.
   `spotted` status a member dosed — with where and when each was last seen (`state.sightings`, the `sighting`
   event); the local eye adds what is on its actual screen (a scope, a lookout, a wide window). Teammates always
   show; sound pings and name tags keep their rules ([tracks/ui.md](tracks/ui.md), [tracks/sim.md](tracks/sim.md))
+- [x] Friendly fire toggle (F1 › Rules), off by default
 - [x] The radar under a flashbang: it washes out with the local player's whiteout, as the world does — bleached under
   a glowing white wash (white at a full whiteout, partly through a partial one), an afterimage of what it showed at
   the pop fading with it, a bloom round the disc (`ui/radar-glare.ts`)
@@ -116,6 +117,34 @@ run in parallel.
   whole within 3 m, out by 14 m, half through a wall; later every explosive payload): the audio muffles and rings
   ~4 s at arm's length and recovers smoothly; bots hear less meanwhile. The audio director now hears every sim
   event (the bang's ringing and the crouch's rustle had never played) ([tracks/audio.md](tracks/audio.md))
+
+### Phase 0b — playtest round (2026-09-29)
+- [ ] Unscoped snipers are a gamble: fired without the scope, a sniper's spread is wide and grows with the pointer's
+  distance (`Command.aimDist`): a close hip shot can land, a far one rarely does; the crosshair shows it (a ring at
+  the pointer, wider the farther it is). Item data (a hip spread and a spread per metre of aim), every sniper and the
+  Longshot, no per-id code
+- [ ] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
+  damage, halved by armour), so the next shots stray; the crosshair and the soldier's facing show it and settle in
+  ~0.3 s; bots flinch under the same rule
+- [ ] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
+  covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
+- [ ] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
+  small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
+- [ ] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
+  tracking, spray control, awareness, utility; Normal is today's bots
+- [ ] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
+  rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister
+- [ ] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
+  corners — but never through or over a wall or a tall block; its look is clipped at walls (no haze on wall tops or
+  in the next corridor); sight follows the same shape
+- [ ] Explosions stay out of walls (bug): a blast (HE, and every explosive payload after it) doesn't reach through a
+  wall — damage, pushes, fire and debris, scorch, light — only along open lines and round a doorway's edge
+- [ ] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
+  roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
+  rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
+  action under it
+- [ ] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
+  another; bots step aside or path round a teammate in the way; off, they pass through as before
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout

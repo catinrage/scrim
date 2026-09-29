@@ -153,6 +153,8 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
 function silenced(ctx: SimContext, e: SimEventMap["shot"]): boolean {
   const def = ITEMS.find(e.weapon);
   if (!def) return false;
+  // The shot says the mode it was fired in (an item with modes); else the mode the shooter holds it in.
+  if (e.mode !== undefined) return tagsOf(def, { mode: e.mode }).includes("silenced");
   const shooter = ctx.state.soldiers.find((o) => o.id === e.soldierId);
   const item = shooter ? held(shooter) : null;
   return tagsOf(def, item?.def === e.weapon ? item : null).includes("silenced");

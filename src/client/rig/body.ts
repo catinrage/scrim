@@ -49,6 +49,8 @@ export interface WeaponPose {
   action: number;
   /** MAG_STATE: where the magazine (or a shell) is. */
   mag: number;
+  /** The mode the item in hand is in (`ItemDef.modes`' index: a suppressor on or off), absent: its first. */
+  mode?: number;
 }
 
 /** Where the magazine is during a reload (shader reads the code). */

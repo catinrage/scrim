@@ -55,3 +55,24 @@ export function strut(a: readonly [number, number, number], b: readonly [number,
   return tube(c[0] - len / 2, c[0] + len / 2, { mat, r, y: c[1], z: c[2], solid: true, bevel: 0.0015, turn: { yaw: Math.atan2(dy, dx), pitch: Math.atan2(dz, flat) } });
 }
 
+
+/**
+ * A moulded pistol grip under the grip point (the kit's `grip` is a plank): raked `rake` rad back from upright,
+ * `len` long, `depth` front to back; its back edge runs longer than its front (the tang under the web of the hand),
+ * it is a little wider at the back, and rounded well. `stipple`: the knurled texture of a rubber grip.
+ */
+export function pistolGrip(x: number, o: { top: number; len: number; rake: number; w: number; depth: number; mat: MaterialId; stipple?: boolean }): PartDef[] {
+  const half = o.len / 2;
+  const cx = x - Math.sin(o.rake) * half;
+  const cz = o.top - Math.cos(o.rake) * half;
+  const grip = box(cx - o.depth, cx + o.depth, { mat: o.mat, w: o.w * 1.06, w1: o.w * 0.9, h: half * 1.04, h1: half * 0.9, z: cz, bevel: Math.min(0.009, o.depth * 0.5), turn: { pitch: -o.rake } });
+  return [o.stipple ? { ...grip, detail: "knurl", n: 10 } : grip];
+}
+
+/** A trigger's blade in its guard, just ahead of the grip (curved back by its pitch). */
+export const trigger = (x: number, z: number, mat: MaterialId = "black"): PartDef =>
+  box(x - 0.0035, x + 0.0035, { mat, w: 0.0022, h: 0.0085, z, bevel: 0.0012, turn: { pitch: 0.28 } });
+
+/** A scope ring under a scope's tube at x: a thin clamp from the rail up round the tube. */
+export const scopeRing = (x: number, o: { base: number; top: number; w: number; mat?: MaterialId }): PartDef =>
+  box(x - 0.0065, x + 0.0065, { mat: o.mat ?? "black", w: o.w, h: (o.top - o.base) / 2, z: (o.top + o.base) / 2, bevel: 0.0025 });

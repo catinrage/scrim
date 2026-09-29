@@ -51,7 +51,7 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   put(13, p.handR);
   put(14, p.weapon.origin, p.weapon.yaw);
   const w = p.weapon;
-  out[60] = w.id ? itemModelRow(w.id) : 0;
+  out[60] = w.id ? itemModelRow(w.id, w.mode) : 0;
   out[61] = w.pitch;
   out[62] = w.action;
   out[63] = w.mag;

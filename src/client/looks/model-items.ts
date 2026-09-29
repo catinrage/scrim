@@ -27,19 +27,20 @@ const rows = new Map<string, number>();
 /** Soldier id → the atlas row its hands draw instead of its item's model. */
 const wielded = new Map<number, number>();
 
-/** The model item `item` is drawn with (null: none known — no look). */
-export function itemModel(item: string): ModelId | null {
-  return chosen.get(item) ?? lookOf(item)?.model ?? null;
+/** The model item `item` is drawn with — in mode `mode` (`ItemDef.modes`' index), if given (null: none known — no look). */
+export function itemModel(item: string, mode?: number): ModelId | null {
+  return chosen.get(item) ?? lookOf(item, mode)?.model ?? null;
 }
 
-/** The atlas row item `item` is drawn with (0: nothing — no look, or its model is not in the atlas). */
-export function itemModelRow(item: string): number {
-  const known = rows.get(item);
+/** The atlas row item `item` is drawn with, in mode `mode` if given (0: nothing — no look, or its model is not in the atlas). */
+export function itemModelRow(item: string, mode?: number): number {
+  const key = mode ? `${item}#${mode}` : item;
+  const known = rows.get(key);
   if (known !== undefined) return known;
-  const id = itemModel(item);
+  const id = itemModel(item, mode);
   if (id === null || !MODELS.find(id)) return 0;
   const row = modelRow(id);
-  rows.set(item, row);
+  rows.set(key, row);
   return row;
 }
 
@@ -49,7 +50,7 @@ export function useModel(item: string, model: ModelId | null): ModelId | null {
     MODELS.get(model);
     chosen.set(item, model);
   } else chosen.delete(item);
-  rows.delete(item);
+  for (const key of [...rows.keys()]) if (key === item || key.startsWith(`${item}#`)) rows.delete(key);
   return itemModel(item);
 }
 

@@ -24,17 +24,21 @@ function numbers(v: unknown, out: number[] = []): number[] {
   return out;
 }
 
-/** The fire style an item's Fire calls for. */
-function fireStyleFor(def: ItemDef): string {
+/** The fire styles an item's Fire calls for: a silenced gun's (by its tags or its first mode's) may be through a can. */
+function fireStylesFor(def: ItemDef): string[] {
   const fire = def.fire;
-  if (fire?.kind === "hitscan") return fire.pellets > 1 ? "shotgun" : "gun";
-  return fire?.kind ?? "none";
+  if (fire?.kind === "hitscan") {
+    if (fire.pellets > 1) return ["shotgun"];
+    const silenced = def.tags.includes("silenced") || (def.modes?.[0]?.tags.includes("silenced") ?? false);
+    return silenced ? ["gun", "suppressed"] : ["gun"];
+  }
+  return [fire?.kind ?? "none"];
 }
 
 /** The reload styles an item's ReloadDef can be dressed in. */
 function reloadStylesFor(def: ItemDef): string[] {
   const kind = reloadOf(def).kind;
-  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right"];
+  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder"];
   if (kind === "shell") return ["shell-tube"];
   return ["none"];
 }
@@ -55,7 +59,7 @@ describe("the item looks", () => {
   test("a look's styles fit its item: fire, reload, cycle; a gun shoots, a throw flies", () => {
     for (const l of looks()) {
       const def = ITEMS.get(l.id);
-      expect({ id: l.id, fire: l.fire }).toEqual({ id: l.id, fire: fireStyleFor(def) as ItemLook["fire"] });
+      expect({ id: l.id, fire: fireStylesFor(def).includes(l.fire) }).toEqual({ id: l.id, fire: true });
       expect({ id: l.id, reload: reloadStylesFor(def).includes(l.reload) }).toEqual({ id: l.id, reload: true });
       const hitscan = def.fire?.kind === "hitscan";
       // A gun has its shots' look and voice, and its casings land after it; nothing else has them.
@@ -67,6 +71,26 @@ describe("the item looks", () => {
       // The action the rig works after a shot is the one heard, when it is heard.
       expect({ id: l.id, cycle: l.sound.cycle ?? null, delay: l.sound.cycleDelay !== undefined }).toEqual({ id: l.id, cycle: l.cycle ?? null, delay: l.cycle !== undefined });
       expect(FIRE_STYLES[l.fire]).toBeDefined();
+    }
+  });
+
+  test("a look's modes dress modes its item has; a mode's model resolves, its style fits (a can on or off)", () => {
+    for (const l of looks()) {
+      const def = ITEMS.get(l.id);
+      for (const m of l.modes ?? []) {
+        const mode = def.modes?.find((x) => x.id === m.mode);
+        expect({ id: l.id, mode: m.mode, known: mode !== undefined }).toEqual({ id: l.id, mode: m.mode, known: true });
+        if (m.model !== undefined) expect({ id: l.id, mode: m.mode, anchors: anchorsOf(m.model) !== undefined }).toEqual({ id: l.id, mode: m.mode, anchors: true });
+        // A mode through a can may look suppressed; one without, as a gun.
+        if (m.fire !== undefined) expect({ id: l.id, mode: m.mode, fire: m.fire === "gun" || mode!.tags.includes("silenced") }).toEqual({ id: l.id, mode: m.mode, fire: true });
+        // Asked for in that mode, the look is the item's with the mode's changes.
+        const index = def.modes!.indexOf(mode!);
+        const shown = lookOf(l.id, index)!;
+        expect({ id: l.id, model: shown.model, fire: shown.fire }).toEqual({ id: l.id, model: m.model ?? l.model, fire: m.fire ?? l.fire });
+        if (m.shot) expect(shown.sound.shot).toEqual(m.shot);
+      }
+      // In its first mode (or any mode without a look of its own) an item looks as it does.
+      if (def.modes) expect(lookOf(l.id, 0)!.model).toBe(l.modes?.find((m) => m.mode === def.modes![0]!.id)?.model ?? l.model);
     }
   });
 
