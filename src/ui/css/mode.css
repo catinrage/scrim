@@ -80,6 +80,17 @@
   color: var(--team);
 }
 
+/* A place beside a name ("5th"): the plain face, whose figures read as figures (Cinzel's 1 is an I). */
+.mode-tile-note {
+  margin-left: 0.55rem;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: none;
+  color: var(--text-soft);
+}
+
 .mode-tile-score {
   font-size: 1.75rem;
   font-weight: 300;
@@ -187,6 +198,10 @@
 /* The sandbox's rule chips move down under the bar, and out of the way while the banner is up. */
 #ui.has-mode .hud-status {
   top: calc(var(--gutter) + 5.6rem);
+}
+
+#ui.has-mode.has-mode-board .hud-status {
+  top: calc(var(--gutter) + 7.1rem);
 }
 
 #ui.has-mode-banner .hud-status {

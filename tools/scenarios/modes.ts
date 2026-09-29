@@ -169,7 +169,7 @@ export const MODES_SCENARIOS: Scenarios = {
     const took = await stepUntil(page, "Math.max(...__echo.game.sim.state.soldiers.map((s) => s.kills)) >= 2", 90);
     let o = await overlay(page);
     console.log(`[modes] after ${took.toFixed(1)} s: ${js(await roster(page))}; ${js(o)}`);
-    check(o.bar && o.tiles.length === 2 && o.tiles[0]!.startsWith("You ·"), `the bar: the player's place and kills beside the leader's (${js(o.tiles)})`);
+    check(o.bar && o.tiles.length === 2 && /^You\d+(st|nd|rd|th)\d+$/.test(o.tiles[0]!), `the bar: the player's place and kills beside the leader's (${js(o.tiles)})`);
     check(o.board.length >= 3, `the leaderboard: the top three (and the player below them) (${js(o.board)})`);
     await still(page, snap, "1-playing");
     await clipOf(page, '[data-ui="mode-bar"]', "bar");

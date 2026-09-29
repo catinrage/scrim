@@ -103,7 +103,7 @@ export function dmHud(v: ModeView, localId: number): ModeHudModel | null {
   const all = players(v, localId);
   const mine = all.find((p) => p.mine);
   const best = all.find((p) => !p.mine);
-  const you = mine ? [{ ...mine, label: `You · ${ordinal(mine.rank)}` }] : [];
+  const you = mine ? [{ ...mine, note: ordinal(mine.rank) }] : [];
   const scores = [...you, ...(best ? [best] : [])];
   const board = all.slice(0, PODIUM);
   if (mine && mine.rank > PODIUM) board.push(mine);

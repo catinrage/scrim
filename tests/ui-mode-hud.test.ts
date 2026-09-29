@@ -90,9 +90,9 @@ describe("the mode HUDs' model", () => {
     ] as const) by.kills = n;
     const m = dmHud(sim.state, me!.id)!;
     expect(m.goal).toBe("First to 15 kills");
-    expect(m.scores.map((s) => [s.label, s.value, s.rank])).toEqual([
-      ["You · 5th", 0, 5],
-      ["Viper", 3, 1],
+    expect(m.scores.map((s) => [s.label, s.note ?? "", s.value, s.rank])).toEqual([
+      ["You", "5th", 0, 5],
+      ["Viper", "", 3, 1],
     ]);
     expect(m.board.map((s) => [s.label, s.rank])).toEqual([
       ["Viper", 1],

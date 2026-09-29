@@ -23,7 +23,8 @@ const team = (color: string | null): string => (color ? ` style="--team:${escape
 /** A score tile on the bar. */
 function tile(s: ModeScore): string {
   const cls = `mode-tile${s.mine ? " is-mine" : ""}${s.lead ? " is-lead" : ""}`;
-  return `<span class="${cls}"${team(s.color)}><span class="mode-tile-name">${escapeHtml(s.label)}</span><span class="mode-tile-score">${s.value}</span></span>`;
+  const note = s.note ? `<span class="mode-tile-note">${escapeHtml(s.note)}</span>` : "";
+  return `<span class="${cls}"${team(s.color)}><span class="mode-tile-name">${escapeHtml(s.label)}${note}</span><span class="mode-tile-score">${s.value}</span></span>`;
 }
 
 /** A row of a leaderboard or the podium: place, name, score. */
@@ -66,8 +67,9 @@ export class ModeHudView {
     this.root.classList.toggle("has-mode", !!m);
     const b = m?.banner ?? null;
     show(this.banner, !!b);
-    // The banner has the centre and the top: the sandbox's rule chips step aside while it is up.
+    // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
     this.root.classList.toggle("has-mode-banner", !!b);
+    this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
     if (!m) return;
     this.w.html(this.bar, barHtml(m));
     if (b) {

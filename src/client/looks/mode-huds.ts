@@ -34,6 +34,8 @@ export interface ModeScore {
   readonly lead: boolean;
   /** Its place (1: first; ties share one); 0: not ranked. */
   readonly rank: number;
+  /** A small word beside its label, in the plain face: a deathmatch player's place ("5th"). */
+  readonly note?: string;
 }
 
 /** The banner at a match's end. */
