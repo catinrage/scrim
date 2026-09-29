@@ -35,12 +35,7 @@
  * (a bot keeps its SMG, not its sidearm, at 30 m).
  */
 import type { HitscanAction, ItemDef } from "../../items/types";
-
-/** Run speed (m/s) from CS2's (units/s): the knife's 250 is 5.0, a pistol's 240 is 4.88, the Carbine's 225 is 4.7. */
-const speed = (units: number): number => Math.round((5 - 0.012 * (250 - units)) * 100) / 100;
-
-/** Falloff per 10 m from CS2's range modifier per 500 units, at this game's scale (the Carbine: 0.97 → 0.96). */
-const falloff = (rangeModifier: number): number => Math.round(Math.pow(rangeModifier, 1.34) * 1000) / 1000;
+import { falloff, speed } from "./cs2";
 
 /** Every SMG: a primary, held down to fire, dropped and picked up like a rifle. */
 const SMG = { category: "primary", stack: 1, droppable: true, aim: "chest" } as const;

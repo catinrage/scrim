@@ -144,7 +144,7 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   // It arms once it has flown far and long enough (a dud's fuze never does).
   if (!p.armed && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) p.armed = true;
   if (p.strike >= 0 && def.incoming !== undefined && p.age >= p.strike - def.incoming) announce(ctx, p, def);
-  if (goesOff(ctx, p, def)) goOff(ctx, p, def);
+  if (goesOff(ctx, p, def)) goOff(ctx, p, def, strike.struck ? strike : null);
   else if (p.dudAt >= 0 && p.resting && p.age - p.dudAt >= DUD_LINGER) ctx.world.remove(p, "expired");
 }
 
@@ -161,10 +161,10 @@ function goesOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): bool
   return def.proximity !== undefined && p.armed && bodyNear(ctx, p, def.proximity);
 }
 
-/** `p` goes off: out of the world, then its payload where it is. */
-export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def)): void {
+/** `p` goes off: out of the world, then its payload where it is (`struck`: the surface it went off on, if it struck one). */
+export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def), struck: Readonly<Strike> | null = null): void {
   ctx.world.remove(p, "went-off");
-  setOff(ctx, p, def.payload);
+  setOff(ctx, struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz } : p, def.payload);
 }
 
 /** Where and when (its age) a projectile will strike, the map alone; null if its motion predicts none or it would not strike soon. */

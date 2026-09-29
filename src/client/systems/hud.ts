@@ -52,6 +52,9 @@ export function hudSystem(): ClientSystem {
         /** The crosshair's drawn gap and the spread's gap it eases toward (px). */
         crosshairGap: () => ui?.crosshair.currentGap ?? -1,
         crosshairTarget: () => ui?.crosshair.targetGap ?? -1,
+        /** The hip ring's drawn radius and the one it eases toward (px; 0: none — an unscoped sniper's). */
+        crosshairRing: () => ui?.crosshair.currentRing ?? -1,
+        crosshairRingTarget: () => ui?.crosshair.targetRing ?? -1,
         /** Which menu is up: none, pause, settings, panel. */
         layer: () => ui?.layer ?? "none",
         /** Open a menu as its key would (pause, panel, back). */
