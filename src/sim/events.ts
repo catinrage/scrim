@@ -308,9 +308,10 @@ export interface SimEventMap {
    * A channelled use (sim/items/channel.ts: a consumable being used, a deployable being placed, a toggle taking its
    * time): it began (`start`: it takes `time` s — `Soldier.busy` counts it down), ran its time (`done`: what it does
    * follows — `use`, `deploy`, `toggle`) or stopped short (`cancel`: let go of, switched away from, killed). `what` is
-   * the kind of action that started it, `item` what it is on.
+   * the kind of action that started it, `item` what it is on. Appended (Phase 6): a cancel's `reason` when the channel
+   * was broken — "released" (its button let go), "moved" (a run), "hurt" (a blow landed).
    */
-  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number };
+  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number; reason?: string };
   /**
    * An item changed (sim/items/toggle.ts): to its next mode (`what` "mode": `mode` is its index now — a fire
    * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
@@ -382,6 +383,13 @@ export interface SimEventMap {
    * mode's state (`state.mode.state`) holds the same: the HUD reads that; the audio may sting.
    */
   mode: { mode: string; what: string; winner: number; match: number };
+  // appended (Phase 6: equipment, sim/supply/)
+  /**
+   * A crate (the ammo box's `supply` entity, `entityId`, of definition `def`) spent a use on `to` — a soldier it
+   * topped up (`stock` "rounds": every gun full again), later a thing (a mortar pit's shells) —; `left` uses remain
+   * (0: it is empty, and lingers open). Where the crate is.
+   */
+  supply: { entityId: number; to: number; def: string; stock: string; left: number; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

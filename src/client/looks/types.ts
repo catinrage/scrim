@@ -38,9 +38,10 @@ export type CycleStyleId = "pump" | "bolt";
 /**
  * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
  * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
- * projectile's look, client/looks/portal/).
+ * projectile's look, client/looks/portal/). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy`
+ * (an ammo box put down), `none` (worn equipment: nothing fires).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "consume" | "deploy" | "none";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -55,6 +56,13 @@ export type ToggleStyleId = "selector" | "suppressor";
 export type ChargeSoundId = "hammer";
 /** What a launch sounds like (audio/synth-portal.ts): a portal bolt leaving the gun's emitter. */
 export type LaunchSoundId = "portal";
+/**
+ * What using it sounds like (audio/synth-equipment.ts, Phase 6): a bandage's rip and wrap, a medkit's zip and
+ * clicks, an ammo box's latches and rattle (put down, and each time a friend takes rounds from its crate).
+ */
+export type UseSoundId = "bandage" | "medkit" | "crate";
+/** What wearing it sounds like: a gas mask's rubber pulled on and its breathing, night vision's power whine. */
+export type WearSoundId = "mask" | "goggles";
 
 /** A tweak to its hold's grip spot (m, in the aim frame): a longer gun sits a little further forward and up. */
 export interface HoldOffset {
@@ -163,6 +171,11 @@ export interface SoundLook {
   // appended (the portal gun)
   /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap. */
   readonly launch?: LaunchSoundId;
+  // appended (Phase 6: equipment)
+  /** Using it (its channel, and what it does: `use`, `deploy`, a crate's `supply`). */
+  readonly use?: UseSoundId;
+  /** Wearing it (its worn toggle, and while it is on). */
+  readonly wear?: WearSoundId;
 }
 
 /** Everything a player sees and hears of an item (ITEM_LOOKS, by the item's id). */
@@ -195,6 +208,16 @@ export interface ItemLook {
   readonly modes?: readonly ModeLook[];
   /** How the hands work its toggle (the rig): a thumb on the selector, the off hand turning a can. */
   readonly toggle?: ToggleStyleId;
+  // appended (Phase 6: the channel bar, ui/channel-bar.ts)
+  /** What the channel bar calls a channel on it ("Bandaging"; a worn toggle's `off` while it is on). Its name when absent. */
+  readonly channel?: ChannelLook;
+}
+
+/** How a channel on an item is named on the channel bar. */
+export interface ChannelLook {
+  readonly label: string;
+  /** A worn toggle taking it off (absent: `label` either way). */
+  readonly off?: string;
 }
 
 /**

@@ -18,6 +18,8 @@ import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
+import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
+import { STATUS_ICONS } from "./status-looks";
 import type { IconDef, IconId, ItemLook, ModelId } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -25,6 +27,9 @@ export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOK
 // appended (the portal gun: client/looks/portal/)
 ICONS.add(...PORTAL_ICONS);
 ITEM_LOOKS.add(...PORTAL_LOOKS);
+// appended (Phase 6: equipment, client/looks/equipment/; the statuses' icons, client/looks/status-looks.ts)
+ICONS.add(...EQUIPMENT_ICONS).add(...STATUS_ICONS);
+ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
