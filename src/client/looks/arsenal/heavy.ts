@@ -34,8 +34,8 @@ const HEAVY_SPLASH: SplashLook = { spread: 0.46, wound: 0.24, count: 145, size: 
  */
 const VOICE = {
   m249: {
-    crack: { freq: 3100, decay: 0.009, gain: 1.2 },
-    body: { freq: 1500, to: 560, q: 0.95, decay: 0.078, gain: 2.75 },
+    crack: { freq: 3100, decay: 0.009, gain: 1.25 },
+    body: { freq: 1500, to: 560, q: 0.95, decay: 0.078, gain: 3.0 },
     thump: { f0: 140, f1: 62, decay: 0.07, gain: 0.5 },
     tail: { freq: 1050, to: 280, decay: 0.46, gain: 0.3 },
     action: { at: 0.026, freq: 3400, gain: 0.3 },

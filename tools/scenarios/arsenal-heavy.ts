@@ -47,9 +47,16 @@ function middle(view: number, wm: number, hm: number): { x: number; y: number; w
   return { x: Math.round((w - cw) / 2), y: Math.round((h - ch) / 2), w: cw, h: ch };
 }
 
-/** Put `item` in soldier `id`'s hands, drawn and loaded, at (x, y) aiming `aim`. */
+/**
+ * Put `item` in soldier `id`'s hands, drawn and loaded, at (x, y) aiming `aim` — and nothing else of the family
+ * carried (a minigun carried is worn: its ammo pack on the back of whoever holds a machine gun would confuse the still).
+ */
 async function wieldAt(page: Page, id: number, item: string, x: number, y: number, aim: number): Promise<void> {
-  await run(page, `(() => { __echo.arm(${js(item)}, { reserve: 600 }, ${id}); const s = __echo.game.sim.soldier(${id}); s.aim = ${aim}; __echo.teleport(${x}, ${y}, ${id}); })()`);
+  await run(
+    page,
+    `(() => { const s = __echo.game.sim.soldier(${id}); s.items = s.items.filter((it) => !${js(GUNS)}.includes(it.def) || it.def === ${js(item)});
+      __echo.arm(${js(item)}, { reserve: 600 }, ${id}); s.aim = ${aim}; __echo.teleport(${x}, ${y}, ${id}); })()`,
+  );
 }
 
 /** Three raiders in a row, one gun each (the player first); returns their ids. */
@@ -182,20 +189,21 @@ async function minigun(page: Page, snap: (n: string) => Promise<void>, out: stri
   await sheet.write(`${out}/arsenal-heavy-minigun.png`);
 }
 
-/** Each gun's belt reload: the cover up and the box off, then a fresh box on. */
+/** Each gun's belt reload (at noon, close): the cover up and the box off, then a fresh box on. */
 async function reloads(page: Page, snap: (n: string) => Promise<void>, out: string, me: number): Promise<void> {
   const sheet = new Sheet(420, 360, 3);
+  await run(page, `__echo.timeOfDay("noon")`);
   for (const gun of GUNS) {
     const def = HEAVY.find((d) => d.id === gun)!;
     const time = def.ammo!.reload.kind === "mag" ? def.ammo!.reload.time : 5;
     await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
     await run(page, `(() => { const it = __echo.held().instance; it.mag = Math.max(0, it.mag - 20); })()`);
     await hold(page, 0.3);
-    await pin(page, RANGE.x + 0.35, RANGE.y + 0.05, 2);
+    await pin(page, RANGE.x + 0.3, RANGE.y + 0.05, 1.5);
     await hold(page, 1 / 64, { buttons: RELOAD });
     await hold(page, time * 0.26);
     await snap(`reload-${gun}-open`);
-    const c = middle(2, 2, 2 * 0.86);
+    const c = middle(1.5, 1.5, 1.5 * 0.86);
     await sheet.cut(page, c.x, c.y, c.w, c.h);
     await hold(page, time * 0.36);
     await snap(`reload-${gun}-belt`);

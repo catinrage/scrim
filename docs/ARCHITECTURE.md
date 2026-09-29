@@ -652,7 +652,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   shader: `MODEL_HELD` — solid parts met as impostors, no fine noise, no turret code, so the loop costs the soldier
   program few registers) and `MODEL_LOOP` (the `model` shader: every primitive in full 3D). Parts are laid in the
   order written: within a few millimetres of height a later part goes over an earlier one, so a detail comes after
-  what it sits on. The soldier shader draws the held item's row (`uExtra[15].x`); the `model` entity shader (`entity-model.ts`) draws one
+  what it sits on. The soldier shader draws the held item's row (`uExtra[15].x`) — its rotary barrels' turn and its
+  heat in `uP[3].xy`, and what is worn for it (`uP[3].z`: a minigun's ammo pack, and the feed chute between the two
+  models' `hose`s, atlas H7: `entity-soldier-kit.ts`) —; the `model` entity shader (`entity-model.ts`) draws one
   model where it is: `uP[0]` origin + yaw (a legacy weapon: where it lies), `uP[1]` row, pitch, roll, scale (< 0 the
   soldiers' draw scale), `uP[2]` action, light, spin, heat, `uP[3]` the base the fog of war judges and the height
   it judges it at (P7c: the floor it lies on — a rack's top — or the height it flies at; its contact shadow lies
@@ -718,9 +720,10 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   the Carbine's, `FALLBACK_ITEM`). With the live pose they follow recoil, reloads and switches; without one, the ready
   hold.
 - **Holds, reloads and cycles by look** (foundation P7a.2): the rig takes an item's hold style (`HOLDS`: rifle,
-  pistol, blade, grenade — which hand carries it, how the elbows bend — moved by the look's `holdOffset`), its
-  reload style's keys on its model's anchors (`mag-rifle`, `mag-pistol`, `bolt-right`, `shell-tube`; timed by the
-  item's `ReloadDef`) and its cycle style's (a pump the off hand rides, a bolt the firing hand works); a `melee` fire
+  pistol, blade, grenade, a machine gun's `lmg`, a minigun's `hip` — which hand carries it, how the elbows bend —
+  moved by the look's `holdOffset`), its reload style's keys on its model's anchors (`mag-rifle`, `mag-pistol`,
+  `bolt-right`, `shell-tube`, `belt-box`; timed by the item's `ReloadDef`) and its cycle style's (a pump the off hand
+  rides, a bolt the firing hand works); a `melee` fire
   style swings. The soldier system hands the rig only items with a look (else empty hands).
 - **`uExtra`** (`rig/pack.ts`): 16 vec4 of joints (pelvis, chest, head, knees, ankles, shoulders, elbows, hands,
   weapon grip + yaw, model row / pitch / action travel / magazine state); the model row is the held item's model in
