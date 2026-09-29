@@ -220,8 +220,11 @@ export const flashlight: Recipe = (c, out, t, cue) => {
 export const rustle: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   const down = cue.variant !== "up";
-  c.burst(out, t, { type: "bandpass", freq: (down ? 1500 : 1900) * wobble(0.1), q: 0.8, attack: 0.03, decay: 0.16, gain: 0.07 * g });
-  c.burst(out, t + between(0.04, 0.07), { type: "highpass", freq: 3200, attack: 0.02, decay: 0.09, gain: 0.03 * g });
-  c.click(out, t + between(0.05, 0.09), 1300, 0.05 * g, 0.012);
-  if (down) c.burst(out, t + 0.14, { type: "lowpass", freq: 420, q: 0.7, attack: 0.004, decay: 0.06, gain: 0.16 * g });
+  // The cloth: a band of noise swept down as the body sinks, up as it rises.
+  const f0 = (down ? 1700 : 1200) * wobble(0.1);
+  c.burst(out, t, { type: "bandpass", freq: f0, freq1: down ? f0 * 0.55 : f0 * 1.7, q: 0.8, attack: 0.03, decay: 0.16, gain: 0.11 * g });
+  c.burst(out, t + between(0.04, 0.07), { type: "highpass", freq: 3200, attack: 0.02, decay: 0.09, gain: 0.045 * g });
+  // A creak of webbing, and going down a knee pad meeting the ground.
+  c.click(out, t + between(0.05, 0.09), 1300, 0.08 * g, 0.012);
+  if (down) c.burst(out, t + 0.14, { type: "lowpass", freq: 420, q: 0.7, attack: 0.004, decay: 0.06, gain: 0.26 * g });
 };
