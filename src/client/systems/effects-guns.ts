@@ -13,7 +13,7 @@ import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
-import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
+import { ejectAnchor, magAnchor, muzzleAnchor } from "../rig/anchors";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
@@ -281,15 +281,15 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   if (!mag) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
-  // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.
-  const port = ejectAnchor(s, e.weapon);
-  const x = port.x + sn * 0.03;
-  const y = port.y - c * 0.03;
+  // Out of the magazine well of the gun as drawn (its model's anchors: under a receiver, or up in a grip that holds the magazine).
+  const well = magAnchor(s, e.weapon);
+  const x = well.x;
+  const y = well.y;
   const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(x), Math.floor(y))];
   ctx.lit.spawn({
     x,
     y,
-    z: Math.max(0.2, port.z - 0.1),
+    z: Math.max(0.2, well.z),
     vx: s.vx * 0.8 - sn * rng.range(-0.3, 0.5),
     vy: s.vy * 0.8 + c * rng.range(-0.3, 0.5),
     vz: rng.range(-0.4, 0.2),
