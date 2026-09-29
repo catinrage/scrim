@@ -5,7 +5,7 @@
  * of sliders and switches that write `settings`, apply them and remember
  * them (prefs.ts).
  */
-import type { CrouchMode, SandboxSettings } from "../client/settings";
+import type { SandboxSettings } from "../client/settings";
 import { el, formatKeys, fromHtml, part } from "./dom";
 import { choice, group, percent, slider, toggle, type Control } from "./form";
 import { kitPicker } from "./kit-picker";
@@ -95,25 +95,25 @@ export class Menus {
       ]),
       group("Graphics", [this.quality()]),
     );
-    // Controls sit under Sound (its column is short).
-    const first = el("div", "settings-column");
-    first.append(
-      group("Sound", [
-        this.slide("Master", "volumeMaster", 0, 1, 0.01, percent),
-        this.slide("Effects", "volumeSfx", 0, 1, 0.01, percent),
-        this.slide("Ambience", "volumeAmbience", 0, 1, 0.01, percent),
-      ]),
-      group("Controls", [this.crouchMode()]),
-    );
-    grid.append(
-      first,
-      middle,
+    // The crouch round's Controls sit under Display, the shortest column (the screen keeps its height and focus order).
+    const right = el("div", "settings-column");
+    right.append(
       group("Display", [
         this.flag("Damage numbers", "damageNumbers"),
         this.flag("Hit flash", "hitFlash", "The crosshair lights on a hit"),
         this.flag("Fog of war", "fogOfWar", "Walls hide what you cannot see"),
         this.flag("Sound pings", "soundPings", "Rings where unseen shots ring out"),
       ]),
+      group("Controls", [this.crouchMode()]),
+    );
+    grid.append(
+      group("Sound", [
+        this.slide("Master", "volumeMaster", 0, 1, 0.01, percent),
+        this.slide("Effects", "volumeSfx", 0, 1, 0.01, percent),
+        this.slide("Ambience", "volumeAmbience", 0, 1, 0.01, percent),
+      ]),
+      middle,
+      right,
     );
     // The kit worn on each team (ui/kit-picker.ts), across the whole screen under the rest.
     const kit = kitPicker(settings, () => this.h.changed());
@@ -165,18 +165,14 @@ export class Menus {
     return c;
   }
 
-  /** How C crouches: while held, or on and off with each press (the crouch round, client/controls.ts). */
+  /** How C crouches: while held (off), or on and off with each press (on) — the crouch round, client/controls.ts. */
   private crouchMode(): Control {
-    const c = choice<CrouchMode>({
-      label: "Crouch",
-      note: "C held down, or pressed on and off",
-      options: [
-        { value: "hold", label: "Hold" },
-        { value: "toggle", label: "Toggle" },
-      ],
-      get: () => this.settings.crouch,
+    const c = toggle({
+      label: "Toggle crouch",
+      note: "C on and off; off, hold C down",
+      get: () => this.settings.crouch === "toggle",
       set: (v) => {
-        this.settings.crouch = v;
+        this.settings.crouch = v ? "toggle" : "hold";
         this.h.changed();
       },
     });
