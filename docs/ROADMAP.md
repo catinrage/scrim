@@ -61,12 +61,13 @@ foundation phase replaces them with **definitions + registries**. The rules:
 
 ### Built for what's coming later (not scheduled yet)
 
-The user listed these so the foundation leaves room for them; nothing here is implemented now.
+The user listed these so the foundation leaves room for them; nothing here is implemented now, but for deathmatch and
+team deathmatch (any number of teams), delivered early with the game modes (P6b: `?mode=dm`, `?mode=tdm`).
 
 | Later | What the foundation gives it |
 | --- | --- |
 | Zombies & zombie mode | Entity kinds with AI + `GameMode` (waves, infection) + N teams |
-| Capture the flag, deathmatch, team deathmatch, multiple teams | `GameMode` interface + team registry (N teams, relations) |
+| Capture the flag, deathmatch, team deathmatch, multiple teams | `GameMode` interface + team registry (N teams, relations); deathmatch and team deathmatch landed with P6b, a new mode is a `GameModeDef` + a mode HUD (foundation §5.2 P6b) |
 | Advanced map editor | Maps as data: layers (tiles, heights, materials) + typed placements (spawns, props, entities, vehicles, emplacements); the ASCII format stays a loader |
 | Console (CS-style) | A command/cvar registry over settings and the debug API |
 | Breakable walls and objects | Damage model on tiles/props (resistance profiles, damage states) + map textures updatable at runtime |
@@ -132,8 +133,14 @@ run in parallel.
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
 - [ ] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
   tracking, spray control, awareness, utility; Normal is today's bots
-- [ ] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
-  rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister
+- [x] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
+  rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister —
+  a damage ledger per life in the sim (`sim/assists.ts`, every mode: enemies' hit points and solid whiteouts, emptied
+  at every spawn and death); one assist to the other enemy who took the most off the victim, 41+, else a flash
+  assist to whoever dosed the whiteout it died in (`StatusDef.assist`: 0.5), never the killer's own; none for a
+  teamkill, a suicide or a death to the world; `Soldier.assists`, `death.assisterId` / `flashAssist`; the
+  scoreboard's K · A · D; the feed's "Killer + Assister [icon] Victim", a small flashbang before a flash assister;
+  the golden master unchanged (scenario `assists`)
 - [ ] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
   corners — but never through or over a wall or a tall block; its look is clipped at walls (no haze on wall tops or
   in the next corridor); sight follows the same shape
@@ -183,7 +190,7 @@ run in parallel.
   a plain look for what has none and the `proj-test` scenario; proven with test-only rockets, 40 mm rounds and mortar
   shells; the golden master byte for byte, the grenade scenarios as they were (foundation §5.2 P4)
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
-- [~] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+- [x] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
   - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
     `state.teams`, with a relation matrix, `state.relations` (allies, enemies, neutral; a team hostile to itself is a
     free-for-all): every friend-or-foe rule — friendly fire, blasts, the bots' sight and hearing, scoring, team
@@ -192,7 +199,17 @@ run in parallel.
     number of teams — the scoreboard, the kill feed, the radar, the panel's bots per team; `?teams=`, `?ffa`. Proven
     with a test-only third team and a free-for-all (tests; `teams-three`, `teams-ffa`); the default sandbox, the
     golden master and the stills unchanged (foundation §5.2 P6a)
-  - [ ] P6b Game modes: `GameModeDef`, `MODES`, `ACTORS`, `state.mode`; Sandbox as the first mode
+  - [x] P6b Game modes: `GameModeDef`, `MODES`, `ACTORS`, `state.mode`; Sandbox as the first mode — a sim is made
+    with its mode (`new Sim(map, { mode })`, the Sandbox by default: today's loadout, spawning, respawn and scoring
+    moved behind the interface, the golden master byte for byte), which gives its teams and relations, rules,
+    loadouts, spawn points, respawn delays, scoring, what a death leaves, its own state and clock, and may freeze
+    play (`src/sim/teams/modes.ts`); `ACTORS` (`soldier`: the crouch round's heights and speeds, radius, hit points,
+    speed, profile) and `Soldier.actor` (its team's); the mode HUD — one generic model (a match bar, a leaderboard,
+    the end banner) that every mode's HUD fills (`MODE_HUDS`, `ui/mode-hud.ts`); `?mode=`, `?limit=`, `?minutes=`,
+    the panel's Mode group. Two real modes delivered early (from "later"): **Team Deathmatch** (`?mode=tdm`: team
+    scores to 25 or 10 minutes, respawns, the end banner, the next match after an intermission) and **Deathmatch**
+    (`?mode=dm`: everyone on their own, spawns away from the others, a leaderboard, first to 15) (foundation §5.2 P6b;
+    scenarios `modes-tdm`, `modes-dm`)
 - [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
