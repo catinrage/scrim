@@ -290,6 +290,15 @@ export interface SimEventMap {
    * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
    */
   toggle: { soldierId: number; item: string; what: string; mode: number; on: boolean };
+  /** A consumable was used (sim/items/consume.ts): its `heal`, `status` (a heal over time) and `statusEnd` (cleansed) follow. */
+  use: { soldierId: number; item: string };
+  /**
+   * A soldier placed an entity (sim/items/deploy.ts): a mine, a charge, an ammo box — `kind` and `entityId` are
+   * its (its `entity` event came first), and where it went and faces.
+   */
+  deploy: { soldierId: number; item: string; entityId: number; kind: string; x: number; y: number; z: number; angle: number };
+  /** A detonator was pressed (sim/items/detonate.ts): `count` of the soldier's entities of `kind` are set off (what they do follows). */
+  detonate: { soldierId: number; item: string; kind: string; count: number };
 }
 
 export type SimEventType = keyof SimEventMap;

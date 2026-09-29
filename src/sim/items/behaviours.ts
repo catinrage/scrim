@@ -12,6 +12,9 @@
  */
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
+import { consumeBehaviour } from "./consume";
+import { deployBehaviour } from "./deploy";
+import { detonateBehaviour } from "./detonate";
 import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
@@ -65,6 +68,9 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   zoom: zoomBehaviour,
   // appended (foundation P3c)
   toggle: toggleBehaviour,
+  consume: consumeBehaviour,
+  deploy: deployBehaviour,
+  detonate: detonateBehaviour,
 };
 
 /** The behaviour that runs `action`. */

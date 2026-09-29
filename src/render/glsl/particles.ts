@@ -166,6 +166,7 @@ ${ATTRIBUTES}
 flat out uint vCarves;
 flat out uint vRoots;
 flat out float vCore;
+flat out uint vLamps;
 ${PLACE}
 #define K_CARVED 12
 void main() {
@@ -180,6 +181,12 @@ void main() {
   vCarves = vKind == K_CARVED ? carveMask(aPos.xy, aPos.w * 1.42) : 0u;
   vRoots = vCarves != 0u ? carveRootMask(vCarves, aPos.xy, aPos.w * 1.42) : 0u;
   vCore = vKind == K_CARVED ? smokeCore(aPos.xy, 0.62) : 0.0;
+  // A cloud's puff: which of the lights crossing smoke can reach its quad (its fragments are lit by those).
+#ifdef NO_SMOKE_LIGHT
+  vLamps = 0u;
+#else
+  vLamps = vKind == K_CARVED && SMOKE_LIT > 0 ? smokeLampMask(aPos.xy, aPos.z, aPos.w * 1.42) : 0u;
+#endif
   if (vKind == 0 || vKind == 1 || vKind == 7 || vKind == K_CARVED) {
     // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
     // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
@@ -302,6 +309,7 @@ flat in vec2 vDir;
 flat in uint vCarves;
 flat in uint vRoots;
 flat in float vCore;
+flat in uint vLamps;
 out vec4 outColor;
 
 /** Distance from q to a segment on the x axis from -h to h. */
@@ -347,7 +355,9 @@ void main() {
     if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves, vRoots)) * veilBubble(vWorld.xy);
     col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
     // The lights that cross smoke light a cloud's puffs per fragment (smoke-look.ts smokePuffLamps).
-    if (vKind == 12 && a > 0.003) col += vColor.rgb * smokePuffLamps(vWorld) * (0.8 + 0.3 * n);
+#ifndef NO_SMOKE_LIGHT
+    if (vKind == 12 && a > 0.003) col += vColor.rgb * smokePuffLamps(vWorld, vLamps) * (0.8 + 0.3 * n);
+#endif
     fog = false;
   } else if (vKind == 4) {
     // Casing: a brass capsule along its direction; a cylinder normal across it catches the light.

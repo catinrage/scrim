@@ -9,12 +9,15 @@
  * "faded"). One that deals damage does so in whole points every `pulse`
  * seconds while it lasts — perSecond × pulse × amount, the fraction carried
  * to the next pulse — through `applyDamage` (hooks, resistance, armour),
- * credited to whoever dosed it, as its own damage type, from its source.
+ * credited to whoever dosed it, as its own damage type, from its source. One
+ * that heals (a heal over time, P3c's `mending`) gives its whole points back
+ * the same way, through `heal`.
  */
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { applyDamage } from "./damage";
+import { heal } from "./heal";
 import type { StatusBearer } from "./status";
 import type { StatusInstance } from "./types";
 
@@ -55,7 +58,13 @@ function tickBearer(ctx: SimContext, bearer: Placed, facing: number): void {
 
 /** Its damage for this tick, if it deals any: a pulse every `pulse` s, in whole points, the fraction carried. */
 function pulse(ctx: SimContext, bearer: Placed, inst: StatusInstance, facing: number): void {
-  const damage = STATUSES.get(inst.id).damage;
+  const def = STATUSES.get(inst.id);
+  // One that heals (a status heals or hurts, never both: they would share its pulse).
+  if (def.heal) {
+    mend(ctx, bearer, inst, def.heal);
+    return;
+  }
+  const damage = def.damage;
   if (!damage) return;
   inst.pulse -= TICK_DT;
   if (inst.pulse > 1e-9) return;
@@ -78,6 +87,17 @@ function pulse(ctx: SimContext, bearer: Placed, inst: StatusInstance, facing: nu
     byId: -1,
     fromAbove: false,
   });
+}
+
+/** Its healing for this tick (a heal over time: `mending`): a pulse every `pulse` s, whole points, the fraction carried. */
+function mend(ctx: SimContext, bearer: Placed, inst: StatusInstance, rate: { readonly perSecond: number; readonly pulse: number }): void {
+  inst.pulse -= TICK_DT;
+  if (inst.pulse > 1e-9) return;
+  inst.pulse += rate.pulse;
+  const owed = rate.perSecond * rate.pulse * inst.amount + inst.carry;
+  const points = Math.floor(owed + 1e-9);
+  inst.carry = Math.max(0, owed - points);
+  if (points > 0) heal(ctx, bearer.id, points, inst.source);
 }
 
 /** One tick of its amount: it holds, then fades (a decay of 0 ends it as the hold does). */

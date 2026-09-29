@@ -17,6 +17,7 @@ import type { ProgramRegistry } from "./renderer";
 import { TEX_UNIT } from "./glsl/common";
 import { OCCLUSION_FS } from "./glsl/occlusion";
 import { FULLSCREEN_VS } from "./glsl/scene";
+import { lightsCrossSmoke } from "./weather-free";
 import { OCC_ANGLES, OCC_FAR, OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "./occlusion-layout";
 
 export { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
@@ -51,7 +52,7 @@ export class OcclusionMap {
    * after the frame block is uploaded, with the empty VAO bound and blending
    * and depth off.
    */
-  update(_view: FrameView, level: LevelTextures): void {
+  update(view: FrameView, level: LevelTextures): void {
     const { gl } = this;
     if (!this.program) return;
     // Never sample the texture being drawn; the pass reads the tiles.
@@ -60,6 +61,8 @@ export class OcclusionMap {
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.tiles);
     gl.bindTexture(gl.TEXTURE_2D, level.tiles);
     this.target.bind();
+    // The smoke rows only while a light crosses smoke (nothing reads them otherwise).
+    if (!lightsCrossSmoke(view.lights)) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);
     this.program.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

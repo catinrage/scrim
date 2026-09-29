@@ -39,7 +39,7 @@ export interface ItemInstance {
   def: ItemId;
   /** How many of it: a stack's size (grenades); 1 for the rest. A stack used up stays carried at 0. */
   count: number;
-  /** Rounds, fuel or charge in it (0: nothing to load — a blade, a grenade). */
+  /** Rounds, fuel or charge in it (0: nothing to load — a blade, a grenade; worn with a battery: its seconds of use left). */
   mag: number;
   /** Spare rounds for it. */
   reserve: number;
@@ -56,6 +56,8 @@ export interface ItemInstance {
   // appended (foundation P3c: the item mechanics)
   /** Overheated (ItemDef.heat, sim/items/heat.ts): it will not fire until it has cooled to its `unlockAt`. */
   locked: boolean;
+  /** How much of its next round a magazine that refills by itself has put back, 0..1 (AmmoUse.regen, sim/items/regen.ts). */
+  regen: number;
 }
 
 /**
@@ -85,14 +87,15 @@ export type Carrier = Pick<Soldier, "items" | "hand">;
 /** Which rules decide whether a stack is usable. */
 type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 
-/** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round. */
+/** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery: charged). */
 export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
-  const ammo = ITEMS.get(id).ammo;
+  const def = ITEMS.get(id);
+  const ammo = def.ammo;
   return {
     uid: uids.nextItemUid++,
     def: id,
     count,
-    mag: ammo?.magazine ?? 0,
+    mag: ammo?.magazine ?? def.worn?.passive.battery ?? 0,
     reserve: ammo?.reserve ?? 0,
     ammo: ammo?.types[0] ?? "",
     mode: 0,
@@ -100,6 +103,7 @@ export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
     spin: 0,
     on: false,
     locked: false,
+    regen: 0,
   };
 }
 
@@ -158,8 +162,17 @@ export function handCategory(s: Carrier): number {
   return it ? categoryIndex(it.def) : NO_ITEM;
 }
 
-/** Usable: one left in the stack, or anything while ammo is infinite (a gun or a blade always: its count is 1). */
-export const carried = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0;
+/**
+ * Usable: one left in the stack, or anything while ammo is infinite (a gun or a blade always: its count is 1) —
+ * and a detonator (an item one of whose actions detonates) with none left: what it placed is still out there.
+ */
+export const carried = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0 || detonates(ITEMS.get(it.def));
+
+/** One of its actions sets off what it placed (a satchel's Alt: sim/items/detonate.ts). */
+const detonates = (def: ItemDef): boolean => def.fire?.kind === "detonate" || def.alt?.kind === "detonate";
+
+/** Some of the stack is left to use up (or ammo is infinite): what a throw, a deploy and a consume need. */
+export const stocked = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0;
 
 /** The items in category `index`, in order. */
 export function inCategory(s: Carrier, index: number): ItemInstance[] {

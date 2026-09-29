@@ -287,7 +287,8 @@ describe("clear weather costs the scene nothing", () => {
     expect(SCENE_CLEAR_FS).toContain("#define NO_WEATHER");
     expect(SCENE_FS).not.toContain("#define NO_WEATHER");
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
-    expect(renderer).toContain("this.weatherShows = weatherOnScene(view.weather);");
+    // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round).
+    expect(renderer).toContain("this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
     expect(renderer).toContain("this.weatherFree.pick(this.scene, this.weatherShows)");
     expect(renderer).toContain('this.queueWeatherFree("scene", FULLSCREEN_VS, SCENE_CLEAR_FS);');
   });

@@ -36,14 +36,15 @@ void main() {
 /**
  * The scene's fragment shader, with the weather's code (snow, blowing sand,
  * wet ground, mist: the weather round) or without it (`weather` false:
- * NO_WEATHER strips the mist and the wet streaks from LIGHTING too). The
- * renderer draws the weather-free one whenever the weather leaves nothing to
- * draw, so clear weather costs the scene nothing (render/weather-free.ts).
+ * NO_WEATHER strips the mist and the wet streaks from LIGHTING too, and
+ * NO_SMOKE_LIGHT the light crossing smoke). The renderer draws the lean one
+ * whenever the weather leaves nothing to draw and no light crosses smoke, so
+ * those cost the scene nothing (render/weather-free.ts).
  */
 export function sceneFs(weather: boolean): string {
   const call = (c: string) => (weather ? c : "");
   return /* glsl */ `${HEADER}
-${weather ? "" : "#define NO_WEATHER"}
+${weather ? "" : "#define NO_WEATHER\n#define NO_SMOKE_LIGHT"}
 ${NOISE}
 ${SDF}
 ${WORLD}
@@ -145,12 +146,20 @@ void main() {
   // Under smoke lit by a lamp (smoke-lights round): the camera sees its pool only through the smoke
   // over it (gLightVeil), and the smoke it lights glows there instead (the cloud's puffs cover this
   // where they are thick; between them, the same light shows).
-  float veil = SMOKE_LIT > 0 ? smokeVeil(h.pos) : 1.0;
-  gLightVeil = veil;
+#ifdef NO_SMOKE_LIGHT
+  vec3 col = shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive;
+  col = applyFogSurface(col, h.pos, h.n);
+#else
+  float veil = 1.0;
+  if (SMOKE_LIT > 0) {
+    veil = smokeVeil(h.pos);
+    gLightVeil = veil;
+  }
   vec3 col = shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive;
   gLightVeil = 1.0;
   col = applyFogSurface(col, h.pos, h.n);
   if (veil < 0.999) col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);
+#endif
   outColor = vec4(col, 1.0);
 }
 `;
