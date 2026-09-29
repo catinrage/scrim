@@ -87,6 +87,21 @@ export async function reopen(page: Page, query: string): Promise<void> {
 }
 
 /**
+ * Reopen on the real-time loop (`?live` for `?manual`) with extra options, keeping the page's others (its map), as
+ * `reopen` does; nothing to do when the page is already live with them (SHOT_LIVE=1 and SHOT_QUERY skip the reload).
+ */
+export async function reopenLive(page: Page, query = ""): Promise<void> {
+  const url = new URL(page.url());
+  const want = new URLSearchParams(query);
+  const have = url.searchParams;
+  if (!have.has("manual") && [...want].every(([k, v]) => have.get(k) === v)) return;
+  have.delete("manual");
+  have.set("live", "");
+  for (const [k, v] of want) have.set(k, v);
+  await openGame(page, url.toString());
+}
+
+/**
  * Render one frame and wait for the GPU: the first frame after the shaders
  * are built still takes the driver tens of seconds (it finishes each program
  * on first use), longer than a screenshot should wait. The harness warms every

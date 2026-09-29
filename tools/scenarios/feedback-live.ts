@@ -1,11 +1,12 @@
 /**
  * The feedback round's live check (lead; docs/tracks/feedback.md): the five
  * requests together in the real-time loop, driven by the real mouse and
- * keyboard. Run it as
+ * keyboard. It reopens the page on the live loop with three bot teammates and
+ * three enemies, AI on (the player in god mode), on Dust Yard; started as
  *
  *   SHOT_LIVE=1 SHOT_QUERY="ai=1&bots=3v3" bun tools/shot.ts fb-live <outDir>
  *
- * (three bot teammates, three enemies, AI on; the player in god mode):
+ * it is there already and skips the reload:
  *
  *  1. fair bot vision: every enemy shot at the player, all along, comes from
  *     where the player's screen shows it when looking its way;
@@ -19,7 +20,7 @@
  *     blows a hole in the cloud.
  */
 import type { Page } from "playwright-core";
-import { fail, run, type Scenarios } from "./common";
+import { fail, reopenLive, run, type Scenarios } from "./common";
 import { bodyAndDrop, gpuSightCheck } from "./feedback-kit";
 import { js } from "./effects-kit";
 import { LIVE_MONITOR, liveReport, mouseAt, throwWithMouse, until, type Point } from "./feedback-live-kit";
@@ -53,10 +54,7 @@ async function draw(page: Page, key: string, slot: number): Promise<void> {
 
 export const FEEDBACK_LIVE_SCENARIOS: Scenarios = {
   async "fb-live"(page, snap) {
-    if ((await run(page, "location.search.includes('manual')")) as boolean) {
-      fail('fb-live needs the live loop: SHOT_LIVE=1 SHOT_QUERY="ai=1&bots=3v3"');
-      return;
-    }
+    await reopenLive(page, "ai=1&bots=3v3");
     await run(page, `(() => { Object.assign(${G}.settings, { godMode: true }); ${G}.applySettings(); })()`);
     await run(page, LIVE_MONITOR);
     const roster = (await run(page, `JSON.stringify(${G}.sim.state.soldiers.map((s) => s.name + ":" + s.team))`)) as string;
