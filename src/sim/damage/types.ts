@@ -72,3 +72,67 @@ export interface ResistanceProfile {
   /** A blow smaller than this after scaling does nothing. */
   readonly threshold?: number;
 }
+
+// ------------------------------------------------------------ status effects
+
+/**
+ * How a new dose meets one already running: `max` keeps the larger amount
+ * and the longer hold; `add` adds the amounts up to `maxAmount` and keeps the
+ * longer hold; `refresh` starts it over.
+ */
+export type StackRule = "max" | "add" | "refresh";
+
+/**
+ * What a status does to its bearer while it lasts: multipliers at amount 1,
+ * scaled by the amount (a mod m at amount a is 1 + (m − 1) × min(a, 1)), and
+ * multiplied together over every status (sim/damage/status.ts `statusMods`).
+ * Absent: 1 — so with no status every mod is exactly 1.
+ */
+export interface StatusMods {
+  /** Top speed (movement). */
+  readonly speed?: number;
+  /** The spread cone: its base and bloom (a gun's accuracy: > 1 is worse). */
+  readonly accuracy?: number;
+  /** A bot's turn rate. */
+  readonly turn?: number;
+  /** How far a bot hears (its hearing ranges). */
+  readonly hearing?: number;
+}
+
+/** A lasting effect (content: STATUSES), ticked in the status phase. */
+export interface StatusDef {
+  /** "blinded", "deafened", "dazed", "burning", "bleeding", "gassed", "spotted" … */
+  readonly id: StatusId;
+  readonly stack: StackRule;
+  /** The most a bearer carries (bleeding stacks to 3; the rest 1). */
+  readonly maxAmount: number;
+  /** Seconds held at full per unit of a dose's amount, before it decays (a dose may name its own hold). */
+  readonly hold: number;
+  /** Amount lost per second after the hold (0: it ends as the hold does). */
+  readonly decay: number;
+  /** Damage it deals while it lasts: `perSecond` × amount, in whole points every `pulse` s (the fraction carried). */
+  readonly damage?: { readonly type: DamageTypeId; readonly perSecond: number; readonly pulse: number };
+  readonly mods?: StatusMods;
+  /** It stays on the fallen (blinded, deafened: they fade while you are down); the rest end at death. */
+  readonly keepOnDeath: boolean;
+  /** Tags of what ends it (a consumable's cleanse): "bandage" ends bleeding, "medkit" bleeding and burning. */
+  readonly cleansedBy: readonly string[];
+  /** Tags of worn equipment that make its bearer immune: "gas-mask" blocks gassed. */
+  readonly blockedBy: readonly string[];
+}
+
+/** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */
+export interface StatusInstance {
+  id: StatusId;
+  amount: number;
+  /** Seconds left at full before it decays. */
+  hold: number;
+  /** What dosed it last (an item, a status source: the kill feed's icon for the damage it deals). */
+  source: string;
+  /** The soldier credited for what it does (-1: nobody). */
+  by: number;
+  /** Seconds to its next damage pulse. */
+  pulse: number;
+  /** Damage owed below a whole point, carried to the next pulse. */
+  carry: number;
+}

@@ -6,6 +6,7 @@ import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
 import { ITEMS } from "./content";
+import { clearStatuses } from "./damage/status";
 import type { GameMap } from "./game-map";
 import type { ItemDef } from "./items/types";
 import type { SpawnPoint } from "./map-types";
@@ -155,8 +156,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.armour = armour ? 100 : 0;
   s.stride = 0;
   s.respawnTimer = 0;
-  s.flashBlind = 0;
-  s.flashHold = 0;
+  clearStatuses(s);
   s.reloadTimer = 0;
   s.reloadStage = "idle";
   s.grenadeHold = 0;

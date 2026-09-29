@@ -25,6 +25,7 @@ import { BUTTON, type Command } from "../src/sim/command";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
 import { addGrenade, dummies } from "./world-fixtures";
+import { setBlind } from "./damage-fixtures";
 
 const fire = (h: Harness, aim: number): Map<number, Command> =>
   new Map<number, Command>([[h.ctx.localId, { moveX: 0, moveY: 0, aimAngle: aim, aimDist: 5, buttons: BUTTON.Fire, slot: -1 }]]);
@@ -408,14 +409,14 @@ describe("grenades", () => {
     h.emit("flash", { grenadeId: 2, ownerId: me.id, x: me.x + 2, y: me.y, z: 0 });
     const white = h.build().lights.find((l) => l.color[2] >= l.color[0] && l.color[0] > 10);
     expect(white).toBeDefined();
-    me.flashBlind = 1;
+    setBlind(me, 1);
     h.emit("blind", { soldierId: me.id, amount: 1, fromX: me.x + 2, fromY: me.y });
     let view = h.build();
     expect(view.post.captureAfterimage).toBe(true);
     expect(view.post.whiteout).toBeCloseTo(1, 5);
     view = h.build();
     expect(view.post.captureAfterimage).toBe(false);
-    me.flashBlind = 0.4;
+    setBlind(me, 0.4);
     h.tick();
     view = h.build();
     expect(view.post.whiteout).toBeLessThan(0.4);

@@ -24,6 +24,7 @@
 import { angleDiff } from "../core/math";
 import { BLIND, sightScale } from "./bot-blind";
 import type { SimContext } from "./context";
+import { blindness } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
@@ -87,7 +88,7 @@ export function inBotView(s: Readonly<Soldier>, rules: Readonly<SimRules>, x: nu
 /** The enemy a bot sees and should fight: the one it already fights if still in sight, else the nearest. */
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   // A whiteout shrinks its screen, down to nothing at the blind limit.
-  const sight = sightScale(s.flashBlind);
+  const sight = sightScale(blindness(s));
   if (sight <= 0) return null;
   const st = ctx.state;
   const current = s.bot && s.bot.mode === "engage" ? s.bot.targetId : -1;

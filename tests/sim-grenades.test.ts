@@ -11,6 +11,8 @@ import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks } from "./sim-fixtures";
 import { addGrenade, dummies, grenades } from "./world-fixtures";
 import { PHYS } from "./sim-yards";
+import { blindness, blindHold } from "../src/sim/damage/status";
+import { STATUSES } from "../src/sim/content";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -330,7 +332,7 @@ describe("flashbangs", () => {
     expect(amount(side)).toBeGreaterThan(amount(away));
     expect(amount(away)).toBeLessThanOrEqual(0.15);
     expect(of(log, "blind").find((b) => b.soldierId === facing.id)).toMatchObject({ fromX: 12.5, fromY: 2.5 });
-    expect(facing.flashBlind).toBeCloseTo(amount(facing), 9);
+    expect(blindness(facing)).toBeCloseTo(amount(facing), 9);
   });
 
   test("no line of sight, no blindness: walls and smoke", () => {
@@ -347,7 +349,7 @@ describe("flashbangs", () => {
     const log = runTicks(sim, 8, () => aims);
     expect(of(log, "flash")).toHaveLength(2);
     expect(of(log, "blind")).toHaveLength(0);
-    expect(walled.flashBlind + smoked.flashBlind).toBe(0);
+    expect(blindness(walled) + blindness(smoked)).toBe(0);
   });
 
   test("the effect fades with distance", () => {
@@ -364,15 +366,15 @@ describe("flashbangs", () => {
     const aim = () => new Map([[s.id, cmd({ aimAngle: 0 })]]);
     const log = runTicks(sim, 4, aim);
     const amount = of(log, "blind")[0]!.amount;
-    const holdFor = amount * FLASH.holdMax;
+    const holdFor = amount * STATUSES.get("blinded").hold;
     runTicks(sim, ticks(holdFor) - 8, aim);
-    expect(s.flashBlind).toBe(amount);
-    runTicks(sim, ticks(amount / FLASH.decay / 2) + 8, aim);
-    expect(s.flashBlind).toBeGreaterThan(0);
-    expect(s.flashBlind).toBeLessThan(amount * 0.6);
-    runTicks(sim, ticks(amount / FLASH.decay), aim);
-    expect(s.flashBlind).toBe(0);
-    expect(s.flashHold).toBe(0);
+    expect(blindness(s)).toBe(amount);
+    runTicks(sim, ticks(amount / STATUSES.get("blinded").decay / 2) + 8, aim);
+    expect(blindness(s)).toBeGreaterThan(0);
+    expect(blindness(s)).toBeLessThan(amount * 0.6);
+    runTicks(sim, ticks(amount / STATUSES.get("blinded").decay), aim);
+    expect(blindness(s)).toBe(0);
+    expect(blindHold(s)).toBe(0);
   });
 });
 

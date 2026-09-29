@@ -16,6 +16,7 @@
  * events are ignored outright.
  */
 import type { ClientContext } from "../client/system";
+import { blindness } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import { TILES_ONLY } from "../sim/hitscan";
 import { clearLine } from "../sim/los";
@@ -227,7 +228,7 @@ export class AudioDirector implements CueWorld {
     const arrive = at + distanceDelay(Math.hypot(cue.x - this.lx, cue.y - this.ly)) + EARS_SHUT_AFTER;
     // A weaker second flash does not lift a stronger first one (the sim keeps the larger blindness).
     const me = this.game ? this.local(this.game) : null;
-    const amount = Math.max(cue.amount, me?.flashBlind ?? 0);
+    const amount = Math.max(cue.amount, me ? blindness(me) : 0);
     this.ringing.start(amount, arrive);
     this.core.setMuffle(Math.min(1, amount * MUFFLE_PER_BLIND), arrive, EARS_SHUT_AFTER);
     this.count(cue);
@@ -274,7 +275,7 @@ export class AudioDirector implements CueWorld {
     this.viewWidth = game.camera.viewHeight * game.aspect();
     if (!this.core.ctx) return;
     this.applyVolumes(game);
-    const blind = me ? me.flashBlind : 0;
+    const blind = me ? blindness(me) : 0;
     this.ringing.follow(blind);
     this.core.setMuffle(Math.min(1, blind * MUFFLE_PER_BLIND));
     if (!this.core.ready) return;

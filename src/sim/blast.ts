@@ -13,8 +13,8 @@
  * - **Flashbang**: `flash`, then each living soldier who could see it
  *   (`lineOfSight` from the flash to their eyes: the height field, and dense
  *   smoke) is blinded by how directly they faced it
- *   and how close it was (`blind`). The whiteout holds, then fades
- *   (`decayBlind`, once per tick).
+ *   and how close it was (`blind`): a dose of the `blinded` status
+ *   (sim/damage/status.ts), which holds, then fades, in the status phase.
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
  *   starts (its size and density over time are `smokeExtent()`), then ends.
  *   Bullets and HE blasts carve holes through it for a moment
@@ -28,13 +28,14 @@ import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
 import { applyDamage } from "./damage/damage";
+import { applyStatus, BLINDED } from "./damage/status";
 import { DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { ProjectileEntity } from "./grenades";
-import type { SimRules, SmokeCloud, Soldier } from "./state";
+import type { SimRules, SmokeCloud } from "./state";
 import { eyeHeight } from "./stance";
 import { TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
@@ -58,10 +59,7 @@ export const FLASH = {
   far: 20,
   /** Share of the effect left when facing directly away. */
   behind: 0.1,
-  /** Seconds a full whiteout holds before it fades (scaled by the amount), and the fade per second. */
-  holdMax: 1.8,
-  decay: 0.45,
-  /** Weaker than this does nothing. */
+  /** Weaker than this does nothing. (How long the whiteout holds and how fast it fades: the `blinded` status's.) */
   min: 0.03,
   /** The flash's height above the grenade (m). */
   lift: 0.2,
@@ -104,15 +102,6 @@ export function flashAmount(facingCos: number, distance: number): number {
   const facing = 1 - (1 - FLASH.behind) * (1 - smoothstep(-0.3, 0.85, facingCos));
   const near = 1 - smoothstep(FLASH.near, FLASH.far, distance);
   return Math.min(1, Math.max(0, facing * near));
-}
-
-/** One tick of a soldier's flash blindness: it holds, then fades. */
-export function decayBlind(s: Soldier, dt = TICK_DT): void {
-  if (s.flashHold > 0) {
-    s.flashHold = Math.max(0, s.flashHold - dt);
-    return;
-  }
-  if (s.flashBlind > 0) s.flashBlind = Math.max(0, s.flashBlind - FLASH.decay * dt);
 }
 
 /** An HE grenade goes off. */
@@ -184,8 +173,7 @@ export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
     if (amount < FLASH.min) continue;
     // To its eyes, where its stance holds them (a crouched soldier behind a low wall may be shielded).
     if (!lineOfSight(ctx.map, st.smokes, g.x, g.y, s.x, s.y, oz, eyeHeight(s))) continue;
-    s.flashBlind = Math.max(s.flashBlind, amount);
-    s.flashHold = Math.max(s.flashHold, amount * FLASH.holdMax);
+    applyStatus(ctx, s, BLINDED, amount, { source: g.item, by: g.owner });
     ctx.emit("blind", { soldierId: s.id, amount, fromX: g.x, fromY: g.y });
   }
 }

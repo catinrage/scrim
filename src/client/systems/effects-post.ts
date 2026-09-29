@@ -11,6 +11,7 @@
  * low-HP drain and the "down" grey wait for it (client/shown-vitals.ts).
  */
 import { damp } from "../../core/math";
+import { blindness } from "../../sim/damage/status";
 import type { SimEventMap } from "../../sim/events";
 import { activeWeapon } from "../../sim/soldiers";
 import { movingFactor } from "../../sim/spread";
@@ -94,7 +95,7 @@ export class PostFx {
     const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), WEAPONS[activeWeapon(me)].runSpeed) : 0;
     this.blur = damp(this.blur, moving, SCOPE_BLUR_RATE, dt);
     this.beat += dt;
-    if (!me || me.flashBlind <= 0.01) this.afterimage = false;
+    if (!me || blindness(me) <= 0.01) this.afterimage = false;
   }
 
   /** `vitals`: the local player's health and life as shown (a blow counts when its tracer lands). */
@@ -141,7 +142,7 @@ export class PostFx {
         post.scopeLane = Math.abs(side.y - from.y);
       }
       // Flashbang: the whiteout follows the sim's blindness; the afterimage shows through as it fades.
-      const blind = Math.max(0, Math.min(1, me.flashBlind));
+      const blind = Math.max(0, Math.min(1, blindness(me)));
       if (blind > 0.005) {
         post.whiteout = Math.max(post.whiteout, Math.pow(Math.max(0, (blind - 0.25) / 0.75), 0.75));
         if (this.afterimage) post.afterimage = Math.max(post.afterimage, Math.min(0.85, blind * 1.3));

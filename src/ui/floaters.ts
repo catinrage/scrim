@@ -7,6 +7,7 @@
  */
 import type { Point } from "../client/camera";
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
+import { blindness } from "../sim/damage/status";
 import type { Soldier } from "../sim/state";
 import { MAX_HP, type Team } from "../sim/types";
 import { el } from "./dom";
@@ -70,7 +71,7 @@ const FLASH_STEP = 0.03;
 /**
  * A flashed soldier's tag (feedback round: so the player sees a flash
  * worked): a white star by the name and a white glow on its pill, fading
- * with the whiteout (Soldier.flashBlind).
+ * with the whiteout (the `blinded` status: sim/damage/status.ts `blindness`).
  */
 function flashTag(tag: Tag, blind: number): void {
   const b = blind < FLASH_SHOWN ? 0 : Math.min(1, blind);
@@ -113,7 +114,7 @@ export class Floaters {
       }
       tag.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       tag.bar.style.setProperty("--fill", Math.max(0, Math.min(1, vitals.hp(s) / MAX_HP)).toFixed(2));
-      flashTag(tag, s.flashBlind);
+      flashTag(tag, blindness(s));
     }
     for (const [id, tag] of this.tags) {
       if (seen.has(id)) continue;

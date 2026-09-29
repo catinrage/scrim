@@ -11,7 +11,7 @@
  * APPEND-ONLY: a new registry goes at the end of CONTENT_REGISTRIES, a new
  * definition at the end of its list.
  */
-import type { DamageTypeDef, ResistanceProfile } from "../damage/types";
+import type { DamageTypeDef, ResistanceProfile, StatusDef } from "../damage/types";
 import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { AMMO_DEFS } from "./ammo";
@@ -19,6 +19,7 @@ import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { PROFILE_DEFS } from "./profiles";
+import { STATUS_DEFS } from "./statuses";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -32,9 +33,11 @@ export const ITEMS = new Registry<ItemDef>("item").add(...LEGACY_ITEMS);
 export const DAMAGE_TYPES = new Registry<DamageTypeDef>("damage type").add(...DAMAGE_TYPE_DEFS);
 /** How bodies resist blows: soldier, dummy … */
 export const PROFILES = new Registry<ResistanceProfile>("resistance profile").add(...PROFILE_DEFS);
+/** Lasting effects: blinded … */
+export const STATUSES = new Registry<StatusDef>("status").add(...STATUS_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

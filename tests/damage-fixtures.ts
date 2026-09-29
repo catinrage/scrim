@@ -4,8 +4,10 @@
  * its own under a resistance profile the test names.
  */
 import type { SimContext } from "../src/sim/context";
+import { BLINDED } from "../src/sim/damage/status";
 import type { DamageInfo } from "../src/sim/damage/types";
 import type { Sim } from "../src/sim/sim";
+import type { Soldier } from "../src/sim/state";
 import { LAYER, type Entity, type EntityKindDef } from "../src/sim/world/entity";
 import { addTestKind } from "../src/sim/world/kinds";
 
@@ -60,4 +62,10 @@ export const INERT: EntityKindDef<Entity> = addTestKind<Entity>({
 /** A test target at (x, y), heading `angle`, with `hp` and the profile `profile`. */
 export function addTarget(sim: Sim, x: number, y: number, o: { hp?: number; profile?: string; angle?: number } = {}): TargetEntity {
   return sim.world.spawn(TARGET, { x, y, z: 0, vx: 0, vy: 0, vz: 0, angle: o.angle ?? 0, owner: -1, team: -1, hp: o.hp ?? 100, profile: o.profile ?? "dummy", took: [] });
+}
+
+/** Set a soldier's flash whiteout by hand (the `blinded` status): `amount`, held `hold` s before it fades; 0 takes it off. */
+export function setBlind(s: Soldier, amount: number, hold = 0): void {
+  s.status = s.status.filter((i) => i.id !== BLINDED);
+  if (amount > 0) s.status.push({ id: BLINDED, amount, hold, source: "flash", by: -1, pulse: 0, carry: 0 });
 }
