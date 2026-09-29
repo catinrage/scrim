@@ -21,6 +21,9 @@ export function spinHeld(spin: SpinDef, buttons: number): boolean {
   return spin.by === "fire" ? fire : spin.by === "alt" ? alt : fire || alt;
 }
 
+/** Its engine has what it runs on: an item whose spin needs fuel (a chainsaw) spins only with some in its magazine. */
+export const spinFed = (item: ItemInstance, def: ItemDef): boolean => def.spin?.fuel !== true || item.mag > 0;
+
 /** One tick of an item's spin: up while `spinning`, down otherwise. */
 export function spinStep(item: ItemInstance, def: ItemDef, spinning: boolean): void {
   const spin = def.spin;

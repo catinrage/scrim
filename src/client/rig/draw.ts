@@ -87,7 +87,7 @@ export interface SoldierLook {
    * crouched, as `canSeeSoldier` does) and shades its lower body as a standing one's.
    */
   crouch: number;
-  /** What it wears, as drawn (Phase 6, client/kit-worn.ts): mask, goggles, their glow, a wrap → uP[3]; null: nothing. */
+  /** What it wears, as drawn (Phase 6, client/kit-worn.ts packKit): uP[3], the kit in its z and w; null: nothing. */
   kit: readonly number[] | null;
 }
 

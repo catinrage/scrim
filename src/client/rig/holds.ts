@@ -77,6 +77,9 @@ export const HOLDS: Readonly<Record<HoldStyleId, HoldPlacement>> = {
   pistol: { forward: 0.47, right: 0.04, up: 1.36, shoulderYaw: 0.1, stanceYaw: 0.15, bladed: false, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0, inHand: false, elbowL: -0.55, elbowR: 0.5 },
   blade: { forward: 0.3, right: 0.21, up: 1.1, shoulderYaw: 0.25, stanceYaw: 0.3, bladed: true, freeHand: P(0.17, -0.15, 1.18), yawOffset: -0.45, inHand: true, elbowL: -0.4, elbowR: 0.45 },
   grenade: { forward: 0.24, right: 0.15, up: 1.2, shoulderYaw: 0.15, stanceYaw: 0.25, bladed: false, freeHand: P(0.15, -0.12, 1.16), yawOffset: 0, inHand: true, elbowL: -0.4, elbowR: 0.45 },
+  // (Phase 4) A chainsaw low in both hands: the right on the rear handle at the hip, the left over the wrap handle,
+  // the bar straight out along the aim, the shoulders square to its weight.
+  saw: { forward: 0.1, right: 0.14, up: 0.98, shoulderYaw: 0.18, stanceYaw: 0.4, bladed: true, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0, inHand: false, elbowL: -0.55, elbowR: 0.55 },
 };
 
 /** Each look's hold with its offset, made once (the rig asks every frame). */

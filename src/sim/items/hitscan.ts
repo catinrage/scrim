@@ -35,6 +35,8 @@ import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef, ItemId } from "./types";
 import { mountOf, type Wielder } from "./wielder";
 import { roundInto, roundOnward } from "../portals/rounds";
+import { blockRound } from "../melee/shield";
+import { plateAlong, plateHit, type PlateHit } from "../melee/shield-plate";
 
 /** What an item without modes adds to its events: nothing. */
 const NO_MODE = {} as const;
@@ -82,8 +84,11 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   for (const angle of rays) {
     // Chest to chest by default: level between standing soldiers, down to a crouched one's chest, up from one's own.
     const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range, aimAt);
+    // A raised riot shield in its line first stops it on the plate (sim/melee/shield-plate.ts).
+    const plate = plateAlong(ctx, w.id, w.x, w.y, z, Math.cos(angle), Math.sin(angle), r.rise, r.t, PLATE);
+    if (plate) stopOnPlate(r, plate);
     for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {
-      if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
+      if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id) || plate?.soldier.id === m.id) continue;
       heard.add(m.id);
       ctx.emit("whizz", { soldierId: m.id, shooterId: w.id, x: m.x, y: m.y, distance: m.distance });
     }
@@ -108,11 +113,27 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
         targets = targets.filter((t) => t !== target);
         if (target.kind === "soldier") ears = ears.filter((t) => t.id !== target.id);
       }
+    } else if (plate) {
+      blockRound(ctx, w, def, action.damageType, falloffDamage(action, plate.t), plate, angle);
     } else {
       emitImpact(ctx, w, weapon, r, angle);
     }
   }
   afterShot(h, action);
+}
+
+/** Where a round met a riot shield's plate (reused: a line at a time). */
+const PLATE = plateHit();
+
+/** The round's line ends where it met the plate: struck there, as a body is (its tracer ends on the plate). */
+function stopOnPlate(r: RayResult & { z: number }, p: PlateHit): void {
+  r.end = "body";
+  r.t = p.t;
+  r.x = p.x;
+  r.y = p.y;
+  r.z = p.z;
+  r.target = null;
+  r.wall = null;
 }
 
 /** No portal on a bullet's way (most rounds): nothing appended to its event. */

@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_EDGES, ROOF_MATERIAL, ROOF_OF_FLOOR, roofRects, roofsInView, roofTiles, type RoofRect, type RoofSource } from "../src/client/overhead";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
+import { ROOF_LAYER_FS, ROOF_LOOK } from "../src/render/glsl/entity-roof";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
@@ -25,6 +26,24 @@ function coverage(m: GameMap, rects: readonly RoofRect[]): { roof: Uint8Array; s
 
 /** The rect holding tile (x, y). */
 const rectAt = (rects: readonly RoofRect[], x: number, y: number) => rects.find((r) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1);
+
+describe("the roof layer's look", () => {
+  test("its skin faintest, its frame stronger, stronger still at night; never more than a veil but for snow and lines", () => {
+    const L = ROOF_LOOK;
+    expect(L.skin).toBeLessThan(L.beam);
+    expect(L.beam).toBeLessThan(L.edge);
+    expect(L.beamNight).toBeGreaterThan(L.beam);
+    expect(L.edgeNight).toBeGreaterThan(L.edge);
+    expect(L.skin).toBeLessThanOrEqual(0.1);
+    expect(L.snow).toBeLessThanOrEqual(0.45);
+    expect(L.cut).toBeLessThan(1);
+    expect(L.cutIn).toBeLessThan(L.cutOut);
+    // The shader is built from the same numbers.
+    expect(ROOF_LAYER_FS).toContain(`#define SKIN_A ${L.skin.toFixed(4)}`);
+    expect(ROOF_LAYER_FS).toContain(`#define EDGE_NIGHT_A ${L.edgeNight.toFixed(4)}`);
+    expect(ROOF_LAYER_FS).toContain(`#define M_CANVAS ${ROOF_MATERIAL.canvas}`);
+  });
+});
 
 describe("the roof layer's tiles", () => {
   test("every covered tile no taller than the roof carries it, but an awning's (the awning is its cover)", () => {

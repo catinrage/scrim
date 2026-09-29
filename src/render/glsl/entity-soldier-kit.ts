@@ -1,15 +1,15 @@
 /**
- * Worn equipment on the soldier (Phase 6; client/kit-worn.ts packs uP[3]):
+ * Worn equipment on the soldier (Phase 6; client/kit-worn.ts packs it into uP[3].zw: `kitOf`):
  *
- *  - the gas mask (uP[3].x, 0 .. 1 as it is pulled on): a grey-olive rubber
+ *  - the gas mask (0 .. 1 as it is pulled on): a grey-olive rubber
  *    face piece over the headgear's front, two glass eyes in steel rims, the
  *    filter canister on its left cheek pointing forward and down — from above
  *    a dark snout with a drum on it —, the straps back over the head;
- *  - night vision (uP[3].y: 0 none, 1 + how far down): a black binocular
+ *  - night vision (0 none, 1 + how far down): a black binocular
  *    hinged on a mount at the brow, tipped up over the helmet while off,
  *    down over the eyes while on; its lenses glow phosphor green while it is
- *    switched on (uP[3].z), faintly by day, plainly at night;
- *  - a bandage's wrap round the left forearm (uP[3].w, 0 .. 1 as it is
+ *    switched on, faintly by day, plainly at night;
+ *  - a bandage's wrap round the left forearm (0 .. 1 as it is
  *    wound): white gauze in turns, blood seeping through here and there.
  *
  * Each is drawn only when its value says so: a uniform per draw, so a body
@@ -93,9 +93,21 @@ void wrapArm(inout Surf s, vec3 el, vec3 ha, float amount, float fallen, float p
   layHit(s, h, c * bodyAO(h.z, fallen), vec3(0.0), 0.05, 8.0);
 }
 
+/**
+ * The worn kit from its two packed floats (uP[3].zw; client/kit-worn.ts packKit): z = mask × 255 + 256 × goggles (0
+ * none, else 1 + how far down × 254), w = wrap × 255 + 256 × glow × 255 — whole numbers, exact in a float. Returns
+ * (mask 0..1, goggles 0 or 1 + down, glow 0..1, wrap 0..1).
+ */
+vec4 kitOf(vec2 packed) {
+  float gz = floor(packed.x / 256.0 + 1e-4);
+  float gw = floor(packed.y / 256.0 + 1e-4);
+  float mask = (packed.x - gz * 256.0) / 255.0;
+  float wrap = (packed.y - gw * 256.0) / 255.0;
+  return vec4(mask, gz > 0.5 ? 1.0 + (gz - 1.0) / 254.0 : 0.0, gw / 255.0, wrap);
+}
+
 /** Everything worn on the head (after the headgear: over it). */
-void wornHead(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float night, float px) {
-  vec4 kit = uP[3];
+void wornHead(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float night, vec4 kit, float px) {
   float k = 1.0 + bob;
   if (kit.y > 0.5) goggles(s, head, fh, rh, uh, k, kit.y - 1.0, kit.z, night, px);
   if (kit.x > 0.01) gasMask(s, head, fh, rh, uh, k, kit.x, px);

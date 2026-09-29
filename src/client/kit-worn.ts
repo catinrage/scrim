@@ -4,13 +4,14 @@
  * while it is on, its lenses glowing green —, a bandage's wrap round the left
  * forearm. Read from the sim (what each soldier wears in its worn slots, a
  * channel under way) and from its events (a bandage used leaves its wrap
- * until the soldier respawns), and packed into the soldier shader's uP[3]
- * (render/glsl/entity-soldier-kit.ts):
+ * until the soldier respawns): `KitWorn.pack` gives
  *
- *   x  the face slot's mask: 0 none .. 1 on (pulled on or off over its toggle)
- *   y  the eyes slot's goggles: 0 none, else 1 + how far down (1 up on the brow .. 2 down over the eyes)
- *   z  their lenses' glow: 0 off .. 1 on
- *   w  the wrap round the left forearm: 0 none .. 1 wound (it winds on as the bandage's channel runs)
+ *   [0]  the face slot's mask: 0 none .. 1 on (pulled on or off over its toggle)
+ *   [1]  the eyes slot's goggles: 0 none, else 1 + how far down (1 up on the brow .. 2 down over the eyes)
+ *   [2]  their lenses' glow: 0 off .. 1 on
+ *   [3]  the wrap round the left forearm: 0 none .. 1 wound (it winds on as the bandage's channel runs)
+ *
+ * and `packKit` packs them into the soldier shader's uP[3].zw (render/glsl/entity-soldier-kit.ts kitOf).
  *
  * Which part a piece of equipment is drawn as is its worn slot's (the face a mask, the eyes goggles); a channel's
  * hands (`ItemLook.channel.hands` "wrap") say which item leaves a wrap. No item is named here.
@@ -73,6 +74,21 @@ export class KitWorn {
   get count(): number {
     return this.wrapped.size;
   }
+}
+
+/**
+ * The worn kit (mask, goggles, glow, wrap: `KitWorn.pack`) as the soldier shader takes it, in uP[3]'s z and w (x and
+ * y are the held model's spin and heat): z = mask × 255 + 256 × goggles (0 none, else 1 + down × 254), w = wrap × 255
+ * + 256 × glow × 255 — whole numbers, exact in a float (render/glsl/entity-soldier-kit.ts kitOf).
+ */
+export function packKit(kit: readonly number[], out: number[]): number[] {
+  const q = (v: number, n: number): number => Math.round(clamp01(v) * n);
+  const goggles = kit[1]! > 0.5 ? 1 + q(kit[1]! - 1, 254) : 0;
+  out[0] = 0;
+  out[1] = 0;
+  out[2] = q(kit[0]!, 255) + 256 * goggles;
+  out[3] = q(kit[3]!, 255) + 256 * q(kit[2]!, 255);
+  return out;
 }
 
 /**

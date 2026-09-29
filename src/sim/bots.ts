@@ -53,6 +53,7 @@ import { held, heldDef } from "./items/inventory";
 import { fireOf } from "./items/modes";
 import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
+import { raisedShield } from "./melee/shield-plate";
 import { aimedOf, recoilAt } from "./items/spread";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
@@ -88,6 +89,8 @@ export const BOT = {
   lookRate: 2.5,
   /** Out of a fight, reload below this share of the magazine. */
   reloadBelow: 0.4,
+  /** Behind a raised riot shield it walks in on its foe until this close (m). */
+  shieldClose: 3.5,
 } as const;
 
 
@@ -235,10 +238,12 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
   const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * d.fireSpeed;
-  // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate).
-  const pressing = shooting && !melee && backup(arms) !== null;
+  // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate);
+  // behind a raised riot shield it walks in all the time, square to its foe, firing round the plate's edge (sim/melee/).
+  const shielded = raisedShield(s) !== null;
+  const pressing = shooting && !melee && (backup(arms) !== null || shielded);
   const hold = !reacted || (shooting && !melee && !pressing);
-  let buttons = pressing ? BUTTON.Walk : 0;
+  let buttons = pressing || shielded ? BUTTON.Walk : 0;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
@@ -283,8 +288,10 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
   const want = Math.min(hints.range, better ? hintsOf(ITEMS.get(better.def)).range : Infinity);
   // Out of its gun's reach (or on a backup because the better gun is) it rushes in, weaving only a little.
   const far = dist > hints.fireRange || (better !== null && dist > want);
-  const approach = far ? 1 : def.fire?.kind === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
-  const side = far ? b.strafe * 0.3 : b.strafe;
+  // Behind a raised shield: straight at its foe (no sidestep: the plate faces it) until it is close.
+  const shielded = raisedShield(s) !== null;
+  const approach = shielded ? (dist > BOT.shieldClose ? 1 : 0) : far ? 1 : def.fire?.kind === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
+  const side = shielded ? 0 : far ? b.strafe * 0.3 : b.strafe;
   const mx = -uy * side + ux * approach;
   const my = ux * side + uy * approach;
   const len = Math.hypot(mx, my);

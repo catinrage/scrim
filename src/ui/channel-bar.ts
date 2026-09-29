@@ -41,6 +41,9 @@ export interface ChannelModel {
 /** How a channel is named when its item's look does not say, by what started it (then the item's name). */
 const VERBS: Readonly<Record<string, string>> = { consume: "Using ", deploy: "Placing " };
 
+/** A wind-up's channel (sim/items/melee.ts: started by a melee action). */
+const WINDUP = "melee";
+
 /** What the dial says of a broken channel, by the `busy` event's reason. */
 export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted" };
 
@@ -61,7 +64,8 @@ export function channelLabel(s: Pick<Soldier, "items">, what: string, item: stri
  */
 export function channelOf(s: Soldier, alpha = 1): ChannelModel | null {
   const b = s.busy;
-  if (!b || !s.alive) return null;
+  // A blade's wind-up (a machete's chop, Phase 4) is a swing, not something to wait on: the dial stays out of it.
+  if (!b || !s.alive || b.what === WINDUP) return null;
   const left = Math.min(b.total, b.left + (1 - clamp01(alpha)) * TICK_DT);
   return {
     what: b.what,
@@ -139,7 +143,7 @@ export class ChannelBar {
 
   /** The local soldier's channel ended: it flares (done) or goes red with why (broken short). */
   private onBusy(e: SimEventMap["busy"]): void {
-    if (e.soldierId !== this.localId() || e.state === "start") return;
+    if (e.soldierId !== this.localId() || e.state === "start" || e.what === WINDUP) return;
     this.fade = 0;
     if (e.state === "done") {
       this.phase = "done";

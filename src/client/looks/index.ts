@@ -21,6 +21,7 @@ import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
 import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS } from "./emplacements/looks";
 import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
+import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -40,6 +41,9 @@ ITEM_LOOKS.add(...EMPLACEMENT_ITEM_LOOKS);
 // appended (Phase 6: equipment, client/looks/equipment/; the statuses' icons, client/looks/status-looks.ts)
 ICONS.add(...EQUIPMENT_ICONS).add(...STATUS_ICONS);
 ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
+// appended (Phase 4 melee: client/looks/melee/)
+ICONS.add(...MELEE_ICONS);
+ITEM_LOOKS.add(...MELEE_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
