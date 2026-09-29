@@ -4,6 +4,7 @@
  * given times, heard from a given distance, optionally in a synthetic room
  * (the open yard or a covered tunnel) so the echoes can be compared.
  */
+import { ARSENAL_SOUNDS } from "./catalog-arsenal";
 import type { Cue, CueName } from "./cues";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
@@ -127,6 +128,8 @@ export const SOUNDS: readonly SoundSpec[] = [
     distance: 2,
     seconds: 1.3,
   })),
+  // The Phase 3 arsenal: every gun's shot, pump or bolt and reload, from its definition and look (catalog-arsenal.ts).
+  ...ARSENAL_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);
