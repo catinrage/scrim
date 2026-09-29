@@ -313,6 +313,14 @@ export interface SimEventMap {
    * `incoming` s before — a mortar's whistle, an RPG's warning.
    */
   incoming: { projectileId: number; def: string; item: string; ownerId: number; x: number; y: number; z: number; eta: number };
+  // appended (foundation P6b: game modes, sim/teams/modes.ts)
+  /**
+   * The game mode moved on (sim/teams/match.ts): a match ended (`what` "end": `winner` is the team index — Team
+   * Deathmatch — or the soldier id — Deathmatch — that won, -1 a draw) or the next one began ("start", after the
+   * intermission; every soldier's `spawn` came first). `mode` is the mode's id, `match` the match's number. The
+   * mode's state (`state.mode.state`) holds the same: the HUD reads that; the audio may sting.
+   */
+  mode: { mode: string; what: string; winner: number; match: number };
 }
 
 export type SimEventType = keyof SimEventMap;

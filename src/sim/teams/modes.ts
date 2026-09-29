@@ -33,7 +33,9 @@ import type { SpawnSpot } from "../respawn";
 import type { SimRules, SimState, Soldier } from "../state";
 import { versus } from "./teams";
 import type { Relation } from "./types";
+import { DM } from "./mode-dm";
 import { SANDBOX } from "./mode-sandbox";
+import { TDM } from "./mode-tdm";
 
 /** Plain JSON: what a mode keeps in the state. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -89,7 +91,7 @@ export interface GameModeDef<S extends ModeState = ModeState> {
 let registry: Record<string, GameModeDef> | null = null;
 
 export function modes(): Readonly<Record<string, GameModeDef>> {
-  registry ??= { [SANDBOX.id]: SANDBOX };
+  registry ??= { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM };
   return registry;
 }
 

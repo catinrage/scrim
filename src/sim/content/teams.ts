@@ -28,6 +28,17 @@ export const TEAM_DEFS: readonly TeamDef[] = [
     roster: { names: ["Viper", "Cobra", "Jackal", "Mamba", "Hyena", "Adder", "Krait", "Taipan"], primaries: ["carbine", "longshot", "scattergun"] },
     actor: "soldier",
   },
+  // appended (foundation P6b: the deathmatch, sim/teams/mode-dm.ts)
+  {
+    // Everyone for himself: the deathmatch's one team, hostile to itself. No spawn group of its own (-1): every spawn
+    // point on the map is its. Its kits are both sides' (its look dresses them in its own colour).
+    id: "everyone",
+    name: "Free-for-all",
+    skins: 8,
+    spawns: -1,
+    roster: { names: ["Viper", "Hawk", "Cobra", "Falcon", "Jackal", "Kestrel", "Mamba", "Merlin"], primaries: ["carbine", "scattergun", "longshot"] },
+    actor: "soldier",
+  },
 ];
 
 /** The teams the sandbox plays with, in index order: team 0 the raiders (the player's), team 1 the task force (sim/teams/mode-sandbox.ts). */
