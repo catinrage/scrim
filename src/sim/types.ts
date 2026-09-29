@@ -23,9 +23,9 @@ export type Team = TeamId;
 /**
  * Today's closed unions, going as their last readers do: the bots' tables
  * (GunId: P3c's item hints), the grenades in flight (GrenadeKind: P4's
- * projectile definitions), the rack markers (GunId), the legacy models'
- * tables (WeaponId: P7b). Events, the looks and the inventory name items by
- * id (ItemId) since P3b and P7a.
+ * projectile definitions), the legacy models' tables (WeaponId: P7b); a rack
+ * marker holds any item since the Phase 3 arsenal. Events, the looks and the
+ * inventory name items by id (ItemId) since P3b and P7a.
  */
 export type GunId = "carbine" | "scattergun" | "longshot" | "sidearm";
 export type GrenadeKind = "he" | "flash" | "smoke";

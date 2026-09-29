@@ -104,7 +104,8 @@ function spawnYard(b: MapBuilder): void {
   building(b, rect(9, 63, 13, 7), { height: "tall", wall: "plaster", vents: [[12, 65], [18, 66]] });
   // The spawn square: paving, the racks against the west wall.
   b.ground(rect(7, 73, 15, 13), "paving");
-  b.prop("rack", 7.6, 75.5, { rot: 0, weapon: "carbine" });
+  // The task force's rifle on the first rack (CS: the counter-terrorists' M4).
+  b.prop("rack", 7.6, 75.5, { rot: 0, weapon: "m4a4" });
   b.prop("rack", 7.6, 79.5, { rot: 0, weapon: "longshot" });
   b.prop("rack", 7.6, 83.5, { rot: 0, weapon: "scattergun" });
   for (const [x, y] of [[11, 75], [14, 77], [11, 79], [14, 81], [11, 83], [17, 79]] as const) b.spawn(1, x, y, 0);

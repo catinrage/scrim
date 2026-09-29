@@ -11,7 +11,8 @@
  * ground — the map's floor materials, without its walls, crates, roofs and
  * props — so that the grenade ENDS at the aim point (`Command.aimDist`,
  * clamped to THROW.maxRange): it comes to rest there, or, thrown far and
- * still rolling when its fuse runs out, goes off there. The real throw then
+ * still rolling when its fuse runs out, goes off there — or, one that goes
+ * off on impact (a bottle), lands there. The real throw then
  * flies the real map, so walls and props deflect it naturally, and
  * `predictArc` of the same launch (`throwArc`) is exactly the throw. The
  * thrower's own motion is not added: the aim point is the aim point, running
@@ -25,7 +26,7 @@
 import { PROJECTILES } from "../content";
 import type { ProjectileId } from "../items/types";
 import { TICK_DT } from "../types";
-import { bounceOf, predictArc, stepGrenadeBody, type ArcPrediction, type BounceBody, type GrenadeBody, type PhysicsMap } from "./motion-bounce";
+import { bounceOf, predictArc, stepGrenadeBody, strikePoint, type ArcPrediction, type BounceBody, type Contact, type GrenadeBody, type PhysicsMap } from "./motion-bounce";
 import type { ProjectileDef } from "./types";
 
 const DEG = Math.PI / 180;
@@ -60,6 +61,9 @@ export const fuseTicks = (seconds: number): number => Math.max(0, Math.ceil(seco
 /** Ticks a throw of `def` is followed: until its fuse runs out (with none, THROW.maxFlight). */
 export const throwTicks = (def: ProjectileDef): number => fuseTicks(def.fuse >= 0 ? def.fuse : THROW.maxFlight);
 
+/** A throw of `def` ends at its first contact: it goes off on impact (a bottle; thrown, it is armed as it lands). */
+const endsAtContact = (def: ProjectileDef): boolean => def.trigger === "impact";
+
 /** How far a throw is aimed (m): the aim distance, within [0, THROW.maxRange]. */
 export const throwDistance = (aimDist: number): number => Math.min(THROW.maxRange, Math.max(0, Number.isFinite(aimDist) ? aimDist : 0));
 
@@ -74,7 +78,7 @@ export function launchAt(x: number, y: number, aim: number, speed: number, z: nu
  * ground (m along the aim): at rest, or where it is once its fuse runs out.
  */
 export function flatReach(map: PhysicsMap, x: number, y: number, aim: number, speed: number, def: ProjectileDef, z: number = THROW.height): number {
-  return reachOn(flatGround(map), bounceOf(def), x, y, aim, speed, throwTicks(def), z);
+  return reachOn(flatGround(map), bounceOf(def), x, y, aim, speed, throwTicks(def), z, endsAtContact(def));
 }
 
 /**
@@ -85,13 +89,14 @@ export function throwSpeed(map: PhysicsMap, x: number, y: number, aim: number, d
   const flat = flatGround(map);
   const body = bounceOf(def);
   const ticks = throwTicks(def);
+  const contact = endsAtContact(def);
   const target = throwDistance(dist);
-  if (reachOn(flat, body, x, y, aim, THROW.maxSpeed, ticks, z) <= target) return THROW.maxSpeed;
+  if (reachOn(flat, body, x, y, aim, THROW.maxSpeed, ticks, z, contact) <= target) return THROW.maxSpeed;
   let lo = 0;
   let hi: number = THROW.maxSpeed;
   for (let i = 0; i < THROW.solveSteps; i++) {
     const mid = (lo + hi) / 2;
-    if (reachOn(flat, body, x, y, aim, mid, ticks, z) < target) lo = mid;
+    if (reachOn(flat, body, x, y, aim, mid, ticks, z, contact) < target) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
@@ -105,20 +110,36 @@ export function throwLaunch(map: PhysicsMap, t: Thrower, def: ProjectileDef): Gr
 
 /**
  * The path `projectile`, thrown now by `t` at its aim point, would fly (the
- * throw, its bounces, and where it rests or goes off): exactly the throw,
- * props included (soldiers, who move, are not). What the client draws while
- * one is held.
+ * throw, its bounces, and where it rests or goes off — one that goes off on
+ * impact, at its first contact): exactly the throw, props included
+ * (soldiers, who move, are not). What the client draws while one is held.
  */
 export function throwArc(map: PhysicsMap, t: Thrower, projectile: ProjectileId): ArcPrediction {
   const def = PROJECTILES.get(projectile);
-  return predictArc(map, throwLaunch(map, t, def), bounceOf(def), throwTicks(def) * TICK_DT);
+  return predictArc(map, throwLaunch(map, t, def), bounceOf(def), throwTicks(def) * TICK_DT, endsAtContact(def));
 }
 
 // ------------------------------------------------------------------ internals
 
-function reachOn(flat: PhysicsMap, body: BounceBody, x: number, y: number, aim: number, speed: number, ticks: number, z: number): number {
+const contacts: Contact[] = [];
+const struck = { x: 0, y: 0, z: 0 };
+
+/** How far along the aim a throw ends on open ground: at rest, when its ticks run out, or (`atContact`) where it lands. */
+function reachOn(flat: PhysicsMap, body: BounceBody, x: number, y: number, aim: number, speed: number, ticks: number, z: number, atContact: boolean): number {
   const b = launchAt(x, y, aim, speed, z);
-  for (let i = 0; i < ticks && !b.resting; i++) stepGrenadeBody(flat, b, body);
+  for (let i = 0; i < ticks && !b.resting; i++) {
+    if (!atContact) {
+      stepGrenadeBody(flat, b, body);
+      continue;
+    }
+    contacts.length = 0;
+    stepGrenadeBody(flat, b, body, TICK_DT, contacts);
+    const first = contacts[0];
+    if (first) {
+      strikePoint(first, struck);
+      return (struck.x - x) * Math.cos(aim) + (struck.y - y) * Math.sin(aim);
+    }
+  }
   return (b.x - x) * Math.cos(aim) + (b.y - y) * Math.sin(aim);
 }
 

@@ -144,7 +144,15 @@ run in parallel.
     behaviour, worn equipment toggled by `Command.equip` (a gas mask's immunity, night vision's doses, batteries),
     regen, `consume`, `deploy`, `detonate` — each proven by test-only items; the golden master unchanged byte for
     byte
-- [ ] F4 Projectile framework
+- [x] F4 Projectile framework (P4: `src/sim/projectiles/` — `PROJECTILES` (content: HE, flash and smoke as three
+  definitions with every number the grenade code had), `MOTIONS` (bounce: today's grenade physics; ballistic: gravity
+  and drag solved exactly, a skip; rocket: a motor to its top speed with a little wobble, the client's smoke-trail
+  hook) and `PAYLOADS` (blast, flashbang, area, none — for the mines, satchels, barrels and wrecks to come too); each
+  tick's path swept against the world and the bodies in the way (no tunnelling at 150 m/s), arming (a dud before),
+  impact and proximity triggers, the launcher behaviour (the trigger gate, then what the ammunition names, level or at a
+  pitch solved to come down on the aim point: a 40 mm's low arc, a mortar's high one), `launch` and `incoming` events;
+  a plain look for what has none and the `proj-test` scenario; proven with test-only rockets, 40 mm rounds and mortar
+  shells; the golden master byte for byte, the grenade scenarios as they were (foundation §5.2 P4)
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
 - [~] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
   - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
@@ -192,7 +200,20 @@ run in parallel.
 
 ### Phase 3 — Guns (CS2-style arsenal)
 - [ ] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver
-- [ ] SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon
+- [x] SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon — CS2's damage, rates, magazines and reloads, speeds
+  from its units and range modifiers at the rifles' scale, after 4 m of full damage: deadly close (a spray kills
+  within 0.3 s at 4 m; running at full speed each kills faster than the Carbine at 8 m — a third of a rifle's moving
+  penalty), weak far (first rounds true but in a cone 5–9× a rifle's, patterns that start slow and then walk a spray
+  off, 7–9 body rounds by 30 m where the Carbine needs 4; its bursts win there). The UMP-45 kills in three .45
+  rounds up close, the MAC-10's spray swings hardest, the MP5-SD's barely: it is suppressed — a pinprick flash, no
+  light, a faint tracer and never a bright one, a whisper 11 dB under the Carbine, heard by bots only within 10 m
+  (`SENSES.hearSilenced`: any silenced gun). Bot hints: they close in to ~10 m and keep the SMG, not the sidearm, at
+  30 m. Models: the MAC-10's steel box, strap and wire stock, the MP9's tan two-tone and two grips, the MP7's rail
+  and sloped nose, the MP5-SD's fat can and drum sight, the UMP-45's grey box and smoked straight magazine, the
+  P90's wedge shell, thumbhole and smoked top magazine showing its brass (its reload lifts it off the top: a well
+  over the bore is worked from above), the Bizon's olive helix under the barrel; each its own voice (the MAC-10's
+  buzz, the UMP-45's thump) and icon ([sim-smgs](../tests/sim-smgs.test.ts),
+  [looks-smgs](../tests/looks-smgs.test.ts), scenario `arsenal-smgs`)
 - [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
   terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
   3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past

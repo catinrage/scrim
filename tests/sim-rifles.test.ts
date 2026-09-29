@@ -20,6 +20,9 @@ import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, seconds, tapping } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
+import { MAPS } from "../src/maps";
+import { DUST_VALLEY } from "../src/maps/dust-valley";
+import { parseMap } from "../src/sim/map-parser";
 
 const fire = (d: ItemDef): HitscanAction => d.fire as HitscanAction;
 /** Aim straight up at the near wall so nobody is ever hit. */
@@ -373,5 +376,33 @@ describe("bots", () => {
       });
       if (d.alt?.kind === "zoom") expect({ id: d.id, scoped: of(log, "scope").some((e) => e.soldierId === bot.id && e.level > 0) }).toEqual({ id: d.id, scoped: true });
     }
+  });
+});
+
+describe("on the maps", () => {
+  test("every rack and item spawn of every map holds a droppable item there is", () => {
+    for (const def of MAPS) {
+      const data = parseMap(def);
+      const held = [...data.props.filter((p) => p.kind === "rack").map((p) => p.weapon), ...data.entities.filter((e) => e.kind === "item").map((e) => e.params?.item)];
+      for (const id of held.filter((w) => w !== undefined)) expect({ map: def.id, id, ok: typeof id === "string" && ITEMS.find(id)?.droppable === true }).toEqual({ map: def.id, id, ok: true });
+    }
+  });
+
+  test("Dust Valley: the M4A4 on the task force's rack, the AK-47 on the raiders', five more lying about", () => {
+    const data = parseMap(DUST_VALLEY);
+    const racks = data.props.filter((p) => p.kind === "rack");
+    expect(racks.find((r) => r.weapon === "m4a4")!.x).toBeLessThan(96);
+    expect(racks.find((r) => r.weapon === "ak47")!.x).toBeGreaterThan(96);
+    const spawns = data.entities.filter((e) => e.kind === "item").map((e) => e.params?.item);
+    for (const id of ["galil", "famas", "sg553", "aug", "f2000"]) expect({ id, placed: spawns.includes(id) }).toEqual({ id, placed: true });
+  });
+
+  test("a soldier takes the AK-47 off the raiders' rack with E, and it refills", () => {
+    const sim = new Sim(parseMap(DUST_VALLEY), { seed: 3 });
+    const rack = sim.map.data.props.find((p) => p.kind === "rack" && p.weapon === "ak47")!;
+    const s = addAt(sim, rack.x - 0.8, rack.y, { aim: 0 });
+    const log = runTicks(sim, 3, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Use : 0 })]]));
+    expect(of(log, "pickup")).toEqual([expect.objectContaining({ soldierId: s.id, weapon: "ak47", fromRack: true })]);
+    expect(held(s)?.def).toBe("ak47");
   });
 });

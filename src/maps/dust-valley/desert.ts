@@ -52,7 +52,7 @@ export function desert(b: MapBuilder): void {
   }
 }
 
-/** The oasis: a well among palms on a patch of earth, a ruined hut, a pickup left in the shade. */
+/** The oasis: a well among palms on a patch of earth, a ruined hut (a rifle left in it), a pickup left in the shade. */
 function oasis(b: MapBuilder): void {
   patch(b, 60, 13, 6, "earth", 610, (x, y) => b.isOpen(x, y), 1.5);
   b.ground(rect(58, 11, 4, 4), "paving", { cracks: true });
@@ -72,6 +72,8 @@ function oasis(b: MapBuilder): void {
   b.block(rect(73, 12, 1, 2), "low");
   b.block(rect(69, 15, 2, 1), "low");
   b.prop("barrel", 71.2, 10.8).prop("barrel", 65.8, 17.2);
+  // A rifle left in the hut's corner.
+  b.entity("item", 70.5, 11.5, 0, { item: "f2000" });
   b.waypoint(60, 16).waypoint(71, 12).waypoint(53, 10);
 }
 
