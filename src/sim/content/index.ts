@@ -11,13 +11,14 @@
  * APPEND-ONLY: a new registry goes at the end of CONTENT_REGISTRIES, a new
  * definition at the end of its list.
  */
-import type { DamageTypeDef, ResistanceProfile, StatusDef } from "../damage/types";
+import type { DamageTypeDef, ResistanceProfile, StatusDef, TileMaterial } from "../damage/types";
 import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { AMMO_DEFS } from "./ammo";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { LEGACY_ITEMS } from "./items-legacy";
+import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
 import { STATUS_DEFS } from "./statuses";
 
@@ -33,11 +34,13 @@ export const ITEMS = new Registry<ItemDef>("item").add(...LEGACY_ITEMS);
 export const DAMAGE_TYPES = new Registry<DamageTypeDef>("damage type").add(...DAMAGE_TYPE_DEFS);
 /** How bodies resist blows: soldier, dummy … */
 export const PROFILES = new Registry<ResistanceProfile>("resistance profile").add(...PROFILE_DEFS);
-/** Lasting effects: blinded … */
+/** Lasting effects: blinded, deafened, dazed, burning, bleeding, gassed, spotted … */
 export const STATUSES = new Registry<StatusDef>("status").add(...STATUS_DEFS);
+/** Wall materials as breakable tiles, by name: what one takes and leaves (all unbreakable today). */
+export const MATERIALS = new Registry<TileMaterial>("tile material").add(...MATERIAL_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

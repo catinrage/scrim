@@ -214,6 +214,27 @@ export interface SimEventMap {
    * over CROUCH.time. The rig eases its pose, the audio rustles cloth.
    */
   stance: { soldierId: number; crouch: boolean; x: number; y: number };
+  // appended (foundation P2: the damage model, sim/damage/)
+  /**
+   * A status effect was dosed on a soldier or an entity (sim/damage/status.ts):
+   * it began, or a new dose met the running one (its stack rule). `amount` and
+   * `hold` (s at full before it fades) are what it has now; `source` what dosed
+   * it (an item: "flash", later "molotov" …), `by` the soldier credited;
+   * (fromX, fromY) where it came from, when it came from somewhere (a flash).
+   */
+  status: { targetId: number; status: string; amount: number; hold: number; source: string; by: number; fromX?: number; fromY?: number };
+  /** A status effect ended: "faded" (it ran out), "death" (it does not outlast it), "cleansed" (a bandage, a medkit …). */
+  statusEnd: { targetId: number; status: string; reason: string };
+  /** A body was healed by `amount` (sim/damage/heal.ts): what healed it, and the hp it has now. */
+  heal: { targetId: number; targetKind: string; amount: number; hpLeft: number; source: string };
+  /**
+   * A map tile changed (sim/damage/tiles.ts): a wall took damage (`hp` left),
+   * broke (`broke`: into what its material leaves) or was set outright. Its
+   * layers now: SolidKind, height (m), WallMaterial, TILE_FLAG bits. The
+   * client rebuilds its level textures round it; caches built from the tiles
+   * check `GameMap.version`.
+   */
+  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
 }
 
 export type SimEventType = keyof SimEventMap;

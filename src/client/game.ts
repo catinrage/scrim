@@ -182,8 +182,18 @@ export class Game implements ClientContext {
       this.camera.snap(e.x, e.y);
       this.fade.cut(FADE.respawn);
     });
-    this.textures = new LevelTextures(renderer.gl, this.sim.map.data);
+    // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them back.
+    this.textures = new LevelTextures(renderer.gl, this.sim.map.tiles);
     renderer.setLevel(this.textures);
+    let tiles = this.sim.map.version;
+    this.sim.events.on("tile", (e) => {
+      this.textures.markTile(e.tx, e.ty);
+      tiles = this.sim.map.version;
+    });
+    this.sim.events.on("reset", () => {
+      if (this.sim.map.version !== tiles) this.textures.markDirty();
+      tiles = this.sim.map.version;
+    });
     this.builder = new FrameBuilder(this.post);
     this.perf = new AdaptiveResolution(renderer);
     this.camera.snap(me.x, me.y);

@@ -215,6 +215,11 @@ const HANDLERS: Handlers = {
   push: silent,
   entity: silent,
   entityEnd: silent,
+  // The damage model's statuses and heals (foundation P2): their sounds are the status looks' (P7d).
+  status: silent,
+  statusEnd: silent,
+  heal: silent,
+  tile: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

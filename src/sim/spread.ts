@@ -20,6 +20,7 @@ import { clamp01 } from "../core/math";
 import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./items/types";
 import type { HandState } from "./items/wielder";
 import { shotJitter } from "./random";
+import { statusMod } from "./damage/status";
 import { heldDef } from "./soldiers";
 import { steadiness } from "./stance";
 import { SINCE_SHOT_CAP, type Soldier } from "./state";
@@ -64,7 +65,8 @@ export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: numb
 export function spreadCone(s: Soldier): number {
   const def = heldDef(s);
   const aimed = aimedOf(def);
-  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), def.runSpeed, steadiness(s)) : s.spread;
+  // As the round will leave (sim/items/wielder.ts `steady`): the stance's steadiness and the statuses' accuracy.
+  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), def.runSpeed, steadiness(s) * statusMod(s, "accuracy")) : s.spread;
 }
 
 /**

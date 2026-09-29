@@ -81,12 +81,20 @@ run in parallel.
 
 ### Phase 0 — in flight
 - [x] Weather: wind, mist (shorter sight for all), rain (wet ground, puddles, masked footsteps), thunder, snow
-  (build-up, footprints), blizzard — sandbox panel presets (mist over entities: in progress)
-- [~] Team skins: 4 factions per team, pick yours in Settings, random for bots; fix bodies falling into walls and the
-  corpse visibility point
-- [ ] Crouch (after skins)
-- [ ] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too — done inside F2,
-  where "blinded" and "deafened" become status effects (doing it first would mean doing it twice)
+  (build-up, footprints), blizzard — sandbox panel presets; mist veils entities too
+- [x] Team skins: 4 factions per team, pick yours in Settings › Kit, random for bots; bodies no longer fall into walls;
+  corpses are judged visible where they lie
+- [~] Crouch: hold C (Ctrl+W would close the browser tab) or toggle; slower, silent, more accurate; chest-to-chest
+  bullets, so a crouched soldier behind a low wall is covered
+- [~] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too — inside P2, where
+  "blinded" and "deafened" become status effects
+- [~] Flashed players can't see name tags: world-attached HUD (tags, damage numbers, pings, pickup hint) fades with
+  the whiteout — inside P2
+- [~] Hit zones: centre-mass hits deal more (~×1.25), edge grazes less (~×0.75), with a distinct hit-marker and sound
+  for a solid hit — inside P2 (soldier damage profile)
+- [ ] Smoke vs lights: flashlight beams and lamp light are fully visible through smoke (bug). Smoke should dim and
+  scatter the light along its path (a glow in the cloud, no clean pool behind it), and light halos inside smoke are
+  veiled
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout

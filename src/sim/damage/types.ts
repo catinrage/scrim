@@ -60,15 +60,20 @@ export interface DamageTypeDef {
 
 /**
  * How a body resists blows (content: PROFILES), in order: the type's scale,
- * then the threshold, then worn armour's share (sim/damage/profiles.ts).
+ * then facing armour against the blow's penetration, then the threshold, then
+ * worn armour's share (sim/damage/profiles.ts).
  */
 export interface ResistanceProfile {
-  /** "soldier", "dummy" (later "light-vehicle", "tank", "drone", "crate" …). */
+  /** "soldier", "dummy", "light-vehicle", "tank" (later "drone", "crate" …). */
   readonly id: string;
   /** Multiplier per damage type (absent: 1): a tank × 0 gas, a drone × 2 explosive. */
   readonly scale?: Readonly<Partial<Record<DamageTypeId, number>>>;
   /** Worn armour: it takes `absorb` of each blow of these types (floored) while it lasts (a soldier's kevlar, `Soldier.armour`). */
   readonly armour?: { readonly absorb: number; readonly types: readonly DamageTypeId[] };
+  /** Armour class per face (a hull: the face a blow strikes from its heading, `faceHit`). */
+  readonly facing?: FacingArmour;
+  /** Share of a blow that gets through facing armour it cannot beat (0 when absent). */
+  readonly chip?: number;
   /** A blow smaller than this after scaling does nothing. */
   readonly threshold?: number;
 }
@@ -135,4 +140,47 @@ export interface StatusInstance {
   pulse: number;
   /** Damage owed below a whole point, carried to the next pulse. */
   carry: number;
+}
+
+// ------------------------------------------------------------ facing armour
+
+/** A hull's face a blow strikes (sim/damage/profiles.ts `faceHit`). */
+export type Face = "front" | "side" | "rear" | "top";
+
+/** Armour class per face, 0..1: what a blow's penetration must reach to get through whole. */
+export type FacingArmour = Readonly<Record<Face, number>>;
+
+// ------------------------------------------------------------ breakable tiles
+
+/**
+ * What a wall material takes before it breaks, and what it leaves (content:
+ * MATERIALS, one per wall material, by its name). Every material today has
+ * hp 0: nothing breaks yet.
+ */
+export interface TileMaterial {
+  /** A wall material's name (map-types WALL): "sandstone", "crate" … */
+  readonly id: string;
+  /** Hit points of one tile of it (0: unbreakable). */
+  readonly hp: number;
+  /** How it resists blows (a PROFILES id; absent: every point counts). */
+  readonly profile?: string;
+  /** What a broken tile becomes: open floor or a lower solid (map-types SolidName), with these flags added (rubble). */
+  readonly breaksInto: { readonly solid: "floor" | "low" | "wall"; readonly flags: number };
+}
+
+/**
+ * A tile as a change left it (`state.tiles`, sorted by `i`): its layers now
+ * and the hp it has left. The map's own tile is the parsed one until a change
+ * names it (sim/game-map.ts applies the list over its copies).
+ */
+export interface TileChange {
+  /** ty × width + tx. */
+  i: number;
+  /** Hit points left before it breaks (0: it cannot, or cannot any more). */
+  hp: number;
+  /** SolidKind, height (m), WallMaterial and TILE_FLAG bits, as the parsed map has them. */
+  solid: number;
+  height: number;
+  wall: number;
+  flags: number;
 }
