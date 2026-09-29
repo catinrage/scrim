@@ -26,6 +26,10 @@ export interface FeedEntry {
   killerTeam: TeamId | -1;
   victim: string;
   victimTeam: TeamId | -1;
+  /** Who helped the killer (sim/assists.ts; "": nobody), its team, and whether its flash did (a small flash icon). */
+  assister: string;
+  assisterTeam: TeamId | -1;
+  flashAssist: boolean;
   /** What killed (an item, "world"): the row shows its look's icon. */
   source: string;
   /** The local player killed or died. */
@@ -220,6 +224,9 @@ export class UiEvents {
       killerTeam: this.teamOf(e.killerId),
       victim: this.nameOf(e.victimId) ?? "?",
       victimTeam: e.victimKind === "dummy" ? -1 : this.teamOf(e.victimId),
+      assister: e.assisterId === undefined ? "" : (this.nameOf(e.assisterId) ?? ""),
+      assisterTeam: e.assisterId === undefined ? -1 : this.teamOf(e.assisterId),
+      flashAssist: e.flashAssist ?? false,
       source: e.source,
       local: e.killerId === local || e.victimId === local,
       self: e.killerId === e.victimId,
