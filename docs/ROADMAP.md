@@ -294,7 +294,8 @@ run in parallel.
 - [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
   terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
   3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past
-  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); pumps rack after every shot, tubes load
+  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); CS2's armour penetration (the MAG-7
+  and the Sawed-Off still kill armoured with one close in, the Nova and the XM1014 take two); pumps rack after every shot, tubes load
   shell by shell; wide bursts of flame (`GunLook.burst`), red, black and green hulls, each pump its own tone
   (`SoundLook.cycleTone`); models: a polymer Nova, the XM1014's gas pistons, a bird's-head Sawed-Off with its shell
   saddle, the MAG-7's box in its grip ([arsenal-shotguns](../tests/arsenal-shotguns.test.ts), scenarios
@@ -321,8 +322,8 @@ run in parallel.
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
   and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
   the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
-  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Kevlar still takes half of every round, so
-  against armour even the AWP needs two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
+  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
+  (`armourPierce`): the AWP's 97.5 % still kills through the body, the SSG 08 and the auto-snipers take two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
   half its speed scoped, the auto-snipers 0.56, the SSG 08 all of it; running scoped still spoils the aim. Bolt-actions work their bolt (a light one and a heavy one: `cycleTone`) and
   reload by it; the G3's reload ends in the HK slap far forward on its cocking tube. Long flashes, bright tracers,
   the AWP's thunder; models: the AWP's thumbhole stock, monopod and big scope, the SSG's skeleton stock and thin
@@ -334,6 +335,11 @@ run in parallel.
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
   silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
   (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
+- [ ] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
+  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, snipers and shotguns moved onto it); guns lying on
+  rippled sand rest on it (today they sink into the ripples and look bent); the HUD icon follows the gun's mode (the
+  M4A1-S bare); `ItemLook.rack` removed; the R8's cylinder turns per shot and swings out on a reload; bolt and pump
+  timings per gun; the two suppressors screw on in the same time
 
 ### Phase 4 — Melee and special weapons
 - [ ] Machete · chainsaw (continuous, revving)
