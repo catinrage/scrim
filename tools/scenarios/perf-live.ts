@@ -6,24 +6,9 @@
  * prints the functions that take the most time.
  */
 import type { Page } from "playwright-core";
-import { openGame, run, type Scenarios } from "./common";
+import { reopenLive, run, type Scenarios } from "./common";
 import { js, PERF_QUERY, PLACES, VIEW } from "./perf-kit";
 import { printProfile, type CpuProfile } from "./perf-profile";
-
-/**
- * Reload the page on the real-time loop (not ?manual) with `query`, keeping its other options (the map: PLACES and
- * VIEW are Dust Yard's), and wait for the shaders and a first frame (common.ts openGame).
- */
-async function openLive(page: Page, query: string): Promise<void> {
-  const url = new URL(page.url());
-  const want = new URLSearchParams(query);
-  const have = url.searchParams;
-  if ([...want].every(([k, v]) => have.get(k) === v) && !have.has("manual")) return;
-  have.delete("manual");
-  have.set("live", "");
-  for (const [k, v] of want) have.set(k, v);
-  await openGame(page, url.toString());
-}
 
 /**
  * Sample the live loop for `ms`: the interval between animation frames (what
@@ -67,7 +52,8 @@ const SAMPLE_LIVE = (ms: number): string => `(async () => {
 
 /** Open the live 3 v 3 at 1080p, render scale pinned to 1 and adaptive resolution frozen; the roster's [name, id]. */
 async function setupLive(page: Page): Promise<[string, number][]> {
-  await openLive(page, PERF_QUERY);
+  // The live loop, on the page's map (PLACES and VIEW are Dust Yard's).
+  await reopenLive(page, PERF_QUERY);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { fogOfWar: true, godMode: true }); g.applySettings(); ${process.env.PERF_ADAPT ? "" : "g.perf.cooldown = 1e9;"} g.renderer.renderScale = 1; })()`);
   return JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];

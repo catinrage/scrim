@@ -61,7 +61,8 @@ export async function waitForGame(page: Page): Promise<void> {
   );
   const fatal = (await page.evaluate(FATAL).catch(() => "")) as string;
   if (fatal) throw new Error(`the page failed to start:\n${fatal}`);
-  if (failure !== null) throw new Error(`the shaders were not built within ${LOAD_TIMEOUT / 1000} s: ${failure}`);
+  // `failure` says why: Playwright's "Timeout 180000ms exceeded" (LOAD_TIMEOUT), a crashed page …
+  if (failure !== null) throw new Error(`the page never got its shaders built: ${failure}`);
   await warmUp(page);
 }
 
@@ -83,6 +84,21 @@ export async function openGame(page: Page, url: string): Promise<void> {
 export async function reopen(page: Page, query: string): Promise<void> {
   const url = new URL(page.url());
   for (const [k, v] of new URLSearchParams(query)) url.searchParams.set(k, v);
+  await openGame(page, url.toString());
+}
+
+/**
+ * Reopen on the real-time loop (`?live` for `?manual`) with extra options, keeping the page's others (its map), as
+ * `reopen` does; nothing to do when the page is already live with them (SHOT_LIVE=1 and SHOT_QUERY skip the reload).
+ */
+export async function reopenLive(page: Page, query = ""): Promise<void> {
+  const url = new URL(page.url());
+  const want = new URLSearchParams(query);
+  const have = url.searchParams;
+  if (!have.has("manual") && [...want].every(([k, v]) => have.get(k) === v)) return;
+  have.delete("manual");
+  have.set("live", "");
+  for (const [k, v] of want) have.set(k, v);
   await openGame(page, url.toString());
 }
 
