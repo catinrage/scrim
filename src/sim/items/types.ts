@@ -162,7 +162,33 @@ export interface ProjectileAction extends Aimed {
   readonly speed: number;
   /** Level (RPG), or solved for the aim point: a low arc (40 mm) or a high one (mortar). */
   readonly pitch: "level" | "solve-low" | "solve-high";
-  readonly backblast?: { readonly length: number; readonly arc: number; readonly damage: number };
+  /** Hot gas out of the back of the tube as it fires (an RPG's: sim/items/backblast.ts). */
+  readonly backblast?: BackblastDef;
+}
+
+/**
+ * A recoilless launcher's backblast (sim/items/backblast.ts): a cone of hot gas and dust blown out of the back of the
+ * tube as it fires, hurting and shoving whoever stands in it — and thrown back at the shooter by a wall close behind.
+ */
+export interface BackblastDef {
+  /** m it reaches behind the tube's rear end. */
+  readonly length: number;
+  /** Half-angle of its cone (rad). */
+  readonly arc: number;
+  /** Damage right at the tube's end, falling off to none at `length` (and toward the cone's edge). */
+  readonly damage: number;
+  // appended (Phase 5: the RPG makes the backblast real)
+  /** m behind the soldier's centre the tube's rear end is, where the gas leaves (0 when absent). */
+  readonly back?: number;
+  /** m/s it shoves a body right at the tube's end, along the cone (falling off as the damage does; 0 when absent). */
+  readonly push?: number;
+  /**
+   * A wall within `reach` m behind the tube's end throws the blast back at the shooter: `damage` and `push` (m/s,
+   * forward) with the wall touching the end, falling off to none at `reach`.
+   */
+  readonly reflect?: { readonly reach: number; readonly damage: number; readonly push: number };
+  /** Its bang: `deafened` at this dose on whoever it reaches (× how hard it reaches them; none when absent). */
+  readonly deafen?: number;
 }
 
 export interface BeamAction {
@@ -399,4 +425,13 @@ export interface BotHints {
   // appended (P3c)
   /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
   readonly reach?: number;
+  // appended (Phase 5: the launchers)
+  /** Never used on a target nearer than this (m, centre to centre): its own blast, a round not yet armed. */
+  readonly minRange?: number;
+  /**
+   * What its blast is for (a launcher's): a bot takes it up over its other weapons when at least `group` enemies
+   * stand within `radius` m of the one it fights, or that one hides behind cover its bullets would only strike
+   * (sim/bot-launchers.ts).
+   */
+  readonly splash?: { readonly group: number; readonly radius: number };
 }

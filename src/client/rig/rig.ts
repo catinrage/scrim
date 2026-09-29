@@ -343,6 +343,7 @@ export class SoldierRig {
     a.hold = hold;
     a.inHand = inp.inHand;
     a.mode = inp.mode;
+    a.mount = inp.mount ?? null;
     poseArms(p, this.hands, a);
 
     p.x = inp.x;

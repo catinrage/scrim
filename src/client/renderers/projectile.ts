@@ -6,7 +6,9 @@
  * rolling about its axis and lying still at rest (renderers/thrown.ts), with
  * its footprint cast along the sun; what has none (P4's test rockets and
  * shells, until the launchers bring their looks) is a plain shell along its
- * flight (renderers/shell.ts). The effects keep what they add round them: the
+ * flight (renderers/shell.ts); what flies with a look of its own (PROJECTILE_LOOKS: a
+ * rocket, a 40 mm round) is its model along its flight (renderers/flying.ts),
+ * and its dud tumbles as a thrown thing. The effects keep what they add round them: the
  * held grenade's arc, the trails behind them in flight, a rocket's flame,
  * light and smoke, the glint on a fast round, the sparks and dust where they
  * bounce (systems/effects-grenades.ts, systems/projectiles.ts).
@@ -21,11 +23,12 @@
 import { PROJECTILES } from "../../sim/content";
 import { kindOf } from "../../sim/world/kinds";
 import type { ProjectileEntity } from "../../sim/projectiles/projectile";
-import { CLOUD_CANISTER, lookOf } from "../looks";
+import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
 import { itemModelRow } from "../looks/model-items";
 import type { ClientContext } from "../system";
 import { seenByEye } from "./fog";
 import { fromTurn, quat, toTurn, type Turn } from "./orient";
+import { drawFlying, flyingRow } from "./flying";
 import { drawShell } from "./shell";
 import { drawThrown, ThrownPose, type ThrownState } from "./thrown";
 import type { EntityRenderer } from "./types";
@@ -73,8 +76,14 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     // An enemy's grenade is judged at its centre: z is its lowest point, its kind's extent its radius.
     visible: (ctx, e, pose) => seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + kindOf(e).extent(e)),
     draw(ctx, frame, e, pose, out, cam) {
-      const row = itemModelRow(e.item);
       const ground = ctx.sim.map.groundAt(pose.x, pose.y);
+      // What flies with a look of its own (a rocket, a 40 mm round): along its flight; a dud of it tumbles as thrown.
+      const flies = projectileLookOf(e.def);
+      if (flies && e.dudAt < 0) {
+        drawFlying(out, cam, e, flies, pose, ground);
+        return;
+      }
+      const row = flies ? flyingRow(flies, e.age) : itemModelRow(e.item);
       if (row === 0) {
         drawShell(out, e, PROJECTILES.get(e.def), pose, ground);
         return;
@@ -86,7 +95,7 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       // The sim rolls it (vz exactly 0) until it rests.
       state.lying = e.resting || e.vz === 0;
       const q = poseOf(e.id).update(frame.time, state);
-      drawThrown(out, cam, row, q, scaleOf(e.item), pose.x, pose.y, pose.z, ground);
+      drawThrown(out, cam, row, q, flies ? flies.scale : scaleOf(e.item), pose.x, pose.y, pose.z, ground);
     },
     drawAfter(ctx, _frame, out, cam) {
       const map = ctx.sim.map;

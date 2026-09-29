@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { DECAL_KIND } from "../src/render/decals";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
-import { smokePuffs, smokeReach, SMOKE_PUFFS } from "../src/client/systems/effects-blasts";
+import { smokePuffs, smokeReach, SMOKE_PUFFS } from "../src/client/systems/effects-clouds";
 import { budgeted, MAX_FX_LIGHTS, MAX_FX_SHOCKS, PRIORITY, TIER, TimedLights, TimedShocks } from "../src/client/systems/effects-core";
 import type { ShockView } from "../src/render/frame";
 import { LightList } from "../src/client/frame-builder";

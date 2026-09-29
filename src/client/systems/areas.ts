@@ -7,10 +7,12 @@
  * area straight into the world as it would be `o.age` s after it started (a
  * sandbox action, as a debug teleport is: no events but the world's), `start`
  * starts one as play does (its events), `clear(def?)` ends them (all, or one
- * definition's), `list()` and `get(id)` read them.
+ * definition's), `list()` and `get(id)` read them; `blast(x, y, item?)` sets
+ * an item's blast off there (an HE by default: the walls scenario).
  */
 import { AREA, endArea, spawnArea, startArea, type AreaEntity, type AreaFields } from "../../sim/areas/area";
-import { AREAS } from "../../sim/content";
+import { AREAS, PROJECTILES } from "../../sim/content";
+import { blast } from "../../sim/projectiles/blast";
 import { registerDebug } from "../debug-ext";
 import type { ClientContext, ClientSystem } from "../system";
 
@@ -48,6 +50,13 @@ export function areasSystem(): ClientSystem {
         get: (id: number): AreaEntity | null => {
           const e = sim.world.get(id);
           return e?.kind === AREA.id ? (e as AreaEntity) : null;
+        },
+        blast: (x: number, y: number, item?: string, z = 0): boolean => {
+          // The first projectile whose payload is a blast unless one is named (content, not an id in code).
+          const def = item !== undefined ? PROJECTILES.find(item) : PROJECTILES.all.find((p) => p.payload.kind === "blast");
+          if (def?.payload.kind !== "blast") return false;
+          blast(sim, { id: -1, owner: -1, team: -1, item: def.id, x, y, z }, def.payload);
+          return true;
         },
       });
     },

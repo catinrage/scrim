@@ -103,16 +103,21 @@ export const flashlightsAt = (hours: number): boolean => darkness(hours) >= FLAS
 
 /**
  * The weather's rules have moved enough to push again: the wind by 2 cm/s, the hearing by half a percent, the
- * visibility by 0.3 %; once the weather has `settled`, any difference at all (so the sim ends on the exact values).
+ * visibility by 0.3 %, the rain or the ground's wetness by 1 %; once the weather has `settled`, any difference at all
+ * (so the sim ends on the exact values).
  */
-export function weatherRulesDiffer(now: Readonly<SimRules>, next: Readonly<Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing">>, settled = false): boolean {
-  if (now.windX === next.windX && now.windY === next.windY && now.visibility === next.visibility && now.stepHearing === next.stepHearing) return false;
+export function weatherRulesDiffer(now: Readonly<SimRules>, next: Readonly<Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing"> & Partial<Pick<SimRules, "rain" | "wet">>>, settled = false): boolean {
+  const rain = next.rain ?? now.rain;
+  const wet = next.wet ?? now.wet;
+  if (now.windX === next.windX && now.windY === next.windY && now.visibility === next.visibility && now.stepHearing === next.stepHearing && now.rain === rain && now.wet === wet) return false;
   return (
     settled ||
     Math.abs(now.windX - next.windX) > 0.02 ||
     Math.abs(now.windY - next.windY) > 0.02 ||
     Math.abs(now.stepHearing - next.stepHearing) > 0.005 ||
-    Math.abs(now.visibility - next.visibility) > Math.min(now.visibility, next.visibility) * 0.003
+    Math.abs(now.visibility - next.visibility) > Math.min(now.visibility, next.visibility) * 0.003 ||
+    Math.abs(now.rain - rain) > 0.01 ||
+    Math.abs(now.wet - wet) > 0.01
   );
 }
 
@@ -127,6 +132,8 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),
+    // How dark it is (foundation P5: what a flare shows, sim/areas/apply.ts).
+    dark: darkness(s.timeOfDay),
     // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
     botViewHalfHeight: s.viewHeight / 2,
     botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
@@ -247,6 +254,7 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    this.camera.baseHeight = s.cameraHeight;
     // Crouch: C held, or toggled (Settings › Controls); a change of mode stands the player up.
     const toggle = s.crouch === "toggle";
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
@@ -383,7 +391,8 @@ export class Game implements ClientContext {
     if (hours === this.lightsHour) return;
     this.lightsHour = hours;
     const on = flashlightsAt(hours);
-    if (this.sim.rules.botFlashlights !== on) this.sim.rules = { ...this.sim.rules, botFlashlights: on };
+    const dark = darkness(hours);
+    if (this.sim.rules.botFlashlights !== on || Math.abs(this.sim.rules.dark - dark) > 0.01) this.sim.rules = { ...this.sim.rules, botFlashlights: on, dark };
   }
 
   /**
