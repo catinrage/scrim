@@ -225,6 +225,8 @@ const HANDLERS: Handlers = {
   statusEnd: silent,
   heal: silent,
   tile: silent,
+  // A team saw or lost sight of an enemy (sim/team-sight.ts): the radar shows it; nothing to hear.
+  sighting: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
