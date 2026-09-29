@@ -46,6 +46,8 @@ export interface RigInput {
   aimY: number;
   /** The item in hand (its look says how it is held; the soldier system passes only items with a look), null: none. */
   inHand: ItemId | null;
+  /** The mode the item in hand is in (`ItemDef.modes`' index: its model may differ — a suppressor on or off). */
+  mode?: number;
   /** A pinned grenade is held (1 full throw, 2 lob). */
   grenadeHold: number;
   /** Interpolated sim time (s) and slow-motion scaled seconds since the last frame. */
@@ -139,6 +141,8 @@ export class SoldierRig {
 
   onShot(at: number, weapon: ItemId): void {
     this.actions.shot = { at, weapon };
+    // The hammer falls.
+    this.actions.charge = null;
     // The gun kicks back by its model's anchors (nothing for an item without a look).
     this.kick.dv += (itemAnchors(weapon)?.kick ?? 0) * KICK_IMPULSE;
   }
@@ -152,6 +156,20 @@ export class SoldierRig {
     this.actions.draw = { at, dur: drawTime, from, to };
     this.actions.reload = null;
     this.actions.pin = null;
+    this.actions.charge = null;
+    this.actions.toggle = null;
+  }
+
+  /** A charge (a revolver's hammer) began building, or was let go of: the hammer comes back with it, or falls. */
+  onCharge(at: number, stage: "start" | "full" | "cancel", item: ItemId): void {
+    if (stage === "start") this.actions.charge = { at, item };
+    else if (stage === "cancel") this.actions.charge = null;
+  }
+
+  /** A channel began on `item` in mode `mode` (a toggle taking `time` s), or ended: the hands work it meanwhile. */
+  onBusy(at: number, what: string, state: "start" | "done" | "cancel", item: ItemId, time: number, mode: number): void {
+    if (what !== "toggle") return;
+    this.actions.toggle = state === "start" ? { at, dur: time, item, mode } : null;
   }
 
   onMelee(at: number, heavy: boolean): void {
@@ -340,7 +358,7 @@ export class SoldierRig {
       elbowR: armR.mid,
       handL: armL.end,
       handR: armR.end,
-      weapon: { id: shown, origin, yaw: gunYaw, pitch: gunPitch, action: layer.action, mag: shown ? layer.mag : MAG_STATE.In },
+      weapon: { id: shown, origin, yaw: gunYaw, pitch: gunPitch, action: layer.action, mag: shown ? layer.mag : MAG_STATE.In, mode: shown !== null && shown === inp.inHand ? (layer.mode ?? inp.mode) : undefined },
       fallen: 0,
       toes: kneel,
     };

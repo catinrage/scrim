@@ -61,8 +61,15 @@ function inHand(soldier: Holder): ItemId {
   return it && itemAnchors(it.def) ? it.def : FALLBACK_ITEM;
 }
 
-/** An item's anchors; an item without them (no look) stands in with the fallback's. */
-const anchorsFor = (weapon: ItemId): WeaponGeometry => itemAnchors(weapon) ?? itemAnchors(FALLBACK_ITEM)!;
+/**
+ * An item's anchors — in the mode the soldier's own one is in, when it holds that item (a suppressor on or off moves
+ * the muzzle); an item without them (no look) stands in with the fallback's.
+ */
+function anchorsFor(weapon: ItemId, soldier: Holder): WeaponGeometry {
+  const it = soldier.items && soldier.hand !== undefined ? held({ items: soldier.items, hand: soldier.hand }) : undefined;
+  const mode = it && it.def === weapon ? it.mode : undefined;
+  return itemAnchors(weapon, mode) ?? itemAnchors(FALLBACK_ITEM)!;
+}
 
 function anchorAt(
   soldier: Holder,
@@ -75,7 +82,7 @@ function anchorAt(
 ): Anchor {
   // Worked out in body space (the rig's), then taken to the world (rig/space.ts).
   const w = pose?.weapon;
-  const g = anchorsFor(weapon);
+  const g = anchorsFor(weapon, soldier);
   let at: { x: number; y: number; z: number };
   let dir: [number, number, number];
   if (w && w.id === weapon) {

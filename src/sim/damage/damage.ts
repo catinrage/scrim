@@ -9,7 +9,8 @@
  *    scale, facing armour (the face struck, from its heading), the threshold.
  * 3. A soldier: god mode spares humans (a rule, checked here), then its
  *    kevlar absorbs its share of an armour-taking type (half, floored, while
- *    it lasts: `absorbArmour`); hp; `lastHit`; the `hit` event; at 0 hp its
+ *    it lasts: `absorbArmour`; less of a round that says how much of it goes
+ *    through: `armourPierce`); hp; `lastHit`; the `hit` event; at 0 hp its
  *    death (sim/death.ts: killer, weapon and direction — the body falls
  *    along it —, the score, the weapon flung loose).
  * 4. An entity: its kind's `damage` (a training dummy reports the whole blow
@@ -86,7 +87,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const profile = profileOf(SOLDIER_PROFILE);
   const blow = resist(profile, info, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
-  const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, armourShare(profile, blow.type));
+  const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(armourShare(profile, blow.type), blow));
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
   const headshot = blow.headshot ?? false;
@@ -112,6 +113,15 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
   else carryStatus(ctx, victim, blow, split.hp);
   return split.hp;
+}
+
+/**
+ * Share of a blow the wearer's armour takes: the profile's for its type (0: none, or not of this type), unless the
+ * round says how much of it goes through (`armourPierce`: a Five-SeveN's 5.7 leaves the kevlar 9 %).
+ */
+function kevlarShare(profileShare: number, blow: DamageInfo): number {
+  if (profileShare <= 0 || blow.armourPierce === undefined) return profileShare;
+  return Math.min(1, Math.max(0, 1 - blow.armourPierce));
 }
 
 /**

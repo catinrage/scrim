@@ -17,6 +17,7 @@ import { anchorsOf, lookOf } from "../looks";
 import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys } from "./keys";
 import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, shotCycle, type ActionLayer, type GunOffset } from "./reloads";
+import { hammerBack, shownMode, suppressorLayer, type ToggleAction } from "./toggle";
 
 export interface ReloadAction {
   stage: ReloadStage;
@@ -36,9 +37,14 @@ export interface ActionState {
   pin: { at: number; lob: boolean } | null;
   /** Grenade thrown; the next is raised after the swing. */
   thrown: { at: number; lob: boolean; kind: ItemId } | null;
+  // appended (Phase 3: the item mechanics)
+  /** A charge building (a revolver's hammer coming back) since `at`. */
+  charge: { at: number; item: ItemId } | null;
+  /** A toggle's channel under way (a suppressor screwed on or off). */
+  toggle: ToggleAction | null;
 }
 
-export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null });
+export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null, charge: null, toggle: null });
 
 /** What the action layer decides this frame. */
 export interface ActionPose extends ActionLayer {
@@ -46,6 +52,8 @@ export interface ActionPose extends ActionLayer {
   shown: ItemId | null;
   /** Extra shoulder turn (rad; + turns the right shoulder back). */
   twist: number;
+  /** The mode the model shows, when an action says (a can coming off or going on); absent: the item's own. */
+  mode?: number;
 }
 
 /** Fraction of a switch spent lowering the old weapon. */
@@ -225,6 +233,21 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   if (r && r.weapon === inHand) {
     const layer = reloadLayer(r, now);
     if (layer) return { ...out, ...layer };
+  }
+  // A toggle's channel: the hands work it as its look says, and the model shows the can go or come.
+  const tg = st.toggle;
+  if (tg && tg.item === inHand && now < tg.at + tg.dur) {
+    const look = lookOf(inHand);
+    const u = Math.max(0, now - tg.at) / Math.max(tg.dur, 1e-3);
+    const layer = look?.toggle === "suppressor" ? suppressorLayer(look, tg, u) : null;
+    if (layer) return { ...out, ...layer, mode: shownMode(tg, u, ITEMS.find(tg.item)?.modes?.length ?? 1) };
+  }
+  // A charge building: the hammer comes back with it (the model's action channel).
+  const ch = st.charge;
+  if (ch && ch.item === inHand) {
+    const trigger = ITEMS.find(ch.item)?.fire;
+    const time = trigger && "trigger" in trigger ? (trigger.trigger.charge?.time ?? 0) : 0;
+    if (time > 0) out.action = hammerBack(now - ch.at, time);
   }
   const shot = st.shot;
   const look = lookOf(inHand);

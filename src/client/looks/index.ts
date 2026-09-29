@@ -9,7 +9,8 @@
  * APPEND ONLY: a new look at the end of its family's list, a new family at
  * the end of ITEM_LOOKS. Tests may add looks under ids starting with "test-".
  */
-import { Registry } from "../../sim/registry";
+import { ITEMS } from "../../sim/content";
+import { deepFreeze, Registry } from "../../sim/registry";
 import type { WeaponGeometry } from "../rig/holds";
 import { ARSENAL_ICONS, ARSENAL_LOOKS } from "./arsenal";
 import { FIRE_STYLES, type FireStyle } from "./fire-styles";
@@ -21,8 +22,26 @@ import type { IconDef, IconId, ItemLook, ModelId } from "./types";
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
 export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOKS).add(...ARSENAL_LOOKS);
 
-/** The look of item `item` (undefined: none, or no item). */
-export const lookOf = (item: string | null | undefined): ItemLook | undefined => (item ? ITEM_LOOKS.find(item) : undefined);
+/** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
+const IN_MODE = new Map<string, ItemLook>();
+
+/**
+ * The look of item `item` (undefined: none, or no item) — in mode `mode` (`ItemDef.modes`' index, as a shot or an
+ * item instance says) its look with what that mode changes (`ItemLook.modes`), made once.
+ */
+export function lookOf(item: string | null | undefined, mode?: number): ItemLook | undefined {
+  const look = item ? ITEM_LOOKS.find(item) : undefined;
+  if (!look?.modes || mode === undefined) return look;
+  const key = `${look.id}#${mode}`;
+  let made = IN_MODE.get(key);
+  if (!made) {
+    const id = ITEMS.find(look.id)?.modes?.[mode]?.id;
+    const m = id === undefined ? undefined : look.modes.find((x) => x.mode === id);
+    made = m ? deepFreeze({ ...look, model: m.model ?? look.model, fire: m.fire ?? look.fire, gun: m.gun ?? look.gun, sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound }) : look;
+    IN_MODE.set(key, made);
+  }
+  return made;
+}
 
 /** The style of an item's Fire (undefined: it has no look). */
 export const fireStyleOf = (item: string | null | undefined): FireStyle | undefined => {
@@ -45,9 +64,9 @@ export function iconOf(source: string): IconId {
 /** A model's anchors (MODELS, the model atlas's: P7b): the rig's grips and the effects' muzzle, port and magazine well (undefined: an unknown model, or one without them). */
 export const anchorsOf = (model: ModelId): WeaponGeometry | undefined => MODELS.find(model)?.anchors;
 
-/** The anchors of the model item `item` is drawn with (undefined: no look, or its model has none). */
-export function itemAnchors(item: string | null | undefined): WeaponGeometry | undefined {
-  const look = lookOf(item);
+/** The anchors of the model item `item` is drawn with — in mode `mode`, if given (undefined: no look, or its model has none). */
+export function itemAnchors(item: string | null | undefined, mode?: number): WeaponGeometry | undefined {
+  const look = lookOf(item, mode);
   return look ? anchorsOf(look.model) : undefined;
 }
 
