@@ -1,0 +1,65 @@
+/**
+ * The roof layer (overhead round, docs/tracks/overhead.md): every covered tile's roof — it stops the rain and
+ * throws a shadow — drawn faintly over what is under it (render/glsl/entity-roof.ts), one quad per rectangle of
+ * roof in view (client/overhead.ts roofRects), in the overhead layer: after the particles under it. Nothing on a
+ * map without roofs. `__echo.ext.overhead`: the layer on or off (the perf A/B: off draws every canopy in the old
+ * order too), its rectangles, what the last frame drew.
+ */
+import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
+import { registerDebug } from "../debug-ext";
+import { MAX_EDGES, OVERHEAD, OVERHEAD_ORDER, overheadDraw, roofRects, roofsInView, type RoofRect } from "../overhead";
+import { viewRect } from "../world-props";
+import type { ClientSystem } from "../system";
+
+/** How far past the floor's view a roof may still show (m): a roof leans out from the view's centre. */
+const VIEW_MARGIN = 1;
+
+export function roofsSystem(): ClientSystem {
+  let rects: RoofRect[] = [];
+  /** Each rect's outline segments as the shader reads them (uExtra), packed once. */
+  const outlines = new Map<RoofRect, Float32Array>();
+  const shown: RoofRect[] = [];
+  const P0 = [0, 0, 0, 0];
+  const P1 = [0, 0, 0, 0];
+  const P2 = [0, 0, 0, 0];
+  const stats = { rects: 0, drawn: 0 };
+  return {
+    name: "roofs",
+    attach(ctx) {
+      const map = ctx.sim.map;
+      rects = roofRects(map.tiles, map.data.props.filter((p) => p.kind === "awning"));
+      outlines.clear();
+      for (const r of rects) outlines.set(r, Float32Array.from({ length: MAX_EDGES * 4 }, (_, i) => r.edges[i] ?? 0));
+      stats.rects = rects.length;
+      registerDebug("overhead", {
+        /** The overhead layer on or off (no argument: as it is); returns whether it is on. */
+        enabled: (on?: boolean) => {
+          if (on !== undefined) OVERHEAD.enabled = on;
+          return OVERHEAD.enabled;
+        },
+        rects: () => rects.map((r) => ({ ...r })),
+        stats: () => ({ ...stats }),
+      });
+    },
+    draw(ctx, _frame, out) {
+      stats.drawn = 0;
+      if (!OVERHEAD.enabled || rects.length === 0) return;
+      const cam = ctx.camera.view();
+      for (const r of roofsInView(rects, viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), VIEW_MARGIN), shown)) {
+        P0[0] = r.x0;
+        P0[1] = r.y0;
+        P0[2] = r.x1;
+        P0[3] = r.y1;
+        P1[0] = r.material;
+        P1[1] = r.alongX ? 1 : 0;
+        P1[2] = r.rx0;
+        P1[3] = r.ry0;
+        P2[0] = r.edges.length / 4;
+        const extra = outlines.get(r);
+        const d = out.entities.add("roof-layer", (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, COVERED_ROOF_HEIGHT, 0, (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2, OVERHEAD_ORDER.roof, P0, P1, P2, undefined, extra);
+        overheadDraw(d, COVERED_ROOF_HEIGHT, out);
+        stats.drawn++;
+      }
+    },
+  };
+}
