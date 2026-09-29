@@ -132,24 +132,26 @@ async function rulesAndBots(page: Page): Promise<void> {
     await step(page, 3);
     return game<[number, number]>(page, `[${ME}.slots[0].mag, ${ME}.slots[0].reserve]`);
   };
-  // The player's HE grenades in flight, and the HE left in the hand, after a pin pulled and let go.
-  const myHes = `g.sim.state.grenades.filter((x) => x.ownerId === g.localId && x.kind === "he").length`;
+  // How many HEs the player threw (the sim's `throw` events), and how many are left, after a pin pulled and let go.
   const throwHe = async () => {
-    await run(page, `(() => { const g = __echo.game; const m = ${ME}; m.activeSlot = 3; m.grenadeKind = "he"; m.grenades.he = 1; m.drawTimer = 0; m.grenadeHold = 0; })()`);
-    const before = await game<number>(page, myHes);
+    await run(
+      page,
+      `(() => { const g = __echo.game; const m = ${ME}; m.activeSlot = 3; m.grenadeKind = "he"; m.grenades.he = 1; m.drawTimer = 0; m.grenadeHold = 0;
+        window.__heThrows = 0; window.__heOff?.(); window.__heOff = g.sim.events.on("throw", (e) => { if (e.soldierId === g.localId && e.kind === "he") window.__heThrows++; }); })()`,
+    );
     await step(page, 0.2, { buttons: 1 });
     // The panel has the controls, and a menu holds a pulled pin's Fire (client/controls.ts: it never throws a
     // grenade), so the debug command lets go of Fire itself.
     await step(page, 0.4, { buttons: 0 });
-    return game<[number, number]>(page, `[${myHes} - ${before}, ${ME}.grenades.he]`);
+    return game<[number, number]>(page, `(() => { window.__heOff(); return [window.__heThrows, ${ME}.grenades.he]; })()`);
   };
   await run(page, `__echo.setAim(${me.x - 6}, ${me.y})`);
   const infinite = [await reload(), await throwHe()] as const;
-  check(infinite[0][0] === 30 && infinite[0][1] === 90 && infinite[1][0] === 1 && infinite[1][1] === 1, `infinite ammo: a reload leaves the reserve (${infinite[0]}), a thrown HE (${infinite[1][0]} in the air) is not used up (${infinite[1][1]} left)`);
+  check(infinite[0][0] === 30 && infinite[0][1] === 90 && infinite[1][0] === 1 && infinite[1][1] === 1, `infinite ammo: a reload leaves the reserve (${infinite[0]}), a thrown HE (${infinite[1][0]} thrown) is not used up (${infinite[1][1]} left)`);
   await control(page, "sandbox", "infinite-ammo");
   check((await text(page, '[data-ui="status"]')).includes("Counted ammo"), "the HUD shows a Counted ammo chip");
   const counted = [await reload(), await throwHe()] as const;
-  check(counted[0][0] === 30 && counted[0][1] === 70 && counted[1][0] === 1 && counted[1][1] === 0, `counted ammo: the reload takes 20 from the reserve (${counted[0]}), the thrown HE (${counted[1][0]} in the air) is used up (${counted[1][1]} left)`);
+  check(counted[0][0] === 30 && counted[0][1] === 70 && counted[1][0] === 1 && counted[1][1] === 0, `counted ammo: the reload takes 20 from the reserve (${counted[0]}), the thrown HE (${counted[1][0]} thrown) is used up (${counted[1][1]} left)`);
   await run(page, `(() => { const g = __echo.game; ${ME}.activeSlot = 0; })()`);
 
   await control(page, "sandbox", "armour");
