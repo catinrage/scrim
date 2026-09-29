@@ -10,7 +10,7 @@ import { DEBUG_EXT } from "../src/client/debug-ext";
 import { muzzleAnchor } from "../src/client/rig/anchors";
 import { FALLEN } from "../src/client/rig/death";
 import { DRAW_SCALE } from "../src/client/rig/space";
-import { DAY_LIGHT, DAY_REACH, FLASH_LIFE, TRACER_SPEED } from "../src/client/systems/effects-guns";
+import { DAY_LIGHT, DAY_REACH, FLASH_LIFE, NIGHT_FALLOFF, TRACER_SPEED } from "../src/client/systems/effects-guns";
 import { POOL, onFloor } from "../src/client/blood-pool";
 import { POOL_ALONG } from "../src/client/systems/effects-pools";
 import { DRIED, DRY_STEPS } from "../src/client/systems/effects-wall-blood";
@@ -68,7 +68,7 @@ describe("gunfire", () => {
     expect(h.build().lights.filter((l) => l.shadowRow >= 0 && l.z > 1 && l.z < 1.3)).toHaveLength(0);
   });
 
-  test("by day the flash light washes further and flatter (its shadows show against the sun); at night it fades like any light", () => {
+  test("by day the flash light washes further and flatter (its shadows show against the sun); at night it lights a pool round the shooter", () => {
     // Regression (PLAN §8.1): at golden hour the flash added under 1/255 to the sunlit sand where the
     // palm's shadow falls, so no shadow showed.
     const flashLight = (h: Harness) => h.build().lights.find((l) => l.shadowRow >= 0 && l.color[0] > l.color[2] * 2)!;
@@ -83,7 +83,10 @@ describe("gunfire", () => {
     shootOnce(night);
     const n = flashLight(night);
     expect(d.falloff!).toBeLessThan(LIGHT_FALLOFF / 4);
-    expect(n.falloff!).toBeCloseTo(LIGHT_FALLOFF, 3);
+    // At night a pool, not the whole screen (the playtest round): steeper than a lamp, and within the gun's own reach.
+    expect(n.falloff!).toBeCloseTo(NIGHT_FALLOFF, 3);
+    expect(n.falloff!).toBeGreaterThan(LIGHT_FALLOFF);
+    expect(n.radius).toBeLessThan(d.radius / 2);
     // Reaching the far side of a palm 4 m away: the day flash lands at least 3× what it used to there.
     const fall = (r: number, reach: number, k: number) => {
       const dist = Math.hypot(r, 1.2);
@@ -93,10 +96,14 @@ describe("gunfire", () => {
     const now = d.color[0] * fall(4, d.radius, d.falloff!);
     const before = (d.color[0] * (DAY_LIGHT_BEFORE / DAY_LIGHT)) * fall(4, d.radius / (1 + DAY_REACH), LIGHT_FALLOFF);
     expect(now / before).toBeGreaterThan(3);
-    // Not blown out: at the shooter's feet the day flash is no brighter than the same flash at night.
+    // Not blown out by day: at the shooter's feet the day flash stays within half again the night one's.
     const feet = d.color[0] * fall(0.8, d.radius, d.falloff!);
     const feetNight = n.color[0] * fall(0.8, n.radius, n.falloff!);
-    expect(feet).toBeLessThan(feetNight);
+    expect(feet).toBeLessThan(feetNight * 1.5);
+    // The night pool: strong at the shooter's feet, a fifth of that 3 m off, nothing past its reach (5 m).
+    expect(feetNight).toBeGreaterThan(0.5);
+    expect(n.color[0] * fall(3, n.radius, n.falloff!)).toBeLessThan(feetNight / 5);
+    expect(Math.hypot(5, 1.2)).toBeGreaterThan(n.radius);
   });
 
   test("the casing flies to the shooter's right and comes to rest on the floor", () => {

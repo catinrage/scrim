@@ -142,9 +142,10 @@ describe("the rain's GPU pass", () => {
     expect(PRECIP_BUDGET.high.drops).toBeLessThanOrEqual(6000);
   });
 
-  test("no drop falls over a covered tile (the roof is drawn see-through), none below a tile's ground; splashes neither", () => {
-    expect(RAIN_VS).toContain("return z >= t.height && (t.flags & FLAG_COVERED) == 0;");
+  test("no drop falls under a roof (it falls onto it: the roof layer shows it), none below a tile's ground; splashes land on it", () => {
+    expect(RAIN_VS).toContain("return z >= t.height && ((t.flags & FLAG_COVERED) == 0 || z >= ROOF_H);");
     expect(RAIN_VS).toContain("if (!openAir(xy, z)");
-    expect(SPLASH_VS).toContain("(ti.flags & FLAG_COVERED) != 0");
+    expect(SPLASH_VS).toContain("bool roofed = (ti.flags & FLAG_COVERED) != 0;");
+    expect(SPLASH_VS).toContain("float ground = roofed ? max(ti.height, ROOF_H) : ti.height;");
   });
 });

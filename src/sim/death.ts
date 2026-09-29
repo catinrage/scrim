@@ -1,12 +1,15 @@
 /**
- * A soldier's death (PLAN §4) — the game's rules for it, apart from the
- * damage that caused it (sim/damage/damage.ts): the reload and scope stop,
- * the body stops where it stands, the score counts it (an enemy's: not a
- * friend's or yourself, sim/teams/teams.ts), the respawn clock starts
- * (sim/respawn.ts brings it back), the statuses that do not outlast death
- * end, and the gun in hand flies loose along the killing blow, a little to
- * one side, clear of the body. The foundation's Sandbox mode takes the
- * scoring and the flung gun as its `onKill` (docs/design/foundation.md §3.9).
+ * A soldier's death (PLAN §4), apart from the damage that caused it
+ * (sim/damage/damage.ts): the reload and scope stop, the body stops where it
+ * stands, its death is counted, who helped the killer is found (the assist,
+ * sim/assists.ts); then its game mode's rules (sim/teams/modes.ts): what the
+ * kill scores (`onKill`: the sandbox's — an enemy's kill, not a friend's or
+ * yourself, for the killer and its team, and the assist for its assister,
+ * sim/teams/teams.ts), how long it stays down (`respawnDelay`: the respawn
+ * clock, sim/respawn.ts brings it back); the `death` event; the statuses
+ * that do not outlast death end; and what the body leaves (`onDeath`: the
+ * sandbox's is the gun in hand flying loose along the killing blow, a little
+ * to one side, clear of the body — `dropOnDeath`).
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
@@ -20,8 +23,10 @@ import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
 import { releaseTrigger } from "./items/trigger";
 import { ownHands } from "./items/wielder";
+import { assistOf, clearLedger } from "./assists";
+import { NO_RESPAWN } from "./respawn";
 import type { Soldier } from "./state";
-import { hostile, score } from "./teams/teams";
+import { modeOf, respawnDelayOf } from "./teams/modes";
 
 /**
  * Throw speeds (m/s) of the gun a soldier dies with: it flies past where the
@@ -32,12 +37,12 @@ import { hostile, score } from "./teams/teams";
 export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
 
 /**
- * Death: the reload and scope stop, the body stops where it stands, the score
- * counts it (an enemy's, for the killer and its team), the respawn clock starts, and the
- * weapon in hand falls along the killing blow.
+ * Death: the reload and scope stop, the body stops where it stands, the mode
+ * scores it, the respawn clock starts, and the mode says what the body leaves
+ * (the sandbox: the weapon in hand falls along the killing blow).
  */
 export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {
-  const st = ctx.state;
+  const mode = modeOf(ctx);
   cancelChannel(ctx, victim);
   cancelReload(ctx, victim);
   setScope(ctx, victim, 0);
@@ -51,13 +56,12 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
   victim.grenadeHold = 0;
   victim.actionTimer = 0;
   victim.deaths++;
-  const killer = st.soldiers.find((o) => o.id === info.attackerId);
-  // A kill of an enemy scores, for the killer and its team (sim/teams/teams.ts): not a friend's, a neutral's, its own.
-  if (killer && hostile(st, killer, victim)) {
-    killer.kills++;
-    score(st, killer.team);
-  }
-  victim.respawnTimer = victim.isBot ? st.rules.botRespawnDelay : st.rules.respawnDelay;
+  // Who helped (sim/assists.ts: 41+ damage, or the flash it dies blinded by); its part in this life is over.
+  const assist = assistOf(ctx, victim, info.attackerId);
+  clearLedger(victim);
+  // What it scores, and for whom (the sandbox: an enemy's kill, for the killer and its team; the assist).
+  mode.onKill(ctx, victim, info, ctx.state.mode.state, assist);
+  victim.respawnTimer = respawnDelayOf(ctx, victim) ?? NO_RESPAWN;
   ctx.emit("death", {
     victimId: victim.id,
     victimKind: "soldier",
@@ -68,10 +72,12 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
     angle: info.angle,
     headshot: info.headshot ?? false,
     damageType: info.type,
+    ...(assist ? { assisterId: assist.id, flashAssist: assist.flash } : {}),
   });
   // Burning, bleeding … end with it; the whiteout and the ringing fade while it is down (sim/damage/status.ts).
   endStatusesAtDeath(ctx, victim);
-  dropOnDeath(ctx, victim, info.angle);
+  // What the body leaves (the sandbox: the gun in hand, flung along the blow).
+  mode.onDeath?.(ctx, victim, info, ctx.state.mode.state);
 }
 
 /** A gun: what G drops and a death flings. */

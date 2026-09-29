@@ -3,6 +3,7 @@
  * sim/items/inventory.ts (`held`, `heldDef`).
  * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
  */
+import { clearLedger } from "./assists";
 import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
@@ -14,7 +15,7 @@ import { load } from "./items/weight";
 import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
-import { MAX_HP } from "./types";
+import { actorOf } from "./teams/actors";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -31,10 +32,10 @@ export const MOVE = {
 
 /**
  * Top speed with the item in hand, as the load allows (sim/items/weight.ts: exactly its run speed within the
- * allowance; walking halves it).
+ * allowance; walking halves it), for its body (its actor's `speed`: 1 for a soldier).
  */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return runSpeedOf(heldDef(s), s.scope) * load(s) * (walking ? MOVE.walkFactor : 1);
+  return runSpeedOf(heldDef(s), s.scope) * load(s) * actorOf(s).speed * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {
@@ -42,6 +43,10 @@ export interface StepInfo {
   moved: number;
   /** A footstep landed this tick. */
   step: boolean;
+  // appended (the portal gun: what goes into a portal's face comes out of the other end at that speed)
+  /** The velocity it set out with this tick (m/s), before walls and bodies trimmed it. */
+  vx: number;
+  vy: number;
 }
 
 /**
@@ -109,10 +114,12 @@ export function moveSoldier(
   if (speed < 1e-6) {
     s.vx = 0;
     s.vy = 0;
-    return { moved: 0, step: false };
+    return { moved: 0, step: false, vx: 0, vy: 0 };
   }
   const x0 = s.x;
   const y0 = s.y;
+  const vx0 = s.vx;
+  const vy0 = s.vy;
   // Bodies first, props last: squeezed between a body and a prop, a soldier ends up out of the prop (bodies give).
   const obstacles = map.obstacles.length > 0 ? [...bodies, ...map.obstacles] : bodies;
   const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt);
@@ -133,13 +140,13 @@ export function moveSoldier(
   s.stride += moved;
   // Crouched steps are shorter (sim/stance.ts).
   const stride = strideOf(s, MOVE.stride);
-  if (s.stride < stride) return { moved, step: false };
+  if (s.stride < stride) return { moved, step: false, vx: vx0, vy: vy0 };
   s.stride -= stride;
   s.foot = s.foot === 0 ? 1 : 0;
-  return { moved, step: true };
+  return { moved, step: true, vx: vx0, vy: vy0 };
 }
 
-/** Put a soldier (back) on a spawn point, fully healed and at rest. */
+/** Put a soldier (back) on a spawn point, fully healed (its actor's hit points) and at rest. */
 export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): void {
   s.x = spawn.x;
   s.y = spawn.y;
@@ -147,7 +154,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.vy = 0;
   s.aim = spawn.angle;
   s.alive = true;
-  s.hp = MAX_HP;
+  s.hp = actorOf(s).hp;
   s.armour = armour ? 100 : 0;
   s.stride = 0;
   s.respawnTimer = 0;
@@ -162,4 +169,6 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.punch = 0;
   s.punchVel = 0;
   resetStance(s);
+  // A new life: nobody has a part in it yet (sim/assists.ts).
+  clearLedger(s);
 }

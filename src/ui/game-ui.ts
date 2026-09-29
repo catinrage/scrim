@@ -19,8 +19,8 @@ import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
-import { heldDef } from "../sim/items/inventory";
-import { spreadCone } from "../sim/items/spread";
+import { held, heldDef } from "../sim/items/inventory";
+import { aimedOf, spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { sightingOf } from "../sim/team-sight";
@@ -32,7 +32,10 @@ import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
+import { modeHudOf } from "../client/looks/mode-huds";
+import { respawnDelayOf } from "../sim/teams/modes";
+import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -59,6 +62,8 @@ export class GameUi {
   readonly contacts = new RadarContacts();
   readonly debug: DebugOverlay;
   readonly scoreboard: Scoreboard;
+  /** The game mode's bar and banner (ui/mode-hud.ts; nothing in the sandbox). */
+  readonly mode: ModeHudView;
   readonly menus: Menus;
   readonly panel: SandboxPanel;
   layer: Layer = "none";
@@ -99,6 +104,7 @@ export class GameUi {
     const teams = ctx.sim.state;
     this.radar = new Radar(this.hud.root, ctx.sim.map, { team: (t) => teamCss(teams, t), group: (g) => teamCss(teams, teamOfGroup(teams, g)) });
     this.feed = new KillFeed(root);
+    this.mode = new ModeHudView(root);
     this.crosshair = new Crosshair(root);
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
@@ -172,7 +178,11 @@ export class GameUi {
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
-      this.crosshair.tick(frame.realDt, spreadPixels(spreadCone(me), dist, ctx.camera.view(), this.viewH, AIM_HEIGHT));
+      const cone = spreadCone(me);
+      const view = ctx.camera.view();
+      // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer.
+      const hip = showsHipRing(aimedOf(heldDef(me), held(me))?.spread, me.scope);
+      this.crosshair.tick(frame.realDt, spreadPixels(cone, dist, view, this.viewH, AIM_HEIGHT), hipRingPixels(hip, cone, dist, view, this.viewH, AIM_HEIGHT));
     }
     if (this.controlsDue) {
       this.controlsDue = false;
@@ -190,6 +200,11 @@ export class GameUi {
     const vitals = this.events.vitals;
     // A flashbang's whiteout hides what the HUD pins to the world with the world itself (its panels stay).
     const glare = glareFade(me ? blindness(me) : 0);
+    const st = ctx.sim.state;
+    // The mode's bar and banner (the sandbox has none); while its banner is up, the centre is its.
+    const mode = modeHudOf(st.mode.id).model(st, ctx.localId);
+    this.mode.render(mode);
+    const banner = !!mode?.banner;
     if (me) {
       const live = hudModel(me, ctx.sim.rules);
       if (live.alive) this.lastAlive = live;
@@ -199,8 +214,8 @@ export class GameUi {
       this.hud.render(model, {
         hint: me.alive ? this.pickupHint(ctx, me) : "",
         hintFade: glare,
-        respawn: up ? null : respawnModel(me, ctx.sim.rules),
-        killer: up ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
+        respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
+        killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(heldDef(me)), me);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
@@ -209,9 +224,8 @@ export class GameUi {
     } else {
       this.crosshair.place(0, 0, false);
     }
-    const st = ctx.sim.state;
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
-    this.scoreboard.render(st, ctx.localId);
+    this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null);
     // Friends' tags always (the local player's side: sim/teams/teams.ts), anyone else's only while seen.
     const friend = (s: Soldier): boolean => me !== undefined && friendly(st, me, s);
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.

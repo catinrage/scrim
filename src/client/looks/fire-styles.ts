@@ -31,6 +31,8 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   throw: { muzzleSparks: 0, pellets: false, strike: "none" },
   // A gun through a can: no sparks, a faint tracer (its look gives it a small flash and no light).
   suppressed: { muzzleSparks: 0, pellets: false, strike: "round", tracerGlow: 0.4 },
+  // An energy bolt's launcher (the portal gun): nothing out of its muzzle but the bolt, and it strikes nobody.
+  energy: { muzzleSparks: 0, pellets: false, strike: "none" },
   // A launcher's round (its look's `launcher`: client/systems/effects-launchers.ts): what it strikes, its blast says.
   projectile: { muzzleSparks: 6, pellets: false, strike: "none" },
 };

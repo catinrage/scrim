@@ -10,6 +10,7 @@
  * projectile.
  */
 import type { AreaId, ProjectileId } from "../items/types";
+import type { PortalPayload } from "../portals/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
 export type MotionKind = "bounce" | "ballistic" | "rocket";
@@ -201,5 +202,8 @@ export interface NoPayload {
   readonly kind: "none";
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload;
+/** A portal opens where it strikes a wall face (the portal gun: sim/portals/place.ts); anywhere else it fizzles. */
+export type { PortalPayload };
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload;
 export type PayloadKind = PayloadDef["kind"];

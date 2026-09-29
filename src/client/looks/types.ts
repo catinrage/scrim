@@ -38,10 +38,12 @@ export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-t
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
 /**
- * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can;
- * `projectile` a launcher's round (its look's `launcher`: the flash, the backblast, the launch's sound).
+ * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
+ * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
+ * projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's `launcher`: the flash, the
+ * backblast).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "projectile";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "projectile";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -54,8 +56,11 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder";
 export type ToggleStyleId = "selector" | "suppressor";
 /** What a charge sounds like as it builds: a revolver's hammer drawn back. */
 export type ChargeSoundId = "hammer";
-/** A launcher's launch (audio/synth-launchers.ts): a rocket's whoosh-bang and roar, a grenade launcher's thunk and puff. */
-export type LaunchSoundId = "rocket" | "thump";
+/**
+ * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
+ * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
+ */
+export type LaunchSoundId = "portal" | "rocket" | "thump";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
 
@@ -163,6 +168,9 @@ export interface SoundLook {
   readonly charge?: ChargeSoundId;
   /** A toggle (a fire selector's click; a suppressor's thread, then its seat). */
   readonly toggle?: ToggleStyleId;
+  // appended (the portal gun)
+  /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap, a rocket's whoosh-bang, a 40 mm's thunk. */
+  readonly launch?: LaunchSoundId;
   // appended (Phase 5: the launchers)
   /** Its reload's own sounds (a launcher's): its stages heard as a rocket or 40 mm rounds going in. */
   readonly load?: LoadSoundId;
@@ -170,8 +178,8 @@ export interface SoundLook {
 
 /**
  * A launcher's round leaving it (the `projectile` fire style: client/systems/effects-launchers.ts on the sim's
- * `launch` and `backblast`; audio/synth-launchers.ts): the flash and its light, the kick, the smoke, its sound, and
- * the backblast's cloud.
+ * `launch` and `backblast`): the flash and its light, the kick, the smoke, and the backblast's cloud. (Its sound is
+ * its SoundLook's `launch`.)
  */
 export interface LauncherLook {
   /** The flash out of its muzzle: half-width (m) and forward stretch; its light: power (× the warm colour) and reach (m). */
@@ -184,8 +192,6 @@ export interface LauncherLook {
   readonly shake: number;
   /** Puffs of smoke out of the muzzle. */
   readonly smoke: number;
-  /** Its launch's sound. */
-  readonly launch: LaunchSoundId;
   /**
    * Its backblast's cloud (on the sim's `backblast`): `dust` puffs raised off the ground and `smoke` billowing out
    * behind along the cone, `flame` tongues out of the tube's end, the flash's light behind it (power).

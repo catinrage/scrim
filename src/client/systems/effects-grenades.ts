@@ -116,7 +116,8 @@ export function drawGrenade(out: DrawLists, item: ItemId, x: number, y: number, 
   P1[1] = look.radius;
   P1[2] = 0;
   P1[3] = 0;
-  out.entities.add("grenade", x, y, z + look.radius, heading, half, half, ORDER_GRENADE, P0, P1);
+  // Its depth: over the overhead layer (a canopy, a roof) when it flies above it, under it below (the overhead round).
+  out.entities.add("grenade", x, y, z + look.radius, heading, half, half, ORDER_GRENADE, P0, P1).depth = true;
   // The shadow on the ground under it, pushed along the sun by its height; softer and fainter the higher it flies.
   const sun = out.sky.sunDir;
   const h = Math.max(0, z - ground);

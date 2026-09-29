@@ -36,9 +36,9 @@ export const RPG7_LOOK: ItemLook = {
   holdOffset: { forward: 0.02, up: 0.1 },
   reload: "muzzle",
   fire: "projectile",
-  launcher: { flash: 0.62, stretch: 1.3, light: 3.2, reach: 12, kick: 0.22, shake: 0.4, smoke: 9, launch: "rocket", backblast: { dust: 30, smoke: 34, flame: 12, light: 2.6 } },
+  launcher: { flash: 0.62, stretch: 1.3, light: 3.2, reach: 12, kick: 0.22, shake: 0.4, smoke: 9, backblast: { dust: 30, smoke: 34, flame: 12, light: 2.6 } },
   showsLoad: true,
-  sound: { draw: "rifle", reload: { light: 0.85, bolt: "slide" }, clatter: 1.4, load: "rocket" },
+  sound: { draw: "rifle", reload: { light: 0.85, bolt: "slide" }, clatter: 1.4, load: "rocket", launch: "rocket" },
   icon: "rpg7",
 };
 
@@ -49,8 +49,8 @@ export const M32_LOOK: ItemLook = {
   holdOffset: { forward: 0.01, up: 0.015 },
   reload: "shell-tube",
   fire: "projectile",
-  launcher: { flash: 0.3, stretch: 0.8, light: 1.3, reach: 6, kick: 0.16, shake: 0.13, smoke: 7, launch: "thump" },
-  sound: { draw: "rifle", reload: { light: 1, bolt: "cylinder" }, clatter: 1.25, load: "cylinder" },
+  launcher: { flash: 0.3, stretch: 0.8, light: 1.3, reach: 6, kick: 0.16, shake: 0.13, smoke: 7 },
+  sound: { draw: "rifle", reload: { light: 1, bolt: "cylinder" }, clatter: 1.25, load: "cylinder", launch: "thump" },
   icon: "m32",
 };
 

@@ -17,10 +17,14 @@ import { FIRE_STYLES, type FireStyle } from "./fire-styles";
 import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
+import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
 export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOKS).add(...ARSENAL_LOOKS);
+// appended (the portal gun: client/looks/portal/)
+ICONS.add(...PORTAL_ICONS);
+ITEM_LOOKS.add(...PORTAL_LOOKS);
 // appended (Phase 5: the launchers)
 /** What flies, by its projectile definition's id: a rocket, a 40 mm round (grenades are their items' looks). */
 export const PROJECTILE_LOOKS = new Registry<ProjectileLook>("projectile look").add(...LAUNCHERS_PROJECTILE_LOOKS);
@@ -87,5 +91,5 @@ export const FALLBACK_ITEM = "carbine";
 export const CLOUD_CANISTER = "smoke";
 
 export { FIRE_STYLES, type FireStyle } from "./fire-styles";
-export { WORLD_ICON } from "./icons";
+export { FLASH_ASSIST_ICON, WORLD_ICON } from "./icons";
 export type * from "./types";

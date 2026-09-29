@@ -62,7 +62,7 @@ describe("presets", () => {
     expect(DEFAULT_SETTINGS.weather).toBe("clear");
     expect(m.windX).toBeCloseTo(DEFAULT_RULES.windX, 1);
     expect(m.windY).toBeCloseTo(DEFAULT_RULES.windY, 1);
-    const rules = rulesOf(m, dry(), { windX: 0, windY: 0, visibility: 0, stepHearing: 0 });
+    const rules = rulesOf(m, dry(), { windX: 0, windY: 0, visibility: 0, stepHearing: 0, rain: 0, wet: 0 });
     expect(rules.visibility).toBe(CLEAR_VISIBILITY);
     expect(rules.stepHearing).toBe(1);
   });
