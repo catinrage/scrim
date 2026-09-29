@@ -14,6 +14,7 @@ import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { throwBehaviour } from "./throw";
+import type { BotPress } from "./trigger";
 import type { ActionDef, ActionKind, ItemDef } from "./types";
 import type { Wielder } from "./wielder";
 import { zoomBehaviour } from "./zoom";
@@ -38,8 +39,8 @@ export interface ActionBehaviour<A extends ActionDef = ActionDef> {
    * this tick: spread and recoil skip their recovery.
    */
   use(ctx: SimContext, w: Wielder, item: ItemInstance | null, def: ItemDef, action: A, button: ButtonState): boolean;
-  /** Bots: hold the button, or tap it. */
-  botPress(action: A): "hold" | "tap";
+  /** Bots: hold the button, tap it, or hold it until a charge is full and let go (sim/items/trigger.ts `botPressOf`). */
+  botPress(action: A): BotPress;
 }
 
 type BehaviourFor<K extends ActionKind> = ActionBehaviour<Extract<ActionDef, { kind: K }>>;

@@ -35,6 +35,8 @@ import {
   type ItemInstance,
 } from "./inventory";
 import { cancelReload } from "./reload";
+import { releaseTrigger } from "./trigger";
+import { ownHands } from "./wielder";
 
 /**
  * Raise `it` — also what is already in hand, when that changed (a pickup, the
@@ -44,6 +46,8 @@ import { cancelReload } from "./reload";
 export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null): void {
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
+  // A burst under way ends, a charge is lost (sim/items/trigger.ts).
+  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), from ? ITEMS.get(from.def) : ITEMS.get(it.def));
   const index = categoryIndex(it.def);
   if (!from || index !== categoryIndex(from.def)) {
     const older = s.lastHand;

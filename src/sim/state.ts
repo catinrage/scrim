@@ -255,6 +255,10 @@ export interface Soldier {
    * (sim/shot-line.ts). null: none given — chest to chest.
    */
   aimZ: number | null;
+  /** Rounds still to come in a burst trigger's burst under way (sim/items/trigger.ts; 0: none). */
+  burstLeft: number;
+  /** Seconds a charge trigger has been held charging (0: not charging). */
+  charge: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -507,6 +511,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     picks: [],
     busy: null,
     aimZ: null,
+    burstLeft: 0,
+    charge: 0,
   };
   fillKit(s, uids, SANDBOX_KIT, primary);
   return s;

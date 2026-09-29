@@ -267,6 +267,17 @@ export interface SimEventMap {
    * category let go of a gun, and a `switch` when it is raised.
    */
   give: { soldierId: number; item: string };
+  // appended (foundation P3c: the item mechanics, sim/items/)
+  /**
+   * A charge trigger (sim/items/trigger.ts): charging began (`start`), filled — a charge fired on release is ready
+   * (`full`) — or was lost: let go early, switched away, killed (`cancel`). The round itself is its `shot`.
+   */
+  charge: { soldierId: number; item: string; stage: "start" | "full" | "cancel"; mountId?: number };
+  /**
+   * An item overheated (`locked`: it fires nothing until it has cooled — sim/items/heat.ts) or cooled enough to fire
+   * again (`locked` false). Its heat, 0..1, is the item instance's (the HUD's bar).
+   */
+  overheat: { soldierId: number; item: string; locked: boolean; mountId?: number };
 }
 
 export type SimEventType = keyof SimEventMap;

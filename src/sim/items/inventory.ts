@@ -53,6 +53,9 @@ export interface ItemInstance {
   spin: number;
   /** Worn equipment switched on, or raised. */
   on: boolean;
+  // appended (foundation P3c: the item mechanics)
+  /** Overheated (ItemDef.heat, sim/items/heat.ts): it will not fire until it has cooled to its `unlockAt`. */
+  locked: boolean;
 }
 
 /** A channelled use (bandaging, planting) or a held E (defusing): what, on what, and seconds left of how many. P3c brings the first. */
@@ -77,7 +80,19 @@ type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 /** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round. */
 export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
   const ammo = ITEMS.get(id).ammo;
-  return { uid: uids.nextItemUid++, def: id, count, mag: ammo?.magazine ?? 0, reserve: ammo?.reserve ?? 0, ammo: ammo?.types[0] ?? "", mode: 0, heat: 0, spin: 0, on: false };
+  return {
+    uid: uids.nextItemUid++,
+    def: id,
+    count,
+    mag: ammo?.magazine ?? 0,
+    reserve: ammo?.reserve ?? 0,
+    ammo: ammo?.types[0] ?? "",
+    mode: 0,
+    heat: 0,
+    spin: 0,
+    on: false,
+    locked: false,
+  };
 }
 
 // ------------------------------------------------------------ categories
