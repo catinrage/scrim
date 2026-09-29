@@ -160,6 +160,7 @@ export class Floaters {
       const text = String(Math.round(n.amount));
       if (node.textContent !== text) node.textContent = text;
       node.classList.toggle("is-kill", n.kill);
+      node.classList.toggle("is-solid", n.solid && !n.kill);
       node.classList.toggle("is-big", n.amount >= 60);
       const rise = NUMBER_RISE * (1 - (1 - t) * (1 - t));
       node.style.transform = `translate3d(${(at.x + entry.dx).toFixed(1)}px, ${(at.y - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;

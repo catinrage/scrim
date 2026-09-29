@@ -114,6 +114,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
     headshot,
     ...(blow.distance !== undefined ? { distance: blow.distance } : {}),
     damageType: blow.type,
+    ...(blow.zone !== undefined ? { zone: blow.zone } : {}),
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
   else carryStatus(ctx, victim, blow, split.hp);

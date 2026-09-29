@@ -2,7 +2,8 @@
  * The crosshair (PLAN §3 "Readable at a glance", §4 Controls): drawn at the
  * cursor — the OS cursor is hidden over the game — with its four ticks
  * standing off the centre by the current spread cone, projected at the aim
- * distance. Hit markers flash diagonal ticks round it (a red ring on a kill),
+ * distance. Hit markers flash diagonal ticks round it (a red ring on a kill;
+ * heavier amber ticks for a solid hit, a round through the body's centre),
  * and the optional hit flash lights the ticks themselves.
  */
 import { el, replay } from "./dom";
@@ -35,9 +36,10 @@ export class Crosshair {
     mount.append(this.root);
   }
 
-  /** A hit by the local player: 1 hit, 2 kill. `flash` lights the ticks (settings.hitFlash). */
-  hit(level: 1 | 2, flash: boolean): void {
+  /** A hit by the local player: 1 hit, 2 kill; `solid`: through the body's centre. `flash` lights the ticks (settings.hitFlash). */
+  hit(level: 1 | 2, flash: boolean, solid = false): void {
     this.marker.classList.toggle("is-kill", level === 2);
+    this.marker.classList.toggle("is-solid", solid && level !== 2);
     replay(this.marker, "is-on");
     if (flash) this.flash = FLASH_TIME;
   }

@@ -148,8 +148,9 @@ export class GameUi {
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
     this.hud.status = sandboxStatus(ctx.settings);
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
+    const solid = this.events.solid;
     const marker = this.events.takeMarker();
-    if (marker) this.crosshair.hit(marker, ctx.settings.hitFlash);
+    if (marker) this.crosshair.hit(marker, ctx.settings.hitFlash, solid);
     // Timers run here, on the step's real time (the harness's stepped frames draw only once).
     this.radar.tick(frame.realDt);
     this.debug.record(frame.realDt);

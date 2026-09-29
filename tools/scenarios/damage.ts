@@ -12,6 +12,9 @@
  *   Viper's name tag and the damage numbers over him, clear before the pop,
  *   at 60 % through a flash at the player's back, gone facing one — while
  *   the HUD's own panels stay.
+ * - `hit-zones`: a round through the 5 m dummy's centre (a solid hit: the
+ *   heavier amber marker and an amber number, ×1.25) and one grazing its
+ *   edge (the plain marker, ×0.75), close up on the firing range.
  * - `flash-bots`: two bots 3 m from a flash in the courtyard, one facing it
  *   (blinded past the limit: the arm over the eyes, turning away, backing
  *   off) and one with it at its back (a partial whiteout: no panic), the
@@ -135,6 +138,33 @@ export const DAMAGE_SCENARIOS: Scenarios = {
       await frameAt(page, snap, `hud-${label}-1-pop`, null);
       check(Math.abs(tag - (1 - state.whiteout)) < 0.06, `${label}: the tag shows ${tag.toFixed(2)} through a ${state.whiteout.toFixed(2)} whiteout`);
       check(numbers.every((o) => o <= 1 - state.whiteout + 0.02), `${label}: the damage numbers fade with it`);
+    }
+  },
+
+  async "hit-zones"(page, snap) {
+    const [me] = await stage(page, { time: "noon", ai: false, keepBots: 0, god: true });
+    const dummy = { x: 9.5, y: 37.5 };
+    await put(page, me!, 4.5, 37.5, 0);
+    await hold(page, 0.3);
+    await warmUp(page);
+    const view: [number, number, number] = [7.2, 37.2, 7];
+    for (const [label, dy, want] of [
+      ["graze", 0.26, "graze"],
+      ["centre", 0, "centre"],
+    ] as const) {
+      await run(page, `(() => { window.__hits = []; __echo.game.sim.events.on("hit", (e) => window.__hits.push(e)); __echo.setAim(${dummy.x}, ${dummy.y + dy}); })()`);
+      await hold(page, 0.3);
+      await hold(page, 1 / 64, { buttons: FIRE });
+      await hold(page, 0.06);
+      // The still first: the marker is a CSS animation on the page's own clock.
+      await frameAt(page, snap, `zone-${label}`, view);
+      const hit = JSON.parse((await run(page, "JSON.stringify(window.__hits[0] || null)")) as string) as { zone?: string; damage: number } | null;
+      const solid = (await run(page, `document.querySelector(".hitmarker")?.classList.contains("is-solid") ?? false`)) as boolean;
+      const number = (await run(page, `(() => { const n = [...document.querySelectorAll(".dmg")].find((d) => d.style.opacity !== "0"); return n ? { text: n.textContent, solid: n.classList.contains("is-solid") } : null; })()`)) as { text: string; solid: boolean } | null;
+      console.log(`[damage] ${label}: hit ${js(hit)}, marker solid ${solid}, number ${js(number)}`);
+      check(hit?.zone === want, `${label}: the round struck the ${hit?.zone} zone`);
+      check(solid === (want === "centre") && number?.solid === (want === "centre"), `${label}: the marker and the number ${want === "centre" ? "show" : "do not show"} a solid hit`);
+      await hold(page, 1.4);
     }
   },
 
