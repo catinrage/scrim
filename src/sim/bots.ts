@@ -44,6 +44,7 @@ import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
+import { runSpeedOf } from "./items/scoped-speed";
 import { charged } from "./items/trigger";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { TICK_DT } from "./types";
@@ -214,7 +215,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints);
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, hints.burst);
   const shooting = ready && b.burstLeft > 0;
-  const slow = Math.hypot(s.vx, s.vy) <= def.runSpeed * BOT.fireSpeed;
+  const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * BOT.fireSpeed;
   // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate).
   const pressing = shooting && !melee && backup(arms) !== null;
   const hold = !reacted || (shooting && !melee && !pressing);

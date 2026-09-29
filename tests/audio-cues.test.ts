@@ -66,6 +66,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   detonate: { soldierId: BOT, item: "carbine", kind: "pickup", count: 1 },
   launch: { soldierId: BOT, projectileId: 77, def: "test-rocket", item: "test-launcher", x: 5, y: 5, z: 1.2, vx: 60, vy: 0, vz: 0 },
   incoming: { projectileId: 77, def: "test-shell", item: "test-mortar", ownerId: BOT, x: 12, y: 4, z: 0, eta: 1.5 },
+  area: { areaId: 78, def: "smoke", item: "smoke", sourceId: 77, owner: BOT, x: 12, y: 4, radius: 3.5, duration: 16.25 },
+  areaEnd: { areaId: 78, def: "smoke", reason: "expired", x: 12, y: 4 },
   mode: { mode: "tdm", what: "end", winner: 0, match: 1 },
 };
 
@@ -129,6 +131,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   detonate: [],
   launch: [],
   incoming: [],
+  area: [],
+  areaEnd: [],
   mode: [],
 };
 

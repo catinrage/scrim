@@ -20,15 +20,13 @@ import type { SmokeCloud, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 import { FIELD } from "./sim-yards";
-import { addGrenade } from "./world-fixtures";
+import { addCloud, addGrenade, clouds } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
 /** A dense cloud (age 5 s) on the range's firing line. */
 function smokeOn(sim: Sim, x = 20.5, y = 4.5): SmokeCloud {
-  const c: SmokeCloud = { id: sim.state.nextId++, x, y, age: 5, duration: 16.25, radius: 3.5, carves: [] };
-  sim.state.smokes.push(c);
-  return c;
+  return addCloud(sim, { x, y, age: 5, duration: 16.25, radius: 3.5 });
 }
 
 /** One carbine round fired from `s` along `aim`: its bullet event. */
@@ -52,7 +50,7 @@ describe("a bullet through smoke", () => {
     arm(sim, s, "carbine");
     const c = smokeOn(sim);
     const [ax, ay, bx, by] = [10.5, 4.5, 30.5, 4.5];
-    expect(lineOfSight(sim.map, sim.state.smokes, ax, ay, bx, by)).toBe(false);
+    expect(lineOfSight(sim.map, clouds(sim), ax, ay, bx, by)).toBe(false);
     const b = fireOnce(sim, s, 0);
     expect(c.carves).toHaveLength(1);
     const carve = c.carves[0]!;
@@ -63,10 +61,10 @@ describe("a bullet through smoke", () => {
     expect(Math.hypot(carve.bx - c.x, carve.by - c.y)).toBeCloseTo(c.radius, 6);
     // Down the bullet's own line: clear, from behind the shooter to beyond the cloud.
     const line = along(b, -0.5, 18);
-    expect(lineOfSight(sim.map, sim.state.smokes, ...line)).toBe(true);
+    expect(lineOfSight(sim.map, clouds(sim), ...line)).toBe(true);
     // Across it, or parallel a metre beside it: still blocked.
-    expect(lineOfSight(sim.map, sim.state.smokes, 20.5, 1.2, 20.5, 7.8)).toBe(false);
-    expect(lineOfSight(sim.map, sim.state.smokes, line[0], line[1] + 1, line[2], line[3] + 1)).toBe(false);
+    expect(lineOfSight(sim.map, clouds(sim), 20.5, 1.2, 20.5, 7.8)).toBe(false);
+    expect(lineOfSight(sim.map, clouds(sim), line[0], line[1] + 1, line[2], line[3] + 1)).toBe(false);
   });
 
   test("announces the carve (smokeCarve) with the tunnel's axis, radius and refill", () => {
@@ -93,11 +91,11 @@ describe("a bullet through smoke", () => {
     const b = fireOnce(sim, s, 0);
     const line = along(b, 0, 18);
     runTicks(sim, ticks(CARVE.bullet.refill * 0.4));
-    expect(lineOfSight(sim.map, sim.state.smokes, ...line)).toBe(true);
+    expect(lineOfSight(sim.map, clouds(sim), ...line)).toBe(true);
     expect(carveRadius(c, c.carves[0]!)).toBeLessThan(CARVE.bullet.radius);
     expect(carveRadius(c, c.carves[0]!)).toBeGreaterThan(0);
     runTicks(sim, ticks(CARVE.bullet.refill * 0.6) + 2);
-    expect(lineOfSight(sim.map, sim.state.smokes, ...line)).toBe(false);
+    expect(lineOfSight(sim.map, clouds(sim), ...line)).toBe(false);
     expect(c.carves).toHaveLength(0);
   });
 
@@ -130,7 +128,7 @@ describe("a bullet through smoke", () => {
     const bot = addAt(sim, 20.5, 20.5, { team: 1, aim: 0, isBot: true, name: "bot" });
     const foe = addAt(sim, 30.5, 20.5, { team: 0, aim: Math.PI });
     arm(sim, foe, "sidearm");
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 25.5, y: 20.5, age: 5, duration: 16.25, radius: 3.5, carves: [] });
+    addCloud(sim, { x: 25.5, y: 20.5, age: 5, duration: 16.25, radius: 3.5 });
     // The bot stands facing the cloud (a puppet); what it would see is its senses' call.
     const sees: boolean[] = [];
     const shotAt = ticks(0.5);
@@ -155,17 +153,17 @@ describe("an HE blast in smoke", () => {
     addGrenade(sim, "he", 20.5, 4.5, { fuse: TICK_DT / 2, resting: true });
     const across = [14.5, 4.5, 26.5, 4.5] as const;
     const down = [20.5, 1.2, 20.5, 7.8] as const;
-    expect(lineOfSight(sim.map, sim.state.smokes, ...across)).toBe(false);
+    expect(lineOfSight(sim.map, clouds(sim), ...across)).toBe(false);
     const log = runTicks(sim, 1);
     expect(of(log, "explode")).toHaveLength(1);
     expect(of(log, "smokeCarve")).toEqual([expect.objectContaining({ smokeId: c.id, source: "blast", ax: 20.5, ay: 4.5, bx: 20.5, by: 4.5, radius: CARVE.blast.radius, refill: CARVE.blast.refill })]);
     expect(CARVE.blast.radius).toBeCloseTo(HE.radius, 6);
-    expect(lineOfSight(sim.map, sim.state.smokes, ...across)).toBe(true);
-    expect(lineOfSight(sim.map, sim.state.smokes, ...down)).toBe(true);
+    expect(lineOfSight(sim.map, clouds(sim), ...across)).toBe(true);
+    expect(lineOfSight(sim.map, clouds(sim), ...down)).toBe(true);
     runTicks(sim, ticks(1));
-    expect(lineOfSight(sim.map, sim.state.smokes, ...across)).toBe(true);
+    expect(lineOfSight(sim.map, clouds(sim), ...across)).toBe(true);
     runTicks(sim, ticks(CARVE.blast.refill - 1) + 2);
-    expect(lineOfSight(sim.map, sim.state.smokes, ...across)).toBe(false);
+    expect(lineOfSight(sim.map, clouds(sim), ...across)).toBe(false);
     expect(c.carves).toHaveLength(0);
   });
 
@@ -211,9 +209,9 @@ describe("carves in the state", () => {
     const a = run();
     const b = run();
     expect(a.hashes).toEqual(b.hashes);
-    expect(a.sim.state.smokes[0]!.carves.length).toBeGreaterThan(1);
+    expect(clouds(a.sim)[0]!.carves.length).toBeGreaterThan(1);
     const before = a.sim.stateHash();
-    a.sim.state.smokes[0]!.carves[0]!.ax += 1e-9;
+    clouds(a.sim)[0]!.carves[0]!.ax += 1e-9;
     expect(a.sim.stateHash()).not.toBe(before);
   });
 });

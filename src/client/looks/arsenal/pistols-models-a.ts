@@ -88,7 +88,8 @@ function usp(id: string, can: boolean): ModelDef {
       kick: 0.05,
     }),
     rest: ON_SIDE,
-    held: { len: 0.034, color: MAG_BLACK },
+    // Its magazine in a reload, and its can carried to and from the pouch (a little longer than a magazine).
+    held: { len: 0.05, color: MAG_BLACK },
     parts,
   };
 }

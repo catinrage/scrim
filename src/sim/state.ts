@@ -283,6 +283,11 @@ export interface Soldier {
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
 export const SINCE_SHOT_CAP = 10;
 
+/**
+ * A smoke cloud as the code that reads clouds sees it (sight, carving, the eye row, the veil, the FrameBuilder, the
+ * effects). Since foundation P5 a cloud is an area entity (sim/areas/types.ts `AreaEntity`, which keeps these names):
+ * the world's sight blockers (`World.sightBlockers`); a cloud made by hand (tests) is one of these alone.
+ */
 export interface SmokeCloud {
   readonly id: number;
   x: number;
@@ -398,9 +403,12 @@ export interface SimState {
   /** Rules in force (part of the state, so the hash and snapshots cover them). */
   rules: SimRules;
   soldiers: Soldier[];
-  smokes: SmokeCloud[];
   // appended (foundation P1: the world, sim/world/)
-  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/projectiles/projectile.ts), weapons and racks (sim/drops.ts) … — in id order (sim/world/world.ts). */
+  /**
+   * Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/projectiles/projectile.ts), weapons
+   * and racks (sim/drops.ts), smoke clouds and every other area (sim/areas/: the smoke clouds were `smokes` before
+   * foundation P5) … — in id order (sim/world/world.ts).
+   */
   entities: Entity[];
   /** Next id for what the map places at populate (racks, item spawns: `World.place`), from MAP_IDS. */
   nextMapId: number;
@@ -491,7 +499,6 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
-    smokes: [],
     entities: [],
     nextMapId: MAP_IDS,
     tiles: [],

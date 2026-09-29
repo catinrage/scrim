@@ -268,7 +268,7 @@ export class GameUi {
    * a friend (`friend`) always; anyone else fades with its body and is gone once only a ghost of it shows.
    */
   private smokeVeil(ctx: ClientContext, friend: boolean, x: number, y: number): number {
-    const clouds = ctx.sim.state.smokes;
+    const clouds = ctx.sim.world.sightBlockers();
     if (clouds.length === 0) return 1;
     const me = ctx.sim.soldier(ctx.localId);
     return tagVeil(clouds, friend, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
@@ -320,7 +320,7 @@ export class GameUi {
       enemies: contacts.enemies,
       ghosts: contacts.ghosts,
       pings: ctx.settings.soundPings ? this.events.pings : [],
-      smokes: st.smokes,
+      smokes: ctx.sim.world.sightBlockers(),
       fog: ctx.visibility.enabled,
       sight: eyeSight(ctx.sim.rules),
       eyeZ: ctx.visibility.eyeZ,
@@ -354,7 +354,7 @@ export class GameUi {
     }
     const aspect = ctx.aspect();
     const eye = me ? frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose) : null;
-    const smokes = flags.occlusion ? ctx.sim.state.smokes.map(smokeDisc).filter((d) => d !== null) : [];
+    const smokes = flags.occlusion ? ctx.sim.world.sightBlockers().map((c) => smokeDisc(c)).filter((d) => d !== null) : [];
     this.debug.render({
       flags,
       state: ctx.sim.state,

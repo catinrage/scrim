@@ -103,7 +103,7 @@ export function popFlash(ctx: SimContext, at: PayloadSource, def: FlashPayload):
     const distance = Math.hypot(dx, dy);
     const eye = eyeHeight(s);
     // Light: only to eyes that see the flash (where its stance holds them: a crouched soldier behind a low wall may be shielded).
-    if (lineOfSight(ctx.map, st.smokes, at.x, at.y, s.x, s.y, oz, eye)) {
+    if (lineOfSight(ctx.map, ctx.world.sightBlockers(), at.x, at.y, s.x, s.y, oz, eye)) {
       const c = distance > 1e-6 ? (dx * Math.cos(s.aim) + dy * Math.sin(s.aim)) / distance : 1;
       const light = flashLight(def.light, c, distance, enclosure);
       if (light >= def.light.min) {

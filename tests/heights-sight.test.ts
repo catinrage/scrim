@@ -32,6 +32,7 @@ import type { SmokeCloud } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT } from "../src/sim/types";
 import { UiEvents } from "../src/ui/ui-events";
 import { harness, kinds } from "./effects-fixtures";
+import { addCloud } from "./world-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 
@@ -49,7 +50,7 @@ function sighted(at: { x: number; y: number }, smokes: SmokeCloud[] = []): { sim
   const bot = sim.addSoldier({ name: "Viper", team: 1, isBot: true });
   me.x = at.x;
   me.y = at.y;
-  sim.state.smokes.push(...smokes);
+  for (const c of smokes) addCloud(sim, c);
   const v = new Visibility();
   v.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
   return { sim, v, me: me.id, bot: bot.id };

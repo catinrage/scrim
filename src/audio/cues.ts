@@ -268,6 +268,10 @@ const HANDLERS: Handlers = {
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch: silent,
   incoming: silent,
+  // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
+  // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
+  area: silent,
+  areaEnd: silent,
   // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
   mode: silent,
   stance(e, w, out) {

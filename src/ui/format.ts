@@ -8,7 +8,9 @@
 import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
+import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier, type ItemInstance } from "../sim/items/inventory";
+import { modeOf } from "../sim/items/modes";
+import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { heldItem } from "../sim/loadout";
 import { MIN_DEAD_TIME } from "../sim/respawn";
@@ -160,6 +162,12 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
   return out;
 }
 
+/** An item's name, and the mode it is in when its modes are labelled ("Glock-18 · Burst"). */
+export function nameInMode(def: ItemDef, item: Pick<ItemInstance, "mode"> | null): string {
+  const label = modeOf(def, item)?.label;
+  return label ? `${def.name} · ${label}` : def.name;
+}
+
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   const item = heldItem(s);
@@ -175,7 +183,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
     weapon: heldIcon(s),
-    weaponName: def.name,
+    weaponName: nameInMode(def, item),
     slot: handCategory(s),
     hasAmmo,
     mag,
