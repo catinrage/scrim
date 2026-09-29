@@ -14,6 +14,7 @@ import { TAU } from "../../core/math";
 import { DECAL_KIND } from "../../render/decals";
 import type { DecalStamp } from "../../render/frame";
 import type { SimEventMap } from "../../sim/events";
+import type { Side } from "../../sim/teams/teams";
 import { Bleed, POOL, onFloor, type BleedOut, type PoolMark } from "../blood-pool";
 import type { DrawLists } from "../frame-builder";
 import { LIT_KIND } from "../particles";
@@ -46,7 +47,8 @@ const P2 = [BLOOD_POOL[0], BLOOD_POOL[1], BLOOD_POOL[2], 0];
 
 interface Tracked {
   bleed: Bleed;
-  team: number | null;
+  /** Whose body it is (the fog of war: a friend's pool always shows). */
+  side: Side | null;
   /** The eye could not see where it fell: nothing live, its marks wait until seen. */
   hidden: boolean;
 }
@@ -83,12 +85,12 @@ export class Pools {
     const along = DRAW_SCALE.xy * bleedAlong(lay.room);
     const dir = along < 0 ? -1 : 1;
     const centre = onFloor(map, e.x, e.y, dir * Math.cos(lay.angle), dir * Math.sin(lay.angle), Math.abs(along));
-    const team = fx.teamOf(e.victimId);
+    const side = fx.sideOf(e.victimId);
     const key = fallenKey(e.victimId, ctx.sim.soldier(e.victimId)?.deaths ?? 0);
     const full = POOL.radius * rng.range(0.85, 1.15);
     const rot = rng.range(0, TAU);
     const delay = fx.tracerDelay(e.killerId, e.source, e.x, e.y) + POOL.delay;
-    this.list.push({ bleed: new Bleed(key, centre, rot, rng.next(), full, delay), team, hidden: fx.hidden(team, centre.x, centre.y, centre.z) });
+    this.list.push({ bleed: new Bleed(key, centre, rot, rng.next(), full, delay), side, hidden: fx.hidden(side, centre.x, centre.y, centre.z) });
     while (this.list.length > MAX_BLEEDS) this.letGo(fx, this.list.shift()!);
   }
 

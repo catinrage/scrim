@@ -5,12 +5,13 @@
  * SOLDIER_PRELUDE's analytic parts so the body has true height, leans with
  * the walls, is lit by LIGHTING and keeps a rim light in the dark.
  *
- * Its team's skin (client/rig/skins.ts, entity-soldier-skins.ts) picks the
- * colours and camo, the headgear, what is worn over the torso and the pack.
+ * Its palette row — its team look's kit (client/looks/team-looks.ts,
+ * entity-soldier-skins.ts) — picks the team colour, the colours and camo,
+ * the headgear, what is worn over the torso and the pack.
  *
- * uP[0]: base x, y (where it stands, or where it lies fallen), team, local player (0/1)
+ * uP[0]: base x, y (where it stands, or where it lies fallen), palette row (its team look's first row + its skin), local player (0/1)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
- * uP[2]: rim strength, weapon light on (0/1), skin (which of its team's), crouch (0 standing .. 1 crouched)
+ * uP[2]: rim strength, weapon light on (0/1), (free: was the skin, the row holds it), crouch (0 standing .. 1 crouched)
  * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
@@ -49,7 +50,7 @@ void main() {
   float night = darkness();
   // Under a roof it is dim by day too (a covered tunnel is dark): the rim and the team colour's own glow grow there.
   float dim = max(night, coveredAt(base) * SHADE_DIM);
-  palette(uP[0].z, uP[2].z, dim);
+  palette(uP[0].z, dim);
   gVeilFloor = uP[0].w > 0.5 ? VEIL_LOCAL : 0.0;
   gCrouch = uP[2].w;
 
@@ -127,7 +128,7 @@ void main() {
   layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
 
   // Shoulders in team colour (the SWAT's are armoured: bigger, all of it), arms, gloves.
-  vec3 sleeve = RAIDER ? CLOTH * 0.9 : CLOTH * 1.1;
+  vec3 sleeve = CLOTH * SLEEVE;
   vec3 forearm = ROLLED ? SKIN * 0.9 : sleeve;
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? shL : shR, i == 0 ? elL : elR, 0.062, 0.052, sleeve, px, fallen, 0.04, CAMO_TOP);
   bool armour = TORSO_STYLE == TORSO_HEAVY;

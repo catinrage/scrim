@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src/sim/content";
+import { ARSENAL_ITEMS } from "../src/sim/content/arsenal";
 import { FUSE } from "../src/sim/grenades";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
@@ -20,8 +21,8 @@ const finite = (n: number): boolean => Number.isFinite(n);
 describe("the content registries", () => {
   test("are filled in one fixed order: categories, ammunition, items (later packages append theirs)", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what).slice(0, 3)).toEqual(["category", "ammo", "item"]);
-    // Today's eight first; the Phase 3 arsenal's families after them (content/arsenal/).
-    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id).slice(0, TODAY.length)).toEqual([...TODAY]);
+    // Today's eight first, in the weapon table's order; then the Phase 3 arsenal, family by family.
+    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([...TODAY, ...ARSENAL_ITEMS.map((d) => d.id)]);
   });
 
   test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {

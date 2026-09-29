@@ -17,13 +17,12 @@
  */
 import type { GameMap } from "../sim/game-map";
 import type { SmokeCloud } from "../sim/state";
-import type { Team } from "../sim/types";
+import type { TeamId } from "../sim/types";
 import { shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
 import { EYE_HEIGHT } from "../sim/types";
 import { smokeDisc } from "../client/sight-carve";
 import { EYE_SIGHT_MAX } from "../render/occlusion-layout";
 import { el, Writer } from "./dom";
-import { TEAM_CSS } from "./format";
 import type { RadarBlip, RadarGhost } from "./radar-contacts";
 import { RadarGlare } from "./radar-glare";
 import { drawPlan, PLAN_PX } from "./radar-map";
@@ -57,12 +56,26 @@ export function radarView(zoom: RadarZoom, near: number, px: number, py: number,
   return { x: w / 2, y: h / 2, range: (Math.max(w, h) / 2) * 1.03 };
 }
 
+/**
+ * The colours the radar draws a team in (its look's, client/looks/team-looks.ts), and a spawn group in (the team in
+ * play that spawns there); null: none — drawn in the plain neutral colour.
+ */
+export interface RadarColors {
+  team(team: TeamId): string | null;
+  group(group: number): string | null;
+}
+
+/** No team colours (a radar without a sim's teams: tests). */
+const NO_COLORS: RadarColors = { team: () => null, group: () => null };
+/** What has no team's colour: a blip or a mark of a side nobody dressed. */
+const NEUTRAL = "#ffe2be";
+
 export interface RadarFrame {
   /** The local eye (interpolated) and aim. */
   x: number;
   y: number;
   aim: number;
-  team: Team;
+  team: TeamId;
   friends: readonly RadarBlip[];
   /** Enemies the team sees now. */
   enemies: readonly RadarBlip[];
@@ -110,6 +123,7 @@ export class Radar {
   constructor(
     mount: HTMLElement,
     private readonly map: GameMap,
+    private readonly colors: RadarColors = NO_COLORS,
   ) {
     this.root = el("div", "radar");
     this.root.setAttribute("aria-hidden", "true");
@@ -284,7 +298,7 @@ export class Radar {
   /** The plan: the close one while a tile is several pixels across, the overview beyond. */
   private drawMap(g: CanvasRenderingContext2D, scale: number): void {
     const px = scale >= 2.5 ? PLAN_PX.detail : PLAN_PX.overview;
-    if (!this.plans.has(px)) this.plans.set(px, drawPlan(this.map, px));
+    if (!this.plans.has(px)) this.plans.set(px, drawPlan(this.map, px, (group) => this.colors.group(group)));
     const plan = this.plans.get(px);
     if (!plan) return;
     g.imageSmoothingEnabled = true;
@@ -304,7 +318,7 @@ export class Radar {
   }
 
   private drawBlip(g: CanvasRenderingContext2D, b: RadarBlip, scale: number, enemy: boolean): void {
-    const color = TEAM_CSS[b.team];
+    const color = this.colors.team(b.team) ?? NEUTRAL;
     const r = (enemy ? 3.4 : 3) / scale;
     if (!b.alive) {
       g.strokeStyle = color;
@@ -338,7 +352,8 @@ export class Radar {
     const r = (4.2 + 2.6 * (1 - a)) / scale;
     g.save();
     g.globalAlpha = 0.9 * a;
-    g.strokeStyle = TEAM_CSS[gh.team];
+    const color = this.colors.team(gh.team) ?? NEUTRAL;
+    g.strokeStyle = color;
     g.lineWidth = 1.4 / scale;
     g.setLineDash([2.6 / scale, 2 / scale]);
     g.beginPath();
@@ -346,7 +361,7 @@ export class Radar {
     g.stroke();
     g.setLineDash([]);
     g.globalAlpha = 0.6 * a;
-    g.fillStyle = TEAM_CSS[gh.team];
+    g.fillStyle = color;
     g.beginPath();
     g.arc(gh.x, gh.y, 1.3 / scale, 0, Math.PI * 2);
     g.fill();

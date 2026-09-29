@@ -1,8 +1,10 @@
 /**
  * Team skins (like Counter-Strike's agents): four faction looks per team, the
- * sim's `Soldier.skin` indexing its team's list (sim/skins.ts). One table
- * serves everything: the soldier shader's tables are generated from it
- * (render/glsl/entity-soldier-skins.ts), and the settings menu shows its
+ * sim's `Soldier.skin` indexing its team's list (sim/skins.ts) — the kits a
+ * team look wears (client/looks/team-looks.ts TEAM_LOOKS: a team's colours
+ * and its skins, by its definition's id). One table serves everything: the
+ * soldier shader's palette is generated from the team looks' kits
+ * (render/glsl/entity-soldier-skins.ts), and the settings menu shows their
  * names, notes and swatches.
  *
  * A skin is a parameter set, not a new shader: the uniform's colours and camo,
@@ -14,9 +16,6 @@
  * hour. The kits stay dark or cool (never sand-coloured: a raider in khaki
  * vanished on sand, soldier track, PLAN §10), the arctic kit's white aside.
  */
-import { SKINS_PER_TEAM } from "../../sim/skins";
-import type { Team } from "../../sim/types";
-
 /** A colour in linear light (the shader's albedo). */
 export type Rgb = readonly [number, number, number];
 
@@ -30,7 +29,7 @@ export const PACK = { None: 0, Satchel: 1, Bedroll: 2, Assault: 3, Ruck: 4 } as 
 export const CAMO = { None: 0, Tiger: 1, Woodland: 2, Snow: 3, Denim: 4 } as const;
 
 export interface SkinLook {
-  /** Settings id (remembered in the preferences): unique across both teams. */
+  /** Settings id (remembered in the preferences): unique across every team. */
   readonly id: string;
   readonly name: string;
   /** A line for the settings menu. */
@@ -64,19 +63,22 @@ export interface SkinLook {
   readonly neck: Rgb;
 }
 
-/** Each team's colour, where the camera looks (the soldier shader's TEAM; the ring's paint is its own). */
-export const TEAM_COLOR: readonly [Rgb, Rgb] = [
-  [0.62, 0.03, 0.07],
-  [0.05, 0.19, 0.78],
-];
+/**
+ * The teams' colours where the camera looks (a team look's `color`: the soldier shader's TEAM; the ring's paint is
+ * its own): the raiders' crimson, the task force's cobalt, and the N-team proofs' militia's emerald.
+ */
+export const RAIDERS_COLOR: Rgb = [0.62, 0.03, 0.07];
+export const TASK_FORCE_COLOR: Rgb = [0.05, 0.19, 0.78];
+export const MILITIA_COLOR: Rgb = [0.03, 0.4, 0.09];
 
 const SKIN_TONE: Rgb = [0.36, 0.21, 0.14];
 const CLASSIC_TORSO: Rgb = [0.17, 0.26, 0.28];
 /** A neck in the team's colour, a shade darker (a scarf, a neckerchief). */
-const TEAM_NECK = (t: Team): Rgb => [TEAM_COLOR[t][0] * 0.6, TEAM_COLOR[t][1] * 0.6, TEAM_COLOR[t][2] * 0.6];
+const neckOf = (c: Rgb): Rgb => [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6];
+const RAIDERS_NECK = neckOf(RAIDERS_COLOR);
 
-/** The raiders (team 0). */
-const RAIDERS: readonly SkinLook[] = [
+/** The raiders' kits. */
+export const RAIDERS: readonly SkinLook[] = [
   {
     id: "desert",
     name: "Desert Raiders",
@@ -100,7 +102,7 @@ const RAIDERS: readonly SkinLook[] = [
     camoA: [0, 0, 0],
     camoB: [0, 0, 0],
     gear: SKIN_TONE,
-    neck: TEAM_NECK(0),
+    neck: RAIDERS_NECK,
   },
   {
     id: "street",
@@ -150,7 +152,7 @@ const RAIDERS: readonly SkinLook[] = [
     camoA: [0.018, 0.016, 0.01],
     camoB: [0.13, 0.12, 0.062],
     gear: [0.1, 0.1, 0.082],
-    neck: TEAM_NECK(0),
+    neck: RAIDERS_NECK,
   },
   {
     id: "mercenary",
@@ -179,8 +181,8 @@ const RAIDERS: readonly SkinLook[] = [
   },
 ];
 
-/** The task force (team 1). */
-const TASK_FORCE: readonly SkinLook[] = [
+/** The task force's kits. */
+export const TASK_FORCE: readonly SkinLook[] = [
   {
     id: "taskforce",
     name: "Task Force",
@@ -283,27 +285,13 @@ const TASK_FORCE: readonly SkinLook[] = [
   },
 ];
 
-/** Every team's skins, in the sim's order (Soldier.skin indexes them). */
-export const SKINS: readonly [readonly SkinLook[], readonly SkinLook[]] = [RAIDERS, TASK_FORCE];
-
-/** A soldier's look: its team's skin `skin` (an unknown one: the team's classic look). */
-export function skinLook(team: Team, skin: number): SkinLook {
-  const list = SKINS[team];
-  return list[skin] ?? list[0]!;
-}
-
-/** The index in `team`'s list of the skin with settings id `id`, or -1. */
-export const skinIndex = (team: Team, id: string): number => SKINS[team].findIndex((s) => s.id === id);
-
-/** The settings ids of a team's skins, in order. */
-export const skinIds = (team: Team): readonly string[] => SKINS[team].map((s) => s.id);
-
-/** The skin (index) a player picked for `team` (settings ids, `skinRaiders` / `skinTaskForce`): an unknown id is the classic look. */
-export function pickedSkin(picks: { readonly skinRaiders: string; readonly skinTaskForce: string }, team: Team): number {
-  return Math.max(0, skinIndex(team, team === 0 ? picks.skinRaiders : picks.skinTaskForce));
-}
-
-/** Both teams' looks in the shader's order: team × SKINS_PER_TEAM + skin. */
-export const ALL_SKINS: readonly SkinLook[] = [...RAIDERS, ...TASK_FORCE];
-
-if (RAIDERS.length !== SKINS_PER_TEAM || TASK_FORCE.length !== SKINS_PER_TEAM) throw new Error("client/rig/skins.ts: every team has SKINS_PER_TEAM skins");
+/**
+ * The N-team proofs' militia (test-militia: the unit tests, the `teams-three` scenario; never in the sandbox): the
+ * raiders' kits worn in its own colour — its scarves and neckerchiefs too.
+ */
+export const MILITIA: readonly SkinLook[] = RAIDERS.map((k) => ({
+  ...k,
+  id: `militia-${k.id}`,
+  name: `Militia ${k.name.replace(/ Raiders$/, "")}`,
+  neck: k.neck === RAIDERS_NECK ? neckOf(MILITIA_COLOR) : k.neck,
+}));

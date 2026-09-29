@@ -78,7 +78,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   muzzle.y = my;
   muzzle.z = m.z;
   // At the muzzle's height as the sim fired it (the shooter's chest: lower crouched).
-  if (fx.hidden(s.team, mx, my, e.z)) return;
+  if (fx.hidden(s, mx, my, e.z)) return;
   const glow = ctx.glow;
   const k = rng.range(0.85, 1.15);
   // Star: flame tongues fanning out of the muzzle, the long one forward. An emissive flare that holds its
@@ -207,7 +207,7 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const z1Sim = e.z1 ?? e.z;
   const simLen = Math.max(1e-6, Math.hypot(e.x1 - e.x0, e.y1 - e.y0));
   const lineZ = (x: number, y: number): number => e.z + ((z1Sim - e.z) * Math.min(1, Math.hypot(x - e.x0, y - e.y0) / simLen));
-  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0, lineZ(x0, y0))) {
+  if (fx.hidden(fx.sideOf(e.soldierId), x0, y0, lineZ(x0, y0))) {
     let t = SIGHT_STEP;
     while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t, lineZ(x0 + ux * t, y0 + uy * t))) t += SIGHT_STEP;
     if (t >= len) return;
@@ -262,7 +262,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const mag = gunLook(e.weapon)?.mag;
-  if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
+  if (!s || !mag || fx.hiddenSoldier(s, s.x, s.y, eyeHeight(s))) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
   // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.

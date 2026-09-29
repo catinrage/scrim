@@ -9,9 +9,13 @@
  *  - `?live` (or nothing) — the real-time loop; bots think;
  *  - `?ai=0|1` — the bots' AI off / on, whatever the mode;
  *  - `?bots=FvE` — F bot teammates and E enemy bots (default 0v1: Viper), at
- *    most MAX_BOTS_PER_TEAM a side;
+ *    most MAX_BOTS_PER_TEAM a side; one count per team in play (`?bots=2v3v3`
+ *    with three teams);
  *  - `?map=<id>` — a map from the registry (default Dust Valley; `dust-yard`,
- *    `test-yard`).
+ *    `test-yard`);
+ *  - `?teams=a,b,c` — the teams in play, by index (TEAMS ids: default
+ *    `raiders,taskforce`; the player is on the first); `?ffa` — everyone
+ *    hostile, each team to itself too (a free-for-all).
  */
 import { mapById } from "../maps";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
@@ -22,7 +26,10 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const opts: GameOptions = { settings: { botsAi: ai === null ? !manual : ai !== "0" && ai !== "off" } };
   const map = params.get("map");
   if (map) opts.map = mapById(map);
-  const bots = /^(\d+)v(\d+)$/.exec(params.get("bots") ?? "");
-  if (bots) opts.bots = { friends: Math.min(MAX_BOTS_PER_TEAM, Number(bots[1])), enemies: Math.min(MAX_BOTS_PER_TEAM, Number(bots[2])) };
+  const bots = params.get("bots") ?? "";
+  if (/^\d+(?:v\d+)*$/.test(bots)) opts.bots = bots.split("v").map((n) => Math.min(MAX_BOTS_PER_TEAM, Number(n)));
+  const teams = (params.get("teams") ?? "").split(",").filter((t) => t !== "");
+  if (teams.length > 0) opts.teams = teams;
+  if (params.has("ffa")) opts.freeForAll = true;
   return opts;
 }

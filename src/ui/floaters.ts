@@ -1,6 +1,6 @@
 /**
- * Things pinned to the world: name tags over soldiers (team colours; enemies
- * only while the local eye sees them, fading with their body in smoke; a
+ * Things pinned to the world: name tags over soldiers (their teams' colours,
+ * the team looks'; friends always, enemies only while the local eye sees them, fading with their body in smoke; a
  * white star while flashed) and the
  * floating damage numbers of the local player's hits (settings.damageNumbers). DOM pools positioned with
  * transforms from Camera.worldToScreen every frame. A flashbang's whiteout on
@@ -11,9 +11,8 @@ import type { Point } from "../client/camera";
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import { blindness } from "../sim/damage/status";
 import type { Soldier } from "../sim/state";
-import { MAX_HP, type Team } from "../sim/types";
+import { MAX_HP } from "../sim/types";
 import { el } from "./dom";
-import { TEAM_CSS } from "./format";
 import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
 
 /**
@@ -62,7 +61,8 @@ interface Tag {
   name: HTMLElement;
   bar: HTMLElement;
   text: string;
-  team: Team | -1;
+  /** Its team's colour as last written (null: none written yet). */
+  color: string | null;
   /** The flash blindness last shown (feedback round: a flashed soldier's tag glints white). */
   blind: number;
   /** The opacity last written (smoke track: an enemy's tag fades with its body in smoke). */
@@ -104,9 +104,17 @@ export class Floaters {
 
   /**
    * Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones; health and
-   * life as shown (`vitals`: a blow counts when its tracer lands).
+   * life as shown (`vitals`: a blow counts when its tracer lands); each in its team's colour (`color`: the look's).
    */
-  renderTags(soldiers: readonly Soldier[], show: (s: Soldier) => boolean, pose: (s: Soldier) => Point, proj: Projector, opacity: (s: Soldier, at: Point) => number = () => 1, vitals: VitalsView = SIM_VITALS): void {
+  renderTags(
+    soldiers: readonly Soldier[],
+    show: (s: Soldier) => boolean,
+    pose: (s: Soldier) => Point,
+    proj: Projector,
+    opacity: (s: Soldier, at: Point) => number = () => 1,
+    vitals: VitalsView = SIM_VITALS,
+    color: (s: Soldier) => string | null = () => null,
+  ): void {
     const seen = new Set<number>();
     for (const s of soldiers) {
       if (!vitals.alive(s) || !show(s)) continue;
@@ -116,7 +124,7 @@ export class Floaters {
       const at = tagAnchor(proj, p.x, p.y);
       if (!at) continue;
       seen.add(s.id);
-      const tag = this.tagFor(s);
+      const tag = this.tagFor(s, color(s));
       if (Math.abs(o - tag.opacity) >= OPACITY_STEP || (o === 1) !== (tag.opacity === 1)) {
         tag.opacity = o;
         tag.node.style.opacity = o === 1 ? "" : o.toFixed(2);
@@ -175,7 +183,7 @@ export class Floaters {
     this.numbers.clear();
   }
 
-  private tagFor(s: Soldier): Tag {
+  private tagFor(s: Soldier, color: string | null): Tag {
     let tag = this.tags.get(s.id);
     if (!tag) {
       const node = el("div", "nametag");
@@ -184,16 +192,16 @@ export class Floaters {
       node.append(name, bar);
       this.root.append(node);
       node.dataset.id = String(s.id);
-      tag = { node, name, bar, text: "", team: -1, blind: 0, opacity: 1 };
+      tag = { node, name, bar, text: "", color: null, blind: 0, opacity: 1 };
       this.tags.set(s.id, tag);
     }
     if (tag.text !== s.name) {
       tag.text = s.name;
       tag.name.textContent = s.name;
     }
-    if (tag.team !== s.team) {
-      tag.team = s.team;
-      tag.node.style.setProperty("--team", TEAM_CSS[s.team]);
+    if (color !== null && tag.color !== color) {
+      tag.color = color;
+      tag.node.style.setProperty("--team", color);
     }
     return tag;
   }

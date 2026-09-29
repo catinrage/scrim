@@ -186,7 +186,7 @@ export function wallSplash(fx: FxEnv, e: SimEventMap["hit"], bodyX?: number, bod
   fx.stats.wallSplashes++;
   const lead = probe.now[0]!;
   // Where the local eye cannot see the wall: the marks wait until it does, dry by then, drips run, pool gathered.
-  if (fx.hidden(fx.teamOf(e.targetId), lead.x, lead.y, lead.z ?? 0)) {
+  if (fx.hidden(fx.sideOf(e.targetId), lead.x, lead.y, lead.z ?? 0)) {
     const dry = (s: DecalStamp): DecalStamp => (s.face ? { ...s, color: DRIED } : s);
     for (const s of [...probe.now, ...probe.drips]) fx.decals.add(dry(s), true);
     if (probe.foot) fx.decals.add(probe.foot, true);
