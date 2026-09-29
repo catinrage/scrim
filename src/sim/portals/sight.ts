@@ -104,3 +104,43 @@ export function apparent(l: Link, x: number, y: number, out: { x: number; y: num
   out.y = pointY(l.from, -u, -w);
   return out;
 }
+
+/** Where an eye's screen is (a bot's view, sim/bot-senses.ts `botView`): the rectangle's centre and half extents. */
+export interface Screen {
+  readonly x: number;
+  readonly y: number;
+  readonly halfWidth: number;
+  readonly halfHeight: number;
+}
+
+/**
+ * The first of `links` through which an eye at (ex, ey), `ez` up, sees a body
+ * standing at (x, y) eye to eye (`z`: its eyes' height) with the entry's
+ * window on `screen` (scaled by `scale`: a whiteout shrinks it); null if
+ * none. What the bots and team sight ask (a player's fog of war is
+ * `seenThrough`, its screen being wherever it looks).
+ */
+export function bodyThrough(
+  map: HeightQuery,
+  smokes: readonly SmokeCloud[],
+  links: readonly Link[],
+  ex: number,
+  ey: number,
+  ez: number,
+  x: number,
+  y: number,
+  z: number,
+  screen: Screen,
+  scale: number,
+): Link | null {
+  for (const l of links) {
+    if (!inWindow(l.to, x, y)) continue;
+    const sx = spotX(l.from);
+    const sy = spotY(l.from);
+    if (Math.abs(sx - screen.x) > screen.halfWidth * scale || Math.abs(sy - screen.y) > screen.halfHeight * scale) continue;
+    if (!seesWindow(map, smokes, l.from, ex, ey, ez, Infinity)) continue;
+    if (!lineOfSight(map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z)) continue;
+    return l;
+  }
+  return null;
+}

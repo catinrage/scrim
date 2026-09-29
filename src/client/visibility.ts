@@ -21,6 +21,11 @@
  * belongs to an enemy (bodies, their grenades, muzzle flashes, tracers,
  * radar blips). Explosion light and all sound are never hidden.
  *
+ * Portals (the portal gun): the eye also sees through a linked pair — what is
+ * inside the far end's window, from where that end looks out
+ * (sim/portals/sight.ts `seenThrough`, the view the renderer draws in the
+ * near end's window) — so an enemy seen only through a portal is drawn.
+ *
  * Weather (weather round): mist, rain and snow shorten how far anyone sees —
  * the sim's `rules.visibility`, the very limit the bots see by — so both
  * questions stop at `eyeSight(rules)`, and the GPU's eye row marches no
@@ -28,6 +33,8 @@
  */
 import type { GameMap } from "../sim/game-map";
 import { lineOfSight, soldiersSee } from "../sim/los";
+import { seenThrough } from "../sim/portals/sight";
+import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
 import type { Sim } from "../sim/sim";
 import type { SimRules, SmokeCloud } from "../sim/state";
@@ -76,6 +83,8 @@ export class Visibility implements VisibilityQuery {
   readonly smokes: SmokeDisc[] = [];
   private map: GameMap | null = null;
   private clouds: readonly SmokeCloud[] = [];
+  /** The linked pairs of portals this frame: what the eye also sees through. */
+  private pairs: readonly Link[] = [];
 
   /**
    * Once per rendered frame, after the sim ticks: the eye follows the local
@@ -88,6 +97,7 @@ export class Visibility implements VisibilityQuery {
   update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }): void {
     this.map = sim.map;
     this.clouds = sim.state.smokes;
+    this.pairs = links(sim.world);
     this.sight = eyeSight(sim.rules);
     this.smokes.length = 0;
     for (const c of sim.state.smokes) {
@@ -106,15 +116,20 @@ export class Visibility implements VisibilityQuery {
     if (!this.enabled || !this.map) return true;
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
-    if (dx * dx + dy * dy > this.sight * this.sight) return false;
-    return lineOfSight(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, z);
+    if (dx * dx + dy * dy <= this.sight * this.sight && lineOfSight(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, z)) return true;
+    return this.throughPortal(x, y, z);
   }
 
   canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT): boolean {
     if (!this.enabled || !this.map) return true;
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
-    if (dx * dx + dy * dy > this.sight * this.sight) return false;
-    return soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, eyeZ);
+    if (dx * dx + dy * dy <= this.sight * this.sight && soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, eyeZ)) return true;
+    return this.throughPortal(x, y, eyeZ);
+  }
+
+  /** Seen through a linked pair of portals (the portal gun: sim/portals/sight.ts, the windows the renderer draws). */
+  private throughPortal(x: number, y: number, z: number): boolean {
+    return this.pairs.length > 0 && seenThrough(this.map!, this.clouds, this.pairs, this.eyeX, this.eyeY, this.eyeZ, x, y, z, this.sight) !== null;
   }
 }
