@@ -133,7 +133,7 @@ export function enclosureAt(map: GameMap, x: number, y: number): number {
 /** A flashbang pops: light for those who see it, the bang for everyone near. */
 export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
   const st = ctx.state;
-  ctx.emit("flash", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z });
+  ctx.emit("flash", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z, item: g.item });
   const oz = g.z + FLASH.lift;
   const enclosure = enclosureAt(ctx.map, g.x, g.y);
   const dose = { source: g.item, by: g.owner, fromX: g.x, fromY: g.y };

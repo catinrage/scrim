@@ -1,0 +1,159 @@
+/**
+ * Item looks (docs/design/foundation.md §3.10, F7; work package P7a):
+ * everything a player sees and hears of an item, found by the item's id in
+ * the client — the model it is drawn with and how the rig holds, reloads and
+ * cycles it, what its shots, rounds and casings look like, what it sounds
+ * like, its icon. The systems (effects, audio, the rig, the HUD and the kill
+ * feed) read a look's styles and numbers; none of them names an item
+ * (tests/looks-lint.test.ts). A new item ships with its look in its family's
+ * file (item-looks-<family>.ts) and one line in index.ts.
+ *
+ * Looks are plain data in registries (sim/registry.ts: append-only, deep-
+ * frozen, no functions), like the sim's definitions; the styles they name are
+ * the systems' code (FIRE_STYLES, the rig's HOLDS and reload keys, the synth's
+ * recipes).
+ */
+import type { RGB } from "../../core/math";
+import type { ItemId } from "../../sim/items/types";
+import type { SplashLook } from "../wall-splash";
+
+/** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
+export type ModelId = string;
+/** An icon in ICONS: an SVG path in the kill feed's 64 × 20 frame. */
+export type IconId = string;
+
+/** How the rig holds it (client/rig/holds.ts HOLDS): rifles grip and foregrip, the pistol two hands, a blade and a grenade the right hand. */
+export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade";
+/**
+ * How the rig reloads it (client/rig/reloads.ts), from its model's anchors:
+ * a magazine at a rifle's tilt with the off hand on the charging handle, at a
+ * pistol's, or with the firing hand working a bolt (`bolt-right`); shells
+ * into a tube one by one, then the pump; nothing.
+ */
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none";
+/** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
+export type CycleStyleId = "pump" | "bolt";
+/** What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts). */
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw";
+/** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
+export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
+/** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
+export type CasingSoundId = "brass" | "shell" | "none";
+/** A thrown one striking things: a solid body's clack, a hollow canister's ring over it. */
+export type BounceSoundId = "solid" | "hollow";
+/** The reload's last stage (a bolt, a slide, a charging handle), as heard: the charging handle, the slide released, the pump or bolt cycled. */
+export type BoltSoundId = "handle" | "slide" | "cycle";
+
+/** A tweak to its hold's grip spot (m, in the aim frame): a longer gun sits a little further forward and up. */
+export interface HoldOffset {
+  readonly forward: number;
+  readonly up: number;
+}
+
+/** A gun's shots (the `gun` and `shotgun` fire styles): today's GUN_LOOK entry. */
+export interface GunLook {
+  /** Muzzle flash sprite half-width (m) and forward stretch. */
+  readonly flash: number;
+  readonly stretch: number;
+  /** Flash light: power (× the warm colour) and reach (m). */
+  readonly light: number;
+  readonly reach: number;
+  /** Camera kick back along the shot (m) and shake trauma, for the local player. */
+  readonly kick: number;
+  readonly shake: number;
+  /** Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt). */
+  readonly casing: { readonly width: number; readonly stretch: number; readonly color: RGB; readonly delay: number } | null;
+  /** Magazine dropped on a reload (half-width, stretch), or null (shells). */
+  readonly mag: { readonly width: number; readonly stretch: number } | null;
+  /** Muzzle smoke puffs. */
+  readonly smoke: number;
+  /** Tracer half-width (m) scale. */
+  readonly tracer: number;
+  /** How its round's exit wound sprays the wall behind a body (client/wall-splash.ts). */
+  readonly splash: SplashLook;
+}
+
+/** A thrown one, in flight, rolling and as its arc is predicted (client/systems/effects-grenades.ts). */
+export interface GrenadeLook {
+  /** Drawn size (m): half length and radius, a little larger than life to read from above. */
+  readonly half: number;
+  readonly radius: number;
+  /** Which of the grenade shader's looks draws it (render/glsl/entity-grenade.ts: 0 a frag, 1 a flashbang, 2 a smoke canister). */
+  readonly shader: number;
+  /** The predicted arc's dots (HDR), and the faint trail behind it in flight. */
+  readonly arc: RGB;
+  readonly trail: RGB;
+  /** A tube (a canister) rolls across its axis; a round frag along its heading. */
+  readonly tube: boolean;
+  /** The ring where the predicted arc ends (m). */
+  readonly ring: number;
+}
+
+/**
+ * One gun's shot (PLAN §3 "Shot": transient, body, thump, tail), synthesized
+ * by audio/synth-guns.ts: a parameter set, so a new gun is a new voice, not a
+ * new recipe.
+ */
+export interface ShotVoice {
+  /** The supersonic / muzzle crack: high-passed noise, a few ms. */
+  readonly crack: { readonly freq: number; readonly decay: number; readonly gain: number; readonly doubled?: boolean };
+  /** The bang: band-passed noise sweeping down. */
+  readonly body: { readonly freq: number; readonly to: number; readonly q: number; readonly decay: number; readonly gain: number };
+  /** The low punch: a sine dropping in pitch. */
+  readonly thump: { readonly f0: number; readonly f1: number; readonly decay: number; readonly gain: number };
+  /** Air and ground answering: low-passed brown noise. */
+  readonly tail: { readonly freq: number; readonly to: number; readonly decay: number; readonly gain: number };
+  /** A second, later roll of the tail (a sniper's thunder). */
+  readonly roll?: { readonly at: number; readonly freq: number; readonly decay: number; readonly gain: number };
+  /** The action cycling right after the shot (bolt carrier, slide). */
+  readonly action?: { readonly at: number; readonly freq: number; readonly gain: number };
+}
+
+/** What it sounds like (audio/cues.ts places the cues, the synth-*.ts recipes read this). */
+export interface SoundLook {
+  /** Its shot (guns). */
+  readonly shot?: ShotVoice;
+  /** The action it works after each shot, heard `cycleDelay` s after it. */
+  readonly cycle?: CycleStyleId;
+  readonly cycleDelay?: number;
+  /** Its casings (none when absent), landing `casingDelay` s after the shot. */
+  readonly casing?: CasingSoundId;
+  readonly casingDelay?: number;
+  /** Reload foley: `light` raises its clicks' pitch (a pistol's small parts); `bolt` is its last stage. */
+  readonly reload?: { readonly light: number; readonly bolt: BoltSoundId };
+  readonly draw: DrawSoundId;
+  /** How loud it clatters when it falls to the floor (1 when absent: a long gun). */
+  readonly clatter?: number;
+  /** Thrown: what it sounds like striking things. */
+  readonly bounce?: BounceSoundId;
+}
+
+/** Everything a player sees and hears of an item (ITEM_LOOKS, by the item's id). */
+export interface ItemLook {
+  /** The item it dresses (an ITEMS id). */
+  readonly id: ItemId;
+  /** In hand, on the floor, in flight (its anchors: the rig's grips and the effects' muzzle, port and magazine well). */
+  readonly model: ModelId;
+  readonly hold: HoldStyleId;
+  readonly holdOffset?: HoldOffset;
+  readonly reload: ReloadStyleId;
+  readonly cycle?: CycleStyleId;
+  readonly fire: FireStyleId;
+  /** The gun styles' parameters. */
+  readonly gun?: GunLook;
+  /** A thrown one's. */
+  readonly grenade?: GrenadeLook;
+  readonly sound: SoundLook;
+  /** Kill feed, HUD, pickup hint, loadout picker. */
+  readonly icon: IconId;
+  /** A short label for a belt's chip on the HUD ("HE"); its name when absent. */
+  readonly short?: string;
+  /** Which gun a weapon rack's shader draws on it (render/glsl/entity-props-yard.ts: 0 a carbine, 1 a sniper, 2 a shotgun). */
+  readonly rack?: number;
+}
+
+/** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */
+export interface IconDef {
+  readonly id: IconId;
+  readonly path: string;
+}

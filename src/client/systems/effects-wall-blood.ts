@@ -15,9 +15,11 @@ import { facePlane, runsAlongY, sideNormal } from "../../render/face-layout";
 import type { DecalStamp } from "../../render/frame";
 import type { SimEventMap } from "../../sim/events";
 import type { HeightQuery } from "../../sim/hitscan";
+import { ITEMS } from "../../sim/content";
+import type { ItemId } from "../../sim/items/types";
 import { SOLDIER_RADIUS } from "../../sim/types";
-import { WEAPONS } from "../../sim/weapons-data";
-import { SPLASH, SPLASH_LOOK, arriving, planSplash, type FaceSpan, type SplashGun, type SplashHit, type SplashPattern, type TopDrop } from "../wall-splash";
+import { lookOf } from "../looks";
+import { SPLASH, arriving, planSplash, type FaceSpan, type SplashHit, type SplashLook, type SplashPattern, type TopDrop } from "../wall-splash";
 import { footOf, planDrips } from "../wall-splash-marks";
 import type { FxEnv } from "./effects-core";
 import { BLOOD_DECAL, BLOOD_POOL } from "./effects-palette";
@@ -49,12 +51,22 @@ const GATHER: readonly (readonly [number, number])[] = [
 /** How far in front of a face its marks are judged by the fog of war (m). */
 const FOG_OUT = 0.08;
 
-export const isSplashGun = (source: string): source is SplashGun => source in SPLASH_LOOK;
+/** How the round of the gun that dealt a blow sprays out of the exit wound (its look's; none for a blade, a blast or the world). */
+export const splashOf = (source: string): SplashLook | undefined => lookOf(source)?.gun?.splash;
+
+export const isSplashGun = (source: string): boolean => splashOf(source) !== undefined;
+
+/** What one round of the gun deals at the muzzle (its Fire's, per bullet or pellet). */
+function roundDamage(gun: ItemId): number {
+  const fire = ITEMS.find(gun)?.fire;
+  return fire?.kind === "hitscan" ? fire.damage : 0;
+}
 
 /** How hard the blow was for its gun: falloff at range lessens it; god mode's 0 counts as full. */
-export function blowScale(gun: SplashGun, damage: number, armourDamage: number): number {
+export function blowScale(gun: ItemId, damage: number, armourDamage: number): number {
   const blow = damage + armourDamage;
-  return blow > 0 ? Math.min(1.25, Math.max(0.45, blow / WEAPONS[gun].damage)) : 1;
+  const full = roundDamage(gun);
+  return blow > 0 && full > 0 ? Math.min(1.25, Math.max(0.45, blow / full)) : 1;
 }
 
 /** What a splash stamps: the marks at once, the drips (at full length) and the foot pool (at full size). */
@@ -76,8 +88,7 @@ export function faceStamp(kind: number, span: FaceSpan, quad: readonly [number, 
 }
 
 /** The spatter of one pattern on each face it covers (none when too little of the spray arrives). */
-function spatterStamps(pattern: SplashPattern, gun: SplashGun, blow: number, color: RGB, seed: number): DecalStamp[] {
-  const look = SPLASH_LOOK[gun];
+function spatterStamps(pattern: SplashPattern, look: SplashLook, blow: number, color: RGB, seed: number): DecalStamp[] {
   const k = arriving(pattern.behind);
   const count = Math.round(look.count * k * blow);
   const mist = look.mist * blow * (1 - smoothstep(0.3, 1.3, pattern.behind));
@@ -95,12 +106,13 @@ function spatterStamps(pattern: SplashPattern, gun: SplashGun, blow: number, col
  * or null when it reaches nothing. `color`: the blood's (fresh, or dry for
  * marks made out of sight).
  */
-export function splashStamps(map: HeightQuery, hit: SplashHit, gun: SplashGun, blow: number, rand: () => number, color: RGB): SplashStamps | null {
-  const look = SPLASH_LOOK[gun];
+export function splashStamps(map: HeightQuery, hit: SplashHit, gun: ItemId, blow: number, rand: () => number, color: RGB): SplashStamps | null {
+  const look = splashOf(gun);
+  if (!look) return null;
   const plan = planSplash(map, hit, look);
   if (!plan) return null;
   const now: DecalStamp[] = [];
-  for (const pattern of plan.patterns) now.push(...spatterStamps(pattern, gun, blow, color, rand()));
+  for (const pattern of plan.patterns) now.push(...spatterStamps(pattern, look, blow, color, rand()));
   now.push(...topStamps(plan.tops, hit.angle, blow, rand));
   const main = plan.patterns[0];
   if (now.length === 0) return null;

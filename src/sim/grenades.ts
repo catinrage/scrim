@@ -17,7 +17,7 @@ import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, ty
 import { bodyPost, type Post } from "./grenade-posts";
 import { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
 import { DUMMY } from "./dummies";
-import { TICK_DT, type GrenadeKind, type Team } from "./types";
+import { GRENADE_KINDS, TICK_DT, type GrenadeKind, type Team } from "./types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 
 // The arc the client draws while a grenade is held (ARCHITECTURE: grenades.ts exports predictArc and throwArc).
@@ -28,6 +28,16 @@ export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./content/items-legacy";
 
 /** Seconds from the throw until it goes off (smoke: until it starts at the latest). */
 export const FUSE: Readonly<Record<GrenadeKind, number>> = { he: 1.6, flash: 1.4, smoke: 1.5 };
+
+/**
+ * A thrown projectile as today's grenades name it (the entity's `def`, FUSE,
+ * what it does when it goes off), checked: only today's three fly until P4
+ * brings projectile definitions.
+ */
+export function grenadeOf(projectile: string): GrenadeKind {
+  if (!(GRENADE_KINDS as readonly string[]).includes(projectile)) throw new Error(`"${projectile}" is not one of today's grenades (sim/grenades.ts; P4 brings projectiles)`);
+  return projectile as GrenadeKind;
+}
 const TAU = Math.PI * 2;
 
 /**

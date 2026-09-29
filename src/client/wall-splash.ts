@@ -20,7 +20,7 @@
 import { traceLine, type HeightQuery } from "../sim/hitscan";
 import { alongOf, faceSide, facePlane, faceTile, runsAlongY, sideNormal } from "../render/face-layout";
 
-/** How a gun's exit wound sprays (per bullet or pellet). */
+/** How a gun's exit wound sprays (per bullet or pellet): its look's (client/looks GunLook.splash). */
 export interface SplashLook {
   /** The cone's half-angle (rad), and the pattern's radius at no distance (m): the wound's own spray. */
   spread: number;
@@ -40,16 +40,6 @@ export interface SplashLook {
   foot: number;
   footChance: number;
 }
-
-export type SplashGun = "carbine" | "sidearm" | "scattergun" | "longshot";
-
-/** Per gun: the Longshot's round tears the most out, a pellet only a spray of fine drops. */
-export const SPLASH_LOOK: Readonly<Record<SplashGun, SplashLook>> = {
-  carbine: { spread: 0.42, wound: 0.2, count: 120, size: 0.016, mist: 0.8, core: 0.55, drips: [2, 4], dripLength: [0.25, 0.8], dripWidth: 0.008, foot: 0.3, footChance: 1 },
-  sidearm: { spread: 0.4, wound: 0.16, count: 90, size: 0.014, mist: 0.7, core: 0.4, drips: [1, 3], dripLength: [0.2, 0.6], dripWidth: 0.007, foot: 0.24, footChance: 1 },
-  longshot: { spread: 0.5, wound: 0.3, count: 200, size: 0.02, mist: 1, core: 1, drips: [4, 7], dripLength: [0.45, 1.25], dripWidth: 0.01, foot: 0.45, footChance: 1 },
-  scattergun: { spread: 0.3, wound: 0.08, count: 18, size: 0.012, mist: 0.3, core: 0.1, drips: [0, 1], dripLength: [0.1, 0.35], dripWidth: 0.006, foot: 0.12, footChance: 0.4 },
-};
 
 export const SPLASH = {
   /** How far behind the body's back (m, along the floor) the spray still marks what it meets. */

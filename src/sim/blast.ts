@@ -89,7 +89,7 @@ export function heDamageAt(reach: number): number {
 
 /** An HE grenade goes off. */
 export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
-  ctx.emit("explode", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z, radius: HE.radius });
+  ctx.emit("explode", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z, radius: HE.radius, item: g.item });
   // It blows a hole through any smoke it reaches (sim/smoke-carve.ts), which fills back in,
   // and shoves the weapons on the floor and the grenades about (sim/blast-push.ts).
   carveBlast(ctx, g.x, g.y, HE.radius);
@@ -106,7 +106,8 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
     const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
     applyDamage(ctx, t.id, {
       attackerId: g.owner,
-      source: "he",
+      // What was thrown: the kill feed's icon.
+      source: g.item,
       damage,
       angle,
       x: t.x - Math.cos(angle) * t.r,
@@ -144,12 +145,12 @@ function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
   return out;
 }
 
-/** A smoke grenade starts its cloud where it lies. */
-export function popSmoke(ctx: SimContext, g: Readonly<Pick<ProjectileEntity, "id" | "x" | "y">>): void {
+/** A smoke grenade starts its cloud where it lies (`item`: what was thrown, when known). */
+export function popSmoke(ctx: SimContext, g: Readonly<Pick<ProjectileEntity, "id" | "x" | "y"> & Partial<Pick<ProjectileEntity, "item">>>): void {
   const st = ctx.state;
   const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, originX: g.x, originY: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] };
   st.smokes.push(cloud);
-  ctx.emit("smoke", { grenadeId: g.id, smokeId: cloud.id, x: cloud.x, y: cloud.y, radius: cloud.radius, duration: cloud.duration });
+  ctx.emit("smoke", { grenadeId: g.id, smokeId: cloud.id, x: cloud.x, y: cloud.y, radius: cloud.radius, duration: cloud.duration, ...(g.item !== undefined ? { item: g.item } : {}) });
   while (st.smokes.length > MAX_SMOKES) ctx.emit("smokeEnd", { smokeId: st.smokes.shift()!.id });
 }
 

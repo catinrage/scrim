@@ -170,14 +170,14 @@ export interface SimEventMap {
   };
   /** A grenade came to rest. */
   rest: { grenadeId: number; kind: GrenadeKind; x: number; y: number; z: number };
-  /** HE detonation. */
-  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number };
-  /** Flashbang pop. */
-  flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number };
+  /** HE detonation. `item` (appended, P7a): what was thrown (its look). */
+  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string };
+  /** Flashbang pop. `item` (appended, P7a): what was thrown (its look). */
+  flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number; item?: string };
   /** A soldier was flashed: whiteout `amount` 0..1. */
   blind: { soldierId: number; amount: number; fromX: number; fromY: number };
-  /** A smoke cloud started. */
-  smoke: { grenadeId: number; smokeId: number; x: number; y: number; radius: number; duration: number };
+  /** A smoke cloud started. `item` (appended, P7a): what was thrown — its look draws the canister at the cloud's heart. */
+  smoke: { grenadeId: number; smokeId: number; x: number; y: number; radius: number; duration: number; item?: string };
   smokeEnd: { smokeId: number };
   /** A weapon fell to the floor (death or drop). */
   drop: { soldierId: number; dropId: number; weapon: WeaponId; x: number; y: number; vx: number; vy: number };
