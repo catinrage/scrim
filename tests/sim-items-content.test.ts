@@ -18,8 +18,8 @@ const actions = (d: ItemDef): ActionDef[] => [d.fire, d.alt].filter((a): a is Ac
 const finite = (n: number): boolean => Number.isFinite(n);
 
 describe("the content registries", () => {
-  test("are filled in one fixed order: categories, ammunition, items", () => {
-    expect(CONTENT_REGISTRIES.map((r) => r.what)).toEqual(["category", "ammo", "item"]);
+  test("are filled in one fixed order: categories, ammunition, items (later packages append theirs)", () => {
+    expect(CONTENT_REGISTRIES.map((r) => r.what).slice(0, 3)).toEqual(["category", "ammo", "item"]);
     expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([...TODAY]);
   });
 

@@ -6,7 +6,8 @@
  *   the blast reaches its torso through the tile height field (`clearLine`:
  *   walls stop it, a crate shields a blast on the floor, a grenade on a crate
  *   top reaches over the block). It hurts the thrower, and teammates only with
- *   friendly fire. Armour, god mode and deaths go through `damageTarget`.
+ *   friendly fire. Armour, god mode and deaths go through `applyDamage`
+ *   (sim/damage/damage.ts), as an `explosive` blow.
  *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
  *   hole through smoke (sim/smoke-carve.ts).
  * - **Flashbang**: `flash`, then each living soldier who could see it
@@ -26,7 +27,7 @@
 import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
-import { damageTarget } from "./damage/damage";
+import { applyDamage } from "./damage/damage";
 import { DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
@@ -47,6 +48,8 @@ export const HE = {
   /** The blast's centre above the grenade (m), and the torso height it must reach. */
   lift: 0.2,
   bodyZ: 1.0,
+  /** What it beats of facing armour (foundation F2: a Humvee's sides, not a tank's). */
+  penetration: 0.5,
 } as const;
 
 export const FLASH = {
@@ -126,7 +129,7 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him.
     if (damage <= 0 || !clearLine(ctx.map, g.x, g.y, oz, t.x, t.y, HE.bodyZ)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
-    damageTarget(ctx, t, {
+    applyDamage(ctx, t.id, {
       attackerId: g.owner,
       source: "he",
       damage,
@@ -135,6 +138,10 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
       y: t.y - Math.sin(angle) * t.r,
       z: HE.bodyZ,
       distance,
+      type: "explosive",
+      penetration: HE.penetration,
+      byId: g.id,
+      fromAbove: false,
     });
   }
 }

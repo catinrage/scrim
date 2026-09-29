@@ -21,6 +21,7 @@ import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
+import { createHooks, type SimHooks } from "./hooks";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
@@ -74,6 +75,8 @@ export class Sim implements SimContext {
   readonly seed: number;
   /** The entity store over `state.entities` (sim/world/world.ts). */
   readonly world: World;
+  /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
+  readonly hooks: SimHooks = createHooks();
   /** The movement bodies of one soldier's move, their circles and the query's ids (reused). */
   private readonly moveBodies: CircleObstacle[] = [];
   private readonly circles: CircleObstacle[] = [];
