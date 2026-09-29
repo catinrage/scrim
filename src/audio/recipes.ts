@@ -9,6 +9,7 @@ import type { AudioCore, Voice } from "./engine";
 import type { Placement } from "./spatial";
 import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
 import { charge, toggle } from "./synth-mechanics";
+import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
 import { mortar, whistle } from "./synth-mortar";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
@@ -69,6 +70,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   rustle,
   charge,
   toggle,
+  overheat,
   portal,
   // appended (the emplacements)
   mortar,

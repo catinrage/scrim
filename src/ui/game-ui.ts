@@ -50,6 +50,8 @@ import { RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
+import { ChannelBar } from "./channel-bar";
+import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -72,6 +74,10 @@ export class GameUi {
   readonly mode: ModeHudView;
   readonly menus: Menus;
   readonly panel: SandboxPanel;
+  /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
+  readonly channel: ChannelBar;
+  readonly statuses: StatusRow;
+  readonly worn: WornRow;
   layer: Layer = "none";
   private played = 0;
   /** The view's CSS height at the last draw (the crosshair's spread is sized against it). */
@@ -109,6 +115,9 @@ export class GameUi {
     // Teams and their spawn groups in their looks' colours (the sim's teams are set for its life).
     const teams = ctx.sim.state;
     this.radar = new Radar(this.hud.root, ctx.sim.map, { team: (t) => teamCss(teams, t), group: (g) => teamCss(teams, teamOfGroup(teams, g)) });
+    this.channel = new ChannelBar(this.hud.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
+    this.statuses = new StatusRow(this.hud.vitals);
+    this.worn = new WornRow(this.hud.arms);
     this.feed = new KillFeed(root);
     this.mode = new ModeHudView(root);
     this.crosshair = new Crosshair(root);
@@ -226,6 +235,9 @@ export class GameUi {
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
+      this.channel.render(me, frame.alpha, ctx.paused ? 0 : frame.realDt);
+      this.statuses.render(statusChips(me));
+      this.worn.render(me.alive ? wornChips(me) : []);
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
@@ -261,6 +273,7 @@ export class GameUi {
   }
 
   dispose(): void {
+    this.channel.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();
