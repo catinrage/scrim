@@ -69,3 +69,18 @@ export function traceShot(map: HeightQuery, targets: readonly Target[], x0: numb
   if (wall) return { end: "wall", t: wall.t, x: wall.x, y: wall.y, wall, target: null, z: wall.z, rise };
   return { end: "body", t: tFirst, x: x0 + dx * tFirst, y: y0 + dy * tFirst, wall: null, target: first, z: zAim, rise };
 }
+
+/**
+ * Would a round from (x0, y0), `z0` up, reach the chest `z` of a body of
+ * radius `r` standing at (x, y) — solids alone, no bodies in between: the line
+ * `traceShot` takes to where it enters the body. Bots hold their fire when it
+ * would not (sim/bot-stance.ts).
+ */
+export function reaches(map: HeightQuery, x0: number, y0: number, z0: number, x: number, y: number, r: number, z: number): boolean {
+  const dx = x - x0;
+  const dy = y - y0;
+  const d = Math.hypot(dx, dy);
+  const enter = d - r;
+  if (enter <= 1e-9) return true;
+  return traceLine(map, x0, y0, z0, dx / d, dy / d, (z - z0) / enter, enter) === null;
+}
