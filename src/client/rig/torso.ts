@@ -30,13 +30,26 @@ export interface HipChoice {
  * the aim; then the spine limit keeps the hips within `maxSpine` of the
  * shoulders (`shoulderYaw`).
  */
-export function hipTarget(shoulderYaw: number, stanceYaw: number, moveAngle: number, speed: number, wasBackward: boolean): HipChoice {
-  if (speed < TWIST.moveSpeed) return { yaw: shoulderYaw + stanceYaw, backward: false };
+export function hipTarget(
+  shoulderYaw: number,
+  stanceYaw: number,
+  moveAngle: number,
+  speed: number,
+  wasBackward: boolean,
+  out: HipChoice = { yaw: 0, backward: false },
+): HipChoice {
+  if (speed < TWIST.moveSpeed) {
+    out.yaw = shoulderYaw + stanceYaw;
+    out.backward = false;
+    return out;
+  }
   const rel = Math.abs(angleDiff(shoulderYaw, moveAngle));
   const line = TWIST.backpedal + (wasBackward ? -TWIST.hysteresis : TWIST.hysteresis);
   const backward = rel > line;
   const want = backward ? moveAngle + Math.PI : moveAngle;
-  return { yaw: limitTwist(shoulderYaw, want), backward };
+  out.yaw = limitTwist(shoulderYaw, want);
+  out.backward = backward;
+  return out;
 }
 
 /** Keep `hipYaw` within the spine's reach of `shoulderYaw`. */

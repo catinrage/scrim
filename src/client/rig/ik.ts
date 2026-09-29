@@ -3,7 +3,7 @@
  * elbow → hand), the Warden's leg solver from Sonic Sense lifted into 3D with
  * a pole direction that says which way the middle joint bends.
  */
-import { v3, type V3 } from "./vec";
+import { set3, v3, type MutV3, type V3 } from "./vec";
 
 export interface TwoBone {
   /** The middle joint (knee, elbow). */
@@ -23,7 +23,18 @@ const SLACK = 1e-3;
  * chain falls back to any perpendicular.
  */
 export function solveTwoBone(root: V3, target: V3, l1: number, l2: number, pole: V3): TwoBone {
-  // In scalars (four chains per soldier per frame): only the two joints and the result are new objects.
+  const mid: MutV3 = { x: 0, y: 0, z: 0 };
+  const end: MutV3 = { x: 0, y: 0, z: 0 };
+  const reached = solveTwoBoneTo(root, target, l1, l2, pole, mid, end);
+  return { mid, end, reached };
+}
+
+/**
+ * solveTwoBone into `mid` and `end` (the rig's four chains a frame: no
+ * allocation); true when the target was within reach. `root`, `target` and
+ * `pole` are read before `mid` and `end` are written.
+ */
+export function solveTwoBoneTo(root: V3, target: V3, l1: number, l2: number, pole: V3, mid: MutV3, end: MutV3): boolean {
   const dx = target.x - root.x;
   const dy = target.y - root.y;
   const dz = target.z - root.z;
@@ -41,9 +52,12 @@ export function solveTwoBone(root: V3, target: V3, l1: number, l2: number, pole:
   const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
   const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   bendInto(ux, uy, uz, pole);
-  const mid = v3(root.x + ux * a + bend.x * h, root.y + uy * a + bend.y * h, root.z + uz * a + bend.z * h);
-  const end = v3(root.x + ux * dist, root.y + uy * dist, root.z + uz * dist);
-  return { mid, end, reached };
+  const rx = root.x;
+  const ry = root.y;
+  const rz = root.z;
+  set3(mid, rx + ux * a + bend.x * h, ry + uy * a + bend.y * h, rz + uz * a + bend.z * h);
+  set3(end, rx + ux * dist, ry + uy * dist, rz + uz * dist);
+  return reached;
 }
 
 /** bendDirection's result, in scalars (reused). */

@@ -127,13 +127,24 @@ run in parallel.
   to 0.22); moving and bloom on top, scoped unchanged; the crosshair's hip ring (`hipRingPixels`: the lateral
   spread at the pointer). The golden `gun-longshot` re-recorded (its five unscoped shots only)
   ([arsenal-hip](../tests/arsenal-hip.test.ts))
-- [ ] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
+- [x] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
   damage, halved by armour), so the next shots stray; the crosshair and the soldier's facing show it and settle in
-  ~0.3 s; bots flinch under the same rule
+  ~0.3 s; bots flinch under the same rule (`sim/punch.ts`: `Soldier.punch` added to the aim wherever the hands
+  use it; the round's `AmmoDef.punch` per point of damage — handgun and SMG rounds 0.045°, buckshot 0.05°, rifles
+  0.07°, snipers 0.08°: an AK body hit ~2.5°, a Glock's ~1.4° —, halved through armour, stacking to 6°; the way the
+  round crosses the facing, a seeded side from dead ahead; a critically damped spring, 46 % left at 0.1 s, 3 % at
+  0.3 s. The client replays it from `hit.punch` as each tracer lands (`client/shown-punch.ts`): the body's facing,
+  the crosshair and the scope's circle turn with it) ([sim-aim-punch](../tests/sim-aim-punch.test.ts),
+  [feel-punch-client](../tests/feel-punch-client.test.ts))
 - [ ] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
   covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
-- [ ] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
+- [x] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
+  (`client/rig/breath.ts`: chest 4 mm and shoulders 3 mm more, 12–16 breaths a minute by the soldier's seed; the gun
+  wanders under 0.35° and lifts with each breath; a weight shift of 12 mm every 8–12 s, a 10° glance once in 7–11 s;
+  crouched slower and smaller, after a run faster and deeper for ~6 s; in 0.4 s after it stops, out at once when it
+  moves, fires, reloads or switches. The rig now allocates nothing per frame: a live pose written in place)
+  ([rig-breath](../tests/rig-breath.test.ts))
 - [x] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
   tracking, spray control, awareness, utility; Normal is today's bots (`BOT_DIFFICULTIES`, data: reaction, turn
   rate, aim error and settling, tracking lag, bursts, pauses, recoil control, taps at range, hearing, pre-aiming,
