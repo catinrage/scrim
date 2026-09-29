@@ -18,7 +18,7 @@
  * Fog of war: an enemy the local eye cannot see eye to eye
  * (ctx.visibility.canSeeSoldier, the bots' own rule: over low walls, not
  * through walls) is not drawn — nor its shadow or its body — never the
- * local player or a teammate. A fallen body is judged where it lies (its
+ * local player or a friend (a teammate, an ally: sim/teams/teams.ts). A fallen body is judged where it lies (its
  * pelvis, chest or head: rig/fallen.ts lyingPoint), not where it stood. A
  * flashlight's light is kept (like explosion light, it spills).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
@@ -33,9 +33,10 @@ import { held } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
-import type { Team } from "../../sim/types";
+import { friendly as friendlyTo, type Side, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
+import { paletteRow, teamLook } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
@@ -43,8 +44,9 @@ import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
 import { beginFallen, clearFallen, endFallen, fallenKey, lyingPoint, publishFallen } from "../rig/fallen";
-import { addFlashlight, bodyBuffers, drawSoldier, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
+import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
+import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { TracerClock } from "../tracer";
@@ -62,13 +64,15 @@ const RIM_LOCAL = 0.26;
 interface Corpse {
   /** The body's key in rig/fallen.ts (the soldier and its death count). */
   key: string;
+  /** Whose body it is: the soldier and its team (the fog of war shows a friend's). */
+  side: Side;
   /** Its pose where it fell, and as drawn (carried by a blast's shove). */
   pose: RigPose;
   shown: RigPose;
   motion: CorpseMotion;
-  team: Team;
-  /** The skin it died in. */
-  skin: number;
+  /** The palette row it died in (its team look's kit) and its ring's paint. */
+  row: number;
+  ring: Rgb;
   seed: number;
   at: number;
   buf: BodyBuffers;
@@ -105,7 +109,11 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
+  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
+  /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
+  let teams: TeamsView = { teams: [], relations: [] };
+  const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
+  const ringOf = (s: Soldier): Rgb => teamLook(teams, s.team)?.ring ?? NO_PAINT;
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -135,6 +143,7 @@ export function soldierSystem(): ClientSystem {
 
   function attach(ctx: ClientContext): void {
     const ev = ctx.sim.events;
+    teams = ctx.sim.state;
     canSee = (x, y) => ctx.visibility.canSeeSoldier(x, y);
     const soldier = (id: number) => ctx.sim.soldier(id);
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
@@ -146,7 +155,7 @@ export function soldierSystem(): ClientSystem {
       // A fall still waiting for its tracer is shown first (it leaves a corpse).
       tracers.flush(`s${e.soldierId}`);
       const b = bodyOf(s);
-      if (b.rig.dead) keepCorpse(b, s.team, s.skin, fallenKey(s.id, s.deaths));
+      if (b.rig.dead) keepCorpse(b, s, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
@@ -196,8 +205,8 @@ export function soldierSystem(): ClientSystem {
     });
   }
 
-  function keepCorpse(b: Body, team: Team, skin: number, key: string): void {
-    corpses.push({ key, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, skin, seed: b.rig.seed, at: now, buf: bodyBuffers() });
+  function keepCorpse(b: Body, s: Soldier, key: string): void {
+    corpses.push({ key, side: { id: s.id, team: s.team }, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -224,12 +233,12 @@ export function soldierSystem(): ClientSystem {
   }
 
   /**
-   * Can the local player see soldier s (itself and teammates always; others eye to eye, as they see the player)?
-   * Fallen, it is judged where it lies (and `b.lie` says where that is).
+   * Can the local player see soldier s (itself and its friends always — teammates, allies: sim/teams/teams.ts; others
+   * eye to eye, as they see the player)? Fallen, it is judged where it lies (and `b.lie` says where that is).
    */
   function visible(ctx: ClientContext, s: Soldier, b: Body): boolean {
     const me = ctx.sim.soldier(ctx.localId);
-    const friendly = s.id === ctx.localId || (me !== undefined && me.team === s.team);
+    const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
     if (b.rig.dead) return lyingPoint(b.shown, canSee, b.lie) || friendly;
     return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
   }
@@ -295,10 +304,10 @@ export function soldierSystem(): ClientSystem {
     stats.drawn = stats.hidden = stats.corpses = stats.flashlights = 0;
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
-      const friendly = !me || me.team === c.team;
+      const friendly = !me || friendlyTo(state, me, c.side);
       if (!lyingPoint(c.shown, canSee, lie) && !friendly) continue;
-      look.team = c.team;
-      look.skin = c.skin;
+      look.row = c.row;
+      look.ring = c.ring;
       look.local = false;
       look.seed = c.seed;
       look.alpha = fade;
@@ -321,8 +330,8 @@ export function soldierSystem(): ClientSystem {
         continue;
       }
       const local = s.id === ctx.localId;
-      look.team = s.team;
-      look.skin = s.skin;
+      look.row = rowOf(s);
+      look.ring = ringOf(s);
       look.local = local;
       look.seed = b.rig.seed;
       look.alpha = b.seen;

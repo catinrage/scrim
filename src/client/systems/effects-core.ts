@@ -8,7 +8,7 @@
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
-import type { Team } from "../../sim/types";
+import { friendly, type Side } from "../../sim/teams/teams";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
@@ -263,41 +263,47 @@ export class FxEnv {
     this.captureAfterimage = false;
   }
 
-  /** The local soldier's team (null: spectating). */
-  get myTeam(): Team | null {
-    const me = this.ctx.sim.soldier(this.ctx.localId);
-    return me ? me.team : null;
+  /** A soldier as a side (null when there is none: a dummy, a departed bot): whose an effect is, for the fog of war. */
+  sideOf(soldierId: number): Side | null {
+    return this.ctx.sim.soldier(soldierId) ?? null;
   }
 
-  /** The team of a soldier, or null when there is none (a dummy, a departed bot). */
-  teamOf(soldierId: number): Team | null {
-    return this.ctx.sim.soldier(soldierId)?.team ?? null;
+  /** What a world object fights for — its owner and team (a thrown grenade's thrower): a scratch side, read at once. */
+  ownerOf(e: { readonly owner: number; readonly team: number }): Side {
+    const o = this.owner;
+    o.id = e.owner;
+    o.team = e.team;
+    return o;
   }
+
+  private readonly owner = { id: -1, team: -1 };
 
   /**
-   * Fog of war: an enemy's effect at (x, y), `z` above the floor, where the
-   * local eye cannot see it (the line rule from the eye: a muzzle flash over
-   * a low wall is seen, a spark at its far foot is not) is not drawn
-   * (explosion light and sound never hide). Counts what it hides.
+   * Fog of war: an effect at (x, y), `z` above the floor, of anyone but the
+   * local player's friends (itself, its team, its allies: sim/teams/teams.ts
+   * `friendly`), where the local eye cannot see it (the line rule from the
+   * eye: a muzzle flash over a low wall is seen, a spark at its far foot is
+   * not) is not drawn (explosion light and sound never hide). Counts what it
+   * hides.
    */
-  hidden(team: Team | null, x: number, y: number, z = 0): boolean {
-    return this.hides(team, x, y, z, false);
+  hidden(side: Readonly<Side> | null, x: number, y: number, z = 0): boolean {
+    return this.hides(side, x, y, z, false);
   }
 
   /**
    * The same for what a soldier's own body shows (a reload, a flinch, a glint): hidden when the soldier is
    * (canSeeSoldier, its eyes `eyeZ` up: lower crouched; EYE_HEIGHT when not given).
    */
-  hiddenSoldier(team: Team | null, x: number, y: number, eyeZ?: number): boolean {
-    return this.hides(team, x, y, eyeZ ?? -1, true);
+  hiddenSoldier(side: Readonly<Side> | null, x: number, y: number, eyeZ?: number): boolean {
+    return this.hides(side, x, y, eyeZ ?? -1, true);
   }
 
   /** `z`: the point's height, or for a soldier its eyes' (−1: standing). */
-  private hides(team: Team | null, x: number, y: number, z: number, soldier: boolean): boolean {
+  private hides(side: Readonly<Side> | null, x: number, y: number, z: number, soldier: boolean): boolean {
     const vis = this.ctx.visibility;
-    if (!vis.enabled || team === null) return false;
-    const mine = this.myTeam;
-    if (mine === null || team === mine) return false;
+    if (!vis.enabled || side === null) return false;
+    const me = this.ctx.sim.soldier(this.ctx.localId);
+    if (!me || friendly(this.ctx.sim.state, me, side)) return false;
     if (soldier ? vis.canSeeSoldier(x, y, z >= 0 ? z : undefined) : vis.canSee(x, y, z)) return false;
     this.stats.hidden++;
     return true;

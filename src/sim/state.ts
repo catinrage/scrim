@@ -10,8 +10,10 @@ import { SANDBOX_KIT } from "./content/kits";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
 import type { ItemId } from "./items/types";
-import type { Team } from "./types";
+import type { TeamId } from "./types";
 import { validSkin } from "./skins";
+import { checkRelations, teamStates, versus } from "./teams/teams";
+import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
@@ -132,7 +134,8 @@ export type ReloadStage = "idle" | "start" | "magOut" | "magIn" | "shell" | "bol
 export interface Soldier {
   readonly id: number;
   name: string;
-  team: Team;
+  /** Its team: an index into `SimState.teams` (sim/teams/teams.ts). */
+  team: TeamId;
   isBot: boolean;
   /** The bot's mind (null for human players). */
   bot: BotBrain | null;
@@ -208,8 +211,8 @@ export interface Soldier {
 
   // ------------------------------------------------------- appended (skins)
   /**
-   * Which of its team's skins it wears (sim/skins.ts: 0 .. SKINS_PER_TEAM − 1,
-   * 0 the team's classic look; client/rig/skins.ts draws them). Set when it
+   * Which of its team's skins it wears (sim/skins.ts: 0 .. its TeamDef's
+   * `skins` − 1, 0 the team's classic look; the client's team look draws them). Set when it
    * joins — a bot's is dealt, a player's is their pick — and kept through
    * respawns and restarts; `Sim.setSkin` changes it.
    */
@@ -403,7 +406,35 @@ export interface SimState {
   // appended (foundation P3b: the inventory, sim/items/inventory.ts)
   /** The next item instance's uid (`newItem`): items count on their own, so they never shift soldiers' and entities' ids. */
   nextItemUid: number;
+  // appended (foundation P6a: teams, sim/teams/teams.ts)
+  /** The teams in play, by index (`Soldier.team`): each one's definition, the map's spawn group it uses, its score. Set when the sim is made; a reset keeps them. */
+  teams: TeamState[];
+  /**
+   * How the teams stand toward each other, n × n row by row (`relations[a × n + b]`: team a toward team b; REL.Ally,
+   * Enemy or Neutral): the sandbox's are each team allied with itself and hostile to the other; a team hostile to
+   * itself is a free-for-all.
+   */
+  relations: number[];
 }
+
+/** A team in play (sim/teams/teams.ts). Every field is always present. */
+export interface TeamState {
+  /** Its definition's id (TEAMS, content/teams.ts). */
+  def: string;
+  /** The map's spawn group it spawns at: the number its spawn markers (and placements' `params.team`) carry. */
+  spawns: number;
+  /** What it has scored (the sandbox: its members' kills of enemies, those who left included). */
+  score: number;
+}
+
+/** The teams a state starts with, and their relations (sim/teams/teams.ts `versus`, `freeForAll`). */
+export interface TeamSetup {
+  readonly teams: readonly TeamState[];
+  readonly relations: readonly number[];
+}
+
+/** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
+export const sandboxTeams = (): TeamSetup => ({ teams: teamStates(SANDBOX_TEAMS), relations: versus(SANDBOX_TEAMS.length) });
 
 /**
  * A team's knowledge of one enemy (sim/team-sight.ts). Every field is always
@@ -425,7 +456,7 @@ export interface Sighting {
   life: number;
 }
 
-export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
+export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams: TeamSetup = sandboxTeams()): SimState {
   return {
     tick: 0,
     time: 0,
@@ -439,19 +470,22 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     tiles: [],
     sightings: [],
     nextItemUid: 1,
+    teams: teams.teams.map((t) => ({ def: t.def, spawns: t.spawns, score: t.score })),
+    relations: checkRelations(teams.teams.length, teams.relations),
   };
 }
 
 export interface SoldierInit {
   name: string;
-  team: Team;
+  /** A team in play (an index into `SimState.teams`). */
+  team: TeamId;
   isBot?: boolean;
   x: number;
   y: number;
   aim?: number;
   /** Its primary (an item id; null: none; absent: the kit's, content/kits.ts). */
   primary?: ItemId | null;
-  /** Which of its team's skins it wears (sim/skins.ts); absent: the classic look, or a dealt one for a bot. */
+  /** Which of its team's skins it wears (sim/skins.ts; held to the team's count by the sim); absent: the classic look, or a dealt one for a bot. */
   skin?: number;
 }
 
@@ -502,7 +536,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     sinceShot: SINCE_SHOT_CAP,
     spawnPrimary: primary,
     triggerArmed: false,
-    skin: validSkin(init.skin),
+    // Any look here; the sim holds it to its team's (Sim.addSoldier).
+    skin: validSkin(init.skin, Number.POSITIVE_INFINITY),
     crouch: 0,
     status: [],
     items: [],

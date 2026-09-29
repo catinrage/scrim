@@ -136,7 +136,7 @@ export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
   for (const g of ctx.sim.world.all(PROJECTILE)) {
     const look = grenadeLook(g.item);
-    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y, g.z + GRENADE.radius)) continue;
+    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(fx.ownerOf(g), g.x, g.y, g.z + GRENADE.radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
     ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + look.radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: look.trail, kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
@@ -184,7 +184,7 @@ export function onBounce(fx: FxEnv, e: SimEventMap["bounce"]): void {
   fx.count("bounce");
   const { ctx, rng } = fx;
   const g = ctx.sim.world.get(e.grenadeId) as ProjectileEntity | undefined;
-  if (fx.hidden(g?.team ?? null, e.x, e.y, e.z)) return;
+  if (fx.hidden(g ? fx.ownerOf(g) : null, e.x, e.y, e.z)) return;
   const k = Math.min(1, e.speed / 8);
   const hard = e.surface === "stone" || e.surface === "metal";
   if (hard) {

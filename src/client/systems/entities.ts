@@ -42,7 +42,7 @@ export function entitiesSystem(): ClientSystem {
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const offs: (() => void)[] = [];
 
-  const visible = (ctx: ClientContext, r: EntityRenderer, e: Entity): boolean => (r.visible ? r.visible(ctx, e, pose) : seenByEye(ctx, e.team, pose.x, pose.y, pose.z));
+  const visible = (ctx: ClientContext, r: EntityRenderer, e: Entity): boolean => (r.visible ? r.visible(ctx, e, pose) : seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z));
 
   return {
     name: "entities",

@@ -1,7 +1,9 @@
 /**
  * Team sight (the radar's spotting, as in CS: an enemy shows while your team
  * sees it). Once a tick, after the world's phases — everyone has moved, every
- * cloud has aged — each team learns which enemies it sees now:
+ * cloud has aged — each team learns which enemies (sim/teams/teams.ts
+ * `hostile`) it sees now; a team hostile to itself (a free-for-all) shares
+ * nothing, its members see for themselves (the radar's local eye):
  *
  * - **by eye**: any living member who has the enemy on its screen (the
  *   rules' view round it, leaned along its aim: `inBotView`, what a player
@@ -31,6 +33,7 @@ import { blindness } from "./damage/status";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
 import type { Sighting, SimState, Soldier } from "./state";
+import { hostile, REL, sharesSight, teamRelation } from "./teams/teams";
 import { withinVisibility } from "./weather";
 
 /** The status a drone or a flare doses on what it spots (content/statuses.ts): its dosing member's team sees the bearer. */
@@ -81,9 +84,10 @@ export function stepTeamSight(ctx: SimContext): void {
     if (!a.alive) continue;
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!;
-      if (!b.alive || b.team === a.team) continue;
-      const aLooks = !markedNow(st, a.team, b.id, now) && inView(st, a, b);
-      const bLooks = !markedNow(st, b.team, a.id, now) && inView(st, b, a);
+      if (!b.alive) continue;
+      // Each side looks for its enemies, if its team shares what it sees (a free-for-all's members see for themselves).
+      const aLooks = hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now) && inView(st, a, b);
+      const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && inView(st, b, a);
       if (!aLooks && !bLooks) continue;
       // Eye to eye is mutual: one line serves both ways.
       if (!soldiersSee(ctx.map, st.smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
@@ -118,21 +122,22 @@ function mark(st: SimState, team: number, enemy: Readonly<Soldier>, by: number, 
   r.life = enemy.deaths;
 }
 
-/** A living soldier wearing `spotted` from a member of another team is seen by that team (its dose's `by`). */
+/** A living soldier wearing `spotted` from an enemy is seen by the enemy's team (its dose's `by`), if that team shares its sight. */
 function spottedByDevices(st: SimState, now: number): void {
   for (const s of st.soldiers) {
     if (!s.alive || s.status.length === 0) continue;
     for (const inst of s.status) {
       if (inst.id !== SPOTTED || !(inst.amount > 0)) continue;
       const spotter = soldierById(st, inst.by);
-      if (spotter && spotter.team !== s.team) mark(st, spotter.team, s, spotter.id, now);
+      if (spotter && hostile(st, spotter, s) && sharesSight(st, spotter.team)) mark(st, spotter.team, s, spotter.id, now);
     }
   }
 }
 
 /**
  * Records no longer worth keeping, dropped silently: the enemy left the game,
- * joined the team, or came back from the dead (a new life: `life` differs).
+ * is no longer the team's enemy (or the team no longer shares its sight), or
+ * came back from the dead (a new life: `life` differs).
  * An enemy lying dead keeps its record (unseen) until it respawns.
  */
 function forgetStale(st: SimState): void {
@@ -141,7 +146,7 @@ function forgetStale(st: SimState): void {
   for (let i = 0; i < list.length; i++) {
     const r = list[i]!;
     const s = soldierById(st, r.id);
-    if (!s || s.team === r.team || (s.alive && s.deaths !== r.life)) continue;
+    if (!s || !sharesSight(st, r.team) || teamRelation(st, r.team, s.team) !== REL.Enemy || (s.alive && s.deaths !== r.life)) continue;
     list[k++] = r;
   }
   list.length = k;

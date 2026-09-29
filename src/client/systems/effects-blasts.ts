@@ -130,7 +130,7 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   cam.shake(0.25 + 0.75 * near);
   if (me && d > 0.1) cam.kick(((me.x - e.x) / d) * 0.35 * near, ((me.y - e.y) / d) * 0.35 * near);
   if (near > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: 0.3 * near * near, age: 0, life: 0.18 });
-  if (fx.hidden(ctx.sim.soldier(e.ownerId)?.team ?? null, e.x, e.y, e.z)) return;
+  if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   fireball(fx, e.x, e.y, z);
   blastSmoke(fx, e.x, e.y, z);
   groundRing(fx, e.x, e.y, z);
@@ -249,7 +249,7 @@ export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : 99;
   if (d < 14) fx.screenFlashes.push({ color: [1, 1, 1.05], amount: 0.25 * (1 - d / 14), age: 0, life: 0.12 });
   ctx.camera.shake(0.12 * Math.max(0, 1 - d / 14));
-  if (fx.hidden(ctx.sim.soldier(e.ownerId)?.team ?? null, e.x, e.y, e.z)) return;
+  if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   ctx.glow.spawn({ x: e.x, y: e.y, z: e.z + 0.2, life: 0.14, size: 1.2, sizeEnd: 2.2, color: [10, 10, 11], kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.1 });
   const sparks = fx.budget(ctx.glow, 26, TIER.Normal);
   for (let i = 0; i < sparks; i++) {

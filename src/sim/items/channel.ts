@@ -19,8 +19,10 @@ import type { SimContext } from "../context";
 import { setScope } from "../loadout";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { itemOf, type Busy, type ItemInstance } from "./inventory";
+import { heldDef, itemOf, type Busy, type ItemInstance } from "./inventory";
 import { cancelReload } from "./reload";
+import { releaseTrigger } from "./trigger";
+import { ownHands } from "./wielder";
 
 /** What `stepChannel` found: no channel (or it was cancelled), one still running, or the one that has just run its time. */
 export type ChannelStep = null | typeof RUNNING | { readonly done: Busy; readonly item: ItemInstance };
@@ -31,11 +33,13 @@ export const RUNNING = "running";
 /**
  * Begin a channel of `time` seconds on item `it`, started by an action of
  * kind `what`; `hold` is the button it needs held all along (0: none). The
- * reload and the scope stop.
+ * reload and the scope stop, and the trigger is let go.
  */
 export function startChannel(ctx: SimContext, s: Soldier, what: string, it: ItemInstance, time: number, hold: number): void {
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
+  // A burst under way ends, a charge is lost (a worn toggle while a gun is in hand).
+  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), heldDef(s));
   s.busy = { what, ref: it.uid, left: time, total: time, item: it.def, hold };
   ctx.emit("busy", { soldierId: s.id, what, item: it.def, state: "start", time });
 }

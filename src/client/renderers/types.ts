@@ -22,8 +22,9 @@ export interface EntityRenderer<E extends Entity = Entity> {
   /** Once a frame, before anything is drawn, seen or not: what it animates between ticks (a dummy's rig, a clock). */
   update?(ctx: ClientContext, frame: FrameInfo): void;
   /**
-   * Is it drawn? Default (the system's): unless it is an enemy's (a team the local player is not on) the local eye
-   * cannot see at its height (`Visibility.canSee`); what belongs to nobody (team -1) always is. `pose`: interpolated.
+   * Is it drawn? Default (the system's, renderers/fog.ts): unless the local eye cannot see it at its height
+   * (`Visibility.canSee`) and it is not the local player's own or a friend's; what belongs to no team (-1) always is.
+   * `pose`: interpolated.
    */
   visible?(ctx: ClientContext, e: E, pose: Pose): boolean;
   /** Draw one entity at its interpolated pose (the renderer may move `pose`: it is the frame's scratch). */

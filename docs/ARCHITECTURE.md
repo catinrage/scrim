@@ -36,9 +36,10 @@ One rendered frame (`client/game.ts`, `Game.advance`):
    budgets lights, copies the smoke clouds from the sim → `FrameView` → `Renderer.render()`; `ClientContext.stats`
    records what was drawn.
 
-Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion rows (eye + shadowed lights, props cutting the light rows) → decal
+Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
+rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
 clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → scene ray cast (writes depth; the
-weather-free program in clear weather) → alpha entities (soldiers, dummies and dropped weapons write depth) → lit
+lean program while neither the weather shows nor a light crosses smoke) → alpha entities (soldiers, dummies and dropped weapons write depth) → lit
 particles → weather (rain, splashes, snow) → additive entities + glow particles →
 afterimage capture → shock → six-level bloom → composite. Every pass can be timed on the GPU (`render/gpu-timer.ts`,
 `__echo.ext.perf`).
@@ -52,8 +53,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/core/` | Ported from Sonic Sense: `events` (typed emitter), `rng`, `math`, `noise`, `input` (`KEY_BINDINGS`: PLAN §4 keys plus G = drop; mouse buttons, wheel, stick aim) |
 | `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random`. Track notes: [tracks/sim.md](tracks/sim.md) |
 | `src/sim/types.ts` | Tick rate (64 Hz), units, ids (`Team`, `WeaponId`, `GrenadeKind`; the slots gave way to the inventory's categories in P3b), body constants |
-| `src/sim/command.ts` | `Command`, `BUTTON` bits, edge helpers, `sanitizeCommand` |
-| `src/sim/state.ts` | `SimState` (incl. `rules`, the world's `entities` and `nextMapId`, the changed tiles `tiles`, each team's `sightings`, the inventory's `nextItemUid`), `Soldier` (incl. `bot: BotBrain`, its status effects `status`, what it carries: `items`, `hand`, `lastHand`, `picks`, `busy`), `SmokeCloud`, `SimRules`, `Sighting` |
+| `src/sim/command.ts` | `Command` (P3c appended the optional `aimZ`, `item`, `equip`, `seat`), `BUTTON` bits (P3c: `Gadget`), edge helpers, `sanitizeCommand` (`AIM_Z_MAX`, `AIM_DIST_MAX`, `SEAT_MAX`) |
+| `src/sim/state.ts` | `SimState` (incl. `rules`, the world's `entities` and `nextMapId`, the changed tiles `tiles`, each team's `sightings`, the inventory's `nextItemUid`), `Soldier` (incl. `bot: BotBrain`, its status effects `status`, what it carries: `items`, `hand`, `lastHand`, `picks`, `busy`; P3c: the command's `aimZ`, a burst's `burstLeft`, a trigger's `charge`), `SmokeCloud`, `SimRules`, `Sighting` |
 | `src/sim/events.ts` | `SimEventMap` (every event in the plan, plus `leave` / `reset`) and the `SimEvent` union |
 | `src/sim/sim.ts` | `Sim` (implements `SimContext` = `state`, `map`, `world`, `hooks`, `emit`, `context.ts`): `step(commands)` (the soldiers, then the world's phases; `PHASE_STEPS` for what is not an entity yet: the status effects, the smoke), `addSoldier`, `removeSoldier`, `reset`, `setSkin`, `give` (an item: the give-weapon picker), `rules`, `stateHash`, `events`, `log` |
 | `src/sim/damage/` | The damage model (foundation F2, [design/foundation.md](design/foundation.md) §3.4, §5.2 P2): `types.ts` (`DamageInfo`, `DamageTypeDef`, `ResistanceProfile`, `HitZone`, `StatusDef`, `StatusInstance`, `TileChange` …), `damage.ts` (`applyDamage`: the one path every blow takes; `falloffDamage`, `absorbArmour`), `profiles.ts` (`resist`: scale, hit zone, facing armour, threshold; `hitZone`, `throughArmour`, `faceHit`), `status.ts` (`applyStatus`, `statusAmount`, `blindness`, `blindHold`, `deafness`, `statusMod`, `cleanse`, `endStatusesAtDeath`), `status-phase.ts` (`stepStatuses`: hold, fade, damage pulses), `heal.ts` (`heal`), `tiles.ts` (`damageTile`, `changeTile`, `tileHp`) |
@@ -64,9 +65,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/world/` | The world (foundation F1, [design/foundation.md](design/foundation.md) §3.3): `entity.ts` (`Entity`, `EntityKindDef`, `InteractDef`, `BodyShape`, `PHASE`, `PHASES`, `LAYER`, `MAP_IDS`), `kinds.ts` (`entityKinds()` = ENTITY_KINDS, `kindOf`, `addTestKind`), `world.ts` (`World`: the store over `state.entities` — `spawn`, `place`, `remove`, `get`, `all`, `runPhase` — and the hash's `near`, `along`, `verify`), `spatial-hash.ts` (`SpatialHash`, `HASH_CELL` 4 m, `HASH_PAD` 1 m), `interact.ts` (E: `interact`, `interactable`) |
 | `src/sim/placements.ts` | `SPAWNERS`: a map placement's kind → the entities it makes at populate (`item` → an item spawn); `spawnPlacements` |
 | `src/sim/smoke.ts` | `smokeExtent(cloud)`: radius and density by age — shared by LOS, the renderer's fog and the smoke visuals |
-| `src/sim/soldiers.ts` | Movement (run speed by weapon, accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
+| `src/sim/soldiers.ts` | Movement (run speed by weapon × the load, `items/weight.ts`; accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
 | `src/sim/content/` | The content registries (foundation P3a; [design/foundation.md](design/foundation.md) §3.2, §3.5): `categories.ts` (the eight inventory categories, 0–3 today's slots), `ammo.ts` (kinds of round), `items-legacy.ts` (today's five weapons and three grenades as item definitions, every number the old table had; the grenades' `PIN_TIME` / `THROW_TIME` / `REDRAW_TIME`), `kits.ts` (P3b: `SANDBOX_KIT`, what a soldier spawns with; `RACK_DEFAULTS`; P7a: `BOT_PRIMARIES`, the roster's bots' — data, not registries), `index.ts` (`CATEGORIES`, `AMMO`, `ITEMS` filled in one order, `CONTENT_REGISTRIES`, `contentHash`) |
-| `src/sim/items/` | Items v2, the sim side (foundation P3a, P3b): `types.ts` (`ItemDef`, the eleven `ActionDef` shapes, `TriggerDef`, `SpreadDef`, `AmmoUse` / `ReloadDef` …), `behaviours.ts` (`ActionBehaviour`, the `BEHAVIOURS` code registry by action kind), `trigger.ts` (`pullTrigger`: the trigger gate every firing behaviour goes through), `hands.ts` (`stepHands` once per tick per living soldier: timers, switching, E / G, reload, `useHeld`, recovery), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `mountOf`, `MUZZLE_DISTANCE`), the behaviours `hitscan.ts` (one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`), `melee.ts` (a swing), `throw.ts` (pin, hold, throw: `throwGrenade`), `zoom.ts` (`scopeTo`); `targets.ts` (who a round or a blade can hit); the inventory (P3b): `inventory.ts` (`ItemInstance`, `newItem`, `held`, `heldDef`, `handCategory`, `pickOf`, `owns`, `carried`, `nextOnBelt`, `stow` / `unstow`, `bestItem`, `lastFallback`, `fillKit`, HANDS), `switching.ts` (`equip`, `switchTo`, `cycleCategory`, `handleSwitching`: keys, a belt's key again, the wheel, Q; `useUp`: a kind used up in hand), `reload.ts` and `spread.ts` (moved here). Events name items by id (P7a): nothing converts an item to a legacy id |
+| `src/sim/items/` | Items v2, the sim side (foundation P3a, P3b): `types.ts` (`ItemDef`, the eleven `ActionDef` shapes, `TriggerDef`, `SpreadDef`, `AmmoUse` / `ReloadDef` …), `behaviours.ts` (`ActionBehaviour`, the `BEHAVIOURS` code registry by action kind), `trigger.ts` (`pullTrigger`: the trigger gate every firing behaviour goes through), `hands.ts` (`stepHands` once per tick per living soldier: timers, switching, E / G, reload, `useHeld`, recovery), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `mountOf`, `MUZZLE_DISTANCE`), the behaviours `hitscan.ts` (one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`), `melee.ts` (a swing), `throw.ts` (pin, hold, throw: `throwGrenade`), `zoom.ts` (`scopeTo`); `targets.ts` (who a round or a blade can hit); the inventory (P3b): `inventory.ts` (`ItemInstance`, `newItem`, `held`, `heldDef`, `handCategory`, `pickOf`, `owns`, `carried`, `nextOnBelt`, `stow` / `unstow`, `bestItem`, `lastFallback`, `fillKit`, HANDS), `switching.ts` (`equip`, `switchTo`, `cycleCategory`, `handleSwitching`: keys, a belt's key again, a given item — `holdItem` —, the wheel, Q; `useUp`: a kind used up in hand), `reload.ts` and `spread.ts` (moved here). Events name items by id (P7a): nothing converts an item to a legacy id. The mechanics (P3c): `weight.ts` (`load`), `carry.ts` (`carryItems`: once a tick over everything carried), `heat.ts`, `spin.ts`, `regen.ts` (magazines that refill, batteries), `modes.ts` (`fireOf`: the Fire a mode makes), `channel.ts` (`Soldier.busy`: channelled uses), `passives.ts` (worn equipment in `applyStatus`), and the behaviours `toggle.ts` (modes, on / off, `Command.equip`'s worn toggles), `consume.ts`, `deploy.ts`, `detonate.ts` |
 | `src/sim/items/switching.ts`, `items/reload.ts`, `loadout.ts` | Keys by category, the wheel, Q, a belt's next kind; reloads of an item's `ReloadDef` in a pair of hands (magazine stages, shells), `stageDuration`, `reloadOf`; `heldItem` (the gun or blade in hand), `setScope`, `resetLoadout` (the kit), and the tests' and debug API's shortcuts `putIn` / `holdNow` / `armWith` |
 | `src/sim/items/spread.ts`, `hitscan.ts`, `death.ts` | Spread cone of an aimed action in a hand state (`coneOf`; `spreadCone(s)` for the crosshair; the stance's steadiness × the statuses' accuracy), recoil patterns + seeded jitter; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at the muzzle's height, then circles); death (`killSoldier`: the score, the respawn clock, the statuses that end with it, the gun flung along the blow, `dropOnDeath`) |
 | `src/sim/drops.ts`, `pickup.ts`, `respawn.ts`, `dummies.ts` | Items on the floor and racks as entities (`PICKUP`: the very item instance let go of; `RACK`: `spawnDrop`, tumble, settle; racks and item spawns that refill with a fresh one, `placeRack`); E's use of an item (`pickUp`), G drop, swaps, `give` (`pickup.ts`); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies (`DUMMY`) |
@@ -76,7 +77,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
 | `src/sim/weather.ts` | Weather as the sim sees it (weather round, [tracks/weather.md](tracks/weather.md)): `windAt(rules, time)` (the one wind: the rules' base with deterministic gusts and veer; smoke drifts on it, and every drawing of wind reads the same function), `withinVisibility`, `CLEAR_VISIBILITY`, `DEFAULT_WIND` |
 | `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
-| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events (less far deafened), A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`) |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-blind.ts`, `bot-arms.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events (less far deafened), A* with shortcuts, unstick and give way; flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`); what they fight with (`bot-arms.ts`, P3c: the items' hints `ItemDef.bot` — `hintsOf` —, and `weaponChoice` over everything carried, raised by `Command.item`) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` (Dust Valley appended: floors asphalt / concrete / gravel, walls rock / concrete, flags `Lane` / `Paint` / `Bay`, prop `streetlight` + `STREET_ARM`, `PropSpec`, `MapDef.props` / `entities` / `roads` / `radarRange`, `MapData.entities` / `roads`) |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`), then the def's props anywhere, typed placements and road graph, all checked |
 | `src/sim/map-placements.ts` | What a map places for what comes next: `EntityPlacement` `{ kind, x, y, angle, params }`, the `PLACEMENT_KINDS` registry (car, pickup, humvee, tank, mg, mortar, drone-station, item: category, footprint, open sky), footprint helpers; the `RoadGraph` (nodes, edges with widths and kinds) and its checks (`roadsConnected`, `roadProblems`, `roadNeighbours`) |
@@ -100,6 +101,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (`HOLDS` by an item look's hold style, moved by its `holdOffset`; `WEAPON_GEOMETRY`: today's models' anchors), `actions` / `reloads` / `keys` (keyframed actions: reload keys by the look's reload style on its model's anchors, cycle keys by its cycle style), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well), `fall-room` (`layFall`: a body goes down on its own floor, short of walls and props), `fallen` (+ `lyingPoint`: where the fog of war judges a fallen body), `skins` (the team skins' one table: `SKINS`, `pickedSkin`) |
 | `src/client/looks/` | Item looks (foundation F7, P7a; [design/foundation.md](design/foundation.md) §3.10, §5.2 P7a): `types.ts` (`ItemLook`, `GunLook`, `GrenadeLook`, `SoundLook`, `ShotVoice`, `IconDef`, the style ids), `item-looks-legacy.ts` (today's eight), `icons.ts` (`ICON_DEFS`, `WORLD_ICON`), `fire-styles.ts` (`FIRE_STYLES`), `anchors-legacy.ts` (today's models' anchors), `index.ts` (`ITEM_LOOKS`, `ICONS`; `lookOf`, `iconOf`, `itemAnchors`, `firesPellets`, `strikeOf`, `FALLBACK_ITEM`, `CLOUD_CANISTER`); beside them the model atlas's models (P7b: `models.ts`, `model-*.ts`; `model-items.ts` draws an item with its look's model) |
 | `src/client/wall-splash.ts`, `wall-splash-marks.ts`, `face-marks.ts`, `blood-pool.ts` | Pure geometry for the effects (effects track): the spray behind a shot body and where it marks walls (the one line rule), its drips and the pool at the wall's foot; bullet holes and blast soot on faces; the pool under the dead (smooth growth, the move rule when a blast shoves the body). `client/rig/fallen.ts`: where each fallen body lies, published by the soldier system for the effects |
+| `src/client/smoke-light.ts` | Light through smoke (smoke-lights round, [tracks/smoke-lights.md](tracks/smoke-lights.md)): `SMOKE_LIGHT`, the per-light cull (`smokeMask`, `markSmokeLights`: which lights' reach touches a cloud), the smoke rows (`smokeRow`: s0, s1 and ten steps of the smoke a light's ray crosses), their reading (`rowDepth`, `rowTransmit`: the full layer whole, the fading band half), `transmit` / `glowTransmit` (a surface / the smoke's own glow), the exact reference `pathDepth`; the CPU twin of `render/glsl/smoke-light.ts` |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/weather.ts`, `weather-sky.ts`, `lightning.ts`, `weather-roofs.ts`, `weather-cover.ts` | The weather (weather round, [tracks/weather.md](tracks/weather.md)): `WeatherState` (`ClientContext.weather`: the panel's preset eased into a mix, the ground's memory — wet, puddles, snow cover —, the roofs' drain, the lightning), `rulesOf` (the sim's wind, visibility 3.912 / σ and step hearing), `PRECIP_BUDGET`; `overcastSky` / `lightningSky` on the frame's `SkyView`; strikes and their flicker; where roofs drip; where snow lies and the lee of walls (CPU twins of the scene shader's rules) |
 | `src/client/tracer.ts` | `TRACER_SPEED` (300 m/s, PLAN §4), `tracerTime()` and `firesTracers` / `TRACER_SOURCES` (a blow's source flies as tracers: the hitscan items, read from ITEMS): the effects show what a bullet strikes when its tracer gets there (`FxEnv.whenTracerArrives`), and the audio plays the impact, the body hit, the marker's tick and the hurt then too (a cue's delay is game time: `realDelay` stretches it in slow motion); `TracerClock` (each shooter's last muzzle from the sim's `shot`; jobs keyed by body on the tracers' own clock: game seconds added up frame by frame, as the tracer particle and the effects' delays age) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
@@ -211,6 +213,14 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   height (barrels, the well, racks, the range signs' boards) are no stems: level bullets and eye-to-eye sight pass
   over them, and their floor dead zones are not modelled. A bullet that runs out of range over a low block
   lands on its top (`impact` z = the top, nz 1, the top's surface). Notes: [tracks/heights.md](tracks/heights.md).
+- **One vertical aim** (`traceShot` in `sim/shot-line.ts`; the crouch round, foundation P3c): a round flies in a
+  straight line from the muzzle (the wielder's chest) through its aim point. By default — the aim every soldier takes
+  without a thought — chest to chest: the chest of the first body along the aim in plan where the round enters it,
+  else level (standing to standing that is `traceRay`, to the bit). A command's `aimZ` (at `aimDist`, sanitised to
+  0..20 m; `Soldier.aimZ`, `Wielder.aimZ`: null for none) replaces the default: the line goes on past it to the first
+  solid, the floor (coming down) or the first body whose band — the floor to its stance's top — it crosses inside its
+  circle, through the side or down through the top. The client sends no `aimZ` for a gun (a drone overhead and a mine
+  on the floor will); bots never do (`reaches()`, their fire discipline, is chest to chest).
 - **Line of sight** is one rule, `lineOfSight(map, smokes, ax, ay, bx, by, az = 0, bz = 0)` in `sim/los.ts`: the line
   rule between the two heights, and a cloud at density ≥ `SMOKE_BLOCKS_SIGHT` hides what lies more than
   `SMOKE_SEE_DEPTH` (0.75 m) into it along the line (per cloud; a grazing chord hides nothing). Soldiers see each
@@ -325,14 +335,22 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (the blade swung), `explode.item`, `flash.item`, `smoke.item` (what was thrown); `ProjectileEntity.item` is the item
   thrown (its look), beside `def`, what flies. Gone: `sim/items/legacy.ts`, `DamageSource`, `shownSource`;
   `sim/weapons-data.ts` (a test fixture now). `grenadeOf` (sim/grenades.ts): only today's three grenades fly (P4).
-- **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
-  (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
-  which the bot fires walking in until the target is well inside the primary's reach.
+- **Appended state** (foundation P3c): `Soldier.aimZ`, `burstLeft`, `charge` (the last two also `HandState`'s),
+  `ItemInstance.locked`, `regen`, `Busy.item`, `hold`; `Command.aimZ`, `item`, `equip`, `seat` (optional),
+  `BUTTON.Gadget`; types `BotHints.reach`, `Passive.recharge`, `StatusDef.heal`, `WORN_SLOTS`, `ButtonState.bit`,
+  `ActionBehaviour.finish`, `EntityKindDef.deploy` / `detonate`, `DeploySpot`; content: today's weapons' `bot` hints,
+  the `mending` status. Events appended: `charge`, `overheat`, `busy`, `toggle`, `use`, `deploy`, `detonate`; the
+  `entityEnd` reason "replaced".
+- **Bots on long sightlines** (M6; the hints since P3c: `ItemDef.bot`, `BOT.swapBack`): no gun is fired from beyond
+  its reach (its hints' `fireRange`: Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a gun out of
+  reach gives way to a lesser one that reaches (`weaponChoice`, `sim/bot-arms.ts`: its guns best first, the knife
+  last), which the bot fires walking in until the target is well inside the better one's reach. An item without
+  hints is never a bot's weapon.
 - **Items** (foundation P3a, [design/foundation.md](design/foundation.md) §3.5): everything a soldier holds is an
   `ItemDef` in `ITEMS` (`src/sim/content/`), plain frozen data — a category (`CATEGORIES`: its index is today's slot),
   a weight, `ammo` (the rounds it loads from `AMMO`, magazine, reserve, a `ReloadDef`) and one `ActionDef` per button,
   Fire and Alt, whose `kind` picks the behaviour that runs it (`BEHAVIOURS`, `src/sim/items/behaviours.ts`: hitscan,
-  melee, throw and zoom today). The sim reads the definition of what is in hand (`heldDef(s)`), never an item's id, so
+  melee, throw and zoom for today's eight; toggle, consume, deploy and detonate since P3c). The sim reads the definition of what is in hand (`heldDef(s)`), never an item's id, so
   an item that is only data fires, swings and moves by its own numbers (`tests/sim-items-behaviours.test.ts`).
   `stepHands` keeps the old order and `useHeld` the old button order (a zoom Alt on its press → R → Fire → Alt's own
   action while Fire is up); every firing behaviour goes through `pullTrigger` (the kept press, dry fire, the shell
@@ -359,15 +377,30 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (`Soldier.items`: `ItemInstance` — its own `uid` from `state.nextItemUid`, `def`, `count` (a stack), `mag`,
   `reserve`, `ammo`, `mode`, `heat`, `spin`, `on`) by category index, then in the order they came; `hand` is the uid
   in hand (-1: nothing — a dead soldier whose gun flew; `heldDef` is then HANDS, bare hands), `lastHand` what Q goes
-  back to, `picks` per category the uid last held in it (what its key raises), `busy` a channelled use (null: none, P3c
-  brings the first). `Command.slot` is a category's index (sanitised to `CATEGORIES`): keys 1–4 as ever, 5–7 heavy,
+  back to, `picks` per category the uid last held in it (what its key raises), `busy` a channelled use (null: none; P3c's
+  `items/channel.ts`). `Command.slot` is a category's index (sanitised to `CATEGORIES`): keys 1–4 as ever, 5–7 heavy,
   deployables, consumables; a belt (a category that cycles: the grenades) moves to its next kind still carried on its
   key again; the wheel steps through the categories that hold something; Q falls back, when what was left is gone, to
   the one before it, then the knife, sidearm, primary, grenades, heavy, deployables, consumables. A kind used up stays
   on its belt at 0 until the next spawn (`carried`: one left, or infinite ammo); a throw uses one up (`useUp`: the next
   of it after its `redraw`, else the belt's next kind, else what was held before, else the best). Pickups carry the
   very instance let go of (magazine, reserve, uid); racks and item spawns a fresh one; E into a full category lets go
-  of its pick (a gun tossed aside), `give` the same. The spawn kit is data (`content/kits.ts`).
+  of its pick (a gun tossed aside), `give` the same. The spawn kit is data (`content/kits.ts`). A load over 8 kg
+  slows its soldier (`load`, `items/weight.ts`: 2.5 % of the run speed a kilogram, to 0.6; today's loadouts weigh
+  5.7–6.9 kg). `Command.item` raises a given item as its key would.
+- **Item mechanics** (foundation P3c, `src/sim/items/`; every one proven by test-only items, none used by today's
+  eight): the trigger's `burst` (count rounds per press at its own rate) and `charge` (hold to charge; fires full or
+  on release); `spin` (spins up while its button is held; `needsSpin` fires only at full spin) and `heat` (rounds heat
+  it; at `lockAt` it overheats — nothing fires — until it cools to `unlockAt`; the HUD's heat bar); `modes` (a mode
+  reshapes Fire: `fireOf`) and the `toggle` behaviour (the next mode, or on / off, at once or over a channel); worn
+  equipment (carried, never held; `Command.equip` toggles a worn slot over its toggle time; while on, its passive
+  keeps statuses its tags block off and scales doses — `applyStatus` — and its battery drains); `AmmoUse.regen`
+  (magazines that refill while not fired); channels (`Soldier.busy`: a consumable used, a deployable placed, a
+  toggle's time — the hands busy, cancelled by letting go, a switch, a drop or death); `consume` (heal — over time
+  as `mending` —, cleanse by tag, refill reserves), `deploy` (an entity kind's `deploy` factory at a spot on the
+  floor, ahead or on a wall; `maxOwned`) and `detonate` (every entity of a kind the soldier owns, through the kind's
+  `detonate`). `carryItems` runs heat, spin, regen and batteries after the hands each tick. Details and the recipes
+  for the items of phases 3–6: foundation §5.2 P3c.
 
 ### Maps
 
@@ -438,7 +471,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
 - `camera`, `time`, `dt`; `sky` (sun direction/colour/softness, sky and ground ambient, covered ambient, AO strength,
   time of day, wind, heat, and `casters?`: ≤ `MAX_CASTERS` (16) prop sun-shadow casters, `CasterView`); `fog` (eye,
   enabled, outside dim/desaturate/cool, 150° focus cone);
-  `lights` (≤ 16: position + height, colour, radius, cone, `shadowRow`); `shocks` (≤ 8: ring or heat haze);
+  `lights` (≤ 16: position + height, colour, radius, cone, `shadowRow`; appended in the smoke-lights round
+  `smokeMask?` / `smokeGround?`: the clouds its reach touches and their ground, set by the FrameBuilder's
+  `markSmokeLights`); `shocks` (≤ 8: ring or heat haze);
   `smokes` (≤ `MAX_SMOKES` = 16, the sim's own cap, so the eye's row, `Visibility.canSee` and the bots always agree;
   from the sim via `smokeExtent`); `entities` (`EntityDraw.depth?`: soldiers, dummies and dropped weapons write
   depth, so brass or blood on the floor under them is hidden); `glow` and `lit` particle batches; `decals` (new
@@ -456,7 +491,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   `LIGHT_FALLOFF` 0.35; a muzzle flash by day uses 0 and reaches further, so its shadows read against the sun). Appended in the
   weather round: `uWeather` (rain, snow, mist, extinction σ), `uWeather2` (wet, puddles, snow cover, sight: the eye
   row's reach), `uWeather3` (blowing dust, blowing snow, flash, storm), `uWeather4` (the flash's direction,
-  overcast), `uWeather5` (the mist's and the sand's drift).
+  overcast), `uWeather5` (the mist's and the sand's drift). The smoke-lights round fills `uLightD`'s y, z, w (smoke
+  rows 1 / 0, the ground its clouds stand on, the mask of its clouds) and appends `uSmokeLit` (x: lights crossing
+  smoke, `SMOKE_LIT` in GLSL).
 - **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
   every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Every row is the one 2.5D line rule
   per angle from an origin at a height: row 0 the eye (`EYE_HEIGHT`; its reach also cut `SMOKE_SEE_INTO` into dense
@@ -470,7 +507,11 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   as the eye on the open floor — palm trunks, the floodlight's pole — exactly the sim's `GameMap.stems`, fix round).
   `client/sight.ts` is the CPU
   reference (`occlusionRows(grid, eye, smokes, lights, casters)`); the world `occlusion` scenario compares the two
-  texel by texel.
+  texel by texel. **Smoke rows** (smoke-lights round): the texture is `OCC_TEX_ROWS` tall; above the occlusion rows,
+  light i's `SMOKE_ROW_TEXELS` (3) rows from `SMOKE_ROW0` hold, per angle, where its ray first enters and last leaves
+  the clouds its reach touches (s0, s1) and the smoke crossed at ten steps between them ((k/10)^1.5 of the way),
+  written only while a light crosses smoke (`glsl/smoke-light.ts smokeRowTexel`; `client/smoke-light.ts smokeRow` is
+  the CPU reference, the `smoke-lights` scenario compares them texel by texel).
 - **LIGHTING** (`glsl/lighting*.ts`, one module for floors, walls, entities and lit particles): `occRow(row, dir)`,
   `occReach`, `lightShadow(i, pos)` (reads the two nearest texels and blends their shadows), `pointLights`,
   `sunShadow(pos, n)` = roof × `sunMarch` (exact walk of the height field, soft penumbra) × `casterShadow`
@@ -479,8 +520,13 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   war: `visibilityAt(p, z)`, `visibility(p)`, `seenAtZ(p, z)`, `seenAt(p)`, `applyFogAt(col, p, z)` (entities and
   particles at their height; soldiers and dummies at `EYE_H`: `bodyOutAt`), `applyFog(col, p)` (on the ground),
   `applyFogSurface(col, pos, n)` (the scene; wall faces at the face point's height). Props finish through `propOut`
-  (fogged at their own height over their base); the arcade's awnings through `roofOut` (always seen, like the roof
-  they hang from, only the focus cone dims them; fix round).
+  (fogged at their own height over their base; veiled inside a smoke cloud as a body is, smoke-lights round); the
+  arcade's awnings through `roofOut` (always seen, like the roof they hang from, only the focus cone dims them; fix
+  round). Light through smoke (smoke-lights round, `glsl/smoke-light.ts`): `pointLights` dims each light crossing
+  smoke by the smoke on its path (`lightSmoke`: the smoke rows) and by `gLightVeil` (the scene's veil over the point:
+  a lamp's pool under a cloud is hidden as a body is); `smokeGlow` (the light the smoke over a point scatters to the
+  camera, the scene adds it × (1 − veil)); `smokeLampMask` / `smokeLampsIn` (a cloud's puffs lit per fragment by the
+  lights that can reach them, `lightSmokeGlow`: the beam and the light scattered on inside the cloud).
 - **Weather** (weather round, [tracks/weather.md](tracks/weather.md)): the scene lays snow before the decals and
   blowing sand and snow and the wet after them (`glsl/weather-surface.ts`), stretches highlights on a water film
   (`specLobe`), and adds the mist after the fog of war, with it on or off (`glsl/weather-mist.ts`, in `applyFogAt` /
@@ -488,8 +534,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   and `roofOut` at `rayPoint(z)`, `bodyOutAt` at the body's point, shadows and rings through `mistOver`; the fog of
   war keeps its own judging point: `warFogAt`), glows scatter and flames dim by `mistTransmit`. The renderer builds
   weather-free copies of the scene (`SCENE_CLEAR_FS`), every entity look and both particle batches
-  (`render/weather-free.ts`, `#define NO_WEATHER`) with the rest, draws them whenever `weatherOnScene(view.weather)`
-  is false, so clear weather costs nothing.
+  (`render/weather-free.ts`, `#define NO_WEATHER`, and since the smoke-lights round `NO_SMOKE_LIGHT`) with the rest,
+  draws them whenever `weatherOnScene(view.weather)` is false and no light crosses smoke (`lightsCrossSmoke`), so
+  clear weather without smoke-crossing lights costs nothing.
   Rain, splashes and snow are the weather pass (`render/weather.ts`), after the lit particles, before the additive
   entities; a lightning flash is the sun for its moment (`client/weather-sky.ts` `lightningSky`).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`, `-looks.ts`): a new
@@ -619,10 +666,13 @@ skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on
 
 `KEY_BINDINGS` (keyboard) plus the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
-arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, 1–7 the categories (`SLOT_ACTIONS`: 1–4 the
+arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, C crouch, V the gadget (the d-pad's right; the
+arm slot's action, unread until the riot shield), 1–7 the categories (`SLOT_ACTIONS`: 1–4 the
 primary, sidearm, knife, grenades — 4 again cycles the grenade kind —; 5–7 heavy, deployables, consumables),
 wheel / Q next, previous, last, Space respawn; Tab, M (the radar's zoom), F1 / `` ` `` and Esc are the ui track's (scoreboard, radar, panel,
-pause). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
+pause). The sampler also carries a vertical aim when the aim has one (`Aim.z` → `Command.aimZ`), and one-tick
+requests with no key yet (foundation P3c): `holdItem(uid)` (`Command.item`), `toggleWorn(slot)` (`Command.equip`),
+`takeSeat(index)` (`Command.seat`). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
 throw's distance); alt does nothing with a grenade in hand.
 `tests/integration-controls.test.ts` drives every binding through the sampler into the sim, and the `live` scenario
 does it with real key, mouse and wheel events. The ui appended gamepad menu actions (`menuUp`, `menuDown`,
