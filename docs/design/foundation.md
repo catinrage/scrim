@@ -2066,8 +2066,8 @@ know:
   is still data only — a cone of damage behind the muzzle in `fireProjectile`. The grenade launcher: `solve-low`, a
   `ballistic` 40 mm with an `arm` of 10–15 m and `bounce` numbers for its duds; other rounds are ammunition naming
   other projectiles. The Molotov: a throw of a `bounce` definition with an `impact` trigger (it breaks at its first
-  contact) and an `area` payload `fire` (P5) — its throw should then be solved and drawn to its first contact
-  (`throwTicks` follows the fuse, or `THROW.maxFlight` without one; `predictArc` has no stop at a contact yet). Gas
+  contact) and an `area` payload `fire` (P5) — its throw is solved, and its arc drawn, to that contact (`throwArc`,
+  `predictArc(…, untilContact)`: `ArcPrediction.struck`), on the cursor on open ground. Gas
   and flares: `bounce`, a fuse, an `area`. The mortar (Phase 7): `solve-high`, a `ballistic` shell with `incoming`.
   Mines and satchels are entities of their own kinds that go off through `setOff(ctx, source, payload)`. What has no
   look is drawn as a plain shell with its motor's flame and smoke until its look comes.

@@ -17,14 +17,12 @@
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { armedBy, flightStop, predictFlight, sweptTick, type FlightSkip, type Integrate } from "./flight";
-import { bounceOf, isAudible, stepGrenadeBody, type Contact } from "./motion-bounce";
+import { bounceOf, isAudible, STRIKE_GAP, stepGrenadeBody, strikePoint, type Contact } from "./motion-bounce";
 import { wobblePhase } from "./motion-rocket";
 import type { Motion, Strike } from "./motions";
 import type { ProjectileEntity } from "./projectile";
 import type { ProjectileDef } from "./types";
 
-/** How far off the surface it struck a projectile goes off (m): in the open, so its blast is not inside the wall. */
-export const STRIKE_GAP = 0.02;
 /** How far back along its flight a dud is set before the bounce motion takes it (m), just short of the surface. */
 const DUD_BACK = 1e-6;
 
@@ -50,9 +48,7 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
       if (p.vx !== 0 || p.vy !== 0) p.angle = Math.atan2(p.vy, p.vx);
       if (!struck) return;
       if (def.trigger === "impact" && armedBy(def, p.travelled, p.age)) {
-        p.x = stop.x + stop.nx * STRIKE_GAP;
-        p.y = stop.y + stop.ny * STRIKE_GAP;
-        p.z = Math.max(0, stop.z + stop.nz * STRIKE_GAP);
+        strikePoint(stop, p);
         strike.struck = true;
         strike.nx = stop.nx;
         strike.ny = stop.ny;

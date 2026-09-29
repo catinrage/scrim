@@ -315,7 +315,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   projectile's own bounce numbers over the map's floors with no walls, roofs or props, ends `min(aimDist,
   THROW.maxRange)` along the aim within its fuse (at rest, or where the fuse runs out; no fuse: `THROW.maxFlight`); the
   thrower's velocity is not added. `throwArc(map, thrower, projectile)` is `predictArc` of that launch for exactly
-  those ticks (`throwTicks`): what the client draws.
+  those ticks (`throwTicks`) — for a throwable that goes off on impact (a bottle), to its first contact, where it
+  breaks —: what the client draws.
 - **Blast pushes** (`sim/projectiles/blast-push.ts`): a blast that pushes (the HE's) shoves every loose pickup (not on
   a rack), then every projectile its motion lets it (`pushable`: grenades and duds, not a rocket or a shell in flight), by
   `blastPush` (strength 1 − d / 6 m along the floor direction away from the blast, blocked by `clearLine`) ×
