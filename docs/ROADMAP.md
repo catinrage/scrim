@@ -343,6 +343,11 @@ run in parallel.
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
   silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
   (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
+- [ ] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
+  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, snipers and shotguns moved onto it); guns lying on
+  rippled sand rest on it (today they sink into the ripples and look bent); the HUD icon follows the gun's mode (the
+  M4A1-S bare); `ItemLook.rack` removed; the R8's cylinder turns per shot and swings out on a reload; bolt and pump
+  timings per gun; the two suppressors screw on in the same time
 
 ### Phase 4 — Melee and special weapons
 - [ ] Machete · chainsaw (continuous, revving)
