@@ -112,6 +112,16 @@ describe("the radar's contacts", () => {
     // A restart: sim time back to the start, the same ids.
     expect(frame(contacts, { soldiers: [ME, enemy], now: 0.5 }).ghosts).toEqual([]);
   });
+
+  test("a soldier who left the game is forgotten (its mark goes with it)", () => {
+    const enemy = soldier(3, 1, 22, 10);
+    const contacts = new RadarContacts();
+    frame(contacts, { soldiers: [ME, enemy], now: 5, mine: () => true });
+    expect(frame(contacts, { soldiers: [ME, enemy], now: 5.5 }).ghosts).toHaveLength(1);
+    expect(frame(contacts, { soldiers: [ME], now: 5.6 }).ghosts).toEqual([]);
+    // Back with the same id (a sandbox bot added again, say): nothing remembered of the one who left.
+    expect(frame(contacts, { soldiers: [ME, enemy], now: 5.7 }).ghosts).toEqual([]);
+  });
 });
 
 describe("with the sim's team sight", () => {

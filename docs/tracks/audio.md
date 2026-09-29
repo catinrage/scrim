@@ -22,7 +22,7 @@ director. Every sound is synthesized at runtime; nothing is sampled.
 | `ambience-mix.ts` | Pure: `daylight(hours)`, `ambienceMix(hours, sheltered, hum)` (wind always, birds by day, crickets by night, crossfading at dusk / dawn), `lampHum(x, y, lamps)` |
 | `ambience.ts` | `Ambience`: wind (brown noise, sweeping band, gusts, a thin whistle), two crickets (tone × fast pulse × slow train), lamp hum — continuous graphs whose levels follow the mix — and bird calls scheduled every few seconds by day |
 | `catalog.ts` | `SOUNDS`: every sound by name (65) for `play` / `list` and the WAV tool; synthetic rooms (a 40 m yard, a covered tunnel) |
-| `director.ts` | `AudioDirector`: subscribes to every sim event, routes cues, times them by sim time (`timing.ts`), places them (listener, walls via the sim's `clearLine`, echoes from `RoomCache`), ducks a soldier's previous shot tail on the next shot (never a stolen one), deafens the local player when the flashbang's bang reaches them and then follows `flashBlind` (muffle + ringing), volumes, ambience; `reset` / `leave`; `stats()` |
+| `director.ts` | `AudioDirector`: subscribes to every sim event (the cue handlers' own list, `cues.ts` `CUE_EVENTS`), routes cues, times them by sim time (`timing.ts`), places them (listener, walls via the sim's `clearLine`, echoes from `RoomCache`), ducks a soldier's previous shot tail on the next shot (never a stolen one), deafens the local player when a bang — a flashbang's or an HE's — reaches them (its `deafened` status) and then follows the deafness (muffle + ringing), volumes, ambience; `reset` / `leave`; `stats()` |
 | `wav.ts` | Pure: `encodeWav` (16-bit PCM) and `levels` (peak, RMS, clipping, tail length) |
 
 Client: `client/systems/audio.ts` (`audioSystem`, one line in `registry-audio.ts`) wraps the director: attaches it,
@@ -58,10 +58,11 @@ sfx + ambience + reverb ─► mix ─► muffle low-pass (flashbang) ─► mas
   *amplitude*, so the yard came back as a single mono copy and the tunnel as one tap 3.5 dB louder than the shot (a
   flam). Beyond 20 m a sound brings only
   its 3 earliest taps, beyond 45 m none (cost; distance has darkened it anyway).
-- **Flashbang**: the `blind` cue closes the master low-pass (20 kHz → 280 Hz at full blindness, exponential) and
-  starts the ringing (3350 + 3395 Hz, about −22 dBFS RMS at full blindness) 30 ms after the bang reaches the ear, so
-  the bang itself is heard whole (it used to be muffled by its own `blind` event); every frame both follow
-  `flashBlind` as the sim holds and fades it. A weaker second flash never lifts a stronger first.
+- **Bangs** (a flashbang's, and since the radar round an HE's): the local player's `deafened` dose (the `status`
+  event, from where it went off) plays the `tinnitus` cue, which closes the master low-pass (20 kHz → 280 Hz at
+  deafness 0.87 and up, exponential: `MUFFLE_PER_DEAF` 1.15) and starts the ringing (3350 + 3395 Hz, about −22 dBFS
+  RMS at full deafness) 30 ms after the bang reaches the ear, so the bang itself is heard whole; every frame both
+  follow the deafness as the sim holds and fades it. A weaker second bang never lifts a stronger first.
 - **Voice budget** (per kind): shot 12, blast 4 (HE, flashbang, smoke hiss), impact 8, body 6, foley 8, step 8,
   casing 6, grenade 6, whizz 3, ui 4; 56 in all. A stolen voice fades in 20 ms and is then cut from the mix (its
   scheduled sources stop costing the audio thread); a voice whose time is up is disconnected (the WAV tool checks that
@@ -87,7 +88,9 @@ sfx + ambience + reverb ─► mix ─► muffle low-pass (flashbang) ─► mas
 | `scope` | `scope` (local only) |
 | `pin`, `throw`, `bounce` | `pin`, `throw` (lob softer), `bounce` (surface, louder with speed) |
 | `explode` | `explode` (echoes) + `debris` 0.45 s later |
-| `flash`, `blind` | `flashbang` (echoes); `tinnitus` for the local player (muffle + ringing) |
+| `flash`, `blind` | `flashbang` (echoes); the light is silent |
+| `status` | `tinnitus` for the local player's `deafened` dose from somewhere (a flashbang's or an HE's bang: muffle + ringing from when it reaches the ears); the rest silent (P7d) |
+| `stance` | `rustle` (down or up) |
 | `smoke` | `smoke` (pop + 4 s hiss) |
 | `step` | `step` by surface when `loud` (running); walking is silent |
 | `dummyReset` | `dummyUp` |
@@ -155,6 +158,23 @@ K-weighted loudness (BS.1770, max momentary 400 ms, LUFS) and spectra of the ren
   holds 1.8 s and is gone by 4.5 s.
 - **Soft ground**: a casing in sand was −60 LUFS at 1 m (inaudible); now −45 (8 dB under the tinkle on stone); the
   flashlight click −52 → −45; a weapon or grenade landing in sand +4 dB.
+
+## Explosion deafness (the user's ask after P2)
+
+"When an explosion happens near the character, the sound becomes numb for a short duration, like in real life."
+An HE blast now doses `deafened` by distance as the flashbang's bang does (`sim/bang.ts`; whole within 3 m, out by
+14 m, half through a wall), so the director's muffle and ringing follow it: numb ~4 s at arm's length (1.5 s held,
+then 0.4/s), ~2 s at 8 m, lifting smoothly (the master low-pass opens exponentially as the deafness fades; the ringing
+follows it and is released under 0.015). Measured live (`radar-he`, an HE 2.5 m off): muffle 1, ringing, one
+tinnitus cue at the blast; 2 s on deafness 0.76, muffle 0.87, still ringing; 4.5 s on clear.
+
+**Fixed on the way**: the director listened to a hand-kept list of the sim's first 28 events. P2 moved the tinnitus
+cue onto the `status` event and the crouch round added `stance`, so the bang's ringing and the crouch's rustle were
+never played in the game (a bang only closed the muffle, from the frame after it, not when it reached the ears), and
+the `audio` scenario's `tinnitus` check could not pass. It now subscribes to `CUE_EVENTS` (the handlers' keys: one per
+event, the compiler insists), so an appended event is heard as soon as it has a handler (`audio-director-events`
+test). The `audio` scenario passes again ("after the flashbang: muffle 1, ringing true, played 2 ringing cue(s)": the
+HE before it now rings too).
 
 ## Tests
 
