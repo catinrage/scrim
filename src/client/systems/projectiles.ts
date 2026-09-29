@@ -1,13 +1,13 @@
 /**
- * Projectiles without a look of their own (foundation P4: a test rocket, a
- * 40 mm round, a mortar shell — until the launchers' looks come with their
- * items in Phases 5 and 7): a plain shell drawn along its flight — turned to
- * its heading and foreshortened as it tips up or down (its velocity) — with
- * its shadow on the ground under it, a flame, a light and a smoke trail while
- * a rocket's motor burns (the sim's `thrustShare`), and a faint glow trail
- * behind anything fast. Grenades are the effects' (effects-grenades.ts, by
- * their looks): this draws only what has no grenade look. An enemy's
- * projectile the local eye cannot see is not drawn (the fog of war).
+ * What projectiles without a grenade look show round them (foundation P4: a
+ * test rocket, a 40 mm round, a mortar shell — until the launchers' looks
+ * come with their items in Phases 5 and 7): a flame, a light and a smoke
+ * trail while a rocket's motor burns (the sim's `thrustShare`), a faint glow
+ * trail behind anything fast and a glint on it. Their bodies are the
+ * projectile renderer's (client/renderers/projectile.ts: the item's model, or
+ * the plain shell of renderers/shell.ts); grenades' trails are the effects'
+ * (effects-grenades.ts, by their looks). An enemy's projectile the local eye
+ * cannot see shows none of it (the fog of war).
  *
  * Debug (`__echo.ext.projectiles`, for scenarios): `define(def)` registers a
  * test-only projectile definition (plain JSON under a `test-` id: content is
@@ -23,19 +23,13 @@ import { TEST_PREFIX } from "../../sim/registry";
 import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import type { DrawLists } from "../frame-builder";
+import { shellSize } from "../renderers/shell";
 import type { Pose } from "../interpolate";
 import { lookOf } from "../looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import type { ClientContext, ClientSystem } from "../system";
 import { budgeted, TIER } from "./effects-core";
 
-/** Entity draw order: the shadow under what stands, the shell over bodies (as grenades are). */
-const ORDER_SHADOW = 1;
-const ORDER_SHELL = 7;
-/** The grenade shader's canister (its kind 2): a plain shell, until the items bring their models. */
-const SHELL_KIND = 2;
-/** How big a shell is drawn from its radius (larger than life, as grenades are, to read at play height). */
-const SHELL = { length: 6, width: 1.4, minHalf: 0.16, maxHalf: 0.5, minRadius: 0.05, maxRadius: 0.09 } as const;
 /** The motor's flame and light, and its smoke: a puff every `puffEvery` m of flight, at most `puffsPerFrame`. */
 const MOTOR = { flame: [4.5, 2.2, 0.7] as const, light: [1.0, 0.62, 0.3] as const, lightRadius: 4, smoke: [0.33, 0.32, 0.3] as const, puffEvery: 0.4, puffsPerFrame: 8 } as const;
 /** Anything faster than this (m/s) leaves a faint glow trail and glints where it is, so the eye catches it in flight. */
@@ -45,19 +39,9 @@ const GLINT = { size: 0.1, color: [2.4, 2.0, 1.5] as const, alpha: 0.85 } as con
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** The per-frame glint a fast projectile shows (emit copies it). */
 const glint: FrameParticle = { x: 0, y: 0, z: 0, size: GLINT.size, color: [...GLINT.color], alpha: GLINT.alpha, kind: GLOW_KIND.Glow };
-const P0 = [0, 0, 0, 0];
-const P1 = [0, 0, 0, 0];
 
-/** It has a grenade look (the effects draw it), or none (this does). */
+/** It has a grenade look (its trail is effects-grenades'), or none (these effects are its). */
 const plain = (p: ProjectileEntity): boolean => lookOf(p.item)?.grenade === undefined;
-
-/** Its half length and radius as drawn. */
-function drawnSize(def: ProjectileDef): { half: number; radius: number } {
-  return {
-    half: Math.min(SHELL.maxHalf, Math.max(SHELL.minHalf, def.radius * SHELL.length)),
-    radius: Math.min(SHELL.maxRadius, Math.max(SHELL.minRadius, def.radius * SHELL.width)),
-  };
-}
 
 export function projectilesSystem(): ClientSystem {
   /** Where each rocket's smoke trail was last laid (by id; dropped when it goes). */
@@ -89,7 +73,7 @@ export function projectilesSystem(): ClientSystem {
         if (!plain(p)) continue;
         frame.interp.pose(p.id, p.x, p.y, p.z, p.angle, frame.alpha, pose);
         if (hidden(ctx, p, pose.x, pose.y, pose.z)) continue;
-        drawShell(ctx, out, p, PROJECTILES.get(p.def));
+        drawOn(ctx, out, p, PROJECTILES.get(p.def));
       }
     },
     dispose() {
@@ -108,23 +92,10 @@ function hidden(ctx: ClientContext, p: ProjectileEntity, x: number, y: number, z
   return !vis.canSee(x, y, z);
 }
 
-/** The shell at the interpolated pose, along its flight; its shadow; a rocket's burning motor. */
-function drawShell(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def: ProjectileDef): void {
-  const { half, radius } = drawnSize(def);
+/** What shows on it at the interpolated pose (its body is the projectile renderer's): a glint when it is fast, a burning motor's light. */
+function drawOn(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def: ProjectileDef): void {
+  const { half, radius } = shellSize(def);
   const level = Math.hypot(p.vx, p.vy);
-  const heading = level > 0.5 ? Math.atan2(p.vy, p.vx) : pose.angle;
-  // Tipped up or down, it is seen end on: foreshortened by its pitch.
-  const fore = level > 0.5 || Math.abs(p.vz) > 0.5 ? level / Math.hypot(level, p.vz) : 1;
-  const extent = Math.max(half, radius) + 0.05;
-  P0[0] = SHELL_KIND;
-  P0[1] = 0;
-  P0[2] = fore;
-  P0[3] = 0;
-  P1[0] = half;
-  P1[1] = radius;
-  P1[2] = 0;
-  P1[3] = 0;
-  out.entities.add("grenade", pose.x, pose.y, pose.z + radius, heading, extent, extent, ORDER_SHELL, P0, P1);
   // A glint on anything fast: a round in flight is a bright point the eye follows.
   if (!p.resting && Math.hypot(level, p.vz) >= TRAIL_SPEED) {
     glint.x = pose.x;
@@ -132,17 +103,6 @@ function drawShell(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def:
     glint.z = pose.z + radius;
     ctx.glow.emit(glint);
   }
-  // Its shadow on the ground under it, pushed along the sun by its height: softer and fainter the higher it flies.
-  const ground = ctx.sim.map.groundAt(pose.x, pose.y);
-  const sun = out.sky.sunDir;
-  const h = Math.max(0, pose.z - ground);
-  const k = sun[2] > 0.05 ? h / sun[2] : 0;
-  P0[2] = fore;
-  P0[3] = 1;
-  P1[0] = half * (1 + h * 0.1);
-  P1[1] = radius * (1 + h * 0.2);
-  P1[2] = 0.5 / (1 + h * 0.8);
-  out.entities.add("grenade", pose.x - sun[0] * k, pose.y - sun[1] * k, ground + 0.005, heading, extent * 1.4, extent * 1.4, ORDER_SHADOW, P0, P1);
   if (thrustShare(def, p.age) > 0) {
     // The motor: a warm light at its tail.
     const tail = tailOf(p, half);
@@ -166,7 +126,7 @@ function tailOf(p: ProjectileEntity, half: number): { x: number; y: number; z: n
 function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, { x: number; y: number; z: number }>): void {
   const def = PROJECTILES.get(p.def);
   const speed = Math.hypot(p.vx, p.vy, p.vz);
-  const { radius } = drawnSize(def);
+  const { radius } = shellSize(def);
   if (thrustShare(def, p.age) <= 0) {
     trails.delete(p.id);
     if (speed >= TRAIL_SPEED && budgeted(ctx.glow, 1, TIER.Cosmetic) > 0) {
