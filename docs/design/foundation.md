@@ -1996,8 +1996,8 @@ and the packages after it, need to know:
 2. Client: `TEAM_LOOKS`; the soldier shader takes a palette row (after the skins round lands); kill feed, scoreboard,
    radar, tags, the panel's bots per team and the effects' fog rule read looks and relations. Stills unchanged.
 
-*Landed* (`72b55c8` the sim, `033eacc` the client, `f49895d` the palette rows, `fb8ef11` the N-team tests, `a630f7a`,
-`2f86f0a` the scenarios), as planned: the golden master matched byte for byte at every step, and the stills of
+*Landed* (`72b55c8` the sim, `033eacc` the client, `f49895d` the palette rows, `fb8ef11` the N-team tests, `a630f7a`
+the scoreboard's totals kept, `2f86f0a` the scenarios, `6582862` the docs), as planned: the golden master matched byte for byte at every step, and the stills of
 `ui-hud`, `ui-fight`, `ui-score`, `ui-tags`, `ui-layout`, `ui-panel`, `radar-spotting`, `soldier-teams` and
 `skins-look` stayed within their run-to-run noise (two baseline runs on `d363618` measured it). Three teams and a
 free-for-all are proven with a test-only third team — in the sim (`tests/sim-teams*.test.ts`), through the real Game
