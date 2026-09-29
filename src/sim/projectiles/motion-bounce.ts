@@ -68,6 +68,16 @@ export const DUD_BOUNCE: BounceDef = {
   quietImpact: 0.4,
 };
 
+/** How far off the surface it struck a projectile goes off (m): in the open, so its blast is not inside the wall. */
+export const STRIKE_GAP = 0.02;
+
+/** Where a projectile that goes off at contact `c` is when it does: a hair off the surface (into `out`). */
+export function strikePoint(c: Readonly<Pick<Contact, "x" | "y" | "z" | "nx" | "ny" | "nz">>, out: { x: number; y: number; z: number }): void {
+  out.x = c.x + c.nx * STRIKE_GAP;
+  out.y = c.y + c.ny * STRIKE_GAP;
+  out.z = Math.max(0, c.z + c.nz * STRIKE_GAP);
+}
+
 /** The bodies made for definitions without bounce numbers (derived; the definitions are frozen and live for good). */
 const duds = new WeakMap<ProjectileDef, BounceBody>();
 
@@ -172,18 +182,22 @@ export interface ArcPrediction {
   points: ArcPoint[];
   /** Audible contacts on the way (bounce marks). */
   bounces: Contact[];
-  /** Where it is at the end (at rest, or where the time ran out). */
+  /** Where it is at the end (at rest, where the time ran out, or — `struck` — where it went off). */
   end: ArcPoint;
   rested: boolean;
+  /** It went off at its first contact (one that goes off on impact: `untilContact`), at `end`. */
+  struck: boolean;
 }
 
 /**
  * The path projectile `body` leaving with `launch` will fly for `seconds` (its
- * fuse, say) or until it rests — exactly, since it runs the same physics
- * (props included; soldiers, who move, are not). Pure: the client calls it
- * every frame while a grenade is held (sim/projectiles/throw.ts `throwArc`).
+ * fuse, say) or until it rests — or, `untilContact` (one that goes off on
+ * impact: a bottle), until its first contact, where it goes off — exactly,
+ * since it runs the same physics (props included; soldiers, who move, are
+ * not). Pure: the client calls it every frame while a grenade is held
+ * (sim/projectiles/throw.ts `throwArc`).
  */
-export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3): ArcPrediction {
+export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3, untilContact = false): ArcPrediction {
   const b: GrenadeBody = { x: launch.x, y: launch.y, z: launch.z, vx: launch.vx, vy: launch.vy, vz: launch.vz, resting: launch.resting };
   const points: ArcPoint[] = [{ x: b.x, y: b.y, z: b.z }];
   const bounces: Contact[] = [];
@@ -192,10 +206,17 @@ export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body:
   for (let i = 0; i < ticks && !b.resting; i++) {
     contacts.length = 0;
     stepGrenadeBody(map, b, body, TICK_DT, contacts);
+    const first = contacts[0];
+    if (untilContact && first) {
+      const at = { x: 0, y: 0, z: 0 };
+      strikePoint(first, at);
+      points.push(at);
+      return { points, bounces, end: at, rested: false, struck: true };
+    }
     for (const c of contacts) if (isAudible(c, body.bounce)) bounces.push(c);
     points.push({ x: b.x, y: b.y, z: b.z });
   }
-  return { points, bounces, end: points[points.length - 1]!, rested: b.resting };
+  return { points, bounces, end: points[points.length - 1]!, rested: b.resting, struck: false };
 }
 
 // ------------------------------------------------------------------ internals
