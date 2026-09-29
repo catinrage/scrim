@@ -61,7 +61,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("glow-amber", rgb(0.3, 0.18, 0.02), { spec: 0.5, gloss: 30, finish: "emissive", glow: rgb(2.6, 1.3, 0.2) }),
   // Leather and canvas (slings, wraps, the knife's grip), dark and matte.
   mat("leather", rgb(0.12, 0.065, 0.035), { spec: 0.15, gloss: 12, finish: "polymer", wear: 0.3, wearTo: rgb(0.2, 0.12, 0.07) }),
-  // appended (the rifles, Phase 3)
+  // appended (the Phase 3 snipers): a deep forest-green polymer (a sniper's stock), and parkerised steel — matte,
+  // a little green-grey, worn silver at the edges (a stamped receiver, a cocking tube).
+  mat("forest", rgb(0.032, 0.062, 0.04), { spec: 0.16, gloss: 12, finish: "polymer", wear: 0.24, wearTo: rgb(0.1, 0.15, 0.1) }),
+  mat("parkerized", rgb(0.085, 0.09, 0.085), { spec: 0.28, gloss: 18, finish: "metal", wear: 0.4, wearTo: rgb(0.3, 0.31, 0.32), grain: 180 }),
+  // (the Phase 3 shotguns) a shotgun shell's red plastic hull.
+  mat("hull-red", rgb(0.42, 0.045, 0.035), { spec: 0.3, gloss: 22, finish: "polymer", wear: 0.15, wearTo: rgb(0.55, 0.12, 0.08) }),
+  // (the Phase 3 rifles)
   // Translucent polymer magazines (SIG, Steyr): glossy, a little light held inside them.
   mat("amber", rgb(0.4, 0.19, 0.045), { spec: 0.9, gloss: 55, finish: "polymer", wear: 0.12, wearTo: rgb(0.55, 0.32, 0.1), glow: rgb(0.05, 0.018, 0.002) }),
   mat("smoke", rgb(0.06, 0.065, 0.072), { spec: 0.22, gloss: 26, finish: "polymer", wear: 0.1, wearTo: rgb(0.13, 0.14, 0.15), glow: rgb(0.008, 0.009, 0.011) }),

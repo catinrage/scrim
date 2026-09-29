@@ -207,7 +207,7 @@ export interface SimEventMap {
   /**
    * An HE blast (`grenadeId`) shoved a loose thing — a weapon on the floor
    * (`drops`) or a grenade — that was at (x, y, z): its velocity changed by
-   * (vx, vy, vz) m/s (sim/blast-push.ts). Corpses and particles are the
+   * (vx, vy, vz) m/s (sim/projectiles/blast-push.ts). Corpses and particles are the
    * client's: push them with `blastPush` on `explode`.
    */
   push: { grenadeId: number; targetKind: "drop" | "grenade"; targetId: number; x: number; y: number; z: number; vx: number; vy: number; vz: number };
@@ -299,6 +299,20 @@ export interface SimEventMap {
   deploy: { soldierId: number; item: string; entityId: number; kind: string; x: number; y: number; z: number; angle: number };
   /** A detonator was pressed (sim/items/detonate.ts): `count` of the soldier's entities of `kind` are set off (what they do follows). */
   detonate: { soldierId: number; item: string; kind: string; count: number };
+  // appended (foundation P4: the projectile framework, sim/projectiles/)
+  /**
+   * A projectile left a launcher (sim/projectiles/launch.ts; a throw is
+   * `throw`): `projectileId` the entity, `def` what flies (a projectile
+   * definition), `item` what fired it, `soldierId` who (-1: nobody), from
+   * where and how fast; `mountId` a mount's (see the header).
+   */
+  launch: { soldierId: number; projectileId: number; def: string; item: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; mountId?: number };
+  /**
+   * A projectile will strike (x, y, z) in `eta` s (the map alone predicted:
+   * a body in the way may take it sooner): announced once, its definition's
+   * `incoming` s before — a mortar's whistle, an RPG's warning.
+   */
+  incoming: { projectileId: number; def: string; item: string; ownerId: number; x: number; y: number; z: number; eta: number };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -78,7 +78,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   muzzle.y = my;
   muzzle.z = m.z;
   // At the muzzle's height as the sim fired it (the shooter's chest: lower crouched).
-  if (fx.hidden(s.team, mx, my, e.z)) return;
+  if (fx.hidden(s, mx, my, e.z)) return;
   const glow = ctx.glow;
   const k = rng.range(0.85, 1.15);
   // Star: flame tongues fanning out of the muzzle, the long one forward. An emissive flare that holds its
@@ -90,6 +90,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   ctx.lit.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, hot), alpha: 0.9, kind: LIT_KIND.Flare, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
   const bloom = (FLASH_BLOOM_DAY + (0.3 - FLASH_BLOOM_DAY) * fx.dark) * k;
   glow.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, bloom), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
+  if (look.burst) wideBurst(fx, look, look.burst, sx, sy, m.z, e.angle, hot, k);
   const sparks = fx.budget(glow, FIRE_STYLES[item.fire].muzzleSparks, TIER.Cosmetic);
   for (let i = 0; i < sparks; i++) {
     const a = e.angle + rng.range(-0.35, 0.35);
@@ -115,6 +116,23 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
       const now = ctx.sim.soldier(e.soldierId);
       if (now?.alive) ejectCasing(fx, now, e.weapon, look);
     });
+  }
+}
+
+/**
+ * A wide burst (a shotgun's blast, GunLook.burst): more tongues of flame fanned evenly either side of the shot, each
+ * a smaller star reaching out along its own line, so the flash reads as a cone of fire rather than one spike.
+ */
+function wideBurst(fx: FxEnv, look: GunLook, burst: NonNullable<GunLook["burst"]>, x: number, y: number, z: number, angle: number, hot: number, k: number): void {
+  const { ctx, rng } = fx;
+  const n = fx.budget(ctx.lit, burst.tongues, TIER.Cosmetic);
+  for (let i = 0; i < n; i++) {
+    // Evenly across the fan (both sides), each nudged a little.
+    const side = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+    const a = angle + burst.spread * side + rng.range(-0.06, 0.06);
+    const size = look.flash * burst.size * k * rng.range(0.85, 1.1);
+    const reach = size * (1 + look.stretch) * 0.35;
+    ctx.lit.spawn({ x: x + Math.cos(a) * reach, y: y + Math.sin(a) * reach, z, life: FLASH_LIFE * 0.85, size, color: scale(FLASH_SPRITE, hot * 0.85), alpha: 0.8, kind: LIT_KIND.Flare, angle: a, stretch: look.stretch * 1.15, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.5 });
   }
 }
 
@@ -189,7 +207,7 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const z1Sim = e.z1 ?? e.z;
   const simLen = Math.max(1e-6, Math.hypot(e.x1 - e.x0, e.y1 - e.y0));
   const lineZ = (x: number, y: number): number => e.z + ((z1Sim - e.z) * Math.min(1, Math.hypot(x - e.x0, y - e.y0) / simLen));
-  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0, lineZ(x0, y0))) {
+  if (fx.hidden(fx.sideOf(e.soldierId), x0, y0, lineZ(x0, y0))) {
     let t = SIGHT_STEP;
     while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t, lineZ(x0 + ux * t, y0 + uy * t))) t += SIGHT_STEP;
     if (t >= len) return;
@@ -244,7 +262,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const mag = gunLook(e.weapon)?.mag;
-  if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
+  if (!s || !mag || fx.hiddenSoldier(s, s.x, s.y, eyeHeight(s))) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
   // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.

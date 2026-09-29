@@ -10,14 +10,13 @@ import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
 import { idleCommand, type Command } from "../sim/command";
-import { BOT_PRIMARIES as KIT_PRIMARIES } from "../sim/content/kits";
 import { heldDef } from "../sim/items/inventory";
-import type { ItemId } from "../sim/items/types";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
-import { TICK_DT, type Team } from "../sim/types";
+import { freeForAll, teamDef } from "../sim/teams/teams";
+import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
@@ -29,7 +28,7 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
 import { createPost } from "./post";
-import { pickedSkin } from "./rig/skins";
+import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 import { darkness } from "./sky";
@@ -44,37 +43,44 @@ export interface GameInput extends InputSource {
   endFrame(): void;
 }
 
-/** Bots besides the local player: teammates (team 0) and enemies (team 1). */
-export interface BotRoster {
-  friends: number;
-  enemies: number;
-}
+/** Bots besides the local player, per team in play (index = the team; team 0 is the player's): [friends, enemies …]. */
+export type BotRoster = readonly number[];
 
 export interface GameOptions {
   map?: MapDef;
   seed?: number;
   settings?: Partial<SandboxSettings>;
-  /** Default: one enemy, "Viper" (?bots=FvE in the page URL). */
+  /** Default: one enemy, "Viper" (?bots=FvE in the page URL; ?bots=AvBvC with three teams). */
   bots?: BotRoster;
+  /** The teams in play, by index (TEAMS ids; ?teams=a,b,c): default the sandbox's raiders and task force. The player is on team 0. */
+  teams?: readonly string[];
+  /** Everyone hostile, each team to itself too (?ffa): a free-for-all (sim/teams/teams.ts). */
+  freeForAll?: boolean;
 }
 
 /** The sandbox roster without a panel (PLAN §4): one bot to fight. */
-export const DEFAULT_BOTS: BotRoster = { friends: 0, enemies: 1 };
+export const DEFAULT_BOTS: BotRoster = [0, 1];
 /** Most bots a side the URL may ask for. */
 export const MAX_BOTS_PER_TEAM = 8;
-const ENEMY_NAMES = ["Viper", "Cobra", "Jackal", "Mamba", "Hyena", "Adder", "Krait", "Taipan"] as const;
-const FRIEND_NAMES = ["Hawk", "Falcon", "Kestrel", "Merlin", "Harrier", "Osprey", "Kite", "Hobby"] as const;
-/** The primaries the roster's bots carry, by team, dealt in turn (item ids: the kit's data, sim/content/kits.ts). */
-export const BOT_PRIMARIES: Readonly<Record<Team, readonly ItemId[]>> = { 0: KIT_PRIMARIES[0]!, 1: KIT_PRIMARIES[1]! };
 
-/** Add the roster's bots to the sim: Viper (the first enemy) right after the player, so it stays the first bot in the roster. */
+/** Bot `i` of team `team`'s roster (its definition's: names in the order they join, primaries dealt in turn). */
+function rosterBot(sim: Sim, team: TeamId, i: number): void {
+  const { names, primaries } = teamDef(sim.state, team).roster;
+  const name = names[i] ?? `${names[i % names.length] ?? "Bot"} ${Math.floor(i / Math.max(1, names.length)) + 1}`;
+  const primary = primaries[i % Math.max(1, primaries.length)];
+  sim.addSoldier({ name, team, isBot: true, ...(primary ? { primary } : {}) });
+}
+
+/**
+ * Add the roster's bots to the sim, a round at a time — each other team's next bot, then the player's own team's —
+ * so Viper (the first enemy) comes right after the player and stays the first bot in the roster.
+ */
 export function addBots(sim: Sim, bots: BotRoster): void {
-  const enemies = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots.enemies)));
-  const friends = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots.friends)));
-  for (let i = 0; i < Math.max(enemies, friends); i++) {
-    if (i < enemies) sim.addSoldier({ name: ENEMY_NAMES[i]!, team: 1, isBot: true, primary: BOT_PRIMARIES[1][i % BOT_PRIMARIES[1].length]! });
-    if (i < friends) sim.addSoldier({ name: FRIEND_NAMES[i]!, team: 0, isBot: true, primary: BOT_PRIMARIES[0][i % BOT_PRIMARIES[0].length]! });
-  }
+  const teams = sim.state.teams.map((_, t) => t);
+  const order = [...teams.filter((t) => t !== 0), ...teams.filter((t) => t === 0)];
+  const count = (t: TeamId): number => Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots[t] ?? 0)));
+  const rounds = Math.max(0, ...order.map(count));
+  for (let i = 0; i < rounds; i++) for (const t of order) if (i < count(t)) rosterBot(sim, t, i);
 }
 
 /** Longest real frame the game catches up on (a longer hitch is dropped). */
@@ -175,8 +181,10 @@ export class Game implements ClientContext {
   ) {
     const def = opts.map ?? mapById(DEFAULT_MAP_ID);
     this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
-    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings) });
-    const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, 0) });
+    const teams = opts.teams ? { teams: opts.teams } : {};
+    const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? 2) } : {};
+    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa });
+    const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
     addBots(this.sim, opts.bots ?? DEFAULT_BOTS);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
@@ -231,9 +239,10 @@ export class Game implements ClientContext {
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
     this.controls.crouchToggle = toggle;
     applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
-    // The player wears the kit picked for its team (client/rig/skins.ts; the sim's sandbox action).
+    // The player wears the kit picked for its team (client/looks/team-looks.ts; the sim's sandbox action).
     const me = this.sim.soldier(this.localId);
-    if (me && me.skin !== pickedSkin(s, me.team)) this.sim.setSkin(me.id, pickedSkin(s, me.team));
+    const kit = me ? pickedSkin(s, teamLook(this.sim.state, me.team)) : 0;
+    if (me && me.skin !== kit) this.sim.setSkin(me.id, kit);
   }
 
   /** Debug: pin camera fields, or null to see the following camera again. */

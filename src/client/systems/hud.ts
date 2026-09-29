@@ -42,7 +42,7 @@ export function hudSystem(): ClientSystem {
       registerDebug("ui", {
         /** Counters and list sizes of the HUD's event memory. */
         stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings }),
-        feed: () => ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local })),
+        feed: () => ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local, killerTeam: e.killerTeam, victimTeam: e.victimTeam })),
         /** A soldier's health, armour and life as the HUD shows them (a blow counts when its tracer lands). */
         vitals: (id?: number) => {
           const s = ctx.sim.soldier(id ?? ctx.localId);
@@ -59,13 +59,14 @@ export function hudSystem(): ClientSystem {
         radarSight: () => ui?.radar.lastSight ?? null,
         /** The radar's zoom (M cycles it): near, far or the whole map. */
         radarZoom: () => ui?.radar.zoom ?? null,
-        /** What the radar showed last frame: enemies the team sees, last-seen marks (fade 1 → 0), teammates (ui/radar-contacts.ts). */
+        /** What the radar showed last frame: enemies the team sees, last-seen marks (fade 1 → 0), friends (ui/radar-contacts.ts); each one's team. */
         radarContacts: () =>
           ui
             ? {
-                enemies: ui.contacts.enemies.map((b) => ({ x: b.x, y: b.y })),
-                ghosts: ui.contacts.ghosts.map((g) => ({ x: g.x, y: g.y, fade: g.fade })),
+                enemies: ui.contacts.enemies.map((b) => ({ x: b.x, y: b.y, team: b.team })),
+                ghosts: ui.contacts.ghosts.map((g) => ({ x: g.x, y: g.y, fade: g.fade, team: g.team })),
                 friends: ui.contacts.friends.length,
+                friendTeams: ui.contacts.friends.map((b) => b.team),
               }
             : null,
         /** The radar's whiteout: the afterimage showing, and its bloom (--glare) now (ui/radar-glare.ts). */

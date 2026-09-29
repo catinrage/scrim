@@ -108,7 +108,7 @@ export interface PropInfo {
   /**
    * Height (m, at scale 1) of the top of the prop's blocking body, as its
    * shader draws it: grenades fly over it, land on it and roll off it
-   * (sim/grenade-posts.ts), and its sun shadow is this tall. Omitted: taller
+   * (sim/projectiles/posts.ts), and its sun shadow is this tall. Omitted: taller
    * than any throw (a palm's trunk, a floodlight's pole).
    */
   readonly top?: number;

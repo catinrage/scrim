@@ -5,9 +5,8 @@
  * test-only definitions out.
  */
 import { describe, expect, test } from "bun:test";
-import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src/sim/content";
+import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS, PROJECTILES } from "../src/sim/content";
 import { ARSENAL_ITEMS } from "../src/sim/content/arsenal";
-import { FUSE } from "../src/sim/grenades";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
@@ -40,12 +39,15 @@ describe("the content registries", () => {
     expect(TODAY.map(slot)).toEqual([0, 0, 0, 1, 2, 3, 3, 3]);
   });
 
-  test("every reference resolves: categories, ammunition, and what a throw launches", () => {
+  test("every reference resolves: categories, ammunition, and what a throw or a launcher (or its ammunition) sends flying", () => {
     for (const d of ITEMS.all) {
       expect({ id: d.id, category: CATEGORIES.has(d.category) }).toEqual({ id: d.id, category: true });
       for (const a of d.ammo?.types ?? []) expect({ id: d.id, ammo: a, known: AMMO.has(a) }).toEqual({ id: d.id, ammo: a, known: true });
-      // Until the projectile registry (P4), what flies is one of today's grenades: it has a fuse.
-      for (const a of actions(d)) if (a.kind === "throw") expect({ id: d.id, projectile: a.projectile, known: Object.hasOwn(FUSE, a.projectile) }).toEqual({ id: d.id, projectile: a.projectile, known: true });
+      // What flies is a projectile definition (P4).
+      for (const a of actions(d)) if (a.kind === "throw" || a.kind === "projectile") expect({ id: d.id, projectile: a.projectile, known: PROJECTILES.has(a.projectile) }).toEqual({ id: d.id, projectile: a.projectile, known: true });
+    }
+    for (const a of AMMO.all) {
+      if (a.projectile !== undefined) expect({ id: a.id, projectile: a.projectile, known: PROJECTILES.has(a.projectile) }).toEqual({ id: a.id, projectile: a.projectile, known: true });
     }
   });
 

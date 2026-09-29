@@ -12,7 +12,7 @@
  */
 import type { BlockQuery, CircleObstacle } from "./collision";
 import type { TileChange } from "./damage/types";
-import { PROP_SURFACE, propPosts, type Post } from "./grenade-posts";
+import { PROP_SURFACE, propPosts, type Post } from "./projectiles/posts";
 import type { LinePost } from "./hitscan";
 import type { WalkGrid } from "./pathfinding";
 import {
@@ -50,7 +50,7 @@ export class GameMap implements BlockQuery, WalkGrid {
   readonly h: number;
   /** Circles that block movement (props such as barrels, palms and the well). */
   readonly obstacles: readonly CircleObstacle[];
-  /** The same props as upright cylinders, for grenades (sim/grenade-posts.ts). */
+  /** The same props as upright cylinders, for grenades (sim/projectiles/posts.ts). */
   readonly posts: readonly Post[];
   /** The thin posts every line meets (palm trunks, floodlight poles: PROP_INFO.stem; sim/hitscan.ts traceLine). */
   readonly stems: readonly LinePost[];

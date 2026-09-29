@@ -2,8 +2,10 @@
  * Who the radar shows (the view model: pure, no DOM; tests drive it), as in
  * CS — fair, so the radar never finds an enemy for you:
  *
- * - **teammates** always (a cross while down);
- * - **an enemy** only while your team sees it: the sim's team sight
+ * - **friends** always — teammates and allies (sim/teams/teams.ts
+ *   `friendly`; a cross while down);
+ * - **anyone else** (an enemy; in a free-for-all everyone) only while your
+ *   team sees it: the sim's team sight
  *   (sim/team-sight.ts: any living teammate — you too — with it on screen,
  *   eye to eye; or a `spotted` status one of you dosed), or your own eye
  *   right now (`mine`: what the fog of war draws on your actual screen, which
@@ -20,7 +22,7 @@
  */
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import type { Sighting, Soldier } from "../sim/state";
-import type { Team } from "../sim/types";
+import type { TeamId } from "../sim/types";
 
 /** Seconds a last-seen mark takes to fade out. */
 export const LAST_SEEN_FADE = 3;
@@ -34,7 +36,8 @@ export interface RadarBlip {
   x: number;
   y: number;
   aim: number;
-  team: Team;
+  /** Its team: the blip is drawn in its look's colour. */
+  team: TeamId;
   alive: boolean;
 }
 
@@ -42,7 +45,7 @@ export interface RadarBlip {
 export interface RadarGhost {
   x: number;
   y: number;
-  team: Team;
+  team: TeamId;
   fade: number;
 }
 
@@ -52,7 +55,8 @@ export type SeenRecord = Readonly<Pick<Sighting, "seen" | "x" | "y" | "at" | "li
 export interface ContactInput {
   readonly soldiers: readonly Soldier[];
   readonly localId: number;
-  readonly team: Team;
+  /** A friend of the local player's (sim/teams/teams.ts `friendly`: its team, an ally): shown whether seen or not. */
+  friendly(s: Soldier): boolean;
   /** Sim time now (s): marks fade on it, so they stop with the sim. */
   readonly now: number;
   /** What the local player's team knows of enemy `id` (sim/team-sight.ts `sightingOf`). */
@@ -81,7 +85,7 @@ export class RadarContacts {
     for (const s of input.soldiers) {
       if (s.id === input.localId) continue;
       const alive = vitals.alive(s);
-      if (s.team === input.team) {
+      if (input.friendly(s)) {
         this.friends.push(blip(s, alive));
         continue;
       }

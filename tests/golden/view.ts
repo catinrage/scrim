@@ -16,7 +16,7 @@
 import { blindness } from "../../src/sim/damage/status";
 import { PICKUP } from "../../src/sim/drops";
 import { DUMMY as DUMMY_KIND } from "../../src/sim/dummies";
-import { PROJECTILE } from "../../src/sim/grenades";
+import { PROJECTILE } from "../../src/sim/projectiles/projectile";
 import { heldDef, held, onBelt } from "../../src/sim/items/inventory";
 import type { Sim } from "../../src/sim/sim";
 import type { Soldier } from "../../src/sim/state";

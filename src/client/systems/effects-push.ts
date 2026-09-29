@@ -7,7 +7,7 @@
  * speeds PUSH suggests. The sim moves the weapons and grenades on the floor;
  * the soldier system moves the bodies.
  */
-import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
 import type { SimEventMap } from "../../sim/events";
 import { LIT_KIND, type PushVelocity } from "../particles";
 import type { FxEnv } from "./effects-core";

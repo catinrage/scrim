@@ -3,13 +3,13 @@
  * near the character, the sound becomes numb for a short duration, like in
  * real life"): `deafened` by distance — whole within 3 m, fading out by
  * 14 m — whichever way one faces, half through a wall; thrower, teammates
- * and bots alike (sim/bang.ts, sim/blast.ts HE.bang). It holds, then fades
+ * and bots alike (sim/projectiles/bang.ts, sim/projectiles/blast.ts HE.bang). It holds, then fades
  * to nothing in a few seconds, and a deafened bot hears less far meanwhile.
  */
 import { describe, expect, test } from "bun:test";
 import { STATUSES } from "../src/sim/content";
-import { bangAt } from "../src/sim/bang";
-import { HE } from "../src/sim/blast";
+import { bangAt } from "../src/sim/projectiles/bang";
+import { HE_BLAST as HE } from "../src/sim/content/projectiles";
 import { BUTTON } from "../src/sim/command";
 import { deafness, DEAFENED, statusMod } from "../src/sim/damage/status";
 import { Sim } from "../src/sim/sim";

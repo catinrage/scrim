@@ -23,7 +23,9 @@ import { spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { sightingOf } from "../sim/team-sight";
-import { AIM_HEIGHT, type Team } from "../sim/types";
+import { friendly, teamOfGroup } from "../sim/teams/teams";
+import { AIM_HEIGHT, type TeamId } from "../sim/types";
+import { teamCss } from "../client/looks/team-looks";
 import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
@@ -52,7 +54,7 @@ export class GameUi {
   readonly feed: KillFeed;
   readonly floaters: Floaters;
   readonly radar: Radar;
-  /** Who the radar shows: teammates, enemies the team sees, last-seen marks (ui/radar-contacts.ts). */
+  /** Who the radar shows: friends, enemies the team sees, last-seen marks (ui/radar-contacts.ts). */
   readonly contacts = new RadarContacts();
   readonly debug: DebugOverlay;
   readonly scoreboard: Scoreboard;
@@ -90,7 +92,9 @@ export class GameUi {
     this.debug = new DebugOverlay(root);
     this.floaters = new Floaters(root);
     this.hud = new HudView(root);
-    this.radar = new Radar(this.hud.root, ctx.sim.map);
+    // Teams and their spawn groups in their looks' colours (the sim's teams are set for its life).
+    const teams = ctx.sim.state;
+    this.radar = new Radar(this.hud.root, ctx.sim.map, { team: (t) => teamCss(teams, t), group: (g) => teamCss(teams, teamOfGroup(teams, g)) });
     this.feed = new KillFeed(root);
     this.crosshair = new Crosshair(root);
     this.scoreboard = new Scoreboard(root, mapName);
@@ -202,9 +206,11 @@ export class GameUi {
     } else {
       this.crosshair.place(0, 0, false);
     }
-    this.feed.render(this.events.feed);
-    this.scoreboard.render(ctx.sim.state.soldiers, ctx.localId);
-    const myTeam = me?.team ?? -1;
+    const st = ctx.sim.state;
+    this.feed.render(this.events.feed, (t) => teamCss(st, t));
+    this.scoreboard.render(st, ctx.localId);
+    // Friends' tags always (the local player's side: sim/teams/teams.ts), anyone else's only while seen.
+    const friend = (s: Soldier): boolean => me !== undefined && friendly(st, me, s);
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
     const aspect = ctx.aspect();
     const seen = (x: number, y: number): boolean => {
@@ -213,11 +219,12 @@ export class GameUi {
     };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s))),
+      (s) => s.id !== ctx.localId && (friend(s) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s))),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
-      (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, myTeam, s, p.x, p.y) * glare : 0),
+      (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),
       vitals,
+      (s) => teamCss(st, s.team),
     );
     this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y), glare);
     this.drawDebug(ctx, frame, out, me, w, h);
@@ -247,20 +254,21 @@ export class GameUi {
   }
 
   /**
-   * How plainly soldier s at (x, y) shows through smoke, as its tag and blip do (client/smoke-veil.ts):
-   * teammates always; an enemy fades with its body and is gone once only a ghost of it shows.
+   * How plainly a soldier at (x, y) shows through smoke, as its tag and blip do (client/smoke-veil.ts):
+   * a friend (`friend`) always; anyone else fades with its body and is gone once only a ghost of it shows.
    */
-  private smokeVeil(ctx: ClientContext, team: Team | -1, s: Soldier, x: number, y: number): number {
+  private smokeVeil(ctx: ClientContext, friend: boolean, x: number, y: number): number {
     const clouds = ctx.sim.state.smokes;
     if (clouds.length === 0) return 1;
     const me = ctx.sim.soldier(ctx.localId);
-    return tagVeil(clouds, s.team, team, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
+    return tagVeil(clouds, friend, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
   }
 
-  /** A body's name and team for the respawn prompt. */
-  private whoIs(ctx: ClientContext, id: number): { name: string; team: Team | -1 } | null {
+  /** A body's name, team and its colour for the respawn prompt. */
+  private whoIs(ctx: ClientContext, id: number): { name: string; team: TeamId | -1; color: string | null } | null {
     const name = this.events.nameOf(id);
-    return name === null ? null : { name, team: ctx.sim.soldier(id)?.team ?? -1 };
+    const team = ctx.sim.soldier(id)?.team ?? -1;
+    return name === null ? null : { name, team, color: teamCss(ctx.sim.state, team) };
   }
 
   private settingsChanged(): void {
@@ -287,7 +295,7 @@ export class GameUi {
     const contacts = this.contacts.update({
       soldiers: st.soldiers,
       localId: me.id,
-      team: me.team,
+      friendly: (s) => friendly(st, me, s),
       now: st.time,
       sighting: (id) => sightingOf(st, me.team, id),
       mine: (s) => this.seesOnScreen(ctx, me, s, aspect, scale, out),
@@ -320,7 +328,7 @@ export class GameUi {
     const p = ctx.camera.worldToScreen(s.x, s.y, aspect, AIM_HEIGHT);
     const half = 0.5 * scale;
     if (Math.abs(p.x - 0.5) > half || Math.abs(p.y - 0.5) > half || !scopeShows(out.post, p.x, p.y, aspect)) return false;
-    return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s)) && this.smokeVeil(ctx, me.team, s, s.x, s.y) > 0;
+    return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s)) && this.smokeVeil(ctx, friendly(ctx.sim.state, me, s), s.x, s.y) > 0;
   }
 
   private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: Soldier | undefined, w: number, h: number): void {

@@ -25,7 +25,6 @@ const CONTENT_ROOTS = ["src/sim/content/", "src/client/looks/", "src/maps/"] as 
 
 /** Files still naming today's ids, and the package that takes the names away. */
 const PENDING: Readonly<Record<string, string>> = {
-  "src/sim/grenades.ts": "P4: FUSE and what goes off come from the projectile's definition",
   "src/sim/types.ts": "the closed unions (GunId, GrenadeKind, WeaponId) go with their last readers (P3c, P4, P7b)",
   "src/audio/catalog.ts": "the WAV catalog: reference sounds, named by the items they are heard with (data, like a map)",
 };
