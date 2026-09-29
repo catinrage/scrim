@@ -155,8 +155,11 @@ export class Sim implements SimContext {
    */
   reset(): void {
     const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin }));
+    const retile = this.state.tiles.length > 0;
     Object.assign(this.state, createState(this.seed, this.state.rules));
     this.log.length = 0;
+    // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
+    if (retile) this.map.applyTiles(this.state.tiles);
     this.world.rebuild();
     this.populate();
     this.emit("reset", { seed: this.seed });

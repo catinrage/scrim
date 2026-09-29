@@ -6,7 +6,7 @@
  * 1. The `damage` hooks, in their order, may change or cancel it (a mode's
  *    rules, later scripts; sim/hooks.ts).
  * 2. The target's resistance profile (sim/damage/profiles.ts): the type's
- *    scale, then the threshold.
+ *    scale, facing armour (the face struck, from its heading), the threshold.
  * 3. A soldier: god mode spares humans (a rule, checked here), then its
  *    kevlar absorbs its share of an armour-taking type (half, floored, while
  *    it lasts: `absorbArmour`); hp; `lastHit`; the `hit` event; at 0 hp its
@@ -80,7 +80,7 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
   const kind = kindOf(e);
   const body = kind.body?.(e) ?? null;
   if (!kind.damage || !body) return 0;
-  const landed = resist(profileOf(body.profile), blow);
+  const landed = resist(profileOf(body.profile), blow, e.angle);
   const dealt = kind.damage(ctx, e, landed);
   const bearer = e as unknown as Partial<StatusBearer>;
   if (bearer.status && !e.dead && kind.body?.(e)) carryStatus(ctx, bearer as StatusBearer, landed, dealt);
@@ -91,7 +91,7 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
   const profile = profileOf(SOLDIER_PROFILE);
-  const blow = resist(profile, info);
+  const blow = resist(profile, info, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, armourShare(profile, blow.type));
   victim.armour -= split.armour;

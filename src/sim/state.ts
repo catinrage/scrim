@@ -6,7 +6,7 @@
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
  */
-import type { StatusInstance } from "./damage/types";
+import type { StatusInstance, TileChange } from "./damage/types";
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { ITEMS } from "./content";
 import { validSkin } from "./skins";
@@ -371,6 +371,13 @@ export interface SimState {
   entities: Entity[];
   /** Next id for what the map places at populate (racks, item spawns: `World.place`), from MAP_IDS. */
   nextMapId: number;
+  // appended (foundation P2: the damage model, sim/damage/tiles.ts)
+  /**
+   * The tiles changed since the start — damaged or broken walls, placed
+   * ones — each as it is now, sorted by index; the map applies them over the
+   * parsed tiles (sim/game-map.ts). Empty while every material is unbreakable.
+   */
+  tiles: TileChange[];
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -384,6 +391,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     smokes: [],
     entities: [],
     nextMapId: MAP_IDS,
+    tiles: [],
   };
 }
 
