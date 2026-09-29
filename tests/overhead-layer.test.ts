@@ -13,7 +13,8 @@ import { ENTITY_GROUP, entityGroup } from "../src/render/entity-list";
 import { GPU_PASSES } from "../src/render/gpu-timer";
 import { GRENADE_FS } from "../src/render/glsl/entity-grenade";
 import { PALM_FS } from "../src/render/glsl/entity-props";
-import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
+import { DEBUG_EXT } from "../src/client/debug-ext";
+import { COVERED_ROOF_HEIGHT, SOLID, TILE_FLAG } from "../src/sim/map-types";
 import { headlessGame } from "./game-fixtures";
 
 const spec = (z: number) => ({ x: 0, y: 0, z, life: 1, size: 0.1, color: [1, 1, 1] as [number, number, number] });
@@ -135,6 +136,18 @@ describe("what the game draws overhead", () => {
     expect(glowTracer[0]!).toBeLessThan(f.glow.low!);
     expect(litTracer[0]!).toBeLessThan(f.lit.low!);
     expect(glint[0]!).toBeGreaterThanOrEqual(f.glow.low!);
+  });
+
+  test("a changed tile rebuilds the roof layer (a pillar under the arcade's roof broken open)", () => {
+    const { game } = headlessGame({ map: DUST_YARD, bots: [0, 0], settings: { botsAi: false, fogOfWar: false } });
+    game.advance(1 / 60);
+    const rects = () => (DEBUG_EXT.overhead!.rects as () => { x0: number; y0: number; x1: number; y1: number }[])();
+    const covers = (x: number, y: number) => rects().some((r) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1);
+    // (28, 9) is a pillar on the arcade's courtyard side: no roof over it; made a covered floor, it has one.
+    expect(covers(28, 9)).toBe(false);
+    game.sim.map.setTile({ i: 9 * game.sim.map.w + 28, hp: 0, solid: SOLID.Floor, height: 0, wall: 0, flags: TILE_FLAG.Covered });
+    game.advance(1 / 60);
+    expect(covers(28, 9)).toBe(true);
   });
 
   test("off, it draws as before: no roof layer, whole palms, nothing overhead", () => {
