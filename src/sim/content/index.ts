@@ -17,6 +17,7 @@ import { contentHash as hashOf, Registry } from "../registry";
 import { AMMO_DEFS } from "./ammo";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
+import { ARSENAL_AMMO, ARSENAL_ITEMS } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
@@ -25,9 +26,9 @@ import { STATUS_DEFS } from "./statuses";
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
 /** Kinds of round. */
-export const AMMO = new Registry<AmmoDef>("ammo").add(...AMMO_DEFS);
+export const AMMO = new Registry<AmmoDef>("ammo").add(...AMMO_DEFS).add(...ARSENAL_AMMO);
 /** Everything a soldier can carry. */
-export const ITEMS = new Registry<ItemDef>("item").add(...LEGACY_ITEMS);
+export const ITEMS = new Registry<ItemDef>("item").add(...LEGACY_ITEMS).add(...ARSENAL_ITEMS);
 
 // appended (foundation P2: the damage model, sim/damage/)
 /** Kinds of damage: bullet, pellet, explosive, melee … */

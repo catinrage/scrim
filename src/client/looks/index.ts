@@ -11,14 +11,15 @@
  */
 import { Registry } from "../../sim/registry";
 import type { WeaponGeometry } from "../rig/holds";
+import { ARSENAL_ICONS, ARSENAL_LOOKS } from "./arsenal";
 import { FIRE_STYLES, type FireStyle } from "./fire-styles";
 import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import type { IconDef, IconId, ItemLook, ModelId } from "./types";
 
-export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS);
-export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOKS);
+export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
+export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOKS).add(...ARSENAL_LOOKS);
 
 /** The look of item `item` (undefined: none, or no item). */
 export const lookOf = (item: string | null | undefined): ItemLook | undefined => (item ? ITEM_LOOKS.find(item) : undefined);
