@@ -96,21 +96,27 @@ describe("what a round does (scoped, still)", () => {
     }
   });
 
-  test("against armour (kevlar takes half while it lasts): the AWP two (a graze three), the SSG 08 two to four, the auto-snipers three to four", () => {
+  test("against armour, CS2's armour penetration: the AWP still kills through the centre or the body, the others take two", () => {
     const A = 100;
     const zones = (id: string, d: number) => (["centre", "body", "graze"] as const).map((z) => roundsToKill(id, d, z, A));
-    for (const d of [5, 30, 100]) expect({ d, awp: zones("awp", d) }).toEqual({ d, awp: [2, 2, 3] });
-    for (const d of [5, 30, 60]) expect({ d, ssg08: zones("ssg08", d) }).toEqual({ d, ssg08: [2, 3, 4] });
-    for (const id of AUTO) {
-      // Point-blank two through the centre (99 twice); from 30 m three, four on grazes.
-      expect({ id, near: zones(id, 5), far: zones(id, 30) }).toEqual({ id, near: [2, 3, 4], far: [3, 3, 4] });
-    }
+    // 97.5 % of the AWP's round goes through the kevlar: armoured or not, one through the centre or the body.
+    for (const d of [5, 30, 100]) expect({ d, awp: zones("awp", d) }).toEqual({ d, awp: [1, 1, 2] });
+    for (const d of [5, 30, 60]) expect({ d, ssg08: zones("ssg08", d) }).toEqual({ d, ssg08: [2, 2, 2] });
+    for (const id of AUTO) for (const d of [5, 30, 100]) expect({ id, d, n: zones(id, d) }).toEqual({ id, d, n: [2, 2, 3] });
+    // The share each lets through: CS2's.
+    expect(SNIPERS.map((s) => [s.id, (s.fire as { armourPierce?: number }).armourPierce])).toEqual([["ssg08", 0.85], ["awp", 0.975], ["g3sg1", 0.825], ["scar20", 0.825]]);
+    // The Longshot (today's) lets the kevlar take its half, as ever.
+    expect(fireOfDef("longshot").armourPierce).toBeUndefined();
+    expect(zones("longshot", 30)).toEqual([2, 2, 3]);
   });
 
-  test("in the sim: a scoped AWP round through the body at 60 m kills; the SSG 08's through the centre too, through the body not", () => {
+  test("in the sim: a scoped AWP round through the body at 60 m kills, armoured or not; the SSG 08's through the centre too, through the body not", () => {
     const awp = shotsToKill("awp", 60, { dy: 0.15 });
     expect(awp.shots).toBe(1);
     expect(awp.hits[0]).toMatchObject({ zone: "body" });
+    const armoured = shotsToKill("awp", 60, { dy: 0.15, armour: 100 });
+    expect(armoured.shots).toBe(1);
+    expect(armoured.hits[0]).toMatchObject({ zone: "body" });
     const centre = shotsToKill("ssg08", 40);
     expect(centre.shots).toBe(1);
     expect(centre.hits[0]).toMatchObject({ zone: "centre" });
@@ -119,11 +125,11 @@ describe("what a round does (scoped, still)", () => {
     expect(body.hits.map((h) => (h as { zone?: string }).zone)).toEqual(["body", "body"]);
   });
 
-  test("in the sim: the auto-snipers, tapped, drop an unarmoured soldier in two and an armoured one in three", () => {
+  test("in the sim: the auto-snipers, tapped, drop a soldier in two, armoured or not (82.5 % goes through)", () => {
     for (const id of AUTO) {
       // Half a second apart: each is a fresh first shot (the kick settled, the spread recovered).
       expect(shotsToKill(id, 15, { dy: 0.15, every: 32 }).shots).toBe(2);
-      expect(shotsToKill(id, 15, { dy: 0.15, every: 32, armour: 100 }).shots).toBe(3);
+      expect(shotsToKill(id, 15, { dy: 0.15, every: 32, armour: 100 }).shots).toBe(2);
     }
   });
 });

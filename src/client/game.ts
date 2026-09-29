@@ -115,6 +115,8 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     infiniteAmmo: s.infiniteAmmo,
     armour: s.armour,
     friendlyFire: s.friendlyFire,
+    botDifficulty: s.botDifficulty,
+    solidSoldiers: s.solidSoldiers,
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),

@@ -12,7 +12,9 @@ import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier
 import { modeOf } from "../sim/items/modes";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
+import type { SpreadDef } from "../sim/items/types";
 import { heldItem } from "../sim/loadout";
+import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
@@ -100,6 +102,18 @@ export interface HudModel {
   heat: number;
   /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
   overheated: boolean;
+  // appended (Phase 3: guns with modes)
+  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Bare"); "" when not. */
+  mode: string;
+}
+
+/** An item's mode as the HUD names it: its id, capitalised ("burst" → "Burst"); "" for an item with one mode or none. */
+export function modeLabel(s: Carrier): string {
+  const it = held(s);
+  const modes = it ? ITEMS.get(it.def).modes : undefined;
+  if (!it || !modes || modes.length < 2) return "";
+  const id = modes[it.mode]?.id ?? "";
+  return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -199,6 +213,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     crouch: s.alive ? s.crouch : 0,
     heat: item && def.heat ? item.heat : -1,
     overheated: !!item && item.locked,
+    mode: modeLabel(s),
   };
 }
 
@@ -209,8 +224,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, reload: -1 };
 }
 
 /**
@@ -303,24 +318,61 @@ export const CROSSHAIR_MAX_GAP = 140;
  * perspective at `z` and the view (tiles tall over `screenH` pixels).
  */
 export function spreadPixels(cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
+  return Math.max(CROSSHAIR_MIN_GAP, Math.min(CROSSHAIR_MAX_GAP, spreadRadius(cone, dist, view, screenH, z)));
+}
+
+/** The lateral spread a cone of half-angle `cone` covers at `dist` metres (dist × tan(cone)), on screen (CSS px). */
+function spreadRadius(cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
   const world = Math.tan(Math.max(0, Math.min(1.2, cone))) * Math.max(0.5, dist);
   const k = view.height / Math.max(0.1, view.height - z);
-  const px = (world * k * screenH) / Math.max(1e-3, view.viewHeight);
-  return Math.max(CROSSHAIR_MIN_GAP, Math.min(CROSSHAIR_MAX_GAP, px));
+  return (world * k * screenH) / Math.max(1e-3, view.viewHeight);
+}
+
+/** Does a gun whose spread is `spread` ring its hip spread now (unscoped, a spread that grows with the aim's distance)? */
+export const showsHipRing = (spread: SpreadDef | undefined, scope: number): boolean => scope === 0 && spread?.hip !== undefined;
+
+/** The hip ring shows from this radius (CSS px): a spread that tight needs no ring. */
+export const HIP_RING_MIN = 6;
+/** Its largest radius, a share of the view's height (a wild hip shot's ring stays on the screen). */
+export const HIP_RING_MAX = 0.42;
+
+/**
+ * The unscoped sniper's ring (the playtest round: a hip shot is a gamble):
+ * a circle at the pointer whose radius is the actual lateral spread there —
+ * the aim's distance × tan(the cone) — on screen, so it widens as the
+ * pointer moves out. 0 when there is none to show: a gun without a hip
+ * spread, scoped, or a spread too tight to matter.
+ */
+export function hipRingPixels(hip: boolean, cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
+  if (!hip) return 0;
+  const px = spreadRadius(cone, dist, view, screenH, z);
+  return px < HIP_RING_MIN ? 0 : Math.min(px, screenH * HIP_RING_MAX);
 }
 
 // ------------------------------------------------------- sandbox status
 
 /** The sandbox settings that change how the game plays, as short labels for the HUD (none at the defaults). */
-export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean; friendlyFire?: boolean }): string[] {
+export function sandboxStatus(s: {
+  slowMotion: number;
+  godMode: boolean;
+  fogOfWar: boolean;
+  botsAi: boolean;
+  botsFire: boolean;
+  infiniteAmmo: boolean;
+  friendlyFire?: boolean;
+  botDifficulty?: string;
+  solidSoldiers?: boolean;
+}): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
   if (s.friendlyFire) out.push("Friendly fire");
+  if (s.solidSoldiers === false) out.push("Soldiers pass through");
   if (!s.infiniteAmmo) out.push("Counted ammo");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");
   else if (!s.botsFire) out.push("Bots hold fire");
+  if (s.botDifficulty !== undefined && s.botDifficulty !== DEFAULT_DIFFICULTY) out.push(`${difficultyById(s.botDifficulty).name} bots`);
   return out;
 }
 

@@ -19,12 +19,14 @@
  *   close by), running footsteps (walking is silent; rain and wind mask them:
  *   `rules.stepHearing`) and explosions within their ranges, through walls,
  *   send a bot that is not fighting to search there; a deafened bot's ranges
- *   shrink by its hearing mod (sim/damage/status.ts). A blow from an
+ *   shrink by its hearing mod (sim/damage/status.ts), and its difficulty's
+ *   `hearing` scales them (sim/bot-difficulty.ts). A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
 import { BLIND, sightScale } from "./bot-blind";
+import { difficultyOf } from "./bot-difficulty";
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -35,6 +37,8 @@ import { tagsOf } from "./items/modes";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
+import { apparent, bodyThrough, spotX, spotY } from "./portals/sight";
+import { links } from "./portals/transit";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -115,7 +119,46 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     best = o;
     bestScore = score;
   }
-  return best;
+  // Nobody in plain sight: maybe someone through a linked pair of portals (sim/portals/sight.ts).
+  if (best || links(ctx.world).length === 0) return best;
+  return throughPortals(ctx, s, sight, current);
+}
+
+const seen = { x: 0, y: 0 };
+
+/**
+ * The nearest enemy a bot sees through a linked pair of portals (the entry's
+ * window on its screen and in its field of view, eye to eye through it), as it
+ * appears to it: standing through the pair, behind the entry's face — where a
+ * round aimed at it goes through, and where the bot heads to chase it (it
+ * holds its fire: its line to him is the wall, sim/bot-stance.ts). A copy
+ * with that place, never kept; null if none.
+ */
+function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: number): Soldier | null {
+  const st = ctx.state;
+  const pairs = links(ctx.world);
+  botView(s, st.rules, view);
+  let best: Soldier | null = null;
+  let bestD = Infinity;
+  let bx = 0;
+  let by = 0;
+  for (const o of st.soldiers) {
+    if (!o.alive || !hostile(st, s, o)) continue;
+    const l = bodyThrough(ctx.map, ctx.world.sightBlockers(), pairs, s.x, s.y, eyeHeight(s), o.x, o.y, eyeHeight(o), view, sight);
+    if (!l) continue;
+    const dx = spotX(l.from) - s.x;
+    const dy = spotY(l.from) - s.y;
+    if (!withinVisibility(st.rules, dx, dy)) continue;
+    if (o.id !== current && Math.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    apparent(l, o.x, o.y, seen);
+    const d = Math.hypot(seen.x - s.x, seen.y - s.y);
+    if (d >= bestD) continue;
+    best = o;
+    bestD = d;
+    bx = seen.x;
+    by = seen.y;
+  }
+  return best ? { ...best, x: bx, y: by } : null;
 }
 
 /** Go and look at (x, y). A blinded bot only remembers where to look once it can see again. */
@@ -172,8 +215,8 @@ function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: n
   if (!src) return;
   for (const b of st.soldiers) {
     if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
-    // Deafened, it hears less far (sim/damage/status.ts: 1 with no status).
-    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing")) investigate(b.bot, x, y);
+    // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
+    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
   }
 }
 

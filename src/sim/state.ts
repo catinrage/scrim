@@ -7,6 +7,7 @@
  * the tracks building on them read and write the same shape.
  */
 import { SANDBOX_KIT } from "./content/kits";
+import type { Flood } from "./areas/flood";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
 import type { ItemId } from "./items/types";
@@ -90,6 +91,13 @@ export interface BotBrain {
   // appended (the crouch round: bots crouch behind low cover and to shoot far, sim/bot-stance.ts)
   /** Seconds its last stance choice holds before it may change it (no bobbing up and down every tick). */
   stanceTimer: number;
+  // appended (the playtest round: bot difficulty's grenades, sim/bot-grenades.ts)
+  /** Seconds before it may throw another grenade. */
+  grenadeTimer: number;
+  /** A throw under way (sim/bot-grenades.ts THROW_STAGE): 0 none, 1 raising it and pulling the pin, 2 let go, 3 waiting for it to go off. */
+  throwStage: number;
+  /** Seconds left: for the pin to come out before the throw is given up (stage 1), of the wait for the blast (stage 3). */
+  throwTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -122,6 +130,9 @@ export function createBotBrain(): BotBrain {
     sprayTimer: 0,
     dazeTimer: 0,
     stanceTimer: 0,
+    grenadeTimer: 0,
+    throwStage: 0,
+    throwTimer: 0,
   };
 }
 
@@ -298,6 +309,9 @@ export interface SmokeCloud {
   /** Where the canister lies, the cloud's start (absent on a cloud made by hand: its x, y at its first tick). */
   originX?: number;
   originY?: number;
+  // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
+  /** The tiles it fills, flooded from its centre (absent on a cloud made by hand: its whole disc). */
+  flood?: Flood;
 }
 
 /**
@@ -361,6 +375,13 @@ export interface SimRules {
   // appended (the crouch round, sim/bot-stance.ts)
   /** Bots crouch: behind low cover to reload or wait, and still at long range to shoot steadier; they stand to shoot over cover. */
   botsCrouch: boolean;
+  // appended (the playtest round: bot difficulty, sim/bot-difficulty.ts; solid soldiers, sim/separate.ts)
+  /** How well bots fight (BOT_DIFFICULTIES: "easy", "normal", "hard", "expert"): every bot's, unless its team's is set. */
+  botDifficulty: string;
+  /** Per team in play (by index), a difficulty for its bots over `botDifficulty` ("" or none: that one). A game mode's to set. */
+  teamBotDifficulty: string[];
+  /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
+  solidSoldiers: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -384,6 +405,9 @@ export const DEFAULT_RULES: SimRules = {
   visibility: CLEAR_VISIBILITY,
   stepHearing: 1,
   botsCrouch: true,
+  botDifficulty: "normal",
+  teamBotDifficulty: [],
+  solidSoldiers: true,
 };
 
 export interface SimState {

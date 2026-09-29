@@ -4,7 +4,9 @@
  * standing off the centre by the current spread cone, projected at the aim
  * distance. Hit markers flash diagonal ticks round it (a red ring on a kill;
  * heavier amber ticks for a solid hit, a round through the body's centre),
- * and the optional hit flash lights the ticks themselves.
+ * and the optional hit flash lights the ticks themselves. An unscoped
+ * sniper also draws a ring round it: the whole of the spread at the pointer
+ * (format.ts `hipRingPixels`), wider the farther it is — the hip shot's gamble.
  */
 import { el, replay } from "./dom";
 
@@ -23,10 +25,15 @@ export class Crosshair {
   private lastX = -1;
   private lastY = -1;
   private lastGap = -1;
+  /** The hip ring's radius (px) as drawn, the one it eases toward, and the last one written (0: none). */
+  private ring = 0;
+  private ringTarget = 0;
+  private lastRing = -1;
 
   constructor(mount: HTMLElement) {
     this.root = el("div", "crosshair");
     this.root.setAttribute("aria-hidden", "true");
+    this.root.append(el("i", "ch-ring"));
     for (const side of ["n", "e", "s", "w"]) this.root.append(el("i", `ch-tick ch-tick--${side}`));
     this.root.append(el("i", "ch-dot"));
     this.marker = el("div", "hitmarker");
@@ -46,13 +53,20 @@ export class Crosshair {
 
   /**
    * Once per game update (the step's real time): ease the gap toward the
-   * spread's `target` px and run the hit flash down. Kept out of place() so
-   * the harness's stepped frames move it too.
+   * spread's `target` px, and the hip ring toward `ring` px (0: none), and run
+   * the hit flash down. Kept out of place() so the harness's stepped frames
+   * move it too.
    */
-  tick(dt: number, target: number): void {
+  tick(dt: number, target: number, ring = 0): void {
     this.target = target;
-    this.gap += (target - this.gap) * Math.min(1, dt * GAP_RATE);
+    const k = Math.min(1, dt * GAP_RATE);
+    this.gap += (target - this.gap) * k;
     if (!Number.isFinite(this.gap)) this.gap = target;
+    // The ring grows from the ticks' gap when it appears, and snaps away when it goes.
+    this.ringTarget = ring;
+    if (ring <= 0) this.ring = 0;
+    else this.ring = this.ring <= 0 ? Math.min(ring, this.gap) : this.ring + (ring - this.ring) * k;
+    if (!Number.isFinite(this.ring)) this.ring = ring;
     this.flash = Math.max(0, this.flash - dt);
   }
 
@@ -73,6 +87,21 @@ export class Crosshair {
       this.lastGap = gx;
       this.root.style.setProperty("--gap", `${gx}px`);
     }
+    const r = Math.round(this.ring * 2) / 2;
+    if (r !== this.lastRing) {
+      this.lastRing = r;
+      this.root.classList.toggle("is-ring", r > 0);
+      if (r > 0) this.root.style.setProperty("--ring", `${r}px`);
+    }
+  }
+
+  /** The hip ring's drawn radius and the one it eases toward (px; 0: none), for scenarios. */
+  get currentRing(): number {
+    return this.ring;
+  }
+
+  get targetRing(): number {
+    return this.ringTarget;
   }
 
   /** The drawn gap and the spread's gap it eases toward (px), for scenarios. */

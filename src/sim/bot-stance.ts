@@ -52,11 +52,13 @@ const STILL = { x: 0, y: 0 } as const;
  * The Crouch button a bot holds this tick (0: stands), from the intent its
  * mind formed (bots.ts), which this may change: its fire held off while its
  * round cannot reach the target's chest, its feet held still while it shoots
- * far, crouched. `range` is how far it likes to fight with the gun in hand.
+ * far, crouched. `range` is how far it likes to fight with the gun in hand;
+ * `crouches`, whether its difficulty crouches at all.
  */
-export function botStance(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, range: number): number {
+export function botStance(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, range: number, crouches = true): number {
   const gun = heldDef(s).fire?.kind === "hitscan";
-  const crouch = ctx.state.rules.botsCrouch && chooseStance(ctx, s, b, intent, target && gun ? target : null, range);
+  // Its difficulty may never crouch (`crouches`: Easy), whatever the rule lets bots do.
+  const crouch = ctx.state.rules.botsCrouch && crouches && chooseStance(ctx, s, b, intent, target && gun ? target : null, range);
   // Fire discipline: its round would only strike a low wall (the target crouched behind it, or it crouched behind one:
   // then it has just chosen to stand, and fires once its chest clears the wall).
   if (target && gun && intent.fire && !reaches(ctx.map, s.x, s.y, chestHeight(s), target.x, target.y, target.radius, chestHeight(target))) intent.fire = false;

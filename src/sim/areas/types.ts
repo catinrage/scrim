@@ -12,6 +12,7 @@
 import type { SmokeCarve } from "../state";
 import type { AreaId, ItemId, StatusId } from "../items/types";
 import type { Entity } from "../world/entity";
+import type { Flood } from "./flood";
 
 /** A hole a bullet or a blast clears through an area (sim/smoke-carve.ts): open to `radius` m, filling back in over `refill` s. */
 export interface CarveKind {
@@ -156,4 +157,6 @@ export interface AreaEntity extends Entity {
   doseIn: number;
   /** The entity that made it (a grenade, a bottle; -1: none). */
   source: number;
+  /** The tiles it fills (sim/areas/flood.ts): flooded from its centre, never through a wall. */
+  flood: Flood;
 }

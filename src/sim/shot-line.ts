@@ -107,6 +107,21 @@ export function traceShot(
 }
 
 /**
+ * A round along a line already set (one coming out of a portal: sim/portals/rounds.ts): from (x0, y0), `z0` up,
+ * along `angle`, climbing `rise` m per m (0: level, `traceRay` to the bit), for `range` m — to the first solid it
+ * passes below, the floor coming down, or the first body whose band it crosses.
+ */
+export function traceAlong(map: HeightQuery, targets: readonly Target[], x0: number, y0: number, z0: number, angle: number, rise: number, range: number): ShotLine {
+  if (rise === 0) {
+    const r = traceRay(map, targets, x0, y0, angle, range, z0) as ShotLine;
+    r.z = z0;
+    r.rise = 0;
+    return r;
+  }
+  return traceSloped(map, targets, x0, y0, z0, Math.cos(angle), Math.sin(angle), rise, range);
+}
+
+/**
  * A line climbing `rise` m per m from (x0, y0, z0) along (dx, dy), `range` m
  * along the floor: the first solid it passes below, the floor where a falling
  * line reaches it, or the first body whose band it crosses inside its circle.

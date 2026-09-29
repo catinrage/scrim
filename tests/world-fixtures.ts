@@ -101,5 +101,5 @@ export interface CloudOpts extends AreaFields {
  */
 export function addCloud(sim: Sim, o: CloudOpts): AreaEntity {
   const def = AREAS.get(o.def ?? "smoke");
-  return spawnArea(sim.world, def, { x: o.x, y: o.y, owner: o.owner ?? -1, team: o.team ?? -1, item: o.item ?? def.id, source: -1 }, o);
+  return spawnArea(sim, def, { x: o.x, y: o.y, owner: o.owner ?? -1, team: o.team ?? -1, item: o.item ?? def.id, source: -1 }, o);
 }
