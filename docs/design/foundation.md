@@ -1568,7 +1568,8 @@ packages after it need to know:
 
 - **The store** (`sim/world/`): `state.entities` in id order; `ctx.world` (`World`): `spawn` (the next `nextId`,
   emits `entity`), `place` (what the map puts down at populate: an id from its own range, `MAP_IDS` = 10⁹ and
-  `state.nextMapId`, so racks and item spawns shift no soldier's or object's id — dummies keep `nextId`, as before),
+  `state.nextMapId`, so racks and item spawns shift no soldier's or object's id — dummies and a rack prop's first
+  weapon keep `nextId`, as before the store: the golden logs hold those ids),
   `remove(e, reason)` (marks `dead`, emits `entityEnd`; compacted at the phase's end, at once outside a step), `get`
   (live only), `all(kind)` (id order; a new list after any change), `near` / `along` / `verify`, `soldier(id)`.
   Reasons so far: `went-off`, `picked-up`, `expired`, `evicted`. Kinds' records are written by one factory each
@@ -1616,8 +1617,9 @@ packages after it need to know:
   32 v 32 bots with their AI 0.55 → 0.42 ms and 608 → 318 KB. What is left in the crowd is mostly `moveSoldier`
   copying Dust Valley's hundreds of props into every move (`[...bodies, ...map.obstacles]`): the static prop index
   (§7) is the next win there, and the bots' sight (every pair, every tick) in the fight.
-- **Item spawns** (P1.7) change Dust Valley: its seven `item` placements now hold their guns, and their weapons take
-  `nextId`s before the soldiers'. The golden maps have none.
+- **Item spawns** (P1.7) change Dust Valley: its seven `item` placements now hold their guns (drawn on the ground; E
+  swaps as at a rack). An item spawn and its first weapon take map ids, so the map shifts no soldier's id (bots'
+  skins, shot jitter and sway are dealt by id); a refill takes the next id. The golden maps have none.
 
 **P2 — Damage and status (F2)** (damage agent, M; after P1.3)
 1. `damage/`: `DAMAGE_TYPES`, `PROFILES` (soldier, dummy), `DamageInfo`'s four new fields, `applyDamage` for soldiers
