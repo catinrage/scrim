@@ -232,6 +232,10 @@ const HANDLERS: Handlers = {
   sighting: silent,
   // A sandbox give (foundation P3b): the switch that raises it sounds its draw; a stack topped up is silent.
   give: silent,
+  // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
+  // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
+  launch: silent,
+  incoming: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

@@ -1,31 +1,39 @@
 /**
  * The projectile kind (foundation §3.3, §3.6, F4): everything in flight —
- * today's grenades once they have left the hand (sim/items/throw.ts: pin,
- * hold, throw) — is an entity of the `projectile` kind, stepping in the
- * projectile phase, configured by its definition (PROJECTILES, content:
- * sim/projectiles/types.ts `ProjectileDef`).
+ * grenades once they have left the hand (sim/items/throw.ts: pin, hold,
+ * throw), and whatever a launcher fires (sim/projectiles/launch.ts) — is an
+ * entity of the `projectile` kind, stepping in the projectile phase,
+ * configured by its definition (PROJECTILES, content: sim/projectiles/
+ * types.ts `ProjectileDef`).
  *
  * As the phase starts each motion does what its projectiles share (the
  * bounce motion gathers the bodies grenades bounce off: sim/projectiles/
- * motions.ts); then each projectile in id order burns its fuse, flies its
- * motion (events for what it meets), and goes off when its trigger says —
- * out of the world (`entityEnd` "went-off"), then its payload where it is
- * (PAYLOADS, sim/projectiles/payloads.ts): HE's blast, the flashbang's
- * flash, the smoke's cloud.
+ * motions.ts); then each projectile in id order ages, burns its fuse, flies
+ * its motion (events for what it meets), announces itself when it is about to
+ * strike (`incoming`, its definition's seconds before), and goes off when its
+ * trigger says — its fuse run out; resting (smoke); striking something once
+ * armed (impact); a body coming near once armed (proximity) — out of the
+ * world (`entityEnd` "went-off"), then its payload where it is (PAYLOADS,
+ * sim/projectiles/payloads.ts). A dud (struck before it armed, or never meant
+ * to go off on impact) tumbles as a bounce body, goes off only by its fuse,
+ * and is gone DUD_LINGER s after it went dud once it rests ("expired").
  */
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import type { ItemId, ProjectileId } from "../items/types";
+import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
-import { PHASE, type Entity, type EntityKindDef } from "../world/entity";
-import { MOTIONS, motionOf } from "./motions";
+import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
+import { kindOf } from "../world/kinds";
+import { armedBy } from "./flight";
+import { MOTIONS, motionOf, type Strike } from "./motions";
 import { setOff } from "./payloads";
 import type { ProjectileDef } from "./types";
 
 /**
  * A projectile in the world: the header's `angle` is how the renderer turns
- * it (a grenade's tumble), `owner` who launched it. The fields after
- * `bounces` are the arming's (P4.2).
+ * it (a grenade's tumble, a rocket's or a shell's heading), `owner` who
+ * launched it.
  */
 export interface ProjectileEntity extends Entity {
   /** The launcher's team (a team index for everything from F6 on). */
@@ -39,13 +47,25 @@ export interface ProjectileEntity extends Entity {
   /** Tumble rate (rad/s). */
   spinRate: number;
   resting: boolean;
-  /** Audible contacts so far. */
+  /** Contacts so far: audible bounces, a swept flight's skips. */
   bounces: number;
-  /** m flown (arming, P4.2: not counted yet). */
+  /** m flown (arming). */
   travelled: number;
-  /** Armed (P4.2; a grenade always is). */
+  /** It has flown its arming distance and time (its definition's `arm`; none: from launch). */
   armed: boolean;
+  // appended (foundation P4.2)
+  /** s since it was launched. */
+  age: number;
+  /** When it became a dud (its `age` then; -1: it is none). */
+  dudAt: number;
+  /** When it is predicted to strike (its `age` then) until it announces it (`incoming`); -1: not predicted, or announced. */
+  strike: number;
 }
+
+/** s a dud stays once it rests, after it went dud (a spent round lying there), before it is gone. */
+export const DUD_LINGER = 10;
+/** How far ahead a strike is predicted (s): a mortar's longest flight and more. */
+const STRIKE_HORIZON = 30;
 
 export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   id: "projectile",
@@ -57,7 +77,7 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   roundScoped: true,
   begin: (ctx) => {
     const all = ctx.world.all(PROJECTILE);
-    for (const kind in MOTIONS) MOTIONS[kind as keyof typeof MOTIONS]?.begin?.(ctx, all);
+    for (const kind in MOTIONS) MOTIONS[kind as keyof typeof MOTIONS].begin?.(ctx, all);
   },
   step: stepProjectile,
 };
@@ -85,7 +105,7 @@ export interface ProjectileLaunch {
 /** Put a projectile into the world (its one factory: the record's fields in a fixed order). */
 export function spawnProjectile(ctx: SimContext, l: ProjectileLaunch): ProjectileEntity {
   const def = PROJECTILES.get(l.def);
-  return ctx.world.spawn(PROJECTILE, {
+  const p = ctx.world.spawn(PROJECTILE, {
     x: l.x,
     y: l.y,
     z: l.z,
@@ -102,23 +122,79 @@ export function spawnProjectile(ctx: SimContext, l: ProjectileLaunch): Projectil
     resting: false,
     bounces: 0,
     travelled: 0,
-    armed: true,
+    armed: armedBy(def, 0, 0),
+    age: 0,
+    dudAt: -1,
+    strike: -1,
   });
+  // One that announces itself: when it will strike (bodies aside).
+  if (def.incoming !== undefined) p.strike = predictStrike(ctx, p, def)?.t ?? -1;
+  return p;
 }
 
-/** One tick of a projectile: its fuse burns, it flies, and it goes off when its trigger says. */
+const strike: Strike = { struck: false, nx: 0, ny: 0, nz: 0, body: -1 };
+
+/** One tick of a projectile: it ages, its fuse burns, it flies, it may announce itself, and it goes off when its trigger says. */
 function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   const def = PROJECTILES.get(p.def);
+  p.age += TICK_DT;
   if (p.fuse > 0) p.fuse = Math.max(0, p.fuse - TICK_DT);
-  if (!p.resting) motionOf(p, def).fly(ctx, p, def);
-  if (goesOff(p, def)) goOff(ctx, p, def);
+  strike.struck = false;
+  if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
+  // It arms once it has flown far and long enough (a dud's fuze never does).
+  if (!p.armed && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) p.armed = true;
+  if (p.strike >= 0 && def.incoming !== undefined && p.age >= p.strike - def.incoming) announce(ctx, p, def);
+  if (goesOff(ctx, p, def)) goOff(ctx, p, def);
+  else if (p.dudAt >= 0 && p.resting && p.age - p.dudAt >= DUD_LINGER) ctx.world.remove(p, "expired");
 }
 
-/** Its fuse has run out; a rest-or-fuse one (smoke) also once it rests. */
-const goesOff = (p: Readonly<ProjectileEntity>, def: ProjectileDef): boolean => p.fuse === 0 || (def.trigger === "rest-or-fuse" && p.resting);
+/**
+ * Its fuse has run out; a rest-or-fuse one (smoke) also once it rests; an
+ * impact one when it struck something armed (the motion said); one with a
+ * proximity fuze, armed, when a body is near. A dud only by its fuse.
+ */
+function goesOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): boolean {
+  if (p.fuse === 0) return true;
+  if (p.dudAt >= 0) return false;
+  if (def.trigger === "rest-or-fuse" && p.resting) return true;
+  if (def.trigger === "impact" && strike.struck) return true;
+  return def.proximity !== undefined && p.armed && bodyNear(ctx, p, def.proximity);
+}
 
 /** `p` goes off: out of the world, then its payload where it is. */
 export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def)): void {
   ctx.world.remove(p, "went-off");
   setOff(ctx, p, def.payload);
+}
+
+/** Where and when (its age) a projectile will strike, the map alone; null if its motion predicts none or it would not strike soon. */
+export function predictStrike(ctx: SimContext, p: Readonly<ProjectileEntity>, def: ProjectileDef = PROJECTILES.get(p.def)): { t: number; x: number; y: number; z: number } | null {
+  const flight = motionOf(p, def).predict?.(ctx.map, p, def, STRIKE_HORIZON);
+  return flight?.struck ? { t: p.age + flight.t, x: flight.x, y: flight.y, z: flight.z } : null;
+}
+
+/** It is about to strike: `incoming` where and in how long (predicted again now), once. */
+function announce(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): void {
+  p.strike = -1;
+  const at = predictStrike(ctx, p, def);
+  if (!at) return;
+  ctx.emit("incoming", { projectileId: p.id, def: def.id, item: p.item, ownerId: p.owner, x: at.x, y: at.y, z: at.z, eta: at.t - p.age });
+}
+
+const nearIds: number[] = [];
+
+/** A body (a living soldier but its launcher, or a standing body entity) comes within `r` of it, within its height band. */
+function bodyNear(ctx: SimContext, p: ProjectileEntity, r: number): boolean {
+  for (const id of ctx.world.near(p.x, p.y, r, LAYER.Body, nearIds)) {
+    if (id === p.owner) continue;
+    const s = ctx.world.soldier(id);
+    if (s) {
+      if (s.alive && p.z >= -r && p.z <= bodyTop(s) + r) return true;
+      continue;
+    }
+    const e = ctx.world.get(id);
+    const shape = e ? kindOf(e).body?.(e) : null;
+    if (shape && p.z >= shape.z0 - r && p.z <= shape.z1 + r) return true;
+  }
+  return false;
 }

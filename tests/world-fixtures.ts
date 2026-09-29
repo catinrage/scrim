@@ -70,5 +70,8 @@ export function addGrenade(sim: Sim, kind: ProjectileId, x: number, y: number, o
     bounces: 0,
     travelled: 0,
     armed: true,
+    age: 0,
+    dudAt: -1,
+    strike: -1,
   });
 }

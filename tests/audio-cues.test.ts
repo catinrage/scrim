@@ -57,6 +57,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   tile: { tx: 12, ty: 5, hp: 0, broke: true, solid: 0, height: 0, wall: 0, flags: 2 },
   sighting: { team: 0, soldierId: BOT, seen: true, by: ME, x: 15, y: 5 },
   give: { soldierId: BOT, item: "longshot" },
+  launch: { soldierId: BOT, projectileId: 77, def: "test-rocket", item: "test-launcher", x: 5, y: 5, z: 1.2, vx: 60, vy: 0, vz: 0 },
+  incoming: { projectileId: 77, def: "test-shell", item: "test-mortar", ownerId: BOT, x: 12, y: 4, z: 0, eta: 1.5 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -110,6 +112,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   tile: [],
   sighting: [],
   give: [],
+  launch: [],
+  incoming: [],
 };
 
 describe("sim events → sound cues", () => {

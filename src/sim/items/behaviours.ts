@@ -6,13 +6,15 @@
  * module and one line here; adding an item that uses one is data.
  *
  * Today: hitscan (guns), melee (the knife), throw (grenades), zoom (the
- * Longshot's scope). The other kinds come with their packages (projectile
- * P4; beam, stream, deploy, consume, toggle, detonate P3c and later).
+ * Longshot's scope), projectile (launchers, P4: no item fires one yet). The
+ * other kinds come with their packages (beam, stream, deploy, consume,
+ * toggle, detonate P3c and later).
  */
 import type { SimContext } from "../context";
 import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
+import { projectileBehaviour } from "./projectile";
 import { throwBehaviour } from "./throw";
 import type { ActionDef, ActionKind, ItemDef } from "./types";
 import type { Wielder } from "./wielder";
@@ -50,6 +52,7 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   melee: meleeBehaviour,
   throw: throwBehaviour,
   zoom: zoomBehaviour,
+  projectile: projectileBehaviour,
 };
 
 /** The behaviour that runs `action`. */

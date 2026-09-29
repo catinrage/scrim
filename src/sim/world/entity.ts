@@ -69,7 +69,7 @@ export const PHASE = {
   Deployed: 35,
   /** Status effects tick on soldiers and entities (flash blindness today). */
   Status: 40,
-  /** Everything in flight: grenades. */
+  /** Everything in flight: grenades, rockets, shells (sim/projectiles/). */
   Projectile: 50,
   /** Smoke (later fire and gas): age, drift, carve. */
   Area: 60,

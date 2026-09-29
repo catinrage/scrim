@@ -89,6 +89,9 @@ const grenade = (sim: Sim, kind: GrenadeKind, x: number, y: number, z: number, t
   bounces: 0,
   travelled: 0,
   armed: true,
+  age: 0,
+  dudAt: -1,
+  strike: -1,
 });
 
 /** A tile query that is solid only for low tiles (tops at or below chest height): which low tiles a segment crosses. */

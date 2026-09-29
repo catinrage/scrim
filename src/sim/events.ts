@@ -267,6 +267,20 @@ export interface SimEventMap {
    * category let go of a gun, and a `switch` when it is raised.
    */
   give: { soldierId: number; item: string };
+  // appended (foundation P4: the projectile framework, sim/projectiles/)
+  /**
+   * A projectile left a launcher (sim/projectiles/launch.ts; a throw is
+   * `throw`): `projectileId` the entity, `def` what flies (a projectile
+   * definition), `item` what fired it, `soldierId` who (-1: nobody), from
+   * where and how fast; `mountId` a mount's (see the header).
+   */
+  launch: { soldierId: number; projectileId: number; def: string; item: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; mountId?: number };
+  /**
+   * A projectile will strike (x, y, z) in `eta` s (the map alone predicted:
+   * a body in the way may take it sooner): announced once, its definition's
+   * `incoming` s before — a mortar's whistle, an RPG's warning.
+   */
+  incoming: { projectileId: number; def: string; item: string; ownerId: number; x: number; y: number; z: number; eta: number };
 }
 
 export type SimEventType = keyof SimEventMap;

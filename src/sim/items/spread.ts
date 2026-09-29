@@ -17,7 +17,7 @@
  * reproducible from who fired it and how many shots they had fired before.
  */
 import { clamp01 } from "../../core/math";
-import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./types";
+import type { Aimed, ItemDef, SpreadDef, TriggerDef } from "./types";
 import type { HandState } from "./wielder";
 import { shotJitter } from "../random";
 import { statusMod } from "../damage/status";
@@ -102,13 +102,14 @@ export interface ShotDirections {
  * triangular distribution (most near the middle); pellets are spread evenly
  * across it, each jittered within its own slice.
  */
-export function shotDirections(jitterId: number, h: HandState, action: HitscanAction, aim: number, shotIndex: number, cone: number): ShotDirections {
+export function shotDirections(jitterId: number, h: HandState, action: Aimed & { readonly pellets?: number }, aim: number, shotIndex: number, cone: number): ShotDirections {
   const jitter = (salt: number): number => shotJitter(jitterId, shotIndex, salt);
   const center = aim + recoilAt(action, h.burst) + action.recoilJitter * jitter(JITTER_SALT.recoil);
   const rays: number[] = [];
-  if (action.pellets > 1) {
-    for (let p = 0; p < action.pellets; p++) {
-      const u = (p + 0.5 + 0.5 * jitter(JITTER_SALT.pellet + p)) / action.pellets;
+  const pellets = action.pellets ?? 1;
+  if (pellets > 1) {
+    for (let p = 0; p < pellets; p++) {
+      const u = (p + 0.5 + 0.5 * jitter(JITTER_SALT.pellet + p)) / pellets;
       rays.push(center + cone * (u * 2 - 1));
     }
   } else {
