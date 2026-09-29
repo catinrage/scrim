@@ -148,7 +148,11 @@
 .mode-board {
   display: flex;
   gap: 0.9rem;
-  font-size: 0.7rem;
+  padding: 0.16rem 0.8rem 0.2rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgba(20, 13, 7, 0.62);
+  font-size: 0.72rem;
   letter-spacing: 0.1em;
 }
 
@@ -166,7 +170,7 @@
 }
 
 .mode-place-name {
-  color: var(--team);
+  color: color-mix(in srgb, var(--team) 78%, #fff4e2);
   font-weight: 500;
 }
 

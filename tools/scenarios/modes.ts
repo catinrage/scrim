@@ -187,8 +187,8 @@ export const MODES_SCENARIOS: Scenarios = {
     await still(page, snap, "3-match-over");
     await clipOf(page, '[data-ui="mode-banner"] .mode-banner-body', "banner", 30);
 
+    // The next match, as it begins (a deathmatch's first kill comes within a second).
     await stepUntil(page, `__echo.game.sim.state.mode.state.match === 2`, 15);
-    await hold(page, 0.3);
     o = await overlay(page);
     check(!o.banner && o.tiles.every((t) => /\D0$/.test(t)), `the next match: everyone at 0 (${js(o.tiles)})`);
     await still(page, snap, "4-next-match");
