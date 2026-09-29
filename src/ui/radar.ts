@@ -6,25 +6,30 @@
  * the eye's line of sight (the sim's sight rule from eye height, sampled
  * round the eye like occlusion row 0: lit out to the walls and dense smoke,
  * but not the floor in a low wall's shadow — the fog of war's own rule,
- * client/sight.ts), teammates, enemies while seen (eye to eye), sound pings,
- * and a slow Sonic Sense sweep.
+ * client/sight.ts), teammates, enemies while the team sees them and a fading
+ * mark where each was last seen (ui/radar-contacts.ts: sim/team-sight.ts and
+ * the local eye), sound pings, and a slow Sonic Sense sweep. A flashbang's
+ * whiteout washes it out with the world (ui/radar-glare.ts).
  *
  * Zoom (M cycles it, for the big maps): near — the map's own range
  * (`MapDef.radarRange`, else RADAR_RANGE) —, far (RADAR_FAR × that), and the
  * whole map, centred on the map with the player's arrow where they stand.
  */
-import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import type { GameMap } from "../sim/game-map";
-import type { SmokeCloud, Soldier } from "../sim/state";
+import type { SmokeCloud } from "../sim/state";
 import type { Team } from "../sim/types";
 import { shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
 import { EYE_HEIGHT } from "../sim/types";
 import { smokeDisc } from "../client/sight-carve";
 import { EYE_SIGHT_MAX } from "../render/occlusion-layout";
-import { el } from "./dom";
+import { el, Writer } from "./dom";
 import { TEAM_CSS } from "./format";
+import type { RadarBlip, RadarGhost } from "./radar-contacts";
+import { RadarGlare } from "./radar-glare";
 import { drawPlan, PLAN_PX } from "./radar-map";
 import type { Ping } from "./ui-events";
+
+export type { RadarBlip, RadarGhost } from "./radar-contacts";
 
 /** Metres from the centre to the rim, on a map that names no range of its own. */
 export const RADAR_RANGE = 22;
@@ -52,14 +57,6 @@ export function radarView(zoom: RadarZoom, near: number, px: number, py: number,
   return { x: w / 2, y: h / 2, range: (Math.max(w, h) / 2) * 1.03 };
 }
 
-export interface RadarBlip {
-  x: number;
-  y: number;
-  aim: number;
-  team: Team;
-  alive: boolean;
-}
-
 export interface RadarFrame {
   /** The local eye (interpolated) and aim. */
   x: number;
@@ -67,7 +64,10 @@ export interface RadarFrame {
   aim: number;
   team: Team;
   friends: readonly RadarBlip[];
+  /** Enemies the team sees now. */
   enemies: readonly RadarBlip[];
+  /** Where the others were last seen, fading (ui/radar-contacts.ts). */
+  ghosts?: readonly RadarGhost[];
   pings: readonly Ping[];
   smokes: readonly SmokeCloud[];
   /** Fog of war is on: the lit area is the line of sight; off, the whole disc (the world hides nothing). */
@@ -76,6 +76,8 @@ export interface RadarFrame {
   sight?: number;
   /** The eye's height (m; lower crouched, client/visibility.ts eyeZ): EYE_HEIGHT when absent. */
   eyeZ?: number;
+  /** The local player's flash whiteout, 0..1 (`blindness`): the radar washes out with it (ui/radar-glare.ts). */
+  glare?: number;
 }
 
 export class Radar {
@@ -101,6 +103,9 @@ export class Radar {
   private size = 0;
   /** The window size and pixel ratio the canvas was fitted for (measuring every frame would force a style recalc). */
   private fitKey = "";
+  /** A flashbang's whiteout over the disc, and the writes of its bloom. */
+  readonly glare = new RadarGlare();
+  private readonly write = new Writer();
 
   constructor(
     mount: HTMLElement,
@@ -157,11 +162,13 @@ export class Radar {
     this.drawSight(g, f, scale, view.range);
     this.drawMap(g, scale);
     this.drawPings(g, f.pings, scale);
+    for (const gh of f.ghosts ?? []) this.drawGhost(g, gh, scale);
     for (const b of f.friends) this.drawBlip(g, b, scale, false);
     for (const b of f.enemies) this.drawBlip(g, b, scale, true);
     g.restore();
     this.drawBezel(g, half);
     this.drawSelf(g, half + (f.x - view.x) * scale, half + (f.y - view.y) * scale, f.aim);
+    this.glare.apply(g, this.canvas, n, this.root, this.write, f.glare ?? 0);
   }
 
   /** Compass ticks round the rim: every 15°, longer at the cardinal points. */
@@ -322,6 +329,30 @@ export class Radar {
     g.stroke();
   }
 
+  /**
+   * Where an enemy was last seen: a dashed ring in its team's colour round a small dot, fading and widening as the
+   * mark ages (where it is now is less and less sure).
+   */
+  private drawGhost(g: CanvasRenderingContext2D, gh: RadarGhost, scale: number): void {
+    const a = Math.max(0, Math.min(1, gh.fade));
+    const r = (4.2 + 2.6 * (1 - a)) / scale;
+    g.save();
+    g.globalAlpha = 0.9 * a;
+    g.strokeStyle = TEAM_CSS[gh.team];
+    g.lineWidth = 1.4 / scale;
+    g.setLineDash([2.6 / scale, 2 / scale]);
+    g.beginPath();
+    g.arc(gh.x, gh.y, r, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = 0.6 * a;
+    g.fillStyle = TEAM_CSS[gh.team];
+    g.beginPath();
+    g.arc(gh.x, gh.y, 1.3 / scale, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
   private drawSelf(g: CanvasRenderingContext2D, x: number, y: number, aim: number): void {
     const k = this.size / 168;
     g.save();
@@ -339,20 +370,6 @@ export class Radar {
     g.fill();
     g.restore();
   }
-}
-
-/** Friends and seen enemies as radar blips; alive as shown (`vitals`: down when the killing round lands). */
-export function radarBlips(soldiers: readonly Soldier[], localId: number, team: Team, seen: (s: Soldier) => boolean, vitals: VitalsView = SIM_VITALS): { friends: RadarBlip[]; enemies: RadarBlip[] } {
-  const friends: RadarBlip[] = [];
-  const enemies: RadarBlip[] = [];
-  for (const s of soldiers) {
-    if (s.id === localId) continue;
-    const alive = vitals.alive(s);
-    const blip = { x: s.x, y: s.y, aim: s.aim, team: s.team, alive };
-    if (s.team === team) friends.push(blip);
-    else if (alive && seen(s)) enemies.push(blip);
-  }
-  return { friends, enemies };
 }
 
 /** The label under the radar: the near and far ranges in metres, or the whole map. */
