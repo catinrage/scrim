@@ -160,10 +160,13 @@ async function grenades(page: Page, snap: Snap, id: number): Promise<void> {
   const rolling = await onNewest(page, 2.5);
   await atTimes(page, snap, "smoke-rolling", rolling);
   await stepUntil(page, `(__echo.ext.effects.stats().events.smoke || 0) > 0`, 4);
-  await hold(page, 0.15);
   const cloud = (await run(page, `(() => { const c = __echo.game.sim.state.smokes.at(-1); return c ? [c.originX ?? c.x, c.originY ?? c.y] : null; })()`)) as [number, number] | null;
   if (!cloud) fail("the smoke grenade started no cloud");
-  await atTimes(page, snap, "smoke-canister", [cloud?.[0] ?? rolling[0], cloud?.[1] ?? rolling[1], 2.5]);
+  const can: [number, number, number] = [cloud?.[0] ?? rolling[0], cloud?.[1] ?? rolling[1], 2.5];
+  // The canister as the cloud starts, and as it thins out round it at the end.
+  await atTimes(page, snap, "smoke-pop", can);
+  await hold(page, 14.9);
+  await atTimes(page, snap, "smoke-thinning", can);
   const left = (await run(page, `JSON.stringify(${PROJECTILES}.map((e) => ({ def: e.def, resting: e.resting, x: +e.x.toFixed(2), y: +e.y.toFixed(2) })))`)) as string;
   console.log(`[renderers] grenades at rest: ${left}`);
   await atTimes(page, snap, "all-play", [FLOOR.x + 1, FLOOR.y + 0.8, 13]);
