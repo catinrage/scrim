@@ -20,6 +20,7 @@ import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
 import { releaseTrigger } from "./items/trigger";
 import { ownHands } from "./items/wielder";
+import { leaveSeat } from "./seats/seats";
 import type { Soldier } from "./state";
 import { hostile, score } from "./teams/teams";
 
@@ -38,6 +39,8 @@ export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
  */
 export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {
   const st = ctx.state;
+  // Out of any seat it held: its gun lets go, the seat empties (sim/seats/seats.ts); the body falls where it stood.
+  leaveSeat(ctx, victim, "died");
   cancelChannel(ctx, victim);
   cancelReload(ctx, victim);
   setScope(ctx, victim, 0);

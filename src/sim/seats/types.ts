@@ -1,0 +1,105 @@
+/**
+ * Seats and mounts (docs/design/foundation.md §3.8; docs/tracks/emplacements.md): the framework every crewed thing is
+ * built on — an MG nest and a mortar pit now (Phase 7), a Humvee's gunner ring and a tank's turret later (Phase 8).
+ *
+ * - A **seat** is where a soldier goes when it mans something: where it stands (in its first mount's frame, so a
+ *   gunner stays behind the gun as it traverses), the stance it keeps, and what its command drives (`control`: "aim"
+ *   turns and fires its mounts; "drive" and "fly" come with vehicles and the drone).
+ * - A **mount** is a weapon on a pivot: an ordinary item (a hitscan gun, a launcher) fired through the same trigger,
+ *   reload and heat code as a soldier's own hands (sim/items/, a mount `Wielder`), turning toward the aim inside its
+ *   arc at its traverse speed, walked off it a little by each round's recoil.
+ *
+ * An entity that has seats keeps, in its record, who sits in each (`seats`, soldier ids, -1 empty) and each mount's
+ * state (`mounts`: a `HandState` — the soldier's own field names — plus its item instance and where it points).
+ * Definitions are content (EMPLACEMENTS, src/sim/content/emplacements.ts); a soldier's `seat` / `seatIndex` say
+ * where it sits (sim/state.ts).
+ */
+import type { ItemInstance } from "../items/inventory";
+import type { ItemId } from "../items/types";
+import type { HandState } from "../items/wielder";
+import type { Entity } from "../world/entity";
+
+/** A point in a frame (m): x forward along its facing, y to its right, z up from the floor. */
+export interface Point3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/**
+ * What a seated soldier's command drives (CONTROLS): "aim" — its mounts turn toward the aim inside their arcs and
+ * fire through their triggers (an MG's gunner, a mortar's crew, later a Humvee's gunner); "none" — a passenger.
+ * "drive" and "fly" come with the vehicles and the drone.
+ */
+export type SeatControl = "aim" | "none";
+
+/**
+ * How a seat holds its soldier: "stand" — up behind the gun, exposed over the parapet; Crouch ducks behind it (and
+ * nothing fires while ducked); "kneel" — down beside the tube all along, covered by the pit's bags.
+ */
+export type SeatStance = "stand" | "kneel";
+
+export interface SeatDef {
+  /** "gunner", "operator" (later "driver", "passenger", "pilot"). */
+  readonly name: string;
+  /** Where the soldier stands: in its first mount's frame (the pivot, turned with the gun) — or the entity's, with none. */
+  readonly at: Point3;
+  readonly control: SeatControl;
+  /** Its mounts, by index into the definition's: Fire works the first. */
+  readonly mounts: readonly number[];
+  readonly stance: SeatStance;
+}
+
+export interface MountDef {
+  /** An ordinary item with a hitscan or projectile Fire: "m2", "mortar-81". */
+  readonly item: ItemId;
+  /** Its pivot, in the entity's frame; `z` is its muzzle's height. */
+  readonly at: Point3;
+  /** Half its arc (rad) either side of the entity's facing (π: all round). */
+  readonly arc: number;
+  /** How fast it traverses toward the aim (rad/s). */
+  readonly turn: number;
+  /** From the pivot to the muzzle (m): where its rounds leave. (Its rounds walk off the aim by its item's recoil pattern.) */
+  readonly reach: number;
+}
+
+/** What a crewed definition has (an emplacement's, later a vehicle's): its seats and its mounts. */
+export interface CrewDef {
+  readonly seats: readonly SeatDef[];
+  readonly mounts: readonly MountDef[];
+}
+
+/** A crewed thing that stands where the map put it (an MG nest, a mortar pit). */
+export interface EmplacementDef extends CrewDef {
+  readonly id: string;
+  /** "M2 nest": what the HUD calls it. */
+  readonly name: string;
+  /** The map's placement kind it stands for (sim/map-placements.ts PLACEMENT_KINDS: "mg", "mortar"). */
+  readonly placement: string;
+  /** How near its centre a soldier must be to man it (m). */
+  readonly reach: number;
+  /** What it takes up on the floor (its frame; a circle): soldiers walk round the gun and its tripod, or the tube. */
+  readonly footprint: { readonly x: number; readonly y: number; readonly r: number };
+}
+
+/** A mount in the state: a pair of hands (the soldier's field names: the trigger, the reload, the spread) and its gun. */
+export interface MountState extends HandState {
+  /** Its weapon: the belt or the shells in it, its heat (an ordinary item instance). */
+  item: ItemInstance;
+  /** Where it points (world angle, rad), and how far off the aim point is (m): a mortar's range. */
+  yaw: number;
+  aimDist: number;
+}
+
+/** An entity with seats (an emplacement, later a vehicle): who mans each seat, its mounts. */
+export interface CrewedEntity extends Entity {
+  /** Soldier id per seat (-1: empty). */
+  seats: number[];
+  mounts: MountState[];
+}
+
+/** An emplacement in the world: its definition, its crew and mounts. */
+export interface EmplacementEntity extends CrewedEntity {
+  /** Its EMPLACEMENTS id. */
+  def: string;
+}

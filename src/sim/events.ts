@@ -369,6 +369,12 @@ export interface SimEventMap {
    * its heading and velocity turned by `turn` (rad). A jump: nothing glides between the two.
    */
   transit: { id: number; what: string; from: number; to: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; turn: number };
+  // appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * A soldier took seat `seat` of entity `entityId` (`taken`: an MG nest's gunner, a mortar's crew), or left it —
+   * `reason` "left" (E), "moved" (to another seat of it), "died", "gone" (it left the game). Where it stands (x, y).
+   */
+  seat: { soldierId: number; entityId: number; seat: number; taken: boolean; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

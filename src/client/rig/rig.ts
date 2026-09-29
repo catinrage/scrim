@@ -62,6 +62,17 @@ export interface RigInput {
   toFlash?: number | null;
   /** How far down it is (Soldier.crouch, interpolated: 0 standing .. 1 crouched; crouch.ts eases it). */
   crouch?: number;
+  /**
+   * Seated at a mount (sim/seats/: an M2's spade grips, a mortar's tube): where its hands go (body space), the left
+   * and the right — its own item stays unseen (`inHand` null). Absent: its own hands.
+   */
+  mount?: MountHands | null;
+}
+
+/** Where a seated soldier's hands hold its mount (body space). */
+export interface MountHands {
+  readonly left: V3;
+  readonly right: V3;
 }
 
 /** Recoil impulse per metre of the weapon's kick (m/s per m). */
@@ -348,6 +359,11 @@ export class SoldierRig {
       leftT = resolve({ frame: "gun", p: { x: geo.support.x - pump, y: geo.support.y, z: geo.support.z } });
     } else leftT = inFrame(frame, inp.aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
     if (!shown) rightT = inFrame(frame, inp.aim, 0.12, 0.26, 1.02);
+    // Seated at a gun or a tube: the hands on its grips.
+    if (inp.mount) {
+      leftT = inp.mount.left;
+      rightT = inp.mount.right;
+    }
     // Ease the hands in the aim frame (turning never drags them), then add the recoil.
     const localL = toFrame(frame, inp.aim, leftT);
     const localR = toFrame(frame, inp.aim, rightT);
