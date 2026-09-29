@@ -154,6 +154,8 @@ export function clearWeatherView(): WeatherView {
 export class FrameBuilder {
   /** Lights drawn at most (the graphics quality's budget; MAX_LIGHTS at most). */
   lightBudget = MAX_LIGHTS;
+  /** Debug (perf proof): false leaves every light unmarked, so none crosses smoke (the rendering before the smoke-lights round). */
+  smokeLights = true;
   private readonly lists: DrawLists;
   private readonly lightViews: LightView[] = [];
   private readonly visibleLights: LightInput[] = [];
@@ -198,7 +200,7 @@ export class FrameBuilder {
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
     const smokes = this.smokesNear(ctx.sim.state.smokes, camera.x, camera.y);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
-    markSmokeLights(lights, smokes, ctx.sim.map);
+    if (this.smokeLights) markSmokeLights(lights, smokes, ctx.sim.map);
     return {
       time: frame.time,
       dt: frame.dt,
