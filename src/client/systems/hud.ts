@@ -59,6 +59,15 @@ export function hudSystem(): ClientSystem {
         radarSight: () => ui?.radar.lastSight ?? null,
         /** The radar's zoom (M cycles it): near, far or the whole map. */
         radarZoom: () => ui?.radar.zoom ?? null,
+        /** What the radar showed last frame: enemies the team sees, last-seen marks (fade 1 → 0), teammates (ui/radar-contacts.ts). */
+        radarContacts: () =>
+          ui
+            ? {
+                enemies: ui.contacts.enemies.map((b) => ({ x: b.x, y: b.y })),
+                ghosts: ui.contacts.ghosts.map((g) => ({ x: g.x, y: g.y, fade: g.fade })),
+                friends: ui.contacts.friends.length,
+              }
+            : null,
         /** What the debug views drew last frame. */
         debug: () => ({ ...(ui?.debug.last ?? {}) }),
       });
