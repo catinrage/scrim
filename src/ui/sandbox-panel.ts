@@ -4,6 +4,7 @@
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
  * infinite ammo and grenades, armour, bots per team (a row for each team in
  * play, in its name and colour) with AI and fire switches, slow motion, the
+ * game mode (ui/mode-picker.ts: another reopens the page in it), the
  * Give group (ui/give-picker.ts: any item into the player's hands, refill
  * ammo), and the debug views. Every control writes
  * `settings` and calls applySettings(), or uses the sim's sandbox actions
@@ -19,6 +20,7 @@ import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
+import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
 import { intensityText, windFromText, windText } from "./weather-format";
@@ -106,6 +108,8 @@ export class SandboxPanel {
         this.flag("Armour", "armour", "From the next spawn"),
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
       ]),
+      // The game mode (ui/mode-picker.ts): another reopens the page in it.
+      modeGroup(() => this.sim().state.mode.id),
       group("Bots", [...this.sim().state.teams.map((_, t) => this.team(t)), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
       this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
       group("Debug views", [

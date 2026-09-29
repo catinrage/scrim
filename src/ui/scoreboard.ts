@@ -52,10 +52,14 @@ export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
   });
 }
 
+/** The foot line in the sandbox (a game mode's is its name and goal). */
+export const SANDBOX_FOOT = "Sandbox · kills, assists and deaths since the yard was opened";
+
 export class Scoreboard {
   readonly root: HTMLElement;
   private readonly w = new Writer();
   private readonly teamsBox: HTMLElement;
+  private readonly footLine: HTMLElement;
   private bodies: HTMLElement[] = [];
   private totals: HTMLElement[] = [];
   /** The teams the sections were built for (their definitions, in order). */
@@ -70,10 +74,11 @@ export class Scoreboard {
           <h2 class="score-title" data-ui="score-map"></h2>
         </header>
         <div class="score-teams" data-ui="score-teams"></div>
-        <p class="score-foot">Sandbox · kills and deaths since the yard was opened</p>
+        <p class="score-foot" data-ui="score-foot">${SANDBOX_FOOT}</p>
       </section>`);
     part(this.root, "score-map").textContent = mapName;
     this.teamsBox = part(this.root, "score-teams");
+    this.footLine = part(this.root, "score-foot");
     mount.append(this.root);
   }
 
@@ -85,8 +90,10 @@ export class Scoreboard {
     show(this.root, on);
   }
 
-  render(state: ScoreView, localId: number): void {
+  /** `foot`: the line under the tables — a game mode's name and goal (null: the sandbox's). */
+  render(state: ScoreView, localId: number, foot: string | null = null): void {
     if (this.root.hidden) return;
+    this.w.text(this.footLine, foot ?? SANDBOX_FOOT);
     this.build(state);
     const teams = scoreRows(state, localId);
     const key = JSON.stringify(teams);

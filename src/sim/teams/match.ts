@@ -18,7 +18,7 @@
  */
 import type { SimContext } from "../context";
 import { respawn } from "../respawn";
-import type { ModeOptions } from "./modes";
+import type { ModeOptions, ModeState } from "./modes";
 
 /** A match's phases. */
 export const MATCH = { Play: "play", Over: "over" } as const;
@@ -84,6 +84,12 @@ export function startMatch(ctx: SimContext, o: ModeOptions, match = 1): MatchSta
     winner: -1,
     endedBy: "",
   };
+}
+
+/** The match of a match mode in play (its state), or null: another mode (the sandbox). For the HUD, tests, a server. */
+export function matchOf(state: { readonly mode: { readonly state: ModeState } }): MatchState | null {
+  const st = state.mode.state;
+  return typeof st.phase === "string" && typeof st.match === "number" && typeof st.scoreLimit === "number" ? (st as MatchState) : null;
 }
 
 /** Is the match on (kills score)? */
