@@ -19,7 +19,7 @@
  * Fog of war: an enemy the local eye cannot see eye to eye
  * (ctx.visibility.canSeeSoldier, the bots' own rule: over low walls, not
  * through walls) is not drawn — nor its shadow or its body — never the
- * local player or a teammate. A fallen body is judged where it lies (its
+ * local player or a friend (a teammate, an ally: sim/teams/teams.ts). A fallen body is judged where it lies (its
  * pelvis, chest or head: rig/fallen.ts lyingPoint), not where it stood. A
  * flashlight's light is kept (like explosion light, it spills).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
@@ -36,7 +36,8 @@ import { held } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
-import type { Team } from "../../sim/types";
+import { friendly as friendlyTo, type Side } from "../../sim/teams/teams";
+import type { TeamId } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
 import { wieldedRow } from "../looks/model-items";
@@ -67,11 +68,13 @@ const RIM_LOCAL = 0.26;
 interface Corpse {
   /** The body's key in rig/fallen.ts (the soldier and its death count). */
   key: string;
+  /** Whose body it is: the soldier and its team (the fog of war shows a friend's). */
+  side: Side;
   /** Its pose where it fell, and as drawn (carried by a blast's shove). */
   pose: RigPose;
   shown: RigPose;
   motion: CorpseMotion;
-  team: Team;
+  team: TeamId;
   /** The skin it died in. */
   skin: number;
   seed: number;
@@ -163,7 +166,7 @@ export function soldierSystem(): ClientSystem {
       // A fall still waiting for its tracer is shown first (it leaves a corpse).
       tracers.flush(`s${e.soldierId}`);
       const b = bodyOf(s);
-      if (b.rig.dead) keepCorpse(b, s.team, s.skin, fallenKey(s.id, s.deaths));
+      if (b.rig.dead) keepCorpse(b, s, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
@@ -230,8 +233,8 @@ export function soldierSystem(): ClientSystem {
     });
   }
 
-  function keepCorpse(b: Body, team: Team, skin: number, key: string): void {
-    corpses.push({ key, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team, skin, seed: b.rig.seed, at: now, buf: bodyBuffers() });
+  function keepCorpse(b: Body, s: Soldier, key: string): void {
+    corpses.push({ key, side: { id: s.id, team: s.team }, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, team: s.team, skin: s.skin, seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -258,12 +261,12 @@ export function soldierSystem(): ClientSystem {
   }
 
   /**
-   * Can the local player see soldier s (itself and teammates always; others eye to eye, as they see the player)?
-   * Fallen, it is judged where it lies (and `b.lie` says where that is).
+   * Can the local player see soldier s (itself and its friends always — teammates, allies: sim/teams/teams.ts; others
+   * eye to eye, as they see the player)? Fallen, it is judged where it lies (and `b.lie` says where that is).
    */
   function visible(ctx: ClientContext, s: Soldier, b: Body): boolean {
     const me = ctx.sim.soldier(ctx.localId);
-    const friendly = s.id === ctx.localId || (me !== undefined && me.team === s.team);
+    const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
     if (b.rig.dead) return lyingPoint(b.shown, canSee, b.lie) || friendly;
     return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
   }
@@ -338,7 +341,7 @@ export function soldierSystem(): ClientSystem {
     stats.drawn = stats.hidden = stats.corpses = stats.dummies = stats.drops = stats.flashlights = 0;
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
-      const friendly = !me || me.team === c.team;
+      const friendly = !me || friendlyTo(state, me, c.side);
       if (!lyingPoint(c.shown, canSee, lie) && !friendly) continue;
       look.team = c.team;
       look.skin = c.skin;

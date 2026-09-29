@@ -7,8 +7,15 @@
  * the style numbers set here: the branches are uniform per draw, so a skin
  * costs what its own parts cost.
  */
-import { SKINS_PER_TEAM } from "../../sim/skins";
-import { ALL_SKINS, CAMO, HEAD, PACK, TEAM_COLOR, TORSO, type Rgb, type SkinLook } from "../../client/rig/skins";
+import { paletteRows, TEAM_LOOKS } from "../../client/looks/team-looks";
+import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../client/rig/skins";
+
+/** Every palette row: each team look's kits, looks in registry order (client/looks/team-looks.ts). */
+const ALL_SKINS: readonly SkinLook[] = paletteRows().map((r) => r.skin);
+/** The raiders' and the task force's looks, the first two: the shader still picks between them by team (for now). */
+const [RAIDERS_LOOK, FORCE_LOOK] = TEAM_LOOKS.all;
+const SKINS_PER_TEAM = RAIDERS_LOOK!.skins.length;
+const TEAM_COLOR: readonly Rgb[] = [RAIDERS_LOOK!.color, FORCE_LOOK!.color];
 
 const n = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const vec3 = (c: Rgb): string => `vec3(${n(c[0])}, ${n(c[1])}, ${n(c[2])})`;
@@ -81,7 +88,7 @@ int SKIN_K;
 void palette(float team, float skin, float night) {
   RAIDER = team < 0.5;
   SKIN_K = (RAIDER ? 0 : SKINS_PER_TEAM) + clamp(int(skin + 0.5), 0, SKINS_PER_TEAM - 1);
-  TEAM = RAIDER ? ${vec3(TEAM_COLOR[0])} : ${vec3(TEAM_COLOR[1])};
+  TEAM = RAIDER ? ${vec3(TEAM_COLOR[0]!)} : ${vec3(TEAM_COLOR[1]!)};
   TEAM_EMI = TEAM * mix(0.025, 0.15, night);
 }
 

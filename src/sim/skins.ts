@@ -18,14 +18,11 @@ import { hash2 } from "../core/rng";
 /** Every team's classic look. */
 export const DEFAULT_SKIN = 0;
 
-/** The sandbox teams' skins (each TeamDef's `skins` since P6a; the client's tables still read this). */
-export const SKINS_PER_TEAM = 4;
-
 /** Salt of the bot skin hash (any constant; changing it re-deals every bot). */
 const SKIN_SALT = 0x5c1a;
 
 /** `skin` if it is one of a team's `count` skins (an integer in range), else the classic look. */
-export function validSkin(skin: unknown, count: number = SKINS_PER_TEAM): number {
+export function validSkin(skin: unknown, count: number): number {
   return typeof skin === "number" && Number.isInteger(skin) && skin >= 0 && skin < count ? skin : DEFAULT_SKIN;
 }
 
@@ -34,7 +31,7 @@ export function validSkin(skin: unknown, count: number = SKINS_PER_TEAM): number
  * wear `worn`: one of the skins worn least there (all of them before any
  * repeats), picked by a hash of the sim's `seed` and the bot's id.
  */
-export function botSkin(seed: number, id: number, worn: readonly number[], count: number = SKINS_PER_TEAM): number {
+export function botSkin(seed: number, id: number, worn: readonly number[], count: number): number {
   const n = Math.max(1, Math.floor(count));
   const tally = new Array<number>(n).fill(0);
   for (const s of worn) tally[validSkin(s, n)]!++;

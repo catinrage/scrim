@@ -10,7 +10,7 @@ import { SANDBOX_KIT } from "./content/kits";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
 import type { ItemId } from "./items/types";
-import type { Team } from "./types";
+import type { TeamId } from "./types";
 import { validSkin } from "./skins";
 import { checkRelations, teamStates, versus } from "./teams/teams";
 import { SANDBOX_TEAMS } from "./content/teams";
@@ -135,7 +135,7 @@ export interface Soldier {
   readonly id: number;
   name: string;
   /** Its team: an index into `SimState.teams` (sim/teams/teams.ts). */
-  team: Team;
+  team: TeamId;
   isBot: boolean;
   /** The bot's mind (null for human players). */
   bot: BotBrain | null;
@@ -478,7 +478,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
 export interface SoldierInit {
   name: string;
   /** A team in play (an index into `SimState.teams`). */
-  team: Team;
+  team: TeamId;
   isBot?: boolean;
   x: number;
   y: number;
