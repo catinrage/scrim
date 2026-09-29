@@ -146,7 +146,7 @@ describe("bots on Dust Yard", () => {
   test("the game's own roster: Viper hunts down an idle player", () => {
     const sim = new Sim(MAP, { seed: 5 });
     const me = sim.addSoldier({ name: "Player", team: 0 });
-    expect(DEFAULT_BOTS).toEqual({ friends: 0, enemies: 1 });
+    expect(DEFAULT_BOTS).toEqual([0, 1]);
     sim.addSoldier({ name: "Viper", team: 1, isBot: true });
     let killedAt = -1;
     sim.events.on("death", (e) => e.victimId === me.id && killedAt < 0 && (killedAt = sim.state.time));
@@ -279,10 +279,16 @@ describe("page URL options", () => {
     expect(optionsFromQuery(new URLSearchParams("live&ai=0")).settings?.botsAi).toBe(false);
   });
 
-  test("?bots=FvE and ?map=<id>", () => {
-    expect(optionsFromQuery(new URLSearchParams("bots=2v3")).bots).toEqual({ friends: 2, enemies: 3 });
-    expect(optionsFromQuery(new URLSearchParams("bots=0v99")).bots).toEqual({ friends: 0, enemies: 8 });
+  test("?bots=FvE (one count per team: ?bots=2v3v1), ?teams=a,b,c, ?ffa and ?map=<id>", () => {
+    expect(optionsFromQuery(new URLSearchParams("bots=2v3")).bots).toEqual([2, 3]);
+    expect(optionsFromQuery(new URLSearchParams("bots=0v99")).bots).toEqual([0, 8]);
+    expect(optionsFromQuery(new URLSearchParams("bots=2v3v1")).bots).toEqual([2, 3, 1]);
     expect(optionsFromQuery(new URLSearchParams("bots=lots")).bots).toBeUndefined();
+    expect(optionsFromQuery(new URLSearchParams("bots=2v")).bots).toBeUndefined();
+    expect(optionsFromQuery(new URLSearchParams("teams=raiders,taskforce,test-militia")).teams).toEqual(["raiders", "taskforce", "test-militia"]);
+    expect(optionsFromQuery(new URLSearchParams("live")).teams).toBeUndefined();
+    expect(optionsFromQuery(new URLSearchParams("ffa")).freeForAll).toBe(true);
+    expect(optionsFromQuery(new URLSearchParams("live")).freeForAll).toBeUndefined();
     expect(optionsFromQuery(new URLSearchParams("map=test-yard")).map?.id).toBe("test-yard");
     expect(() => optionsFromQuery(new URLSearchParams("map=nowhere"))).toThrow();
   });

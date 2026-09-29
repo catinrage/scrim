@@ -12,7 +12,7 @@
  * colour.
  *
  * A thin ring on the ground round the feet helps find a soldier at play
- * zoom (PLAN §10): team-coloured, faint, painted rather than added and lit
+ * zoom (PLAN §10): in its team look's colour, faint, painted rather than added and lit
  * like the floor so it holds its hue on bright sand, glowing a little at
  * night; it fades out in close-ups. The local player's is a little stronger
  * and shows at every zoom. Smoke over the floor hides both (smoke-veil.ts).
@@ -20,7 +20,8 @@
  * profile, read at a glance at play zoom where the kneel itself is small.
  *
  * uP[0]: base x, y, contact radius, ring (0 none, 1 team, 2 local player)
- * uP[1]: capsule count (≤ 8), alpha, team, crouch (0 standing .. 1 crouched)
+ * uP[1]: capsule count (≤ 8), alpha, (free: was the team), crouch (0 standing .. 1 crouched)
+ * uP[2]: the ring's paint (linear: its team look's `ring`, client/looks/team-looks.ts)
  * uExtra[2i] = (A.xyz, radius), uExtra[2i + 1] = (B.xyz, 0)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
@@ -96,7 +97,7 @@ void main() {
       amb = ambientLight(fp, up);
     }
     vec3 irr = uSunCol.rgb * max(L.z, 0.0) * sunVis + amb;
-    vec3 paint = uP[1].z < 0.5 ? vec3(0.8, 0.03, 0.07) : vec3(0.04, 0.2, 0.95);
+    vec3 paint = uP[2].xyz;
     ringCol = paint * irr + paint * 0.06 * max(night, coveredAt(base) * SHADE_DIM);
   }
   // Under the weather's mist, like the floor they lie on (weather-mist.ts: the shadow darkens the floor, not the mist).

@@ -2,14 +2,14 @@
  * Settings that outlive the page (the settings menu's): volumes, screen
  * shake, damage numbers, the hit flash, the camera, fog of war, sound pings,
  * the graphics quality, the weather (preset, intensity, wind), the kit the
- * player wears on each team (client/rig/skins.ts) and how the crouch key works. Sandbox rules (god mode,
+ * player wears on each team (client/looks/team-looks.ts) and how the crouch key works. Sandbox rules (god mode,
  * bots, slow motion…) start fresh every time.
  *
  * Storage can be missing or throw (private windows, blocked site data), so
  * every access is wrapped and a failure just means "not remembered".
  */
 import { GRAPHICS_QUALITIES } from "../client/quality";
-import { skinIds } from "../client/rig/skins";
+import { kitChoices } from "../client/looks/team-looks";
 import { CROUCH_MODES, type SandboxSettings } from "../client/settings";
 import { MAX_WIND, WEATHER_KINDS } from "../client/weather";
 
@@ -36,8 +36,8 @@ type ChoiceKey = "graphicsQuality" | "weather" | "skinRaiders" | "skinTaskForce"
 export const CHOICE_PREFS: Readonly<Record<ChoiceKey, readonly string[]>> = {
   graphicsQuality: GRAPHICS_QUALITIES,
   weather: WEATHER_KINDS,
-  skinRaiders: skinIds(0),
-  skinTaskForce: skinIds(1),
+  skinRaiders: kitChoices("skinRaiders"),
+  skinTaskForce: kitChoices("skinTaskForce"),
   crouch: CROUCH_MODES,
 };
 

@@ -34,6 +34,7 @@ import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { ProjectileEntity } from "./grenades";
 import type { SimRules, SmokeCloud } from "./state";
+import { friendly, type Side } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
 import { LAYER } from "./world/entity";
@@ -125,17 +126,19 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
 const near: number[] = [];
 
 /**
- * Bodies an HE blast can hurt: living soldiers (the thrower too; teammates
- * only with friendly fire), then standing dummies — those whose reach comes
+ * Bodies an HE blast can hurt: living soldiers (the thrower too; its allies
+ * only with friendly fire: sim/teams/teams.ts), then standing dummies — those whose reach comes
  * within HE.radius (the world's hash: ids ascending, soldiers in roster order).
  */
 function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
-  const ff = ctx.state.rules.friendlyFire;
+  const st = ctx.state;
+  const ff = st.rules.friendlyFire;
+  const thrower: Side = { id: g.owner, team: g.team };
   const out: Target[] = [];
   const ids = ctx.world.near(g.x, g.y, HE.radius, LAYER.Body, near);
   for (const id of ids) {
     const s = ctx.world.soldier(id);
-    if (!s || !s.alive || (!ff && s.team === g.team && s.id !== g.owner)) continue;
+    if (!s || !s.alive || (!ff && s.id !== g.owner && friendly(st, thrower, s))) continue;
     out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
   for (const id of ids) {

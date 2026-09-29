@@ -10,6 +10,8 @@
  *  - arsenal: today's weapons and grenades beside their ports to parts, in hand and on the floor (looks-arsenal.ts).
  *  - arsenal-perf: the atlas's cost to the entities pass, six armed soldiers and twelve weapons on the floor
  *            (looks-perf.ts).
+ *  - renderers, renderers-perf: what the entity renderers draw (P7c) — dummies, racks, weapons on the floor,
+ *            grenades in flight and at rest — at three hours, and their cost to the entities pass (looks-renderers.ts).
  *  - arsenal-smgs: the Phase 3 SMGs in both teams' hands, on the floor, reloading and firing (arsenal-smgs.ts).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
@@ -18,6 +20,7 @@ import { fail, run, type Scenarios } from "./common";
 import { arsenalSmgs } from "./arsenal-smgs";
 import { arsenal } from "./looks-arsenal";
 import { arsenalPerf } from "./looks-perf";
+import { renderers, renderersPerf } from "./looks-renderers";
 import { drawn, look, show, studio, type Display } from "./looks-kit";
 import { js, place, warmUp } from "./soldier-kit";
 
@@ -38,6 +41,8 @@ const WIDTH = 12 * SHOW_STEP;
 export const LOOKS_SCENARIOS: Scenarios = {
   arsenal,
   "arsenal-perf": arsenalPerf,
+  renderers,
+  "renderers-perf": renderersPerf,
   "arsenal-smgs": arsenalSmgs,
   async models(page, snap) {
     const ids = await studio(page, "noon");

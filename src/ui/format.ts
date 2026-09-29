@@ -13,11 +13,9 @@ import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { heldItem } from "../sim/loadout";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
-import { MAX_ARMOUR, MAX_HP, type Team } from "../sim/types";
+import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 
-/** Team names and colours (the soldiers' crimson raiders and cobalt task force). */
-export const TEAM_NAME: Readonly<Record<Team, string>> = { 0: "Raiders", 1: "Task Force" };
-export const TEAM_CSS: Readonly<Record<Team, string>> = { 0: "#ff7556", 1: "#7eaaff" };
+// (A team's name is its definition's, sim/content/teams.ts; its colours its look's, client/looks/team-looks.ts.)
 
 /** A belt chip's label: its look's short one ("HE"), else the item's name. */
 export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
@@ -268,15 +266,20 @@ export interface Killer {
   /** What killed (an item, "world"): its look's icon shows. */
   source: string;
   /** The killer's team (-1: yourself, a dummy, or gone). */
-  team: Team | -1;
+  team: TeamId | -1;
+  /** Its team's colour (its look's), when it has one. */
+  color?: string;
 }
 
-export function killedBy(victim: Soldier, who: (id: number) => { name: string; team: Team | -1 } | null): Killer | null {
+/** Who a body is: its name, its team, and the team's colour (its look's) when it has one. */
+export type WhoIs = (id: number) => { name: string; team: TeamId | -1; color?: string | null } | null;
+
+export function killedBy(victim: Soldier, who: WhoIs): Killer | null {
   const hit = victim.lastHit;
   if (!hit) return null;
   if (hit.attackerId === victim.id) return { name: "yourself", source: hit.source, team: -1 };
   const k = who(hit.attackerId);
-  return { name: k?.name ?? "someone", source: hit.source, team: k?.team ?? -1 };
+  return { name: k?.name ?? "someone", source: hit.source, team: k?.team ?? -1, ...(k?.color ? { color: k.color } : {}) };
 }
 
 // -------------------------------------------------------------- crosshair

@@ -9,9 +9,16 @@ export const TICK_RATE = 64;
 /** Seconds per tick. */
 export const TICK_DT = 1 / TICK_RATE;
 
-/** 0 = desert raiders, 1 = task force. */
-export type Team = 0 | 1;
-export const TEAMS: readonly Team[] = [0, 1];
+/**
+ * A team: an index into `state.teams`, the teams in play (sim/teams/teams.ts;
+ * the sandbox's are 0 the raiders and 1 the task force). Who is whose friend
+ * is the relations', never a comparison of two teams.
+ */
+export type TeamId = number;
+/** No team: the map, a dummy, a thing nobody owns. */
+export const NO_TEAM = -1;
+/** A team index: the name from before teams were data (foundation P6a), kept for the code written against it. */
+export type Team = TeamId;
 
 /**
  * Today's closed unions, going as their last readers do: the bots' tables
