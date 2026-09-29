@@ -8,6 +8,7 @@
  *   fire:    the player fires each one: the muzzle flash, then a tick on its tracers and brass (a contact sheet each)
  *   scope:   each gun whose Alt is a zoom, scoped
  *   give:    the sandbox panel's Give group (F1), and a gun given from it in hand
+ *   detail:  (asked for by FAMILY_PARTS only) each gun lying at 2.5× life size, to judge its parts, at each hour
  *
  * Stills `<time>-play`, `<time>-hand-<gun>`, `<time>-floor-<gun>`, `<time>-fire-<gun>`, `scope-<gun>`, `give-*`, and
  * the sheets `arsenal-<family>-<time>-{hand,floor,fire}.png` in the shot directory. FAMILY_TIMES="noon,night" picks
@@ -88,6 +89,21 @@ async function handAndFloor(page: Page, snap: (n: string) => Promise<void>, fami
   }
   if (want.has("hand")) await hand.write(`${out}/arsenal-${family}-${time}-hand.png`);
   if (want.has("floor")) await floor.write(`${out}/arsenal-${family}-${time}-floor.png`);
+}
+
+/** Each gun lying at 2.5× life size on the paving, one at a time, a still each and a contact sheet. */
+async function details(page: Page, snap: (n: string) => Promise<void>, family: string, guns: readonly string[], time: string, out: string): Promise<void> {
+  const sheet = new Sheet(640, 300, 2);
+  const at = { x: colX(3), y: FLOOR_Y } as const;
+  for (const gun of guns) {
+    await show(page, [{ model: gun, x: at.x, y: at.y, yaw: 0, lying: true, scale: 2.5 }]);
+    await look(page, at.x, at.y, 1.4);
+    await snap(`${time}-detail-${gun}`);
+    const c = middle(1.4, 2.6, 1.2);
+    await sheet.cut(page, c.x, c.y, c.w, c.h);
+  }
+  await sheet.write(`${out}/arsenal-${family}-${time}-detail.png`);
+  await show(page, guns.map((g, i): Display => ({ model: g, x: colX(i) + 0.1, y: FLOOR_Y, yaw: 0, lying: true })));
 }
 
 /** The player fires each gun at the courtyard's east wall: the flash, then a tick on (tracers, brass). */
@@ -180,6 +196,7 @@ export function familyArsenal(family: string, tag: string): Scenario {
         await run(page, `__echo.debugStep(0.3)`);
         await handAndFloor(page, snap, family, guns, time, out);
       }
+      if (want.has("detail")) await details(page, snap, family, guns, time, out);
       if (want.has("fire")) await firing(page, snap, family, guns, time, out);
     }
     if (want.has("scope")) await scoped(page, snap, guns);

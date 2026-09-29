@@ -81,7 +81,8 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
       }
     },
     draw(ctx, frame, d, pose, out, cam) {
-      const row = itemModelRow(d.item.def);
+      // A gun on the floor keeps its mode (a USP-S dropped with its can off lies without it).
+      const row = itemModelRow(d.item.def, d.item.mode);
       const racked = rackOf(ctx, d);
       if (racked) {
         // On its top, along its planks (the rack's facing turned a quarter), as the rack's shader laid its gun before.

@@ -13,13 +13,14 @@ import { PROJECTILES } from "../src/sim/content";
 import { integrateBallistic, predictFlight, type FlightBody } from "../src/sim/projectiles/flight";
 import { launchProjectile } from "../src/sim/projectiles/launch";
 import { integrateRocket, thrustShare, wobblePhase } from "../src/sim/projectiles/motion-rocket";
-import { STRIKE_GAP } from "../src/sim/projectiles/motion-swept";
+import { STRIKE_GAP } from "../src/sim/projectiles/motion-bounce";
 import { DUD_LINGER, type ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { ProjectileDef } from "../src/sim/projectiles/types";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
-import { BOTTLE, PROX, ROCKET, ROUND_40MM, SHELL, SKIPPER, SLUG } from "./projectile-fixtures";
-import { addAt, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { throwArc } from "../src/sim/projectiles/throw";
+import { BOTTLE, BOTTLE_ITEM, PROX, ROCKET, ROUND_40MM, SHELL, SKIPPER, SLUG } from "./projectile-fixtures";
+import { addAt, arm, cmd, hold, of, runTicks, type Logged } from "./sim-fixtures";
 import { FIELD, PHYS } from "./sim-yards";
 import { addGrenade, grenades } from "./world-fixtures";
 import { BUTTON, type Command } from "../src/sim/command";
@@ -247,6 +248,26 @@ describe("triggers", () => {
     expect(of(log, "entityEnd")).toEqual([expect.objectContaining({ entityId: p.id, reason: "went-off" })]);
     expect(of(log, "bounce").length + of(log, "rest").length).toBe(0);
     expect(path.at(-1)!.z).toBeCloseTo(STRIKE_GAP, 9);
+  });
+
+  test("a bottle thrown at the cursor breaks where its arc ends: its first contact, on the cursor on open ground", () => {
+    for (const [dist, aim] of [[4, 0], [9, 0.7], [14, -2.2]] as const) {
+      const sim = new Sim(FIELD, { seed: 1, rules: { infiniteAmmo: true } });
+      const s = addAt(sim, 30.5, 20.5);
+      arm(sim, s, BOTTLE_ITEM.id);
+      const arc = throwArc(sim.map, { x: s.x, y: s.y, aim, aimDist: dist }, BOTTLE.id);
+      expect(arc.struck).toBe(true);
+      const c = { aimAngle: aim, aimDist: dist };
+      hold(sim, s.id, cmd({ ...c, buttons: BUTTON.Fire }), 0.3);
+      const thrown = of(runTicks(sim, 1, () => new Map([[s.id, cmd(c)]])), "throw")[0]!;
+      const p = grenades(sim).find((g) => g.id === thrown.grenadeId)!;
+      const { log } = follow(sim, p, 3, () => new Map([[s.id, cmd(c)]]));
+      expect(of(log, "entityEnd")).toEqual([expect.objectContaining({ entityId: p.id, reason: "went-off" })]);
+      expect(p.x).toBeCloseTo(arc.end.x, 9);
+      expect(p.y).toBeCloseTo(arc.end.y, 9);
+      expect(p.z).toBeCloseTo(arc.end.z, 9);
+      expect(Math.hypot(p.x - (s.x + Math.cos(aim) * dist), p.y - (s.y + Math.sin(aim) * dist))).toBeLessThan(0.05);
+    }
   });
 
   test("blasts shove a dud or a grenade, never a round in flight", () => {

@@ -139,6 +139,12 @@ export interface HitscanAction extends Aimed {
   readonly falloffStart: number;
   /** Every Nth round is a bright tracer. */
   readonly tracerEvery: number;
+  // appended (Phase 3: the arsenal's guns)
+  /**
+   * Share of a round that goes through worn body armour to health (CS's armour penetration: a Glock 0.47, a
+   * Desert Eagle 0.93). Absent: the wearer's profile decides (a soldier's kevlar takes half: today's guns).
+   */
+  readonly armourPierce?: number;
 }
 
 export interface ProjectileAction extends Aimed {
