@@ -20,8 +20,8 @@ of their phase.
   (bots included), burns and explodes into a burning wreck, is hurt a little by small arms and a lot by several
   anti-tank weapons. The helicopter is skipped for now (awkward from a straight-down camera at 20 m); the drone gives
   the fun at small scale.
-- **Crouch**: hold Ctrl (toggle in Settings); slower, silent, more accurate; bullets travel chest to chest, so a
-  crouched soldier behind a low wall is covered — peek over it, stand up to shoot.
+- **Crouch**: hold C (not Ctrl: Ctrl+W closes the browser tab; toggle in Settings); slower, silent, more accurate;
+  bullets travel chest to chest, so a crouched soldier behind a low wall is covered — peek over it, stand up to shoot.
 - **Weapon names**: real model names (as the user asked: AK-47, AWP, FN F2000, M134 …) live only in data, so they can
   be renamed in one place.
 
@@ -84,8 +84,9 @@ run in parallel.
   (build-up, footprints), blizzard — sandbox panel presets; mist veils entities too
 - [x] Team skins: 4 factions per team, pick yours in Settings › Kit, random for bots; bodies no longer fall into walls;
   corpses are judged visible where they lie
-- [~] Crouch: hold C (Ctrl+W would close the browser tab) or toggle; slower, silent, more accurate; chest-to-chest
-  bullets, so a crouched soldier behind a low wall is covered
+- [x] Crouch: hold C (Ctrl+W would close the browser tab) or toggle; slower, silent, more accurate; chest-to-chest
+  bullets, so a crouched soldier behind a low wall is covered; bots crouch; a kneel, a crouch-walk, a tighter ring
+  ([tracks/crouch.md](tracks/crouch.md))
 - [~] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too — inside P2, where
   "blinded" and "deafened" become status effects
 - [~] Flashed players can't see name tags: world-attached HUD (tags, damage numbers, pings, pickup hint) fades with

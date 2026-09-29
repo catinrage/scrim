@@ -32,6 +32,7 @@ first map, 64 × 48 m), `?map=test-yard`.
 | `1` `2` `3` `4` | Primary, sidearm, knife, grenades (`4` again cycles HE, flash, smoke) |
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
+| `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
 | `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
 | `F` | Flashlight |
 | `Space` | Respawn now (after death) |
@@ -40,7 +41,7 @@ first map, 64 × 48 m), `?map=test-yard`.
 | `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
 
-A gamepad works too: left stick moves, right stick aims, triggers fire and throw.
+A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches.
 
 ## How it plays
 
@@ -51,8 +52,12 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   built as data with a map builder, and places what comes next — vehicle spawns, MG nests, mortar pits, drone
   stations, item spawns — and a road graph for vehicle bots ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) › Maps).
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
-- Bullets are hitscan at chest height: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
+- Bullets are hitscan, chest to chest: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.
+- Crouch (C) behind a low wall and you are covered — rounds come down into it — while you still peek over it (and are
+  seen); stand up to shoot over it. Crouched you move at a third of your speed, silently, and shoot steadier; you see
+  less floor behind low walls. Bots crouch behind low cover to reload and between bursts, and to shoot far
+  ([docs/tracks/crouch.md](docs/tracks/crouch.md)).
 - Grenades bounce off walls and floors and come to rest at the cursor. HE shoves loose guns, bodies and smoke;
   flashbangs blind bots too; smoke blocks sight, and bullets carve short-lived tunnels through it.
 - Fog of war hides what you can't see; sounds you can't see show as faint rings.
