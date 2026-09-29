@@ -35,9 +35,9 @@ Built on it (`sim/los.ts`):
 
 | Helper | Line | Used by |
 | --- | --- | --- |
-| `clearLine(map, ax, ay, az, bx, by, bz)` | the segment between two heights (no smoke) | HE damage (0.2 m over the grenade → torso 1.0 m), blast pushes, the audio's occlusion |
+| `clearLine(map, ax, ay, az, bx, by, bz)` | the segment between two heights (no smoke) | HE damage (0.2 m over the grenade → torso 1.0 m), blast pushes, the audio's occlusion; a bang's wall test (`sim/bang.ts`, tiles only: at ≥ 1 m to the ears, so a low wall does not muffle a flashbang's or an HE's bang, a wall halves it) |
 | `lineOfSight(map, smokes, ax, ay, bx, by, az = 0, bz = 0)` | `clearLine` + `smokeClear` | flashbangs (flash → eyes), `soldiersSee`; `Visibility.canSee` with the defaults |
-| `soldiersSee(map, smokes, ax, ay, bx, by)` | `lineOfSight` at `EYE_HEIGHT` both ends (mutual) | bots (`visibleEnemy`) |
+| `soldiersSee(map, smokes, ax, ay, bx, by)` | `lineOfSight` at `EYE_HEIGHT` both ends (mutual) | bots (`visibleEnemy`); team sight (`sim/team-sight.ts`: the radar's spotting — one line per enemy pair, so a teammate behind low cover spots, and is spotted, as he shoots) |
 | `tilesClear(map, ax, ay, bx, by)` | along the floor (z 0 → 0): every solid blocks | pickups (`drops.ts`), the ui's pickup hint |
 | `traceRay(map, targets, x0, y0, angle, range, z = AIM_HEIGHT)` | level at chest height, then the nearest body | bullets and pellets |
 
