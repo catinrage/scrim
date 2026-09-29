@@ -145,19 +145,27 @@ function strongest(taps: EchoTap[]): EchoTap[] {
 }
 
 /**
- * Echo patterns memoised per tile: the map never changes, so every sound from
- * the same tile hears the same room (probed from the tile's centre). No
- * allocation after the first sound on a tile.
+ * Echo patterns memoised per tile: every sound from the same tile hears the
+ * same room (probed from the tile's centre). No allocation after the first
+ * sound on a tile. A map whose tiles changed (a wall broke: its `version`
+ * moved, sim/game-map.ts) has its rooms probed afresh.
  */
 export class RoomCache {
   private readonly rooms = new Map<number, RoomEcho>();
+  private version: number;
 
   constructor(
-    private readonly map: EchoMap & { readonly w: number },
+    private readonly map: EchoMap & { readonly w: number; readonly version?: number },
     private readonly radius = ECHO_RADIUS,
-  ) {}
+  ) {
+    this.version = map.version ?? 0;
+  }
 
   at(x: number, y: number): RoomEcho {
+    if ((this.map.version ?? 0) !== this.version) {
+      this.version = this.map.version ?? 0;
+      this.rooms.clear();
+    }
     const tx = Math.floor(x);
     const ty = Math.floor(y);
     const key = ty * this.map.w + tx;

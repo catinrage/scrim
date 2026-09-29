@@ -227,6 +227,14 @@ export interface SimEventMap {
   statusEnd: { targetId: number; status: string; reason: string };
   /** A body was healed by `amount` (sim/damage/heal.ts): what healed it, and the hp it has now. */
   heal: { targetId: number; targetKind: string; amount: number; hpLeft: number; source: string };
+  /**
+   * A map tile changed (sim/damage/tiles.ts): a wall took damage (`hp` left),
+   * broke (`broke`: into what its material leaves) or was set outright. Its
+   * layers now: SolidKind, height (m), WallMaterial, TILE_FLAG bits. The
+   * client rebuilds its level textures round it; caches built from the tiles
+   * check `GameMap.version`.
+   */
+  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
 }
 
 export type SimEventType = keyof SimEventMap;
