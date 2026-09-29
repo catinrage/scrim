@@ -6,7 +6,8 @@
  * state, keyed on the interpolated sim time so they play smoothly at any
  * frame rate and in slow motion. How an item reloads, cycles and swings is
  * its look's (client/looks: reload and cycle styles, a melee fire style);
- * how long its reload takes, its definition's (ITEMS).
+ * how long its reload takes, its definition's (ITEMS). The layer is written
+ * into the rig's own `ActionPose` (nothing allocated while no action plays).
  */
 import type { ReloadStage } from "../../sim/state";
 import type { ItemId, ReloadDef } from "../../sim/items/types";
@@ -15,7 +16,7 @@ import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/item
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../../sim/content/items-legacy";
 import { anchorsOf, lookOf } from "../looks";
 import { MAG_STATE } from "./body";
-import { keyHand, keyNum, onBody, onGun, type HandKeys } from "./keys";
+import { keyHand, keyNum, onBody, onGun, type HandKeys, type NumKeys } from "./keys";
 import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, shotCycle, type ActionLayer, type GunOffset } from "./reloads";
 import { hammerBack, shownMode, suppressorLayer, type ToggleAction } from "./toggle";
 
@@ -59,14 +60,36 @@ export interface ActionPose extends ActionLayer {
 /** Fraction of a switch spent lowering the old weapon. */
 export const LOWER_SHARE = 0.35;
 const LOWERED: GunOffset = { forward: -0.17, right: 0.06, up: -0.26, yaw: -0.55, pitch: -0.75 };
+const LINEAR: NumKeys = [
+  [0, 0],
+  [1, 1],
+];
 
-const blendOffset = (a: GunOffset, b: GunOffset, k: number): GunOffset => ({
-  forward: a.forward + (b.forward - a.forward) * k,
-  right: a.right + (b.right - a.right) * k,
-  up: a.up + (b.up - a.up) * k,
-  yaw: a.yaw + (b.yaw - a.yaw) * k,
-  pitch: a.pitch + (b.pitch - a.pitch) * k,
-});
+/** `out` = a + (b − a) k, field by field. */
+function blendOffsetTo(out: GunOffset, a: GunOffset, b: GunOffset, k: number): GunOffset {
+  out.forward = a.forward + (b.forward - a.forward) * k;
+  out.right = a.right + (b.right - a.right) * k;
+  out.up = a.up + (b.up - a.up) * k;
+  out.yaw = a.yaw + (b.yaw - a.yaw) * k;
+  out.pitch = a.pitch + (b.pitch - a.pitch) * k;
+  return out;
+}
+
+/** `out` = a copy of `o` (the pose's own offset is written, never shared). */
+const copyOffset = (out: GunOffset, o: GunOffset): GunOffset => blendOffsetTo(out, o, o, 0);
+
+/** A new, empty action pose: the rig keeps one and hands it to `actionLayer` every frame. */
+export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0 });
+
+/** `out` takes what a layer does (as `{ ...out, ...layer }` would, its gun offset copied in). */
+function takeLayer(out: ActionPose, l: ActionLayer): ActionPose {
+  copyOffset(out.gun, l.gun);
+  out.action = l.action;
+  out.mag = l.mag;
+  out.left = l.left;
+  out.right = l.right;
+  return out;
+}
 
 /** Where a stage starts along a magazine reload (fraction of the reload time). */
 function stageOffset(reload: Extract<ReloadDef, { kind: "mag" }>, stage: ReloadStage): number {
@@ -211,10 +234,17 @@ function throwLayer(lob: boolean, t: number): { right: ActionLayer["right"]; lef
 
 /**
  * The action pose at sim time `now` for a soldier holding `inHand`
- * (`grenadeHold` > 0 while a pinned grenade is held).
+ * (`grenadeHold` > 0 while a pinned grenade is held), written into `out`.
  */
-export function actionLayer(st: ActionState, now: number, inHand: ItemId | null, grenadeHold: number): ActionPose {
-  const out: ActionPose = { shown: inHand, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0 };
+export function actionLayer(st: ActionState, now: number, inHand: ItemId | null, grenadeHold: number, out: ActionPose = actionPose()): ActionPose {
+  out.shown = inHand;
+  copyOffset(out.gun, NO_OFFSET);
+  out.action = 0;
+  out.mag = MAG_STATE.In;
+  out.left = null;
+  out.right = null;
+  out.twist = 0;
+  out.mode = undefined;
   // Switching: lower the old weapon, swap, raise the new one.
   const d = st.draw;
   if (d && now < d.at + d.dur) {
@@ -222,17 +252,17 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
     const lower = d.from !== null && d.from !== d.to ? LOWER_SHARE : 0;
     if (t < lower) {
       out.shown = d.from;
-      out.gun = blendOffset(NO_OFFSET, LOWERED, keyNum(t / lower, [[0, 0], [1, 1]]));
+      blendOffsetTo(out.gun, NO_OFFSET, LOWERED, keyNum(t / lower, LINEAR));
     } else {
       out.shown = d.to;
-      out.gun = blendOffset(LOWERED, NO_OFFSET, keyNum((t - lower) / (1 - lower), [[0, 0], [1, 1]]));
+      blendOffsetTo(out.gun, LOWERED, NO_OFFSET, keyNum((t - lower) / (1 - lower), LINEAR));
     }
     return out;
   }
   const r = st.reload;
   if (r && r.weapon === inHand) {
     const layer = reloadLayer(r, now);
-    if (layer) return { ...out, ...layer };
+    if (layer) return takeLayer(out, layer);
   }
   // A toggle's channel: the hands work it as its look says, and the model shows the can go or come.
   const tg = st.toggle;
@@ -240,7 +270,11 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
     const look = lookOf(inHand);
     const u = Math.max(0, now - tg.at) / Math.max(tg.dur, 1e-3);
     const layer = look?.toggle === "suppressor" ? suppressorLayer(look, tg, u) : null;
-    if (layer) return { ...out, ...layer, mode: shownMode(tg, u, ITEMS.find(tg.item)?.modes?.length ?? 1) };
+    if (layer) {
+      takeLayer(out, layer);
+      out.mode = shownMode(tg, u, ITEMS.find(tg.item)?.modes?.length ?? 1);
+      return out;
+    }
   }
   // A charge building: the hammer comes back with it (the model's action channel).
   const ch = st.charge;
@@ -254,7 +288,7 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   // The pump or bolt its look works after a shot.
   if (shot && look?.cycle && shot.weapon === inHand && now - shot.at < CYCLE_TIME[look.cycle]) {
     const layer = shotCycle(look, now - shot.at);
-    if (layer) Object.assign(out, layer);
+    if (layer) takeLayer(out, layer);
   }
   // A blade in hand swings (a melee fire style).
   if (look?.fire === "melee" && st.melee) {
@@ -262,7 +296,8 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
     if (k) {
       out.right = k.right;
       out.twist = k.twist;
-      out.gun = { ...NO_OFFSET, yaw: k.yaw };
+      copyOffset(out.gun, NO_OFFSET);
+      out.gun.yaw = k.yaw;
     }
   }
   const thrown = st.thrown;
@@ -278,7 +313,10 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   }
   if (st.pin && grenadeHold > 0) {
     const c = cockLayer(st.pin.lob, now - st.pin.at);
-    return { ...out, ...c, shown: inHand };
+    takeLayer(out, c);
+    out.twist = c.twist;
+    out.shown = inHand;
+    return out;
   }
   return out;
 }
