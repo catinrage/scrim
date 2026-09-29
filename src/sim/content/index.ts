@@ -28,6 +28,7 @@ import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
+import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 
@@ -63,6 +64,10 @@ export const AREAS = new Registry<AreaDef>("area").add(...AREA_DEFS);
 // appended (the playtest round: bot difficulty, sim/bot-difficulty.ts)
 /** How well bots fight: Easy, Normal (the bots as they were), Hard, Expert. */
 export const BOT_DIFFICULTIES = new Registry<BotDifficultyDef>("bot difficulty").add(...DIFFICULTY_DEFS);
+// appended (the portal gun, content/portal.ts): its cell, the gun, its two bolts
+AMMO.add(...PORTAL_AMMO);
+ITEMS.add(...PORTAL_ITEMS);
+PROJECTILES.add(...PORTAL_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES] as const;

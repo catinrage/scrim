@@ -6,10 +6,13 @@
  * unique (tests/renderers.test.ts).
  *
  * Kinds without one are drawn elsewhere or not at all: a rack (`rack`) is a
- * map prop the props system draws, its gun a `pickup`. Smoke clouds are not
- * entities until the areas framework (P5.1): the effects draw their puffs
+ * map prop the props system draws, its gun a `pickup`. Smoke clouds are area
+ * entities (P5.1) that no renderer draws yet: the effects draw their puffs
  * (effects-blasts.ts drawSmokes) and the projectile renderer the canister
- * under each; P5 adds an `area` renderer here that draws both.
+ * under each. The hook: an `area` renderer in renderers-looks.ts drawing a
+ * cloud's puffs and its canister (handed over at the `smoke` event, as the
+ * projectile renderer's `canisters` takes it now), then fire and gas by their
+ * looks.
  */
 import { LOOKS_RENDERERS } from "./renderers-looks";
 import type { RendererFactory } from "./types";

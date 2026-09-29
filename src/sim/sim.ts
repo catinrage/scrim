@@ -35,6 +35,8 @@ import { spawnSpot, stepDead, teamSpawns } from "./respawn";
 import { botSkin, validSkin } from "./skins";
 import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
+import { closePortalsOf } from "./portals/portal";
+import { soldierThrough } from "./portals/transit";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
 import { stepTeamSight } from "./team-sight";
@@ -194,6 +196,8 @@ export class Sim implements SimContext {
     if (i < 0) return false;
     this.state.soldiers.splice(i, 1);
     this.world.forgetSoldier(id);
+    // Its portals close with it (sim/portals/portal.ts).
+    closePortalsOf(this, id);
     this.emit("leave", { soldierId: id });
     return true;
   }
@@ -268,6 +272,8 @@ export class Sim implements SimContext {
     // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
     stepStance(this, s, cmd);
     const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT);
+    // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
+    soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
       const speed = Math.hypot(s.vx, s.vy);
       this.emit("step", {

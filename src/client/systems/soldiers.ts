@@ -223,6 +223,8 @@ export function soldierSystem(): ClientSystem {
       corpses: () => corpses.length,
       /** Does the rig show soldier `id` fallen? (Its fall waits for the killing tracer.) */
       fallen: (id: number) => bodies.get(id)?.rig.dead ?? false,
+      /** How much soldier `id` breathes idly (rig/breath.ts: 0 moving or busy .. 1 standing still). */
+      breathing: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.breathing ?? 0,
     });
   }
 

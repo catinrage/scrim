@@ -119,10 +119,14 @@ run in parallel.
   event (the bang's ringing and the crouch's rustle had never played) ([tracks/audio.md](tracks/audio.md))
 
 ### Phase 0b — playtest round (2026-09-29)
-- [ ] Unscoped snipers are a gamble: fired without the scope, a sniper's spread is wide and grows with the pointer's
+- [x] Unscoped snipers are a gamble: fired without the scope, a sniper's spread is wide and grows with the pointer's
   distance (`Command.aimDist`): a close hip shot can land, a far one rarely does; the crosshair shows it (a ring at
   the pointer, wider the farther it is). Item data (a hip spread and a spread per metre of aim), every sniper and the
-  Longshot, no per-id code
+  Longshot, no per-id code — `SpreadDef.hip` (base + perMetre × aim distance, capped: the AWP 0.05 + 0.007/m to
+  0.25, the auto-snipers 0.035 + 0.005/m to 0.18, the SSG 08 0.02 + 0.003/m to 0.12, the Longshot 0.09 + 0.005/m
+  to 0.22); moving and bloom on top, scoped unchanged; the crosshair's hip ring (`hipRingPixels`: the lateral
+  spread at the pointer). The golden `gun-longshot` re-recorded (its five unscoped shots only)
+  ([arsenal-hip](../tests/arsenal-hip.test.ts))
 - [ ] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
   damage, halved by armour), so the next shots stray; the crosshair and the soldier's facing show it and settle in
   ~0.3 s; bots flinch under the same rule
@@ -217,6 +221,15 @@ run in parallel.
     side and shows its profile), the originals kept a line away; the format ready for vehicles and emplacements (a
     hull, wheels, a turret turning about its pivot, a gun pitching with it, lights: `show-turret`). Scenarios
     `models`, `arsenal`, `arsenal-perf`.
+  - [x] P7c Entity renderers: the world's entities drawn by kind (`src/client/renderers/`: one renderer per kind in
+    per-track lists, `ENTITY_RENDERERS`; the `entities` client system walks the world, interpolates, applies the fog
+    of war once and drops what a renderer keeps per entity with its entity): training dummies and weapons on the floor
+    as before; a rack's gun is its item's model lying on the rack, and an empty rack shows empty until it refills;
+    thrown grenades are their items' models — tumbling end over end in flight, dropping onto their side as they land,
+    rolling across their path or lying flat where they flopped, settling from one pose to the next — with their
+    footprints cast along the sun, and a smoke grenade's canister lies under its cloud as it came to rest; what flies
+    without a model is a plain shell. The effects keep the arc, the trails and the glints. Scenarios `renderers`,
+    `renderers-perf` (foundation §5.2 P7c, with the recipe for drawing a new entity kind)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)

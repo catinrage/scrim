@@ -14,9 +14,9 @@
  * What it leaves behind: a smoke grenade's canister lies under its cloud
  * while the cloud lives (drawAfter), turned as it came to rest — its pose is
  * kept one frame past its `entityEnd` so the `smoke` event that follows can
- * take it. Until the areas framework (P5) makes clouds entities, the cloud's
- * puffs are the effects' (effects-blasts.ts drawSmokes) and its canister is
- * drawn here; then an `area` renderer takes both.
+ * take it. Until an `area` renderer draws the clouds (area entities since
+ * P5.1: client/renderers/index.ts), their puffs are the effects'
+ * (effects-blasts.ts drawSmokes) and their canisters are drawn here.
  */
 import { PROJECTILES } from "../../sim/content";
 import { kindOf } from "../../sim/world/kinds";
