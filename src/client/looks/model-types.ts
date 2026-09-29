@@ -1,0 +1,175 @@
+/**
+ * Models from parts (docs/design/foundation.md §3.10, work package P7b): a
+ * model is a list of primitive parts in its own frame, packed into the model
+ * atlas (render/model-atlas.ts) and drawn by one GLSL loop (render/glsl/
+ * model.ts): the gun in a soldier's hands, a weapon on the floor, and later
+ * projectiles, emplacements, drones and vehicles. A look is data, not a new
+ * shader.
+ *
+ * The frame is the weapon frame the rig and the effects already use
+ * (client/rig/holds.ts): origin at the firing hand's grip, x forward along the
+ * barrel, y to the right, z up, in metres (the soldiers' body space for
+ * items: the draw scales them with the soldier).
+ *
+ * A part is either **flat** (h0 = h1 = 0): laid at its own plane with
+ * height-field normals from its profile (a tube looks round, a box's edges
+ * catch the light) — today's technique for guns, and cheap; or **solid**:
+ * met by the camera ray in 3D (a box's side faces, a tube seen end on), so it
+ * can be drawn from any side: a gun lying on its side on the floor, a hull, a
+ * wheel, a turret.
+ *
+ * The numbers in SHAPE, ANIM, DETAIL, FINISH and PART_FLAG are the atlas's:
+ * the GLSL reads the same values (render/glsl/model-defs.ts generates its
+ * #defines from these tables). Append only.
+ */
+import type { WeaponGeometry } from "../rig/holds";
+
+export type ModelId = string;
+export type MaterialId = string;
+
+/** A point or a size in a model's frame (m): x forward, y right, z up. */
+export interface Point3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** A part's turn in its model's frame (rad): yaw about z (toward +y), pitch (its +x end up), roll about its x (its +y side up). */
+export interface Turn {
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly roll: number;
+}
+
+/**
+ * The primitives. box: a (tapered) box, rounded edges; tube: a cylinder or a
+ * cone along its x; ball: an ellipsoid; disc: a cylinder standing on its end
+ * (along its z); ring: a torus in its xy plane (always drawn flat); cluster:
+ * `n` tubes round its x axis (rotary barrels); custom: bespoke GLSL
+ * (render/glsl/model-custom.ts), the escape hatch.
+ */
+export const SHAPE = { box: 0, tube: 1, ball: 2, disc: 3, ring: 4, cluster: 5, custom: 15 } as const;
+export type PartShape = keyof typeof SHAPE;
+
+/**
+ * What moves a part, and the per-draw value that drives it (render/glsl/
+ * model.ts: `anim` = action, light, spin, heat; `anim2` = the magazine's
+ * state, turret yaw, barrel pitch, wheel turn).
+ *  - action: slides back along −x by `travel` × action (a bolt, a pump, a slide)
+ *  - light:  its glow × the light (a weapon light's lens)
+ *  - spin:   turns about its own x by the spin angle (a cluster: rotary barrels)
+ *  - heat:   glows orange × heat (a barrel after a long burst)
+ *  - mag:    hidden while the magazine is out of the gun (a reload)
+ *  - turret: turns about the model's turret pivot by the turret yaw
+ *  - barrel: pitches about the barrel pivot, then turns with the turret
+ *  - wheel:  turns about its own axis (its tread) by the wheel angle
+ *  - steer, track: reserved for vehicles (a steered wheel; a track's scroll)
+ */
+export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10 } as const;
+export type AnimChannel = keyof typeof ANIM;
+
+/**
+ * A surface pattern over a part, `n` repeats (drawn only where it is more than
+ * a couple of pixels across). ribs: grooves across x (a pump, a suppressor);
+ * serrate: fine lines across x (a slide, a rail); grid: a frag grid (a ball
+ * or a tube); holes: vent holes round a tube; knurl: diamond knurling;
+ * slots: slots cut round the +x end of a tube (a flash hider, a brake); bore:
+ * the dark bore in a tube's +x cap (`param` its radius).
+ */
+export const DETAIL = { none: 0, ribs: 1, serrate: 2, grid: 3, holes: 4, knurl: 5, slots: 6, bore: 7 } as const;
+export type Detail = keyof typeof DETAIL;
+
+/** How a material's surface is shaded (render/glsl/model-materials.ts). */
+export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7 } as const;
+export type Finish = keyof typeof FINISH;
+
+/** Bits of a part's flags. solid: met by the ray in 3D; turned: has a turn; round: rounded tube caps; curve: the taper is t² (a blade). */
+export const PART_FLAG = { solid: 1, turned: 2, round: 4, curve: 8 } as const;
+
+/**
+ * A primitive part, as the atlas stores it. Sizes are halves: `len` along the
+ * part's x, `w0`/`w1` across (y) at −len and +len, `h0`/`h1` up (z) at −len and
+ * +len. Per shape: a ball's radii are len, w0 and h0 (or w0 when flat); a
+ * disc's radius is w0 and its half height h0; a ring's radius is len and its
+ * tube's w0; a cluster's tubes have radius w0, sit `param` from its axis,
+ * `n` of them. `round`: a box's corner radius, or 1 for a tube with rounded
+ * caps. `bevel`: how wide the rounded edge the light catches is (m).
+ */
+export interface PartDef {
+  readonly shape: PartShape;
+  readonly at: Point3;
+  readonly len: number;
+  readonly w0: number;
+  readonly w1: number;
+  readonly h0: number;
+  readonly h1: number;
+  readonly mat: MaterialId;
+  readonly round?: number;
+  readonly bevel?: number;
+  /** Shape's own: a cluster's radius, a bore's radius. */
+  readonly param?: number;
+  readonly turn?: Turn;
+  readonly detail?: Detail;
+  /** Repeats of the detail, or a cluster's tubes. */
+  readonly n?: number;
+  readonly anim?: AnimChannel;
+  /** What the animation moves it by (an action's travel, m). */
+  readonly travel?: number;
+  /** Taper as t² (a blade's point), flat parts only. */
+  readonly curve?: boolean;
+  /** A custom part's number (render/model-atlas.ts CUSTOM_PARTS, render/glsl/model-custom.ts). */
+  readonly custom?: number;
+}
+
+/** The magazine the off hand holds in a reload (MAG_STATE.InHand): its half length and colour (linear). */
+export interface HeldMag {
+  readonly len: number;
+  readonly color: readonly [number, number, number];
+}
+
+/**
+ * How a model lies on the floor (a dropped weapon). `roll`: turned about its
+ * x this far (π/2: on its left side, the right side up); it rests on its lowest
+ * point, centred on its bounds. `legacy`: today's rule for the custom-part
+ * weapons (the grip `mid` m behind the centre, the bore 2 cm up, their
+ * contact shadow's half size) — pixel for pixel what they drew before the atlas.
+ */
+export interface RestPose {
+  readonly roll: number;
+  readonly legacy?: { readonly mid: number; readonly shadow: readonly [number, number] };
+}
+
+/** Pivots of a model's moving groups (vehicles): what turns with the turret, what pitches with the gun. */
+export interface Pivots {
+  readonly turret: Point3;
+  readonly barrel: Point3;
+}
+
+export interface ModelDef {
+  readonly id: ModelId;
+  /** ≤ 32 for items, ≤ MAX_PARTS (64) for vehicles and emplacements. */
+  readonly parts: readonly PartDef[];
+  /** An item's grips and the effects' anchors (today's WEAPON_GEOMETRY; the rig and the effects read the item's). */
+  readonly anchors?: WeaponGeometry;
+  readonly rest?: RestPose;
+  readonly held?: HeldMag;
+  readonly pivots?: Pivots;
+  /** Extent of the custom parts (the loop culls by it): min and max corners, model frame. */
+  readonly extent?: { readonly min: Point3; readonly max: Point3 };
+}
+
+/** A material: how a part's surface looks. Colours are linear RGB. */
+export interface MaterialDef {
+  readonly id: MaterialId;
+  readonly albedo: readonly [number, number, number];
+  readonly spec: number;
+  readonly gloss: number;
+  readonly finish: Finish;
+  /** How much its edges wear (0..1), and to what colour (bare metal under paint, a lighter edge on polymer). */
+  readonly wear: number;
+  readonly wearTo: readonly [number, number, number];
+  /** Emitted light: always (emissive), or by the part's animation (a light, heat). */
+  readonly glow: readonly [number, number, number];
+  /** Grain or brushing scale (repeats per metre along the part), 0 none. */
+  readonly grain: number;
+}

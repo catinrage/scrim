@@ -37,6 +37,7 @@ import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import type { Team, WeaponId } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
+import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
@@ -104,7 +105,7 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, crouch: 0 };
+  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -339,6 +340,7 @@ export function soldierSystem(): ClientSystem {
       look.rim = RIM * 0.5;
       look.flashlight = false;
       look.lie = lie;
+      look.held = 0;
       look.crouch = 0;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
@@ -375,6 +377,7 @@ export function soldierSystem(): ClientSystem {
       look.rim = local ? RIM_LOCAL : RIM;
       look.flashlight = s.alive && s.flashlight;
       look.lie = b.rig.dead ? b.lie : null;
+      look.held = wieldedRow(s.id);
       look.crouch = s.alive ? s.crouch : 0;
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;

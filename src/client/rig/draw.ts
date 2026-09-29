@@ -11,11 +11,13 @@ import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import { traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { PickupEntity } from "../../sim/drops";
-import type { Team, WeaponId } from "../../sim/types";
+import type { Team } from "../../sim/types";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
-import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover, WEAPON_KIND } from "./pack";
+import { drawLying } from "../looks/model-draw";
+import { itemModelRow } from "../looks/model-items";
+import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
 import { DRAW_SCALE } from "./space";
 
 /** Draw order: drops on the floor, shadows, corpses and dummies, then soldiers (the local one last). */
@@ -76,6 +78,8 @@ export interface SoldierLook {
    * there, not where it stood. null: standing, at its feet.
    */
   lie: { x: number; y: number } | null;
+  /** The atlas row its hands are drawn with instead of its item's own model (0: its item's; client/looks/model-items.ts wield). */
+  held: number;
   /**
    * How far down it is (Soldier.crouch, the crouch round): the shader judges its fog of war at its eyes (lower
    * crouched, as `canSeeSoldier` does) and shades its lower body as a standing one's.
@@ -128,6 +132,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const y = look.lie ? look.lie.y : pose.y * SX;
   if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team, look.crouch);
   packPose(pose, buf.pose);
+  if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();
   out.entities.add(
     "soldier",
@@ -159,11 +164,9 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
   out.entities.add("dummy", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.dummy, set4(P0, x, y, facing, 1), set4(P1, rig.tiltDir, rig.tilt, time, seed)).depth = true;
 }
 
-/** A weapon lying (or tumbling) on the floor (drawn at the soldiers' scale, rig/space.ts). */
+/** A weapon lying (or tumbling) on the floor: its item's model (the `model` shader), at the soldiers' scale (rig/space.ts). */
 export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
-  const len = 0.6 * SX;
-  quad.begin(pos.angle, cam.x, cam.y, cam.height).point(pos.x, pos.y, pos.z, len).point(pos.x, pos.y, pos.z + 0.12, len).end();
-  out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.def as WeaponId] ?? 0, 0, 0, 0)).depth = true;
+  drawLying(out, cam, itemModelRow(d.item.def), pos.x, pos.y, pos.z, pos.angle, ORDER.drop);
 }
 
 /** How far a gun's light stays from the face of a wall its barrel pokes into (m). */

@@ -1,0 +1,72 @@
+/**
+ * The `model` entity shader (foundation §3.10, P7b): one model of the atlas
+ * drawn where it is — a weapon lying (or tumbling) on the floor, a display in
+ * a scenario, and later projectiles, racks, emplacements, drones and vehicles
+ * — with the soldiers' machinery (SOLDIER_PRELUDE): the camera ray met by
+ * every part, lit by LIGHTING at its true height, a rim light, the play-zoom
+ * silhouette edge, the fog of war judged on the floor where it lies, the
+ * weather's mist where each fragment is and the smoke veil; it writes its
+ * depth (EntityDraw.depth).
+ *
+ * uP[0]: x, y, z, yaw — a legacy weapon (the atlas's legacy rest flag): where it lies; any other model: its origin
+ * uP[1]: atlas row, pitch, roll, scale (< 0 the soldiers' draw scale, as items in hand; 0 or 1 life size; else ×)
+ * uP[2]: action, light, spin, heat (the model's animation)
+ * uP[3]: base x, y (where the fog of war judges it), the floor's height there, contact shadow strength (0 none)
+ * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
+ */
+import { SOLDIER_PRELUDE } from "./entity-soldier-common";
+import { WEAPON_GLSL } from "./entity-weapon";
+
+export const MODEL_FS = /* glsl */ `${SOLDIER_PRELUDE}
+${WEAPON_GLSL}
+
+/** Draw in a space scaled by sc (across the floor, up) about the world's origin, as setupBody() does for the soldiers. */
+void setupScale(vec2 sc) {
+  gScale = sc;
+  rO.xy /= sc.x;
+  rD.xy *= sc.y / sc.x;
+  gEdgePx = gPxWorld / sc.x;
+  gEdgeW = gEdgePx * 1.1;
+}
+
+void main() {
+  setupRay();
+  float scale = uP[1].w;
+  if (scale < 0.0) setupBody();
+  else if (scale > 0.0 && scale != 1.0) setupScale(vec2(scale));
+  float px = bodyPx();
+  int row = int(uP[1].x + 0.5);
+  float yaw = uP[0].w;
+  vec3 at = uP[0].xyz / vec3(gScale.x, gScale.x, gScale.y);
+  Surf s = surfEmpty();
+  vec4 head = mdl(row, 0);
+  vec4 rest = mdl(row, 3);
+  if (head.z > 0.5) {
+    // A legacy weapon lying on the floor, exactly as before the atlas: the grip \`mid\` behind where it lies, the bore
+    // 2 cm up, its contact shadow while it lies.
+    vec3 f = yawFwd(yaw);
+    vec3 o = vec3(at.xy - f.xy * rest.x, at.z - head.y + 0.02);
+    drawModel(s, row, o, yaw, 0.0, 0.0, vec4(0.0), vec4(0.0), px);
+    vec2 q = flatAt(0.0, at.xy, yaw);
+    float sh = (1.0 - smoothstep(0.0, 0.06, sdRoundBox(q, rest.zw, 0.03))) * 0.45 * (1.0 - smoothstep(0.0, 0.4, at.z));
+    lay(s, sh, 0.0, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
+    bodyOut(s, uP[0].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
+    return;
+  }
+  float roll = uP[1].z;
+  drawModel(s, row, at, yaw, uP[1].y, roll, uP[2], uExtra[0], px);
+  if (uP[3].w > 0.0) {
+    // A soft contact shadow: the model's bounds as they lie (turned by its roll), a little inside them, on the floor
+    // under it, softer the bigger it is.
+    vec4 b1 = mdl(row, 1);
+    vec4 b2 = mdl(row, 2);
+    vec2 size = vec2(0.5 * (b2.x - b1.x) * 0.9, (abs(cos(roll)) * 0.5 * (b2.y - b1.y) + abs(sin(roll)) * 0.5 * (b2.z - b1.z)) * 0.55);
+    float soft = max(0.02, 0.35 * min(size.x, size.y));
+    float floorZ = uP[3].z / gScale.y;
+    vec2 q = flatAt(floorZ, uP[3].xy / gScale.x, yaw);
+    float sh = (1.0 - smoothstep(-soft, soft, sdRoundBox(q, size, min(size.y, soft)))) * uP[3].w;
+    lay(s, sh, floorZ, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
+  }
+  bodyOut(s, uP[3].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
+}
+`;

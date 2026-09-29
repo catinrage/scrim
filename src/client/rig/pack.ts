@@ -6,23 +6,11 @@
  * points project further from the view centre). Nothing here allocates:
  * it runs for every body every frame.
  */
-import type { WeaponId } from "../../sim/types";
+import { itemModelRow } from "../looks/model-items";
 import type { RigPose } from "./body";
 import { WEAPON_GEOMETRY } from "./holds";
 import { DRAW_SCALE } from "./space";
 import type { V3 } from "./vec";
-
-/** Weapon kinds as the shaders number them (entity-weapon.ts). */
-export const WEAPON_KIND: Readonly<Record<WeaponId, number>> = {
-  carbine: 1,
-  scattergun: 2,
-  longshot: 3,
-  sidearm: 4,
-  knife: 5,
-  he: 6,
-  flash: 7,
-  smoke: 8,
-};
 
 /** How steeply a kneeling boot stands on its toes (rad at `RigPose.toes` 1). */
 export const TOES_PITCH = 0.7;
@@ -35,7 +23,9 @@ export const EXTRA_FLOATS = 64;
  *  0 pelvis, hip yaw        1 chest, shoulder roll    2 head, head yaw        3 chest forward, bob
  *  4 knee L, foot yaw L     5 knee R, foot yaw R      6 ankle L               7 ankle R, its boot's toes-down pitch
  *  8 shoulder L             9 shoulder R             10 elbow L              11 elbow R
- * 12 hand L                13 hand R                 14 weapon grip, yaw     15 kind, pitch, action, magazine
+ * 12 hand L                13 hand R                 14 weapon grip, yaw     15 model row, pitch, action, magazine
+ *
+ * The model row is the held item's model in the atlas (client/looks/model-items.ts; 0: nothing in hand).
  */
 export function packPose(p: RigPose, out: Float32Array): Float32Array {
   const put = (i: number, v: V3, w = 0) => {
@@ -61,7 +51,7 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   put(13, p.handR);
   put(14, p.weapon.origin, p.weapon.yaw);
   const w = p.weapon;
-  out[60] = w.id ? WEAPON_KIND[w.id] : 0;
+  out[60] = w.id ? itemModelRow(w.id) : 0;
   out[61] = w.pitch;
   out[62] = w.action;
   out[63] = w.mag;
