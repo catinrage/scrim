@@ -4,6 +4,8 @@
  * debugStep(), so screenshots are deterministic. `?live` runs the loop.
  */
 import { BUTTON, type Command } from "../sim/command";
+import { categoryIndex, held, pickOf, type ItemInstance } from "../sim/items/inventory";
+import { holdNow, putIn } from "../sim/loadout";
 import { DEBUG_EXT, type DebugHelpers } from "./debug-ext";
 import type { CameraOverride } from "./camera";
 import type { Game } from "./game";
@@ -36,7 +38,22 @@ export interface EchoDebug {
   dump(): string;
   /** Short summary of a soldier (default: the local player). */
   soldier(id?: number): { id: number; x: number; y: number; vx: number; vy: number; aim: number; alive: boolean } | null;
+  // Items (foundation P3b: the inventory, sim/items/inventory.ts) — the scenario kits' shortcuts, never play: no
+  // event, nothing drops. `id` defaults to the local player; `fields` sets the instance's magazine, reserve or count.
+  /** Put `item` in hand at once, drawn and ready (a fresh one in its category; a belt's kind carried is raised as it is). */
+  arm(item: string, fields?: ItemFields, id?: number): ItemInstance | null;
+  /** Put a fresh `item` in its category, the hands left alone (unless it took the place of what was in them). */
+  stow(item: string, fields?: ItemFields, id?: number): ItemInstance | null;
+  /** Hold the carried `item` at once, the timers untouched (a belt's other kind: what setting `grenadeKind` did). */
+  pick(item: string, id?: number): ItemInstance | null;
+  /** What a soldier holds: the item, its category (`Command.slot`) and its instance (null: nothing). */
+  held(id?: number): { item: string; category: number; instance: ItemInstance } | null;
+  /** The item a soldier's category holds (its pick: what its key raises; the instance itself), or null. */
+  carried(category: number, id?: number): ItemInstance | null;
 }
+
+/** An item instance's fields a kit may set. */
+export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
 
 export function createDebugApi(game: Game): EchoDebug {
   return {
@@ -88,6 +105,34 @@ export function createDebugApi(game: Game): EchoDebug {
       const s = game.sim.soldier(id);
       if (!s) return null;
       return { id: s.id, x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim: s.aim, alive: s.alive };
+    },
+    arm(item, fields, id = game.localId) {
+      const s = game.sim.soldier(id);
+      if (!s) return null;
+      const it = Object.assign(putIn(game.sim.state, s, item), fields);
+      holdNow(s, it);
+      // Drawn and at rest: no draw, reload, cycle, swing or pin under way.
+      Object.assign(s, { drawTimer: 0, reloadStage: "idle", reloadTimer: 0, fireCooldown: 0, actionTimer: 0, grenadeHold: 0 });
+      return it;
+    },
+    stow(item, fields, id = game.localId) {
+      const s = game.sim.soldier(id);
+      return s ? Object.assign(putIn(game.sim.state, s, item), fields) : null;
+    },
+    pick(item, id = game.localId) {
+      const it = game.sim.soldier(id)?.items.find((x) => x.def === item);
+      if (!it) return null;
+      holdNow(game.sim.soldier(id)!, it);
+      return it;
+    },
+    held(id = game.localId) {
+      const s = game.sim.soldier(id);
+      const it = s ? held(s) : null;
+      return it ? { item: it.def, category: categoryIndex(it.def), instance: it } : null;
+    },
+    carried(category, id = game.localId) {
+      const s = game.sim.soldier(id);
+      return s ? pickOf(s, category, { infiniteAmmo: true }) : null;
     },
   };
 }

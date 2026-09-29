@@ -38,7 +38,9 @@ export async function holdUntil(page: Page, key: string, condition: string, time
  * after it 20–25 s (the driver finishes each program on first use), as does
  * the first frame after a weather switch (~24 s); leaving a page whose first
  * frame is still in the driver waits for that frame (~21 s) before the next
- * page even starts. More runs on the GPU stretch all of these.
+ * page even starts. More runs on the GPU stretch all of these: with two or
+ * three other agents' runs on it, first frames took up to 57 s, and ui-live's
+ * four reloads 7 minutes, all inside these timeouts.
  */
 /** Default for every page wait (a screenshot, a click, a waitForFunction without its own timeout): tools/shot.ts. */
 export const PAGE_TIMEOUT = 120_000;

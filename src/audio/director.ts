@@ -28,7 +28,7 @@ import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
-import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
+import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
@@ -39,12 +39,6 @@ import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
 
-/** Every event the sim can emit: the director listens to all of them. */
-const EVENT_TYPES: readonly SimEventType[] = [
-  "spawn", "step", "shot", "bullet", "impact", "hit", "death", "dummyReset", "whizz", "dryfire", "reload", "switch",
-  "melee", "scope", "flashlight", "pin", "throw", "bounce", "rest", "explode", "flash", "blind", "smoke", "smokeEnd",
-  "drop", "pickup", "leave", "reset",
-];
 /** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
 const TAIL_DUCK = 0.35;
 /** Sounds below this height are lifted a little for the wall test (a step behind a crate is not muffled). */
@@ -114,8 +108,10 @@ export class AudioDirector implements CueWorld {
     this.lamps = game.sim.map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y }));
     this.awnings = awningSpots(game.sim.map);
     this.edges = dripSources(game.sim.map);
+    // Every event the sim emits (the cue handlers list them all): a hand-kept list fell behind once, and the
+    // bang's ringing (it comes with the `deafened` status) and the crouch's rustle (`stance`) were never heard.
     const events = game.sim.events;
-    for (const type of EVENT_TYPES) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
+    for (const type of CUE_EVENTS) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
   }
 
   detach(): void {

@@ -6,7 +6,7 @@ import { DUMMY_DOWN_TIME, DUMMY_HEAL_DELAY } from "../src/sim/dummies";
 import type { Sim } from "../src/sim/sim";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, cmd, DUMMY_RANGE, hold, holdSlot, type Logged, of, rangeSim, runTicks } from "./sim-fixtures";
 import { dummies } from "./world-fixtures";
 import { zoned } from "./damage-fixtures";
 
@@ -107,7 +107,7 @@ describe("knife", () => {
   function knifer(targetDx: number, targetDy = 0) {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5);
-    s.activeSlot = 2;
+    holdSlot(s, 2);
     const t = addAt(sim, 10.5 + targetDx, 4.5 + targetDy, { team: 1 });
     return { sim, s, t };
   }
@@ -143,7 +143,7 @@ describe("knife", () => {
   test("a knife against a wall strikes it", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 1.6);
-    s.activeSlot = 2;
+    holdSlot(s, 2);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })]]));
     expect(of(log, "impact")[0]).toMatchObject({ weapon: "knife", ny: 1, surface: "stone" });
     expect(of(log, "shot")).toHaveLength(0);

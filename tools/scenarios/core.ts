@@ -227,7 +227,7 @@ export const CORE_SCENARIOS: Scenarios = {
     await reopen(page, "bots=2v3&ai=1");
     await run(page, HOOK);
     await settings(page, { godMode: true, timeOfDay: 18 });
-    const roster = (await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => s.name + ":" + s.team + ":" + (s.slots[0]?.id ?? "-")))`)) as string;
+    const roster = (await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => s.name + ":" + s.team + ":" + (__echo.carried(0, s.id)?.def ?? "-")))`)) as string;
     console.log(`[fight] roster ${roster}`);
     await run(page, "__echo.teleport(24.5, 16.5)");
     // The player aims at the nearest enemy it can see and fires; otherwise looks east.
@@ -249,7 +249,7 @@ export const CORE_SCENARIOS: Scenarios = {
         const he = i === 4;
         if (!he) await run(page, "__echo.setAim(24.5, 8)");
         await run(page, "__echo.debugStep(0.05, 60, { slot: 3 })");
-        await run(page, `(() => { ${ME}.grenadeKind = "${he ? "he" : "smoke"}"; })()`);
+        await run(page, `void __echo.pick("${he ? "he" : "smoke"}")`);
         await run(page, "__echo.debugStep(0.5)");
         await run(page, "__echo.debugStep(0.3, 60, { buttons: __echo.BUTTON.Fire })");
         await run(page, "__echo.debugStep(2.0)");

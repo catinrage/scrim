@@ -73,7 +73,7 @@ describe("in the sim", () => {
       const sim = rangeSim({ map: DUMMY_RANGE, rules: { infiniteAmmo: true } });
       const d = dummies(sim)[0]!;
       const me = addAt(sim, 2.5, d.y + dy, { name: "shooter" });
-      arm(me, "carbine");
+      arm(sim, me, "carbine");
       return of(runTicks(sim, 1, () => new Map([[me.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire })]])), "hit")[0]!;
     };
     const centre = shoot(0);

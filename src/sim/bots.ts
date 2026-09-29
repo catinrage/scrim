@@ -33,14 +33,15 @@ import { botStance } from "./bot-stance";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
+import { CATEGORIES } from "./content";
 import { behaviourOf } from "./items/behaviours";
+import { handCategory, heldDef, pickOf } from "./items/inventory";
 import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
-import { heldDef } from "./soldiers";
 import type { BotBrain, SimRules, Soldier } from "./state";
-import { TICK_DT, type GunId, type Slot } from "./types";
+import { TICK_DT, type GunId } from "./types";
 
 type Span = readonly [number, number];
 
@@ -86,6 +87,11 @@ export const BOT = {
   /** Out of a fight, reload below this share of the magazine. */
   reloadBelow: 0.4,
 } as const;
+
+/** The categories a bot fights with, by index (P3c: bots choose among any items by their hints). */
+const PRIMARY = CATEGORIES.get("primary").index;
+const SIDEARM = CATEGORIES.get("secondary").index;
+const MELEE = CATEGORIES.get("melee").index;
 
 /** What a bot wants this tick, before turning limits and the trigger. */
 export interface Intent {
@@ -213,7 +219,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   const shooting = ready && b.burstLeft > 0;
   const slow = Math.hypot(s.vx, s.vy) <= def.runSpeed * BOT.fireSpeed;
   // On its sidearm because the primary is out of reach (weaponSlot), it walks in as it shoots (walking keeps it accurate).
-  const pressing = shooting && !melee && s.activeSlot === 1 && primaryUsable(s, st.rules);
+  const pressing = shooting && !melee && handCategory(s) === SIDEARM && primaryUsable(s, st.rules);
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing ? BUTTON.Walk : 0;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
@@ -238,7 +244,8 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
     b.strafeTimer = randomRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
   }
   // On the sidearm while the primary is out of reach, it keeps closing in to the primary's range.
-  const primary = s.activeSlot === 1 && primaryUsable(s, ctx.state.rules) ? (s.slots[0]?.id as GunId | undefined) : undefined;
+  const rules = ctx.state.rules;
+  const primary = handCategory(s) === SIDEARM && primaryUsable(s, rules) ? (pickOf(s, PRIMARY, rules)?.def as GunId | undefined) : undefined;
   const want = Math.min(BOT.range[def.id as GunId | "knife"] ?? 15, primary ? (BOT.range[primary] ?? Infinity) : Infinity);
   // Out of its gun's reach (or on the sidearm because the primary is) it rushes in, weaving only a little.
   const far = dist > (BOT.fireRange[def.id as GunId | "knife"] ?? Infinity) || (primary !== undefined && dist > want);
@@ -328,27 +335,29 @@ function tidy(s: Soldier, rules: SimRules): number {
 }
 
 /**
- * The slot a bot wants in hand: a primary with ammo, else the sidearm, else
- * the knife (-1: already there). A primary that cannot reach a target
- * `dist` metres off (the Scattergun on a long sightline) gives way to the
- * sidearm until the target is well within its reach.
+ * The category a bot wants in hand (`Command.slot`): a primary with ammo,
+ * else the sidearm, else the knife (-1: already there). A primary that
+ * cannot reach a target `dist` metres off (the Scattergun on a long
+ * sightline) gives way to the sidearm until the target is well within its
+ * reach.
  */
-function weaponSlot(s: Soldier, rules: SimRules, dist: number): Slot | -1 {
-  const usable = (slot: 0 | 1): boolean => slotUsable(s, slot, rules);
-  const primary = s.slots[0]?.id as GunId | undefined;
+function weaponSlot(s: Soldier, rules: SimRules, dist: number): number {
+  const usable = (index: number): boolean => gunUsable(s, index, rules);
+  const primary = pickOf(s, PRIMARY, rules)?.def as GunId | undefined;
   const reach = primary ? (BOT.fireRange[primary] ?? Infinity) : Infinity;
+  const inHand = handCategory(s);
   // Hysteresis: out past its reach, the sidearm; back to the primary only well inside it.
-  const outReached = dist > (s.activeSlot === 1 ? reach * BOT.swapBack : reach);
-  const want: Slot = usable(0) && !(outReached && usable(1)) ? 0 : usable(1) ? 1 : 2;
-  return s.activeSlot === want || s.grenadeHold !== 0 ? -1 : want;
+  const outReached = dist > (inHand === SIDEARM ? reach * BOT.swapBack : reach);
+  const want = usable(PRIMARY) && !(outReached && usable(SIDEARM)) ? PRIMARY : usable(SIDEARM) ? SIDEARM : MELEE;
+  return inHand === want || s.grenadeHold !== 0 ? -1 : want;
 }
 
-/** A gun in that slot with rounds to fire (or infinite ammo). */
-function slotUsable(s: Soldier, slot: 0 | 1, rules: SimRules): boolean {
-  const it = s.slots[slot];
+/** A gun in that category with rounds to fire (or infinite ammo). */
+function gunUsable(s: Soldier, index: number, rules: SimRules): boolean {
+  const it = pickOf(s, index, rules);
   return it !== null && (it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo);
 }
 
-const primaryUsable = (s: Soldier, rules: SimRules): boolean => slotUsable(s, 0, rules);
+const primaryUsable = (s: Soldier, rules: SimRules): boolean => gunUsable(s, PRIMARY, rules);
 
 const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(nextRandom(ctx.state) * (hi - lo + 1));

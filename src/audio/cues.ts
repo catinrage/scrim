@@ -225,6 +225,10 @@ const HANDLERS: Handlers = {
   statusEnd: silent,
   heal: silent,
   tile: silent,
+  // A team saw or lost sight of an enemy (sim/team-sight.ts): the radar shows it; nothing to hear.
+  sighting: silent,
+  // A sandbox give (foundation P3b): the switch that raises it sounds its draw; a stack topped up is silent.
+  give: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
@@ -345,6 +349,13 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "pickup", { weapon: e.weapon, variant: e.fromRack ? "rack" : "floor" });
   },
 };
+
+/**
+ * Every event the sim emits, as the handlers above list them (the compiler
+ * insists on one per `SimEventType`): what the director listens to, so an
+ * event appended to the sim is heard as soon as it has a handler here.
+ */
+export const CUE_EVENTS = Object.keys(HANDLERS) as readonly SimEventType[];
 
 /** Append the cues for one event to `out` (none for silent events). */
 export function cuesFor(e: SimEvent, w: CueWorld, out: Cue[]): void {

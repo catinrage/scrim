@@ -31,7 +31,7 @@ import type { Intent } from "./bots";
 import { heldItem } from "./loadout";
 import { isReloading } from "./items/reload";
 import { reaches } from "./shot-line";
-import { heldDef } from "./soldiers";
+import { heldDef } from "./items/inventory";
 import { chestAt, chestHeight } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { AIM_HEIGHT, TICK_DT } from "./types";

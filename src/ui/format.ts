@@ -2,34 +2,58 @@
  * The HUD's view model (pure, tested): what the bottom corners, the hints and
  * the respawn prompt show for the local soldier, computed from sim state
  * (health and life as shown: `shownVitals`). The DOM views only print it.
+ * What is in hand, its magazine and its reload come from the item's
+ * definition (ITEMS) and the soldier's inventory (sim/items/inventory.ts).
  */
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
-import { heldItem } from "../sim/loadout";
+import { CATEGORIES, ITEMS } from "../sim/content";
+import { categoryAt, handCategory, heldDef, inCategory, owns } from "../sim/items/inventory";
+import { heldWeapon, legacyWeapon } from "../sim/items/legacy";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
+import { heldItem } from "../sim/loadout";
 import { MIN_DEAD_TIME } from "../sim/respawn";
-import { activeWeapon, heldDef } from "../sim/soldiers";
 import type { SimRules, Soldier } from "../sim/state";
-import { GRENADE_KINDS, MAX_ARMOUR, MAX_HP, type DamageSource, type GrenadeKind, type Slot, type Team, type WeaponId } from "../sim/types";
-import { WEAPONS } from "../sim/weapons-data";
+import { MAX_ARMOUR, MAX_HP, type DamageSource, type Team, type WeaponId } from "../sim/types";
 
 /** Team names and colours (the soldiers' crimson raiders and cobalt task force). */
 export const TEAM_NAME: Readonly<Record<Team, string>> = { 0: "Raiders", 1: "Task Force" };
 export const TEAM_CSS: Readonly<Record<Team, string>> = { 0: "#ff7556", 1: "#7eaaff" };
 
-/** Short labels of the grenade kinds (HUD chips). */
-export const GRENADE_SHORT: Readonly<Record<GrenadeKind, string>> = { he: "HE", flash: "Flash", smoke: "Smoke" };
+/** Short labels of a belt's kinds (the HUD's chips); an item without one shows its name. */
+export const SHORT_NAME: Readonly<Record<string, string>> = { he: "HE", flash: "Flash", smoke: "Smoke" };
+
+/** Keys 1–4 (today's slots: the primary, the sidearm, the knife, the grenades) are always on the strip, dimmed when empty; 5–7 only while they hold something. */
+export const ALWAYS_ON_STRIP = 4;
 
 /** A magazine at or below this share of its size is "low". */
 export const LOW_AMMO = 0.25;
 
 export type AmmoState = "ok" | "low" | "empty" | "dry" | "none";
 
-export interface GrenadeChip {
-  kind: GrenadeKind;
+/** A key on the strip: a category (its index is `Command.slot`). */
+export interface StripKey {
+  index: number;
+  key: string;
+  /** It holds something to switch to. */
+  owned: boolean;
+}
+
+/** A kind on a belt (a category that cycles: the grenades'): its chip. */
+export interface BeltChip {
+  /** The item's id. */
+  kind: string;
   label: string;
+  /** Its silhouette (null: none drawn yet). */
+  glyph: WeaponId | null;
   /** Carried (Infinity with infinite ammo). */
   count: number;
   selected: boolean;
+}
+
+/** A belt the soldier carries: its category and its kinds, in order. */
+export interface Belt {
+  index: number;
+  chips: BeltChip[];
 }
 
 export interface HudModel {
@@ -39,9 +63,11 @@ export interface HudModel {
   /** 0..1 bar fills. */
   hpFill: number;
   armourFill: number;
-  weapon: WeaponId;
+  /** What is in hand (its glyph), null: nothing (or an item today's glyphs do not know). */
+  weapon: WeaponId | null;
   weaponName: string;
-  slot: Slot;
+  /** The category in hand (its index; -1: nothing). */
+  slot: number;
   /** A gun with a magazine (false: knife, grenade). */
   hasAmmo: boolean;
   mag: number;
@@ -51,11 +77,16 @@ export interface HudModel {
   ammo: AmmoState;
   /** Reload progress 0..1, or -1 when not reloading. */
   reload: number;
-  grenades: GrenadeChip[];
+  /** The key strip, in category order (keys 1–4 always, the rest while they hold something). */
+  strip: StripKey[];
+  /** The belts carried (today the grenades'), in category order. */
+  belts: Belt[];
+  /** A throw is in hand (a grenade). */
+  throws: boolean;
+  /** The key that moves the belt in hand to its next kind (null: nothing from a belt in hand). */
+  nextKey: string | null;
   /** Sniper scope level (the crosshair hides while scoped). */
   scoped: boolean;
-  /** Owned slots (the slot strip). */
-  owned: [boolean, boolean, boolean, boolean];
   /** How far down it is (the crouch round, sim/stance.ts): 0 standing .. 1 crouched. */
   crouch: number;
 }
@@ -63,19 +94,20 @@ export interface HudModel {
 /** Progress 0..1 of the reload in progress (-1 when idle). */
 export function reloadProgress(s: Soldier): number {
   if (s.reloadStage === "idle") return -1;
-  const def = WEAPONS[activeWeapon(s)];
-  if (def.reloadKind === "shell") {
+  const def = heldDef(s);
+  const reload = reloadOf(def);
+  if (reload.kind === "shell") {
     const item = heldItem(s);
-    return item ? Math.min(1, item.mag / def.magazine) : 0;
+    return item && def.ammo ? Math.min(1, item.mag / def.ammo.magazine) : 0;
   }
-  const total = def.reloadTime;
-  if (total <= 0) return 0;
+  if (reload.kind !== "mag" || reload.time <= 0) return 0;
+  const total = reload.time;
   let before = 0;
-  for (const [stage, share] of MAG_STAGES) {
+  for (const [stage, share] of reload.stages ?? MAG_STAGES) {
     if (stage === s.reloadStage) break;
     before += share * total;
   }
-  const inStage = stageDuration(reloadOf(heldDef(s)), s.reloadStage) - s.reloadTimer;
+  const inStage = stageDuration(reload, s.reloadStage) - s.reloadTimer;
   return Math.max(0, Math.min(1, (before + inStage) / total));
 }
 
@@ -85,12 +117,46 @@ export function ammoState(mag: number, magSize: number, reserve: number, hasAmmo
   return mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
 }
 
+/** The strip: every category a key selects, keys 1–4 always and the rest while they hold something. */
+function stripOf(s: Soldier, rules: SimRules): StripKey[] {
+  const out: StripKey[] = [];
+  for (const c of CATEGORIES.all) {
+    if (c.worn) continue;
+    const owned = owns(s, c.index, rules);
+    if (owned || c.index < ALWAYS_ON_STRIP) out.push({ index: c.index, key: c.key, owned });
+  }
+  return out;
+}
+
+/** The key of the belt in hand (null: nothing from a belt in hand, or it has no key). */
+function beltKey(s: Soldier): string | null {
+  const c = categoryAt(handCategory(s));
+  return c?.cycles && c.key ? c.key : null;
+}
+
+/** The belts carried: each category that cycles through kinds and holds any, its kinds as chips. */
+function beltsOf(s: Soldier, rules: SimRules): Belt[] {
+  const out: Belt[] = [];
+  for (const c of CATEGORIES.all) {
+    if (!c.cycles) continue;
+    const chips = inCategory(s, c.index).map((it) => ({
+      kind: it.def,
+      label: SHORT_NAME[it.def] ?? ITEMS.get(it.def).name,
+      glyph: legacyWeapon(it.def),
+      count: rules.infiniteAmmo ? Infinity : it.count,
+      selected: it.uid === s.hand,
+    }));
+    if (chips.length > 0) out.push({ index: c.index, chips });
+  }
+  return out;
+}
+
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
-  const weapon = activeWeapon(s);
-  const def = WEAPONS[weapon];
+  const def = heldDef(s);
   const item = heldItem(s);
-  const hasAmmo = !!item && def.reloadKind !== "none";
+  const hasAmmo = !!item && reloadOf(def).kind !== "none";
   const mag = hasAmmo ? item.mag : 0;
+  const magSize = def.ammo?.magazine ?? 0;
   const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
   return {
     alive: s.alive,
@@ -98,36 +164,33 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     armour: Math.max(0, Math.round(s.armour)),
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
-    weapon,
+    weapon: heldWeapon(s),
     weaponName: def.name,
-    slot: s.activeSlot,
+    slot: handCategory(s),
     hasAmmo,
     mag,
-    magSize: def.magazine,
+    magSize,
     reserve,
-    ammo: ammoState(mag, def.magazine, reserve, hasAmmo),
+    ammo: ammoState(mag, magSize, reserve, hasAmmo),
     reload: reloadProgress(s),
-    grenades: GRENADE_KINDS.map((kind) => ({
-      kind,
-      label: GRENADE_SHORT[kind],
-      count: rules.infiniteAmmo ? Infinity : s.grenades[kind],
-      selected: s.activeSlot === 3 && s.grenadeKind === kind,
-    })),
+    strip: stripOf(s, rules),
+    belts: beltsOf(s, rules),
+    throws: def.fire?.kind === "throw",
+    nextKey: beltKey(s),
     scoped: s.scope > 0,
-    owned: [!!s.slots[0], !!s.slots[1], !!s.slots[2], rules.infiniteAmmo || GRENADE_KINDS.some((k) => s.grenades[k] > 0)],
     crouch: s.alive ? s.crouch : 0,
   };
 }
 
 /**
  * While the player is down the arms block fades out; it keeps what was in hand
- * at the moment of death (the last live model), not the knife the dropped gun
- * leaves behind. Health, armour and `alive` stay current.
+ * at the moment of death (the last live model), not the empty hands the flung
+ * gun leaves behind. Health, armour and `alive` stay current.
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, grenades, owned } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, grenades, owned, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, reload: -1 };
 }
 
 /**
@@ -150,7 +213,7 @@ export const countText = (n: number): string => (Number.isFinite(n) ? String(n) 
 export function ammoHint(m: HudModel): string {
   if (!m.alive) return "";
   if (m.reload >= 0) return "Reloading";
-  if (m.slot === 3) return "Hold [LMB] to throw at the cursor · [4] next kind";
+  if (m.throws) return m.nextKey ? `Hold [LMB] to throw at the cursor · [${m.nextKey}] next kind` : "Hold [LMB] to throw at the cursor";
   switch (m.ammo) {
     case "dry":
       return "Out of ammo — [Q] switch weapon";
@@ -222,10 +285,11 @@ export function spreadPixels(cone: number, dist: number, view: { viewHeight: num
 // ------------------------------------------------------- sandbox status
 
 /** The sandbox settings that change how the game plays, as short labels for the HUD (none at the defaults). */
-export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean }): string[] {
+export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean; friendlyFire?: boolean }): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
+  if (s.friendlyFire) out.push("Friendly fire");
   if (!s.infiniteAmmo) out.push("Counted ammo");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");

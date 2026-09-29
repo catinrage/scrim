@@ -5,7 +5,7 @@ import { BUTTON, type Command } from "../src/sim/command";
 import { hashValue } from "../src/sim/hash";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import type { Slot } from "../src/sim/types";
+import { slotItem } from "./sim-fixtures";
 
 const MAP = parseMap(TEST_YARD);
 /** Held buttons and the chance each is down in a new command. */
@@ -60,7 +60,7 @@ function script(ticks: number, ids: number[], seed: number): (i: number) => Map<
       }
       const once = { ...c };
       if (rng.chance(0.004)) once.buttons |= rng.pick(IMPULSES);
-      if (rng.chance(0.004)) once.slot = rng.int(0, 4) as Slot;
+      if (rng.chance(0.004)) once.slot = rng.int(0, 4);
       frame.set(id, once);
     }
     plan.push(frame);
@@ -106,7 +106,7 @@ describe("determinism with gunplay", () => {
     for (let i = 0; i < 64 * 10; i++) sim.step(cmds(i));
     sim.reset();
     expect(sim.stateHash()).toBe(fresh.sim.stateHash());
-    expect(sim.state.soldiers.map((s) => s.slots[0]?.id ?? null)).toEqual(["carbine", "scattergun", "longshot", "carbine"]);
+    expect(sim.state.soldiers.map((s) => slotItem(s, 0)?.def ?? null)).toEqual(["carbine", "scattergun", "longshot", "carbine"]);
   });
 
   test("a replay of the recorded commands reproduces every event", () => {

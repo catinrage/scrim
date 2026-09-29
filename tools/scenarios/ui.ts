@@ -52,7 +52,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     await faceViper(page);
 
     // Ammo hints: counted ammo, a nearly empty magazine, then a reload.
-    await run(page, `(() => { const g = __echo.game; g.settings.infiniteAmmo = false; g.applySettings(); g.sim.soldier(g.localId).slots[0].mag = 3; })()`);
+    await run(page, `(() => { const g = __echo.game; g.settings.infiniteAmmo = false; g.applySettings(); __echo.carried(0).mag = 3; })()`);
     await step(page, 1 / 30);
     check((await text(page, '[data-ui="hint"]')).includes("Low ammo"), "a low magazine hints at R");
     check((await get<string>(page, `document.querySelector('[data-ui="ammo"]').dataset.state`)) === "low", "the magazine turns amber");
