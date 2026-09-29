@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { DEFAULT_RULES } from "../src/sim/state";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import {
   ammoHint,
   ammoState,

@@ -93,7 +93,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   explode: ["explode", "debris"],
   flash: ["flashbang"],
   blind: [],
-  smoke: ["smoke"],
+  smoke: ["cloud"],
   smokeEnd: [],
   drop: ["drop"],
   pickup: ["pickup"],

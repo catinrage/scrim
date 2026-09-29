@@ -1,13 +1,12 @@
 /**
- * `WEAPONS` (sim/weapons-data.ts) is a view of the item definitions now
- * (foundation §3.5, P3a.1): it must say exactly what the weapon table it
- * replaced said, field by field, so every reader of it — the rig's grips,
- * the HUD's names and magazines, the effects, the tests — sees no change.
- * FROZEN is that table as it stood at P0 (54747f6), copied by hand; it never
- * changes. The view goes once nothing reads it (P3b, P7a).
+ * `WEAPONS` (tests/weapons-view.ts; sim/weapons-data.ts until P7a) is a view
+ * of the item definitions (foundation §3.5, P3a.1): it must say exactly what
+ * the weapon table it replaced said, field by field, so the definitions keep
+ * every number of today's eight. FROZEN is that table as it stood at P0
+ * (54747f6), copied by hand; it never changes.
  */
 import { describe, expect, test } from "bun:test";
-import { WEAPONS, type WeaponDef } from "../src/sim/weapons-data";
+import { WEAPONS, type WeaponDef } from "./weapons-view";
 import type { WeaponId } from "../src/sim/types";
 
 const NO_SPREAD = { base: 0, moving: 0, perShot: 0, max: 0, recovery: 0 };

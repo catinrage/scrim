@@ -8,7 +8,7 @@ import type { RoomEcho } from "./echoes";
 import type { AudioCore, Voice } from "./engine";
 import type { Placement } from "./spatial";
 import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
-import { bounce, debris, explode, flashbang, pin, smoke, throwSound } from "./synth-grenades";
+import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -58,7 +58,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   explode,
   debris,
   flashbang,
-  smoke,
+  cloud,
   death,
   dummyFall,
   dummyUp,

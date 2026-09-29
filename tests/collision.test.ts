@@ -8,7 +8,7 @@ import { MOVE, moveSoldier } from "../src/sim/soldiers";
 import { createSoldier } from "../src/sim/state";
 import { idleCommand, BUTTON, type Command } from "../src/sim/command";
 import { TICK_DT } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 
 // 9 x 7 room: walls of each height inside.
 const ROOM = new GameMap(

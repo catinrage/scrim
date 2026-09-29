@@ -116,7 +116,7 @@ export const SOUNDS: readonly SoundSpec[] = [
   one("he-tunnel", { name: "explode", weapon: "he", echo: true }, 3.6, { room: "tunnel", distance: 8 }),
   one("debris-sand", { name: "debris", surface: "sand" }, 2.4, { distance: 8 }),
   one("flashbang", { name: "flashbang", weapon: "flash", echo: true }, 2.2, { room: "yard", distance: 6 }),
-  one("smoke", { name: "smoke", weapon: "smoke" }, 4.6, { distance: 4 }),
+  one("smoke", { name: "cloud", weapon: "smoke" }, 4.6, { distance: 4 }),
   one("death-sand", { name: "death", surface: "sand" }, 0.7, { distance: 4 }),
   one("death-stone", { name: "death", surface: "stone" }, 0.7, { distance: 4 }),
   one("dummy-fall", { name: "dummyFall" }, 0.7, { distance: 4 }),
