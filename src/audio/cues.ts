@@ -21,6 +21,13 @@ import type { ItemId } from "../sim/items/types";
 import type { Reach } from "./spatial";
 import { bounceGain } from "./surfaces";
 import type { VoiceKind } from "./voices";
+import { PROJECTILES } from "../sim/content";
+
+/** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
+function portalEnd(def: string): number {
+  const payload = PROJECTILES.find(def)?.payload;
+  return payload?.kind === "portal" ? payload.end : 0;
+}
 
 export type CueName =
   | "shot"
@@ -56,7 +63,8 @@ export type CueName =
   | "rustle"
   | "charge"
   | "toggle"
-  | "overheat";
+  | "overheat"
+  | "portal";
 
 export interface Cue {
   name: CueName;
@@ -145,6 +153,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
   // (the Phase 3 heavies) An overheat: the steam's hiss as the minigun locks, the relay's click as it frees.
   overheat: { kind: "foley", reach: r(4, 30), dur: 2.6, reverb: 0.1 },
+  // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
+  portal: { kind: "grenade", reach: r(5, 42), dur: 1.1, reverb: 0.3 },
 };
 
 export interface Point {
@@ -272,12 +282,36 @@ const HANDLERS: Handlers = {
   detonate: silent,
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
-  launch: silent,
+  launch(e, w, out) {
+    // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch.
+    if (lookOf(e.item)?.sound.launch !== "portal") return;
+    const local = e.soldierId === w.localId;
+    out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+  },
   incoming: silent,
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
   area: silent,
   areaEnd: silent,
+  // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
+  portal(e, w, out) {
+    out.push(cue("portal", e.x, e.y, { z: 1, variant: "open", amount: e.end, local: e.owner === w.localId }));
+  },
+  portalClose(e, _w, out) {
+    out.push(cue("portal", e.x, e.y, { z: 1, variant: "close", amount: e.end, gain: 0.8 }));
+  },
+  portalFizzle(e, w, out) {
+    out.push(cue("portal", e.x, e.y, { z: e.z, variant: "fizzle", amount: e.end, local: e.owner === w.localId }));
+  },
+  transit(e, w, out) {
+    // Heard where it comes out; a round or a grenade quieter than a body.
+    const soldier = e.what === "soldier";
+    out.push(cue("portal", e.x2, e.y2, { z: soldier ? 1 : e.z2, variant: "transit", gain: soldier ? 1 : 0.55, local: soldier && e.id === w.localId }));
+  },
+  // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
+  mode: silent,
+  // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
+  backblast: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

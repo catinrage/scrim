@@ -10,6 +10,7 @@
  * projectile.
  */
 import type { AreaId, ProjectileId } from "../items/types";
+import type { PortalPayload } from "../portals/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
 export type MotionKind = "bounce" | "ballistic" | "rocket";
@@ -44,6 +45,12 @@ export interface ThrustDef {
   /** A little wobble of the push (radians either way), and how fast it swings (Hz). */
   readonly wobble: number;
   readonly wobbleRate: number;
+  // appended (Phase 5: the RPG)
+  /**
+   * The share of gravity its fins and motor hold it up against while it flies (0..1; none when absent): an RPG's
+   * rocket flies true over its fighting range. A dud (the bounce motion) falls whole.
+   */
+  readonly lift?: number;
 }
 
 /** Before it has flown `distance` m and `time` s it is not armed: what it strikes, it strikes as a dud. */
@@ -195,5 +202,8 @@ export interface NoPayload {
   readonly kind: "none";
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload;
+/** A portal opens where it strikes a wall face (the portal gun: sim/portals/place.ts); anywhere else it fizzles. */
+export type { PortalPayload };
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload;
 export type PayloadKind = PayloadDef["kind"];

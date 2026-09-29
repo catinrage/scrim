@@ -14,9 +14,6 @@ import { angleDiff } from "../../core/math";
 import { PROFILES } from "../content";
 import type { DamageInfo, DamageTypeId, Face, HitZone, ResistanceProfile } from "./types";
 
-/** The profile of a soldier's body (P6b's actors will name one each). */
-export const SOLDIER_PROFILE = "soldier";
-
 /** Half the arc of the front and of the rear (rad): 45° either side; the sides take the rest. */
 const QUARTER = Math.PI / 4;
 

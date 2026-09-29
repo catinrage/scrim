@@ -3,13 +3,14 @@
  * medkits and bandages (P3c's consume), dispensers, a mode's regeneration.
  * `heal(ctx, targetId, amount, source)` runs the `heal` hooks (each may
  * change the amount; nothing left cancels it), then heals a living soldier
- * up to MAX_HP — or an entity that is a body with `hp` and `maxHp` up to its
+ * up to its actor's hit points (MAX_HP for a soldier: sim/teams/actors.ts) —
+ * or an entity that is a body with `hp` and `maxHp` up to its
  * max — and emits `heal`. Amounts are whole points, like damage (a heal over
  * time adds its fractions up itself). Ending statuses is `cleanse`
  * (sim/damage/status.ts).
  */
 import type { SimContext } from "../context";
-import { MAX_HP } from "../types";
+import { actorOf } from "../teams/actors";
 import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 
@@ -26,7 +27,7 @@ export function heal(ctx: SimContext, targetId: number, amount: number, source: 
   if (!(give > 0)) return 0;
   const s = ctx.state.soldiers.find((o) => o.id === targetId);
   if (s) {
-    const healed = s.alive ? Math.min(give, MAX_HP - s.hp) : 0;
+    const healed = s.alive ? Math.min(give, actorOf(s).hp - s.hp) : 0;
     if (healed <= 0) return 0;
     s.hp += healed;
     ctx.emit("heal", { targetId, targetKind: "soldier", amount: healed, hpLeft: s.hp, source });

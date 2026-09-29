@@ -17,11 +17,23 @@ import { OCC_ANGLES } from "../../render/occlusion-layout";
 import { occlusionRows, rowSeesAt, type RowLight } from "../sight";
 import { floodlightPower, floodlightsOn, lanternPower } from "./map-lights";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
+import { OVERHEAD, OVERHEAD_ORDER, overheadDraw } from "../overhead";
 import type { ClientContext, ClientSystem } from "../system";
 import { worldStats } from "./world-debug";
 
-/** Draw order: ground props under the soldiers (5–6), tall things over them. */
+/**
+ * Draw order: ground props under the soldiers (5–6), tall things over them. With the overhead layer on, a palm's
+ * crown, the lanterns under the roofs and the awnings are drawn after the particles under them (OVERHEAD_ORDER).
+ */
 const ORDER = { ground: 2, roof: 3, palm: 60, lamp: 61, awning: 62 } as const;
+/** How far a palm's trunk leans out from its base at most (m, at scale 1): its lean, the wind's push, the roots' shadow. */
+const TRUNK_REACH = 1.25;
+/** The palm shader's parts (entity-props.ts PALM_FS uP[1].w). */
+const PALM_PART = { whole: 0, trunk: 1, crown: 2 } as const;
+/** How high a lantern reaches (m above its light): its hook under the roof. */
+const LANTERN_TOP = 0.45;
+/** The top of an awning's canvas (m; entity-props-roof.ts AWNING_FS Z_BACK). */
+const AWNING_TOP = 2.55;
 /** A rack is its trestle only: the gun on it is a world entity, drawn by the pickup renderer (client/renderers/pickup.ts). */
 const YARD_KIND: Partial<Record<PropKind, number>> = { barrel: 0, well: 1, rack: 2, sign: 3 };
 /** How hot a lantern's glass and halo glow at full night; by day they burn lower (see lanternPower), still a warm spark in the shade. */
@@ -120,8 +132,8 @@ export function propsSystem(): ClientSystem {
     casters.push(c);
   };
   const add = (ctx: ClientContext, out: Parameters<NonNullable<ClientSystem["draw"]>>[2], shader: EntityShaderId, b: Bounds, z: number, order: number, p0: number[], p1: number[], p2?: number[]) => {
-    out.entities.add(shader, b.cx, b.cy, z, 0, b.hw, b.hh, order, p0, p1, p2);
     worldStats.props++;
+    return out.entities.add(shader, b.cx, b.cy, z, 0, b.hw, b.hh, order, p0, p1, p2);
   };
   return {
     name: "props",
@@ -167,6 +179,7 @@ export function propsSystem(): ClientSystem {
       const street = floodlightPower(hours);
       worldStats.props = 0;
       casters.length = 0;
+      const overhead = OVERHEAD.enabled;
       for (let i = 0; i < props.length; i++) {
         const p = props[i]!;
         const s = p.scale;
@@ -175,8 +188,18 @@ export function propsSystem(): ClientSystem {
             const sway = palmSway(t, p.seed, gust);
             caster(i, p, sway);
             const top = palmTop(p);
-            projectedBounds(p.x, p.y, palmCrown(p) + 0.9, 0, top + 0.3, 0, cam.x, cam.y, H, b);
-            if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, four(P0, p.x, p.y, top, PALM_TRUNK * s), four(P1, p.seed, palmCrown(p), sway, 0));
+            const crown = palmCrown(p);
+            if (!overhead) {
+              projectedBounds(p.x, p.y, crown + 0.9, 0, top + 0.3, 0, cam.x, cam.y, H, b);
+              if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, four(P0, p.x, p.y, top, PALM_TRUNK * s), four(P1, p.seed, crown, sway, PALM_PART.whole));
+              continue;
+            }
+            // The trunk with the ground props; the crown overhead, over whatever flies under it.
+            four(P0, p.x, p.y, top, PALM_TRUNK * s);
+            projectedBounds(p.x, p.y, TRUNK_REACH * s, 0, top, 0, cam.x, cam.y, H, b);
+            if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, P0, four(P1, p.seed, crown, sway, PALM_PART.trunk));
+            projectedBounds(p.x, p.y, crown + 0.9, top - 0.9, top + 0.3, 0, cam.x, cam.y, H, b);
+            if (overlaps(b, view)) overheadDraw(add(ctx, out, "palm", b, 0, OVERHEAD_ORDER.crown, P0, four(P1, p.seed, crown, sway, PALM_PART.crown)), top + 0.3, out);
             continue;
           }
           case "lantern": {
@@ -185,7 +208,9 @@ export function propsSystem(): ClientSystem {
             if (!overlaps(b, view)) continue;
             const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1) * LANTERN_GLOW * (0.35 + 0.65 * lanternPower(hours));
             const c = light.color;
-            add(ctx, out, "lamp", b, light.height, ORDER.lamp, four(P0, p.x, p.y, light.height, 0), four(P1, p.seed, glow, p.rot, s), four(P2, c[0], c[1], c[2], 0));
+            // Hung above chest height: overhead, over the rounds that pass under it.
+            const d = add(ctx, out, "lamp", b, light.height, overhead ? OVERHEAD_ORDER.lantern : ORDER.lamp, four(P0, p.x, p.y, light.height, 0), four(P1, p.seed, glow, p.rot, s), four(P2, c[0], c[1], c[2], 0));
+            if (overhead) overheadDraw(d, light.height + LANTERN_TOP, out);
             continue;
           }
           case "floodlight": {
@@ -218,7 +243,9 @@ export function propsSystem(): ClientSystem {
           case "awning": {
             const d = awningDirs[i]!;
             projectedBounds(p.x + d.x * 0.25, p.y + d.y * 0.25, 0.95, 2.0, 2.6, 2.3, cam.x, cam.y, H, b);
-            if (overlaps(b, view)) add(ctx, out, "awning", b, 2.3, ORDER.awning, four(P0, p.x, p.y, d.x, d.y), four(P1, awningSeeds[i]!, fades[i]!, 0, 0));
+            if (!overlaps(b, view)) continue;
+            const e = add(ctx, out, "awning", b, 2.3, overhead ? OVERHEAD_ORDER.awning : ORDER.awning, four(P0, p.x, p.y, d.x, d.y), four(P1, awningSeeds[i]!, fades[i]!, 0, 0));
+            if (overhead) overheadDraw(e, AWNING_TOP, out);
             continue;
           }
           default: {

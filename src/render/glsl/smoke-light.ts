@@ -57,7 +57,7 @@ float slHoles(int cloud, vec2 q, uint holes) {
   return open;
 }
 
-/** The smoke's density at p over the clouds in \`mask\` (bits of uSmoke): each its profile × density, less its holes. */
+/** The smoke's density at p over the clouds in \`mask\` (bits of uSmoke): each its profile × density where it floods, less its holes. */
 float slDensity(vec2 p, uint mask, uint holes) {
   float d = 0.0;
   for (int c = 0; c < SMOKE_COUNT; c++) {
@@ -65,8 +65,8 @@ float slDensity(vec2 p, uint mask, uint holes) {
     vec4 S = uSmoke[c];
     float r = length(p - S.xy) / S.z;
     if (r >= VEIL_OUTER) continue;
-    float rho = S.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r));
-    if (holes != 0u) rho *= 1.0 - slHoles(c, p, holes);
+    float rho = S.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r)) * floodAt(c, p);
+    if (holes != 0u && rho > 0.0) rho *= 1.0 - slHoles(c, p, holes);
     d += rho;
   }
   return d;

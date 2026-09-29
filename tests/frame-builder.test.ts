@@ -114,7 +114,9 @@ describe("FrameBuilder with the registered systems", () => {
     expect(smokes).toHaveLength(2);
     expect(smokes[0]!.radius).toBeGreaterThan(0);
     expect(smokes[0]!.radius).toBeLessThan(3.5);
-    expect(smokes[1]).toEqual({ x: 20, y: 9, radius: 3.5, density: 1, carves: [] });
+    expect(smokes[1]).toMatchObject({ x: 20, y: 9, radius: 3.5, density: 1, carves: [] });
+    // With the tiles it floods (sim/areas/flood.ts): the frame's window round its centre.
+    expect(smokes[1]!.flood).toMatchObject({ x0: 15, y0: 4, w: 11, h: 11 });
   });
 
   test("more smoke clouds than the budget keeps the ones nearest the camera", () => {

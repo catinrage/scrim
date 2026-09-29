@@ -208,13 +208,19 @@ export function stepHearingOf(m: Readonly<WeatherMix>): number {
 }
 
 /** The sim's weather rules for a mix and ground (written into `out`). */
-export function rulesOf(m: Readonly<WeatherMix>, g: Readonly<GroundState>, out: Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing">): typeof out {
+export function rulesOf(m: Readonly<WeatherMix>, g: Readonly<GroundState>, out: WeatherRules): typeof out {
   out.windX = m.windX;
   out.windY = m.windY;
   out.visibility = visibilityOf(extinctionOf(m, g));
   out.stepHearing = stepHearingOf(m);
+  // What damps a fire (foundation P5, sim/areas/): the rain falling, the ground's wetness (snow lying counts).
+  out.rain = m.rain;
+  out.wet = Math.max(g.wet, g.snowCover);
   return out;
 }
+
+/** The sim rules the weather hands the sim (pushed as they change: client/game.ts followWeather). */
+export type WeatherRules = Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing" | "rain" | "wet">;
 
 /** One step of the ground's memory (dt game seconds; `sun` 0..1 how much sun reaches it: faster drying). */
 export function stepGround(g: GroundState, m: Readonly<WeatherMix>, dt: number, sun = 0): GroundState {
@@ -266,7 +272,7 @@ export class WeatherState {
   readonly target: WeatherMix = emptyMix();
   readonly ground: GroundState = { wet: 0, puddles: 0, snowCover: 0 };
   /** The sim rules for the current mix (read after update). */
-  readonly rules: Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing"> = { windX: 0, windY: 0, visibility: CLEAR_VISIBILITY, stepHearing: 1 };
+  readonly rules: WeatherRules = { windX: 0, windY: 0, visibility: CLEAR_VISIBILITY, stepHearing: 1, rain: 0, wet: 0 };
   /** How hard the roofs run (0..1): with the rain, then easing off over ROOF_DRAIN seconds after it (drips, their sound). */
   drain = 0;
   private started = false;

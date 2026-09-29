@@ -9,29 +9,39 @@
  * The state machine:
  * - **patrol**: walk to a random patrol point (waypoints and spawns) along an
  *   A* path, looking where it walks; then pick another.
- * - **engage** (an enemy in sight, sim/bot-senses.ts): react after 250–400 ms
- *   (250–300 ms on a target just lost), turn at BOT.turnRate, aim with an
- *   error that starts at aimErrorStart and shrinks while the target stays in
- *   sight (swaying slowly either side). Fire bursts — stop first, so the shots
- *   land (counter-strafe) — and strafe between them; close in when out of the
+ * - **engage** (an enemy in sight, sim/bot-senses.ts): react after its
+ *   difficulty's reaction (Normal: 250–400 ms; 250–300 ms on a target just
+ *   lost), turn at its turn rate, aim with an error that starts at
+ *   aimErrorStart and shrinks while the target stays in sight (swaying slowly
+ *   either side; trailing a moving target by `trackLag`; pulling against the
+ *   kick by `recoilControl`). Fire bursts — stop first, so the shots land
+ *   (counter-strafe) — and strafe between them; close in when out of the
  *   weapon's range, back off when too close. Reload when empty; scope what
  *   scopes. How far a weapon reaches, the range it likes and its bursts are
  *   the item's hints (`ItemDef.bot`); which one is in hand is `weaponChoice`,
  *   over everything the bot carries.
- * - **search**: go to where the enemy was last seen or heard, look round,
- *   and after BOT.searchTime give up and patrol.
+ * - **search**: go to where the enemy was last seen or heard (pre-aiming the
+ *   spot, if its difficulty does; maybe a grenade there first:
+ *   sim/bot-grenades.ts), look round, and after BOT.searchTime give up and
+ *   patrol.
  * - **blind** (a flashbang, sim/bot-blind.ts): a partly blinded bot sees a
  *   smaller screen, aims worse and turns slower; a fully blinded one panics
  *   (may spray, turns away, staggers back), then searches with a fresh
  *   reaction plus a daze.
  * Dying, dropping the gun and respawning are the soldiers' rules; a bot comes
  * back with a fresh mind (sim/respawn.ts).
+ *
+ * How well it does all this is its difficulty (sim/bot-difficulty.ts, data:
+ * reaction, aim, spray control, awareness, utility, strafing and crouching);
+ * Normal is the bots as they were before the table.
  */
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
+import { throwStep } from "./bot-grenades";
 import { botStance } from "./bot-stance";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -43,6 +53,7 @@ import { fireOf } from "./items/modes";
 import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { traceLine } from "./hitscan";
+import { aimedOf, recoilAt } from "./items/spread";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
 import { runSpeedOf } from "./items/scoped-speed";
@@ -52,24 +63,15 @@ import { AIM_HEIGHT, TICK_DT } from "./types";
 
 type Span = readonly [number, number];
 
+/**
+ * What every bot shares, whatever its difficulty. (Reaction, turning, aim error, pauses between bursts, firing speed
+ * and strafing are its difficulty's: sim/bot-difficulty.ts. Rounds per burst, the range it likes, how far it opens fire
+ * from and a blade's reach are each item's hints: ItemDef.bot.)
+ */
 export const BOT = {
-  /** Seconds before a bot that sees an enemy starts shooting (PLAN §4: 250–400 ms). */
-  react: [0.25, 0.4] as Span,
-  /** Seeing the same enemy again within `reacquire` seconds: the quick end of that range, never quicker. */
-  reactAgain: [0.25, 0.3] as Span,
+  /** Seeing the same enemy again within `reacquire` seconds: its difficulty's quicker reaction, never quicker. */
   reacquire: 2,
-  /** Turn rate (rad/s). */
-  turnRate: 6,
-  /** Aim error (rad): on first sight, on a quick re-sight, the floor, and how fast it settles (1/s). */
-  aimErrorStart: 0.14,
-  aimErrorReacquire: 0.05,
-  aimErrorMin: 0.012,
-  aimSettle: 1.6,
-  /** How fast the error sways from side to side (rad/s). */
-  aimSway: 2.3,
-  // (Rounds per burst, the range it likes, how far it opens fire from and a blade's reach are each item's hints: ItemDef.bot.)
-  /** Seconds between bursts, and of each strafe. */
-  pause: [0.3, 0.7] as Span,
+  /** Seconds of each strafe. */
   strafe: [0.35, 0.8] as Span,
   /**
    * A bot on a backup gun (a better one it carries is out of reach: the Scattergun on a long sightline) takes the
@@ -78,8 +80,8 @@ export const BOT = {
   swapBack: 0.75,
   /** Closer than this (m) it backs off. */
   tooClose: 2.5,
-  /** Shoot only below this share of the weapon's run speed (where moving costs no accuracy). */
-  fireSpeed: 0.55,
+  /** Pre-aiming (a difficulty's `preAim`): the spot it goes to look at, when this close (m); farther, it looks where it walks. */
+  preAimRange: 14,
   /** Search: give up after this long; look round this long at the spot, turning this fast (rad/s). */
   searchTime: 7,
   lookAround: 1.5,
@@ -100,6 +102,10 @@ export interface Intent {
   tolerance: number;
   /** Other buttons (reload, scope). */
   buttons: number;
+  /** Pulled against the kick (rad, in `aim`): the shot leaves `pull` off the aim the trigger is judged on (0: none). */
+  pull?: number;
+  /** Hold this item (a uid: a grenade to throw), over the weapon choice (-1 or absent: the choice's). */
+  item?: number;
 }
 
 const ZERO: Vec2 = { x: 0, y: 0 };
@@ -122,42 +128,47 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   const arms = armoury(s, ctx.state.rules);
+  const d = difficultyOf(ctx.state.rules, s);
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
-  if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms);
+  if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms, d);
   if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
-  if (target) acquire(ctx, b, target);
+  if (target) acquire(ctx, b, target, d);
   else if (b.mode === "engage") lose(ctx, b);
-  const intent = target ? combat(ctx, s, b, target, arms) : b.mode === "search" ? search(ctx, s, b) : patrol(ctx, s, b);
-  return command(ctx, s, b, intent, target, arms);
+  // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
+  const thrown = throwStep(ctx, s, b, d, target);
+  const intent = thrown ?? (target ? combat(ctx, s, b, target, arms, d) : b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d));
+  return command(ctx, s, b, intent, target, arms, d);
 }
 
 /** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger, the weapon. */
-function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, arms: Armoury): Command {
+function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, arms: Armoury, d: BotDifficultyDef): Command {
   const rules = ctx.state.rules;
   // Crouch or stand (sim/bot-stance.ts): it may hold the fire (a covered target) and the feet (shooting far).
-  const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range);
+  const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range, d.crouch);
   const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
-  const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
+  const aim = turn(s.aim, intent.aim, d.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
   let buttons = intent.buttons | crouch | prespin(s, b, target);
-  if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
+  // Pulling against the kick, the shot leaves where the aim was before the pull: that is what must be on the target.
+  const shot = intent.pull ? aim - intent.pull : aim;
+  if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
-  const item = weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0, BOT.swapBack);
+  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0, BOT.swapBack);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item };
 }
 
 /** An enemy came into sight: engage it, after a reaction. */
-function acquire(ctx: SimContext, b: BotBrain, t: Soldier): void {
+function acquire(ctx: SimContext, b: BotBrain, t: Soldier, d: BotDifficultyDef): void {
   if (b.mode === "engage" && b.targetId === t.id) return;
   const again = b.targetId === t.id && b.lostTimer < BOT.reacquire;
   b.mode = "engage";
   b.targetId = t.id;
-  const react = again ? BOT.reactAgain : BOT.react;
+  const react = again ? d.reactAgain : d.react;
   // Just over a flash: the daze comes on top, once.
   b.reactTimer = randomRange(ctx.state, react[0], react[1]) + b.dazeTimer;
   b.dazeTimer = 0;
-  b.aimError = again ? Math.max(b.aimError, BOT.aimErrorReacquire) : BOT.aimErrorStart;
+  b.aimError = again ? Math.max(b.aimError, d.aimErrorReacquire) : d.aimErrorStart;
   b.burstLeft = 0;
   b.burstTimer = 0;
   b.strafeTimer = 0;
@@ -185,16 +196,17 @@ function toPatrol(b: BotBrain): void {
   setGoal(b, -1, -1);
 }
 
-function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armoury): Intent {
+function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armoury, d: BotDifficultyDef): Intent {
   const st = ctx.state;
   const dx = t.x - s.x;
   const dy = t.y - s.y;
   const dist = Math.max(1e-6, Math.hypot(dx, dy));
-  const exact = Math.atan2(dy, dx);
+  // Tracking: a bot with a lag aims where a moving target was a moment ago (and thinks it is on it).
+  const exact = d.trackLag > 0 ? Math.atan2(dy - t.vy * d.trackLag, dx - t.vx * d.trackLag) : Math.atan2(dy, dx);
   b.lastKnownX = t.x;
   b.lastKnownY = t.y;
   b.lostTimer = 0;
-  b.aimError = Math.max(BOT.aimErrorMin, b.aimError * Math.exp(-BOT.aimSettle * TICK_DT));
+  b.aimError = Math.max(d.aimErrorMin, b.aimError * Math.exp(-d.aimSettle * TICK_DT));
   // A whiteout (a flash off to the side, or one wearing off) makes the aim wander much further.
   const error = b.aimError + blindAimError(blindness(s));
   // Judged before this tick's share is spent, so the first shot never comes before the reaction drawn.
@@ -206,7 +218,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // The burst clock: a shot last tick uses up a round of the burst; an empty burst starts a pause.
   if (b.burstLeft > 0 && s.sinceShot === 0) {
     b.burstLeft--;
-    if (b.burstLeft === 0) b.burstTimer = randomRange(st, BOT.pause[0], BOT.pause[1]);
+    if (b.burstLeft === 0) b.burstTimer = randomRange(st, d.pause[0], d.pause[1]);
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
@@ -215,32 +227,49 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
   const inRange = dist <= hints.fireRange;
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints);
-  if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, hints.burst);
+  if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
-  const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * BOT.fireSpeed;
+  const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * d.fireSpeed;
   // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate).
   const pressing = shooting && !melee && backup(arms) !== null;
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing ? BUTTON.Walk : 0;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
+  // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
+  const aimed = d.recoilControl > 0 ? aimedOf(def, item) : null;
+  const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
+  const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
   return {
-    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms),
-    aim: exact + error * Math.sin(st.time * BOT.aimSway + s.id * 1.7),
+    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee),
     exact,
     tolerance: error + Math.atan2(t.radius, dist) + 0.005,
     buttons,
+    pull,
   };
 }
 
-/** Between bursts: sidestep across the line of fire, closing in or backing off by range. */
-function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef, arms: Armoury): Vec2 {
+/**
+ * Rounds in its next burst: its gun's hint scaled by its difficulty (at least one), and single taps beyond its
+ * difficulty's `tapBeyond` times the range the gun likes (trigger discipline at range).
+ */
+function burstOf(d: BotDifficultyDef, burst: Span, dist: number, range: number): Span {
+  if (d.tapBeyond > 0 && dist > range * d.tapBeyond) return TAP;
+  if (d.burst === 1) return burst;
+  return [Math.max(1, Math.round(burst[0] * d.burst)), Math.max(1, Math.round(burst[1] * d.burst))];
+}
+
+const TAP: Span = [1, 1];
+
+/** Between bursts: sidestep across the line of fire (as often as its difficulty strafes), closing in or backing off by range. */
+function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef, arms: Armoury, d: BotDifficultyDef): Vec2 {
   b.strafeTimer -= TICK_DT;
   if (b.strafeTimer <= 0) {
     const r = nextRandom(ctx.state);
-    b.strafe = r < 0.42 ? -1 : r < 0.84 ? 1 : 0;
+    b.strafe = r < d.strafe / 2 ? -1 : r < d.strafe ? 1 : 0;
     b.strafeTimer = randomRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
   }
   // On a backup gun while the better one is out of reach, it keeps closing in to the better one's range.
@@ -257,24 +286,28 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
   return len > 1e-9 ? { x: mx / len, y: my / len } : ZERO;
 }
 
-function search(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
+function search(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): Intent {
   b.lostTimer += TICK_DT;
   const suppressing = suppression(ctx, s, b);
   if (suppressing) return suppressing;
   if (b.lostTimer >= BOT.searchTime) {
     toPatrol(b);
-    return patrol(ctx, s, b);
+    return patrol(ctx, s, b, d);
   }
   const nav = navigate(ctx, s, b, b.lastKnownX, b.lastKnownY);
   if (nav.failed) {
     toPatrol(b);
-    return patrol(ctx, s, b);
+    return patrol(ctx, s, b, d);
   }
   if (nav.arrived) {
     // Look round the spot for a moment, then give up.
     b.lostTimer = Math.max(b.lostTimer, BOT.searchTime - BOT.lookAround);
     return calm(s, s.aim + BOT.lookRate * TICK_DT, ZERO);
   }
+  // Pre-aiming: near enough, it walks there aimed at the spot (where the enemy shows first), not where it walks.
+  const lx = b.lastKnownX - s.x;
+  const ly = b.lastKnownY - s.y;
+  if (d.preAim && Math.hypot(lx, ly) <= BOT.preAimRange) return calm(s, Math.atan2(ly, lx), { x: nav.mx, y: nav.my }, Math.hypot(lx, ly));
   return walk(s, nav);
 }
 
@@ -312,7 +345,7 @@ function prespin(s: Soldier, b: BotBrain, target: Soldier | null): number {
   return target !== null || (b.mode === "search" && b.lostTimer < wait) ? BUTTON.Alt : 0;
 }
 
-function patrol(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
+function patrol(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): Intent {
   b.mode = "patrol";
   if (b.goalX < 0) pickPatrolPoint(ctx, s, b);
   const nav = navigate(ctx, s, b, b.goalX, b.goalY);
@@ -320,6 +353,9 @@ function patrol(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
     pickPatrolPoint(ctx, s, b);
     return calm(s, s.aim, ZERO);
   }
+  // Checking corners: it looks at the point after the one it heads for — round the corner its path turns — as it goes.
+  const next = d.checkCorners ? b.path[b.pathIndex + 1] : undefined;
+  if (next) return calm(s, Math.atan2(next.y - s.y, next.x - s.x), { x: nav.mx, y: nav.my }, Math.hypot(next.x - s.x, next.y - s.y));
   return walk(s, nav);
 }
 
@@ -342,7 +378,7 @@ function pickPatrolPoint(ctx: SimContext, s: Soldier, b: BotBrain): void {
 
 const walk = (s: Soldier, nav: Steer): Intent => calm(s, Math.atan2(nav.my, nav.mx), { x: nav.mx, y: nav.my });
 
-const calm = (s: Soldier, aim: number, move: Vec2): Intent => ({ move, aim, aimDist: 4, fire: false, exact: s.aim, tolerance: 0, buttons: 0 });
+const calm = (s: Soldier, aim: number, move: Vec2, aimDist = 4): Intent => ({ move, aim, aimDist, fire: false, exact: s.aim, tolerance: 0, buttons: 0 });
 
 /** Turn from one angle toward another by at most `max` radians. */
 function turn(from: number, to: number, max: number): number {

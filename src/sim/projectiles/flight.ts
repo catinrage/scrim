@@ -18,6 +18,7 @@ import type { Surface } from "../map-types";
 import { TICK_DT } from "../types";
 import { bodiesAlong, type BodyHit } from "../world/bodies";
 import { sweepHit, sweepWorld, type SweepMap, type SweepWhat } from "./sweep";
+import type { Gate } from "./motion-bounce";
 import type { ProjectileDef } from "./types";
 
 /** What swept flight moves: a point with a velocity, the skips it has made and how far it has flown (a projectile is one). */
@@ -81,8 +82,11 @@ const SKIP_GAP = 1e-4;
  * ticks fly the same path, up to rounding.
  */
 export function integrateBallistic(def: ProjectileDef, b: FlightBody, _t0: number, dt: number): void {
-  const k = def.drag;
-  const g = def.gravity;
+  fall(b, dt, def.drag, def.gravity);
+}
+
+/** Gravity `g` and linear drag `k` over `dt` s, solved exactly (the rocket motion flies with a share of gravity held off). */
+export function fall(b: FlightBody, dt: number, k: number, g: number): void {
   if (k > 0) {
     const e = Math.exp(-k * dt);
     const f = (1 - e) / k;
@@ -129,6 +133,7 @@ export function sweptTick(
   ctx: SimContext | null,
   stop: FlightStop,
   skips: FlightSkip[] | null,
+  gate: Gate | null = null,
 ): boolean {
   let t = t0;
   let left = dt;
@@ -162,6 +167,8 @@ export function sweptTick(
     const nz = struckBody ? body.nz : hit.nz;
     t += left * f;
     left -= left * f;
+    // A wall's face inside a linked portal's opening: it flies on out of the other end (sim/portals/transit.ts).
+    if (gate !== null && !struckBody && hit.what === "wall" && nz === 0 && gate.pass(b, b.x, b.y, b.z, nx, ny, def.radius)) continue;
     const vn = b.vx * nx + b.vy * ny + b.vz * nz;
     const speed = Math.hypot(b.vx, b.vy, b.vz);
     const skip = def.skip;

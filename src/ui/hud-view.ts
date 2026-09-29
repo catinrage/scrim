@@ -38,7 +38,7 @@ const MARKUP = /* html */ `
     <div class="ammo" data-ui="ammo">
       <span class="ammo-mag" data-ui="mag">0</span><span class="ammo-rule" aria-hidden="true"></span><span class="ammo-reserve" data-ui="reserve">0</span>
     </div>
-    <div class="weapon-line" data-ui="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span></div>
+    <div class="weapon-line" data-ui="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span><span class="weapon-mode" data-ui="weapon-mode"></span></div>
     <span class="bar bar--reload" data-ui="reload"><i></i></span>
     <span class="bar bar--heat" data-ui="heat"><i></i></span>
   </section>
@@ -84,7 +84,7 @@ export class HudView {
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
+    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "weapon-mode", "reload", "heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
   }
@@ -111,6 +111,9 @@ export class HudView {
     w.text(p.mag!, m.hasAmmo ? String(m.mag) : stack ? countText(stack.count) : "—");
     w.text(p.reserve!, m.hasAmmo ? countText(m.reserve) : "");
     w.text(p.weapon!, m.weaponName);
+    // A gun with modes says which it is in (the FAMAS's "Burst", the M4A1-S's "Bare").
+    w.text(p["weapon-mode"]!, m.mode);
+    p["weapon-mode"]!.classList.toggle("is-on", m.mode !== "");
     if (this.glyphFor !== m.weapon) {
       if (this.glyphFor) replay(p["weapon-line"]!, "is-drawn");
       this.glyphFor = m.weapon;

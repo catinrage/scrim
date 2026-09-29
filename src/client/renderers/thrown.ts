@@ -190,7 +190,7 @@ export function drawThrown(out: DrawLists, cam: CameraView, row: number, q: Read
  * Its shadow on the ground under it (the grenade shader's shadow mode: a soft capsule `half` × `radius`, as long as
  * the body shows across the floor, `fore`), pushed along the sun by its height: softer and fainter the higher it flies.
  */
-function footprint(out: DrawLists, x: number, y: number, z: number, ground: number, heading: number, fore: number, half: number, radius: number): void {
+export function footprint(out: DrawLists, x: number, y: number, z: number, ground: number, heading: number, fore: number, half: number, radius: number): void {
   const sun = out.sky.sunDir;
   const h = Math.max(0, z - ground);
   const k = sun[2] > 0.05 ? h / sun[2] : 0;

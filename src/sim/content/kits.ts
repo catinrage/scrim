@@ -1,9 +1,9 @@
 /**
- * What soldiers (re)spawn with (sim/loadout.ts): the sandbox's kit — a
- * primary (`SoldierInit.primary`: the Carbine unless another, or none, is
- * asked for), a sidearm, a knife and one of each grenade. Data, so no code
- * names an item; the foundation's Sandbox mode (P6b) takes it over, since a
- * game mode owns its loadouts.
+ * What soldiers (re)spawn with in the sandbox (its game mode's loadout,
+ * sim/teams/mode-sandbox.ts; the match modes wear it too): a primary
+ * (`SoldierInit.primary`: the Carbine unless another, or none, is asked
+ * for), a sidearm, a knife and one of each grenade. Data, so no code names
+ * an item; a mode owns its loadouts (sim/teams/modes.ts).
  */
 import type { ItemId } from "../items/types";
 

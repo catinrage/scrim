@@ -37,7 +37,7 @@ function perfHelpers(): PerfHelpers | null {
 }
 
 /** Short names for the renderer's passes (render/gpu-timer.ts GPU_PASSES), to fit three to a line. */
-const SHORT: Readonly<Record<string, string>> = { occlusion: "occl", entities: "ents", afterimage: "after", composite: "comp", decals: "decal" };
+const SHORT: Readonly<Record<string, string>> = { occlusion: "occl", entities: "ents", afterimage: "after", composite: "comp", decals: "decal", overhead: "over" };
 
 /** "scene 1.20" pairs for the slowest `most` passes, `perLine` to a line. */
 export function gpuLines(r: GpuReading, perLine = 3, most = 6): string[] {

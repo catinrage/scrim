@@ -46,7 +46,7 @@ export function blastDamageAt(def: BlastPayload, reach: number): number {
 
 /** A blast goes off at `at`. */
 export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): void {
-  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item });
+  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item, ...(at.def !== undefined ? { def: at.def } : {}) });
   if (def.carve) carveBlast(ctx, at.x, at.y, def.radius, at.z + def.lift);
   if (def.push) pushLoose(ctx, at);
   const oz = at.z + def.lift;

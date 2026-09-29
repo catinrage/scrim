@@ -105,14 +105,21 @@ describe("deadly close, useless far (unarmoured, still)", () => {
     expect(fireOfDef("sawedoff").pellets * fireOfDef("sawedoff").damage).toBeGreaterThan(Math.max(...ID.filter((i) => i !== "sawedoff").map((i) => fireOfDef(i).pellets * fireOfDef(i).damage)));
   });
 
-  test("against armour (kevlar takes half) close in: two shots for every one of them", () => {
+  test("against armour, CS2's armour penetration: the MAG-7 and the Sawed-Off still kill with one close in, the Nova and the XM1014 take two", () => {
+    // Shots to kill a soldier with full kevlar, 2 m and 4 m away (the share of each pellet through the kevlar: CS2's).
+    const ARMOURED: Readonly<Record<(typeof ID)[number], readonly [number, number]>> = { nova: [2, 2], xm1014: [2, 2], sawedoff: [1, 2], mag7: [1, 1] };
     for (const id of ID) {
-      const r = range(id, 2, { armour: 100 });
-      fire(r, 1);
-      expect({ id, alive: r.target.alive }).toEqual({ id, alive: true });
-      fire(r, 1);
-      expect({ id, alive: r.target.alive }).toEqual({ id, alive: false });
+      const shots = (d: number) => {
+        const r = range(id, d, { armour: 100 });
+        for (let n = 1; n <= 4; n++) {
+          fire(r, 1);
+          if (!r.target.alive) return n;
+        }
+        return Infinity;
+      };
+      expect({ id, shots: [shots(2), shots(4)] }).toEqual({ id, shots: [...ARMOURED[id]] });
     }
+    expect(ID.map((id) => fireOfDef(id).armourPierce)).toEqual([0.5, 0.8, 0.75, 0.75]);
   });
 });
 

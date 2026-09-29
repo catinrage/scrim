@@ -14,6 +14,7 @@
  * the spread cone, turn and hearing for bots) — the product over every
  * status, each scaled by its amount, exactly 1 with none.
  */
+import { noteDose } from "../assists";
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import { doseScale, statusBlocked } from "../items/passives";
@@ -113,6 +114,11 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   }
   inst.source = dose.source;
   inst.by = dose.by;
+  // A solid dose of one that earns an assist (a flash's whiteout) on a soldier: its doser's part (sim/assists.ts).
+  if (def.assist !== undefined) {
+    const s = ctx.state.soldiers.find((o) => o === bearer);
+    if (s) noteDose(ctx, s, id, dosed, dose.by);
+  }
   ctx.emit("status", {
     targetId: bearer.id,
     status: id,

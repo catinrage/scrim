@@ -73,7 +73,8 @@ const BOUNCER_NADE: ItemDef = {
 for (const d of [BOUNCER, POPPER]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
 if (!ITEMS.has(BOUNCER_NADE.id)) ITEMS.add(BOUNCER_NADE);
 
-const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-"));
+/** Today's grenades: the content's first three projectiles (the launchers' rockets and rounds come after them), the tests' and the portal gun's bolts left out (tests/sim-portals.test.ts). */
+const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal").slice(0, 3);
 
 describe("today's grenades as projectile definitions", () => {
   test("three, in the belt's order, with the grenade code's numbers", () => {
@@ -120,7 +121,7 @@ describe("today's grenades as projectile definitions", () => {
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
     for (const d of PROJECTILES.all) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
-      expect(["blast", "flashbang", "area", "none"]).toContain(d.payload.kind);
+      expect(["blast", "flashbang", "area", "none", "portal"]).toContain(d.payload.kind);
       if (d.payload.kind === "area") expect({ id: d.id, area: AREAS.has(d.payload.area) }).toEqual({ id: d.id, area: true });
       expect(Number.isFinite(d.fuse) && (d.fuse >= 0 || d.fuse === -1)).toBe(true);
       expect(d.radius > 0 && d.gravity >= 0 && d.drag >= 0).toBe(true);

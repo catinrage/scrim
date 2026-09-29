@@ -174,6 +174,13 @@ async function toggles(page: Page, snap: (n: string) => Promise<void>, guns: rea
     const mode = (await run(page, `__echo.held().instance.mode`)) as number;
     if (mode !== 1) fail(`${gun}: Alt should have toggled it (mode ${mode})`);
     await snap(`toggle-${gun}-3`);
+    // The HUD names the mode it is in now.
+    await hud(page, true);
+    await run(page, `__echo.debugStep(0.05)`);
+    const label = (await run(page, `document.querySelector('[data-ui="weapon-mode"]')?.textContent ?? ""`)) as string;
+    if (!label) fail(`${gun}: the HUD should name its mode`);
+    await snap(`toggle-${gun}-hud`);
+    await hud(page, false);
     await fireShots(page, 1);
     await snap(`toggle-${gun}-shot`);
     await hold(page, 0.5);

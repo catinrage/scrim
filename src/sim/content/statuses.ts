@@ -11,16 +11,19 @@ import type { StatusDef } from "../damage/types";
 export const STATUS_DEFS: readonly StatusDef[] = [
   // A flashbang's light (sim/projectiles/flash.ts): the whiteout; a flash doses its own hold (FLASH.holdMax × a²). The bots'
   // sight, aim and turn read its amount (sim/bot-blind.ts: not mods — those rules are not linear). It fades while you are down.
-  { id: "blinded", stack: "max", maxAmount: 1, hold: 3, decay: 0.6, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
+  // A solid whiteout (0.5, where bots panic) earns the flasher an assist if an enemy kills the blinded (sim/assists.ts).
+  { id: "blinded", stack: "max", maxAmount: 1, hold: 3, decay: 0.6, keepOnDeath: true, cleansedBy: [], blockedBy: [], assist: 0.5 },
   // A bang close by (sim/projectiles/flash.ts): the ears ring and everything is muffled (the audio); a bot hears less far.
   { id: "deafened", stack: "max", maxAmount: 1, hold: 1.5, decay: 0.4, mods: { hearing: 0 }, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
   // Knocked silly for a moment (a bang, later a shield's bash): slower to turn, a wider cone, a sway (the rig).
   { id: "dazed", stack: "max", maxAmount: 1, hold: 0.8, decay: 0.8, mods: { turn: 0.6, accuracy: 1.5 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
-  // On fire (a Molotov's ground, a flamethrower): 8 a second while it lasts, 3 s from the last dose; runs in a panic.
+  // On fire (a Molotov's ground, a flamethrower): 8 a second × its amount while it lasts, 3 s × the amount from the last
+  // dose unless the dose says (a fire's ground: half a second past each); runs in a panic. Doses meet by the larger
+  // amount and hold (foundation P5: a pool doses 2.5, a patch 1.5 — up to 3; a short dose never cuts a long one).
   {
     id: "burning",
-    stack: "refresh",
-    maxAmount: 1,
+    stack: "max",
+    maxAmount: 3,
     hold: 3,
     decay: 0,
     damage: { type: "fire", perSecond: 8, pulse: 0.25 },

@@ -44,16 +44,17 @@ export interface AreaCarve {
 }
 
 /**
- * The status it doses on the bodies inside it (sim/areas/apply.ts), every
- * `every` s: `dose` of status `status` (× its strength), held `hold` s (absent:
- * the status's own hold), from its owner. A body is inside when it is within
- * `reach` m of its centre (absent: its current radius), its height overlaps
- * the band `z0`..`z1` over the area's ground, and — `walls` — a line at the
- * band's middle from the centre reaches it over the tile height field. `who`:
- * everyone (friendly fire decides whom the damage hurts, as for a blast: the
- * owner always, friends only with it on), or only the owner's enemies (a
- * flare's spotting). `dark`: only while the sim's rules say it is at least
- * this dark (a flare shows nothing by day).
+ * The status it doses on the bodies in it (sim/areas/apply.ts), every
+ * `every` s: `dose` of status `status` (× its strength and density now),
+ * held `hold` s (absent: the status's own hold), credited to its owner. A
+ * body is in it where the area floods its tile, within its current radius,
+ * with its height overlapping the band `z0`..`z1` over the area's ground (a
+ * pool: standing on it). With `reach`, it is a light instead (a flare): any
+ * body within `reach` m that a line from the area at the band's middle
+ * reaches over the tile height field. `who`: everyone (friendly fire decides,
+ * as for a blast: the owner always, friends only with it on), or only the
+ * owner's enemies (a flare's spotting). `dark`: only while the sim's rules say
+ * it is at least this dark (a flare shows nothing by day).
  */
 export interface AreaApply {
   readonly status: StatusId;
@@ -62,7 +63,6 @@ export interface AreaApply {
   readonly every: number;
   readonly z0: number;
   readonly z1: number;
-  readonly walls: boolean;
   readonly reach?: number;
   readonly who: "all" | "hostile";
   readonly dark?: number;
@@ -70,8 +70,9 @@ export interface AreaApply {
 
 /**
  * What puts it out (CS2: a smoke grenade puts a Molotov out): where a dense
- * area of `area` overlaps it, its strength falls at `rate` a second × the
- * share of its disc the other covers × the other's density; at 0 it is out.
+ * area of `area` that reaches its heart (floods its centre's tile) overlaps
+ * it, its strength falls at `rate` a second × the share of its disc the
+ * other covers × the other's density; at 0 it is out ("smothered").
  */
 export interface AreaSmother {
   readonly area: AreaId;
@@ -79,27 +80,26 @@ export interface AreaSmother {
 }
 
 /**
- * A burning pool spreads (a Molotov's fuel): it starts at `from` × its radius
- * where the bottle broke and runs out to its full radius over its `swell`;
- * on flammable floor (`surfaces`: × its radius) it keeps creeping outward at
- * `creep` m/s while it burns, up to `reach` × its radius.
+ * A burning pool creeps (a Molotov's fuel on planks): on flammable floor —
+ * the floor under its origin, `surfaces` its pace there (0..1) — its radius
+ * grows at `creep` × that m/s while it burns (not fading, not wet), up to
+ * `reach` × its definition's radius.
  */
 export interface AreaSpread {
-  readonly from: number;
   readonly creep: number;
   readonly reach: number;
   readonly surfaces: Readonly<Partial<Record<string, number>>>;
 }
 
 /**
- * How the weather dampens it (the sim's rules: `rain` falling, the ground
- * `wet`): in the open under rain, or on wet ground, it burns out faster —
- * it ages `life` × the wetness faster — and shrinks by `radius` × the
- * wetness. A roof over it keeps the rain off (not the wet ground).
+ * How the weather dampens it (the sim's rules, pushed by the client's
+ * weather: `rain` falling, the ground `wet`; under a roof neither): it ages
+ * `life` × the wetness faster (burns out sooner) and burns at most
+ * 1 − `strength` × the wetness strong (lower flames, a weaker dose).
  */
 export interface AreaDamp {
   readonly life: number;
-  readonly radius: number;
+  readonly strength: number;
 }
 
 export interface AreaDef {

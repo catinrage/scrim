@@ -15,6 +15,10 @@ export const MAX_CASTERS = 16;
 export const MAX_ARCS = 4;
 /** Holes carved through smoke clouds the frame carries (feedback round): the newest, over all clouds. */
 export const MAX_CARVES = 32;
+/** Rows of the clouds' floods the frame carries (smoke stays out of walls): four vec4s a cloud, a row of up to 16 tiles each. */
+export const MAX_FLOOD_ROWS = MAX_SMOKES * 4;
+/** The widest flood the frame carries (tiles across and down; sim/areas/flood.ts FLOOD_SIDE fits it). */
+export const FLOOD_MAX_SIDE = 16;
 /**
  * How fast a point light fades with distance: fall = (1 − u²)² / (1 + LIGHT_FALLOFF · d²)
  * (glsl/lighting.ts pointLights). A light may set its own (LightView.falloff): a muzzle
@@ -29,7 +33,7 @@ export const LIGHT_FALLOFF = 0.35;
 export const EYE_SIGHT_LIMIT = 48;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /** [name, array size (null: a single vec4), comment]. APPEND-ONLY. */
@@ -65,6 +69,8 @@ const LAYOUT = [
   ["uWeather4", null, "lightning: unit vector toward the strike (xyz, z up), overcast (0..1)"],
   ["uWeather5", null, "drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)"],
   ["uSmokeLit", null, "lights whose light crosses smoke (their smoke rows: uLightD.y), 0, 0, 0"],
+  ["uSmokeFloodA", "MAX_SMOKES", "smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)"],
+  ["uSmokeFloodB", "MAX_FLOOD_ROWS", "smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -142,6 +148,10 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   for (let i = 0; i < smokes; i++) {
     const s = view.smokes[i]!;
     d.set([s.x, s.y, s.radius, s.density], o.uSmoke + i * 4);
+    const f = s.flood;
+    if (!f || f.w <= 0 || f.w > FLOOD_MAX_SIDE || f.h > FLOOD_MAX_SIDE) continue;
+    d.set([f.x0, f.y0, f.w, f.h], o.uSmokeFloodA + i * 4);
+    for (let j = 0; j < f.h; j++) d[o.uSmokeFloodB + i * 16 + j] = f.rows[j] ?? 0;
   }
   const casterList = sky.casters ?? [];
   const casters = Math.min(casterList.length, MAX_CASTERS);
