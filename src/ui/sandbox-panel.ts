@@ -2,7 +2,8 @@
  * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
  * Time of day (presets and a slider), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
- * infinite ammo and grenades, armour, friendly fire, solid soldiers, bots per
+ * infinite ammo and grenades, armour, friendly fire, solid soldiers, the
+ * game mode (ui/mode-picker.ts: another reopens the page in it), bots per
  * team (a row for each team in play, in its name and colour), their
  * difficulty (Easy … Expert) and AI and fire switches, slow motion, the
  * Give group (ui/give-picker.ts: any item into the player's hands, refill
@@ -21,6 +22,7 @@ import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
+import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
 import { intensityText, windFromText, windText } from "./weather-format";
@@ -109,6 +111,8 @@ export class SandboxPanel {
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
         this.flag("Solid soldiers", "solidSoldiers", "Off: soldiers pass through each other"),
       ]),
+      // The game mode (ui/mode-picker.ts): another reopens the page in it.
+      modeGroup(() => this.sim().state.mode.id),
       group("Bots", [
         ...this.sim().state.teams.map((_, t) => this.team(t)),
         this.difficulty(),

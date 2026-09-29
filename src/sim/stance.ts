@@ -23,29 +23,33 @@
  * At 0 every number is exactly the standing one (a drop of 0 is subtracted,
  * a factor of 1 multiplied), so a standing soldier's sim is today's to the
  * bit (tests/golden/).
+ *
+ * The numbers are the soldier's actor's (foundation P6b: ACTORS,
+ * content/actors.ts `stance`): a function given a soldier reads its actor's
+ * (`Soldier.actor`; sim/teams/actors.ts), one given only an amount the
+ * default soldier's — every soldier is one today. CROUCH is the soldier's.
  */
 import { BUTTON, hasButton, type Command } from "./command";
 import type { SimContext } from "./context";
 import type { Soldier } from "./state";
-import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT } from "./types";
+import { SOLDIER_STANCE, stanceOf, type HasActor } from "./teams/actors";
+import type { StanceDef } from "./teams/types";
+import { TICK_DT } from "./types";
 
-export const CROUCH = {
-  /** Seconds to go all the way down, or all the way up. */
-  time: 0.18,
-  /** How far each height comes down in a full crouch (m): the eye 1.6 → 1.1, the chest 1.2 → 0.8, the top 1.8 → 1.2. */
-  eyeDrop: 0.5,
-  chestDrop: 0.4,
-  topDrop: 0.6,
-  /** Top speed crouched, as a share of the item's run speed (walking or not): about a third. */
-  speed: 0.34,
-  /** Metres per footstep crouched (MOVE.stride standing): short, careful steps. */
-  stride: 0.55,
-  /** The spread cone's base and its bloom crouched, as a share of standing (the moving penalty never applies: too slow). */
-  spread: 0.6,
-} as const;
+/**
+ * The soldier's crouch (its actor's `stance.crouch`): seconds to go all the way down or up (0.18); how far each
+ * height comes down in a full crouch (m: the eye 1.6 → 1.1, the chest 1.2 → 0.8, the top 1.8 → 1.2); top speed
+ * crouched as a share of the item's run speed, walking or not (0.34: about a third); metres per footstep crouched
+ * (0.55; MOVE.stride standing); the spread cone's base and bloom as a share of standing (0.6; the moving penalty
+ * never applies: too slow).
+ */
+export const CROUCH: StanceDef["crouch"] = SOLDIER_STANCE.crouch;
 
-/** The top of a standing body (m): what a line at its height or below meets. */
-export const BODY_TOP = 1.8;
+/** The top of a standing body (m): what a line at its height or below meets (the soldier's). */
+export const BODY_TOP = SOLDIER_STANCE.top;
+
+/** Anything with a stance: how far down it is, and the actor it stands as (absent: a soldier). */
+export type Stanced = Readonly<Pick<Soldier, "crouch">> & HasActor;
 
 /** How far down a soldier is: 0 standing .. 1 crouched. */
 export const crouchOf = (s: Readonly<Pick<Soldier, "crouch">>): number => s.crouch;
@@ -53,49 +57,49 @@ export const crouchOf = (s: Readonly<Pick<Soldier, "crouch">>): number => s.crou
 /** Is it (on its way) down: past half way? What the HUD and the bots call crouched. */
 export const isCrouched = (s: Readonly<Pick<Soldier, "crouch">>): boolean => s.crouch >= 0.5;
 
-/** Its eye height at crouch amount `c` (m): EYE_HEIGHT standing, exactly. */
-export const eyeAt = (c: number): number => EYE_HEIGHT - CROUCH.eyeDrop * c;
-/** Its chest height at crouch amount `c` (m): AIM_HEIGHT standing, exactly. Rounds leave from it and are aimed at it. */
-export const chestAt = (c: number): number => AIM_HEIGHT - CROUCH.chestDrop * c;
-/** Its top at crouch amount `c` (m): BODY_TOP standing. */
-export const topAt = (c: number): number => BODY_TOP - CROUCH.topDrop * c;
+/** The eye height at crouch amount `c` (m): EYE_HEIGHT standing, exactly (`st`: a stance; the soldier's by default). */
+export const eyeAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.eye - st.crouch.eyeDrop * c;
+/** The chest height at crouch amount `c` (m): AIM_HEIGHT standing, exactly. Rounds leave from it and are aimed at it. */
+export const chestAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.chest - st.crouch.chestDrop * c;
+/** The top at crouch amount `c` (m): BODY_TOP standing. */
+export const topAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.top - st.crouch.topDrop * c;
 /** How far below its standing height what is held at the chest is (m): the muzzle, the blade, the throwing hand. 0 standing. */
-export const heldDropAt = (c: number): number => CROUCH.chestDrop * c;
+export const heldDropAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.crouch.chestDrop * c;
 
-export const eyeHeight = (s: Readonly<Pick<Soldier, "crouch">>): number => eyeAt(s.crouch);
-export const chestHeight = (s: Readonly<Pick<Soldier, "crouch">>): number => chestAt(s.crouch);
-export const bodyTop = (s: Readonly<Pick<Soldier, "crouch">>): number => topAt(s.crouch);
-export const heldDrop = (s: Readonly<Pick<Soldier, "crouch">>): number => heldDropAt(s.crouch);
+export const eyeHeight = (s: Stanced): number => eyeAt(s.crouch, stanceOf(s));
+export const chestHeight = (s: Stanced): number => chestAt(s.crouch, stanceOf(s));
+export const bodyTop = (s: Stanced): number => topAt(s.crouch, stanceOf(s));
+export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s));
 
 /**
  * One tick of a living soldier's stance, before it moves: toward crouched
- * while Crouch is held, toward standing when not, CROUCH.time end to end.
+ * while Crouch is held, toward standing when not, its crouch's time end to end.
  * The button going down or up emits `stance`.
  */
 export function stepStance(ctx: SimContext, s: Soldier, cmd: Command): void {
   const want = hasButton(cmd.buttons, BUTTON.Crouch);
   if (want !== hasButton(s.buttons, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
-  const rate = TICK_DT / CROUCH.time;
+  const rate = TICK_DT / stanceOf(s).crouch.time;
   s.crouch = want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
 }
 
-/** Top speed `top` (m/s: running or walking with the item in hand) as the stance allows: down to CROUCH.speed of `run`. */
-export function stanceSpeed(s: Readonly<Pick<Soldier, "crouch">>, top: number, run: number): number {
+/** Top speed `top` (m/s: running or walking with the item in hand) as the stance allows: down to its crouch's `speed` of `run`. */
+export function stanceSpeed(s: Stanced, top: number, run: number): number {
   const c = s.crouch;
   if (c <= 0) return top;
-  return Math.min(top, top + (run * CROUCH.speed - top) * c);
+  return Math.min(top, top + (run * stanceOf(s).crouch.speed - top) * c);
 }
 
 /** Metres per footstep at this stance (`stride` standing). */
-export function strideOf(s: Readonly<Pick<Soldier, "crouch">>, stride: number): number {
+export function strideOf(s: Stanced, stride: number): number {
   const c = s.crouch;
-  return c <= 0 ? stride : stride + (CROUCH.stride - stride) * c;
+  return c <= 0 ? stride : stride + (stanceOf(s).crouch.stride - stride) * c;
 }
 
-/** The share of its standing spread (base and bloom) a soldier fires with: 1 standing, CROUCH.spread crouched. */
-export function steadiness(s: Readonly<Pick<Soldier, "crouch">>): number {
+/** The share of its standing spread (base and bloom) a soldier fires with: 1 standing, its crouch's `spread` crouched. */
+export function steadiness(s: Stanced): number {
   const c = s.crouch;
-  return c <= 0 ? 1 : 1 - (1 - CROUCH.spread) * c;
+  return c <= 0 ? 1 : 1 - (1 - stanceOf(s).crouch.spread) * c;
 }
 
 /**
@@ -103,7 +107,7 @@ export function steadiness(s: Readonly<Pick<Soldier, "crouch">>): number {
  * the stance's drop, so the client's arc (sim/projectiles/projectile.ts throwArc) and the
  * throw agree: pass it as `Thrower.z`.
  */
-export const throwHeight = (s: Readonly<Pick<Soldier, "crouch">>, standing: number): number => standing - heldDrop(s);
+export const throwHeight = (s: Stanced, standing: number): number => standing - heldDrop(s);
 
 /** Back on its feet (a respawn). */
 export function resetStance(s: Soldier): void {

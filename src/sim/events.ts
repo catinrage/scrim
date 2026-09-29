@@ -145,6 +145,11 @@ export interface SimEventMap {
     headshot: boolean;
     /** The killing blow's damage type (appended, foundation P2). */
     damageType?: string;
+    // appended (assists: the playtest round, sim/assists.ts)
+    /** Who helped the killer (an enemy of the victim: 41+ damage, or the flash it died blinded by); absent: nobody. */
+    assisterId?: number;
+    /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
+    flashAssist?: boolean;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };
@@ -369,6 +374,14 @@ export interface SimEventMap {
    * its heading and velocity turned by `turn` (rad). A jump: nothing glides between the two.
    */
   transit: { id: number; what: string; from: number; to: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; turn: number };
+  // appended (foundation P6b: game modes, sim/teams/modes.ts)
+  /**
+   * The game mode moved on (sim/teams/match.ts): a match ended (`what` "end": `winner` is the team index — Team
+   * Deathmatch — or the soldier id — Deathmatch — that won, -1 a draw) or the next one began ("start", after the
+   * intermission; every soldier's `spawn` came first). `mode` is the mode's id, `match` the match's number. The
+   * mode's state (`state.mode.state`) holds the same: the HUD reads that; the audio may sting.
+   */
+  mode: { mode: string; what: string; winner: number; match: number };
 }
 
 export type SimEventType = keyof SimEventMap;

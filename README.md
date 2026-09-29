@@ -19,7 +19,8 @@ bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 
 URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=dust-yard` (the
 first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` (the bots' skill, default Normal),
-`?solid=0` (soldiers pass through each other).
+`?solid=0` (soldiers pass through each other); game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch),
+with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&map=dust-yard&limit=10`.
 
 ## Controls
 
@@ -37,14 +38,24 @@ first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` 
 | `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
 | `F` | Flashlight |
 | `Space` | Respawn now (after death) |
-| `Tab` | Scoreboard |
+| `Tab` | Scoreboard (kills · assists · deaths) |
 | `M` | Radar zoom: near, far, the whole map |
-| `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
+| `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, the game mode (Sandbox, Team Deathmatch, Deathmatch: another reopens the yard in it), bots (add/remove, AI, hold fire), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
 
 A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches.
 
 ## How it plays
+
+- **Game modes**: the sandbox by default — no score to reach, no clock — or `?mode=tdm`, **Team Deathmatch**: the
+  raiders against the task force (you and two bots against three), every kill of an enemy a point for the team,
+  first to 25 or ahead after 10 minutes; or `?mode=dm`, **Deathmatch**: everyone for himself (five bots), each kill
+  yours, quick respawns away from the others, first to 15. The match bar at the top shows the score and the clock
+  (and in a deathmatch your place and the leaders); when a match is won a banner names the winner and the podium,
+  play freezes, and ten seconds later the next match begins. The sandbox panel (F1 › Mode) switches between them.
+- **Assists**, as in CS2: dealing 41 or more damage to an enemy a teammate then kills, or blinding him with your
+  flashbang so a teammate kills him while he is still white, is an assist; the scoreboard shows kills, assists and
+  deaths, and the kill feed names the assister ("Killer + Assister", a small flashbang for a flash assist).
 
 - **Dust Valley** (the default map): the task force's base in the west (motor pool, helipad, MG bastions, mortar
   pits) and the raiders' walled town in the east (bazaar, plaza, alleys and courtyards, a tunnel to the spawn), 150 m

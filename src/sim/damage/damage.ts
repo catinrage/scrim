@@ -26,12 +26,14 @@
 import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
+import { noteDamage } from "../assists";
 import { killSoldier } from "../death";
 import { kickPunch } from "../punch";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
-import { armourShare, profileOf, resist, SOLDIER_PROFILE } from "./profiles";
+import { actorOf } from "../teams/actors";
+import { armourShare, profileOf, resist } from "./profiles";
 import { applyStatus, type StatusBearer } from "./status";
 import type { DamageInfo } from "./types";
 
@@ -88,7 +90,8 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
-  const profile = profileOf(SOLDIER_PROFILE);
+  // Its body's profile (its actor's: "soldier").
+  const profile = profileOf(actorOf(victim).profile);
   const blow = resist(profile, info, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const share = armourShare(profile, blow.type);
@@ -97,6 +100,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(share, blow));
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
+  // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts).
+  noteDamage(ctx, victim, blow.attackerId, split.hp);
   const headshot = blow.headshot ?? false;
   const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };

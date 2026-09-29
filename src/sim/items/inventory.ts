@@ -20,7 +20,7 @@
  * This module is the data and the queries. Switching is
  * sim/items/switching.ts; what comes from and goes to the world (E, G, a
  * dead soldier's gun, `give`) sim/pickup.ts and sim/death.ts; the spawn kit
- * sim/loadout.ts.
+ * is its game mode's (a `LoadoutEntry` list: sim/teams/modes.ts, sim/loadout.ts).
  */
 import { CATEGORIES, ITEMS } from "../content";
 import type { Kit } from "../content/kits";
@@ -289,14 +289,32 @@ export function restock(s: Pick<Soldier, "items">): void {
 /** An empty `picks`: one per category, none yet. */
 export const noPicks = (): number[] => CATEGORIES.all.map(() => NO_ITEM);
 
+/** One thing a soldier (re)spawns with (a game mode's loadout, sim/teams/modes.ts): an item, fresh, and how many of it (a stack; 1 by default). */
+export interface LoadoutEntry {
+  readonly item: ItemId;
+  readonly count?: number;
+}
+
+/** A kit as a loadout: `primary` (null: none), then the kit's rest, one of each. */
+export const kitLoadout = (kit: Kit, primary: ItemId | null): LoadoutEntry[] => (primary === null ? kit.rest : [primary, ...kit.rest]).map((item) => ({ item }));
+
 /**
  * Dress a soldier in a kit: `primary` (null: none) and the kit's rest, fresh,
  * each in its category; the best of them in hand, Q set to go back to what
  * LAST ranks first (the knife), each category's first item its pick.
  */
 export function fillKit(s: Soldier, uids: ItemUids, kit: Kit, primary: ItemId | null): void {
+  fillLoadout(s, uids, kitLoadout(kit, primary));
+}
+
+/**
+ * Dress a soldier in a loadout: each entry fresh, in its category, in the
+ * order given (uids in that order); the best of them in hand, Q set to go
+ * back to what LAST ranks first, each category's first item its pick.
+ */
+export function fillLoadout(s: Soldier, uids: ItemUids, loadout: readonly LoadoutEntry[]): void {
   s.items = [];
-  for (const id of primary === null ? kit.rest : [primary, ...kit.rest]) stow(s, newItem(uids, id));
+  for (const e of loadout) stow(s, newItem(uids, e.item, e.count ?? 1));
   s.picks = noPicks();
   for (const it of s.items) {
     const index = categoryIndex(it.def);

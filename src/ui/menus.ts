@@ -243,8 +243,9 @@ export function nudge(node: HTMLElement, dir: 1 | -1): boolean {
     node.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   }
+  // A choice that acts at once (the game mode: it reopens the page) is pressed, never nudged into.
   const row = node.closest(".segmented");
-  if (!row) return false;
+  if (!row || row.closest("[data-no-nudge]")) return false;
   const options = [...row.querySelectorAll<HTMLElement>(".segment")];
   const next = options[options.indexOf(node) + dir];
   if (next) {

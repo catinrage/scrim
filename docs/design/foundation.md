@@ -27,6 +27,9 @@ its look, and a deployable's entity kind).
 P6a (teams) has landed (§5.2 P6a): teams are indices into `state.teams` with a relation matrix — any number of them,
 allies, neutrals, a free-for-all — and every friend-or-foe rule, sim and client, asks it; a team's colours and kits are
 its look's (the soldier palette's rows): P6b can start.
+P6b (game modes) has landed (§5.2 P6b): a sim is made with its mode — the Sandbox by default, today's rules behind
+`GameModeDef`; Team Deathmatch and Deathmatch are the first real ones, with a generic mode HUD — and every soldier
+fights in an actor's body (`ACTORS`: the soldier); assists (K · A · D) came with it: P8 can start.
 P4 (projectiles) has landed (§5.2 P4): today's grenades are three projectile definitions; the bounce, ballistic and
 rocket motions, arming, impact and proximity triggers, swept strikes on the world and on bodies, the launcher
 behaviour with its solved pitches, and the `launch` and `incoming` events are in — an RPG, a grenade launcher or a
@@ -2153,6 +2156,97 @@ sandbox. What P6b and the packages after it need to know:
 1. `GameModeDef`, `MODES`, `ACTORS` (`soldier`, with the crouch round's heights), `Soldier.actor`, `state.mode`;
    Sandbox is today's loadout, spawning, respawn and scoring moved out of `loadout.ts`, `respawn.ts` and `death.ts`;
    `new Sim(map, { mode })`, Sandbox by default.
+
+*Landed* (`c2961f0` the interface, the Sandbox and the actors, `5146727` Team Deathmatch and Deathmatch, `8f9abd4`
+the mode HUD, the URL options and the panel's Mode group; with the playtest round's assists, `587abfa` the sim and
+`d56191c` the scoreboard and the kill feed), as planned: the golden master matched byte for byte at every step (the
+Sandbox is today's rules to the bit; the assists' ledger draws no dice and their event fields are outside the logs),
+and the sandbox's overlay is as it was but for the scoreboard's A column and foot line (assists). Two real modes, not
+the default, prove the interface — Team Deathmatch and Deathmatch, from the "later" list — with unit tests (the
+lifecycle, scoring, the limits, a draw, the freeze, the next match, determinism with bots through an end) and the
+`modes-tdm` / `modes-dm` / `assists` shot scenarios (`tools/scenarios/modes.ts`, Dust Yard, real GPU, bots fighting):
+TDM's bar at 2 – 1 and 3:52, Tab with K · A · D and the goal, the end at 6 – 4 ("Raiders win", the podium, nobody
+moving for a second), the next match at 0 – 0 and 4:00, the last 20 s in red, a match the clock ended ("Task Force
+win", 2 – 3); DM's "You · 5th" beside the leader and the top three, one Tab section, "Cobra wins" at 5 with the
+podium; the feed's "Player + Hawk [carbine] Viper" and "Hawk + [flash] Player [carbine] Cobra". What the packages
+after it need to know:
+
+- **Where things are.** `src/sim/teams/`: `modes.ts` (`GameModeDef`, `ModeState` — plain JSON —, `ModeOptions`,
+  `ModeInPlay`; the registry `modes()` — MODES, filled on first use, as `entityKinds()` is, since the modes' modules
+  lead back through the sim — `modeById`, `modeOf`, `addTestMode` for `test-` modes; what the sim asks: `loadoutFor`,
+  `spawnFor`, `respawnDelayOf` (the HUD's respawn prompt asks it too), `isFrozen`, `stepMode`; `relationsOf`),
+  `mode-sandbox.ts` (`SANDBOX`, and the pieces other modes share: `scoreEnemyKill`, `rulesDelay`, `flingGun`),
+  `match.ts` (the matches of the modes that play to a score: `MatchState`, `startMatch`, `tickMatch`, `endMatch`,
+  `nextMatch`, `clearScores`, `matchOf`, `timeLeft`, `nextMatchIn`, `Standings`), `mode-tdm.ts` (`TDM`, `teamLead`),
+  `mode-dm.ts` (`DM`, `soldierLead`, `spawnAway`), `actors.ts` (`actorOf`, `stanceOf`, `SOLDIER_ACTOR`,
+  `SOLDIER_STANCE`, `HasActor`). `src/sim/assists.ts` (the ledger, `assistOf`, `ASSIST`). Content:
+  `content/actors.ts` (`ACTOR_DEFS`: the soldier; `DEFAULT_ACTOR`), `ACTORS` appended to `CONTENT_REGISTRIES`; the
+  `everyone` team (`TEAM_DEFS`: the deathmatch's, spawn group -1 — every spawn point is its —, both sides' kits in
+  violet: `FREE_FOR_ALL`, `TEAM_LOOKS` appended after the test team's, so no palette row moves). The client:
+  `client/looks/mode-huds.ts` (`ModeHudModel`, `ModeScore`, `ModeBanner`, `ModeHud`, `MODE_HUDS`, `modeHudOf`,
+  `modeChoices`), `mode-hud-match.ts` (`tdmHud`, `dmHud`, `ordinal`, `ranks`, `goalText`), `ui/mode-hud.ts` (the view:
+  `barHtml`, `bannerHtml`, `clockText`, `ModeHudView`), `ui/mode-picker.ts` (the panel's Mode group, `modeUrl`),
+  `ui/css/mode.css`.
+- **The state and the tick.** `SimState.mode` (`{ id, state }`: the mode's own, made by its `setup` after the map is
+  populated, again on a reset), `Soldier.actor`, `Soldier.assists`, `Soldier.ledger`; `SimOptions.mode`,
+  `modeOptions` (over the mode's `options`); `createState(…, mode)`; `createSoldier(…, loadout?)` (a sim makes its
+  soldiers bare and dresses them in the mode's loadout, `resetLoadout(uids, s, loadout)`; standalone, the sandbox
+  kit). The mode's rules go under the options' (`{ ...DEFAULT_RULES, ...mode.rules, ...opts.rules }`), its teams
+  and relations unless the options name others (`?teams=`, `?ffa` still work in any mode). The tick: while
+  `frozen` (a match's end) soldiers stand where they are (velocity 0, not stepped: no move, no fire, no pin let
+  go), bots do not think, the dead stay down, the world's phases go on; the mode's `tick` runs in `PHASE.Mode`,
+  after the areas, before team sight. Events appended: `mode` (`what` "end" with the `winner` — a team index in
+  TDM, a soldier id in DM, -1 a draw — or "start"; `match`), `death.assisterId` / `flashAssist`.
+- **Where it differs from §3.9.** `onKill` scores before the `death` event (the order the golden logs hold) and
+  gets the kill's assist (sim/assists.ts); what a body leaves is `onDeath`, after the event and the statuses that
+  end with it (the Sandbox: the flung gun) — a zombie drops nothing, a bomb carrier drops the bomb. `spawnAt` has a
+  fourth argument, `joining` (a soldier joining takes its team's points in turn; one coming back the next after its
+  last: `spawnInTurn`). `setup` gets the options. `frozen` is new (the match's end; later a round's freeze time).
+  There is no `onEvent`: a mode that reacts to events will register a P8 `event` hook — once, at construction
+  (hooks survive a reset: registering them in `setup` would add them again every restart). A null `respawnDelay`
+  keeps the dead down (`NO_RESPAWN`, sim/respawn.ts) until the mode brings them back (`respawn(ctx, s)`: round
+  modes). `TeamDef.actor` is appended and `createSoldier` gives the soldier its team's; the soldier actor's
+  numbers are the crouch round's and today's constants, and the sim reads them — the stance's heights, crouch
+  time, speed, stride and steadiness (`stance.ts`: a function given a soldier reads its actor's, one given an amount
+  the soldier's; `CROUCH` and `BODY_TOP` are the soldier's), the radius and hit points at spawn, the heal cap, the
+  resistance profile (`SOLDIER_PROFILE` is gone), the speed factor — while `carries` and `brain` are data until
+  zombies bring a second of each. `world.clearRound()` is not built: a new match keeps what lies about (the loose
+  guns expire; racks keep theirs: a round mode that clears must refill them too).
+- **The match modes.** `startMatch` copies the knobs (`scoreLimit`, `timeLimit` s, `intermission` s; 0: none) into
+  the state; `tickMatch` ends the match when a side reaches the limit (a tie at the top: a draw) or the clock runs
+  out (the side ahead wins, level is a draw), emits `mode` "end" and freezes play; kills stop scoring (`playing`);
+  after the intermission `nextMatch` zeroes every score (`clearScores`: teams', and every soldier's kills, assists
+  and deaths), forgets the team sightings, respawns everyone — dead or alive, roster order, each `touch`ed in the
+  hash — and emits `mode` "start". TDM: `SANDBOX_TEAMS` (or any number), the sandbox's kit and spawning, 25 kills or
+  10 min, 10 s between matches. DM: `everyone` (`relations: () => REL.Enemy`), 2 s respawns, first to 15, and
+  `spawnAway`: among its spawn points with room, those whose nearest living enemy is at least `SPAWN_AWAY_SHARE`
+  (0.6) as far as the best one's, one dealt by the soldier's id and deaths (no dice).
+- **Assists** (the playtest round, every mode): `damageSoldier` notes an enemy's hit points in the victim's
+  ledger (`noteDamage`), `applyStatus` a solid dose of a status with an `assist` amount (`noteDose`: the blinded
+  whiteout, 0.5); at the kill `assistOf` gives one assist to the other enemy who took the most (41+; a tie to the
+  first), else a flash assist to whoever dosed the latest solid whiteout the victim still stands in (unless it was
+  the killer); none for a teamkill, a suicide or the world; the ledger empties at death and at every spawn. The
+  mode credits it (`scoreEnemyKill`: the match modes only while playing).
+- **The HUD.** A mode's HUD fills `ModeHudModel` — title and goal, score tiles (label, value, colour, mine, lead,
+  rank), a clock (seconds, urgent in the last 30), a short leaderboard, a banner (eyebrow, title in the winner's
+  colour, the local player's outcome, detail, the next match's countdown, a podium) — and `ModeHudView` prints it:
+  the bar at the top centre (the sandbox's rule chips move under it, `#ui.has-mode`), the banner at the centre (the
+  respawn prompt waits while it is up). The sandbox's HUD is null: nothing shows. The scoreboard's foot is the
+  mode's title and goal. A mode's HUD also names the roster a page opens with (`MODE_HUDS[id].bots`: the sandbox's
+  Viper, TDM 2 v 3 with the player, DM five bots; `?bots=` overrides). The page takes `?mode=`, `?limit=`,
+  `?minutes=`; the panel's Mode group reopens the page in another mode (a mode is how a game is made: its teams,
+  roster, rules), dropping the old roster's options.
+- **Adding a mode** (capture the flag, zombies, defusal, hostages): (1) its teams, if new — `TeamDef`s in
+  `content/teams.ts` with a `TeamLook` each (colours, kits: the palette's rows); an actor, if new (`content/actors.ts`:
+  a zombie's hp, speed, heights, `carries: []`, a brain id); (2) a `GameModeDef` module in `src/sim/teams/`
+  (`mode-<id>.ts`) and one line in `modes()`: its teams and relations, rules, options, `setup` (its state: flags,
+  sites, zones spawned as entities there; a round number, money), `loadout`, `spawnAt`, `respawnDelay` (null for
+  round modes: `respawn` them at the round's start), `onKill` (use `scoreEnemyKill` or score otherwise), `onDeath`
+  (`flingGun`; a carried flag or bomb dropped), `frozen` (freeze time), `tick` (its clocks and win checks; the match
+  machinery if it plays to a score); new entity kinds (a flag, a bomb) with their renderers; (3) a mode HUD in
+  `client/looks/` (`mode-hud-<id>.ts`, one line in `MODE_HUDS`): the model from its state — tiles, a clock, a board,
+  a banner. No system, sim step or HUD view changes. Tests: its lifecycle and win conditions in the sim, its HUD's
+  model, a shot scenario of its HUD states.
 
 **P7a — Looks (F7)** (presentation agent, M; from the start: the ids do not change)
 1. Effects, audio, icons: `ITEM_LOOKS` for the eight (`GunLook`, grenade looks, arc colours, `SoundLook`s with the

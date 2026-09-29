@@ -273,8 +273,11 @@ export interface RespawnModel {
   progress: number;
 }
 
-export function respawnModel(s: Soldier, rules: SimRules): RespawnModel {
-  const delay = s.isBot ? rules.botRespawnDelay : rules.respawnDelay;
+/**
+ * The respawn prompt of dead soldier `s`, who waits `delay` s in all: its game mode's (sim/teams/modes.ts
+ * `respawnDelayOf`: the sandbox's is the rules' respawn delay, a bot's its own).
+ */
+export function respawnModel(s: Soldier, delay: number): RespawnModel {
   const left = Math.max(0, s.respawnTimer);
   return {
     seconds: Math.ceil(left * 10) / 10,
