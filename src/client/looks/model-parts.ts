@@ -4,7 +4,10 @@
  * registry refuses what is not plain data).
  *
  * Parts that run along the model's x take their span (x0 → x1) and sit at
- * (y, z); `turn` turns a part about its own centre. `h: 0` (the default for
+ * (y, z); `turn` turns a part about its own centre. Order matters where parts
+ * meet: within a few millimetres of height a later part is laid over an
+ * earlier one (as the soldiers' parts are), so write a detail after what it
+ * sits on — a sight's emitter after its tube, a rail after its receiver. `h: 0` (the default for
  * boxes and tubes) makes a flat part — laid at its own height, round-looking
  * by its height-field normals, cheap; `solid: true` (or h > 0 for a box) one
  * the camera ray meets in 3D, which can be seen from any side.

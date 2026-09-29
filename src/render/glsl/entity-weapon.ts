@@ -8,8 +8,9 @@
  * shader draws whatever model is in hand with drawModel (render/glsl/model.ts),
  * and the `model` entity shader (entity-model.ts) draws a weapon on the floor.
  *
- * WEAPON_GLSL = these legacy looks, the custom-part dispatch, the model loop,
- * and the two calls the soldier shader makes: drawWeapon and drawHeld.
+ * WEAPON_GLSL = these legacy looks, the custom-part dispatch, the model loop
+ * built for the hands (MODEL_HELD), and the two calls the soldier shader makes:
+ * drawWeapon and drawHeld. MODEL_LOOP is the full loop, for the `model` shader.
  */
 import { MODEL_GLSL } from "./model";
 import { MODEL_CUSTOM } from "./model-custom";
@@ -151,8 +152,22 @@ void drawGrenade(inout Surf s, int kind, vec3 c, float yaw, float px) {
 }
 `;
 
+/**
+ * The model loop for the `model` entity shader: every primitive met in full (solid parts in 3D), every finish's
+ * texture. Needs SOLDIER_PRELUDE before it.
+ */
+export const MODEL_LOOP = /* glsl */ `${WEAPON_LEGACY}
+${MODEL_CUSTOM}
+${MODEL_GLSL}`;
+
+/**
+ * What the soldier shader includes: the loop built lean (MODEL_HELD — solid parts met as their impostors, no fine
+ * noise: the full code would cost the whole soldier program registers, and from above a held gun's parts are their
+ * footprints), and the two calls it makes.
+ */
 export const WEAPON_GLSL = /* glsl */ `${WEAPON_LEGACY}
 ${MODEL_CUSTOM}
+#define MODEL_HELD
 ${MODEL_GLSL}
 
 /**

@@ -8,7 +8,6 @@ import {
   CUSTOM_PARTS,
   MODEL_BINS,
   modelBins,
-  packOrder,
   partBox,
   ITEM_PARTS,
   MAT_TEXELS,
@@ -158,9 +157,9 @@ describe("the model atlas", () => {
           if (!reaches(0.0021) && has) throw new Error(`${m.id} part ${i} in bin ${k} it does not reach`);
         });
       });
-      // In the atlas (its parts in packOrder), as floats that hold them exactly.
+      // In the atlas, as floats that hold them exactly.
       const row = modelRow(m.id);
-      modelBins(packOrder(m)).forEach((words, k) => expect(texel(row, BIN_TEXEL + k)).toEqual(words));
+      bins.forEach((words, k) => expect(texel(row, BIN_TEXEL + k)).toEqual(words));
     }
   });
 
@@ -178,15 +177,6 @@ describe("the model atlas", () => {
     const carbine = MODELS.get("carbine");
     const handle = carbine.parts.find((p) => p.anim === "action")!;
     expect(partBox(handle, carbine).min[0]).toBeCloseTo(handle.at.x - handle.len - handle.travel!, 9);
-  });
-
-  test("the atlas lists a model's parts top first, and only reorders them", () => {
-    for (const m of MODELS.all) {
-      const packed = packOrder(m);
-      const tops = packed.parts.map((p) => partBox(p, m).max[2]);
-      for (let i = 1; i < tops.length; i++) expect(tops[i]!).toBeLessThanOrEqual(tops[i - 1]!);
-      expect([...packed.parts].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual([...m.parts].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
-    }
   });
 
   test("the GLSL reads the same numbers as the tables", () => {

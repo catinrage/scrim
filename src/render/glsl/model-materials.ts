@@ -29,23 +29,34 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
   float grain = m1.w;
   if (finish == FINISH_METAL) {
     // Brushed along the part: streaks along x.
+#ifndef MODEL_HELD
     float fine = smoothstep(px * 2.0, px * 6.0, 1.0 / max(grain, 1.0));
     if (fine > 0.01) {
       float st = vnoise(vec2(q.x * grain * 0.04, (q.y + q.z) * grain));
       l.alb *= 1.0 + (st - 0.5) * 0.35 * fine;
       l.gloss *= 1.0 + (st - 0.5) * 0.3 * fine;
     }
+#endif
   } else if (finish == FINISH_WOOD) {
     // The grain's rings stay (they read at play zoom as the wood's tone); the flecks only close up.
+#ifdef MODEL_HELD
+    // In the hands: the rings waved by a sine, not noise.
+    float wave = sin(q.x * 40.0 + (q.y + q.z) * 90.0) * 0.6;
+#else
     float wave = gnoise(vec2(q.x * 14.0, (q.y + q.z) * 30.0));
+#endif
     float ring = sin(((q.y + q.z) + q.x * 0.04) * grain * 6.2832 + wave * 2.6);
     l.alb *= mix(0.7, 1.12, 0.5 + 0.5 * ring);
+#ifndef MODEL_HELD
     float fine = smoothstep(px * 1.5, px * 4.0, 0.004);
     if (fine > 0.01) l.alb *= 1.0 + (vnoise(vec2(q.x * 260.0, (q.y + q.z) * 70.0)) - 0.5) * 0.2 * fine;
+#endif
   } else if (finish == FINISH_POLYMER || finish == FINISH_RUBBER) {
     // Stippled moulding, half a millimetre: only close up.
+#ifndef MODEL_HELD
     float fine = smoothstep(px * 1.5, px * 5.0, 0.0006);
     if (fine > 0.01) l.alb *= 1.0 + (vnoise(vec2(q.x + q.z, q.y - q.z * 0.7) * 1800.0) - 0.5) * 0.2 * fine;
+#endif
   } else if (finish == FINISH_GLASS) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);
@@ -57,7 +68,11 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
   float wear = m1.z;
   float e = 1.0 - smoothstep(0.0, 0.004 + px, h.edge);
   if (wear > 0.0 && e > 0.001) {
+#ifdef MODEL_HELD
+    float nz = hashF(q.xy * 420.0 + q.z * 170.0);
+#else
     float nz = vnoise(q.xy * 420.0 + q.z * 170.0);
+#endif
     float w = wear * e * smoothstep(0.2, 0.8, nz * 0.8 + e * 0.5);
     if (finish == FINISH_PAINT) w = smoothstep(0.3, 0.42, w);
     l.alb = mix(l.alb, mdl(0, at + 2).rgb, w);

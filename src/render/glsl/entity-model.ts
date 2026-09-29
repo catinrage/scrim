@@ -15,10 +15,10 @@
  * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
-import { WEAPON_GLSL } from "./entity-weapon";
+import { MODEL_LOOP } from "./entity-weapon";
 
 export const MODEL_FS = /* glsl */ `${SOLDIER_PRELUDE}
-${WEAPON_GLSL}
+${MODEL_LOOP}
 
 /** Draw in a space scaled by sc (across the floor, up) about the world's origin, as setupBody() does for the soldiers. */
 void setupScale(vec2 sc) {
