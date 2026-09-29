@@ -4,7 +4,11 @@ import { box, custom, P, tube } from "../src/client/looks/model-parts";
 import { MATERIALS, MODELS, modelAt, modelRow } from "../src/client/looks/models";
 import {
   ATLAS_WIDTH,
+  BIN_TEXEL,
   CUSTOM_PARTS,
+  MODEL_BINS,
+  modelBins,
+  partBox,
   ITEM_PARTS,
   MAT_TEXELS,
   MAX_PARTS,
@@ -92,6 +96,10 @@ describe("the model atlas", () => {
     close(t(1), [0.2, 0.02, 0.01, 0.004].map(Math.fround));
     close(t(2), [0.015, 0.015, 0.003, 0].map(Math.fround));
     close(t(3), turnQuat(0, 0.2, 0).map(Math.fround), 1e-7);
+    // A part with no turn carries its box instead.
+    const flat: ModelDef = { id: "test-atlas-box", parts: [box(-0.1, 0.3, { mat: "black", w: 0.02, h: 0.015 })] };
+    const b = packAtlas([flat], MATERIALS.all);
+    close([...b.data.subarray((b.width + MODEL_HEADER + 3) * 4, (b.width + MODEL_HEADER + 3) * 4 + 4)], [0.2, 0.02, 0.015, 0].map(Math.fround));
     expect(t(4)[0]! >> 18).toBe(PART_FLAG.solid | PART_FLAG.turned);
   });
 
@@ -133,11 +141,51 @@ describe("the model atlas", () => {
     expect(bad(Array.from({ length: MAX_PARTS + 1 }, () => box(0, 1, { mat: "black", w: 0.1 })))).toThrow(/parts/);
   });
 
+  test("every part is in the bins its reach crosses along x, and in no other", () => {
+    for (const m of MODELS.all) {
+      const b = modelBounds(m);
+      const w = (b.max[0] - b.min[0]) / MODEL_BINS;
+      const bins = modelBins(m);
+      m.parts.forEach((p, i) => {
+        const pb = partBox(p, m);
+        bins.forEach((words, k) => {
+          const x0 = b.min[0] + k * w;
+          // Within the bins' own pad (2 mm) it must be there; beyond it, never.
+          const reaches = (pad: number) => pb.max[0] >= x0 - pad && pb.min[0] <= x0 + w + pad;
+          const has = ((words[i >> 4]! >> (i & 15)) & 1) === 1;
+          if (reaches(0.0019) && !has) throw new Error(`${m.id} part ${i} missing from bin ${k}`);
+          if (!reaches(0.0021) && has) throw new Error(`${m.id} part ${i} in bin ${k} it does not reach`);
+        });
+      });
+      // In the atlas, as floats that hold them exactly.
+      const row = modelRow(m.id);
+      bins.forEach((words, k) => expect(texel(row, BIN_TEXEL + k)).toEqual(words));
+    }
+  });
+
+  test("an action's slide and a turret's sweep are inside the bounds", () => {
+    const car = MODELS.get("show-turret");
+    const b = modelBounds(car);
+    const pv = car.pivots!.turret;
+    for (const p of car.parts.filter((q) => q.anim === "turret" || q.anim === "barrel")) {
+      const r = Math.hypot(p.at.x - pv.x, p.at.y - pv.y);
+      for (const a of [0, 1, 2, 3, 4, 5]) {
+        expect(pv.x + r * Math.cos(a)).toBeGreaterThanOrEqual(b.min[0]);
+        expect(pv.x + r * Math.cos(a)).toBeLessThanOrEqual(b.max[0]);
+      }
+    }
+    const carbine = MODELS.get("carbine");
+    const handle = carbine.parts.find((p) => p.anim === "action")!;
+    expect(partBox(handle, carbine).min[0]).toBeCloseTo(handle.at.x - handle.len - handle.travel!, 9);
+  });
+
   test("the GLSL reads the same numbers as the tables", () => {
     for (const [prefix, table] of [["SHAPE", SHAPE], ["ANIM", ANIM], ["DETAIL", DETAIL], ["FINISH", FINISH], ["FLAG", PART_FLAG]] as const) {
       for (const [k, v] of Object.entries(table)) expect(MODEL_DEFS).toContain(`#define ${prefix}_${k.toUpperCase()} ${v}\n`);
     }
     expect(MODEL_DEFS).toContain(`#define MODEL_HEADER ${MODEL_HEADER}\n`);
     expect(MODEL_DEFS).toContain(`#define PART_TEXELS ${PART_TEXELS}\n`);
+    expect(MODEL_DEFS).toContain(`#define MODEL_BINS ${MODEL_BINS}\n`);
+    expect(MODEL_DEFS).toContain(`#define BIN_TEXEL ${BIN_TEXEL}\n`);
   });
 });

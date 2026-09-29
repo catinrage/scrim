@@ -30,19 +30,22 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
   if (finish == FINISH_METAL) {
     // Brushed along the part: streaks along x.
     float fine = smoothstep(px * 2.0, px * 6.0, 1.0 / max(grain, 1.0));
-    float st = vnoise(vec2(q.x * grain * 0.04, (q.y + q.z) * grain));
-    l.alb *= 1.0 + (st - 0.5) * 0.35 * fine;
-    l.gloss *= 0.85 + 0.3 * st;
+    if (fine > 0.01) {
+      float st = vnoise(vec2(q.x * grain * 0.04, (q.y + q.z) * grain));
+      l.alb *= 1.0 + (st - 0.5) * 0.35 * fine;
+      l.gloss *= 1.0 + (st - 0.5) * 0.3 * fine;
+    }
   } else if (finish == FINISH_WOOD) {
+    // The grain's rings stay (they read at play zoom as the wood's tone); the flecks only close up.
     float wave = gnoise(vec2(q.x * 14.0, (q.y + q.z) * 30.0));
     float ring = sin(((q.y + q.z) + q.x * 0.04) * grain * 6.2832 + wave * 2.6);
-    float fleck = vnoise(vec2(q.x * 260.0, (q.y + q.z) * 70.0));
-    l.alb *= mix(0.7, 1.12, 0.5 + 0.5 * ring) * (0.9 + 0.2 * fleck);
+    l.alb *= mix(0.7, 1.12, 0.5 + 0.5 * ring);
+    float fine = smoothstep(px * 1.5, px * 4.0, 0.004);
+    if (fine > 0.01) l.alb *= 1.0 + (vnoise(vec2(q.x * 260.0, (q.y + q.z) * 70.0)) - 0.5) * 0.2 * fine;
   } else if (finish == FINISH_POLYMER || finish == FINISH_RUBBER) {
     // Stippled moulding, half a millimetre: only close up.
     float fine = smoothstep(px * 1.5, px * 5.0, 0.0006);
-    float st = vnoise(vec2(q.x + q.z, q.y - q.z * 0.7) * 1800.0);
-    l.alb *= 1.0 + (st - 0.5) * 0.2 * fine;
+    if (fine > 0.01) l.alb *= 1.0 + (vnoise(vec2(q.x + q.z, q.y - q.z * 0.7) * 1800.0) - 0.5) * 0.2 * fine;
   } else if (finish == FINISH_GLASS) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);
@@ -52,8 +55,8 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
   }
   // Worn edges: bare metal where paint chips, a paler edge on polymer, polished steel on blued.
   float wear = m1.z;
-  if (wear > 0.0) {
-    float e = 1.0 - smoothstep(0.0, 0.004 + px, h.edge);
+  float e = 1.0 - smoothstep(0.0, 0.004 + px, h.edge);
+  if (wear > 0.0 && e > 0.001) {
     float nz = vnoise(q.xy * 420.0 + q.z * 170.0);
     float w = wear * e * smoothstep(0.2, 0.8, nz * 0.8 + e * 0.5);
     if (finish == FINISH_PAINT) w = smoothstep(0.3, 0.42, w);
@@ -75,11 +78,11 @@ void mDetail(inout MLook l, inout vec3 nq, MHit h, int detail, float n, int shap
   float around = atan(q.z, q.y) / 6.2832;
   if (detail == DETAIL_RIBS || detail == DETAIL_SERRATE) {
     bool ribs = detail == DETAIL_RIBS;
-    float fade = smoothstep(px * 1.5, px * 3.5, 2.0 * len / max(n, 1.0));
+    float fade = smoothstep(px * 2.5, px * 6.0, 2.0 * len / max(n, 1.0));
     float v = fract(u * n) - 0.5;
     float groove = (1.0 - smoothstep(ribs ? 0.12 : 0.05, ribs ? 0.3 : 0.15, abs(v))) * fade;
-    l.alb *= 1.0 - (ribs ? 0.5 : 0.4) * groove;
-    nq.x += sign(v) * groove * 0.7;
+    l.alb *= 1.0 - (ribs ? 0.38 : 0.3) * groove;
+    nq.x += sign(v) * groove * 0.5;
   } else if (detail == DETAIL_GRID) {
     bool ball = shape == SHAPE_BALL;
     vec2 c = ball ? vec2(atan(q.y, q.x) / 6.2832 * n, q.z / max(r, 1e-4) * n * 0.35) : vec2(u * n * 0.5, around * n);

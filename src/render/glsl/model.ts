@@ -57,12 +57,16 @@ vec3 mUnpitch(vec3 v, vec3 p, float a) {
 /** The part-frame ray met by part shape \`shape\` (flat or solid). */
 MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) {
   // (WebGL allows no ?: on structs.)
+  // A solid part a pixel or so thick is met as an impostor (mSolidLod): the same coverage for a fraction of the work.
   bool solid = (flags & FLAG_SOLID) != 0;
+  float lod = px * 1.5;
   if (shape == SHAPE_BOX) {
+    if (solid && min(max(p1.y, p1.z), max(p2.x, p2.y)) < lod) return mSolidLod(pr, pd, vec3(p1.x, p1.y, 0.5 * (p2.x + p2.y)), p1.z, false, px);
     if (solid) return mBoxSolid(pr, pd, p1, p2, px);
     return mBoxFlat(pr, pd, p1, p2.z, (flags & FLAG_CURVE) != 0, px);
   }
   if (shape == SHAPE_TUBE) {
+    if (solid && max(p1.y, p1.z) < lod) return mSolidLod(pr, pd, vec3(p1.x, p1.y, p1.y), p1.z, true, px);
     if (solid) return mTubeSolid(pr, pd, p1.x, p1.y, p1.z, p2.z, px);
     return mTubeFlat(pr, pd, p1, (flags & FLAG_ROUND) != 0, px);
   }
@@ -71,6 +75,12 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
     return mBallFlat(pr, pd, p1, px);
   }
   if (shape == SHAPE_DISC) {
+    if (solid && min(p1.y, p2.x) < lod) {
+      MHit h = mSolidLod(pr.zyx, pd.zyx, vec3(p2.x, p1.y, p1.y), p1.y, true, px);
+      h.n = h.n.zyx;
+      h.q = h.q.zyx;
+      return h;
+    }
     if (solid) return mDiscSolid(pr, pd, p1, p2.x, p2.z, px);
     return mDiscFlat(pr, pd, p1, 0.0, p2.z, px);
   }
@@ -84,6 +94,14 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
  */
 void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll, vec4 anim, vec4 anim2, float px) {
   if (row <= 0) return;
+  // What the anti-aliasing and the play-zoom outline can reach past a part: its pixel, the outline's width.
+  float pad = px * 1.5 + gEdgeW;
+  // The cheapest test first: the ray near the origin's height misses the sphere round the origin that holds every
+  // part (H2.w; turned by any yaw, pitch and roll), grown by how far the ray leans across its height.
+  vec4 b2r = mdl(row, 2);
+  vec2 off = rayAt(o.z).xy - o.xy;
+  float reach = b2r.w + pad;
+  if (dot(off, off) > reach * reach * (1.0 + dot(rD.xy, rD.xy))) return;
   vec4 head = mdl(row, 0);
   // The model's frame in the drawing space, and the camera ray in it.
   float cy = cos(yaw);
@@ -101,13 +119,30 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   vec3 ro = vec3(dot(w, F), dot(w, R), dot(w, U));
   vec3 rd = vec3(dot(rD, F), dot(rD, R), dot(rD, U));
   float ird = 1.0 / dot(rd, rd);
-  float pad = px * 3.0 + gEdgeW;
-  vec4 b1 = mdl(row, 1);
-  if (mMisses(ro, rd, ird, 0.5 * (b1.xyz + mdl(row, 2).xyz), b1.w + pad)) return;
+  // Where the ray crosses the model's box (grown by the pad), if it does.
+  vec3 b1 = mdl(row, 1).xyz;
+  vec3 b2 = b2r.xyz;
+  vec3 safe = mix(rd, vec3(1e-8), step(abs(rd), vec3(1e-8)));
+  vec3 ta = (b1 - pad - ro) / safe;
+  vec3 tb = (b2 + pad - ro) / safe;
+  vec3 tn = min(ta, tb);
+  vec3 tf = max(ta, tb);
+  float tIn = max(max(tn.x, tn.y), tn.z);
+  float tOut = min(min(tf.x, tf.y), tf.z);
+  if (tIn > tOut) return;
+  // The parts in the slices along x that the ray's span there reaches (the atlas's bins).
+  float xa = ro.x + rd.x * tIn;
+  float xb = ro.x + rd.x * tOut;
+  float bw = max((b2.x - b1.x) / float(MODEL_BINS), 1e-6);
+  int k0 = clamp(int(floor((min(xa, xb) - pad - b1.x) / bw)), 0, MODEL_BINS - 1);
+  int k1 = clamp(int(floor((max(xa, xb) + pad - b1.x) / bw)), 0, MODEL_BINS - 1);
+  ivec4 mask = ivec4(0);
+  for (int k = k0; k <= k1; k++) mask |= ivec4(mdl(row, BIN_TEXEL + k) + 0.5);
   vec3 turret = mdl(row, 5).xyz;
   vec3 barrel = mdl(row, 6).xyz;
   int n = int(head.x + 0.5);
   for (int i = 0; i < n; i++) {
+    if (((mask[i >> 4] >> (i & 15)) & 1) == 0) continue;
     int base = MODEL_HEADER + i * PART_TEXELS;
     vec4 p0 = mdl(row, base);
     if (p0.w < px * 0.35) continue;
@@ -127,7 +162,20 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
         md = mUnpitch(md, vec3(0.0), anim2.z);
       }
     }
-    if (mMisses(mo, md, ird, p0.xyz, p0.w + pad)) continue;
+    int flags = code >> 18;
+    bool turned = (flags & FLAG_TURNED) != 0;
+    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL) {
+      if (mMisses(mo, md, ird, p0.xyz, p0.w + pad)) continue;
+    } else {
+      // A part with no turn: its own box (P3), grown by the pad, against the ray.
+      vec3 e = mdl(row, base + 3).xyz + pad;
+      vec3 sd = mix(md, vec3(1e-8), step(abs(md), vec3(1e-8)));
+      vec3 pa = (p0.xyz - e - mo) / sd;
+      vec3 pb = (p0.xyz + e - mo) / sd;
+      vec3 pn = min(pa, pb);
+      vec3 pf = max(pa, pb);
+      if (max(max(pn.x, pn.y), pn.z) > min(min(pf.x, pf.y), pf.z)) continue;
+    }
     int shape = code & 15;
     if (shape == SHAPE_CUSTOM) {
       customPart(s, int(p4.w + 0.5), o, yaw, pitch, head.y, anim, px);
@@ -135,11 +183,10 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     }
     vec4 p1 = mdl(row, base + 1);
     vec4 p2 = mdl(row, base + 2);
-    int flags = code >> 18;
     vec3 pr = mo - p0.xyz;
     vec3 pd = md;
     mat3 Q = mat3(1.0);
-    if ((flags & FLAG_TURNED) != 0) {
+    if (turned) {
       Q = mQuat(mdl(row, base + 3));
       pr = pr * Q;
       pd = pd * Q;

@@ -5,7 +5,7 @@
  * (client/looks/model-types.ts), and the atlas sampler with its fetch.
  */
 import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE } from "../../client/looks/model-types";
-import { MAT_TEXELS, MODEL_HEADER, PART_TEXELS } from "../model-atlas";
+import { BIN_TEXEL, MAT_TEXELS, MODEL_BINS, MODEL_HEADER, PART_TEXELS } from "../model-atlas";
 
 const defines = (prefix: string, table: Readonly<Record<string, number>>): string =>
   Object.entries(table)
@@ -14,6 +14,8 @@ const defines = (prefix: string, table: Readonly<Record<string, number>>): strin
 
 export const MODEL_DEFS = /* glsl */ `
 #define MODEL_HEADER ${MODEL_HEADER}
+#define MODEL_BINS ${MODEL_BINS}
+#define BIN_TEXEL ${BIN_TEXEL}
 #define PART_TEXELS ${PART_TEXELS}
 #define MAT_TEXELS ${MAT_TEXELS}
 ${defines("SHAPE", SHAPE)}

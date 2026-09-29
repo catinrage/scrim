@@ -7,10 +7,15 @@
  *            patterns (ribs, serrations, frag grid, vents, knurling, slots, a bore), and a small armoured car built of
  *            the same parts (its turret turned, its gun raised), on open sand at noon, golden hour and night (the
  *            player's flashlight on the grid by night), close up and at play zoom.
+ *  - arsenal: today's weapons and grenades beside their ports to parts, in hand and on the floor (looks-arsenal.ts).
+ *  - arsenal-perf: the atlas's cost to the entities pass, six armed soldiers and twelve weapons on the floor
+ *            (looks-perf.ts).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
 import { SHOW_STEP } from "../../src/client/looks/model-showcase";
 import { fail, run, type Scenarios } from "./common";
+import { arsenal } from "./looks-arsenal";
+import { arsenalPerf } from "./looks-perf";
 import { drawn, look, show, studio, type Display } from "./looks-kit";
 import { js, place, warmUp } from "./soldier-kit";
 
@@ -29,6 +34,8 @@ function gallery(): Display[] {
 const WIDTH = 12 * SHOW_STEP;
 
 export const LOOKS_SCENARIOS: Scenarios = {
+  arsenal,
+  "arsenal-perf": arsenalPerf,
   async models(page, snap) {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).

@@ -129,9 +129,10 @@ const rest = placeOf();
 /**
  * Model `row` lying at (x, y), its lowest point at height `z` (a weapon dropped: tumbling, or at rest on the floor),
  * turned `yaw`, drawn at the soldiers' scale: on its side as its RestPose says, centred on its bounds; a legacy
- * weapon exactly as before the atlas. `floor`: the floor's height under it (its contact shadow fades above it).
+ * weapon exactly as before the atlas. `floor`: the floor's height under it (its contact shadow fades above it);
+ * `scale`: as ModelPlace's (< 0: the soldiers' draw scale).
  */
-export function drawLying(out: DrawLists, cam: CameraView, row: number, x: number, y: number, z: number, yaw: number, order: number, floor = 0): void {
+export function drawLying(out: DrawLists, cam: CameraView, row: number, x: number, y: number, z: number, yaw: number, order: number, floor = 0, scale = -1): void {
   const m = modelAt(row);
   if (!m) return;
   if (m.rest?.legacy) {
@@ -156,8 +157,8 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
   const b = boundsOf(row)!;
   const roll = m.rest?.roll ?? 0;
   axes(yaw, 0, roll, AX);
-  const sx = DRAW_SCALE.xy;
-  const sz = DRAW_SCALE.z;
+  const sx = scale < 0 ? DRAW_SCALE.xy : scale;
+  const sz = scale < 0 ? DRAW_SCALE.z : scale;
   const c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
   // Its lowest point: the up components of its right and up axes against the bounds.
   const low = Math.min(AX[5]! * b.min[1], AX[5]! * b.max[1]) + Math.min(AX[8]! * b.min[2], AX[8]! * b.max[2]);
@@ -169,6 +170,7 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
   rest.baseX = x;
   rest.baseY = y;
   rest.floor = floor;
-  rest.shadow = 0.45 * (1 - Math.min(1, Math.max(0, (z - floor) / 0.4)));
+  rest.shadow = 0.3 * (1 - Math.min(1, Math.max(0, (z - floor) / 0.4)));
+  rest.scale = scale;
   drawModel(out, cam, row, rest, order);
 }

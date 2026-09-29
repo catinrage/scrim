@@ -60,7 +60,7 @@ void main() {
     // under it, softer the bigger it is.
     vec4 b1 = mdl(row, 1);
     vec4 b2 = mdl(row, 2);
-    vec2 size = vec2(0.5 * (b2.x - b1.x), abs(cos(roll)) * 0.5 * (b2.y - b1.y) + abs(sin(roll)) * 0.5 * (b2.z - b1.z)) * 0.85;
+    vec2 size = vec2(0.5 * (b2.x - b1.x) * 0.9, (abs(cos(roll)) * 0.5 * (b2.y - b1.y) + abs(sin(roll)) * 0.5 * (b2.z - b1.z)) * 0.55);
     float soft = max(0.02, 0.35 * min(size.x, size.y));
     float floorZ = uP[3].z / gScale.y;
     vec2 q = flatAt(floorZ, uP[3].xy / gScale.x, yaw);

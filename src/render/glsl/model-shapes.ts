@@ -206,10 +206,13 @@ MHit mBoxSolid(vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) {
   h.q = pr + pd * hi;
   h.face = face;
   // The face's edges: round the ones the light catches over the bevel, measure the wear, and find the silhouette.
+  // The face itself swells a little toward its middle (a pillow): moulded and machined faces are never quite flat,
+  // and a flat face under an overhead sun would sit at its highlight's peak from edge to edge.
   vec3 lean = vec3(0.0);
   float edge = 1e3;
   float sil = 1e3;
   float bevel = max(p2.z, 1e-4);
+  vec3 half3 = vec3(p1.x, 0.5 * (p1.y + p1.z), 0.5 * (p2.x + p2.y));
   for (int i = 0; i < 6 + LOOP_ZERO; i++) {
     if (i == face) continue;
     vec4 pl = mBoxPlane(i, p1, p2);
@@ -218,12 +221,14 @@ MHit mBoxSolid(vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) {
     edge = min(edge, dist);
     if (dot(pl.xyz, pd) < 0.0) sil = min(sil, dist);
     float k = 1.0 - clamp(dist / bevel, 0.0, 1.0);
-    lean += pl.xyz / ln * k * k;
+    float across = i < 2 ? half3.x : (i < 4 ? half3.y : half3.z);
+    float pillow = max(0.0, 1.0 - dist / max(across, 1e-5)) * 0.28;
+    lean += pl.xyz / ln * (k * k * 0.9 + pillow);
   }
   // Inside, the nearer of the two silhouettes; outside (the anti-aliased fringe) the span's own measure.
   if (hi >= lo) h.d = max(h.d, -sil);
   h.a = cover(h.d, px);
-  h.n = normalize(normalize(nHi) + lean * 0.9);
+  h.n = normalize(normalize(nHi) + lean);
   h.edge = max(edge, 0.0);
   return h;
 }
@@ -312,6 +317,51 @@ MHit mDiscSolid(vec3 pr, vec3 pd, vec4 p1, float h0, float bevel, float px) {
   MHit h = mTubeSolid(pr.zyx, pd.zyx, h0, p1.y, p1.y, bevel, px);
   h.n = h.n.zyx;
   h.q = h.q.zyx;
+  return h;
+}
+
+/**
+ * A solid part far away (a few pixels thick): met as its footprint seen along whichever of its axes faces the
+ * camera most — any turn, a gun in the hands or on its side — laid at its face toward the camera. A box's face
+ * swells a little (as mBoxSolid's pillow); a tube bulges round across its axis, or shows its cap end on.
+ * e: half extents (len, w, h); w1: the half width at +len (a taper); tube: a tube's circular section.
+ */
+MHit mSolidLod(vec3 pr, vec3 pd, vec3 e, float w1, bool tube, float px) {
+  MHit h = mMiss();
+  vec3 a = abs(pd);
+  // The axis that faces the camera most, and the two across it.
+  int k = a.x > a.y ? (a.x > a.z ? 0 : 2) : (a.y > a.z ? 1 : 2);
+  vec3 ax = k == 0 ? vec3(1.0, 0.0, 0.0) : (k == 1 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+  float pk = dot(pd, ax);
+  float t = -dot(pr, ax) / pk;
+  vec3 q = pr + pd * t;
+  float u = mAlong(q.x, e.x);
+  vec3 ext = vec3(e.x, mix(e.y, w1, u), tube ? mix(e.y, w1, u) : e.z);
+  float toward = sign(pk);
+  if (tube && k == 0) {
+    // End on: the cap's disc.
+    h.d = length(q.yz) - ext.y;
+    h.n = vec3(toward, 0.0, 0.0);
+  } else if (tube) {
+    // Across: a bar bulging round, the other axis of its section across the screen.
+    float across = k == 1 ? q.z : q.y;
+    h.d = max(abs(q.x) - ext.x, abs(across) - ext.y);
+    float c = clamp(across / max(ext.y, 1e-5), -1.0, 1.0);
+    vec3 side = k == 1 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    h.n = normalize(ax * toward * sqrt(max(1.0 - c * c, 0.0)) + side * c + ax * toward * 0.15);
+  } else {
+    vec2 p2 = k == 0 ? q.yz : (k == 1 ? q.xz : q.xy);
+    vec2 e2 = k == 0 ? ext.yz : (k == 1 ? ext.xz : ext.xy);
+    vec2 dq = abs(p2) - e2;
+    h.d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0);
+    vec2 g = clamp(p2 / max(e2, vec2(1e-5)), -1.0, 1.0) * 0.35;
+    vec3 gx = k == 0 ? vec3(0.0, g) : (k == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0));
+    h.n = normalize(ax * toward + gx);
+  }
+  h.a = cover(h.d, px);
+  h.t = t + (tube && k != 0 ? ext.y : (k == 0 ? ext.x : (k == 1 ? ext.y : ext.z))) / max(abs(pk), 0.05);
+  h.q = q;
+  h.edge = -h.d;
   return h;
 }
 
