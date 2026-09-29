@@ -12,8 +12,9 @@
  * uP[0]: base x, y (where it stands, or where it lies fallen), palette row (its team look's first row + its skin), local player (0/1)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
  * uP[2]: rim strength, weapon light on (0/1), (free: was the skin, the row holds it), crouch (0 standing .. 1 crouched)
- * uP[3]: the gun's rotary barrels' turn (rad), its heat (0..1), what is worn for what it carries (an atlas row: a
- *        minigun's ammo pack; 0 none) — entity-soldier-kit.ts
+ * uP[3]: the held model's spin and heat animation values — a minigun's barrels' turn (rad) and their heat (0..1), a
+ *        chainsaw's chain run (m) and its revs —, and what is worn for what it carries (an atlas row: a minigun's
+ *        ammo pack; 0 none): entity-soldier-kit.ts
  * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";

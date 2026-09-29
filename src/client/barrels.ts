@@ -11,6 +11,11 @@
  *   SPIN_RATE, but never more than MAX_STEP a frame: six barrels repeat every
  *   60°, and a step of more than half that would read as turning backwards.
  *
+ * - A saw (its look's `saw`: Phase 4's chainsaw) runs its chain instead: the
+ *   spin value is the chain's run (m, at `saw.chain` m/s at full revs) and
+ *   the heat value its revs (the chain's blur) — the soldier shader's `chain`
+ *   channel reads the same two values.
+ *
  * The soldier system updates it every frame and hands it to the soldier
  * shader (the model's spin and heat channels, client/rig/draw.ts); the
  * effects read it for the smoke off a hot barrel (effects-barrels.ts).
@@ -39,6 +44,8 @@ export interface Barrel {
 }
 
 const TAU = Math.PI * 2;
+/** Where a saw chain's run wraps (m): far enough that its pattern never visibly jumps. */
+const CHAIN_WRAP = 1000;
 
 export class Barrels {
   /** Shown heat by item uid (guns whose look glows), with what cools it. */
@@ -72,8 +79,15 @@ export class Barrels {
         continue;
       }
       b.uid = it.uid;
-      b.heat = heatOf(it, this.heats.get(it.uid)?.heat ?? 0);
       b.spin = ITEMS.find(it.def)?.spin ? it.spin : 0;
+      const saw = lookOf(it.def)?.saw;
+      if (saw) {
+        // A saw's chain runs as far as its revs take it; its "heat" is its revs.
+        b.heat = b.spin;
+        b.angle = (b.angle + b.spin * saw.chain * dt) % CHAIN_WRAP;
+        continue;
+      }
+      b.heat = heatOf(it, this.heats.get(it.uid)?.heat ?? 0);
       if (b.spin > 0) b.angle = (b.angle + Math.min(MAX_STEP, b.spin * SPIN_RATE * dt)) % TAU;
     }
   }

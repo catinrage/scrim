@@ -299,6 +299,16 @@ export interface Soldier {
   assists: number;
   /** Its enemies' part in its present life — hit points taken off it, solid whiteouts dosed — for the assist at its death. Emptied at every spawn and at death. */
   ledger: Contribution[];
+
+  // ----------------------------------------- appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * What it mans: an entity with seats (an MG nest, a mortar pit; later a vehicle), -1 none. Seated, its command
+   * drives the seat's control instead of its legs and hands (sim/seats/seats.ts): it stands where the seat is, a
+   * body in the world, and its own item waits in hand, unused.
+   */
+  seat: number;
+  /** Which of that entity's seats (-1: none). */
+  seatIndex: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -639,6 +649,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     actor: actor.id,
     assists: 0,
     ledger: [],
+    seat: -1,
+    seatIndex: -1,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

@@ -137,8 +137,11 @@ run in parallel.
   0.3 s. The client replays it from `hit.punch` as each tracer lands (`client/shown-punch.ts`): the body's facing,
   the crosshair and the scope's circle turn with it) ([sim-aim-punch](../tests/sim-aim-punch.test.ts),
   [feel-punch-client](../tests/feel-punch-client.test.ts))
-- [ ] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
+- [x] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
   covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
+  (the overhead layer, [tracks/overhead.md](tracks/overhead.md): palm crowns, awnings, lanterns and the roof layer
+  are drawn after the particles under them — tracers, flashes, sparks, blood mist, smoke —, the particles above every
+  canopy after it; grenades and shells in flight write their depth)
 - [x] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
   (`client/rig/breath.ts`: chest 4 mm and shoulders 3 mm more, 12–16 breaths a minute by the soldier's seed; the gun
@@ -165,10 +168,14 @@ run in parallel.
   in the next corridor); sight follows the same shape
 - [ ] Explosions stay out of walls (bug): a blast (HE, and every explosive payload after it) doesn't reach through a
   wall — damage, pushes, fire and debris, scorch, light — only along open lines and round a doorway's edge
-- [ ] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
+- [x] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
   roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
   rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
   action under it
+  (the roof layer, [tracks/overhead.md](tracks/overhead.md): every covered tile's roof at its height — the skin a hint
+  of its floor's material (clay tiles, planks, tin, canvas), beams and the outline stronger, stronger still at night,
+  cut away round the local soldier; the rain falls onto it, beads and splashes there, snow lies on it; awnings keep
+  their canvas, bead and glow over a lantern)
 - [x] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
   another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
   bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and

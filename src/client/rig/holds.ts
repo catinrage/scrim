@@ -83,6 +83,9 @@ export const HOLDS: Readonly<Record<HoldStyleId, HoldPlacement>> = {
   // A minigun at the hip: the grip at the right hip, the off hand across the body on its carrying handle, the
   // shoulders squared to the weight.
   hip: { forward: 0.15, right: 0.2, up: 1.0, shoulderYaw: 0.28, stanceYaw: 0.55, bladed: true, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0, inHand: false, elbowL: -0.15, elbowR: 0.75 },
+  // (Phase 4) A chainsaw low in both hands: the right on the rear handle at the hip, the left over the wrap handle,
+  // the bar straight out along the aim, the shoulders square to its weight.
+  saw: { forward: 0.1, right: 0.14, up: 0.98, shoulderYaw: 0.18, stanceYaw: 0.4, bladed: true, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0, inHand: false, elbowL: -0.55, elbowR: 0.55 },
 };
 
 /** Each look's hold with its offset, made once (the rig asks every frame). */

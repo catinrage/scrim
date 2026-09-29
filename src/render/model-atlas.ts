@@ -24,7 +24,8 @@
  *       covers round its centre, in the model's axes) and 0 — the loop culls it by its box, not its sphere
  *   P4  code (shape | material << 4 | anim << 10 | detail << 14 | flags << 18), n, travel, custom
  * A material m (row 0, texels 4m …):
- *   M0  albedo r, g, b, spec     M1  gloss, finish, wear, grain     M2  wear colour, 0     M3  glow colour, 0
+ *   M0  albedo r, g, b, spec     M1  gloss, finish, wear, grain     M2  wear colour, clear (see-through share)
+ *   M3  glow colour, 0
  */
 import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "../client/looks/model-types";
 import { createTexture, type GL } from "./gl";
@@ -193,7 +194,7 @@ function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
 
 function putMaterial(out: Float32Array, m: MaterialDef, index: number): void {
   const o = index * MAT_TEXELS * 4;
-  out.set([...m.albedo, m.spec, m.gloss, FINISH[m.finish], m.wear, m.grain, ...m.wearTo, 0, ...m.glow, 0], o);
+  out.set([...m.albedo, m.spec, m.gloss, FINISH[m.finish], m.wear, m.grain, ...m.wearTo, m.clear ?? 0, ...m.glow, 0], o);
 }
 
 function putModel(out: Float32Array, m: ModelDef, row: number, materials: ReadonlyMap<string, number>): void {

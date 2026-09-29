@@ -66,8 +66,10 @@ export type PartShape = keyof typeof SHAPE;
  *  - steer, track: reserved for vehicles (a steered wheel; a track's scroll)
  *  - lid:    (appended, the Phase 3 heavies) hinged at its +x end, its −x end rises by `travel` rad × action: a
  *            machine gun's feed cover raised in a belt reload (the rig keys the action; a part with no turn)
+ *  - chain:  (appended, Phase 4's chainsaw) its surface pattern runs along its x by the spin value (m) × `travel`
+ *            (±1: the way it runs), blurred by the heat value (the revs): a saw chain round its bar
  */
-export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11 } as const;
+export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12 } as const;
 export type AnimChannel = keyof typeof ANIM;
 
 /**
@@ -180,4 +182,7 @@ export interface MaterialDef {
   readonly glow: readonly [number, number, number];
   /** Grain or brushing scale (repeats per metre along the part), 0 none. */
   readonly grain: number;
+  // appended (Phase 4: the riot shield's polycarbonate)
+  /** How much of what is behind it shows through (0 opaque, the default .. 1 invisible): a clear plate. */
+  readonly clear?: number;
 }

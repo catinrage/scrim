@@ -36,6 +36,9 @@ function fireStylesFor(def: ItemDef): string[] {
   }
   // A launcher: its bolts' energy (the portal gun), or a round leaving it with a flash (a rocket, a 40 mm round).
   if (fire?.kind === "projectile") return ["energy", "projectile"];
+  // A blade that runs (a chainsaw's pulses) cuts as a saw; worn equipment with a gadget (a shield's bash) shoves.
+  if (fire?.kind === "melee" && fire.pulse !== undefined) return ["saw"];
+  if (!fire && def.worn?.gadget) return ["shield"];
   return [fire?.kind ?? "none"];
 }
 

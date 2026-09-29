@@ -78,6 +78,12 @@ export interface ItemDef {
   readonly worn?: WornDef;
   /** What bots need to use it (range, fire range, bursts): an item without them is never a bot's weapon. */
   readonly bot?: BotHints;
+  // appended (Phase 4: melee)
+  /**
+   * Heavy to swing round: while it is in hand the soldier's aim turns at most this fast (rad/s) toward where it is
+   * pointed (sim/melee/heft.ts: a chainsaw). Absent: at once, as every gun.
+   */
+  readonly turnRate?: number;
 }
 
 /**
@@ -239,6 +245,20 @@ export interface MeleeAction {
   readonly heavy: boolean;
   /** Continuous while held and revved (chainsaw): a hit every `pulse` s. */
   readonly pulse?: number;
+  // appended (Phase 4: melee, sim/items/melee.ts and sim/melee/)
+  /** It cleaves: one swing strikes every body in its reach and arc (a machete, a chainsaw's bar), not only the nearest. */
+  readonly cleave?: boolean;
+  /**
+   * A wind-up (s) between the press and the blow (a machete's overhead chop): the arm goes up, the hands busy
+   * (a channel, committed: letting go does not stop it), then it strikes. Absent: it strikes on the press.
+   */
+  readonly windup?: number;
+  /** A `dazed` dose on a soldier it strikes (a chop, a shield's bash). */
+  readonly daze?: number;
+  /** A shove along the blow on a soldier it strikes (m/s: a shield's bash). */
+  readonly push?: number;
+  /** How far bots hear it swung (m: a chainsaw's scream). Absent: silent, as a knife. */
+  readonly heard?: number;
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
@@ -271,6 +291,9 @@ export interface DeployAction {
   readonly maxOwned: number;
   /** It seats its owner at once (the drone: phase 7). */
   readonly pilot?: boolean;
+  // appended (Phase 6: equipment)
+  /** What else stops its channel short (a blow landing: an ammo box put down under fire). */
+  readonly breaks?: ChannelBreaks;
 }
 
 /** Used up over a channel (sim/items/consume.ts): a bandage, a medkit. */
@@ -286,6 +309,20 @@ export interface ConsumeAction {
   readonly cleanse: readonly string[];
   /** Every carried gun's reserve back to full (an ammo pack). */
   readonly refill: boolean;
+  // appended (Phase 6: equipment)
+  /** What else stops its channel short: a run, a blow landing (a bandage, a medkit). */
+  readonly breaks?: ChannelBreaks;
+}
+
+/**
+ * What stops a channel short besides letting go of its button, a switch, G, E or death (sim/items/channel.ts,
+ * Phase 6): the hands wrapping a bandage or opening a medkit need the soldier steady.
+ */
+export interface ChannelBreaks {
+  /** Moving faster than this (m/s): a run breaks it, a walk does not. Absent: movement never does. */
+  readonly speed?: number;
+  /** A blow landing (a round, a blade, a blast — not a status's own pulses: bleeding, burning, gas). */
+  readonly hurt?: boolean;
 }
 
 /** On a press (sim/items/toggle.ts): the item's next mode, or on / off. */
@@ -380,6 +417,9 @@ export interface SpinDef {
   readonly up: number;
   readonly down: number;
   readonly by: "fire" | "alt" | "either";
+  // appended (Phase 4: the chainsaw)
+  /** It spins only with something in its magazine (a chainsaw's engine runs on its fuel): dry, it will not rev. */
+  readonly fuel?: boolean;
 }
 
 export interface ItemMode {
@@ -399,7 +439,15 @@ export interface WornDef {
   readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
+  /** A worn slot's item held up in front (a riot shield) is up only while one of these categories is in hand (or nothing is). */
   readonly raisedWith?: readonly CategoryId[];
+  // appended (Phase 4: the riot shield, sim/melee/shield.ts)
+  /** Switched on as it comes (given, picked up, from a kit): a riot shield raised at once. Absent: off. */
+  readonly on?: boolean;
+  /** Tags of held items that lower it whatever their category (a chainsaw's "two-handed": both hands on it). */
+  readonly lowers?: readonly string[];
+  /** What the gadget (V) does while it is up — and Alt, the off hand being on it: a shield's bash (a melee swing). */
+  readonly gadget?: MeleeAction;
 }
 
 export interface Passive {
@@ -407,13 +455,39 @@ export interface Passive {
   readonly immune?: readonly string[];
   /** Scales doses while on (night vision: blinded × 1.6). */
   readonly doses?: Readonly<Partial<Record<StatusId, number>>>;
-  /** A riot shield. */
-  readonly block?: { readonly arc: number; readonly types: readonly DamageTypeId[]; readonly scale: number };
+  /** A riot shield: a plate in front of its bearer while it is up (sim/melee/shield.ts). */
+  readonly block?: BlockDef;
   /** s of use (night vision): it drains while on, and switches off flat. */
   readonly battery?: number;
   // appended (foundation P3c)
   /** s of battery back per second while off (absent: it never recharges by itself). */
   readonly recharge?: number;
+}
+
+/**
+ * A plate held up in front (a riot shield, sim/melee/shield.ts): it covers `arc` either side of the bearer's facing,
+ * from `low` over the floor standing (down to the floor crouched) to the top of the body. Rounds meet it in their line
+ * (the one line rule) at `reach` from the body's centre and stop there, whatever their type; a blow of one of `types`
+ * that comes from within the arc (a blade, a fist) lands on it instead of the body, `scale` of it getting through; a
+ * blast from the front reaches the body at `blast` of its force. What the plate takes wears it down from `hp`: at 0 it
+ * breaks.
+ */
+export interface BlockDef {
+  /** Half-angle it covers either side of the facing (rad). */
+  readonly arc: number;
+  readonly types: readonly DamageTypeId[];
+  readonly scale: number;
+  // appended (Phase 4: the riot shield)
+  /** Its hit points: what it takes before it breaks (the item's `mag` holds what is left). Absent: it never breaks. */
+  readonly hp?: number;
+  /** Share of a blast from the front that reaches the body (absent: all of it). */
+  readonly blast?: number;
+  /** Height of its bottom edge standing (m): below it the shins are open. Crouched it rests on the floor. */
+  readonly low?: number;
+  /** How far in front of the body's centre it is held (m): where rounds meet it. */
+  readonly reach?: number;
+  /** Share of the run speed kept while it is up (absent: all of it). */
+  readonly speed?: number;
 }
 
 /**

@@ -15,7 +15,8 @@ import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
-import { ejectAnchor, magAnchor, muzzleAnchor } from "../rig/anchors";
+import { ejectAnchor, magAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
+import { ejectFromMount, mountMuzzle } from "./effects-mounts";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
@@ -58,6 +59,9 @@ const SIGHT_STEP = 0.5;
 /** A bullet starts at the shot's drawn muzzle when the sim's muzzle is within this of it (m). */
 const MUZZLE_MATCH = 1.2;
 
+/** A mounted gun's muzzle this shot (reused). */
+const mountAt: Anchor = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
+
 /** A gun's shots, by its look in the mode it fired in (none: an item that does not shoot, or has no look). */
 const gunLook = (item: ItemId, mode?: number): GunLook | undefined => lookOf(item, mode)?.gun;
 
@@ -79,11 +83,13 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     ctx.camera.kick(-dx * look.kick + rng.range(-0.02, 0.02), -dy * look.kick + rng.range(-0.02, 0.02));
     ctx.camera.shake(look.shake);
   }
-  // The muzzle: the rig's (fallback: aim × barrel), unless a wall pulled the sim's muzzle in closer.
-  const m = muzzleAnchor(s, e.weapon, e.angle);
+  // The muzzle: a mounted gun's own (effects-mounts.ts), else the rig's (fallback: aim × barrel), unless a wall pulled
+  // the sim's muzzle in closer.
+  const mounted = mountMuzzle(fx, e, mountAt);
+  const m = mounted ?? muzzleAnchor(s, e.weapon, e.angle);
   const simReach = Math.hypot(e.x - s.x, e.y - s.y);
-  const mx = simReach < 0.5 ? e.x : m.x;
-  const my = simReach < 0.5 ? e.y : m.y;
+  const mx = !mounted && simReach < 0.5 ? e.x : m.x;
+  const my = !mounted && simReach < 0.5 ? e.y : m.y;
   // The shot's bullets draw their tracers from here (they follow this event in the same tick).
   let muzzle = fx.muzzles.get(s.id);
   if (!muzzle) fx.muzzles.set(s.id, (muzzle = { x: 0, y: 0, z: 0 }));
@@ -125,8 +131,9 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     const v = rng.range(0.4, 1.4);
     ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
   }
-  if (look.links && e.burst % Math.max(1, look.links.every) === 0) ejectLink(fx, s, e.weapon, look.links);
-  if (look.casing && nth(every?.casing)) {
+  if (look.links && !mounted && e.burst % Math.max(1, look.links.every) === 0) ejectLink(fx, s, e.weapon, look.links);
+  if (look.casing && mounted) ejectFromMount(fx, e, look);
+  else if (look.casing && nth(every?.casing)) {
     if (look.casing.delay <= 0) ejectCasing(fx, s, e.weapon, look);
     else fx.after(look.casing.delay, () => {
       const now = ctx.sim.soldier(e.soldierId);
