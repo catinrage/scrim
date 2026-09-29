@@ -63,7 +63,7 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("leather", rgb(0.12, 0.065, 0.035), { spec: 0.15, gloss: 12, finish: "polymer", wear: 0.3, wearTo: rgb(0.2, 0.12, 0.07) }),
   // appended (the Phase 3 snipers): a deep forest-green polymer (a sniper's stock), and parkerised steel — matte,
   // a little green-grey, worn silver at the edges (a stamped receiver, a cocking tube).
-  mat("forest", rgb(0.032, 0.062, 0.04), { spec: 0.16, gloss: 12, finish: "polymer", wear: 0.24, wearTo: rgb(0.1, 0.15, 0.1) }),
+  mat("forest", rgb(0.05, 0.092, 0.055), { spec: 0.16, gloss: 12, finish: "polymer", wear: 0.24, wearTo: rgb(0.12, 0.17, 0.11) }),
   mat("parkerized", rgb(0.085, 0.09, 0.085), { spec: 0.28, gloss: 18, finish: "metal", wear: 0.4, wearTo: rgb(0.3, 0.31, 0.32), grain: 180 }),
   // (the Phase 3 shotguns) a shotgun shell's red plastic hull.
   mat("hull-red", rgb(0.42, 0.045, 0.035), { spec: 0.3, gloss: 22, finish: "polymer", wear: 0.15, wearTo: rgb(0.55, 0.12, 0.08) }),
