@@ -18,7 +18,9 @@ import { teamLead } from "../src/sim/teams/mode-tdm";
 import { freeForAll, REL, versus } from "../src/sim/teams/teams";
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
-import { addAt, cmd, of, RANGE, runTicks } from "./sim-fixtures";
+import { addAt, arm, cmd, of, RANGE, runTicks } from "./sim-fixtures";
+import { BUTTON } from "../src/sim/command";
+import { held } from "../src/sim/items/inventory";
 import { ARENA } from "./sim-yards";
 
 const match = (sim: Sim): MatchState => sim.state.mode.state as MatchState;
@@ -78,6 +80,24 @@ describe("Team Deathmatch", () => {
     expect(log.findIndex((e) => e.type === "mode")).toBeGreaterThan(log.findIndex((e) => e.type === "spawn"));
     runTicks(sim, 10, () => new Map([[a.id, cmd({ moveX: 1 })]]));
     expect(a.x).toBeGreaterThan(spawnA.x);
+  });
+
+  test("a pin pulled when the match ends is not let go while play is frozen; the next match hands a fresh kit", () => {
+    const sim = new Sim(RANGE, { mode: "tdm", modeOptions: { scoreLimit: 1, intermission: 1 } });
+    const a = addAt(sim, 5.5, 3.5, { team: 0 });
+    const x = addAt(sim, 20.5, 3.5, { team: 1 });
+    arm(sim, a, "he");
+    runTicks(sim, 30, () => new Map([[a.id, cmd({ buttons: BUTTON.Fire })]]));
+    expect(a.grenadeHold).toBe(1);
+    kill(sim, x.id, a.id);
+    // The match ends as that tick's mode phase runs, Fire still held; then Fire is let go all through the freeze: no throw.
+    runTicks(sim, 1, () => new Map([[a.id, cmd({ buttons: BUTTON.Fire })]]));
+    expect(match(sim).phase).toBe(MATCH.Over);
+    const frozen = runTicks(sim, ticks(1) - 2, () => new Map([[a.id, cmd()]]));
+    expect(of(frozen, "throw")).toEqual([]);
+    expect([match(sim).phase, a.grenadeHold]).toEqual([MATCH.Over, 1]);
+    runTicks(sim, 5);
+    expect([match(sim).match, a.grenadeHold, held(a)?.def]).toEqual([2, 0, "carbine"]);
   });
 
   test("the clock: the team ahead wins when time runs out; level, it is a draw", () => {
