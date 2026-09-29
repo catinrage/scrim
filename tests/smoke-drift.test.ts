@@ -7,7 +7,8 @@
  * started on (off a crate, into a wall).
  */
 import { describe, expect, test } from "bun:test";
-import { popSmoke, SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/smoke-clouds";
+import { startArea } from "../src/sim/areas/area";
+import { SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/smoke-clouds";
 import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -16,6 +17,7 @@ import type { SmokeCloud } from "../src/sim/state";
 import { EYE_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness } from "./effects-fixtures";
 import { RANGE } from "./sim-fixtures";
+import { addCloud, clouds } from "./world-fixtures";
 
 const steps = (sim: Sim, seconds: number) => {
   for (let i = 0; i < Math.round(seconds / TICK_DT); i++) sim.step(new Map());
@@ -23,8 +25,7 @@ const steps = (sim: Sim, seconds: number) => {
 
 /** Pop a smoke cloud at (x, y) as a smoke grenade coming to rest there would. */
 function pop(sim: Sim, x: number, y: number): SmokeCloud {
-  popSmoke(sim, { id: 999, x, y });
-  return sim.state.smokes[sim.state.smokes.length - 1]!;
+  return startArea(sim, "smoke", { x, y, owner: -1, team: -1, item: "smoke", source: 999 });
 }
 
 describe("smoke drift", () => {
@@ -69,7 +70,7 @@ describe("smoke drift", () => {
     const sim = new Sim(RANGE);
     const c = pop(sim, 12.5, 4.5);
     const x = 12.5 + c.radius + 0.3;
-    const see = () => lineOfSight(sim.map, sim.state.smokes, x, 1.2, x, 7.8, EYE_HEIGHT, EYE_HEIGHT);
+    const see = () => lineOfSight(sim.map, clouds(sim), x, 1.2, x, 7.8, EYE_HEIGHT, EYE_HEIGHT);
     steps(sim, 3);
     expect(see()).toBe(true);
     steps(sim, 10);
@@ -105,8 +106,7 @@ describe("smoke drift", () => {
 
   test("the canister is drawn where it lies, the cloud where it has drifted", () => {
     const h = harness({ entities: true });
-    const c: SmokeCloud = { id: 77, x: 9, y: 9.5, originX: 8, originY: 9, age: 6, duration: 15.25, radius: 3.5, carves: [] };
-    h.ctx.sim.state.smokes.push(c);
+    addCloud(h.ctx.sim, { x: 9, y: 9.5, originX: 8, originY: 9, age: 6, duration: 15.25, radius: 3.5 });
     const view = h.build();
     // The canister's model (client/renderers/projectile.ts): where it lies is its uP[3].xy.
     const can = view.entities.find((e) => e.shader === "model");

@@ -113,6 +113,25 @@
   filter: drop-shadow(0 1px 1px rgba(12, 7, 2, 0.8));
 }
 
+/* The mode of a gun that has modes (a fire selector, a suppressor): a small amber keycap after its name. */
+.weapon-mode {
+  display: none;
+  padding: 0.1rem 0.4rem 0.05rem;
+  border: 1px solid rgba(255, 179, 92, 0.55);
+  border-radius: 4px;
+  font-size: max(9px, 0.6rem);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: rgba(30, 20, 10, 0.55);
+  text-shadow: var(--legible);
+}
+
+.weapon-mode.is-on {
+  display: inline-block;
+}
+
 .weapon-name {
   font-family: var(--font-display);
   font-size: 0.95rem;

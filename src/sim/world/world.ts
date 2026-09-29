@@ -23,6 +23,7 @@
  * lists, the hash): rebuilt on construction, `reset()` and a snapshot load
  * (`rebuild`). The sim holds one World (`ctx.world`).
  */
+import type { AreaEntity } from "../areas/types";
 import type { SimContext } from "../context";
 import type { SimEventMap } from "../events";
 import type { SimState, Soldier } from "../state";
@@ -60,6 +61,9 @@ export class World {
   private readonly lists = new Map<EntityKindId, Entity[]>();
   private version = 0;
   private listed = -1;
+  /** `sightBlockers()`'s list, valid while `version` is `blocked`. */
+  private blockers: readonly AreaEntity[] = [];
+  private blocked = -1;
   /** Something was removed and waits for the compaction. */
   private pending = false;
   /** Inside `Sim.step` (a removal outside it compacts at once: `dead` is never true between ticks). */
@@ -143,6 +147,24 @@ export class World {
       this.lists.set(kind.id, list);
     }
     return (list.length > 0 ? list : NONE) as readonly E[];
+  }
+
+  /**
+   * The areas that hide what lies behind them (smoke: every entity whose kind's `blocksSight` says so), in id order —
+   * what `lineOfSight`, the bots, team sight, the flashbang, the carves and the client's eye row, veil and sight read
+   * (they were `state.smokes` before foundation P5). Do not keep it: a spawn or a removal makes a new list.
+   */
+  sightBlockers(): readonly AreaEntity[] {
+    if (this.blocked !== this.version) {
+      this.blocked = this.version;
+      let out: AreaEntity[] | null = null;
+      for (const e of this.host.state.entities) {
+        if (e.dead || !kindOf(e).blocksSight?.(e)) continue;
+        (out ??= []).push(e as AreaEntity);
+      }
+      this.blockers = out ?? (NONE as readonly AreaEntity[]);
+    }
+    return this.blockers;
   }
 
   /** Forget everything derived and index `state.entities` and the soldiers afresh (construction, reset, a snapshot load). */

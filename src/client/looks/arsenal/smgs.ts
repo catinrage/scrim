@@ -12,11 +12,12 @@
  * or 4.6 case is slim and long, a .45 fat and short), its dropped magazine
  * (the P90's long top magazine, the Bizon's helix), and an icon. All are
  * held like rifles (the compact ones out from the chest: their stocks do not
- * reach the shoulder); the MP5-SD's suppressor shows as a small flash with
- * next to no light and a faint tracer (and its gun never fires a bright one).
+ * reach the shoulder); the MP5-SD fires in the suppressed style (no sparks, a
+ * faint tracer) with a pinprick flash and no light (and its gun never fires a
+ * bright tracer).
  */
 import type { SplashLook } from "../../wall-splash";
-import type { GunLook, IconDef, ItemLook, ShotVoice } from "../types";
+import type { FireStyleId, GunLook, IconDef, ItemLook, ShotVoice } from "../types";
 
 /** The casings' brass (linear RGB, as the Carbine's). */
 const BRASS: readonly [number, number, number] = [0.88, 0.56, 0.16];
@@ -35,14 +36,14 @@ function gun(o: Omit<GunLook, "casing" | "mag" | "splash"> & { casing: [number, 
 }
 
 /** An SMG's look: held like a rifle, a magazine reload that ends on the charging handle, brass, a sling's rattle on the draw. */
-function smg(id: string, g: GunLook, shot: ShotVoice, o: { light?: number; clatter?: number; forward?: number; up?: number } = {}): ItemLook {
+function smg(id: string, g: GunLook, shot: ShotVoice, o: { light?: number; clatter?: number; forward?: number; up?: number; fire?: FireStyleId } = {}): ItemLook {
   return {
     id,
     model: id,
     hold: "rifle",
     ...(o.forward !== undefined || o.up !== undefined ? { holdOffset: { forward: o.forward ?? 0, up: o.up ?? 0 } } : {}),
     reload: "mag-rifle",
-    fire: "gun",
+    fire: o.fire ?? "gun",
     gun: g,
     sound: { shot, casing: "brass", casingDelay: 0.3, reload: { light: o.light ?? 1.15, bolt: "handle" }, draw: "rifle", clatter: o.clatter ?? 0.8 },
     icon: id,
@@ -130,11 +131,12 @@ export const MP7_LOOK = smg(
   MP7_SHOT,
   { forward: 0.02 },
 );
+// Through its can (the suppressed style: no sparks, a faint tracer): a pinprick of flash, no light at all.
 export const MP5SD_LOOK = smg(
   "mp5sd",
-  gun({ flash: 0.085, stretch: 0.6, light: 0.06, reach: 1.5, kick: 0.04, shake: 0.014, casing: [0.024, 0.9], mag: [0.042, 1.7], smoke: 1, tracer: 0.4, splash: "nine" }),
+  gun({ flash: 0.085, stretch: 0.6, light: 0, reach: 1.5, kick: 0.04, shake: 0.014, casing: [0.024, 0.9], mag: [0.042, 1.7], smoke: 1, tracer: 0.55, splash: "nine" }),
   MP5SD_SHOT,
-  { light: 1.1 },
+  { light: 1.1, fire: "suppressed" },
 );
 export const UMP45_LOOK = smg(
   "ump45",

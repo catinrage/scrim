@@ -92,7 +92,7 @@ export function stepTeamSight(ctx: SimContext): void {
       const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && inView(st, b, a);
       if (!aLooks && !bLooks) continue;
       // Eye to eye is mutual: one line serves both ways.
-      if (!soldiersSee(ctx.map, st.smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
+      if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
       if (aLooks) mark(st, a.team, b, a.id, now);
       if (bLooks) mark(st, b.team, a, b.id, now);
     }
@@ -120,7 +120,7 @@ function seenThroughPortals(ctx: SimContext, now: number): void {
     botView(a, st.rules, screen);
     for (const b of st.soldiers) {
       if (!b.alive || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
-      const l = bodyThrough(ctx.map, st.smokes, pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
+      const l = bodyThrough(ctx.map, ctx.world.sightBlockers(), pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
       if (l && withinVisibility(st.rules, spotX(l.from) - a.x, spotY(l.from) - a.y)) mark(st, a.team, b, a.id, now);
     }
   }

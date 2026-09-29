@@ -19,6 +19,7 @@ import type { SimContext } from "../context";
 import { nearMisses } from "../hitscan";
 import { emitImpact, roundHits, WHIZZ_RADIUS } from "../items/hitscan";
 import { shotTargets } from "../items/targets";
+import type { ItemInstance } from "../items/inventory";
 import type { HitscanAction, ItemDef } from "../items/types";
 import { mountOf, type Wielder } from "../items/wielder";
 import { traceAlong, type ShotLine } from "../shot-line";
@@ -50,6 +51,7 @@ export function roundOnward(
   w: Wielder,
   def: ItemDef,
   action: HitscanAction,
+  item: ItemInstance,
   link: Link,
   first: ShotLine,
   angle: number,
@@ -81,13 +83,13 @@ export function roundOnward(
     const next = hop < MAX_HOPS ? roundInto(ctx, r) : null;
     const into = next ? { portal: next.from.id } : {};
     ctx.emit("bullet", { soldierId: w.id, weapon: def.id, x0: x, y0: y, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, from, after: flown, ...into });
-    if (ctx.state.smokes.length > 0) carveBullet(ctx, x, y, r.x, r.y);
+    carveBullet(ctx, x, y, r.x, r.y);
     flown += r.t;
     if (next) {
       l = next;
       continue;
     }
-    if (r.target) roundHits(ctx, w, def, action, r.target, r, heading, x, y, flown);
+    if (r.target) roundHits(ctx, w, def, action, item, r.target, r, heading, x, y, flown);
     else emitImpact(ctx, w, def.id, r, heading);
     return;
   }

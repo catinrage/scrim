@@ -9,6 +9,7 @@ import { BUTTON } from "../src/sim/command";
 import { AMMO, ITEMS } from "../src/sim/content";
 import { SNIPERS } from "../src/sim/content/arsenal/snipers";
 import { reloadOf } from "../src/sim/items/reload";
+import { spreadCone } from "../src/sim/items/spread";
 import { load } from "../src/sim/items/weight";
 import { held } from "../src/sim/items/inventory";
 import { heldItem } from "../src/sim/loadout";
@@ -26,7 +27,7 @@ describe("the snipers' numbers (CS2's, in this game's units)", () => {
     expect(SNIPERS.map((d) => d.id)).toEqual([...ID]);
     for (const id of ID) {
       const d = ITEMS.get(id);
-      expect({ id, category: d.category, alt: d.alt, tags: d.tags.includes("sniper") }).toEqual({ id, category: "primary", alt: { kind: "zoom", levels: 2 }, tags: true });
+      expect({ id, category: d.category, alt: d.alt?.kind, levels: d.alt?.kind === "zoom" ? d.alt.levels : 0, tags: d.tags.includes("sniper") }).toEqual({ id, category: "primary", alt: "zoom", levels: 2, tags: true });
     }
   });
 
@@ -163,6 +164,34 @@ describe("the scope", () => {
       expect(shots.length).toBeGreaterThanOrEqual(6);
       expect(shots[0]!.spread!).toBeLessThanOrEqual(0.001 + 1e-9);
       expect(shots[5]!.spread!).toBeGreaterThan(0.05);
+    }
+  });
+});
+
+describe("a scope that slows", () => {
+  /** Run east for a second at full tilt (or walking), scoped to `level`: the speed reached and the cone a round would leave with. */
+  function run(id: string, level: number, walk = false): { speed: number; cone: number } {
+    const r = range(id, 30, { scope: false });
+    for (let i = 0; i < level; i++) runTicks(r.sim, 2, (k) => new Map([[r.shooter.id, cmd({ buttons: k === 0 ? BUTTON.Alt : 0 })]]));
+    runTicks(r.sim, 64, () => new Map([[r.shooter.id, cmd({ moveX: 1, buttons: walk ? BUTTON.Walk : 0 })]]));
+    return { speed: Math.hypot(r.shooter.vx, r.shooter.vy), cone: spreadCone(r.shooter) };
+  }
+
+  test("scoped, the AWP keeps half its speed and the auto-snipers 0.56 (CS2's 100 and 120); the SSG 08 all of it", () => {
+    for (const [id, share] of [["awp", 0.5], ["g3sg1", 0.56], ["scar20", 0.56], ["ssg08", 1]] as const) {
+      const free = run(id, 0).speed;
+      expect({ id, free: free }).toEqual({ id, free: expect.closeTo(ITEMS.get(id).runSpeed * load(range(id, 30).shooter), 3) });
+      for (const level of [1, 2]) expect({ id, level, share: run(id, level).speed / free }).toEqual({ id, level, share: expect.closeTo(share, 3) });
+    }
+  });
+
+  test("running scoped still spoils the aim (measured against the scoped speed); walking scoped does not", () => {
+    for (const id of ["awp", "g3sg1", "ssg08"]) {
+      const f = fireOfDef(id);
+      const scoped = f.spread.scoped ?? f.spread.base;
+      // (A load past the allowance slows the soldier a little, so the AWP's run is a hair short of the full penalty.)
+      expect({ id, running: run(id, 1).cone > scoped + 0.9 * f.spread.moving }).toEqual({ id, running: true });
+      expect({ id, walking: run(id, 1, true).cone }).toEqual({ id, walking: expect.closeTo(scoped, 6) });
     }
   });
 });

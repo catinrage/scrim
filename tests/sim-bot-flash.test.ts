@@ -11,7 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { BLIND, blindAimError, sightScale, turnScale } from "../src/sim/bot-blind";
 import { SENSES, visibleEnemy } from "../src/sim/bot-senses";
-import { BOT } from "../src/sim/bots";
+import { NORMAL } from "../src/sim/content/difficulties";
 import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { Soldier } from "../src/sim/state";
@@ -19,7 +19,7 @@ import { TICK_DT, type Team } from "../src/sim/types";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapData } from "../src/sim/map-types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
-import { addGrenade } from "./world-fixtures";
+import { addCloud, addGrenade } from "./world-fixtures";
 import { FIELD } from "./sim-yards";
 import { blindness } from "../src/sim/damage/status";
 import { setBlind } from "./damage-fixtures";
@@ -153,7 +153,7 @@ describe("a flashbang in a bot's face", () => {
       const back = samples.find((x) => x.tick > pop && x.mode === "engage")!.tick;
       const firstAimed = shotsBy(log, b.id).find((s) => s.at > back);
       expect(firstAimed).toBeDefined();
-      expect((firstAimed!.at - back) * TICK_DT).toBeGreaterThanOrEqual(BOT.react[0] + BLIND.daze[0] - TICK_DT);
+      expect((firstAimed!.at - back) * TICK_DT).toBeGreaterThanOrEqual(NORMAL.react[0] + BLIND.daze[0] - TICK_DT);
     }
   });
 
@@ -240,7 +240,7 @@ describe("a flashbang it cannot see", () => {
   test("inside a dense smoke cloud: no light (the bang deafens it)", () => {
     unaffected(
       FIELD,
-      (sim, b) => void sim.state.smokes.push({ id: sim.state.nextId++, x: b.x + 3, y: b.y - 6, age: 5, duration: 16, radius: 3.5, carves: [] }),
+      (sim, b) => void addCloud(sim, { x: b.x + 3, y: b.y - 6, age: 5, duration: 16, radius: 3.5 }),
       (b) => ({ x: b.x + 3, y: b.y - 6 }),
     );
   });

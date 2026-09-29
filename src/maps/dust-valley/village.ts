@@ -83,6 +83,8 @@ function mosque(b: MapBuilder): void {
   b.block(rect(176, 9, 2, 2), "tall", { wall: "plaster", trim: true });
   b.prop("dome", 177, 10, { scale: 0.9 });
   b.prop("palm", 164.8, 19.6).prop("palm", 176.2, 19.7, { scale: 0.9 });
+  // A UMP-45 in the courtyard, by the west wall.
+  b.entity("item", 164.5, 14.5, 0, { item: "ump45" });
   b.waypoint(170, 19);
 }
 

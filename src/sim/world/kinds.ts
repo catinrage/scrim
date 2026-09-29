@@ -9,6 +9,7 @@
  * import half the sim (a pickup's E, a grenade's blast), and some of that
  * leads back here, so at load time a kind may not be defined yet.
  */
+import { AREA } from "../areas/area";
 import { PICKUP, RACK } from "../drops";
 import { DUMMY } from "../dummies";
 import { PROJECTILE } from "../projectiles/projectile";
@@ -31,6 +32,7 @@ function fill(): void {
   add(RACK);
   add(DUMMY);
   add(PROJECTILE);
+  add(AREA);
   // appended (the portal gun: no phase, it never steps)
   add(PORTAL);
 }

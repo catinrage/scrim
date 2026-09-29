@@ -96,11 +96,13 @@ export class Visibility implements VisibilityQuery {
    */
   update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }): void {
     this.map = sim.map;
-    this.clouds = sim.state.smokes;
+    // The world's sight blockers (smoke: sim/areas/), as they are this frame.
+    const clouds = sim.world.sightBlockers();
+    this.clouds = clouds;
     this.pairs = links(sim.world);
     this.sight = eyeSight(sim.rules);
     this.smokes.length = 0;
-    for (const c of sim.state.smokes) {
+    for (const c of clouds) {
       const d = smokeDisc(c);
       if (d) this.smokes.push(d);
     }

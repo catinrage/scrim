@@ -40,7 +40,7 @@ describe("the window's rule", () => {
     expect(inWindow(b, 20.5, 11)).toBe(false);
     expect(inWindow(b, 23, 12.95)).toBe(false);
     expect(inWindow(b, 24.5, 11)).toBe(false);
-    const see = (ex: number, ey: number, x: number, y: number, z = 1) => seenThrough(sim.map, sim.state.smokes, pairs, ex, ey, EYE_HEIGHT, x, y, z, 48)?.from.id ?? -1;
+    const see = (ex: number, ey: number, x: number, y: number, z = 1) => seenThrough(sim.map, sim.world.sightBlockers(), pairs, ex, ey, EYE_HEIGHT, x, y, z, 48)?.from.id ?? -1;
     // North of W1, looking at blue's window: the floor by orange.
     expect(see(8, 2, 22, 11)).toBe(a.id);
     expect(see(8, 2, 22.5, 11, 0)).toBe(a.id);
@@ -58,8 +58,8 @@ describe("the window's rule", () => {
     pair(sim, 1);
     const pairs = links(sim.world);
     // From the far west of row 1 the eye sees blue's spot; from below the border's corner… a lone portal shows nothing.
-    expect(seenThrough(sim.map, sim.state.smokes, pairs, 2, 1.5, EYE_HEIGHT, 22, 11, 1, 48)).not.toBeNull();
-    expect(seenThrough(sim.map, sim.state.smokes, pairs, 2, 1.5, EYE_HEIGHT, 22, 11, 1, 3)).toBeNull();
+    expect(seenThrough(sim.map, sim.world.sightBlockers(), pairs, 2, 1.5, EYE_HEIGHT, 22, 11, 1, 48)).not.toBeNull();
+    expect(seenThrough(sim.map, sim.world.sightBlockers(), pairs, 2, 1.5, EYE_HEIGHT, 22, 11, 1, 3)).toBeNull();
     const lone = yard();
     openPortal(lone, 1, 0, 8, 4, 0, -1, 4, 12);
     expect(links(lone.world)).toEqual([]);

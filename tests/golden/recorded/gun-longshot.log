@@ -666,9 +666,9 @@
 599 view 95c79353
 600 view 95c79353
 601 view 95c79353
-602 shot soldierId=4 weapon=longshot x=4.05 y=3.509765625 z=1.2 angle=0 burst=0 mag=4 tracer=true spread=0.09
-602 bullet soldierId=4 weapon=longshot x0=4.04971147648 y0=3.52757833454 x1=43 y1=4.78971348304 z=1.2 tracer=true end=wall
-602 impact soldierId=4 weapon=longshot x=43 y=4.78971348304 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+602 shot soldierId=4 weapon=longshot x=4.05 y=3.509765625 z=1.2 angle=0 burst=0 mag=4 tracer=true spread=0.14
+602 bullet soldierId=4 weapon=longshot x0=4.049301931 y0=3.53746740471 x1=43 y1=5.50178538104 z=1.2 tracer=true end=wall
+602 impact soldierId=4 weapon=longshot x=43 y=5.50178538104 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
 602 view 98588473
 603 view 45cf93da
 604 view 7e832a19
@@ -777,9 +777,9 @@
 695 view 76297567
 696 view 06043a53
 697 view 22dd4e8f
-698 shot soldierId=4 weapon=longshot x=4.05 y=9.9609375 z=1.2 angle=0 burst=1 mag=3 tracer=true spread=0.25
-698 bullet soldierId=4 weapon=longshot x0=4.04998640425 y0=9.9570703121 x1=43 y1=9.68319623074 z=1.2 tracer=true end=wall
-698 impact soldierId=4 weapon=longshot x=43 y=9.68319623074 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+698 shot soldierId=4 weapon=longshot x=4.05 y=9.9609375 z=1.2 angle=0 burst=1 mag=3 tracer=true spread=0.3
+698 bullet soldierId=4 weapon=longshot x0=4.04998042215 y0=9.95629689135 x1=43 y1=9.62764556009 z=1.2 tracer=true end=wall
+698 impact soldierId=4 weapon=longshot x=43 y=9.62764556009 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
 698 view 1999988b
 699 view 7e08532d
 700 view f34558fe
@@ -888,9 +888,9 @@
 791 view fb040034
 792 view fb715f1f
 793 view 267ef5e3
-794 shot soldierId=4 weapon=longshot x=4.05 y=7.395703125 z=1.2 angle=0 burst=2 mag=2 tracer=true spread=0.09
-794 bullet soldierId=4 weapon=longshot x0=4.04964285604 y0=7.41552056174 x1=43 y1=8.8198801929 z=1.2 tracer=true end=wall
-794 impact soldierId=4 weapon=longshot x=43 y=8.8198801929 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+794 shot soldierId=4 weapon=longshot x=4.05 y=7.395703125 z=1.2 angle=0 burst=2 mag=2 tracer=true spread=0.14
+794 bullet soldierId=4 weapon=longshot x0=4.04913593261 y0=7.42652077446 x1=43 y1=9.61245326139 z=1.2 tracer=true end=wall
+794 impact soldierId=4 weapon=longshot x=43 y=9.61245326139 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
 794 view 91dcbf35
 795 view 54332067
 796 view f8d9503c
@@ -992,9 +992,9 @@
 887 view 1eb8e418
 888 view 1eb8e418
 889 view 1eb8e418
-890 shot soldierId=4 weapon=longshot x=4.05 y=6.9869140625 z=1.2 angle=0 burst=3 mag=1 tracer=true spread=0.09
-890 bullet soldierId=4 weapon=longshot x0=4.04989180071 y0=6.97600500589 x1=43 y1=6.20329129268 z=1.2 tracer=true end=wall
-890 impact soldierId=4 weapon=longshot x=43 y=6.20329129268 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+890 shot soldierId=4 weapon=longshot x=4.05 y=6.9869140625 z=1.2 angle=0 burst=3 mag=1 tracer=true spread=0.14
+890 bullet soldierId=4 weapon=longshot x0=4.04973819661 y0=6.96994599883 x1=43 y1=5.7677182357 z=1.2 tracer=true end=wall
+890 impact soldierId=4 weapon=longshot x=43 y=5.7677182357 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
 890 view 13f55b6b
 891 view 13f55b6b
 892 view 13f55b6b
@@ -1099,9 +1099,9 @@
 983 view 13f55b6b
 984 view 13f55b6b
 985 view 13f55b6b
-986 shot soldierId=4 weapon=longshot x=4.05 y=6.9869140625 z=1.2 angle=0 burst=4 mag=0 tracer=true spread=0.09
-986 bullet soldierId=4 weapon=longshot x0=4.04992147474 y0=6.97762042943 x1=43 y1=6.31936692488 z=1.2 tracer=true end=wall
-986 impact soldierId=4 weapon=longshot x=43 y=6.31936692488 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
+986 shot soldierId=4 weapon=longshot x=4.05 y=6.9869140625 z=1.2 angle=0 burst=4 mag=0 tracer=true spread=0.14
+986 bullet soldierId=4 weapon=longshot x0=4.04980999469 y0=6.97245827677 x1=43 y1=5.94836703396 z=1.2 tracer=true end=wall
+986 impact soldierId=4 weapon=longshot x=43 y=5.94836703396 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
 986 view b73634ce
 987 view b73634ce
 988 view b73634ce

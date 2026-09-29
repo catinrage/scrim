@@ -16,7 +16,6 @@
  * default. A reset keeps them.
  */
 import { Emitter } from "../core/events";
-import { stepSmokes } from "./smoke-clouds";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
@@ -80,14 +79,13 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
  * What else runs in each phase of the tick, before its entities step: the
- * status effects (sim/damage/status-phase.ts: the soldiers', then any entity's),
- * and the smoke clouds, not yet on the entity store. The phases keep the
- * order of before the store: loose weapons, racks, dummies, statuses (the
- * flash's whiteout fading), grenades, smoke.
+ * status effects (sim/damage/status-phase.ts: the soldiers', then any
+ * entity's). The phases keep the order of before the store: loose weapons,
+ * racks, dummies, statuses (the flash's whiteout fading), grenades, areas
+ * (smoke: sim/areas/).
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
   [PHASE.Status]: stepStatuses,
-  [PHASE.Area]: stepSmokes,
 };
 
 export class Sim implements SimContext {

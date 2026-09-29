@@ -279,7 +279,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("swelling-1.5s");
     await hold(page, 2.5);
     await snap("full-4s");
-    const size = (await run(page, `JSON.stringify(__echo.game.sim.state.smokes.map((c) => ({ age: c.age, radius: c.radius })))`)) as string;
+    const size = (await run(page, `JSON.stringify(__echo.game.sim.world.sightBlockers().map((c) => ({ age: c.age, radius: c.radius })))`)) as string;
     console.log(`[fx] clouds: ${size}; puffs drawn ${(await stats(page)).smokePuffs}`);
     await hold(page, 9);
     await snap("holding-13s");

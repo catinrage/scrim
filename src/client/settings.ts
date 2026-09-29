@@ -58,6 +58,9 @@ export interface SandboxSettings {
   // appended (sandbox panel › Rules)
   /** Teammates' bullets, blades and blasts hurt each other (SimRules.friendlyFire). */
   friendlyFire: boolean;
+  // appended (the playtest round: sandbox panel › Bots, `?difficulty=`)
+  /** How well bots fight: a BOT_DIFFICULTIES id, "easy" .. "expert" (SimRules.botDifficulty). */
+  botDifficulty: string;
 }
 
 /** How the crouch key works: held down, or pressed on and off. */
@@ -95,4 +98,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   skinTaskForce: "taskforce",
   crouch: "hold",
   friendlyFire: false,
+  botDifficulty: "normal",
 };

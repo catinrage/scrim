@@ -283,6 +283,10 @@ const HANDLERS: Handlers = {
     out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
   },
   incoming: silent,
+  // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
+  // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
+  area: silent,
+  areaEnd: silent,
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
     out.push(cue("portal", e.x, e.y, { z: 1, variant: "open", amount: e.end, local: e.owner === w.localId }));

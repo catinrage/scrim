@@ -5,7 +5,9 @@
  * `whizz` of soldiers it passed close to, its `bullet` (tracer), and what it
  * did at the end — an `impact` on a wall or the floor, or a `hit` on a body.
  * A bullet through a smoke cloud carves a tunnel along its line
- * (`smokeCarve`, sim/smoke-carve.ts).
+ * (`smokeCarve`, sim/smoke-carve.ts). A round that hits a soldier jolts its
+ * aim by its ammunition's `punch` (sim/punch.ts); the rounds leave along the
+ * wielder's aim, the shooter's own punch included.
  *
  * Bullets leave the wielder's muzzle height (a soldier's chest: AIM_HEIGHT
  * standing, lower crouched, sim/stance.ts) and fly through the aim point
@@ -21,8 +23,10 @@ import { AMMO } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
+import { PUNCH } from "../punch";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
+import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
@@ -54,7 +58,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   item.mag--;
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
@@ -91,14 +95,14 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const link = roundInto(ctx, r);
     ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, ...(link ? { portal: link.from.id } : NO_PORTAL) });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
-    if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
+    carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (link) {
-      roundOnward(ctx, w, def, action, link, r, angle, tracer, mode, heard);
+      roundOnward(ctx, w, def, action, item, link, r, angle, tracer, mode, heard);
       continue;
     }
     if (r.target) {
       const target = r.target;
-      roundHits(ctx, w, def, action, target, r, angle, w.x, w.y, r.t);
+      roundHits(ctx, w, def, action, item, target, r, angle, w.x, w.y, r.t);
       // A body that just fell no longer stops (or hears) the next pellet.
       if (!standing(ctx, target)) {
         targets = targets.filter((t) => t !== target);
@@ -115,10 +119,22 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
 const NO_PORTAL: { readonly portal?: number } = {};
 
 /**
- * A round of `action` from `def` strikes body `target` where line `r` ended, flying along `angle` from (ox, oy) —
+ * A round of `action` from `item` strikes body `target` where line `r` ended, flying along `angle` from (ox, oy) —
  * the muzzle's ray, or a portal's other end —, `distance` m in all (its falloff).
  */
-export function roundHits(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, target: Target, r: RayResult & { z: number }, angle: number, ox: number, oy: number, distance: number): void {
+export function roundHits(
+  ctx: SimContext,
+  w: Wielder,
+  def: ItemDef,
+  action: HitscanAction,
+  item: ItemInstance,
+  target: Target,
+  r: RayResult & { z: number },
+  angle: number,
+  ox: number,
+  oy: number,
+  distance: number,
+): void {
   applyDamage(ctx, target.id, {
     attackerId: w.id,
     source: def.id,
@@ -135,6 +151,8 @@ export function roundHits(ctx: SimContext, w: Wielder, def: ItemDef, action: Hit
     // How far off its centre the ray passed: the body's hit zone (sim/damage/profiles.ts).
     offset: rayOffset(target, ox, oy, angle),
     ...(action.armourPierce !== undefined ? { armourPierce: action.armourPierce } : {}),
+    // The round jolts the aim of a soldier it hits (sim/punch.ts).
+    punch: punchOf(def, item),
   });
 }
 
@@ -152,6 +170,12 @@ export function rayOffset(t: Readonly<Pick<Target, "x" | "y" | "r">>, x: number,
 function penetrationOf(def: ItemDef): number {
   const round = def.ammo?.types[0];
   return round === undefined ? 0 : AMMO.get(round).penetration;
+}
+
+/** The aim punch per point of damage of the round `item` is loaded with (its ammunition's; else its first type's, else PUNCH's). */
+function punchOf(def: ItemDef, item: ItemInstance): number {
+  const round = AMMO.find(item.ammo) ?? AMMO.find(def.ammo?.types[0] ?? "");
+  return round?.punch ?? PUNCH.perPoint;
 }
 
 /**
