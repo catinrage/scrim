@@ -51,6 +51,12 @@ export interface DamageInfo {
   offset?: number;
   /** The hit zone it struck (a profile's `zones`, set by `resist`): "centre", "body", "graze". */
   zone?: string;
+  // appended (Phase 3 pistols: CS2's armour penetration)
+  /**
+   * Share of it that goes through worn body armour to health (0..1: a gun's `armourPierce`, CS's armour
+   * penetration). Absent: the wearer's profile says (a soldier's kevlar takes half).
+   */
+  armourPierce?: number;
 }
 
 /** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */

@@ -99,8 +99,9 @@ function spawnSquare(b: MapBuilder): void {
   colonnade(b, rect(182, 64, 4, 13), { floor: "paving", side: "w", every: 3, wall: "sandstone" });
   // The raiders' rifle on the first rack (CS: the terrorists' AK).
   b.prop("rack", 185.4, 66.5, { rot: Math.PI, weapon: "ak47" });
-  b.prop("rack", 185.4, 70.5, { rot: Math.PI, weapon: "longshot" });
-  b.prop("rack", 185.4, 74.5, { rot: Math.PI, weapon: "scattergun" });
+  // (CS: the terrorists' auto-sniper and their own shotgun.)
+  b.prop("rack", 185.4, 70.5, { rot: Math.PI, weapon: "g3sg1" });
+  b.prop("rack", 185.4, 74.5, { rot: Math.PI, weapon: "sawedoff" });
   b.prop("lantern", 184, 68.5).prop("lantern", 184, 72.5);
   b.block(rect(185, 64, 1, 1), "low", { wall: "crate" });
   b.block(rect(185, 76, 1, 1), "low", { wall: "crate" });
