@@ -11,6 +11,9 @@ client half and the Dust Valley builder were in the working tree; crouch had not
 
 **Status:** P0 (groundwork) has landed — the import rule, `sim/registry.ts`, the golden master in `tests/golden/`
 and the three splits; §5.2 says what, and what the next packages need to know. P1, P3a, P6a, P7a and P7b can start.
+P1 (the world) has landed too: dummies, grenades, weapons on the floor, racks and item spawns are entities on one
+store, and the sim's queries go through the spatial hash (§5.2 P1 says what the next packages need to know); P2,
+P3b (with P3a), P4 (with P2.1, P3a.2) and P7c can start.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1556,6 +1559,65 @@ need to know:
    before and after).
 7. `placements.ts`: `SPAWNERS` for the `item` placement (item spawns are racks); other placement kinds wait for their
    entity kinds.
+
+*Landed* (`4d68f7f`, `4c8d32a`, `92abc13`, `3f154bf`, `4df83fc`, `dfe0955`, `c6c56e4`; the soak `80d6213`), as
+planned; the golden master matched byte for byte at every step, `tests/sim-world-soak.test.ts` runs every golden script
+with `verify()` after each tick, and the shot scenarios that show dummies, grenades, pickups, fights and the HUD's
+pickup hint stayed within their run-to-run noise (what they log of the sim matched to the last digit). What the
+packages after it need to know:
+
+- **The store** (`sim/world/`): `state.entities` in id order; `ctx.world` (`World`): `spawn` (the next `nextId`,
+  emits `entity`), `place` (what the map puts down at populate: an id from its own range, `MAP_IDS` = 10⁹ and
+  `state.nextMapId`, so racks and item spawns shift no soldier's or object's id — dummies keep `nextId`, as before),
+  `remove(e, reason)` (marks `dead`, emits `entityEnd`; compacted at the phase's end, at once outside a step), `get`
+  (live only), `all(kind)` (id order; a new list after any change), `near` / `along` / `verify`, `soldier(id)`.
+  Reasons so far: `went-off`, `picked-up`, `expired`, `evicted`. Kinds' records are written by one factory each
+  (`spawnGrenade`, `spawnDrop`, `placeRack`, `createDummies`); tests use `tests/world-fixtures.ts` (`dummies`,
+  `grenades`, `pickups`, `loose`, `racks`, `addGrenade`, `addPickup`), page scripts filter `state.entities` by kind.
+- **The registry** is `entityKinds()` (`sim/world/kinds.ts`), not a constant: it fills itself on first use, since
+  the kinds' modules import half the sim and some of it leads back (a pickup's E → `pickup.ts` → the interaction →
+  the kinds). A new kind is one entry in `fill()`, in phase order. `EntityKindDef` gained `begin?(ctx)`, run as its
+  phase starts (the projectile kind gathers the bodies grenades bounce off there); `damage`, `destroyed`, `trigger`
+  and `seats` are not declared yet — P2 and phases 5–8 add them with their first user.
+- **The tick**: soldiers, then `runPhase` for each phase; `PHASE_STEPS` in `sim.ts` holds what is not an entity yet —
+  `decayBlind` in the status phase (P2's statuses replace it), `stepSmokes` in the area phase (P5's areas). An entity
+  made during its own phase first steps next tick (a rack's fresh weapon; later a cluster bomb's bomblets).
+- **The hash** holds every soldier (the fallen too: callers ask `alive`) under `LAYER.Body` and every entity whose
+  kind has layers (dummies `Body`, pickups `Interact`; projectiles and racks none). Synced at the soldiers' stage and
+  each phase start, a soldier also as its turn ends (a respawn is a jump); a query outside `Sim.step` syncs first.
+  Queries return ids ascending; callers put soldiers first (the roster is in id order: `addSoldier` appends,
+  `removeSoldier` splices) and keep their own exact tests, so results are the old scans'. The users: movement bodies
+  (`MOVE_REACH` 2 m), shots (`along` the centre line, padded by range × sin of the widest pellet), blades, blasts,
+  grenade bodies (gathered once as the phase starts — a soldier a blast kills still stops the grenades after it —
+  then only those one tick's flight can reach) and E.
+- **E** is `interact(ctx, s)` (`sim/world/interact.ts`, reached through `pickup.ts`'s `tryPickup` until P3 calls it
+  from `stepHands`): the nearest entity whose kind has an `InteractDef`, within its reach, that it `can` use, with a
+  clear floor line; **ties go to the newest** (today's `<=`, not the lowest id §3.3 says). The pickup kind's `use`
+  is `pickUp`; the HUD's hint asks `interactable()`, the same rule.
+- **The kinds' fields.** `ProjectileEntity`: `def` and `item` (typed `GrenadeKind` until F3/F4 widen them), `team`
+  typed `Team` (until F6), `travelled` and `armed` present but not counted (F4). `PickupEntity`: `item` is today's
+  `WeaponItem` (P3b: an `ItemInstance`), `rack` the id of what holds it. `RackEntity`: `prop` (-1: an item spawn,
+  which the soldier system draws lying on the ground; a rack prop draws its own gun), `weapon`, `shelf`, `pickup`,
+  `timer`. `DummyEntity`: today's fields; its kind has `body()`.
+- **For P3a** (its move of the hand code into `items/` merges onto this): `targetsFor(ctx, shooter, near?)` takes the
+  hash's ids and keeps soldiers first; `fireGun` asks `shotTargets` (an `along` query padded by the widest pellet);
+  `swingKnife` asks `near(range)`; `standing` reads dummies with `world.get`; `throwGrenade` makes its grenade with
+  `spawnGrenade` (returns a `ProjectileEntity`); `tryPickup` is `interact`. Port those into `items/targets.ts`,
+  `items/hitscan.ts`, `items/melee.ts` and `items/throw.ts` — the golden master tells when it is right.
+  **For crouch**: movement bodies come from `near(s, MOVE_REACH)` in `Sim.bodiesNear`, then props, as before; a
+  dummy's `body()` still spans 0–1.8 m (a stance for dummies is not a thing).
+- **For P2**: `damageTarget` finds dummies with `world.get`; move it to the kind's `damage` with `applyDamage`.
+  **For P4**: `explodeHe` / `popFlash` / `popSmoke` take a `ProjectileEntity`; keep the projectile kind's `begin`
+  (gathered bodies) and `bodiesNear` (one tick's reach) when the bounce motion moves. **For P7c**: `kindOf(e)
+  .interpolate` drives the `Interpolator`; per-entity caches can key on `entity` / `entityEnd` (the effects' grenade
+  headings still clear on `explode` / `flash` / `smoke`).
+- **The bench** (`bun tools/bench-world.ts [seconds]`: 64 moving bodies on Dust Valley; allocations from JSC's GC
+  log), back to back before and after P1.6: 64 scripted soldiers 0.39 → 0.28 ms and 499 → 183 KB allocated a tick;
+  32 v 32 bots with their AI 0.55 → 0.42 ms and 608 → 318 KB. What is left in the crowd is mostly `moveSoldier`
+  copying Dust Valley's hundreds of props into every move (`[...bodies, ...map.obstacles]`): the static prop index
+  (§7) is the next win there, and the bots' sight (every pair, every tick) in the fight.
+- **Item spawns** (P1.7) change Dust Valley: its seven `item` placements now hold their guns, and their weapons take
+  `nextId`s before the soldiers'. The golden maps have none.
 
 **P2 — Damage and status (F2)** (damage agent, M; after P1.3)
 1. `damage/`: `DAMAGE_TYPES`, `PROFILES` (soldier, dummy), `DamageInfo`'s four new fields, `applyDamage` for soldiers

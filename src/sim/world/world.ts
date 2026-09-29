@@ -78,11 +78,6 @@ export class World {
     this.rebuild();
   }
 
-  /** Every entity, in id order (the removed ones of this phase included: check `dead`). */
-  get entities(): readonly Entity[] {
-    return this.host.state.entities;
-  }
-
   /**
    * Put a new entity of `kind` into the world: the next id, the header's
    * fields and the kind's own, in the order the caller wrote them (one
@@ -275,11 +270,16 @@ export class World {
   /**
    * Sync, then compare the hash with a fresh build: every soldier and indexed
    * entity bucketed exactly over the cells its reach covers, under its layers,
-   * nothing else in it. [] when sound. Tests (the soaks run it every tick).
+   * nothing else in it; and what the queries' callers rely on — the store and
+   * the roster in id order (soldiers first "in roster order" is ids
+   * ascending). [] when sound. Tests (the soaks run it every tick).
    */
   verify(): string[] {
     this.sync();
     const out = this.hash.problems();
+    const { soldiers, entities } = this.host.state;
+    for (let i = 1; i < soldiers.length; i++) if (soldiers[i]!.id <= soldiers[i - 1]!.id) out.push(`the roster is not in id order at ${i}`);
+    for (let i = 1; i < entities.length; i++) if (entities[i]!.id <= entities[i - 1]!.id) out.push(`the store is not in id order at ${i}`);
     const want = new Map<number, [Thing, number]>();
     for (const s of this.host.state.soldiers) want.set(s.id, [s, LAYER.Body]);
     for (const e of this.host.state.entities) {

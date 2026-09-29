@@ -13,14 +13,12 @@ import { LAYER, type Entity } from "./entity";
 import { entityKinds, kindOf } from "./kinds";
 
 const near: number[] = [];
-let farthest = -1;
 
-/** The longest reach of any kind's E (m). */
+/** The longest reach of any kind's E (m): a handful of kinds, so asked afresh each time (a test may add one). */
 function reachOfAll(): number {
-  if (farthest < 0) {
-    const kinds = entityKinds();
-    for (const id in kinds) farthest = Math.max(farthest, kinds[id]!.interact?.reach ?? 0);
-  }
+  let farthest = 0;
+  const kinds = entityKinds();
+  for (const id in kinds) farthest = Math.max(farthest, kinds[id]!.interact?.reach ?? 0);
   return farthest;
 }
 
