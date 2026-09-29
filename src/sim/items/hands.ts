@@ -2,7 +2,7 @@
  * A soldier's hands, once per tick for each living soldier after movement
  * (docs/design/foundation.md §3.5 "One tick of a soldier's hands"):
  *
- *   timers → switching (keys, wheel, Q, a given item) → E pickup / G drop →
+ *   timers (the aim punch settling: sim/punch.ts) → switching (keys, wheel, Q, a given item) → E pickup / G drop →
  *   a channel under way (sim/items/channel.ts), or worn equipment toggled
  *   (`Command.equip`) → reload → the spin of the item in hand → its actions,
  *   unless a channel keeps the hands busy → spread / recoil recovery →
@@ -21,6 +21,7 @@ import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { dropHeld, tryPickup } from "../pickup";
+import { settlePunch } from "../punch";
 import { canReload, startReload, stepReload } from "./reload";
 import { recoverAccuracy } from "./spread";
 import type { Soldier } from "../state";
@@ -44,6 +45,8 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   s.fireCooldown -= TICK_DT;
   s.drawTimer = Math.max(0, s.drawTimer - TICK_DT);
   s.actionTimer = Math.max(0, s.actionTimer - TICK_DT);
+  // A hit's jolt to the aim eases back (sim/punch.ts): the hands below use what is left of it.
+  settlePunch(s, TICK_DT);
 
   handleSwitching(ctx, s, cmd);
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
