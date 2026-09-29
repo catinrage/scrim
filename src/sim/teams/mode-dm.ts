@@ -74,11 +74,12 @@ export const DM: GameModeDef<MatchState> = {
   setup: (ctx, options) => startMatch(ctx, options),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnAway(ctx, s, joining),
-  respawnDelay: rulesDelay,
+  // (Closures, not the functions themselves: the modes' modules import each other through the sim, so nothing here is read before a call.)
+  respawnDelay: (ctx, s) => rulesDelay(ctx, s),
   onKill: (ctx, victim, info, st, assist) => {
     if (playing(st)) scoreEnemyKill(ctx, victim, info, assist, false);
   },
-  onDeath: flingGun,
+  onDeath: (ctx, victim, info) => flingGun(ctx, victim, info),
   frozen: (_ctx, st) => matchOver(st),
   tick: (ctx, st) => tickMatch(ctx, st, PLAYERS_SCORE),
 };
