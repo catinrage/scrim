@@ -25,7 +25,7 @@ export const WEAPON_KIND: Readonly<Record<WeaponId, number>> = {
 };
 
 /** How steeply a kneeling boot stands on its toes (rad at `RigPose.toes` 1). */
-export const TOES_PITCH = 0.95;
+export const TOES_PITCH = 0.7;
 
 /** Floats in a uExtra array (16 vec4). */
 export const EXTRA_FLOATS = 64;
