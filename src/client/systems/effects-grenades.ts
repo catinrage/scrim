@@ -8,6 +8,8 @@
  * the cloud starts (effects-blasts).
  */
 import { GRENADE } from "../../sim/grenade-physics";
+import { THROW } from "../../sim/grenade-throw";
+import { throwHeight } from "../../sim/stance";
 import { PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
@@ -44,19 +46,21 @@ const TRAIL: Readonly<Record<GrenadeKind, RGB>> = { he: scale(ARC_COLOR.he, 0.22
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
 
 /** The last predicted throw and what it was predicted from: while nothing changes it is not run again. */
-const last = { map: null as GameMap | null, x: NaN, y: NaN, aim: NaN, dist: NaN, kind: "he" as GrenadeKind, arc: null as ArcPrediction | null };
+const last = { map: null as GameMap | null, x: NaN, y: NaN, z: NaN, aim: NaN, dist: NaN, kind: "he" as GrenadeKind, arc: null as ArcPrediction | null };
 
-/** The throw at the aim point (`dist` m along `aim`): the sim's throwArc, exactly the throw. */
+/** The throw at the aim point (`dist` m along `aim`) from the soldier's hand (lower crouched): the sim's throwArc, exactly the throw. */
 function predicted(map: GameMap, s: Soldier, aim: number, dist: number): ArcPrediction {
   const c = last;
-  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.aim === aim && c.dist === dist && c.kind === s.grenadeKind) return c.arc;
+  const z = throwHeight(s, THROW.height);
+  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.z === z && c.aim === aim && c.dist === dist && c.kind === s.grenadeKind) return c.arc;
   c.map = map;
   c.x = s.x;
   c.y = s.y;
+  c.z = z;
   c.aim = aim;
   c.dist = dist;
   c.kind = s.grenadeKind;
-  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist }, s.grenadeKind);
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, s.grenadeKind);
   return c.arc;
 }
 

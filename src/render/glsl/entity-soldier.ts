@@ -10,15 +10,18 @@
  *
  * uP[0]: base x, y (where it stands, or where it lies fallen), team, local player (0/1)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
- * uP[2]: rim strength, weapon light on (0/1), skin (which of its team's), 0
+ * uP[2]: rim strength, weapon light on (0/1), skin (which of its team's), crouch (0 standing .. 1 crouched)
  * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { SOLDIER_HEADS } from "./entity-soldier-heads";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
 import { WEAPON_GLSL } from "./entity-weapon";
+import { CROUCH } from "../../sim/stance";
 
 export const SOLDIER_FS = /* glsl */ `${SOLDIER_PRELUDE}
+// The crouch round: a crouched soldier's eyes are this much lower (sim/stance.ts), where its fog of war is judged.
+#define CROUCH_EYE_DROP ${CROUCH.eyeDrop.toFixed(3)}
 ${WEAPON_GLSL}
 ${SOLDIER_PARTS}
 ${SOLDIER_HEADS}
@@ -48,6 +51,7 @@ void main() {
   float dim = max(night, coveredAt(base) * SHADE_DIM);
   palette(uP[0].z, uP[2].z, dim);
   gVeilFloor = uP[0].w > 0.5 ? VEIL_LOCAL : 0.0;
+  gCrouch = uP[2].w;
 
   vec3 pelvis = uExtra[0].xyz;
   float hipYaw = uExtra[0].w;
@@ -82,8 +86,8 @@ void main() {
   Surf s = surfEmpty();
 
   // Boots and legs.
-  boot(s, uExtra[6].xyz, uExtra[4].w, px, fallen);
-  boot(s, uExtra[7].xyz, uExtra[5].w, px, fallen);
+  boot(s, uExtra[6].xyz, uExtra[4].w, 0.0, px, fallen);
+  boot(s, uExtra[7].xyz, uExtra[5].w, uExtra[7].w, px, fallen);
   // Shins, then thighs (left, right).
   for (int i = 0; i < 4 + LOOP_ZERO; i++) {
     bool left = i == 0 || i == 2;
@@ -150,6 +154,7 @@ void main() {
   // Rim: a faint sheen on the silhouette by day, a team-tinted moonlit edge at night.
   float rim = uP[2].x * (0.35 + 0.4 * dim);
   vec3 rimCol = mix(vec3(0.9, 0.88, 0.82), mix(vec3(0.45, 0.58, 0.95), TEAM * 2.0 + 0.1, 0.25), night);
-  bodyOutAt(s, base, EYE_H, rim, rimCol, uP[1].y);
+  // Judged at its eyes, as the client's canSeeSoldier does (lower crouched): a body drawn is never greyed.
+  bodyOutAt(s, base, EYE_H - CROUCH_EYE_DROP * gCrouch, rim, rimCol, uP[1].y);
 }
 `;

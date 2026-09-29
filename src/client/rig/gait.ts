@@ -58,6 +58,8 @@ export interface GaitInput {
   /** Rest spots of the left and right foot in the hip frame (forward, right). */
   rest: readonly (readonly [number, number])[];
   dt: number;
+  /** Steps this share of their usual length (1 when absent; shorter crouched: rig/crouch.ts). */
+  stride?: number;
 }
 
 export const GAIT = {
@@ -111,18 +113,18 @@ export function createGait(x: number, y: number, hipYaw: number, rest: GaitInput
 }
 
 /** Step length for a speed: short shuffles when slow, the full stride from a brisk walk up. */
-export const stepLength = (speed: number): number => clamp(0.2 + speed * 0.22, GAIT.minStep, GAIT.maxStep);
+export const stepLength = (speed: number, k = 1): number => clamp(0.2 + speed * 0.22, GAIT.minStep, GAIT.maxStep) * k;
 
 /** Where foot i wants to be: its rest spot, a little over half a step ahead along the movement. */
 function footTarget(i: 0 | 1, inp: GaitInput, speed: number, moving: number): { x: number; y: number; yaw: number } {
   const spot = restSpot(i, inp.x, inp.y, inp.hipYaw, inp.rest);
   if (speed < 1e-4) return spot;
-  const lead = stepLength(speed) * GAIT.lead * moving;
+  const lead = stepLength(speed, inp.stride) * GAIT.lead * moving;
   return { x: spot.x + (inp.vx / speed) * lead, y: spot.y + (inp.vy / speed) * lead, yaw: spot.yaw };
 }
 
 /** Seconds a stride swing takes at this speed (it fits in the time the body takes to cover a step). */
-const swingTime = (speed: number): number => clamp((GAIT.swingShare * stepLength(speed)) / Math.max(speed, 0.1), GAIT.minSwing, GAIT.maxSwing);
+const swingTime = (speed: number, k = 1): number => clamp((GAIT.swingShare * stepLength(speed, k)) / Math.max(speed, 0.1), GAIT.minSwing, GAIT.maxSwing);
 
 /**
  * Swinging feet travel toward where their target will be when they come
@@ -132,7 +134,7 @@ function swingFeet(g: Gait, inp: GaitInput, targets: readonly { x: number; y: nu
   for (const i of [0, 1] as const) {
     const f = g.feet[i];
     if (f.t < 0) continue;
-    if (g.striding) f.dur = Math.min(f.dur, swingTime(speed));
+    if (g.striding) f.dur = Math.min(f.dur, swingTime(speed, inp.stride));
     const tg = targets[i]!;
     const ahead = f.dur * (1 - f.t);
     f.toX = tg.x + inp.vx * ahead;
@@ -167,7 +169,7 @@ function lift(g: Gait, i: 0 | 1, dur: number, height: number): void {
 export function stepGait(g: Gait, inp: GaitInput): void {
   const speed = Math.hypot(inp.vx, inp.vy);
   const moving = smoothstep(GAIT.moveFrom, GAIT.moveTo, speed);
-  const step = stepLength(speed);
+  const step = stepLength(speed, inp.stride);
   const targets = [footTarget(0, inp, speed, moving), footTarget(1, inp, speed, moving)] as const;
   swingFeet(g, inp, targets, speed);
   const off = [0, 1].map((i) => {
@@ -188,7 +190,7 @@ export function stepGait(g: Gait, inp: GaitInput): void {
       const swinging = g.feet[0].t >= 0 ? 0 : g.feet[1].t >= 0 ? 1 : null;
       if (swinging === null) {
         // Starting off: the foot further from its spot leads at once, quickly (the body is at speed in 0.1 s).
-        lift(g, off[0]!.d >= off[1]!.d ? 0 : 1, Math.min(swingTime(speed), GAIT.startSwing), height);
+        lift(g, off[0]!.d >= off[1]!.d ? 0 : 1, Math.min(swingTime(speed, inp.stride), GAIT.startSwing), height);
         return;
       }
       // A shuffle under way becomes the first step, quickened.
@@ -204,14 +206,14 @@ export function stepGait(g: Gait, inp: GaitInput): void {
     const next = otherFoot(g.last);
     const prev = g.feet[g.last];
     if (g.feet[next].t < 0 && (prev.t < 0 || prev.t > GAIT.overlap) && behindSpot(g, next, inp, speed) >= lead) {
-      lift(g, next, swingTime(speed), height);
+      lift(g, next, swingTime(speed, inp.stride), height);
       return;
     }
     // A planted foot left far off its spot (a sharp turn, a shove) goes as the other comes down.
     for (const i of [0, 1] as const) {
       const o = g.feet[otherFoot(i)];
       if (g.feet[i].t < 0 && off[i]!.d > step * GAIT.catchUp && (o.t < 0 || o.t > 0.5)) {
-        lift(g, i, swingTime(speed), height);
+        lift(g, i, swingTime(speed, inp.stride), height);
         return;
       }
     }
