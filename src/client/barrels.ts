@@ -22,8 +22,8 @@ import { held, type ItemInstance } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
 import { lookOf } from "./looks";
 
-/** Rad a second the barrels turn at full spin (4 turns a second), and the most a frame may turn them. */
-export const SPIN_RATE = 26;
+/** Rad a second the barrels turn at full spin (almost 4 turns a second: 23° a 60 Hz frame), and the most a frame may turn them. */
+export const SPIN_RATE = 24;
 export const MAX_STEP = 0.42;
 
 /** What a soldier's hands show of its gun. */
