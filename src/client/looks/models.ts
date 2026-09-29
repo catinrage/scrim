@@ -1,0 +1,25 @@
+/**
+ * The model registries (P7b): MATERIALS and MODELS, filled here in one fixed
+ * order whatever imports this first, deep-frozen (sim/registry.ts). A model's
+ * row in the atlas is its index + 1 (row 0 holds the materials, and "no
+ * model"). What each item is drawn with is model-items.ts.
+ *
+ * APPEND ONLY: a new model at the end of its family's list, a new family at
+ * the end of MODELS.
+ */
+import { Registry } from "../../sim/registry";
+import { LEGACY_MODELS } from "./model-legacy";
+import { MATERIAL_DEFS } from "./model-materials";
+import type { MaterialDef, ModelDef, ModelId } from "./model-types";
+
+export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
+
+export const MODELS = new Registry<ModelDef>("model").add(...LEGACY_MODELS);
+
+/** The atlas row of model `id` (row 0 is "none"). */
+export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;
+
+/** The model drawn at atlas row `row`, or undefined for row 0 and rows past the end. */
+export const modelAt = (row: number): ModelDef | undefined => MODELS.all[row - 1];
+
+export type { MaterialDef, ModelDef, ModelId, PartDef } from "./model-types";

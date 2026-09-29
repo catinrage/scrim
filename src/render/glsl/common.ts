@@ -7,7 +7,10 @@ import { HEIGHT_UNITS_PER_METRE, MAX_TILE_HEIGHT, TILE_FLAG } from "../../sim/ma
  * the uniform block now comes from frame-uniforms.ts (lights instead of waves).
  */
 
-/** Texture units, shared by every program (renderer binds samplers by name). faceSlots, faceAtlas: the wall-face decals (effects track, appended). */
+/**
+ * Texture units, shared by every program (renderer binds samplers by name). faceSlots, faceAtlas: the wall-face
+ * decals (effects track, appended); models: the model atlas (render/model-atlas.ts, P7b, appended).
+ */
 export const TEX_UNIT = {
   tiles: 0,
   wallDist: 1,
@@ -20,6 +23,7 @@ export const TEX_UNIT = {
   afterimage: 8,
   faceSlots: 9,
   faceAtlas: 10,
+  models: 11,
 } as const;
 
 export const HEADER = /* glsl */ `#version 300 es

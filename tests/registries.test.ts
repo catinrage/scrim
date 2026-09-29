@@ -8,13 +8,14 @@ import { UI_SYSTEMS } from "../src/client/systems/registry-ui";
 import { WORLD_SYSTEMS } from "../src/client/systems/registry-world";
 import { ENTITY_SHADERS } from "../src/render/glsl/entities";
 import { EFFECTS_ENTITY_SHADERS } from "../src/render/glsl/entities-effects";
+import { LOOKS_ENTITY_SHADERS } from "../src/render/glsl/entities-looks";
 import { SOLDIER_ENTITY_SHADERS } from "../src/render/glsl/entities-soldier";
 import { WORLD_ENTITY_SHADERS } from "../src/render/glsl/entities-world";
 import { SCENARIOS } from "../tools/scenarios";
 
 describe("per-track registries", () => {
   test("entity shader ids are unique across the track lists (a clash would silently drop a shader)", () => {
-    const lists: readonly object[] = [WORLD_ENTITY_SHADERS, SOLDIER_ENTITY_SHADERS, EFFECTS_ENTITY_SHADERS];
+    const lists: readonly object[] = [WORLD_ENTITY_SHADERS, SOLDIER_ENTITY_SHADERS, EFFECTS_ENTITY_SHADERS, LOOKS_ENTITY_SHADERS];
     const total = lists.map((l) => Object.keys(l).length).reduce((a, b) => a + b, 0);
     expect(Object.keys(ENTITY_SHADERS)).toHaveLength(total);
   });

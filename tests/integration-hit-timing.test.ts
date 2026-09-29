@@ -32,7 +32,7 @@ function stage() {
   return { ...h, me, viper };
 }
 
-const loose = (h: ReturnType<typeof stage>) => h.renderer.frames.at(-1)!.entities.filter((e) => e.shader === "weapon" && e.order === 3).length;
+const loose = (h: ReturnType<typeof stage>) => h.renderer.frames.at(-1)!.entities.filter((e) => e.shader === "model" && e.order === 3).length;
 
 describe("hit feedback waits for the tracer", () => {
   test("a 24 m kill: the body falls, the gun flies and the marker, number and feed row show when the round lands", () => {
@@ -75,17 +75,18 @@ describe("hit feedback waits for the tracer", () => {
     while (viper.alive) game.advance(DT);
     game.forced = null;
     while (loose(h) === 0) game.advance(DT);
-    const gun = () => h.renderer.frames.at(-1)!.entities.find((e) => e.shader === "weapon" && e.order === 3)!;
+    const gun = () => h.renderer.frames.at(-1)!.entities.find((e) => e.shader === "model" && e.order === 3)!;
     const drop = game.sim.world.all(PICKUP).find((d) => d.rack < 0)!;
     // Drawn about a tracer's flight behind the sim: close to the hands, well short of the sim's gun.
+    // Where a model on the floor lies: uP[3].xy (render/glsl/entity-model.ts).
     const first = gun().params;
-    const drawn = Math.hypot(first[0]! - 29.5, first[1]! - 4.5);
+    const drawn = Math.hypot(first[12]! - 29.5, first[13]! - 4.5);
     expect(drawn).toBeLessThan(0.15);
     expect(Math.hypot(drop.x - 29.5, drop.y - 4.5)).toBeGreaterThan(drawn + 0.2);
     // Once it has settled, it is drawn where the sim has it.
     for (let i = 0; i < 240 * 3; i++) game.advance(DT);
     const last = gun().params;
-    expect(Math.hypot(last[0]! - drop.x, last[1]! - drop.y)).toBeLessThan(1e-3);
+    expect(Math.hypot(last[12]! - drop.x, last[13]! - drop.y)).toBeLessThan(1e-3);
   });
 
   test("a respawn before a long shot's fall shows plays the fall first (a corpse is left)", () => {
