@@ -46,7 +46,10 @@ export type Action =
   | "slot6"
   | "slot7"
   // appended (foundation P3c): the gadget, the arm slot's action (the riot shield's bash)
-  | "gadget";
+  | "gadget"
+  // appended (Phase 6: worn equipment): pull the gas mask on or off (the face slot), night vision down or up (the eyes)
+  | "mask"
+  | "nightVision";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -83,6 +86,9 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   KeyC: ["crouch"],
   // The gadget (foundation P3c): the arm slot's action.
   KeyV: ["gadget"],
+  // Worn equipment (Phase 6): the gas mask on the face slot, night vision on the eyes.
+  KeyX: ["mask"],
+  KeyN: ["nightVision"],
 };
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */
