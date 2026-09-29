@@ -87,6 +87,8 @@ export interface SoldierLook {
    * crouched, as `canSeeSoldier` does) and shades its lower body as a standing one's.
    */
   crouch: number;
+  /** What it wears, as drawn (Phase 6, client/kit-worn.ts): mask, goggles, their glow, a wrap → uP[3]; null: nothing. */
+  kit: readonly number[] | null;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -148,7 +150,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     set4(P0, x, y, look.row, look.local ? 1 : 0),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
     set4(P2, look.rim, look.flashlight ? 1 : 0, 0, look.crouch),
-    undefined,
+    look.kit ?? undefined,
     buf.pose,
   ).depth = true;
 }

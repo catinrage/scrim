@@ -310,11 +310,20 @@ export interface ItemLook {
   readonly channel?: ChannelLook;
 }
 
-/** How a channel on an item is named on the channel bar. */
+/**
+ * How the hands work a channel on an item (client/rig/kit-hands.ts; Phase 6): the roll wound round the left forearm
+ * (`wrap`: it leaves the wrap on the arm, client/kit-worn.ts), a case opened low in front (`case`), a crate set down on
+ * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`).
+ */
+export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow";
+
+/** How a channel on an item is named on the channel bar, and how the hands work it. */
 export interface ChannelLook {
   readonly label: string;
   /** A worn toggle taking it off (absent: `label` either way). */
   readonly off?: string;
+  /** How the hands work it (absent: they hold still). */
+  readonly hands?: ChannelHandsId;
 }
 
 /**

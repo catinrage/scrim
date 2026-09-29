@@ -226,6 +226,18 @@ export interface PostParams {
   scopeLane?: number;
   /** Scoped and moving: how blurred the view through the scope is (0 sharp .. 1 fully blurred). */
   scopeBlur?: number;
+  // appended (Phase 6: equipment; P7d: status looks — client/systems/kit-view.ts)
+  /** Night vision, 0 off .. 1 on: the green phosphor view (glsl/post.ts nightVision); `nvFlare` its warm-up flare. */
+  nv?: number;
+  nvFlare?: number;
+  /** A gas mask worn, 0 .. 1: the view through its two eyes, a little narrower. */
+  mask?: number;
+  /** The local player's statuses on screen, 0..1: on fire (a hot edge), gassed (a sickly blur and tears), a wound's pulse. */
+  burn?: number;
+  gas?: number;
+  bleed?: number;
+  /** The bloom's bright pass (1 when absent); night vision lowers it so lights bloom hard. */
+  bloomThreshold?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

@@ -56,6 +56,7 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
+import { KitWorn } from "../kit-worn";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -116,7 +117,10 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
+  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, kit: null };
+  /** What each soldier wears, as drawn (client/kit-worn.ts: a mask, goggles, a bandage's wrap), and its scratch. */
+  const worn = new KitWorn();
+  const kit = [0, 0, 0, 0];
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
@@ -162,6 +166,7 @@ export function soldierSystem(): ClientSystem {
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
     unsub.push(tracers.follow(ev));
+    unsub.push(worn.follow((type, fn) => ev.on(type, fn)));
     publishPunches(punches);
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
@@ -355,6 +360,7 @@ export function soldierSystem(): ClientSystem {
       look.lie = lie;
       look.held = 0;
       look.crouch = 0;
+      look.kit = null;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
@@ -379,6 +385,7 @@ export function soldierSystem(): ClientSystem {
       look.lie = b.rig.dead ? b.lie : null;
       look.held = wieldedRow(s.id);
       look.crouch = s.alive ? s.crouch : 0;
+      look.kit = worn.pack(s, kit);
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }

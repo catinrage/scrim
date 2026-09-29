@@ -12,11 +12,13 @@
  * uP[0]: base x, y (where it stands, or where it lies fallen), palette row (its team look's first row + its skin), local player (0/1)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
  * uP[2]: rim strength, weapon light on (0/1), (free: was the skin, the row holds it), crouch (0 standing .. 1 crouched)
+ * uP[3]: worn kit (Phase 6, entity-soldier-kit.ts): gas mask, night vision (1 + down), its lenses' glow, a bandage's wrap
  * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { SOLDIER_HEADS } from "./entity-soldier-heads";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
+import { SOLDIER_KIT } from "./entity-soldier-kit";
 import { WEAPON_GLSL } from "./entity-weapon";
 import { CROUCH } from "../../sim/stance";
 
@@ -26,6 +28,7 @@ export const SOLDIER_FS = /* glsl */ `${SOLDIER_PRELUDE}
 ${WEAPON_GLSL}
 ${SOLDIER_PARTS}
 ${SOLDIER_HEADS}
+${SOLDIER_KIT}
 
 /**
  * A limb of cloth (creased) in its pattern (camo(): its kind; the cloth's coordinates round and along it). The body
@@ -145,12 +148,16 @@ void main() {
   drawWeapon(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, mag, px);
   if (mag > 0.5 && mag != 2.0) drawHeld(s, kind, mag, haL, uExtra[14].w, px);
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
+  // A bandage's wrap on the left forearm (Phase 6: uP[3].w).
+  if (uP[3].w > 0.01) wrapArm(s, elL, haL, uP[3].w, fallen, px);
   Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.043, px);
   Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), 0.043, px);
   layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);
   layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.12, 16.0);
 
   headgear(s, head, fh, rh, U, bob, time, seed, px);
+  // Worn equipment over it (Phase 6: uP[3]): a gas mask, night vision.
+  wornHead(s, head, fh, rh, U, bob, night, px);
 
   // Rim: a faint sheen on the silhouette by day, a team-tinted moonlit edge at night.
   float rim = uP[2].x * (0.35 + 0.4 * dim);

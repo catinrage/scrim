@@ -69,6 +69,8 @@ uniform vec4 uPost3;  // flash rgb, flash amount
 uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y down), scope
 uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), scope blur 0..1
 uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
+uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
+uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare, 0, 0
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -86,6 +88,12 @@ vec3 aces(vec3 x) {
 #define SCOPE_BLUR 0.014
 #define SCOPE_BLUR_TAPS 16
 
+/** Night vision's gain: how much the tube amplifies the light (a dark night street reads, a lamp saturates). */
+#define NV_GAIN 7.0
+/** Gas in the eyes: the blur at full (as a share of the scope's widest) and how far the tears warp the edges. */
+#define GAS_BLUR 0.5
+#define GAS_TEARS 0.012
+
 /** The scene through a moving scope: a disc of taps on a golden-angle spiral, turned per pixel so it shows no pattern. */
 vec3 scopeBlur(vec2 uv, float amount) {
   vec2 scale = vec2(uRes.y / uRes.x, 1.0) * amount * SCOPE_BLUR;
@@ -100,15 +108,42 @@ vec3 scopeBlur(vec2 uv, float amount) {
   return sum / float(SCOPE_BLUR_TAPS);
 }
 
+/** Night vision (Phase 6): the tube's picture of the HDR light \`hdr\` — amplified (the dark lifted, the bright
+ * compressed), green phosphor, grain and scintillation heavier where it is dark, its round field. */
+vec3 nightVision(vec3 hdr, vec2 vv) {
+  float lum = dot(hdr, vec3(0.2126, 0.7152, 0.0722));
+  // The intensifier's response: the dark lifted, the bright compressed, contrast kept (shadows stay shadows).
+  float amp = pow(1.0 - exp(-lum * NV_GAIN), 1.35);
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  int f = int(TIME * 60.0);
+  float n = hash1(px + ivec2(f * 97, f * 61)) - 0.5;
+  float spark = step(0.9986, hash1(px / 2 + ivec2(f * 13, f * 29)));
+  float v = clamp(amp + n * (0.04 + 0.12 * (1.0 - amp)) + spark * 0.6 * (1.0 - amp), 0.0, 1.0);
+  vec3 phos = mix(vec3(0.004, 0.024, 0.01), vec3(0.3, 1.05, 0.38), v);
+  phos = mix(phos, vec3(0.82, 1.0, 0.8), smoothstep(0.82, 1.0, v) * 0.7);
+  // The tube's round field: the image falls off toward its rim, then the dark housing.
+  float r = length(vv * vec2(0.86, 1.0));
+  phos *= mix(0.22, 1.0, smoothstep(0.9, 0.45, r));
+  // The phosphor screen's faint honeycomb, only up close to the eye.
+  phos *= 0.94 + 0.06 * step(0.35, fract((gl_FragCoord.x + mod(floor(gl_FragCoord.y * 0.5), 2.0)) * 0.5));
+  return phos;
+}
+
 void main() {
   vec2 uv = vUv;
   vec2 shock = texture(uShock, uv).rg;
   uv += shock;
+  // Gas in the eyes (P7d): tears warp the view toward its edges, rippling.
+  if (uPost7.w > 0.001) {
+    vec2 vc = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+    float wet = smoothstep(0.25, 0.85, length(vc)) * uPost7.w;
+    uv += vec2(gnoise(vc * 5.0 + vec2(0.0, TIME * 0.7)), gnoise(vc * 5.0 + vec2(TIME * 0.5, 7.0))) * GAS_TEARS * wet;
+  }
   vec2 dc = uv - 0.5;
   float r2 = dot(dc, dc);
   vec2 caOff = dc * uPost.z * (0.25 + r2 * 2.5) + shock * 0.12;
   vec3 col;
-  float blur = uPost4.w * uPost5.w;
+  float blur = max(uPost4.w * uPost5.w, uPost7.w * GAS_BLUR);
   if (blur > 0.002) {
     col = scopeBlur(uv, blur);
   } else {
@@ -116,15 +151,43 @@ void main() {
     col.g = texture(uScene, uv).g;
     col.b = texture(uScene, uv + caOff).b;
   }
-  col += texture(uBloom, uv).rgb * uPost.y;
+  // Night vision: the bloom follows its lowered bright pass (the renderer's), so lights bloom hard through the tube.
+  col += texture(uBloom, uv).rgb * uPost.y * (1.0 + uPost7.x * 1.5);
   // Flashbang afterimage: the frozen frame of the bang, fading out.
   col = mix(col, texture(uAfterimage, vUv).rgb * 1.4, uPost4.y);
   col *= uPost.x;
+  vec3 hdr = col;
   col += uPost3.rgb * uPost3.a;
   col = aces(col);
 
   vec2 vv = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
   float edge = smoothstep(0.45, 1.2, length(vv));
+
+  // Night vision (Phase 6): the tube's picture; switching on, a bright green flare as it warms up.
+  if (uPost7.x > 0.001) {
+    vec3 nv = nightVision(hdr + uPost3.rgb * uPost3.a, vv) + vec3(0.3, 0.8, 0.35) * uPost8.y;
+    col = mix(col, nv, uPost7.x);
+  }
+
+  // Gas in the lungs (P7d): a sickly yellow-green cast, the colour draining toward it.
+  if (uPost7.w > 0.001) {
+    float g = uPost7.w;
+    float l = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, vec3(l) * vec3(0.86, 1.02, 0.52) + vec3(0.012, 0.02, 0.0), g * 0.62);
+    col *= 1.0 - edge * g * 0.3;
+  }
+  // On fire (P7d): a hot orange edge closing in, licking and flickering.
+  if (uPost7.z > 0.001) {
+    float lick = gnoise(vv * 3.2 + vec2(0.0, -TIME * 2.3)) * 0.16 + gnoise(vv * 7.0 + vec2(TIME, -TIME * 3.1)) * 0.06;
+    float hot = smoothstep(0.3, 0.95, length(vv) + lick);
+    float flick = 0.82 + 0.18 * sin(TIME * 23.0) * sin(TIME * 7.7);
+    col = mix(col, col * vec3(1.25, 0.72, 0.4) + vec3(0.5, 0.15, 0.015), hot * uPost7.z * flick * 0.85);
+  }
+  // A wound (P7d): the edges throb red with the heart.
+  if (uPost8.x > 0.001) {
+    float throb = smoothstep(0.38, 1.05, length(vv)) * uPost8.x;
+    col = mix(col, col * vec3(0.85, 0.2, 0.2) + vec3(0.12, 0.0, 0.0), throb * 0.6);
+  }
 
   // Low HP: the world drains of colour.
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
@@ -186,8 +249,25 @@ void main() {
     col = mix(col, mix(outside, inside, mask), uPost4.w);
   }
 
-  // Flashbang whiteout.
-  col = mix(col, vec3(1.0), clamp(uPost4.x, 0.0, 1.0));
+  // A gas mask (Phase 6): the view through its two eyes — the dark rubber round them, a glint on their rims, their
+  // glass fogging a little at the bottom with each breath. The middle, between them, stays clear.
+  if (uPost7.y > 0.001) {
+    vec2 eye = vec2(0.4, 0.02);
+    float dl = length((vv - vec2(-eye.x, eye.y)) * vec2(1.0, 0.94));
+    float dr = length((vv - eye) * vec2(1.0, 0.94));
+    float d = min(dl, dr);
+    const float R = 0.535;
+    float inside = 1.0 - smoothstep(R - 0.04, R + 0.035, d);
+    float rim = smoothstep(R - 0.075, R - 0.02, d) * (1.0 - smoothstep(R - 0.02, R + 0.02, d));
+    float breath = 0.5 + 0.5 * sin(TIME * 1.9);
+    float fog = smoothstep(R - 0.3, R - 0.02, d) * smoothstep(-0.02, -0.42, vv.y - eye.y) * (0.12 + 0.3 * breath);
+    vec3 through = mix(col, vec3(0.5, 0.53, 0.55), fog) + vec3(0.85, 0.9, 1.0) * rim * 0.07;
+    vec3 rubber = col * 0.035 + vec3(0.006, 0.007, 0.006);
+    col = mix(col, mix(rubber, through, inside), uPost7.y);
+  }
+
+  // Flashbang whiteout (through night vision, a green-white one).
+  col = mix(col, mix(vec3(1.0), vec3(0.78, 1.0, 0.74), uPost7.x), clamp(uPost4.x, 0.0, 1.0));
 
   float g = hash1(ivec2(gl_FragCoord.xy) + ivec2(int(TIME * 60.0) * 131, int(TIME * 60.0) * 71)) - 0.5;
   col += g * uPost.w * (0.3 + 0.7 * smoothstep(0.0, 0.1, luma));
