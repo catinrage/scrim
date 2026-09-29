@@ -1,8 +1,10 @@
 /**
  * Occlusion rows (PLAN §3 "Light"): a tiny RGBA16F texture, OCC_ANGLES wide
- * and OCC_ROWS tall, rebuilt every frame by one fullscreen pass
+ * and OCC_TEX_ROWS tall, rebuilt every frame by one fullscreen pass
  * (glsl/occlusion.ts). Row 0 is the local player's line of sight from eye
- * height (fog of war; smoke blocks it); row 1 + i is light i's shadow reach.
+ * height (fog of war; smoke blocks it); row 1 + i is light i's shadow reach;
+ * above them, the smoke rows of the lights whose light crosses smoke
+ * (smoke-lights round, glsl/smoke-light.ts).
  * The layout of a texel is documented in occlusion-layout.ts; LIGHTING reads
  * the rows through occRow() / lightShadow() / visibility().
  *
@@ -15,7 +17,7 @@ import type { ProgramRegistry } from "./renderer";
 import { TEX_UNIT } from "./glsl/common";
 import { OCCLUSION_FS } from "./glsl/occlusion";
 import { FULLSCREEN_VS } from "./glsl/scene";
-import { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
+import { OCC_ANGLES, OCC_FAR, OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "./occlusion-layout";
 
 export { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
 
@@ -27,7 +29,7 @@ export class OcclusionMap {
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    this.target = new RenderTarget(gl, OCC_ANGLES, OCC_ROWS, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false, gl.LINEAR);
+    this.target = new RenderTarget(gl, OCC_ANGLES, OCC_TEX_ROWS, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false, gl.LINEAR);
     // Angles wrap around: interpolate across the seam at ±π instead of clamping.
     gl.bindTexture(gl.TEXTURE_2D, this.target.texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -71,6 +73,19 @@ export class OcclusionMap {
     const out = new Float32Array(OCC_ANGLES * OCC_ROWS * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
     gl.readPixels(0, 0, OCC_ANGLES, OCC_ROWS, gl.RGBA, gl.FLOAT, out);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
+  }
+
+  /**
+   * Debug / shot harness: read light `light`'s smoke rows back (OCC_ANGLES × SMOKE_ROW_TEXELS × RGBA
+   * floats, texel 0 of every angle first; glsl/smoke-light.ts). Stalls the GPU; never call per frame.
+   */
+  readSmokeRows(light: number): Float32Array {
+    const { gl } = this;
+    const out = new Float32Array(OCC_ANGLES * SMOKE_ROW_TEXELS * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
+    gl.readPixels(0, SMOKE_ROW0 + SMOKE_ROW_TEXELS * light, OCC_ANGLES, SMOKE_ROW_TEXELS, gl.RGBA, gl.FLOAT, out);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return out;
   }

@@ -21,6 +21,7 @@ import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/f
 import type { EntityShaderId } from "../render/glsl/entities";
 import type { SmokeCloud } from "../sim/state";
 import { limitCarves, smokeDisc } from "./sight-carve";
+import { markSmokeLights } from "./smoke-light";
 import { resetTransientPost } from "./post";
 import { skyAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "./system";
@@ -194,15 +195,19 @@ export class FrameBuilder {
     const camera = ctx.camera.view();
     const clearDecals = this.clearDecalsNext;
     this.clearDecalsNext = false;
+    const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
+    const smokes = this.smokesNear(ctx.sim.state.smokes, camera.x, camera.y);
+    // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
+    markSmokeLights(lights, smokes, ctx.sim.map);
     return {
       time: frame.time,
       dt: frame.dt,
       camera,
       sky: L.sky,
       fog: L.fog,
-      lights: this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight),
+      lights,
       shocks: L.shocks.length > MAX_SHOCKS ? L.shocks.slice(0, MAX_SHOCKS) : L.shocks,
-      smokes: this.smokesNear(ctx.sim.state.smokes, camera.x, camera.y),
+      smokes,
       entities: L.entities.items,
       glow: ctx.glow.batch(),
       lit: ctx.lit.batch(),

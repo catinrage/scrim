@@ -4,9 +4,11 @@
  * smoke-veil.ts — the same volume that hides what stands inside the cloud,
  * so the smoke looks as thick as it hides:
  *
- *  - SMOKE_LOOK_VS (per corner): `smokeLamps`, light from lamps, flashlights
- *    and flashes scattered every way by the cloud (a flashlight's beam lights
- *    the smoke it crosses); `smokeSelfShadow`, the sun's light dimmed by the
+ *  - SMOKE_LOOK_VS (per corner): `smokeLamps`, light from the lamps,
+ *    flashlights and flashes that cross no smoke, scattered every way by the
+ *    cloud (those that do are lit per fragment: `smokePuffLamps` in
+ *    SMOKE_LOOK_FS, dimmed by the smoke on their way — a beam lights the
+ *    smoke where it enters, smoke-lights round); `smokeSelfShadow`, the sun's light dimmed by the
  *    smoke it crosses to reach the puff and the sky's by the smoke above it,
  *    so the sunny side and the tops glow and the far side and the depths are
  *    shaded; `smokeCore`: how deep in its cloud a puff sits.
@@ -17,8 +19,11 @@
  *
  * No particles are added: the look is in how the existing puffs are shaped
  * and lit (the cloud draws its puffs lowest first, effects-blasts.ts).
- * SMOKE_LOOK_VS requires LIGHTING and SMOKE_VEIL; SMOKE_LOOK_FS NOISE.
+ * SMOKE_LOOK_VS requires LIGHTING and SMOKE_VEIL; SMOKE_LOOK_FS NOISE and LIGHTING.
  */
+
+/** The most light lamps and flashes give a cloud's puff (HDR; one right by a light would go white). */
+const LAMP_MAX = /* glsl */ `#define SMOKE_LAMP_MAX 1.6`;
 
 export const SMOKE_LOOK_VS = /* glsl */ `
 /** The sun dims by SELF_SUN per metre of smoke it crosses, down to SUN_MIN (light scattered on); the sky by SELF_SKY, down to SKY_MIN. */
@@ -26,18 +31,14 @@ export const SMOKE_LOOK_VS = /* glsl */ `
 #define SMOKE_SUN_MIN 0.3
 #define SMOKE_SELF_SKY 0.5
 #define SMOKE_SKY_MIN 0.6
-/** The most light lamps and flashes give a cloud's puff corner (HDR; one right by a light would go white). */
-#define SMOKE_LAMP_MAX 1.6
+${LAMP_MAX}
 
-/** Lamps, flashlights and flashes on a cloud's puff corner at w, from any side (four level normals sum to ~1.2×). */
+/**
+ * Lamps, flashlights and flashes on a cloud's puff corner at w, from any side: the lights that cross no
+ * smoke (glsl/smoke-light.ts smokeLampsAt; the others are lit per fragment, smokePuffLamps).
+ */
 vec3 smokeLamps(vec3 w) {
-  vec3 lit = vec3(0.0);
-  vec3 spec = vec3(0.0);
-  pointLights(w, vec3(1.0, 0.0, 0.0), 8.0, lit, spec);
-  pointLights(w, vec3(-1.0, 0.0, 0.0), 8.0, lit, spec);
-  pointLights(w, vec3(0.0, 1.0, 0.0), 8.0, lit, spec);
-  pointLights(w, vec3(0.0, -1.0, 0.0), 8.0, lit, spec);
-  return min(lit * (1.0 / 1.2), vec3(SMOKE_LAMP_MAX));
+  return min(smokeLampsAt(w, false), vec3(SMOKE_LAMP_MAX));
 }
 
 /** Dim a puff's sun and sky light by the smoke they cross to reach \`top\` (the puff's upper side, what the camera sees). */
@@ -49,6 +50,19 @@ void smokeSelfShadow(vec3 top, inout vec3 sun, inout vec3 amb) {
 `;
 
 export const SMOKE_LOOK_FS = /* glsl */ `
+${LAMP_MAX}
+
+/**
+ * The lamps, flashlights and flashes whose light crosses smoke, on a cloud's puff at w, per fragment:
+ * each dimmed by the smoke on its way (glsl/smoke-light.ts), so a beam lights the smoke where it enters,
+ * strongest by the light, and a lamp inside a cloud a ball of it; softly saturating (glowKnee), so a
+ * cloud by a bright lamp glows without flattening into a white plateau. Free when no light crosses smoke.
+ */
+vec3 smokePuffLamps(vec3 w) {
+  if (SMOKE_LIT == 0) return vec3(0.0);
+  return glowKnee(smokeLampsAt(w, true));
+}
+
 /**
  * A smoke puff's coverage at local point l (|l| = r <= 1, seed 0..1, world
  * point w); a cloud's own puff (\`cloud\`) by \`core\`, 1 at the cloud's

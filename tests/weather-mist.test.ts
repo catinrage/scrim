@@ -76,8 +76,10 @@ describe("everything under the same mist", () => {
   test("props and awnings take it where the fragment is (the fog of war still over the base); lamps' halos dim in it", () => {
     expect(PROP_PRELUDE).toContain("applyMist(warFogAt(c.rgb / c.a, base, z), rayPoint(max(z, 0.0)))");
     expect(PROP_PRELUDE).toContain("col = applyMist(col / c.a, rayPoint(max(z, 0.0))) * c.a;");
-    expect(LAMP_FS).toContain("mistTransmit(vec3(c, zl))");
-    expect(LAMP_FS).toContain("mistTransmit(vec3(hc, zl))");
+    // Through haloThrough: the mist, and a smoke cloud's veil (smoke-lights round).
+    expect(PROP_PRELUDE).toContain("float haloThrough(vec3 p) { return mistTransmit(p) *");
+    expect(LAMP_FS).toContain("haloThrough(vec3(c, zl))");
+    expect(LAMP_FS).toContain("haloThrough(vec3(hc, zl))");
   });
 
   test("soldiers, dummies and dropped weapons at each fragment; their shadows, rings and outlines under it", () => {

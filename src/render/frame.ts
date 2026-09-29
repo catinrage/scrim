@@ -87,6 +87,14 @@ export interface LightView {
   shadowRow: number;
   /** Distance² falloff coefficient (frame-uniforms LIGHT_FALLOFF when missing; fix round). */
   falloff?: number;
+  /**
+   * The smoke clouds its reach touches (bits of FrameView.smokes; 0 or missing: none), marked by the
+   * FrameBuilder (client/smoke-light.ts markSmokeLights): only such a light gets smoke rows, and its
+   * light is dimmed by the smoke on its way (smoke-lights round).
+   */
+  smokeMask?: number;
+  /** The ground its clouds stand on (m; the highest of them): the smoke's layer starts there. */
+  smokeGround?: number;
 }
 
 /** Line of sight / fog of war (M6). */
