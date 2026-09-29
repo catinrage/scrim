@@ -11,7 +11,7 @@ import type { RigPose } from "../src/client/rig/body";
 import { DRAW_SCALE } from "../src/client/rig/space";
 import { dist3 } from "../src/client/rig/vec";
 import { soldierSystem } from "../src/client/systems/soldiers";
-import { blastPush, PUSH, pushVelocity } from "../src/sim/blast-push";
+import { blastPush, PUSH, pushVelocity } from "../src/sim/projectiles/blast-push";
 import type { EntityDraw } from "../src/render/frame";
 import { harness } from "./effects-fixtures";
 import { FrameBuilder } from "../src/client/frame-builder";

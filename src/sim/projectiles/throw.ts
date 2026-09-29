@@ -1,0 +1,134 @@
+/**
+ * Throwing a grenade (PLAN §4 "Grenades"; user feedback: "only one mode, and
+ * it should throw it where my mouse is ... the power is determined how far my
+ * mouse is from the character"), or anything else thrown: whatever the throw
+ * sends flying is a projectile definition (content/projectiles.ts) whose
+ * bounce numbers and fuse the solve uses.
+ *
+ * Every throw leaves the soldier's centre at THROW.height with the same low
+ * pitch, along the aim; only its speed changes. The speed is solved with the
+ * sim's own physics (`stepGrenadeBody`, the bounce motion) on open flat
+ * ground — the map's floor materials, without its walls, crates, roofs and
+ * props — so that the grenade ENDS at the aim point (`Command.aimDist`,
+ * clamped to THROW.maxRange): it comes to rest there, or, thrown far and
+ * still rolling when its fuse runs out, goes off there. The real throw then
+ * flies the real map, so walls and props deflect it naturally, and
+ * `predictArc` of the same launch (`throwArc`) is exactly the throw. The
+ * thrower's own motion is not added: the aim point is the aim point, running
+ * or not.
+ *
+ * At full strength (THROW.maxSpeed) a throw peaks at 2.16 m: over crates and
+ * low walls, never over a 2.2 m wall, so grenades still bank off walls
+ * (PLAN §8 "Bank shot"). Pure functions; deterministic (a fixed number of
+ * bisection steps).
+ */
+import { PROJECTILES } from "../content";
+import type { ProjectileId } from "../items/types";
+import { TICK_DT } from "../types";
+import { bounceOf, predictArc, stepGrenadeBody, type ArcPrediction, type BounceBody, type GrenadeBody, type PhysicsMap } from "./motion-bounce";
+import type { ProjectileDef } from "./types";
+
+const DEG = Math.PI / 180;
+
+export const THROW = {
+  /** Launch pitch (rad) and release height (m): the one arc every throw flies. */
+  pitch: 18 * DEG,
+  height: 1.2,
+  /** The strongest throw (m/s): it peaks at 2.16 m. */
+  maxSpeed: 14,
+  /** The farthest point a throw is aimed at (m); a cursor beyond it is pulled in. Every kind reaches it within its fuse. */
+  maxRange: 16,
+  /** Bisection steps of the speed solve (14: about 1 mm/s). */
+  solveSteps: 14,
+  /** How long a throw with no fuse is followed (s): an impact or command throwable (it ends where it rests before then). */
+  maxFlight: 4,
+} as const;
+
+/** Who throws, from where, and at what: the aim angle and the distance to the aim point (Command.aimDist). */
+export interface Thrower {
+  readonly x: number;
+  readonly y: number;
+  readonly aim: number;
+  readonly aimDist: number;
+  /** Release height (m; the crouch round): lower crouched (sim/stance.ts `throwHeight`); absent, THROW.height. */
+  readonly z?: number;
+}
+
+/** Ticks until a grenade thrown now goes off: its fuse runs down one tick at a time and it goes off at 0. */
+export const fuseTicks = (seconds: number): number => Math.max(0, Math.ceil(seconds / TICK_DT - 1e-9));
+
+/** Ticks a throw of `def` is followed: until its fuse runs out (with none, THROW.maxFlight). */
+export const throwTicks = (def: ProjectileDef): number => fuseTicks(def.fuse >= 0 ? def.fuse : THROW.maxFlight);
+
+/** How far a throw is aimed (m): the aim distance, within [0, THROW.maxRange]. */
+export const throwDistance = (aimDist: number): number => Math.min(THROW.maxRange, Math.max(0, Number.isFinite(aimDist) ? aimDist : 0));
+
+/** The body leaving the hand at (x, y), `z` up (THROW.height), along `aim` at `speed` m/s (THROW's pitch). */
+export function launchAt(x: number, y: number, aim: number, speed: number, z: number = THROW.height): GrenadeBody {
+  const h = speed * Math.cos(THROW.pitch);
+  return { x, y, z, vx: Math.cos(aim) * h, vy: Math.sin(aim) * h, vz: speed * Math.sin(THROW.pitch), resting: false };
+}
+
+/**
+ * Where a throw of `def` at `speed` from (x, y) along `aim` ends on open flat
+ * ground (m along the aim): at rest, or where it is once its fuse runs out.
+ */
+export function flatReach(map: PhysicsMap, x: number, y: number, aim: number, speed: number, def: ProjectileDef, z: number = THROW.height): number {
+  return reachOn(flatGround(map), bounceOf(def), x, y, aim, speed, throwTicks(def), z);
+}
+
+/**
+ * The launch speed (m/s) that ends a throw of `def` `dist` m along the aim on open flat ground within its fuse,
+ * released `z` up (a crouched thrower's hand is lower: the throw is a little stronger to land in the same spot).
+ */
+export function throwSpeed(map: PhysicsMap, x: number, y: number, aim: number, dist: number, def: ProjectileDef, z: number = THROW.height): number {
+  const flat = flatGround(map);
+  const body = bounceOf(def);
+  const ticks = throwTicks(def);
+  const target = throwDistance(dist);
+  if (reachOn(flat, body, x, y, aim, THROW.maxSpeed, ticks, z) <= target) return THROW.maxSpeed;
+  let lo = 0;
+  let hi: number = THROW.maxSpeed;
+  for (let i = 0; i < THROW.solveSteps; i++) {
+    const mid = (lo + hi) / 2;
+    if (reachOn(flat, body, x, y, aim, mid, ticks, z) < target) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** The launch of `def` thrown at the thrower's aim point, from its hand (`Thrower.z`). */
+export function throwLaunch(map: PhysicsMap, t: Thrower, def: ProjectileDef): GrenadeBody {
+  const z = t.z ?? THROW.height;
+  return launchAt(t.x, t.y, t.aim, throwSpeed(map, t.x, t.y, t.aim, t.aimDist, def, z), z);
+}
+
+/**
+ * The path `projectile`, thrown now by `t` at its aim point, would fly (the
+ * throw, its bounces, and where it rests or goes off): exactly the throw,
+ * props included (soldiers, who move, are not). What the client draws while
+ * one is held.
+ */
+export function throwArc(map: PhysicsMap, t: Thrower, projectile: ProjectileId): ArcPrediction {
+  const def = PROJECTILES.get(projectile);
+  return predictArc(map, throwLaunch(map, t, def), bounceOf(def), throwTicks(def) * TICK_DT);
+}
+
+// ------------------------------------------------------------------ internals
+
+function reachOn(flat: PhysicsMap, body: BounceBody, x: number, y: number, aim: number, speed: number, ticks: number, z: number): number {
+  const b = launchAt(x, y, aim, speed, z);
+  for (let i = 0; i < ticks && !b.resting; i++) stepGrenadeBody(flat, b, body);
+  return (b.x - x) * Math.cos(aim) + (b.y - y) * Math.sin(aim);
+}
+
+/** The map as open flat ground: its floor materials (rolling friction), no walls, crates, roofs or props. */
+function flatGround(map: PhysicsMap): PhysicsMap {
+  return {
+    inBounds: () => true,
+    heightAt: () => 0,
+    isCovered: () => false,
+    wallSurface: () => "stone",
+    floorSurface: (tx, ty) => map.floorSurface(tx, ty),
+  };
+}
