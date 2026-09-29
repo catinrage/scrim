@@ -75,8 +75,8 @@ const MP5SD: ModelDef = {
 /**
  * The UMP-45: a boxy polymer receiver with its flat top rail, a rail down
  * the right of the nose, the short barrel out of it, the fat straight .45
- * magazine ahead of the grip, the handle on the left, and the skeletal stock
- * folded out — a frame of two bars to its butt.
+ * magazine (smoked polymer) ahead of the grip, the handle on the left, and
+ * the skeletal stock folded out — a frame of two bars to its butt.
  */
 const UMP45: ModelDef = {
   id: "ump45",
@@ -118,7 +118,7 @@ const UMP45: ModelDef = {
     // The grip, the big trigger guard, the straight magazine.
     ...grip(0, { top: 0.004, len: 0.102, w: 0.0158, rake: 0.3, depth: 0.019, mat: "grey", detail: true }),
     ...triggerGuard(0.01, 0.058, { bottom: -0.03, top: 0.004, w: 0.006, mat: "grey" }),
-    ...magazine(0.087, { top: 0.002, len: 0.158, depth: 0.036, w: 0.0128, mat: "polymer" }),
+    ...magazine(0.087, { top: 0.002, len: 0.158, depth: 0.036, w: 0.0128, mat: "smoke" }),
   ],
 };
 
@@ -153,17 +153,17 @@ const P90: ModelDef = {
     box(0.136, 0.186, { mat: "polymer", w: 0.0215, w1: 0.0145, h: 0.022, h1: 0.012, z: 0.034, bevel: 0.007 }),
     // The thumbhole loop: the shell under the trigger, the grip, the hand stop raked forward under the nose, the thick
     // bar joining their feet — and the trigger in the opening.
-    box(0.008, 0.12, { mat: "polymer", w: 0.0245, h: 0.012, z: 0.004, bevel: 0.006 }),
-    ...grip(0, { top: 0.012, len: 0.095, w: 0.0165, rake: 0.2, depth: 0.018, mat: "polymer", detail: true }),
-    ...grip(0.118, { top: 0.012, len: 0.08, w: 0.0165, rake: -0.36, depth: 0.017, mat: "polymer" }),
-    bar(-0.024, -0.077, 0.15, -0.059, { w: 0.0158, h: 0.0095, mat: "polymer", bevel: 0.006 }),
-    box(0.034, 0.041, { mat: "black", w: 0.0025, h: 0.012, z: -0.02, bevel: 0.001, turn: { pitch: -0.3 } }),
+    box(0.008, 0.124, { mat: "polymer", w: 0.0245, h: 0.0185, z: -0.0025, bevel: 0.008 }),
+    ...grip(0, { top: 0.012, len: 0.095, w: 0.0165, rake: 0.2, depth: 0.019, mat: "polymer", detail: true }),
+    ...grip(0.116, { top: 0.012, len: 0.082, w: 0.0168, rake: -0.36, depth: 0.024, mat: "polymer" }),
+    bar(-0.026, -0.076, 0.152, -0.058, { w: 0.016, h: 0.012, mat: "polymer", bevel: 0.006 }),
+    box(0.04, 0.047, { mat: "black", w: 0.0025, h: 0.011, z: -0.03, bevel: 0.001, turn: { pitch: -0.3 } }),
     // The barrel and its flash hider, the charging handles either side of the nose.
     ...barrel(0.182, 0.19, { r: 0.0078, z: 0.03 }),
     ...muzzle("hider", 0.188, 0.205, { r: 0.0098, z: 0.03 }),
     { ...box(0.112, 0.128, { mat: "black", w: 0.0295, h: 0.004, z: 0.047, bevel: 0.0015 }), anim: "action", travel: 0.04 },
     // The magazine on top: smoked plastic, its brass rounds lying across it seen through the top.
-    box(-0.205, 0.172, { mat: "grey", w: 0.0232, h: 0.0115, z: 0.0775, bevel: 0.004, anim: "mag" }),
+    box(-0.205, 0.172, { mat: "smoke", w: 0.0232, h: 0.0115, z: 0.0775, bevel: 0.004, anim: "mag" }),
     box(-0.195, 0.16, { mat: "brass", w: 0.0165, h: 0.0035, z: 0.0862, bevel: 0.0015, detail: "serrate", n: 46, anim: "mag" }),
     box(-0.195, 0.16, { mat: "brass", w: 0.0005, h: 0.0068, y: 0.0231, z: 0.0775, bevel: 0.0003, detail: "serrate", n: 46, anim: "mag" }),
     // The sight housing over the magazine's front, its reflex window.
