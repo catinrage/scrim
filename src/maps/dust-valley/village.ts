@@ -56,7 +56,9 @@ export function village(b: MapBuilder): void {
   b.entity("pickup", 162.5, 33.5, Math.PI / 2);
   b.entity("car", 125.5, 20.5, 0);
   sandbagNest(b, 121, 42, "e", "mg", { team: 0 }, Math.PI);
-  b.entity("item", 151.5, 36.5, 0, { item: "carbine" });
+  b.entity("item", 151.5, 36.5, 0, { item: "galil" });
+  // A Nova by the pens.
+  b.entity("item", 170.5, 34.5, 0, { item: "nova" });
   for (const [x, y] of [[124, 19], [135, 21], [132, 13], [146, 19], [133, 33], [142, 37], [150, 42], [163, 21], [170, 34], [180, 33], [172, 22], [158, 36], [126, 38]] as const) b.waypoint(x, y);
 }
 

@@ -1,10 +1,11 @@
 /**
  * Fire-effect styles (docs/design/foundation.md §3.10): what an item's Fire
  * looks and sounds like beyond its own numbers, named by its look's `fire`.
- * Today's four are parameter sets the effects and the audio read — a gun, a
+ * Today's are parameter sets the effects and the audio read — a gun, a
  * shotgun (a gun whose rounds are pellets: short thin tracers, more sparks at
  * the muzzle, half the dust and chips and a smaller hole where each strikes,
- * quieter one by one, a spray of fine blood), a blade, a throw. A style that
+ * quieter one by one, a spray of fine blood), a blade, a throw, and a gun
+ * through a suppressor (no sparks, a faint tracer; a mode's look, ModeLook). A style that
  * draws differently (a beam, a stream, a minigun's burr) comes with its own
  * module and a line here.
  */
@@ -17,6 +18,9 @@ export interface FireStyle {
   readonly pellets: boolean;
   /** What its blows sound like on bodies and walls: a round's, a blade's, or none of their own (a blast has its boom). */
   readonly strike: "round" | "blade" | "none";
+  // appended (Phase 3: the suppressed style)
+  /** How bright its tracers glow (× the tracer's colours; 1 when absent): a round through a suppressor barely shows. */
+  readonly tracerGlow?: number;
 }
 
 export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
@@ -24,4 +28,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   shotgun: { muzzleSparks: 7, pellets: true, strike: "round" },
   melee: { muzzleSparks: 0, pellets: false, strike: "blade" },
   throw: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // A gun through a can: no sparks, a faint tracer (its look gives it a small flash and no light).
+  suppressed: { muzzleSparks: 0, pellets: false, strike: "round", tracerGlow: 0.4 },
 };

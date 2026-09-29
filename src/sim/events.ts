@@ -48,6 +48,11 @@ export interface SimEventMap {
     spread?: number;
     /** The mount it came from (see the header). */
     mountId?: number;
+    /**
+     * The mode it fired in (appended, Phase 3: `ItemDef.modes`' index), for an item that has modes: its look may
+     * differ by mode (a suppressor on or off). Absent for an item without modes.
+     */
+    mode?: number;
   };
   /** One bullet / pellet ray, from the muzzle to where it stopped. Tracers are drawn from these. */
   bullet: {
@@ -69,6 +74,8 @@ export interface SimEventMap {
     z1?: number;
     /** The mount it came from (see the header). */
     mountId?: number;
+    /** The mode it was fired in (its shot's `mode`: appended, Phase 3), for an item that has modes. */
+    mode?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {

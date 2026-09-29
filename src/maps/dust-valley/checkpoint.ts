@@ -61,7 +61,9 @@ export function crossroads(b: MapBuilder): void {
   b.prop("streetlight", 90.6, 60.6, { rot: Math.PI / 4 });
   b.prop("streetlight", 100.4, 73.4, { rot: (-3 * Math.PI) / 4 });
   b.entity("car", 106.5, 61.2, Math.PI);
-  b.entity("item", 82.5, 75.5, 0, { item: "scattergun" });
+  b.entity("item", 82.5, 75.5, 0, { item: "xm1014" });
+  // Under the checkpoint's canopy, a FAMAS left by the task force.
+  b.entity("item", 66.5, 72.5, 0, { item: "famas" });
   b.waypoint(89, 58).waypoint(102, 58).waypoint(82, 76).waypoint(104, 71).waypoint(88, 66).waypoint(103, 66);
 }
 

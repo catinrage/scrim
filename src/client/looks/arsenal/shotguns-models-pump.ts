@@ -49,9 +49,9 @@ const NOVA: ModelDef = {
   held: { len: 0.07, color: [0.03, 0.032, 0.035] },
   parts: [
     // Stock, grip and receiver moulded as one: a sporter stock dropping to its wrist, the grip, the tall receiver.
-    ...stock(-0.345, -0.085, { z: 0.034, w0: 0.026, w1: 0.019, h0: 0.05, h1: 0.026, drop: 0.026, mat: "polymer", bevel: 0.011 }),
-    // A sporter's grip: swept well back from the trigger into the stock's belly.
-    ...grip(-0.018, { top: 0.03, len: 0.078, rake: 0.85, w: 0.0148, depth: 0.027, mat: "polymer", detail: true }),
+    // The stock runs on under the receiver, its belly meeting the pistol grip moulded into it.
+    ...stock(-0.345, -0.04, { z: 0.034, w0: 0.026, w1: 0.019, h0: 0.05, h1: 0.026, drop: 0.03, mat: "polymer", bevel: 0.011 }),
+    ...grip(-0.018, { top: 0.03, len: 0.082, rake: 0.5, w: 0.0148, depth: 0.025, mat: "polymer", detail: true }),
     box(-0.14, -0.07, { mat: "polymer", w: 0.019, h: 0.013, z: 0.059, bevel: 0.006, turn: { pitch: 0.13 } }),
     box(-0.095, 0.135, { mat: "polymer", w: 0.0192, h: 0.0265, z: 0.045, bevel: 0.007 }),
     box(-0.07, 0.13, { mat: "polymer", w: 0.0075, h: 0.004, z: 0.0725, bevel: 0.002 }),
@@ -142,15 +142,16 @@ const MAG7: ModelDef = {
     tube(-0.32, -0.095, { mat: "steel", r: 0.0062, z: 0.01, solid: true, bevel: 0.002, turn: { pitch: 0.13 } }),
     box(-0.335, -0.318, { mat: "rubber", w: 0.019, h: 0.042, z: 0.032, bevel: 0.004 }),
     box(-0.1, -0.078, { mat: "black", w: 0.017, h: 0.024, z: 0.045, bevel: 0.004 }),
-    // The boxy steel receiver, its top rail and port, the front sight post.
+    // The boxy steel receiver, the rail along its top and its port; the front sight post on the barrel.
     box(-0.08, 0.15, { mat: "grey", w: 0.0215, h: 0.0285, z: 0.046, bevel: 0.004 }),
-    box(-0.07, 0.43, { mat: "black", w: 0.0078, h: 0.0035, z: 0.078, bevel: 0.0015, detail: "serrate", n: 42 }),
+    box(-0.065, 0.14, { mat: "black", w: 0.0085, h: 0.0035, z: 0.078, bevel: 0.0015, detail: "serrate", n: 20 }),
     box(0.05, 0.11, { mat: "paint-black", w: 0.0008, h: 0.0105, y: 0.0218, z: 0.056 }),
-    box(0.422, 0.436, { mat: "black", w: 0.0045, h: 0.011, z: 0.089, bevel: 0.0015 }),
+    box(0.418, 0.432, { mat: "black", w: 0.0045, h: 0.009, z: 0.071, bevel: 0.0015 }),
     // The fat pistol grip with the magazine in it (its floorplate below), the trigger guard ahead of it.
     ...grip(0.0, { top: 0.02, len: 0.1, rake: 0.18, w: 0.0172, depth: 0.023, mat: "polymer", detail: true }),
     box(-0.044, 0.004, { mat: "black", w: 0.0165, h: 0.0065, z: -0.086, bevel: 0.003, anim: "mag", turn: { pitch: -0.18 } }),
     box(0.024, 0.078, { mat: "black", w: 0.006, h: 0.003, z: -0.006, bevel: 0.0015 }),
+    box(0.07, 0.08, { mat: "black", w: 0.006, h: 0.012, z: 0.006, bevel: 0.0015 }),
     // The short barrel and its crown; the oversized pump with its hand stop.
     ...barrel(0.15, 0.442, { r: 0.0125, z: 0.052 }),
     ...muzzle("crown", 0.44, 0.455, { r: 0.0125, z: 0.052 }),

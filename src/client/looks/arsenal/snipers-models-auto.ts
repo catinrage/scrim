@@ -54,7 +54,7 @@ const G3SG1: ModelDef = {
     ...grip(-0.004, { top: 0.012, len: 0.09, rake: 0.34, w: 0.013, depth: 0.016, mat: "polymer", detail: true }),
     box(0.002, 0.048, { mat: "polymer", w: 0.005, h: 0.0022, z: -0.004 }),
     // A straight steel magazine, canted forward (its foot ahead of its lips).
-    box(0.06, 0.104, { mat: "gunmetal", w: 0.0115, h: 0.057, z: -0.043, bevel: 0.003, anim: "mag", turn: { pitch: 0.14 } }),
+    box(0.06, 0.104, { mat: "parkerized", w: 0.0115, h: 0.057, z: -0.043, bevel: 0.003, anim: "mag", turn: { pitch: 0.14 } }),
     // The claw mount and the scope over the receiver.
     box(0.01, 0.16, { mat: "black", w: 0.013, h: 0.011, z: 0.078, bevel: 0.004 }),
     ...scope(-0.035, 0.29, { z: 0.113, r: 0.0162, eye: 0.0225, obj: 0.03 }),

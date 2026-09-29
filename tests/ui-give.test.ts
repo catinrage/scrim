@@ -58,7 +58,9 @@ describe("the Give picker's list", () => {
     const odd: ItemDef = { ...base, id: "x-odd", name: "X", tags: [], category: "no-such-category" };
     const hidden: ItemDef = { ...base, id: `${TEST_PREFIX}gun`, name: "Test" };
     const families = giveFamilies([smg, odd, hidden, ...ARSENAL_ITEMS]);
-    expect(families.find((f) => f.label === "SMGs")?.items.map((i) => i.id)).toEqual(["x-smg"]);
+    // The new gun first (it was given first), then the arsenal's own SMGs.
+    const smgs = ARSENAL_ITEMS.filter((d) => d.tags.includes("smg")).map((d) => d.id);
+    expect(families.find((f) => f.label === "SMGs")?.items.map((i) => i.id)).toEqual(["x-smg", ...smgs]);
     expect(families.at(-1)).toEqual({ label: OTHER_FAMILY, items: [{ id: "x-odd", name: "X", icon: iconOf("x-odd") }] });
     expect(families.flatMap((f) => f.items).some((i) => i.id.startsWith(TEST_PREFIX))).toBe(false);
   });
