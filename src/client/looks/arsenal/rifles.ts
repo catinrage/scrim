@@ -47,69 +47,71 @@ const sound = (shot: ShotVoice, casingDelay = 0.32): SoundLook => ({ shot, casin
  * bolt carrier slamming home (tools/render-sounds.ts renders them; docs/tracks/audio.md).
  */
 const VOICE = {
-  // The AK: a harsh, heavy crack — low and broad, its slant brake doubling the report, a heavy carrier.
+  // The AK: a harsh, heavy crack — low, broad and raspy, its slant brake doubling the report, a long boom behind it,
+  // the heavy carrier clunking home.
   ak47: {
-    crack: { freq: 2150, decay: 0.017, gain: 1.15, doubled: true },
-    body: { freq: 960, to: 340, q: 0.62, decay: 0.135, gain: 2.6 },
-    thump: { f0: 104, f1: 40, decay: 0.125, gain: 0.8 },
-    tail: { freq: 820, to: 190, decay: 0.58, gain: 0.37 },
-    action: { at: 0.042, freq: 2400, gain: 0.15 },
+    crack: { freq: 1900, decay: 0.022, gain: 1.3, doubled: true },
+    body: { freq: 880, to: 290, q: 0.5, decay: 0.16, gain: 2.8 },
+    thump: { f0: 95, f1: 38, decay: 0.14, gain: 0.86 },
+    tail: { freq: 780, to: 170, decay: 0.72, gain: 0.43 },
+    action: { at: 0.045, freq: 2050, gain: 0.2 },
   },
-  // The M4A4: a snappy bark — bright, tight and quick, its buffer spring's click right behind it.
+  // The M4A4: a snappy bark — a sharp snap, a tight bright body, quick to die, little low end.
   m4a4: {
-    crack: { freq: 3050, decay: 0.009, gain: 1.0 },
-    body: { freq: 1480, to: 580, q: 0.95, decay: 0.082, gain: 2.3 },
-    thump: { f0: 142, f1: 60, decay: 0.08, gain: 0.55 },
-    tail: { freq: 1080, to: 285, decay: 0.42, gain: 0.28 },
-    action: { at: 0.028, freq: 3700, gain: 0.12 },
+    crack: { freq: 3400, decay: 0.007, gain: 1.12 },
+    body: { freq: 1800, to: 760, q: 1.15, decay: 0.068, gain: 2.5 },
+    thump: { f0: 160, f1: 76, decay: 0.055, gain: 0.36 },
+    tail: { freq: 1200, to: 320, decay: 0.36, gain: 0.24 },
+    action: { at: 0.026, freq: 3800, gain: 0.14 },
   },
-  // The M4A1-S: a suppressed thump — no crack to speak of, a short muffled body, the action louder than the shot.
+  // The M4A1-S: a suppressed thump — a soft "pfft" and a low knock, hardly a tail; its bolt clacks louder than the shot.
   m4a1s: {
-    crack: { freq: 1700, decay: 0.005, gain: 0.26 },
-    body: { freq: 560, to: 240, q: 1.2, decay: 0.058, gain: 1.25 },
-    thump: { f0: 108, f1: 46, decay: 0.07, gain: 0.52 },
-    tail: { freq: 560, to: 170, decay: 0.2, gain: 0.1 },
-    action: { at: 0.026, freq: 3200, gain: 0.18 },
+    crack: { freq: 4200, decay: 0.003, gain: 0.07 },
+    body: { freq: 650, to: 280, q: 1.5, decay: 0.05, gain: 0.55 },
+    thump: { f0: 100, f1: 45, decay: 0.065, gain: 0.24 },
+    tail: { freq: 500, to: 160, decay: 0.16, gain: 0.045 },
+    action: { at: 0.024, freq: 3100, gain: 0.19 },
   },
-  // The Galil: an AK's action with a lighter round — mid-pitched, a rattling carrier.
+  // The Galil: an AK's action with a lighter round — mid-pitched, rattly.
   galil: {
-    crack: { freq: 2450, decay: 0.013, gain: 0.95 },
-    body: { freq: 1150, to: 420, q: 0.72, decay: 0.112, gain: 2.45 },
-    thump: { f0: 118, f1: 48, decay: 0.1, gain: 0.66 },
-    tail: { freq: 900, to: 225, decay: 0.5, gain: 0.32 },
-    action: { at: 0.036, freq: 2750, gain: 0.14 },
+    crack: { freq: 2300, decay: 0.014, gain: 1.0 },
+    body: { freq: 1100, to: 400, q: 0.7, decay: 0.12, gain: 2.5 },
+    thump: { f0: 115, f1: 46, decay: 0.1, gain: 0.66 },
+    tail: { freq: 900, to: 220, decay: 0.52, gain: 0.33 },
+    action: { at: 0.036, freq: 2600, gain: 0.17 },
   },
   // The FAMAS: fast, high and sharp — a quick clipped bark.
   famas: {
-    crack: { freq: 3300, decay: 0.009, gain: 0.95 },
-    body: { freq: 1680, to: 660, q: 1.0, decay: 0.074, gain: 2.2 },
-    thump: { f0: 152, f1: 64, decay: 0.074, gain: 0.5 },
-    tail: { freq: 1150, to: 300, decay: 0.38, gain: 0.26 },
-    action: { at: 0.024, freq: 4000, gain: 0.1 },
+    crack: { freq: 3600, decay: 0.008, gain: 1.0 },
+    body: { freq: 1900, to: 800, q: 1.2, decay: 0.06, gain: 2.2 },
+    thump: { f0: 170, f1: 75, decay: 0.055, gain: 0.4 },
+    tail: { freq: 1300, to: 360, decay: 0.32, gain: 0.22 },
+    action: { at: 0.02, freq: 4200, gain: 0.1 },
   },
-  // The SG 553: a crisp, heavier crack with a long tail.
+  // The SG 553: a crisp, heavier crack, and a boom that rolls on.
   sg553: {
-    crack: { freq: 3500, decay: 0.01, gain: 1.12 },
-    body: { freq: 1300, to: 440, q: 0.84, decay: 0.102, gain: 2.4 },
-    thump: { f0: 120, f1: 46, decay: 0.11, gain: 0.64 },
-    tail: { freq: 1000, to: 245, decay: 0.56, gain: 0.35 },
-    action: { at: 0.034, freq: 3400, gain: 0.1 },
+    crack: { freq: 3700, decay: 0.011, gain: 1.2 },
+    body: { freq: 1250, to: 420, q: 0.8, decay: 0.11, gain: 2.5 },
+    thump: { f0: 118, f1: 44, decay: 0.12, gain: 0.66 },
+    tail: { freq: 950, to: 230, decay: 0.62, gain: 0.37 },
+    roll: { at: 0.22, freq: 420, decay: 0.6, gain: 0.12 },
+    action: { at: 0.034, freq: 3300, gain: 0.1 },
   },
   // The AUG: round and controlled — a softer crack, a full body.
   aug: {
-    crack: { freq: 2800, decay: 0.011, gain: 0.88 },
-    body: { freq: 1200, to: 500, q: 0.9, decay: 0.096, gain: 2.3 },
-    thump: { f0: 130, f1: 52, decay: 0.095, gain: 0.6 },
-    tail: { freq: 980, to: 260, decay: 0.46, gain: 0.3 },
-    action: { at: 0.03, freq: 3000, gain: 0.09 },
+    crack: { freq: 2700, decay: 0.012, gain: 0.9 },
+    body: { freq: 1150, to: 480, q: 0.9, decay: 0.1, gain: 2.35 },
+    thump: { f0: 128, f1: 50, decay: 0.1, gain: 0.6 },
+    tail: { freq: 950, to: 250, decay: 0.48, gain: 0.3 },
+    action: { at: 0.03, freq: 2900, gain: 0.1 },
   },
-  // The F2000: a tight, high, fast snap — the most "modern" of them, little low end.
+  // The F2000: a tight, high, fast snap — the most "modern" of them, the least low end.
   f2000: {
-    crack: { freq: 3850, decay: 0.008, gain: 0.86 },
-    body: { freq: 1820, to: 820, q: 1.1, decay: 0.068, gain: 2.1 },
-    thump: { f0: 162, f1: 72, decay: 0.068, gain: 0.44 },
-    tail: { freq: 1220, to: 340, decay: 0.34, gain: 0.24 },
-    action: { at: 0.022, freq: 4400, gain: 0.09 },
+    crack: { freq: 4200, decay: 0.006, gain: 0.9 },
+    body: { freq: 2100, to: 1000, q: 1.3, decay: 0.055, gain: 2.05 },
+    thump: { f0: 220, f1: 100, decay: 0.045, gain: 0.3 },
+    tail: { freq: 1400, to: 420, decay: 0.28, gain: 0.2 },
+    action: { at: 0.02, freq: 4700, gain: 0.1 },
   },
 } as const satisfies Readonly<Record<string, ShotVoice>>;
 
