@@ -87,7 +87,10 @@ export type Carrier = Pick<Soldier, "items" | "hand">;
 /** Which rules decide whether a stack is usable. */
 type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 
-/** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery: charged). */
+/**
+ * A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery:
+ * charged; a riot shield's plate whole — its hit points in `mag`; worn that comes on: on).
+ */
 export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
   const def = ITEMS.get(id);
   const ammo = def.ammo;
@@ -95,13 +98,13 @@ export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
     uid: uids.nextItemUid++,
     def: id,
     count,
-    mag: ammo?.magazine ?? def.worn?.passive.battery ?? 0,
+    mag: ammo?.magazine ?? def.worn?.passive.battery ?? def.worn?.passive.block?.hp ?? 0,
     reserve: ammo?.reserve ?? 0,
     ammo: ammo?.types[0] ?? "",
     mode: 0,
     heat: 0,
     spin: 0,
-    on: false,
+    on: def.worn?.on ?? false,
     locked: false,
     regen: 0,
   };
@@ -277,11 +280,15 @@ export function refillReserves(s: Pick<Soldier, "items">): void {
  */
 export function restock(s: Pick<Soldier, "items">): void {
   for (const it of s.items) {
-    const ammo = ITEMS.get(it.def).ammo;
+    const def = ITEMS.get(it.def);
+    const ammo = def.ammo;
     if (ammo) {
       it.mag = Math.max(it.mag, ammo.magazine);
       it.reserve = Math.max(it.reserve, ammo.reserve);
     }
+    // A riot shield's plate whole again (Phase 4).
+    const plate = def.worn?.passive.block?.hp;
+    if (plate !== undefined) it.mag = Math.max(it.mag, plate);
     if (it.count < 1) it.count = 1;
   }
 }

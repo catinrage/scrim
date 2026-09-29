@@ -27,6 +27,7 @@ import { DIFFICULTY_DEFS } from "./difficulties";
 import { ARSENAL_AMMO, ARSENAL_ITEMS } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
+import { MELEE_AMMO, MELEE_ITEMS } from "./melee";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
@@ -69,6 +70,9 @@ export const BOT_DIFFICULTIES = new Registry<BotDifficultyDef>("bot difficulty")
 AMMO.add(...PORTAL_AMMO);
 ITEMS.add(...PORTAL_ITEMS);
 PROJECTILES.add(...PORTAL_PROJECTILES);
+// appended (Phase 4 melee, content/melee.ts): the chainsaw's fuel; the machete, the chainsaw, the riot shield
+AMMO.add(...MELEE_AMMO);
+ITEMS.add(...MELEE_ITEMS);
 
 // appended (foundation P6b: actors, sim/teams/actors.ts)
 /** The bodies soldiers fight in: the soldier (later zombies, hostages). */

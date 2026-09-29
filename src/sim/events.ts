@@ -165,8 +165,11 @@ export interface SimEventMap {
    * a category index: 0–3 mean what they meant, CATEGORIES has the rest).
    */
   switch: { soldierId: number; slot: number; from: ItemId | null; to: ItemId; drawTime: number };
-  /** Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). */
-  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string };
+  /**
+   * Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). `pulse`
+   * (appended, Phase 4): a continuous blade's cut — a chainsaw's teeth, one every pulse while it runs — not a swing.
+   */
+  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string; pulse?: boolean };
   /** Sniper scope level changed. */
   scope: { soldierId: number; level: number; mountId?: number };
   flashlight: { soldierId: number; on: boolean };
@@ -382,6 +385,30 @@ export interface SimEventMap {
    * mode's state (`state.mode.state`) holds the same: the HUD reads that; the audio may sting.
    */
   mode: { mode: string; what: string; winner: number; match: number };
+  // appended (Phase 4: the riot shield, sim/melee/shield.ts)
+  /**
+   * A raised riot shield took a blow: a round stopped on its plate where its line met it, or a blade, a fist or a
+   * blast from the front. `soldierId` bears it, `item` is the shield (its look); `source` and `damageType` are the
+   * blow's item and damage type, `angle` the way it travelled; (x, y, z) the point on the plate and (nx, ny) the face it
+   * struck (out of it); `damage` what the plate took and `hpLeft` what it has left; `broke`: that was the last of it —
+   * it shattered, and its bearer carries it no more.
+   */
+  block: {
+    soldierId: number;
+    attackerId: number;
+    item: string;
+    source: string;
+    damageType: string;
+    x: number;
+    y: number;
+    z: number;
+    nx: number;
+    ny: number;
+    angle: number;
+    damage: number;
+    hpLeft: number;
+    broke: boolean;
+  };
 }
 
 export type SimEventType = keyof SimEventMap;

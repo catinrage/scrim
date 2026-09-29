@@ -18,6 +18,7 @@
  * spawning, respawn, scoring and win conditions, and its own state
  * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
+import { heftAim } from "./melee/heft";
 import { Emitter } from "../core/events";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
@@ -290,7 +291,8 @@ export class Sim implements SimContext {
   }
 
   private stepSoldier(s: Soldier, cmd: Command): void {
-    s.aim = cmd.aimAngle;
+    // As the command points it — slower with something heavy in hand (a chainsaw: sim/melee/heft.ts).
+    s.aim = heftAim(s, cmd.aimAngle);
     s.aimDist = cmd.aimDist;
     // A vertical aim when the command gives one (a drone overhead, a mine on the floor): else chest to chest.
     s.aimZ = cmd.aimZ ?? null;

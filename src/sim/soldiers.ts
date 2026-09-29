@@ -16,6 +16,7 @@ import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
 import { actorOf } from "./teams/actors";
+import { shieldSpeed } from "./melee/shield";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -35,7 +36,8 @@ export const MOVE = {
  * allowance; walking halves it), for its body (its actor's `speed`: 1 for a soldier).
  */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return runSpeedOf(heldDef(s), s.scope) * load(s) * actorOf(s).speed * (walking ? MOVE.walkFactor : 1);
+  // A raised riot shield slows its bearer (sim/melee/shield.ts: exactly 1 without one).
+  return runSpeedOf(heldDef(s), s.scope) * load(s) * actorOf(s).speed * shieldSpeed(s) * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {
