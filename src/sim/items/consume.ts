@@ -17,7 +17,7 @@ import { applyStatus, cleanse } from "../damage/status";
 import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
 import { startChannel } from "./channel";
-import { carried, refillReserves, type ItemInstance } from "./inventory";
+import { refillReserves, stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { ConsumeAction, ItemDef } from "./types";
 
@@ -34,7 +34,7 @@ export const consumeBehaviour: ActionBehaviour<ConsumeAction> = {
   onPress: false,
   use(ctx, w, item, def, action, button) {
     const s = w.soldier;
-    if (!s || !item || !button.pressed || w.hands.drawTimer > 0 || !carried(item, ctx.state.rules)) return false;
+    if (!s || !item || !button.pressed || w.hands.drawTimer > 0 || !stocked(item, ctx.state.rules)) return false;
     if (action.time > 0) startChannel(ctx, s, "consume", item, action.time, button.bit);
     else consume(ctx, s, item, def, action);
     return false;

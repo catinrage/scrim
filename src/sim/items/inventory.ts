@@ -162,8 +162,17 @@ export function handCategory(s: Carrier): number {
   return it ? categoryIndex(it.def) : NO_ITEM;
 }
 
-/** Usable: one left in the stack, or anything while ammo is infinite (a gun or a blade always: its count is 1). */
-export const carried = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0;
+/**
+ * Usable: one left in the stack, or anything while ammo is infinite (a gun or a blade always: its count is 1) —
+ * and a detonator (an item one of whose actions detonates) with none left: what it placed is still out there.
+ */
+export const carried = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0 || detonates(ITEMS.get(it.def));
+
+/** One of its actions sets off what it placed (a satchel's Alt: sim/items/detonate.ts). */
+const detonates = (def: ItemDef): boolean => def.fire?.kind === "detonate" || def.alt?.kind === "detonate";
+
+/** Some of the stack is left to use up (or ammo is infinite): what a throw, a deploy and a consume need. */
+export const stocked = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0;
 
 /** The items in category `index`, in order. */
 export function inCategory(s: Carrier, index: number): ItemInstance[] {
