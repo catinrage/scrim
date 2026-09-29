@@ -16,7 +16,8 @@
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire (a shot
  *   through a suppressor — its gun "silenced" in the mode it is in — only
- *   close by), running footsteps (walking is silent; rain and wind mask them:
+ *   close by), a chainsaw screaming (far: its action's `heard`), running
+ *   footsteps (walking is silent; rain and wind mask them:
  *   `rules.stepHearing`) and explosions within their ranges, through walls,
  *   send a bot that is not fighting to search there; a deafened bot's ranges
  *   shrink by its hearing mod (sim/damage/status.ts), and its difficulty's
@@ -34,6 +35,7 @@ import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
 import { tagsOf } from "./items/modes";
+import { heardFrom } from "./items/melee";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
@@ -182,6 +184,10 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     case "explode":
       noise(ctx, e.ownerId, e.x, e.y, SENSES.hearBlast);
       return;
+    case "melee":
+      // A blade is silent; a chainsaw screams (its action's `heard`: sim/items/melee.ts).
+      screams(ctx, e.soldierId, heardFrom(e.item));
+      return;
     case "hit":
       struck(ctx, e);
       return;
@@ -218,6 +224,13 @@ function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: n
     // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
     if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
   }
+}
+
+/** Bots hostile to soldier `sourceId` within `range` of it who are not fighting go to look (0: nothing to hear). */
+function screams(ctx: SimContext, sourceId: number, range: number): void {
+  if (range <= 0) return;
+  const src = ctx.state.soldiers.find((o) => o.id === sourceId);
+  if (src) noise(ctx, sourceId, src.x, src.y, range);
 }
 
 /** A bot hit by an enemy (not itself, not a friend's stray round) it is not fighting looks back along the blow. */

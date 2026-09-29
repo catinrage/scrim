@@ -92,4 +92,15 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("paint-white", rgb(0.78, 0.78, 0.76), { spec: 0.3, gloss: 24, finish: "paint", wear: 0.25, wearTo: rgb(0.55, 0.55, 0.54) }),
   mat("rubber-mask", rgb(0.06, 0.068, 0.058), { spec: 0.12, gloss: 9, finish: "rubber", wear: 0.15, wearTo: rgb(0.12, 0.13, 0.11) }),
   mat("lens-nv", rgb(0.02, 0.05, 0.03), { spec: 1.8, gloss: 140, finish: "glass", glow: rgb(0.05, 0.4, 0.12) }),
+  // (Phase 4: melee, client/looks/melee/) A machete's blackened carbon-steel flat — dark, a dull sheen, worn silver
+  // at its edges; a chainsaw's orange housing (tough paint that chips to grey plastic); a saw chain's steel, dark with
+  // bright cutters; clear polycarbonate (a riot shield: see-through, glinting, a cool tint), and a clearer window;
+  // stencil white; a crack's frosted white (a jerry can's red enamel is the medkit's paint-red).
+  mat("blade-black", rgb(0.055, 0.056, 0.06), { spec: 0.7, gloss: 36, finish: "metal", wear: 0.5, wearTo: rgb(0.46, 0.47, 0.49), grain: 260 }),
+  mat("saw-orange", rgb(0.78, 0.23, 0.035), { spec: 0.45, gloss: 32, finish: "paint", wear: 0.3, wearTo: rgb(0.22, 0.2, 0.19) }),
+  mat("chain", rgb(0.2, 0.205, 0.215), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.6, wearTo: rgb(0.62, 0.63, 0.66), grain: 400 }),
+  mat("polycarb", rgb(0.5, 0.58, 0.64), { spec: 1.9, gloss: 150, finish: "glass", glow: rgb(0.05, 0.06, 0.08), clear: 0.8 }),
+  mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
+  mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
+  mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
 ];

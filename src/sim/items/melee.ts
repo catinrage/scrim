@@ -1,109 +1,97 @@
 /**
- * A melee swing (PLAN §4): the knife's Fire slashes (45), its Alt stabs (65,
- * slower) — each a melee action. A swing strikes the nearest body within
- * reach (`reach` from the centre, plus the body's radius) inside a frontal
- * arc, unless a wall is in the way; with no body in reach it strikes a wall
- * in front, if one is that close. The blade swings at the action's
- * `height` under the one line rule (sim/hitscan.ts `traceLine`): it passes
- * over crates, sandbags and low walls. Crouched, it is held lower, and it
- * reaches for a crouched body lower down (the crouch round, sim/stance.ts):
- * blade height to blade height, as rounds go chest to chest — so a low wall
- * between covers the crouched, and a crouched knifer cannot reach over one.
+ * The melee behaviour (PLAN §4; ROADMAP Phase 4): what a blade's Fire and Alt
+ * do — the knife's slash (45) and stab (65, slower), the machete's cleaving
+ * sweep and its overhead chop, a chainsaw's cut. A swing itself — what it
+ * reaches, strikes and does — is sim/melee/swing.ts.
+ *
+ * - **A swing** whenever its button is down and the hands are ready (drawn,
+ *   the last swing over), then a cooldown of one swing at the action's rate —
+ *   carrying the last one's remainder while swings follow each other.
+ * - **A wind-up** (`windup`: the machete's chop): the press puts the arm up —
+ *   a channel of that long (sim/items/channel.ts), the hands busy, committed
+ *   (letting go does not stop it; a switch, a drop or death does) — then the
+ *   blow falls where the soldier aims by then (`finish`).
+ * - **A continuous blade** (`pulse`: a chainsaw) runs through the trigger gate
+ *   (sim/items/trigger.ts) at its pulse's rate: held, revved to full
+ *   (`needsSpin`), a cut every pulse, each a unit of the fuel in its tank
+ *   (the magazine); an empty tank's pull only sputters (`dryfire`) and a
+ *   reload refuels it.
  */
-import { angleDiff } from "../../core/math";
+import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { applyDamage } from "../damage/damage";
-import { traceLine, type Target } from "../hitscan";
-import { heldDrop, heldDropAt } from "../stance";
-import type { ActionBehaviour } from "./behaviours";
-import { LAYER } from "../world/entity";
-import { targetsFor } from "./targets";
-import { botPressOf } from "./trigger";
+import { swing } from "../melee/swing";
+import type { ActionBehaviour, ButtonState } from "./behaviours";
+import { startChannel } from "./channel";
+import type { ItemInstance } from "./inventory";
+import { botPressOf, dryFire, pullTrigger } from "./trigger";
 import type { ItemDef, MeleeAction } from "./types";
-import { mountOf, type Wielder } from "./wielder";
+import { wielderOf, type HandState, type Wielder } from "./wielder";
 
-/**
- * A blade: a swing whenever its button is down and the hands are ready (drawn,
- * the last swing over), then a cooldown of one swing at the action's rate —
- * carrying the last one's remainder while swings follow each other.
- */
 export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
   kind: "melee",
   onPress: false,
-  use(ctx, w, _item, def, action, button) {
+  use(ctx, w, item, def, action, button) {
+    if (action.pulse !== undefined) return item !== null && cutOn(ctx, w, item, def, action, button);
     const h = w.hands;
     if (!button.held || h.drawTimer > 0 || h.fireCooldown > 0) return false;
+    // The arm goes up first: the blow falls when the wind-up is over (`finish`).
+    if (action.windup !== undefined && action.windup > 0 && w.soldier && item) {
+      startChannel(ctx, w.soldier, "melee", item, action.windup, 0);
+      return false;
+    }
     swing(ctx, w, def, action);
-    const interval = 60 / action.trigger.rpm;
-    h.fireCooldown = interval + (button.cycling ? h.fireCooldown : 0);
-    h.actionTimer = interval;
-    h.sinceShot = 0;
+    cooldown(h, action, button.cycling);
     return true;
   },
   botPress: (action) => botPressOf(action.trigger),
+  finish(ctx, s, _item, def) {
+    const action = windupOf(def);
+    if (!action) return;
+    const w = wielderOf(s);
+    swing(ctx, w, def, action);
+    cooldown(w.hands, action, false);
+  },
 };
 
-/** The bodies in reach of a swing (the world's hash; reused). */
-const near: number[] = [];
-
-/** One swing of `action`. */
-export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction): void {
-  const aim = w.aim;
-  const weapon = def.id;
-  // Where the blade is (lower crouched): the action's height standing, exactly.
-  const blade = action.height - (w.soldier ? heldDrop(w.soldier) : 0);
-  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w), item: def.id });
-  let best: Target | null = null;
-  let bestD = Infinity;
-  for (const t of targetsFor(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {
-    const dx = t.x - w.x;
-    const dy = t.y - w.y;
-    const d = Math.hypot(dx, dy);
-    if (d > action.reach + t.r || d >= bestD) continue;
-    if (d > 1e-6) {
-      if (Math.abs(angleDiff(aim, Math.atan2(dy, dx))) > action.arc) continue;
-      // To the height it would strike this body at (level between two standing soldiers).
-      const reach = Math.max(0, d - t.r);
-      const rise = reach > 1e-9 ? (strikeZ(action.height, t) - blade) / reach : 0;
-      if (traceLine(ctx.map, w.x, w.y, blade, dx / d, dy / d, rise, reach)) continue;
-    }
-    best = t;
-    bestD = d;
-  }
-  if (best) {
-    const angle = bestD > 1e-6 ? Math.atan2(best.y - w.y, best.x - w.x) : aim;
-    applyDamage(ctx, best.id, {
-      attackerId: w.id,
-      source: weapon,
-      damage: action.damage,
-      angle,
-      x: best.x - Math.cos(angle) * best.r,
-      y: best.y - Math.sin(angle) * best.r,
-      z: strikeZ(action.height, best),
-      distance: Math.max(0, bestD - best.r),
-      type: action.damageType,
-      penetration: 0,
-      byId: w.mountId,
-      fromAbove: false,
-    });
-    return;
-  }
-  const wall = traceLine(ctx.map, w.x, w.y, blade, Math.cos(aim), Math.sin(aim), 0, action.reach);
-  if (!wall) return;
-  ctx.emit("impact", {
-    soldierId: w.id,
-    weapon,
-    x: wall.x,
-    y: wall.y,
-    z: blade,
-    nx: wall.nx,
-    ny: wall.ny,
-    nz: 0,
-    surface: wall.post?.surface ?? ctx.map.wallSurface(wall.tx, wall.ty),
-    ricochet: false,
-    ...mountOf(w),
-  });
+/** One swing's cooldown at the action's rate (the remainder carried while swings follow each other). */
+function cooldown(h: HandState, action: MeleeAction, cycling: boolean): void {
+  const interval = 60 / action.trigger.rpm;
+  h.fireCooldown = interval + (cycling ? h.fireCooldown : 0);
+  h.actionTimer = interval;
+  h.sinceShot = 0;
 }
 
-/** Where a blade held at `height` standing strikes this body (m): as high as it would be held at the body's stance. */
-const strikeZ = (height: number, t: Target): number => height - heldDropAt(t.crouch ?? 0);
+/** An item's action that winds up (the machete's chop), if it has one: a finished wind-up's blow. */
+function windupOf(def: ItemDef): MeleeAction | null {
+  const winds = (a: ItemDef["fire"]): a is MeleeAction => a?.kind === "melee" && a.windup !== undefined && a.windup > 0;
+  return winds(def.fire) ? def.fire : winds(def.alt) ? def.alt : null;
+}
+
+/**
+ * A continuous blade on its button: an empty tank's fresh pull sputters (and refuels, with fuel to spare); else the
+ * trigger gate at its pulse's rate, a cut a pulse.
+ */
+function cutOn(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, action: MeleeAction, button: ButtonState): boolean {
+  const h = w.hands;
+  if (item.mag <= 0) {
+    if (button.pressed && h.drawTimer <= 0 && h.reloadStage === "idle") dryFire(ctx, w, item, def, true);
+    return false;
+  }
+  return pullTrigger(ctx, w, item, def, action, button, cut);
+}
+
+/** One pulse of a continuous blade: a unit of fuel, and a cut. */
+function cut(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, item: ItemInstance): void {
+  item.mag--;
+  swing(ctx, w, def, action, PULSE);
+}
+
+const PULSE = { pulse: true } as const;
+
+/** How far bots hear item `id` swung (m: its melee actions' `heard`, the farthest; 0: silent). */
+export function heardFrom(id: string | undefined): number {
+  const def = id === undefined ? undefined : ITEMS.find(id);
+  if (!def) return 0;
+  const heard = (a: ItemDef["fire"]): number => (a?.kind === "melee" ? (a.heard ?? 0) : 0);
+  return Math.max(heard(def.fire), heard(def.alt));
+}

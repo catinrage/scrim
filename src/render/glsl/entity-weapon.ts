@@ -174,8 +174,8 @@ ${MODEL_GLSL}
  * Draw the model at atlas row \`row\` (0: nothing) in the hand: its grip at o, pointing along yaw (pitch: muzzle up),
  * the pump / bolt / slide travelled \`action\` (0..1), its light on (0/1), the magazine where MAG_STATE \`mag\` says.
  */
-void drawWeapon(inout Surf s, int row, vec3 o, float yaw, float pitch, float action, float light, float mag, float px) {
-  drawModel(s, row, o, yaw, pitch, 0.0, vec4(action, light, 0.0, 0.0), vec4(mag, 0.0, 0.0, 0.0), px);
+void drawWeapon(inout Surf s, int row, vec3 o, float yaw, float pitch, float action, float light, float spin, float heat, float mag, float px) {
+  drawModel(s, row, o, yaw, pitch, 0.0, vec4(action, light, spin, heat), vec4(mag, 0.0, 0.0, 0.0), px);
 }
 
 /** What the off hand holds (what: MAG_STATE — 1 the model's magazine, 3 a shell, 4 a pin). */

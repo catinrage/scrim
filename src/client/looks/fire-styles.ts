@@ -18,7 +18,7 @@ export interface FireStyle {
   /** Its rounds are pellets (a shotgun's). */
   readonly pellets: boolean;
   /** What its blows sound like on bodies and walls: a round's, a blade's, or none of their own (a blast has its boom). */
-  readonly strike: "round" | "blade" | "none";
+  readonly strike: "round" | "blade" | "blunt" | "none";
   // appended (Phase 3: the suppressed style)
   /** How bright its tracers glow (× the tracer's colours; 1 when absent): a round through a suppressor barely shows. */
   readonly tracerGlow?: number;
@@ -39,4 +39,8 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   consume: { muzzleSparks: 0, pellets: false, strike: "none" },
   deploy: { muzzleSparks: 0, pellets: false, strike: "none" },
   none: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Phase 4) A chainsaw: a blade that runs — it cuts as a blade, it never swings.
+  saw: { muzzleSparks: 0, pellets: false, strike: "blade" },
+  // A riot shield's bash: a shove with the plate, a blunt blow.
+  shield: { muzzleSparks: 0, pellets: false, strike: "blunt" },
 };

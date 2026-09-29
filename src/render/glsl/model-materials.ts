@@ -9,7 +9,7 @@
  */
 export const MODEL_MATERIALS = /* glsl */ `
 /** A part's surface where the ray met it. */
-struct MLook { vec3 alb; vec3 emi; float spec; float gloss; };
+struct MLook { vec3 alb; vec3 emi; float spec; float gloss; float a; };
 
 /**
  * Material m at hit h: n the world normal (glass reads its angle), anim the part's animation and animA the draw's
@@ -24,6 +24,8 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
   l.spec = m0.a;
   l.gloss = m1.x;
   l.emi = vec3(0.0);
+  // How much of it is there: a clear plate (polycarbonate) lets most of what is behind it through.
+  l.a = 1.0 - mdl(0, at + 2).w;
   int finish = int(m1.y + 0.5);
   vec3 q = h.q;
   float grain = m1.w;
