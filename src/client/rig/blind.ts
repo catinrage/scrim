@@ -1,6 +1,6 @@
 /**
  * Flashed (feedback round: "flash bangs do not have any effect on bots"). A
- * soldier whose eyes are whited out (Soldier.flashBlind, sim/bot-blind.ts)
+ * soldier whose eyes are whited out (its `blinded` status, sim/bot-blind.ts)
  * throws its off-hand forearm over its eyes, turns its head away from where
  * the flash went off, lets the gun sag in the firing hand and sways on its
  * feet — all scaled by how blind it is — so the player sees a flash worked.

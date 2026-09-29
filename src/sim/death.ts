@@ -8,7 +8,7 @@
  * flung gun as its `onKill` (docs/design/foundation.md §3.9).
  */
 import type { SimContext } from "./context";
-import type { DamageInfo } from "./damage";
+import { shownSource, type DamageInfo } from "./damage/damage";
 import { spawnDrop } from "./drops";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";
@@ -47,11 +47,12 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
     victimId: victim.id,
     victimKind: "soldier",
     killerId: info.attackerId,
-    source: info.source,
+    source: shownSource(info.source),
     x: victim.x,
     y: victim.y,
     angle: info.angle,
     headshot: info.headshot ?? false,
+    damageType: info.type,
   });
   dropOnDeath(ctx, victim, info.angle);
 }

@@ -10,6 +10,7 @@ import { TICK_DT, type Team } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
+import { setBlind } from "./damage-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -218,8 +219,7 @@ describe("what bots cannot see", () => {
     const sim = botSim();
     const b = bot(sim, 5.5, 2.5);
     addAt(sim, 15.5, 2.5, { team: 0 });
-    b.flashBlind = 1;
-    b.flashHold = 3;
+    setBlind(b, 1, 3);
     const log = run(sim, 1.5);
     expect(shotsBy(log, b.id)).toHaveLength(0);
     expect(brain(b).mode).not.toBe("engage");

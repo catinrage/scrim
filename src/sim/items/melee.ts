@@ -12,7 +12,7 @@
  */
 import { angleDiff } from "../../core/math";
 import type { SimContext } from "../context";
-import { damageTarget } from "../damage";
+import { applyDamage } from "../damage/damage";
 import { traceLine, type Target } from "../hitscan";
 import { heldDrop, heldDropAt } from "../stance";
 import type { ActionBehaviour } from "./behaviours";
@@ -73,7 +73,7 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
   }
   if (best) {
     const angle = bestD > 1e-6 ? Math.atan2(best.y - w.y, best.x - w.x) : aim;
-    damageTarget(ctx, best, {
+    applyDamage(ctx, best.id, {
       attackerId: w.id,
       source: weapon,
       damage: action.damage,
@@ -82,6 +82,10 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
       y: best.y - Math.sin(angle) * best.r,
       z: strikeZ(action.height, best),
       distance: Math.max(0, bestD - best.r),
+      type: action.damageType,
+      penetration: 0,
+      byId: w.mountId,
+      fromAbove: false,
     });
     return;
   }

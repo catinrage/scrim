@@ -95,6 +95,8 @@ export interface SimEventMap {
     headshot: boolean;
     /** How far the blow travelled (m): damage numbers, falloff tuning. */
     distance?: number;
+    /** Its damage type (appended, foundation P2: DAMAGE_TYPES — "bullet", "pellet", "explosive", "melee" …): the looks pick blood, scorch or none by it. */
+    damageType?: string;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {
@@ -107,6 +109,8 @@ export interface SimEventMap {
     /** Direction of the killing blow: the body falls along it. */
     angle: number;
     headshot: boolean;
+    /** The killing blow's damage type (appended, foundation P2). */
+    damageType?: string;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };

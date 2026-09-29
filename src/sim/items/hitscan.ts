@@ -16,8 +16,9 @@
  * crouched shooter's, which a low wall in between then stops. One that runs
  * out of range over a low block comes down on its top.
  */
+import { AMMO } from "../content";
 import type { SimContext } from "../context";
-import { damageTarget, falloffDamage } from "../damage";
+import { applyDamage, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
@@ -84,7 +85,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (r.target) {
       const target = r.target;
-      damageTarget(ctx, target, {
+      applyDamage(ctx, target.id, {
         attackerId: w.id,
         source: weapon,
         damage: falloffDamage(action, r.t),
@@ -93,6 +94,10 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
         y: r.y,
         z: r.z,
         distance: r.t,
+        type: action.damageType,
+        penetration: penetrationOf(def),
+        byId: w.mountId,
+        fromAbove: false,
       });
       // A body that just fell no longer stops (or hears) the next pellet.
       if (!standing(ctx, target)) {
@@ -104,6 +109,12 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     }
   }
   afterShot(h, action);
+}
+
+/** What a round of this gun beats of facing armour: the penetration of the round it loads (its first ammo type). */
+function penetrationOf(def: ItemDef): number {
+  const round = def.ammo?.types[0];
+  return round === undefined ? 0 : AMMO.get(round).penetration;
 }
 
 /**

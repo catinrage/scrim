@@ -21,6 +21,8 @@ import type { MapData } from "../src/sim/map-types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
 import { addGrenade } from "./world-fixtures";
 import { FIELD } from "./sim-yards";
+import { blindness } from "../src/sim/damage/status";
+import { setBlind } from "./damage-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -98,13 +100,13 @@ describe("how blind a bot is", () => {
     const b = bot(sim, 20.5, 20.5, 0);
     const e = addAt(sim, 29.5, 20.5, { team: 0 });
     expect(visibleEnemy(sim, b)?.id).toBe(e.id);
-    b.flashBlind = 0.1;
+    setBlind(b, 0.1);
     expect(visibleEnemy(sim, b)?.id).toBe(e.id);
-    b.flashBlind = 0.4;
+    setBlind(b, 0.4);
     expect(visibleEnemy(sim, b)).toBeNull();
     e.x = 23.5;
     expect(visibleEnemy(sim, b)?.id).toBe(e.id);
-    b.flashBlind = SENSES.blindLimit;
+    setBlind(b, SENSES.blindLimit);
     expect(visibleEnemy(sim, b)).toBeNull();
   });
 });
@@ -167,7 +169,7 @@ describe("a flashbang in a bot's face", () => {
       runTicks(sim, 1);
       modes.add(friend.bot!.mode);
     }
-    expect(friend.flashBlind).toBeGreaterThan(0.5);
+    expect(blindness(friend)).toBeGreaterThan(0.5);
     expect(modes.has("blind")).toBe(true);
   });
 
@@ -218,7 +220,7 @@ describe("a flashbang it cannot see", () => {
     const clean = duel(2, (sim, b) => setup(sim, b), 2, 1.5, map);
     expect(of(flashed.log, "flash")).toHaveLength(1);
     expect(of(flashed.log, "blind").filter((x) => x.soldierId === flashed.b.id)).toHaveLength(0);
-    expect(flashed.b.flashBlind).toBe(0);
+    expect(blindness(flashed.b)).toBe(0);
     expect(flashed.samples.map((s) => s.aimError)).toEqual(clean.samples.map((s) => s.aimError));
     expect(shotsBy(flashed.log, flashed.b.id).map((s) => s.at)).toEqual(shotsBy(clean.log, clean.b.id).map((s) => s.at));
     // In the open the same flash would have blinded it.

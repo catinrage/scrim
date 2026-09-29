@@ -6,14 +6,15 @@
  *   the blast reaches its torso through the tile height field (`clearLine`:
  *   walls stop it, a crate shields a blast on the floor, a grenade on a crate
  *   top reaches over the block). It hurts the thrower, and teammates only with
- *   friendly fire. Armour, god mode and deaths go through `damageTarget`.
+ *   friendly fire. Armour, god mode and deaths go through `applyDamage`
+ *   (sim/damage/damage.ts), as an `explosive` blow.
  *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
  *   hole through smoke (sim/smoke-carve.ts).
  * - **Flashbang**: `flash`, then each living soldier who could see it
  *   (`lineOfSight` from the flash to their eyes: the height field, and dense
  *   smoke) is blinded by how directly they faced it
- *   and how close it was (`blind`). The whiteout holds, then fades
- *   (`decayBlind`, once per tick).
+ *   and how close it was (`blind`): a dose of the `blinded` status
+ *   (sim/damage/status.ts), which holds, then fades, in the status phase.
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
  *   starts (its size and density over time are `smokeExtent()`), then ends.
  *   Bullets and HE blasts carve holes through it for a moment
@@ -26,14 +27,15 @@
 import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
-import { damageTarget } from "./damage";
+import { applyDamage } from "./damage/damage";
+import { applyStatus, BLINDED } from "./damage/status";
 import { DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { ProjectileEntity } from "./grenades";
-import type { SimRules, SmokeCloud, Soldier } from "./state";
+import type { SimRules, SmokeCloud } from "./state";
 import { eyeHeight } from "./stance";
 import { TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
@@ -47,6 +49,8 @@ export const HE = {
   /** The blast's centre above the grenade (m), and the torso height it must reach. */
   lift: 0.2,
   bodyZ: 1.0,
+  /** What it beats of facing armour (foundation F2: a Humvee's sides, not a tank's). */
+  penetration: 0.5,
 } as const;
 
 export const FLASH = {
@@ -55,10 +59,7 @@ export const FLASH = {
   far: 20,
   /** Share of the effect left when facing directly away. */
   behind: 0.1,
-  /** Seconds a full whiteout holds before it fades (scaled by the amount), and the fade per second. */
-  holdMax: 1.8,
-  decay: 0.45,
-  /** Weaker than this does nothing. */
+  /** Weaker than this does nothing. (How long the whiteout holds and how fast it fades: the `blinded` status's.) */
   min: 0.03,
   /** The flash's height above the grenade (m). */
   lift: 0.2,
@@ -103,15 +104,6 @@ export function flashAmount(facingCos: number, distance: number): number {
   return Math.min(1, Math.max(0, facing * near));
 }
 
-/** One tick of a soldier's flash blindness: it holds, then fades. */
-export function decayBlind(s: Soldier, dt = TICK_DT): void {
-  if (s.flashHold > 0) {
-    s.flashHold = Math.max(0, s.flashHold - dt);
-    return;
-  }
-  if (s.flashBlind > 0) s.flashBlind = Math.max(0, s.flashBlind - FLASH.decay * dt);
-}
-
 /** An HE grenade goes off. */
 export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
   ctx.emit("explode", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z, radius: HE.radius });
@@ -126,7 +118,7 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him.
     if (damage <= 0 || !clearLine(ctx.map, g.x, g.y, oz, t.x, t.y, HE.bodyZ)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
-    damageTarget(ctx, t, {
+    applyDamage(ctx, t.id, {
       attackerId: g.owner,
       source: "he",
       damage,
@@ -135,6 +127,10 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
       y: t.y - Math.sin(angle) * t.r,
       z: HE.bodyZ,
       distance,
+      type: "explosive",
+      penetration: HE.penetration,
+      byId: g.id,
+      fromAbove: false,
     });
   }
 }
@@ -177,8 +173,7 @@ export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
     if (amount < FLASH.min) continue;
     // To its eyes, where its stance holds them (a crouched soldier behind a low wall may be shielded).
     if (!lineOfSight(ctx.map, st.smokes, g.x, g.y, s.x, s.y, oz, eyeHeight(s))) continue;
-    s.flashBlind = Math.max(s.flashBlind, amount);
-    s.flashHold = Math.max(s.flashHold, amount * FLASH.holdMax);
+    applyStatus(ctx, s, BLINDED, amount, { source: g.item, by: g.owner });
     ctx.emit("blind", { soldierId: s.id, amount, fromX: g.x, fromY: g.y });
   }
 }

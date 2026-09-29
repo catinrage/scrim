@@ -6,6 +6,7 @@
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
  */
+import type { StatusInstance } from "./damage/types";
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { ITEMS } from "./content";
 import { validSkin } from "./skins";
@@ -194,9 +195,6 @@ export interface Soldier {
 
   // -------------------------------------------------------------- senses (M4/M6)
   flashlight: boolean;
-  /** Flashbang whiteout 0..1 (decays), and seconds it holds before decaying. */
-  flashBlind: number;
-  flashHold: number;
   lastHit: HitInfo | null;
 
   // ---------------------------------------------------------------- score (M5)
@@ -238,6 +236,15 @@ export interface Soldier {
    * top, its speed, stride and steadiness follow it. 0 again at a respawn.
    */
   crouch: number;
+
+  // ------------------------------------------- appended (foundation P2: the damage model, sim/damage/)
+  /**
+   * Its status effects (sim/damage/status.ts), in the order they began: a
+   * flashbang's whiteout (`blinded`: `blindness(s)`, `blindHold(s)`) and the
+   * rest of STATUSES. Ticked in the status phase; what does not outlast death
+   * ends at it; a respawn clears them.
+   */
+  status: StatusInstance[];
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -438,8 +445,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     grenadeHold: 0,
     actionTimer: 0,
     flashlight: false,
-    flashBlind: 0,
-    flashHold: 0,
     lastHit: null,
     kills: 0,
     deaths: 0,
@@ -450,5 +455,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     triggerArmed: false,
     skin: validSkin(init.skin),
     crouch: 0,
+    status: [],
   };
 }

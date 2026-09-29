@@ -10,7 +10,7 @@
  * soldier's look, sim/skins.ts) is one too, and emits nothing.
  */
 import { Emitter } from "../core/events";
-import { decayBlind, stepSmokes } from "./blast";
+import { stepSmokes } from "./blast";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
@@ -21,6 +21,8 @@ import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
+import { stepStatuses } from "./damage/status";
+import { createHooks, type SimHooks } from "./hooks";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
@@ -53,14 +55,13 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
  * What else runs in each phase of the tick, before its entities step: the
- * soldiers' blindness, and the smoke clouds, not yet on the entity store.
- * The phases keep the order of before the store: loose weapons, racks,
- * dummies, blindness, grenades, smoke.
+ * status effects (sim/damage/status.ts: the soldiers', then any entity's),
+ * and the smoke clouds, not yet on the entity store. The phases keep the
+ * order of before the store: loose weapons, racks, dummies, statuses (the
+ * flash's whiteout fading), grenades, smoke.
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
-  [PHASE.Status]: (ctx) => {
-    for (const s of ctx.state.soldiers) decayBlind(s);
-  },
+  [PHASE.Status]: stepStatuses,
   [PHASE.Area]: stepSmokes,
 };
 
@@ -74,6 +75,8 @@ export class Sim implements SimContext {
   readonly seed: number;
   /** The entity store over `state.entities` (sim/world/world.ts). */
   readonly world: World;
+  /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
+  readonly hooks: SimHooks = createHooks();
   /** The movement bodies of one soldier's move, their circles and the query's ids (reused). */
   private readonly moveBodies: CircleObstacle[] = [];
   private readonly circles: CircleObstacle[] = [];
@@ -164,7 +167,7 @@ export class Sim implements SimContext {
    * Advance one tick. Bots without a command in `commands` think first (from
    * the state as the last tick left it); then every soldier moves and uses
    * their weapons in roster order; then the world's phases in order
-   * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, blindness,
+   * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, statuses,
    * grenades, smoke.
    */
   step(commands: CommandSet): void {

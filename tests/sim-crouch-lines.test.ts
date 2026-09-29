@@ -30,6 +30,7 @@ import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 import { LANE, LANES, LANES_MAP } from "./sim-yards";
+import { blindness } from "../src/sim/damage/status";
 
 const WALL_ROW = LANE.lowWall + 0.5;
 const OPEN_ROW = LANE.lowWall + 1.5;
@@ -283,7 +284,7 @@ describe("crouched: grenades", () => {
       runTicks(sim, 16, () => new Map([[s.id, cmd({ aimAngle: Math.PI, buttons: stance(crouched) })]]));
       const g = { id: 999, kind: "projectile", def: "flash", x: 7.5, y: WALL_ROW, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 1, dead: false } as unknown as ProjectileEntity;
       popFlash(sim, g);
-      expect(s.flashBlind > 0).toBe(!crouched);
+      expect(blindness(s) > 0).toBe(!crouched);
     }
   });
 });
