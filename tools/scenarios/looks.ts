@@ -15,6 +15,8 @@
  *  - arsenal-long: the Phase 3 snipers and shotguns in hand, on the floor, firing, scoped and reloading
  *            (looks-arsenal-long.ts).
  *  - arsenal-rifles: the Phase 3 rifles in hand, on the floor, firing, scoped, and the Give panel (looks-family.ts).
+ *  - arsenal-snipers, arsenal-shotguns: the same for the snipers and the shotguns (the legacy Longshot and
+ *            Scattergun, which carry those tags, among them).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
 import { SHOW_STEP } from "../../src/client/looks/model-showcase";
@@ -48,6 +50,8 @@ export const LOOKS_SCENARIOS: Scenarios = {
   "renderers-perf": renderersPerf,
   "arsenal-long": arsenalLong,
   "arsenal-rifles": familyArsenal("rifles", "rifle"),
+  "arsenal-snipers": familyArsenal("snipers", "sniper"),
+  "arsenal-shotguns": familyArsenal("shotguns", "shotgun"),
   async models(page, snap) {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).
