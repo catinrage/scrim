@@ -13,6 +13,7 @@
  */
 import type { Page } from "playwright-core";
 import { ENTITY_VS } from "../../src/render/glsl/entity-common";
+import { MODEL_FS } from "../../src/render/glsl/entity-model";
 import { SOLDIER_FS } from "../../src/render/glsl/entity-soldier";
 import { withoutWeather } from "../../src/render/weather-free";
 import { run, type Scenario } from "./common";
@@ -46,28 +47,28 @@ async function useLook(page: Page, look: string): Promise<void> {
     const r = __echo.game.renderer;
     const lab = window.__perfLab;
     if (lab) {
-      r.entityPrograms.set("soldier", look === "lab" ? lab.soldier : variant ? variant : lab.real.soldier);
-      r.entityPrograms.set("model", look === "lab" ? lab.weapon : lab.real.model);
+      r.entityPrograms.set("soldier", look === "lab" ? lab.soldier : variant && variant.program === "soldier" ? variant.p : lab.real.soldier);
+      r.entityPrograms.set("model", look === "lab" ? lab.weapon : variant && variant.program === "model" ? variant.p : lab.real.model);
     }
   })()`);
 }
 
 /**
- * Soldier shader variants (ARSENAL_PERF_PATCHES: [{ name, patches: [[find, replace], …] }] applied to today's
- * weather-free soldier shader), built in the page and measured as looks of their own: with the ports, or with the
- * originals when the name starts "no-" (a variant that compiles part of the loop out).
+ * Shader variants (ARSENAL_PERF_PATCHES: [{ name, program?: "soldier" | "model", patches: [[find, replace], …] }]
+ * applied to today's weather-free soldier or model shader), built in the page and measured as looks of their own:
+ * with the ports, or with the originals when the name starts "no-" (a variant that compiles part of the loop out).
  */
 async function buildVariants(page: Page): Promise<string[]> {
-  const specs = JSON.parse(process.env.ARSENAL_PERF_PATCHES ?? "[]") as { name: string; patches: [string, string][] }[];
+  const specs = JSON.parse(process.env.ARSENAL_PERF_PATCHES ?? "[]") as { name: string; program?: "soldier" | "model"; patches: [string, string][] }[];
   const out: string[] = [];
   for (const v of specs) {
-    let fs = withoutWeather(SOLDIER_FS);
+    let fs = withoutWeather(v.program === "model" ? MODEL_FS : SOLDIER_FS);
     for (const [find, replace] of v.patches) {
       if (!fs.includes(find)) throw new Error(`looks-perf: "${find}" is not in the soldier shader`);
       fs = fs.split(find).join(replace);
     }
     await page.evaluate(
-      ({ vs, fs, name }) => {
+      ({ vs, fs, name, program }) => {
         const w = window as unknown as { __echo: { game: { renderer: Record<string, unknown> } }; __perfVariants: Record<string, unknown> };
         const r = w.__echo.game.renderer as { gl: WebGL2RenderingContext; entityPrograms: Map<string, { constructor: new (...a: unknown[]) => unknown }> };
         const Prog = r.entityPrograms.get("soldier")!.constructor;
@@ -75,9 +76,9 @@ async function buildVariants(page: Page): Promise<string[]> {
         p.finalize();
         const u = p.use() as { i(n: string, v: number): typeof u };
         u.i("uTiles", 0).i("uWallDist", 1).i("uOcclusion", 2).i("uDecals", 3).i("uFaceSlots", 9).i("uFaceAtlas", 10).i("uModels", 11);
-        (w.__perfVariants ??= {})[name] = p;
+        (w.__perfVariants ??= {})[name] = { program, p };
       },
-      { vs: ENTITY_VS, fs, name: v.name },
+      { vs: ENTITY_VS, fs, name: v.name, program: v.program ?? "soldier" },
     );
     out.push(v.name);
   }
