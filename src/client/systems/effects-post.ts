@@ -13,10 +13,9 @@
 import { damp } from "../../core/math";
 import { blindness } from "../../sim/damage/status";
 import type { SimEventMap } from "../../sim/events";
-import { activeWeapon } from "../../sim/soldiers";
-import { movingFactor } from "../../sim/spread";
+import { heldDef } from "../../sim/items/inventory";
+import { movingFactor } from "../../sim/items/spread";
 import { AIM_HEIGHT } from "../../sim/types";
-import { WEAPONS } from "../../sim/weapons-data";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
 import type { Pose } from "../interpolate";
@@ -92,7 +91,7 @@ export class PostFx {
     this.scope = damp(this.scope, level > 0 ? 1 : 0, 22, dt);
     ctx.camera.scopePush = damp(ctx.camera.scopePush, SCOPE_PUSH[level] ?? 0, 6, dt);
     // Sharp standing or walking, blurred running: the sim's own measure of how movement spoils the aim.
-    const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), WEAPONS[activeWeapon(me)].runSpeed) : 0;
+    const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), heldDef(me).runSpeed) : 0;
     this.blur = damp(this.blur, moving, SCOPE_BLUR_RATE, dt);
     this.beat += dt;
     if (!me || blindness(me) <= 0.01) this.afterimage = false;
@@ -141,10 +140,11 @@ export class PostFx {
         post.scopeFromY = from.y;
         post.scopeLane = Math.abs(side.y - from.y);
       }
-      // Flashbang: the whiteout follows the sim's blindness; the afterimage shows through as it fades.
+      // Flashbang: the whiteout is the sim's blindness, as it is — a partial flash a partial whiteout, no floor
+      // under it (sim/flash.ts sizes the light to what should show) —; the afterimage shows through as it fades.
       const blind = Math.max(0, Math.min(1, blindness(me)));
       if (blind > 0.005) {
-        post.whiteout = Math.max(post.whiteout, Math.pow(Math.max(0, (blind - 0.25) / 0.75), 0.75));
+        post.whiteout = Math.max(post.whiteout, blind);
         if (this.afterimage) post.afterimage = Math.max(post.afterimage, Math.min(0.85, blind * 1.3));
       }
     }

@@ -2,7 +2,7 @@
  * A soldier's hands, once per tick for each living soldier after movement
  * (docs/design/foundation.md §3.5 "One tick of a soldier's hands"):
  *
- *   timers → switching (1–4, wheel, Q) → E pickup / G drop → reload → the
+ *   timers → switching (keys, wheel, Q) → E pickup / G drop → reload → the
  *   item in hand's actions → spread / recoil recovery
  *
  * What is in hand is an item definition; each of its actions runs through
@@ -14,15 +14,14 @@
  */
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import type { SimContext } from "../context";
-import { heldItem } from "../loadout";
 import { dropHeld, tryPickup } from "../pickup";
-import { canReload, startReload, stepReload } from "../reload";
-import { heldDef } from "../soldiers";
-import { recoverAccuracy } from "../spread";
-import type { Soldier, WeaponItem } from "../state";
-import { handleSwitching } from "../switching";
+import { canReload, startReload, stepReload } from "./reload";
+import { recoverAccuracy } from "./spread";
+import type { Soldier } from "../state";
+import { handleSwitching } from "./switching";
 import { TICK_DT } from "../types";
 import { behaviourOf, type ButtonState } from "./behaviours";
+import { held, heldDef, type ItemInstance } from "./inventory";
 import type { ItemDef } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
 
@@ -39,8 +38,9 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
 
+  // The instance in hand (a gun with its magazine, a blade, a grenade's stack) and what it is.
+  const item = held(s);
   const def = heldDef(s);
-  const item = heldItem(s);
   const w = wielderOf(s);
   stepReload(ctx, w, item, def);
   const fired = useHeld(ctx, w, item, def, cmd, prev, cycling);
@@ -70,7 +70,7 @@ function button(out: Button, cmd: Command, prev: number, bit: number, cycling: b
 export function useHeld(
   ctx: SimContext,
   w: Wielder,
-  item: WeaponItem | null,
+  item: ItemInstance | null,
   def: ItemDef,
   cmd: Command,
   prev: number,

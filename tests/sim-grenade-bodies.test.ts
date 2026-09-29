@@ -17,7 +17,7 @@ import { PROP_INFO } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS } from "../src/sim/types";
-import { addAt, cmd, hold, of, runTicks } from "./sim-fixtures";
+import { addAt, cmd, hold, holdSlot, of, runTicks } from "./sim-fixtures";
 import { body, fly } from "./sim-yards";
 import { grenades } from "./world-fixtures";
 
@@ -130,7 +130,7 @@ describe("bodies", () => {
 
   /** A hard throw along `aim` (aimed as far as a throw goes), straight at whoever stands in the way. */
   function throwAt(s: Sim, thrower: Soldier, aim: number): void {
-    thrower.activeSlot = 3;
+    holdSlot(thrower, 3);
     thrower.drawTimer = 0;
     hold(s, thrower.id, cmd({ aimAngle: aim, aimDist: THROW.maxRange, buttons: BUTTON.Fire }), 0.3);
     runTicks(s, 1, () => new Map([[thrower.id, cmd({ aimAngle: aim, aimDist: THROW.maxRange })]]));

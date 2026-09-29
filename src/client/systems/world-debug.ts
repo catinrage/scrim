@@ -17,4 +17,6 @@ export const worldStats = {
   /** The fog-of-war eye the GPU's row 0 was built from. */
   eyeX: 0,
   eyeY: 0,
+  /** The eye's height (m): EYE_HEIGHT standing, lower crouched (the crouch round). */
+  eyeZ: 1.6,
 };

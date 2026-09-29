@@ -8,6 +8,7 @@
  */
 import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
+import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
 import { AIM_HEIGHT, type WeaponId } from "../../sim/types";
@@ -75,7 +76,8 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   muzzle.x = mx;
   muzzle.y = my;
   muzzle.z = m.z;
-  if (fx.hidden(s.team, mx, my, AIM_HEIGHT)) return;
+  // At the muzzle's height as the sim fired it (the shooter's chest: lower crouched).
+  if (fx.hidden(s.team, mx, my, e.z)) return;
   const glow = ctx.glow;
   const k = rng.range(0.85, 1.15);
   // Star: flame tongues fanning out of the muzzle, the long one forward. An emissive flare that holds its
@@ -147,12 +149,16 @@ export function ejectCasing(fx: FxEnv, s: Soldier, weapon: WeaponId, look: GunLo
   });
 }
 
-/** The height a bullet stopped at: a wall face as the sim strikes it, a body at aim height, the floor. */
+/**
+ * The height a bullet stopped at: a wall face as the sim strikes it, a body at its chest (rounds go chest to chest:
+ * `z1`, lower on a crouched one), the floor.
+ */
 function endHeight(map: GameMap, e: SimEventMap["bullet"], ux: number, uy: number): number {
   if (e.end === "floor") return 0;
-  if (e.end !== "wall") return e.z;
+  const z1 = e.z1 ?? e.z;
+  if (e.end !== "wall") return z1;
   const top = map.heightAt(Math.floor(e.x1 + ux * 0.02), Math.floor(e.y1 + uy * 0.02));
-  return Math.min(e.z, Math.max(0.1, top - 0.1));
+  return Math.min(z1, Math.max(0.1, top - 0.1));
 }
 
 /**
@@ -178,9 +184,13 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const uy = (e.y1 - y0) / len;
   const z1 = endHeight(ctx.sim.map, e, ux, uy);
   // A hidden enemy's tracer comes out of the fog where the eye first sees its path.
-  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0, AIM_HEIGHT)) {
+  // Judged at the round's own height along its line (level between standing soldiers: AIM_HEIGHT).
+  const z1Sim = e.z1 ?? e.z;
+  const simLen = Math.max(1e-6, Math.hypot(e.x1 - e.x0, e.y1 - e.y0));
+  const lineZ = (x: number, y: number): number => e.z + ((z1Sim - e.z) * Math.min(1, Math.hypot(x - e.x0, y - e.y0) / simLen));
+  if (fx.hidden(fx.teamOf(e.soldierId), x0, y0, lineZ(x0, y0))) {
     let t = SIGHT_STEP;
-    while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t, AIM_HEIGHT)) t += SIGHT_STEP;
+    while (t < len && !ctx.visibility.canSee(x0 + ux * t, y0 + uy * t, lineZ(x0 + ux * t, y0 + uy * t))) t += SIGHT_STEP;
     if (t >= len) return;
     x0 += ux * t;
     y0 += uy * t;
@@ -233,7 +243,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const mag = lookOf(e.weapon)?.mag;
-  if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y)) return;
+  if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
   // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.

@@ -97,6 +97,8 @@ export interface RigPose {
   weapon: WeaponPose;
   /** 0 standing .. 1 lying (death). */
   fallen: number;
+  /** How far the rear (right) boot is up on its toes, kneeling (the crouch round, rig/crouch.ts): 0 flat. */
+  toes?: number;
 }
 
 /** A soldier standing at (x, y) facing `yaw`, arms at rest: the pose before any update. */

@@ -24,13 +24,16 @@ export const WEAPON_KIND: Readonly<Record<WeaponId, number>> = {
   smoke: 8,
 };
 
+/** How steeply a kneeling boot stands on its toes (rad at `RigPose.toes` 1). */
+export const TOES_PITCH = 0.7;
+
 /** Floats in a uExtra array (16 vec4). */
 export const EXTRA_FLOATS = 64;
 
 /**
  * uExtra layout (vec4 each):
  *  0 pelvis, hip yaw        1 chest, shoulder roll    2 head, head yaw        3 chest forward, bob
- *  4 knee L, foot yaw L     5 knee R, foot yaw R      6 ankle L               7 ankle R
+ *  4 knee L, foot yaw L     5 knee R, foot yaw R      6 ankle L               7 ankle R, its boot's toes-down pitch
  *  8 shoulder L             9 shoulder R             10 elbow L              11 elbow R
  * 12 hand L                13 hand R                 14 weapon grip, yaw     15 kind, pitch, action, magazine
  */
@@ -48,7 +51,8 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   put(4, p.kneeL, p.footYawL);
   put(5, p.kneeR, p.footYawR);
   put(6, p.ankleL);
-  put(7, p.ankleR);
+  // The rear boot up on its toes, kneeling (rad of pitch; 0 flat).
+  put(7, p.ankleR, (p.toes ?? 0) * TOES_PITCH);
   put(8, p.shoulderL);
   put(9, p.shoulderR);
   put(10, p.elbowL);

@@ -8,6 +8,9 @@
  * the cloud starts (effects-blasts).
  */
 import { GRENADE } from "../../sim/grenade-physics";
+import { THROW } from "../../sim/grenade-throw";
+import { heldThrow } from "../../sim/items/legacy";
+import { throwHeight } from "../../sim/stance";
 import { PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
@@ -44,19 +47,21 @@ const TRAIL: Readonly<Record<GrenadeKind, RGB>> = { he: scale(ARC_COLOR.he, 0.22
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
 
 /** The last predicted throw and what it was predicted from: while nothing changes it is not run again. */
-const last = { map: null as GameMap | null, x: NaN, y: NaN, aim: NaN, dist: NaN, kind: "he" as GrenadeKind, arc: null as ArcPrediction | null };
+const last = { map: null as GameMap | null, x: NaN, y: NaN, z: NaN, aim: NaN, dist: NaN, kind: "he" as GrenadeKind, arc: null as ArcPrediction | null };
 
-/** The throw at the aim point (`dist` m along `aim`): the sim's throwArc, exactly the throw. */
-function predicted(map: GameMap, s: Soldier, aim: number, dist: number): ArcPrediction {
+/** The throw of `kind` at the aim point (`dist` m along `aim`) from the soldier's hand (lower crouched): the sim's throwArc, exactly the throw. */
+function predicted(map: GameMap, s: Soldier, kind: GrenadeKind, aim: number, dist: number): ArcPrediction {
   const c = last;
-  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.aim === aim && c.dist === dist && c.kind === s.grenadeKind) return c.arc;
+  const z = throwHeight(s, THROW.height);
+  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.z === z && c.aim === aim && c.dist === dist && c.kind === kind) return c.arc;
   c.map = map;
   c.x = s.x;
   c.y = s.y;
+  c.z = z;
   c.aim = aim;
   c.dist = dist;
-  c.kind = s.grenadeKind;
-  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist }, s.grenadeKind);
+  c.kind = kind;
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, kind);
   return c.arc;
 }
 
@@ -171,11 +176,12 @@ export function grenadeTrails(fx: FxEnv): void {
 export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   const { ctx } = fx;
   const s = ctx.sim.soldier(ctx.localId);
-  if (!s || !s.alive || s.activeSlot !== 3 || s.drawTimer > 0 || s.actionTimer > 0) return 0;
-  const kind = s.grenadeKind;
+  // A throw in hand (a grenade on the belt), up and ready.
+  const kind = s && s.alive ? heldThrow(s) : null;
+  if (!s || !kind || s.drawTimer > 0 || s.actionTimer > 0) return 0;
   const map = ctx.sim.map;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
-  const arc = predicted(map, s, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
+  const arc = predicted(map, s, kind, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
   const pinned = s.grenadeHold > 0;
   const color = ARC_COLOR[kind];
   const strength = pinned ? 1 : 0.4;

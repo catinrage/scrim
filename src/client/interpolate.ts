@@ -1,9 +1,10 @@
 /**
  * Render interpolation: remember where things were at the previous tick so
  * frames between ticks are drawn smoothly (alpha from FixedStep).
- * Captures positions (and angles) by id — soldiers (their aim) and every
- * entity whose kind the client interpolates (sim/world: grenades, weapons on
- * the floor).
+ * Captures positions (and angles) by id — soldiers (their aim; their `z` is
+ * how far down they are, `Soldier.crouch`: pass it as `z` to `pose` to blend
+ * it) and every entity whose kind the client interpolates (sim/world:
+ * grenades, weapons on the floor).
  */
 import type { Emitter } from "../core/events";
 import { angleDiff, lerp } from "../core/math";
@@ -37,7 +38,7 @@ export class Interpolator {
       p.angle = angle;
       next.set(id, p);
     };
-    for (const s of state.soldiers) put(s.id, s.x, s.y, 0, s.aim);
+    for (const s of state.soldiers) put(s.id, s.x, s.y, s.crouch, s.aim);
     for (const e of state.entities) if (kindOf(e).interpolate) put(e.id, e.x, e.y, e.z, e.angle);
     this.spare = this.prev;
     this.prev = next;

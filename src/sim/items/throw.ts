@@ -11,19 +11,21 @@
  * ammo (the sandbox default) never uses one up. What a grenade does once it
  * has left the hand is sim/grenades.ts.
  *
- * A throw draws on a soldier's belt (`Wielder.soldier`): the grenades
- * carried, and the switch when they run out (P3b: the inventory's).
+ * The grenade in hand is a stack on the soldier's belt (the item instance
+ * `use` is given: sim/items/inventory.ts); a throw uses one up, and the
+ * inventory raises what comes next (`useUp`, sim/items/switching.ts) — for
+ * the soldier using its own hands (`Wielder.soldier`; a mount throws
+ * nothing).
  */
 import type { SimContext } from "../context";
 import { THROW, throwLaunch } from "../grenade-throw";
 import { throwHeight } from "../stance";
 import { FUSE, spawnGrenade, type ProjectileEntity } from "../grenades";
-import { bestSlot, ownsSlot } from "../loadout";
-import type { SimRules, Soldier } from "../state";
-import { equip, nextGrenade } from "../switching";
-import type { GrenadeKind, Slot } from "../types";
+import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
-import { grenadeKind } from "./legacy";
+import { carried, type ItemInstance } from "./inventory";
+import { grenadeItem, grenadeKind } from "./legacy";
+import { useUp } from "./switching";
 import type { ThrowAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
 
@@ -38,35 +40,33 @@ const THROW_SPIN = 16;
 export const throwBehaviour: ActionBehaviour<ThrowAction> = {
   kind: "throw",
   onPress: false,
-  use(ctx, w, _item, _def, action, button) {
-    stepGrenadeHand(ctx, w, button.held, action);
+  use(ctx, w, item, _def, action, button) {
+    stepGrenadeHand(ctx, w, item, button.held, action);
     return false;
   },
   botPress: () => "tap",
 };
 
-const carries = (s: Soldier, kind: GrenadeKind, rules: SimRules): boolean => rules.infiniteAmmo || s.grenades[kind] > 0;
-
-/** One tick of a grenade in hand: Fire (`held`) pulls the pin, hold to aim, let go to throw. */
-export function stepGrenadeHand(ctx: SimContext, w: Wielder, held: boolean, action: ThrowAction): void {
+/** One tick of a grenade in hand (`item`, its stack): Fire (`held`) pulls the pin, hold to aim, let go to throw. */
+export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance | null, held: boolean, action: ThrowAction): void {
   const s = w.soldier;
-  if (!s) return;
+  if (!s || !item) return;
   const h = w.hands;
   if (h.grenadeHold === 0) {
-    if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !carries(s, s.grenadeKind, ctx.state.rules)) return;
+    if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !carried(item, ctx.state.rules)) return;
     h.grenadeHold = 1;
     h.actionTimer = action.pin;
-    ctx.emit("pin", { soldierId: w.id, kind: s.grenadeKind, ...mountOf(w) });
+    ctx.emit("pin", { soldierId: w.id, kind: grenadeItem(item.def), ...mountOf(w) });
     return;
   }
   if (held || h.actionTimer > 0) return;
-  throwGrenade(ctx, w, s, action);
+  throwGrenade(ctx, w, s, item, action);
 }
 
-/** The grenade in hand leaves it, from the wielder's centre, toward its aim point (sim/grenade-throw.ts). */
-export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, action: ThrowAction): ProjectileEntity {
+/** The grenade in hand (one of `item`) leaves it, from the wielder's centre, toward its aim point (sim/grenade-throw.ts). */
+export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: ItemInstance, action: ThrowAction): ProjectileEntity {
   // The grenade on the belt that is in hand, and what flies.
-  const kind = s.grenadeKind;
+  const kind = grenadeItem(item.def);
   const flies = grenadeKind(action.projectile);
   // From the hand: lower crouched (sim/stance.ts), THROW.height standing.
   const b = throwLaunch(ctx.map, { x: w.x, y: w.y, aim: w.aim, aimDist: w.aimDist, z: throwHeight(s, THROW.height) }, FUSE[flies]);
@@ -74,33 +74,8 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, action: Th
   const g = spawnGrenade(ctx, { kind: flies, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, fuse: FUSE[flies], spinRate });
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
   w.hands.grenadeHold = 0;
-  spend(ctx, s, kind, action.redraw);
+  // One fewer on the belt (not with infinite ammo): the next of it is raised after `redraw`, or the belt moves on.
+  useUp(ctx, s, item, action.redraw);
   w.hands.actionTimer = action.swing;
   return g;
-}
-
-/**
- * One grenade of `kind` is gone from the belt (not with infinite ammo): the
- * next of the kind is raised `redraw` seconds later, or — the last thrown —
- * the next kind comes up, or the weapon held before.
- */
-function spend(ctx: SimContext, s: Soldier, kind: GrenadeKind, redraw: number): void {
-  const rules = ctx.state.rules;
-  if (!rules.infiniteAmmo) s.grenades[kind] = Math.max(0, s.grenades[kind] - 1);
-  if (carries(s, kind, rules)) {
-    s.drawTimer = redraw;
-    return;
-  }
-  const next = nextGrenade(s, rules);
-  if (next) {
-    s.grenadeKind = next;
-    equip(ctx, s, 3, kind);
-  } else {
-    equip(ctx, s, fallbackSlot(s, rules), kind);
-  }
-}
-
-/** What to hold once the grenades run out: the weapon held before, else the best one carried. */
-function fallbackSlot(s: Soldier, rules: SimRules): Slot {
-  return s.lastSlot !== 3 && ownsSlot(s, s.lastSlot, rules) ? s.lastSlot : bestSlot(s);
 }

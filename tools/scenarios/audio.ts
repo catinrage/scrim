@@ -66,18 +66,18 @@ const GUNS = [
   { id: "sidearm", slot: 1, mag: 12, presses: 3, hold: 0.05, gap: 0.3, reload: 2.3 },
 ] as const;
 
-/** Put `id` in its slot and raise it through a real switch (so `switch` sounds the draw). */
+/** Put `id` in its category and raise it through a real switch (so `switch` sounds the draw). */
 async function equip(page: Page, id: string, slot: number, mag: number): Promise<void> {
   await step(page, 0.05, "{ slot: 2 }");
   await step(page, 0.5);
-  await run(page, `(() => { const s = ${me}; s.slots[${slot}] = { id: "${id}", mag: ${mag}, reserve: 90 }; })()`);
+  await run(page, `void __echo.stow("${id}", { mag: ${mag}, reserve: 90 })`);
   await step(page, 0.05, `{ slot: ${slot} }`);
   await step(page, 1.2);
 }
 
 /** Pin, hold, release: a throw to (x, y) with a grenade of `kind` drawn. */
 async function throwGrenade(page: Page, kind: string, x: number, y: number): Promise<void> {
-  await run(page, `(() => { const s = ${me}; s.activeSlot = 3; s.grenadeKind = "${kind}"; s.drawTimer = 0; s.actionTimer = 0; })()`);
+  await run(page, `void __echo.arm("${kind}")`);
   await run(page, `__echo.setAim(${x}, ${y})`);
   await step(page, 0.35, "{ buttons: __echo.BUTTON.Fire }");
   await step(page, 1 / 60);
@@ -107,7 +107,7 @@ async function guns(page: Page): Promise<void> {
   }
   // Dry fire: an empty sidearm clicks (then reloads itself).
   await settle(page);
-  await run(page, `${me}.slots[1].mag = 0`);
+  await run(page, `__echo.carried(1).mag = 0`);
   await press(page, "Fire");
   await step(page, 2.2);
   // The knife: a slash, then a stab.

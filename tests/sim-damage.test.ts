@@ -7,9 +7,10 @@ import { MIN_DEAD_TIME } from "../src/sim/respawn";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, arm, cmd, emptySlot, handSlot, hold, type Logged, of, rangeSim, runTicks, slotItem } from "./sim-fixtures";
 import { DIAG } from "./sim-yards";
 import { addPickup, loose, pickups, racks } from "./world-fixtures";
+import { zoned } from "./damage-fixtures";
 
 /** Tap the trigger every 20 ticks (each shot a first shot: on target). */
 const taps = (sim: Sim, id: number, n: number, aimAngle = 0): Logged[] =>
@@ -56,7 +57,8 @@ describe("damage", () => {
     const h = hits[0]!;
     expect(h).toMatchObject({ targetId: victim.id, targetKind: "soldier", attackerId: killer.id, source: "carbine", armourDamage: 0 });
     expect(h.distance!).toBeCloseTo(19.7, 1);
-    expect(h.damage).toBe(falloffDamage(WEAPONS.carbine, h.distance!));
+    // The falloff damage, in the body zone the round struck (×1.25 through the centre: sim/damage/profiles.ts).
+    expect(h.damage).toBe(zoned(falloffDamage(WEAPONS.carbine, h.distance!), h.zone));
     expect(h.hpLeft).toBe(100 - h.damage);
     expect(victim.hp).toBe(h.hpLeft);
     expect(victim.lastHit).toMatchObject({ attackerId: killer.id, source: "carbine", damage: h.damage });
@@ -68,7 +70,7 @@ describe("damage", () => {
     const { sim, killer, victim } = duel(10);
     victim.armour = 100;
     const h = of(taps(sim, killer.id, 1), "hit")[0]!;
-    const raw = falloffDamage(WEAPONS.carbine, h.distance!);
+    const raw = zoned(falloffDamage(WEAPONS.carbine, h.distance!), h.zone);
     expect(h.armourDamage).toBe(Math.floor(raw / 2));
     expect(h.damage).toBe(raw - Math.floor(raw / 2));
     expect(victim.armour).toBe(100 - h.armourDamage);
@@ -104,7 +106,10 @@ describe("death", () => {
     const { sim, killer, victim } = duel(10);
     const log = taps(sim, killer.id, 6);
     const hits = of(log, "hit");
-    expect(hits).toHaveLength(4);
+    // Three or four rounds, by the zones they strike (×1.25 through the centre).
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    expect(hits.length).toBeLessThanOrEqual(4);
+    expect(hits.reduce((s, h) => s + h.damage, 0)).toBeGreaterThanOrEqual(100);
     const deaths = of(log, "death");
     expect(deaths).toHaveLength(1);
     expect(deaths[0]).toMatchObject({ victimId: victim.id, victimKind: "soldier", killerId: killer.id, source: "carbine" });
@@ -114,13 +119,13 @@ describe("death", () => {
     expect(victim.hp).toBe(0);
     expect([killer.kills, killer.deaths, victim.kills, victim.deaths]).toEqual([1, 0, 0, 1]);
     // The body no longer stops bullets.
-    expect(of(log, "bullet").filter((e) => e.end === "body")).toHaveLength(4);
+    expect(of(log, "bullet").filter((e) => e.end === "body")).toHaveLength(hits.length);
   });
 
   test("the dead soldier's weapon falls along the killing shot and comes to rest as a pickup", () => {
     const { sim, killer, victim } = duel(10);
-    arm(victim, "longshot");
-    victim.slots[0]!.mag = 3;
+    arm(sim, victim, "longshot");
+    slotItem(victim, 0)!.mag = 3;
     const fellAt = victim.x;
     const log = kill(sim, killer, victim);
     const drops = of(log, "drop");
@@ -129,7 +134,8 @@ describe("death", () => {
     expect(drops[0]!.vx).toBeGreaterThan(0);
     runTicks(sim, 64 * 3);
     const d = pickups(sim).find((x) => x.id === drops[0]!.dropId)!;
-    expect(d.item).toEqual({ id: "longshot", mag: 3, reserve: WEAPONS.longshot.reserve });
+    // The very instance it carried (foundation P3b: its magazine, reserve and uid go with it).
+    expect(d.item).toMatchObject({ def: "longshot", mag: 3, reserve: WEAPONS.longshot.reserve });
     expect(d.rack).toBe(-1);
     expect([d.z, d.vx, d.vy, d.vz]).toEqual([0, 0, 0, 0]);
     expect(d.x).toBeGreaterThan(fellAt + 0.5);
@@ -142,7 +148,7 @@ describe("death", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { sim, killer, victim } = duel(10);
       for (let i = 0; i < seed; i++) nextRandom(sim.state);
-      arm(victim, "longshot");
+      arm(sim, victim, "longshot");
       const at = { x: victim.x, y: victim.y };
       kill(sim, killer, victim);
       runTicks(sim, 64 * 3);
@@ -159,8 +165,8 @@ describe("death", () => {
 
   test("E picks up a floor weapon, swapping out the one in that slot", () => {
     const { sim, killer, victim } = duel(10);
-    arm(victim, "longshot");
-    victim.slots[0]!.mag = 3;
+    arm(sim, victim, "longshot");
+    slotItem(victim, 0)!.mag = 3;
     kill(sim, killer, victim);
     runTicks(sim, 64 * 2);
     const drop = loose(sim)[0]!;
@@ -168,8 +174,9 @@ describe("death", () => {
     killer.y = drop.y;
     const log = runTicks(sim, 2, (i) => new Map([[killer.id, cmd({ buttons: i === 0 ? BUTTON.Use : 0 })]]));
     expect(of(log, "pickup")).toEqual([expect.objectContaining({ soldierId: killer.id, dropId: drop.id, weapon: "longshot" })]);
-    expect(killer.slots[0]).toEqual({ id: "longshot", mag: 3, reserve: WEAPONS.longshot.reserve });
-    expect(killer.activeSlot).toBe(0);
+    // The victim's own gun, uid and all, now in the killer's primary category.
+    expect(slotItem(killer, 0)).toEqual({ ...drop.item, def: "longshot", mag: 3, reserve: WEAPONS.longshot.reserve });
+    expect(handSlot(killer)).toBe(0);
     expect(of(log, "switch")[0]).toMatchObject({ to: "longshot", drawTime: WEAPONS.longshot.drawTime });
     const swapped = of(log, "drop");
     expect(swapped).toHaveLength(1);
@@ -204,11 +211,11 @@ describe("death", () => {
     const sim = rangeSim();
     expect(racks(sim)).toHaveLength(1);
     const rackDrop = pickups(sim).find((d) => d.rack >= 0)!;
-    expect(rackDrop.item.id).toBe("longshot");
+    expect(rackDrop.item.def).toBe("longshot");
     const s = addAt(sim, rackDrop.x + 0.8, rackDrop.y);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Use })]]));
     expect(of(log, "pickup")[0]).toMatchObject({ weapon: "longshot", fromRack: true });
-    expect(s.slots[0]).toEqual({ id: "longshot", mag: WEAPONS.longshot.magazine, reserve: WEAPONS.longshot.reserve });
+    expect(slotItem(s, 0)).toMatchObject({ def: "longshot", mag: WEAPONS.longshot.magazine, reserve: WEAPONS.longshot.reserve });
     expect(pickups(sim).some((d) => d.rack >= 0)).toBe(false);
     runTicks(sim, Math.ceil((RACK_RESPAWN * 64) / 1) + 2);
     expect(pickups(sim).filter((d) => d.rack >= 0)).toHaveLength(1);
@@ -218,7 +225,7 @@ describe("death", () => {
     const { sim, killer } = duel(10);
     const log = runTicks(sim, 1, () => new Map([[killer.id, cmd({ buttons: BUTTON.Drop })]]));
     expect(of(log, "drop")[0]).toMatchObject({ soldierId: killer.id, weapon: "carbine" });
-    expect(killer.slots[0]).toBeNull();
+    expect(slotItem(killer, 0)).toBeNull();
     expect(of(log, "switch")[0]).toMatchObject({ to: "sidearm" });
   });
 });
@@ -226,8 +233,8 @@ describe("death", () => {
 describe("respawn", () => {
   test("a player respawns at a team spawn after the delay, healed and re-armed", () => {
     const { sim, killer, victim } = duel(10);
-    arm(victim, "sidearm");
-    victim.slots[0] = null;
+    arm(sim, victim, "sidearm");
+    emptySlot(victim, 0);
     victim.armour = 50;
     kill(sim, killer, victim);
     expect(victim.alive).toBe(false);
@@ -239,9 +246,9 @@ describe("respawn", () => {
     expect(spawn.soldierId).toBe(victim.id);
     expect(sim.map.data.spawns.some((p) => p.x === victim.x && p.y === victim.y && p.team === victim.team)).toBe(true);
     expect(victim.hp).toBe(100);
-    expect(victim.slots.map((i) => i?.id ?? null)).toEqual(["carbine", "sidearm", "knife"]);
-    expect(victim.slots[0]!.mag).toBe(WEAPONS.carbine.magazine);
-    expect(victim.activeSlot).toBe(0);
+    expect(victim.items.map((i) => i.def)).toEqual(["carbine", "sidearm", "knife", "he", "flash", "smoke"]);
+    expect(slotItem(victim, 0)!.mag).toBe(WEAPONS.carbine.magazine);
+    expect(handSlot(victim)).toBe(0);
   });
 
   test("the respawn comes exactly the delay after the death, whether the killer steps before or after the victim", () => {

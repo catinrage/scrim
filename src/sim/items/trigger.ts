@@ -17,9 +17,9 @@
  * (Bursts, charges and spin come with P3c.)
  */
 import type { SimContext } from "../context";
-import { canReload, startReload, stopReload } from "../reload";
-import type { WeaponItem } from "../state";
+import { canReload, startReload, stopReload } from "./reload";
 import type { ButtonState } from "./behaviours";
+import type { ItemInstance } from "./inventory";
 import { weaponId } from "./legacy";
 import type { ItemDef, TriggerDef } from "./types";
 import { mountOf, type Wielder } from "./wielder";
@@ -32,7 +32,7 @@ import { mountOf, type Wielder } from "./wielder";
 export const TRIGGER_BUFFER = 0.15;
 
 /** What one round of a firing action does (a hitscan's bullets). */
-export type Round<A> = (ctx: SimContext, w: Wielder, def: ItemDef, action: A, item: WeaponItem) => void;
+export type Round<A> = (ctx: SimContext, w: Wielder, def: ItemDef, action: A, item: ItemInstance) => void;
 
 /** How a bot works a trigger: held down for one that fires while held, tapped for one that wants presses. */
 export const botPressOf = (trigger: TriggerDef): "hold" | "tap" => (trigger.press === "hold" ? "hold" : "tap");
@@ -44,7 +44,7 @@ export const botPressOf = (trigger: TriggerDef): "hold" | "tap" => (trigger.pres
 export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
   ctx: SimContext,
   w: Wielder,
-  item: WeaponItem,
+  item: ItemInstance,
   def: ItemDef,
   action: A,
   button: ButtonState,
@@ -85,7 +85,7 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
 }
 
 /** An empty gun clicks, and starts a reload if there is anything to load (else it clicks only on a fresh pull). */
-function dryFire(ctx: SimContext, w: Wielder, item: WeaponItem, def: ItemDef, pull: boolean): void {
+function dryFire(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, pull: boolean): void {
   if (canReload(item, def.ammo, ctx.state.rules)) {
     ctx.emit("dryfire", { soldierId: w.id, weapon: weaponId(def), ...mountOf(w) });
     startReload(ctx, w, def);

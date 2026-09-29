@@ -1,0 +1,137 @@
+/**
+ * Switching (PLAN §4 controls; docs/design/foundation.md §3.5 "Rules"). A
+ * category's key — `Command.slot` is its index: 1–4 the primary, the
+ * sidearm, the knife and the grenades as ever, 5–7 heavy weapons,
+ * deployables and consumables — raises what that category last held
+ * (`pickOf`); pressed again, a belt (a category that cycles: the grenades)
+ * moves to its next kind still carried (HE → flash → smoke). The wheel
+ * (Next / Prev) steps through the categories that hold something, in index
+ * order, and Q (Last) goes back to what was held before
+ * (`Soldier.lastHand`); both are IMPULSE_BUTTONS, obeyed on every tick they
+ * are set. A kind used up in hand gives way to the next of it, or the next
+ * kind on its belt, or what was held before (`useUp`). Raising an item takes
+ * its draw time; switching cancels a reload, drops the scope and ends the
+ * burst.
+ */
+import { BUTTON, hasButton, type Command } from "../command";
+import { CATEGORIES, ITEMS } from "../content";
+import type { SimContext } from "../context";
+import { setScope } from "../loadout";
+import type { SimRules, Soldier } from "../state";
+import {
+  bestItem,
+  carried,
+  categoryAt,
+  categoryIndex,
+  handCategory,
+  held,
+  itemOf,
+  lastFallback,
+  nextOnBelt,
+  onBelt,
+  owns,
+  pickOf,
+  type ItemInstance,
+} from "./inventory";
+import { weaponId } from "./legacy";
+import { cancelReload } from "./reload";
+
+/**
+ * Raise `it` — also what is already in hand, when that changed (a pickup, the
+ * belt's next kind). `from` is what was in hand before: a raise from another
+ * category is a switch Q remembers.
+ */
+export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null): void {
+  cancelReload(ctx, s);
+  setScope(ctx, s, 0);
+  const index = categoryIndex(it.def);
+  if (!from || index !== categoryIndex(from.def)) {
+    const older = s.lastHand;
+    s.lastHand = s.hand;
+    s.hand = it.uid;
+    // What was left is gone (G, the last grenade): Q keeps something still carried to go back to.
+    const left = itemOf(s, s.lastHand);
+    if (!left || !carried(left, ctx.state.rules)) s.lastHand = lastFallback(s, older, ctx.state.rules);
+  } else {
+    s.hand = it.uid;
+  }
+  s.picks[index] = it.uid;
+  const def = ITEMS.get(it.def);
+  const drawTime = def.drawTime;
+  s.drawTimer = drawTime;
+  s.fireCooldown = 0;
+  s.burst = 0;
+  s.spread = 0;
+  s.recoil = 0;
+  s.grenadeHold = 0;
+  s.actionTimer = 0;
+  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? weaponId(ITEMS.get(from.def)) : null, to: weaponId(def), drawTime });
+}
+
+/** A category a key selects: one there is, and not worn (equipment is toggled, never held). */
+const keyed = (index: number): boolean => categoryAt(index)?.worn === false;
+
+/** Raise what category `index` holds, unless it holds nothing or is the one in hand. */
+export function switchTo(ctx: SimContext, s: Soldier, index: number): void {
+  if (!keyed(index) || index === handCategory(s) || !owns(s, index, ctx.state.rules)) return;
+  const it = pickOf(s, index, ctx.state.rules);
+  if (it) equip(ctx, s, it, held(s));
+}
+
+/** The next category round from the one in hand that holds something, in a direction (the wheel), or null. */
+export function cycleCategory(s: Soldier, rules: SimRules, dir: 1 | -1): number | null {
+  const n = CATEGORIES.all.length;
+  let index = handCategory(s);
+  for (let i = 1; i < n; i++) {
+    index = (((index + dir) % n) + n) % n;
+    if (keyed(index) && owns(s, index, rules)) return index;
+  }
+  return null;
+}
+
+/** This tick's switching input: a key (a belt's again: its next kind), the wheel, Q. */
+export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void {
+  const rules = ctx.state.rules;
+  const inHand = held(s);
+  if (inHand && cmd.slot === categoryIndex(inHand.def) && onBelt(inHand.def) && owns(s, cmd.slot, rules)) {
+    const next = nextOnBelt(s, inHand, rules);
+    if (next) equip(ctx, s, next, inHand);
+  } else if (cmd.slot >= 0) {
+    switchTo(ctx, s, cmd.slot);
+  }
+  if (hasButton(cmd.buttons, BUTTON.Next)) {
+    const index = cycleCategory(s, rules, 1);
+    if (index !== null) switchTo(ctx, s, index);
+  }
+  if (hasButton(cmd.buttons, BUTTON.Prev)) {
+    const index = cycleCategory(s, rules, -1);
+    if (index !== null) switchTo(ctx, s, index);
+  }
+  if (hasButton(cmd.buttons, BUTTON.Last)) {
+    const last = itemOf(s, s.lastHand);
+    if (last) switchTo(ctx, s, categoryIndex(last.def));
+  }
+}
+
+/**
+ * One of `it` (in hand) is used up — a grenade thrown — unless ammo is
+ * infinite. While one is left the next is raised `redraw` seconds later;
+ * the last one gone, the next kind on its belt comes up, or what was held
+ * before it (the best thing carried, if that is gone too).
+ */
+export function useUp(ctx: SimContext, s: Soldier, it: ItemInstance, redraw: number): void {
+  const rules = ctx.state.rules;
+  if (!rules.infiniteAmmo) it.count = Math.max(0, it.count - 1);
+  if (carried(it, rules)) {
+    s.drawTimer = redraw;
+    return;
+  }
+  const next = nextOnBelt(s, it, rules) ?? heldBefore(s, it, rules) ?? bestItem(s, rules);
+  if (next) equip(ctx, s, next, it);
+}
+
+/** What was held before `it`'s category was raised, while still carried. */
+function heldBefore(s: Soldier, it: ItemInstance, rules: SimRules): ItemInstance | null {
+  const before = itemOf(s, s.lastHand);
+  return before && categoryIndex(before.def) !== categoryIndex(it.def) && carried(before, rules) ? before : null;
+}

@@ -6,7 +6,7 @@
  * 1. The `damage` hooks, in their order, may change or cancel it (a mode's
  *    rules, later scripts; sim/hooks.ts).
  * 2. The target's resistance profile (sim/damage/profiles.ts): the type's
- *    scale, then the threshold.
+ *    scale, facing armour (the face struck, from its heading), the threshold.
  * 3. A soldier: god mode spares humans (a rule, checked here), then its
  *    kevlar absorbs its share of an armour-taking type (half, floored, while
  *    it lasts: `absorbArmour`); hp; `lastHit`; the `hit` event; at 0 hp its
@@ -14,16 +14,21 @@
  *    along it —, the score, the weapon flung loose).
  * 4. An entity: its kind's `damage` (a training dummy reports the whole blow
  *    and falls over at 0: sim/dummies.ts), while it is a body.
+ * 5. The status its type carries (a blade's bleeding: DamageTypeDef.status),
+ *    dosed on what it hurt and did not kill (sim/damage/status.ts).
  *
  * Also here: a round's falloff with distance (`falloffDamage`).
  */
+import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
 import { killSoldier } from "../death";
+import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import type { DamageSource } from "../types";
 import { kindOf } from "../world/kinds";
 import { armourShare, profileOf, resist, SOLDIER_PROFILE } from "./profiles";
+import { applyStatus, type StatusBearer } from "./status";
 import type { DamageInfo } from "./types";
 
 export type { DamageInfo } from "./types";
@@ -75,14 +80,18 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
   const kind = kindOf(e);
   const body = kind.body?.(e) ?? null;
   if (!kind.damage || !body) return 0;
-  return kind.damage(ctx, e, resist(profileOf(body.profile), blow));
+  const landed = resist(profileOf(body.profile), blow, e.angle);
+  const dealt = kind.damage(ctx, e, landed);
+  const bearer = e as unknown as Partial<StatusBearer>;
+  if (bearer.status && !e.dead && kind.body?.(e)) carryStatus(ctx, bearer as StatusBearer, landed, dealt);
+  return dealt;
 }
 
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
   const profile = profileOf(SOLDIER_PROFILE);
-  const blow = resist(profile, info);
+  const blow = resist(profile, info, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, armourShare(profile, blow.type));
   victim.armour -= split.armour;
@@ -105,7 +114,22 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
     headshot,
     ...(blow.distance !== undefined ? { distance: blow.distance } : {}),
     damageType: blow.type,
+    ...(blow.zone !== undefined ? { zone: blow.zone } : {}),
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
+  else carryStatus(ctx, victim, blow, split.hp);
   return split.hp;
+}
+
+/**
+ * The status a blow's type carries (DamageTypeDef.status: a blade's
+ * bleeding), dosed on a bearer it hurt: `perDamage` of it per point dealt,
+ * with probability `chance` (a draw from the state's RNG only when it is a
+ * chance: no type carries one today).
+ */
+function carryStatus(ctx: SimContext, bearer: StatusBearer, blow: DamageInfo, dealt: number): void {
+  const carried = DAMAGE_TYPES.get(blow.type).status;
+  if (!carried || dealt <= 0) return;
+  if (carried.chance < 1 && nextRandom(ctx.state) >= carried.chance) return;
+  applyStatus(ctx, bearer, carried.id, carried.perDamage * dealt, { source: blow.source, by: blow.attackerId });
 }

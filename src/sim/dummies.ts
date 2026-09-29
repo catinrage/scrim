@@ -94,6 +94,7 @@ function damageDummy(ctx: SimContext, d: DummyEntity, info: DamageInfo): number 
     headshot: false,
     ...(info.distance !== undefined ? { distance: info.distance } : {}),
     damageType: info.type,
+    ...(info.zone !== undefined ? { zone: info.zone } : {}),
   });
   if (d.hp > 0) return damage;
   d.resetTimer = DUMMY_DOWN_TIME;

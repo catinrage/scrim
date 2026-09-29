@@ -6,15 +6,15 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { falloffDamage } from "../src/sim/damage/damage";
-import { RECOIL_TAIL, recoilAt } from "../src/sim/spread";
+import { RECOIL_TAIL, recoilAt } from "../src/sim/items/spread";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
+import { addAt, arm, cmd, handSlot, lastSlot, of, rangeSim, runTicks, setBelt, setLastSlot, slotItem } from "./sim-fixtures";
 
 /** One still Scattergun shot from 3.5 m in, at an unarmoured soldier `d` m away (centre to centre): the damage it took. */
 function scatterShot(d: number, shots = 1): { damage: number; pellets: number; dead: boolean } {
   const sim = rangeSim();
   const a = addAt(sim, 3.5, 4.5, { team: 0 });
-  arm(a, "scattergun");
+  arm(sim, a, "scattergun");
   const b = addAt(sim, 3.5 + d, 4.5, { team: 1, aim: Math.PI });
   const pump = Math.ceil((60 / WEAPONS.scattergun.rpm) * 64) + 1;
   const log = runTicks(sim, pump * shots, (i) => new Map([[a.id, cmd({ aimAngle: 0, buttons: i % pump === 0 ? BUTTON.Fire : 0 })]]));
@@ -32,10 +32,10 @@ describe("the Scattergun: deadly close, useless far (PLAN §4)", () => {
     expect(falloffDamage(def, 20)).toBeLessThanOrEqual(2);
   });
 
-  test("one still shot kills an unarmoured soldier at 1 to 4 m: all twelve pellets land", () => {
+  test("one still shot kills an unarmoured soldier at 1 to 4 m: the pellets land (the last pass the body once it falls)", () => {
     for (const d of [1, 2, 3, 4]) {
       const r = scatterShot(d);
-      expect({ d, pellets: r.pellets, dead: r.dead }).toEqual({ d, pellets: 12, dead: true });
+      expect({ d, landed: r.pellets >= 9, dead: r.dead }).toEqual({ d, landed: true, dead: true });
     }
   });
 
@@ -48,7 +48,8 @@ describe("the Scattergun: deadly close, useless far (PLAN §4)", () => {
   });
 
   test("from 13 m (where bots stop firing it) a shot does next to nothing", () => {
-    for (const d of [13, 16, 20]) expect(scatterShot(d).damage).toBeLessThanOrEqual(12);
+    // A sixth of a life at most, pellets through the centre (×1.25) included.
+    for (const d of [13, 16, 20]) expect(scatterShot(d).damage).toBeLessThanOrEqual(16);
   });
 });
 
@@ -56,7 +57,7 @@ describe("the Scattergun: deadly close, useless far (PLAN §4)", () => {
 function clicking(gun: "sidearm" | "longshot", period: number, holdTicks: number, ticks: number): number[] {
   const sim = rangeSim({ rules: { infiniteAmmo: true } });
   const s = addAt(sim, 5.5, 4.5, { aim: -Math.PI / 2 });
-  arm(s, gun);
+  arm(sim, s, gun);
   const log = runTicks(sim, ticks, (i) => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: i % period < holdTicks ? BUTTON.Fire : 0 })]]));
   return of(log, "shot").map((e) => e.at);
 }
@@ -68,7 +69,7 @@ describe("semi-automatic and bolt triggers keep a click made during the cycle (C
     // Press (tick 0), release (1), press again at tick 4 and hold: the second round goes as soon as the gun has cycled.
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = addAt(sim, 5.5, 4.5);
-    arm(s, "sidearm");
+    arm(sim, s, "sidearm");
     const log = runTicks(sim, 40, (i) => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: i === 0 || i >= 4 ? BUTTON.Fire : 0 })]]));
     const at = of(log, "shot").map((e) => e.at);
     expect(at).toHaveLength(2);
@@ -98,13 +99,13 @@ describe("semi-automatic and bolt triggers keep a click made during the cycle (C
     // A click let go with most of the bolt still to work is spent, as a released click is (CS)...
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = addAt(sim, 5.5, 4.5);
-    arm(s, "longshot");
+    arm(sim, s, "longshot");
     const fire = (from: number, to: number) => (i: number) => i === 0 || (i >= from && i < to);
     const run = (on: (i: number) => boolean) =>
       of(runTicks(sim, 150, (i) => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: on(i) ? BUTTON.Fire : 0 })]])), "shot").length;
     expect(run(fire(40, 45))).toBe(1);
     // ...but a quick click in the bolt's last moment still goes (let go within TRIGGER_BUFFER of its end).
-    arm(s, "longshot");
+    arm(sim, s, "longshot");
     s.fireCooldown = 0;
     expect(run(fire(cycle("longshot") - 4, cycle("longshot") - 2))).toBe(2);
   });
@@ -112,7 +113,7 @@ describe("semi-automatic and bolt triggers keep a click made during the cycle (C
   test("a press held through the draw is spent: no shot when the gun comes up", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = addAt(sim, 5.5, 4.5);
-    arm(s, "sidearm");
+    arm(sim, s, "sidearm");
     s.drawTimer = 0.3;
     expect(of(runTicks(sim, 60, () => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })]])), "shot")).toHaveLength(0);
   });
@@ -134,8 +135,8 @@ describe("recoil and switching", () => {
     const s = addAt(sim, 5.5, 4.5, { primary: "carbine" });
     const tick = (buttons: number) => runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons })]]));
     tick(BUTTON.Drop);
-    expect(s.slots[0]).toBeNull();
-    expect(s.activeSlot).toBe(1);
+    expect(slotItem(s, 0)).toBeNull();
+    expect(handSlot(s)).toBe(1);
     tick(0);
     const q1 = of(tick(BUTTON.Last), "switch");
     expect(q1.map((e) => e.to)).toEqual(["knife"]);
@@ -146,10 +147,10 @@ describe("recoil and switching", () => {
   test("with no grenades left, the slot left by a drop never becomes Q's target", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5, { primary: "carbine" });
-    s.grenades = { he: 0, flash: 0, smoke: 0 };
-    s.lastSlot = 3;
+    setBelt(s, { he: 0, flash: 0, smoke: 0 });
+    setLastSlot(s, 3);
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Drop })]]));
-    expect(s.activeSlot).toBe(1);
-    expect(s.lastSlot as number).toBe(2);
+    expect(handSlot(s)).toBe(1);
+    expect(lastSlot(s)).toBe(2);
   });
 });

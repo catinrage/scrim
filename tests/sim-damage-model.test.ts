@@ -11,7 +11,7 @@ import { applyDamage } from "../src/sim/damage/damage";
 import { armourShare, resist } from "../src/sim/damage/profiles";
 import type { DamageInfo } from "../src/sim/damage/types";
 import { addTarget, blow, INERT } from "./damage-fixtures";
-import { addAt, arm, cmd, DUMMY_RANGE, of, rangeSim, runTicks } from "./sim-fixtures";
+import { addAt, arm, cmd, DUMMY_RANGE, holdSlot, of, rangeSim, runTicks } from "./sim-fixtures";
 import { addGrenade, dummies } from "./world-fixtures";
 
 if (!PROFILES.has("test-plated")) PROFILES.add({ id: "test-plated", scale: { gas: 0, explosive: 1.5 }, threshold: 5 });
@@ -160,12 +160,12 @@ describe("the damage hooks", () => {
     const sim = rangeSim({ map: DUMMY_RANGE });
     const a = addAt(sim, 5.5, 4.5);
     const b = addAt(sim, 11.2, 4.5, { team: 1, aim: Math.PI });
-    arm(a, "carbine");
+    arm(sim, a, "carbine");
     const types: string[] = [];
     sim.hooks.damage.add((_c, _id, info) => (types.push(`${info.source}:${info.type}:${info.byId}`), info));
     runTicks(sim, 1, () => new Map([[a.id, cmd({ buttons: BUTTON.Fire })]]));
     b.x = 6.3;
-    a.activeSlot = 2;
+    holdSlot(a, 2);
     a.drawTimer = 0;
     a.fireCooldown = 0;
     runTicks(sim, 1, () => new Map([[a.id, cmd({ buttons: 0 })]]));

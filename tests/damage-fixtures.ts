@@ -3,6 +3,7 @@
  * with every field filled, and a test entity kind that is a body with hp of
  * its own under a resistance profile the test names.
  */
+import { BODY_ZONES } from "../src/sim/content/profiles";
 import type { SimContext } from "../src/sim/context";
 import { BLINDED } from "../src/sim/damage/status";
 import type { DamageInfo } from "../src/sim/damage/types";
@@ -68,4 +69,10 @@ export function addTarget(sim: Sim, x: number, y: number, o: { hp?: number; prof
 export function setBlind(s: Soldier, amount: number, hold = 0): void {
   s.status = s.status.filter((i) => i.id !== BLINDED);
   if (amount > 0) s.status.push({ id: BLINDED, amount, hold, source: "flash", by: -1, pulse: 0, carry: 0 });
+}
+
+/** What a round of `damage` deals in hit zone `zone` (a hit event's `zone`; absent: as it is): the body zones' scale, whole points. */
+export function zoned(damage: number, zone: string | undefined): number {
+  const z = BODY_ZONES.find((b) => b.id === zone);
+  return z ? Math.round(damage * z.scale) : damage;
 }

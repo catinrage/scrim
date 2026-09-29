@@ -20,9 +20,23 @@ import {
   spreadPixels,
 } from "../src/ui/format";
 import { SIM_VITALS, type VitalsView } from "../src/client/shown-vitals";
-import { addAt, cmd, hold, rangeSim } from "./sim-fixtures";
+import { ITEMS } from "../src/sim/content";
+import { NO_ITEM } from "../src/sim/items/inventory";
+import type { ItemDef } from "../src/sim/items/types";
+import type { Soldier } from "../src/sim/state";
+import { addAt, cmd, emptySlot, hold, holdSlot, raise, rangeSim, slotItem } from "./sim-fixtures";
+
+/** What a death does to the hands: the gun in them flies (sim/death.ts), and they hold nothing. */
+function fling(s: Soldier): void {
+  emptySlot(s, 0);
+  s.hand = NO_ITEM;
+}
 
 const VIEW = { viewHeight: 15, height: 20.4 };
+
+/** A heavy weapon (key 5) and a stack on the consumables' belt (key 7) that are only data. */
+const HEAVY: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-heavy", name: "Test heavy gun", category: "heavy" };
+const BANDAGE: ItemDef = { id: "test-hud-bandage", name: "Test bandage", category: "consumable", tags: ["bandage"], weight: 0.1, runSpeed: 5, drawTime: 0.3, stack: 3, droppable: false, aim: "chest" };
 
 describe("HUD view model", () => {
   test("a fresh carbine: 30 │ 90, health 100, no armour, carbine selected, nothing to hint", () => {
@@ -31,28 +45,36 @@ describe("HUD view model", () => {
     const m = hudModel(s, sim.rules);
     expect(m).toMatchObject({ alive: true, hp: 100, armour: 0, hpFill: 1, armourFill: 0, weapon: "carbine", weaponName: "Carbine" });
     expect(m).toMatchObject({ hasAmmo: true, mag: 30, magSize: 30, reserve: 90, ammo: "ok", reload: -1, slot: 0, scoped: false });
-    expect(m.owned).toEqual([true, true, true, true]);
-    expect(m.grenades.map((g) => [g.kind, g.count, g.selected])).toEqual([
-      ["he", 1, false],
-      ["flash", 1, false],
-      ["smoke", 1, false],
+    // Keys 1–4 on the strip, each holding something; one belt, the grenades (key 4), its kinds as chips.
+    expect(m.strip).toEqual([
+      { index: 0, key: "1", owned: true },
+      { index: 1, key: "2", owned: true },
+      { index: 2, key: "3", owned: true },
+      { index: 3, key: "4", owned: true },
     ]);
+    expect(m.belts.map((b) => b.index)).toEqual([3]);
+    expect(m.belts[0]!.chips.map((g) => [g.kind, g.label, g.glyph, g.count, g.selected])).toEqual([
+      ["he", "HE", "he", 1, false],
+      ["flash", "Flash", "flash", 1, false],
+      ["smoke", "Smoke", "smoke", 1, false],
+    ]);
+    expect([m.throws, m.nextKey]).toEqual([false, null]);
     expect(ammoHint(m)).toBe("");
   });
 
   test("while down, the fading arms block keeps the gun lost at death (not '0 | Knife')", () => {
-    // Regression: dropOnDeath empties the slot, activeWeapon falls back to the knife, and the ammo
-    // block showed "0 / Knife" for the 0.4 s it takes to fade out.
+    // Regression: dropOnDeath empties the slot, the hands hold nothing (they held the knife before P3b), and the
+    // ammo block showed "0 / Knife" for the 0.4 s it takes to fade out.
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.slots[0]!.mag = 12;
+    slotItem(s, 0)!.mag = 12;
     const alive = hudModel(s, sim.rules);
     s.alive = false;
     s.hp = 0;
-    s.slots[0] = null;
-    s.activeSlot = 2;
+    fling(s);
     const dead = hudModel(s, sim.rules);
-    expect(dead.weapon).toBe("knife");
+    expect(dead.weapon).toBeNull();
+    expect(dead.slot).toBe(-1);
     const shown = heldWhileDown(dead, alive);
     expect(shown).toMatchObject({ alive: false, hp: 0, weapon: "carbine", weaponName: "Carbine", mag: 12, hasAmmo: true, slot: 0, reload: -1 });
     // Alive, or with nothing remembered, the model is shown as it is.
@@ -67,8 +89,7 @@ describe("HUD view model", () => {
     const alive = hudModel(s, sim.rules);
     s.alive = false;
     s.hp = 0;
-    s.slots[0] = null;
-    s.activeSlot = 2;
+    fling(s);
     const inFlight: VitalsView = { hp: (v) => v.hp + 40, armour: (v) => v.armour, alive: () => true };
     const m = shownVitals(heldWhileDown(hudModel(s, sim.rules), alive), s, inFlight);
     expect(m).toMatchObject({ alive: true, hp: 40, hpFill: 0.4, weapon: "carbine" });
@@ -81,7 +102,7 @@ describe("HUD view model", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const m = hudModel(addAt(sim, 5, 4), sim.rules);
     expect(countText(m.reserve)).toBe("∞");
-    expect(m.grenades.every((g) => countText(g.count) === "∞")).toBe(true);
+    expect(m.belts.flatMap((b) => b.chips).every((g) => countText(g.count) === "∞")).toBe(true);
     expect(countText(12)).toBe("12");
   });
 
@@ -98,32 +119,52 @@ describe("HUD view model", () => {
   test("hints: reload keycap when empty, a way out when dry, the throw keys with a grenade up", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.slots[0]!.mag = 0;
+    slotItem(s, 0)!.mag = 0;
     expect(ammoHint(hudModel(s, sim.rules))).toBe("[R] Reload");
-    s.slots[0]!.reserve = 0;
+    slotItem(s, 0)!.reserve = 0;
     expect(ammoHint(hudModel(s, sim.rules))).toContain("[Q]");
-    s.activeSlot = 3;
+    holdSlot(s, 3);
     expect(ammoHint(hudModel(s, sim.rules))).toContain("[LMB]");
     s.alive = false;
     expect(ammoHint(hudModel(s, sim.rules))).toBe("");
   });
 
+  test("keys 5–7 join the strip while they hold something, and every belt carried has its row of chips", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    for (const d of [HEAVY, BANDAGE]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+    sim.give(s.id, HEAVY.id);
+    sim.give(s.id, BANDAGE.id);
+    const m = hudModel(s, sim.rules);
+    expect(m.strip.map((k) => `${k.key}:${k.owned}`)).toEqual(["1:true", "2:true", "3:true", "4:true", "5:true", "7:true"]);
+    // The bandage is in hand (a give raises what it gives): its belt, key 7, lit; one of it; no magazine, not thrown.
+    expect(m.belts.map((b) => [b.index, b.chips.map((c) => [c.kind, c.label, c.glyph, c.count, c.selected])])).toEqual([
+      [3, [["he", "HE", "he", 1, false], ["flash", "Flash", "flash", 1, false], ["smoke", "Smoke", "smoke", 1, false]]],
+      [6, [[BANDAGE.id, "Test bandage", null, 1, true]]],
+    ]);
+    expect(m).toMatchObject({ slot: 6, weapon: null, weaponName: "Test bandage", hasAmmo: false, throws: false, nextKey: "7" });
+    // An empty key 1 stays on the strip, dimmed; nothing on 5 any more takes it off.
+    emptySlot(s, 0);
+    emptySlot(s, 4);
+    expect(hudModel(s, sim.rules).strip.map((k) => `${k.key}:${k.owned}`)).toEqual(["1:false", "2:true", "3:true", "4:true", "7:true"]);
+  });
+
   test("knife and grenades have no magazine; the selected grenade is marked", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.activeSlot = 2;
+    holdSlot(s, 2);
     expect(hudModel(s, sim.rules)).toMatchObject({ hasAmmo: false, ammo: "none", weaponName: "Knife" });
-    s.activeSlot = 3;
-    s.grenadeKind = "flash";
+    raise(s, "flash");
     const m = hudModel(s, sim.rules);
     expect(m.weapon).toBe("flash");
-    expect(m.grenades.find((g) => g.selected)?.kind).toBe("flash");
+    expect(m.belts[0]!.chips.find((g) => g.selected)?.kind).toBe("flash");
+    expect([m.throws, m.nextKey, m.slot]).toEqual([true, "4", 3]);
   });
 
   test("reload progress climbs from 0 to 1 through the magazine stages", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.slots[0]!.mag = 10;
+    slotItem(s, 0)!.mag = 10;
     hold(sim, s.id, cmd({ buttons: BUTTON.Reload }), 1 / 64);
     const seen: number[] = [];
     for (let i = 0; i < 200 && s.reloadStage !== "idle"; i++) {

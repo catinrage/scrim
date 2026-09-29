@@ -75,6 +75,19 @@ export class LevelTextures {
     this.distDirty = true;
   }
 
+  /**
+   * One tile changed (the sim's `tile` event: a wall broke, sim/damage/tiles.ts):
+   * repack it, and rebuild the distance field only round it — the tiles
+   * within WALLDIST_MAX of it, the only ones whose distances it can move.
+   */
+  markTile(tx: number, ty: number): void {
+    if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) return;
+    packTile(this.src, this.tileData, ty * this.w + tx);
+    buildDistances(this.src, this.distData, { x0: tx - REACH, y0: ty - REACH, x1: tx + REACH, y1: ty + REACH });
+    this.tilesDirty = true;
+    this.distDirty = true;
+  }
+
   sync(gl: GL): void {
     if (this.tilesDirty) {
       gl.bindTexture(gl.TEXTURE_2D, this.tiles);
@@ -95,17 +108,28 @@ export class LevelTextures {
 
 /** Pack the tile texture (exported for tests). */
 export function packTiles(src: TileSource, out: Uint8Array): void {
-  for (let i = 0; i < src.w * src.h; i++) {
-    const o = i * 4;
-    out[o] = Math.min(255, Math.round(src.height[i]! * HEIGHT_UNITS_PER_METRE));
-    out[o + 1] = src.variant[i]!;
-    out[o + 2] = ((src.floor[i]! & 15) << 4) | (src.wall[i]! & 15);
-    out[o + 3] = src.flags[i]!;
-  }
+  for (let i = 0; i < src.w * src.h; i++) packTile(src, out, i);
 }
 
-/** Distance field texels for the whole map (exported for tests). */
-export function buildDistances(src: TileSource, out: Uint8Array): void {
+/** Pack one tile's texel. */
+function packTile(src: TileSource, out: Uint8Array, i: number): void {
+  const o = i * 4;
+  out[o] = Math.min(255, Math.round(src.height[i]! * HEIGHT_UNITS_PER_METRE));
+  out[o + 1] = src.variant[i]!;
+  out[o + 2] = ((src.floor[i]! & 15) << 4) | (src.wall[i]! & 15);
+  out[o + 3] = src.flags[i]!;
+}
+
+/** A rectangle of tiles, both corners included. */
+export interface TileRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** Distance field texels for the whole map, or only the tiles of `only` (exported for tests). */
+export function buildDistances(src: TileSource, out: Uint8Array, only?: TileRect): void {
   const { w, h } = src;
   const n = w * h;
   const anySolid = new Uint8Array(n);
@@ -129,8 +153,10 @@ export function buildDistances(src: TileSource, out: Uint8Array): void {
   const far = encode(WALLDIST_MAX);
   const near = [0, 1, 2, 3].map(() => new Float64Array((2 * REACH + 1) ** 2 * 2));
   const farEdge = Math.round(Math.min(1, Math.max(0, 0.5 + WALLDIST_MAX / (2 * WALLDIST_MAX))) * 255);
-  for (let ty = 0; ty < h; ty++) {
-    for (let tx = 0; tx < w; tx++) {
+  const [tx0, ty0] = only ? [Math.max(0, only.x0), Math.max(0, only.y0)] : [0, 0];
+  const [tx1, ty1] = only ? [Math.min(w - 1, only.x1), Math.min(h - 1, only.y1)] : [w - 1, h - 1];
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
       const inCover = covered[ty * w + tx] === 1;
       if (!inCover && nothingNear(anySolid, covered, w, h, tx, ty)) {
         for (let sy = 0; sy < R; sy++) {

@@ -6,8 +6,9 @@ import { DUMMY_DOWN_TIME, DUMMY_HEAL_DELAY } from "../src/sim/dummies";
 import type { Sim } from "../src/sim/sim";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, cmd, DUMMY_RANGE, hold, holdSlot, type Logged, of, rangeSim, runTicks } from "./sim-fixtures";
 import { dummies } from "./world-fixtures";
+import { zoned } from "./damage-fixtures";
 
 const taps = (sim: Sim, id: number, n: number, aimAngle = 0): Logged[] =>
   runTicks(sim, n * 20, (i) => new Map([[id, cmd({ aimAngle, buttons: i % 20 === 0 ? BUTTON.Fire : 0 })]]));
@@ -25,7 +26,8 @@ describe("training dummies", () => {
     const h = of(taps(sim, s.id, 1), "hit")[0]!;
     expect(h).toMatchObject({ targetId: near.id, targetKind: "dummy", attackerId: s.id, source: "carbine" });
     expect(h.distance!).toBeCloseTo(6.7, 1);
-    expect(h.damage).toBe(falloffDamage(WEAPONS.carbine, h.distance!));
+    // The falloff damage in the zone the round struck (sim/damage/profiles.ts BODY_ZONES).
+    expect(h.damage).toBe(zoned(falloffDamage(WEAPONS.carbine, h.distance!), h.zone));
     expect(h.hpLeft).toBe(near.maxHp - h.damage);
     expect(near.hp).toBe(h.hpLeft);
     expect(h.z).toBe(AIM_HEIGHT);
@@ -34,14 +36,14 @@ describe("training dummies", () => {
   test("fall over at zero hp, let bullets through, then stand back up", () => {
     const { sim, s, near, far } = range();
     const log = taps(sim, s.id, 6);
-    const deaths = of(log, "death");
+    const deaths = of(log, "death").filter((d) => d.victimId === near.id);
     expect(deaths).toHaveLength(1);
     expect(deaths[0]).toMatchObject({ victimId: near.id, victimKind: "dummy", killerId: s.id });
     expect(near.resetTimer).toBeGreaterThan(0);
     expect(of(log, "hit").filter((e) => e.targetId === far.id).length).toBeGreaterThan(0);
     expect(s.kills).toBe(0);
     const after = runTicks(sim, Math.round((DUMMY_DOWN_TIME + 0.1) * 64));
-    expect(of(after, "dummyReset")).toEqual([expect.objectContaining({ dummyId: near.id })]);
+    expect(of(after, "dummyReset").filter((e) => e.dummyId === near.id)).toHaveLength(1);
     expect(near.resetTimer).toBe(0);
     expect(near.hp).toBe(near.maxHp);
   });
@@ -105,7 +107,7 @@ describe("knife", () => {
   function knifer(targetDx: number, targetDy = 0) {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5);
-    s.activeSlot = 2;
+    holdSlot(s, 2);
     const t = addAt(sim, 10.5 + targetDx, 4.5 + targetDy, { team: 1 });
     return { sim, s, t };
   }
@@ -141,7 +143,7 @@ describe("knife", () => {
   test("a knife against a wall strikes it", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 1.6);
-    s.activeSlot = 2;
+    holdSlot(s, 2);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })]]));
     expect(of(log, "impact")[0]).toMatchObject({ weapon: "knife", ny: 1, surface: "stone" });
     expect(of(log, "shot")).toHaveLength(0);

@@ -11,7 +11,7 @@ import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import { traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { PickupEntity } from "../../sim/drops";
-import type { Team } from "../../sim/types";
+import type { Team, WeaponId } from "../../sim/types";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
@@ -76,6 +76,11 @@ export interface SoldierLook {
    * there, not where it stood. null: standing, at its feet.
    */
   lie: { x: number; y: number } | null;
+  /**
+   * How far down it is (Soldier.crouch, the crouch round): the shader judges its fog of war at its eyes (lower
+   * crouched, as `canSeeSoldier` does) and shades its lower body as a standing one's.
+   */
+  crouch: number;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -96,7 +101,7 @@ function set4(a: number[], x: number, y: number, z: number, w: number): number[]
  * The sun shadow and contact shadow of the `n` capsules packed in `buf`
  * (world) for a body standing at (x, y), and its ground ring.
  */
-export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, team: Team): void {
+export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, team: Team, crouch = 0): void {
   const sun = out.sky.sunDir;
   const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
   quad.begin(Math.atan2(-sun[1], -sun[0]), cam.x, cam.y, cam.height).point(x, y, 0, pad);
@@ -113,7 +118,7 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
     }
   }
   quad.end();
-  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, team, 0), undefined, undefined, buf);
+  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, team, crouch), undefined, undefined, buf);
 }
 
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
@@ -121,7 +126,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
-  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team);
+  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team, look.crouch);
   packPose(pose, buf.pose);
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();
   out.entities.add(
@@ -135,7 +140,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     order,
     set4(P0, x, y, look.team, look.local ? 1 : 0),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
-    set4(P2, look.rim, look.flashlight ? 1 : 0, look.skin, 0),
+    set4(P2, look.rim, look.flashlight ? 1 : 0, look.skin, look.crouch),
     undefined,
     buf.pose,
   ).depth = true;
@@ -158,7 +163,7 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
 export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
   const len = 0.6 * SX;
   quad.begin(pos.angle, cam.x, cam.y, cam.height).point(pos.x, pos.y, pos.z, len).point(pos.x, pos.y, pos.z + 0.12, len).end();
-  out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.id], 0, 0, 0)).depth = true;
+  out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.def as WeaponId] ?? 0, 0, 0, 0)).depth = true;
 }
 
 /** How far a gun's light stays from the face of a wall its barrel pokes into (m). */

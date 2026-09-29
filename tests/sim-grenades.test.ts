@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FLASH, flashAmount, HE, heDamageAt, SMOKE_DURATION, SMOKE_RADIUS } from "../src/sim/blast";
+import { HE, heDamageAt, SMOKE_DURATION, SMOKE_RADIUS } from "../src/sim/blast";
 import { BUTTON } from "../src/sim/command";
 import { THROW, throwSpeed } from "../src/sim/grenade-throw";
 import { FUSE, PIN_TIME, REDRAW_TIME, throwArc } from "../src/sim/grenades";
@@ -8,11 +8,9 @@ import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/grenades";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
-import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, holdSlot, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";
 import { addGrenade, dummies, grenades } from "./world-fixtures";
 import { PHYS } from "./sim-yards";
-import { blindness, blindHold } from "../src/sim/damage/status";
-import { STATUSES } from "../src/sim/content";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -22,9 +20,7 @@ function yardSim(rules: Partial<SimRules> = {}): Sim {
 
 /** A grenade of `kind` in hand, drawn and ready. */
 function holding(s: Soldier, kind: GrenadeKind): void {
-  s.activeSlot = 3;
-  s.grenadeKind = kind;
-  s.drawTimer = 0;
+  raise(s, kind);
 }
 
 /** Put a live grenade straight into the world (owner, fuse and motion given). */
@@ -78,7 +74,7 @@ describe("throwing", () => {
     expect(of(log, "throw")).toHaveLength(0);
     expect(of(log, "explode")).toHaveLength(0);
     expect(s.grenadeHold).toBe(0);
-    expect(s.activeSlot).toBe(1);
+    expect(handSlot(s)).toBe(1);
     expect(grenades(sim)).toHaveLength(0);
   });
 
@@ -89,24 +85,24 @@ describe("throwing", () => {
     const period = ticks(REDRAW_TIME + PIN_TIME) + 8;
     const log = runTicks(sim, period * 3, (i) => new Map([[s.id, cmd({ buttons: i % period < 4 ? BUTTON.Fire : 0 })]]));
     expect(of(log, "throw")).toHaveLength(3);
-    expect(s.grenades).toEqual({ he: 1, flash: 1, smoke: 1 });
-    expect(s.activeSlot).toBe(3);
+    expect(belt(s)).toEqual({ he: 1, flash: 1, smoke: 1 });
+    expect(handSlot(s)).toBe(3);
   });
 
   test("counted grenades run out: the next kind comes up, then the previous weapon", () => {
     const sim = yardSim({ infiniteAmmo: false });
     const s = addAt(sim, 3.5, 7.5);
-    s.grenades = { he: 1, flash: 1, smoke: 0 };
-    s.lastSlot = 0;
+    setBelt(s, { he: 1, flash: 1, smoke: 0 });
+    setLastSlot(s, 0);
     holding(s, "he");
     const period = 60;
     const log = runTicks(sim, period * 2, (i) => new Map([[s.id, cmd({ buttons: i % period < 4 ? BUTTON.Fire : 0 })]]));
     expect(of(log, "throw").map((e) => e.kind)).toEqual(["he", "flash"]);
-    expect(s.grenades).toEqual({ he: 0, flash: 0, smoke: 0 });
+    expect(belt(s)).toEqual({ he: 0, flash: 0, smoke: 0 });
     const switches = of(log, "switch");
     expect(switches[0]).toMatchObject({ slot: 3, from: "he", to: "flash" });
     expect(switches[1]).toMatchObject({ slot: 0, from: "flash", to: "carbine" });
-    expect(s.activeSlot).toBe(0);
+    expect(handSlot(s)).toBe(0);
   });
 
   test("a thrown grenade flies exactly the predicted arc", () => {
@@ -309,72 +305,6 @@ describe("HE damage", () => {
     place(sim, "he", dummy.x + 2, dummy.y, { owner });
     const hits = of(runTicks(sim, 8), "hit").filter((h) => h.targetKind === "dummy");
     expect(hits).toEqual([expect.objectContaining({ targetId: dummy.id, damage: heDamageAt(2 - SOLDIER_RADIUS), source: "he" })]);
-  });
-});
-
-describe("flashbangs", () => {
-  test("blind by how directly each soldier faced the flash", () => {
-    const sim = yardSim();
-    const facing = addAt(sim, 7.5, 2.5, { aim: 0 });
-    const away = addAt(sim, 17.5, 2.5, { aim: 0 });
-    const side = addAt(sim, 12.5, 7.5, { aim: 0 });
-    place(sim, "flash", 12.5, 2.5);
-    const aims = new Map([
-      [facing.id, cmd({ aimAngle: 0 })],
-      [away.id, cmd({ aimAngle: 0 })],
-      [side.id, cmd({ aimAngle: 0 })],
-    ]);
-    const log = runTicks(sim, 8, () => aims);
-    expect(of(log, "flash")).toHaveLength(1);
-    const amount = (s: Soldier) => of(log, "blind").find((b) => b.soldierId === s.id)?.amount ?? 0;
-    expect(amount(facing)).toBeGreaterThan(0.8);
-    expect(amount(side)).toBeLessThan(amount(facing));
-    expect(amount(side)).toBeGreaterThan(amount(away));
-    expect(amount(away)).toBeLessThanOrEqual(0.15);
-    expect(of(log, "blind").find((b) => b.soldierId === facing.id)).toMatchObject({ fromX: 12.5, fromY: 2.5 });
-    expect(blindness(facing)).toBeCloseTo(amount(facing), 9);
-  });
-
-  test("no line of sight, no blindness: walls and smoke", () => {
-    const sim = yardSim();
-    const walled = addAt(sim, 18.5, 6.5, { aim: Math.PI });
-    const smoked = addAt(sim, 20.5, 1.5, { aim: Math.PI });
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 17, y: 1.5, age: 5, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] });
-    place(sim, "flash", 15.5, 6.5);
-    place(sim, "flash", 12.5, 1.5);
-    const aims = new Map([
-      [walled.id, cmd({ aimAngle: Math.PI })],
-      [smoked.id, cmd({ aimAngle: Math.PI })],
-    ]);
-    const log = runTicks(sim, 8, () => aims);
-    expect(of(log, "flash")).toHaveLength(2);
-    expect(of(log, "blind")).toHaveLength(0);
-    expect(blindness(walled) + blindness(smoked)).toBe(0);
-  });
-
-  test("the effect fades with distance", () => {
-    expect(flashAmount(1, 2)).toBe(1);
-    expect(flashAmount(1, 12)).toBeLessThan(flashAmount(1, 6));
-    expect(flashAmount(1, FLASH.far)).toBe(0);
-    expect(flashAmount(-1, 2)).toBeCloseTo(FLASH.behind, 9);
-  });
-
-  test("blindness holds, then fades to nothing", () => {
-    const sim = yardSim();
-    const s = addAt(sim, 9.5, 2.5, { aim: 0 });
-    place(sim, "flash", 12.5, 2.5);
-    const aim = () => new Map([[s.id, cmd({ aimAngle: 0 })]]);
-    const log = runTicks(sim, 4, aim);
-    const amount = of(log, "blind")[0]!.amount;
-    const holdFor = amount * STATUSES.get("blinded").hold;
-    runTicks(sim, ticks(holdFor) - 8, aim);
-    expect(blindness(s)).toBe(amount);
-    runTicks(sim, ticks(amount / STATUSES.get("blinded").decay / 2) + 8, aim);
-    expect(blindness(s)).toBeGreaterThan(0);
-    expect(blindness(s)).toBeLessThan(amount * 0.6);
-    runTicks(sim, ticks(amount / STATUSES.get("blinded").decay), aim);
-    expect(blindness(s)).toBe(0);
-    expect(blindHold(s)).toBe(0);
   });
 });
 

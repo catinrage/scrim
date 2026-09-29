@@ -99,21 +99,22 @@ export const smoke: Recipe = (c, out, t, cue) => {
   for (let i = 0; i < 5; i++) c.burst(out, t + between(0.3, 2.6), { freq: between(2500, 4000), q: 2, attack: 0.01, decay: 0.08, gain: 0.05 * g });
 };
 
-/** Blindness → master muffle (a full flash shuts it; it lifts as the whiteout fades). */
-export const MUFFLE_PER_BLIND = 1.15;
+/** Deafness → master muffle (a bang close by shuts it; it lifts as the `deafened` status fades: sim/flash.ts). */
+export const MUFFLE_PER_DEAF = 1.15;
 /** The ears shut (muffle, ringing) this long after the bang reaches them: its crack gets through first. */
 export const EARS_SHUT_AFTER = 0.03;
 
-/** Ringing ears: level per unit of blindness, and the two slightly detuned tones that beat. */
+/** Ringing ears: level per unit of deafness, and the two slightly detuned tones that beat. */
 const RING_LEVEL = 0.045;
 const RING_FREQS = [3350, 3395];
-/** Below this blindness the ringing is released. */
+/** Below this deafness the ringing is released. */
 const RING_OFF = 0.015;
 
 /**
- * The tinnitus after a flashbang: built on the first blind, then its level
- * follows the local player's blindness every frame (no allocation) and it is
- * released once the blindness is gone.
+ * The tinnitus after a flashbang: built when the bang first deafens the local
+ * player, then its level follows the player's deafness (the `deafened`
+ * status: by distance, whatever way they faced) every frame (no allocation),
+ * and it is released once that is gone.
  */
 export class Ringing {
   private gain: GainNode | null = null;
@@ -135,10 +136,10 @@ export class Ringing {
     this.gain!.gain.setTargetAtTime(this.level * RING_LEVEL, at, 0.01);
   }
 
-  /** Follow the blindness as it holds and fades. */
-  follow(blind: number, at = this.core.now): void {
+  /** Follow the deafness as it holds and fades. */
+  follow(deaf: number, at = this.core.now): void {
     if (!this.gain) return;
-    const b = clamp(blind, 0, 1);
+    const b = clamp(deaf, 0, 1);
     if (b < RING_OFF) {
       this.stop(at);
       return;

@@ -23,12 +23,12 @@ export const FOG_LOOK = {
   focusDim: 0.16,
 } as const;
 
-/** Write the fog-of-war view for an eye at (x, y) aiming at `aim` (radians). */
-export function setFog(f: FogView, enabled: boolean, x: number, y: number, aim: number): void {
+/** Write the fog-of-war view for an eye at (x, y), `z` up (EYE_HEIGHT standing, lower crouched), aiming at `aim` (radians). */
+export function setFog(f: FogView, enabled: boolean, x: number, y: number, aim: number, z: number = EYE_HEIGHT): void {
   f.enabled = enabled ? 1 : 0;
   f.eyeX = x;
   f.eyeY = y;
-  f.eyeZ = EYE_HEIGHT;
+  f.eyeZ = z;
   f.aim = aim;
   f.outsideDim = FOG_LOOK.outsideDim;
   f.desaturate = FOG_LOOK.desaturate;
@@ -47,11 +47,14 @@ export function fogSystem(): ClientSystem {
         out.fog.enabled = 0;
         return;
       }
-      frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
+      frame.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, frame.alpha, pose);
       const aim = Math.atan2(frame.aim.y - pose.y, frame.aim.x - pose.x);
-      setFog(out.fog, ctx.settings.fogOfWar, pose.x, pose.y, aim);
+      // The eye's row from its stance's height (crouched: less floor seen behind a low wall), as Visibility's.
+      const eyeZ = ctx.visibility.eyeZ;
+      setFog(out.fog, ctx.settings.fogOfWar, pose.x, pose.y, aim, eyeZ);
       worldStats.eyeX = pose.x;
       worldStats.eyeY = pose.y;
+      worldStats.eyeZ = eyeZ;
     },
   };
 }

@@ -71,14 +71,13 @@ export async function fireShots(page: Page, n: number, extra = 0, max = 3): Prom
 export async function arm(page: Page, weapon: string): Promise<void> {
   await run(
     page,
-    `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); const slot = ${js(weapon)} === "sidearm" ? 1 : 0;
-      s.slots[slot] = { id: ${js(weapon)}, mag: 20, reserve: 90 }; s.activeSlot = slot; s.drawTimer = 0; s.reloadStage = "idle"; s.reloadTimer = 0; s.fireCooldown = 0; })()`,
+    `void __echo.arm(${js(weapon)}, { mag: 20, reserve: 90 })`,
   );
 }
 
 /** Put a grenade of `kind` in the local player's hand, drawn and ready. */
 export async function grenadeInHand(page: Page, kind: string): Promise<void> {
-  await run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); s.activeSlot = 3; s.grenadeKind = ${js(kind)}; s.drawTimer = 0; s.actionTimer = 0; s.grenadeHold = 0; })()`);
+  await run(page, `void __echo.arm(${js(kind)})`);
 }
 
 /** Search the aim points on a grid for a throw that ends inside a box (x0, y0)–(x1, y1) with `bounces`+ bounces. */

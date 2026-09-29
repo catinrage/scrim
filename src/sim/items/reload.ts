@@ -16,14 +16,14 @@
  * its full time to within one tick. With infinite ammo the reserve is never
  * spent (a reload still has to happen).
  */
-import type { SimContext } from "./context";
-import { weaponId } from "./items/legacy";
-import type { AmmoUse, ItemDef, ReloadDef } from "./items/types";
-import { mountOf, ownHands, type Hands, type HandState } from "./items/wielder";
-import { scopeTo } from "./items/zoom";
-import { heldDef } from "./soldiers";
-import type { ReloadStage, SimRules, Soldier, WeaponItem } from "./state";
-import { TICK_DT } from "./types";
+import type { SimContext } from "../context";
+import { weaponId } from "./legacy";
+import type { AmmoUse, ItemDef, ReloadDef } from "./types";
+import { mountOf, ownHands, type Hands, type HandState } from "./wielder";
+import { scopeTo } from "./zoom";
+import type { ReloadStage, SimRules, Soldier } from "../state";
+import { heldDef, type ItemInstance } from "./inventory";
+import { TICK_DT } from "../types";
 
 /** Magazine reload stages and their share of the reload time, in order: every magazine's unless it names its own. */
 export const MAG_STAGES: readonly (readonly [ReloadStage, number])[] = [
@@ -56,7 +56,7 @@ export function stageDuration(reload: ReloadDef, stage: ReloadStage): number {
 }
 
 /** A reload would do something: a reloadable item, not full, rounds to load. */
-export function canReload(item: WeaponItem | null, ammo: AmmoUse | undefined, rules: SimRules): boolean {
+export function canReload(item: ItemInstance | null, ammo: AmmoUse | undefined, rules: SimRules): boolean {
   if (!item || !ammo || ammo.reload.kind === "none" || item.mag >= ammo.magazine) return false;
   return rules.infiniteAmmo || item.reserve > 0;
 }
@@ -86,7 +86,7 @@ export function stopReload(ctx: SimContext, w: Hands, def: ItemDef): void {
 export const isReloading = (h: HandState): boolean => h.reloadStage !== "idle";
 
 /** Advance a reload in progress by one tick: `item` is what is being loaded, `def` its definition. */
-export function stepReload(ctx: SimContext, w: Hands, item: WeaponItem | null, def: ItemDef): void {
+export function stepReload(ctx: SimContext, w: Hands, item: ItemInstance | null, def: ItemDef): void {
   const h = w.hands;
   if (!isReloading(h)) return;
   h.reloadTimer -= TICK_DT;
@@ -106,7 +106,7 @@ function finish(ctx: SimContext, w: Hands, def: ItemDef): void {
   ctx.emit("reload", { soldierId: w.id, weapon: weaponId(def), stage: "done", ...mountOf(w) });
 }
 
-function advance(ctx: SimContext, w: Hands, item: WeaponItem | null, def: ItemDef): void {
+function advance(ctx: SimContext, w: Hands, item: ItemInstance | null, def: ItemDef): void {
   const ammo = def.ammo;
   if (!item || !ammo || ammo.reload.kind === "none") {
     stopReload(ctx, w, def);

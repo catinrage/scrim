@@ -11,7 +11,7 @@ import { HE } from "./blast";
 import { CATEGORIES, ITEMS } from "./content";
 import { LEGACY_ITEMS } from "./content/items-legacy";
 import type { ItemDef } from "./items/types";
-import type { GrenadeKind, Slot, WeaponId } from "./types";
+import type { GrenadeKind, WeaponId } from "./types";
 
 export type FireMode = "auto" | "semi" | "pump" | "bolt" | "melee" | "throw";
 /** How the soldier holds it (drives the arm IK pose in the rig). */
@@ -22,7 +22,8 @@ export type ReloadKind = "mag" | "shell" | "none";
 export interface WeaponDef {
   readonly id: WeaponId;
   readonly name: string;
-  readonly slot: Slot;
+  /** Its category's index (what its key was: 0–3). */
+  readonly slot: number;
   readonly mode: FireMode;
   readonly hold: HoldStyle;
   /** Damage per bullet (per pellet for shotguns). Knife: slash damage. */
@@ -51,7 +52,7 @@ export interface WeaponDef {
   /**
    * Spread cone half-angle (radians): standing base (`scoped` replaces it while
    * scoped), added at full run speed, added per shot, cap, recovery per second
-   * (sim/spread.ts).
+   * (sim/items/spread.ts).
    */
   readonly spread: {
     readonly base: number;
@@ -93,7 +94,7 @@ function weaponView(def: ItemDef): WeaponDef {
   const common = {
     id: def.id as WeaponId,
     name: def.name,
-    slot: CATEGORIES.get(def.category).index as Slot,
+    slot: CATEGORIES.get(def.category).index,
     mode: modeOf(def),
     hold: HOLD[def.category] ?? "rifle",
     drawTime: def.drawTime,

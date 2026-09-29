@@ -1,0 +1,164 @@
+/**
+ * Team sight (the radar's spotting, as in CS: an enemy shows while your team
+ * sees it). Once a tick, after the world's phases — everyone has moved, every
+ * cloud has aged — each team learns which enemies it sees now:
+ *
+ * - **by eye**: any living member who has the enemy on its screen (the
+ *   rules' view round it, leaned along its aim: `inBotView`, what a player
+ *   standing there has in view; a whiteout shrinks it, to nothing at the
+ *   bots' blind limit: `sightScale`), within the weather's visibility
+ *   (`withinVisibility`) and eye to eye (`soldiersSee`, each at its stance's
+ *   eye height: walls, tall blocks and dense smoke hide it; low cover does
+ *   not);
+ * - **by a device**: an enemy wearing a `spotted` status that a member dosed
+ *   (a drone, a flare: later), for as long as it lasts.
+ *
+ * The team remembers where and when it last saw each enemy it has seen in
+ * that enemy's present life (`state.sightings`, sorted by team, then id); a
+ * respawn is a new body nobody has seen. Each change is announced
+ * (`sighting`). The radar shows an enemy while its team sees it, then a mark
+ * where it was last seen; bots and a server (what to send whom) can read the
+ * same records.
+ *
+ * Nothing else changes: no randomness is drawn, no other state is written.
+ * Cost: at most one line of sight per pair of enemies a tick, and only when
+ * one of them has the other on screen and its team does not see it already.
+ */
+import { sightScale } from "./bot-blind";
+import { inBotView } from "./bot-senses";
+import type { SimContext } from "./context";
+import { blindness } from "./damage/status";
+import { soldiersSee } from "./los";
+import { eyeHeight } from "./stance";
+import type { Sighting, SimState, Soldier } from "./state";
+import { withinVisibility } from "./weather";
+
+/** The status a drone or a flare doses on what it spots (content/statuses.ts): its dosing member's team sees the bearer. */
+export const SPOTTED = "spotted";
+
+/** Index of the record of (team, id) in the sorted list, or −(insertion point) − 1 when there is none. */
+function find(list: readonly Sighting[], team: number, id: number): number {
+  let lo = 0;
+  let hi = list.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const r = list[mid]!;
+    const c = r.team !== team ? r.team - team : r.id - id;
+    if (c === 0) return mid;
+    if (c < 0) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -lo - 1;
+}
+
+/** What `team` knows of soldier `id`: undefined when it has not seen it in its present life. */
+export function sightingOf(state: Readonly<SimState>, team: number, id: number): Readonly<Sighting> | undefined {
+  const i = find(state.sightings, team, id);
+  return i >= 0 ? state.sightings[i] : undefined;
+}
+
+/** `team` sees soldier `id` this tick. */
+export const teamSees = (state: Readonly<SimState>, team: number, id: number): boolean => sightingOf(state, team, id)?.seen ?? false;
+
+/**
+ * Soldier `a` has `b` in view: on its screen (shrunk by a whiteout), within
+ * the weather's visibility. The line of sight is the caller's (one per pair).
+ */
+export function inView(state: Readonly<SimState>, a: Readonly<Soldier>, b: Readonly<Soldier>): boolean {
+  const scale = sightScale(blindness(a));
+  if (scale <= 0) return false;
+  return inBotView(a, state.rules, b.x, b.y, scale) && withinVisibility(state.rules, b.x - a.x, b.y - a.y);
+}
+
+/** The tick's team sight: who sees whom, the `spotted` statuses, then the records' changes announced. */
+export function stepTeamSight(ctx: SimContext): void {
+  const st = ctx.state;
+  const now = st.time;
+  forgetStale(st);
+  const list = st.soldiers;
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i]!;
+    if (!a.alive) continue;
+    for (let j = i + 1; j < list.length; j++) {
+      const b = list[j]!;
+      if (!b.alive || b.team === a.team) continue;
+      const aLooks = !markedNow(st, a.team, b.id, now) && inView(st, a, b);
+      const bLooks = !markedNow(st, b.team, a.id, now) && inView(st, b, a);
+      if (!aLooks && !bLooks) continue;
+      // Eye to eye is mutual: one line serves both ways.
+      if (!soldiersSee(ctx.map, st.smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
+      if (aLooks) mark(st, a.team, b, a.id, now);
+      if (bLooks) mark(st, b.team, a, b.id, now);
+    }
+  }
+  spottedByDevices(st, now);
+  announce(ctx, now);
+}
+
+/** The record of (team, id) was written this tick. */
+function markedNow(st: SimState, team: number, id: number, now: number): boolean {
+  const i = find(st.sightings, team, id);
+  return i >= 0 && st.sightings[i]!.at === now;
+}
+
+/** `team` sees `enemy` now, `by` that member (the first to this tick keeps the credit). */
+function mark(st: SimState, team: number, enemy: Readonly<Soldier>, by: number, now: number): void {
+  const list = st.sightings;
+  const i = find(list, team, enemy.id);
+  if (i < 0) {
+    list.splice(-i - 1, 0, { team, id: enemy.id, seen: false, x: enemy.x, y: enemy.y, at: now, by, life: enemy.deaths });
+    return;
+  }
+  const r = list[i]!;
+  if (r.at === now) return;
+  r.x = enemy.x;
+  r.y = enemy.y;
+  r.at = now;
+  r.by = by;
+  r.life = enemy.deaths;
+}
+
+/** A living soldier wearing `spotted` from a member of another team is seen by that team (its dose's `by`). */
+function spottedByDevices(st: SimState, now: number): void {
+  for (const s of st.soldiers) {
+    if (!s.alive || s.status.length === 0) continue;
+    for (const inst of s.status) {
+      if (inst.id !== SPOTTED || !(inst.amount > 0)) continue;
+      const spotter = soldierById(st, inst.by);
+      if (spotter && spotter.team !== s.team) mark(st, spotter.team, s, spotter.id, now);
+    }
+  }
+}
+
+/**
+ * Records no longer worth keeping, dropped silently: the enemy left the game,
+ * joined the team, or came back from the dead (a new life: `life` differs).
+ * An enemy lying dead keeps its record (unseen) until it respawns.
+ */
+function forgetStale(st: SimState): void {
+  const list = st.sightings;
+  let k = 0;
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i]!;
+    const s = soldierById(st, r.id);
+    if (!s || s.team === r.team || (s.alive && s.deaths !== r.life)) continue;
+    list[k++] = r;
+  }
+  list.length = k;
+}
+
+/** Each record's `seen` becomes whether it was marked this tick; a change is announced (records in order). */
+function announce(ctx: SimContext, now: number): void {
+  for (const r of ctx.state.sightings) {
+    const seen = r.at === now;
+    if (seen === r.seen) continue;
+    r.seen = seen;
+    ctx.emit("sighting", { team: r.team, soldierId: r.id, seen, by: r.by, x: r.x, y: r.y });
+  }
+}
+
+/** The soldier with this id (the roster is short; no allocation). */
+function soldierById(st: SimState, id: number): Soldier | undefined {
+  for (const s of st.soldiers) if (s.id === id) return s;
+  return undefined;
+}

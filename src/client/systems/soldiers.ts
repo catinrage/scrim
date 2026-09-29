@@ -32,7 +32,8 @@ import { blindness } from "../../sim/damage/status";
 import { PICKUP, type RackEntity } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
-import { activeWeapon } from "../../sim/soldiers";
+import { heldWeapon } from "../../sim/items/legacy";
+import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import type { Team, WeaponId } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
@@ -103,7 +104,7 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null };
+  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, crouch: 0 };
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -255,7 +256,7 @@ export function soldierSystem(): ClientSystem {
     const me = ctx.sim.soldier(ctx.localId);
     const friendly = s.id === ctx.localId || (me !== undefined && me.team === s.team);
     if (b.rig.dead) return lyingPoint(b.shown, canSee, b.lie) || friendly;
-    return friendly || ctx.visibility.canSeeSoldier(s.x, s.y);
+    return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
   }
   let canSee: (x: number, y: number) => boolean = () => true;
 
@@ -266,8 +267,9 @@ export function soldierSystem(): ClientSystem {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
-      if (s.alive) b.hand = activeWeapon(s);
-      frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, interp);
+      if (s.alive) b.hand = heldWeapon(s);
+      // z: how far down it is, blended between ticks (client/interpolate.ts).
+      frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
       // The local soldier faces the live cursor: no tick of latency on the aim.
       const aim = local ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle;
@@ -280,12 +282,13 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: s.alive ? activeWeapon(s) : up ? b.hand : null,
+        inHand: s.alive ? heldWeapon(s) : up ? b.hand : null,
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
         blind: up ? blindness(s) : 0,
         toFlash: towardFlash(s),
+        crouch: s.alive ? interp.z : 0,
       });
       publishPose(s.id, pose);
       b.shown = pose;
@@ -336,6 +339,7 @@ export function soldierSystem(): ClientSystem {
       look.rim = RIM * 0.5;
       look.flashlight = false;
       look.lie = lie;
+      look.crouch = 0;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
@@ -355,7 +359,7 @@ export function soldierSystem(): ClientSystem {
     for (const s of state.soldiers) {
       const b = bodyOf(s);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, activeWeapon(s), s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+        addFlashlight(out, muzzleAnchor(s, heldWeapon(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {
@@ -371,6 +375,7 @@ export function soldierSystem(): ClientSystem {
       look.rim = local ? RIM_LOCAL : RIM;
       look.flashlight = s.alive && s.flashlight;
       look.lie = b.rig.dead ? b.lie : null;
+      look.crouch = s.alive ? s.crouch : 0;
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }

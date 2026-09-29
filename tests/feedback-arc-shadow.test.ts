@@ -12,6 +12,7 @@ import type { FrameView } from "../src/render/frame";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { harness } from "./effects-fixtures";
+import { raise } from "./sim-fixtures";
 
 /**
  * Sand round a low wall (0.95 m) at x = 8, a wall (2.2 m) at x = 14 and a
@@ -100,9 +101,7 @@ describe("the held grenade's arc and its shadows", () => {
   function arcShadows(hours: number, pinned: boolean): FrameView["entities"] {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
-    me.activeSlot = 3;
-    me.grenadeKind = "he";
-    me.drawTimer = 0;
+    raise(me, "he");
     me.grenadeHold = pinned ? 1 : 0;
     h.ctx.settings.timeOfDay = hours;
     h.tick();

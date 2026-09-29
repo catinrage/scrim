@@ -9,9 +9,8 @@ import { describe, expect, test } from "bun:test";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { TRACER_SPEED } from "../src/client/tracer";
 import { BUTTON } from "../src/sim/command";
-import { fullItem } from "../src/sim/state";
 import { headlessGame } from "./game-fixtures";
-import { RANGE_DEF } from "./sim-fixtures";
+import { arm, RANGE_DEF } from "./sim-fixtures";
 import { PICKUP } from "../src/sim/drops";
 
 const DT = 1 / 120;
@@ -23,9 +22,7 @@ function stage() {
   const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
   game.teleport(5.5, 4.5);
   game.teleport(29.5, 4.5, viper.id);
-  me.slots[0] = fullItem("longshot");
-  me.activeSlot = 0;
-  me.drawTimer = 0;
+  arm(game.sim, me, "longshot");
   viper.hp = 20;
   game.aimOverride = { x: 29.5, y: 4.5 };
   game.advance(0.1);

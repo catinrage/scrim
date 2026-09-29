@@ -52,7 +52,17 @@ export interface SandboxSettings {
   /** The look the player wears on each team (a skin's settings id). */
   skinRaiders: string;
   skinTaskForce: string;
+  // appended (the crouch round: Settings › Controls, remembered)
+  /** Crouch while C is held, or C toggles it (client/controls.ts). */
+  crouch: CrouchMode;
+  // appended (sandbox panel › Rules)
+  /** Teammates' bullets, blades and blasts hurt each other (SimRules.friendlyFire). */
+  friendlyFire: boolean;
 }
+
+/** How the crouch key works: held down, or pressed on and off. */
+export type CrouchMode = "hold" | "toggle";
+export const CROUCH_MODES: readonly CrouchMode[] = ["hold", "toggle"];
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
   timeOfDay: 18,
@@ -83,4 +93,6 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   windFrom: DEFAULT_WIND_FROM,
   skinRaiders: "desert",
   skinTaskForce: "taskforce",
+  crouch: "hold",
+  friendlyFire: false,
 };

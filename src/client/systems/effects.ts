@@ -9,7 +9,10 @@
  * whiteout). Enemies' effects the local eye cannot see are not drawn (the
  * fog of war); explosion light always is.
  */
+import { THROW } from "../../sim/grenade-throw";
 import { throwArc } from "../../sim/grenades";
+import { readyThrow } from "../../sim/items/legacy";
+import { throwHeight } from "../../sim/stance";
 import { registerDebug } from "../debug-ext";
 import { ShownVitals } from "../shown-vitals";
 import { darkness } from "../sky";
@@ -89,7 +92,8 @@ export function effectsSystem(): ClientSystem {
         arc: (x: number, y: number) => {
           const s = ctx.sim.soldier(ctx.localId);
           if (!s) return null;
-          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y) }, s.grenadeKind);
+          // The grenade in hand's, else the belt's selected one (the HE's, carrying none).
+          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y), z: throwHeight(s, THROW.height) }, readyThrow(s) ?? "he");
           return { end: a.end, bounces: a.bounces.length, rested: a.rested };
         },
       });

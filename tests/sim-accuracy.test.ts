@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { wrapAngle } from "../src/core/math";
 import { BUTTON } from "../src/sim/command";
-import { ACCURATE_SPEED_FRACTION, movingFactor, recoilAt, spreadCone } from "../src/sim/spread";
+import { ACCURATE_SPEED_FRACTION, movingFactor, recoilAt, spreadCone } from "../src/sim/items/spread";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 
@@ -10,7 +10,7 @@ const FIRE = cmd({ buttons: BUTTON.Fire });
 function carbineSim(ids = 1) {
   const sim = rangeSim();
   const all = Array.from({ length: ids }, (_, i) => addAt(sim, 5.5, 2.5 + i * 2));
-  for (const s of all) arm(s, "carbine");
+  for (const s of all) arm(sim, s, "carbine");
   return { sim, s: all[0]!, all };
 }
 
@@ -88,11 +88,11 @@ describe("spread", () => {
   test("spamming the Sidearm costs accuracy; a steady rhythm keeps it", () => {
     const spam = rangeSim();
     const a = addAt(spam, 5.5, 4.5);
-    arm(a, "sidearm");
+    arm(spam, a, "sidearm");
     runTicks(spam, 60, (i) => new Map([[a.id, cmd({ buttons: i % 10 === 0 ? BUTTON.Fire : 0 })]]));
     const calm = rangeSim();
     const b = addAt(calm, 5.5, 4.5);
-    arm(b, "sidearm");
+    arm(calm, b, "sidearm");
     runTicks(calm, 60, (i) => new Map([[b.id, cmd({ buttons: i % 20 === 0 ? BUTTON.Fire : 0 })]]));
     expect(a.spread).toBeGreaterThan(b.spread + WEAPONS.sidearm.spread.perShot);
   });
@@ -138,7 +138,7 @@ describe("spread", () => {
   test("the Longshot is perfect scoped and still, wild otherwise", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);
-    arm(s, "longshot");
+    arm(sim, s, "longshot");
     expect(spreadCone(s)).toBeCloseTo(WEAPONS.longshot.spread.base, 12);
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Alt })]]));
     expect(s.scope).toBe(1);
@@ -153,7 +153,7 @@ describe("spread", () => {
   test("scoped and still, every Longshot shot at its full rate is perfect (the spread settles while the bolt cycles)", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = addAt(sim, 5.5, 4.5);
-    arm(s, "longshot");
+    arm(sim, s, "longshot");
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Alt })]]));
     // A fresh press every other tick: each shot leaves the moment the bolt allows.
     const log = runTicks(sim, 64 * 8, (i) => new Map([[s.id, cmd({ buttons: i % 2 === 1 ? BUTTON.Fire : 0 })]]));
@@ -175,7 +175,7 @@ describe("spread", () => {
   test("the Scattergun fans its 12 pellets across its cone", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);
-    arm(s, "scattergun");
+    arm(sim, s, "scattergun");
     const cone = spreadCone(s);
     const log = runTicks(sim, 1, () => new Map([[s.id, FIRE]]));
     const shot = of(log, "shot")[0]!;

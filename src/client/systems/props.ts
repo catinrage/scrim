@@ -6,6 +6,7 @@
  * current sway) go into out.sky.casters for LIGHTING's casterShadow().
  * Registers the track's debug helpers (__echo.ext.world).
  */
+import { eyeHeight } from "../../sim/stance";
 import { damp } from "../../core/math";
 import type { CasterView } from "../../render/frame";
 import type { EntityShaderId } from "../../render/glsl/entities";
@@ -13,7 +14,6 @@ import { PROP_INFO, STREET_ARM, type PropKind, type PropPlacement } from "../../
 import { registerDebug } from "../debug-ext";
 import { eyeSight } from "../visibility";
 import { OCC_ANGLES } from "../../render/occlusion-layout";
-import { EYE_HEIGHT } from "../../sim/types";
 import { occlusionRows, rowSeesAt, type RowLight } from "../sight";
 import { floodlightPower, floodlightsOn, lanternPower } from "./map-lights";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
@@ -135,18 +135,18 @@ export function propsSystem(): ClientSystem {
         props: () => props.map((p) => ({ kind: p.kind, x: p.x, y: p.y })),
         /** The occlusion rows on the CPU for the last frame's eye and these lights (see sight.ts). */
         cpuRows: (lights: readonly RowLight[]) =>
-          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY, sight: eyeSight(ctx.sim.rules) } : null, [], lights, culled),
+          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY, sight: eyeSight(ctx.sim.rules), z: worldStats.eyeZ } : null, [], lights, culled),
         /** The fog's verdict on the point (x, y), z above the floor, read from occlusion rows (the GPU's readRows()) as the shader reads row 0. */
         eyeSees: (rows: Float32Array, x: number, y: number, z = 0) => {
           const d = Math.hypot(x - worldStats.eyeX, y - worldStats.eyeY);
-          return d < 0.35 || rowSeesAt(rows.subarray(0, OCC_ANGLES * 4), Math.atan2(y - worldStats.eyeY, x - worldStats.eyeX), d, EYE_HEIGHT, z);
+          return d < 0.35 || rowSeesAt(rows.subarray(0, OCC_ANGLES * 4), Math.atan2(y - worldStats.eyeY, x - worldStats.eyeX), d, worldStats.eyeZ, z);
         },
       });
     },
     update(ctx, frame) {
       // Awnings turn see-through while someone the player can see stands under them (never giving away a hidden enemy).
       const soldiers = ctx.sim.state.soldiers;
-      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y);
+      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
       props.forEach((p, i) => {
         if (p.kind !== "awning") return;
         const d = awningDirs[i]!;

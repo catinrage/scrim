@@ -1,18 +1,21 @@
 /**
  * A soldier's death (PLAN §4) — the game's rules for it, apart from the
- * damage that caused it (sim/damage.ts): the reload and scope stop, the body
- * stops where it stands, the score counts it (not for teammates or
- * yourself), the respawn clock starts (sim/respawn.ts brings it back), and
- * the gun in hand flies loose along the killing blow, a little to one side,
- * clear of the body. The foundation's Sandbox mode takes the scoring and the
+ * damage that caused it (sim/damage/damage.ts): the reload and scope stop,
+ * the body stops where it stands, the score counts it (not for teammates or
+ * yourself), the respawn clock starts (sim/respawn.ts brings it back), the
+ * statuses that do not outlast death end, and the gun in hand flies loose
+ * along the killing blow, a little to one side, clear of the body. The foundation's Sandbox mode takes the scoring and the
  * flung gun as its `onKill` (docs/design/foundation.md §3.9).
  */
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { shownSource, type DamageInfo } from "./damage/damage";
+import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
+import { held, NO_ITEM, unstow, type ItemInstance } from "./items/inventory";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";
-import { cancelReload } from "./reload";
+import { cancelReload } from "./items/reload";
 import type { Soldier } from "./state";
 
 /**
@@ -54,22 +57,27 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
     headshot: info.headshot ?? false,
     damageType: info.type,
   });
+  // Burning, bleeding … end with it; the whiteout and the ringing fade while it is down (sim/damage/status.ts).
+  endStatusesAtDeath(ctx, victim);
   dropOnDeath(ctx, victim, info.angle);
 }
 
-/** The slot of the gun a dead soldier lets go of: the one in hand, else the best one carried. */
-function deathSlot(s: Soldier): 0 | 1 | null {
-  if ((s.activeSlot === 0 || s.activeSlot === 1) && s.slots[s.activeSlot]) return s.activeSlot;
-  if (s.slots[0]) return 0;
-  return s.slots[1] ? 1 : null;
+/** A gun: what G drops and a death flings. */
+const droppable = (it: ItemInstance): boolean => ITEMS.get(it.def).droppable;
+
+/** The gun a dead soldier lets go of: the one in hand, else the first one carried (by category: the primary, then the sidearm). */
+function deathItem(s: Soldier): ItemInstance | null {
+  const inHand = held(s);
+  if (inHand && droppable(inHand)) return inHand;
+  return s.items.find(droppable) ?? null;
 }
 
-/** A dead soldier's gun flies loose along the killing blow. */
+/** A dead soldier's gun flies loose along the killing blow (out of its hands: they hold nothing now). */
 export function dropOnDeath(ctx: SimContext, s: Soldier, angle: number): void {
-  const slot = deathSlot(s);
-  if (slot === null) return;
-  const item = s.slots[slot]!;
-  s.slots[slot] = null;
+  const item = deathItem(s);
+  if (!item) return;
+  unstow(s, item.uid);
+  if (s.hand === item.uid) s.hand = NO_ITEM;
   const st = ctx.state;
   const [least, most] = DEATH_FLING.side;
   const side = (nextRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * nextRandom(st));

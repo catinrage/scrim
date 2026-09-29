@@ -116,6 +116,21 @@
   transform: rotate(315deg) translateY(-17px);
 }
 
+/* A solid hit (a round through the body's centre): heavier amber ticks that punch out a little further. */
+.hitmarker.is-solid.is-on {
+  animation: hitmark-solid 0.36s ease-out both;
+}
+
+.hitmarker.is-solid .hm-tick {
+  width: 3px;
+  height: 12px;
+  margin: -6px 0 0 -1.5px;
+  background: #ffc46b;
+  box-shadow:
+    0 0 0 1px rgba(40, 18, 2, 0.6),
+    0 0 8px rgba(255, 170, 60, 0.85);
+}
+
 .hitmarker.is-kill .hm-tick {
   height: 11px;
   margin-top: -5.5px;
@@ -145,6 +160,21 @@
   }
   35% {
     opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes hitmark-solid {
+  0% {
+    opacity: 1;
+    transform: scale(1.55);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.05);
   }
   100% {
     opacity: 0;
@@ -313,6 +343,20 @@
 
 .dmg.is-big {
   font-size: 1.2rem;
+}
+
+/* A solid hit's number: amber, larger and glowing. */
+.dmg.is-solid {
+  font-size: 1.1rem;
+  color: #ffc46b;
+  text-shadow:
+    0 1px 1px rgba(20, 8, 1, 0.95),
+    0 0 3px rgba(20, 8, 1, 0.85),
+    0 0 14px rgba(255, 160, 50, 0.85);
+}
+
+.dmg.is-big.is-solid {
+  font-size: 1.3rem;
 }
 
 .dmg.is-kill {

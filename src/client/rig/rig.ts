@@ -10,6 +10,8 @@
  *    flinch spring on hits and a recoil kick on shots;
  *  - two-bone arms from the shoulders to the weapon's grips (holds.ts), with
  *    keyframed reloads, switches, knife swings and throws (actions.ts);
+ *  - crouched (the sim's Soldier.crouch, eased): the pelvis low, knees bent,
+ *    the torso leaning in, the head and the gun down with it (crouch.ts);
  *  - death: a fall along the killing blow (death.ts);
  *  - flashed: the off-hand over the eyes, the head turned away (blind.ts).
  *
@@ -22,6 +24,7 @@ import type { ReloadStage } from "../../sim/state";
 import type { WeaponId } from "../../sim/types";
 import { WEAPONS } from "../../sim/weapons-data";
 import { actionLayer, createActions, type ActionState } from "./actions";
+import { CROUCH_POSE, crouchEase, crouchFeet, kneelPole, pelvisDropOf, stillOf } from "./crouch";
 import { blindLayer, easeBlind } from "./blind";
 import { BODY, MAG_STATE, restPose, type RigPose } from "./body";
 import { deathPose, type DeathInfo, type FallLay } from "./death";
@@ -51,6 +54,8 @@ export interface RigInput {
   /** How blind a flashbang left it (its `blinded` status, sim/damage/status.ts `blindness`: 0..1), and the world angle toward that flash (blind.ts). */
   blind?: number;
   toFlash?: number | null;
+  /** How far down it is (Soldier.crouch, interpolated: 0 standing .. 1 crouched; crouch.ts eases it). */
+  crouch?: number;
 }
 
 /** Recoil impulse per metre of the weapon's kick (m/s per m). */
@@ -81,6 +86,11 @@ export class SoldierRig {
   private death: (DeathInfo & { at: number }) | null = null;
   /** Blindness, eased (blind.ts). */
   private blind = 0;
+  /** The crouched stance's rest spots for the boots (crouch.ts crouchFeet; reused). */
+  private readonly crouchRest: [number, number][] = [
+    [0, 0],
+    [0, 0],
+  ];
 
   constructor(
     readonly id: number,
@@ -190,6 +200,9 @@ export class SoldierRig {
     const speed = Math.hypot(this.vx, this.vy);
     const moving = smoothstep(0.25, 0.9, speed);
     const run = smoothstep(2.6, 4.4, speed);
+    // Crouched: everything below bends toward CROUCH_POSE by this much (crouch.ts).
+    const c = crouchEase(inp.crouch ?? 0);
+    const bobShare = 1 - (1 - CROUCH_POSE.bob) * c;
 
     // Springs: lean into acceleration (and a little into a run), flinch, recoil.
     const leanX = clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06);
@@ -209,42 +222,56 @@ export class SoldierRig {
     this.hipYaw = limitTwist(shoulderYaw, dampAngle(this.hipYaw, hip.yaw, 9, dt));
 
     // Feet.
-    const rest = hold.bladed && moving < 0.5 ? BODY.feetBladed : BODY.feetSquare;
-    stepGait(this.gait, { x: inp.x, y: inp.y, vx: this.vx, vy: this.vy, hipYaw: this.hipYaw, rest, dt });
+    // Crouched and still, a kneel (the rear knee down, its shin back); crouch-walking, a low squat (crouch.ts).
+    const still = stillOf(moving);
+    const kneel = c * still;
+    const drop = pelvisDropOf(c, still);
+    const rest = crouchFeet(hold.bladed && moving < 0.5 ? BODY.feetBladed : BODY.feetSquare, c, kneel, this.crouchRest);
+    stepGait(this.gait, { x: inp.x, y: inp.y, vx: this.vx, vy: this.vy, hipYaw: this.hipYaw, rest, dt, stride: 1 - (1 - CROUCH_POSE.stride) * c });
     const phase = gaitPhase(this.gait);
     const swing = phase.foot >= 0 ? Math.sin(Math.PI * phase.t) : 0;
-    this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving, 14, dt);
+    this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving * bobShare, 14, dt);
 
     // Pelvis: sways over the standing foot, bobs with the stride, sinks at a run, never out of the legs' reach.
     const base = v3(inp.x, inp.y, 0);
     const lean = v3(this.lean.x, this.lean.y, 0);
-    let pelvis = inFrame(base, this.hipYaw, 0, this.sway, BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving);
+    let pelvis = inFrame(base, this.hipYaw, 0, this.sway, BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare - drop);
     pelvis = add(pelvis, v3(-lean.x * 0.15, -lean.y * 0.15, 0));
     const hipAt = (side: number, p: V3): V3 => inFrame(p, this.hipYaw, 0, side * BODY.hipHalfWidth, 0);
     const [fl, fr] = this.gait.feet;
     const ankleL = v3(fl.x, fl.y, BODY.ankleHeight + fl.lift);
-    const ankleR = v3(fr.x, fr.y, BODY.ankleHeight + fr.lift);
+    const ankleR = v3(fr.x, fr.y, BODY.ankleHeight + fr.lift + CROUCH_POSE.toesUp * kneel);
     pelvis = v3(pelvis.x, pelvis.y, Math.min(pelvis.z, reachHeight(hipAt(-1, pelvis), ankleL), reachHeight(hipAt(1, pelvis), ankleR)));
     const hipL = hipAt(-1, pelvis);
     const hipR = hipAt(1, pelvis);
     const legL = solveTwoBone(hipL, ankleL, BODY.thigh, BODY.shin, kneePole(fl.yaw));
-    const legR = solveTwoBone(hipR, ankleR, BODY.thigh, BODY.shin, kneePole(fr.yaw));
+    const legR = solveTwoBone(hipR, ankleR, BODY.thigh, BODY.shin, kneelPole(kneePole(fr.yaw), fr.yaw, kneel));
 
     // Torso and head ride the pelvis, lean, flinch and recoil.
     const flinch = v3(this.flinch.x, this.flinch.y, 0);
     const kickBack = v3(-Math.cos(inp.aim) * kick, -Math.sin(inp.aim) * kick, 0);
-    const chest = add(add(v3(pelvis.x + lean.x * 0.7, pelvis.y + lean.y * 0.7, pelvis.z + BODY.chestRise), flinch), v3(kickBack.x * 0.3, kickBack.y * 0.3, 0));
+    // Crouched, the torso hunches and leans in over the gun, the head low and forward.
+    const hunch = CROUCH_POSE.lean * c;
+    const chestRise = BODY.chestRise + (CROUCH_POSE.chestRise - BODY.chestRise) * c;
+    const chest = add(
+      add(v3(pelvis.x + lean.x * 0.7 + Math.cos(shoulderYaw) * hunch, pelvis.y + lean.y * 0.7 + Math.sin(shoulderYaw) * hunch, pelvis.z + chestRise), flinch),
+      v3(kickBack.x * 0.3, kickBack.y * 0.3, 0),
+    );
+    const headUp = BODY.headHeight - BODY.pelvisHeight;
     const head = add(
-      inFrame(v3(pelvis.x + lean.x, pelvis.y + lean.y, pelvis.z), shoulderYaw, 0.01, 0, BODY.headHeight - BODY.pelvisHeight),
+      inFrame(v3(pelvis.x + lean.x, pelvis.y + lean.y, pelvis.z), shoulderYaw, 0.01 + CROUCH_POSE.headLean * c, 0, headUp + (CROUCH_POSE.headAbove - headUp) * c),
       v3(this.headFlinch.x + flinch.x * 0.5 + kickBack.x * 0.5, this.headFlinch.y + flinch.y * 0.5 + kickBack.y * 0.5, 0),
     );
     const roll = kick * 1.2;
     const top = BODY.shoulderHeight - BODY.pelvisHeight - BODY.chestRise;
-    const shoulderL = inFrame(chest, shoulderYaw, 0, -BODY.shoulderHalfWidth, top + roll * BODY.shoulderHalfWidth);
-    const shoulderR = inFrame(chest, shoulderYaw, 0, BODY.shoulderHalfWidth, top - roll * BODY.shoulderHalfWidth);
+    // Up the spine, which leans forward crouched: the shoulders further in than the chest.
+    const shoulderFwd = CROUCH_POSE.shoulderLean * c;
+    const shoulderL = inFrame(chest, shoulderYaw, shoulderFwd, -BODY.shoulderHalfWidth, top + roll * BODY.shoulderHalfWidth);
+    const shoulderR = inFrame(chest, shoulderYaw, shoulderFwd, BODY.shoulderHalfWidth, top - roll * BODY.shoulderHalfWidth);
 
-    // The weapon: the hold's grip spot in the aim frame, moved by the action and riding the torso.
-    const frame = add(base, add(v3(lean.x * 0.8, lean.y * 0.8, 0), v3(flinch.x * 0.8, flinch.y * 0.8, 0)));
+    // The weapon: the hold's grip spot in the aim frame, moved by the action and riding the torso (down with it crouched).
+    const down = v3(Math.cos(inp.aim) * CROUCH_POSE.handsForward * c, Math.sin(inp.aim) * CROUCH_POSE.handsForward * c, -drop - CROUCH_POSE.handsHunch * c);
+    const frame = add(add(base, down), add(v3(lean.x * 0.8, lean.y * 0.8, 0), v3(flinch.x * 0.8, flinch.y * 0.8, 0)));
     const g = layer.gun;
     this.gun = {
       forward: damp(this.gun.forward, g.forward, HAND_RATE, dt),
@@ -290,7 +317,7 @@ export class SoldierRig {
       pelvis,
       hipYaw: this.hipYaw,
       chest,
-      chestForward: v3(Math.cos(shoulderYaw), Math.sin(shoulderYaw), 0),
+      chestForward: c > 0 ? norm(v3(Math.cos(shoulderYaw), Math.sin(shoulderYaw), -CROUCH_POSE.chestDip * c)) : v3(Math.cos(shoulderYaw), Math.sin(shoulderYaw), 0),
       shoulderRoll: roll,
       head,
       headYaw: inp.aim + (shoulderYaw - inp.aim) * 0.3,
@@ -311,6 +338,7 @@ export class SoldierRig {
       handR: armR.end,
       weapon: { id: shown, origin, yaw: gunYaw, pitch: gunPitch, action: layer.action, mag: shown ? layer.mag : MAG_STATE.In },
       fallen: 0,
+      toes: kneel,
     };
     // Flashed: the off-hand over the eyes, the head turned away, a stagger.
     this.blind = easeBlind(this.blind, inp.blind ?? 0, dt);

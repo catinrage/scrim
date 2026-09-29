@@ -48,8 +48,8 @@ const release = (page: Page, id: number): Promise<unknown> =>
 
 /** Draw a weapon by key (1 carbine … 4 grenade) and wait until it is ready. */
 async function draw(page: Page, key: string, slot: number): Promise<void> {
-  if (((await run(page, `${ME}.activeSlot`)) as number) !== slot) await page.keyboard.press(key);
-  await until(page, `${ME}.activeSlot === ${slot} && ${ME}.drawTimer <= 0`, 3000);
+  if (((await run(page, `__echo.held()?.category ?? -1`)) as number) !== slot) await page.keyboard.press(key);
+  await until(page, `__echo.held()?.category === ${slot} && ${ME}.drawTimer <= 0`, 3000);
 }
 
 export const FEEDBACK_LIVE_SCENARIOS: Scenarios = {

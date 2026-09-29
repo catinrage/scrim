@@ -7,6 +7,7 @@
  */
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
+import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import type { Surface } from "../sim/map-types";
 import type { DamageSource, WeaponId } from "../sim/types";
@@ -215,6 +216,19 @@ const HANDLERS: Handlers = {
   push: silent,
   entity: silent,
   entityEnd: silent,
+  // The damage model's statuses and heals (foundation P2): their sounds are the status looks' (P7d) — but a bang
+  // that deafens the local player rings in its ears from where it went off (sim/flash.ts; the director shuts them).
+  status(e, w, out) {
+    if (e.status !== DEAFENED || e.targetId !== w.localId || e.fromX === undefined || e.fromY === undefined) return;
+    out.push(cue("tinnitus", e.fromX, e.fromY, { positional: false, local: true, amount: e.amount }));
+  },
+  statusEnd: silent,
+  heal: silent,
+  tile: silent,
+  // A team saw or lost sight of an enemy (sim/team-sight.ts): the radar shows it; nothing to hear.
+  sighting: silent,
+  // A sandbox give (foundation P3b): the switch that raises it sounds its draw; a stack topped up is silent.
+  give: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
@@ -251,12 +265,14 @@ const HANDLERS: Handlers = {
     const weapon = BLOWS.has(e.source) ? (e.source as WeaponId) : null;
     // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too).
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
+    // A round through the body's centre (the hit's zone, sim/damage/profiles.ts) lands solid: a deeper slap, its own tick.
+    const solid = e.zone === "centre";
     if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
-      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay }));
+      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
     }
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
-      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage, delay }));
+      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : solid ? "solid" : "hit", amount: e.damage, delay }));
     }
     // An enemy's round hurts when it lands, with the damage flash and the health drop.
     if (e.targetKind === "soldier" && e.targetId === w.localId && e.damage > 0) {
@@ -319,10 +335,8 @@ const HANDLERS: Handlers = {
   flash(e, _w, out) {
     out.push(cue("flashbang", e.x, e.y, { z: e.z, weapon: "flash", echo: true }));
   },
-  blind(e, w, out) {
-    if (e.soldierId !== w.localId) return;
-    out.push(cue("tinnitus", e.fromX, e.fromY, { positional: false, local: true, amount: e.amount }));
-  },
+  // The light is seen, not heard: the bang's ringing comes with the `deafened` status (below).
+  blind: silent,
   smoke(e, _w, out) {
     out.push(cue("smoke", e.x, e.y, { weapon: "smoke", amount: e.duration }));
   },
@@ -335,6 +349,13 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "pickup", { weapon: e.weapon, variant: e.fromRack ? "rack" : "floor" });
   },
 };
+
+/**
+ * Every event the sim emits, as the handlers above list them (the compiler
+ * insists on one per `SimEventType`): what the director listens to, so an
+ * event appended to the sim is heard as soon as it has a handler here.
+ */
+export const CUE_EVENTS = Object.keys(HANDLERS) as readonly SimEventType[];
 
 /** Append the cues for one event to `out` (none for silent events). */
 export function cuesFor(e: SimEvent, w: CueWorld, out: Cue[]): void {

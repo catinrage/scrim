@@ -19,13 +19,13 @@
 import { AMMO } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage, falloffDamage } from "../damage/damage";
-import { nearMisses, traceLine, type RayResult } from "../hitscan";
+import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
-import { afterShot, coneOf, shotDirections } from "../spread";
-import type { WeaponItem } from "../state";
+import { afterShot, coneOf, shotDirections } from "./spread";
 import type { WeaponId } from "../types";
 import type { ActionBehaviour } from "./behaviours";
+import type { ItemInstance } from "./inventory";
 import { weaponId } from "./legacy";
 import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
@@ -46,7 +46,7 @@ export const hitscanBehaviour: ActionBehaviour<HitscanAction> = {
 };
 
 /** Fire one round of `action` from `item` (the caller checked the trigger, timers and magazine). */
-export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: WeaponItem): void {
+export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: ItemInstance): void {
   const h = w.hands;
   const weapon = weaponId(def);
   const z = w.muzzleZ;
@@ -98,6 +98,8 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
         penetration: penetrationOf(def),
         byId: w.mountId,
         fromAbove: false,
+        // How far off its centre the ray passed: the body's hit zone (sim/damage/profiles.ts).
+        offset: rayOffset(target, w.x, w.y, angle),
       });
       // A body that just fell no longer stops (or hears) the next pellet.
       if (!standing(ctx, target)) {
@@ -109,6 +111,16 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     }
   }
   afterShot(h, action);
+}
+
+/**
+ * How far off the centre of body `t` a ray from (x, y) along `angle` passes,
+ * as a share of its radius: 0 dead centre .. 1 a graze (the perpendicular
+ * distance from the centre to the ray's line in plan).
+ */
+export function rayOffset(t: Readonly<Pick<Target, "x" | "y" | "r">>, x: number, y: number, angle: number): number {
+  const across = Math.abs((t.x - x) * Math.sin(angle) - (t.y - y) * Math.cos(angle));
+  return Math.min(1, across / Math.max(t.r, 1e-9));
 }
 
 /** What a round of this gun beats of facing armour: the penetration of the round it loads (its first ammo type). */

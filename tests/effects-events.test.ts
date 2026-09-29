@@ -26,6 +26,7 @@ import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
 import { addGrenade, dummies } from "./world-fixtures";
 import { setBlind } from "./damage-fixtures";
+import { raise } from "./sim-fixtures";
 
 const fire = (h: Harness, aim: number): Map<number, Command> =>
   new Map<number, Command>([[h.ctx.localId, { moveX: 0, moveY: 0, aimAngle: aim, aimDist: 5, buttons: BUTTON.Fire, slot: -1 }]]);
@@ -403,7 +404,7 @@ describe("grenades", () => {
     expect(view.post.flash[3]).toBeGreaterThan(0);
   });
 
-  test("a flashbang: a white light; flashed, the local player whites out through a captured afterimage", () => {
+  test("a flashbang: a white light; flashed, the local player whites out through a captured afterimage — a partial flash, a partial whiteout", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     h.emit("flash", { grenadeId: 2, ownerId: me.id, x: me.x + 2, y: me.y, z: 0 });
@@ -419,8 +420,12 @@ describe("grenades", () => {
     setBlind(me, 0.4);
     h.tick();
     view = h.build();
-    expect(view.post.whiteout).toBeLessThan(0.4);
+    // No floor under it: 40 % blind is a 40 % whiteout (the sim sizes the light to what should show).
+    expect(view.post.whiteout).toBeCloseTo(0.4, 9);
     expect(view.post.afterimage).toBeGreaterThan(0.3);
+    setBlind(me, 0.08);
+    h.tick();
+    expect(h.build().post.whiteout).toBeCloseTo(0.08, 9);
   });
 
   test("a grenade bouncing on stone sparks; the local player's held grenade draws its arc", () => {
@@ -428,9 +433,7 @@ describe("grenades", () => {
     h.emit("bounce", { grenadeId: 5, kind: "he", x: 5, y: 5, z: 0, nx: 0, ny: 0, nz: 1, surface: "stone", speed: 6 });
     expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark) ?? 0).toBeGreaterThan(2);
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
-    me.activeSlot = 3;
-    me.grenadeKind = "he";
-    me.drawTimer = 0;
+    raise(me, "he");
     me.grenadeHold = 1;
     const before = h.ctx.glow.count;
     const view = h.build();

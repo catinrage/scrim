@@ -8,14 +8,17 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { behaviourOf } from "../src/sim/items/behaviours";
-import { grenadeKind, slotOf, weaponId } from "../src/sim/items/legacy";
+import { categoryIndex, type ItemInstance } from "../src/sim/items/inventory";
+import { grenadeItem, grenadeKind, weaponId } from "../src/sim/items/legacy";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
 import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
-import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/reload";
+import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/items/reload";
+import type { Sim } from "../src/sim/sim";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
-import { AIM_HEIGHT, type WeaponId } from "../src/sim/types";
-import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim } from "./sim-fixtures";
+import { AIM_HEIGHT } from "../src/sim/types";
+import { zoned } from "./damage-fixtures";
+import { addAt, arm, cmd, DUMMY_RANGE, hold, holdSlot, of, rangeSim, slotItem } from "./sim-fixtures";
 
 /** A gun that exists only as data: 900 rpm, 20 a round, ten in the magazine, 20 m, dead straight. */
 const SMG: ItemDef = {
@@ -71,11 +74,12 @@ const NO_BOLT: ItemDef = {
 
 for (const d of [SMG, MACHETE, NO_BOLT]) if (!ITEMS.has(d.id)) ITEMS.add(d);
 
-/** Put an item that is not one of today's weapons into a slot and raise it. */
-function holdItem(s: Soldier, slot: 0 | 2, id: string, mag: number): void {
-  s.slots[slot] = { id: id as WeaponId, mag, reserve: 0 };
-  s.activeSlot = slot;
-  s.drawTimer = 0;
+/** Put an item that is not one of today's weapons in its category and raise it (an item instance: no cast since P3b). */
+function holdItem(sim: Sim, s: Soldier, id: string, mag: number): ItemInstance {
+  const it = arm(sim, s, id);
+  it.mag = mag;
+  it.reserve = 0;
+  return it;
 }
 
 describe("the behaviours", () => {
@@ -97,7 +101,7 @@ describe("the behaviours", () => {
   test("a gun that is only data fires at its own rate, damage and magazine, and runs at its own speed", () => {
     const sim = rangeSim({ map: DUMMY_RANGE });
     const s = addAt(sim, 3.5, 4.5);
-    holdItem(s, 0, SMG.id, 10);
+    holdItem(sim, s, SMG.id, 10);
     expect(maxSpeed(s, false)).toBe(5.2);
     const log = hold(sim, s.id, cmd({ buttons: BUTTON.Fire }), 1);
     const shots = of(log, "shot");
@@ -107,28 +111,34 @@ describe("the behaviours", () => {
     // 900 rpm: 4.27 ticks a round.
     const gaps = shots.slice(1).map((e, i) => e.at - shots[i]!.at);
     expect(new Set(gaps)).toEqual(new Set([4, 5]));
-    // Five rounds knock the 10 m dummy (100 hp) down; the rest pass over it and end on the floor at 20 m.
+    // Four or five rounds knock the 10 m dummy (100 hp) down (by the zones they strike); the rest pass over it and end on the floor at 20 m.
     const hits = of(log, "hit");
-    expect(hits.length).toBe(5);
-    for (const h of hits) expect(h).toMatchObject({ damage: 20, targetKind: "dummy", z: AIM_HEIGHT });
+    expect(hits.length).toBeGreaterThanOrEqual(4);
+    expect(hits.length).toBeLessThanOrEqual(5);
+    expect(hits.reduce((sum, h) => sum + h.damage, 0)).toBeGreaterThanOrEqual(100);
+    for (const h of hits) {
+      expect(h).toMatchObject({ targetKind: "dummy", z: AIM_HEIGHT });
+      // Its own damage, in the body zone the round struck (sim/damage/profiles.ts).
+      expect(h.damage).toBe(zoned(20, h.zone));
+    }
     expect(hits.every((h) => h.source === SMG.id)).toBe(true);
     expect(of(log, "death")).toHaveLength(1);
     expect(of(log, "bullet").slice(5).map((e) => [e.end, Math.round(e.x1 - e.x0 + MUZZLE_DISTANCE)])).toEqual(Array(5).fill(["floor", 20]));
-    expect(s.slots[0]!.mag).toBe(0);
+    expect(slotItem(s, 0)!.mag).toBe(0);
   });
 
   test("a blade that is only data swings with its own reach, damage and rate", () => {
     // The 10 m dummy's centre is 1.8 m ahead: beyond the knife (1.1 m past its 0.3 m edge), within the machete.
     const knife = rangeSim({ map: DUMMY_RANGE });
     const k = addAt(knife, 12.5 - 1.8, 4.5);
-    k.activeSlot = 2;
+    holdSlot(k, 2);
     const cut = hold(knife, k.id, cmd({ buttons: BUTTON.Fire }), 0.5);
     expect(of(cut, "melee").length).toBeGreaterThan(0);
     expect(of(cut, "hit")).toHaveLength(0);
 
     const sim = rangeSim({ map: DUMMY_RANGE });
     const s = addAt(sim, 12.5 - 1.8, 4.5);
-    holdItem(s, 2, MACHETE.id, 0);
+    holdItem(sim, s, MACHETE.id, 0);
     const log = hold(sim, s.id, cmd({ buttons: BUTTON.Fire }), 1.5);
     // 60 swings a minute: one now, one a second later.
     expect(of(log, "melee").map((e) => e.heavy)).toEqual([true, true]);
@@ -146,11 +156,15 @@ describe("the bridges to today's unions", () => {
     expect(() => weaponId({ ...SMG, id: "ak47" })).toThrow(/ak47/);
     expect(grenadeKind("smoke")).toBe("smoke");
     expect(() => grenadeKind("rpg-rocket")).toThrow(/rpg-rocket/);
+    expect(grenadeItem("flash")).toBe("flash");
+    expect(grenadeItem("test-behaviours-nade") as string).toBe("test-behaviours-nade");
+    expect(() => grenadeItem("molotov")).toThrow(/molotov/);
   });
 
-  test("an item's slot is its category's index, and none for a category today's slots do not have", () => {
-    expect(["carbine", "sidearm", "knife", "he"].map((id) => slotOf(ITEMS.get(id)))).toEqual([0, 1, 2, 3]);
-    expect(slotOf({ ...SMG, id: "test-behaviours-heavy", category: "heavy" })).toBeNull();
+  test("an item's key is its category's index: today's four slots, and the categories after them", () => {
+    expect(["carbine", "sidearm", "knife", "he", "flash", "smoke"].map((id) => categoryIndex(id))).toEqual([0, 1, 2, 3, 3, 3]);
+    expect(categoryIndex(SMG.id)).toBe(0);
+    expect(categoryIndex(MACHETE.id)).toBe(2);
   });
 });
 
@@ -168,15 +182,15 @@ describe("reloads from the definition", () => {
   test("a magazine that names its own stages reloads through them, and only them", () => {
     const sim = rangeSim();
     const s = addAt(sim, 3.5, 4.5);
-    holdItem(s, 0, NO_BOLT.id, 0);
-    s.slots[0]!.reserve = 30;
+    holdItem(sim, s, NO_BOLT.id, 0);
+    slotItem(s, 0)!.reserve = 30;
     const log = hold(sim, s.id, cmd({ buttons: BUTTON.Reload }), 2.5);
     const stages = of(log, "reload");
     expect(stages.map((e) => e.stage)).toEqual(["start", "magOut", "magIn", "done"]);
     const at = stages.map((e) => e.at - stages[0]!.at);
     // 2 s × 0.5, 0.25, 0.25: 1 s, 0.5 s and 0.5 s.
     expect(at).toEqual([0, 64, 96, 128]);
-    expect(s.slots[0]).toMatchObject({ mag: 10, reserve: 20 });
+    expect(slotItem(s, 0)).toMatchObject({ mag: 10, reserve: 20 });
   });
 });
 
@@ -200,12 +214,12 @@ describe("wielders", () => {
     const longshot = ITEMS.get("longshot");
     const knife = ITEMS.get("knife");
     sim.log.length = 0;
-    behaviourOf(carbine.fire!).use(sim, mount, s.slots[0], carbine, carbine.fire as HitscanAction, press);
-    behaviourOf(longshot.alt!).use(sim, mount, s.slots[0], longshot, longshot.alt as ZoomAction, press);
+    behaviourOf(carbine.fire!).use(sim, mount, slotItem(s, 0), carbine, carbine.fire as HitscanAction, press);
+    behaviourOf(longshot.alt!).use(sim, mount, slotItem(s, 0), longshot, longshot.alt as ZoomAction, press);
     startReload(sim, mount, carbine);
     // The same hands, the round's cycle over; a blade swung at the west wall, half a metre away.
     s.fireCooldown = 0;
-    behaviourOf(knife.fire!).use(sim, { ...mount, x: 1.5, aim: Math.PI }, s.slots[2], knife, knife.fire as MeleeAction, press);
+    behaviourOf(knife.fire!).use(sim, { ...mount, x: 1.5, aim: Math.PI }, slotItem(s, 2), knife, knife.fire as MeleeAction, press);
     const fromHands = sim.log.filter((e) => ["shot", "bullet", "impact", "scope", "reload", "melee"].includes(e.type));
     expect(new Set(fromHands.map((e) => e.type))).toEqual(new Set(["shot", "bullet", "scope", "reload", "melee", "impact"]));
     for (const e of fromHands) expect({ type: e.type, mountId: (e as { mountId?: number }).mountId }).toEqual({ type: e.type, mountId: 42 });

@@ -183,17 +183,18 @@ describe("a flashbang in a bot's face", () => {
 
 describe("a flashbang off to the side", () => {
   test("partly blinds it: still fighting, but its aim is measurably worse and it lands fewer hits", () => {
-    // 5 m square to its left, wherever its strafing took it: it sees the flash side-on.
-    const side = (sim: Sim, b: Soldier, e: Soldier): void => void flashAt(sim, b.x + 5 * Math.sin(b.aim), b.y - 5 * Math.cos(b.aim), e);
+    // 10 m square to its left, wherever its strafing took it: it sees the flash side-on (about a third: under the limit).
+    const side = (sim: Sim, b: Soldier, e: Soldier): void => void flashAt(sim, b.x + 10 * Math.sin(b.aim), b.y - 10 * Math.cos(b.aim), e);
     let worse = 0;
     let blindHits = 0;
     let cleanHits = 0;
     for (const seed of [1, 2, 3, 4]) {
-      const flashed = duel(seed, side, 1.2);
-      const clean = duel(seed, null, 1.2);
+      // A partial flash is brief (its hold is FLASH.holdMax × a²): watch while it lasts.
+      const flashed = duel(seed, side, 0.8);
+      const clean = duel(seed, null, 0.8);
       const amount = of(flashed.log, "blind").find((x) => x.soldierId === flashed.b.id)!.amount;
-      expect(amount).toBeGreaterThan(0.2);
-      expect(amount).toBeLessThan(0.3);
+      expect(amount).toBeGreaterThan(0.25);
+      expect(amount).toBeLessThan(0.4);
       expect(flashed.samples.every((s) => s.mode === "engage")).toBe(true);
       const mean = (s: readonly Sample[]) => s.reduce((m, x) => m + x.aimError, 0) / s.length;
       const f = mean(flashed.samples);
@@ -209,7 +210,10 @@ describe("a flashbang off to the side", () => {
 });
 
 describe("a flashbang it cannot see", () => {
-  /** The same duel with and without the flash (`setup` builds the same surroundings in both): the bot never notices. */
+  /**
+   * The same duel with and without the flash (`setup` builds the same surroundings in both): no light reaches it —
+   * it is not blinded and fights on as if nothing had happened (the bang only deafens it: sim/flash.ts).
+   */
   const unaffected = (map: MapData, setup: (sim: Sim, b: Soldier) => void, at: (b: Soldier) => { x: number; y: number }) => {
     const place = (sim: Sim, b: Soldier, e: Soldier): void => {
       setup(sim, b);
@@ -221,6 +225,7 @@ describe("a flashbang it cannot see", () => {
     expect(of(flashed.log, "flash")).toHaveLength(1);
     expect(of(flashed.log, "blind").filter((x) => x.soldierId === flashed.b.id)).toHaveLength(0);
     expect(blindness(flashed.b)).toBe(0);
+    expect(of(flashed.log, "status").some((x) => x.targetId === flashed.b.id && x.status === "deafened")).toBe(true);
     expect(flashed.samples.map((s) => s.aimError)).toEqual(clean.samples.map((s) => s.aimError));
     expect(shotsBy(flashed.log, flashed.b.id).map((s) => s.at)).toEqual(shotsBy(clean.log, clean.b.id).map((s) => s.at));
     // In the open the same flash would have blinded it.
@@ -228,16 +233,36 @@ describe("a flashbang it cannot see", () => {
     expect(of(open.log, "blind").find((x) => x.soldierId === open.b.id)!.amount).toBeGreaterThan(SENSES.blindLimit);
   };
 
-  test("behind a wall: nothing happens", () => {
+  test("behind a wall: no light (the bang, muffled, deafens it)", () => {
     unaffected(WALLED, () => {}, () => ({ x: 23.5, y: 16.5 }));
   });
 
-  test("inside a dense smoke cloud: nothing happens", () => {
+  test("inside a dense smoke cloud: no light (the bang deafens it)", () => {
     unaffected(
       FIELD,
       (sim, b) => void sim.state.smokes.push({ id: sim.state.nextId++, x: b.x + 3, y: b.y - 6, age: 5, duration: 16, radius: 3.5, carves: [] }),
       (b) => ({ x: b.x + 3, y: b.y - 6 }),
     );
+  });
+});
+
+describe("a flashbang at its back", () => {
+  /** The duel with a flash 3 m behind the bot (it faces its enemy, east): what the light leaves it, and whether it panics. */
+  const behind = (map: MapData) => duel(3, (sim, b, e) => void flashAt(sim, b.x - 3, b.y, e), 1.5, 1.5, map);
+
+  test("in the open: partly blinded (no panic), fighting on with a worse aim", () => {
+    const { b, log, samples } = behind(FIELD);
+    const amount = of(log, "blind").find((x) => x.soldierId === b.id)!.amount;
+    expect(amount).toBeGreaterThan(0.3);
+    expect(amount).toBeLessThan(SENSES.blindLimit);
+    expect(samples.some((s) => s.mode === "blind")).toBe(false);
+  });
+
+  test("in a room: blinded past the limit — it panics, as a player whited out", () => {
+    const { b, log, samples } = behind(ROOM);
+    const amount = of(log, "blind").find((x) => x.soldierId === b.id)!.amount;
+    expect(amount).toBeGreaterThan(SENSES.blindLimit);
+    expect(samples.some((s) => s.mode === "blind")).toBe(true);
   });
 });
 
@@ -249,6 +274,18 @@ const WALLED = parseMap({
     row
       .split("")
       .map((c, x) => (x >= 22 && x <= 24 && y >= 15 && y <= 17 && !(x === 23 && y === 16) ? "H" : c))
+      .join(""),
+  ),
+});
+
+/** The test field with a room round the duel: walls 3 m west of the bot, 2 m north and south, open to the east (its enemy). */
+const ROOM = parseMap({
+  id: "test-field-room",
+  name: "Room in the field",
+  map: FIELD.def.map.map((row, y) =>
+    row
+      .split("")
+      .map((c, x) => ((x === 16 && y >= 18 && y <= 23) || ((y === 18 || y === 23) && x >= 16 && x <= 25) ? "H" : c))
       .join(""),
   ),
 });

@@ -12,7 +12,7 @@
  */
 import type { Surface } from "./map-types";
 import type { ReloadStage } from "./state";
-import type { DamageSource, GrenadeKind, Slot, Team, WeaponId } from "./types";
+import type { DamageSource, GrenadeKind, Team, WeaponId } from "./types";
 
 export type BodyKind = "soldier" | "dummy";
 
@@ -97,6 +97,12 @@ export interface SimEventMap {
     distance?: number;
     /** Its damage type (appended, foundation P2: DAMAGE_TYPES — "bullet", "pellet", "explosive", "melee" …): the looks pick blood, scorch or none by it. */
     damageType?: string;
+    /**
+     * The hit zone a round struck (appended: hit zones, sim/damage/profiles.ts):
+     * "centre" (×1.25: a solid hit — the marker, the sound and the number say
+     * so), "body", "graze" (×0.75). Absent for a blade or a blast.
+     */
+    zone?: string;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {
@@ -120,8 +126,12 @@ export interface SimEventMap {
   dryfire: { soldierId: number; weapon: WeaponId; mountId?: number };
   /** A reload keyframe (start, magOut, magIn, shell, bolt) or its end / interruption. */
   reload: { soldierId: number; weapon: WeaponId; stage: ReloadStage | "done" | "cancel"; mountId?: number };
-  /** Weapon switch started; the new weapon is ready after `drawTime`. */
-  switch: { soldierId: number; slot: Slot; from: WeaponId | null; to: WeaponId; drawTime: number };
+  /**
+   * Weapon switch started; the new weapon is ready after `drawTime`. `slot` is
+   * the category raised (foundation P3b widened it from today's four slots to
+   * a category index: 0–3 mean what they meant, CATEGORIES has the rest).
+   */
+  switch: { soldierId: number; slot: number; from: WeaponId | null; to: WeaponId; drawTime: number };
   /** Knife swing (hits arrive as `hit` / `impact`). */
   melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number };
   /** Sniper scope level changed. */
@@ -214,6 +224,42 @@ export interface SimEventMap {
    * over CROUCH.time. The rig eases its pose, the audio rustles cloth.
    */
   stance: { soldierId: number; crouch: boolean; x: number; y: number };
+  // appended (foundation P2: the damage model, sim/damage/)
+  /**
+   * A status effect was dosed on a soldier or an entity (sim/damage/status.ts):
+   * it began, or a new dose met the running one (its stack rule). `amount` and
+   * `hold` (s at full before it fades) are what it has now; `source` what dosed
+   * it (an item: "flash", later "molotov" …), `by` the soldier credited;
+   * (fromX, fromY) where it came from, when it came from somewhere (a flash).
+   */
+  status: { targetId: number; status: string; amount: number; hold: number; source: string; by: number; fromX?: number; fromY?: number };
+  /** A status effect ended: "faded" (it ran out), "death" (it does not outlast it), "cleansed" (a bandage, a medkit …). */
+  statusEnd: { targetId: number; status: string; reason: string };
+  /** A body was healed by `amount` (sim/damage/heal.ts): what healed it, and the hp it has now. */
+  heal: { targetId: number; targetKind: string; amount: number; hpLeft: number; source: string };
+  /**
+   * A map tile changed (sim/damage/tiles.ts): a wall took damage (`hp` left),
+   * broke (`broke`: into what its material leaves) or was set outright. Its
+   * layers now: SolidKind, height (m), WallMaterial, TILE_FLAG bits. The
+   * client rebuilds its level textures round it; caches built from the tiles
+   * check `GameMap.version`.
+   */
+  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
+  // appended (team sight: the radar's spotting, sim/team-sight.ts)
+  /**
+   * A team started seeing an enemy (`seen` true: `by` is the first member who
+   * sees it, at x, y) or lost sight of it (false: last seen at x, y by `by`;
+   * dying counts). The state's `sightings` hold the same, tick by tick.
+   */
+  sighting: { team: number; soldierId: number; seen: boolean; by: number; x: number; y: number };
+  // appended (foundation P3b: the inventory, sim/items/inventory.ts)
+  /**
+   * A soldier was given an item outside play (a sandbox action, `Sim.give`:
+   * the give-weapon picker; sim/pickup.ts `give`): one more on a belt's
+   * stack, or a fresh one in its category — a `drop` follows if a full
+   * category let go of a gun, and a `switch` when it is raised.
+   */
+  give: { soldierId: number; item: string };
 }
 
 export type SimEventType = keyof SimEventMap;

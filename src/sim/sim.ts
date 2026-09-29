@@ -7,7 +7,8 @@
  * must never mutate it (the client only observes). addSoldier, removeSoldier
  * and reset are sandbox actions outside step(): their events reach handlers at
  * once, and the per-step log drops them at the next step(). setSkin (a
- * soldier's look, sim/skins.ts) is one too, and emits nothing.
+ * soldier's look, sim/skins.ts) is one too, and emits nothing; give (an item,
+ * sim/pickup.ts: the give-weapon picker) is the last.
  */
 import { Emitter } from "../core/events";
 import { stepSmokes } from "./blast";
@@ -21,14 +22,17 @@ import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
-import { stepStatuses } from "./damage/status";
+import { stepStatuses } from "./damage/status-phase";
 import { createHooks, type SimHooks } from "./hooks";
+import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
 import { botSkin, validSkin } from "./skins";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { stepStance } from "./stance";
+import { ITEMS } from "./content";
+import { stepTeamSight } from "./team-sight";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
 import { stepHands } from "./items/hands";
@@ -55,7 +59,7 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
  * What else runs in each phase of the tick, before its entities step: the
- * status effects (sim/damage/status.ts: the soldiers', then any entity's),
+ * status effects (sim/damage/status-phase.ts: the soldiers', then any entity's),
  * and the smoke clouds, not yet on the entity store. The phases keep the
  * order of before the store: loose weapons, racks, dummies, statuses (the
  * flash's whiteout fading), grenades, smoke.
@@ -116,7 +120,7 @@ export class Sim implements SimContext {
     const mates = this.state.soldiers.filter((s) => s.team === init.team);
     const next = mates.length % Math.max(1, spawns.length);
     const spot = spawnSpot(this, init.team, next) ?? { index: 0, spawn: this.map.data.spawns[0]! };
-    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spot.spawn.x, y: init.y ?? spot.spawn.y });
+    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spot.spawn.x, y: init.y ?? spot.spawn.y }, this.state);
     if (init.isBot && init.skin === undefined) s.skin = botSkin(this.seed, s.id, mates.map((m) => m.skin));
     if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
     s.spawnIndex = spot.index;
@@ -134,6 +138,18 @@ export class Sim implements SimContext {
     const s = this.soldier(id);
     if (!s) return false;
     s.skin = validSkin(skin);
+    return true;
+  }
+
+  /**
+   * Give living soldier `id` a fresh item `item` (sandbox: the give-weapon picker; sim/pickup.ts `give`): one more
+   * on a belt's stack, or into its category — a full one lets go of what it held, a gun tossed aside — and raised.
+   * Emits `give` (then `drop`, `switch` as they happen). False if there is no such soldier alive, or no such item.
+   */
+  give(id: number, item: string): boolean {
+    const s = this.soldier(id);
+    if (!s || !s.alive || !ITEMS.find(item)) return false;
+    give(this, s, item);
     return true;
   }
 
@@ -155,8 +171,11 @@ export class Sim implements SimContext {
    */
   reset(): void {
     const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin }));
+    const retile = this.state.tiles.length > 0;
     Object.assign(this.state, createState(this.seed, this.state.rules));
     this.log.length = 0;
+    // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
+    if (retile) this.map.applyTiles(this.state.tiles);
     this.world.rebuild();
     this.populate();
     this.emit("reset", { seed: this.seed });
@@ -168,7 +187,7 @@ export class Sim implements SimContext {
    * the state as the last tick left it); then every soldier moves and uses
    * their weapons in roster order; then the world's phases in order
    * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, statuses,
-   * grenades, smoke.
+   * grenades, smoke; last, what each team sees (sim/team-sight.ts).
    */
   step(commands: CommandSet): void {
     this.log.length = 0;
@@ -190,6 +209,8 @@ export class Sim implements SimContext {
       });
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
+      // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
+      stepTeamSight(this);
     } finally {
       world.endStep();
     }
@@ -228,8 +249,8 @@ export class Sim implements SimContext {
   /** The map's dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
   private populate(): void {
     createDummies(this.world, this.map);
-    createRacks(this.world, this.map);
-    spawnPlacements(this.world, this.map);
+    createRacks(this);
+    spawnPlacements(this);
   }
 
   /**

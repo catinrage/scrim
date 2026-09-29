@@ -24,7 +24,7 @@ export function listenerFor(ctx: ClientContext): Listener {
       return me ? { x: me.x, y: me.y } : null;
     },
     canSee: (x, y, z) => ctx.visibility.canSee(x, y, z),
-    canSeeSoldier: (x, y) => ctx.visibility.canSeeSoldier(x, y),
+    canSeeSoldier: (x, y, eyeZ) => ctx.visibility.canSeeSoldier(x, y, eyeZ),
   };
 }
 
@@ -59,6 +59,17 @@ export function hudSystem(): ClientSystem {
         radarSight: () => ui?.radar.lastSight ?? null,
         /** The radar's zoom (M cycles it): near, far or the whole map. */
         radarZoom: () => ui?.radar.zoom ?? null,
+        /** What the radar showed last frame: enemies the team sees, last-seen marks (fade 1 → 0), teammates (ui/radar-contacts.ts). */
+        radarContacts: () =>
+          ui
+            ? {
+                enemies: ui.contacts.enemies.map((b) => ({ x: b.x, y: b.y })),
+                ghosts: ui.contacts.ghosts.map((g) => ({ x: g.x, y: g.y, fade: g.fade })),
+                friends: ui.contacts.friends.length,
+              }
+            : null,
+        /** The radar's whiteout: the afterimage showing, and its bloom (--glare) now (ui/radar-glare.ts). */
+        radarGlare: () => (ui ? { afterimage: ui.radar.glare.afterimage, glare: Number(ui.radar.root.style.getPropertyValue("--glare") || 0) } : null),
         /** What the debug views drew last frame. */
         debug: () => ({ ...(ui?.debug.last ?? {}) }),
       });

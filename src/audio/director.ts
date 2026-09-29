@@ -2,8 +2,9 @@
  * The audio director (after Sonic Sense's `AudioDirector`): sim events →
  * cues (`cues.ts`) → placed, budgeted, synthesized voices. Each frame it
  * moves the listener (the local soldier, or the camera while dead), follows
- * the settings' volumes, muffles everything and rings while the local player
- * is flash-blind, and keeps the ambience on the time of day.
+ * the settings' volumes, muffles everything and rings while a flashbang's
+ * bang has the local player deafened, and keeps the ambience on the time of
+ * day.
  *
  * Timing is by sim time (`timing.ts`): an event keeps its place among the
  * ticks of its frame, and repeats merge within their gap however the frame
@@ -16,7 +17,7 @@
  * events are ignored outright.
  */
 import type { ClientContext } from "../client/system";
-import { blindness } from "../sim/damage/status";
+import { deafness } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import { TILES_ONLY } from "../sim/hitscan";
 import { clearLine } from "../sim/los";
@@ -27,23 +28,17 @@ import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
-import { CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
+import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
-import { EARS_SHUT_AFTER, MUFFLE_PER_BLIND, Ringing } from "./synth-grenades";
+import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
 import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
 
-/** Every event the sim can emit: the director listens to all of them. */
-const EVENT_TYPES: readonly SimEventType[] = [
-  "spawn", "step", "shot", "bullet", "impact", "hit", "death", "dummyReset", "whizz", "dryfire", "reload", "switch",
-  "melee", "scope", "flashlight", "pin", "throw", "bounce", "rest", "explode", "flash", "blind", "smoke", "smokeEnd",
-  "drop", "pickup", "leave", "reset",
-];
 /** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
 const TAIL_DUCK = 0.35;
 /** Sounds below this height are lifted a little for the wall test (a step behind a crate is not muffled). */
@@ -113,8 +108,10 @@ export class AudioDirector implements CueWorld {
     this.lamps = game.sim.map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y }));
     this.awnings = awningSpots(game.sim.map);
     this.edges = dripSources(game.sim.map);
+    // Every event the sim emits (the cue handlers list them all): a hand-kept list fell behind once, and the
+    // bang's ringing (it comes with the `deafened` status) and the crouch's rustle (`stance`) were never heard.
     const events = game.sim.events;
-    for (const type of EVENT_TYPES) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
+    for (const type of CUE_EVENTS) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
   }
 
   detach(): void {
@@ -220,17 +217,17 @@ export class AudioDirector implements CueWorld {
   }
 
   /**
-   * Flash-blinded: the ears shut and ring once the bang (at the cue's point,
+   * Deafened by a bang: the ears shut and ring once it (at the cue's point,
    * the flash) has reached them — the bang itself is heard whole. Every
-   * frame after, `update` follows the blindness as it holds and fades.
+   * frame after, `update` follows the deafness as it holds and fades.
    */
   private deafen(cue: Cue, at: number): void {
     const arrive = at + distanceDelay(Math.hypot(cue.x - this.lx, cue.y - this.ly)) + EARS_SHUT_AFTER;
-    // A weaker second flash does not lift a stronger first one (the sim keeps the larger blindness).
+    // A weaker second bang does not lift a stronger first one (the sim keeps the larger deafness).
     const me = this.game ? this.local(this.game) : null;
-    const amount = Math.max(cue.amount, me ? blindness(me) : 0);
+    const amount = Math.max(cue.amount, me ? deafness(me) : 0);
     this.ringing.start(amount, arrive);
-    this.core.setMuffle(Math.min(1, amount * MUFFLE_PER_BLIND), arrive, EARS_SHUT_AFTER);
+    this.core.setMuffle(Math.min(1, amount * MUFFLE_PER_DEAF), arrive, EARS_SHUT_AFTER);
     this.count(cue);
   }
 
@@ -275,9 +272,9 @@ export class AudioDirector implements CueWorld {
     this.viewWidth = game.camera.viewHeight * game.aspect();
     if (!this.core.ctx) return;
     this.applyVolumes(game);
-    const blind = me ? blindness(me) : 0;
-    this.ringing.follow(blind);
-    this.core.setMuffle(Math.min(1, blind * MUFFLE_PER_BLIND));
+    const deaf = me ? deafness(me) : 0;
+    this.ringing.follow(deaf);
+    this.core.setMuffle(Math.min(1, deaf * MUFFLE_PER_DEAF));
     if (!this.core.ready) return;
     if (!this.ambience.active) this.ambience.start();
     const map = game.sim.map;

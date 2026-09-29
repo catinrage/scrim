@@ -13,7 +13,7 @@ import { SPAWNERS } from "../src/sim/placements";
 import { Sim } from "../src/sim/sim";
 import { MAP_IDS } from "../src/sim/world/entity";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { cmd, of, RANGE_DEF, runTicks } from "./sim-fixtures";
+import { cmd, of, RANGE_DEF, runTicks, slotItem } from "./sim-fixtures";
 import { pickups, racks } from "./world-fixtures";
 
 const item = (x: number, y: number, what: string | number, angle = 0): EntityPlacement => ({ kind: "item", x, y, angle, params: { item: what } });
@@ -29,12 +29,12 @@ describe("item spawns", () => {
     expect([rack!.prop >= 0, spawnA!.prop, spawnB!.prop]).toEqual([true, -1, -1]);
     expect([spawnA!.weapon, spawnB!.weapon]).toEqual(["scattergun", "sidearm"]);
     const guns = pickups(sim);
-    expect(guns.map((g) => [g.id, g.item.id, g.rack])).toEqual([
+    expect(guns.map((g) => [g.id, g.item.def, g.rack])).toEqual([
       [1, "longshot", rack!.id],
       [MAP_IDS + 2, "scattergun", spawnA!.id],
       [MAP_IDS + 4, "sidearm", spawnB!.id],
     ]);
-    expect(guns[1]).toMatchObject({ x: 20.5, y: 4.5, z: 0, angle: 0.4, item: { id: "scattergun", mag: WEAPONS.scattergun.magazine, reserve: WEAPONS.scattergun.reserve } });
+    expect(guns[1]).toMatchObject({ x: 20.5, y: 4.5, z: 0, angle: 0.4, item: { def: "scattergun", mag: WEAPONS.scattergun.magazine, reserve: WEAPONS.scattergun.reserve } });
     // The soldiers' ids are what they were without the placements: the rack prop's weapon is the only one before them.
     expect(sim.addSoldier({ name: "a", team: 0 }).id).toBe(2);
     expect(sim.state.entities.map((e) => e.id)).toEqual([1, MAP_IDS, MAP_IDS + 1, MAP_IDS + 2, MAP_IDS + 3, MAP_IDS + 4]);
@@ -46,11 +46,11 @@ describe("item spawns", () => {
     const [, spawn] = racks(sim);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Use })]]));
     expect(of(log, "pickup")).toEqual([expect.objectContaining({ soldierId: s.id, weapon: "scattergun", fromRack: true })]);
-    expect(s.slots[0]).toEqual({ id: "scattergun", mag: WEAPONS.scattergun.magazine, reserve: WEAPONS.scattergun.reserve });
+    expect(slotItem(s, 0)).toMatchObject({ def: "scattergun", mag: WEAPONS.scattergun.magazine, reserve: WEAPONS.scattergun.reserve });
     expect(spawn!.pickup).toBe(-1);
     runTicks(sim, Math.round(RACK_RESPAWN * 64) + 1);
     const again = pickups(sim).find((p) => p.rack === spawn!.id);
-    expect(again).toMatchObject({ x: 20.5, y: 4.5, item: { id: "scattergun" } });
+    expect(again).toMatchObject({ x: 20.5, y: 4.5, item: { def: "scattergun" } });
     // A refill is play, not the map: it takes the next id, and the store stays in id order.
     expect(again!.id).toBeLessThan(MAP_IDS);
     expect(sim.world.verify()).toEqual([]);
