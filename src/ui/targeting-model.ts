@@ -1,0 +1,130 @@
+/**
+ * What the mortar's targeting view shows (docs/tracks/emplacements.md), from what the local player's team knows:
+ *
+ * - the tube's reach: its least and most range round it (its steepest and its farthest arc: sim/projectiles/arc.ts);
+ * - where the tube is laid now — it turns toward the cursor at its traverse speed — with the circle its next shell
+ *   lands in (it grows with the range: sim/items/dispersion.ts), the range, the flight time, and whether that is in
+ *   its reach; and where the cursor is;
+ * - the enemies the team sees now, and where it last saw the others (`state.sightings`: the radar's rules — team
+ *   sight, a teammate's view, a spotting flare; later the drone), fading over CONTACT_MEMORY s;
+ * - the team's shells in the air: where each will land, and in how long.
+ *
+ * Screen points are CSS px of a `width` × `height` view (the camera's floor projection).
+ */
+import type { Camera } from "../client/camera";
+import { mountArc, mountLook } from "../client/mounts";
+import { AMMO, EMPLACEMENTS, ITEMS } from "../sim/content";
+import { dispersionAt } from "../sim/items/dispersion";
+import { arcAt } from "../sim/projectiles/arc";
+import { pivotOf } from "../sim/seats/mount";
+import { seatWeapon } from "../sim/seats/seats";
+import type { EmplacementEntity } from "../sim/seats/types";
+import type { Sim } from "../sim/sim";
+import type { Soldier } from "../sim/state";
+import { sightingOf } from "../sim/team-sight";
+import { mountReload } from "./seat-hud";
+
+/** Seconds a last-seen mark stays on the view (fading). */
+export const CONTACT_MEMORY = 30;
+
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+export interface TargetingModel {
+  /** Screen px per metre of floor. */
+  scale: number;
+  /** The tube on screen. */
+  origin: ScreenPoint;
+  /** Its least and most range (m). */
+  min: number;
+  max: number;
+  /** Where it is laid: where its next shell lands (screen), the range and the flight (s), the circle's radius (m), in reach or not. */
+  laid: ScreenPoint & { range: number; flight: number; radius: number; reach: "ok" | "near" | "far" };
+  /** The cursor on the floor (screen) and its range (m). */
+  cursor: ScreenPoint & { range: number };
+  /** The enemies the team knows of: seen now, or last seen `age` s ago. */
+  contacts: (ScreenPoint & { seen: boolean; age: number })[];
+  /** The team's shells in the air: where each lands (screen) and in how long (s), and its circle (m). */
+  inbound: (ScreenPoint & { eta: number })[];
+  /** The rounds it loads, in key order: what each is called and whether it is the next. */
+  rounds: { key: string; name: string; active: boolean }[];
+  /** Shells at hand and a stack's worth; the restock under way (0..1, -1: none); the loader's readiness (0..1). */
+  mag: number;
+  magSize: number;
+  restock: number;
+  ready: number;
+  /** What the HUD calls the tube. */
+  name: string;
+}
+
+/** A shell of the team's in the air: where it will land and when (sim time). */
+export interface Inbound {
+  readonly x: number;
+  readonly y: number;
+  readonly at: number;
+}
+
+/** How far the cursor's floor point is from the tube (m). */
+function cursorRange(camera: Camera, aspect: number, width: number, height: number, aim: ScreenPoint, pivot: { x: number; y: number }): number {
+  const p = camera.screenToWorld(aim.x / width, aim.y / height, aspect, 0);
+  return Math.hypot(p.x - pivot.x, p.y - pivot.y);
+}
+
+/** A round's name as the view shows it: its name's first word ("HE", "Smoke"). */
+const roundName = (ammo: string): string => (AMMO.find(ammo)?.name ?? ammo).split(" ")[0] ?? ammo;
+
+/**
+ * The model for `me` manning a targeting mount (null: it mans none). `aim`: the cursor's floor point; `inbound`: the
+ * team's shells in the air (ui/targeting.ts keeps them from the sim's `launch` and `incoming`).
+ */
+export function targetingModel(sim: Sim, me: Readonly<Soldier>, camera: Camera, aspect: number, width: number, height: number, aim: ScreenPoint, inbound: Iterable<Inbound>): TargetingModel | null {
+  const seat = me.alive ? seatWeapon(sim, me) : null;
+  const e = seat?.e as EmplacementEntity | undefined;
+  const looks = e && seat ? mountLook(e.def, seat.index) : undefined;
+  if (!seat || !e || !looks?.look.view.targeting) return null;
+  const arc = mountArc(e, seat.index);
+  const m = e.mounts[seat.index]!;
+  const def = ITEMS.get(m.item.def);
+  const fire = def.fire;
+  if (!arc || fire?.kind !== "projectile") return null;
+  const view = camera.view();
+  const toScreen = (x: number, y: number): ScreenPoint => {
+    const p = camera.worldToScreen(x, y, aspect, 0);
+    return { x: p.x * width, y: p.y * height };
+  };
+  const pivot = pivotOf(e, EMPLACEMENTS.get(e.def).mounts[seat.index]!);
+  const laidX = pivot.x + Math.cos(m.yaw) * m.aimDist;
+  const laidY = pivot.y + Math.sin(m.yaw) * m.aimDist;
+  const range = m.aimDist;
+  const reach = range < arc.min ? "near" : range > arc.max ? "far" : "ok";
+  const st = sim.state;
+  const contacts: TargetingModel["contacts"] = [];
+  for (const o of st.soldiers) {
+    const s = sightingOf(st, me.team, o.id);
+    if (!s) continue;
+    const age = st.time - s.at;
+    if (!s.seen && age > CONTACT_MEMORY) continue;
+    contacts.push({ ...toScreen(s.x, s.y), seen: s.seen, age: s.seen ? 0 : age });
+  }
+  const shells: TargetingModel["inbound"] = [];
+  for (const b of inbound) if (b.at > st.time) shells.push({ ...toScreen(b.x, b.y), eta: b.at - st.time });
+  const cycle = 60 / fire.trigger.rpm;
+  return {
+    scale: height / view.viewHeight,
+    origin: toScreen(pivot.x, pivot.y),
+    min: arc.min,
+    max: arc.max,
+    laid: { ...toScreen(laidX, laidY), range, flight: arcAt(arc, range).time, radius: fire.dispersion ? dispersionAt(fire.dispersion, range) : 0, reach },
+    cursor: { ...aim, range: cursorRange(camera, aspect, width, height, aim, pivot) },
+    contacts,
+    inbound: shells,
+    rounds: (def.ammo?.types ?? []).map((t, i) => ({ key: String(i + 1), name: roundName(t), active: t === m.item.ammo })),
+    mag: m.item.mag,
+    magSize: def.ammo?.magazine ?? 0,
+    restock: mountReload(m, def),
+    ready: m.fireCooldown <= 0 ? 1 : 1 - m.fireCooldown / cycle,
+    name: def.name,
+  };
+}

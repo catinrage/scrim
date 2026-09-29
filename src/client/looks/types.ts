@@ -79,7 +79,7 @@ export type ChargeSoundId = "hammer";
  * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
  * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
  */
-export type LaunchSoundId = "portal" | "rocket" | "thump";
+export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
 /**
@@ -290,6 +290,9 @@ export interface ProjectileLook {
   readonly trail?: { readonly color: RGB; readonly size: number; readonly life: number };
   /** Its blast (the `explode` of what it carries): as an HE's, scaled (client/systems/effects-blasts.ts). */
   readonly blast?: BlastLook;
+  // appended (the emplacements)
+  /** What its `incoming` sounds like where it will land (a mortar shell's falling whistle: audio/synth-mortar.ts). */
+  readonly incoming?: "whistle";
 }
 
 /** A rocket motor's flame, light and smoke trail. */

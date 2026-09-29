@@ -5,8 +5,11 @@
  * body units) lands in the world as the drawn gun has it, and the gunner's hands (body space) meet its grips.
  * The emplacement renderer, the soldier system's seated pose and the effects (a mounted gun's muzzle, its brass) read it.
  */
-import { EMPLACEMENTS } from "../sim/content";
-import { pivotOf } from "../sim/seats/mount";
+import { AMMO, EMPLACEMENTS, ITEMS, PROJECTILES } from "../sim/content";
+import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
+import { inFrame, pivotOf } from "../sim/seats/mount";
+import { heldDef } from "../sim/items/inventory";
+import type { ItemDef } from "../sim/items/types";
 import { seatWeapon } from "../sim/seats/seats";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
@@ -16,19 +19,50 @@ import { DRAW_SCALE } from "./rig/space";
 import { mountKey, type Interpolator, type Pose } from "./interpolate";
 import { EMPLACEMENT_LOOKS, type EmplacementLook, type MountLook } from "./looks/emplacement-looks";
 
-/** A mount this frame: its pivot (world; `z` its height), where it points (rad) and how far off its aim point is (m). */
+/**
+ * A mount this frame: its model's origin (world; `z` the height it is drawn at — the pivot's, or its look's), where it
+ * points (rad), how far off its aim point is (m), and its pitch (rad: a mortar's tube stands at its arc's).
+ */
 export interface MountFrame {
   x: number;
   y: number;
   z: number;
   yaw: number;
   aimDist: number;
+  pitch: number;
 }
 
-export const mountFrame = (): MountFrame => ({ x: 0, y: 0, z: 0, yaw: 0, aimDist: 0 });
+export const mountFrame = (): MountFrame => ({ x: 0, y: 0, z: 0, yaw: 0, aimDist: 0, pitch: 0 });
 
 const blend: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const pivot = { x: 0, y: 0 };
+/** Each launcher's high arc (by what it fires, how fast, from how high), tabulated once (sim/projectiles/arc.ts). */
+const arcs = new Map<string, ArcTable>();
+
+/** The arc a mount's loaded round flies to the ground (null: it is no launcher). */
+export function mountArc(e: EmplacementEntity, index: number): ArcTable | null {
+  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+  const m = e.mounts[index]!;
+  const fire = ITEMS.get(m.item.def).fire;
+  if (fire?.kind !== "projectile") return null;
+  const projectile = AMMO.find(m.item.ammo)?.projectile ?? fire.projectile;
+  const key = `${projectile}|${fire.speed}|${def.at.z}`;
+  let table = arcs.get(key);
+  if (!table) {
+    table = arcTable(PROJECTILES.get(projectile), fire.speed, def.at.z);
+    arcs.set(key, table);
+  }
+  return table;
+}
+
+/** Fill a frame's height and pitch from the mount's look: its model's origin, and the arc it stands at. */
+function lookOn(e: EmplacementEntity, index: number, out: MountFrame): MountFrame {
+  const look = mountLook(e.def, index)?.mount;
+  if (look?.z !== undefined) out.z = look.z;
+  const arc = look?.arc ? mountArc(e, index) : null;
+  out.pitch = arc ? arcAt(arc, out.aimDist).pitch : 0;
+  return out;
+}
 
 /** Mount `index` of `e` this frame (`alpha`: the frame between ticks), into `out`. */
 export function mountAt(e: EmplacementEntity, index: number, interp: Interpolator, alpha: number, out: MountFrame): MountFrame {
@@ -41,7 +75,7 @@ export function mountAt(e: EmplacementEntity, index: number, interp: Interpolato
   out.z = def.at.z;
   out.yaw = blend.angle;
   out.aimDist = blend.z;
-  return out;
+  return lookOn(e, index, out);
 }
 
 /** A point `p` on a gun at `f` pitched `pitch` (its frame, body units: x along the barrel, y right, z up) in the world. */
@@ -97,10 +131,86 @@ export function handsOnMount(sim: Sim, s: Readonly<Soldier>, interp: Interpolato
   const seat = seatWeapon(sim, s);
   const looks = seat ? mountLook((seat.e as EmplacementEntity).def, seat.index) : undefined;
   if (!seat || !looks) return null;
-  mountAt(seat.e as EmplacementEntity, seat.index, interp, alpha, hands);
+  const e = seat.e as EmplacementEntity;
+  mountAt(e, seat.index, interp, alpha, hands);
   const [l, r] = looks.mount.grips;
-  toBodyPoint(onGun(hands, l, 0, out.left));
-  toBodyPoint(onGun(hands, r, 0, out.right));
+  toBodyPoint(onGun(hands, l, hands.pitch, out.left));
+  if (looks.mount.rounds) loaderHand(e, seat.index, hands, looks.mount, out.right);
+  else onGun(hands, r, hands.pitch, out.right);
+  toBodyPoint(out.right);
+  return out;
+}
+
+/** How far a loader is through its cycle after a round: 0 as it fires .. 1 ready again (a mount that never fired: 1). */
+export function loaderCycle(e: EmplacementEntity, index: number): number {
+  const m = e.mounts[index]!;
+  const fire = ITEMS.get(m.item.def).fire;
+  const cycle = fire && "trigger" in fire ? 60 / fire.trigger.rpm : 1;
+  return m.reloadStage !== "idle" ? 0.3 : Math.max(0, Math.min(1, 1 - m.fireCooldown / cycle));
+}
+
+const crate = { x: 0, y: 0, z: 0 };
+const muzzle = { x: 0, y: 0, z: 0 };
+const low = { x: 0, y: 0, z: 0 };
+
+/**
+ * Where a loader's right hand is (world), into `out`: over the muzzle with the next round while it is ready; as a round
+ * goes, away from the blast and down, then to the nearest round at hand, and back up over the muzzle with it.
+ * Whether it holds a round: `holding` (the round drawn in its hand).
+ */
+export function loaderHand(e: EmplacementEntity, index: number, f: Readonly<MountFrame>, look: MountLook, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+  const t = loaderCycle(e, index);
+  onGun(f, look.grips[1], f.pitch, muzzle);
+  if (t >= 0.85) return copyTo(out, muzzle);
+  // The round nearest the tube's back, as the spots lie round the pit.
+  nearestRound(e, index, look, f, crate);
+  // Away from the blast: down by the breech, toward the loader's side.
+  onGun(f, { x: 0.3, y: -0.35, z: -0.1 }, 0, low);
+  if (t < 0.12) return mixTo(out, muzzle, low, smooth(t / 0.12));
+  if (t < 0.45) return mixTo(out, low, crate, smooth((t - 0.12) / 0.33));
+  return mixTo(out, crate, muzzle, smooth((t - 0.45) / 0.4));
+}
+
+/** Whether a loader's hand holds a round now (on its way back from the crates, and over the muzzle). */
+export const loaderHolds = (e: EmplacementEntity, index: number): boolean => loaderCycle(e, index) >= 0.45;
+
+const spotAt = { x: 0, y: 0 };
+
+/** The round at hand nearest the loader's side of the tube (world, into `out`). */
+function nearestRound(e: EmplacementEntity, index: number, look: MountLook, f: Readonly<MountFrame>, out: { x: number; y: number; z: number }): void {
+  const spots = look.rounds?.spots ?? [];
+  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+  pivotOf(e, def, pivot);
+  let best = Infinity;
+  const bx = f.x - Math.cos(f.yaw) * 0.5;
+  const by = f.y - Math.sin(f.yaw) * 0.5;
+  for (const p of spots) {
+    inFrame(pivot.x, pivot.y, e.angle, { x: p.x * DRAW_SCALE.xy, y: p.y * DRAW_SCALE.xy }, spotAt);
+    const d = Math.hypot(spotAt.x - bx, spotAt.y - by);
+    if (d >= best) continue;
+    best = d;
+    out.x = spotAt.x;
+    out.y = spotAt.y;
+    out.z = p.z * DRAW_SCALE.z + 0.08;
+  }
+}
+
+const smooth = (t: number): number => {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+};
+
+function copyTo(out: { x: number; y: number; z: number }, a: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+  out.x = a.x;
+  out.y = a.y;
+  out.z = a.z;
+  return out;
+}
+
+function mixTo(out: { x: number; y: number; z: number }, a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, k: number): { x: number; y: number; z: number } {
+  out.x = a.x + (b.x - a.x) * k;
+  out.y = a.y + (b.y - a.y) * k;
+  out.z = a.z + (b.z - a.z) * k;
   return out;
 }
 
@@ -121,7 +231,7 @@ export function mountNow(e: EmplacementEntity, index: number, out: MountFrame): 
   out.z = def.at.z;
   out.yaw = m.yaw;
   out.aimDist = m.aimDist;
-  return out;
+  return lookOn(e, index, out);
 }
 
 /** The emplacement and the mount a hand event came from (`mountId`, and the item it fired), or null. */
@@ -131,4 +241,10 @@ export function eventMount(sim: Sim, mountId: number | undefined, item: string):
   if (!e || !Array.isArray(e.mounts)) return null;
   const index = e.mounts.findIndex((m) => m.item.def === item);
   return index >= 0 ? { e, index } : null;
+}
+
+/** What `s` aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/aim.ts `cursorAimHeight`). */
+export function aimedItem(sim: Sim, s: Readonly<Soldier>): ItemDef {
+  const seat = s.alive ? seatWeapon(sim, s) : null;
+  return seat ? ITEMS.get(seat.e.mounts[seat.index]!.item.def) : heldDef(s);
 }

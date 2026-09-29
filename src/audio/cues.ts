@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { fireStyleOf, firesPellets, lookOf, strikeOf } from "../client/looks";
+import { fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -64,7 +64,10 @@ export type CueName =
   | "charge"
   | "toggle"
   | "overheat"
-  | "portal";
+  | "portal"
+  // appended (the emplacements: the mortar's thoomp, a shell's falling whistle)
+  | "mortar"
+  | "whistle";
 
 export interface Cue {
   name: CueName;
@@ -155,6 +158,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   overheat: { kind: "foley", reach: r(4, 30), dur: 2.6, reverb: 0.1 },
   // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
   portal: { kind: "grenade", reach: r(5, 42), dur: 1.1, reverb: 0.3 },
+  // The mortar (audio/synth-mortar.ts): its thoomp carries across the valley; a shell's whistle is heard near where it lands.
+  mortar: { kind: "blast", reach: r(12, 150), dur: 2.2, reverb: 0.5 },
+  whistle: { kind: "grenade", reach: r(9, 48), dur: 2.4, reverb: 0.2 },
 };
 
 export interface Point {
@@ -283,12 +289,21 @@ const HANDLERS: Handlers = {
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch(e, w, out) {
+    // A mortar's clank and thoomp (its look's launch sound: audio/synth-mortar.ts).
+    if (lookOf(e.item)?.sound.launch === "mortar") {
+      out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local: e.soldierId === w.localId, echo: true, source: e.soldierId }));
+      return;
+    }
     // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch.
     if (lookOf(e.item)?.sound.launch !== "portal") return;
     const local = e.soldierId === w.localId;
     out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
   },
-  incoming: silent,
+  // A shell coming down whistles where it will land, for the last seconds of its flight (its look's `incoming`).
+  incoming(e, _w, out) {
+    if (projectileLookOf(e.def)?.incoming !== "whistle") return;
+    out.push(cue("whistle", e.x, e.y, { z: 14, weapon: e.item, amount: e.eta }));
+  },
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
   area: silent,
