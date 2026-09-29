@@ -126,9 +126,10 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
 const near: number[] = [];
 
 /**
- * Bodies an HE blast can hurt: living soldiers (the thrower too; its allies
- * only with friendly fire: sim/teams/teams.ts), then standing dummies — those whose reach comes
- * within HE.radius (the world's hash: ids ascending, soldiers in roster order).
+ * Bodies an HE blast can hurt: living soldiers (the thrower too; its friends
+ * only with friendly fire: sim/teams/teams.ts), then standing dummies —
+ * those whose reach comes within HE.radius (the world's hash: ids ascending,
+ * soldiers in roster order).
  */
 function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
   const st = ctx.state;

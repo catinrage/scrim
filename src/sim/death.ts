@@ -2,10 +2,11 @@
  * A soldier's death (PLAN §4) — the game's rules for it, apart from the
  * damage that caused it (sim/damage/damage.ts): the reload and scope stop,
  * the body stops where it stands, the score counts it (an enemy's: not a
- * friend's or yourself, sim/teams/teams.ts), the respawn clock starts (sim/respawn.ts brings it back), the
- * statuses that do not outlast death end, and the gun in hand flies loose
- * along the killing blow, a little to one side, clear of the body. The foundation's Sandbox mode takes the scoring and the
- * flung gun as its `onKill` (docs/design/foundation.md §3.9).
+ * friend's or yourself, sim/teams/teams.ts), the respawn clock starts
+ * (sim/respawn.ts brings it back), the statuses that do not outlast death
+ * end, and the gun in hand flies loose along the killing blow, a little to
+ * one side, clear of the body. The foundation's Sandbox mode takes the
+ * scoring and the flung gun as its `onKill` (docs/design/foundation.md §3.9).
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
