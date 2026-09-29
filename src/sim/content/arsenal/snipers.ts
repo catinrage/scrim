@@ -23,8 +23,11 @@
  *   the SSG 08 runs scoped as fast as not.
  * - **Accuracy**: scoped and still, the bolt-actions are perfect; the
  *   auto-snipers nearly so, their spread and kick growing with every quick
- *   shot (tap them). The SSG 08 forgives moving (and firing unscoped) far more
- *   than the AWP. Walking pace is accurate for everything (sim/items/spread.ts).
+ *   shot (tap them). Unscoped, a sniper is a gamble: its spread starts at
+ *   `base` and grows with the pointer's distance (`hip`: per metre, capped) —
+ *   the AWP's the wildest, the SSG 08's the most forgiving (it also forgives
+ *   moving far more), the auto-snipers' between. Walking pace is accurate for
+ *   everything (sim/items/spread.ts).
  * - **Calibres**: the SSG 08 a .308, the AWP the .338 Lapua, the auto-snipers
  *   7.62 × 51 (their penetration: content/arsenal/ammo.ts).
  */
@@ -61,8 +64,8 @@ export const SSG08: ItemDef = {
     range: 140,
     falloff: 0.984,
     falloffStart: 0,
-    // Half the Longshot's unscoped wobble and moving penalty: the scout you can run and gun with.
-    spread: { base: 0.055, scoped: 0, moving: 0.07, perShot: 0.06, max: 0.16, recovery: 0.45 },
+    // The scout you can run and gun with: the most forgiving from the hip, half the AWP's moving penalty.
+    spread: { base: 0.02, scoped: 0, moving: 0.07, perShot: 0.06, max: 0.16, recovery: 0.45, hip: { perMetre: 0.003, max: 0.12 } },
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,
@@ -93,8 +96,8 @@ export const AWP: ItemDef = {
     range: 150,
     falloff: 0.992,
     falloffStart: 0,
-    // Wild unscoped and on the move; scoped and still, dead on.
-    spread: { base: 0.1, scoped: 0, moving: 0.2, perShot: 0.09, max: 0.22, recovery: 0.3 },
+    // The wildest from the hip (a close shot may land, a far one hardly ever) and on the move; scoped and still, dead on.
+    spread: { base: 0.05, scoped: 0, moving: 0.2, perShot: 0.09, max: 0.22, recovery: 0.3, hip: { perMetre: 0.007, max: 0.25 } },
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,
@@ -128,7 +131,7 @@ export const G3SG1: ItemDef = {
     range: 130,
     falloff: 0.984,
     falloffStart: 0,
-    spread: { base: 0.045, scoped: 0.001, moving: 0.14, perShot: 0.022, max: 0.08, recovery: 0.28 },
+    spread: { base: 0.035, scoped: 0.001, moving: 0.14, perShot: 0.022, max: 0.08, recovery: 0.28, hip: { perMetre: 0.005, max: 0.18 } },
     // The heavier roller-delayed action kicks a touch less than the SCAR's gas piston.
     recoil: AUTO_KICK.map((r) => r * 0.9),
     recoilJitter: 0.0015,
@@ -159,7 +162,7 @@ export const SCAR20: ItemDef = {
     range: 130,
     falloff: 0.984,
     falloffStart: 0,
-    spread: { base: 0.048, scoped: 0.001, moving: 0.14, perShot: 0.02, max: 0.075, recovery: 0.3 },
+    spread: { base: 0.035, scoped: 0.001, moving: 0.14, perShot: 0.02, max: 0.075, recovery: 0.3, hip: { perMetre: 0.005, max: 0.18 } },
     recoil: [...AUTO_KICK],
     recoilJitter: 0.002,
     tracerEvery: 2,

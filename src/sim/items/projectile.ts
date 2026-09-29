@@ -35,7 +35,7 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   const h = w.hands;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   const aim = rays[0] ?? center;
   item.mag--;
