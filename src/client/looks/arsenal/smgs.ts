@@ -51,65 +51,65 @@ function smg(id: string, g: GunLook, shot: ShotVoice, o: { light?: number; clatt
 
 /** The MAC-10's buzz: a raspy, short body and a doubled crack over the open bolt slamming home, so a burst runs together into a saw. */
 const MAC10_SHOT: ShotVoice = {
-  crack: { freq: 2200, decay: 0.008, gain: 0.62, doubled: true },
-  body: { freq: 1500, to: 640, q: 1.35, decay: 0.052, gain: 2.25 },
-  thump: { f0: 150, f1: 68, decay: 0.045, gain: 0.45 },
-  tail: { freq: 1100, to: 300, decay: 0.26, gain: 0.2 },
-  action: { at: 0.012, freq: 2400, gain: 0.24 },
+  crack: { freq: 2200, decay: 0.007, gain: 0.5, doubled: true },
+  body: { freq: 1250, to: 900, q: 2.2, decay: 0.045, gain: 3.1 },
+  thump: { f0: 180, f1: 100, decay: 0.03, gain: 0.25 },
+  tail: { freq: 1500, to: 600, decay: 0.16, gain: 0.12 },
+  action: { at: 0.01, freq: 1900, gain: 0.3 },
 };
 
 /** The MP9's crisp 9 mm snap. */
 const MP9_SHOT: ShotVoice = {
-  crack: { freq: 3000, decay: 0.008, gain: 0.85 },
-  body: { freq: 1750, to: 720, q: 0.95, decay: 0.068, gain: 2.05 },
-  thump: { f0: 175, f1: 82, decay: 0.05, gain: 0.34 },
-  tail: { freq: 1300, to: 360, decay: 0.3, gain: 0.22 },
-  action: { at: 0.022, freq: 3700, gain: 0.12 },
+  crack: { freq: 3200, decay: 0.007, gain: 0.95 },
+  body: { freq: 1900, to: 850, q: 1.0, decay: 0.06, gain: 2.1 },
+  thump: { f0: 185, f1: 90, decay: 0.04, gain: 0.28 },
+  tail: { freq: 1400, to: 420, decay: 0.24, gain: 0.18 },
+  action: { at: 0.02, freq: 3800, gain: 0.13 },
 };
 
 /** The MP7's high, fast zip: the 4.6 mm's supersonic crack over a thin body. */
 const MP7_SHOT: ShotVoice = {
-  crack: { freq: 4000, decay: 0.007, gain: 1.1 },
-  body: { freq: 2200, to: 950, q: 1.1, decay: 0.055, gain: 1.9 },
-  thump: { f0: 210, f1: 110, decay: 0.035, gain: 0.25 },
-  tail: { freq: 1600, to: 450, decay: 0.28, gain: 0.2 },
-  action: { at: 0.02, freq: 4200, gain: 0.1 },
+  crack: { freq: 4400, decay: 0.006, gain: 1.25 },
+  body: { freq: 2600, to: 1300, q: 1.3, decay: 0.05, gain: 2.0 },
+  thump: { f0: 240, f1: 140, decay: 0.025, gain: 0.15 },
+  tail: { freq: 2000, to: 700, decay: 0.2, gain: 0.14 },
+  action: { at: 0.018, freq: 4400, gain: 0.1 },
 };
 
 /** The MP5-SD's whisper: hardly a crack, a soft pfft, and the bolt's clack louder than the shot. */
 const MP5SD_SHOT: ShotVoice = {
-  crack: { freq: 5200, decay: 0.004, gain: 0.12 },
-  body: { freq: 1300, to: 480, q: 0.6, decay: 0.045, gain: 0.8 },
-  thump: { f0: 95, f1: 60, decay: 0.03, gain: 0.12 },
-  tail: { freq: 700, to: 220, decay: 0.1, gain: 0.05 },
-  action: { at: 0.016, freq: 2600, gain: 0.32 },
+  crack: { freq: 5200, decay: 0.004, gain: 0.1 },
+  body: { freq: 1400, to: 500, q: 0.6, decay: 0.042, gain: 0.55 },
+  thump: { f0: 95, f1: 60, decay: 0.028, gain: 0.1 },
+  tail: { freq: 800, to: 250, decay: 0.08, gain: 0.04 },
+  action: { at: 0.016, freq: 2600, gain: 0.26 },
 };
 
 /** The UMP-45's thump: a low, heavy .45 body and a deep punch under it. */
 const UMP45_SHOT: ShotVoice = {
-  crack: { freq: 2000, decay: 0.012, gain: 0.55 },
-  body: { freq: 800, to: 300, q: 0.7, decay: 0.12, gain: 2.5 },
-  thump: { f0: 105, f1: 42, decay: 0.13, gain: 0.85 },
-  tail: { freq: 760, to: 190, decay: 0.55, gain: 0.36 },
-  action: { at: 0.03, freq: 2900, gain: 0.1 },
+  crack: { freq: 1900, decay: 0.012, gain: 0.5 },
+  body: { freq: 780, to: 290, q: 0.7, decay: 0.12, gain: 1.85 },
+  thump: { f0: 100, f1: 40, decay: 0.14, gain: 0.78 },
+  tail: { freq: 700, to: 180, decay: 0.5, gain: 0.24 },
+  action: { at: 0.03, freq: 2700, gain: 0.1 },
 };
 
 /** The P90's sharp 5.7 crack: high, a touch tonal, a longer tail than the 9 mm guns. */
 const P90_SHOT: ShotVoice = {
-  crack: { freq: 3800, decay: 0.008, gain: 1.0 },
-  body: { freq: 2000, to: 880, q: 1.2, decay: 0.064, gain: 1.95 },
-  thump: { f0: 165, f1: 80, decay: 0.05, gain: 0.3 },
-  tail: { freq: 1250, to: 340, decay: 0.36, gain: 0.23 },
-  action: { at: 0.02, freq: 3500, gain: 0.1 },
+  crack: { freq: 3800, decay: 0.009, gain: 1.1 },
+  body: { freq: 2100, to: 1000, q: 1.25, decay: 0.07, gain: 1.9 },
+  thump: { f0: 160, f1: 80, decay: 0.045, gain: 0.26 },
+  tail: { freq: 1500, to: 380, decay: 0.42, gain: 0.22 },
+  action: { at: 0.02, freq: 3300, gain: 0.1 },
 };
 
 /** The Bizon's hollow knock: a mid body with a ring to it, a rounder thump. */
 const BIZON_SHOT: ShotVoice = {
-  crack: { freq: 2500, decay: 0.01, gain: 0.75 },
-  body: { freq: 1350, to: 560, q: 1.3, decay: 0.085, gain: 2.15 },
-  thump: { f0: 140, f1: 65, decay: 0.06, gain: 0.45 },
-  tail: { freq: 1000, to: 270, decay: 0.36, gain: 0.25 },
-  action: { at: 0.028, freq: 3000, gain: 0.14 },
+  crack: { freq: 2400, decay: 0.01, gain: 0.7 },
+  body: { freq: 1000, to: 700, q: 2.4, decay: 0.09, gain: 2.1 },
+  thump: { f0: 130, f1: 75, decay: 0.07, gain: 0.4 },
+  tail: { freq: 1100, to: 300, decay: 0.3, gain: 0.2 },
+  action: { at: 0.028, freq: 2900, gain: 0.15 },
 };
 
 export const MAC10_LOOK = smg(
