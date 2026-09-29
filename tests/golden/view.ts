@@ -10,9 +10,10 @@
  *   alive the item in hand with its magazine and reserve (a grenade: how many
  *   of that kind are carried); blindness; kills and deaths.
  * - World objects, by id: what it is (`grenade:he`, `drop:carbine`, `dummy`,
- *   `smoke`), position and velocity (a smoke cloud: its centre, at rest), and
- *   a dummy's hp.
+ *   an area's definition: `smoke`), position and velocity (an area: its
+ *   centre, at rest), and a dummy's hp.
  */
+import { AREA } from "../../src/sim/areas/area";
 import { blindness } from "../../src/sim/damage/status";
 import { PICKUP } from "../../src/sim/drops";
 import { DUMMY as DUMMY_KIND } from "../../src/sim/dummies";
@@ -76,12 +77,12 @@ export const deathsOf = (s: Soldier): number => s.deaths;
 
 /** The world's objects, in no particular order (`objectViews` sorts them). */
 function worldObjects(sim: Sim): ObjectView[] {
-  const st = sim.state;
   const out: ObjectView[] = [];
   for (const g of sim.world.all(PROJECTILE)) out.push({ id: g.id, what: `grenade:${g.def}`, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz });
   for (const d of sim.world.all(PICKUP)) out.push({ id: d.id, what: `drop:${d.item.def}`, x: d.x, y: d.y, z: d.z, vx: d.vx, vy: d.vy, vz: d.vz });
   for (const d of sim.world.all(DUMMY_KIND)) out.push({ id: d.id, what: "dummy", x: d.x, y: d.y, z: 0, vx: 0, vy: 0, vz: 0, hp: d.hp });
-  for (const c of st.smokes) out.push({ id: c.id, what: "smoke", x: c.x, y: c.y, z: 0, vx: 0, vy: 0, vz: 0 });
+  // Areas (smoke clouds were `state.smokes` before foundation P5): what they are is their definition ("smoke"), at rest.
+  for (const a of sim.world.all(AREA)) out.push({ id: a.id, what: a.def, x: a.x, y: a.y, z: 0, vx: 0, vy: 0, vz: 0 });
   return out;
 }
 

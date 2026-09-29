@@ -12,6 +12,7 @@ import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND, DEFAULT_WIND_SPEED, gustAt, simNoise, WIND, windAt, withinVisibility } from "../src/sim/weather";
 import { addAt, cmd, runTicks } from "./sim-fixtures";
+import { addCloud, clouds } from "./world-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -79,7 +80,7 @@ describe("the wind", () => {
   test("a gale is part of the state: two sims with the same rules drift their smoke identically", () => {
     const make = () => {
       const sim = new Sim(ARENA, { seed: 4, rules: { windX: 11, windY: 3, botsAi: false } });
-      sim.state.smokes.push({ id: 900, x: 20.5, y: 10.5, originX: 20.5, originY: 10.5, age: 3, duration: 16, radius: 3.5, carves: [] });
+      addCloud(sim, { x: 20.5, y: 10.5, originX: 20.5, originY: 10.5, age: 3, duration: 16, radius: 3.5 });
       return sim;
     };
     const a = make();
@@ -89,7 +90,7 @@ describe("the wind", () => {
       b.step(new Map());
     }
     expect(a.stateHash()).toBe(b.stateHash());
-    expect(a.state.smokes[0]!.x).toBeGreaterThan(20.5 + 0.5);
+    expect(clouds(a)[0]!.x).toBeGreaterThan(20.5 + 0.5);
   });
 });
 

@@ -326,7 +326,7 @@ describe("the GLSL twin and the frame", () => {
     const smokes = [{ id: 1, x: 10, y: 10, age: 5, duration: 15, radius: 3.5, carves: [] }];
     const camera = new Camera();
     camera.snap(10, 10);
-    const ctx = { sim: { state: { smokes }, map }, camera, aspect: () => 16 / 9, glow: new Particles(4), lit: new Particles(4) } as unknown as ClientContext;
+    const ctx = { sim: { world: { sightBlockers: () => smokes }, map }, camera, aspect: () => 16 / 9, glow: new Particles(4), lit: new Particles(4) } as unknown as ClientContext;
     const lamps = {
       name: "lamps",
       draw: (_c: ClientContext, _f: FrameInfo, out: DrawLists) => {
