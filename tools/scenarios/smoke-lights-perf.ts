@@ -4,9 +4,12 @@
  * four soldiers with their flashlights on (two aimed into where the cloud
  * stands), the floodlight reaching in — with no smoke, with a cloud, and with
  * a cloud carved by eight bullet tunnels and a blast. Alternating rounds,
- * medians (`__echo.ext.perf.bench`, GPU timer queries). Self-contained (the
- * common helpers only), so it runs on a build without the smoke rows too:
- * the before/after comparison runs the same file on both.
+ * medians (`__echo.ext.perf.bench`, GPU timer queries). Each variant is
+ * benched with the light through smoke on and off (`FrameBuilder.smokeLights`
+ * false: no light is marked as crossing smoke, the rendering before the
+ * round), alternately in one session, so a GPU shared with other runs slows
+ * both alike. Self-contained (the common helpers only): it also runs on a
+ * build without the smoke rows (where on and off are the same).
  *
  *   SMOKE_LIGHTS_PERF_ROUNDS  rounds per variant (default 5)
  */
@@ -54,9 +57,14 @@ export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
     await run(page, "__echo.ext.perf.settle(6000)");
     const rounds = Number(process.env.SMOKE_LIGHTS_PERF_ROUNDS ?? 5);
     const results: Record<string, Record<string, number[]>> = {};
+    const runs = Object.entries(variants).flatMap(([name, setup]) => [
+      [name, setup, true],
+      [`${name} (off)`, setup, false],
+    ] as const);
     for (let r = 0; r < rounds; r++) {
-      for (const [name, setup] of Object.entries(variants)) {
+      for (const [name, setup, on] of runs) {
         await run(page, setup);
+        await run(page, `__echo.game.builder.smokeLights = ${on}`);
         const lights = JSON.parse((await run(page, `(() => { __echo.game.render(); const l = __echo.game.builder.lightViews; return JSON.stringify([l.length, l.filter((v) => v.smokeMask).length]); })()`)) as string) as [number, number];
         const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
           gpu: { median: number; medians: Record<string, number> } | null;
@@ -69,11 +77,19 @@ export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
         (into.total ??= []).push(b.gpu.median);
         for (const [pass, ms] of Object.entries(b.gpu.medians)) (into[pass] ??= []).push(ms);
         if (r === 0) console.log(`[smoke-lights-perf] ${name}: ${lights[0]} lights, ${lights[1]} crossing smoke`);
+        await run(page, "__echo.game.builder.smokeLights = true");
       }
     }
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
     for (const [name, passes] of Object.entries(results)) {
       console.log(`[smoke-lights-perf] ${name}: ${Object.entries(passes).map(([k, v]) => `${k} ${median(v).toFixed(3)}`).join(" · ")}`);
+    }
+    // What the light through smoke adds, pass by pass: the median of each round's on − off.
+    for (const name of Object.keys(variants)) {
+      const on = results[name]!;
+      const off = results[`${name} (off)`]!;
+      const delta = Object.keys(on).map((k) => `${k} ${median(on[k]!.map((v, i) => v - off[k]![i]!)).toFixed(3)}`);
+      console.log(`[smoke-lights-perf] ${name}, added: ${delta.join(" · ")}`);
     }
   },
 };

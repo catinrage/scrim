@@ -207,7 +207,7 @@ describe("give", () => {
   test("only a living soldier, and only an item there is", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);
-    expect(sim.give(s.id, "ak47")).toBe(false);
+    expect(sim.give(s.id, "no-such-item")).toBe(false);
     expect(sim.give(999, "carbine")).toBe(false);
     s.alive = false;
     expect(sim.give(s.id, "carbine")).toBe(false);

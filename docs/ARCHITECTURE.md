@@ -36,9 +36,10 @@ One rendered frame (`client/game.ts`, `Game.advance`):
    budgets lights, copies the smoke clouds from the sim → `FrameView` → `Renderer.render()`; `ClientContext.stats`
    records what was drawn.
 
-Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion rows (eye + shadowed lights, props cutting the light rows) → decal
+Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
+rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
 clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → scene ray cast (writes depth; the
-weather-free program in clear weather) → alpha entities (soldiers, dummies and dropped weapons write depth) → lit
+lean program while neither the weather shows nor a light crosses smoke) → alpha entities (soldiers, dummies and dropped weapons write depth) → lit
 particles → weather (rain, splashes, snow) → additive entities + glow particles →
 afterimage capture → shock → six-level bloom → composite. Every pass can be timed on the GPU (`render/gpu-timer.ts`,
 `__echo.ext.perf`).
@@ -100,6 +101,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (`HOLDS` by an item look's hold style, moved by its `holdOffset`; `WEAPON_GEOMETRY`: today's models' anchors), `actions` / `reloads` / `keys` (keyframed actions: reload keys by the look's reload style on its model's anchors, cycle keys by its cycle style), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well), `fall-room` (`layFall`: a body goes down on its own floor, short of walls and props), `fallen` (+ `lyingPoint`: where the fog of war judges a fallen body), `skins` (the team skins' one table: `SKINS`, `pickedSkin`) |
 | `src/client/looks/` | Item looks (foundation F7, P7a; [design/foundation.md](design/foundation.md) §3.10, §5.2 P7a): `types.ts` (`ItemLook`, `GunLook`, `GrenadeLook`, `SoundLook`, `ShotVoice`, `IconDef`, the style ids), `item-looks-legacy.ts` (today's eight), `icons.ts` (`ICON_DEFS`, `WORLD_ICON`), `fire-styles.ts` (`FIRE_STYLES`), `anchors-legacy.ts` (today's models' anchors), `index.ts` (`ITEM_LOOKS`, `ICONS`; `lookOf`, `iconOf`, `itemAnchors`, `firesPellets`, `strikeOf`, `FALLBACK_ITEM`, `CLOUD_CANISTER`); beside them the model atlas's models (P7b: `models.ts`, `model-*.ts`; `model-items.ts` draws an item with its look's model) |
 | `src/client/wall-splash.ts`, `wall-splash-marks.ts`, `face-marks.ts`, `blood-pool.ts` | Pure geometry for the effects (effects track): the spray behind a shot body and where it marks walls (the one line rule), its drips and the pool at the wall's foot; bullet holes and blast soot on faces; the pool under the dead (smooth growth, the move rule when a blast shoves the body). `client/rig/fallen.ts`: where each fallen body lies, published by the soldier system for the effects |
+| `src/client/smoke-light.ts` | Light through smoke (smoke-lights round, [tracks/smoke-lights.md](tracks/smoke-lights.md)): `SMOKE_LIGHT`, the per-light cull (`smokeMask`, `markSmokeLights`: which lights' reach touches a cloud), the smoke rows (`smokeRow`: s0, s1 and ten steps of the smoke a light's ray crosses), their reading (`rowDepth`, `rowTransmit`: the full layer whole, the fading band half), `transmit` / `glowTransmit` (a surface / the smoke's own glow), the exact reference `pathDepth`; the CPU twin of `render/glsl/smoke-light.ts` |
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/weather.ts`, `weather-sky.ts`, `lightning.ts`, `weather-roofs.ts`, `weather-cover.ts` | The weather (weather round, [tracks/weather.md](tracks/weather.md)): `WeatherState` (`ClientContext.weather`: the panel's preset eased into a mix, the ground's memory — wet, puddles, snow cover —, the roofs' drain, the lightning), `rulesOf` (the sim's wind, visibility 3.912 / σ and step hearing), `PRECIP_BUDGET`; `overcastSky` / `lightningSky` on the frame's `SkyView`; strikes and their flicker; where roofs drip; where snow lies and the lee of walls (CPU twins of the scene shader's rules) |
 | `src/client/tracer.ts` | `TRACER_SPEED` (300 m/s, PLAN §4), `tracerTime()` and `firesTracers` / `TRACER_SOURCES` (a blow's source flies as tracers: the hitscan items, read from ITEMS): the effects show what a bullet strikes when its tracer gets there (`FxEnv.whenTracerArrives`), and the audio plays the impact, the body hit, the marker's tick and the hurt then too (a cue's delay is game time: `realDelay` stretches it in slow motion); `TracerClock` (each shooter's last muzzle from the sim's `shot`; jobs keyed by body on the tracers' own clock: game seconds added up frame by frame, as the tracer particle and the effects' delays age) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
@@ -469,7 +471,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
 - `camera`, `time`, `dt`; `sky` (sun direction/colour/softness, sky and ground ambient, covered ambient, AO strength,
   time of day, wind, heat, and `casters?`: ≤ `MAX_CASTERS` (16) prop sun-shadow casters, `CasterView`); `fog` (eye,
   enabled, outside dim/desaturate/cool, 150° focus cone);
-  `lights` (≤ 16: position + height, colour, radius, cone, `shadowRow`); `shocks` (≤ 8: ring or heat haze);
+  `lights` (≤ 16: position + height, colour, radius, cone, `shadowRow`; appended in the smoke-lights round
+  `smokeMask?` / `smokeGround?`: the clouds its reach touches and their ground, set by the FrameBuilder's
+  `markSmokeLights`); `shocks` (≤ 8: ring or heat haze);
   `smokes` (≤ `MAX_SMOKES` = 16, the sim's own cap, so the eye's row, `Visibility.canSee` and the bots always agree;
   from the sim via `smokeExtent`); `entities` (`EntityDraw.depth?`: soldiers, dummies and dropped weapons write
   depth, so brass or blood on the floor under them is hidden); `glow` and `lit` particle batches; `decals` (new
@@ -487,7 +491,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   `LIGHT_FALLOFF` 0.35; a muzzle flash by day uses 0 and reaches further, so its shadows read against the sun). Appended in the
   weather round: `uWeather` (rain, snow, mist, extinction σ), `uWeather2` (wet, puddles, snow cover, sight: the eye
   row's reach), `uWeather3` (blowing dust, blowing snow, flash, storm), `uWeather4` (the flash's direction,
-  overcast), `uWeather5` (the mist's and the sand's drift).
+  overcast), `uWeather5` (the mist's and the sand's drift). The smoke-lights round fills `uLightD`'s y, z, w (smoke
+  rows 1 / 0, the ground its clouds stand on, the mask of its clouds) and appends `uSmokeLit` (x: lights crossing
+  smoke, `SMOKE_LIT` in GLSL).
 - **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
   every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Every row is the one 2.5D line rule
   per angle from an origin at a height: row 0 the eye (`EYE_HEIGHT`; its reach also cut `SMOKE_SEE_INTO` into dense
@@ -501,7 +507,11 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   as the eye on the open floor — palm trunks, the floodlight's pole — exactly the sim's `GameMap.stems`, fix round).
   `client/sight.ts` is the CPU
   reference (`occlusionRows(grid, eye, smokes, lights, casters)`); the world `occlusion` scenario compares the two
-  texel by texel.
+  texel by texel. **Smoke rows** (smoke-lights round): the texture is `OCC_TEX_ROWS` tall; above the occlusion rows,
+  light i's `SMOKE_ROW_TEXELS` (3) rows from `SMOKE_ROW0` hold, per angle, where its ray first enters and last leaves
+  the clouds its reach touches (s0, s1) and the smoke crossed at ten steps between them ((k/10)^1.5 of the way),
+  written only while a light crosses smoke (`glsl/smoke-light.ts smokeRowTexel`; `client/smoke-light.ts smokeRow` is
+  the CPU reference, the `smoke-lights` scenario compares them texel by texel).
 - **LIGHTING** (`glsl/lighting*.ts`, one module for floors, walls, entities and lit particles): `occRow(row, dir)`,
   `occReach`, `lightShadow(i, pos)` (reads the two nearest texels and blends their shadows), `pointLights`,
   `sunShadow(pos, n)` = roof × `sunMarch` (exact walk of the height field, soft penumbra) × `casterShadow`
@@ -510,8 +520,13 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   war: `visibilityAt(p, z)`, `visibility(p)`, `seenAtZ(p, z)`, `seenAt(p)`, `applyFogAt(col, p, z)` (entities and
   particles at their height; soldiers and dummies at `EYE_H`: `bodyOutAt`), `applyFog(col, p)` (on the ground),
   `applyFogSurface(col, pos, n)` (the scene; wall faces at the face point's height). Props finish through `propOut`
-  (fogged at their own height over their base); the arcade's awnings through `roofOut` (always seen, like the roof
-  they hang from, only the focus cone dims them; fix round).
+  (fogged at their own height over their base; veiled inside a smoke cloud as a body is, smoke-lights round); the
+  arcade's awnings through `roofOut` (always seen, like the roof they hang from, only the focus cone dims them; fix
+  round). Light through smoke (smoke-lights round, `glsl/smoke-light.ts`): `pointLights` dims each light crossing
+  smoke by the smoke on its path (`lightSmoke`: the smoke rows) and by `gLightVeil` (the scene's veil over the point:
+  a lamp's pool under a cloud is hidden as a body is); `smokeGlow` (the light the smoke over a point scatters to the
+  camera, the scene adds it × (1 − veil)); `smokeLampMask` / `smokeLampsIn` (a cloud's puffs lit per fragment by the
+  lights that can reach them, `lightSmokeGlow`: the beam and the light scattered on inside the cloud).
 - **Weather** (weather round, [tracks/weather.md](tracks/weather.md)): the scene lays snow before the decals and
   blowing sand and snow and the wet after them (`glsl/weather-surface.ts`), stretches highlights on a water film
   (`specLobe`), and adds the mist after the fog of war, with it on or off (`glsl/weather-mist.ts`, in `applyFogAt` /
@@ -519,8 +534,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   and `roofOut` at `rayPoint(z)`, `bodyOutAt` at the body's point, shadows and rings through `mistOver`; the fog of
   war keeps its own judging point: `warFogAt`), glows scatter and flames dim by `mistTransmit`. The renderer builds
   weather-free copies of the scene (`SCENE_CLEAR_FS`), every entity look and both particle batches
-  (`render/weather-free.ts`, `#define NO_WEATHER`) with the rest, draws them whenever `weatherOnScene(view.weather)`
-  is false, so clear weather costs nothing.
+  (`render/weather-free.ts`, `#define NO_WEATHER`, and since the smoke-lights round `NO_SMOKE_LIGHT`) with the rest,
+  draws them whenever `weatherOnScene(view.weather)` is false and no light crosses smoke (`lightsCrossSmoke`), so
+  clear weather without smoke-crossing lights costs nothing.
   Rain, splashes and snow are the weather pass (`render/weather.ts`), after the lit particles, before the additive
   entities; a lightning flash is the sun for its moment (`client/weather-sky.ts` `lightningSky`).
 - **Entity shaders** are merged from per-track lists (`glsl/entities-world.ts`, `-soldier.ts`, `-effects.ts`, `-looks.ts`): a new
