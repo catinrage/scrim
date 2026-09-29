@@ -22,6 +22,11 @@ export interface ModelPlace {
   scale: number;
   /** action (0..1), light (0/1), spin (rad), heat (0..1). */
   anim: readonly [number, number, number, number];
+  /**
+   * The magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn → uExtra[0]. Kept by reference until the frame
+   * is drawn (EntityList.add): a place that moves them owns its array; the rest share NO_ANIM2.
+   */
+  anim2: Float32Array;
   /** Where the fog of war judges it (world), the floor there, and its contact shadow's strength (0: none). */
   baseX: number;
   baseY: number;
@@ -29,7 +34,10 @@ export interface ModelPlace {
   shadow: number;
 }
 
-export const placeOf = (): ModelPlace => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, scale: -1, anim: [0, 0, 0, 0], baseX: 0, baseY: 0, floor: 0, shadow: 0 });
+/** No second animation: every model draw sets uExtra[0], so a stale value from another draw never moves its parts. */
+export const NO_ANIM2 = new Float32Array(4);
+
+export const placeOf = (): ModelPlace => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, scale: -1, anim: [0, 0, 0, 0], anim2: NO_ANIM2, baseX: 0, baseY: 0, floor: 0, shadow: 0 });
 
 const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
@@ -113,7 +121,7 @@ export function drawModel(out: DrawLists, cam: CameraView, row: number, p: Model
   P3[1] = p.baseY;
   P3[2] = p.floor;
   P3[3] = p.shadow;
-  out.entities.add("model", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3).depth = true;
+  out.entities.add("model", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3, p.anim2).depth = true;
 }
 
 const rest = placeOf();
@@ -142,7 +150,7 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
     P3[1] = y;
     P3[2] = floor;
     P3[3] = 0;
-    out.entities.add("model", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, undefined, P3).depth = true;
+    out.entities.add("model", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, undefined, P3, NO_ANIM2).depth = true;
     return;
   }
   const b = boundsOf(row)!;

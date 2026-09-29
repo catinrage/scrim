@@ -236,11 +236,20 @@ MHit mTubeSolid(vec3 pr, vec3 pd, float len, float r0, float r1, float bevel, fl
   MHit h = mMiss();
   float k = (r1 - r0) / max(2.0 * len, 1e-5);
   float dd = dot(pd.yz, pd.yz);
-  float tc = dd > 1e-10 ? -dot(pr.yz, pd.yz) / dd : 0.0;
-  float dist = length(pr.yz + pd.yz * tc);
-  float xc = pr.x + pd.x * tc;
-  float rc = r0 + k * (clamp(xc, -len, len) + len);
-  h.d = max(dist - rc, abs(xc) - len);
+  // The silhouette: across the axis, from the ray's closest approach to it; along it (a disc seen from above, a
+  // barrel pointing at the camera), from where the ray crosses the caps' planes and half way between them.
+  bool along = abs(pd.x) > 0.7 * length(pd);
+  float tc = 0.0;
+  if (along) {
+    vec2 a = pr.yz + pd.yz * ((-len - pr.x) / pd.x);
+    vec2 b = pr.yz + pd.yz * ((len - pr.x) / pd.x);
+    h.d = min(min(length(a) - r0, length(b) - r1), length(0.5 * (a + b)) - 0.5 * (r0 + r1));
+    tc = -pr.x / pd.x;
+  } else {
+    tc = -dot(pr.yz, pd.yz) / dd;
+    float xc = pr.x + pd.x * tc;
+    h.d = max(length(pr.yz + pd.yz * tc) - (r0 + k * (clamp(xc, -len, len) + len)), abs(xc) - len);
+  }
   h.a = cover(h.d, px);
   if (h.a <= 0.0) return h;
   float m0 = r0 + k * (pr.x + len);
@@ -251,10 +260,15 @@ MHit mTubeSolid(vec3 pr, vec3 pd, float len, float r0, float r1, float bevel, fl
   float disc = B * B - 4.0 * A * C;
   float lo = -1e9;
   float hi = -1e9;
-  if (A > 1e-10 && disc >= 0.0) {
-    float sq = sqrt(disc);
-    lo = (-B - sq) / (2.0 * A);
-    hi = (-B + sq) / (2.0 * A);
+  if (A > 1e-10) {
+    if (disc >= 0.0) {
+      float sq = sqrt(disc);
+      lo = (-B - sq) / (2.0 * A);
+      hi = (-B + sq) / (2.0 * A);
+    }
+  } else if (h.d <= 0.0) {
+    // The ray runs (nearly) along the axis, inside it: the caps bound it.
+    hi = 1e9;
   }
   float cap = 0.0;
   if (abs(pd.x) > 1e-7) {

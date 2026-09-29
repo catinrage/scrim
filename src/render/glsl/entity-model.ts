@@ -12,6 +12,7 @@
  * uP[1]: atlas row, pitch, roll, scale (< 0 the soldiers' draw scale, as items in hand; 0 or 1 life size; else ×)
  * uP[2]: action, light, spin, heat (the model's animation)
  * uP[3]: base x, y (where the fog of war judges it), the floor's height there, contact shadow strength (0 none)
+ * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { WEAPON_GLSL } from "./entity-weapon";
@@ -53,15 +54,17 @@ void main() {
     return;
   }
   float roll = uP[1].z;
-  drawModel(s, row, at, yaw, uP[1].y, roll, uP[2], vec4(0.0), px);
+  drawModel(s, row, at, yaw, uP[1].y, roll, uP[2], uExtra[0], px);
   if (uP[3].w > 0.0) {
-    // A soft contact shadow: the model's bounds as they lie (turned by its roll), on the floor under it.
+    // A soft contact shadow: the model's bounds as they lie (turned by its roll), a little inside them, on the floor
+    // under it, softer the bigger it is.
     vec4 b1 = mdl(row, 1);
     vec4 b2 = mdl(row, 2);
-    vec2 size = vec2(0.5 * (b2.x - b1.x), abs(cos(roll)) * 0.5 * (b2.y - b1.y) + abs(sin(roll)) * 0.5 * (b2.z - b1.z));
+    vec2 size = vec2(0.5 * (b2.x - b1.x), abs(cos(roll)) * 0.5 * (b2.y - b1.y) + abs(sin(roll)) * 0.5 * (b2.z - b1.z)) * 0.85;
+    float soft = max(0.02, 0.35 * min(size.x, size.y));
     float floorZ = uP[3].z / gScale.y;
     vec2 q = flatAt(floorZ, uP[3].xy / gScale.x, yaw);
-    float sh = (1.0 - smoothstep(-0.01, 0.05, sdRoundBox(q, size, min(size.y, 0.03)))) * uP[3].w;
+    float sh = (1.0 - smoothstep(-soft, soft, sdRoundBox(q, size, min(size.y, soft)))) * uP[3].w;
     lay(s, sh, floorZ, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
   }
   bodyOut(s, uP[3].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);

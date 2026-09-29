@@ -1,0 +1,109 @@
+/**
+ * The looks system (foundation F7; the model atlas, P7b): models on display —
+ * what a scenario lays out to look at (every primitive and material; the
+ * arsenal's originals beside their ports) — drawn with the `model` entity
+ * shader like weapons on the floor, and the debug helpers `__echo.ext.looks`:
+ *
+ *   show(list | null)   draw these every frame (null: none): { model, x, y, z?, yaw?, pitch?, roll?, scale?,
+ *                       lying?, anim?, shadow? } — or { grenade: "he" | "flash" | "smoke", x, y, z?, yaw?, roll? }
+ *                       for the effects track's grenade as it rests (today's look on the floor)
+ *   models()            every model: id, row, parts
+ *   use(item, model)    draw item `item` with model `model` from now on (null: as shipped)
+ *   wield(id, model)    draw soldier `id`'s hands with model `model` (null: its item's own)
+ *   reset()             everything as shipped
+ *   stats()             what it drew last frame
+ */
+import type { GrenadeKind } from "../../sim/types";
+import { registerDebug } from "../debug-ext";
+import { drawLying, drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
+import { resetModels, useModel, wield } from "../looks/model-items";
+import { MODELS, modelRow } from "../looks/models";
+import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { drawGrenade } from "./effects-grenades";
+
+/** A model on display (world metres; scale < 0 or absent: the soldiers' draw scale, as items are drawn). */
+export interface Display {
+  model?: string;
+  grenade?: GrenadeKind;
+  x: number;
+  y: number;
+  z?: number;
+  yaw?: number;
+  pitch?: number;
+  roll?: number;
+  scale?: number;
+  /** Lying on the floor as a dropped weapon lies (its rest pose), its lowest point at z. */
+  lying?: boolean;
+  anim?: [number, number, number, number];
+  /** The magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn. */
+  anim2?: [number, number, number, number];
+  shadow?: number;
+}
+
+/** Draw order: with weapons on the floor (rig/draw.ts ORDER.drop), under shadows and bodies. */
+const ORDER_DISPLAY = 3;
+
+export function looksSystem(): ClientSystem {
+  let shown: { d: Display; row: number; anim2: Float32Array }[] = [];
+  const stats = { drawn: 0 };
+  const place = placeOf();
+
+  function show(list: Display[] | null): number {
+    shown = (list ?? []).map((d) => ({ d, row: d.model ? modelRow(d.model) : 0, anim2: d.anim2 ? new Float32Array(d.anim2) : NO_ANIM2 }));
+    return shown.length;
+  }
+
+  function draw(ctx: ClientContext, _frame: FrameInfo, out: Parameters<NonNullable<ClientSystem["draw"]>>[2]): void {
+    stats.drawn = 0;
+    if (shown.length === 0) return;
+    const cam = ctx.camera.view();
+    for (const { d, row, anim2 } of shown) {
+      const z = d.z ?? 0;
+      const yaw = d.yaw ?? 0;
+      if (d.grenade) {
+        // Resting on the floor at z: rolled round its axis by roll, seen whole (no tumble).
+        drawGrenade(out, d.grenade, d.x, d.y, z, yaw, d.roll ?? 0, 1, z);
+      } else if (d.lying) {
+        drawLying(out, cam, row, d.x, d.y, z, yaw, ORDER_DISPLAY);
+      } else {
+        place.x = d.x;
+        place.y = d.y;
+        place.z = z;
+        place.yaw = yaw;
+        place.pitch = d.pitch ?? 0;
+        place.roll = d.roll ?? 0;
+        place.scale = d.scale ?? -1;
+        place.anim = d.anim ?? [0, 0, 0, 0];
+        place.anim2 = anim2;
+        place.baseX = d.x;
+        place.baseY = d.y;
+        place.floor = 0;
+        place.shadow = d.shadow ?? 0;
+        drawModel(out, cam, row, place, ORDER_DISPLAY);
+      }
+      stats.drawn++;
+    }
+  }
+
+  return {
+    name: "looks",
+    attach(ctx) {
+      void ctx;
+      registerDebug("looks", {
+        show,
+        models: () => MODELS.all.map((m) => ({ id: m.id, row: modelRow(m.id), parts: m.parts.length })),
+        use: (item: string, model: string | null) => useModel(item, model),
+        wield: (id: number, model: string | null) => wield(id, model),
+        reset: () => {
+          resetModels();
+          show(null);
+        },
+        stats: () => ({ ...stats }),
+      });
+    },
+    draw,
+    dispose() {
+      shown = [];
+    },
+  };
+}
