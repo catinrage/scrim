@@ -19,7 +19,7 @@ import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, cmd, of, runTicks } from "./sim-fixtures";
 import { PHYS } from "./sim-yards";
-import { addGrenade } from "./world-fixtures";
+import { addCloud, addGrenade } from "./world-fixtures";
 
 /** The flashbang's numbers: its payload's (content/projectiles.ts), which the flash payload's functions take. */
 const { light: FLASH, bang: BANG, enclose: ENCLOSE } = FLASHBANG_POP;
@@ -145,7 +145,7 @@ describe("in the sim", () => {
     const sim = yardSim();
     const walled = addAt(sim, 18.5, 6.5, { aim: Math.PI });
     const smoked = addAt(sim, 20.5, 1.5, { aim: Math.PI });
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 17, y: 1.5, age: 5, duration: 16.25, radius: 3.5, carves: [] });
+    addCloud(sim, { x: 17, y: 1.5, age: 5, duration: 16.25, radius: 3.5 });
     pop(sim, 15.5, 6.5);
     pop(sim, 12.5, 1.5);
     const log = runTicks(sim, 2);

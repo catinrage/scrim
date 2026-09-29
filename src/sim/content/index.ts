@@ -15,8 +15,10 @@ import type { DamageTypeDef, ResistanceProfile, StatusDef, TileMaterial } from "
 import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
 import type { TeamDef } from "../teams/types";
 import type { ProjectileDef } from "../projectiles/types";
+import type { AreaDef } from "../areas/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { AMMO_DEFS } from "./ammo";
+import { AREA_DEFS } from "./areas";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { ARSENAL_AMMO, ARSENAL_ITEMS } from "./arsenal";
@@ -52,8 +54,12 @@ export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS).add(...TEST
 /** Everything that flies: today's three grenades (later rockets, 40 mm rounds, shells …). */
 export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES);
 
+// appended (foundation P5: the area framework, sim/areas/)
+/** What lies over the world for a while: smoke (fire, gas, a flare's light, a mode's zone …). */
+export const AREAS = new Registry<AreaDef>("area").add(...AREA_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

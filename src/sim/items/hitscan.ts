@@ -83,7 +83,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const y0 = w.y + Math.sin(angle) * start;
     ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
-    if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
+    carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (r.target) {
       const target = r.target;
       applyDamage(ctx, target.id, {

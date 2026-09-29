@@ -90,7 +90,7 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     },
     drawAfter(ctx, _frame, out, cam) {
       const map = ctx.sim.map;
-      for (const c of ctx.sim.state.smokes) {
+      for (const c of ctx.sim.world.sightBlockers()) {
         // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts, on the one wind).
         const can = canisters.get(c.id);
         const item = can?.item ?? CLOUD_CANISTER;

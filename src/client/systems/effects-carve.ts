@@ -14,6 +14,7 @@
  * Only the local eye's fog decides what is drawn: smoke is never hidden.
  */
 import type { SimEventMap } from "../../sim/events";
+import type { SmokeCloud } from "../../sim/state";
 import type { CarveView } from "../../render/frame";
 import { LIT_KIND } from "../particles";
 import { TIER, type FxEnv } from "./effects-core";
@@ -115,7 +116,7 @@ function tunnelWisps(fx: FxEnv, e: SimEventMap["smokeCarve"]): void {
 /** A ring of smoke racing out of a blast's hole and slowing, as if the blast blew the cloud outward. */
 function blastBurst(fx: FxEnv, e: SimEventMap["smokeCarve"]): void {
   const { ctx, rng } = fx;
-  const cloud = ctx.sim.state.smokes.find((c) => c.id === e.smokeId);
+  const cloud = ctx.sim.world.get(e.smokeId) as SmokeCloud | undefined;
   const ground = ctx.sim.map.groundAt(e.ax, e.ay);
   const n = fx.budget(ctx.lit, BLAST_BURST.count, TIER.Normal);
   for (let i = 0; i < n; i++) {

@@ -313,6 +313,20 @@ export interface SimEventMap {
    * `incoming` s before — a mortar's whistle, an RPG's warning.
    */
   incoming: { projectileId: number; def: string; item: string; ownerId: number; x: number; y: number; z: number; eta: number };
+  // appended (foundation P5: the area framework, sim/areas/)
+  /**
+   * An area started (sim/areas/area.ts `startArea`): `areaId` the entity, `def` what it is (an area definition:
+   * smoke, fire, gas, a flare …), `item` what made it and `sourceId` the entity that did (a grenade, a bottle; -1:
+   * none), `owner` the soldier credited; where, how big once it has swollen (m) and for how long (s; -1: until
+   * removed). A smoke cloud announces itself as `smoke` too.
+   */
+  area: { areaId: number; def: string; item: string; sourceId: number; owner: number; x: number; y: number; radius: number; duration: number };
+  /**
+   * An area ended, and why: "expired" (it ran its life), "evicted" (too many of it: the oldest goes), "smothered"
+   * (smoke put the fire out), "removed" (a mode, the sandbox). Where its centre was. A smoke cloud's end is also
+   * `smokeEnd`.
+   */
+  areaEnd: { areaId: number; def: string; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;
