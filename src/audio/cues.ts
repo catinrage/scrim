@@ -297,6 +297,8 @@ const HANDLERS: Handlers = {
   portalFizzle(e, w, out) {
     out.push(cue("portal", e.x, e.y, { z: e.z, variant: "fizzle", amount: e.end, local: e.owner === w.localId }));
   },
+  // Manning or leaving a gun (sim/seats/): its foley is the mount's look's (the emplacements' audio).
+  seat: silent,
   transit(e, w, out) {
     // Heard where it comes out; a round or a grenade quieter than a body.
     const soldier = e.what === "soldier";
@@ -304,6 +306,8 @@ const HANDLERS: Handlers = {
   },
   // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
   mode: silent,
+  // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
+  backblast: silent,
   supply: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.

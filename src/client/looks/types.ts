@@ -30,18 +30,21 @@ export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade";
  * pistol's, or with the firing hand working a bolt (`bolt-right`); shells
  * into a tube one by one, then the pump; nothing; a revolver's cylinder
  * swung out, emptied, loaded from a speedloader and snapped shut (`cylinder`:
- * a magazine's stages, the model's cylinder hidden while it is out).
+ * a magazine's stages, the model's cylinder hidden while it is out); a
+ * launcher's round fetched from the back and pushed into its muzzle, the
+ * hammer cocked (`muzzle`: client/rig/reload-muzzle.ts).
  */
-export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder";
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "muzzle";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
 /**
  * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
  * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
- * projectile's look, client/looks/portal/). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy`
- * (an ammo box put down), `none` (worn equipment: nothing fires).
+ * projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's `launcher`: the flash, the
+ * backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy` (an ammo box put down),
+ * `none` (worn equipment: nothing fires).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "consume" | "deploy" | "none";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "projectile" | "consume" | "deploy" | "none";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -54,8 +57,13 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder";
 export type ToggleStyleId = "selector" | "suppressor";
 /** What a charge sounds like as it builds: a revolver's hammer drawn back. */
 export type ChargeSoundId = "hammer";
-/** What a launch sounds like (audio/synth-portal.ts): a portal bolt leaving the gun's emitter. */
-export type LaunchSoundId = "portal";
+/**
+ * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
+ * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
+ */
+export type LaunchSoundId = "portal" | "rocket" | "thump";
+/** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
+export type LoadSoundId = "rocket" | "cylinder";
 /**
  * What using it sounds like (audio/synth-equipment.ts, Phase 6): a bandage's rip and wrap, a medkit's zip and
  * clicks, an ammo box's latches and rattle (put down, and each time a friend takes rounds from its crate).
@@ -169,13 +177,94 @@ export interface SoundLook {
   /** A toggle (a fire selector's click; a suppressor's thread, then its seat). */
   readonly toggle?: ToggleStyleId;
   // appended (the portal gun)
-  /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap. */
+  /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap, a rocket's whoosh-bang, a 40 mm's thunk. */
   readonly launch?: LaunchSoundId;
+  // appended (Phase 5: the launchers)
+  /** Its reload's own sounds (a launcher's): its stages heard as a rocket or 40 mm rounds going in. */
+  readonly load?: LoadSoundId;
   // appended (Phase 6: equipment)
   /** Using it (its channel, and what it does: `use`, `deploy`, a crate's `supply`). */
   readonly use?: UseSoundId;
   /** Wearing it (its worn toggle, and while it is on). */
   readonly wear?: WearSoundId;
+}
+
+/**
+ * A launcher's round leaving it (the `projectile` fire style: client/systems/effects-launchers.ts on the sim's
+ * `launch` and `backblast`): the flash and its light, the kick, the smoke, and the backblast's cloud. (Its sound is
+ * its SoundLook's `launch`.)
+ */
+export interface LauncherLook {
+  /** The flash out of its muzzle: half-width (m) and forward stretch; its light: power (× the warm colour) and reach (m). */
+  readonly flash: number;
+  readonly stretch: number;
+  readonly light: number;
+  readonly reach: number;
+  /** Camera kick back along the shot (m) and shake trauma, for the local player. */
+  readonly kick: number;
+  readonly shake: number;
+  /** Puffs of smoke out of the muzzle. */
+  readonly smoke: number;
+  /**
+   * Its backblast's cloud (on the sim's `backblast`): `dust` puffs raised off the ground and `smoke` billowing out
+   * behind along the cone, `flame` tongues out of the tube's end, the flash's light behind it (power).
+   */
+  readonly backblast?: { readonly dust: number; readonly smoke: number; readonly flame: number; readonly light: number };
+}
+
+/**
+ * What flies (PROJECTILE_LOOKS, by a projectile definition's id: client/looks/projectile-looks.ts): its model
+ * pointing along its flight (client/renderers/flying.ts), a rocket's motor — flame, light and a long smoke trail
+ * drifting on the wind (client/systems/projectiles.ts) —, a faint trail, and how big its blast looks.
+ */
+export interface ProjectileLook {
+  /** The projectile definition it dresses. */
+  readonly id: string;
+  /** Its model in flight, x along its flight; before `folded.until` s of flight, `folded.model` (a rocket's fins still folded). */
+  readonly model: ModelId;
+  readonly folded?: { readonly model: ModelId; readonly until: number };
+  /** How much larger than life it is drawn (it reads from the camera's height). */
+  readonly scale: number;
+  /** How fast it turns about its axis in flight (rad/s): a rocket's spin. */
+  readonly spin: number;
+  /** A rocket's motor while it burns, and the smoke it leaves. */
+  readonly motor?: MotorLook;
+  /** A faint glowing trail behind it in flight (none when absent). */
+  readonly trail?: { readonly color: RGB; readonly size: number; readonly life: number };
+  /** Its blast (the `explode` of what it carries): as an HE's, scaled (client/systems/effects-blasts.ts). */
+  readonly blast?: BlastLook;
+}
+
+/** A rocket motor's flame, light and smoke trail. */
+export interface MotorLook {
+  /** The flame at its tail (HDR) and how long a tongue of it lives (s); the light it casts (HDR) and how far (m). */
+  readonly flame: RGB;
+  readonly flameLife: number;
+  readonly light: RGB;
+  readonly lightRadius: number;
+  /**
+   * Its smoke: a puff laid every `every` m of flight, born `size` m wide and swelling to `sizeEnd`, living `life` s,
+   * `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color` its albedo.
+   */
+  readonly smoke: {
+    readonly color: RGB;
+    readonly every: number;
+    readonly size: number;
+    readonly sizeEnd: number;
+    readonly life: number;
+    readonly alpha: number;
+    readonly rise: number;
+    readonly drift: number;
+  };
+}
+
+/** How a blast looks against an HE's (1: an HE's): its fireball, smoke, dust ring, debris and light scale by `size`. */
+export interface BlastLook {
+  readonly size: number;
+  /** Its flash light's reach and power, × an HE's. */
+  readonly light: number;
+  /** Burning bits thrown round it (an HE's three). */
+  readonly burning: number;
 }
 
 /** Everything a player sees and hears of an item (ITEM_LOOKS, by the item's id). */
@@ -208,6 +297,14 @@ export interface ItemLook {
   readonly modes?: readonly ModeLook[];
   /** How the hands work its toggle (the rig): a thumb on the selector, the off hand turning a can. */
   readonly toggle?: ToggleStyleId;
+  // appended (Phase 5: the launchers)
+  /** A launcher's round leaving it (the `projectile` fire style). */
+  readonly launcher?: LauncherLook;
+  /**
+   * Its magazine's parts show only while it is loaded (a launcher's round sits in its muzzle: an RPG's warhead is
+   * gone once fired, until the reload pushes the next one in).
+   */
+  readonly showsLoad?: boolean;
   // appended (Phase 6: the channel bar, ui/channel-bar.ts)
   /** What the channel bar calls a channel on it ("Bandaging"; a worn toggle's `off` while it is on). Its name when absent. */
   readonly channel?: ChannelLook;

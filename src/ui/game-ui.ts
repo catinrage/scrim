@@ -37,6 +37,7 @@ import { modeHudOf } from "../client/looks/mode-huds";
 import { respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
+import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
 import { Menus, moveFocus, nudge } from "./menus";
@@ -187,7 +188,7 @@ export class GameUi {
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
-      const cone = spreadCone(me);
+      const cone = seatedCone(ctx.sim, me) ?? spreadCone(me);
       const view = ctx.camera.view();
       // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer.
       const hip = showsHipRing(aimedOf(heldDef(me), held(me))?.spread, me.scope);
@@ -215,7 +216,8 @@ export class GameUi {
     this.mode.render(mode);
     const banner = !!mode?.banner;
     if (me) {
-      const live = hudModel(me, ctx.sim.rules);
+      // Manning a gun, the arms block is the gun's (ui/seat-hud.ts).
+      const live = seatedHud(ctx.sim, me, hudModel(me, ctx.sim.rules), ctx.sim.rules);
       if (live.alive) this.lastAlive = live;
       // Hurt (and down) when the enemy's round lands, not on the sim's instant bullet.
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
@@ -418,9 +420,14 @@ export class GameUi {
     return at;
   }
 
-  /** "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts). */
+  /**
+   * "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts);
+   * "[E] Man the M2" near a gun it may man, how to leave it while it mans one (ui/seat-hud.ts).
+   */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
-    const e = interactable(ctx.sim, me);
+    const e = me.seat >= 0 ? null : interactable(ctx.sim, me);
+    const seat = seatHint(ctx.sim, me, e);
+    if (seat) return seat;
     return e?.kind === PICKUP.id ? `[E] Pick up ${ITEMS.get((e as PickupEntity).item.def).name}` : "";
   }
 

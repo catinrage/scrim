@@ -3,7 +3,8 @@
  * as the frame carries them (uCarve, uCarveA, uCarveB: frame-uniforms.ts):
  *
  *  - SMOKE_CARVE_SIGHT, for the eye's occlusion row: `carvedReach` walks a
- *    ray through one cloud's disc less its holes and says where the dense
+ *    ray through one cloud's disc less its holes and less the tiles it does
+ *    not flood (past a wall: glsl/smoke-flood.ts) and says where the dense
  *    smoke crossed reaches SMOKE_SEE_INTO — the sim's line of sight
  *    (`smokeSeeReach` in sim/los.ts). client/sight-carve.ts is its CPU
  *    reference; keep the two in step.
@@ -18,14 +19,19 @@
  * opens a little way from its shooter, glsl/smoke-veil.ts).
  */
 import { CARVE_AXIS_MIN, SMOKE_SEE_INTO } from "../occlusion-layout";
+import { SMOKE_FLOOD } from "./smoke-flood";
 
 const COMMON = /* glsl */ `
 #define CARVE_COUNT min(int(uCarve.x), MAX_CARVES)
 `;
 
 export const SMOKE_CARVE_SIGHT = /* glsl */ `${COMMON}
+${SMOKE_FLOOD}
 #define CARVE_SEE_INTO ${SMOKE_SEE_INTO.toFixed(3)}
 #define CARVE_AXIS_MIN ${CARVE_AXIS_MIN.toExponential(1)}
+/** Stretches of a ray outside a cloud's flood it keeps, and the tiles it walks at most (a chord across the widest flood). */
+#define FLOOD_GAPS 16
+#define FLOOD_STEPS 36
 
 /** Where the line o + t d (d unit) runs inside hole k's capsule: (lo, hi), lo >= hi when it misses. */
 vec2 carveSpan(int k, vec2 o, vec2 d) {
@@ -76,13 +82,37 @@ vec2 carveSpan(int k, vec2 o, vec2 d) {
 /**
  * How far along the ray from o (unit d) the eye sees through cloud \`cloud\`
  * (its index in uSmoke), whose disc it crosses over [enter, end], its holes
- * left out: where the dense smoke crossed adds up to CARVE_SEE_INTO; 1e9
- * when it never does.
+ * and the tiles it does not flood left out: where the dense smoke crossed
+ * adds up to CARVE_SEE_INTO; 1e9 when it never does.
  */
 float carvedReach(int cloud, vec2 o, vec2 d, float enter, float end) {
-  float cs[MAX_CARVES];
-  float ce[MAX_CARVES];
+  float cs[MAX_CARVES + FLOOD_GAPS];
+  float ce[MAX_CARVES + FLOOD_GAPS];
   int cuts = 0;
+  // Where the ray leaves the cloud's flood (past a wall): the tiles it crosses from enter to end (sim/areas/flood.ts floodGaps).
+  if (uSmokeFloodA[cloud].z > 0.5) {
+    vec2 p = o + d * enter;
+    ivec2 t = ivec2(floor(p));
+    ivec2 stp = ivec2(d.x > 0.0 ? 1 : -1, d.y > 0.0 ? 1 : -1);
+    vec2 ad = abs(d);
+    vec2 tDelta = vec2(ad.x > 1e-7 ? 1.0 / ad.x : 1e9, ad.y > 1e-7 ? 1.0 / ad.y : 1e9);
+    vec2 tMax = vec2(
+      ad.x > 1e-7 ? (d.x > 0.0 ? float(t.x) + 1.0 - p.x : p.x - float(t.x)) * tDelta.x : 1e9,
+      ad.y > 1e-7 ? (d.y > 0.0 ? float(t.y) + 1.0 - p.y : p.y - float(t.y)) * tDelta.y : 1e9
+    );
+    float s = enter;
+    for (int i = 0; i < FLOOD_STEPS + LOOP_ZERO; i++) {
+      float exitS = min(enter + min(tMax.x, tMax.y), end);
+      if (!floodTile(cloud, t)) {
+        if (cuts > 0 && ce[cuts - 1] == s) ce[cuts - 1] = exitS;
+        else if (cuts < FLOOD_GAPS) { cs[cuts] = s; ce[cuts] = exitS; cuts++; }
+      }
+      if (exitS >= end) break;
+      s = exitS;
+      if (tMax.x < tMax.y) { tMax.x += tDelta.x; t.x += stp.x; }
+      else { tMax.y += tDelta.y; t.y += stp.y; }
+    }
+  }
   for (int k = 0; k < CARVE_COUNT; k++) {
     vec4 B = uCarveB[k];
     if (int(B.y + 0.5) != cloud || B.x <= 0.0) continue;

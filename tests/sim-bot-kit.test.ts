@@ -23,7 +23,7 @@ const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const from = { source: "world", by: -1 };
 
 /** A test gas cloud: `gassed` on the bodies inside it (what P5's gas will be; the bots read its definition). */
-const GAS: AreaDef = { id: "test-bot-gas", radius: 3, duration: 20, swell: 0, fade: 0, pool: false, max: 4, apply: { status: "gassed", dose: 1, every: 0.5, z0: 0, z1: 2, walls: false, who: "all" } };
+const GAS: AreaDef = { id: "test-bot-gas", radius: 3, duration: 20, swell: 0, fade: 0, pool: false, max: 4, apply: { status: "gassed", dose: 1, every: 0.5, z0: 0, z1: 2, who: "all" } };
 if (!AREAS.has(GAS.id)) AREAS.add(GAS);
 
 /** A range with the bots thinking, and a bot at (x, 4.5) of team 1 carrying `kit` (no enemy anywhere near). */

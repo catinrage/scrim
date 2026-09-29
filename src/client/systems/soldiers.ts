@@ -53,6 +53,7 @@ import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 
@@ -140,6 +141,8 @@ export function soldierSystem(): ClientSystem {
   const punches = new ShownPunch();
   /** The local player's aim point, turned by its punch (reused). */
   const aimAt = { x: 0, y: 0 };
+  /** A seated soldier's hands on its mount's grips (reused). */
+  const mountHands = seatedHands();
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -285,9 +288,11 @@ export function soldierSystem(): ClientSystem {
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
+      // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
+      const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
       // The local soldier faces the live cursor: no tick of latency on the aim. A hit's punch turns it (and its aim point).
       const punch = s.alive ? punches.of(s.id) : 0;
-      const aim = (local ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
+      const aim = (local && !seated ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
       if (local) punchedPoint(interp.x, interp.y, frame.aim.x, frame.aim.y, punch, aimAt);
       const aimX = local ? aimAt.x : interp.x + Math.cos(aim) * s.aimDist;
       const aimY = local ? aimAt.y : interp.y + Math.sin(aim) * s.aimDist;
@@ -298,7 +303,7 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: s.alive ? inHands(s) : up ? b.hand : null,
+        inHand: seated ? null : s.alive ? inHands(s) : up ? b.hand : null,
         mode: b.mode,
         grenadeHold: s.grenadeHold,
         time: frame.time,
@@ -306,6 +311,7 @@ export function soldierSystem(): ClientSystem {
         blind: up ? blindness(s) : 0,
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,
+        mount: seated,
       });
       publishPose(s.id, pose);
       b.shown = pose;

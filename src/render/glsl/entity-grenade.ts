@@ -16,6 +16,10 @@ import { ENTITY_PRELUDE } from "./entity-common";
  *
  * uP[0]: kind (0 HE, 1 flash, 2 smoke), roll angle, foreshortening 0..1, shadow mode
  * uP[1]: half length (m), radius (m), shadow darkness, 0
+ *
+ * A body writes its depth (the overhead round: a shell above a palm's crown or
+ * a roof stays over it, one under it is covered by it); nothing where it is
+ * empty.
  */
 export const GRENADE_FS = /* glsl */ `${ENTITY_PRELUDE}
 void main() {
@@ -95,5 +99,7 @@ void main() {
   s.h = R;
   // Inside a smoke cloud it fades with the smoke above it (smoke-veil.ts).
   outColor = veiled(finish(s), vec3(vWorld, uEnt.z + R), 0.0);
+  // A body in flight writes its depth (EntityDraw.depth: the overhead round): its empty corners must not.
+  if (outColor.a < 0.02) discard;
 }
 `;

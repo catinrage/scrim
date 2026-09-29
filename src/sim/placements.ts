@@ -8,15 +8,20 @@
  * (sim/drops.ts): the gun its `params.item` names lies on the ground there,
  * and E takes a fresh one; RACK_RESPAWN seconds later another lies there. Its
  * id and its first weapon's come from the map's range (`World.place`), so a
- * map's item spawns shift no soldier's id; a refill takes the next id. The other
- * kinds — vehicles, emplacements, the drone station — get theirs with their
- * entity kinds (phases 7–8); until then the sim leaves them to the map.
+ * map's item spawns shift no soldier's id; a refill takes the next id.
+ *
+ * `mg` and `mortar` (the emplacements round) are emplacements: the definition
+ * whose `placement` is the kind (EMPLACEMENTS: an MG nest, a mortar pit), facing
+ * the placement's angle, for the team of its `params.team` spawn group. The
+ * other kinds — vehicles, the drone station — get theirs with their entity
+ * kinds (phases 7–8); until then the sim leaves them to the map.
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { placeRack } from "./drops";
 import type { ItemId } from "./items/types";
 import type { EntityPlacement, PlacementKind } from "./map-placements";
+import { emplacementFor, placeEmplacement } from "./seats/emplacement";
 
 /** What makes a placement's entities. */
 export type Spawner = (ctx: SimContext, p: EntityPlacement) => void;
@@ -34,9 +39,18 @@ function spawnItem(ctx: SimContext, p: EntityPlacement): void {
   placeRack(ctx, { x: p.x, y: p.y, angle: p.angle, prop: -1, weapon, shelf: ctx.map.groundAt(p.x, p.y) }, true);
 }
 
+/** An emplacement: the definition that stands for the placement's kind (an MG nest, a mortar pit), if there is one. */
+function spawnEmplacement(ctx: SimContext, p: EntityPlacement): void {
+  const def = emplacementFor(p.kind);
+  if (def) placeEmplacement(ctx, p, def);
+}
+
 /** SPAWNERS: placement kind → what it makes (code registry; a kind without one is only the map's for now). */
 export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   item: spawnItem,
+  // appended (the emplacements, sim/seats/emplacement.ts)
+  mg: spawnEmplacement,
+  mortar: spawnEmplacement,
 };
 
 /** Every placement of the map that has a spawner, in the map's order. */

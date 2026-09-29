@@ -36,6 +36,9 @@ export interface WeaponGeometry {
   readonly travel: number;
   /** Half the recoil kick (m) the gun comes back per shot. */
   readonly kick: number;
+  // appended (Phase 5: the launchers)
+  /** How far forward it reaches when that is past its muzzle (m): an RPG's warhead sitting in its mouth. */
+  readonly tip?: number;
 }
 
 const P = (x: number, y: number, z: number): WPoint => ({ x, y, z });

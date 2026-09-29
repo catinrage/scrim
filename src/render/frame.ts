@@ -132,6 +132,22 @@ export interface SmokeView {
    * keeps the newest).
    */
   carves?: readonly CarveView[];
+  // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
+  /** The tiles it fills (never past a wall): absent, its whole disc. */
+  flood?: FloodView;
+}
+
+/**
+ * The tiles a cloud fills (sim/areas/flood.ts `Flood`): a window `w` × `h` of
+ * the map's tiles from (x0, y0), `rows[j]` holding bit i for tile
+ * (x0 + i, y0 + j); at most FLOOD_SIDE (15) across.
+ */
+export interface FloodView {
+  x0: number;
+  y0: number;
+  w: number;
+  h: number;
+  rows: readonly number[];
 }
 
 /**
@@ -244,12 +260,23 @@ export interface EntityDraw {
    * under it instead of drawn over it. Soldiers, dummies and dropped weapons set it.
    */
   depth?: boolean;
+  /**
+   * Overhead (alpha-blended only; the overhead round): a canopy over what moves under it — a palm's crown, an
+   * awning, the faint roof layer, a lantern hung under a roof. Drawn after the particles below it (render/renderer.ts
+   * drawWorld), so a tracer, a muzzle flash or blood mist under it is covered by it as a soldier is.
+   */
+  overhead?: boolean;
 }
 
 /** Instanced particles: 12 floats each — pos (x, y, z, size), colour (rgb, alpha), vel (vx, vy, stretch, kind). */
 export interface ParticleBatch {
   count: number;
   data: Float32Array;
+  /**
+   * The first `low` particles fly below the overhead layer (canopies, roofs), drawn before it; the rest above
+   * every canopy drawn this frame, drawn after it (a shell at its apex). Missing: all of them are low.
+   */
+  low?: number;
 }
 
 /** A decal to splat into the world decal map this frame (M3: effects track). */
@@ -355,7 +382,7 @@ export interface FrameView {
   shocks: readonly ShockView[];
   smokes: readonly SmokeView[];
   entities: readonly EntityDraw[];
-  /** Additive particles: sparks, tracers, flashes, embers. */
+  /** Additive particles: sparks, tracers, flashes, embers (`low` of them under the overhead layer). */
   glow: ParticleBatch;
   /** Alpha particles lit by the scene lighting: smoke, dust, blood mist, debris. */
   lit: ParticleBatch;

@@ -14,6 +14,7 @@ import { PICKUP, RACK } from "../drops";
 import { DUMMY } from "../dummies";
 import { PROJECTILE } from "../projectiles/projectile";
 import { PORTAL } from "../portals/portal";
+import { EMPLACEMENT } from "../seats/emplacement";
 import { SUPPLY } from "../supply/supply";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
@@ -36,6 +37,8 @@ function fill(): void {
   add(AREA);
   // appended (the portal gun: no phase, it never steps)
   add(PORTAL);
+  // appended (the emplacements: MG nests and mortar pits, stepping in the control phase)
+  add(EMPLACEMENT);
   // appended (Phase 6: the ammo box's crate)
   add(SUPPLY);
 }

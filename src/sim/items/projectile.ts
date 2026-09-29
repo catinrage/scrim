@@ -8,12 +8,14 @@
  * `Aimed` part, at its action's speed and pitch (sim/projectiles/launch.ts:
  * level, or solved to come down on the aim point), announced by `launch`.
  * What it does in flight and when it goes off is its projectile definition's.
- * The muzzle is pulled in by a wall in front of it, as a gun's is.
+ * The muzzle is pulled in by a wall in front of it, as a gun's is. A
+ * recoilless tube's backblast follows the launch (sim/items/backblast.ts).
  */
 import { AMMO, PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { traceLine } from "../hitscan";
 import { aimedLaunch, launchProjectile } from "../projectiles/launch";
+import { fireBackblast } from "./backblast";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
 import { runSpeedOf } from "./scoped-speed";
@@ -49,5 +51,7 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   ctx.emit("shot", { soldierId: w.id, weapon: def.id, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer: false, spread: cone, ...mountOf(w) });
   const v = aimedLaunch(ctx.map, flies, action.speed, action.pitch, { x: mx, y: my, z, aim, aimDist: Math.max(0, w.aimDist - muzzle), aimZ: w.aimZ });
   launchProjectile(ctx, { def: flies.id, item: def.id, owner: w.id, team: w.team, ...v, angle: aim, soldierId: w.id, mountId: w.mountId });
+  // A recoilless tube blows its gas out of the back (sim/items/backblast.ts).
+  if (action.backblast) fireBackblast(ctx, w, def, action.backblast, aim);
   afterShot(h, action);
 }
