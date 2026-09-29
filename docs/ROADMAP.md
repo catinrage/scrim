@@ -237,7 +237,31 @@ run in parallel.
   then they show on the radar and in the tests only.
 
 ### Phase 3 — Guns (CS2-style arsenal)
-- [ ] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver
+- [x] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver — CS2's
+  damage, rates, magazines, reloads, draw and run speeds (4.9 m/s; the Deagle 4.75, the R8 4.6), calibres (9 mm,
+  .45, .357 SIG, 5.7, .50 AE, .44 Magnum), range modifiers as falloff per 10 m, its armour penetration
+  (`armourPierce`: through kevlar the Five-SeveN and the Tec-9 kill in four body rounds, a Glock in eight). A body's
+  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 12 m and two body hits to
+  35 m; the R8 (86, falloff 0.95) one centre hit to 22 m, but its hammer comes back for 0.4 s before each aimed round
+  (a charge that goes off as it fills, the model's hammer drawn back with it, its click) — Alt fans it, a round a
+  quarter second, wide and wild. The USP-S kills in three body rounds to any range, suppressed (a spark of a flash, no
+  light, a faint tracer, a cough 10 dB under a Glock, bots hear it within 10 m); Alt screws its can off or on over
+  1.2 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
+  kicking; drawn without the can, dropped without it). The Glock's selector on Alt (bursts of three at 1100 rpm, a
+  half-second's rest). The CZ75-Auto sprays twelve in 1.2 s; the Tec-9 spams, steady on the move. Every pistol a
+  learnable recoil pattern with seeded jitter and the Sidearm's spam penalty (`perShot` bloom); bot hints. Models of
+  parts at real proportions: the Glock's boxy slide on a polymer frame, the USP-S's long ribbed can, the P2000's
+  chamfered nose and hammer, the P250's slanted nose on a grey grip module, the Five-SeveN's slim slide over a flat
+  dark earth frame, the Tec-9's vented shroud and magazine ahead of the guard (the off hand holds it), the CZ75-Auto's
+  compensator and spare magazine (held likewise), the stainless Desert Eagle's railed triangular barrel, the R8's
+  fluted steel cylinder ahead of the hand, top rail and walnut grip. Each its own flash, kick, brass (the 5.7's
+  long and pale; none from the R8, whose cylinder reload — muzzle up, swung out, the eight empties spilling, a
+  speedloader, snapped shut — dumps them) and voice (the Five-SeveN's whip, the Tec-9's crackle, the Deagle's boom,
+  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: "Glock-18 · Burst"). The looks follow
+  a gun's mode (`ItemLook.modes`, `lookOf(item, mode)`: shots say theirs) — the M4A1-S uses them too
+  ([arsenal-pistols](../tests/arsenal-pistols.test.ts),
+  [arsenal-pistols-mechanics](../tests/arsenal-pistols-mechanics.test.ts),
+  [arsenal-pistols-looks](../tests/arsenal-pistols-looks.test.ts), scenario `arsenal-pistols`)
 - [x] SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon — CS2's damage, rates, magazines and reloads, speeds
   from its units and range modifiers at the rifles' scale, after 4 m of full damage: deadly close (a spray kills
   within 0.3 s at 4 m; running at full speed each kills faster than the Carbine at 8 m — a third of a rifle's moving

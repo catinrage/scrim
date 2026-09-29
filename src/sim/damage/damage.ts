@@ -17,6 +17,9 @@
  *    and falls over at 0: sim/dummies.ts), while it is a body.
  * 5. The status its type carries (a blade's bleeding: DamageTypeDef.status),
  *    dosed on what it hurt and did not kill (sim/damage/status.ts).
+ * 6. A round (a blow with a `punch`) jolts the aim of a soldier it hit and did
+ *    not kill (sim/punch.ts): by the damage, halved through armour; the `hit`
+ *    event says by how much.
  *
  * Also here: a round's falloff with distance (`falloffDamage`).
  */
@@ -24,6 +27,7 @@ import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
 import { killSoldier } from "../death";
+import { kickPunch } from "../punch";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
@@ -87,12 +91,17 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const profile = profileOf(SOLDIER_PROFILE);
   const blow = resist(profile, info, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
-  const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(armourShare(profile, blow.type), blow));
+  const share = armourShare(profile, blow.type);
+  // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).
+  const armoured = victim.armour > 0 && share > 0;
+  const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(share, blow));
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
   const headshot = blow.headshot ?? false;
   const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };
+  // A round jolts the aim of the soldier it hit (god mode spares the health, not the jolt); a dead one's is moot.
+  const punch = blow.punch !== undefined && victim.hp > 0 ? kickPunch(victim, blow.punch, blow.damage, blow.angle, armoured, ctx.state.tick) : 0;
   ctx.emit("hit", {
     targetId: victim.id,
     targetKind: "soldier",
@@ -109,6 +118,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
     ...(blow.distance !== undefined ? { distance: blow.distance } : {}),
     damageType: blow.type,
     ...(blow.zone !== undefined ? { zone: blow.zone } : {}),
+    ...(punch !== 0 ? { punch } : {}),
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
   else carryStatus(ctx, victim, blow, split.hp);
