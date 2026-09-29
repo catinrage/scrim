@@ -1,6 +1,7 @@
 /**
  * The HUD's corners (PLAN §4 "HUD (sketch)"): health ✚ and armour ◈ with
- * their bars bottom-left; the slot strip, magazine │ reserve, the weapon and
+ * their bars bottom-left, and the stance (a figure standing or crouched, and
+ * its key: the crouch round); the slot strip, magazine │ reserve, the weapon and
  * the grenade kinds bottom-right; the reload bar and hints; the respawn prompt.
  * It prints a HudModel (format.ts) and writes the DOM only when a value moves.
  */
@@ -13,12 +14,19 @@ const LOW_HP = 30;
 const SLOT_KEYS = ["1", "2", "3", "4"] as const;
 const RING = 2 * Math.PI * 46;
 
+/** The stance figure: standing, and crouched (knees bent, leaning in, head low); the HUD cross-fades them by `--crouch`. */
+const STANCE_ICON = /* html */ `<svg class="stance-icon" viewBox="0 0 20 28" aria-hidden="true">
+  <g class="stance-up"><circle cx="10" cy="4" r="2.6"/><path d="M7.3 7.6h5.4l0.6 8.2h-6.6z"/><path d="M7.4 15.6h2.4l-0.3 10.9h-2.4zM10.2 15.6h2.4l0.6 10.9h-2.4z"/></g>
+  <g class="stance-down"><circle cx="11.4" cy="11" r="2.6"/><path d="M7.1 14.6l5.4-0.6l1.3 6.3l-6.3 0.6z"/><path d="M7.6 20.4l6.6-0.5l2.3 0.9l-0.3 5.7h-2.3l0.1-4l-6.3 0.3z"/><path d="M7.1 20.6h2.4l-0.7 5.9h-2.3z"/></g>
+</svg>`;
+
 const MARKUP = /* html */ `
 <div class="hud" data-ui="hud">
   <section class="hud-vitals" aria-label="Health and armour">
     <div class="vitals-row">
       <span class="vital vital--hp" data-ui="hp"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 2.5h5.6v6.7h6.7v5.6h-6.7v6.7H9.2v-6.7H2.5V9.2h6.7z"/></svg><span class="vital-value" data-ui="hp-value">100</span></span>
       <span class="vital vital--armour" data-ui="armour"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5L22.5 12L12 22.5L1.5 12ZM12 4.6L4.6 12L12 19.4L19.4 12Z"/><path d="M12 8L16 12L12 16L8 12Z"/></svg><span class="vital-value" data-ui="armour-value">0</span></span>
+      <span class="stance" data-ui="stance" title="Stance: crouch with C">${STANCE_ICON}<kbd>C</kbd></span>
     </div>
     <span class="bar bar--hp" data-ui="hp-bar"><i></i></span>
     <span class="bar bar--armour" data-ui="armour-bar"><i></i></span>
@@ -44,7 +52,7 @@ const MARKUP = /* html */ `
     <p class="respawn-skip" data-ui="respawn-skip"><kbd class="kbd-wide">Space</kbd> respawn now</p>
   </section>
   <p class="hud-keys" data-ui="keys" aria-hidden="true">
-    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>F1</kbd> sandbox <kbd>Esc</kbd> menu
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>F1</kbd> sandbox <kbd>Esc</kbd> menu
   </p>
 </div>`;
 
@@ -68,7 +76,7 @@ export class HudView {
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
+    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "grenades", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
     const strip = part(this.root, "slots");
@@ -89,6 +97,8 @@ export class HudView {
     w.text(p["armour-value"]!, String(m.armour));
     p.hp!.classList.toggle("is-low", m.alive && m.hp <= LOW_HP);
     p.armour!.classList.toggle("is-empty", m.armour <= 0);
+    w.prop(p.stance!, "--crouch", m.crouch.toFixed(2));
+    p.stance!.classList.toggle("is-down", m.crouch >= 0.5);
     w.prop(p["hp-bar"]!, "--fill", m.hpFill.toFixed(3));
     w.prop(p["armour-bar"]!, "--fill", m.armourFill.toFixed(3));
     p["hp-bar"]!.classList.toggle("is-low", m.alive && m.hp <= LOW_HP);

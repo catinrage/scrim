@@ -5,7 +5,7 @@
  * of sliders and switches that write `settings`, apply them and remember
  * them (prefs.ts).
  */
-import type { SandboxSettings } from "../client/settings";
+import type { CrouchMode, SandboxSettings } from "../client/settings";
 import { el, formatKeys, fromHtml, part } from "./dom";
 import { choice, group, percent, slider, toggle, type Control } from "./form";
 import { kitPicker } from "./kit-picker";
@@ -29,6 +29,7 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ["[1][2][3][4]", "Weapons · [4] again: grenade kind"],
   ["[Wheel] [Q]", "Next · last weapon"],
   ["[Shift]", "Walk: quiet and steady"],
+  ["[C]", "Crouch: low behind cover, slow, silent, steady (hold or toggle: Settings)"],
   ["[E] [G]", "Pick up · drop"],
   ["[F]", "Flashlight"],
   ["[Tab]", "Scoreboard"],
@@ -94,12 +95,18 @@ export class Menus {
       ]),
       group("Graphics", [this.quality()]),
     );
-    grid.append(
+    // Controls sit under Sound (its column is short).
+    const first = el("div", "settings-column");
+    first.append(
       group("Sound", [
         this.slide("Master", "volumeMaster", 0, 1, 0.01, percent),
         this.slide("Effects", "volumeSfx", 0, 1, 0.01, percent),
         this.slide("Ambience", "volumeAmbience", 0, 1, 0.01, percent),
       ]),
+      group("Controls", [this.crouchMode()]),
+    );
+    grid.append(
+      first,
       middle,
       group("Display", [
         this.flag("Damage numbers", "damageNumbers"),
@@ -151,6 +158,25 @@ export class Menus {
       get: () => this.settings.graphicsQuality,
       set: (v) => {
         this.settings.graphicsQuality = v;
+        this.h.changed();
+      },
+    });
+    this.controls.push(c);
+    return c;
+  }
+
+  /** How C crouches: while held, or on and off with each press (the crouch round, client/controls.ts). */
+  private crouchMode(): Control {
+    const c = choice<CrouchMode>({
+      label: "Crouch",
+      note: "C held down, or pressed on and off",
+      options: [
+        { value: "hold", label: "Hold" },
+        { value: "toggle", label: "Toggle" },
+      ],
+      get: () => this.settings.crouch,
+      set: (v) => {
+        this.settings.crouch = v;
         this.h.changed();
       },
     });

@@ -17,6 +17,7 @@ import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
 import { spreadCone } from "../sim/spread";
 import type { Soldier } from "../sim/state";
+import { eyeHeight } from "../sim/stance";
 import { AIM_HEIGHT, type Team } from "../sim/types";
 import { WEAPONS } from "../sim/weapons-data";
 import { interactable } from "../sim/world/interact";
@@ -200,7 +201,7 @@ export class GameUi {
     };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y)),
+      (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s))),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
       (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, myTeam, s, p.x, p.y) : 0),
@@ -263,7 +264,7 @@ export class GameUi {
 
   private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
-    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y) && this.smokeVeil(ctx, me.team, s, s.x, s.y) > 0, this.events.vitals);
+    const blips = radarBlips(ctx.sim.state.soldiers, me.id, me.team, (s) => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s)) && this.smokeVeil(ctx, me.team, s, s.x, s.y) > 0, this.events.vitals);
     this.radar.update({
       x: eye.x,
       y: eye.y,
@@ -275,6 +276,7 @@ export class GameUi {
       smokes: ctx.sim.state.smokes,
       fog: ctx.visibility.enabled,
       sight: eyeSight(ctx.sim.rules),
+      eyeZ: ctx.visibility.eyeZ,
     });
   }
 
@@ -298,7 +300,7 @@ export class GameUi {
       map: ctx.sim.map,
       rays: this.events.rays,
       rayLife: RAY_LIFE,
-      eye,
+      eye: eye ? { x: eye.x, y: eye.y, z: ctx.visibility.eyeZ } : null,
       sight: eyeSight(ctx.sim.rules),
       smokes,
       lights: out.lights.requests,
