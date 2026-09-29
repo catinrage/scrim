@@ -84,11 +84,20 @@ describe("the seven, modelled on CS2", () => {
     }
   });
 
-  test("the P90 feeds 50 rounds of 5.7 mm, the Bizon 64 of 9 mm; the MP7's 4.6 mm beats more armour than a pistol's round", () => {
+  test("the P90 feeds 50 rounds of 5.7 mm, the Bizon 64 of 9 mm; the MP7's 4.6 mm and the P90's 5.7 are armour-piercing", () => {
     expect(gun("p90").ammo).toMatchObject({ types: ["57"], magazine: 50 });
     expect(gun("bizon").ammo).toMatchObject({ types: ["9mm"], magazine: 64 });
+    // Facing armour (a vehicle's) by the calibre, kevlar by CS2's armour penetration: the PDW rounds beat the pistol rounds at both.
     expect(AMMO.get("46").penetration).toBeGreaterThan(AMMO.get("9mm").penetration * 2);
     expect(AMMO.get("57").penetration).toBeGreaterThan(AMMO.get("9mm").penetration * 2);
+    const pierce = (id: string) => fire(gun(id)).armourPierce!;
+    expect(IDS.map(pierce)).toEqual([0.575, 0.6, 0.625, 0.625, 0.65, 0.69, 0.575]);
+    for (const id of ["mac10", "mp9", "bizon"]) {
+      expect(pierce("mp7")).toBeGreaterThan(pierce(id));
+      expect(pierce("p90")).toBeGreaterThan(pierce(id));
+    }
+    // Every SMG's round goes through kevlar better than the kit's half (CS2: 57.5–69 %).
+    for (const id of IDS) expect(pierce(id)).toBeGreaterThan(0.5);
   });
 
   test("the MP5-SD is suppressed: tagged silenced, never a bright tracer", () => {
@@ -165,7 +174,8 @@ function roundsToKill(id: string, dist: number, offset: number, armour: number):
   s.armour = armour;
   let n = 0;
   while (s.alive && n < 50) {
-    applyDamage(sim, s.id, blow({ attackerId: -1, source: id, damage: falloffDamage(fire(gun(id)), dist), offset }));
+    const f = fire(gun(id));
+    applyDamage(sim, s.id, blow({ attackerId: -1, source: id, damage: falloffDamage(f, dist), offset, ...(f.armourPierce !== undefined ? { armourPierce: f.armourPierce } : {}) }));
     n++;
   }
   return n;
@@ -182,8 +192,8 @@ describe("time to kill", () => {
     // ×1.25 through the centre: 36, 33, 36, 34, 44, 33, 34 — the 26-damage guns stop at 99, one short.
     expect(at(CENTRE)).toEqual({ mac10: 3, mp9: 4, mp7: 3, mp5sd: 3, ump45: 3, p90: 4, bizon: 3 });
     expect(at(GRAZE)).toEqual({ mac10: 5, mp9: 5, mp7: 5, mp5sd: 5, ump45: 4, p90: 5, bizon: 5 });
-    // Kevlar takes half of each round while it lasts: nearly twice the rounds.
-    expect(at(BODY, 100)).toEqual({ mac10: 7, mp9: 8, mp7: 7, mp5sd: 8, ump45: 6, p90: 8, bizon: 8 });
+    // Kevlar takes what CS2's armour penetration leaves of each round while it lasts (the Carbine's, half): one to three more.
+    expect(at(BODY, 100)).toEqual({ mac10: 6, mp9: 7, mp7: 6, mp5sd: 6, ump45: 5, p90: 6, bizon: 7 });
   });
 
   test("in seconds of fire: the first round at 0, the killing one (n − 1) cycles later", () => {
