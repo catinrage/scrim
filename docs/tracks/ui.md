@@ -22,7 +22,7 @@ cobalt for the two teams.
 | Over soldiers | Name tags in team colours with a thin health line; teammates always, enemies only while the local eye sees them (`visibility.canSee`). A tag stands just north of whichever reaches higher on screen — the soldier's team ring on the floor or the drawn body at head height (the body leans away from the screen's centre with height) — so it never covers the ring or the uniform, at any zoom or place on screen (`tagAnchor`) |
 | Over targets | Floating damage numbers for the player's hits (pellets and bursts on one target within 0.18 s add up), lifting off the target and fanning out; red on a kill (`settings.damageNumbers`); they, the kill-feed row and the marker wait for the tracer, and so do the health the HUD, a name tag and a radar blip show (`UiEvents.vitals`, client/shown-vitals.ts: an enemy's round on the player drops the HUD's health, and "down", when it lands). Scoped, tags and numbers show only through the scope's circle or its line-of-fire lane (`scopeShows`, client/post.ts) |
 | In the world | **Sound pings**: a gunshot, blast or running footstep the player hears but cannot see rings out where it happened — a warm double front for shots and blasts, a small one for steps (glow `Ring` particles; `settings.soundPings`) |
-| Tab (held) | The scoreboard: both teams side by side in their colours, team kill totals, rows by kills then fewest deaths, `bot` and `down` tags, the player's row lit |
+| Tab (held) | The scoreboard: a section per team in play side by side in their colours (two in the sandbox; three, or one for a free-for-all: foundation P6a), team kill totals, rows by kills then fewest deaths, `bot` and `down` tags, the player's row lit |
 | Esc | Pause (the sim stops): the map's name in gradient Cinzel, Resume / Settings / Sandbox / Restart with ringed items, and PLAN §4's control table in keycaps. Settings ("Sound & Sight"): master / effects / ambience volumes, camera view (tiles) and height, screen shake, the graphics quality (Low / Medium / High, the perf track's presets in `client/quality.ts`, under Camera), damage numbers, hit flash, fog of war, sound pings — applied at once and remembered |
 | F1 or ` | The sandbox drawer on the right (the world keeps running, the player's commands are held): time of day (Noon / Golden / Night and an hour slider with a clock and the hour's name), fog of war, sound pings, slow motion 1× / ½× / ¼×, god mode, infinite ammo and grenades, armour (from the next spawn), bots per team (− n +), bots think, bots fire, the debug views, Restart the yard |
 | Debug views | A 2D canvas over the game: **hitboxes** (body circles at chest height where bullets fly, facing, `#id name hp+armour · bot mode`, dummies dashed, grenades), **bullet rays** (every bullet's traced segment, coloured by how it ended, fading over 2.2 s), **occlusion rows** (the eye's row 0 in Sonic Sense cyan and each shadowed light's reach in its own colour, walked on the CPU exactly as the GPU pass does, `client/sight.ts`), **frame stats** (frame time and fps, the worst frame, render scale and quality preset, ticks, lights drawn / asked / shadowed, entities, particles, a frame-time trace and, from the perf track's timer queries, the GPU time per frame and its six slowest passes; the numbers are rewritten 4× a second) |
@@ -47,7 +47,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 | `ui/radar-contacts.ts` | The radar's view model (pure): `RadarContacts` — teammates; enemies the team sees now (the sim's `sightingOf`, or the local eye's `mine`); last-seen marks (`RadarGhost`, `LAST_SEEN_FADE`, `DEATH_GRACE`); the local eye's own sightings for the present life |
 | `ui/radar-glare.ts` | `RadarGlare`: the whiteout over the finished radar each frame — bleach, the afterimage captured on the frame the whiteout rose, the white wash — and the bloom's `--glare`; `glareLook` (pure) |
 | `ui/menus.ts`, `sandbox-panel.ts`, `form.ts` | Pause and settings, the sandbox drawer, bound controls (slider, toggle, segmented choice, stepper) |
-| `ui/roster.ts` | `addBot` / `removeBot` / `botCount` (the game's names and guns, `MAX_BOTS_PER_TEAM`) |
+| `ui/roster.ts` | `addBot` / `removeBot` / `botCount` (a team's roster: its definition's names and guns, `MAX_BOTS_PER_TEAM`) |
 | `ui/prefs.ts` | Settings that outlive the page (localStorage, every access in try/catch; sanitised and clamped on load) |
 | `ui/debug-overlay.ts` | The debug canvas and stats card |
 | `ui/gpu-readout.ts` | The stats card's GPU lines: the perf track's timer queries through `__echo.ext.perf` (`gpu`, `timings`, `reset`), on only while the card shows, a reading every 0.5 s |
@@ -172,3 +172,14 @@ anywhere on screen at three zooms), `ui-gpu-readout` (the timer on only with the
   stepped frames' times. They are meaningful live.
 - The GPU lines switch the perf track's timer off when the card closes, even if a console session had switched it on.
 - The graphics quality's note names what the presets trade, not the numbers (`client/quality.ts`).
+
+## Teams as data (foundation P6a)
+
+Every team colour on the overlay is its team look's (`client/looks/team-looks.ts` `teamCss`, by the team in play's
+definition): name tags (`renderTags`' `color`), the kill feed (`KillFeed.render(feed, colorOf)`), the respawn prompt
+(`Killer.color`), the radar's blips, marks, spawns and placements (`RadarColors`: a team's, a spawn group's), the
+scoreboard's sections (one per team in play, `--team-count` columns), the debug hitboxes, the panel's bots rows (one
+per team in play: its name and colour) and the Kit picker (a row per look with a settings field, `TeamLook.pick`).
+Who is a friend is the sim's relations (`friendly`): the tags and blips shown whether seen or not, the smoke veil's
+(`tagVeil(clouds, friend, …)`). Two teams look exactly as before; `teams-three` and `teams-ffa`
+(`tools/scenarios/teams.ts`) show three teams and a free-for-all.

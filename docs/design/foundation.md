@@ -24,6 +24,9 @@ is a model of parts drawn by one shader loop, and today's weapons are drawn from
 landed (§5.2 P3c): weight, the bots' item hints, the commands' vertical aim, items and worn slots, and bursts, charges,
 spin, heat, modes, toggles, regen, consume, deploy and detonate — so every item of phases 3–6 is a definition (plus
 its look, and a deployable's entity kind).
+P6a (teams) has landed (§5.2 P6a): teams are indices into `state.teams` with a relation matrix — any number of them,
+allies, neutrals, a free-for-all — and every friend-or-foe rule, sim and client, asks it; a team's colours and kits are
+its look's (the soldier palette's rows): P6b can start.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1992,6 +1995,67 @@ and the packages after it, need to know:
    index; skins per team.
 2. Client: `TEAM_LOOKS`; the soldier shader takes a palette row (after the skins round lands); kill feed, scoreboard,
    radar, tags, the panel's bots per team and the effects' fog rule read looks and relations. Stills unchanged.
+
+*Landed* (`72b55c8` the sim, `033eacc` the client, `f49895d` the palette rows, `fb8ef11` the N-team tests, `a630f7a`,
+`2f86f0a` the scenarios), as planned: the golden master matched byte for byte at every step, and the stills of
+`ui-hud`, `ui-fight`, `ui-score`, `ui-tags`, `ui-layout`, `ui-panel`, `radar-spotting`, `soldier-teams` and
+`skins-look` stayed within their run-to-run noise (two baseline runs on `d363618` measured it). Three teams and a
+free-for-all are proven with a test-only third team — in the sim (`tests/sim-teams*.test.ts`), through the real Game
+(`tests/teams-looks.test.ts`) and in the `teams-three` / `teams-ffa` scenarios — without touching the default two-team
+sandbox. What P6b and the packages after it need to know:
+
+- **Where things are.** `src/sim/teams/`: `types.ts` (`TeamDef`, `REL`, `Relation`, `Side`: `{ id, team }` — a
+  soldier is one; an entity's side is its owner and team), `teams.ts` (the rules: `teamRelation`, `relation`,
+  `friendly`, `hostile`, `sharesSight`; the setups: `versus(n)`, `freeForAll(n)`, `teamStates(defs)`,
+  `checkRelations`; the queries: `isTeam`, `teamDef`, `skinsOf`, `spawnGroupOf`, `teamOfGroup`, `score`).
+  `content/teams.ts`: `TEAM_DEFS` (raiders, taskforce), `SANDBOX_TEAMS`, `TEST_TEAM_DEFS` (`test-militia`, the
+  proofs' third team: a `test-` id, so outside the content hash; registered at boot because the GPU scenario draws
+  it); `TEAMS` is appended to `CONTENT_REGISTRIES`. The state: `SimState.teams` (`TeamState`: `def`, `spawns`,
+  `score`) and `relations` (n × n, row a toward column b), `TeamSetup`, `sandboxTeams()`, `createState(seed, rules,
+  teams)`. `SimOptions.teams` (definition ids) and `relations`; `Sim.addSoldier` throws for a team not in play; a reset
+  keeps the teams and relations and zeroes the scores. The client: `client/looks/team-looks.ts` (`TEAM_LOOKS`,
+  `teamLook`, `teamCss`, `skinOf`, `skinIndex`, `kitChoices`, `pickedSkin`, `paletteRows`, `paletteBase`,
+  `paletteRow`); the kits stay in `client/rig/skins.ts` (`RAIDERS`, `TASK_FORCE`, `MILITIA` and the team colours they
+  are made with).
+- **Where it differs from §3.9.** The rules take the state (`TeamsView`: `teams` + `relations`), not the context: the
+  client asks them too (`friendly(ctx.sim.state, me, s)`). A side with id < 0 (nobody) is never `Self`. A relation is
+  asked from the asking side (the matrix may be asymmetric): the bot toward what it sees or hears, the killer toward
+  the victim, the shooter toward the target. `TeamDef` has no `actor` yet (P6b's `ACTORS` adds it) and has `spawns`:
+  the map's spawn group its markers carry, which `TeamState.spawns` copies (a mode may map another), so the task force
+  spawns at `B` whatever its index. `TeamDef.roster` took the kit's `BOT_PRIMARIES` and the Game's bot names.
+  `SKINS_PER_TEAM` became each team's `skins` (`validSkin(skin, count)`, `botSkin(…, count)`; `createSoldier` keeps
+  any whole skin, the sim holds it to its team's). `placementTeam` returns any whole number: a placement's `team` is
+  a spawn group, and `teamOfGroup` finds the team in play that uses it (the radar colours spawns and placements so).
+  `TeamState.score` counts the sandbox's kills of enemies for the killer's team (those who left included); the
+  scoreboard still totals its rows' kills (the still unchanged), so a mode HUD is the first reader of the score.
+  `TEAM_LOOKS` has no name (the definition's `name` is shown) and has `ring`, `sleeve` and `pick` (the settings field
+  that remembers its kit: `skinRaiders` / `skinTaskForce`; a team without one wears its classic look and has no row in
+  Settings › Kit). The shader's palette row is `uP[0].z` as planned; `uP[2].z` (the skin) is free, and the shadow's
+  ring paint came out of GLSL into `uP[2]`.
+- **The rules as data give.** Two teams each allied with itself and hostile to the other (`versus(2)`) are today's
+  rules exactly. A team hostile to itself is a free-for-all: its members are each other's enemies (rounds hit them
+  without friendly fire, bots fight them, kills score), and it shares no sight — no team sight records, the radar
+  shows what the player sees (`?teams=raiders&ffa&bots=3` plays one). Allies across teams pass each other's rounds, never
+  fight, score nothing on each other, but keep their own sight (`sharesSight` is a team's own). Neutral (a hostage
+  team to come): struck by rounds (friendly fire spares only friends), never fought or heard by bots, its death
+  scores nothing, never recorded by team sight. The friendly-fire rule means "friendly blows hurt": allies and
+  teammates with it on; the thrower is hurt by his own HE either way; a round never meets its shooter.
+- **The client.** Nothing compares teams (`tests/teams-lint.test.ts` holds `src/` to it): the fog of war on bodies,
+  corpses and every effect (`FxEnv.hidden(side)`, `sideOf`, `ownerOf`: a friend's is never hidden, the player's own
+  included), name tags and the smoke veil (`tagVeil(clouds, friend, …)`), and the radar's friends (`ContactInput
+  .friendly`) ask `friendly`. Colours come from the looks: the kill feed (`render(feed, colorOf)`), the respawn
+  prompt (`Killer.color`), the tags, the radar (`RadarColors`: a team's, a spawn group's), the scoreboard (a section
+  per team in play, `--team-count` columns), the debug hitboxes, the panel (a bots row per team in play) and the Kit
+  picker (a row per look with a `pick`). The Game plays `GameOptions.teams` / `freeForAll` (`?teams=`, `?ffa`), the
+  player on team 0; `BotRoster` is a count per team (`?bots=2v3v3`), the other teams' bots joining first each round.
+- **For P6b.** A mode's `teams` and `relations(a, b)` become the `SimOptions` the Sandbox passes today: build the state
+  with `teamStates(mode.teams)` and a matrix checked by `checkRelations` (the Sim's `teamSetup` is the place to move).
+  Scoring is `death.ts`'s two lines (`kills`, `score(st, killer.team)`), the Sandbox's `onKill`; spawning is
+  `respawn.ts`'s `teamSpawns` / `spawnSpot` over `TeamState.spawns`, the Sandbox's `spawnAt`. A deathmatch is one team
+  (an "everyone" definition and look to add) with `freeForAll(1)`; its HUD may colour per player, since every
+  view colours by team. Hostages: a team neutral both ways (`REL.Neutral`) with its own actor. Changing relations
+  mid-game is safe: team sight drops records of sides no longer enemies. The bots' names and guns are the teams'
+  rosters (the panel, `?bots`); a mode's loadouts are its own.
 
 **P6b — Game modes (F6)** (M; after P3b, P6a)
 1. `GameModeDef`, `MODES`, `ACTORS` (`soldier`, with the crouch round's heights), `Soldier.actor`, `state.mode`;

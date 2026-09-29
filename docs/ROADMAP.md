@@ -146,7 +146,16 @@ run in parallel.
     byte
 - [ ] F4 Projectile framework
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
-- [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+- [~] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+  - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
+    `state.teams`, with a relation matrix, `state.relations` (allies, enemies, neutral; a team hostile to itself is a
+    free-for-all): every friend-or-foe rule — friendly fire, blasts, the bots' sight and hearing, scoring, team
+    sight — and the client's (the fog of war, tags, the radar's friends, the effects) asks it (`src/sim/teams/`);
+    spawns by a team's spawn group; the team looks (`TEAM_LOOKS`: colours, ring, the soldier palette's rows) dress any
+    number of teams — the scoreboard, the kill feed, the radar, the panel's bots per team; `?teams=`, `?ffa`. Proven
+    with a test-only third team and a free-for-all (tests; `teams-three`, `teams-ffa`); the default sandbox, the
+    golden master and the stills unchanged (foundation §5.2 P6a)
+  - [ ] P6b Game modes: `GameModeDef`, `MODES`, `ACTORS`, `state.mode`; Sandbox as the first mode
 - [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
