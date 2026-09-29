@@ -50,21 +50,24 @@ export const melee: Recipe = (c, out, t, cue) => {
   c.burst(out, t + 0.03, { type: "highpass", freq: 4500, q: 0.8, attack: 0.03, decay: 0.08, gain: 0.05 * g });
 };
 
-/** A pump (chk-chk), or a bolt (up, back, forward, down): the look's cycle. */
+/** A pump (chk-chk), or a bolt (up, back, forward, down): the look's cycle, in its own tone (`cycleTone`). */
 function cycleSound(c: AudioCore, out: AudioNode, t: number, weapon: string | null, g: number): void {
-  if (soundOf(weapon)?.cycle === "pump") {
-    c.burst(out, t, { freq: 1500, q: 2, attack: 0.003, decay: 0.045, gain: 0.34 * g });
-    c.click(out, t + 0.012, 2800, 0.22 * g);
-    c.burst(out, t + 0.15, { freq: 1900, q: 2, attack: 0.003, decay: 0.04, gain: 0.38 * g });
-    c.tone(out, t + 0.155, { f0: 190, f1: 120, decay: 0.05, gain: 0.2 * g });
-    c.click(out, t + 0.16, 3300, 0.25 * g);
+  const sound = soundOf(weapon);
+  const p = sound?.cycleTone?.pitch ?? 1;
+  const w = sound?.cycleTone?.weight ?? 1;
+  if (sound?.cycle === "pump") {
+    c.burst(out, t, { freq: 1500 * p, q: 2, attack: 0.003, decay: 0.045, gain: 0.34 * g });
+    c.click(out, t + 0.012, 2800 * p, 0.22 * g);
+    c.burst(out, t + 0.15, { freq: 1900 * p, q: 2, attack: 0.003, decay: 0.04, gain: 0.38 * g });
+    c.tone(out, t + 0.155, { f0: 190 * p, f1: 120 * p, decay: 0.05, gain: 0.2 * g * w });
+    c.click(out, t + 0.16, 3300 * p, 0.25 * g);
     return;
   }
-  c.click(out, t, 2400, 0.22 * g);
-  c.burst(out, t + 0.05, { freq: 1400, freq1: 1100, q: 3, attack: 0.01, decay: 0.07, gain: 0.14 * g });
-  c.burst(out, t + 0.17, { freq: 1500, freq1: 1800, q: 3, attack: 0.01, decay: 0.06, gain: 0.14 * g });
-  c.click(out, t + 0.26, 3000, 0.3 * g);
-  c.tone(out, t + 0.262, { f0: 520, f1: 380, decay: 0.04, gain: 0.14 * g });
+  c.click(out, t, 2400 * p, 0.22 * g);
+  c.burst(out, t + 0.05, { freq: 1400 * p, freq1: 1100 * p, q: 3, attack: 0.01, decay: 0.07, gain: 0.14 * g });
+  c.burst(out, t + 0.17, { freq: 1500 * p, freq1: 1800 * p, q: 3, attack: 0.01, decay: 0.06, gain: 0.14 * g });
+  c.click(out, t + 0.26, 3000 * p, 0.3 * g);
+  c.tone(out, t + 0.262, { f0: 520 * p, f1: 380 * p, decay: 0.04, gain: 0.14 * g * w });
 }
 
 export const cycle: Recipe = (c, out, t, cue) => cycleSound(c, out, t, cue.weapon, cue.gain);
