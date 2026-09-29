@@ -5,7 +5,8 @@
  * shotgun (a gun whose rounds are pellets: short thin tracers, more sparks at
  * the muzzle, half the dust and chips and a smaller hole where each strikes,
  * quieter one by one, a spray of fine blood), a blade, a throw, and a gun
- * through a suppressor (no sparks, a faint tracer; a mode's look, ModeLook). A style that
+ * through a suppressor (no sparks, a faint tracer; a mode's look, ModeLook), a
+ * launcher's round (its look's `launcher`). A style that
  * draws differently (a beam, a stream, a minigun's burr) comes with its own
  * module and a line here.
  */
@@ -30,4 +31,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   throw: { muzzleSparks: 0, pellets: false, strike: "none" },
   // A gun through a can: no sparks, a faint tracer (its look gives it a small flash and no light).
   suppressed: { muzzleSparks: 0, pellets: false, strike: "round", tracerGlow: 0.4 },
+  // A launcher's round (its look's `launcher`: client/systems/effects-launchers.ts): what it strikes, its blast says.
+  projectile: { muzzleSparks: 6, pellets: false, strike: "none" },
 };

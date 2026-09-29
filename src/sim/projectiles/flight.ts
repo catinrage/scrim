@@ -81,8 +81,11 @@ const SKIP_GAP = 1e-4;
  * ticks fly the same path, up to rounding.
  */
 export function integrateBallistic(def: ProjectileDef, b: FlightBody, _t0: number, dt: number): void {
-  const k = def.drag;
-  const g = def.gravity;
+  fall(b, dt, def.drag, def.gravity);
+}
+
+/** Gravity `g` and linear drag `k` over `dt` s, solved exactly (the rocket motion flies with a share of gravity held off). */
+export function fall(b: FlightBody, dt: number, k: number, g: number): void {
   if (k > 0) {
     const e = Math.exp(-k * dt);
     const f = (1 - e) / k;

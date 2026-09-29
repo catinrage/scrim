@@ -44,6 +44,12 @@ export interface ThrustDef {
   /** A little wobble of the push (radians either way), and how fast it swings (Hz). */
   readonly wobble: number;
   readonly wobbleRate: number;
+  // appended (Phase 5: the RPG)
+  /**
+   * The share of gravity its fins and motor hold it up against while it flies (0..1; none when absent): an RPG's
+   * rocket flies true over its fighting range. A dud (the bounce motion) falls whole.
+   */
+  readonly lift?: number;
 }
 
 /** Before it has flown `distance` m and `time` s it is not armed: what it strikes, it strikes as a dud. */
