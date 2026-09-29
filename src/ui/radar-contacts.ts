@@ -68,11 +68,13 @@ export class RadarContacts {
   readonly friends: RadarBlip[] = [];
   readonly enemies: RadarBlip[] = [];
   readonly ghosts: RadarGhost[] = [];
-  /** The local eye's own sightings by enemy id (the sim keeps the team's). */
-  private readonly own = new Map<number, { x: number; y: number; at: number; life: number; seen: boolean }>();
+  /** The local eye's own sightings by enemy id (the sim keeps the team's); `gen`: the last update that met it. */
+  private readonly own = new Map<number, { x: number; y: number; at: number; life: number; seen: boolean; gen: number }>();
+  private gen = 0;
 
   update(input: ContactInput): this {
     const vitals = input.vitals ?? SIM_VITALS;
+    const gen = ++this.gen;
     this.friends.length = 0;
     this.enemies.length = 0;
     this.ghosts.length = 0;
@@ -83,32 +85,30 @@ export class RadarContacts {
         this.friends.push(blip(s, alive));
         continue;
       }
-      const own = this.remember(s, s.alive && input.mine(s), input.now);
+      const own = this.remember(s, s.alive && input.mine(s), input.now, gen);
       if (!alive) continue;
       const team = input.sighting(s.id);
       const last = latest(team, own);
       if (seenNow(s, team, own, last, input.now)) this.enemies.push(blip(s, true));
       else if (last && input.now - last.at < LAST_SEEN_FADE) this.ghosts.push({ x: last.x, y: last.y, team: s.team, fade: 1 - (input.now - last.at) / LAST_SEEN_FADE });
     }
+    // A soldier who left the game is forgotten.
+    for (const [id, r] of this.own) if (r.gen !== gen) this.own.delete(id);
     return this;
   }
 
-  /** Forget the local eye's sightings (a restart). */
-  reset(): void {
-    this.own.clear();
-  }
-
   /** The local eye's record of `s` after this frame: kept for its present life only (a respawn is a new body). */
-  private remember(s: Soldier, sees: boolean, now: number): SeenRecord | undefined {
+  private remember(s: Soldier, sees: boolean, now: number, gen: number): SeenRecord | undefined {
     let r = this.own.get(s.id);
     // A new life (a respawn), or the sim went back in time (a restart: the same ids again).
     if (r && (r.at > now || (s.alive && r.life !== s.deaths))) {
       this.own.delete(s.id);
       r = undefined;
     }
+    if (r) r.gen = gen;
     // Only a living body is a sighting (a corpse in view says nothing of the next life).
     if (sees && s.alive) {
-      if (!r) this.own.set(s.id, (r = { x: s.x, y: s.y, at: now, life: s.deaths, seen: true }));
+      if (!r) this.own.set(s.id, (r = { x: s.x, y: s.y, at: now, life: s.deaths, seen: true, gen }));
       r.x = s.x;
       r.y = s.y;
       r.at = now;
