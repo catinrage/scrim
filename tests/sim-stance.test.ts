@@ -107,7 +107,7 @@ describe("stance: moving crouched", () => {
     for (const walk of [0, BUTTON.Walk]) {
       const sim = rangeSim();
       const s = addAt(sim, 5.5, 4.5);
-      arm(s, "carbine");
+      arm(sim, s, "carbine");
       hold(sim, s.id, cmd({ buttons: BUTTON.Crouch | walk }), 0.3);
       hold(sim, s.id, cmd({ moveX: 1, buttons: BUTTON.Crouch | walk }), 1);
       expect(Math.hypot(s.vx, s.vy)).toBeCloseTo(RUN * CROUCH.speed, 9);
@@ -117,7 +117,7 @@ describe("stance: moving crouched", () => {
   test("going down mid-run slows it within the transition; standing up lets it run again", () => {
     const sim = rangeSim();
     const s = addAt(sim, 3.5, 4.5);
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     hold(sim, s.id, cmd({ moveX: 1 }), 0.5);
     expect(Math.hypot(s.vx, s.vy)).toBeCloseTo(RUN, 9);
     hold(sim, s.id, cmd({ moveX: 1, buttons: BUTTON.Crouch }), 0.25);
@@ -129,7 +129,7 @@ describe("stance: moving crouched", () => {
   test("crouched steps are short and silent: bots never hear them", () => {
     const sim = rangeSim();
     const s = addAt(sim, 3.5, 4.5);
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     hold(sim, s.id, cmd({ buttons: BUTTON.Crouch }), 0.3);
     const log = hold(sim, s.id, cmd({ moveX: 1, buttons: BUTTON.Crouch }), 4);
     const steps = of(log, "step");
@@ -143,7 +143,7 @@ describe("stance: moving crouched", () => {
   test("spamming Crouch buys no silent running: a soldier fast enough to be heard is heard", () => {
     const sim = rangeSim();
     const s = addAt(sim, 2.5, 4.5);
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     let fastest = 0;
     const log = runTicks(sim, 256, (i) => {
       fastest = Math.max(fastest, Math.hypot(s.vx, s.vy));

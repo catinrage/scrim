@@ -2,15 +2,18 @@
  * The HUD's view model (pure, tested): what the bottom corners, the hints and
  * the respawn prompt show for the local soldier, computed from sim state
  * (health and life as shown: `shownVitals`). The DOM views only print it.
+ * What is in hand, its magazine and its reload come from the item's
+ * definition (ITEMS) and the soldier's inventory (sim/items/inventory.ts).
  */
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
-import { heldItem } from "../sim/loadout";
+import { CATEGORIES } from "../sim/content";
+import { handCategory, heldDef, inCategory, owns } from "../sim/items/inventory";
+import { grenadeItem, heldWeapon } from "../sim/items/legacy";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
+import { heldItem } from "../sim/loadout";
 import { MIN_DEAD_TIME } from "../sim/respawn";
-import { activeWeapon, heldDef } from "../sim/soldiers";
 import type { SimRules, Soldier } from "../sim/state";
-import { GRENADE_KINDS, MAX_ARMOUR, MAX_HP, type DamageSource, type GrenadeKind, type Slot, type Team, type WeaponId } from "../sim/types";
-import { WEAPONS } from "../sim/weapons-data";
+import { MAX_ARMOUR, MAX_HP, type DamageSource, type GrenadeKind, type Team, type WeaponId } from "../sim/types";
 
 /** Team names and colours (the soldiers' crimson raiders and cobalt task force). */
 export const TEAM_NAME: Readonly<Record<Team, string>> = { 0: "Raiders", 1: "Task Force" };
@@ -39,9 +42,11 @@ export interface HudModel {
   /** 0..1 bar fills. */
   hpFill: number;
   armourFill: number;
-  weapon: WeaponId;
+  /** What is in hand (its glyph), null: nothing (or an item today's glyphs do not know). */
+  weapon: WeaponId | null;
   weaponName: string;
-  slot: Slot;
+  /** The category in hand (its index; -1: nothing). */
+  slot: number;
   /** A gun with a magazine (false: knife, grenade). */
   hasAmmo: boolean;
   mag: number;
@@ -63,19 +68,20 @@ export interface HudModel {
 /** Progress 0..1 of the reload in progress (-1 when idle). */
 export function reloadProgress(s: Soldier): number {
   if (s.reloadStage === "idle") return -1;
-  const def = WEAPONS[activeWeapon(s)];
-  if (def.reloadKind === "shell") {
+  const def = heldDef(s);
+  const reload = reloadOf(def);
+  if (reload.kind === "shell") {
     const item = heldItem(s);
-    return item ? Math.min(1, item.mag / def.magazine) : 0;
+    return item && def.ammo ? Math.min(1, item.mag / def.ammo.magazine) : 0;
   }
-  const total = def.reloadTime;
-  if (total <= 0) return 0;
+  if (reload.kind !== "mag" || reload.time <= 0) return 0;
+  const total = reload.time;
   let before = 0;
-  for (const [stage, share] of MAG_STAGES) {
+  for (const [stage, share] of reload.stages ?? MAG_STAGES) {
     if (stage === s.reloadStage) break;
     before += share * total;
   }
-  const inStage = stageDuration(reloadOf(heldDef(s)), s.reloadStage) - s.reloadTimer;
+  const inStage = stageDuration(reload, s.reloadStage) - s.reloadTimer;
   return Math.max(0, Math.min(1, (before + inStage) / total));
 }
 
@@ -85,12 +91,15 @@ export function ammoState(mag: number, magSize: number, reserve: number, hasAmmo
   return mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
 }
 
+/** The grenade belt's category (key 4): its kinds are the chips. */
+const BELT = CATEGORIES.get("grenade").index;
+
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
-  const weapon = activeWeapon(s);
-  const def = WEAPONS[weapon];
+  const def = heldDef(s);
   const item = heldItem(s);
-  const hasAmmo = !!item && def.reloadKind !== "none";
+  const hasAmmo = !!item && reloadOf(def).kind !== "none";
   const mag = hasAmmo ? item.mag : 0;
+  const magSize = def.ammo?.magazine ?? 0;
   const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
   return {
     alive: s.alive,
@@ -98,23 +107,21 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     armour: Math.max(0, Math.round(s.armour)),
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
-    weapon,
+    weapon: heldWeapon(s),
     weaponName: def.name,
-    slot: s.activeSlot,
+    slot: handCategory(s),
     hasAmmo,
     mag,
-    magSize: def.magazine,
+    magSize,
     reserve,
-    ammo: ammoState(mag, def.magazine, reserve, hasAmmo),
+    ammo: ammoState(mag, magSize, reserve, hasAmmo),
     reload: reloadProgress(s),
-    grenades: GRENADE_KINDS.map((kind) => ({
-      kind,
-      label: GRENADE_SHORT[kind],
-      count: rules.infiniteAmmo ? Infinity : s.grenades[kind],
-      selected: s.activeSlot === 3 && s.grenadeKind === kind,
-    })),
+    grenades: inCategory(s, BELT).map((it) => {
+      const kind = grenadeItem(it.def);
+      return { kind, label: GRENADE_SHORT[kind], count: rules.infiniteAmmo ? Infinity : it.count, selected: it.uid === s.hand };
+    }),
     scoped: s.scope > 0,
-    owned: [!!s.slots[0], !!s.slots[1], !!s.slots[2], rules.infiniteAmmo || GRENADE_KINDS.some((k) => s.grenades[k] > 0)],
+    owned: [owns(s, 0, rules), owns(s, 1, rules), owns(s, 2, rules), owns(s, BELT, rules)],
     crouch: s.alive ? s.crouch : 0,
   };
 }

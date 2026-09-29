@@ -99,7 +99,7 @@ export function respawn(ctx: SimContext, s: Soldier): void {
   if (!spot) return;
   s.spawnIndex = spot.index;
   placeAtSpawn(s, spot.spawn, ctx.state.rules.armour);
-  resetLoadout(s);
+  resetLoadout(ctx.state, s);
   if (s.bot) Object.assign(s.bot, createBotBrain());
   ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
 }

@@ -48,7 +48,7 @@ describe("a bullet through smoke", () => {
   test("carves a tunnel along its line: you can see down it, not across it or beside it", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5, { aim: 0 });
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     const c = smokeOn(sim);
     const [ax, ay, bx, by] = [10.5, 4.5, 30.5, 4.5];
     expect(lineOfSight(sim.map, sim.state.smokes, ax, ay, bx, by)).toBe(false);
@@ -71,7 +71,7 @@ describe("a bullet through smoke", () => {
   test("announces the carve (smokeCarve) with the tunnel's axis, radius and refill", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5, { aim: 0 });
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     const c = smokeOn(sim);
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: 1 })]]));
     const e = of(log, "smokeCarve");
@@ -87,7 +87,7 @@ describe("a bullet through smoke", () => {
   test("fills back in: still open part way through, blocked again once the refill time has passed, then forgotten", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5, { aim: 0 });
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     const c = smokeOn(sim);
     const b = fireOnce(sim, s, 0);
     const line = along(b, 0, 18);
@@ -103,7 +103,7 @@ describe("a bullet through smoke", () => {
   test("a bullet that misses the cloud, or a cloud not yet there, carves nothing", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 1.5, { aim: 0 });
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     const c = smokeOn(sim, 20.5, 6.5);
     c.radius = 2;
     fireOnce(sim, s, 0);
@@ -117,7 +117,7 @@ describe("a bullet through smoke", () => {
   test("hitscan damage still ignores smoke: a dummy behind a cloud takes the round", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5, { aim: 0 });
-    arm(s, "carbine");
+    arm(sim, s, "carbine");
     smokeOn(sim);
     const target = addAt(sim, 28.5, 4.5, { team: 1 });
     const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: 1 })]]));
@@ -128,7 +128,7 @@ describe("a bullet through smoke", () => {
     const sim = new Sim(FIELD, { seed: 5, rules: { godMode: true } });
     const bot = addAt(sim, 20.5, 20.5, { team: 1, aim: 0, isBot: true, name: "bot" });
     const foe = addAt(sim, 30.5, 20.5, { team: 0, aim: Math.PI });
-    arm(foe, "sidearm");
+    arm(sim, foe, "sidearm");
     sim.state.smokes.push({ id: sim.state.nextId++, x: 25.5, y: 20.5, age: 5, duration: 16.25, radius: 3.5, carves: [] });
     // The bot stands facing the cloud (a puppet); what it would see is its senses' call.
     const sees: boolean[] = [];
@@ -198,7 +198,7 @@ describe("carves in the state", () => {
     const run = () => {
       const sim = rangeSim();
       const s = addAt(sim, 10.5, 4.5, { aim: 0 });
-      arm(s, "carbine");
+      arm(sim, s, "carbine");
       smokeOn(sim);
       const hashes: number[] = [];
       for (let i = 0; i < ticks(2); i++) {

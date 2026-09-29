@@ -13,11 +13,6 @@ export const TICK_DT = 1 / TICK_RATE;
 export type Team = 0 | 1;
 export const TEAMS: readonly Team[] = [0, 1];
 
-/** Inventory slots: 0 primary, 1 sidearm, 2 knife, 3 grenades. */
-export type Slot = 0 | 1 | 2 | 3;
-export const SLOT = { Primary: 0, Sidearm: 1, Knife: 2, Grenade: 3 } as const;
-export const SLOT_COUNT = 4;
-
 export type GunId = "carbine" | "scattergun" | "longshot" | "sidearm";
 export type GrenadeKind = "he" | "flash" | "smoke";
 export type WeaponId = GunId | "knife" | GrenadeKind;

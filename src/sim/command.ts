@@ -5,7 +5,7 @@
  * IMPULSE_BUTTONS, which the sim obeys whenever they are set. One-shot inputs
  * (wheel, number keys) are latched by the client until a tick consumes them.
  */
-import type { Slot } from "./types";
+import { CATEGORIES } from "./content";
 
 /** Button bits. APPEND-ONLY (bits are part of the network format later). */
 export const BUTTON = {
@@ -54,10 +54,13 @@ export interface Command {
   /** BUTTON bitmask held this tick. */
   buttons: number;
   /**
-   * Slot jumped to this tick (keys 1–4), or -1. Selecting the grenade slot
-   * while it is already held cycles HE → flash → smoke.
+   * The category jumped to this tick (its index: keys 1–4 the primary, the
+   * sidearm, the knife and the grenades as ever, 5–7 heavy, deployables,
+   * consumables — sim/content/categories.ts), or -1. A belt's key again
+   * while it is held moves to its next kind (HE → flash → smoke).
+   * (Foundation P3b widened it from today's four slots.)
    */
-  slot: Slot | -1;
+  slot: number;
 }
 
 export function idleCommand(aimAngle = 0): Command {
@@ -81,7 +84,8 @@ export function sanitizeCommand(c: Command): Command {
     mx /= len;
     my /= len;
   }
-  const slot = c.slot === 0 || c.slot === 1 || c.slot === 2 || c.slot === 3 ? c.slot : -1;
+  // A category there is (sim/items/switching.ts ignores the worn one), or none.
+  const slot = Number.isInteger(c.slot) && c.slot >= 0 && c.slot < CATEGORIES.all.length ? c.slot : -1;
   return {
     moveX: mx,
     moveY: my,

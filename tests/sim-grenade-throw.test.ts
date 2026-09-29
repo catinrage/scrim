@@ -19,7 +19,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT, type GrenadeKind } from "../src/sim/types";
-import { addAt, cmd, hold, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, cmd, hold, type Logged, of, raise, runTicks } from "./sim-fixtures";
 import { FIELD, PHYS } from "./sim-yards";
 import { grenades } from "./world-fixtures";
 
@@ -41,9 +41,7 @@ const PATCHWORK = parseMap({
 });
 
 function holding(s: Soldier, kind: GrenadeKind): void {
-  s.activeSlot = 3;
-  s.grenadeKind = kind;
-  s.drawTimer = 0;
+  raise(s, kind);
   s.actionTimer = 0;
 }
 

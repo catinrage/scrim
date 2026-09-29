@@ -10,6 +10,7 @@ import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
 import { idleCommand, type Command } from "../sim/command";
+import { heldDef } from "../sim/items/inventory";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
@@ -446,7 +447,7 @@ export class Game implements ClientContext {
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
       // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
-      const height = cursorAimHeight(soldier?.activeSlot ?? 0);
+      const height = cursorAimHeight(soldier ? heldDef(soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
       this.aimPoint.x = p.x;
       this.aimPoint.y = p.y;

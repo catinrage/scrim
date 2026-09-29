@@ -9,7 +9,7 @@ import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src
 import { FUSE } from "../src/sim/grenades";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
-import { SLOT, type WeaponId } from "../src/sim/types";
+import type { WeaponId } from "../src/sim/types";
 
 /** Today's eight, typed as today's union: tsc holds every id to it (the events still carry a WeaponId: items/legacy.ts). */
 const TODAY: readonly WeaponId[] = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
@@ -25,10 +25,8 @@ describe("the content registries", () => {
 
   test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {
     expect(CATEGORIES.all.map((c) => c.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(CATEGORIES.get("primary").index).toBe(SLOT.Primary);
-    expect(CATEGORIES.get("secondary").index).toBe(SLOT.Sidearm);
-    expect(CATEGORIES.get("melee").index).toBe(SLOT.Knife);
-    expect(CATEGORIES.get("grenade").index).toBe(SLOT.Grenade);
+    // Keys 1–4 as they always were (the slots P3b's categories replaced: primary, sidearm, knife, grenades).
+    expect(["primary", "secondary", "melee", "grenade"].map((id) => CATEGORIES.get(id).index)).toEqual([0, 1, 2, 3]);
     const keys = CATEGORIES.all.filter((c) => !c.worn).map((c) => c.key);
     expect(keys).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
     expect(CATEGORIES.all.filter((c) => c.worn).map((c) => c.key)).toEqual([""]);

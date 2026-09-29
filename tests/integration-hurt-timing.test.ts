@@ -16,9 +16,8 @@ import { TRACER_SPEED } from "../src/client/tracer";
 import { Emitter } from "../src/core/events";
 import { BUTTON } from "../src/sim/command";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
-import { fullItem } from "../src/sim/state";
 import { headlessGame } from "./game-fixtures";
-import { RANGE_DEF } from "./sim-fixtures";
+import { arm, RANGE_DEF } from "./sim-fixtures";
 
 const DT = 1 / 120;
 const GAP = 24;
@@ -30,9 +29,7 @@ function stage() {
   const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
   game.teleport(5.5, 4.5);
   game.teleport(5.5 + GAP, 4.5, viper.id);
-  viper.slots[0] = fullItem("carbine");
-  viper.activeSlot = 0;
-  viper.drawTimer = 0;
+  arm(game.sim, viper, "carbine");
   game.aimOverride = { x: 5.5 + GAP, y: 4.5 };
   game.advance(0.1);
   return { ...h, me, viper };
