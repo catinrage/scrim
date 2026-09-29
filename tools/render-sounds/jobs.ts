@@ -14,7 +14,8 @@ import type { RoomEcho } from "../../src/audio/echoes";
 import type { AudioCore } from "../../src/audio/engine";
 import { playCue } from "../../src/audio/recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "../../src/audio/spatial";
-import { EARS_SHUT_AFTER, MUFFLE_PER_BLIND, Ringing } from "../../src/audio/synth-grenades";
+import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "../../src/audio/synth-grenades";
+import { STATUSES } from "../../src/sim/content";
 
 /** Metres the screen shows across (15-tile view at 16:9). */
 const VIEW_WIDTH = 26.7;
@@ -56,7 +57,7 @@ export function specJob(spec: SoundSpec): Job {
   };
 }
 
-/** Flashbang at 6 m, then the ringing and muffle following the sim's blindness curve (hold 1.8 s, fade 0.45/s), with shots through it. */
+/** Flashbang at 6 m, then the ringing and muffle following the sim's deafness curve (the `deafened` status's hold, then its fade), with shots through it. */
 const BLIND: Job = {
   name: "flashbang-blind",
   seconds: 6,
@@ -70,11 +71,12 @@ const BLIND: Job = {
       ringing.start(1, arrive);
       core.setMuffle(1, arrive, EARS_SHUT_AFTER);
     });
+    const { hold, decay } = STATUSES.get("deafened");
     for (let t = 0.1; t < 6; t += 0.1) {
-      const blind = t < 1.8 ? 1 : Math.max(0, 1 - 0.45 * (t - 1.8));
+      const deaf = t < hold ? 1 : Math.max(0, 1 - decay * (t - hold));
       when(t, (now) => {
-        ringing.follow(blind, now);
-        core.setMuffle(Math.min(1, blind * MUFFLE_PER_BLIND), now);
+        ringing.follow(deaf, now);
+        core.setMuffle(Math.min(1, deaf * MUFFLE_PER_DEAF), now);
       });
     }
     for (const t of [1.0, 3.2, 5.0]) when(t, () => play(core, at("shot", -6, -8, { weapon: "carbine", echo: true }), syntheticRoom("yard")));

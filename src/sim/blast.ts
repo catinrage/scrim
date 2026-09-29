@@ -10,11 +10,7 @@
  *   (sim/damage/damage.ts), as an `explosive` blow.
  *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
  *   hole through smoke (sim/smoke-carve.ts).
- * - **Flashbang**: `flash`, then each living soldier who could see it
- *   (`lineOfSight` from the flash to their eyes: the height field, and dense
- *   smoke) is blinded by how directly they faced it
- *   and how close it was (`blind`): a dose of the `blinded` status
- *   (sim/damage/status.ts), which holds, then fades, in the status phase.
+ * - **Flashbang**: sim/flash.ts (light and bang).
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
  *   starts (its size and density over time are `smokeExtent()`), then ends.
  *   Bullets and HE blasts carve holes through it for a moment
@@ -24,19 +20,16 @@
  *   on: everything that reads the cloud — sight, the eye's row, the veil, the
  *   puffs — follows its centre in the state.
  */
-import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
 import { applyDamage } from "./damage/damage";
-import { applyStatus, BLINDED } from "./damage/status";
 import { DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
-import { clearLine, lineOfSight } from "./los";
+import { clearLine } from "./los";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { ProjectileEntity } from "./grenades";
 import type { SimRules, SmokeCloud } from "./state";
-import { eyeHeight } from "./stance";
 import { TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
 import { LAYER } from "./world/entity";
@@ -51,18 +44,6 @@ export const HE = {
   bodyZ: 1.0,
   /** What it beats of facing armour (foundation F2: a Humvee's sides, not a tank's). */
   penetration: 0.5,
-} as const;
-
-export const FLASH = {
-  /** Full effect up to `near` (m), none from `far`. */
-  near: 3,
-  far: 20,
-  /** Share of the effect left when facing directly away. */
-  behind: 0.1,
-  /** Weaker than this does nothing. (How long the whiteout holds and how fast it fades: the `blinded` status's.) */
-  min: 0.03,
-  /** The flash's height above the grenade (m). */
-  lift: 0.2,
 } as const;
 
 /** Full radius of a smoke cloud (m). */
@@ -95,13 +76,6 @@ export function smokeDrift(rules: Readonly<SimRules>, time: number, out: { x: nu
 export function heDamageAt(reach: number): number {
   if (reach >= HE.radius) return 0;
   return Math.round(HE.damage * (1 - Math.max(0, reach) / HE.radius));
-}
-
-/** Flash whiteout 0..1 for a soldier facing it at `facingCos` (1 = straight at it) from `distance` m. */
-export function flashAmount(facingCos: number, distance: number): number {
-  const facing = 1 - (1 - FLASH.behind) * (1 - smoothstep(-0.3, 0.85, facingCos));
-  const near = 1 - smoothstep(FLASH.near, FLASH.far, distance);
-  return Math.min(1, Math.max(0, facing * near));
 }
 
 /** An HE grenade goes off. */
@@ -156,26 +130,6 @@ function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
     if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: (d as DummyEntity).radius });
   }
   return out;
-}
-
-/** A flashbang pops: blind everyone who could see it, by how they faced it. */
-export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
-  const st = ctx.state;
-  ctx.emit("flash", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z });
-  const oz = g.z + FLASH.lift;
-  for (const s of st.soldiers) {
-    if (!s.alive) continue;
-    const dx = g.x - s.x;
-    const dy = g.y - s.y;
-    const distance = Math.hypot(dx, dy);
-    const facing = distance > 1e-6 ? (dx * Math.cos(s.aim) + dy * Math.sin(s.aim)) / distance : 1;
-    const amount = flashAmount(facing, distance);
-    if (amount < FLASH.min) continue;
-    // To its eyes, where its stance holds them (a crouched soldier behind a low wall may be shielded).
-    if (!lineOfSight(ctx.map, st.smokes, g.x, g.y, s.x, s.y, oz, eyeHeight(s))) continue;
-    applyStatus(ctx, s, BLINDED, amount, { source: g.item, by: g.owner });
-    ctx.emit("blind", { soldierId: s.id, amount, fromX: g.x, fromY: g.y });
-  }
 }
 
 /** A smoke grenade starts its cloud where it lies. */
