@@ -1,7 +1,8 @@
 /**
  * The playtest round's sandbox rules, wired like friendly fire: the bots'
- * difficulty (F1 › Bots, `?difficulty=`) — its default, its way into the
- * sim's rules, the page URL and the HUD's rule badges.
+ * difficulty (F1 › Bots, `?difficulty=`) and solid soldiers (F1 › Rules,
+ * `?solid=0`) — their defaults, their way into the sim's rules, the page
+ * URL and the HUD's rule badges.
  */
 import { describe, expect, test } from "bun:test";
 import { rulesFrom } from "../src/client/game";
@@ -33,5 +34,25 @@ describe("bot difficulty", () => {
     expect(sandboxStatus(DEFAULT_SETTINGS)).toEqual([]);
     expect(sandboxStatus({ ...DEFAULT_SETTINGS, botDifficulty: "easy" })).toEqual(["Easy bots"]);
     expect(sandboxStatus({ ...DEFAULT_SETTINGS, botDifficulty: "expert" })).toEqual(["Expert bots"]);
+  });
+});
+
+describe("solid soldiers", () => {
+  test("on by default, and it reaches the sim's rules", () => {
+    expect(DEFAULT_SETTINGS.solidSoldiers).toBe(true);
+    expect(DEFAULT_RULES.solidSoldiers).toBe(true);
+    expect(rulesFrom(DEFAULT_SETTINGS).solidSoldiers).toBe(true);
+    expect(rulesFrom({ ...DEFAULT_SETTINGS, solidSoldiers: false }).solidSoldiers).toBe(false);
+  });
+
+  test("?solid=0 (or off, false) lets soldiers pass through; ?solid=1 keeps them solid", () => {
+    for (const off of ["0", "off", "false"]) expect(query(`solid=${off}`).solidSoldiers).toBe(false);
+    expect(query("solid=1").solidSoldiers).toBe(true);
+    expect(query("live").solidSoldiers).toBeUndefined();
+  });
+
+  test("shows in the HUD's rule badges only when off", () => {
+    expect(sandboxStatus({ ...DEFAULT_SETTINGS, solidSoldiers: false })).toEqual(["Soldiers pass through"]);
+    expect(sandboxStatus({ ...DEFAULT_SETTINGS, solidSoldiers: false, botDifficulty: "hard" })).toEqual(["Soldiers pass through", "Hard bots"]);
   });
 });

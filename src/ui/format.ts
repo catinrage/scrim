@@ -364,11 +364,13 @@ export function sandboxStatus(s: {
   infiniteAmmo: boolean;
   friendlyFire?: boolean;
   botDifficulty?: string;
+  solidSoldiers?: boolean;
 }): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
   if (s.friendlyFire) out.push("Friendly fire");
+  if (s.solidSoldiers === false) out.push("Soldiers pass through");
   if (!s.infiniteAmmo) out.push("Counted ammo");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");

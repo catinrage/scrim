@@ -135,8 +135,12 @@ run in parallel.
   covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
 - [ ] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
-- [ ] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
-  tracking, spray control, awareness, utility; Normal is today's bots
+- [x] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
+  tracking, spray control, awareness, utility; Normal is today's bots (`BOT_DIFFICULTIES`, data: reaction, turn
+  rate, aim error and settling, tracking lag, bursts, pauses, recoil control, taps at range, hearing, pre-aiming,
+  corner checks, HE grenades for Hard and Expert, strafing, crouching; `rules.botDifficulty`, per team
+  `rules.teamBotDifficulty`; the golden master unchanged at Normal; median time to kill a still enemy at 8 m: Easy
+  3.3 s, Normal 1.4 s, Hard 1.0 s, Expert 0.5 s)
 - [x] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
   rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister —
   a damage ledger per life in the sim (`sim/assists.ts`, every mode: enemies' hit points and solid whiteouts, emptied
@@ -154,8 +158,12 @@ run in parallel.
   roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
   rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
   action under it
-- [ ] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
-  another; bots step aside or path round a teammate in the way; off, they pass through as before
+- [x] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
+  another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
+  bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
+  squeezes eased apart a step a tick instead of popping, and bots steer round a soldier they are closing on —
+  `avoid`, keeping right head-on — before giving way; 5 v 5 for 3 × 3 min on each map: held up by a soldier never on
+  Dust Valley, 6 times on Dust Yard, the longest 1.1 s: `bun tools/crowd.ts`)
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
@@ -303,7 +311,8 @@ run in parallel.
 - [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
   terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
   3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past
-  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); pumps rack after every shot, tubes load
+  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); CS2's armour penetration (the MAG-7
+  and the Sawed-Off still kill armoured with one close in, the Nova and the XM1014 take two); pumps rack after every shot, tubes load
   shell by shell; wide bursts of flame (`GunLook.burst`), red, black and green hulls, each pump its own tone
   (`SoundLook.cycleTone`); models: a polymer Nova, the XM1014's gas pistons, a bird's-head Sawed-Off with its shell
   saddle, the MAG-7's box in its grip ([arsenal-shotguns](../tests/arsenal-shotguns.test.ts), scenarios
@@ -330,8 +339,8 @@ run in parallel.
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
   and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
   the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
-  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Kevlar still takes half of every round, so
-  against armour even the AWP needs two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
+  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
+  (`armourPierce`): the AWP's 97.5 % still kills through the body, the SSG 08 and the auto-snipers take two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
   half its speed scoped, the auto-snipers 0.56, the SSG 08 all of it; running scoped still spoils the aim. Bolt-actions work their bolt (a light one and a heavy one: `cycleTone`) and
   reload by it; the G3's reload ends in the HK slap far forward on its cocking tube. Long flashes, bright tracers,
   the AWP's thunder; models: the AWP's thumbhole stock, monopod and big scope, the SSG's skeleton stock and thin

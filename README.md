@@ -18,8 +18,9 @@ bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 ```
 
 URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=dust-yard` (the
-first map, 64 × 48 m), `?map=test-yard`; game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch), with
-`?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&map=dust-yard&limit=10`.
+first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` (the bots' skill, default Normal),
+`?solid=0` (soldiers pass through each other); game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch),
+with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&map=dust-yard&limit=10`.
 
 ## Controls
 
