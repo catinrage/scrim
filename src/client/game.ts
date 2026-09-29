@@ -11,11 +11,12 @@ import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
 import { idleCommand, type Command } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
+import type { ItemId } from "../sim/items/types";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
-import { TICK_DT } from "../sim/types";
+import { TICK_DT, type Team } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
@@ -62,16 +63,16 @@ export const DEFAULT_BOTS: BotRoster = { friends: 0, enemies: 1 };
 export const MAX_BOTS_PER_TEAM = 8;
 const ENEMY_NAMES = ["Viper", "Cobra", "Jackal", "Mamba", "Hyena", "Adder", "Krait", "Taipan"] as const;
 const FRIEND_NAMES = ["Hawk", "Falcon", "Kestrel", "Merlin", "Harrier", "Osprey", "Kite", "Hobby"] as const;
-const ENEMY_GUNS = ["carbine", "longshot", "scattergun"] as const;
-const FRIEND_GUNS = ["carbine", "scattergun", "longshot"] as const;
+/** The primaries the roster's bots carry, by team, dealt in turn (item ids: any item of ITEMS a soldier can hold). */
+export const BOT_PRIMARIES: Readonly<Record<Team, readonly ItemId[]>> = { 0: ["carbine", "scattergun", "longshot"], 1: ["carbine", "longshot", "scattergun"] };
 
 /** Add the roster's bots to the sim: Viper (the first enemy) right after the player, so it stays the first bot in the roster. */
 export function addBots(sim: Sim, bots: BotRoster): void {
   const enemies = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots.enemies)));
   const friends = Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots.friends)));
   for (let i = 0; i < Math.max(enemies, friends); i++) {
-    if (i < enemies) sim.addSoldier({ name: ENEMY_NAMES[i]!, team: 1, isBot: true, primary: ENEMY_GUNS[i % ENEMY_GUNS.length]! });
-    if (i < friends) sim.addSoldier({ name: FRIEND_NAMES[i]!, team: 0, isBot: true, primary: FRIEND_GUNS[i % FRIEND_GUNS.length]! });
+    if (i < enemies) sim.addSoldier({ name: ENEMY_NAMES[i]!, team: 1, isBot: true, primary: BOT_PRIMARIES[1][i % BOT_PRIMARIES[1].length]! });
+    if (i < friends) sim.addSoldier({ name: FRIEND_NAMES[i]!, team: 0, isBot: true, primary: BOT_PRIMARIES[0][i % BOT_PRIMARIES[0].length]! });
   }
 }
 

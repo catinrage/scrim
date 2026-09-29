@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON_ACTIONS, SLOT_ACTIONS } from "../src/client/controls";
 import { KEY_BINDINGS, PAD_BINDINGS, type Action } from "../src/core/input";
 import { BUTTON } from "../src/sim/command";
+import { CATEGORIES } from "../src/sim/content";
 import { controlsOn, isPausedLayer, nextLayer, type Layer } from "../src/ui/layers";
 import { CONTROLS } from "../src/ui/menus";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "../src/ui/roster";
@@ -23,6 +24,9 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["Digit2", "slot2"],
       ["Digit3", "slot3"],
       ["Digit4", "slot4"],
+      ["Digit5", "slot5"],
+      ["Digit6", "slot6"],
+      ["Digit7", "slot7"],
       ["KeyQ", "last"],
       ["ShiftLeft", "walk"],
       ["KeyE", "use"],
@@ -45,7 +49,9 @@ describe("bindings (PLAN §4 Controls)", () => {
     expect(buttons.get("next")).toBe(BUTTON.Next);
     expect(buttons.get("prev")).toBe(BUTTON.Prev);
     expect(buttons.get("respawn")).toBe(BUTTON.Respawn);
-    expect(SLOT_ACTIONS.map(([a, s]) => `${a}:${s}`)).toEqual(["slot1:0", "slot2:1", "slot3:2", "slot4:3"]);
+    expect(SLOT_ACTIONS.map(([a, s]) => `${a}:${s}`)).toEqual(["slot1:0", "slot2:1", "slot3:2", "slot4:3", "slot5:4", "slot6:5", "slot7:6"]);
+    // Each key selects the category that names it (sim/content/categories.ts); the worn one has none.
+    for (const c of CATEGORIES.all.filter((x) => !x.worn)) expect(SLOT_ACTIONS.find(([, i]) => i === c.index)?.[0]).toBe(`slot${c.key}` as Action);
     for (const [action] of BUTTON_ACTIONS) {
       if (action === "fire" || action === "alt" || action === "next" || action === "prev") continue;
       expect({ action, keys: keysFor(action).length > 0 || padFor(action).length > 0 }).toEqual({ action, keys: true });

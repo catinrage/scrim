@@ -40,7 +40,11 @@ export type Action =
   | "menuLeft"
   | "menuRight"
   // appended (the crouch round): hold, or toggle (Settings), to crouch
-  | "crouch";
+  | "crouch"
+  // appended (foundation P3b: the inventory by categories): keys 5–7, the heavy weapon, the deployables, the consumables
+  | "slot5"
+  | "slot6"
+  | "slot7";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -63,6 +67,9 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   Digit2: ["slot2"],
   Digit3: ["slot3"],
   Digit4: ["slot4"],
+  Digit5: ["slot5"],
+  Digit6: ["slot6"],
+  Digit7: ["slot7"],
   Tab: ["scoreboard"],
   KeyM: ["radar"],
   F1: ["panel"],

@@ -24,12 +24,18 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["crouch", BUTTON.Crouch],
 ];
 
-/** Actions → Command.slot, a category's index (keys 1–4: the primary, the sidearm, the knife, the grenades). */
+/**
+ * Actions → Command.slot, a category's index (sim/content/categories.ts: its `key`): 1–4 the primary, the sidearm,
+ * the knife, the grenades; 5–7 a heavy weapon, the deployables, the consumables.
+ */
 export const SLOT_ACTIONS: readonly (readonly [Action, number])[] = [
   ["slot1", 0],
   ["slot2", 1],
   ["slot3", 2],
   ["slot4", 3],
+  ["slot5", 4],
+  ["slot6", 5],
+  ["slot7", 6],
 ];
 
 export interface Aim {
