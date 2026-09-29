@@ -9,6 +9,7 @@ import { ITEMS } from "./content";
 import type { GameMap } from "./game-map";
 import type { ItemDef } from "./items/types";
 import type { SpawnPoint } from "./map-types";
+import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
 import type { WeaponId } from "./types";
 import { MAX_HP } from "./types";
@@ -97,7 +98,8 @@ export function moveSoldier(
   dt: number,
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
-  const top = maxSpeed(s, s.walking);
+  // Crouched: slower still, walking or not (sim/stance.ts).
+  const top = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false));
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
     steer(s, cmd.moveX, cmd.moveY, top, dt);
   } else {
@@ -133,8 +135,10 @@ export function moveSoldier(
     s.vy = vy * k;
   }
   s.stride += moved;
-  if (s.stride < MOVE.stride) return { moved, step: false };
-  s.stride -= MOVE.stride;
+  // Crouched steps are shorter (sim/stance.ts).
+  const stride = strideOf(s, MOVE.stride);
+  if (s.stride < stride) return { moved, step: false };
+  s.stride -= stride;
   s.foot = s.foot === 0 ? 1 : 0;
   return { moved, step: true };
 }
@@ -160,4 +164,5 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.spread = 0;
   s.recoil = 0;
   s.burst = 0;
+  resetStance(s);
 }

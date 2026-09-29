@@ -31,6 +31,8 @@ export const GOLDEN_RULES: Partial<SimRules> = {
   windY: Math.sin(Math.atan2(0.37, 0.93)) * 2,
   visibility: 1000,
   stepHearing: 1,
+  // Bots never crouched when the logs were recorded (the crouch round appended the rule, on by default).
+  botsCrouch: false,
 };
 
 /** The golden rules with some changed. */

@@ -44,7 +44,8 @@ export type CueName =
   | "death"
   | "dummyFall"
   | "dummyUp"
-  | "step";
+  | "step"
+  | "rustle";
 
 export interface Cue {
   name: CueName;
@@ -121,6 +122,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },
   step: { kind: "step", reach: r(3, 24), dur: 0.25, reverb: 0.08 },
+  // The crouch round: cloth and kit shifting as a soldier goes down or stands up — soft, heard close by only.
+  rustle: { kind: "foley", reach: r(1.5, 9), dur: 0.4, reverb: 0.05 },
 };
 
 export interface Point {
@@ -212,6 +215,11 @@ const HANDLERS: Handlers = {
   push: silent,
   entity: silent,
   entityEnd: silent,
+  stance(e, w, out) {
+    // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
+    const local = e.soldierId === w.localId;
+    out.push(cue("rustle", e.x, e.y, { local, variant: e.crouch ? "down" : "up", gain: local ? 0.75 : 1 }));
+  },
   step(e, w, out) {
     // Walking is silent (PLAN §4): only a running step makes a sound.
     if (!e.loud) return;

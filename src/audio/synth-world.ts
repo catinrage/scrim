@@ -211,3 +211,17 @@ export const flashlight: Recipe = (c, out, t, cue) => {
   c.click(out, t, cue.variant === "on" ? 3000 : 2600, 0.55 * cue.gain);
   c.click(out, t + 0.03, 2200, 0.3 * cue.gain);
 };
+
+/**
+ * Going down into a crouch or standing up (the crouch round): cloth and kit
+ * shifting — a soft band of noise swept down (down) or up (up), a creak of
+ * webbing, and going down a dull knee pad on the ground.
+ */
+export const rustle: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  const down = cue.variant !== "up";
+  c.burst(out, t, { type: "bandpass", freq: (down ? 1500 : 1900) * wobble(0.1), q: 0.8, attack: 0.03, decay: 0.16, gain: 0.07 * g });
+  c.burst(out, t + between(0.04, 0.07), { type: "highpass", freq: 3200, attack: 0.02, decay: 0.09, gain: 0.03 * g });
+  c.click(out, t + between(0.05, 0.09), 1300, 0.05 * g, 0.012);
+  if (down) c.burst(out, t + 0.14, { type: "lowpass", freq: 420, q: 0.7, attack: 0.004, decay: 0.06, gain: 0.16 * g });
+};

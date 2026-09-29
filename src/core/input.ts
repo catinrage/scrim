@@ -38,7 +38,9 @@ export type Action =
   | "menuAccept"
   | "menuBack"
   | "menuLeft"
-  | "menuRight";
+  | "menuRight"
+  // appended (the crouch round): hold, or toggle (Settings), to crouch
+  | "crouch";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -68,6 +70,8 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   Escape: ["pause"],
   Space: ["respawn", "confirm"],
   Enter: ["confirm"],
+  // Crouch on C, not Ctrl: Ctrl+W closes the browser tab, and a page cannot stop it.
+  KeyC: ["crouch"],
 };
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */
@@ -95,6 +99,7 @@ export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [1, "menuBack"], // B backs out
   [14, "menuLeft"], // d-pad left / right move a slider or a choice
   [15, "menuRight"],
+  [11, "crouch"], // R3: click the aiming stick
 ];
 
 const STICK_DEADZONE = 0.2;

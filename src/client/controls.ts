@@ -21,6 +21,7 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["prev", BUTTON.Prev],
   ["last", BUTTON.Last],
   ["respawn", BUTTON.Respawn],
+  ["crouch", BUTTON.Crouch],
 ];
 
 /** Actions → Command.slot (keys 1–4). */
@@ -49,14 +50,37 @@ export class CommandSampler {
    * the pin back, as the sim does for any switch.
    */
   private holdPin = false;
-  /** When false (menus, panel), commands are idle except for the aim (and a pulled pin, held). */
+  /** When false (menus, panel), commands are idle except for the aim (and a pulled pin, held; and a toggled crouch). */
   enabled = true;
+  /**
+   * Crouch mode (Settings › Crouch): false, the soldier crouches while the key is held; true, each press toggles it
+   * (`crouched`). Either way the sim sees a held BUTTON.Crouch.
+   */
+  crouchToggle = false;
+  /** Toggle mode: crouched now (a press flips it; a death stands the soldier up, `standUp`). */
+  crouched = false;
 
   /** Latch this frame's presses (call once per rendered frame, before stepping). */
   latch(input: InputSource): void {
     if (!this.enabled) return;
-    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action)) this.latched |= bit;
+    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit)) this.latched |= bit;
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
+    if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
+  }
+
+  /** Stand up in toggle mode (the soldier died, or the mode changed): the next crouch press goes down again. */
+  standUp(): void {
+    this.crouched = false;
+  }
+
+  /** The Crouch bit comes from the toggle, not the key, in toggle mode. */
+  private toggled(bit: number): boolean {
+    return bit === BUTTON.Crouch && this.crouchToggle;
+  }
+
+  /** The toggle's Crouch bit (0 in hold mode, or standing). */
+  private crouchBit(): number {
+    return this.crouchToggle && this.crouched ? BUTTON.Crouch : 0;
   }
 
   /** The command for one tick; the first tick after a latch consumes it. `pinned`: the soldier's pin is out (`pinOut`). */
@@ -66,11 +90,12 @@ export class CommandSampler {
       this.latched = 0;
       this.latchedSlot = -1;
       if (pinned) this.holdPin = true;
-      return { moveX: 0, moveY: 0, aimAngle: aim.angle, aimDist: aim.dist, buttons: pinned ? BUTTON.Fire : 0, slot: -1 };
+      // A menu never throws a grenade, nor stands a toggled crouch up.
+      return { moveX: 0, moveY: 0, aimAngle: aim.angle, aimDist: aim.dist, buttons: (pinned ? BUTTON.Fire : 0) | this.crouchBit(), slot: -1 };
     }
-    let buttons = this.latched;
+    let buttons = this.latched | this.crouchBit();
     // Held state for ordinary buttons; impulses only ever come from a latched press.
-    for (const [action, bit] of BUTTON_ACTIONS) if ((bit & IMPULSE_BUTTONS) === 0 && input.isDown(action)) buttons |= bit;
+    for (const [action, bit] of BUTTON_ACTIONS) if ((bit & IMPULSE_BUTTONS) === 0 && !this.toggled(bit) && input.isDown(action)) buttons |= bit;
     if (this.holdPin) {
       // The player's own Fire (held, or a click this frame) takes the pin back; until then it stays held.
       if ((buttons & BUTTON.Fire) !== 0) this.holdPin = false;
