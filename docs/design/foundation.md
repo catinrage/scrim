@@ -2225,6 +2225,17 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
      muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
   The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
   catalog, add its reference sounds to `audio/catalog.ts`. Give it `bot` hints (P3c) or bots never choose it.
+- **What the Phase 3 guns added** (the pistols, `49af4f2`; the rifles and SMGs use it): a look by mode
+  (`ItemLook.modes`: `ModeLook` — model, fire style, `GunLook`, voice — per `ItemMode` id; `lookOf(item, mode)`,
+  `itemAnchors(item, mode)`, `itemModelRow(item, mode)`; `shot` and `bullet` carry `mode?` for an item with modes, the
+  rig's pose `WeaponPose.mode`, a pickup's instance its own); the `suppressed` fire style (`FireStyle.tracerGlow`; a
+  flash light of 0 is skipped); `HitscanAction.armourPierce` → `DamageInfo.armourPierce` (the kevlar's share is
+  `1 − armourPierce`; absent, the profile's half); a revolver's `cylinder` reload style (`rig/reload-cylinder.ts`),
+  `GunLook.dump` (its empties on `magOut`, and their patter) and the `cylinder` bolt sound; the mechanics' sounds
+  (`SoundLook.charge` "hammer", `toggle` "selector" / "suppressor": `audio/synth-mechanics.ts`, cues `charge` and
+  `toggle` from the `charge`, `busy` and `toggle` events) and hands (`ItemLook.toggle`, `rig/toggle.ts`: a can screwed
+  off and stowed or fetched and screwed on; a charge draws a hammer back on the action channel); `ItemMode.label`
+  (the HUD's "Glock-18 · Burst").
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every
