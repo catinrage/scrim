@@ -229,10 +229,11 @@ export function spreadPixels(cone: number, dist: number, view: { viewHeight: num
 // ------------------------------------------------------- sandbox status
 
 /** The sandbox settings that change how the game plays, as short labels for the HUD (none at the defaults). */
-export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean }): string[] {
+export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean; friendlyFire?: boolean }): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
+  if (s.friendlyFire) out.push("Friendly fire");
   if (!s.infiniteAmmo) out.push("Counted ammo");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");

@@ -103,7 +103,7 @@
 87 view 95c79353
 88 shot soldierId=4 weapon=longshot x=4.05 y=3.5 z=1.2 angle=0 burst=0 mag=4 tracer=true spread=0
 88 bullet soldierId=4 weapon=longshot x0=4.05 y0=3.5 x1=13.2 y1=3.5 z=1.2 tracer=true end=body
-88 hit targetId=1 targetKind=dummy attackerId=4 source=longshot damage=109 armourDamage=0 hpLeft=0 x=13.2 y=3.5 z=1.2 angle=0 headshot=false distance=9.7
+88 hit targetId=1 targetKind=dummy attackerId=4 source=longshot damage=136 armourDamage=0 hpLeft=0 x=13.2 y=3.5 z=1.2 angle=0 headshot=false distance=9.7
 88 death victimId=1 victimKind=dummy killerId=4 source=longshot x=13.5 y=3.5 angle=0 headshot=false
 88 view 512459c9
 89 view 512459c9
@@ -315,7 +315,7 @@
 279 view a51b8d51
 280 shot soldierId=4 weapon=longshot x=4.05 y=3.5 z=1.2 angle=0 burst=2 mag=2 tracer=true spread=0
 280 bullet soldierId=4 weapon=longshot x0=4.05 y0=3.5 x1=13.2 y1=3.5 z=1.2 tracer=true end=body
-280 hit targetId=1 targetKind=dummy attackerId=4 source=longshot damage=109 armourDamage=0 hpLeft=0 x=13.2 y=3.5 z=1.2 angle=0 headshot=false distance=9.7
+280 hit targetId=1 targetKind=dummy attackerId=4 source=longshot damage=136 armourDamage=0 hpLeft=0 x=13.2 y=3.5 z=1.2 angle=0 headshot=false distance=9.7
 280 death victimId=1 victimKind=dummy killerId=4 source=longshot x=13.5 y=3.5 angle=0 headshot=false
 280 view 644dcdf7
 281 view 644dcdf7

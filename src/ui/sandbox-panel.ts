@@ -35,7 +35,7 @@ export interface PanelHandlers {
   restart(): void;
 }
 
-type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "armour" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
+type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "armour" | "friendlyFire" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
 
 export class SandboxPanel {
   readonly root: HTMLElement;
@@ -97,6 +97,7 @@ export class SandboxPanel {
         this.flag("God mode", "godMode"),
         this.flag("Infinite ammo", "infiniteAmmo", "And grenades"),
         this.flag("Armour", "armour", "From the next spawn"),
+        this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
       ]),
       group("Bots", [this.team(0), this.team(1), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
       group("Debug views", [

@@ -380,9 +380,37 @@ export interface SimState {
    * parsed tiles (sim/game-map.ts). Empty while every material is unbreakable.
    */
   tiles: TileChange[];
+  // appended (team sight: the radar's spotting, sim/team-sight.ts)
+  /**
+   * What each team knows of its enemies: one record per enemy a team has
+   * seen in that enemy's present life, sorted by team, then id — whether the
+   * team sees it this tick, and where and when it was last seen. Written once
+   * a tick, after the world's phases; read by the radar (later bots, a server).
+   */
+  sightings: Sighting[];
   // appended (foundation P3b: the inventory, sim/items/inventory.ts)
   /** The next item instance's uid (`newItem`): items count on their own, so they never shift soldiers' and entities' ids. */
   nextItemUid: number;
+}
+
+/**
+ * A team's knowledge of one enemy (sim/team-sight.ts). Every field is always
+ * present (the state is hashed as it is written and as JSON reads it back).
+ */
+export interface Sighting {
+  /** The team that saw it, and the enemy seen (a soldier id). */
+  team: number;
+  id: number;
+  /** A living member of `team` sees it this tick (or it wears a `spotted` status one of them dosed). */
+  seen: boolean;
+  /** Where it was when last seen (m), and when (sim time, s). */
+  x: number;
+  y: number;
+  at: number;
+  /** The member who saw it then (the first in roster order). */
+  by: number;
+  /** The enemy's `deaths` then: a respawn is a new body the team has not seen (the record is dropped). */
+  life: number;
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -397,6 +425,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     entities: [],
     nextMapId: MAP_IDS,
     tiles: [],
+    sightings: [],
     nextItemUid: 1,
   };
 }

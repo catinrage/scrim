@@ -225,6 +225,8 @@ const HANDLERS: Handlers = {
   statusEnd: silent,
   heal: silent,
   tile: silent,
+  // A team saw or lost sight of an enemy (sim/team-sight.ts): the radar shows it; nothing to hear.
+  sighting: silent,
   // A sandbox give (foundation P3b): the switch that raises it sounds its draw; a stack topped up is silent.
   give: silent,
   stance(e, w, out) {
@@ -263,12 +265,14 @@ const HANDLERS: Handlers = {
     const weapon = BLOWS.has(e.source) ? (e.source as WeaponId) : null;
     // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too).
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
+    // A round through the body's centre (the hit's zone, sim/damage/profiles.ts) lands solid: a deeper slap, its own tick.
+    const solid = e.zone === "centre";
     if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
-      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay }));
+      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
     }
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
-      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : "hit", amount: e.damage, delay }));
+      out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : solid ? "solid" : "hit", amount: e.damage, delay }));
     }
     // An enemy's round hurts when it lands, with the damage flash and the health drop.
     if (e.targetKind === "soldier" && e.targetId === w.localId && e.damage > 0) {

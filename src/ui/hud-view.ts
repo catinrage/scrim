@@ -59,6 +59,8 @@ const MARKUP = /* html */ `
 export interface HudExtras {
   /** A hint that outranks the ammo hint (a pickup in reach). */
   hint: string;
+  /** How much of that hint shows (it is about the world: a flashbang's whiteout fades it; 1 when absent). */
+  hintFade?: number;
   respawn: RespawnModel | null;
   killer: Killer | null;
 }
@@ -129,6 +131,8 @@ export class HudView {
       p.hint!.innerHTML = formatKeys(hint);
     }
     p.hint!.classList.toggle("is-visible", hint !== "" && m.alive);
+    const fade = x.hint ? (x.hintFade ?? 1) : 1;
+    w.prop(p.hint!, "opacity", fade < 1 ? fade.toFixed(2) : "");
     p.hint!.classList.toggle("is-urgent", m.ammo === "empty" || m.ammo === "dry");
     this.renderRespawn(x);
   }

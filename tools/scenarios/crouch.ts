@@ -203,6 +203,19 @@ export const CROUCH_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "back-down", view);
     const lit = (await run(page, `document.querySelector('[data-ui="stance"]')?.classList.contains("is-down") ?? false`)) as boolean;
     check(lit, "the HUD shows the player crouched (its stance figure lit)");
+    // Viper crouches out in the open north of the wall (far behind it from the player: exposed); standing, the player
+    // drops him, and he falls from his kneel.
+    await stance(page, me!, false, north);
+    await run(page, `(() => { const g = __echo.game; const v = g.sim.soldier(${viper}); v.hp = 30; g.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${CROUCH} }); })()`);
+    await hold(page, 0.5);
+    await frameAt(page, snap, "viper-kneels-in-the-open", [19.5, 15.5, 5]);
+    await hold(page, 0.1, { buttons: FIRE });
+    const down = (await run(page, `!__echo.game.sim.soldier(${viper}).alive`)) as boolean;
+    check(down, "a crouched soldier in the open, far behind the wall from the shooter, is hit and falls");
+    for (let i = 0; i < 4; i++) {
+      await hold(page, 0.15);
+      await frameAt(page, snap, `viper-falls-from-a-kneel-${i}`, [19.5, 15.5, 5]);
+    }
     await run(page, `(() => { const g = __echo.game; g.forced = null; g.puppets.clear(); })(); __echo.camera(null)`);
   },
 

@@ -3,7 +3,9 @@
  * only while the local eye sees them, fading with their body in smoke; a
  * white star while flashed) and the
  * floating damage numbers of the local player's hits (settings.damageNumbers). DOM pools positioned with
- * transforms from Camera.worldToScreen every frame.
+ * transforms from Camera.worldToScreen every frame. A flashbang's whiteout on
+ * the local player fades them all as it whites out the world (`glareFade`):
+ * a blinded player reads no names off the white.
  */
 import type { Point } from "../client/camera";
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
@@ -34,6 +36,13 @@ const TAG_GAP = 0.14;
 const NUMBER_RISE = 26;
 /** Sideways offsets taken in turn, so numbers from a burst fan out instead of stacking. */
 const NUMBER_SPREAD = [0, 30, -30, 56, -56] as const;
+
+/**
+ * How much of what the HUD pins to the world shows through the local
+ * player's whiteout (`blindness`, the `blinded` status: sim/damage/status.ts):
+ * all of it clear, none of it fully white, partly through a partial flash.
+ */
+export const glareFade = (blind: number): number => 1 - Math.min(1, Math.max(0, blind));
 
 export interface Projector {
   /** CSS px of a world point at height z, or null when it is off screen. */
@@ -123,8 +132,11 @@ export class Floaters {
     }
   }
 
-  /** Damage numbers over the local player's hits; `shows(n)` false hides one (behind the scope's black). */
-  renderNumbers(list: readonly DamageNumber[], enabled: boolean, proj: Projector, shows: (n: DamageNumber) => boolean = () => true): void {
+  /**
+   * Damage numbers over the local player's hits; `shows(n)` false hides one (behind the scope's black), `fade` dims
+   * them all (the whiteout: `glareFade`).
+   */
+  renderNumbers(list: readonly DamageNumber[], enabled: boolean, proj: Projector, shows: (n: DamageNumber) => boolean = () => true, fade = 1): void {
     for (const [n, entry] of this.numbers) {
       if (enabled && list.includes(n)) continue;
       entry.node.remove();
@@ -148,10 +160,11 @@ export class Floaters {
       const text = String(Math.round(n.amount));
       if (node.textContent !== text) node.textContent = text;
       node.classList.toggle("is-kill", n.kill);
+      node.classList.toggle("is-solid", n.solid && !n.kill);
       node.classList.toggle("is-big", n.amount >= 60);
       const rise = NUMBER_RISE * (1 - (1 - t) * (1 - t));
       node.style.transform = `translate3d(${(at.x + entry.dx).toFixed(1)}px, ${(at.y - rise).toFixed(1)}px, 0) scale(${(1.25 - 0.25 * Math.min(1, t * 5)).toFixed(3)})`;
-      node.style.opacity = (t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3)).toFixed(2);
+      node.style.opacity = ((t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3)) * fade).toFixed(2);
     }
   }
 

@@ -55,6 +55,9 @@ export interface SandboxSettings {
   // appended (the crouch round: Settings › Controls, remembered)
   /** Crouch while C is held, or C toggles it (client/controls.ts). */
   crouch: CrouchMode;
+  // appended (sandbox panel › Rules)
+  /** Teammates' bullets, blades and blasts hurt each other (SimRules.friendlyFire). */
+  friendlyFire: boolean;
 }
 
 /** How the crouch key works: held down, or pressed on and off. */
@@ -91,4 +94,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   skinRaiders: "desert",
   skinTaskForce: "taskforce",
   crouch: "hold",
+  friendlyFire: false,
 };

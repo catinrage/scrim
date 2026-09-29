@@ -40,6 +40,8 @@ export interface DamageNumber {
   amount: number;
   kill: boolean;
   age: number;
+  /** A round of it struck the body's centre (the hit event's zone "centre": ×1.25): the number shows it. */
+  solid: boolean;
 }
 
 export type PingKind = "shot" | "blast" | "step";
@@ -109,6 +111,8 @@ export class UiEvents {
   readonly rays: Ray[] = [];
   /** Hit marker waiting for the view: 0 none, 1 hit, 2 kill. */
   marker: 0 | 1 | 2 = 0;
+  /** That marker includes a round through a body's centre (a solid hit: its own look). Read it before `takeMarker`. */
+  solid = false;
   /** Counters (debug, scenarios). */
   readonly counts = { kills: 0, hits: 0, pings: 0, markers: 0 };
   /** Pings the world should draw a ring for this frame (taken by the pings system). */
@@ -182,6 +186,7 @@ export class UiEvents {
   takeMarker(): 0 | 1 | 2 {
     const m = this.marker;
     this.marker = 0;
+    this.solid = false;
     return m;
   }
 
@@ -193,6 +198,7 @@ export class UiEvents {
     this.rays.length = 0;
     this.lastPing.clear();
     this.marker = 0;
+    this.solid = false;
   }
 
   dispose(): void {
@@ -235,14 +241,18 @@ export class UiEvents {
 
   private showHit(e: SimEventMap["hit"]): void {
     const kill = e.hpLeft <= 0;
+    // A round through the body's centre (sim/damage/profiles.ts BODY_ZONES): a solid hit.
+    const solid = e.zone === "centre";
     this.raise(kill ? 2 : 1);
+    this.solid ||= solid;
     const merge = this.numbers.find((n) => n.targetId === e.targetId && n.age < NUMBER_MERGE);
     if (merge) {
       merge.amount += e.damage;
       merge.kill ||= kill;
+      merge.solid ||= solid;
       return;
     }
-    this.numbers.push({ targetId: e.targetId, x: e.x, y: e.y, amount: e.damage, kill, age: 0 });
+    this.numbers.push({ targetId: e.targetId, x: e.x, y: e.y, amount: e.damage, kill, age: 0, solid });
   }
 
   private raise(level: 1 | 2): void {

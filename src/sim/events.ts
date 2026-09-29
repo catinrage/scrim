@@ -97,6 +97,12 @@ export interface SimEventMap {
     distance?: number;
     /** Its damage type (appended, foundation P2: DAMAGE_TYPES — "bullet", "pellet", "explosive", "melee" …): the looks pick blood, scorch or none by it. */
     damageType?: string;
+    /**
+     * The hit zone a round struck (appended: hit zones, sim/damage/profiles.ts):
+     * "centre" (×1.25: a solid hit — the marker, the sound and the number say
+     * so), "body", "graze" (×0.75). Absent for a blade or a blast.
+     */
+    zone?: string;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {
@@ -239,6 +245,13 @@ export interface SimEventMap {
    * check `GameMap.version`.
    */
   tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
+  // appended (team sight: the radar's spotting, sim/team-sight.ts)
+  /**
+   * A team started seeing an enemy (`seen` true: `by` is the first member who
+   * sees it, at x, y) or lost sight of it (false: last seen at x, y by `by`;
+   * dying counts). The state's `sightings` hold the same, tick by tick.
+   */
+  sighting: { team: number; soldierId: number; seen: boolean; by: number; x: number; y: number };
   // appended (foundation P3b: the inventory, sim/items/inventory.ts)
   /**
    * A soldier was given an item outside play (a sandbox action, `Sim.give`:

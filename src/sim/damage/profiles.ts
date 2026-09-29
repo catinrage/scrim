@@ -12,7 +12,7 @@
  */
 import { angleDiff } from "../../core/math";
 import { PROFILES } from "../content";
-import type { DamageInfo, DamageTypeId, Face, ResistanceProfile } from "./types";
+import type { DamageInfo, DamageTypeId, Face, HitZone, ResistanceProfile } from "./types";
 
 /** The profile of a soldier's body (P6b's actors will name one each). */
 export const SOLDIER_PROFILE = "soldier";
@@ -57,21 +57,32 @@ export function faceHit(angle: number, heading: number, fromAbove: boolean): Fac
   return "side";
 }
 
+/** The hit zone a round `offset` off the centre (a share of the radius) strikes on a profile with zones, if any. */
+export function hitZone(profile: ResistanceProfile, offset: number | undefined): HitZone | null {
+  const zones = profile.zones;
+  if (!zones || offset === undefined) return null;
+  for (const z of zones) if (offset <= z.within) return z;
+  return zones[zones.length - 1] ?? null;
+}
+
 /**
  * The blow as `profile` lets it through, on a body heading `heading`: scaled
- * by its type, cut by the armour of the face it strikes (whole points), then
- * nothing if that is under the threshold. The same object when the profile
- * changes nothing.
+ * by its type, by the hit zone its offset strikes (and marked with it), cut by
+ * the armour of the face it strikes (whole points), then nothing if that is
+ * under the threshold. The same object when the profile changes nothing.
  */
 export function resist(profile: ResistanceProfile, info: DamageInfo, heading = 0): DamageInfo {
   let damage = info.damage;
   const scale = profile.scale?.[info.type];
   if (scale !== undefined) damage = Math.round(damage * scale);
+  const zone = hitZone(profile, info.offset);
+  if (zone) damage = Math.round(damage * zone.scale);
   if (profile.facing) {
     const armour = profile.facing[faceHit(info.angle, heading, info.fromAbove)];
     damage = Math.round(damage * throughArmour(info.penetration, armour, profile.chip ?? 0));
   }
   if (profile.threshold !== undefined && damage < profile.threshold) damage = 0;
+  if (zone) return { ...info, damage, zone: zone.id };
   return damage === info.damage ? info : { ...info, damage };
 }
 

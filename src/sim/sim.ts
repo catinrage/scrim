@@ -32,6 +32,7 @@ import { botSkin, validSkin } from "./skins";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
+import { stepTeamSight } from "./team-sight";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
 import { TICK_DT } from "./types";
 import { stepHands } from "./items/hands";
@@ -186,7 +187,7 @@ export class Sim implements SimContext {
    * the state as the last tick left it); then every soldier moves and uses
    * their weapons in roster order; then the world's phases in order
    * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, statuses,
-   * grenades, smoke.
+   * grenades, smoke; last, what each team sees (sim/team-sight.ts).
    */
   step(commands: CommandSet): void {
     this.log.length = 0;
@@ -208,6 +209,8 @@ export class Sim implements SimContext {
       });
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
+      // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
+      stepTeamSight(this);
     } finally {
       world.endStep();
     }

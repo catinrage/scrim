@@ -87,12 +87,17 @@ run in parallel.
 - [x] Crouch: hold C (Ctrl+W would close the browser tab) or toggle; slower, silent, more accurate; chest-to-chest
   bullets, so a crouched soldier behind a low wall is covered; bots crouch; a kneel, a crouch-walk, a tighter ring
   ([tracks/crouch.md](tracks/crouch.md))
-- [~] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too — inside P2, where
-  "blinded" and "deafened" become status effects
-- [~] Flashed players can't see name tags: world-attached HUD (tags, damage numbers, pings, pickup hint) fades with
-  the whiteout — inside P2
-- [~] Hit zones: centre-mass hits deal more (~×1.25), edge grazes less (~×0.75), with a distinct hit-marker and sound
-  for a solid hit — inside P2 (soldier damage profile)
+- [x] Flashbang rework (`sim/flash.ts`): light → `blinded` — direct glare by facing and distance plus reflected glare
+  by distance, much stronger indoors (a roof over the flash, walls close round it), blocked by a wall — and bang →
+  `deafened` (ringing, muffle) and a short `dazed`, by distance only, half through a wall; partial whiteouts show as
+  they are; bots under the same rules, their panic scaled by the amount. 3 m in the open: facing a full whiteout
+  (3.2 s at 90 %+), side-on 67 % (~2.5 s), away 40 % (~1.2 s); 10 m: 60 / 32 / 10 %; under a roof at 3 m:
+  100 / 90 / 82 %
+- [x] Flashed players can't see name tags: the name tags (and their health bars), damage numbers and the pickup hint
+  fade with the whiteout (`glareFade`); the world's ping rings are whited out with it; the HUD's panels stay
+- [x] Hit zones: a round's offset from a body's centre picks centre ×1.25, body ×1, graze ×0.75 (three equal bands:
+  the average, and so the time to kill, unchanged); a solid (centre) hit has heavier amber marker ticks, an amber
+  number, a deeper thump and tick
 - [ ] Smoke vs lights: flashlight beams and lamp light are fully visible through smoke (bug). Smoke should dim and
   scatter the light along its path (a glow in the cloud, no clean pool behind it), and light halos inside smoke are
   veiled
@@ -104,7 +109,10 @@ run in parallel.
 - [x] F1 Sim entity store + kind registry + spatial hash (P1: `sim/world/` — dummies, grenades, weapons on the floor,
   racks and item spawns are entities on one store, stepping in phases; the sim's queries go through a 4 m hash;
   `placements.ts` turns item placements into item spawns)
-- [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
+- [x] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing (P2:
+  `sim/damage/` — `applyDamage` with damage types, resistance profiles, the damage hook, facing armour; statuses as
+  data in the state, ticked in the status phase, with mods for movement, spread and bots; `heal`; the tile layer for
+  breakable walls — every material unbreakable yet)
 - [~] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
   current 5 weapons and 3 grenades with identical behaviour
   - [x] P3a Items: definitions and behaviours (sim only) — `ITEMS`, `CATEGORIES`, `AMMO` (`src/sim/content/`),
