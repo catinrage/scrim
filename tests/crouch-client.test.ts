@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { CommandSampler } from "../src/client/controls";
 import { Interpolator } from "../src/client/interpolate";
 import { CROUCH_POSE } from "../src/client/rig/crouch";
-import { BODY } from "../src/client/rig/body";
+import { BODY, clonePose } from "../src/client/rig/body";
 import { EXTRA_FLOATS, packPose, TOES_PITCH } from "../src/client/rig/pack";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
 import { dist3 } from "../src/client/rig/vec";
@@ -249,7 +249,8 @@ function drive(rig: SoldierRig, at: { x: number; y: number; t: number }, vx: num
     at.y += vy * DT;
     at.t += DT;
     const inp: RigInput = { x: at.x, y: at.y, aim: 0, aimX: at.x + 6, aimY: at.y, inHand: "carbine", grenadeHold: 0, time: at.t, dt: DT, crouch };
-    poses.push(rig.update(inp));
+    // A living rig's pose is live (rewritten every frame): keep copies.
+    poses.push(clonePose(rig.update(inp)));
   }
   return poses;
 }

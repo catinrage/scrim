@@ -27,10 +27,16 @@ its look, and a deployable's entity kind).
 P6a (teams) has landed (§5.2 P6a): teams are indices into `state.teams` with a relation matrix — any number of them,
 allies, neutrals, a free-for-all — and every friend-or-foe rule, sim and client, asks it; a team's colours and kits are
 its look's (the soldier palette's rows): P6b can start.
+P6b (game modes) has landed (§5.2 P6b): a sim is made with its mode — the Sandbox by default, today's rules behind
+`GameModeDef`; Team Deathmatch and Deathmatch are the first real ones, with a generic mode HUD — and every soldier
+fights in an actor's body (`ACTORS`: the soldier); assists (K · A · D) came with it: P8 can start.
 P4 (projectiles) has landed (§5.2 P4): today's grenades are three projectile definitions; the bounce, ballistic and
 rocket motions, arming, impact and proximity triggers, swept strikes on the world and on bodies, the launcher
 behaviour with its solved pitches, and the `launch` and `incoming` events are in — an RPG, a grenade launcher or a
 mortar is a definition away (plus its look); P5 can take the smoke clouds over (`sim/smoke-clouds.ts`).
+P7c (entity renderers) has landed (§5.2 P7c, with the recipe for drawing a new entity kind): the world's entities are
+drawn by kind, and thrown grenades and racks' guns with their items' models; the smoke clouds (area entities since
+P5.1) are the next kind to move onto a renderer.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1348,7 +1354,8 @@ export interface EntityRenderer<E extends Entity = Entity> {
 
 One `entities` client system walks `state.entities`, interpolates, applies the fog of war once and calls the
 renderer. Today's `drawGrenades`, the soldier system's dummies and drops and `drawSmokes` become the first renderers
-(the same draw calls and `order` values).
+(the same draw calls and `order` values). As landed in P7c (§5.2 P7c says what changed from this sketch: `update`,
+`drawAfter`, `forget`, the frame's camera view handed to `draw`), with smoke waiting for P5.
 
 **Team, status and mode looks.** `TEAM_LOOKS`: name, CSS colour, and per skin the soldier palette's row — the shader
 takes a palette row (`uP[0].z`), not a team number, so `RAIDER = team < 0.5` goes and N teams are N × skins rows of
@@ -2150,6 +2157,97 @@ sandbox. What P6b and the packages after it need to know:
    Sandbox is today's loadout, spawning, respawn and scoring moved out of `loadout.ts`, `respawn.ts` and `death.ts`;
    `new Sim(map, { mode })`, Sandbox by default.
 
+*Landed* (`c2961f0` the interface, the Sandbox and the actors, `5146727` Team Deathmatch and Deathmatch, `8f9abd4`
+the mode HUD, the URL options and the panel's Mode group; with the playtest round's assists, `587abfa` the sim and
+`d56191c` the scoreboard and the kill feed), as planned: the golden master matched byte for byte at every step (the
+Sandbox is today's rules to the bit; the assists' ledger draws no dice and their event fields are outside the logs),
+and the sandbox's overlay is as it was but for the scoreboard's A column and foot line (assists). Two real modes, not
+the default, prove the interface — Team Deathmatch and Deathmatch, from the "later" list — with unit tests (the
+lifecycle, scoring, the limits, a draw, the freeze, the next match, determinism with bots through an end) and the
+`modes-tdm` / `modes-dm` / `assists` shot scenarios (`tools/scenarios/modes.ts`, Dust Yard, real GPU, bots fighting):
+TDM's bar at 2 – 1 and 3:52, Tab with K · A · D and the goal, the end at 6 – 4 ("Raiders win", the podium, nobody
+moving for a second), the next match at 0 – 0 and 4:00, the last 20 s in red, a match the clock ended ("Task Force
+win", 2 – 3); DM's "You 5th" beside the leader and the top three, one Tab section, "Cobra wins" at 5 with the
+podium; the feed's "Player + Hawk [carbine] Viper" and "Hawk + [flash] Player [carbine] Cobra". What the packages
+after it need to know:
+
+- **Where things are.** `src/sim/teams/`: `modes.ts` (`GameModeDef`, `ModeState` — plain JSON —, `ModeOptions`,
+  `ModeInPlay`; the registry `modes()` — MODES, filled on first use, as `entityKinds()` is, since the modes' modules
+  lead back through the sim — `modeById`, `modeOf`, `addTestMode` for `test-` modes; what the sim asks: `loadoutFor`,
+  `spawnFor`, `respawnDelayOf` (the HUD's respawn prompt asks it too), `isFrozen`, `stepMode`; `relationsOf`),
+  `mode-sandbox.ts` (`SANDBOX`, and the pieces other modes share: `scoreEnemyKill`, `rulesDelay`, `flingGun`),
+  `match.ts` (the matches of the modes that play to a score: `MatchState`, `startMatch`, `tickMatch`, `endMatch`,
+  `nextMatch`, `clearScores`, `matchOf`, `timeLeft`, `nextMatchIn`, `Standings`), `mode-tdm.ts` (`TDM`, `teamLead`),
+  `mode-dm.ts` (`DM`, `soldierLead`, `spawnAway`), `actors.ts` (`actorOf`, `stanceOf`, `SOLDIER_ACTOR`,
+  `SOLDIER_STANCE`, `HasActor`). `src/sim/assists.ts` (the ledger, `assistOf`, `ASSIST`). Content:
+  `content/actors.ts` (`ACTOR_DEFS`: the soldier; `DEFAULT_ACTOR`), `ACTORS` appended to `CONTENT_REGISTRIES`; the
+  `everyone` team (`TEAM_DEFS`: the deathmatch's, spawn group -1 — every spawn point is its —, both sides' kits in
+  violet: `FREE_FOR_ALL`, `TEAM_LOOKS` appended after the test team's, so no palette row moves). The client:
+  `client/looks/mode-huds.ts` (`ModeHudModel`, `ModeScore`, `ModeBanner`, `ModeHud`, `MODE_HUDS`, `modeHudOf`,
+  `modeChoices`), `mode-hud-match.ts` (`tdmHud`, `dmHud`, `ordinal`, `ranks`, `goalText`), `ui/mode-hud.ts` (the view:
+  `barHtml`, `bannerHtml`, `clockText`, `ModeHudView`), `ui/mode-picker.ts` (the panel's Mode group, `modeUrl`),
+  `ui/css/mode.css`.
+- **The state and the tick.** `SimState.mode` (`{ id, state }`: the mode's own, made by its `setup` after the map is
+  populated, again on a reset), `Soldier.actor`, `Soldier.assists`, `Soldier.ledger`; `SimOptions.mode`,
+  `modeOptions` (over the mode's `options`); `createState(…, mode)`; `createSoldier(…, loadout?)` (a sim makes its
+  soldiers bare and dresses them in the mode's loadout, `resetLoadout(uids, s, loadout)`; standalone, the sandbox
+  kit). The mode's rules go under the options' (`{ ...DEFAULT_RULES, ...mode.rules, ...opts.rules }`), its teams
+  and relations unless the options name others (`?teams=`, `?ffa` still work in any mode). The tick: while
+  `frozen` (a match's end) soldiers stand where they are (velocity 0, not stepped: no move, no fire, no pin let
+  go), bots do not think, the dead stay down, the world's phases go on; the mode's `tick` runs in `PHASE.Mode`,
+  after the areas, before team sight. Events appended: `mode` (`what` "end" with the `winner` — a team index in
+  TDM, a soldier id in DM, -1 a draw — or "start"; `match`), `death.assisterId` / `flashAssist`.
+- **Where it differs from §3.9.** `onKill` scores before the `death` event (the order the golden logs hold) and
+  gets the kill's assist (sim/assists.ts); what a body leaves is `onDeath`, after the event and the statuses that
+  end with it (the Sandbox: the flung gun) — a zombie drops nothing, a bomb carrier drops the bomb. `spawnAt` has a
+  fourth argument, `joining` (a soldier joining takes its team's points in turn; one coming back the next after its
+  last: `spawnInTurn`). `setup` gets the options. `frozen` is new (the match's end; later a round's freeze time).
+  There is no `onEvent`: a mode that reacts to events will register a P8 `event` hook — once, at construction
+  (hooks survive a reset: registering them in `setup` would add them again every restart). A null `respawnDelay`
+  keeps the dead down (`NO_RESPAWN`, sim/respawn.ts) until the mode brings them back (`respawn(ctx, s)`: round
+  modes). `TeamDef.actor` is appended and `createSoldier` gives the soldier its team's; the soldier actor's
+  numbers are the crouch round's and today's constants, and the sim reads them — the stance's heights, crouch
+  time, speed, stride and steadiness (`stance.ts`: a function given a soldier reads its actor's, one given an amount
+  the soldier's; `CROUCH` and `BODY_TOP` are the soldier's), the radius and hit points at spawn, the heal cap, the
+  resistance profile (`SOLDIER_PROFILE` is gone), the speed factor — while `carries` and `brain` are data until
+  zombies bring a second of each. `world.clearRound()` is not built: a new match keeps what lies about (the loose
+  guns expire; racks keep theirs: a round mode that clears must refill them too).
+- **The match modes.** `startMatch` copies the knobs (`scoreLimit`, `timeLimit` s, `intermission` s; 0: none) into
+  the state; `tickMatch` ends the match when a side reaches the limit (a tie at the top: a draw) or the clock runs
+  out (the side ahead wins, level is a draw), emits `mode` "end" and freezes play; kills stop scoring (`playing`);
+  after the intermission `nextMatch` zeroes every score (`clearScores`: teams', and every soldier's kills, assists
+  and deaths), forgets the team sightings, respawns everyone — dead or alive, roster order, each `touch`ed in the
+  hash — and emits `mode` "start". TDM: `SANDBOX_TEAMS` (or any number), the sandbox's kit and spawning, 25 kills or
+  10 min, 10 s between matches. DM: `everyone` (`relations: () => REL.Enemy`), 2 s respawns, first to 15, and
+  `spawnAway`: among its spawn points with room, those whose nearest living enemy is at least `SPAWN_AWAY_SHARE`
+  (0.6) as far as the best one's, one dealt by the soldier's id and deaths (no dice).
+- **Assists** (the playtest round, every mode): `damageSoldier` notes an enemy's hit points in the victim's
+  ledger (`noteDamage`), `applyStatus` a solid dose of a status with an `assist` amount (`noteDose`: the blinded
+  whiteout, 0.5); at the kill `assistOf` gives one assist to the other enemy who took the most (41+; a tie to the
+  first), else a flash assist to whoever dosed the latest solid whiteout the victim still stands in (unless it was
+  the killer); none for a teamkill, a suicide or the world; the ledger empties at death and at every spawn. The
+  mode credits it (`scoreEnemyKill`: the match modes only while playing).
+- **The HUD.** A mode's HUD fills `ModeHudModel` — title and goal, score tiles (label, value, colour, mine, lead,
+  rank), a clock (seconds, urgent in the last 30), a short leaderboard, a banner (eyebrow, title in the winner's
+  colour, the local player's outcome, detail, the next match's countdown, a podium) — and `ModeHudView` prints it:
+  the bar at the top centre (the sandbox's rule chips move under it, `#ui.has-mode`), the banner at the centre (the
+  respawn prompt waits while it is up). The sandbox's HUD is null: nothing shows. The scoreboard's foot is the
+  mode's title and goal. A mode's HUD also names the roster a page opens with (`MODE_HUDS[id].bots`: the sandbox's
+  Viper, TDM 2 v 3 with the player, DM five bots; `?bots=` overrides). The page takes `?mode=`, `?limit=`,
+  `?minutes=`; the panel's Mode group reopens the page in another mode (a mode is how a game is made: its teams,
+  roster, rules), dropping the old roster's options.
+- **Adding a mode** (capture the flag, zombies, defusal, hostages): (1) its teams, if new — `TeamDef`s in
+  `content/teams.ts` with a `TeamLook` each (colours, kits: the palette's rows); an actor, if new (`content/actors.ts`:
+  a zombie's hp, speed, heights, `carries: []`, a brain id); (2) a `GameModeDef` module in `src/sim/teams/`
+  (`mode-<id>.ts`) and one line in `modes()`: its teams and relations, rules, options, `setup` (its state: flags,
+  sites, zones spawned as entities there; a round number, money), `loadout`, `spawnAt`, `respawnDelay` (null for
+  round modes: `respawn` them at the round's start), `onKill` (use `scoreEnemyKill` or score otherwise), `onDeath`
+  (`flingGun`; a carried flag or bomb dropped), `frozen` (freeze time), `tick` (its clocks and win checks; the match
+  machinery if it plays to a score); new entity kinds (a flag, a bomb) with their renderers; (3) a mode HUD in
+  `client/looks/` (`mode-hud-<id>.ts`, one line in `MODE_HUDS`): the model from its state — tiles, a clock, a board,
+  a banner. No system, sim step or HUD view changes. Tests: its lifecycle and win conditions in the sim, its HUD's
+  model, a shot scenario of its HUD states.
+
 **P7a — Looks (F7)** (presentation agent, M; from the start: the ids do not change)
 1. Effects, audio, icons: `ITEM_LOOKS` for the eight (`GunLook`, grenade looks, arc colours, `SoundLook`s with the
    `ShotVoice`s, delays, cycle, draw and light), `ICONS` (the glyph paths); effects, cues, synth and the kill feed
@@ -2225,6 +2323,17 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
      muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
   The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
   catalog, add its reference sounds to `audio/catalog.ts`. Give it `bot` hints (P3c) or bots never choose it.
+- **What the Phase 3 guns added** (the pistols, `49af4f2`; the rifles and SMGs use it): a look by mode
+  (`ItemLook.modes`: `ModeLook` — model, fire style, `GunLook`, voice — per `ItemMode` id; `lookOf(item, mode)`,
+  `itemAnchors(item, mode)`, `itemModelRow(item, mode)`; `shot` and `bullet` carry `mode?` for an item with modes, the
+  rig's pose `WeaponPose.mode`, a pickup's instance its own); the `suppressed` fire style (`FireStyle.tracerGlow`; a
+  flash light of 0 is skipped); `HitscanAction.armourPierce` → `DamageInfo.armourPierce` (the kevlar's share is
+  `1 − armourPierce`; absent, the profile's half); a revolver's `cylinder` reload style (`rig/reload-cylinder.ts`),
+  `GunLook.dump` (its empties on `magOut`, and their patter) and the `cylinder` bolt sound; the mechanics' sounds
+  (`SoundLook.charge` "hammer", `toggle` "selector" / "suppressor": `audio/synth-mechanics.ts`, cues `charge` and
+  `toggle` from the `charge`, `busy` and `toggle` events) and hands (`ItemLook.toggle`, `rig/toggle.ts`: a can screwed
+  off and stowed or fetched and screwed on; a charge draws a hammer back on the action channel); `ItemMode.label`
+  (the HUD's "Glock-18 · Burst").
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every
@@ -2262,9 +2371,10 @@ sketch, and what the packages after it need to know:
   shader is gone. A port lies on its side (`RestPose.roll` π/2: its profile — a carbine's grip and curved magazine, a
   shotgun's pump, a rifle's scope and bolt — where the originals read as sticks), on its lowest point, a soft contact
   shadow under it; a legacy model lies as today's did.
-- **Not moved yet** (P7c): grenades in flight and at rest are still the effects track's sprites (`entity-grenade.ts`;
-  the ports are drawn in hand, where the glove hides most of them — `drawLying(…, scale 1.62)` draws a port at the
-  sprites' size, as the arsenal shows); racks still draw their own gun (`entity-props-yard.ts`).
+- **Not moved yet** (P7c, since moved: §5.2 P7c): grenades in flight and at rest are still the effects track's
+  sprites (`entity-grenade.ts`; the ports are drawn in hand, where the glove hides most of them — `drawLying(…, scale
+  1.62)` draws a port at the sprites' size, as the arsenal shows); racks still draw their own gun
+  (`entity-props-yard.ts`).
 - **Cost**: the loop culls in steps — the sphere round the origin, the ray clipped to the model's box, the bins its
   span crosses, each part by its own box (or sphere, turned), a part wholly under a surface already opaque — and
   meets a solid part as an impostor where the full solid would differ by under a pixel; material noise runs only
@@ -2296,6 +2406,94 @@ sketch, and what the packages after it need to know:
 **P7c — Entity renderers (F7)** (S; after P1.5, and P5.1 for smoke)
 1. `ENTITY_RENDERERS` and the `entities` client system; dummies, pickups, projectiles and smoke drawn through it (the
    same calls and order); `entity` / `entityEnd` drop per-entity caches. Stills unchanged.
+
+*Landed* (`4c0cff6` the renderers, `0073246` the thrown pose's tests, `77840b4` one camera view a frame, `07993eb`
+P4's plain shell moved in, `f3d8feb` the HE's size; the `renderers` and `renderers-perf` scenarios before them), as
+planned but for smoke
+(P5.1 has not come): the world's entities are drawn by kind, and grenades and racks' guns are now drawn with their
+items' models. The golden master matched byte for byte at every step (client work only). What the packages after it
+need to know:
+
+- **Where things are.** `src/client/renderers/`: `types.ts` (`EntityRenderer`, `RendererFactory`), `index.ts`
+  (`ENTITY_RENDERERS`: the per-track lists concatenated; `renderers-looks.ts` today), one file per kind — `dummy.ts`,
+  `pickup.ts`, `projectile.ts` —, `thrown.ts` (how a thrown thing is turned and drawn: `ThrownPose`, `drawThrown`),
+  `shell.ts` (the plain shell of a projectile with no model), `orient.ts` (the atlas's turns as quaternions:
+  `fromTurn`, `toTurn`, `slerp`), `fog.ts` (`seenByEye`). The system: `client/systems/entities.ts`, first in the looks
+  list; `__echo.ext.entities.stats()` (drawn and hidden by kind, what each renderer keeps).
+- **Where it differs from §3.10.** `EntityRenderer` is `kind`, `attach?`, `update?(ctx, frame)` (once a frame, seen or
+  not: a dummy's rig and its tracer clock), `visible?`, `draw(ctx, frame, e, pose, out, cam)` (the frame's camera view
+  handed down: one `Camera.view()` a frame, not one an entity), `drawAfter?` (what entities leave behind that is not
+  an entity yet: the smoke canister), `forget?(id, gone)` (called on `entity` — an id a restart reuses starts
+  afresh — and on `entityEnd`), `reset?`, `held?` (what it keeps: the stats, the bounded-memory test), `dispose?`.
+  Renderers are made once per game by factories (they keep per-entity state). The default fog of war is the effects'
+  rule: drawn unless the local eye cannot see it at `pose.z` and it is not the local player's own or a friend's
+  (`friendly`, P6a); what belongs to no team (-1: a dummy, a weapon on the floor) always is, so nothing hides that did
+  not. A rack (`rack`) has no renderer: the prop is the props system's, its gun a `pickup`.
+- **The same calls and order.** Dummies `drawDummy` (5, shadows 4), weapons on the floor `drawLying` (3), grenades'
+  bodies 7 and footprints 1. The system runs in the looks list, so among equal orders its draws come after the
+  soldiers' and the effects' (a dummy's shadow after a soldier's, a grenade's footprint after the arc dots' shadows:
+  both dark). Racked guns are new: 2.5, over their rack (2), under loose weapons (3).
+- **What moved.** Dummies (the rig, the tracer-timed wobble and fall, `dummyReset`) and weapons on the floor with the
+  drop lag (the gun a soldier lets go of as it dies waits for its fall: the pickup renderer keeps its own tracer
+  clock on the same events) left the soldier system, whose stats lost `dummies` and `drops`. Grenades left the
+  effects (`drawGrenades`, `FxEnv.headings` and `canisters` are gone); `drawGrenade` stays as the sprite grenades were
+  drawn as before (the arsenal's originals), and the effects keep the arc, the trail and the bounces. P4's plain shell
+  for a projectile with no model (a test rocket, a 40 mm round, a mortar shell) moved from `systems/projectiles.ts`
+  into `renderers/shell.ts`; the effects there keep the motor's flame, light and smoke, the glow trail and the glint.
+  The rack shader's painted gun is gone, and `ItemLook.rack` is read by nothing (deprecated: it goes once the gun
+  tracks that still set it have landed): an empty rack shows empty until it refills — it showed its gun all along.
+- **Thrown grenades** are their look's model (`ItemLook.model`) at `GrenadeLook.scale` (1.62, the sprites' size; the
+  HE's 1.8, its round body reading smaller than the sprite's egg; `tube` is gone), placed from the sim's `z` (the
+  body's lowest point) as a capsule of the model's bounds. In the air they tumble end over end along their heading
+  (pitch = −angle); down on the floor (the sim rolls them, vz exactly 0, or they rest) they lie on their side —
+  landing faster than `ROLL_SPEED` (0.5 m/s) they roll, the axis across the path, turning with the sim's angle;
+  slower, they flop flat the way they came down and slide to a stop. They settle from one pose to the next over
+  `SETTLE` (0.16 s, a slerp), and when a wall or a blast turns them; a canister rolling back off a wall keeps its axis
+  and rolls the other way. The footprint is the grenade shader's shadow mode as before, sized from the model and
+  foreshortened by the drawn pitch. A smoke grenade's pose is kept one frame past its `entityEnd`, so the `smoke`
+  event hands it to the canister, which lies under its cloud as the grenade came to rest.
+- **The model shader** judges its fog of war at `uP[3].z` (`ModelPlace.floor`: the floor a thing lies on — a rack's
+  top — or the height it flies at), where it used to judge every model on the ground.
+- **Smoke clouds** became area entities (P5.1) while this landed, and no renderer draws them yet: the effects draw
+  the puffs (`effects-blasts.ts` `drawSmokes`, over `world.sightBlockers()`) and the projectile renderer the canister
+  (`drawAfter`, over the same clouds). The hook: an `area` renderer beside the others (`renderers-looks.ts`) that
+  draws a cloud's puffs where `drawSmokes` does now (the puffs are lit particles emitted each frame, so `draw` emits
+  them) and its canister — handed over at the `smoke` event from the pose the projectile renderer keeps a frame past
+  `entityEnd`, as `canisters` takes it now —, then fire and gas by their looks.
+- **Stills** (before on `main` just before this landed, after on the branch; the same scenes on the real GPU, compared
+  by `tools/perf-diff.ts`): in the new `renderers` scenario the range's dummies (wobbling, falling, down) and the
+  weapons on the floor are the same pixel for pixel at noon, golden hour and night; the racks show their guns' models
+  (1.7–1.9 % of a 3 m close-up's pixels differ) and show empty once their gun is taken; grenades differ only where they
+  are (0.1–0.3 % of a 2.5 m close-up), now in 3D — tumbling in flight, rolling or lying flat, the canister under its
+  cloud —, and at play zoom 0.01 %. In `fx-he`, `fx-flash`, `fx-smoke`, `fb-throw` and `fb-push` the world is the
+  same but for the grenades' bodies (the rest of the difference is the HUD, which other tracks changed between the
+  two builds, and the radar's sweep, which runs on real time).
+- **Cost** (`renderers-perf`: sixteen grenades at rest and nine weapons on the floor on the range's earth, 1080p, the
+  entities pass timed whole and without the `model` and `grenade` shaders; two runs each way, alternating, five rounds
+  a run, on a GPU other agents' shot runs shared — the least of each, which the sharing only ever adds to):
+
+  | Entities pass (ms) | before (sprites) | after (models) |
+  | --- | --- | --- |
+  | close up (5 m): whole pass | 0.198 | 0.254 |
+  | — the grenades and guns (whole − without both shaders) | 0.176 | 0.230 |
+  | play zoom (15 m): whole pass | 0.139 | 0.158 |
+  | — the grenades and guns | 0.053 | 0.061 |
+
+  So sixteen grenades drawn as models (the HE still at 1.62 then) cost about 0.05 ms more than their sprites close up
+  and 0.01–0.02 ms at play zoom (under 1 % of a 1080p frame); the medians moved more, with the shared GPU. The CPU
+  side is the loops that moved, plus a quaternion blend per grenade.
+- **Drawing a new entity kind** (a mine, a drone, a vehicle), once its sim kind exists (§3.3):
+  1. a renderer in `src/client/renderers/<kind>.ts`: `kind` its id; `draw` turns the entity and its interpolated
+     pose into draw calls — a model of the atlas through `looks/model-draw.ts` (`drawModel`, `drawLying`;
+     `thrown.ts` `drawThrown` for what tumbles and rolls), or its own entity shader (`render/glsl/entity-*.ts` plus
+     one line in its track's `entities-<track>.ts`);
+  2. what it keeps per entity (a rig, a pose it eases) in a map it clears in `forget` and `reset` and counts in
+     `held`; its own events in `attach` (unsubscribed in `dispose`); what moves between ticks in `update`;
+  3. `visible` only where the default fog of war does not fit (a mine seen by its team only, an area always);
+  4. one line in `renderers-looks.ts`, or in its track's own list (`renderers-<track>.ts`, merged in `index.ts`);
+  5. a test through the entities system (`tests/renderers.test.ts`: `harness({ entities: true })`) and its moments in
+     a shot scenario (`renderers` shows each kind at noon, golden hour and night).
+  Its kind's `interpolate` flag decides whether its pose glides between ticks; nothing else needs to know it.
 
 **P7d — Status looks and loops (F7)** (M; after P2.3)
 1. `STATUS_LOOKS`; `LOOPS` and their budget in the audio director; HUD status icons and the channel bar; a

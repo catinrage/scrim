@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { corpseMotion, CORPSE, displaced, movedPose, shoveCorpse, stepCorpse, type CorpseWorld } from "../src/client/rig/corpse-push";
 import { FALL_TIME } from "../src/client/rig/death";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
-import type { RigPose } from "../src/client/rig/body";
+import { clonePose, type RigPose } from "../src/client/rig/body";
 import { DRAW_SCALE } from "../src/client/rig/space";
 import { dist3 } from "../src/client/rig/vec";
 import { soldierSystem } from "../src/client/systems/soldiers";
@@ -141,7 +141,8 @@ describe("a flashed soldier's pose", () => {
       t += DT;
       rig.update({ x: 5, y: 5, aim: 0, aimX: 11, aimY: 5, inHand: "carbine", grenadeHold: 0, time: t, dt: DT, blind, toFlash });
     }
-    return { pose: rig.pose, t };
+    // A living rig's pose is live (rewritten every frame): keep a copy.
+    return { pose: clonePose(rig.pose), t };
   }
   const headGap = (p: RigPose) => dist3(p.handL, p.head);
 

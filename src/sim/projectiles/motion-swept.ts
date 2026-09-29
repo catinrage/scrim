@@ -22,6 +22,7 @@ import { wobblePhase } from "./motion-rocket";
 import type { Motion, Strike } from "./motions";
 import type { ProjectileEntity } from "./projectile";
 import type { ProjectileDef } from "./types";
+import { gateFor } from "../portals/transit";
 
 /** How far back along its flight a dud is set before the bounce motion takes it (m), just short of the surface. */
 const DUD_BACK = 1e-6;
@@ -38,7 +39,10 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
     integrate,
     fly(ctx, p, def, strike) {
       skips.length = 0;
-      const struck = sweptTick(ctx.map, def, p, p.age - TICK_DT, TICK_DT, wobblePhase(p.id), integrate, ctx, stop, skips);
+      // Through a linked portal it flies on out of the other end (sim/portals/transit.ts): `transit`.
+      const gate = gateFor(ctx, p.id, "projectile");
+      const struck = sweptTick(ctx.map, def, p, p.age - TICK_DT, TICK_DT, wobblePhase(p.id), integrate, ctx, stop, skips, gate);
+      gate?.announce(ctx);
       const quiet = bounceOf(def).bounce;
       // (Each skip counted itself in `bounces`.)
       for (const k of skips) {

@@ -10,12 +10,15 @@
  * - **area** — an area of the payload's definition starts where it went off
  *   (sim/areas/area.ts `startArea`: smoke; fire, gas, a flare …).
  * - **none** — nothing.
+ * - **portal** — a portal opens where it struck a wall face (the portal gun:
+ *   sim/portals/place.ts); anywhere else it fizzles.
  */
 import { startArea } from "../areas/area";
 import type { SimContext } from "../context";
 import type { ItemId } from "../items/types";
 import { blast } from "./blast";
 import { popFlash } from "./flash";
+import { placePortal } from "../portals/place";
 import type { AreaPayload, PayloadDef, PayloadKind } from "./types";
 
 /**
@@ -31,6 +34,11 @@ export interface PayloadSource {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  // appended (the portal gun: what a portal opens on)
+  /** The outward normal of the surface it struck, when it went off striking one (absent: in the air, by its fuse). */
+  readonly nx?: number;
+  readonly ny?: number;
+  readonly nz?: number;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
@@ -46,6 +54,7 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   flashbang: popFlash,
   area,
   none: () => {},
+  portal: placePortal,
 };
 
 /** Set `payload` off at `at`. */

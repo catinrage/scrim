@@ -95,13 +95,24 @@ export function holdOf(look: ItemLook | undefined): HoldPlacement {
 /** How item `id` is held (by its look). */
 export const holdFor = (id: string | null): HoldPlacement => holdOf(lookOf(id));
 
-/** A weapon-frame point in world space, given the weapon's origin, yaw and pitch. */
-export function weaponPoint(origin: { x: number; y: number; z: number }, yaw: number, pitch: number, p: WPoint): { x: number; y: number; z: number } {
+/** A weapon-frame point in world space, given the weapon's origin, yaw and pitch (into `out`, or a new one). */
+export function weaponPoint(
+  origin: { x: number; y: number; z: number },
+  yaw: number,
+  pitch: number,
+  p: WPoint,
+  out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
+): { x: number; y: number; z: number } {
   const cp = Math.cos(pitch);
   const sp = Math.sin(pitch);
   const fx = p.x * cp - p.z * sp;
   const fz = p.x * sp + p.z * cp;
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
-  return { x: origin.x + c * fx - s * p.y, y: origin.y + s * fx + c * p.y, z: origin.z + fz };
+  const x = origin.x + c * fx - s * p.y;
+  const y = origin.y + s * fx + c * p.y;
+  out.x = x;
+  out.y = y;
+  out.z = origin.z + fz;
+  return out;
 }

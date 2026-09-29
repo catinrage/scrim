@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
-import { BODY, MAG_STATE, type RigPose } from "../src/client/rig/body";
+import { BODY, clonePose, MAG_STATE, type RigPose } from "../src/client/rig/body";
 import { ejectAnchor, magAnchor, muzzleAnchor } from "../src/client/rig/anchors";
 import { WEAPON_GEOMETRY, weaponPoint } from "../src/client/rig/holds";
 import { actionLayer, createActions } from "../src/client/rig/actions";
@@ -23,7 +23,8 @@ function drive(rig: SoldierRig, from: { x: number; y: number; t: number }, vx: n
     y += vy * DT;
     t += DT;
     const inp: RigInput = { x, y, aim, aimX: x + Math.cos(aim) * 6, aimY: y + Math.sin(aim) * 6, inHand, grenadeHold: 0, time: t, dt: DT };
-    poses.push(rig.update(inp));
+    // A living rig's pose is live (rewritten every frame): keep copies.
+    poses.push(clonePose(rig.update(inp)));
   }
   return { x, y, t, poses };
 }
@@ -96,7 +97,7 @@ describe("the soldier rig", () => {
   test("a shot kicks the gun back along the aim and springs home", () => {
     const rig = new SoldierRig(2, 5, 5, 0);
     let at = drive(rig, { x: 5, y: 5, t: 0 }, 0, 0, 0, 0.8);
-    const rest = rig.pose.weapon.origin;
+    const rest = { ...rig.pose.weapon.origin };
     rig.onShot(at.t, "carbine");
     at = drive(rig, at, 0, 0, 0, 0.04);
     expect(rig.pose.weapon.origin.x).toBeLessThan(rest.x - 0.01);

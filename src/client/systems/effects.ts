@@ -4,7 +4,8 @@
  * warps, shake and kick, decals and post layers. Handlers live in
  * effects-guns (shots, tracers, casings, near misses, reloads),
  * effects-impacts (walls, floors, bodies, deaths, footsteps), effects-grenades
- * (grenades in flight, the predicted arc, bounces), effects-blasts (HE,
+ * (the predicted arc, trails, bounces: the grenades themselves are the
+ * projectile renderer's, client/renderers/), effects-blasts (HE,
  * flashbang, smoke clouds) and effects-post (damage, low HP, scope,
  * whiteout). Enemies' effects the local eye cannot see are not drawn (the
  * fog of war); explosion light always is.

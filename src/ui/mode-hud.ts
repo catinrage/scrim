@@ -1,0 +1,85 @@
+/**
+ * The game mode's HUD (P6b): prints the generic mode-HUD model
+ * (client/looks/mode-huds.ts `ModeHudModel`, which each mode's HUD fills) —
+ * the bar at the top centre (the mode and its goal over score tiles in their
+ * sides' colours with the clock in their middle, and a short leaderboard
+ * under them) and the banner at the centre when a match ends (who won, how,
+ * the podium, the next match's countdown). The sandbox has no model: both
+ * stay hidden, and the overlay is as it was. Markup comes from pure
+ * functions (tested); the DOM is written only when it changes.
+ */
+import type { ModeBanner, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
+import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
+
+/** m:ss, counting up to the next whole second (the clock reads 0:00 only when time is up). */
+export function clockText(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds - 1e-9));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** A colour for a `--team` custom property (none: the stylesheet's default). */
+const team = (color: string | null): string => (color ? ` style="--team:${escapeHtml(color)}"` : "");
+
+/** A score tile on the bar. */
+function tile(s: ModeScore): string {
+  const cls = `mode-tile${s.mine ? " is-mine" : ""}${s.lead ? " is-lead" : ""}`;
+  const note = s.note ? `<span class="mode-tile-note">${escapeHtml(s.note)}</span>` : "";
+  return `<span class="${cls}"${team(s.color)}><span class="mode-tile-name">${escapeHtml(s.label)}${note}</span><span class="mode-tile-score">${s.value}</span></span>`;
+}
+
+/** A row of a leaderboard or the podium: place, name, score. */
+function place(s: ModeScore): string {
+  return `<li class="mode-place${s.mine ? " is-mine" : ""}"${team(s.color)}><span class="mode-rank">${s.rank}</span><span class="mode-place-name">${escapeHtml(s.label)}</span><span class="mode-place-score">${s.value}</span></li>`;
+}
+
+/** The bar's markup: caption, the tiles with the clock in their middle, the leaderboard. */
+export function barHtml(m: ModeHudModel): string {
+  const half = Math.ceil(m.scores.length / 2);
+  const clock = m.clock ? `<span class="mode-clock${m.clock.urgent ? " is-urgent" : ""}">${clockText(m.clock.seconds)}</span>` : `<span class="mode-clock mode-clock--none">·</span>`;
+  const tiles = [...m.scores.slice(0, half).map(tile), clock, ...m.scores.slice(half).map(tile)].join("");
+  const board = m.board.length > 0 ? `<ol class="mode-board">${m.board.map(place).join("")}</ol>` : "";
+  return `<p class="mode-caption">${escapeHtml(m.title)}<span class="mode-goal">${escapeHtml(m.goal)}</span></p><div class="mode-scores">${tiles}</div>${board}`;
+}
+
+/** The banner's markup: eyebrow, the winner in its colour, how, the podium, the countdown. */
+export function bannerHtml(b: ModeBanner): string {
+  const podium = b.podium.length > 0 ? `<ol class="mode-podium">${b.podium.map(place).join("")}</ol>` : "";
+  const next = b.next !== null ? `<p class="mode-next">Next match in <span class="mode-next-count">${Math.ceil(b.next)}</span></p>` : "";
+  return `<p class="eyebrow mode-eyebrow">${escapeHtml(b.eyebrow)}</p><h2 class="mode-title"${team(b.color)}>${escapeHtml(b.title)}</h2><p class="mode-detail">${escapeHtml(b.detail)}</p>${podium}${next}`;
+}
+
+export class ModeHudView {
+  readonly bar: HTMLElement;
+  readonly banner: HTMLElement;
+  private readonly w = new Writer();
+  private readonly root: HTMLElement;
+
+  constructor(mount: HTMLElement) {
+    this.root = mount;
+    this.bar = fromHtml(`<section class="mode-bar" data-ui="mode-bar" aria-label="Match" hidden></section>`);
+    this.banner = fromHtml(`<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div></section>`);
+    mount.append(this.bar, this.banner);
+  }
+
+  /** Show the mode's HUD now (null: none — the sandbox). */
+  render(m: ModeHudModel | null): void {
+    show(this.bar, !!m);
+    this.root.classList.toggle("has-mode", !!m);
+    const b = m?.banner ?? null;
+    show(this.banner, !!b);
+    // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
+    this.root.classList.toggle("has-mode-banner", !!b);
+    this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
+    if (!m) return;
+    this.w.html(this.bar, barHtml(m));
+    if (b) {
+      this.w.data(this.banner, "outcome", b.outcome);
+      this.w.html(part(this.banner, "mode-banner-body"), bannerHtml(b));
+    }
+  }
+
+  /** The banner is up (the centre is the mode's: the respawn prompt waits). */
+  get bannerShown(): boolean {
+    return !this.banner.hidden;
+  }
+}

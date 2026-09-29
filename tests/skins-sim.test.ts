@@ -18,7 +18,7 @@ const bots = (s: Sim, team: number, n: number) => Array.from({ length: n }, (_, 
 
 /** A test team with two looks (its definition's `skins`). */
 const DUO = "test-duo-skins";
-if (!TEAMS.find(DUO)) TEAMS.add({ id: DUO, name: "Duo", skins: 2, spawns: 1, roster: { names: ["A", "B"], primaries: [] } });
+if (!TEAMS.find(DUO)) TEAMS.add({ id: DUO, name: "Duo", skins: 2, spawns: 1, roster: { names: ["A", "B"], primaries: [] }, actor: "soldier" });
 
 describe("skin table (sim/skins.ts)", () => {
   test("a skin is one of its team's (the sandbox's two have four each), else the classic look", () => {

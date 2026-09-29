@@ -35,8 +35,12 @@ export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade";
 export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
-/** What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can. */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed";
+/**
+ * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
+ * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
+ * projectile's look, client/looks/portal/).
+ */
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -49,6 +53,8 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder";
 export type ToggleStyleId = "selector" | "suppressor";
 /** What a charge sounds like as it builds: a revolver's hammer drawn back. */
 export type ChargeSoundId = "hammer";
+/** What a launch sounds like (audio/synth-portal.ts): a portal bolt leaving the gun's emitter. */
+export type LaunchSoundId = "portal";
 
 /** A tweak to its hold's grip spot (m, in the aim frame): a longer gun sits a little further forward and up. */
 export interface HoldOffset {
@@ -154,6 +160,9 @@ export interface SoundLook {
   readonly charge?: ChargeSoundId;
   /** A toggle (a fire selector's click; a suppressor's thread, then its seat). */
   readonly toggle?: ToggleStyleId;
+  // appended (the portal gun)
+  /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap. */
+  readonly launch?: LaunchSoundId;
 }
 
 /** Everything a player sees and hears of an item (ITEM_LOOKS, by the item's id). */

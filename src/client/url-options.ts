@@ -15,10 +15,26 @@
  *    `test-yard`);
  *  - `?teams=a,b,c` — the teams in play, by index (TEAMS ids: default
  *    `raiders,taskforce`; the player is on the first); `?ffa` — everyone
- *    hostile, each team to itself too (a free-for-all).
+ *    hostile, each team to itself too (a free-for-all);
+ *  - `?difficulty=easy|normal|hard|expert` — how well bots fight
+ *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored);
+ *  - `?solid=0|1` — soldiers pass through each other (0), or can't (1: the
+ *    default);
+ *  - `?mode=tdm|dm` — a game mode (sim/teams/modes.ts; default the sandbox):
+ *    Team Deathmatch or Deathmatch, with `?limit=N` (the score that wins; 0:
+ *    none) and `?minutes=M` (the time limit; 0: none) over its own.
  */
 import { mapById } from "../maps";
+import { BOT_DIFFICULTIES } from "../sim/content";
+import { modes } from "../sim/teams/modes";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
+
+/** A number from the query, if it is one (≥ 0). */
+function count(params: URLSearchParams, key: string): number | null {
+  const raw = params.get(key);
+  const n = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const manual = params.has("manual");
@@ -31,5 +47,14 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const teams = (params.get("teams") ?? "").split(",").filter((t) => t !== "");
   if (teams.length > 0) opts.teams = teams;
   if (params.has("ffa")) opts.freeForAll = true;
+  const difficulty = (params.get("difficulty") ?? "").toLowerCase();
+  if (BOT_DIFFICULTIES.has(difficulty)) opts.settings = { ...opts.settings, botDifficulty: difficulty };
+  const solid = params.get("solid");
+  if (solid !== null) opts.settings = { ...opts.settings, solidSoldiers: solid !== "0" && solid !== "off" && solid !== "false" };
+  const mode = params.get("mode");
+  if (mode && modes()[mode]) opts.mode = mode;
+  const limit = count(params, "limit");
+  const minutes = count(params, "minutes");
+  if (limit !== null || minutes !== null) opts.modeOptions = { ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };
   return opts;
 }

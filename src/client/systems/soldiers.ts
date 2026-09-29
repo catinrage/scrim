@@ -9,7 +9,9 @@
  *
  * A blow is felt when its tracer arrives (client/tracer.ts): the flinch and
  * the fall wait for it, and the rig keeps the gun in hand meanwhile (the gun
- * the fallen lets go of waits for the fall too: renderers/pickup.ts).
+ * the fallen lets go of waits for the fall too: renderers/pickup.ts). So does
+ * the aim punch: each body is drawn facing its aim plus its punch as shown
+ * (client/shown-punch.ts), which the crosshair and the scope read too.
  *
  * A body goes down on its own floor, short of walls and props: along the
  * killing blow when there is room, else turned along the wall, lying flat
@@ -41,7 +43,7 @@ import { lookOf } from "../looks";
 import { paletteRow, teamLook } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
-import type { RigPose } from "../rig/body";
+import { clonePose, type RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
@@ -51,6 +53,7 @@ import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
@@ -133,6 +136,10 @@ export function soldierSystem(): ClientSystem {
   let now = 0;
   /** Flinches and falls wait for the tracer (keys: `s<id>`); `at` is told in frame time. */
   const tracers = new TracerClock();
+  /** Each soldier's aim punch as shown: a blow's joins it as its tracer lands. */
+  const punches = new ShownPunch();
+  /** The local player's aim point, turned by its punch (reused). */
+  const aimAt = { x: 0, y: 0 };
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -152,11 +159,13 @@ export function soldierSystem(): ClientSystem {
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
     unsub.push(tracers.follow(ev));
+    publishPunches(punches);
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
       if (!s) return;
-      // A fall still waiting for its tracer is shown first (it leaves a corpse).
+      // A fall still waiting for its tracer is shown first (it leaves a corpse); the sim's punch starts over.
       tracers.flush(`s${e.soldierId}`);
+      punches.forget(e.soldierId);
       const b = bodyOf(s);
       if (b.rig.dead) keepCorpse(b, s, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
@@ -173,7 +182,12 @@ export function soldierSystem(): ClientSystem {
     // A dummy's blows are its renderer's (renderers/dummy.ts).
     on("hit", (e) => {
       if (e.targetKind === "dummy") return;
-      tracers.when(`s${e.targetId}`, e.attackerId, e.source, e.x, e.y, () => bodies.get(e.targetId)?.rig.onHit(e.angle, e.damage + e.armourDamage));
+      const hitAt = t();
+      tracers.when(`s${e.targetId}`, e.attackerId, e.source, e.x, e.y, () => {
+        bodies.get(e.targetId)?.rig.onHit(e.angle, e.damage + e.armourDamage);
+        // The jolt to its aim, where the sim's spring has taken it by now (sim/punch.ts).
+        if (e.punch !== undefined) punches.land(e.targetId, e.punch, now - hitAt);
+      });
     });
     on("death", (e) => {
       if (e.victimKind === "dummy") return;
@@ -186,11 +200,13 @@ export function soldierSystem(): ClientSystem {
     on("explode", (e) => blasts.push({ x: e.x, y: e.y, z: e.z }));
     on("leave", (e) => {
       tracers.cancel(`s${e.soldierId}`);
+      punches.forget(e.soldierId);
       bodies.delete(e.soldierId);
       flashes.delete(e.soldierId);
       publishPose(e.soldierId, null);
     });
     on("reset", () => {
+      punches.clear();
       bodies.clear();
       corpses.length = 0;
       blasts.length = 0;
@@ -207,11 +223,15 @@ export function soldierSystem(): ClientSystem {
       corpses: () => corpses.length,
       /** Does the rig show soldier `id` fallen? (Its fall waits for the killing tracer.) */
       fallen: (id: number) => bodies.get(id)?.rig.dead ?? false,
+      /** How much soldier `id` breathes idly (rig/breath.ts: 0 moving or busy .. 1 standing still). */
+      breathing: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.breathing ?? 0,
     });
   }
 
   function keepCorpse(b: Body, s: Soldier, key: string): void {
-    corpses.push({ key, side: { id: s.id, team: s.team }, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
+    // A copy: the rig goes on (a fall just flushed may still have its live, standing pose).
+    const pose = clonePose(b.rig.pose);
+    corpses.push({ key, side: { id: s.id, team: s.team }, pose, shown: pose, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -251,6 +271,8 @@ export function soldierSystem(): ClientSystem {
 
   function update(ctx: ClientContext, frame: FrameInfo): void {
     now = frame.time;
+    // The shown punches move on to now; then the blows whose tracers land join them at their age.
+    punches.step(frame.dt);
     tracers.advance(frame.dt, frame.time);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
@@ -263,10 +285,12 @@ export function soldierSystem(): ClientSystem {
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
-      // The local soldier faces the live cursor: no tick of latency on the aim.
-      const aim = local ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle;
-      const aimX = local ? frame.aim.x : interp.x + Math.cos(aim) * s.aimDist;
-      const aimY = local ? frame.aim.y : interp.y + Math.sin(aim) * s.aimDist;
+      // The local soldier faces the live cursor: no tick of latency on the aim. A hit's punch turns it (and its aim point).
+      const punch = s.alive ? punches.of(s.id) : 0;
+      const aim = (local ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
+      if (local) punchedPoint(interp.x, interp.y, frame.aim.x, frame.aim.y, punch, aimAt);
+      const aimX = local ? aimAt.x : interp.x + Math.cos(aim) * s.aimDist;
+      const aimY = local ? aimAt.y : interp.y + Math.sin(aim) * s.aimDist;
       // The rig works in body space (rig/space.ts: the draw scale about the world's origin).
       const pose = b.rig.update({
         x: toBody(interp.x),
@@ -363,6 +387,7 @@ export function soldierSystem(): ClientSystem {
       for (const u of unsub) u();
       unsub.length = 0;
       clearPoses();
+      publishPunches(null);
     },
   };
 }

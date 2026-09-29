@@ -16,6 +16,7 @@ import { traceLine } from "../hitscan";
 import { aimedLaunch, launchProjectile } from "../projectiles/launch";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
+import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { ItemDef, ProjectileAction } from "./types";
@@ -34,7 +35,7 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   const h = w.hands;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   const aim = rays[0] ?? center;
   item.mag--;

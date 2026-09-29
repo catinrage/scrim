@@ -31,8 +31,8 @@ export interface EntityRenderer<E extends Entity = Entity> {
   /** Draw one entity at its interpolated pose (the renderer may move `pose`: it is the frame's scratch); `cam`: the frame's view. */
   draw(ctx: ClientContext, frame: FrameInfo, e: E, pose: Pose, out: DrawLists, cam: CameraView): void;
   /**
-   * Once a frame after the world's entities: what they left behind that is not an entity (yet) — the smoke
-   * grenade's canister under its cloud until the areas framework (P5) makes clouds entities.
+   * Once a frame after the world's entities: what they left behind that no renderer draws — the smoke grenade's
+   * canister under its cloud, until an `area` renderer draws the clouds (index.ts).
    */
   drawAfter?(ctx: ClientContext, frame: FrameInfo, out: DrawLists, cam: CameraView): void;
   /** Forget what it keeps for entity `id`: it joined the world (an id reused after a restart) or left it. */

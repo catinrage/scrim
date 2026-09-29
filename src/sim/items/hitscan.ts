@@ -5,7 +5,9 @@
  * `whizz` of soldiers it passed close to, its `bullet` (tracer), and what it
  * did at the end — an `impact` on a wall or the floor, or a `hit` on a body.
  * A bullet through a smoke cloud carves a tunnel along its line
- * (`smokeCarve`, sim/smoke-carve.ts).
+ * (`smokeCarve`, sim/smoke-carve.ts). A round that hits a soldier jolts its
+ * aim by its ammunition's `punch` (sim/punch.ts); the rounds leave along the
+ * wielder's aim, the shooter's own punch included.
  *
  * Bullets leave the wielder's muzzle height (a soldier's chest: AIM_HEIGHT
  * standing, lower crouched, sim/stance.ts) and fly through the aim point
@@ -21,8 +23,10 @@ import { AMMO } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
+import { PUNCH } from "../punch";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
+import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
@@ -30,6 +34,7 @@ import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef, ItemId } from "./types";
 import { mountOf, type Wielder } from "./wielder";
+import { roundInto, roundOnward } from "../portals/rounds";
 
 /** What an item without modes adds to its events: nothing. */
 const NO_MODE = {} as const;
@@ -53,7 +58,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   item.mag--;
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
@@ -86,28 +91,18 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const start = Math.min(muzzle, r.t);
     const x0 = w.x + Math.cos(angle) * start;
     const y0 = w.y + Math.sin(angle) * start;
-    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode });
+    // Into a linked portal's opening: it flies on out of the other end (sim/portals/rounds.ts).
+    const link = roundInto(ctx, r);
+    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, ...(link ? { portal: link.from.id } : NO_PORTAL) });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
     carveBullet(ctx, w.x, w.y, r.x, r.y);
+    if (link) {
+      roundOnward(ctx, w, def, action, item, link, r, angle, tracer, mode, heard);
+      continue;
+    }
     if (r.target) {
       const target = r.target;
-      applyDamage(ctx, target.id, {
-        attackerId: w.id,
-        source: weapon,
-        damage: falloffDamage(action, r.t),
-        angle,
-        x: r.x,
-        y: r.y,
-        z: r.z,
-        distance: r.t,
-        type: action.damageType,
-        penetration: penetrationOf(def),
-        byId: w.mountId,
-        fromAbove: false,
-        // How far off its centre the ray passed: the body's hit zone (sim/damage/profiles.ts).
-        offset: rayOffset(target, w.x, w.y, angle),
-        ...(action.armourPierce !== undefined ? { armourPierce: action.armourPierce } : {}),
-      });
+      roundHits(ctx, w, def, action, item, target, r, angle, w.x, w.y, r.t);
       // A body that just fell no longer stops (or hears) the next pellet.
       if (!standing(ctx, target)) {
         targets = targets.filter((t) => t !== target);
@@ -118,6 +113,47 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     }
   }
   afterShot(h, action);
+}
+
+/** No portal on a bullet's way (most rounds): nothing appended to its event. */
+const NO_PORTAL: { readonly portal?: number } = {};
+
+/**
+ * A round of `action` from `item` strikes body `target` where line `r` ended, flying along `angle` from (ox, oy) —
+ * the muzzle's ray, or a portal's other end —, `distance` m in all (its falloff).
+ */
+export function roundHits(
+  ctx: SimContext,
+  w: Wielder,
+  def: ItemDef,
+  action: HitscanAction,
+  item: ItemInstance,
+  target: Target,
+  r: RayResult & { z: number },
+  angle: number,
+  ox: number,
+  oy: number,
+  distance: number,
+): void {
+  applyDamage(ctx, target.id, {
+    attackerId: w.id,
+    source: def.id,
+    damage: falloffDamage(action, distance),
+    angle,
+    x: r.x,
+    y: r.y,
+    z: r.z,
+    distance,
+    type: action.damageType,
+    penetration: penetrationOf(def),
+    byId: w.mountId,
+    fromAbove: false,
+    // How far off its centre the ray passed: the body's hit zone (sim/damage/profiles.ts).
+    offset: rayOffset(target, ox, oy, angle),
+    ...(action.armourPierce !== undefined ? { armourPierce: action.armourPierce } : {}),
+    // The round jolts the aim of a soldier it hits (sim/punch.ts).
+    punch: punchOf(def, item),
+  });
 }
 
 /**
@@ -136,12 +172,18 @@ function penetrationOf(def: ItemDef): number {
   return round === undefined ? 0 : AMMO.get(round).penetration;
 }
 
+/** The aim punch per point of damage of the round `item` is loaded with (its ammunition's; else its first type's, else PUNCH's). */
+function punchOf(def: ItemDef, item: ItemInstance): number {
+  const round = AMMO.find(item.ammo) ?? AMMO.find(def.ammo?.types[0] ?? "");
+  return round?.punch ?? PUNCH.perPoint;
+}
+
 /**
  * A bullet that ended on a solid (its face, where it met it — or its top, had
  * it come down into one) or, at the end of its range, on the ground under it:
  * the floor, or the top of a low block it was passing over.
  */
-function emitImpact(ctx: SimContext, w: Wielder, weapon: ItemId, r: RayResult, angle: number): void {
+export function emitImpact(ctx: SimContext, w: Wielder, weapon: ItemId, r: RayResult, angle: number): void {
   const map = ctx.map;
   const hit = r.wall;
   if (r.end === "wall" && hit) {

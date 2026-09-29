@@ -7,6 +7,7 @@
 @import "./ui/css/panel.css";
 @import "./ui/css/give.css";
 @import "./ui/css/radar.css";
+@import "./ui/css/mode.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

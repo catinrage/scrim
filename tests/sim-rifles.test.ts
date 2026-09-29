@@ -161,6 +161,8 @@ function hitsToKill(d: ItemDef, zone: Zone, armour: number, distance = 0): numbe
       fromAbove: false,
       offset: ZONE[zone],
       distance,
+      // As the hitscan hands it on (sim/items/hitscan.ts): the share of the round through kevlar.
+      ...(f.armourPierce !== undefined ? { armourPierce: f.armourPierce } : {}),
     });
   }
   return n;
@@ -184,18 +186,21 @@ describe("time to kill", () => {
     });
   });
 
-  test("against 100 kevlar (half of each round taken while it lasts): the AK, M4A4 and M4A1-S hit hardest", () => {
+  test("against 100 kevlar (armourPierce: CS2's armour penetration): CS2's armoured chest shots, the AK's centre hits still three", () => {
     const table = Object.fromEntries(RIFLES.map((d) => [d.id, (["centre", "body", "graze"] as const).map((z) => hitsToKill(d, z, 100))]));
     expect(table).toEqual({
-      galil: [6, 7, 9],
-      famas: [6, 7, 9],
-      ak47: [5, 6, 8],
-      m4a4: [5, 6, 8],
-      m4a1s: [5, 6, 7],
-      sg553: [6, 7, 9],
-      aug: [6, 8, 10],
-      f2000: [5, 7, 9],
+      galil: [4, 5, 6],
+      famas: [4, 5, 6],
+      ak47: [3, 4, 5],
+      m4a4: [4, 5, 6],
+      m4a1s: [3, 4, 5],
+      sg553: [3, 4, 5],
+      aug: [4, 4, 6],
+      f2000: [4, 5, 6],
     });
+    // CS2's: the AK, the M4A1-S, the SG 553 and the AUG four chest rounds through a vest; the M4A4, Galil and FAMAS five.
+    const pierce = Object.fromEntries(RIFLES.map((d) => [d.id, fire(d).armourPierce]));
+    expect(pierce).toEqual({ galil: 0.775, famas: 0.7, ak47: 0.775, m4a4: 0.7, m4a1s: 0.7, sg553: 1, aug: 0.9, f2000: 0.75 });
   });
 
   test("the times: the AK and the M4A1-S kill in 0.2 s held on the body, the fast F2000 in 0.24 s, the slow SG 553 last", () => {
@@ -274,6 +279,58 @@ describe("fire rates and the FAMAS's fire selector", () => {
     expect(burst.spread.perShot).toBeLessThan(auto.spread.perShot / 2);
     expect(Math.max(...burst.recoil.slice(0, 3).map(Math.abs))).toBeLessThan(Math.max(...auto.recoil.slice(0, 3).map(Math.abs)));
     expect(burst.damage).toBe(auto.damage);
+  });
+});
+
+describe("the M4A1-S's suppressor", () => {
+  test("on as it comes; Alt screws it off over 1.6 s with the hands busy, and on again; each shot says its mode", () => {
+    const { sim, s } = shooter("m4a1s");
+    expect(held(s)!.mode).toBe(0);
+    expect(M4A1S.modes!.map((m) => [m.id, m.tags])).toEqual([
+      ["suppressed", ["silenced"]],
+      ["bare", []],
+    ]);
+    const log = runTicks(sim, Math.round(1.7 / TICK_DT), (i) => new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Alt : BUTTON.Fire })]]));
+    const busy = of(log, "busy").map((e) => [e.state, e.what, e.item]);
+    expect(busy).toEqual([
+      ["start", "toggle", "m4a1s"],
+      ["done", "toggle", "m4a1s"],
+    ]);
+    expect(held(s)!.mode).toBe(1);
+    // No round while the hands turn the can; then Fire, held, fires bare.
+    const shots = of(log, "shot");
+    const done = of(log, "busy").find((e) => e.state === "done")!.at;
+    expect(shots.every((e) => e.at > done)).toBe(true);
+    const bare = of(runTicks(sim, 20, () => new Map([[s.id, cmd({ aimAngle: UP, buttons: BUTTON.Fire })]])), "shot");
+    expect(bare.length).toBeGreaterThan(0);
+    expect(bare.every((e) => e.mode === 1)).toBe(true);
+    runTicks(sim, 30, () => new Map([[s.id, cmd({ aimAngle: UP })]]));
+    runTicks(sim, Math.round(1.7 / TICK_DT), (i) => new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    expect(held(s)!.mode).toBe(0);
+  });
+
+  test("bare it loses reach, opens wider and kicks harder; its damage and rate stay", () => {
+    const on = fire(M4A1S);
+    const off = fireOf(M4A1S, { mode: 1 }) as HitscanAction;
+    expect(off.falloff).toBeLessThan(on.falloff);
+    expect(off.spread.base).toBeGreaterThan(on.spread.base);
+    expect(Math.max(...off.recoil.map(Math.abs))).toBeGreaterThan(Math.max(...on.recoil.map(Math.abs)));
+    expect([off.damage, off.trigger.rpm, off.armourPierce]).toEqual([on.damage, on.trigger.rpm, on.armourPierce]);
+  });
+
+  test("bots hear it through its can only close by (10 m), bare as any gun (30 m)", () => {
+    for (const [mode, heard] of [
+      [0, false],
+      [1, true],
+    ] as const) {
+      const sim = arena();
+      const bot = addAt(sim, 3.5, 2.5, { team: 1, isBot: true, name: "bot", aim: Math.PI });
+      const s = addAt(sim, 20.5, 8.5, { team: 0, aim: UP });
+      arm(sim, s, "m4a1s");
+      held(s)!.mode = mode;
+      runTicks(sim, 30, () => new Map([[s.id, cmd({ aimAngle: UP, buttons: BUTTON.Fire })], [bot.id, cmd({ aimAngle: Math.PI })]]));
+      expect({ mode, searching: bot.bot!.mode === "search" }).toEqual({ mode, searching: heard });
+    }
   });
 });
 

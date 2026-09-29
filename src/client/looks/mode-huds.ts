@@ -1,0 +1,101 @@
+/**
+ * Mode HUDs (docs/design/foundation.md §3.10 "HUD and icons": `MODE_HUDS`;
+ * P6b): what the HUD shows of the game mode in play, by its id — a small,
+ * generic model every mode's HUD fills and one view prints (ui/mode-hud.ts):
+ * a bar at the top centre (the mode's name and goal, score tiles for its
+ * sides, a clock, a short leaderboard) and a banner at the centre (a match's
+ * end: who won, how, the podium, the next match's countdown). Capture the
+ * flag's flags, zombies' waves, defusal's rounds and bomb and the hostages
+ * plug in the same way: a mode HUD reading its own state
+ * (`state.mode.state`), filling this model.
+ *
+ * A code registry (a HUD is a function of the state), keyed by the sim's
+ * mode ids; the sandbox shows nothing (its HUD is null). Each mode HUD also
+ * says how many bots a page opens with in it (`?bots=` overrides).
+ */
+import type { SimState } from "../../sim/state";
+import { DEFAULT_MODE, modes } from "../../sim/teams/modes";
+import type { BotRoster } from "../game";
+import { dmHud, tdmHud } from "./mode-hud-match";
+
+/** What a mode HUD reads: the sim's state. */
+export type ModeView = Readonly<Pick<SimState, "mode" | "teams" | "relations" | "soldiers" | "time">>;
+
+/** A score on the bar, the leaderboard or the podium: a team's or a soldier's. */
+export interface ModeScore {
+  /** "Raiders", "Viper", "You". */
+  readonly label: string;
+  readonly value: number;
+  /** Its colour (its team look's CSS); null: plain bone. */
+  readonly color: string | null;
+  /** The local player's side (its team, or itself). */
+  readonly mine: boolean;
+  /** Ahead of everyone else (not level with anyone). */
+  readonly lead: boolean;
+  /** Its place (1: first; ties share one); 0: not ranked. */
+  readonly rank: number;
+  /** A small word beside its label, in the plain face: a deathmatch player's place ("5th"). */
+  readonly note?: string;
+}
+
+/** The banner at a match's end. */
+export interface ModeBanner {
+  /** Small caps over the title: "Match over". */
+  readonly eyebrow: string;
+  /** "Raiders win", "Viper wins", "You win", "Draw". */
+  readonly title: string;
+  /** The winner's colour (its team look's); null: bone (a draw). */
+  readonly color: string | null;
+  /** How it went for the local player: its tone. */
+  readonly outcome: "win" | "loss" | "draw";
+  /** How it was won: "25 – 19 · the score limit". */
+  readonly detail: string;
+  /** Seconds until the next match (null: none comes). */
+  readonly next: number | null;
+  /** The match's best (up to three), first first. */
+  readonly podium: readonly ModeScore[];
+}
+
+/** The HUD of a mode now (generic: every mode's HUD fills one). */
+export interface ModeHudModel {
+  /** The mode's name: "Team Deathmatch". */
+  readonly title: string;
+  /** What wins: "First to 25". */
+  readonly goal: string;
+  /** Time left (s) and whether it is running out; null: no clock. */
+  readonly clock: { readonly seconds: number; readonly urgent: boolean } | null;
+  /** The bar's tiles, left to right (the clock sits in their middle). */
+  readonly scores: readonly ModeScore[];
+  /** A short leaderboard under the bar (a deathmatch's top and the local player); empty: none. */
+  readonly board: readonly ModeScore[];
+  /** The banner at the centre (a match's end); null while it plays. */
+  readonly banner: ModeBanner | null;
+}
+
+/** A mode's HUD: its model now, for local soldier `localId` (null: nothing to show), and the bots a page opens with. */
+export interface ModeHud {
+  /** The mode it shows (the sim's MODES id). */
+  readonly id: string;
+  /** The bots a page opens with in this mode, per team in play (?bots= overrides; client/game.ts). */
+  readonly bots: BotRoster;
+  model(view: ModeView, localId: number): ModeHudModel | null;
+}
+
+/** The sandbox: nothing of its own on the HUD, the sandbox's one enemy (Viper). */
+const SANDBOX_HUD: ModeHud = { id: DEFAULT_MODE, bots: [0, 1], model: () => null };
+
+/** Every mode's HUD, by mode id. */
+export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
+  [SANDBOX_HUD.id]: SANDBOX_HUD,
+  tdm: { id: "tdm", bots: [2, 3], model: tdmHud },
+  dm: { id: "dm", bots: [5], model: dmHud },
+};
+
+/** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */
+export const modeHudOf = (id: string): ModeHud => MODE_HUDS[id] ?? { ...SANDBOX_HUD, id };
+
+/** The modes a page can play, in the order a picker lists them: id and name (the sim's). */
+export const modeChoices = (): readonly { readonly id: string; readonly name: string }[] =>
+  Object.keys(MODE_HUDS)
+    .filter((id) => modes()[id])
+    .map((id) => ({ id, name: modes()[id]!.name }));

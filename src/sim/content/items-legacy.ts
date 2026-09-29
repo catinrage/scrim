@@ -103,7 +103,8 @@ export const LONGSHOT: ItemDef = {
     range: 120,
     falloff: 0.99,
     falloffStart: 0,
-    spread: { base: 0.09, scoped: 0, moving: 0.16, perShot: 0.08, max: 0.2, recovery: 0.35 },
+    // Unscoped a gamble (the playtest round): its spread grows with the pointer's distance, as every sniper's does.
+    spread: { base: 0.09, scoped: 0, moving: 0.16, perShot: 0.08, max: 0.2, recovery: 0.35, hip: { perMetre: 0.005, max: 0.22 } },
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,

@@ -11,9 +11,12 @@
  * sim/pickup.ts: the give-weapon picker) and refill (the picker's restock,
  * silent as setSkin) are the last.
  *
- * A sim is made with its teams and how they stand toward each other
- * (`SimOptions.teams`, `relations`; sim/teams/teams.ts): the sandbox's two by
- * default. A reset keeps them.
+ * A sim is made with its game mode (`SimOptions.mode`, sim/teams/modes.ts:
+ * the Sandbox by default), which gives it its teams and how they stand toward
+ * each other (sim/teams/teams.ts; `SimOptions.teams`, `relations` may name
+ * others), the rules it plays with (under `SimOptions.rules`), its loadouts,
+ * spawning, respawn, scoring and win conditions, and its own state
+ * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
 import { Emitter } from "../core/events";
 import { hearEvent } from "./bot-senses";
@@ -31,17 +34,22 @@ import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
-import { spawnSpot, stepDead, teamSpawns } from "./respawn";
+import { stepDead } from "./respawn";
 import { botSkin, validSkin } from "./skins";
+import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
+import { closePortalsOf } from "./portals/portal";
+import { soldierThrough } from "./portals/transit";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
 import { stepTeamSight } from "./team-sight";
-import { createSoldier, createState, DEFAULT_RULES, sandboxTeams, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
-import { isTeam, skinsOf, teamStates, versus, type Relation } from "./teams/teams";
+import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
+import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
+import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { stepHands } from "./items/hands";
 import { restock } from "./items/inventory";
+import { resetLoadout } from "./loadout";
 import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
 
@@ -61,15 +69,19 @@ export interface SimOptions {
   // appended (foundation P6a: teams, sim/teams/teams.ts)
   /** The teams in play, by index: their definitions' ids (TEAMS). Default: the sandbox's raiders (0) and task force (1). */
   teams?: readonly string[];
-  /** How they stand toward each other, n × n row by row (REL). Default: each allied with itself, hostile to the rest (`versus`). */
+  /** How they stand toward each other, n × n row by row (REL). Default: the mode's (each allied with itself, hostile to the rest: `versus`). */
   relations?: readonly Relation[];
+  // appended (foundation P6b: game modes, sim/teams/modes.ts)
+  /** The game mode (MODES: "sandbox", "tdm", "dm"). Default: the sandbox. */
+  mode?: string;
+  /** The mode's knobs over its defaults (a score limit, a time limit …: its `options`). */
+  modeOptions?: ModeOptions;
 }
 
-/** The teams a sim is made with (the sandbox's unless `opts` names others). */
-function teamSetup(opts: SimOptions): TeamSetup {
-  if (!opts.teams && !opts.relations) return sandboxTeams();
-  const teams = teamStates(opts.teams ?? sandboxTeams().teams.map((t) => t.def));
-  return { teams, relations: opts.relations ?? versus(teams.length) };
+/** The teams a sim is made with: the mode's (the sandbox's two by default) unless `opts` names others. */
+function teamSetup(opts: SimOptions, mode: GameModeDef): TeamSetup {
+  const teams = teamStates(opts.teams ?? mode.teams);
+  return { teams, relations: opts.relations ?? relationsOf(mode, teams.length) };
 }
 
 /** Commands for this tick, by soldier id. Missing soldiers idle. */
@@ -78,13 +90,18 @@ export type CommandSet = ReadonlyMap<number, Command>;
 /**
  * What else runs in each phase of the tick, before its entities step: the
  * status effects (sim/damage/status-phase.ts: the soldiers', then any
- * entity's). The phases keep the order of before the store: loose weapons,
- * racks, dummies, statuses (the flash's whiteout fading), grenades, areas
- * (smoke: sim/areas/).
+ * entity's) and the game mode's tick (sim/teams/modes.ts). The phases keep the
+ * order of before the store: loose weapons, racks, dummies, statuses (the
+ * flash's whiteout fading), grenades, areas (smoke: sim/areas/); the mode last.
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
   [PHASE.Status]: stepStatuses,
+  // The game mode's clocks and win checks (sim/teams/modes.ts), after everything else has moved.
+  [PHASE.Mode]: stepMode,
 };
+
+/** No bot commands: while play is frozen, bots do not think. */
+const NO_COMMANDS: ReadonlyMap<number, Command> = new Map();
 
 export class Sim implements SimContext {
   readonly map: GameMap;
@@ -94,6 +111,8 @@ export class Sim implements SimContext {
   /** Every event of the last step, in emission order (tests, replays, network). */
   readonly log: SimEvent[] = [];
   readonly seed: number;
+  /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
+  readonly modeOptions: ModeOptions;
   /** The entity store over `state.entities` (sim/world/world.ts). */
   readonly world: World;
   /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
@@ -106,9 +125,12 @@ export class Sim implements SimContext {
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
     this.seed = (opts.seed ?? DEFAULT_SEED) >>> 0;
-    this.state = createState(this.seed, { ...DEFAULT_RULES, ...opts.rules }, teamSetup(opts));
+    const mode = modeById(opts.mode ?? DEFAULT_MODE);
+    this.modeOptions = { ...mode.options, ...opts.modeOptions };
+    this.state = createState(this.seed, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
     this.world = new World(this);
     this.populate();
+    this.setupMode();
   }
 
   /** Rules in force; they live in the state (hashed, snapshotted). Assign a new object to change them. */
@@ -136,12 +158,14 @@ export class Sim implements SimContext {
   addSoldier(init: Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }): Soldier {
     const team = init.team;
     if (!isTeam(this.state, team)) throw new Error(`No team ${team} in play (the sim has ${this.state.teams.length}: ${this.state.teams.map((t) => t.def).join(", ")})`);
-    const spawns = teamSpawns(this, team);
-    // Its team's members: their spawn points are taken in turn, their skins dealt round.
+    // Its team's members: their skins are dealt round.
     const mates = this.state.soldiers.filter((s) => s.team === team);
-    const next = mates.length % Math.max(1, spawns.length);
-    const spot = spawnSpot(this, team, next) ?? { index: 0, spawn: this.map.data.spawns[0]! };
-    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spot.spawn.x, y: init.y ?? spot.spawn.y }, this.state);
+    // Made bare in its team's body, then dressed in its mode's loadout and put where its mode says (sim/teams/modes.ts).
+    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? 0, y: init.y ?? 0, actor: init.actor ?? teamDef(this.state, team).actor }, this.state, []);
+    resetLoadout(this.state, s, loadoutFor(this, s));
+    const spot = spawnFor(this, s, true) ?? { index: 0, spawn: this.map.data.spawns[0]! };
+    s.x = init.x ?? spot.spawn.x;
+    s.y = init.y ?? spot.spawn.y;
     const skins = skinsOf(this.state, team);
     s.skin = init.isBot && init.skin === undefined ? botSkin(this.seed, s.id, mates.map((m) => m.skin), skins) : validSkin(init.skin, skins);
     if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
@@ -193,6 +217,8 @@ export class Sim implements SimContext {
     if (i < 0) return false;
     this.state.soldiers.splice(i, 1);
     this.world.forgetSoldier(id);
+    // Its portals close with it (sim/portals/portal.ts).
+    closePortalsOf(this, id);
     this.emit("leave", { soldierId: id });
     return true;
   }
@@ -205,15 +231,16 @@ export class Sim implements SimContext {
    * Emits `reset`, then a `spawn` per soldier.
    */
   reset(): void {
-    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin }));
+    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin, actor: s.actor }));
     const retile = this.state.tiles.length > 0;
     const teams: TeamSetup = { teams: this.state.teams.map((t) => ({ ...t, score: 0 })), relations: this.state.relations };
-    Object.assign(this.state, createState(this.seed, this.state.rules, teams));
+    Object.assign(this.state, createState(this.seed, this.state.rules, teams, this.state.mode.id));
     this.log.length = 0;
     // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
     if (retile) this.map.applyTiles(this.state.tiles);
     this.world.rebuild();
     this.populate();
+    this.setupMode();
     this.emit("reset", { seed: this.seed });
     for (const r of roster) this.addSoldier(r);
   }
@@ -233,16 +260,21 @@ export class Sim implements SimContext {
     const world = this.world;
     world.beginStep();
     try {
-      const bots = botCommands(this, commands);
+      // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down.
+      const frozen = isFrozen(this);
+      const bots = frozen ? NO_COMMANDS : botCommands(this, commands);
       // Who was alive as the tick began: one killed this tick by someone earlier in the roster starts counting next tick, like everyone else.
       const wasAlive = st.soldiers.map((s) => s.alive);
       st.soldiers.forEach((s, i) => {
         const cmd = sanitizeCommand(commands.get(s.id) ?? bots.get(s.id) ?? idleCommand(s.aim));
-        if (s.alive) this.stepSoldier(s, cmd);
+        if (frozen) standStill(s);
+        else if (s.alive) this.stepSoldier(s, cmd);
         else if (!wasAlive[i]) stepDead(this, s, cmd);
         s.buttons = cmd.buttons;
         world.touch(s);
       });
+      // Solid soldiers (sim/separate.ts): any overlap left — a spawn on top of someone, a squeeze — eased apart a little.
+      separateSoldiers(this, (s) => this.bodiesNear(s, false));
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
       // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
@@ -265,6 +297,8 @@ export class Sim implements SimContext {
     // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
     stepStance(this, s, cmd);
     const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT);
+    // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
+    soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
       const speed = Math.hypot(s.vx, s.vy);
       this.emit("step", {
@@ -291,20 +325,30 @@ export class Sim implements SimContext {
     spawnPlacements(this);
   }
 
+  /** The mode's state at the start: its `setup`, once the map is populated (sim/teams/modes.ts). */
+  private setupMode(): void {
+    const mode = modeById(this.state.mode.id);
+    this.state.mode.state = mode.setup(this, this.modeOptions);
+  }
+
   /**
    * The living bodies round soldier `s` it may bump into as it moves, as
    * collision circles, in the order they are resolved: soldiers in roster
-   * order (the roster is in id order), then standing dummies in id order —
+   * order (the roster is in id order) — when `rules.solidSoldiers` holds and
+   * `soldiers` asks for them; one it already overlaps only as big as the gap
+   * left (sim/separate.ts `bodyRadius`) — then standing dummies in id order:
    * a scan of everything in that order, less what is too far to touch
    * (sim/world's hash). The list and its circles are reused.
    */
-  private bodiesNear(s: Soldier): CircleObstacle[] {
+  private bodiesNear(s: Soldier, soldiers = true): CircleObstacle[] {
     const out = this.moveBodies;
     out.length = 0;
     const ids = this.world.near(s.x, s.y, MOVE_REACH, LAYER.Body, this.nearIds);
-    for (const id of ids) {
-      const o = this.world.soldier(id);
-      if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, o.radius);
+    if (soldiers && this.state.rules.solidSoldiers) {
+      for (const id of ids) {
+        const o = this.world.soldier(id);
+        if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, bodyRadius(s, o));
+      }
     }
     for (const id of ids) {
       const d = this.world.get(id);
@@ -320,4 +364,10 @@ export class Sim implements SimContext {
     c.r = r;
     out.push(c);
   }
+}
+
+/** A soldier while play is frozen: where it stands, at rest (a statue, not a runner in place). */
+function standStill(s: Soldier): void {
+  s.vx = 0;
+  s.vy = 0;
 }

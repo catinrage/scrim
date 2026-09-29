@@ -307,11 +307,15 @@ wall and its pool, a body behind a palm trunk drawn and kept where it lies, `lyi
 
 The skins' GPU cost is above ("Team skins"). The rig and its draw calls cost ~8.5 µs per soldier per frame (Bun, 8
 soldiers). The draw path (shadow capsules,
-quads, parameters, lights, anchors) allocates nothing per body per frame. The rig itself still computes with small
-immutable vectors: ~150 short-lived objects per soldier per frame (most scalar-replaced by the JIT; the pose's 27
-joints escape). If a profile on the target machine shows GC pauses, the next step is a reused pose plus out-param
-vector helpers in `rig.ts`, `ik.ts` and `gait.ts` (the corpse list keeps a rig's last pose by reference, so a reused
-pose must be copied there).
+quads, parameters, lights, anchors) allocates nothing per body per frame, and since the playtest round (2026-09-29)
+neither does a living rig: it writes one live pose in place (`body.ts` `LivePose`) with kept scratch — the out-param
+vector helpers (`vec.ts` `…To`), `solveTwoBoneTo`, the gait's scratch, the action layer written into the rig's own
+`ActionPose`, the legs and the arms split out (`rig-legs.ts`, `rig-arms.ts`) — bit for bit the poses it computed
+before (3,800 frames of every gait, action, the flash and the fall compared). ~1.4 µs a rig update against ~2.9 before
+(16 rigs, Bun), and the heap no longer grows between collections. What still allocates while it plays: an action's keyed
+layer (a reload, a switch, a swing, a throw, a pump or bolt), a flashed body's layer and a fall's frames (a fallen body
+keeps the pose it came to rest in). A pose read from a living rig is live: copy it (`clonePose`) to keep it past the
+next update — a corpse, a death's first pose and the tests' pose lists do.
 
 ## Notes for other tracks
 
@@ -328,7 +332,6 @@ pose must be copied there).
 
 - The flinch is modest at play zoom (the head moves ~0.15 m); it reads in slow motion.
 - Reaching for the vest pouch in a reload, the off-hand elbow swings well out to the side (plausible, a little wide).
-- The rig's vectors allocate (above).
 - The raiders' shemagh pattern reads as a swirl close up.
 - Skins: within a team the four read apart close up and by silhouette; at play zoom (~30 px) it is the headgear, the
   pack and the arctic whites that tell them apart. Faces (balaclava, shades, paint) show only close up. Bots keep the

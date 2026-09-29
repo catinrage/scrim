@@ -1,11 +1,13 @@
 /**
- * The kill feed, top right, CS2D-style: killer, the icon of what killed (its
- * look's, client/looks), victim, in their teams' colours (the team looks',
- * client/looks/team-looks.ts: any number of teams); rows the local player is
- * part of are framed in amber. Rows come
- * from UiEvents.feed (newest last) and fade out at the end of their life.
+ * The kill feed, top right, CS2D-style: killer, + the assister (CS2's: who
+ * helped, sim/assists.ts; a small flash icon before its name for a flash
+ * assist), the icon of what killed (its look's, client/looks), victim, in
+ * their teams' colours (the team looks', client/looks/team-looks.ts: any
+ * number of teams); rows the local player is part of are framed in amber.
+ * Rows come from UiEvents.feed (newest last) and fade out at the end of
+ * their life.
  */
-import { iconOf } from "../client/looks";
+import { FLASH_ASSIST_ICON, iconOf } from "../client/looks";
 import { el, escapeHtml } from "./dom";
 import { glyphSvg } from "./glyphs";
 import { FEED_LIFE, type FeedEntry } from "./ui-events";
@@ -50,9 +52,21 @@ function name(text: string, color: string | null): string {
   return `<span class="${cls}"${color ? ` style="--team:${color}"` : ""}>${escapeHtml(text)}</span>`;
 }
 
+/** "+ Assister" after the killer: its name in its team's colour, a small flash icon before it for a flash assist. */
+function assist(e: FeedEntry, colorOf: (team: number) => string | null): string {
+  if (!e.assister) return "";
+  const flash = e.flashAssist ? `<span class="feed-flash" title="Flash assist">${glyphSvg(FLASH_ASSIST_ICON, "glyph glyph--flash")}</span>` : "";
+  return `<span class="feed-assist"><span class="feed-plus">+</span>${flash}${name(e.assister, colorOf(e.assisterTeam))}</span>`;
+}
+
+/** A row's markup (pure, tested): killer + assister, the icon of what killed, victim. */
+export function rowHtml(e: FeedEntry, colorOf: (team: number) => string | null): string {
+  const killer = e.self || !e.killer ? "" : `${name(e.killer, colorOf(e.killerTeam))}${assist(e, colorOf)}`;
+  return `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, colorOf(e.victimTeam))}`;
+}
+
 function row(e: FeedEntry, colorOf: (team: number) => string | null): HTMLElement {
   const li = el("li", `feed-row${e.local ? " is-local" : ""}${e.self ? " is-self" : ""}`);
-  const killer = e.self || !e.killer ? "" : name(e.killer, colorOf(e.killerTeam));
-  li.innerHTML = `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, colorOf(e.victimTeam))}`;
+  li.innerHTML = rowHtml(e, colorOf);
   return li;
 }
