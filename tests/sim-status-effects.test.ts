@@ -28,8 +28,10 @@ const KEYS: readonly (keyof StatusMods)[] = ["speed", "accuracy", "turn", "heari
 if (!DAMAGE_TYPES.has("test-cut")) DAMAGE_TYPES.add({ id: "test-cut", armour: true, blood: true, status: { id: "bleeding", perDamage: 0.02, chance: 1 } });
 
 describe("the statuses as data", () => {
-  test("seven of them, each resolving its damage type", () => {
-    expect(STATUSES.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual(["blinded", "deafened", "dazed", "burning", "bleeding", "gassed", "spotted"]);
+  test("eight of them (P3c appended mending, a consumable's heal over time), each resolving its damage type", () => {
+    expect(STATUSES.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual(["blinded", "deafened", "dazed", "burning", "bleeding", "gassed", "spotted", "mending"]);
+    // A status heals or hurts, never both (they would share its pulse).
+    for (const d of STATUSES.all) expect({ status: d.id, both: d.damage !== undefined && d.heal !== undefined }).toEqual({ status: d.id, both: false });
     for (const d of STATUSES.all) if (d.damage) expect({ status: d.id, type: DAMAGE_TYPES.has(d.damage.type) }).toEqual({ status: d.id, type: true });
     for (const t of DAMAGE_TYPES.all) if (t.status) expect({ type: t.id, status: STATUSES.has(t.status.id) }).toEqual({ type: t.id, status: true });
   });
