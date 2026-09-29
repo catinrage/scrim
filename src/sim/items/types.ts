@@ -255,6 +255,9 @@ export interface ToggleAction {
 export interface ZoomAction {
   readonly kind: "zoom";
   readonly levels: number;
+  // appended (the Phase 3 snipers)
+  /** Share of its run speed a soldier keeps while scoped (1 when absent): sim/items/scoped-speed.ts. */
+  readonly speed?: number;
 }
 
 /** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels). */

@@ -23,6 +23,7 @@ import { shotJitter } from "../random";
 import { statusMod } from "../damage/status";
 import { held, heldDef, type ItemInstance } from "./inventory";
 import { fireOf } from "./modes";
+import { runSpeedOf } from "./scoped-speed";
 import { steadiness } from "../stance";
 import { SINCE_SHOT_CAP, type Soldier } from "../state";
 
@@ -70,7 +71,7 @@ export function spreadCone(s: Soldier): number {
   const def = heldDef(s);
   const aimed = aimedOf(def, held(s));
   // As the round will leave (sim/items/wielder.ts `steady`): the stance's steadiness and the statuses' accuracy.
-  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), def.runSpeed, steadiness(s) * statusMod(s, "accuracy")) : s.spread;
+  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), runSpeedOf(def, s.scope), steadiness(s) * statusMod(s, "accuracy")) : s.spread;
 }
 
 /**

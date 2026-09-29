@@ -23,6 +23,7 @@ import { applyDamage, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
+import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
@@ -50,7 +51,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   item.mag--;
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;

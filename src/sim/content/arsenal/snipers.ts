@@ -18,7 +18,9 @@
  *   10 m (0.99 → 0.992, 0.98 → 0.984).
  * - **Speed**: CS2's movement speed × 0.02 m/s (the knife's 250 is 5 m/s):
  *   the SSG 08 is the fast one (230 → 4.6), the AWP the slow one (200 → 4.0,
- *   and at 6.5 kg a whole kit is just past the 8 kg allowance).
+ *   and at 6.5 kg a whole kit is just past the 8 kg allowance). Scoped, the
+ *   AWP keeps half its speed and the auto-snipers 0.56 (CS2's 100 and 120);
+ *   the SSG 08 runs scoped as fast as not.
  * - **Accuracy**: scoped and still, the bolt-actions are perfect; the
  *   auto-snipers nearly so, their spread and kick growing with every quick
  *   shot (tap them). The SSG 08 forgives moving (and firing unscoped) far more
@@ -28,8 +30,14 @@
  */
 import type { ItemDef } from "../../items/types";
 
-/** A scope with two levels on Alt (the Longshot's): 1, 2, off. */
+/** A scope with two levels on Alt (the Longshot's): 1, 2, off — and running scoped as fast as not (the SSG 08). */
 const SCOPE = { kind: "zoom", levels: 2 } as const;
+/**
+ * A heavy rifle's scope slows the soldier looking through it (CS2: the AWP scoped moves at 100 of its 200, the
+ * auto-snipers at 120 of 215): the share of the run speed kept, scoped (sim/items/scoped-speed.ts).
+ */
+const HEAVY_SCOPE = { kind: "zoom", levels: 2, speed: 0.5 } as const;
+const AUTO_SCOPE = { kind: "zoom", levels: 2, speed: 0.56 } as const;
 
 export const SSG08: ItemDef = {
   id: "ssg08",
@@ -91,7 +99,7 @@ export const AWP: ItemDef = {
     recoilJitter: 0,
     tracerEvery: 1,
   },
-  alt: SCOPE,
+  alt: HEAVY_SCOPE,
   bot: { range: 45, fireRange: 100, burst: [1, 1], role: "fight" },
 };
 
@@ -126,7 +134,7 @@ export const G3SG1: ItemDef = {
     recoilJitter: 0.0015,
     tracerEvery: 2,
   },
-  alt: SCOPE,
+  alt: AUTO_SCOPE,
   bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
 };
 
@@ -156,7 +164,7 @@ export const SCAR20: ItemDef = {
     recoilJitter: 0.002,
     tracerEvery: 2,
   },
-  alt: SCOPE,
+  alt: AUTO_SCOPE,
   bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
 };
 
