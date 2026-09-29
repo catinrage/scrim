@@ -138,32 +138,44 @@ const M4A4: ModelDef = {
 };
 
 const M4S_ANCHORS: WeaponGeometry = { ...M4_ANCHORS, butt: -0.31, muzzle: 0.57, support: W(0.25, -0.005, 0.012), kick: 0.045 };
+/** Without its can the muzzle is the barrel's threaded end; the gun kicks harder. */
+const M4S_BARE_ANCHORS: WeaponGeometry = { ...M4S_ANCHORS, muzzle: 0.405, kick: 0.055 };
 
 /**
  * The M4A1-S: a slim round handguard with a rail on top, low sights, a
  * shorter 20-round magazine, an angular stock — and the long black
- * suppressor that says what it is from above.
+ * suppressor that says what it is from above; screwed off (`m4a1s-bare`, its
+ * other mode) the short barrel ends in a knurled thread protector.
  */
-const M4A1S: ModelDef = {
-  id: "m4a1s",
-  anchors: M4S_ANCHORS,
-  rest: ON_SIDE,
-  held: heldMag(0.055, [0.035, 0.037, 0.04]),
-  parts: [
-    ...stock(-0.31, -0.198, { z: 0.0455, w0: 0.019, w1: 0.017, h0: 0.047, h1: 0.019, drop: 0.028, mat: "polymer", bevel: 0.005 }),
-    ...arReceiver("polymer"),
-    ...rail(-0.096, 0.132, { top: 0.0885, w: 0.012 }),
-    box(-0.088, -0.066, { mat: "black", w: 0.0095, h: 0.0075, z: 0.095, bevel: 0.002 }),
-    ...magazine(0.088, { top: 0.004, len: 0.118, depth: 0.05, w: 0.012, curve: 0.12, mat: "black" }),
-    tube(0.128, 0.14, { mat: "black", r: 0.024, z: 0.05, solid: true, bevel: 0.002 }),
-    tube(0.14, 0.335, { mat: "black", r: 0.0205, r1: 0.0195, z: 0.05, solid: true, bevel: 0.003, detail: "holes", n: 7 }),
-    ...rail(0.14, 0.33, { top: 0.0735, w: 0.0105 }),
-    box(0.3, 0.318, { mat: "black", w: 0.008, h: 0.006, z: 0.081, bevel: 0.0015 }),
-    ...barrel(0.33, 0.37, { r: 0.0092, z: 0.05 }),
-    tube(0.362, 0.382, { mat: "gunmetal", r: 0.0148, z: 0.05, solid: true, bevel: 0.002, detail: "knurl", n: 8 }),
-    ...suppressor(0.38, 0.57, { r: 0.0168, z: 0.05 }),
-  ],
-};
+function m4a1s(id: string, can: boolean): ModelDef {
+  return {
+    id,
+    anchors: can ? M4S_ANCHORS : M4S_BARE_ANCHORS,
+    rest: ON_SIDE,
+    held: heldMag(0.055, [0.035, 0.037, 0.04]),
+    parts: [
+      ...stock(-0.31, -0.198, { z: 0.0455, w0: 0.019, w1: 0.017, h0: 0.047, h1: 0.019, drop: 0.028, mat: "polymer", bevel: 0.005 }),
+      ...arReceiver("polymer"),
+      ...rail(-0.096, 0.132, { top: 0.0885, w: 0.012 }),
+      box(-0.088, -0.066, { mat: "black", w: 0.0095, h: 0.0075, z: 0.095, bevel: 0.002 }),
+      ...magazine(0.088, { top: 0.004, len: 0.118, depth: 0.05, w: 0.012, curve: 0.12, mat: "black" }),
+      tube(0.128, 0.14, { mat: "black", r: 0.024, z: 0.05, solid: true, bevel: 0.002 }),
+      tube(0.14, 0.335, { mat: "black", r: 0.0205, r1: 0.0195, z: 0.05, solid: true, bevel: 0.003, detail: "holes", n: 7 }),
+      ...rail(0.14, 0.33, { top: 0.0735, w: 0.0105 }),
+      box(0.3, 0.318, { mat: "black", w: 0.008, h: 0.006, z: 0.081, bevel: 0.0015 }),
+      ...(can
+        ? [
+            ...barrel(0.33, 0.37, { r: 0.0092, z: 0.05 }),
+            tube(0.362, 0.382, { mat: "gunmetal", r: 0.0148, z: 0.05, solid: true, bevel: 0.002, detail: "knurl", n: 8 }),
+            ...suppressor(0.38, 0.57, { r: 0.0168, z: 0.05 }),
+          ]
+        : [...barrel(0.33, 0.392, { r: 0.0092, z: 0.05 }), tube(0.388, 0.405, { mat: "gunmetal", r: 0.0108, z: 0.05, solid: true, bevel: 0.0015, detail: "knurl", n: 8 })]),
+    ],
+  };
+}
+
+const M4A1S = m4a1s("m4a1s", true);
+const M4A1S_BARE = m4a1s("m4a1s-bare", false);
 
 // ----------------------------------------------------------------- Galil AR
 
@@ -217,4 +229,4 @@ const GALIL: ModelDef = {
   ],
 };
 
-export const RIFLES_MODELS: readonly ModelDef[] = [GALIL, ...RIFLES_MODELS_2.slice(0, 1), AK47, M4A4, M4A1S, ...RIFLES_MODELS_2.slice(1)];
+export const RIFLES_MODELS: readonly ModelDef[] = [GALIL, ...RIFLES_MODELS_2.slice(0, 1), AK47, M4A4, M4A1S, ...RIFLES_MODELS_2.slice(1), M4A1S_BARE];

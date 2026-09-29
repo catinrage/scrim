@@ -13,8 +13,9 @@
  *   a few seconds), before the blow lands.
  * - Every body within its radius takes up to its damage, falling off
  *   linearly with the distance to the body's nearest point, if the blast
- *   reaches its torso through the tile height field (`clearLine`: walls stop
- *   it, a crate shields a blast on the floor, a grenade on a crate top
+ *   reaches its torso (sim/projectiles/blast-reach.ts `blastReaches`: open
+ *   lines through the tile height field and a little round an edge — walls
+ *   stop it, a crate shields a blast on the floor, a grenade on a crate top
  *   reaches over the block). It hurts the thrower, and teammates only with
  *   friendly fire. Armour, god mode and deaths go through `applyDamage`
  *   (sim/damage/damage.ts), as an `explosive` blow of its penetration, `byId`
@@ -28,6 +29,7 @@ import { damageTile } from "../damage/tiles";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
 import { clearLine } from "../los";
+import { blastReaches } from "./blast-reach";
 import { carveBlast } from "../smoke-carve";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER } from "../world/entity";
@@ -45,7 +47,7 @@ export function blastDamageAt(def: BlastPayload, reach: number): number {
 /** A blast goes off at `at`. */
 export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): void {
   ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item });
-  if (def.carve) carveBlast(ctx, at.x, at.y, def.radius);
+  if (def.carve) carveBlast(ctx, at.x, at.y, def.radius, at.z + def.lift);
   if (def.push) pushLoose(ctx, at);
   const oz = at.z + def.lift;
   // The bang numbs the ears of everyone near before the blow lands (one it kills goes down deafened: the ringing
@@ -55,7 +57,7 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
     const distance = Math.hypot(t.x - at.x, t.y - at.y);
     const damage = blastDamageAt(def, distance - t.r);
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him.
-    if (damage <= 0 || !clearLine(ctx.map, at.x, at.y, oz, t.x, t.y, def.bodyZ)) continue;
+    if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, def.bodyZ)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - at.y, t.x - at.x) : 0;
     applyDamage(ctx, t.id, {
       attackerId: at.owner,

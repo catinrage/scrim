@@ -12,6 +12,7 @@
  */
 import { CUE_INFO } from "../audio/cues";
 import { hearingRange } from "../audio/spatial";
+import { SENSES, silencedShot } from "../sim/bot-senses";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
@@ -90,6 +91,8 @@ export const PING_REACH: Readonly<Record<PingKind, number>> = {
   blast: hearingRange(CUE_INFO.explode.reach, PING_HEARD, true),
   step: hearingRange(CUE_INFO.step.reach, PING_HEARD, true),
 };
+/** A shot through a suppressor pings only as close as the bots hear it (sim/bot-senses.ts SENSES.hearSilenced). */
+export const PING_REACH_SILENCED = SENSES.hearSilenced;
 /** One ping per source and kind at most this often (s): a carbine burst is one ring, not ten. */
 export const PING_GAP = 0.3;
 export const PING_MAX = 48;
@@ -140,7 +143,7 @@ export class UiEvents {
       ev.on("death", (e) => this.onDeath(e)),
       ev.on("hit", (e) => this.onHit(e)),
       ev.on("bullet", (e) => this.onBullet(e)),
-      ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot")),
+      ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot", 0, silencedShot(e) ? PING_REACH_SILENCED : PING_REACH.shot)),
       // The player's own grenades never ping (it knows where it threw them); others' do, once per blast.
       ev.on("explode", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
       ev.on("flash", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
@@ -270,13 +273,14 @@ export class UiEvents {
   /**
    * A sound the local player hears but cannot see becomes a ping: a shot or
    * a step when its soldier is out of sight (eye to eye), a blast when the
-   * eye cannot see its point (`z` above the floor).
+   * eye cannot see its point (`z` above the floor) — within its kind's reach,
+   * or `reach` (a shot through a suppressor carries less far).
    */
-  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0): void {
+  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind]): void {
     const l = this.listener;
     if (!l.soundPings || sourceId === l.localId) return;
     const ear = l.ear();
-    if (!ear || Math.hypot(x - ear.x, y - ear.y) > PING_REACH[kind]) return;
+    if (!ear || Math.hypot(x - ear.x, y - ear.y) > reach) return;
     if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId))) return;
     const key = `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;

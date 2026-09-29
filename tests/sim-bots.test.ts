@@ -12,6 +12,7 @@ import { WEAPONS } from "./weapons-view";
 import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 import { setBlind } from "./damage-fixtures";
+import { addCloud } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -209,7 +210,7 @@ describe("what bots cannot see", () => {
     const sim = botSim();
     const b = bot(sim, 5.5, 2.5);
     addAt(sim, 15.5, 2.5, { team: 0 });
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 10.5, y: 2.5, age: 5, duration: 16, radius: 3.5, carves: [] });
+    addCloud(sim, { x: 10.5, y: 2.5, age: 5, duration: 16, radius: 3.5 });
     const modes = new Set<string>();
     const log = run(sim, 1.5, () => modes.add(brain(b).mode));
     expect(shotsBy(log, b.id)).toHaveLength(0);

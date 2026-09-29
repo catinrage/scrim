@@ -27,8 +27,8 @@ const CARVES = [
 ];
 
 const cloud = (carves: unknown[]): string =>
-  `(() => { const st = __echo.game.sim.state; st.smokes.length = 0;
-    st.smokes.push({ id: 9100, x: ${CLOUD.x}, y: ${CLOUD.y}, originX: ${CLOUD.x}, originY: ${CLOUD.y}, age: 5, duration: 600, radius: 3.5, carves: ${JSON.stringify(carves)} }); })()`;
+  `(() => { const a = __echo.ext.areas; a.clear();
+    a.add({ x: ${CLOUD.x}, y: ${CLOUD.y}, originX: ${CLOUD.x}, originY: ${CLOUD.y}, age: 5, duration: 600, radius: 3.5, carves: ${JSON.stringify(carves)} }); })()`;
 
 export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
   async "smoke-lights-perf"(page, snap) {
@@ -45,7 +45,7 @@ export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
     await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: ${CLOUD.x}, y: ${CLOUD.y - 1.5}, viewHeight: 15 }); document.getElementById("ui").style.visibility = "hidden"; })()`);
     await warmUp(page);
     const variants: Record<string, string> = {
-      "no-smoke": "__echo.game.sim.state.smokes.length = 0",
+      "no-smoke": "__echo.ext.areas.clear()",
       cloud: cloud([]),
       "cloud-carved": cloud(CARVES),
     };

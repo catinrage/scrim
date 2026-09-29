@@ -24,7 +24,9 @@ import { soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { chestOf, traceShot } from "../src/sim/shot-line";
 import { Sim } from "../src/sim/sim";
-import { spreadCone } from "../src/sim/items/spread";
+import { ITEMS } from "../src/sim/content";
+import { baseSpread, spreadCone } from "../src/sim/items/spread";
+import type { HitscanAction } from "../src/sim/items/types";
 import { chestAt, CROUCH, eyeHeight, throwHeight } from "../src/sim/stance";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
@@ -213,7 +215,9 @@ describe("crouched: steadier", () => {
     const s = addAt(sim, 5.5, OPEN_ROW);
     arm(sim, s, "longshot");
     runTicks(sim, 16, () => new Map([[s.id, cmd({ buttons: BUTTON.Crouch })]]));
-    expect(spreadCone(s)).toBeCloseTo(WEAPONS.longshot.spread.base * CROUCH.spread, 12);
+    // Its hip spread at the pointer's distance, steadied by the crouch.
+    const hip = baseSpread((ITEMS.get("longshot").fire as HitscanAction).spread, false, s.aimDist);
+    expect(spreadCone(s)).toBeCloseTo(hip * CROUCH.spread, 12);
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Crouch | BUTTON.Alt })]]));
     expect(s.scope).toBe(1);
     const log = runTicks(sim, 64 * 8, (i) => new Map([[s.id, cmd({ buttons: BUTTON.Crouch | (i % 2 === 1 ? BUTTON.Fire : 0) })]]));

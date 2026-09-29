@@ -50,7 +50,7 @@ async function walkTo(page: Page, id: number, x: number): Promise<void> {
 /** Frames of Viper walking through the cloud (the label says where he is); returns the tag at the heart. */
 async function crossing(page: Page, snap: (n: string) => Promise<void>, viper: number, label: string): Promise<void> {
   await put(page, viper, 35.5, 13.6, Math.PI);
-  await run(page, `(() => { const c = __echo.game.sim.state.smokes[0]; if (c) { c.age = 5; c.carves.length = 0; } })()`);
+  await run(page, `(() => { const c = __echo.game.sim.world.sightBlockers()[0]; if (c) { c.age = 5; c.carves.length = 0; } })()`);
   await hold(page, 0.1);
   for (const [x, where] of [
     [34.2, "outside"],
@@ -91,7 +91,7 @@ export const SMOKE_SCENARIOS: Scenarios = {
     // 2. A bullet tunnel shows him for a moment (fog of war off).
     await run(page, `(() => { __echo.game.settings.fogOfWar = false; __echo.game.applySettings(); })()`);
     await put(page, viper!, CLOUD.x, CLOUD.y + 0.1, Math.PI);
-    await run(page, `(() => { __echo.game.sim.soldier(${viper}).hp = 1e5; const c = __echo.game.sim.state.smokes[0]; c.age = 5; c.carves.length = 0; })()`);
+    await run(page, `(() => { __echo.game.sim.soldier(${viper}).hp = 1e5; const c = __echo.game.sim.world.sightBlockers()[0]; c.age = 5; c.carves.length = 0; })()`);
     await hold(page, 0.1);
     await frameAt(page, snap, "c-tunnel-0-before", CLOSE);
     await arm(page, "carbine");
@@ -185,9 +185,9 @@ export const SMOKE_SCENARIOS: Scenarios = {
     await warmUp(page);
     await run(page, "__echo.ext.perf.settle(6000)");
     const variants: Record<string, string> = {
-      "no-smoke": `__echo.game.sim.state.smokes.length = 0`,
-      smoke: `(() => { const st = __echo.game.sim.state; st.smokes.length = 0;
-        st.smokes.push({ id: 900, x: ${CLOUD.x}, y: ${CLOUD.y}, age: 5, duration: 60, radius: 3.5, carves: [] }); })()`,
+      "no-smoke": `__echo.ext.areas.clear()`,
+      smoke: `(() => { const a = __echo.ext.areas; a.clear();
+        a.add({ x: ${CLOUD.x}, y: ${CLOUD.y}, age: 5, duration: 60, radius: 3.5 }); })()`,
     };
     const rounds = Number(process.env.SMOKE_PERF_ROUNDS ?? 3);
     const results: Record<string, Record<string, number[]>> = {};

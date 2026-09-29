@@ -23,7 +23,8 @@ const model = (id: string) => MODELS.get(id);
 
 describe("the rifles' models", () => {
   test("each rifle is drawn with its own model, in the atlas, within an item's part budget", () => {
-    expect(RIFLES_MODELS.map((m) => m.id).sort()).toEqual(RIFLES.map((d) => d.id).sort());
+    // (And the M4A1-S without its can: its bare mode's.)
+    expect(RIFLES_MODELS.map((m) => m.id).sort()).toEqual([...RIFLES.map((d) => d.id), "m4a1s-bare"].sort());
     for (const d of RIFLES) {
       const look = lookOf(d.id)!;
       expect({ id: d.id, model: look.model, row: itemModelRow(d.id) }).toEqual({ id: d.id, model: d.id, row: modelRow(d.id) });
@@ -94,6 +95,7 @@ describe("the rifles' looks", () => {
   });
 
   test("the AK's flash, kick and voice the biggest; the suppressed M4A1-S's the smallest and quietest; the AK's cases steel", () => {
+    // (The M4A1-S as it comes: its can on.)
     const gun = (id: string) => lookOf(id)!.gun!;
     const loud = (v: ShotVoice) => v.crack.gain + v.body.gain + v.thump.gain + v.tail.gain;
     const voice = (id: string) => lookOf(id)!.sound.shot!;
@@ -105,10 +107,16 @@ describe("the rifles' looks", () => {
     expect(voice("ak47").crack.doubled).toBe(true);
   });
 
-  test("they sit in the rack as rifles, hold as rifles, and every one of them is an item there is", () => {
+  test("they hold as rifles and fire as guns — the M4A1-S through its can, and as a gun with it off", () => {
     for (const d of RIFLES) {
       const look = lookOf(d.id)!;
-      expect({ id: d.id, hold: look.hold, rack: look.rack, fire: look.fire, item: ITEMS.find(d.id) !== undefined }).toEqual({ id: d.id, hold: "rifle", rack: 0, fire: "gun", item: true });
+      expect({ id: d.id, hold: look.hold, fire: look.fire, item: ITEMS.find(d.id) !== undefined }).toEqual({ id: d.id, hold: "rifle", fire: d.id === "m4a1s" ? "suppressed" : "gun", item: true });
     }
+    const bare = lookOf("m4a1s", 1)!;
+    expect({ model: bare.model, fire: bare.fire, flash: bare.gun!.flash > lookOf("m4a1s")!.gun!.flash }).toEqual({ model: "m4a1s-bare", fire: "gun", flash: true });
+    expect(bare.sound.shot).not.toEqual(lookOf("m4a1s")!.sound.shot);
+    // The can off, the muzzle is the short barrel's; the hands turn the can there, the FAMAS's thumb works its selector.
+    expect(model("m4a1s-bare").anchors!.muzzle).toBeLessThan(model("m4a1s").anchors!.muzzle - 0.15);
+    expect([lookOf("m4a1s")!.toggle, lookOf("famas")!.toggle]).toEqual(["suppressor", "selector"]);
   });
 });

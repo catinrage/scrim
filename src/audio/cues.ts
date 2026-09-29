@@ -268,6 +268,10 @@ const HANDLERS: Handlers = {
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch: silent,
   incoming: silent,
+  // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
+  // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
+  area: silent,
+  areaEnd: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

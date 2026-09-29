@@ -193,7 +193,7 @@ export const SIM_SCENARIOS: Scenarios = {
     const smoke = (await events(page, "smoke"))[0];
     if (smoke) await run(page, `__echo.camera({ x: ${smoke.x}, y: ${smoke.y}, viewHeight: 12 })`);
     await snap("smoke-up");
-    console.log(`smoke: ${JSON.stringify(smoke ?? null)}; clouds ${await run(page, "JSON.stringify(__echo.game.sim.state.smokes)")}`);
+    console.log(`smoke: ${JSON.stringify(smoke ?? null)}; clouds ${await run(page, "JSON.stringify(__echo.game.sim.world.sightBlockers())")}`);
     if (!smoke) fail("the smoke did not start");
     await run(page, "__echo.debugStep(15)");
     await run(page, "__echo.camera(null)");

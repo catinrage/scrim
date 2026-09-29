@@ -33,7 +33,6 @@ import { blindness, statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
-import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { hostile } from "./teams/teams";
@@ -114,7 +113,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
     // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
-    if (!soldiersSee(ctx.map, st.smokes, s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
     bestScore = score;
   }
@@ -134,7 +133,7 @@ export function investigate(b: BotBrain, x: number, y: number): void {
 export function hearEvent(ctx: SimContext, e: SimEvent): void {
   switch (e.type) {
     case "shot":
-      noise(ctx, e.soldierId, e.x, e.y, silenced(ctx, e) ? SENSES.hearSilenced : SENSES.hearShot);
+      noise(ctx, e.soldierId, e.x, e.y, silencedShot(e) ? SENSES.hearSilenced : SENSES.hearShot);
       return;
     case "step":
       if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep * ctx.state.rules.stepHearing);
@@ -151,15 +150,13 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
   }
 }
 
-/** Was the shot fired through a suppressor: is its gun, in the mode the shooter holds it in, tagged "silenced"? */
-function silenced(ctx: SimContext, e: SimEventMap["shot"]): boolean {
+/**
+ * Was a shot fired through a suppressor: is its gun, in the mode it was fired in, tagged "silenced"? A shot from an
+ * item with modes says its mode; one without has its own tags only. (The sound pings ask it too: ui/ui-events.ts.)
+ */
+export function silencedShot(e: Pick<SimEventMap["shot"], "weapon" | "mode">): boolean {
   const def = ITEMS.find(e.weapon);
-  if (!def) return false;
-  // The shot says the mode it was fired in (an item with modes); else the mode the shooter holds it in.
-  if (e.mode !== undefined) return tagsOf(def, { mode: e.mode }).includes("silenced");
-  const shooter = ctx.state.soldiers.find((o) => o.id === e.soldierId);
-  const item = shooter ? held(shooter) : null;
-  return tagsOf(def, item?.def === e.weapon ? item : null).includes("silenced");
+  return def !== undefined && tagsOf(def, e.mode === undefined ? null : { mode: e.mode }).includes("silenced");
 }
 
 /** A bot remembers where the flash that blinded it went off (it turns and backs away from it). */

@@ -13,8 +13,7 @@ import { frameAt } from "./signature-kit";
 export async function smokeAt(page: Page, x: number, y: number, age = 5): Promise<number> {
   return (await run(
     page,
-    `(() => { const st = __echo.game.sim.state; const id = st.nextId++;
-      st.smokes.push({ id, x: ${x}, y: ${y}, age: ${age}, duration: 18, radius: 3.5, carves: [] }); return id; })()`,
+    `__echo.ext.areas.add({ x: ${x}, y: ${y}, age: ${age}, duration: 18, radius: 3.5 })`,
   )) as number;
 }
 

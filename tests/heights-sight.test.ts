@@ -32,6 +32,7 @@ import type { SmokeCloud } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT } from "../src/sim/types";
 import { UiEvents } from "../src/ui/ui-events";
 import { harness, kinds } from "./effects-fixtures";
+import { addCloud, clouds } from "./world-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 
@@ -49,7 +50,7 @@ function sighted(at: { x: number; y: number }, smokes: SmokeCloud[] = []): { sim
   const bot = sim.addSoldier({ name: "Viper", team: 1, isBot: true });
   me.x = at.x;
   me.y = at.y;
-  sim.state.smokes.push(...smokes);
+  for (const c of smokes) addCloud(sim, c);
   const v = new Visibility();
   v.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
   return { sim, v, me: me.id, bot: bot.id };
@@ -67,8 +68,10 @@ describe("soldiers are seen eye to eye, as they see the player", () => {
       const ex = rng.range(1.5, map.w - 1.5);
       const ey = rng.range(1.5, map.h - 1.5);
       if (map.isSolid(Math.floor(ex), Math.floor(ey))) continue;
-      const smokes = k % 3 === 0 ? [cloud(ex + rng.range(-6, 6), ey + rng.range(-4, 4))] : [];
-      const { v } = sighted({ x: ex, y: ey }, smokes);
+      const placed = k % 3 === 0 ? [cloud(ex + rng.range(-6, 6), ey + rng.range(-4, 4))] : [];
+      const { v, sim } = sighted({ x: ex, y: ey }, placed);
+      // The clouds as the world has them: flooded (never past a wall), what the eye and the bots both read.
+      const smokes = clouds(sim);
       for (let j = 0; j < 80; j++) {
         const x = ex + rng.range(-30, 30);
         const y = ey + rng.range(-20, 20);

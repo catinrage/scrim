@@ -1,9 +1,11 @@
 /**
  * Helpers for tests that read or put world objects (foundation P1: they live
  * on the entity store, sim/world/): the dummies, grenades, weapons on the
- * floor and racks in the world, in id order, and grenades and weapons put
- * down by hand.
+ * floor, racks and areas in the world, in id order, and grenades, weapons,
+ * smoke clouds and other areas put down by hand.
  */
+import { AREA, spawnArea, type AreaEntity, type AreaFields } from "../src/sim/areas/area";
+import { AREAS } from "../src/sim/content";
 import { PICKUP, RACK, type PickupEntity, type RackEntity } from "../src/sim/drops";
 import { DUMMY, type DummyEntity } from "../src/sim/dummies";
 import { PROJECTILE, type ProjectileEntity } from "../src/sim/projectiles/projectile";
@@ -74,4 +76,30 @@ export function addGrenade(sim: Sim, kind: ProjectileId, x: number, y: number, o
     dudAt: -1,
     strike: -1,
   });
+}
+
+/** The areas in the world (smoke clouds, fires, gas …), in id order. */
+export const areas = (sim: Sim): readonly AreaEntity[] => sim.world.all(AREA);
+
+/** The smoke clouds (the world's sight blockers), in id order: what `state.smokes` was before foundation P5. */
+export const clouds = (sim: Sim): readonly AreaEntity[] => sim.world.sightBlockers();
+
+/** A cloud (or another area) put down by hand: where, and anything else its record should say (its age, life, radius, holes …). */
+export interface CloudOpts extends AreaFields {
+  readonly x: number;
+  readonly y: number;
+  /** Its definition (default: smoke). */
+  readonly def?: string;
+  readonly owner?: number;
+  readonly team?: number;
+  readonly item?: ItemId;
+}
+
+/**
+ * A smoke cloud (or an area of `o.def`) put straight into the world (next id), as it would be `o.age` s after it
+ * started: no events but the world's, no cap — what tests pushed onto `state.smokes` before foundation P5.
+ */
+export function addCloud(sim: Sim, o: CloudOpts): AreaEntity {
+  const def = AREAS.get(o.def ?? "smoke");
+  return spawnArea(sim, def, { x: o.x, y: o.y, owner: o.owner ?? -1, team: o.team ?? -1, item: o.item ?? def.id, source: -1 }, o);
 }
