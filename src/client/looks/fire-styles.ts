@@ -25,7 +25,9 @@ export interface FireStyle {
   /**
    * A stream of rounds (the minigun, one a tick): its flash lights up every `light`-th round, a casing flies with
    * every `casing`-th, smoke puffs with every `puff`-th, and one round in `sound` is heard where it strikes (every
-   * round's light, brass and crack would swamp the lights, the particles and the voices). Absent: every round.
+   * round's light, brass and crack would swamp the lights, the particles and the voices); only its bright rounds
+   * (its tracers, every `tracerEvery`-th) draw a streak — sixty-four streaks a second would run into one beam.
+   * Absent: every round.
    */
   readonly every?: { readonly light: number; readonly casing: number; readonly puff: number; readonly sound: number };
 }

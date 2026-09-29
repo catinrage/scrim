@@ -78,8 +78,8 @@ export interface GunLook {
   readonly shake: number;
   /** Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt). */
   readonly casing: { readonly width: number; readonly stretch: number; readonly color: RGB; readonly delay: number } | null;
-  /** Magazine dropped on a reload (half-width, stretch), or null (shells). */
-  readonly mag: { readonly width: number; readonly stretch: number } | null;
+  /** Magazine dropped on a reload (half-width, stretch; appended: its albedo, a dark steel one's when absent), or null (shells). */
+  readonly mag: { readonly width: number; readonly stretch: number; readonly color?: RGB } | null;
   /** Muzzle smoke puffs. */
   readonly smoke: number;
   /** Tracer half-width (m) scale. */

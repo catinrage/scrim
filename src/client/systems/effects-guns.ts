@@ -3,8 +3,10 @@
  * the star-shaped muzzle flash, its shadow-casting warm light (~60 ms), a
  * smoke wisp, the camera kick; a tracer on every bullet (300 m/s, the bright
  * round brighter, a round that whizzes past the local player bright too); brass
- * thrown to the right that bounces on the floor and off walls; the flinch of a
- * near miss; the magazine dropped on a reload.
+ * thrown to the right that bounces on the floor and off walls, and a belt's
+ * links with it; the flinch of a near miss; the magazine dropped on a reload.
+ * A stream of rounds (the minigun's fire style, `every`) lights, throws brass
+ * and puffs smoke only with every so many of its rounds.
  */
 import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
@@ -40,6 +42,8 @@ export const DAY_REACH = 0.8;
 const FLASH_DAY = 0.72;
 /** The flash's glow star (× its colour) by full day: faint, or it washes the flame out to white; 0.3 at night. */
 const FLASH_BLOOM_DAY = 0.12;
+/** A dropped magazine's albedo when its look names none: dark steel. */
+const MAG_COLOR: readonly [number, number, number] = [0.09, 0.09, 0.1];
 /** Casings and magazines lie this long (s) before they fade. */
 const CASING_LIFE = [14, 20] as const;
 const MAG_LIFE = 28;
@@ -62,6 +66,9 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   const local = s.id === ctx.localId;
   const dx = Math.cos(e.angle);
   const dy = Math.sin(e.angle);
+  // A stream (the minigun) does its light, brass and smoke with every so many rounds of its burst.
+  const every = FIRE_STYLES[item.fire].every;
+  const nth = (n: number | undefined): boolean => n === undefined || n <= 1 || e.burst % n === 0;
   if (local) {
     ctx.camera.kick(-dx * look.kick + rng.range(-0.02, 0.02), -dy * look.kick + rng.range(-0.02, 0.02));
     ctx.camera.shake(look.shake);
@@ -98,7 +105,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, walls: true, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
   }
   // The flash light: by day the sun drowns most of it, at night it lights the room (a suppressed shot has none).
-  if (look.light > 0) {
+  if (look.light > 0 && nth(every?.light)) {
     const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
     const lightReach = look.reach * (1 + DAY_REACH * (1 - fx.dark) + NIGHT_REACH * fx.dark);
     const falloff = DAY_FALLOFF + (LIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
@@ -107,12 +114,13 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, falloff, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
   }
   // A wisp of smoke drifting off the muzzle.
-  const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
+  const puffs = nth(every?.puff) ? fx.budget(ctx.lit, look.smoke, TIER.Cosmetic) : 0;
   for (let i = 0; i < puffs; i++) {
     const v = rng.range(0.4, 1.4);
     ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
   }
-  if (look.casing) {
+  if (look.links && e.burst % Math.max(1, look.links.every) === 0) ejectLink(fx, s, e.weapon, look.links);
+  if (look.casing && nth(every?.casing)) {
     if (look.casing.delay <= 0) ejectCasing(fx, s, e.weapon, look);
     else fx.after(look.casing.delay, () => {
       const now = ctx.sim.soldier(e.soldierId);
@@ -170,6 +178,37 @@ export function ejectCasing(fx: FxEnv, s: Soldier, weapon: ItemId, look: GunLook
   });
 }
 
+/** A belt's link, out of the gun's side with its brass: thrown out lower and slower, it drops, rattles and lies. */
+function ejectLink(fx: FxEnv, s: Soldier, weapon: ItemId, link: NonNullable<GunLook["links"]>): void {
+  const { ctx, rng } = fx;
+  if (fx.budget(ctx.lit, 1, TIER.Cosmetic) === 0) return;
+  const p = ejectAnchor(s, weapon);
+  const v = rng.range(0.5, 1.1);
+  const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(p.x), Math.floor(p.y))];
+  ctx.lit.spawn({
+    x: p.x,
+    y: p.y,
+    z: p.z - 0.02,
+    vx: p.dirX * v + s.vx + rng.range(-0.25, 0.25),
+    vy: p.dirY * v + s.vy + rng.range(-0.25, 0.25),
+    vz: rng.range(-0.4, 0.4),
+    life: rng.range(CASING_LIFE[0], CASING_LIFE[1]),
+    size: link.width,
+    color: link.color,
+    gravity: 9.8,
+    kind: LIT_KIND.Casing,
+    stretch: link.stretch,
+    walls: true,
+    restitution: floor.restitution * 0.5,
+    friction: 0.8,
+    slide: floor.slide * 0.6,
+    angle: s.aim + rng.range(-0.8, 0.8),
+    spin: rng.range(6, 16) * (rng.chance(0.5) ? 1 : -1),
+    fadeIn: 1e-4,
+    fadeOut: 2,
+  });
+}
+
 /**
  * The height a bullet stopped at: a wall face as the sim strikes it, a body at its chest (rounds go chest to chest:
  * `z1`, lower on a crouched one), the floor.
@@ -221,6 +260,8 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   }
   const passed = fx.nearMiss.delete(e.soldierId);
   const bright = e.tracer || passed;
+  // A stream (the minigun) streaks only its tracer rounds: the rest would run into one beam.
+  if (!bright && item && FIRE_STYLES[item.fire].every) return;
   // Pellets keep their short, thin look even on a tracer shot (a fan of twelve bright rounds is a laser show).
   const pellet = firesPellets(e.weapon);
   const style = pellet ? TRACER_LOOK.pellet : bright ? TRACER_LOOK.bright : TRACER_LOOK.plain;
@@ -289,7 +330,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
     vz: rng.range(-0.4, 0.2),
     life: MAG_LIFE,
     size: mag.width,
-    color: [0.09, 0.09, 0.1],
+    color: mag.color ?? MAG_COLOR,
     gravity: 9.8,
     kind: LIT_KIND.Brick,
     stretch: mag.stretch,

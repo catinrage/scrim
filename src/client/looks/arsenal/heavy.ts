@@ -34,8 +34,8 @@ const HEAVY_SPLASH: SplashLook = { spread: 0.46, wound: 0.24, count: 145, size: 
  */
 const VOICE = {
   m249: {
-    crack: { freq: 3100, decay: 0.009, gain: 1.12 },
-    body: { freq: 1500, to: 560, q: 0.95, decay: 0.078, gain: 2.45 },
+    crack: { freq: 3100, decay: 0.009, gain: 1.2 },
+    body: { freq: 1500, to: 560, q: 0.95, decay: 0.078, gain: 2.75 },
     thump: { f0: 140, f1: 62, decay: 0.07, gain: 0.5 },
     tail: { freq: 1050, to: 280, decay: 0.46, gain: 0.3 },
     action: { at: 0.026, freq: 3400, gain: 0.3 },
@@ -55,7 +55,7 @@ const VOICE = {
  * pulsed at its rate of fire (a round every tick), a punch at the same rate under it, the brass and links raining.
  */
 const M134_SPIN: SpinVoice = {
-  whine: { from: 110, to: 1180, gain: 0.3 },
+  whine: { from: 110, to: 1180, gain: 0.1 },
   roar: { rate: 64, freq: 1050, q: 0.7, gain: 1.7 },
   thump: { freq: 64, gain: 0.7 },
   brass: { freq: 5200, gain: 0.07 },
@@ -70,8 +70,8 @@ const gun = (o: Partial<GunLook>): GunLook => ({
   kick: 0.1,
   shake: 0.04,
   casing: { width: 0.028, stretch: 1.4, color: BRASS, delay: 0 },
-  // The empty box or pouch falling off in a reload.
-  mag: { width: 0.07, stretch: 1.25 },
+  // The empty pouch falling off in a reload (olive canvas).
+  mag: { width: 0.068, stretch: 1.3, color: [0.11, 0.13, 0.065] },
   smoke: 2,
   tracer: 1.05,
   splash: RIFLE_SPLASH,
@@ -111,7 +111,7 @@ export const HEAVY_LOOKS: readonly ItemLook[] = [
       kick: 0.12,
       shake: 0.048,
       casing: { width: 0.032, stretch: 1.55, color: BRASS, delay: 0 },
-      mag: { width: 0.08, stretch: 1.35 },
+      mag: { width: 0.078, stretch: 1.4, color: [0.04, 0.04, 0.045] },
       smoke: 3,
       tracer: 1.1,
       splash: HEAVY_SPLASH,
