@@ -6,7 +6,7 @@
  *
  * Modelled on CS2 (tests/sim-rifles.test.ts holds the balance):
  *  - damage, fire rate, magazine and reserve as CS2's; reload times CS2's;
- *    run speed mapped from CS2's units (250 u/s → 5.0 m/s, the knife; 225 → 4.7,
+ *    run speed mapped from CS2's units (./cs2.ts: 250 u/s → 5.0 m/s, the knife; 225 → 4.7,
  *    the Carbine: 0.012 m/s per unit); weights the real guns', loaded;
  *  - falloff per 10 m from CS2's range modifier r per 500 units as r^1.34 (the
  *    Carbine's 0.96 is CS2's M4A4 0.97 at this game's scale), falloffStart 0;
@@ -27,6 +27,7 @@
  * are CS2's chest shots: AK-47 and M4A1-S 3, the rest 4 (M4A4 33 × 3 = 99).
  */
 import type { ItemDef, ItemMode } from "../../items/types";
+import { falloff, speed } from "./cs2";
 
 /**
  * A recoil pattern of `n` rounds through its key points `[round, offset (rad)]`
@@ -49,12 +50,6 @@ export function sway(n: number, keys: readonly (readonly [number, number])[]): n
   }
   return out;
 }
-
-/** Run speed (m/s) from CS2's (units/s): the knife's 250 is 5.0, the Carbine's 225 is 4.7. */
-const speed = (units: number): number => Math.round((5 - 0.012 * (250 - units)) * 100) / 100;
-
-/** Falloff per 10 m from CS2's range modifier per 500 units (the Carbine: 0.97 → 0.96). */
-const falloff = (rangeModifier: number): number => Math.round(Math.pow(rangeModifier, 1.34) * 1000) / 1000;
 
 export const AK47: ItemDef = {
   id: "ak47",
