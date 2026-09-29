@@ -11,16 +11,20 @@
 import { modelRow, MODELS } from "./models";
 import type { ModelId } from "./model-types";
 
-/** Item id → model id, as shipped. */
+/**
+ * Item id → model id, as shipped: the ports to parts (model-guns.ts, model-grenades.ts), chosen over the originals
+ * after the arsenal scenario's side by side (P7b.2). An original is `legacy-<item>` (model-legacy.ts): to go back to
+ * one, name it here.
+ */
 export const ITEM_MODELS: Readonly<Record<string, ModelId>> = {
-  carbine: "legacy-carbine",
-  scattergun: "legacy-scattergun",
-  longshot: "legacy-longshot",
-  sidearm: "legacy-sidearm",
-  knife: "legacy-knife",
-  he: "legacy-he",
-  flash: "legacy-flash",
-  smoke: "legacy-smoke",
+  carbine: "carbine",
+  scattergun: "scattergun",
+  longshot: "longshot",
+  sidearm: "sidearm",
+  knife: "knife",
+  he: "he",
+  flash: "flash",
+  smoke: "smoke",
 };
 
 const chosen = new Map<string, ModelId>(Object.entries(ITEM_MODELS));
