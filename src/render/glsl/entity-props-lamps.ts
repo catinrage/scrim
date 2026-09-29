@@ -51,7 +51,7 @@ vec4 lantern(vec2 c, float zl, float glowAmt, vec3 lc, float scale, out float zO
   }
   // Glow around it: a hot core that blooms, and a wide soft haze.
   float d = length(rayO + rayD * zl - c);
-  gHalo += flame * (exp(-d * 9.0) * 0.9 + exp(-d * 3.0) * 0.2) * mistTransmit(vec3(c, zl));
+  gHalo += flame * (exp(-d * 9.0) * 0.9 + exp(-d * 3.0) * 0.2) * haloThrough(vec3(c, zl));
   return col;
 }
 
@@ -96,7 +96,7 @@ vec4 floodlight(vec2 c, float zl, float glowAmt, vec3 lc, float face, out float 
     }
   }
   float d = length(rayO + rayD * zl - hc - fwd * 0.2);
-  gHalo += lc * glowAmt * (exp(-d * 7.0) * 1.2 + exp(-d * 2.5) * 0.15) * mistTransmit(vec3(hc, zl));
+  gHalo += lc * glowAmt * (exp(-d * 7.0) * 1.2 + exp(-d * 2.5) * 0.15) * haloThrough(vec3(hc, zl));
   return under(col, contactShadow(c, 0.3, 0.3));
 }
 

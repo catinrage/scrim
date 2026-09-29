@@ -9,13 +9,17 @@
  * → decals (the world decal map on floors and tops, the face atlas on wall
  * faces: FACE_DECALS; snow lies under them, blowing sand and snow and the
  * wet over them: WEATHER_SURFACE)
- * → lighting (LIGHTING: sun, sky, lights, shadows) → fog of war and mist.
+ * → lighting (LIGHTING: sun, sky, lights, shadows) → fog of war and mist
+ * → under smoke, the light the smoke scatters (smoke-lights round: the lamps'
+ * pools there are veiled by the smoke over them, as a body is, and the smoke
+ * they light glows instead; SMOKE_VEIL, glsl/smoke-light.ts).
  * Owned by the world+light track.
  */
 import { HEADER, NOISE, SDF, WORLD } from "./common";
 import { FACE_DECALS } from "./face-decals";
 import { LIGHTING } from "./lighting";
 import { MATERIALS } from "./materials";
+import { SMOKE_VEIL } from "./smoke-veil";
 import { WEATHER_SURFACE } from "./weather-surface";
 
 export const FULLSCREEN_VS = /* glsl */ `#version 300 es
@@ -44,6 +48,7 @@ ${NOISE}
 ${SDF}
 ${WORLD}
 ${LIGHTING}
+${SMOKE_VEIL}
 ${MATERIALS}
 ${FACE_DECALS}
 ${weather ? WEATHER_SURFACE : ""}
@@ -137,8 +142,15 @@ void main() {
     ao = m.ao * wallAO(h.pos);
   }
 
+  // Under smoke lit by a lamp (smoke-lights round): the camera sees its pool only through the smoke
+  // over it (gLightVeil), and the smoke it lights glows there instead (the cloud's puffs cover this
+  // where they are thick; between them, the same light shows).
+  float veil = SMOKE_LIT > 0 ? smokeVeil(h.pos) : 1.0;
+  gLightVeil = veil;
   vec3 col = shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive;
+  gLightVeil = 1.0;
   col = applyFogSurface(col, h.pos, h.n);
+  if (veil < 0.999) col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);
   outColor = vec4(col, 1.0);
 }
 `;

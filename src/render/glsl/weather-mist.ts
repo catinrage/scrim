@@ -22,8 +22,9 @@
  *   under it (gSunVis, from shade()), and the lamps: each light's glow
  *   scattered along the view ray through the mist over this point (a closed
  *   form: ∫ dz / (r² + (z − h)²)), cut by the light's occlusion row at its
- *   own height — so lanterns wear soft halos, a flashlight's cone shows as a
- *   beam, and walls and pillars cut shafts through them.
+ *   own height and dimmed by the smoke on its way (lightSmoke) — so lanterns
+ *   wear soft halos, a flashlight's cone shows as a beam, walls and pillars
+ *   cut shafts through them, and a smoke cloud stops the beam.
  *
  * Free when the air is clear: one uniform test, and compiled out of the
  * weather-free programs (NO_WEATHER, render/weather-free.ts).
@@ -164,7 +165,9 @@ vec3 mistLamps(vec3 pos, float dens) {
     float rr = max(r, 0.2);
     float column = (atan((top - h) / rr) - atan((pos.z - h) / rr)) / rr;
     if (column <= 0.0) continue;
-    win *= lightShadow(i, vec3(pos.xy, clamp(h, pos.z, top)));
+    vec3 q = vec3(pos.xy, clamp(h, pos.z, top));
+    // Walls cut its shafts, and a smoke cloud on its way dims them (smoke-light.ts).
+    win *= lightShadow(i, q) * lightSmoke(i, q);
     sum += uLightB[i].rgb * win * column;
   }
   return sum * dens * MIST_LAMP;

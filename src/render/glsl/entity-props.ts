@@ -120,14 +120,27 @@ vec4 under(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
  * Finish a prop fragment: fog of war judged over its base at its height (a
  * palm's crown over a low wall is seen), the weather's mist where the
  * fragment itself is (rayPoint(z): a crown above a low bank clearer than its
- * trunk), the halo on top, depth at its height.
+ * trunk), the halo on top, depth at its height. Inside a smoke cloud it fades
+ * with the smoke over it, as a body does (smoke-veil.ts; smoke-lights round:
+ * a lantern's glass goes with it, its halo is veiled where the lamp hangs),
+ * and once mostly hidden it writes the floor's depth, so the cloud's puffs
+ * cover it as they cover the floor round it.
  */
 void propOut(vec4 c, vec2 base, float z) {
   gHalo *= 1.0 - smoothstep(0.55, 1.0, length(vLocal / uHalf));
   vec3 col = c.a > 0.0 ? applyMist(warFogAt(c.rgb / c.a, base, z), rayPoint(max(z, 0.0))) * c.a : vec3(0.0);
-  outColor = vec4(col + gHalo, c.a);
   gl_FragDepth = depthOf(max(z, 0.0));
+  if (SMOKE_COUNT > 0 && c.a > 0.0) {
+    float t = smokeVeil(rayPoint(max(z, 0.0)));
+    col *= t;
+    c.a *= t;
+    if (t < VEIL_DEPTH_CUT) gl_FragDepth = depthOf(0.0);
+  }
+  outColor = vec4(col + gHalo, c.a);
 }
+
+/** How much of a lamp's own glow at p (its halo) reaches the camera: through the weather's mist and a smoke cloud's veil. */
+float haloThrough(vec3 p) { return mistTransmit(p) * (SMOKE_COUNT > 0 ? smokeVeil(p) : 1.0); }
 
 /**
  * Finish a roof piece (an awning on the arcade's roof line, 2.1–2.55 m): like

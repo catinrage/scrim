@@ -1,0 +1,272 @@
+/**
+ * Light through smoke (smoke-lights round, docs/tracks/smoke-lights.md): the
+ * GLSL twin of client/smoke-light.ts (the CPU reference and the tests).
+ *
+ *  - SMOKE_LIGHT_ROWS (the occlusion pass, glsl/occlusion.ts): one texel of a
+ *    light's smoke rows per fragment (`smokeRowTexel`): along its angle from
+ *    the light, where the ray first enters and last leaves the clouds its
+ *    reach touches (the CPU's mask, uLightD.w), and the smoke crossed at ten
+ *    steps between them — the veil's volume: the cloud's density with its
+ *    soft rim, less the holes carved through it (a tunnel dug from inside
+ *    shut at its root). Requires HEADER, WORLD, SMOKE_VEIL, SMOKE_CARVE_SIGHT.
+ *  - SMOKE_LIGHT_READ (inside LIGHTING, before pointLights): `lightSmoke(i, p)`,
+ *    how much of light i's light reaches p through the smoke: the rows read at
+ *    p's angle (the sampler blends the two nearest angles), the path's full
+ *    layer counted whole, the fading band above it in part, nothing above;
+ *    1 for a light that touches no smoke (one uniform test). `gLightVeil`:
+ *    the scene sets it to the smoke veil over the point it shades, so a
+ *    light's pool under a cloud is hidden from the camera as a body is.
+ *  - SMOKE_LIGHT_GLOW (inside LIGHTING, after pointLights): `smokeGlow(p)`,
+ *    the light the smoke over p scatters toward the camera — the beam lighting
+ *    the cloud, strongest where it enters it; the scene adds it × (1 − veil).
+ *
+ * Free without smoke: SMOKE_LIT (uSmokeLit.x, lights with smoke rows) is 0.
+ */
+import { SMOKE_LIGHT } from "../../client/smoke-light";
+import { VEIL } from "../../client/smoke-veil";
+import { OCC_ANGLES, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../occlusion-layout";
+
+const f = (v: number): string => v.toFixed(4);
+
+const DEFINES = /* glsl */ `
+#define SMOKE_LIT int(uSmokeLit.x)
+#define SL_SAMPLES ${SMOKE_LIGHT.samples}
+#define SL_SPREAD ${f(SMOKE_LIGHT.spread)}
+#define SL_ROW0 ${SMOKE_ROW0}
+#define SL_TEXELS ${SMOKE_ROW_TEXELS}
+`;
+
+export const SMOKE_LIGHT_ROWS = /* glsl */ `${DEFINES}
+#define SL_SUBSTEPS ${SMOKE_LIGHT.substeps}
+
+/** Where step k (0..SL_SAMPLES) of a smoke row lies, as a share of s0..s1 (client/smoke-light.ts rowStep). */
+float slStep(int k) { return pow(float(k) / float(SL_SAMPLES), SL_SPREAD); }
+
+/** How open cloud \`cloud\`'s holes among \`holes\` (bits of uCarve) leave it at q: the veil's veilHoles. */
+float slHoles(int cloud, vec2 q, uint holes) {
+  float open = 0.0;
+  for (int k = 0; k < CARVE_COUNT; k++) {
+    if ((holes & (1u << uint(k))) == 0u) continue;
+    vec4 B = uCarveB[k];
+    if (int(B.y + 0.5) != cloud) continue;
+    vec4 A = uCarveA[k];
+    vec2 w = A.zw - A.xy;
+    float t = clamp(dot(q - A.xy, w) / max(dot(w, w), 1e-10), 0.0, 1.0);
+    open = max(open, clamp((B.x - length(q - A.xy - w * t)) / VEIL_EDGE + 0.5, 0.0, 1.0) * carveRoot(k, q));
+  }
+  return open;
+}
+
+/** The smoke's density at p over the clouds in \`mask\` (bits of uSmoke): each its profile × density, less its holes. */
+float slDensity(vec2 p, uint mask, uint holes) {
+  float d = 0.0;
+  for (int c = 0; c < SMOKE_COUNT; c++) {
+    if ((mask & (1u << uint(c))) == 0u) continue;
+    vec4 S = uSmoke[c];
+    float r = length(p - S.xy) / S.z;
+    if (r >= VEIL_OUTER) continue;
+    float rho = S.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r));
+    if (holes != 0u) rho *= 1.0 - slHoles(c, p, holes);
+    d += rho;
+  }
+  return d;
+}
+
+/**
+ * Texel \`texel\` (0: s0, s1, τ1, τ2; 1: τ3..τ6; 2: τ7..τ10) of light i's smoke row toward the unit
+ * direction dir (client/smoke-light.ts smokeRow): zero when the ray meets none of its clouds.
+ */
+vec4 smokeRowTexel(int i, int texel, vec2 dir) {
+  vec4 L = uLightA[i];
+  uint mask = uint(uLightD[i].w + 0.5);
+  float s0 = 1e9;
+  float s1 = -1e9;
+  for (int c = 0; c < SMOKE_COUNT; c++) {
+    if ((mask & (1u << uint(c))) == 0u) continue;
+    vec4 S = uSmoke[c];
+    float R = S.z * VEIL_OUTER;
+    vec2 fo = L.xy - S.xy;
+    float b = dot(fo, dir);
+    float disc = b * b - (dot(fo, fo) - R * R);
+    if (disc <= 0.0) continue;
+    float sq = sqrt(disc);
+    float a = max(-b - sq, 0.0);
+    float e = min(-b + sq, L.w);
+    if (e <= a) continue;
+    s0 = min(s0, a);
+    s1 = max(s1, e);
+  }
+  if (s1 <= s0) return vec4(0.0);
+  // The holes this ray can pass through (their soft rim within reach of its line): the rest are 0 on it.
+  uint holes = 0u;
+  for (int k = 0; k < CARVE_COUNT; k++) {
+    vec4 B = uCarveB[k];
+    if (B.x <= 0.0 || (mask & (1u << uint(int(B.y + 0.5)))) == 0u) continue;
+    vec4 A = uCarveA[k];
+    float da = (A.x - L.x) * dir.y - (A.y - L.y) * dir.x;
+    float db = (A.z - L.x) * dir.y - (A.w - L.y) * dir.x;
+    float gap = da * db <= 0.0 ? 0.0 : min(abs(da), abs(db));
+    if (gap < B.x + VEIL_EDGE * 0.5) holes |= 1u << uint(k);
+  }
+  float len = s1 - s0;
+  int last = texel == 0 ? 2 : texel == 1 ? 6 : 10;
+  float acc = 0.0;
+  vec4 outT = vec4(0.0);
+  for (int k = 0; k < last; k++) {
+    float from = s0 + len * slStep(k);
+    float h = len * (slStep(k + 1) - slStep(k)) / float(SL_SUBSTEPS);
+    for (int j = 0; j < SL_SUBSTEPS; j++) acc += slDensity(L.xy + dir * (from + (float(j) + 0.5) * h), mask, holes) * h;
+    // Step k's total goes to its slot: texel 0 holds steps 1–2 in z, w; texel 1 steps 3–6; texel 2 steps 7–10.
+    int slot = k + 2 - texel * 4;
+    if (slot >= 0 && slot < 4) outT[slot] = acc;
+  }
+  return texel == 0 ? vec4(s0, s1, outT.z, outT.w) : outT;
+}
+`;
+
+export const SMOKE_LIGHT_READ = /* glsl */ `${DEFINES}
+#define SL_K ${f(SMOKE_LIGHT.extinction)}
+#define SL_DIFFUSE ${f(SMOKE_LIGHT.diffuse)}
+#define SL_DIFFUSE_K ${f(SMOKE_LIGHT.extinction / SMOKE_LIGHT.diffuseReach)}
+#define SL_FULL ${f(VEIL.full)}
+#define SL_TOP ${f(VEIL.top)}
+#define SL_FADE ${f(SMOKE_LIGHT.fade)}
+#define SL_TEX_ROWS ${OCC_TEX_ROWS.toFixed(1)}
+#define SL_ANGLES ${OCC_ANGLES.toFixed(1)}
+
+/**
+ * The veil over the point being lit, for the point lights (1: none). The scene sets it to the smoke
+ * veil over what it shades, so the light a lamp throws under a cloud is hidden as the body there is.
+ */
+float gLightVeil = 1.0;
+
+/** The smoke the row \`t\` (τ at its steps, t[0] = 0) says the level ray crossed by s (client/smoke-light.ts rowTau). */
+float slTau(vec2 span, float t[SL_SAMPLES + 1], float s) {
+  if (span.y <= span.x + 1e-4 || s <= span.x) return 0.0;
+  if (s >= span.y) return t[SL_SAMPLES];
+  float f = (s - span.x) / (span.y - span.x);
+  int k = min(SL_SAMPLES - 1, int(floor(pow(f, 1.0 / SL_SPREAD) * float(SL_SAMPLES))));
+  float p0 = pow(float(k) / float(SL_SAMPLES), SL_SPREAD);
+  float p1 = pow(float(k + 1) / float(SL_SAMPLES), SL_SPREAD);
+  return mix(t[k], t[k + 1], (f - p0) / (p1 - p0));
+}
+
+/** Where along the path from height h0 rising dz (0..1) it runs between heights lo and hi. */
+vec2 slBand(float h0, float dz, float lo, float hi) {
+  if (abs(dz) < 1e-4) return vec2(0.0, h0 >= lo && h0 < hi ? 1.0 : 0.0);
+  float a = clamp((lo - h0) / dz, 0.0, 1.0);
+  float b = clamp((hi - h0) / dz, 0.0, 1.0);
+  return vec2(min(a, b), max(a, b));
+}
+
+/**
+ * Metres of full-density smoke on the path from light i to p (client/smoke-light.ts rowDepth): its
+ * smoke rows at p's angle; the stretch in the full layer whole, the fading band above it SL_FADE of it.
+ */
+float smokeDepth(int i, vec3 p) {
+  vec4 A = uLightA[i];
+  vec2 v = p.xy - A.xy;
+  float d = length(v);
+  if (d < 1e-3) return 0.0;
+  float u = atan(v.y, v.x) / TAU + 0.5;
+  float row = float(SL_ROW0 + SL_TEXELS * i) + 0.5;
+  vec4 a = textureLod(uOcclusion, vec2(u, row / SL_TEX_ROWS), 0.0);
+  if (a.y <= a.x + 1e-4 || d <= a.x) return 0.0;
+  vec4 b = textureLod(uOcclusion, vec2(u, (row + 1.0) / SL_TEX_ROWS), 0.0);
+  vec4 c = textureLod(uOcclusion, vec2(u, (row + 2.0) / SL_TEX_ROWS), 0.0);
+  float t[SL_SAMPLES + 1] = float[SL_SAMPLES + 1](0.0, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w);
+  float g = uLightD[i].z;
+  float dz = p.z - A.z;
+  vec2 full = slBand(A.z, dz, -1e3, g + SL_FULL);
+  vec2 fade = slBand(A.z, dz, g + SL_FULL, g + SL_TOP);
+  float tau = 0.0;
+  if (full.y > full.x) tau += slTau(a.xy, t, full.y * d) - slTau(a.xy, t, full.x * d);
+  if (fade.y > fade.x) tau += SL_FADE * (slTau(a.xy, t, fade.y * d) - slTau(a.xy, t, fade.x * d));
+  return tau * sqrt(1.0 + dz * dz / (d * d));
+}
+
+/** How much of light i's light reaches p through the smoke on its way (a surface: the floor, a wall, a body): 1 in the clear. */
+float lightSmoke(int i, vec3 p) {
+  if (uLightD[i].y < 0.5) return 1.0;
+  return exp(-SL_K * smokeDepth(i, p));
+}
+
+/**
+ * How much of light i's light lights the smoke itself at p (client/smoke-light.ts glowTransmit): the
+ * unscattered beam, and the light scattered on inside the cloud, which fades slower and softly.
+ */
+float lightSmokeGlow(int i, vec3 p) {
+  if (uLightD[i].y < 0.5) return 1.0;
+  float d = smokeDepth(i, p);
+  float beam = exp(-SL_K * d);
+  return beam + SL_DIFFUSE * (exp(-SL_DIFFUSE_K * d) - beam);
+}
+`;
+
+export const SMOKE_LIGHT_GLOW = /* glsl */ `
+#define SL_GLOW vec3(${f(SMOKE_LIGHT.glow * 0.8)}, ${f(SMOKE_LIGHT.glow * 0.79)}, ${f(SMOKE_LIGHT.glow * 0.77)})
+/** Where the glow over a point is taken, at most (m over the clouds' ground): the top of the full layer, as high as the cloud's puffs sit. */
+#define SL_GLOW_Z ${f(VEIL.full)}
+#define SL_GLOW_MAX ${f(SMOKE_LIGHT.glowMax)}
+
+/** The smoke's light with its knee (client/smoke-light.ts glowKnee): itself when faint, never above SL_GLOW_MAX. */
+vec3 glowKnee(vec3 l) { return l * inversesqrt(1.0 + l * l / (SL_GLOW_MAX * SL_GLOW_MAX)); }
+
+/**
+ * Light i's light on the smoke at q, scattered every way (HDR, no surface to face): its colour by its
+ * falloff, cone, shadow row and the smoke on its way (lightSmokeGlow).
+ */
+vec3 slLight(int i, vec3 q) {
+  vec4 A = uLightA[i];
+  vec3 toL = A.xyz - q;
+  float d = length(toL);
+  if (d > A.w) return vec3(0.0);
+  float u = d / A.w;
+  float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
+  vec4 C = uLightC[i];
+  if (C.w > -1.0) fall *= smoothstep(C.w, C.z, dot(-toL.xy / max(length(toL.xy), 1e-4), C.xy));
+  if (fall <= 0.0) return vec3(0.0);
+  fall *= lightShadow(i, q);
+  if (fall <= 0.0) return vec3(0.0);
+  return uLightB[i].rgb * fall * lightSmokeGlow(i, q);
+}
+
+/**
+ * The lights on the smoke at w (HDR), scattered every way: those whose light crosses smoke (\`crossing\`,
+ * dimmed by it on the way: a cloud's puffs, per fragment) or the others (per corner).
+ */
+vec3 smokeLampsAt(vec3 w, bool crossing) {
+  vec3 sum = vec3(0.0);
+  int count = min(LIGHT_COUNT, MAX_LIGHTS);
+  for (int i = 0; i < count; i++) {
+    if ((uLightD[i].y > 0.5) == crossing) sum += slLight(i, w);
+  }
+  return sum;
+}
+
+/**
+ * The smoke's lumps over p (about 1): the cloud's glow between its puffs is as uneven as the puffs
+ * themselves (smoke-look.ts: the same fine lumps drifting on the wind), not a smooth sheet with the
+ * clean edges of the volume the light is computed through.
+ */
+float smokeLumps(vec2 p) {
+  vec2 q = p * 0.95 - uEnv.xy * TIME * 0.25 + vec2(TIME * 0.05, 0.0);
+  return 0.55 + 0.9 * (vnoise(q) * 0.65 + vnoise(q * 2.3 + 7.1) * 0.35);
+}
+
+/**
+ * The light every lamp, flashlight and flash throws on the smoke over p, scattered toward the camera
+ * (HDR; the scene adds it × (1 − the veil)): each light taken at the smoke over p at its own height, at
+ * most the top of the full layer, where the cloud's puffs sit, so the glow between them matches their own
+ * light — the beam lighting the cloud where it enters, a lamp inside one lighting a ball of it.
+ */
+vec3 smokeGlow(vec3 p) {
+  vec3 sum = vec3(0.0);
+  int count = min(LIGHT_COUNT, MAX_LIGHTS);
+  for (int i = 0; i < count; i++) {
+    if (uLightD[i].y < 0.5) continue;
+    sum += slLight(i, vec3(p.xy, clamp(uLightA[i].z, p.z, uLightD[i].z + SL_GLOW_Z)));
+  }
+  return glowKnee(sum) * SL_GLOW;
+}
+`;

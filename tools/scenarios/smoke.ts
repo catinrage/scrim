@@ -18,6 +18,7 @@ import { fail, run, type Scenarios } from "./common";
 import { arm, FIRE, hold, stepUntil, warmUp } from "./effects-kit";
 import { smokeAt } from "./feedback-kit";
 import { frameAt, js, put, recruit, stage } from "./signature-kit";
+import { SMOKE_LIGHT_SCENARIOS } from "./smoke-lights";
 
 /** The cloud's heart, on the courtyard sand (Dust Yard), and the frames round it. */
 const CLOUD = { x: 29.5, y: 13.5 } as const;
@@ -70,6 +71,7 @@ async function crossing(page: Page, snap: (n: string) => Promise<void>, viper: n
 }
 
 export const SMOKE_SCENARIOS: Scenarios = {
+  ...SMOKE_LIGHT_SCENARIOS,
   async "smoke-veil"(page, snap) {
     const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: false });
     await put(page, me!, 22.5, 13.5, 0);
