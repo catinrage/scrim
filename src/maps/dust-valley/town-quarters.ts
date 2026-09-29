@@ -121,7 +121,7 @@ function oldCourtyard(b: MapBuilder): void {
   b.block(rect(141, 88, 1, 1), "wall", { wall: "crate" });
   b.prop("barrel", 140.6, 90.6).prop("barrel", 141.4, 91.2).prop("barrel", 134.5, 86.2);
   b.prop("floodlight", 143.5, 80.5, { rot: (3 * Math.PI) / 4 });
-  b.entity("item", 133.5, 91.5, 0, { item: "carbine" });
+  b.entity("item", 133.5, 91.5, 0, { item: "sg553" });
   b.waypoint(134, 84).waypoint(143, 86).waypoint(138, 91).waypoint(139, 80);
 }
 
