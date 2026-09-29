@@ -12,7 +12,7 @@
  * Stills: `<time>-play`, `<time>-hand-<id>`, `<time>-floor-<id>`, `reload-<id>`, `fire-<time>-<id>`,
  * `brass-<time>-<id>`, and contact sheets in the shot directory: `smgs-<time>-hand.png`, `smgs-<time>-floor.png`,
  * `smgs-reload.png`, `smgs-fire-<time>.png`. SMG_TIMES="noon,night" picks the hours of the lineup, SMG_FIRE="golden"
- * the hours of the firing ("" none).
+ * the hours of the firing ("" none), SMG_RELOAD=0 skips the reloads, SMG_FLOOR_VIEW (m, 0.95) frames the floor close-ups.
  */
 import type { Page } from "playwright-core";
 import { SMGS } from "../../src/sim/content/arsenal/smgs";
@@ -71,7 +71,7 @@ async function lineupStills(page: Page, snap: (n: string) => Promise<void>, out:
     await snap(`${time}-hand-${gun}`);
     const hc = middle(hv, hv * 0.6, hv);
     await handSheet.cut(page, hc.x, hc.y, hc.w, hc.h);
-    const fv = 0.95;
+    const fv = Number(process.env.SMG_FLOOR_VIEW ?? 0.95);
     await look(page, colX(i) + 0.08, FLOOR, fv);
     await snap(`${time}-floor-${gun}`);
     const fc = middle(fv, fv * 1.4, fv);

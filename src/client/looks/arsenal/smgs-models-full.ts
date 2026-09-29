@@ -53,7 +53,8 @@ const MP5SD: ModelDef = {
     box(0.052, 0.104, { mat: "black", w: 0.0158, h: 0.012, z: 0.014, bevel: 0.003 }),
     port(0.04, 0.086, { side: 0.0198, z: 0.052, h: 0.007 }),
     // The drum sight at the back, the cocking tube along the top, its handle out on the left, the hooded front sight.
-    { ...disc(P(-0.074, 0, 0.078), { mat: "black", r: 0.0115, h: 0.0105, bevel: 0.002 }), turn: ACROSS },
+    box(-0.088, -0.06, { mat: "black", w: 0.0105, h: 0.006, z: 0.07, bevel: 0.002 }),
+    { ...disc(P(-0.074, 0, 0.08), { mat: "black", r: 0.0112, h: 0.0105, bevel: 0.002 }), turn: ACROSS },
     tube(0.13, 0.268, { mat: "black", r: 0.0092, z: 0.073, solid: true, bevel: 0.002 }),
     tube(0.195, 0.205, { mat: "black", r: 0.0042, y: -0.024, z: 0.074, solid: true, turn: SIDEWAYS }),
     { ...tube(0.195, 0.205, { mat: "steel", r: 0.0055, y: -0.034, z: 0.074, solid: true, turn: SIDEWAYS }), round: 1 },
@@ -204,7 +205,7 @@ const BIZON: ModelDef = {
     box(-0.072, 0.178, { mat: "black", w: 0.0188, h: 0.024, z: 0.035, bevel: 0.003 }),
     box(-0.072, 0.134, { mat: "black", w: 0.0172, h: 0.0075, z: 0.062, bevel: 0.007 }),
     port(0.044, 0.1, { side: 0.0188, z: 0.047, h: 0.007 }),
-    { ...tube(0.109, 0.121, { mat: "steel", r: 0.0042, y: 0.027, z: 0.052, solid: true, turn: SIDEWAYS }), anim: "action", travel: 0.06 },
+    { ...tube(0.108, 0.122, { mat: "gunmetal", r: 0.0048, y: 0.027, z: 0.052, solid: true, turn: SIDEWAYS }), round: 1, anim: "action", travel: 0.06 },
     post(0.142, { base: 0.058, h: 0.013, w: 0.011, len: 0.01 }),
     // The barrel over the magazine, its upper guard, the front sight block and the compensator.
     box(0.178, 0.262, { mat: "polymer", w: 0.0158, h: 0.011, z: 0.05, bevel: 0.004 }),
