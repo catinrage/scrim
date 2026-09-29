@@ -6,7 +6,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { STATUSES } from "../src/sim/content";
-import { applyStatus, blindHold, blindness, BLINDED, statusAmount, statusOf, stepStatuses, type StatusBearer } from "../src/sim/damage/status";
+import { applyStatus, blindHold, blindness, BLINDED, statusAmount, statusOf, type StatusBearer } from "../src/sim/damage/status";
+import { stepStatuses } from "../src/sim/damage/status-phase";
 import { respawn } from "../src/sim/respawn";
 import { TICK_DT } from "../src/sim/types";
 import { LAYER, type Entity } from "../src/sim/world/entity";
