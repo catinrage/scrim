@@ -7,6 +7,7 @@
  */
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
+import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import type { Surface } from "../sim/map-types";
 import type { DamageSource, WeaponId } from "../sim/types";
@@ -215,8 +216,12 @@ const HANDLERS: Handlers = {
   push: silent,
   entity: silent,
   entityEnd: silent,
-  // The damage model's statuses and heals (foundation P2): their sounds are the status looks' (P7d).
-  status: silent,
+  // The damage model's statuses and heals (foundation P2): their sounds are the status looks' (P7d) — but a bang
+  // that deafens the local player rings in its ears from where it went off (sim/flash.ts; the director shuts them).
+  status(e, w, out) {
+    if (e.status !== DEAFENED || e.targetId !== w.localId || e.fromX === undefined || e.fromY === undefined) return;
+    out.push(cue("tinnitus", e.fromX, e.fromY, { positional: false, local: true, amount: e.amount }));
+  },
   statusEnd: silent,
   heal: silent,
   tile: silent,
@@ -324,10 +329,8 @@ const HANDLERS: Handlers = {
   flash(e, _w, out) {
     out.push(cue("flashbang", e.x, e.y, { z: e.z, weapon: "flash", echo: true }));
   },
-  blind(e, w, out) {
-    if (e.soldierId !== w.localId) return;
-    out.push(cue("tinnitus", e.fromX, e.fromY, { positional: false, local: true, amount: e.amount }));
-  },
+  // The light is seen, not heard: the bang's ringing comes with the `deafened` status (below).
+  blind: silent,
   smoke(e, _w, out) {
     out.push(cue("smoke", e.x, e.y, { weapon: "smoke", amount: e.duration }));
   },
