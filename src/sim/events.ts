@@ -273,6 +273,11 @@ export interface SimEventMap {
    * (`full`) — or was lost: let go early, switched away, killed (`cancel`). The round itself is its `shot`.
    */
   charge: { soldierId: number; item: string; stage: "start" | "full" | "cancel"; mountId?: number };
+  /**
+   * An item overheated (`locked`: it fires nothing until it has cooled — sim/items/heat.ts) or cooled enough to fire
+   * again (`locked` false). Its heat, 0..1, is the item instance's (the HUD's bar).
+   */
+  overheat: { soldierId: number; item: string; locked: boolean; mountId?: number };
 }
 
 export type SimEventType = keyof SimEventMap;

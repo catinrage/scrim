@@ -235,6 +235,7 @@ const HANDLERS: Handlers = {
   // The item mechanics (foundation P3c): their sounds are their items' looks (Phase 3–6: a revolver's hammer, the
   // M134's spin and burr, a bandage's rip); the rounds they fire sound as every shot does.
   charge: silent,
+  overheat: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

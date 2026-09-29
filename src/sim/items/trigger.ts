@@ -28,9 +28,13 @@
  *   let go full. Let go early (or switched away) the charge is lost. The
  *   `charge` event marks its start, its filling (a release charge) and its
  *   loss.
+ * And what holds any trigger back: an item that overheated (sim/items/heat.ts)
+ * or one that `needsSpin` short of full spin (sim/items/spin.ts) takes no
+ * press and fires nothing. Every round heats an item that heats.
  */
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
+import { heatUp } from "./heat";
 import { canReload, startReload, stopReload } from "./reload";
 import type { ButtonState } from "./behaviours";
 import type { ItemInstance } from "./inventory";
@@ -96,6 +100,13 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     return false;
   }
   const trigger = action.trigger;
+  // Overheated, or not spun up yet (sim/items/heat.ts, spin.ts): it takes no press, a burst stops, a charge is lost.
+  if (item.locked || (trigger.needsSpin === true && item.spin < 1)) {
+    h.triggerArmed = false;
+    h.burstLeft = 0;
+    dropCharge(ctx, w, def);
+    return false;
+  }
   if (trigger.press === "charge") return pullCharge(ctx, w, item, def, action, button, round);
   // A burst under way fires its next round when the cycle allows, the button down or not.
   if (h.burstLeft > 0) return burstOn(ctx, w, item, def, action, button, round);
@@ -121,7 +132,7 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     return false;
   }
   const carry = button.cycling && !tapped ? h.fireCooldown : 0;
-  round(ctx, w, def, action, item);
+  fireRound(ctx, w, item, def, action, round);
   if (trigger.press === "burst") {
     // The first round of a burst: the rest follow at the burst's rate.
     h.burstLeft = burstOf(trigger).count - 1;
@@ -146,7 +157,7 @@ function burstOn<A extends { readonly trigger: TriggerDef }>(ctx: SimContext, w:
   }
   // Rounds within a burst keep its exact rate: the cooldown's remainder carries.
   const carry = button.cycling ? h.fireCooldown : 0;
-  round(ctx, w, def, action, item);
+  fireRound(ctx, w, item, def, action, round);
   h.burstLeft--;
   h.fireCooldown = (h.burstLeft > 0 ? 60 / burstOf(trigger).rpm : 60 / trigger.rpm) + carry;
   return true;
@@ -165,7 +176,7 @@ function pullCharge<A extends { readonly trigger: TriggerDef }>(ctx: SimContext,
     if (h.charge <= 0) return false;
     if (charge.fire === "release" && h.charge >= charge.time && h.fireCooldown <= 0 && h.reloadStage === "idle" && item.mag > 0) {
       h.charge = 0;
-      round(ctx, w, def, action, item);
+      fireRound(ctx, w, item, def, action, round);
       h.fireCooldown = 60 / trigger.rpm;
       return true;
     }
@@ -187,9 +198,15 @@ function pullCharge<A extends { readonly trigger: TriggerDef }>(ctx: SimContext,
     return false;
   }
   h.charge = 0;
-  round(ctx, w, def, action, item);
+  fireRound(ctx, w, item, def, action, round);
   h.fireCooldown = 60 / trigger.rpm;
   return true;
+}
+
+/** A round goes off: what it does (the behaviour's), and the heat it leaves in an item that heats. */
+function fireRound<A>(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, action: A, round: Round<A>): void {
+  round(ctx, w, def, action, item);
+  heatUp(ctx, w, item, def);
 }
 
 /** Let go of the trigger for good (a switch, death): a burst under way ends, a charge is lost. */

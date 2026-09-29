@@ -3,7 +3,8 @@
  * (docs/design/foundation.md §3.5 "One tick of a soldier's hands"):
  *
  *   timers → switching (keys, wheel, Q) → E pickup / G drop → reload → the
- *   item in hand's actions → spread / recoil recovery
+ *   spin of the item in hand → its actions → spread / recoil recovery →
+ *   everything carried (heat cools, spin runs down: sim/items/carry.ts)
  *
  * What is in hand is an item definition; each of its actions runs through
  * the behaviour its kind names (sim/items/behaviours.ts), in today's button
@@ -21,6 +22,8 @@ import type { Soldier } from "../state";
 import { handleSwitching } from "./switching";
 import { TICK_DT } from "../types";
 import { behaviourOf, type ButtonState } from "./behaviours";
+import { carryItems } from "./carry";
+import { spinHeld, spinStep } from "./spin";
 import { held, heldDef, type ItemInstance } from "./inventory";
 import type { ItemDef } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
@@ -43,9 +46,13 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   const def = heldDef(s);
   const w = wielderOf(s);
   stepReload(ctx, w, item, def);
+  // An item that spins up first spins while its button is held with it up in hand (sim/items/spin.ts).
+  if (item && def.spin) spinStep(item, def, s.drawTimer <= 0 && s.reloadStage === "idle" && spinHeld(def.spin, cmd.buttons));
   const fired = useHeld(ctx, w, item, def, cmd, prev, cycling);
   if (!fired) s.fireCooldown = Math.max(0, s.fireCooldown);
   recoverAccuracy(s, def, TICK_DT, fired);
+  // Everything carried: heat cools off what is not being fired, what is not spun runs down (sim/items/carry.ts).
+  carryItems(ctx, s, item, fired || s.fireCooldown > 0);
 }
 
 type Button = { -readonly [K in keyof ButtonState]: ButtonState[K] };

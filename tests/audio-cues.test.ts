@@ -58,6 +58,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   sighting: { team: 0, soldierId: BOT, seen: true, by: ME, x: 15, y: 5 },
   give: { soldierId: BOT, item: "longshot" },
   charge: { soldierId: BOT, item: "carbine", stage: "start" },
+  overheat: { soldierId: BOT, item: "carbine", locked: true },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -112,6 +113,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   sighting: [],
   give: [],
   charge: [],
+  overheat: [],
 };
 
 describe("sim events → sound cues", () => {
