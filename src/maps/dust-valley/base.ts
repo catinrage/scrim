@@ -107,7 +107,8 @@ function spawnYard(b: MapBuilder): void {
   // The task force's rifle on the first rack (CS: the counter-terrorists' M4).
   b.prop("rack", 7.6, 75.5, { rot: 0, weapon: "m4a4" });
   b.prop("rack", 7.6, 79.5, { rot: 0, weapon: "longshot" });
-  b.prop("rack", 7.6, 83.5, { rot: 0, weapon: "scattergun" });
+  // (CS: the counter-terrorists' own shotgun.)
+  b.prop("rack", 7.6, 83.5, { rot: 0, weapon: "mag7" });
   for (const [x, y] of [[11, 75], [14, 77], [11, 79], [14, 81], [11, 83], [17, 79]] as const) b.spawn(1, x, y, 0);
   // The muster point painted round the spawns; ammunition crates and drums along the square's edges.
   parkingBay(b, rect(10, 74, 9, 11));
@@ -119,7 +120,8 @@ function spawnYard(b: MapBuilder): void {
   // Mortar pits south of the square.
   mortarPit(b, 12, 90, "n", -Math.PI / 4, "earth", TEAM);
   mortarPit(b, 19, 90, "n", -Math.PI / 6, "earth", TEAM);
-  b.entity("item", 20.5, 82.5, 0, { item: "longshot" });
+  // The counter-terrorists' auto-sniper, left by the square's sandbags.
+  b.entity("item", 20.5, 82.5, 0, { item: "scar20" });
   b.waypoint(15, 72).waypoint(18, 76).waypoint(15, 87).waypoint(22, 93);
 }
 
