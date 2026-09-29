@@ -24,7 +24,7 @@ import { AREA_DEFS } from "./areas";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
-import { ARSENAL_AMMO, ARSENAL_ITEMS } from "./arsenal";
+import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
@@ -55,8 +55,8 @@ export const MATERIALS = new Registry<TileMaterial>("tile material").add(...MATE
 export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS).add(...TEST_TEAM_DEFS);
 
 // appended (foundation P4: the projectile framework, sim/projectiles/)
-/** Everything that flies: today's three grenades (later rockets, 40 mm rounds, shells …). */
-export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES);
+/** Everything that flies: today's three grenades, the launchers' rockets and 40 mm rounds (later shells …). */
+export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES).add(...LAUNCHER_PROJECTILES);
 
 // appended (foundation P5: the area framework, sim/areas/)
 /** What lies over the world for a while: smoke (fire, gas, a flare's light, a mode's zone …). */

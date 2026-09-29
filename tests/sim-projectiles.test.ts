@@ -73,8 +73,8 @@ const BOUNCER_NADE: ItemDef = {
 for (const d of [BOUNCER, POPPER]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
 if (!ITEMS.has(BOUNCER_NADE.id)) ITEMS.add(BOUNCER_NADE);
 
-/** Today's grenades: the content's projectiles less the tests' and the portal gun's bolts (tests/sim-portals.test.ts). */
-const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal");
+/** Today's grenades: the content's first three projectiles (the launchers' rockets and rounds come after them), the tests' and the portal gun's bolts left out (tests/sim-portals.test.ts). */
+const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal").slice(0, 3);
 
 describe("today's grenades as projectile definitions", () => {
   test("three, in the belt's order, with the grenade code's numbers", () => {

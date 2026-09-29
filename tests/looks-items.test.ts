@@ -32,15 +32,15 @@ function fireStylesFor(def: ItemDef): string[] {
     const silenced = def.tags.includes("silenced") || (def.modes?.[0]?.tags.includes("silenced") ?? false);
     return silenced ? ["gun", "suppressed"] : ["gun"];
   }
-  // A launcher: its bolts' energy (the portal gun), later a launch's backblast.
-  if (fire?.kind === "projectile") return ["energy"];
+  // A launcher: its bolts' energy (the portal gun), or a round leaving it with a flash (a rocket, a 40 mm round).
+  if (fire?.kind === "projectile") return ["energy", "projectile"];
   return [fire?.kind ?? "none"];
 }
 
 /** The reload styles an item's ReloadDef can be dressed in. */
 function reloadStylesFor(def: ItemDef): string[] {
   const kind = reloadOf(def).kind;
-  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder"];
+  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "muzzle"];
   if (kind === "shell") return ["shell-tube"];
   return ["none"];
 }

@@ -80,4 +80,9 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("ceramic", rgb(0.74, 0.76, 0.78), { spec: 0.75, gloss: 55, finish: "paint", wear: 0.22, wearTo: rgb(0.46, 0.48, 0.5) }),
   mat("glow-portal-blue", rgb(0.03, 0.12, 0.3), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.3, 1.25, 3.4) }),
   mat("glow-portal-orange", rgb(0.3, 0.1, 0.02), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(3.4, 1.05, 0.12) }),
+  // (the Phase 5 launchers)
+  // Varnished birch, orange-brown under a glossy coat, worn pale at the edges: an RPG-7's heat shields.
+  mat("birch", rgb(0.44, 0.2, 0.07), { spec: 0.6, gloss: 42, finish: "wood", wear: 0.3, wearTo: rgb(0.62, 0.4, 0.2), grain: 70 }),
+  // Moulded bakelite, a deep red-brown with a dull shine: the Soviet pistol grips.
+  mat("bakelite", rgb(0.12, 0.04, 0.025), { spec: 0.45, gloss: 30, finish: "polymer", wear: 0.2, wearTo: rgb(0.22, 0.1, 0.06) }),
 ];

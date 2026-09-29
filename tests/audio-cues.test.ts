@@ -73,6 +73,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   portalFizzle: { owner: BOT, end: 1, item: "portal-gun", x: 12, y: 3, z: 1.2, nx: 0, ny: 0, nz: 1 },
   transit: { id: BOT, what: "soldier", from: 40, to: 41, x: 12, y: 3.3, z: 0, x2: 20, y2: 8.3, z2: 0, turn: 0 },
   mode: { mode: "tdm", what: "end", winner: 0, match: 1 },
+  backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -142,6 +143,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   portalFizzle: ["portal"],
   transit: ["portal"],
   mode: [],
+  backblast: [],
 };
 
 describe("sim events → sound cues", () => {

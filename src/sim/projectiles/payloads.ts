@@ -39,6 +39,9 @@ export interface PayloadSource {
   readonly nx?: number;
   readonly ny?: number;
   readonly nz?: number;
+  // appended (Phase 5: the launchers)
+  /** What went off, when it is a projectile: its definition (a rocket, a 40 mm round; the client's look sizes its blast). */
+  readonly def?: string;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
