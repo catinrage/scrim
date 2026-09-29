@@ -21,6 +21,7 @@
  * CARVE): a hole means something only where the area hides what is behind it.
  */
 import { floodGaps, floodsPoint, GAP_END, GAP_START } from "./areas/flood";
+import { blastReaches } from "./projectiles/blast-reach";
 import type { CarveKind } from "./areas/types";
 import { AREAS } from "./content";
 import { SMOKE_AREA } from "./content/areas";
@@ -42,6 +43,8 @@ export const CARVE = {
 } as const;
 
 const ext: SmokeExtent = { radius: 0, density: 0 };
+/** Where a blast must reach to carve a cloud it went off outside of: its heart, at chest height (m). */
+const CLOUD_HEART = 1.2;
 
 /** Open radius (m) of a hole now: its full radius when carved, closing to 0 at its refill time. */
 export function carveRadius(c: Readonly<SmokeCloud>, k: Readonly<SmokeCarve>): number {
@@ -75,12 +78,17 @@ export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number,
   }
 }
 
-/** A blast at (x, y) clears a disc of `radius` through every cloud it reaches (its definition's refill). */
-export function carveBlast(ctx: SimContext, x: number, y: number, radius: number): void {
+/**
+ * A blast at (x, y), `z` up, clears a disc of `radius` through every cloud it
+ * reaches (its definition's refill): one it went off in, or whose heart it
+ * reaches (sim/projectiles/blast-reach.ts) — never one past a wall.
+ */
+export function carveBlast(ctx: SimContext, x: number, y: number, radius: number, z = 0.2): void {
   for (const c of ctx.world.sightBlockers()) {
     const carve = AREAS.get(c.def).carve;
     const blast = carve?.blast;
     if (!blast || !present(c) || Math.hypot(x - c.x, y - c.y) >= c.radius + radius) continue;
+    if (!floodsPoint(c.flood, x, y) && !blastReaches(ctx.map, x, y, z, c.x, c.y, CLOUD_HEART)) continue;
     addCarve(ctx, c, "blast", x, y, x, y, radius === blast.radius ? blast : { radius, refill: blast.refill }, carve.max);
   }
 }

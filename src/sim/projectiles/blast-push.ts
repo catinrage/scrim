@@ -5,9 +5,10 @@
  * world (whatever its motion lets blasts shove: a grenade resting, rolling or
  * flying, a dud; not a rocket or a shell in flight: MOTIONS `pushable`)
  * straight away from it, with a bit of lift, harder the nearer they are
- * (falling off to nothing at PUSH.radius), if the blast reaches them through
- * the height field (the same 3D line as its damage, `clearLine`: walls stop
- * it, a crate shields a floor blast behind it). They then fly, tumble, bounce
+ * (falling off to nothing at PUSH.radius), if the blast reaches them (the
+ * same rule as its damage, sim/projectiles/blast-reach.ts: open lines and a
+ * little round an edge — walls stop it, a crate shields a floor blast behind
+ * it). They then fly, tumble, bounce
  * and settle with their own physics (sim/drops.ts,
  * sim/projectiles/motion-bounce.ts); `push` announces each shove. Living
  * soldiers get no knockback (gunplay stays crisp): only their flinch and the
@@ -20,7 +21,8 @@
 import type { SimContext } from "../context";
 import { PICKUP } from "../drops";
 import type { HeightQuery } from "../los";
-import { clearLine } from "../los";
+
+import { blastReaches } from "./blast-reach";
 import { pushable } from "./motions";
 import type { PayloadSource } from "./payloads";
 import { PROJECTILE } from "./projectile";
@@ -62,7 +64,7 @@ const GOLDEN_ANGLE = 2.399963229728653;
 export function blastPush(map: HeightQuery, bx: number, by: number, bz: number, x: number, y: number, z: number, seed = 0, out?: BlastPush): BlastPush | null {
   const dist = Math.hypot(x - bx, y - by);
   if (dist >= PUSH.radius) return null;
-  if (!clearLine(map, bx, by, bz + PUSH.fromZ, x, y, z + PUSH.toZ)) return null;
+  if (!blastReaches(map, bx, by, bz + PUSH.fromZ, x, y, z + PUSH.toZ)) return null;
   const o = out ?? { strength: 0, dx: 0, dy: 0 };
   o.strength = 1 - dist / PUSH.radius;
   if (dist > 1e-3) {
