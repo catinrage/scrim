@@ -28,6 +28,7 @@
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import { blindness } from "../../sim/damage/status";
 import { PICKUP, type RackEntity } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
@@ -284,7 +285,7 @@ export function soldierSystem(): ClientSystem {
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
-        blind: up ? s.flashBlind : 0,
+        blind: up ? blindness(s) : 0,
         toFlash: towardFlash(s),
       });
       publishPose(s.id, pose);

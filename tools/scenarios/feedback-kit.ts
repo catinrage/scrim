@@ -116,7 +116,7 @@ export async function throwAt(
 export async function botState(page: Page, ids: readonly number[], label: string): Promise<void> {
   const r = (await run(
     page,
-    `JSON.stringify(${js(ids)}.map((id) => { const s = __echo.game.sim.soldier(id); return s ? { n: s.name, mode: s.bot.mode, blind: +s.flashBlind.toFixed(2), target: s.bot.targetId, spray: +s.bot.sprayTimer.toFixed(2), x: +s.x.toFixed(1), y: +s.y.toFixed(1), aim: +s.aim.toFixed(2), shots: s.shotCount } : null; }))`,
+    `JSON.stringify(${js(ids)}.map((id) => { const s = __echo.game.sim.soldier(id); return s ? { n: s.name, mode: s.bot.mode, blind: +(s.status.find((i) => i.id === "blinded")?.amount ?? 0).toFixed(2), target: s.bot.targetId, spray: +s.bot.sprayTimer.toFixed(2), x: +s.x.toFixed(1), y: +s.y.toFixed(1), aim: +s.aim.toFixed(2), shots: s.shotCount } : null; }))`,
   )) as string;
   console.log(`[fb] ${label}: ${r}`);
 }

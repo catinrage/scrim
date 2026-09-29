@@ -1652,8 +1652,9 @@ the packages after it need to know:
   (`stepHands`, `useHeld`), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `ownHands`, `mountOf`,
   `MUZZLE_DISTANCE`), one module per behaviour — `hitscan.ts` (from firing.ts), `melee.ts`, `throw.ts` (from
   grenade-hand.ts), `zoom.ts` (with `scopeTo`) —, `targets.ts` (from firing.ts: `targetsFor` and `shotTargets` over
-  P1's hash, `listeners`, `standing`; any `{ id, team }` shoots) and `legacy.ts` (the casts to today's `WeaponId`,
-  `GrenadeKind` and `Slot`, which P3b and P4 delete). The throw spawns P1's projectile entity (`spawnGrenade`) with
+  P1's hash, `listeners`, `standing`; any `{ id, team }` shoots) and `legacy.ts` (checked bridges to today's
+  `WeaponId`, `GrenadeKind` and `Slot`: an item that is not one of today's throws, so none reaches events unknown to
+  the client; P3b and P4 delete it). The throw spawns P1's projectile entity (`spawnGrenade`) with
   the projectile its action names; item spawns (`placements.ts`) check their gun against `ITEMS`. `src/sim/content/`: `categories.ts` (all eight), `ammo.ts` (the four rounds today's guns load:
   `556`, `12g`, `338`, `9mm`), `items-legacy.ts` (the eight, and `PIN_TIME` / `THROW_TIME` / `REDRAW_TIME`, which
   `grenades.ts` re-exports for the rig), `index.ts` (`CATEGORIES`, `AMMO`, `ITEMS`, `CONTENT_REGISTRIES`,

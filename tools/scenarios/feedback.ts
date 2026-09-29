@@ -183,7 +183,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     // The pop: the bots think for themselves from here; the player turns back to watch.
     await run(page, `(() => { const g = __echo.game; g.puppets.delete(${a}); g.puppets.delete(${b}); })()`);
     await run(page, "__echo.setAim(31, 15)");
-    const mine = (await run(page, `__echo.game.sim.soldier(${me}).flashBlind`)) as number;
+    const mine = (await run(page, `__echo.game.sim.soldier(${me}).status.find((i) => i.id === "blinded")?.amount ?? 0`)) as number;
     console.log(`[fb] the player's own blindness: ${mine.toFixed(2)}`);
     await botState(page, [a!, b], "pop");
     await hold(page, 0.12);

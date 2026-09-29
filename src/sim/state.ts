@@ -6,6 +6,7 @@
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
  */
+import type { StatusInstance } from "./damage/types";
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { ITEMS } from "./content";
 import { validSkin } from "./skins";
@@ -90,6 +91,9 @@ export interface BotBrain {
   sprayTimer: number;
   /** Daze after a blindness wore off (s): added once to its next reaction. */
   dazeTimer: number;
+  // appended (the crouch round: bots crouch behind low cover and to shoot far, sim/bot-stance.ts)
+  /** Seconds its last stance choice holds before it may change it (no bobbing up and down every tick). */
+  stanceTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -121,6 +125,7 @@ export function createBotBrain(): BotBrain {
     flashY: 0,
     sprayTimer: 0,
     dazeTimer: 0,
+    stanceTimer: 0,
   };
 }
 
@@ -190,9 +195,6 @@ export interface Soldier {
 
   // -------------------------------------------------------------- senses (M4/M6)
   flashlight: boolean;
-  /** Flashbang whiteout 0..1 (decays), and seconds it holds before decaying. */
-  flashBlind: number;
-  flashHold: number;
   lastHit: HitInfo | null;
 
   // ---------------------------------------------------------------- score (M5)
@@ -226,6 +228,23 @@ export interface Soldier {
    * respawns and restarts; `Sim.setSkin` changes it.
    */
   skin: number;
+
+  // ------------------------------------------------- appended (the crouch round)
+  /**
+   * How far down it is (sim/stance.ts): 0 standing .. 1 crouched, moving
+   * toward the Crouch button's wish over CROUCH.time. Its eye, chest and
+   * top, its speed, stride and steadiness follow it. 0 again at a respawn.
+   */
+  crouch: number;
+
+  // ------------------------------------------- appended (foundation P2: the damage model, sim/damage/)
+  /**
+   * Its status effects (sim/damage/status.ts), in the order they began: a
+   * flashbang's whiteout (`blinded`: `blindness(s)`, `blindHold(s)`) and the
+   * rest of STATUSES. Ticked in the status phase; what does not outlast death
+   * ends at it; a respawn clears them.
+   */
+  status: StatusInstance[];
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -307,6 +326,9 @@ export interface SimRules {
   visibility: number;
   /** Share of their usual range at which bots hear running footsteps (rain and wind mask them; 1: dry and calm). */
   stepHearing: number;
+  // appended (the crouch round, sim/bot-stance.ts)
+  /** Bots crouch: behind low cover to reload or wait, and still at long range to shoot steadier; they stand to shoot over cover. */
+  botsCrouch: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -329,6 +351,7 @@ export const DEFAULT_RULES: SimRules = {
   windY: DEFAULT_WIND.y,
   visibility: CLEAR_VISIBILITY,
   stepHearing: 1,
+  botsCrouch: true,
 };
 
 export interface SimState {
@@ -422,8 +445,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     grenadeHold: 0,
     actionTimer: 0,
     flashlight: false,
-    flashBlind: 0,
-    flashHold: 0,
     lastHit: null,
     kills: 0,
     deaths: 0,
@@ -433,5 +454,7 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     spawnPrimary: primary,
     triggerArmed: false,
     skin: validSkin(init.skin),
+    crouch: 0,
+    status: [],
   };
 }

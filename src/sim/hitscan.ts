@@ -79,6 +79,8 @@ export interface Target {
   readonly x: number;
   readonly y: number;
   readonly r: number;
+  /** How far down it is (sim/stance.ts: a soldier's `crouch`; absent: standing): where a round and a blade aim on it. */
+  readonly crouch?: number;
 }
 
 export interface RayResult {

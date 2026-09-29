@@ -1,0 +1,111 @@
+/**
+ * The one damage path (docs/design/foundation.md §3.4, F2): every blow — a
+ * bullet, a pellet, a blade, a blast — is a `DamageInfo` handed to
+ * `applyDamage(ctx, targetId, info)`, which returns the damage dealt:
+ *
+ * 1. The `damage` hooks, in their order, may change or cancel it (a mode's
+ *    rules, later scripts; sim/hooks.ts).
+ * 2. The target's resistance profile (sim/damage/profiles.ts): the type's
+ *    scale, then the threshold.
+ * 3. A soldier: god mode spares humans (a rule, checked here), then its
+ *    kevlar absorbs its share of an armour-taking type (half, floored, while
+ *    it lasts: `absorbArmour`); hp; `lastHit`; the `hit` event; at 0 hp its
+ *    death (sim/death.ts: killer, weapon and direction — the body falls
+ *    along it —, the score, the weapon flung loose).
+ * 4. An entity: its kind's `damage` (a training dummy reports the whole blow
+ *    and falls over at 0: sim/dummies.ts), while it is a body.
+ *
+ * Also here: a round's falloff with distance (`falloffDamage`).
+ */
+import { KEVLAR_ABSORB } from "../content/profiles";
+import type { SimContext } from "../context";
+import { killSoldier } from "../death";
+import type { Soldier } from "../state";
+import type { DamageSource } from "../types";
+import { kindOf } from "../world/kinds";
+import { armourShare, profileOf, resist, SOLDIER_PROFILE } from "./profiles";
+import type { DamageInfo } from "./types";
+
+export type { DamageInfo } from "./types";
+
+/** A round's damage and how it falls off with distance (a hitscan action's). */
+export interface Falloff {
+  readonly damage: number;
+  readonly falloff: number;
+  /** Metres of full damage (0 when absent). */
+  readonly falloffStart?: number;
+}
+
+/**
+ * Whole-point damage of one bullet or pellet after `distance` metres: full
+ * within `falloffStart`, then damage × falloff^((distance − falloffStart) / 10 m), at least 1.
+ */
+export function falloffDamage(def: Falloff, distance: number): number {
+  const past = Math.max(0, distance - (def.falloffStart ?? 0));
+  return Math.max(1, Math.round(def.damage * Math.pow(def.falloff, past / 10)));
+}
+
+/** Split a hit between health and armour: armour takes `absorb` of it (rounded down; a soldier's kevlar: half) while it lasts. */
+export function absorbArmour(damage: number, armour: number, absorb = KEVLAR_ABSORB): { hp: number; armour: number } {
+  const toArmour = Math.min(Math.max(0, armour), Math.floor(damage * absorb));
+  return { hp: damage - toArmour, armour: toArmour };
+}
+
+/**
+ * The source as events and `lastHit` carry it: today's `DamageSource` (the
+ * client's icons are keyed by it) until the looks take any id (P7a).
+ */
+export const shownSource = (source: string): DamageSource => source as DamageSource;
+
+/**
+ * Deal a blow to a soldier or an entity by id; the damage dealt (hp lost; a
+ * dummy reports the whole blow). Nothing for an id that is neither, a dead
+ * soldier, an entity that is not a body now, or a blow a hook cancelled.
+ */
+export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo): number {
+  let blow: DamageInfo | null = info;
+  for (const hook of ctx.hooks.damage.list) {
+    blow = hook(ctx, targetId, blow);
+    if (!blow) return 0;
+  }
+  const s = ctx.state.soldiers.find((o) => o.id === targetId);
+  if (s) return damageSoldier(ctx, s, blow);
+  const e = ctx.world.get(targetId);
+  if (!e) return 0;
+  const kind = kindOf(e);
+  const body = kind.body?.(e) ?? null;
+  if (!kind.damage || !body) return 0;
+  return kind.damage(ctx, e, resist(profileOf(body.profile), blow));
+}
+
+/** A blow lands on a soldier (the hooks have had their say). */
+function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
+  if (!victim.alive) return 0;
+  const profile = profileOf(SOLDIER_PROFILE);
+  const blow = resist(profile, info);
+  const spared = ctx.state.rules.godMode && !victim.isBot;
+  const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, armourShare(profile, blow.type));
+  victim.armour -= split.armour;
+  victim.hp = Math.max(0, victim.hp - split.hp);
+  const headshot = blow.headshot ?? false;
+  const source = shownSource(blow.source);
+  victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };
+  ctx.emit("hit", {
+    targetId: victim.id,
+    targetKind: "soldier",
+    attackerId: blow.attackerId,
+    source,
+    damage: split.hp,
+    armourDamage: split.armour,
+    hpLeft: victim.hp,
+    x: blow.x,
+    y: blow.y,
+    z: blow.z,
+    angle: blow.angle,
+    headshot,
+    ...(blow.distance !== undefined ? { distance: blow.distance } : {}),
+    damageType: blow.type,
+  });
+  if (victim.hp <= 0) killSoldier(ctx, victim, blow);
+  return split.hp;
+}

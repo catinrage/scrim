@@ -13,6 +13,7 @@
  * them, and what they do: `step`, `body`, `interact`.
  */
 import type { SimContext } from "../context";
+import type { DamageInfo } from "../damage/types";
 import type { Soldier } from "../state";
 
 /** A kind's id: "dummy", "pickup", "rack", "projectile" (later "area", "mine", "vehicle" …). */
@@ -136,6 +137,13 @@ export interface EntityKindDef<E extends Entity = Entity> {
   body?(e: E): BodyShape | null;
   /** What E does to it. */
   readonly interact?: InteractDef<E>;
+  // appended (foundation P2: the damage model, sim/damage/damage.ts)
+  /**
+   * A blow landed on it while it is a body (after the hooks and its body's
+   * resistance profile): its hp, its `hit` event, what it does at 0. Returns
+   * the damage it reports. Absent: blows do nothing to it.
+   */
+  damage?(ctx: SimContext, e: E, info: DamageInfo): number;
 }
 
 /**

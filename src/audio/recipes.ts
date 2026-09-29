@@ -24,6 +24,7 @@ import {
   impact,
   pickup,
   ricochet,
+  rustle,
   scope,
   step,
   whizz,
@@ -62,6 +63,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   dummyFall,
   dummyUp,
   step,
+  rustle,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

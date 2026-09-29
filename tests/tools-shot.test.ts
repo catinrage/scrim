@@ -8,7 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { Page } from "playwright-core";
-import { LOAD_TIMEOUT, openGame, waitForGame } from "../tools/scenarios/common";
+import { LOAD_TIMEOUT, openGame, reopen, reopenLive, waitForGame } from "../tools/scenarios/common";
 
 interface FakeOptions {
   /** What the page's ready wait does: resolve (built), or reject with this error. */
@@ -18,9 +18,10 @@ interface FakeOptions {
 }
 
 /** A Page with just what openGame touches; records the calls. */
-function fakePage(opts: FakeOptions = {}) {
+function fakePage(opts: FakeOptions = {}, at = "http://localhost/?manual&map=dust-yard") {
   const calls = { goto: [] as { url: string; options: unknown }[], waits: [] as { expr: string; options: unknown }[], evaluated: [] as string[] };
   const page = {
+    url: () => at,
     goto: async (url: string, options: unknown) => {
       calls.goto.push({ url, options });
       return null;
@@ -50,8 +51,8 @@ describe("shot harness: opening a page", () => {
       () => null,
       (e: unknown) => e as Error,
     );
-    expect(err?.message).toContain(`the shaders were not built within ${LOAD_TIMEOUT / 1000} s`);
-    expect(err?.message).toContain("Timeout");
+    expect(err?.message).toContain("the page never got its shaders built");
+    expect(err?.message).toContain(`Timeout ${LOAD_TIMEOUT}ms exceeded`);
     expect(warmedUp(calls.evaluated)).toBe(false);
   });
 
@@ -88,5 +89,28 @@ describe("shot harness: opening a page", () => {
     await openGame(page, "http://localhost/?manual&map=test-yard");
     expect(calls.goto).toEqual([{ url: "http://localhost/?manual&map=test-yard", options: { waitUntil: "commit", timeout: LOAD_TIMEOUT } }]);
     expect(warmedUp(calls.evaluated)).toBe(true);
+  });
+});
+
+describe("shot harness: reopening", () => {
+  const params = (url: string): Record<string, string> => Object.fromEntries(new URL(url).searchParams);
+
+  test("reopen keeps the page's options (its map) and adds the scenario's", async () => {
+    const { page, calls } = fakePage();
+    await reopen(page, "bots=2v3&ai=1");
+    expect(params(calls.goto[0]!.url)).toEqual({ manual: "", map: "dust-yard", bots: "2v3", ai: "1" });
+  });
+
+  test("reopenLive swaps ?manual for ?live and keeps the map", async () => {
+    const { page, calls } = fakePage();
+    await reopenLive(page, "ai=1&bots=3v3");
+    expect(params(calls.goto[0]!.url)).toEqual({ map: "dust-yard", live: "", ai: "1", bots: "3v3" });
+    expect(warmedUp(calls.evaluated)).toBe(true);
+  });
+
+  test("reopenLive leaves a page that is already live with those options (SHOT_LIVE=1 + SHOT_QUERY)", async () => {
+    const { page, calls } = fakePage({}, "http://localhost/?live&map=dust-yard&ai=1&bots=3v3");
+    await reopenLive(page, "ai=1&bots=3v3");
+    expect(calls.goto).toHaveLength(0);
   });
 });

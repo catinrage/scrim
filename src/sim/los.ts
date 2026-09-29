@@ -114,12 +114,23 @@ export function lineOfSight(map: HeightQuery, smokes: readonly SmokeCloud[], ax:
 }
 
 /**
- * Two soldiers see each other (bots, and the fog of war's bodies once its
- * client half lands): eye to eye (EYE_HEIGHT at both ends, so it is mutual),
- * over low solids, not through walls, tall blocks or dense smoke.
+ * Two soldiers see each other (bots, and the fog of war's bodies): eye to
+ * eye — each at its own eye height (EYE_HEIGHT standing, lower crouched:
+ * sim/stance.ts `eyeHeight`), so it is mutual — over low solids, not through
+ * walls, tall blocks or dense smoke. A crouched soldier's eye (1.1 m) still
+ * clears a low wall (0.95 m): he peeks over it, and is seen.
  */
-export function soldiersSee(map: HeightQuery, smokes: readonly SmokeCloud[], ax: number, ay: number, bx: number, by: number): boolean {
-  return lineOfSight(map, smokes, ax, ay, bx, by, EYE_HEIGHT, EYE_HEIGHT);
+export function soldiersSee(
+  map: HeightQuery,
+  smokes: readonly SmokeCloud[],
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  aEye: number = EYE_HEIGHT,
+  bEye: number = EYE_HEIGHT,
+): boolean {
+  return lineOfSight(map, smokes, ax, ay, bx, by, aEye, bEye);
 }
 
 /**

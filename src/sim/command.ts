@@ -29,6 +29,9 @@ export const BUTTON = {
   Respawn: 1 << 9,
   /** Drop the held weapon. */
   Drop: 1 << 10,
+  // appended (the crouch round, sim/stance.ts)
+  /** Crouch while held: lower (eye, chest, body), slower, silent, steadier. The client turns a toggle into a hold. */
+  Crouch: 1 << 11,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
 

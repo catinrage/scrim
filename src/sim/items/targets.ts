@@ -28,7 +28,8 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
   const out: Target[] = [];
   const soldier = (o: Soldier): void => {
     if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) return;
-    out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius });
+    // Its stance: rounds and blades aim at a crouched soldier's lower chest (sim/shot-line.ts).
+    out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius, crouch: o.crouch });
   };
   const dummy = (d: DummyEntity): void => {
     if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });

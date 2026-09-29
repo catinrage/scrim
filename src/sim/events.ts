@@ -54,6 +54,12 @@ export interface SimEventMap {
     /** Bright tracer round (every Nth). */
     tracer: boolean;
     end: "wall" | "floor" | "body" | "range";
+    /**
+     * Height of its line where it stopped (appended, the crouch round: rounds
+     * go chest to chest, sim/shot-line.ts): a body's chest, where a solid met
+     * it; `z` (level) at its range.
+     */
+    z1?: number;
     /** The mount it came from (see the header). */
     mountId?: number;
   };
@@ -89,6 +95,8 @@ export interface SimEventMap {
     headshot: boolean;
     /** How far the blow travelled (m): damage numbers, falloff tuning. */
     distance?: number;
+    /** Its damage type (appended, foundation P2: DAMAGE_TYPES — "bullet", "pellet", "explosive", "melee" …): the looks pick blood, scorch or none by it. */
+    damageType?: string;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {
@@ -101,6 +109,8 @@ export interface SimEventMap {
     /** Direction of the killing blow: the body falls along it. */
     angle: number;
     headshot: boolean;
+    /** The killing blow's damage type (appended, foundation P2). */
+    damageType?: string;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };
@@ -197,6 +207,13 @@ export interface SimEventMap {
    * Drop whatever was kept for it.
    */
   entityEnd: { entityId: number; kind: string; reason: string };
+  // appended (the crouch round, sim/stance.ts)
+  /**
+   * A soldier started down into a crouch (`crouch` true: the Crouch button
+   * went down) or back up (false), at (x, y); `Soldier.crouch` gets there
+   * over CROUCH.time. The rig eases its pose, the audio rustles cloth.
+   */
+  stance: { soldierId: number; crouch: boolean; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

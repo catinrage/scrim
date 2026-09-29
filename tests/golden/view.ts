@@ -13,6 +13,7 @@
  *   `smoke`), position and velocity (a smoke cloud: its centre, at rest), and
  *   a dummy's hp.
  */
+import { blindness } from "../../src/sim/damage/status";
 import { PICKUP } from "../../src/sim/drops";
 import { DUMMY as DUMMY_KIND } from "../../src/sim/dummies";
 import { PROJECTILE } from "../../src/sim/grenades";
@@ -67,8 +68,8 @@ export function handOf(s: Soldier): HandView {
   return { item, mag: held?.mag ?? 0, reserve: held?.reserve ?? 0 };
 }
 
-/** Flash blindness, 0..1. */
-export const blindnessOf = (s: Soldier): number => s.flashBlind;
+/** Flash blindness, 0..1 (the `blinded` status since P2.2). */
+export const blindnessOf = (s: Soldier): number => blindness(s);
 
 export const killsOf = (s: Soldier): number => s.kills;
 export const deathsOf = (s: Soldier): number => s.deaths;
