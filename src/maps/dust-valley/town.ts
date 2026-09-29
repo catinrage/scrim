@@ -50,6 +50,8 @@ function gates(b: MapBuilder): void {
   b.prop("dome", 122, 59, { scale: 1.3 }).prop("dome", 122, 75, { scale: 1.3 });
   sandbagNest(b, 116, 56, "e", "mg", RAIDERS, Math.PI);
   sandbagNest(b, 116, 78, "e", "mg", RAIDERS, Math.PI);
+  // A raider's Negev in the south nest (CS: the terrorists' machine gun).
+  b.entity("item", 115.5, 79.5, 0, { item: "negev" });
   sandbagNest(b, 163, 42, "s", "mg", RAIDERS, -Math.PI / 2);
   // The south-west gate's posts.
   b.block(rect(122, 98, 2, 2), "tall", { trim: true });

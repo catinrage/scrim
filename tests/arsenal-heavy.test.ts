@@ -23,6 +23,8 @@ import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, seconds } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
+import { DUST_VALLEY } from "../src/maps/dust-valley";
+import { parseMap } from "../src/sim/map-parser";
 
 const fire = (d: ItemDef): HitscanAction => d.fire as HitscanAction;
 /** Aim straight up at the near wall so nobody is ever hit. */
@@ -423,5 +425,29 @@ describe("bots", () => {
       for (const e of shots) expect(Math.abs(e.angle)).toBeLessThan(0.25);
       expect({ id: d.id, stops: seconds(shots.at(-1)!.at - t0) <= window + 0.1 }).toEqual({ id: d.id, stops: true });
     }
+  });
+});
+
+// ------------------------------------------------------------------ maps
+
+describe("on Dust Valley", () => {
+  test("the M249 in the task force's checkpoint nest, the Negev in the raiders' gate nest, the minigun on the compound's forecourt", () => {
+    const data = parseMap(DUST_VALLEY);
+    const at = (id: string) => data.entities.find((e) => e.kind === "item" && e.params?.item === id)!;
+    expect(at("m249").x).toBeLessThan(96);
+    expect(at("negev").x).toBeGreaterThan(96);
+    // Near a mounted gun each; the minigun in the middle of the map, south of the crossroads.
+    for (const id of ["m249", "negev"]) expect(data.entities.some((e) => e.kind === "mg" && Math.hypot(e.x - at(id).x, e.y - at(id).y) < 2)).toBe(true);
+    expect(Math.abs(at("m134").x - 96)).toBeLessThan(4);
+  });
+
+  test("a soldier picks the minigun up off the forecourt with E: heavy in hand, the primary kept", () => {
+    const sim = new Sim(parseMap(DUST_VALLEY), { seed: 3 });
+    const spot = sim.map.data.entities.find((e) => e.kind === "item" && e.params?.item === "m134")!;
+    const s = addAt(sim, spot.x - 0.7, spot.y, { aim: 0 });
+    const log = runTicks(sim, 3, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Use : 0 })]]));
+    expect(of(log, "pickup").map((e) => e.weapon)).toEqual(["m134"]);
+    expect(s.items.map((it) => it.def)).toContain("carbine");
+    expect(s.items.map((it) => it.def)).toContain("m134");
   });
 });

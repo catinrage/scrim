@@ -36,6 +36,8 @@ export function checkpoint(b: MapBuilder): void {
   b.block(rect(71, 59, 4, 1), "low", { wall: "sandbag" });
   b.block(rect(56, 74, 5, 1), "low", { wall: "sandbag" });
   sandbagNest(b, 76, 56, "w", "mg", TASK_FORCE, 0);
+  // The nest's gunner left his M249 beside the mounted gun.
+  b.entity("item", 75.5, 57.5, 0, { item: "m249" });
   b.prop("floodlight", 60.5, 60.5, { rot: Math.PI / 5 });
   b.prop("floodlight", 74.5, 73.5, { rot: (-4 * Math.PI) / 5 });
   for (const [x, y] of [[66.9, 57.4], [67.6, 58.1], [60.4, 77.6]] as const) b.prop("barrel", x, y);
