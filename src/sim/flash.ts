@@ -22,12 +22,13 @@
  * themselves (`status`, with where they came from).
  */
 import { smoothstep } from "../core/math";
+import { bangAt, deafen, type BangDef } from "./bang";
 import type { SimContext } from "./context";
-import { applyStatus, BLINDED, DAZED, DEAFENED } from "./damage/status";
+import { applyStatus, BLINDED, DAZED } from "./damage/status";
 import type { ProjectileEntity } from "./grenades";
 import { TILES_ONLY, traceLine } from "./hitscan";
 import type { GameMap } from "./game-map";
-import { clearLine, lineOfSight } from "./los";
+import { lineOfSight } from "./los";
 import { eyeHeight } from "./stance";
 
 export const FLASH = {
@@ -61,6 +62,7 @@ export const ENCLOSE = {
   full: 0.9,
 } as const;
 
+/** The flashbang's bang (sim/bang.ts: how a bang deafens), and the daze it leaves close by. */
 export const BANG = {
   /** Whole up to `near` (m), none from `far`. */
   near: 2,
@@ -73,7 +75,7 @@ export const BANG = {
   min: 0.05,
   /** The bang's height for the wall test (m): at ear level a low wall does not muffle it, a wall does. */
   z: 1,
-} as const;
+} as const satisfies BangDef & { readonly dazeFrom: number };
 
 /** Direct glare's share by facing (`c`: the cosine between the aim and the way to the flash): 1 at it, ~0.45 side-on, 0 from ~120° off. */
 export function flashFacing(c: number): number {
@@ -100,9 +102,7 @@ export function flashLight(c: number, distance: number, enclosure: number): numb
 export const blindHoldFor = (amount: number): number => FLASH.holdMax * amount * amount;
 
 /** The bang at `distance` m, 0..1 (`walled`: a wall between the flash and the ears). */
-export function flashBang(distance: number, walled: boolean): number {
-  return (1 - smoothstep(BANG.near, BANG.far, distance)) * (walled ? BANG.throughWall : 1);
-}
+export const flashBang = (distance: number, walled: boolean): number => bangAt(BANG, distance, walled);
 
 /** The daze a bang leaves, 0..1: only close. */
 export const dazeOf = (bang: number): number => Math.max(0, (bang - BANG.dazeFrom) / (1 - BANG.dazeFrom));
@@ -152,12 +152,8 @@ export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
         ctx.emit("blind", { soldierId: s.id, amount: light, fromX: g.x, fromY: g.y });
       }
     }
-    // Bang: by distance, whichever way it faces; a wall between muffles it (tiles only: sound bends round a trunk).
-    const walled = !clearLine(ctx.map, g.x, g.y, Math.max(oz, BANG.z), s.x, s.y, eye, TILES_ONLY);
-    const bang = flashBang(distance, walled);
-    if (bang < BANG.min) continue;
-    applyStatus(ctx, s, DEAFENED, bang, dose);
-    const daze = dazeOf(bang);
+    // Bang: `deafened` by distance, whichever way it faces, half through a wall (sim/bang.ts); close, a daze too.
+    const daze = dazeOf(deafen(ctx, s, g.x, g.y, oz, BANG, dose));
     if (daze > 0) applyStatus(ctx, s, DAZED, daze, dose);
   }
 }
