@@ -260,6 +260,29 @@
   color: var(--text);
 }
 
+/* "Killer + Assister" (CS2's assist): the plus quiet, a flash assist's small flashbang before the name. */
+.feed-assist {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  margin-left: -0.22rem;
+}
+
+.feed-plus {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.feed-flash .glyph--flash {
+  display: block;
+  /* The flashbang sits in the middle of its 64 × 20 frame: a narrow window onto it. */
+  width: 3rem;
+  height: 1.08rem;
+  margin: 0 -1.02rem 0 -0.98rem;
+  color: #fffbea;
+  filter: drop-shadow(0 0 3px rgba(255, 246, 204, 0.95)) drop-shadow(0 0 8px rgba(255, 236, 170, 0.5));
+}
+
 @keyframes feed-in {
   from {
     opacity: 0;

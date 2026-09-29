@@ -20,7 +20,9 @@
  *
  * (The Scattergun: one shot to 4 m, two to 6 m, ≤ 16 from 13 m.) Pellets
  * through a body's centre deal ×1.25 like any round, so the XM1014's 96 still
- * kills close up.
+ * kills close up. Against kevlar, CS2's armour penetration (`armourPierce`):
+ * the XM1014's pellets go through 80 %, the Sawed-Off's and the MAG-7's 75 %,
+ * the Nova's only half.
  *
  * The Nova and the Sawed-Off load shell by shell and pump; the XM1014 loads
  * shell by shell and fires as fast as it is held (171 rpm); the MAG-7 pumps a
@@ -58,6 +60,8 @@ export const NOVA: ItemDef = {
     recoil: [0],
     recoilJitter: 0.01,
     tracerEvery: 1,
+    // CS2's armour penetration: the share of each pellet that goes through kevlar to health.
+    armourPierce: 0.5,
   },
   bot: { range: 4, fireRange: 13, burst: [1, 1], role: "fight" },
 };
@@ -88,6 +92,7 @@ export const XM1014: ItemDef = {
     recoil: [0, 0.012, 0.022, 0.03, 0.034, 0.036],
     recoilJitter: 0.012,
     tracerEvery: 1,
+    armourPierce: 0.8,
   },
   bot: { range: 4, fireRange: 13, burst: [2, 3], role: "fight" },
 };
@@ -118,6 +123,7 @@ export const SAWED_OFF: ItemDef = {
     recoil: [0],
     recoilJitter: 0.015,
     tracerEvery: 1,
+    armourPierce: 0.75,
   },
   bot: { range: 3, fireRange: 8, burst: [1, 1], role: "fight" },
 };
@@ -149,6 +155,7 @@ export const MAG7: ItemDef = {
     recoil: [0],
     recoilJitter: 0.012,
     tracerEvery: 1,
+    armourPierce: 0.75,
   },
   bot: { range: 5, fireRange: 13, burst: [1, 1], role: "fight" },
 };

@@ -208,9 +208,9 @@ describe("HUD view model", () => {
     s.alive = false;
     s.respawnTimer = 3;
     s.lastHit = { attackerId: foe.id, source: "carbine", angle: 0, damage: 34, tick: 1, headshot: false };
-    expect(respawnModel(s, DEFAULT_RULES)).toEqual({ seconds: 3, canSkip: false, progress: 0 });
+    expect(respawnModel(s, DEFAULT_RULES.respawnDelay)).toEqual({ seconds: 3, canSkip: false, progress: 0 });
     s.respawnTimer = 2.44;
-    expect(respawnModel(s, DEFAULT_RULES)).toMatchObject({ seconds: 2.5, canSkip: true });
+    expect(respawnModel(s, DEFAULT_RULES.respawnDelay)).toMatchObject({ seconds: 2.5, canSkip: true });
     const who = (id: number) => {
       const k = sim.soldier(id);
       return k ? { name: k.name, team: k.team } : null;

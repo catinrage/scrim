@@ -273,8 +273,11 @@ export interface RespawnModel {
   progress: number;
 }
 
-export function respawnModel(s: Soldier, rules: SimRules): RespawnModel {
-  const delay = s.isBot ? rules.botRespawnDelay : rules.respawnDelay;
+/**
+ * The respawn prompt of dead soldier `s`, who waits `delay` s in all: its game mode's (sim/teams/modes.ts
+ * `respawnDelayOf`: the sandbox's is the rules' respawn delay, a bot's its own).
+ */
+export function respawnModel(s: Soldier, delay: number): RespawnModel {
   const left = Math.max(0, s.respawnTimer);
   return {
     seconds: Math.ceil(left * 10) / 10,
@@ -361,11 +364,13 @@ export function sandboxStatus(s: {
   infiniteAmmo: boolean;
   friendlyFire?: boolean;
   botDifficulty?: string;
+  solidSoldiers?: boolean;
 }): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
   if (s.friendlyFire) out.push("Friendly fire");
+  if (s.solidSoldiers === false) out.push("Soldiers pass through");
   if (!s.infiniteAmmo) out.push("Counted ammo");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");

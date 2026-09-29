@@ -15,6 +15,9 @@ const R = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${
 /** What the world deals: a skull. Also what a source without a look shows. */
 export const WORLD_ICON = "world";
 
+/** What a flash assist shows beside its assister in the kill feed (sim/assists.ts): the flashbang's icon. */
+export const FLASH_ASSIST_ICON = "flash";
+
 export const ICON_DEFS: readonly IconDef[] = [
   {
     id: "carbine",

@@ -145,6 +145,11 @@ export interface SimEventMap {
     headshot: boolean;
     /** The killing blow's damage type (appended, foundation P2). */
     damageType?: string;
+    // appended (assists: the playtest round, sim/assists.ts)
+    /** Who helped the killer (an enemy of the victim: 41+ damage, or the flash it died blinded by); absent: nobody. */
+    assisterId?: number;
+    /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
+    flashAssist?: boolean;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };
@@ -198,8 +203,11 @@ export interface SimEventMap {
   };
   /** A grenade came to rest. */
   rest: { grenadeId: number; kind: ItemId; x: number; y: number; z: number };
-  /** HE detonation. `item` (appended, P7a): what was thrown (its look). */
-  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string };
+  /**
+   * HE detonation. `item` (appended, P7a): what was thrown (its look). `def` (appended, Phase 5): what went off, when
+   * it was a projectile (its definition: a rocket, a 40 mm round — its look sizes the blast).
+   */
+  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; def?: string };
   /** Flashbang pop. `item` (appended, P7a): what was thrown (its look). */
   flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number; item?: string };
   /** A soldier was flashed: whiteout `amount` 0..1. */
@@ -369,6 +377,22 @@ export interface SimEventMap {
    * its heading and velocity turned by `turn` (rad). A jump: nothing glides between the two.
    */
   transit: { id: number; what: string; from: number; to: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; turn: number };
+  // appended (foundation P6b: game modes, sim/teams/modes.ts)
+  /**
+   * The game mode moved on (sim/teams/match.ts): a match ended (`what` "end": `winner` is the team index — Team
+   * Deathmatch — or the soldier id — Deathmatch — that won, -1 a draw) or the next one began ("start", after the
+   * intermission; every soldier's `spawn` came first). `mode` is the mode's id, `match` the match's number. The
+   * mode's state (`state.mode.state`) holds the same: the HUD reads that; the audio may sting.
+   */
+  mode: { mode: string; what: string; winner: number; match: number };
+  // appended (Phase 5: the launchers, sim/items/backblast.ts)
+  /**
+   * A launcher's backblast: hot gas and dust blown out of the back of `item`'s tube as `soldierId` fired it, from
+   * (x, y, z) along `angle` in a cone `length` m long and `arc` rad either side; the wall behind along its axis `wall`
+   * m off (-1: none within its length) and the share of it a wall threw back at the shooter (`reflected`, 0..1). The
+   * blows, shoves and deafness it dealt follow (`hit`, `status`); `mountId` a mount's (see the header).
+   */
+  backblast: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; length: number; arc: number; wall: number; reflected: number; mountId?: number };
   // appended (the emplacements: seats and mounts, sim/seats/)
   /**
    * A soldier took seat `seat` of entity `entityId` (`taken`: an MG nest's gunner, a mortar's crew), or left it —

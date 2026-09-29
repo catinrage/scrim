@@ -5,7 +5,7 @@
  * joints.
  */
 import type { ItemId } from "../../sim/items/types";
-import { v3, type V3 } from "./vec";
+import { v3, type MutV3, type V3 } from "./vec";
 
 export const BODY = {
   /** Pelvis centre standing still, and how low it sinks at a full run. */
@@ -35,6 +35,43 @@ export const BODY = {
     [-0.08, 0.11],
   ],
 } as const;
+
+/** What the soldier system hands the rig every frame (rig/rig.ts `SoldierRig.update`). */
+export interface RigInput {
+  /** Interpolated position on the floor. */
+  x: number;
+  y: number;
+  /** Aim angle, and the point aimed at (the gun converges on it). */
+  aim: number;
+  aimX: number;
+  aimY: number;
+  /** The item in hand (its look says how it is held; the soldier system passes only items with a look), null: none. */
+  inHand: ItemId | null;
+  /** The mode the item in hand is in (`ItemDef.modes`' index: its model may differ — a suppressor on or off). */
+  mode?: number;
+  /** A pinned grenade is held (1 full throw, 2 lob). */
+  grenadeHold: number;
+  /** Interpolated sim time (s) and slow-motion scaled seconds since the last frame. */
+  time: number;
+  dt: number;
+  /** How blind a flashbang left it (its `blinded` status, sim/damage/status.ts `blindness`: 0..1), and the world angle toward that flash (blind.ts). */
+  blind?: number;
+  toFlash?: number | null;
+  /** How far down it is (Soldier.crouch, interpolated: 0 standing .. 1 crouched; crouch.ts eases it). */
+  crouch?: number;
+  // appended (the emplacements)
+  /**
+   * Seated at a mount (sim/seats/: an M2's spade grips, a mortar's tube): where its hands go (body space), the left
+   * and the right — its own item stays unseen (`inHand` null). Absent: its own hands.
+   */
+  mount?: MountHands | null;
+}
+
+/** Where a seated soldier's hands hold its mount (body space). */
+export interface MountHands {
+  readonly left: V3;
+  readonly right: V3;
+}
 
 /** The held weapon as the renderer draws it. */
 export interface WeaponPose {
@@ -140,5 +177,57 @@ export function restPose(x: number, y: number, yaw: number): RigPose {
     handR: at(0.05, w + 0.02, 0.86),
     weapon: { id: null, origin: at(0.05, w, 0.86), yaw, pitch: 0, action: 0, mag: MAG_STATE.In },
     fallen: 0,
+  };
+}
+
+/**
+ * A pose the rig writes in place every frame (rig/rig.ts): its joints and its
+ * weapon are kept and rewritten, so the rig allocates nothing per frame. A
+ * pose read from a living rig is live — copy it (`clonePose`) to keep it
+ * past the next update.
+ */
+export interface LivePose extends RigPose {
+  pelvis: MutV3;
+  chest: MutV3;
+  chestForward: MutV3;
+  head: MutV3;
+  hipL: MutV3;
+  hipR: MutV3;
+  kneeL: MutV3;
+  kneeR: MutV3;
+  ankleL: MutV3;
+  ankleR: MutV3;
+  shoulderL: MutV3;
+  shoulderR: MutV3;
+  elbowL: MutV3;
+  elbowR: MutV3;
+  handL: MutV3;
+  handR: MutV3;
+  weapon: WeaponPose & { origin: MutV3 };
+}
+
+const copyV3 = (a: V3): MutV3 => ({ x: a.x, y: a.y, z: a.z });
+
+/** A deep copy of a pose (to keep one past the rig's next update: a corpse, a death's first frame, a test). */
+export function clonePose(p: RigPose): LivePose {
+  return {
+    ...p,
+    pelvis: copyV3(p.pelvis),
+    chest: copyV3(p.chest),
+    chestForward: copyV3(p.chestForward),
+    head: copyV3(p.head),
+    hipL: copyV3(p.hipL),
+    hipR: copyV3(p.hipR),
+    kneeL: copyV3(p.kneeL),
+    kneeR: copyV3(p.kneeR),
+    ankleL: copyV3(p.ankleL),
+    ankleR: copyV3(p.ankleR),
+    shoulderL: copyV3(p.shoulderL),
+    shoulderR: copyV3(p.shoulderR),
+    elbowL: copyV3(p.elbowL),
+    elbowR: copyV3(p.elbowR),
+    handL: copyV3(p.handL),
+    handR: copyV3(p.handR),
+    weapon: { ...p.weapon, origin: copyV3(p.weapon.origin) },
   };
 }

@@ -43,7 +43,7 @@ import { lookOf } from "../looks";
 import { paletteRow, teamLook } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
-import type { RigPose } from "../rig/body";
+import { clonePose, type RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
@@ -232,7 +232,9 @@ export function soldierSystem(): ClientSystem {
   }
 
   function keepCorpse(b: Body, s: Soldier, key: string): void {
-    corpses.push({ key, side: { id: s.id, team: s.team }, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
+    // A copy: the rig goes on (a fall just flushed may still have its live, standing pose).
+    const pose = clonePose(b.rig.pose);
+    corpses.push({ key, side: { id: s.id, team: s.team }, pose, shown: pose, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 

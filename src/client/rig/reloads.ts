@@ -9,6 +9,7 @@
  * charging handle (`mag-rifle`), at a pistol's (`mag-pistol`), or with the
  * firing hand working a bolt (`bolt-right`); a revolver's cylinder swung out,
  * emptied and loaded on the same timeline (`cylinder`: reload-cylinder.ts); a
+ * launcher's round pushed into its muzzle (`muzzle`: reload-muzzle.ts); a
  * tube loaded shell by shell, a cycle per shell, then the pump (`shell-tube`).
  * Its cycle works the action after every shot: a pump, or a bolt by the
  * firing hand.
@@ -18,6 +19,7 @@ import { MAG_STATE } from "./body";
 import type { WeaponGeometry } from "./holds";
 import { keyHand, keyNum, keyStep, onBody, onGun, type HandBlend, type HandKeys, type NumKeys } from "./keys";
 import { cylinderReloadKeys } from "./reload-cylinder";
+import { muzzleReloadKeys } from "./reload-muzzle";
 
 /** Gun offset from the ready hold, in the aim frame (m, rad). */
 export interface GunOffset {
@@ -142,7 +144,7 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
 }
 
 /** The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts). */
-const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder"]);
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "muzzle"]);
 
 /** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
 const MAG_KEYS = new Map<string, MagKeys | null>();
@@ -151,7 +153,7 @@ function magKeysOf(look: ItemLook): MagKeys | null {
   let k = MAG_KEYS.get(look.id);
   if (k === undefined) {
     const g = anchorsOf(look.model);
-    k = g && MAG_STYLES.has(look.reload) ? (look.reload === "cylinder" ? cylinderReloadKeys(g) : magReloadKeys(g, look.reload)) : null;
+    k = g && MAG_STYLES.has(look.reload) ? (look.reload === "cylinder" ? cylinderReloadKeys(g) : look.reload === "muzzle" ? muzzleReloadKeys(g) : magReloadKeys(g, look.reload)) : null;
     MAG_KEYS.set(look.id, k);
   }
   return k;

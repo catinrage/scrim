@@ -33,6 +33,9 @@ import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
+import { modeHudOf } from "../client/looks/mode-huds";
+import { respawnDelayOf } from "../sim/teams/modes";
+import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { KillFeed } from "./killfeed";
@@ -60,6 +63,8 @@ export class GameUi {
   readonly contacts = new RadarContacts();
   readonly debug: DebugOverlay;
   readonly scoreboard: Scoreboard;
+  /** The game mode's bar and banner (ui/mode-hud.ts; nothing in the sandbox). */
+  readonly mode: ModeHudView;
   readonly menus: Menus;
   readonly panel: SandboxPanel;
   layer: Layer = "none";
@@ -100,6 +105,7 @@ export class GameUi {
     const teams = ctx.sim.state;
     this.radar = new Radar(this.hud.root, ctx.sim.map, { team: (t) => teamCss(teams, t), group: (g) => teamCss(teams, teamOfGroup(teams, g)) });
     this.feed = new KillFeed(root);
+    this.mode = new ModeHudView(root);
     this.crosshair = new Crosshair(root);
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
@@ -195,6 +201,11 @@ export class GameUi {
     const vitals = this.events.vitals;
     // A flashbang's whiteout hides what the HUD pins to the world with the world itself (its panels stay).
     const glare = glareFade(me ? blindness(me) : 0);
+    const st = ctx.sim.state;
+    // The mode's bar and banner (the sandbox has none); while its banner is up, the centre is its.
+    const mode = modeHudOf(st.mode.id).model(st, ctx.localId);
+    this.mode.render(mode);
+    const banner = !!mode?.banner;
     if (me) {
       // Manning a gun, the arms block is the gun's (ui/seat-hud.ts).
       const live = seatedHud(ctx.sim, me, hudModel(me, ctx.sim.rules), ctx.sim.rules);
@@ -205,8 +216,8 @@ export class GameUi {
       this.hud.render(model, {
         hint: me.alive ? this.pickupHint(ctx, me) : "",
         hintFade: glare,
-        respawn: up ? null : respawnModel(me, ctx.sim.rules),
-        killer: up ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
+        respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
+        killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(heldDef(me)), me);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
@@ -215,9 +226,8 @@ export class GameUi {
     } else {
       this.crosshair.place(0, 0, false);
     }
-    const st = ctx.sim.state;
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
-    this.scoreboard.render(st, ctx.localId);
+    this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null);
     // Friends' tags always (the local player's side: sim/teams/teams.ts), anyone else's only while seen.
     const friend = (s: Soldier): boolean => me !== undefined && friendly(st, me, s);
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.

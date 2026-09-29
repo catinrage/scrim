@@ -10,11 +10,10 @@ import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
-import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
 import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
-import { ejectAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
+import { ejectAnchor, magAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
 import { ejectFromMount, mountMuzzle } from "./effects-mounts";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
@@ -27,13 +26,20 @@ export { TRACER_SPEED };
 export const FLASH_LIFE = 0.06;
 /** Share of the flash light's power by full day (all of it at night). */
 export const DAY_LIGHT = 0.5;
-/** At night the flash reaches this much further (× the gun's reach): one shot lights the whole room (PLAN §8.4). */
-export const NIGHT_REACH = 0.8;
+/**
+ * At night the flash lights a pool round the shooter — the shooter, the floor
+ * and the walls a few metres off — not the whole screen (the playtest round:
+ * at the eye's night exposure a flash reaching 1.8 × the gun's reach washed
+ * most of the frame white for its frame): its reach is this share less than
+ * the gun's (0.65 of it: a rifle's 4 m, a shotgun's 5 m), and it falls off
+ * steeply (NIGHT_FALLOFF), bright at the muzzle and gone by the pool's edge.
+ */
+export const NIGHT_REACH = -0.35;
+export const NIGHT_FALLOFF = 0.6;
 /**
  * By day the flash light falls off slowly and reaches a little further (× the
  * gun's reach): against the sun only a broad, even wash reads, and it is what
- * shows the palm's shadow thrown across the sand (PLAN §8.1). At night it
- * fades as every light does (LIGHT_FALLOFF).
+ * shows the palm's shadow thrown across the sand (PLAN §8.1).
  */
 export const DAY_FALLOFF = 0;
 export const DAY_REACH = 0.8;
@@ -103,11 +109,11 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     const v = rng.range(5, 11);
     glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, walls: true, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
   }
-  // The flash light: by day the sun drowns most of it, at night it lights the room (a suppressed shot has none).
+  // The flash light: by day the sun drowns most of it, at night it lights a pool round the shooter (a suppressed shot has none).
   if (look.light > 0) {
     const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
     const lightReach = look.reach * (1 + DAY_REACH * (1 - fx.dark) + NIGHT_REACH * fx.dark);
-    const falloff = DAY_FALLOFF + (LIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
+    const falloff = DAY_FALLOFF + (NIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
     const at = { x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z };
     keepLightOut(ctx.sim.map, s.x, s.y, at);
     fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, falloff, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
@@ -282,15 +288,15 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   if (!mag) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
-  // Out of the magazine well of the gun as drawn: just below the ejection port, a hair to its left.
-  const port = ejectAnchor(s, e.weapon);
-  const x = port.x + sn * 0.03;
-  const y = port.y - c * 0.03;
+  // Out of the magazine well of the gun as drawn (its model's anchors: under a receiver, or up in a grip that holds the magazine).
+  const well = magAnchor(s, e.weapon);
+  const x = well.x;
+  const y = well.y;
   const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(x), Math.floor(y))];
   ctx.lit.spawn({
     x,
     y,
-    z: Math.max(0.2, port.z - 0.1),
+    z: Math.max(0.2, well.z),
     vx: s.vx * 0.8 - sn * rng.range(-0.3, 0.5),
     vy: s.vy * 0.8 + c * rng.range(-0.3, 0.5),
     vz: rng.range(-0.4, 0.2),
