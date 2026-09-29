@@ -9,9 +9,10 @@ import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src
 import { FUSE } from "../src/sim/grenades";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
-import { SLOT } from "../src/sim/types";
+import { SLOT, type WeaponId } from "../src/sim/types";
 
-const TODAY = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
+/** Today's eight, typed as today's union: tsc holds every id to it (the events still carry a WeaponId: items/legacy.ts). */
+const TODAY: readonly WeaponId[] = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
 
 const actions = (d: ItemDef): ActionDef[] => [d.fire, d.alt].filter((a): a is ActionDef => a !== undefined);
 const finite = (n: number): boolean => Number.isFinite(n);
@@ -19,7 +20,7 @@ const finite = (n: number): boolean => Number.isFinite(n);
 describe("the content registries", () => {
   test("are filled in one fixed order: categories, ammunition, items", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what)).toEqual(["category", "ammo", "item"]);
-    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual(TODAY);
+    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([...TODAY]);
   });
 
   test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {
@@ -68,8 +69,8 @@ describe("the content registries", () => {
     for (const d of ITEMS.all) for (const a of actions(d)) expect({ id: d.id, kind: a.kind, runs: hasBehaviour(a.kind) }).toEqual({ id: d.id, kind: a.kind, runs: true });
     const kinds = new Set(TODAY.flatMap((id) => actions(ITEMS.get(id)).map((a) => a.kind)));
     expect([...kinds].sort()).toEqual(["hitscan", "melee", "throw", "zoom"]);
-    // Every trigger today is a hold or a press (bursts and charges come with P3c).
-    for (const id of TODAY) for (const a of actions(ITEMS.get(id))) if ("trigger" in a) expect(["hold", "press"]).toContain(a.trigger.press);
+    // Every trigger is a hold or a press (bursts and charges come with P3c; the gate refuses them until then).
+    for (const d of ITEMS.all) for (const a of actions(d)) if ("trigger" in a) expect({ id: d.id, press: a.trigger.press }).toMatchObject({ id: d.id, press: expect.stringMatching(/^(hold|press)$/) });
   });
 
   test("today's loadouts weigh under the 8 kg allowance, so weight will change no speed", () => {

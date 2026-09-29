@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { behaviourOf } from "../src/sim/items/behaviours";
+import { grenadeKind, slotOf, weaponId } from "../src/sim/items/legacy";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
 import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
 import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/reload";
@@ -135,6 +136,21 @@ describe("the behaviours", () => {
       [MACHETE.id, 50],
       [MACHETE.id, 50],
     ]);
+  });
+});
+
+describe("the bridges to today's unions", () => {
+  test("pass today's items and test-only ones, and refuse the rest by name", () => {
+    expect(weaponId(ITEMS.get("carbine"))).toBe("carbine");
+    expect(weaponId(SMG) as string).toBe(SMG.id);
+    expect(() => weaponId({ ...SMG, id: "ak47" })).toThrow(/ak47/);
+    expect(grenadeKind("smoke")).toBe("smoke");
+    expect(() => grenadeKind("rpg-rocket")).toThrow(/rpg-rocket/);
+  });
+
+  test("an item's slot is its category's index, and none for a category today's slots do not have", () => {
+    expect(["carbine", "sidearm", "knife", "he"].map((id) => slotOf(ITEMS.get(id)))).toEqual([0, 1, 2, 3]);
+    expect(slotOf({ ...SMG, id: "test-behaviours-heavy", category: "heavy" })).toBeNull();
   });
 });
 
