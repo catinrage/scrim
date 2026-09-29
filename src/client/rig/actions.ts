@@ -4,14 +4,16 @@
  * pins and throws, shots that work a pump or bolt); each frame
  * `actionLayer()` turns them into a gun offset, hand targets and weapon
  * state, keyed on the interpolated sim time so they play smoothly at any
- * frame rate and in slow motion.
+ * frame rate and in slow motion. How an item reloads, cycles and swings is
+ * its look's (client/looks: reload and cycle styles, a melee fire style);
+ * how long its reload takes, its definition's (ITEMS).
  */
 import type { ReloadStage } from "../../sim/state";
-import type { WeaponId } from "../../sim/types";
-import { WEAPONS } from "../../sim/weapons-data";
+import type { ItemId, ReloadDef } from "../../sim/items/types";
 import { ITEMS } from "../../sim/content";
 import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/items/reload";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../../sim/grenades";
+import { anchorsOf, lookOf } from "../looks";
 import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys } from "./keys";
 import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, shotCycle, type ActionLayer, type GunOffset } from "./reloads";
@@ -20,20 +22,20 @@ export interface ReloadAction {
   stage: ReloadStage;
   /** Sim time the stage began, and the weapon being loaded. */
   stageStart: number;
-  weapon: WeaponId;
+  weapon: ItemId;
 }
 
 export interface ActionState {
   reload: ReloadAction | null;
   /** Last shot (pump / bolt cycle). */
-  shot: { at: number; weapon: WeaponId } | null;
+  shot: { at: number; weapon: ItemId } | null;
   /** Weapon switch: lower the old, swap, raise the new over `dur`. */
-  draw: { at: number; dur: number; from: WeaponId | null; to: WeaponId } | null;
+  draw: { at: number; dur: number; from: ItemId | null; to: ItemId } | null;
   melee: { at: number; heavy: boolean } | null;
   /** Grenade pin pulled (lob: an underhand throw is coming). */
   pin: { at: number; lob: boolean } | null;
   /** Grenade thrown; the next is raised after the swing. */
-  thrown: { at: number; lob: boolean; kind: WeaponId } | null;
+  thrown: { at: number; lob: boolean; kind: ItemId } | null;
 }
 
 export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null });
@@ -41,7 +43,7 @@ export const createActions = (): ActionState => ({ reload: null, shot: null, dra
 /** What the action layer decides this frame. */
 export interface ActionPose extends ActionLayer {
   /** Weapon in the hand (the old one while it is lowered in a switch; null: hand empty). */
-  shown: WeaponId | null;
+  shown: ItemId | null;
   /** Extra shoulder turn (rad; + turns the right shoulder back). */
   twist: number;
 }
@@ -59,30 +61,37 @@ const blendOffset = (a: GunOffset, b: GunOffset, k: number): GunOffset => ({
 });
 
 /** Where a stage starts along a magazine reload (fraction of the reload time). */
-function stageOffset(stage: ReloadStage): number {
+function stageOffset(reload: Extract<ReloadDef, { kind: "mag" }>, stage: ReloadStage): number {
   let at = 0;
-  for (const [name, share] of MAG_STAGES) {
+  for (const [name, share] of reload.stages ?? MAG_STAGES) {
     if (name === stage) return at;
     at += share;
   }
   return 0;
 }
 
+/** A reload in progress: its timing is the item's (its definition), its keys its look's style on its model's anchors. */
 function reloadLayer(r: ReloadAction, now: number): ActionLayer | null {
-  const def = WEAPONS[r.weapon];
+  const look = lookOf(r.weapon);
+  const def = ITEMS.find(r.weapon);
+  if (!look || !def) return null;
+  const reload = reloadOf(def);
   const since = Math.max(0, now - r.stageStart);
-  if (def.reloadKind === "shell") {
+  if (reload.kind === "shell") {
+    const g = anchorsOf(look.model);
+    if (look.reload !== "shell-tube" || !g) return null;
+    const start = reload.start ?? SHELL_START;
     // No event marks the first shell's fetch: after the lift, the hand is already at the pouch.
-    if (r.stage === "start") return since < SHELL_START ? shellStart(since) : shellCycle(Math.min(1, 0.3 + (0.7 * (since - SHELL_START)) / def.reloadTime));
+    if (r.stage === "start") return since < start ? shellStart(g, since) : shellCycle(g, Math.min(1, 0.3 + (0.7 * (since - start)) / reload.perShell));
     // Each `shell` event is a shell going in; the cycle runs to the next one.
-    if (r.stage === "shell") return shellCycle((since / def.reloadTime) % 1);
-    if (r.stage === "bolt") return shellPump(since);
+    if (r.stage === "shell") return shellCycle(g, (since / reload.perShell) % 1);
+    if (r.stage === "bolt") return shellPump(g, since);
     return null;
   }
-  if (def.reloadKind !== "mag") return null;
-  const dur = Math.max(stageDuration(reloadOf(ITEMS.get(r.weapon)), r.stage), 1e-3);
-  const u = stageOffset(r.stage) + (Math.min(since, dur) / def.reloadTime);
-  return magReload(r.weapon, Math.min(u, 1));
+  if (reload.kind !== "mag") return null;
+  const dur = Math.max(stageDuration(reload, r.stage), 1e-3);
+  const u = stageOffset(reload, r.stage) + (Math.min(since, dur) / reload.time);
+  return magReload(look, Math.min(u, 1));
 }
 
 /** The knife: a sweeping slash right to left, or a wound-up stab straight ahead (right hand in the aim frame). */
@@ -196,7 +205,7 @@ function throwLayer(lob: boolean, t: number): { right: ActionLayer["right"]; lef
  * The action pose at sim time `now` for a soldier holding `inHand`
  * (`grenadeHold` > 0 while a pinned grenade is held).
  */
-export function actionLayer(st: ActionState, now: number, inHand: WeaponId | null, grenadeHold: number): ActionPose {
+export function actionLayer(st: ActionState, now: number, inHand: ItemId | null, grenadeHold: number): ActionPose {
   const out: ActionPose = { shown: inHand, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0 };
   // Switching: lower the old weapon, swap, raise the new one.
   const d = st.draw;
@@ -218,11 +227,14 @@ export function actionLayer(st: ActionState, now: number, inHand: WeaponId | nul
     if (layer) return { ...out, ...layer };
   }
   const shot = st.shot;
-  if (shot && shot.weapon === inHand && now - shot.at < (CYCLE_TIME[shot.weapon] ?? 0)) {
-    const layer = shotCycle(shot.weapon, now - shot.at);
+  const look = lookOf(inHand);
+  // The pump or bolt its look works after a shot.
+  if (shot && look?.cycle && shot.weapon === inHand && now - shot.at < CYCLE_TIME[look.cycle]) {
+    const layer = shotCycle(look, now - shot.at);
     if (layer) Object.assign(out, layer);
   }
-  if (inHand === "knife" && st.melee) {
+  // A blade in hand swings (a melee fire style).
+  if (look?.fire === "melee" && st.melee) {
     const k = knifeLayer(st.melee.heavy, now - st.melee.at);
     if (k) {
       out.right = k.right;

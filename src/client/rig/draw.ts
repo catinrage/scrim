@@ -11,11 +11,12 @@ import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import { traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { PickupEntity } from "../../sim/drops";
-import type { Team, WeaponId } from "../../sim/types";
+import type { Team } from "../../sim/types";
+import { weaponKindOf } from "../looks";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
-import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover, WEAPON_KIND } from "./pack";
+import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
 import { DRAW_SCALE } from "./space";
 
 /** Draw order: drops on the floor, shadows, corpses and dummies, then soldiers (the local one last). */
@@ -163,7 +164,7 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
 export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
   const len = 0.6 * SX;
   quad.begin(pos.angle, cam.x, cam.y, cam.height).point(pos.x, pos.y, pos.z, len).point(pos.x, pos.y, pos.z + 0.12, len).end();
-  out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, WEAPON_KIND[d.item.def as WeaponId] ?? 0, 0, 0, 0)).depth = true;
+  out.entities.add("weapon", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.drop, set4(P0, pos.x, pos.y, pos.z, pos.angle), set4(P1, weaponKindOf(d.item.def), 0, 0, 0)).depth = true;
 }
 
 /** How far a gun's light stays from the face of a wall its barrel pokes into (m). */

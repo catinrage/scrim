@@ -25,7 +25,6 @@ import type { SimContext } from "../context";
 import { killSoldier } from "../death";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
-import type { DamageSource } from "../types";
 import { kindOf } from "../world/kinds";
 import { armourShare, profileOf, resist, SOLDIER_PROFILE } from "./profiles";
 import { applyStatus, type StatusBearer } from "./status";
@@ -55,12 +54,6 @@ export function absorbArmour(damage: number, armour: number, absorb = KEVLAR_ABS
   const toArmour = Math.min(Math.max(0, armour), Math.floor(damage * absorb));
   return { hp: damage - toArmour, armour: toArmour };
 }
-
-/**
- * The source as events and `lastHit` carry it: today's `DamageSource` (the
- * client's icons are keyed by it) until the looks take any id (P7a).
- */
-export const shownSource = (source: string): DamageSource => source as DamageSource;
 
 /**
  * Deal a blow to a soldier or an entity by id; the damage dealt (hp lost; a
@@ -97,7 +90,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
   const headshot = blow.headshot ?? false;
-  const source = shownSource(blow.source);
+  const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };
   ctx.emit("hit", {
     targetId: victim.id,

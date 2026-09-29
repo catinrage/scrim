@@ -2,13 +2,18 @@
  * Keyframed reloads and actions (PLAN §5 "Reloads are keyframed: off-hand to
  * the magazine, magazine out, new magazine in, bolt"). Magazine reloads run
  * on one timeline in fractions of the reload time, in step with the sim's
- * stage events (start 0, magOut 0.15, magIn 0.6, bolt 0.8, done 1). The
- * Scattergun loads shell by shell (a cycle per shell) and pumps; the Longshot
- * works its bolt with the firing hand after every shot.
+ * stage events (start 0, magOut 0.15, magIn 0.6, bolt 0.8, done 1).
+ *
+ * An item's look names its styles (client/looks) and its model's anchors
+ * place the hands: a magazine at a rifle's tilt with the off hand on the
+ * charging handle (`mag-rifle`), at a pistol's (`mag-pistol`), or with the
+ * firing hand working a bolt (`bolt-right`); a tube loaded shell by shell, a
+ * cycle per shell, then the pump (`shell-tube`). Its cycle works the action
+ * after every shot: a pump, or a bolt by the firing hand.
  */
-import type { WeaponId } from "../../sim/types";
+import { anchorsOf, type CycleStyleId, type ItemLook, type ReloadStyleId } from "../looks";
 import { MAG_STATE } from "./body";
-import { WEAPON_GEOMETRY } from "./holds";
+import type { WeaponGeometry } from "./holds";
 import { keyHand, keyNum, keyStep, onBody, onGun, type HandBlend, type HandKeys, type NumKeys } from "./keys";
 
 /** Gun offset from the ready hold, in the aim frame (m, rad). */
@@ -60,14 +65,22 @@ function tilt(from: number, to: number, ease: number, o: GunOffset): GunKeys {
 
 const POUCH = onBody(0.13, -0.13, 1.03);
 
-function magReloadKeys(id: WeaponId): { gun: GunKeys; left: HandKeys; right: HandKeys; mag: NumKeys; action: NumKeys } {
-  const g = WEAPON_GEOMETRY[id];
+interface MagKeys {
+  gun: GunKeys;
+  left: HandKeys;
+  right: HandKeys;
+  mag: NumKeys;
+  action: NumKeys;
+}
+
+/** A magazine reload's keys for a model's anchors `g`, in reload style `style`. */
+function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
   const w = g.magWell;
   const h = g.handle;
   const s = g.support ?? w;
-  const pistol = id === "sidearm";
+  const pistol = style === "mag-pistol";
   const gun = tilt(0, 0.97, 0.12, pistol ? { forward: -0.14, right: -0.03, up: -0.05, yaw: -0.5, pitch: 0.3 } : { forward: -0.07, right: -0.04, up: 0.03, yaw: -0.36, pitch: 0.12 });
-  const boltByRight = id === "longshot";
+  const boltByRight = style === "bolt-right";
   const left: HandKeys = [
     [0, onGun(s.x, s.y, s.z)],
     [0.1, onGun(w.x, w.y, w.z - 0.06)],
@@ -121,15 +134,25 @@ function magReloadKeys(id: WeaponId): { gun: GunKeys; left: HandKeys; right: Han
   return { gun, left, right, mag, action };
 }
 
-const MAG_KEYS: Partial<Record<WeaponId, ReturnType<typeof magReloadKeys>>> = {
-  carbine: magReloadKeys("carbine"),
-  longshot: magReloadKeys("longshot"),
-  sidearm: magReloadKeys("sidearm"),
-};
+/** The reload styles that swap a magazine. */
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right"]);
 
-/** A magazine reload at fraction u (0..1) of the reload time. */
-export function magReload(id: WeaponId, u: number): ActionLayer | null {
-  const k = MAG_KEYS[id];
+/** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
+const MAG_KEYS = new Map<string, MagKeys | null>();
+
+function magKeysOf(look: ItemLook): MagKeys | null {
+  let k = MAG_KEYS.get(look.id);
+  if (k === undefined) {
+    const g = anchorsOf(look.model);
+    k = g && MAG_STYLES.has(look.reload) ? magReloadKeys(g, look.reload) : null;
+    MAG_KEYS.set(look.id, k);
+  }
+  return k;
+}
+
+/** A magazine reload of the item `look` dresses at fraction u (0..1) of the reload time (null: its style swaps no magazine). */
+export function magReload(look: ItemLook, u: number): ActionLayer | null {
+  const k = magKeysOf(look);
   if (!k) return null;
   return {
     gun: gunAt(u, k.gun),
@@ -144,10 +167,9 @@ export function magReload(id: WeaponId, u: number): ActionLayer | null {
 
 const SHELL_TILT: GunOffset = { forward: -0.09, right: -0.02, up: 0.02, yaw: -0.42, pitch: 0.16 };
 
-/** Scattergun: the gun comes up and over (seconds since the reload started, before the first shell). */
-export function shellStart(t: number): ActionLayer {
-  const g = WEAPON_GEOMETRY.scattergun;
-  const s = g.support!;
+/** A tube's reload: the gun comes up and over (seconds since the reload started, before the first shell); `g` its anchors. */
+export function shellStart(g: WeaponGeometry, t: number): ActionLayer {
+  const s = g.support ?? g.magWell;
   return {
     gun: gunAt(t, tilt(0, 1e6, 0.2, SHELL_TILT)),
     action: 0,
@@ -160,9 +182,9 @@ export function shellStart(t: number): ActionLayer {
   };
 }
 
-/** Scattergun: one shell cycle, c = 0..1 from one shell going in to the next. */
-export function shellCycle(c: number): ActionLayer {
-  const w = WEAPON_GEOMETRY.scattergun.magWell;
+/** A tube's reload: one shell cycle, c = 0..1 from one shell going in to the next. */
+export function shellCycle(g: WeaponGeometry, c: number): ActionLayer {
+  const w = g.magWell;
   return {
     gun: { ...SHELL_TILT },
     action: 0,
@@ -177,10 +199,9 @@ export function shellCycle(c: number): ActionLayer {
   };
 }
 
-/** Scattergun: the pump after the last shell (t seconds into the 0.3 s stage), the gun coming back level. */
-export function shellPump(t: number): ActionLayer {
-  const g = WEAPON_GEOMETRY.scattergun;
-  const s = g.support!;
+/** A tube's reload: the pump after the last shell (t seconds into the 0.3 s stage), the gun coming back level. */
+export function shellPump(g: WeaponGeometry, t: number): ActionLayer {
+  const s = g.support ?? g.magWell;
   const k = Math.min(1, t / 0.3);
   return {
     gun: {
@@ -211,19 +232,20 @@ export const pumpTravel = (t: number, at: number): number =>
 
 // ---------------------------------------------------------- after each shot
 
-/** Seconds after a shot the Scattergun pumps (the audio's cycle cue sounds at 0.3 s). */
+/** Seconds after a shot a pump is worked (the Scattergun's look hears it at 0.3 s). */
 export const PUMP_AT = 0.2;
-/** Seconds after a shot the Longshot's bolt is worked (the audio's cycle cue at 0.5 s). */
+/** Seconds after a shot a bolt is worked (the Longshot's look hears it at 0.5 s). */
 export const BOLT_AT = 0.32;
-/** How long a cycle keeps the hands busy (s). */
-export const CYCLE_TIME: Partial<Record<WeaponId, number>> = { scattergun: PUMP_AT + 0.3, longshot: BOLT_AT + 0.58 };
+/** How long a cycle keeps the hands busy (s), by its style. */
+export const CYCLE_TIME: Readonly<Record<CycleStyleId, number>> = { pump: PUMP_AT + 0.3, bolt: BOLT_AT + 0.58 };
 
-/** The pump or bolt worked t seconds after a shot (null for guns that cycle themselves). */
-export function shotCycle(id: WeaponId, t: number): ActionLayer | null {
-  if (id === "scattergun") return { gun: { ...NO_OFFSET }, action: pumpTravel(t, PUMP_AT), mag: MAG_STATE.In, left: null, right: null };
-  if (id !== "longshot") return null;
-  const h = WEAPON_GEOMETRY.longshot.handle;
-  const travel = WEAPON_GEOMETRY.longshot.travel;
+/** The pump or bolt the item `look` dresses works t seconds after a shot (null for guns that cycle themselves). */
+export function shotCycle(look: ItemLook, t: number): ActionLayer | null {
+  if (look.cycle === "pump") return { gun: { ...NO_OFFSET }, action: pumpTravel(t, PUMP_AT), mag: MAG_STATE.In, left: null, right: null };
+  const g = anchorsOf(look.model);
+  if (look.cycle !== "bolt" || !g) return null;
+  const h = g.handle;
+  const travel = g.travel;
   const b = BOLT_AT;
   return {
     gun: gunAt(t, tilt(b - 0.05, b + 0.6, 0.1, { forward: -0.03, right: 0, up: -0.02, yaw: -0.08, pitch: -0.05 })),

@@ -10,7 +10,7 @@ import { SANDBOX_KIT } from "./content/kits";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
 import type { ItemId } from "./items/types";
-import type { DamageSource, Team } from "./types";
+import type { Team } from "./types";
 import { validSkin } from "./skins";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
@@ -19,7 +19,8 @@ import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
   attackerId: number;
-  source: DamageSource;
+  /** What dealt it: an item id or "world" (the kill feed's icon is its look's). */
+  source: string;
   /** Direction the damage travelled (radians): a body falls along it. */
   angle: number;
   damage: number;

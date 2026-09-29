@@ -6,23 +6,10 @@
  * points project further from the view centre). Nothing here allocates:
  * it runs for every body every frame.
  */
-import type { WeaponId } from "../../sim/types";
+import { itemAnchors, weaponKindOf } from "../looks";
 import type { RigPose } from "./body";
-import { WEAPON_GEOMETRY } from "./holds";
 import { DRAW_SCALE } from "./space";
 import type { V3 } from "./vec";
-
-/** Weapon kinds as the shaders number them (entity-weapon.ts). */
-export const WEAPON_KIND: Readonly<Record<WeaponId, number>> = {
-  carbine: 1,
-  scattergun: 2,
-  longshot: 3,
-  sidearm: 4,
-  knife: 5,
-  he: 6,
-  flash: 7,
-  smoke: 8,
-};
 
 /** How steeply a kneeling boot stands on its toes (rad at `RigPose.toes` 1). */
 export const TOES_PITCH = 0.7;
@@ -61,7 +48,7 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   put(13, p.handR);
   put(14, p.weapon.origin, p.weapon.yaw);
   const w = p.weapon;
-  out[60] = w.id ? WEAPON_KIND[w.id] : 0;
+  out[60] = w.id ? weaponKindOf(w.id) : 0;
   out[61] = w.pitch;
   out[62] = w.action;
   out[63] = w.mag;
@@ -118,9 +105,8 @@ export function packShadow(p: RigPose, out: Float32Array): number {
   bodyCapsule(out, 4, p.head, -0.02, p.head, 0.03, 0.12);
   bodyCapsule(out, 5, p.shoulderL, 0, p.handL, 0, 0.05);
   bodyCapsule(out, 6, p.shoulderR, 0, p.handR, 0, 0.05);
-  const id = p.weapon.id;
-  if (!id || WEAPON_GEOMETRY[id].muzzle <= 0.1) return 7;
-  const g = WEAPON_GEOMETRY[id];
+  const g = itemAnchors(p.weapon.id);
+  if (!g || g.muzzle <= 0.1) return 7;
   gunPoint(p, g.butt, g.bore);
   const ax = gun.x;
   const ay = gun.y;
@@ -210,9 +196,8 @@ export function coverPose(q: QuadCover, p: RigPose, pad: number): QuadCover {
   q.bodyPoint(p.kneeL, pad).bodyPoint(p.kneeR, pad).bodyPoint(p.ankleL, pad).bodyPoint(p.ankleR, pad);
   q.bodyPoint(p.shoulderL, pad).bodyPoint(p.shoulderR, pad).bodyPoint(p.elbowL, pad).bodyPoint(p.elbowR, pad);
   q.bodyPoint(p.handL, pad).bodyPoint(p.handR, pad);
-  const id = p.weapon.id;
-  if (id) {
-    const g = WEAPON_GEOMETRY[id];
+  const g = itemAnchors(p.weapon.id);
+  if (g) {
     gunPoint(p, g.butt, 0);
     q.point(gun.x, gun.y, gun.z, pad);
     gunPoint(p, g.muzzle, g.bore);

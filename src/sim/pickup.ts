@@ -15,7 +15,6 @@ import { CATEGORIES, ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
 import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, type ItemInstance } from "./items/inventory";
-import { weaponId } from "./items/legacy";
 import { cancelReload } from "./items/reload";
 import { equip } from "./items/switching";
 import type { ItemId } from "./items/types";
@@ -60,7 +59,7 @@ export function pickUp(ctx: SimContext, s: Soldier, d: PickupEntity): void {
       rack.timer = RACK_RESPAWN;
     }
   }
-  ctx.emit("pickup", { soldierId: s.id, dropId: d.id, weapon: weaponId(ITEMS.get(d.item.def)), ...(racked ? { fromRack: true } : {}) });
+  ctx.emit("pickup", { soldierId: s.id, dropId: d.id, weapon: d.item.def, ...(racked ? { fromRack: true } : {}) });
   equip(ctx, s, receive(ctx, s, d.item), from);
 }
 

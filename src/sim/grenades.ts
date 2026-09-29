@@ -11,6 +11,7 @@
  * the client draws.
  */
 import type { SimContext } from "./context";
+import type { ItemId } from "./items/types";
 import { explodeHe, popSmoke } from "./blast";
 import { popFlash } from "./flash";
 import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, type Contact, type PhysicsMap } from "./grenade-physics";
@@ -59,8 +60,8 @@ export interface ProjectileEntity extends Entity {
   team: Team;
   /** What it is and does (a ProjectileId from F4 on): "he", "flash", "smoke". */
   def: GrenadeKind;
-  /** What launched it: the kill feed's icon, the look (an ItemId from F3 on). */
-  item: GrenadeKind;
+  /** The item thrown (its look draws it; the kill feed's icon, the payload events' `item`). */
+  item: ItemId;
   /** Seconds until it goes off (smoke: until it may start). */
   fuse: number;
   /** Tumble rate (rad/s). */
@@ -106,9 +107,10 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   step: stepGrenade,
 };
 
-/** What a grenade leaving the hand is: whose, what, where, how fast, its fuse and tumble. */
+/** What a grenade leaving the hand is: whose, what flies and what was thrown, where, how fast, its fuse and tumble. */
 export interface GrenadeLaunch {
   readonly kind: GrenadeKind;
+  readonly item: ItemId;
   readonly owner: number;
   readonly team: Team;
   readonly x: number;
@@ -134,7 +136,7 @@ export function spawnGrenade(ctx: SimContext, l: GrenadeLaunch): ProjectileEntit
     owner: l.owner,
     team: l.team,
     def: l.kind,
-    item: l.kind,
+    item: l.item,
     fuse: l.fuse,
     spinRate: l.spinRate,
     resting: false,

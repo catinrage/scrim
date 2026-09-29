@@ -32,11 +32,13 @@ import { blindness } from "../../sim/damage/status";
 import { PICKUP, type RackEntity } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
-import { heldWeapon } from "../../sim/items/legacy";
+import { held } from "../../sim/items/inventory";
+import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
-import type { Team, WeaponId } from "../../sim/types";
+import type { Team } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
+import { lookOf } from "../looks";
 import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
@@ -84,7 +86,7 @@ interface Body {
   motion: CorpseMotion;
   shown: RigPose;
   /** What it held last while alive: still in hand until its fall shows. */
-  hand: WeaponId | null;
+  hand: ItemId | null;
   /** Fallen: where it lies as the fog of war judges it (world, rig/fallen.ts lyingPoint). */
   lie: { x: number; y: number };
 }
@@ -96,6 +98,12 @@ export interface SoldierStats {
   dummies: number;
   drops: number;
   flashlights: number;
+}
+
+/** The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands). */
+function inHands(s: Soldier): ItemId | null {
+  const it = held(s);
+  return it && lookOf(it.def) ? it.def : null;
 }
 
 export function soldierSystem(): ClientSystem {
@@ -267,7 +275,7 @@ export function soldierSystem(): ClientSystem {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
-      if (s.alive) b.hand = heldWeapon(s);
+      if (s.alive) b.hand = inHands(s);
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
@@ -282,7 +290,7 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: s.alive ? heldWeapon(s) : up ? b.hand : null,
+        inHand: s.alive ? inHands(s) : up ? b.hand : null,
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
@@ -359,7 +367,7 @@ export function soldierSystem(): ClientSystem {
     for (const s of state.soldiers) {
       const b = bodyOf(s);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, heldWeapon(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+        addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {
