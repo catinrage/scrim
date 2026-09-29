@@ -29,15 +29,15 @@ const IDS = SMGS.map((d) => d.id);
 const CARBINE = gun("carbine");
 const SIDEARM = gun("sidearm");
 
-/** CS2's numbers, and what they became here (damage, rpm, magazine / reserve, reload s, run speed, round, falloff per 10 m). */
+/** What CS2's numbers became here (damage, rpm, magazine / reserve, reload s, run speed, round, falloff per 10 m). */
 const TABLE: Record<string, readonly [number, number, number, number, number, number, string, number]> = {
-  mac10: [29, 800, 30, 100, 2.1, 4.9, "45acp", 0.84],
-  mp9: [26, 857, 30, 120, 1.7, 4.9, "9mm", 0.9],
-  mp7: [29, 750, 30, 120, 2.5, 4.75, "46", 0.88],
-  mp5sd: [27, 750, 30, 120, 2.4, 4.8, "9mm", 0.88],
-  ump45: [35, 666, 25, 100, 2.8, 4.8, "45acp", 0.8],
-  p90: [26, 857, 50, 100, 2.65, 4.75, "57", 0.89],
-  bizon: [27, 750, 64, 120, 1.95, 4.85, "9mm", 0.84],
+  mac10: [29, 800, 30, 100, 2.6, 4.88, "45acp", 0.742],
+  mp9: [26, 857, 30, 120, 2.1, 4.88, "9mm", 0.83],
+  mp7: [29, 750, 30, 120, 3.1, 4.64, "46", 0.804],
+  mp5sd: [27, 750, 30, 120, 3.0, 4.82, "9mm", 0.804],
+  ump45: [35, 666, 25, 100, 3.5, 4.76, "45acp", 0.68],
+  p90: [26, 857, 50, 100, 3.3, 4.76, "57", 0.817],
+  bizon: [27, 750, 64, 120, 2.4, 4.88, "9mm", 0.742],
 };
 
 const UP = -Math.PI / 2;
@@ -65,7 +65,7 @@ describe("the seven, modelled on CS2", () => {
     }
   });
 
-  test("damage, rate, magazine and reserve as CS2's; reloads at 0.8 of CS2's; CS2's range modifier per 10 m", () => {
+  test("damage, rate, magazine, reserve and reload as CS2's; run speed from its units; its range modifier at this game's scale", () => {
     for (const d of SMGS) {
       const [damage, rpm, magazine, reserve, reload, run, round, falloff] = TABLE[d.id]!;
       const f = fire(d);
@@ -99,9 +99,10 @@ describe("the seven, modelled on CS2", () => {
     }
   });
 
-  test("they move nearly as fast as a pistol and faster than the Carbine, draw quicker, weigh less than the 8 kg allowance with the kit", () => {
+  test("they move nearly as fast as a pistol — all but the MP7 (slow in CS2 too) faster than the Carbine —, draw quicker, and keep a kit under the 8 kg allowance", () => {
     for (const d of SMGS) {
-      expect(d.runSpeed).toBeGreaterThan(CARBINE.runSpeed);
+      if (d.id !== "mp7") expect(d.runSpeed).toBeGreaterThan(CARBINE.runSpeed);
+      expect(d.runSpeed).toBeGreaterThan(CARBINE.runSpeed - 0.1);
       expect(d.runSpeed).toBeLessThanOrEqual(SIDEARM.runSpeed);
       expect(d.drawTime).toBeLessThan(CARBINE.drawTime);
       expect(d.drawTime).toBeGreaterThan(SIDEARM.drawTime);
@@ -111,12 +112,12 @@ describe("the seven, modelled on CS2", () => {
     }
   });
 
-  test("a first round lands where it is aimed, but wider than a rifle's; on the move they lose half what a rifle does", () => {
+  test("a first round lands where it is aimed, but in a cone several times a rifle's; on the move they lose a third of what a rifle does", () => {
     for (const d of SMGS) {
       const sp = fire(d).spread;
       expect(sp.base).toBeGreaterThan(fire(CARBINE).spread.base * 4);
       expect(sp.base).toBeLessThan(0.04);
-      expect(sp.moving).toBeLessThanOrEqual(fire(CARBINE).spread.moving / 2 + 1e-9);
+      expect(sp.moving).toBeLessThanOrEqual(fire(CARBINE).spread.moving / 3 + 1e-9);
       expect(sp.max).toBeGreaterThan(sp.base);
     }
   });
@@ -204,8 +205,8 @@ describe("time to kill", () => {
       expect(roundsToKill(id, 30, BODY, 0)).toBeGreaterThan(roundsToKill(id, 3, BODY, 0));
       expect(roundsToKill(id, 30, BODY, 0)).toBeGreaterThan(roundsToKill("carbine", 30, BODY, 0));
     }
-    // The UMP-45 falls off hardest: three rounds up close, five by 20 m.
-    expect([3, 10, 20].map((d) => roundsToKill("ump45", d, BODY, 0))).toEqual([3, 4, 5]);
+    // The UMP-45 falls off hardest: three rounds up close, six by 20 m.
+    expect([3, 10, 20].map((d) => roundsToKill("ump45", d, BODY, 0))).toEqual([3, 4, 6]);
   });
 });
 

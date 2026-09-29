@@ -4,33 +4,41 @@
  * shares a line with another's; its look, icon and model live in
  * client/looks/arsenal/smgs.ts and smgs-models.ts. APPEND ONLY.
  *
- * Modelled on CS2 (tests/sim-smgs.test.ts holds every number to this):
+ * Modelled on CS2 (tests/sim-smgs.test.ts holds every number to this), on
+ * the arsenal's shared conventions (the rifles' file says them first):
  *
- * | Gun      | CS2: damage · rpm · mag / reserve · reload · speed · range modifier | round  |
- * | ---      | ---                                                                   | ---    |
- * | MAC-10   | 29 · 800 · 30 / 100 · 2.6 s · 240 · 0.80                              | .45    |
- * | MP9      | 26 · 857 · 30 / 120 · 2.1 s · 240 · 0.87                              | 9 mm   |
- * | MP7      | 29 · 750 · 30 / 120 · 3.1 s · 220 · 0.85                              | 4.6 mm |
- * | MP5-SD   | 27 · 750 · 30 / 120 · 3.0 s · 235 · 0.85                              | 9 mm   |
- * | UMP-45   | 35 · 666 · 25 / 100 · 3.5 s · 230 · 0.75                              | .45    |
- * | P90      | 26 · 857 · 50 / 100 · 3.3 s · 230 · 0.86                              | 5.7 mm |
- * | PP-Bizon | 27 · 750 · 64 / 120 · 2.4 s · 240 · 0.80                              | 9 mm   |
+ * | Gun      | CS2: damage · rpm · mag / reserve · reload · speed (u/s) · range modifier | round  |
+ * | ---      | ---                                                                          | ---    |
+ * | MAC-10   | 29 · 800 · 30 / 100 · 2.6 s · 240 · 0.80                                     | .45    |
+ * | MP9      | 26 · 857 · 30 / 120 · 2.1 s · 240 · 0.87                                     | 9 mm   |
+ * | MP7      | 29 · 750 · 30 / 120 · 3.1 s · 220 · 0.85                                     | 4.6 mm |
+ * | MP5-SD   | 27 · 750 · 30 / 120 · 3.0 s · 235 · 0.85                                     | 9 mm   |
+ * | UMP-45   | 35 · 666 · 25 / 100 · 3.5 s · 230 · 0.75                                     | .45    |
+ * | P90      | 26 · 857 · 50 / 100 · 3.3 s · 230 · 0.86                                     | 5.7 mm |
+ * | PP-Bizon | 27 · 750 · 64 / 120 · 2.4 s · 240 · 0.80                                     | 9 mm   |
  *
- * Carried over as the sandbox's own guns were: damage, rate and magazines as
- * they are (a body takes 100); reloads at 0.8 of CS2's (the Carbine's 2.4 s
- * is 0.8 of an M4's); CS2's range modifier (per 500 units, 12.7 m) as a
- * falloff per 10 m, after 4 m at full damage; run speed 5 − 0.012 per unit under CS2's 250 (a pistol's
- * 240 → 4.9, the Carbine's 225 → 4.7), nudged so every SMG outruns the
- * Carbine — they move nearly as fast as a pistol. They are deadly close and
- * weak far: a first round lands where it is aimed, but the cone blooms fast
- * and each has a learnable recoil pattern (the aim offset per round of a
- * burst, radians, plus a seeded jitter) that walks a spray off a target
- * beyond ~15 m unless the player pulls against it; their moving penalty is
- * half a rifle's (run and gun). Bots fight with them from ~10 m and open
- * fire from further out than a pistol reaches (a bot keeps its SMG, not its
- * sidearm, at 30 m).
+ * Damage, rate, magazines and reload times are CS2's (a body takes 100);
+ * run speed is mapped from CS2's units (`speed`: the knife's 250 → 5.0 m/s,
+ * a pistol's 240 → 4.88, the Carbine's 225 → 4.7 — so every SMG but the MP7,
+ * slow in CS2 too, outruns the rifles); falloff per 10 m is CS2's range
+ * modifier at this game's scale (`falloff`: r^1.34, the Carbine's 0.96 is an
+ * M4A4's 0.97), after 4 m at full damage (SMG_FULL_DAMAGE); weights are the
+ * real guns', loaded. They are deadly close and weak far: a first round
+ * lands where it is aimed, but in a cone five to nine times a rifle's, and
+ * the cone blooms; each has a learnable recoil pattern (the aim offset per
+ * round of a burst, radians, plus a seeded jitter) that starts slow and then
+ * walks a spray off a target beyond ~15 m unless the player pulls against
+ * it; their moving penalty is a third of a rifle's (run and gun). Bots fight
+ * with them from ~10 m and open fire from further out than a pistol reaches
+ * (a bot keeps its SMG, not its sidearm, at 30 m).
  */
 import type { HitscanAction, ItemDef } from "../../items/types";
+
+/** Run speed (m/s) from CS2's (units/s): the knife's 250 is 5.0, a pistol's 240 is 4.88, the Carbine's 225 is 4.7. */
+const speed = (units: number): number => Math.round((5 - 0.012 * (250 - units)) * 100) / 100;
+
+/** Falloff per 10 m from CS2's range modifier per 500 units, at this game's scale (the Carbine: 0.97 → 0.96). */
+const falloff = (rangeModifier: number): number => Math.round(Math.pow(rangeModifier, 1.34) * 1000) / 1000;
 
 /** Every SMG: a primary, held down to fire, dropped and picked up like a rifle. */
 const SMG = { category: "primary", stack: 1, droppable: true, aim: "chest" } as const;
@@ -66,14 +74,14 @@ export const MAC10: ItemDef = {
   id: "mac10",
   name: "MAC-10",
   tags: ["smg", "automatic"],
-  weight: 2.8,
-  runSpeed: 4.9,
+  weight: 3.4,
+  runSpeed: speed(240),
   drawTime: 0.55,
-  ammo: mag("45acp", 30, 100, 2.1),
+  ammo: mag("45acp", 30, 100, 2.6),
   fire: auto(800, {
     damage: 29,
     range: 45,
-    falloff: 0.84,
+    falloff: falloff(0.8),
     spread: { base: 0.034, moving: 0.03, perShot: 0.008, max: 0.12, recovery: 0.4 },
     recoil: [
       0, 0.004, 0.009, 0.016, 0.025, 0.036, 0.047, 0.056, 0.061, 0.06, 0.052, 0.038, 0.02, 0, -0.02, -0.037, -0.05, -0.058, -0.06, -0.055, -0.043, -0.026, -0.008,
@@ -91,14 +99,14 @@ export const MP9: ItemDef = {
   id: "mp9",
   name: "MP9",
   tags: ["smg", "automatic"],
-  weight: 1.4,
-  runSpeed: 4.9,
+  weight: 1.8,
+  runSpeed: speed(240),
   drawTime: 0.55,
-  ammo: mag("9mm", 30, 120, 1.7),
+  ammo: mag("9mm", 30, 120, 2.1),
   fire: auto(857, {
     damage: 26,
     range: 45,
-    falloff: 0.9,
+    falloff: falloff(0.87),
     spread: { base: 0.026, moving: 0.02, perShot: 0.007, max: 0.1, recovery: 0.42 },
     recoil: [
       0, 0.003, 0.007, 0.012, 0.018, 0.025, 0.032, 0.038, 0.042, 0.043, 0.04, 0.034, 0.028, 0.025, 0.027, 0.032, 0.037, 0.038, 0.034, 0.028, 0.023, 0.022,
@@ -116,14 +124,14 @@ export const MP7: ItemDef = {
   id: "mp7",
   name: "MP7",
   tags: ["smg", "pdw", "automatic"],
-  weight: 1.9,
-  runSpeed: 4.75,
+  weight: 2.1,
+  runSpeed: speed(220),
   drawTime: 0.65,
-  ammo: mag("46", 30, 120, 2.5),
+  ammo: mag("46", 30, 120, 3.1),
   fire: auto(750, {
     damage: 29,
     range: 50,
-    falloff: 0.88,
+    falloff: falloff(0.85),
     spread: { base: 0.022, moving: 0.025, perShot: 0.006, max: 0.09, recovery: 0.38 },
     recoil: [
       0, -0.003, -0.006, -0.01, -0.014, -0.018, -0.022, -0.025, -0.027, -0.027, -0.025, -0.022, -0.02, -0.02, -0.022, -0.025, -0.026, -0.024, -0.021, -0.019,
@@ -145,14 +153,14 @@ export const MP5SD: ItemDef = {
   id: "mp5sd",
   name: "MP5-SD",
   tags: ["smg", "automatic", "silenced"],
-  weight: 3.1,
-  runSpeed: 4.8,
+  weight: 3.6,
+  runSpeed: speed(235),
   drawTime: 0.7,
-  ammo: mag("9mm", 30, 120, 2.4),
+  ammo: mag("9mm", 30, 120, 3.0),
   fire: auto(750, {
     damage: 27,
     range: 45,
-    falloff: 0.88,
+    falloff: falloff(0.85),
     spread: { base: 0.024, moving: 0.025, perShot: 0.006, max: 0.085, recovery: 0.4 },
     recoil: [
       0, 0.002, 0.005, 0.008, 0.011, 0.014, 0.016, 0.016, 0.014, 0.01, 0.006, 0.004, 0.005, 0.008, 0.012, 0.015, 0.016, 0.014, 0.01, 0.006, 0.005, 0.007,
@@ -170,14 +178,14 @@ export const UMP45: ItemDef = {
   id: "ump45",
   name: "UMP-45",
   tags: ["smg", "automatic"],
-  weight: 2.3,
-  runSpeed: 4.8,
+  weight: 2.65,
+  runSpeed: speed(230),
   drawTime: 0.7,
-  ammo: mag("45acp", 25, 100, 2.8),
+  ammo: mag("45acp", 25, 100, 3.5),
   fire: auto(666, {
     damage: 35,
     range: 45,
-    falloff: 0.8,
+    falloff: falloff(0.75),
     spread: { base: 0.026, moving: 0.03, perShot: 0.008, max: 0.1, recovery: 0.35 },
     recoil: [0, 0.006, 0.014, 0.024, 0.034, 0.042, 0.047, 0.049, 0.047, 0.043, 0.04, 0.041, 0.045, 0.049, 0.051, 0.048, 0.043, 0.039, 0.038, 0.041, 0.046, 0.049, 0.048, 0.044, 0.041],
     recoilJitter: 0.006,
@@ -192,14 +200,14 @@ export const P90: ItemDef = {
   id: "p90",
   name: "P90",
   tags: ["smg", "pdw", "bullpup", "automatic"],
-  weight: 2.6,
-  runSpeed: 4.75,
+  weight: 3.0,
+  runSpeed: speed(230),
   drawTime: 0.75,
-  ammo: mag("57", 50, 100, 2.65),
+  ammo: mag("57", 50, 100, 3.3),
   fire: auto(857, {
     damage: 26,
     range: 50,
-    falloff: 0.89,
+    falloff: falloff(0.86),
     spread: { base: 0.024, moving: 0.025, perShot: 0.005, max: 0.09, recovery: 0.36 },
     recoil: [
       0, 0.003, 0.007, 0.012, 0.017, 0.022, 0.027, 0.031, 0.034, 0.035, 0.03, 0.023, 0.015, 0.007, -0.001, -0.008, -0.014, -0.019, -0.023, -0.026, -0.028,
@@ -218,14 +226,14 @@ export const BIZON: ItemDef = {
   id: "bizon",
   name: "PP-Bizon",
   tags: ["smg", "automatic"],
-  weight: 2.2,
-  runSpeed: 4.85,
+  weight: 2.7,
+  runSpeed: speed(240),
   drawTime: 0.65,
-  ammo: mag("9mm", 64, 120, 1.95),
+  ammo: mag("9mm", 64, 120, 2.4),
   fire: auto(750, {
     damage: 27,
     range: 45,
-    falloff: 0.84,
+    falloff: falloff(0.8),
     spread: { base: 0.03, moving: 0.025, perShot: 0.006, max: 0.1, recovery: 0.38 },
     recoil: [
       0, 0.002, 0.007, 0.014, 0.022, 0.031, 0.037, 0.035, 0.031, 0.023, 0.014, 0.002, -0.01, -0.021, -0.03, -0.037, -0.041, -0.042, -0.039, -0.034, -0.025,
