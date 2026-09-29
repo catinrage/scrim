@@ -10,10 +10,12 @@
  *  - arsenal: today's weapons and grenades beside their ports to parts, in hand and on the floor (looks-arsenal.ts).
  *  - arsenal-perf: the atlas's cost to the entities pass, six armed soldiers and twelve weapons on the floor
  *            (looks-perf.ts).
+ *  - arsenal-smgs: the Phase 3 SMGs in both teams' hands, on the floor, reloading and firing (arsenal-smgs.ts).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
 import { SHOW_STEP } from "../../src/client/looks/model-showcase";
 import { fail, run, type Scenarios } from "./common";
+import { arsenalSmgs } from "./arsenal-smgs";
 import { arsenal } from "./looks-arsenal";
 import { arsenalPerf } from "./looks-perf";
 import { drawn, look, show, studio, type Display } from "./looks-kit";
@@ -36,6 +38,7 @@ const WIDTH = 12 * SHOW_STEP;
 export const LOOKS_SCENARIOS: Scenarios = {
   arsenal,
   "arsenal-perf": arsenalPerf,
+  "arsenal-smgs": arsenalSmgs,
   async models(page, snap) {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).
