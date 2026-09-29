@@ -188,7 +188,11 @@ export const RIFLES_LOOKS: readonly ItemLook[] = [
 
 const R = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${w}v${h}h${-w}z`;
 
-/** Side-view silhouettes, muzzle to the right (the kill feed reads "killer ⌐╦═ victim" along the shot). */
+/**
+ * Side-view silhouettes, muzzle to the right (the kill feed reads "killer ⌐╦═ victim" along the shot). Shapes meet
+ * edge to edge and never overlap: the icons are filled even-odd, so an overlap would cut a hole (the frames — a
+ * skeleton stock, the AUG's guard — are holes on purpose).
+ */
 export const RIFLES_ICONS: readonly IconDef[] = [
   {
     // Galil AR: the skeletal stock (a frame), the handle up on the right, the tall front sight, the long magazine.
@@ -198,8 +202,8 @@ export const RIFLES_ICONS: readonly IconDef[] = [
       R(13.4, 6.4, 18.6, 5),
       "M26.6 6.4L28.2 2.8H29.8L28.4 6.4Z",
       R(32, 6.8, 14.2, 4.4),
-      R(46.2, 7.6, 12.8, 1.8),
-      R(50.4, 3.2, 1.8, 4.6),
+      R(46.2, 7.6, 12.4, 1.8),
+      R(50.4, 3.2, 1.8, 4.4),
       R(58.6, 7, 4.6, 3),
       "M22.4 11.4H27.2Q29 15.8 34 18.4L31 19.9Q25.6 17 22.4 11.4Z",
       "M15.2 11.4H19.2L17.8 17H14.2Z",
@@ -210,16 +214,16 @@ export const RIFLES_ICONS: readonly IconDef[] = [
     id: "famas",
     path: [
       R(7.6, 2, 32, 1.5),
-      R(7.6, 2, 2.2, 4),
-      R(37.6, 2, 2.2, 4.6),
+      R(7.6, 3.5, 2.2, 2.3),
+      R(37.6, 3.5, 2.2, 2.3),
       "M1.6 5.8H40V11.4H24.6L21.4 12.4H3L1.6 11.4Z",
       R(40, 6.8, 10.6, 4.2),
-      R(40.6, 10.4, 13, 1),
-      R(50.6, 8, 8, 1.6),
+      R(40.6, 11, 13, 1),
+      R(50.6, 8, 7, 1.6),
       R(57.6, 7.2, 4.8, 3.2),
       "M12.4 12.4H17.6L18 17.8H12.8Z",
-      "M21.4 11.4H25.4L23.8 17.6H20.2Z",
-      "M24.2 16.6L32 11.4H34.4L25.4 17.8Z",
+      "M21.4 12.4L24.6 11.4H25.4L23.8 17.6H20.2Z",
+      "M24.06 16.6L32 11.4H34.4L23.8 17.6Z",
     ].join(""),
   },
   {
@@ -228,13 +232,14 @@ export const RIFLES_ICONS: readonly IconDef[] = [
     path: [
       "M1 8.8L13.6 6.8V11L4.2 15.6H1Z",
       R(13.6, 6.6, 17.8, 4.8),
-      R(29.6, 5.4, 2.6, 1.4),
+      R(29.6, 5.2, 2.6, 1.4),
       R(31.4, 7.2, 12.4, 4),
-      R(32.2, 5.6, 10.6, 1.8),
-      R(42.8, 5.9, 5, 1.2),
+      R(32.2, 5.6, 10.6, 1.6),
+      R(42.8, 5.9, 3.6, 1.2),
       R(46.4, 5.9, 2, 4),
-      R(43.8, 8, 14.6, 1.6),
-      R(54.2, 4.8, 1.8, 3.4),
+      R(43.8, 8, 2.6, 1.6),
+      R(48.4, 8, 9.8, 1.6),
+      R(54.2, 4.8, 1.8, 3.2),
       R(58.2, 7.5, 4.6, 2.6),
       "M22.4 11.4H27.2Q28.8 15.4 33.6 18L30.8 19.8Q25.4 16.8 22.4 11.4Z",
       "M15.2 11.4H19.2L17.8 17H14.2Z",
@@ -248,11 +253,11 @@ export const RIFLES_ICONS: readonly IconDef[] = [
       R(11.6, 7.4, 3.6, 2.4),
       R(15.2, 6, 19.6, 5.4),
       R(16.2, 4.6, 18.2, 1.4),
-      R(16.8, 3, 2.6, 1.8),
+      R(16.8, 3, 2.6, 1.6),
       R(34.8, 5.8, 15, 5.2),
       "M40.4 11H43.4L43 15.6H40.8Z",
-      "M49.6 8L52.6 2.8H54V8Z",
-      R(49.8, 7.6, 10.2, 1.8),
+      "M49.8 7.6L52.6 2.8H54V7.6Z",
+      R(49.8, 7.6, 9.8, 1.8),
       R(59.6, 6.9, 3.6, 3.2),
       "M25.4 11.4H31.2L32.6 18.4L27.6 19.2Z",
       "M16.4 11.4H20.6L19 17.4H14.8Z",
@@ -266,7 +271,7 @@ export const RIFLES_ICONS: readonly IconDef[] = [
       R(11, 7.4, 3.6, 2.4),
       R(14.6, 6, 18.8, 5.4),
       R(15.6, 4.6, 17.2, 1.4),
-      R(16.2, 3.2, 2.2, 1.6),
+      R(16.2, 3.2, 2.2, 1.4),
       R(33.4, 6.4, 12.4, 4.4),
       "M45.8 6.6H61.8Q63.2 6.6 63.2 8V9.6Q63.2 11 61.8 11H45.8Z",
       "M24.6 11.4H30.2L30.8 16.2H25.4Z",
@@ -283,7 +288,7 @@ export const RIFLES_ICONS: readonly IconDef[] = [
       R(19.6, 4.6, 6.4, 1.8),
       R(32.2, 6.8, 12.8, 4.6),
       R(45, 4, 1.8, 4),
-      R(46.8, 8, 11.6, 1.6),
+      R(46.8, 8, 11.4, 1.6),
       R(58.2, 7.3, 4.6, 3),
       "M22.4 11.6H28.2L30.4 18.6L25.4 19.4Z",
       "M14.8 11.6H18.8L17.4 17.2H13.8Z",
@@ -295,24 +300,24 @@ export const RIFLES_ICONS: readonly IconDef[] = [
     path: [
       "M1.6 7.2Q1.6 5.2 3.6 5.2H27.4V12.6H4.4Q1.6 12.6 1.6 10.6Z",
       "M10.2 1.6H13L14 2.4H23.2L24.4 1.4H27.8V4.6H24.4L23.2 3.8H14L13 4.6H10.2Z",
-      R(13.6, 4.6, 10.2, 1),
+      R(13.6, 4.6, 10.2, 0.6),
       "M18.4 12.6H32V18.6H19.2ZM20.8 13.8V17.2H29.6V13.8Z",
       "M11 12.6H16L16.4 18.4H11.4Z",
-      R(27.4, 7.6, 29.4, 2),
-      R(29, 6, 9, 1.8),
-      "M36.4 9.4H39.4L38.8 15.8H36.8Z",
+      R(27.4, 7.6, 29.2, 2),
+      R(29, 6, 9, 1.6),
+      "M36.4 9.6H39.4L38.8 15.8H36.8Z",
       R(56.6, 7, 5, 3),
     ].join(""),
   },
   {
-    // F2000: the sculpted shell, the optic's rounded housing, the guard sweeping into the fore-end, a short muzzle.
+    // F2000: the sculpted shell, the optic's rounded housing, the grip in the guard sweeping into the fore-end.
     id: "f2000",
     path: [
       "M1.6 7Q1.6 4.8 4 4.8H31Q40.4 4.8 44.2 7.8V10.8Q40.4 13.4 34 13.4H6Q1.6 13.4 1.6 11Z",
       "M14.6 2.6Q14.6 1.4 16 1.4H27Q28.4 1.4 28.4 2.6V4.8H14.6Z",
-      "M17.4 13.4H33.2Q35 13.4 35.2 15L30.8 18.6H18.6L18.2 17.4H29.8L32.2 14.6H18.4Z",
+      "M17.6 13.4H34Q35.8 13.4 35 15L31.6 18.8H18.6ZM22.4 14.6V17.4H30.6L32.6 14.6Z",
       "M10.2 13.4H15.2L15.6 18.4H10.6Z",
-      R(44.2, 8.2, 11, 1.6),
+      R(44.2, 8.2, 10.4, 1.6),
       R(54.6, 7.5, 4.2, 2.8),
     ].join(""),
   },
