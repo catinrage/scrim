@@ -38,7 +38,7 @@ ${LAMP_MAX}
  * smoke (glsl/smoke-light.ts smokeLampsAt; the others are lit per fragment, smokePuffLamps).
  */
 vec3 smokeLamps(vec3 w) {
-  return min(smokeLampsAt(w, false), vec3(SMOKE_LAMP_MAX));
+  return min(smokeLampsAt(w), vec3(SMOKE_LAMP_MAX));
 }
 
 /** Dim a puff's sun and sky light by the smoke they cross to reach \`top\` (the puff's upper side, what the camera sees). */
@@ -53,14 +53,15 @@ export const SMOKE_LOOK_FS = /* glsl */ `
 ${LAMP_MAX}
 
 /**
- * The lamps, flashlights and flashes whose light crosses smoke, on a cloud's puff at w, per fragment:
+ * The lamps, flashlights and flashes whose light crosses smoke and can reach this puff (\`lamps\`, the
+ * vertex shader's smokeLampMask), on a cloud's puff at w, per fragment:
  * each dimmed by the smoke on its way (glsl/smoke-light.ts), so a beam lights the smoke where it enters,
  * strongest by the light, and a lamp inside a cloud a ball of it; softly saturating (glowKnee), so a
  * cloud by a bright lamp glows without flattening into a white plateau. Free when no light crosses smoke.
  */
-vec3 smokePuffLamps(vec3 w) {
-  if (SMOKE_LIT == 0) return vec3(0.0);
-  return glowKnee(smokeLampsAt(w, true));
+vec3 smokePuffLamps(vec3 w, uint lamps) {
+  if (lamps == 0u) return vec3(0.0);
+  return glowKnee(smokeLampsIn(w, lamps));
 }
 
 /**

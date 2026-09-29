@@ -179,6 +179,10 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
   vec3 V = viewDir(pos);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
   vec3 P = pos + n * 0.03;
+#ifndef NO_SMOKE_LIGHT
+  // Lights crossing smoke (smoke-light.ts; compiled out of the lean copies, render/weather-free.ts).
+  bool smoky = SMOKE_LIT > 0;
+#endif
   for (int i = 0; i < count; i++) {
     vec4 A = uLightA[i];
     vec3 toL = vec3(A.xy, A.z) - pos;
@@ -197,8 +201,11 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     if (fall <= 0.0) continue;
     fall *= lightShadow(i, P);
     if (fall <= 0.0) continue;
+#ifndef NO_SMOKE_LIGHT
     // The smoke on the way (smoke-light.ts), and over the point for the camera (gLightVeil, the scene's).
-    vec3 col = uLightB[i].rgb * fall * lightSmoke(i, P) * gLightVeil;
+    if (smoky) fall *= lightSmoke(i, P) * gLightVeil;
+#endif
+    vec3 col = uLightB[i].rgb * fall;
     diff += col * ndl;
     vec3 H = normalize(L + V);
     spec += col * specLobe(n, H, L, V, gloss);
