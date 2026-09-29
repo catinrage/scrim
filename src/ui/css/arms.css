@@ -147,6 +147,43 @@
   opacity: 1;
 }
 
+/* The heat of an item that overheats (foundation P3c: the M134), under the reload bar: only for one; it burns red
+   and throbs while an overheat cools off. */
+.bar--heat {
+  display: none;
+  width: 9.5rem;
+  height: 2px;
+  margin-top: 0.15rem;
+}
+
+.bar--heat::before {
+  display: none;
+}
+
+.bar--heat > i {
+  transition: none;
+  background: linear-gradient(90deg, var(--amber-deep), var(--amber-hot) 60%, #ff6a3a);
+}
+
+.bar--heat.is-on {
+  display: block;
+}
+
+.bar--heat.is-hot > i {
+  background: linear-gradient(90deg, #a3121f, var(--blood));
+  box-shadow: 0 0 12px var(--blood-glow);
+  animation: heat-throb 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes heat-throb {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .hud-belt {
   display: flex;
   gap: 0.4rem;

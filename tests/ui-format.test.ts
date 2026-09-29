@@ -24,6 +24,7 @@ import { ITEMS } from "../src/sim/content";
 import { NO_ITEM } from "../src/sim/items/inventory";
 import type { ItemDef } from "../src/sim/items/types";
 import type { Soldier } from "../src/sim/state";
+import { armWith } from "../src/sim/loadout";
 import { addAt, cmd, emptySlot, hold, holdSlot, raise, rangeSim, slotItem } from "./sim-fixtures";
 
 /** What a death does to the hands: the gun in them flies (sim/death.ts), and they hold nothing. */
@@ -37,6 +38,10 @@ const VIEW = { viewHeight: 15, height: 20.4 };
 /** A heavy weapon (key 5) and a stack on the consumables' belt (key 7) that are only data. */
 const HEAVY: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-heavy", name: "Test heavy gun", category: "heavy" };
 const BANDAGE: ItemDef = { id: "test-hud-bandage", name: "Test bandage", category: "consumable", tags: ["bandage"], weight: 0.1, runSpeed: 5, drawTime: 0.3, stack: 3, droppable: false, aim: "chest" };
+/** A gun that overheats, and one whose cell refills by itself (foundation P3c). */
+const HOT: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-hot", name: "Test hot gun", heat: { perShot: 0.1, coolPerSecond: 0.2, lockAt: 1, unlockAt: 0.3 } };
+const CELL: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-cell", name: "Test cell gun", ammo: { types: ["556"], magazine: 10, reserve: 0, reload: { kind: "none" }, regen: 1 } };
+for (const d of [HOT, CELL]) if (!ITEMS.has(d.id)) ITEMS.add(d);
 
 describe("HUD view model", () => {
   test("a fresh carbine: 30 │ 90, health 100, no armour, carbine selected, nothing to hint", () => {
@@ -159,6 +164,23 @@ describe("HUD view model", () => {
     expect(m.weapon).toBe("flash");
     expect(m.belts[0]!.chips.find((g) => g.selected)?.kind).toBe("flash");
     expect([m.throws, m.nextKey, m.slot]).toEqual([true, "4", 3]);
+  });
+
+  test("the heat bar: only for what overheats, its heat as it is, and the overheat (with its hint); a cell's magazine shows", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    expect(hudModel(s, sim.rules)).toMatchObject({ heat: -1, overheated: false });
+    const hot = armWith(sim.state, s, HOT.id);
+    hot.heat = 0.4;
+    expect(hudModel(s, sim.rules)).toMatchObject({ heat: 0.4, overheated: false });
+    hot.locked = true;
+    const m = hudModel(s, sim.rules);
+    expect(m).toMatchObject({ overheated: true });
+    expect(ammoHint(m)).toBe("Overheated — cooling");
+    // A magazine that refills by itself (no reload) still shows its rounds.
+    const cell = armWith(sim.state, s, CELL.id);
+    cell.mag = 7;
+    expect(hudModel(s, sim.rules)).toMatchObject({ hasAmmo: true, mag: 7, magSize: 10 });
   });
 
   test("reload progress climbs from 0 to 1 through the magazine stages", () => {

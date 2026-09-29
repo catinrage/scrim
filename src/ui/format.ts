@@ -95,6 +95,11 @@ export interface HudModel {
   scoped: boolean;
   /** How far down it is (the crouch round, sim/stance.ts): 0 standing .. 1 crouched. */
   crouch: number;
+  // appended (foundation P3c: the item mechanics)
+  /** The heat of what is in hand, 0..1 (sim/items/heat.ts: the heat bar), or -1: it does not heat. */
+  heat: number;
+  /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
+  overheated: boolean;
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -160,7 +165,8 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   const item = heldItem(s);
-  const hasAmmo = !!item && reloadOf(def).kind !== "none";
+  // A gun with a magazine — reloaded, or one that refills by itself (sim/items/regen.ts).
+  const hasAmmo = !!item && def.ammo !== undefined;
   const mag = hasAmmo ? item.mag : 0;
   const magSize = def.ammo?.magazine ?? 0;
   const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
@@ -185,6 +191,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     nextKey: beltKey(s),
     scoped: s.scope > 0,
     crouch: s.alive ? s.crouch : 0,
+    heat: item && def.heat ? item.heat : -1,
+    overheated: !!item && item.locked,
   };
 }
 
@@ -195,8 +203,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, reload: -1 };
 }
 
 /**
@@ -219,6 +227,7 @@ export const countText = (n: number): string => (Number.isFinite(n) ? String(n) 
 export function ammoHint(m: HudModel): string {
   if (!m.alive) return "";
   if (m.reload >= 0) return "Reloading";
+  if (m.overheated) return "Overheated — cooling";
   if (m.throws) return m.nextKey ? `Hold [LMB] to throw at the cursor · [${m.nextKey}] next kind` : "Hold [LMB] to throw at the cursor";
   switch (m.ammo) {
     case "dry":
