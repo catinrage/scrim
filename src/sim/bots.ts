@@ -44,6 +44,8 @@ import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
+import { manIntent } from "./bot-man";
+import { operate } from "./bot-operator";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -131,6 +133,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 }
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
+  // At a gun or a mortar: it works it (sim/bot-operator.ts).
+  if (s.seat >= 0) return operate(ctx, s, b);
   const arms = armoury(s, ctx.state.rules);
   const d = difficultyOf(ctx.state.rules, s);
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
@@ -143,7 +147,10 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   const kit = kitStep(ctx, s, b, target);
   // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
   const thrown = kit ?? throwStep(ctx, s, b, d, target);
-  const intent = thrown ?? (target ? combat(ctx, s, b, target, arms, d) : b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d));
+  // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
+  const man = thrown || target ? null : manIntent(ctx, s, b);
+  const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
+  const intent = thrown ?? (target ? combat(ctx, s, b, target, arms, d) : (manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
   const out = command(ctx, s, b, intent, target, arms, d);
   // Worn kit: the mask in gas, night vision at night (-1: nothing to toggle).
   const equip = kitEquip(ctx, s);
