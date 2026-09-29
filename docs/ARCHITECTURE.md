@@ -53,12 +53,14 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random`. Track notes: [tracks/sim.md](tracks/sim.md) |
 | `src/sim/types.ts` | Tick rate (64 Hz), units, ids (`Team`, `Slot`, `WeaponId`, `GrenadeKind`), body constants |
 | `src/sim/command.ts` | `Command`, `BUTTON` bits, edge helpers, `sanitizeCommand` |
-| `src/sim/state.ts` | `SimState` (incl. `rules`, the world's `entities` and `nextMapId`, the changed tiles `tiles`), `Soldier` (incl. `bot: BotBrain`, its status effects `status`), `SmokeCloud`, `SimRules` |
+| `src/sim/state.ts` | `SimState` (incl. `rules`, the world's `entities` and `nextMapId`, the changed tiles `tiles`, each team's `sightings`), `Soldier` (incl. `bot: BotBrain`, its status effects `status`), `SmokeCloud`, `SimRules`, `Sighting` |
 | `src/sim/events.ts` | `SimEventMap` (every event in the plan, plus `leave` / `reset`) and the `SimEvent` union |
 | `src/sim/sim.ts` | `Sim` (implements `SimContext` = `state`, `map`, `world`, `hooks`, `emit`, `context.ts`): `step(commands)` (the soldiers, then the world's phases; `PHASE_STEPS` for what is not an entity yet: the status effects, the smoke), `addSoldier`, `removeSoldier`, `reset`, `rules`, `stateHash`, `events`, `log` |
 | `src/sim/damage/` | The damage model (foundation F2, [design/foundation.md](design/foundation.md) §3.4, §5.2 P2): `types.ts` (`DamageInfo`, `DamageTypeDef`, `ResistanceProfile`, `HitZone`, `StatusDef`, `StatusInstance`, `TileChange` …), `damage.ts` (`applyDamage`: the one path every blow takes; `falloffDamage`, `absorbArmour`), `profiles.ts` (`resist`: scale, hit zone, facing armour, threshold; `hitZone`, `throughArmour`, `faceHit`), `status.ts` (`applyStatus`, `statusAmount`, `blindness`, `blindHold`, `deafness`, `statusMod`, `cleanse`, `endStatusesAtDeath`), `status-phase.ts` (`stepStatuses`: hold, fade, damage pulses), `heal.ts` (`heal`), `tiles.ts` (`damageTile`, `changeTile`, `tileHp`) |
 | `src/sim/hooks.ts` | The hook layer's lists (foundation F8; so far P2's): `HookList` (ordered, `add(fn, order)` → removal), `SimHooks` (`damage`: change or cancel a blow; `heal`) — a Sim's own (`ctx.hooks`), kept through `reset()` |
 | `src/sim/flash.ts` | The flashbang (the rework): light → `blinded` (direct glare by facing and distance, reflected glare by distance and `enclosureAt`, only to eyes that see it), bang → `deafened` and `dazed` (by distance, half through a wall); `FLASH`, `BANG`, `ENCLOSE`, `popFlash` |
+| `src/sim/bang.ts` | How a bang deafens (the flashbang's, an HE's; later every explosive payload's): `BangDef`, `bangAt` (by distance, a share through a wall), `deafen` (one soldier: `deafened`), `deafenAround` (every living soldier in earshot) |
+| `src/sim/team-sight.ts` | Team sight (the radar's spotting): `stepTeamSight` once a tick, after the world's phases — the enemies any living member has on screen (`inView`: `inBotView` shrunk by a whiteout, the weather's visibility), eye to eye (`soldiersSee`, one line per enemy pair), or wearing a `spotted` status a member dosed — into `state.sightings` (seen now; where, when and by whom last seen; for the enemy's present life), each change a `sighting` event; `sightingOf`, `teamSees`, `SPOTTED` |
 | `src/sim/world/` | The world (foundation F1, [design/foundation.md](design/foundation.md) §3.3): `entity.ts` (`Entity`, `EntityKindDef`, `InteractDef`, `BodyShape`, `PHASE`, `PHASES`, `LAYER`, `MAP_IDS`), `kinds.ts` (`entityKinds()` = ENTITY_KINDS, `kindOf`, `addTestKind`), `world.ts` (`World`: the store over `state.entities` — `spawn`, `place`, `remove`, `get`, `all`, `runPhase` — and the hash's `near`, `along`, `verify`), `spatial-hash.ts` (`SpatialHash`, `HASH_CELL` 4 m, `HASH_PAD` 1 m), `interact.ts` (E: `interact`, `interactable`) |
 | `src/sim/placements.ts` | `SPAWNERS`: a map placement's kind → the entities it makes at populate (`item` → an item spawn); `spawnPlacements` |
 | `src/sim/smoke.ts` | `smokeExtent(cloud)`: radius and density by age — shared by LOS, the renderer's fog and the smoke visuals |
@@ -126,7 +128,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/render/face-decals.ts`, `face-slots.ts`, `face-layout.ts` | The wall-face decal layer (effects track): an atlas of 192 face slots handed out only to marked faces (least recently marked reused first) and a lookup texture (a texel per tile, a channel per side); `DecalMap` routes face stamps to it |
 | `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`, `-ground`: asphalt with its painted lines, concrete, gravel, road paint and bays; `-rock`: natural rock, cast concrete), `occlusion`, `scene`, `post`, `particles`, `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings, street lamps; `entity-soldier*`, `entity-weapon`, `entity-dummy`; `entity-grenade`), the weather's `weather-surface` (snow, blowing sand and snow, wet ground and puddles), `weather-mist`, `weather-precip` (rain, splashes), `weather-snow` |
 | `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md); the weather's (`weather-mix`, `weather-sound`: the rain's beds, drips, splashing and crunching steps, thunder; the snow's hush on the sfx bus) |
-| `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). The radar zooms (M: near — the map's `radarRange`, else 22 m —, far `RADAR_FAR` × that, the whole map) over a plan drawn once per resolution (`ui/radar-map.ts`: walls, roads, placements, spawns). Notes: [tracks/ui.md](tracks/ui.md) |
+| `src/ui/` | The DOM overlay in `#ui` (ui track): HUD, crosshair, kill feed, radar, name tags, damage numbers, scoreboard, pause and settings, sandbox panel, debug views; driven by `client/systems/hud.ts` (+ `hud-pings.ts`: sound pings in the world). `ui/ui-events.ts` keeps the one list of sound pings (the world's fronts and the radar read it). The radar zooms (M: near — the map's `radarRange`, else 22 m —, far `RADAR_FAR` × that, the whole map) over a plan drawn once per resolution (`ui/radar-map.ts`: walls, roads, placements, spawns); it shows enemies only while the team sees them, then where they were last seen (`ui/radar-contacts.ts`), and washes out under a flashbang's whiteout (`ui/radar-glare.ts`). Notes: [tracks/ui.md](tracks/ui.md) |
 | `tools/shot.ts`, `tools/build.ts` | Playwright screenshots (real GPU under WSL, `SHOT_GPU=0` for SwiftShader; `SHOT_VIDEO=1` saves `<outDir>/<scenario>.webm`): a scenario starts once the shaders are built and a first frame is drawn (the GPU warmed up), and a run fails (exit 1) on a browser error, a fatal page error, a failed check or a shader build that does not finish; production build |
 | `tools/perf-diff.ts`, `tools/png.ts` | Before / after pixel diff of two shot directories (mean, PSNR, share over a threshold) |
 | `tools/bench-world.ts` | The world's queries under load: 64 moving bodies on Dust Valley (a scripted crowd; 32 v 32 bots), ms and bytes allocated per tick (JSC's GC log) |
@@ -169,7 +171,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   flashlight, `stepHands` (grenades in hand included), or `stepDead` → the world's phases (`PHASE`, in order, each
   kind's entities in id order): loose (weapons on the floor tumble and expire) → spawners (racks and item spawns
   refill) → static (dummies) → status (status effects hold, fade and deal their damage) → projectile (grenades fly and
-  go off) → area (clouds age).
+  go off) → area (clouds age) → team sight (`stepTeamSight`: what each team sees now that everything has moved).
   An entity made during the tick steps in its own phase if that has not started yet (a grenade thrown this tick
   flies this tick). `Sim.emit` also feeds every event to bot hearing (`hearEvent`). A soldier killed this tick
   starts its respawn clock next tick (every respawn takes exactly the delay).
@@ -256,10 +258,21 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 - **Flashbangs** (`sim/flash.ts`): the light doses `blinded` on eyes that see the flash — direct glare by facing
   (`flashFacing`) and distance, reflected glare by distance, much stronger where the flash is enclosed
   (`enclosureAt`: a roof over it, walls close round it) — holding `FLASH.holdMax × a²`, fading at the status's 0.6/s;
-  the bang doses `deafened` by distance (half through a wall) and, close, `dazed`. The client shows the whiteout as the
-  blindness is (no floor), rings and muffles by the deafness (the tinnitus cue comes with the local `deafened`
-  status), and fades what the HUD pins to the world — name tags, damage numbers, the pickup hint — with the whiteout
-  (`ui/floaters.ts` `glareFade`).
+  the bang doses `deafened` by distance (half through a wall; `sim/bang.ts`) and, close, `dazed`. The client shows the
+  whiteout as the blindness is (no floor), rings and muffles by the deafness (the tinnitus cue comes with the local
+  `deafened` status: the audio director hears every event, `CUE_EVENTS`), fades what the HUD pins to the world — name
+  tags, damage numbers, the pickup hint — with the whiteout (`ui/floaters.ts` `glareFade`) and washes the radar out
+  with it (`ui/radar-glare.ts`: bleach, a white wash, an afterimage of the pop, a bloom).
+- **Explosions deafen** (`sim/bang.ts`, the user's ask after P2): an HE blast's bang doses `deafened` like the
+  flashbang's (`HE.bang`: whole within 3 m, out by 14 m, half through a wall), on everyone near before its blow lands:
+  numb ~4 s at arm's length; the audio muffles and rings by it, a bot hears less far meanwhile. P4's explosive
+  payloads take a `BangDef` of their own.
+- **Team sight** (`sim/team-sight.ts`, the user's ask after P2): each tick, per team, the enemies any living member
+  sees (its screen — the rules' view round it, leaned along its aim, shrunk by a whiteout —, the weather's visibility,
+  eye to eye) or that wear a `spotted` status a member dosed; `state.sightings` keeps each one's last place and time
+  for the enemy's present life. No randomness, nothing else written (the golden master is unchanged). The radar shows
+  an enemy only while its team sees it (or the local eye has it on the actual screen), then a mark where it was last
+  seen, fading over 3 s (`ui/radar-contacts.ts`); bots and a server can read the same records.
 - **Breakable tiles** (`sim/damage/tiles.ts`): `MATERIALS` gives each wall material its hp (0 for all today: nothing
   breaks) and what it breaks into; `damageTile` and `changeTile` keep the changed tiles in `state.tiles` (sorted, as
   they now are), apply them to the map (`GameMap`: its own layers, `version`) and emit `tile`; a reset puts the parsed
@@ -295,6 +308,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   `blindHold(s)`), `SimState.tiles`; `SimContext.hooks`; `EntityKindDef.damage`. Events appended: `status`,
   `statusEnd`, `heal`, `tile`; `hit.damageType`, `hit.zone`, `death.damageType`. Content appended: `DAMAGE_TYPES`,
   `PROFILES`, `STATUSES`, `MATERIALS`.
+- **Appended state** (the radar round): `SimState.sightings` (`Sighting`: team, id, seen, x, y, at, by, life; sorted by
+  team, then id). Event appended: `sighting` (team, soldierId, seen, by, x, y).
 - **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
   (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
   which the bot fires walking in until the target is well inside the primary's reach.
@@ -560,7 +575,7 @@ weapons puts the pin back, as any switch does).
 following camera again), `restart()`, `timeOfDay(hours | "noon" | "golden" | "night")`, `slowMotion(1 | 0.5 | 0.25)`,
 `dump()`, `soldier(id?)`, `BUTTON` (bits for commands), `ext.<track>` (per-track helpers: `world` `stats()` /
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
-`audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
+`audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()` / `radarContacts()` / `radarGlare()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
 its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`, and they and a
 lost GPU context halt the game for good (`Game.halt`: the loop stops, every system is disposed, so the sim, the bots

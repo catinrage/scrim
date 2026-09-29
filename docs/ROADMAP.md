@@ -101,6 +101,19 @@ run in parallel.
 - [ ] Smoke vs lights: flashlight beams and lamp light are fully visible through smoke (bug). Smoke should dim and
   scatter the light along its path (a glow in the cloud, no clean pool behind it), and light halos inside smoke are
   veiled
+- [x] Radar spotting, CS-style: the radar shows an enemy only while your team sees it, then a mark where it was last
+  seen, fading over 3 s. Team sight is the sim's (`sim/team-sight.ts`, deterministic, for bots and a server later):
+  each tick, the enemies any living member has on screen, eye to eye, weather and smoke included — or that wear a
+  `spotted` status a member dosed — with where and when each was last seen (`state.sightings`, the `sighting`
+  event); the local eye adds what is on its actual screen (a scope, a lookout, a wide window). Teammates always
+  show; sound pings and name tags keep their rules ([tracks/ui.md](tracks/ui.md), [tracks/sim.md](tracks/sim.md))
+- [x] The radar under a flashbang: it washes out with the local player's whiteout, as the world does — bleached under
+  a glowing white wash (white at a full whiteout, partly through a partial one), an afterimage of what it showed at
+  the pop fading with it, a bloom round the disc (`ui/radar-glare.ts`)
+- [x] Explosion deafness: an HE blast's bang doses `deafened` by distance like the flashbang's (`sim/bang.ts`:
+  whole within 3 m, out by 14 m, half through a wall; later every explosive payload): the audio muffles and rings
+  ~4 s at arm's length and recovers smoothly; bots hear less meanwhile. The audio director now hears every sim
+  event (the bang's ringing and the crouch's rustle had never played) ([tracks/audio.md](tracks/audio.md))
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout

@@ -467,3 +467,39 @@ After the final review, each confirmed finding was reproduced first, then fixed 
 | Palm trunks / the floodlight pole let bullets and sight through | `GameMap.stems` in `traceLine`, mirrored in the eye row | `sim-stems`, the world `occlusion` scenario |
 | Smoke never drifted | `SMOKE_DRIFT` in `stepSmokes`, carves with it, the canister stays (`originX / Y`) | `smoke-drift` |
 | Top-of-block impacts sprayed from the floor | `floorImpact` spawns at the impact's z | `effects-block-top` |
+
+## Team sight and explosion deafness (the user's asks after P2)
+
+**Team sight** (`sim/team-sight.ts`, the radar's spotting: "only show enemies when you see them or your teammates see
+them"). Once a tick, after the world's phases (`Sim.step`, last), each team learns which enemies it sees: any living
+member with the enemy on its screen — `inBotView`, the rules' view round it leaned along its aim (what a player
+standing there has in view; a whiteout shrinks it by `sightScale`, to nothing at the blind limit) — within the
+weather's visibility (`withinVisibility`) and eye to eye (`soldiersSee`, stance eye heights: walls, tall blocks and
+dense smoke hide it, low cover does not); or an enemy wearing a `spotted` status a member dosed (drones, flares:
+later). No field of view: a top-down screen shows all round.
+
+- `SimState.sightings` (appended): one `Sighting` per (team, enemy) in the enemy's present life, sorted by team then
+  id — `seen` this tick, `x, y, at` where and when last seen, `by` who saw it (the first in roster order), `life` its
+  `deaths` then. Dying ends a sighting (kept, unseen); a respawn drops it (a new body); a soldier who leaves is
+  forgotten; a reset clears them. `sightingOf(state, team, id)`, `teamSees(state, team, id)`, `inView`.
+- The `sighting` event (appended) announces each change: seen (by, where) or lost (where last seen).
+- Cost: one line of sight per enemy pair at most, only when one has the other on screen and its team does not see it
+  yet this tick: ~0.1 ms a tick for 32 v 32 bots on Dust Valley, ~0.2 ms for 64 packed in view of each other.
+- It draws no randomness and writes nothing else: the golden master is unchanged. Bots do not read it yet (callouts,
+  a server's "what to send whom" can).
+
+**Explosion deafness** (`sim/bang.ts`: "when an explosion happens near the character, the sound becomes numb for a
+short duration"). How a bang deafens is shared now: `BangDef` (near, far, through a wall, the least, the wall test's
+height), `bangAt`, `deafen` (one soldier: `deafened` by distance, whichever way it faces, `throughWall` with a wall of
+the tile height field between the bang and its ears) and `deafenAround` (every living soldier). The flashbang's bang
+goes through it unchanged (`BANG`, to the bit); an HE blast now deafens too (`HE.bang`: whole within 3 m, about half
+at 8.5 m, nothing from 14 m, half through a wall), the thrower, teammates and bots alike, before its blow lands (one it
+kills goes down deafened), from where it went off. Numb ~4 s at arm's length (the status's 1.5 s hold, then 0.4/s).
+A deafened bot hears less far meanwhile (its hearing mod): a shot 13 m off goes unheard until its ears come back. P4's
+explosive payloads take a `BangDef` of their own. No golden log changed: the scripts with an HE have only scripted
+soldiers, and the bot scripts throw none.
+
+Tests: `sim-team-sight` (a teammate's eyes, walls, smoke, low cover, each side's own screen, visibility and a
+whiteout, the dead, the `spotted` status, last seen and the time since, death and respawn, leave and reset, sorted
+records, determinism, nothing else written), `sim-he-deafen` (the curve, the doses by distance and through a wall,
+hold and fade, a kill deafened, a bot's hearing, determinism).
