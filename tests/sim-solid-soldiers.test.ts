@@ -17,7 +17,8 @@ import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { BODY_NEAR, crowdRun } from "./crowd-fixtures";
-import { addAt, cmd, rangeSim, runTicks } from "./sim-fixtures";
+import { PORTAL_YARD, yardPair } from "./portal-fixtures";
+import { addAt, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const dist = (a: Soldier, b: Soldier): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -152,6 +153,25 @@ describe("overlaps are eased apart", () => {
     }
     for (let i = 0; i < crowd.length; i++) for (let j = i + 1; j < crowd.length; j++) expect(dist(crowd[i]!, crowd[j]!)).toBeGreaterThanOrEqual(TOUCH - SEPARATE.slack);
     for (const s of crowd) expect(Math.abs(s.x - 4.5)).toBeLessThan(0.21);
+  });
+
+  test("out of a portal onto someone standing at its exit: the two part in a few ticks, neither into the wall", () => {
+    const sim = new Sim(PORTAL_YARD, { seed: 1 });
+    const s = addAt(sim, 8.2, 7, { aim: -Math.PI / 2 });
+    // Orange opens on the east wall's west face (x 24) round y 11, facing west: someone stands right in front of it.
+    const there = addAt(sim, 23.62, 10.8, { team: 1 });
+    yardPair(sim, s.id);
+    let through = -1;
+    for (let i = 0; i < ticks(2) && through < 0; i++) if (of(runTicks(sim, 1, () => new Map([[s.id, cmd({ moveY: -1 })]])), "transit").length > 0) through = i;
+    expect(through).toBeGreaterThanOrEqual(0);
+    expect(dist(s, there)).toBeLessThan(0.3);
+    let n = 0;
+    while (dist(s, there) < TOUCH - SEPARATE.slack && n < 32) {
+      runTicks(sim, 1, () => new Map([[s.id, cmd({ moveY: -1 })]]));
+      n++;
+      for (const o of [s, there]) expect(roomFor(sim.map, o.x, o.y)).toBe(true);
+    }
+    expect(n).toBeLessThanOrEqual(12);
   });
 
   test("with the rule off, overlaps stay", () => {
