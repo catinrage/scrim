@@ -19,12 +19,14 @@
  *   close by), running footsteps (walking is silent; rain and wind mask them:
  *   `rules.stepHearing`) and explosions within their ranges, through walls,
  *   send a bot that is not fighting to search there; a deafened bot's ranges
- *   shrink by its hearing mod (sim/damage/status.ts). A blow from an
+ *   shrink by its hearing mod (sim/damage/status.ts), and its difficulty's
+ *   `hearing` scales them (sim/bot-difficulty.ts). A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
 import { BLIND, sightScale } from "./bot-blind";
+import { difficultyOf } from "./bot-difficulty";
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -172,8 +174,8 @@ function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: n
   if (!src) return;
   for (const b of st.soldiers) {
     if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
-    // Deafened, it hears less far (sim/damage/status.ts: 1 with no status).
-    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing")) investigate(b.bot, x, y);
+    // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
+    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
   }
 }
 

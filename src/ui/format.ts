@@ -13,6 +13,7 @@ import { modeOf } from "../sim/items/modes";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { heldItem } from "../sim/loadout";
+import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
@@ -312,7 +313,16 @@ export function spreadPixels(cone: number, dist: number, view: { viewHeight: num
 // ------------------------------------------------------- sandbox status
 
 /** The sandbox settings that change how the game plays, as short labels for the HUD (none at the defaults). */
-export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean; friendlyFire?: boolean }): string[] {
+export function sandboxStatus(s: {
+  slowMotion: number;
+  godMode: boolean;
+  fogOfWar: boolean;
+  botsAi: boolean;
+  botsFire: boolean;
+  infiniteAmmo: boolean;
+  friendlyFire?: boolean;
+  botDifficulty?: string;
+}): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
@@ -321,6 +331,7 @@ export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWa
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");
   else if (!s.botsFire) out.push("Bots hold fire");
+  if (s.botDifficulty !== undefined && s.botDifficulty !== DEFAULT_DIFFICULTY) out.push(`${difficultyById(s.botDifficulty).name} bots`);
   return out;
 }
 
