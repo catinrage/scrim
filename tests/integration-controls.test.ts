@@ -12,7 +12,7 @@ import { BUTTON_ACTIONS, CommandSampler, SLOT_ACTIONS, pinOut } from "../src/cli
 import { KEY_BINDINGS, type Action, type InputSource } from "../src/core/input";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import { BUTTON } from "../src/sim/command";
-import { damageSoldier } from "../src/sim/damage";
+import { damageSoldier } from "../src/sim/damage/damage";
 import type { SimEvent } from "../src/sim/events";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";

@@ -26,7 +26,7 @@
 import { smoothstep } from "../core/math";
 import type { SimContext } from "./context";
 import { pushLoose } from "./blast-push";
-import { damageTarget } from "./damage";
+import { damageTarget } from "./damage/damage";
 import { DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
 import { clearLine, lineOfSight } from "./los";
