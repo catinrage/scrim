@@ -95,6 +95,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   one("drop-sand", { name: "drop", weapon: "carbine", surface: "sand" }, 0.4, { distance: 2 }),
   one("scope", { name: "scope", positional: false, amount: 1 }, 0.3),
   one("flashlight", { name: "flashlight", variant: "on" }, 0.2, { distance: 0.5 }),
+  one("rustle-down", { name: "rustle", variant: "down" }, 0.4, { distance: 0.5 }),
+  one("rustle-up", { name: "rustle", variant: "up" }, 0.4, { distance: 0.5 }),
   one("pin", { name: "pin", weapon: "he" }, 0.5, { distance: 0.5 }),
   one("throw", { name: "throw", weapon: "he" }, 0.5, { distance: 0.5 }),
   ...(["stone", "wood", "metal", "sand"] as const).map((s) => one(`bounce-${s}`, { name: "bounce", weapon: "he", surface: s, gain: 0.8 }, 0.6, { distance: 4 })),

@@ -197,6 +197,13 @@ export interface SimEventMap {
    * Drop whatever was kept for it.
    */
   entityEnd: { entityId: number; kind: string; reason: string };
+  // appended (the crouch round, sim/stance.ts)
+  /**
+   * A soldier started down into a crouch (`crouch` true: the Crouch button
+   * went down) or back up (false), at (x, y); `Soldier.crouch` gets there
+   * over CROUCH.time. The rig eases its pose, the audio rustles cloth.
+   */
+  stance: { soldierId: number; crouch: boolean; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;
