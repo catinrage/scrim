@@ -170,8 +170,8 @@ export function nextOnBelt(s: Carrier, it: ItemInstance, rules: AmmoRules): Item
 
 // ------------------------------------------------------------- the order
 
-/** The best thing to hold, by category: what a drop, or a belt run dry, falls back to. */
-const BEST: readonly CategoryId[] = ["primary", "heavy", "secondary", "melee"];
+/** The best thing to hold, by category: what a drop, or a belt run dry, falls back to (and the order bots rank their weapons in). */
+export const BEST: readonly CategoryId[] = ["primary", "heavy", "secondary", "melee"];
 /** Where Q goes when what was left is gone: the one held before it, else these categories' picks, in order. */
 const LAST: readonly CategoryId[] = ["melee", "secondary", "primary", "grenade", "heavy", "deployable", "consumable"];
 

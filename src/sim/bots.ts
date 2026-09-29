@@ -14,8 +14,10 @@
  *   error that starts at aimErrorStart and shrinks while the target stays in
  *   sight (swaying slowly either side). Fire bursts — stop first, so the shots
  *   land (counter-strafe) — and strafe between them; close in when out of the
- *   weapon's range, back off when too close. Reload when empty; scope the
- *   Longshot.
+ *   weapon's range, back off when too close. Reload when empty; scope what
+ *   scopes. How far a weapon reaches, the range it likes and its bursts are
+ *   the item's hints (`ItemDef.bot`); which one is in hand is `weaponChoice`,
+ *   over everything the bot carries.
  * - **search**: go to where the enemy was last seen or heard, look round,
  *   and after BOT.searchTime give up and patrol.
  * - **blind** (a flashbang, sim/bot-blind.ts): a partly blinded bot sees a
@@ -33,15 +35,15 @@ import { botStance } from "./bot-stance";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
-import { CATEGORIES } from "./content";
+import { CATEGORIES, ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { handCategory, heldDef, pickOf } from "./items/inventory";
-import type { ItemDef } from "./items/types";
+import { BEST, carried, heldDef, inCategory, type ItemInstance } from "./items/inventory";
+import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
 import type { BotBrain, SimRules, Soldier } from "./state";
-import { TICK_DT, type GunId } from "./types";
+import { SOLDIER_RADIUS, TICK_DT } from "./types";
 
 type Span = readonly [number, number];
 
@@ -60,26 +62,19 @@ export const BOT = {
   aimSettle: 1.6,
   /** How fast the error sways from side to side (rad/s). */
   aimSway: 2.3,
-  /** Rounds per burst, by weapon. */
-  burst: { carbine: [3, 6], sidearm: [2, 3], scattergun: [1, 1], longshot: [1, 1], knife: [1, 1] } as Readonly<Record<GunId | "knife", Span>>,
+  // (Rounds per burst, the range it likes, how far it opens fire from and a blade's reach are each item's hints: ItemDef.bot.)
   /** Seconds between bursts, and of each strafe. */
   pause: [0.3, 0.7] as Span,
   strafe: [0.35, 0.8] as Span,
-  /** Distance a bot likes to fight at, by weapon (it closes in beyond it), and too close (it backs off). */
-  range: { carbine: 22, sidearm: 14, scattergun: 4, longshot: 45, knife: 0 } as Readonly<Record<GunId | "knife", number>>,
   /**
-   * Farthest a bot opens fire from, by weapon: beyond it the gun does next to
-   * nothing (the Scattergun's pellets fall off, the sidearm's spread), so it
-   * holds its fire and closes in at a run instead of standing to shoot.
+   * A bot on a backup gun (a better one it carries is out of reach: the Scattergun on a long sightline) takes the
+   * better one back inside this share of its fire range.
    */
-  fireRange: { carbine: 60, sidearm: 30, scattergun: 13, longshot: 90, knife: 60 } as Readonly<Record<GunId | "knife", number>>,
-  /** A bot on its sidearm (its primary out of reach) takes the primary back inside this share of its reach. */
   swapBack: 0.75,
+  /** Closer than this (m) it backs off. */
   tooClose: 2.5,
   /** Shoot only below this share of the weapon's run speed (where moving costs no accuracy). */
   fireSpeed: 0.55,
-  /** Knife reach (m, centre to centre). */
-  knifeReach: 1.25,
   /** Search: give up after this long; look round this long at the spot, turning this fast (rad/s). */
   searchTime: 7,
   lookAround: 1.5,
@@ -88,10 +83,14 @@ export const BOT = {
   reloadBelow: 0.4,
 } as const;
 
-/** The categories a bot fights with, by index (P3c: bots choose among any items by their hints). */
-const PRIMARY = CATEGORIES.get("primary").index;
-const SIDEARM = CATEGORIES.get("secondary").index;
-const MELEE = CATEGORIES.get("melee").index;
+/**
+ * What a bot makes of an item without hints (a grenade, bare hands, a test's): it likes 15 m, fires it from any
+ * range, one round a burst — and never chooses it to fight with (role "none").
+ */
+const NO_HINTS: BotHints = { range: 15, fireRange: Infinity, burst: [1, 1], role: "none" };
+
+/** An item's bot hints (NO_HINTS without). */
+export const hintsOf = (def: ItemDef): BotHints => def.bot ?? NO_HINTS;
 
 /** What a bot wants this tick, before turning limits and the trigger. */
 export interface Intent {
@@ -125,28 +124,30 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 }
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
+  const arms = armoury(s, ctx.state.rules);
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
-  if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null);
+  if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms);
   if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
   if (target) acquire(ctx, b, target);
   else if (b.mode === "engage") lose(ctx, b);
-  const intent = target ? combat(ctx, s, b, target) : b.mode === "search" ? search(ctx, s, b) : patrol(ctx, s, b);
-  return command(ctx, s, b, intent, target);
+  const intent = target ? combat(ctx, s, b, target, arms) : b.mode === "search" ? search(ctx, s, b) : patrol(ctx, s, b);
+  return command(ctx, s, b, intent, target, arms);
 }
 
-/** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger. */
-function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null): Command {
+/** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger, the weapon. */
+function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, arms: Armoury): Command {
   const rules = ctx.state.rules;
   // Crouch or stand (sim/bot-stance.ts): it may hold the fire (a covered target) and the feet (shooting far).
-  const crouch = botStance(ctx, s, b, intent, target, BOT.range[heldDef(s).id as GunId | "knife"] ?? 0);
+  const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range);
   const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
   const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
   let buttons = intent.buttons | crouch;
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
-  return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: weaponSlot(s, rules, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0) };
+  const item = weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0);
+  return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item };
 }
 
 /** An enemy came into sight: engage it, after a reaction. */
@@ -187,7 +188,7 @@ function toPatrol(b: BotBrain): void {
   setGoal(b, -1, -1);
 }
 
-function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
+function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armoury): Intent {
   const st = ctx.state;
   const dx = t.x - s.x;
   const dy = t.y - s.y;
@@ -203,6 +204,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
   const def = heldDef(s);
+  const hints = hintsOf(def);
   const item = heldItem(s);
   // The burst clock: a shot last tick uses up a round of the burst; an empty burst starts a pause.
   if (b.burstLeft > 0 && s.sinceShot === 0) {
@@ -213,19 +215,19 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   }
   const melee = def.fire?.kind === "melee";
   const loaded = melee || (item !== null && item.mag > 0 && !isReloading(s));
-  const inRange = dist <= (BOT.fireRange[def.id as GunId | "knife"] ?? Infinity);
-  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && (!melee || dist <= BOT.knifeReach);
-  if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, BOT.burst[def.id as GunId | "knife"] ?? [1, 1]);
+  const inRange = dist <= hints.fireRange;
+  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints);
+  if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, hints.burst);
   const shooting = ready && b.burstLeft > 0;
   const slow = Math.hypot(s.vx, s.vy) <= def.runSpeed * BOT.fireSpeed;
-  // On its sidearm because the primary is out of reach (weaponSlot), it walks in as it shoots (walking keeps it accurate).
-  const pressing = shooting && !melee && handCategory(s) === SIDEARM && primaryUsable(s, st.rules);
+  // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate).
+  const pressing = shooting && !melee && backup(arms) !== null;
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing ? BUTTON.Walk : 0;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   return {
-    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def),
+    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms),
     aim: exact + error * Math.sin(st.time * BOT.aimSway + s.id * 1.7),
     aimDist: dist,
     fire: shooting && (slow || melee),
@@ -236,19 +238,19 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
 }
 
 /** Between bursts: sidestep across the line of fire, closing in or backing off by range. */
-function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef): Vec2 {
+function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef, arms: Armoury): Vec2 {
   b.strafeTimer -= TICK_DT;
   if (b.strafeTimer <= 0) {
     const r = nextRandom(ctx.state);
     b.strafe = r < 0.42 ? -1 : r < 0.84 ? 1 : 0;
     b.strafeTimer = randomRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
   }
-  // On the sidearm while the primary is out of reach, it keeps closing in to the primary's range.
-  const rules = ctx.state.rules;
-  const primary = handCategory(s) === SIDEARM && primaryUsable(s, rules) ? (pickOf(s, PRIMARY, rules)?.def as GunId | undefined) : undefined;
-  const want = Math.min(BOT.range[def.id as GunId | "knife"] ?? 15, primary ? (BOT.range[primary] ?? Infinity) : Infinity);
-  // Out of its gun's reach (or on the sidearm because the primary is) it rushes in, weaving only a little.
-  const far = dist > (BOT.fireRange[def.id as GunId | "knife"] ?? Infinity) || (primary !== undefined && dist > want);
+  // On a backup gun while the better one is out of reach, it keeps closing in to the better one's range.
+  const better = backup(arms);
+  const hints = hintsOf(def);
+  const want = Math.min(hints.range, better ? hintsOf(ITEMS.get(better.def)).range : Infinity);
+  // Out of its gun's reach (or on a backup because the better gun is) it rushes in, weaving only a little.
+  const far = dist > hints.fireRange || (better !== null && dist > want);
   const approach = far ? 1 : def.fire?.kind === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
   const side = far ? b.strafe * 0.3 : b.strafe;
   const mx = -uy * side + ux * approach;
@@ -314,6 +316,12 @@ function turn(from: number, to: number, max: number): number {
   return wrapAngle(Math.abs(d) <= max ? from + d : from + Math.sign(d) * max);
 }
 
+/** How close a bot must be to use what is in hand (m, centre to centre): a blade's hint, else its swing's reach to a body's edge; no limit for the rest. */
+function strikeReach(def: ItemDef, hints: BotHints): number {
+  if (hints.reach !== undefined) return hints.reach;
+  return def.fire?.kind === "melee" ? def.fire.reach + SOLDIER_RADIUS : Infinity;
+}
+
 /** The trigger for what is in hand: held down for one that fires while held (automatic fire, a blade), pressed afresh for the rest. */
 function trigger(s: Soldier): number {
   const fire = heldDef(s).fire;
@@ -335,29 +343,57 @@ function tidy(s: Soldier, rules: SimRules): number {
 }
 
 /**
- * The category a bot wants in hand (`Command.slot`): a primary with ammo,
- * else the sidearm, else the knife (-1: already there). A primary that
- * cannot reach a target `dist` metres off (the Scattergun on a long
- * sightline) gives way to the sidearm until the target is well within its
- * reach.
+ * A bot's weapons: what it carries whose hints say "fight" — its guns it can
+ * use (rounds to fire, or infinite ammo), best first (the primary, a heavy
+ * weapon, the sidearm: the inventory's BEST order), and its first blade.
  */
-function weaponSlot(s: Soldier, rules: SimRules, dist: number): number {
-  const usable = (index: number): boolean => gunUsable(s, index, rules);
-  const primary = pickOf(s, PRIMARY, rules)?.def as GunId | undefined;
-  const reach = primary ? (BOT.fireRange[primary] ?? Infinity) : Infinity;
-  const inHand = handCategory(s);
-  // Hysteresis: out past its reach, the sidearm; back to the primary only well inside it.
-  const outReached = dist > (inHand === SIDEARM ? reach * BOT.swapBack : reach);
-  const want = usable(PRIMARY) && !(outReached && usable(SIDEARM)) ? PRIMARY : usable(SIDEARM) ? SIDEARM : MELEE;
-  return inHand === want || s.grenadeHold !== 0 ? -1 : want;
+interface Armoury {
+  readonly guns: readonly ItemInstance[];
+  readonly blade: ItemInstance | null;
+  /** When a gun of its own is in hand (usable or not), how many of `guns` rank above it; else -1. */
+  readonly inHand: number;
 }
 
-/** A gun in that category with rounds to fire (or infinite ammo). */
-function gunUsable(s: Soldier, index: number, rules: SimRules): boolean {
-  const it = pickOf(s, index, rules);
-  return it !== null && (it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo);
+function armoury(s: Soldier, rules: SimRules): Armoury {
+  const guns: ItemInstance[] = [];
+  let blade: ItemInstance | null = null;
+  let inHand = -1;
+  for (const category of BEST) {
+    for (const it of inCategory(s, CATEGORIES.get(category).index)) {
+      const def = ITEMS.get(it.def);
+      if (def.bot?.role !== "fight") continue;
+      if (def.fire?.kind === "melee") {
+        if (carried(it, rules)) blade ??= it;
+        continue;
+      }
+      if (it.uid === s.hand) inHand = guns.length;
+      if (carried(it, rules) && (!def.ammo || it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo)) guns.push(it);
+    }
+  }
+  return { guns, blade, inHand };
 }
 
-const primaryUsable = (s: Soldier, rules: SimRules): boolean => gunUsable(s, PRIMARY, rules);
+/** The better gun a bot on a backup is closing in to use (its best, when a lesser gun is in hand), or null. */
+const backup = (arms: Armoury): ItemInstance | null => (arms.inHand > 0 ? arms.guns[0]! : null);
+
+/**
+ * The item a bot wants in hand (`Command.item`; -1: what it holds): the first
+ * of its guns, best first, whose fire range reaches a target `dist` metres
+ * off — one better than the gun in hand only well inside its reach
+ * (BOT.swapBack), so it does not flap at the edge — else the last of them (a
+ * backup it closes in with: the sidearm, when the Scattergun cannot reach);
+ * with no gun to use, its blade. With a pin out it keeps what it holds.
+ */
+function weaponChoice(s: Soldier, arms: Armoury, dist: number): number {
+  if (s.grenadeHold !== 0) return -1;
+  const { guns } = arms;
+  let want: ItemInstance | null = null;
+  for (let i = 0; i < guns.length && !want; i++) {
+    const reach = hintsOf(ITEMS.get(guns[i]!.def)).fireRange * (arms.inHand > i ? BOT.swapBack : 1);
+    if (dist <= reach) want = guns[i]!;
+  }
+  want ??= guns.at(-1) ?? arms.blade;
+  return want && want.uid !== s.hand ? want.uid : -1;
+}
 
 const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(nextRandom(ctx.state) * (hi - lo + 1));
