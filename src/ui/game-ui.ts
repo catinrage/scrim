@@ -10,6 +10,7 @@ import type { Point } from "../client/camera";
 import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
 import { scopeShows } from "../client/post";
+import { livePunch, punchedPoint } from "../client/shown-punch";
 import type { ClientContext, FrameInfo } from "../client/system";
 import { sightScale } from "../sim/bot-blind";
 import { ITEMS } from "../sim/content";
@@ -74,6 +75,8 @@ export class GameUi {
   private readonly store = browserStore();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  /** The aim point turned by the local player's punch (reused). */
+  private readonly punched: Point = { x: 0, y: 0 };
   private readonly gpu = new GpuReadout();
   /**
    * The controls come back at the end of an update, not at once. A key or click that closed a menu between frames
@@ -210,7 +213,7 @@ export class GameUi {
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
-      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(heldDef(me)));
+      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(heldDef(me)), me);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me, out);
@@ -377,12 +380,25 @@ export class GameUi {
     });
   }
 
-  /** The cursor itself when the mouse is over the game (no lag), else the aim point (stick, debug aim). */
-  /** On the mouse, or over the stick's aim point at the height it aims at (client/aim.ts: a grenade's is the floor). */
-  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number): Point | null {
+  /**
+   * On the mouse (no lag), or over the stick's aim point at the height it aims at (client/aim.ts: a grenade's is the
+   * floor). A hit's punch moves it where the next round goes — the aim point turned round the soldier — and it eases
+   * back with the punch (client/shown-punch.ts).
+   */
+  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number, me: Soldier): Point | null {
     const input = ctx.input;
-    if (input.mouseInside) return { x: input.mouseX, y: input.mouseY };
-    return proj.toScreen(frame.aim.x, frame.aim.y, height);
+    const at = input.mouseInside ? { x: input.mouseX, y: input.mouseY } : proj.toScreen(frame.aim.x, frame.aim.y, height);
+    const punch = livePunch(me.id);
+    if (!at || punch === 0) return at;
+    const body = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
+    const turned = punchedPoint(body.x, body.y, frame.aim.x, frame.aim.y, punch, this.punched);
+    const from = proj.toScreen(frame.aim.x, frame.aim.y, height);
+    const to = proj.toScreen(turned.x, turned.y, height);
+    if (from && to) {
+      at.x += to.x - from.x;
+      at.y += to.y - from.y;
+    }
+    return at;
   }
 
   /** "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts). */

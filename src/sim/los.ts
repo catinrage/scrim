@@ -28,8 +28,10 @@
  * more than SMOKE_SEE_DEPTH into it along the line (two soldiers standing
  * close together inside a cloud still see each other). Sizes come from
  * `smokeExtent()` so the renderer's fog and the sim agree. Holes bullets and
- * blasts carved through a cloud (sim/smoke-carve.ts) are not dense: only
- * the dense stretches of the line count toward that depth.
+ * blasts carved through a cloud (sim/smoke-carve.ts) are not dense, nor is
+ * its disc where the cloud does not reach (past a wall: its flood,
+ * sim/areas/flood.ts): only the dense stretches of the line count toward
+ * that depth.
  */
 import { SMOKE_AREA } from "./content/areas";
 import { TILES_ONLY, traceLine, type HeightQuery, type LinePost } from "./hitscan";
@@ -71,7 +73,8 @@ export function smokeClear(smokes: readonly SmokeCloud[], ax: number, ay: number
   for (const c of smokes) {
     smokeExtent(c, extent);
     if (extent.density < SMOKE_BLOCKS_SIGHT) continue;
-    const dense = c.carves.length > 0 ? denseLength(c, ax, ay, bx, by) : smokeChord(c, ax, ay, bx, by, extent.radius);
+    // Its holes and where it does not reach (a wall between: sim/areas/flood.ts) are not dense.
+    const dense = c.carves.length > 0 || c.flood ? denseLength(c, ax, ay, bx, by) : smokeChord(c, ax, ay, bx, by, extent.radius);
     if (dense > SMOKE_SEE_DEPTH) return false;
   }
   return true;

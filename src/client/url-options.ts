@@ -16,11 +16,14 @@
  *  - `?teams=a,b,c` — the teams in play, by index (TEAMS ids: default
  *    `raiders,taskforce`; the player is on the first); `?ffa` — everyone
  *    hostile, each team to itself too (a free-for-all);
+ *  - `?difficulty=easy|normal|hard|expert` — how well bots fight
+ *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored);
  *  - `?mode=tdm|dm` — a game mode (sim/teams/modes.ts; default the sandbox):
  *    Team Deathmatch or Deathmatch, with `?limit=N` (the score that wins; 0:
  *    none) and `?minutes=M` (the time limit; 0: none) over its own.
  */
 import { mapById } from "../maps";
+import { BOT_DIFFICULTIES } from "../sim/content";
 import { modes } from "../sim/teams/modes";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
 
@@ -42,6 +45,8 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const teams = (params.get("teams") ?? "").split(",").filter((t) => t !== "");
   if (teams.length > 0) opts.teams = teams;
   if (params.has("ffa")) opts.freeForAll = true;
+  const difficulty = (params.get("difficulty") ?? "").toLowerCase();
+  if (BOT_DIFFICULTIES.has(difficulty)) opts.settings = { ...opts.settings, botDifficulty: difficulty };
   const mode = params.get("mode");
   if (mode && modes()[mode]) opts.mode = mode;
   const limit = count(params, "limit");

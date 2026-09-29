@@ -60,7 +60,7 @@ export interface Wielder extends Hands {
   readonly y: number;
   readonly vx: number;
   readonly vy: number;
-  /** Aim angle (radians) and the distance to the aim point (m). */
+  /** Aim angle (radians: a soldier's own jolted by its aim punch, sim/punch.ts) and the distance to the aim point (m). */
   readonly aim: number;
   readonly aimDist: number;
   /**
@@ -140,7 +140,8 @@ export function wielderOf(s: Soldier): Wielder {
   w.y = s.y;
   w.vx = s.vx;
   w.vy = s.vy;
-  w.aim = s.aim;
+  // A hit's jolt moves where its hands point: rounds, swings and throws go along the punched aim (sim/punch.ts).
+  w.aim = s.aim + s.punch;
   w.aimDist = s.aimDist;
   w.aimZ = s.aimZ;
   // A crouched soldier's hands are lower, and steadier (sim/stance.ts); standing, exactly AIM_HEIGHT and 1.

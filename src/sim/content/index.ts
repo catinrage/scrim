@@ -16,12 +16,14 @@ import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
 import type { ActorDef, TeamDef } from "../teams/types";
 import type { ProjectileDef } from "../projectiles/types";
 import type { AreaDef } from "../areas/types";
+import type { BotDifficultyDef } from "../bot-difficulty";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
 import { AREA_DEFS } from "./areas";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
+import { DIFFICULTY_DEFS } from "./difficulties";
 import { ARSENAL_AMMO, ARSENAL_ITEMS } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -59,12 +61,16 @@ export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GREN
 /** What lies over the world for a while: smoke (fire, gas, a flare's light, a mode's zone …). */
 export const AREAS = new Registry<AreaDef>("area").add(...AREA_DEFS);
 
+// appended (the playtest round: bot difficulty, sim/bot-difficulty.ts)
+/** How well bots fight: Easy, Normal (the bots as they were), Hard, Expert. */
+export const BOT_DIFFICULTIES = new Registry<BotDifficultyDef>("bot difficulty").add(...DIFFICULTY_DEFS);
+
 // appended (foundation P6b: actors, sim/teams/actors.ts)
 /** The bodies soldiers fight in: the soldier (later zombies, hostages). */
 export const ACTORS = new Registry<ActorDef>("actor").add(...ACTOR_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, ACTORS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

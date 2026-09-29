@@ -21,6 +21,7 @@ import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
 import type { Pose } from "../interpolate";
 import { raiseFlash } from "../post";
+import { livePunch, punchedPoint } from "../shown-punch";
 import { SIM_VITALS, type VitalsView } from "../shown-vitals";
 import type { ClientContext, FrameInfo } from "../system";
 import type { FxEnv } from "./effects-core";
@@ -40,6 +41,8 @@ const SCOPE_BLUR_RATE = 10;
 export const SCOPE_LANE = 0.45;
 /** Scratch: the local soldier's interpolated pose. */
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+/** The aim point turned by the local player's punch (reused). */
+const punched = { x: 0, y: 0 };
 
 interface Arc {
   angle: number;
@@ -130,11 +133,13 @@ export class PostFx {
         post.scopeRadius = SCOPE_RADIUS[Math.min(2, Math.max(0, me.scope))] ?? SCOPE_RADIUS[1];
         post.scopeBlur = this.blur;
         const aspect = ctx.aspect();
-        const p = ctx.camera.worldToScreen(frame.aim.x, frame.aim.y, aspect, AIM_HEIGHT);
+        const at = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
+        // Round the aim point, turned by a hit's punch as the crosshair is (client/shown-punch.ts).
+        const aim = punchedPoint(at.x, at.y, frame.aim.x, frame.aim.y, livePunch(me.id), punched);
+        const p = ctx.camera.worldToScreen(aim.x, aim.y, aspect, AIM_HEIGHT);
         post.scopeX = p.x;
         post.scopeY = p.y;
         // The line of fire, from the shooter's chest to the circle, at the lane's width on screen.
-        const at = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
         const from = ctx.camera.worldToScreen(at.x, at.y, aspect, AIM_HEIGHT);
         const side = ctx.camera.worldToScreen(at.x, at.y + SCOPE_LANE, aspect, AIM_HEIGHT);
         post.scopeFromX = from.x;

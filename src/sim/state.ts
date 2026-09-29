@@ -8,6 +8,7 @@
  */
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
+import type { Flood } from "./areas/flood";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
@@ -92,6 +93,13 @@ export interface BotBrain {
   // appended (the crouch round: bots crouch behind low cover and to shoot far, sim/bot-stance.ts)
   /** Seconds its last stance choice holds before it may change it (no bobbing up and down every tick). */
   stanceTimer: number;
+  // appended (the playtest round: bot difficulty's grenades, sim/bot-grenades.ts)
+  /** Seconds before it may throw another grenade. */
+  grenadeTimer: number;
+  /** A throw under way (sim/bot-grenades.ts THROW_STAGE): 0 none, 1 raising it and pulling the pin, 2 let go, 3 waiting for it to go off. */
+  throwStage: number;
+  /** Seconds left: for the pin to come out before the throw is given up (stage 1), of the wait for the blast (stage 3). */
+  throwTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -124,6 +132,9 @@ export function createBotBrain(): BotBrain {
     sprayTimer: 0,
     dazeTimer: 0,
     stanceTimer: 0,
+    grenadeTimer: 0,
+    throwStage: 0,
+    throwTimer: 0,
   };
 }
 
@@ -265,6 +276,16 @@ export interface Soldier {
   /** Seconds a charge trigger has been held charging (0: not charging). */
   charge: number;
 
+  // ------------------------------------- appended (the playtest round: aim punch, sim/punch.ts)
+  /**
+   * The jolt a hit gave its aim (rad; + turns it from +x toward +y): added to
+   * `aim` wherever its hands use it (sim/items/wielder.ts), easing back to 0
+   * in ~0.3 s. 0 at rest and at a respawn.
+   */
+  punch: number;
+  /** How fast the punch moves (rad/s): its critically damped spring's (sim/punch.ts `settlePunch`). */
+  punchVel: number;
+
   // ------------------------------------ appended (foundation P6b: actors, sim/teams/actors.ts)
   /**
    * The body it fights in (ACTORS, content/actors.ts): its radius and hit
@@ -304,6 +325,9 @@ export interface SmokeCloud {
   /** Where the canister lies, the cloud's start (absent on a cloud made by hand: its x, y at its first tick). */
   originX?: number;
   originY?: number;
+  // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
+  /** The tiles it fills, flooded from its centre (absent on a cloud made by hand: its whole disc). */
+  flood?: Flood;
 }
 
 /**
@@ -367,6 +391,11 @@ export interface SimRules {
   // appended (the crouch round, sim/bot-stance.ts)
   /** Bots crouch: behind low cover to reload or wait, and still at long range to shoot steadier; they stand to shoot over cover. */
   botsCrouch: boolean;
+  // appended (the playtest round: bot difficulty, sim/bot-difficulty.ts)
+  /** How well bots fight (BOT_DIFFICULTIES: "easy", "normal", "hard", "expert"): every bot's, unless its team's is set. */
+  botDifficulty: string;
+  /** Per team in play (by index), a difficulty for its bots over `botDifficulty` ("" or none: that one). A game mode's to set. */
+  teamBotDifficulty: string[];
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -390,6 +419,8 @@ export const DEFAULT_RULES: SimRules = {
   visibility: CLEAR_VISIBILITY,
   stepHearing: 1,
   botsCrouch: true,
+  botDifficulty: "normal",
+  teamBotDifficulty: [],
 };
 
 export interface SimState {
@@ -590,6 +621,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     aimZ: null,
     burstLeft: 0,
     charge: 0,
+    punch: 0,
+    punchVel: 0,
     actor: actor.id,
     assists: 0,
     ledger: [],

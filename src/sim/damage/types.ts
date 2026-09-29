@@ -57,6 +57,12 @@ export interface DamageInfo {
    * penetration). Absent: the wearer's profile says (a soldier's kevlar takes half).
    */
   armourPierce?: number;
+  // appended (the playtest round: aim punch, sim/punch.ts)
+  /**
+   * A round's jolt to the aim of a soldier it hits, per point of the damage it does (rad: its ammunition's
+   * `AmmoDef.punch`). Absent: none — a blade, a blast, fire, a status.
+   */
+  punch?: number;
 }
 
 /** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */

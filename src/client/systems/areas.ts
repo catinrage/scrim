@@ -33,7 +33,7 @@ export function areasSystem(): ClientSystem {
         add: (o: AreaSpec): number => {
           // A cloud unless it says: the first area that hides what is behind it.
           const def = o.def !== undefined ? AREAS.get(o.def) : AREAS.all.find((d) => d.sight !== undefined)!;
-          return spawnArea(sim.world, def, { x: o.x, y: o.y, owner: o.owner ?? -1, team: o.team ?? -1, item: o.item ?? def.id, source: -1 }, o).id;
+          return spawnArea(sim, def, { x: o.x, y: o.y, owner: o.owner ?? -1, team: o.team ?? -1, item: o.item ?? def.id, source: -1 }, o).id;
         },
         start: (def: string, x: number, y: number, owner = -1): number => {
           const s = sim.soldier(owner);
