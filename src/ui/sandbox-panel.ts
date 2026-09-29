@@ -2,8 +2,9 @@
  * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
  * Time of day (presets and a slider), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
- * infinite ammo and grenades, armour, bots per team (a row for each team in
- * play, in its name and colour) with AI and fire switches, slow motion, the
+ * infinite ammo and grenades, armour, friendly fire, bots per
+ * team (a row for each team in play, in its name and colour), their
+ * difficulty (Easy … Expert) and AI and fire switches, slow motion, the
  * Give group (ui/give-picker.ts: any item into the player's hands, refill
  * ammo), and the debug views. Every control writes
  * `settings` and calls applySettings(), or uses the sim's sandbox actions
@@ -13,6 +14,7 @@ import type { SandboxSettings, SlowMotion } from "../client/settings";
 import { TIME_PRESETS } from "../client/sky";
 import { MAX_WIND, PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../client/weather";
 import { teamCss } from "../client/looks/team-looks";
+import { BOT_DIFFICULTIES } from "../sim/content";
 import type { Sim } from "../sim/sim";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
@@ -106,7 +108,12 @@ export class SandboxPanel {
         this.flag("Armour", "armour", "From the next spawn"),
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
       ]),
-      group("Bots", [...this.sim().state.teams.map((_, t) => this.team(t)), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
+      group("Bots", [
+        ...this.sim().state.teams.map((_, t) => this.team(t)),
+        this.difficulty(),
+        this.flag("Bots think", "botsAi", "Off: they stand still"),
+        this.flag("Bots fire", "botsFire", "Off: they aim, never shoot"),
+      ]),
       this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
       group("Debug views", [
         this.flag("Hitboxes", "showHitboxes"),
@@ -185,6 +192,19 @@ export class SandboxPanel {
       set: (v) => this.set(() => (s.windFrom = v)),
     });
     return [kind, intensity, wind, from];
+  }
+
+  /** How well every bot fights: the difficulties in their registry's order (BOT_DIFFICULTIES). */
+  private difficulty(): Control {
+    const s = this.settings;
+    return this.keep([
+      choice<string>({
+        label: "Difficulty",
+        options: BOT_DIFFICULTIES.all.map((d) => ({ value: d.id, label: d.name, key: d.id })),
+        get: () => s.botDifficulty,
+        set: (v) => this.set(() => (s.botDifficulty = v)),
+      }),
+    ])[0]!;
   }
 
   private flag(label: string, key: Flag, note?: string): Control {

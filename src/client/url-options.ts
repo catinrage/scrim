@@ -15,9 +15,12 @@
  *    `test-yard`);
  *  - `?teams=a,b,c` — the teams in play, by index (TEAMS ids: default
  *    `raiders,taskforce`; the player is on the first); `?ffa` — everyone
- *    hostile, each team to itself too (a free-for-all).
+ *    hostile, each team to itself too (a free-for-all);
+ *  - `?difficulty=easy|normal|hard|expert` — how well bots fight
+ *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored).
  */
 import { mapById } from "../maps";
+import { BOT_DIFFICULTIES } from "../sim/content";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
 
 export function optionsFromQuery(params: URLSearchParams): GameOptions {
@@ -31,5 +34,7 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const teams = (params.get("teams") ?? "").split(",").filter((t) => t !== "");
   if (teams.length > 0) opts.teams = teams;
   if (params.has("ffa")) opts.freeForAll = true;
+  const difficulty = (params.get("difficulty") ?? "").toLowerCase();
+  if (BOT_DIFFICULTIES.has(difficulty)) opts.settings = { ...opts.settings, botDifficulty: difficulty };
   return opts;
 }
