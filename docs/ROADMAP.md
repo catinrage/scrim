@@ -118,7 +118,10 @@ run in parallel.
   - [x] P3a Items: definitions and behaviours (sim only) — `ITEMS`, `CATEGORIES`, `AMMO` (`src/sim/content/`),
     today's eight as definitions (`WEAPONS` a view of them), the trigger gate and the hitscan, melee, throw and zoom
     behaviours (`src/sim/items/`), `stepHands`, `Wielder`; the golden master unchanged byte for byte
-  - [ ] P3b The inventory by categories: item instances, keys 1–7, belts, `give`
+  - [x] P3b The inventory by categories: item instances (`src/sim/items/inventory.ts`: their own uids, a gun keeps
+    its magazine and uid on the floor), keys 1–7 by category (5–7 for heavy weapons, deployables, consumables), belts
+    (the grenades: 4 again for the next kind), the wheel and Q over categories, `give` (`Sim.give`); the HUD's key
+    strip and belts; the golden master unchanged byte for byte
   - [ ] P3c Weight, the bots' item hints, `Command.aimZ` / `item` / `equip` / `seat`, and the new mechanics (burst,
     charge, spin, heat, modes, consume, deploy, detonate)
 - [ ] F4 Projectile framework
