@@ -10,6 +10,7 @@ import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
 import { idleCommand, type Command } from "../sim/command";
+import { BOT_PRIMARIES as KIT_PRIMARIES } from "../sim/content/kits";
 import { heldDef } from "../sim/items/inventory";
 import type { ItemId } from "../sim/items/types";
 import { parseMap } from "../sim/map-parser";
@@ -63,8 +64,8 @@ export const DEFAULT_BOTS: BotRoster = { friends: 0, enemies: 1 };
 export const MAX_BOTS_PER_TEAM = 8;
 const ENEMY_NAMES = ["Viper", "Cobra", "Jackal", "Mamba", "Hyena", "Adder", "Krait", "Taipan"] as const;
 const FRIEND_NAMES = ["Hawk", "Falcon", "Kestrel", "Merlin", "Harrier", "Osprey", "Kite", "Hobby"] as const;
-/** The primaries the roster's bots carry, by team, dealt in turn (item ids: any item of ITEMS a soldier can hold). */
-export const BOT_PRIMARIES: Readonly<Record<Team, readonly ItemId[]>> = { 0: ["carbine", "scattergun", "longshot"], 1: ["carbine", "longshot", "scattergun"] };
+/** The primaries the roster's bots carry, by team, dealt in turn (item ids: the kit's data, sim/content/kits.ts). */
+export const BOT_PRIMARIES: Readonly<Record<Team, readonly ItemId[]>> = { 0: KIT_PRIMARIES[0]!, 1: KIT_PRIMARIES[1]! };
 
 /** Add the roster's bots to the sim: Viper (the first enemy) right after the player, so it stays the first bot in the roster. */
 export function addBots(sim: Sim, bots: BotRoster): void {

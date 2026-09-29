@@ -4,6 +4,7 @@
  * hiss — and the ringing a flashbang leaves (a steady tone on the post-muffle
  * bus, so it stays clear while everything else is muffled).
  */
+import { lookOf } from "../client/looks";
 import { clamp } from "../core/math";
 import type { AudioCore } from "./engine";
 import { bounceSound } from "./surfaces";
@@ -44,7 +45,8 @@ export const bounce: Recipe = (c, out, t, cue) => {
       c.tone(out, t, { f0: 120 * w, f1: 70, decay: 0.05, gain: 0.2 * g });
       break;
   }
-  if (cue.weapon === "smoke") c.ring(out, t, 620 * w, [1, 2.1], 0.12, 0.1 * g);
+  // A hollow canister (its look's bounce) rings over the strike.
+  if (lookOf(cue.weapon)?.sound.bounce === "hollow") c.ring(out, t, 620 * w, [1, 2.1], 0.12, 0.1 * g);
 };
 
 /** HE: crack, blast (a mid-range roar, so it lands on small speakers too), sub-bass punch, rolling rumble, a crackle of fire. */
@@ -91,7 +93,7 @@ export const flashbang: Recipe = (c, out, t, cue) => {
 };
 
 /** Smoke: a pop, then a long hiss of gas with a low rush and a few sputters. */
-export const smoke: Recipe = (c, out, t, cue) => {
+export const cloud: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   c.burst(out, t, { freq: 1200, q: 1, attack: 0.001, decay: 0.03, gain: 0.25 * g });
   c.burst(out, t + 0.05, { type: "highpass", freq: 3800, q: 0.7, attack: 0.35, decay: 3.8, gain: 0.17 * g });

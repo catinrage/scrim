@@ -15,7 +15,7 @@ import { applyDamage, falloffDamage } from "../src/sim/damage/damage";
 import { hitZone, resist } from "../src/sim/damage/profiles";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import { rayOffset } from "../src/sim/items/hitscan";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { UiEvents, type Listener } from "../src/ui/ui-events";
 import { blow } from "./damage-fixtures";
 import { addAt, arm, cmd, DUMMY_RANGE, of, rangeSim, runTicks } from "./sim-fixtures";

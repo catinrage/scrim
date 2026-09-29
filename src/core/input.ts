@@ -44,7 +44,9 @@ export type Action =
   // appended (foundation P3b: the inventory by categories): keys 5–7, the heavy weapon, the deployables, the consumables
   | "slot5"
   | "slot6"
-  | "slot7";
+  | "slot7"
+  // appended (foundation P3c): the gadget, the arm slot's action (the riot shield's bash)
+  | "gadget";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -79,6 +81,8 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   Enter: ["confirm"],
   // Crouch on C, not Ctrl: Ctrl+W closes the browser tab, and a page cannot stop it.
   KeyC: ["crouch"],
+  // The gadget (foundation P3c): the arm slot's action.
+  KeyV: ["gadget"],
 };
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */
@@ -107,6 +111,7 @@ export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [14, "menuLeft"], // d-pad left / right move a slider or a choice
   [15, "menuRight"],
   [11, "crouch"], // R3: click the aiming stick
+  [15, "gadget"], // d-pad right (it moves a slider in a menu, as up and down do both)
 ];
 
 const STICK_DEADZONE = 0.2;

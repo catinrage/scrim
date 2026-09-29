@@ -9,28 +9,23 @@
  */
 import { GRENADE } from "../../sim/grenade-physics";
 import { THROW } from "../../sim/grenade-throw";
-import { heldThrow } from "../../sim/items/legacy";
+import { held, heldDef } from "../../sim/items/inventory";
 import { throwHeight } from "../../sim/stance";
-import { PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
+import { grenadeOf, PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";
 import type { Soldier } from "../../sim/state";
-import type { GrenadeKind } from "../../sim/types";
+import type { ItemId } from "../../sim/items/types";
+import { lookOf, type GrenadeLook } from "../looks";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { sunShadowAt } from "./effects-arc-shadow";
 import type { FrameInfo } from "../system";
 import { TIER, type FxEnv } from "./effects-core";
-import { ARC_COLOR, DUST, SPARK, scale } from "./effects-palette";
+import { DUST, SPARK } from "./effects-palette";
 
-/** Drawn size (m): half length and radius by kind, a little larger than life to read from above. */
-export const GRENADE_LOOK: Readonly<Record<GrenadeKind, { half: number; radius: number; id: number }>> = {
-  he: { half: 0.075, radius: 0.058, id: 0 },
-  flash: { half: 0.085, radius: 0.042, id: 1 },
-  smoke: { half: 0.1, radius: 0.048, id: 2 },
-};
 /** Entity draw order: shadows under everything that stands, grenades over bodies. */
 const ORDER_SHADOW = 1;
 const ORDER_GRENADE = 7;
@@ -41,16 +36,16 @@ const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** Entity parameters, filled per draw (EntityList.add copies them). */
 const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
-/** A trail spark's colour by kind (a faint share of the arc's). */
-const TRAIL: Readonly<Record<GrenadeKind, RGB>> = { he: scale(ARC_COLOR.he, 0.22), flash: scale(ARC_COLOR.flash, 0.22), smoke: scale(ARC_COLOR.smoke, 0.22) };
+/** A thrown item's look in flight (none: an item without a grenade look, which is not drawn). */
+const grenadeLook = (item: ItemId): GrenadeLook | undefined => lookOf(item)?.grenade;
 /** The per-frame particle arc dots are handed over in (emit copies it). */
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
 
 /** The last predicted throw and what it was predicted from: while nothing changes it is not run again. */
-const last = { map: null as GameMap | null, x: NaN, y: NaN, z: NaN, aim: NaN, dist: NaN, kind: "he" as GrenadeKind, arc: null as ArcPrediction | null };
+const last = { map: null as GameMap | null, x: NaN, y: NaN, z: NaN, aim: NaN, dist: NaN, kind: "", arc: null as ArcPrediction | null };
 
-/** The throw of `kind` at the aim point (`dist` m along `aim`) from the soldier's hand (lower crouched): the sim's throwArc, exactly the throw. */
-function predicted(map: GameMap, s: Soldier, kind: GrenadeKind, aim: number, dist: number): ArcPrediction {
+/** The throw of projectile `kind` at the aim point (`dist` m along `aim`) from the soldier's hand (lower crouched): the sim's throwArc, exactly the throw. */
+function predicted(map: GameMap, s: Soldier, kind: string, aim: number, dist: number): ArcPrediction {
   const c = last;
   const z = throwHeight(s, THROW.height);
   if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.z === z && c.aim === aim && c.dist === dist && c.kind === kind) return c.arc;
@@ -61,7 +56,7 @@ function predicted(map: GameMap, s: Soldier, kind: GrenadeKind, aim: number, dis
   c.aim = aim;
   c.dist = dist;
   c.kind = kind;
-  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, kind);
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, grenadeOf(kind));
   return c.arc;
 }
 
@@ -104,11 +99,12 @@ function emitDot(fx: FxEnv, x: number, y: number, z: number, size: number, color
   fx.ctx.glow.emit(dot);
 }
 
-/** One grenade (or a canister) and its shadow. `roll` turns it round its axis; `tumble` end over end. */
-export function drawGrenade(out: DrawLists, kind: GrenadeKind, x: number, y: number, z: number, heading: number, roll: number, fore: number, ground: number): void {
-  const look = GRENADE_LOOK[kind];
+/** One grenade (or a canister) of item `item`, by its look, and its shadow. `roll` turns it round its axis; `tumble` end over end. */
+export function drawGrenade(out: DrawLists, item: ItemId, x: number, y: number, z: number, heading: number, roll: number, fore: number, ground: number): void {
+  const look = grenadeLook(item);
+  if (!look) return;
   const half = Math.max(look.half, look.radius) + 0.05;
-  P0[0] = look.id;
+  P0[0] = look.shader;
   P0[1] = roll;
   P0[2] = fore;
   P0[3] = 0;
@@ -147,7 +143,7 @@ export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void 
     if (speed > 0.25) {
       heading = Math.atan2(g.vy, g.vx);
       // A rolling tube rolls across its axis.
-      if (!flying && g.item !== "he") heading += Math.PI / 2;
+      if (!flying && grenadeLook(g.item)?.tube) heading += Math.PI / 2;
       headings.set(g.id, heading);
     }
     const fore = flying ? Math.abs(Math.cos(pose.angle)) : 1;
@@ -160,9 +156,10 @@ export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void 
 export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
   for (const g of ctx.sim.world.all(PROJECTILE)) {
-    if (g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y, g.z + GRENADE.radius)) continue;
+    const look = grenadeLook(g.item);
+    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y, g.z + GRENADE.radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
-    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.item].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: TRAIL[g.item], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
+    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + look.radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: look.trail, kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
 }
 
@@ -176,14 +173,15 @@ export function grenadeTrails(fx: FxEnv): void {
 export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   const { ctx } = fx;
   const s = ctx.sim.soldier(ctx.localId);
-  // A throw in hand (a grenade on the belt), up and ready.
-  const kind = s && s.alive ? heldThrow(s) : null;
-  if (!s || !kind || s.drawTimer > 0 || s.actionTimer > 0) return 0;
+  // A throw in hand (a grenade on the belt), up and ready: the arc of what it throws, in its look's colour.
+  const fire = s && s.alive ? heldDef(s).fire : undefined;
+  const look = s && fire?.kind === "throw" ? grenadeLook(held(s)?.def ?? "") : undefined;
+  if (!s || fire?.kind !== "throw" || !look || s.drawTimer > 0 || s.actionTimer > 0) return 0;
   const map = ctx.sim.map;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
-  const arc = predicted(map, s, kind, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
+  const arc = predicted(map, s, fire.projectile, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
   const pinned = s.grenadeHold > 0;
-  const color = ARC_COLOR[kind];
+  const color = look.arc;
   const strength = pinned ? 1 : 0.4;
   const sunlit = 1 - fx.dark;
   const n = arc.points.length;
@@ -197,7 +195,7 @@ export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   }
   for (const b of arc.bounces) emitDot(fx, b.x, b.y, b.z + 0.03, 0.14, color, strength * 0.8, GLOW_KIND.Ring);
   const e = arc.end;
-  emitDot(fx, e.x, e.y, e.z + 0.02, kind === "he" ? 0.45 : 0.3, color, strength * 0.9, GLOW_KIND.Ring);
+  emitDot(fx, e.x, e.y, e.z + 0.02, look.ring, color, strength * 0.9, GLOW_KIND.Ring);
   emitDot(fx, e.x, e.y, e.z + 0.04, 0.09, color, strength, GLOW_KIND.Glow);
   return dots;
 }

@@ -4,7 +4,7 @@
  * the shader (render/glsl/entity-soldier*.ts) draws the parts between these
  * joints.
  */
-import type { WeaponId } from "../../sim/types";
+import type { ItemId } from "../../sim/items/types";
 import { v3, type V3 } from "./vec";
 
 export const BODY = {
@@ -38,7 +38,8 @@ export const BODY = {
 
 /** The held weapon as the renderer draws it. */
 export interface WeaponPose {
-  id: WeaponId | null;
+  /** The item in hand (its look says how it is drawn and held), null: none. */
+  id: ItemId | null;
   /** The firing hand's grip point (weapon origin) and the barrel's direction. */
   origin: V3;
   yaw: number;

@@ -1,17 +1,21 @@
 /**
- * The weapons (soldier track): Carbine, Scattergun, Longshot, Sidearm, Knife
- * and the three grenades, drawn from above as flat parts at the gun's height
- * in the weapon frame (x along the barrel from the firing hand's grip, y to
- * the right) — the numbers match client/rig/holds.ts. WEAPON_GLSL is shared:
- * the soldier shader draws the weapon in hand with it, WEAPON_FS draws a
- * dropped weapon lying (or tumbling) on the floor.
+ * The weapons (soldier track; the model atlas, P7b): today's Carbine,
+ * Scattergun, Longshot, Sidearm, Knife and the three grenades, drawn from above
+ * as flat parts at the gun's height in the weapon frame (x along the barrel
+ * from the firing hand's grip, y to the right) — the numbers match
+ * client/rig/holds.ts. They are custom parts 1–8 of the model atlas now
+ * (render/glsl/model-custom.ts, client/looks/model-legacy.ts): the soldier
+ * shader draws whatever model is in hand with drawModel (render/glsl/model.ts),
+ * and the `model` entity shader (entity-model.ts) draws a weapon on the floor.
  *
- * Kinds (WEAPON_KIND in client/rig/pack.ts): 1 carbine, 2 scattergun,
- * 3 longshot, 4 sidearm, 5 knife, 6 HE, 7 flashbang, 8 smoke.
+ * WEAPON_GLSL = these legacy looks, the custom-part dispatch, the model loop
+ * built for the hands (MODEL_HELD), and the two calls the soldier shader makes:
+ * drawWeapon and drawHeld. MODEL_LOOP is the full loop, for the `model` shader.
  */
-import { SOLDIER_PRELUDE } from "./entity-soldier-common";
+import { MODEL_GLSL } from "./model";
+import { MODEL_CUSTOM } from "./model-custom";
 
-export const WEAPON_GLSL = /* glsl */ `
+export const WEAPON_LEGACY = /* glsl */ `
 const vec3 W_BLACK = vec3(0.03, 0.032, 0.035);
 const vec3 W_METAL = vec3(0.075, 0.08, 0.085);
 const vec3 W_STEEL = vec3(0.5, 0.52, 0.55);
@@ -146,71 +150,34 @@ void drawGrenade(inout Surf s, int kind, vec3 c, float yaw, float px) {
   Hit cap = sphere(c + f * 0.055 + vec3(0.0, 0.0, 0.01), 0.014, px);
   layHit(s, cap, W_STEEL * 0.5, vec3(0.0), 0.8, 60.0);
 }
-
-/** Bore height above the grip by kind (holds.ts WEAPON_GEOMETRY.bore). */
-float weaponBore(int kind) { return kind == 4 ? 0.045 : (kind <= 3 ? 0.05 : 0.0); }
-
-/**
- * Draw weapon \`kind\` with its grip at o, pointing along yaw (pitch: muzzle
- * up), the pump / bolt / slide travelled \`action\` (0..1), its light on (0/1).
- */
-void drawWeapon(inout Surf s, int kind, vec3 o, float yaw, float pitch, float action, float light, float px) {
-  if (kind <= 0) return;
-  if (kind >= 6) {
-    drawGrenade(s, kind, o, yaw, px);
-    return;
-  }
-  float z;
-  vec2 q = weaponLocal(o, yaw, pitch, weaponBore(kind), z);
-  if (abs(q.y) > 0.12 || q.x < -0.45 || q.x > 0.9) return;
-  if (kind == 1) drawCarbine(s, q, z, yaw, px, action, light);
-  else if (kind == 2) drawScattergun(s, q, z, yaw, px, action);
-  else if (kind == 3) drawLongshot(s, q, z, yaw, px, action, light);
-  else if (kind == 4) drawSidearm(s, q, z, yaw, px, action, light);
-  else drawKnife(s, q, z, yaw, px);
-}
-
-/** A magazine (or a shell, or a grenade pin) held in the off hand. what: MAG_STATE (1 mag, 3 shell, 4 pin). */
-void drawHeld(inout Surf s, int kind, float what, vec3 hand, float yaw, float px) {
-  vec3 f = yawFwd(yaw);
-  if (what > 3.5) {
-    float ring = cover(abs(length(flatAt(hand.z + 0.03, hand.xy, yaw) - vec2(0.02, -0.03)) - 0.013) - 0.003, px);
-    lay(s, ring, hand.z + 0.03, vec3(0.0, 0.0, 1.0), W_STEEL, vec3(0.0), 1.2, 80.0);
-  } else if (what > 2.5) {
-    Hit sh = tube(hand + vec3(0.0, 0.0, 0.03) - f * 0.03, hand + vec3(0.0, 0.0, 0.03) + f * 0.03, 0.011, 0.011, px);
-    layHit(s, sh, mix(vec3(0.55, 0.06, 0.04), vec3(0.6, 0.45, 0.15), step(0.8, sh.s)), vec3(0.0), 0.6, 40.0);
-  } else if (what > 0.5 && kind >= 1 && kind <= 4) {
-    float l = kind == 4 ? 0.035 : (kind == 3 ? 0.05 : 0.07);
-    Hit m = tube(hand + vec3(0.0, 0.0, 0.035) - f * l, hand + vec3(0.0, 0.0, 0.035) + f * l * 0.3, 0.016, 0.014, px);
-    layHit(s, m, kind == 1 ? W_TAN * 0.7 : W_BLACK, vec3(0.0), 0.5, 40.0);
-  }
-}
 `;
 
 /**
- * A weapon lying (or tumbling) on the floor: a DroppedWeapon.
- * uP[0]: x, y, z (lowest point above the floor), yaw. uP[1]: kind, 0, 0, 0.
+ * The model loop for the `model` entity shader: every primitive met in full (solid parts in 3D), every finish's
+ * texture. Needs SOLDIER_PRELUDE before it.
  */
-export const WEAPON_FS = /* glsl */ `${SOLDIER_PRELUDE}
-${WEAPON_GLSL}
-void main() {
-  setupRay();
-  setupBody();
-  float px = bodyPx();
-  int kind = int(uP[1].x + 0.5);
-  float yaw = uP[0].w;
-  vec3 f = yawFwd(yaw);
-  // Where it lies, in body space (the soldiers' draw scale).
-  vec3 at = uP[0].xyz / vec3(gScale.x, gScale.x, gScale.y);
-  float mid = kind == 3 ? 0.2 : (kind == 1 ? 0.11 : (kind == 2 ? 0.15 : (kind == 4 ? 0.06 : 0.05)));
-  vec3 o = vec3(at.xy - f.xy * mid, at.z - weaponBore(kind) + 0.02);
-  Surf s = surfEmpty();
-  drawWeapon(s, kind, o, yaw, 0.0, 0.0, 0.0, px);
-  // Contact shadow while it lies on the floor.
-  vec2 q = flatAt(0.0, at.xy, yaw);
-  float len = kind == 3 ? 0.62 : (kind == 1 ? 0.45 : (kind == 2 ? 0.5 : 0.14));
-  float sh = (1.0 - smoothstep(0.0, 0.06, sdRoundBox(q, vec2(len, 0.035), 0.03))) * 0.45 * (1.0 - smoothstep(0.0, 0.4, at.z));
-  lay(s, sh, 0.0, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
-  bodyOut(s, uP[0].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
+export const MODEL_LOOP = /* glsl */ `${WEAPON_LEGACY}
+${MODEL_CUSTOM}
+${MODEL_GLSL}`;
+
+/**
+ * What the soldier shader includes: the loop built lean (MODEL_HELD — solid parts met as their impostors, no fine
+ * noise: the full code would cost the whole soldier program registers, and from above a held gun's parts are their
+ * footprints), and the two calls it makes.
+ */
+export const WEAPON_GLSL = /* glsl */ `${WEAPON_LEGACY}
+${MODEL_CUSTOM}
+#define MODEL_HELD
+${MODEL_GLSL}
+
+/**
+ * Draw the model at atlas row \`row\` (0: nothing) in the hand: its grip at o, pointing along yaw (pitch: muzzle up),
+ * the pump / bolt / slide travelled \`action\` (0..1), its light on (0/1), the magazine where MAG_STATE \`mag\` says.
+ */
+void drawWeapon(inout Surf s, int row, vec3 o, float yaw, float pitch, float action, float light, float mag, float px) {
+  drawModel(s, row, o, yaw, pitch, 0.0, vec4(action, light, 0.0, 0.0), vec4(mag, 0.0, 0.0, 0.0), px);
 }
+
+/** What the off hand holds (what: MAG_STATE — 1 the model's magazine, 3 a shell, 4 a pin). */
+void drawHeld(inout Surf s, int row, float what, vec3 hand, float yaw, float px) { drawHeldModel(s, row, what, hand, yaw, px); }
 `;

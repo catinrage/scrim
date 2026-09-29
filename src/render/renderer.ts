@@ -23,6 +23,8 @@ import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
 import { clearLabel, lightsCrossSmoke, WeatherFreePrograms, withoutWeather } from "./weather-free";
 import { GpuTimer } from "./gpu-timer";
+import { ModelAtlas, packAtlas } from "./model-atlas";
+import { MATERIALS, MODELS } from "../client/looks/models";
 import { visibleEntities } from "./entity-list";
 import { ElementSize } from "../core/element-size";
 
@@ -97,6 +99,8 @@ export class Renderer implements ProgramRegistry {
   private bloom: RenderTarget[] = [];
   private readonly occlusion: OcclusionMap;
   private readonly decals: DecalMap;
+  /** Every model's parts and every material (P7b), on TEX_UNIT.models: the soldiers' guns, weapons on the floor. */
+  private readonly models: ModelAtlas;
   /** Rain, splashes and snow (weather round): instanced, after the lit particles. */
   private readonly weather: WeatherPass;
   private level: LevelTextures | null = null;
@@ -174,6 +178,7 @@ export class Renderer implements ProgramRegistry {
     this.occlusion = new OcclusionMap(gl, this);
     this.decals = new DecalMap(gl, this);
     this.weather = new WeatherPass(gl, this);
+    this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     // With parallel compilation the driver builds everything in the background at once.
     if (this.parallel) while (q.length > 0) this.buildNextProgram();
 
@@ -404,6 +409,7 @@ export class Renderer implements ProgramRegistry {
     this.bindTex(TEX_UNIT.decals, decals.texture);
     this.bindTex(TEX_UNIT.faceSlots, decals.faces.lookup);
     this.bindTex(TEX_UNIT.faceAtlas, decals.faces.atlas.texture);
+    this.bindTex(TEX_UNIT.models, this.models.texture);
   }
 
   /** A program's world samplers (unused sampler uniforms are simply absent). */
@@ -414,7 +420,8 @@ export class Renderer implements ProgramRegistry {
       .i("uOcclusion", TEX_UNIT.occlusion)
       .i("uDecals", TEX_UNIT.decals)
       .i("uFaceSlots", TEX_UNIT.faceSlots)
-      .i("uFaceAtlas", TEX_UNIT.faceAtlas);
+      .i("uFaceAtlas", TEX_UNIT.faceAtlas)
+      .i("uModels", TEX_UNIT.models);
   }
 
   /** Queue the weather-free copy of the program labelled `label` (render/weather-free.ts). */

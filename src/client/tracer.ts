@@ -9,8 +9,8 @@
  * A leaf module, so every system agrees on one number and one rule.
  */
 import type { Emitter } from "../core/events";
+import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
-import type { DamageSource } from "../sim/types";
 
 /**
  * Tracers fly this fast (m/s, PLAN §4): 5 m a frame at 60 fps, so a hit across
@@ -22,8 +22,15 @@ export const TRACER_SPEED = 300;
 /** Seconds a tracer takes from (x0, y0) to (x1, y1). */
 export const tracerTime = (x0: number, y0: number, x1: number, y1: number): number => Math.hypot(x1 - x0, y1 - y0) / TRACER_SPEED;
 
-/** Damage sources whose rounds fly as tracers (a knife, a blast or the world strike at once). */
-export const TRACER_SOURCES: ReadonlySet<DamageSource> = new Set<DamageSource>(["carbine", "scattergun", "longshot", "sidearm"]);
+/**
+ * What dealt a blow flies as tracers: the hitscan items' rounds (a knife, a
+ * blast or the world strike at once). Read from the definitions each time, so
+ * an item added later (a new gun, a test's) counts.
+ */
+export const firesTracers = (source: string): boolean => ITEMS.find(source)?.fire?.kind === "hitscan";
+
+/** The damage sources whose rounds fly as tracers: the hitscan items (`firesTracers`). */
+export const TRACER_SOURCES: { has(source: string): boolean } = { has: firesTracers };
 
 /** Delays shorter than this run at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
@@ -64,7 +71,7 @@ export class TracerClock {
   }
 
   /** Seconds until the tracer of `shooterId`'s last shot reaches (x, y); 0 for the knife, blasts and an unknown muzzle. */
-  delay(shooterId: number, source: DamageSource, x: number, y: number): number {
+  delay(shooterId: number, source: string, x: number, y: number): number {
     const m = TRACER_SOURCES.has(source) ? this.muzzles.get(shooterId) : undefined;
     return m ? tracerTime(m.x, m.y, x, y) : 0;
   }
@@ -75,7 +82,7 @@ export class TracerClock {
    * passes to `advance` (the rig's frame time). `key` names the body the job
    * belongs to.
    */
-  when(key: string, shooterId: number, source: DamageSource, x: number, y: number, run: (at: number) => void): void {
+  when(key: string, shooterId: number, source: string, x: number, y: number, run: (at: number) => void): void {
     const d = this.delay(shooterId, source, x, y);
     if (d < AT_ONCE) run(this.time);
     else this.jobs.push({ at: this.clock + d, key, run });

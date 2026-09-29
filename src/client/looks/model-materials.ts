@@ -1,0 +1,64 @@
+/**
+ * The model materials (P7b): how a part's surface looks — colour (linear
+ * RGB), highlight, finish (brushed metal, polymer stipple, wood grain, paint
+ * that chips at its edges, rubber, glass with a glint, a glow), edge wear
+ * and what it wears to. They ride in the model atlas's row 0
+ * (render/model-atlas.ts), so a material is data too.
+ *
+ * APPEND ONLY: a part names its material by id, the atlas by index.
+ */
+import type { MaterialDef } from "./model-types";
+
+const rgb = (r: number, g: number, b: number): readonly [number, number, number] => [r, g, b];
+const NONE = rgb(0, 0, 0);
+
+function mat(id: string, albedo: readonly [number, number, number], o: Partial<Omit<MaterialDef, "id" | "albedo">> = {}): MaterialDef {
+  return {
+    id,
+    albedo,
+    spec: o.spec ?? 0.3,
+    gloss: o.gloss ?? 20,
+    finish: o.finish ?? "plain",
+    wear: o.wear ?? 0,
+    wearTo: o.wearTo ?? albedo,
+    glow: o.glow ?? NONE,
+    grain: o.grain ?? 0,
+  };
+}
+
+export const MATERIAL_DEFS: readonly MaterialDef[] = [
+  // Blued / parkerised steel: barrels, bolts, a pump's receiver. Brushed along the part, worn bright at the edges.
+  mat("gunmetal", rgb(0.07, 0.075, 0.085), { spec: 0.55, gloss: 48, finish: "metal", wear: 0.55, wearTo: rgb(0.34, 0.35, 0.37), grain: 320 }),
+  // Bare steel: a spoon, a pin, a bolt knob, a blade.
+  mat("steel", rgb(0.42, 0.44, 0.47), { spec: 1.0, gloss: 90, finish: "metal", wear: 0.25, wearTo: rgb(0.7, 0.72, 0.75), grain: 420 }),
+  // Black anodised aluminium: receivers, rails, scopes.
+  mat("black", rgb(0.034, 0.036, 0.04), { spec: 0.22, gloss: 20, finish: "metal", wear: 0.45, wearTo: rgb(0.24, 0.25, 0.27), grain: 260 }),
+  // Moulded polymer: stocks, grips, handguards, magazines.
+  mat("polymer", rgb(0.045, 0.045, 0.048), { spec: 0.12, gloss: 10, finish: "polymer", wear: 0.18, wearTo: rgb(0.1, 0.1, 0.1) }),
+  mat("tan", rgb(0.36, 0.28, 0.17), { spec: 0.14, gloss: 11, finish: "polymer", wear: 0.22, wearTo: rgb(0.5, 0.42, 0.3) }),
+  mat("olive", rgb(0.15, 0.18, 0.09), { spec: 0.14, gloss: 11, finish: "polymer", wear: 0.22, wearTo: rgb(0.26, 0.29, 0.18) }),
+  mat("grey", rgb(0.16, 0.165, 0.17), { spec: 0.14, gloss: 11, finish: "polymer", wear: 0.2, wearTo: rgb(0.26, 0.26, 0.27) }),
+  // Oiled walnut, the grain along the part.
+  mat("wood", rgb(0.3, 0.14, 0.055), { spec: 0.35, gloss: 26, finish: "wood", wear: 0.25, wearTo: rgb(0.46, 0.26, 0.12), grain: 55 }),
+  mat("brass", rgb(0.5, 0.36, 0.12), { spec: 1.0, gloss: 70, finish: "metal", wear: 0.2, wearTo: rgb(0.7, 0.55, 0.25), grain: 500 }),
+  // Painted steel that chips to bare metal at its edges: grenade bodies, later hulls.
+  mat("paint-olive", rgb(0.2, 0.235, 0.12), { spec: 0.25, gloss: 20, finish: "paint", wear: 0.6, wearTo: rgb(0.42, 0.43, 0.44) }),
+  mat("paint-grey", rgb(0.46, 0.48, 0.5), { spec: 0.65, gloss: 45, finish: "paint", wear: 0.45, wearTo: rgb(0.7, 0.71, 0.73) }),
+  mat("paint-green", rgb(0.2, 0.24, 0.19), { spec: 0.25, gloss: 20, finish: "paint", wear: 0.55, wearTo: rgb(0.42, 0.43, 0.44) }),
+  mat("paint-cream", rgb(0.72, 0.67, 0.5), { spec: 0.3, gloss: 24, finish: "paint", wear: 0.4, wearTo: rgb(0.42, 0.43, 0.44) }),
+  mat("paint-yellow", rgb(0.66, 0.52, 0.12), { spec: 0.3, gloss: 24, finish: "paint", wear: 0.4, wearTo: rgb(0.42, 0.43, 0.44) }),
+  mat("paint-sand", rgb(0.45, 0.37, 0.24), { spec: 0.3, gloss: 22, finish: "paint", wear: 0.5, wearTo: rgb(0.36, 0.36, 0.37) }),
+  mat("paint-black", rgb(0.03, 0.03, 0.032), { spec: 0.4, gloss: 30, finish: "paint", wear: 0.5, wearTo: rgb(0.36, 0.37, 0.39) }),
+  mat("rubber", rgb(0.025, 0.025, 0.026), { spec: 0.05, gloss: 6, finish: "rubber" }),
+  // Coated optics: dark, a sharp highlight and the coating's tint.
+  mat("glass", rgb(0.02, 0.028, 0.035), { spec: 2.2, gloss: 160, finish: "glass", glow: rgb(0.09, 0.06, 0.16) }),
+  // A red-dot emitter or its reflected dot.
+  mat("lens-red", rgb(0.08, 0.01, 0.01), { spec: 1.5, gloss: 120, finish: "emissive", glow: rgb(0.9, 0.08, 0.05) }),
+  // A weapon light's lens: glows while the light is on (anim "light").
+  mat("light", rgb(0.8, 0.8, 0.8), { spec: 0.5, gloss: 20, finish: "glass", glow: rgb(3.0, 2.8, 2.2) }),
+  mat("glow-red", rgb(0.3, 0.02, 0.02), { spec: 0.5, gloss: 30, finish: "emissive", glow: rgb(2.4, 0.15, 0.08) }),
+  mat("glow-green", rgb(0.02, 0.25, 0.05), { spec: 0.5, gloss: 30, finish: "emissive", glow: rgb(0.2, 2.2, 0.35) }),
+  mat("glow-amber", rgb(0.3, 0.18, 0.02), { spec: 0.5, gloss: 30, finish: "emissive", glow: rgb(2.6, 1.3, 0.2) }),
+  // Leather and canvas (slings, wraps, the knife's grip), dark and matte.
+  mat("leather", rgb(0.12, 0.065, 0.035), { spec: 0.15, gloss: 12, finish: "polymer", wear: 0.3, wearTo: rgb(0.2, 0.12, 0.07) }),
+];

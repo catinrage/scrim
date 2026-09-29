@@ -27,7 +27,7 @@ import { spreadCone } from "../src/sim/items/spread";
 import { chestAt, CROUCH, eyeHeight, throwHeight } from "../src/sim/stance";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, holdSlot, type Logged, of, runTicks } from "./sim-fixtures";
 import { LANE, LANES, LANES_MAP } from "./sim-yards";
 import { blindness } from "../src/sim/damage/status";

@@ -38,6 +38,8 @@ export function resetLoadout(uids: ItemUids, s: Soldier): void {
   s.actionTimer = 0;
   s.sinceShot = SINCE_SHOT_CAP;
   s.triggerArmed = false;
+  s.burstLeft = 0;
+  s.charge = 0;
 }
 
 // --------------------------------------------- shortcuts (tests, the debug API)

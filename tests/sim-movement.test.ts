@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { MOVE } from "../src/sim/soldiers";
 import { TICK_DT } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, hold, holdSlot, rangeSim, runTicks } from "./sim-fixtures";
 
 const speedOf = (s: { vx: number; vy: number }): number => Math.hypot(s.vx, s.vy);

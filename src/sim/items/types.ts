@@ -76,7 +76,7 @@ export interface ItemDef {
   readonly modes?: readonly ItemMode[];
   /** Equipment. */
   readonly worn?: WornDef;
-  /** What bots need to use it (P3c: replaces the bots' per-weapon tables). */
+  /** What bots need to use it (range, fire range, bursts): an item without them is never a bot's weapon. */
   readonly bot?: BotHints;
 }
 
@@ -208,29 +208,46 @@ export interface ThrowAction {
   readonly redraw: number;
 }
 
+/** Placed over a channel (sim/items/deploy.ts): a mine, a charge, an ammo box. */
 export interface DeployAction {
   readonly kind: "deploy";
+  /** The entity kind it places (its `deploy` makes the record). */
   readonly entity: EntityKindId;
+  /** Which of that kind's definitions (a mine's), handed to its `deploy`. */
   readonly def: string;
+  /** On the floor where the cursor is (within reach), `reach` straight ahead, or on the wall face in front. */
   readonly place: "floor" | "wall" | "ahead";
+  /** m from the soldier's centre it can be placed at. */
   readonly reach: number;
+  /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
+  /** The most of these a soldier has placed at once: another takes the place of the oldest. */
   readonly maxOwned: number;
+  /** It seats its owner at once (the drone: phase 7). */
   readonly pilot?: boolean;
 }
 
+/** Used up over a channel (sim/items/consume.ts): a bandage, a medkit. */
 export interface ConsumeAction {
   readonly kind: "consume";
+  /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
+  /** Hit points it gives back (whole points). */
   readonly heal: number;
+  /** s it gives them back over (the `mending` status); 0: at once. */
   readonly healOver: number;
-  readonly cleanse: readonly StatusId[];
+  /** The tags it cleanses with: a status ends when its `cleansedBy` names one (a bandage "bandage" ends bleeding). */
+  readonly cleanse: readonly string[];
+  /** Every carried gun's reserve back to full (an ammo pack). */
   readonly refill: boolean;
 }
 
+/** On a press (sim/items/toggle.ts): the item's next mode, or on / off. */
 export interface ToggleAction {
   readonly kind: "toggle";
+  /** "mode": the next of `ItemDef.modes`; "worn": `ItemInstance.on` (a light, equipment). */
   readonly what: "mode" | "worn";
+  /** s it takes (a channel; 0: at once). */
   readonly time: number;
 }
 
@@ -240,6 +257,7 @@ export interface ZoomAction {
   readonly levels: number;
 }
 
+/** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels). */
 export interface DetonateAction {
   readonly kind: "detonate";
   readonly entity: EntityKindId;
@@ -269,7 +287,7 @@ export interface AmmoUse {
   /** Spare rounds a fresh one comes with. */
   readonly reserve: number;
   readonly reload: ReloadDef;
-  /** Rounds per second it recharges by itself (the laser rifle's cell). */
+  /** Rounds per second its magazine refills by itself while it is not being fired (the laser rifle's cell: sim/items/regen.ts). */
   readonly regen?: number;
 }
 
@@ -315,8 +333,12 @@ export interface ItemMode {
   readonly tags: readonly string[];
 }
 
+/** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (a riot shield). */
+export const WORN_SLOTS = ["face", "eyes", "arm"] as const;
+export type WornSlot = (typeof WORN_SLOTS)[number];
+
 export interface WornDef {
-  readonly slot: "face" | "eyes" | "arm";
+  readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
   readonly raisedWith?: readonly CategoryId[];
@@ -329,13 +351,27 @@ export interface Passive {
   readonly doses?: Readonly<Partial<Record<StatusId, number>>>;
   /** A riot shield. */
   readonly block?: { readonly arc: number; readonly types: readonly DamageTypeId[]; readonly scale: number };
-  /** s of use (night vision). */
+  /** s of use (night vision): it drains while on, and switches off flat. */
   readonly battery?: number;
+  // appended (foundation P3c)
+  /** s of battery back per second while off (absent: it never recharges by itself). */
+  readonly recharge?: number;
 }
 
+/**
+ * What bots need to use an item (sim/bots.ts): today's per-weapon tables as
+ * data. An item without hints is one bots never choose to fight with.
+ */
 export interface BotHints {
+  /** Distance it likes to fight at (m): it closes in beyond it, backs off when too close, crouches to shoot far within it. */
   readonly range: number;
+  /** Farthest it opens fire from (m): beyond it the item does next to nothing, so a bot closes in first. */
   readonly fireRange: number;
+  /** Rounds (or swings) per burst: the least and the most. */
   readonly burst: readonly [number, number];
+  /** What a bot takes it for: "fight" — the weapons it chooses among by range (sim/bots.ts); the rest later. */
   readonly role: "fight" | "anti-tank" | "heal" | "none";
+  // appended (P3c)
+  /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
+  readonly reach?: number;
 }

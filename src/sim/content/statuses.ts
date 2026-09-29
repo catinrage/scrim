@@ -56,4 +56,17 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   },
   // Seen by a drone or a flare: the spotter's team sees it through the fog of war for 2 s (its `by`).
   { id: "spotted", stack: "refresh", maxAmount: 1, hold: 2, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  // appended (foundation P3c: a consumable's heal over time, sim/items/consume.ts): its amount is hit points a second,
+  // held for the heal's time (the dose names it); doses add up.
+  {
+    id: "mending",
+    stack: "add",
+    maxAmount: 100,
+    hold: 1,
+    decay: 0,
+    heal: { perSecond: 1, pulse: 0.5 },
+    keepOnDeath: false,
+    cleansedBy: [],
+    blockedBy: [],
+  },
 ];

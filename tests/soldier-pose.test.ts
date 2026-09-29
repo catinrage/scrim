@@ -9,7 +9,7 @@ import { FALL_TIME, FALLEN } from "../src/client/rig/death";
 import { dist3 } from "../src/client/rig/vec";
 import { toBody, worldPoint } from "../src/client/rig/space";
 import { createSoldier } from "../src/sim/state";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import type { WeaponId } from "../src/sim/types";
 
 const DT = 1 / 60;

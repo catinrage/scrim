@@ -7,16 +7,16 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
+import { grenadeOf } from "../src/sim/grenades";
 import { behaviourOf } from "../src/sim/items/behaviours";
 import { categoryIndex, type ItemInstance } from "../src/sim/items/inventory";
-import { grenadeItem, grenadeKind, weaponId } from "../src/sim/items/legacy";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
 import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
 import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/items/reload";
 import type { Sim } from "../src/sim/sim";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
-import { AIM_HEIGHT } from "../src/sim/types";
+import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { zoned } from "./damage-fixtures";
 import { addAt, arm, cmd, DUMMY_RANGE, hold, holdSlot, of, rangeSim, slotItem } from "./sim-fixtures";
 
@@ -149,16 +149,10 @@ describe("the behaviours", () => {
   });
 });
 
-describe("the bridges to today's unions", () => {
-  test("pass today's items and test-only ones, and refuse the rest by name", () => {
-    expect(weaponId(ITEMS.get("carbine"))).toBe("carbine");
-    expect(weaponId(SMG) as string).toBe(SMG.id);
-    expect(() => weaponId({ ...SMG, id: "ak47" })).toThrow(/ak47/);
-    expect(grenadeKind("smoke")).toBe("smoke");
-    expect(() => grenadeKind("rpg-rocket")).toThrow(/rpg-rocket/);
-    expect(grenadeItem("flash")).toBe("flash");
-    expect(grenadeItem("test-behaviours-nade") as string).toBe("test-behaviours-nade");
-    expect(() => grenadeItem("molotov")).toThrow(/molotov/);
+describe("events name items by id (P7a widened them from today's unions)", () => {
+  test("only today's grenades fly until P4 brings projectiles: a throw of anything else is refused by name", () => {
+    expect(grenadeOf("smoke")).toBe("smoke");
+    expect(() => grenadeOf("rpg-rocket")).toThrow(/rpg-rocket/);
   });
 
   test("an item's key is its category's index: today's four slots, and the categories after them", () => {
@@ -202,13 +196,16 @@ describe("wielders", () => {
     const w = wielderOf(a);
     expect(w.hands).toBe(a);
     expect(w.soldier).toBe(a);
-    expect(w).toMatchObject({ id: a.id, jitterId: a.id, team: 0, x: 3.5, y: 4.5, aim: 0.3, aimDist: 7, muzzleZ: AIM_HEIGHT, aimZ: AIM_HEIGHT, reach: MUZZLE_DISTANCE });
+    // No vertical aim given: chest to chest (sim/shot-line.ts); a command's aimZ is the wielder's.
+    expect(w).toMatchObject({ id: a.id, jitterId: a.id, team: 0, x: 3.5, y: 4.5, aim: 0.3, aimDist: 7, muzzleZ: AIM_HEIGHT, aimZ: null, reach: MUZZLE_DISTANCE });
+    hold(sim, a.id, cmd({ aimAngle: 0.3, aimDist: 7, aimZ: 3 }), TICK_DT);
+    expect(wielderOf(a).aimZ).toBe(3);
   });
 
   test("what a mount's hands do says so (mountId); a soldier's own hands' events carry none", () => {
     const sim = rangeSim({ map: DUMMY_RANGE });
     const s = addAt(sim, 3.5, 4.5);
-    const press = { held: true, pressed: true, cycling: false };
+    const press = { held: true, pressed: true, cycling: false, bit: 1 };
     const mount: Wielder = { ...wielderOf(s), mountId: 42 };
     const carbine = ITEMS.get("carbine");
     const longshot = ITEMS.get("longshot");

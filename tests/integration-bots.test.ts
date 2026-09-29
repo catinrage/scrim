@@ -1,6 +1,6 @@
 /**
  * Bot tuning for Dust Yard's long sightlines (lead, M6): a bot never fires a
- * gun from beyond its reach (BOT.fireRange); a Scattergun bot draws its
+ * gun from beyond its reach (its hints' fireRange: ItemDef.bot); a Scattergun bot draws its
  * sidearm out there, keeps closing in, and takes the Scattergun back once the
  * target is well within its reach. Since bots see only what a player would
  * have on screen (sim/bot-senses.ts botView), "far" is the edge of that view:
@@ -8,10 +8,14 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BOT } from "../src/sim/bots";
+import { ITEMS } from "../src/sim/content";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, handSlot, type Logged, of, runTicks } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
+
+/** How far a bot fires the Scattergun from (its hints). */
+const SCATTERGUN_REACH = ITEMS.get("scattergun").bot!.fireRange;
 
 function duel(seed: number): { sim: Sim; bot: number; foe: number; log: Logged[]; slots: number[]; dists: number[] } {
   const sim = new Sim(ARENA, { seed, rules: { godMode: true } });
@@ -34,12 +38,12 @@ describe("bots on long sightlines", () => {
       const { bot, log, slots, dists } = duel(seed);
       const shots = of(log, "shot").filter((e) => e.soldierId === bot);
       // Never a Scattergun shot from beyond its reach.
-      for (const e of shots.filter((e) => e.weapon === "scattergun")) expect(dists[e.at - 1]!).toBeLessThanOrEqual(BOT.fireRange.scattergun + 0.5);
+      for (const e of shots.filter((e) => e.weapon === "scattergun")) expect(dists[e.at - 1]!).toBeLessThanOrEqual(SCATTERGUN_REACH + 0.5);
       // The sidearm came out while the target was far, and fired.
       expect(slots.slice(0, 64).includes(1)).toBe(true);
       expect(shots.some((e) => e.weapon === "sidearm")).toBe(true);
       // It closed in and went back to the Scattergun.
-      expect(Math.min(...dists)).toBeLessThan(BOT.fireRange.scattergun * BOT.swapBack);
+      expect(Math.min(...dists)).toBeLessThan(SCATTERGUN_REACH * BOT.swapBack);
       expect(shots.some((e) => e.weapon === "scattergun")).toBe(true);
     }
   });
