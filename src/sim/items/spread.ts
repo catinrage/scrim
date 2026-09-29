@@ -21,7 +21,7 @@ import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./typ
 import type { HandState } from "./wielder";
 import { shotJitter } from "../random";
 import { statusMod } from "../damage/status";
-import { heldDef } from "../soldiers";
+import { heldDef } from "./inventory";
 import { steadiness } from "../stance";
 import { SINCE_SHOT_CAP, type Soldier } from "../state";
 

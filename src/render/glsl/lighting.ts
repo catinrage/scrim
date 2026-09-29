@@ -12,25 +12,28 @@
  *    sunlit ground near the openings.
  *  - Point, cone and flash lights (≤ MAX_LIGHTS, culled on the CPU): each
  *    reads its occlusion row once (lightShadow): hard reach for walls at least
- *    as tall as the light, and the shadow a lower solid throws beyond itself.
+ *    as tall as the light, and the shadow a lower solid throws beyond itself;
+ *    and, when its reach touches a smoke cloud, its smoke rows (lightSmoke,
+ *    smoke-light.ts): the smoke on the way dims it (smoke-lights round).
  *  - Fog of war: visibility() / applyFog() (lighting-fog.ts) read row 0, the
  *    eye's, as a light's row from eye height (rowLight); the weather's mist
  *    and haze go on after it (weather-mist.ts).
  *
  * Requires HEADER, NOISE and WORLD before it.
  */
-import { OCC_ANGLES, OCC_ROWS } from "../occlusion-layout";
+import { OCC_ANGLES, OCC_TEX_ROWS } from "../occlusion-layout";
 import { WALLDIST_MAX } from "../level-textures";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
 import { EYE_HEIGHT } from "../../sim/types";
 import { FOG } from "./lighting-fog";
 import { SUN } from "./lighting-sun";
 import { PALM } from "./palm";
+import { SMOKE_LIGHT_GLOW, SMOKE_LIGHT_READ } from "./smoke-light";
 import { MIST } from "./weather-mist";
 
 export const LIGHTING = /* glsl */ `
 #define OCC_ANGLES ${OCC_ANGLES.toFixed(1)}
-#define OCC_ROWS ${OCC_ROWS.toFixed(1)}
+#define OCC_TEX_ROWS ${OCC_TEX_ROWS.toFixed(1)}
 #define WALLDIST_MAX ${WALLDIST_MAX.toFixed(1)}
 #define ROOF_H ${COVERED_ROOF_HEIGHT.toFixed(3)}
 #define LOW_H ${SOLID_HEIGHT[SOLID.Low]!.toFixed(3)}
@@ -57,7 +60,7 @@ float roofAt(vec3 pos, vec3 n) { return pos.z < ROOF_H - 0.01 ? coveredAt(pos.xy
 /** Occlusion row texel toward dir: (hard reach, low-run start, low-run end, low-run height). */
 vec4 occRow(float row, vec2 dir) {
   float a = atan(dir.y, dir.x) / TAU + 0.5;
-  return textureLod(uOcclusion, vec2(a, (row + 0.5) / OCC_ROWS), 0.0);
+  return textureLod(uOcclusion, vec2(a, (row + 0.5) / OCC_TEX_ROWS), 0.0);
 }
 
 /** How far light in occlusion row \`row\` travels toward \`dir\` before a wall (metres). */
@@ -108,6 +111,8 @@ float rowLight(float row, vec2 o, float hl, vec3 pos) {
   float b = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
   return mix(a, b, u - u0);
 }
+
+${SMOKE_LIGHT_READ}
 
 /** Shadow term of light i toward a point (its occlusion row). */
 float lightShadow(int i, vec3 pos) {
@@ -192,12 +197,15 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     if (fall <= 0.0) continue;
     fall *= lightShadow(i, P);
     if (fall <= 0.0) continue;
-    vec3 col = uLightB[i].rgb * fall;
+    // The smoke on the way (smoke-light.ts), and over the point for the camera (gLightVeil, the scene's).
+    vec3 col = uLightB[i].rgb * fall * lightSmoke(i, P) * gLightVeil;
     diff += col * ndl;
     vec3 H = normalize(L + V);
     spec += col * specLobe(n, H, L, V, gloss);
   }
 }
+
+${SMOKE_LIGHT_GLOW}
 
 /** How sunlit the last point shade() lit is (its sun shadow; a face turned away: partly): the weather's mist over it is lit alike. */
 float gSunVis = 1.0;

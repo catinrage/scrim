@@ -8,7 +8,7 @@ import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/grenades";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
-import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, holdSlot, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";
 import { addGrenade, dummies, grenades } from "./world-fixtures";
 import { PHYS } from "./sim-yards";
 
@@ -20,9 +20,7 @@ function yardSim(rules: Partial<SimRules> = {}): Sim {
 
 /** A grenade of `kind` in hand, drawn and ready. */
 function holding(s: Soldier, kind: GrenadeKind): void {
-  s.activeSlot = 3;
-  s.grenadeKind = kind;
-  s.drawTimer = 0;
+  raise(s, kind);
 }
 
 /** Put a live grenade straight into the world (owner, fuse and motion given). */
@@ -76,7 +74,7 @@ describe("throwing", () => {
     expect(of(log, "throw")).toHaveLength(0);
     expect(of(log, "explode")).toHaveLength(0);
     expect(s.grenadeHold).toBe(0);
-    expect(s.activeSlot).toBe(1);
+    expect(handSlot(s)).toBe(1);
     expect(grenades(sim)).toHaveLength(0);
   });
 
@@ -87,24 +85,24 @@ describe("throwing", () => {
     const period = ticks(REDRAW_TIME + PIN_TIME) + 8;
     const log = runTicks(sim, period * 3, (i) => new Map([[s.id, cmd({ buttons: i % period < 4 ? BUTTON.Fire : 0 })]]));
     expect(of(log, "throw")).toHaveLength(3);
-    expect(s.grenades).toEqual({ he: 1, flash: 1, smoke: 1 });
-    expect(s.activeSlot).toBe(3);
+    expect(belt(s)).toEqual({ he: 1, flash: 1, smoke: 1 });
+    expect(handSlot(s)).toBe(3);
   });
 
   test("counted grenades run out: the next kind comes up, then the previous weapon", () => {
     const sim = yardSim({ infiniteAmmo: false });
     const s = addAt(sim, 3.5, 7.5);
-    s.grenades = { he: 1, flash: 1, smoke: 0 };
-    s.lastSlot = 0;
+    setBelt(s, { he: 1, flash: 1, smoke: 0 });
+    setLastSlot(s, 0);
     holding(s, "he");
     const period = 60;
     const log = runTicks(sim, period * 2, (i) => new Map([[s.id, cmd({ buttons: i % period < 4 ? BUTTON.Fire : 0 })]]));
     expect(of(log, "throw").map((e) => e.kind)).toEqual(["he", "flash"]);
-    expect(s.grenades).toEqual({ he: 0, flash: 0, smoke: 0 });
+    expect(belt(s)).toEqual({ he: 0, flash: 0, smoke: 0 });
     const switches = of(log, "switch");
     expect(switches[0]).toMatchObject({ slot: 3, from: "he", to: "flash" });
     expect(switches[1]).toMatchObject({ slot: 0, from: "flash", to: "carbine" });
-    expect(s.activeSlot).toBe(0);
+    expect(handSlot(s)).toBe(0);
   });
 
   test("a thrown grenade flies exactly the predicted arc", () => {

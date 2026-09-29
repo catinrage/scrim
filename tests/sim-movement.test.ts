@@ -3,14 +3,14 @@ import { BUTTON } from "../src/sim/command";
 import { MOVE } from "../src/sim/soldiers";
 import { TICK_DT } from "../src/sim/types";
 import { WEAPONS } from "../src/sim/weapons-data";
-import { addAt, arm, cmd, hold, rangeSim, runTicks } from "./sim-fixtures";
+import { addAt, arm, cmd, hold, holdSlot, rangeSim, runTicks } from "./sim-fixtures";
 
 const speedOf = (s: { vx: number; vy: number }): number => Math.hypot(s.vx, s.vy);
 
 function runner(slot: 0 | 1 | 2 = 0) {
   const sim = rangeSim();
   const s = addAt(sim, 3.5, 4.5);
-  s.activeSlot = slot;
+  holdSlot(s, slot);
   return { sim, s };
 }
 
@@ -29,8 +29,8 @@ describe("movement feel", () => {
     const top = (gun: "carbine" | "scattergun" | "longshot" | "sidearm" | "knife") => {
       const sim = rangeSim();
       const s = addAt(sim, 3.5, 4.5);
-      if (gun === "knife") s.activeSlot = 2;
-      else arm(s, gun);
+      if (gun === "knife") holdSlot(s, 2);
+      else arm(sim, s, gun);
       hold(sim, s.id, cmd({ moveX: 1 }), 0.5);
       return speedOf(s);
     };

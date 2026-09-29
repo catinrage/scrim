@@ -166,7 +166,7 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
 
 /** A weapon lying (or tumbling) on the floor: its item's model (the `model` shader), at the soldiers' scale (rig/space.ts). */
 export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
-  drawLying(out, cam, itemModelRow(d.item.id), pos.x, pos.y, pos.z, pos.angle, ORDER.drop);
+  drawLying(out, cam, itemModelRow(d.item.def), pos.x, pos.y, pos.z, pos.angle, ORDER.drop);
 }
 
 /** How far a gun's light stays from the face of a wall its barrel pokes into (m). */

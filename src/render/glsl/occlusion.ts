@@ -9,11 +9,17 @@
  * client/sight.ts is the CPU reference of exactly this walk (the fog of war
  * for client systems, and the tests); keep the two in step. Owned by the
  * world+light track. Requires HEADER and WORLD.
+ *
+ * Above the occlusion rows, the lights' smoke rows (smoke-lights round,
+ * glsl/smoke-light.ts smokeRowTexel; client/smoke-light.ts is their CPU
+ * reference): written only for the lights the CPU found touching smoke.
  */
 import { HEADER, WORLD } from "./common";
 import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
 import { SMOKE_BLOCKS_SIGHT } from "../../sim/smoke";
 import { SMOKE_CARVE_SIGHT } from "./smoke-carve";
+import { SMOKE_LIGHT_ROWS } from "./smoke-light";
+import { SMOKE_VEIL } from "./smoke-veil";
 import { EYE_HEIGHT } from "../../sim/types";
 
 export const OCCLUSION_FS = /* glsl */ `${HEADER}
@@ -27,6 +33,8 @@ ${WORLD}
 // Thin posts for sight: casters at least as tall as a standing eye (the sim's stems), crouched or not.
 #define STEM_H ${EYE_HEIGHT.toFixed(3)}
 ${SMOKE_CARVE_SIGHT}
+${SMOKE_VEIL}
+${SMOKE_LIGHT_ROWS}
 
 out vec4 outColor;
 
@@ -170,6 +178,13 @@ void main() {
   int row = int(gl_FragCoord.y);
   float a = gl_FragCoord.x / OCC_ANGLES * TAU - PI;
   vec2 d = vec2(cos(a), sin(a));
+  if (row >= SL_ROW0) {
+    // A light's smoke rows: only for a light whose reach touches a cloud (the CPU's cull, uLightD.y).
+    int j = row - SL_ROW0;
+    int i = j / SL_TEXELS;
+    outColor = i < min(LIGHT_COUNT, MAX_LIGHTS) && uLightD[i].y > 0.5 ? smokeRowTexel(i, j - i * SL_TEXELS, d) : vec4(0.0);
+    return;
+  }
   if (row == 0) {
     if (uEye.w <= 0.0) { outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0); return; }
     // The eye's row is a light's row from eye height (the sim's line of sight; uEye.z, lower crouched), its reach cut

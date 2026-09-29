@@ -13,29 +13,25 @@
  * entity kinds (phases 7–8); until then the sim leaves them to the map.
  */
 import { ITEMS } from "./content";
+import type { SimContext } from "./context";
 import { placeRack } from "./drops";
-import type { GameMap } from "./game-map";
-import { slotOf } from "./items/legacy";
+import type { ItemId } from "./items/types";
 import type { EntityPlacement, PlacementKind } from "./map-placements";
-import type { GunId } from "./types";
-import type { World } from "./world/world";
 
 /** What makes a placement's entities. */
-export type Spawner = (world: World, map: GameMap, p: EntityPlacement) => void;
+export type Spawner = (ctx: SimContext, p: EntityPlacement) => void;
 
-/** A gun an item spawn can hold (what a rack holds: an item of the primary or the secondary category), or null. */
-function gunOf(item: unknown): GunId | null {
+/** An item an item spawn can hold — what a rack holds: one that can lie on the floor (a gun) —, or null. */
+function spawnable(item: unknown): ItemId | null {
   const def = typeof item === "string" ? ITEMS.find(item) : undefined;
-  if (!def) return null;
-  const slot = slotOf(def);
-  return slot === 0 || slot === 1 ? (def.id as GunId) : null;
+  return def?.droppable ? def.id : null;
 }
 
 /** An item spawn: its gun lying on the ground, handed out like a rack's. One whose item the sim does not know holds nothing. */
-function spawnItem(world: World, map: GameMap, p: EntityPlacement): void {
-  const weapon = gunOf(p.params?.item);
+function spawnItem(ctx: SimContext, p: EntityPlacement): void {
+  const weapon = spawnable(p.params?.item);
   if (!weapon) return;
-  placeRack(world, { x: p.x, y: p.y, angle: p.angle, prop: -1, weapon, shelf: map.groundAt(p.x, p.y) }, true);
+  placeRack(ctx, { x: p.x, y: p.y, angle: p.angle, prop: -1, weapon, shelf: ctx.map.groundAt(p.x, p.y) }, true);
 }
 
 /** SPAWNERS: placement kind → what it makes (code registry; a kind without one is only the map's for now). */
@@ -44,6 +40,6 @@ export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
 };
 
 /** Every placement of the map that has a spawner, in the map's order. */
-export function spawnPlacements(world: World, map: GameMap): void {
-  for (const p of map.data.entities) SPAWNERS[p.kind as PlacementKind]?.(world, map, p);
+export function spawnPlacements(ctx: SimContext): void {
+  for (const p of ctx.map.data.entities) SPAWNERS[p.kind as PlacementKind]?.(ctx, p);
 }

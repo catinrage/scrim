@@ -58,12 +58,13 @@ const LAYOUT = [
   ["uCarve", null, "smoke carve count, 0, 0, 0"],
   ["uCarveA", "MAX_CARVES", "smoke carve axis: end a xy, end b xy (m; a = b for a blast)"],
   ["uCarveB", "MAX_CARVES", "smoke carve: open radius (m), its cloud's index in uSmoke, fill 0 fresh .. 1 closed, 0"],
-  ["uLightD", "MAX_LIGHTS", "light falloff: distance² coefficient (LIGHT_FALLOFF by default), 0, 0, 0"],
+  ["uLightD", "MAX_LIGHTS", "light falloff: distance² coefficient (LIGHT_FALLOFF by default); smoke rows 1/0, its clouds' ground (m), their mask (bits of uSmoke)"],
   ["uWeather", null, "weather: rain, snow, mist (0..1), extinction of the air (1/m)"],
   ["uWeather2", null, "ground: wet, puddles, snow cover (0..1); the eye's sight limit (m)"],
   ["uWeather3", null, "blowing sand, blowing snow (0..1), lightning flash (0..~1.5), storm (0..1)"],
   ["uWeather4", null, "lightning: unit vector toward the strike (xyz, z up), overcast (0..1)"],
   ["uWeather5", null, "drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)"],
+  ["uSmokeLit", null, "lights whose light crosses smoke (their smoke rows: uLightD.y), 0, 0, 0"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -122,13 +123,17 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   d.set([fog.outsideDim, fog.desaturate, fog.cool, fog.focusCos], o.uFog);
   d.set([fog.aim, fog.focusDim, smokes, 0], o.uFog2);
   d.set([sky.windX, sky.windY, sky.gust, sky.heat], o.uEnv);
+  let smokeLit = 0;
   for (let i = 0; i < lights; i++) {
     const l = view.lights[i]!;
     d.set([l.x, l.y, l.z, l.radius], o.uLightA + i * 4);
     d.set([l.color[0], l.color[1], l.color[2], l.shadowRow], o.uLightB + i * 4);
     d.set([l.coneX, l.coneY, l.coneInner, l.coneOuter], o.uLightC + i * 4);
-    d.set([l.falloff ?? LIGHT_FALLOFF, 0, 0, 0], o.uLightD + i * 4);
+    const mask = l.smokeMask ?? 0;
+    if (mask !== 0) smokeLit++;
+    d.set([l.falloff ?? LIGHT_FALLOFF, mask !== 0 ? 1 : 0, l.smokeGround ?? 0, mask], o.uLightD + i * 4);
   }
+  d[o.uSmokeLit] = smokeLit;
   for (let i = 0; i < shocks; i++) {
     const s = view.shocks[i]!;
     d.set([s.x, s.y, s.radius, s.strength], o.uShockA + i * 4);

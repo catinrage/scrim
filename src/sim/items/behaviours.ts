@@ -10,8 +10,8 @@
  * P4; beam, stream, deploy, consume, toggle, detonate P3c and later).
  */
 import type { SimContext } from "../context";
-import type { WeaponItem } from "../state";
 import { hitscanBehaviour } from "./hitscan";
+import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { throwBehaviour } from "./throw";
 import type { ActionDef, ActionKind, ItemDef } from "./types";
@@ -33,11 +33,11 @@ export interface ActionBehaviour<A extends ActionDef = ActionDef> {
   /** Acts on the button's press (a zoom, toggles, detonate) instead of every tick. */
   readonly onPress: boolean;
   /**
-   * One tick with the item in hand (`item`: what is in the slot, with its
-   * magazine; null for a grenade). True when it fired or swung this tick:
-   * spread and recoil skip their recovery.
+   * One tick with the item in hand (`item`: its instance — a gun with its
+   * magazine, a grenade's stack; null: none). True when it fired or swung
+   * this tick: spread and recoil skip their recovery.
    */
-  use(ctx: SimContext, w: Wielder, item: WeaponItem | null, def: ItemDef, action: A, button: ButtonState): boolean;
+  use(ctx: SimContext, w: Wielder, item: ItemInstance | null, def: ItemDef, action: A, button: ButtonState): boolean;
   /** Bots: hold the button, or tap it. */
   botPress(action: A): "hold" | "tap";
 }

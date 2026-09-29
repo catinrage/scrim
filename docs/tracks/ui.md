@@ -18,7 +18,7 @@ cobalt for the two teams.
 | Centre, dead | The respawn prompt: "Down", the killer's name and weapon glyph, a ring counting the 3 s down, `[Space] respawn now` lit once Space works (after 0.5 s) |
 | Top right | The kill feed, CS2D-style: killer, weapon silhouette (muzzle toward the victim), victim, in team colours; dummies by name ("Dummy 3"); rows the player is in are framed in amber; 6 rows, 7 s each, fading |
 | Top centre | Quiet chips for the sandbox rules in force that change play: ½× / ¼× time, God mode, Counted ammo, No fog of war, Bots idle / Bots hold fire (none at the defaults) |
-| Top left | The round radar, north up, centred on the player: the map as a plan drawing (solids outlined), the eye's **line of sight** (the sim's rule, walls then dense smoke, cast round the eye at 20 Hz), teammates (with facing ticks, a cross when dead), enemies only while seen, sound pings as rings, compass ticks on the rim, a slow Sonic Sense sweep |
+| Top left | The round radar, north up, centred on the player: the map as a plan drawing (solids outlined), the eye's **line of sight** (the sim's rule, walls then dense smoke, cast round the eye at 20 Hz), teammates (with facing ticks, a cross when dead), **enemies only while the team sees them** (CS-style: the sim's team sight or the local eye on screen, `ui/radar-contacts.ts`) and then a dashed ring where each was last seen, fading over 3 s; sound pings as rings, compass ticks on the rim, a slow Sonic Sense sweep. A flashbang's **whiteout washes it out** with the world (`ui/radar-glare.ts`) |
 | Over soldiers | Name tags in team colours with a thin health line; teammates always, enemies only while the local eye sees them (`visibility.canSee`). A tag stands just north of whichever reaches higher on screen — the soldier's team ring on the floor or the drawn body at head height (the body leans away from the screen's centre with height) — so it never covers the ring or the uniform, at any zoom or place on screen (`tagAnchor`) |
 | Over targets | Floating damage numbers for the player's hits (pellets and bursts on one target within 0.18 s add up), lifting off the target and fanning out; red on a kill (`settings.damageNumbers`); they, the kill-feed row and the marker wait for the tracer, and so do the health the HUD, a name tag and a radar blip show (`UiEvents.vitals`, client/shown-vitals.ts: an enemy's round on the player drops the HUD's health, and "down", when it lands). Scoped, tags and numbers show only through the scope's circle or its line-of-fire lane (`scopeShows`, client/post.ts) |
 | In the world | **Sound pings**: a gunshot, blast or running footstep the player hears but cannot see rings out where it happened — a warm double front for shots and blasts, a small one for steps (glow `Ring` particles; `settings.soundPings`) |
@@ -44,6 +44,8 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 | `ui/format.ts` | The HUD view model (pure): `hudModel`, `reloadProgress`, `ammoState`, `ammoHint`, `respawnModel`, `killedBy`, `spreadPixels`, `clockText`, `dayPart`, team names and colours |
 | `ui/layers.ts` | The menu state machine (pure): `nextLayer`, `isPausedLayer`, `controlsOn` |
 | `ui/hud-view.ts`, `crosshair.ts`, `killfeed.ts`, `floaters.ts`, `radar.ts`, `scoreboard.ts` | The views |
+| `ui/radar-contacts.ts` | The radar's view model (pure): `RadarContacts` — teammates; enemies the team sees now (the sim's `sightingOf`, or the local eye's `mine`); last-seen marks (`RadarGhost`, `LAST_SEEN_FADE`, `DEATH_GRACE`); the local eye's own sightings for the present life |
+| `ui/radar-glare.ts` | `RadarGlare`: the whiteout over the finished radar each frame — bleach, the afterimage captured on the frame the whiteout rose, the white wash — and the bloom's `--glare`; `glareLook` (pure) |
 | `ui/menus.ts`, `sandbox-panel.ts`, `form.ts` | Pause and settings, the sandbox drawer, bound controls (slider, toggle, segmented choice, stepper) |
 | `ui/roster.ts` | `addBot` / `removeBot` / `botCount` (the game's names and guns, `MAX_BOTS_PER_TEAM`) |
 | `ui/prefs.ts` | Settings that outlive the page (localStorage, every access in try/catch; sanitised and clamped on load) |
@@ -78,7 +80,8 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 
 `stats()` (kills, hits, markers, pings, rings spawned, list sizes), `feed()`, `crosshairGap()` and
 `crosshairTarget()` (px: drawn, and the spread's gap it eases toward), `layer()`, `key("pause" | "panel" | "back")`,
-`radarSight()` (the radar's last line-of-sight cast), `debug()` (what the debug views drew last frame: bodies, rays,
+`radarSight()` (the radar's last line-of-sight cast), `radarContacts()` (last frame's enemies, last-seen marks with
+their fade, teammates), `radarGlare()` (the afterimage showing, the bloom now), `debug()` (what the debug views drew last frame: bodies, rays,
 rows, shadowed lights). Name tags carry `data-id` (the soldier's id).
 
 ## Scenarios (`tools/scenarios/ui.ts`, `ui-sandbox.ts`, `ui-live.ts`; helpers in `ui-kit.ts`)
@@ -118,6 +121,29 @@ other runs). `ui-layout` and the others are meant to be run at 1280×720, 1920×
 - `ui-pings`: an unseen shot and running step ring in the world and on the radar, an unseen blast pings, a seen shot
   and a switched-off setting do not.
 
+## Radar spotting and the radar under a flashbang (the user's asks after P2)
+
+- **Spotting.** "The radar should not show enemies that are not in the player's view — it's not fair and it makes
+  finding enemies very easy. Only show enemies when you see them or your teammates see them (CS works like this)."
+  Before, a blip showed for any enemy in the local eye's line of sight within 48 m (every enemy with the fog of war
+  off), on screen or not. Now (`ui/radar-contacts.ts`): an enemy shows while the sim's team sight has it
+  (`sim/team-sight.ts`: any living teammate — the player too — with it on screen, eye to eye; or a `spotted`
+  status one of them dosed) or the local eye sees it on the actual screen right now (what the fog of war draws, where
+  the camera looks: a wide window, a scope's push, a lookout reach past the sim's 16:9 view; not behind the scope's
+  black; shrunk by a whiteout as the sim shrinks anyone's), then a dashed ring in its team's colour where it was last
+  seen, fading and widening over `LAST_SEEN_FADE` (3 s of sim time), then nothing. Down as shown: nothing (the kill
+  feed says so); killed in sight, the blip stays while the killing round flies. Name tags and sound pings keep their
+  rules.
+- **The whiteout.** "The whiteout effect should apply to the radar too — make it look nice." `ui/radar-glare.ts`
+  washes the radar out with the local player's blindness, the number the world's whiteout shows: what it shows
+  bleaches (drained, brightened, softened) under a glowing white wash (pure white at a full whiteout, warm at the rim,
+  partly through a partial flash); the frame captured when the whiteout rose shows through over the live one as an
+  afterimage (brighter and soft, its bright marks burnt in with a glow), fading with the whiteout — walk as it
+  fades and the old plan hangs over the new one, as the world's frozen frame does; a bloom spills round the disc and
+  the border, range rings, sweep and labels bleach with it (`--glare`, `css/radar.css`).
+- Scenarios `radar-spotting`, `radar-flash`, `radar-he` (`tools/scenarios/radar.ts`); tests `ui-radar-contacts`,
+  `ui-radar-glare` (a recording 2D context), `sim-team-sight`.
+
 ## Tests
 
 `ui-format` (view model, sandbox status chips, infinite ammo, ammo states and hints, knife and grenades, reload progress through the stages,
@@ -132,7 +158,8 @@ anywhere on screen at three zooms), `ui-gpu-readout` (the timer on only with the
 
 `LOW_AMMO`, `CROSSHAIR_MIN_GAP` / `MAX_GAP` (`format.ts`); `FLASH_TIME`, `GAP_RATE` (`crosshair.ts`); `FEED_LIFE`,
 `FEED_MAX`, `NUMBER_LIFE`, `NUMBER_MERGE`, `RAY_LIFE`, `PING_LIFE`, `PING_REACH`, `PING_GAP` (`ui-events.ts`);
-`PING_LOOK` (`hud-pings.ts`); `RADAR_RANGE`, `SIGHT_RAYS`, `SIGHT_EVERY` (`radar.ts`); `RING_RADIUS`, `BODY_NORTH`,
+`PING_LOOK` (`hud-pings.ts`); `RADAR_RANGE`, `SIGHT_RAYS`, `SIGHT_EVERY` (`radar.ts`); `LAST_SEEN_FADE`, `DEATH_GRACE`
+(`radar-contacts.ts`); `GLARE_RISE`, `glareLook`'s shares (`radar-glare.ts`); `RING_RADIUS`, `BODY_NORTH`,
 `BODY_TOP`, `TAG_GAP`, `NUMBER_*` (`floaters.ts`); `CARD_EVERY` (`debug-overlay.ts`), `GPU_READ_EVERY`
 (`gpu-readout.ts`); `KEYS_FADE_AFTER` (`game-ui.ts`); the root font size clamp (`styles.css`).
 

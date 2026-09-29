@@ -9,7 +9,10 @@
  *   friendly fire. Armour, god mode and deaths go through `applyDamage`
  *   (sim/damage/damage.ts), as an `explosive` blow.
  *   It shoves loose weapons and grenades (sim/blast-push.ts) and blows a
- *   hole through smoke (sim/smoke-carve.ts).
+ *   hole through smoke (sim/smoke-carve.ts). Its bang numbs the ears of
+ *   everyone near — thrower, teammates and bots too — by distance, half
+ *   through a wall (HE.bang, sim/bang.ts: `deafened`, so the audio muffles
+ *   and rings and a bot hears less far for a few seconds).
  * - **Flashbang**: sim/flash.ts (light and bang).
  * - **Smoke**: a cloud of SMOKE_RADIUS that blocks sight until 15 s after it
  *   starts (its size and density over time are `smokeExtent()`), then ends.
@@ -21,6 +24,7 @@
  *   puffs — follows its centre in the state.
  */
 import type { SimContext } from "./context";
+import { deafenAround } from "./bang";
 import { pushLoose } from "./blast-push";
 import { applyDamage } from "./damage/damage";
 import { DUMMY, type DummyEntity } from "./dummies";
@@ -44,6 +48,11 @@ export const HE = {
   bodyZ: 1.0,
   /** What it beats of facing armour (foundation F2: a Humvee's sides, not a tank's). */
   penetration: 0.5,
+  /**
+   * Its bang (sim/bang.ts): `deafened` whole within 3 m, fading out by 14 m,
+   * half through a wall — numb for ~4 s at arm's length, ~2 s at 8 m.
+   */
+  bang: { near: 3, far: 14, throughWall: 0.5, min: 0.05, z: 1 },
 } as const;
 
 /** Full radius of a smoke cloud (m). */
@@ -86,6 +95,9 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
   carveBlast(ctx, g.x, g.y, HE.radius);
   pushLoose(ctx, g);
   const oz = g.z + HE.lift;
+  // The bang numbs the ears of everyone near before the blow lands (one it kills goes down deafened: the ringing
+  // fades while it is down), from where it went off (the audio rings from there).
+  deafenAround(ctx, g.x, g.y, oz, HE.bang, { source: g.item, by: g.owner, fromX: g.x, fromY: g.y });
   for (const t of blastTargets(ctx, g)) {
     const distance = Math.hypot(t.x - g.x, t.y - g.y);
     const damage = heDamageAt(distance - t.r);

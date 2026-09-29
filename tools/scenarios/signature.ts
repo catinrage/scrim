@@ -42,7 +42,7 @@ export const SIGNATURE_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "tracers", null);
     await fireShots(page, 10);
     await frameAt(page, snap, "mid-burst", null);
-    await stepUntil(page, `${ME}.slots[0].mag === 0`, 4, { buttons: FIRE });
+    await stepUntil(page, `__echo.carried(0).mag === 0`, 4, { buttons: FIRE });
     await frameAt(page, snap, "last-round", null);
     await hold(page, 0.6);
     await frameAt(page, snap, "after", null);
@@ -52,7 +52,7 @@ export const SIGNATURE_SCENARIOS: Scenarios = {
     // The clip: the same burst in real time, the camera following.
     await setUp();
     await run(page, "__echo.camera(null)");
-    await play(page, 5.2, `g.forced = t > 0.6 && me.slots[0].mag > 0 ? { buttons: ${FIRE} } : null;`);
+    await play(page, 5.2, `g.forced = t > 0.6 && __echo.carried(0).mag > 0 ? { buttons: ${FIRE} } : null;`);
   },
 
   /** §8.2: an HE off two walls into the grenade yard's corner; the fireball, the shockwave, the dust ring, debris. */

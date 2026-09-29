@@ -17,8 +17,8 @@ import { blindness } from "../../src/sim/damage/status";
 import { PICKUP } from "../../src/sim/drops";
 import { DUMMY as DUMMY_KIND } from "../../src/sim/dummies";
 import { PROJECTILE } from "../../src/sim/grenades";
+import { heldDef, held, onBelt } from "../../src/sim/items/inventory";
 import type { Sim } from "../../src/sim/sim";
-import { activeWeapon } from "../../src/sim/soldiers";
 import type { Soldier } from "../../src/sim/state";
 import { pairs } from "./format";
 
@@ -60,12 +60,12 @@ export interface ObjectView {
 
 // ------------------------------------------------------------------ accessors
 
-/** The item in a living soldier's hand. */
+/** The item in a living soldier's hand (since P3b an instance in its inventory; a grenade: how many of that kind are on the belt). */
 export function handOf(s: Soldier): HandView {
-  const item = activeWeapon(s);
-  if (s.activeSlot === 3) return { item, mag: s.grenades[s.grenadeKind], reserve: 0 };
-  const held = s.slots[s.activeSlot];
-  return { item, mag: held?.mag ?? 0, reserve: held?.reserve ?? 0 };
+  const item = heldDef(s).id;
+  const it = held(s);
+  if (it && onBelt(it.def)) return { item, mag: it.count, reserve: 0 };
+  return { item, mag: it?.mag ?? 0, reserve: it?.reserve ?? 0 };
 }
 
 /** Flash blindness, 0..1 (the `blinded` status since P2.2). */
@@ -79,7 +79,7 @@ function worldObjects(sim: Sim): ObjectView[] {
   const st = sim.state;
   const out: ObjectView[] = [];
   for (const g of sim.world.all(PROJECTILE)) out.push({ id: g.id, what: `grenade:${g.def}`, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz });
-  for (const d of sim.world.all(PICKUP)) out.push({ id: d.id, what: `drop:${d.item.id}`, x: d.x, y: d.y, z: d.z, vx: d.vx, vy: d.vy, vz: d.vz });
+  for (const d of sim.world.all(PICKUP)) out.push({ id: d.id, what: `drop:${d.item.def}`, x: d.x, y: d.y, z: d.z, vx: d.vx, vy: d.vy, vz: d.vz });
   for (const d of sim.world.all(DUMMY_KIND)) out.push({ id: d.id, what: "dummy", x: d.x, y: d.y, z: 0, vx: 0, vy: 0, vz: 0, hp: d.hp });
   for (const c of st.smokes) out.push({ id: c.id, what: "smoke", x: c.x, y: c.y, z: 0, vx: 0, vy: 0, vz: 0 });
   return out;

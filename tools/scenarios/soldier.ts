@@ -81,7 +81,7 @@ export const SOLDIER_SCENARIOS: Scenarios = {
     await place(page, ids[1]!, 40, 6, 0);
     const me = await ready(page, 29.5, 21.5, "carbine");
     await warmUp(page);
-    const drain = (mag: number) => run(page, `__echo.game.sim.soldier(${me}).slots[__echo.game.sim.soldier(${me}).activeSlot].mag = ${mag}`);
+    const drain = (mag: number) => run(page, `__echo.held(${me}).instance.mag = ${mag}`);
     await drain(3);
     await press(page, { buttons: BUTTON.Reload });
     await frames(page, snap, "carbine", 9, 0.27);

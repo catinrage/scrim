@@ -12,12 +12,17 @@ import { BUTTON_ACTIONS, CommandSampler, SLOT_ACTIONS, pinOut } from "../src/cli
 import { KEY_BINDINGS, type Action, type InputSource } from "../src/core/input";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import { BUTTON } from "../src/sim/command";
+import { ITEMS } from "../src/sim/content";
 import { applyDamage } from "../src/sim/damage/damage";
+import type { ItemDef } from "../src/sim/items/types";
 import type { SimEvent } from "../src/sim/events";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import { fullItem } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
+import { arm, handSlot, slotItem } from "./sim-fixtures";
+
+/** A heavy weapon that is only data (category "heavy": key 5). */
+const HEAVY: ItemDef = { ...ITEMS.get("carbine"), id: "test-controls-heavy", name: "Test heavy gun", category: "heavy" };
 
 /** Actions the mouse gives: its buttons (fire, alt) and the wheel (next, prev). */
 const MOUSE_ACTIONS: readonly Action[] = ["fire", "alt", "next", "prev"];
@@ -118,20 +123,39 @@ describe("the local player's input reaches the sim", () => {
     const p = new Player();
     const n = p.events.length;
     p.tap("slot2", 0.5);
-    expect(p.me.activeSlot).toBe(1);
+    expect(handSlot(p.me)).toBe(1);
     p.tap("slot3", 0.4);
-    expect(p.me.activeSlot).toBe(2);
+    expect(handSlot(p.me)).toBe(2);
     p.tap("slot1", 1.0);
-    expect(p.me.activeSlot).toBe(0);
+    expect(handSlot(p.me)).toBe(0);
     p.tap("next", 0.5, false);
-    expect(p.me.activeSlot).toBe(1);
+    expect(handSlot(p.me)).toBe(1);
     p.tap("prev", 1.0, false);
-    expect(p.me.activeSlot).toBe(0);
+    expect(handSlot(p.me)).toBe(0);
     p.tap("last", 0.5);
-    expect(p.me.activeSlot).toBe(1);
+    expect(handSlot(p.me)).toBe(1);
     p.tap("slot4", 0.6);
-    expect(p.me.activeSlot).toBe(3);
+    expect(handSlot(p.me)).toBe(3);
     expect(p.of("switch", n).map((e) => e.slot)).toEqual([1, 2, 0, 1, 0, 1, 3]);
+  });
+
+  test("keys 5–7 select nothing while those categories are empty; a heavy weapon given answers 5, and the wheel finds it", () => {
+    const p = new Player();
+    const n = p.events.length;
+    for (const key of ["slot5", "slot6", "slot7"] as const) p.tap(key, 0.2);
+    expect(p.of("switch", n)).toHaveLength(0);
+    expect(handSlot(p.me)).toBe(0);
+    if (!ITEMS.has(HEAVY.id)) ITEMS.add(HEAVY);
+    // A sandbox action: it raises the gun at once (its events reach handlers then, outside any step's log).
+    p.sim.give(p.id, HEAVY.id);
+    expect(handSlot(p.me)).toBe(4);
+    p.tap("slot1", 1.0);
+    p.tap("slot5", 1.0);
+    expect(handSlot(p.me)).toBe(4);
+    p.tap("prev", 0.5, false);
+    expect(handSlot(p.me)).toBe(3);
+    p.tap("next", 0.5, false);
+    expect(p.of("switch", n).map((e) => e.slot)).toEqual([0, 4, 3, 4]);
   });
 
   test("fire shoots, R reloads, alt scopes the Longshot, walk slows the soldier", () => {
@@ -143,7 +167,7 @@ describe("the local player's input reaches the sim", () => {
     expect(p.of("shot").length).toBeGreaterThanOrEqual(4);
     p.tap("reload", 2.6);
     expect(p.of("reload").map((e) => e.stage)).toContain("done");
-    p.me.slots[0] = fullItem("longshot");
+    arm(p.sim, p.me, "longshot");
     p.tap("slot2", 0.5);
     p.tap("slot1", 1.2);
     p.tap("alt", 0.1);
@@ -162,13 +186,13 @@ describe("the local player's input reaches the sim", () => {
     p.tap("drop", 1.5);
     const drop = p.of("drop")[0];
     expect(drop?.weapon).toBe("carbine");
-    expect(p.me.slots[0]).toBeNull();
+    expect(slotItem(p.me, 0)).toBeNull();
     const loose = p.sim.world.get(drop!.dropId)!;
     p.me.x = loose.x - 0.5;
     p.me.y = loose.y;
     p.tap("use", 1.0);
     expect(p.of("pickup")[0]?.weapon).toBe("carbine");
-    expect(p.me.slots[0]?.id).toBe("carbine");
+    expect(slotItem(p.me, 0)?.def).toBe("carbine");
   });
 
   test("holding fire with a grenade pulls the pin, releasing throws it at the aim point; alt does nothing; HE goes off", () => {
@@ -246,7 +270,7 @@ describe("the local player's input reaches the sim", () => {
     p.wait(0.3);
     p.sampler.enabled = true;
     p.tap("slot1", 1.0);
-    expect(p.me.activeSlot).toBe(0);
+    expect(handSlot(p.me)).toBe(0);
     expect(p.me.grenadeHold).toBe(0);
     expect(p.of("throw")).toHaveLength(1);
     expect(p.of("shot")).toHaveLength(0);

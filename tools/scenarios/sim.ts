@@ -43,12 +43,12 @@ const events = async (page: Page, type: string): Promise<Record<string, unknown>
 
 const clearLog = (page: Page): Promise<unknown> => run(page, "window.__simLog.length = 0");
 
-/** The local soldier's weapon state. */
-const me = async (page: Page): Promise<{ slots: ({ id: string; mag: number } | null)[]; activeSlot: number; scope: number; alive: boolean }> =>
+/** The local soldier's weapon state: its primary, the category in hand. */
+const me = async (page: Page): Promise<{ primary: { def: string; mag: number } | null; category: number; scope: number; alive: boolean }> =>
   JSON.parse(
     (await run(
       page,
-      `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); return JSON.stringify({ slots: s.slots, activeSlot: s.activeSlot, scope: s.scope, alive: s.alive }); })()`,
+      `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); return JSON.stringify({ primary: __echo.carried(0), category: __echo.held()?.category ?? -1, scope: s.scope, alive: s.alive }); })()`,
     )) as string,
   );
 
@@ -61,7 +61,7 @@ const settings = (page: Page, fields: Record<string, unknown>): Promise<unknown>
 
 /** Put a grenade of `kind` in the local player's hand, drawn and ready. */
 const grenadeInHand = (page: Page, kind: string): Promise<unknown> =>
-  run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); s.activeSlot = 3; s.grenadeKind = "${kind}"; s.drawTimer = 0; s.actionTimer = 0; })()`);
+  run(page, `void __echo.arm("${kind}")`);
 
 /** Pin, hold to aim, release: a full throw at the aim point. */
 async function throwAt(page: Page, x: number, y: number): Promise<void> {
@@ -101,7 +101,7 @@ export const SIM_SCENARIOS: Scenarios = {
 
     // 2. Give the bot a Longshot, shoot it down, pick its gun up.
     await clearLog(page);
-    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.slots[0] = { id: "longshot", mag: 4, reserve: 20 }; b.activeSlot = 0; })()`);
+    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); __echo.stow("longshot", { mag: 4, reserve: 20 }, b.id); __echo.pick("longshot", b.id); })()`);
     const bot = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.find((s) => s.isBot))`)) as string) as { x: number; y: number };
     await run(page, `__echo.teleport(${bot.x - 6}, ${bot.y})`);
     await run(page, `__echo.setAim(${bot.x}, ${bot.y})`);
@@ -126,8 +126,8 @@ export const SIM_SCENARIOS: Scenarios = {
       await press(page, "Use");
       await run(page, "__echo.debugStep(1.3)");
       const held = await me(page);
-      console.log(`after E: slot 0 = ${JSON.stringify(held.slots[0])}, active ${held.activeSlot}`);
-      if (held.slots[0]?.id !== "longshot") fail("E did not pick up the Longshot");
+      console.log(`after E: primary = ${JSON.stringify(held.primary)}, in hand: category ${held.category}`);
+      if (held.primary?.def !== "longshot") fail("E did not pick up the Longshot");
       await snap("picked-up");
     }
 

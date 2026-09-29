@@ -1,18 +1,17 @@
 /**
- * Soldier helpers: what is in hand, movement (M0) and spawning.
+ * Soldier helpers: movement (M0) and spawning. What is in hand is
+ * sim/items/inventory.ts (`held`, `heldDef`).
  * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
  */
 import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
-import { ITEMS } from "./content";
 import { clearStatuses, statusMod } from "./damage/status";
 import type { GameMap } from "./game-map";
-import type { ItemDef } from "./items/types";
+import { heldDef } from "./items/inventory";
 import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
-import type { WeaponId } from "./types";
 import { MAX_HP } from "./types";
 
 export const MOVE = {
@@ -28,16 +27,7 @@ export const MOVE = {
   quietSpeed: 2.6,
 } as const;
 
-/** Weapon currently in hand. */
-export function activeWeapon(s: Soldier): WeaponId {
-  if (s.activeSlot === 3) return s.grenadeKind;
-  return s.slots[s.activeSlot]?.id ?? "knife";
-}
-
-/** The definition of what is in hand. */
-export const heldDef = (s: Soldier): ItemDef => ITEMS.get(activeWeapon(s));
-
-/** Top speed with the weapon in hand (walking halves it). */
+/** Top speed with the item in hand (walking halves it). */
 export function maxSpeed(s: Soldier, walking: boolean): number {
   return heldDef(s).runSpeed * (walking ? MOVE.walkFactor : 1);
 }
