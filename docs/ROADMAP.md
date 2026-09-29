@@ -209,6 +209,15 @@ run in parallel.
     side and shows its profile), the originals kept a line away; the format ready for vehicles and emplacements (a
     hull, wheels, a turret turning about its pivot, a gun pitching with it, lights: `show-turret`). Scenarios
     `models`, `arsenal`, `arsenal-perf`.
+  - [x] P7c Entity renderers: the world's entities drawn by kind (`src/client/renderers/`: one renderer per kind in
+    per-track lists, `ENTITY_RENDERERS`; the `entities` client system walks the world, interpolates, applies the fog
+    of war once and drops what a renderer keeps per entity with its entity): training dummies and weapons on the floor
+    as before; a rack's gun is its item's model lying on the rack, and an empty rack shows empty until it refills;
+    thrown grenades are their items' models — tumbling end over end in flight, dropping onto their side as they land,
+    rolling across their path or lying flat where they flopped, settling from one pose to the next — with their
+    footprints cast along the sun, and a smoke grenade's canister lies under its cloud as it came to rest; what flies
+    without a model is a plain shell. The effects keep the arc, the trails and the glints. Scenarios `renderers`,
+    `renderers-perf` (foundation §5.2 P7c, with the recipe for drawing a new entity kind)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)

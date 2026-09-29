@@ -39,7 +39,7 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
 clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → scene ray cast (writes depth; the
-lean program while neither the weather shows nor a light crosses smoke) → alpha entities (soldiers, dummies and dropped weapons write depth) → lit
+lean program while neither the weather shows nor a light crosses smoke) → alpha entities (soldiers, dummies and every model — weapons on the floor, thrown grenades — write depth) → lit
 particles → weather (rain, splashes, snow) → additive entities + glow particles →
 afterimage capture → shock → six-level bloom → composite. Every pass can be timed on the GPU (`render/gpu-timer.ts`,
 `__echo.ext.perf`).
@@ -99,8 +99,9 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/client/controls.ts` | `CommandSampler`: input → `Command`, latching presses; `SLOT_ACTIONS` (keys 1–7 → a category's index); `pinOut` (a throw in hand, pinned) |
 | `src/client/camera.ts` | Sonic Sense camera: height 20.4, 15-tile view, look-ahead 30 % (≤ 5 tiles), shake, kick, scope push |
 | `src/client/system.ts` | `ClientSystem`, `ClientContext`, `FrameInfo`, `FrameStats` — the plug-in contract |
-| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf, looks). World: `sky` (time of day, eye adaptation, haze), `weather` (+ `weather-drips`: the one wind for the frame, the overcast, lightning, the roofs' drips, `FrameView.weather`), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, dummies, drops, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades`, `-blasts`, `-post`, `-decals`, `-palette`, `-wall-blood`, `-wall-marks`, `-pools`), `projectiles` (P4: round a projectile with no grenade look — a rocket's flame, light and smoke trail from `thrustShare`, a glint on anything fast; `__echo.ext.projectiles`: `define`, `launch`, `flying`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks); looks: `looks` (models on display for the scenarios, `__echo.ext.looks`: `show`, `models`, `use`, `wield`, `reset`, `stats`) |
-| `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (`HOLDS` by an item look's hold style, moved by its `holdOffset`; `WEAPON_GEOMETRY`: today's models' anchors), `actions` / `reloads` / `keys` (keyframed actions: reload keys by the look's reload style on its model's anchors — `reload-cylinder`: a revolver's —, cycle keys by its cycle style; `toggle`: a toggle's hands by the look's `toggle` style — a can screwed off and stowed, or fetched and screwed on, the model showing it go — and a charge's hammer drawn back on the action channel), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim), `dummy`, `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well), `fall-room` (`layFall`: a body goes down on its own floor, short of walls and props), `fallen` (+ `lyingPoint`: where the fog of war judges a fallen body), `skins` (the kits: `RAIDERS`, `TASK_FORCE`, the test militia's `MILITIA`, their parts' codes and the team colours they are made with; which team wears which is its look's, `client/looks/team-looks.ts`) |
+| `src/client/systems/` | The systems; `registry-<track>.ts`, one list per track; `index.ts` concatenates them (world, soldier, effects, audio, ui, perf, looks). World: `sky` (time of day, eye adaptation, haze), `weather` (+ `weather-drips`: the one wind for the frame, the overcast, lightning, the roofs' drips, `FrameView.weather`), `fog`, `map-lights`, `props` (+ prop casters), `ambience`; soldier: `soldiers` (rigs, corpses, flashlights; hides enemies out of sight); effects: `effects` (+ `effects-core`, `-guns`, `-impacts`, `-grenades` (the held grenade's arc, the trail, the bounces), `-blasts`, `-post`, `-decals`, `-palette`, `-wall-blood`, `-wall-marks`, `-pools`), `projectiles` (P4: round a projectile with no grenade look — a rocket's flame, light and smoke trail from `thrustShare`, a glint on anything fast; `__echo.ext.projectiles`: `define`, `launch`, `flying`); audio: `audio`; ui: `hud` (+ `hud-pings`: the sound fronts); perf: `perf-stress` (off unless a benchmark asks); looks: `entities` (P7c: the world's entities drawn by kind through `client/renderers/`; `__echo.ext.entities.stats()`), `looks` (models on display for the scenarios, `__echo.ext.looks`: `show`, `models`, `use`, `wield`, `reset`, `stats`) |
+| `src/client/renderers/` | Entity renderers (foundation F7, P7c; [design/foundation.md](design/foundation.md) §3.10, §5.2 P7c): `types.ts` (`EntityRenderer`, `RendererFactory`), `index.ts` (`ENTITY_RENDERERS`: the per-track lists concatenated; `renderers-looks.ts` today), one file per kind — `dummy.ts` (the dummy's rig, its tracer-timed wobble and fall), `pickup.ts` (weapons on the floor and on racks — a racked gun lies on the rack's top — and the drop lag), `projectile.ts` (what flies: its item's model, or `shell.ts`'s plain shell; a smoke grenade's canister under its cloud, until an `area` renderer takes the clouds) —, `thrown.ts` (how a thrown thing is turned and drawn: `ThrownPose` — tumbling, rolling, lying flat, settling —, `drawThrown` with its footprint), `orient.ts` (the atlas's turns as quaternions), `fog.ts` (`seenByEye`: the fog of war for entities) |
+| `src/client/rig/` | The soldier's CPU rig (soldier track, [tracks/soldier.md](tracks/soldier.md)): `rig` (events → pose), `gait` (planted feet), `torso`, `ik`, `body` (`BODY`, `RigPose`), `holds` (`HOLDS` by an item look's hold style, moved by its `holdOffset`; `WEAPON_GEOMETRY`: today's models' anchors), `actions` / `reloads` / `keys` (keyframed actions: reload keys by the look's reload style on its model's anchors — `reload-cylinder`: a revolver's —, cycle keys by its cycle style; `toggle`: a toggle's hands by the look's `toggle` style — a can screwed off and stowed, or fetched and screwed on, the model showing it go — and a charge's hammer drawn back on the action channel), `death` (+ `FALLEN`: where the body lies), `drop-lag` (the gun let go of at death, drawn a tracer's flight behind the sim: kept by the pickup renderer), `dummy` (a dummy's wobble and fall: the dummy renderer's), `space` (`DRAW_SCALE`, body space), `pack` (the `uExtra` layout), `draw` (entities, shadows, `FLASHLIGHT`), `anchors` (muzzle, ejection port, magazine well), `fall-room` (`layFall`: a body goes down on its own floor, short of walls and props), `fallen` (+ `lyingPoint`: where the fog of war judges a fallen body), `skins` (the kits: `RAIDERS`, `TASK_FORCE`, the test militia's `MILITIA`, their parts' codes and the team colours they are made with; which team wears which is its look's, `client/looks/team-looks.ts`) |
 | `src/client/looks/` | Item looks (foundation F7, P7a; [design/foundation.md](design/foundation.md) §3.10, §5.2 P7a): `types.ts` (`ItemLook`, `GunLook`, `GrenadeLook`, `SoundLook`, `ShotVoice`, `IconDef`, the style ids), `item-looks-legacy.ts` (today's eight), `icons.ts` (`ICON_DEFS`, `WORLD_ICON`), `fire-styles.ts` (`FIRE_STYLES`), `anchors-legacy.ts` (today's models' anchors), `index.ts` (`ITEM_LOOKS`, `ICONS`; `lookOf` — in a mode too: `lookOf(item, mode)`, the look with what its `ModeLook` changes —, `iconOf`, `itemAnchors`, `firesPellets`, `strikeOf`, `FALLBACK_ITEM`, `CLOUD_CANISTER`); the Phase 3 arsenal's families in `arsenal/` (`<family>.ts` looks and icons, `<family>-models.ts`; the pistols' `pistol-kit.ts`, `pistols-models-a/b.ts`, `pistols-sounds.ts`, `pistols-icons.ts`); beside them the model atlas's models (P7b: `models.ts`, `model-*.ts`; `model-items.ts` draws an item with its look's model) and the team looks (P6a: `team-looks.ts` — `TEAM_LOOKS` by team definition: HUD colour, body colour, ring paint, sleeve shade, its kits as the soldier palette's rows, the Kit picker's settings field; `teamLook`, `teamCss`, `skinOf`, `skinIndex`, `kitChoices`, `pickedSkin`, `paletteRows`, `paletteBase`, `paletteRow`) |
 | `src/client/wall-splash.ts`, `wall-splash-marks.ts`, `face-marks.ts`, `blood-pool.ts` | Pure geometry for the effects (effects track): the spray behind a shot body and where it marks walls (the one line rule), its drips and the pool at the wall's foot; bullet holes and blast soot on faces; the pool under the dead (smooth growth, the move rule when a blast shoves the body). `client/rig/fallen.ts`: where each fallen body lies, published by the soldier system for the effects |
 | `src/client/smoke-light.ts` | Light through smoke (smoke-lights round, [tracks/smoke-lights.md](tracks/smoke-lights.md)): `SMOKE_LIGHT`, the per-light cull (`smokeMask`, `markSmokeLights`: which lights' reach touches a cloud), the smoke rows (`smokeRow`: s0, s1 and ten steps of the smoke a light's ray crosses), their reading (`rowDepth`, `rowTransmit`: the full layer whole, the fading band half), `transmit` / `glowTransmit` (a surface / the smoke's own glow), the exact reference `pathDepth`; the CPU twin of `render/glsl/smoke-light.ts` |
@@ -542,7 +543,7 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   `smokeMask?` / `smokeGround?`: the clouds its reach touches and their ground, set by the FrameBuilder's
   `markSmokeLights`); `shocks` (≤ 8: ring or heat haze);
   `smokes` (≤ `MAX_SMOKES` = 16, the sim's own cap, so the eye's row, `Visibility.canSee` and the bots always agree;
-  from the sim via `smokeExtent`); `entities` (`EntityDraw.depth?`: soldiers, dummies and dropped weapons write
+  from the sim via `smokeExtent`); `entities` (`EntityDraw.depth?`: soldiers, dummies and models (weapons, grenades) write
   depth, so brass or blood on the floor under them is hidden); `glow` and `lit` particle batches; `decals` (new
   stamps; `DecalStamp.z?`: the surface height it marks, −1 any; `DecalStamp.face?`: a mark on a wall face, for the
   face layer) and `clearDecals` (one frame after a restart); `post`; `weather?` (`WeatherView`, weather round: the mix,
@@ -619,9 +620,12 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   order written: within a few millimetres of height a later part goes over an earlier one, so a detail comes after
   what it sits on. The soldier shader draws the held item's row (`uExtra[15].x`); the `model` entity shader (`entity-model.ts`) draws one
   model where it is: `uP[0]` origin + yaw (a legacy weapon: where it lies), `uP[1]` row, pitch, roll, scale (< 0 the
-  soldiers' draw scale), `uP[2]` action, light, spin, heat, `uP[3]` the base the fog of war judges, the floor, the
-  contact shadow; `uExtra[0]` the magazine's state, turret yaw, barrel pitch, wheel turn — every draw sets it (a
-  stale value would move another's parts). Draw it with `client/looks/model-draw.ts` (`drawModel`, `drawLying`).
+  soldiers' draw scale), `uP[2]` action, light, spin, heat, `uP[3]` the base the fog of war judges and the height
+  it judges it at (P7c: the floor it lies on — a rack's top — or the height it flies at; its contact shadow lies
+  there), the contact shadow's strength; `uExtra[0]` the magazine's state, turret yaw, barrel pitch, wheel turn —
+  every draw sets it (a stale value would move another's parts). Draw it with `client/looks/model-draw.ts`
+  (`drawModel`, `drawLying`); the entity renderers draw weapons on the floor and on racks and thrown grenades with it
+  (`client/renderers/`).
 - **Particles:** 12 floats each (pos+size, rgba, vel+stretch+kind; a per-particle seed rides in the kind's fraction).
   Kinds are append-only (`client/particles.ts`). Glow (additive): 0 glow, 1 spark, 2 ring, 3 streak, 4 star (muzzle
   flash), 5 tracer (halo), 6 flame, 7 front (a sound ping: Sonic Sense's wavefront, its width in metres in `stretch`).
@@ -661,6 +665,7 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
 | Fog of war for systems | `client/visibility.ts` `Visibility.canSeeSoldier()` (bodies: `soldiersSee`) and `canSee(x, y, z)` (the sim's `lineOfSight` from the eye to z); hide enemies (bodies, their grenades and effects) where they are false | done; every track that draws enemies |
 | Client behaviour | a `ClientSystem` + one line in the track's `client/systems/registry-<track>.ts` | every client track |
 | Entity looks | an `entity-*.ts` + one line in the track's `render/glsl/entities-<track>.ts` | world+light, soldier, effects |
+| Entity kinds' renderers | a renderer in `client/renderers/<kind>.ts` + one line in the track's `client/renderers/renderers-<track>.ts` | done (P7c): dummies, weapons on the floor and on racks, projectiles; P5's areas next |
 | Shot scenarios | the track's `tools/scenarios/<track>.ts` | every track |
 | Debug helpers | `registerDebug("<track>", {...})` from a system's `attach()` → `__echo.ext.<track>` | every track |
 | Sandbox options | `client/settings.ts` fields; `ClientContext.applySettings()` | ui |
@@ -723,6 +728,30 @@ explosion light or sound), `stats` (frame time, render scale, draw
 counts), and `setPaused` / `setControlsEnabled` / `applySettings` / `restart`. `FrameInfo` carries `dt`, `realDt`,
 interpolated `time`, `alpha`, the `Interpolator` and the local aim point. Draw order: world, soldier, effects, audio,
 ui (sky first), then list order within a track. Systems listen for `reset` and `leave` to drop per-soldier state.
+
+**Entity renderers** (`client/renderers/`, foundation P7c): the sim's world objects (`state.entities`) are drawn by
+kind, one renderer per kind, by the looks track's `entities` system — it walks the world in id order, takes each
+entity's pose between ticks from the `Interpolator` (the kinds with `interpolate`), applies the fog of war once and
+calls the renderer:
+
+```ts
+interface EntityRenderer<E extends Entity = Entity> {
+  readonly kind: EntityKindId;                                  // "dummy", "pickup", "projectile" …
+  attach?(ctx: ClientContext): void;                            // its own events
+  update?(ctx: ClientContext, frame: FrameInfo): void;          // once a frame, seen or not (a rig, a clock)
+  visible?(ctx: ClientContext, e: E, pose: Pose): boolean;      // default: renderers/fog.ts seenByEye at pose.z
+  draw(ctx: ClientContext, frame: FrameInfo, e: E, pose: Pose, out: DrawLists, cam: CameraView): void;
+  drawAfter?(ctx: ClientContext, frame: FrameInfo, out: DrawLists, cam: CameraView): void;   // what they left behind
+  forget?(id: number, gone: boolean): void;                     // on `entity` (false) and `entityEnd` (true)
+  reset?(): void;                                               // on `reset`
+  held?(): number;                                              // what it keeps (stats, bounded-memory tests)
+  dispose?(): void;
+}
+```
+
+A new kind's look is a renderer file and one line in its track's `renderers-<track>.ts` (foundation §5.2 P7c has the
+recipe). The default fog of war is the effects' rule: drawn unless the local eye cannot see it at its height and it
+is not the local player's own or a friend's (`friendly`); what belongs to no team (-1) always is.
 
 `SandboxSettings` (`client/settings.ts`) already holds every panel and settings-menu field the plan names: time of
 day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, slow motion, screen shake, the debug
@@ -813,6 +842,7 @@ editing shared paragraphs here; the lead folds them in.
 | `src/sim/map-types.ts` | world+light | **append-only registry** (materials, flags, props, markers) |
 | `src/sim/map-parser.ts`, `src/maps/**` | world+light | `maps/index.ts` is an append-only registry |
 | `src/client/looks/**` | presentation (foundation P7a–d; the models P7b's) | append-only registries: a new item's look, icon and model in its family's file, one line in `index.ts` / `models.ts` |
+| `src/client/renderers/**`, `client/systems/entities.ts` | presentation (foundation P7c) | per-track lists: a new kind's renderer is its own file plus one line in the track's `renderers-<track>.ts`; `renderers/index.ts` only concatenates them |
 | `src/sim/items/**`, `src/sim/content/items-*.ts`, `categories.ts`, `ammo.ts` | items (foundation P3a–c) | read only; `content/index.ts` is an append-only registry list |
 | `src/render/glsl/lighting*.ts`, `materials*.ts`, `scene.ts`, `occlusion.ts`, `palm.ts` | **world+light** | read only |
 | `src/render/level-textures.ts`, `occlusion.ts`, `occlusion-layout.ts`, `client/sky.ts`, `client/sight.ts`, `client/visibility.ts` (its `canSee` rule is the sim's), `client/world-props.ts`, `client/systems/sky.ts`, `fog.ts`, `map-lights.ts`, `props.ts`, `ambience.ts`, `world-debug.ts`, `client/systems/registry-world.ts`, `render/glsl/entities-world.ts`, `render/glsl/entity-props*.ts`, `tools/scenarios/world.ts`, `tests/world-*.test.ts` | world+light | read only |
@@ -836,8 +866,8 @@ editing shared paragraphs here; the lead folds them in.
 `BUTTON` / `IMPULSE_BUTTONS` in `sim/command.ts`, `sim/map-types.ts` (`FLOOR`, `WALL`, `TILE_FLAG`, `PropKind`,
 `Marker`), `maps/index.ts`, the `LAYOUT` table in `render/frame-uniforms.ts`, `DECAL_KIND` in `render/decals.ts`,
 particle kinds in `client/particles.ts`, `client/settings.ts`. **Per-track lists** (each track edits only its own):
-`client/systems/registry-<track>.ts`, `render/glsl/entities-<track>.ts`, `tools/scenarios/<track>.ts`,
-`__echo.ext.<track>`.
+`client/systems/registry-<track>.ts`, `render/glsl/entities-<track>.ts`, `client/renderers/renderers-<track>.ts`,
+`tools/scenarios/<track>.ts`, `__echo.ext.<track>`.
 
 ## Conventions
 
