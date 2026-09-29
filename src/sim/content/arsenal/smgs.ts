@@ -55,8 +55,8 @@ const mag = (round: string, magazine: number, reserve: number, reload: number): 
 
 /**
  * m of full damage: across a room an SMG hits as hard as CS2's number says
- * (the MAC-10 kills in four, the UMP-45 in three through the centre), then
- * its range modifier takes over.
+ * (the MAC-10 kills in four body rounds, the UMP-45 in three), then its range
+ * modifier takes over.
  */
 export const SMG_FULL_DAMAGE = 4;
 
@@ -70,7 +70,7 @@ const auto = (rpm: number, o: Omit<HitscanAction, "kind" | "trigger" | "damageTy
   ...o,
 });
 
-/** The MAC-10: a steel box that empties itself in 2.3 s — a wild spray that swings hard one way, then the other. */
+/** The MAC-10: a steel box that empties itself in 2.2 s — a wild spray that swings hard one way, then the other. */
 export const MAC10: ItemDef = {
   ...SMG,
   id: "mac10",
