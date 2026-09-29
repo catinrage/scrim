@@ -92,7 +92,9 @@ run in parallel.
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
 - [x] P0 Groundwork: registry helpers (`sim/registry.ts`), a golden-master event log of today's behaviour
   (`tests/golden/`: fifteen scripts, byte-for-byte logs), pure file splits (`death.ts`, `pickup.ts`, `grenade-hand.ts`)
-- [ ] F1 Sim entity store + kind registry + spatial hash
+- [x] F1 Sim entity store + kind registry + spatial hash (P1: `sim/world/` — dummies, grenades, weapons on the floor,
+  racks and item spawns are entities on one store, stepping in phases; the sim's queries go through a 4 m hash;
+  `placements.ts` turns item placements into item spawns)
 - [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
 - [ ] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
   current 5 weapons and 3 grenades with identical behaviour
