@@ -1864,9 +1864,14 @@ before P3b as well). What the packages after it need to know:
 *Landed* (`68bffd9` the effects, `c65f99c` the audio, the icons and the kill feed, `8829e18` the events and the rig —
 P7a.1's end and P7a.2 —, `7586f47` the lint, `c710bf8` a gun that is only data, `d2dd492` reproducible WAV renders;
 merged with P7b in `53f1c5a`), as planned: the golden master matched byte for byte at every step, the pose tests
-passed unchanged, the stills of `fx-burst`, `fx-guns`, `soldier-reload`, `soldier-switch` and `ui-fight` matched
-before and after (STILLS), and the WAV catalog renders the same samples (WAVS). What the packages after it need to
-know:
+passed unchanged, and so did the stills and the sounds. The stills of `fx-burst`, `fx-guns`, `soldier-reload`,
+`soldier-switch` and `ui-fight` (65, real GPU), before and after the effects' step and before and after the rest,
+differ only as two runs of the same code do (mean 0.07 and 0.06 against 0.05, ≤ 1.2 % of pixels against ≤ 0.8 %):
+in the page's own animations — the radar's sweep, the HUD's hints and the hit marker easing in — never in the
+world; the zoomed kill feed and crosshair are the same to the pixel. The WAV catalog (88 sounds, rendered with the
+seeded tool before and after) has every length the same and every sample within 3 LSB of 16 bits, what two renders
+of the same code differ by (Chrome's offline renderer is not bit-exact run to run). The `audio` scenario passes,
+its tinnitus check included (radar-deafen fixed the director). What the packages after it need to know:
 
 - **Where things are.** `src/client/looks/`: `types.ts` (`ItemLook`, `GunLook`, `GrenadeLook`, `SoundLook`,
   `ShotVoice`, `IconDef` and the style ids), `item-looks-legacy.ts` (the eight, every number the systems' tables had:
