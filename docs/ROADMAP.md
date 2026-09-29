@@ -254,7 +254,25 @@ run in parallel.
   (`SoundLook.cycleTone`); models: a polymer Nova, the XM1014's gas pistons, a bird's-head Sawed-Off with its shell
   saddle, the MAG-7's box in its grip ([arsenal-shotguns](../tests/arsenal-shotguns.test.ts), scenarios
   `arsenal-long`, `arsenal-shotguns`)
-- [ ] Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000
+- [x] Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000 — CS2's damage, rates, magazines,
+  reserves and reloads, speeds from its units (225 → the Carbine's 4.7 m/s), its range modifiers at this game's
+  scale (^1.34: the M4A4's 0.97 is the Carbine's 0.96 per 10 m), loaded weights, CS2's armour penetration
+  (`armourPierce`): unarmoured the AK and the M4A1-S kill in three body rounds (0.2 s), the rest in four; through
+  100 kevlar CS2's armoured chest shots (AK, M4A1-S, SG 553, AUG 4; M4A4, Galil, FAMAS 5), the AK's centre hits
+  still three; the AK keeps its three-round kill to 26 m, the M4A1-S to its range, the FAMAS falls to five by 40 m.
+  Each a learnable sway a magazine long (`sway`: the climb of CS2's sprays as a drift, then its swings; the AK's the
+  widest, the M4A1-S's the softest) with seeded jitter; first-shot accuracy in CS2's order. The FAMAS's selector on
+  Alt (three-round bursts, tight); the SG 553 and the AUG scope on Alt; the M4A1-S suppressed as it comes (a faint
+  trace, bots hear it within 10 m) and its can screwed off or on over 1.6 s (bare: an M4's flash and bark, less
+  reach, more kick; drawn without the can). Bot hints (the AK's bursts short, the scoped rifles opening fire from
+  78 m). Models of parts: the AK's walnut, stamped receiver and banana magazine, the M4A4's quad rail, foregrip and A2
+  sight, the M4A1-S's slim handguard and long can, the Galil's skeleton stock, bent handle and sight tower, the
+  FAMAS's carrying handle and folded bipod, the SG 553's amber magazine and scope on rings, the AUG's green shell,
+  loop guard and foregrip, the F2000's sculpted sand shell, optic and forward chute; each its own flash, casings (the
+  AK's steel), voice (the AK's harsh doubled crack, the M4A4's bark, the M4A1-S's thump) and icon; on Dust Valley's
+  racks and item spawns ([sim-rifles](../tests/sim-rifles.test.ts), [looks-rifles](../tests/looks-rifles.test.ts),
+  scenarios `arsenal-rifles`, `arsenal-rifles-perf`: the entities pass 0.35 ms at play zoom with six rifles in hand
+  and twelve on the floor, as with the Carbine's port)
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
   and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
   the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
@@ -266,7 +284,11 @@ run in parallel.
   barrel, the G3's classic lines and drum sight, the SCAR's railed flat-dark-earth upper
   ([arsenal-snipers](../tests/arsenal-snipers.test.ts), scenarios `arsenal-long`, `arsenal-snipers`)
 - [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
-- [ ] Sandbox "give weapon" loadout picker; racks and spawns for the new guns
+- [x] Sandbox "give weapon" loadout picker; racks and spawns for the new guns — the F1 panel's Give group
+  (`ui/give-picker.ts`): every item from `ITEMS` by family (by tag, else category; a family's new guns show up by
+  themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
+  silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
+  (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
 
 ### Phase 4 — Melee and special weapons
 - [ ] Machete · chainsaw (continuous, revving)
