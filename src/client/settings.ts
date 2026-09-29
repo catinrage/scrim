@@ -58,9 +58,11 @@ export interface SandboxSettings {
   // appended (sandbox panel › Rules)
   /** Teammates' bullets, blades and blasts hurt each other (SimRules.friendlyFire). */
   friendlyFire: boolean;
-  // appended (the playtest round: sandbox panel › Bots, `?difficulty=`)
+  // appended (the playtest round: sandbox panel › Bots and › Rules; `?difficulty=`, `?solid=0`)
   /** How well bots fight: a BOT_DIFFICULTIES id, "easy" .. "expert" (SimRules.botDifficulty). */
   botDifficulty: string;
+  /** Soldiers can't walk through each other (SimRules.solidSoldiers). */
+  solidSoldiers: boolean;
 }
 
 /** How the crouch key works: held down, or pressed on and off. */
@@ -99,4 +101,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   crouch: "hold",
   friendlyFire: false,
   botDifficulty: "normal",
+  solidSoldiers: true,
 };

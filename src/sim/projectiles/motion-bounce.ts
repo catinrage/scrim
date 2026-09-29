@@ -137,12 +137,23 @@ export interface PhysicsMap {
   readonly posts?: readonly Post[];
 }
 
+/**
+ * Linked portals a body may pass through (the portal gun: sim/portals/transit.ts `PortalGate`): where the body meets
+ * a wall face — its centre `z` up, at (x, y) on the face's line — `pass` moves it out of a linked portal's other end
+ * (its velocity turned) and says so: no bounce, it flies on with the time left.
+ */
+export interface Gate {
+  pass(b: { x: number; y: number; vx: number; vy: number }, x: number, y: number, z: number, nx: number, ny: number, radius: number): boolean;
+}
+
 /** Everything a grenade can meet — the map, its props, and the bodies standing about this tick — and what it is. */
 interface Scene {
   readonly map: PhysicsMap;
   readonly props: readonly Post[];
   readonly bodies: readonly Post[];
   readonly body: BounceBody;
+  /** Linked portals it may pass through (null: none). */
+  readonly gate: Gate | null;
 }
 
 const NO_POSTS: readonly Post[] = [];
@@ -164,8 +175,8 @@ const MAX_EVENTS = 8;
  * way this tick (a body the grenade is inside of, such as its thrower's as it
  * leaves the hand, is ignored until the grenade is out of it).
  */
-export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, body: BounceBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS): void {
-  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body };
+export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, body: BounceBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS, gate: Gate | null = null): void {
+  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate };
   const substeps = body.bounce.substeps;
   const h = dt / substeps;
   for (let i = 0; i < substeps && !b.resting; i++) subStep(scene, b, h, contacts);
@@ -338,7 +349,7 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
       b.vz = -b.vz * bounce.wallRestitution;
       break;
     case CROSS:
-      cross(map, b, bounce, cx, cy, tx <= ty + CORNER_EPS, ty <= tx + CORNER_EPS, out);
+      cross(sc, b, cx, cy, tx <= ty + CORNER_EPS, ty <= tx + CORNER_EPS, out);
       break;
   }
   return t;
@@ -375,8 +386,14 @@ function bounceFloor(b: GrenadeBody, bounce: BounceDef, ground: Ground, out?: Co
   b.vz = up < bounce.rollSpeed ? 0 : up;
 }
 
-/** On a tile boundary (x, y or both at a corner): fly on into the next tile, or bounce off it. */
-function cross(map: PhysicsMap, b: GrenadeBody, bounce: BounceDef, cx: number, cy: number, onX: boolean, onY: boolean, out?: Contact[]): void {
+/** Its centre reached a wall face with outward normal (nx, ny): through a linked portal there it passes (moved out of the other end). */
+const through = (sc: Scene, b: GrenadeBody, nx: number, ny: number): boolean =>
+  sc.gate !== null && sc.gate.pass(b, b.x, b.y, b.z + sc.body.radius, nx, ny, sc.body.radius);
+
+/** On a tile boundary (x, y or both at a corner): fly on into the next tile, pass through a linked portal, or bounce off it. */
+function cross(sc: Scene, b: GrenadeBody, cx: number, cy: number, onX: boolean, onY: boolean, out?: Contact[]): void {
+  const map = sc.map;
+  const bounce = sc.body.bounce;
   const sx = Math.sign(b.vx);
   const sy = Math.sign(b.vy);
   // Snap exactly onto the boundary, so the next tile is found without rounding doubt.
@@ -387,17 +404,22 @@ function cross(map: PhysicsMap, b: GrenadeBody, bounce: BounceDef, cx: number, c
   if (onX && onY) {
     const sideX = blocks(map, nx, cy, b.z);
     const sideY = blocks(map, cx, ny, b.z);
-    if (sideX && !sideY) crossHit(b, bounce, -sx, 0, wallSurfaceOf(map, nx, cy), out);
-    else if (sideY && !sideX) crossHit(b, bounce, 0, -sy, wallSurfaceOf(map, cx, ny), out);
-    else if (sideX || sideY || blocks(map, nx, ny, b.z)) {
+    if (sideX && !sideY) {
+      if (!through(sc, b, -sx, 0)) crossHit(b, bounce, -sx, 0, wallSurfaceOf(map, nx, cy), out);
+    } else if (sideY && !sideX) {
+      if (!through(sc, b, 0, -sy)) crossHit(b, bounce, 0, -sy, wallSurfaceOf(map, cx, ny), out);
+    } else if (sideX || sideY || blocks(map, nx, ny, b.z)) {
       // An inside corner, or the tip of a block: the normal points back along the diagonal.
       const surface = sideX ? wallSurfaceOf(map, nx, cy) : sideY ? wallSurfaceOf(map, cx, ny) : wallSurfaceOf(map, nx, ny);
       crossHit(b, bounce, -sx * Math.SQRT1_2, -sy * Math.SQRT1_2, surface, out);
     }
     return;
   }
-  if (onX && blocks(map, nx, cy, b.z)) crossHit(b, bounce, -sx, 0, wallSurfaceOf(map, nx, cy), out);
-  else if (onY && blocks(map, cx, ny, b.z)) crossHit(b, bounce, 0, -sy, wallSurfaceOf(map, cx, ny), out);
+  if (onX && blocks(map, nx, cy, b.z)) {
+    if (!through(sc, b, -sx, 0)) crossHit(b, bounce, -sx, 0, wallSurfaceOf(map, nx, cy), out);
+  } else if (onY && blocks(map, cx, ny, b.z)) {
+    if (!through(sc, b, 0, -sy)) crossHit(b, bounce, 0, -sy, wallSurfaceOf(map, cx, ny), out);
+  }
 }
 
 /** The first rim of a prop or body the body reaches sooner than `limit` s (see projectiles/posts.ts). */
@@ -478,7 +500,7 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
     const tx1 = Math.floor(b.x + r);
     const ty0 = Math.floor(b.y - r);
     const ty1 = Math.floor(b.y + r);
-    for (let ty = ty0; ty <= ty1; ty++) {
+    tiles: for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         if (!blocks(map, tx, ty, b.z)) continue;
         const px = Math.min(tx + 1, Math.max(tx, b.x));
@@ -492,6 +514,11 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
           ny /= d;
         } else {
           [nx, ny] = exitAxis(b.x, b.y, tx, ty);
+        }
+        // Against a face (not a corner) where a linked portal is: it passes through, and the walls are looked at again there.
+        if (sc.gate !== null && (nx === 0 || ny === 0) && sc.gate.pass(b, px, py, b.z + r, nx, ny, r)) {
+          moved = true;
+          break tiles;
         }
         b.x = px + nx * r;
         b.y = py + ny * r;

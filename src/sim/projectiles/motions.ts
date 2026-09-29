@@ -26,6 +26,7 @@ import { LAYER } from "../world/entity";
 import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } from "./flight";
 import { bounceOf, isAudible, stepGrenadeBody, strikePoint, type BounceBody, type Contact } from "./motion-bounce";
 import { integrateRocket } from "./motion-rocket";
+import { gateFor } from "../portals/transit";
 import { sweptMotion } from "./motion-swept";
 import { bodyPost, type Post } from "./posts";
 import type { ProjectileEntity } from "./projectile";
@@ -113,8 +114,12 @@ const bounce: Motion = {
     const y = p.y;
     const z = p.z;
     contacts.length = 0;
-    stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body));
-    p.travelled += Math.hypot(p.x - x, p.y - y, p.z - z);
+    // Through a linked portal it flies on out of the other end (sim/portals/transit.ts): `transit`.
+    const gate = gateFor(ctx, p.id, "projectile");
+    stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate);
+    gate?.announce(ctx);
+    // Through a portal its displacement is a jump: the tick's flight is its speed's.
+    p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : Math.hypot(p.x - x, p.y - y, p.z - z);
     const first = contacts[0];
     if (first && def.trigger === "impact" && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
       // It goes off at its first contact (a bottle breaking), a hair off the surface.
@@ -138,6 +143,9 @@ const bounce: Motion = {
     if (p.resting) ctx.emit("rest", { grenadeId: p.id, kind: p.item, x: p.x, y: p.y, z: p.z });
   },
 };
+
+/** How fast it flies now (m/s): what a tick through a portal counts toward its arming, the jump aside. */
+const speedOf = (p: ProjectileEntity): number => Math.hypot(p.vx, p.vy, p.vz);
 
 // ------------------------------------------------------------------ the registry
 

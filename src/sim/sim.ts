@@ -33,7 +33,10 @@ import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { spawnSpot, stepDead, teamSpawns } from "./respawn";
 import { botSkin, validSkin } from "./skins";
+import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
+import { closePortalsOf } from "./portals/portal";
+import { soldierThrough } from "./portals/transit";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
 import { stepTeamSight } from "./team-sight";
@@ -193,6 +196,8 @@ export class Sim implements SimContext {
     if (i < 0) return false;
     this.state.soldiers.splice(i, 1);
     this.world.forgetSoldier(id);
+    // Its portals close with it (sim/portals/portal.ts).
+    closePortalsOf(this, id);
     this.emit("leave", { soldierId: id });
     return true;
   }
@@ -243,6 +248,8 @@ export class Sim implements SimContext {
         s.buttons = cmd.buttons;
         world.touch(s);
       });
+      // Solid soldiers (sim/separate.ts): any overlap left — a spawn on top of someone, a squeeze — eased apart a little.
+      separateSoldiers(this, (s) => this.bodiesNear(s, false));
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
       // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
@@ -265,6 +272,8 @@ export class Sim implements SimContext {
     // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
     stepStance(this, s, cmd);
     const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT);
+    // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
+    soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
       const speed = Math.hypot(s.vx, s.vy);
       this.emit("step", {
@@ -294,17 +303,21 @@ export class Sim implements SimContext {
   /**
    * The living bodies round soldier `s` it may bump into as it moves, as
    * collision circles, in the order they are resolved: soldiers in roster
-   * order (the roster is in id order), then standing dummies in id order —
+   * order (the roster is in id order) — when `rules.solidSoldiers` holds and
+   * `soldiers` asks for them; one it already overlaps only as big as the gap
+   * left (sim/separate.ts `bodyRadius`) — then standing dummies in id order:
    * a scan of everything in that order, less what is too far to touch
    * (sim/world's hash). The list and its circles are reused.
    */
-  private bodiesNear(s: Soldier): CircleObstacle[] {
+  private bodiesNear(s: Soldier, soldiers = true): CircleObstacle[] {
     const out = this.moveBodies;
     out.length = 0;
     const ids = this.world.near(s.x, s.y, MOVE_REACH, LAYER.Body, this.nearIds);
-    for (const id of ids) {
-      const o = this.world.soldier(id);
-      if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, o.radius);
+    if (soldiers && this.state.rules.solidSoldiers) {
+      for (const id of ids) {
+        const o = this.world.soldier(id);
+        if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, bodyRadius(s, o));
+      }
     }
     for (const id of ids) {
       const d = this.world.get(id);

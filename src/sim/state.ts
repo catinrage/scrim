@@ -375,11 +375,13 @@ export interface SimRules {
   // appended (the crouch round, sim/bot-stance.ts)
   /** Bots crouch: behind low cover to reload or wait, and still at long range to shoot steadier; they stand to shoot over cover. */
   botsCrouch: boolean;
-  // appended (the playtest round: bot difficulty, sim/bot-difficulty.ts)
+  // appended (the playtest round: bot difficulty, sim/bot-difficulty.ts; solid soldiers, sim/separate.ts)
   /** How well bots fight (BOT_DIFFICULTIES: "easy", "normal", "hard", "expert"): every bot's, unless its team's is set. */
   botDifficulty: string;
   /** Per team in play (by index), a difficulty for its bots over `botDifficulty` ("" or none: that one). A game mode's to set. */
   teamBotDifficulty: string[];
+  /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
+  solidSoldiers: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -405,6 +407,7 @@ export const DEFAULT_RULES: SimRules = {
   botsCrouch: true,
   botDifficulty: "normal",
   teamBotDifficulty: [],
+  solidSoldiers: true,
 };
 
 export interface SimState {

@@ -17,7 +17,9 @@
  *    `raiders,taskforce`; the player is on the first); `?ffa` — everyone
  *    hostile, each team to itself too (a free-for-all);
  *  - `?difficulty=easy|normal|hard|expert` — how well bots fight
- *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored).
+ *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored);
+ *  - `?solid=0|1` — soldiers pass through each other (0), or can't (1: the
+ *    default).
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES } from "../sim/content";
@@ -36,5 +38,7 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (params.has("ffa")) opts.freeForAll = true;
   const difficulty = (params.get("difficulty") ?? "").toLowerCase();
   if (BOT_DIFFICULTIES.has(difficulty)) opts.settings = { ...opts.settings, botDifficulty: difficulty };
+  const solid = params.get("solid");
+  if (solid !== null) opts.settings = { ...opts.settings, solidSoldiers: solid !== "0" && solid !== "off" && solid !== "false" };
   return opts;
 }
