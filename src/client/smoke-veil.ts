@@ -31,7 +31,7 @@
 import { smokeExtent, type SmokeExtent } from "../sim/smoke";
 import { CARVE, carveRadius } from "../sim/smoke-carve";
 import type { SmokeCarve, SmokeCloud } from "../sim/state";
-import { EYE_HEIGHT, type Team } from "../sim/types";
+import { EYE_HEIGHT } from "../sim/types";
 
 export const VEIL = {
   /** Extinction of the cloud's smoke at full density (per metre of the view ray). */
@@ -183,12 +183,12 @@ export function tagOpacity(t: number): number {
 }
 
 /**
- * A soldier's name tag and radar blip seen by a player of `viewerTeam`
- * through smoke: a teammate's always whole (you know where your team is), an
- * enemy's fading with its body (tagOpacity of its veil).
+ * A soldier's name tag and radar blip seen through smoke: a friend's (`friend`: the viewer's teammate or ally, sim/
+ * teams/teams.ts `friendly`) always whole — you know where your side is —, anyone else's fading with its body
+ * (tagOpacity of its veil).
  */
-export function tagVeil(clouds: readonly Readonly<SmokeCloud>[], team: Team, viewerTeam: Team | -1, x: number, y: number, view: VeilView = {}): number {
-  if (team === viewerTeam || clouds.length === 0) return 1;
+export function tagVeil(clouds: readonly Readonly<SmokeCloud>[], friend: boolean, x: number, y: number, view: VeilView = {}): number {
+  if (friend || clouds.length === 0) return 1;
   return tagOpacity(soldierVeil(clouds, x, y, view));
 }
 

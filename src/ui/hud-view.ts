@@ -9,7 +9,7 @@
  */
 import { iconOf } from "../client/looks";
 import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
-import { ammoHint, countText, TEAM_CSS, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
+import { ammoHint, countText, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
 
 /** Health at or below this pulses red. */
@@ -224,7 +224,7 @@ export class HudView {
     this.w.prop(p["respawn-ring"]!, "stroke-dashoffset", (RING * (1 - r.progress)).toFixed(2));
     p["respawn-skip"]!.classList.toggle("is-ready", r.canSkip);
     const k = x.killer;
-    const color = k && k.team !== -1 ? ` style="--team:${TEAM_CSS[k.team]}"` : "";
+    const color = k?.color ? ` style="--team:${k.color}"` : "";
     const by = k ? `<span class="respawn-name"${color}>${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(iconOf(k.source))}` : "";
     this.w.html(p["respawn-by"]!, by);
   }
