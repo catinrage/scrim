@@ -28,6 +28,7 @@ import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
 import { noteDamage } from "../assists";
 import { killSoldier } from "../death";
+import { hurtChannel } from "../items/channel";
 import { kickPunch } from "../punch";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
@@ -105,6 +106,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const headshot = blow.headshot ?? false;
   const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };
+  // A blow that lands (not a status's own pulse) breaks a channel that a blow breaks: a bandage, a medkit (Phase 6).
+  if (!blow.pulse) hurtChannel(ctx, victim);
   // A round jolts the aim of the soldier it hit (god mode spares the health, not the jolt); a dead one's is moot.
   const punch = blow.punch !== undefined && victim.hp > 0 ? kickPunch(victim, blow.punch, blow.damage, blow.angle, armoured, ctx.state.tick) : 0;
   ctx.emit("hit", {

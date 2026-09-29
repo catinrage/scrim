@@ -264,6 +264,9 @@ export interface DeployAction {
   readonly maxOwned: number;
   /** It seats its owner at once (the drone: phase 7). */
   readonly pilot?: boolean;
+  // appended (Phase 6: equipment)
+  /** What else stops its channel short (a blow landing: an ammo box put down under fire). */
+  readonly breaks?: ChannelBreaks;
 }
 
 /** Used up over a channel (sim/items/consume.ts): a bandage, a medkit. */
@@ -279,6 +282,20 @@ export interface ConsumeAction {
   readonly cleanse: readonly string[];
   /** Every carried gun's reserve back to full (an ammo pack). */
   readonly refill: boolean;
+  // appended (Phase 6: equipment)
+  /** What else stops its channel short: a run, a blow landing (a bandage, a medkit). */
+  readonly breaks?: ChannelBreaks;
+}
+
+/**
+ * What stops a channel short besides letting go of its button, a switch, G, E or death (sim/items/channel.ts,
+ * Phase 6): the hands wrapping a bandage or opening a medkit need the soldier steady.
+ */
+export interface ChannelBreaks {
+  /** Moving faster than this (m/s): a run breaks it, a walk does not. Absent: movement never does. */
+  readonly speed?: number;
+  /** A blow landing (a round, a blade, a blast — not a status's own pulses: bleeding, burning, gas). */
+  readonly hurt?: boolean;
 }
 
 /** On a press (sim/items/toggle.ts): the item's next mode, or on / off. */

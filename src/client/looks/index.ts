@@ -19,6 +19,8 @@ import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
 import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS } from "./emplacements/looks";
+import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
+import { STATUS_ICONS } from "./status-looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -35,6 +37,9 @@ export const projectileLookOf = (def: string | null | undefined): ProjectileLook
 // appended (the emplacements: client/looks/emplacements/)
 ICONS.add(...EMPLACEMENT_ICONS);
 ITEM_LOOKS.add(...EMPLACEMENT_ITEM_LOOKS);
+// appended (Phase 6: equipment, client/looks/equipment/; the statuses' icons, client/looks/status-looks.ts)
+ICONS.add(...EQUIPMENT_ICONS).add(...STATUS_ICONS);
+ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

@@ -75,6 +75,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   mode: { mode: "tdm", what: "end", winner: 0, match: 1 },
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
+  supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -146,6 +147,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   mode: [],
   backblast: [],
   seat: [],
+  supply: [],
 };
 
 describe("sim events → sound cues", () => {

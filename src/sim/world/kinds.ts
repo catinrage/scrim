@@ -15,6 +15,7 @@ import { DUMMY } from "../dummies";
 import { PROJECTILE } from "../projectiles/projectile";
 import { PORTAL } from "../portals/portal";
 import { EMPLACEMENT } from "../seats/emplacement";
+import { SUPPLY } from "../supply/supply";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -38,6 +39,8 @@ function fill(): void {
   add(PORTAL);
   // appended (the emplacements: MG nests and mortar pits, stepping in the control phase)
   add(EMPLACEMENT);
+  // appended (Phase 6: the ammo box's crate)
+  add(SUPPLY);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

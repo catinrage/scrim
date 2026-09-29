@@ -35,4 +35,8 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   energy: { muzzleSparks: 0, pellets: false, strike: "none" },
   // A launcher's round (its look's `launcher`: client/systems/effects-launchers.ts): what it strikes, its blast says.
   projectile: { muzzleSparks: 6, pellets: false, strike: "none" },
+  // Phase 6: a consumable used up, a deployable put down, worn equipment — nothing out of a muzzle, nobody struck.
+  consume: { muzzleSparks: 0, pellets: false, strike: "none" },
+  deploy: { muzzleSparks: 0, pellets: false, strike: "none" },
+  none: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

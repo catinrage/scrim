@@ -8,11 +8,13 @@
  *
  * While it runs the hands do nothing else: no round, no swing, no reload, no
  * scope. Letting go of its button (when it needs one held), switching away,
- * dropping, dying, or losing the item cancel it; when its time runs out, the
+ * dropping, dying, or losing the item cancel it — and, when its action says
+ * (`ChannelBreaks`, Phase 6), running (faster than its `speed`) or a blow
+ * landing (`hurt`: not a status's own pulses); when its time runs out, the
  * behaviour that started it finishes it (`ActionBehaviour.finish`, called by
  * the hands: sim/items/hands.ts). The `busy` event says when one starts, is
- * done or is cancelled — the HUD's channel bar reads `busy.left` /
- * `busy.total`.
+ * done or is cancelled (and why, when it was broken: `reason` "released",
+ * "moved", "hurt") — the HUD's channel bar reads `busy.left` / `busy.total`.
  */
 import { hasButton, type Command } from "../command";
 import type { SimContext } from "../context";
@@ -20,6 +22,7 @@ import { setScope } from "../loadout";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { heldDef, itemOf, type Busy, type ItemInstance } from "./inventory";
+import type { ChannelBreaks } from "./types";
 import { cancelReload } from "./reload";
 import { releaseTrigger } from "./trigger";
 import { ownHands } from "./wielder";
@@ -30,17 +33,21 @@ export type ChannelStep = null | typeof RUNNING | { readonly done: Busy; readonl
 /** A channel still running this tick. */
 export const RUNNING = "running";
 
+/** Why a channel was broken short (the `busy` event's `reason`): its button let go, a run, a blow. */
+export type ChannelBreak = "released" | "moved" | "hurt";
+
 /**
  * Begin a channel of `time` seconds on item `it`, started by an action of
- * kind `what`; `hold` is the button it needs held all along (0: none). The
- * reload and the scope stop, and the trigger is let go.
+ * kind `what`; `hold` is the button it needs held all along (0: none), and
+ * `breaks` what else stops it short (a run, a blow). The reload and the scope
+ * stop, and the trigger is let go.
  */
-export function startChannel(ctx: SimContext, s: Soldier, what: string, it: ItemInstance, time: number, hold: number): void {
+export function startChannel(ctx: SimContext, s: Soldier, what: string, it: ItemInstance, time: number, hold: number, breaks?: ChannelBreaks): void {
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   // A burst under way ends, a charge is lost (a worn toggle while a gun is in hand).
   if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), heldDef(s));
-  s.busy = { what, ref: it.uid, left: time, total: time, item: it.def, hold };
+  s.busy = { what, ref: it.uid, left: time, total: time, item: it.def, hold, speed: breaks?.speed ?? 0, hurt: breaks?.hurt ?? false };
   ctx.emit("busy", { soldierId: s.id, what, item: it.def, state: "start", time });
 }
 
@@ -54,8 +61,14 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
   const b = s.busy;
   if (!b) return null;
   const it = itemOf(s, b.ref);
-  if (!it || (b.hold !== 0 && !hasButton(cmd.buttons, b.hold))) {
+  if (!it) {
     cancelChannel(ctx, s);
+    return null;
+  }
+  // Its button let go, or (its action says) the soldier running: it stops short.
+  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : b.speed > 0 && Math.hypot(s.vx, s.vy) > b.speed ? "moved" : null;
+  if (why) {
+    cancelChannel(ctx, s, why);
     return null;
   }
   b.left -= TICK_DT;
@@ -65,10 +78,15 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
   return { done: b, item: it };
 }
 
-/** The channel under way, if any, stops short: nothing happens (`busy` "cancel"). */
-export function cancelChannel(ctx: SimContext, s: Soldier): void {
+/** The channel under way, if any, stops short: nothing happens (`busy` "cancel", with why when it was broken). */
+export function cancelChannel(ctx: SimContext, s: Soldier, reason?: ChannelBreak): void {
   const b = s.busy;
   if (!b) return;
   s.busy = null;
-  ctx.emit("busy", { soldierId: s.id, what: b.what, item: b.item, state: "cancel", time: b.total });
+  ctx.emit("busy", { soldierId: s.id, what: b.what, item: b.item, state: "cancel", time: b.total, ...(reason ? { reason } : {}) });
+}
+
+/** A blow landed on `s` (sim/damage/damage.ts; not a status's own pulse): a channel that a blow breaks stops short. */
+export function hurtChannel(ctx: SimContext, s: Soldier): void {
+  if (s.busy?.hurt) cancelChannel(ctx, s, "hurt");
 }

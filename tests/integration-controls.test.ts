@@ -276,6 +276,32 @@ describe("the local player's input reaches the sim", () => {
     expect(p.of("shot")).toHaveLength(0);
   });
 
+  test("X pulls the gas mask on and off, N flips night vision down and up; 7 raises a bandage and held Fire wraps it", () => {
+    const p = new Player();
+    for (const id of ["gas-mask", "night-vision", "bandage"]) p.sim.give(p.id, id);
+    p.tap("slot1", 1.0);
+    const worn = (id: string): boolean => p.me.items.find((it) => it.def === id)!.on;
+    p.tap("mask", 1.1);
+    expect(worn("gas-mask")).toBe(true);
+    p.tap("nightVision", 0.7);
+    expect(worn("night-vision")).toBe(true);
+    p.tap("mask", 1.1);
+    p.tap("nightVision", 0.7);
+    expect([worn("gas-mask"), worn("night-vision")]).toEqual([false, false]);
+    expect(p.of("toggle").map((e) => [e.item, e.on])).toEqual([
+      ["gas-mask", true],
+      ["night-vision", true],
+      ["gas-mask", false],
+      ["night-vision", false],
+    ]);
+    p.tap("slot7", 0.6);
+    const n = p.events.length;
+    p.press("fire");
+    p.wait(2.2);
+    p.release("fire");
+    expect(p.of("use", n).map((e) => e.item)).toEqual(["bandage"]);
+  });
+
   test("F toggles the flashlight; Space respawns a dead player early", () => {
     const p = new Player();
     p.tap("flashlight", 0.1);

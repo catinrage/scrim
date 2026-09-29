@@ -86,6 +86,7 @@ function pulse(ctx: SimContext, bearer: Placed, inst: StatusInstance, facing: nu
     penetration: 0,
     byId: -1,
     fromAbove: false,
+    pulse: true,
   });
 }
 
