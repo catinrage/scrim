@@ -55,10 +55,11 @@ export const GLOCK_18: ItemDef = pistol({
   }),
   // Alt: the selector — three rounds a press, close together, wider; then a half-second's rest.
   modes: [
-    { id: "semi", tags: [] },
+    { id: "semi", tags: [], label: "Semi" },
     {
       id: "burst",
       tags: ["burst"],
+      label: "Burst",
       fire: {
         trigger: { press: "burst", rpm: 120, burst: { count: 3, rpm: 1100 } },
         spread: spread(0.018, 0.05, 0.012, 0.1, 0.45),
@@ -90,10 +91,11 @@ export const USP_S: ItemDef = pistol({
     armourPierce: 0.505,
   }),
   modes: [
-    { id: "suppressed", tags: ["silenced"] },
+    { id: "suppressed", tags: ["silenced"], label: "Suppressed" },
     {
       id: "bare",
       tags: [],
+      label: "Unsuppressed",
       fire: {
         falloff: 0.96,
         spread: spread(0.0045, 0.045, 0.042, 0.13, 0.4),
