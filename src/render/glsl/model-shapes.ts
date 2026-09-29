@@ -326,7 +326,7 @@ MHit mDiscSolid(vec3 pr, vec3 pd, vec4 p1, float h0, float bevel, float px) {
  * swells a little (as mBoxSolid's pillow); a tube bulges round across its axis, or shows its cap end on.
  * e: half extents (len, w, h); w1: the half width at +len (a taper); tube: a tube's circular section.
  */
-MHit mSolidLod(vec3 pr, vec3 pd, vec3 e, float w1, bool tube, float px) {
+MHit mSolidLod(vec3 pr, vec3 pd, vec3 e, float w1, float h1, bool tube, float bevel, float px) {
   MHit h = mMiss();
   vec3 a = abs(pd);
   // The axis that faces the camera most, and the two across it.
@@ -336,31 +336,42 @@ MHit mSolidLod(vec3 pr, vec3 pd, vec3 e, float w1, bool tube, float px) {
   float t = -dot(pr, ax) / pk;
   vec3 q = pr + pd * t;
   float u = mAlong(q.x, e.x);
-  vec3 ext = vec3(e.x, mix(e.y, w1, u), tube ? mix(e.y, w1, u) : e.z);
+  vec3 ext = vec3(e.x, mix(e.y, w1, u), tube ? mix(e.y, w1, u) : mix(e.z, h1, u));
   float toward = sign(pk);
+  // How far the face toward the camera stands out of the centre plane.
+  float rise;
   if (tube && k == 0) {
     // End on: the cap's disc.
     h.d = length(q.yz) - ext.y;
     h.n = vec3(toward, 0.0, 0.0);
+    rise = ext.x;
   } else if (tube) {
     // Across: a bar bulging round, the other axis of its section across the screen.
     float across = k == 1 ? q.z : q.y;
     h.d = max(abs(q.x) - ext.x, abs(across) - ext.y);
     float c = clamp(across / max(ext.y, 1e-5), -1.0, 1.0);
     vec3 side = k == 1 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-    h.n = normalize(ax * toward * sqrt(max(1.0 - c * c, 0.0)) + side * c + ax * toward * 0.15);
+    float bulge = sqrt(max(1.0 - c * c, 0.0));
+    h.n = normalize(ax * toward * bulge + side * c + ax * toward * 0.15);
+    rise = ext.y * bulge;
   } else {
     vec2 p2 = k == 0 ? q.yz : (k == 1 ? q.xz : q.xy);
     vec2 e2 = k == 0 ? ext.yz : (k == 1 ? ext.xz : ext.xy);
     vec2 dq = abs(p2) - e2;
     h.d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0);
+    // The pillow over the face, and the bevel's edge the light catches (as mBoxSolid's).
     vec2 g = clamp(p2 / max(e2, vec2(1e-5)), -1.0, 1.0) * 0.35;
+    vec2 out2 = dq.x > dq.y ? vec2(sign(p2.x), 0.0) : vec2(0.0, sign(p2.y));
+    float kb = 1.0 - clamp(-h.d / max(bevel, 1e-4), 0.0, 1.0);
+    g += out2 * kb * kb * 1.2;
     vec3 gx = k == 0 ? vec3(0.0, g) : (k == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0));
     h.n = normalize(ax * toward + gx);
+    rise = k == 0 ? ext.x : (k == 1 ? ext.y : ext.z);
   }
   h.a = cover(h.d, px);
-  h.t = t + (tube && k != 0 ? ext.y : (k == 0 ? ext.x : (k == 1 ? ext.y : ext.z))) / max(abs(pk), 0.05);
-  h.q = q;
+  h.t = t + rise / max(abs(pk), 0.05);
+  // The point on that face (patterns and wear read it), not on the centre plane.
+  h.q = q + ax * toward * rise;
   h.edge = -h.d;
   return h;
 }

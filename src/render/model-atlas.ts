@@ -15,7 +15,7 @@
  *   H8 … H8+MODEL_BINS−1: the bins — the bounds cut into MODEL_BINS slices along x, each the set of parts that reach
  *       into it, 16 parts a float (parts 0–15, 16–31, 32–47, 48–63): a pixel visits only the parts of the slices its
  *       ray crosses (a rifle's barrel and its stock never meet the same pixel)
- * A part:
+ * A part (top first: packOrder):
  *   P0  centre x, y, z, bound radius (what it can cover, from its centre, its animation's reach included)
  *   P1  len, w0, w1, round
  *   P2  h0, h1, bevel, param
@@ -224,7 +224,18 @@ function putModel(out: Float32Array, m: ModelDef, row: number, materials: Readon
   }
 }
 
-/** Pack every model (in registry order: row = index + 1) and every material (row 0). */
+/**
+ * A model's parts as the atlas lists them: top first (by the highest point each can reach), so that in the loop a
+ * part wholly under a surface already opaque is skipped as often as can be (a magazine under the receiver seen from
+ * above). The order changes nothing else: parts are layered by their height, not their order.
+ */
+export function packOrder(m: ModelDef): ModelDef {
+  const tops = m.parts.map((p) => partBox(p, m).max[2]);
+  const order = m.parts.map((_, i) => i).sort((a, b) => tops[b]! - tops[a]! || a - b);
+  return { ...m, parts: order.map((i) => m.parts[i]!) };
+}
+
+/** Pack every model (in registry order: row = index + 1; its parts in packOrder) and every material (row 0). */
 export function packAtlas(models: readonly ModelDef[], materials: readonly MaterialDef[]): AtlasData {
   if (materials.length > MAX_MATERIALS) throw new Error(`${materials.length} materials (at most ${MAX_MATERIALS})`);
   const index = new Map(materials.map((m, i) => [m.id, i] as const));
@@ -234,7 +245,7 @@ export function packAtlas(models: readonly ModelDef[], materials: readonly Mater
   materials.forEach((m, i) => putMaterial(data, m, i));
   models.forEach((m, i) => {
     check(m, index);
-    putModel(data, m, i + 1, index);
+    putModel(data, packOrder(m), i + 1, index);
   });
   return { width, height, data };
 }
