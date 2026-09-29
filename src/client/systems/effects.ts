@@ -9,10 +9,13 @@
  * whiteout). Enemies' effects the local eye cannot see are not drawn (the
  * fog of war); explosion light always is.
  */
+import { CATEGORIES, ITEMS } from "../../sim/content";
 import { THROW } from "../../sim/grenade-throw";
-import { throwArc } from "../../sim/grenades";
-import { readyThrow } from "../../sim/items/legacy";
+import { grenadeOf, throwArc } from "../../sim/grenades";
+import { heldDef, pickOf } from "../../sim/items/inventory";
+import type { ThrowAction } from "../../sim/items/types";
 import { throwHeight } from "../../sim/stance";
+import type { Soldier } from "../../sim/state";
 import { registerDebug } from "../debug-ext";
 import { ShownVitals } from "../shown-vitals";
 import { darkness } from "../sky";
@@ -92,8 +95,10 @@ export function effectsSystem(): ClientSystem {
         arc: (x: number, y: number) => {
           const s = ctx.sim.soldier(ctx.localId);
           if (!s) return null;
-          // The grenade in hand's, else the belt's selected one (the HE's, carrying none).
-          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y), z: throwHeight(s, THROW.height) }, readyThrow(s) ?? "he");
+          // The grenade in hand's, else the belt's selected one (the first throw there is, carrying none).
+          const fire = readyThrow(s);
+          if (!fire) return null;
+          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y), z: throwHeight(s, THROW.height) }, grenadeOf(fire.projectile));
           return { end: a.end, bounces: a.bounces.length, rested: a.rested };
         },
       });
@@ -130,6 +135,18 @@ export function effectsSystem(): ClientSystem {
       vitals = null;
     },
   };
+}
+
+/** The throw a soldier would make: the one in hand, else a belt's selected throw, else the first throw item there is. */
+function readyThrow(s: Soldier): ThrowAction | null {
+  const inHand = heldDef(s).fire;
+  if (inHand?.kind === "throw") return inHand;
+  for (const c of CATEGORIES.all) {
+    const fire = c.cycles ? ITEMS.find(pickOf(s, c.index, { infiniteAmmo: true })?.def ?? "")?.fire : undefined;
+    if (fire?.kind === "throw") return fire;
+  }
+  for (const d of ITEMS.all) if (d.fire?.kind === "throw") return d.fire;
+  return null;
 }
 
 /** `__echo.ext.effects.stats()`: what the effects hold and have done. */

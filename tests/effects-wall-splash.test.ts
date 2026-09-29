@@ -8,7 +8,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { DRIED, DRY_STEPS, WALL_BLOOD, blowScale, splashStamps } from "../src/client/systems/effects-wall-blood";
-import { SPLASH, SPLASH_LOOK, arriving, exitPoint, planSplash, type SplashHit, type SplashPattern } from "../src/client/wall-splash";
+import { SPLASH, arriving, exitPoint, planSplash, type SplashHit, type SplashLook, type SplashPattern } from "../src/client/wall-splash";
+import { lookOf } from "../src/client/looks";
 import { footOf, planDrips } from "../src/client/wall-splash-marks";
 import { DECAL_KIND } from "../src/render/decals";
 import { FACE_SIDE } from "../src/render/face-layout";
@@ -48,7 +49,9 @@ const MAP = new GameMap(
 
 const NORTH = -Math.PI / 2;
 const SOUTH = Math.PI / 2;
-const carbine = SPLASH_LOOK.carbine;
+/** A gun's exit-wound spray, from its look. */
+const splashLook = (gun: string): SplashLook => lookOf(gun)!.gun!.splash;
+const carbine = splashLook("carbine");
 
 /** A blow travelling along `angle` into a body standing at (x, y): it enters on the near side, at chest height. */
 function hitAt(x: number, y: number, angle: number, z = AIM_HEIGHT): SplashHit {
@@ -216,8 +219,8 @@ describe("the pattern's shape", () => {
 describe("drips and the pool at the wall's foot", () => {
   test("drips start on the pattern's faces and run down to the face's bottom at most", () => {
     const p = main(hitAt(7.5, 3.45, NORTH));
-    const drips = planDrips(p, SPLASH_LOOK.longshot, 1, seq());
-    expect(drips.length).toBeGreaterThanOrEqual(SPLASH_LOOK.longshot.drips[0]);
+    const drips = planDrips(p, splashLook("longshot"), 1, seq());
+    expect(drips.length).toBeGreaterThanOrEqual(splashLook("longshot").drips[0]);
     for (const d of drips) {
       expect(p.faces).toContain(d.face);
       expect(d.u).toBeGreaterThanOrEqual(0);

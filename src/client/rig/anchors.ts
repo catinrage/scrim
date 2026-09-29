@@ -2,8 +2,8 @@
  * ANCHOR CONTRACT (soldier ↔ effects): where the muzzle and the ejection port
  * of the weapon in a soldier's hands are, in world space, with the direction
  * a flash or a tracer leaves along (muzzle) and a casing is thrown (port:
- * out to the right, a little up and back). Derived from the weapon geometry
- * (holds.ts, from sim/weapons-data's hold styles) and the rig pose the soldier
+ * out to the right, a little up and back). Derived from the item's anchors
+ * (its look's model's, client/looks; its hold, holds.ts) and the rig pose the soldier
  * system publishes every frame (in body space: rig/space.ts takes it to the
  * world, draw scale included); without a pose (a soldier the rig has not
  * drawn yet, tests, a server) they fall back to the weapon at its ready
@@ -20,11 +20,12 @@
  *
  * Pure apart from reading the live-pose table the soldier system fills.
  */
-import { heldWeapon } from "../../sim/items/legacy";
+import { held } from "../../sim/items/inventory";
+import type { ItemId } from "../../sim/items/types";
 import type { Soldier } from "../../sim/state";
-import type { WeaponId } from "../../sim/types";
+import { FALLBACK_ITEM, itemAnchors, lookOf } from "../looks";
 import type { RigPose } from "./body";
-import { holdFor, WEAPON_GEOMETRY, weaponPoint, type WPoint } from "./holds";
+import { holdFor, weaponPoint, type WeaponGeometry, type WPoint } from "./holds";
 import { toBody, worldDir, worldPoint } from "./space";
 
 export interface Anchor {
@@ -54,35 +55,41 @@ export const clearPoses = (): void => LIVE.clear();
 /** What the anchors need of a soldier (a full Soldier will do: its inventory says what is in hand). */
 export type Holder = Pick<Soldier, "id" | "x" | "y" | "aim"> & Partial<Pick<Soldier, "items" | "hand">>;
 
-function inHand(soldier: Holder): WeaponId {
-  return (soldier.items && soldier.hand !== undefined ? heldWeapon({ items: soldier.items, hand: soldier.hand }) : null) ?? "carbine";
+/** What is in the soldier's hands, as its anchors are found: an item with a look, else the fallback's (FALLBACK_ITEM). */
+function inHand(soldier: Holder): ItemId {
+  const it = soldier.items && soldier.hand !== undefined ? held({ items: soldier.items, hand: soldier.hand }) : undefined;
+  return it && itemAnchors(it.def) ? it.def : FALLBACK_ITEM;
 }
+
+/** An item's anchors; an item without them (no look) stands in with the fallback's. */
+const anchorsFor = (weapon: ItemId): WeaponGeometry => itemAnchors(weapon) ?? itemAnchors(FALLBACK_ITEM)!;
 
 function anchorAt(
   soldier: Holder,
-  weapon: WeaponId,
+  weapon: ItemId,
   aim: number,
   pose: RigPose | null | undefined,
-  point: (id: WeaponId) => WPoint,
+  point: (g: WeaponGeometry) => WPoint,
   side: (yaw: number, pitch: number) => [number, number, number],
   out?: Anchor,
 ): Anchor {
   // Worked out in body space (the rig's), then taken to the world (rig/space.ts).
   const w = pose?.weapon;
+  const g = anchorsFor(weapon);
   let at: { x: number; y: number; z: number };
   let dir: [number, number, number];
   if (w && w.id === weapon) {
-    at = weaponPoint(w.origin, w.yaw, w.pitch, point(weapon));
+    at = weaponPoint(w.origin, w.yaw, w.pitch, point(g));
     dir = side(w.yaw, w.pitch);
   } else {
     // No pose for that weapon: it sits at its ready hold (the rig's pose standing still), along the aim.
-    const hold = holdFor(weapon);
+    const hold = holdFor(lookOf(weapon) ? weapon : FALLBACK_ITEM);
     const c = Math.cos(aim);
     const s = Math.sin(aim);
     const x = toBody(soldier.x);
     const y = toBody(soldier.y);
     const origin = { x: x + c * hold.forward - s * hold.right, y: y + s * hold.forward + c * hold.right, z: hold.up };
-    at = weaponPoint(origin, aim, 0, point(weapon));
+    at = weaponPoint(origin, aim, 0, point(g));
     dir = side(aim, 0);
   }
   const p = worldPoint(at);
@@ -97,12 +104,15 @@ function anchorAt(
   return a;
 }
 
-const MUZZLES: Readonly<Record<WeaponId, WPoint>> = Object.fromEntries(
-  Object.entries(WEAPON_GEOMETRY).map(([id, g]) => [id, { x: g.muzzle, y: 0, z: g.bore }]),
-) as Record<WeaponId, WPoint>;
-const muzzlePoint = (id: WeaponId): WPoint => MUZZLES[id];
-const portPoint = (id: WeaponId): WPoint => WEAPON_GEOMETRY[id].port;
-const wellPoint = (id: WeaponId): WPoint => WEAPON_GEOMETRY[id].magWell;
+/** Each model's muzzle point, made once (asked every shot, and every frame for a flashlight). */
+const MUZZLES = new WeakMap<WeaponGeometry, WPoint>();
+function muzzlePoint(g: WeaponGeometry): WPoint {
+  let p = MUZZLES.get(g);
+  if (!p) MUZZLES.set(g, (p = { x: g.muzzle, y: 0, z: g.bore }));
+  return p;
+}
+const portPoint = (g: WeaponGeometry): WPoint => g.port;
+const wellPoint = (g: WeaponGeometry): WPoint => g.magWell;
 const down = (): [number, number, number] => [0, 0, -1];
 
 const along = (yaw: number, pitch: number): [number, number, number] => [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)];
@@ -121,12 +131,12 @@ function ejectDir(yaw: number, pitch: number): [number, number, number] {
 }
 
 /** The muzzle of the weapon in hand: where the flash and tracer start, and the barrel's direction. */
-export function muzzleAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
+export function muzzleAnchor(soldier: Holder, weapon: ItemId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
   return anchorAt(soldier, weapon, aim, pose, muzzlePoint, along, out);
 }
 
 /** The ejection port of the weapon in hand: where a casing appears, and the way it is thrown. */
-export function ejectAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
+export function ejectAnchor(soldier: Holder, weapon: ItemId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
   return anchorAt(soldier, weapon, aim, pose, portPoint, ejectDir, out);
 }
 
@@ -135,6 +145,6 @@ export function ejectAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier),
  * gun on a reload (`reload` stage magOut), falling straight down. For a
  * shotgun, its loading port.
  */
-export function magAnchor(soldier: Holder, weapon: WeaponId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
+export function magAnchor(soldier: Holder, weapon: ItemId = inHand(soldier), aim = soldier.aim, pose: RigPose | null | undefined = livePose(soldier.id), out?: Anchor): Anchor {
   return anchorAt(soldier, weapon, aim, pose, wellPoint, down, out);
 }

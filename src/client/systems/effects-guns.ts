@@ -11,13 +11,14 @@ import type { GameMap } from "../../sim/game-map";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
-import { AIM_HEIGHT, type WeaponId } from "../../sim/types";
+import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
 import { ejectAnchor, muzzleAnchor } from "../rig/anchors";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
-import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_LOOK, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale, type GunLook } from "./effects-palette";
+import { FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
+import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale } from "./effects-palette";
 
 /** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
 export { TRACER_SPEED };
@@ -47,17 +48,17 @@ const SIGHT_STEP = 0.5;
 /** A bullet starts at the shot's drawn muzzle when the sim's muzzle is within this of it (m). */
 const MUZZLE_MATCH = 1.2;
 
-function lookOf(weapon: WeaponId): GunLook | undefined {
-  return GUN_LOOK[weapon];
-}
+/** A gun's shots, by its look (none: an item that does not shoot, or has no look). */
+const gunLook = (item: ItemId): GunLook | undefined => lookOf(item)?.gun;
 
-/** A shot: flash, light, smoke, casing, kick. */
+/** A shot: flash, light, smoke, casing, kick — as the gun's look (client/looks) says. */
 export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   fx.count("shot");
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
-  const look = lookOf(e.weapon);
-  if (!s || !look) return;
+  const item = lookOf(e.weapon);
+  const look = item?.gun;
+  if (!s || !item || !look) return;
   const local = s.id === ctx.localId;
   const dx = Math.cos(e.angle);
   const dy = Math.sin(e.angle);
@@ -89,7 +90,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   ctx.lit.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, hot), alpha: 0.9, kind: LIT_KIND.Flare, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
   const bloom = (FLASH_BLOOM_DAY + (0.3 - FLASH_BLOOM_DAY) * fx.dark) * k;
   glow.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, bloom), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
-  const sparks = fx.budget(glow, e.weapon === "scattergun" ? 7 : 3, TIER.Cosmetic);
+  const sparks = fx.budget(glow, FIRE_STYLES[item.fire].muzzleSparks, TIER.Cosmetic);
   for (let i = 0; i < sparks; i++) {
     const a = e.angle + rng.range(-0.35, 0.35);
     const v = rng.range(5, 11);
@@ -118,7 +119,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
 }
 
 /** Brass (or a shotgun hull) out of the port, to the right, tumbling. */
-export function ejectCasing(fx: FxEnv, s: Soldier, weapon: WeaponId, look: GunLook): void {
+export function ejectCasing(fx: FxEnv, s: Soldier, weapon: ItemId, look: GunLook): void {
   const c = look.casing;
   const { ctx, rng } = fx;
   if (!c || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
@@ -169,7 +170,7 @@ function endHeight(map: GameMap, e: SimEventMap["bullet"], ux: number, uy: numbe
 export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   fx.count("bullet");
   const { ctx, rng } = fx;
-  const look = lookOf(e.weapon);
+  const look = gunLook(e.weapon);
   const pathLen = Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
   if (pathLen < 0.05) return;
   const m = fx.muzzles.get(e.soldierId);
@@ -200,7 +201,7 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   const passed = fx.nearMiss.delete(e.soldierId);
   const bright = e.tracer || passed;
   // Pellets keep their short, thin look even on a tracer shot (a fan of twelve bright rounds is a laser show).
-  const pellet = e.weapon === "scattergun";
+  const pellet = firesPellets(e.weapon);
   const style = pellet ? TRACER_LOOK.pellet : bright ? TRACER_LOOK.bright : TRACER_LOOK.plain;
   const w = look?.tracer ?? 1;
   const k = rng.range(0.9, 1.1) * (pellet && bright ? 1.25 : 1);
@@ -242,7 +243,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
   fx.count("magOut");
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
-  const mag = lookOf(e.weapon)?.mag;
+  const mag = gunLook(e.weapon)?.mag;
   if (!s || !mag || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
   const c = Math.cos(s.aim);
   const sn = Math.sin(s.aim);
