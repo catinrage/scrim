@@ -269,7 +269,7 @@ export interface AmmoUse {
   /** Spare rounds a fresh one comes with. */
   readonly reserve: number;
   readonly reload: ReloadDef;
-  /** Rounds per second it recharges by itself (the laser rifle's cell). */
+  /** Rounds per second its magazine refills by itself while it is not being fired (the laser rifle's cell: sim/items/regen.ts). */
   readonly regen?: number;
 }
 
@@ -333,8 +333,11 @@ export interface Passive {
   readonly doses?: Readonly<Partial<Record<StatusId, number>>>;
   /** A riot shield. */
   readonly block?: { readonly arc: number; readonly types: readonly DamageTypeId[]; readonly scale: number };
-  /** s of use (night vision). */
+  /** s of use (night vision): it drains while on, and switches off flat. */
   readonly battery?: number;
+  // appended (foundation P3c)
+  /** s of battery back per second while off (absent: it never recharges by itself). */
+  readonly recharge?: number;
 }
 
 /**

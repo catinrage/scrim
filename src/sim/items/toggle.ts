@@ -12,7 +12,7 @@
  * is toggled by `Command.equip`, the slot it is worn in (WORN_SLOTS: face,
  * eyes, arm), over its `worn.toggle` time — the same channel, the same
  * `toggle` event. While it is on its passive works (sim/items/passives.ts;
- * a battery drains: sim/items/carry.ts). One whose battery is flat will not
+ * a battery drains: sim/items/regen.ts). One whose battery is flat will not
  * switch on.
  */
 import { ITEMS } from "../content";
@@ -21,6 +21,7 @@ import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
 import { startChannel } from "./channel";
 import type { ItemInstance } from "./inventory";
+import { canSwitchOn } from "./regen";
 import { WORN_SLOTS, type ItemDef, type ToggleAction } from "./types";
 
 /** An item's toggle, if Fire or Alt is one. */
@@ -44,11 +45,10 @@ export const toggleBehaviour: ActionBehaviour<ToggleAction> = {
   },
 };
 
-/** A toggle of `what` would change `item`: a next mode to go to; a flat battery never switches on. */
+/** A toggle of `what` would change `item`: a next mode to go to; a flat battery never switches on (sim/items/regen.ts). */
 function changes(item: ItemInstance, def: ItemDef, what: ToggleAction["what"]): boolean {
   if (what === "mode") return (def.modes?.length ?? 0) > 1;
-  const battery = def.worn?.passive.battery;
-  return item.on || battery === undefined || item.mag > 0;
+  return item.on || canSwitchOn(item, def);
 }
 
 /** Toggle `item` now: its next mode, or on / off. Emits `toggle` (`soldierId`: who toggled it). */
