@@ -9,6 +9,11 @@
  * copies take the larger programs' register pressure away too, so clear
  * weather costs nothing.
  *
+ * The copies also leave out the light that crosses smoke (NO_SMOKE_LIGHT,
+ * smoke-lights round: glsl/smoke-light.ts): the full programs are drawn
+ * while the weather shows or a light's reach touches a smoke cloud
+ * (`lightsCrossSmoke`), so a frame with neither costs what it did before.
+ *
  * The copies are built with the others in the renderer's queue, before it
  * is ready: a driver that cannot really compile in the background (it says
  * it can, then blocks when asked how the link went) would otherwise freeze
@@ -16,11 +21,17 @@
  */
 import type { Program } from "./gl";
 
-/** The same GLSL with NO_WEATHER defined (right after its #version line). */
+/** The same GLSL with NO_WEATHER and NO_SMOKE_LIGHT defined (right after its #version line). */
 export function withoutWeather(src: string): string {
   const nl = src.indexOf("\n");
   if (!src.startsWith("#version") || nl < 0) throw new Error("withoutWeather: the source must start with a #version line");
-  return `${src.slice(0, nl + 1)}#define NO_WEATHER\n${src.slice(nl + 1)}`;
+  return `${src.slice(0, nl + 1)}#define NO_WEATHER\n#define NO_SMOKE_LIGHT\n${src.slice(nl + 1)}`;
+}
+
+/** Does any light of the frame cross smoke (FrameView.lights' smokeMask)? Then the full programs are drawn. */
+export function lightsCrossSmoke(lights: readonly { smokeMask?: number }[]): boolean {
+  for (let i = 0; i < lights.length; i++) if (lights[i]!.smokeMask) return true;
+  return false;
 }
 
 /** The label a weather-free copy is built under. */

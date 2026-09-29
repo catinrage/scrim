@@ -21,7 +21,7 @@ import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
-import { clearLabel, WeatherFreePrograms, withoutWeather } from "./weather-free";
+import { clearLabel, lightsCrossSmoke, WeatherFreePrograms, withoutWeather } from "./weather-free";
 import { GpuTimer } from "./gpu-timer";
 import { visibleEntities } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -294,9 +294,9 @@ export class Renderer implements ProgramRegistry {
     decals.stamp(view.decals, level);
     this.bindWorldTextures(level, decals);
 
-    // 3–6. The world, with the weather-free copies of its programs while the weather does not show
-    // (render/weather-free.ts).
-    this.weatherShows = weatherOnScene(view.weather);
+    // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
+    // light crosses smoke (render/weather-free.ts).
+    this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
     this.drawWorld(view);
 
     if (view.post.captureAfterimage) {
