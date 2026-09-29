@@ -12,7 +12,7 @@ import { marchReach, shadowEnd, sightAlong, type Reach, type SmokeDisc } from ".
 import { EYE_HEIGHT } from "../sim/types";
 import type { FrameStats } from "../client/system";
 import { DUMMY, type DummyEntity } from "../sim/dummies";
-import { PROJECTILE } from "../sim/grenades";
+import { PROJECTILE } from "../sim/projectiles/projectile";
 import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";

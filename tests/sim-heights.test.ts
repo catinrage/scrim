@@ -11,8 +11,9 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { TEST_YARD } from "../src/maps/test-yard";
-import { explodeHe } from "../src/sim/blast";
-import { popFlash } from "../src/sim/flash";
+import { FLASHBANG_POP, HE_BLAST } from "../src/sim/content/projectiles";
+import { blast } from "../src/sim/projectiles/blast";
+import { popFlash } from "../src/sim/projectiles/flash";
 import { BUTTON } from "../src/sim/command";
 import { MUZZLE_DISTANCE } from "../src/sim/items/wielder";
 import { GameMap } from "../src/sim/game-map";
@@ -21,7 +22,7 @@ import { clearLine, lineOfSight, soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { SOLID, SOLID_HEIGHT } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
-import type { ProjectileEntity } from "../src/sim/grenades";
+import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { SimRules, SmokeCloud, Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT, type GrenadeKind, type Team } from "../src/sim/types";
 import { addAt, arm, cmd, holdSlot, type Logged, of, runTicks } from "./sim-fixtures";
@@ -88,6 +89,9 @@ const grenade = (sim: Sim, kind: GrenadeKind, x: number, y: number, z: number, t
   bounces: 0,
   travelled: 0,
   armed: true,
+  age: 0,
+  dudAt: -1,
+  strike: -1,
 });
 
 /** A tile query that is solid only for low tiles (tops at or below chest height): which low tiles a segment crosses. */
@@ -348,22 +352,22 @@ describe("grenades and low cover (the same rule, in 3D)", () => {
     // Far behind the wall, eyes just this side of it: the line from the flash to the eyes clears the top.
     const sim = lanesSim();
     const near = addAt(sim, 9.5, y, { aim: 0 });
-    popFlash(sim, grenade(sim, "flash", 16.5, y, 0));
+    popFlash(sim, grenade(sim, "flash", 16.5, y, 0), FLASHBANG_POP);
     expect(blindness(near)).toBeGreaterThan(0.3);
     // At the foot of the wall's far side, eyes 4.5 m back: the line runs into the wall.
     const sim2 = lanesSim();
     const far = addAt(sim2, 5.5, y, { aim: 0 });
-    popFlash(sim2, grenade(sim2, "flash", 11.2, y, 0));
+    popFlash(sim2, grenade(sim2, "flash", 11.2, y, 0), FLASHBANG_POP);
     expect(blindness(far)).toBe(0);
     // The same flash in the open blinds.
     const sim3 = lanesSim();
     const open = addAt(sim3, 5.5, y - 1, { aim: 0 });
-    popFlash(sim3, grenade(sim3, "flash", 11.2, y - 1, 0));
+    popFlash(sim3, grenade(sim3, "flash", 11.2, y - 1, 0), FLASHBANG_POP);
     expect(blindness(open)).toBeGreaterThan(0.3);
     // A wall shields the far eyes whatever the geometry.
     const sim4 = lanesSim();
     const walled = addAt(sim4, 9.5, LANE.wall + 0.5, { aim: 0 });
-    popFlash(sim4, grenade(sim4, "flash", 16.5, LANE.wall + 0.5, 0));
+    popFlash(sim4, grenade(sim4, "flash", 16.5, LANE.wall + 0.5, 0), FLASHBANG_POP);
     expect(blindness(walled)).toBe(0);
   });
 
@@ -372,7 +376,7 @@ describe("grenades and low cover (the same rule, in 3D)", () => {
     const hurt = (gx: number, gz: number, sy = y): number => {
       const sim = lanesSim();
       const s = addAt(sim, 9.2, sy);
-      explodeHe(sim, grenade(sim, "he", gx, sy, gz));
+      blast(sim, grenade(sim, "he", gx, sy, gz), HE_BLAST);
       return 100 - s.hp;
     };
     expect(hurt(11.2, 0)).toBe(0);
