@@ -153,6 +153,21 @@ function launcher(id: string, projectile: string, speed: number, pitch: Projecti
   };
 }
 
+/** A throwable bottle (a Molotov's throw, its fire aside): pinned on Fire, thrown at the cursor on its release. */
+export const BOTTLE_ITEM: ItemDef = {
+  id: "test-bottle-item",
+  name: "Test bottle",
+  category: "grenade",
+  tags: ["grenade"],
+  weight: 0.6,
+  runSpeed: 4.9,
+  drawTime: 0.45,
+  stack: 1,
+  droppable: false,
+  aim: "floor",
+  fire: { kind: "throw", projectile: BOTTLE.id, pin: 0.2, swing: 0.35, redraw: 0.6 },
+};
+
 /** A grenade launcher (low arcs onto the aim point), a mortar (high arcs), an RPG (level). */
 export const GL = launcher("test-gl", ROUND_40MM.id, 76, "solve-low", [ROUND.id, SLUG_ROUND.id]);
 export const MORTAR = launcher("test-mortar", SHELL.id, 40, "solve-high", ["9mm"]);
@@ -160,4 +175,4 @@ export const RPG = launcher("test-rpg", ROCKET.id, 25, "level", ["9mm"]);
 
 for (const d of [ROCKET, ROUND_40MM, SHELL, SLUG, SKIPPER, PROX, BOTTLE]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
 for (const a of [ROUND, SLUG_ROUND]) if (!AMMO.has(a.id)) AMMO.add(a);
-for (const d of [GL, MORTAR, RPG]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+for (const d of [GL, MORTAR, RPG, BOTTLE_ITEM]) if (!ITEMS.has(d.id)) ITEMS.add(d);

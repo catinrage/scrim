@@ -81,17 +81,21 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
   const pistol = style === "mag-pistol";
   const gun = tilt(0, 0.97, 0.12, pistol ? { forward: -0.14, right: -0.03, up: -0.05, yaw: -0.5, pitch: 0.3 } : { forward: -0.07, right: -0.04, up: 0.03, yaw: -0.36, pitch: 0.12 });
   const boltByRight = style === "bolt-right";
+  // A magazine well over the bore is a magazine on top (the P90's): the off hand lifts it off and sets the new one
+  // down from above; any other is pulled out downward and pushed up in.
+  const out = w.z > g.bore ? 1 : -1;
+  const off = (d: number): number => w.z + out * d;
   const left: HandKeys = [
     [0, onGun(s.x, s.y, s.z)],
-    [0.1, onGun(w.x, w.y, w.z - 0.06)],
-    [0.2, onGun(w.x, w.y - 0.02, w.z - 0.13)],
+    [0.1, onGun(w.x, w.y, off(0.06))],
+    [0.2, onGun(w.x, w.y - 0.02, off(0.13))],
     [0.27, onBody(0.24, -0.06, 1.0)],
     [0.4, POUCH],
     [0.46, POUCH],
-    [0.58, onGun(w.x, w.y, w.z - 0.15)],
-    [0.64, onGun(w.x, w.y, w.z - 0.045)],
-    [0.68, onGun(w.x, w.y, w.z - 0.02)],
-    [0.76, onGun(w.x, w.y - 0.02, w.z - 0.06)],
+    [0.58, onGun(w.x, w.y, off(0.15))],
+    [0.64, onGun(w.x, w.y, off(0.045))],
+    [0.68, onGun(w.x, w.y, off(0.02))],
+    [0.76, onGun(w.x, w.y - 0.02, off(0.06))],
     ...(boltByRight
       ? ([[0.9, onGun(s.x, s.y, s.z)]] as const)
       : ([
