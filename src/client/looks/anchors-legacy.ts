@@ -1,13 +1,12 @@
 /**
- * Today's models' anchors (the numbers the weapon shader draws, in the weapon
- * frame: origin at the firing hand's grip, x along the barrel, y to the
- * right, z up): where the rig puts the hands and the effects find the muzzle,
- * the ejection port and the magazine well, how far the action travels and
- * how hard the gun kicks. By model id: a look names its model, and its
- * anchors are the model's (client/looks/index.ts `anchorsOf`). The model
- * atlas (P7b) carries them in its models (`ModelDef.anchors`); until then
- * they live here, and client/rig/holds.ts still exports them as
- * WEAPON_GEOMETRY.
+ * Today's models' anchors (in the weapon frame: origin at the firing hand's
+ * grip, x along the barrel, y to the right, z up): where the rig puts the
+ * hands and the effects find the muzzle, the ejection port and the magazine
+ * well, how far the action travels and how hard the gun kicks. Each of
+ * today's models — the originals (model-legacy.ts) and their ports to parts
+ * (model-guns.ts, model-grenades.ts) — carries its item's here as its
+ * `anchors`; a look's are its model's (index.ts `anchorsOf`). The rig
+ * exports them as WEAPON_GEOMETRY (client/rig/holds.ts).
  */
 import type { WeaponGeometry, WPoint } from "../rig/holds";
 import type { ModelId } from "./types";
@@ -88,6 +87,3 @@ export const LEGACY_ANCHORS = {
   flash: grenadeGeometry(),
   smoke: grenadeGeometry(),
 } satisfies Readonly<Record<ModelId, WeaponGeometry>>;
-
-/** The weapon shader's kinds (render/glsl/entity-weapon.ts; P7b's atlas rows replace them), by model. */
-export const LEGACY_KINDS: Readonly<Record<ModelId, number>> = { carbine: 1, scattergun: 2, longshot: 3, sidearm: 4, knife: 5, he: 6, flash: 7, smoke: 8 };

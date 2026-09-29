@@ -21,11 +21,9 @@
  * or a fresh one a rack hands out.
  */
 import { moveCircle } from "./collision";
-import { ITEMS } from "./content";
 import { RACK_DEFAULTS } from "./content/kits";
 import type { SimContext } from "./context";
 import { newItem, type ItemInstance } from "./items/inventory";
-import { weaponId } from "./items/legacy";
 import type { ItemId } from "./items/types";
 import { nextRandom } from "./random";
 import type { Soldier } from "./state";
@@ -171,7 +169,7 @@ export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle
   const vy = Math.sin(angle) * fling.speed;
   const spin = (nextRandom(ctx.state) * 2 - 1) * MAX_SPIN;
   const d = ctx.world.spawn(PICKUP, { x: s.x, y: s.y, z: HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
-  ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: weaponId(ITEMS.get(item.def)), x: d.x, y: d.y, vx, vy });
+  ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.def, x: d.x, y: d.y, vx, vy });
   const loose = ctx.world.all(PICKUP).filter((x) => x.rack < 0);
   if (loose.length > MAX_DROPS) ctx.world.remove(loose[0]!, "evicted");
 }

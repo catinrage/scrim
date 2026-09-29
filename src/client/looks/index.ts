@@ -11,10 +11,10 @@
  */
 import { Registry } from "../../sim/registry";
 import type { WeaponGeometry } from "../rig/holds";
-import { LEGACY_ANCHORS, LEGACY_KINDS } from "./anchors-legacy";
 import { FIRE_STYLES, type FireStyle } from "./fire-styles";
 import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
+import { MODELS } from "./models";
 import type { IconDef, IconId, ItemLook, ModelId } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS);
@@ -41,24 +41,13 @@ export function iconOf(source: string): IconId {
   return icon !== undefined && ICONS.find(icon) ? icon : WORLD_ICON;
 }
 
-/** Models' anchors by model id (P7b: the model atlas's own). */
-const ANCHORS: Readonly<Record<ModelId, WeaponGeometry | undefined>> = LEGACY_ANCHORS;
-/** Weapon shader kinds by model id. */
-const KINDS: Readonly<Record<ModelId, number | undefined>> = LEGACY_KINDS;
-
-/** A model's anchors: the rig's grips and the effects' muzzle, port and magazine well (undefined: a model without them). */
-export const anchorsOf = (model: ModelId): WeaponGeometry | undefined => ANCHORS[model];
+/** A model's anchors (MODELS, the model atlas's: P7b): the rig's grips and the effects' muzzle, port and magazine well (undefined: an unknown model, or one without them). */
+export const anchorsOf = (model: ModelId): WeaponGeometry | undefined => MODELS.find(model)?.anchors;
 
 /** The anchors of the model item `item` is drawn with (undefined: no look, or its model has none). */
 export function itemAnchors(item: string | null | undefined): WeaponGeometry | undefined {
   const look = lookOf(item);
   return look ? anchorsOf(look.model) : undefined;
-}
-
-/** Which of the weapon shader's hand-written looks draws item `item` (0: none; P7b's atlas rows take over). */
-export function weaponKindOf(item: string | null | undefined): number {
-  const look = lookOf(item);
-  return (look && KINDS[look.model]) ?? 0;
 }
 
 /**

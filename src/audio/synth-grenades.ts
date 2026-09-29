@@ -93,7 +93,7 @@ export const flashbang: Recipe = (c, out, t, cue) => {
 };
 
 /** Smoke: a pop, then a long hiss of gas with a low rush and a few sputters. */
-export const smoke: Recipe = (c, out, t, cue) => {
+export const cloud: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   c.burst(out, t, { freq: 1200, q: 1, attack: 0.001, decay: 0.03, gain: 0.25 * g });
   c.burst(out, t + 0.05, { type: "highpass", freq: 3800, q: 0.7, attack: 0.35, decay: 3.8, gain: 0.17 * g });

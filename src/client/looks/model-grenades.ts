@@ -6,7 +6,7 @@
  * the pull ring. Drawn in the hand, and on the floor beside the originals in
  * the arsenal scenario.
  */
-import { WEAPON_GEOMETRY } from "../rig/holds";
+import { LEGACY_ANCHORS } from "./anchors-legacy";
 import { ball, box, P, ring, tube } from "./model-parts";
 import type { ModelDef, PartDef } from "./model-types";
 
@@ -24,14 +24,14 @@ function fuze(x0: number, z0: number, x1: number, z1: number): PartDef[] {
 
 const HE: ModelDef = {
   id: "he",
-  anchors: WEAPON_GEOMETRY.he,
+  anchors: LEGACY_ANCHORS.he,
   rest: { roll: 0 },
   parts: [ball(P(-0.004, 0, 0), { mat: "paint-olive", r: 0.035, ry: 0.032, rz: 0.032, detail: "grid", n: 8 }), ...fuze(0.028, 0.012, -0.014, 0.033)],
 };
 
 const FLASH: ModelDef = {
   id: "flash",
-  anchors: WEAPON_GEOMETRY.flash,
+  anchors: LEGACY_ANCHORS.flash,
   rest: { roll: 0 },
   parts: [
     tube(-0.046, 0.03, { mat: "paint-grey", r: 0.0245, solid: true, bevel: 0.002, detail: "holes", n: 6 }),
@@ -43,7 +43,7 @@ const FLASH: ModelDef = {
 
 const SMOKE: ModelDef = {
   id: "smoke",
-  anchors: WEAPON_GEOMETRY.smoke,
+  anchors: LEGACY_ANCHORS.smoke,
   rest: { roll: 0 },
   parts: [
     tube(-0.05, 0.034, { mat: "paint-green", r: 0.0305, solid: true, bevel: 0.003 }),

@@ -6,7 +6,7 @@ import { nextRandom } from "../src/sim/random";
 import { MIN_DEAD_TIME } from "../src/sim/respawn";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, emptySlot, handSlot, hold, type Logged, of, rangeSim, runTicks, slotItem } from "./sim-fixtures";
 import { DIAG } from "./sim-yards";
 import { addPickup, loose, pickups, racks } from "./world-fixtures";

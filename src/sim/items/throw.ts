@@ -20,11 +20,10 @@
 import type { SimContext } from "../context";
 import { THROW, throwLaunch } from "../grenade-throw";
 import { throwHeight } from "../stance";
-import { FUSE, spawnGrenade, type ProjectileEntity } from "../grenades";
+import { FUSE, grenadeOf, spawnGrenade, type ProjectileEntity } from "../grenades";
 import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
 import { carried, type ItemInstance } from "./inventory";
-import { grenadeItem, grenadeKind } from "./legacy";
 import { useUp } from "./switching";
 import type { ThrowAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
@@ -56,7 +55,7 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance 
     if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !carried(item, ctx.state.rules)) return;
     h.grenadeHold = 1;
     h.actionTimer = action.pin;
-    ctx.emit("pin", { soldierId: w.id, kind: grenadeItem(item.def), ...mountOf(w) });
+    ctx.emit("pin", { soldierId: w.id, kind: item.def, ...mountOf(w) });
     return;
   }
   if (held || h.actionTimer > 0) return;
@@ -65,13 +64,13 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance 
 
 /** The grenade in hand (one of `item`) leaves it, from the wielder's centre, toward its aim point (sim/grenade-throw.ts). */
 export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: ItemInstance, action: ThrowAction): ProjectileEntity {
-  // The grenade on the belt that is in hand, and what flies.
-  const kind = grenadeItem(item.def);
-  const flies = grenadeKind(action.projectile);
+  // The grenade on the belt that is in hand, and what flies (today's three until P4 brings projectiles).
+  const kind = item.def;
+  const flies = grenadeOf(action.projectile);
   // From the hand: lower crouched (sim/stance.ts), THROW.height standing.
   const b = throwLaunch(ctx.map, { x: w.x, y: w.y, aim: w.aim, aimDist: w.aimDist, z: throwHeight(s, THROW.height) }, FUSE[flies]);
   const spinRate = THROW_SPIN * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
-  const g = spawnGrenade(ctx, { kind: flies, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, fuse: FUSE[flies], spinRate });
+  const g = spawnGrenade(ctx, { kind: flies, item: kind, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, fuse: FUSE[flies], spinRate });
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
   w.hands.grenadeHold = 0;
   // One fewer on the belt (not with infinite ammo): the next of it is raised after `redraw`, or the belt moves on.

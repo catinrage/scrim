@@ -48,7 +48,7 @@ export type CueName =
   | "debris"
   | "flashbang"
   | "tinnitus"
-  | "smoke"
+  | "cloud"
   | "death"
   | "dummyFall"
   | "dummyUp"
@@ -125,8 +125,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   debris: { kind: "grenade", reach: r(5, 45), dur: 2.4, reverb: 0.2 },
   flashbang: { kind: "blast", reach: r(12, 140), dur: 1.8, reverb: 0.5 },
   tinnitus: { kind: "ui", reach: r(1, 1), dur: 0, reverb: 0 },
-  // A big, long event of its own (blast voices), never crowded out by the canister's bounces.
-  smoke: { kind: "blast", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
+  // A smoke cloud starting (the canister's pop and hiss): a big, long event of its own (blast voices), never crowded
+  // out by the canister's bounces.
+  cloud: { kind: "blast", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
   death: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },
@@ -345,7 +346,7 @@ const HANDLERS: Handlers = {
   // The light is seen, not heard: the bang's ringing comes with the `deafened` status (below).
   blind: silent,
   smoke(e, _w, out) {
-    out.push(cue("smoke", e.x, e.y, { weapon: e.item ?? null, amount: e.duration }));
+    out.push(cue("cloud", e.x, e.y, { weapon: e.item ?? null, amount: e.duration }));
   },
   drop(e, w, out) {
     const x = e.x + e.vx * DROP_TIME;

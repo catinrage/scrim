@@ -9,7 +9,7 @@
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
-import { shownSource, type DamageInfo } from "./damage/damage";
+import type { DamageInfo } from "./damage/damage";
 import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
 import { held, NO_ITEM, unstow, type ItemInstance } from "./items/inventory";
@@ -50,7 +50,7 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
     victimId: victim.id,
     victimKind: "soldier",
     killerId: info.attackerId,
-    source: shownSource(info.source),
+    source: info.source,
     x: victim.x,
     y: victim.y,
     angle: info.angle,
