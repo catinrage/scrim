@@ -97,7 +97,8 @@ function ruins(b: MapBuilder): void {
   // The perch: a corner behind a low parapet, looking down the crossroads' road.
   b.block(rect(101, 47, 5, 1), "low");
   b.block(rect(101, 44, 1, 3), "low");
-  b.entity("item", 103.5, 45.5, 0, { item: "longshot" });
+  // The perch's prize: an AWP.
+  b.entity("item", 103.5, 45.5, 0, { item: "awp" });
   b.waypoint(107, 41).waypoint(113, 40).waypoint(103, 45);
 }
 

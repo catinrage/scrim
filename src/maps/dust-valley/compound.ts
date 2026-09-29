@@ -35,7 +35,7 @@ export function compound(b: MapBuilder): void {
   villa(b);
   garden(b);
   outbuildings(b);
-  b.entity("item", 96.5, 108.5, 0, { item: "longshot" });
+  b.entity("item", 96.5, 108.5, 0, { item: "ssg08" });
   b.entity("item", 90.5, 94.5, 0, { item: "aug" });
   for (const [x, y] of [[96, 90], [90, 95], [103, 95], [96, 108], [89, 108], [103, 108], [84, 92], [82, 101], [110, 92], [112, 104], [96, 116], [85, 116], [108, 116]] as const) b.waypoint(x, y);
 }

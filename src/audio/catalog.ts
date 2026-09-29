@@ -6,6 +6,7 @@
  */
 import { ARSENAL_SOUNDS } from "./catalog-arsenal";
 import type { Cue, CueName } from "./cues";
+import { PISTOL_SOUNDS } from "./catalog-pistols";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -130,6 +131,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   })),
   // The Phase 3 arsenal: every gun's shot, pump or bolt and reload, from its definition and look (catalog-arsenal.ts).
   ...ARSENAL_SOUNDS,
+  // The pistols' own: the USP-S bare, bursts, the R8's hammer, fan and empties, the selector, the thread.
+  ...PISTOL_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);
