@@ -7,11 +7,11 @@
  * and dust where they bounce. The smoke canister is drawn at its cloud once
  * the cloud starts (effects-blasts).
  */
-import { GRENADE } from "../../sim/grenade-physics";
-import { THROW } from "../../sim/grenade-throw";
+import { GRENADE } from "../../sim/projectiles/motion-bounce";
+import { THROW } from "../../sim/projectiles/throw";
 import { held, heldDef } from "../../sim/items/inventory";
 import { throwHeight } from "../../sim/stance";
-import { grenadeOf, PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
+import { grenadeOf, PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";

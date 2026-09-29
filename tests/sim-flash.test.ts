@@ -1,5 +1,5 @@
 /**
- * The flashbang rework (docs/ROADMAP.md, sim/flash.ts): the light — direct
+ * The flashbang rework (docs/ROADMAP.md, sim/projectiles/flash.ts): the light — direct
  * glare by facing and distance, reflected glare by distance and much
  * stronger indoors, blocked by a wall — gives `blinded`, partial when it is;
  * the bang — by distance only, weaker through walls — gives `deafened` and,
@@ -9,9 +9,9 @@ import { describe, expect, test } from "bun:test";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import { STATUSES } from "../src/sim/content";
 import { blindHold, blindness, deafness, DAZED, statusAmount } from "../src/sim/damage/status";
-import { BANG, blindHoldFor, dazeOf, enclosureAt, FLASH, flashBang, flashFacing, flashLight, popFlash } from "../src/sim/flash";
+import { BANG, blindHoldFor, dazeOf, enclosureAt, FLASH, flashBang, flashFacing, flashLight, popFlash } from "../src/sim/projectiles/flash";
 import { GameMap } from "../src/sim/game-map";
-import type { ProjectileEntity } from "../src/sim/grenades";
+import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";

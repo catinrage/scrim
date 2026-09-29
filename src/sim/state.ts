@@ -264,7 +264,7 @@ export interface SmokeCloud {
   // appended (feedback: CS2-style smoke carving, sim/smoke-carve.ts)
   /** Holes bullets and blasts cleared through it, filling back in (at most CARVE.max). */
   carves: SmokeCarve[];
-  // appended (fix round: the cloud drifts, sim/blast.ts SMOKE_DRIFT; x, y is its centre now)
+  // appended (fix round: the cloud drifts, sim/smoke-clouds.ts smokeDrift; x, y is its centre now)
   /** Where the canister lies, the cloud's start (absent on a cloud made by hand: its x, y at its first tick). */
   originX?: number;
   originY?: number;
@@ -369,7 +369,7 @@ export interface SimState {
   soldiers: Soldier[];
   smokes: SmokeCloud[];
   // appended (foundation P1: the world, sim/world/)
-  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/grenades.ts), weapons and racks (sim/drops.ts) … — in id order (sim/world/world.ts). */
+  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/projectiles/projectile.ts), weapons and racks (sim/drops.ts) … — in id order (sim/world/world.ts). */
   entities: Entity[];
   /** Next id for what the map places at populate (racks, item spawns: `World.place`), from MAP_IDS. */
   nextMapId: number;

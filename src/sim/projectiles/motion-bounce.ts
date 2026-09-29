@@ -26,16 +26,16 @@
  *   Below `rollSpeed` it stops hopping and rolls, slowing by the surface's
  *   ROLL_FRICTION until it rests (`resting`, never moved again).
  * - Round props (the map's `posts`) and bodies (passed in by the sim) are
- *   upright cylinders (sim/grenade-posts.ts), solved the same way: reaching
+ *   upright cylinders (sim/projectiles/posts.ts), solved the same way: reaching
  *   one's rim below its top is a wall bounce off its side; above a prop's
  *   top it flies over, lands on the top and rolls off the rim.
  *
  * `z` is the height of the body's lowest point: 0 on the floor, the tile's
  * top on a crate.
  */
-import { belowTop, insideRim, rimState, sideNormal, type Post } from "./grenade-posts";
-import { COVERED_ROOF_HEIGHT, type Surface } from "./map-types";
-import { TICK_DT } from "./types";
+import { belowTop, insideRim, rimState, sideNormal, type Post } from "./posts";
+import { COVERED_ROOF_HEIGHT, type Surface } from "../map-types";
+import { TICK_DT } from "../types";
 
 export const GRENADE = {
   /** m/s². */
@@ -153,7 +153,7 @@ export interface ArcPrediction {
  * The path a grenade leaving with `launch` will fly for `seconds` (its fuse,
  * say) or until it rests — exactly, since it runs the same physics (props
  * included; soldiers, who move, are not). Pure: the client calls it every
- * frame while a grenade is held (grenades.ts `throwArc`).
+ * frame while a grenade is held (projectiles/projectile.ts `throwArc`).
  */
 export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, seconds = 3): ArcPrediction {
   const b: GrenadeBody = { x: launch.x, y: launch.y, z: launch.z, vx: launch.vx, vy: launch.vy, vz: launch.vz, resting: launch.resting };
@@ -350,7 +350,7 @@ function cross(map: PhysicsMap, b: GrenadeBody, cx: number, cy: number, onX: boo
   else if (onY && blocks(map, cx, ny, b.z)) crossHit(b, 0, -sy, wallSurfaceOf(map, cx, ny), out);
 }
 
-/** The first rim of a prop or body the body reaches sooner than `limit` s (see grenade-posts.ts). */
+/** The first rim of a prop or body the body reaches sooner than `limit` s (see projectiles/posts.ts). */
 function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
   const found: { post: Post | null; t: number } = { post: null, t: limit };
   const reach = Math.hypot(b.vx, b.vy) * limit + 1e-6;

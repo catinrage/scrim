@@ -1,15 +1,15 @@
 /**
  * A grenade in hand (PLAN §4 "Grenades"): a throw action. Fire pulls the pin
  * (`pin`, the action's `pin` seconds to arm); keep holding to aim — the
- * client draws `throwArc()` (sim/grenades.ts) meanwhile — and let go to
+ * client draws `throwArc()` (sim/projectiles/projectile.ts) meanwhile — and let go to
  * throw (`throw`) at the aim point: one throw, whose strength is how far
- * away the aim point is (sim/grenade-throw.ts). Alt does nothing with a
+ * away the aim point is (sim/projectiles/throw.ts). Alt does nothing with a
  * grenade in hand. A tap throws as soon as the pin is out. Switching away
  * (or dying) puts the pin back. The fuse starts at the throw. The next
  * grenade is in hand `redraw` seconds later; after the last of a kind the
  * next kind comes up, after the last grenade the previous weapon. Infinite
  * ammo (the sandbox default) never uses one up. What a grenade does once it
- * has left the hand is sim/grenades.ts.
+ * has left the hand is sim/projectiles/projectile.ts.
  *
  * The grenade in hand is a stack on the soldier's belt (the item instance
  * `use` is given: sim/items/inventory.ts); a throw uses one up, and the
@@ -18,9 +18,9 @@
  * nothing).
  */
 import type { SimContext } from "../context";
-import { THROW, throwLaunch } from "../grenade-throw";
+import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
-import { FUSE, spawnGrenade, type ProjectileEntity } from "../grenades";
+import { FUSE, spawnGrenade, type ProjectileEntity } from "../projectiles/projectile";
 import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
 import { carried, type ItemInstance } from "./inventory";
@@ -63,7 +63,7 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance 
   throwGrenade(ctx, w, s, item, action);
 }
 
-/** The grenade in hand (one of `item`) leaves it, from the wielder's centre, toward its aim point (sim/grenade-throw.ts). */
+/** The grenade in hand (one of `item`) leaves it, from the wielder's centre, toward its aim point (sim/projectiles/throw.ts). */
 export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: ItemInstance, action: ThrowAction): ProjectileEntity {
   // The grenade on the belt that is in hand, and what flies.
   const kind = grenadeItem(item.def);

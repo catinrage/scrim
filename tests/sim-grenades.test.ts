@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { HE, heDamageAt, SMOKE_DURATION, SMOKE_RADIUS } from "../src/sim/blast";
+import { HE, heDamageAt } from "../src/sim/projectiles/blast";
+import { SMOKE_DURATION, SMOKE_RADIUS } from "../src/sim/smoke-clouds";
 import { BUTTON } from "../src/sim/command";
-import { THROW, throwSpeed } from "../src/sim/grenade-throw";
-import { FUSE, PIN_TIME, REDRAW_TIME, throwArc } from "../src/sim/grenades";
+import { THROW, throwSpeed } from "../src/sim/projectiles/throw";
+import { PIN_TIME, REDRAW_TIME } from "../src/sim/content/items-legacy";
+import { FUSE, throwArc } from "../src/sim/projectiles/projectile";
 import { lineOfSight } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";
-import type { ProjectileEntity } from "../src/sim/grenades";
+import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, holdSlot, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";

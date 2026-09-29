@@ -21,15 +21,15 @@
  * glint, the bots' memory of where it went off); the statuses announce
  * themselves (`status`, with where they came from).
  */
-import { smoothstep } from "../core/math";
+import { smoothstep } from "../../core/math";
 import { bangAt, deafen, type BangDef } from "./bang";
-import type { SimContext } from "./context";
-import { applyStatus, BLINDED, DAZED } from "./damage/status";
-import type { ProjectileEntity } from "./grenades";
-import { TILES_ONLY, traceLine } from "./hitscan";
-import type { GameMap } from "./game-map";
-import { lineOfSight } from "./los";
-import { eyeHeight } from "./stance";
+import type { SimContext } from "../context";
+import { applyStatus, BLINDED, DAZED } from "../damage/status";
+import type { ProjectileEntity } from "./projectile";
+import { TILES_ONLY, traceLine } from "../hitscan";
+import type { GameMap } from "../game-map";
+import { lineOfSight } from "../los";
+import { eyeHeight } from "../stance";
 
 export const FLASH = {
   /** The flash's height above the grenade (m). */
@@ -62,7 +62,7 @@ export const ENCLOSE = {
   full: 0.9,
 } as const;
 
-/** The flashbang's bang (sim/bang.ts: how a bang deafens), and the daze it leaves close by. */
+/** The flashbang's bang (sim/projectiles/bang.ts: how a bang deafens), and the daze it leaves close by. */
 export const BANG = {
   /** Whole up to `near` (m), none from `far`. */
   near: 2,
@@ -152,7 +152,7 @@ export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
         ctx.emit("blind", { soldierId: s.id, amount: light, fromX: g.x, fromY: g.y });
       }
     }
-    // Bang: `deafened` by distance, whichever way it faces, half through a wall (sim/bang.ts); close, a daze too.
+    // Bang: `deafened` by distance, whichever way it faces, half through a wall (sim/projectiles/bang.ts); close, a daze too.
     const daze = dazeOf(deafen(ctx, s, g.x, g.y, oz, BANG, dose));
     if (daze > 0) applyStatus(ctx, s, DAZED, daze, dose);
   }

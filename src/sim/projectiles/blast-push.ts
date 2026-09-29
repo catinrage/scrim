@@ -6,7 +6,7 @@
  * at PUSH.radius), if the blast reaches them through the height field (the
  * same 3D line as its damage, `clearLine`: walls stop it, a crate shields a
  * floor blast behind it). They then fly, tumble, bounce and settle with
- * their own physics (sim/drops.ts, sim/grenade-physics.ts); `push`
+ * their own physics (sim/drops.ts, sim/projectiles/motion-bounce.ts); `push`
  * announces each shove. Living soldiers get no knockback (gunplay stays
  * crisp): only their flinch and the camera shake.
  *
@@ -14,11 +14,11 @@
  * has — corpses, casings, magazines, chips, debris — by the same rule, with
  * the speeds PUSH suggests for them.
  */
-import type { SimContext } from "./context";
-import { PICKUP } from "./drops";
-import { PROJECTILE, type ProjectileEntity } from "./grenades";
-import type { HeightQuery } from "./los";
-import { clearLine } from "./los";
+import type { SimContext } from "../context";
+import { PICKUP } from "../drops";
+import { PROJECTILE, type ProjectileEntity } from "./projectile";
+import type { HeightQuery } from "../los";
+import { clearLine } from "../los";
 
 export const PUSH = {
   /** Nothing is pushed beyond this reach (m). */

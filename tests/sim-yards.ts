@@ -3,7 +3,7 @@
  * plus a few helpers to fly a grenade body outside a Sim.
  */
 import { GameMap } from "../src/sim/game-map";
-import { stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/grenade-physics";
+import { stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { TICK_DT } from "../src/sim/types";

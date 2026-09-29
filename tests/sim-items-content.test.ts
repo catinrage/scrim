@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src/sim/content";
-import { FUSE } from "../src/sim/grenades";
+import { FUSE } from "../src/sim/projectiles/projectile";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";

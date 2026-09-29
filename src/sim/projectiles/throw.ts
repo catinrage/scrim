@@ -10,7 +10,7 @@
  * ENDS at the aim point (`Command.aimDist`, clamped to THROW.maxRange): it
  * comes to rest there, or, thrown far and still rolling when its fuse runs
  * out, goes off there. The real throw then flies the real map, so walls and
- * props deflect it naturally, and `predictArc` of the same launch (grenades.ts
+ * props deflect it naturally, and `predictArc` of the same launch (projectiles/projectile.ts
  * `throwArc`) is exactly the throw. The thrower's own motion is not added:
  * the aim point is the aim point, running or not.
  *
@@ -19,8 +19,8 @@
  * (PLAN §8 "Bank shot"). Pure functions; deterministic (a fixed number of
  * bisection steps).
  */
-import { stepGrenadeBody, type GrenadeBody, type PhysicsMap } from "./grenade-physics";
-import { TICK_DT } from "./types";
+import { stepGrenadeBody, type GrenadeBody, type PhysicsMap } from "./motion-bounce";
+import { TICK_DT } from "../types";
 
 const DEG = Math.PI / 180;
 

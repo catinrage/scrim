@@ -9,7 +9,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
-import { HE, smokeDrift } from "../src/sim/blast";
+import { HE } from "../src/sim/projectiles/blast";
+import { smokeDrift } from "../src/sim/smoke-clouds";
 import { visibleEnemy } from "../src/sim/bot-senses";
 import { denseLength, lineOfSight, SMOKE_SEE_DEPTH, smokeClear, smokeSeeReach } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";

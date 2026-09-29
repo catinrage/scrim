@@ -1,8 +1,8 @@
 /**
- * A bang numbs the ears — the flashbang's (sim/flash.ts) and, since the
+ * A bang numbs the ears — the flashbang's (sim/projectiles/flash.ts) and, since the
  * user's ask ("when an explosion happens near the character, the sound
  * becomes numb for a short duration, like in real life"), an HE blast's
- * (sim/blast.ts; P4's explosive payloads take a `BangDef` of their own).
+ * (sim/projectiles/blast.ts; P4's explosive payloads take a `BangDef` of their own).
  *
  * Each living soldier within reach is dosed `deafened` by distance — whole
  * up to `near`, fading out by `far` — whichever way it faces, `throughWall`
@@ -14,13 +14,13 @@
  * player's deafness (audio/director.ts); a bot hears less far meanwhile (its
  * hearing mod, sim/bot-senses.ts).
  */
-import { smoothstep } from "../core/math";
-import type { SimContext } from "./context";
-import { applyStatus, DEAFENED, type Dose } from "./damage/status";
-import { TILES_ONLY } from "./hitscan";
-import { clearLine } from "./los";
-import { eyeHeight } from "./stance";
-import type { Soldier } from "./state";
+import { smoothstep } from "../../core/math";
+import type { SimContext } from "../context";
+import { applyStatus, DEAFENED, type Dose } from "../damage/status";
+import { TILES_ONLY } from "../hitscan";
+import { clearLine } from "../los";
+import { eyeHeight } from "../stance";
+import type { Soldier } from "../state";
 
 /** How a bang deafens (m, shares). */
 export interface BangDef {

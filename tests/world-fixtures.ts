@@ -6,7 +6,7 @@
  */
 import { PICKUP, RACK, type PickupEntity, type RackEntity } from "../src/sim/drops";
 import { DUMMY, type DummyEntity } from "../src/sim/dummies";
-import { PROJECTILE, type ProjectileEntity } from "../src/sim/grenades";
+import { PROJECTILE, type ProjectileEntity } from "../src/sim/projectiles/projectile";
 import { newItem } from "../src/sim/items/inventory";
 import type { ItemId } from "../src/sim/items/types";
 import type { Sim } from "../src/sim/sim";

@@ -10,8 +10,8 @@
  * fog of war); explosion light always is.
  */
 import { CATEGORIES, ITEMS } from "../../sim/content";
-import { THROW } from "../../sim/grenade-throw";
-import { grenadeOf, throwArc } from "../../sim/grenades";
+import { THROW } from "../../sim/projectiles/throw";
+import { grenadeOf, throwArc } from "../../sim/projectiles/projectile";
 import { heldDef, pickOf } from "../../sim/items/inventory";
 import type { ThrowAction } from "../../sim/items/types";
 import { throwHeight } from "../../sim/stance";

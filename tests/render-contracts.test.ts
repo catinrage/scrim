@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { FRAME_BLOCK_GLSL, LIGHT_FALLOFF, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import type { FrameView } from "../src/render/frame";
 import { buildDistances, packTiles, WALLDIST_MAX, WALLDIST_RES } from "../src/render/level-textures";
-import { MAX_SMOKES as SIM_MAX_SMOKES } from "../src/sim/blast";
+import { MAX_SMOKES as SIM_MAX_SMOKES } from "../src/sim/smoke-clouds";
 import { parseMap } from "../src/sim/map-parser";
 import { HEIGHT_UNITS_PER_METRE, SOLID_HEIGHT } from "../src/sim/map-types";
 import { skyAt, TIME_PRESETS } from "../src/client/sky";

@@ -7,24 +7,23 @@
  * moves; then each grenade in id order flies its physics (`bounce` for each
  * audible contact, `rest` when it stops) off the walls, the props and those
  * bodies, its fuse burns (FUSE, by kind), and HE, flashbangs and smoke go
- * off (sim/blast.ts). `throwArc` is the path a held grenade would fly: what
+ * off (sim/projectiles/blast.ts). `throwArc` is the path a held grenade would fly: what
  * the client draws.
  */
-import type { SimContext } from "./context";
-import { explodeHe, popSmoke } from "./blast";
+import type { SimContext } from "../context";
+import { explodeHe } from "./blast";
+import { popSmoke } from "../smoke-clouds";
 import { popFlash } from "./flash";
-import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, type Contact, type PhysicsMap } from "./grenade-physics";
-import { bodyPost, type Post } from "./grenade-posts";
-import { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
-import { DUMMY } from "./dummies";
-import { GRENADE_KINDS, TICK_DT, type GrenadeKind, type Team } from "./types";
-import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
+import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, type Contact, type PhysicsMap } from "./motion-bounce";
+import { bodyPost, type Post } from "./posts";
+import { fuseTicks, throwLaunch, type Thrower } from "./throw";
+import { DUMMY } from "../dummies";
+import { GRENADE_KINDS, TICK_DT, type GrenadeKind, type Team } from "../types";
+import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
 
-// The arc the client draws while a grenade is held (ARCHITECTURE: grenades.ts exports predictArc and throwArc).
-export { predictArc, type ArcPrediction } from "./grenade-physics";
-export { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
-// The throw's timings are the grenades' throw actions (content/items-legacy.ts); the rig (client/rig/actions.ts) and the tests read them here.
-export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./content/items-legacy";
+// The arc the client draws while a grenade is held (ARCHITECTURE: projectiles/projectile.ts exports predictArc and throwArc).
+export { predictArc, type ArcPrediction } from "./motion-bounce";
+export { fuseTicks, throwLaunch, type Thrower } from "./throw";
 
 /** Seconds from the throw until it goes off (smoke: until it starts at the latest). */
 export const FUSE: Readonly<Record<GrenadeKind, number>> = { he: 1.6, flash: 1.4, smoke: 1.5 };
@@ -35,7 +34,7 @@ export const FUSE: Readonly<Record<GrenadeKind, number>> = { he: 1.6, flash: 1.4
  * brings projectile definitions.
  */
 export function grenadeOf(projectile: string): GrenadeKind {
-  if (!(GRENADE_KINDS as readonly string[]).includes(projectile)) throw new Error(`"${projectile}" is not one of today's grenades (sim/grenades.ts; P4 brings projectiles)`);
+  if (!(GRENADE_KINDS as readonly string[]).includes(projectile)) throw new Error(`"${projectile}" is not one of today's grenades (sim/projectiles/projectile.ts; P4 brings projectiles)`);
   return projectile as GrenadeKind;
 }
 const TAU = Math.PI * 2;

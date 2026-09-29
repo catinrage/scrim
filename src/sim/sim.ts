@@ -11,7 +11,7 @@
  * sim/pickup.ts: the give-weapon picker) is the last.
  */
 import { Emitter } from "../core/events";
-import { stepSmokes } from "./blast";
+import { stepSmokes } from "./smoke-clouds";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";

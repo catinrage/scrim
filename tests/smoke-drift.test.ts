@@ -7,7 +7,7 @@
  * started on (off a crate, into a wall).
  */
 import { describe, expect, test } from "bun:test";
-import { popSmoke, SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/blast";
+import { popSmoke, SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/smoke-clouds";
 import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";

@@ -11,7 +11,7 @@ import type { ItemDef, ItemId, ProjectileId } from "../items/types";
 /**
  * A grenade in hand (s): pulling the pin before it can leave the hand, the
  * throwing swing, and fetching the next one. The three grenades share them;
- * the soldier rig keys its arms to them (sim/grenades.ts re-exports them).
+ * the soldier rig keys its arms to them (client/rig/actions.ts).
  */
 export const PIN_TIME = 0.2;
 export const THROW_TIME = 0.35;

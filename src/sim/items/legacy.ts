@@ -36,7 +36,7 @@ export function grenadeItem(id: ItemId): GrenadeKind {
   return id as GrenadeKind;
 }
 
-/** A thrown projectile as today's grenades name it (the projectile entity's `def`; sim/grenades.ts `FUSE`). */
+/** A thrown projectile as today's grenades name it (the projectile entity's `def`; sim/projectiles/projectile.ts `FUSE`). */
 export function grenadeKind(projectile: ProjectileId): GrenadeKind {
   if (!(GRENADE_KINDS as readonly string[]).includes(projectile)) throw new Error(`"${projectile}" is not one of today's grenades (sim/items/legacy.ts; P4 brings projectiles)`);
   return projectile as GrenadeKind;
