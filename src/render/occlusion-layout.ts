@@ -27,6 +27,13 @@
  * floor behind a low wall is hidden up to far · 1.6 / (1.6 − 0.95) ≈ 2.5 ×
  * far, the floor beyond is seen again, and anything above about 1.2 m
  * behind it is always seen — the sim's lineOfSight from the eye.
+ *
+ * Smoke rows (smoke-lights round, above the occlusion rows): light i's are
+ * rows SMOKE_ROW0 + SMOKE_ROW_TEXELS · i … + SMOKE_ROW_TEXELS − 1, written only
+ * for a light whose reach touches a cloud (uLightD.y), zero otherwise: where
+ * the ray first enters and last leaves the clouds it may meet (s0, s1) and
+ * the smoke it has crossed at ten steps between them (client/smoke-light.ts
+ * smokeRow, glsl/smoke-light.ts). The texture is OCC_TEX_ROWS tall.
  */
 import { SMOKE_SEE_DEPTH } from "../sim/los";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS } from "./frame-uniforms";
@@ -35,6 +42,12 @@ import { EYE_SIGHT_LIMIT, MAX_LIGHTS } from "./frame-uniforms";
 export const OCC_ANGLES = 512;
 /** Row 0: the eye; row 1 + i: light i. */
 export const OCC_ROWS = 1 + MAX_LIGHTS;
+/** RGBA texels per angle of a light's smoke row (s0, s1, then ten steps of optical depth). */
+export const SMOKE_ROW_TEXELS = 3;
+/** The first smoke row: light i's start at SMOKE_ROW0 + SMOKE_ROW_TEXELS · i. */
+export const SMOKE_ROW0 = OCC_ROWS;
+/** The occlusion texture's height: the occlusion rows, then every light's smoke rows. */
+export const OCC_TEX_ROWS = OCC_ROWS + SMOKE_ROW_TEXELS * MAX_LIGHTS;
 /** "Nothing in the way" for rows with no light (and the eye row while fog of war is off). */
 export const OCC_FAR = 1000;
 /**

@@ -115,12 +115,6 @@ export class RadarGlare {
     write.prop(root, "--glare", look.bloom.toFixed(3));
   }
 
-  /** Back to clear (a restart). */
-  reset(): void {
-    this.burning = false;
-    this.last = 0;
-  }
-
   /** Keep this frame as the afterimage. */
   private capture(canvas: HTMLCanvasElement, size: number): void {
     const after = (this.after = fitted(this.after, size));

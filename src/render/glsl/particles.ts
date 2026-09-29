@@ -346,6 +346,8 @@ void main() {
     a = smokeBody(vLocal, r, vSeed, vWorld.xy, vKind == 12, vCore, n);
     if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves, vRoots)) * veilBubble(vWorld.xy);
     col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
+    // The lights that cross smoke light a cloud's puffs per fragment (smoke-look.ts smokePuffLamps).
+    if (vKind == 12 && a > 0.003) col += vColor.rgb * smokePuffLamps(vWorld) * (0.8 + 0.3 * n);
     fog = false;
   } else if (vKind == 4) {
     // Casing: a brass capsule along its direction; a cylinder normal across it catches the light.

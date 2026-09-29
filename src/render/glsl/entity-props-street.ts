@@ -59,7 +59,7 @@ vec4 streetLamp(vec2 c, float zh, float arm, float glowAmt, vec3 lc, float face,
   }
   // The lamp's glow: a hot core under the head that blooms, a wide soft haze round it.
   float d = length(rayO + rayD * (zh - 0.2) - hc);
-  gHalo += lc * glowAmt * (exp(-d * 5.0) * 1.1 + exp(-d * 1.4) * 0.12) * mistTransmit(vec3(hc, zh));
+  gHalo += lc * glowAmt * (exp(-d * 5.0) * 1.1 + exp(-d * 1.4) * 0.12) * haloThrough(vec3(hc, zh));
   return under(col, contactShadow(c, 0.25 * s, 0.3));
 }
 
