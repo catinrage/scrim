@@ -42,6 +42,10 @@ export interface StepInfo {
   moved: number;
   /** A footstep landed this tick. */
   step: boolean;
+  // appended (the portal gun: what goes into a portal's face comes out of the other end at that speed)
+  /** The velocity it set out with this tick (m/s), before walls and bodies trimmed it. */
+  vx: number;
+  vy: number;
 }
 
 /**
@@ -109,10 +113,12 @@ export function moveSoldier(
   if (speed < 1e-6) {
     s.vx = 0;
     s.vy = 0;
-    return { moved: 0, step: false };
+    return { moved: 0, step: false, vx: 0, vy: 0 };
   }
   const x0 = s.x;
   const y0 = s.y;
+  const vx0 = s.vx;
+  const vy0 = s.vy;
   // Bodies first, props last: squeezed between a body and a prop, a soldier ends up out of the prop (bodies give).
   const obstacles = map.obstacles.length > 0 ? [...bodies, ...map.obstacles] : bodies;
   const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt);
@@ -133,10 +139,10 @@ export function moveSoldier(
   s.stride += moved;
   // Crouched steps are shorter (sim/stance.ts).
   const stride = strideOf(s, MOVE.stride);
-  if (s.stride < stride) return { moved, step: false };
+  if (s.stride < stride) return { moved, step: false, vx: vx0, vy: vy0 };
   s.stride -= stride;
   s.foot = s.foot === 0 ? 1 : 0;
-  return { moved, step: true };
+  return { moved, step: true, vx: vx0, vy: vy0 };
 }
 
 /** Put a soldier (back) on a spawn point, fully healed and at rest. */
