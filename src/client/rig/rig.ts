@@ -169,6 +169,7 @@ export class SoldierRig {
     this.actions.pin = null;
     this.actions.charge = null;
     this.actions.toggle = null;
+    this.actions.kit = null;
   }
 
   /** A charge (a revolver's hammer) began building, or was let go of: the hammer comes back with it, or falls. */
@@ -177,8 +178,17 @@ export class SoldierRig {
     else if (stage === "cancel") this.actions.charge = null;
   }
 
-  /** A channel began on `item` in mode `mode` (a toggle taking `time` s), or ended: the hands work it meanwhile. */
-  onBusy(at: number, what: string, state: "start" | "done" | "cancel", item: ItemId, time: number, mode: number): void {
+  /**
+   * A channel began on `item` in mode `mode` (a toggle taking `time` s), or ended: the hands work it meanwhile — a
+   * toggle of the item in hand (a suppressor), or a channel on the kit its look says how to work (`hands`: a bandage,
+   * a medkit, a crate, a mask, goggles; `on`: the worn thing is on now, so it is coming off).
+   */
+  onBusy(at: number, what: string, state: "start" | "done" | "cancel", item: ItemId, time: number, mode: number, on = false): void {
+    const hands = lookOf(item)?.channel?.hands;
+    if (hands) {
+      this.actions.kit = state === "start" ? { at, dur: time, hands, off: on } : null;
+      return;
+    }
     if (what !== "toggle") return;
     this.actions.toggle = state === "start" ? { at, dur: time, item, mode } : null;
   }
@@ -237,7 +247,8 @@ export class SoldierRig {
     const moving = smoothstep(0.25, 0.9, speed);
     const run = smoothstep(2.6, 4.4, speed);
     // Crouched: everything below bends toward CROUCH_POSE by this much (crouch.ts).
-    const c = crouchEase(inp.crouch ?? 0);
+    // Down on one knee for a kit action (a crate set down) as much as the stance says.
+    const c = crouchEase(Math.max(inp.crouch ?? 0, layer.kneel));
     const bobShare = 1 - (1 - CROUCH_POSE.bob) * c;
     // Standing still with idle hands, it breathes (breath.ts): millimetres, out of step with the others.
     const bi = this.breathIn;

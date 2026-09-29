@@ -168,6 +168,7 @@ export function handsBusy(a: Readonly<ActionState>, time: number, grenadeHold: n
   if (a.reload || a.pin || a.charge || grenadeHold > 0) return true;
   if (a.draw && time < a.draw.at + a.draw.dur) return true;
   if (a.toggle && time < a.toggle.at + a.toggle.dur) return true;
+  if (a.kit && time < a.kit.at + a.kit.dur) return true;
   if (a.shot && time - a.shot.at < BUSY_AFTER.shot) return true;
   if (a.melee && time - a.melee.at < BUSY_AFTER.melee) return true;
   return a.thrown !== null && time - a.thrown.at < REDRAW_TIME;

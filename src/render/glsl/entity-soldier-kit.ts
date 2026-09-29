@@ -64,9 +64,9 @@ void goggles(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float k, float 
   vec3 pivot = head + fh * 0.105 + uh * 0.082;
   Hit mount = ellipsoid(pivot, fh, rh, uh, vec3(0.026, 0.036, 0.02) * k, px);
   layHit(s, mount, KIT_BLACK, vec3(0.0), 0.6, 40.0);
-  // Along the tubes: up and a little forward (off), forward and a little down (on).
-  vec3 dir = normalize(mix(uh * 0.85 + fh * 0.5, fh - uh * 0.22, down));
-  vec3 from = pivot + mix(fh * 0.004 + uh * 0.012, fh * 0.012 - uh * 0.058, down);
+  // Along the tubes: tipped up and back over the helmet's front (off), forward and a little down (on).
+  vec3 dir = normalize(mix(uh * 0.55 - fh * 0.6, fh - uh * 0.22, down));
+  vec3 from = pivot + mix(uh * 0.03, fh * 0.012 - uh * 0.058, down);
   vec3 emi = vec3(0.14, 1.0, 0.32) * glow * (0.35 + 2.2 * night);
   for (int i = 0; i < 2 + LOOP_ZERO; i++) {
     float side = i == 0 ? 1.0 : -1.0;

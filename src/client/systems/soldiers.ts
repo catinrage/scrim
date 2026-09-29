@@ -186,7 +186,12 @@ export function soldierSystem(): ClientSystem {
     on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
     on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
-    on("busy", (e) => bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (soldier(e.soldierId) && held(soldier(e.soldierId)!)?.mode) ?? 0));
+    on("busy", (e) => {
+      const s = soldier(e.soldierId);
+      // Is the thing the channel is on switched on now (worn equipment coming off)?
+      const on = s?.busy?.ref !== undefined ? (s.items.find((it) => it.uid === s.busy!.ref)?.on ?? false) : false;
+      bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (s && held(s)?.mode) ?? 0, on);
+    });
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
     // A dummy's blows are its renderer's (renderers/dummy.ts).
