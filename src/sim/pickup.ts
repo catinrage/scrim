@@ -16,7 +16,7 @@ import { bestSlot, setScope } from "./loadout";
 import { cancelReload } from "./items/reload";
 import { activeWeapon } from "./soldiers";
 import { fullItem, type Soldier } from "./state";
-import { equip } from "./switching";
+import { equip } from "./items/switching";
 import { interact } from "./world/interact";
 
 /** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */

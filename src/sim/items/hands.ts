@@ -20,7 +20,7 @@ import { canReload, startReload, stepReload } from "./reload";
 import { heldDef } from "../soldiers";
 import { recoverAccuracy } from "./spread";
 import type { Soldier, WeaponItem } from "../state";
-import { handleSwitching } from "../switching";
+import { handleSwitching } from "./switching";
 import { TICK_DT } from "../types";
 import { behaviourOf, type ButtonState } from "./behaviours";
 import type { ItemDef } from "./types";
