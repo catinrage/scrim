@@ -14,7 +14,9 @@ and the three splits; §5.2 says what, and what the next packages need to know. 
 P1 (the world) has landed too: dummies, grenades, weapons on the floor, racks and item spawns are entities on one
 store, and the sim's queries go through the spatial hash (§5.2 P1 says what the next packages need to know); P2,
 P3b (with P3a), P4 (with P2.1, P3a.2) and P7c can start. P3a (item definitions and behaviours) has landed as well
-(§5.2 P3a): P3b can start now, and P4 once P2.1 lands.
+(§5.2 P3a): P3b can start now, and P4 once P2.1 lands. P2 (damage and status) has landed (§5.2 P2), with the
+flashbang rework, the whiteout hiding the HUD's world tags and hit zones: P4 can start, P5 after P4.1, P7d now, P8
+after P6b.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1633,6 +1635,60 @@ packages after it need to know:
 4. Facing armour (`throughArmour`, `faceHit`, profiles with `facing`) and the tile layer (`state.tiles`, the `GameMap`
    overlay and `version`, `damageTile`, `tile`, the level textures rebuilt round a tile); unit tests. Nothing breaks
    yet (every material's hp is 0).
+
+*Landed* (`c35a6a0` the move, `9787244` P2.1, `71ddccc` P2.2, `73e0073` P2.3, `94d683d` P2.4; then the user's three
+asks on top: `092a269` the flashbang rework, `90464fc` the whiteout hiding the HUD's world tags, `1cf54a9` hit
+zones), as planned: the golden master matched byte for byte at every P2 step; the rework and the zones are deliberate
+changes, each re-recording only the logs it moves (four with a flashbang; nine where a round strikes a body), each log
+first differing at its first `blind` / `hit`. What the packages after it need to know:
+
+- **Where things are.** `src/sim/damage/`: `types.ts` (`DamageInfo`, `DamageTypeDef`, `ResistanceProfile`, `HitZone`,
+  `Face`, `StatusDef`, `StatusMods`, `StatusInstance`, `TileMaterial`, `TileChange`), `damage.ts` (`applyDamage`,
+  `falloffDamage`, `absorbArmour`, `shownSource`), `profiles.ts` (`resist`, `hitZone`, `throughArmour`, `faceHit`,
+  `armourShare`), `status.ts` (`applyStatus`, `statusOf` / `statusAmount`, `blindness`, `blindHold`, `deafness`,
+  `statusMod`, `endStatus`, `cleanse`, `endStatusesAtDeath`, `clearStatuses`), `status-phase.ts` (`stepStatuses`: the
+  status phase, damage pulses), `heal.ts` (`heal`), `tiles.ts` (`damageTile`, `changeTile`, `tileHp`,
+  `materialAt`). `src/sim/hooks.ts`: `HookList` (`add(fn, order)` returns the removal; `list`) and `SimHooks` with
+  `damage` and `heal` — P8 appends the rest. `src/sim/flash.ts`: the flashbang (out of `blast.ts`). Content:
+  `damage-types.ts`, `profiles.ts` (`KEVLAR_ABSORB`, `BODY_ZONES`), `statuses.ts`, `materials.ts`; `DAMAGE_TYPES`,
+  `PROFILES`, `STATUSES`, `MATERIALS` appended to `CONTENT_REGISTRIES`.
+- **Where it differs from §3.4.** `DamageInfo.source` is a string; the events and `lastHit` still carry today's
+  `DamageSource` (`shownSource`) until the looks take any id (P7a). `EntityKindDef` gained only `damage` (the dummy
+  is its first user): no default hp/maxHp rule and no `destroyed` yet — their first users add them. The kevlar's types
+  are derived from the damage types' `armour` flag (one list, not two). `throughArmour` is `chip + (1 − chip) × k^16`
+  (`ARMOUR_EDGE`): the cube let an RPG through a tank's front almost whole, against the text; 16 gives 0.43. A
+  status's `decay` 0 means it ends as its hold does; `StatusInstance` appends `carry` (whole-point pulses carry the
+  fraction); a new instance's first pulse comes a pulse after it starts. `blockedBy` and a passive's `doses` are data
+  only: nothing is worn yet (P3c's worn items put the check in `applyStatus`). Events: `status` (every dose: amount,
+  hold, source, by, and `fromX` / `fromY` when it came from somewhere), `statusEnd` (`faded`, `death`, `cleansed`),
+  `heal`, `tile` (every change, `broke` on a break); `hit` / `death` append `damageType`, `hit` also `zone`. Tile
+  materials are a registry by wall name (all hp 0); `changeTile` writes a tile outright (placed walls, the editor,
+  tests); the damage hooks take bodies' ids, so tiles pass them by.
+- **The flashbang** (the rework; ROADMAP Phase 0): light → `blinded` only to eyes that see the flash (`lineOfSight`
+  at the stance's eye height): direct glare `flashFacing(cos) × (1 − smoothstep(3, 18, d))` and reflected glare
+  `(0.42 + 0.43 × enclosure) × (1 − smoothstep(1.5, 14, d))`, together `1 − (1 − d)(1 − r)`; `enclosureAt` is the
+  covered share of the 3 × 3 tiles round the flash with the walls met by 16 rays at 1 m (tiles only), through
+  `smoothstep(0.2, 0.9)`. The whiteout holds `3 s × a²`, then fades at 0.6/s. Bang → `deafened` by
+  `1 − smoothstep(2, 16, d)`, half through a wall (at ear level), and `dazed` `(bang − 0.4) / 0.6`. Events per
+  soldier: `status` (blinded), `blind`, `status` (deafened), `status` (dazed), after the pop's `flash`. P4 moves the
+  numbers (`FLASH`, `BANG`, `ENCLOSE`) into the `flash` payload and the module into `projectiles/`.
+- **Hit zones** (the user's ask): `ResistanceProfile.zones` — the soldier's and the dummy's `BODY_ZONES`, three equal
+  bands of the width, centre ×1.25, body ×1, graze ×0.75 — picked by `DamageInfo.offset` (a hitscan ray's
+  perpendicular offset from the centre as a share of the radius: `rayOffset`); `resist` scales before the kevlar and
+  marks the blow's `zone`. Blades and blasts carry no offset. A graze from the Longshot (83) no longer kills outright.
+- **For P4**: a payload's blows go through `applyDamage` (type `explosive`, its penetration, `byId` the projectile,
+  `fromAbove` for shells and drone bombs); doses through `applyStatus` with `fromX` / `fromY`; tile damage through
+  `damageTile` (does nothing until a material has hp). **For P5**: an area applies its status with `applyStatus`
+  (its own hold), a gas mask via P3c's `blockedBy` check; statuses deal their damage by themselves in the status phase,
+  credited to their dose's `by`; an entity kind with a `status` list gets its statuses ticked. **For P7d**: read
+  `statusAmount` / `statusOf` / `statusMod`, listen to `status` / `statusEnd` / `heal` (their audio cues are silent
+  placeholders in `cues.ts`); the tinnitus cue now comes from the local player's `deafened` status; `hit.damageType`
+  (blood or not: `DAMAGE_TYPES`) and `hit.zone` (the solid hit's marker, number and sound are in). **For P3c**:
+  consume = `heal` + `cleanse(tag)`. **For P6b**: death ends the statuses that do not outlast it
+  (`endStatusesAtDeath`, in `killSoldier`). **For phase 8**: `light-vehicle` and `tank` profiles; `resist` takes the
+  entity's `angle` as the hull's heading. **For breakable walls**: give a material hp; the level textures rebuild round
+  a changed tile and the audio's echo rooms follow `GameMap.version`; the radar's plan and the weather's roof caches do
+  not yet.
 
 **P3a — Items: definitions and behaviours (F3, sim only)** (items agent, M; parallel with P1)
 1. `items/types.ts`; `content/categories.ts`, `ammo.ts`, `items-legacy.ts` (the eight); `WEAPONS` derived from `ITEMS`,
