@@ -15,9 +15,9 @@ export const PISTOLS = ["glock-18", "usp-s", "p2000", "p250", "five-seven", "tec
 export const X0 = 27.3;
 export const DX = 1.3;
 export const HAND = [19.4, 20.5] as const;
-/** On the sand south of the rows (as a dropped one lies in the game), and on the courtyard's paving north of them (close ups). */
+/** On the sand south of the rows (as a dropped one lies in the game), and on the courtyard's paving between (close ups). */
 export const FLOOR = 22.3;
-export const PAVED = 16.7;
+export const PAVED = 21.35;
 
 export const colX = (item: string): number => X0 + PISTOLS.indexOf(item as (typeof PISTOLS)[number]) * DX;
 export const list = (env: string | undefined, all: readonly string[]): string[] => (env ? env.split(",").filter((s) => all.includes(s)) : [...all]);

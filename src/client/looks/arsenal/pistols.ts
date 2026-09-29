@@ -91,7 +91,7 @@ export const CZ75_LOOK = pistol("cz75-auto", shots({ flash: 0.28, stretch: 1.4, 
 
 export const DEAGLE_LOOK = pistol(
   "deagle",
-  shots({ flash: 0.46, stretch: 1.6, light: 1.5, reach: 7.5, kick: 0.2, shake: 0.12, casing: { width: 0.03, stretch: 1.05 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 3, tracer: 1.2, splash: MAGNUM }),
+  shots({ flash: 0.46, stretch: 1.6, light: 1.25, reach: 6.5, kick: 0.2, shake: 0.12, casing: { width: 0.03, stretch: 1.05 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 3, tracer: 1.2, splash: MAGNUM }),
   DEAGLE_SHOT,
   { sound: { ...PISTOL_SOUND, shot: DEAGLE_SHOT, reload: { light: 1.1, bolt: "slide" }, clatter: 0.85 } },
 );
@@ -99,7 +99,7 @@ export const DEAGLE_LOOK = pistol(
 /** No brass after a shot: the empties stay in the cylinder until a reload swings it out and dumps all eight. */
 export const R8_LOOK = pistol(
   "r8-revolver",
-  { ...shots({ flash: 0.48, stretch: 1.1, light: 1.6, reach: 7.5, kick: 0.19, shake: 0.11, casing: null, mag: null, smoke: 3, tracer: 1.2, splash: MAGNUM }), dump: { count: 8, width: 0.026, stretch: 1.05, color: BRASS } },
+  { ...shots({ flash: 0.48, stretch: 1.1, light: 1.3, reach: 6.5, kick: 0.19, shake: 0.11, casing: null, mag: null, smoke: 3, tracer: 1.2, splash: MAGNUM }), dump: { count: 8, width: 0.026, stretch: 1.05, color: BRASS } },
   R8_SHOT,
   {
     reload: "cylinder",

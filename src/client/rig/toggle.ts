@@ -67,10 +67,12 @@ export function suppressorLayer(look: ItemLook, a: ToggleAction, u: number): Act
       [0.86, v],
       [1, 0],
     ]);
+  // The can in the off hand while it is carried (the model's held magazine stands in for it).
+  const carried = off ? u > OFF_AT && u < 0.88 : u > 0.12 && u < ON_AT;
   return {
     gun: { ...NO_OFFSET, forward: tilt(-0.06), right: tilt(-0.05), yaw: tilt(-0.45), pitch: tilt(0.12) },
     action: 0,
-    mag: MAG_STATE.In,
+    mag: carried ? MAG_STATE.InHand : MAG_STATE.In,
     left: keyHand(u, left),
     right: null,
   };
