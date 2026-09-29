@@ -22,6 +22,7 @@ import { tagsOf } from "../src/sim/items/modes";
 import { recoilAt } from "../src/sim/items/spread";
 import type { HitscanAction } from "../src/sim/items/types";
 import { TICK_DT } from "../src/sim/types";
+import { hudModel } from "../src/ui/format";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, tapping, type Logged } from "./sim-fixtures";
 
 const FIRE = cmd({ buttons: BUTTON.Fire });
@@ -57,6 +58,19 @@ describe("the Glock-18's selector", () => {
     tapAlt(sim, s.id);
     expect(it.mode).toBe(0);
     expect(of(runTicks(sim, ticks(0.3), () => new Map([[s.id, FIRE]])), "shot").length).toBe(1);
+  });
+
+  test("the HUD names the mode it is in beside the gun's name", () => {
+    const { sim, s } = range("glock-18");
+    expect(hudModel(s, sim.state.rules).weaponName).toBe("Glock-18 · Semi");
+    tapAlt(sim, s.id);
+    expect(hudModel(s, sim.state.rules).weaponName).toBe("Glock-18 · Burst");
+    const usp = range("usp-s");
+    expect(hudModel(usp.s, usp.sim.state.rules).weaponName).toBe("USP-S · Suppressed");
+    usp.it.mode = 1;
+    expect(hudModel(usp.s, usp.sim.state.rules).weaponName).toBe("USP-S · Unsuppressed");
+    const p250 = range("p250");
+    expect(hudModel(p250.s, p250.sim.state.rules).weaponName).toBe("P250");
   });
 
   test("a burst is wider than a single shot", () => {

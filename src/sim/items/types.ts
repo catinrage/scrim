@@ -111,6 +111,13 @@ export interface SpreadDef {
   readonly perShot: number;
   readonly max: number;
   readonly recovery: number;
+  // appended (the playtest round: unscoped snipers are a gamble)
+  /**
+   * Fired unscoped ("from the hip"), the standing spread grows with how far the pointer is: `base` + `perMetre` for
+   * every metre of the aim's distance (`Command.aimDist`), at most `max` — so a close hip shot can land and a far
+   * one rarely does. Scoped, `scoped` as ever. Absent: `base` at any distance.
+   */
+  readonly hip?: { readonly perMetre: number; readonly max: number };
 }
 
 /** What a firing action aims with: its trigger, its cone and its kick (sim/items/spread.ts). */
@@ -346,6 +353,9 @@ export interface ItemMode {
   readonly id: string;
   readonly fire?: Partial<HitscanAction>;
   readonly tags: readonly string[];
+  // appended (Phase 3: the HUD names the mode in use)
+  /** What the HUD calls it beside the item's name ("Burst", "Suppressed"; none: the item's name alone). */
+  readonly label?: string;
 }
 
 /** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (a riot shield). */

@@ -32,7 +32,8 @@ function floorDisplays(items: readonly string[]): Display[] {
   const out: Display[] = [];
   for (const y of [FLOOR, PAVED]) {
     for (const item of items) out.push({ model: item, x: colX(item) + 0.05, y, yaw: 0, lying: true });
-    if (items.includes("usp-s")) out.push({ model: "usp-s-bare", x: colX("usp-s") + 0.05, y: y + 0.36, yaw: 0, lying: true });
+    // The USP-S without its can, beside it (along the row: the rows above and below are close).
+    if (items.includes("usp-s")) out.push({ model: "usp-s-bare", x: colX("usp-s") + 0.5, y, yaw: 0, lying: true });
   }
   return out;
 }
