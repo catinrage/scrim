@@ -274,13 +274,14 @@ export class GameUi {
 
   /**
    * The radar: enemies only while the team sees them (the sim's team sight, or the local eye on this screen), then
-   * where they were last seen.
+   * where they were last seen; washed out by a flashbang's whiteout as the world is.
    */
   private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier, out: DrawLists): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
     const st = ctx.sim.state;
+    const glare = blindness(me);
     const aspect = ctx.aspect();
-    const scale = sightScale(blindness(me));
+    const scale = sightScale(glare);
     const contacts = this.contacts.update({
       soldiers: st.soldiers,
       localId: me.id,
@@ -303,6 +304,7 @@ export class GameUi {
       fog: ctx.visibility.enabled,
       sight: eyeSight(ctx.sim.rules),
       eyeZ: ctx.visibility.eyeZ,
+      glare,
     });
   }
 

@@ -8,7 +8,8 @@
  * but not the floor in a low wall's shadow — the fog of war's own rule,
  * client/sight.ts), teammates, enemies while the team sees them and a fading
  * mark where each was last seen (ui/radar-contacts.ts: sim/team-sight.ts and
- * the local eye), sound pings, and a slow Sonic Sense sweep.
+ * the local eye), sound pings, and a slow Sonic Sense sweep. A flashbang's
+ * whiteout washes it out with the world (ui/radar-glare.ts).
  *
  * Zoom (M cycles it, for the big maps): near — the map's own range
  * (`MapDef.radarRange`, else RADAR_RANGE) —, far (RADAR_FAR × that), and the
@@ -21,9 +22,10 @@ import { shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sig
 import { EYE_HEIGHT } from "../sim/types";
 import { smokeDisc } from "../client/sight-carve";
 import { EYE_SIGHT_MAX } from "../render/occlusion-layout";
-import { el } from "./dom";
+import { el, Writer } from "./dom";
 import { TEAM_CSS } from "./format";
 import type { RadarBlip, RadarGhost } from "./radar-contacts";
+import { RadarGlare } from "./radar-glare";
 import { drawPlan, PLAN_PX } from "./radar-map";
 import type { Ping } from "./ui-events";
 
@@ -74,6 +76,8 @@ export interface RadarFrame {
   sight?: number;
   /** The eye's height (m; lower crouched, client/visibility.ts eyeZ): EYE_HEIGHT when absent. */
   eyeZ?: number;
+  /** The local player's flash whiteout, 0..1 (`blindness`): the radar washes out with it (ui/radar-glare.ts). */
+  glare?: number;
 }
 
 export class Radar {
@@ -99,6 +103,9 @@ export class Radar {
   private size = 0;
   /** The window size and pixel ratio the canvas was fitted for (measuring every frame would force a style recalc). */
   private fitKey = "";
+  /** A flashbang's whiteout over the disc, and the writes of its bloom. */
+  readonly glare = new RadarGlare();
+  private readonly write = new Writer();
 
   constructor(
     mount: HTMLElement,
@@ -161,6 +168,7 @@ export class Radar {
     g.restore();
     this.drawBezel(g, half);
     this.drawSelf(g, half + (f.x - view.x) * scale, half + (f.y - view.y) * scale, f.aim);
+    this.glare.apply(g, this.canvas, n, this.root, this.write, f.glare ?? 0);
   }
 
   /** Compass ticks round the rim: every 15°, longer at the cardinal points. */

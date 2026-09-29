@@ -68,6 +68,8 @@ export function hudSystem(): ClientSystem {
                 friends: ui.contacts.friends.length,
               }
             : null,
+        /** The radar's whiteout: the afterimage showing, and its bloom (--glare) now (ui/radar-glare.ts). */
+        radarGlare: () => (ui ? { afterimage: ui.radar.glare.afterimage, glare: Number(ui.radar.root.style.getPropertyValue("--glare") || 0) } : null),
         /** What the debug views drew last frame. */
         debug: () => ({ ...(ui?.debug.last ?? {}) }),
       });
