@@ -39,13 +39,10 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
   const lagged = new DropLag();
   const offs: (() => void)[] = [];
 
-  /** The rack prop a racked gun lies on: its world rack and the prop's top (null: loose, or an item spawn's). */
-  function rackOf(ctx: ClientContext, d: PickupEntity): { rack: RackEntity; top: number } | null {
-    if (d.rack < 0) return null;
-    const rack = ctx.sim.world.get(d.rack) as RackEntity | undefined;
+  /** The top of the rack prop a racked gun lies on (-1: loose, or an item spawn's, which lies on the ground). */
+  function rackTop(ctx: ClientContext, rack: RackEntity | undefined): number {
     const prop = rack && rack.prop >= 0 ? ctx.sim.map.data.props[rack.prop] : undefined;
-    const top = prop ? PROP_INFO[prop.kind].top : undefined;
-    return rack && top !== undefined ? { rack, top } : null;
+    return prop ? (PROP_INFO[prop.kind].top ?? -1) : -1;
   }
 
   return {
@@ -83,10 +80,11 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
     draw(ctx, frame, d, pose, out, cam) {
       // A gun on the floor keeps its mode (a USP-S dropped with its can off lies without it).
       const row = itemModelRow(d.item.def, d.item.mode);
-      const racked = rackOf(ctx, d);
-      if (racked) {
+      const rack = d.rack >= 0 ? (ctx.sim.world.get(d.rack) as RackEntity | undefined) : undefined;
+      const top = rackTop(ctx, rack);
+      if (rack && top >= 0) {
         // On its top, along its planks (the rack's facing turned a quarter), as the rack's shader laid its gun before.
-        drawLying(out, cam, row, racked.rack.x, racked.rack.y, racked.top, racked.rack.angle + Math.PI / 2, RACKED_ORDER, racked.top);
+        drawLying(out, cam, row, rack.x, rack.y, top, rack.angle + Math.PI / 2, RACKED_ORDER, top);
         return;
       }
       if (!lagged.pose(d.id, frame.time, pose)) return;
