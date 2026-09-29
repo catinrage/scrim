@@ -24,6 +24,7 @@ import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
+import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 
@@ -51,6 +52,11 @@ export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS).add(...TEST
 // appended (foundation P4: the projectile framework, sim/projectiles/)
 /** Everything that flies: today's three grenades (later rockets, 40 mm rounds, shells …). */
 export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES);
+
+// appended (the portal gun, content/portal.ts): its cell, the gun, its two bolts
+AMMO.add(...PORTAL_AMMO);
+ITEMS.add(...PORTAL_ITEMS);
+PROJECTILES.add(...PORTAL_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES] as const;

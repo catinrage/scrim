@@ -76,6 +76,14 @@ export interface SimEventMap {
     mountId?: number;
     /** The mode it was fired in (its shot's `mode`: appended, Phase 3), for an item that has modes. */
     mode?: number;
+    // appended (the portal gun, sim/portals/transit.ts)
+    /**
+     * It ended going into linked portal `portal`: the round flies on out of its partner — the next `bullet` of the
+     * same round, `from` that partner, `after` the metres it had flown before it (its tracer follows on then).
+     */
+    portal?: number;
+    from?: number;
+    after?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
@@ -320,6 +328,27 @@ export interface SimEventMap {
    * `incoming` s before — a mortar's whistle, an RPG's warning.
    */
   incoming: { projectileId: number; def: string; item: string; ownerId: number; x: number; y: number; z: number; eta: number };
+  // appended (the portal gun, sim/portals/)
+  /**
+   * A portal opened (sim/portals/place.ts; its `entity` event came first): whose (`owner`) and which end of the
+   * pair (0 blue, 1 orange), the centre of its opening on the face (x, y), the face's outward normal, its size (half
+   * its width, the band from `bottom` to `top` m up); `replaced`: the owner's portal of that end it moved from (-1:
+   * none).
+   */
+  portal: { entityId: number; owner: number; end: number; x: number; y: number; nx: number; ny: number; half: number; bottom: number; top: number; replaced: number };
+  /** A portal closed (after its `entityEnd`): "moved" (its end opened elsewhere), "left" (its owner left the game). */
+  portalClose: { entityId: number; owner: number; end: number; x: number; y: number; nx: number; ny: number; reason: string };
+  /**
+   * A portal bolt (`item`: what fired it) could not open its owner's portal `end` where it went off — not a wall's
+   * face, no room on it —: where, and the normal of what it struck (0, 0, 0: in the air, its range run out).
+   */
+  portalFizzle: { owner: number; end: number; item: string; x: number; y: number; z: number; nx: number; ny: number; nz: number };
+  /**
+   * Something passed through a linked pair of portals (sim/portals/transit.ts): `id` a soldier's or an entity's
+   * (`what`: "soldier", or the entity's kind), in at portal `from` at (x, y, z), out of portal `to` at (x2, y2, z2),
+   * its heading and velocity turned by `turn` (rad). A jump: nothing glides between the two.
+   */
+  transit: { id: number; what: string; from: number; to: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; turn: number };
 }
 
 export type SimEventType = keyof SimEventMap;
