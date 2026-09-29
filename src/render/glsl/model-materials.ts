@@ -81,7 +81,13 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     l.spec = mix(l.spec, max(l.spec, 0.7), w);
   }
   if (anim == ANIM_LIGHT) l.emi = mdl(0, at + 3).rgb * animA.y;
-  else if (anim == ANIM_HEAT) l.emi += vec3(2.4, 0.75, 0.12) * animA.w * animA.w;
+  else if ((anim == ANIM_HEAT || anim == ANIM_SPIN) && animA.w > 0.12) {
+    // Hot steel (a barrel after a long burst; rotary barrels heat as they spin): a dull red that brightens to orange.
+    float heat = animA.w;
+    vec3 hot = mix(vec3(0.85, 0.05, 0.008), vec3(2.5, 0.72, 0.1), smoothstep(0.35, 1.0, heat));
+    l.emi += hot * heat * heat * heat * 0.5;
+    l.alb *= 1.0 - 0.45 * smoothstep(0.3, 0.9, heat);
+  }
   return l;
 }
 

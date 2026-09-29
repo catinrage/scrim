@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { firesPellets, lookOf, strikeOf } from "../client/looks";
+import { fireStyleOf, firesPellets, lookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -63,6 +63,7 @@ export type CueName =
   | "rustle"
   | "charge"
   | "toggle"
+  | "overheat"
   | "portal";
 
 export interface Cue {
@@ -150,6 +151,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // The item mechanics (Phase 3): a revolver's hammer drawn back; a selector's click, a suppressor's thread and seat.
   charge: { kind: "foley", reach: r(2.5, 16), dur: 0.45, reverb: 0.08 },
   toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
+  // (the Phase 3 heavies) An overheat: the steam's hiss as the minigun locks, the relay's click as it frees.
+  overheat: { kind: "foley", reach: r(4, 30), dur: 2.6, reverb: 0.1 },
   // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
   portal: { kind: "grenade", reach: r(5, 42), dur: 1.1, reverb: 0.3 },
 };
@@ -260,7 +263,10 @@ const HANDLERS: Handlers = {
     const sound = lookOf(e.item)?.sound.charge;
     if (e.stage === "start" && sound) atSoldier(w, e.soldierId, out, "charge", { weapon: e.item, variant: sound });
   },
-  overheat: silent,
+  overheat(e, w, out) {
+    // Its look's: the steam's hiss as it locks, the relay's click as it frees.
+    if (lookOf(e.item)?.sound.overheat) atSoldier(w, e.soldierId, out, "overheat", { weapon: e.item, variant: e.locked ? "lock" : "free" });
+  },
   busy(e, w, out) {
     // A suppressor's thread turning under the hand while the toggle's channel runs.
     if (e.what !== "toggle" || e.state !== "start" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
@@ -323,6 +329,8 @@ const HANDLERS: Handlers = {
     out.push(cue("step", e.x, e.y, { surface: e.surface, local, gain: clamp(e.speed / 4.7, 0.5, 1.1) * (local ? 0.8 : 1), variant: String(e.foot) }));
   },
   shot(e, w, out) {
+    // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest.
+    if (lookOf(e.weapon)?.sound.spin) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
     // Its look: the pump or bolt it works after the shot, and when its casing lands.
@@ -336,6 +344,9 @@ const HANDLERS: Handlers = {
     out.push(cue("casing", cx, cy, { weapon: e.weapon, surface: w.floorSurface(cx, cy), local, delay: fall }));
   },
   impact(e, w, out) {
+    // A stream of rounds (the minigun's fire style) is heard striking one round in so many.
+    const every = fireStyleOf(e.weapon)?.every?.sound ?? 1;
+    if (every > 1 && w.random() * every >= 1) return;
     const floor = e.nz > 0.7;
     // Twelve pellets land at once: each is quieter.
     const pellet = firesPellets(e.weapon);

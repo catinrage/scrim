@@ -24,39 +24,45 @@ export type IconId = string;
 
 /**
  * How the rig holds it (client/rig/holds.ts HOLDS): rifles grip and foregrip, the pistol two hands, a blade and a
- * grenade the right hand; a chainsaw low in both hands, the bar forward (`saw`).
+ * grenade the right hand; a machine gun low on its sling, braced (`lmg`); a minigun at the hip, the off hand on its
+ * carrying handle (`hip`); a chainsaw low in both hands, the bar forward (`saw`).
  */
-export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "saw";
+export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "lmg" | "hip" | "saw";
 /**
  * How the rig reloads it (client/rig/reloads.ts), from its model's anchors:
  * a magazine at a rifle's tilt with the off hand on the charging handle, at a
  * pistol's, or with the firing hand working a bolt (`bolt-right`); shells
  * into a tube one by one, then the pump; nothing; a revolver's cylinder
  * swung out, emptied, loaded from a speedloader and snapped shut (`cylinder`:
- * a magazine's stages, the model's cylinder hidden while it is out); a
+ * a magazine's stages, the model's cylinder hidden while it is out); a machine
+ * gun's belt box (`belt-box`: the feed cover raised, the box off and a full one
+ * on, the belt laid in, the cover slammed shut — client/rig/reload-belt.ts); a
  * launcher's round fetched from the back and pushed into its muzzle, the
  * hammer cocked (`muzzle`: client/rig/reload-muzzle.ts).
  */
-export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "muzzle";
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
 /**
- * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
- * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
- * projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's `launcher`: the flash, the
- * backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy` (an ammo box put down),
- * `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it cuts, it does not swing);
- * `shield` worn equipment whose blow is a shove (a riot shield's bash).
+ * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `minigun`
+ * a stream of rounds; `energy` a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its
+ * bolt and its splash are its projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's
+ * `launcher`: the flash, the backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy`
+ * (an ammo box put down), `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it
+ * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
 export type CasingSoundId = "brass" | "shell" | "none";
 /** A thrown one striking things: a solid body's clack, a hollow canister's ring over it. */
 export type BounceSoundId = "solid" | "hollow";
-/** The reload's last stage (a bolt, a slide, a charging handle), as heard: the charging handle, the slide released, the pump or bolt cycled. */
-export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder";
+/**
+ * The reload's last stage (a bolt, a slide, a charging handle), as heard: the charging handle, the slide released,
+ * the pump or bolt cycled, a revolver's cylinder shut, a machine gun's feed cover slammed down (`cover`).
+ */
+export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder" | "cover";
 /**
  * What a toggle sounds like and how the hands work it (the rig): a fire selector's click, a suppressor screwed on or
  * off, a riot shield brought up off the back.
@@ -103,8 +109,8 @@ export interface GunLook {
   readonly shake: number;
   /** Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt). */
   readonly casing: { readonly width: number; readonly stretch: number; readonly color: RGB; readonly delay: number } | null;
-  /** Magazine dropped on a reload (half-width, stretch), or null (shells). */
-  readonly mag: { readonly width: number; readonly stretch: number } | null;
+  /** Magazine dropped on a reload (half-width, stretch; appended: its albedo, a dark steel one's when absent), or null (shells). */
+  readonly mag: { readonly width: number; readonly stretch: number; readonly color?: RGB } | null;
   /** Muzzle smoke puffs. */
   readonly smoke: number;
   /** Tracer half-width (m) scale. */
@@ -120,6 +126,15 @@ export interface GunLook {
   // appended (Phase 3: the revolver)
   /** Empties that fall all at once on a reload (its `magOut`) out of where its port anchor is: a revolver's cylinder. */
   readonly dump?: { readonly count: number; readonly width: number; readonly stretch: number; readonly color: RGB };
+  // appended (Phase 3: the heavies)
+  /**
+   * Its barrel glows after a long burst (client/barrels.ts): the heat each shot adds and what it loses a second (a
+   * shown heat, 0..1: a box of a hundred rounds brings a machine gun's barrel to a dull red). An item that heats in
+   * the sim (the M134) shows the sim's heat instead.
+   */
+  readonly glow?: { readonly perShot: number; readonly cool: number };
+  /** A belt's links, thrown down and forward out of the gun with every `every`-th shot (half-width, stretch, albedo). */
+  readonly links?: { readonly every: number; readonly width: number; readonly stretch: number; readonly color: RGB };
 }
 
 /**
@@ -188,6 +203,14 @@ export interface SoundLook {
   readonly charge?: ChargeSoundId;
   /** A toggle (a fire selector's click; a suppressor's thread, then its seat). */
   readonly toggle?: ToggleStyleId;
+  // appended (Phase 3: the heavies)
+  /**
+   * A gun that spins (the M134): its motor's whine and the roar of its stream are loops the audio director drives
+   * from the spin and the firing (audio/spin-loops.ts) — it has no `shot`: one voice a round would drown the rest.
+   */
+  readonly spin?: SpinVoice;
+  /** What an overheat sounds like (its `overheat` event): the steam's hiss as it locks, a tick as it frees. */
+  readonly overheat?: "steam";
   // appended (the portal gun)
   /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap, a rocket's whoosh-bang, a 40 mm's thunk. */
   readonly launch?: LaunchSoundId;
@@ -206,6 +229,21 @@ export interface SoundLook {
   readonly engine?: EngineVoice;
   /** What blows sound like on it (a `block` event): a riot shield's thunk and ping. */
   readonly block?: "shield";
+}
+
+/**
+ * A spinning gun's loops (audio/spin-loops.ts): the motor whining up and down with the spin, and while it fires a
+ * buzz-saw roar — noise pulsed at its rate of fire, a low punch at the same rate, the brass and links pouring out.
+ */
+export interface SpinVoice {
+  /** The motor's whine: its pitch from a stand to full spin (Hz), and its level at full spin. */
+  readonly whine: { readonly from: number; readonly to: number; readonly gain: number };
+  /** The roar: rounds a second (the buzz), the noise band's centre (Hz), its width (Q), its level. */
+  readonly roar: { readonly rate: number; readonly freq: number; readonly q: number; readonly gain: number };
+  /** The low punch under the roar: its pitch (Hz) and level. */
+  readonly thump: { readonly freq: number; readonly gain: number };
+  /** The brass and links pouring out: the clinks' band (Hz) and level. */
+  readonly brass: { readonly freq: number; readonly gain: number };
 }
 
 /**
@@ -358,6 +396,9 @@ export interface ItemLook {
   readonly modes?: readonly ModeLook[];
   /** How the hands work its toggle (the rig): a thumb on the selector, the off hand turning a can. */
   readonly toggle?: ToggleStyleId;
+  // appended (Phase 3: the heavies)
+  /** What its carrier wears on the back while it is carried (a minigun's ammo pack: a model with a `hose` the feed chute leaves by). */
+  readonly pack?: ModelId;
   // appended (Phase 5: the launchers)
   /** A launcher's round leaving it (the `projectile` fire style). */
   readonly launcher?: LauncherLook;

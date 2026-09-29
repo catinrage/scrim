@@ -12,11 +12,14 @@
  * uP[0]: base x, y (where it stands, or where it lies fallen), palette row (its team look's first row + its skin), local player (0/1)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
  * uP[2]: rim strength, weapon light on (0/1), (free: was the skin, the row holds it), crouch (0 standing .. 1 crouched)
- * uP[3]: (appended, Phase 4) the held model's spin and heat animation values (a chainsaw's chain run, m, and its revs), 0, 0
+ * uP[3]: the held model's spin and heat animation values — a minigun's barrels' turn (rad) and their heat (0..1), a
+ *        chainsaw's chain run (m) and its revs —, and what is worn for what it carries (an atlas row: a minigun's
+ *        ammo pack; 0 none): entity-soldier-kit.ts
  * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { SOLDIER_HEADS } from "./entity-soldier-heads";
+import { SOLDIER_KIT } from "./entity-soldier-kit";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
 import { WEAPON_GLSL } from "./entity-weapon";
 import { CROUCH } from "../../sim/stance";
@@ -27,6 +30,7 @@ export const SOLDIER_FS = /* glsl */ `${SOLDIER_PRELUDE}
 ${WEAPON_GLSL}
 ${SOLDIER_PARTS}
 ${SOLDIER_HEADS}
+${SOLDIER_KIT}
 
 /**
  * A limb of cloth (creased) in its pattern (camo(): its kind; the cloth's coordinates round and along it). The body
@@ -112,7 +116,8 @@ void main() {
   vec3 beltCol = mix(PANTS, STRAP * 1.2, band);
   layHit(s, belt, mix(beltCol, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
 
-  pack(s, chest, F, R, U, px, fallen);
+  // (A minigunner's ammo pack takes the place of the kit's own: drawn with the gun, below.)
+  if (uP[3].z < 0.5) pack(s, chest, F, R, U, px, fallen);
 
   // Vest over the torso, straps of the pack over the shoulders.
   Hit ch = ellipsoid(chest + U * 0.02, F, R, U, TORSO_R, px);
@@ -142,9 +147,9 @@ void main() {
   layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
   layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
 
-  // The weapon in hand, then the forearms and hands round it.
-  // The held model's spin and heat (uP[3].xy: a chainsaw's chain and revs; 0 for the rest).
-  drawWeapon(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, uP[3].x, uP[3].y, mag, px);
+  // The weapon in hand (its barrels turned and hot) and what is worn for it (a minigun's ammo pack and its chute),
+  // then the forearms and hands round it.
+  drawCarried(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, mag, uP[3], chest, F, R, U, haL, px, fallen);
   if (mag > 0.5 && mag != 2.0) drawHeld(s, kind, mag, haL, uExtra[14].w, px);
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
   Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.043, px);

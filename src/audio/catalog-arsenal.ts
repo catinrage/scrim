@@ -3,9 +3,10 @@
  * definitions and their looks, so a gun added to a family is heard without a
  * line here: its shot in the yard at 3 m (`shot-<id>`), at the loudness
  * line-up's 10 m (`level-<id>`) and in the shooter's own hands
- * (`local-<id>`), its pump or bolt (`cycle-<id>`), and its
- * reload at the sim's timings (`reload-<id>`: a magazine's stages, or three
- * shells and the pump). Guns without a look (none yet) are left out.
+ * (`local-<id>`), its pump or bolt (`cycle-<id>`), an overheat (`overheat-<id>`),
+ * and its reload at the sim's timings (`reload-<id>`: a magazine's stages, or
+ * three shells and the pump). A gun that spins has no shot of its own (its loops:
+ * tools/render-sounds/jobs.ts `m134-*`). Guns without a look are left out.
  */
 import { lookOf } from "../client/looks";
 import { ARSENAL_ITEMS } from "../sim/content/arsenal";
@@ -42,15 +43,22 @@ function reloadSound(def: ItemDef): SoundSpec | null {
 
 function gunSounds(def: ItemDef): SoundSpec[] {
   const look = lookOf(def.id);
-  if (!look?.sound.shot) return [];
+  // A gun that spins (the minigun) is heard through its loops: tools/render-sounds renders those as jobs (m134-*).
+  if (!look?.sound.shot && !look?.sound.spin) return [];
   const weapon = def.id;
-  const out: SoundSpec[] = [
-    { name: `shot-${weapon}`, cues: [{ at: 0, cue: { name: "shot", weapon, echo: true } }], room: "yard", seconds: 2.4 },
-    { name: `level-${weapon}`, cues: [{ at: 0, cue: { name: "shot", weapon, echo: true } }], room: "yard", distance: 10, seconds: 2.4 },
-    // The local player's own: the muzzle half a metre away, the loudest it gets.
-    { name: `local-${weapon}`, cues: [{ at: 0, cue: { name: "shot", weapon, echo: true, local: true } }], room: "yard", distance: 0.5, seconds: 2.4 },
-  ];
+  const out: SoundSpec[] = look.sound.shot
+    ? [
+        { name: `shot-${weapon}`, cues: [{ at: 0, cue: { name: "shot", weapon, echo: true } }], room: "yard", seconds: 2.4 },
+        { name: `level-${weapon}`, cues: [{ at: 0, cue: { name: "shot", weapon, echo: true } }], room: "yard", distance: 10, seconds: 2.4 },
+        // The local player's own: the muzzle half a metre away, the loudest it gets.
+        { name: `local-${weapon}`, cues: [{ at: 0, cue: { name: "shot", weapon, echo: true, local: true } }], room: "yard", distance: 0.5, seconds: 2.4 },
+      ]
+    : [];
   if (look.sound.cycle) out.push({ name: `cycle-${weapon}`, cues: [{ at: 0, cue: { name: "cycle", weapon } }], distance: 0.5, seconds: 0.6 });
+  // An overheat: locking (the steam), then, cooled, freeing.
+  if (look.sound.overheat) {
+    out.push({ name: `overheat-${weapon}`, cues: [{ at: 0, cue: { name: "overheat", weapon, variant: "lock" } }, { at: 2.5, cue: { name: "overheat", weapon, variant: "free" } }], distance: 1, seconds: 3.3 });
+  }
   const reload = reloadSound(def);
   if (reload) out.push(reload);
   return out;
