@@ -17,6 +17,7 @@ import { anchorsOf, type CycleStyleId, type ItemLook, type ReloadStyleId } from 
 import { MAG_STATE } from "./body";
 import type { WeaponGeometry } from "./holds";
 import { keyHand, keyNum, keyStep, onBody, onGun, type HandBlend, type HandKeys, type NumKeys } from "./keys";
+import { beltReloadKeys } from "./reload-belt";
 import { cylinderReloadKeys } from "./reload-cylinder";
 
 /** Gun offset from the ready hold, in the aim frame (m, rad). */
@@ -141,8 +142,11 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
   return { gun, left, right, mag, action };
 }
 
-/** The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts). */
-const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder"]);
+/**
+ * The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts;
+ * a machine gun's belt box too: reload-belt.ts).
+ */
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box"]);
 
 /** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
 const MAG_KEYS = new Map<string, MagKeys | null>();
@@ -151,7 +155,7 @@ function magKeysOf(look: ItemLook): MagKeys | null {
   let k = MAG_KEYS.get(look.id);
   if (k === undefined) {
     const g = anchorsOf(look.model);
-    k = g && MAG_STYLES.has(look.reload) ? (look.reload === "cylinder" ? cylinderReloadKeys(g) : magReloadKeys(g, look.reload)) : null;
+    k = g && MAG_STYLES.has(look.reload) ? (look.reload === "cylinder" ? cylinderReloadKeys(g) : look.reload === "belt-box" ? beltReloadKeys(g) : magReloadKeys(g, look.reload)) : null;
     MAG_KEYS.set(look.id, k);
   }
   return k;
