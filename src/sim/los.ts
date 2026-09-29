@@ -31,6 +31,7 @@
  * blasts carved through a cloud (sim/smoke-carve.ts) are not dense: only
  * the dense stretches of the line count toward that depth.
  */
+import { SMOKE_AREA } from "./content/areas";
 import { TILES_ONLY, traceLine, type HeightQuery, type LinePost } from "./hitscan";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
 import { DENSE_END, DENSE_START, denseSpans } from "./smoke-carve";
@@ -39,8 +40,8 @@ import { EYE_HEIGHT } from "./types";
 
 export type { HeightQuery } from "./hitscan";
 
-/** Metres of dense smoke a line of sight can cross before it is blocked. */
-export const SMOKE_SEE_DEPTH = 0.75;
+/** Metres of dense smoke a line of sight can cross before it is blocked (the smoke area's, content/areas.ts). */
+export const SMOKE_SEE_DEPTH = SMOKE_AREA.sight.depth;
 
 const Z_EPS = 1e-9;
 const extent: SmokeExtent = { radius: 0, density: 0 };

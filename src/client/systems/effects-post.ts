@@ -14,6 +14,7 @@ import { damp } from "../../core/math";
 import { blindness } from "../../sim/damage/status";
 import type { SimEventMap } from "../../sim/events";
 import { heldDef } from "../../sim/items/inventory";
+import { runSpeedOf } from "../../sim/items/scoped-speed";
 import { movingFactor } from "../../sim/items/spread";
 import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
@@ -91,7 +92,7 @@ export class PostFx {
     this.scope = damp(this.scope, level > 0 ? 1 : 0, 22, dt);
     ctx.camera.scopePush = damp(ctx.camera.scopePush, SCOPE_PUSH[level] ?? 0, 6, dt);
     // Sharp standing or walking, blurred running: the sim's own measure of how movement spoils the aim.
-    const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), heldDef(me).runSpeed) : 0;
+    const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), runSpeedOf(heldDef(me), me.scope)) : 0;
     this.blur = damp(this.blur, moving, SCOPE_BLUR_RATE, dt);
     this.beat += dt;
     if (!me || blindness(me) <= 0.01) this.afterimage = false;

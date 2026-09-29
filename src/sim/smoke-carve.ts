@@ -14,25 +14,28 @@
  * soft edge CARVE.edge wide that is half open at the hole's radius), and
  * `denseSpans` (the stretches of a ray in dense, uncarved smoke) under
  * los.ts's `denseLength` and `smokeSeeReach` (the eye row's rule).
+ *
+ * Since the area framework (foundation P5) what is carved is the world's
+ * sight blockers (`World.sightBlockers`: the clouds that hide, in id order),
+ * each by its own definition's carve kinds (`AreaDef.carve`; smoke's are
+ * CARVE): a hole means something only where the area hides what is behind it.
  */
+import type { CarveKind } from "./areas/types";
+import { AREAS } from "./content";
+import { SMOKE_AREA } from "./content/areas";
 import type { SimContext } from "./context";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
 import type { SmokeCarve, SmokeCloud } from "./state";
 
-export interface CarveKind {
-  /** Radius (m) of the hole when carved. */
-  readonly radius: number;
-  /** Seconds it takes to fill back in. */
-  readonly refill: number;
-}
+export type { CarveKind } from "./areas/types";
 
 export const CARVE = {
   /** A bullet's tunnel. */
-  bullet: { radius: 0.45, refill: 1.75 } as CarveKind,
+  bullet: SMOKE_AREA.carve.bullet as CarveKind,
   /** An HE blast's hole: its radius (HE.radius in sim/projectiles/blast.ts; a test holds them equal). */
-  blast: { radius: 4.5, refill: 3 } as CarveKind,
+  blast: SMOKE_AREA.carve.blast as CarveKind,
   /** Holes a cloud keeps at once; the most filled-in one gives way. */
-  max: 16,
+  max: SMOKE_AREA.carve.max,
   /** Soft edge (m) of a hole for the density queries: half open at its radius. */
   edge: 0.2,
 } as const;
@@ -48,12 +51,15 @@ export function carveRadius(c: Readonly<SmokeCloud>, k: Readonly<SmokeCarve>): n
 
 /** A bullet flew from (x0, y0) to (x1, y1): carve a tunnel through every cloud it crossed. */
 export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number, y1: number): void {
+  const clouds = ctx.world.sightBlockers();
+  if (clouds.length === 0) return;
   const len = Math.hypot(x1 - x0, y1 - y0);
   if (len < 1e-9) return;
   const ux = (x1 - x0) / len;
   const uy = (y1 - y0) / len;
-  for (const c of ctx.state.smokes) {
-    if (!present(c)) continue;
+  for (const c of clouds) {
+    const carve = AREAS.get(c.def).carve;
+    if (!carve?.bullet || !present(c)) continue;
     // The part of the ray inside the cloud's full disc (it may still be swelling).
     const fx = x0 - c.x;
     const fy = y0 - c.y;
@@ -64,15 +70,17 @@ export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number,
     const t0 = Math.max(0, -b - sq);
     const t1 = Math.min(len, -b + sq);
     if (t1 <= t0) continue;
-    addCarve(ctx, c, "bullet", x0 + ux * t0, y0 + uy * t0, x0 + ux * t1, y0 + uy * t1, CARVE.bullet);
+    addCarve(ctx, c, "bullet", x0 + ux * t0, y0 + uy * t0, x0 + ux * t1, y0 + uy * t1, carve.bullet, carve.max);
   }
 }
 
-/** A blast at (x, y) clears a disc of `radius` through every cloud it reaches. */
+/** A blast at (x, y) clears a disc of `radius` through every cloud it reaches (its definition's refill). */
 export function carveBlast(ctx: SimContext, x: number, y: number, radius: number): void {
-  const kind: CarveKind = radius === CARVE.blast.radius ? CARVE.blast : { radius, refill: CARVE.blast.refill };
-  for (const c of ctx.state.smokes) {
-    if (present(c) && Math.hypot(x - c.x, y - c.y) < c.radius + radius) addCarve(ctx, c, "blast", x, y, x, y, kind);
+  for (const c of ctx.world.sightBlockers()) {
+    const carve = AREAS.get(c.def).carve;
+    const blast = carve?.blast;
+    if (!blast || !present(c) || Math.hypot(x - c.x, y - c.y) >= c.radius + radius) continue;
+    addCarve(ctx, c, "blast", x, y, x, y, radius === blast.radius ? blast : { radius, refill: blast.refill }, carve.max);
   }
 }
 
@@ -167,8 +175,8 @@ function present(c: Readonly<SmokeCloud>): boolean {
   return ext.radius > 0 && ext.density > 0;
 }
 
-function addCarve(ctx: SimContext, c: SmokeCloud, source: "bullet" | "blast", ax: number, ay: number, bx: number, by: number, kind: CarveKind): void {
-  if (c.carves.length >= CARVE.max) c.carves.splice(mostFilled(c), 1);
+function addCarve(ctx: SimContext, c: SmokeCloud, source: "bullet" | "blast", ax: number, ay: number, bx: number, by: number, kind: CarveKind, max: number): void {
+  if (c.carves.length >= max) c.carves.splice(mostFilled(c), 1);
   c.carves.push({ ax, ay, bx, by, radius: kind.radius, at: c.age, refill: kind.refill });
   ctx.emit("smokeCarve", { smokeId: c.id, source, ax, ay, bx, by, radius: kind.radius, refill: kind.refill });
 }

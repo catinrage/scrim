@@ -49,9 +49,9 @@ const NOVA: ModelDef = {
   held: { len: 0.07, color: [0.03, 0.032, 0.035] },
   parts: [
     // Stock, grip and receiver moulded as one: a sporter stock dropping to its wrist, the grip, the tall receiver.
-    ...stock(-0.345, -0.085, { z: 0.034, w0: 0.026, w1: 0.019, h0: 0.05, h1: 0.026, drop: 0.026, mat: "polymer", bevel: 0.011 }),
-    // A sporter's grip: swept well back from the trigger into the stock's belly.
-    ...grip(-0.018, { top: 0.03, len: 0.078, rake: 0.85, w: 0.0148, depth: 0.027, mat: "polymer", detail: true }),
+    // The stock runs on under the receiver, its belly meeting the pistol grip moulded into it.
+    ...stock(-0.345, -0.04, { z: 0.034, w0: 0.026, w1: 0.019, h0: 0.05, h1: 0.026, drop: 0.03, mat: "polymer", bevel: 0.011 }),
+    ...grip(-0.018, { top: 0.03, len: 0.082, rake: 0.5, w: 0.0148, depth: 0.025, mat: "polymer", detail: true }),
     box(-0.14, -0.07, { mat: "polymer", w: 0.019, h: 0.013, z: 0.059, bevel: 0.006, turn: { pitch: 0.13 } }),
     box(-0.095, 0.135, { mat: "polymer", w: 0.0192, h: 0.0265, z: 0.045, bevel: 0.007 }),
     box(-0.07, 0.13, { mat: "polymer", w: 0.0075, h: 0.004, z: 0.0725, bevel: 0.002 }),

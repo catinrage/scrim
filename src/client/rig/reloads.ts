@@ -7,14 +7,17 @@
  * An item's look names its styles (client/looks) and its model's anchors
  * place the hands: a magazine at a rifle's tilt with the off hand on the
  * charging handle (`mag-rifle`), at a pistol's (`mag-pistol`), or with the
- * firing hand working a bolt (`bolt-right`); a tube loaded shell by shell, a
- * cycle per shell, then the pump (`shell-tube`). Its cycle works the action
- * after every shot: a pump, or a bolt by the firing hand.
+ * firing hand working a bolt (`bolt-right`); a revolver's cylinder swung out,
+ * emptied and loaded on the same timeline (`cylinder`: reload-cylinder.ts); a
+ * tube loaded shell by shell, a cycle per shell, then the pump (`shell-tube`).
+ * Its cycle works the action after every shot: a pump, or a bolt by the
+ * firing hand.
  */
 import { anchorsOf, type CycleStyleId, type ItemLook, type ReloadStyleId } from "../looks";
 import { MAG_STATE } from "./body";
 import type { WeaponGeometry } from "./holds";
 import { keyHand, keyNum, keyStep, onBody, onGun, type HandBlend, type HandKeys, type NumKeys } from "./keys";
+import { cylinderReloadKeys } from "./reload-cylinder";
 
 /** Gun offset from the ready hold, in the aim frame (m, rad). */
 export interface GunOffset {
@@ -81,17 +84,21 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
   const pistol = style === "mag-pistol";
   const gun = tilt(0, 0.97, 0.12, pistol ? { forward: -0.14, right: -0.03, up: -0.05, yaw: -0.5, pitch: 0.3 } : { forward: -0.07, right: -0.04, up: 0.03, yaw: -0.36, pitch: 0.12 });
   const boltByRight = style === "bolt-right";
+  // A magazine well over the bore is a magazine on top (the P90's): the off hand lifts it off and sets the new one
+  // down from above; any other is pulled out downward and pushed up in.
+  const out = w.z > g.bore ? 1 : -1;
+  const off = (d: number): number => w.z + out * d;
   const left: HandKeys = [
     [0, onGun(s.x, s.y, s.z)],
-    [0.1, onGun(w.x, w.y, w.z - 0.06)],
-    [0.2, onGun(w.x, w.y - 0.02, w.z - 0.13)],
+    [0.1, onGun(w.x, w.y, off(0.06))],
+    [0.2, onGun(w.x, w.y - 0.02, off(0.13))],
     [0.27, onBody(0.24, -0.06, 1.0)],
     [0.4, POUCH],
     [0.46, POUCH],
-    [0.58, onGun(w.x, w.y, w.z - 0.15)],
-    [0.64, onGun(w.x, w.y, w.z - 0.045)],
-    [0.68, onGun(w.x, w.y, w.z - 0.02)],
-    [0.76, onGun(w.x, w.y - 0.02, w.z - 0.06)],
+    [0.58, onGun(w.x, w.y, off(0.15))],
+    [0.64, onGun(w.x, w.y, off(0.045))],
+    [0.68, onGun(w.x, w.y, off(0.02))],
+    [0.76, onGun(w.x, w.y - 0.02, off(0.06))],
     ...(boltByRight
       ? ([[0.9, onGun(s.x, s.y, s.z)]] as const)
       : ([
@@ -134,8 +141,8 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
   return { gun, left, right, mag, action };
 }
 
-/** The reload styles that swap a magazine. */
-const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right"]);
+/** The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts). */
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder"]);
 
 /** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
 const MAG_KEYS = new Map<string, MagKeys | null>();
@@ -144,7 +151,7 @@ function magKeysOf(look: ItemLook): MagKeys | null {
   let k = MAG_KEYS.get(look.id);
   if (k === undefined) {
     const g = anchorsOf(look.model);
-    k = g && MAG_STYLES.has(look.reload) ? magReloadKeys(g, look.reload) : null;
+    k = g && MAG_STYLES.has(look.reload) ? (look.reload === "cylinder" ? cylinderReloadKeys(g) : magReloadKeys(g, look.reload)) : null;
     MAG_KEYS.set(look.id, k);
   }
   return k;

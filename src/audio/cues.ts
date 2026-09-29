@@ -53,7 +53,9 @@ export type CueName =
   | "dummyFall"
   | "dummyUp"
   | "step"
-  | "rustle";
+  | "rustle"
+  | "charge"
+  | "toggle";
 
 export interface Cue {
   name: CueName;
@@ -81,6 +83,9 @@ export interface Cue {
   echo: boolean;
   /** Soldier who made it (-1: none): a new shot ducks the same soldier's previous shot tail. */
   source: number;
+  // appended (Phase 3: guns with modes)
+  /** The mode its item was in (`ItemDef.modes`' index, as its shot says): its look's voice in that mode. */
+  mode?: number;
 }
 
 export interface CueInfo {
@@ -134,6 +139,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   step: { kind: "step", reach: r(3, 24), dur: 0.25, reverb: 0.08 },
   // The crouch round: cloth and kit shifting as a soldier goes down or stands up — soft, heard close by only.
   rustle: { kind: "foley", reach: r(1.5, 9), dur: 0.4, reverb: 0.05 },
+  // The item mechanics (Phase 3): a revolver's hammer drawn back; a selector's click, a suppressor's thread and seat.
+  charge: { kind: "foley", reach: r(2.5, 16), dur: 0.45, reverb: 0.08 },
+  toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
 };
 
 export interface Point {
@@ -168,6 +176,9 @@ const FALL_TIME = 0.35;
 const DEBRIS_DELAY = 0.45;
 /** A tossed weapon lands after about this long. */
 const DROP_TIME = 0.3;
+/** A revolver's dumped empties: the first lands this long after its cylinder swings open, the rest this far apart (s). */
+const DUMP_FALL = 0.22;
+const DUMP_SPREAD = 0.035;
 
 function cue(name: CueName, x: number, y: number, fields: Partial<Cue> = {}): Cue {
   return {
@@ -234,10 +245,22 @@ const HANDLERS: Handlers = {
   give: silent,
   // The item mechanics (foundation P3c): their sounds are their items' looks (Phase 3–6: a revolver's hammer, the
   // M134's spin and burr, a bandage's rip); the rounds they fire sound as every shot does.
-  charge: silent,
+  charge(e, w, out) {
+    // The hammer coming back as a charge starts (the look's charge sound; it goes off as the charge fills).
+    const sound = lookOf(e.item)?.sound.charge;
+    if (e.stage === "start" && sound) atSoldier(w, e.soldierId, out, "charge", { weapon: e.item, variant: sound });
+  },
   overheat: silent,
-  busy: silent,
-  toggle: silent,
+  busy(e, w, out) {
+    // A suppressor's thread turning under the hand while the toggle's channel runs.
+    if (e.what !== "toggle" || e.state !== "start" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
+    atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
+  },
+  toggle(e, w, out) {
+    // Done: a selector's click, or the can seated (or off its last thread).
+    const sound = lookOf(e.item)?.sound.toggle;
+    if (sound) atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: sound === "selector" ? "click" : "seat" });
+  },
   use: silent,
   deploy: silent,
   detonate: silent,
@@ -245,6 +268,10 @@ const HANDLERS: Handlers = {
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch: silent,
   incoming: silent,
+  // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
+  // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
+  area: silent,
+  areaEnd: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
@@ -258,7 +285,7 @@ const HANDLERS: Handlers = {
   },
   shot(e, w, out) {
     const local = e.soldierId === w.localId;
-    out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId }));
+    out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
     // Its look: the pump or bolt it works after the shot, and when its casing lands.
     const sound = lookOf(e.weapon)?.sound;
     const cycle = sound?.cycle ? sound.cycleDelay : undefined;
@@ -326,6 +353,15 @@ const HANDLERS: Handlers = {
   reload(e, w, out) {
     if (e.stage === "done" || e.stage === "cancel" || e.stage === "idle") return;
     atSoldier(w, e.soldierId, out, "reload", { weapon: e.weapon, variant: e.stage });
+    // A revolver's empties spill out of its cylinder as it swings open (its look's dump): a patter of brass.
+    const dump = e.stage === "magOut" ? lookOf(e.weapon)?.gun?.dump : undefined;
+    const p = dump ? w.soldierAt(e.soldierId) : null;
+    if (!dump || !p) return;
+    for (let i = 0; i < dump.count; i++) {
+      const x = p.x + (w.random() - 0.5) * 0.5;
+      const y = p.y + (w.random() - 0.5) * 0.5;
+      out.push(cue("casing", x, y, { weapon: e.weapon, surface: w.floorSurface(x, y), delay: DUMP_FALL + i * DUMP_SPREAD + w.random() * DUMP_SPREAD, gain: 0.75 }));
+    }
   },
   switch(e, w, out) {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });

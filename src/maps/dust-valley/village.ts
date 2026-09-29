@@ -57,6 +57,8 @@ export function village(b: MapBuilder): void {
   b.entity("car", 125.5, 20.5, 0);
   sandbagNest(b, 121, 42, "e", "mg", { team: 0 }, Math.PI);
   b.entity("item", 151.5, 36.5, 0, { item: "galil" });
+  // A Nova by the pens.
+  b.entity("item", 170.5, 34.5, 0, { item: "nova" });
   for (const [x, y] of [[124, 19], [135, 21], [132, 13], [146, 19], [133, 33], [142, 37], [150, 42], [163, 21], [170, 34], [180, 33], [172, 22], [158, 36], [126, 38]] as const) b.waypoint(x, y);
 }
 
@@ -81,6 +83,8 @@ function mosque(b: MapBuilder): void {
   b.block(rect(176, 9, 2, 2), "tall", { wall: "plaster", trim: true });
   b.prop("dome", 177, 10, { scale: 0.9 });
   b.prop("palm", 164.8, 19.6).prop("palm", 176.2, 19.7, { scale: 0.9 });
+  // A UMP-45 in the courtyard, by the west wall.
+  b.entity("item", 164.5, 14.5, 0, { item: "ump45" });
   b.waypoint(170, 19);
 }
 

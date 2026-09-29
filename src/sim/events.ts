@@ -48,6 +48,11 @@ export interface SimEventMap {
     spread?: number;
     /** The mount it came from (see the header). */
     mountId?: number;
+    /**
+     * The mode it fired in (appended, Phase 3: `ItemDef.modes`' index), for an item that has modes: its look may
+     * differ by mode (a suppressor on or off). Absent for an item without modes.
+     */
+    mode?: number;
   };
   /** One bullet / pellet ray, from the muzzle to where it stopped. Tracers are drawn from these. */
   bullet: {
@@ -69,6 +74,8 @@ export interface SimEventMap {
     z1?: number;
     /** The mount it came from (see the header). */
     mountId?: number;
+    /** The mode it was fired in (its shot's `mode`: appended, Phase 3), for an item that has modes. */
+    mode?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
@@ -313,6 +320,20 @@ export interface SimEventMap {
    * `incoming` s before — a mortar's whistle, an RPG's warning.
    */
   incoming: { projectileId: number; def: string; item: string; ownerId: number; x: number; y: number; z: number; eta: number };
+  // appended (foundation P5: the area framework, sim/areas/)
+  /**
+   * An area started (sim/areas/area.ts `startArea`): `areaId` the entity, `def` what it is (an area definition:
+   * smoke, fire, gas, a flare …), `item` what made it and `sourceId` the entity that did (a grenade, a bottle; -1:
+   * none), `owner` the soldier credited; where, how big once it has swollen (m) and for how long (s; -1: until
+   * removed). A smoke cloud announces itself as `smoke` too.
+   */
+  area: { areaId: number; def: string; item: string; sourceId: number; owner: number; x: number; y: number; radius: number; duration: number };
+  /**
+   * An area ended, and why: "expired" (it ran its life), "evicted" (too many of it: the oldest goes), "smothered"
+   * (smoke put the fire out), "removed" (a mode, the sandbox). Where its centre was. A smoke cloud's end is also
+   * `smokeEnd`.
+   */
+  areaEnd: { areaId: number; def: string; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

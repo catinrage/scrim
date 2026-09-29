@@ -35,7 +35,7 @@ export function compound(b: MapBuilder): void {
   villa(b);
   garden(b);
   outbuildings(b);
-  b.entity("item", 96.5, 108.5, 0, { item: "longshot" });
+  b.entity("item", 96.5, 108.5, 0, { item: "ssg08" });
   b.entity("item", 90.5, 94.5, 0, { item: "aug" });
   for (const [x, y] of [[96, 90], [90, 95], [103, 95], [96, 108], [89, 108], [103, 108], [84, 92], [82, 101], [110, 92], [112, 104], [96, 116], [85, 116], [108, 116]] as const) b.waypoint(x, y);
 }
@@ -60,6 +60,8 @@ function villa(b: MapBuilder): void {
   b.ground(rect(89, 110, 2, 1), "paving", { covered: true });
   b.prop("lantern", 96, 109).prop("lantern", 89.5, 106.5).prop("lantern", 103.5, 106.5);
   b.block(rect(103, 105, 2, 1), "low", { wall: "crate" });
+  // An MP5-SD in the east room: a quiet gun for a quiet house.
+  b.entity("item", 102.5, 112.5, 0, { item: "mp5sd" });
   // Domed towers at the corners of the front.
   b.block(rect(84, 102, 4, 4), "tall", { wall: "plaster", trim: true });
   b.block(rect(105, 102, 4, 4), "tall", { wall: "plaster", trim: true });

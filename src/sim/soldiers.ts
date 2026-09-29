@@ -9,6 +9,7 @@ import { BUTTON, type Command } from "./command";
 import { clearStatuses, statusMod } from "./damage/status";
 import type { GameMap } from "./game-map";
 import { heldDef } from "./items/inventory";
+import { runSpeedOf } from "./items/scoped-speed";
 import { load } from "./items/weight";
 import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
@@ -33,7 +34,7 @@ export const MOVE = {
  * allowance; walking halves it).
  */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return heldDef(s).runSpeed * load(s) * (walking ? MOVE.walkFactor : 1);
+  return runSpeedOf(heldDef(s), s.scope) * load(s) * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {

@@ -24,9 +24,9 @@ import { DUMMY } from "../dummies";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } from "./flight";
-import { bounceOf, isAudible, stepGrenadeBody, type BounceBody, type Contact } from "./motion-bounce";
+import { bounceOf, isAudible, stepGrenadeBody, strikePoint, type BounceBody, type Contact } from "./motion-bounce";
 import { integrateRocket } from "./motion-rocket";
-import { STRIKE_GAP, sweptMotion } from "./motion-swept";
+import { sweptMotion } from "./motion-swept";
 import { bodyPost, type Post } from "./posts";
 import type { ProjectileEntity } from "./projectile";
 import type { SweepMap } from "./sweep";
@@ -118,9 +118,7 @@ const bounce: Motion = {
     const first = contacts[0];
     if (first && def.trigger === "impact" && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
       // It goes off at its first contact (a bottle breaking), a hair off the surface.
-      p.x = first.x + first.nx * STRIKE_GAP;
-      p.y = first.y + first.ny * STRIKE_GAP;
-      p.z = Math.max(0, first.z + first.nz * STRIKE_GAP);
+      strikePoint(first, p);
       strike.struck = true;
       strike.nx = first.nx;
       strike.ny = first.ny;

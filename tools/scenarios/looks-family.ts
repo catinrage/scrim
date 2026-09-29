@@ -7,7 +7,9 @@
  *   floor:   the guns lying on their side, as a dropped weapon lies; a close-up per gun and a contact sheet
  *   fire:    the player fires each one: the muzzle flash, then a tick on its tracers and brass (a contact sheet each)
  *   scope:   each gun whose Alt is a zoom, scoped
+ *   toggle:  each gun whose Alt is a toggle (a suppressor, a selector): the hands at work, the gun after, a shot
  *   give:    the sandbox panel's Give group (F1), and a gun given from it in hand
+ *   detail:  (asked for by FAMILY_PARTS only) each gun lying at 2.5× life size, to judge its parts, at each hour
  *
  * Stills `<time>-play`, `<time>-hand-<gun>`, `<time>-floor-<gun>`, `<time>-fire-<gun>`, `scope-<gun>`, `give-*`, and
  * the sheets `arsenal-<family>-<time>-{hand,floor,fire}.png` in the shot directory. FAMILY_TIMES="noon,night" picks
@@ -61,7 +63,7 @@ async function lineUp(page: Page, ids: number[], guns: readonly string[]): Promi
   return row;
 }
 
-const parts = (): Set<string> => new Set((process.env.FAMILY_PARTS ?? "hand,floor,fire,scope,give").split(","));
+const parts = (): Set<string> => new Set((process.env.FAMILY_PARTS ?? "hand,floor,fire,scope,toggle,give").split(","));
 
 /** Close-ups in hand and on the floor at the hour already set, with their contact sheets. */
 async function handAndFloor(page: Page, snap: (n: string) => Promise<void>, family: string, guns: readonly string[], time: string, out: string): Promise<void> {
@@ -88,6 +90,21 @@ async function handAndFloor(page: Page, snap: (n: string) => Promise<void>, fami
   }
   if (want.has("hand")) await hand.write(`${out}/arsenal-${family}-${time}-hand.png`);
   if (want.has("floor")) await floor.write(`${out}/arsenal-${family}-${time}-floor.png`);
+}
+
+/** Each gun lying at 2.5× life size on the paving, one at a time, a still each and a contact sheet. */
+async function details(page: Page, snap: (n: string) => Promise<void>, family: string, guns: readonly string[], time: string, out: string): Promise<void> {
+  const sheet = new Sheet(640, 300, 2);
+  const at = { x: colX(3), y: FLOOR_Y } as const;
+  for (const gun of guns) {
+    await show(page, [{ model: gun, x: at.x, y: at.y, yaw: 0, lying: true, scale: 2.5 }]);
+    await look(page, at.x, at.y, 1.4);
+    await snap(`${time}-detail-${gun}`);
+    const c = middle(1.4, 2.6, 1.2);
+    await sheet.cut(page, c.x, c.y, c.w, c.h);
+  }
+  await sheet.write(`${out}/arsenal-${family}-${time}-detail.png`);
+  await show(page, guns.map((g, i): Display => ({ model: g, x: colX(i) + 0.1, y: FLOOR_Y, yaw: 0, lying: true })));
 }
 
 /** The player fires each gun at the courtyard's east wall: the flash, then a tick on (tracers, brass). */
@@ -132,6 +149,36 @@ async function scoped(page: Page, snap: (n: string) => Promise<void>, guns: read
     await hold(page, 0.1, { buttons: BUTTON_ALT });
     await hold(page, 0.4);
   }
+}
+
+/** Each gun whose Alt is a toggle: the hands working it (a third and two thirds through), the gun after it, a shot. */
+async function toggles(page: Page, snap: (n: string) => Promise<void>, guns: readonly string[]): Promise<void> {
+  const me = (await run(page, `__echo.game.localId`)) as number;
+  for (const gun of guns) {
+    const alt = ARSENAL_ITEMS.find((d) => d.id === gun)?.alt;
+    if (alt?.kind !== "toggle") continue;
+    await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
+    await run(page, `__echo.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
+    await hold(page, 0.3);
+    await pin(page, RANGE.x + 0.45, RANGE.y + 0.05, 1.7);
+    await snap(`toggle-${gun}-0`);
+    await hold(page, 1 / 64, { buttons: BUTTON_ALT });
+    const time = alt.time;
+    if (time > 0) {
+      await hold(page, time / 3);
+      await snap(`toggle-${gun}-1`);
+      await hold(page, time / 3);
+      await snap(`toggle-${gun}-2`);
+      await hold(page, time / 3 + 0.1);
+    } else await hold(page, 0.1);
+    const mode = (await run(page, `__echo.held().instance.mode`)) as number;
+    if (mode !== 1) fail(`${gun}: Alt should have toggled it (mode ${mode})`);
+    await snap(`toggle-${gun}-3`);
+    await fireShots(page, 1);
+    await snap(`toggle-${gun}-shot`);
+    await hold(page, 0.5);
+  }
+  await run(page, `__echo.camera(null)`);
 }
 
 /** The sandbox panel's Give group: open it, give the family's first gun, see it in hand. */
@@ -180,9 +227,11 @@ export function familyArsenal(family: string, tag: string): Scenario {
         await run(page, `__echo.debugStep(0.3)`);
         await handAndFloor(page, snap, family, guns, time, out);
       }
+      if (want.has("detail")) await details(page, snap, family, guns, time, out);
       if (want.has("fire")) await firing(page, snap, family, guns, time, out);
     }
     if (want.has("scope")) await scoped(page, snap, guns);
+    if (want.has("toggle")) await toggles(page, snap, guns);
     if (want.has("give")) await givePanel(page, snap, guns);
     if ((await drawn(page, "floor")) !== guns.length) fail("every gun on the floor should be drawn");
     await stats(page, `arsenal-${family}`, guns.length);

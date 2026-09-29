@@ -78,7 +78,8 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
       }
     },
     draw(ctx, frame, d, pose, out, cam) {
-      const row = itemModelRow(d.item.def);
+      // A gun on the floor keeps its mode (a USP-S dropped with its can off lies without it).
+      const row = itemModelRow(d.item.def, d.item.mode);
       const rack = d.rack >= 0 ? (ctx.sim.world.get(d.rack) as RackEntity | undefined) : undefined;
       const top = rackTop(ctx, rack);
       if (rack && top >= 0) {

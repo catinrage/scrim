@@ -14,21 +14,24 @@
  *   whiteout shrinks that screen, to nothing at the blind limit
  *   (sim/bot-blind.ts).
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
- *   heard lands in the brain — the state — at once): enemy gunfire, running
- *   footsteps (walking is silent; rain and wind mask them: `rules.stepHearing`)
- *   and explosions within their ranges, through walls, send a bot that is not
- *   fighting to search there; a deafened bot's ranges shrink by its hearing
- *   mod (sim/damage/status.ts). A blow from an
+ *   heard lands in the brain — the state — at once): enemy gunfire (a shot
+ *   through a suppressor — its gun "silenced" in the mode it is in — only
+ *   close by), running footsteps (walking is silent; rain and wind mask them:
+ *   `rules.stepHearing`) and explosions within their ranges, through walls,
+ *   send a bot that is not fighting to search there; a deafened bot's ranges
+ *   shrink by its hearing mod (sim/damage/status.ts). A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
 import { BLIND, sightScale } from "./bot-blind";
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
+import { tagsOf } from "./items/modes";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
@@ -46,6 +49,8 @@ export const SENSES = {
   hearShot: 30,
   hearStep: 9,
   hearBlast: 40,
+  /** A shot through a suppressor (appended, Phase 3: the MP5-SD, a USP-S or M4A1-S with its can on), heard this far (m). */
+  hearSilenced: 10,
   /** How far back along a blow to look when its distance is unknown (m). */
   hitGuess: 8,
   /**
@@ -106,7 +111,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
     // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
-    if (!soldiersSee(ctx.map, st.smokes, s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
     bestScore = score;
   }
@@ -126,7 +131,7 @@ export function investigate(b: BotBrain, x: number, y: number): void {
 export function hearEvent(ctx: SimContext, e: SimEvent): void {
   switch (e.type) {
     case "shot":
-      noise(ctx, e.soldierId, e.x, e.y, SENSES.hearShot);
+      noise(ctx, e.soldierId, e.x, e.y, silencedShot(e) ? SENSES.hearSilenced : SENSES.hearShot);
       return;
     case "step":
       if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep * ctx.state.rules.stepHearing);
@@ -141,6 +146,15 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
       flashed(ctx, e);
       return;
   }
+}
+
+/**
+ * Was a shot fired through a suppressor: is its gun, in the mode it was fired in, tagged "silenced"? A shot from an
+ * item with modes says its mode; one without has its own tags only. (The sound pings ask it too: ui/ui-events.ts.)
+ */
+export function silencedShot(e: Pick<SimEventMap["shot"], "weapon" | "mode">): boolean {
+  const def = ITEMS.find(e.weapon);
+  return def !== undefined && tagsOf(def, e.mode === undefined ? null : { mode: e.mode }).includes("silenced");
 }
 
 /** A bot remembers where the flash that blinded it went off (it turns and backs away from it). */

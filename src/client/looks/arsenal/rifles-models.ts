@@ -12,10 +12,10 @@
  * rifles-models-2.ts: the FAMAS, the SG 553, the AUG and the F2000.
  */
 import type { WeaponGeometry } from "../../rig/holds";
-import { barrel, grip, magazine, muzzle, rail, stock, suppressor } from "../model-kit";
+import { barrel, magazine, muzzle, rail, stock, suppressor } from "../model-kit";
 import { ball, box, P, tube } from "../model-parts";
 import type { MaterialId, ModelDef, PartDef } from "../model-types";
-import { banana, heldMag, ON_SIDE, strut, W } from "./rifles-kit";
+import { banana, heldMag, ON_SIDE, pistolGrip, strut, trigger, W } from "./rifles-kit";
 import { RIFLES_MODELS_2 } from "./rifles-models-2";
 
 // ------------------------------------------------------------------- AK-47
@@ -56,8 +56,9 @@ const AK47: ModelDef = {
     tube(0.117, 0.141, { mat: "gunmetal", r: 0.0048, y: 0.0245, z: 0.054, solid: true, bevel: 0.0015, turn: { yaw: Math.PI / 2 }, anim: "action", travel: 0.075 }),
     // The selector: a long lever down the right side.
     box(-0.055, 0.085, { mat: "black", w: 0.0012, h: 0.0055, y: 0.0145, z: 0.049, bevel: 0.001, turn: { pitch: 0.07 } }),
-    ...grip(-0.002, { top: 0.018, len: 0.1, rake: 0.3, w: 0.0125, depth: 0.017, mat: "leather" }),
+    ...pistolGrip(-0.002, { top: 0.018, len: 0.1, rake: 0.3, w: 0.0125, depth: 0.017, mat: "leather" }),
     box(0.004, 0.074, { mat: "black", w: 0.004, h: 0.002, z: -0.004 }),
+    trigger(0.03, 0.009),
     ...banana(0.1, { top: 0.02, len: 0.205, depth: 0.05, w: 0.0128, curve: 0.55, mat: "black", flare: 0.08 }),
     // Walnut handguards below and over the barrel, the lower one's retaining band; the gas tube and its block.
     box(0.172, 0.368, { mat: "wood", w: 0.0195, w1: 0.0178, h: 0.0195, h1: 0.0172, z: 0.038, bevel: 0.008 }),
@@ -85,8 +86,9 @@ function arReceiver(furniture: MaterialId): PartDef[] {
     box(-0.109, -0.089, { mat: "black", w: 0.021, h: 0.004, z: 0.079, bevel: 0.002, anim: "action", travel: 0.06 }),
     tube(-0.035, -0.006, { mat: "black", r: 0.0055, y: 0.0185, z: 0.061, solid: true, bevel: 0.0015 }),
     box(0.02, 0.085, { mat: "paint-black", w: 0.0008, h: 0.0075, y: 0.0162, z: 0.057, bevel: 0.001 }),
-    ...grip(-0.004, { top: 0.012, len: 0.095, rake: 0.35, w: 0.0135, depth: 0.016, mat: furniture, detail: true }),
+    ...pistolGrip(-0.004, { top: 0.012, len: 0.095, rake: 0.35, w: 0.0135, depth: 0.016, mat: furniture, stipple: true }),
     box(0.002, 0.056, { mat: "black", w: 0.0045, h: 0.002, z: -0.004 }),
+    trigger(0.024, 0.003),
   ];
 }
 
@@ -114,7 +116,8 @@ const M4A4: ModelDef = {
   rest: ON_SIDE,
   held: heldMag(0.07, [0.035, 0.037, 0.04]),
   parts: [
-    ...stock(-0.305, -0.198, { z: 0.034, w0: 0.02, w1: 0.019, h0: 0.042, h1: 0.03, drop: 0.012, mat: "polymer", bevel: 0.006 }),
+    // The collapsible stock: its top along the buffer tube, slim where it slides on, tall at the butt.
+    ...stock(-0.305, -0.198, { z: 0.0445, w0: 0.02, w1: 0.018, h0: 0.044, h1: 0.02, drop: 0.024, mat: "polymer", bevel: 0.006 }),
     ...arReceiver("polymer"),
     ...rail(-0.096, 0.132, { top: 0.0885, w: 0.012 }),
     box(-0.088, -0.064, { mat: "black", w: 0.0105, h: 0.009, z: 0.097, bevel: 0.002 }),
@@ -125,7 +128,7 @@ const M4A4: ModelDef = {
     ...rail(0.142, 0.34, { top: 0.0745, w: 0.011 }),
     box(0.15, 0.332, { mat: "black", w: 0.0028, h: 0.0105, y: 0.022, z: 0.05, bevel: 0.001, detail: "serrate", n: 18 }),
     box(0.15, 0.332, { mat: "black", w: 0.0028, h: 0.0105, y: -0.022, z: 0.05, bevel: 0.001, detail: "serrate", n: 18 }),
-    ...grip(0.262, { top: 0.03, len: 0.075, rake: -0.06, w: 0.0115, depth: 0.013, mat: "polymer" }),
+    ...pistolGrip(0.262, { top: 0.03, len: 0.075, rake: -0.06, w: 0.0115, depth: 0.013, mat: "polymer" }),
     // The A2 front sight: a triangle on the barrel, its post between the ears.
     box(0.362, 0.392, { mat: "black", w: 0.0085, w1: 0.0072, h: 0.011, h1: 0.034, z: 0.061, bevel: 0.002 }),
     box(0.371, 0.385, { mat: "black", w: 0.0095, h: 0.0035, z: 0.094, bevel: 0.0015 }),
@@ -135,32 +138,44 @@ const M4A4: ModelDef = {
 };
 
 const M4S_ANCHORS: WeaponGeometry = { ...M4_ANCHORS, butt: -0.31, muzzle: 0.57, support: W(0.25, -0.005, 0.012), kick: 0.045 };
+/** Without its can the muzzle is the barrel's threaded end; the gun kicks harder. */
+const M4S_BARE_ANCHORS: WeaponGeometry = { ...M4S_ANCHORS, muzzle: 0.405, kick: 0.055 };
 
 /**
  * The M4A1-S: a slim round handguard with a rail on top, low sights, a
  * shorter 20-round magazine, an angular stock — and the long black
- * suppressor that says what it is from above.
+ * suppressor that says what it is from above; screwed off (`m4a1s-bare`, its
+ * other mode) the short barrel ends in a knurled thread protector.
  */
-const M4A1S: ModelDef = {
-  id: "m4a1s",
-  anchors: M4S_ANCHORS,
-  rest: ON_SIDE,
-  held: heldMag(0.055, [0.035, 0.037, 0.04]),
-  parts: [
-    ...stock(-0.31, -0.198, { z: 0.03, w0: 0.019, w1: 0.018, h0: 0.047, h1: 0.028, drop: 0.018, mat: "polymer", bevel: 0.005 }),
-    ...arReceiver("polymer"),
-    ...rail(-0.096, 0.132, { top: 0.0885, w: 0.012 }),
-    box(-0.088, -0.066, { mat: "black", w: 0.0095, h: 0.0075, z: 0.095, bevel: 0.002 }),
-    ...magazine(0.088, { top: 0.004, len: 0.118, depth: 0.05, w: 0.012, curve: 0.12, mat: "black" }),
-    tube(0.128, 0.14, { mat: "black", r: 0.024, z: 0.05, solid: true, bevel: 0.002 }),
-    tube(0.14, 0.335, { mat: "black", r: 0.0205, r1: 0.0195, z: 0.05, solid: true, bevel: 0.003, detail: "holes", n: 7 }),
-    ...rail(0.14, 0.33, { top: 0.0735, w: 0.0105 }),
-    box(0.3, 0.318, { mat: "black", w: 0.008, h: 0.006, z: 0.081, bevel: 0.0015 }),
-    ...barrel(0.33, 0.37, { r: 0.0092, z: 0.05 }),
-    tube(0.362, 0.382, { mat: "gunmetal", r: 0.0148, z: 0.05, solid: true, bevel: 0.002, detail: "knurl", n: 8 }),
-    ...suppressor(0.38, 0.57, { r: 0.0168, z: 0.05 }),
-  ],
-};
+function m4a1s(id: string, can: boolean): ModelDef {
+  return {
+    id,
+    anchors: can ? M4S_ANCHORS : M4S_BARE_ANCHORS,
+    rest: ON_SIDE,
+    held: heldMag(0.055, [0.035, 0.037, 0.04]),
+    parts: [
+      ...stock(-0.31, -0.198, { z: 0.0455, w0: 0.019, w1: 0.017, h0: 0.047, h1: 0.019, drop: 0.028, mat: "polymer", bevel: 0.005 }),
+      ...arReceiver("polymer"),
+      ...rail(-0.096, 0.132, { top: 0.0885, w: 0.012 }),
+      box(-0.088, -0.066, { mat: "black", w: 0.0095, h: 0.0075, z: 0.095, bevel: 0.002 }),
+      ...magazine(0.088, { top: 0.004, len: 0.118, depth: 0.05, w: 0.012, curve: 0.12, mat: "black" }),
+      tube(0.128, 0.14, { mat: "black", r: 0.024, z: 0.05, solid: true, bevel: 0.002 }),
+      tube(0.14, 0.335, { mat: "black", r: 0.0205, r1: 0.0195, z: 0.05, solid: true, bevel: 0.003, detail: "holes", n: 7 }),
+      ...rail(0.14, 0.33, { top: 0.0735, w: 0.0105 }),
+      box(0.3, 0.318, { mat: "black", w: 0.008, h: 0.006, z: 0.081, bevel: 0.0015 }),
+      ...(can
+        ? [
+            ...barrel(0.33, 0.37, { r: 0.0092, z: 0.05 }),
+            tube(0.362, 0.382, { mat: "gunmetal", r: 0.0148, z: 0.05, solid: true, bevel: 0.002, detail: "knurl", n: 8 }),
+            ...suppressor(0.38, 0.57, { r: 0.0168, z: 0.05 }),
+          ]
+        : [...barrel(0.33, 0.392, { r: 0.0092, z: 0.05 }), tube(0.388, 0.405, { mat: "gunmetal", r: 0.0108, z: 0.05, solid: true, bevel: 0.0015, detail: "knurl", n: 8 })]),
+    ],
+  };
+}
+
+const M4A1S = m4a1s("m4a1s", true);
+const M4A1S_BARE = m4a1s("m4a1s-bare", false);
 
 // ----------------------------------------------------------------- Galil AR
 
@@ -200,8 +215,9 @@ const GALIL: ModelDef = {
     // The charging handle, up and out from the right of the receiver, its knob on top.
     { ...strut([0.136, 0.014, 0.058], [0.136, 0.027, 0.086], 0.0032, "black"), anim: "action", travel: 0.075 },
     { ...ball(P(0.136, 0.028, 0.089), { mat: "black", r: 0.0058 }), anim: "action", travel: 0.075 },
-    ...grip(-0.002, { top: 0.016, len: 0.098, rake: 0.3, w: 0.0125, depth: 0.017, mat: "polymer", detail: true }),
+    ...pistolGrip(-0.002, { top: 0.016, len: 0.098, rake: 0.3, w: 0.0125, depth: 0.017, mat: "polymer", stipple: true }),
     box(0.004, 0.072, { mat: "black", w: 0.004, h: 0.002, z: -0.004 }),
+    trigger(0.03, 0.009),
     ...banana(0.1, { top: 0.02, len: 0.24, depth: 0.05, w: 0.0125, curve: 0.4, mat: "black", flare: 0.05 }),
     box(0.172, 0.372, { mat: "olive", w: 0.0205, w1: 0.019, h: 0.021, h1: 0.019, z: 0.045, bevel: 0.009, detail: "ribs", n: 8 }),
     tube(0.37, 0.382, { mat: "black", r: 0.0215, z: 0.047, solid: true, bevel: 0.003 }),
@@ -213,4 +229,4 @@ const GALIL: ModelDef = {
   ],
 };
 
-export const RIFLES_MODELS: readonly ModelDef[] = [GALIL, ...RIFLES_MODELS_2.slice(0, 1), AK47, M4A4, M4A1S, ...RIFLES_MODELS_2.slice(1)];
+export const RIFLES_MODELS: readonly ModelDef[] = [GALIL, ...RIFLES_MODELS_2.slice(0, 1), AK47, M4A4, M4A1S, ...RIFLES_MODELS_2.slice(1), M4A1S_BARE];
