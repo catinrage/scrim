@@ -1,27 +1,27 @@
 /**
- * The soldier's skins in GLSL (soldier track): the tables of every look,
- * generated from client/rig/skins.ts (the one table the settings menu shows
- * too), `palette()` that dresses a body in its team's skin (uP[0].z team,
- * uP[2].z skin), and the cloth patterns (`camo`). Every body in a draw takes
+ * The soldier's skins in GLSL (soldier track; the palette rows P6a's): the
+ * soldier palette — one row per team look's kit, every look's kits in
+ * registry order (client/looks/team-looks.ts: a team's rows are its look's
+ * first row + `Soldier.skin`, so N teams are N × their kits' rows) —
+ * generated from the team looks and their kits (client/rig/skins.ts, the one
+ * table the settings menu shows too); `palette()` that dresses a body in its
+ * row (uP[0].z: the team's colour, the sleeves' shade and the kit, all read
+ * from the row); and the cloth patterns (`camo`). Every body in a draw takes
  * one path through the parts (entity-soldier-parts.ts, -heads.ts), picked by
  * the style numbers set here: the branches are uniform per draw, so a skin
  * costs what its own parts cost.
  */
-import { paletteRows, TEAM_LOOKS } from "../../client/looks/team-looks";
+import { paletteRows, type PaletteRow } from "../../client/looks/team-looks";
 import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../client/rig/skins";
 
-/** Every palette row: each team look's kits, looks in registry order (client/looks/team-looks.ts). */
-const ALL_SKINS: readonly SkinLook[] = paletteRows().map((r) => r.skin);
-/** The raiders' and the task force's looks, the first two: the shader still picks between them by team (for now). */
-const [RAIDERS_LOOK, FORCE_LOOK] = TEAM_LOOKS.all;
-const SKINS_PER_TEAM = RAIDERS_LOOK!.skins.length;
-const TEAM_COLOR: readonly Rgb[] = [RAIDERS_LOOK!.color, FORCE_LOOK!.color];
+/** Every palette row: each team look's kits, looks in registry order. */
+const ROWS: readonly PaletteRow[] = paletteRows();
+const N = ROWS.length;
 
 const n = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const vec3 = (c: Rgb): string => `vec3(${n(c[0])}, ${n(c[1])}, ${n(c[2])})`;
-const table = (name: string, pick: (s: SkinLook) => Rgb): string => `const vec3 ${name}[${ALL_SKINS.length}] = vec3[${ALL_SKINS.length}](${ALL_SKINS.map((s) => vec3(pick(s))).join(", ")});`;
-const ints = (name: string, pick: (s: SkinLook) => readonly number[]): string =>
-  `const ivec4 ${name}[${ALL_SKINS.length}] = ivec4[${ALL_SKINS.length}](${ALL_SKINS.map((s) => `ivec4(${pick(s).join(", ")})`).join(", ")});`;
+const table = (name: string, pick: (s: SkinLook) => Rgb): string => `const vec3 ${name}[${N}] = vec3[${N}](${ROWS.map((r) => vec3(pick(r.skin))).join(", ")});`;
+const ints = (name: string, pick: (s: SkinLook) => readonly number[]): string => `const ivec4 ${name}[${N}] = ivec4[${N}](${ROWS.map((r) => `ivec4(${pick(r.skin).join(", ")})`).join(", ")});`;
 const defines = (prefix: string, ids: Readonly<Record<string, number>>): string =>
   Object.entries(ids)
     .map(([k, v]) => `#define ${prefix}_${k.toUpperCase()} ${v}`)
@@ -32,7 +32,10 @@ ${defines("HEAD", HEAD)}
 ${defines("TORSO", TORSO)}
 ${defines("PACK", PACK)}
 ${defines("CAMO", CAMO)}
-#define SKINS_PER_TEAM ${SKINS_PER_TEAM}
+#define PALETTE_ROWS ${N}
+/** Each row's team colour (its look's: headgear, shoulders, ID panels) and its sleeves' shade against the cloth. */
+const vec3 SK_TEAM[${N}] = vec3[${N}](${ROWS.map((r) => vec3(r.look.color)).join(", ")});
+const float SK_SLEEVE[${N}] = float[${N}](${ROWS.map((r) => n(r.look.sleeve)).join(", ")});
 ${table("SK_CLOTH", (s) => s.cloth)}
 ${table("SK_PANTS", (s) => s.pants)}
 ${table("SK_VEST", (s) => s.vest)}
@@ -52,12 +55,11 @@ ${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, 0])}
 vec3 TEAM;
 /** What the team colour gives off by itself (reflective ID cloth): a trace by day, more at night. */
 vec3 TEAM_EMI;
-/** Team 0 (the raiders; their sleeves a shade darker than the cloth, the task force's a shade lighter). */
-bool RAIDER;
 /**
- * The look (team × SKINS_PER_TEAM + skin). Its colours and styles are read
- * from the tables where they are used, not copied into globals: kept live in
- * registers through the whole shader, they cost every pixel.
+ * The palette row (its team look's first row + its skin). Its colours and
+ * styles are read from the tables where they are used, not copied into
+ * globals: kept live in registers through the whole shader, they cost every
+ * pixel.
  */
 int SKIN_K;
 #define SKIN vec3(0.36, 0.21, 0.14)
@@ -83,12 +85,13 @@ int SKIN_K;
 #define CAMO_LEGS SK_STYLE2[SKIN_K].x
 #define ROLLED (SK_STYLE2[SKIN_K].y != 0)
 #define KNEES (SK_STYLE2[SKIN_K].z != 0)
+/** The sleeves' shade against the cloth (the raiders' a shade darker, the task force's lighter). */
+#define SLEEVE SK_SLEEVE[SKIN_K]
 
-/** Dress the body: its team (0 raiders, 1 task force) and which of the team's skins it wears. */
-void palette(float team, float skin, float night) {
-  RAIDER = team < 0.5;
-  SKIN_K = (RAIDER ? 0 : SKINS_PER_TEAM) + clamp(int(skin + 0.5), 0, SKINS_PER_TEAM - 1);
-  TEAM = RAIDER ? ${vec3(TEAM_COLOR[0]!)} : ${vec3(TEAM_COLOR[1]!)};
+/** Dress the body in a palette row (its team look's first row + its skin: client/looks/team-looks.ts paletteRow). */
+void palette(float row, float night) {
+  SKIN_K = clamp(int(row + 0.5), 0, PALETTE_ROWS - 1);
+  TEAM = SK_TEAM[SKIN_K];
   TEAM_EMI = TEAM * mix(0.025, 0.15, night);
 }
 
