@@ -1,9 +1,10 @@
 /**
  * The scoreboard (Tab, held): kills and deaths per team in the sandbox, a
  * section per team in play side by side in its colour (two, three … or one
- * for a free-for-all), each with its score (the sim's: its members' kills of
- * enemies, those who left included), the local player's row lit. Rows are
- * sorted by kills, then fewest deaths, then name (scoreRows, tested).
+ * for a free-for-all), each with its members' kill total, the local player's
+ * row lit. Rows are sorted by kills, then fewest deaths, then name
+ * (scoreRows, tested). (A game mode's own team score, `TeamState.score`, is
+ * its HUD's: P6b.)
  */
 import { teamCss } from "../client/looks/team-looks";
 import type { SimState, Soldier } from "../sim/state";
@@ -24,8 +25,8 @@ export interface ScoreRow {
 export interface TeamScore {
   team: TeamId;
   name: string;
-  /** The team's score (`TeamState.score`). */
-  score: number;
+  /** Its members' kills and deaths, added up. */
+  kills: number;
   deaths: number;
   rows: ScoreRow[];
 }
@@ -35,7 +36,7 @@ export type ScoreView = Readonly<Pick<SimState, "soldiers" | "teams" | "relation
 
 /** Every team's rows and totals, best first, in team order. */
 export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
-  return state.teams.map((t, team) => {
+  return state.teams.map((_, team) => {
     const rows = state.soldiers
       .filter((s: Soldier) => s.team === team)
       .map((s) => ({ id: s.id, name: s.name, kills: s.kills, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
@@ -43,7 +44,7 @@ export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
     return {
       team,
       name: teamDef(state, team).name,
-      score: t.score,
+      kills: rows.reduce((n, r) => n + r.kills, 0),
       deaths: rows.reduce((n, r) => n + r.deaths, 0),
       rows,
     };
@@ -91,7 +92,7 @@ export class Scoreboard {
     if (key === this.lastKey) return;
     this.lastKey = key;
     teams.forEach((t, i) => {
-      this.w.text(this.totals[i]!, String(t.score));
+      this.w.text(this.totals[i]!, String(t.kills));
       this.bodies[i]!.replaceChildren(
         ...t.rows.map((r) => {
           const tr = el("tr", `score-row${r.local ? " is-local" : ""}${r.alive ? "" : " is-dead"}`);

@@ -95,14 +95,13 @@ describe("three teams through the real Game", () => {
     for (const id of THREE) expect(paints).toContainEqual([...TEAM_LOOKS.get(id).ring]);
   });
 
-  test("the scoreboard: a section per team in play, in order, each with its name and score", () => {
+  test("the scoreboard: a section per team in play, in order, each with its name and kill total", () => {
     const sim = new Sim(RANGE, { seed: 3, teams: THREE });
     const me = addAt(sim, 3, 3, { name: "Player" });
     addAt(sim, 30, 3, { team: 1, name: "Viper" });
-    addAt(sim, 31, 3, { team: 2, name: "Boar" });
-    sim.state.teams[2]!.score = 5;
+    addAt(sim, 31, 3, { team: 2, name: "Boar" }).kills = 5;
     const board = scoreRows(sim.state, me.id);
-    expect(board.map((t) => [t.name, t.score, t.rows.map((r) => r.name)])).toEqual([
+    expect(board.map((t) => [t.name, t.kills, t.rows.map((r) => r.name)])).toEqual([
       ["Raiders", 0, ["Player"]],
       ["Task Force", 0, ["Viper"]],
       ["Militia", 5, ["Boar"]],
