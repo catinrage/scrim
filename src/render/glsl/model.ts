@@ -60,25 +60,31 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
   // A solid part is met as an impostor (mSolidLod: its footprint along the axis facing the camera) when that loses
   // under ¾ px: when it is a pixel or so thick, or when the camera looks so nearly along one of its axes that its
   // sides would show as a sliver — a gun in the hands, seen from above. The same look for a fraction of the work.
+  // In the soldiers' hands (MODEL_HELD) every solid part is: the full solids' code would cost the whole soldier
+  // program registers, and from above a held gun's parts are their footprints.
   bool solid = (flags & FLAG_SOLID) != 0;
   float lod = px * 1.5;
   vec3 dir = abs(pd) / length(pd);
   if (shape == SHAPE_BOX) {
     if (solid) {
+#ifndef MODEL_HELD
       float ak = max(dir.x, max(dir.y, dir.z));
       float ek = dir.x >= ak ? p1.x : (dir.y >= ak ? max(p1.y, p1.z) : max(p2.x, p2.y));
       float sliver = 2.0 * ek * sqrt(max(1.0 - ak * ak, 0.0)) / ak;
-      if (sliver < px * 0.75 || min(max(p1.y, p1.z), max(p2.x, p2.y)) < lod) return mSolidLod(pr, pd, vec3(p1.x, p1.y, p2.x), p1.z, p2.y, false, p2.z, px);
-      return mBoxSolid(pr, pd, p1, p2, px);
+      if (sliver >= px * 0.75 && min(max(p1.y, p1.z), max(p2.x, p2.y)) >= lod) return mBoxSolid(pr, pd, p1, p2, px);
+#endif
+      return mSolidLod(pr, pd, vec3(p1.x, p1.y, p2.x), p1.z, p2.y, false, p2.z, px);
     }
     return mBoxFlat(pr, pd, p1, p2.z, (flags & FLAG_CURVE) != 0, px);
   }
   if (shape == SHAPE_TUBE) {
     if (solid) {
+#ifndef MODEL_HELD
       // Across its axis a tube's outline is the same from any side: only its caps, tipped toward the camera, differ.
       float r = max(p1.y, p1.z);
-      if (r < lod || (dir.x < 0.7 && 2.0 * r * dir.x < px * 0.75)) return mSolidLod(pr, pd, vec3(p1.x, p1.y, p1.y), p1.z, p1.z, true, p2.z, px);
-      return mTubeSolid(pr, pd, p1.x, p1.y, p1.z, p2.z, px);
+      if (r >= lod && !(dir.x < 0.7 && 2.0 * r * dir.x < px * 0.75)) return mTubeSolid(pr, pd, p1.x, p1.y, p1.z, p2.z, px);
+#endif
+      return mSolidLod(pr, pd, vec3(p1.x, p1.y, p1.y), p1.z, p1.z, true, p2.z, px);
     }
     return mTubeFlat(pr, pd, p1, (flags & FLAG_ROUND) != 0, px);
   }
@@ -87,13 +93,15 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
     return mBallFlat(pr, pd, p1, px);
   }
   if (shape == SHAPE_DISC) {
-    if (solid && min(p1.y, p2.x) < lod) {
+#ifndef MODEL_HELD
+    if (solid && min(p1.y, p2.x) >= lod) return mDiscSolid(pr, pd, p1, p2.x, p2.z, px);
+#endif
+    if (solid) {
       MHit h = mSolidLod(pr.zyx, pd.zyx, vec3(p2.x, p1.y, p1.y), p1.y, p1.y, true, p2.z, px);
       h.n = h.n.zyx;
       h.q = h.q.zyx;
       return h;
     }
-    if (solid) return mDiscSolid(pr, pd, p1, p2.x, p2.z, px);
     return mDiscFlat(pr, pd, p1, 0.0, p2.z, px);
   }
   return mRing(pr, pd, p1, px);
@@ -188,7 +196,7 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       vec3 pf = max(pa, pb);
       float top = min(min(pf.x, pf.y), pf.z);
       if (max(max(pn.x, pn.y), pn.z) > top) continue;
-      // Wholly under a surface already opaque here (the atlas lists parts top first): hidden.
+      // Wholly under a surface already opaque here (a magazine under its receiver, written after it): hidden.
       if (s.a > 0.999 && top < s.h - 0.004) continue;
     }
     int shape = code & 15;

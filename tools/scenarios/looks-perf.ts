@@ -41,7 +41,8 @@ async function useLook(page: Page, look: string): Promise<void> {
   await run(page, `(() => {
     const look = ${js(look)};
     const variant = window.__perfVariants && window.__perfVariants[look];
-    for (const it of ${js(ITEMS)}) __echo.ext.looks.use(it, (look === "ports" || variant ? "" : "legacy-") + it);
+    const ports = look === "ports" || (variant && !look.startsWith("no-"));
+    for (const it of ${js(ITEMS)}) __echo.ext.looks.use(it, (ports ? "" : "legacy-") + it);
     const r = __echo.game.renderer;
     const lab = window.__perfLab;
     if (lab) {
@@ -53,7 +54,8 @@ async function useLook(page: Page, look: string): Promise<void> {
 
 /**
  * Soldier shader variants (ARSENAL_PERF_PATCHES: [{ name, patches: [[find, replace], …] }] applied to today's
- * weather-free soldier shader), built in the page and measured as looks of their own, with the ports.
+ * weather-free soldier shader), built in the page and measured as looks of their own: with the ports, or with the
+ * originals when the name starts "no-" (a variant that compiles part of the loop out).
  */
 async function buildVariants(page: Page): Promise<string[]> {
   const specs = JSON.parse(process.env.ARSENAL_PERF_PATCHES ?? "[]") as { name: string; patches: [string, string][] }[];
