@@ -25,6 +25,12 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["gadget", BUTTON.Gadget],
 ];
 
+/** Actions → `Command.equip`, a worn slot's index (WORN_SLOTS: 0 the face — the gas mask —, 1 the eyes — night vision). */
+export const WORN_ACTIONS: readonly (readonly [Action, number])[] = [
+  ["mask", 0],
+  ["nightVision", 1],
+];
+
 /**
  * Actions → Command.slot, a category's index (sim/content/categories.ts: its `key`): 1–4 the primary, the sidearm,
  * the knife, the grenades; 5–7 a heavy weapon, the deployables, the consumables.
@@ -81,6 +87,7 @@ export class CommandSampler {
     if (!this.enabled) return;
     for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit)) this.latched |= bit;
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
+    for (const [action, slot] of WORN_ACTIONS) if (input.pressed(action)) this.latchedEquip = slot;
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
   }
 

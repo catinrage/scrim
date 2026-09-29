@@ -16,6 +16,7 @@ import { MATERIAL_DEFS } from "./model-materials";
 import { SHOWCASE_MODELS } from "./model-showcase";
 import { PORTAL_MODELS } from "./portal/model";
 import { EMPLACEMENT_MODELS } from "./emplacements/models";
+import { EQUIPMENT_MODELS } from "./equipment/models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -25,6 +26,8 @@ export const MODELS = new Registry<ModelDef>("model").add(...LEGACY_MODELS).add(
 MODELS.add(...PORTAL_MODELS);
 // appended (the emplacements: client/looks/emplacements/)
 MODELS.add(...EMPLACEMENT_MODELS);
+// appended (Phase 6: equipment, client/looks/equipment/models.ts)
+MODELS.add(...EQUIPMENT_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

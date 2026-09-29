@@ -24,7 +24,7 @@ const STANCE_ICON = /* html */ `<svg class="stance-icon" viewBox="0 0 20 28" ari
 
 const MARKUP = /* html */ `
 <div class="hud" data-ui="hud">
-  <section class="hud-vitals" aria-label="Health and armour">
+  <section class="hud-vitals" data-ui="vitals" aria-label="Health and armour">
     <div class="vitals-row">
       <span class="vital vital--hp" data-ui="hp"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 2.5h5.6v6.7h6.7v5.6h-6.7v6.7H9.2v-6.7H2.5V9.2h6.7z"/></svg><span class="vital-value" data-ui="hp-value">100</span></span>
       <span class="vital vital--armour" data-ui="armour"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5L22.5 12L12 22.5L1.5 12ZM12 4.6L4.6 12L12 19.4L19.4 12Z"/><path d="M12 8L16 12L12 16L8 12Z"/></svg><span class="vital-value" data-ui="armour-value">0</span></span>
@@ -81,10 +81,19 @@ export class HudView {
   private lastHp = -1;
   private hintText = "";
 
+  /** The health block (the status row goes over it) and the arms block (the worn kit goes over its key strip). */
+  get vitals(): HTMLElement {
+    return this.p.vitals!;
+  }
+
+  get arms(): HTMLElement {
+    return this.p.arms!;
+  }
+
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "weapon-mode", "reload", "heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
+    for (const name of ["vitals", "stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "weapon-mode", "reload", "heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
   }

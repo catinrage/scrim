@@ -1,0 +1,193 @@
+/**
+ * Status looks (docs/design/foundation.md §3.10 "Team, status and mode
+ * looks"; P7d): how each status effect shows — its HUD chip (icon, name,
+ * colour), what it draws on the body of whoever carries it
+ * (client/systems/status-fx.ts: flames and smoke and a flickering light,
+ * drips and a trail of drops, a green haze, a soft pulse), what it does to
+ * the local player's view (client/systems/status-post.ts: a hot edge, a
+ * sickly blurred tint) and what it sounds like (audio/status-sound.ts: fire's
+ * crackle, a cough, a heartbeat). The systems read these by the status's id,
+ * as the sim names it; they never name a status themselves.
+ *
+ * Icons are in the kill feed's 64 × 20 frame, drawn in its middle square
+ * (x 22–42): the HUD's status row shows that square (`STATUS_VIEWBOX`).
+ *
+ * APPEND ONLY.
+ */
+import { Registry } from "../../sim/registry";
+import type { StatusId } from "../../sim/items/types";
+import type { IconDef, IconId } from "./types";
+
+/** A linear HDR colour. */
+type RGB = readonly [number, number, number];
+
+/** The square of the 64 × 20 frame a status icon is drawn in (the HUD's status row). */
+export const STATUS_VIEWBOX = "22 0 20 20";
+
+/** Fire on a body: flames licking up it and smoke off them, a flickering light round it. */
+export interface FireBody {
+  readonly kind: "fire";
+  /** Flames a second at a full dose (lit fire particles up the body), and smoke puffs a second. */
+  readonly flames: number;
+  readonly smoke: number;
+  /** The light it casts (HDR colour × intensity) and how far (m). */
+  readonly light: RGB;
+  readonly reach: number;
+}
+
+/** A wound: drops falling from it, and a trail of them on the floor behind a body that moves. */
+export interface DripBody {
+  readonly kind: "drips";
+  /** Drops a second per unit of the status (bleeding stacks to 3). */
+  readonly drops: number;
+  /** A drop stamped on the floor every this many metres walked. */
+  readonly trail: number;
+  readonly color: RGB;
+}
+
+/** A haze round the body (gas): wisps rising and curling round it. */
+export interface HazeBody {
+  readonly kind: "haze";
+  /** Wisps a second at a full dose. */
+  readonly wisps: number;
+  readonly color: RGB;
+}
+
+/** A soft glow pulsing up the body (healing). */
+export interface PulseBody {
+  readonly kind: "pulse";
+  /** Pulses a second. */
+  readonly rate: number;
+  readonly color: RGB;
+}
+
+/** The body sways and staggers (the rig: client/rig/sway.ts). */
+export interface WobbleBody {
+  readonly kind: "wobble";
+  /** How far it sways (rad at a full dose). */
+  readonly amount: number;
+}
+
+export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody;
+
+/** What it does to the local player's view (client/systems/status-post.ts → the composite's layers). */
+export interface ScreenLook {
+  /** A hot orange edge closing in (fire). */
+  readonly burn?: number;
+  /** A sickly green tint, a blur and tearing at the edges (gas). */
+  readonly gas?: number;
+  /** A red pulse at the edges in time with the heart (a wound, stronger with low health). */
+  readonly bleed?: number;
+}
+
+/** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's). */
+export type StatusSoundId = "crackle" | "cough" | "heartbeat";
+
+export interface StatusLook {
+  readonly id: StatusId;
+  readonly icon: IconId;
+  /** What the HUD calls it. */
+  readonly label: string;
+  /** Its chip's colour (CSS). */
+  readonly color: string;
+  /** Shown in the HUD's status row (spotted is the radar's, not the row's). */
+  readonly hud: boolean;
+  readonly body?: BodyLook;
+  readonly screen?: ScreenLook;
+  readonly sound?: StatusSoundId;
+}
+
+export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
+  { id: "blinded", icon: "status-blinded", label: "Blinded", color: "#f2efe6", hud: true },
+  { id: "deafened", icon: "status-deafened", label: "Deafened", color: "#a9c2dc", hud: true },
+  { id: "dazed", icon: "status-dazed", label: "Dazed", color: "#e0c96c", hud: true, body: { kind: "wobble", amount: 0.09 } },
+  {
+    id: "burning",
+    icon: "status-burning",
+    label: "Burning",
+    color: "#ff8a3d",
+    hud: true,
+    body: { kind: "fire", flames: 70, smoke: 9, light: [2.6, 1.15, 0.32], reach: 4.2 },
+    screen: { burn: 1 },
+    sound: "crackle",
+  },
+  {
+    id: "bleeding",
+    icon: "status-bleeding",
+    label: "Bleeding",
+    color: "#e0444c",
+    hud: true,
+    body: { kind: "drips", drops: 4, trail: 0.55, color: [0.2, 0.012, 0.01] },
+    screen: { bleed: 1 },
+    sound: "heartbeat",
+  },
+  {
+    id: "gassed",
+    icon: "status-gassed",
+    label: "Gassed",
+    color: "#a9c94a",
+    hud: true,
+    body: { kind: "haze", wisps: 16, color: [0.42, 0.52, 0.16] },
+    screen: { gas: 1 },
+    sound: "cough",
+  },
+  { id: "spotted", icon: "status-spotted", label: "Spotted", color: "#ff6b5e", hud: false },
+  { id: "mending", icon: "status-mending", label: "Healing", color: "#62d98f", hud: true, body: { kind: "pulse", rate: 1.1, color: [0.35, 1.6, 0.7] } },
+];
+
+/** Every status's look, by the status's id (a status without one shows nothing of its own). */
+export const STATUS_LOOKS = new Registry<StatusLook>("status look").add(...STATUS_LOOK_DEFS);
+
+/** The look of status `id` (undefined: none). */
+export const statusLookOf = (id: string): StatusLook | undefined => STATUS_LOOKS.find(id);
+
+const circle = (cx: number, cy: number, r: number): string => `M${cx} ${cy - r}A${r} ${r} 0 1 1 ${cx} ${cy + r}A${r} ${r} 0 1 1 ${cx} ${cy - r}Z`;
+
+/** The statuses' icons, in the frame's middle square. */
+export const STATUS_ICONS: readonly IconDef[] = [
+  // An eye, rays round it: the whiteout.
+  { id: "status-blinded", path: ["M22.4 10Q32 1.8 41.6 10Q32 18.2 22.4 10Z", circle(32, 10, 3.6), circle(32, 10, 1.5)].join("") },
+  // An ear, rings of sound beside it.
+  {
+    id: "status-deafened",
+    path: [
+      "M30 2.5C35 2.5 38 5.8 38 10C38 13 36.4 14.2 35 15.4C33.8 16.4 33.8 18.6 31.4 18.6C29.4 18.6 28.6 17.2 28.6 15.8H30.6C30.6 16.4 31 16.8 31.4 16.8C32.4 16.8 32.4 15.4 33.6 14.2C35 12.8 36 12 36 10C36 6.8 33.6 4.4 30 4.4C26.6 4.4 24.2 6.8 24.2 10H22.2C22.2 5.8 25.4 2.5 30 2.5Z",
+      "M30 6.8A3.2 3.2 0 0 1 33.2 10H31.6A1.6 1.6 0 0 0 30 8.4Z",
+      "M39.4 6.4L40.9 5.2Q42.8 7.4 42.8 10Q42.8 12.6 40.9 14.8L39.4 13.6Q40.9 12 40.9 10Q40.9 8 39.4 6.4Z",
+    ].join(""),
+  },
+  // Stars circling.
+  {
+    id: "status-dazed",
+    path: [
+      "M27.5 2.5L28.8 6.4L32.7 7.7L28.8 9L27.5 12.9L26.2 9L22.3 7.7L26.2 6.4Z",
+      "M37 8.6L38 11.5L40.9 12.5L38 13.5L37 16.4L36 13.5L33.1 12.5L36 11.5Z",
+      "M29.6 13.4L30.3 15.4L32.3 16.1L30.3 16.8L29.6 18.8L28.9 16.8L26.9 16.1L28.9 15.4Z",
+    ].join(""),
+  },
+  // A flame, a tongue of it cut out inside.
+  {
+    id: "status-burning",
+    path: [
+      "M32 1.2C34.2 5.4 39.6 8 39.6 13.2C39.6 17.1 36.3 19.4 32 19.4C27.7 19.4 24.4 17.1 24.4 13.2C24.4 10 26.7 8.1 28 5.8C28.6 8.2 29.6 9.5 31 9.9C30.4 6.9 30.6 4 32 1.2Z",
+      "M32 10.8C33.7 12.7 35.2 13.8 35.2 15.6C35.2 17.2 33.8 18.1 32 18.1C30.2 18.1 28.8 17.2 28.8 15.6C28.8 14 30.4 12.9 32 10.8Z",
+    ].join(""),
+  },
+  // A drop, its highlight.
+  {
+    id: "status-bleeding",
+    path: ["M32 1.2C34.8 6.2 39.2 9.9 39.2 13.6C39.2 17.3 36 19.5 32 19.5C28 19.5 24.8 17.3 24.8 13.6C24.8 9.9 29.2 6.2 32 1.2Z", "M28.7 13.6Q28.7 11.6 30 10.1L30.8 10.8Q30 12.2 30.1 13.6Z"].join(""),
+  },
+  // A cloud of it, drops of it falling.
+  {
+    id: "status-gassed",
+    path: [
+      "M26.2 15.4C23.4 15.4 22 13.8 22 12C22 10.2 23.4 8.8 25.3 8.8C25.6 6 27.8 4 30.5 4C32.4 4 34 5 34.8 6.5C35.4 6.3 36 6.2 36.6 6.2C39.7 6.2 41.9 8.5 41.9 11.2C41.9 13.6 40.1 15.4 37.6 15.4Z",
+      "M26.2 17.2H28.4V19.2H26.2ZM31 17.2H33.2V19.2H31ZM35.8 17.2H38V19.2H35.8Z",
+    ].join(""),
+  },
+  // Cross-hairs on a ring.
+  { id: "status-spotted", path: [circle(32, 10, 6), circle(32, 10, 4.2), "M31.1 1.6H32.9V6.2H31.1ZM31.1 13.8H32.9V18.4H31.1ZM23.6 9.1H28.2V10.9H23.6ZM35.8 9.1H40.4V10.9H35.8Z"].join("") },
+  // A cross (a medic's), a pulse cut through it.
+  { id: "status-mending", path: ["M29.4 2.4H34.6V7.4H39.6V12.6H34.6V17.6H29.4V12.6H24.4V7.4H29.4Z", "M24.4 10.4H28.2L29.4 8.4L31.4 13L33.2 9.6H39.6V10.6H33.8L31.3 14.9L29.3 10.4L28.8 11.4H24.4Z"].join("") },
+];

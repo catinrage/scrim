@@ -85,4 +85,11 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("birch", rgb(0.44, 0.2, 0.07), { spec: 0.6, gloss: 42, finish: "wood", wear: 0.3, wearTo: rgb(0.62, 0.4, 0.2), grain: 70 }),
   // Moulded bakelite, a deep red-brown with a dull shine: the Soviet pistol grips.
   mat("bakelite", rgb(0.12, 0.04, 0.025), { spec: 0.45, gloss: 30, finish: "polymer", wear: 0.2, wearTo: rgb(0.22, 0.1, 0.06) }),
+  // (Phase 6: equipment) gauze and field dressings — soft, matte, off-white; a medkit's red case and its white cross; a
+  // gas mask's grey-olive rubber face piece; night vision's lens, a faint green phosphor glow in it.
+  mat("cloth", rgb(0.74, 0.72, 0.66), { spec: 0.04, gloss: 5, finish: "polymer", wear: 0.2, wearTo: rgb(0.6, 0.56, 0.48) }),
+  mat("paint-red", rgb(0.48, 0.045, 0.035), { spec: 0.35, gloss: 26, finish: "paint", wear: 0.35, wearTo: rgb(0.62, 0.3, 0.26) }),
+  mat("paint-white", rgb(0.78, 0.78, 0.76), { spec: 0.3, gloss: 24, finish: "paint", wear: 0.25, wearTo: rgb(0.55, 0.55, 0.54) }),
+  mat("rubber-mask", rgb(0.06, 0.068, 0.058), { spec: 0.12, gloss: 9, finish: "rubber", wear: 0.15, wearTo: rgb(0.12, 0.13, 0.11) }),
+  mat("lens-nv", rgb(0.02, 0.05, 0.03), { spec: 1.8, gloss: 140, finish: "glass", glow: rgb(0.05, 0.4, 0.12) }),
 ];

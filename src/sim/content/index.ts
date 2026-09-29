@@ -18,6 +18,7 @@ import type { ProjectileDef } from "../projectiles/types";
 import type { AreaDef } from "../areas/types";
 import type { BotDifficultyDef } from "../bot-difficulty";
 import type { EmplacementDef } from "../seats/types";
+import type { SupplyDef } from "../supply/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
@@ -26,6 +27,7 @@ import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
 import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS } from "./emplacements";
+import { EQUIPMENT_ITEMS, SUPPLY_DEFS } from "./items-equipment";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -82,8 +84,14 @@ ITEMS.add(...EMPLACEMENT_ITEMS);
 /** What the map's crewed placements stand for: an MG nest, a mortar pit (seats and mounts: sim/seats/). */
 export const EMPLACEMENTS = new Registry<EmplacementDef>("emplacement").add(...EMPLACEMENT_DEFS);
 
+// appended (Phase 6: equipment and consumables, content/items-equipment.ts): the bandage, the medkit, the ammo box, the
+// gas mask, night vision
+ITEMS.add(...EQUIPMENT_ITEMS);
+/** What a deployed crate hands out (the ammo box's: sim/supply/). */
+export const SUPPLIES = new Registry<SupplyDef>("supply").add(...SUPPLY_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

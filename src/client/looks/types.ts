@@ -41,9 +41,10 @@ export type CycleStyleId = "pump" | "bolt";
  * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
  * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
  * projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's `launcher`: the flash, the
- * backblast).
+ * backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy` (an ammo box put down),
+ * `none` (worn equipment: nothing fires).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "projectile";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "projectile" | "consume" | "deploy" | "none";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -63,6 +64,13 @@ export type ChargeSoundId = "hammer";
 export type LaunchSoundId = "portal" | "rocket" | "thump";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
+/**
+ * What using it sounds like (audio/synth-equipment.ts, Phase 6): a bandage's rip and wrap, a medkit's zip and
+ * clicks, an ammo box's latches and rattle (put down, and each time a friend takes rounds from its crate).
+ */
+export type UseSoundId = "bandage" | "medkit" | "crate";
+/** What wearing it sounds like: a gas mask's rubber pulled on and its breathing, night vision's power whine. */
+export type WearSoundId = "mask" | "goggles";
 
 /** A tweak to its hold's grip spot (m, in the aim frame): a longer gun sits a little further forward and up. */
 export interface HoldOffset {
@@ -174,6 +182,11 @@ export interface SoundLook {
   // appended (Phase 5: the launchers)
   /** Its reload's own sounds (a launcher's): its stages heard as a rocket or 40 mm rounds going in. */
   readonly load?: LoadSoundId;
+  // appended (Phase 6: equipment)
+  /** Using it (its channel, and what it does: `use`, `deploy`, a crate's `supply`). */
+  readonly use?: UseSoundId;
+  /** Wearing it (its worn toggle, and while it is on). */
+  readonly wear?: WearSoundId;
 }
 
 /**
@@ -292,6 +305,16 @@ export interface ItemLook {
    * gone once fired, until the reload pushes the next one in).
    */
   readonly showsLoad?: boolean;
+  // appended (Phase 6: the channel bar, ui/channel-bar.ts)
+  /** What the channel bar calls a channel on it ("Bandaging"; a worn toggle's `off` while it is on). Its name when absent. */
+  readonly channel?: ChannelLook;
+}
+
+/** How a channel on an item is named on the channel bar. */
+export interface ChannelLook {
+  readonly label: string;
+  /** A worn toggle taking it off (absent: `label` either way). */
+  readonly off?: string;
 }
 
 /**
