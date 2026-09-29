@@ -7,6 +7,7 @@
  * prompt. It prints a HudModel (format.ts) and writes the DOM only when a
  * value moves.
  */
+import { iconOf } from "../client/looks";
 import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
 import { ammoHint, countText, TEAM_CSS, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
@@ -219,7 +220,7 @@ export class HudView {
     p["respawn-skip"]!.classList.toggle("is-ready", r.canSkip);
     const k = x.killer;
     const color = k && k.team !== -1 ? ` style="--team:${TEAM_CSS[k.team]}"` : "";
-    const by = k ? `<span class="respawn-name"${color}>${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(k.source)}` : "";
+    const by = k ? `<span class="respawn-name"${color}>${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(iconOf(k.source))}` : "";
     this.w.html(p["respawn-by"]!, by);
   }
 }

@@ -1,10 +1,10 @@
 /**
  * Dust Yard's arsenal as item definitions (docs/design/foundation.md §3.5
  * "Today's eight items, as data"): the sandbox's five weapons and three
- * grenades with every number the weapon table had. `WEAPONS`
- * (sim/weapons-data.ts) is derived from these, and
- * tests/sim-items-legacy.test.ts compares it field by field with a frozen
- * copy of the table they replaced.
+ * grenades with every number the weapon table had:
+ * tests/sim-items-legacy.test.ts compares a view of them (tests/weapons-view.ts)
+ * field by field with a frozen copy of the table they replaced. Their looks
+ * are client/looks/item-looks-legacy.ts.
  */
 import type { ItemDef, ItemId, ProjectileId } from "../items/types";
 
@@ -43,6 +43,8 @@ export const CARBINE: ItemDef = {
     recoilJitter: 0.004,
     tracerEvery: 3,
   },
+  // Bots fight with it at 22 m, open fire from 60 m, in bursts of 3–6.
+  bot: { range: 22, fireRange: 60, burst: [3, 6], role: "fight" },
 };
 
 export const SCATTERGUN: ItemDef = {
@@ -75,6 +77,8 @@ export const SCATTERGUN: ItemDef = {
     recoilJitter: 0.01,
     tracerEvery: 1,
   },
+  // Close in to 4 m; beyond 13 m its pellets do next to nothing (a bot draws its sidearm out there: sim/bots.ts).
+  bot: { range: 4, fireRange: 13, burst: [1, 1], role: "fight" },
 };
 
 export const LONGSHOT: ItemDef = {
@@ -105,6 +109,7 @@ export const LONGSHOT: ItemDef = {
     tracerEvery: 1,
   },
   alt: { kind: "zoom", levels: 2 },
+  bot: { range: 45, fireRange: 90, burst: [1, 1], role: "fight" },
 };
 
 export const SIDEARM: ItemDef = {
@@ -133,6 +138,7 @@ export const SIDEARM: ItemDef = {
     recoilJitter: 0.006,
     tracerEvery: 3,
   },
+  bot: { range: 14, fireRange: 30, burst: [2, 3], role: "fight" },
 };
 
 /** The knife's blade: 1.1 m past the body's edge, a 0.7 rad half-arc either side of the aim, swung level at 1.1 m. */
@@ -152,6 +158,8 @@ export const KNIFE: ItemDef = {
   // Fire slashes; Alt stabs, harder and slower.
   fire: { kind: "melee", trigger: { press: "hold", rpm: 150 }, damage: 45, ...BLADE, heavy: false },
   alt: { kind: "melee", trigger: { press: "hold", rpm: 60 }, damage: 65, ...BLADE, heavy: true },
+  // It strikes from 1.25 m, centre to centre (a bot's lunge; a little short of the blade's 1.4 m to a body's edge).
+  bot: { range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.25 },
 };
 
 /** A grenade: pinned on Fire, thrown at the cursor on its release; `projectile` is what flies. */

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { Camera } from "../src/client/camera";
+import { FrameBuilder, type DrawLists } from "../src/client/frame-builder";
+import { Interpolator } from "../src/client/interpolate";
+import { Particles } from "../src/client/particles";
+import { createPost } from "../src/client/post";
 import {
+  glowKnee,
+  glowTransmit,
   markSmokeLights,
   pathDepth,
   rowDepth,
@@ -14,7 +21,14 @@ import {
   type SmokeMarked,
 } from "../src/client/smoke-light";
 import { VEIL } from "../src/client/smoke-veil";
-import type { CarveView, SmokeView } from "../src/render/frame";
+import type { ClientContext, FrameInfo } from "../src/client/system";
+import type { CarveView, FrameView, SmokeView } from "../src/render/frame";
+import { LIGHT_FALLOFF, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
+import { OCCLUSION_FS } from "../src/render/glsl/occlusion";
+import { LIGHTING } from "../src/render/glsl/lighting";
+import { SMOKE_LIGHT_GLOW, SMOKE_LIGHT_READ, SMOKE_LIGHT_ROWS } from "../src/render/glsl/smoke-light";
+import { OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../src/render/occlusion-layout";
+import { MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { CARVE } from "../src/sim/smoke-carve";
 
 /** A full cloud (radius 3.5 m) at (x, y), with holes. */
@@ -202,5 +216,112 @@ describe("the smoke row's layout", () => {
     expect(rowDepth(row, 3, 1.3, 0, 0)).toBeCloseTo(3 * Math.hypot(3, 1.3) / 3, 6);
     // A cloud on a crate top: the layer starts there.
     expect(rowDepth(row, 3, 2.3, 2.3, 0.95)).toBeCloseTo(3, 6);
+  });
+});
+
+describe("the smoke's own glow", () => {
+  test("the light on the smoke itself fades slower than the beam, and never brightens with depth", () => {
+    expect(glowTransmit(0)).toBe(1);
+    let last = 1;
+    for (let d = 0.05; d < 8; d += 0.05) {
+      const g = glowTransmit(d);
+      expect(g).toBeGreaterThanOrEqual(transmit(d));
+      expect(g).toBeLessThanOrEqual(last + 1e-12);
+      last = g;
+    }
+    // A metre of full smoke in: the beam is nearly gone, the smoke there still glows with its scattered light.
+    expect(transmit(1)).toBeLessThan(0.1);
+    expect(glowTransmit(1)).toBeGreaterThan(transmit(1) * 2);
+    expect(glowTransmit(6)).toBeLessThan(0.05);
+  });
+
+  test("the glow saturates softly: itself when faint, never past glowMax", () => {
+    expect(glowKnee(0.05)).toBeCloseTo(0.05, 3);
+    expect(glowKnee(SMOKE_LIGHT.glowMax)).toBeCloseTo(SMOKE_LIGHT.glowMax / Math.SQRT2, 6);
+    expect(glowKnee(1000)).toBeLessThan(SMOKE_LIGHT.glowMax);
+    let last = 0;
+    for (let l = 0.1; l < 20; l += 0.1) {
+      expect(glowKnee(l)).toBeGreaterThan(last);
+      last = glowKnee(l);
+    }
+  });
+});
+
+describe("the GLSL twin and the frame", () => {
+  test("the rows sit above the occlusion rows, three texels per light: s0, s1 and ten steps", () => {
+    expect(SMOKE_ROW0).toBe(OCC_ROWS);
+    expect(OCC_TEX_ROWS).toBe(OCC_ROWS + SMOKE_ROW_TEXELS * MAX_LIGHTS);
+    expect(ROW_FLOATS).toBe(SMOKE_ROW_TEXELS * 4);
+    expect(SMOKE_LIGHT.samples + 2).toBe(ROW_FLOATS);
+  });
+
+  test("the shaders carry the same numbers and the same rules", () => {
+    for (const [chunk, name, v] of [
+      [SMOKE_LIGHT_READ, "SL_K", SMOKE_LIGHT.extinction],
+      [SMOKE_LIGHT_READ, "SL_SPREAD", SMOKE_LIGHT.spread],
+      [SMOKE_LIGHT_READ, "SL_FULL", VEIL.full],
+      [SMOKE_LIGHT_READ, "SL_TOP", VEIL.top],
+      [SMOKE_LIGHT_READ, "SL_FADE", SMOKE_LIGHT.fade],
+      [SMOKE_LIGHT_READ, "SL_DIFFUSE", SMOKE_LIGHT.diffuse],
+      [SMOKE_LIGHT_READ, "SL_DIFFUSE_K", SMOKE_LIGHT.extinction / SMOKE_LIGHT.diffuseReach],
+      [SMOKE_LIGHT_ROWS, "SL_SPREAD", SMOKE_LIGHT.spread],
+      [SMOKE_LIGHT_GLOW, "SL_GLOW_MAX", SMOKE_LIGHT.glowMax],
+      [SMOKE_LIGHT_GLOW, "SL_GLOW_Z", VEIL.full],
+    ] as const) {
+      expect(chunk).toContain(`#define ${name} ${v.toFixed(4)}`);
+    }
+    expect(SMOKE_LIGHT_ROWS).toContain(`#define SL_SAMPLES ${SMOKE_LIGHT.samples}`);
+    expect(SMOKE_LIGHT_ROWS).toContain(`#define SL_SUBSTEPS ${SMOKE_LIGHT.substeps}`);
+    expect(SMOKE_LIGHT_READ).toContain(`#define SL_TEX_ROWS ${OCC_TEX_ROWS.toFixed(1)}`);
+    // The occlusion pass writes the rows; every lit surface reads them; the veil's holes are the same.
+    expect(OCCLUSION_FS).toContain("smokeRowTexel(i, j - i * SL_TEXELS, d)");
+    expect(SMOKE_LIGHT_ROWS).toContain("carveRoot(k, q)");
+    expect(LIGHTING).toContain("vec3 col = uLightB[i].rgb * fall * lightSmoke(i, P) * gLightVeil;");
+  });
+
+  test("packFrame hands each light's smoke rows, clouds and ground to the shaders, and counts them", () => {
+    const view = {
+      time: 0,
+      dt: 0,
+      camera: { x: 0, y: 0, viewHeight: 15, height: 20 },
+      sky: { sunDir: [0, 0, 1], sunColor: [1, 1, 1], sunSoftness: 1, skyColor: [0, 0, 0], groundColor: [0, 0, 0], coveredAmbient: 0, aoStrength: 0, timeOfDay: 0, windX: 0, windY: 0, gust: 0, heat: 0 },
+      fog: { enabled: 0, eyeX: 0, eyeY: 0, eyeZ: 1.6, outsideDim: 0, desaturate: 0, cool: 0, aim: 0, focusCos: 0, focusDim: 0 },
+      lights: [
+        { x: 1, y: 2, z: 1.3, color: [1, 1, 1], radius: 14, coneX: 1, coneY: 0, coneInner: 0.98, coneOuter: 0.91, shadowRow: 1, smokeMask: 5, smokeGround: 0.95 },
+        { x: 9, y: 9, z: 1.8, color: [1, 1, 1], radius: 4, coneX: 1, coneY: 0, coneInner: -2, coneOuter: -2, shadowRow: 2 },
+      ],
+      shocks: [],
+      smokes: [],
+      entities: [],
+      glow: { count: 0, data: new Float32Array(0) },
+      lit: { count: 0, data: new Float32Array(0) },
+      decals: [],
+      clearDecals: false,
+      post: createPost(),
+    } as unknown as FrameView;
+    const d = new Float32Array(UBO_FLOATS);
+    packFrame(view, d, { width: 1280, height: 720, mapW: 64, mapH: 48 });
+    expect([...d.subarray(UBO_OFFSET.uLightD, UBO_OFFSET.uLightD + 4)]).toEqual([Math.fround(LIGHT_FALLOFF), 1, Math.fround(0.95), 5]);
+    expect([...d.subarray(UBO_OFFSET.uLightD + 4, UBO_OFFSET.uLightD + 8)]).toEqual([Math.fround(LIGHT_FALLOFF), 0, 0, 0]);
+    expect(d[UBO_OFFSET.uSmokeLit]).toBe(1);
+  });
+
+  test("the FrameBuilder marks the lights that cross the frame's smoke, and only those", () => {
+    const map = { w: 64, h: 48, groundAt: () => 0 };
+    const smokes = [{ id: 1, x: 10, y: 10, age: 5, duration: 15, radius: 3.5, carves: [] }];
+    const camera = new Camera();
+    camera.snap(10, 10);
+    const ctx = { sim: { state: { smokes }, map }, camera, aspect: () => 16 / 9, glow: new Particles(4), lit: new Particles(4) } as unknown as ClientContext;
+    const lamps = {
+      name: "lamps",
+      draw: (_c: ClientContext, _f: FrameInfo, out: DrawLists) => {
+        out.lights.add({ x: 5, y: 10, z: 1.3, color: [1, 1, 1], radius: 14, cone: { x: 1, y: 0, inner: 0.98, outer: 0.91 }, shadows: true });
+        out.lights.add({ x: 5, y: 10, z: 1.3, color: [1, 1, 1], radius: 14, cone: { x: -1, y: 0, inner: 0.98, outer: 0.91 }, shadows: true });
+        out.lights.add({ x: 20, y: 16, z: 1.8, color: [1, 1, 1], radius: 3.5 });
+      },
+    };
+    const frameInfo = { dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 0, ticks: 1, interp: new Interpolator(), aim: { x: 0, y: 0 } } as FrameInfo;
+    const view = new FrameBuilder(createPost()).build(ctx, frameInfo, [lamps]);
+    expect(view.lights.map((l) => l.smokeMask)).toEqual([1, 0, 0]);
   });
 });

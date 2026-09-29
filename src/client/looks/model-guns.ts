@@ -1,12 +1,12 @@
 /**
  * Today's five weapons rebuilt from parts (P7b.2), to the rig's anchors
- * (client/rig/holds.ts WEAPON_GEOMETRY: the grip at the origin, the bore over
+ * (anchors-legacy.ts LEGACY_ANCHORS: the grip at the origin, the bore over
  * it, butt and muzzle where the hands and the effects expect them), shown
  * beside the hand-written originals (model-legacy.ts) in the arsenal
  * scenario. Solid parts, so they read from above in the hands and from the
  * side lying on the floor (on their left side, right side up).
  */
-import { WEAPON_GEOMETRY } from "../rig/holds";
+import { LEGACY_ANCHORS } from "./anchors-legacy";
 import { bead, barrel, grip, light, magazine, muzzle, rail, redDot, scope, slide, stock } from "./model-kit";
 import { box, tube } from "./model-parts";
 import type { ModelDef, RestPose } from "./model-types";
@@ -17,7 +17,7 @@ const f32 = Math.fround;
 /** M4-style carbine: tan furniture, a red dot on the rail, a weapon light on the left of the handguard. */
 const CARBINE: ModelDef = {
   id: "carbine",
-  anchors: WEAPON_GEOMETRY.carbine,
+  anchors: LEGACY_ANCHORS.carbine,
   rest: ON_SIDE,
   held: { len: 0.07, color: [f32(0.36 * 0.8), f32(0.28 * 0.8), f32(0.17 * 0.8)] },
   parts: [
@@ -47,7 +47,7 @@ const CARBINE: ModelDef = {
 /** A pump shotgun: walnut stock and ribbed pump, blued receiver, a vent rib and a brass bead down the barrel. */
 const SCATTERGUN: ModelDef = {
   id: "scattergun",
-  anchors: WEAPON_GEOMETRY.scattergun,
+  anchors: LEGACY_ANCHORS.scattergun,
   rest: ON_SIDE,
   held: { len: 0.07, color: [0.03, 0.032, 0.035] },
   parts: [
@@ -71,7 +71,7 @@ const SCATTERGUN: ModelDef = {
 /** A bolt-action rifle: olive composite stock, a big scope on rings, the bolt knob out to the right, a ported brake. */
 const LONGSHOT: ModelDef = {
   id: "longshot",
-  anchors: WEAPON_GEOMETRY.longshot,
+  anchors: LEGACY_ANCHORS.longshot,
   rest: ON_SIDE,
   held: { len: 0.05, color: [0.03, 0.032, 0.035] },
   parts: [
@@ -99,7 +99,7 @@ const LONGSHOT: ModelDef = {
 /** A polymer pistol: the slide with its rear serrations and sights, a light on the frame's rail. */
 const SIDEARM: ModelDef = {
   id: "sidearm",
-  anchors: WEAPON_GEOMETRY.sidearm,
+  anchors: LEGACY_ANCHORS.sidearm,
   rest: ON_SIDE,
   held: { len: 0.035, color: [0.03, 0.032, 0.035] },
   parts: [
@@ -117,7 +117,7 @@ const SIDEARM: ModelDef = {
 /** A clip-point fighting knife: the blade laid flat (a fuller down it), a steel guard and pommel, a ribbed grip. */
 const KNIFE: ModelDef = {
   id: "knife",
-  anchors: WEAPON_GEOMETRY.knife,
+  anchors: LEGACY_ANCHORS.knife,
   rest: { roll: 0 },
   parts: [
     box(-0.114, -0.1, { mat: "steel", w: 0.0135, h: 0.0105, bevel: 0.004 }),

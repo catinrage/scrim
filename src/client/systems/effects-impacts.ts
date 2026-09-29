@@ -12,6 +12,7 @@ import type { SimEventMap } from "../../sim/events";
 import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
+import { firesPellets } from "../looks";
 import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
 import { holeStamps } from "./effects-wall-marks";
@@ -34,6 +35,9 @@ import {
   STRAW,
   scale,
 } from "./effects-palette";
+
+/** A blow's damage type that sprays blood all round, not along the blow (sim/content/damage-types.ts). */
+const EXPLOSIVE = "explosive";
 
 /**
  * Bullet holes: on tile faces they go in the face decal layer and stay; on
@@ -58,7 +62,8 @@ export function onImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
 function showImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
   const team = fx.teamOf(e.soldierId);
   if (fx.hidden(team, e.x + e.nx * 0.1, e.y + e.ny * 0.1, e.z)) return;
-  const pellet = e.weapon === "scattergun";
+  // A shotgun's pellets (its look's fire style) strike with half the dust and chips and a smaller hole.
+  const pellet = firesPellets(e.weapon);
   if (e.nz > 0.5) floorImpact(fx, e, pellet);
   else wallImpact(fx, e, pellet);
 }
@@ -197,8 +202,9 @@ function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   const team = e.targetKind === "soldier" ? fx.teamOf(e.targetId) : null;
   const struck = e.targetKind === "soldier" ? ctx.sim.soldier(e.targetId) : undefined;
   const hidden = fx.hiddenSoldier(team, e.x, e.y, struck ? eyeHeight(struck) : undefined);
-  const blast = e.source === "he";
-  const k = Math.min(1.6, 0.5 + e.damage / 40) * (e.source === "scattergun" ? 0.45 : 1);
+  // A blast sprays blood all round (its damage type); a pellet's wound is small (its gun's fire style).
+  const blast = e.damageType === EXPLOSIVE;
+  const k = Math.min(1.6, 0.5 + e.damage / 40) * (firesPellets(e.source) ? 0.45 : 1);
   if (hidden) return;
   if (e.targetKind === "dummy") {
     straw(fx, e.x, e.y, e.z * 0.9, e.angle, Math.round(8 * k));

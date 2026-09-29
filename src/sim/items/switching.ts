@@ -10,8 +10,8 @@
  * (`Soldier.lastHand`); both are IMPULSE_BUTTONS, obeyed on every tick they
  * are set. A kind used up in hand gives way to the next of it, or the next
  * kind on its belt, or what was held before (`useUp`). Raising an item takes
- * its draw time; switching cancels a reload, drops the scope and ends the
- * burst.
+ * its draw time; switching cancels a channel under way and a reload, drops
+ * the scope and lets go of the trigger (a burst ends, a charge is lost).
  */
 import { BUTTON, hasButton, type Command } from "../command";
 import { CATEGORIES, ITEMS } from "../content";
@@ -23,6 +23,7 @@ import {
   carried,
   categoryAt,
   categoryIndex,
+  categoryOf,
   handCategory,
   held,
   itemOf,
@@ -33,8 +34,10 @@ import {
   pickOf,
   type ItemInstance,
 } from "./inventory";
-import { weaponId } from "./legacy";
+import { cancelChannel } from "./channel";
 import { cancelReload } from "./reload";
+import { releaseTrigger } from "./trigger";
+import { ownHands } from "./wielder";
 
 /**
  * Raise `it` — also what is already in hand, when that changed (a pickup, the
@@ -42,8 +45,11 @@ import { cancelReload } from "./reload";
  * category is a switch Q remembers.
  */
 export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null): void {
+  cancelChannel(ctx, s);
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
+  // A burst under way ends, a charge is lost (sim/items/trigger.ts).
+  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), from ? ITEMS.get(from.def) : ITEMS.get(it.def));
   const index = categoryIndex(it.def);
   if (!from || index !== categoryIndex(from.def)) {
     const older = s.lastHand;
@@ -65,7 +71,7 @@ export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemI
   s.recoil = 0;
   s.grenadeHold = 0;
   s.actionTimer = 0;
-  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? weaponId(ITEMS.get(from.def)) : null, to: weaponId(def), drawTime });
+  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? from.def : null, to: def.id, drawTime });
 }
 
 /** A category a key selects: one there is, and not worn (equipment is toggled, never held). */
@@ -89,7 +95,17 @@ export function cycleCategory(s: Soldier, rules: SimRules, dir: 1 | -1): number 
   return null;
 }
 
-/** This tick's switching input: a key (a belt's again: its next kind), the wheel, Q. */
+/**
+ * Raise item `uid` (`Command.item`: the bots' choice, later a loadout wheel) as a key raises its category's pick —
+ * if it is carried and usable, held in the hand rather than worn, and not in hand already.
+ */
+export function holdItem(ctx: SimContext, s: Soldier, uid: number): void {
+  const it = itemOf(s, uid);
+  if (!it || it.uid === s.hand || categoryOf(it.def).worn || !carried(it, ctx.state.rules)) return;
+  equip(ctx, s, it, held(s));
+}
+
+/** This tick's switching input: a key (a belt's again: its next kind), a given item, the wheel, Q. */
 export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void {
   const rules = ctx.state.rules;
   const inHand = held(s);
@@ -99,6 +115,7 @@ export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void
   } else if (cmd.slot >= 0) {
     switchTo(ctx, s, cmd.slot);
   }
+  if (cmd.item !== undefined && cmd.item >= 0) holdItem(ctx, s, cmd.item);
   if (hasButton(cmd.buttons, BUTTON.Next)) {
     const index = cycleCategory(s, rules, 1);
     if (index !== null) switchTo(ctx, s, index);

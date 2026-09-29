@@ -2,12 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { patrolPoints } from "../src/sim/bot-nav";
 import { BOT } from "../src/sim/bots";
+import { ITEMS } from "../src/sim/content";
 import { BUTTON } from "../src/sim/command";
 import { hashValue } from "../src/sim/hash";
 import { Sim } from "../src/sim/sim";
 import type { BotBrain, SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 import { setBlind } from "./damage-fixtures";
@@ -157,7 +158,7 @@ describe("engaging", () => {
       else bursts.push([shots[i]!]);
     }
     expect(bursts.length).toBeGreaterThanOrEqual(3);
-    for (const burst of bursts) expect(burst.length).toBeLessThanOrEqual(BOT.burst.carbine[1]);
+    for (const burst of bursts) expect(burst.length).toBeLessThanOrEqual(ITEMS.get("carbine").bot!.burst[1]);
     for (let i = 1; i < bursts.length; i++) expect((bursts[i]![0]! - bursts[i - 1]!.at(-1)!) * TICK_DT).toBeGreaterThanOrEqual(BOT.pause[0] - TICK_DT);
     const run_ = WEAPONS.carbine.runSpeed;
     for (const v of speedAtShot) expect(v).toBeLessThanOrEqual(run_ * 0.55 + 1e-6);

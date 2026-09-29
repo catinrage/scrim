@@ -1,8 +1,10 @@
 /**
- * The kill feed, top right, CS2D-style: killer, weapon glyph, victim, in team
- * colours; rows the local player is part of are framed in amber. Rows come
+ * The kill feed, top right, CS2D-style: killer, the icon of what killed (its
+ * look's, client/looks), victim, in team colours; rows the local player is
+ * part of are framed in amber. Rows come
  * from UiEvents.feed (newest last) and fade out at the end of their life.
  */
+import { iconOf } from "../client/looks";
 import { el, escapeHtml } from "./dom";
 import { TEAM_CSS } from "./format";
 import { glyphSvg } from "./glyphs";
@@ -50,6 +52,6 @@ function name(text: string, team: number): string {
 function row(e: FeedEntry): HTMLElement {
   const li = el("li", `feed-row${e.local ? " is-local" : ""}${e.self ? " is-self" : ""}`);
   const killer = e.self || !e.killer ? "" : name(e.killer, e.killerTeam);
-  li.innerHTML = `${killer}<span class="feed-weapon">${glyphSvg(e.source)}</span>${name(e.victim, e.victimTeam)}`;
+  li.innerHTML = `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, e.victimTeam)}`;
   return li;
 }

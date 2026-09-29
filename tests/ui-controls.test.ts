@@ -38,6 +38,7 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["Backquote", "panel"],
       ["Escape", "pause"],
       ["Space", "respawn"],
+      ["KeyV", "gadget"],
     ];
     for (const [key, action] of table) expect({ key, has: KEY_BINDINGS[key]?.includes(action) ?? false }).toEqual({ key, has: true });
   });

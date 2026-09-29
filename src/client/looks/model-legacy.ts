@@ -5,9 +5,9 @@
  * pixel for pixel as before. Their custom numbers are the old weapon kinds
  * (CUSTOM_PART in model-custom.ts). A port to plain parts is a separate
  * model (model-guns.ts, model-grenades.ts); an item keeps its legacy model wherever the
- * port looks worse (model-items.ts ITEM_MODELS).
+ * port looks worse (its look's `model`, client/looks item-looks-*.ts).
  */
-import { WEAPON_GEOMETRY } from "../rig/holds";
+import { LEGACY_ANCHORS } from "./anchors-legacy";
 import type { WeaponId } from "../../sim/types";
 import { custom, P } from "./model-parts";
 import type { HeldMag, ModelDef } from "./model-types";
@@ -36,7 +36,7 @@ function legacyGun(id: WeaponId, mid: number, shadow: number, held: HeldMag | nu
   const def: ModelDef = {
     id: `legacy-${id}`,
     parts: [grenade ? custom(LEGACY_PART[id], NADE_MIN, NADE_MAX) : custom(LEGACY_PART[id], GUN_MIN, GUN_MAX)],
-    anchors: WEAPON_GEOMETRY[id],
+    anchors: LEGACY_ANCHORS[id],
     rest: { roll: 0, legacy: { mid, shadow: [shadow, 0.035] } },
   };
   return held ? { ...def, held } : def;

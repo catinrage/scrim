@@ -8,7 +8,7 @@
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
-import type { DamageSource, Team } from "../../sim/types";
+import type { Team } from "../../sim/types";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
@@ -196,8 +196,8 @@ export class FxEnv {
   readonly screenFlashes: { color: RGB; amount: number; age: number; life: number }[] = [];
   /** Freeze the next frame as the flashbang afterimage. */
   captureAfterimage = false;
-  /** Which way each smoke cloud's canister lies, by smoke id. */
-  readonly canisters = new Map<number, number>();
+  /** Each smoke cloud's canister, by smoke id: which way it lies, and what was thrown (its look draws it). */
+  readonly canisters = new Map<number, { heading: number; item: string }>();
   /** Game seconds since the system started. */
   time = 0;
   /** How dark it is (0 day .. 1 night, client/sky darkness): flash lights stand out less against the sun. */
@@ -216,7 +216,7 @@ export class FxEnv {
    * drawn muzzle (client/tracer.ts: the sim's bullet is instant, its tracer flies
    * at TRACER_SPEED); 0 for a knife, a blast or an unknown muzzle.
    */
-  tracerDelay(shooterId: number, source: DamageSource, x: number, y: number): number {
+  tracerDelay(shooterId: number, source: string, x: number, y: number): number {
     return TRACER_SOURCES.has(source) ? this.flight(shooterId, x, y) : 0;
   }
 
@@ -227,7 +227,7 @@ export class FxEnv {
   }
 
   /** Run `show` when that tracer arrives (at once when it is already there): what a bullet strikes shows then, not before. */
-  whenTracerArrives(shooterId: number, source: DamageSource, x: number, y: number, show: () => void): void {
+  whenTracerArrives(shooterId: number, source: string, x: number, y: number, show: () => void): void {
     this.afterFlight(this.tracerDelay(shooterId, source, x, y), show);
   }
 

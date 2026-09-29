@@ -12,7 +12,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { SPAWNERS } from "../src/sim/placements";
 import { Sim } from "../src/sim/sim";
 import { MAP_IDS } from "../src/sim/world/entity";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { cmd, of, RANGE_DEF, runTicks, slotItem } from "./sim-fixtures";
 import { pickups, racks } from "./world-fixtures";
 

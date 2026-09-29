@@ -76,7 +76,7 @@ export interface ItemDef {
   readonly modes?: readonly ItemMode[];
   /** Equipment. */
   readonly worn?: WornDef;
-  /** What bots need to use it (P3c: replaces the bots' per-weapon tables). */
+  /** What bots need to use it (range, fire range, bursts): an item without them is never a bot's weapon. */
   readonly bot?: BotHints;
 }
 
@@ -315,8 +315,12 @@ export interface ItemMode {
   readonly tags: readonly string[];
 }
 
+/** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (a riot shield). */
+export const WORN_SLOTS = ["face", "eyes", "arm"] as const;
+export type WornSlot = (typeof WORN_SLOTS)[number];
+
 export interface WornDef {
-  readonly slot: "face" | "eyes" | "arm";
+  readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
   readonly raisedWith?: readonly CategoryId[];
@@ -333,9 +337,20 @@ export interface Passive {
   readonly battery?: number;
 }
 
+/**
+ * What bots need to use an item (sim/bots.ts): today's per-weapon tables as
+ * data. An item without hints is one bots never choose to fight with.
+ */
 export interface BotHints {
+  /** Distance it likes to fight at (m): it closes in beyond it, backs off when too close, crouches to shoot far within it. */
   readonly range: number;
+  /** Farthest it opens fire from (m): beyond it the item does next to nothing, so a bot closes in first. */
   readonly fireRange: number;
+  /** Rounds (or swings) per burst: the least and the most. */
   readonly burst: readonly [number, number];
+  /** What a bot takes it for: "fight" — the weapons it chooses among by range (sim/bots.ts); the rest later. */
   readonly role: "fight" | "anti-tank" | "heal" | "none";
+  // appended (P3c)
+  /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
+  readonly reach?: number;
 }

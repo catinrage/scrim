@@ -11,7 +11,7 @@ import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
 
-/** Today's eight, typed as today's union: tsc holds every id to it (the events still carry a WeaponId: items/legacy.ts). */
+/** Today's eight, typed as today's union: tsc holds every id to it (the bots' tables and the legacy models still key by it). */
 const TODAY: readonly WeaponId[] = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
 
 const actions = (d: ItemDef): ActionDef[] => [d.fire, d.alt].filter((a): a is ActionDef => a !== undefined);
@@ -67,8 +67,17 @@ describe("the content registries", () => {
     for (const d of ITEMS.all) for (const a of actions(d)) expect({ id: d.id, kind: a.kind, runs: hasBehaviour(a.kind) }).toEqual({ id: d.id, kind: a.kind, runs: true });
     const kinds = new Set(TODAY.flatMap((id) => actions(ITEMS.get(id)).map((a) => a.kind)));
     expect([...kinds].sort()).toEqual(["hitscan", "melee", "throw", "zoom"]);
-    // Every trigger is a hold or a press (bursts and charges come with P3c; the gate refuses them until then).
-    for (const d of ITEMS.all) for (const a of actions(d)) if ("trigger" in a) expect({ id: d.id, press: a.trigger.press }).toMatchObject({ id: d.id, press: expect.stringMatching(/^(hold|press)$/) });
+    // Today's eight hold or press; any trigger says how it fires: a burst its count and rate, a charge its time (P3c).
+    for (const id of TODAY) for (const a of actions(ITEMS.get(id))) if ("trigger" in a) expect({ id, press: a.trigger.press }).toMatchObject({ id, press: expect.stringMatching(/^(hold|press)$/) });
+    for (const d of ITEMS.all) {
+      for (const a of actions(d)) {
+        if (!("trigger" in a)) continue;
+        const t = a.trigger;
+        const says =
+          t.press === "hold" || t.press === "press" || (t.press === "burst" && (t.burst?.count ?? 0) >= 1 && (t.burst?.rpm ?? 0) > 0) || (t.press === "charge" && (t.charge?.time ?? 0) > 0);
+        expect({ id: d.id, press: t.press, says }).toEqual({ id: d.id, press: t.press, says: true });
+      }
+    }
   });
 
   test("today's loadouts weigh under the 8 kg allowance, so weight will change no speed", () => {

@@ -5,15 +5,19 @@
  * soldier's own hands today, a mounted gun's later. Adding a behaviour is a
  * module and one line here; adding an item that uses one is data.
  *
- * Today: hitscan (guns), melee (the knife), throw (grenades), zoom (the
- * Longshot's scope). The other kinds come with their packages (projectile
- * P4; beam, stream, deploy, consume, toggle, detonate P3c and later).
+ * Today's eight use hitscan (guns), melee (the knife), throw (grenades) and
+ * zoom (the Longshot's scope); P3c brought toggle, consume, deploy and
+ * detonate for the items of phases 3–6; projectile comes with P4, beam and
+ * stream with Phase 4's weapons.
  */
 import type { SimContext } from "../context";
+import type { Soldier } from "../state";
 import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { throwBehaviour } from "./throw";
+import { toggleBehaviour } from "./toggle";
+import type { BotPress } from "./trigger";
 import type { ActionDef, ActionKind, ItemDef } from "./types";
 import type { Wielder } from "./wielder";
 import { zoomBehaviour } from "./zoom";
@@ -26,6 +30,9 @@ export interface ButtonState {
   readonly pressed: boolean;
   /** The hands were still cycling as the tick began: held automatic fire carries the cooldown's remainder. */
   readonly cycling: boolean;
+  // appended (foundation P3c)
+  /** Which button it is (a BUTTON bit): what a channel started on it needs held (sim/items/channel.ts). */
+  readonly bit: number;
 }
 
 export interface ActionBehaviour<A extends ActionDef = ActionDef> {
@@ -38,8 +45,14 @@ export interface ActionBehaviour<A extends ActionDef = ActionDef> {
    * this tick: spread and recoil skip their recovery.
    */
   use(ctx: SimContext, w: Wielder, item: ItemInstance | null, def: ItemDef, action: A, button: ButtonState): boolean;
-  /** Bots: hold the button, or tap it. */
-  botPress(action: A): "hold" | "tap";
+  /** Bots: hold the button, tap it, or hold it until a charge is full and let go (sim/items/trigger.ts `botPressOf`). */
+  botPress(action: A): BotPress;
+  // appended (foundation P3c)
+  /**
+   * A channel this behaviour started on `item` ran its time (sim/items/channel.ts): do what it does — heal, place,
+   * switch. `s` is the soldier whose hands it took.
+   */
+  finish?(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef): void;
 }
 
 type BehaviourFor<K extends ActionKind> = ActionBehaviour<Extract<ActionDef, { kind: K }>>;
@@ -50,6 +63,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   melee: meleeBehaviour,
   throw: throwBehaviour,
   zoom: zoomBehaviour,
+  // appended (foundation P3c)
+  toggle: toggleBehaviour,
 };
 
 /** The behaviour that runs `action`. */
@@ -59,6 +74,10 @@ export function behaviourOf<A extends ActionDef>(action: A): ActionBehaviour<A> 
   // One entry per kind, each typed for its kind: the lookup by `action.kind` is that entry.
   return b as unknown as ActionBehaviour<A>;
 }
+
+/** The behaviour that runs actions of kind `kind` (a channel's `what`), if any. */
+export const behaviourOfKind = (kind: string): ActionBehaviour | undefined =>
+  (BEHAVIOURS as Readonly<Record<string, ActionBehaviour | undefined>>)[kind];
 
 /** Whether a kind of action has a behaviour (the content tests check every item's). */
 export const hasBehaviour = (kind: ActionKind): boolean => BEHAVIOURS[kind] !== undefined;

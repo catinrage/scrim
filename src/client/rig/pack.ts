@@ -6,9 +6,9 @@
  * points project further from the view centre). Nothing here allocates:
  * it runs for every body every frame.
  */
+import { itemAnchors } from "../looks";
 import { itemModelRow } from "../looks/model-items";
 import type { RigPose } from "./body";
-import { WEAPON_GEOMETRY } from "./holds";
 import { DRAW_SCALE } from "./space";
 import type { V3 } from "./vec";
 
@@ -108,9 +108,8 @@ export function packShadow(p: RigPose, out: Float32Array): number {
   bodyCapsule(out, 4, p.head, -0.02, p.head, 0.03, 0.12);
   bodyCapsule(out, 5, p.shoulderL, 0, p.handL, 0, 0.05);
   bodyCapsule(out, 6, p.shoulderR, 0, p.handR, 0, 0.05);
-  const id = p.weapon.id;
-  if (!id || WEAPON_GEOMETRY[id].muzzle <= 0.1) return 7;
-  const g = WEAPON_GEOMETRY[id];
+  const g = itemAnchors(p.weapon.id);
+  if (!g || g.muzzle <= 0.1) return 7;
   gunPoint(p, g.butt, g.bore);
   const ax = gun.x;
   const ay = gun.y;
@@ -200,9 +199,8 @@ export function coverPose(q: QuadCover, p: RigPose, pad: number): QuadCover {
   q.bodyPoint(p.kneeL, pad).bodyPoint(p.kneeR, pad).bodyPoint(p.ankleL, pad).bodyPoint(p.ankleR, pad);
   q.bodyPoint(p.shoulderL, pad).bodyPoint(p.shoulderR, pad).bodyPoint(p.elbowL, pad).bodyPoint(p.elbowR, pad);
   q.bodyPoint(p.handL, pad).bodyPoint(p.handR, pad);
-  const id = p.weapon.id;
-  if (id) {
-    const g = WEAPON_GEOMETRY[id];
+  const g = itemAnchors(p.weapon.id);
+  if (g) {
     gunPoint(p, g.butt, 0);
     q.point(gun.x, gun.y, gun.z, pad);
     gunPoint(p, g.muzzle, g.bore);

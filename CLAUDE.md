@@ -23,6 +23,8 @@
     lights, as described in PLAN.md §3.
 - Conventions carried over: Bun for everything (below), small modules (200–400 lines), `bun test` + `bunx tsc --noEmit`
   + `bun run build` green at the end of each milestone, screenshots to check visuals, no `console.log` in game code.
+- Run the whole suite with `bun run test` (= `bun test --parallel=8`: ~5 s instead of ~23 s in one process); a single
+  file or filter with plain `bun test <path>`.
 
 
 Default to using Bun instead of Node.js.

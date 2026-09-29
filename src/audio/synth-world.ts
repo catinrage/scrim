@@ -4,14 +4,18 @@
  * wet body hit, the training dummy's thwack, the local player's hit-marker
  * tick and hurt thud, the whizz of a near miss, deaths, footsteps by surface,
  * falling casings, picking up and dropping weapons, the scope and flashlight.
+ * What a blow's item strikes with is its fire style's (a round's crack, a
+ * blade's clink: client/looks strikeOf); a casing's and a clatter's are its
+ * look's.
  */
+import { lookOf, strikeOf } from "../client/looks";
 import { casingSound, impactSound, stepSound } from "./surfaces";
 import { between, wobble, type Recipe } from "./synth-kit";
 
 export const impact: Recipe = (c, out, t, cue) => {
   const g = cue.gain * (cue.variant === "floor" ? 0.8 : 1);
   const w = wobble(0.08);
-  if (cue.weapon === "knife") {
+  if (strikeOf(cue.weapon) === "blade") {
     c.burst(out, t, { freq: 2600, freq1: 1800, q: 3, attack: 0.002, decay: 0.05, gain: 0.2 * g });
     c.ring(out, t, 2400 * w, [1, 2.1], 0.16, 0.08 * g);
     return;
@@ -58,7 +62,7 @@ export const bodyHit: Recipe = (c, out, t, cue) => {
   c.burst(out, t, { freq: 950 * w, freq1: 300, q: 1.3, attack: 0.003, decay: 0.06, gain: 0.3 * g });
   c.tone(out, t, { f0: 95 * w, f1: 55, decay: 0.08, gain: 0.34 * g });
   c.burst(out, t + 0.02, { type: "highpass", freq: 2500, q: 0.7, attack: 0.004, decay: 0.05, gain: 0.06 * g });
-  if (cue.weapon === "knife") c.tone(out, t, { f0: 70, f1: 40, decay: 0.12, gain: 0.3 * g });
+  if (strikeOf(cue.weapon) === "blade") c.tone(out, t, { f0: 70, f1: 40, decay: 0.12, gain: 0.3 * g });
   // Through the centre (a solid hit): a deeper thump under the slap.
   if (cue.variant === "solid") {
     c.tone(out, t, { f0: 62 * w, f1: 36, decay: 0.14, gain: 0.34 * g });
@@ -161,7 +165,7 @@ export const step: Recipe = (c, out, t, cue) => {
 /** A casing landing: a brass tinkle that bounces twice on hard ground, a tick on wood, a thud in sand. */
 export const casing: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
-  const shell = cue.weapon === "scattergun";
+  const shell = lookOf(cue.weapon)?.sound.casing === "shell";
   switch (casingSound(cue.surface ?? "sand")) {
     case "tinkle": {
       const f = (shell ? 900 : 5200) * wobble(0.08);
@@ -193,7 +197,8 @@ export const pickup: Recipe = (c, out, t, cue) => {
 
 /** A weapon clattering to the floor (after its fall). */
 export const drop: Recipe = (c, out, t, cue) => {
-  const g = cue.gain * (cue.weapon === "sidearm" || cue.weapon === "knife" ? 0.6 : 1);
+  // A light thing (a pistol, a blade) clatters softer: its look's `clatter`.
+  const g = cue.gain * (lookOf(cue.weapon)?.sound.clatter ?? 1);
   const s = cue.surface ?? "sand";
   if (s === "sand" || s === "earth" || s === "cloth") {
     c.burst(out, t, { type: "lowpass", freq: 600, q: 0.7, attack: 0.003, decay: 0.08, gain: 0.5 * g });

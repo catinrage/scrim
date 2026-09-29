@@ -1,17 +1,17 @@
 /**
  * Today's weapon table, as a view of the item definitions (the ITEMS
- * registry, src/sim/content; docs/design/foundation.md §3.5). The sim reads
- * the definitions; this view is for the other tracks' readers — names (HUD),
- * grips (soldier rig), run speeds, magazines and reloads — until the
- * inventory (P3b) and the looks (P7a) read ITEMS, and then it goes.
- * tests/sim-items-legacy.test.ts compares it field by field with a frozen
- * copy of the table it replaced.
+ * registry, src/sim/content; docs/design/foundation.md §3.5): a test fixture.
+ * The game reads the definitions and the looks (P3b, P7a took the last
+ * readers away from src/sim/weapons-data.ts, where this lived); the tests
+ * that pin today's numbers (run speeds, magazines, spreads, draw times) read
+ * them here, and tests/sim-items-legacy.test.ts compares it field by field
+ * with a frozen copy of the table it replaced.
  */
-import { HE } from "./blast";
-import { CATEGORIES, ITEMS } from "./content";
-import { LEGACY_ITEMS } from "./content/items-legacy";
-import type { ItemDef } from "./items/types";
-import type { GrenadeKind, WeaponId } from "./types";
+import { HE } from "../src/sim/blast";
+import { CATEGORIES, ITEMS } from "../src/sim/content";
+import { LEGACY_ITEMS } from "../src/sim/content/items-legacy";
+import type { ItemDef } from "../src/sim/items/types";
+import type { GrenadeKind, WeaponId } from "../src/sim/types";
 
 export type FireMode = "auto" | "semi" | "pump" | "bolt" | "melee" | "throw";
 /** How the soldier holds it (drives the arm IK pose in the rig). */
