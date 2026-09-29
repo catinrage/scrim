@@ -67,4 +67,12 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("parkerized", rgb(0.085, 0.09, 0.085), { spec: 0.28, gloss: 18, finish: "metal", wear: 0.4, wearTo: rgb(0.3, 0.31, 0.32), grain: 180 }),
   // (the Phase 3 shotguns) a shotgun shell's red plastic hull.
   mat("hull-red", rgb(0.42, 0.045, 0.035), { spec: 0.3, gloss: 22, finish: "polymer", wear: 0.15, wearTo: rgb(0.55, 0.12, 0.08) }),
+  // (the Phase 3 rifles)
+  // Translucent polymer magazines (SIG, Steyr): glossy, a little light held inside them.
+  mat("amber", rgb(0.4, 0.19, 0.045), { spec: 0.9, gloss: 55, finish: "polymer", wear: 0.12, wearTo: rgb(0.55, 0.32, 0.1), glow: rgb(0.05, 0.018, 0.002) }),
+  mat("smoke", rgb(0.06, 0.065, 0.072), { spec: 0.22, gloss: 26, finish: "polymer", wear: 0.1, wearTo: rgb(0.13, 0.14, 0.15), glow: rgb(0.008, 0.009, 0.011) }),
+  // Olive-drab polymer, greyer than "olive" (the Steyr AUG's).
+  mat("od-green", rgb(0.13, 0.155, 0.11), { spec: 0.16, gloss: 12, finish: "polymer", wear: 0.2, wearTo: rgb(0.24, 0.27, 0.2) }),
+  // Pale sand polymer (a desert-finish shell: the F2000).
+  mat("sand", rgb(0.33, 0.29, 0.205), { spec: 0.16, gloss: 12, finish: "polymer", wear: 0.18, wearTo: rgb(0.46, 0.41, 0.31) }),
 ];

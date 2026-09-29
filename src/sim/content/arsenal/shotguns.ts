@@ -59,7 +59,7 @@ export const NOVA: ItemDef = {
     recoilJitter: 0.01,
     tracerEvery: 1,
   },
-  bot: { range: 4, fireRange: 14, burst: [1, 1], role: "fight" },
+  bot: { range: 4, fireRange: 13, burst: [1, 1], role: "fight" },
 };
 
 export const XM1014: ItemDef = {
