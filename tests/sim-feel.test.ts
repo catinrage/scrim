@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { falloffDamage } from "../src/sim/damage/damage";
-import { RECOIL_TAIL, recoilAt } from "../src/sim/spread";
+import { RECOIL_TAIL, recoilAt } from "../src/sim/items/spread";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
 

@@ -16,14 +16,14 @@
  * its full time to within one tick. With infinite ammo the reserve is never
  * spent (a reload still has to happen).
  */
-import type { SimContext } from "./context";
-import { weaponId } from "./items/legacy";
-import type { AmmoUse, ItemDef, ReloadDef } from "./items/types";
-import { mountOf, ownHands, type Hands, type HandState } from "./items/wielder";
-import { scopeTo } from "./items/zoom";
-import { heldDef } from "./soldiers";
-import type { ReloadStage, SimRules, Soldier, WeaponItem } from "./state";
-import { TICK_DT } from "./types";
+import type { SimContext } from "../context";
+import { weaponId } from "./legacy";
+import type { AmmoUse, ItemDef, ReloadDef } from "./types";
+import { mountOf, ownHands, type Hands, type HandState } from "./wielder";
+import { scopeTo } from "./zoom";
+import { heldDef } from "../soldiers";
+import type { ReloadStage, SimRules, Soldier, WeaponItem } from "../state";
+import { TICK_DT } from "../types";
 
 /** Magazine reload stages and their share of the reload time, in order: every magazine's unless it names its own. */
 export const MAG_STAGES: readonly (readonly [ReloadStage, number])[] = [

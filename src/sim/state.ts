@@ -130,7 +130,7 @@ export function createBotBrain(): BotBrain {
 }
 
 /**
- * Reload stage in progress (sim/reload.ts). Each stage's `reload` event fires
+ * Reload stage in progress (sim/items/reload.ts). Each stage's `reload` event fires
  * as it begins, except `shell`: one event per shell, as it goes in.
  */
 export type ReloadStage = "idle" | "start" | "magOut" | "magIn" | "shell" | "bolt";

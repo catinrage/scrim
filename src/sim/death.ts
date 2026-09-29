@@ -13,7 +13,7 @@ import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";
-import { cancelReload } from "./reload";
+import { cancelReload } from "./items/reload";
 import type { Soldier } from "./state";
 
 /**
