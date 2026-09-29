@@ -56,7 +56,7 @@ export interface Command {
   moveY: number;
   /** Aim direction (radians, atan2 in world axes). */
   aimAngle: number;
-  /** Distance from the soldier to the aim point (m): where a grenade is thrown to (sim/grenade-throw.ts), the scope push. */
+  /** Distance from the soldier to the aim point (m): where a grenade is thrown to (sim/projectiles/throw.ts), the scope push. */
   aimDist: number;
   /** BUTTON bitmask held this tick. */
   buttons: number;

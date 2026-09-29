@@ -8,7 +8,8 @@
  * renumber an entry, because ids are baked into textures and shaders.
  */
 import type { EntityPlacement, RoadGraph } from "./map-placements";
-import type { GunId, Team } from "./types";
+import type { ItemId } from "./items/types";
+import type { Team } from "./types";
 
 /** Solid height classes. `Floor` is open ground. */
 export const SOLID = { Floor: 0, Low: 1, Wall: 2, Tall: 3 } as const;
@@ -108,7 +109,7 @@ export interface PropInfo {
   /**
    * Height (m, at scale 1) of the top of the prop's blocking body, as its
    * shader draws it: grenades fly over it, land on it and roll off it
-   * (sim/grenade-posts.ts), and its sun shadow is this tall. Omitted: taller
+   * (sim/projectiles/posts.ts), and its sun shadow is this tall. Omitted: taller
    * than any throw (a palm's trunk, a floodlight's pole).
    */
   readonly top?: number;
@@ -176,8 +177,8 @@ export type Marker =
       readonly prop: PropKind;
       readonly rot?: number;
       readonly scale?: number;
-      /** Gun held by a weapon rack (the sim decides a default when omitted). */
-      readonly weapon?: GunId;
+      /** The item a weapon rack holds (any droppable item: a gun of the arsenal; the sim decides a default when omitted). */
+      readonly weapon?: ItemId;
       /** Text a prop shows (a range sign's distance, e.g. "35"). */
       readonly label?: string;
     }
@@ -215,7 +216,8 @@ export interface PropSpec {
   readonly y: number;
   readonly rot?: number;
   readonly scale?: number;
-  readonly weapon?: GunId;
+  /** The item a weapon rack holds (as a marker's `weapon`). */
+  readonly weapon?: ItemId;
   readonly label?: string;
 }
 
@@ -262,8 +264,8 @@ export interface PropPlacement {
   readonly scale: number;
   /** Stable per-prop random in [0, 1) for cosmetic variety. */
   readonly seed: number;
-  /** Gun on a weapon rack, when the map names one. */
-  readonly weapon?: GunId;
+  /** The item on a weapon rack, when the map names one (any droppable item). */
+  readonly weapon?: ItemId;
   /** Text the prop shows (range signs). */
   readonly label?: string;
 }

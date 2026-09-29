@@ -1,17 +1,20 @@
 /**
- * Grenades before they go off (effects track, PLAN §4 "Grenades", §3): the
- * SDF grenades in flight (tumbling, a faint trail) and rolling, with a soft
- * shadow cast along the sun; the predicted arc as a dot trail while the local
- * player holds one (the sim's throwArc, the dots' shadows cast along the sun
- * by effects-arc-shadow.ts, bounces and landing marked); sparks
- * and dust where they bounce. The smoke canister is drawn at its cloud once
- * the cloud starts (effects-blasts).
+ * Grenades before they go off (effects track, PLAN §4 "Grenades", §3): a
+ * faint trail behind them in flight; the predicted arc as a dot trail while
+ * the local player holds one (the sim's throwArc, the dots' shadows cast
+ * along the sun by effects-arc-shadow.ts, bounces and landing marked); sparks
+ * and dust where they bounce. The grenades themselves — in flight, rolling,
+ * at rest, and a smoke grenade's canister under its cloud — are drawn with
+ * their models by the projectile renderer (client/renderers/projectile.ts,
+ * P7c); `drawGrenade` here is the sprite they were drawn as before (the
+ * arsenal scenario's originals).
  */
-import { GRENADE } from "../../sim/grenade-physics";
-import { THROW } from "../../sim/grenade-throw";
+import { PROJECTILES } from "../../sim/content";
+import type { ArcPrediction } from "../../sim/projectiles/motion-bounce";
+import { THROW, throwArc } from "../../sim/projectiles/throw";
 import { held, heldDef } from "../../sim/items/inventory";
 import { throwHeight } from "../../sim/stance";
-import { grenadeOf, PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
+import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";
@@ -19,24 +22,22 @@ import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { lookOf, type GrenadeLook } from "../looks";
 import type { DrawLists } from "../frame-builder";
-import type { Pose } from "../interpolate";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { sunShadowAt } from "./effects-arc-shadow";
 import type { FrameInfo } from "../system";
 import { TIER, type FxEnv } from "./effects-core";
 import { DUST, SPARK } from "./effects-palette";
 
-/** Entity draw order: shadows under everything that stands, grenades over bodies. */
+/** Entity draw order: shadows under everything that stands, grenades over bodies (as renderers/thrown.ts THROWN_ORDER). */
 const ORDER_SHADOW = 1;
 const ORDER_GRENADE = 7;
 /** Every Nth predicted point becomes a dot. */
 const ARC_EVERY = 3;
 
-const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** Entity parameters, filled per draw (EntityList.add copies them). */
 const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
-/** A thrown item's look in flight (none: an item without a grenade look, which is not drawn). */
+/** A thrown item's look (none: an item without a grenade look: no trail, no arc). */
 const grenadeLook = (item: ItemId): GrenadeLook | undefined => lookOf(item)?.grenade;
 /** The per-frame particle arc dots are handed over in (emit copies it). */
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
@@ -56,7 +57,7 @@ function predicted(map: GameMap, s: Soldier, kind: string, aim: number, dist: nu
   c.aim = aim;
   c.dist = dist;
   c.kind = kind;
-  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, grenadeOf(kind));
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, kind);
   return c.arc;
 }
 
@@ -99,7 +100,10 @@ function emitDot(fx: FxEnv, x: number, y: number, z: number, size: number, color
   fx.ctx.glow.emit(dot);
 }
 
-/** One grenade (or a canister) of item `item`, by its look, and its shadow. `roll` turns it round its axis; `tumble` end over end. */
+/**
+ * The sprite of a grenade (or a canister) of item `item`, by its look, and its shadow — as grenades were drawn before
+ * they had models (the arsenal scenario's originals). `roll` turns it round its axis; `fore` foreshortens it (a tumble).
+ */
 export function drawGrenade(out: DrawLists, item: ItemId, x: number, y: number, z: number, heading: number, roll: number, fore: number, ground: number): void {
   const look = grenadeLook(item);
   if (!look) return;
@@ -128,36 +132,12 @@ export function drawGrenade(out: DrawLists, item: ItemId, x: number, y: number, 
   out.entities.add("grenade", sx, sy, ground + 0.005, heading, half * 1.4, half * 1.4, ORDER_SHADOW, P0, P1);
 }
 
-/** Every live grenade, interpolated, unless it is an enemy's the eye cannot see. */
-export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void {
-  const { ctx } = fx;
-  const map = ctx.sim.map;
-  for (const g of ctx.sim.world.all(PROJECTILE)) {
-    frame.interp.pose(g.id, g.x, g.y, g.z, g.angle, frame.alpha, pose);
-    if (fx.hidden(g.team, pose.x, pose.y, pose.z + GRENADE.radius)) continue;
-    const ground = map.groundAt(pose.x, pose.y);
-    const speed = Math.hypot(g.vx, g.vy);
-    const headings = fx.headings;
-    let heading = headings.get(g.id) ?? 0;
-    const flying = pose.z > ground + 0.02 || Math.abs(g.vz) > 0.2;
-    if (speed > 0.25) {
-      heading = Math.atan2(g.vy, g.vx);
-      // A rolling tube rolls across its axis.
-      if (!flying && grenadeLook(g.item)?.tube) heading += Math.PI / 2;
-      headings.set(g.id, heading);
-    }
-    const fore = flying ? Math.abs(Math.cos(pose.angle)) : 1;
-    const roll = flying ? 0 : pose.angle;
-    drawGrenade(out, g.item, pose.x, pose.y, pose.z, heading, roll, fore, ground);
-  }
-}
-
 /** A faint trail behind grenades in flight, so the eye follows the throw. */
 export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
   for (const g of ctx.sim.world.all(PROJECTILE)) {
     const look = grenadeLook(g.item);
-    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y, g.z + GRENADE.radius)) continue;
+    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(fx.ownerOf(g), g.x, g.y, g.z + PROJECTILES.get(g.def).radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
     ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + look.radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: look.trail, kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
@@ -205,7 +185,7 @@ export function onBounce(fx: FxEnv, e: SimEventMap["bounce"]): void {
   fx.count("bounce");
   const { ctx, rng } = fx;
   const g = ctx.sim.world.get(e.grenadeId) as ProjectileEntity | undefined;
-  if (fx.hidden(g?.team ?? null, e.x, e.y, e.z)) return;
+  if (fx.hidden(g ? fx.ownerOf(g) : null, e.x, e.y, e.z)) return;
   const k = Math.min(1, e.speed / 8);
   const hard = e.surface === "stone" || e.surface === "metal";
   if (hard) {

@@ -1,12 +1,12 @@
 /**
  * The kill feed, top right, CS2D-style: killer, the icon of what killed (its
- * look's, client/looks), victim, in team colours; rows the local player is
+ * look's, client/looks), victim, in their teams' colours (the team looks',
+ * client/looks/team-looks.ts: any number of teams); rows the local player is
  * part of are framed in amber. Rows come
  * from UiEvents.feed (newest last) and fade out at the end of their life.
  */
 import { iconOf } from "../client/looks";
 import { el, escapeHtml } from "./dom";
-import { TEAM_CSS } from "./format";
 import { glyphSvg } from "./glyphs";
 import { FEED_LIFE, type FeedEntry } from "./ui-events";
 
@@ -23,7 +23,8 @@ export class KillFeed {
     mount.append(this.root);
   }
 
-  render(feed: readonly FeedEntry[]): void {
+  /** `colorOf`: a team's colour (null: none — a dummy, a prop). */
+  render(feed: readonly FeedEntry[], colorOf: (team: number) => string | null): void {
     for (const [entry, node] of this.rows) {
       if (!feed.includes(entry)) {
         node.remove();
@@ -33,7 +34,7 @@ export class KillFeed {
     for (const entry of feed) {
       let node = this.rows.get(entry);
       if (!node) {
-        node = row(entry);
+        node = row(entry, colorOf);
         this.rows.set(entry, node);
         this.root.append(node);
       }
@@ -43,15 +44,15 @@ export class KillFeed {
   }
 }
 
-function name(text: string, team: number): string {
-  const color = team === 0 || team === 1 ? ` style="--team:${TEAM_CSS[team]}"` : "";
-  const cls = team === 0 || team === 1 ? "feed-name" : "feed-name feed-name--prop";
-  return `<span class="${cls}"${color}>${escapeHtml(text)}</span>`;
+/** A name in its team's colour; one with no team (a dummy) in the props' plain style. */
+function name(text: string, color: string | null): string {
+  const cls = color ? "feed-name" : "feed-name feed-name--prop";
+  return `<span class="${cls}"${color ? ` style="--team:${color}"` : ""}>${escapeHtml(text)}</span>`;
 }
 
-function row(e: FeedEntry): HTMLElement {
+function row(e: FeedEntry, colorOf: (team: number) => string | null): HTMLElement {
   const li = el("li", `feed-row${e.local ? " is-local" : ""}${e.self ? " is-self" : ""}`);
-  const killer = e.self || !e.killer ? "" : name(e.killer, e.killerTeam);
-  li.innerHTML = `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, e.victimTeam)}`;
+  const killer = e.self || !e.killer ? "" : name(e.killer, colorOf(e.killerTeam));
+  li.innerHTML = `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, colorOf(e.victimTeam))}`;
   return li;
 }

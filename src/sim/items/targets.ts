@@ -7,27 +7,25 @@ import type { SimContext } from "../context";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
 import type { Soldier } from "../state";
-import type { Team } from "../types";
+import { friendly, type Side } from "../teams/teams";
 import { LAYER } from "../world/entity";
 
 /** Who fires or swings: the soldier credited, and its team. */
-export interface Shooter {
-  readonly id: number;
-  readonly team: Team;
-}
+export type Shooter = Side;
 
 /**
- * Bodies a soldier's bullet or blade can hit: other living soldiers (not
- * teammates unless friendly fire is on) and standing dummies — soldiers in
- * roster order, then dummies. Only among `near` (ids ascending, a query of
+ * Bodies a soldier's bullet or blade can hit: other living soldiers (not its
+ * friends — teammates, allies: sim/teams/teams.ts — unless friendly fire is
+ * on) and standing dummies — soldiers in roster order, then dummies. Only among `near` (ids ascending, a query of
  * the world's hash under LAYER.Body) when given: the same list less what the
  * round or the blade cannot reach.
  */
 export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly number[]): Target[] {
-  const ff = ctx.state.rules.friendlyFire;
+  const st = ctx.state;
+  const ff = st.rules.friendlyFire;
   const out: Target[] = [];
   const soldier = (o: Soldier): void => {
-    if (!o.alive || o.id === shooter.id || (!ff && o.team === shooter.team)) return;
+    if (!o.alive || o.id === shooter.id || (!ff && friendly(st, shooter, o))) return;
     // Its stance: rounds and blades aim at a crouched soldier's lower chest (sim/shot-line.ts).
     out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius, crouch: o.crouch });
   };

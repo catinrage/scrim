@@ -6,8 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { ITEMS } from "../src/sim/content";
-import { grenadeOf } from "../src/sim/grenades";
+import { ITEMS, PROJECTILES } from "../src/sim/content";
 import { behaviourOf } from "../src/sim/items/behaviours";
 import { categoryIndex, type ItemInstance } from "../src/sim/items/inventory";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
@@ -150,9 +149,9 @@ describe("the behaviours", () => {
 });
 
 describe("events name items by id (P7a widened them from today's unions)", () => {
-  test("only today's grenades fly until P4 brings projectiles: a throw of anything else is refused by name", () => {
-    expect(grenadeOf("smoke")).toBe("smoke");
-    expect(() => grenadeOf("rpg-rocket")).toThrow(/rpg-rocket/);
+  test("what a throw sends flying is a projectile definition (P4): one nobody defined is refused by name", () => {
+    expect(PROJECTILES.get("smoke").id).toBe("smoke");
+    expect(() => PROJECTILES.get("rpg-rocket")).toThrow(/rpg-rocket/);
   });
 
   test("an item's key is its category's index: today's four slots, and the categories after them", () => {

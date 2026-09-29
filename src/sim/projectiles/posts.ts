@@ -6,13 +6,13 @@
  * bounces off its side; above it, it flies over, lands on the top and rolls
  * off the rim. Bodies are taller than any throw.
  *
- * The geometry here is exact, like the tile grid's: grenade-physics.ts asks
+ * The geometry here is exact, like the tile grid's: projectiles/motion-bounce.ts asks
  * when the grenade's centre next crosses a post's rim (the post's radius
  * plus the grenade's) and solves the contact there, so nothing is sampled
  * and nothing tunnels. A body that walks into a grenade (and the thrower, as
  * the grenade leaves the hand) is ignored until the grenade is out of it.
  */
-import { PROP_INFO, type MapData, type PropKind, type Surface } from "./map-types";
+import { PROP_INFO, type MapData, type PropKind, type Surface } from "../map-types";
 
 export interface Post {
   readonly x: number;

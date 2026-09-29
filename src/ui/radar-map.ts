@@ -9,13 +9,15 @@
  */
 import type { GameMap } from "../sim/game-map";
 import { footprintCorners, PLACEMENT_KINDS, placementTeam, type PlacementKind } from "../sim/map-placements";
-import { TEAM_CSS } from "./format";
 
 /** Pixels per tile of the close plan (near and far zoom) and of the whole-map plan. */
 export const PLAN_PX = { detail: 8, overview: 3 } as const;
 
+/** A spawn group's colour: its team's in play (null: no team spawns there). */
+export type GroupColor = (group: number) => string | null;
+
 /** The plan at `px` pixels per tile (null without a DOM). */
-export function drawPlan(map: GameMap, px: number): HTMLCanvasElement | null {
+export function drawPlan(map: GameMap, px: number, groupColor: GroupColor = () => null): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
   c.width = map.w * px;
@@ -25,8 +27,8 @@ export function drawPlan(map: GameMap, px: number): HTMLCanvasElement | null {
   g.scale(px, px);
   drawRoads(g, map);
   drawTiles(g, map, px);
-  drawPlacements(g, map, px);
-  drawSpawns(g, map, px);
+  drawPlacements(g, map, px, groupColor);
+  drawSpawns(g, map, px, groupColor);
   return c;
 }
 
@@ -76,13 +78,14 @@ function drawTiles(g: CanvasRenderingContext2D, map: GameMap, px: number): void 
 }
 
 /** What is to come, where the map places it (sim/map-placements.ts). */
-function drawPlacements(g: CanvasRenderingContext2D, map: GameMap, px: number): void {
+function drawPlacements(g: CanvasRenderingContext2D, map: GameMap, px: number, groupColor: GroupColor): void {
   const line = 1.2 / px;
   for (const p of map.data.entities) {
     const def = PLACEMENT_KINDS[p.kind as PlacementKind];
     if (!def) continue;
-    const team = placementTeam(p);
-    const color = team === null ? "rgba(255, 226, 190, 0.55)" : TEAM_CSS[team];
+    const group = placementTeam(p);
+    const team = group === null ? null : groupColor(group);
+    const color = team ?? "rgba(255, 226, 190, 0.55)";
     g.strokeStyle = color;
     g.fillStyle = color;
     g.lineWidth = line;
@@ -123,11 +126,11 @@ function drawPlacements(g: CanvasRenderingContext2D, map: GameMap, px: number): 
   g.globalAlpha = 1;
 }
 
-/** Each team's spawn points: small squares in its colour. */
-function drawSpawns(g: CanvasRenderingContext2D, map: GameMap, px: number): void {
+/** Each team's spawn points: small squares in its colour (a group no team in play spawns at: the neutral one). */
+function drawSpawns(g: CanvasRenderingContext2D, map: GameMap, px: number, groupColor: GroupColor): void {
   const s = Math.max(0.6, 2.5 / px);
   for (const p of map.data.spawns) {
-    g.fillStyle = TEAM_CSS[p.team];
+    g.fillStyle = groupColor(p.team) ?? "rgba(255, 226, 190, 0.55)";
     g.globalAlpha = 0.45;
     g.fillRect(p.x - s / 2, p.y - s / 2, s, s);
   }

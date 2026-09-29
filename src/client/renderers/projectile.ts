@@ -1,0 +1,122 @@
+/**
+ * The `projectile` kind's renderer (P7c): everything in flight. What has a
+ * model — today's thrown grenades — is drawn with the model its item's look
+ * names (ItemLook.model), larger than life by the look's `grenade.scale`,
+ * tumbling end over end in the air, settling onto its side as it lands,
+ * rolling about its axis and lying still at rest (renderers/thrown.ts), with
+ * its footprint cast along the sun; what has none (P4's test rockets and
+ * shells, until the launchers bring their looks) is a plain shell along its
+ * flight (renderers/shell.ts). The effects keep what they add round them: the
+ * held grenade's arc, the trails behind them in flight, a rocket's flame,
+ * light and smoke, the glint on a fast round, the sparks and dust where they
+ * bounce (systems/effects-grenades.ts, systems/projectiles.ts).
+ *
+ * What it leaves behind: a smoke grenade's canister lies under its cloud
+ * while the cloud lives (drawAfter), turned as it came to rest — its pose is
+ * kept one frame past its `entityEnd` so the `smoke` event that follows can
+ * take it. Until the areas framework (P5) makes clouds entities, the cloud's
+ * puffs are the effects' (effects-blasts.ts drawSmokes) and its canister is
+ * drawn here; then an `area` renderer takes both.
+ */
+import { PROJECTILES } from "../../sim/content";
+import { kindOf } from "../../sim/world/kinds";
+import type { ProjectileEntity } from "../../sim/projectiles/projectile";
+import { CLOUD_CANISTER, lookOf } from "../looks";
+import { itemModelRow } from "../looks/model-items";
+import type { ClientContext } from "../system";
+import { seenByEye } from "./fog";
+import { fromTurn, quat, toTurn, type Turn } from "./orient";
+import { drawShell } from "./shell";
+import { drawThrown, ThrownPose, type ThrownState } from "./thrown";
+import type { EntityRenderer } from "./types";
+
+/** How much larger than life a thrown item is drawn (its look's), or life size. */
+const scaleOf = (item: string): number => lookOf(item)?.grenade?.scale ?? 1;
+
+const state: ThrownState = { vx: 0, vy: 0, vz: 0, angle: 0, lying: false };
+const turn: Turn = { yaw: 0, pitch: 0, roll: 0 };
+const still = quat();
+
+export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
+  const poses = new Map<number, ThrownPose>();
+  /** Poses of projectiles that left the world this frame (what went off may leave something turned as it was). */
+  const ended = new Map<number, ThrownPose>();
+  /** Each smoke cloud's canister, by smoke id: what was thrown, and how it lay (its yaw and roll). */
+  const canisters = new Map<number, { item: string; yaw: number; roll: number }>();
+  const offs: (() => void)[] = [];
+
+  const poseOf = (id: number): ThrownPose => {
+    let p = poses.get(id);
+    if (!p) {
+      p = new ThrownPose();
+      poses.set(id, p);
+    }
+    return p;
+  };
+
+  return {
+    kind: "projectile",
+    attach(ctx: ClientContext) {
+      const ev = ctx.sim.events;
+      offs.push(
+        ev.on("smoke", (e) => {
+          const p = ended.get(e.grenadeId) ?? poses.get(e.grenadeId);
+          if (p) toTurn(p.q, turn);
+          canisters.set(e.smokeId, { item: e.item ?? CLOUD_CANISTER, yaw: p ? turn.yaw : 0, roll: p ? turn.roll : 0 });
+        }),
+        ev.on("smokeEnd", (e) => canisters.delete(e.smokeId)),
+      );
+    },
+    update() {
+      ended.clear();
+    },
+    // An enemy's grenade is judged at its centre: z is its lowest point, its kind's extent its radius.
+    visible: (ctx, e, pose) => seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + kindOf(e).extent(e)),
+    draw(ctx, frame, e, pose, out, cam) {
+      const row = itemModelRow(e.item);
+      const ground = ctx.sim.map.groundAt(pose.x, pose.y);
+      if (row === 0) {
+        drawShell(out, e, PROJECTILES.get(e.def), pose, ground);
+        return;
+      }
+      state.vx = e.vx;
+      state.vy = e.vy;
+      state.vz = e.vz;
+      state.angle = pose.angle;
+      // The sim rolls it (vz exactly 0) until it rests.
+      state.lying = e.resting || e.vz === 0;
+      const q = poseOf(e.id).update(frame.time, state);
+      drawThrown(out, cam, row, q, scaleOf(e.item), pose.x, pose.y, pose.z, ground);
+    },
+    drawAfter(ctx, _frame, out, cam) {
+      const map = ctx.sim.map;
+      for (const c of ctx.sim.state.smokes) {
+        // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts, on the one wind).
+        const can = canisters.get(c.id);
+        const item = can?.item ?? CLOUD_CANISTER;
+        const row = itemModelRow(item);
+        if (row === 0) continue;
+        const x = c.originX ?? c.x;
+        const y = c.originY ?? c.y;
+        const ground = map.groundAt(x, y);
+        fromTurn(can?.yaw ?? 0, 0, can?.roll ?? 0, still);
+        drawThrown(out, cam, row, still, scaleOf(item), x, y, ground, ground);
+      }
+    },
+    forget(id, gone) {
+      const p = poses.get(id);
+      if (p && gone) ended.set(id, p);
+      poses.delete(id);
+    },
+    reset() {
+      poses.clear();
+      ended.clear();
+      canisters.clear();
+    },
+    held: () => poses.size + canisters.size,
+    dispose() {
+      for (const off of offs) off();
+      offs.length = 0;
+    },
+  };
+}

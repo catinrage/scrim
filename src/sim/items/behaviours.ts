@@ -7,8 +7,8 @@
  *
  * Today's eight use hitscan (guns), melee (the knife), throw (grenades) and
  * zoom (the Longshot's scope); P3c brought toggle, consume, deploy and
- * detonate for the items of phases 3–6; projectile comes with P4, beam and
- * stream with Phase 4's weapons.
+ * detonate for the items of phases 3–6, P4 the projectile (launchers: no
+ * item fires one yet); beam and stream come with Phase 4's weapons.
  */
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
@@ -18,6 +18,7 @@ import { detonateBehaviour } from "./detonate";
 import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
+import { projectileBehaviour } from "./projectile";
 import { throwBehaviour } from "./throw";
 import { toggleBehaviour } from "./toggle";
 import type { BotPress } from "./trigger";
@@ -71,6 +72,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   consume: consumeBehaviour,
   deploy: deployBehaviour,
   detonate: detonateBehaviour,
+  // appended (foundation P4)
+  projectile: projectileBehaviour,
 };
 
 /** The behaviour that runs `action`. */

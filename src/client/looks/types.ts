@@ -77,23 +77,34 @@ export interface GunLook {
   readonly tracer: number;
   /** How its round's exit wound sprays the wall behind a body (client/wall-splash.ts). */
   readonly splash: SplashLook;
+  // appended (the Phase 3 arsenal)
+  /**
+   * A wide burst (a shotgun's blast): `tongues` more flames fanned either side of the shot, out to `spread` rad,
+   * each `size` × the flash (none when absent: a rifle's single star).
+   */
+  readonly burst?: { readonly tongues: number; readonly spread: number; readonly size: number };
   // appended (Phase 3: the revolver)
   /** Empties that fall all at once on a reload (its `magOut`) out of where its port anchor is: a revolver's cylinder. */
   readonly dump?: { readonly count: number; readonly width: number; readonly stretch: number; readonly color: RGB };
 }
 
-/** A thrown one, in flight, rolling and as its arc is predicted (client/systems/effects-grenades.ts). */
+/**
+ * A thrown one: its model in flight, rolling and at rest (client/renderers/projectile.ts), the arc predicted while
+ * it is held and the trail behind it (client/systems/effects-grenades.ts).
+ */
 export interface GrenadeLook {
-  /** Drawn size (m): half length and radius, a little larger than life to read from above. */
+  /** How much larger than life its model is drawn in the world (it reads from the camera's height). */
+  readonly scale: number;
+  /**
+   * Its sprite before it had a model (render/glsl/entity-grenade.ts: 0 a frag, 1 a flashbang, 2 a smoke canister),
+   * drawn half length × radius (m) — the arsenal scenario's originals; the trail flies at `radius`.
+   */
   readonly half: number;
   readonly radius: number;
-  /** Which of the grenade shader's looks draws it (render/glsl/entity-grenade.ts: 0 a frag, 1 a flashbang, 2 a smoke canister). */
   readonly shader: number;
   /** The predicted arc's dots (HDR), and the faint trail behind it in flight. */
   readonly arc: RGB;
   readonly trail: RGB;
-  /** A tube (a canister) rolls across its axis; a round frag along its heading. */
-  readonly tube: boolean;
   /** The ring where the predicted arc ends (m). */
   readonly ring: number;
 }
@@ -135,6 +146,9 @@ export interface SoundLook {
   readonly clatter?: number;
   /** Thrown: what it sounds like striking things. */
   readonly bounce?: BounceSoundId;
+  // appended (the Phase 3 arsenal)
+  /** Its own pump or bolt: `pitch` × the cycle's frequencies (a light bolt higher), `weight` × its low knocks (1, 1 when absent). */
+  readonly cycleTone?: { readonly pitch: number; readonly weight: number };
   // appended (Phase 3: the item mechanics' sounds)
   /** A charge building (its `charge` event's start): a revolver's hammer. */
   readonly charge?: ChargeSoundId;
@@ -162,7 +176,10 @@ export interface ItemLook {
   readonly icon: IconId;
   /** A short label for a belt's chip on the HUD ("HE"); its name when absent. */
   readonly short?: string;
-  /** Which gun a weapon rack's shader draws on it (render/glsl/entity-props-yard.ts: 0 a carbine, 1 a sniper, 2 a shotgun). */
+  /**
+   * Deprecated, read by nothing: which gun a weapon rack's shader painted on it before racks showed their gun's own
+   * model (P7c: client/renderers/pickup.ts). It goes once the gun tracks that still set it have landed.
+   */
   readonly rack?: number;
   // appended (Phase 3: guns with modes)
   /** What its modes change (ItemDef.modes, by the mode's id): a suppressor screwed on or off. */

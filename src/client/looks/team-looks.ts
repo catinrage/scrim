@@ -1,0 +1,113 @@
+/**
+ * The teams' looks (docs/design/foundation.md §3.10 "Team, status and mode
+ * looks"; P6a.2): everything a player sees of a team, by its definition's id
+ * (sim/content/teams.ts TEAMS) — its colour on the HUD (name tags, the kill
+ * feed, the scoreboard, the radar, the sandbox panel, the kit picker), on
+ * the bodies (the soldier shader's team colour: headgear, shoulders, ID
+ * panels, the rim at night; the ring on the ground; the sleeves' shade) and
+ * its skins (client/rig/skins.ts kits), which are the soldier palette's rows:
+ * every look's skins in registry order, so a soldier is drawn with its team
+ * look's first row + its skin, and N teams draw with one program
+ * (render/glsl/entity-soldier-skins.ts). The client never compares teams: it
+ * finds a soldier's look through the state (`teamLook`) and asks the sim's
+ * relations who is a friend (sim/teams/teams.ts).
+ *
+ * APPEND ONLY (the palette's rows follow this order). Looks under `test-` ids
+ * dress the test-only teams: the N-team proofs' third team.
+ */
+import { Registry } from "../../sim/registry";
+import type { TeamsView } from "../../sim/teams/teams";
+import { MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, type Rgb, type SkinLook } from "../rig/skins";
+
+/** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
+export type KitPick = "skinRaiders" | "skinTaskForce";
+
+export interface TeamLook {
+  /** The team definition it dresses (TEAMS). */
+  readonly id: string;
+  /** Its colour on the HUD (CSS): name tags, the kill feed, the scoreboard, the radar, the panel, the kit picker. */
+  readonly css: string;
+  /** Its colour on the bodies (linear): the soldier shader's TEAM — headgear, shoulders, ID panels, the rim at night. */
+  readonly color: Rgb;
+  /** The ring's paint on the ground round its soldiers' feet (linear; lit like the floor). */
+  readonly ring: Rgb;
+  /** Its sleeves' shade against the cloth (the raiders' a shade darker, the task force's lighter). */
+  readonly sleeve: number;
+  /** The kits its soldiers wear, in `Soldier.skin`'s order (as many as its definition's `skins`): its palette rows. */
+  readonly skins: readonly SkinLook[];
+  /** The settings field that remembers the kit the player picks on it (none: its classic look, no row in the picker). */
+  readonly pick?: KitPick;
+}
+
+const LOOKS: readonly TeamLook[] = [
+  { id: "raiders", css: "#ff7556", color: RAIDERS_COLOR, ring: [0.8, 0.03, 0.07], sleeve: 0.9, skins: RAIDERS, pick: "skinRaiders" },
+  { id: "taskforce", css: "#7eaaff", color: TASK_FORCE_COLOR, ring: [0.04, 0.2, 0.95], sleeve: 1.1, skins: TASK_FORCE, pick: "skinTaskForce" },
+];
+
+/** The N-team proofs' third team (sim/content/teams.ts TEST_TEAM_DEFS): the raiders' kits in emerald. */
+const TEST_LOOKS: readonly TeamLook[] = [{ id: "test-militia", css: "#6fdc84", color: MILITIA_COLOR, ring: [0.04, 0.62, 0.14], sleeve: 0.9, skins: MILITIA }];
+
+export const TEAM_LOOKS = new Registry<TeamLook>("team look").add(...LOOKS).add(...TEST_LOOKS);
+
+/** The look of team `team` in play (its definition's): null for no team, one not in play, or a definition nobody dressed. */
+export function teamLook(t: TeamsView, team: number): TeamLook | null {
+  const s = team >= 0 ? t.teams[team] : undefined;
+  return s ? (TEAM_LOOKS.find(s.def) ?? null) : null;
+}
+
+/** Team `team`'s colour on the HUD (null: no team — a dummy, the world, a soldier who left). */
+export const teamCss = (t: TeamsView, team: number): string | null => teamLook(t, team)?.css ?? null;
+
+/** The kit a look's soldiers wear for skin `skin` (an unknown one: its classic look). */
+export const skinOf = (look: TeamLook, skin: number): SkinLook => look.skins[skin] ?? look.skins[0]!;
+
+/** The index in a look's kits of the one with settings id `id`, or −1. */
+export const skinIndex = (look: TeamLook, id: string): number => look.skins.findIndex((s) => s.id === id);
+
+/** The kits a settings field may name (ui/prefs.ts sanitises it): the ids of the kits of the look it remembers. */
+export const kitChoices = (pick: KitPick): readonly string[] => TEAM_LOOKS.all.find((l) => l.pick === pick)?.skins.map((s) => s.id) ?? [];
+
+/** The skin (index) the player picked for a team (Settings › Kit, its look's `pick` field): the classic look without one, or for an unknown id. */
+export function pickedSkin(picks: Readonly<Record<KitPick, string>>, look: TeamLook | null): number {
+  return look?.pick ? Math.max(0, skinIndex(look, picks[look.pick])) : 0;
+}
+
+// --------------------------------------------------------------- the palette
+
+/** One row of the soldier palette: a team look and one of its kits. */
+export interface PaletteRow {
+  readonly look: TeamLook;
+  readonly skin: SkinLook;
+}
+
+/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones). */
+const bases = new Map<string, number>();
+let rows: PaletteRow[] = [];
+
+function paletteOf(): readonly PaletteRow[] {
+  if (bases.size !== TEAM_LOOKS.all.length) {
+    rows = [];
+    bases.clear();
+    for (const look of TEAM_LOOKS.all) {
+      bases.set(look.id, rows.length);
+      for (const skin of look.skins) rows.push({ look, skin });
+    }
+  }
+  return rows;
+}
+
+/** Every palette row in order — each look's kits, looks in registry order: what the soldier shader's tables hold. */
+export const paletteRows = (): readonly PaletteRow[] => paletteOf();
+
+/** The first palette row of a look (its kits' rows follow). */
+export function paletteBase(look: TeamLook): number {
+  paletteOf();
+  return bases.get(look.id) ?? 0;
+}
+
+/** The palette row a soldier of team `team` in skin `skin` is drawn with: its look's first row + the skin (row 0 with no look). */
+export function paletteRow(t: TeamsView, team: number, skin: number): number {
+  const look = teamLook(t, team);
+  if (!look) return 0;
+  return paletteBase(look) + (Number.isInteger(skin) && skin >= 0 && skin < look.skins.length ? skin : 0);
+}

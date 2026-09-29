@@ -21,7 +21,6 @@ import { smokeExtent, type SmokeExtent } from "../../sim/smoke";
 import type { SmokeCloud } from "../../sim/state";
 import { windAt, type WindNow } from "../../sim/weather";
 import { DECAL_KIND } from "../../render/decals";
-import type { DrawLists } from "../frame-builder";
 import type { ClientContext } from "../system";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
@@ -29,8 +28,6 @@ import { smokeDisc } from "../sight-carve";
 import { carveAside } from "./effects-carve";
 import { flashGlint } from "./effects-flashed";
 import { pushParticles } from "./effects-push";
-import { drawGrenade } from "./effects-grenades";
-import { CLOUD_CANISTER } from "../looks";
 import { CHIPS, DUST, SCORCH, SMOKE_GREY, scale } from "./effects-palette";
 import { sootStamps } from "./effects-wall-marks";
 import { sootMarks } from "../face-marks";
@@ -133,7 +130,7 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   cam.shake(0.25 + 0.75 * near);
   if (me && d > 0.1) cam.kick(((me.x - e.x) / d) * 0.35 * near, ((me.y - e.y) / d) * 0.35 * near);
   if (near > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: 0.3 * near * near, age: 0, life: 0.18 });
-  if (fx.hidden(ctx.sim.soldier(e.ownerId)?.team ?? null, e.x, e.y, e.z)) return;
+  if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   fireball(fx, e.x, e.y, z);
   blastSmoke(fx, e.x, e.y, z);
   groundRing(fx, e.x, e.y, z);
@@ -252,7 +249,7 @@ export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : 99;
   if (d < 14) fx.screenFlashes.push({ color: [1, 1, 1.05], amount: 0.25 * (1 - d / 14), age: 0, life: 0.12 });
   ctx.camera.shake(0.12 * Math.max(0, 1 - d / 14));
-  if (fx.hidden(ctx.sim.soldier(e.ownerId)?.team ?? null, e.x, e.y, e.z)) return;
+  if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   ctx.glow.spawn({ x: e.x, y: e.y, z: e.z + 0.2, life: 0.14, size: 1.2, sizeEnd: 2.2, color: [10, 10, 11], kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.1 });
   const sparks = fx.budget(ctx.glow, 26, TIER.Normal);
   for (let i = 0; i < sparks; i++) {
@@ -277,10 +274,9 @@ export function onBlind(fx: FxEnv, e: SimEventMap["blind"]): void {
   flashGlint(fx, e);
 }
 
-/** A smoke grenade started its cloud: remember which way the canister lay, and what it was. */
-export function onSmoke(fx: FxEnv, e: SimEventMap["smoke"]): void {
+/** A smoke grenade started its cloud (its canister is the projectile renderer's: client/renderers/projectile.ts). */
+export function onSmoke(fx: FxEnv): void {
   fx.count("smoke");
-  fx.canisters.set(e.smokeId, { heading: fx.headings.get(e.grenadeId) ?? 0, item: e.item ?? CLOUD_CANISTER });
 }
 
 const extent: SmokeExtent = { radius: 0, density: 0 };
@@ -306,22 +302,21 @@ export function lowestFirst(list: readonly SmokePuff[], out: number[]): number[]
 const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.CarvedSmoke, seed: 0 };
 
 /**
- * Every cloud this frame: its puffs (from smokeExtent) and the canister at
- * its heart. The puffs are the cloud's own (CarvedSmoke: the shader cuts the
- * holes bullets and blasts carved through it), moved out of those holes, and
- * drawn lowest first (the camera looks down on the cloud's sunlit top).
+ * Every cloud this frame: its puffs (from smokeExtent; the canister at its
+ * heart is the projectile renderer's until P5 makes clouds entities). The
+ * puffs are the cloud's own (CarvedSmoke: the shader cuts the holes bullets
+ * and blasts carved through it), moved out of those holes, and drawn lowest
+ * first (the camera looks down on the cloud's sunlit top).
  */
-export function drawSmokes(fx: FxEnv, out: DrawLists): number {
+export function drawSmokes(fx: FxEnv): number {
   const { ctx } = fx;
   const map = ctx.sim.map;
   let drawn = 0;
   const q = puff;
   for (const c of ctx.sim.state.smokes) {
     smokeExtent(c, extent);
-    // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts smokeDrift, on the one wind), over the same ground.
+    // The cloud drifts downwind of its canister (sim/blast.ts smokeDrift, on the one wind), over the same ground.
     const ground = map.groundAt(c.x, c.y);
-    const can = fx.canisters.get(c.id);
-    drawGrenade(out, can?.item ?? CLOUD_CANISTER, c.originX ?? c.x, c.originY ?? c.y, ground, can?.heading ?? 0, 0, 1, ground);
     if (extent.radius <= 0 || extent.density <= 0) continue;
     const carves = c.carves.length > 0 ? (smokeDisc(c)?.carves ?? []) : [];
     smokePuffs(c.id, c.age, extent, puffs);

@@ -1,5 +1,5 @@
 /**
- * Who the radar shows (ui/radar-contacts.ts): teammates always; an enemy only
+ * Who the radar shows (ui/radar-contacts.ts): friends (the relations': sim/teams/teams.ts) always; an enemy only
  * while the team sees it (the sim's team sight, or the local eye on screen),
  * then a mark where it was last seen fading over LAST_SEEN_FADE, then
  * nothing; nothing for an enemy down as shown, a blip kept while its killing
@@ -10,6 +10,7 @@ import type { VitalsView } from "../src/client/shown-vitals";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { sightingOf } from "../src/sim/team-sight";
+import { freeForAll, friendly } from "../src/sim/teams/teams";
 import { DEATH_GRACE, LAST_SEEN_FADE, RadarContacts, type ContactInput, type SeenRecord } from "../src/ui/radar-contacts";
 import { addAt, runTicks } from "./sim-fixtures";
 import { PHYS } from "./sim-yards";
@@ -24,7 +25,7 @@ const MATE = soldier(2, 0, 14, 10);
 
 /** One frame of the radar's view model. */
 function frame(contacts: RadarContacts, o: Partial<ContactInput> & { soldiers: Soldier[]; now: number }): RadarContacts {
-  return contacts.update({ localId: ME.id, team: 0, sighting: () => undefined, mine: () => false, ...o });
+  return contacts.update({ localId: ME.id, friendly: (s) => s.team === ME.team, sighting: () => undefined, mine: () => false, ...o });
 }
 
 const seen = (x: number, y: number, at: number, life = 0): SeenRecord => ({ seen: true, x, y, at, life });
@@ -132,7 +133,7 @@ describe("with the sim's team sight", () => {
     const enemy = addAt(sim, 19.5, 2.5, { team: 1, aim: Math.PI });
     const contacts = new RadarContacts();
     const radar = () =>
-      contacts.update({ soldiers: sim.state.soldiers, localId: me.id, team: 0, now: sim.state.time, sighting: (id) => sightingOf(sim.state, 0, id), mine: () => false });
+      contacts.update({ soldiers: sim.state.soldiers, localId: me.id, friendly: (s) => friendly(sim.state, me, s), now: sim.state.time, sighting: (id) => sightingOf(sim.state, 0, id), mine: () => false });
     runTicks(sim, 1);
     expect(radar().enemies.map((b) => [b.x, b.y])).toEqual([[19.5, 2.5]]);
     // Behind the tall wall (x 16, y 4–9): lost; its mark where the mate last saw it.
@@ -143,5 +144,20 @@ describe("with the sim's team sight", () => {
     expect(radar().ghosts).toEqual([expect.objectContaining({ x: 19.5, y: 2.5, team: 1 })]);
     runTicks(sim, Math.round(LAST_SEEN_FADE * 64));
     expect(radar().ghosts).toEqual([]);
+  });
+});
+
+describe("in a free-for-all", () => {
+  test("nobody is a friend: a member of the player's own team shows only while the player sees it, and the team shares no sight", () => {
+    const sim = new Sim(PHYS, { seed: 4, teams: ["raiders"], relations: freeForAll(1) });
+    const me = addAt(sim, 2.5, 11.5);
+    const other = addAt(sim, 12.5, 2.5, { name: "other" });
+    const contacts = new RadarContacts();
+    const radar = (mine: boolean) =>
+      contacts.update({ soldiers: sim.state.soldiers, localId: me.id, friendly: (s) => friendly(sim.state, me, s), now: sim.state.time, sighting: (id) => sightingOf(sim.state, me.team, id), mine: () => mine });
+    runTicks(sim, 1);
+    expect(radar(false).friends).toEqual([]);
+    expect(radar(false).enemies).toEqual([]);
+    expect(radar(true).enemies.map((b) => [b.x, b.y, b.team])).toEqual([[other.x, other.y, 0]]);
   });
 });

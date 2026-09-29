@@ -11,7 +11,7 @@
  */
 import { PICKUP, RACK } from "../drops";
 import { DUMMY } from "../dummies";
-import { PROJECTILE } from "../grenades";
+import { PROJECTILE } from "../projectiles/projectile";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};

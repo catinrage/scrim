@@ -27,7 +27,10 @@ export interface ModelPlace {
    * is drawn (EntityList.add): a place that moves them owns its array; the rest share NO_ANIM2.
    */
   anim2: Float32Array;
-  /** Where the fog of war judges it (world), the floor there, and its contact shadow's strength (0: none). */
+  /**
+   * Where the fog of war judges it (world): over (baseX, baseY) at height `floor` — the floor it lies on, where its
+   * contact shadow lies too, or the height it flies at —, and its contact shadow's strength (0: none).
+   */
   baseX: number;
   baseY: number;
   floor: number;

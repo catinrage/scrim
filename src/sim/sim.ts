@@ -8,10 +8,15 @@
  * and reset are sandbox actions outside step(): their events reach handlers at
  * once, and the per-step log drops them at the next step(). setSkin (a
  * soldier's look, sim/skins.ts) is one too, and emits nothing; give (an item,
- * sim/pickup.ts: the give-weapon picker) is the last.
+ * sim/pickup.ts: the give-weapon picker) and refill (the picker's restock,
+ * silent as setSkin) are the last.
+ *
+ * A sim is made with its teams and how they stand toward each other
+ * (`SimOptions.teams`, `relations`; sim/teams/teams.ts): the sandbox's two by
+ * default. A reset keeps them.
  */
 import { Emitter } from "../core/events";
-import { stepSmokes } from "./blast";
+import { stepSmokes } from "./smoke-clouds";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
@@ -33,9 +38,11 @@ import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
 import { stepTeamSight } from "./team-sight";
-import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit } from "./state";
+import { createSoldier, createState, DEFAULT_RULES, sandboxTeams, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
+import { isTeam, skinsOf, teamStates, versus, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { stepHands } from "./items/hands";
+import { restock } from "./items/inventory";
 import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
 
@@ -52,6 +59,18 @@ const MOVE_REACH = 2;
 export interface SimOptions {
   seed?: number;
   rules?: Partial<SimRules>;
+  // appended (foundation P6a: teams, sim/teams/teams.ts)
+  /** The teams in play, by index: their definitions' ids (TEAMS). Default: the sandbox's raiders (0) and task force (1). */
+  teams?: readonly string[];
+  /** How they stand toward each other, n × n row by row (REL). Default: each allied with itself, hostile to the rest (`versus`). */
+  relations?: readonly Relation[];
+}
+
+/** The teams a sim is made with (the sandbox's unless `opts` names others). */
+function teamSetup(opts: SimOptions): TeamSetup {
+  if (!opts.teams && !opts.relations) return sandboxTeams();
+  const teams = teamStates(opts.teams ?? sandboxTeams().teams.map((t) => t.def));
+  return { teams, relations: opts.relations ?? versus(teams.length) };
 }
 
 /** Commands for this tick, by soldier id. Missing soldiers idle. */
@@ -89,7 +108,7 @@ export class Sim implements SimContext {
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
     this.seed = (opts.seed ?? DEFAULT_SEED) >>> 0;
-    this.state = createState(this.seed, { ...DEFAULT_RULES, ...opts.rules });
+    this.state = createState(this.seed, { ...DEFAULT_RULES, ...opts.rules }, teamSetup(opts));
     this.world = new World(this);
     this.populate();
   }
@@ -112,16 +131,21 @@ export class Sim implements SimContext {
   }
 
   /**
-   * Add a soldier at its team's next free spawn point (a spare spot beside them when all are held). A bot given no
-   * skin is dealt one of the skins its team wears least (sim/skins.ts botSkin); anyone else wears `init.skin`.
+   * Add a soldier to a team in play (throws for one not in play), at its team's next free spawn point (a spare spot
+   * beside them when all are held). A bot given no skin is dealt one of the skins its team wears least
+   * (sim/skins.ts botSkin); anyone else wears `init.skin` if its team has it, else the classic look.
    */
   addSoldier(init: Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }): Soldier {
-    const spawns = teamSpawns(this.map, init.team);
-    const mates = this.state.soldiers.filter((s) => s.team === init.team);
+    const team = init.team;
+    if (!isTeam(this.state, team)) throw new Error(`No team ${team} in play (the sim has ${this.state.teams.length}: ${this.state.teams.map((t) => t.def).join(", ")})`);
+    const spawns = teamSpawns(this, team);
+    // Its team's members: their spawn points are taken in turn, their skins dealt round.
+    const mates = this.state.soldiers.filter((s) => s.team === team);
     const next = mates.length % Math.max(1, spawns.length);
-    const spot = spawnSpot(this, init.team, next) ?? { index: 0, spawn: this.map.data.spawns[0]! };
+    const spot = spawnSpot(this, team, next) ?? { index: 0, spawn: this.map.data.spawns[0]! };
     const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? spot.spawn.x, y: init.y ?? spot.spawn.y }, this.state);
-    if (init.isBot && init.skin === undefined) s.skin = botSkin(this.seed, s.id, mates.map((m) => m.skin));
+    const skins = skinsOf(this.state, team);
+    s.skin = init.isBot && init.skin === undefined ? botSkin(this.seed, s.id, mates.map((m) => m.skin), skins) : validSkin(init.skin, skins);
     if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
     s.spawnIndex = spot.index;
     this.state.soldiers.push(s);
@@ -137,7 +161,7 @@ export class Sim implements SimContext {
   setSkin(id: number, skin: number): boolean {
     const s = this.soldier(id);
     if (!s) return false;
-    s.skin = validSkin(skin);
+    s.skin = validSkin(skin, skinsOf(this.state, s.team));
     return true;
   }
 
@@ -150,6 +174,18 @@ export class Sim implements SimContext {
     const s = this.soldier(id);
     if (!s || !s.alive || !ITEMS.find(item)) return false;
     give(this, s, item);
+    return true;
+  }
+
+  /**
+   * Restock living soldier `id` (sandbox: the Give panel's "Refill ammo"; sim/items/inventory.ts `restock`): every
+   * carried magazine and reserve full, every belt's kind used up back to one. Emits nothing (the HUD reads the
+   * state). False if there is no such soldier alive.
+   */
+  refill(id: number): boolean {
+    const s = this.soldier(id);
+    if (!s || !s.alive) return false;
+    restock(s);
     return true;
   }
 
@@ -167,12 +203,14 @@ export class Sim implements SimContext {
    * Back to the initial state (sandbox restart): same seed and rules, the same
    * roster re-added in order with the same loadouts (so ids repeat), dummies
    * standing, racks full, nothing thrown or dropped; everyone keeps their
-   * skin. Emits `reset`, then a `spawn` per soldier.
+   * skin, the teams and their relations stay, their scores start again.
+   * Emits `reset`, then a `spawn` per soldier.
    */
   reset(): void {
     const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin }));
     const retile = this.state.tiles.length > 0;
-    Object.assign(this.state, createState(this.seed, this.state.rules));
+    const teams: TeamSetup = { teams: this.state.teams.map((t) => ({ ...t, score: 0 })), relations: this.state.relations };
+    Object.assign(this.state, createState(this.seed, this.state.rules, teams));
     this.log.length = 0;
     // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
     if (retile) this.map.applyTiles(this.state.tiles);

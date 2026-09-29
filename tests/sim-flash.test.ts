@@ -1,5 +1,5 @@
 /**
- * The flashbang rework (docs/ROADMAP.md, sim/flash.ts): the light — direct
+ * The flashbang rework (docs/ROADMAP.md, sim/projectiles/flash.ts): the light — direct
  * glare by facing and distance, reflected glare by distance and much
  * stronger indoors, blocked by a wall — gives `blinded`, partial when it is;
  * the bang — by distance only, weaker through walls — gives `deafened` and,
@@ -9,9 +9,10 @@ import { describe, expect, test } from "bun:test";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import { STATUSES } from "../src/sim/content";
 import { blindHold, blindness, deafness, DAZED, statusAmount } from "../src/sim/damage/status";
-import { BANG, blindHoldFor, dazeOf, enclosureAt, FLASH, flashBang, flashFacing, flashLight, popFlash } from "../src/sim/flash";
+import { FLASHBANG_POP } from "../src/sim/content/projectiles";
+import { blindHoldFor as holdFor, dazeOf as dazeFor, enclosureAt as enclosure, flashBang as bangFor, flashFacing, flashLight as lightFor, popFlash } from "../src/sim/projectiles/flash";
 import { GameMap } from "../src/sim/game-map";
-import type { ProjectileEntity } from "../src/sim/grenades";
+import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -19,6 +20,14 @@ import { TICK_DT } from "../src/sim/types";
 import { addAt, cmd, of, runTicks } from "./sim-fixtures";
 import { PHYS } from "./sim-yards";
 import { addGrenade } from "./world-fixtures";
+
+/** The flashbang's numbers: its payload's (content/projectiles.ts), which the flash payload's functions take. */
+const { light: FLASH, bang: BANG, enclose: ENCLOSE } = FLASHBANG_POP;
+const flashLight = (c: number, distance: number, enclosed: number): number => lightFor(FLASH, c, distance, enclosed);
+const blindHoldFor = (amount: number): number => holdFor(FLASH, amount);
+const flashBang = (distance: number, walled: boolean): number => bangFor(BANG, distance, walled);
+const dazeOf = (bang: number): number => dazeFor(BANG, bang);
+const enclosureAt = (map: GameMap, x: number, y: number): number => enclosure(map, ENCLOSE, x, y);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const DECAY = STATUSES.get("blinded").decay;
@@ -199,7 +208,7 @@ describe("in the sim", () => {
     const s = addAt(sim, 9.5, 7.5, { aim: 0 });
     const g = { id: 999, kind: "projectile", def: "flash", item: "flash", x: 12.5, y: 7.5, z: 0.06, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 0, dead: false } as unknown as ProjectileEntity;
     const n = sim.log.length;
-    popFlash(sim, g);
+    popFlash(sim, g, FLASHBANG_POP);
     expect(sim.log.slice(n).map((e) => e.type)).toEqual(["flash", "status", "blind", "status", "status"]);
     expect(blindness(s)).toBeGreaterThan(0.9);
     expect(deafness(s)).toBeGreaterThan(0.9);

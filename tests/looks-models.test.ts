@@ -24,7 +24,8 @@ describe("the items' models", () => {
     expect(itemModelRow("no-such-item")).toBe(0);
   });
 
-  test("each of today's has its original beside it (legacy-<item>), and use() switches between them at run time", () => {
+  test("each of today's eight has its original beside it (legacy-<item>), and use() switches between them at run time", () => {
+    // (The Phase 3 arsenal was built from parts from the start: it has no originals.)
     for (const item of LEGACY_ITEMS.map((d) => d.id)) {
       expect(MODELS.has(`legacy-${item}`)).toBe(true);
       expect(useModel(item, `legacy-${item}`)).toBe(`legacy-${item}`);

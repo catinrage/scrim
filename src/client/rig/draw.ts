@@ -1,30 +1,31 @@
 /**
  * Draw calls for the soldier track's bodies: a soldier (its shadow, then the
- * body), a corpse, a training dummy, a dropped weapon, and a flashlight's
- * cone light. The soldier system (client/systems/soldiers.ts) decides what
- * to draw; these only turn a pose into entities. They run for every body
- * every frame and allocate nothing: EntityList.add copies its parameters at
- * once (one scratch set serves every draw), while the uExtra arrays and
- * lights it keeps by reference belong to each body (BodyBuffers).
+ * body), a corpse, a training dummy, and a flashlight's cone light. The
+ * soldier system (client/systems/soldiers.ts) and the dummy renderer
+ * (client/renderers/dummy.ts) decide what to draw; these only turn a pose
+ * into entities. They run for every body every frame and allocate nothing:
+ * EntityList.add copies its parameters at once (one scratch set serves every
+ * draw), while the uExtra arrays and lights it keeps by reference belong to
+ * each body (BodyBuffers).
  */
 import type { DrawLists, LightInput } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
 import { traceLine, type HeightQuery } from "../../sim/hitscan";
-import type { PickupEntity } from "../../sim/drops";
-import type { Team } from "../../sim/types";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
-import { drawLying } from "../looks/model-draw";
-import { itemModelRow } from "../looks/model-items";
 import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
+import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
 
-/** Draw order: drops on the floor, shadows, corpses and dummies, then soldiers (the local one last). */
+/** Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, then soldiers (the local one last). */
 export const ORDER = { drop: 3, shadow: 4, corpse: 4.5, dummy: 5, soldier: 6, local: 6.5 } as const;
 
 /** The ground ring under a body (entity-soldier-shadow.ts): none, the team's, the local player's. */
 export const RING = { None: 0, Team: 1, Local: 2 } as const;
+
+/** No ring's paint (a dummy's shadow has no ring). */
+export const NO_PAINT: Rgb = [0, 0, 0];
 
 /** A flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
 export const FLASHLIGHT = {
@@ -63,9 +64,10 @@ export const bodyBuffers = (): BodyBuffers => ({
 });
 
 export interface SoldierLook {
-  team: Team;
-  /** Which of its team's skins it wears (sim/skins.ts; client/rig/skins.ts draws them). */
-  skin: number;
+  /** Its palette row: its team look's first row + the skin it wears (client/looks/team-looks.ts paletteRow). */
+  row: number;
+  /** The ring's paint round its feet: its team look's (linear). */
+  ring: Rgb;
   local: boolean;
   seed: number;
   /** 0..1 fade (fog of war, a corpse going). */
@@ -103,9 +105,9 @@ function set4(a: number[], x: number, y: number, z: number, w: number): number[]
 
 /**
  * The sun shadow and contact shadow of the `n` capsules packed in `buf`
- * (world) for a body standing at (x, y), and its ground ring.
+ * (world) for a body standing at (x, y), and its ground ring (`ring`: RING's kind, painted `paint`).
  */
-export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, team: Team, crouch = 0): void {
+export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, paint: Rgb, crouch = 0): void {
   const sun = out.sky.sunDir;
   const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
   quad.begin(Math.atan2(-sun[1], -sun[0]), cam.x, cam.y, cam.height).point(x, y, 0, pad);
@@ -122,7 +124,7 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
     }
   }
   quad.end();
-  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, team, crouch), undefined, undefined, buf);
+  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, 0, crouch), set4(P2, paint[0], paint[1], paint[2], 0), undefined, buf);
 }
 
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
@@ -130,7 +132,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
-  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team, look.crouch);
+  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
   packPose(pose, buf.pose);
   if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();
@@ -143,9 +145,9 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     quad.hw,
     quad.hh,
     order,
-    set4(P0, x, y, look.team, look.local ? 1 : 0),
+    set4(P0, x, y, look.row, look.local ? 1 : 0),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
-    set4(P2, look.rim, look.flashlight ? 1 : 0, look.skin, look.crouch),
+    set4(P2, look.rim, look.flashlight ? 1 : 0, 0, look.crouch),
     undefined,
     buf.pose,
   ).depth = true;
@@ -154,7 +156,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
 /** A training dummy standing (or lying) at (x, y); `buf` holds its shadow's capsules. */
 export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: number, y: number, facing: number, seed: number, time: number, buf: Float32Array): void {
   const n = rig.packShadow(x, y, facing, buf);
-  drawShadow(out, cam, buf, n, x, y, 0.36, 1, RING.None, 0);
+  drawShadow(out, cam, buf, n, x, y, 0.36, 1, RING.None, NO_PAINT);
   quad.begin(facing, cam.x, cam.y, cam.height).point(x, y, 0, 0.36);
   for (let i = 0; i < n; i++) {
     const k = i * 8;
@@ -162,11 +164,6 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
   }
   quad.end();
   out.entities.add("dummy", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.dummy, set4(P0, x, y, facing, 1), set4(P1, rig.tiltDir, rig.tilt, time, seed)).depth = true;
-}
-
-/** A weapon lying (or tumbling) on the floor: its item's model (the `model` shader), at the soldiers' scale (rig/space.ts). */
-export function drawDrop(out: DrawLists, cam: CameraView, d: PickupEntity, pos: { x: number; y: number; z: number; angle: number }): void {
-  drawLying(out, cam, itemModelRow(d.item.def, d.item.mode), pos.x, pos.y, pos.z, pos.angle, ORDER.drop);
 }
 
 /** How far a gun's light stays from the face of a wall its barrel pokes into (m). */

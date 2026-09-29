@@ -7,7 +7,7 @@
  * started on (off a crate, into a wall).
  */
 import { describe, expect, test } from "bun:test";
-import { popSmoke, SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/blast";
+import { popSmoke, SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/smoke-clouds";
 import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -103,13 +103,14 @@ describe("smoke drift", () => {
     expect(c.y).toBeGreaterThan(6.8);
   });
 
-  test("the effects draw the canister where it lies, the cloud where it has drifted", () => {
-    const h = harness();
+  test("the canister is drawn where it lies, the cloud where it has drifted", () => {
+    const h = harness({ entities: true });
     const c: SmokeCloud = { id: 77, x: 9, y: 9.5, originX: 8, originY: 9, age: 6, duration: 15.25, radius: 3.5, carves: [] };
     h.ctx.sim.state.smokes.push(c);
     const view = h.build();
-    const can = view.entities.find((e) => e.shader === "grenade");
-    expect(can && [can.x, can.y]).toEqual([8, 9]);
+    // The canister's model (client/renderers/projectile.ts): where it lies is its uP[3].xy.
+    const can = view.entities.find((e) => e.shader === "model");
+    expect(can && [can.params[12], can.params[13]]).toEqual([8, 9]);
     const disc = view.smokes.find((s) => Math.abs(s.x - 9) < 1e-9);
     expect(disc && [disc.x, disc.y]).toEqual([9, 9.5]);
   });

@@ -145,7 +145,8 @@
 
 .score-teams {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* A column per team in play (ui/scoreboard.ts sets the count): two, three, or one for a free-for-all. */
+  grid-template-columns: repeat(var(--team-count, 2), 1fr);
   gap: 2rem;
 }
 

@@ -1,0 +1,136 @@
+/**
+ * The sandbox panel's Give group (the roadmap's "give weapon" picker): every
+ * item there is, by family — pistols, SMGs, rifles, shotguns, snipers, machine
+ * guns, heavy weapons, melee, grenades, deployables, consumables, equipment —
+ * each with its icon and name. A click puts a fresh one in the player's hands
+ * (`Sim.give`: into its category, what was there tossed aside, as a pickup
+ * would), and "Refill ammo" restocks everything carried (`Sim.refill`). The
+ * list is built from ITEMS by tag and category, so every gun a family adds
+ * shows up here by itself; test-only items stay out. `giveFamilies` is the
+ * pure half (tests/ui-give.test.ts), `givePicker` its DOM.
+ */
+import { iconOf } from "../client/looks";
+import { ITEMS } from "../sim/content";
+import type { ItemDef } from "../sim/items/types";
+import { TEST_PREFIX } from "../sim/registry";
+import type { Sim } from "../sim/sim";
+import { el } from "./dom";
+import type { Control } from "./form";
+import { glyphSvg } from "./glyphs";
+
+/** A family on the list: the items carrying one of its tags, or (failing every family's tags) of its category. */
+export interface GiveFamilyDef {
+  readonly label: string;
+  readonly tags?: readonly string[];
+  readonly category?: string;
+}
+
+/** The families, in the list's order: an item joins the first whose tag it carries, else the one of its category. */
+export const GIVE_FAMILIES: readonly GiveFamilyDef[] = [
+  { label: "Pistols", tags: ["pistol"] },
+  { label: "SMGs", tags: ["smg"] },
+  { label: "Rifles", tags: ["rifle"] },
+  { label: "Shotguns", tags: ["shotgun"] },
+  { label: "Snipers", tags: ["sniper"] },
+  { label: "Machine guns", tags: ["lmg"] },
+  { label: "Heavy", category: "heavy" },
+  { label: "Melee", category: "melee" },
+  { label: "Grenades", category: "grenade" },
+  { label: "Deployables", category: "deployable" },
+  { label: "Consumables", category: "consumable" },
+  { label: "Equipment", category: "equipment" },
+];
+
+/** What the rest fall under (an item no family claims). */
+export const OTHER_FAMILY = "Other";
+
+export interface GiveItem {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string;
+}
+
+export interface GiveFamily {
+  readonly label: string;
+  readonly items: readonly GiveItem[];
+}
+
+/** The family an item joins (GIVE_FAMILIES' label, or OTHER_FAMILY). */
+export function familyOf(def: ItemDef, families: readonly GiveFamilyDef[] = GIVE_FAMILIES): string {
+  const byTag = families.find((f) => f.tags?.some((t) => def.tags.includes(t)));
+  if (byTag) return byTag.label;
+  return families.find((f) => f.category === def.category)?.label ?? OTHER_FAMILY;
+}
+
+/** The items of `list` by family, in GIVE_FAMILIES' order then the list's; empty families left out, test-only items too. */
+export function giveFamilies(list: readonly ItemDef[] = ITEMS.all): GiveFamily[] {
+  const by = new Map<string, GiveItem[]>();
+  for (const def of list) {
+    if (def.id.startsWith(TEST_PREFIX)) continue;
+    const label = familyOf(def);
+    let items = by.get(label);
+    if (!items) by.set(label, (items = []));
+    items.push({ id: def.id, name: def.name, icon: iconOf(def.id) });
+  }
+  const order = [...GIVE_FAMILIES.map((f) => f.label), OTHER_FAMILY];
+  return order.filter((label) => by.has(label)).map((label) => ({ label, items: by.get(label)! }));
+}
+
+/** How long a refused click (a dead player) or a refill shows on its button (ms). */
+const FLASH_MS = 600;
+
+/**
+ * The Give group for the sandbox panel: `sim()` is the game's sim, `me()` the
+ * player's soldier id. Its `sync()` marks the item in hand (the panel calls it
+ * when it opens).
+ */
+export function givePicker(sim: () => Sim, me: () => number): Control {
+  const node = el("fieldset", "group give");
+  node.dataset.ui = "give";
+  node.append(el("legend", "group-title", "Give"));
+  const refill = el("button", "text-button give-refill", "Refill ammo");
+  refill.type = "button";
+  refill.dataset.control = "refill-ammo";
+  node.append(refill);
+  const buttons = new Map<string, HTMLButtonElement>();
+  for (const family of giveFamilies()) {
+    const box = el("div", "give-family");
+    box.append(el("span", "give-family-title", family.label));
+    const grid = el("div", "give-grid");
+    for (const item of family.items) {
+      const b = el("button", "give-item");
+      b.type = "button";
+      b.dataset.control = `give-${item.id}`;
+      b.title = `Give ${item.name}`;
+      b.innerHTML = glyphSvg(item.icon, "give-glyph");
+      b.append(el("span", "give-name", item.name));
+      buttons.set(item.id, b);
+      grid.append(b);
+    }
+    box.append(grid);
+    node.append(box);
+  }
+  const flash = (b: HTMLElement, cls: string): void => {
+    b.classList.add(cls);
+    setTimeout(() => b.classList.remove(cls), FLASH_MS);
+  };
+  const sync = (): void => {
+    const s = sim().soldier(me());
+    const hand = s?.alive ? s.items.find((it) => it.uid === s.hand)?.def : undefined;
+    for (const [id, b] of buttons) b.classList.toggle("is-held", id === hand);
+  };
+  node.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!b || !node.contains(b)) return;
+    if (b === refill) {
+      flash(b, sim().refill(me()) ? "is-done" : "is-refused");
+      return;
+    }
+    const id = b.dataset.control?.slice("give-".length);
+    if (!id || !buttons.has(id)) return;
+    if (!sim().give(me(), id)) flash(b, "is-refused");
+    sync();
+  });
+  sync();
+  return { node, key: "give", sync };
+}

@@ -29,7 +29,7 @@ export interface CarveKind {
 export const CARVE = {
   /** A bullet's tunnel. */
   bullet: { radius: 0.45, refill: 1.75 } as CarveKind,
-  /** An HE blast's hole: its radius (HE.radius in sim/blast.ts; a test holds them equal). */
+  /** An HE blast's hole: its radius (HE.radius in sim/projectiles/blast.ts; a test holds them equal). */
   blast: { radius: 4.5, refill: 3 } as CarveKind,
   /** Holes a cloud keeps at once; the most filled-in one gives way. */
   max: 16,

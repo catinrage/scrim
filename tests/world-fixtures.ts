@@ -6,11 +6,11 @@
  */
 import { PICKUP, RACK, type PickupEntity, type RackEntity } from "../src/sim/drops";
 import { DUMMY, type DummyEntity } from "../src/sim/dummies";
-import { PROJECTILE, type ProjectileEntity } from "../src/sim/grenades";
+import { PROJECTILE, type ProjectileEntity } from "../src/sim/projectiles/projectile";
 import { newItem } from "../src/sim/items/inventory";
-import type { ItemId } from "../src/sim/items/types";
+import type { ItemId, ProjectileId } from "../src/sim/items/types";
 import type { Sim } from "../src/sim/sim";
-import type { GrenadeKind, Team } from "../src/sim/types";
+import type { Team } from "../src/sim/types";
 
 /** Every weapon lying in the world (loose and racked), in id order. */
 export const pickups = (sim: Sim): readonly PickupEntity[] => sim.world.all(PICKUP);
@@ -46,10 +46,12 @@ export interface GrenadeOpts {
   /** Tumble angle and rate. */
   angle?: number;
   spinRate?: number;
+  /** What launched it (default: the item of the projectile's own id, as today's grenades are). */
+  item?: ItemId;
 }
 
-/** A live grenade of `kind` put straight into the world at (x, y), as a throw leaves one (next id). */
-export function addGrenade(sim: Sim, kind: GrenadeKind, x: number, y: number, o: GrenadeOpts = {}): ProjectileEntity {
+/** A live projectile of `kind` (a grenade's, by default) put straight into the world at (x, y), as a throw leaves one (next id). */
+export function addGrenade(sim: Sim, kind: ProjectileId, x: number, y: number, o: GrenadeOpts = {}): ProjectileEntity {
   return sim.world.spawn(PROJECTILE, {
     x,
     y,
@@ -61,12 +63,15 @@ export function addGrenade(sim: Sim, kind: GrenadeKind, x: number, y: number, o:
     owner: o.owner ?? -1,
     team: o.team ?? 0,
     def: kind,
-    item: kind,
+    item: o.item ?? kind,
     fuse: o.fuse ?? 0.05,
     spinRate: o.spinRate ?? 0,
     resting: o.resting ?? false,
     bounces: 0,
     travelled: 0,
     armed: true,
+    age: 0,
+    dudAt: -1,
+    strike: -1,
   });
 }

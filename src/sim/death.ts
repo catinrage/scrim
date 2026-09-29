@@ -1,11 +1,12 @@
 /**
  * A soldier's death (PLAN §4) — the game's rules for it, apart from the
  * damage that caused it (sim/damage/damage.ts): the reload and scope stop,
- * the body stops where it stands, the score counts it (not for teammates or
- * yourself), the respawn clock starts (sim/respawn.ts brings it back), the
- * statuses that do not outlast death end, and the gun in hand flies loose
- * along the killing blow, a little to one side, clear of the body. The foundation's Sandbox mode takes the scoring and the
- * flung gun as its `onKill` (docs/design/foundation.md §3.9).
+ * the body stops where it stands, the score counts it (an enemy's: not a
+ * friend's or yourself, sim/teams/teams.ts), the respawn clock starts
+ * (sim/respawn.ts brings it back), the statuses that do not outlast death
+ * end, and the gun in hand flies loose along the killing blow, a little to
+ * one side, clear of the body. The foundation's Sandbox mode takes the
+ * scoring and the flung gun as its `onKill` (docs/design/foundation.md §3.9).
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
@@ -20,6 +21,7 @@ import { cancelReload } from "./items/reload";
 import { releaseTrigger } from "./items/trigger";
 import { ownHands } from "./items/wielder";
 import type { Soldier } from "./state";
+import { hostile, score } from "./teams/teams";
 
 /**
  * Throw speeds (m/s) of the gun a soldier dies with: it flies past where the
@@ -31,7 +33,7 @@ export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
 
 /**
  * Death: the reload and scope stop, the body stops where it stands, the score
- * counts it (not for teammates or yourself), the respawn clock starts, and the
+ * counts it (an enemy's, for the killer and its team), the respawn clock starts, and the
  * weapon in hand falls along the killing blow.
  */
 export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {
@@ -50,7 +52,11 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
   victim.actionTimer = 0;
   victim.deaths++;
   const killer = st.soldiers.find((o) => o.id === info.attackerId);
-  if (killer && killer !== victim && killer.team !== victim.team) killer.kills++;
+  // A kill of an enemy scores, for the killer and its team (sim/teams/teams.ts): not a friend's, a neutral's, its own.
+  if (killer && hostile(st, killer, victim)) {
+    killer.kills++;
+    score(st, killer.team);
+  }
   victim.respawnTimer = victim.isBot ? st.rules.botRespawnDelay : st.rules.respawnDelay;
   ctx.emit("death", {
     victimId: victim.id,

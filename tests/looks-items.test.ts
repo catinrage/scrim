@@ -24,13 +24,13 @@ function numbers(v: unknown, out: number[] = []): number[] {
   return out;
 }
 
-/** The fire styles an item's Fire calls for: a gun's through a can too, when it is silenced (by its tags or its first mode's). */
+/** The fire styles an item's Fire calls for: a silenced gun's (by its tags or its first mode's) may be through a can. */
 function fireStylesFor(def: ItemDef): string[] {
   const fire = def.fire;
   if (fire?.kind === "hitscan") {
     if (fire.pellets > 1) return ["shotgun"];
     const silenced = def.tags.includes("silenced") || (def.modes?.[0]?.tags.includes("silenced") ?? false);
-    return silenced ? ["suppressed"] : ["gun"];
+    return silenced ? ["gun", "suppressed"] : ["gun"];
   }
   return [fire?.kind ?? "none"];
 }
@@ -81,7 +81,8 @@ describe("the item looks", () => {
         const mode = def.modes?.find((x) => x.id === m.mode);
         expect({ id: l.id, mode: m.mode, known: mode !== undefined }).toEqual({ id: l.id, mode: m.mode, known: true });
         if (m.model !== undefined) expect({ id: l.id, mode: m.mode, anchors: anchorsOf(m.model) !== undefined }).toEqual({ id: l.id, mode: m.mode, anchors: true });
-        if (m.fire !== undefined) expect({ id: l.id, mode: m.mode, fire: m.fire }).toEqual({ id: l.id, mode: m.mode, fire: mode!.tags.includes("silenced") ? "suppressed" : "gun" });
+        // A mode through a can may look suppressed; one without, as a gun.
+        if (m.fire !== undefined) expect({ id: l.id, mode: m.mode, fire: m.fire === "gun" || mode!.tags.includes("silenced") }).toEqual({ id: l.id, mode: m.mode, fire: true });
         // Asked for in that mode, the look is the item's with the mode's changes.
         const index = def.modes!.indexOf(mode!);
         const shown = lookOf(l.id, index)!;

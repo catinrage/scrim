@@ -103,7 +103,6 @@ export const CARBINE_LOOK: ItemLook = {
   gun: { flash: 0.36, stretch: 1.8, light: 1, reach: 6.5, kick: 0.1, shake: 0.035, casing: { width: 0.028, stretch: 1.4, color: BRASS, delay: 0 }, mag: { width: 0.05, stretch: 1.6 }, smoke: 2, tracer: 1, splash: SPLASH.rifle },
   sound: CARBINE_SOUND,
   icon: "carbine",
-  rack: 0,
 };
 
 export const SCATTERGUN_LOOK: ItemLook = {
@@ -117,7 +116,6 @@ export const SCATTERGUN_LOOK: ItemLook = {
   gun: { flash: 0.48, stretch: 1.4, light: 1.5, reach: 8, kick: 0.3, shake: 0.14, casing: { width: 0.036, stretch: 1.5, color: SHELL, delay: 0.32 }, mag: null, smoke: 4, tracer: 0.6, splash: SPLASH.shotgun },
   sound: SCATTERGUN_SOUND,
   icon: "scattergun",
-  rack: 2,
 };
 
 export const LONGSHOT_LOOK: ItemLook = {
@@ -132,7 +130,6 @@ export const LONGSHOT_LOOK: ItemLook = {
   gun: { flash: 0.42, stretch: 2.3, light: 1.6, reach: 9, kick: 0.38, shake: 0.18, casing: { width: 0.03, stretch: 2.0, color: BRASS, delay: 0.5 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 4, tracer: 1.25, splash: SPLASH.sniper },
   sound: LONGSHOT_SOUND,
   icon: "longshot",
-  rack: 1,
 };
 
 export const SIDEARM_LOOK: ItemLook = {
@@ -144,7 +141,6 @@ export const SIDEARM_LOOK: ItemLook = {
   gun: { flash: 0.27, stretch: 1.3, light: 0.7, reach: 5, kick: 0.07, shake: 0.025, casing: { width: 0.024, stretch: 0.9, color: BRASS, delay: 0 }, mag: { width: 0.04, stretch: 1.0 }, smoke: 1, tracer: 0.85, splash: SPLASH.pistol },
   sound: SIDEARM_SOUND,
   icon: "sidearm",
-  rack: 0,
 };
 
 export const KNIFE_LOOK: ItemLook = {
@@ -172,10 +168,13 @@ function grenade(id: string, short: string, g: Omit<GrenadeLook, "trail">, bounc
   };
 }
 
-// The HE's arc ends in a ring the size of its blast; a canister rolls across its axis and rings hollow.
-export const HE_LOOK = grenade("he", "HE", { half: 0.075, radius: 0.058, shader: 0, arc: [2.4, 1.2, 0.45], tube: false, ring: 0.45 }, "solid");
-export const FLASHBANG_LOOK = grenade("flash", "Flash", { half: 0.085, radius: 0.042, shader: 1, arc: [2.2, 2.2, 2.4], tube: true, ring: 0.3 }, "solid");
-export const SMOKE_LOOK = grenade("smoke", "Smoke", { half: 0.1, radius: 0.048, shader: 2, arc: [0.9, 1.9, 1.0], tube: true, ring: 0.3 }, "hollow");
+/** Thrown grenades are drawn this much larger than life: the size their sprites had (the arsenal scenario shows both). */
+const THROWN_SCALE = 1.62;
+
+// The HE's arc ends in a ring the size of its blast; a canister rings hollow.
+export const HE_LOOK = grenade("he", "HE", { scale: THROWN_SCALE, half: 0.075, radius: 0.058, shader: 0, arc: [2.4, 1.2, 0.45], ring: 0.45 }, "solid");
+export const FLASHBANG_LOOK = grenade("flash", "Flash", { scale: THROWN_SCALE, half: 0.085, radius: 0.042, shader: 1, arc: [2.2, 2.2, 2.4], ring: 0.3 }, "solid");
+export const SMOKE_LOOK = grenade("smoke", "Smoke", { scale: THROWN_SCALE, half: 0.1, radius: 0.048, shader: 2, arc: [0.9, 1.9, 1.0], ring: 0.3 }, "hollow");
 
 /** Today's eight, in the items' order. */
 export const LEGACY_LOOKS: readonly ItemLook[] = [CARBINE_LOOK, SCATTERGUN_LOOK, LONGSHOT_LOOK, SIDEARM_LOOK, KNIFE_LOOK, HE_LOOK, FLASHBANG_LOOK, SMOKE_LOOK];

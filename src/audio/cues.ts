@@ -264,6 +264,10 @@ const HANDLERS: Handlers = {
   use: silent,
   deploy: silent,
   detonate: silent,
+  // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
+  // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
+  launch: silent,
+  incoming: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

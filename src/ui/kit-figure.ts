@@ -2,11 +2,13 @@
  * A skin drawn from above as a small SVG (the settings menu's Kit): the pack,
  * the torso and what is worn over it, the shoulders in the team's colour, the
  * arms on a rifle, and the headgear — the silhouettes the soldier shader
- * draws, in the skin's own colours (client/rig/skins.ts). It faces right, as
- * a soldier aiming east. Pure: markup from data (numbers and fixed names only).
+ * draws, in the skin's own colours (client/rig/skins.ts) and its team look's
+ * (client/looks/team-looks.ts: the team colour, the sleeves' shade). It faces
+ * right, as a soldier aiming east. Pure: markup from data (numbers and fixed
+ * names only).
  */
-import { HEAD, PACK, TEAM_COLOR, TORSO, type Rgb, type SkinLook } from "../client/rig/skins";
-import type { Team } from "../sim/types";
+import type { TeamLook } from "../client/looks/team-looks";
+import { HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../client/rig/skins";
 
 /** How much light a swatch shows the albedo in (the menu is dark; the game's sun is bright). */
 const EXPOSURE = 2.2;
@@ -105,10 +107,10 @@ function head(look: SkinLook, team: Rgb): string {
   }
 }
 
-/** The kit's top-down figure (an inline SVG, 48 × 48 view units, facing right). */
-export function kitFigure(look: SkinLook, team: Team): string {
-  const tc = TEAM_COLOR[team];
-  const sleeve = swatch(look.cloth, EXPOSURE * (team === 0 ? 0.9 : 1.1));
+/** The kit's top-down figure on its team (an inline SVG, 48 × 48 view units, facing right). */
+export function kitFigure(look: SkinLook, team: TeamLook): string {
+  const tc = team.color;
+  const sleeve = swatch(look.cloth, EXPOSURE * team.sleeve);
   const forearm = look.rolled ? swatch([0.32, 0.19, 0.126]) : sleeve;
   const glove = swatch(look.glove);
   const pad = look.torso === TORSO.Heavy ? 6.5 : 5;

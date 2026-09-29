@@ -24,6 +24,13 @@ is a model of parts drawn by one shader loop, and today's weapons are drawn from
 landed (§5.2 P3c): weight, the bots' item hints, the commands' vertical aim, items and worn slots, and bursts, charges,
 spin, heat, modes, toggles, regen, consume, deploy and detonate — so every item of phases 3–6 is a definition (plus
 its look, and a deployable's entity kind).
+P6a (teams) has landed (§5.2 P6a): teams are indices into `state.teams` with a relation matrix — any number of them,
+allies, neutrals, a free-for-all — and every friend-or-foe rule, sim and client, asks it; a team's colours and kits are
+its look's (the soldier palette's rows): P6b can start.
+P4 (projectiles) has landed (§5.2 P4): today's grenades are three projectile definitions; the bounce, ballistic and
+rocket motions, arming, impact and proximity triggers, swept strikes on the world and on bodies, the launcher
+behaviour with its solved pitches, and the `launch` and `incoming` events are in — an RPG, a grenade launcher or a
+mortar is a definition away (plus its look); P5 can take the smoke clouds over (`sim/smoke-clouds.ts`).
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1980,7 +1987,91 @@ and the packages after it, need to know:
 2. Motions `ballistic` and `rocket`, arming, impact triggers, swept bodies through the hash, `launch` and `incoming`
    events, `predictArc` for any bounce projectile and the solved pitches; unit tests with test definitions.
 
-**P5 — Areas (F5)** (M; after P1, P2.3, P4.1)
+*Landed* (`e6d68de` the moves, `0682d53` P4.1, `a00f3cb` P4.2, `e8adc15` the plain look and `proj-test`), as planned:
+the moves first, in a commit of their own; the golden master matched byte for byte at every step; `fx-he`,
+`fx-flash`, `fx-smoke`, `fb-throw` and `sig-bank` logged exactly what they logged on the main before P4 (`378e111`) —
+but for `sig-bank`'s real-time clip, whose frame count is the wall clock's — and their stills differ from it only as
+that main's differ from themselves run to run. Every new mechanic is proven by
+test-only definitions (`tests/projectile-fixtures.ts`: a rocket, a 40 mm round, a mortar shell, a slug, a skipping
+round, a proximity round and a bottle; three launchers) in `tests/sim-projectiles`, `-projectile-sweep`,
+`-projectile-motions` and `-projectile-launch`; no real weapon was added. What P5 and the weapons of Phase 5 need to
+know:
+
+- **Where things are.** `src/sim/projectiles/`: `types.ts` (`ProjectileDef`, `BounceDef`, `ThrustDef`, `ArmDef`,
+  `SkipDef`, `TriggerKind`, the payload shapes, `BangDef`), `projectile.ts` (the kind: `ProjectileEntity`,
+  `spawnProjectile`, `goOff`, `predictStrike`, `DUD_LINGER`), `motions.ts` (`MOTIONS`, `Motion`, `Strike`, `motionOf`,
+  `pushable`), `motion-bounce.ts` (today's physics: `stepGrenadeBody`, `predictArc`, `BounceBody`, `bounceOf`,
+  `DUD_BOUNCE`), `flight.ts` (swept flight: `integrateBallistic`, `sweptTick`, `predictFlight`, `armedBy`),
+  `motion-swept.ts` (strike, skip or dud; `STRIKE_GAP`), `motion-rocket.ts` (`integrateRocket`, `thrustShare`,
+  `wobblePhase`), `sweep.ts` (`sweepWorld`), `posts.ts`, `launch.ts` (`launchProjectile`, `solvePitch`, `reachAt`,
+  `launchPitch`, `aimedLaunch`, `predictLaunch`, `PITCH`), `throw.ts` (the throw, `throwArc`), `payloads.ts`
+  (`PAYLOADS`, `setOff`, `PayloadSource`), `blast.ts` (`blast`, `blastDamageAt`), `blast-push.ts`, `flash.ts`,
+  `bang.ts`. `src/sim/world/bodies.ts` (`segmentEnters`, `bodiesAlong` — §3.3's "bodies"), `src/sim/items/projectile.ts`
+  (the behaviour), `src/sim/smoke-clouds.ts` (the clouds' life, split from `blast.ts`), content `projectiles.ts`
+  (`GRENADE_BOUNCE`, `HE_BLAST`, `FLASHBANG_POP`, the three definitions; `PROJECTILES` last in `CONTENT_REGISTRIES`).
+  Client: `client/systems/projectiles.ts` (a rocket's flame, light and smoke, a glint; `__echo.ext.projectiles`:
+  `define` a test definition from plain JSON, `launch`, `flying`) — P7c, landing beside it, draws the body
+  (`client/renderers/shell.ts`) —; `tools/scenarios/projectiles.ts` (`proj-test`).
+- **Where it differs from §3.6.** The flashbang payload's kind is `flashbang` (the lint: "flash" is an item's id).
+  `ProjectileDef` gained `skip` and `proximity`; `trigger: "command"` is data only (a detonated satchel is P3c's
+  `detonate` → the kind's `detonate` → `goOff` / `setOff`). `PayloadDef` is blast, flashbang, area and none — `portal`
+  and `spawn` come with their first users; `BlastPayload` has `bang?` (its deafening) and `tiles` (the share of its
+  damage the wall tiles it reaches take, through `damageTile`; 0 for today's HE), not yet `doses` or `leaves`.
+  `ProjectileEntity` appends `age`, `dudAt` (the age it went dud; -1: none) and `strike` (the predicted age of its
+  strike, until it announces it; -1: none); `travelled` counts and `armed` follows `arm` (no `arm`: armed from launch;
+  a dud never arms). Motions carry `integrate` (what a launch's pitch is solved with) and `pushable` (blasts shove
+  only a bounce body: grenades, duds). The throw's functions take the thrown projectile's definition (its fuse and
+  bounce numbers), not a fuse; `FUSE`, `GRENADE`, `HE`, `FLASH`, `BANG`, `ENCLOSE`, `explodeHe`, `spawnGrenade` and
+  `grenadeOf` are gone. A blast's blows keep `fromAbove: false`: no profile has facing armour yet; with the vehicles, a
+  shell's top attack is a blast whose centre is over the body's top.
+- **The tick** (per projectile, id order): it ages; its fuse burns (-1: none); its motion flies it unless it rests (a
+  dud: the bounce motion); it arms; `incoming` once, `def.incoming` s before its predicted strike (predicted again
+  then, the map alone: where and in how long); it goes off when its fuse ran out, it rests (`rest-or-fuse`), it struck
+  something armed (`impact`: the motion says so through the `Strike`), or a body comes within `proximity` once armed (a
+  living soldier but its launcher, or a body entity, within its height band). A dud goes off only by its fuse, and is
+  gone ("expired") `DUD_LINGER` (10) s after it went dud once it rests.
+- **Swept flight** (ballistic, rocket): each tick the motion's `integrate` (ballistic: gravity and linear drag, solved
+  exactly; rocket: the motor's push along the heading up to `top` for `burn` s, turned by a `wobble` in the id's phase,
+  then ballistic), the straight path swept against the world (`sweepWorld`: a wall's face where it enters a tile below
+  its top, the map's edge at any height, the ground coming down — a solid's top, the floor —, a covered roof from above
+  and its ceiling from below — over an arcade it flies on —, stems at any height, low props' sides and tops) and, with
+  `hitsBodies`, the bodies in the way (`bodiesAlong`: soldiers from the floor to their stance's top, entities' `body()`
+  shapes, padded by its radius; a body it starts inside of — its launcher's — is not struck). A strike shallower than
+  `skip.angle` skips off keeping `keep` of its speed, while `skip.count` lasts (a `bounce`). Any other strike ends its
+  flight: armed with an `impact` trigger, it goes off `STRIKE_GAP` (2 cm) off the surface; otherwise it is a dud — the
+  bounce motion takes it for the rest of the tick from just short of the surface (with `bounce` numbers or
+  `DUD_BOUNCE`); one that hit a body drops at its feet. Tested: a slug at 150 m/s never passes a one-tile wall (41
+  angles at three heights); rockets at full speed go off at its face.
+- **Launching.** `launchProjectile(ctx, launch)` spawns and announces (`launch`: soldierId, projectileId, def, item,
+  where, how fast, `mountId?`). The `projectile` behaviour: `pullTrigger` (every trigger kind), the `shot` (weapon: the
+  item), then the loaded ammunition's `projectile` (else the action's) from the muzzle (pulled in by a wall), along the
+  aim through the cone and recoil (`shotDirections` takes any `Aimed`), at the action's `speed` and `pitch`: level
+  (rising or falling toward `Command.aimZ` when given), or `solve-low` / `solve-high` (`solvePitch`: the pitch at
+  which its own flight over flat ground comes down through the ground's height under the aim point; beyond its reach,
+  its farthest arc; the high arc has a least range — its steepest arc, `PITCH.max` 88°, comes down past nearer
+  points). `predictLaunch(map, def, aimedLaunch(…))` is the arc to draw while a launcher is aimed (a rocket's wobble
+  aside). Bots press a launcher's trigger as its kind says; no launcher has `bot` hints yet.
+- **`incoming`** (projectileId, def, item, ownerId, x, y, z, eta): only the swept motions predict a strike (`predict`);
+  the bounce motion does not yet (a drone's bomb will want it: a `predict` over `predictArc`). Its cue, like
+  `launch`'s, is silent (`audio/cues.ts`): the mortar's whistle and the rocket's motor are the launchers' looks.
+- **For P5 (areas).** The `area` payload starts an area by id through a stopgap table (`AREA_STARTS` in `payloads.ts`:
+  `smoke` → `popSmoke`, `sim/smoke-clouds.ts` — the clouds' life split out of `blast.ts` for you to take over); make
+  it the area kind's spawn from `AREAS`, keeping the `smoke` event and its `item`. A handler gets a `PayloadSource`
+  (id, owner, team, item, x, y, z). `BlastPayload.leaves` (burning ground) and `doses` are yours to add with their
+  areas and statuses; `carve` calls `carveBlast` with the blast's radius; the flashbang payload's light still reads
+  `state.smokes` through `lineOfSight`.
+- **For the weapons of Phase 5** — each a definition and a look: the RPG, a `heavy` item with `fire: { kind:
+  "projectile", pitch: "level", … }` and a `rocket` definition (`thrust`, an `arm` distance, an `impact` trigger,
+  `hitsBodies`, a self-destruct `fuse`, a `blast` of high penetration); its backblast (`ProjectileAction.backblast`)
+  is still data only — a cone of damage behind the muzzle in `fireProjectile`. The grenade launcher: `solve-low`, a
+  `ballistic` 40 mm with an `arm` of 10–15 m and `bounce` numbers for its duds; other rounds are ammunition naming
+  other projectiles. The Molotov: a throw of a `bounce` definition with an `impact` trigger (it breaks at its first
+  contact) and an `area` payload `fire` (P5) — its throw is solved, and its arc drawn, to that contact (`throwArc`,
+  `predictArc(…, untilContact)`: `ArcPrediction.struck`), on the cursor on open ground. Gas
+  and flares: `bounce`, a fuse, an `area`. The mortar (Phase 7): `solve-high`, a `ballistic` shell with `incoming`.
+  Mines and satchels are entities of their own kinds that go off through `setOff(ctx, source, payload)`. What has no
+  look is drawn as a plain shell with its motor's flame and smoke until its look comes.
+ (M; after P1, P2.3, P4.1)
 1. `AREAS`; smoke clouds → `area` entities (`SmokeCloud`'s names kept); `state.smokes` → `world.sightBlockers()` in
    line of sight, the FrameBuilder, the effects and the ui; tests add clouds with `addCloud(sim, …)`; the GPU fog vs
    sim scenarios (`fight`, `occlusion`) unchanged.
@@ -1992,6 +2083,67 @@ and the packages after it, need to know:
    index; skins per team.
 2. Client: `TEAM_LOOKS`; the soldier shader takes a palette row (after the skins round lands); kill feed, scoreboard,
    radar, tags, the panel's bots per team and the effects' fog rule read looks and relations. Stills unchanged.
+
+*Landed* (`72b55c8` the sim, `033eacc` the client, `f49895d` the palette rows, `fb8ef11` the N-team tests, `a630f7a`
+the scoreboard's totals kept, `2f86f0a` the scenarios, `6582862` the docs), as planned: the golden master matched byte for byte at every step, and the stills of
+`ui-hud`, `ui-fight`, `ui-score`, `ui-tags`, `ui-layout`, `ui-panel`, `radar-spotting`, `soldier-teams` and
+`skins-look` stayed within their run-to-run noise (two baseline runs on `d363618` measured it). Three teams and a
+free-for-all are proven with a test-only third team — in the sim (`tests/sim-teams*.test.ts`), through the real Game
+(`tests/teams-looks.test.ts`) and in the `teams-three` / `teams-ffa` scenarios — without touching the default two-team
+sandbox. What P6b and the packages after it need to know:
+
+- **Where things are.** `src/sim/teams/`: `types.ts` (`TeamDef`, `REL`, `Relation`, `Side`: `{ id, team }` — a
+  soldier is one; an entity's side is its owner and team), `teams.ts` (the rules: `teamRelation`, `relation`,
+  `friendly`, `hostile`, `sharesSight`; the setups: `versus(n)`, `freeForAll(n)`, `teamStates(defs)`,
+  `checkRelations`; the queries: `isTeam`, `teamDef`, `skinsOf`, `spawnGroupOf`, `teamOfGroup`, `score`).
+  `content/teams.ts`: `TEAM_DEFS` (raiders, taskforce), `SANDBOX_TEAMS`, `TEST_TEAM_DEFS` (`test-militia`, the
+  proofs' third team: a `test-` id, so outside the content hash; registered at boot because the GPU scenario draws
+  it); `TEAMS` is appended to `CONTENT_REGISTRIES`. The state: `SimState.teams` (`TeamState`: `def`, `spawns`,
+  `score`) and `relations` (n × n, row a toward column b), `TeamSetup`, `sandboxTeams()`, `createState(seed, rules,
+  teams)`. `SimOptions.teams` (definition ids) and `relations`; `Sim.addSoldier` throws for a team not in play; a reset
+  keeps the teams and relations and zeroes the scores. The client: `client/looks/team-looks.ts` (`TEAM_LOOKS`,
+  `teamLook`, `teamCss`, `skinOf`, `skinIndex`, `kitChoices`, `pickedSkin`, `paletteRows`, `paletteBase`,
+  `paletteRow`); the kits stay in `client/rig/skins.ts` (`RAIDERS`, `TASK_FORCE`, `MILITIA` and the team colours they
+  are made with).
+- **Where it differs from §3.9.** The rules take the state (`TeamsView`: `teams` + `relations`), not the context: the
+  client asks them too (`friendly(ctx.sim.state, me, s)`). A side with id < 0 (nobody) is never `Self`. A relation is
+  asked from the asking side (the matrix may be asymmetric): the bot toward what it sees or hears, the killer toward
+  the victim, the shooter toward the target. `TeamDef` has no `actor` yet (P6b's `ACTORS` adds it) and has `spawns`:
+  the map's spawn group its markers carry, which `TeamState.spawns` copies (a mode may map another), so the task force
+  spawns at `B` whatever its index. `TeamDef.roster` took the kit's `BOT_PRIMARIES` and the Game's bot names.
+  `SKINS_PER_TEAM` became each team's `skins` (`validSkin(skin, count)`, `botSkin(…, count)`; `createSoldier` keeps
+  any whole skin, the sim holds it to its team's). `placementTeam` returns any whole number: a placement's `team` is
+  a spawn group, and `teamOfGroup` finds the team in play that uses it (the radar colours spawns and placements so).
+  `TeamState.score` counts the sandbox's kills of enemies for the killer's team (those who left included); the
+  scoreboard still totals its rows' kills (the still unchanged), so a mode HUD is the first reader of the score.
+  `TEAM_LOOKS` has no name (the definition's `name` is shown) and has `ring`, `sleeve` and `pick` (the settings field
+  that remembers its kit: `skinRaiders` / `skinTaskForce`; a team without one wears its classic look and has no row in
+  Settings › Kit). The shader's palette row is `uP[0].z` as planned; `uP[2].z` (the skin) is free, and the shadow's
+  ring paint came out of GLSL into `uP[2]`.
+- **The rules as data give.** Two teams each allied with itself and hostile to the other (`versus(2)`) are today's
+  rules exactly. A team hostile to itself is a free-for-all: its members are each other's enemies (rounds hit them
+  without friendly fire, bots fight them, kills score), and it shares no sight — no team sight records, the radar
+  shows what the player sees (`?teams=raiders&ffa&bots=3` plays one). Allies across teams pass each other's rounds, never
+  fight, score nothing on each other, but keep their own sight (`sharesSight` is a team's own). Neutral (a hostage
+  team to come): struck by rounds (friendly fire spares only friends), never fought or heard by bots, its death
+  scores nothing, never recorded by team sight. The friendly-fire rule means "friendly blows hurt": allies and
+  teammates with it on; the thrower is hurt by his own HE either way; a round never meets its shooter.
+- **The client.** Nothing compares teams (`tests/teams-lint.test.ts` holds `src/` to it): the fog of war on bodies,
+  corpses and every effect (`FxEnv.hidden(side)`, `sideOf`, `ownerOf`: a friend's is never hidden, the player's own
+  included), name tags and the smoke veil (`tagVeil(clouds, friend, …)`), and the radar's friends (`ContactInput
+  .friendly`) ask `friendly`. Colours come from the looks: the kill feed (`render(feed, colorOf)`), the respawn
+  prompt (`Killer.color`), the tags, the radar (`RadarColors`: a team's, a spawn group's), the scoreboard (a section
+  per team in play, `--team-count` columns), the debug hitboxes, the panel (a bots row per team in play) and the Kit
+  picker (a row per look with a `pick`). The Game plays `GameOptions.teams` / `freeForAll` (`?teams=`, `?ffa`), the
+  player on team 0; `BotRoster` is a count per team (`?bots=2v3v3`), the other teams' bots joining first each round.
+- **For P6b.** A mode's `teams` and `relations(a, b)` become the `SimOptions` the Sandbox passes today: build the state
+  with `teamStates(mode.teams)` and a matrix checked by `checkRelations` (the Sim's `teamSetup` is the place to move).
+  Scoring is `death.ts`'s two lines (`kills`, `score(st, killer.team)`), the Sandbox's `onKill`; spawning is
+  `respawn.ts`'s `teamSpawns` / `spawnSpot` over `TeamState.spawns`, the Sandbox's `spawnAt`. A deathmatch is one team
+  (an "everyone" definition and look to add) with `freeForAll(1)`; its HUD may colour per player, since every
+  view colours by team. Hostages: a team neutral both ways (`REL.Neutral`) with its own actor. Changing relations
+  mid-game is safe: team sight drops records of sides no longer enemies. The bots' names and guns are the teams'
+  rosters (the panel, `?bots`); a mode's loadouts are its own.
 
 **P6b — Game modes (F6)** (M; after P3b, P6a)
 1. `GameModeDef`, `MODES`, `ACTORS` (`soldier`, with the crouch round's heights), `Soldier.actor`, `state.mode`;

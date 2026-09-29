@@ -14,29 +14,28 @@
  *   whiteout shrinks that screen, to nothing at the blind limit
  *   (sim/bot-blind.ts).
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
- *   heard lands in the brain — the state — at once): enemy gunfire, running
- *   footsteps (walking is silent; rain and wind mask them: `rules.stepHearing`)
- *   and explosions within their ranges (a suppressed shot's much shorter),
- *   through walls, send a bot that is not
- *   fighting to search there; a deafened bot's ranges shrink by its hearing
- *   mod (sim/damage/status.ts). A blow from an
+ *   heard lands in the brain — the state — at once): enemy gunfire (a shot
+ *   through a suppressor — its gun "silenced" in the mode it is in — only
+ *   close by), running footsteps (walking is silent; rain and wind mask them:
+ *   `rules.stepHearing`) and explosions within their ranges, through walls,
+ *   send a bot that is not fighting to search there; a deafened bot's ranges
+ *   shrink by its hearing mod (sim/damage/status.ts). A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
-import { ITEMS } from "./content";
-import { tagsOf } from "./items/modes";
 import { BLIND, sightScale } from "./bot-blind";
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
+import { held } from "./items/inventory";
+import { tagsOf } from "./items/modes";
 import type { BotBrain, SimRules, Soldier } from "./state";
+import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
-
-/** The tag of a gun heard less far (a suppressor on: an item's, or its mode's). */
-export const SILENCED = "silenced";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -51,9 +50,8 @@ export const SENSES = {
   hearShot: 30,
   hearStep: 9,
   hearBlast: 40,
-  // appended (Phase 3: suppressed guns)
-  /** A shot through a suppressor (a gun whose tags, in the mode it fired in, say "silenced"): heard this far (m). */
-  hearSilenced: 12,
+  /** A shot through a suppressor (appended, Phase 3: the MP5-SD, a USP-S or M4A1-S with its can on), heard this far (m). */
+  hearSilenced: 10,
   /** How far back along a blow to look when its distance is unknown (m). */
   hitGuess: 8,
   /**
@@ -95,7 +93,7 @@ export function inBotView(s: Readonly<Soldier>, rules: Readonly<SimRules>, x: nu
   return Math.abs(x - view.x) <= view.halfWidth * scale && Math.abs(y - view.y) <= view.halfHeight * scale;
 }
 
-/** The enemy a bot sees and should fight: the one it already fights if still in sight, else the nearest. */
+/** The enemy a bot sees and should fight (sim/teams/teams.ts `hostile`): the one it already fights if still in sight, else the nearest. */
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   // A whiteout shrinks its screen, down to nothing at the blind limit.
   const sight = sightScale(blindness(s));
@@ -105,7 +103,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   let best: Soldier | null = null;
   let bestScore = Infinity;
   for (const o of st.soldiers) {
-    if (!o.alive || o.team === s.team || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
+    if (!o.alive || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
@@ -130,17 +128,11 @@ export function investigate(b: BotBrain, x: number, y: number): void {
   b.lostTimer = 0;
 }
 
-/** A shot fired through a suppressor: its gun's tags, in the mode it fired in (sim/items/modes.ts), say "silenced". */
-function silenced(e: SimEventMap["shot"]): boolean {
-  const def = ITEMS.find(e.weapon);
-  return def !== undefined && tagsOf(def, { mode: e.mode ?? 0 }).includes(SILENCED);
-}
-
 /** Let the bots hear an event (called by Sim.emit for every event). */
 export function hearEvent(ctx: SimContext, e: SimEvent): void {
   switch (e.type) {
     case "shot":
-      noise(ctx, e.soldierId, e.x, e.y, silenced(e) ? SENSES.hearSilenced : SENSES.hearShot);
+      noise(ctx, e.soldierId, e.x, e.y, silenced(ctx, e) ? SENSES.hearSilenced : SENSES.hearShot);
       return;
     case "step":
       if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep * ctx.state.rules.stepHearing);
@@ -157,6 +149,17 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
   }
 }
 
+/** Was the shot fired through a suppressor: is its gun, in the mode the shooter holds it in, tagged "silenced"? */
+function silenced(ctx: SimContext, e: SimEventMap["shot"]): boolean {
+  const def = ITEMS.find(e.weapon);
+  if (!def) return false;
+  // The shot says the mode it was fired in (an item with modes); else the mode the shooter holds it in.
+  if (e.mode !== undefined) return tagsOf(def, { mode: e.mode }).includes("silenced");
+  const shooter = ctx.state.soldiers.find((o) => o.id === e.soldierId);
+  const item = shooter ? held(shooter) : null;
+  return tagsOf(def, item?.def === e.weapon ? item : null).includes("silenced");
+}
+
 /** A bot remembers where the flash that blinded it went off (it turns and backs away from it). */
 function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
   const b = ctx.state.soldiers.find((o) => o.id === e.soldierId)?.bot;
@@ -165,26 +168,26 @@ function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
   b.flashY = e.fromY;
 }
 
-/** Enemies of the source within `range` who are not fighting go to look. */
+/** Bots hostile to the source (sim/teams/teams.ts) within `range` who are not fighting go to look. */
 function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number): void {
   const st = ctx.state;
   const src = st.soldiers.find((o) => o.id === sourceId);
   if (!src) return;
   for (const b of st.soldiers) {
-    if (!b.bot || !b.alive || b.team === src.team || b.bot.mode === "engage") continue;
+    if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
     // Deafened, it hears less far (sim/damage/status.ts: 1 with no status).
     if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing")) investigate(b.bot, x, y);
   }
 }
 
-/** A bot hit by an enemy it is not fighting looks back along the blow. */
+/** A bot hit by an enemy (not itself, not a friend's stray round) it is not fighting looks back along the blow. */
 function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   if (e.targetKind !== "soldier") return;
   const st = ctx.state;
   const b = st.soldiers.find((o) => o.id === e.targetId);
   if (!b?.bot || !b.alive || b.bot.mode === "engage") return;
   const attacker = st.soldiers.find((o) => o.id === e.attackerId);
-  if (!attacker || attacker.team === b.team) return;
+  if (!attacker || !hostile(st, b, attacker)) return;
   const back = e.distance ?? SENSES.hitGuess;
   investigate(b.bot, e.x - Math.cos(e.angle) * back, e.y - Math.sin(e.angle) * back);
 }

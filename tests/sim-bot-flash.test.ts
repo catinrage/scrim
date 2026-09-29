@@ -13,7 +13,7 @@ import { BLIND, blindAimError, sightScale, turnScale } from "../src/sim/bot-blin
 import { SENSES, visibleEnemy } from "../src/sim/bot-senses";
 import { BOT } from "../src/sim/bots";
 import { Sim } from "../src/sim/sim";
-import type { ProjectileEntity } from "../src/sim/grenades";
+import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { parseMap } from "../src/sim/map-parser";
@@ -212,7 +212,7 @@ describe("a flashbang off to the side", () => {
 describe("a flashbang it cannot see", () => {
   /**
    * The same duel with and without the flash (`setup` builds the same surroundings in both): no light reaches it —
-   * it is not blinded and fights on as if nothing had happened (the bang only deafens it: sim/flash.ts).
+   * it is not blinded and fights on as if nothing had happened (the bang only deafens it: sim/projectiles/flash.ts).
    */
   const unaffected = (map: MapData, setup: (sim: Sim, b: Soldier) => void, at: (b: Soldier) => { x: number; y: number }) => {
     const place = (sim: Sim, b: Soldier, e: Soldier): void => {

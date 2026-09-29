@@ -16,15 +16,16 @@ import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
 import { eyeHeight } from "../sim/stance";
-import { EYE_HEIGHT, type Team } from "../sim/types";
+import { EYE_HEIGHT, type TeamId } from "../sim/types";
 import { ShownVitals } from "../client/shown-vitals";
 import { TracerClock } from "../client/tracer";
 
 export interface FeedEntry {
   killer: string;
-  killerTeam: Team | -1;
+  /** The killer's and the victim's teams (−1: none — a dummy, gone): the row shows their looks' colours. */
+  killerTeam: TeamId | -1;
   victim: string;
-  victimTeam: Team | -1;
+  victimTeam: TeamId | -1;
   /** What killed (an item, "world"): the row shows its look's icon. */
   source: string;
   /** The local player killed or died. */
@@ -207,7 +208,7 @@ export class UiEvents {
     this.unsub.length = 0;
   }
 
-  private teamOf(id: number): Team | -1 {
+  private teamOf(id: number): TeamId | -1 {
     return this.sim.soldier(id)?.team ?? -1;
   }
 

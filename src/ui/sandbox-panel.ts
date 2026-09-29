@@ -2,19 +2,24 @@
  * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
  * Time of day (presets and a slider), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
- * infinite ammo and grenades, armour, bots per team with AI and fire
- * switches, slow motion, and the debug views. Every control writes
+ * infinite ammo and grenades, armour, bots per team (a row for each team in
+ * play, in its name and colour) with AI and fire switches, slow motion, the
+ * Give group (ui/give-picker.ts: any item into the player's hands, refill
+ * ammo), and the debug views. Every control writes
  * `settings` and calls applySettings(), or uses the sim's sandbox actions
  * (bots), so each one really changes the game.
  */
 import type { SandboxSettings, SlowMotion } from "../client/settings";
 import { TIME_PRESETS } from "../client/sky";
 import { MAX_WIND, PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../client/weather";
+import { teamCss } from "../client/looks/team-looks";
 import type { Sim } from "../sim/sim";
-import type { Team } from "../sim/types";
+import { teamDef } from "../sim/teams/teams";
+import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
-import { clockText, dayPart, TEAM_CSS, TEAM_NAME } from "./format";
+import { givePicker } from "./give-picker";
+import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
 import { intensityText, windFromText, windText } from "./weather-format";
 
@@ -33,6 +38,8 @@ export interface PanelHandlers {
   changed(): void;
   close(): void;
   restart(): void;
+  /** The player's soldier id (the Give group gives to it). */
+  localId?(): number;
 }
 
 type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "armour" | "friendlyFire" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
@@ -99,7 +106,8 @@ export class SandboxPanel {
         this.flag("Armour", "armour", "From the next spawn"),
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
       ]),
-      group("Bots", [this.team(0), this.team(1), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
+      group("Bots", [...this.sim().state.teams.map((_, t) => this.team(t)), this.flag("Bots think", "botsAi", "Off: they stand still"), this.flag("Bots fire", "botsFire", "Off: they aim, never shoot")]),
+      this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
       group("Debug views", [
         this.flag("Hitboxes", "showHitboxes"),
         this.flag("Bullet rays", "showBulletRays"),
@@ -184,11 +192,14 @@ export class SandboxPanel {
     return this.keep([toggle({ label, note, get: () => s[key], set: (v) => this.set(() => (s[key] = v)) })])[0]!;
   }
 
-  private team(team: Team): Control {
+  /** A team's bots: its name in its colour, − n +. */
+  private team(team: TeamId): Control {
+    const st = this.sim().state;
+    const color = teamCss(st, team);
     return this.keep([
       stepper({
-        label: TEAM_NAME[team],
-        color: TEAM_CSS[team],
+        label: teamDef(st, team).name,
+        ...(color ? { color } : {}),
         min: 0,
         max: MAX_BOTS_PER_TEAM,
         get: () => botCount(this.sim(), team),

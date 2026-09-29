@@ -1,16 +1,20 @@
 /**
- * Grenade physics (PLAN §4 "they bounce off the walls"): a body with a
- * position (x, y, height z above the floor) and a velocity, pulled down by
- * gravity, moving through the tile height field in GRENADE.substeps steps
- * per tick. Pure functions: the sim, `predictArc()` (the arc the client draws
- * while a grenade is held) and the tests run exactly the same code.
+ * The bounce motion (foundation §3.6; today's grenade physics, PLAN §4 "they
+ * bounce off the walls"): a body with a position (x, y, height z above the
+ * floor) and a velocity, pulled down by gravity, moving through the tile
+ * height field in `substeps` steps per tick. Its numbers are its projectile
+ * definition's (a `BounceBody`: radius, gravity and `BounceDef`; today's
+ * three grenades share GRENADE_BOUNCE, content/projectiles.ts). Pure
+ * functions: the sim (sim/projectiles/motions.ts), `predictArc()` (the arc
+ * the client draws while a grenade is held) and the tests run exactly the
+ * same code.
  *
  * Each sub-step is solved exactly, event by event: the body flies its true
  * parabola to the first of (a) crossing into another tile, (b) reaching the
  * ground of its tile, (c) reaching a covered tile's roof — then responds and
  * flies on with the time left. Nothing is sampled, so it cannot tunnel
  * through a wall or slip between two blocks that touch at a corner, at any
- * speed. It is a ball of GRENADE.radius: after each sub-step it is pushed
+ * speed. It is a ball of its radius: after each sub-step it is pushed
  * out of any wall it overlaps and bounces off it (slow grenades meet walls
  * that way, a whisker before their centre would reach the face).
  *
@@ -26,35 +30,67 @@
  *   Below `rollSpeed` it stops hopping and rolls, slowing by the surface's
  *   ROLL_FRICTION until it rests (`resting`, never moved again).
  * - Round props (the map's `posts`) and bodies (passed in by the sim) are
- *   upright cylinders (sim/grenade-posts.ts), solved the same way: reaching
+ *   upright cylinders (sim/projectiles/posts.ts), solved the same way: reaching
  *   one's rim below its top is a wall bounce off its side; above a prop's
  *   top it flies over, lands on the top and rolls off the rim.
  *
  * `z` is the height of the body's lowest point: 0 on the floor, the tile's
  * top on a crate.
  */
-import { belowTop, insideRim, rimState, sideNormal, type Post } from "./grenade-posts";
-import { COVERED_ROOF_HEIGHT, type Surface } from "./map-types";
-import { TICK_DT } from "./types";
+import { COVERED_ROOF_HEIGHT, type Surface } from "../map-types";
+import { TICK_DT } from "../types";
+import { belowTop, insideRim, rimState, sideNormal, type Post } from "./posts";
+import type { BounceDef, ProjectileDef } from "./types";
 
-export const GRENADE = {
-  /** m/s². */
-  gravity: 9.8,
-  /** Body radius (m): how far it keeps from wall faces. */
-  radius: 0.06,
-  /** Physics steps per sim tick. */
+/**
+ * What the bounce motion needs of a projectile (a `ProjectileDef` with its
+ * `bounce` numbers is one): its radius (m: how far it keeps from wall faces),
+ * gravity (m/s²) and how it bounces, rolls and rests.
+ */
+export interface BounceBody {
+  readonly radius: number;
+  readonly gravity: number;
+  readonly bounce: BounceDef;
+}
+
+/**
+ * How a projectile with no bounce numbers of its own tumbles once its flight
+ * ends without going off (a rocket or a shell that struck before it armed: a
+ * dud): heavy and dead — little bounce, much friction.
+ */
+export const DUD_BOUNCE: BounceDef = {
   substeps: 4,
-  /** Wall bounce: share of the normal speed kept, and share of the sliding speed lost. */
-  wallRestitution: 0.5,
-  wallFriction: 0.15,
-  /** Floor bounce: share of the vertical speed kept, and the Coulomb friction coefficient. */
-  floorRestitution: 0.35,
-  floorFriction: 0.45,
-  /** A bounce slower than this (m/s, vertical) ends the hopping: it rolls. */
+  wallRestitution: 0.25,
+  wallFriction: 0.35,
+  floorRestitution: 0.2,
+  floorFriction: 0.6,
   rollSpeed: 1.0,
-  /** Contacts softer than this (m/s into the surface) make no sound (no `bounce` event). */
   quietImpact: 0.4,
-} as const;
+};
+
+/** How far off the surface it struck a projectile goes off (m): in the open, so its blast is not inside the wall. */
+export const STRIKE_GAP = 0.02;
+
+/** Where a projectile that goes off at contact `c` is when it does: a hair off the surface (into `out`). */
+export function strikePoint(c: Readonly<Pick<Contact, "x" | "y" | "z" | "nx" | "ny" | "nz">>, out: { x: number; y: number; z: number }): void {
+  out.x = c.x + c.nx * STRIKE_GAP;
+  out.y = c.y + c.ny * STRIKE_GAP;
+  out.z = Math.max(0, c.z + c.nz * STRIKE_GAP);
+}
+
+/** The bodies made for definitions without bounce numbers (derived; the definitions are frozen and live for good). */
+const duds = new WeakMap<ProjectileDef, BounceBody>();
+
+/** A projectile as the bounce motion sees it: its own bounce numbers, or DUD_BOUNCE. */
+export function bounceOf(def: ProjectileDef): BounceBody {
+  if (def.bounce) return def as BounceBody;
+  let body = duds.get(def);
+  if (!body) {
+    body = { radius: def.radius, gravity: def.gravity, bounce: DUD_BOUNCE };
+    duds.set(def, body);
+  }
+  return body;
+}
 
 /** Rolling deceleration by surface (m/s²): sand drags, stone lets it run. */
 export const ROLL_FRICTION: Readonly<Record<Surface, number>> = {
@@ -101,17 +137,18 @@ export interface PhysicsMap {
   readonly posts?: readonly Post[];
 }
 
-/** Everything a grenade can meet: the map, its props, and the bodies standing about this tick. */
+/** Everything a grenade can meet — the map, its props, and the bodies standing about this tick — and what it is. */
 interface Scene {
   readonly map: PhysicsMap;
   readonly props: readonly Post[];
   readonly bodies: readonly Post[];
+  readonly body: BounceBody;
 }
 
 const NO_POSTS: readonly Post[] = [];
 
 /** Contacts loud enough to announce (`bounce` events, the predicted arc's bounce marks). */
-export const isAudible = (c: Contact): boolean => c.speed >= GRENADE.quietImpact;
+export const isAudible = (c: Contact, bounce: BounceDef): boolean => c.speed >= bounce.quietImpact;
 
 const Z_EPS = 1e-9;
 /** A tie between two crossing times closer than this is a corner. */
@@ -122,15 +159,16 @@ const PULL_BACK = 1e-7;
 const MAX_EVENTS = 8;
 
 /**
- * Advance a body by `dt` (one tick by default), appending every contact to
- * `contacts`. `bodies`: soldiers and dummies in the way this tick (a body
- * the grenade is inside of, such as its thrower's as it leaves the hand, is
- * ignored until the grenade is out of it).
+ * Advance body `b` of projectile `body` by `dt` (one tick by default),
+ * appending every contact to `contacts`. `bodies`: soldiers and dummies in the
+ * way this tick (a body the grenade is inside of, such as its thrower's as it
+ * leaves the hand, is ignored until the grenade is out of it).
  */
-export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS): void {
-  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies };
-  const h = dt / GRENADE.substeps;
-  for (let i = 0; i < GRENADE.substeps && !b.resting; i++) subStep(scene, b, h, contacts);
+export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, body: BounceBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS): void {
+  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body };
+  const substeps = body.bounce.substeps;
+  const h = dt / substeps;
+  for (let i = 0; i < substeps && !b.resting; i++) subStep(scene, b, h, contacts);
 }
 
 export interface ArcPoint {
@@ -144,18 +182,22 @@ export interface ArcPrediction {
   points: ArcPoint[];
   /** Audible contacts on the way (bounce marks). */
   bounces: Contact[];
-  /** Where it is at the end (at rest, or where the time ran out). */
+  /** Where it is at the end (at rest, where the time ran out, or — `struck` — where it went off). */
   end: ArcPoint;
   rested: boolean;
+  /** It went off at its first contact (one that goes off on impact: `untilContact`), at `end`. */
+  struck: boolean;
 }
 
 /**
- * The path a grenade leaving with `launch` will fly for `seconds` (its fuse,
- * say) or until it rests — exactly, since it runs the same physics (props
- * included; soldiers, who move, are not). Pure: the client calls it every
- * frame while a grenade is held (grenades.ts `throwArc`).
+ * The path projectile `body` leaving with `launch` will fly for `seconds` (its
+ * fuse, say) or until it rests — or, `untilContact` (one that goes off on
+ * impact: a bottle), until its first contact, where it goes off — exactly,
+ * since it runs the same physics (props included; soldiers, who move, are
+ * not). Pure: the client calls it every frame while a grenade is held
+ * (sim/projectiles/throw.ts `throwArc`).
  */
-export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, seconds = 3): ArcPrediction {
+export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3, untilContact = false): ArcPrediction {
   const b: GrenadeBody = { x: launch.x, y: launch.y, z: launch.z, vx: launch.vx, vy: launch.vy, vz: launch.vz, resting: launch.resting };
   const points: ArcPoint[] = [{ x: b.x, y: b.y, z: b.z }];
   const bounces: Contact[] = [];
@@ -163,11 +205,18 @@ export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, secon
   const ticks = Math.round(seconds / TICK_DT);
   for (let i = 0; i < ticks && !b.resting; i++) {
     contacts.length = 0;
-    stepGrenadeBody(map, b, TICK_DT, contacts);
-    for (const c of contacts) if (isAudible(c)) bounces.push(c);
+    stepGrenadeBody(map, b, body, TICK_DT, contacts);
+    const first = contacts[0];
+    if (untilContact && first) {
+      const at = { x: 0, y: 0, z: 0 };
+      strikePoint(first, at);
+      points.push(at);
+      return { points, bounces, end: at, rested: false, struck: true };
+    }
+    for (const c of contacts) if (isAudible(c, body.bounce)) bounces.push(c);
     points.push({ x: b.x, y: b.y, z: b.z });
   }
-  return { points, bounces, end: points[points.length - 1]!, rested: b.resting };
+  return { points, bounces, end: points[points.length - 1]!, rested: b.resting, struck: false };
 }
 
 // ------------------------------------------------------------------ internals
@@ -196,7 +245,7 @@ function groundOf(sc: Scene, b: GrenadeBody, cx: number, cy: number): Ground {
   let h = sc.map.heightAt(cx, cy);
   let over: Post | null = null;
   for (const p of sc.props) {
-    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + GRENADE.radius, b.x, b.y, b.vx, b.vy)) continue;
+    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + sc.body.radius, b.x, b.y, b.vx, b.vy)) continue;
     h = p.top;
     over = p;
   }
@@ -242,7 +291,7 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
   const ground = floor.h;
   const rolling = b.vz === 0 && b.z <= ground + Z_EPS;
   if (rolling) b.z = ground;
-  const g = rolling ? 0 : GRENADE.gravity;
+  const g = rolling ? 0 : sc.body.gravity;
   let t = limit;
   let event = NONE;
   const tx = b.vx > 0 ? (cx + 1 - b.x) / b.vx : b.vx < 0 ? (cx - b.x) / b.vx : Infinity;
@@ -275,20 +324,21 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
   b.y += b.vy * t;
   b.z += b.vz * t - 0.5 * g * t * t;
   b.vz -= g * t;
+  const bounce = sc.body.bounce;
   switch (event) {
     case FLOOR:
-      bounceFloor(b, floor, out);
+      bounceFloor(b, bounce, floor, out);
       break;
     case POST:
-      atPost(b, post!.post, out);
+      atPost(b, bounce, post!.post, out);
       break;
     case CEILING:
       out?.push({ kind: "ceiling", x: b.x, y: b.y, z: COVERED_ROOF_HEIGHT, nx: 0, ny: 0, nz: -1, speed: b.vz, surface: "stone" });
       b.z = COVERED_ROOF_HEIGHT;
-      b.vz = -b.vz * GRENADE.wallRestitution;
+      b.vz = -b.vz * bounce.wallRestitution;
       break;
     case CROSS:
-      cross(map, b, cx, cy, tx <= ty + CORNER_EPS, ty <= tx + CORNER_EPS, out);
+      cross(map, b, bounce, cx, cy, tx <= ty + CORNER_EPS, ty <= tx + CORNER_EPS, out);
       break;
   }
   return t;
@@ -311,22 +361,22 @@ function timeToRise(h: number, vz: number, g: number): number {
   return (2 * h) / (vz + Math.sqrt(disc));
 }
 
-function bounceFloor(b: GrenadeBody, ground: Ground, out?: Contact[]): void {
+function bounceFloor(b: GrenadeBody, bounce: BounceDef, ground: Ground, out?: Contact[]): void {
   const vin = Math.max(0, -b.vz);
   b.z = ground.h;
   out?.push({ kind: "floor", x: b.x, y: b.y, z: ground.h, nx: 0, ny: 0, nz: 1, speed: vin, surface: ground.surface });
   const slide = Math.hypot(b.vx, b.vy);
   if (slide > 0) {
-    const k = Math.max(0, slide - GRENADE.floorFriction * (1 + GRENADE.floorRestitution) * vin) / slide;
+    const k = Math.max(0, slide - bounce.floorFriction * (1 + bounce.floorRestitution) * vin) / slide;
     b.vx *= k;
     b.vy *= k;
   }
-  const up = vin * GRENADE.floorRestitution;
-  b.vz = up < GRENADE.rollSpeed ? 0 : up;
+  const up = vin * bounce.floorRestitution;
+  b.vz = up < bounce.rollSpeed ? 0 : up;
 }
 
 /** On a tile boundary (x, y or both at a corner): fly on into the next tile, or bounce off it. */
-function cross(map: PhysicsMap, b: GrenadeBody, cx: number, cy: number, onX: boolean, onY: boolean, out?: Contact[]): void {
+function cross(map: PhysicsMap, b: GrenadeBody, bounce: BounceDef, cx: number, cy: number, onX: boolean, onY: boolean, out?: Contact[]): void {
   const sx = Math.sign(b.vx);
   const sy = Math.sign(b.vy);
   // Snap exactly onto the boundary, so the next tile is found without rounding doubt.
@@ -337,33 +387,33 @@ function cross(map: PhysicsMap, b: GrenadeBody, cx: number, cy: number, onX: boo
   if (onX && onY) {
     const sideX = blocks(map, nx, cy, b.z);
     const sideY = blocks(map, cx, ny, b.z);
-    if (sideX && !sideY) crossHit(b, -sx, 0, wallSurfaceOf(map, nx, cy), out);
-    else if (sideY && !sideX) crossHit(b, 0, -sy, wallSurfaceOf(map, cx, ny), out);
+    if (sideX && !sideY) crossHit(b, bounce, -sx, 0, wallSurfaceOf(map, nx, cy), out);
+    else if (sideY && !sideX) crossHit(b, bounce, 0, -sy, wallSurfaceOf(map, cx, ny), out);
     else if (sideX || sideY || blocks(map, nx, ny, b.z)) {
       // An inside corner, or the tip of a block: the normal points back along the diagonal.
       const surface = sideX ? wallSurfaceOf(map, nx, cy) : sideY ? wallSurfaceOf(map, cx, ny) : wallSurfaceOf(map, nx, ny);
-      crossHit(b, -sx * Math.SQRT1_2, -sy * Math.SQRT1_2, surface, out);
+      crossHit(b, bounce, -sx * Math.SQRT1_2, -sy * Math.SQRT1_2, surface, out);
     }
     return;
   }
-  if (onX && blocks(map, nx, cy, b.z)) crossHit(b, -sx, 0, wallSurfaceOf(map, nx, cy), out);
-  else if (onY && blocks(map, cx, ny, b.z)) crossHit(b, 0, -sy, wallSurfaceOf(map, cx, ny), out);
+  if (onX && blocks(map, nx, cy, b.z)) crossHit(b, bounce, -sx, 0, wallSurfaceOf(map, nx, cy), out);
+  else if (onY && blocks(map, cx, ny, b.z)) crossHit(b, bounce, 0, -sy, wallSurfaceOf(map, cx, ny), out);
 }
 
-/** The first rim of a prop or body the body reaches sooner than `limit` s (see grenade-posts.ts). */
+/** The first rim of a prop or body the body reaches sooner than `limit` s (see projectiles/posts.ts). */
 function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
   const found: { post: Post | null; t: number } = { post: null, t: limit };
   const reach = Math.hypot(b.vx, b.vy) * limit + 1e-6;
-  firstRim(sc.props, b, reach, found);
-  firstRim(sc.bodies, b, reach, found);
+  firstRim(sc.props, b, sc.body.radius, reach, found);
+  firstRim(sc.bodies, b, sc.body.radius, reach, found);
   return found.post ? { post: found.post, t: found.t } : null;
 }
 
 const RIM = { inside: false, onRim: false, t: Infinity };
 
-function firstRim(posts: readonly Post[], b: GrenadeBody, reach: number, found: { post: Post | null; t: number }): void {
+function firstRim(posts: readonly Post[], b: GrenadeBody, radius: number, reach: number, found: { post: Post | null; t: number }): void {
   for (const p of posts) {
-    const rim = p.r + GRENADE.radius;
+    const rim = p.r + radius;
     // Too far to reach its rim this segment (the common case): skip the quadratic.
     if (Math.hypot(b.x - p.x, b.y - p.y) - rim > reach) continue;
     rimState(p.x, p.y, rim, b.x, b.y, b.vx, b.vy, RIM);
@@ -381,17 +431,17 @@ function firstRim(posts: readonly Post[], b: GrenadeBody, reach: number, found: 
 }
 
 /** On a post's rim: below its top, bounce off its side; above it, fly on (over it, or off its rim). */
-function atPost(b: GrenadeBody, p: Post, out?: Contact[]): void {
+function atPost(b: GrenadeBody, bounce: BounceDef, p: Post, out?: Contact[]): void {
   if (!belowTop(p, b.z)) return;
   const [nx, ny] = sideNormal(p, b.x, b.y);
-  if (!bounceWall(b, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out)) return;
+  if (!bounceWall(b, bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out)) return;
   b.x += nx * PULL_BACK;
   b.y += ny * PULL_BACK;
 }
 
 /** A fast body's centre reached a wall face: bounce, and step back off the face into its own tile. */
-function crossHit(b: GrenadeBody, nx: number, ny: number, surface: Surface, out?: Contact[]): void {
-  if (!bounceWall(b, nx, ny, b.x, b.y, surface, out)) return;
+function crossHit(b: GrenadeBody, bounce: BounceDef, nx: number, ny: number, surface: Surface, out?: Contact[]): void {
+  if (!bounceWall(b, bounce, nx, ny, b.x, b.y, surface, out)) return;
   b.x += nx * PULL_BACK;
   b.y += ny * PULL_BACK;
 }
@@ -401,27 +451,27 @@ function crossHit(b: GrenadeBody, nx: number, ny: number, surface: Surface, out?
  * restitution on the normal speed, friction on the sliding speed. False if
  * the body was already moving away.
  */
-function bounceWall(b: GrenadeBody, nx: number, ny: number, px: number, py: number, surface: Surface, out?: Contact[]): boolean {
+function bounceWall(b: GrenadeBody, bounce: BounceDef, nx: number, ny: number, px: number, py: number, surface: Surface, out?: Contact[]): boolean {
   const vn = b.vx * nx + b.vy * ny;
   if (vn >= 0) return false;
   out?.push({ kind: "wall", x: px, y: py, z: b.z, nx, ny, nz: 0, speed: -vn, surface });
   const tx = b.vx - vn * nx;
   const ty = b.vy - vn * ny;
-  const keep = 1 - GRENADE.wallFriction;
-  b.vx = tx * keep - GRENADE.wallRestitution * vn * nx;
-  b.vy = ty * keep - GRENADE.wallRestitution * vn * ny;
+  const keep = 1 - bounce.wallFriction;
+  b.vx = tx * keep - bounce.wallRestitution * vn * nx;
+  b.vy = ty * keep - bounce.wallRestitution * vn * ny;
   return true;
 }
 
 /**
- * The body is a ball of GRENADE.radius. Where it overlaps a wall taller than
+ * The body is a ball of its radius. Where it overlaps a wall taller than
  * it is high (a face, or a block's corner), push it out along the normal
  * from the closest point and bounce off that normal. Slow grenades meet walls
  * here; fast ones are caught exactly by `cross` first, so none gets through.
  */
 function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
   const map = sc.map;
-  const r = GRENADE.radius;
+  const r = sc.body.radius;
   for (let iter = 0; iter < 3; iter++) {
     let moved = touchProps(sc, b, out);
     const tx0 = Math.floor(b.x - r);
@@ -445,7 +495,7 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
         }
         b.x = px + nx * r;
         b.y = py + ny * r;
-        bounceWall(b, nx, ny, px, py, wallSurfaceOf(map, tx, ty), out);
+        bounceWall(b, sc.body.bounce, nx, ny, px, py, wallSurfaceOf(map, tx, ty), out);
         moved = true;
       }
     }
@@ -457,12 +507,12 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
 function touchProps(sc: Scene, b: GrenadeBody, out?: Contact[]): boolean {
   let moved = false;
   for (const p of sc.props) {
-    const rim = p.r + GRENADE.radius;
+    const rim = p.r + sc.body.radius;
     if (!belowTop(p, b.z) || Math.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9) continue;
     const [nx, ny] = sideNormal(p, b.x, b.y);
     b.x = p.x + nx * (rim + PULL_BACK);
     b.y = p.y + ny * (rim + PULL_BACK);
-    bounceWall(b, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out);
+    bounceWall(b, sc.body.bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out);
     moved = true;
   }
   return moved;

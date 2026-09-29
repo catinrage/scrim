@@ -12,13 +12,13 @@ import { marchReach, shadowEnd, sightAlong, type Reach, type SmokeDisc } from ".
 import { EYE_HEIGHT } from "../sim/types";
 import type { FrameStats } from "../client/system";
 import { DUMMY, type DummyEntity } from "../sim/dummies";
-import { PROJECTILE } from "../sim/grenades";
+import { PROJECTILE } from "../sim/projectiles/projectile";
 import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
 import { el, show } from "./dom";
 import { gpuLines, type GpuState } from "./gpu-readout";
-import { TEAM_CSS } from "./format";
+import { teamCss } from "../client/looks/team-looks";
 import type { Ray } from "./ui-events";
 
 export interface DebugFlags {
@@ -153,7 +153,7 @@ export class DebugOverlay {
       const c = f.project(s.x, s.y, AIM_HEIGHT);
       const edge = f.project(s.x + s.radius, s.y, AIM_HEIGHT);
       const r = Math.max(2, edge.x - c.x);
-      const color = TEAM_CSS[s.team];
+      const color = teamCss(f.state, s.team) ?? "#ffe2be";
       g.strokeStyle = color;
       g.lineWidth = 1.5;
       g.beginPath();
