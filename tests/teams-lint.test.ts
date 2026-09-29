@@ -22,8 +22,8 @@ describe("friend or foe goes through the relations", () => {
     for (const ok of ["s.team === team", "t.team === 0", "teamOf(a) === teamOf(b)", "a.teams === b.teams"]) expect({ ok, found: SIDES_COMPARED.test(ok) }).toEqual({ ok, found: false });
   });
 
-  test("no module of the sim compares two sides' teams", async () => {
-    for await (const path of new Glob("src/sim/**/*.ts").scan({ cwd: ROOT })) {
+  test("no module of the game — the sim, the client, the ui, the renderer, the audio — compares two sides' teams", async () => {
+    for await (const path of new Glob("src/**/*.ts").scan({ cwd: ROOT })) {
       if (ALLOWED.has(path)) continue;
       const code = (await Bun.file(`${ROOT}/${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       const line = code.split("\n").find((l) => SIDES_COMPARED.test(l));
