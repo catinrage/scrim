@@ -398,6 +398,13 @@ export interface SimRules {
   teamBotDifficulty: string[];
   /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
   solidSoldiers: boolean;
+  // appended (foundation P5: areas, sim/areas/; the client pushes them as the weather blends and the hour turns)
+  /** How hard it rains now (0..1): a fire in the open burns out sooner and lower under it (AreaDef.damp). */
+  rain: number;
+  /** How wet the ground is (0..1: rain soaked in, snow lying): a fire on it burns out sooner and lower. */
+  wet: number;
+  /** How dark it is (0 day .. 1 night): what a flare shows (AreaApply.dark). */
+  dark: number;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -424,6 +431,9 @@ export const DEFAULT_RULES: SimRules = {
   botDifficulty: "normal",
   teamBotDifficulty: [],
   solidSoldiers: true,
+  rain: 0,
+  wet: 0,
+  dark: 0,
 };
 
 export interface SimState {

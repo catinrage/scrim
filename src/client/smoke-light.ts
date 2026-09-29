@@ -31,6 +31,7 @@ import type { SmokeView } from "../render/frame";
 import { SMOKE_ROW_TEXELS } from "../render/occlusion-layout";
 import { smoothstep } from "../core/math";
 import { VEIL } from "./smoke-veil";
+import { floodSoft } from "./smoke-flood";
 
 export const SMOKE_LIGHT = {
   /**
@@ -128,8 +129,9 @@ export function rowDensity(smokes: readonly SmokeView[], mask: number, x: number
     const c = smokes[k]!;
     const r = Math.hypot(x - c.x, y - c.y) / c.radius;
     if (r >= VEIL.outer) continue;
-    const rho = c.density * (1 - smoothstep(VEIL.inner, VEIL.outer, r));
-    d += rho * (1 - holesOpen(c, x, y));
+    // Only where the cloud floods (client/smoke-flood.ts: never past a wall).
+    const rho = c.density * (1 - smoothstep(VEIL.inner, VEIL.outer, r)) * floodSoft(c.flood, x, y);
+    if (rho > 0) d += rho * (1 - holesOpen(c, x, y));
   }
   return d;
 }
