@@ -4,5 +4,6 @@
  */
 import type { SystemFactory } from "../system";
 import { kitViewSystem } from "./kit-view";
+import { statusFxSystem } from "./status-fx";
 
-export const EQUIPMENT_SYSTEMS: readonly SystemFactory[] = [kitViewSystem];
+export const EQUIPMENT_SYSTEMS: readonly SystemFactory[] = [kitViewSystem, statusFxSystem];

@@ -57,6 +57,7 @@ import { handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { KitWorn } from "../kit-worn";
+import { swayOf } from "./status-fx";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -317,6 +318,7 @@ export function soldierSystem(): ClientSystem {
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,
         mount: seated,
+        sway: up ? swayOf(s) : 0,
       });
       publishPose(s.id, pose);
       b.shown = pose;

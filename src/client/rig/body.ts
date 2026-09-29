@@ -65,6 +65,9 @@ export interface RigInput {
    * and the right — its own item stays unseen (`inHand` null). Absent: its own hands.
    */
   mount?: MountHands | null;
+  // appended (P7d: status looks)
+  /** How far it sways, dazed (rad: client/systems/status-fx.ts swayOf); 0 or absent: steady. */
+  sway?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

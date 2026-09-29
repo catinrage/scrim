@@ -250,8 +250,14 @@ export class SoldierRig {
     const br = stepBreath(this.breath, bi, this.breathOut);
 
     // Springs: lean into acceleration (and a little into a run), flinch, recoil.
-    const leanX = clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06);
-    const leanY = clamp(this.ay * 0.004, -0.09, 0.09) + clamp(this.vy * 0.012, -0.06, 0.06);
+    let leanX = clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06);
+    let leanY = clamp(this.ay * 0.004, -0.09, 0.09) + clamp(this.vy * 0.012, -0.06, 0.06);
+    // Dazed (P7d: a status's wobble), the upper body reels in a slow loop, out of step with the others.
+    const sway = inp.sway ?? 0;
+    if (sway > 0) {
+      leanX += Math.sin(inp.time * 2.3 + this.seed * 6.3) * sway * 0.6;
+      leanY += Math.cos(inp.time * 1.7 + this.seed * 4.1) * sway * 0.6;
+    }
     stepSpring2(this.lean, leanX, leanY, 70, 10, dt);
     stepSpring2(this.flinch, 0, 0, 170, 9, dt);
     stepSpring2(this.headFlinch, 0, 0, 150, 7, dt);
@@ -353,7 +359,7 @@ export class SoldierRig {
     if (c > 0) normTo(p.chestForward, Math.cos(shoulderYaw), Math.sin(shoulderYaw), -CROUCH_POSE.chestDip * c);
     else set3(p.chestForward, Math.cos(shoulderYaw), Math.sin(shoulderYaw), 0);
     p.shoulderRoll = roll;
-    p.headYaw = inp.aim + (shoulderYaw - inp.aim) * 0.3 + br.glance;
+    p.headYaw = inp.aim + (shoulderYaw - inp.aim) * 0.3 + br.glance + (sway > 0 ? Math.sin(inp.time * 2.9 + this.seed * 3.7) * sway * 2.5 : 0);
     p.bob = (swing - 0.5) * 0.03 * moving;
     p.footYawL = fl.yaw;
     p.footYawR = fr.yaw;
