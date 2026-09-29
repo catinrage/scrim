@@ -14,7 +14,7 @@ import { damp } from "../../core/math";
 import { blindness } from "../../sim/damage/status";
 import type { SimEventMap } from "../../sim/events";
 import { activeWeapon } from "../../sim/soldiers";
-import { movingFactor } from "../../sim/spread";
+import { movingFactor } from "../../sim/items/spread";
 import { AIM_HEIGHT } from "../../sim/types";
 import { WEAPONS } from "../../sim/weapons-data";
 import { MAX_ARCS } from "../../render/frame-uniforms";

@@ -18,7 +18,7 @@ import { heldItem } from "../loadout";
 import { dropHeld, tryPickup } from "../pickup";
 import { canReload, startReload, stepReload } from "../reload";
 import { heldDef } from "../soldiers";
-import { recoverAccuracy } from "../spread";
+import { recoverAccuracy } from "./spread";
 import type { Soldier, WeaponItem } from "../state";
 import { handleSwitching } from "../switching";
 import { TICK_DT } from "../types";

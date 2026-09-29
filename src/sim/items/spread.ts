@@ -16,14 +16,14 @@
  * All randomness comes from `shotJitter(jitterId, shotIndex)`: a shot is
  * reproducible from who fired it and how many shots they had fired before.
  */
-import { clamp01 } from "../core/math";
-import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./items/types";
-import type { HandState } from "./items/wielder";
-import { shotJitter } from "./random";
-import { statusMod } from "./damage/status";
-import { heldDef } from "./soldiers";
-import { steadiness } from "./stance";
-import { SINCE_SHOT_CAP, type Soldier } from "./state";
+import { clamp01 } from "../../core/math";
+import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./types";
+import type { HandState } from "./wielder";
+import { shotJitter } from "../random";
+import { statusMod } from "../damage/status";
+import { heldDef } from "../soldiers";
+import { steadiness } from "../stance";
+import { SINCE_SHOT_CAP, type Soldier } from "../state";
 
 /**
  * Below this fraction of the weapon's run speed there is no moving penalty

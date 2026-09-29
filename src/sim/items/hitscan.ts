@@ -22,7 +22,7 @@ import { applyDamage, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
-import { afterShot, coneOf, shotDirections } from "../spread";
+import { afterShot, coneOf, shotDirections } from "./spread";
 import type { WeaponItem } from "../state";
 import type { WeaponId } from "../types";
 import type { ActionBehaviour } from "./behaviours";

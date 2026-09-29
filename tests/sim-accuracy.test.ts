@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { wrapAngle } from "../src/core/math";
 import { BUTTON } from "../src/sim/command";
-import { ACCURATE_SPEED_FRACTION, movingFactor, recoilAt, spreadCone } from "../src/sim/spread";
+import { ACCURATE_SPEED_FRACTION, movingFactor, recoilAt, spreadCone } from "../src/sim/items/spread";
 import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 

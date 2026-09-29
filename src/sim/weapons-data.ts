@@ -51,7 +51,7 @@ export interface WeaponDef {
   /**
    * Spread cone half-angle (radians): standing base (`scoped` replaces it while
    * scoped), added at full run speed, added per shot, cap, recovery per second
-   * (sim/spread.ts).
+   * (sim/items/spread.ts).
    */
   readonly spread: {
     readonly base: number;

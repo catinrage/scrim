@@ -15,7 +15,7 @@ import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
-import { spreadCone } from "../sim/spread";
+import { spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { AIM_HEIGHT, type Team } from "../sim/types";

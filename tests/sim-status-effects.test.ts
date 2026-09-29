@@ -13,7 +13,7 @@ import { applyDamage } from "../src/sim/damage/damage";
 import { heal } from "../src/sim/damage/heal";
 import { applyStatus, BLINDED, cleanse, DEAFENED, statusAmount, statusMod, statusOf } from "../src/sim/damage/status";
 import type { StatusMods } from "../src/sim/damage/types";
-import { spreadCone } from "../src/sim/spread";
+import { spreadCone } from "../src/sim/items/spread";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
