@@ -39,8 +39,8 @@ export function goalText(st: MatchState): string {
   return st.timeLimit > 0 ? "Most kills when time runs out" : "No limit";
 }
 
-/** How it was won: "the score limit", "time". */
-const endedBy = (st: MatchState): string => (st.endedBy === "time" ? "time" : "the score limit");
+/** How it was won: "the score limit", "time's up". */
+const endedBy = (st: MatchState): string => (st.endedBy === "time" ? "time's up" : "the score limit");
 
 function clockOf(v: ModeView, st: MatchState): ModeHudModel["clock"] {
   if (st.timeLimit <= 0) return null;

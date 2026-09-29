@@ -180,9 +180,19 @@
   text-shadow: 0 0 10px var(--amber-glow);
 }
 
-/* The sandbox's rule chips move down under the bar. */
+/* The sandbox's rule chips move down under the bar, and out of the way while the banner is up. */
 #ui.has-mode .hud-status {
   top: calc(var(--gutter) + 5.6rem);
+}
+
+#ui.has-mode-banner .hud-status {
+  visibility: hidden;
+}
+
+/* Play is frozen under the banner: the name tags and numbers it would sit on fade back. */
+#ui.has-mode-banner .floaters {
+  opacity: 0.3;
+  transition: opacity 0.4s ease-out;
 }
 
 /* ----------------------------------------------------------- the banner */

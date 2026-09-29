@@ -66,6 +66,8 @@ export class ModeHudView {
     this.root.classList.toggle("has-mode", !!m);
     const b = m?.banner ?? null;
     show(this.banner, !!b);
+    // The banner has the centre and the top: the sandbox's rule chips step aside while it is up.
+    this.root.classList.toggle("has-mode-banner", !!b);
     if (!m) return;
     this.w.html(this.bar, barHtml(m));
     if (b) {
