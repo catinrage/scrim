@@ -97,6 +97,12 @@ export interface SimEventMap {
     distance?: number;
     /** Its damage type (appended, foundation P2: DAMAGE_TYPES — "bullet", "pellet", "explosive", "melee" …): the looks pick blood, scorch or none by it. */
     damageType?: string;
+    /**
+     * The hit zone a round struck (appended: hit zones, sim/damage/profiles.ts):
+     * "centre" (×1.25: a solid hit — the marker, the sound and the number say
+     * so), "body", "graze" (×0.75). Absent for a blade or a blast.
+     */
+    zone?: string;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {

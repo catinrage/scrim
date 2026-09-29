@@ -10,6 +10,7 @@ import { WEAPONS } from "../src/sim/weapons-data";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 import { DIAG } from "./sim-yards";
 import { addPickup, loose, pickups, racks } from "./world-fixtures";
+import { zoned } from "./damage-fixtures";
 
 /** Tap the trigger every 20 ticks (each shot a first shot: on target). */
 const taps = (sim: Sim, id: number, n: number, aimAngle = 0): Logged[] =>
@@ -56,7 +57,8 @@ describe("damage", () => {
     const h = hits[0]!;
     expect(h).toMatchObject({ targetId: victim.id, targetKind: "soldier", attackerId: killer.id, source: "carbine", armourDamage: 0 });
     expect(h.distance!).toBeCloseTo(19.7, 1);
-    expect(h.damage).toBe(falloffDamage(WEAPONS.carbine, h.distance!));
+    // The falloff damage, in the body zone the round struck (×1.25 through the centre: sim/damage/profiles.ts).
+    expect(h.damage).toBe(zoned(falloffDamage(WEAPONS.carbine, h.distance!), h.zone));
     expect(h.hpLeft).toBe(100 - h.damage);
     expect(victim.hp).toBe(h.hpLeft);
     expect(victim.lastHit).toMatchObject({ attackerId: killer.id, source: "carbine", damage: h.damage });
@@ -68,7 +70,7 @@ describe("damage", () => {
     const { sim, killer, victim } = duel(10);
     victim.armour = 100;
     const h = of(taps(sim, killer.id, 1), "hit")[0]!;
-    const raw = falloffDamage(WEAPONS.carbine, h.distance!);
+    const raw = zoned(falloffDamage(WEAPONS.carbine, h.distance!), h.zone);
     expect(h.armourDamage).toBe(Math.floor(raw / 2));
     expect(h.damage).toBe(raw - Math.floor(raw / 2));
     expect(victim.armour).toBe(100 - h.armourDamage);
@@ -104,7 +106,10 @@ describe("death", () => {
     const { sim, killer, victim } = duel(10);
     const log = taps(sim, killer.id, 6);
     const hits = of(log, "hit");
-    expect(hits).toHaveLength(4);
+    // Three or four rounds, by the zones they strike (×1.25 through the centre).
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    expect(hits.length).toBeLessThanOrEqual(4);
+    expect(hits.reduce((s, h) => s + h.damage, 0)).toBeGreaterThanOrEqual(100);
     const deaths = of(log, "death");
     expect(deaths).toHaveLength(1);
     expect(deaths[0]).toMatchObject({ victimId: victim.id, victimKind: "soldier", killerId: killer.id, source: "carbine" });
@@ -114,7 +119,7 @@ describe("death", () => {
     expect(victim.hp).toBe(0);
     expect([killer.kills, killer.deaths, victim.kills, victim.deaths]).toEqual([1, 0, 0, 1]);
     // The body no longer stops bullets.
-    expect(of(log, "bullet").filter((e) => e.end === "body")).toHaveLength(4);
+    expect(of(log, "bullet").filter((e) => e.end === "body")).toHaveLength(hits.length);
   });
 
   test("the dead soldier's weapon falls along the killing shot and comes to rest as a pickup", () => {

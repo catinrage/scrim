@@ -42,6 +42,25 @@ export interface DamageInfo {
   byId: number;
   /** From above: top armour (a mortar shell, a drone's grenade). */
   fromAbove: boolean;
+  // appended (hit zones: the centre of a body hits harder than its edge)
+  /**
+   * How far off the body's centre a round passed, as a share of its radius:
+   * 0 dead centre .. 1 a graze (a hitscan ray's perpendicular offset, per
+   * bullet and per pellet). Absent for what has no line through the body (a
+   * blade, a blast): no zone.
+   */
+  offset?: number;
+  /** The hit zone it struck (a profile's `zones`, set by `resist`): "centre", "body", "graze". */
+  zone?: string;
+}
+
+/** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */
+export interface HitZone {
+  /** "centre", "body", "graze". */
+  readonly id: string;
+  /** The largest offset (share of the radius, 0..1) inside it. */
+  readonly within: number;
+  readonly scale: number;
 }
 
 /** A kind of damage (content: DAMAGE_TYPES). */
@@ -76,6 +95,9 @@ export interface ResistanceProfile {
   readonly chip?: number;
   /** A blow smaller than this after scaling does nothing. */
   readonly threshold?: number;
+  // appended (hit zones)
+  /** Bands of its width, centre out: a round's `offset` picks the first it is within, and its scale (whole points). */
+  readonly zones?: readonly HitZone[];
 }
 
 // ------------------------------------------------------------ status effects

@@ -40,7 +40,7 @@
 25 view da843884
 26 shot soldierId=7 weapon=longshot x=31.9574833419 y=7.40958055698 z=1.2 angle=-2.97644397618 burst=0 mag=4 tracer=true spread=0
 26 bullet soldierId=7 weapon=longshot x0=31.9574833419 y0=7.40958055698 x1=20.7959181771 y1=5.54931969619 z=1.2 tracer=true end=body
-26 hit targetId=4 targetKind=soldier attackerId=7 source=longshot damage=109 armourDamage=0 hpLeft=0 x=20.7959181771 y=5.54931969619 z=1.2 angle=-2.97644397618 headshot=false distance=11.8655250606
+26 hit targetId=4 targetKind=soldier attackerId=7 source=longshot damage=136 armourDamage=0 hpLeft=0 x=20.7959181771 y=5.54931969619 z=1.2 angle=-2.97644397618 headshot=false distance=11.8655250606
 26 death victimId=4 victimKind=soldier killerId=7 source=longshot x=20.5 y=5.5 angle=-2.97644397618 headshot=false
 26 drop soldierId=4 dropId=8 weapon=carbine x=20.5 y=5.5 vx=-3.09398073449 vy=1.40971033003
 26 view 305d90fe
@@ -195,7 +195,7 @@
 159 view c82a4949
 160 shot soldierId=7 weapon=longshot x=31.9574833419 y=7.59041944302 z=1.2 angle=2.97644397618 burst=0 mag=3 tracer=true spread=0
 160 bullet soldierId=7 weapon=longshot x0=31.9574833419 y0=7.59041944302 x1=20.7959181771 y1=9.45068030381 z=1.2 tracer=true end=body
-160 hit targetId=5 targetKind=soldier attackerId=7 source=longshot damage=109 armourDamage=0 hpLeft=0 x=20.7959181771 y=9.45068030381 z=1.2 angle=2.97644397618 headshot=false distance=11.8655250606
+160 hit targetId=5 targetKind=soldier attackerId=7 source=longshot damage=136 armourDamage=0 hpLeft=0 x=20.7959181771 y=9.45068030381 z=1.2 angle=2.97644397618 headshot=false distance=11.8655250606
 160 death victimId=5 victimKind=soldier killerId=7 source=longshot x=20.5 y=9.5 angle=2.97644397618 headshot=false
 160 drop soldierId=5 dropId=9 weapon=scattergun x=20.5 y=9.5 vx=-2.73130935806 vy=2.0248331266
 160 view 6f2824b5
@@ -329,7 +329,7 @@
 268 view c3ff283a
 269 shot soldierId=7 weapon=longshot x=31.95 y=7.5 z=1.2 angle=3.14159265359 burst=0 mag=2 tracer=true spread=0
 269 bullet soldierId=7 weapon=longshot x0=31.95 y0=7.5 x1=20.8 y1=7.5 z=1.2 tracer=true end=body
-269 hit targetId=6 targetKind=soldier attackerId=7 source=longshot damage=109 armourDamage=0 hpLeft=0 x=20.8 y=7.5 z=1.2 angle=3.14159265359 headshot=false distance=11.7
+269 hit targetId=6 targetKind=soldier attackerId=7 source=longshot damage=136 armourDamage=0 hpLeft=0 x=20.8 y=7.5 z=1.2 angle=3.14159265359 headshot=false distance=11.7
 269 death victimId=6 victimKind=soldier killerId=7 source=longshot x=20.5 y=7.5 angle=3.14159265359 headshot=false
 269 drop soldierId=6 dropId=10 weapon=longshot x=20.5 y=7.5 vx=-3.02783131238 vy=1.54668598745
 269 view 13c6f5c7

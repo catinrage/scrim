@@ -83,6 +83,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   one("body-hit", { name: "bodyHit", weapon: "carbine" }, 0.4, { distance: 5 }),
   one("dummy-hit", { name: "dummyHit", weapon: "carbine" }, 0.4, { distance: 5 }),
   one("hit-marker", { name: "hitMarker", positional: false, variant: "hit" }, 0.25),
+  one("solid-marker", { name: "hitMarker", positional: false, variant: "solid" }, 0.3),
+  one("body-hit-solid", { name: "bodyHit", weapon: "carbine", variant: "solid" }, 0.4, { distance: 5 }),
   one("kill-marker", { name: "hitMarker", positional: false, variant: "kill" }, 0.5),
   one("hurt", { name: "hurt", positional: false, amount: 30 }, 0.5),
   one("whizz", { name: "whizz", positional: false, pan: 0.5 }, 0.4),

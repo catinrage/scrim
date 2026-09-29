@@ -32,10 +32,10 @@ describe("the Scattergun: deadly close, useless far (PLAN §4)", () => {
     expect(falloffDamage(def, 20)).toBeLessThanOrEqual(2);
   });
 
-  test("one still shot kills an unarmoured soldier at 1 to 4 m: all twelve pellets land", () => {
+  test("one still shot kills an unarmoured soldier at 1 to 4 m: the pellets land (the last pass the body once it falls)", () => {
     for (const d of [1, 2, 3, 4]) {
       const r = scatterShot(d);
-      expect({ d, pellets: r.pellets, dead: r.dead }).toEqual({ d, pellets: 12, dead: true });
+      expect({ d, landed: r.pellets >= 9, dead: r.dead }).toEqual({ d, landed: true, dead: true });
     }
   });
 
@@ -48,7 +48,8 @@ describe("the Scattergun: deadly close, useless far (PLAN §4)", () => {
   });
 
   test("from 13 m (where bots stop firing it) a shot does next to nothing", () => {
-    for (const d of [13, 16, 20]) expect(scatterShot(d).damage).toBeLessThanOrEqual(12);
+    // A sixth of a life at most, pellets through the centre (×1.25) included.
+    for (const d of [13, 16, 20]) expect(scatterShot(d).damage).toBeLessThanOrEqual(16);
   });
 });
 
