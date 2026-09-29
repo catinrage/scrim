@@ -40,8 +40,13 @@ export interface Flood {
 export const WALL_TOP = SOLID_HEIGHT[SOLID.Wall]!;
 /** The widest window (tiles): a row's bits fit in 16 (the frame carries each row as one float). */
 export const FLOOD_SIDE = 15;
-/** How far a flood reaches past an area's radius (m): its centre may sit anywhere in its tile, and octile steps overshoot a little. */
-export const FLOOD_MARGIN = 1;
+/**
+ * How far a flood reaches past an area's radius (m): its centre may sit
+ * anywhere in its tile, and octile steps overshoot a little — enough that the
+ * disc's rim tiles are its own in the open, not so much that it reaches far
+ * round a wall's end.
+ */
+export const FLOOD_MARGIN = 0.75;
 
 /** Octile step costs in fifths of a tile (straight 5, diagonal 7 ≈ 5√2). */
 const STRAIGHT = 5;
@@ -51,8 +56,8 @@ const HALF = (FLOOD_SIDE - 1) / 2;
 /** An empty flood (filled by `floodFrom`). */
 export const emptyFlood = (): Flood => ({ x0: 0, y0: 0, w: 0, h: 0, rows: [], cx: 0, cy: 0, reach: 0 });
 
-/** How far a flood of an area of full radius `radius` reaches (m). */
-export const floodReach = (radius: number): number => radius * 1.08 + FLOOD_MARGIN;
+/** How far a flood of an area of full radius `radius` reaches (m): to the next quarter metre (a creeping pool floods again only now and then). */
+export const floodReach = (radius: number): number => Math.ceil((radius * 1.08 + FLOOD_MARGIN) * 4) / 4;
 
 // Scratch for one flood at a time (the sim is single-threaded): cost per window cell, and Dial's buckets.
 const COST = new Int32Array(FLOOD_SIDE * FLOOD_SIDE);

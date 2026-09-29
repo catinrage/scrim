@@ -47,7 +47,8 @@ export function drawShell(out: DrawLists, p: ProjectileEntity, def: ProjectileDe
   P1[1] = radius;
   P1[2] = 0;
   P1[3] = 0;
-  out.entities.add("grenade", pose.x, pose.y, pose.z + radius, heading, extent, extent, THROWN_ORDER.body, P0, P1);
+  // Its depth: at its apex a shell stays over the palms' crowns and the roofs it flies above (the overhead round).
+  out.entities.add("grenade", pose.x, pose.y, pose.z + radius, heading, extent, extent, THROWN_ORDER.body, P0, P1).depth = true;
   // Its shadow on the ground under it, pushed along the sun by its height: softer and fainter the higher it flies.
   const sun = out.sky.sunDir;
   const h = Math.max(0, pose.z - ground);

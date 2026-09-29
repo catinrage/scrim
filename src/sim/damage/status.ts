@@ -90,7 +90,8 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   if (statusBlocked(bearer, def)) return null;
   const scale = doseScale(bearer, id);
   if (scale !== 1) amount *= scale;
-  const hold = dose.hold ?? amount * def.hold;
+  // A dose scaled by what is worn holds as much longer too (night vision: a flash's whiteout 1.6× as deep and as long).
+  const hold = dose.hold !== undefined ? dose.hold * scale : amount * def.hold;
   let inst = statusOf(bearer, id);
   if (!inst) {
     // Its damage (or healing) comes a pulse after it starts.

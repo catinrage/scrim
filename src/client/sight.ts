@@ -20,6 +20,7 @@
  */
 import { SMOKE_BLOCKS_SIGHT } from "../sim/smoke";
 import { EYE_HEIGHT } from "../sim/types";
+import type { FloodView } from "../render/frame";
 import { carvedReach, type CarveCapsule } from "./sight-carve";
 import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, OCC_ROWS, SIGHT_STEPS, SMOKE_SEE_INTO } from "../render/occlusion-layout";
 
@@ -35,6 +36,7 @@ export interface HeightGrid {
 }
 
 const NO_STEMS: readonly RowCaster[] = [];
+const NO_CARVES: readonly CarveCapsule[] = [];
 
 /** A smoke cloud as sight sees it (FrameView.smokes / smokeExtent; `smokeDisc` in sight-carve.ts builds one). */
 export interface SmokeDisc {
@@ -44,6 +46,8 @@ export interface SmokeDisc {
   readonly density: number;
   /** Holes carved through it now (bullet tunnels, blast discs): sight sees down them (sight-carve.ts). */
   readonly carves?: readonly CarveCapsule[];
+  /** The tiles it fills (sim/areas/flood.ts): sight sees across its disc where it does not reach (past a wall). */
+  readonly flood?: FloodView;
 }
 
 /** How far a ray travels (metres) and the first lower solid it passed over. */
@@ -179,7 +183,8 @@ export function shadowEnd(r: Readonly<Reach>, z: number): number {
  * the reach ends that far past where the ray enters the cloud (from inside
  * it, that far from the eye), and a chord through the cloud no longer than
  * that (a ray grazing its edge) hides nothing. Holes carved through the
- * cloud are not dense: only the smoke between them counts (carvedReach).
+ * cloud are not dense, nor is its disc past a wall (its flood): only the
+ * smoke between them counts (carvedReach).
  */
 export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes: readonly SmokeDisc[], reach: number): number {
   let r = reach;
@@ -194,8 +199,8 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
     const sq = Math.sqrt(disc);
     const enter = Math.max(-b - sq, 0);
     if (-b + sq - enter <= SMOKE_SEE_INTO) continue;
-    if (c.carves && c.carves.length > 0) {
-      if (enter < r) r = Math.min(r, carvedReach(c.carves, ox, oy, dx, dy, enter, Math.min(-b + sq, r)));
+    if ((c.carves && c.carves.length > 0) || (c.flood && c.flood.w > 0)) {
+      if (enter < r) r = Math.min(r, carvedReach(c.carves ?? NO_CARVES, ox, oy, dx, dy, enter, Math.min(-b + sq, r), c.flood));
       continue;
     }
     r = Math.min(r, enter + SMOKE_SEE_INTO);

@@ -1,6 +1,6 @@
 /**
- * The item looks' registries (docs/design/foundation.md §3.10; P7a): ICONS and
- * ITEM_LOOKS, filled here in one fixed order whatever imports this first,
+ * The item looks' registries (docs/design/foundation.md §3.10; P7a): ICONS,
+ * ITEM_LOOKS and (Phase 5) PROJECTILE_LOOKS, filled here in one fixed order whatever imports this first,
  * deep-frozen (sim/registry.ts), and the lookups every system uses — by an
  * item's id, as events and the inventory name it. An item without a look (a
  * test's bare item) is shown as nothing of its own: no flash, no sound, no
@@ -12,20 +12,35 @@
 import { ITEMS } from "../../sim/content";
 import { deepFreeze, Registry } from "../../sim/registry";
 import type { WeaponGeometry } from "../rig/holds";
-import { ARSENAL_ICONS, ARSENAL_LOOKS } from "./arsenal";
+import { ARSENAL_ICONS, ARSENAL_LOOKS, LAUNCHERS_PROJECTILE_LOOKS } from "./arsenal";
 import { FIRE_STYLES, type FireStyle } from "./fire-styles";
 import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
+import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS } from "./emplacements/looks";
+import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
+import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
-import type { IconDef, IconId, ItemLook, ModelId } from "./types";
+import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
 export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOKS).add(...ARSENAL_LOOKS);
 // appended (the portal gun: client/looks/portal/)
 ICONS.add(...PORTAL_ICONS);
 ITEM_LOOKS.add(...PORTAL_LOOKS);
+// appended (Phase 5: the launchers)
+/** What flies, by its projectile definition's id: a rocket, a 40 mm round (grenades are their items' looks). */
+export const PROJECTILE_LOOKS = new Registry<ProjectileLook>("projectile look").add(...LAUNCHERS_PROJECTILE_LOOKS);
+
+/** The look of what flies as projectile definition `def` (undefined: none — a grenade is its item's look, a test round none). */
+export const projectileLookOf = (def: string | null | undefined): ProjectileLook | undefined => (def ? PROJECTILE_LOOKS.find(def) : undefined);
+// appended (the emplacements: client/looks/emplacements/)
+ICONS.add(...EMPLACEMENT_ICONS);
+ITEM_LOOKS.add(...EMPLACEMENT_ITEM_LOOKS);
+// appended (Phase 6: equipment, client/looks/equipment/; the statuses' icons, client/looks/status-looks.ts)
+ICONS.add(...EQUIPMENT_ICONS).add(...STATUS_ICONS);
+ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
 // appended (Phase 4 melee: client/looks/melee/)
 ICONS.add(...MELEE_ICONS);
 ITEM_LOOKS.add(...MELEE_LOOKS);

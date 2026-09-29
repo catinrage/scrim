@@ -74,6 +74,11 @@ export interface Busy {
   item: string;
   /** The button (a BUTTON bit) it needs held all along — letting go cancels it; 0: none. */
   hold: number;
+  // appended (Phase 6: equipment; ConsumeAction.breaks)
+  /** Moving faster than this (m/s) cancels it; 0: movement never does. */
+  speed: number;
+  /** A blow landing cancels it (not a status's own pulses). */
+  hurt: boolean;
 }
 
 /** Where item uids come from: the state's counter (a standalone soldier in a test brings its own). */

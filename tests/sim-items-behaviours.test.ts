@@ -151,7 +151,7 @@ describe("the behaviours", () => {
 describe("events name items by id (P7a widened them from today's unions)", () => {
   test("what a throw sends flying is a projectile definition (P4): one nobody defined is refused by name", () => {
     expect(PROJECTILES.get("smoke").id).toBe("smoke");
-    expect(() => PROJECTILES.get("rpg-rocket")).toThrow(/rpg-rocket/);
+    expect(() => PROJECTILES.get("no-such-rocket")).toThrow(/no-such-rocket/);
   });
 
   test("an item's key is its category's index: today's four slots, and the categories after them", () => {

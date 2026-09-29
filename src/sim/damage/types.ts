@@ -63,6 +63,12 @@ export interface DamageInfo {
    * `AmmoDef.punch`). Absent: none — a blade, a blast, fire, a status.
    */
   punch?: number;
+  // appended (Phase 6: equipment)
+  /**
+   * A status's own damage pulse (sim/damage/status-phase.ts: bleeding, burning, gas), not a blow that lands: it does
+   * not break a channel (a bandage wrapped while bleeding). Absent: a blow.
+   */
+  pulse?: boolean;
 }
 
 /** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */

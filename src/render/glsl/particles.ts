@@ -31,12 +31,18 @@
  * the cloud's own puffs, blast smoke or fire), and glows are scattered into
  * a soft, dimmer glow of their own size (a muzzle flash in smoke lights it
  * up from inside instead of showing its star).
+ *
+ * At a wall (wall-cut.ts): soft things drawn as big quads — puffs, blast
+ * smoke, fire, glows and flames — do not show inside a wall below its top,
+ * nor past it: a vertex near a wall asks its fragments to test the wall
+ * between them and the particle's centre (vCut).
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 import { SMOKE_CARVE_LOOK } from "./smoke-carve";
 import { SMOKE_LOOK_FS, SMOKE_LOOK_VS } from "./smoke-look";
 import { SMOKE_VEIL } from "./smoke-veil";
+import { WALL_CUT, WALL_CUT_NEAR } from "./wall-cut";
 
 const ATTRIBUTES = /* glsl */ `
 layout(location = 0) in vec2 aCorner;
@@ -133,11 +139,16 @@ ${NOISE}
 ${WORLD}
 ${LIGHTING}
 ${SMOKE_VEIL}
+${WALL_CUT}
+${WALL_CUT_NEAR}
 ${ATTRIBUTES}
 flat out float vVeil;
+flat out vec4 vCut;
 ${PLACE}
 void main() {
   vec3 w = placeCorner(false);
+  // A glow or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
+  vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 6) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
   // Sparks, flashes and glows seen through smoke (not tracers in their own tunnel, rings, flames, pings).
   vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 ? smokeVeil(aPos.xyz) : 1.0;
   // ...and through the weather's mist and haze where they are (weather-mist.ts): glows, sparks, rings and
@@ -162,15 +173,21 @@ ${LIGHTING}
 ${SMOKE_VEIL}
 ${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_VS}
+${WALL_CUT}
+${WALL_CUT_NEAR}
 ${ATTRIBUTES}
+flat out vec4 vCut;
 flat out uint vCarves;
 flat out uint vRoots;
 flat out float vCore;
 flat out uint vLamps;
+flat out uint vFlood;
 ${PLACE}
 #define K_CARVED 12
 void main() {
   vec3 w = placeCorner(true);
+  // A puff, blast smoke or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
+  vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 7 || vKind == 11) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
   // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
   if (vKind != 7 && vKind != K_CARVED && vKind != 11) vColor.a *= smokeVeil(w);
   vWorld = w;
@@ -181,6 +198,8 @@ void main() {
   vCarves = vKind == K_CARVED ? carveMask(aPos.xy, aPos.w * 1.42) : 0u;
   vRoots = vCarves != 0u ? carveRootMask(vCarves, aPos.xy, aPos.w * 1.42) : 0u;
   vCore = vKind == K_CARVED ? smokeCore(aPos.xy, 0.62) : 0.0;
+  // A cloud's puff: the flooded clouds it may belong to (its fragments are cut where none floods: a wall's face).
+  vFlood = vKind == K_CARVED ? floodClouds(aPos.xy, aPos.w * 1.42) : 0u;
   // A cloud's puff: which of the lights crossing smoke can reach its quad (its fragments are lit by those).
 #ifdef NO_SMOKE_LIGHT
   vLamps = 0u;
@@ -192,15 +211,19 @@ void main() {
     // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
     vec2 out2 = vDir * aCorner.x + vec2(-vDir.y, vDir.x) * aCorner.y;
     vec3 n = normalize(vec3(out2 * 0.6, 0.8));
-    vSun = uSunCol.rgb * sunShadow(w, vec3(0.0, 0.0, 1.0));
-    vec3 diff = ambientLight(w, n);
+    // A corner inside a wall or a block, or past a wall (a puff pressed against it: its quad reaches in and over,
+    // and is cut there), is lit where the puff is, at its heart: inside the wall it would be black, past it in
+    // another light (the sunny side of the wall), and either would light the whole puff so.
+    vec3 lw = heightAt(ivec2(floor(w.xy))) > w.z || wallBetween(aPos.xy, w.xy) ? vec3(aPos.xy, w.z) : w;
+    vSun = uSunCol.rgb * sunShadow(lw, vec3(0.0, 0.0, 1.0));
+    vec3 diff = ambientLight(lw, n);
     vec3 spec = vec3(0.0);
     // A cloud's puff scatters lamps' light from any side (smoke-look.ts).
-    if (vKind == K_CARVED) diff += smokeLamps(w);
-    else pointLights(w, n, 8.0, diff, spec);
+    if (vKind == K_CARVED) diff += smokeLamps(lw);
+    else pointLights(lw, n, 8.0, diff, spec);
     vAmb = diff;
     // Smoke is shaded by the cloud it is in (smoke-look.ts).
-    if (vKind == 7 || vKind == K_CARVED) smokeSelfShadow(w + vec3(0.0, 0.0, aPos.w * 0.3), vSun, vAmb);
+    if (vKind == 7 || vKind == K_CARVED) smokeSelfShadow(lw + vec3(0.0, 0.0, aPos.w * 0.3), vSun, vAmb);
   }
   gl_Position = projectWorld(w.xy, w.z);
 }
@@ -208,6 +231,8 @@ void main() {
 
 export const PARTICLE_FS = /* glsl */ `${HEADER}
 ${NOISE}
+${WORLD}
+${WALL_CUT}
 ${STAR}
 in vec2 vLocal;
 in vec4 vColor;
@@ -219,6 +244,7 @@ flat in float vSeed;
 flat in float vStretch;
 flat in vec2 vDir;
 flat in float vVeil;
+flat in vec4 vCut;
 out vec4 outColor;
 
 /** A glow seen through smoke (vVeil < 1): its shape scattered into a soft glow over its quad, dimmer. */
@@ -228,6 +254,7 @@ float scattered(float a, float r) {
 }
 
 void main() {
+  if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float r = length(vLocal);
   float a;
   vec3 col = vColor.rgb;
@@ -297,6 +324,7 @@ ${STAR}
 ${SMOKE_VEIL}
 ${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_FS}
+${WALL_CUT}
 in vec2 vLocal;
 in vec4 vColor;
 in vec3 vWorld;
@@ -310,6 +338,8 @@ flat in uint vCarves;
 flat in uint vRoots;
 flat in float vCore;
 flat in uint vLamps;
+flat in uint vFlood;
+flat in vec4 vCut;
 out vec4 outColor;
 
 /** Distance from q to a segment on the x axis from -h to h. */
@@ -336,6 +366,7 @@ vec3 worldN(vec3 n) {
 }
 
 void main() {
+  if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float r = length(vLocal);
   float a;
   vec3 col;
@@ -352,7 +383,7 @@ void main() {
     // Its shape (smoke-look.ts): firm at the cloud's heart (vCore), frayed and drifting at its rim.
     float n;
     a = smokeBody(vLocal, r, vSeed, vWorld.xy, vKind == 12, vCore, n);
-    if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves, vRoots)) * veilBubble(vWorld.xy);
+    if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves, vRoots)) * veilBubble(vWorld.xy) * (vFlood != 0u ? floodPuff(vWorld.xy, vFlood) : 1.0);
     col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
     // The lights that cross smoke light a cloud's puffs per fragment (smoke-look.ts smokePuffLamps).
 #ifndef NO_SMOKE_LIGHT

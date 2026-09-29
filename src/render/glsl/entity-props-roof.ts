@@ -10,9 +10,12 @@
  * flutters in the wind. uP[0]: tile centre xy, slope direction xy (unit).
  * uP[1]: seed, opacity (it fades while a soldier stands under it), 0, 0.
  * The quad lies at the awning's height. The fog of war sees it as the roof it
- * hangs from (roofOut: always seen), not the floor tile under it.
+ * hangs from (roofOut: always seen), not the floor tile under it. Part of the
+ * overhead layer (the overhead round): drawn over what flies under it, beaded
+ * by the rain, lit through by the lamps under it (canvas lets light through).
  */
 import { PROP_PRELUDE } from "./entity-props";
+import { OVERHEAD_GLSL } from "./overhead";
 
 export const ROOF_FS = /* glsl */ `${PROP_PRELUDE}
 vec4 domeProp(vec2 c, float seed, float s, out float zOut) {
@@ -99,6 +102,7 @@ void main() {
 `;
 
 export const AWNING_FS = /* glsl */ `${PROP_PRELUDE}
+${OVERHEAD_GLSL}
 void main() {
   setupRay();
   vec2 c = uP[0].xy;
@@ -147,6 +151,13 @@ void main() {
     // Canvas lets a little of the sun through: it glows where lit from above.
     vec3 p = vec3(xy, z);
     col = litLayer(alb, n, vec3(0.0), 0.03, 8.0, a * fade, p);
+    // ...and the lamps under it through it (the overhead round): it glows over a lantern at night.
+    col.rgb += alb * lightBelow(p - vec3(0.0, 0.0, 0.06)) * 0.45 * col.a;
+#ifndef NO_WEATHER
+    // Rain beads on the canvas, holding the sky.
+    float wet = uWeather2.x;
+    if (wet > 0.0) col.rgb += uSky.rgb * 0.5 * rainBeads(xy, px, wet) * col.a;
+#endif
     // The shadowed rope line where the canvas is tied to the beam.
     col.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.05, s)) * 0.4;
   }

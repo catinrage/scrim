@@ -59,6 +59,18 @@ export interface RigInput {
   toFlash?: number | null;
   /** How far down it is (Soldier.crouch, interpolated: 0 standing .. 1 crouched; crouch.ts eases it). */
   crouch?: number;
+  // appended (the emplacements)
+  /**
+   * Seated at a mount (sim/seats/: an M2's spade grips, a mortar's tube): where its hands go (body space), the left
+   * and the right — its own item stays unseen (`inHand` null). Absent: its own hands.
+   */
+  mount?: MountHands | null;
+}
+
+/** Where a seated soldier's hands hold its mount (body space). */
+export interface MountHands {
+  readonly left: V3;
+  readonly right: V3;
 }
 
 /** The held weapon as the renderer draws it. */

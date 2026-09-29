@@ -35,7 +35,7 @@ export const consumeBehaviour: ActionBehaviour<ConsumeAction> = {
   use(ctx, w, item, def, action, button) {
     const s = w.soldier;
     if (!s || !item || !button.pressed || w.hands.drawTimer > 0 || !stocked(item, ctx.state.rules)) return false;
-    if (action.time > 0) startChannel(ctx, s, "consume", item, action.time, button.bit);
+    if (action.time > 0) startChannel(ctx, s, "consume", item, action.time, button.bit, action.breaks);
     else consume(ctx, s, item, def, action);
     return false;
   },

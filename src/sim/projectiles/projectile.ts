@@ -164,7 +164,7 @@ function goesOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): bool
 /** `p` goes off: out of the world, then its payload where it is (`struck`: the surface it went off on, if it struck one). */
 export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def), struck: Readonly<Strike> | null = null): void {
   ctx.world.remove(p, "went-off");
-  setOff(ctx, struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz } : p, def.payload);
+  setOff(ctx, struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, def: p.def, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz } : p, def.payload);
 }
 
 /** Where and when (its age) a projectile will strike, the map alone; null if its motion predicts none or it would not strike soon. */

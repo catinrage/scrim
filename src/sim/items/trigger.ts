@@ -121,6 +121,8 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     h.triggerArmed = false;
     if (!held || def.ammo?.reload.kind !== "shell" || !pressed || item.mag <= 0) return false;
     stopReload(ctx, w, def);
+    // The press that cut it short is the pull, a press trigger's too (the M32's).
+    h.triggerArmed = tapped;
   }
   if (h.fireCooldown > 0) return false;
   if (tapped && !h.triggerArmed) return false;

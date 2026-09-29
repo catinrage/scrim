@@ -40,6 +40,10 @@ import { botSkin, validSkin } from "./skins";
 import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { closePortalsOf } from "./portals/portal";
+import { stepSeated } from "./seats/control";
+import { EMPLACEMENT, footprintOf } from "./seats/emplacement";
+import { leaveSeat } from "./seats/seats";
+import type { EmplacementEntity } from "./seats/types";
 import { soldierThrough } from "./portals/transit";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
@@ -216,6 +220,8 @@ export class Sim implements SimContext {
   removeSoldier(id: number): boolean {
     const i = this.state.soldiers.findIndex((s) => s.id === id);
     if (i < 0) return false;
+    // Out of any seat it held (sim/seats/seats.ts).
+    leaveSeat(this, this.state.soldiers[i]!, "gone");
     this.state.soldiers.splice(i, 1);
     this.world.forgetSoldier(id);
     // Its portals close with it (sim/portals/portal.ts).
@@ -291,6 +297,12 @@ export class Sim implements SimContext {
   }
 
   private stepSoldier(s: Soldier, cmd: Command): void {
+    // Seated (an MG nest, a mortar pit): its command drives the seat, not its legs and hands (sim/seats/control.ts);
+    // the tick it gets out it stands where it was, on its feet from the next.
+    if (s.seat >= 0) {
+      stepSeated(this, s, cmd);
+      return;
+    }
     // As the command points it — slower with something heavy in hand (a chainsaw: sim/melee/heft.ts).
     s.aim = heftAim(s, cmd.aimAngle);
     s.aimDist = cmd.aimDist;
@@ -355,6 +367,15 @@ export class Sim implements SimContext {
     for (const id of ids) {
       const d = this.world.get(id);
       if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) this.circle(out, d.x, d.y, (d as DummyEntity).radius);
+    }
+    // The guns on their tripods and the mortars' tubes (sim/seats/emplacement.ts), where the map has any.
+    if (this.world.all(EMPLACEMENT).length > 0) {
+      for (const id of this.world.near(s.x, s.y, MOVE_REACH, LAYER.Interact, this.nearIds)) {
+        const e = this.world.get(id);
+        if (e?.kind !== EMPLACEMENT.id) continue;
+        const f = footprintOf(e as EmplacementEntity);
+        this.circle(out, f.x, f.y, f.r);
+      }
     }
     return out;
   }

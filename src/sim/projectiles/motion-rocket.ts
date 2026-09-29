@@ -4,13 +4,16 @@
  * m/s, the push wobbling a little either way (`wobble` radians, swinging at
  * `wobbleRate` Hz, in a phase of its own drawn from its id: one rocket's
  * wobble never shifts another's, and a replay repeats it); then it coasts
- * like a ballistic body (gravity and drag). Swept like one (sim/projectiles/
- * flight.ts), so it strikes what its path crosses at any speed.
+ * like a ballistic body (gravity and drag) — less the share of gravity its
+ * fins hold it up against in flight (`lift`: an RPG's rocket flies true; a
+ * dud, flown by the bounce motion, falls whole). Swept like a ballistic body
+ * (sim/projectiles/flight.ts), so it strikes what its path crosses at any
+ * speed.
  *
  * `thrustShare` is the hook the client draws its motor by: the flame and the
  * smoke trail while it burns.
  */
-import { integrateBallistic, type FlightBody } from "./flight";
+import { fall, type FlightBody } from "./flight";
 import type { ProjectileDef } from "./types";
 
 const TAU = Math.PI * 2;
@@ -61,5 +64,5 @@ export function integrateRocket(def: ProjectileDef, b: FlightBody, t0: number, d
       b.vz += uz * dv;
     }
   }
-  integrateBallistic(def, b, t0, dt);
+  fall(b, dt, def.drag, def.gravity * (1 - (th?.lift ?? 0)));
 }
