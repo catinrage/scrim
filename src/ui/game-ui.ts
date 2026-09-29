@@ -18,8 +18,8 @@ import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
-import { heldDef } from "../sim/items/inventory";
-import { spreadCone } from "../sim/items/spread";
+import { held, heldDef } from "../sim/items/inventory";
+import { aimedOf, spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { sightingOf } from "../sim/team-sight";
@@ -31,7 +31,7 @@ import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
 import { HudView } from "./hud-view";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -169,7 +169,11 @@ export class GameUi {
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
-      this.crosshair.tick(frame.realDt, spreadPixels(spreadCone(me), dist, ctx.camera.view(), this.viewH, AIM_HEIGHT));
+      const cone = spreadCone(me);
+      const view = ctx.camera.view();
+      // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer.
+      const hip = showsHipRing(aimedOf(heldDef(me), held(me))?.spread, me.scope);
+      this.crosshair.tick(frame.realDt, spreadPixels(cone, dist, view, this.viewH, AIM_HEIGHT), hipRingPixels(hip, cone, dist, view, this.viewH, AIM_HEIGHT));
     }
     if (this.controlsDue) {
       this.controlsDue = false;
