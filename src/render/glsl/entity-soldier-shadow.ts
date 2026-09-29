@@ -16,15 +16,19 @@
  * like the floor so it holds its hue on bright sand, glowing a little at
  * night; it fades out in close-ups. The local player's is a little stronger
  * and shows at every zoom. Smoke over the floor hides both (smoke-veil.ts).
+ * Round a crouched soldier the ring tightens (the crouch round): a low
+ * profile, read at a glance at play zoom where the kneel itself is small.
  *
  * uP[0]: base x, y, contact radius, ring (0 none, 1 team, 2 local player)
- * uP[1]: capsule count (≤ 8), alpha, team, 0
+ * uP[1]: capsule count (≤ 8), alpha, team, crouch (0 standing .. 1 crouched)
  * uExtra[2i] = (A.xyz, radius), uExtra[2i + 1] = (B.xyz, 0)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 
 export const SHADOW_FS = /* glsl */ `${SOLDIER_PRELUDE}
 const float RING_RADIUS = 0.52;
+/** A crouched soldier's ring is this much tighter (the crouch round). */
+const float RING_CROUCHED = 0.2;
 const float RING_ALPHA = 0.6;
 const float RING_ALPHA_LOCAL = 0.8;
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.5, 0.2)); }
@@ -79,7 +83,7 @@ void main() {
   float kind = uP[0].w;
   float px = pxSize();
   float w = max(px * 0.85, 0.006);
-  float line = exp(-pow((dc - RING_RADIUS) / w, 2.0));
+  float line = exp(-pow((dc - RING_RADIUS * (1.0 - RING_CROUCHED * uP[1].w)) / w, 2.0));
   float night = darkness();
   bool local = kind > 1.5;
   float zoom = local ? 1.0 : smoothstep(0.007, 0.018, px);

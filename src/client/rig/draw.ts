@@ -101,7 +101,7 @@ function set4(a: number[], x: number, y: number, z: number, w: number): number[]
  * The sun shadow and contact shadow of the `n` capsules packed in `buf`
  * (world) for a body standing at (x, y), and its ground ring.
  */
-export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, team: Team): void {
+export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, team: Team, crouch = 0): void {
   const sun = out.sky.sunDir;
   const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
   quad.begin(Math.atan2(-sun[1], -sun[0]), cam.x, cam.y, cam.height).point(x, y, 0, pad);
@@ -118,7 +118,7 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
     }
   }
   quad.end();
-  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, team, 0), undefined, undefined, buf);
+  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, team, crouch), undefined, undefined, buf);
 }
 
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
@@ -126,7 +126,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
-  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team);
+  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.team, look.crouch);
   packPose(pose, buf.pose);
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();
   out.entities.add(
