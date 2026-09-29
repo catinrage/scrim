@@ -375,8 +375,8 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   (`Soldier.items`: `ItemInstance` — its own `uid` from `state.nextItemUid`, `def`, `count` (a stack), `mag`,
   `reserve`, `ammo`, `mode`, `heat`, `spin`, `on`) by category index, then in the order they came; `hand` is the uid
   in hand (-1: nothing — a dead soldier whose gun flew; `heldDef` is then HANDS, bare hands), `lastHand` what Q goes
-  back to, `picks` per category the uid last held in it (what its key raises), `busy` a channelled use (null: none, P3c
-  brings the first). `Command.slot` is a category's index (sanitised to `CATEGORIES`): keys 1–4 as ever, 5–7 heavy,
+  back to, `picks` per category the uid last held in it (what its key raises), `busy` a channelled use (null: none; P3c's
+  `items/channel.ts`). `Command.slot` is a category's index (sanitised to `CATEGORIES`): keys 1–4 as ever, 5–7 heavy,
   deployables, consumables; a belt (a category that cycles: the grenades) moves to its next kind still carried on its
   key again; the wheel steps through the categories that hold something; Q falls back, when what was left is gone, to
   the one before it, then the knife, sidearm, primary, grenades, heavy, deployables, consumables. A kind used up stays
