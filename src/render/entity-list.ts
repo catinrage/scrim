@@ -24,13 +24,24 @@ export function entityOnScreen(e: EntityDraw, cam: CameraView, halfW: number, ha
 }
 
 /**
- * Fill `out` with the entities of one blend kind (additive or not) that are
- * on screen, stably sorted by `order` (insertion sort: the systems add them
- * nearly in order already, and it allocates nothing). Returns `out`.
+ * The renderer's entity groups, each drawn in its own place (render/renderer.ts drawWorld): alpha-blended ones
+ * before the particles, additive ones with the glow particles, overhead ones (canopies, the roof layer: the
+ * overhead round) after the particles under them.
+ */
+export const ENTITY_GROUP = { alpha: 0, additive: 1, overhead: 2 } as const;
+export type EntityGroup = (typeof ENTITY_GROUP)[keyof typeof ENTITY_GROUP];
+
+/** Which group an entity is drawn in (additive wins: an overhead flag only moves an alpha-blended one). */
+export const entityGroup = (e: EntityDraw): EntityGroup => (e.additive ? ENTITY_GROUP.additive : e.overhead ? ENTITY_GROUP.overhead : ENTITY_GROUP.alpha);
+
+/**
+ * Fill `out` with the entities of one group that are on screen, stably
+ * sorted by `order` (insertion sort: the systems add them nearly in order
+ * already, and it allocates nothing). Returns `out`.
  */
 export function visibleEntities(
   entities: readonly EntityDraw[],
-  additive: boolean,
+  group: EntityGroup,
   cam: CameraView,
   halfW: number,
   halfH: number,
@@ -39,7 +50,7 @@ export function visibleEntities(
   out.length = 0;
   for (let j = 0; j < entities.length; j++) {
     const e = entities[j]!;
-    if (!!e.additive !== additive || !entityOnScreen(e, cam, halfW, halfH)) continue;
+    if (entityGroup(e) !== group || !entityOnScreen(e, cam, halfW, halfH)) continue;
     let i = out.length;
     out.push(e);
     while (i > 0 && out[i - 1]!.order > e.order) {

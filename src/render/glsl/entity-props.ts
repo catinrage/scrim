@@ -168,7 +168,10 @@ vec4 contactShadow(vec2 base, float r, float strength) {
 
 /**
  * Palm tree. uP[0]: base xy, crown height (m), trunk radius (m).
- * uP[1]: seed, crown radius (m), sway (rad), 0.
+ * uP[1]: seed, crown radius (m), sway (rad), part: 0 the whole palm, 1 the
+ * trunk and its roots, 2 the crown (overhead round: the crown is drawn after
+ * the particles under it — a tracer passes under the fronds — the trunk with
+ * the ground props).
  * The crown is PALM's palmFrond(), the same function the sun shadow uses.
  */
 export const PALM_FS = /* glsl */ `${PROP_PRELUDE}
@@ -180,6 +183,7 @@ void main() {
   float seed = uP[1].x;
   float R = uP[1].y;
   float sway = uP[1].z;
+  float part = uP[1].w;
   gSkipCaster = B;
   vec2 crown = palmCrownAt(B, seed, sway);
   float px = pxSize() * 0.9;
@@ -194,7 +198,7 @@ void main() {
     float t = length(q) / R;
     z = top + 0.2 - 0.8 * t * t;
   }
-  vec4 fr = palmFrond(q, R, seed, sway, px);
+  vec4 fr = part > 0.5 && part < 1.5 ? vec4(0.0) : palmFrond(q, R, seed, sway, px);
   if (fr.x > 0.004) {
     float along = fr.y;
     float across = fr.z;
@@ -211,10 +215,14 @@ void main() {
     zOut = z;
   }
   // The heart, where the fronds meet: dark fibrous bases.
-  float core = 1.0 - smoothstep(0.1, 0.2, length(q));
+  float core = part > 0.5 && part < 1.5 ? 0.0 : 1.0 - smoothstep(0.1, 0.2, length(q));
   if (core > 0.0 && col.a < 0.99) {
     col = under(col, litLayer(vec3(0.3, 0.22, 0.12), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.05, 8.0, core, rayPoint(top + 0.15)));
     zOut = max(zOut, top + 0.15);
+  }
+  if (part > 1.5) {
+    propOut(col, B, zOut);
+    return;
   }
 
   // The trunk: a leaning, tapering cylinder with leaf-scar rings (closest approach of the ray to its axis).
