@@ -233,11 +233,14 @@ run in parallel.
   from its units and range modifiers at the rifles' scale, after 4 m of full damage: deadly close (a spray kills
   within 0.3 s at 4 m; running at full speed each kills faster than the Carbine at 8 m — a third of a rifle's moving
   penalty), weak far (first rounds true but in a cone 5–9× a rifle's, patterns that start slow and then walk a spray
-  off, 7–9 body rounds by 30 m where the Carbine needs 4; its bursts win there). The UMP-45 kills in three .45
-  rounds up close, the MAC-10's spray swings hardest, the MP5-SD's barely: it is suppressed — a pinprick flash, no
-  light, a faint tracer and never a bright one, a whisper 11 dB under the Carbine, heard by bots only within 10 m
-  (`SENSES.hearSilenced`: any silenced gun). Bot hints: they close in to ~10 m and keep the SMG, not the sidearm, at
-  30 m. Models: the MAC-10's steel box, strap and wire stock, the MP9's tan two-tone and two grips, the MP7's rail
+  off, 7–9 body rounds by 30 m where the Carbine needs 4; its bursts win there). CS2's armour penetration
+  (`armourPierce`): through kevlar the MP7's 4.6 mm and the P90's 5.7 kill in six body rounds, the MP9 and the Bizon
+  in seven. The UMP-45 kills in three .45 rounds up close, the MAC-10's spray swings hardest, the MP5-SD's barely:
+  it is suppressed — the suppressed style, a pinprick flash, no light, a faint tracer and never a bright one, a
+  whisper 11 dB under the Carbine, heard by bots only within 10 m (`SENSES.hearSilenced`: any silenced gun). Bot
+  hints: they close in to ~10 m and keep the SMG, not the sidearm, at 30 m; one of each lies on Dust Valley (the
+  MAC-10 in the bazaar, the P90 in the tunnel, the MP9 in the command post …). Models: the MAC-10's steel box,
+  strap and wire stock, the MP9's tan two-tone and two grips, the MP7's rail
   and sloped nose, the MP5-SD's fat can and drum sight, the UMP-45's grey box and smoked straight magazine, the
   P90's wedge shell, thumbhole and smoked top magazine showing its brass (its reload lifts it off the top: a well
   over the bore is worked from above), the Bizon's olive helix under the barrel; each its own voice (the MAC-10's
