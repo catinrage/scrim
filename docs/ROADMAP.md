@@ -144,7 +144,15 @@ run in parallel.
     behaviour, worn equipment toggled by `Command.equip` (a gas mask's immunity, night vision's doses, batteries),
     regen, `consume`, `deploy`, `detonate` — each proven by test-only items; the golden master unchanged byte for
     byte
-- [ ] F4 Projectile framework
+- [x] F4 Projectile framework (P4: `src/sim/projectiles/` — `PROJECTILES` (content: HE, flash and smoke as three
+  definitions with every number the grenade code had), `MOTIONS` (bounce: today's grenade physics; ballistic: gravity
+  and drag solved exactly, a skip; rocket: a motor to its top speed with a little wobble, the client's smoke-trail
+  hook) and `PAYLOADS` (blast, flashbang, area, none — for the mines, satchels, barrels and wrecks to come too); each
+  tick's path swept against the world and the bodies in the way (no tunnelling at 150 m/s), arming (a dud before),
+  impact and proximity triggers, the launcher behaviour (the trigger gate, then what the ammunition names, level or at a
+  pitch solved to come down on the aim point: a 40 mm's low arc, a mortar's high one), `launch` and `incoming` events;
+  a plain look for what has none and the `proj-test` scenario; proven with test-only rockets, 40 mm rounds and mortar
+  shells; the golden master byte for byte, the grenade scenarios as they were (foundation §5.2 P4)
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
 - [~] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
   - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
