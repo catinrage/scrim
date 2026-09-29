@@ -3,16 +3,16 @@ import { BUTTON } from "../src/sim/command";
 import { heldItem } from "../src/sim/loadout";
 import { TICK_DT } from "../src/sim/types";
 import { fireInterval, WEAPONS } from "../src/sim/weapons-data";
-import { addAt, arm, cmd, hold, of, rangeSim, runTicks, seconds, tapping } from "./sim-fixtures";
+import { addAt, arm, cmd, handSlot, hold, of, rangeSim, runTicks, seconds, slotItem, tapping } from "./sim-fixtures";
 
 const FIRE = cmd({ buttons: BUTTON.Fire });
 /** Aim straight up at the near wall so nobody is ever hit. */
 const UP = -Math.PI / 2;
 
-function shooter(gun: Parameters<typeof arm>[1] = "carbine", rules = {}) {
+function shooter(gun: Parameters<typeof arm>[2] = "carbine", rules = {}) {
   const sim = rangeSim({ rules });
   const s = addAt(sim, 5.5, 4.5, { aim: UP });
-  arm(s, gun);
+  arm(sim, s, gun);
   return { sim, s };
 }
 
@@ -90,26 +90,26 @@ describe("reloads", () => {
     const { sim, s } = shooter("carbine");
     expect(of(hold(sim, s.id, cmd({ aimAngle: UP, buttons: BUTTON.Reload }), 0.2), "reload")).toHaveLength(0);
     runTicks(sim, 1);
-    s.slots[0]!.mag = 10;
+    slotItem(s, 0)!.mag = 10;
     const log = runTicks(sim, 64, (i) => new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Reload : BUTTON.Fire })]]));
     expect(of(log, "shot")).toHaveLength(0);
-    s.slots[0]!.mag = 3;
-    s.slots[0]!.reserve = 0;
+    slotItem(s, 0)!.mag = 3;
+    slotItem(s, 0)!.reserve = 0;
     runTicks(sim, 200);
     expect(of(hold(sim, s.id, cmd({ aimAngle: UP, buttons: BUTTON.Reload }), 0.2), "reload")).toHaveLength(0);
   });
 
   test("the Scattergun loads shell by shell, and firing interrupts it", () => {
     const { sim, s } = shooter("scattergun");
-    s.slots[0]!.mag = 4;
+    slotItem(s, 0)!.mag = 4;
     const log = runTicks(sim, 200, (i) => new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Reload : 0 })]]));
     const shells = of(log, "reload").filter((e) => e.stage === "shell");
     expect(shells).toHaveLength(3);
     for (const g of gaps(shells.map((e) => e.at))) expect(g).toBeCloseTo(WEAPONS.scattergun.reloadTime, 1);
     expect(of(log, "reload").at(-1)!.stage).toBe("done");
-    expect(s.slots[0]).toMatchObject({ mag: 7, reserve: 25 });
+    expect(slotItem(s, 0)).toMatchObject({ mag: 7, reserve: 25 });
 
-    s.slots[0]!.mag = 1;
+    slotItem(s, 0)!.mag = 1;
     const shellTicks = Math.ceil(0.9 / TICK_DT);
     const log2 = runTicks(sim, shellTicks + 3, (i) =>
       new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Reload : i === shellTicks ? BUTTON.Fire : 0 })]]),
@@ -124,14 +124,14 @@ describe("reloads", () => {
 
   test("an empty trigger pull clicks (dry fire) and starts a reload when there is reserve", () => {
     const { sim, s } = shooter("carbine");
-    s.slots[0]!.mag = 0;
+    slotItem(s, 0)!.mag = 0;
     const log = hold(sim, s.id, { ...FIRE, aimAngle: UP }, 0.1);
     expect(of(log, "dryfire")).toHaveLength(1);
     expect(of(log, "reload")[0]!.stage).toBe("start");
 
     const { sim: sim2, s: s2 } = shooter("carbine");
-    s2.slots[0]!.mag = 0;
-    s2.slots[0]!.reserve = 0;
+    slotItem(s2, 0)!.mag = 0;
+    slotItem(s2, 0)!.reserve = 0;
     const log2 = runTicks(sim2, 40, tapping(s2.id, BUTTON.Fire, { aimAngle: UP }));
     expect(of(log2, "dryfire")).toHaveLength(20);
     expect(of(log2, "reload")).toHaveLength(0);
@@ -140,10 +140,10 @@ describe("reloads", () => {
 
   test("infinite ammo: reserves never run down, reloads always work", () => {
     const { sim, s } = shooter("carbine", { infiniteAmmo: true });
-    s.slots[0]!.reserve = 0;
+    slotItem(s, 0)!.reserve = 0;
     hold(sim, s.id, { ...FIRE, aimAngle: UP }, 6);
-    expect(s.slots[0]!.reserve).toBe(0);
-    expect(s.slots[0]!.mag).toBeGreaterThan(0);
+    expect(slotItem(s, 0)!.reserve).toBe(0);
+    expect(slotItem(s, 0)!.mag).toBeGreaterThan(0);
   });
 });
 
@@ -188,17 +188,17 @@ describe("switching", () => {
     const seq = [BUTTON.Next, BUTTON.Next, 0, BUTTON.Last, 0, BUTTON.Prev];
     const log = runTicks(sim, seq.length, (i) => new Map([[s.id, cmd({ buttons: seq[i]! })]]));
     expect(of(log, "switch").map((e) => e.to)).toEqual(["sidearm", "knife", "sidearm", "carbine"]);
-    expect(s.activeSlot).toBe(0);
+    expect(handSlot(s)).toBe(0);
   });
 
   test("the wheel skips an empty primary slot and wraps round", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5, { primary: null });
-    expect(s.activeSlot).toBe(1);
+    expect(handSlot(s)).toBe(1);
     const log = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Prev : 0, slot: -1 })]]));
     expect(of(log, "switch")[0]!.slot).toBe(3);
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Next })]]));
-    expect(s.activeSlot).toBe(1);
+    expect(handSlot(s)).toBe(1);
     expect(of(runTicks(sim, 1, () => new Map([[s.id, cmd({ slot: 0 })]])), "switch")).toHaveLength(0);
   });
 
@@ -210,10 +210,10 @@ describe("switching", () => {
 
   test("switching cancels a reload without touching the ammo", () => {
     const { sim, s } = shooter("carbine");
-    s.slots[0]!.mag = 5;
+    slotItem(s, 0)!.mag = 5;
     const log = runTicks(sim, 40, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Reload : 0, slot: i === 30 ? 1 : -1 })]]));
     expect(of(log, "reload").map((e) => e.stage)).toEqual(["start", "magOut", "cancel"]);
-    expect(s.slots[0]).toMatchObject({ mag: 5, reserve: 90 });
+    expect(slotItem(s, 0)).toMatchObject({ mag: 5, reserve: 90 });
     expect(s.reloadStage).toBe("idle");
   });
 });

@@ -20,7 +20,15 @@ import {
   spreadPixels,
 } from "../src/ui/format";
 import { SIM_VITALS, type VitalsView } from "../src/client/shown-vitals";
-import { addAt, cmd, hold, rangeSim } from "./sim-fixtures";
+import { NO_ITEM } from "../src/sim/items/inventory";
+import type { Soldier } from "../src/sim/state";
+import { addAt, cmd, emptySlot, hold, holdSlot, raise, rangeSim, slotItem } from "./sim-fixtures";
+
+/** What a death does to the hands: the gun in them flies (sim/death.ts), and they hold nothing. */
+function fling(s: Soldier): void {
+  emptySlot(s, 0);
+  s.hand = NO_ITEM;
+}
 
 const VIEW = { viewHeight: 15, height: 20.4 };
 
@@ -41,18 +49,18 @@ describe("HUD view model", () => {
   });
 
   test("while down, the fading arms block keeps the gun lost at death (not '0 | Knife')", () => {
-    // Regression: dropOnDeath empties the slot, activeWeapon falls back to the knife, and the ammo
-    // block showed "0 / Knife" for the 0.4 s it takes to fade out.
+    // Regression: dropOnDeath empties the slot, the hands hold nothing (they held the knife before P3b), and the
+    // ammo block showed "0 / Knife" for the 0.4 s it takes to fade out.
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.slots[0]!.mag = 12;
+    slotItem(s, 0)!.mag = 12;
     const alive = hudModel(s, sim.rules);
     s.alive = false;
     s.hp = 0;
-    s.slots[0] = null;
-    s.activeSlot = 2;
+    fling(s);
     const dead = hudModel(s, sim.rules);
-    expect(dead.weapon).toBe("knife");
+    expect(dead.weapon).toBeNull();
+    expect(dead.slot).toBe(-1);
     const shown = heldWhileDown(dead, alive);
     expect(shown).toMatchObject({ alive: false, hp: 0, weapon: "carbine", weaponName: "Carbine", mag: 12, hasAmmo: true, slot: 0, reload: -1 });
     // Alive, or with nothing remembered, the model is shown as it is.
@@ -67,8 +75,7 @@ describe("HUD view model", () => {
     const alive = hudModel(s, sim.rules);
     s.alive = false;
     s.hp = 0;
-    s.slots[0] = null;
-    s.activeSlot = 2;
+    fling(s);
     const inFlight: VitalsView = { hp: (v) => v.hp + 40, armour: (v) => v.armour, alive: () => true };
     const m = shownVitals(heldWhileDown(hudModel(s, sim.rules), alive), s, inFlight);
     expect(m).toMatchObject({ alive: true, hp: 40, hpFill: 0.4, weapon: "carbine" });
@@ -98,11 +105,11 @@ describe("HUD view model", () => {
   test("hints: reload keycap when empty, a way out when dry, the throw keys with a grenade up", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.slots[0]!.mag = 0;
+    slotItem(s, 0)!.mag = 0;
     expect(ammoHint(hudModel(s, sim.rules))).toBe("[R] Reload");
-    s.slots[0]!.reserve = 0;
+    slotItem(s, 0)!.reserve = 0;
     expect(ammoHint(hudModel(s, sim.rules))).toContain("[Q]");
-    s.activeSlot = 3;
+    holdSlot(s, 3);
     expect(ammoHint(hudModel(s, sim.rules))).toContain("[LMB]");
     s.alive = false;
     expect(ammoHint(hudModel(s, sim.rules))).toBe("");
@@ -111,10 +118,9 @@ describe("HUD view model", () => {
   test("knife and grenades have no magazine; the selected grenade is marked", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.activeSlot = 2;
+    holdSlot(s, 2);
     expect(hudModel(s, sim.rules)).toMatchObject({ hasAmmo: false, ammo: "none", weaponName: "Knife" });
-    s.activeSlot = 3;
-    s.grenadeKind = "flash";
+    raise(s, "flash");
     const m = hudModel(s, sim.rules);
     expect(m.weapon).toBe("flash");
     expect(m.grenades.find((g) => g.selected)?.kind).toBe("flash");
@@ -123,7 +129,7 @@ describe("HUD view model", () => {
   test("reload progress climbs from 0 to 1 through the magazine stages", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    s.slots[0]!.mag = 10;
+    slotItem(s, 0)!.mag = 10;
     hold(sim, s.id, cmd({ buttons: BUTTON.Reload }), 1 / 64);
     const seen: number[] = [];
     for (let i = 0; i < 200 && s.reloadStage !== "idle"; i++) {

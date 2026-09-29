@@ -24,7 +24,7 @@ import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/grenades";
 import type { SimRules, SmokeCloud, Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT, type GrenadeKind, type Team } from "../src/sim/types";
-import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, arm, cmd, holdSlot, type Logged, of, runTicks } from "./sim-fixtures";
 import { dummies } from "./world-fixtures";
 import { DIAG_MAP, LANE, LANES, LANES_MAP, LANES_ROWS } from "./sim-yards";
 import { blindness } from "../src/sim/damage/status";
@@ -237,7 +237,7 @@ describe("bullets over low cover", () => {
   test("a shotgun's pellets all fly over a crate at close range: none strikes it", () => {
     const sim = lanesSim();
     const s = addAt(sim, 8.5, LANE.crate + 0.5);
-    arm(s, "scattergun");
+    arm(sim, s, "scattergun");
     const log = fireOnce(sim, s);
     expect(of(log, "bullet")).toHaveLength(12);
     for (const imp of of(log, "impact")) {
@@ -250,7 +250,7 @@ describe("bullets over low cover", () => {
     // Scattergun range 22 m from x 2.5: the pellets end over the crate block (x 21–27, y 1–5).
     const sim = new Sim(RANGE_END, { seed: 5, rules: { infiniteAmmo: true } });
     const s = addAt(sim, 2.5, 3.5);
-    arm(s, "scattergun");
+    arm(sim, s, "scattergun");
     const log = fireOnce(sim, s);
     const onTop = of(log, "impact").filter((e) => e.x >= 21 && e.x < 28 && e.y >= 1 && e.y < 6);
     expect(onTop.length).toBeGreaterThan(0);
@@ -289,7 +289,7 @@ describe("the knife over low cover", () => {
     ] as const) {
       const sim = lanesSim();
       const s = addAt(sim, 9.5, y + 0.5);
-      s.activeSlot = 2;
+      holdSlot(s, 2);
       s.drawTimer = 0;
       const log = fireOnce(sim, s);
       expect(of(log, "melee")).toHaveLength(1);

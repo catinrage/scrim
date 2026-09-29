@@ -81,10 +81,7 @@ export async function stage(page: Page, o: { time: string | number; ai?: boolean
 export async function put(page: Page, id: number, x: number, y: number, aim: number, weapon = "carbine"): Promise<void> {
   await run(
     page,
-    `(() => { const s = __echo.game.sim.soldier(${id}); const w = ${js(weapon)};
-      const slot = w === "sidearm" ? 1 : 0;
-      s.slots[slot] = { id: w, mag: w === "carbine" ? 30 : w === "scattergun" ? 7 : w === "sidearm" ? 12 : 5, reserve: 90 };
-      s.activeSlot = slot; s.drawTimer = 0; s.reloadStage = "idle"; s.reloadTimer = 0; s.fireCooldown = 0; s.aim = ${aim}; s.hp = 100;
+    `(() => { const s = __echo.game.sim.soldier(${id}); __echo.arm(${js(weapon)}, { reserve: 90 }, ${id}); s.aim = ${aim}; s.hp = 100;
       __echo.teleport(${x}, ${y}, ${id}); })()`,
   );
 }

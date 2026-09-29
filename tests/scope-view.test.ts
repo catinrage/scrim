@@ -9,9 +9,8 @@ import { describe, expect, test } from "bun:test";
 import { createPost, scopeShows } from "../src/client/post";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { BUTTON } from "../src/sim/command";
-import { fullItem } from "../src/sim/state";
 import { headlessGame } from "./game-fixtures";
-import { RANGE_DEF } from "./sim-fixtures";
+import { arm, RANGE_DEF } from "./sim-fixtures";
 
 const ASPECT = 16 / 9;
 
@@ -37,9 +36,7 @@ describe("what the scope lets through", () => {
     const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
     game.teleport(5.5, 4.5);
     game.teleport(13.5, 4.5, viper.id);
-    me.slots[0] = fullItem("longshot");
-    me.activeSlot = 0;
-    me.drawTimer = 0;
+    arm(game.sim, me, "longshot");
     game.aimOverride = { x: 25.5, y: 4.5 };
     game.advance(0.2);
     for (let i = 0; i < 2; i++) {

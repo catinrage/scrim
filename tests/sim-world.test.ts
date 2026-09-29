@@ -10,7 +10,7 @@ import { Sim } from "../src/sim/sim";
 import { MAP_IDS, PHASE, PHASES, type Entity, type EntityKindDef, type Phase } from "../src/sim/world/entity";
 import { interactable } from "../src/sim/world/interact";
 import { addTestKind, entityKinds, kindOf } from "../src/sim/world/kinds";
-import { cmd, of, RANGE, runTicks } from "./sim-fixtures";
+import { cmd, emptySlot, of, RANGE, runTicks } from "./sim-fixtures";
 import { addPickup, pickups, racks } from "./world-fixtures";
 
 interface Probe extends Entity {
@@ -241,7 +241,7 @@ describe("what the map places: racks and their weapons", () => {
   test("E takes the nearest weapon in reach; of two as near, the one let go of last", () => {
     const sim = fresh();
     const s = sim.addSoldier({ name: "a", team: 0, x: 20.5, y: 4.5 });
-    s.slots[0] = null;
+    emptySlot(s, 0);
     const first = addPickup(sim, "carbine", 21.3, 4.5);
     const second = addPickup(sim, "scattergun", 21.3, 4.5);
     addPickup(sim, "longshot", 21.6, 4.5);

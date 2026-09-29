@@ -15,7 +15,7 @@ import { Sim } from "../src/sim/sim";
 import { chestAt, CROUCH } from "../src/sim/stance";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
-import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, arm, cmd, type Logged, of, runTicks, slotItem } from "./sim-fixtures";
 import { LANE, LANES } from "./sim-yards";
 
 const WALL_ROW = LANE.lowWall + 0.5;
@@ -64,8 +64,8 @@ describe("crouching behind low cover", () => {
     const sim = lanes();
     const player = addAt(sim, 2.5, WALL_ROW);
     const b = bot(sim, 11.5, WALL_ROW);
-    arm(b, "carbine");
-    b.slots[0]!.mag = 3;
+    arm(sim, b, "carbine");
+    slotItem(b, 0)!.mag = 3;
     let reloadingCrouched = 0;
     let reloading = 0;
     let crouchedAtAll = 0;
@@ -91,7 +91,7 @@ describe("crouching behind low cover", () => {
     const sim = lanes();
     const player = addAt(sim, FIELD.x0, FIELD.y);
     const b = bot(sim, FIELD.x0 + 7, FIELD.y);
-    arm(b, "carbine");
+    arm(sim, b, "carbine");
     let crouched = 0;
     run(sim, player, 5, 0, () => {
       if (b.crouch > 0) crouched++;
@@ -105,7 +105,7 @@ describe("crouching to shoot far", () => {
     const sim = lanes();
     const player = addAt(sim, FIELD.x0, FIELD.y);
     const b = bot(sim, FIELD.x0 + BOT_STANCE.far + 2, FIELD.y);
-    arm(b, "carbine");
+    arm(sim, b, "carbine");
     const x0 = b.x;
     expect(BOT_STANCE.far + 2).toBeLessThan(14);
     const log = run(sim, player, 6, 0);
@@ -122,7 +122,7 @@ describe("crouching to shoot far", () => {
     const sim = lanes({ botsCrouch: false });
     const player = addAt(sim, FIELD.x0, FIELD.y);
     const b = bot(sim, FIELD.x0 + BOT_STANCE.far + 2, FIELD.y);
-    arm(b, "carbine");
+    arm(sim, b, "carbine");
     let crouched = 0;
     const log = run(sim, player, 6, 0, () => {
       if (b.crouch > 0) crouched++;
@@ -137,8 +137,8 @@ describe("crouched bots", () => {
     const sim = lanes();
     const player = addAt(sim, 2.5, WALL_ROW);
     const b = bot(sim, 11.5, WALL_ROW);
-    arm(b, "carbine");
-    b.slots[0]!.mag = 0;
+    arm(sim, b, "carbine");
+    slotItem(b, 0)!.mag = 0;
     const steps: { loud: boolean; crouch: number }[] = [];
     sim.events.on("step", (e) => {
       if (e.soldierId === b.id) steps.push({ loud: e.loud, crouch: b.crouch });

@@ -69,7 +69,7 @@ export class HudView {
   private readonly p: Record<string, HTMLElement> = {};
   private readonly slots: HTMLElement[] = [];
   private readonly chips = new Map<string, { node: HTMLElement; count: HTMLElement }>();
-  private glyphFor = "";
+  private glyphFor: string | null = "";
   private lastHp = -1;
   private hintText = "";
 
@@ -115,7 +115,7 @@ export class HudView {
     if (this.glyphFor !== m.weapon) {
       if (this.glyphFor) replay(p["weapon-line"]!, "is-drawn");
       this.glyphFor = m.weapon;
-      p["weapon-glyph"]!.innerHTML = glyphSvg(m.weapon);
+      p["weapon-glyph"]!.innerHTML = m.weapon ? glyphSvg(m.weapon) : "";
     }
     if (m.alive && this.lastHp >= 0 && m.hp < this.lastHp) replay(p.hp!, "is-hurt");
     this.lastHp = m.alive ? m.hp : -1;

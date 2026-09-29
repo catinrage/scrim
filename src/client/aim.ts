@@ -7,15 +7,13 @@
  * throw ends on the floor (sim/grenades.ts throwArc): aimed at chest height,
  * the landing ring and the grenade would sit short of the crosshair by about
  * 6 % of its distance from the view's centre (half a metre at the screen's
- * edge).
+ * edge). What an item aims at is its definition's `aim` (foundation P3b):
+ * "floor" for throws (and later deploys), "chest" for the rest.
  */
-import type { Slot } from "../sim/types";
+import type { ItemDef } from "../sim/items/types";
 import { AIM_HEIGHT } from "../sim/types";
 
-/** The grenade slot (key 4). */
-const GRENADE_SLOT: Slot = 3;
-
-/** The height (m) the cursor aims at with the weapon in `activeSlot`. */
-export function cursorAimHeight(activeSlot: number): number {
-  return activeSlot === GRENADE_SLOT ? 0 : AIM_HEIGHT;
+/** The height (m) the cursor aims at with `item` in hand (null: nothing in hand, chest height). */
+export function cursorAimHeight(item: Pick<ItemDef, "aim"> | null): number {
+  return item?.aim === "floor" ? 0 : AIM_HEIGHT;
 }

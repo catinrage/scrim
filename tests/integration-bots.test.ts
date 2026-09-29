@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { BOT } from "../src/sim/bots";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
-import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, handSlot, type Logged, of, runTicks } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
 
 function duel(seed: number): { sim: Sim; bot: number; foe: number; log: Logged[]; slots: number[]; dists: number[] } {
@@ -22,7 +22,7 @@ function duel(seed: number): { sim: Sim; bot: number; foe: number; log: Logged[]
   const dists: number[] = [];
   for (let i = 0; i < Math.round(8 / TICK_DT); i++) {
     log.push(...runTicks(sim, 1));
-    slots.push(bot.activeSlot);
+    slots.push(handSlot(bot));
     dists.push(Math.hypot(foe.x - bot.x, foe.y - bot.y));
   }
   return { sim, bot: bot.id, foe: foe.id, log, slots, dists };
@@ -49,7 +49,7 @@ describe("bots on long sightlines", () => {
     const bot = addAt(sim, 2.5, 1.5, { team: 1, isBot: true, name: "bot", primary: "carbine", aim: 0 });
     addAt(sim, 16.5, 1.5, { team: 0, name: "target", aim: Math.PI });
     const log = runTicks(sim, Math.round(3 / TICK_DT));
-    expect(bot.activeSlot).toBe(0);
+    expect(handSlot(bot)).toBe(0);
     expect(of(log, "shot").filter((e) => e.soldierId === bot.id && e.weapon === "carbine").length).toBeGreaterThan(0);
   });
 });

@@ -32,7 +32,7 @@ function setup(): { sim: Sim; ui: UiEvents; ear: Ear; me: number; foe: number } 
   const sim = rangeSim({ rules: { botsAi: false, infiniteAmmo: true } });
   const me = addAt(sim, 5.5, 4.5, { name: "Player" });
   const foe = addAt(sim, 9.5, 4.5, { team: 1, name: "Viper", isBot: true });
-  arm(me, "carbine");
+  arm(sim, me, "carbine");
   const ear: Ear = { localId: me.id, soundPings: true, seen: true, x: me.x, y: me.y };
   return { sim, ui: new UiEvents(sim, listener(ear)), ear, me: me.id, foe: foe.id };
 }
@@ -72,7 +72,7 @@ describe("UI event memory", () => {
     const sim = rangeSim({ rules: { botsAi: false, infiniteAmmo: true } });
     const me = addAt(sim, 5.5, 4.5, { name: "Player" });
     const foe = addAt(sim, 29.5, 4.5, { team: 1, name: "Viper", isBot: true });
-    arm(me, "longshot");
+    arm(sim, me, "longshot");
     foe.hp = 20;
     const ear: Ear = { localId: me.id, soundPings: true, seen: true, x: me.x, y: me.y };
     const ui = new UiEvents(sim, listener(ear));

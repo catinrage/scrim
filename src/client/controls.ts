@@ -5,8 +5,8 @@
  */
 import type { Action, InputSource } from "../core/input";
 import { BUTTON, IMPULSE_BUTTONS, type Command } from "../sim/command";
+import { heldDef } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
-import type { Slot } from "../sim/types";
 
 /** Actions → Command button bits (every BUTTON bit has one). */
 export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
@@ -24,8 +24,8 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["crouch", BUTTON.Crouch],
 ];
 
-/** Actions → Command.slot (keys 1–4). */
-export const SLOT_ACTIONS: readonly (readonly [Action, Slot])[] = [
+/** Actions → Command.slot, a category's index (keys 1–4: the primary, the sidearm, the knife, the grenades). */
+export const SLOT_ACTIONS: readonly (readonly [Action, number])[] = [
   ["slot1", 0],
   ["slot2", 1],
   ["slot3", 2],
@@ -37,12 +37,12 @@ export interface Aim {
   dist: number;
 }
 
-/** The soldier holds a grenade with its pin pulled (letting go of Fire would throw it). */
-export const pinOut = (s: Soldier | undefined): boolean => !!s && s.alive && s.activeSlot === 3 && s.grenadeHold > 0;
+/** The soldier holds a grenade with its pin pulled (letting go of Fire would throw it): a throw in hand, pinned. */
+export const pinOut = (s: Soldier | undefined): boolean => !!s && s.alive && s.grenadeHold > 0 && heldDef(s).fire?.kind === "throw";
 
 export class CommandSampler {
   private latched = 0;
-  private latchedSlot: Slot | -1 = -1;
+  private latchedSlot = -1;
   /**
    * A menu took the controls while a pin was out: Fire stays held for it (a
    * menu never throws a grenade) until the player presses Fire again in play,

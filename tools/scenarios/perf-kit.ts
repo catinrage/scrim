@@ -59,7 +59,7 @@ const stepUntil = (page: Page, cond: string, max: number, cmd: Record<string, un
 /** Throw the held grenade kind at (x, y): one throw, to the aim point. */
 async function throwGrenade(page: Page, kind: "he" | "smoke", x: number, y: number): Promise<void> {
   await run(page, `__echo.debugStep(0.05, 64, { slot: 3 })`);
-  await run(page, `(() => { __echo.game.sim.soldier(__echo.game.localId).grenadeKind = ${js(kind)}; })()`);
+  await run(page, `void __echo.pick(${js(kind)})`);
   await run(page, `__echo.setAim(${x}, ${y})`);
   await run(page, `__echo.debugStep(0.45, 64)`);
   await run(page, `__echo.debugStep(0.3, 64, { buttons: ${FIRE} })`);

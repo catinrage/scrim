@@ -6,22 +6,15 @@
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
  */
+import { SANDBOX_KIT } from "./content/kits";
 import type { StatusInstance, TileChange } from "./damage/types";
-import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
-import { ITEMS } from "./content";
+import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
+import type { ItemId } from "./items/types";
+import type { DamageSource, Team } from "./types";
 import { validSkin } from "./skins";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
-
-/** A gun (or knife) in an inventory slot or on the floor. */
-export interface WeaponItem {
-  id: WeaponId;
-  /** Rounds in the magazine. */
-  mag: number;
-  /** Spare rounds. */
-  reserve: number;
-}
 
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
@@ -162,15 +155,7 @@ export interface Soldier {
   foot: 0 | 1;
 
   // ------------------------------------------------------------ weapons (M3)
-  /** Inventory by slot: primary, sidearm, knife; the grenade slot uses `grenades`. */
-  slots: [WeaponItem | null, WeaponItem | null, WeaponItem | null];
-  /** Grenades carried by kind. */
-  grenades: Record<GrenadeKind, number>;
-  /** Grenade selected in slot 3. */
-  grenadeKind: GrenadeKind;
-  activeSlot: Slot;
-  /** Slot to return to with "last weapon". */
-  lastSlot: Slot;
+  // (What it carries — `items`, `hand` … — is foundation P3b's block at the end: sim/items/inventory.ts.)
   /** Seconds until the drawn weapon is ready (switching). */
   drawTimer: number;
   /** Seconds until the next shot is allowed. */
@@ -208,8 +193,8 @@ export interface Soldier {
   // ------------------------------------------------------------ appended (M3)
   /** Seconds since the last shot or swing (capped at SINCE_SHOT_CAP): recoil reset, rig kick. */
   sinceShot: number;
-  /** Primary the soldier (re)spawns with (null: sidearm only). */
-  spawnPrimary: GunId | null;
+  /** Primary the soldier (re)spawns with (null: sidearm only). An item id (foundation P3b: any item; today's guns). */
+  spawnPrimary: ItemId | null;
 
   // ------------------------------------------------------ appended (fix round)
   /**
@@ -245,6 +230,23 @@ export interface Soldier {
    * ends at it; a respawn clears them.
    */
   status: StatusInstance[];
+
+  // ------------------------------- appended (foundation P3b: the inventory, sim/items/inventory.ts)
+  /**
+   * What it carries (replaces the M3 slots, grenade record, selected kind and
+   * active / last slot): item instances by category index, then in the order
+   * they came — a gun with its magazine and reserve, each grenade kind a
+   * stack (one used up stays at 0 until the next spawn).
+   */
+  items: ItemInstance[];
+  /** The uid of the item in hand (NO_ITEM: none — a moment after death, later seated or busy). */
+  hand: number;
+  /** The uid Q goes back to: what was held before, in another category. */
+  lastHand: number;
+  /** Per category (by index), the uid last held in it: what its key raises — a belt's selected kind. */
+  picks: number[];
+  /** A channelled use or a held E in progress (null: none; P3c brings the first). */
+  busy: Busy | null;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -378,6 +380,9 @@ export interface SimState {
    * parsed tiles (sim/game-map.ts). Empty while every material is unbreakable.
    */
   tiles: TileChange[];
+  // appended (foundation P3b: the inventory, sim/items/inventory.ts)
+  /** The next item instance's uid (`newItem`): items count on their own, so they never shift soldiers' and entities' ids. */
+  nextItemUid: number;
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -392,6 +397,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     entities: [],
     nextMapId: MAP_IDS,
     tiles: [],
+    nextItemUid: 1,
   };
 }
 
@@ -402,21 +408,20 @@ export interface SoldierInit {
   x: number;
   y: number;
   aim?: number;
-  primary?: GunId | null;
+  /** Its primary (an item id; null: none; absent: the kit's, content/kits.ts). */
+  primary?: ItemId | null;
   /** Which of its team's skins it wears (sim/skins.ts); absent: the classic look, or a dealt one for a bot. */
   skin?: number;
 }
 
-/** A weapon with a full magazine and reserve (its definition's; none for a blade). */
-export function fullItem(id: WeaponId): WeaponItem {
-  const ammo = ITEMS.get(id).ammo;
-  return { id, mag: ammo?.magazine ?? 0, reserve: ammo?.reserve ?? 0 };
-}
-
-/** A soldier at rest with the default sandbox loadout (primary, sidearm, knife, one of each grenade). */
-export function createSoldier(id: number, init: SoldierInit): Soldier {
-  const primary = init.primary === undefined ? "carbine" : init.primary;
-  return {
+/**
+ * A soldier at rest with the sandbox's kit (content/kits.ts: a primary, a
+ * sidearm, a knife, one of each grenade). Its items take their uids from
+ * `uids` (the state's counter; a soldier made outside a sim brings its own).
+ */
+export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { nextItemUid: 1 }): Soldier {
+  const primary = init.primary === undefined ? SANDBOX_KIT.primary : init.primary;
+  const s: Soldier = {
     id,
     name: init.name,
     team: init.team,
@@ -436,11 +441,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     walking: false,
     stride: 0,
     foot: 0,
-    slots: [primary ? fullItem(primary) : null, fullItem("sidearm"), fullItem("knife")],
-    grenades: { he: 1, flash: 1, smoke: 1 },
-    grenadeKind: "he",
-    activeSlot: primary ? 0 : 1,
-    lastSlot: 2,
     drawTimer: 0,
     fireCooldown: 0,
     reloadTimer: 0,
@@ -464,5 +464,12 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     skin: validSkin(init.skin),
     crouch: 0,
     status: [],
+    items: [],
+    hand: NO_ITEM,
+    lastHand: NO_ITEM,
+    picks: [],
+    busy: null,
   };
+  fillKit(s, uids, SANDBOX_KIT, primary);
+  return s;
 }

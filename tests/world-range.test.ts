@@ -11,9 +11,8 @@ import { DUST_YARD, RANGE } from "../src/maps/dust-yard";
 import { BUTTON } from "../src/sim/command";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import { fullItem } from "../src/sim/state";
 import { AIM_HEIGHT } from "../src/sim/types";
-import { cmd, of, runTicks } from "./sim-fixtures";
+import { arm, cmd, of, runTicks } from "./sim-fixtures";
 import { dummies } from "./world-fixtures";
 
 const DUST = parseMap(DUST_YARD);
@@ -31,9 +30,7 @@ function segDist(ax: number, ay: number, bx: number, by: number, px: number, py:
 function burst(x: number, y: number, tx: number, ty: number, rounds: number): number[] {
   const sim = new Sim(DUST, { rules: { botsAi: false } });
   const s = sim.addSoldier({ name: "p", team: 0, x, y });
-  s.slots[0] = fullItem("carbine");
-  s.activeSlot = 0;
-  s.drawTimer = 0;
+  arm(sim, s, "carbine");
   const aim = Math.atan2(ty - y, tx - x);
   const ticks = Math.round((rounds * 64) / 10);
   const log = runTicks(sim, ticks, () => new Map([[s.id, cmd({ aimAngle: aim, aimDist: Math.hypot(tx - x, ty - y), buttons: BUTTON.Fire })]]));

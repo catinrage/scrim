@@ -155,7 +155,7 @@ export async function fillScene(page: Page): Promise<void> {
   const { me, enemy } = await faceViper(page, true);
   await run(
     page,
-    `(() => { const g = __echo.game; const mate = g.sim.state.soldiers.find((s) => s.team === g.sim.soldier(${me}).team && s.id !== ${me}); if (mate) g.teleport(6.5, 19.5, mate.id); g.settings.infiniteAmmo = false; g.applySettings(); g.sim.soldier(${me}).slots[0].mag = 6; })()`,
+    `(() => { const g = __echo.game; const mate = g.sim.state.soldiers.find((s) => s.team === g.sim.soldier(${me}).team && s.id !== ${me}); if (mate) g.teleport(6.5, 19.5, mate.id); g.settings.infiniteAmmo = false; g.applySettings(); __echo.carried(0, ${me}).mag = 6; })()`,
   );
   await step(page, 0.3);
   await step(page, 0.1, { buttons: 1 });

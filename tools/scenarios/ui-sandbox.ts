@@ -127,23 +127,23 @@ async function rulesAndBots(page: Page): Promise<void> {
 
   // Infinite ammo and grenades off: a reload takes from the reserve, a thrown HE is gone; on: neither.
   const reload = async () => {
-    await run(page, `(() => { const g = __echo.game; const m = ${ME}; m.activeSlot = 0; m.drawTimer = 0; m.slots[0].mag = 10; m.slots[0].reserve = 90; })()`);
+    await run(page, `(() => { const g = __echo.game; const m = ${ME}; const p = __echo.carried(0); __echo.pick(p.def); m.drawTimer = 0; p.mag = 10; p.reserve = 90; })()`);
     await step(page, 0.1, { buttons: 4 });
     await step(page, 3);
-    return game<[number, number]>(page, `[${ME}.slots[0].mag, ${ME}.slots[0].reserve]`);
+    return game<[number, number]>(page, `[__echo.carried(0).mag, __echo.carried(0).reserve]`);
   };
   // How many HEs the player threw (the sim's `throw` events), and how many are left, after a pin pulled and let go.
   const throwHe = async () => {
     await run(
       page,
-      `(() => { const g = __echo.game; const m = ${ME}; m.activeSlot = 3; m.grenadeKind = "he"; m.grenades.he = 1; m.drawTimer = 0; m.grenadeHold = 0;
+      `(() => { const g = __echo.game; const m = ${ME}; __echo.pick("he").count = 1; m.drawTimer = 0; m.grenadeHold = 0;
         window.__heThrows = 0; window.__heOff?.(); window.__heOff = g.sim.events.on("throw", (e) => { if (e.soldierId === g.localId && e.kind === "he") window.__heThrows++; }); })()`,
     );
     await step(page, 0.2, { buttons: 1 });
     // The panel has the controls, and a menu holds a pulled pin's Fire (client/controls.ts: it never throws a
     // grenade), so the debug command lets go of Fire itself.
     await step(page, 0.4, { buttons: 0 });
-    return game<[number, number]>(page, `(() => { window.__heOff(); return [window.__heThrows, ${ME}.grenades.he]; })()`);
+    return game<[number, number]>(page, `(() => { window.__heOff(); return [window.__heThrows, ${ME}.items.find((i) => i.def === "he").count]; })()`);
   };
   await run(page, `__echo.setAim(${me.x - 6}, ${me.y})`);
   const infinite = [await reload(), await throwHe()] as const;
@@ -152,7 +152,7 @@ async function rulesAndBots(page: Page): Promise<void> {
   check((await text(page, '[data-ui="status"]')).includes("Counted ammo"), "the HUD shows a Counted ammo chip");
   const counted = [await reload(), await throwHe()] as const;
   check(counted[0][0] === 30 && counted[0][1] === 70 && counted[1][0] === 1 && counted[1][1] === 0, `counted ammo: the reload takes 20 from the reserve (${counted[0]}), the thrown HE (${counted[1][0]} thrown) is used up (${counted[1][1]} left)`);
-  await run(page, `(() => { const g = __echo.game; ${ME}.activeSlot = 0; })()`);
+  await run(page, `(() => { const g = __echo.game; __echo.pick(__echo.carried(0).def); })()`);
 
   await control(page, "sandbox", "armour");
   check((await game(page, "g.sim.rules.armour")) === true, "armour on reaches the sim rules (checked on the next spawn, after Restart)");

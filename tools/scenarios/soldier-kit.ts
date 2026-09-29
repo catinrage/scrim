@@ -33,10 +33,9 @@ export async function place(page: Page, id: number, x: number, y: number, aim: n
     `(() => {
       const s = __echo.game.sim.soldier(${id});
       const w = ${js(weapon)};
-      const slot = w === "sidearm" ? 1 : w === "knife" ? 2 : ["he", "flash", "smoke"].includes(w) ? 3 : 0;
-      if (slot === 0) s.slots[0] = { id: w, mag: w === "carbine" ? 30 : w === "scattergun" ? 7 : 5, reserve: 90 };
-      if (slot === 3) s.grenadeKind = w;
-      s.activeSlot = slot;
+      // A primary comes fresh (full, 90 spare); the sidearm, the knife and a grenade are the ones carried.
+      if (["sidearm", "knife", "he", "flash", "smoke"].includes(w)) __echo.pick(w, ${id});
+      else __echo.stow(w, { reserve: 90 }, ${id}) && __echo.pick(w, ${id});
       s.drawTimer = 0;
       s.aim = ${aim};
       __echo.teleport(${x}, ${y}, ${id});

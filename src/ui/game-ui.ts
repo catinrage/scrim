@@ -11,15 +11,16 @@ import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
 import { scopeShows } from "../client/post";
 import type { ClientContext, FrameInfo } from "../client/system";
+import { ITEMS } from "../sim/content";
 import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
+import { heldDef } from "../sim/items/inventory";
 import { spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { AIM_HEIGHT, type Team } from "../sim/types";
-import { WEAPONS } from "../sim/weapons-data";
 import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
@@ -183,7 +184,7 @@ export class GameUi {
         respawn: up ? null : respawnModel(me, ctx.sim.rules),
         killer: up ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
-      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(me.activeSlot));
+      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(heldDef(me)));
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me);
@@ -327,7 +328,7 @@ export class GameUi {
   /** "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts). */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
     const e = interactable(ctx.sim, me);
-    return e?.kind === PICKUP.id ? `[E] Pick up ${WEAPONS[(e as PickupEntity).item.id].name}` : "";
+    return e?.kind === PICKUP.id ? `[E] Pick up ${ITEMS.get((e as PickupEntity).item.def).name}` : "";
   }
 
   /** A gamepad in a menu: d-pad moves, A presses, B backs out. */
