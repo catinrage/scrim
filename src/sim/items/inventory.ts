@@ -221,6 +221,18 @@ export function unstow(s: Carrier, uid: number): ItemInstance | null {
   return it!;
 }
 
+/**
+ * Every carried item's spare rounds back up to what a fresh one comes with
+ * (`AmmoUse.reserve`, never lowering one that has more): what an ammo box and
+ * a consumable that refills do. Magazines and stacks are left as they are.
+ */
+export function refillReserves(s: Pick<Soldier, "items">): void {
+  for (const it of s.items) {
+    const ammo = ITEMS.get(it.def).ammo;
+    if (ammo && it.reserve < ammo.reserve) it.reserve = ammo.reserve;
+  }
+}
+
 /** An empty `picks`: one per category, none yet. */
 export const noPicks = (): number[] => CATEGORIES.all.map(() => NO_ITEM);
 
