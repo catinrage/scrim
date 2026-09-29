@@ -118,10 +118,9 @@ describe("scoreboard rows", () => {
     v.kills = 1;
     c.kills = 1;
     c.alive = false;
-    sim.state.teams[0]!.score = 4;
     const [raiders, force] = scoreRows(sim.state, me.id);
     expect(raiders!.rows.map((r) => r.name)).toEqual(["Hawk", "Player"]);
-    expect(raiders!.score).toBe(4);
+    expect(raiders!.kills).toBe(4);
     expect(raiders!.rows.find((r) => r.local)?.name).toBe("Player");
     expect(force!.name).toBe("Task Force");
     expect(force!.rows.map((r) => [r.name, r.alive, r.bot])).toEqual([
