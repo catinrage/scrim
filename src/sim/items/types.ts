@@ -219,6 +219,9 @@ export interface ThrowAction {
   readonly swing: number;
   /** s until the next one is in hand. */
   readonly redraw: number;
+  // appended (Phase 5: the satchel charge)
+  /** The most of what it throws a soldier has out at once (a satchel waiting for its detonator): another takes the oldest's place. */
+  readonly maxOwned?: number;
 }
 
 /** Placed over a channel (sim/items/deploy.ts): a mine, a charge, an ammo box. */
@@ -394,8 +397,12 @@ export interface BotHints {
   readonly fireRange: number;
   /** Rounds (or swings) per burst: the least and the most. */
   readonly burst: readonly [number, number];
-  /** What a bot takes it for: "fight" — the weapons it chooses among by range (sim/bots.ts); the rest later. */
-  readonly role: "fight" | "anti-tank" | "heal" | "none";
+  /**
+   * What a bot takes it for: "fight" — the weapons it chooses among by range (sim/bots.ts); "mine" — it lays it at a
+   * choke point it holds (sim/bot-mines.ts); "light" — it throws it toward an enemy it lost, at night
+   * (sim/bot-grenades.ts); the rest later.
+   */
+  readonly role: "fight" | "anti-tank" | "heal" | "none" | "mine" | "light";
   // appended (P3c)
   /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
   readonly reach?: number;

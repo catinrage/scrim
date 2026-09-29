@@ -32,32 +32,39 @@ import { clearLine } from "../los";
 import { blastReaches } from "./blast-reach";
 import { carveBlast } from "../smoke-carve";
 import { friendly, type Side } from "../teams/teams";
-import { LAYER } from "../world/entity";
+import { LAYER, type Entity } from "../world/entity";
+import { kindOf } from "../world/kinds";
+import { blastFacing, blastRadiusToward, blastReachOf } from "./blast-cone";
 import { deafenAround } from "./bang";
 import { pushLoose } from "./blast-push";
 import type { PayloadSource } from "./payloads";
 import type { BlastPayload } from "./types";
 
-/** A blast's damage (whole points) at `reach` metres from the body: its damage at the body, 0 from its radius. */
-export function blastDamageAt(def: BlastPayload, reach: number): number {
-  if (reach >= def.radius) return 0;
-  return Math.round(def.damage * (1 - Math.max(0, reach) / def.radius));
+/** A blast's damage (whole points) at `reach` metres from the body: its damage at the body, 0 from its radius (or `radius`: a cone's reach). */
+export function blastDamageAt(def: BlastPayload, reach: number, radius = def.radius): number {
+  if (reach >= radius) return 0;
+  return Math.round(def.damage * (1 - Math.max(0, reach) / radius));
 }
 
 /** A blast goes off at `at`. */
 export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): void {
-  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item });
+  const facing = blastFacing(def, at);
+  // A directional blast (a claymore) says which way it faces and how far its fan reaches.
+  const dir = facing && def.cone ? { dirX: facing.x, dirY: facing.y, reach: def.cone.reach, spread: def.cone.half } : NO_DIR;
+  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item, ...dir });
   if (def.carve) carveBlast(ctx, at.x, at.y, def.radius, at.z + def.lift);
   if (def.push) pushLoose(ctx, at);
   const oz = at.z + def.lift;
   // The bang numbs the ears of everyone near before the blow lands (one it kills goes down deafened: the ringing
   // fades while it is down), from where it went off (the audio rings from there).
   if (def.bang) deafenAround(ctx, at.x, at.y, oz, def.bang, { source: at.item, by: at.owner, fromX: at.x, fromY: at.y });
-  for (const t of blastTargets(ctx, at, def.radius)) {
+  for (const t of blastTargets(ctx, at, blastReachOf(def))) {
     const distance = Math.hypot(t.x - at.x, t.y - at.y);
-    const damage = blastDamageAt(def, distance - t.r);
-    // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him.
-    if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, def.bodyZ)) continue;
+    const damage = blastDamageAt(def, distance - t.r, blastRadiusToward(def, at, t.x, t.y));
+    // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him. A body in
+    // a band of heights (a mine) is reached at the middle of its band.
+    const tz = t.band ? (t.band.z0 + t.band.z1) / 2 : def.bodyZ;
+    if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, tz)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - at.y, t.x - at.x) : 0;
     applyDamage(ctx, t.id, {
       attackerId: at.owner,
@@ -67,7 +74,7 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
       angle,
       x: t.x - Math.cos(angle) * t.r,
       y: t.y - Math.sin(angle) * t.r,
-      z: def.bodyZ,
+      z: tz,
       distance,
       type: "explosive",
       penetration: def.penetration,
@@ -100,9 +107,20 @@ function blastTargets(ctx: SimContext, at: PayloadSource, radius: number): Targe
   for (const id of ids) {
     const d = ctx.world.get(id);
     if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: (d as DummyEntity).radius });
+    else if (d && d.kind !== DUMMY.id && d.id !== at.id) bandedBody(d, out);
   }
   return out;
 }
+
+/** Any other entity that is a body now and takes blows (appended, Phase 5: a mine, a tripwire's box), in its band. */
+function bandedBody(e: Entity, out: Target[]): void {
+  const kind = kindOf(e);
+  const shape = kind.damage ? kind.body?.(e) : null;
+  if (shape) out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, band: { z0: shape.z0, z1: shape.z1 } });
+}
+
+/** A blast that faces nowhere adds nothing to its `explode`. */
+const NO_DIR: { dirX?: number; dirY?: number; reach?: number; spread?: number } = {};
 
 /** How far in front of a tile's face the blast's line to it ends (m): outside the tile, so the tile itself does not stop it. */
 const FACE_GAP = 0.01;

@@ -32,4 +32,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   suppressed: { muzzleSparks: 0, pellets: false, strike: "round", tracerGlow: 0.4 },
   // An energy bolt's launcher (the portal gun): nothing out of its muzzle but the bolt, and it strikes nobody.
   energy: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // Something planted (a mine, a tripwire): no muzzle, no blow of its own (its blast has its boom).
+  deploy: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

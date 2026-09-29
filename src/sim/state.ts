@@ -382,6 +382,12 @@ export interface SimRules {
   teamBotDifficulty: string[];
   /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
   solidSoldiers: boolean;
+  // appended (Phase 5: the flare, sim/areas/apply.ts)
+  /**
+   * How dark it is (0 broad day .. 1 deep night; client/sky.ts `darkness`), pushed by the client from the time of day
+   * like the bots' flashlights (the sim keeps no sky): a flare spots enemies in its light only from dusk on.
+   */
+  darkness: number;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -408,6 +414,7 @@ export const DEFAULT_RULES: SimRules = {
   botDifficulty: "normal",
   teamBotDifficulty: [],
   solidSoldiers: true,
+  darkness: 0,
 };
 
 export interface SimState {

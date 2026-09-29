@@ -80,6 +80,9 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
     for (const kind in MOTIONS) MOTIONS[kind as keyof typeof MOTIONS].begin?.(ctx, all);
   },
   step: stepProjectile,
+  // appended (Phase 5: the satchel charge): its owner's detonator sets off what waits for one — trigger "command".
+  detonable: (p) => PROJECTILES.get(p.def).trigger === "command",
+  detonate: (ctx, p) => goOff(ctx, p),
 };
 
 /** What leaves a hand or a launcher: what flies (`def`) and what launched it (`item`), whose, where, how fast, its fuse and tumble. */

@@ -302,6 +302,11 @@ const HANDLERS: Handlers = {
     const soldier = e.what === "soldier";
     out.push(cue("portal", e.x2, e.y2, { z: soldier ? 1 : e.z2, variant: "transit", gain: soldier ? 1 : 0.55, local: soldier && e.id === w.localId }));
   },
+  // The deployables (Phase 5): their sounds come with their looks.
+  mineArmed: silent,
+  mineTrip: silent,
+  mineHit: silent,
+  mineSpotted: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

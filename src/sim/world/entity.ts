@@ -159,6 +159,11 @@ export interface EntityKindDef<E extends Entity = Entity> {
   // appended (foundation P5: areas, sim/areas/)
   /** It hides what lies behind it (a smoke cloud: the world's `sightBlockers`). Absent: it never does. */
   blocksSight?(e: E): boolean;
+  // appended (Phase 5: the deployables, sim/deployables/)
+  /** How heavy it is (kg): an AT mine goes off under a body this heavy (later pushes and crushes). Absent: weightless. */
+  mass?(e: E): number;
+  /** A detonator sets this one off (a satchel lying there, not a grenade in flight). Absent: every one of the kind is. */
+  detonable?(e: E): boolean;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

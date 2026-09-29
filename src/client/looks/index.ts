@@ -18,6 +18,7 @@ import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
+import { BURN_LOOKS as BURN_LOOK_DEFS, DEPLOYABLE_ICONS, DEPLOYABLE_LOOKS, MINE_LOOKS as MINE_LOOK_DEFS, type BurnLook, type MineLook } from "./deployables/looks";
 import type { IconDef, IconId, ItemLook, ModelId } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -25,6 +26,13 @@ export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOK
 // appended (the portal gun: client/looks/portal/)
 ICONS.add(...PORTAL_ICONS);
 ITEM_LOOKS.add(...PORTAL_LOOKS);
+// appended (Phase 5: the deployables, client/looks/deployables/)
+ICONS.add(...DEPLOYABLE_ICONS);
+ITEM_LOOKS.add(...DEPLOYABLE_LOOKS);
+/** How each mine looks where it lies (client/renderers/mine.ts), by its definition. */
+export const MINE_LOOKS = new Registry<MineLook>("mine look").add(...MINE_LOOK_DEFS);
+/** How something burning looks (a flare: client/systems/flares.ts), by its area. */
+export const BURN_LOOKS = new Registry<BurnLook>("burn look").add(...BURN_LOOK_DEFS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
@@ -87,3 +95,4 @@ export const CLOUD_CANISTER = "smoke";
 export { FIRE_STYLES, type FireStyle } from "./fire-styles";
 export { WORLD_ICON } from "./icons";
 export type * from "./types";
+export type { BurnLook, MineLook } from "./deployables/looks";

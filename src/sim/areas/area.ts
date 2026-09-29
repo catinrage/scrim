@@ -33,6 +33,7 @@ import { TICK_DT } from "../types";
 import type { GameMap } from "../game-map";
 import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/entity";
 import type { World } from "../world/world";
+import { applyArea } from "./apply";
 import { driftArea } from "./drift";
 import { emptyFlood, floodFrom, floodReach } from "./flood";
 import type { AreaDef, AreaEntity } from "./types";
@@ -169,4 +170,6 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   if (def.carve) pruneCarves(a);
   if (def.drift) driftArea(ctx, a, def.drift);
   reflood(ctx.map, a, def);
+  // What it doses on the bodies inside it (sim/areas/apply.ts): a flare's spotting (later fire's burning, gas).
+  if (def.apply) applyArea(ctx, a, def.apply, areaExtent(a).radius);
 }

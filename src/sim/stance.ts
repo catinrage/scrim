@@ -76,8 +76,12 @@ export function stepStance(ctx: SimContext, s: Soldier, cmd: Command): void {
   const want = hasButton(cmd.buttons, BUTTON.Crouch);
   if (want !== hasButton(s.buttons, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / CROUCH.time;
-  s.crouch = want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  // Planting something (a deploy's channel: a mine in the dirt, a box on a wall's foot) is done kneeling (Phase 5).
+  s.crouch = want || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
 }
+
+/** It kneels whatever its button says: planting a deployable (sim/items/deploy.ts: the channel of a deploy action). */
+const kneels = (s: Readonly<Pick<Soldier, "busy">>): boolean => s.busy?.what === "deploy";
 
 /** Top speed `top` (m/s: running or walking with the item in hand) as the stance allows: down to CROUCH.speed of `run`. */
 export function stanceSpeed(s: Readonly<Pick<Soldier, "crouch">>, top: number, run: number): number {

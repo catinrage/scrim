@@ -72,6 +72,10 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   portalClose: { entityId: 40, owner: BOT, end: 0, x: 12, y: 3, nx: 0, ny: 1, reason: "moved" },
   portalFizzle: { owner: BOT, end: 1, item: "portal-gun", x: 12, y: 3, z: 1.2, nx: 0, ny: 0, nz: 1 },
   transit: { id: BOT, what: "soldier", from: 40, to: 41, x: 12, y: 3.3, z: 0, x2: 20, y2: 8.3, z2: 0, turn: 0 },
+  mineArmed: { entityId: 50, def: "ap-mine", item: "ap-mine", owner: BOT, x: 12, y: 4, z: 0 },
+  mineTrip: { entityId: 50, def: "ap-mine", item: "ap-mine", by: ME, x: 12, y: 4, z: 0, delay: 0.45, bound: 0.9 },
+  mineHit: { entityId: 50, def: "ap-mine", attackerId: ME, source: "carbine", x: 12, y: 4, z: 0.03, damage: 34, hpLeft: 0 },
+  mineSpotted: { entityId: 50, def: "ap-mine", team: 0, by: ME, x: 12, y: 4 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -140,6 +144,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   portalClose: ["portal"],
   portalFizzle: ["portal"],
   transit: ["portal"],
+  mineArmed: [],
+  mineTrip: [],
+  mineHit: [],
+  mineSpotted: [],
 };
 
 describe("sim events → sound cues", () => {

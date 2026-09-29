@@ -38,9 +38,9 @@ export type CycleStyleId = "pump" | "bolt";
 /**
  * What its Fire looks like (FIRE_STYLES, client/looks/fire-styles.ts): `suppressed` is a gun through a can; `energy`
  * a launcher of energy bolts (the portal gun: no flash, casing or smoke of its own; its bolt and its splash are its
- * projectile's look, client/looks/portal/).
+ * projectile's look, client/looks/portal/); `deploy` something planted (a mine: its dust and its look's renderer).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "energy" | "deploy";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */

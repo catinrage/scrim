@@ -29,6 +29,8 @@ import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
+import { DEPLOYABLE_AREAS, DEPLOYABLE_ITEMS, DEPLOYABLE_PROFILES, DEPLOYABLE_PROJECTILES, MINE_DEFS } from "./deployables";
+import type { MineDef } from "../deployables/types";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 
@@ -68,9 +70,17 @@ export const BOT_DIFFICULTIES = new Registry<BotDifficultyDef>("bot difficulty")
 AMMO.add(...PORTAL_AMMO);
 ITEMS.add(...PORTAL_ITEMS);
 PROJECTILES.add(...PORTAL_PROJECTILES);
+// appended (Phase 5: the deployables, content/deployables.ts): the mines, the satchel and the flare; what the satchel and
+// the flare fly as, the flare's light, and a mine as a body
+ITEMS.add(...DEPLOYABLE_ITEMS);
+PROJECTILES.add(...DEPLOYABLE_PROJECTILES);
+AREAS.add(...DEPLOYABLE_AREAS);
+PROFILES.add(...DEPLOYABLE_PROFILES);
+/** The mines: AP, AT, the tripwire (sim/deployables/). */
+export const MINES = new Registry<MineDef>("mine").add(...MINE_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, MINES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);
