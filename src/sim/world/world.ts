@@ -78,11 +78,6 @@ export class World {
     this.rebuild();
   }
 
-  /** Every entity, in id order (the removed ones of this phase included: check `dead`). */
-  get entities(): readonly Entity[] {
-    return this.host.state.entities;
-  }
-
   /**
    * Put a new entity of `kind` into the world: the next id, the header's
    * fields and the kind's own, in the order the caller wrote them (one
