@@ -8,7 +8,7 @@
  * these show items that are only data taking part.
  */
 import { describe, expect, test } from "bun:test";
-import { hintsOf } from "../src/sim/bots";
+import { hintsOf } from "../src/sim/bot-arms";
 import { CATEGORIES, ITEMS } from "../src/sim/content";
 import { held } from "../src/sim/items/inventory";
 import type { HitscanAction, ItemDef } from "../src/sim/items/types";
