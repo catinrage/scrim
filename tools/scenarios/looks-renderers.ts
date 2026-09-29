@@ -23,11 +23,11 @@ type Snap = (name: string) => Promise<void>;
 const TIMES = ["noon", "golden", "night"] as const;
 /** Real seconds the paused client runs after the hour changes: the eye adapts (systems/sky.ts, 1.5/s to the dark). */
 const ADAPT_FRAMES = 90;
-/** The spawn's racks (Dust Yard, west wall: carbine, longshot, scattergun) and where the player stands at them. */
-const RACKS = { x: 1.5, y: 16.5, stand: { x: 3.6, y: 16.5 } } as const;
-/** Open courtyard sand for the weapons on the floor, and the grenade yard's open ground for the throws. */
-const FLOOR = { x: 24.5, y: 13.5 } as const;
-const YARD = { x: 50.5, y: 41.5 } as const;
+/** The spawn's racks (Dust Yard, west wall: carbine, longshot, scattergun) and where the player stands at them (E's reach). */
+const RACKS = { x: 1.5, y: 16.5, stand: { x: 2.6, y: 16.5 } } as const;
+/** The range's open earth between the 20 m and 35 m dummies: weapons on the floor, and grenades thrown east from YARD. */
+const FLOOR = { x: 30.5, y: 38.9 } as const;
+const YARD = { x: 27.5, y: 40.5 } as const;
 /** Grenades in the world (page JS). */
 const PROJECTILES = `__echo.game.sim.state.entities.filter((e) => e.kind === "projectile")`;
 
@@ -62,6 +62,8 @@ async function toss(page: Page, kind: Weapon, x: number, y: number): Promise<voi
   await hold(page, 0.3, { buttons: FIRE });
   await stepUntil(page, `${PROJECTILES}.length > ${before}`, 0.6);
   await holdFuses(page);
+  // The next grenade's arc would lie over this one: the carbine in hand while it flies.
+  await run(page, `void __echo.arm("carbine")`);
 }
 
 /** The range: three rounds into the 5 m dummy (it wobbles), one into the 10 m one (it falls). */
@@ -73,15 +75,15 @@ async function range(page: Page, snap: Snap, id: number): Promise<void> {
     const start = (await run(page, `__echo.game.sim.soldier(${id}).shotCount`)) as number;
     await stepUntil(page, `__echo.game.sim.soldier(${id}).shotCount >= ${start + n}`, 2, { buttons: FIRE });
   };
-  await shots(3);
+  await shots(2);
   await hold(page, 0.08);
-  await atTimes(page, snap, "range-wobble", [9.5, 38.8, 5]);
+  await atTimes(page, snap, "range-wobble", [9.5, 37.7, 4]);
   await run(page, `(() => { const d = __echo.game.sim.state.entities.find((e) => e.kind === "dummy" && Math.abs(e.x - 14.5) < 0.1); d.hp = 1; })()`);
   await run(page, `__echo.setAim(14.5, 41.5)`);
   await hold(page, 0.2);
   await shots(1);
   await hold(page, 0.2);
-  await atTimes(page, snap, "range-falling", [12, 39.5, 9]);
+  await atTimes(page, snap, "range-falling", [14.2, 41.3, 4]);
   await hold(page, 1.2);
   await atTimes(page, snap, "range-down", [13.5, 39.5, 13]);
 }
@@ -91,13 +93,14 @@ async function racks(page: Page, snap: Snap, id: number): Promise<void> {
   await place(page, id, RACKS.stand.x, RACKS.stand.y, Math.PI, "carbine");
   await run(page, `__echo.setAim(${RACKS.x}, ${RACKS.y})`);
   await hold(page, 0.3);
-  await atTimes(page, snap, "racks", [RACKS.x + 1.2, RACKS.y, 8]);
+  await atTimes(page, snap, "racks", [RACKS.x + 1.4, RACKS.y, 7.5]);
+  await atTimes(page, snap, "rack-close", [RACKS.x + 0.5, RACKS.y, 3]);
   await hold(page, 0.1, { buttons: 8 });
   await hold(page, 0.6);
   const racked = (await run(page, `__echo.game.sim.state.entities.filter((e) => e.kind === "pickup" && e.rack >= 0 && e.x < 3).length`)) as number;
   console.log(`[renderers] racked guns at spawn A after taking one: ${racked}`);
   if (racked !== 2) fail(`the player should have taken one of spawn A's three guns (${racked} left)`);
-  await atTimes(page, snap, "rack-taken", [RACKS.x + 0.9, RACKS.y, 4]);
+  await atTimes(page, snap, "rack-taken", [RACKS.x + 0.5, RACKS.y, 3]);
 }
 
 /** Five guns dropped with G round the courtyard's sand, the player stepping back. */
@@ -109,50 +112,61 @@ async function floor(page: Page, snap: Snap, id: number): Promise<void> {
     await run(page, `__echo.debugStep(0.05, 60, { buttons: __echo.BUTTON.Drop })`);
     await run(page, `__echo.debugStep(0.05)`);
   }
-  await place(page, id, FLOOR.x - 3.2, FLOOR.y + 0.4, 0, "carbine");
+  await place(page, id, FLOOR.x - 3.4, FLOOR.y + 0.6, 0, "carbine");
   await run(page, `__echo.setAim(${FLOOR.x}, ${FLOOR.y})`);
   await hold(page, 1.5);
   const loose = (await run(page, `__echo.game.sim.state.entities.filter((e) => e.kind === "pickup" && e.rack < 0).length`)) as number;
   console.log(`[renderers] weapons on the floor: ${loose}`);
   if (loose < guns.length) fail(`${guns.length} guns should lie on the floor (${loose})`);
-  await atTimes(page, snap, "floor", [FLOOR.x, FLOOR.y, 5]);
-  await atTimes(page, snap, "floor-play", [FLOOR.x - 1, FLOOR.y, 14]);
+  const mid = (await run(page, `(() => { const d = __echo.game.sim.state.entities.filter((e) => e.kind === "pickup" && e.rack < 0 && Math.hypot(e.x - ${FLOOR.x}, e.y - ${FLOOR.y}) < 4);
+    return [d.reduce((a, e) => a + e.x, 0) / d.length, d.reduce((a, e) => a + e.y, 0) / d.length]; })()`)) as [number, number];
+  await atTimes(page, snap, "floor", [mid[0], mid[1], 4.2]);
 }
 
-/** Grenades in flight, bouncing, rolling and at rest; a smoke canister as its cloud starts. */
+/** The newest grenade's view: the camera over it (its height's lean to the screen centre is small at 3 m), `view` m tall. */
+async function onNewest(page: Page, view: number): Promise<[number, number, number]> {
+  const at = (await run(page, `(() => { const g = ${PROJECTILES}.at(-1); return g ? [g.x, g.y] : null; })()`)) as [number, number] | null;
+  if (!at) fail("no grenade in the world to look at");
+  return [at?.[0] ?? YARD.x, at?.[1] ?? YARD.y, view];
+}
+
+/** Grenades in flight, bouncing, rolling and at rest; a smoke canister as its cloud starts; all of it at play zoom. */
 async function grenades(page: Page, snap: Snap, id: number): Promise<void> {
-  const view: [number, number, number] = [YARD.x + 3, YARD.y, 6.5];
   await place(page, id, YARD.x, YARD.y, 0, "carbine");
   await hold(page, 0.2);
   const bounces = () => run(page, `(__echo.ext.effects.stats().events.bounce || 0)`) as Promise<number>;
-  await toss(page, "he", YARD.x + 5, YARD.y - 1);
-  await hold(page, 0.12);
-  await atTimes(page, snap, "he-flight", view);
+  const settled = `${PROJECTILES}.every((e) => e.resting)`;
+  await toss(page, "he", YARD.x + 5.5, YARD.y + 0.6);
+  await hold(page, 0.3);
+  await atTimes(page, snap, "he-flight", await onNewest(page, 3));
   const b0 = await bounces();
   await stepUntil(page, `(__echo.ext.effects.stats().events.bounce || 0) > ${b0}`, 2);
-  await atTimes(page, snap, "he-bounce", view);
-  await hold(page, 0.12);
-  await atTimes(page, snap, "he-rolling", view);
-  await stepUntil(page, `${PROJECTILES}.every((e) => e.resting)`, 4);
+  await atTimes(page, snap, "he-bounce", await onNewest(page, 3));
+  await hold(page, 0.1);
+  await atTimes(page, snap, "he-rolling", await onNewest(page, 2.5));
+  await stepUntil(page, settled, 4);
   await hold(page, 0.3);
-  await atTimes(page, snap, "he-rest", view);
-  await toss(page, "flash", YARD.x + 4.5, YARD.y + 1);
-  await hold(page, 0.14);
-  await atTimes(page, snap, "flash-flight", view);
-  await stepUntil(page, `${PROJECTILES}.every((e) => e.resting)`, 4);
+  await atTimes(page, snap, "he-rest", await onNewest(page, 2.5));
+  await toss(page, "flash", YARD.x + 4.5, YARD.y + 1.4);
+  await hold(page, 0.25);
+  await atTimes(page, snap, "flash-flight", await onNewest(page, 3));
+  await stepUntil(page, settled, 4);
   await hold(page, 0.3);
-  await atTimes(page, snap, "flash-rest", view);
-  await toss(page, "smoke", YARD.x + 3.5, YARD.y - 2);
+  await atTimes(page, snap, "flash-rest", await onNewest(page, 2.5));
+  await toss(page, "smoke", YARD.x + 6.5, YARD.y - 0.8);
   const b1 = await bounces();
   await stepUntil(page, `(__echo.ext.effects.stats().events.bounce || 0) > ${b1}`, 2);
   await hold(page, 0.06);
-  await atTimes(page, snap, "smoke-rolling", view);
+  const rolling = await onNewest(page, 2.5);
+  await atTimes(page, snap, "smoke-rolling", rolling);
   await stepUntil(page, `(__echo.ext.effects.stats().events.smoke || 0) > 0`, 4);
   await hold(page, 0.15);
-  await atTimes(page, snap, "smoke-canister", view);
-  const left = (await run(page, `JSON.stringify(${PROJECTILES}.map((e) => ({ def: e.def, resting: e.resting })))`)) as string;
+  const cloud = (await run(page, `(() => { const c = __echo.game.sim.state.smokes.at(-1); return c ? [c.originX ?? c.x, c.originY ?? c.y] : null; })()`)) as [number, number] | null;
+  if (!cloud) fail("the smoke grenade started no cloud");
+  await atTimes(page, snap, "smoke-canister", [cloud?.[0] ?? rolling[0], cloud?.[1] ?? rolling[1], 2.5]);
+  const left = (await run(page, `JSON.stringify(${PROJECTILES}.map((e) => ({ def: e.def, resting: e.resting, x: +e.x.toFixed(2), y: +e.y.toFixed(2) })))`)) as string;
   console.log(`[renderers] grenades at rest: ${left}`);
-  await atTimes(page, snap, "grenades-play", [YARD.x + 2.5, YARD.y, 14]);
+  await atTimes(page, snap, "all-play", [FLOOR.x + 1, FLOOR.y + 0.8, 13]);
 }
 
 export const renderers: Scenario = async (page, snap) => {
@@ -170,8 +184,8 @@ export const renderers: Scenario = async (page, snap) => {
 };
 
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0;
-/** Where the floor of grenades and guns lies (the courtyard), and where the player throws from. */
-const PERF = { x: 24.5, y: 13.5 } as const;
+/** Where the floor of grenades and guns lies (the range's open earth; the player throws from 4 m west of it). */
+const PERF = { x: 31.5, y: 40.0 } as const;
 
 interface Bench {
   gpu: { medians: Record<string, number>; details: Record<string, number> };
