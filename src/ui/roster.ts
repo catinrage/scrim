@@ -2,19 +2,16 @@
  * Bots from the sandbox panel (PLAN §4 "Sandbox panel": add or remove per
  * team) through the sim's sandbox actions — `addSoldier` / `removeSoldier`,
  * the only writes the ui may make. Names and guns follow the game's roster
- * (client/game.ts addBots); the local player is never removed.
+ * (client/game.ts addBots, BOT_PRIMARIES: item ids); the local player is never
+ * removed.
  */
-import { MAX_BOTS_PER_TEAM } from "../client/game";
+import { BOT_PRIMARIES, MAX_BOTS_PER_TEAM } from "../client/game";
 import type { Sim } from "../sim/sim";
-import type { GunId, Team } from "../sim/types";
+import type { Team } from "../sim/types";
 
 const NAMES: Readonly<Record<Team, readonly string[]>> = {
   0: ["Hawk", "Falcon", "Kestrel", "Merlin", "Harrier", "Osprey", "Kite", "Hobby"],
   1: ["Viper", "Cobra", "Jackal", "Mamba", "Hyena", "Adder", "Krait", "Taipan"],
-};
-const GUNS: Readonly<Record<Team, readonly GunId[]>> = {
-  0: ["carbine", "scattergun", "longshot"],
-  1: ["carbine", "longshot", "scattergun"],
 };
 
 export { MAX_BOTS_PER_TEAM };
@@ -29,7 +26,7 @@ export function addBot(sim: Sim, team: Team): number {
   const taken = new Set(sim.state.soldiers.map((s) => s.name));
   const names = NAMES[team];
   const name = names.find((x) => !taken.has(x)) ?? `${names[n % names.length]} ${Math.floor(n / names.length) + 2}`;
-  const guns = GUNS[team];
+  const guns = BOT_PRIMARIES[team];
   return sim.addSoldier({ name, team, isBot: true, primary: guns[n % guns.length]! }).id;
 }
 

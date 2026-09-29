@@ -16,7 +16,8 @@ store, and the sim's queries go through the spatial hash (§5.2 P1 says what the
 P3b (with P3a), P4 (with P2.1, P3a.2) and P7c can start. P3a (item definitions and behaviours) has landed as well
 (§5.2 P3a): P3b can start now, and P4 once P2.1 lands. P2 (damage and status) has landed (§5.2 P2), with the
 flashbang rework, the whiteout hiding the HUD's world tags and hit zones: P4 can start, P5 after P4.1, P7d now, P8
-after P6b.
+after P6b. P3b (the inventory by categories) has landed (§5.2 P3b): P3c can start, P6b once P6a lands, P7a.2 once
+P7a.1 does, and plain Phase 3 guns once P7a.1 and P7b.1 do.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1748,6 +1749,75 @@ the packages after it need to know:
    (`arm()`), scenario kits and tests in the same commit.
 2. Client and UI: the HUD model (category strip, belts), `controls.ts` (`pinOut`), `aim.ts` (`ItemDef.aim`), the rig's
    item in hand, the roster; the ui scenarios' stills unchanged.
+
+*Landed* (`9f0fbde`, `426c893`, `3b71e12` the moves, `fda4765` P3b.1, `7f45a9e` P3b.2), as planned: the three moves
+first (`spread.ts`, `reload.ts`, `switching.ts` into `items/`, each a commit of its own), then P3b.1 in one step (the
+state's shape, its readers, the fixtures, the scenario kits and the tests together), `give` with it, then P3b.2 (the
+HUD's strip and belts; keys 5–7; the roster). The golden master matched byte for byte at every step (the view reads
+the hand through `heldDef` / `held` now), and the shot scenarios that show guns, grenades, pickups and the HUD
+(`gunplay`, `fx-guns`, `crouch-duel`; `ui-hud`, `ui-respawn`, `ui-layout`, `ui-panel` before and after each step) logged
+the same and stayed within their run-to-run noise; the other scenarios whose kits changed ran clean (`soldier-reload`,
+`soldier-switch`, `fight`, `sig-burst`, `flash-hud`; `audio` too, but for its tinnitus check, which fails on `main`
+before P3b as well). What the packages after it need to know:
+
+- **Where things are.** `src/sim/items/inventory.ts`: `ItemInstance` (`uid`, `def`, `count`, `mag`, `reserve`,
+  `ammo`, `mode`, `heat`, `spin`, `on`), `Busy`, `newItem(uids, id)` (fresh: full magazine, its reserve, its first
+  ammo), the queries every reader uses — `held(s)`, `heldDef(s)` (HANDS, bare hands with no action and the knife's
+  speed, when nothing is in hand), `handCategory`, `itemOf`, `inCategory`, `owns`, `pickOf`, `nextOnBelt`,
+  `carried` (a stack with one left, or anything with infinite ammo), `categoryOf` / `categoryIndex` / `categoryAt` /
+  `onBelt` —, `stow` / `unstow`, `bestItem`, `lastFallback`, `fillKit`. `items/switching.ts`: `equip`, `switchTo`,
+  `cycleCategory` (the wheel), `handleSwitching` (a key; a belt's key again; the wheel; Q), `useUp` (a kind used up in
+  hand: the next of it after `redraw`, else the belt's next kind, else what was held before, else the best).
+  `sim/pickup.ts`: G (`dropHeld`), E (`pickUp`), `give` and the swap they share (`receive`: onto a belt's stack of
+  the same kind up to `stack`, else into the category — a full one lets go of its pick, tossed if `droppable`, gone
+  if not). `sim/loadout.ts`: `heldItem` (the gun or blade in hand: a belt's stack is not one), `setScope`,
+  `resetLoadout`, and the tests' and debug API's shortcuts `putIn` / `holdNow` / `armWith` (no event, nothing
+  drops). `content/kits.ts`: `SANDBOX_KIT` (the primary a soldier asks for or the Carbine, then the sidearm, the knife
+  and one of each grenade) and `RACK_DEFAULTS` — data, so no code names an item; P6b's Sandbox mode takes them.
+- **The state.** `Soldier.items / hand / lastHand / picks / busy` (P3b's block at the end) replace `slots`,
+  `grenades`, `grenadeKind`, `activeSlot`, `lastSlot`; `SimState.nextItemUid` (uids never shift a soldier's or an
+  entity's id; the map's racks take the first ones at populate, so a reset repeats them all). `picks` has one entry per
+  category (NO_ITEM = -1: none). A belt's kind used up stays at count 0 until the next spawn. A dead soldier whose gun
+  flew holds nothing (`hand` NO_ITEM: `heldDef` is HANDS; the HUD shows the last live model, `heldWhileDown`).
+  `Slot`, `SLOT` and `SLOT_COUNT` are gone from `sim/types.ts`; `SoldierInit.primary` and `spawnPrimary` are item ids.
+- **Where it differs from §3.5.** Q goes to `lastHand` by raising its category's pick (the same item, since a
+  category's pick is set whenever something of it is raised; it only differs from today's "last slot" when a belt kind
+  left at 0 is the one Q remembers, which counted ammo never leaves in hand). The best thing to hold (G, a belt run
+  dry) is the primary, a heavy weapon, the sidearm, the knife (`BEST`); Q's fallback is §3.5's order (`LAST`).
+  `give` raises what it gives unless it only topped up a stack (the picker wants the gun in hand; P3c's
+  `Command.item` can choose otherwise). Keys 1–4 always show on the HUD's strip, 5–7 only while they hold something.
+- **Commands and events.** `Command.slot` is any category index (sanitised to `CATEGORIES`; the worn one and empty
+  ones do nothing); keys 5–7 are bound (`slot5`–`slot7`). `switch.slot` widened to a category index. Appended:
+  `give` { soldierId, item } (then `drop` and `switch` as they happen), and the sandbox action `Sim.give(id, item)`.
+  `pickup` / `drop` / `switch` still carry `WeaponId`s through `weaponId` (legacy.ts shrank to `weaponId`,
+  `grenadeItem`, `grenadeKind` and the client's `legacyWeapon` / `heldWeapon` / `heldThrow` / `readyThrow`; `slotOf`
+  is gone): P7a widens them when the looks read items by id.
+- **Pickups** carry the very instance let go of (`PickupEntity.item: ItemInstance`, its uid kept), a rack or item spawn
+  a fresh one (`RackEntity.weapon: ItemId`; item spawns take any droppable item). `createRacks(ctx)`,
+  `placeRack(ctx, …)`, `Spawner = (ctx, placement)`.
+- **Test items need no casts**: `arm(sim, s, id)` (tests/sim-fixtures.ts, over `armWith`) puts any item — a
+  `test-…` one included — in hand; `slotItem`, `handSlot`, `holdSlot`, `raise`, `belt` / `setBelt`, `lastSlot` /
+  `setLastSlot`, `emptySlot` read and set the inventory as tests used to poke the old fields. Scenario kits use the
+  debug API's `__echo.arm(item, fields?, id?)`, `stow`, `pick`, `held`, `carried(category, id?)`.
+- **The client.** The HUD model is `strip` (a key per category: 1–4 always, dimmed when empty) and `belts` (a row of
+  chips per belt carried, a chip per kind: `SHORT_NAME` or the item's name, its glyph when the kill feed has one), with
+  `throws` / `nextKey` for the hint; names, magazines and reloads come from `ITEMS` and `reloadOf` (the HUD no longer
+  reads `WEAPONS`: the rig's grips and reloads and the effects' blood scale are its last readers, P7a's). `aim.ts`
+  aims at the floor for items whose `aim` is "floor"; `pinOut` is a throw in hand with the pin out. The rig still keys
+  its grips by `WeaponId` (`heldWeapon`; an item it does not know is drawn as empty hands); the roster names item ids.
+- **For P3c.** Weight (`load()`) reads `s.items`; `ItemDef.bot` replaces the bots' `BOT` tables in `bots.ts`, whose
+  weapon choice (`weaponSlot`) is still today's three categories (`PRIMARY`, `SIDEARM`, `MELEE`) — make it "the best
+  usable item for this distance" over `s.items`. `Command.item` should raise through `equip(ctx, s, it, held(s))` (the
+  rest follows: Q, the pick, the draw). `busy` is there, null. The throw reaches the soldier (`Wielder.soldier`) only
+  to `useUp` its belt; a behaviour that uses a stack up (consume, deploy) can call `useUp` the same way. Refilling
+  reserves is `it.reserve = def.ammo.reserve` over `s.items`.
+- **For the Phase 3 guns.** In the inventory a gun is one `ItemDef` in its category (a primary's key is 1, a heavy's
+  5): it lies on racks and item spawns (`params.item`), drops, swaps and is given (`Sim.give`) with nothing to write
+  in the sim, and the HUD shows it by its name. What still stands in the way is the legacy id the events carry:
+  `shot`, `bullet`, `reload`, `switch`, `pickup`, `drop` … name it through `weaponId`, which refuses anything but
+  today's eight and `test-…` ids (by design: the client could not look it up) — P7a widens those fields to `ItemId`
+  as the looks read items by id; then the rig's grips and reload keys (P7a.2), the bots' tables (P3c) and the HUD's
+  glyph (drawn only for today's eight until the icons registry lands).
 
 **P3c — Items: extensions (F3)** (items agent, M; after P3b)
 1. Weight (`load()`); refilling reserves; `ItemDef.bot` replaces `BOT.range / fireRange / burst`; the bots' weapon

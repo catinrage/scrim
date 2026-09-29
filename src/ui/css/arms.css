@@ -1,7 +1,7 @@
 /* ----------------------------------------------------------------- arms */
-/* Bottom right: the slot keys, magazine │ reserve, the weapon, the reload bar, grenade chips (split from hud.css). */
+/* Bottom right: the key strip, magazine │ reserve, the weapon, the reload bar, the belts' chips (split from hud.css). */
 
-/* Slots, magazine │ reserve, weapon, grenades */
+/* Keys, magazine │ reserve, weapon, belts */
 .hud-arms {
   right: var(--gutter);
   display: flex;
@@ -147,7 +147,7 @@
   opacity: 1;
 }
 
-.hud-grenades {
+.hud-belt {
   display: flex;
   gap: 0.4rem;
   margin-top: 0.25rem;
@@ -155,7 +155,7 @@
   transition: opacity var(--dur) ease;
 }
 
-.hud-grenades.is-active {
+.hud-belt.is-active {
   opacity: 1;
 }
 
