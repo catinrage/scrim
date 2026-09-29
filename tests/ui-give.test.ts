@@ -17,10 +17,10 @@ import { familyOf, giveFamilies, GIVE_FAMILIES, OTHER_FAMILY } from "../src/ui/g
 import { addAt, belt, rangeSim, setBelt, slotItem, SLOT } from "./sim-fixtures";
 
 describe("the Give picker's list", () => {
-  test("every item there is, once, by family in the list's order; test-only items left out", () => {
+  test("every item there is, once, by family in the list's order; test-only and mounted items left out", () => {
     const families = giveFamilies();
     const listed = families.flatMap((f) => f.items.map((i) => i.id));
-    const real = ITEMS.all.filter((d) => !d.id.startsWith(TEST_PREFIX)).map((d) => d.id);
+    const real = ITEMS.all.filter((d) => !d.id.startsWith(TEST_PREFIX) && !d.tags.includes("mounted")).map((d) => d.id);
     expect([...listed].sort()).toEqual([...real].sort());
     expect(new Set(listed).size).toBe(listed.length);
     const order = [...GIVE_FAMILIES.map((f) => f.label), OTHER_FAMILY];

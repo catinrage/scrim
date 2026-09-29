@@ -18,6 +18,7 @@ import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
+import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS } from "./emplacements/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -31,6 +32,9 @@ export const PROJECTILE_LOOKS = new Registry<ProjectileLook>("projectile look").
 
 /** The look of what flies as projectile definition `def` (undefined: none — a grenade is its item's look, a test round none). */
 export const projectileLookOf = (def: string | null | undefined): ProjectileLook | undefined => (def ? PROJECTILE_LOOKS.find(def) : undefined);
+// appended (the emplacements: client/looks/emplacements/)
+ICONS.add(...EMPLACEMENT_ICONS);
+ITEM_LOOKS.add(...EMPLACEMENT_ITEM_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

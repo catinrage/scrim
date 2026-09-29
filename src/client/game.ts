@@ -254,6 +254,7 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    this.camera.baseHeight = s.cameraHeight;
     // Crouch: C held, or toggled (Settings › Controls); a change of mode stands the player up.
     const toggle = s.crouch === "toggle";
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();

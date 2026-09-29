@@ -393,6 +393,12 @@ export interface SimEventMap {
    * blows, shoves and deafness it dealt follow (`hit`, `status`); `mountId` a mount's (see the header).
    */
   backblast: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; length: number; arc: number; wall: number; reflected: number; mountId?: number };
+  // appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * A soldier took seat `seat` of entity `entityId` (`taken`: an MG nest's gunner, a mortar's crew), or left it —
+   * `reason` "left" (E), "moved" (to another seat of it), "died", "gone" (it left the game). Where it stands (x, y).
+   */
+  seat: { soldierId: number; entityId: number; seat: number; taken: boolean; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

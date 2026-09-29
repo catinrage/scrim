@@ -45,6 +45,8 @@ export class Camera {
   viewHeight = BASE_VIEW_HEIGHT;
   /** Tunable in the sandbox. */
   height = CAMERA_HEIGHT;
+  /** Where `height` eases to (a seat's view pulls the camera up: client/systems/seats.ts); the settings' height otherwise. */
+  baseHeight = CAMERA_HEIGHT;
   baseViewHeight = BASE_VIEW_HEIGHT;
   lookAhead = LOOK_AHEAD;
   lookAheadMax = LOOK_AHEAD_MAX;
@@ -98,6 +100,7 @@ export class Camera {
     this.kickX = damp(this.kickX, 0, 18, dt);
     this.kickY = damp(this.kickY, 0, 18, dt);
     this.viewHeight = damp(this.viewHeight, this.baseViewHeight, 3, dt);
+    this.height = damp(this.height, this.baseHeight, 3, dt);
   }
 
   view(): CameraView {

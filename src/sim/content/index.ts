@@ -17,6 +17,7 @@ import type { ActorDef, TeamDef } from "../teams/types";
 import type { ProjectileDef } from "../projectiles/types";
 import type { AreaDef } from "../areas/types";
 import type { BotDifficultyDef } from "../bot-difficulty";
+import type { EmplacementDef } from "../seats/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
@@ -24,6 +25,7 @@ import { AREA_DEFS } from "./areas";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
+import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS } from "./emplacements";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -74,8 +76,14 @@ PROJECTILES.add(...PORTAL_PROJECTILES);
 /** The bodies soldiers fight in: the soldier (later zombies, hostages). */
 export const ACTORS = new Registry<ActorDef>("actor").add(...ACTOR_DEFS);
 
+// appended (the emplacements, content/emplacements.ts): the mounted weapons, their rounds, the nests and pits
+AMMO.add(...EMPLACEMENT_AMMO);
+ITEMS.add(...EMPLACEMENT_ITEMS);
+/** What the map's crewed placements stand for: an MG nest, a mortar pit (seats and mounts: sim/seats/). */
+export const EMPLACEMENTS = new Registry<EmplacementDef>("emplacement").add(...EMPLACEMENT_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

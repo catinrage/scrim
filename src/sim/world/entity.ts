@@ -14,6 +14,7 @@
  */
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
+import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
 
 /** A kind's id: "dummy", "pickup", "rack", "projectile" (later "area", "mine", "vehicle" …). */
@@ -159,6 +160,12 @@ export interface EntityKindDef<E extends Entity = Entity> {
   // appended (foundation P5: areas, sim/areas/)
   /** It hides what lies behind it (a smoke cloud: the world's `sightBlockers`). Absent: it never does. */
   blocksSight?(e: E): boolean;
+  // appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * Its seats and mounts (an emplacement's definition, later a vehicle's): soldiers man it (sim/seats/seats.ts) and
+   * its record carries `seats` and `mounts` (sim/seats/types.ts CrewedEntity). Absent: nobody sits in it.
+   */
+  crew?(e: E): CrewDef;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

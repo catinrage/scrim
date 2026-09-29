@@ -3,6 +3,7 @@ import { SYSTEM_FACTORIES } from "../src/client/systems";
 import { AUDIO_SYSTEMS } from "../src/client/systems/registry-audio";
 import { EFFECTS_SYSTEMS } from "../src/client/systems/registry-effects";
 import { LOOKS_SYSTEMS } from "../src/client/systems/registry-looks";
+import { EMPLACEMENT_SYSTEMS } from "../src/client/systems/registry-emplacements";
 import { PERF_SYSTEMS } from "../src/client/systems/registry-perf";
 import { SOLDIER_SYSTEMS } from "../src/client/systems/registry-soldier";
 import { UI_SYSTEMS } from "../src/client/systems/registry-ui";
@@ -29,7 +30,7 @@ describe("per-track registries", () => {
   });
 
   test("systems come in track order, sky first, with unique names", () => {
-    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS];
+    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS, EMPLACEMENT_SYSTEMS];
     expect(SYSTEM_FACTORIES).toEqual(lists.flat());
     const names = SYSTEM_FACTORIES.map((f) => f().name);
     expect(new Set(names).size).toBe(names.length);

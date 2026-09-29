@@ -56,7 +56,7 @@ describe("item spawns", () => {
     expect(sim.world.verify()).toEqual([]);
   });
 
-  test("an item the sim cannot hand out yet makes nothing, and neither do the kinds without a spawner", () => {
+  test("an item the sim cannot hand out yet makes nothing, and neither do the kinds without a spawner (mg: an emplacement)", () => {
     const sim = new Sim(
       rangeWith([
         item(10.5, 3.5, "knife"),
@@ -69,7 +69,10 @@ describe("item spawns", () => {
       { seed: 1 },
     );
     expect(racks(sim)).toHaveLength(1);
-    expect(Object.keys(SPAWNERS)).toEqual(["item"]);
+    expect(Object.keys(SPAWNERS)).toEqual(["item", "mg", "mortar"]);
+    // The `mg` placement is an emplacement now (sim/seats/emplacement.ts); the car still nothing.
+    expect(sim.state.entities.filter((e) => e.kind === "emplacement").map((e) => [e.x, e.y])).toEqual([[20.5, 5.5]]);
+    expect(sim.state.entities.filter((e) => e.kind !== "emplacement" && e.kind !== "rack" && e.kind !== "pickup")).toEqual([]);
   });
 
   test("Dust Valley's item placements stand as item spawns, each holding its gun, and shift no soldier's id", () => {

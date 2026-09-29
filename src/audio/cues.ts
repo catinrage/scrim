@@ -297,6 +297,8 @@ const HANDLERS: Handlers = {
   portalFizzle(e, w, out) {
     out.push(cue("portal", e.x, e.y, { z: e.z, variant: "fizzle", amount: e.end, local: e.owner === w.localId }));
   },
+  // Manning or leaving a gun (sim/seats/): its foley is the mount's look's (the emplacements' audio).
+  seat: silent,
   transit(e, w, out) {
     // Heard where it comes out; a round or a grenade quieter than a body.
     const soldier = e.what === "soldier";

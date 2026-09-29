@@ -10,7 +10,7 @@ import { angleDiff, clamp, damp } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import { itemAnchors, type ItemLook } from "../looks";
 import type { ActionPose } from "./actions";
-import { BODY, MAG_STATE, type LivePose } from "./body";
+import { BODY, MAG_STATE, type LivePose, type MountHands } from "./body";
 import { weaponPoint, type HoldPlacement, type WPoint } from "./holds";
 import { solveTwoBoneTo } from "./ik";
 import type { HandBlend, HandRef } from "./keys";
@@ -56,6 +56,9 @@ export interface ArmsInput {
   /** The item in hand and its mode (the model's mode is the layer's while it says so). */
   inHand: ItemId | null;
   mode: number | undefined;
+  // appended (the emplacements)
+  /** Seated at a mount: where its hands go (body space), over the hold's (null: its own hands). */
+  mount: MountHands | null;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -75,6 +78,7 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   hold,
   inHand: null,
   mode: undefined,
+  mount: null,
 });
 
 // Scratch (never re-entered).
@@ -132,6 +136,11 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
     weaponPoint(grip, gunYaw, gunPitch, support as WPoint, leftT);
   } else inFrameTo(leftT, frame, aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
   if (!shown) inFrameTo(rightT, frame, aim, 0.12, 0.26, 1.02);
+  // Seated at a gun or a tube: the hands on its grips.
+  if (a.mount) {
+    copy3(leftT, a.mount.left);
+    copy3(rightT, a.mount.right);
+  }
   // Ease the hands in the aim frame (turning never drags them), then add the recoil.
   const k = 1 - Math.exp(-HAND_RATE * dt);
   toFrameTo(local, frame, aim, leftT);
