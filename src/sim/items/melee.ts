@@ -53,7 +53,7 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
   const weapon = weaponId(def);
   // Where the blade is (lower crouched): the action's height standing, exactly.
   const blade = action.height - (w.soldier ? heldDrop(w.soldier) : 0);
-  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w) });
+  ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w), item: def.id });
   let best: Target | null = null;
   let bestD = Infinity;
   for (const t of targetsFor(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {

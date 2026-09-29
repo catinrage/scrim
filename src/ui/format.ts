@@ -5,22 +5,28 @@
  * What is in hand, its magazine and its reload come from the item's
  * definition (ITEMS) and the soldier's inventory (sim/items/inventory.ts).
  */
+import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, handCategory, heldDef, inCategory, owns } from "../sim/items/inventory";
-import { heldWeapon, legacyWeapon } from "../sim/items/legacy";
+import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { heldItem } from "../sim/loadout";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
-import { MAX_ARMOUR, MAX_HP, type DamageSource, type Team, type WeaponId } from "../sim/types";
+import { MAX_ARMOUR, MAX_HP, type Team } from "../sim/types";
 
 /** Team names and colours (the soldiers' crimson raiders and cobalt task force). */
 export const TEAM_NAME: Readonly<Record<Team, string>> = { 0: "Raiders", 1: "Task Force" };
 export const TEAM_CSS: Readonly<Record<Team, string>> = { 0: "#ff7556", 1: "#7eaaff" };
 
-/** Short labels of a belt's kinds (the HUD's chips); an item without one shows its name. */
-export const SHORT_NAME: Readonly<Record<string, string>> = { he: "HE", flash: "Flash", smoke: "Smoke" };
+/** A belt chip's label: its look's short one ("HE"), else the item's name. */
+export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
+
+/** The icon of what is in hand (its look's; null: nothing, or an item without a look). */
+export function heldIcon(s: Carrier): IconId | null {
+  const it = held(s);
+  return it ? (lookOf(it.def)?.icon ?? null) : null;
+}
 
 /** Keys 1–4 (today's slots: the primary, the sidearm, the knife, the grenades) are always on the strip, dimmed when empty; 5–7 only while they hold something. */
 export const ALWAYS_ON_STRIP = 4;
@@ -43,8 +49,8 @@ export interface BeltChip {
   /** The item's id. */
   kind: string;
   label: string;
-  /** Its silhouette (null: none drawn yet). */
-  glyph: WeaponId | null;
+  /** Its icon (its look's; null: an item without a look). */
+  glyph: IconId | null;
   /** Carried (Infinity with infinite ammo). */
   count: number;
   selected: boolean;
@@ -63,8 +69,8 @@ export interface HudModel {
   /** 0..1 bar fills. */
   hpFill: number;
   armourFill: number;
-  /** What is in hand (its glyph), null: nothing (or an item today's glyphs do not know). */
-  weapon: WeaponId | null;
+  /** The icon of what is in hand, null: nothing (or an item without a look). */
+  weapon: IconId | null;
   weaponName: string;
   /** The category in hand (its index; -1: nothing). */
   slot: number;
@@ -141,8 +147,8 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
     if (!c.cycles) continue;
     const chips = inCategory(s, c.index).map((it) => ({
       kind: it.def,
-      label: SHORT_NAME[it.def] ?? ITEMS.get(it.def).name,
-      glyph: legacyWeapon(it.def),
+      label: shortName(it.def),
+      glyph: lookOf(it.def)?.icon ?? null,
       count: rules.infiniteAmmo ? Infinity : it.count,
       selected: it.uid === s.hand,
     }));
@@ -164,7 +170,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     armour: Math.max(0, Math.round(s.armour)),
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
-    weapon: heldWeapon(s),
+    weapon: heldIcon(s),
     weaponName: def.name,
     slot: handCategory(s),
     hasAmmo,
@@ -250,7 +256,8 @@ export function respawnModel(s: Soldier, rules: SimRules): RespawnModel {
 /** Who and what killed the local soldier, for the respawn prompt. */
 export interface Killer {
   name: string;
-  source: DamageSource;
+  /** What killed (an item, "world"): its look's icon shows. */
+  source: string;
   /** The killer's team (-1: yourself, a dummy, or gone). */
   team: Team | -1;
 }

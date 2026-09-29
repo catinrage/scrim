@@ -132,8 +132,8 @@ export interface SimEventMap {
    * a category index: 0–3 mean what they meant, CATEGORIES has the rest).
    */
   switch: { soldierId: number; slot: number; from: WeaponId | null; to: WeaponId; drawTime: number };
-  /** Knife swing (hits arrive as `hit` / `impact`). */
-  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number };
+  /** Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). */
+  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string };
   /** Sniper scope level changed. */
   scope: { soldierId: number; level: number; mountId?: number };
   flashlight: { soldierId: number; on: boolean };
