@@ -9,11 +9,11 @@
  * knockback.
  */
 import { describe, expect, test } from "bun:test";
-import { blastPush, PUSH, pushVelocity } from "../src/sim/blast-push";
+import { blastPush, PUSH, pushVelocity } from "../src/sim/projectiles/blast-push";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import type { ProjectileEntity } from "../src/sim/grenades";
+import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { PickupEntity } from "../src/sim/drops";
 import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";

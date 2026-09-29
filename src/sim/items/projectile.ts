@@ -1,0 +1,52 @@
+/**
+ * The projectile behaviour (a launcher's Fire: foundation §3.5, §3.6 — an
+ * RPG, a grenade launcher, a mortar, later a tank's cannon): the trigger gate
+ * (sim/items/trigger.ts), then a round. A round is the `shot` (muzzle flash,
+ * sound, kick) and a projectile leaving the muzzle — the one its loaded
+ * ammunition names (`AmmoDef.projectile`: 40 mm HE or smoke, mortar shells),
+ * else its action's — along the aim through the cone and recoil of its
+ * `Aimed` part, at its action's speed and pitch (sim/projectiles/launch.ts:
+ * level, or solved to come down on the aim point), announced by `launch`.
+ * What it does in flight and when it goes off is its projectile definition's.
+ * The muzzle is pulled in by a wall in front of it, as a gun's is.
+ */
+import { AMMO, PROJECTILES } from "../content";
+import type { SimContext } from "../context";
+import { traceLine } from "../hitscan";
+import { aimedLaunch, launchProjectile } from "../projectiles/launch";
+import type { ActionBehaviour } from "./behaviours";
+import type { ItemInstance } from "./inventory";
+import { afterShot, coneOf, shotDirections } from "./spread";
+import { botPressOf, pullTrigger } from "./trigger";
+import type { ItemDef, ProjectileAction } from "./types";
+import { mountOf, type Wielder } from "./wielder";
+
+/** Launchers: the trigger gate, then a round from the magazine in hand. */
+export const projectileBehaviour: ActionBehaviour<ProjectileAction> = {
+  kind: "projectile",
+  onPress: false,
+  use: (ctx, w, item, def, action, button) => item !== null && pullTrigger(ctx, w, item, def, action, button, fireProjectile),
+  botPress: (action) => botPressOf(action.trigger),
+};
+
+/** Fire one round of `action` from `item` (the caller checked the trigger, timers and magazine). */
+export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action: ProjectileAction, item: ItemInstance): void {
+  const h = w.hands;
+  const z = w.muzzleZ;
+  const shotIndex = h.shotCount++;
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
+  const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
+  const aim = rays[0] ?? center;
+  item.mag--;
+  const flies = PROJECTILES.get(AMMO.find(item.ammo)?.projectile ?? action.projectile);
+  const cx = Math.cos(aim);
+  const cy = Math.sin(aim);
+  const wall = traceLine(ctx.map, w.x, w.y, z, cx, cy, 0, w.reach);
+  const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
+  const mx = w.x + cx * muzzle;
+  const my = w.y + cy * muzzle;
+  ctx.emit("shot", { soldierId: w.id, weapon: def.id, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer: false, spread: cone, ...mountOf(w) });
+  const v = aimedLaunch(ctx.map, flies, action.speed, action.pitch, { x: mx, y: my, z, aim, aimDist: Math.max(0, w.aimDist - muzzle), aimZ: w.aimZ });
+  launchProjectile(ctx, { def: flies.id, item: def.id, owner: w.id, team: w.team, ...v, angle: aim, soldierId: w.id, mountId: w.mountId });
+  afterShot(h, action);
+}

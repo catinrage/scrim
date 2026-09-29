@@ -1,0 +1,199 @@
+/**
+ * Projectiles as data (docs/design/foundation.md §3.6, F4): everything in
+ * flight — a thrown grenade, a rocket, a 40 mm round, a mortar shell — is
+ * one entity kind, `projectile` (sim/projectiles/projectile.ts), configured
+ * by a `ProjectileDef` in the PROJECTILES registry (src/sim/content). A
+ * definition says how it moves (its `motion`: MOTIONS, code), when it goes
+ * off (its fuse, arming and trigger) and what it does then (its `payload`:
+ * PAYLOADS, code, shared by projectiles and — later — mines, satchels,
+ * barrels and vehicles). Content fills these shapes; code never names a
+ * projectile.
+ */
+import type { AreaId, ProjectileId } from "../items/types";
+
+/** How it moves (MOTIONS, sim/projectiles/motions.ts). */
+export type MotionKind = "bounce" | "ballistic" | "rocket";
+
+/**
+ * The bounce motion's numbers (sim/projectiles/motion-bounce.ts: today's
+ * grenade physics, exact 2.5D flight in sub-steps).
+ */
+export interface BounceDef {
+  /** Physics steps per sim tick. */
+  readonly substeps: number;
+  /** Wall bounce: share of the normal speed kept, and share of the sliding speed lost. */
+  readonly wallRestitution: number;
+  readonly wallFriction: number;
+  /** Floor bounce: share of the vertical speed kept, and the Coulomb friction coefficient. */
+  readonly floorRestitution: number;
+  readonly floorFriction: number;
+  /** A bounce slower than this (m/s, vertical) ends the hopping: it rolls. */
+  readonly rollSpeed: number;
+  /** Contacts softer than this (m/s into the surface) make no sound (no `bounce` event). */
+  readonly quietImpact: number;
+}
+
+/** A rocket's motor (the rocket motion): it pushes along the rocket's heading for `burn` s, up to `top` m/s. */
+export interface ThrustDef {
+  /** m/s² along the heading while it burns. */
+  readonly accel: number;
+  /** s it burns from launch; then it coasts (gravity and drag). */
+  readonly burn: number;
+  /** m/s it stops pushing at. */
+  readonly top: number;
+  /** A little wobble of the push (radians either way), and how fast it swings (Hz). */
+  readonly wobble: number;
+  readonly wobbleRate: number;
+}
+
+/** Before it has flown `distance` m and `time` s it is not armed: what it strikes, it strikes as a dud. */
+export interface ArmDef {
+  readonly distance: number;
+  readonly time: number;
+}
+
+/** A shallow strike skips off (the ballistic motion): up to `count` times, off a surface met at less than `angle` (radians), keeping `keep` of its speed. */
+export interface SkipDef {
+  readonly count: number;
+  readonly angle: number;
+  readonly keep: number;
+}
+
+/**
+ * What sets it off besides its fuse: nothing ("fuse": HE, flashbangs), coming
+ * to rest ("rest-or-fuse": smoke), striking anything once armed ("impact":
+ * walls, floors, roofs, props and bodies — rockets, shells, 40 mm rounds, a
+ * Molotov's bottle), or a detonator ("command": a satchel, later).
+ */
+export type TriggerKind = "fuse" | "impact" | "rest-or-fuse" | "command";
+
+export interface ProjectileDef {
+  /** "he", "flash", "smoke"; later "molotov", "40mm-he", "rpg-rocket", "mortar-he" … */
+  readonly id: ProjectileId;
+  readonly motion: MotionKind;
+  /** m: its body (the bounce motion's ball; how near a body it strikes). */
+  readonly radius: number;
+  /** m/s². */
+  readonly gravity: number;
+  /** 1/s: the share of its speed lost per second (0 for grenades). */
+  readonly drag: number;
+  /** The bounce motion's numbers; also how it tumbles once its flight ends without going off (a dud). */
+  readonly bounce?: BounceDef;
+  /** The rocket motion's motor. */
+  readonly thrust?: ThrustDef;
+  /** The ballistic motion's skips (none: its first strike ends its flight). */
+  readonly skip?: SkipDef;
+  /** Arming (none: armed from launch). */
+  readonly arm?: ArmDef;
+  /** s from launch until it goes off by itself (-1: never). Rest-or-fuse: until it goes off at the latest. */
+  readonly fuse: number;
+  readonly trigger: TriggerKind;
+  /** m: once armed, it goes off when a body comes this near (a proximity fuze; none: never). */
+  readonly proximity?: number;
+  /** Strikes bodies (rockets, shells), or bounces off them (grenades). */
+  readonly hitsBodies: boolean;
+  /** rad/s it tumbles at when thrown as hard as a throw goes. */
+  readonly tumble: number;
+  readonly payload: PayloadDef;
+  /** s before it strikes to announce it (`incoming`: a mortar's whistle, an RPG's warning); none: never. */
+  readonly incoming?: number;
+}
+
+// ------------------------------------------------------------------ payloads
+
+/**
+ * How a bang deafens (sim/projectiles/bang.ts): whole within `near` m, none
+ * from `far`, `throughWall` of it with a wall between the bang and the ears.
+ */
+export interface BangDef {
+  readonly near: number;
+  readonly far: number;
+  readonly throughWall: number;
+  /** Weaker than this deafens nobody. */
+  readonly min: number;
+  /** The bang's least height for the wall test (m): at ear level a low wall does not muffle it, a wall does. */
+  readonly z: number;
+}
+
+/** An explosion (sim/projectiles/blast.ts): today's HE, later every explosive's. */
+export interface BlastPayload {
+  readonly kind: "blast";
+  /** Damage at the body, before armour, falling off linearly to 0 at `radius` (m, to the body's nearest point). */
+  readonly damage: number;
+  readonly radius: number;
+  /** The blast's centre above where it went off (m), and the torso height it must reach (the one line rule). */
+  readonly lift: number;
+  readonly bodyZ: number;
+  /** What it beats of facing armour (0..1). */
+  readonly penetration: number;
+  /** It shoves loose things (sim/projectiles/blast-push.ts), and blows a hole through smoke (sim/smoke-carve.ts). */
+  readonly push: boolean;
+  readonly carve: boolean;
+  /** Share of its damage the wall tiles it reaches take (0: none, as today's HE; sim/damage/tiles.ts). */
+  readonly tiles: number;
+  /** Its bang: `deafened` on everyone near (none: silent to the ears). */
+  readonly bang?: BangDef;
+}
+
+/** A flashbang's light (sim/projectiles/flash.ts): direct and reflected glare. */
+export interface FlashLightDef {
+  /** Direct glare: whole up to `near` (m), none from `far` (straight at it; less the more it is to the side). */
+  readonly near: number;
+  readonly far: number;
+  /** Reflected glare in the open and fully enclosed (a room, under a roof), at arm's length. */
+  readonly reflectOpen: number;
+  readonly reflectIn: number;
+  /** Reflected glare: whole up to `reflectNear`, none from `reflectFar` (m). */
+  readonly reflectNear: number;
+  readonly reflectFar: number;
+  /** Seconds a whole whiteout holds before it fades (× the amount squared: a partial one is brief). */
+  readonly holdMax: number;
+  /** Weaker than this does nothing. */
+  readonly min: number;
+}
+
+/** How a flash's surroundings are judged (`enclosureAt`): rays round it, how far, at what height. */
+export interface EncloseDef {
+  readonly rays: number;
+  /** A wall this close counts whole, one at `reach` not at all (m). */
+  readonly near: number;
+  readonly reach: number;
+  /** The rays' height (m): walls reflect, a knee-high block under it hardly. */
+  readonly z: number;
+  /** The walls' share (0..1 of the rays, weighted) that starts to count, and that is a room. */
+  readonly from: number;
+  readonly full: number;
+}
+
+/** A flashbang's bang: a bang (sim/projectiles/bang.ts) that also dazes close by, past `dazeFrom`. */
+export interface FlashBangDef extends BangDef {
+  readonly dazeFrom: number;
+}
+
+/**
+ * A flashbang (sim/projectiles/flash.ts): light → `blinded`, bang → `deafened`
+ * and `dazed`. (Its kind is "flashbang", the mechanism: no code names an item,
+ * and "flash" is the flashbang item's id.)
+ */
+export interface FlashPayload {
+  readonly kind: "flashbang";
+  /** The flash's height above where it went off (m). */
+  readonly lift: number;
+  readonly light: FlashLightDef;
+  readonly enclose: EncloseDef;
+  readonly bang: FlashBangDef;
+}
+
+/** An area starts where it went off (smoke today; fire, gas, a flare with the areas framework, F5). */
+export interface AreaPayload {
+  readonly kind: "area";
+  readonly area: AreaId;
+}
+
+/** Nothing: it only strikes (a test slug), or it is spent. */
+export interface NoPayload {
+  readonly kind: "none";
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload;
+export type PayloadKind = PayloadDef["kind"];

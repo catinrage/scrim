@@ -12,15 +12,14 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { BUTTON } from "../src/sim/command";
 import { GameMap } from "../src/sim/game-map";
-import { GRENADE } from "../src/sim/grenade-physics";
-import { flatReach, launchAt, THROW, throwLaunch, throwSpeed } from "../src/sim/grenade-throw";
-import { FUSE, fuseTicks, throwArc } from "../src/sim/grenades";
+import { PROJECTILES } from "../src/sim/content";
+import { flatReach, fuseTicks, launchAt, THROW, throwArc, throwLaunch, throwSpeed } from "../src/sim/projectiles/throw";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, cmd, hold, type Logged, of, raise, runTicks } from "./sim-fixtures";
-import { FIELD, PHYS } from "./sim-yards";
+import { FIELD, FUSE, GRENADE, PHYS } from "./sim-yards";
 import { grenades } from "./world-fixtures";
 
 const G = GRENADE.gravity;
@@ -78,14 +77,14 @@ describe("the launch", () => {
     const map = new GameMap(FIELD);
     let last = -1;
     for (let d = 0; d <= THROW.maxRange; d += 0.5) {
-      const v = throwSpeed(map, 30.5, 20.5, 0, d, FUSE.he);
+      const v = throwSpeed(map, 30.5, 20.5, 0, d, PROJECTILES.get("he"));
       expect(v).toBeGreaterThanOrEqual(last);
       expect(v).toBeLessThanOrEqual(THROW.maxSpeed);
       last = v;
     }
-    expect(throwSpeed(map, 30.5, 20.5, 0, 0, FUSE.he)).toBeLessThan(0.1);
+    expect(throwSpeed(map, 30.5, 20.5, 0, 0, PROJECTILES.get("he"))).toBeLessThan(0.1);
     // The farthest aim is within reach of every kind's fuse.
-    for (const kind of KINDS) expect(flatReach(map, 30.5, 20.5, 0, THROW.maxSpeed, FUSE[kind])).toBeGreaterThanOrEqual(THROW.maxRange);
+    for (const kind of KINDS) expect(flatReach(map, 30.5, 20.5, 0, THROW.maxSpeed, PROJECTILES.get(kind))).toBeGreaterThanOrEqual(THROW.maxRange);
   });
 
   test("the thrower's own run does not carry it off target", () => {

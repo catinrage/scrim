@@ -17,6 +17,8 @@ import type { ModelDef } from "../src/client/looks/model-types";
 import { ITEM_PARTS, modelBounds, packAtlas } from "../src/render/model-atlas";
 import { magReload } from "../src/client/rig/reloads";
 import { SMGS } from "../src/sim/content/arsenal/smgs";
+import { giveFamilies } from "../src/ui/give-picker";
+import { iconOf } from "../src/client/looks";
 
 const IDS = SMGS.map((d) => d.id);
 const model = (id: string): ModelDef => MODELS.get(id);
@@ -182,5 +184,12 @@ describe("the SMGs' icons", () => {
       expect({ id, inside: e.minX >= 0 && e.maxX <= 64 && e.minY >= 0 && e.maxY <= 20 }).toEqual({ id, inside: true });
     }
     expect(new Set(SMGS_ICONS.map((i) => i.path)).size).toBe(IDS.length);
+  });
+});
+
+describe("the sandbox's Give picker", () => {
+  test("lists the seven with the SMGs, in the arsenal's order, each by its name and icon", () => {
+    const smgs = giveFamilies().find((f) => f.label === "SMGs")!;
+    expect(smgs.items).toEqual(SMGS.map((d) => ({ id: d.id, name: d.name, icon: iconOf(d.id) })));
   });
 });

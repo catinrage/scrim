@@ -3,7 +3,161 @@
  * One ItemDef per gun, in this family's own file so the family's agent never
  * shares a line with another's; its look, icon and model live in
  * client/looks/arsenal/snipers.ts and snipers-models.ts. APPEND ONLY.
+ *
+ * Modelled on CS2, in this game's units (the Longshot, items-legacy.ts, is
+ * the family's old reference):
+ * - **Damage** is CS2's base damage: the game's scale is CS2's (the Carbine's
+ *   34 is an M4's 33), and a round through a body's centre deals ×1.25, as
+ *   CS2's stomach does. So the AWP (115) kills an unarmoured soldier through
+ *   the centre and the body (a graze, 86, does not); the SSG 08 (88) and the
+ *   auto-snipers (80) only through the centre, the SSG out to ~60 m, the
+ *   auto-snipers only point-blank (their falloff takes the 80 under it): two
+ *   taps, as in CS2. Kevlar takes half of every round while it lasts
+ *   (sim/damage/damage.ts), so against armour even the AWP needs two.
+ * - **Falloff**: CS2's range modifier per 500 units (12.7 m) as a share per
+ *   10 m (0.99 → 0.992, 0.98 → 0.984).
+ * - **Speed**: CS2's movement speed × 0.02 m/s (the knife's 250 is 5 m/s):
+ *   the SSG 08 is the fast one (230 → 4.6), the AWP the slow one (200 → 4.0,
+ *   and at 6.5 kg a whole kit is just past the 8 kg allowance).
+ * - **Accuracy**: scoped and still, the bolt-actions are perfect; the
+ *   auto-snipers nearly so, their spread and kick growing with every quick
+ *   shot (tap them). The SSG 08 forgives moving (and firing unscoped) far more
+ *   than the AWP. Walking pace is accurate for everything (sim/items/spread.ts).
+ * - **Calibres**: the SSG 08 a .308, the AWP the .338 Lapua, the auto-snipers
+ *   7.62 × 51 (their penetration: content/arsenal/ammo.ts).
  */
 import type { ItemDef } from "../../items/types";
 
-export const SNIPERS: readonly ItemDef[] = [];
+/** A scope with two levels on Alt (the Longshot's): 1, 2, off. */
+const SCOPE = { kind: "zoom", levels: 2 } as const;
+
+export const SSG08: ItemDef = {
+  id: "ssg08",
+  name: "SSG 08",
+  category: "primary",
+  tags: ["sniper", "bolt"],
+  weight: 3.9,
+  runSpeed: 4.6,
+  drawTime: 1.0,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  ammo: { types: ["308"], magazine: 10, reserve: 90, reload: { kind: "mag", time: 3.7 } },
+  fire: {
+    kind: "hitscan",
+    // A light bolt: 48 rpm, and the spread settles while the bolt is worked.
+    trigger: { press: "press", rpm: 48, settles: true },
+    damage: 88,
+    damageType: "bullet",
+    pellets: 1,
+    range: 140,
+    falloff: 0.984,
+    falloffStart: 0,
+    // Half the Longshot's unscoped wobble and moving penalty: the scout you can run and gun with.
+    spread: { base: 0.055, scoped: 0, moving: 0.07, perShot: 0.06, max: 0.16, recovery: 0.45 },
+    recoil: [0],
+    recoilJitter: 0,
+    tracerEvery: 1,
+  },
+  alt: SCOPE,
+  bot: { range: 32, fireRange: 80, burst: [1, 1], role: "fight" },
+};
+
+export const AWP: ItemDef = {
+  id: "awp",
+  name: "AWP",
+  category: "primary",
+  tags: ["sniper", "bolt"],
+  weight: 6.5,
+  runSpeed: 4.0,
+  drawTime: 1.3,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  ammo: { types: ["338"], magazine: 5, reserve: 30, reload: { kind: "mag", time: 3.7 } },
+  fire: {
+    kind: "hitscan",
+    // A heavy bolt: 41 rpm.
+    trigger: { press: "press", rpm: 41, settles: true },
+    damage: 115,
+    damageType: "bullet",
+    pellets: 1,
+    range: 150,
+    falloff: 0.992,
+    falloffStart: 0,
+    // Wild unscoped and on the move; scoped and still, dead on.
+    spread: { base: 0.1, scoped: 0, moving: 0.2, perShot: 0.09, max: 0.22, recovery: 0.3 },
+    recoil: [0],
+    recoilJitter: 0,
+    tracerEvery: 1,
+  },
+  alt: SCOPE,
+  bot: { range: 45, fireRange: 100, burst: [1, 1], role: "fight" },
+};
+
+/** The auto-snipers' shared kick: each quick shot throws the aim a little further (it settles once they rest). */
+const AUTO_KICK = [0, 0.008, 0.015, 0.021, 0.025, 0.028, 0.03] as const;
+
+export const G3SG1: ItemDef = {
+  id: "g3sg1",
+  name: "G3SG1",
+  category: "primary",
+  tags: ["sniper", "semi-auto"],
+  weight: 5.5,
+  runSpeed: 4.3,
+  drawTime: 1.2,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  // The long HK reload: the slap at the end of it.
+  ammo: { types: ["762x51"], magazine: 20, reserve: 90, reload: { kind: "mag", time: 4.7 } },
+  fire: {
+    kind: "hitscan",
+    trigger: { press: "press", rpm: 240 },
+    damage: 80,
+    damageType: "bullet",
+    pellets: 1,
+    range: 130,
+    falloff: 0.984,
+    falloffStart: 0,
+    spread: { base: 0.045, scoped: 0.001, moving: 0.14, perShot: 0.022, max: 0.08, recovery: 0.28 },
+    // The heavier roller-delayed action kicks a touch less than the SCAR's gas piston.
+    recoil: AUTO_KICK.map((r) => r * 0.9),
+    recoilJitter: 0.0015,
+    tracerEvery: 2,
+  },
+  alt: SCOPE,
+  bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
+};
+
+export const SCAR20: ItemDef = {
+  id: "scar20",
+  name: "SCAR-20",
+  category: "primary",
+  tags: ["sniper", "semi-auto"],
+  weight: 5.2,
+  runSpeed: 4.3,
+  drawTime: 1.1,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  ammo: { types: ["762x51"], magazine: 20, reserve: 90, reload: { kind: "mag", time: 3.1 } },
+  fire: {
+    kind: "hitscan",
+    trigger: { press: "press", rpm: 240 },
+    damage: 80,
+    damageType: "bullet",
+    pellets: 1,
+    range: 130,
+    falloff: 0.984,
+    falloffStart: 0,
+    spread: { base: 0.048, scoped: 0.001, moving: 0.14, perShot: 0.02, max: 0.075, recovery: 0.3 },
+    recoil: [...AUTO_KICK],
+    recoilJitter: 0.002,
+    tracerEvery: 2,
+  },
+  alt: SCOPE,
+  bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
+};
+
+export const SNIPERS: readonly ItemDef[] = [SSG08, AWP, G3SG1, SCAR20];

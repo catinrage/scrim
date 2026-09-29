@@ -19,15 +19,17 @@
  * Fog of war: an enemy the local eye cannot see eye to eye
  * (ctx.visibility.canSeeSoldier, the bots' own rule: over low walls, not
  * through walls) is not drawn — nor its shadow or its body — never the
- * local player or a friend (a teammate, an ally: sim/teams/teams.ts). A fallen body is judged where it lies (its
- * pelvis, chest or head: rig/fallen.ts lyingPoint), not where it stood. A
- * flashlight's light is kept (like explosion light, it spills).
+ * local player or a friend (a teammate, an ally: sim/teams/teams.ts). A
+ * fallen body is judged where it lies (its pelvis, chest or head:
+ * rig/fallen.ts lyingPoint), not where it stood. A flashlight's light is kept
+ * (like explosion light, it spills). Each body is drawn in its team look's
+ * palette row and ring (client/looks/team-looks.ts).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
  * registers __echo.ext.soldier.
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
-import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
 import { blindness } from "../../sim/damage/status";
 import { PICKUP, type RackEntity } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";

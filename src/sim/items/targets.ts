@@ -14,9 +14,9 @@ import { LAYER } from "../world/entity";
 export type Shooter = Side;
 
 /**
- * Bodies a soldier's bullet or blade can hit: other living soldiers (not
- * friends — its allies — unless friendly fire is on: sim/teams/teams.ts) and standing dummies — soldiers in
- * roster order, then dummies. Only among `near` (ids ascending, a query of
+ * Bodies a soldier's bullet or blade can hit: other living soldiers (not its
+ * friends — teammates, allies: sim/teams/teams.ts — unless friendly fire is
+ * on) and standing dummies — soldiers in roster order, then dummies. Only among `near` (ids ascending, a query of
  * the world's hash under LAYER.Body) when given: the same list less what the
  * round or the blade cannot reach.
  */

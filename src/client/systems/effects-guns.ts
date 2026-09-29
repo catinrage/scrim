@@ -90,6 +90,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   ctx.lit.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, hot), alpha: 0.9, kind: LIT_KIND.Flare, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
   const bloom = (FLASH_BLOOM_DAY + (0.3 - FLASH_BLOOM_DAY) * fx.dark) * k;
   glow.spawn({ x: sx, y: sy, z: m.z, life: FLASH_LIFE, size: look.flash * k, color: scale(FLASH_SPRITE, bloom), kind: GLOW_KIND.Star, angle: e.angle, stretch: look.stretch, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.6 });
+  if (look.burst) wideBurst(fx, look, look.burst, sx, sy, m.z, e.angle, hot, k);
   const sparks = fx.budget(glow, FIRE_STYLES[item.fire].muzzleSparks, TIER.Cosmetic);
   for (let i = 0; i < sparks; i++) {
     const a = e.angle + rng.range(-0.35, 0.35);
@@ -115,6 +116,23 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
       const now = ctx.sim.soldier(e.soldierId);
       if (now?.alive) ejectCasing(fx, now, e.weapon, look);
     });
+  }
+}
+
+/**
+ * A wide burst (a shotgun's blast, GunLook.burst): more tongues of flame fanned evenly either side of the shot, each
+ * a smaller star reaching out along its own line, so the flash reads as a cone of fire rather than one spike.
+ */
+function wideBurst(fx: FxEnv, look: GunLook, burst: NonNullable<GunLook["burst"]>, x: number, y: number, z: number, angle: number, hot: number, k: number): void {
+  const { ctx, rng } = fx;
+  const n = fx.budget(ctx.lit, burst.tongues, TIER.Cosmetic);
+  for (let i = 0; i < n; i++) {
+    // Evenly across the fan (both sides), each nudged a little.
+    const side = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+    const a = angle + burst.spread * side + rng.range(-0.06, 0.06);
+    const size = look.flash * burst.size * k * rng.range(0.85, 1.1);
+    const reach = size * (1 + look.stretch) * 0.35;
+    ctx.lit.spawn({ x: x + Math.cos(a) * reach, y: y + Math.sin(a) * reach, z, life: FLASH_LIFE * 0.85, size, color: scale(FLASH_SPRITE, hot * 0.85), alpha: 0.8, kind: LIT_KIND.Flare, angle: a, stretch: look.stretch * 1.15, fadeIn: 1e-4, fadeOut: FLASH_LIFE * 0.5 });
   }
 }
 
