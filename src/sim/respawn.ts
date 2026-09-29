@@ -1,6 +1,7 @@
 /**
  * Respawning (PLAN §4 "Targets and bots"): a dead player comes back at the
- * next free spawn point of their team (`spawnSpot`: a spare spot beside the
+ * next free spawn point of their team — the map's spawn markers of its spawn
+ * group (sim/teams/teams.ts) — (`spawnSpot`: a spare spot beside the
  * points when all are held) after `rules.respawnDelay` seconds, or at
  * once on Space (Respawn) once the fall has had MIN_DEAD_TIME to play; bots
  * after `rules.botRespawnDelay`. They come back healed, re-armed with their
@@ -8,20 +9,22 @@
  */
 import { BUTTON, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
-import type { GameMap } from "./game-map";
 import { resetLoadout } from "./loadout";
 import type { SpawnPoint } from "./map-types";
 import { placeAtSpawn } from "./soldiers";
 import { createBotBrain, type Soldier } from "./state";
-import { SOLDIER_RADIUS, TICK_DT, type Team } from "./types";
+import { spawnGroupOf } from "./teams/teams";
+import { SOLDIER_RADIUS, TICK_DT, type TeamId } from "./types";
 
 /** Seconds a soldier stays down before Space can bring them back. */
 export const MIN_DEAD_TIME = 0.5;
 
-/** A team's spawn points (any spawn if the team has none). */
-export function teamSpawns(map: GameMap, team: Team): readonly SpawnPoint[] {
-  const own = map.data.spawns.filter((p) => p.team === team);
-  return own.length > 0 ? own : map.data.spawns;
+/** A team's spawn points: the map's markers of its spawn group (any spawn if the map has none of them). */
+export function teamSpawns(ctx: Pick<SimContext, "map" | "state">, team: TeamId): readonly SpawnPoint[] {
+  const group = spawnGroupOf(ctx.state, team);
+  const all = ctx.map.data.spawns;
+  const own = all.filter((p) => p.team === group);
+  return own.length > 0 ? own : all;
 }
 
 /** Spare spots round a spawn point when every point is held: two rings, eight directions each (m). */
@@ -41,8 +44,8 @@ export interface SpawnSpot {
  * holds; when every one is held (more soldiers than points), the first free
  * spot round them — open floor, clear of walls, props and bodies. Deterministic.
  */
-export function spawnSpot(ctx: SimContext, team: Team, first: number, selfId = -1): SpawnSpot | null {
-  const spawns = teamSpawns(ctx.map, team);
+export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId = -1): SpawnSpot | null {
+  const spawns = teamSpawns(ctx, team);
   const n = spawns.length;
   if (n === 0) return null;
   const at = (k: number): number => (((first + k) % n) + n) % n;

@@ -157,13 +157,12 @@ describe("name tags in smoke", () => {
     expect(mid).toBeLessThan(1);
   });
 
-  test("teammates keep their tags in smoke; an enemy's (and the spectator's view of anyone) fades", () => {
+  test("friends keep their tags in smoke; an enemy's (and the spectator's view of anyone) fades", () => {
     const c = [cloud()];
-    expect(tagVeil(c, 0, 0, 0, 0)).toBe(1);
-    expect(tagVeil(c, 1, 0, 0, 0)).toBe(0);
-    expect(tagVeil(c, 1, -1, 0, 0)).toBe(0);
-    expect(tagVeil(c, 1, 0, 6, 0)).toBe(1);
-    expect(tagVeil([], 1, 0, 0, 0)).toBe(1);
+    expect(tagVeil(c, true, 0, 0)).toBe(1);
+    expect(tagVeil(c, false, 0, 0)).toBe(0);
+    expect(tagVeil(c, false, 6, 0)).toBe(1);
+    expect(tagVeil([], false, 0, 0)).toBe(1);
   });
 
   test("an enemy's tag goes with his body walking into a cloud", () => {

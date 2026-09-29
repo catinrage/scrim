@@ -29,6 +29,7 @@ import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
 import { clearLine } from "../los";
 import { carveBlast } from "../smoke-carve";
+import { friendly, type Side } from "../teams/teams";
 import { LAYER } from "../world/entity";
 import { deafenAround } from "./bang";
 import { pushLoose } from "./blast-push";
@@ -78,17 +79,20 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
 const near: number[] = [];
 
 /**
- * Bodies a blast can hurt: living soldiers (the thrower too; teammates only
- * with friendly fire), then standing dummies — those whose reach comes within
- * `radius` (the world's hash: ids ascending, soldiers in roster order).
+ * Bodies a blast can hurt: living soldiers (the thrower too; its allies only
+ * with friendly fire: sim/teams/teams.ts), then standing dummies — those whose
+ * reach comes within `radius` (the world's hash: ids ascending, soldiers in
+ * roster order).
  */
 function blastTargets(ctx: SimContext, at: PayloadSource, radius: number): Target[] {
-  const ff = ctx.state.rules.friendlyFire;
+  const st = ctx.state;
+  const ff = st.rules.friendlyFire;
+  const thrower: Side = { id: at.owner, team: at.team };
   const out: Target[] = [];
   const ids = ctx.world.near(at.x, at.y, radius, LAYER.Body, near);
   for (const id of ids) {
     const s = ctx.world.soldier(id);
-    if (!s || !s.alive || (!ff && s.team === at.team && s.id !== at.owner)) continue;
+    if (!s || !s.alive || (!ff && s.id !== at.owner && friendly(st, thrower, s))) continue;
     out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
   for (const id of ids) {

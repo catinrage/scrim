@@ -31,21 +31,22 @@ import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
 import { visibleEnemy } from "./bot-senses";
+import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { botStance } from "./bot-stance";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
-import { CATEGORIES, ITEMS } from "./content";
+import { ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { BEST, carried, held, heldDef, inCategory, type ItemInstance } from "./items/inventory";
+import { held, heldDef } from "./items/inventory";
 import { fireOf } from "./items/modes";
-import type { BotHints, ItemDef } from "./items/types";
+import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
 import { charged } from "./items/trigger";
 import type { BotBrain, SimRules, Soldier } from "./state";
-import { SOLDIER_RADIUS, TICK_DT } from "./types";
+import { TICK_DT } from "./types";
 
 type Span = readonly [number, number];
 
@@ -85,14 +86,6 @@ export const BOT = {
   reloadBelow: 0.4,
 } as const;
 
-/**
- * What a bot makes of an item without hints (a grenade, bare hands, a test's): it likes 15 m, fires it from any
- * range, one round a burst — and never chooses it to fight with (role "none").
- */
-const NO_HINTS: BotHints = { range: 15, fireRange: Infinity, burst: [1, 1], role: "none" };
-
-/** An item's bot hints (NO_HINTS without). */
-export const hintsOf = (def: ItemDef): BotHints => def.bot ?? NO_HINTS;
 
 /** What a bot wants this tick, before turning limits and the trigger. */
 export interface Intent {
@@ -148,7 +141,7 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
-  const item = weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0);
+  const item = weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0, BOT.swapBack);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item };
 }
 
@@ -318,12 +311,6 @@ function turn(from: number, to: number, max: number): number {
   return wrapAngle(Math.abs(d) <= max ? from + d : from + Math.sign(d) * max);
 }
 
-/** How close a bot must be to use what is in hand (m, centre to centre): a blade's hint, else its swing's reach to a body's edge; no limit for the rest. */
-function strikeReach(def: ItemDef, hints: BotHints): number {
-  if (hints.reach !== undefined) return hints.reach;
-  return def.fire?.kind === "melee" ? def.fire.reach + SOLDIER_RADIUS : Infinity;
-}
-
 /**
  * The trigger for what is in hand: held down for one that fires while held (automatic fire, a blade), pressed afresh
  * for the rest — and a charge fired on release held until it is full, then let go.
@@ -349,60 +336,6 @@ function tidy(s: Soldier, rules: SimRules): number {
   const item = heldItem(s);
   if (!item || !ammo || isReloading(s) || item.mag >= ammo.magazine * BOT.reloadBelow || !canReload(item, ammo, rules)) return 0;
   return edge(s, BUTTON.Reload);
-}
-
-/**
- * A bot's weapons: what it carries whose hints say "fight" — its guns it can
- * use (rounds to fire, or infinite ammo), best first (the primary, a heavy
- * weapon, the sidearm: the inventory's BEST order), and its first blade.
- */
-interface Armoury {
-  readonly guns: readonly ItemInstance[];
-  readonly blade: ItemInstance | null;
-  /** When a gun of its own is in hand (usable or not), how many of `guns` rank above it; else -1. */
-  readonly inHand: number;
-}
-
-function armoury(s: Soldier, rules: SimRules): Armoury {
-  const guns: ItemInstance[] = [];
-  let blade: ItemInstance | null = null;
-  let inHand = -1;
-  for (const category of BEST) {
-    for (const it of inCategory(s, CATEGORIES.get(category).index)) {
-      const def = ITEMS.get(it.def);
-      if (def.bot?.role !== "fight") continue;
-      if (def.fire?.kind === "melee") {
-        if (carried(it, rules)) blade ??= it;
-        continue;
-      }
-      if (it.uid === s.hand) inHand = guns.length;
-      if (carried(it, rules) && (!def.ammo || it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo)) guns.push(it);
-    }
-  }
-  return { guns, blade, inHand };
-}
-
-/** The better gun a bot on a backup is closing in to use (its best, when a lesser gun is in hand), or null. */
-const backup = (arms: Armoury): ItemInstance | null => (arms.inHand > 0 ? arms.guns[0]! : null);
-
-/**
- * The item a bot wants in hand (`Command.item`; -1: what it holds): the first
- * of its guns, best first, whose fire range reaches a target `dist` metres
- * off — one better than the gun in hand only well inside its reach
- * (BOT.swapBack), so it does not flap at the edge — else the last of them (a
- * backup it closes in with: the sidearm, when the Scattergun cannot reach);
- * with no gun to use, its blade. With a pin out it keeps what it holds.
- */
-function weaponChoice(s: Soldier, arms: Armoury, dist: number): number {
-  if (s.grenadeHold !== 0) return -1;
-  const { guns } = arms;
-  let want: ItemInstance | null = null;
-  for (let i = 0; i < guns.length && !want; i++) {
-    const reach = hintsOf(ITEMS.get(guns[i]!.def)).fireRange * (arms.inHand > i ? BOT.swapBack : 1);
-    if (dist <= reach) want = guns[i]!;
-  }
-  want ??= guns.at(-1) ?? arms.blade;
-  return want && want.uid !== s.hand ? want.uid : -1;
 }
 
 const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(nextRandom(ctx.state) * (hi - lo + 1));

@@ -144,6 +144,26 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * the damage it reports. Absent: blows do nothing to it.
    */
   damage?(ctx: SimContext, e: E, info: DamageInfo): number;
+  // appended (foundation P3c: deployables, sim/items/deploy.ts and detonate.ts)
+  /**
+   * A soldier places one (a deploy action naming this kind): the kind's
+   * factory — its record at `at`, owned by `by`, of the kind's definition
+   * `def` (a mine's …). Absent: nothing places it.
+   */
+  deploy?(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): E;
+  /**
+   * Its owner's detonator set it off (a detonate action naming this kind): it
+   * goes off — the kind removes it or not. Absent: a detonator does nothing to it.
+   */
+  detonate?(ctx: SimContext, e: E, by: number): void;
+}
+
+/** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */
+export interface DeploySpot {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly angle: number;
 }
 
 /**

@@ -239,6 +239,8 @@ const HANDLERS: Handlers = {
   busy: silent,
   toggle: silent,
   use: silent,
+  deploy: silent,
+  detonate: silent,
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch: silent,

@@ -13,11 +13,9 @@ import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { heldItem } from "../sim/loadout";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
-import { MAX_ARMOUR, MAX_HP, type Team } from "../sim/types";
+import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 
-/** Team names and colours (the soldiers' crimson raiders and cobalt task force). */
-export const TEAM_NAME: Readonly<Record<Team, string>> = { 0: "Raiders", 1: "Task Force" };
-export const TEAM_CSS: Readonly<Record<Team, string>> = { 0: "#ff7556", 1: "#7eaaff" };
+// (A team's name is its definition's, sim/content/teams.ts; its colours its look's, client/looks/team-looks.ts.)
 
 /** A belt chip's label: its look's short one ("HE"), else the item's name. */
 export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
@@ -95,6 +93,11 @@ export interface HudModel {
   scoped: boolean;
   /** How far down it is (the crouch round, sim/stance.ts): 0 standing .. 1 crouched. */
   crouch: number;
+  // appended (foundation P3c: the item mechanics)
+  /** The heat of what is in hand, 0..1 (sim/items/heat.ts: the heat bar), or -1: it does not heat. */
+  heat: number;
+  /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
+  overheated: boolean;
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -160,7 +163,8 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   const item = heldItem(s);
-  const hasAmmo = !!item && reloadOf(def).kind !== "none";
+  // A gun with a magazine — reloaded, or one that refills by itself (sim/items/regen.ts).
+  const hasAmmo = !!item && def.ammo !== undefined;
   const mag = hasAmmo ? item.mag : 0;
   const magSize = def.ammo?.magazine ?? 0;
   const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
@@ -185,6 +189,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     nextKey: beltKey(s),
     scoped: s.scope > 0,
     crouch: s.alive ? s.crouch : 0,
+    heat: item && def.heat ? item.heat : -1,
+    overheated: !!item && item.locked,
   };
 }
 
@@ -195,8 +201,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, reload: -1 };
 }
 
 /**
@@ -219,6 +225,7 @@ export const countText = (n: number): string => (Number.isFinite(n) ? String(n) 
 export function ammoHint(m: HudModel): string {
   if (!m.alive) return "";
   if (m.reload >= 0) return "Reloading";
+  if (m.overheated) return "Overheated — cooling";
   if (m.throws) return m.nextKey ? `Hold [LMB] to throw at the cursor · [${m.nextKey}] next kind` : "Hold [LMB] to throw at the cursor";
   switch (m.ammo) {
     case "dry":
@@ -259,15 +266,20 @@ export interface Killer {
   /** What killed (an item, "world"): its look's icon shows. */
   source: string;
   /** The killer's team (-1: yourself, a dummy, or gone). */
-  team: Team | -1;
+  team: TeamId | -1;
+  /** Its team's colour (its look's), when it has one. */
+  color?: string;
 }
 
-export function killedBy(victim: Soldier, who: (id: number) => { name: string; team: Team | -1 } | null): Killer | null {
+/** Who a body is: its name, its team, and the team's colour (its look's) when it has one. */
+export type WhoIs = (id: number) => { name: string; team: TeamId | -1; color?: string | null } | null;
+
+export function killedBy(victim: Soldier, who: WhoIs): Killer | null {
   const hit = victim.lastHit;
   if (!hit) return null;
   if (hit.attackerId === victim.id) return { name: "yourself", source: hit.source, team: -1 };
   const k = who(hit.attackerId);
-  return { name: k?.name ?? "someone", source: hit.source, team: k?.team ?? -1 };
+  return { name: k?.name ?? "someone", source: hit.source, team: k?.team ?? -1, ...(k?.color ? { color: k.color } : {}) };
 }
 
 // -------------------------------------------------------------- crosshair

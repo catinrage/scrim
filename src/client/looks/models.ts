@@ -8,6 +8,7 @@
  * the end of MODELS.
  */
 import { Registry } from "../../sim/registry";
+import { ARSENAL_MODELS } from "./arsenal/models";
 import { GRENADE_MODELS } from "./model-grenades";
 import { GUN_MODELS } from "./model-guns";
 import { LEGACY_MODELS } from "./model-legacy";
@@ -17,7 +18,7 @@ import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
 
-export const MODELS = new Registry<ModelDef>("model").add(...LEGACY_MODELS).add(...SHOWCASE_MODELS).add(...GUN_MODELS).add(...GRENADE_MODELS);
+export const MODELS = new Registry<ModelDef>("model").add(...LEGACY_MODELS).add(...SHOWCASE_MODELS).add(...GUN_MODELS).add(...GRENADE_MODELS).add(...ARSENAL_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

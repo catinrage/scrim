@@ -140,6 +140,7 @@ describe("weather-free copies", () => {
     expect(renderer).toContain('this.queueWeatherFree("glowParticles", withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
     expect(renderer).toContain('this.queueWeatherFree("litParticles", withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
     expect(renderer).toContain("this.queueWeatherFree(`entity:${id}`, ENTITY_VS, withoutWeather(fs));");
-    expect(renderer).toContain("this.weatherShows = weatherOnScene(view.weather);");
+    // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round).
+    expect(renderer).toContain("this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
   });
 });

@@ -19,7 +19,11 @@ flashbang rework, the whiteout hiding the HUD's world tags and hit zones: P4 can
 after P6b. P3b (the inventory by categories) has landed (§5.2 P3b): P3c can start, P6b once P6a lands, P7a.2 once
 P7a.1 does, and plain Phase 3 guns once P7a.1 and P7b.1 do. P7a (the looks) has landed (§5.2 P7a, with the recipe for
 a new gun: a definition, a look and a model): events name items by id, and the effects, the audio, the rig, the HUD
-and the kill feed read an item's look.
+and the kill feed read an item's look. P7b (the model atlas) has landed (§5.2 P7b): a gun, an item, later a vehicle
+is a model of parts drawn by one shader loop, and today's weapons are drawn from parts. P3c (the item mechanics) has
+landed (§5.2 P3c): weight, the bots' item hints, the commands' vertical aim, items and worn slots, and bursts, charges,
+spin, heat, modes, toggles, regen, consume, deploy and detonate — so every item of phases 3–6 is a definition (plus
+its look, and a deployable's entity kind).
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1189,54 +1193,89 @@ export interface ItemLook {
 ```
 
 **Models from parts.** A model is a list of primitive parts in its own frame; the weapon frame is today's (x along
-the barrel from the firing hand's grip, y right, z up).
+the barrel from the firing hand's grip, y right, z up; for items the soldiers' body space). As landed in P7b (§5.2
+P7b says what changed from the sketch this replaced):
 
 ```ts
-export type PartShape = "bar" | "tube" | "box" | "disc" | "sphere" | "cluster" | "custom";
+// src/client/looks/model-types.ts
+export type PartShape = "box" | "tube" | "ball" | "disc" | "ring" | "cluster" | "custom";
 export interface PartDef {
   readonly shape: PartShape;
-  readonly x0: number; readonly x1: number;  // along the axis
-  readonly y: number; readonly z: number;    // across, up
-  readonly w0: number; readonly w1: number;  // half widths at x0 and x1 (a taper)
-  readonly h: number;                        // half height; 0 = a flat part laid at z (guns, today's `bar` / `wpart`)
-  readonly mat: MaterialId;                  // "black", "metal", "steel", "tan", "olive", "wood", "brass", "glass", "lens-red", "emissive"
-  readonly anim?: "action" | "spin" | "mag" | "heat" | "light" | "turret" | "barrel" | "wheel" | "track";
-  readonly n?: number;                       // a cluster's barrels (the M134's six)
-  readonly custom?: number;                  // the escape hatch: a hand-written GLSL part
+  readonly at: Point3;                       // centre, model frame
+  readonly len: number;                      // half length along the part's own x
+  readonly w0: number; readonly w1: number;  // half widths at −len and +len (a taper)
+  readonly h0: number; readonly h1: number;  // half heights; both 0 = flat: laid at its plane, height-field normals
+  readonly mat: MaterialId;                  // MATERIALS (model-materials.ts): gunmetal, steel, black, polymer, tan, olive, grey, wood, brass, paint-*, rubber, glass, lens-red, light, glow-*, leather
+  readonly round?: number;                   // a box's corner radius; a tube's rounded caps
+  readonly bevel?: number;                   // how wide the rounded edge the light catches is
+  readonly param?: number;                   // a cluster's radius, a bore's radius
+  readonly turn?: Turn;                      // yaw, pitch (+x end up), roll (+y side up) in the model's frame
+  readonly detail?: Detail; readonly n?: number;   // ribs, serrate, grid, holes, knurl, slots, bore — n repeats
+  readonly anim?: AnimChannel; readonly travel?: number;   // action, light, spin, heat, mag, turret, barrel, wheel, steer, track
+  readonly curve?: boolean;                  // a t² taper (a blade's point), flat parts
+  readonly custom?: number;                  // the escape hatch: a hand-written GLSL part (model-custom.ts)
 }
 export interface ModelDef {
   readonly id: ModelId;
   readonly parts: readonly PartDef[];        // ≤ 32 for items, ≤ 64 for vehicles and emplacements
-  readonly anchors: WeaponGeometry;          // today's butt, muzzle, bore, support, port, magWell, handle, travel, kick: the rig's grips and the effects' anchors
+  readonly anchors?: WeaponGeometry;         // an item's grips and the effects' anchors (held equal to the rig's by a test)
+  readonly rest?: RestPose;                  // how it lies on the floor: rolled on its side, resting on its lowest point
+  readonly held?: HeldMag;                   // the magazine the off hand holds in a reload
+  readonly pivots?: { readonly turret: Point3; readonly barrel: Point3 };   // what turns with a turret, pitches with a gun
 }
-
-// A sketch of today's Carbine as parts (the look test compares it with drawCarbine side by side):
-const CARBINE_MODEL: ModelDef = {
-  id: "carbine",
-  anchors: { butt: -0.31, muzzle: 0.53, bore: 0.05, support: P(0.27, -0.005, 0.01), port: P(0.07, 0.03, 0.05), magWell: P(0.085, 0, -0.03), handle: P(-0.08, 0, 0.07), travel: 0.06, kick: 0.055 },
-  parts: [
-    { shape: "bar", x0: -0.31, x1: -0.14, y: 0, z: -0.005, w0: 0.036, w1: 0.024, h: 0, mat: "black" },            // stock
-    { shape: "bar", x0: -0.15, x1: 0.13, y: 0, z: 0.012, w0: 0.017, w1: 0.017, h: 0, mat: "black" },              // receiver
-    { shape: "bar", x0: 0.13, x1: 0.37, y: 0, z: 0.004, w0: 0.022, w1: 0.02, h: 0, mat: "tan" },                  // handguard
-    { shape: "bar", x0: 0.37, x1: 0.5, y: 0, z: 0, w0: 0.008, w1: 0.008, h: 0, mat: "metal" },                    // barrel
-    { shape: "bar", x0: -0.1, x1: -0.075, y: 0, z: 0.02, w0: 0.03, w1: 0.03, h: 0, mat: "black", anim: "action" },  // charging handle
-    { shape: "disc", x0: 0.055, x1: 0.055, y: 0, z: 0.045, w0: 0.009, w1: 0.009, h: 0, mat: "lens-red" },         // red dot
-    // … sight body, muzzle device, weapon light (anim "light")
-  ],
-};
 ```
 
-At boot every `ModelDef` is packed into the **model atlas**, an RGBA32F texture with a row per model and three texels
-per part, bound on texture unit 11 (free per ARCHITECTURE.md). GLSL gets `drawModel(s, row, origin, yaw, pitch, anim,
-px)`, which loops the row's parts, each culled by its own bounds first. The soldier shader draws the held item with
-it (`uExtra[15].x` becomes the model row, not `WEAPON_KIND`); one `model` entity shader draws pickups, racks,
-projectiles, emplacements, drones and vehicles. Flat parts are laid at their height (guns, today's technique);
-solid parts (`h > 0`) are met by the camera ray, as the soldier's limbs are (hulls, wheels, turrets, sandbag rings).
-This is the skins round's idea — a look is a parameter set, not a new shader — at scale: small tables (palettes,
-team colours) stay generated GLSL constants as the skins do; models go in a texture because 35 guns × ~20 parts is
-too much for constant arrays (compile time, registers) and must load from data later. Today's five guns and three
-grenades first become `custom` parts (pixel-identical); ports to plain parts come with side-by-side screenshots, and
-a gun keeps its custom part if the port looks worse.
+The primitives: a (tapered, bevelled) **box**, a **tube** or cone along its x, a **ball** (ellipsoid), a **disc** (a
+tube on its end), a **ring** (a torus, always flat), a **cluster** of tubes round an axis (rotary barrels), and
+**custom**. A flat part is met where the ray crosses its own plane and shaded as a height field (a tube bulges round,
+a box's edge rounds off over its bevel) — today's technique for guns, and cheap; a solid part is met in 3D (a box by
+its six planes, a tube by its quadric and caps, a ball exactly), so it reads from any side: a gun lying on its side
+on the floor, a hull's flank near the screen's edge. On top of them a gunsmith's vocabulary (`model-kit.ts`): barrel,
+muzzle (hider, brake, crown), suppressor, scope, red dot, rail, stock, grip, magazine (curved in two pieces), drum,
+belt, rotary barrels, light, slide — each returns the parts it is made of.
+
+At boot every model is packed into the **model atlas** (`render/model-atlas.ts`), an RGBA32F texture on texture unit
+11: row 0 the materials (four texels each: colour and highlight, finish and wear, the colour edges wear to, the glow),
+row r + 1 model r — a 24-texel header (part count, bore, flags; bounds and their reach from the origin; the rest pose;
+the held magazine; the pivots; and 16 bins, the bounds cut into slices along x, each listing the parts that reach into
+it) and five texels a part (centre and reach; sizes; heights, bevel, param; its turn as a quaternion, or its box when it
+has none; code, count, travel, custom). GLSL gets `drawModel(s, row, origin, yaw, pitch, roll, anim, anim2, px)`:
+the sphere round the origin, then the ray clipped to the model's box, the bins its span there crosses, and each of
+their parts by its own box or sphere; what remains is moved by its animation, taken into its own frame, met flat,
+solid or — a pixel or so thick — as an impostor (its footprint along the axis facing the camera), given its
+material (brushed metal, polymer stipple, wood grain, paint chipped at the edges, rubber, coated glass, a glow),
+worn edges and pattern, and laid into the surface at its height like every part of a body. The soldier shader
+draws the held item with it (`uExtra[15].x` is the model row, `WEAPON_KIND` is gone); the `model` entity shader
+draws weapons on the floor and scenario displays, and later projectiles, racks, emplacements, drones and vehicles.
+This is the skins round's idea — a look is a parameter set, not a new shader — at scale: models go in a texture
+because 35 guns × ~25 parts is too much for constant arrays (compile time, registers) and must load from data later.
+Today's five guns and three grenades are custom parts first (`legacy-<item>`, pixel-identical), their ports to plain
+parts beside them; an item's look names which is drawn (`ItemLook.model`; `client/looks/model-items.ts` reads it).
+
+**Vehicles and emplacements from the same format** (phases 7–8). A Humvee or a tank is a `ModelDef` of ≤ 64 solid
+parts drawn at life size by the `model` shader, its quad fitted to its bounds' corners as the camera sees them (a 2 m
+hull leans away from the view's centre like the walls):
+
+- **Hull**: bevelled boxes; a tapered box's `h0 → h1` is a glacis, `w0 → w1` a narrowing nose; wheel arches, a cab,
+  a bed, stowage are more boxes. Paints: `paint-sand`, `paint-olive`, `paint-black` (chipped at the edges).
+- **Wheels**: solid tubes turned `yaw: π/2` (their axis across the hull) in `rubber`, a hub disc in `gunmetal`; anim
+  `wheel` turns their tread's phase by `anim2.w`, and the front pair takes `steer` — a yaw about its own z by a
+  steering channel the first vehicle adds to `uExtra[1]` (the model shader's `uExtra[0]` is `anim2` today).
+- **Tracks**: a box along each side with ribs (the links) and road-wheel discs; anim `track` scrolls the ribs by a
+  per-side offset (`uExtra[1]`), as the wheels turn.
+- **Turret and gun**: parts with anim `turret` turn about `pivots.turret` by `anim2.y`; the gun's parts (`barrel`) pitch
+  about `pivots.barrel` by `anim2.z`, then turn with the turret — a two-level hierarchy without a scene graph. The
+  bins count them in every slice they can sweep. The `models` scenario's `show-turret` is the proof: a hull, four
+  wheels, a turret turned, its gun raised, head and tail lights.
+- **Lights**: `glow-*` materials (tail lights always lit), anim `light` for the headlights (on with `anim.y`); the
+  light they cast is the vehicle's look adding point lights on the CPU, as flashlights are.
+- **Emplacements**: an MG nest is a ring of sandbags (balls or turned tubes), a tripod (turned tubes) and the gun's
+  model turned by `turret` / `barrel`; a mortar pit a disc and a tube pitched up by `barrel`.
+- **Damage and wrecks**: a burnt-out hull is its own model (`humvee-wreck`: the same parts in `paint-black`, the wheels
+  gone); a per-draw scorch amount is a parameter the model shader gains with the first wreck.
+- **Shadows and sight**: the model shader's contact shadow is its bounds' soft footprint; a vehicle's sun shadow (its
+  boxes cast along the sun, as the soldiers' capsules are) and its place in the eye row (casters) come with Phase 8
+  (§8's risk "Vehicles block the sim's sight but not the GPU's eye row").
 
 **Rig styles.** `HOLDS` gains hold styles (heavy-hip, launcher on the shoulder, shield and pistol, chainsaw, flamer,
 item in both hands, and a seated pose from the seat's look); `holdFor`'s per-id tweaks become `holdOffset`. Reload and
@@ -1829,6 +1868,111 @@ before P3b as well). What the packages after it need to know:
 3. New mechanics, each with test-only items: burst, charge, spin, heat, modes and the `toggle` behaviour, regen,
    `consume`, `deploy`, `detonate`.
 
+*Landed* (`1981dc9` weight, `ea315fe` the commands, `3cd271b` the bots' hints and choice, `c7733f6` bursts and
+charges, `e6be16c` spin and heat, `dedf3b7` modes, toggles, worn equipment and channels, `d34ebac` regen and
+batteries, `1c065a4` consume, `ed697d6` deploy and detonate, `c4dd7b4` the HUD's heat bar, `aa210e1` the bots' weapon
+choice into its own module), as planned: the golden master matched byte for byte at every step (the 90 s fight
+included: the bots' new choice is the old primary / sidearm / knife rule for today's kit), and `gunplay`, `fx-guns`,
+`crouch-duel` and `ui-hud` logged exactly what they did on the main before P3c (`182d00b`), their stills within
+run-to-run noise. Every mechanic is proven by a test-only item (`tests/sim-items-*.test.ts`,
+`tests/sim-bot-items.test.ts`, `tests/sim-commands.test.ts`); no real item was added. What the items of phases 3–6,
+and the packages after it, need to know:
+
+- **Where things are** (`src/sim/items/`): `weight.ts` (`LOAD`, `carriedWeight`, `load`), `trigger.ts` (the burst and
+  charge rules; `botPressOf` → `BotPress`, `charged`, `releaseTrigger`, `dropCharge`), `heat.ts` (`heatUp`,
+  `coolDown`), `spin.ts` (`spinHeld`, `spinStep`), `carry.ts` (`carryItems`: once a tick after the hands, over
+  everything carried), `modes.ts` (`fireOf`, `modeOf`, `tagsOf`), `toggle.ts` (`toggleBehaviour`, `toggleNow`,
+  `toggleWorn`, `wornIn`), `passives.ts` (`statusBlocked`, `doseScale`: what `applyStatus` asks), `regen.ts`
+  (`regenerate`, `runBattery`, `canSwitchOn`, `BATTERY_ON`), `channel.ts` (`startChannel`, `stepChannel`,
+  `cancelChannel`), `consume.ts` (`MENDING`), `deploy.ts` (`deploySpot`, `WALL_Z`), `detonate.ts`; `inventory.ts` adds
+  `refillReserves` and `stocked` (a stack to use up) and exports `BEST`. The bots' side is `sim/bot-arms.ts`
+  (`hintsOf`, `armoury`, `weaponChoice`, `strikeReach`); the vertical aim `sim/shot-line.ts` (`AimPoint`,
+  `MIN_AIM_DIST`, `topOf`); the command's limits `AIM_Z_MAX` (20 m), `AIM_DIST_MAX` (512 m), `SEAT_MAX` (16).
+- **Appended.** State: `Soldier.aimZ` (null: none), `burstLeft`, `charge` (both also `HandState`'s),
+  `ItemInstance.locked` (overheated), `regen` (the next round's regenerated share), `Busy.item`, `Busy.hold`.
+  Types: `BotHints.reach`, `Passive.recharge`, `StatusDef.heal`, `WORN_SLOTS`, `ButtonState.bit`,
+  `ActionBehaviour.finish`, `EntityKindDef.deploy` / `detonate` and `DeploySpot`. Content: the five weapons' `bot`
+  hints; the `mending` status (a heal over time: its amount is hit points a second). `BUTTON.Gadget` (V, the d-pad's
+  right; nothing in the sim reads it yet: the riot shield's bash will). Events: `charge`, `overheat`, `busy`,
+  `toggle`, `use`, `deploy`, `detonate` (their cues are silent placeholders in `audio/cues.ts`: the items' looks sound
+  them); `entityEnd` gains the reason "replaced" (a deployable past `maxOwned`).
+- **Commands.** `aimZ`, `item`, `equip`, `seat` are optional and come out of `sanitizeCommand` with their defaults
+  (`aimZ` only when a finite height was given). `Command.item` raises an item as its key would (`holdItem`: carried,
+  usable, not worn); the bots choose through it. The sampler carries `Aim.z` as `aimZ` and latches `holdItem`,
+  `toggleWorn` and `takeSeat` for one tick; nothing calls them yet — the worn slots' keys come with the gas mask and
+  night vision (Phase 6), the loadout wheel and the seats later. `Command.seat` is sanitised and unread.
+- **One vertical aim** (`traceShot`): a round flies from the muzzle through its aim point. The command's `aimZ` at
+  `aimDist` when given — the line goes on past it to the first solid, the floor (coming down), or the first body whose
+  band it crosses inside its circle (the floor to its stance's top), through the side or down through the top; a
+  round aimed over a crouched body flies over it. Without one, chest to chest — the same rule with the aim point on
+  the first body's chest — gives exactly the old lines. The client sends no `aimZ` for a gun (chest to chest is what
+  a gun wants); a drone overhead or a mine on the floor will. `reaches()` (the bots' fire discipline) stays chest to
+  chest.
+- **The trigger kinds.** `burst`: `burst.count` rounds `60 / burst.rpm` apart per press, the button down or not;
+  then the trigger's own cycle (`60 / rpm`); a press during a burst is kept for the next; running dry ends it without
+  a click. `charge`: hold for `charge.time`; `"full"` goes off as it fills and, held on, charges the next after the
+  cycle (the R8), `"release"` on letting go full; early, lost (`charge` "cancel"). R and a press-Alt wait while a
+  burst runs or a charge builds; a switch and death release the trigger. Bots tap bursts, hold a full charge, and
+  hold a release charge until `charged`, then let go (`botPress` may answer "charge").
+- **Spin and heat.** `SpinDef` spins while its button (`by`: Fire, Alt, either) is held with the item up and the
+  hands free, runs down otherwise (in hand or not); `needsSpin` fires only at 1. `HeatDef`: every round heats by
+  `perShot`; what is not being fired (not fired this tick, cycle over) cools, in hand or put away; at `lockAt` it
+  locks (`overheat`) — no press, no round — until `unlockAt`. With the design's M134 numbers it locks after about
+  5 s of fire and frees 2.6 s later. The HUD draws a heat bar under the reload bar for an item that heats
+  (`HudModel.heat`, `overheated`, the "Overheated — cooling" hint).
+- **Modes and toggles.** `fireOf(def, item)` is the Fire a mode makes (its `fire` fields over the definition's,
+  frozen, made once); the hands, the spread's recovery, the crosshair and the bots' trigger read it. A mode's `tags`
+  add to the item's (`tagsOf`: "silenced" for the looks). The `toggle` behaviour, on a press: the next mode, or `on`
+  (`what: "worn"`: a light on a gun) — at once, or over its `time` as a channel (the USP-S's 1.2 s). Worn equipment
+  (the equipment category) is carried, never raised (`give` keeps it off the hand; one item per worn slot, a new one
+  takes the old one's place); `Command.equip` toggles the one in a slot over its `worn.toggle` (a channel). While on:
+  `passive.immune` lends tags, and a status whose `blockedBy` names one does not take (`statusBlocked`: the gas
+  mask); `passive.doses` scales a status's dose (`doseScale`: night vision's `blinded` × 1.6); a battery (its charge
+  is the instance's `mag`, seconds of use) drains, switches off flat and recharges off at `passive.recharge`; it
+  switches on only with a tenth of it back (`BATTERY_ON`). `passive.block` (the riot shield) and `raisedWith` are data
+  only: Phase 4 brings the shield.
+- **Channels** (`Soldier.busy`: what started it — the action's kind —, the item, seconds left of how many, the button
+  it needs held): the hands do nothing else meanwhile (no round, reload, scope; the item's spin runs down); letting
+  go of its button, a switch, G, E, death cancel it (`busy` "cancel"); done (`busy` "done"), the behaviour's `finish`
+  does what it does. P7d's channel bar reads `busy.left / busy.total`.
+- **Consume**: Fire held for `time`, then `use`, `heal` (at once, or `healOver` s as the `mending` status: whole points
+  every half second through `heal()`), the statuses its `cleanse` tags end, `refill` (every carried gun's reserve),
+  and `useUp` (infinite ammo never uses one up). **Deploy**: a spot first (the floor where the cursor is, within
+  `reach`, open, with a clear floor line and no prop; `reach` ahead; the wall face in front at `WALL_Z` 0.3 m), Fire
+  held for `time`, then the entity kind's `deploy` factory makes its record (given the action's `def`: a mine's
+  `MineDef`), owned by the soldier and its team; past `maxOwned` the oldest goes. **Detonate**: on a press, every
+  entity of the kind the soldier owns goes off through the kind's `detonate`; a detonator stays carried with none of
+  its stack left (`carried`), so what is out there can still be set off.
+- **Regen**: `AmmoUse.regen` puts whole rounds back while the item is not being fired, up to its magazine, no reserve
+  spent (the laser rifle's cell). The HUD shows a magazine with no reload.
+- **Weight**: `load(s)` over `s.items` (a stack weighs as many as it holds), exactly 1 within 8 kg; `maxSpeed` is the
+  held item's run speed × the load (× ½ walking); the statuses' speed and the stance come after. The spread's moving
+  penalty stays relative to the item's own run speed (a heavy load slows, it does not shake). `refillReserves(s)`
+  tops every carried gun's reserve up to a fresh one's (never lowering one).
+- **The bots.** `ItemDef.bot` (range, fireRange, burst, role; a blade's `reach`): today's five carry the old tables'
+  numbers. The choice (`weaponChoice`): its fighting items (hints with role "fight") in the inventory's BEST order,
+  the first gun with rounds that reaches the distance — one better than the gun in hand only within `BOT.swapBack` —,
+  else the last of them, else its blade. An item without hints is never chosen (and, held, fires one round a burst
+  from any range). A new gun wants its `bot` hints.
+- **Where it differs from §3.5.** `ConsumeAction.cleanse` is cleansing tags (P2's `cleansedBy`), not status ids;
+  `Passive.immune` lends tags a status's `blockedBy` names, not status ids. `BotHints` gained `reach`, and `botPress`
+  a third answer ("charge"); behaviours have no `reaches(action, dist)`: the hints decide. `ToggleAction.what: "worn"`
+  flips the `on` of the item the action is on; worn equipment has no action — `Command.equip` runs its toggle. The
+  channel's `Busy` gained `item` and `hold`; toggles are channels too. Heat cools only while the item is not being
+  fired (else the design's M134 would never lock). A battery's charge lives in `mag`, and recharges only with
+  `passive.recharge`. The Gadget button is bound but unread, `Command.seat` sanitised but unread.
+- **For the items of phases 3–6**, each is a definition (and a look, and — for the deployables — an entity kind):
+  the Glock-18 and the FAMAS are `modes` whose `fire.trigger` is `burst`, with `alt: { kind: "toggle", what: "mode",
+  time: 0 }`; the USP-S and the M4A1-S are modes of `damage` / `spread` / `tags: ["silenced"]` toggled over 1.2 s; the
+  R8 is `press: "charge"` (0.4 s, `"full"`); the CZ75-Auto `hold`; the M134 `spin` (`by: "either"`), `needsSpin`,
+  `heat` and its 18 kg (and `bot` hints); the laser rifle's cell `ammo.regen` with `heat` (its `beam` is Phase 4's);
+  the bandage and the medkit `consume`; the ammo box `deploy`s a `supply` kind (its factory and an E interaction,
+  Phase 6); mines, tripwires and a placed satchel `deploy` their kinds (Phase 5: each kind's `deploy` factory, its
+  trigger; the satchel's `detonate` sets off its payload, P4); the gas mask and night vision are worn equipment with
+  `immune` / `doses` / `battery` (bind their keys to the sampler's `toggleWorn`). Not done: the Negev's tightening
+  spread (one optional `SpreadDef` field), the riot shield's block and bash (Phase 4), the HUD's fire-mode label and
+  channel bar (P7d), and bots using anything but guns and blades (Phase 9).
+
 **P4 — Projectiles (F4)** (M; after P1.4, P2.1, P3a.2)
 1. `PROJECTILES`, `MOTIONS`, `PAYLOADS`; `he`, `flash`, `smoke` definitions with today's constants; `explodeHe` /
    `popFlash` / `popSmoke` become the payloads `blast` / `flash` / `area`; `FUSE` from the definitions; the bounce
@@ -1864,9 +2008,14 @@ before P3b as well). What the packages after it need to know:
 *Landed* (`68bffd9` the effects, `c65f99c` the audio, the icons and the kill feed, `8829e18` the events and the rig —
 P7a.1's end and P7a.2 —, `7586f47` the lint, `c710bf8` a gun that is only data, `d2dd492` reproducible WAV renders;
 merged with P7b in `53f1c5a`), as planned: the golden master matched byte for byte at every step, the pose tests
-passed unchanged, the stills of `fx-burst`, `fx-guns`, `soldier-reload`, `soldier-switch` and `ui-fight` matched
-before and after (STILLS), and the WAV catalog renders the same samples (WAVS). What the packages after it need to
-know:
+passed unchanged, and so did the stills and the sounds. The stills of `fx-burst`, `fx-guns`, `soldier-reload`,
+`soldier-switch` and `ui-fight` (65, real GPU), before and after the effects' step and before and after the rest,
+differ only as two runs of the same code do (mean 0.07 and 0.06 against 0.05, ≤ 1.2 % of pixels against ≤ 0.8 %):
+in the page's own animations — the radar's sweep, the HUD's hints and the hit marker easing in — never in the
+world; the zoomed kill feed and crosshair are the same to the pixel. The WAV catalog (88 sounds, rendered with the
+seeded tool before and after) has every length the same and every sample within 3 LSB of 16 bits, what two renders
+of the same code differ by (Chrome's offline renderer is not bit-exact run to run). The `audio` scenario passes,
+its tinnitus check included (radar-deafen fixed the director). What the packages after it need to know:
 
 - **Where things are.** `src/client/looks/`: `types.ts` (`ItemLook`, `GunLook`, `GrenadeLook`, `SoundLook`,
   `ShotVoice`, `IconDef` and the style ids), `item-looks-legacy.ts` (the eight, every number the systems' tables had:
@@ -1923,8 +2072,7 @@ know:
   3. *Model*: a `ModelDef` in `src/client/looks/model-<family>.ts` (P7b's parts kit), with its `anchors` (butt,
      muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
   The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
-  catalog, add its reference sounds to `audio/catalog.ts`. Until P3c moves the bots' tables onto the items, a bot
-  holding it takes their fallbacks (a burst of one, no fire range).
+  catalog, add its reference sounds to `audio/catalog.ts`. Give it `bot` hints (P3c) or bots never choose it.
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every
@@ -1932,6 +2080,66 @@ know:
    (pixel-identical). Texture unit 11 is bound in `renderer.ts` (the lead's file: a small PR).
 2. The five guns and three grenades as primitive parts, side by side with the originals in the `arsenal` scenario;
    the user chooses; a bespoke part stays wherever the port looks worse.
+
+*Landed* (`3e03971`, `a760ae1`, `e38d4ec`, `02bfa95`, `d37b7e6`, `4c191cc`, `93a7077`), as planned: the atlas and the
+loop with today's eight as custom parts first, pixel for pixel (soldiers: no pixel changed; weapons on the floor: at most 1/255 on 47 pixels of a
+1280 × 720 frame, float rounding of constants now read from the texture), then the showcase and the `models`
+scenario, then the ports and the `arsenal`, then the switch to the ports, then the cost. What differs from §3.10's
+sketch, and what the packages after it need to know:
+
+- **The vocabulary** (`client/looks/model-types.ts`, `model-parts.ts`, `model-kit.ts`): shapes `box`, `tube`, `ball`,
+  `disc`, `ring`, `cluster`, `custom` (the sketch's `bar` is a flat box or tube, `sphere` a ball); a part is placed by
+  its centre, half sizes and an optional `turn` (the sketch's x0 / x1 span is the builders' way in); `h0 = h1 = 0`
+  is flat, anything else solid. Details (`ribs`, `serrate`, `grid`, `holes`, `knurl`, `slots`, `bore`), 24 materials
+  (`model-materials.ts`, in the atlas's row 0, not GLSL constants) with finishes (metal, polymer, wood, paint,
+  rubber, glass, emissive), worn edges and glows, animations (`action`, `light`, `spin`, `heat`, `mag`, `turret`,
+  `barrel`; `wheel`, `steer`, `track` reserved for vehicles). The kit's words build a gun in 15–30 parts.
+- **The atlas** holds five texels a part, not three (the turn, and for a part with none its box), and a 24-texel
+  header with 16 bins along x. A model's row is `modelRow(id)` = its registry index + 1; an item is drawn with its
+  look's model (`ItemLook.model`, P7a; `model-items.ts` `itemModelRow`). Parts are laid in the order written: within
+  a few millimetres of height a later part goes over an earlier one, so a detail comes after what it sits on (a
+  sight's emitter after its tube).
+- **Two builds of the loop**: the soldier shader's (`WEAPON_GLSL`, `MODEL_HELD`: solid parts met as their impostors,
+  no fine noise, no turret code — from above a held gun's parts are their footprints, and the full code would cost
+  the whole soldier program registers) and the `model` shader's (`MODEL_LOOP`: every primitive in full 3D).
+- **Items**: the ports are drawn (`carbine`, `scattergun`, `longshot`, `sidearm`, `knife`, `he`, `flash`, `smoke`);
+  each original is `legacy-<item>` (the old GLSL as a custom part), one word in its look (`item-looks-legacy.ts`
+  `model`) away. Both carry the item's anchors (`anchors-legacy.ts`: the hands, the muzzle flash, the brass and the
+  dropped magazine land on the drawn gun), and the rig reads them from the model (P7a).
+- **Weapons on the floor** are `model` draws (`client/looks/model-draw.ts` `drawLying`); the soldier track's `weapon`
+  shader is gone. A port lies on its side (`RestPose.roll` π/2: its profile — a carbine's grip and curved magazine, a
+  shotgun's pump, a rifle's scope and bolt — where the originals read as sticks), on its lowest point, a soft contact
+  shadow under it; a legacy model lies as today's did.
+- **Not moved yet** (P7c): grenades in flight and at rest are still the effects track's sprites (`entity-grenade.ts`;
+  the ports are drawn in hand, where the glove hides most of them — `drawLying(…, scale 1.62)` draws a port at the
+  sprites' size, as the arsenal shows); racks still draw their own gun (`entity-props-yard.ts`).
+- **Cost**: the loop culls in steps — the sphere round the origin, the ray clipped to the model's box, the bins its
+  span crosses, each part by its own box (or sphere, turned), a part wholly under a surface already opaque — and
+  meets a solid part as an impostor where the full solid would differ by under a pixel; material noise runs only
+  where it shows. Measured with `arsenal-perf` (six armed soldiers and ten weapons on the floor, 1080p, the entities
+  pass timed whole with and without them; the pre-atlas programs built in the same page and alternated with today's,
+  nine rounds, medians; other agents' runs shared the GPU):
+
+  | Entities pass (ms) | before the atlas | originals through the atlas | ports |
+  | --- | --- | --- | --- |
+  | close up (5 m): whole pass | 0.91 | 1.08 | 1.15 |
+  | — the six soldiers' draws | 0.37 | 0.45 | 0.48 |
+  | — the ten weapons on the floor | 0.08 | 0.15 | 0.20 |
+  | play zoom (15 m): whole pass | 0.29 | 0.34 | 0.39 |
+  | — the six soldiers' draws | 0.06 | 0.09 | 0.12 |
+  | — the ten weapons on the floor | 0.01 | 0.03 | 0.06 |
+
+  So the atlas costs more than the per-gun code it replaced — about 0.1 ms a frame at play zoom with sixteen guns in
+  view, 0.24 ms close up (1–3 % of a 1080p frame). Where it goes: the loop's code in the soldier program (it lowers
+  the program's occupancy for every body pixel: with the generic path compiled out the soldiers' draws fell to
+  0.066 ms, the old code's 0.059 — hence the lean `MODEL_HELD` build), and the ports' fuller shapes (a gun on the
+  floor shows its profile, two to three times the old stick's pixels; a lean model shader measured no faster). If
+  the budget tightens: floor weapons instanced (one draw per shader) or at a lower detail under ~30 px, and the gun
+  in hand drawn as its own entity after its soldier (depth composites it; the soldier program then holds no gun
+  code at all).
+- **Adding a gun** (Phase 3): one `ModelDef` in a family file (`model-guns-rifles.ts`, …) from the kit's words, ≤ 32
+  parts, anchors from its grip; one line in `models.ts`, its look names it (`ItemLook.model`); `arsenal` (its `ITEMS`
+  list) shows it in hand and on the floor, `models` every primitive and material. A vehicle or an emplacement: §3.10 "Vehicles and emplacements from the same format".
 
 **P7c — Entity renderers (F7)** (S; after P1.5, and P5.1 for smoke)
 1. `ENTITY_RENDERERS` and the `entities` client system; dummies, pickups, projectiles and smoke drawn through it (the

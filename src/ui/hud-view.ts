@@ -3,13 +3,13 @@
  * their bars bottom-left, and the stance (a figure standing or crouched, and
  * its key: the crouch round); the key strip (a key per category: 1–4 always,
  * 5–7 while they hold something), magazine │ reserve, the weapon and the belts
- * (the grenade kinds) bottom-right; the reload bar and hints; the respawn
- * prompt. It prints a HudModel (format.ts) and writes the DOM only when a
+ * (the grenade kinds) bottom-right; the reload bar, the heat bar (an item that
+ * overheats: P3c) and hints; the respawn prompt. It prints a HudModel (format.ts) and writes the DOM only when a
  * value moves.
  */
 import { iconOf } from "../client/looks";
 import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
-import { ammoHint, countText, TEAM_CSS, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
+import { ammoHint, countText, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
 
 /** Health at or below this pulses red. */
@@ -40,6 +40,7 @@ const MARKUP = /* html */ `
     </div>
     <div class="weapon-line" data-ui="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span></div>
     <span class="bar bar--reload" data-ui="reload"><i></i></span>
+    <span class="bar bar--heat" data-ui="heat"><i></i></span>
   </section>
   <p class="hud-hint" data-ui="hint" aria-live="polite"></p>
   <p class="hud-status" data-ui="status" aria-label="Sandbox rules in force"></p>
@@ -83,7 +84,7 @@ export class HudView {
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
+    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "reload", "heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
   }
@@ -119,6 +120,10 @@ export class HudView {
     this.lastHp = m.alive ? m.hp : -1;
     p.reload!.classList.toggle("is-on", m.reload >= 0);
     w.prop(p.reload!, "--fill", Math.max(0, m.reload).toFixed(3));
+    // The heat of what overheats (the M134): shown only for one; red while it cools off an overheat.
+    p.heat!.classList.toggle("is-on", m.heat >= 0);
+    p.heat!.classList.toggle("is-hot", m.overheated);
+    w.prop(p.heat!, "--fill", Math.max(0, m.heat).toFixed(3));
     this.renderBelts(m);
 
     const hint = x.hint || ammoHint(m);
@@ -219,7 +224,7 @@ export class HudView {
     this.w.prop(p["respawn-ring"]!, "stroke-dashoffset", (RING * (1 - r.progress)).toFixed(2));
     p["respawn-skip"]!.classList.toggle("is-ready", r.canSkip);
     const k = x.killer;
-    const color = k && k.team !== -1 ? ` style="--team:${TEAM_CSS[k.team]}"` : "";
+    const color = k?.color ? ` style="--team:${k.color}"` : "";
     const by = k ? `<span class="respawn-name"${color}>${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(iconOf(k.source))}` : "";
     this.w.html(p["respawn-by"]!, by);
   }

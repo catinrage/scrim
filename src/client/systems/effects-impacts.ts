@@ -60,8 +60,7 @@ export function onImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
 }
 
 function showImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
-  const team = fx.teamOf(e.soldierId);
-  if (fx.hidden(team, e.x + e.nx * 0.1, e.y + e.ny * 0.1, e.z)) return;
+  if (fx.hidden(fx.sideOf(e.soldierId), e.x + e.nx * 0.1, e.y + e.ny * 0.1, e.z)) return;
   // A shotgun's pellets (its look's fire style) strike with half the dust and chips and a smaller hole.
   const pellet = firesPellets(e.weapon);
   if (e.nz > 0.5) floorImpact(fx, e, pellet);
@@ -199,9 +198,9 @@ export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
 
 function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   const { ctx, rng } = fx;
-  const team = e.targetKind === "soldier" ? fx.teamOf(e.targetId) : null;
+  const side = e.targetKind === "soldier" ? fx.sideOf(e.targetId) : null;
   const struck = e.targetKind === "soldier" ? ctx.sim.soldier(e.targetId) : undefined;
-  const hidden = fx.hiddenSoldier(team, e.x, e.y, struck ? eyeHeight(struck) : undefined);
+  const hidden = fx.hiddenSoldier(side, e.x, e.y, struck ? eyeHeight(struck) : undefined);
   // A blast sprays blood all round (its damage type); a pellet's wound is small (its gun's fire style).
   const blast = e.damageType === EXPLOSIVE;
   const k = Math.min(1.6, 0.5 + e.damage / 40) * (firesPellets(e.source) ? 0.45 : 1);
@@ -261,7 +260,7 @@ export function onStep(fx: FxEnv, e: SimEventMap["step"]): void {
   fx.count("step");
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
-  if (!s || fx.hidden(s.team, e.x, e.y, fx.ctx.sim.map.groundAt(e.x, e.y))) return;
+  if (!s || fx.hidden(s, e.x, e.y, fx.ctx.sim.map.groundAt(e.x, e.y))) return;
   const speed = Math.hypot(s.vx, s.vy);
   const heading = speed > 0.2 ? Math.atan2(s.vy, s.vx) : s.aim;
   // Left foot to the left of the heading (y down: left is (sin, −cos)).

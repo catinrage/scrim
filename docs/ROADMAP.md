@@ -98,9 +98,11 @@ run in parallel.
 - [x] Hit zones: a round's offset from a body's centre picks centre ×1.25, body ×1, graze ×0.75 (three equal bands:
   the average, and so the time to kill, unchanged); a solid (centre) hit has heavier amber marker ticks, an amber
   number, a deeper thump and tick
-- [ ] Smoke vs lights: flashlight beams and lamp light are fully visible through smoke (bug). Smoke should dim and
+- [x] Smoke vs lights: flashlight beams and lamp light are fully visible through smoke (bug). Smoke should dim and
   scatter the light along its path (a glow in the cloud, no clean pool behind it), and light halos inside smoke are
-  veiled
+  veiled — per-light smoke rows in the occlusion pass (lights whose reach touches a cloud, culled on the CPU), the
+  light on every surface dimmed by the smoke on its path, the cloud glowing where a beam enters it, pools under a
+  cloud and lamps and halos inside one veiled; free without smoke ([tracks/smoke-lights.md](tracks/smoke-lights.md))
 - [x] Radar spotting, CS-style: the radar shows an enemy only while your team sees it, then a mark where it was last
   seen, fading over 3 s. Team sight is the sim's (`sim/team-sight.ts`, deterministic, for bots and a server later):
   each tick, the enemies any living member has on screen, eye to eye, weather and smoke included — or that wear a
@@ -126,7 +128,7 @@ run in parallel.
   `sim/damage/` — `applyDamage` with damage types, resistance profiles, the damage hook, facing armour; statuses as
   data in the state, ticked in the status phase, with mods for movement, spread and bots; `heal`; the tile layer for
   breakable walls — every material unbreakable yet)
-- [~] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
+- [x] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
   current 5 weapons and 3 grenades with identical behaviour
   - [x] P3a Items: definitions and behaviours (sim only) — `ITEMS`, `CATEGORIES`, `AMMO` (`src/sim/content/`),
     today's eight as definitions (`WEAPONS` a view of them), the trigger gate and the hitscan, melee, throw and zoom
@@ -135,8 +137,13 @@ run in parallel.
     its magazine and uid on the floor), keys 1–7 by category (5–7 for heavy weapons, deployables, consumables), belts
     (the grenades: 4 again for the next kind), the wheel and Q over categories, `give` (`Sim.give`); the HUD's key
     strip and belts; the golden master unchanged byte for byte
-  - [ ] P3c Weight, the bots' item hints, `Command.aimZ` / `item` / `equip` / `seat`, and the new mechanics (burst,
-    charge, spin, heat, modes, consume, deploy, detonate)
+  - [x] P3c Weight (an 8 kg allowance: today's speeds kept, heavier is slower), the bots' item hints
+    (`ItemDef.bot`: the weapon choice runs over everything carried), `Command.aimZ` / `item` / `equip` / `seat` and
+    `BUTTON.Gadget` (V), one vertical aim (a given aim point, else chest to chest), and the mechanics every later item
+    is data for — bursts, charges, spin-up, heat and overheat (the HUD's heat bar), fire modes and the `toggle`
+    behaviour, worn equipment toggled by `Command.equip` (a gas mask's immunity, night vision's doses, batteries),
+    regen, `consume`, `deploy`, `detonate` — each proven by test-only items; the golden master unchanged byte for
+    byte
 - [ ] F4 Projectile framework
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
 - [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
@@ -149,6 +156,13 @@ run in parallel.
     look, never its id (a lint test holds it); a test-only gun that is only data fires, reloads, switches, drops and
     is drawn, heard and shown in the kill feed; the golden master, the pose tests and the stills unchanged, the WAV
     catalog the same samples. A new gun is a definition, a look and a model (foundation §5.2 P7a)
+  - [x] P7b The model atlas: a model is plain data — primitive parts (box, tube, ball, disc, ring, cluster; flat or
+    solid; custom GLSL as the escape hatch) with materials, surface patterns and animations — packed into one texture
+    and drawn by one GLSL loop, in the soldiers' hands and on the floor (`src/client/looks/`, `render/model-atlas.ts`,
+    `render/glsl/model*.ts`); today's five weapons and three grenades ported to parts (a gun on the floor lies on its
+    side and shows its profile), the originals kept a line away; the format ready for vehicles and emplacements (a
+    hull, wheels, a turret turning about its pivot, a gun pitching with it, lights: `show-turret`). Scenarios
+    `models`, `arsenal`, `arsenal-perf`.
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)

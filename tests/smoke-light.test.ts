@@ -28,6 +28,8 @@ import { OCCLUSION_FS } from "../src/render/glsl/occlusion";
 import { LIGHTING } from "../src/render/glsl/lighting";
 import { SMOKE_LIGHT_GLOW, SMOKE_LIGHT_READ, SMOKE_LIGHT_ROWS } from "../src/render/glsl/smoke-light";
 import { OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../src/render/occlusion-layout";
+import { SCENE_CLEAR_FS, SCENE_FS } from "../src/render/glsl/scene";
+import { lightsCrossSmoke, withoutWeather } from "../src/render/weather-free";
 import { MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { CARVE } from "../src/sim/smoke-carve";
 
@@ -273,10 +275,23 @@ describe("the GLSL twin and the frame", () => {
     expect(SMOKE_LIGHT_ROWS).toContain(`#define SL_SAMPLES ${SMOKE_LIGHT.samples}`);
     expect(SMOKE_LIGHT_ROWS).toContain(`#define SL_SUBSTEPS ${SMOKE_LIGHT.substeps}`);
     expect(SMOKE_LIGHT_READ).toContain(`#define SL_TEX_ROWS ${OCC_TEX_ROWS.toFixed(1)}`);
+    // The reader takes the steps as x·√x (slStepAt) and inverts them with f^(2/3): a spread of 1.5.
+    expect(SMOKE_LIGHT.spread).toBe(1.5);
+    expect(SMOKE_LIGHT_READ).toContain("return x * sqrt(x);");
     // The occlusion pass writes the rows; every lit surface reads them; the veil's holes are the same.
     expect(OCCLUSION_FS).toContain("smokeRowTexel(i, j - i * SL_TEXELS, d)");
     expect(SMOKE_LIGHT_ROWS).toContain("carveRoot(k, q)");
-    expect(LIGHTING).toContain("vec3 col = uLightB[i].rgb * fall * lightSmoke(i, P) * gLightVeil;");
+    expect(LIGHTING).toContain("if (smoky) fall *= lightSmoke(i, P) * gLightVeil;");
+  });
+
+  test("the lean program copies leave the light crossing smoke out; the renderer draws them only while no light crosses smoke", async () => {
+    expect(withoutWeather("#version 300 es\nvoid main() {}").split("\n").slice(1, 3)).toEqual(["#define NO_WEATHER", "#define NO_SMOKE_LIGHT"]);
+    expect(SCENE_CLEAR_FS).toContain("#define NO_SMOKE_LIGHT");
+    expect(SCENE_FS).not.toContain("#define NO_SMOKE_LIGHT");
+    expect(lightsCrossSmoke([{}, { smokeMask: 0 }])).toBe(false);
+    expect(lightsCrossSmoke([{}, { smokeMask: 2 }])).toBe(true);
+    const occlusion = await Bun.file(new URL("../src/render/occlusion.ts", import.meta.url)).text();
+    expect(occlusion).toContain("if (!lightsCrossSmoke(view.lights)) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);");
   });
 
   test("packFrame hands each light's smoke rows, clouds and ground to the shaders, and counts them", () => {

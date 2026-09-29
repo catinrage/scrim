@@ -62,6 +62,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   busy: { soldierId: BOT, what: "consume", item: "carbine", state: "start", time: 2 },
   toggle: { soldierId: BOT, item: "carbine", what: "mode", mode: 1, on: false },
   use: { soldierId: BOT, item: "carbine" },
+  deploy: { soldierId: BOT, item: "carbine", entityId: 9, kind: "pickup", x: 15, y: 5, z: 0, angle: 0 },
+  detonate: { soldierId: BOT, item: "carbine", kind: "pickup", count: 1 },
   launch: { soldierId: BOT, projectileId: 77, def: "test-rocket", item: "test-launcher", x: 5, y: 5, z: 1.2, vx: 60, vy: 0, vz: 0 },
   incoming: { projectileId: 77, def: "test-shell", item: "test-mortar", ownerId: BOT, x: 12, y: 4, z: 0, eta: 1.5 },
 };
@@ -122,6 +124,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   busy: [],
   toggle: [],
   use: [],
+  deploy: [],
+  detonate: [],
   launch: [],
   incoming: [],
 };

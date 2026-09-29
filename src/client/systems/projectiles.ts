@@ -20,6 +20,7 @@ import { thrustShare } from "../../sim/projectiles/motion-rocket";
 import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { ProjectileDef } from "../../sim/projectiles/types";
 import { TEST_PREFIX } from "../../sim/registry";
+import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
@@ -99,11 +100,11 @@ export function projectilesSystem(): ClientSystem {
   };
 }
 
-/** An enemy's projectile the local eye cannot see at its height. */
+/** A projectile of anyone but the local player's friends (sim/teams/teams.ts `friendly`) that the local eye cannot see at its height. */
 function hidden(ctx: ClientContext, p: ProjectileEntity, x: number, y: number, z: number): boolean {
   const vis = ctx.visibility;
   const me = ctx.sim.soldier(ctx.localId);
-  if (!vis.enabled || !me || me.team === p.team) return false;
+  if (!vis.enabled || !me || friendly(ctx.sim.state, me, { id: p.owner, team: p.team })) return false;
   return !vis.canSee(x, y, z);
 }
 

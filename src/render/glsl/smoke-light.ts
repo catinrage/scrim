@@ -22,7 +22,7 @@
  *
  * Free without smoke: SMOKE_LIT (uSmokeLit.x, lights with smoke rows) is 0.
  */
-import { SMOKE_LIGHT } from "../../client/smoke-light";
+import { rowStep, SMOKE_LIGHT } from "../../client/smoke-light";
 import { VEIL } from "../../client/smoke-veil";
 import { OCC_ANGLES, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../occlusion-layout";
 
@@ -133,6 +133,9 @@ export const SMOKE_LIGHT_READ = /* glsl */ `${DEFINES}
 #define SL_FADE ${f(SMOKE_LIGHT.fade)}
 #define SL_TEX_ROWS ${OCC_TEX_ROWS.toFixed(1)}
 #define SL_ANGLES ${OCC_ANGLES.toFixed(1)}
+/** Where steps 2 and 6 lie (shares of s0..s1): a point short of them needs only the row's first texel, or its first two. */
+#define SL_STEP2 ${rowStep(2).toFixed(7)}
+#define SL_STEP6 ${rowStep(6).toFixed(7)}
 
 /**
  * The veil over the point being lit, for the point lights (1: none). The scene sets it to the smoke
@@ -140,15 +143,17 @@ export const SMOKE_LIGHT_READ = /* glsl */ `${DEFINES}
  */
 float gLightVeil = 1.0;
 
-/** The smoke the row \`t\` (τ at its steps, t[0] = 0) says the level ray crossed by s (client/smoke-light.ts rowTau). */
+/** Where step k of a row lies, as a share of s0..s1: (k / SL_SAMPLES)^1.5 (client/smoke-light.ts rowStep; the spread is 1.5). */
+float slStepAt(float k) { float x = k / float(SL_SAMPLES); return x * sqrt(x); }
+
+/** The smoke the row \`t\` (τ at its steps, t[0] = 0) over the span (s0, s1) says the level ray crossed by s (client/smoke-light.ts rowTau). */
 float slTau(vec2 span, float t[SL_SAMPLES + 1], float s) {
-  if (span.y <= span.x + 1e-4 || s <= span.x) return 0.0;
+  if (s <= span.x) return 0.0;
   if (s >= span.y) return t[SL_SAMPLES];
   float f = (s - span.x) / (span.y - span.x);
-  int k = min(SL_SAMPLES - 1, int(floor(pow(f, 1.0 / SL_SPREAD) * float(SL_SAMPLES))));
-  float p0 = pow(float(k) / float(SL_SAMPLES), SL_SPREAD);
-  float p1 = pow(float(k + 1) / float(SL_SAMPLES), SL_SPREAD);
-  return mix(t[k], t[k + 1], (f - p0) / (p1 - p0));
+  int k = min(SL_SAMPLES - 1, int(pow(f, 0.6666667) * float(SL_SAMPLES)));
+  float p0 = slStepAt(float(k));
+  return mix(t[k], t[k + 1], (f - p0) / (slStepAt(float(k + 1)) - p0));
 }
 
 /** Where along the path from height h0 rising dz (0..1) it runs between heights lo and hi. */
@@ -172,13 +177,15 @@ float smokeDepth(int i, vec3 p) {
   float row = float(SL_ROW0 + SL_TEXELS * i) + 0.5;
   vec4 a = textureLod(uOcclusion, vec2(u, row / SL_TEX_ROWS), 0.0);
   if (a.y <= a.x + 1e-4 || d <= a.x) return 0.0;
-  vec4 b = textureLod(uOcclusion, vec2(u, (row + 1.0) / SL_TEX_ROWS), 0.0);
-  vec4 c = textureLod(uOcclusion, vec2(u, (row + 2.0) / SL_TEX_ROWS), 0.0);
-  float t[SL_SAMPLES + 1] = float[SL_SAMPLES + 1](0.0, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w);
   float g = uLightD[i].z;
   float dz = p.z - A.z;
   vec2 full = slBand(A.z, dz, -1e3, g + SL_FULL);
   vec2 fade = slBand(A.z, dz, g + SL_FULL, g + SL_TOP);
+  // Only the texels the path reaches into: most points lit are near where the light enters the smoke.
+  float reach = (max(full.y > full.x ? full.y : 0.0, fade.y > fade.x ? fade.y : 0.0) * d - a.x) / (a.y - a.x);
+  vec4 b = reach > SL_STEP2 ? textureLod(uOcclusion, vec2(u, (row + 1.0) / SL_TEX_ROWS), 0.0) : vec4(0.0);
+  vec4 c = reach > SL_STEP6 ? textureLod(uOcclusion, vec2(u, (row + 2.0) / SL_TEX_ROWS), 0.0) : vec4(0.0);
+  float t[SL_SAMPLES + 1] = float[SL_SAMPLES + 1](0.0, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w);
   float tau = 0.0;
   if (full.y > full.x) tau += slTau(a.xy, t, full.y * d) - slTau(a.xy, t, full.x * d);
   if (fade.y > fade.x) tau += SL_FADE * (slTau(a.xy, t, fade.y * d) - slTau(a.xy, t, fade.x * d));
@@ -231,15 +238,55 @@ vec3 slLight(int i, vec3 q) {
   return uLightB[i].rgb * fall * lightSmokeGlow(i, q);
 }
 
-/**
- * The lights on the smoke at w (HDR), scattered every way: those whose light crosses smoke (\`crossing\`,
- * dimmed by it on the way: a cloud's puffs, per fragment) or the others (per corner).
- */
-vec3 smokeLampsAt(vec3 w, bool crossing) {
+/** The lights on the smoke at w that cross no smoke (HDR, scattered every way): a cloud's puffs take them per corner. */
+vec3 smokeLampsAt(vec3 w) {
   vec3 sum = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
   for (int i = 0; i < count; i++) {
-    if ((uLightD[i].y > 0.5) == crossing) sum += slLight(i, w);
+    if (uLightD[i].y < 0.5) sum += slLight(i, w);
+  }
+  return sum;
+}
+
+/** Below this (HDR) a light's glow on a puff is not worth lighting it by per fragment. */
+#define SL_CULL 0.004
+
+/**
+ * Which lights crossing smoke can light a puff at c, z up, whose quad reaches \`reach\` m round it (bit i:
+ * light i): within its reach, with the quad's disc reaching into a cone's, and giving it a glow worth
+ * seeing — at most what the quad's point nearest the light gets through the smoke on the way there (deep
+ * in a cloud most puffs get none of a beam that entered it metres away). The fragments light the puff by
+ * those only (smokeLampsIn).
+ */
+uint smokeLampMask(vec2 c, float z, float reach) {
+  uint mask = 0u;
+  int count = min(LIGHT_COUNT, MAX_LIGHTS);
+  for (int i = 0; i < count; i++) {
+    if (uLightD[i].y < 0.5) continue;
+    vec4 A = uLightA[i];
+    vec2 v = c - A.xy;
+    float dist = length(v);
+    if (dist > A.w + reach) continue;
+    vec4 C = uLightC[i];
+    if (C.w > -1.0 && dist > reach && acos(clamp(dot(v / dist, C.xy), -1.0, 1.0)) - asin(reach / dist) > acos(C.w)) continue;
+    vec3 q = vec3(A.xy + v * (max(dist - reach, 0.0) / max(dist, 1e-4)), z);
+    float d = length(A.xyz - q);
+    float u = min(d / A.w, 1.0);
+    float most = dot(uLightB[i].rgb, vec3(0.3, 0.5, 0.2)) * (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
+    if (most * lightSmokeGlow(i, q) < SL_CULL) continue;
+    mask |= 1u << uint(i);
+  }
+  return mask;
+}
+
+/** The lights in \`mask\` (smokeLampMask) on the smoke at w, each dimmed by the smoke on its way (HDR, per fragment). */
+vec3 smokeLampsIn(vec3 w, uint mask) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < MAX_LIGHTS && mask != 0u; i++) {
+    uint bit = 1u << uint(i);
+    if ((mask & bit) == 0u) continue;
+    mask &= ~bit;
+    sum += slLight(i, w);
   }
   return sum;
 }
