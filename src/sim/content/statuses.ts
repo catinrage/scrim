@@ -16,11 +16,13 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   { id: "deafened", stack: "max", maxAmount: 1, hold: 1.5, decay: 0.4, mods: { hearing: 0 }, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
   // Knocked silly for a moment (a bang, later a shield's bash): slower to turn, a wider cone, a sway (the rig).
   { id: "dazed", stack: "max", maxAmount: 1, hold: 0.8, decay: 0.8, mods: { turn: 0.6, accuracy: 1.5 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
-  // On fire (a Molotov's ground, a flamethrower): 8 a second while it lasts, 3 s from the last dose; runs in a panic.
+  // On fire (a Molotov's ground, a flamethrower): 8 a second × its amount while it lasts, 3 s × the amount from the last
+  // dose unless the dose says (a fire's ground: half a second past each); runs in a panic. Doses meet by the larger
+  // amount and hold (foundation P5: a pool doses 2.5, a patch 1.5 — up to 3; a short dose never cuts a long one).
   {
     id: "burning",
-    stack: "refresh",
-    maxAmount: 1,
+    stack: "max",
+    maxAmount: 3,
     hold: 3,
     decay: 0,
     damage: { type: "fire", perSecond: 8, pulse: 0.25 },
