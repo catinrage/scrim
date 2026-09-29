@@ -14,6 +14,8 @@ import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
 
 const IDS = SMGS.map((d) => d.id);
 const UP = -Math.PI / 2;
+/** ms a test of many whole fights may take: they run in about a second, several on a loaded machine. */
+const SIM_HEAVY = 30_000;
 
 describe("the MP5-SD is quiet", () => {
   /** Does a bot `d` m off, facing away, go to look when the player fires one round of `id` at the wall? */
@@ -96,15 +98,15 @@ describe("balance: deadly close and on the run, weak far (a still target, twelve
 
   test("a spray kills within 0.3 s at 4 m", () => {
     for (const id of IDS) expect({ id, fast: median(id, 4, {}) <= 0.3 }).toEqual({ id, fast: true });
-  });
+  }, SIM_HEAVY);
 
   test("running sideways at full speed, each kills a target 8 m off faster than the Carbine does", () => {
     const carbine = median("carbine", 8, { run: true });
     for (const id of IDS) expect({ id, faster: median(id, 8, { run: true }) < carbine }).toEqual({ id, faster: true });
-  });
+  }, SIM_HEAVY);
 
   test("at 30 m the Carbine's bursts kill faster than any SMG's", () => {
     const carbine = median("carbine", 30, { burst: 3 });
     for (const id of IDS) expect({ id, slower: median(id, 30, { burst: 3 }) > carbine }).toEqual({ id, slower: true });
-  });
+  }, SIM_HEAVY);
 });
