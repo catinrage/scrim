@@ -31,6 +31,9 @@ P4 (projectiles) has landed (§5.2 P4): today's grenades are three projectile de
 rocket motions, arming, impact and proximity triggers, swept strikes on the world and on bodies, the launcher
 behaviour with its solved pitches, and the `launch` and `incoming` events are in — an RPG, a grenade launcher or a
 mortar is a definition away (plus its look); P5 can take the smoke clouds over (`sim/smoke-clouds.ts`).
+P7c (entity renderers) has landed (§5.2 P7c, with the recipe for drawing a new entity kind): the world's entities are
+drawn by kind, and thrown grenades and racks' guns with their items' models; the smoke clouds (area entities since
+P5.1) are the next kind to move onto a renderer.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1348,7 +1351,8 @@ export interface EntityRenderer<E extends Entity = Entity> {
 
 One `entities` client system walks `state.entities`, interpolates, applies the fog of war once and calls the
 renderer. Today's `drawGrenades`, the soldier system's dummies and drops and `drawSmokes` become the first renderers
-(the same draw calls and `order` values).
+(the same draw calls and `order` values). As landed in P7c (§5.2 P7c says what changed from this sketch: `update`,
+`drawAfter`, `forget`, the frame's camera view handed to `draw`), with smoke waiting for P5.
 
 **Team, status and mode looks.** `TEAM_LOOKS`: name, CSS colour, and per skin the soldier palette's row — the shader
 takes a palette row (`uP[0].z`), not a team number, so `RAIDER = team < 0.5` goes and N teams are N × skins rows of
@@ -2262,9 +2266,10 @@ sketch, and what the packages after it need to know:
   shader is gone. A port lies on its side (`RestPose.roll` π/2: its profile — a carbine's grip and curved magazine, a
   shotgun's pump, a rifle's scope and bolt — where the originals read as sticks), on its lowest point, a soft contact
   shadow under it; a legacy model lies as today's did.
-- **Not moved yet** (P7c): grenades in flight and at rest are still the effects track's sprites (`entity-grenade.ts`;
-  the ports are drawn in hand, where the glove hides most of them — `drawLying(…, scale 1.62)` draws a port at the
-  sprites' size, as the arsenal shows); racks still draw their own gun (`entity-props-yard.ts`).
+- **Not moved yet** (P7c, since moved: §5.2 P7c): grenades in flight and at rest are still the effects track's
+  sprites (`entity-grenade.ts`; the ports are drawn in hand, where the glove hides most of them — `drawLying(…, scale
+  1.62)` draws a port at the sprites' size, as the arsenal shows); racks still draw their own gun
+  (`entity-props-yard.ts`).
 - **Cost**: the loop culls in steps — the sphere round the origin, the ray clipped to the model's box, the bins its
   span crosses, each part by its own box (or sphere, turned), a part wholly under a surface already opaque — and
   meets a solid part as an impostor where the full solid would differ by under a pixel; material noise runs only
@@ -2296,6 +2301,94 @@ sketch, and what the packages after it need to know:
 **P7c — Entity renderers (F7)** (S; after P1.5, and P5.1 for smoke)
 1. `ENTITY_RENDERERS` and the `entities` client system; dummies, pickups, projectiles and smoke drawn through it (the
    same calls and order); `entity` / `entityEnd` drop per-entity caches. Stills unchanged.
+
+*Landed* (`4c0cff6` the renderers, `0073246` the thrown pose's tests, `77840b4` one camera view a frame, `07993eb`
+P4's plain shell moved in, `f3d8feb` the HE's size; the `renderers` and `renderers-perf` scenarios before them), as
+planned but for smoke
+(P5.1 has not come): the world's entities are drawn by kind, and grenades and racks' guns are now drawn with their
+items' models. The golden master matched byte for byte at every step (client work only). What the packages after it
+need to know:
+
+- **Where things are.** `src/client/renderers/`: `types.ts` (`EntityRenderer`, `RendererFactory`), `index.ts`
+  (`ENTITY_RENDERERS`: the per-track lists concatenated; `renderers-looks.ts` today), one file per kind — `dummy.ts`,
+  `pickup.ts`, `projectile.ts` —, `thrown.ts` (how a thrown thing is turned and drawn: `ThrownPose`, `drawThrown`),
+  `shell.ts` (the plain shell of a projectile with no model), `orient.ts` (the atlas's turns as quaternions:
+  `fromTurn`, `toTurn`, `slerp`), `fog.ts` (`seenByEye`). The system: `client/systems/entities.ts`, first in the looks
+  list; `__echo.ext.entities.stats()` (drawn and hidden by kind, what each renderer keeps).
+- **Where it differs from §3.10.** `EntityRenderer` is `kind`, `attach?`, `update?(ctx, frame)` (once a frame, seen or
+  not: a dummy's rig and its tracer clock), `visible?`, `draw(ctx, frame, e, pose, out, cam)` (the frame's camera view
+  handed down: one `Camera.view()` a frame, not one an entity), `drawAfter?` (what entities leave behind that is not
+  an entity yet: the smoke canister), `forget?(id, gone)` (called on `entity` — an id a restart reuses starts
+  afresh — and on `entityEnd`), `reset?`, `held?` (what it keeps: the stats, the bounded-memory test), `dispose?`.
+  Renderers are made once per game by factories (they keep per-entity state). The default fog of war is the effects'
+  rule: drawn unless the local eye cannot see it at `pose.z` and it is not the local player's own or a friend's
+  (`friendly`, P6a); what belongs to no team (-1: a dummy, a weapon on the floor) always is, so nothing hides that did
+  not. A rack (`rack`) has no renderer: the prop is the props system's, its gun a `pickup`.
+- **The same calls and order.** Dummies `drawDummy` (5, shadows 4), weapons on the floor `drawLying` (3), grenades'
+  bodies 7 and footprints 1. The system runs in the looks list, so among equal orders its draws come after the
+  soldiers' and the effects' (a dummy's shadow after a soldier's, a grenade's footprint after the arc dots' shadows:
+  both dark). Racked guns are new: 2.5, over their rack (2), under loose weapons (3).
+- **What moved.** Dummies (the rig, the tracer-timed wobble and fall, `dummyReset`) and weapons on the floor with the
+  drop lag (the gun a soldier lets go of as it dies waits for its fall: the pickup renderer keeps its own tracer
+  clock on the same events) left the soldier system, whose stats lost `dummies` and `drops`. Grenades left the
+  effects (`drawGrenades`, `FxEnv.headings` and `canisters` are gone); `drawGrenade` stays as the sprite grenades were
+  drawn as before (the arsenal's originals), and the effects keep the arc, the trail and the bounces. P4's plain shell
+  for a projectile with no model (a test rocket, a 40 mm round, a mortar shell) moved from `systems/projectiles.ts`
+  into `renderers/shell.ts`; the effects there keep the motor's flame, light and smoke, the glow trail and the glint.
+  The rack shader's painted gun is gone, and `ItemLook.rack` is read by nothing (deprecated: it goes once the gun
+  tracks that still set it have landed): an empty rack shows empty until it refills — it showed its gun all along.
+- **Thrown grenades** are their look's model (`ItemLook.model`) at `GrenadeLook.scale` (1.62, the sprites' size; the
+  HE's 1.8, its round body reading smaller than the sprite's egg; `tube` is gone), placed from the sim's `z` (the
+  body's lowest point) as a capsule of the model's bounds. In the air they tumble end over end along their heading
+  (pitch = −angle); down on the floor (the sim rolls them, vz exactly 0, or they rest) they lie on their side —
+  landing faster than `ROLL_SPEED` (0.5 m/s) they roll, the axis across the path, turning with the sim's angle;
+  slower, they flop flat the way they came down and slide to a stop. They settle from one pose to the next over
+  `SETTLE` (0.16 s, a slerp), and when a wall or a blast turns them; a canister rolling back off a wall keeps its axis
+  and rolls the other way. The footprint is the grenade shader's shadow mode as before, sized from the model and
+  foreshortened by the drawn pitch. A smoke grenade's pose is kept one frame past its `entityEnd`, so the `smoke`
+  event hands it to the canister, which lies under its cloud as the grenade came to rest.
+- **The model shader** judges its fog of war at `uP[3].z` (`ModelPlace.floor`: the floor a thing lies on — a rack's
+  top — or the height it flies at), where it used to judge every model on the ground.
+- **Smoke clouds** became area entities (P5.1) while this landed, and no renderer draws them yet: the effects draw
+  the puffs (`effects-blasts.ts` `drawSmokes`, over `world.sightBlockers()`) and the projectile renderer the canister
+  (`drawAfter`, over the same clouds). The hook: an `area` renderer beside the others (`renderers-looks.ts`) that
+  draws a cloud's puffs where `drawSmokes` does now (the puffs are lit particles emitted each frame, so `draw` emits
+  them) and its canister — handed over at the `smoke` event from the pose the projectile renderer keeps a frame past
+  `entityEnd`, as `canisters` takes it now —, then fire and gas by their looks.
+- **Stills** (before on `main` just before this landed, after on the branch; the same scenes on the real GPU, compared
+  by `tools/perf-diff.ts`): in the new `renderers` scenario the range's dummies (wobbling, falling, down) and the
+  weapons on the floor are the same pixel for pixel at noon, golden hour and night; the racks show their guns' models
+  (1.7–1.9 % of a 3 m close-up's pixels differ) and show empty once their gun is taken; grenades differ only where they
+  are (0.1–0.3 % of a 2.5 m close-up), now in 3D — tumbling in flight, rolling or lying flat, the canister under its
+  cloud —, and at play zoom 0.01 %. In `fx-he`, `fx-flash`, `fx-smoke`, `fb-throw` and `fb-push` the world is the
+  same but for the grenades' bodies (the rest of the difference is the HUD, which other tracks changed between the
+  two builds, and the radar's sweep, which runs on real time).
+- **Cost** (`renderers-perf`: sixteen grenades at rest and nine weapons on the floor on the range's earth, 1080p, the
+  entities pass timed whole and without the `model` and `grenade` shaders; two runs each way, alternating, five rounds
+  a run, on a GPU other agents' shot runs shared — the least of each, which the sharing only ever adds to):
+
+  | Entities pass (ms) | before (sprites) | after (models) |
+  | --- | --- | --- |
+  | close up (5 m): whole pass | 0.198 | 0.254 |
+  | — the grenades and guns (whole − without both shaders) | 0.176 | 0.230 |
+  | play zoom (15 m): whole pass | 0.139 | 0.158 |
+  | — the grenades and guns | 0.053 | 0.061 |
+
+  So sixteen grenades drawn as models (the HE still at 1.62 then) cost about 0.05 ms more than their sprites close up
+  and 0.01–0.02 ms at play zoom (under 1 % of a 1080p frame); the medians moved more, with the shared GPU. The CPU
+  side is the loops that moved, plus a quaternion blend per grenade.
+- **Drawing a new entity kind** (a mine, a drone, a vehicle), once its sim kind exists (§3.3):
+  1. a renderer in `src/client/renderers/<kind>.ts`: `kind` its id; `draw` turns the entity and its interpolated
+     pose into draw calls — a model of the atlas through `looks/model-draw.ts` (`drawModel`, `drawLying`;
+     `thrown.ts` `drawThrown` for what tumbles and rolls), or its own entity shader (`render/glsl/entity-*.ts` plus
+     one line in its track's `entities-<track>.ts`);
+  2. what it keeps per entity (a rig, a pose it eases) in a map it clears in `forget` and `reset` and counts in
+     `held`; its own events in `attach` (unsubscribed in `dispose`); what moves between ticks in `update`;
+  3. `visible` only where the default fog of war does not fit (a mine seen by its team only, an area always);
+  4. one line in `renderers-looks.ts`, or in its track's own list (`renderers-<track>.ts`, merged in `index.ts`);
+  5. a test through the entities system (`tests/renderers.test.ts`: `harness({ entities: true })`) and its moments in
+     a shot scenario (`renderers` shows each kind at noon, golden hour and night).
+  Its kind's `interpolate` flag decides whether its pose glides between ticks; nothing else needs to know it.
 
 **P7d — Status looks and loops (F7)** (M; after P2.3)
 1. `STATUS_LOOKS`; `LOOPS` and their budget in the audio director; HUD status icons and the channel bar; a

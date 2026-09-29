@@ -303,10 +303,11 @@ const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, 
 
 /**
  * Every cloud this frame: its puffs (from smokeExtent; the canister at its
- * heart is the projectile renderer's until P5 makes clouds entities). The
- * puffs are the cloud's own (CarvedSmoke: the shader cuts the holes bullets
- * and blasts carved through it), moved out of those holes, and drawn lowest
- * first (the camera looks down on the cloud's sunlit top).
+ * heart is the projectile renderer's, until an `area` entity renderer takes
+ * the clouds: client/renderers/index.ts). The puffs are the cloud's own
+ * (CarvedSmoke: the shader cuts the holes bullets and blasts carved through
+ * it), moved out of those holes, and drawn lowest first (the camera looks
+ * down on the cloud's sunlit top).
  */
 export function drawSmokes(fx: FxEnv): number {
   const { ctx } = fx;
