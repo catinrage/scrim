@@ -12,8 +12,10 @@
  *   the centre and the body (a graze, 86, does not); the SSG 08 (88) and the
  *   auto-snipers (80) only through the centre, the SSG out to ~60 m, the
  *   auto-snipers only point-blank (their falloff takes the 80 under it): two
- *   taps, as in CS2. Kevlar takes half of every round while it lasts
- *   (sim/damage/damage.ts), so against armour even the AWP needs two.
+ *   taps, as in CS2. Against kevlar, CS2's armour penetration (`armourPierce`,
+ *   the share that goes through to health): the AWP's 97.5 % still kills
+ *   through the body; the SSG 08's 85 % and the auto-snipers' 82.5 % lose a
+ *   little to it.
  * - **Falloff**: CS2's range modifier per 500 units (12.7 m) as a share per
  *   10 m (0.99 → 0.992, 0.98 → 0.984).
  * - **Speed**: CS2's movement speed × 0.02 m/s (the knife's 250 is 5 m/s):
@@ -69,6 +71,8 @@ export const SSG08: ItemDef = {
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,
+    // CS2's armour penetration: the share of a round that goes through kevlar to health.
+    armourPierce: 0.85,
   },
   alt: SCOPE,
   bot: { range: 32, fireRange: 80, burst: [1, 1], role: "fight" },
@@ -101,6 +105,8 @@ export const AWP: ItemDef = {
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,
+    // Through kevlar almost whole (CS2's 97.5 %): the one-shot body kill stands against armour too.
+    armourPierce: 0.975,
   },
   alt: HEAVY_SCOPE,
   bot: { range: 45, fireRange: 100, burst: [1, 1], role: "fight" },
@@ -136,6 +142,7 @@ export const G3SG1: ItemDef = {
     recoil: AUTO_KICK.map((r) => r * 0.9),
     recoilJitter: 0.0015,
     tracerEvery: 2,
+    armourPierce: 0.825,
   },
   alt: AUTO_SCOPE,
   bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
@@ -166,6 +173,7 @@ export const SCAR20: ItemDef = {
     recoil: [...AUTO_KICK],
     recoilJitter: 0.002,
     tracerEvery: 2,
+    armourPierce: 0.825,
   },
   alt: AUTO_SCOPE,
   bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
