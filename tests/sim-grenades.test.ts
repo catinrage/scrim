@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { HE, heDamageAt } from "../src/sim/projectiles/blast";
+import { PROJECTILES } from "../src/sim/content";
+import { HE_BLAST as HE } from "../src/sim/content/projectiles";
+import { blastDamageAt } from "../src/sim/projectiles/blast";
 import { SMOKE_DURATION, SMOKE_RADIUS } from "../src/sim/smoke-clouds";
 import { BUTTON } from "../src/sim/command";
-import { THROW, throwSpeed } from "../src/sim/projectiles/throw";
+import { THROW, throwArc, throwSpeed } from "../src/sim/projectiles/throw";
 import { PIN_TIME, REDRAW_TIME } from "../src/sim/content/items-legacy";
-import { FUSE, throwArc } from "../src/sim/projectiles/projectile";
 import { lineOfSight } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
@@ -12,7 +13,10 @@ import type { SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, holdSlot, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";
 import { addGrenade, dummies, grenades } from "./world-fixtures";
-import { PHYS } from "./sim-yards";
+import { FUSE, PHYS } from "./sim-yards";
+
+/** HE damage (whole points) at `reach` m from the body: the HE blast's. */
+const heDamageAt = (reach: number): number => blastDamageAt(HE, reach);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -44,7 +48,7 @@ describe("throwing", () => {
     const t = of(log, "throw")[0]!;
     expect(t).toMatchObject({ soldierId: s.id, kind: "he", lob: false, x: 3.5, y: 7.5, z: THROW.height });
     // The command's aim point is 4 m off (cmd's default aimDist).
-    expect(Math.hypot(t.vx, t.vy, t.vz)).toBeCloseTo(throwSpeed(sim.map, 3.5, 7.5, 0, 4, FUSE.he), 9);
+    expect(Math.hypot(t.vx, t.vy, t.vz)).toBeCloseTo(throwSpeed(sim.map, 3.5, 7.5, 0, 4, PROJECTILES.get("he")), 9);
     expect(Math.hypot(t.vx, t.vy, t.vz)).toBeLessThan(THROW.maxSpeed);
     expect(Math.atan2(t.vz, Math.hypot(t.vx, t.vy))).toBeCloseTo((18 * Math.PI) / 180, 6);
     expect(Math.atan2(t.vy, t.vx)).toBeCloseTo(0, 9);

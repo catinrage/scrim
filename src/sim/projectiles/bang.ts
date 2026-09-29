@@ -1,8 +1,9 @@
 /**
  * A bang numbs the ears — the flashbang's (sim/projectiles/flash.ts) and, since the
  * user's ask ("when an explosion happens near the character, the sound
- * becomes numb for a short duration, like in real life"), an HE blast's
- * (sim/projectiles/blast.ts; P4's explosive payloads take a `BangDef` of their own).
+ * becomes numb for a short duration, like in real life"), a blast's
+ * (sim/projectiles/blast.ts): each payload that bangs has a `BangDef` of its own
+ * (sim/projectiles/types.ts; the HE's and the flashbang's in content/projectiles.ts).
  *
  * Each living soldier within reach is dosed `deafened` by distance — whole
  * up to `near`, fading out by `far` — whichever way it faces, `throughWall`
@@ -21,19 +22,7 @@ import { TILES_ONLY } from "../hitscan";
 import { clearLine } from "../los";
 import { eyeHeight } from "../stance";
 import type { Soldier } from "../state";
-
-/** How a bang deafens (m, shares). */
-export interface BangDef {
-  /** Whole up to `near`, none from `far`. */
-  readonly near: number;
-  readonly far: number;
-  /** Through a wall (the height field between the bang and the ears): this share. */
-  readonly throughWall: number;
-  /** Weaker than this deafens nobody. */
-  readonly min: number;
-  /** The bang's least height for the wall test (m): at ear level a low wall does not muffle it, a wall does. */
-  readonly z: number;
-}
+import type { BangDef } from "./types";
 
 /** The bang at `distance` m, 0..1 (`walled`: a wall between it and the ears). */
 export function bangAt(def: BangDef, distance: number, walled: boolean): number {

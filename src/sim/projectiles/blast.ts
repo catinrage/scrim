@@ -1,104 +1,94 @@
 /**
- * What grenades do when they go off (PLAN §4 "Grenades"):
+ * The `blast` payload (foundation §3.6; PLAN §4 "Grenades": today's HE, later
+ * every explosive's — rockets, 40 mm rounds, shells, mines, satchels, barrels
+ * and wrecks). Its numbers are its definition's (`BlastPayload`; the HE's are
+ * HE_BLAST, content/projectiles.ts):
  *
- * - **HE**: `explode`, then every body within HE.radius takes up to 95
- *   damage, falling off linearly with the distance to its nearest point, if
- *   the blast reaches its torso through the tile height field (`clearLine`:
- *   walls stop it, a crate shields a blast on the floor, a grenade on a crate
- *   top reaches over the block). It hurts the thrower, and teammates only with
+ * - `explode`, then it blows a hole through any smoke it reaches
+ *   (sim/smoke-carve.ts), which fills back in, and shoves the loose things
+ *   about (sim/projectiles/blast-push.ts), when the definition says so.
+ * - Its bang numbs the ears of everyone near — the thrower, teammates and bots
+ *   too — by distance, half through a wall (sim/projectiles/bang.ts:
+ *   `deafened`, so the audio muffles and rings and a bot hears less far for
+ *   a few seconds), before the blow lands.
+ * - Every body within its radius takes up to its damage, falling off
+ *   linearly with the distance to the body's nearest point, if the blast
+ *   reaches its torso through the tile height field (`clearLine`: walls stop
+ *   it, a crate shields a blast on the floor, a grenade on a crate top
+ *   reaches over the block). It hurts the thrower, and teammates only with
  *   friendly fire. Armour, god mode and deaths go through `applyDamage`
- *   (sim/damage/damage.ts), as an `explosive` blow.
- *   It shoves loose weapons and grenades (sim/projectiles/blast-push.ts) and blows a
- *   hole through smoke (sim/smoke-carve.ts). Its bang numbs the ears of
- *   everyone near — thrower, teammates and bots too — by distance, half
- *   through a wall (HE.bang, sim/projectiles/bang.ts: `deafened`, so the audio muffles
- *   and rings and a bot hears less far for a few seconds).
- * - **Flashbang**: sim/projectiles/flash.ts (light and bang).
- * - **Smoke**: sim/smoke-clouds.ts.
+ *   (sim/damage/damage.ts), as an `explosive` blow of its penetration, `byId`
+ *   what went off.
+ * - The wall tiles it reaches take `tiles` of that (sim/damage/tiles.ts):
+ *   none for today's HE, and nothing breaks until a material has hp.
  */
 import type { SimContext } from "../context";
-import { deafenAround } from "./bang";
-import { pushLoose } from "./blast-push";
 import { applyDamage } from "../damage/damage";
+import { damageTile } from "../damage/tiles";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
 import { clearLine } from "../los";
 import { carveBlast } from "../smoke-carve";
-import type { ProjectileEntity } from "./projectile";
 import { LAYER } from "../world/entity";
+import { deafenAround } from "./bang";
+import { pushLoose } from "./blast-push";
+import type { PayloadSource } from "./payloads";
+import type { BlastPayload } from "./types";
 
-export const HE = {
-  /** Damage at the body, before armour. */
-  damage: 95,
-  /** Nothing beyond this reach (m, to the body's nearest point). */
-  radius: 4.5,
-  /** The blast's centre above the grenade (m), and the torso height it must reach. */
-  lift: 0.2,
-  bodyZ: 1.0,
-  /** What it beats of facing armour (foundation F2: a Humvee's sides, not a tank's). */
-  penetration: 0.5,
-  /**
-   * Its bang (sim/projectiles/bang.ts): `deafened` whole within 3 m, fading out by 14 m,
-   * half through a wall — numb for ~4 s at arm's length, ~2 s at 8 m.
-   */
-  bang: { near: 3, far: 14, throughWall: 0.5, min: 0.05, z: 1 },
-} as const;
-
-/** HE damage (whole points) at `reach` metres from the body: 95 at the body, 0 from 4.5 m. */
-export function heDamageAt(reach: number): number {
-  if (reach >= HE.radius) return 0;
-  return Math.round(HE.damage * (1 - Math.max(0, reach) / HE.radius));
+/** A blast's damage (whole points) at `reach` metres from the body: its damage at the body, 0 from its radius. */
+export function blastDamageAt(def: BlastPayload, reach: number): number {
+  if (reach >= def.radius) return 0;
+  return Math.round(def.damage * (1 - Math.max(0, reach) / def.radius));
 }
 
-/** An HE grenade goes off. */
-export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
-  ctx.emit("explode", { grenadeId: g.id, ownerId: g.owner, x: g.x, y: g.y, z: g.z, radius: HE.radius, item: g.item });
-  // It blows a hole through any smoke it reaches (sim/smoke-carve.ts), which fills back in,
-  // and shoves the weapons on the floor and the grenades about (sim/projectiles/blast-push.ts).
-  carveBlast(ctx, g.x, g.y, HE.radius);
-  pushLoose(ctx, g);
-  const oz = g.z + HE.lift;
+/** A blast goes off at `at`. */
+export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): void {
+  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item });
+  if (def.carve) carveBlast(ctx, at.x, at.y, def.radius);
+  if (def.push) pushLoose(ctx, at);
+  const oz = at.z + def.lift;
   // The bang numbs the ears of everyone near before the blow lands (one it kills goes down deafened: the ringing
   // fades while it is down), from where it went off (the audio rings from there).
-  deafenAround(ctx, g.x, g.y, oz, HE.bang, { source: g.item, by: g.owner, fromX: g.x, fromY: g.y });
-  for (const t of blastTargets(ctx, g)) {
-    const distance = Math.hypot(t.x - g.x, t.y - g.y);
-    const damage = heDamageAt(distance - t.r);
+  if (def.bang) deafenAround(ctx, at.x, at.y, oz, def.bang, { source: at.item, by: at.owner, fromX: at.x, fromY: at.y });
+  for (const t of blastTargets(ctx, at, def.radius)) {
+    const distance = Math.hypot(t.x - at.x, t.y - at.y);
+    const damage = blastDamageAt(def, distance - t.r);
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him.
-    if (damage <= 0 || !clearLine(ctx.map, g.x, g.y, oz, t.x, t.y, HE.bodyZ)) continue;
-    const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
+    if (damage <= 0 || !clearLine(ctx.map, at.x, at.y, oz, t.x, t.y, def.bodyZ)) continue;
+    const angle = distance > 1e-6 ? Math.atan2(t.y - at.y, t.x - at.x) : 0;
     applyDamage(ctx, t.id, {
-      attackerId: g.owner,
-      // What was thrown: the kill feed's icon.
-      source: g.item,
+      attackerId: at.owner,
+      // What made it: the kill feed's icon.
+      source: at.item,
       damage,
       angle,
       x: t.x - Math.cos(angle) * t.r,
       y: t.y - Math.sin(angle) * t.r,
-      z: HE.bodyZ,
+      z: def.bodyZ,
       distance,
       type: "explosive",
-      penetration: HE.penetration,
-      byId: g.id,
+      penetration: def.penetration,
+      byId: at.id,
       fromAbove: false,
     });
   }
+  if (def.tiles > 0) blastTiles(ctx, at, def, oz);
 }
 
 const near: number[] = [];
 
 /**
- * Bodies an HE blast can hurt: living soldiers (the thrower too; teammates
- * only with friendly fire), then standing dummies — those whose reach comes
- * within HE.radius (the world's hash: ids ascending, soldiers in roster order).
+ * Bodies a blast can hurt: living soldiers (the thrower too; teammates only
+ * with friendly fire), then standing dummies — those whose reach comes within
+ * `radius` (the world's hash: ids ascending, soldiers in roster order).
  */
-function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
+function blastTargets(ctx: SimContext, at: PayloadSource, radius: number): Target[] {
   const ff = ctx.state.rules.friendlyFire;
   const out: Target[] = [];
-  const ids = ctx.world.near(g.x, g.y, HE.radius, LAYER.Body, near);
+  const ids = ctx.world.near(at.x, at.y, radius, LAYER.Body, near);
   for (const id of ids) {
     const s = ctx.world.soldier(id);
-    if (!s || !s.alive || (!ff && s.team === g.team && s.id !== g.owner)) continue;
+    if (!s || !s.alive || (!ff && s.team === at.team && s.id !== at.owner)) continue;
     out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
   for (const id of ids) {
@@ -106,4 +96,46 @@ function blastTargets(ctx: SimContext, g: ProjectileEntity): Target[] {
     if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: (d as DummyEntity).radius });
   }
   return out;
+}
+
+/** How far in front of a tile's face the blast's line to it ends (m): outside the tile, so the tile itself does not stop it. */
+const FACE_GAP = 0.01;
+
+/**
+ * The wall tiles within the blast's radius whose nearest point it reaches
+ * (the line rule from its centre to just in front of that point, no higher
+ * than the tile's top; the tile it lies on is reached from above) take
+ * `tiles` × its damage there, in tile order.
+ */
+function blastTiles(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: number): void {
+  const map = ctx.map;
+  const r = def.radius;
+  for (let ty = Math.floor(at.y - r); ty <= Math.floor(at.y + r); ty++) {
+    for (let tx = Math.floor(at.x - r); tx <= Math.floor(at.x + r); tx++) {
+      if (!map.inBounds(tx, ty) || !map.isSolid(tx, ty)) continue;
+      const px = Math.min(tx + 1, Math.max(tx, at.x));
+      const py = Math.min(ty + 1, Math.max(ty, at.y));
+      const d = Math.hypot(px - at.x, py - at.y);
+      const damage = Math.round(blastDamageAt(def, d) * def.tiles);
+      if (damage <= 0) continue;
+      const top = map.heightAt(tx, ty);
+      const z = Math.min(oz, top);
+      if (d > FACE_GAP && !clearLine(map, at.x, at.y, oz, px + ((at.x - px) / d) * FACE_GAP, py + ((at.y - py) / d) * FACE_GAP, z)) continue;
+      const angle = d > 1e-6 ? Math.atan2(py - at.y, px - at.x) : 0;
+      damageTile(ctx, tx, ty, {
+        attackerId: at.owner,
+        source: at.item,
+        damage,
+        angle,
+        x: px,
+        y: py,
+        z,
+        distance: d,
+        type: "explosive",
+        penetration: def.penetration,
+        byId: at.id,
+        fromAbove: oz >= top,
+      });
+    }
+  }
 }

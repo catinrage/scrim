@@ -10,7 +10,7 @@ import { cursorAimHeight } from "../src/client/aim";
 import { Camera } from "../src/client/camera";
 import { ITEMS } from "../src/sim/content";
 import { GameMap } from "../src/sim/game-map";
-import { throwArc } from "../src/sim/projectiles/projectile";
+import { throwArc } from "../src/sim/projectiles/throw";
 import { parseMap } from "../src/sim/map-parser";
 import { AIM_HEIGHT } from "../src/sim/types";
 

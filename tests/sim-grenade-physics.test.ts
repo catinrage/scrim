@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { TEST_YARD } from "../src/maps/test-yard";
 import { GameMap } from "../src/sim/game-map";
-import { GRENADE, predictArc, stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
+import { predictArc, stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
 import { launchAt, THROW } from "../src/sim/projectiles/throw";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
 import { TICK_DT } from "../src/sim/types";
-import { body, DIAG_MAP, fly, insideSolid, PHYS_MAP } from "./sim-yards";
+import { body, DIAG_MAP, fly, GRENADE, HE_BODY, insideSolid, PHYS_MAP } from "./sim-yards";
 
 const G = GRENADE.gravity;
 const CRATE_TOP = PHYS_MAP.heightAt(7, 4);
@@ -20,7 +20,7 @@ function stepUntil(map: GameMap, b: GrenadeBody, kind: Contact["kind"], seconds 
   for (let tick = 0; tick < seconds * 64; tick++) {
     const before = { ...b };
     const contacts: Contact[] = [];
-    stepGrenadeBody(map, b, TICK_DT, contacts);
+    stepGrenadeBody(map, b, HE_BODY, TICK_DT, contacts);
     const contact = contacts.find((c) => c.kind === kind);
     if (contact) return { contact, before };
   }
@@ -268,7 +268,7 @@ describe("coming to rest", () => {
     fly(PHYS_MAP, b, 3);
     expect(b.resting).toBe(true);
     const snapshot = { ...b };
-    stepGrenadeBody(PHYS_MAP, b, TICK_DT, []);
+    stepGrenadeBody(PHYS_MAP, b, HE_BODY, TICK_DT, []);
     expect(b).toEqual(snapshot);
   });
 });
@@ -276,7 +276,7 @@ describe("coming to rest", () => {
 describe("predictArc", () => {
   test("is exactly the path the grenade will fly, bounces included", () => {
     const launch = launchAt(3.5, 7.5, -0.55, THROW.maxSpeed);
-    const arc = predictArc(PHYS_MAP, launch, 4);
+    const arc = predictArc(PHYS_MAP, launch, HE_BODY, 4);
     const b = { ...launch };
     const real: { x: number; y: number; z: number }[] = [{ x: b.x, y: b.y, z: b.z }];
     const contacts = fly(PHYS_MAP, b, 4, (g) => real.push({ x: g.x, y: g.y, z: g.z }));
@@ -290,7 +290,7 @@ describe("predictArc", () => {
   test("stops once the grenade rests, and leaves the launch body alone", () => {
     const launch = launchAt(12.5, 2.5, 0, 7);
     const copy = { ...launch };
-    const arc = predictArc(PHYS_MAP, launch, 30);
+    const arc = predictArc(PHYS_MAP, launch, HE_BODY, 30);
     expect(launch).toEqual(copy);
     expect(arc.rested).toBe(true);
     expect(arc.points.length).toBeLessThan(30 * 64);

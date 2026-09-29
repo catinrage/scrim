@@ -10,8 +10,7 @@
  * fog of war); explosion light always is.
  */
 import { CATEGORIES, ITEMS } from "../../sim/content";
-import { THROW } from "../../sim/projectiles/throw";
-import { grenadeOf, throwArc } from "../../sim/projectiles/projectile";
+import { THROW, throwArc } from "../../sim/projectiles/throw";
 import { heldDef, pickOf } from "../../sim/items/inventory";
 import type { ThrowAction } from "../../sim/items/types";
 import { throwHeight } from "../../sim/stance";
@@ -98,7 +97,7 @@ export function effectsSystem(): ClientSystem {
           // The grenade in hand's, else the belt's selected one (the first throw there is, carrying none).
           const fire = readyThrow(s);
           if (!fire) return null;
-          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y), z: throwHeight(s, THROW.height) }, grenadeOf(fire.projectile));
+          const a = throwArc(ctx.sim.map, { x: s.x, y: s.y, aim: Math.atan2(y - s.y, x - s.x), aimDist: Math.hypot(x - s.x, y - s.y), z: throwHeight(s, THROW.height) }, fire.projectile);
           return { end: a.end, bounces: a.bounces.length, rested: a.rested };
         },
       });

@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { BUTTON } from "../src/sim/command";
 import { GameMap } from "../src/sim/game-map";
-import { GRENADE, predictArc, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
+import { predictArc, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
 import { launchAt, THROW } from "../src/sim/projectiles/throw";
 import { PROP_TOP } from "../src/sim/projectiles/posts";
 import { parseMap } from "../src/sim/map-parser";
@@ -18,7 +18,7 @@ import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS } from "../src/sim/types";
 import { addAt, cmd, hold, holdSlot, of, runTicks } from "./sim-fixtures";
-import { body, fly } from "./sim-yards";
+import { body, fly, GRENADE, HE_BODY } from "./sim-yards";
 import { grenades } from "./world-fixtures";
 
 /** 20 × 9 sand yard: a barrel at (5.5, 2.5), a palm at (5.5, 4.5), the well at (5.5, 6.5), a dummy at (15.5, 6.5). */
@@ -116,7 +116,7 @@ describe("props", () => {
   test("the predicted arc bounces off props exactly as the grenade will", () => {
     // Off-centre at the palm, so it glances off its trunk.
     const launch = launchAt(2.5, 3.5, Math.atan2(1, 3) + 0.05, THROW.maxSpeed);
-    const arc = predictArc(MAP, launch, 3);
+    const arc = predictArc(MAP, launch, HE_BODY, 3);
     const b = { ...launch };
     const real: { x: number; y: number; z: number }[] = [{ x: b.x, y: b.y, z: b.z }];
     const contacts = fly(MAP, b, 3, (g) => real.push({ x: g.x, y: g.y, z: g.z }));

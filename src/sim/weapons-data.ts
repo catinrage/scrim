@@ -7,8 +7,7 @@
  * tests/sim-items-legacy.test.ts compares it field by field with a frozen
  * copy of the table it replaced.
  */
-import { HE } from "./projectiles/blast";
-import { CATEGORIES, ITEMS } from "./content";
+import { CATEGORIES, ITEMS, PROJECTILES } from "./content";
 import { LEGACY_ITEMS } from "./content/items-legacy";
 import type { ItemDef } from "./items/types";
 import type { GrenadeKind, WeaponId } from "./types";
@@ -107,8 +106,9 @@ function weaponView(def: ItemDef): WeaponDef {
     return { ...common, ...unaimed, damage: fire.damage, ...heavy, pellets: 0, rpm: fire.trigger.rpm, magazine: 0, reserve: 0, range: fire.reach };
   }
   if (fire?.kind === "throw") {
-    // Only the HE's blast hurts (sim/projectiles/blast.ts); a throw has no trigger or magazine, so the table's filler stands.
-    const damage = fire.projectile === "he" ? HE.damage : 0;
+    // Only a blast hurts (the HE's, sim/projectiles/blast.ts); a throw has no trigger or magazine, so the table's filler stands.
+    const payload = PROJECTILES.get(fire.projectile).payload;
+    const damage = payload.kind === "blast" ? payload.damage : 0;
     return { ...common, ...unaimed, damage, pellets: 0, rpm: 60, magazine: 1, reserve: 0, range: 0, grenade: fire.projectile as GrenadeKind };
   }
   const ammo = def.ammo;

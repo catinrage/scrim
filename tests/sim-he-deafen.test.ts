@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { STATUSES } from "../src/sim/content";
 import { bangAt } from "../src/sim/projectiles/bang";
-import { HE } from "../src/sim/projectiles/blast";
+import { HE_BLAST as HE } from "../src/sim/content/projectiles";
 import { BUTTON } from "../src/sim/command";
 import { deafness, DEAFENED, statusMod } from "../src/sim/damage/status";
 import { Sim } from "../src/sim/sim";

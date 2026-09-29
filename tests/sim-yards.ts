@@ -2,8 +2,9 @@
  * Test maps for grenades, line of sight and bots (not a test file itself),
  * plus a few helpers to fly a grenade body outside a Sim.
  */
+import { PROJECTILES } from "../src/sim/content";
 import { GameMap } from "../src/sim/game-map";
-import { stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
+import { bounceOf, stepGrenadeBody, type Contact, type GrenadeBody } from "../src/sim/projectiles/motion-bounce";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { TICK_DT } from "../src/sim/types";
@@ -136,6 +137,13 @@ export const LANES_MAP = new GameMap(LANES);
 /** The lanes' rows (y of the tile), by what stands at x = 10. */
 export const LANE = { crate: 2, sandbags: 4, lowWall: 6, wall: 8, tall: 10 } as const;
 
+/** Today's grenade body (the HE's definition; the three grenades share it), to fly bodies outside a Sim. */
+export const HE_BODY = bounceOf(PROJECTILES.get("he"));
+/** Today's grenade numbers, flattened (they were GRENADE, sim/grenade-physics.ts): radius, gravity and the bounce's. */
+export const GRENADE = { radius: HE_BODY.radius, gravity: HE_BODY.gravity, ...HE_BODY.bounce } as const;
+/** Today's fuses by kind (they were FUSE, sim/grenades.ts): the definitions'. */
+export const FUSE = { he: PROJECTILES.get("he").fuse, flash: PROJECTILES.get("flash").fuse, smoke: PROJECTILES.get("smoke").fuse } as const;
+
 /** A grenade body at rest-free defaults. */
 export const body = (p: Partial<GrenadeBody>): GrenadeBody => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, resting: false, ...p });
 
@@ -150,7 +158,7 @@ export function fly(map: GameMap, b: GrenadeBody, seconds: number, each?: (b: Gr
   const ticks = Math.round(seconds / TICK_DT);
   for (let tick = 1; tick <= ticks && !b.resting; tick++) {
     const contacts: Contact[] = [];
-    stepGrenadeBody(map, b, TICK_DT, contacts);
+    stepGrenadeBody(map, b, HE_BODY, TICK_DT, contacts);
     for (const c of contacts) out.push({ ...c, tick });
     each?.(b, tick);
   }

@@ -11,7 +11,7 @@
  * sim/projectiles/; the areas framework, foundation F5, takes it over.)
  */
 import type { SimContext } from "./context";
-import type { ProjectileEntity } from "./projectiles/projectile";
+import type { PayloadSource } from "./projectiles/payloads";
 import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { pruneCarves } from "./smoke-carve";
 import type { SimRules, SmokeCloud } from "./state";
@@ -44,8 +44,11 @@ export function smokeDrift(rules: Readonly<SimRules>, time: number, out: { x: nu
   return out;
 }
 
-/** A smoke grenade starts its cloud where it lies (`item`: what was thrown, when known). */
-export function popSmoke(ctx: SimContext, g: Readonly<Pick<ProjectileEntity, "id" | "x" | "y"> & Partial<Pick<ProjectileEntity, "item">>>): void {
+/**
+ * A smoke grenade starts its cloud where it lies (`item`: what was thrown,
+ * when known): the `smoke` area of the `area` payload (sim/projectiles/payloads.ts).
+ */
+export function popSmoke(ctx: SimContext, g: Readonly<Pick<PayloadSource, "id" | "x" | "y"> & Partial<Pick<PayloadSource, "item">>>): void {
   const st = ctx.state;
   const cloud: SmokeCloud = { id: st.nextId++, x: g.x, y: g.y, originX: g.x, originY: g.y, age: 0, duration: SMOKE_DURATION, radius: SMOKE_RADIUS, carves: [] };
   st.smokes.push(cloud);

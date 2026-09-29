@@ -13,6 +13,7 @@
  */
 import type { DamageTypeDef, ResistanceProfile, StatusDef, TileMaterial } from "../damage/types";
 import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
+import type { ProjectileDef } from "../projectiles/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { AMMO_DEFS } from "./ammo";
 import { CATEGORY_DEFS } from "./categories";
@@ -20,6 +21,7 @@ import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
+import { GRENADE_PROJECTILES } from "./projectiles";
 import { STATUS_DEFS } from "./statuses";
 
 /** Inventory categories: `Command.slot` is a category's index. */
@@ -39,8 +41,12 @@ export const STATUSES = new Registry<StatusDef>("status").add(...STATUS_DEFS);
 /** Wall materials as breakable tiles, by name: what one takes and leaves (all unbreakable today). */
 export const MATERIALS = new Registry<TileMaterial>("tile material").add(...MATERIAL_DEFS);
 
+// appended (foundation P4: the projectile framework, sim/projectiles/)
+/** Everything that flies: today's three grenades (later rockets, 40 mm rounds, shells …). */
+export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, PROJECTILES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

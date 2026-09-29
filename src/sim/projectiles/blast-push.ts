@@ -1,14 +1,17 @@
 /**
- * Explosions move loose things (user feedback). An HE blast shoves every
- * weapon lying loose on the floor (the pickups, not the ones on racks) and
- * every grenade in the world (resting, rolling or flying) straight away from
- * it, with a bit of lift, harder the nearer they are (falling off to nothing
- * at PUSH.radius), if the blast reaches them through the height field (the
- * same 3D line as its damage, `clearLine`: walls stop it, a crate shields a
- * floor blast behind it). They then fly, tumble, bounce and settle with
- * their own physics (sim/drops.ts, sim/projectiles/motion-bounce.ts); `push`
- * announces each shove. Living soldiers get no knockback (gunplay stays
- * crisp): only their flinch and the camera shake.
+ * Explosions move loose things (user feedback). A blast that pushes (its
+ * payload's `push`: today's HE) shoves every weapon lying loose on the floor
+ * (the pickups, not the ones on racks), then every loose projectile in the
+ * world (whatever its motion lets blasts shove: a grenade resting, rolling or
+ * flying, a dud; not a rocket or a shell in flight: MOTIONS `pushable`)
+ * straight away from it, with a bit of lift, harder the nearer they are
+ * (falling off to nothing at PUSH.radius), if the blast reaches them through
+ * the height field (the same 3D line as its damage, `clearLine`: walls stop
+ * it, a crate shields a floor blast behind it). They then fly, tumble, bounce
+ * and settle with their own physics (sim/drops.ts,
+ * sim/projectiles/motion-bounce.ts); `push` announces each shove. Living
+ * soldiers get no knockback (gunplay stays crisp): only their flinch and the
+ * camera shake.
  *
  * `blastPush` and `pushVelocity` are pure, so the client pushes what only it
  * has — corpses, casings, magazines, chips, debris — by the same rule, with
@@ -16,9 +19,11 @@
  */
 import type { SimContext } from "../context";
 import { PICKUP } from "../drops";
-import { PROJECTILE, type ProjectileEntity } from "./projectile";
 import type { HeightQuery } from "../los";
 import { clearLine } from "../los";
+import { pushable } from "./motions";
+import type { PayloadSource } from "./payloads";
+import { PROJECTILE } from "./projectile";
 
 export const PUSH = {
   /** Nothing is pushed beyond this reach (m). */
@@ -82,8 +87,8 @@ export function pushVelocity(p: Readonly<BlastPush>, speed: number, out = { vx: 
 const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
 const vel = { vx: 0, vy: 0, vz: 0 };
 
-/** An HE grenade went off: shove the weapons on the floor and the grenades about. */
-export function pushLoose(ctx: SimContext, g: Readonly<ProjectileEntity>): void {
+/** A blast went off at `g`: shove the weapons on the floor and the loose projectiles about. */
+export function pushLoose(ctx: SimContext, g: PayloadSource): void {
   for (const d of ctx.world.all(PICKUP)) {
     if (d.rack >= 0 || !blastPush(ctx.map, g.x, g.y, g.z, d.x, d.y, d.z, d.id, push)) continue;
     pushVelocity(push, PUSH.drop, vel);
@@ -95,7 +100,7 @@ export function pushLoose(ctx: SimContext, g: Readonly<ProjectileEntity>): void 
     ctx.emit("push", { grenadeId: g.id, targetKind: "drop", targetId: d.id, x: d.x, y: d.y, z: d.z, ...vel });
   }
   for (const o of ctx.world.all(PROJECTILE)) {
-    if (o.id === g.id || !blastPush(ctx.map, g.x, g.y, g.z, o.x, o.y, o.z, o.id, push)) continue;
+    if (o.id === g.id || !pushable(o) || !blastPush(ctx.map, g.x, g.y, g.z, o.x, o.y, o.z, o.id, push)) continue;
     pushVelocity(push, PUSH.grenade, vel);
     o.vx += vel.vx;
     o.vy += vel.vy;
