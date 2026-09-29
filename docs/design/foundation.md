@@ -1756,7 +1756,9 @@ state's shape, its readers, the fixtures, the scenario kits and the tests togeth
 HUD's strip and belts; keys 5–7; the roster). The golden master matched byte for byte at every step (the view reads
 the hand through `heldDef` / `held` now), and the shot scenarios that show guns, grenades, pickups and the HUD
 (`gunplay`, `fx-guns`, `crouch-duel`; `ui-hud`, `ui-respawn`, `ui-layout`, `ui-panel` before and after each step) logged
-the same and stayed within their run-to-run noise. What the packages after it need to know:
+the same and stayed within their run-to-run noise; the other scenarios whose kits changed ran clean (`soldier-reload`,
+`soldier-switch`, `fight`, `sig-burst`, `flash-hud`; `audio` too, but for its tinnitus check, which fails on `main`
+before P3b as well). What the packages after it need to know:
 
 - **Where things are.** `src/sim/items/inventory.ts`: `ItemInstance` (`uid`, `def`, `count`, `mag`, `reserve`,
   `ammo`, `mode`, `heat`, `spin`, `on`), `Busy`, `newItem(uids, id)` (fresh: full magazine, its reserve, its first

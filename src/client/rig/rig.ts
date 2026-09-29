@@ -44,7 +44,7 @@ export interface RigInput {
   aim: number;
   aimX: number;
   aimY: number;
-  /** Weapon in hand (sim/soldiers activeWeapon), null: none. */
+  /** Weapon in hand (sim/items/legacy.ts heldWeapon: the inventory's item in hand), null: none. */
   inHand: WeaponId | null;
   /** A pinned grenade is held (1 full throw, 2 lob). */
   grenadeHold: number;
