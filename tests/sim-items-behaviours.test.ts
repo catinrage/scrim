@@ -7,9 +7,9 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
+import { grenadeOf } from "../src/sim/grenades";
 import { behaviourOf } from "../src/sim/items/behaviours";
 import { categoryIndex, type ItemInstance } from "../src/sim/items/inventory";
-import { grenadeItem, grenadeKind, weaponId } from "../src/sim/items/legacy";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
 import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
 import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/items/reload";
@@ -149,16 +149,10 @@ describe("the behaviours", () => {
   });
 });
 
-describe("the bridges to today's unions", () => {
-  test("pass today's items and test-only ones, and refuse the rest by name", () => {
-    expect(weaponId(ITEMS.get("carbine"))).toBe("carbine");
-    expect(weaponId(SMG) as string).toBe(SMG.id);
-    expect(() => weaponId({ ...SMG, id: "ak47" })).toThrow(/ak47/);
-    expect(grenadeKind("smoke")).toBe("smoke");
-    expect(() => grenadeKind("rpg-rocket")).toThrow(/rpg-rocket/);
-    expect(grenadeItem("flash")).toBe("flash");
-    expect(grenadeItem("test-behaviours-nade") as string).toBe("test-behaviours-nade");
-    expect(() => grenadeItem("molotov")).toThrow(/molotov/);
+describe("events name items by id (P7a widened them from today's unions)", () => {
+  test("only today's grenades fly until P4 brings projectiles: a throw of anything else is refused by name", () => {
+    expect(grenadeOf("smoke")).toBe("smoke");
+    expect(() => grenadeOf("rpg-rocket")).toThrow(/rpg-rocket/);
   });
 
   test("an item's key is its category's index: today's four slots, and the categories after them", () => {

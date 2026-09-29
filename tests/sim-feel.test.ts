@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { falloffDamage } from "../src/sim/damage/damage";
 import { RECOIL_TAIL, recoilAt } from "../src/sim/items/spread";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, handSlot, lastSlot, of, rangeSim, runTicks, setBelt, setLastSlot, slotItem } from "./sim-fixtures";
 
 /** One still Scattergun shot from 3.5 m in, at an unarmoured soldier `d` m away (centre to centre): the damage it took. */

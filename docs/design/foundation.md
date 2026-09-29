@@ -17,7 +17,9 @@ P3b (with P3a), P4 (with P2.1, P3a.2) and P7c can start. P3a (item definitions a
 (§5.2 P3a): P3b can start now, and P4 once P2.1 lands. P2 (damage and status) has landed (§5.2 P2), with the
 flashbang rework, the whiteout hiding the HUD's world tags and hit zones: P4 can start, P5 after P4.1, P7d now, P8
 after P6b. P3b (the inventory by categories) has landed (§5.2 P3b): P3c can start, P6b once P6a lands, P7a.2 once
-P7a.1 does, and plain Phase 3 guns once P7a.1 and P7b.1 do.
+P7a.1 does, and plain Phase 3 guns once P7a.1 and P7b.1 do. P7a (the looks) has landed (§5.2 P7a, with the recipe for
+a new gun: a definition, a look and a model): events name items by id, and the effects, the audio, the rig, the HUD
+and the kill feed read an item's look.
 
 Contents: [0 On one page](#0-the-design-on-one-page) · [1 Where the code is closed](#1-where-the-code-is-closed-today)
 · [2 Principles](#2-principles) · [3 Target design](#3-target-design) · [4 Coverage](#4-coverage-every-roadmap-item)
@@ -1858,6 +1860,71 @@ before P3b as well). What the packages after it need to know:
    dispatch by look; `TRACER_SOURCES` from the hitscan items. The lint test forbids legacy id strings outside
    `content/` and `looks/`. Stills unchanged; the WAV catalog renders to the same samples.
 2. Rig (after P3b.2): holds, `holdOffset`, reload and cycle styles from anchors. The pose tests unchanged.
+
+*Landed* (`68bffd9` the effects, `c65f99c` the audio, the icons and the kill feed, `8829e18` the events and the rig —
+P7a.1's end and P7a.2 —, `7586f47` the lint, `c710bf8` a gun that is only data, `d2dd492` reproducible WAV renders;
+merged with P7b in `53f1c5a`), as planned: the golden master matched byte for byte at every step, the pose tests
+passed unchanged, the stills of `fx-burst`, `fx-guns`, `soldier-reload`, `soldier-switch` and `ui-fight` matched
+before and after (STILLS), and the WAV catalog renders the same samples (WAVS). What the packages after it need to
+know:
+
+- **Where things are.** `src/client/looks/`: `types.ts` (`ItemLook`, `GunLook`, `GrenadeLook`, `SoundLook`,
+  `ShotVoice`, `IconDef` and the style ids), `item-looks-legacy.ts` (the eight, every number the systems' tables had:
+  GUN_LOOK, the shots' voices, CASING_DELAY, holdFor's tweaks, SPLASH_LOOK, ARC_COLOR …), `icons.ts` (`ICON_DEFS`:
+  ui/glyphs.ts's paths, and `WORLD_ICON`), `fire-styles.ts` (`FIRE_STYLES`), `anchors-legacy.ts` (today's models'
+  anchors, which P7b's models carry), `index.ts` (`ITEM_LOOKS`, `ICONS` — registries, append-only, deep-frozen,
+  test looks under `test-` ids — and the lookups: `lookOf`, `fireStyleOf`, `firesPellets`, `strikeOf`, `iconOf`,
+  `anchorsOf` / `itemAnchors` (a look's model's, from P7b's `MODELS`), `FALLBACK_ITEM`, `CLOUD_CANISTER`). P7b's
+  `model-items.ts` reads an item's model from its look (`ITEM_MODELS` is that view).
+- **Where it differs from §3.10.** The hold style and the draw sound call a knife's "blade" (a style id never equals
+  an item id, so the lint can hold strings). No `crosshair` or `arc` yet (nothing reads them: every crosshair is the
+  spread cone, and any throw in hand draws its arc); `short` (a belt chip's label) and `rack` (the gun a rack's shader
+  draws) are new. Fire styles are data — `FIRE_STYLES` (muzzle sparks, pellets, what a blow strikes with) for gun,
+  shotgun, melee and throw, which differ only in numbers —; a style that draws differently (a beam, a stream, the
+  minigun) brings its module. The `SoundLook` is `shot` (a `ShotVoice`; no loops before P7d), `cycle` and
+  `cycleDelay`, `casing` (brass, shell) and `casingDelay`, `reload` (`light`, and its last stage: a charging
+  `handle`, a `slide`, the `cycle`), `draw`, `clatter`, `bounce` (solid, hollow). Hits: a blast's blood by its
+  damage type (`explosive`), a pellet's and a blade's by the source item's fire style (`firesPellets`, `strikeOf`).
+- **Events** name items by id: `weapon`, `kind`, `from` / `to` are `ItemId`, a blow's `source` (and `lastHit`'s) a
+  string — the same strings for today's eight. Appended: `melee.item` (the blade), `explode` / `flash` / `smoke`
+  `.item` (what was thrown); a thrown grenade's entity keeps the item (`item`) beside what flies (`def`), and an
+  HE's blows name it as their source. `sim/items/legacy.ts`, `DamageSource` and `shownSource` are gone;
+  `grenadeOf(projectile)` (sim/grenades.ts) is the one check left: only today's three grenades fly until P4.
+  `WeaponId`, `GunId` and `GrenadeKind` stay in sim/types.ts for their last readers (the bots' tables, P3c; the
+  grenades in flight, P4; rack markers; P7b's legacy models).
+- **The rig** (P7a.2): `HOLDS` by hold style (rifle, pistol, blade, grenade; which hand carries it — `inHand` — and
+  how the elbows bend); `holdOf(look)` moves it by `holdOffset` (made once per look). The grips, muzzle, port,
+  magazine well, travel and kick are the model's anchors (`itemAnchors`). Reload keys come from the look's style on
+  those anchors — `magReloadKeys(anchors, style)` for `mag-rifle`, `mag-pistol` and `bolt-right` (made once per look),
+  the shell keys (`shell-tube`) from the anchors' support and port — timed by the item's `ReloadDef` (its own stages
+  honoured); `CYCLE_TIME` and `shotCycle(look, t)` by the cycle style; a `melee` fire style swings. The soldier
+  system hands the rig an item only if it has a look (else empty hands, as before).
+- **The audio**: a cue's `weapon` is an item id; the synth reads its look; the smoke cloud's cue is `cloud` (the
+  catalog's sound keeps its name, `smoke`). tools/render-sounds seeds Math.random per sound: renders are
+  reproducible, and a change that must not move a sound is checked by comparing the WAVs (`cmp`).
+- **WEAPONS** has no reader left in the game: it is a test fixture now (`tests/weapons-view.ts`, still held field
+  by field to the frozen table). The roster's bot primaries are kit data (`content/kits.ts` `BOT_PRIMARIES`).
+- **The lint** (`tests/looks-lint.test.ts`): today's ids appear as strings only in `src/sim/content/`,
+  `src/client/looks/` and `src/maps/`, and "flash" / "smoke" also where an event is named; the six ids that mean
+  nothing else are no keys or properties there either. `PENDING` lists the four files that still name them and who
+  clears each: `sim/bots.ts` (P3c), `sim/grenades.ts` (P4), `sim/types.ts` (the unions), `audio/catalog.ts` (the WAV
+  catalog's reference sounds: data). `tests/looks-items.test.ts` holds every look to its item.
+- **Adding a gun** (Phase 3): three pieces of data, no code — `tests/looks-new-gun.test.ts` does it with a
+  test-only rifle, through the real Game and every client system.
+  1. *Definition*: an `ItemDef` in `src/sim/content/items-<family>.ts` (a new family file is one line in
+     `content/index.ts`): its category, weight, speeds, `ammo` (an `AMMO` round, or a new one), `fire` (hitscan: its
+     trigger, damage type, pellets, spread, recoil, tracers), `alt` (zoom) if scoped.
+  2. *Look*: an `ItemLook` in `src/client/looks/item-looks-<family>.ts` (a new family is one line in
+     `looks/index.ts`): `model`, `hold` (+ `holdOffset`), `reload` (the style its `ReloadDef` calls for: a magazine
+     — `mag-rifle`, `mag-pistol`, `bolt-right` — or `shell-tube`), `cycle` if it works an action after each shot,
+     `fire` (`gun`; `shotgun` for pellets), `gun` (flash, light, kick, shake, casing, magazine, smoke, tracer, exit
+     wound), `sound` (its `ShotVoice`, casing and when it lands, cycle and when, reload clicks, draw, clatter),
+     `icon` (an `IconDef` appended to `icons.ts`: an SVG path in the 64 × 20 frame), `rack` if a rack shows it.
+  3. *Model*: a `ModelDef` in `src/client/looks/model-<family>.ts` (P7b's parts kit), with its `anchors` (butt,
+     muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
+  The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
+  catalog, add its reference sounds to `audio/catalog.ts`. Until P3c moves the bots' tables onto the items, a bot
+  holding it takes their fallbacks (a burst of one, no fire range).
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every

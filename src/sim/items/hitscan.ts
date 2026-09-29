@@ -24,13 +24,11 @@ import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
 import { afterShot, coneOf, shotDirections } from "./spread";
-import type { WeaponId } from "../types";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
-import { weaponId } from "./legacy";
 import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
-import type { HitscanAction, ItemDef } from "./types";
+import type { HitscanAction, ItemDef, ItemId } from "./types";
 import { mountOf, type Wielder } from "./wielder";
 
 /** A bullet passing within this distance of a soldier's centre whizzes by them (m). */
@@ -49,7 +47,7 @@ export const hitscanBehaviour: ActionBehaviour<HitscanAction> = {
 /** Fire one round of `action` from `item` (the caller checked the trigger, timers and magazine). */
 export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: ItemInstance): void {
   const h = w.hands;
-  const weapon = weaponId(def);
+  const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
   const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
@@ -137,7 +135,7 @@ function penetrationOf(def: ItemDef): number {
  * it come down into one) or, at the end of its range, on the ground under it:
  * the floor, or the top of a low block it was passing over.
  */
-function emitImpact(ctx: SimContext, w: Wielder, weapon: WeaponId, r: RayResult, angle: number): void {
+function emitImpact(ctx: SimContext, w: Wielder, weapon: ItemId, r: RayResult, angle: number): void {
   const map = ctx.map;
   const hit = r.wall;
   if (r.end === "wall" && hit) {

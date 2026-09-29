@@ -11,7 +11,7 @@ import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
 
-/** Today's eight, typed as today's union: tsc holds every id to it (the events still carry a WeaponId: items/legacy.ts). */
+/** Today's eight, typed as today's union: tsc holds every id to it (the bots' tables and the legacy models still key by it). */
 const TODAY: readonly WeaponId[] = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
 
 const actions = (d: ItemDef): ActionDef[] => [d.fire, d.alt].filter((a): a is ActionDef => a !== undefined);

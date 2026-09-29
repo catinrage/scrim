@@ -2,19 +2,21 @@ import { describe, expect, test } from "bun:test";
 import { SYSTEM_FACTORIES } from "../src/client/systems";
 import { AUDIO_SYSTEMS } from "../src/client/systems/registry-audio";
 import { EFFECTS_SYSTEMS } from "../src/client/systems/registry-effects";
+import { LOOKS_SYSTEMS } from "../src/client/systems/registry-looks";
 import { PERF_SYSTEMS } from "../src/client/systems/registry-perf";
 import { SOLDIER_SYSTEMS } from "../src/client/systems/registry-soldier";
 import { UI_SYSTEMS } from "../src/client/systems/registry-ui";
 import { WORLD_SYSTEMS } from "../src/client/systems/registry-world";
 import { ENTITY_SHADERS } from "../src/render/glsl/entities";
 import { EFFECTS_ENTITY_SHADERS } from "../src/render/glsl/entities-effects";
+import { LOOKS_ENTITY_SHADERS } from "../src/render/glsl/entities-looks";
 import { SOLDIER_ENTITY_SHADERS } from "../src/render/glsl/entities-soldier";
 import { WORLD_ENTITY_SHADERS } from "../src/render/glsl/entities-world";
 import { SCENARIOS } from "../tools/scenarios";
 
 describe("per-track registries", () => {
   test("entity shader ids are unique across the track lists (a clash would silently drop a shader)", () => {
-    const lists: readonly object[] = [WORLD_ENTITY_SHADERS, SOLDIER_ENTITY_SHADERS, EFFECTS_ENTITY_SHADERS];
+    const lists: readonly object[] = [WORLD_ENTITY_SHADERS, SOLDIER_ENTITY_SHADERS, EFFECTS_ENTITY_SHADERS, LOOKS_ENTITY_SHADERS];
     const total = lists.map((l) => Object.keys(l).length).reduce((a, b) => a + b, 0);
     expect(Object.keys(ENTITY_SHADERS)).toHaveLength(total);
   });
@@ -27,7 +29,7 @@ describe("per-track registries", () => {
   });
 
   test("systems come in track order, sky first, with unique names", () => {
-    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS];
+    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS];
     expect(SYSTEM_FACTORIES).toEqual(lists.flat());
     const names = SYSTEM_FACTORIES.map((f) => f().name);
     expect(new Set(names).size).toBe(names.length);

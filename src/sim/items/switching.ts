@@ -34,7 +34,6 @@ import {
   pickOf,
   type ItemInstance,
 } from "./inventory";
-import { weaponId } from "./legacy";
 import { cancelReload } from "./reload";
 
 /**
@@ -66,7 +65,7 @@ export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemI
   s.recoil = 0;
   s.grenadeHold = 0;
   s.actionTimer = 0;
-  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? weaponId(ITEMS.get(from.def)) : null, to: weaponId(def), drawTime });
+  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? from.def : null, to: def.id, drawTime });
 }
 
 /** A category a key selects: one there is, and not worn (equipment is toggled, never held). */

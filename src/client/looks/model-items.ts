@@ -1,0 +1,72 @@
+/**
+ * What each item is drawn with (P7b): in a soldier's hands (the soldier
+ * shader's uExtra[15].x is the model's atlas row) and on the floor (the
+ * `model` entity shader) — its look's model (ItemLook.model, P7a:
+ * item-looks-*.ts). An original is `legacy-<item>` (model-legacy.ts): to go
+ * back to one, name it in the item's look.
+ *
+ * `useModel` changes an item's model at run time (the arsenal scenario shows
+ * each item both ways), and `wield` draws one soldier's hands with another
+ * model (a side-by-side in one frame); both are client-side looks only — the
+ * sim never sees them.
+ */
+import { TEST_PREFIX } from "../../sim/registry";
+import { ITEM_LOOKS, lookOf } from "./index";
+import { modelRow, MODELS } from "./models";
+import type { ModelId } from "./model-types";
+
+/** Item id → model id, as shipped: each item's look's (a test's own items left out). */
+export const ITEM_MODELS: Readonly<Record<string, ModelId>> = Object.freeze(
+  Object.fromEntries(ITEM_LOOKS.all.filter((l) => !l.id.startsWith(TEST_PREFIX)).map((l) => [l.id, l.model])),
+);
+
+/** Run-time choices (`useModel`), item → model, over the looks'. */
+const chosen = new Map<string, ModelId>();
+/** Atlas rows found so far, by item (only rows found: an item's look may come later — a test's). */
+const rows = new Map<string, number>();
+/** Soldier id → the atlas row its hands draw instead of its item's model. */
+const wielded = new Map<number, number>();
+
+/** The model item `item` is drawn with (null: none known — no look). */
+export function itemModel(item: string): ModelId | null {
+  return chosen.get(item) ?? lookOf(item)?.model ?? null;
+}
+
+/** The atlas row item `item` is drawn with (0: nothing — no look, or its model is not in the atlas). */
+export function itemModelRow(item: string): number {
+  const known = rows.get(item);
+  if (known !== undefined) return known;
+  const id = itemModel(item);
+  if (id === null || !MODELS.find(id)) return 0;
+  const row = modelRow(id);
+  rows.set(item, row);
+  return row;
+}
+
+/** Draw item `item` with model `model` from now on (null: as its look says). Returns the model now in use. */
+export function useModel(item: string, model: ModelId | null): ModelId | null {
+  if (model !== null) {
+    MODELS.get(model);
+    chosen.set(item, model);
+  } else chosen.delete(item);
+  rows.delete(item);
+  return itemModel(item);
+}
+
+/** Draw soldier `soldier`'s hands with model `model`, whatever it holds (null: its item's own again). */
+export function wield(soldier: number, model: ModelId | null): void {
+  if (model === null) wielded.delete(soldier);
+  else wielded.set(soldier, modelRow(model));
+}
+
+/** The atlas row soldier `soldier`'s hands are drawn with instead of its item's (0: its item's own). */
+export function wieldedRow(soldier: number): number {
+  return wielded.get(soldier) ?? 0;
+}
+
+/** Forget every run-time choice (as shipped again). */
+export function resetModels(): void {
+  chosen.clear();
+  rows.clear();
+  wielded.clear();
+}

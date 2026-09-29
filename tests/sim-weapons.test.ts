@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { heldItem } from "../src/sim/loadout";
 import { TICK_DT } from "../src/sim/types";
-import { fireInterval, WEAPONS } from "../src/sim/weapons-data";
+import { fireInterval, WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, handSlot, hold, of, rangeSim, runTicks, seconds, slotItem, tapping } from "./sim-fixtures";
 
 const FIRE = cmd({ buttons: BUTTON.Fire });

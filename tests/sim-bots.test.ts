@@ -8,7 +8,7 @@ import { hashValue } from "../src/sim/hash";
 import { Sim } from "../src/sim/sim";
 import type { BotBrain, SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 import { setBlind } from "./damage-fixtures";

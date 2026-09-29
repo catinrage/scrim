@@ -170,7 +170,7 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
 | `client/rig/torso.ts` | Hip target, spine limit (`TWIST`), damped springs (sub-stepped, stable at any frame rate) |
 | `client/rig/ik.ts`, `vec.ts` | Two-bone IK with a pole; small immutable 3D vectors |
 | `client/rig/body.ts` | `BODY` proportions, `RigPose`, `WeaponPose`, `MAG_STATE`, `restPose` |
-| `client/rig/holds.ts` | `WEAPON_GEOMETRY` (grip-frame points the weapon shader draws: butt, muzzle, bore, support, port, magazine well, handle, travel, kick), `HOLDS` per `HoldStyle`, `weaponPoint` |
+| `client/rig/holds.ts` | `WEAPON_GEOMETRY` (grip-frame points the weapon shader draws: butt, muzzle, bore, support, port, magazine well, handle, travel, kick — since P7a today's models' anchors, client/looks/anchors-legacy.ts; an item's are its look's model's), `HOLDS` per hold style (the item look's, moved by its `holdOffset`), `weaponPoint` |
 | `client/rig/actions.ts`, `reloads.ts`, `keys.ts` | The action layer (switch, reload, pump / bolt after a shot, knife, pin / cock, throw) and its keyframe helpers |
 | `client/rig/death.ts`, `dummy.ts` | The fall along the killing blow, short of walls (`FallLay`, `fallLayout`, `bleedAlong`); the dummy's wobble, fall and rise |
 | `client/rig/fall-room.ts` | `layFall`, `roomAlong`: how a body goes down on its own floor (the room along the blow, turns along a wall, the room behind and beside it); `FALL_ROOM` |

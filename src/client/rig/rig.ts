@@ -20,16 +20,16 @@
  * Deterministic: the same inputs give the same poses.
  */
 import { angleDiff, clamp, damp, dampAngle, smoothstep } from "../../core/math";
+import type { ItemId } from "../../sim/items/types";
 import type { ReloadStage } from "../../sim/state";
-import type { WeaponId } from "../../sim/types";
-import { WEAPONS } from "../../sim/weapons-data";
+import { itemAnchors, lookOf } from "../looks";
 import { actionLayer, createActions, type ActionState } from "./actions";
 import { CROUCH_POSE, crouchEase, crouchFeet, kneelPole, pelvisDropOf, stillOf } from "./crouch";
 import { blindLayer, easeBlind } from "./blind";
 import { BODY, MAG_STATE, restPose, type RigPose } from "./body";
 import { deathPose, type DeathInfo, type FallLay } from "./death";
 import { createGait, gaitPhase, snapGait, stepGait, type Gait } from "./gait";
-import { holdFor, WEAPON_GEOMETRY, weaponPoint } from "./holds";
+import { holdOf, weaponPoint } from "./holds";
 import { solveTwoBone } from "./ik";
 import type { HandBlend, HandRef } from "./keys";
 import { hipTarget, limitTwist, spring1, spring2, stepSpring1, stepSpring2 } from "./torso";
@@ -44,8 +44,8 @@ export interface RigInput {
   aim: number;
   aimX: number;
   aimY: number;
-  /** Weapon in hand (sim/items/legacy.ts heldWeapon: the inventory's item in hand), null: none. */
-  inHand: WeaponId | null;
+  /** The item in hand (its look says how it is held; the soldier system passes only items with a look), null: none. */
+  inHand: ItemId | null;
   /** A pinned grenade is held (1 full throw, 2 lob). */
   grenadeHold: number;
   /** Interpolated sim time (s) and slow-motion scaled seconds since the last frame. */
@@ -137,17 +137,18 @@ export class SoldierRig {
     Object.assign(this.actions, createActions());
   }
 
-  onShot(at: number, weapon: WeaponId): void {
+  onShot(at: number, weapon: ItemId): void {
     this.actions.shot = { at, weapon };
-    this.kick.dv += WEAPON_GEOMETRY[weapon].kick * KICK_IMPULSE;
+    // The gun kicks back by its model's anchors (nothing for an item without a look).
+    this.kick.dv += (itemAnchors(weapon)?.kick ?? 0) * KICK_IMPULSE;
   }
 
-  onReload(at: number, weapon: WeaponId, stage: ReloadStage | "done" | "cancel"): void {
+  onReload(at: number, weapon: ItemId, stage: ReloadStage | "done" | "cancel"): void {
     if (stage === "done" || stage === "cancel" || stage === "idle") this.actions.reload = null;
     else this.actions.reload = { stage, stageStart: at, weapon };
   }
 
-  onSwitch(at: number, from: WeaponId | null, to: WeaponId, drawTime: number): void {
+  onSwitch(at: number, from: ItemId | null, to: ItemId, drawTime: number): void {
     this.actions.draw = { at, dur: drawTime, from, to };
     this.actions.reload = null;
     this.actions.pin = null;
@@ -161,7 +162,7 @@ export class SoldierRig {
     this.actions.pin = { at, lob };
   }
 
-  onThrow(at: number, lob: boolean, kind: WeaponId): void {
+  onThrow(at: number, lob: boolean, kind: ItemId): void {
     this.actions.thrown = { at, lob, kind };
     this.actions.pin = null;
   }
@@ -196,7 +197,9 @@ export class SoldierRig {
     this.trackVelocity(inp.x, inp.y, dt);
     const layer = actionLayer(this.actions, inp.time, inp.inHand, inp.grenadeHold);
     const shown = layer.shown;
-    const hold = holdFor(shown ?? "he");
+    // How what is shown is held (its look's hold style and offset; empty hands as a grenade's, the left hand free).
+    const look = lookOf(shown);
+    const hold = holdOf(look);
     const speed = Math.hypot(this.vx, this.vy);
     const moving = smoothstep(0.25, 0.9, speed);
     const run = smoothstep(2.6, 4.4, speed);
@@ -288,12 +291,13 @@ export class SoldierRig {
     const resolve = (ref: HandRef): V3 =>
       ref.frame === "gun" ? weaponPoint(grip, gunYaw, gunPitch, ref.p) : inFrame(frame, inp.aim, ref.p.x, ref.p.y, ref.p.z);
     const blend = (b: HandBlend): V3 => mix3(resolve(b.a), resolve(b.b), b.k);
-    const geo = shown ? WEAPON_GEOMETRY[shown] : null;
+    const geo = look ? itemAnchors(shown) : undefined;
     let rightT = layer.right ? blend(layer.right) : grip;
     let leftT: V3;
     if (layer.left) leftT = blend(layer.left);
     else if (geo?.support) {
-      const pump = shown === "scattergun" ? layer.action * geo.travel : 0;
+      // The off hand rides a pump (the look's cycle) as it is worked.
+      const pump = look?.cycle === "pump" ? layer.action * geo.travel : 0;
       leftT = resolve({ frame: "gun", p: { x: geo.support.x - pump, y: geo.support.y, z: geo.support.z } });
     } else leftT = inFrame(frame, inp.aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
     if (!shown) rightT = inFrame(frame, inp.aim, 0.12, 0.26, 1.02);
@@ -304,11 +308,11 @@ export class SoldierRig {
     this.handR = this.handR ? mix3(this.handR, localR, 1 - Math.exp(-HAND_RATE * dt)) : localR;
     const handL = add(inFrame(frame, inp.aim, this.handL.x, this.handL.y, this.handL.z), kickBack);
     const handR = add(inFrame(frame, inp.aim, this.handR.x, this.handR.y, this.handR.z), kickBack);
-    const held = shown === "knife" || (shown !== null && WEAPONS[shown].hold === "grenade");
+    // A blade or a grenade rides the right hand itself; a gun sits where the grip is, the hands on it.
+    const held = shown !== null && hold.inHand;
     const origin = held ? handR : add(grip, kickBack);
-    const pistol = shown === "sidearm";
-    const armL = solveTwoBone(shoulderL, handL, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, pistol ? -0.55 : -0.4, -0.85));
-    const armR = solveTwoBone(shoulderR, handR, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, pistol ? 0.5 : 0.45, -0.9));
+    const armL = solveTwoBone(shoulderL, handL, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, hold.elbowL, -0.85));
+    const armR = solveTwoBone(shoulderR, handR, BODY.upperArm, BODY.forearm, elbowPole(inp.aim, hold.elbowR, -0.9));
 
     this.pose = {
       x: inp.x,

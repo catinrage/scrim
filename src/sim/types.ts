@@ -13,13 +13,17 @@ export const TICK_DT = 1 / TICK_RATE;
 export type Team = 0 | 1;
 export const TEAMS: readonly Team[] = [0, 1];
 
+/**
+ * Today's closed unions, going as their last readers do: the bots' tables
+ * (GunId: P3c's item hints), the grenades in flight (GrenadeKind: P4's
+ * projectile definitions), the rack markers (GunId), the legacy models'
+ * tables (WeaponId: P7b). Events, the looks and the inventory name items by
+ * id (ItemId) since P3b and P7a.
+ */
 export type GunId = "carbine" | "scattergun" | "longshot" | "sidearm";
 export type GrenadeKind = "he" | "flash" | "smoke";
 export type WeaponId = GunId | "knife" | GrenadeKind;
 export const GRENADE_KINDS: readonly GrenadeKind[] = ["he", "flash", "smoke"];
-
-/** What dealt damage (a weapon, or the world). */
-export type DamageSource = WeaponId | "world";
 
 /** Soldier body. */
 export const SOLDIER_RADIUS = 0.3;

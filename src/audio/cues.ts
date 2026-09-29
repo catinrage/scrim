@@ -4,13 +4,20 @@
  * (distance, walls, pan) and the recipes synthesize it. Pure and exhaustive:
  * every SimEvent kind has an entry (the Record type makes the compiler check),
  * and tests/audio-cues.test.ts checks which kinds sound and which stay silent.
+ *
+ * A cue carries the item it is about (`weapon`: an item id); what that item
+ * sounds like — its shot, its casings and when they land, the pump or bolt it
+ * works and when, its reload's clicks, its draw, its clatter — is its look's
+ * (client/looks SoundLook), and what its blows sound like its fire style's
+ * (a round's crack and slap, a blade's clink). No item is named here.
  */
+import { firesPellets, lookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import type { Surface } from "../sim/map-types";
-import type { DamageSource, WeaponId } from "../sim/types";
+import type { ItemId } from "../sim/items/types";
 import type { Reach } from "./spatial";
 import { bounceGain } from "./surfaces";
 import type { VoiceKind } from "./voices";
@@ -41,7 +48,7 @@ export type CueName =
   | "debris"
   | "flashbang"
   | "tinnitus"
-  | "smoke"
+  | "cloud"
   | "death"
   | "dummyFall"
   | "dummyUp"
@@ -61,7 +68,8 @@ export interface Cue {
   gain: number;
   /** Made by the local player: a priority voice nobody else's sound may steal. */
   local: boolean;
-  weapon: WeaponId | null;
+  /** The item it is about (its look says how it sounds), null: none. */
+  weapon: ItemId | null;
   surface: Surface | null;
   /** Recipe variant: reload stage, "slash" / "stab", "wall" / "floor", "kill", "rack"… */
   variant: string;
@@ -117,8 +125,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   debris: { kind: "grenade", reach: r(5, 45), dur: 2.4, reverb: 0.2 },
   flashbang: { kind: "blast", reach: r(12, 140), dur: 1.8, reverb: 0.5 },
   tinnitus: { kind: "ui", reach: r(1, 1), dur: 0, reverb: 0 },
-  // A big, long event of its own (blast voices), never crowded out by the canister's bounces.
-  smoke: { kind: "blast", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
+  // A smoke cloud starting (the canister's pop and hiss): a big, long event of its own (blast voices), never crowded
+  // out by the canister's bounces.
+  cloud: { kind: "blast", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
   death: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },
@@ -150,9 +159,6 @@ export interface CueWorld {
 
 /** Chance that a glancing hit whines off. */
 export const RICOCHET_CHANCE = 0.45;
-/** Seconds after the shot until the casing lands, and until a pump / bolt cycles. */
-const CASING_DELAY: Partial<Record<WeaponId, number>> = { carbine: 0.32, sidearm: 0.3, scattergun: 0.62, longshot: 0.85 };
-const CYCLE_DELAY: Partial<Record<WeaponId, number>> = { scattergun: 0.3, longshot: 0.5 };
 /** Where the casing lands: this far to the shooter's right and back (m). */
 const EJECT_SIDE = 0.9;
 const EJECT_BACK = 0.25;
@@ -195,11 +201,8 @@ function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: P
 
 const silent = (): void => {};
 
-/** Damage sources that strike a body with a round or a blade (a wet slap); blasts and the world have sounds of their own. */
-const BLOWS: ReadonlySet<string> = new Set<WeaponId>(["carbine", "scattergun", "longshot", "sidearm", "knife"]);
-
 /** Seconds until the tracer of `shooter`'s last shot reaches (x, y); 0 for the knife, a blast and an unknown muzzle. */
-function flight(w: CueWorld, shooter: number, source: DamageSource, x: number, y: number): number {
+function flight(w: CueWorld, shooter: number, source: string, x: number, y: number): number {
   if (!TRACER_SOURCES.has(source)) return 0;
   const m = w.muzzleOf?.(shooter);
   return m ? tracerTime(m.x, m.y, x, y) : 0;
@@ -243,9 +246,11 @@ const HANDLERS: Handlers = {
   shot(e, w, out) {
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId }));
-    const cycle = CYCLE_DELAY[e.weapon];
+    // Its look: the pump or bolt it works after the shot, and when its casing lands.
+    const sound = lookOf(e.weapon)?.sound;
+    const cycle = sound?.cycle ? sound.cycleDelay : undefined;
     if (cycle !== undefined) out.push(cue("cycle", e.x, e.y, { weapon: e.weapon, local, delay: cycle }));
-    const fall = CASING_DELAY[e.weapon];
+    const fall = sound?.casing && sound.casing !== "none" ? sound.casingDelay : undefined;
     if (fall === undefined) return;
     const cx = e.x - Math.sin(e.angle) * EJECT_SIDE - Math.cos(e.angle) * EJECT_BACK;
     const cy = e.y + Math.cos(e.angle) * EJECT_SIDE - Math.sin(e.angle) * EJECT_BACK;
@@ -253,23 +258,26 @@ const HANDLERS: Handlers = {
   },
   impact(e, w, out) {
     const floor = e.nz > 0.7;
-    const pellet = e.weapon === "scattergun";
+    // Twelve pellets land at once: each is quieter.
+    const pellet = firesPellets(e.weapon);
     const local = e.soldierId === w.localId;
     const delay = flight(w, e.soldierId, e.weapon, e.x, e.y);
     out.push(cue("impact", e.x, e.y, { z: e.z, surface: e.surface, weapon: e.weapon, variant: floor ? "floor" : "wall", gain: pellet ? 0.6 : 1, local, delay }));
-    if (e.ricochet && !floor && e.weapon !== "knife" && w.random() < RICOCHET_CHANCE) {
+    // A round may whine off a wall it only glanced; a blade never does.
+    if (e.ricochet && !floor && strikeOf(e.weapon) === "round" && w.random() < RICOCHET_CHANCE) {
       out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.weapon, delay: delay + 0.01, gain: pellet ? 0.5 : 1 }));
     }
   },
   hit(e, w, out) {
-    const weapon = BLOWS.has(e.source) ? (e.source as WeaponId) : null;
+    // A round or a blade slaps a body (its fire style); a blast and the world have sounds of their own.
+    const weapon = strikeOf(e.source) !== "none" ? e.source : null;
     // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too).
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
     // A round through the body's centre (the hit's zone, sim/damage/profiles.ts) lands solid: a deeper slap, its own tick.
     const solid = e.zone === "centre";
     if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
-      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: e.source === "scattergun" ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
+      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: firesPellets(e.source) ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
     }
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
       out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : solid ? "solid" : "hit", amount: e.damage, delay }));
@@ -310,7 +318,7 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });
   },
   melee(e, w, out) {
-    atSoldier(w, e.soldierId, out, "melee", { weapon: "knife", variant: e.heavy ? "stab" : "slash" });
+    atSoldier(w, e.soldierId, out, "melee", { weapon: e.item ?? null, variant: e.heavy ? "stab" : "slash" });
   },
   scope(e, w, out) {
     if (e.soldierId !== w.localId) return;
@@ -329,16 +337,16 @@ const HANDLERS: Handlers = {
     out.push(cue("bounce", e.x, e.y, { z: e.z, weapon: e.kind, surface: e.surface, amount: e.speed, gain: bounceGain(e.speed) }));
   },
   explode(e, w, out) {
-    out.push(cue("explode", e.x, e.y, { z: e.z, weapon: "he", echo: true, amount: e.radius }));
+    out.push(cue("explode", e.x, e.y, { z: e.z, weapon: e.item ?? null, echo: true, amount: e.radius }));
     out.push(cue("debris", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: DEBRIS_DELAY, amount: e.radius }));
   },
   flash(e, _w, out) {
-    out.push(cue("flashbang", e.x, e.y, { z: e.z, weapon: "flash", echo: true }));
+    out.push(cue("flashbang", e.x, e.y, { z: e.z, weapon: e.item ?? null, echo: true }));
   },
   // The light is seen, not heard: the bang's ringing comes with the `deafened` status (below).
   blind: silent,
   smoke(e, _w, out) {
-    out.push(cue("smoke", e.x, e.y, { weapon: "smoke", amount: e.duration }));
+    out.push(cue("cloud", e.x, e.y, { weapon: e.item ?? null, amount: e.duration }));
   },
   drop(e, w, out) {
     const x = e.x + e.vx * DROP_TIME;

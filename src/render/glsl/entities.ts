@@ -8,6 +8,7 @@
  */
 import { ENTITY_VS } from "./entity-common";
 import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
+import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
 import { SOLDIER_ENTITY_SHADERS } from "./entities-soldier";
 import { WORLD_ENTITY_SHADERS } from "./entities-world";
 
@@ -15,6 +16,7 @@ export const ENTITY_SHADERS = {
   ...WORLD_ENTITY_SHADERS,
   ...SOLDIER_ENTITY_SHADERS,
   ...EFFECTS_ENTITY_SHADERS,
+  ...LOOKS_ENTITY_SHADERS,
 } as const;
 
 export type EntityShaderId = keyof typeof ENTITY_SHADERS;

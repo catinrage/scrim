@@ -32,11 +32,14 @@ import { blindness } from "../../sim/damage/status";
 import { PICKUP, type RackEntity } from "../../sim/drops";
 import { DUMMY } from "../../sim/dummies";
 import type { GameMap } from "../../sim/game-map";
-import { heldWeapon } from "../../sim/items/legacy";
+import { held } from "../../sim/items/inventory";
+import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
-import type { Team, WeaponId } from "../../sim/types";
+import type { Team } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
+import { lookOf } from "../looks";
+import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
@@ -84,7 +87,7 @@ interface Body {
   motion: CorpseMotion;
   shown: RigPose;
   /** What it held last while alive: still in hand until its fall shows. */
-  hand: WeaponId | null;
+  hand: ItemId | null;
   /** Fallen: where it lies as the fog of war judges it (world, rig/fallen.ts lyingPoint). */
   lie: { x: number; y: number };
 }
@@ -98,13 +101,19 @@ export interface SoldierStats {
   flashlights: number;
 }
 
+/** The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands). */
+function inHands(s: Soldier): ItemId | null {
+  const it = held(s);
+  return it && lookOf(it.def) ? it.def : null;
+}
+
 export function soldierSystem(): ClientSystem {
   const bodies = new Map<number, Body>();
   const dummies = new Map<number, { rig: DummyRig; buf: Float32Array; seed: number }>();
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, dummies: 0, drops: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, crouch: 0 };
+  const look: SoldierLook = { team: 0, skin: 0, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -267,7 +276,7 @@ export function soldierSystem(): ClientSystem {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
-      if (s.alive) b.hand = heldWeapon(s);
+      if (s.alive) b.hand = inHands(s);
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
@@ -282,7 +291,7 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: s.alive ? heldWeapon(s) : up ? b.hand : null,
+        inHand: s.alive ? inHands(s) : up ? b.hand : null,
         grenadeHold: s.grenadeHold,
         time: frame.time,
         dt: frame.dt,
@@ -339,6 +348,7 @@ export function soldierSystem(): ClientSystem {
       look.rim = RIM * 0.5;
       look.flashlight = false;
       look.lie = lie;
+      look.held = 0;
       look.crouch = 0;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
@@ -359,7 +369,7 @@ export function soldierSystem(): ClientSystem {
     for (const s of state.soldiers) {
       const b = bodyOf(s);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, heldWeapon(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+        addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {
@@ -375,6 +385,7 @@ export function soldierSystem(): ClientSystem {
       look.rim = local ? RIM_LOCAL : RIM;
       look.flashlight = s.alive && s.flashlight;
       look.lie = b.rig.dead ? b.lie : null;
+      look.held = wieldedRow(s.id);
       look.crouch = s.alive ? s.crouch : 0;
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;

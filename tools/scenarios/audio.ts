@@ -209,7 +209,7 @@ export const AUDIO_SCENARIOS: Scenarios = {
     const expected = [
       "shot:carbine", "shot:scattergun", "shot:longshot", "shot:sidearm", "cycle", "casing", "impact", "dummyHit", "hitMarker",
       "reload", "draw", "dryfire", "melee", "drop", "pickup", "pin", "throw", "bounce", "explode", "debris", "flashbang", "tinnitus",
-      "smoke", "step@sand", "step@earth", "step@stone", "step@wood",
+      "cloud", "step@sand", "step@earth", "step@stone", "step@wood",
     ];
     const missing = expected.filter((k) => !s.played[k]);
     if (missing.length > 0) fail(`never played: ${missing.join(", ")}`);

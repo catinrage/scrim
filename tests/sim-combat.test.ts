@@ -5,7 +5,7 @@ import { MUZZLE_DISTANCE } from "../src/sim/items/wielder";
 import { DUMMY_DOWN_TIME, DUMMY_HEAL_DELAY } from "../src/sim/dummies";
 import type { Sim } from "../src/sim/sim";
 import { AIM_HEIGHT } from "../src/sim/types";
-import { WEAPONS } from "../src/sim/weapons-data";
+import { WEAPONS } from "./weapons-view";
 import { addAt, cmd, DUMMY_RANGE, hold, holdSlot, type Logged, of, rangeSim, runTicks } from "./sim-fixtures";
 import { dummies } from "./world-fixtures";
 import { zoned } from "./damage-fixtures";
