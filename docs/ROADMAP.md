@@ -130,8 +130,12 @@ run in parallel.
   covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
 - [ ] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
-- [ ] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
-  tracking, spray control, awareness, utility; Normal is today's bots
+- [x] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
+  tracking, spray control, awareness, utility; Normal is today's bots (`BOT_DIFFICULTIES`, data: reaction, turn
+  rate, aim error and settling, tracking lag, bursts, pauses, recoil control, taps at range, hearing, pre-aiming,
+  corner checks, HE grenades for Hard and Expert, strafing, crouching; `rules.botDifficulty`, per team
+  `rules.teamBotDifficulty`; the golden master unchanged at Normal; median time to kill a still enemy at 8 m: Easy
+  3.3 s, Normal 1.4 s, Hard 1.0 s, Expert 0.5 s)
 - [ ] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
   rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister
 - [ ] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
@@ -143,8 +147,12 @@ run in parallel.
   roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
   rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
   action under it
-- [ ] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
-  another; bots step aside or path round a teammate in the way; off, they pass through as before
+- [x] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
+  another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
+  bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
+  squeezes eased apart a step a tick instead of popping, and bots steer round a soldier they are closing on —
+  `avoid`, keeping right head-on — before giving way; 5 v 5 for 3 × 3 min on each map: held up by a soldier never on
+  Dust Valley, 6 times on Dust Yard, the longest 1.1 s: `bun tools/crowd.ts`)
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
