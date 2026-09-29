@@ -415,402 +415,402 @@
 267 view 4c30c68f
 268 view 601a8283
 269 flash grenadeId=7 ownerId=5 x=9.13475597623 y=11.9769324634 z=0
-269 blind soldierId=4 amount=0.524173383114 fromX=9.13475597623 fromY=11.9769324634
-269 blind soldierId=5 amount=0.934449822951 fromX=9.13475597623 fromY=11.9769324634
-269 view 14d9c779
-270 view e678e257
-271 view 4a4bbdbc
-272 view 14d11cb4
-273 view ae8956d9
-274 view ef068136
-275 view 7a77dba2
-276 view 9973bf8a
-277 view 486683c1
-278 view b2c38b4a
-279 view 8fafe23b
-280 view 4276714b
-281 view 50d350d0
-282 view eeafb894
-283 view 8e1157fe
-284 view 80ac02fc
-285 view ffb61fca
-286 view f5d6ce4a
+269 blind soldierId=4 amount=0.511408087424 fromX=9.13475597623 fromY=11.9769324634
+269 blind soldierId=5 amount=0.942934600124 fromX=9.13475597623 fromY=11.9769324634
+269 view dbbc4301
+270 view eaa39edf
+271 view fd234d44
+272 view 74373bcc
+273 view 5b518b71
+274 view f66cef3e
+275 view 8bd7507a
+276 view 32febef2
+277 view 74587209
+278 view 97a062b2
+279 view 8172e593
+280 view 7f464d13
+281 view df5f12f8
+282 view e1d1c65c
+283 view d18907e6
+284 view 8b90d134
+285 view a7964ae2
+286 view e0aa4d92
 287 reload soldierId=4 weapon=carbine stage=magIn
-287 view 204340b1
-288 view ea60f3c4
-289 view 87baf735
-290 view cde33ece
-291 view 772302da
-292 view 5ed72254
-293 view 81956a68
-294 view c4d0a78a
-295 view f5435019
-296 view f4ba2f5c
-297 view 4df4ba68
-298 view 70d6071c
-299 view 86bf297c
-300 view 180562e8
-301 view fe942f18
-302 view b93628f3
-303 view e67edbaf
-304 view 8bc47b84
-305 view 202b8a3b
+287 view b6fc4f49
+288 view 8e38905c
+289 view 6f1ba32d
+290 view 25fa19c6
+291 view f4a7b4e2
+292 view 7bd94d8c
+293 view ba2a3670
+294 view d5b9a652
+295 view cc9fe161
+296 view a5f001d4
+297 view 5a55dfc0
+298 view 3e30fc44
+299 view 0abafbf4
+300 view 6539b9a0
+301 view c6447300
+302 view a92960eb
+303 view b5c39e77
+304 view 8a338b5c
+305 view 8b4827b3
 306 bounce grenadeId=8 kind=smoke x=8.59670245061 y=12.8014017956 z=0 nx=0 ny=0 nz=1 surface=sand speed=5.33294436316
-306 view a082cc12
-307 view 7dae6c4b
-308 view 670af7ed
-309 view e5738324
-310 view 2cd19fd0
-311 view 235ab27d
-312 view f3938b34
-313 view 9980b772
-314 view f955f81e
-315 view 77716480
-316 view 6455dfb9
+306 view 715cd66a
+307 view ef0ef643
+308 view e3936295
+309 view 134b380c
+310 view a4a08108
+311 view b9727135
+312 view a6f2d79c
+313 view f100a2fa
+314 view c0717976
+315 view 4b3b3b88
+316 view df2672c1
 317 reload soldierId=4 weapon=carbine stage=bolt
-317 view 6c4ec604
-318 view 70403959
-319 view f0bd8f44
-320 view 412a5125
-320 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=0 reserve=90 blind=0.524173383114 kills=0 deaths=0
-320 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.934449822951 kills=0 deaths=0
+317 view 3667f79c
+318 view 543ebbf1
+319 view 1bd895ac
+320 view ae32e41d
+320 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=0 reserve=90 blind=0.511408087424 kills=0 deaths=0
+320 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.942934600124 kills=0 deaths=0
 320 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=100
 320 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=30
 320 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
 320 O 8 grenade:smoke x=9.39426611083 y=13.0050532329 z=0.170293050175 vx=3.47556025016 vy=0.887456231594 vz=-0.382351180444
-321 view 01162593
-322 view c8572b12
-323 view 1849f7b2
-324 view 01f39257
-325 view 16f24d31
-326 view a0ce0924
-327 view 49b05767
-328 view e4b1b518
-329 view ff3e0ad5
+321 view 622eb6fd
+322 view 6d8262b1
+323 view 97dcd54b
+324 view bc08556d
+325 view d9c9973d
+326 view 2d176b21
+327 view b7c85585
+328 view 47d8b23c
+329 view 638a6fd9
 330 bounce grenadeId=8 kind=smoke x=9.92062883954 y=13.1394557033 z=0 nx=0 ny=0 nz=1 surface=sand speed=1.86653052711
-330 view 98dc784c
-331 view 3697300b
-332 view 28f96265
-333 view 6d383a50
-334 view 3c101c39
-335 view 7c1c1e20
-336 view b5a755db
-337 view 6603b340
-338 view 0ce80f6b
-339 view a4c88cc5
-340 view b5a7843a
-341 view a9d30cce
-342 view fec3feac
-343 view c8e557c5
-344 view 63ed7c92
-345 view c4ea3801
-346 view 19fd01a7
-347 view 2a13059d
+330 view f3a7bc50
+331 view e5dc0bd2
+332 view 16d7415a
+333 view bca9e794
+334 view ad19b930
+335 view 535ec449
+336 view 0244a900
+337 view 0a8c32a6
+338 view baa54ab9
+339 view 043c96e8
+340 view baa58fe3
+341 view 1700abc7
+342 view 5ce9b84f
+343 view 8ae668a4
+344 view 0b88a36a
+345 view 2c3fa482
+346 view 6e82e6c0
+347 view 02dd0bb1
 348 reload soldierId=4 weapon=carbine stage=done
 348 shot soldierId=4 weapon=carbine x=4.04999994957 y=3.50023553054 z=1.2 angle=0.000428237350658 burst=0 mag=29 tracer=true spread=0.004
 348 bullet soldierId=4 weapon=carbine x0=4.04999927901 y0=3.49910944466 x1=13.2004114571 y1=3.48429315531 z=1.2 tracer=true end=body
 348 hit targetId=1 targetKind=dummy attackerId=4 source=carbine damage=33 armourDamage=0 hpLeft=67 x=13.2004114571 y=3.48429315531 z=1.2 angle=-0.00161919224076 headshot=false distance=9.70042417332
-348 view a9162503
-349 view 2898860f
+348 view 79c83042
+349 view 137815b0
 350 rest grenadeId=8 kind=smoke x=10.2825637843 y=13.2318728675 z=0
 350 smoke grenadeId=8 smokeId=9 x=10.2825637843 y=13.2318728675 radius=3.5 duration=16.25
-350 view 8e0ff19b
-351 view 070dad0d
-352 view 93425351
-353 view ab16ce17
-354 view 41927688
+350 view b0b08d34
+351 view 2193a094
+352 view 7858d144
+353 view 0dbc38b6
+354 view 46da848c
 355 shot soldierId=4 weapon=carbine x=4.04995716475 y=3.50686417813 z=1.2 angle=0.0124806478824 burst=1 mag=28 tracer=false spread=0.016
 355 bullet soldierId=4 weapon=carbine x0=4.04999633431 y0=3.50200804467 x1=13.2020985965 y1=3.53542250399 z=1.2 tracer=false end=body
 355 hit targetId=1 targetKind=dummy attackerId=4 source=carbine damage=33 armourDamage=0 hpLeft=34 x=13.2020985965 y=3.53542250399 z=1.2 angle=0.00365099841543 headshot=false distance=9.70216326032
-355 view 7c86bc00
-356 view cf324399
-357 view f2799fab
-358 view b5df27cd
-359 view 4727d723
-360 view 5339db88
+355 view cdcea846
+356 view 58e06606
+357 view ff6b3d44
+358 view ae9b7136
+359 view ad6c4819
+360 view 2bd7b521
 361 shot soldierId=4 weapon=carbine x=4.04988076419 y=3.51145186326 z=1.2 angle=0.0208230743483 burst=2 mag=27 tracer=false spread=0.028
 361 bullet soldierId=4 weapon=carbine x0=4.04999380724 y0=3.50260998096 x1=13.2035550891 y1=3.54604796211 z=1.2 tracer=false end=body
 361 hit targetId=1 targetKind=dummy attackerId=4 source=carbine damage=33 armourDamage=0 hpLeft=1 x=13.2035550891 y=3.54604796211 z=1.2 angle=0.00474543773197 headshot=false distance=9.7036643482
-361 view f5e24ede
-362 view 6058bde2
-363 view ab53614b
-364 view bf8ff0fe
-365 view a44197c6
-366 view 419a5789
-367 view 321529a2
+361 view 155d4be2
+362 view f8be86a4
+363 view 8cd51861
+364 view 433e4777
+365 view 70204a28
+366 view 3374a1d2
+367 view 5c9bdcc3
 368 shot soldierId=4 weapon=carbine x=4.0497222174 y=3.51747809176 z=1.2 angle=0.0317836997248 burst=3 mag=26 tracer=true spread=0.04
 368 bullet soldierId=4 weapon=carbine x0=4.04982335644 y0=3.51393831822 x1=13.3330792238 y1=3.74927385437 z=1.2 tracer=true end=body
 368 hit targetId=1 targetKind=dummy attackerId=4 source=carbine damage=33 armourDamage=0 hpLeft=0 x=13.3330792238 y=3.74927385437 z=1.2 angle=0.0253451101817 headshot=false distance=9.83623832956
 368 death victimId=1 victimKind=dummy killerId=4 source=carbine x=13.5 y=3.5 angle=0.0253451101817 headshot=false
-368 view df1539f8
-369 view 6ed8e3c5
-370 view ef58805a
-371 view 322623c8
-372 view 41a61282
-373 view 02e3534f
+368 view ec3693c6
+369 view 9016f0f8
+370 view dc8ac1da
+371 view d1f67d22
+372 view 90e6044a
+373 view 59f9d10c
 374 shot soldierId=4 weapon=carbine x=4.04958791199 y=3.52128677984 z=1.2 angle=0.0387129051071 burst=4 mag=25 tracer=false spread=0.052
 374 bullet soldierId=4 weapon=carbine x0=4.04951764783 y0=3.52302943156 x1=43 y1=5.155383681 z=1.2 tracer=false end=wall
 374 impact soldierId=4 weapon=carbine x=43 y=5.155383681 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-374 view 23ac0692
-375 view c4757cd8
-376 view 1173fc09
-377 view 57089b1c
-378 view 97e0482a
-379 view b77ab989
-380 view 3444a34d
+374 view 23a28013
+375 view c48ac844
+376 view b0b00d79
+377 view e74daf48
+378 view 9bb28c01
+379 view a90576ce
+380 view d26e8b3e
 381 shot soldierId=4 weapon=carbine x=4.04939605846 y=3.52576763381 z=1.2 angle=0.0468673992008 burst=5 mag=24 tracer=false spread=0.064
 381 bullet soldierId=4 weapon=carbine x0=4.04996053786 y0=3.50658838364 x1=43 y1=3.97319968616 z=1.2 tracer=false end=wall
 381 impact soldierId=4 weapon=carbine x=43 y=3.97319968616 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-381 view 5b3d04b0
-382 view bd05161e
-383 view b87708e9
-384 view bb76eaa8
-384 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=24 reserve=60 blind=0.144485883114 kills=0 deaths=0
-384 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.885231072951 kills=0 deaths=0
+381 view 7251ab4a
+382 view a66fc582
+383 view a870c25d
+384 view 054ee2ce
+384 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=24 reserve=60 blind=0 kills=0 deaths=0
+384 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.942934600124 kills=0 deaths=0
 384 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
 384 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
 384 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
 384 O 9 smoke x=10.3405963813 y=13.2516110712 z=0 vx=0 vy=0 vz=0
-385 view bb19b63f
-386 view 2de1758a
+385 view c8c0f34e
+386 view eee8f09b
 387 shot soldierId=4 weapon=carbine x=4.04937013124 y=3.52631461376 z=1.2 angle=0.0478630248569 burst=6 mag=23 tracer=true spread=0.076
 387 bullet soldierId=4 weapon=carbine x0=4.0496276721 y0=3.52023418055 x1=43 y1=4.95416646975 z=1.2 tracer=true end=wall
 387 impact soldierId=4 weapon=carbine x=43 y=4.95416646975 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-387 view 25cf1633
-388 view d4661a4f
-389 view 68e20517
-390 view 4c3dc3f4
-391 view db1a4ee7
-392 view 6e0040f1
+387 view a8920ccf
+388 view 22d523a4
+389 view d42ad8d6
+390 view 6aac79cd
+391 view e98d3e43
+392 view cd6a4210
 393 shot soldierId=4 weapon=carbine x=4.04938888443 y=3.52592014007 z=1.2 angle=0.0471449899282 burst=7 mag=22 tracer=false spread=0.088
 393 bullet soldierId=4 weapon=carbine x0=4.04887123369 y0=3.5352188703 x1=43 y1=6.03455690813 z=1.2 tracer=false end=wall
 393 impact soldierId=4 weapon=carbine x=43 y=6.03455690813 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-393 view b81245fd
-394 view 06d92801
-395 view 37dfea56
-396 view 672bf084
-397 view dbdc01a5
-398 view b0f89e59
-399 view bdc8feab
+393 view a27a2a88
+394 view 9386cc65
+395 view 93d76141
+396 view 8aa21640
+397 view 259c1537
+398 view d553b59c
+399 view bbaead4c
 400 shot soldierId=4 weapon=carbine x=4.04932375707 y=3.52726554452 z=1.2 angle=0.0495940448083 burst=8 mag=21 tracer=false spread=0.094
 400 bullet soldierId=4 weapon=carbine x0=4.04878490372 y0=3.53653942324 x1=43 y1=6.13000532315 z=1.2 tracer=false end=wall
 400 impact soldierId=4 weapon=carbine x=43 y=6.13000532315 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-400 view 68637b1e
-401 view 11ed22f9
-402 view ada633c1
-403 view 5e78f841
-404 view 72d8b8aa
-405 view 6df6cb19
+400 view 07480420
+401 view edcff11c
+402 view ddb23c82
+403 view 21eb557b
+404 view 725f7238
+405 view d0d3f3e9
 406 shot soldierId=4 weapon=carbine x=4.04911903741 y=3.531117242 z=1.2 angle=0.0566070303097 burst=9 mag=20 tracer=true spread=0.094
 406 bullet soldierId=4 weapon=carbine x0=4.04916296159 y0=3.53033218786 x1=43 y1=5.68172292085 z=1.2 tracer=true end=wall
 406 impact soldierId=4 weapon=carbine x=43 y=5.68172292085 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-406 view de1d0940
-407 view f508a451
-408 view 994ad3bc
-409 view 69f8c160
-410 view 52e0b35f
-411 view dc2b5bf5
-412 view b2416cf1
+406 view e2b85acd
+407 view 67c1e41d
+408 view 65971f6d
+409 view 40db1634
+410 view 62b50c80
+411 view 5fa60a2b
+412 view 1491eddb
 413 shot soldierId=4 weapon=carbine x=4.04924883986 y=3.52873520335 z=1.2 angle=0.0522696221191 burst=10 mag=19 tracer=false spread=0.094
 413 bullet soldierId=4 weapon=carbine x0=4.0475668001 y0=3.55167784275 x1=43 y1=7.22790093958 z=1.2 tracer=false end=wall
 413 impact soldierId=4 weapon=carbine x=43 y=7.22790093958 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-413 view 9d44dbe0
-414 view 27e27eb1
-415 view 09a92e22
-416 view 4c5199f4
-417 view 43f88e2f
-418 view f7a90ff7
+413 view 8115c24f
+414 view f6777cb3
+415 view 0dff9265
+416 view 77092418
+417 view 17be7195
+418 view ecf1f6e5
 419 shot soldierId=4 weapon=carbine x=4.04940143419 y=3.5256527602 z=1.2 angle=0.04665830951 burst=11 mag=18 tracer=false spread=0.094
 419 bullet soldierId=4 weapon=carbine x0=4.04975124148 y0=3.48345997295 x1=43 y1=2.31158782489 z=1.2 tracer=false end=wall
 419 impact soldierId=4 weapon=carbine x=43 y=2.31158782489 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-419 view 3bc5d023
-420 view 56ffc79f
-421 view 86a7fc6d
-422 view 1d38dc55
-423 view c128c53b
-424 view 795584cb
+419 view 1567cfd8
+420 view 780c230d
+421 view 84b6fde8
+422 view c9e49dda
+423 view 29d47068
+424 view 21c74fca
 425 shot soldierId=4 weapon=carbine x=4.04912924021 y=3.53093666986 z=1.2 angle=0.0562781936657 burst=12 mag=17 tracer=true spread=0.094
 425 bullet soldierId=4 weapon=carbine x0=4.04918376103 y0=3.52995324057 x1=43 y1=5.65438453673 z=1.2 tracer=true end=wall
 425 impact soldierId=4 weapon=carbine x=43 y=5.65438453673 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-425 view 3a454690
-426 view 001b6640
-427 view d6d332ec
-428 view 2a309a52
-429 view b05002ae
-430 view c03b1454
-431 view 3a6792d4
+425 view e8ed6317
+426 view 74fd72c7
+427 view 61d15464
+428 view e5093c8a
+429 view 8525eb26
+430 view db079b80
+431 view 23793b27
 432 shot soldierId=4 weapon=carbine x=4.04914791519 y=3.53060338613 z=1.2 angle=0.0556712726895 burst=13 mag=16 tracer=false spread=0.094
 432 bullet soldierId=4 weapon=carbine x0=4.04855178344 y0=3.53988660026 x1=43 y1=6.37214581729 z=1.2 tracer=false end=wall
 432 impact soldierId=4 weapon=carbine x=43 y=6.37214581729 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-432 view bef12950
-433 view 1981f0b1
-434 view 505d9740
-435 view a851e868
-436 view 95bec147
-437 view d325ca3c
+432 view 52a37fd3
+433 view cd489e05
+434 view a9795824
+435 view af2bf3ed
+436 view 556935c6
+437 view b8d41677
 438 shot soldierId=4 weapon=carbine x=4.04930599504 y=3.52762107554 z=1.2 angle=0.05024127106 burst=14 mag=15 tracer=false spread=0.094
 438 bullet soldierId=4 weapon=carbine x0=4.04961128574 y0=3.52067449109 x1=43 y1=4.98585449264 z=1.2 tracer=false end=wall
 438 impact soldierId=4 weapon=carbine x=43 y=4.98585449264 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-438 view edaa0b97
-439 view 2301454d
-440 view 9420542e
-441 view 71ce50f4
-442 view 0339359a
-443 view 2589ab7b
-444 view ccc071e8
+438 view e6914834
+439 view fc666aee
+440 view 5c9a0967
+441 view 61991499
+442 view 8040209f
+443 view a73663d8
+444 view 041bf247
 445 shot soldierId=4 weapon=carbine x=4.04952319219 y=3.52289675192 z=1.2 angle=0.0416424923427 burst=15 mag=14 tracer=true spread=0.094
 445 bullet soldierId=4 weapon=carbine x0=4.04978596062 y0=3.51534266927 x1=43 y1=4.60231158944 z=1.2 tracer=true end=wall
 445 impact soldierId=4 weapon=carbine x=43 y=4.60231158944 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-445 view a88a0266
-446 view addc42f4
-447 view 1192825e
-448 view 3ea8bdb8
+445 view 9048fb49
+446 view ddc531f3
+447 view e362879d
+448 view d1d03fde
 448 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=14 reserve=60 blind=0 kills=0 deaths=0
-448 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.435231072951 kills=0 deaths=0
+448 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.867934600124 kills=0 deaths=0
 448 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
 448 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
 448 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
 448 O 9 smoke x=10.447230641 y=13.287108624 z=0 vx=0 vy=0 vz=0
-449 view 0c0f2fe0
-450 view a34f9c18
+449 view 081e6689
+450 view d49ca31c
 451 shot soldierId=4 weapon=carbine x=4.04916087042 y=3.53037002471 z=1.2 angle=0.0552463258542 burst=16 mag=13 tracer=false spread=0.094
 451 bullet soldierId=4 weapon=carbine x0=4.04996320608 y0=3.49363824239 x1=43 y1=3.04307956856 z=1.2 tracer=false end=wall
 451 impact soldierId=4 weapon=carbine x=43 y=3.04307956856 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-451 view 462cf46d
-452 view 5c90c663
-453 view 7938af8d
-454 view c04f42c3
-455 view cdd7f105
-456 view 3d781758
+451 view 36003245
+452 view 018d108c
+453 view d9592d9d
+454 view 9385e069
+455 view 459d07be
+456 view 754959e9
 457 shot soldierId=4 weapon=carbine x=4.04897626968 y=3.53354184451 z=1.2 angle=0.0610230378229 burst=17 mag=12 tracer=false spread=0.094
 457 bullet soldierId=4 weapon=carbine x0=4.04669158698 y0=3.5602354441 x1=43 y1=7.85217972763 z=1.2 tracer=false end=wall
 457 impact soldierId=4 weapon=carbine x=43 y=7.85217972763 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-457 view 996ee3ea
-458 view 9945d56b
-459 view 1e46060c
-460 view 1b7d001e
-461 view aaeb37f7
-462 view 87616571
-463 view b17a0b5d
+457 view 26b5a866
+458 view 00484015
+459 view d07d5747
+460 view fd21d5e6
+461 view 6d7cc486
+462 view d4312b58
+463 view 755cd401
 464 shot soldierId=4 weapon=carbine x=4.04929872411 y=3.52776529653 z=1.2 angle=0.0505038240757 burst=18 mag=11 tracer=true spread=0.094
 464 bullet soldierId=4 weapon=carbine x0=4.04861430023 y0=3.53901729857 x1=43 y1=6.30922916712 z=1.2 tracer=true end=wall
 464 impact soldierId=4 weapon=carbine x=43 y=6.30922916712 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-464 view 9c2d0875
-465 view fbc8181a
-466 view 77157614
-467 view 1c3d0409
-468 view edb04609
-469 view 1418cf95
+464 view e329d335
+465 view ae2013ad
+466 view f0a87e10
+467 view fab9be56
+468 view 482fd684
+469 view 65038cd4
 470 shot soldierId=4 weapon=carbine x=4.04948115124 y=3.52388439724 z=1.2 angle=0.0434398374837 burst=19 mag=10 tracer=false spread=0.094
 470 bullet soldierId=4 weapon=carbine x0=4.04974942863 y0=3.48339982781 x1=43 y1=2.30726242276 z=1.2 tracer=false end=wall
 470 impact soldierId=4 weapon=carbine x=43 y=2.30726242276 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-470 view 99c2cb4c
-471 view 6e285f40
-472 view 71e9f0b8
-473 view 5868c030
-474 view d0a580e1
-475 view 8894753c
-476 view ab362b02
+470 view add5a465
+471 view d0acb6ac
+472 view f8eed140
+473 view 79632dd4
+474 view 19d5117e
+475 view 54e251f0
+476 view b3a57152
 477 shot soldierId=4 weapon=carbine x=4.04912055043 y=3.53109053069 z=1.2 angle=0.0565583864339 burst=20 mag=9 tracer=false spread=0.094
 477 bullet soldierId=4 weapon=carbine x0=4.04980127662 y0=3.51478364732 x1=43 y1=4.56211843042 z=1.2 tracer=false end=wall
 477 impact soldierId=4 weapon=carbine x=43 y=4.56211843042 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-477 view 65c3d578
-478 view 72b8ef52
-479 view b743be1d
-480 view eadd36ae
-481 view 2696cf62
-482 view 7d6bd5ac
+477 view c241f0b1
+478 view 18360b23
+479 view 7ac793e9
+480 view 5386a864
+481 view 43deb3ad
+482 view f12e553a
 483 shot soldierId=4 weapon=carbine x=4.04912359718 y=3.53103667225 z=1.2 angle=0.0564603054393 burst=21 mag=8 tracer=true spread=0.094
 483 bullet soldierId=4 weapon=carbine x0=4.04818938747 y0=3.54459142816 x1=43 y1=6.71305273791 z=1.2 tracer=true end=wall
 483 impact soldierId=4 weapon=carbine x=43 y=6.71305273791 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-483 view 29b24764
-484 view b3063ffa
-485 view d1d4960c
-486 view 7156a5bb
-487 view ae3413c6
-488 view 39bde582
+483 view 28aed786
+484 view 9b3cf116
+485 view 7eca8eb4
+486 view 6dae48fa
+487 view e2ba90a1
+488 view 80534c9d
 489 shot soldierId=4 weapon=carbine x=4.04930127281 y=3.52771482796 z=1.2 angle=0.0504119460937 burst=22 mag=7 tracer=false spread=0.094
 489 bullet soldierId=4 weapon=carbine x0=4.04908271704 y0=3.53175169039 x1=43 y1=5.78415816303 z=1.2 tracer=false end=wall
 489 impact soldierId=4 weapon=carbine x=43 y=5.78415816303 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-489 view 1060b674
-490 view 8ca5c7bc
-491 view 2cb34f2f
-492 view 5d207264
-493 view 2f781387
-494 view da679ece
-495 view f4640764
+489 view 7975d0fd
+490 view 6e474ed3
+491 view 687e4c2e
+492 view b56a9c23
+493 view 2fc8dbed
+494 view 5c88051b
+495 view 57639a76
 496 shot soldierId=4 weapon=carbine x=4.04955090188 y=3.52222175169 z=1.2 angle=0.0404141854458 burst=23 mag=6 tracer=false spread=0.094
 496 bullet soldierId=4 weapon=carbine x0=4.04747878313 y0=3.55260211039 x1=43 y1=7.29518517356 z=1.2 tracer=false end=wall
 496 impact soldierId=4 weapon=carbine x=43 y=7.29518517356 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-496 view e140a5e6
-497 view 2cc3fb52
-498 view 057d0eec
-499 view d795d745
-500 view b23f36a9
-501 view eab3efc2
+496 view de05a5a8
+497 view ad227f0a
+498 view 98d9efaf
+499 view 74b403b6
+500 view d2100a29
+501 view b9044bc9
 502 shot soldierId=4 weapon=carbine x=4.04911104265 y=3.53125800449 z=1.2 angle=0.0568633745573 burst=24 mag=5 tracer=true spread=0.094
 502 bullet soldierId=4 weapon=carbine x0=4.04962777337 y0=3.52023142952 x1=43 y1=4.95396849406 z=1.2 tracer=true end=wall
 502 impact soldierId=4 weapon=carbine x=43 y=4.95396849406 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-502 view f16292b8
-503 view 83a85b81
-504 view f7878225
-505 view 0a78ae1c
-506 view 549c9a1e
-507 view d570e08e
-508 view abeba814
+502 view 6d031c92
+503 view 6a150cc0
+504 view 0248fb29
+505 view e2f8cee0
+506 view 4093ed24
+507 view cc0e3760
+508 view e38bf628
 509 shot soldierId=4 weapon=carbine x=4.04895251786 y=3.53392835301 z=1.2 angle=0.0617271062247 burst=25 mag=4 tracer=false spread=0.094
 509 bullet soldierId=4 weapon=carbine x0=4.04999035163 y0=3.49674222283 x1=43 y1=3.26602826209 z=1.2 tracer=false end=wall
 509 impact soldierId=4 weapon=carbine x=43 y=3.26602826209 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-509 view e4c5d11d
-510 view 2d7806d8
-511 view e0e6a304
-512 view 4fdf4dad
+509 view 3f6b83ca
+510 view 4a684799
+511 view 32e5b87b
+512 view ed709749
 512 S 4 x=3.5 y=3.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=4 reserve=60 blind=0 kills=0 deaths=0
-512 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
+512 S 5 x=3.5 y=11.5 vx=0 vy=0 aim=0 hp=100 armour=0 alive=true hand=carbine mag=30 reserve=90 blind=0.267934600124 kills=0 deaths=0
 512 O 1 dummy x=13.5 y=3.5 z=0 vx=0 vy=0 vz=0 hp=0
 512 O 2 dummy x=9.5 y=8.5 z=0 vx=0 vy=0 vz=0 hp=100
 512 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
 512 O 9 smoke x=10.5455548937 y=13.3190317837 z=0 vx=0 vy=0 vz=0
-513 view 3df0697f
-514 view f98a09ad
+513 view 3023d2ea
+514 view 66abe2a8
 515 shot soldierId=4 weapon=carbine x=4.04920922997 y=3.52948256634 z=1.2 angle=0.0536303711347 burst=26 mag=3 tracer=false spread=0.094
 515 bullet soldierId=4 weapon=carbine x0=4.04957565973 y0=3.52160079232 x1=43 y1=5.0525274481 z=1.2 tracer=false end=wall
 515 impact soldierId=4 weapon=carbine x=43 y=5.0525274481 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-515 view 7be7381a
-516 view 7eac551a
-517 view 4e5613ef
-518 view db000299
-519 view f7db2757
-520 view 4d127be1
+515 view 09e3cc16
+516 view e9ac185f
+517 view b0868eed
+518 view 8a14265a
+519 view bf9ad1f2
+520 view b46ff7d8
 521 shot soldierId=4 weapon=carbine x=4.04947468796 y=3.52403262971 z=1.2 angle=0.0437096071318 burst=27 mag=2 tracer=true spread=0.094
 521 bullet soldierId=4 weapon=carbine x0=4.0488191554 y0=3.53602130857 x1=43 y1=6.09255106984 z=1.2 tracer=true end=wall
 521 impact soldierId=4 weapon=carbine x=43 y=6.09255106984 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-521 view 13becd08
-522 view 6d51f41e
-523 view e4896492
-524 view 6d837ae1
-525 view 72942824
-526 view 497b743e
-527 view 9f1de086
+521 view eed0b2b4
+522 view 20c7df66
+523 view 6b2484ab
+524 view 82d06dc4
+525 view 8cd5ace6
+526 view b2030123
+527 view d89b6fcd
 528 shot soldierId=4 weapon=carbine x=4.04912063862 y=3.53108897307 z=1.2 angle=0.05655554986 burst=28 mag=1 tracer=false spread=0.094
 528 bullet soldierId=4 weapon=carbine x0=4.04955792056 y0=3.522047493 x1=43 y1=5.08468460027 z=1.2 tracer=false end=wall
 528 impact soldierId=4 weapon=carbine x=43 y=5.08468460027 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-528 view 65aa2d8b
-529 view 74b362d4
-530 view 452de707
-531 view 58bcaf2f
-532 view 60f88a37
-533 view 9cff3004
+528 view b345ab6f
+529 view 9517113b
+530 view 6fc53716
+531 view bae45439
+532 view 7384b0dc
+533 view 3a4080de
 534 shot soldierId=4 weapon=carbine x=4.04918678768 y=3.52989769618 z=1.2 angle=0.0543862548415 burst=29 mag=0 tracer=false spread=0.094
 534 bullet soldierId=4 weapon=carbine x0=4.04828271527 y0=3.54342883993 x1=43 y1=6.62874932845 z=1.2 tracer=false end=wall
 534 impact soldierId=4 weapon=carbine x=43 y=6.62874932845 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
-534 view 066c4a22
-535 view 158bb6a5
-536 view b692ad92
-537 view 3e1e14ca
-538 view 1be15ca2
-539 view 7174b6c9
-540 view 61d0536d
+534 view 7cf30d7d
+535 view 966c6da4
+536 view 14b49fa4
+537 view 8e95a729
+538 view 7cf31f09
+539 view 04717021
+540 view ca6ce579
 541 dryfire soldierId=4 weapon=carbine
 541 reload soldierId=4 weapon=carbine stage=start
 541 view f0269ecf

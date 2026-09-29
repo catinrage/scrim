@@ -308,69 +308,69 @@
 209 bounce grenadeId=18 kind=flash x=8.15097087593 y=15.9790740356 z=0 nx=0 ny=0 nz=1 surface=sand speed=2.08351709896
 209 view 292e0dd6
 210 flash grenadeId=18 ownerId=14 x=8.20130397355 y=15.9268014838 z=0
-210 blind soldierId=11 amount=0.989596810493 fromX=8.20130397355 fromY=15.9268014838
-210 blind soldierId=12 amount=0.8495212426 fromX=8.20130397355 fromY=15.9268014838
-210 blind soldierId=13 amount=0.936443256829 fromX=8.20130397355 fromY=15.9268014838
-210 blind soldierId=14 amount=1 fromX=8.20130397355 fromY=15.9268014838
-210 view e718c1e9
-211 view b86dd702
-212 view f74c4797
-213 view 6e86502f
-214 view 75a029a9
-215 view f792b89e
-216 view e0c3a602
-217 view fc024638
-218 view 7de187a2
-219 view 6c0d9540
-220 view cf45155a
-221 view 82a08d5d
-222 view d229ee6a
-223 view fc15749a
-224 view 7a2bbe1f
-225 view 75569c53
-226 view 74464e67
+210 blind soldierId=11 amount=0.988679744998 fromX=8.20130397355 fromY=15.9268014838
+210 blind soldierId=12 amount=0.919143457609 fromX=8.20130397355 fromY=15.9268014838
+210 blind soldierId=13 amount=0.951159414653 fromX=8.20130397355 fromY=15.9268014838
+210 blind soldierId=14 amount=0.999591669361 fromX=8.20130397355 fromY=15.9268014838
+210 view f0130f7f
+211 view 9aab9f94
+212 view bcca8031
+213 view cb335641
+214 view b786414f
+215 view a3fe53b4
+216 view 2a63a118
+217 view 912a8842
+218 view 964bb578
+219 view c5ee1502
+220 view 45925778
+221 view 5d19e42f
+222 view 39ace958
+223 view 02b48504
+224 view 0ff8e48d
+225 view 746f411d
+226 view 530ada69
 227 bounce grenadeId=19 kind=he x=7.87144635113 y=17.5034280518 z=0 nx=0 ny=0 nz=1 surface=stone speed=1.4614792497
 227 rest grenadeId=19 kind=he x=7.87144635113 y=17.5034280518 z=0
-227 view c823bb13
-228 view 9c49030d
-229 view 93ae9107
-230 view d739fe25
-231 view d7d9facd
-232 view 39fe124d
-233 view ad24fbf9
-234 view 33f83095
-235 view a5073751
-236 view cf6eb15d
-237 view 35b76f47
-238 view c105acc5
-239 view c105acc5
-240 view c105acc5
-241 view c105acc5
-242 view c105acc5
-243 view c105acc5
-244 view c105acc5
-245 view c105acc5
-246 view c105acc5
-247 view c105acc5
-248 view c105acc5
-249 view c105acc5
-250 view c105acc5
-251 view c105acc5
-252 view c105acc5
-253 view c105acc5
-254 view c105acc5
+227 view 9ab694bd
+228 view ded36047
+229 view 4ec64e01
+230 view b958fddf
+231 view 94d7752f
+232 view 807e08df
+233 view 3fc56a7b
+234 view 686ff857
+235 view 0435b49b
+236 view 11b5ec6f
+237 view 79aa8409
+238 view e9729b87
+239 view e9729b87
+240 view e9729b87
+241 view e9729b87
+242 view e9729b87
+243 view e9729b87
+244 view e9729b87
+245 view e9729b87
+246 view e9729b87
+247 view e9729b87
+248 view e9729b87
+249 view e9729b87
+250 view e9729b87
+251 view e9729b87
+252 view e9729b87
+253 view e9729b87
+254 view e9729b87
 255 explode grenadeId=19 ownerId=13 x=7.87144635113 y=17.5034280518 z=0 radius=4.5
 255 push grenadeId=19 targetKind=drop targetId=15 x=9.85 y=15.8369405456 z=0 vx=2.82807234935 vy=-2.38201639848 vz=1.66390476155
 255 push grenadeId=19 targetKind=drop targetId=16 x=9.85 y=15.8369405456 z=0 vx=2.82807234935 vy=-2.38201639848 vz=1.66390476155
 255 hit targetId=11 targetKind=soldier attackerId=13 source=he damage=15 armourDamage=15 hpLeft=51 x=4.79999984492 y=17.5003050367 z=1 angle=-3.14057586427 headshot=false distance=3.37144809393
 255 hit targetId=12 targetKind=soldier attackerId=13 source=he damage=33 armourDamage=33 hpLeft=23 x=6.74269181466 y=18.3236461424 z=1 angle=2.51319879511 headshot=false distance=1.69529370373
 255 hit targetId=13 targetKind=soldier attackerId=13 source=he damage=42 armourDamage=0 hpLeft=52 x=10.2194842673 y=18.3936471735 z=1 angle=0.362389361856 headshot=false distance=2.81112965422
-255 view 3b001329
-256 view fb836faf
-256 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.989596810493 kills=0 deaths=0
-256 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.8495212426 kills=0 deaths=0
-256 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.936443256829 kills=0 deaths=0
-256 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=1 kills=0 deaths=0
+255 view ba9b75bf
+256 view b8140a55
+256 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.988679744998 kills=0 deaths=0
+256 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.919143457609 kills=0 deaths=0
+256 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.951159414653 kills=0 deaths=0
+256 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0.999591669361 kills=0 deaths=0
 256 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
 256 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
 256 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
@@ -383,74 +383,74 @@
 256 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
 256 O 15 drop:carbine x=9.85 y=15.7997215394 z=0.0236059337741 vx=1.69684340961 vy=-1.42920983909 vz=1.51077976155
 256 O 16 drop:sidearm x=9.85 y=15.7997215394 z=0.0236059337741 vx=1.69684340961 vy=-1.42920983909 vz=1.51077976155
-257 view f00a5a7f
-258 view 475fbf77
-259 view 7e2fe1dd
-260 view e4ca22d3
-261 view 0856139b
-262 view b47f6e8b
-263 view 8172b277
-264 view 1e0e9bdf
-265 view cc44cde7
-266 view 4e53f76d
-267 view 060716a3
-268 view 413ae14b
-269 view 192294d5
-270 view ab76cbeb
-271 view 98df064b
-272 view 39ef1b9d
-273 view f610a143
-274 view 9186abb3
-275 view 503ed16f
-276 view 76fd0dd3
-277 view 1b97066d
-278 view 10fdf033
-279 view 6e891c73
-280 view c1e12bd7
-281 view 71239b01
-282 view 5cb2c9f3
-283 view 6eab34d9
-284 view 6eab34d9
-285 view 6eab34d9
-286 view 6eab34d9
-287 view 6eab34d9
-288 view 6eab34d9
-289 view 6eab34d9
-290 view 6eab34d9
-291 view 6eab34d9
-292 view 6eab34d9
-293 view 6eab34d9
-294 view 6eab34d9
-295 view 6eab34d9
-296 view 6eab34d9
-297 view 6eab34d9
-298 view 6eab34d9
-299 view 6eab34d9
-300 view 6eab34d9
-301 view 6eab34d9
-302 view 6eab34d9
-303 view 6eab34d9
-304 view 6eab34d9
-305 view 6eab34d9
-306 view 6eab34d9
-307 view 6eab34d9
-308 view 6eab34d9
-309 view 5c15c887
-310 view 16bbb12c
-311 view 6fc1fb1c
-312 view 3f192233
-313 view bbab11bc
-314 view 7aceb8db
-315 view a60ec0aa
-316 view 25e5aea7
-317 view 269656b9
-318 view af127ed0
-319 view 8a911e33
-320 view b48baea9
-320 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.989596810493 kills=0 deaths=0
-320 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.7651462426 kills=0 deaths=0
-320 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.922380756829 kills=0 deaths=0
-320 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=1 kills=0 deaths=0
+257 view 540c14e5
+258 view 18c2779d
+259 view 4718a0ab
+260 view 4539edb9
+261 view d4fc9d49
+262 view 0f91eb09
+263 view b2dfe845
+264 view b6c57cf5
+265 view 253cf49d
+266 view 44d01dc3
+267 view 14ddbc41
+268 view 55151a69
+269 view 42636813
+270 view 6fddb989
+271 view f77987c9
+272 view 9e31aaab
+273 view 5f4d1059
+274 view d0c459d9
+275 view c51c4dbd
+276 view f4fb3581
+277 view 31b50f5b
+278 view 656fbb99
+279 view eff5d319
+280 view 093f280d
+281 view 2295621f
+282 view 969cba99
+283 view 933a3847
+284 view 933a3847
+285 view 933a3847
+286 view 933a3847
+287 view 933a3847
+288 view 933a3847
+289 view 933a3847
+290 view 933a3847
+291 view 933a3847
+292 view 933a3847
+293 view 933a3847
+294 view 933a3847
+295 view 933a3847
+296 view 933a3847
+297 view 933a3847
+298 view 933a3847
+299 view 933a3847
+300 view 933a3847
+301 view 933a3847
+302 view 933a3847
+303 view 933a3847
+304 view 933a3847
+305 view 933a3847
+306 view 933a3847
+307 view 933a3847
+308 view 933a3847
+309 view 933a3847
+310 view 933a3847
+311 view 933a3847
+312 view 933a3847
+313 view 933a3847
+314 view 933a3847
+315 view 933a3847
+316 view 933a3847
+317 view 933a3847
+318 view 933a3847
+319 view 933a3847
+320 view 933a3847
+320 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.988679744998 kills=0 deaths=0
+320 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.919143457609 kills=0 deaths=0
+320 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.951159414653 kills=0 deaths=0
+320 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0.999591669361 kills=0 deaths=0
 320 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
 320 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
 320 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
@@ -463,74 +463,74 @@
 320 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
 320 O 15 drop:carbine x=9.85 y=15.743894448 z=0 vx=0 vy=0 vz=0
 320 O 16 drop:sidearm x=9.85 y=15.743894448 z=0 vx=0 vy=0 vz=0
-321 view 9aa0a5d4
-322 view f92e6b5d
-323 view 3260dae2
-324 view 28465869
-325 view 4e2c3688
-326 view 2bf3a263
-327 view 044f310f
-328 view 8e564f7f
-329 view fd7716da
-330 view adcecaec
-331 view b58136f0
-332 view 3d39ec37
-333 view 788932fb
-334 view e278ce3f
-335 view 99114885
-336 view 47c71f1e
-337 view 4e50af7d
-338 view 213f5289
-339 view 68996edf
-340 view e9ffc342
-341 view d941356e
-342 view 384d0139
-343 view bef7ab6a
-344 view e4dc4a73
-345 view 6de8989f
-346 view 91dc311e
-347 view fc18477c
-348 view 4367f06f
-349 view 9e8f0dd0
-350 view 670628ca
-351 view d85e6e40
-352 view b5fdc68e
-353 view e02c1ddc
-354 view 9cec0b72
-355 view cd062313
-356 view 2b9f5622
-357 view e5c7e63a
-358 view aa23ea0e
-359 view 89c81eaa
-360 view 09a82942
-361 view 39b6f4dd
-362 view 3ba16f2a
-363 view fdf5076f
-364 view 4766da9f
-365 view ef3f6333
-366 view d8a7d3b6
-367 view 1fa8a88f
-368 view 881d99f0
-369 view 49047216
-370 view 1c5ba45c
-371 view 254b09a6
-372 view 8dbf14a4
-373 view aa63f637
-374 view 4e3f1212
-375 view 2b71689b
-376 view 70c9d077
-377 view c7defa73
-378 view fa1c9166
-379 view 0ddf0a93
-380 view 9d3e43fb
-381 view 65d03b20
-382 view 8f8fa0d8
-383 view 7635a40b
-384 view 02bf5d94
-384 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.574753060493 kills=0 deaths=0
-384 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.3151462426 kills=0 deaths=0
-384 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.472380756829 kills=0 deaths=0
-384 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0.5921875 kills=0 deaths=0
+321 view 933a3847
+322 view 933a3847
+323 view 933a3847
+324 view 933a3847
+325 view 933a3847
+326 view 933a3847
+327 view 933a3847
+328 view 933a3847
+329 view 933a3847
+330 view 933a3847
+331 view 933a3847
+332 view 933a3847
+333 view 933a3847
+334 view 933a3847
+335 view 933a3847
+336 view 933a3847
+337 view 933a3847
+338 view 933a3847
+339 view 933a3847
+340 view 933a3847
+341 view 933a3847
+342 view 933a3847
+343 view 933a3847
+344 view 933a3847
+345 view 933a3847
+346 view 933a3847
+347 view 933a3847
+348 view 933a3847
+349 view 933a3847
+350 view 933a3847
+351 view 933a3847
+352 view 933a3847
+353 view 933a3847
+354 view 933a3847
+355 view 933a3847
+356 view 933a3847
+357 view 933a3847
+358 view 933a3847
+359 view 933a3847
+360 view 933a3847
+361 view 933a3847
+362 view 933a3847
+363 view 933a3847
+364 view 933a3847
+365 view 933a3847
+366 view 933a3847
+367 view 933a3847
+368 view 933a3847
+369 view 933a3847
+370 view 933a3847
+371 view 933a3847
+372 view 933a3847
+373 view 933a3847
+374 view df641349
+375 view f8976b32
+376 view 2bd6c211
+377 view 1370f520
+378 view f703ff49
+379 view 516a14a2
+380 view bfe39f1c
+381 view efe28b3c
+382 view 2da60620
+383 view 618e4684
+384 view d099a346
+384 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.988679744998 kills=0 deaths=0
+384 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.816018457609 kills=0 deaths=0
+384 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.951159414653 kills=0 deaths=0
+384 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0.999591669361 kills=0 deaths=0
 384 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
 384 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
 384 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
@@ -543,74 +543,74 @@
 384 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
 384 O 15 drop:carbine x=9.85 y=15.743894448 z=0 vx=0 vy=0 vz=0
 384 O 16 drop:sidearm x=9.85 y=15.743894448 z=0 vx=0 vy=0 vz=0
-385 view bd6db7a3
-386 view 364a43c1
-387 view e550d2d4
-388 view 2b4b84a3
-389 view 18ac23dd
-390 view 5e39e60e
-391 view ea36d8c6
-392 view f0a96544
-393 view 58af0ecb
-394 view 64904066
-395 view e8ae5686
-396 view 4c1e68dd
-397 view 73bea429
-398 view a00c032c
-399 view 233a93f4
-400 view 88d69181
-401 view 207efdd1
-402 view cbe75561
-403 view 23252e17
-404 view b1943392
-405 view 8d803129
-406 view 0125b2ee
-407 view 99875dd5
-408 view 93b7892d
-409 view 09c6a185
-410 view ee8278a0
-411 view 75a2c49e
-412 view 94e62f12
-413 view bb45c687
-414 view 3ee46f47
-415 view 47bbd3cc
-416 view 98ef2a8c
-417 view 7a956988
-418 view 8600beac
-419 view cce2c4a4
-420 view 9cf812e9
-421 view e66f70ad
-422 view f7eda298
-423 view c3e96411
-424 view 118c8de0
-425 view 84560a83
-426 view 314bbfed
-427 view 7abb923e
-428 view 304607c6
-429 view 9ea453c4
-430 view a1e91f78
-431 view f2a38529
-432 view 7aa15ba7
-433 view de0ee48a
-434 view 7f7a2056
-435 view 514f1086
-436 view dcb26a1e
-437 view 2873b4e0
-438 view 932b0d11
-439 view 5fefbab6
-440 view d22d6a6a
-441 view 9f178391
-442 view 1cabc761
-443 view da9f2beb
-444 view 90914407
-445 view 706a86fe
-446 view 67d4650b
-447 view 0ae267c5
-448 view dfbb23bf
-448 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.124753060493 kills=0 deaths=0
-448 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0 kills=0 deaths=0
-448 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.0223807568294 kills=0 deaths=0
-448 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0.1421875 kills=0 deaths=0
+385 view cb7844da
+386 view b9b430d8
+387 view 14a17355
+388 view b7b2a167
+389 view 5ac7e02f
+390 view 20522437
+391 view a26da806
+392 view 6349d9e9
+393 view 5a626057
+394 view 5b9ee3ce
+395 view 8349e13b
+396 view d207f415
+397 view f637da24
+398 view 077dc36b
+399 view 2514c03d
+400 view 256cbfc4
+401 view ca806f0a
+402 view 153f8dc4
+403 view 50eb1c28
+404 view 582359c0
+405 view bc115e89
+406 view 83ae2e70
+407 view 3e8a47d5
+408 view 8905bed4
+409 view 7036d1d4
+410 view 2344fe30
+411 view b06b8fe4
+412 view 61f1b9de
+413 view 582d2be2
+414 view b669a74b
+415 view c7de1e2c
+416 view d203b9c3
+417 view 219ddc0e
+418 view 412f1891
+419 view c441735e
+420 view 397bb0a2
+421 view e279c1b3
+422 view 51b92705
+423 view 26797e9e
+424 view b93a4be4
+425 view d089f200
+426 view 1cb80924
+427 view af612865
+428 view 22ac08db
+429 view 4d760526
+430 view 15ed8493
+431 view 966742ba
+432 view 850acef9
+433 view cca08b7f
+434 view c5456984
+435 view e526566c
+436 view 9c833860
+437 view e8da5519
+438 view 5809ce30
+439 view b0a2d9ad
+440 view a4960cc0
+441 view 1620fddc
+442 view 1059c9f0
+443 view a495c34e
+444 view b8ce7f38
+445 view de2133b2
+446 view 32017a97
+447 view 2036b544
+448 view 804fca8f
+448 S 11 x=4.5 y=17.5 vx=0 vy=0 aim=0 hp=51 armour=52 alive=true hand=knife mag=0 reserve=0 blind=0.519929744998 kills=0 deaths=0
+448 S 12 x=6.5 y=18.5 vx=0 vy=0 aim=0 hp=23 armour=24 alive=true hand=carbine mag=30 reserve=90 blind=0.216018457609 kills=0 deaths=0
+448 S 13 x=10.5 y=18.5 vx=0 vy=0 aim=3.14159265359 hp=52 armour=0 alive=true hand=he mag=1 reserve=0 blind=0.351159414653 kills=0 deaths=0
+448 S 14 x=10.5 y=16.5 vx=0 vy=0 aim=3.14159265359 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0.568341669361 kills=0 deaths=0
 448 O 1 dummy x=9.5 y=37.5 z=0 vx=0 vy=0 vz=0 hp=100
 448 O 2 dummy x=24.5 y=38.5 z=0 vx=0 vy=0 vz=0 hp=100
 448 O 3 dummy x=39.5 y=40.5 z=0 vx=0 vy=0 vz=0 hp=100
@@ -623,66 +623,66 @@
 448 O 10 drop:scattergun x=62.5 y=19.5 z=0.9 vx=0 vy=0 vz=0
 448 O 15 drop:carbine x=9.85 y=15.743894448 z=0 vx=0 vy=0 vz=0
 448 O 16 drop:sidearm x=9.85 y=15.743894448 z=0 vx=0 vy=0 vz=0
-449 view 9d256e59
-450 view 58143419
-451 view 0ffdf52b
-452 view a2495b03
-453 view afdf849e
-454 view 1eddbc2d
-455 view e65e9b9b
-456 view 0da6132a
-457 view 5d03bf3a
-458 view a8f9211b
-459 view f65c0574
-460 view 7ebc2885
-461 view b34fd565
-462 view 67a312ea
-463 view d6cbc0bc
-464 view d5426d77
-465 view 01f8a795
-466 view bef24d0e
-467 view a67b9630
-468 view f43b1b76
-469 view 9b6586f5
-470 view 9b6586f5
-471 view 9b6586f5
-472 view 9b6586f5
-473 view 9b6586f5
-474 view 9b6586f5
-475 view 9b6586f5
-476 view 9b6586f5
-477 view 9b6586f5
-478 view 9b6586f5
-479 view 9b6586f5
-480 view 9b6586f5
-481 view 9b6586f5
-482 view 9b6586f5
-483 view 9b6586f5
-484 view 9b6586f5
-485 view 9b6586f5
-486 view 9b6586f5
-487 view 9b6586f5
-488 view 9b6586f5
-489 view 9b6586f5
-490 view 9b6586f5
-491 view 9b6586f5
-492 view 9b6586f5
-493 view 9b6586f5
-494 view 9b6586f5
-495 view 9b6586f5
-496 view 9b6586f5
-497 view 9b6586f5
-498 view 9b6586f5
-499 view 9b6586f5
-500 view 9b6586f5
-501 view 9b6586f5
-502 view 9b6586f5
-503 view 9b6586f5
-504 view 9b6586f5
-505 view 9b6586f5
-506 view 9b6586f5
-507 view 9b6586f5
-508 view 9b6586f5
+449 view 7acde60a
+450 view 048f9953
+451 view 85e94eda
+452 view d3955612
+453 view 1a1fa9af
+454 view 64bd8347
+455 view fa1c4f60
+456 view 0cf1c784
+457 view 7ea01af0
+458 view 380d9bd8
+459 view 31e21d19
+460 view 8139fda3
+461 view 683f56e5
+462 view 4e883c88
+463 view edb95ca7
+464 view 9964dfe0
+465 view 8d2ff688
+466 view 97bdadd9
+467 view a461b9db
+468 view 241c3a21
+469 view 43b0f5d8
+470 view e51d40d9
+471 view b9c7f602
+472 view 77ca6cdb
+473 view dc2dddb6
+474 view a20913c5
+475 view c1a85e31
+476 view b7d728c9
+477 view 7d740809
+478 view 270572ea
+479 view 1a7d257b
+480 view 18cf026c
+481 view ac4cf57e
+482 view 5a4f1ebd
+483 view 02f4af39
+484 view c7582705
+485 view c9a3dd1a
+486 view 590ccc68
+487 view a8e8c262
+488 view 79071c23
+489 view ae73a861
+490 view 145d93cc
+491 view e6372464
+492 view 6dc2da18
+493 view 2d660b71
+494 view cd27d443
+495 view 08c06d79
+496 view 75417ebf
+497 view 05512cae
+498 view 1ebd0de4
+499 view 31761365
+500 view 2e8fb47d
+501 view 5056a41c
+502 view 2b48404c
+503 view 7c482d76
+504 view 785223d7
+505 view 7efb460b
+506 view c83a728d
+507 view 076c1061
+508 view 31637e7f
 509 view 9b6586f5
 510 view 9b6586f5
 511 view 9b6586f5

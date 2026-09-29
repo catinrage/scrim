@@ -9,19 +9,23 @@
  *   (`blindAimError`, added to the brain's settled error) and it turns
  *   slower (`turnScale`).
  * - **Blinded** (at BLIND.limit or more): it sees nothing, drops the fight
- *   and panics like a CS player (`panic`, mode "blind"): a bot flashed
- *   mid-fight may spray briefly and wildly at where it last saw the enemy;
- *   then it turns its face away from the flash and staggers back from it
- *   while the whiteout holds, and stands turned away while it fades.
+ *   and panics like a CS player (`panic`, mode "blind"), the harder the
+ *   whiter it is (`panicOf`): a bot flashed mid-fight may spray briefly and
+ *   wildly at where it last saw the enemy (likelier the whiter); then it
+ *   turns its face away from the flash and staggers back from it while the
+ *   whiteout holds (a shuffle just past the limit, a stagger at full), and
+ *   stands turned away while it fades.
  * - **Recovering** (`recover`): it goes to look where it last saw (or heard)
  *   the enemy — or where the flash came from — and the next enemy it sees
  *   takes a fresh reaction (no quick re-sight) plus a short daze, with a
  *   fresh aim error, while what is left of the whiteout still shrinks its
  *   view and spoils its aim.
  *
- * Teammates' flashes blind bots just the same (sim/blast.ts blinds everyone
- * who could see the flash). Everything here is deterministic: randomness only
- * from the state's RNG.
+ * The flash's light reaches bots by the same rules as players (sim/flash.ts:
+ * facing, distance, indoors or out; teammates' flashes too), and its bang
+ * deafens and dazes them as it does anyone (sim/damage/status.ts mods: they
+ * hear less far, turn slower, aim wider). Everything here is deterministic:
+ * randomness only from the state's RNG.
  */
 import type { Vec2 } from "../core/math";
 import type { Intent } from "./bots";
@@ -53,6 +57,8 @@ export const BLIND = {
   /** How far it sways from side to side as it staggers back (share of its step), and how fast (rad/s). */
   stagger: 0.45,
   staggerRate: 5,
+  /** The panic's least share (just past the limit; whole at a full whiteout): of its backing-off step and of its spray chance. */
+  panicLeast: 0.35,
   /** Daze added once to its first reaction after the blindness wears off (s). */
   daze: [0.3, 0.6] as Span,
   /** A fight lost this recently (s) still counts as a fight when the flash hits (it may spray). */
@@ -78,6 +84,9 @@ export const turnScale = (amount: number): number => 1 - BLIND.turnLoss * clamp0
 /** Blinded past the limit: it sees nothing and panics. */
 export const isBlinded = (s: Readonly<Soldier>): boolean => blindness(s) >= BLIND.limit;
 
+/** How hard a blinded bot panics, BLIND.panicLeast (just past the limit) .. 1 (a full whiteout). */
+export const panicOf = (amount: number): number => BLIND.panicLeast + (1 - BLIND.panicLeast) * clamp01((amount - BLIND.limit) / (1 - BLIND.limit));
+
 /** A fully blinded bot's tick: drop the fight (the first tick), maybe spray, then turn away and stagger back. */
 export function panic(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
   if (b.mode !== "blind") enterPanic(ctx, s, b);
@@ -96,8 +105,9 @@ export function panic(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
   const weave = BLIND.stagger * Math.sin(ctx.state.time * BLIND.staggerRate + s.id * 2.1);
   const mx = Math.cos(away) - Math.sin(away) * weave;
   const my = Math.sin(away) + Math.cos(away) * weave;
-  const len = Math.hypot(mx, my);
-  return { move: { x: mx / len, y: my / len }, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: BUTTON.Walk };
+  // Whiter, it backs off harder (a shuffle just past the limit).
+  const step = panicOf(blindness(s)) / Math.hypot(mx, my);
+  return { move: { x: mx * step, y: my * step }, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: BUTTON.Walk };
 }
 
 /**
@@ -127,7 +137,8 @@ function enterPanic(ctx: SimContext, s: Soldier, b: BotBrain): void {
     b.sprayTimer = 0;
     return;
   }
-  b.sprayTimer = loaded(s) && nextRandom(ctx.state) < BLIND.sprayChance ? randomRange(ctx.state, BLIND.spray[0], BLIND.spray[1]) : 0;
+  // Whiter, likelier to spray.
+  b.sprayTimer = loaded(s) && nextRandom(ctx.state) < BLIND.sprayChance * panicOf(blindness(s)) ? randomRange(ctx.state, BLIND.spray[0], BLIND.spray[1]) : 0;
 }
 
 /** A gun in hand with rounds in it (the knife never sprays). */

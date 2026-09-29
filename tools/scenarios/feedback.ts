@@ -176,7 +176,8 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await grenadeInHand(page, "flash");
     await run(page, "__echo.setAim(29.5, 13.5)");
     await hold(page, 0.2, { buttons: FIRE });
-    // Thrown: the player turns his back on it (as in CS), so only the bots are blinded.
+    // Thrown: the player turns his back on it (as in CS) — at 8 m in the open its reflected glare leaves him only a
+    // faint whiteout (sim/flash.ts) —, while the bots facing it are blinded.
     await hold(page, 0.05);
     await run(page, "__echo.setAim(12, 13.5)");
     await stepUntil(page, "(fx().events.flash || 0) >= 1", 3);
