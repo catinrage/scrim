@@ -132,6 +132,22 @@ export interface SmokeView {
    * keeps the newest).
    */
   carves?: readonly CarveView[];
+  // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
+  /** The tiles it fills (never past a wall): absent, its whole disc. */
+  flood?: FloodView;
+}
+
+/**
+ * The tiles a cloud fills (sim/areas/flood.ts `Flood`): a window `w` × `h` of
+ * the map's tiles from (x0, y0), `rows[j]` holding bit i for tile
+ * (x0 + i, y0 + j); at most FLOOD_SIDE (15) across.
+ */
+export interface FloodView {
+  x0: number;
+  y0: number;
+  w: number;
+  h: number;
+  rows: readonly number[];
 }
 
 /**

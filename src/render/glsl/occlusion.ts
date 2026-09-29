@@ -96,8 +96,9 @@ vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
  * Shorten the eye's reach where the ray crosses a dense smoke cloud, by the
  * sim's rule (sim/los.ts): SMOKE_SEE_INTO past where it enters the cloud,
  * unless its chord through the cloud is no longer than that. Holes carved
- * through a cloud are not dense: only the smoke between them counts
- * (carvedReach, glsl/smoke-carve.ts).
+ * through a cloud are not dense, nor is its disc past a wall (its flood,
+ * glsl/smoke-flood.ts): only the smoke between them counts (carvedReach,
+ * glsl/smoke-carve.ts).
  */
 float smokeCut(vec2 o, vec2 d, float reach) {
   int n = min(SMOKE_COUNT, MAX_SMOKES);
@@ -113,7 +114,7 @@ float smokeCut(vec2 o, vec2 d, float reach) {
     float sq = sqrt(disc);
     float enter = max(-b - sq, 0.0);
     if (-b + sq - enter <= SMOKE_SEE_INTO) continue;
-    if (carved) {
+    if (carved || uSmokeFloodA[i].z > 0.5) {
       if (enter < reach) reach = min(reach, carvedReach(i, o, d, enter, min(-b + sq, reach)));
       continue;
     }
