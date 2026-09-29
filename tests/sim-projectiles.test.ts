@@ -109,7 +109,7 @@ describe("today's grenades as projectile definitions", () => {
 
   test("a content registry: hashed with the rest, its definitions frozen", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what)).toContain("projectile");
-    expect(CONTENT_REGISTRIES.at(-1)).toBe(PROJECTILES);
+    expect(CONTENT_REGISTRIES).toContain(PROJECTILES);
     for (const d of today()) {
       expect(Object.isFrozen(d)).toBe(true);
       expect(Object.isFrozen(d.payload)).toBe(true);

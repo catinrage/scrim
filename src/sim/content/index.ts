@@ -13,9 +13,10 @@
  */
 import type { DamageTypeDef, ResistanceProfile, StatusDef, TileMaterial } from "../damage/types";
 import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
-import type { TeamDef } from "../teams/types";
+import type { ActorDef, TeamDef } from "../teams/types";
 import type { ProjectileDef } from "../projectiles/types";
 import { contentHash as hashOf, Registry } from "../registry";
+import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
@@ -52,8 +53,12 @@ export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS).add(...TEST
 /** Everything that flies: today's three grenades (later rockets, 40 mm rounds, shells …). */
 export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES);
 
+// appended (foundation P6b: actors, sim/teams/actors.ts)
+/** The bodies soldiers fight in: the soldier (later zombies, hostages). */
+export const ACTORS = new Registry<ActorDef>("actor").add(...ACTOR_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, ACTORS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

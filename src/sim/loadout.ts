@@ -1,12 +1,12 @@
 /**
  * The loadout: what is in hand as a gun or a blade sees it, the scope, and
- * the fresh kit a soldier (re)spawns with (content/kits.ts: the sandbox's —
- * a primary, a sidearm, a knife, one of each grenade). What a soldier
- * carries and its queries are sim/items/inventory.ts.
+ * a soldier (re)spawning with its game mode's loadout (sim/teams/modes.ts:
+ * the sandbox's is content/kits.ts's — a primary, a sidearm, a knife, one of
+ * each grenade) and every weapon timer at rest. What a soldier carries and
+ * its queries are sim/items/inventory.ts.
  */
-import { SANDBOX_KIT } from "./content/kits";
 import type { SimContext } from "./context";
-import { categoryAt, categoryIndex, fillKit, held, inCategory, newItem, onBelt, pickOf, stow, unstow, type ItemInstance, type ItemUids } from "./items/inventory";
+import { categoryAt, categoryIndex, fillLoadout, held, inCategory, newItem, onBelt, pickOf, stow, unstow, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
 import { ownHands } from "./items/wielder";
 import { scopeTo } from "./items/zoom";
@@ -23,9 +23,9 @@ export function setScope(ctx: SimContext, s: Soldier, level: number): void {
   if (s.scope !== level) scopeTo(ctx, ownHands(s), level);
 }
 
-/** A fresh kit — the soldier's spawn primary (if any), a sidearm, a knife, one of each grenade — and every weapon timer at rest. */
-export function resetLoadout(uids: ItemUids, s: Soldier): void {
-  fillKit(s, uids, SANDBOX_KIT, s.spawnPrimary);
+/** A fresh `loadout` (its game mode's: the sandbox's is the spawn primary, a sidearm, a knife, one of each grenade) and every weapon timer at rest. */
+export function resetLoadout(uids: ItemUids, s: Soldier, loadout: readonly LoadoutEntry[]): void {
+  fillLoadout(s, uids, loadout);
   s.drawTimer = 0;
   s.fireCooldown = 0;
   s.reloadTimer = 0;

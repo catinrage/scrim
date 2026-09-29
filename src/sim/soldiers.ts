@@ -13,7 +13,7 @@ import { load } from "./items/weight";
 import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
-import { MAX_HP } from "./types";
+import { actorOf } from "./teams/actors";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -30,10 +30,10 @@ export const MOVE = {
 
 /**
  * Top speed with the item in hand, as the load allows (sim/items/weight.ts: exactly its run speed within the
- * allowance; walking halves it).
+ * allowance; walking halves it), for its body (its actor's `speed`: 1 for a soldier).
  */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return heldDef(s).runSpeed * load(s) * (walking ? MOVE.walkFactor : 1);
+  return heldDef(s).runSpeed * load(s) * actorOf(s).speed * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {
@@ -138,7 +138,7 @@ export function moveSoldier(
   return { moved, step: true };
 }
 
-/** Put a soldier (back) on a spawn point, fully healed and at rest. */
+/** Put a soldier (back) on a spawn point, fully healed (its actor's hit points) and at rest. */
 export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): void {
   s.x = spawn.x;
   s.y = spawn.y;
@@ -146,7 +146,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.vy = 0;
   s.aim = spawn.angle;
   s.alive = true;
-  s.hp = MAX_HP;
+  s.hp = actorOf(s).hp;
   s.armour = armour ? 100 : 0;
   s.stride = 0;
   s.respawnTimer = 0;

@@ -26,7 +26,8 @@ import { killSoldier } from "../death";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
-import { armourShare, profileOf, resist, SOLDIER_PROFILE } from "./profiles";
+import { actorOf } from "../teams/actors";
+import { armourShare, profileOf, resist } from "./profiles";
 import { applyStatus, type StatusBearer } from "./status";
 import type { DamageInfo } from "./types";
 
@@ -83,7 +84,8 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
-  const profile = profileOf(SOLDIER_PROFILE);
+  // Its body's profile (its actor's: "soldier").
+  const profile = profileOf(actorOf(victim).profile);
   const blow = resist(profile, info, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, armourShare(profile, blow.type));

@@ -1,11 +1,14 @@
 /**
- * Respawning (PLAN §4 "Targets and bots"): a dead player comes back at the
- * next free spawn point of their team — the map's spawn markers of its spawn
- * group (sim/teams/teams.ts) — (`spawnSpot`: a spare spot beside the
- * points when all are held) after `rules.respawnDelay` seconds, or at
- * once on Space (Respawn) once the fall has had MIN_DEAD_TIME to play; bots
- * after `rules.botRespawnDelay`. They come back healed, re-armed with their
- * spawn loadout, armoured if the rules say so; a bot with a fresh mind.
+ * Respawning (PLAN §4 "Targets and bots"): a dead soldier comes back when
+ * its game mode says (sim/teams/modes.ts `respawnDelay`: the sandbox's
+ * `rules.respawnDelay` seconds, bots' `rules.botRespawnDelay`), or at once on
+ * Space (Respawn) once the fall has had MIN_DEAD_TIME to play, where its mode
+ * puts it (`spawnAt`: the sandbox's is the next free spawn point of its team —
+ * the map's spawn markers of its spawn group, sim/teams/teams.ts — `spawnSpot`,
+ * with a spare spot beside the points when all are held), healed, re-armed
+ * with the mode's loadout, armoured if the rules say so; a bot with a fresh
+ * mind. A mode whose delay is null keeps it down until it brings it back
+ * itself (NO_RESPAWN: the next round).
  */
 import { BUTTON, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -13,11 +16,15 @@ import { resetLoadout } from "./loadout";
 import type { SpawnPoint } from "./map-types";
 import { placeAtSpawn } from "./soldiers";
 import { createBotBrain, type Soldier } from "./state";
+import { loadoutFor, respawnDelayOf, spawnFor } from "./teams/modes";
 import { spawnGroupOf } from "./teams/teams";
 import { SOLDIER_RADIUS, TICK_DT, type TeamId } from "./types";
 
 /** Seconds a soldier stays down before Space can bring them back. */
 export const MIN_DEAD_TIME = 0.5;
+
+/** `Soldier.respawnTimer` of one whose mode keeps it down until it brings it back (a null delay: the next round). */
+export const NO_RESPAWN = -1;
 
 /** A team's spawn points: the map's markers of its spawn group (any spawn if the map has none of them). */
 export function teamSpawns(ctx: Pick<SimContext, "map" | "state">, team: TeamId): readonly SpawnPoint[] {
@@ -67,8 +74,19 @@ export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId =
   return { index: at(0), spawn: spawns[at(0)]! };
 }
 
-/** A soldier's circle fits at (x, y): no solid tile, prop or living body in it. */
-function roomFor(ctx: SimContext, x: number, y: number, selfId: number): boolean {
+/**
+ * The sandbox's spawning, which modes with team spawns share: a soldier joining takes its team's points in turn (the
+ * next after its teammates'), one coming back the next after the point it used last — the first free one from there
+ * (`spawnSpot`).
+ */
+export function spawnInTurn(ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null {
+  const team = s.team;
+  const first = joining ? ctx.state.soldiers.filter((o) => o.team === team).length : s.spawnIndex + 1;
+  return spawnSpot(ctx, s.team, first, s.id);
+}
+
+/** A soldier's circle fits at (x, y): no solid tile, prop or living body (but `selfId`'s) in it. */
+export function roomFor(ctx: SimContext, x: number, y: number, selfId: number): boolean {
   const r = SOLDIER_RADIUS;
   const map = ctx.map;
   for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
@@ -86,23 +104,23 @@ function roomFor(ctx: SimContext, x: number, y: number, selfId: number): boolean
   return true;
 }
 
-/** One tick of a dead soldier: count down, and respawn when it is time (or asked). */
+/** One tick of a dead soldier: count down, and respawn when it is time (or asked); one its mode keeps down waits. */
 export function stepDead(ctx: SimContext, s: Soldier, cmd: Command): void {
-  const rules = ctx.state.rules;
-  const delay = s.isBot ? rules.botRespawnDelay : rules.respawnDelay;
+  const delay = respawnDelayOf(ctx, s);
+  if (delay === null || s.respawnTimer < 0) return;
   s.respawnTimer = Math.max(0, s.respawnTimer - TICK_DT);
   const asked = pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn) && delay - s.respawnTimer >= MIN_DEAD_TIME;
   if (s.respawnTimer > 0 && !asked) return;
   respawn(ctx, s);
 }
 
-/** Back at the team's next free spawn point, healed and re-armed. */
+/** Back where its mode puts it (dead or not: a new match brings everyone back), healed and re-armed with the mode's loadout. */
 export function respawn(ctx: SimContext, s: Soldier): void {
-  const spot = spawnSpot(ctx, s.team, s.spawnIndex + 1, s.id);
+  const spot = spawnFor(ctx, s, false);
   if (!spot) return;
   s.spawnIndex = spot.index;
   placeAtSpawn(s, spot.spawn, ctx.state.rules.armour);
-  resetLoadout(ctx.state, s);
+  resetLoadout(ctx.state, s, loadoutFor(ctx, s));
   if (s.bot) Object.assign(s.bot, createBotBrain());
   ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
 }

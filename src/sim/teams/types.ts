@@ -38,4 +38,65 @@ export interface TeamDef {
   readonly spawns: number;
   /** The sandbox's bots: their names in the order they join, and the primaries they carry, dealt in turn. */
   readonly roster: { readonly names: readonly string[]; readonly primaries: readonly ItemId[] };
+  // appended (foundation P6b: actors)
+  /** Its members' body (ACTORS, content/actors.ts): "soldier" (later "zombie", "hostage"). */
+  readonly actor: ActorId;
+}
+
+// ------------------------------------------------------------------ actors (foundation P6b)
+
+/** An actor's id: "soldier" (later "zombie", "hostage"). */
+export type ActorId = string;
+
+/**
+ * How a body stands and crouches (the crouch round's numbers, sim/stance.ts):
+ * its heights standing — the eye (sight, the fog of war), the chest (rounds
+ * leave it and are aimed at it; what is held there), the top — and what a
+ * full crouch does to them and to its speed, stride and steadiness.
+ */
+export interface StanceDef {
+  /** Standing heights (m): the eye, the chest, the top of the body. */
+  readonly eye: number;
+  readonly chest: number;
+  readonly top: number;
+  readonly crouch: {
+    /** Seconds to go all the way down, or all the way up. */
+    readonly time: number;
+    /** How far each height comes down in a full crouch (m). */
+    readonly eyeDrop: number;
+    readonly chestDrop: number;
+    readonly topDrop: number;
+    /** Top speed crouched, as a share of the item's run speed (walking or not). */
+    readonly speed: number;
+    /** Metres per footstep crouched. */
+    readonly stride: number;
+    /** The spread cone's base and its bloom crouched, as a share of standing. */
+    readonly spread: number;
+  };
+}
+
+/**
+ * A body a soldier fights in (ACTORS, content/actors.ts; foundation §3.9):
+ * its size, hit points, heights and speed, how it resists blows, what it may
+ * carry and how its bots think. `Soldier.actor` names it ("soldier" for
+ * everyone today; its team's `actor` when it joins); later a zombie is a
+ * soldier whose actor is `zombie` (built-in claws, faster, more hp), a hostage
+ * one whose actor is `hostage`.
+ */
+export interface ActorDef {
+  readonly id: ActorId;
+  readonly name: string;
+  /** The body's radius (m): what walks into walls and bodies, what rounds meet. */
+  readonly radius: number;
+  /** Hit points at spawn, and what healing tops up to. */
+  readonly hp: number;
+  /** How it resists blows (PROFILES: "soldier"). */
+  readonly profile: string;
+  /** Its top speed, as a share of what the item in hand allows (1: the item's run speed). */
+  readonly speed: number;
+  readonly stance: StanceDef;
+  /** The categories (CATEGORIES ids) it may carry (data: a zombie carries none; nothing checks it yet). */
+  readonly carries: readonly string[];
+  /** How its bots think (BRAINS later: "soldier" is sim/bots.ts; data until a second brain comes). */
+  readonly brain: string;
 }

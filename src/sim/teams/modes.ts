@@ -1,0 +1,139 @@
+/**
+ * Game modes (foundation F6, P6b; docs/design/foundation.md §3.9): the rules
+ * of a game — the teams in play and how they stand, the rules it plays with,
+ * what a soldier (re)spawns with and where, how long the dead wait, what a
+ * kill scores, what a death leaves behind, and its own clock, rounds and win
+ * conditions — as one `GameModeDef`, looked up by the id the state names
+ * (`state.mode.id`; MODES is `modes()`, a code registry).
+ *
+ * A sim is made with its mode (`new Sim(map, { mode })`, the Sandbox by
+ * default: today's rules exactly). The sim asks it:
+ *
+ * - at construction and on reset: its teams and relations (unless the
+ *   options name others), its rules under the options', then `setup` —
+ *   its state, `state.mode.state`, plain JSON (hashed, snapshotted);
+ * - when a soldier joins or comes back: `loadout` (sim/loadout.ts
+ *   `resetLoadout`) and `spawnAt` (sim/respawn.ts);
+ * - at a death (sim/death.ts): `onKill` (the score, before the `death`
+ *   event), `respawnDelay` (null: it waits for the mode — the next round),
+ *   then, after the event, `onDeath` (what the body leaves: the gun flung);
+ * - each tick: `frozen` before the soldiers act (nobody moves, fires or
+ *   comes back while it holds: a match's end), and `tick` in the mode's
+ *   phase (PHASE.Mode, after the world's; its clocks and win checks, which
+ *   emit `mode` events).
+ *
+ * A mode's behaviour is code (this registry); its numbers are data where
+ * they can be (content/kits.ts, content/modes.ts). Tests add toy modes under
+ * `test-` ids (`addTestMode`).
+ */
+import type { SimContext } from "../context";
+import type { DamageInfo } from "../damage/types";
+import type { LoadoutEntry } from "../items/inventory";
+import type { SpawnSpot } from "../respawn";
+import type { SimRules, SimState, Soldier } from "../state";
+import { versus } from "./teams";
+import type { Relation } from "./types";
+import { SANDBOX } from "./mode-sandbox";
+
+/** Plain JSON: what a mode keeps in the state. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+
+/** A mode's own state (`state.mode.state`): plain JSON, every field always present. */
+export type ModeState = { [key: string]: JsonValue };
+
+/** A mode's knobs by name — a score limit, a time limit (s) …: its `options`, under `SimOptions.modeOptions`. */
+export type ModeOptions = Readonly<Record<string, number>>;
+
+/** The mode in play (`SimState.mode`): its id (MODES) and its state. */
+export interface ModeInPlay {
+  id: string;
+  state: ModeState;
+}
+
+/** The mode a sim plays unless it is told otherwise: the sandbox. */
+export const DEFAULT_MODE = "sandbox";
+
+/** A game mode (see the header). Methods, so a mode typed by its own state fits the registry. */
+export interface GameModeDef<S extends ModeState = ModeState> {
+  /** "sandbox", "tdm", "dm" (later "ctf", "defuse", "hostage", "zombies"). */
+  readonly id: string;
+  /** Shown to players: "Team Deathmatch". */
+  readonly name: string;
+  /** The teams in play (TEAMS ids), in team-index order. */
+  readonly teams: readonly string[];
+  /** How team `a` stands toward team `b` (REL); absent: each team allied with itself, hostile to the rest. */
+  relations?(a: number, b: number): Relation;
+  /** The rules it plays with, over the defaults (`SimOptions.rules` go over these). */
+  readonly rules?: Partial<SimRules>;
+  /** Its knobs and their defaults (`SimOptions.modeOptions` go over these; `setup` gets both). */
+  readonly options?: ModeOptions;
+  /** Its state at the start (and after a reset), once the map is populated: flags, sites, zones would be spawned here. */
+  setup(ctx: SimContext, options: ModeOptions): S;
+  /** What a soldier joins and (re)spawns with, in the order carried. */
+  loadout(ctx: SimContext, s: Soldier, st: S): readonly LoadoutEntry[];
+  /** Where a soldier joins (`joining`) or comes back (null: nowhere — it stays down). */
+  spawnAt(ctx: SimContext, s: Soldier, st: S, joining: boolean): SpawnSpot | null;
+  /** Seconds a soldier who just died waits before it comes back (null: until the mode brings it back — the next round). */
+  respawnDelay(ctx: SimContext, s: Soldier, st: S): number | null;
+  /** A soldier died (it is down, its `deaths` counted): what it scores, and for whom. Before the `death` event. */
+  onKill(ctx: SimContext, victim: Soldier, info: DamageInfo, st: S): void;
+  /** After the `death` event and the statuses that end with it: what the body leaves behind (the gun in hand, flung). */
+  onDeath?(ctx: SimContext, victim: Soldier, info: DamageInfo, st: S): void;
+  /** Play is held this tick (a match's end): nobody moves, fires, thinks or comes back; the world goes on. */
+  frozen?(ctx: SimContext, st: S): boolean;
+  /** Once a tick, in the mode's phase (after the world's): clocks, win conditions, rounds. */
+  tick?(ctx: SimContext, st: S): void;
+}
+
+/** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
+let registry: Record<string, GameModeDef> | null = null;
+
+export function modes(): Readonly<Record<string, GameModeDef>> {
+  registry ??= { [SANDBOX.id]: SANDBOX };
+  return registry;
+}
+
+/** A test-only mode (its id starts with "test-"); returns it. Adding one twice keeps the first. */
+export function addTestMode<S extends ModeState>(def: GameModeDef<S>): GameModeDef<S> {
+  if (!def.id.startsWith("test-")) throw new Error(`A test mode's id starts with "test-" (not "${def.id}")`);
+  const all = modes() as Record<string, GameModeDef>;
+  all[def.id] ??= def as unknown as GameModeDef;
+  return all[def.id] as unknown as GameModeDef<S>;
+}
+
+/** Mode `id` (throws for an unknown one, naming the known). */
+export function modeById(id: string): GameModeDef {
+  const m = modes()[id];
+  if (!m) throw new Error(`Unknown game mode "${id}" (known: ${Object.keys(modes()).join(", ")})`);
+  return m;
+}
+
+/** The mode in play. */
+export const modeOf = (ctx: { readonly state: Pick<SimState, "mode"> }): GameModeDef => modeById(ctx.state.mode.id);
+
+/** The relations of `n` teams under mode `m`: its own, or each team allied with itself and hostile to the rest. */
+export function relationsOf(m: GameModeDef, n: number): Relation[] {
+  if (!m.relations) return versus(n);
+  const out: Relation[] = [];
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) out.push(m.relations(a, b));
+  return out;
+}
+
+// ------------------------------------------------------------- what the sim asks
+
+/** What soldier `s` (re)spawns with under the mode in play. */
+export const loadoutFor = (ctx: SimContext, s: Soldier): readonly LoadoutEntry[] => modeOf(ctx).loadout(ctx, s, ctx.state.mode.state);
+
+/** Where soldier `s` joins or comes back under the mode in play. */
+export const spawnFor = (ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null => modeOf(ctx).spawnAt(ctx, s, ctx.state.mode.state, joining);
+
+/** How long soldier `s`, down, waits under the mode in play (null: until the mode brings it back). The HUD's prompt asks it too. */
+export const respawnDelayOf = (ctx: SimContext, s: Soldier): number | null => modeOf(ctx).respawnDelay(ctx, s, ctx.state.mode.state);
+
+/** Play is held this tick (sim/sim.ts: soldiers stand, bots wait, the dead stay down). */
+export const isFrozen = (ctx: SimContext): boolean => modeOf(ctx).frozen?.(ctx, ctx.state.mode.state) ?? false;
+
+/** The mode's phase of the tick (PHASE.Mode). */
+export function stepMode(ctx: SimContext): void {
+  modeOf(ctx).tick?.(ctx, ctx.state.mode.state);
+}
