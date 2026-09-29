@@ -56,7 +56,7 @@ export const SCATTERGUN: ItemDef = {
   stack: 1,
   droppable: true,
   aim: "chest",
-  // A tube loaded a shell at a time; a fresh press with a shell in it cuts the reload short (sim/reload.ts).
+  // A tube loaded a shell at a time; a fresh press with a shell in it cuts the reload short (sim/items/reload.ts).
   ammo: { types: ["12g"], magazine: 7, reserve: 28, reload: { kind: "shell", perShell: 0.5 } },
   fire: {
     kind: "hitscan",

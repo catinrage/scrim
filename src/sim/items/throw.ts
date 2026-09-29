@@ -20,7 +20,7 @@ import { throwHeight } from "../stance";
 import { FUSE, spawnGrenade, type ProjectileEntity } from "../grenades";
 import { bestSlot, ownsSlot } from "../loadout";
 import type { SimRules, Soldier } from "../state";
-import { equip, nextGrenade } from "../switching";
+import { equip, nextGrenade } from "./switching";
 import type { GrenadeKind, Slot } from "../types";
 import type { ActionBehaviour } from "./behaviours";
 import { grenadeKind } from "./legacy";

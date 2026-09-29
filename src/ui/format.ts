@@ -5,7 +5,7 @@
  */
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { heldItem } from "../sim/loadout";
-import { MAG_STAGES, reloadOf, stageDuration } from "../sim/reload";
+import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import { activeWeapon, heldDef } from "../sim/soldiers";
 import type { SimRules, Soldier } from "../sim/state";

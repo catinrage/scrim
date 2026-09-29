@@ -34,7 +34,7 @@ import type { SimContext } from "./context";
 import { blindHold, blindness } from "./damage/status";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
-import { isReloading } from "./reload";
+import { isReloading } from "./items/reload";
 import { heldDef } from "./soldiers";
 import type { BotBrain, Soldier } from "./state";
 import { TICK_DT } from "./types";

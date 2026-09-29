@@ -17,7 +17,7 @@
  * (Bursts, charges and spin come with P3c.)
  */
 import type { SimContext } from "../context";
-import { canReload, startReload, stopReload } from "../reload";
+import { canReload, startReload, stopReload } from "./reload";
 import type { WeaponItem } from "../state";
 import type { ButtonState } from "./behaviours";
 import { weaponId } from "./legacy";

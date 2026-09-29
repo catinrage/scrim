@@ -11,7 +11,7 @@ import { behaviourOf } from "../src/sim/items/behaviours";
 import { grenadeKind, slotOf, weaponId } from "../src/sim/items/legacy";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
 import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
-import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/reload";
+import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/items/reload";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, type WeaponId } from "../src/sim/types";

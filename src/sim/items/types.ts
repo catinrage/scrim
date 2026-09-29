@@ -100,7 +100,7 @@ export interface TriggerDef {
 }
 
 /**
- * The spread cone's half-angle (radians, sim/spread.ts): standing `base`
+ * The spread cone's half-angle (radians, sim/items/spread.ts): standing `base`
  * (`scoped` replaces it while scoped), plus `moving` at full run speed, plus
  * `perShot` per round up to `max`, recovering `recovery` per second.
  */
@@ -113,7 +113,7 @@ export interface SpreadDef {
   readonly recovery: number;
 }
 
-/** What a firing action aims with: its trigger, its cone and its kick (sim/spread.ts). */
+/** What a firing action aims with: its trigger, its cone and its kick (sim/items/spread.ts). */
 export interface Aimed {
   readonly trigger: TriggerDef;
   readonly spread: SpreadDef;
@@ -274,7 +274,7 @@ export interface AmmoUse {
 }
 
 /**
- * How it reloads (sim/reload.ts). `mag`: the whole magazine over `time`, in
+ * How it reloads (sim/items/reload.ts). `mag`: the whole magazine over `time`, in
  * stages (MAG_STAGES' shares unless it names its own). `shell`: the hand to
  * the port (`start`, SHELL_START unless given), a shell every `perShell`,
  * the closing pump (`pump`, SHELL_PUMP unless given).

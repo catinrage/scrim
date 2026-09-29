@@ -5,14 +5,14 @@
  * takes its draw time; switching cancels a reload, drops the scope and ends
  * the burst.
  */
-import { BUTTON, hasButton, type Command } from "./command";
-import { ITEMS } from "./content";
-import type { SimContext } from "./context";
-import { hasGrenades, ownsSlot, setScope } from "./loadout";
+import { BUTTON, hasButton, type Command } from "../command";
+import { ITEMS } from "../content";
+import type { SimContext } from "../context";
+import { hasGrenades, ownsSlot, setScope } from "../loadout";
 import { cancelReload } from "./reload";
-import { activeWeapon } from "./soldiers";
-import type { SimRules, Soldier } from "./state";
-import { GRENADE_KINDS, SLOT_COUNT, type GrenadeKind, type Slot, type WeaponId } from "./types";
+import { activeWeapon } from "../soldiers";
+import type { SimRules, Soldier } from "../state";
+import { GRENADE_KINDS, SLOT_COUNT, type GrenadeKind, type Slot, type WeaponId } from "../types";
 
 /**
  * Raise the weapon in `slot` — also the slot already in hand, when what is in
