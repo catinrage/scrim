@@ -26,6 +26,7 @@ import { BLIND, sightScale } from "./bot-blind";
 import type { SimContext } from "./context";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
+import { eyeHeight } from "./stance";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { withinVisibility } from "./weather";
 
@@ -101,7 +102,8 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
-    if (!soldiersSee(ctx.map, st.smokes, s.x, s.y, o.x, o.y)) continue;
+    // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
+    if (!soldiersSee(ctx.map, st.smokes, s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
     bestScore = score;
   }

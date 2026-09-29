@@ -34,7 +34,8 @@ import { SMOKE_BLOCKS_SIGHT, SMOKE_FADE } from "./smoke";
 import { carveBlast, pruneCarves } from "./smoke-carve";
 import type { ProjectileEntity } from "./grenades";
 import type { SimRules, SmokeCloud, Soldier } from "./state";
-import { EYE_HEIGHT, TICK_DT } from "./types";
+import { eyeHeight } from "./stance";
+import { TICK_DT } from "./types";
 import { windAt, type WindNow } from "./weather";
 import { LAYER } from "./world/entity";
 
@@ -122,6 +123,7 @@ export function explodeHe(ctx: SimContext, g: ProjectileEntity): void {
   for (const t of blastTargets(ctx, g)) {
     const distance = Math.hypot(t.x - g.x, t.y - g.y);
     const damage = heDamageAt(distance - t.r);
+    // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him.
     if (damage <= 0 || !clearLine(ctx.map, g.x, g.y, oz, t.x, t.y, HE.bodyZ)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - g.y, t.x - g.x) : 0;
     damageTarget(ctx, t, {
@@ -173,7 +175,8 @@ export function popFlash(ctx: SimContext, g: ProjectileEntity): void {
     const facing = distance > 1e-6 ? (dx * Math.cos(s.aim) + dy * Math.sin(s.aim)) / distance : 1;
     const amount = flashAmount(facing, distance);
     if (amount < FLASH.min) continue;
-    if (!lineOfSight(ctx.map, st.smokes, g.x, g.y, s.x, s.y, oz, EYE_HEIGHT)) continue;
+    // To its eyes, where its stance holds them (a crouched soldier behind a low wall may be shielded).
+    if (!lineOfSight(ctx.map, st.smokes, g.x, g.y, s.x, s.y, oz, eyeHeight(s))) continue;
     s.flashBlind = Math.max(s.flashBlind, amount);
     s.flashHold = Math.max(s.flashHold, amount * FLASH.holdMax);
     ctx.emit("blind", { soldierId: s.id, amount, fromX: g.x, fromY: g.y });

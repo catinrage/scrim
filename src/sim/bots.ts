@@ -29,6 +29,7 @@ import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
 import { visibleEnemy } from "./bot-senses";
+import { botStance } from "./bot-stance";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { behaviourOf } from "./items/behaviours";
@@ -127,12 +128,14 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   return command(ctx, s, b, intent, target);
 }
 
-/** An intent made a command: moving round what is in the way, turning at its (blinded) rate, the trigger. */
+/** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger. */
 function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null): Command {
   const rules = ctx.state.rules;
+  // Crouch or stand (sim/bot-stance.ts): it may hold the fire (a covered target) and the feet (shooting far).
+  const crouch = botStance(ctx, s, b, intent, target, BOT.range[heldDef(s).id as GunId | "knife"] ?? 0);
   const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
   const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(s.flashBlind) * TICK_DT);
-  let buttons = intent.buttons;
+  let buttons = intent.buttons | crouch;
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);

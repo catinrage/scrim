@@ -98,6 +98,13 @@ export function steadiness(s: Readonly<Pick<Soldier, "crouch">>): number {
   return c <= 0 ? 1 : 1 - (1 - CROUCH.spread) * c;
 }
 
+/**
+ * Where a soldier's grenade leaves its hand (m): `standing` (THROW.height) less
+ * the stance's drop, so the client's arc (sim/grenades.ts throwArc) and the
+ * throw agree: pass it as `Thrower.z`.
+ */
+export const throwHeight = (s: Readonly<Pick<Soldier, "crouch">>, standing: number): number => standing - heldDrop(s);
+
 /** Back on its feet (a respawn). */
 export function resetStance(s: Soldier): void {
   s.crouch = 0;
