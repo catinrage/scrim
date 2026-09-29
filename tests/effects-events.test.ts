@@ -24,7 +24,7 @@ import type { DecalStamp } from "../src/render/frame";
 import { BUTTON, type Command } from "../src/sim/command";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { harness, kinds, type Harness } from "./effects-fixtures";
-import { addGrenade, dummies } from "./world-fixtures";
+import { dummies } from "./world-fixtures";
 import { setBlind } from "./damage-fixtures";
 import { raise } from "./sim-fixtures";
 
@@ -439,43 +439,17 @@ describe("grenades", () => {
     const view = h.build();
     expect(view.glow.count - before).toBeGreaterThan(10); // dots, bounce marks, the landing ring
   });
-
-  test("grenades in the air and on the ground are drawn with a shadow; a smoke cloud with its canister", () => {
-    const h = harness();
-    const me = h.ctx.sim.soldier(h.ctx.localId)!;
-    addGrenade(h.ctx.sim, "he", 5.5, 8.5, { owner: me.id, team: 0, z: 1, vx: 5, vz: 1, fuse: 1, angle: 0.3, spinRate: 5 });
-    h.ctx.sim.state.smokes.push({ id: 901, x: 12.5, y: 12.5, age: 4, duration: 16.25, radius: 3.5, carves: [] });
-    const view = h.build();
-    const grenades = view.entities.filter((e) => e.shader === "grenade");
-    expect(grenades).toHaveLength(4); // the HE and its shadow, the canister and its shadow
-    expect(view.lit.count).toBeGreaterThan(20); // the cloud's puffs
-    const shadow = grenades.find((e) => e.params[3] === 1 && Math.abs(e.x - 5.5) < 3)!;
-    expect(shadow.z).toBeLessThan(0.1);
-    expect(view.post.whiteout).toBe(0);
-  });
 });
 
 describe("bounded memory", () => {
   const held = () => (DEBUG_EXT.effects!.stats!() as { held: Record<string, number> }).held;
 
-  test("per-grenade, per-cloud and per-soldier entries go with what they belong to", () => {
-    // Regression: headings and canisters grew by one per throw for the whole session; the
-    // muzzles and near misses of bots removed from the panel stayed.
+  test("per-soldier entries go with their soldier", () => {
+    // Regression: the muzzles and near misses of bots removed from the panel stayed. (What the grenades and their
+    // clouds keep is the renderers': tests/renderers.test.ts.)
     const h = harness();
     const sim = h.ctx.sim;
     const me = sim.soldier(h.ctx.localId)!;
-    for (let n = 0; n < 30; n++) {
-      const kind = (["he", "flash", "smoke"] as const)[n % 3]!;
-      addGrenade(sim, kind, 6.5 + (n % 5), 8.5, { owner: me.id, team: 0, fuse: 0.05, resting: true });
-      h.build(); // drawn once: its heading is remembered
-      for (let i = 0; i < 8; i++) h.step();
-    }
-    expect(held().headings).toBe(0);
-    expect(held().canisters).toBeGreaterThan(0);
-    // Clouds end (or the oldest gives way): their canisters go too.
-    for (let i = 0; i < 64 * 20; i++) h.step();
-    expect(sim.state.smokes).toHaveLength(0);
-    expect(held().canisters).toBe(0);
     // A bot that fired and whizzed a round past, then left the game.
     const bot = sim.state.soldiers.find((s) => s.isBot)!;
     h.emit("shot", { soldierId: bot.id, weapon: "carbine", x: bot.x, y: bot.y, z: 1.2, angle: 0, burst: 0, mag: 29 });

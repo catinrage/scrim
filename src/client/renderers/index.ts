@@ -1,0 +1,19 @@
+/**
+ * ENTITY_RENDERERS (foundation §3.10, P7c): one renderer per entity kind,
+ * made once per game by the `entities` client system (client/systems/
+ * entities.ts). Each track keeps its own list (renderers-<track>.ts, as
+ * client systems do) and this file only concatenates them; kinds must be
+ * unique (tests/renderers.test.ts).
+ *
+ * Kinds without one are drawn elsewhere or not at all: a rack (`rack`) is a
+ * map prop the props system draws, its gun a `pickup`. Smoke clouds are not
+ * entities until the areas framework (P5.1): the effects draw their puffs
+ * (effects-blasts.ts drawSmokes) and the projectile renderer the canister
+ * under each; P5 adds an `area` renderer here that draws both.
+ */
+import { LOOKS_RENDERERS } from "./renderers-looks";
+import type { RendererFactory } from "./types";
+
+export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS];
+
+export type { EntityRenderer, RendererFactory } from "./types";

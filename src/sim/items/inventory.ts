@@ -269,6 +269,23 @@ export function refillReserves(s: Pick<Soldier, "items">): void {
   }
 }
 
+/**
+ * Everything carried restocked (the sandbox's "Refill ammo", `Sim.refill`):
+ * every magazine and every reserve back up to a fresh one's (never lowering
+ * one that has more), every stack a belt used up back to one. A battery's
+ * charge (worn equipment's `mag`) is left as it is.
+ */
+export function restock(s: Pick<Soldier, "items">): void {
+  for (const it of s.items) {
+    const ammo = ITEMS.get(it.def).ammo;
+    if (ammo) {
+      it.mag = Math.max(it.mag, ammo.magazine);
+      it.reserve = Math.max(it.reserve, ammo.reserve);
+    }
+    if (it.count < 1) it.count = 1;
+  }
+}
+
 /** An empty `picks`: one per category, none yet. */
 export const noPicks = (): number[] => CATEGORIES.all.map(() => NO_ITEM);
 

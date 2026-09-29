@@ -19,8 +19,9 @@ import { DEFAULT_BOTS } from "../src/client/game";
 import { casterFor } from "../src/client/world-props";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { PROP_FS } from "../src/render/glsl/entity-props-yard";
-import { FUSE, predictArc, throwLaunch } from "../src/sim/grenades";
-import { GRENADE } from "../src/sim/grenade-physics";
+import { PROJECTILES } from "../src/sim/content";
+import { bounceOf, predictArc } from "../src/sim/projectiles/motion-bounce";
+import { throwLaunch } from "../src/sim/projectiles/throw";
 import { lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { PROP_INFO } from "../src/sim/map-types";
@@ -162,19 +163,20 @@ describe("grenades on Dust Yard", () => {
     for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) if (MAP.solid[y * MAP.w + x] === 0) open.push([x, y]);
     const sim = new Sim(MAP);
     const map = sim.map;
+    const HE = PROJECTILES.get("he");
     for (let k = 0; k < 300; k++) {
       const [tx, ty] = open[Math.floor(rng.next() * open.length)]!;
       const thrower = { x: tx + 0.2 + rng.next() * 0.6, y: ty + 0.2 + rng.next() * 0.6, aimDist: rng.range(0, 20), aim: rng.range(-Math.PI, Math.PI) };
       // Where a soldier can stand: never inside a prop.
       if (map.posts.some((q) => Math.hypot(thrower.x - q.x, thrower.y - q.y) < q.r + 0.3)) continue;
-      const arc = predictArc(map, throwLaunch(map, thrower, FUSE.he), 12);
+      const arc = predictArc(map, throwLaunch(map, thrower, HE), bounceOf(HE), 12);
       expect(arc.rested).toBe(true);
       for (const p of arc.points) {
         expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
         const h = map.inBounds(Math.floor(p.x), Math.floor(p.y)) ? map.heightAt(Math.floor(p.x), Math.floor(p.y)) : Infinity;
         expect({ k, below: p.z < h - 1e-6 }).toEqual({ k, below: false });
         for (const post of map.posts) {
-          const inside = Math.hypot(p.x - post.x, p.y - post.y) < post.r + GRENADE.radius - 1e-3 && p.z < post.top - 1e-6;
+          const inside = Math.hypot(p.x - post.x, p.y - post.y) < post.r + HE.radius - 1e-3 && p.z < post.top - 1e-6;
           if (inside) throw new Error(`throw ${k} inside a prop at (${post.x}, ${post.y})`);
         }
       }

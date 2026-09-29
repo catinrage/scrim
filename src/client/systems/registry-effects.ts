@@ -5,5 +5,7 @@
  */
 import type { SystemFactory } from "../system";
 import { effectsSystem } from "./effects";
+import { projectilesSystem } from "./projectiles";
 
-export const EFFECTS_SYSTEMS: readonly SystemFactory[] = [effectsSystem];
+/** The effects, then what flies without a look of its own (foundation P4: test rockets and shells). */
+export const EFFECTS_SYSTEMS: readonly SystemFactory[] = [effectsSystem, projectilesSystem];

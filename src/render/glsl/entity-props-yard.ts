@@ -1,12 +1,12 @@
 /**
  * Yard props (world+light track), one program for four kinds: an oil drum,
  * the well (stone ring, dark water, a timber frame with a rope and bucket),
- * a weapon rack (a trestle with its gun lying on it) and a range sign (a
- * plate on a post with the distance painted on it).
+ * a weapon rack (a trestle: the gun lying on it is a world entity, drawn with
+ * its model by client/renderers/pickup.ts) and a range sign (a plate on a
+ * post with the distance painted on it).
  *
  * PROP_FS. uP[0]: x, y, kind (0 barrel, 1 well, 2 rack, 3 sign), facing (rad).
- * uP[1]: seed, scale, argument (rack: 0 carbine, 1 longshot, 2 scattergun;
- * sign: the number), 0. The quad lies on the floor.
+ * uP[1]: seed, scale, argument (sign: the number), 0. The quad lies on the floor.
  */
 import { PROP_INFO } from "../../sim/map-types";
 import { PROP_PRELUDE } from "./entity-props";
@@ -143,33 +143,7 @@ vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
   return under(col, contactShadow(c, ro, 0.4));
 }
 
-/** A gun lying flat, seen from above: x along it (muzzle at +x), y across (m). kind: 0 carbine, 1 longshot, 2 scattergun. */
-float gunSdf(vec2 q, int kind, out float wood) {
-  float d = 1e3;
-  wood = 0.0;
-  if (kind == 1) {
-    float stock = sdRoundBox(q - vec2(-0.43, 0.0), vec2(0.14, 0.04), 0.02);
-    d = min(sdBox(q - vec2(-0.15, 0.0), vec2(0.15, 0.028)), sdBox(q - vec2(0.3, 0.0), vec2(0.3, 0.011)));
-    d = min(d, sdRoundBox(q - vec2(-0.12, 0.0), vec2(0.13, 0.03), 0.02));
-    wood = step(stock, d);
-    d = min(d, stock);
-  } else if (kind == 2) {
-    float stock = sdRoundBox(q - vec2(-0.4, 0.0), vec2(0.13, 0.038), 0.02);
-    float pump = sdRoundBox(q - vec2(0.12, 0.0), vec2(0.09, 0.035), 0.012);
-    d = min(sdBox(q - vec2(-0.17, 0.0), vec2(0.11, 0.03)), sdBox(q - vec2(0.15, 0.0), vec2(0.24, 0.016)));
-    wood = step(min(stock, pump), d);
-    d = min(d, min(stock, pump));
-  } else {
-    d = sdRoundBox(q - vec2(-0.36, 0.0), vec2(0.1, 0.035), 0.012);
-    d = min(d, sdBox(q - vec2(-0.1, 0.0), vec2(0.17, 0.03)));
-    d = min(d, sdRoundBox(q - vec2(-0.06, 0.07), vec2(0.035, 0.05), 0.012));
-    d = min(d, sdBox(q - vec2(0.16, 0.0), vec2(0.1, 0.027)));
-    d = min(d, sdBox(q - vec2(0.33, 0.0), vec2(0.08, 0.01)));
-  }
-  return d;
-}
-
-vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
+vec4 rack(vec2 c, float rot, float seed, out float zOut) {
   vec3 n;
   vec3 l;
   zOut = 0.0;
@@ -182,19 +156,7 @@ vec4 rack(vec2 c, float rot, float seed, int gun, out float zOut) {
     vec3 p = rayPoint(zt);
     vec3 alb = wood * (0.8 + 0.25 * sin(l.x * 40.0 + vnoise(l.xy * vec2(2.0, 20.0)) * 6.0) * 0.3 + 0.1 * hash1(ivec2(floor(l.y / 0.1), 3)));
     alb *= mix(0.6, 1.0, smoothstep(0.0, 0.01, abs(fract(l.y / 0.1) - 0.5) * 0.1));
-    float spec = 0.06;
-    if (n.z > 0.5) {
-      float w;
-      float g = gunSdf(l.xy, gun, w);
-      float a = 1.0 - smoothstep(-0.002, 0.004, g);
-      vec3 metal = vec3(0.1, 0.105, 0.115) * (0.8 + 0.4 * vnoise(l.xy * 30.0));
-      vec3 furn = gun == 0 ? vec3(0.16, 0.15, 0.13) : vec3(0.36, 0.2, 0.1);
-      alb = mix(alb * (1.0 - (1.0 - smoothstep(0.0, 0.04, g)) * 0.4), mix(metal, furn, w), a);
-      // Rounded across the barrel and the stock, so the sun draws a soft highlight down the gun, not a rim.
-      n = normalize(n + vec3(rotV(vec2(0.0, clamp(-g * 7.0, -0.35, 0.35)), along), 0.0) * a);
-      spec = mix(0.06, 0.3, a * (1.0 - w));
-    }
-    col = litLayer(alb, n, vec3(0.0), spec, 40.0, 1.0, p);
+    col = litLayer(alb, n, vec3(0.0), 0.06, 40.0, 1.0, p);
     zOut = zt;
   }
   for (int k = 0; k < 2 + LOOP_ZERO; k++) {
@@ -268,7 +230,7 @@ void main() {
   vec4 col;
   if (kind == 0) col = barrel(c, seed, s, zOut);
   else if (kind == 1) col = well(c, rot, seed, s, zOut);
-  else if (kind == 2) col = rack(c, rot, seed, int(uP[1].z + 0.5), zOut);
+  else if (kind == 2) col = rack(c, rot, seed, zOut);
   else col = rangeSign(c, uP[1].z, zOut);
   propOut(col, c, zOut);
 }

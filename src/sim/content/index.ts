@@ -14,6 +14,7 @@
 import type { DamageTypeDef, ResistanceProfile, StatusDef, TileMaterial } from "../damage/types";
 import type { AmmoDef, CategoryDef, ItemDef } from "../items/types";
 import type { TeamDef } from "../teams/types";
+import type { ProjectileDef } from "../projectiles/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { AMMO_DEFS } from "./ammo";
 import { CATEGORY_DEFS } from "./categories";
@@ -22,6 +23,7 @@ import { ARSENAL_AMMO, ARSENAL_ITEMS } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { PROFILE_DEFS } from "./profiles";
+import { GRENADE_PROJECTILES } from "./projectiles";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 
@@ -46,8 +48,12 @@ export const MATERIALS = new Registry<TileMaterial>("tile material").add(...MATE
 /** The teams: raiders, task force (and the N-team proofs' `test-` third team, outside the content hash). */
 export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS).add(...TEST_TEAM_DEFS);
 
+// appended (foundation P4: the projectile framework, sim/projectiles/)
+/** Everything that flies: today's three grenades (later rockets, 40 mm rounds, shells …). */
+export const PROJECTILES = new Registry<ProjectileDef>("projectile").add(...GRENADE_PROJECTILES);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);
