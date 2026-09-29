@@ -198,8 +198,36 @@ export const CROUCH_SCENARIOS: Scenarios = {
     check(back.hits > 0, `standing up, the player is hit over the wall: ${js(back)}`);
     await stance(page, me!, true, north);
     await hold(page, 0.4);
+    // The HUD's stance figure eases to its lit, crouched look on real time (a CSS transition).
+    await page.waitForTimeout(700);
     await frameAt(page, snap, "back-down", view);
+    const lit = (await run(page, `document.querySelector('[data-ui="stance"]')?.classList.contains("is-down") ?? false`)) as boolean;
+    check(lit, "the HUD shows the player crouched (its stance figure lit)");
     await run(page, `(() => { const g = __echo.game; g.forced = null; g.puppets.clear(); })(); __echo.camera(null)`);
+  },
+
+  async "crouch-settings"(page, snap) {
+    await onDustYard(page);
+    await stage(page, { time: "golden", ai: false, keepBots: 0, god: true });
+    await run(page, `(() => { const g = __echo.game; g.settings.crouch = "hold"; g.applySettings(); })()`);
+    await hold(page, 0.1);
+    await page.keyboard.press("Escape");
+    await hold(page, 0.05);
+    await page.click('[data-ui="pause"] [data-action="settings"]');
+    await hold(page, 0.05);
+    await page.waitForTimeout(600);
+    await snap("settings-crouch-hold");
+    await page.click('[data-ui="settings"] [data-control="toggle-crouch"]');
+    await hold(page, 0.05);
+    const mode = JSON.parse((await run(page, `JSON.stringify({ setting: __echo.game.settings.crouch, toggle: __echo.game.controls.crouchToggle })`)) as string) as { setting: string; toggle: boolean };
+    check(mode.setting === "toggle" && mode.toggle, `Settings › Controls › Toggle crouch sets the mode and the controls follow it (${js(mode)})`);
+    await page.waitForTimeout(600);
+    await snap("settings-crouch-toggle");
+    await page.click('[data-ui="settings"] [data-control="toggle-crouch"]');
+    await hold(page, 0.05);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await hold(page, 0.05);
   },
 
   async "crouch-fog"(page, snap) {
