@@ -55,6 +55,8 @@ import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
+import { Barrels, publishBarrels } from "../barrels";
+import { modelRow } from "../looks/models";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -110,12 +112,23 @@ function inHands(s: Soldier): ItemId | null {
   return it && lookOf(it.def) ? it.def : null;
 }
 
+/** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
+function wornRow(s: Soldier): number {
+  for (const it of s.items) {
+    const pack = lookOf(it.def)?.pack;
+    if (pack) return modelRow(pack);
+  }
+  return 0;
+}
+
 export function soldierSystem(): ClientSystem {
   const bodies = new Map<number, Body>();
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
+  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0 };
+  /** The guns' barrels as shown: their heat and their rotary barrels' turn (client/barrels.ts). */
+  const barrels = new Barrels();
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
@@ -160,6 +173,7 @@ export function soldierSystem(): ClientSystem {
     const t = () => ctx.sim.state.time;
     unsub.push(tracers.follow(ev));
     publishPunches(punches);
+    publishBarrels(barrels);
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
       if (!s) return;
@@ -171,7 +185,10 @@ export function soldierSystem(): ClientSystem {
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
-    on("shot", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon));
+    on("shot", (e) => {
+      bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
+      barrels.onShot(e, soldier(e.soldierId));
+    });
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
     on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
     on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
@@ -203,10 +220,12 @@ export function soldierSystem(): ClientSystem {
       punches.forget(e.soldierId);
       bodies.delete(e.soldierId);
       flashes.delete(e.soldierId);
+      barrels.forget(e.soldierId);
       publishPose(e.soldierId, null);
     });
     on("reset", () => {
       punches.clear();
+      barrels.clear();
       bodies.clear();
       corpses.length = 0;
       blasts.length = 0;
@@ -270,6 +289,7 @@ export function soldierSystem(): ClientSystem {
     // The shown punches move on to now; then the blows whose tracers land join them at their age.
     punches.step(frame.dt);
     tracers.advance(frame.dt, frame.time);
+    barrels.update(ctx.sim.state.soldiers, frame.dt);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
@@ -345,6 +365,7 @@ export function soldierSystem(): ClientSystem {
       look.lie = lie;
       look.held = 0;
       look.crouch = 0;
+      look.spin = look.heat = look.worn = 0;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
@@ -369,6 +390,11 @@ export function soldierSystem(): ClientSystem {
       look.lie = b.rig.dead ? b.lie : null;
       look.held = wieldedRow(s.id);
       look.crouch = s.alive ? s.crouch : 0;
+      // Its gun's barrels (turned, hot), and what it wears for what it carries (a minigun's ammo pack).
+      const barrel = barrels.of(s.id);
+      look.spin = barrel?.angle ?? 0;
+      look.heat = barrel?.heat ?? 0;
+      look.worn = s.alive ? wornRow(s) : 0;
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }
@@ -384,6 +410,7 @@ export function soldierSystem(): ClientSystem {
       unsub.length = 0;
       clearPoses();
       publishPunches(null);
+      publishBarrels(null);
     },
   };
 }

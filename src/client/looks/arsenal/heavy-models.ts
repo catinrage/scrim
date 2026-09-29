@@ -95,7 +95,7 @@ const NEGEV_ANCHORS: WeaponGeometry = {
 
 /**
  * The Negev: a longer, heavier gun — a skeletal folding stock of tubes, the long black receiver and its railed
- * cover, a big flat-dark-earth belt box on its left side with a lid and a latch, a slotted polymer handguard, the
+ * cover, a big black belt box on its left side with a grey lid and a steel latch, a slotted polymer handguard, the
  * long barrel with its big carrying handle, the bipod folded along the handguard, the hooded front sight and a
  * long slotted flash hider.
  */
@@ -119,8 +119,8 @@ const NEGEV: ModelDef = {
     box(0.002, 0.072, { mat: "black", w: 0.0045, h: 0.0022, z: -0.013 }),
     trigger(0.03, -0.002),
     // The 150-round belt box: a rigid flat-dark-earth case off the left side, its lid's seam and a latch.
-    ...beltBox(0.028, 0.176, { y: -0.042, z: -0.056, w: 0.04, h: 0.066, mat: "sand", band: "tan", round: 0.007 }),
-    box(0.09, 0.114, { mat: "black", w: 0.003, h: 0.012, y: -0.0835, z: -0.03, bevel: 0.001, anim: "mag" }),
+    ...beltBox(0.028, 0.176, { y: -0.042, z: -0.056, w: 0.04, h: 0.066, mat: "polymer", band: "grey", round: 0.007 }),
+    box(0.09, 0.114, { mat: "steel", w: 0.003, h: 0.012, y: -0.0835, z: -0.03, bevel: 0.001, anim: "mag" }),
     // The handguard under the barrel, slotted; the barrel, the gas tube, the gas block.
     box(0.195, 0.37, { mat: "polymer", w: 0.0235, w1: 0.021, h: 0.021, z: 0.026, bevel: 0.007, detail: "ribs", n: 8 }),
     hotBarrel(0.18, 0.68, { r: 0.0112, r1: 0.0098, z: 0.05 }),

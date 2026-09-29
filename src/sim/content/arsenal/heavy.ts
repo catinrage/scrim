@@ -27,7 +27,7 @@
  *  - it must SPIN UP before it fires: 0.7 s held on Fire or Alt (`SpinDef`: Alt spins it without firing, to be
  *    ready), and fires only at full spin (`needsSpin`); let go, it runs down over 1.5 s;
  *  - one round every tick at 64 Hz: 3,840 rounds a minute (the real gun's 2,000–6,000; the 64 Hz "brrrt"), every
- *    third a bright tracer;
+ *    second a tracer;
  *  - HEAT: every round heats it; it overheats after 7 s of continuous fire (440 rounds) and locks — no round —
  *    while it cools, about 3 s (`HeatDef`); a burst with rests as long as itself never gets there;
  *  - hip only (no Alt of its own, no scope): a wide cone that narrows a little while held (`tighten`: to 70 %
@@ -198,7 +198,8 @@ export const M134: ItemDef = {
     spread: { base: 0.06, moving: 0.14, perShot: 0, max: 0, recovery: 1, tighten: { after: 8, over: 56, to: 0.7 } },
     recoil: SHUDDER,
     recoilJitter: 0.011,
-    tracerEvery: 3,
+    // Every second round a tracer: a stream of streaks fanned through its cone.
+    tracerEvery: 2,
     armourPierce: 0.8,
   },
   bot: { range: 16, fireRange: 42, burst: [48, 128], role: "fight", prespin: 4, suppress: 1.5 },

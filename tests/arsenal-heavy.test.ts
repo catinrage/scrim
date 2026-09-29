@@ -127,8 +127,8 @@ describe("the M134: spin up, one round a tick", () => {
     expect(shots.length).toBe(64);
     expect(shots.every((e, i) => e.at - t0 === i + 1)).toBe(true);
     expect(fire(M134).trigger).toEqual({ press: "hold", rpm: 3840, needsSpin: true });
-    // Every third a bright tracer.
-    expect(shots.filter((e) => e.tracer).length).toBeCloseTo(64 / 3, -0.5);
+    // Every second a tracer.
+    expect(shots.filter((e) => e.tracer).length).toBe(32);
   });
 
   test("let go, it runs down over 1.5 s: fired again at once it waits for the spin to come back, and not from rest", () => {
