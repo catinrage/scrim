@@ -6,7 +6,8 @@
  * points project further from the view centre). Nothing here allocates:
  * it runs for every body every frame.
  */
-import { itemAnchors, weaponKindOf } from "../looks";
+import { itemAnchors } from "../looks";
+import { itemModelRow } from "../looks/model-items";
 import type { RigPose } from "./body";
 import { DRAW_SCALE } from "./space";
 import type { V3 } from "./vec";
@@ -22,7 +23,9 @@ export const EXTRA_FLOATS = 64;
  *  0 pelvis, hip yaw        1 chest, shoulder roll    2 head, head yaw        3 chest forward, bob
  *  4 knee L, foot yaw L     5 knee R, foot yaw R      6 ankle L               7 ankle R, its boot's toes-down pitch
  *  8 shoulder L             9 shoulder R             10 elbow L              11 elbow R
- * 12 hand L                13 hand R                 14 weapon grip, yaw     15 kind, pitch, action, magazine
+ * 12 hand L                13 hand R                 14 weapon grip, yaw     15 model row, pitch, action, magazine
+ *
+ * The model row is the held item's model in the atlas (client/looks/model-items.ts; 0: nothing in hand).
  */
 export function packPose(p: RigPose, out: Float32Array): Float32Array {
   const put = (i: number, v: V3, w = 0) => {
@@ -48,7 +51,7 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   put(13, p.handR);
   put(14, p.weapon.origin, p.weapon.yaw);
   const w = p.weapon;
-  out[60] = w.id ? weaponKindOf(w.id) : 0;
+  out[60] = w.id ? itemModelRow(w.id) : 0;
   out[61] = w.pitch;
   out[62] = w.action;
   out[63] = w.mag;
