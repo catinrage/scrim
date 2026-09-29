@@ -140,10 +140,11 @@ scatter (`scattered()` in `glsl/particles.ts`).
 
 ## Open issues
 
-- Smoke does not stop light: a flashlight's cone, a lamp and a muzzle flash still light the floor beyond a cloud (the
-  light rows, `glsl/occlusion.ts`, walk tiles only), and the sun's shadow ignores the cloud (no cloud shadow on the
-  ground). Both would be world+light's rows and `sunShadow`.
-- Puffs are lit per corner, so a light close to one lights its whole quad (capped, not white).
+- ~~Smoke does not stop light~~: fixed in the smoke-lights round ([smoke-lights.md](smoke-lights.md)): lamps,
+  flashlights and flashes are dimmed by the smoke on their path (per-light smoke rows), and a cloud's puffs are lit per
+  fragment by the lights crossing smoke. The sun's shadow still ignores the cloud (no cloud shadow on the ground):
+  that would be `sunShadow`.
+- Puffs are lit per corner by the lights that cross no smoke (a light close to one lights its whole quad, capped).
 - A tunnel is cut through the whole column (the sim's carves are 2D, as the look already drew them), so from above a
   fresh tunnel shows the floor and whoever stands in it; physically the smoke over a tube at chest height would still
   hide him.
