@@ -2,22 +2,29 @@
  * Status effects (docs/design/foundation.md §3.4, F2): lasting effects that
  * live in the state as plain records on their bearer (`Soldier.status`; an
  * entity whose kind has a `status` list), defined as content (STATUSES) and
- * ticked once a tick in the status phase (`stepStatuses`).
+ * ticked once a tick in the status phase (sim/damage/status-phase.ts).
  *
  * A dose (`applyStatus`) of `amount` holds at full for `hold` s — by default
  * the definition's hold × the amount — then fades by `decay` a second; a new
  * dose meets a running one by the definition's stack rule (max, add or
- * refresh). The readers ask for an amount (`statusAmount`; `blindness`,
- * `blindHold` for the flashbang's whiteout).
+ * refresh). Each dose emits `status`; an end, `statusEnd`.
+ *
+ * The readers ask for an amount (`statusAmount`; `blindness`, `blindHold`,
+ * `deafness`) or a modifier (`statusMod`: speed for movement, accuracy for
+ * the spread cone, turn and hearing for bots) — the product over every
+ * status, each scaled by its amount, exactly 1 with none.
  */
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
-import { TICK_DT } from "../types";
-import type { StatusId, StatusInstance } from "./types";
+import type { StatusId, StatusInstance, StatusMods } from "./types";
 
-/** A flashbang's whiteout (content/statuses.ts). */
+/** A flashbang's light: the whiteout (content/statuses.ts). */
 export const BLINDED = "blinded";
+/** A bang close by: ringing ears, muffled hearing. */
+export const DEAFENED = "deafened";
+/** Knocked silly for a moment. */
+export const DAZED = "dazed";
 
 /** What carries statuses: a soldier, or an entity whose kind has a `status` list. */
 export interface StatusBearer {
@@ -25,11 +32,13 @@ export interface StatusBearer {
   status: StatusInstance[];
 }
 
-/** Who and what gave a dose, and its hold when not the definition's (s). */
+/** Who and what gave a dose, its hold when not the definition's (s), and where it came from (the `status` event). */
 export interface Dose {
   readonly source: string;
   readonly by: number;
   readonly hold?: number;
+  readonly fromX?: number;
+  readonly fromY?: number;
 }
 
 /** The bearer's running status `id`, if any. */
@@ -47,19 +56,37 @@ export const blindness = (s: Readonly<Soldier>): number => statusAmount(s, BLIND
 /** Seconds the whiteout still holds at full before it fades. */
 export const blindHold = (s: Readonly<Soldier>): number => statusOf(s, BLINDED)?.hold ?? 0;
 
+/** How deaf a bang left a soldier, 0..1 (the `deafened` status): the ringing and the muffle. */
+export const deafness = (s: Readonly<Soldier>): number => statusAmount(s, DEAFENED);
+
+/**
+ * The bearer's modifier `key` now: the product over its statuses of each
+ * one's mod scaled by its amount (1 + (m − 1) × min(amount, 1)). Exactly 1
+ * with no status that has that mod — so every reader is unchanged then.
+ */
+export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods): number {
+  let m = 1;
+  for (const inst of bearer.status) {
+    const mod = STATUSES.get(inst.id).mods?.[key];
+    if (mod !== undefined) m *= 1 + (mod - 1) * Math.min(1, inst.amount);
+  }
+  return m;
+}
+
 /**
  * Dose `bearer` with `amount` of status `id`, held `dose.hold` s (default:
  * the definition's hold × amount), met with a running one by the
- * definition's stack rule; it credits `dose.by` from now on. The instance, or
- * null when there is nothing to give.
+ * definition's stack rule; it credits `dose.by` from now on. Emits `status`.
+ * The instance, or null when there is nothing to give.
  */
-export function applyStatus(_ctx: SimContext, bearer: StatusBearer, id: StatusId, amount: number, dose: Dose): StatusInstance | null {
+export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId, amount: number, dose: Dose): StatusInstance | null {
   const def = STATUSES.get(id);
   if (!(amount > 0)) return null;
   const hold = dose.hold ?? amount * def.hold;
   let inst = statusOf(bearer, id);
   if (!inst) {
-    inst = { id, amount: 0, hold: 0, source: dose.source, by: dose.by, pulse: 0, carry: 0 };
+    // Its damage (if any) comes a pulse after it starts.
+    inst = { id, amount: 0, hold: 0, source: dose.source, by: dose.by, pulse: def.damage?.pulse ?? 0, carry: 0 };
     bearer.status.push(inst);
   }
   const dosed = Math.min(def.maxAmount, amount);
@@ -79,43 +106,47 @@ export function applyStatus(_ctx: SimContext, bearer: StatusBearer, id: StatusId
   }
   inst.source = dose.source;
   inst.by = dose.by;
+  ctx.emit("status", {
+    targetId: bearer.id,
+    status: id,
+    amount: inst.amount,
+    hold: inst.hold,
+    source: dose.source,
+    by: dose.by,
+    ...(dose.fromX !== undefined && dose.fromY !== undefined ? { fromX: dose.fromX, fromY: dose.fromY } : {}),
+  });
   return inst;
 }
 
-/** Every status off (a respawn: a fresh body). */
-export function clearStatuses(bearer: StatusBearer): void {
-  bearer.status.length = 0;
+/** End the bearer's status `id` now (`reason`: "cleansed" …); false if it had none. Emits `statusEnd`. */
+export function endStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId, reason: string): boolean {
+  const i = bearer.status.findIndex((inst) => inst.id === id);
+  if (i < 0) return false;
+  bearer.status = bearer.status.filter((_, k) => k !== i);
+  ctx.emit("statusEnd", { targetId: bearer.id, status: id, reason });
+  return true;
+}
+
+/** End every status that `tag` cleanses (a bandage: "bandage", a medkit: "medkit"). How many ended. */
+export function cleanse(ctx: SimContext, bearer: StatusBearer, tag: string): number {
+  const ending = bearer.status.filter((inst) => STATUSES.get(inst.id).cleansedBy.includes(tag));
+  for (const inst of ending) endStatus(ctx, bearer, inst.id, "cleansed");
+  return ending.length;
 }
 
 /**
- * The status phase: each bearer's statuses tick — soldiers in roster order
- * (the fallen too: what they keep fades while they are down), then entities
- * with statuses in id order. A status holds, then fades; at 0 it ends.
+ * Its bearer died: what does not outlast death ends (burning, bleeding …);
+ * what does stays and fades while it is down (the whiteout, the ringing).
+ * A new list, so a status phase ticking the old one stops (the tick checks).
  */
-export function stepStatuses(ctx: SimContext): void {
-  for (const s of ctx.state.soldiers) if (s.status.length > 0) tickBearer(s);
-  for (const e of ctx.state.entities) {
-    const bearer = e as unknown as Partial<StatusBearer>;
-    if (!e.dead && bearer.status && bearer.status.length > 0) tickBearer(bearer as StatusBearer);
-  }
+export function endStatusesAtDeath(ctx: SimContext, bearer: StatusBearer): void {
+  const ending = bearer.status.filter((inst) => !STATUSES.get(inst.id).keepOnDeath);
+  if (ending.length === 0) return;
+  bearer.status = bearer.status.filter((inst) => STATUSES.get(inst.id).keepOnDeath);
+  for (const inst of ending) ctx.emit("statusEnd", { targetId: bearer.id, status: inst.id, reason: "death" });
 }
 
-function tickBearer(bearer: StatusBearer): void {
-  const list = bearer.status;
-  for (let i = 0; i < list.length; ) {
-    const inst = list[i]!;
-    tick(inst, TICK_DT);
-    if (inst.amount > 0) i++;
-    else list.splice(i, 1);
-  }
-}
-
-/** One tick of one status: it holds, then fades (a decay of 0 ends it as the hold does). */
-function tick(inst: StatusInstance, dt: number): void {
-  if (inst.hold > 0) {
-    inst.hold = Math.max(0, inst.hold - dt);
-    return;
-  }
-  const decay = STATUSES.get(inst.id).decay;
-  if (inst.amount > 0) inst.amount = decay > 0 ? Math.max(0, inst.amount - decay * dt) : 0;
+/** Every status off at once, silently (a respawn: a fresh body; its `spawn` says so). */
+export function clearStatuses(bearer: StatusBearer): void {
+  bearer.status = [];
 }

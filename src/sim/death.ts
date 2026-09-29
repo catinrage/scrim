@@ -1,14 +1,15 @@
 /**
  * A soldier's death (PLAN §4) — the game's rules for it, apart from the
- * damage that caused it (sim/damage.ts): the reload and scope stop, the body
- * stops where it stands, the score counts it (not for teammates or
- * yourself), the respawn clock starts (sim/respawn.ts brings it back), and
- * the gun in hand flies loose along the killing blow, a little to one side,
- * clear of the body. The foundation's Sandbox mode takes the scoring and the
+ * damage that caused it (sim/damage/damage.ts): the reload and scope stop,
+ * the body stops where it stands, the score counts it (not for teammates or
+ * yourself), the respawn clock starts (sim/respawn.ts brings it back), the
+ * statuses that do not outlast death end, and the gun in hand flies loose
+ * along the killing blow, a little to one side, clear of the body. The foundation's Sandbox mode takes the scoring and the
  * flung gun as its `onKill` (docs/design/foundation.md §3.9).
  */
 import type { SimContext } from "./context";
 import { shownSource, type DamageInfo } from "./damage/damage";
+import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";
@@ -54,6 +55,8 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
     headshot: info.headshot ?? false,
     damageType: info.type,
   });
+  // Burning, bleeding … end with it; the whiteout and the ringing fade while it is down (sim/damage/status.ts).
+  endStatusesAtDeath(ctx, victim);
   dropOnDeath(ctx, victim, info.angle);
 }
 

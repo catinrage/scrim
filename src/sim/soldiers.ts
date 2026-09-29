@@ -6,7 +6,7 @@ import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
 import { ITEMS } from "./content";
-import { clearStatuses } from "./damage/status";
+import { clearStatuses, statusMod } from "./damage/status";
 import type { GameMap } from "./game-map";
 import type { ItemDef } from "./items/types";
 import type { SpawnPoint } from "./map-types";
@@ -99,8 +99,8 @@ export function moveSoldier(
   dt: number,
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
-  // Crouched: slower still, walking or not (sim/stance.ts).
-  const top = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false));
+  // Crouched: slower still, walking or not (sim/stance.ts); a status may speed it up or slow it (sim/damage/status.ts: 1 with none).
+  const top = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false)) * statusMod(s, "speed");
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
     steer(s, cmd.moveX, cmd.moveY, top, dt);
   } else {

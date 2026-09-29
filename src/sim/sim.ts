@@ -21,7 +21,7 @@ import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
-import { stepStatuses } from "./damage/status";
+import { stepStatuses } from "./damage/status-phase";
 import { createHooks, type SimHooks } from "./hooks";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
@@ -55,7 +55,7 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
  * What else runs in each phase of the tick, before its entities step: the
- * status effects (sim/damage/status.ts: the soldiers', then any entity's),
+ * status effects (sim/damage/status-phase.ts: the soldiers', then any entity's),
  * and the smoke clouds, not yet on the entity store. The phases keep the
  * order of before the store: loose weapons, racks, dummies, statuses (the
  * flash's whiteout fading), grenades, smoke.

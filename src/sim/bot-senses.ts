@@ -17,14 +17,15 @@
  *   heard lands in the brain — the state — at once): enemy gunfire, running
  *   footsteps (walking is silent; rain and wind mask them: `rules.stepHearing`)
  *   and explosions within their ranges, through walls, send a bot that is not
- *   fighting to search there. A blow from an
+ *   fighting to search there; a deafened bot's ranges shrink by its hearing
+ *   mod (sim/damage/status.ts). A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
 import { BLIND, sightScale } from "./bot-blind";
 import type { SimContext } from "./context";
-import { blindness } from "./damage/status";
+import { blindness, statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
@@ -156,7 +157,8 @@ function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: n
   if (!src) return;
   for (const b of st.soldiers) {
     if (!b.bot || !b.alive || b.team === src.team || b.bot.mode === "engage") continue;
-    if (Math.hypot(b.x - x, b.y - y) <= range) investigate(b.bot, x, y);
+    // Deafened, it hears less far (sim/damage/status.ts: 1 with no status).
+    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing")) investigate(b.bot, x, y);
   }
 }
 
