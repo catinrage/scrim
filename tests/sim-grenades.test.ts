@@ -12,7 +12,7 @@ import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, holdSlot, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";
-import { addGrenade, dummies, grenades } from "./world-fixtures";
+import { addGrenade, clouds, dummies, grenades } from "./world-fixtures";
 import { FUSE, PHYS } from "./sim-yards";
 
 /** HE damage (whole points) at `reach` m from the body: the HE blast's. */
@@ -187,7 +187,7 @@ describe("fuses", () => {
     expect(rest).toMatchObject({ grenadeId: g.id, kind: "smoke" });
     expect(smoke.at).toBe(rest.at);
     expect(smoke).toMatchObject({ grenadeId: g.id, radius: SMOKE_RADIUS, duration: SMOKE_DURATION });
-    expect(sim.state.smokes).toEqual([expect.objectContaining({ id: smoke.smokeId, radius: SMOKE_RADIUS, duration: SMOKE_DURATION })]);
+    expect(clouds(sim)).toEqual([expect.objectContaining({ id: smoke.smokeId, radius: SMOKE_RADIUS, duration: SMOKE_DURATION })]);
   });
 
   test("...or after 1.5 s at most, even still rolling", () => {
@@ -205,13 +205,13 @@ describe("smoke clouds", () => {
     place(sim, "smoke", 12.5, 1.5, { fuse: 0 });
     const early = runTicks(sim, ticks(2.5));
     const id = of(early, "smoke")[0]!.smokeId;
-    const sees = () => lineOfSight(sim.map, sim.state.smokes, 5.5, 1.5, 19.5, 1.5);
+    const sees = () => lineOfSight(sim.map, clouds(sim), 5.5, 1.5, 19.5, 1.5);
     expect(sees()).toBe(false);
     runTicks(sim, ticks(11.5));
     expect(sees()).toBe(false);
     const late = runTicks(sim, ticks(SMOKE_DURATION - 14 + 0.1));
     expect(of(late, "smokeEnd")).toEqual([expect.objectContaining({ smokeId: id })]);
-    expect(sim.state.smokes).toHaveLength(0);
+    expect(clouds(sim)).toHaveLength(0);
     expect(sees()).toBe(true);
   });
 });

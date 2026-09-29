@@ -30,9 +30,23 @@ const SPLASH: SplashLook = { spread: 0.4, wound: 0.16, count: 90, size: 0.014, m
 const MAGNUM: SplashLook = { spread: 0.46, wound: 0.24, count: 150, size: 0.018, mist: 0.9, core: 0.75, drips: [3, 5], dripLength: [0.35, 1.0], dripWidth: 0.009, foot: 0.36, footChance: 1 };
 
 /** A pistol's shots: its flash (size, stretch), light, kick and shake, casing and magazine; a wisp of smoke, a tracer. */
-function shots(o: { flash: number; stretch: number; light: number; reach: number; kick: number; shake: number; casing?: { width: number; stretch: number; color?: RGB } | null; mag?: { width: number; stretch: number } | null; smoke?: number; tracer?: number; splash?: SplashLook }): GunLook {
+function shots(o: {
+  flash: number;
+  stretch: number;
+  light: number;
+  reach: number;
+  kick: number;
+  shake: number;
+  casing?: { width: number; stretch: number; color?: RGB } | null;
+  mag?: { width: number; stretch: number } | null;
+  smoke?: number;
+  tracer?: number;
+  splash?: SplashLook;
+  burst?: GunLook["burst"];
+}): GunLook {
   const c = o.casing === undefined ? { width: 0.023, stretch: 0.9 } : o.casing;
   return {
+    ...(o.burst ? { burst: o.burst } : {}),
     flash: o.flash,
     stretch: o.stretch,
     light: o.light,
@@ -91,7 +105,8 @@ export const CZ75_LOOK = pistol("cz75-auto", shots({ flash: 0.28, stretch: 1.4, 
 
 export const DEAGLE_LOOK = pistol(
   "deagle",
-  shots({ flash: 0.46, stretch: 1.6, light: 1.5, reach: 7.5, kick: 0.2, shake: 0.12, casing: { width: 0.03, stretch: 1.05 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 3, tracer: 1.2, splash: MAGNUM }),
+  // A fireball: two more tongues either side of the long one.
+  shots({ flash: 0.46, stretch: 1.6, light: 1.25, reach: 6.5, kick: 0.2, shake: 0.12, casing: { width: 0.03, stretch: 1.05 }, mag: { width: 0.045, stretch: 1.1 }, smoke: 3, tracer: 1.2, splash: MAGNUM, burst: { tongues: 2, spread: 0.45, size: 0.5 } }),
   DEAGLE_SHOT,
   { sound: { ...PISTOL_SOUND, shot: DEAGLE_SHOT, reload: { light: 1.1, bolt: "slide" }, clatter: 0.85 } },
 );
@@ -99,7 +114,8 @@ export const DEAGLE_LOOK = pistol(
 /** No brass after a shot: the empties stay in the cylinder until a reload swings it out and dumps all eight. */
 export const R8_LOOK = pistol(
   "r8-revolver",
-  { ...shots({ flash: 0.48, stretch: 1.1, light: 1.6, reach: 7.5, kick: 0.19, shake: 0.11, casing: null, mag: null, smoke: 3, tracer: 1.2, splash: MAGNUM }), dump: { count: 8, width: 0.026, stretch: 1.05, color: BRASS } },
+  // A round, ragged flash: the magnum's star and the cylinder gap's spurts out either side.
+  { ...shots({ flash: 0.48, stretch: 1.1, light: 1.3, reach: 6.5, kick: 0.19, shake: 0.11, casing: null, mag: null, smoke: 3, tracer: 1.2, splash: MAGNUM, burst: { tongues: 2, spread: 1.3, size: 0.42 } }), dump: { count: 8, width: 0.026, stretch: 1.05, color: BRASS } },
   R8_SHOT,
   {
     reload: "cylinder",

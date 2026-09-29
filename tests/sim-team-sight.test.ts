@@ -17,6 +17,7 @@ import { inView, sightingOf, SPOTTED, stepTeamSight, teamSees } from "../src/sim
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
 import { addAt, of, RANGE, runTicks } from "./sim-fixtures";
+import { addCloud } from "./world-fixtures";
 import { ARENA, PHYS } from "./sim-yards";
 
 /** The physics yard (sim-yards.ts): crates at x 6–8, y 3–5 (0.95 m); a tall wall at x 16, y 4–9. */
@@ -73,10 +74,10 @@ describe("who a team sees", () => {
     const sim = yard();
     addAt(sim, 12.5, 2.5, { team: 0 });
     const enemy = addAt(sim, 20.5, 2.5, { team: 1, aim: Math.PI });
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 16.5, y: 2.5, age: 5, duration: 16.25, radius: 3.5, carves: [] });
+    const cloud = addCloud(sim, { x: 16.5, y: 2.5, age: 5, duration: 16.25, radius: 3.5 });
     step(sim);
     expect(teamSees(sim.state, 0, enemy.id)).toBe(false);
-    sim.state.smokes.length = 0;
+    sim.world.remove(cloud, "removed");
     step(sim);
     expect(teamSees(sim.state, 0, enemy.id)).toBe(true);
   });

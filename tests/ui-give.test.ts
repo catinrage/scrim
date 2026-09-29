@@ -12,6 +12,7 @@ import { RIFLES } from "../src/sim/content/arsenal/rifles";
 import { held } from "../src/sim/items/inventory";
 import type { ItemDef } from "../src/sim/items/types";
 import { TEST_PREFIX } from "../src/sim/registry";
+import { hudModel, modeLabel } from "../src/ui/format";
 import { familyOf, giveFamilies, GIVE_FAMILIES, OTHER_FAMILY } from "../src/ui/give-picker";
 import { addAt, belt, rangeSim, setBelt, slotItem, SLOT } from "./sim-fixtures";
 
@@ -112,5 +113,22 @@ describe("giving and refilling (the sandbox actions the picker calls)", () => {
     sim.refill(s.id);
     expect(seen).toEqual([]);
     expect(s.hand).toBe(hand);
+  });
+});
+
+describe("the HUD names a gun's mode", () => {
+  test("the FAMAS on auto or in bursts, the M4A1-S suppressed or bare; nothing for a gun with one mode", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5.5, 4.5);
+    sim.give(s.id, "famas");
+    expect(hudModel(s, sim.rules).mode).toBe("Auto");
+    held(s)!.mode = 1;
+    expect(hudModel(s, sim.rules).mode).toBe("Burst");
+    sim.give(s.id, "m4a1s");
+    expect(modeLabel(s)).toBe("Suppressed");
+    held(s)!.mode = 1;
+    expect(modeLabel(s)).toBe("Bare");
+    sim.give(s.id, "ak47");
+    expect(hudModel(s, sim.rules).mode).toBe("");
   });
 });

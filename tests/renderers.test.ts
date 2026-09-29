@@ -18,7 +18,7 @@ import { entityKinds } from "../src/sim/world/kinds";
 import { harness } from "./effects-fixtures";
 import { ROCKET, RPG } from "./projectile-fixtures";
 import { RANGE_DEF } from "./sim-fixtures";
-import { addGrenade, addPickup, dummies, pickups, racks } from "./world-fixtures";
+import { addCloud, addGrenade, addPickup, clouds, dummies, pickups, racks } from "./world-fixtures";
 
 const stats = () => DEBUG_EXT.entities!.stats!() as { drawn: Record<string, number>; hidden: number; held: Record<string, number> };
 const models = (list: readonly EntityDraw[]) => list.filter((e) => e.shader === "model");
@@ -91,7 +91,7 @@ describe("the entities system", () => {
     const h = harness({ entities: true });
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     const g = addGrenade(h.ctx.sim, "he", 5.5, 8.5, { owner: me.id, team: 0, z: 1, vx: 5, vz: 1, fuse: 1, angle: 0.3, spinRate: 5 });
-    h.ctx.sim.state.smokes.push({ id: 901, x: 12.5, y: 12.5, originX: 12, originY: 12.2, age: 4, duration: 16.25, radius: 3.5, carves: [] });
+    addCloud(h.ctx.sim, { x: 12.5, y: 12.5, originX: 12, originY: 12.2, age: 4, duration: 16.25, radius: 3.5 });
     const view = h.build();
     const bodies = models(view.entities);
     expect(bodies).toHaveLength(2);
@@ -150,10 +150,10 @@ describe("the entities system", () => {
       for (let i = 0; i < 8; i++) h.step();
     }
     // Every grenade went off: the smoke clouds' canisters are kept, nothing else.
-    expect(sim.state.smokes.length).toBeGreaterThan(0);
-    expect(stats().held.projectile).toBe(sim.state.smokes.length);
+    expect(clouds(sim).length).toBeGreaterThan(0);
+    expect(stats().held.projectile).toBe(clouds(sim).length);
     for (let i = 0; i < 64 * 20; i++) h.step();
-    expect(sim.state.smokes).toHaveLength(0);
+    expect(clouds(sim)).toHaveLength(0);
     expect(stats().held.projectile).toBe(0);
     h.build();
     expect(stats().held.dummy).toBe(dummies(sim).length);
@@ -168,12 +168,12 @@ describe("the entities system", () => {
     addGrenade(sim, "smoke", 8.5, 8.5, { owner: me.id, team: 0, fuse: 3, vx: 3, angle: 0.4 });
     /** The grenade's model as last drawn (its parameters: the draw list reuses its records). */
     let last: Float32Array | null = null;
-    for (let i = 0; i < 64 * 3 && sim.state.smokes.length === 0; i++) {
+    for (let i = 0; i < 64 * 3 && clouds(sim).length === 0; i++) {
       const drawn = models(h.build().entities)[0];
       if (drawn) last = drawn.params.slice();
       h.step();
     }
-    expect(sim.state.smokes).toHaveLength(1);
+    expect(clouds(sim)).toHaveLength(1);
     expect(last).not.toBeNull();
     const can = models(h.build().entities)[0]!;
     // Its yaw (uP[0].w), pitch (uP[1].y: lying, 0) and roll (uP[1].z) as last drawn.

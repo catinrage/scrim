@@ -33,6 +33,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { SMOKE_BLOCKS_SIGHT } from "../src/sim/smoke";
 import { Sim } from "../src/sim/sim";
 import { EYE_HEIGHT } from "../src/sim/types";
+import { addCloud } from "./world-fixtures";
 
 /** A small map: '.' floor, 'n' low crate (0.95 m), '#' wall (2.2 m), 'H' tall (3 m); a spawn on the first floor tile. */
 function grid(rows: string[]): GameMap {
@@ -277,7 +278,7 @@ describe("Visibility (ctx.visibility)", () => {
     const me = s.soldier(id)!;
     me.x = SPOTS.courtyard.x;
     me.y = SPOTS.courtyard.y;
-    s.state.smokes.push({ id: 77, x: me.x + 4, y: me.y, age: 6, duration: 15, radius: 2, carves: [] });
+    addCloud(s, { x: me.x + 4, y: me.y, age: 6, duration: 15, radius: 2 });
     const v = new Visibility();
     v.update(s, id, { ...DEFAULT_SETTINGS, fogOfWar: true });
     expect(v.smokes).toHaveLength(1);

@@ -209,6 +209,15 @@ run in parallel.
     side and shows its profile), the originals kept a line away; the format ready for vehicles and emplacements (a
     hull, wheels, a turret turning about its pivot, a gun pitching with it, lights: `show-turret`). Scenarios
     `models`, `arsenal`, `arsenal-perf`.
+  - [x] P7c Entity renderers: the world's entities drawn by kind (`src/client/renderers/`: one renderer per kind in
+    per-track lists, `ENTITY_RENDERERS`; the `entities` client system walks the world, interpolates, applies the fog
+    of war once and drops what a renderer keeps per entity with its entity): training dummies and weapons on the floor
+    as before; a rack's gun is its item's model lying on the rack, and an empty rack shows empty until it refills;
+    thrown grenades are their items' models — tumbling end over end in flight, dropping onto their side as they land,
+    rolling across their path or lying flat where they flopped, settling from one pose to the next — with their
+    footprints cast along the sun, and a smoke grenade's canister lies under its cloud as it came to rest; what flies
+    without a model is a plain shell. The effects keep the arc, the trails and the glints. Scenarios `renderers`,
+    `renderers-perf` (foundation §5.2 P7c, with the recipe for drawing a new entity kind)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)
@@ -228,21 +237,48 @@ run in parallel.
   then they show on the radar and in the tests only.
 
 ### Phase 3 — Guns (CS2-style arsenal)
-- [ ] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver
+- [x] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver — CS2's
+  damage, rates, magazines, reloads, draw and run speeds (4.9 m/s; the Deagle 4.75, the R8 4.6), calibres (9 mm,
+  .45, .357 SIG, 5.7, .50 AE, .44 Magnum), range modifiers as falloff per 10 m, its armour penetration
+  (`armourPierce`: through kevlar the Five-SeveN and the Tec-9 kill in four body rounds, a Glock in eight). A body's
+  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 12 m and two body hits to
+  35 m; the R8 (86, falloff 0.95) one centre hit to 22 m, but its hammer comes back for 0.4 s before each aimed round
+  (a charge that goes off as it fills, the model's hammer drawn back with it, its click) — Alt fans it, a round a
+  quarter second, wide and wild. The USP-S kills in three body rounds to any range, suppressed (a spark of a flash, no
+  light, a faint tracer, a cough 10 dB under a Glock, bots hear it within 10 m); Alt screws its can off or on over
+  1.2 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
+  kicking; drawn without the can, dropped without it). The Glock's selector on Alt (bursts of three at 1100 rpm, a
+  half-second's rest). The CZ75-Auto sprays twelve in 1.2 s; the Tec-9 spams, steady on the move. Every pistol a
+  learnable recoil pattern with seeded jitter and the Sidearm's spam penalty (`perShot` bloom); bot hints. Models of
+  parts at real proportions: the Glock's boxy slide on a polymer frame, the USP-S's long ribbed can, the P2000's
+  chamfered nose and hammer, the P250's slanted nose on a grey grip module, the Five-SeveN's slim slide over a flat
+  dark earth frame, the Tec-9's vented shroud and magazine ahead of the guard (the off hand holds it), the CZ75-Auto's
+  compensator and spare magazine (held likewise), the stainless Desert Eagle's railed triangular barrel, the R8's
+  fluted steel cylinder ahead of the hand, top rail and walnut grip. Each its own flash, kick, brass (the 5.7's
+  long and pale; none from the R8, whose cylinder reload — muzzle up, swung out, the eight empties spilling, a
+  speedloader, snapped shut — dumps them) and voice (the Five-SeveN's whip, the Tec-9's crackle, the Deagle's boom,
+  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: "Glock-18 · Burst"). The looks follow
+  a gun's mode (`ItemLook.modes`, `lookOf(item, mode)`: shots say theirs) — the M4A1-S uses them too
+  ([arsenal-pistols](../tests/arsenal-pistols.test.ts),
+  [arsenal-pistols-mechanics](../tests/arsenal-pistols-mechanics.test.ts),
+  [arsenal-pistols-looks](../tests/arsenal-pistols-looks.test.ts), scenario `arsenal-pistols`)
 - [x] SMGs: MAC-10, MP9, MP7, MP5-SD, UMP-45, P90, PP-Bizon — CS2's damage, rates, magazines and reloads, speeds
   from its units and range modifiers at the rifles' scale, after 4 m of full damage: deadly close (a spray kills
   within 0.3 s at 4 m; running at full speed each kills faster than the Carbine at 8 m — a third of a rifle's moving
   penalty), weak far (first rounds true but in a cone 5–9× a rifle's, patterns that start slow and then walk a spray
-  off, 7–9 body rounds by 30 m where the Carbine needs 4; its bursts win there). The UMP-45 kills in three .45
-  rounds up close, the MAC-10's spray swings hardest, the MP5-SD's barely: it is suppressed — a pinprick flash, no
-  light, a faint tracer and never a bright one, a whisper 11 dB under the Carbine, heard by bots only within 10 m
-  (`SENSES.hearSilenced`: any silenced gun). Bot hints: they close in to ~10 m and keep the SMG, not the sidearm, at
-  30 m. Models: the MAC-10's steel box, strap and wire stock, the MP9's tan two-tone and two grips, the MP7's rail
+  off, 7–9 body rounds by 30 m where the Carbine needs 4; its bursts win there). CS2's armour penetration
+  (`armourPierce`): through kevlar the MP7's 4.6 mm and the P90's 5.7 kill in six body rounds, the MP9 and the Bizon
+  in seven. The UMP-45 kills in three .45 rounds up close, the MAC-10's spray swings hardest, the MP5-SD's barely:
+  it is suppressed — the suppressed style, a pinprick flash, no light, a faint tracer and never a bright one, a
+  whisper 11 dB under the Carbine, heard by bots only within 10 m (`SENSES.hearSilenced`: any silenced gun). Bot
+  hints: they close in to ~10 m and keep the SMG, not the sidearm, at 30 m; one of each lies on Dust Valley (the
+  MAC-10 in the bazaar, the P90 in the tunnel, the MP9 in the command post …). Models: the MAC-10's steel box,
+  strap and wire stock, the MP9's tan two-tone and two grips, the MP7's rail
   and sloped nose, the MP5-SD's fat can and drum sight, the UMP-45's grey box and smoked straight magazine, the
   P90's wedge shell, thumbhole and smoked top magazine showing its brass (its reload lifts it off the top: a well
   over the bore is worked from above), the Bizon's olive helix under the barrel; each its own voice (the MAC-10's
   buzz, the UMP-45's thump) and icon ([sim-smgs](../tests/sim-smgs.test.ts),
-  [looks-smgs](../tests/looks-smgs.test.ts), scenario `arsenal-smgs`)
+  [sim-smgs-feel](../tests/sim-smgs-feel.test.ts), [looks-smgs](../tests/looks-smgs.test.ts), scenario `arsenal-smgs`)
 - [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
   terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
   3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past
@@ -251,7 +287,25 @@ run in parallel.
   (`SoundLook.cycleTone`); models: a polymer Nova, the XM1014's gas pistons, a bird's-head Sawed-Off with its shell
   saddle, the MAG-7's box in its grip ([arsenal-shotguns](../tests/arsenal-shotguns.test.ts), scenarios
   `arsenal-long`, `arsenal-shotguns`)
-- [ ] Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000
+- [x] Rifles: Galil AR, FAMAS, AK-47, M4A4, M4A1-S, SG 553, AUG, FN F2000 — CS2's damage, rates, magazines,
+  reserves and reloads, speeds from its units (225 → the Carbine's 4.7 m/s), its range modifiers at this game's
+  scale (^1.34: the M4A4's 0.97 is the Carbine's 0.96 per 10 m), loaded weights, CS2's armour penetration
+  (`armourPierce`): unarmoured the AK and the M4A1-S kill in three body rounds (0.2 s), the rest in four; through
+  100 kevlar CS2's armoured chest shots (AK, M4A1-S, SG 553, AUG 4; M4A4, Galil, FAMAS 5), the AK's centre hits
+  still three; the AK keeps its three-round kill to 26 m, the M4A1-S to its range, the FAMAS falls to five by 40 m.
+  Each a learnable sway a magazine long (`sway`: the climb of CS2's sprays as a drift, then its swings; the AK's the
+  widest, the M4A1-S's the softest) with seeded jitter; first-shot accuracy in CS2's order. The FAMAS's selector on
+  Alt (three-round bursts, tight); the SG 553 and the AUG scope on Alt; the M4A1-S suppressed as it comes (a faint
+  trace, bots hear it within 10 m) and its can screwed off or on over 1.6 s (bare: an M4's flash and bark, less
+  reach, more kick; drawn without the can). Bot hints (the AK's bursts short, the scoped rifles opening fire from
+  78 m). Models of parts: the AK's walnut, stamped receiver and banana magazine, the M4A4's quad rail, foregrip and A2
+  sight, the M4A1-S's slim handguard and long can, the Galil's skeleton stock, bent handle and sight tower, the
+  FAMAS's carrying handle and folded bipod, the SG 553's amber magazine and scope on rings, the AUG's green shell,
+  loop guard and foregrip, the F2000's sculpted sand shell, optic and forward chute; each its own flash, casings (the
+  AK's steel), voice (the AK's harsh doubled crack, the M4A4's bark, the M4A1-S's thump) and icon; on Dust Valley's
+  racks and item spawns ([sim-rifles](../tests/sim-rifles.test.ts), [looks-rifles](../tests/looks-rifles.test.ts),
+  scenarios `arsenal-rifles`, `arsenal-rifles-perf`: the entities pass 0.35 ms at play zoom with six rifles in hand
+  and twelve on the floor, as with the Carbine's port)
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
   and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
   the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
@@ -263,7 +317,11 @@ run in parallel.
   barrel, the G3's classic lines and drum sight, the SCAR's railed flat-dark-earth upper
   ([arsenal-snipers](../tests/arsenal-snipers.test.ts), scenarios `arsenal-long`, `arsenal-snipers`)
 - [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
-- [ ] Sandbox "give weapon" loadout picker; racks and spawns for the new guns
+- [x] Sandbox "give weapon" loadout picker; racks and spawns for the new guns — the F1 panel's Give group
+  (`ui/give-picker.ts`): every item from `ITEMS` by family (by tag, else category; a family's new guns show up by
+  themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
+  silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
+  (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
 
 ### Phase 4 — Melee and special weapons
 - [ ] Machete · chainsaw (continuous, revving)

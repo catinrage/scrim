@@ -8,10 +8,13 @@
 import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
+import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier, type ItemInstance } from "../sim/items/inventory";
+import { modeOf } from "../sim/items/modes";
+import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
 import { heldItem } from "../sim/loadout";
+import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
@@ -99,6 +102,18 @@ export interface HudModel {
   heat: number;
   /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
   overheated: boolean;
+  // appended (Phase 3: guns with modes)
+  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Bare"); "" when not. */
+  mode: string;
+}
+
+/** An item's mode as the HUD names it: its id, capitalised ("burst" → "Burst"); "" for an item with one mode or none. */
+export function modeLabel(s: Carrier): string {
+  const it = held(s);
+  const modes = it ? ITEMS.get(it.def).modes : undefined;
+  if (!it || !modes || modes.length < 2) return "";
+  const id = modes[it.mode]?.id ?? "";
+  return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -161,6 +176,12 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
   return out;
 }
 
+/** An item's name, and the mode it is in when its modes are labelled ("Glock-18 · Burst"). */
+export function nameInMode(def: ItemDef, item: Pick<ItemInstance, "mode"> | null): string {
+  const label = modeOf(def, item)?.label;
+  return label ? `${def.name} · ${label}` : def.name;
+}
+
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   const item = heldItem(s);
@@ -176,7 +197,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
     weapon: heldIcon(s),
-    weaponName: def.name,
+    weaponName: nameInMode(def, item),
     slot: handCategory(s),
     hasAmmo,
     mag,
@@ -192,6 +213,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     crouch: s.alive ? s.crouch : 0,
     heat: item && def.heat ? item.heat : -1,
     overheated: !!item && item.locked,
+    mode: modeLabel(s),
   };
 }
 
@@ -202,8 +224,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, reload: -1 };
 }
 
 /**
@@ -330,7 +352,16 @@ export function hipRingPixels(hip: boolean, cone: number, dist: number, view: { 
 // ------------------------------------------------------- sandbox status
 
 /** The sandbox settings that change how the game plays, as short labels for the HUD (none at the defaults). */
-export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWar: boolean; botsAi: boolean; botsFire: boolean; infiniteAmmo: boolean; friendlyFire?: boolean }): string[] {
+export function sandboxStatus(s: {
+  slowMotion: number;
+  godMode: boolean;
+  fogOfWar: boolean;
+  botsAi: boolean;
+  botsFire: boolean;
+  infiniteAmmo: boolean;
+  friendlyFire?: boolean;
+  botDifficulty?: string;
+}): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
   if (s.godMode) out.push("God mode");
@@ -339,6 +370,7 @@ export function sandboxStatus(s: { slowMotion: number; godMode: boolean; fogOfWa
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");
   else if (!s.botsFire) out.push("Bots hold fire");
+  if (s.botDifficulty !== undefined && s.botDifficulty !== DEFAULT_DIFFICULTY) out.push(`${difficultyById(s.botDifficulty).name} bots`);
   return out;
 }
 
