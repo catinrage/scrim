@@ -40,8 +40,8 @@ const SSG08_SOUND: SoundLook = {
   shot: {
     // A whip crack: the sharpest transient of the rifles, a lighter body, a short roll.
     crack: { freq: 5200, decay: 0.006, gain: 1.9 },
-    body: { freq: 1350, to: 520, q: 0.85, decay: 0.1, gain: 1.95 },
-    thump: { f0: 110, f1: 44, decay: 0.13, gain: 0.62 },
+    body: { freq: 1350, to: 520, q: 0.85, decay: 0.1, gain: 2.15 },
+    thump: { f0: 110, f1: 44, decay: 0.13, gain: 0.7 },
     tail: { freq: 820, to: 220, decay: 0.95, gain: 0.36 },
     roll: { at: 0.2, freq: 520, decay: 0.75, gain: 0.14 },
   },
@@ -62,7 +62,7 @@ const AWP_SOUND: SoundLook = {
     body: { freq: 820, to: 260, q: 0.65, decay: 0.21, gain: 2.35 },
     thump: { f0: 66, f1: 26, decay: 0.3, gain: 1.15 },
     tail: { freq: 540, to: 120, decay: 1.55, gain: 0.54 },
-    roll: { at: 0.32, freq: 360, decay: 1.4, gain: 0.3 },
+    roll: { at: 0.32, freq: 360, decay: 1.4, gain: 0.34 },
   },
   cycle: "bolt",
   cycleDelay: 0.5,

@@ -190,14 +190,10 @@ export class FxEnv {
   readonly muzzles = new Map<number, { x: number; y: number; z: number }>();
   /** When each bullet hole still on a wall was made (effects-impacts keeps them bounded). */
   readonly markTimes: number[] = [];
-  /** Last heading of each grenade by id: it keeps it once it stops rolling. */
-  readonly headings = new Map<number, number>();
   /** Full-screen flashes (a blast close by): colour, peak amount, age and life. */
   readonly screenFlashes: { color: RGB; amount: number; age: number; life: number }[] = [];
   /** Freeze the next frame as the flashbang afterimage. */
   captureAfterimage = false;
-  /** Each smoke cloud's canister, by smoke id: which way it lies, and what was thrown (its look draws it). */
-  readonly canisters = new Map<number, { heading: number; item: string }>();
   /** Game seconds since the system started. */
   time = 0;
   /** How dark it is (0 day .. 1 night, client/sky darkness): flash lights stand out less against the sun. */
@@ -263,10 +259,8 @@ export class FxEnv {
     this.nearMiss.clear();
     this.muzzles.clear();
     this.markTimes.length = 0;
-    this.headings.clear();
     this.screenFlashes.length = 0;
     this.captureAfterimage = false;
-    this.canisters.clear();
   }
 
   /** A soldier as a side (null when there is none: a dummy, a departed bot): whose an effect is, for the fog of war. */

@@ -114,11 +114,15 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
   shader, on a sand-lit disc), its name, four swatches and its description on hover; ← / → and the d-pad move along
   a row. `settings.skinRaiders` / `skinTaskForce` (appended; ids), remembered with the preferences (`CHOICE_PREFS`);
   `Game` adds the player in its pick and `applySettings` dresses it (`pickedSkin`), so a pick shows at once.
-- **One table** (`client/rig/skins.ts` `SKINS`): names, notes, part styles (`HEAD`, `TORSO`, `PACK`, `CAMO`),
-  colours in linear light, the torso's size. The shader's tables are generated from it
-  (`render/glsl/entity-soldier-skins.ts`), and the menu's figures and swatches read it.
-- **The shader** (`entity-soldier.ts`, `-parts.ts`, `-heads.ts`, `-skins.ts`): the draw passes the skin in
-  `uP[2].z`; `palette()` picks the look (`SKIN_K` = team × 4 + skin), and the styles branch on it — uniform per draw,
+- **One table** (`client/rig/skins.ts`: the kits `RAIDERS`, `TASK_FORCE`): names, notes, part styles (`HEAD`,
+  `TORSO`, `PACK`, `CAMO`), colours in linear light, the torso's size. Since foundation P6a a team's look
+  (`client/looks/team-looks.ts` `TEAM_LOOKS`: its colour, ring paint, sleeve shade and the kits it wears) says who
+  wears which; the shader's tables are generated from the looks' kits in order (`render/glsl/entity-soldier-skins.ts`:
+  a palette row per kit), and the menu's figures and swatches read them.
+- **The shader** (`entity-soldier.ts`, `-parts.ts`, `-heads.ts`, `-skins.ts`): the draw passes the body's palette row
+  in `uP[0].z` (its team look's first row + its skin, `paletteRow`: raiders 0–3, task force 4–7); `palette()` reads the
+  row's team colour and sleeve shade (`SK_TEAM`, `SK_SLEEVE`) and picks the look (`SKIN_K` = the row; before P6a:
+  team × 4 + skin), and the styles branch on it — uniform per draw,
   so a body takes one path. Two things keep the program lean: the palette is read from the tables where it is used
   (copied into globals, the colours stayed live in registers through the whole shader and cost every pixel ~5 %),
   and the limbs are drawn in loops the compiler keeps rolled, with one two-layer camo pattern (`camo()`, shaped per
@@ -175,7 +179,7 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
 | `client/rig/death.ts`, `dummy.ts` | The fall along the killing blow, short of walls (`FallLay`, `fallLayout`, `bleedAlong`); the dummy's wobble, fall and rise |
 | `client/rig/fall-room.ts` | `layFall`, `roomAlong`: how a body goes down on its own floor (the room along the blow, turns along a wall, the room behind and beside it); `FALL_ROOM` |
 | `client/rig/fallen.ts` | Where each fallen body lies, published for the effects (`publishFallen`, `fallenAt`); `lyingPoint`, where the fog of war judges a fallen body |
-| `client/rig/skins.ts` | The team skins' one table: `SKINS`, `ALL_SKINS`, `HEAD` / `TORSO` / `PACK` / `CAMO`, `TEAM_COLOR`, `skinLook`, `skinIndex`, `skinIds`, `pickedSkin` |
+| `client/rig/skins.ts` | The kits: `RAIDERS`, `TASK_FORCE`, the N-team proofs' `MILITIA` (the raiders' kits in emerald), `HEAD` / `TORSO` / `PACK` / `CAMO`, the team colours `RAIDERS_COLOR` / `TASK_FORCE_COLOR` / `MILITIA_COLOR` (which team wears which, and the lookups — `skinOf`, `skinIndex`, `pickedSkin` —, are `client/looks/team-looks.ts`'s, foundation P6a) |
 | `client/rig/space.ts` | `DRAW_SCALE`, `toBody`, `worldPoint`, `worldDir` (below) |
 | `client/rig/pack.ts` | `packPose` (the uExtra layout), `packShadow` (capsules), `QuadCover` / `coverPose` (the quad a body covers), `WEAPON_KIND` |
 | `client/rig/draw.ts` | `drawSoldier`, `drawShadow`, `drawDummy`, `drawDrop`, `addFlashlight`, `RING`, `ORDER`, `FLASHLIGHT`, `BodyBuffers` |
@@ -183,12 +187,12 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
 | `client/systems/soldiers.ts` | The system: one rig per soldier fed by the sim's events, falls laid out (`layFall`), fog of war (the fallen where they lie), corpses (with their skins), dummies, drops, flashlights; `__echo.ext.soldier` (`stats()`, `pose(id?)`, `shown(id?)`, `corpses()`, `fallen(id)`) |
 | `render/glsl/entity-soldier-common.ts` | `SOLDIER_PRELUDE`: the ray, body space (`setupBody`), analytic parts (`tube`, `ellipsoid`, `sphere`), `lay()` layering, the silhouette edge, `bodyOut()`, `darkness()` |
 | `render/glsl/entity-soldier.ts`, `-parts.ts`, `-heads.ts` | The soldier: boots, limbs (rolled loops), what is worn over the torso, the pack, the headgear per skin, the weapon in hand, rim |
-| `render/glsl/entity-soldier-skins.ts` | `SKIN_GLSL`: the skin tables generated from `client/rig/skins.ts`, `palette()` (`SKIN_K`; the palette read where used), `camo()` / `CAMO_SHAPE` |
+| `render/glsl/entity-soldier-skins.ts` | `SKIN_GLSL`: the palette generated from the team looks' kits (a row per kit, with its team's colour and sleeve shade: `SK_TEAM`, `SK_SLEEVE`, `PALETTE_ROWS`), `palette(row, night)` (`SKIN_K`; the palette read where used), `camo()` / `CAMO_SHAPE` |
 | `render/glsl/entity-soldier-shadow.ts` | Sun shadow, contact shadow, the ground ring |
 | `render/glsl/entity-weapon.ts` | `WEAPON_GLSL` (every weapon and grenade, in hand and held items) and `WEAPON_FS` (dropped weapons) |
 | `render/glsl/entity-dummy.ts` | The training dummy |
 | `tools/scenarios/soldier.ts`, `soldier-kit.ts`, `skins.ts`, `soldier-fall.ts` | Scenarios (below) and their helpers |
-| `sim/skins.ts` | `SKINS_PER_TEAM`, `DEFAULT_SKIN`, `validSkin`, `botSkin` (the sim's half of the skins) |
+| `sim/skins.ts` | `DEFAULT_SKIN`, `validSkin(skin, count)`, `botSkin(…, count)` (the sim's half of the skins; a team's count is its definition's `skins`, foundation P6a) |
 | `ui/kit-picker.ts`, `ui/kit-figure.ts`, `ui/css/kit.css` | Settings › Kit: the picker, a skin's top-down figure and swatches |
 
 ## Contracts
@@ -211,9 +215,10 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
   forward + bob, knee L + foot yaw L, knee R + foot yaw R, ankles, shoulders, elbows, hands, weapon grip + yaw,
   (kind, pitch, action travel, `MAG_STATE`). Weapon kinds (`WEAPON_KIND`): 1 carbine, 2 scattergun, 3 longshot,
   4 sidearm, 5 knife, 6 HE, 7 flash, 8 smoke.
-- **Entity parameters**: soldier `uP[0]` base x, y (world: where it stands, or where it lies fallen), team, local;
-  `uP[1]` time, alpha, seed, fallen; `uP[2]` rim, weapon light, skin. Shadow `uP[0]` base x, y, contact radius, ring (`RING`: 0 none, 1 team, 2 local);
-  `uP[1]` capsule count, alpha, team; uExtra: up to 8 capsules (A.xyz, r, B.xyz, 0; world). Dropped weapon
+- **Entity parameters**: soldier `uP[0]` base x, y (world: where it stands, or where it lies fallen), palette row,
+  local; `uP[1]` time, alpha, seed, fallen; `uP[2]` rim, weapon light, (free: was the skin), crouch. Shadow `uP[0]` base
+  x, y, contact radius, ring (`RING`: 0 none, 1 team, 2 local); `uP[1]` capsule count, alpha, (free: was the team),
+  crouch; `uP[2]` the ring's paint (its team look's `ring`); uExtra: up to 8 capsules (A.xyz, r, B.xyz, 0; world). Dropped weapon
   `uP[0]` x, y, z (lowest point), yaw; `uP[1]` kind. Dummy `uP[0]` x, y, facing, alpha; `uP[1]` tilt direction,
   tilt, time, seed.
 - **Depth** (`EntityDraw.depth`, new): soldiers, dummies and dropped weapons write their depth, so brass, a dropped
@@ -221,10 +226,12 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
   before this they were painted over any soldier standing above them). Their shaders discard empty pixels and
   write the floor's depth on their faint fringe and edge. Props and grenades do not set it.
 - **Fog of war**: an enemy the local eye cannot see (`ctx.visibility.canSeeSoldier`) fades out (14/s) with its
-  shadow; its body too, judged where it lies (`lyingPoint`); never the local player or a teammate. A flashlight's
+  shadow; its body too, judged where it lies (`lyingPoint`); never the local player or a friend (a teammate or an
+  ally: the sim's relations, `sim/teams/teams.ts`). A flashlight's
   light is kept (it spills, like explosion light).
-- **Skins**: `Soldier.skin` (sim), `SoldierLook.skin` → `uP[2].z`; the table is `client/rig/skins.ts` (append a
-  skin to a team's list, never reorder: the index is the sim's). `rig.onDeath(at, angle, lay?)`: a `FallLay` from
+- **Skins**: `Soldier.skin` (sim), `SoldierLook.row` (`paletteRow`) → `uP[0].z`, `SoldierLook.ring` → the shadow's
+  `uP[2]`; the kits are `client/rig/skins.ts`, a team's list its look's `skins` (append a kit to a team's list,
+  never reorder: the index is the sim's; a new team is a look appended to `TEAM_LOOKS`: four more palette rows). `rig.onDeath(at, angle, lay?)`: a `FallLay` from
   `layFall` (direction, room along, behind and beside); without one, the full fall along `angle`.
 
 ## Contract changes (for ARCHITECTURE.md)

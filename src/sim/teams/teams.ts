@@ -11,7 +11,7 @@
  * Every rule that asks "friend or foe?" asks here, never `a.team === b.team`
  * (tests/teams-lint.test.ts): rounds and blades pass friends unless friendly
  * fire is on (sim/items/targets.ts), so do blasts, the thrower aside
- * (sim/blast.ts); bots fight, hear and look back at enemies only
+ * (sim/projectiles/blast.ts); bots fight, hear and look back at enemies only
  * (sim/bot-senses.ts); a kill scores against an enemy only (sim/death.ts); a
  * team allied with itself shares what its members see (sim/team-sight.ts).
  *

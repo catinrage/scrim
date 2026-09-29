@@ -165,7 +165,7 @@ async function grenades(page: Page, snap: Snap, id: number): Promise<void> {
   const can: [number, number, number] = [cloud?.[0] ?? rolling[0], cloud?.[1] ?? rolling[1], 2.5];
   // The canister as the cloud starts, and as it thins out round it at the end.
   await atTimes(page, snap, "smoke-pop", can);
-  await hold(page, 14.9);
+  await hold(page, 15.6);
   await atTimes(page, snap, "smoke-thinning", can);
   const left = (await run(page, `JSON.stringify(${PROJECTILES}.map((e) => ({ def: e.def, resting: e.resting, x: +e.x.toFixed(2), y: +e.y.toFixed(2) })))`)) as string;
   console.log(`[renderers] grenades at rest: ${left}`);
