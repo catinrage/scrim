@@ -4,6 +4,7 @@
 
 .crosshair {
   --gap: 8px;
+  --ring: 0px;
   --len: max(7px, 0.45rem);
   --tick: #fff4e2;
   position: absolute;
@@ -55,6 +56,30 @@
 
 .ch-tick--e {
   transform: translate(calc(var(--gap) + var(--len) / 2 - 1px), calc(-1 * var(--len) / 2)) rotate(90deg);
+}
+
+/* The hip ring (an unscoped sniper): the whole of the spread at the pointer, wider the farther it aims. */
+.ch-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(2 * var(--ring));
+  height: calc(2 * var(--ring));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 236, 206, 0.62);
+  background: radial-gradient(circle, rgba(255, 179, 92, 0) 55%, rgba(255, 179, 92, 0.07) 100%);
+  box-shadow:
+    0 0 0 1px rgba(20, 10, 2, 0.34),
+    inset 0 0 0 1px rgba(20, 10, 2, 0.22),
+    0 0 12px rgba(255, 179, 92, 0.2);
+  opacity: 0;
+  transition: opacity 90ms linear;
+  pointer-events: none;
+}
+
+.crosshair.is-ring .ch-ring {
+  opacity: 1;
 }
 
 .ch-dot {

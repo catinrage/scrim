@@ -12,6 +12,7 @@ import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier
 import { modeOf } from "../sim/items/modes";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
+import type { SpreadDef } from "../sim/items/types";
 import { heldItem } from "../sim/loadout";
 import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
@@ -317,10 +318,35 @@ export const CROSSHAIR_MAX_GAP = 140;
  * perspective at `z` and the view (tiles tall over `screenH` pixels).
  */
 export function spreadPixels(cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
+  return Math.max(CROSSHAIR_MIN_GAP, Math.min(CROSSHAIR_MAX_GAP, spreadRadius(cone, dist, view, screenH, z)));
+}
+
+/** The lateral spread a cone of half-angle `cone` covers at `dist` metres (dist × tan(cone)), on screen (CSS px). */
+function spreadRadius(cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
   const world = Math.tan(Math.max(0, Math.min(1.2, cone))) * Math.max(0.5, dist);
   const k = view.height / Math.max(0.1, view.height - z);
-  const px = (world * k * screenH) / Math.max(1e-3, view.viewHeight);
-  return Math.max(CROSSHAIR_MIN_GAP, Math.min(CROSSHAIR_MAX_GAP, px));
+  return (world * k * screenH) / Math.max(1e-3, view.viewHeight);
+}
+
+/** Does a gun whose spread is `spread` ring its hip spread now (unscoped, a spread that grows with the aim's distance)? */
+export const showsHipRing = (spread: SpreadDef | undefined, scope: number): boolean => scope === 0 && spread?.hip !== undefined;
+
+/** The hip ring shows from this radius (CSS px): a spread that tight needs no ring. */
+export const HIP_RING_MIN = 6;
+/** Its largest radius, a share of the view's height (a wild hip shot's ring stays on the screen). */
+export const HIP_RING_MAX = 0.42;
+
+/**
+ * The unscoped sniper's ring (the playtest round: a hip shot is a gamble):
+ * a circle at the pointer whose radius is the actual lateral spread there —
+ * the aim's distance × tan(the cone) — on screen, so it widens as the
+ * pointer moves out. 0 when there is none to show: a gun without a hip
+ * spread, scoped, or a spread too tight to matter.
+ */
+export function hipRingPixels(hip: boolean, cone: number, dist: number, view: { viewHeight: number; height: number }, screenH: number, z: number): number {
+  if (!hip) return 0;
+  const px = spreadRadius(cone, dist, view, screenH, z);
+  return px < HIP_RING_MIN ? 0 : Math.min(px, screenH * HIP_RING_MAX);
 }
 
 // ------------------------------------------------------- sandbox status

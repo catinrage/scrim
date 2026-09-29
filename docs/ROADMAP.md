@@ -119,10 +119,14 @@ run in parallel.
   event (the bang's ringing and the crouch's rustle had never played) ([tracks/audio.md](tracks/audio.md))
 
 ### Phase 0b — playtest round (2026-09-29)
-- [ ] Unscoped snipers are a gamble: fired without the scope, a sniper's spread is wide and grows with the pointer's
+- [x] Unscoped snipers are a gamble: fired without the scope, a sniper's spread is wide and grows with the pointer's
   distance (`Command.aimDist`): a close hip shot can land, a far one rarely does; the crosshair shows it (a ring at
   the pointer, wider the farther it is). Item data (a hip spread and a spread per metre of aim), every sniper and the
-  Longshot, no per-id code
+  Longshot, no per-id code — `SpreadDef.hip` (base + perMetre × aim distance, capped: the AWP 0.05 + 0.007/m to
+  0.25, the auto-snipers 0.035 + 0.005/m to 0.18, the SSG 08 0.02 + 0.003/m to 0.12, the Longshot 0.09 + 0.005/m
+  to 0.22); moving and bloom on top, scoped unchanged; the crosshair's hip ring (`hipRingPixels`: the lateral
+  spread at the pointer). The golden `gun-longshot` re-recorded (its five unscoped shots only)
+  ([arsenal-hip](../tests/arsenal-hip.test.ts))
 - [ ] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
   damage, halved by armour), so the next shots stray; the crosshair and the soldier's facing show it and settle in
   ~0.3 s; bots flinch under the same rule
