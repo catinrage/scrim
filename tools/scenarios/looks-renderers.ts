@@ -62,6 +62,8 @@ async function toss(page: Page, kind: Weapon, x: number, y: number): Promise<voi
   await hold(page, 0.3, { buttons: FIRE });
   await stepUntil(page, `${PROJECTILES}.length > ${before}`, 0.6);
   await holdFuses(page);
+  // The next grenade's arc would lie over this one: the carbine in hand while it flies.
+  await run(page, `void __echo.arm("carbine")`);
 }
 
 /** The range: three rounds into the 5 m dummy (it wobbles), one into the 10 m one (it falls). */
@@ -116,7 +118,9 @@ async function floor(page: Page, snap: Snap, id: number): Promise<void> {
   const loose = (await run(page, `__echo.game.sim.state.entities.filter((e) => e.kind === "pickup" && e.rack < 0).length`)) as number;
   console.log(`[renderers] weapons on the floor: ${loose}`);
   if (loose < guns.length) fail(`${guns.length} guns should lie on the floor (${loose})`);
-  await atTimes(page, snap, "floor", [FLOOR.x, FLOOR.y, 4]);
+  const mid = (await run(page, `(() => { const d = __echo.game.sim.state.entities.filter((e) => e.kind === "pickup" && e.rack < 0 && Math.hypot(e.x - ${FLOOR.x}, e.y - ${FLOOR.y}) < 4);
+    return [d.reduce((a, e) => a + e.x, 0) / d.length, d.reduce((a, e) => a + e.y, 0) / d.length]; })()`)) as [number, number];
+  await atTimes(page, snap, "floor", [mid[0], mid[1], 4.2]);
 }
 
 /** The newest grenade's view: the camera over it (its height's lean to the screen centre is small at 3 m), `view` m tall. */
@@ -133,7 +137,7 @@ async function grenades(page: Page, snap: Snap, id: number): Promise<void> {
   const bounces = () => run(page, `(__echo.ext.effects.stats().events.bounce || 0)`) as Promise<number>;
   const settled = `${PROJECTILES}.every((e) => e.resting)`;
   await toss(page, "he", YARD.x + 5.5, YARD.y + 0.6);
-  await hold(page, 0.16);
+  await hold(page, 0.3);
   await atTimes(page, snap, "he-flight", await onNewest(page, 3));
   const b0 = await bounces();
   await stepUntil(page, `(__echo.ext.effects.stats().events.bounce || 0) > ${b0}`, 2);
@@ -144,7 +148,7 @@ async function grenades(page: Page, snap: Snap, id: number): Promise<void> {
   await hold(page, 0.3);
   await atTimes(page, snap, "he-rest", await onNewest(page, 2.5));
   await toss(page, "flash", YARD.x + 4.5, YARD.y + 1.4);
-  await hold(page, 0.14);
+  await hold(page, 0.25);
   await atTimes(page, snap, "flash-flight", await onNewest(page, 3));
   await stepUntil(page, settled, 4);
   await hold(page, 0.3);
