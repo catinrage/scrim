@@ -117,6 +117,12 @@ export interface SimEventMap {
      * so), "body", "graze" (×0.75). Absent for a blade or a blast.
      */
     zone?: string;
+    /**
+     * The jolt it gave the soldier's aim (appended, the playtest round: sim/punch.ts): the change to its
+     * `punch` (rad, + turns the aim from +x toward +y), which then eases back. Absent when none (a blade, a
+     * blast, a dummy, a killing round, a punch already at its cap).
+     */
+    punch?: number;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {

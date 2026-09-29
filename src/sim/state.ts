@@ -262,6 +262,16 @@ export interface Soldier {
   burstLeft: number;
   /** Seconds a charge trigger has been held charging (0: not charging). */
   charge: number;
+
+  // ------------------------------------- appended (the playtest round: aim punch, sim/punch.ts)
+  /**
+   * The jolt a hit gave its aim (rad; + turns it from +x toward +y): added to
+   * `aim` wherever its hands use it (sim/items/wielder.ts), easing back to 0
+   * in ~0.3 s. 0 at rest and at a respawn.
+   */
+  punch: number;
+  /** How fast the punch moves (rad/s): its critically damped spring's (sim/punch.ts `settlePunch`). */
+  punchVel: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -555,6 +565,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     aimZ: null,
     burstLeft: 0,
     charge: 0,
+    punch: 0,
+    punchVel: 0,
   };
   fillKit(s, uids, SANDBOX_KIT, primary);
   return s;

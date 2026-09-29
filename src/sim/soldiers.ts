@@ -159,5 +159,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.spread = 0;
   s.recoil = 0;
   s.burst = 0;
+  s.punch = 0;
+  s.punchVel = 0;
   resetStance(s);
 }

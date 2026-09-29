@@ -326,6 +326,12 @@ export interface AmmoDef {
   readonly penetration: number;
   /** What a launcher loaded with it fires. */
   readonly projectile?: ProjectileId;
+  // appended (the playtest round: aim punch, sim/punch.ts)
+  /**
+   * The aim punch it gives a soldier it hits, per point of damage (rad): a pistol's or an SMG's round the least, a
+   * rifle's more, a sniper's the most. Absent: PUNCH.perPoint (a rifle's).
+   */
+  readonly punch?: number;
 }
 
 // ------------------------------------------------------------ extensions
