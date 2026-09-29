@@ -52,8 +52,8 @@ type Button = { -readonly [K in keyof ButtonState]: ButtonState[K] };
 const fireButton: Button = { held: false, pressed: false, cycling: false };
 const altButton: Button = { held: false, pressed: false, cycling: false };
 
-/** The item is up and not reloading: an Alt that acts on its press, and R, work only then. */
-const ready = (h: HandState): boolean => h.drawTimer <= 0 && h.reloadStage === "idle";
+/** The item is up, not reloading, no burst under way and nothing charging: an Alt that acts on its press, and R, work only then. */
+const ready = (h: HandState): boolean => h.drawTimer <= 0 && h.reloadStage === "idle" && h.burstLeft === 0 && h.charge === 0;
 
 /** A button's state this tick, in one of the two scratch records (behaviours never keep it). */
 function button(out: Button, cmd: Command, prev: number, bit: number, cycling: boolean): ButtonState {

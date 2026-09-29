@@ -14,14 +14,28 @@
  * average; everything else waits a whole cycle. Pulling an empty gun clicks
  * (`dryfire`) and starts a reload if there is anything to load. A fresh
  * press with a shell in the tube cuts a shell reload short and fires.
- * (Bursts, charges and spin come with P3c.)
+ *
+ * Two more kinds (foundation P3c):
+ * - **burst**: a press fires `burst.count` rounds, `60 / burst.rpm` s apart,
+ *   whether the button stays down or not (`HandState.burstLeft` counts what
+ *   is left); the trigger's own cycle (`60 / rpm`) runs from the last of
+ *   them. A press made during a burst is kept for the next by a press
+ *   trigger's rule. A magazine run dry ends a burst without a click (the next
+ *   pull clicks).
+ * - **charge**: hold to charge for `charge.time` s (`HandState.charge`).
+ *   `fire: "full"` goes off the moment it is full — and, still held, charges
+ *   the next once the cycle is over; `"release"` goes off when the button is
+ *   let go full. Let go early (or switched away) the charge is lost. The
+ *   `charge` event marks its start, its filling (a release charge) and its
+ *   loss.
  */
 import type { SimContext } from "../context";
+import { TICK_DT } from "../types";
 import { canReload, startReload, stopReload } from "./reload";
 import type { ButtonState } from "./behaviours";
 import type { ItemInstance } from "./inventory";
 import type { ItemDef, TriggerDef } from "./types";
-import { mountOf, type Wielder } from "./wielder";
+import { mountOf, type Hands, type HandState, type Wielder } from "./wielder";
 
 /**
  * A press made while the gun cycles survives being let go once the cycle
@@ -33,8 +47,34 @@ export const TRIGGER_BUFFER = 0.15;
 /** What one round of a firing action does (a hitscan's bullets). */
 export type Round<A> = (ctx: SimContext, w: Wielder, def: ItemDef, action: A, item: ItemInstance) => void;
 
-/** How a bot works a trigger: held down for one that fires while held, tapped for one that wants presses. */
-export const botPressOf = (trigger: TriggerDef): "hold" | "tap" => (trigger.press === "hold" ? "hold" : "tap");
+/**
+ * How a bot works a trigger: held down for one that fires while held (and a charge that goes off as it fills),
+ * tapped for one that wants presses (a burst's too), and a charge released when full held until it is, then let go.
+ */
+export function botPressOf(trigger: TriggerDef): BotPress {
+  if (trigger.press === "hold") return "hold";
+  if (trigger.press !== "charge") return "tap";
+  return chargeOf(trigger).fire === "full" ? "hold" : "charge";
+}
+
+/** Hold the button, tap it, or hold it until the charge is full and then let go (sim/bots.ts). */
+export type BotPress = "hold" | "tap" | "charge";
+
+/** A charge trigger's charge is full in these hands: let go now and it goes off. */
+export const charged = (h: Readonly<Pick<HandState, "charge">>, trigger: TriggerDef): boolean =>
+  trigger.press === "charge" && h.charge >= chargeOf(trigger).time;
+
+/** A burst trigger's burst (content names one: tests/sim-items-content.test.ts). */
+function burstOf(trigger: TriggerDef): { readonly count: number; readonly rpm: number } {
+  if (!trigger.burst) throw new Error(`A "burst" trigger names its burst (count, rpm)`);
+  return trigger.burst;
+}
+
+/** A charge trigger's charge. */
+function chargeOf(trigger: TriggerDef): { readonly time: number; readonly fire: "full" | "release" } {
+  if (!trigger.charge) throw new Error(`A "charge" trigger names its charge (time, fire)`);
+  return trigger.charge;
+}
 
 /**
  * One tick of a firing action's trigger, on its button: whether a round goes
@@ -55,10 +95,13 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     h.triggerArmed = false;
     return false;
   }
+  const trigger = action.trigger;
+  if (trigger.press === "charge") return pullCharge(ctx, w, item, def, action, button, round);
+  // A burst under way fires its next round when the cycle allows, the button down or not.
+  if (h.burstLeft > 0) return burstOn(ctx, w, item, def, action, button, round);
   const { held, pressed } = button;
-  const press = action.trigger.press;
-  if (press !== "hold" && press !== "press") throw new Error(`No rule for a "${press}" trigger yet (P3c brings bursts and charges)`);
-  const tapped = press === "press";
+  // A press or a burst: one pull per press, a press made while it cycles kept.
+  const tapped = trigger.press !== "hold";
   if (tapped && pressed) h.triggerArmed = true;
   // Let go with more than TRIGGER_BUFFER of the cycle to run: that press is spent (a quick click near its end is kept).
   if (!held && h.fireCooldown > TRIGGER_BUFFER) h.triggerArmed = false;
@@ -79,8 +122,87 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
   }
   const carry = button.cycling && !tapped ? h.fireCooldown : 0;
   round(ctx, w, def, action, item);
-  h.fireCooldown = 60 / action.trigger.rpm + carry;
+  if (trigger.press === "burst") {
+    // The first round of a burst: the rest follow at the burst's rate.
+    h.burstLeft = burstOf(trigger).count - 1;
+    h.fireCooldown = (h.burstLeft > 0 ? 60 / burstOf(trigger).rpm : 60 / trigger.rpm) + carry;
+    return true;
+  }
+  h.fireCooldown = 60 / trigger.rpm + carry;
   return true;
+}
+
+/** The next round of a burst under way, once the burst's cycle allows (a kept press waits for the next burst). */
+function burstOn<A extends { readonly trigger: TriggerDef }>(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, action: A, button: ButtonState, round: Round<A>): boolean {
+  const h = w.hands;
+  const trigger = action.trigger;
+  if (button.pressed) h.triggerArmed = true;
+  if (!button.held && h.fireCooldown > TRIGGER_BUFFER) h.triggerArmed = false;
+  if (h.fireCooldown > 0) return false;
+  // Run dry (or a reload under way): the burst is over.
+  if (item.mag <= 0 || h.reloadStage !== "idle") {
+    h.burstLeft = 0;
+    return false;
+  }
+  // Rounds within a burst keep its exact rate: the cooldown's remainder carries.
+  const carry = button.cycling ? h.fireCooldown : 0;
+  round(ctx, w, def, action, item);
+  h.burstLeft--;
+  h.fireCooldown = (h.burstLeft > 0 ? 60 / burstOf(trigger).rpm : 60 / trigger.rpm) + carry;
+  return true;
+}
+
+/**
+ * One tick of a charge trigger: held (the hands ready, a round loaded) it
+ * charges; full, a "full" charge goes off, a "release" one waits for the
+ * button to go up. Let go early, the charge is lost.
+ */
+function pullCharge<A extends { readonly trigger: TriggerDef }>(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, action: A, button: ButtonState, round: Round<A>): boolean {
+  const h = w.hands;
+  const trigger = action.trigger;
+  const charge = chargeOf(trigger);
+  if (!button.held) {
+    if (h.charge <= 0) return false;
+    if (charge.fire === "release" && h.charge >= charge.time && h.fireCooldown <= 0 && h.reloadStage === "idle" && item.mag > 0) {
+      h.charge = 0;
+      round(ctx, w, def, action, item);
+      h.fireCooldown = 60 / trigger.rpm;
+      return true;
+    }
+    dropCharge(ctx, w, def);
+    return false;
+  }
+  // Cycling after a round, or reloading: the next charge starts once that is over.
+  if (h.fireCooldown > 0 || h.reloadStage !== "idle") return false;
+  if (item.mag <= 0) {
+    dryFire(ctx, w, item, def, button.pressed);
+    return false;
+  }
+  if (h.charge <= 0) ctx.emit("charge", { soldierId: w.id, item: def.id, stage: "start", ...mountOf(w) });
+  const was = h.charge;
+  h.charge = Math.min(charge.time, h.charge + TICK_DT);
+  if (h.charge < charge.time) return false;
+  if (charge.fire === "release") {
+    if (was < charge.time) ctx.emit("charge", { soldierId: w.id, item: def.id, stage: "full", ...mountOf(w) });
+    return false;
+  }
+  h.charge = 0;
+  round(ctx, w, def, action, item);
+  h.fireCooldown = 60 / trigger.rpm;
+  return true;
+}
+
+/** Let go of the trigger for good (a switch, death): a burst under way ends, a charge is lost. */
+export function releaseTrigger(ctx: SimContext, w: Hands, def: ItemDef): void {
+  w.hands.burstLeft = 0;
+  dropCharge(ctx, w, def);
+}
+
+/** A charge in these hands is lost (let go early, switched away, killed): `charge` "cancel". */
+export function dropCharge(ctx: SimContext, w: Hands, def: ItemDef): void {
+  if (w.hands.charge <= 0) return;
+  w.hands.charge = 0;
+  ctx.emit("charge", { soldierId: w.id, item: def.id, stage: "cancel", ...mountOf(w) });
 }
 
 /** An empty gun clicks, and starts a reload if there is anything to load (else it clicks only on a fresh pull). */

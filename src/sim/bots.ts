@@ -42,6 +42,7 @@ import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
+import { charged } from "./items/trigger";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { SOLDIER_RADIUS, TICK_DT } from "./types";
 
@@ -322,10 +323,16 @@ function strikeReach(def: ItemDef, hints: BotHints): number {
   return def.fire?.kind === "melee" ? def.fire.reach + SOLDIER_RADIUS : Infinity;
 }
 
-/** The trigger for what is in hand: held down for one that fires while held (automatic fire, a blade), pressed afresh for the rest. */
+/**
+ * The trigger for what is in hand: held down for one that fires while held (automatic fire, a blade), pressed afresh
+ * for the rest — and a charge fired on release held until it is full, then let go.
+ */
 function trigger(s: Soldier): number {
   const fire = heldDef(s).fire;
-  return fire && behaviourOf(fire).botPress(fire) === "hold" ? BUTTON.Fire : edge(s, BUTTON.Fire);
+  const press = fire ? behaviourOf(fire).botPress(fire) : "tap";
+  if (press === "hold") return BUTTON.Fire;
+  if (press === "charge") return fire && "trigger" in fire && charged(s, fire.trigger) ? 0 : BUTTON.Fire;
+  return edge(s, BUTTON.Fire);
 }
 
 /** A press: the button down this tick only if it was up last tick. */
