@@ -16,13 +16,16 @@
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire, running
  *   footsteps (walking is silent; rain and wind mask them: `rules.stepHearing`)
- *   and explosions within their ranges, through walls, send a bot that is not
+ *   and explosions within their ranges (a suppressed shot's much shorter),
+ *   through walls, send a bot that is not
  *   fighting to search there; a deafened bot's ranges shrink by its hearing
  *   mod (sim/damage/status.ts). A blow from an
  *   enemy it did not see sends it toward where the blow came from. Hearing
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
+import { ITEMS } from "./content";
+import { tagsOf } from "./items/modes";
 import { BLIND, sightScale } from "./bot-blind";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -31,6 +34,9 @@ import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { withinVisibility } from "./weather";
+
+/** The tag of a gun heard less far (a suppressor on: an item's, or its mode's). */
+export const SILENCED = "silenced";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -45,6 +51,9 @@ export const SENSES = {
   hearShot: 30,
   hearStep: 9,
   hearBlast: 40,
+  // appended (Phase 3: suppressed guns)
+  /** A shot through a suppressor (a gun whose tags, in the mode it fired in, say "silenced"): heard this far (m). */
+  hearSilenced: 12,
   /** How far back along a blow to look when its distance is unknown (m). */
   hitGuess: 8,
   /**
@@ -121,11 +130,17 @@ export function investigate(b: BotBrain, x: number, y: number): void {
   b.lostTimer = 0;
 }
 
+/** A shot fired through a suppressor: its gun's tags, in the mode it fired in (sim/items/modes.ts), say "silenced". */
+function silenced(e: SimEventMap["shot"]): boolean {
+  const def = ITEMS.find(e.weapon);
+  return def !== undefined && tagsOf(def, { mode: e.mode ?? 0 }).includes(SILENCED);
+}
+
 /** Let the bots hear an event (called by Sim.emit for every event). */
 export function hearEvent(ctx: SimContext, e: SimEvent): void {
   switch (e.type) {
     case "shot":
-      noise(ctx, e.soldierId, e.x, e.y, SENSES.hearShot);
+      noise(ctx, e.soldierId, e.x, e.y, silenced(e) ? SENSES.hearSilenced : SENSES.hearShot);
       return;
     case "step":
       if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep * ctx.state.rules.stepHearing);

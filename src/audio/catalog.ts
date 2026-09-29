@@ -5,6 +5,7 @@
  * (the open yard or a covered tunnel) so the echoes can be compared.
  */
 import type { Cue, CueName } from "./cues";
+import { PISTOL_SOUNDS } from "./catalog-pistols";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -127,6 +128,8 @@ export const SOUNDS: readonly SoundSpec[] = [
     distance: 2,
     seconds: 1.3,
   })),
+  // The Phase 3 arsenal's families, each in its own file.
+  ...PISTOL_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);
