@@ -41,13 +41,26 @@ export function shownMode(a: ToggleAction, u: number, modes: number): number {
   return u >= (silenced(a.item, a.mode) ? OFF_AT : ON_AT) ? next : a.mode;
 }
 
+/**
+ * Where the fingers take a can (m along the barrel): its near end, the muzzle of the gun without it (the model of a
+ * mode of its look whose muzzle comes short of the look's own: the USP-S's slide, the M4A1-S's thread); failing
+ * one, just past a pistol's slide.
+ */
+function canEnd(look: ItemLook, muzzle: number): number {
+  for (const m of look.modes ?? []) {
+    const bare = m.model ? anchorsOf(m.model)?.muzzle : undefined;
+    if (bare !== undefined && bare < muzzle - 0.02) return bare + 0.015;
+  }
+  return muzzle > 0.25 ? 0.2 : muzzle + 0.02;
+}
+
 /** The off hand screwing a can off (and stowing it) or fetching one and screwing it on, over fraction u of the toggle. */
 export function suppressorLayer(look: ItemLook, a: ToggleAction, u: number): ActionLayer | null {
   const g = anchorsOf(look.model);
   if (!g) return null;
   const s = g.support ?? g.magWell;
-  // The can's near end: just past the slide, where the fingers take it.
-  const cx = g.muzzle > 0.25 ? 0.2 : g.muzzle + 0.02;
+  // The can's near end, where the fingers take it.
+  const cx = canEnd(look, g.muzzle);
   const z = g.bore;
   const twist = (from: number, to: number): HandKeys => {
     const keys: [number, ReturnType<typeof onGun>][] = [];
