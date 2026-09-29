@@ -5,6 +5,7 @@ import { GRENADE_MODELS } from "../src/client/looks/model-grenades";
 import { GUN_MODELS } from "../src/client/looks/model-guns";
 import { MATERIALS, MODELS, modelRow } from "../src/client/looks/models";
 import { ITEMS } from "../src/sim/content";
+import { LEGACY_ITEMS } from "../src/sim/content/items-legacy";
 import { TEST_PREFIX } from "../src/sim/registry";
 import { modelBounds, packAtlas } from "../src/render/model-atlas";
 import type { WeaponId } from "../src/sim/types";
@@ -23,8 +24,8 @@ describe("the items' models", () => {
     expect(itemModelRow("no-such-item")).toBe(0);
   });
 
-  test("each has its original beside it (legacy-<item>), and use() switches between them at run time", () => {
-    for (const item of Object.keys(ITEM_MODELS)) {
+  test("each of today's eight has its original beside it (legacy-<item>), and use() switches between them at run time", () => {
+    for (const item of LEGACY_ITEMS.map((d) => d.id)) {
       expect(MODELS.has(`legacy-${item}`)).toBe(true);
       expect(useModel(item, `legacy-${item}`)).toBe(`legacy-${item}`);
       expect(itemModelRow(item)).toBe(modelRow(`legacy-${item}`));

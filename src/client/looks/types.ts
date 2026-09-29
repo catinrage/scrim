@@ -71,6 +71,12 @@ export interface GunLook {
   readonly tracer: number;
   /** How its round's exit wound sprays the wall behind a body (client/wall-splash.ts). */
   readonly splash: SplashLook;
+  // appended (the Phase 3 arsenal)
+  /**
+   * A wide burst (a shotgun's blast): `tongues` more flames fanned either side of the shot, out to `spread` rad,
+   * each `size` × the flash (none when absent: a rifle's single star).
+   */
+  readonly burst?: { readonly tongues: number; readonly spread: number; readonly size: number };
 }
 
 /** A thrown one, in flight, rolling and as its arc is predicted (client/systems/effects-grenades.ts). */
@@ -126,6 +132,9 @@ export interface SoundLook {
   readonly clatter?: number;
   /** Thrown: what it sounds like striking things. */
   readonly bounce?: BounceSoundId;
+  // appended (the Phase 3 arsenal)
+  /** Its own pump or bolt: `pitch` × the cycle's frequencies (a light bolt higher), `weight` × its low knocks (1, 1 when absent). */
+  readonly cycleTone?: { readonly pitch: number; readonly weight: number };
 }
 
 /** Everything a player sees and hears of an item (ITEM_LOOKS, by the item's id). */
