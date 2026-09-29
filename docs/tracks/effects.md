@@ -55,15 +55,15 @@ decal queue until it sees the spot, so a pool in the fog does not give a kill aw
 | `client/systems/effects-core.ts` | `FxEnv` (context, cosmetic RNG, decal queue, delayed jobs, stats, the fog-of-war rule `hidden()`, `budget()`), `TimedLights` (flash lights with a life, capped at `MAX_FX_LIGHTS`, explosions win), `TimedShocks` (rings, haze; `MAX_FX_SHOCKS`), `budgeted()` and `TIER` |
 | `client/systems/effects-guns.ts` | Shots, casings, tracers, whizz, magazines. `TRACER_SPEED`, `FLASH_LIFE`, `DAY_LIGHT` |
 | `client/systems/effects-impacts.ts` | Wall and floor impacts, bodies, dummies (shown when the tracer arrives: `tracerDelay`), droplet landings → decals, deaths, footsteps. `MAX_WALL_MARKS`, `WALL_MARK_LIFE` |
-| `client/systems/effects-grenades.ts` | Grenade entities and shadows, trails, the predicted arc, bounces. `GRENADE_LOOK` |
+| `client/systems/effects-grenades.ts` | Grenade entities and shadows, trails, the predicted arc, bounces (sizes and colours: the thrown item's `GrenadeLook`, client/looks, since P7a) |
 | `client/systems/effects-blasts.ts` | HE, flashbang, afterimage capture, smoke clouds (`smokePuffs`, `smokeReach`, wisps). `SMOKE_PUFFS` |
 | `client/systems/effects-post.ts` | `PostFx`: damage arcs, low HP, scope and scope push, whiteout, afterimage, screen flashes |
 | `client/systems/effects-decals.ts` | `DecalQueue`: stamps sent once, bounded (pending 1024, prints 240, hidden 256), fading footprints (hold 5 s, fade 14 s, a `FadeLayer` rebuild every 0.5 s while they fade), marks held until seen |
-| `client/wall-splash.ts`, `wall-splash-marks.ts` | Pure: the spray's probe fan, the pattern on each plane of faces it meets (`planSplash`, `SPLASH`, `SPLASH_LOOK` per gun), drips and the foot pool (`planDrips`, `footOf`) |
+| `client/wall-splash.ts`, `wall-splash-marks.ts` | Pure: the spray's probe fan, the pattern on each plane of faces it meets (`planSplash`, `SPLASH`; per gun its look's `GunLook.splash` since P7a), drips and the foot pool (`planDrips`, `footOf`) |
 | `client/systems/effects-wall-blood.ts` | A hit's splash → face stamps (spatter, growing drips, drying steps `DRY_STEPS`), the foot pool, drops on low tops; `WALL_BLOOD`, `DRIED` |
 | `client/face-marks.ts`, `client/systems/effects-wall-marks.ts` | Bullet holes (`holeMark`) and blast soot (`sootMarks`, `SOOT`) on faces, and their stamps |
 | `client/blood-pool.ts`, `client/systems/effects-pools.ts` | The pool under the dead: `poolGrowth`, `onFloor`, `Bleed` (the move rule: bake, smear, drops, a new pool; `POOL`), the live `pool` entities and the one-time bake (`Pools`) |
-| `client/systems/effects-palette.ts` | Colours and per-surface looks; `GUN_LOOK` (flash, light, kick, casing, magazine, smoke, tracer per gun) |
+| `client/systems/effects-palette.ts` | Colours and per-surface looks (per gun, the flash, light, kick, casing, magazine, smoke and tracer are its look's `GunLook`, client/looks, since P7a) |
 | `client/particles.ts` | The pool, extended (below) |
 | `render/decals.ts`, `render/decal-layout.ts`, `render/glsl/decals.ts` | The decal map (below) |
 | `render/face-decals.ts`, `face-slots.ts`, `face-layout.ts`, `glsl/face-decals.ts` | The wall-face decal layer (below) |
