@@ -21,7 +21,7 @@
  * world, the crouched one ~1.15 m, as the sim's (1.1 m).
  */
 import { clamp01, smoothstep } from "../../core/math";
-import { norm, v3, type V3 } from "./vec";
+import { copy3, norm, normTo, v3, type MutV3, type V3 } from "./vec";
 
 export const CROUCH_POSE = {
   /** How far the pelvis sinks (m): 0.985 standing → 0.53 kneeling, → 0.64 crouch-walking (the knees less bent). */
@@ -95,8 +95,12 @@ export function crouchFeet(rest: readonly (readonly [number, number])[], c: numb
  * standing or walking (as `standing`), down and forward kneeling, so the knee
  * drops to the ground with the shin trailing behind it.
  */
-export function kneelPole(standing: V3, footYaw: number, kneel: number): V3 {
-  if (kneel <= 0) return standing;
-  const down = v3(Math.cos(footYaw) * 0.35, Math.sin(footYaw) * 0.35, -1);
-  return norm(v3(standing.x + (down.x - standing.x) * kneel, standing.y + (down.y - standing.y) * kneel, standing.z + (down.z - standing.z) * kneel));
+export function kneelPole(standing: V3, footYaw: number, kneel: number, out?: MutV3): V3 {
+  if (kneel <= 0) return out ? copy3(out, standing) : standing;
+  const dx = Math.cos(footYaw) * 0.35;
+  const dy = Math.sin(footYaw) * 0.35;
+  const x = standing.x + (dx - standing.x) * kneel;
+  const y = standing.y + (dy - standing.y) * kneel;
+  const z = standing.z + (-1 - standing.z) * kneel;
+  return out ? normTo(out, x, y, z) : norm(v3(x, y, z));
 }

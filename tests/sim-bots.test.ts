@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { patrolPoints } from "../src/sim/bot-nav";
-import { BOT } from "../src/sim/bots";
+import { NORMAL } from "../src/sim/content/difficulties";
 import { ITEMS } from "../src/sim/content";
 import { BUTTON } from "../src/sim/command";
 import { hashValue } from "../src/sim/hash";
@@ -12,6 +12,7 @@ import { WEAPONS } from "./weapons-view";
 import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 import { setBlind } from "./damage-fixtures";
+import { addCloud } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -72,8 +73,8 @@ describe("engaging", () => {
       const log = run(sim, TICK_DT);
       expect(brain(b).mode).toBe("engage");
       const drawn = brain(b).reactTimer + TICK_DT;
-      expect(drawn).toBeGreaterThanOrEqual(BOT.react[0]);
-      expect(drawn).toBeLessThanOrEqual(BOT.react[1]);
+      expect(drawn).toBeGreaterThanOrEqual(NORMAL.react[0]);
+      expect(drawn).toBeLessThanOrEqual(NORMAL.react[1]);
       const first = shotsBy([...log, ...run(sim, 1)], b.id)[0]!;
       expect(first).toBeDefined();
       // Never quicker than the reaction it drew (not even by a tick), and at most a tick slower.
@@ -82,7 +83,7 @@ describe("engaging", () => {
       expect(seconds).toBeLessThan(drawn + TICK_DT + 1e-9);
       reactions.add(first.at);
     }
-    expect(BOT.react).toEqual([0.25, 0.4]);
+    expect(NORMAL.react).toEqual([0.25, 0.4]);
     expect(reactions.size).toBeGreaterThan(1);
   });
 
@@ -105,9 +106,9 @@ describe("engaging", () => {
       expect(first).toBeDefined();
       quickest.push((first.at - seen) * TICK_DT);
     }
-    for (const t of quickest) expect(t).toBeGreaterThanOrEqual(BOT.react[0] - 1e-9);
+    for (const t of quickest) expect(t).toBeGreaterThanOrEqual(NORMAL.react[0] - 1e-9);
     // A quick re-sight still draws from the quick end of the range.
-    expect(Math.max(...quickest)).toBeLessThan(BOT.react[1]);
+    expect(Math.max(...quickest)).toBeLessThan(NORMAL.react[1]);
   });
 
   test("turns toward a target at a limited rate", () => {
@@ -120,7 +121,7 @@ describe("engaging", () => {
       most = Math.max(most, Math.abs(angleDiff(prev, b.aim)));
       prev = b.aim;
     });
-    expect(most).toBeLessThanOrEqual(BOT.turnRate * TICK_DT + 1e-9);
+    expect(most).toBeLessThanOrEqual(NORMAL.turnRate * TICK_DT + 1e-9);
     expect(most).toBeGreaterThan(0);
     expect(Math.abs(angleDiff(b.aim, Math.atan2(2.5 - b.y, 12.5 - b.x)))).toBeLessThan(0.25);
     expect(brain(b).mode).toBe("engage");
@@ -134,9 +135,9 @@ describe("engaging", () => {
     const early = brain(b).aimError;
     run(sim, 1.5);
     const late = brain(b).aimError;
-    expect(early).toBeGreaterThan(BOT.aimErrorMin * 3);
+    expect(early).toBeGreaterThan(NORMAL.aimErrorMin * 3);
     expect(late).toBeLessThan(early / 3);
-    expect(late).toBeGreaterThanOrEqual(BOT.aimErrorMin);
+    expect(late).toBeGreaterThanOrEqual(NORMAL.aimErrorMin);
   });
 
   test("fires in bursts, stands still to shoot and strafes between bursts", () => {
@@ -159,7 +160,7 @@ describe("engaging", () => {
     }
     expect(bursts.length).toBeGreaterThanOrEqual(3);
     for (const burst of bursts) expect(burst.length).toBeLessThanOrEqual(ITEMS.get("carbine").bot!.burst[1]);
-    for (let i = 1; i < bursts.length; i++) expect((bursts[i]![0]! - bursts[i - 1]!.at(-1)!) * TICK_DT).toBeGreaterThanOrEqual(BOT.pause[0] - TICK_DT);
+    for (let i = 1; i < bursts.length; i++) expect((bursts[i]![0]! - bursts[i - 1]!.at(-1)!) * TICK_DT).toBeGreaterThanOrEqual(NORMAL.pause[0] - TICK_DT);
     const run_ = WEAPONS.carbine.runSpeed;
     for (const v of speedAtShot) expect(v).toBeLessThanOrEqual(run_ * 0.55 + 1e-6);
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.5);
@@ -209,7 +210,7 @@ describe("what bots cannot see", () => {
     const sim = botSim();
     const b = bot(sim, 5.5, 2.5);
     addAt(sim, 15.5, 2.5, { team: 0 });
-    sim.state.smokes.push({ id: sim.state.nextId++, x: 10.5, y: 2.5, age: 5, duration: 16, radius: 3.5, carves: [] });
+    addCloud(sim, { x: 10.5, y: 2.5, age: 5, duration: 16, radius: 3.5 });
     const modes = new Set<string>();
     const log = run(sim, 1.5, () => modes.add(brain(b).mode));
     expect(shotsBy(log, b.id)).toHaveLength(0);

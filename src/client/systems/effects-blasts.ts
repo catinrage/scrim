@@ -303,17 +303,18 @@ const puff: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, 
 
 /**
  * Every cloud this frame: its puffs (from smokeExtent; the canister at its
- * heart is the projectile renderer's until P5 makes clouds entities). The
- * puffs are the cloud's own (CarvedSmoke: the shader cuts the holes bullets
- * and blasts carved through it), moved out of those holes, and drawn lowest
- * first (the camera looks down on the cloud's sunlit top).
+ * heart is the projectile renderer's, until an `area` entity renderer takes
+ * the clouds: client/renderers/index.ts). The puffs are the cloud's own
+ * (CarvedSmoke: the shader cuts the holes bullets and blasts carved through
+ * it), moved out of those holes, and drawn lowest first (the camera looks
+ * down on the cloud's sunlit top).
  */
 export function drawSmokes(fx: FxEnv): number {
   const { ctx } = fx;
   const map = ctx.sim.map;
   let drawn = 0;
   const q = puff;
-  for (const c of ctx.sim.state.smokes) {
+  for (const c of ctx.sim.world.sightBlockers()) {
     smokeExtent(c, extent);
     // The cloud drifts downwind of its canister (sim/blast.ts smokeDrift, on the one wind), over the same ground.
     const ground = map.groundAt(c.x, c.y);
@@ -341,7 +342,7 @@ export function drawSmokes(fx: FxEnv): number {
 export function smokeWisps(fx: FxEnv, dt: number): void {
   const { ctx, rng } = fx;
   const map = ctx.sim.map;
-  for (const c of ctx.sim.state.smokes as readonly SmokeCloud[]) {
+  for (const c of ctx.sim.world.sightBlockers() as readonly SmokeCloud[]) {
     smokeExtent(c, extent);
     const ground = map.groundAt(c.x, c.y);
     if (c.age < 4 && rng.chance(dt * 14) && fx.budget(ctx.lit, 1, TIER.Cosmetic) > 0) {

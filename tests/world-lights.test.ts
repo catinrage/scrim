@@ -162,7 +162,7 @@ describe("lamps", () => {
     const ctx = {
       camera: { view: () => ({ x: 30, y: 7, viewHeight: 15, height: 20.4 }) },
       aspect: () => ASPECT,
-      sim: { state: { smokes: [] } },
+      sim: { world: { sightBlockers: () => [] } },
       glow: { batch: () => ({ count: 0, data: new Float32Array(0) }) },
       lit: { batch: () => ({ count: 0, data: new Float32Array(0) }) },
     } as unknown as ClientContext;

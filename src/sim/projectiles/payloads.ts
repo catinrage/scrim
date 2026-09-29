@@ -7,15 +7,18 @@
  *
  * - **blast** — an explosion (sim/projectiles/blast.ts): today's HE.
  * - **flashbang** — light and bang (sim/projectiles/flash.ts).
- * - **area** — an area starts where it went off: smoke today
- *   (sim/smoke-clouds.ts); fire, gas and flares with the areas framework (F5).
+ * - **area** — an area of the payload's definition starts where it went off
+ *   (sim/areas/area.ts `startArea`: smoke; fire, gas, a flare …).
  * - **none** — nothing.
+ * - **portal** — a portal opens where it struck a wall face (the portal gun:
+ *   sim/portals/place.ts); anywhere else it fizzles.
  */
+import { startArea } from "../areas/area";
 import type { SimContext } from "../context";
-import type { AreaId, ItemId } from "../items/types";
-import { popSmoke } from "../smoke-clouds";
+import type { ItemId } from "../items/types";
 import { blast } from "./blast";
 import { popFlash } from "./flash";
+import { placePortal } from "../portals/place";
 import type { AreaPayload, PayloadDef, PayloadKind } from "./types";
 
 /**
@@ -31,28 +34,27 @@ export interface PayloadSource {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  // appended (the portal gun: what a portal opens on)
+  /** The outward normal of the surface it struck, when it went off striking one (absent: in the air, by its fuse). */
+  readonly nx?: number;
+  readonly ny?: number;
+  readonly nz?: number;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
 
-/**
- * The areas there are before the areas framework (F5), by id: what starts
- * one where something went off. F5's AREAS registry and area kind replace it.
- */
-const AREA_STARTS: Readonly<Record<AreaId, (ctx: SimContext, at: PayloadSource) => void>> = { smoke: popSmoke };
-
-function startArea(ctx: SimContext, at: PayloadSource, payload: AreaPayload): void {
-  const start = AREA_STARTS[payload.area];
-  if (!start) throw new Error(`No area "${payload.area}" yet (the areas framework, F5, brings them)`);
-  start(ctx, at);
+/** An area of the payload's definition starts where it went off, owned by whoever set it off, named after what did. */
+function area(ctx: SimContext, at: PayloadSource, payload: AreaPayload): void {
+  startArea(ctx, payload.area, { x: at.x, y: at.y, owner: at.owner, team: at.team, item: at.item, source: at.id });
 }
 
 /** Every payload, by kind. */
 const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kind: K }>> } = {
   blast,
   flashbang: popFlash,
-  area: startArea,
+  area,
   none: () => {},
+  portal: placePortal,
 };
 
 /** Set `payload` off at `at`. */

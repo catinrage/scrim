@@ -12,24 +12,37 @@
  *   the centre and the body (a graze, 86, does not); the SSG 08 (88) and the
  *   auto-snipers (80) only through the centre, the SSG out to ~60 m, the
  *   auto-snipers only point-blank (their falloff takes the 80 under it): two
- *   taps, as in CS2. Kevlar takes half of every round while it lasts
- *   (sim/damage/damage.ts), so against armour even the AWP needs two.
+ *   taps, as in CS2. Against kevlar, CS2's armour penetration (`armourPierce`,
+ *   the share that goes through to health): the AWP's 97.5 % still kills
+ *   through the body; the SSG 08's 85 % and the auto-snipers' 82.5 % lose a
+ *   little to it.
  * - **Falloff**: CS2's range modifier per 500 units (12.7 m) as a share per
  *   10 m (0.99 → 0.992, 0.98 → 0.984).
  * - **Speed**: CS2's movement speed × 0.02 m/s (the knife's 250 is 5 m/s):
  *   the SSG 08 is the fast one (230 → 4.6), the AWP the slow one (200 → 4.0,
- *   and at 6.5 kg a whole kit is just past the 8 kg allowance).
+ *   and at 6.5 kg a whole kit is just past the 8 kg allowance). Scoped, the
+ *   AWP keeps half its speed and the auto-snipers 0.56 (CS2's 100 and 120);
+ *   the SSG 08 runs scoped as fast as not.
  * - **Accuracy**: scoped and still, the bolt-actions are perfect; the
  *   auto-snipers nearly so, their spread and kick growing with every quick
- *   shot (tap them). The SSG 08 forgives moving (and firing unscoped) far more
- *   than the AWP. Walking pace is accurate for everything (sim/items/spread.ts).
+ *   shot (tap them). Unscoped, a sniper is a gamble: its spread starts at
+ *   `base` and grows with the pointer's distance (`hip`: per metre, capped) —
+ *   the AWP's the wildest, the SSG 08's the most forgiving (it also forgives
+ *   moving far more), the auto-snipers' between. Walking pace is accurate for
+ *   everything (sim/items/spread.ts).
  * - **Calibres**: the SSG 08 a .308, the AWP the .338 Lapua, the auto-snipers
  *   7.62 × 51 (their penetration: content/arsenal/ammo.ts).
  */
 import type { ItemDef } from "../../items/types";
 
-/** A scope with two levels on Alt (the Longshot's): 1, 2, off. */
+/** A scope with two levels on Alt (the Longshot's): 1, 2, off — and running scoped as fast as not (the SSG 08). */
 const SCOPE = { kind: "zoom", levels: 2 } as const;
+/**
+ * A heavy rifle's scope slows the soldier looking through it (CS2: the AWP scoped moves at 100 of its 200, the
+ * auto-snipers at 120 of 215): the share of the run speed kept, scoped (sim/items/scoped-speed.ts).
+ */
+const HEAVY_SCOPE = { kind: "zoom", levels: 2, speed: 0.5 } as const;
+const AUTO_SCOPE = { kind: "zoom", levels: 2, speed: 0.56 } as const;
 
 export const SSG08: ItemDef = {
   id: "ssg08",
@@ -53,11 +66,13 @@ export const SSG08: ItemDef = {
     range: 140,
     falloff: 0.984,
     falloffStart: 0,
-    // Half the Longshot's unscoped wobble and moving penalty: the scout you can run and gun with.
-    spread: { base: 0.055, scoped: 0, moving: 0.07, perShot: 0.06, max: 0.16, recovery: 0.45 },
+    // The scout you can run and gun with: the most forgiving from the hip, half the AWP's moving penalty.
+    spread: { base: 0.02, scoped: 0, moving: 0.07, perShot: 0.06, max: 0.16, recovery: 0.45, hip: { perMetre: 0.003, max: 0.12 } },
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,
+    // CS2's armour penetration: the share of a round that goes through kevlar to health.
+    armourPierce: 0.85,
   },
   alt: SCOPE,
   bot: { range: 32, fireRange: 80, burst: [1, 1], role: "fight" },
@@ -85,13 +100,15 @@ export const AWP: ItemDef = {
     range: 150,
     falloff: 0.992,
     falloffStart: 0,
-    // Wild unscoped and on the move; scoped and still, dead on.
-    spread: { base: 0.1, scoped: 0, moving: 0.2, perShot: 0.09, max: 0.22, recovery: 0.3 },
+    // The wildest from the hip (a close shot may land, a far one hardly ever) and on the move; scoped and still, dead on.
+    spread: { base: 0.05, scoped: 0, moving: 0.2, perShot: 0.09, max: 0.22, recovery: 0.3, hip: { perMetre: 0.007, max: 0.25 } },
     recoil: [0],
     recoilJitter: 0,
     tracerEvery: 1,
+    // Through kevlar almost whole (CS2's 97.5 %): the one-shot body kill stands against armour too.
+    armourPierce: 0.975,
   },
-  alt: SCOPE,
+  alt: HEAVY_SCOPE,
   bot: { range: 45, fireRange: 100, burst: [1, 1], role: "fight" },
 };
 
@@ -120,13 +137,14 @@ export const G3SG1: ItemDef = {
     range: 130,
     falloff: 0.984,
     falloffStart: 0,
-    spread: { base: 0.045, scoped: 0.001, moving: 0.14, perShot: 0.022, max: 0.08, recovery: 0.28 },
+    spread: { base: 0.035, scoped: 0.001, moving: 0.14, perShot: 0.022, max: 0.08, recovery: 0.28, hip: { perMetre: 0.005, max: 0.18 } },
     // The heavier roller-delayed action kicks a touch less than the SCAR's gas piston.
     recoil: AUTO_KICK.map((r) => r * 0.9),
     recoilJitter: 0.0015,
     tracerEvery: 2,
+    armourPierce: 0.825,
   },
-  alt: SCOPE,
+  alt: AUTO_SCOPE,
   bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
 };
 
@@ -151,12 +169,13 @@ export const SCAR20: ItemDef = {
     range: 130,
     falloff: 0.984,
     falloffStart: 0,
-    spread: { base: 0.048, scoped: 0.001, moving: 0.14, perShot: 0.02, max: 0.075, recovery: 0.3 },
+    spread: { base: 0.035, scoped: 0.001, moving: 0.14, perShot: 0.02, max: 0.075, recovery: 0.3, hip: { perMetre: 0.005, max: 0.18 } },
     recoil: [...AUTO_KICK],
     recoilJitter: 0.002,
     tracerEvery: 2,
+    armourPierce: 0.825,
   },
-  alt: SCOPE,
+  alt: AUTO_SCOPE,
   bot: { range: 30, fireRange: 75, burst: [2, 3], role: "fight" },
 };
 

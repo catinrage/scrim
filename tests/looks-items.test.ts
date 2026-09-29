@@ -32,6 +32,8 @@ function fireStylesFor(def: ItemDef): string[] {
     const silenced = def.tags.includes("silenced") || (def.modes?.[0]?.tags.includes("silenced") ?? false);
     return silenced ? ["gun", "suppressed"] : ["gun"];
   }
+  // A launcher: its bolts' energy (the portal gun), later a launch's backblast.
+  if (fire?.kind === "projectile") return ["energy"];
   return [fire?.kind ?? "none"];
 }
 

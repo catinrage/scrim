@@ -7,23 +7,25 @@
  * Modelled on CS2 (tests/sim-smgs.test.ts holds every number to this), on
  * the arsenal's shared conventions (the rifles' file says them first):
  *
- * | Gun      | CS2: damage · rpm · mag / reserve · reload · speed (u/s) · range modifier | round  |
- * | ---      | ---                                                                          | ---    |
- * | MAC-10   | 29 · 800 · 30 / 100 · 2.6 s · 240 · 0.80                                     | .45    |
- * | MP9      | 26 · 857 · 30 / 120 · 2.1 s · 240 · 0.87                                     | 9 mm   |
- * | MP7      | 29 · 750 · 30 / 120 · 3.1 s · 220 · 0.85                                     | 4.6 mm |
- * | MP5-SD   | 27 · 750 · 30 / 120 · 3.0 s · 235 · 0.85                                     | 9 mm   |
- * | UMP-45   | 35 · 666 · 25 / 100 · 3.5 s · 230 · 0.75                                     | .45    |
- * | P90      | 26 · 857 · 50 / 100 · 3.3 s · 230 · 0.86                                     | 5.7 mm |
- * | PP-Bizon | 27 · 750 · 64 / 120 · 2.4 s · 240 · 0.80                                     | 9 mm   |
+ * | Gun      | CS2: damage · rpm · mag / reserve · reload · speed (u/s) · range modifier · armour pen. | round  |
+ * | ---      | ---                                                                                       | ---    |
+ * | MAC-10   | 29 · 800 · 30 / 100 · 2.6 s · 240 · 0.80 · 57.5 %                                         | .45    |
+ * | MP9      | 26 · 857 · 30 / 120 · 2.1 s · 240 · 0.87 · 60 %                                           | 9 mm   |
+ * | MP7      | 29 · 750 · 30 / 120 · 3.1 s · 220 · 0.85 · 62.5 %                                         | 4.6 mm |
+ * | MP5-SD   | 27 · 750 · 30 / 120 · 3.0 s · 235 · 0.85 · 62.5 %                                         | 9 mm   |
+ * | UMP-45   | 35 · 666 · 25 / 100 · 3.5 s · 230 · 0.75 · 65 %                                           | .45    |
+ * | P90      | 26 · 857 · 50 / 100 · 3.3 s · 230 · 0.86 · 69 %                                           | 5.7 mm |
+ * | PP-Bizon | 27 · 750 · 64 / 120 · 2.4 s · 240 · 0.80 · 57.5 %                                         | 9 mm   |
  *
  * Damage, rate, magazines and reload times are CS2's (a body takes 100);
  * run speed is mapped from CS2's units (`speed`: the knife's 250 → 5.0 m/s,
  * a pistol's 240 → 4.88, the Carbine's 225 → 4.7 — so every SMG but the MP7,
  * slow in CS2 too, outruns the rifles); falloff per 10 m is CS2's range
  * modifier at this game's scale (`falloff`: r^1.34, the Carbine's 0.96 is an
- * M4A4's 0.97), after 4 m at full damage (SMG_FULL_DAMAGE); weights are the
- * real guns', loaded. They are deadly close and weak far: a first round
+ * M4A4's 0.97), after 4 m at full damage (SMG_FULL_DAMAGE); CS2's armour
+ * penetration is `armourPierce` (the share of a round that goes through kevlar
+ * to health: the P90's 5.7 and the MP7's 4.6 the most); weights are the real
+ * guns', loaded. They are deadly close and weak far: a first round
  * lands where it is aimed, but in a cone five to nine times a rifle's, and
  * the cone blooms; each has a learnable recoil pattern (the aim offset per
  * round of a burst, radians, plus a seeded jitter) that starts slow and then
@@ -33,12 +35,7 @@
  * (a bot keeps its SMG, not its sidearm, at 30 m).
  */
 import type { HitscanAction, ItemDef } from "../../items/types";
-
-/** Run speed (m/s) from CS2's (units/s): the knife's 250 is 5.0, a pistol's 240 is 4.88, the Carbine's 225 is 4.7. */
-const speed = (units: number): number => Math.round((5 - 0.012 * (250 - units)) * 100) / 100;
-
-/** Falloff per 10 m from CS2's range modifier per 500 units, at this game's scale (the Carbine: 0.97 → 0.96). */
-const falloff = (rangeModifier: number): number => Math.round(Math.pow(rangeModifier, 1.34) * 1000) / 1000;
+import { falloff, speed } from "./cs2";
 
 /** Every SMG: a primary, held down to fire, dropped and picked up like a rifle. */
 const SMG = { category: "primary", stack: 1, droppable: true, aim: "chest" } as const;
@@ -53,8 +50,8 @@ const mag = (round: string, magazine: number, reserve: number, reload: number): 
 
 /**
  * m of full damage: across a room an SMG hits as hard as CS2's number says
- * (the MAC-10 kills in four, the UMP-45 in three through the centre), then
- * its range modifier takes over.
+ * (the MAC-10 kills in four body rounds, the UMP-45 in three), then its range
+ * modifier takes over.
  */
 export const SMG_FULL_DAMAGE = 4;
 
@@ -68,7 +65,7 @@ const auto = (rpm: number, o: Omit<HitscanAction, "kind" | "trigger" | "damageTy
   ...o,
 });
 
-/** The MAC-10: a steel box that empties itself in 2.3 s — a wild spray that swings hard one way, then the other. */
+/** The MAC-10: a steel box that empties itself in 2.2 s — a wild spray that swings hard one way, then the other. */
 export const MAC10: ItemDef = {
   ...SMG,
   id: "mac10",
@@ -89,6 +86,7 @@ export const MAC10: ItemDef = {
     ],
     recoilJitter: 0.009,
     tracerEvery: 3,
+    armourPierce: 0.575,
   }),
   bot: { range: 8, fireRange: 34, burst: [6, 12], role: "fight" },
 };
@@ -114,6 +112,7 @@ export const MP9: ItemDef = {
     ],
     recoilJitter: 0.006,
     tracerEvery: 3,
+    armourPierce: 0.6,
   }),
   bot: { range: 10, fireRange: 38, burst: [5, 10], role: "fight" },
 };
@@ -139,6 +138,7 @@ export const MP7: ItemDef = {
     ],
     recoilJitter: 0.005,
     tracerEvery: 3,
+    armourPierce: 0.625,
   }),
   bot: { range: 12, fireRange: 42, burst: [4, 9], role: "fight" },
 };
@@ -168,6 +168,7 @@ export const MP5SD: ItemDef = {
     ],
     recoilJitter: 0.004,
     tracerEvery: 0,
+    armourPierce: 0.625,
   }),
   bot: { range: 12, fireRange: 40, burst: [4, 9], role: "fight" },
 };
@@ -190,6 +191,7 @@ export const UMP45: ItemDef = {
     recoil: [0, 0.006, 0.014, 0.024, 0.034, 0.042, 0.047, 0.049, 0.047, 0.043, 0.04, 0.041, 0.045, 0.049, 0.051, 0.048, 0.043, 0.039, 0.038, 0.041, 0.046, 0.049, 0.048, 0.044, 0.041],
     recoilJitter: 0.006,
     tracerEvery: 3,
+    armourPierce: 0.65,
   }),
   bot: { range: 11, fireRange: 36, burst: [3, 7], role: "fight" },
 };
@@ -216,6 +218,7 @@ export const P90: ItemDef = {
     ],
     recoilJitter: 0.006,
     tracerEvery: 3,
+    armourPierce: 0.69,
   }),
   bot: { range: 11, fireRange: 42, burst: [6, 14], role: "fight" },
 };
@@ -241,6 +244,7 @@ export const BIZON: ItemDef = {
     ],
     recoilJitter: 0.007,
     tracerEvery: 3,
+    armourPierce: 0.575,
   }),
   bot: { range: 10, fireRange: 36, burst: [6, 12], role: "fight" },
 };

@@ -208,7 +208,7 @@ export class FrameBuilder {
     this.clearDecalsNext = false;
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
     const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
-    const smokes = this.smokesNear(ctx.sim.state.smokes, camera.x, camera.y);
+    const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
     if (this.smokeLights) markSmokeLights(lights, smokes, ctx.sim.map);
     return {

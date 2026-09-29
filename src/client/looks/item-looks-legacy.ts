@@ -168,11 +168,15 @@ function grenade(id: string, short: string, g: Omit<GrenadeLook, "trail">, bounc
   };
 }
 
-/** Thrown grenades are drawn this much larger than life: the size their sprites had (the arsenal scenario shows both). */
+/**
+ * Thrown grenades are drawn this much larger than life: the size their sprites had (the arsenal scenario shows both);
+ * the HE a little more, its round body reading smaller than the sprite's egg.
+ */
 const THROWN_SCALE = 1.62;
+const HE_SCALE = 1.8;
 
 // The HE's arc ends in a ring the size of its blast; a canister rings hollow.
-export const HE_LOOK = grenade("he", "HE", { scale: THROWN_SCALE, half: 0.075, radius: 0.058, shader: 0, arc: [2.4, 1.2, 0.45], ring: 0.45 }, "solid");
+export const HE_LOOK = grenade("he", "HE", { scale: HE_SCALE, half: 0.075, radius: 0.058, shader: 0, arc: [2.4, 1.2, 0.45], ring: 0.45 }, "solid");
 export const FLASHBANG_LOOK = grenade("flash", "Flash", { scale: THROWN_SCALE, half: 0.085, radius: 0.042, shader: 1, arc: [2.2, 2.2, 2.4], ring: 0.3 }, "solid");
 export const SMOKE_LOOK = grenade("smoke", "Smoke", { scale: THROWN_SCALE, half: 0.1, radius: 0.048, shader: 2, arc: [0.9, 1.9, 1.0], ring: 0.3 }, "hollow");
 

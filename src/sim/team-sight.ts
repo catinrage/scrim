@@ -27,7 +27,9 @@
  * one of them has the other on screen and its team does not see it already.
  */
 import { sightScale } from "./bot-blind";
-import { inBotView } from "./bot-senses";
+import { botView, inBotView, type BotView } from "./bot-senses";
+import { bodyThrough, spotX, spotY } from "./portals/sight";
+import { links } from "./portals/transit";
 import type { SimContext } from "./context";
 import { blindness } from "./damage/status";
 import { soldiersSee } from "./los";
@@ -90,13 +92,38 @@ export function stepTeamSight(ctx: SimContext): void {
       const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && inView(st, b, a);
       if (!aLooks && !bLooks) continue;
       // Eye to eye is mutual: one line serves both ways.
-      if (!soldiersSee(ctx.map, st.smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
+      if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
       if (aLooks) mark(st, a.team, b, a.id, now);
       if (bLooks) mark(st, b.team, a, b.id, now);
     }
   }
+  seenThroughPortals(ctx, now);
   spottedByDevices(st, now);
   announce(ctx, now);
+}
+
+const screen: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 };
+
+/**
+ * Through a linked pair of portals (the portal gun, sim/portals/sight.ts): a living member with the entry's window
+ * on its screen, within the weather's visibility, sees an enemy inside the exit's window eye to eye through it.
+ * Nothing to do without a linked pair.
+ */
+function seenThroughPortals(ctx: SimContext, now: number): void {
+  const pairs = links(ctx.world);
+  if (pairs.length === 0) return;
+  const st = ctx.state;
+  for (const a of st.soldiers) {
+    if (!a.alive || !sharesSight(st, a.team)) continue;
+    const scale = sightScale(blindness(a));
+    if (scale <= 0) continue;
+    botView(a, st.rules, screen);
+    for (const b of st.soldiers) {
+      if (!b.alive || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
+      const l = bodyThrough(ctx.map, ctx.world.sightBlockers(), pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
+      if (l && withinVisibility(st.rules, spotX(l.from) - a.x, spotY(l.from) - a.y)) mark(st, a.team, b, a.id, now);
+    }
+  }
 }
 
 /** The record of (team, id) was written this tick. */

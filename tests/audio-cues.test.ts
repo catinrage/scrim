@@ -66,6 +66,13 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   detonate: { soldierId: BOT, item: "carbine", kind: "pickup", count: 1 },
   launch: { soldierId: BOT, projectileId: 77, def: "test-rocket", item: "test-launcher", x: 5, y: 5, z: 1.2, vx: 60, vy: 0, vz: 0 },
   incoming: { projectileId: 77, def: "test-shell", item: "test-mortar", ownerId: BOT, x: 12, y: 4, z: 0, eta: 1.5 },
+  area: { areaId: 78, def: "smoke", item: "smoke", sourceId: 77, owner: BOT, x: 12, y: 4, radius: 3.5, duration: 16.25 },
+  areaEnd: { areaId: 78, def: "smoke", reason: "expired", x: 12, y: 4 },
+  portal: { entityId: 40, owner: BOT, end: 0, x: 12, y: 3, nx: 0, ny: 1, half: 0.6, bottom: -0.05, top: 2.05, replaced: -1 },
+  portalClose: { entityId: 40, owner: BOT, end: 0, x: 12, y: 3, nx: 0, ny: 1, reason: "moved" },
+  portalFizzle: { owner: BOT, end: 1, item: "portal-gun", x: 12, y: 3, z: 1.2, nx: 0, ny: 0, nz: 1 },
+  transit: { id: BOT, what: "soldier", from: 40, to: 41, x: 12, y: 3.3, z: 0, x2: 20, y2: 8.3, z2: 0, turn: 0 },
+  mode: { mode: "tdm", what: "end", winner: 0, match: 1 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -128,6 +135,13 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   detonate: [],
   launch: [],
   incoming: [],
+  area: [],
+  areaEnd: [],
+  portal: ["portal"],
+  portalClose: ["portal"],
+  portalFizzle: ["portal"],
+  transit: ["portal"],
+  mode: [],
 };
 
 describe("sim events → sound cues", () => {

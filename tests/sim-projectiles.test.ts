@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { CONTENT_REGISTRIES, ITEMS, PROJECTILES } from "../src/sim/content";
+import { AREAS, CONTENT_REGISTRIES, ITEMS, PROJECTILES } from "../src/sim/content";
 import { changeTile } from "../src/sim/damage/tiles";
 import { deafness } from "../src/sim/damage/status";
 import type { ItemDef } from "../src/sim/items/types";
@@ -73,7 +73,8 @@ const BOUNCER_NADE: ItemDef = {
 for (const d of [BOUNCER, POPPER]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
 if (!ITEMS.has(BOUNCER_NADE.id)) ITEMS.add(BOUNCER_NADE);
 
-const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-"));
+/** Today's grenades: the content's projectiles less the tests' and the portal gun's bolts (tests/sim-portals.test.ts). */
+const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal");
 
 describe("today's grenades as projectile definitions", () => {
   test("three, in the belt's order, with the grenade code's numbers", () => {
@@ -109,7 +110,8 @@ describe("today's grenades as projectile definitions", () => {
 
   test("a content registry: hashed with the rest, its definitions frozen", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what)).toContain("projectile");
-    expect(CONTENT_REGISTRIES.at(-1)).toBe(PROJECTILES);
+    // Appended after the teams (foundation P4); the areas came after it (P5).
+    expect(CONTENT_REGISTRIES.indexOf(PROJECTILES)).toBe(CONTENT_REGISTRIES.findIndex((r) => r.what === "team") + 1);
     for (const d of today()) {
       expect(Object.isFrozen(d)).toBe(true);
       expect(Object.isFrozen(d.payload)).toBe(true);
@@ -119,8 +121,8 @@ describe("today's grenades as projectile definitions", () => {
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
     for (const d of PROJECTILES.all) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
-      expect(["blast", "flashbang", "area", "none"]).toContain(d.payload.kind);
-      if (d.payload.kind === "area") expect(d.payload.area).toBe("smoke");
+      expect(["blast", "flashbang", "area", "none", "portal"]).toContain(d.payload.kind);
+      if (d.payload.kind === "area") expect({ id: d.id, area: AREAS.has(d.payload.area) }).toEqual({ id: d.id, area: true });
       expect(Number.isFinite(d.fuse) && (d.fuse >= 0 || d.fuse === -1)).toBe(true);
       expect(d.radius > 0 && d.gravity >= 0 && d.drag >= 0).toBe(true);
     }

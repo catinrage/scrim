@@ -91,6 +91,8 @@ function bazaar(b: MapBuilder): void {
   for (const [x, y] of [[140.4, 49.6], [144.4, 51.5], [133.5, 58.5], [144.3, 59.4]] as const) b.prop("barrel", x, y);
   for (const [x, y] of [[136.5, 54], [141.5, 50.5], [141.5, 58], [143.5, 54]] as const) b.prop("lantern", x, y);
   b.entity("item", 139.5, 54.5, 0, { item: "scattergun" });
+  // A MAC-10 left on a stall (CS: the raiders' SMG).
+  b.entity("item", 136.5, 50.5, 0, { item: "mac10" });
   b.waypoint(136, 50).waypoint(140, 54).waypoint(143, 58).waypoint(131, 55);
 }
 
@@ -131,6 +133,8 @@ function mortarYard(b: MapBuilder): void {
   b.ground(rect(136, 105, 3, 2), "earth");
   mortarPit(b, 137, 112, "n", Math.PI, "earth", RAIDERS);
   b.prop("barrel", 132.6, 116.6).prop("barrel", 142.4, 107.6);
+  // The mortar crew's PP-Bizon.
+  b.entity("item", 134.5, 109.5, 0, { item: "bizon" });
   b.waypoint(137, 107);
 }
 
@@ -145,6 +149,8 @@ function tunnel(b: MapBuilder): void {
     });
   }
   for (const [x, y] of [[163.5, 88.2], [168.5, 90.8], [173.2, 86.5], [175.8, 81.5]] as const) b.prop("lantern", x, y, { scale: 0.8 });
+  // A P90 for its close quarters.
+  b.entity("item", 170.5, 89.5, 0, { item: "p90" });
   b.waypoint(166, 89).waypoint(174, 83);
 }
 

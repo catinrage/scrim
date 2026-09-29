@@ -1,0 +1,330 @@
+/*
+ * The game mode's HUD (P6b; ui/mode-hud.ts): the match bar at the top centre and the banner at a match's end.
+ * The sandbox's design language: Cinzel names over thin Jost numerals, 1px rules and glows, each side in its
+ * team look's colour (--team), the player's own in amber.
+ */
+
+/* ------------------------------------------------------------- the bar */
+
+.mode-bar {
+  position: absolute;
+  top: var(--gutter);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.42rem;
+  text-shadow: var(--legible);
+  pointer-events: none;
+  animation: fade-in 0.4s ease-out both;
+}
+
+.mode-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin: 0;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mode-goal {
+  color: var(--text-soft);
+  letter-spacing: 0.22em;
+}
+
+.mode-goal::before {
+  content: "·";
+  margin-right: 0.7rem;
+  color: var(--faint);
+}
+
+.mode-scores {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.mode-tile {
+  --team: var(--bone);
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 9.5rem;
+  padding: 0.36rem 0.9rem 0.42rem;
+  border: 1px solid var(--line-soft);
+  border-top: 2px solid color-mix(in srgb, var(--team) 80%, transparent);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--team) 16%, transparent), transparent 70%),
+    rgba(20, 13, 7, 0.7);
+  box-shadow: 0 10px 22px -16px var(--team);
+}
+
+/* The tiles after the clock read from the clock outward: score first, then the name. */
+.mode-clock ~ .mode-tile {
+  flex-direction: row-reverse;
+}
+
+.mode-tile-name {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--team);
+}
+
+/* A place beside a name ("5th"): the plain face, whose figures read as figures (Cinzel's 1 is an I). */
+.mode-tile-note {
+  margin-left: 0.55rem;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: none;
+  color: var(--text-soft);
+}
+
+.mode-tile-score {
+  font-size: 1.75rem;
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.mode-tile.is-lead .mode-tile-score {
+  color: #fff8ec;
+  text-shadow:
+    0 0 16px color-mix(in srgb, var(--team) 70%, transparent),
+    var(--legible);
+}
+
+.mode-tile.is-mine {
+  border-bottom-color: rgba(255, 179, 92, 0.55);
+  box-shadow:
+    0 10px 22px -16px var(--team),
+    inset 0 -2px 0 rgba(255, 179, 92, 0.35);
+}
+
+.mode-clock {
+  display: grid;
+  place-items: center;
+  min-width: 4.6rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(14, 9, 4, 0.72);
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--amber-hot);
+  text-shadow: 0 0 12px var(--amber-glow);
+}
+
+.mode-clock--none {
+  min-width: 2rem;
+  color: var(--faint);
+}
+
+.mode-clock.is-urgent {
+  color: #ffb2a8;
+  border-color: rgba(255, 59, 74, 0.55);
+  text-shadow: 0 0 14px var(--blood-glow);
+  animation: mode-urgent 1s ease-in-out infinite;
+}
+
+@keyframes mode-urgent {
+  50% {
+    box-shadow: 0 0 18px -2px var(--blood-glow);
+  }
+}
+
+/* ------------------------------------------------------ leaderboards */
+
+.mode-board,
+.mode-podium {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-board {
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.16rem 0.8rem 0.2rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgba(20, 13, 7, 0.62);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+}
+
+.mode-place {
+  --team: var(--bone);
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.mode-rank {
+  font-size: 0.62rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.mode-place-name {
+  color: color-mix(in srgb, var(--team) 78%, #fff4e2);
+  font-weight: 500;
+}
+
+.mode-place-score {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.mode-place.is-mine .mode-place-name {
+  color: var(--amber-hot);
+  text-shadow: 0 0 10px var(--amber-glow);
+}
+
+/* The sandbox's rule chips move down under the bar, and out of the way while the banner is up. */
+#ui.has-mode .hud-status {
+  top: calc(var(--gutter) + 5.6rem);
+}
+
+#ui.has-mode.has-mode-board .hud-status {
+  top: calc(var(--gutter) + 7.1rem);
+}
+
+#ui.has-mode-banner .hud-status {
+  visibility: hidden;
+}
+
+/* Play is frozen under the banner: the name tags and numbers it would sit on fade back. */
+#ui.has-mode-banner .floaters {
+  opacity: 0.3;
+  transition: opacity 0.4s ease-out;
+}
+
+/* ----------------------------------------------------------- the banner */
+
+.mode-banner {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  translate: -50% -50%;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+.mode-banner-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-shadow: var(--legible);
+  animation: rise 0.9s var(--ease-out) both;
+}
+
+/* A pool of shade behind it, as the respawn prompt has. */
+.mode-banner::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46rem;
+  height: 30rem;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.82), rgba(14, 8, 3, 0.62) 58%, rgba(14, 8, 3, 0));
+  z-index: -1;
+}
+
+.mode-eyebrow {
+  margin-bottom: 0.6rem;
+}
+
+.mode-title {
+  --team: var(--bone);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 1.2rem + 2.6vw, 3.6rem);
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  margin-right: -0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--team) 72%, #fff4e2);
+  text-shadow:
+    0 0 28px color-mix(in srgb, var(--team) 55%, transparent),
+    var(--legible);
+}
+
+.mode-banner[data-outcome="draw"] .mode-title {
+  color: var(--text);
+}
+
+.mode-detail {
+  margin: 0.8rem 0 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.mode-podium {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 17rem;
+  margin-top: 1.4rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+}
+
+.mode-podium .mode-place {
+  justify-content: space-between;
+}
+
+.mode-podium .mode-rank {
+  width: 1.4rem;
+  text-align: left;
+}
+
+.mode-podium .mode-place-name {
+  flex: 1;
+  text-align: left;
+}
+
+.mode-podium .mode-place:first-child {
+  font-size: 1.05rem;
+}
+
+.mode-podium .mode-place:first-child .mode-rank {
+  color: var(--amber);
+}
+
+.mode-next {
+  margin: 1.2rem 0 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mode-next-count {
+  display: inline-block;
+  min-width: 1.4em;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  color: var(--amber-hot);
+  text-shadow: 0 0 12px var(--amber-glow);
+}

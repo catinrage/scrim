@@ -7,15 +7,18 @@
  * the tracks building on them read and write the same shape.
  */
 import { SANDBOX_KIT } from "./content/kits";
+import type { Contribution } from "./assists";
+import type { Flood } from "./areas/flood";
 import type { StatusInstance, TileChange } from "./damage/types";
-import { fillKit, NO_ITEM, type Busy, type ItemInstance, type ItemUids } from "./items/inventory";
+import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
 import type { TeamId } from "./types";
 import { validSkin } from "./skins";
+import { actorOf, DEFAULT_ACTOR } from "./teams/actors";
+import { DEFAULT_MODE, type ModeInPlay } from "./teams/modes";
 import { checkRelations, teamStates, versus } from "./teams/teams";
 import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
-import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 
 /** The last damage a body took (death direction, damage arcs, kill feed). */
@@ -90,6 +93,13 @@ export interface BotBrain {
   // appended (the crouch round: bots crouch behind low cover and to shoot far, sim/bot-stance.ts)
   /** Seconds its last stance choice holds before it may change it (no bobbing up and down every tick). */
   stanceTimer: number;
+  // appended (the playtest round: bot difficulty's grenades, sim/bot-grenades.ts)
+  /** Seconds before it may throw another grenade. */
+  grenadeTimer: number;
+  /** A throw under way (sim/bot-grenades.ts THROW_STAGE): 0 none, 1 raising it and pulling the pin, 2 let go, 3 waiting for it to go off. */
+  throwStage: number;
+  /** Seconds left: for the pin to come out before the throw is given up (stage 1), of the wait for the blast (stage 3). */
+  throwTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -122,6 +132,9 @@ export function createBotBrain(): BotBrain {
     sprayTimer: 0,
     dazeTimer: 0,
     stanceTimer: 0,
+    grenadeTimer: 0,
+    throwStage: 0,
+    throwTimer: 0,
   };
 }
 
@@ -262,11 +275,40 @@ export interface Soldier {
   burstLeft: number;
   /** Seconds a charge trigger has been held charging (0: not charging). */
   charge: number;
+
+  // ------------------------------------- appended (the playtest round: aim punch, sim/punch.ts)
+  /**
+   * The jolt a hit gave its aim (rad; + turns it from +x toward +y): added to
+   * `aim` wherever its hands use it (sim/items/wielder.ts), easing back to 0
+   * in ~0.3 s. 0 at rest and at a respawn.
+   */
+  punch: number;
+  /** How fast the punch moves (rad/s): its critically damped spring's (sim/punch.ts `settlePunch`). */
+  punchVel: number;
+
+  // ------------------------------------ appended (foundation P6b: actors, sim/teams/actors.ts)
+  /**
+   * The body it fights in (ACTORS, content/actors.ts): its radius and hit
+   * points at spawn, its heights and crouch (sim/stance.ts), speed and
+   * resistance profile. Its team's actor when it joins: "soldier" today.
+   */
+  actor: string;
+
+  // ------------------------------------------- appended (assists: the playtest round, sim/assists.ts)
+  /** Kills it helped an ally make (41+ damage to the victim, or its flash's whiteout): the scoreboard's A. */
+  assists: number;
+  /** Its enemies' part in its present life — hit points taken off it, solid whiteouts dosed — for the assist at its death. Emptied at every spawn and at death. */
+  ledger: Contribution[];
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
 export const SINCE_SHOT_CAP = 10;
 
+/**
+ * A smoke cloud as the code that reads clouds sees it (sight, carving, the eye row, the veil, the FrameBuilder, the
+ * effects). Since foundation P5 a cloud is an area entity (sim/areas/types.ts `AreaEntity`, which keeps these names):
+ * the world's sight blockers (`World.sightBlockers`); a cloud made by hand (tests) is one of these alone.
+ */
 export interface SmokeCloud {
   readonly id: number;
   x: number;
@@ -283,6 +325,9 @@ export interface SmokeCloud {
   /** Where the canister lies, the cloud's start (absent on a cloud made by hand: its x, y at its first tick). */
   originX?: number;
   originY?: number;
+  // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
+  /** The tiles it fills, flooded from its centre (absent on a cloud made by hand: its whole disc). */
+  flood?: Flood;
 }
 
 /**
@@ -346,6 +391,13 @@ export interface SimRules {
   // appended (the crouch round, sim/bot-stance.ts)
   /** Bots crouch: behind low cover to reload or wait, and still at long range to shoot steadier; they stand to shoot over cover. */
   botsCrouch: boolean;
+  // appended (the playtest round: bot difficulty, sim/bot-difficulty.ts; solid soldiers, sim/separate.ts)
+  /** How well bots fight (BOT_DIFFICULTIES: "easy", "normal", "hard", "expert"): every bot's, unless its team's is set. */
+  botDifficulty: string;
+  /** Per team in play (by index), a difficulty for its bots over `botDifficulty` ("" or none: that one). A game mode's to set. */
+  teamBotDifficulty: string[];
+  /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
+  solidSoldiers: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -369,6 +421,9 @@ export const DEFAULT_RULES: SimRules = {
   visibility: CLEAR_VISIBILITY,
   stepHearing: 1,
   botsCrouch: true,
+  botDifficulty: "normal",
+  teamBotDifficulty: [],
+  solidSoldiers: true,
 };
 
 export interface SimState {
@@ -382,9 +437,12 @@ export interface SimState {
   /** Rules in force (part of the state, so the hash and snapshots cover them). */
   rules: SimRules;
   soldiers: Soldier[];
-  smokes: SmokeCloud[];
   // appended (foundation P1: the world, sim/world/)
-  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/projectiles/projectile.ts), weapons and racks (sim/drops.ts) … — in id order (sim/world/world.ts). */
+  /**
+   * Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/projectiles/projectile.ts), weapons
+   * and racks (sim/drops.ts), smoke clouds and every other area (sim/areas/: the smoke clouds were `smokes` before
+   * foundation P5) … — in id order (sim/world/world.ts).
+   */
   entities: Entity[];
   /** Next id for what the map places at populate (racks, item spawns: `World.place`), from MAP_IDS. */
   nextMapId: number;
@@ -415,6 +473,13 @@ export interface SimState {
    * itself is a free-for-all.
    */
   relations: number[];
+  // appended (foundation P6b: game modes, sim/teams/modes.ts)
+  /**
+   * The game mode in play: its id (MODES: "sandbox", "tdm", "dm") and its own
+   * state — clocks, limits, a match's phase and winner — plain JSON, made by
+   * its `setup` when the sim is made and again on a reset.
+   */
+  mode: ModeInPlay;
 }
 
 /** A team in play (sim/teams/teams.ts). Every field is always present. */
@@ -456,7 +521,11 @@ export interface Sighting {
   life: number;
 }
 
-export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams: TeamSetup = sandboxTeams()): SimState {
+/**
+ * A fresh state: `teams` in play (the sandbox's by default) under `mode` (its id: its `setup` fills
+ * `mode.state` once the map is populated — sim/sim.ts; empty until then).
+ */
+export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams: TeamSetup = sandboxTeams(), mode = DEFAULT_MODE): SimState {
   return {
     tick: 0,
     time: 0,
@@ -464,7 +533,6 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
-    smokes: [],
     entities: [],
     nextMapId: MAP_IDS,
     tiles: [],
@@ -472,6 +540,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     nextItemUid: 1,
     teams: teams.teams.map((t) => ({ def: t.def, spawns: t.spawns, score: t.score })),
     relations: checkRelations(teams.teams.length, teams.relations),
+    mode: { id: mode, state: {} },
   };
 }
 
@@ -487,15 +556,22 @@ export interface SoldierInit {
   primary?: ItemId | null;
   /** Which of its team's skins it wears (sim/skins.ts; held to the team's count by the sim); absent: the classic look, or a dealt one for a bot. */
   skin?: number;
+  // appended (foundation P6b)
+  /** The body it fights in (ACTORS); absent: a soldier (the sim gives it its team's). */
+  actor?: string;
 }
 
 /**
- * A soldier at rest with the sandbox's kit (content/kits.ts: a primary, a
- * sidearm, a knife, one of each grenade). Its items take their uids from
- * `uids` (the state's counter; a soldier made outside a sim brings its own).
+ * A soldier at rest, dressed in `loadout` — absent, the sandbox's kit
+ * (content/kits.ts: its primary, a sidearm, a knife, one of each grenade:
+ * a soldier made outside a sim, in a test); the sim makes its soldiers bare
+ * and dresses them in their game mode's loadout (sim/sim.ts `addSoldier`).
+ * Its items take their uids from `uids` (the state's counter; a soldier made
+ * outside a sim brings its own). Its radius and hit points are its actor's.
  */
-export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { nextItemUid: 1 }): Soldier {
+export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { nextItemUid: 1 }, loadout?: readonly LoadoutEntry[]): Soldier {
   const primary = init.primary === undefined ? SANDBOX_KIT.primary : init.primary;
+  const actor = actorOf({ actor: init.actor ?? DEFAULT_ACTOR });
   const s: Soldier = {
     id,
     name: init.name,
@@ -503,13 +579,13 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     isBot: init.isBot ?? false,
     bot: init.isBot ? createBotBrain() : null,
     alive: true,
-    hp: MAX_HP,
+    hp: actor.hp,
     armour: 0,
     x: init.x,
     y: init.y,
     vx: 0,
     vy: 0,
-    radius: SOLDIER_RADIUS,
+    radius: actor.radius,
     aim: init.aim ?? 0,
     aimDist: 4,
     buttons: 0,
@@ -548,7 +624,13 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     aimZ: null,
     burstLeft: 0,
     charge: 0,
+    punch: 0,
+    punchVel: 0,
+    actor: actor.id,
+    assists: 0,
+    ledger: [],
   };
-  fillKit(s, uids, SANDBOX_KIT, primary);
+  if (loadout) fillLoadout(s, uids, loadout);
+  else fillKit(s, uids, SANDBOX_KIT, primary);
   return s;
 }

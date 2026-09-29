@@ -2234,8 +2234,6 @@
 1784 view be1962b6
 1785 explode grenadeId=26 ownerId=11 x=54.7680561031 y=38.3956666944 z=0 radius=4.5
 1785 smokeCarve smokeId=21 source=blast ax=54.7680561031 ay=38.3956666944 bx=54.7680561031 by=38.3956666944 radius=4.5 refill=3
-1785 smokeCarve smokeId=23 source=blast ax=54.7680561031 ay=38.3956666944 bx=54.7680561031 by=38.3956666944 radius=4.5 refill=3
-1785 smokeCarve smokeId=25 source=blast ax=54.7680561031 ay=38.3956666944 bx=54.7680561031 by=38.3956666944 radius=4.5 refill=3
 1785 view c3037249
 1786 view ed7a3a82
 1787 view e6c68315

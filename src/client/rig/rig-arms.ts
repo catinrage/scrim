@@ -1,0 +1,162 @@
+/**
+ * The soldier rig's arms and weapon (rig/rig.ts): the hold's grip spot in the
+ * aim frame, moved by the action layer and riding the torso; the gun's yaw
+ * converging on the aim point; each hand to its keyed spot — eased in the aim
+ * frame, so turning never drags them — with the recoil on top; two-bone arms
+ * from the shoulders. Written into the rig's live pose (rig/body.ts
+ * LivePose) with this module's scratch: nothing allocated (never re-entered).
+ */
+import { angleDiff, clamp, damp } from "../../core/math";
+import type { ItemId } from "../../sim/items/types";
+import { itemAnchors, type ItemLook } from "../looks";
+import type { ActionPose } from "./actions";
+import { BODY, MAG_STATE, type LivePose } from "./body";
+import type { HoldPlacement, WPoint } from "./holds";
+import { weaponPoint } from "./holds";
+import { solveTwoBoneTo } from "./ik";
+import type { HandBlend, HandRef } from "./keys";
+import type { GunOffset } from "./reloads";
+import { addTo, copy3, inFrameTo, mixTo, normTo, toFrameTo, type MutV3, type V3 } from "./vec";
+
+/** Hands and gun ease toward their keyed spots at this rate (1/s), in the aim frame. */
+export const HAND_RATE = 22;
+
+/** What a rig keeps of its arms between frames. */
+export interface ArmsState {
+  /** The gun's offset, eased toward the action layer's. */
+  gun: GunOffset;
+  /** The hands in the aim frame, eased; `placed` false until a first frame put them there. */
+  handL: MutV3;
+  handR: MutV3;
+  placed: boolean;
+}
+
+export const armsState = (): ArmsState => ({ gun: { forward: 0, right: 0, up: 0, yaw: 0, pitch: 0 }, handL: { x: 0, y: 0, z: 0 }, handR: { x: 0, y: 0, z: 0 }, placed: false });
+
+/** What the rest of the rig hands the arms this frame (the rig's own record, rewritten every frame). */
+export interface ArmsInput {
+  aim: number;
+  aimX: number;
+  aimY: number;
+  dt: number;
+  /** The aim frame's origin: the body's spot, down with a crouch, riding the lean and the flinch. */
+  frame: MutV3;
+  /** The recoil's push back along the aim (m), and the kick itself. */
+  kickBack: MutV3;
+  kick: number;
+  /** The grip's bob (m): the step's, the breath's. */
+  bob: number;
+  /** The breath's sway of the gun (rad). */
+  swayYaw: number;
+  swayPitch: number;
+  layer: ActionPose;
+  /** What is shown in hand, its look and how it is held. */
+  shown: ItemId | null;
+  look: ItemLook | undefined;
+  hold: HoldPlacement;
+  /** The item in hand and its mode (the model's mode is the layer's while it says so). */
+  inHand: ItemId | null;
+  mode: number | undefined;
+}
+
+export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
+  aim: 0,
+  aimX: 0,
+  aimY: 0,
+  dt: 0,
+  frame: { x: 0, y: 0, z: 0 },
+  kickBack: { x: 0, y: 0, z: 0 },
+  kick: 0,
+  bob: 0,
+  swayYaw: 0,
+  swayPitch: 0,
+  layer,
+  shown: null,
+  look: undefined,
+  hold,
+  inHand: null,
+  mode: undefined,
+});
+
+// Scratch (never re-entered).
+const grip: MutV3 = { x: 0, y: 0, z: 0 };
+const leftT: MutV3 = { x: 0, y: 0, z: 0 };
+const rightT: MutV3 = { x: 0, y: 0, z: 0 };
+const local: MutV3 = { x: 0, y: 0, z: 0 };
+const handLw: MutV3 = { x: 0, y: 0, z: 0 };
+const handRw: MutV3 = { x: 0, y: 0, z: 0 };
+const ra: MutV3 = { x: 0, y: 0, z: 0 };
+const rb: MutV3 = { x: 0, y: 0, z: 0 };
+const pole: MutV3 = { x: 0, y: 0, z: 0 };
+const support: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+/** The gun's frame this frame, for `resolveTo`. */
+const gunAt = { yaw: 0, pitch: 0, aim: 0, frame: grip as V3 };
+
+/** A hand's keyed spot in the world: on the gun (its frame) or on the body (the aim frame). */
+function resolveTo(out: MutV3, ref: HandRef): MutV3 {
+  const p = ref.p;
+  if (ref.frame === "gun") return weaponPoint(grip, gunAt.yaw, gunAt.pitch, p, out) as MutV3;
+  return inFrameTo(out, gunAt.frame, gunAt.aim, p.x, p.y, p.z);
+}
+
+/** A blend of two keyed spots. */
+const blendTo = (out: MutV3, b: HandBlend): MutV3 => mixTo(out, resolveTo(ra, b.a), resolveTo(rb, b.b), b.k);
+
+/** The arms and the weapon of `pose` this frame, from its shoulders (already posed) and `a`; `s` is the rig's. */
+export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
+  const { aim, dt, frame, kickBack, kick, layer, shown, look, hold } = a;
+  const g = layer.gun;
+  const gun = s.gun;
+  gun.forward = damp(gun.forward, g.forward, HAND_RATE, dt);
+  gun.right = damp(gun.right, g.right, HAND_RATE, dt);
+  gun.up = damp(gun.up, g.up, HAND_RATE, dt);
+  gun.yaw = damp(gun.yaw, g.yaw, HAND_RATE, dt);
+  gun.pitch = damp(gun.pitch, g.pitch, HAND_RATE, dt);
+  inFrameTo(grip, frame, aim, hold.forward + gun.forward, hold.right + gun.right, hold.up + gun.up + a.bob);
+  const toAim = Math.hypot(a.aimX - grip.x, a.aimY - grip.y) > 1.5 ? Math.atan2(a.aimY - grip.y, a.aimX - grip.x) : aim;
+  const gunYaw = aim + clamp(angleDiff(aim, toAim), -0.3, 0.3) + hold.yawOffset + gun.yaw + kick * 0.5 + a.swayYaw;
+  const gunPitch = gun.pitch + kick * 1.4 + a.swayPitch;
+  gunAt.yaw = gunYaw;
+  gunAt.pitch = gunPitch;
+  gunAt.aim = aim;
+  gunAt.frame = frame;
+  const geo = look ? itemAnchors(shown) : undefined;
+  if (layer.right) blendTo(rightT, layer.right);
+  else copy3(rightT, grip);
+  if (layer.left) blendTo(leftT, layer.left);
+  else if (geo?.support) {
+    // The off hand rides a pump (the look's cycle) as it is worked.
+    const pump = look?.cycle === "pump" ? layer.action * geo.travel : 0;
+    support.x = geo.support.x - pump;
+    support.y = geo.support.y;
+    support.z = geo.support.z;
+    weaponPoint(grip, gunYaw, gunPitch, support as WPoint, leftT);
+  } else inFrameTo(leftT, frame, aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
+  if (!shown) inFrameTo(rightT, frame, aim, 0.12, 0.26, 1.02);
+  // Ease the hands in the aim frame (turning never drags them), then add the recoil.
+  const k = 1 - Math.exp(-HAND_RATE * dt);
+  toFrameTo(local, frame, aim, leftT);
+  if (s.placed) mixTo(s.handL, s.handL, local, k);
+  else copy3(s.handL, local);
+  toFrameTo(local, frame, aim, rightT);
+  if (s.placed) mixTo(s.handR, s.handR, local, k);
+  else copy3(s.handR, local);
+  s.placed = true;
+  addTo(handLw, inFrameTo(handLw, frame, aim, s.handL.x, s.handL.y, s.handL.z), kickBack);
+  addTo(handRw, inFrameTo(handRw, frame, aim, s.handR.x, s.handR.y, s.handR.z), kickBack);
+  // A blade or a grenade rides the right hand itself; a gun sits where the grip is, the hands on it.
+  const w = pose.weapon;
+  if (shown !== null && hold.inHand) copy3(w.origin, handRw);
+  else addTo(w.origin, grip, kickBack);
+  solveTwoBoneTo(pose.shoulderL, handLw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowL, -0.85), pose.elbowL, pose.handL);
+  solveTwoBoneTo(pose.shoulderR, handRw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowR, -0.9), pose.elbowR, pose.handR);
+  w.id = shown;
+  w.yaw = gunYaw;
+  w.pitch = gunPitch;
+  w.action = layer.action;
+  w.mag = shown ? layer.mag : MAG_STATE.In;
+  w.mode = shown !== null && shown === a.inHand ? (layer.mode ?? a.mode) : undefined;
+}
+
+/** Elbow bend direction: `right` across the aim (+ right), `up` (− down); into the scratch pole. */
+const elbowPole = (aim: number, right: number, up: number): V3 => normTo(pole, -Math.sin(aim) * right, Math.cos(aim) * right, up);

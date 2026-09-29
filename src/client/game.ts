@@ -15,6 +15,7 @@ import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
+import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
 import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
@@ -28,6 +29,7 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
 import { createPost } from "./post";
+import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
@@ -56,10 +58,15 @@ export interface GameOptions {
   teams?: readonly string[];
   /** Everyone hostile, each team to itself too (?ffa): a free-for-all (sim/teams/teams.ts). */
   freeForAll?: boolean;
+  // appended (foundation P6b: game modes)
+  /** The game mode (?mode=: "sandbox" by default, "tdm", "dm"; sim/teams/modes.ts): its teams, rules and HUD. */
+  mode?: string;
+  /** Its knobs over its defaults (?limit= the score to win, ?minutes= the time limit). */
+  modeOptions?: ModeOptions;
 }
 
-/** The sandbox roster without a panel (PLAN §4): one bot to fight. */
-export const DEFAULT_BOTS: BotRoster = [0, 1];
+/** The sandbox roster without a panel (PLAN §4): one bot to fight (the sandbox mode HUD's: client/looks/mode-huds.ts). */
+export const DEFAULT_BOTS: BotRoster = modeHudOf(DEFAULT_MODE).bots;
 /** Most bots a side the URL may ask for. */
 export const MAX_BOTS_PER_TEAM = 8;
 
@@ -115,6 +122,8 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     infiniteAmmo: s.infiniteAmmo,
     armour: s.armour,
     friendlyFire: s.friendlyFire,
+    botDifficulty: s.botDifficulty,
+    solidSoldiers: s.solidSoldiers,
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),
@@ -181,12 +190,16 @@ export class Game implements ClientContext {
   ) {
     const def = opts.map ?? mapById(DEFAULT_MAP_ID);
     this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
+    // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs and HUD.
+    const mode = opts.mode ?? DEFAULT_MODE;
     const teams = opts.teams ? { teams: opts.teams } : {};
-    const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? 2) } : {};
-    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa });
+    const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
+    const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};
+    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs });
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
-    addBots(this.sim, opts.bots ?? DEFAULT_BOTS);
+    // The mode's own roster unless the page asks for one (the sandbox's: Viper).
+    addBots(this.sim, opts.bots ?? modeHudOf(mode).bots);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
     this.interp.follow(this.sim.events);
     this.sim.events.on("spawn", (e) => {

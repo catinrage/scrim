@@ -17,10 +17,14 @@ import { FIRE_STYLES, type FireStyle } from "./fire-styles";
 import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
+import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
 import type { IconDef, IconId, ItemLook, ModelId } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
 export const ITEM_LOOKS = new Registry<ItemLook>("item look").add(...LEGACY_LOOKS).add(...ARSENAL_LOOKS);
+// appended (the portal gun: client/looks/portal/)
+ICONS.add(...PORTAL_ICONS);
+ITEM_LOOKS.add(...PORTAL_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
@@ -81,5 +85,5 @@ export const FALLBACK_ITEM = "carbine";
 export const CLOUD_CANISTER = "smoke";
 
 export { FIRE_STYLES, type FireStyle } from "./fire-styles";
-export { WORLD_ICON } from "./icons";
+export { FLASH_ASSIST_ICON, WORLD_ICON } from "./icons";
 export type * from "./types";

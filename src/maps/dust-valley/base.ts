@@ -96,6 +96,8 @@ function commandYard(b: MapBuilder): void {
   b.block(rect(45, 59, 5, 1), "low", { wall: "sandbag" });
   for (const [x, y] of [[48.6, 55.6], [49.4, 56.3], [48.5, 57.1], [50.6, 54.5]] as const) b.prop("barrel", x, y);
   b.prop("floodlight", 50.5, 47.5, { rot: (3 * Math.PI) / 4 });
+  // An MP9 in the command post (CS: the task force's SMG).
+  b.entity("item", 40.5, 58.5, 0, { item: "mp9" });
   b.waypoint(36, 43).waypoint(46, 47).waypoint(38, 57).waypoint(48, 53);
 }
 
@@ -132,6 +134,8 @@ function helipadYard(b: MapBuilder): void {
   // The ops hut and the drone station beside it.
   building(b, rect(33, 89, 7, 5), { height: "wall", wall: "concrete", hollow: "concrete", doors: [{ x: 36, y: 89, w: 2 }] });
   b.prop("lantern", 36.5, 91.5);
+  // The drone pilot's MP7 in the ops hut.
+  b.entity("item", 38.5, 91.5, 0, { item: "mp7" });
   b.entity("drone-station", 42.5, 91.5, -Math.PI / 2, TEAM);
   b.prop("barrel", 41.3, 94.3).prop("barrel", 42.2, 94.8);
   b.waypoint(41, 73).waypoint(34, 86).waypoint(43, 94);
