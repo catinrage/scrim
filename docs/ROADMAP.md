@@ -140,8 +140,15 @@ run in parallel.
 - [ ] F4 Projectile framework
 - [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
 - [ ] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
-- [ ] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
+- [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
+  - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
+    its offset, reload and cycle styles, fire style, the gun's flash, casing, kick and exit wound, the grenade's
+    size and arc, the sound look with each gun's shot voice, the icon); events name items by id; the effects, the
+    audio, the rig (holds, reload and cycle keys from the model's anchors), the HUD and the kill feed read an item's
+    look, never its id (a lint test holds it); a test-only gun that is only data fires, reloads, switches, drops and
+    is drawn, heard and shown in the kill feed; the golden master, the pose tests and the stills unchanged, the WAV
+    catalog the same samples. A new gun is a definition, a look and a model (foundation §5.2 P7a)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)
