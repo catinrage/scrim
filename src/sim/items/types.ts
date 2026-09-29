@@ -274,7 +274,7 @@ export interface AmmoUse {
 }
 
 /**
- * How it reloads (sim/reload.ts). `mag`: the whole magazine over `time`, in
+ * How it reloads (sim/items/reload.ts). `mag`: the whole magazine over `time`, in
  * stages (MAG_STAGES' shares unless it names its own). `shell`: the hand to
  * the port (`start`, SHELL_START unless given), a shell every `perShell`,
  * the closing pump (`pump`, SHELL_PUMP unless given).

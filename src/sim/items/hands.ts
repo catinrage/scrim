@@ -16,7 +16,7 @@ import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import type { SimContext } from "../context";
 import { heldItem } from "../loadout";
 import { dropHeld, tryPickup } from "../pickup";
-import { canReload, startReload, stepReload } from "../reload";
+import { canReload, startReload, stepReload } from "./reload";
 import { heldDef } from "../soldiers";
 import { recoverAccuracy } from "./spread";
 import type { Soldier, WeaponItem } from "../state";

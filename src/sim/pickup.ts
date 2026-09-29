@@ -13,7 +13,7 @@ import type { SimContext } from "./context";
 import { RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
 import { slotOf } from "./items/legacy";
 import { bestSlot, setScope } from "./loadout";
-import { cancelReload } from "./reload";
+import { cancelReload } from "./items/reload";
 import { activeWeapon } from "./soldiers";
 import { fullItem, type Soldier } from "./state";
 import { equip } from "./switching";

@@ -37,7 +37,7 @@ import { behaviourOf } from "./items/behaviours";
 import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
-import { canReload, isReloading } from "./reload";
+import { canReload, isReloading } from "./items/reload";
 import { heldDef } from "./soldiers";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { TICK_DT, type GunId, type Slot } from "./types";

@@ -9,7 +9,7 @@ import { BUTTON, hasButton, type Command } from "./command";
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { hasGrenades, ownsSlot, setScope } from "./loadout";
-import { cancelReload } from "./reload";
+import { cancelReload } from "./items/reload";
 import { activeWeapon } from "./soldiers";
 import type { SimRules, Soldier } from "./state";
 import { GRENADE_KINDS, SLOT_COUNT, type GrenadeKind, type Slot, type WeaponId } from "./types";
