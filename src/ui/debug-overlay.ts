@@ -35,7 +35,8 @@ export interface DebugFrame {
   rays: readonly Ray[];
   rayLife: number;
   /** The local eye, or null (spectating: no sight line). */
-  eye: { x: number; y: number } | null;
+  /** The local eye, and its height (m; lower crouched): EYE_HEIGHT when absent. */
+  eye: { x: number; y: number; z?: number } | null;
   /** How far it sees (m; the weather's limit, client/visibility.ts eyeSight). */
   sight?: number;
   smokes: readonly SmokeDisc[];
@@ -226,12 +227,12 @@ export class DebugOverlay {
         const a = ((i + 0.5) / EYE_RAYS) * Math.PI * 2 - Math.PI;
         const c = Math.cos(a);
         const s = Math.sin(a);
-        const r = sightAlong(f.map, e.x, e.y, c, s, f.smokes, this.sight, undefined, f.sight);
+        const r = sightAlong(f.map, e.x, e.y, c, s, f.smokes, this.sight, undefined, f.sight, e.z ?? EYE_HEIGHT);
         const p = f.project(e.x + c * r.hard, e.y + s * r.hard, 0);
         if (i === 0) g.moveTo(p.x, p.y);
         else g.lineTo(p.x, p.y);
         if (r.height <= 0) continue;
-        const end = Math.min(shadowEnd(r, EYE_HEIGHT), r.hard);
+        const end = Math.min(shadowEnd(r, e.z ?? EYE_HEIGHT), r.hard);
         const q0 = f.project(e.x + c * r.far, e.y + s * r.far, 0);
         const q1 = f.project(e.x + c * end, e.y + s * end, 0);
         shade.moveTo(q0.x, q0.y);

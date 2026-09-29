@@ -20,8 +20,8 @@ of their phase.
   (bots included), burns and explodes into a burning wreck, is hurt a little by small arms and a lot by several
   anti-tank weapons. The helicopter is skipped for now (awkward from a straight-down camera at 20 m); the drone gives
   the fun at small scale.
-- **Crouch**: hold Ctrl (toggle in Settings); slower, silent, more accurate; bullets travel chest to chest, so a
-  crouched soldier behind a low wall is covered — peek over it, stand up to shoot.
+- **Crouch**: hold C (not Ctrl: Ctrl+W closes the browser tab; toggle in Settings); slower, silent, more accurate;
+  bullets travel chest to chest, so a crouched soldier behind a low wall is covered — peek over it, stand up to shoot.
 - **Weapon names**: real model names (as the user asked: AK-47, AWP, FN F2000, M134 …) live only in data, so they can
   be renamed in one place.
 
@@ -81,12 +81,26 @@ run in parallel.
 
 ### Phase 0 — in flight
 - [x] Weather: wind, mist (shorter sight for all), rain (wet ground, puddles, masked footsteps), thunder, snow
-  (build-up, footprints), blizzard — sandbox panel presets (mist over entities: in progress)
-- [~] Team skins: 4 factions per team, pick yours in Settings, random for bots; fix bodies falling into walls and the
-  corpse visibility point
-- [ ] Crouch (after skins)
-- [ ] Flashbang rework: light (direct + reflected) and bang (distance), partial whiteouts, bots too — done inside F2,
-  where "blinded" and "deafened" become status effects (doing it first would mean doing it twice)
+  (build-up, footprints), blizzard — sandbox panel presets; mist veils entities too
+- [x] Team skins: 4 factions per team, pick yours in Settings › Kit, random for bots; bodies no longer fall into walls;
+  corpses are judged visible where they lie
+- [x] Crouch: hold C (Ctrl+W would close the browser tab) or toggle; slower, silent, more accurate; chest-to-chest
+  bullets, so a crouched soldier behind a low wall is covered; bots crouch; a kneel, a crouch-walk, a tighter ring
+  ([tracks/crouch.md](tracks/crouch.md))
+- [x] Flashbang rework (`sim/flash.ts`): light → `blinded` — direct glare by facing and distance plus reflected glare
+  by distance, much stronger indoors (a roof over the flash, walls close round it), blocked by a wall — and bang →
+  `deafened` (ringing, muffle) and a short `dazed`, by distance only, half through a wall; partial whiteouts show as
+  they are; bots under the same rules, their panic scaled by the amount. 3 m in the open: facing a full whiteout
+  (3.2 s at 90 %+), side-on 67 % (~2.5 s), away 40 % (~1.2 s); 10 m: 60 / 32 / 10 %; under a roof at 3 m:
+  100 / 90 / 82 %
+- [x] Flashed players can't see name tags: the name tags (and their health bars), damage numbers and the pickup hint
+  fade with the whiteout (`glareFade`); the world's ping rings are whited out with it; the HUD's panels stay
+- [x] Hit zones: a round's offset from a body's centre picks centre ×1.25, body ×1, graze ×0.75 (three equal bands:
+  the average, and so the time to kill, unchanged); a solid (centre) hit has heavier amber marker ticks, an amber
+  number, a deeper thump and tick
+- [ ] Smoke vs lights: flashlight beams and lamp light are fully visible through smoke (bug). Smoke should dim and
+  scatter the light along its path (a glow in the cloud, no clean pool behind it), and light halos inside smoke are
+  veiled
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
@@ -95,7 +109,10 @@ run in parallel.
 - [x] F1 Sim entity store + kind registry + spatial hash (P1: `sim/world/` — dummies, grenades, weapons on the floor,
   racks and item spawns are entities on one store, stepping in phases; the sim's queries go through a 4 m hash;
   `placements.ts` turns item placements into item spawns)
-- [ ] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing
+- [x] F2 Damage model + status effects (burning, bleeding, gassed, blinded, deafened, dazed) + healing (P2:
+  `sim/damage/` — `applyDamage` with damage types, resistance profiles, the damage hook, facing armour; statuses as
+  data in the state, ticked in the status phase, with mods for movement, spread and bots; `heal`; the tile layer for
+  breakable walls — every material unbreakable yet)
 - [~] F3 Items v2: definitions + fire/use behaviours + ammo types + inventory by categories + weight; migrate the
   current 5 weapons and 3 grenades with identical behaviour
   - [x] P3a Items: definitions and behaviours (sim only) — `ITEMS`, `CATEGORIES`, `AMMO` (`src/sim/content/`),

@@ -14,6 +14,7 @@ import { HEADER, WORLD } from "./common";
 import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
 import { SMOKE_BLOCKS_SIGHT } from "../../sim/smoke";
 import { SMOKE_CARVE_SIGHT } from "./smoke-carve";
+import { EYE_HEIGHT } from "../../sim/types";
 
 export const OCCLUSION_FS = /* glsl */ `${HEADER}
 ${WORLD}
@@ -23,6 +24,8 @@ ${WORLD}
 #define SMOKE_SEE_INTO ${SMOKE_SEE_INTO.toFixed(3)}
 #define SMOKE_BLOCKS ${SMOKE_BLOCKS_SIGHT.toFixed(3)}
 #define SIGHT_STEPS ${SIGHT_STEPS}
+// Thin posts for sight: casters at least as tall as a standing eye (the sim's stems), crouched or not.
+#define STEM_H ${EYE_HEIGHT.toFixed(3)}
 ${SMOKE_CARVE_SIGHT}
 
 out vec4 outColor;
@@ -169,10 +172,11 @@ void main() {
   vec2 d = vec2(cos(a), sin(a));
   if (row == 0) {
     if (uEye.w <= 0.0) { outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0); return; }
-    // The eye's row is a light's row from eye height (the sim's line of sight), its reach cut by thin posts and dense
-    // smoke, and no farther than the weather lets anyone see (uWeather2.w: the sim's rules.visibility, as the bots).
+    // The eye's row is a light's row from eye height (the sim's line of sight; uEye.z, lower crouched), its reach cut
+    // by thin posts and dense smoke, and no farther than the weather lets anyone see (uWeather2.w: the sim's
+    // rules.visibility, as the bots).
     vec4 m = marchRow(uEye.xy, d, eyeSightMax(), uEye.z);
-    float hard = smokeCut(uEye.xy, d, stemCut(uEye.xy, d, uEye.z, m.x));
+    float hard = smokeCut(uEye.xy, d, stemCut(uEye.xy, d, STEM_H, m.x));
     outColor = m.w <= 0.0 || m.y >= hard ? vec4(hard, hard, hard, 0.0) : vec4(hard, m.y, min(m.z, hard), m.w);
     return;
   }

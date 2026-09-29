@@ -13,7 +13,7 @@
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { popFlash } from "../src/sim/blast";
+import { popFlash } from "../src/sim/flash";
 import { BUTTON } from "../src/sim/command";
 import { GameMap } from "../src/sim/game-map";
 import { FUSE, throwArc, type ProjectileEntity } from "../src/sim/grenades";
@@ -23,7 +23,7 @@ import { soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { chestOf, traceShot } from "../src/sim/shot-line";
 import { Sim } from "../src/sim/sim";
-import { spreadCone } from "../src/sim/spread";
+import { spreadCone } from "../src/sim/items/spread";
 import { chestAt, CROUCH, eyeHeight, throwHeight } from "../src/sim/stance";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";

@@ -32,12 +32,12 @@ import { visibleEnemy } from "./bot-senses";
 import { botStance } from "./bot-stance";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
-import { blindness } from "./damage/status";
+import { blindness, statusMod } from "./damage/status";
 import { behaviourOf } from "./items/behaviours";
 import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
-import { canReload, isReloading } from "./reload";
+import { canReload, isReloading } from "./items/reload";
 import { heldDef } from "./soldiers";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { TICK_DT, type GunId, type Slot } from "./types";
@@ -135,7 +135,7 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   // Crouch or stand (sim/bot-stance.ts): it may hold the fire (a covered target) and the feet (shooting far).
   const crouch = botStance(ctx, s, b, intent, target, BOT.range[heldDef(s).id as GunId | "knife"] ?? 0);
   const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
-  const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(blindness(s)) * TICK_DT);
+  const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
   let buttons = intent.buttons | crouch;
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);

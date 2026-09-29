@@ -29,7 +29,7 @@ import { BUTTON, hasButton } from "./command";
 import type { SimContext } from "./context";
 import type { Intent } from "./bots";
 import { heldItem } from "./loadout";
-import { isReloading } from "./reload";
+import { isReloading } from "./items/reload";
 import { reaches } from "./shot-line";
 import { heldDef } from "./soldiers";
 import { chestAt, chestHeight } from "./stance";

@@ -1,12 +1,59 @@
 /**
  * Status effects (docs/design/foundation.md §3.4, F2): lasting effects as
- * data, ticked in the status phase (sim/damage/status.ts). APPEND-ONLY: a new
+ * data, ticked in the status phase (sim/damage/status-phase.ts). A dose of
+ * amount a holds `hold` × a seconds (unless the dose names its own hold),
+ * then fades by `decay` a second (0: it ends as the hold does); `mods` scale
+ * with the amount (sim/damage/status.ts `statusMod`). APPEND-ONLY: a new
  * status goes at the end.
  */
 import type { StatusDef } from "../damage/types";
 
 export const STATUS_DEFS: readonly StatusDef[] = [
-  // A flashbang's whiteout: a pop doses it (sim/blast.ts); it holds hold × amount s, then fades at `decay` a second.
-  // The bots' sight, aim and turn read its amount (sim/bot-blind.ts: not mods, the rules are not linear).
-  { id: "blinded", stack: "max", maxAmount: 1, hold: 1.8, decay: 0.45, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
+  // A flashbang's light (sim/flash.ts): the whiteout; a flash doses its own hold (FLASH.holdMax × a²). The bots'
+  // sight, aim and turn read its amount (sim/bot-blind.ts: not mods — those rules are not linear). It fades while you are down.
+  { id: "blinded", stack: "max", maxAmount: 1, hold: 3, decay: 0.6, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
+  // A bang close by (sim/flash.ts): the ears ring and everything is muffled (the audio); a bot hears less far.
+  { id: "deafened", stack: "max", maxAmount: 1, hold: 1.5, decay: 0.4, mods: { hearing: 0 }, keepOnDeath: true, cleansedBy: [], blockedBy: [] },
+  // Knocked silly for a moment (a bang, later a shield's bash): slower to turn, a wider cone, a sway (the rig).
+  { id: "dazed", stack: "max", maxAmount: 1, hold: 0.8, decay: 0.8, mods: { turn: 0.6, accuracy: 1.5 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  // On fire (a Molotov's ground, a flamethrower): 8 a second while it lasts, 3 s from the last dose; runs in a panic.
+  {
+    id: "burning",
+    stack: "refresh",
+    maxAmount: 1,
+    hold: 3,
+    decay: 0,
+    damage: { type: "fire", perSecond: 8, pulse: 0.25 },
+    mods: { speed: 1.1 },
+    keepOnDeath: false,
+    cleansedBy: ["medkit"],
+    blockedBy: [],
+  },
+  // A wound (a blade, barbed wire): 1.5 a second a stack, up to three, 10 s from the last; a bandage stops it.
+  {
+    id: "bleeding",
+    stack: "add",
+    maxAmount: 3,
+    hold: 10,
+    decay: 0,
+    damage: { type: "bleed", perSecond: 1.5, pulse: 0.5 },
+    keepOnDeath: false,
+    cleansedBy: ["bandage", "medkit"],
+    blockedBy: [],
+  },
+  // In a toxic cloud: 6 a second, a worse aim and a slower walk; a second after the last breath of it, fading.
+  {
+    id: "gassed",
+    stack: "max",
+    maxAmount: 1,
+    hold: 1,
+    decay: 0.5,
+    damage: { type: "gas", perSecond: 6, pulse: 0.5 },
+    mods: { accuracy: 1.6, speed: 0.85 },
+    keepOnDeath: false,
+    cleansedBy: [],
+    blockedBy: ["gas-mask"],
+  },
+  // Seen by a drone or a flare: the spotter's team sees it through the fog of war for 2 s (its `by`).
+  { id: "spotted", stack: "refresh", maxAmount: 1, hold: 2, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
 ];

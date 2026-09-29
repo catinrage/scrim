@@ -10,7 +10,7 @@ import type { ReloadStage } from "../../sim/state";
 import type { WeaponId } from "../../sim/types";
 import { WEAPONS } from "../../sim/weapons-data";
 import { ITEMS } from "../../sim/content";
-import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/reload";
+import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/items/reload";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../../sim/grenades";
 import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys } from "./keys";

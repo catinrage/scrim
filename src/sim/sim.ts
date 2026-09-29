@@ -21,7 +21,7 @@ import { createRacks } from "./drops";
 import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
-import { stepStatuses } from "./damage/status";
+import { stepStatuses } from "./damage/status-phase";
 import { createHooks, type SimHooks } from "./hooks";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
@@ -55,7 +55,7 @@ export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
  * What else runs in each phase of the tick, before its entities step: the
- * status effects (sim/damage/status.ts: the soldiers', then any entity's),
+ * status effects (sim/damage/status-phase.ts: the soldiers', then any entity's),
  * and the smoke clouds, not yet on the entity store. The phases keep the
  * order of before the store: loose weapons, racks, dummies, statuses (the
  * flash's whiteout fading), grenades, smoke.
@@ -155,8 +155,11 @@ export class Sim implements SimContext {
    */
   reset(): void {
     const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin }));
+    const retile = this.state.tiles.length > 0;
     Object.assign(this.state, createState(this.seed, this.state.rules));
     this.log.length = 0;
+    // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
+    if (retile) this.map.applyTiles(this.state.tiles);
     this.world.rebuild();
     this.populate();
     this.emit("reset", { seed: this.seed });

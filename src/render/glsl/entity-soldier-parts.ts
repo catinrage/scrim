@@ -23,13 +23,21 @@
 import { SKIN_GLSL } from "./entity-soldier-skins";
 
 export const SOLDIER_PARTS = /* glsl */ `${SKIN_GLSL}
-/** Sky-facing parts high on the body see more light; legs under the torso less. */
-float bodyAO(float z, float fallen) { return mix(mix(0.55, 1.0, smoothstep(0.05, 1.3, z)), 0.9, fallen); }
+/** How far down the body is (0 standing .. 1 crouched: uP[2].w, the crouch round); set before any part is drawn. */
+float gCrouch = 0.0;
+/**
+ * Sky-facing parts high on the body see more light; legs under the torso less. Judged up the body as it would be
+ * standing, so a crouched soldier's torso is not shaded as if it were its legs.
+ */
+float bodyAO(float z, float fallen) { return mix(mix(0.55, 1.0, smoothstep(0.05, 1.3, z / (1.0 - 0.36 * gCrouch))), 0.9, fallen); }
 
-void boot(inout Surf s, vec3 ankle, float yaw, float px, float fallen) {
+/** A boot at the ankle, along yaw, its toes pitch rad down (a kneeling soldier's rear boot, on its toes; 0 flat). */
+void boot(inout Surf s, vec3 ankle, float yaw, float pitch, float px, float fallen) {
   vec3 f = yawFwd(yaw);
-  vec3 heel = ankle + vec3(-f.xy * 0.05, -0.035);
-  vec3 toe = ankle + vec3(f.xy * 0.13, -0.05);
+  float cp = cos(pitch);
+  float sp = sin(pitch);
+  vec3 heel = ankle + vec3(-f.xy * 0.05 * cp, -0.035 + 0.05 * sp);
+  vec3 toe = ankle + vec3(f.xy * 0.13 * cp, -0.05 - 0.13 * sp);
   Hit b = tube(heel, toe, 0.056, 0.05, px);
   float lace = (1.0 - smoothstep(0.012, 0.02, abs(dot(b.q.xy, yawRight(yaw).xy)))) * step(0.2, b.s) * step(b.s, 0.75) * step(0.02, b.q.z);
   vec3 col = BOOT * (1.0 - 0.35 * lace) * bodyAO(b.z + 0.25, fallen);

@@ -1,31 +1,88 @@
 /**
  * Resistance (docs/design/foundation.md §3.4, F2): what of a blow gets
- * through a body's profile (content: PROFILES) — the type's scale, then the
- * threshold. Worn armour's share comes after, in the target's own rule (a
- * soldier's kevlar: sim/damage/damage.ts), as `armourShare` says.
+ * through a body's profile (content: PROFILES) — the type's scale, then
+ * facing armour against the blow's penetration (a hull: the face it strikes
+ * from the body's heading), then the threshold. Worn armour's share comes
+ * after, in the target's own rule (a soldier's kevlar: sim/damage/damage.ts),
+ * as `armourShare` says.
  *
- * Every profile today (soldier, dummy) has no scale and no threshold, so a
- * blow goes through untouched — the same object, the same numbers.
+ * The soldier's and the dummy's profiles have no scale, no facing and no
+ * threshold, so their blows go through untouched — the same object, the
+ * same numbers.
  */
+import { angleDiff } from "../../core/math";
 import { PROFILES } from "../content";
-import type { DamageInfo, DamageTypeId, ResistanceProfile } from "./types";
+import type { DamageInfo, DamageTypeId, Face, HitZone, ResistanceProfile } from "./types";
 
 /** The profile of a soldier's body (P6b's actors will name one each). */
 export const SOLDIER_PROFILE = "soldier";
+
+/** Half the arc of the front and of the rear (rad): 45° either side; the sides take the rest. */
+const QUARTER = Math.PI / 4;
+
+/**
+ * How sharply a blow short of an armour's class loses its force: the share
+ * through is chip + (1 − chip) × (pen / armour)^ARMOUR_EDGE. Steep, so what
+ * falls short loses most of itself (an RPG at 0.9 against a tank's front at
+ * 0.95: 0.43 through) and what falls well short only chips.
+ */
+export const ARMOUR_EDGE = 16;
 
 /** A profile by id. */
 export const profileOf = (id: string): ResistanceProfile => PROFILES.get(id);
 
 /**
- * The blow as `profile` lets it through: scaled by its type (whole points),
- * then nothing if that is under the threshold. The same object when the
- * profile changes nothing.
+ * Share of a blow that gets through facing armour of class `armour`: all of
+ * it when the penetration beats the armour, else `chip` plus the rest by how
+ * close it came (ARMOUR_EDGE): an RPG at 0.9 loses most against a tank's
+ * front at 0.95; a rifle at 0.35 against it only chips.
  */
-export function resist(profile: ResistanceProfile, info: DamageInfo): DamageInfo {
+export function throughArmour(pen: number, armour: number, chip: number): number {
+  if (pen >= armour) return 1;
+  const k = pen / Math.max(armour, 1e-6);
+  return chip + (1 - chip) * Math.pow(k, ARMOUR_EDGE);
+}
+
+/**
+ * The face a blow travelling along `angle` strikes on a hull heading
+ * `heading`: coming from within 45° of straight ahead, the front; from within
+ * 45° of straight behind, the rear; else a side — or the top, from above.
+ */
+export function faceHit(angle: number, heading: number, fromAbove: boolean): Face {
+  if (fromAbove) return "top";
+  // The blow comes from the way it travels back along: from ahead of the hull when that is its heading.
+  const off = Math.abs(angleDiff(heading, angle + Math.PI));
+  if (off <= QUARTER + 1e-9) return "front";
+  if (off >= Math.PI - QUARTER - 1e-9) return "rear";
+  return "side";
+}
+
+/** The hit zone a round `offset` off the centre (a share of the radius) strikes on a profile with zones, if any. */
+export function hitZone(profile: ResistanceProfile, offset: number | undefined): HitZone | null {
+  const zones = profile.zones;
+  if (!zones || offset === undefined) return null;
+  for (const z of zones) if (offset <= z.within) return z;
+  return zones[zones.length - 1] ?? null;
+}
+
+/**
+ * The blow as `profile` lets it through, on a body heading `heading`: scaled
+ * by its type, by the hit zone its offset strikes (and marked with it), cut by
+ * the armour of the face it strikes (whole points), then nothing if that is
+ * under the threshold. The same object when the profile changes nothing.
+ */
+export function resist(profile: ResistanceProfile, info: DamageInfo, heading = 0): DamageInfo {
   let damage = info.damage;
   const scale = profile.scale?.[info.type];
   if (scale !== undefined) damage = Math.round(damage * scale);
+  const zone = hitZone(profile, info.offset);
+  if (zone) damage = Math.round(damage * zone.scale);
+  if (profile.facing) {
+    const armour = profile.facing[faceHit(info.angle, heading, info.fromAbove)];
+    damage = Math.round(damage * throughArmour(info.penetration, armour, profile.chip ?? 0));
+  }
   if (profile.threshold !== undefined && damage < profile.threshold) damage = 0;
+  if (zone) return { ...info, damage, zone: zone.id };
   return damage === info.damage ? info : { ...info, damage };
 }
 

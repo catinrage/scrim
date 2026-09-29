@@ -12,6 +12,7 @@
  *   fills one scratch object for a soldier's own hands each tick (no
  *   allocation). It is valid until the next `wielderOf` call: never keep it.
  */
+import { statusMod } from "../damage/status";
 import { chestHeight, steadiness } from "../stance";
 import type { ReloadStage, Soldier } from "../state";
 import { AIM_HEIGHT, type Team } from "../types";
@@ -136,6 +137,7 @@ export function wielderOf(s: Soldier): Wielder {
   w.muzzleZ = chestHeight(s);
   w.reach = MUZZLE_DISTANCE;
   w.soldier = s;
-  w.steady = steadiness(s);
+  // A status may spoil the aim (dazed, gassed: sim/damage/status.ts), exactly 1 with none.
+  w.steady = steadiness(s) * statusMod(s, "accuracy");
   return w;
 }

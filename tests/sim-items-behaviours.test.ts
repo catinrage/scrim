@@ -11,11 +11,12 @@ import { behaviourOf } from "../src/sim/items/behaviours";
 import { grenadeKind, slotOf, weaponId } from "../src/sim/items/legacy";
 import type { ActionDef, HitscanAction, ItemDef, MeleeAction, ReloadDef, ZoomAction } from "../src/sim/items/types";
 import { MUZZLE_DISTANCE, wielderOf, type Wielder } from "../src/sim/items/wielder";
-import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/reload";
+import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startReload } from "../src/sim/items/reload";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, type WeaponId } from "../src/sim/types";
 import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim } from "./sim-fixtures";
+import { zoned } from "./damage-fixtures";
 
 /** A gun that exists only as data: 900 rpm, 20 a round, ten in the magazine, 20 m, dead straight. */
 const SMG: ItemDef = {
@@ -107,10 +108,16 @@ describe("the behaviours", () => {
     // 900 rpm: 4.27 ticks a round.
     const gaps = shots.slice(1).map((e, i) => e.at - shots[i]!.at);
     expect(new Set(gaps)).toEqual(new Set([4, 5]));
-    // Five rounds knock the 10 m dummy (100 hp) down; the rest pass over it and end on the floor at 20 m.
+    // Four or five rounds knock the 10 m dummy (100 hp) down (by the zones they strike); the rest pass over it and end on the floor at 20 m.
     const hits = of(log, "hit");
-    expect(hits.length).toBe(5);
-    for (const h of hits) expect(h).toMatchObject({ damage: 20, targetKind: "dummy", z: AIM_HEIGHT });
+    expect(hits.length).toBeGreaterThanOrEqual(4);
+    expect(hits.length).toBeLessThanOrEqual(5);
+    expect(hits.reduce((sum, h) => sum + h.damage, 0)).toBeGreaterThanOrEqual(100);
+    for (const h of hits) {
+      expect(h).toMatchObject({ targetKind: "dummy", z: AIM_HEIGHT });
+      // Its own damage, in the body zone the round struck (sim/damage/profiles.ts).
+      expect(h.damage).toBe(zoned(20, h.zone));
+    }
     expect(hits.every((h) => h.source === SMG.id)).toBe(true);
     expect(of(log, "death")).toHaveLength(1);
     expect(of(log, "bullet").slice(5).map((e) => [e.end, Math.round(e.x1 - e.x0 + MUZZLE_DISTANCE)])).toEqual(Array(5).fill(["floor", 20]));

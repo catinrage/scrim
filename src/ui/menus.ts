@@ -29,6 +29,7 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ["[1][2][3][4]", "Weapons · [4] again: grenade kind"],
   ["[Wheel] [Q]", "Next · last weapon"],
   ["[Shift]", "Walk: quiet and steady"],
+  ["[C]", "Crouch: low behind cover, slow, silent, steady (hold or toggle: Settings)"],
   ["[E] [G]", "Pick up · drop"],
   ["[F]", "Flashlight"],
   ["[Tab]", "Scoreboard"],
@@ -94,6 +95,17 @@ export class Menus {
       ]),
       group("Graphics", [this.quality()]),
     );
+    // The crouch round's Controls sit under Display, the shortest column (the screen keeps its height and focus order).
+    const right = el("div", "settings-column");
+    right.append(
+      group("Display", [
+        this.flag("Damage numbers", "damageNumbers"),
+        this.flag("Hit flash", "hitFlash", "The crosshair lights on a hit"),
+        this.flag("Fog of war", "fogOfWar", "Walls hide what you cannot see"),
+        this.flag("Sound pings", "soundPings", "Rings where unseen shots ring out"),
+      ]),
+      group("Controls", [this.crouchMode()]),
+    );
     grid.append(
       group("Sound", [
         this.slide("Master", "volumeMaster", 0, 1, 0.01, percent),
@@ -101,12 +113,7 @@ export class Menus {
         this.slide("Ambience", "volumeAmbience", 0, 1, 0.01, percent),
       ]),
       middle,
-      group("Display", [
-        this.flag("Damage numbers", "damageNumbers"),
-        this.flag("Hit flash", "hitFlash", "The crosshair lights on a hit"),
-        this.flag("Fog of war", "fogOfWar", "Walls hide what you cannot see"),
-        this.flag("Sound pings", "soundPings", "Rings where unseen shots ring out"),
-      ]),
+      right,
     );
     // The kit worn on each team (ui/kit-picker.ts), across the whole screen under the rest.
     const kit = kitPicker(settings, () => this.h.changed());
@@ -151,6 +158,21 @@ export class Menus {
       get: () => this.settings.graphicsQuality,
       set: (v) => {
         this.settings.graphicsQuality = v;
+        this.h.changed();
+      },
+    });
+    this.controls.push(c);
+    return c;
+  }
+
+  /** How C crouches: while held (off), or on and off with each press (on) — the crouch round, client/controls.ts. */
+  private crouchMode(): Control {
+    const c = toggle({
+      label: "Toggle crouch",
+      note: "C on and off; off, hold C down",
+      get: () => this.settings.crouch === "toggle",
+      set: (v) => {
+        this.settings.crouch = v ? "toggle" : "hold";
         this.h.changed();
       },
     });

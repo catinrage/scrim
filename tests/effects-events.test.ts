@@ -403,7 +403,7 @@ describe("grenades", () => {
     expect(view.post.flash[3]).toBeGreaterThan(0);
   });
 
-  test("a flashbang: a white light; flashed, the local player whites out through a captured afterimage", () => {
+  test("a flashbang: a white light; flashed, the local player whites out through a captured afterimage — a partial flash, a partial whiteout", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     h.emit("flash", { grenadeId: 2, ownerId: me.id, x: me.x + 2, y: me.y, z: 0 });
@@ -419,8 +419,12 @@ describe("grenades", () => {
     setBlind(me, 0.4);
     h.tick();
     view = h.build();
-    expect(view.post.whiteout).toBeLessThan(0.4);
+    // No floor under it: 40 % blind is a 40 % whiteout (the sim sizes the light to what should show).
+    expect(view.post.whiteout).toBeCloseTo(0.4, 9);
     expect(view.post.afterimage).toBeGreaterThan(0.3);
+    setBlind(me, 0.08);
+    h.tick();
+    expect(h.build().post.whiteout).toBeCloseTo(0.08, 9);
   });
 
   test("a grenade bouncing on stone sparks; the local player's held grenade draws its arc", () => {

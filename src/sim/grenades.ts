@@ -11,7 +11,8 @@
  * the client draws.
  */
 import type { SimContext } from "./context";
-import { explodeHe, popFlash, popSmoke } from "./blast";
+import { explodeHe, popSmoke } from "./blast";
+import { popFlash } from "./flash";
 import { GRENADE, isAudible, predictArc, stepGrenadeBody, type ArcPrediction, type Contact, type PhysicsMap } from "./grenade-physics";
 import { bodyPost, type Post } from "./grenade-posts";
 import { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";

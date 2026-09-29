@@ -51,6 +51,10 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   entity: { entityId: 3, kind: "projectile", x: 15, y: 5, z: 1, owner: 1 },
   entityEnd: { entityId: 3, kind: "projectile", reason: "went-off" },
   stance: { soldierId: BOT, crouch: true, x: 15, y: 5 },
+  status: { targetId: BOT, status: "burning", amount: 1, hold: 3, source: "world", by: -1 },
+  statusEnd: { targetId: BOT, status: "burning", reason: "faded" },
+  heal: { targetId: BOT, targetKind: "soldier", amount: 10, hpLeft: 60, source: "world" },
+  tile: { tx: 12, ty: 5, hp: 0, broke: true, solid: 0, height: 0, wall: 0, flags: 2 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -86,7 +90,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   rest: [],
   explode: ["explode", "debris"],
   flash: ["flashbang"],
-  blind: ["tinnitus"],
+  blind: [],
   smoke: ["smoke"],
   smokeEnd: [],
   drop: ["drop"],
@@ -98,6 +102,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   entity: [],
   entityEnd: [],
   stance: ["rustle"],
+  status: [],
+  statusEnd: [],
+  heal: [],
+  tile: [],
 };
 
 describe("sim events → sound cues", () => {
@@ -194,10 +202,14 @@ describe("sim events → sound cues", () => {
     }
   });
 
-  test("the scope click and the flashbang ringing are the local player's alone", () => {
+  test("the scope click and the flashbang ringing are the local player's alone; the ringing comes with the bang's deafness, not the light", () => {
     expect(names(event("scope", { soldierId: BOT }))).toEqual([]);
-    expect(names(event("blind", { soldierId: BOT }))).toEqual([]);
-    expect(cues(event("blind"))[0]).toMatchObject({ name: "tinnitus", amount: 0.9, local: true });
+    expect(names(event("blind"))).toEqual([]);
+    const deaf = { status: "deafened", amount: 0.7, fromX: 9, fromY: 5 } as const;
+    expect(names(event("status", { ...deaf, targetId: BOT }))).toEqual([]);
+    expect(cues(event("status", { ...deaf, targetId: ME }))[0]).toMatchObject({ name: "tinnitus", amount: 0.7, local: true, x: 9, y: 5 });
+    // A dose that says nothing of where it came from (not a bang) rings nothing.
+    expect(names(event("status", { targetId: ME, status: "deafened", amount: 0.7 }))).toEqual([]);
   });
 
   test("grenades: pin, a softer lob, bounces louder when faster, the boom with echoes and debris after it", () => {

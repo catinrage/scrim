@@ -28,6 +28,7 @@
  */
 import type { GameMap } from "../sim/game-map";
 import { lineOfSight, soldiersSee } from "../sim/los";
+import { eyeAt } from "../sim/stance";
 import type { Sim } from "../sim/sim";
 import type { SimRules, SmokeCloud } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
@@ -56,11 +57,12 @@ export interface VisibilityQuery {
   canSee(x: number, y: number, z?: number): boolean;
   /**
    * True if the local player sees a soldier standing at (x, y) (or lying
-   * there, fallen): eye to eye, the bots' rule (`soldiersSee` in sim/los.ts),
-   * within EYE_SIGHT_MAX — over crates, sandbags and low walls, not through
-   * walls or dense smoke (always true with fog of war off).
+   * there, fallen), its eyes `eyeZ` up (EYE_HEIGHT standing; lower crouched:
+   * sim/stance.ts `eyeHeight`): eye to eye, the bots' rule (`soldiersSee` in
+   * sim/los.ts), within EYE_SIGHT_MAX — over crates, sandbags and low walls,
+   * not through walls or dense smoke (always true with fog of war off).
    */
-  canSeeSoldier(x: number, y: number): boolean;
+  canSeeSoldier(x: number, y: number, eyeZ?: number): boolean;
 }
 
 export class Visibility implements VisibilityQuery {
@@ -78,10 +80,12 @@ export class Visibility implements VisibilityQuery {
   /**
    * Once per rendered frame, after the sim ticks: the eye follows the local
    * soldier — at `eye`, its interpolated pose (where the fog system puts the
-   * GPU's eye), else where the last tick left it. A dead soldier still looks
-   * from where it fell; spectating, with no local soldier, sees everything.
+   * GPU's eye; its `z` the soldier's crouch, client/interpolate.ts), else where
+   * the last tick left it — at its stance's eye height (lower crouched: less
+   * floor is seen behind a low wall). A dead soldier still looks from where it
+   * fell; spectating, with no local soldier, sees everything.
    */
-  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number }): void {
+  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }): void {
     this.map = sim.map;
     this.clouds = sim.state.smokes;
     this.sight = eyeSight(sim.rules);
@@ -95,6 +99,7 @@ export class Visibility implements VisibilityQuery {
     if (!me) return;
     this.eyeX = eye?.x ?? me.x;
     this.eyeY = eye?.y ?? me.y;
+    this.eyeZ = eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0);
   }
 
   canSee(x: number, y: number, z = 0): boolean {
@@ -105,11 +110,11 @@ export class Visibility implements VisibilityQuery {
     return lineOfSight(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, z);
   }
 
-  canSeeSoldier(x: number, y: number): boolean {
+  canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT): boolean {
     if (!this.enabled || !this.map) return true;
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
     if (dx * dx + dy * dy > this.sight * this.sight) return false;
-    return soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y);
+    return soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, eyeZ);
   }
 }

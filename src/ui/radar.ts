@@ -74,6 +74,8 @@ export interface RadarFrame {
   fog: boolean;
   /** How far the eye sees (m; mist and snow shorten it, the sim's rules.visibility): client/visibility.ts eyeSight. */
   sight?: number;
+  /** The eye's height (m; lower crouched, client/visibility.ts eyeZ): EYE_HEIGHT when absent. */
+  eyeZ?: number;
 }
 
 export class Radar {
@@ -216,11 +218,12 @@ export class Radar {
     const cap = Math.min(this.nearRange * (this.zoom === "near" ? 1.5 : RADAR_FAR * 1.5), EYE_SIGHT_MAX);
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
-      const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight, undefined, f.sight);
+      const eyeZ = f.eyeZ ?? EYE_HEIGHT;
+      const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight, undefined, f.sight, eyeZ);
       const hard = Math.min(cap, s.hard);
       this.reach[i] = hard;
       this.from[i] = s.height > 0 ? Math.min(s.near, hard) : hard;
-      this.to[i] = s.height > 0 ? Math.min(shadowEnd(s, EYE_HEIGHT), hard) : hard;
+      this.to[i] = s.height > 0 ? Math.min(shadowEnd(s, eyeZ), hard) : hard;
     }
   }
 

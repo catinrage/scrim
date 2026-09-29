@@ -59,6 +59,11 @@ export const bodyHit: Recipe = (c, out, t, cue) => {
   c.tone(out, t, { f0: 95 * w, f1: 55, decay: 0.08, gain: 0.34 * g });
   c.burst(out, t + 0.02, { type: "highpass", freq: 2500, q: 0.7, attack: 0.004, decay: 0.05, gain: 0.06 * g });
   if (cue.weapon === "knife") c.tone(out, t, { f0: 70, f1: 40, decay: 0.12, gain: 0.3 * g });
+  // Through the centre (a solid hit): a deeper thump under the slap.
+  if (cue.variant === "solid") {
+    c.tone(out, t, { f0: 62 * w, f1: 36, decay: 0.14, gain: 0.34 * g });
+    c.burst(out, t, { type: "lowpass", freq: 260, q: 0.9, attack: 0.001, decay: 0.09, gain: 0.3 * g });
+  }
 };
 
 /** The range dummy: canvas and straw on a wooden post. */
@@ -69,10 +74,15 @@ export const dummyHit: Recipe = (c, out, t, cue) => {
   c.burst(out, t + 0.005, { type: "highpass", freq: 3000, q: 0.6, attack: 0.005, decay: 0.1, gain: 0.05 * g });
 };
 
-/** Your own hit: a crisp tick; a kill ticks twice with a low dink. */
+/** Your own hit: a crisp tick; a solid one (through the centre) a heavier tick with a knock under it; a kill ticks twice with a low dink. */
 export const hitMarker: Recipe = (c, out, t, cue) => {
   c.tone(out, t, { f0: 2200, attack: 0.001, decay: 0.035, gain: 0.16 });
   c.tone(out, t, { f0: 4400, attack: 0.001, decay: 0.02, gain: 0.05 });
+  if (cue.variant === "solid") {
+    c.tone(out, t, { f0: 1650, attack: 0.001, decay: 0.05, gain: 0.12 });
+    c.tone(out, t, { f0: 520, f1: 300, attack: 0.001, decay: 0.07, gain: 0.16 });
+    return;
+  }
   if (cue.variant !== "kill") return;
   c.tone(out, t + 0.06, { f0: 2900, attack: 0.001, decay: 0.04, gain: 0.14 });
   c.ring(out, t + 0.06, 1320, [1, 2.76], 0.25, 0.06);
@@ -220,8 +230,11 @@ export const flashlight: Recipe = (c, out, t, cue) => {
 export const rustle: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   const down = cue.variant !== "up";
-  c.burst(out, t, { type: "bandpass", freq: (down ? 1500 : 1900) * wobble(0.1), q: 0.8, attack: 0.03, decay: 0.16, gain: 0.07 * g });
-  c.burst(out, t + between(0.04, 0.07), { type: "highpass", freq: 3200, attack: 0.02, decay: 0.09, gain: 0.03 * g });
-  c.click(out, t + between(0.05, 0.09), 1300, 0.05 * g, 0.012);
-  if (down) c.burst(out, t + 0.14, { type: "lowpass", freq: 420, q: 0.7, attack: 0.004, decay: 0.06, gain: 0.16 * g });
+  // The cloth: a band of noise swept down as the body sinks, up as it rises.
+  const f0 = (down ? 1700 : 1200) * wobble(0.1);
+  c.burst(out, t, { type: "bandpass", freq: f0, freq1: down ? f0 * 0.55 : f0 * 1.7, q: 0.8, attack: 0.03, decay: 0.16, gain: 0.11 * g });
+  c.burst(out, t + between(0.04, 0.07), { type: "highpass", freq: 3200, attack: 0.02, decay: 0.09, gain: 0.045 * g });
+  // A creak of webbing, and going down a knee pad meeting the ground.
+  c.click(out, t + between(0.05, 0.09), 1300, 0.08 * g, 0.012);
+  if (down) c.burst(out, t + 0.14, { type: "lowpass", freq: 420, q: 0.7, attack: 0.004, decay: 0.06, gain: 0.26 * g });
 };

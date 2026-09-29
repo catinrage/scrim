@@ -5,7 +5,7 @@
  */
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { heldItem } from "../sim/loadout";
-import { MAG_STAGES, reloadOf, stageDuration } from "../sim/reload";
+import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import { activeWeapon, heldDef } from "../sim/soldiers";
 import type { SimRules, Soldier } from "../sim/state";
@@ -56,6 +56,8 @@ export interface HudModel {
   scoped: boolean;
   /** Owned slots (the slot strip). */
   owned: [boolean, boolean, boolean, boolean];
+  /** How far down it is (the crouch round, sim/stance.ts): 0 standing .. 1 crouched. */
+  crouch: number;
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -113,6 +115,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     })),
     scoped: s.scope > 0,
     owned: [!!s.slots[0], !!s.slots[1], !!s.slots[2], rules.infiniteAmmo || GRENADE_KINDS.some((k) => s.grenades[k] > 0)],
+    crouch: s.alive ? s.crouch : 0,
   };
 }
 
