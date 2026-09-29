@@ -3,7 +3,8 @@
  * on Dust Yard's courtyard at noon, golden hour and night.
  *
  *   in hand:  two rows aiming east, each column one SMG — the raiders above, the task force below
- *   on floor: the seven lying on their side (their rest pose), a row under them
+ *   on floor: the seven lying on their side (their rest pose), a row under them on the paving (the sand's ripples
+ *             and the noon shimmer would bend them)
  *   reload:   each with its magazine out, in the off hand (the well empty, the rest of the gun as it is)
  *   firing:   the player fires a burst of each across the courtyard (golden hour, night): the flash, the
  *             tracers, then the brass on the paving
@@ -26,7 +27,7 @@ const GUNS = SMGS.map((d) => d.id);
 const X0 = 27.3;
 const DX = 1.5;
 const HAND = [19.6, 20.6] as const;
-const FLOOR = 22.6;
+const FLOOR = 21.45;
 /** Where the player fires from (one spot a gun along x, so each gun's brass lies on its own) and at. */
 const SHOOT = { x: 25.2, y: 17.9, dx: 0.55, aimX: 39.4, aimY: 13.5 } as const;
 

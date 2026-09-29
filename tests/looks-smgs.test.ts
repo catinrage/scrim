@@ -15,6 +15,7 @@ import { SMGS_MODELS } from "../src/client/looks/arsenal/smgs-models";
 import { MATERIALS, MODELS } from "../src/client/looks/models";
 import type { ModelDef } from "../src/client/looks/model-types";
 import { ITEM_PARTS, modelBounds, packAtlas } from "../src/render/model-atlas";
+import { magReload } from "../src/client/rig/reloads";
 import { SMGS } from "../src/sim/content/arsenal/smgs";
 
 const IDS = SMGS.map((d) => d.id);
@@ -130,6 +131,27 @@ describe("the SMGs' looks", () => {
     for (const id of IDS.filter((x) => x !== "ump45")) expect(shot("ump45").thump.f1).toBeLessThan(shot(id).thump.f1);
     for (const id of IDS.filter((x) => x !== "mp7")) expect(shot("mp7").body.freq).toBeGreaterThan(shot(id).body.freq);
     for (const id of IDS.filter((x) => x !== "mac10" && x !== "mp5sd")) expect(shot("mac10").body.decay).toBeLessThan(shot(id).body.decay);
+  });
+});
+
+describe("the SMGs' reloads", () => {
+  /** Where the off hand is (gun frame, when it is on the gun) at fraction u of the reload: the key it is at or leaving. */
+  function offHand(id: string, u: number): { frame: string; z: number } {
+    const blend = magReload(look(id), u)!.left!;
+    const ref = blend.k < 0.5 ? blend.a : blend.b;
+    return { frame: ref.frame, z: ref.p.z };
+  }
+
+  test("the P90's magazine comes off its top and goes back on from above; every other one drops out below", () => {
+    for (const id of IDS) {
+      const g = model(id).anchors!;
+      // Out (0.2 of the reload) and on its way back in (0.58): over the bore for the P90, under it for the rest.
+      for (const u of [0.2, 0.58]) {
+        const hand = offHand(id, u);
+        expect(hand.frame).toBe("gun");
+        expect({ id, u, above: hand.z > g.bore }).toEqual({ id, u, above: id === "p90" });
+      }
+    }
   });
 });
 
