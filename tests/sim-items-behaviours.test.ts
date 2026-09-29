@@ -16,7 +16,7 @@ import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START, stageDuration, startRelo
 import type { Sim } from "../src/sim/sim";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
-import { AIM_HEIGHT } from "../src/sim/types";
+import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { zoned } from "./damage-fixtures";
 import { addAt, arm, cmd, DUMMY_RANGE, hold, holdSlot, of, rangeSim, slotItem } from "./sim-fixtures";
 
@@ -196,7 +196,10 @@ describe("wielders", () => {
     const w = wielderOf(a);
     expect(w.hands).toBe(a);
     expect(w.soldier).toBe(a);
-    expect(w).toMatchObject({ id: a.id, jitterId: a.id, team: 0, x: 3.5, y: 4.5, aim: 0.3, aimDist: 7, muzzleZ: AIM_HEIGHT, aimZ: AIM_HEIGHT, reach: MUZZLE_DISTANCE });
+    // No vertical aim given: chest to chest (sim/shot-line.ts); a command's aimZ is the wielder's.
+    expect(w).toMatchObject({ id: a.id, jitterId: a.id, team: 0, x: 3.5, y: 4.5, aim: 0.3, aimDist: 7, muzzleZ: AIM_HEIGHT, aimZ: null, reach: MUZZLE_DISTANCE });
+    hold(sim, a.id, cmd({ aimAngle: 0.3, aimDist: 7, aimZ: 3 }), TICK_DT);
+    expect(wielderOf(a).aimZ).toBe(3);
   });
 
   test("what a mount's hands do says so (mountId); a soldier's own hands' events carry none", () => {

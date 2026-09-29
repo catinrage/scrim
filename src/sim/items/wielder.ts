@@ -15,7 +15,7 @@
 import { statusMod } from "../damage/status";
 import { chestHeight, steadiness } from "../stance";
 import type { ReloadStage, Soldier } from "../state";
-import { AIM_HEIGHT, type Team } from "../types";
+import type { Team } from "../types";
 
 /** Muzzle distance from a soldier's centre (m); a shot starts closer when a wall is nearer. */
 export const MUZZLE_DISTANCE = 0.55;
@@ -58,8 +58,11 @@ export interface Wielder extends Hands {
   /** Aim angle (radians) and the distance to the aim point (m). */
   readonly aim: number;
   readonly aimDist: number;
-  /** Height of the aim point (m): the chest today (bullets fly level); `Command.aimZ` later (P3c). */
-  readonly aimZ: number;
+  /**
+   * Height of the aim point (m, `aimDist` along the aim): what the command gave (`Command.aimZ`: a drone overhead,
+   * a mine on the floor), or null — chest to chest, the vertical aim every soldier takes (sim/shot-line.ts).
+   */
+  readonly aimZ: number | null;
   /** Height a round leaves from (m): a soldier's chest (AIM_HEIGHT standing, lower crouched: sim/stance.ts); a turret's barrel. */
   readonly muzzleZ: number;
   /** How far in front of the centre the muzzle is (m): MUZZLE_DISTANCE; a barrel's length. */
@@ -111,7 +114,7 @@ const scratch: Scratch = {
   vy: 0,
   aim: 0,
   aimDist: 0,
-  aimZ: 0,
+  aimZ: null,
   muzzleZ: 0,
   reach: 0,
   soldier: null,
@@ -132,7 +135,7 @@ export function wielderOf(s: Soldier): Wielder {
   w.vy = s.vy;
   w.aim = s.aim;
   w.aimDist = s.aimDist;
-  w.aimZ = AIM_HEIGHT;
+  w.aimZ = s.aimZ;
   // A crouched soldier's hands are lower, and steadier (sim/stance.ts); standing, exactly AIM_HEIGHT and 1.
   w.muzzleZ = chestHeight(s);
   w.reach = MUZZLE_DISTANCE;
