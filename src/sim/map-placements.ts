@@ -14,7 +14,6 @@
  *
  * `PLACEMENT_KINDS` is APPEND-ONLY (ids end up in saved maps).
  */
-import type { Team } from "./types";
 
 /** One placed thing: a definition id, where it stands, which way it faces, and kind-specific values. */
 export interface EntityPlacement {
@@ -25,7 +24,7 @@ export interface EntityPlacement {
   readonly y: number;
   /** Facing (rad, atan2 convention, y down): a vehicle's nose, an emplacement's arc centre. */
   readonly angle: number;
-  /** Kind-specific values: `team` (0 / 1, who spawns it), `item` (what an item spawn holds), `arc` (rad) … */
+  /** Kind-specific values: `team` (the spawn group whose team spawns it: 0, 1, 2 …), `item` (what an item spawn holds), `arc` (rad) … */
   readonly params?: Readonly<Record<string, string | number | boolean>>;
 }
 
@@ -72,10 +71,13 @@ export function isPlacementKind(kind: string): kind is PlacementKind {
   return Object.hasOwn(PLACEMENT_KINDS, kind);
 }
 
-/** The team a placement belongs to (`params.team`), if any. */
-export function placementTeam(p: EntityPlacement): Team | null {
+/**
+ * The spawn group a placement belongs to (`params.team`: any whole number 0, 1, 2 …), if any: the team in play
+ * that spawns there has it (sim/teams/teams.ts `teamOfGroup`; the sandbox's team i uses group i).
+ */
+export function placementTeam(p: EntityPlacement): number | null {
   const t = p.params?.team;
-  return t === 0 || t === 1 ? t : null;
+  return typeof t === "number" && Number.isInteger(t) && t >= 0 ? t : null;
 }
 
 /** The corners of a placement's footprint box (a disc's bounding square), in order round it. */

@@ -30,6 +30,7 @@ import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
 import type { BotBrain, SimRules, Soldier } from "./state";
+import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
 
 export const SENSES = {
@@ -86,7 +87,7 @@ export function inBotView(s: Readonly<Soldier>, rules: Readonly<SimRules>, x: nu
   return Math.abs(x - view.x) <= view.halfWidth * scale && Math.abs(y - view.y) <= view.halfHeight * scale;
 }
 
-/** The enemy a bot sees and should fight: the one it already fights if still in sight, else the nearest. */
+/** The enemy a bot sees and should fight (sim/teams/teams.ts `hostile`): the one it already fights if still in sight, else the nearest. */
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   // A whiteout shrinks its screen, down to nothing at the blind limit.
   const sight = sightScale(blindness(s));
@@ -96,7 +97,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   let best: Soldier | null = null;
   let bestScore = Infinity;
   for (const o of st.soldiers) {
-    if (!o.alive || o.team === s.team || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
+    if (!o.alive || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
@@ -150,26 +151,26 @@ function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
   b.flashY = e.fromY;
 }
 
-/** Enemies of the source within `range` who are not fighting go to look. */
+/** Bots hostile to the source (sim/teams/teams.ts) within `range` who are not fighting go to look. */
 function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number): void {
   const st = ctx.state;
   const src = st.soldiers.find((o) => o.id === sourceId);
   if (!src) return;
   for (const b of st.soldiers) {
-    if (!b.bot || !b.alive || b.team === src.team || b.bot.mode === "engage") continue;
+    if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
     // Deafened, it hears less far (sim/damage/status.ts: 1 with no status).
     if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing")) investigate(b.bot, x, y);
   }
 }
 
-/** A bot hit by an enemy it is not fighting looks back along the blow. */
+/** A bot hit by an enemy (not itself, not a friend's stray round) it is not fighting looks back along the blow. */
 function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   if (e.targetKind !== "soldier") return;
   const st = ctx.state;
   const b = st.soldiers.find((o) => o.id === e.targetId);
   if (!b?.bot || !b.alive || b.bot.mode === "engage") return;
   const attacker = st.soldiers.find((o) => o.id === e.attackerId);
-  if (!attacker || attacker.team === b.team) return;
+  if (!attacker || !hostile(st, b, attacker)) return;
   const back = e.distance ?? SENSES.hitGuess;
   investigate(b.bot, e.x - Math.cos(e.angle) * back, e.y - Math.sin(e.angle) * back);
 }

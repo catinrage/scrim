@@ -81,7 +81,8 @@ function drawPlacements(g: CanvasRenderingContext2D, map: GameMap, px: number): 
   for (const p of map.data.entities) {
     const def = PLACEMENT_KINDS[p.kind as PlacementKind];
     if (!def) continue;
-    const team = placementTeam(p);
+    const group = placementTeam(p);
+    const team = group === 0 || group === 1 ? group : null;
     const color = team === null ? "rgba(255, 226, 190, 0.55)" : TEAM_CSS[team];
     g.strokeStyle = color;
     g.fillStyle = color;
