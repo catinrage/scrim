@@ -27,7 +27,7 @@ first map, 64 × 48 m), `?map=test-yard`.
 | `W A S D` | Move (world-aligned) |
 | Mouse | Aim; the camera leans toward the cursor |
 | Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
-| Right click | Sniper scope, knife stab |
+| Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab |
 | `R` | Reload |
 | `1` `2` `3` `4` | Primary, sidearm, knife, grenades (`4` again cycles HE, flash, smoke) |
 | Wheel / `Q` | Next weapon / last weapon |
@@ -38,7 +38,7 @@ first map, 64 × 48 m), `?map=test-yard`.
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard |
 | `M` | Radar zoom: near, far, the whole map |
-| `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, debug views |
+| `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, bots (add/remove, AI, hold fire), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
 
 A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches.
@@ -51,6 +51,10 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   past a walled villa, old ruins, an oasis, rock outcrops and a wadi. Street lamps light the roads at night. It is
   built as data with a map builder, and places what comes next — vehicle spawns, MG nests, mortar pits, drone
   stations, item spawns — and a road graph for vehicle bots ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) › Maps).
+- **The arsenal** is CS2's, family by family, each gun with CS2's numbers (damage, rate, magazine, reload, speed,
+  armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
+  group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS
+  at the checkpoint, an F2000 in the oasis's hut …).
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
 - Bullets are hitscan, chest to chest: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.

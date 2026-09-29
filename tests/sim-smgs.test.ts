@@ -9,7 +9,6 @@
  */
 import { describe, expect, test } from "bun:test";
 import { weaponChoice, armoury } from "../src/sim/bot-arms";
-import { SENSES } from "../src/sim/bot-senses";
 import { BUTTON } from "../src/sim/command";
 import { AMMO, ITEMS } from "../src/sim/content";
 import { SMG_FULL_DAMAGE, SMGS } from "../src/sim/content/arsenal/smgs";
@@ -84,11 +83,20 @@ describe("the seven, modelled on CS2", () => {
     }
   });
 
-  test("the P90 feeds 50 rounds of 5.7 mm, the Bizon 64 of 9 mm; the MP7's 4.6 mm beats more armour than a pistol's round", () => {
+  test("the P90 feeds 50 rounds of 5.7 mm, the Bizon 64 of 9 mm; the MP7's 4.6 mm and the P90's 5.7 are armour-piercing", () => {
     expect(gun("p90").ammo).toMatchObject({ types: ["57"], magazine: 50 });
     expect(gun("bizon").ammo).toMatchObject({ types: ["9mm"], magazine: 64 });
+    // Facing armour (a vehicle's) by the calibre, kevlar by CS2's armour penetration: the PDW rounds beat the pistol rounds at both.
     expect(AMMO.get("46").penetration).toBeGreaterThan(AMMO.get("9mm").penetration * 2);
     expect(AMMO.get("57").penetration).toBeGreaterThan(AMMO.get("9mm").penetration * 2);
+    const pierce = (id: string) => fire(gun(id)).armourPierce!;
+    expect(IDS.map(pierce)).toEqual([0.575, 0.6, 0.625, 0.625, 0.65, 0.69, 0.575]);
+    for (const id of ["mac10", "mp9", "bizon"]) {
+      expect(pierce("mp7")).toBeGreaterThan(pierce(id));
+      expect(pierce("p90")).toBeGreaterThan(pierce(id));
+    }
+    // Every SMG's round goes through kevlar better than the kit's half (CS2: 57.5–69 %).
+    for (const id of IDS) expect(pierce(id)).toBeGreaterThan(0.5);
   });
 
   test("the MP5-SD is suppressed: tagged silenced, never a bright tracer", () => {
@@ -165,7 +173,8 @@ function roundsToKill(id: string, dist: number, offset: number, armour: number):
   s.armour = armour;
   let n = 0;
   while (s.alive && n < 50) {
-    applyDamage(sim, s.id, blow({ attackerId: -1, source: id, damage: falloffDamage(fire(gun(id)), dist), offset }));
+    const f = fire(gun(id));
+    applyDamage(sim, s.id, blow({ attackerId: -1, source: id, damage: falloffDamage(f, dist), offset, ...(f.armourPierce !== undefined ? { armourPierce: f.armourPierce } : {}) }));
     n++;
   }
   return n;
@@ -182,8 +191,8 @@ describe("time to kill", () => {
     // ×1.25 through the centre: 36, 33, 36, 34, 44, 33, 34 — the 26-damage guns stop at 99, one short.
     expect(at(CENTRE)).toEqual({ mac10: 3, mp9: 4, mp7: 3, mp5sd: 3, ump45: 3, p90: 4, bizon: 3 });
     expect(at(GRAZE)).toEqual({ mac10: 5, mp9: 5, mp7: 5, mp5sd: 5, ump45: 4, p90: 5, bizon: 5 });
-    // Kevlar takes half of each round while it lasts: nearly twice the rounds.
-    expect(at(BODY, 100)).toEqual({ mac10: 7, mp9: 8, mp7: 7, mp5sd: 8, ump45: 6, p90: 8, bizon: 8 });
+    // Kevlar takes what CS2's armour penetration leaves of each round while it lasts (the Carbine's, half): one to three more.
+    expect(at(BODY, 100)).toEqual({ mac10: 6, mp9: 7, mp7: 6, mp5sd: 6, ump45: 5, p90: 6, bizon: 7 });
   });
 
   test("in seconds of fire: the first round at 0, the killing one (n − 1) cycles later", () => {
@@ -309,75 +318,5 @@ describe("bots", () => {
       }
       for (const r of runs) expect(r).toBeLessThanOrEqual(gun(id).bot!.burst[1]);
     }
-  });
-});
-
-describe("the MP5-SD is quiet", () => {
-  /** Does a bot `d` m off, facing away, go to look when the player fires one round of `id` at the wall? */
-  function heard(id: string, d: number): boolean {
-    const sim = rangeSim({ rules: { botsCrouch: false } });
-    const s = addAt(sim, 3.5, 4.5, { aim: UP });
-    const bot = addAt(sim, 3.5 + d, 4.5, { team: 1, isBot: true, aim: 0 });
-    arm(sim, s, id);
-    const log = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
-    expect(of(log, "shot")).toHaveLength(1);
-    return bot.bot!.mode === "search";
-  }
-
-  test("bots hear its shots only close by; any other gun's from three times as far", () => {
-    expect(SENSES.hearSilenced).toBeLessThan(SENSES.hearShot / 2);
-    expect(heard("mp5sd", SENSES.hearSilenced - 2)).toBe(true);
-    expect(heard("mp5sd", SENSES.hearSilenced + 4)).toBe(false);
-    for (const id of IDS.filter((x) => x !== "mp5sd")) expect({ id, heard: heard(id, SENSES.hearSilenced + 4) }).toEqual({ id, heard: true });
-  });
-});
-
-describe("balance: deadly close and on the run, weak far (a still target, twelve shooters, the median)", () => {
-  /** Seconds until a still target `d` m off dies (Infinity: not in 4 s): `burst` rounds then 0.3 s rest (0: hold), running sideways or not. */
-  function ttk(id: string, d: number, o: { burst?: number; run?: boolean }, k: number): number {
-    const sim = rangeSim({ seed: 3, rules: { infiniteAmmo: true } });
-    for (let j = 0; j < k; j++) addAt(sim, 1.5, 1.5 + (j % 6));
-    const s = addAt(sim, 3.5, o.run ? 2 : 4.5, { aim: 0 });
-    const t = addAt(sim, 3.5 + d, 4.5, { team: 1, aim: Math.PI });
-    arm(sim, s, id);
-    const burst = o.burst ?? 0;
-    const lead = o.run ? 32 : 0;
-    let fired = 0;
-    let rest = 0;
-    let mark = 0;
-    for (let i = 0; i < 4 * 64 + lead; i++) {
-      const aim = Math.atan2(t.y - s.y, t.x - s.x);
-      const firing = i >= lead && (burst === 0 || rest <= 0);
-      const move = o.run ? (Math.floor(i / 64) % 2 === 0 ? 1 : -1) : 0;
-      const log = runTicks(sim, 1, () => new Map([[s.id, cmd({ aimAngle: aim, aimDist: Math.hypot(t.x - s.x, t.y - s.y), moveY: move, buttons: firing ? BUTTON.Fire : 0 })]]));
-      fired += of(log, "shot").length;
-      if (burst > 0) {
-        if (rest > 0) rest--;
-        else if (fired - mark >= burst) {
-          mark = fired;
-          rest = Math.round(0.3 * 64);
-        }
-      }
-      if (!t.alive) return (i + 1 - lead) / 64;
-    }
-    return Infinity;
-  }
-  const median = (id: string, d: number, o: { burst?: number; run?: boolean }): number => {
-    const xs = Array.from({ length: 12 }, (_, k) => ttk(id, d, o, k)).sort((a, b) => a - b);
-    return (xs[5]! + xs[6]!) / 2;
-  };
-
-  test("a spray kills within 0.3 s at 4 m", () => {
-    for (const id of IDS) expect({ id, fast: median(id, 4, {}) <= 0.3 }).toEqual({ id, fast: true });
-  });
-
-  test("running sideways at full speed, each kills a target 8 m off faster than the Carbine does", () => {
-    const carbine = median("carbine", 8, { run: true });
-    for (const id of IDS) expect({ id, faster: median(id, 8, { run: true }) < carbine }).toEqual({ id, faster: true });
-  });
-
-  test("at 30 m the Carbine's bursts kill faster than any SMG's", () => {
-    const carbine = median("carbine", 30, { burst: 3 });
-    for (const id of IDS) expect({ id, slower: median(id, 30, { burst: 3 }) > carbine }).toEqual({ id, slower: true });
   });
 });

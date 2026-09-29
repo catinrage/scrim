@@ -30,12 +30,12 @@ const CLOUD = { x: 27.5, y: 14.5 } as const;
 export async function oneCloud(page: Page, x: number, y: number, radius = 3.5): Promise<void> {
   await run(
     page,
-    `(() => { const st = __echo.game.sim.state; st.smokes.length = 0;
-      st.smokes.push({ id: 9000, x: ${x}, y: ${y}, originX: ${x}, originY: ${y}, age: 5, duration: 600, radius: ${radius}, carves: [] }); })()`,
+    `(() => { const a = __echo.ext.areas; a.clear();
+      a.add({ x: ${x}, y: ${y}, originX: ${x}, originY: ${y}, age: 5, duration: 600, radius: ${radius} }); })()`,
   );
 }
 
-export const noSmoke = (page: Page): Promise<unknown> => run(page, "__echo.game.sim.state.smokes.length = 0");
+export const noSmoke = (page: Page): Promise<unknown> => run(page, "__echo.ext.areas.clear()");
 
 /** Mean luminance (0..255) of the floor in the world rectangle (x0, y0)–(x1, y1), seen by a camera pinned at `at`, HUD hidden. */
 export async function floorLuma(page: Page, at: [number, number, number], box: [number, number, number, number]): Promise<number> {

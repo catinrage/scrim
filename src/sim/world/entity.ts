@@ -71,7 +71,7 @@ export const PHASE = {
   Status: 40,
   /** Everything in flight: grenades, rockets, shells (sim/projectiles/). */
   Projectile: 50,
-  /** Smoke (later fire and gas): age, drift, carve. */
+  /** Smoke, fire, gas, flares, zones (sim/areas/): age, drift, smother, spread, dose. */
   Area: 60,
   /** The game mode's tick (F6). */
   Mode: 90,
@@ -156,6 +156,9 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * goes off — the kind removes it or not. Absent: a detonator does nothing to it.
    */
   detonate?(ctx: SimContext, e: E, by: number): void;
+  // appended (foundation P5: areas, sim/areas/)
+  /** It hides what lies behind it (a smoke cloud: the world's `sightBlockers`). Absent: it never does. */
+  blocksSight?(e: E): boolean;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

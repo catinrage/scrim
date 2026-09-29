@@ -23,6 +23,7 @@ import { shotJitter } from "../random";
 import { statusMod } from "../damage/status";
 import { held, heldDef, type ItemInstance } from "./inventory";
 import { fireOf } from "./modes";
+import { runSpeedOf } from "./scoped-speed";
 import { steadiness } from "../stance";
 import { SINCE_SHOT_CAP, type Soldier } from "../state";
 
@@ -51,18 +52,25 @@ export function aimedOf(def: ItemDef, item: Pick<ItemInstance, "mode"> | null = 
   return fire && "spread" in fire ? fire : null;
 }
 
-/** Standing spread, scoped or not. */
-export const baseSpread = (spread: SpreadDef, scoped: boolean): number =>
-  scoped && spread.scoped !== undefined ? spread.scoped : spread.base;
+/**
+ * Standing spread, scoped or not; unscoped, a hip spread (`SpreadDef.hip`) grows with the pointer's distance
+ * `aimDist` (m), capped.
+ */
+export function baseSpread(spread: SpreadDef, scoped: boolean, aimDist = 0): number {
+  if (scoped && spread.scoped !== undefined) return spread.scoped;
+  const hip = spread.hip;
+  return hip && !scoped ? Math.min(hip.max, spread.base + hip.perMetre * Math.max(0, aimDist)) : spread.base;
+}
 
 /**
  * The cone half-angle (radians) the next round of `aimed` leaves these hands
  * with, moving at `speed` m/s holding an item that runs at `runSpeed`, at
  * `steady` of the standing base and bloom (crouched: sim/stance.ts
- * `steadiness`; 1 standing, which multiplies nothing away).
+ * `steadiness`; 1 standing, which multiplies nothing away), the pointer
+ * `aimDist` m away (a hip spread widens with it).
  */
-export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: number, steady = 1): number {
-  return baseSpread(aimed.spread, h.scope > 0) * steady + aimed.spread.moving * movingFactor(speed, runSpeed) + h.spread * steady;
+export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: number, steady = 1, aimDist = 0): number {
+  return baseSpread(aimed.spread, h.scope > 0, aimDist) * steady + aimed.spread.moving * movingFactor(speed, runSpeed) + h.spread * steady;
 }
 
 /** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows. */
@@ -70,7 +78,7 @@ export function spreadCone(s: Soldier): number {
   const def = heldDef(s);
   const aimed = aimedOf(def, held(s));
   // As the round will leave (sim/items/wielder.ts `steady`): the stance's steadiness and the statuses' accuracy.
-  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), def.runSpeed, steadiness(s) * statusMod(s, "accuracy")) : s.spread;
+  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), runSpeedOf(def, s.scope), steadiness(s) * statusMod(s, "accuracy"), s.aimDist) : s.spread;
 }
 
 /**

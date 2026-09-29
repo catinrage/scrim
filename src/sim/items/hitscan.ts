@@ -23,6 +23,7 @@ import { applyDamage, falloffDamage } from "../damage/damage";
 import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
+import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
@@ -53,7 +54,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   item.mag--;
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
@@ -88,7 +89,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const y0 = w.y + Math.sin(angle) * start;
     ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
-    if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
+    carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (r.target) {
       const target = r.target;
       applyDamage(ctx, target.id, {

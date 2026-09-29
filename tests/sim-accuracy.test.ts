@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { wrapAngle } from "../src/core/math";
 import { BUTTON } from "../src/sim/command";
-import { ACCURATE_SPEED_FRACTION, movingFactor, recoilAt, spreadCone } from "../src/sim/items/spread";
+import { ITEMS } from "../src/sim/content";
+import { ACCURATE_SPEED_FRACTION, baseSpread, movingFactor, recoilAt, spreadCone } from "../src/sim/items/spread";
+import type { HitscanAction } from "../src/sim/items/types";
 import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+
+const fireOfItem = (id: string): HitscanAction => ITEMS.get(id).fire as HitscanAction;
 
 const FIRE = cmd({ buttons: BUTTON.Fire });
 
@@ -139,7 +143,9 @@ describe("spread", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);
     arm(sim, s, "longshot");
-    expect(spreadCone(s)).toBeCloseTo(WEAPONS.longshot.spread.base, 12);
+    // Unscoped, its hip spread at the pointer's distance (the playtest round: a gamble, wider the farther it aims).
+    expect(spreadCone(s)).toBeCloseTo(baseSpread(fireOfItem("longshot").spread, false, s.aimDist), 12);
+    expect(spreadCone(s)).toBeGreaterThan(WEAPONS.longshot.spread.base);
     runTicks(sim, 1, () => new Map([[s.id, cmd({ buttons: BUTTON.Alt })]]));
     expect(s.scope).toBe(1);
     expect(spreadCone(s)).toBe(0);

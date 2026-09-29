@@ -104,8 +104,11 @@ describe("the SMGs' looks", () => {
     }
   });
 
-  test("the MP5-SD's suppressor: the smallest flash, next to no light, the faintest tracer, the quietest shot", () => {
+  test("the MP5-SD's suppressor: the suppressed style, the smallest flash, no light, the faintest tracer, the quietest shot", () => {
     const sd = look("mp5sd");
+    expect(sd.fire).toBe("suppressed");
+    expect(sd.gun!.light).toBe(0);
+    for (const id of IDS.filter((x) => x !== "mp5sd")) expect(look(id).fire).toBe("gun");
     for (const id of IDS.filter((x) => x !== "mp5sd")) {
       const g = look(id).gun!;
       expect(sd.gun!.flash).toBeLessThan(g.flash / 2);

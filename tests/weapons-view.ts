@@ -9,7 +9,7 @@
  */
 import { CATEGORIES, ITEMS, PROJECTILES } from "../src/sim/content";
 import { LEGACY_ITEMS } from "../src/sim/content/items-legacy";
-import type { ItemDef } from "../src/sim/items/types";
+import type { ItemDef, SpreadDef } from "../src/sim/items/types";
 import type { GrenadeKind, WeaponId } from "../src/sim/types";
 
 export type FireMode = "auto" | "semi" | "pump" | "bolt" | "melee" | "throw";
@@ -87,6 +87,14 @@ function modeOf(def: ItemDef): FireMode {
   return def.ammo?.reload.kind === "shell" ? "pump" : "auto";
 }
 
+/**
+ * The spread as the table had it: its six fields. (What came after the table — a sniper's hip spread, the playtest
+ * round's — is the items' own: tests/arsenal-hip.test.ts holds it.)
+ */
+function tableSpread(s: SpreadDef): WeaponDef["spread"] {
+  return { base: s.base, ...(s.scoped !== undefined ? { scoped: s.scoped } : {}), moving: s.moving, perShot: s.perShot, max: s.max, recovery: s.recovery };
+}
+
 /** An item as the weapon table had it; a knife or a grenade fills the gun fields as the table did. */
 function weaponView(def: ItemDef): WeaponDef {
   const fire = def.fire;
@@ -126,7 +134,7 @@ function weaponView(def: ItemDef): WeaponDef {
     range: fire.range,
     falloff: fire.falloff,
     ...(fire.falloffStart > 0 ? { falloffStart: fire.falloffStart } : {}),
-    spread: fire.spread,
+    spread: tableSpread(fire.spread),
     recoil: fire.recoil,
     recoilJitter: fire.recoilJitter,
     tracerEvery: fire.tracerEvery,
