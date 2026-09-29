@@ -3,17 +3,18 @@ import { WEAPON_GEOMETRY } from "../src/client/rig/holds";
 import { ITEM_MODELS, itemModel, itemModelRow, resetModels, useModel, wield, wieldedRow } from "../src/client/looks/model-items";
 import { GRENADE_MODELS } from "../src/client/looks/model-grenades";
 import { GUN_MODELS } from "../src/client/looks/model-guns";
-import { MODELS, modelRow } from "../src/client/looks/models";
+import { MATERIALS, MODELS, modelRow } from "../src/client/looks/models";
 import { ITEMS } from "../src/sim/content";
+import { TEST_PREFIX } from "../src/sim/registry";
 import { modelBounds, packAtlas } from "../src/render/model-atlas";
-import { MATERIALS } from "../src/client/looks/models";
 import type { WeaponId } from "../src/sim/types";
 
 afterEach(() => resetModels());
 
 describe("the items' models", () => {
   test("every item has a model, and the atlas row it names", () => {
-    for (const item of ITEMS.all) {
+    // (Other tests add items of their own, "test-…": no look.)
+    for (const item of ITEMS.all.filter((i) => !i.id.startsWith(TEST_PREFIX))) {
       const id = ITEM_MODELS[item.id];
       expect(id).toBeDefined();
       expect(MODELS.has(id!)).toBe(true);
