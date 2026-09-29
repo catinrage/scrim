@@ -62,7 +62,7 @@ function gun(id: string, mag: number, reserve: number) {
     const cycling = h.fireCooldown > 0;
     h.fireCooldown -= TICK_DT;
     h.drawTimer = Math.max(0, h.drawTimer - TICK_DT);
-    const button: ButtonState = { held, pressed: held && !was, cycling };
+    const button: ButtonState = { held, pressed: held && !was, cycling, bit: 1 };
     was = held;
     const fired = pullTrigger(ctx, w, item, def, action, button, round);
     if (!fired) h.fireCooldown = Math.max(0, h.fireCooldown);
@@ -157,7 +157,7 @@ describe("the trigger gate", () => {
     const g = gun("carbine", 30, 0);
     const fire = ITEMS.get("carbine").fire as HitscanAction;
     const pull = (trigger: HitscanAction["trigger"]) => () =>
-      pullTrigger({} as SimContext, g.w, g.item, ITEMS.get("carbine"), { ...fire, trigger }, { held: true, pressed: true, cycling: false }, () => {});
+      pullTrigger({} as SimContext, g.w, g.item, ITEMS.get("carbine"), { ...fire, trigger }, { held: true, pressed: true, cycling: false, bit: 1 }, () => {});
     expect(pull({ press: "burst", rpm: 900 })).toThrow(/burst/);
     expect(pull({ press: "charge", rpm: 900 })).toThrow(/charge/);
   });

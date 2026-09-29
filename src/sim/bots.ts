@@ -37,7 +37,8 @@ import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import { CATEGORIES, ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { BEST, carried, heldDef, inCategory, type ItemInstance } from "./items/inventory";
+import { BEST, carried, held, heldDef, inCategory, type ItemInstance } from "./items/inventory";
+import { fireOf } from "./items/modes";
 import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
@@ -328,7 +329,8 @@ function strikeReach(def: ItemDef, hints: BotHints): number {
  * for the rest — and a charge fired on release held until it is full, then let go.
  */
 function trigger(s: Soldier): number {
-  const fire = heldDef(s).fire;
+  // As the item's mode makes it (a fire selector's burst is tapped).
+  const fire = fireOf(heldDef(s), held(s));
   const press = fire ? behaviourOf(fire).botPress(fire) : "tap";
   if (press === "hold") return BUTTON.Fire;
   if (press === "charge") return fire && "trigger" in fire && charged(s, fire.trigger) ? 0 : BUTTON.Fire;

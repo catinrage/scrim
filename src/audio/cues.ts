@@ -236,6 +236,8 @@ const HANDLERS: Handlers = {
   // M134's spin and burr, a bandage's rip); the rounds they fire sound as every shot does.
   charge: silent,
   overheat: silent,
+  busy: silent,
+  toggle: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

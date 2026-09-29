@@ -278,6 +278,18 @@ export interface SimEventMap {
    * again (`locked` false). Its heat, 0..1, is the item instance's (the HUD's bar).
    */
   overheat: { soldierId: number; item: string; locked: boolean; mountId?: number };
+  /**
+   * A channelled use (sim/items/channel.ts: a consumable being used, a deployable being placed, a toggle taking its
+   * time): it began (`start`: it takes `time` s — `Soldier.busy` counts it down), ran its time (`done`: what it does
+   * follows — `use`, `deploy`, `toggle`) or stopped short (`cancel`: let go of, switched away from, killed). `what` is
+   * the kind of action that started it, `item` what it is on.
+   */
+  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number };
+  /**
+   * An item changed (sim/items/toggle.ts): to its next mode (`what` "mode": `mode` is its index now — a fire
+   * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
+   */
+  toggle: { soldierId: number; item: string; what: string; mode: number; on: boolean };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -58,12 +58,20 @@ export interface ItemInstance {
   locked: boolean;
 }
 
-/** A channelled use (bandaging, planting) or a held E (defusing): what, on what, and seconds left of how many. P3c brings the first. */
+/**
+ * A channelled use (bandaging, planting, a suppressor screwed on: sim/items/channel.ts) or a held E (defusing, later):
+ * what (the action kind that started it), on what (an item's uid), and seconds left of how many.
+ */
 export interface Busy {
   what: string;
   ref: number;
   left: number;
   total: number;
+  // appended (foundation P3c)
+  /** The item it is on (its id: `ref`'s definition, kept for the events once the item is gone). */
+  item: string;
+  /** The button (a BUTTON bit) it needs held all along — letting go cancels it; 0: none. */
+  hold: number;
 }
 
 /** Where item uids come from: the state's counter (a standalone soldier in a test brings its own). */

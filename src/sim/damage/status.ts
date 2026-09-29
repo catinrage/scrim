@@ -16,6 +16,7 @@
  */
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
+import { doseScale, statusBlocked } from "../items/passives";
 import type { Soldier } from "../state";
 import type { StatusId, StatusInstance, StatusMods } from "./types";
 
@@ -77,11 +78,17 @@ export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods)
  * Dose `bearer` with `amount` of status `id`, held `dose.hold` s (default:
  * the definition's hold × amount), met with a running one by the
  * definition's stack rule; it credits `dose.by` from now on. Emits `status`.
- * The instance, or null when there is nothing to give.
+ * What a soldier wears switched on may keep it off (a gas mask: the status's
+ * `blockedBy`) or scale the amount (night vision's `doses`). The instance, or
+ * null when there is nothing to give.
  */
 export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId, amount: number, dose: Dose): StatusInstance | null {
   const def = STATUSES.get(id);
   if (!(amount > 0)) return null;
+  // What it wears on may keep the status off (a gas mask) or scale the dose (night vision): sim/items/passives.ts.
+  if (statusBlocked(bearer, def)) return null;
+  const scale = doseScale(bearer, id);
+  if (scale !== 1) amount *= scale;
   const hold = dose.hold ?? amount * def.hold;
   let inst = statusOf(bearer, id);
   if (!inst) {

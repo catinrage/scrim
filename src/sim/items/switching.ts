@@ -10,8 +10,8 @@
  * (`Soldier.lastHand`); both are IMPULSE_BUTTONS, obeyed on every tick they
  * are set. A kind used up in hand gives way to the next of it, or the next
  * kind on its belt, or what was held before (`useUp`). Raising an item takes
- * its draw time; switching cancels a reload, drops the scope and ends the
- * burst.
+ * its draw time; switching cancels a channel under way and a reload, drops
+ * the scope and lets go of the trigger (a burst ends, a charge is lost).
  */
 import { BUTTON, hasButton, type Command } from "../command";
 import { CATEGORIES, ITEMS } from "../content";
@@ -34,6 +34,7 @@ import {
   pickOf,
   type ItemInstance,
 } from "./inventory";
+import { cancelChannel } from "./channel";
 import { cancelReload } from "./reload";
 import { releaseTrigger } from "./trigger";
 import { ownHands } from "./wielder";
@@ -44,6 +45,7 @@ import { ownHands } from "./wielder";
  * category is a switch Q remembers.
  */
 export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null): void {
+  cancelChannel(ctx, s);
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   // A burst under way ends, a charge is lost (sim/items/trigger.ts).
