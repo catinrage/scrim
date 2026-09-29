@@ -57,9 +57,9 @@ export function dummyRenderer(): EntityRenderer<DummyEntity> {
       tracers.advance(frame.dt, frame.time);
       for (const d of ctx.sim.world.all(DUMMY)) rigOf(d.id).rig.update(frame.time, frame.dt, d.resetTimer <= 0);
     },
-    draw(ctx, frame, d, pose, out) {
+    draw(_ctx, frame, d, pose, out, cam) {
       const r = rigOf(d.id);
-      drawDummy(out, ctx.camera.view(), r.rig, pose.x, pose.y, d.facing, r.seed, frame.time, r.buf);
+      drawDummy(out, cam, r.rig, pose.x, pose.y, d.facing, r.seed, frame.time, r.buf);
     },
     forget(id) {
       rigs.delete(id);

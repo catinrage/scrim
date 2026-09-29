@@ -80,9 +80,8 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
         lagged.record(d.id, frame.time, at, Math.hypot(d.vx, d.vy, d.vz) > 1e-3);
       }
     },
-    draw(ctx, frame, d, pose, out) {
+    draw(ctx, frame, d, pose, out, cam) {
       const row = itemModelRow(d.item.def);
-      const cam = ctx.camera.view();
       const racked = rackOf(ctx, d);
       if (racked) {
         // On its top, along its planks (the rack's facing turned a quarter), as the rack's shader laid its gun before.

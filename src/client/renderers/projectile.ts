@@ -68,7 +68,7 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     },
     // An enemy's grenade is judged at its centre: z is its lowest point, its kind's extent its radius.
     visible: (ctx, e, pose) => seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + kindOf(e).extent(e)),
-    draw(ctx, frame, e, pose, out) {
+    draw(ctx, frame, e, pose, out, cam) {
       const row = itemModelRow(e.item);
       if (row === 0) return;
       state.vx = e.vx;
@@ -78,11 +78,10 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       // The sim rolls it (vz exactly 0) until it rests.
       state.lying = e.resting || e.vz === 0;
       const q = poseOf(e.id).update(frame.time, state);
-      drawThrown(out, ctx.camera.view(), row, q, scaleOf(e.item), pose.x, pose.y, pose.z, ctx.sim.map.groundAt(pose.x, pose.y));
+      drawThrown(out, cam, row, q, scaleOf(e.item), pose.x, pose.y, pose.z, ctx.sim.map.groundAt(pose.x, pose.y));
     },
-    drawAfter(ctx, _frame, out) {
+    drawAfter(ctx, _frame, out, cam) {
       const map = ctx.sim.map;
-      const cam = ctx.camera.view();
       for (const c of ctx.sim.state.smokes) {
         // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts, on the one wind).
         const can = canisters.get(c.id);

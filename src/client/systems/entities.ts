@@ -70,6 +70,7 @@ export function entitiesSystem(): ClientSystem {
     draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists) {
       for (const r of renderers) drawn[r.kind] = 0;
       stats.hidden = 0;
+      const cam = ctx.camera.view();
       for (const e of ctx.sim.state.entities) {
         const r = byKind.get(e.kind);
         if (!r || e.dead) continue;
@@ -78,10 +79,10 @@ export function entitiesSystem(): ClientSystem {
           stats.hidden++;
           continue;
         }
-        r.draw(ctx, frame, e, pose, out);
+        r.draw(ctx, frame, e, pose, out, cam);
         drawn[r.kind]!++;
       }
-      for (const r of renderers) r.drawAfter?.(ctx, frame, out);
+      for (const r of renderers) r.drawAfter?.(ctx, frame, out, cam);
     },
     dispose() {
       for (const off of offs) off();

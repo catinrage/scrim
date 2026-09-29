@@ -9,6 +9,7 @@
  * renderer; it drops a renderer's per-entity state when its entity comes and
  * goes (`entity`, `entityEnd`) and on a restart (`reset`).
  */
+import type { CameraView } from "../../render/frame";
 import type { Entity, EntityKindId } from "../../sim/world/entity";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
@@ -27,13 +28,13 @@ export interface EntityRenderer<E extends Entity = Entity> {
    * `pose`: interpolated.
    */
   visible?(ctx: ClientContext, e: E, pose: Pose): boolean;
-  /** Draw one entity at its interpolated pose (the renderer may move `pose`: it is the frame's scratch). */
-  draw(ctx: ClientContext, frame: FrameInfo, e: E, pose: Pose, out: DrawLists): void;
+  /** Draw one entity at its interpolated pose (the renderer may move `pose`: it is the frame's scratch); `cam`: the frame's view. */
+  draw(ctx: ClientContext, frame: FrameInfo, e: E, pose: Pose, out: DrawLists, cam: CameraView): void;
   /**
    * Once a frame after the world's entities: what they left behind that is not an entity (yet) — the smoke
    * grenade's canister under its cloud until the areas framework (P5) makes clouds entities.
    */
-  drawAfter?(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void;
+  drawAfter?(ctx: ClientContext, frame: FrameInfo, out: DrawLists, cam: CameraView): void;
   /** Forget what it keeps for entity `id`: it joined the world (an id reused after a restart) or left it. */
   forget?(id: number, ended: boolean): void;
   /** A restart: forget everything kept. */
