@@ -350,6 +350,13 @@ const HANDLERS: Handlers = {
   },
 };
 
+/**
+ * Every event the sim emits, as the handlers above list them (the compiler
+ * insists on one per `SimEventType`): what the director listens to, so an
+ * event appended to the sim is heard as soon as it has a handler here.
+ */
+export const CUE_EVENTS = Object.keys(HANDLERS) as readonly SimEventType[];
+
 /** Append the cues for one event to `out` (none for silent events). */
 export function cuesFor(e: SimEvent, w: CueWorld, out: Cue[]): void {
   cuesOf(e.type, e as SimEventMap[typeof e.type], w, out);
