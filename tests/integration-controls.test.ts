@@ -12,7 +12,7 @@ import { BUTTON_ACTIONS, CommandSampler, SLOT_ACTIONS, pinOut } from "../src/cli
 import { KEY_BINDINGS, type Action, type InputSource } from "../src/core/input";
 import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import { BUTTON } from "../src/sim/command";
-import { damageSoldier } from "../src/sim/damage/damage";
+import { applyDamage } from "../src/sim/damage/damage";
 import type { SimEvent } from "../src/sim/events";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -256,7 +256,7 @@ describe("the local player's input reaches the sim", () => {
     const p = new Player();
     p.tap("flashlight", 0.1);
     expect(p.of("flashlight")[0]?.on).toBe(true);
-    damageSoldier(p.sim, p.me, { attackerId: -1, source: "he", damage: 500, angle: 0, x: p.me.x, y: p.me.y, z: 1 });
+    applyDamage(p.sim, p.me.id, { attackerId: -1, source: "he", damage: 500, angle: 0, x: p.me.x, y: p.me.y, z: 1, type: "explosive", penetration: 0, byId: -1, fromAbove: false });
     expect(p.me.alive).toBe(false);
     p.wait(0.6);
     const n = p.events.length;

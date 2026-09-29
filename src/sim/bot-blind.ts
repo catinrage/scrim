@@ -1,7 +1,8 @@
 /**
  * Flashbangs on bots (user feedback: "flash bangs do not have any effect on
- * bots"). A bot's whiteout is the soldier's `flashBlind` (sim/blast.ts: it
- * holds for `flashHold`, then fades), and it scales everything smoothly:
+ * bots"). A bot's whiteout is its `blinded` status (sim/damage/status.ts
+ * `blindness`: it holds for `blindHold`, then fades), and it scales
+ * everything smoothly:
  *
  * - **Partly blinded** (below BLIND.limit): its screen shrinks
  *   (`sightScale`, sim/bot-senses.ts), its aim wanders much further
@@ -26,6 +27,7 @@ import type { Vec2 } from "../core/math";
 import type { Intent } from "./bots";
 import { BUTTON } from "./command";
 import type { SimContext } from "./context";
+import { blindHold, blindness } from "./damage/status";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { isReloading } from "./reload";
@@ -74,7 +76,7 @@ export const blindAimError = (amount: number): number => BLIND.aimError * clamp0
 export const turnScale = (amount: number): number => 1 - BLIND.turnLoss * clamp01(amount / BLIND.limit);
 
 /** Blinded past the limit: it sees nothing and panics. */
-export const isBlinded = (s: Readonly<Soldier>): boolean => s.flashBlind >= BLIND.limit;
+export const isBlinded = (s: Readonly<Soldier>): boolean => blindness(s) >= BLIND.limit;
 
 /** A fully blinded bot's tick: drop the fight (the first tick), maybe spray, then turn away and stagger back. */
 export function panic(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
@@ -90,7 +92,7 @@ export function panic(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
   const dy = s.y - b.flashY;
   const away = Math.hypot(dx, dy) > 1e-6 ? Math.atan2(dy, dx) : s.aim + Math.PI;
   // While the whiteout holds it staggers back, weaving; as it fades it stands, still turned away.
-  if (s.flashHold <= 0) return { move: ZERO, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: 0 };
+  if (blindHold(s) <= 0) return { move: ZERO, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: 0 };
   const weave = BLIND.stagger * Math.sin(ctx.state.time * BLIND.staggerRate + s.id * 2.1);
   const mx = Math.cos(away) - Math.sin(away) * weave;
   const my = Math.sin(away) + Math.cos(away) * weave;

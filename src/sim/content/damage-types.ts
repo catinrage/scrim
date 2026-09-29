@@ -1,0 +1,21 @@
+/**
+ * The kinds of damage (docs/design/foundation.md §3.4, F2). Today's blows are
+ * bullets and pellets (the guns), melee (the knife) and explosive (HE); the
+ * rest are for what the roadmap brings: fire (Molotov, flamethrower, burning),
+ * gas, a laser, a vehicle's crush, a fall, bleeding's own pulses.
+ * APPEND-ONLY: a new type goes at the end.
+ */
+import type { DamageTypeDef } from "../damage/types";
+
+export const DAMAGE_TYPE_DEFS: readonly DamageTypeDef[] = [
+  { id: "bullet", armour: true, blood: true },
+  { id: "pellet", armour: true, blood: true },
+  { id: "explosive", armour: true, blood: true },
+  { id: "fire", armour: false, blood: false },
+  { id: "gas", armour: false, blood: false },
+  { id: "melee", armour: true, blood: true },
+  { id: "laser", armour: true, blood: false },
+  { id: "crush", armour: false, blood: true },
+  { id: "fall", armour: false, blood: false },
+  { id: "bleed", armour: false, blood: false },
+];

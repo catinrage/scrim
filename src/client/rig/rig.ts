@@ -48,7 +48,7 @@ export interface RigInput {
   /** Interpolated sim time (s) and slow-motion scaled seconds since the last frame. */
   time: number;
   dt: number;
-  /** How blind a flashbang left it (Soldier.flashBlind, 0..1), and the world angle toward that flash (blind.ts). */
+  /** How blind a flashbang left it (its `blinded` status, sim/damage/status.ts `blindness`: 0..1), and the world angle toward that flash (blind.ts). */
   blind?: number;
   toFlash?: number | null;
 }

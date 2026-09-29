@@ -26,6 +26,7 @@ import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT, type GrenadeKind, type Team } from "..
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 import { dummies } from "./world-fixtures";
 import { DIAG_MAP, LANE, LANES, LANES_MAP, LANES_ROWS } from "./sim-yards";
+import { blindness } from "../src/sim/damage/status";
 
 /** A low solid's top as the map stores it (0.95 m, in float32). */
 const LOW = LANES_MAP.heightAt(10, LANE.crate);
@@ -347,22 +348,22 @@ describe("grenades and low cover (the same rule, in 3D)", () => {
     const sim = lanesSim();
     const near = addAt(sim, 9.5, y, { aim: 0 });
     popFlash(sim, grenade(sim, "flash", 16.5, y, 0));
-    expect(near.flashBlind).toBeGreaterThan(0.3);
+    expect(blindness(near)).toBeGreaterThan(0.3);
     // At the foot of the wall's far side, eyes 4.5 m back: the line runs into the wall.
     const sim2 = lanesSim();
     const far = addAt(sim2, 5.5, y, { aim: 0 });
     popFlash(sim2, grenade(sim2, "flash", 11.2, y, 0));
-    expect(far.flashBlind).toBe(0);
+    expect(blindness(far)).toBe(0);
     // The same flash in the open blinds.
     const sim3 = lanesSim();
     const open = addAt(sim3, 5.5, y - 1, { aim: 0 });
     popFlash(sim3, grenade(sim3, "flash", 11.2, y - 1, 0));
-    expect(open.flashBlind).toBeGreaterThan(0.3);
+    expect(blindness(open)).toBeGreaterThan(0.3);
     // A wall shields the far eyes whatever the geometry.
     const sim4 = lanesSim();
     const walled = addAt(sim4, 9.5, LANE.wall + 0.5, { aim: 0 });
     popFlash(sim4, grenade(sim4, "flash", 16.5, LANE.wall + 0.5, 0));
-    expect(walled.flashBlind).toBe(0);
+    expect(blindness(walled)).toBe(0);
   });
 
   test("HE on the floor just behind a low wall is shielded from a torso on the other side; on the wall's top it reaches over", () => {
