@@ -72,6 +72,14 @@ const VOICE = {
     tail: { freq: 500, to: 160, decay: 0.16, gain: 0.045 },
     action: { at: 0.024, freq: 3100, gain: 0.19 },
   },
+  // The M4A1-S with its can off: an M4's bark, a shade rounder than the M4A4's.
+  m4a1sBare: {
+    crack: { freq: 3200, decay: 0.008, gain: 1.08 },
+    body: { freq: 1700, to: 700, q: 1.05, decay: 0.074, gain: 2.45 },
+    thump: { f0: 150, f1: 68, decay: 0.062, gain: 0.42 },
+    tail: { freq: 1150, to: 300, decay: 0.38, gain: 0.25 },
+    action: { at: 0.027, freq: 3600, gain: 0.13 },
+  },
   // The Galil: an AK's action with a lighter round — mid-pitched, rattly.
   galil: {
     crack: { freq: 2300, decay: 0.014, gain: 1.0 },
@@ -116,14 +124,13 @@ const VOICE = {
 } as const satisfies Readonly<Record<string, ShotVoice>>;
 
 /** A rifle's look: its model is its own id's, a rifle's hold, a magazine reload. */
-const rifle = (id: keyof typeof VOICE, o: Partial<ItemLook> & { gun: GunLook; sound: SoundLook }): ItemLook => ({
+const rifle = (id: string, o: Partial<ItemLook> & { gun: GunLook; sound: SoundLook }): ItemLook => ({
   id,
   model: id,
   hold: "rifle",
   reload: "mag-rifle",
   fire: "gun",
   icon: id,
-  rack: 0,
   ...o,
 });
 
@@ -136,8 +143,10 @@ export const RIFLES_LOOKS: readonly ItemLook[] = [
     sound: sound(VOICE.galil),
   }),
   rifle("famas", {
+    // Its fire selector on Alt: a thumb on it, a click.
+    toggle: "selector",
     gun: gun({ flash: 0.33, stretch: 1.7, light: 0.95, reach: 6.2, kick: 0.1, shake: 0.034, mag: { width: 0.049, stretch: 1.35 } }),
-    sound: sound(VOICE.famas, 0.3),
+    sound: { ...sound(VOICE.famas, 0.3), toggle: "selector" },
   }),
   rifle("ak47", {
     reload: "bolt-right",
@@ -152,9 +161,14 @@ export const RIFLES_LOOKS: readonly ItemLook[] = [
   }),
   rifle("m4a1s", {
     holdOffset: { forward: 0.005, up: 0 },
-    // Suppressed: a small dull flash that lights nothing, a wisp from the can, a faint trace, a soft kick.
-    gun: gun({ flash: 0.12, stretch: 0.9, light: 0.06, reach: 2.2, kick: 0.075, shake: 0.024, mag: { width: 0.05, stretch: 1.2 }, smoke: 1, tracer: 0.55 }),
-    sound: sound(VOICE.m4a1s),
+    // Through its can (its first mode): a small dull flash that lights nothing, a wisp from the can, a faint trace
+    // (the suppressed style), a soft kick; Alt screws the can off or on, the off hand turning it.
+    fire: "suppressed",
+    toggle: "suppressor",
+    gun: gun({ flash: 0.12, stretch: 0.9, light: 0, reach: 2.2, kick: 0.075, shake: 0.024, mag: { width: 0.05, stretch: 1.2 }, smoke: 1, tracer: 0.55 }),
+    sound: { ...sound(VOICE.m4a1s), toggle: "suppressor" },
+    // Bare: an M4's flash, light and bark, the model without its can.
+    modes: [{ mode: "bare", model: "m4a1s-bare", fire: "gun", gun: gun({ flash: 0.34, stretch: 1.85, reach: 6.4, kick: 0.095, shake: 0.033, mag: { width: 0.05, stretch: 1.2 } }), shot: VOICE.m4a1sBare }],
   }),
   rifle("sg553", {
     reload: "bolt-right",
