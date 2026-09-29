@@ -8,6 +8,10 @@
  *   and as it fades, and the whiteout, blindness and deafness logged (and
  *   checked against the targets: facing a full whiteout, side-on ~70 %, away
  *   ~40 %; indoors stronger).
+ * - `flash-hud`: what the HUD pins to the world fades with the whiteout —
+ *   Viper's name tag and the damage numbers over him, clear before the pop,
+ *   at 60 % through a flash at the player's back, gone facing one — while
+ *   the HUD's own panels stay.
  * - `flash-bots`: two bots 3 m from a flash in the courtyard, one facing it
  *   (blinded past the limit: the arm over the eyes, turning away, backing
  *   off) and one with it at its back (a partial whiteout: no panic), the
@@ -98,6 +102,40 @@ export const DAMAGE_SCENARIOS: Scenarios = {
     const roofSide = await whiteoutCase(page, snap, "roof-side", ROOF, { x: r.x, y: r.y + 5 }, [0.8, 1]);
     check(facing > side && side > away, "facing > side-on > away");
     check(roofAway > away + 0.25 && roofSide > side, "under the roof, stronger at every angle");
+  },
+
+  async "flash-hud"(page, snap) {
+    await run(page, "window.__flashes = 0");
+    for (const [label, flash] of [
+      ["away", { x: 26.5, y: 13.5 }],
+      ["facing", { x: 20.5, y: 12.5 }],
+    ] as const) {
+      const [me, viper] = await stage(page, { time: "noon", ai: false, keepBots: 1, god: true });
+      await put(page, me!, 23.5, 13.5, Math.PI);
+      await put(page, viper!, 18.5, 13.5, 0);
+      await run(page, `__echo.game.sim.soldier(${viper}).hp = 1e5`);
+      await hold(page, 0.3);
+      await warmUp(page);
+      // The flash: thrown east (at his back once he turns) or just short of Viper (in his face), then Viper shot at.
+      await grenadeInHand(page, "flash");
+      await run(page, `__echo.setAim(${flash.x}, ${flash.y})`);
+      await hold(page, 0.25, { buttons: FIRE });
+      await hold(page, 0.05);
+      await run(page, `(() => { const s = __echo.game.sim.soldier(${me}); s.slots[0] = { id: "carbine", mag: 30, reserve: 90 }; s.activeSlot = 0; s.drawTimer = 0; s.grenadeHold = 0; __echo.setAim(18.5, 13.5); })()`);
+      await hold(page, 0.6, { buttons: FIRE });
+      await hold(page, 0.35);
+      await frameAt(page, snap, `hud-${label}-0-before`, null);
+      await stepUntil(page, "(fx().events.flash || 0) > window.__flashes", 2);
+      await run(page, "window.__flashes = __echo.ext.effects.stats().events.flash || 0");
+      await hold(page, 0.05);
+      const tag = (await run(page, `(() => { const t = document.querySelector('.nametag[data-id="${viper}"]'); return t ? Number(getComputedStyle(t).opacity) : 0; })()`)) as number;
+      const numbers = (await run(page, `[...document.querySelectorAll(".dmg")].map((n) => Number(n.style.opacity || 1)).filter((o) => o > 0)`)) as number[];
+      const state = await mine(page);
+      console.log(`[damage] hud ${label}: whiteout ${state.whiteout.toFixed(2)}, Viper's tag ${tag.toFixed(2)}, numbers ${js(numbers.map((o) => +o.toFixed(2)))}`);
+      await frameAt(page, snap, `hud-${label}-1-pop`, null);
+      check(Math.abs(tag - (1 - state.whiteout)) < 0.06, `${label}: the tag shows ${tag.toFixed(2)} through a ${state.whiteout.toFixed(2)} whiteout`);
+      check(numbers.every((o) => o <= 1 - state.whiteout + 0.02), `${label}: the damage numbers fade with it`);
+    }
   },
 
   async "flash-bots"(page, snap) {

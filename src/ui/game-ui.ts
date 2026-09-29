@@ -11,6 +11,7 @@ import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
 import { scopeShows } from "../client/post";
 import type { ClientContext, FrameInfo } from "../client/system";
+import { blindness } from "../sim/damage/status";
 import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
@@ -23,7 +24,7 @@ import { WEAPONS } from "../sim/weapons-data";
 import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
-import { Floaters, type Projector } from "./floaters";
+import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
 import { HudView } from "./hud-view";
@@ -172,6 +173,8 @@ export class GameUi {
     this.viewH = h;
     const proj = this.projector(ctx, w, h);
     const vitals = this.events.vitals;
+    // A flashbang's whiteout hides what the HUD pins to the world with the world itself (its panels stay).
+    const glare = glareFade(me ? blindness(me) : 0);
     if (me) {
       const live = hudModel(me, ctx.sim.rules);
       if (live.alive) this.lastAlive = live;
@@ -180,6 +183,7 @@ export class GameUi {
       const up = model.alive;
       this.hud.render(model, {
         hint: me.alive ? this.pickupHint(ctx, me) : "",
+        hintFade: glare,
         respawn: up ? null : respawnModel(me, ctx.sim.rules),
         killer: up ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
@@ -204,10 +208,10 @@ export class GameUi {
       (s) => s.id !== ctx.localId && (s.team === myTeam || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s))),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
-      (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, myTeam, s, p.x, p.y) : 0),
+      (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, myTeam, s, p.x, p.y) * glare : 0),
       vitals,
     );
-    this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y));
+    this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y), glare);
     this.drawDebug(ctx, frame, out, me, w, h);
   }
 
