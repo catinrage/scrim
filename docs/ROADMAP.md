@@ -245,7 +245,7 @@ run in parallel.
   P90's wedge shell, thumbhole and smoked top magazine showing its brass (its reload lifts it off the top: a well
   over the bore is worked from above), the Bizon's olive helix under the barrel; each its own voice (the MAC-10's
   buzz, the UMP-45's thump) and icon ([sim-smgs](../tests/sim-smgs.test.ts),
-  [looks-smgs](../tests/looks-smgs.test.ts), scenario `arsenal-smgs`)
+  [sim-smgs-feel](../tests/sim-smgs-feel.test.ts), [looks-smgs](../tests/looks-smgs.test.ts), scenario `arsenal-smgs`)
 - [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
   terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
   3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past
