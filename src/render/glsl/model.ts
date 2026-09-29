@@ -30,12 +30,10 @@ bool mMisses(vec3 o, vec3 d, float id, vec3 c, float r) {
   return dot(off, off) > r * r;
 }
 
-/** A unit quaternion as the matrix whose columns are a part's axes in its model's frame. */
-mat3 mQuat(vec4 q) {
-  return mat3(
-    1.0 - 2.0 * (q.y * q.y + q.z * q.z), 2.0 * (q.x * q.y + q.w * q.z), 2.0 * (q.x * q.z - q.w * q.y),
-    2.0 * (q.x * q.y - q.w * q.z), 1.0 - 2.0 * (q.x * q.x + q.z * q.z), 2.0 * (q.y * q.z + q.w * q.x),
-    2.0 * (q.x * q.z + q.w * q.y), 2.0 * (q.y * q.z - q.w * q.x), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+/** Rotate v by the unit quaternion q (a part's turn: part → model; its conjugate, model → part). */
+vec3 mRotate(vec4 q, vec3 v) {
+  vec3 t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
 }
 
 /** Turn a point about the z axis through pivot p by −a (the inverse of a part turned by a). */
@@ -60,40 +58,50 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
   // A solid part is met as an impostor (mSolidLod: its footprint along the axis facing the camera) when that loses
   // under ¾ px: when it is a pixel or so thick, or when the camera looks so nearly along one of its axes that its
   // sides would show as a sliver — a gun in the hands, seen from above. The same look for a fraction of the work.
+  // In the soldiers' hands (MODEL_HELD) every solid part is: the full solids' code would cost the whole soldier
+  // program registers, and from above a held gun's parts are their footprints.
   bool solid = (flags & FLAG_SOLID) != 0;
   float lod = px * 1.5;
   vec3 dir = abs(pd) / length(pd);
   if (shape == SHAPE_BOX) {
     if (solid) {
+#ifndef MODEL_HELD
       float ak = max(dir.x, max(dir.y, dir.z));
       float ek = dir.x >= ak ? p1.x : (dir.y >= ak ? max(p1.y, p1.z) : max(p2.x, p2.y));
       float sliver = 2.0 * ek * sqrt(max(1.0 - ak * ak, 0.0)) / ak;
-      if (sliver < px * 0.75 || min(max(p1.y, p1.z), max(p2.x, p2.y)) < lod) return mSolidLod(pr, pd, vec3(p1.x, p1.y, p2.x), p1.z, p2.y, false, p2.z, px);
-      return mBoxSolid(pr, pd, p1, p2, px);
+      if (sliver >= px * 0.75 && min(max(p1.y, p1.z), max(p2.x, p2.y)) >= lod) return mBoxSolid(pr, pd, p1, p2, px);
+#endif
+      return mSolidLod(pr, pd, vec3(p1.x, p1.y, p2.x), p1.z, p2.y, false, p2.z, px);
     }
     return mBoxFlat(pr, pd, p1, p2.z, (flags & FLAG_CURVE) != 0, px);
   }
   if (shape == SHAPE_TUBE) {
     if (solid) {
+#ifndef MODEL_HELD
       // Across its axis a tube's outline is the same from any side: only its caps, tipped toward the camera, differ.
       float r = max(p1.y, p1.z);
-      if (r < lod || (dir.x < 0.7 && 2.0 * r * dir.x < px * 0.75)) return mSolidLod(pr, pd, vec3(p1.x, p1.y, p1.y), p1.z, p1.z, true, p2.z, px);
-      return mTubeSolid(pr, pd, p1.x, p1.y, p1.z, p2.z, px);
+      if (r >= lod && !(dir.x < 0.7 && 2.0 * r * dir.x < px * 0.75)) return mTubeSolid(pr, pd, p1.x, p1.y, p1.z, p2.z, px);
+#endif
+      return mSolidLod(pr, pd, vec3(p1.x, p1.y, p1.y), p1.z, p1.z, true, p2.z, px);
     }
     return mTubeFlat(pr, pd, p1, (flags & FLAG_ROUND) != 0, px);
   }
   if (shape == SHAPE_BALL) {
+#ifndef MODEL_HELD
     if (solid) return mBallSolid(pr, pd, vec3(p1.x, p1.y, p2.x), px);
+#endif
     return mBallFlat(pr, pd, p1, px);
   }
   if (shape == SHAPE_DISC) {
-    if (solid && min(p1.y, p2.x) < lod) {
+#ifndef MODEL_HELD
+    if (solid && min(p1.y, p2.x) >= lod) return mDiscSolid(pr, pd, p1, p2.x, p2.z, px);
+#endif
+    if (solid) {
       MHit h = mSolidLod(pr.zyx, pd.zyx, vec3(p2.x, p1.y, p1.y), p1.y, p1.y, true, p2.z, px);
       h.n = h.n.zyx;
       h.q = h.q.zyx;
       return h;
     }
-    if (solid) return mDiscSolid(pr, pd, p1, p2.x, p2.z, px);
     return mDiscFlat(pr, pd, p1, 0.0, p2.z, px);
   }
   return mRing(pr, pd, p1, px);
@@ -150,8 +158,6 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   int k1 = clamp(int(floor((max(xa, xb) + pad - b1.x) / bw)), 0, MODEL_BINS - 1);
   ivec4 mask = ivec4(0);
   for (int k = k0; k <= k1; k++) mask |= ivec4(mdl(row, BIN_TEXEL + k) + 0.5);
-  vec3 turret = mdl(row, 5).xyz;
-  vec3 barrel = mdl(row, 6).xyz;
   int n = int(head.x + 0.5);
   for (int i = 0; i < n; i++) {
     if (((mask[i >> 4] >> (i & 15)) & 1) == 0) continue;
@@ -166,14 +172,17 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     vec3 md = rd;
     if (anm == ANIM_ACTION) mo.x += p4.z * anim.x;
     else if (anm == ANIM_MAG && anim2.x > 0.5 && anim2.x < 2.5) continue;
+#ifndef MODEL_HELD
     else if (anm == ANIM_TURRET || anm == ANIM_BARREL) {
-      mo = mUnturnZ(mo, turret, anim2.y);
+      // Turned with the turret about its pivot (H5); a gun's parts pitched about theirs (H6) first.
+      mo = mUnturnZ(mo, mdl(row, 5).xyz, anim2.y);
       md = mUnturnZ(md, vec3(0.0), anim2.y);
       if (anm == ANIM_BARREL) {
-        mo = mUnpitch(mo, barrel, anim2.z);
+        mo = mUnpitch(mo, mdl(row, 6).xyz, anim2.z);
         md = mUnpitch(md, vec3(0.0), anim2.z);
       }
     }
+#endif
     int flags = code >> 18;
     bool turned = (flags & FLAG_TURNED) != 0;
     if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL) {
@@ -188,7 +197,7 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       vec3 pf = max(pa, pb);
       float top = min(min(pf.x, pf.y), pf.z);
       if (max(max(pn.x, pn.y), pn.z) > top) continue;
-      // Wholly under a surface already opaque here (the atlas lists parts top first): hidden.
+      // Wholly under a surface already opaque here (a magazine under its receiver, written after it): hidden.
       if (s.a > 0.999 && top < s.h - 0.004) continue;
     }
     int shape = code & 15;
@@ -200,11 +209,11 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     vec4 p2 = mdl(row, base + 2);
     vec3 pr = mo - p0.xyz;
     vec3 pd = md;
-    mat3 Q = mat3(1.0);
+    // Its turn (a unit quaternion, part → model): the ray into the part's frame by its inverse.
+    vec4 qt = turned ? mdl(row, base + 3) : vec4(0.0, 0.0, 0.0, 1.0);
     if (turned) {
-      Q = mQuat(mdl(row, base + 3));
-      pr = pr * Q;
-      pd = pd * Q;
+      pr = mRotate(vec4(-qt.xyz, qt.w), pr);
+      pd = mRotate(vec4(-qt.xyz, qt.w), pd);
     }
     if (anm == ANIM_SPIN && shape != SHAPE_CLUSTER) {
       float c = cos(anim.z);
@@ -228,12 +237,12 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       edge(h.d);
       if (h.a <= 0.002) continue;
       vec3 nq = h.n;
-      vec3 nm = Q * nq;
+      vec3 nm = mRotate(qt, nq);
       vec3 nw = normalize(F * nm.x + R * nm.y + U * nm.z);
       MLook l = mMaterial(mtl, h, nw, anm, anim, px);
       if (detail != DETAIL_NONE) {
         mDetail(l, nq, h, detail, p4.y, sub, p1.x, max(p1.y, p1.z), p2.w, px);
-        nm = Q * normalize(nq);
+        nm = mRotate(qt, normalize(nq));
         nw = normalize(F * nm.x + R * nm.y + U * nm.z);
       }
       lay(s, h.a, h.t, nw, l.alb, l.emi, l.spec, l.gloss);

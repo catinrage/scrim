@@ -9,6 +9,7 @@ import { BUTTON, type Command } from "./command";
 import { clearStatuses, statusMod } from "./damage/status";
 import type { GameMap } from "./game-map";
 import { heldDef } from "./items/inventory";
+import { load } from "./items/weight";
 import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
@@ -27,9 +28,12 @@ export const MOVE = {
   quietSpeed: 2.6,
 } as const;
 
-/** Top speed with the item in hand (walking halves it). */
+/**
+ * Top speed with the item in hand, as the load allows (sim/items/weight.ts: exactly its run speed within the
+ * allowance; walking halves it).
+ */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return heldDef(s).runSpeed * (walking ? MOVE.walkFactor : 1);
+  return heldDef(s).runSpeed * load(s) * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {

@@ -21,7 +21,8 @@ import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./typ
 import type { HandState } from "./wielder";
 import { shotJitter } from "../random";
 import { statusMod } from "../damage/status";
-import { heldDef } from "./inventory";
+import { held, heldDef, type ItemInstance } from "./inventory";
+import { fireOf } from "./modes";
 import { steadiness } from "../stance";
 import { SINCE_SHOT_CAP, type Soldier } from "../state";
 
@@ -44,8 +45,11 @@ export function movingFactor(speed: number, runSpeed: number): number {
   return clamp01((speed / runSpeed - ACCURATE_SPEED_FRACTION) / (1 - ACCURATE_SPEED_FRACTION));
 }
 
-/** What an item's Fire aims with, if it aims (a gun); a blade or a grenade has no cone or kick. */
-export const aimedOf = (def: ItemDef): Aimed | null => (def.fire && "spread" in def.fire ? def.fire : null);
+/** What an item's Fire aims with, if it aims (a gun) — in `item`'s mode (sim/items/modes.ts); a blade or a grenade has no cone or kick. */
+export function aimedOf(def: ItemDef, item: Pick<ItemInstance, "mode"> | null = null): Aimed | null {
+  const fire = fireOf(def, item);
+  return fire && "spread" in fire ? fire : null;
+}
 
 /** Standing spread, scoped or not. */
 export const baseSpread = (spread: SpreadDef, scoped: boolean): number =>
@@ -64,7 +68,7 @@ export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: numb
 /** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows. */
 export function spreadCone(s: Soldier): number {
   const def = heldDef(s);
-  const aimed = aimedOf(def);
+  const aimed = aimedOf(def, held(s));
   // As the round will leave (sim/items/wielder.ts `steady`): the stance's steadiness and the statuses' accuracy.
   return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), def.runSpeed, steadiness(s) * statusMod(s, "accuracy")) : s.spread;
 }
@@ -141,10 +145,10 @@ const settles = (h: HandState, trigger: TriggerDef): boolean => h.fireCooldown <
  * not aim (a blade, a grenade) never opened the cone or kicked: only the
  * time since the last shot counts.
  */
-export function recoverAccuracy(h: HandState, def: ItemDef, dt: number, fired: boolean): void {
+export function recoverAccuracy(h: HandState, def: ItemDef, dt: number, fired: boolean, item: Pick<ItemInstance, "mode"> | null = null): void {
   if (fired) return;
   h.sinceShot = Math.min(SINCE_SHOT_CAP, h.sinceShot + dt);
-  const aimed = aimedOf(def);
+  const aimed = aimedOf(def, item);
   if (!aimed) return;
   if (settles(h, aimed.trigger) && h.spread > 0) h.spread = Math.max(0, h.spread - aimed.spread.recovery * dt);
   const reset = burstResetTime(aimed.trigger);

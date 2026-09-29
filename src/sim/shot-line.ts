@@ -1,12 +1,12 @@
 /**
- * Bullets chest to chest (the crouch round): the one 2.5D line rule
- * (sim/hitscan.ts `traceLine`) with the vertical aim every soldier takes
- * without a thought — a round leaves the shooter's chest and, when a body is
- * the first thing along the aim in plan, its line ends at that body's chest;
- * otherwise it flies level at the shooter's chest. Deterministic, in the sim:
- * the client never sends a vertical aim.
+ * Where a round goes up or down: the one vertical aim, in the sim. A round
+ * flies in a straight line from the shooter's muzzle (its chest) through its
+ * aim point, under the one 2.5D line rule (sim/hitscan.ts `traceLine`).
  *
- * What follows, and nothing else:
+ * **Chest to chest** (the crouch round) is the aim point every soldier takes
+ * without a thought, and the default: the chest of the first body along the
+ * aim in plan, where the round enters it; with no body along it, level at the
+ * shooter's chest. What follows, and nothing else:
  * - Standing to standing (and to a dummy) both ends are at AIM_HEIGHT: the
  *   line is level, exactly today's `traceRay` — over crates, sandbags and low
  *   walls (0.95 m), into walls — to the bit (tests/golden/).
@@ -19,43 +19,78 @@
  *   sim/los.ts `soldiersSee`), and is seen.
  * - On open ground a round finds a crouched body as it finds a standing one.
  *
+ * **A given aim point** (`Command.aimZ`, foundation P3c: `aimZ` m up,
+ * `aimDist` along the aim) replaces the default — at a drone overhead, at a
+ * mine on the floor. The line keeps going past it and ends at the first thing
+ * it meets: a solid it passes below, the floor (coming down), or a body whose
+ * band of heights it crosses inside the body's circle — the floor to the top
+ * of its stance (sim/stance.ts: 1.8 m standing, 1.2 crouched), through its
+ * side or down through its top; a round passing over a crouched body flies on.
+ * Chest to chest is this rule with the aim point on the first body, so both
+ * agree wherever the chest is the point aimed at.
+ *
  * A line only ever ends at the first body (no penetration), so a body behind
  * the first one never changes where the round goes.
  */
 import type { Target } from "./hitscan";
 import { rayCircle, traceLine, traceRay, type HeightQuery, type RayResult } from "./hitscan";
-import { chestAt } from "./stance";
+import { BODY_TOP, chestAt, topAt } from "./stance";
 
 /** A round's path: `traceRay`'s result, and the line's height where it ended and its climb (m per m along the floor). */
 export interface ShotLine extends RayResult {
-  /** Height of the line where it stopped (m): a body's chest, where a solid met it, or the muzzle's height at its range. */
+  /** Height of the line where it stopped (m): where it met a body or a solid (the floor: 0), or its height at its range. */
   z: number;
   rise: number;
 }
 
+/** Where a round is aimed: `z` m above the floor, `dist` m along the aim (`Command.aimZ` at `aimDist`). */
+export interface AimPoint {
+  readonly dist: number;
+  readonly z: number;
+}
+
+/** An aim point nearer than this (m) is taken this far out: it is inside the muzzle's reach. */
+export const MIN_AIM_DIST = 0.5;
+
 /** The chest a round is aimed at on this body (m): a crouched soldier's is lower (sim/stance.ts); a dummy stands. */
 export const chestOf = (t: Target): number => chestAt(t.crouch ?? 0);
 
+/** The top of this body (m): the band a line must cross to meet it runs from the floor to here. */
+export const topOf = (t: Target): number => (t.crouch === undefined ? BODY_TOP : topAt(t.crouch));
+
 /**
  * One round from (x0, y0), `z0` above the floor (the shooter's chest), along
- * `angle` for `range` metres: aimed at the chest of the first body along it
- * in plan, stopped by the first solid its line passes below (a face, or a
- * low block's top it comes down into), else ending at that body, or — with
- * no body along it — flying level to its range (`traceRay`).
+ * `angle` for `range` metres, through `aim` — or, with none, chest to chest:
+ * aimed at the chest of the first body along it in plan (stopped by the first
+ * solid its line passes below — a face, or a low block's top it comes down
+ * into — else ending at that body), or, with no body along it, flying level
+ * to its range (`traceRay`).
  */
-export function traceShot(map: HeightQuery, targets: readonly Target[], x0: number, y0: number, z0: number, angle: number, range: number): ShotLine {
+export function traceShot(
+  map: HeightQuery,
+  targets: readonly Target[],
+  x0: number,
+  y0: number,
+  z0: number,
+  angle: number,
+  range: number,
+  aim: AimPoint | null = null,
+): ShotLine {
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
+  // The aim point: the one given, else the chest of the first body along the aim in plan where the round enters it.
   let first: Target | null = null;
-  let tFirst = range;
-  for (const b of targets) {
-    const t = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
-    if (t !== null && t < tFirst) {
-      tFirst = t;
-      first = b;
+  let dist = aim ? Math.max(MIN_AIM_DIST, aim.dist) : range;
+  if (!aim) {
+    for (const b of targets) {
+      const t = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+      if (t !== null && t < dist) {
+        dist = t;
+        first = b;
+      }
     }
   }
-  const zAim = first ? chestOf(first) : z0;
+  const zAim = aim ? aim.z : first ? chestOf(first) : z0;
   if (zAim === z0) {
     // Level: today's bullet, to the bit.
     const r = traceRay(map, targets, x0, y0, angle, range, z0) as ShotLine;
@@ -63,11 +98,65 @@ export function traceShot(map: HeightQuery, targets: readonly Target[], x0: numb
     r.rise = 0;
     return r;
   }
-  // Up or down to the chest where the round enters the body (from inside it, point blank: level).
-  const rise = tFirst > 1e-9 ? (zAim - z0) / tFirst : 0;
-  const wall = traceLine(map, x0, y0, z0, dx, dy, rise, tFirst);
+  // Up or down through the aim point (from inside a body, point blank: level).
+  const rise = dist > 1e-9 ? (zAim - z0) / dist : 0;
+  const r = traceSloped(map, targets, x0, y0, z0, dx, dy, rise, range);
+  // Met at the chest it was aimed at: exactly there.
+  if (r.target !== null && r.target === first && r.t === dist) r.z = zAim;
+  return r;
+}
+
+/**
+ * A line climbing `rise` m per m from (x0, y0, z0) along (dx, dy), `range` m
+ * along the floor: the first solid it passes below, the floor where a falling
+ * line reaches it, or the first body whose band it crosses inside its circle.
+ */
+function traceSloped(map: HeightQuery, targets: readonly Target[], x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, range: number): ShotLine {
+  const wall = traceLine(map, x0, y0, z0, dx, dy, rise, range);
+  let end = wall ? wall.t : range;
+  // Coming down over open floor, the ground stops it (a low block's top is a solid: traceLine meets it).
+  const toFloor = rise < 0 ? -z0 / rise : Infinity;
+  const floor = toFloor < end;
+  if (floor) end = toFloor;
+  let target: Target | null = null;
+  for (const b of targets) {
+    const t = bandEntry(b, x0, y0, z0, dx, dy, rise);
+    if (t !== null && t < end) {
+      end = t;
+      target = b;
+    }
+  }
+  const x = x0 + dx * end;
+  const y = y0 + dy * end;
+  if (target) return { end: "body", t: end, x, y, wall: null, target, z: z0 + rise * end, rise };
+  if (floor) return { end: "floor", t: end, x, y, wall: null, target: null, z: 0, rise };
   if (wall) return { end: "wall", t: wall.t, x: wall.x, y: wall.y, wall, target: null, z: wall.z, rise };
-  return { end: "body", t: tFirst, x: x0 + dx * tFirst, y: y0 + dy * tFirst, wall: null, target: first, z: zAim, rise };
+  return { end: "floor", t: range, x, y, wall: null, target: null, z: z0 + rise * range, rise };
+}
+
+/** Heights this close to a band's edge count as inside it (m). */
+const BAND_EPS = 1e-9;
+
+/**
+ * Where the line first is inside body `b` (distance along the floor), or
+ * null: where it enters its circle, if its height there is within the band
+ * (the floor to the body's top) — else, coming down from above the top,
+ * where it drops through the top inside the circle.
+ */
+function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number): number | null {
+  const enter = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+  if (enter === null) return null;
+  const top = topOf(b);
+  const zIn = z0 + rise * enter;
+  if (zIn <= top + BAND_EPS) return zIn >= -BAND_EPS ? enter : null;
+  if (rise >= 0) return null;
+  // Down through the top, if that is before the line leaves the circle.
+  const t = (top - z0) / rise;
+  const fx = x0 - b.x;
+  const fy = y0 - b.y;
+  const along = fx * dx + fy * dy;
+  const exit = -along + Math.sqrt(Math.max(0, along * along - (fx * fx + fy * fy - b.r * b.r)));
+  return t <= exit ? t : null;
 }
 
 /**

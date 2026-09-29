@@ -8,13 +8,14 @@
  * (`smokeCarve`, sim/smoke-carve.ts).
  *
  * Bullets leave the wielder's muzzle height (a soldier's chest: AIM_HEIGHT
- * standing, lower crouched, sim/stance.ts) and go chest to chest
+ * standing, lower crouched, sim/stance.ts) and fly through the aim point
  * (sim/shot-line.ts `traceShot`) under the one line rule (sim/hitscan.ts
- * `traceLine`): level between standing soldiers — over crates, sandbags and
- * low walls, into walls, tall blocks and thin posts (palm trunks, the
- * floodlight's pole) — and down to a crouched body's chest, or up from a
- * crouched shooter's, which a low wall in between then stops. One that runs
- * out of range over a low block comes down on its top.
+ * `traceLine`): by default chest to chest — level between standing soldiers,
+ * over crates, sandbags and low walls, into walls, tall blocks and thin posts
+ * (palm trunks, the floodlight's pole), and down to a crouched body's chest,
+ * or up from a crouched shooter's, which a low wall in between then stops;
+ * or through the height the command gave (`Command.aimZ`). One that runs out
+ * of range over a low block comes down on its top.
  */
 import { AMMO } from "../content";
 import type { SimContext } from "../context";
@@ -66,9 +67,11 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   let targets = shotTargets(ctx, w, center, spread, action.range);
   let ears = listeners(ctx, w);
   const heard = new Set<number>();
+  // Through the aim point the command gave (Command.aimZ), else chest to chest (sim/shot-line.ts).
+  const aimAt = w.aimZ === null ? null : { dist: w.aimDist, z: w.aimZ };
   for (const angle of rays) {
-    // Chest to chest (sim/shot-line.ts): level between standing soldiers, down to a crouched one's chest, up from one's own.
-    const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range);
+    // Chest to chest by default: level between standing soldiers, down to a crouched one's chest, up from one's own.
+    const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range, aimAt);
     for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {
       if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
       heard.add(m.id);

@@ -159,6 +159,87 @@ vec4 mBoxPlane(int i, vec4 p1, vec4 p2) {
 }
 
 /**
+ * A solid part far away (a few pixels thick): met as its footprint seen along whichever of its axes faces the
+ * camera most — any turn, a gun in the hands or on its side — laid at its face toward the camera. A box's face
+ * swells a little (as mBoxSolid's pillow); a tube bulges round across its axis, or shows its cap end on.
+ * e: half extents (len, w, h); w1: the half width at +len (a taper); tube: a tube's circular section.
+ */
+MHit mSolidLod(vec3 pr, vec3 pd, vec3 e, float w1, float h1, bool tube, float bevel, float px) {
+  MHit h = mMiss();
+  vec3 a = abs(pd);
+  // The axis that faces the camera most, and the two across it.
+  int k = a.x > a.y ? (a.x > a.z ? 0 : 2) : (a.y > a.z ? 1 : 2);
+  vec3 ax = k == 0 ? vec3(1.0, 0.0, 0.0) : (k == 1 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+  float pk = dot(pd, ax);
+  float t = -dot(pr, ax) / pk;
+  vec3 q = pr + pd * t;
+  float u = mAlong(q.x, e.x);
+  vec3 ext = vec3(e.x, mix(e.y, w1, u), tube ? mix(e.y, w1, u) : mix(e.z, h1, u));
+  float toward = sign(pk);
+  // How far the face toward the camera stands out of the centre plane.
+  float rise;
+  if (tube && k == 0) {
+    // End on: the cap's disc.
+    h.d = length(q.yz) - ext.y;
+    h.n = vec3(toward, 0.0, 0.0);
+    rise = ext.x;
+  } else if (tube) {
+    // Across: a bar bulging round, the other axis of its section across the screen.
+    float across = k == 1 ? q.z : q.y;
+    h.d = max(abs(q.x) - ext.x, abs(across) - ext.y);
+    float c = clamp(across / max(ext.y, 1e-5), -1.0, 1.0);
+    vec3 side = k == 1 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    float bulge = sqrt(max(1.0 - c * c, 0.0));
+    h.n = normalize(ax * toward * bulge + side * c + ax * toward * 0.15);
+    rise = ext.y * bulge;
+  } else {
+    vec2 p2 = k == 0 ? q.yz : (k == 1 ? q.xz : q.xy);
+    vec2 e2 = k == 0 ? ext.yz : (k == 1 ? ext.xz : ext.xy);
+    vec2 dq = abs(p2) - e2;
+    h.d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0);
+    // The pillow over the face, and the bevel's edge the light catches (as mBoxSolid's).
+    vec2 g = clamp(p2 / max(e2, vec2(1e-5)), -1.0, 1.0) * 0.35;
+    vec2 out2 = dq.x > dq.y ? vec2(sign(p2.x), 0.0) : vec2(0.0, sign(p2.y));
+    float kb = 1.0 - clamp(-h.d / max(bevel, 1e-4), 0.0, 1.0);
+    g += out2 * kb * kb * 1.2;
+    vec3 gx = k == 0 ? vec3(0.0, g) : (k == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0));
+    h.n = normalize(ax * toward + gx);
+    rise = k == 0 ? ext.x : (k == 1 ? ext.y : ext.z);
+  }
+  h.a = cover(h.d, px);
+  h.t = t + rise / max(abs(pk), 0.05);
+  // The point on that face (patterns and wear read it), not on the centre plane.
+  h.q = q + ax * toward * rise;
+  h.edge = -h.d;
+  return h;
+}
+
+/** A solid ellipsoid with radii R, met exactly. */
+MHit mBallSolid(vec3 pr, vec3 pd, vec3 R, float px) {
+  MHit h = mMiss();
+  vec3 o = pr / R;
+  vec3 d = pd / R;
+  float a = dot(d, d);
+  float b = dot(o, d);
+  float c = dot(o, o) - 1.0;
+  float t0 = -b / a;
+  vec3 v = o + d * t0;
+  float dist = length(v);
+  float unit = dist > 1e-5 ? length(v * R) / dist : min(R.x, min(R.y, R.z));
+  h.d = (dist - 1.0) * unit;
+  h.a = cover(h.d, px);
+  if (h.a <= 0.0) return h;
+  float disc = b * b - a * c;
+  h.t = disc > 0.0 ? (-b + sqrt(disc)) / a : t0;
+  vec3 p = o + d * h.t;
+  h.n = normalize(p / R);
+  h.q = p * R;
+  h.edge = 1.0;
+  return h;
+}
+
+#ifndef MODEL_HELD
+/**
  * A solid (tapered) box by its six planes: the ray is inside between its last entry and its first exit; the visible
  * face is the exit toward the camera. The silhouette's distance: from the edge of the planes that bound that span
  * (how far the ray must move sideways for it to close), and from the hit face's edges to faces turned away.
@@ -319,84 +400,5 @@ MHit mDiscSolid(vec3 pr, vec3 pd, vec4 p1, float h0, float bevel, float px) {
   h.q = h.q.zyx;
   return h;
 }
-
-/**
- * A solid part far away (a few pixels thick): met as its footprint seen along whichever of its axes faces the
- * camera most — any turn, a gun in the hands or on its side — laid at its face toward the camera. A box's face
- * swells a little (as mBoxSolid's pillow); a tube bulges round across its axis, or shows its cap end on.
- * e: half extents (len, w, h); w1: the half width at +len (a taper); tube: a tube's circular section.
- */
-MHit mSolidLod(vec3 pr, vec3 pd, vec3 e, float w1, float h1, bool tube, float bevel, float px) {
-  MHit h = mMiss();
-  vec3 a = abs(pd);
-  // The axis that faces the camera most, and the two across it.
-  int k = a.x > a.y ? (a.x > a.z ? 0 : 2) : (a.y > a.z ? 1 : 2);
-  vec3 ax = k == 0 ? vec3(1.0, 0.0, 0.0) : (k == 1 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
-  float pk = dot(pd, ax);
-  float t = -dot(pr, ax) / pk;
-  vec3 q = pr + pd * t;
-  float u = mAlong(q.x, e.x);
-  vec3 ext = vec3(e.x, mix(e.y, w1, u), tube ? mix(e.y, w1, u) : mix(e.z, h1, u));
-  float toward = sign(pk);
-  // How far the face toward the camera stands out of the centre plane.
-  float rise;
-  if (tube && k == 0) {
-    // End on: the cap's disc.
-    h.d = length(q.yz) - ext.y;
-    h.n = vec3(toward, 0.0, 0.0);
-    rise = ext.x;
-  } else if (tube) {
-    // Across: a bar bulging round, the other axis of its section across the screen.
-    float across = k == 1 ? q.z : q.y;
-    h.d = max(abs(q.x) - ext.x, abs(across) - ext.y);
-    float c = clamp(across / max(ext.y, 1e-5), -1.0, 1.0);
-    vec3 side = k == 1 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-    float bulge = sqrt(max(1.0 - c * c, 0.0));
-    h.n = normalize(ax * toward * bulge + side * c + ax * toward * 0.15);
-    rise = ext.y * bulge;
-  } else {
-    vec2 p2 = k == 0 ? q.yz : (k == 1 ? q.xz : q.xy);
-    vec2 e2 = k == 0 ? ext.yz : (k == 1 ? ext.xz : ext.xy);
-    vec2 dq = abs(p2) - e2;
-    h.d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0);
-    // The pillow over the face, and the bevel's edge the light catches (as mBoxSolid's).
-    vec2 g = clamp(p2 / max(e2, vec2(1e-5)), -1.0, 1.0) * 0.35;
-    vec2 out2 = dq.x > dq.y ? vec2(sign(p2.x), 0.0) : vec2(0.0, sign(p2.y));
-    float kb = 1.0 - clamp(-h.d / max(bevel, 1e-4), 0.0, 1.0);
-    g += out2 * kb * kb * 1.2;
-    vec3 gx = k == 0 ? vec3(0.0, g) : (k == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0));
-    h.n = normalize(ax * toward + gx);
-    rise = k == 0 ? ext.x : (k == 1 ? ext.y : ext.z);
-  }
-  h.a = cover(h.d, px);
-  h.t = t + rise / max(abs(pk), 0.05);
-  // The point on that face (patterns and wear read it), not on the centre plane.
-  h.q = q + ax * toward * rise;
-  h.edge = -h.d;
-  return h;
-}
-
-/** A solid ellipsoid with radii R, met exactly. */
-MHit mBallSolid(vec3 pr, vec3 pd, vec3 R, float px) {
-  MHit h = mMiss();
-  vec3 o = pr / R;
-  vec3 d = pd / R;
-  float a = dot(d, d);
-  float b = dot(o, d);
-  float c = dot(o, o) - 1.0;
-  float t0 = -b / a;
-  vec3 v = o + d * t0;
-  float dist = length(v);
-  float unit = dist > 1e-5 ? length(v * R) / dist : min(R.x, min(R.y, R.z));
-  h.d = (dist - 1.0) * unit;
-  h.a = cover(h.d, px);
-  if (h.a <= 0.0) return h;
-  float disc = b * b - a * c;
-  h.t = disc > 0.0 ? (-b + sqrt(disc)) / a : t0;
-  vec3 p = o + d * h.t;
-  h.n = normalize(p / R);
-  h.q = p * R;
-  h.edge = 1.0;
-  return h;
-}
+#endif
 `;

@@ -12,10 +12,13 @@ import type { SimContext } from "./context";
 import type { DamageInfo } from "./damage/damage";
 import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
-import { held, NO_ITEM, unstow, type ItemInstance } from "./items/inventory";
+import { held, heldDef, NO_ITEM, unstow, type ItemInstance } from "./items/inventory";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";
+import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
+import { releaseTrigger } from "./items/trigger";
+import { ownHands } from "./items/wielder";
 import type { Soldier } from "./state";
 
 /**
@@ -33,8 +36,11 @@ export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
  */
 export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {
   const st = ctx.state;
+  cancelChannel(ctx, victim);
   cancelReload(ctx, victim);
   setScope(ctx, victim, 0);
+  // A burst under way ends, a charge is lost (sim/items/trigger.ts).
+  if (victim.burstLeft > 0 || victim.charge > 0) releaseTrigger(ctx, ownHands(victim), heldDef(victim));
   victim.alive = false;
   victim.hp = 0;
   victim.vx = 0;

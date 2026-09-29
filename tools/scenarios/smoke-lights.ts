@@ -149,7 +149,7 @@ async function flashlightStation(page: Page, snap: (n: string) => Promise<void>,
   const shut = await floorLuma(page, BEAM_VIEW, DOWN);
 
   // 3. A burst down the beam: the tunnel lets the light through while it is open.
-  await run(page, `(() => { const s = __echo.game.sim.soldier(${me}); s.slots[0] = { id: "carbine", mag: 30, reserve: 90 }; s.activeSlot = 0; s.fireCooldown = 0; })()`);
+  await run(page, `(() => { __echo.arm("carbine", { mag: 30, reserve: 90 }, ${me}); __echo.game.sim.soldier(${me}).fireCooldown = 0; })()`);
   const shots = (await run(page, "__echo.ext.effects.stats().events.shot || 0")) as number;
   await stepUntil(page, `(fx().events.shot || 0) >= ${shots + 3}`, 1, { buttons: FIRE });
   await hold(page, 0.05);
