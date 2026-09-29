@@ -9,6 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { weaponChoice, armoury } from "../src/sim/bot-arms";
+import { SENSES } from "../src/sim/bot-senses";
 import { BUTTON } from "../src/sim/command";
 import { AMMO, ITEMS } from "../src/sim/content";
 import { SMG_FULL_DAMAGE, SMGS } from "../src/sim/content/arsenal/smgs";
@@ -308,6 +309,26 @@ describe("bots", () => {
       }
       for (const r of runs) expect(r).toBeLessThanOrEqual(gun(id).bot!.burst[1]);
     }
+  });
+});
+
+describe("the MP5-SD is quiet", () => {
+  /** Does a bot `d` m off, facing away, go to look when the player fires one round of `id` at the wall? */
+  function heard(id: string, d: number): boolean {
+    const sim = rangeSim({ rules: { botsCrouch: false } });
+    const s = addAt(sim, 3.5, 4.5, { aim: UP });
+    const bot = addAt(sim, 3.5 + d, 4.5, { team: 1, isBot: true, aim: 0 });
+    arm(sim, s, id);
+    const log = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ aimAngle: UP, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+    expect(of(log, "shot")).toHaveLength(1);
+    return bot.bot!.mode === "search";
+  }
+
+  test("bots hear its shots only close by; any other gun's from three times as far", () => {
+    expect(SENSES.hearSilenced).toBeLessThan(SENSES.hearShot / 2);
+    expect(heard("mp5sd", SENSES.hearSilenced - 2)).toBe(true);
+    expect(heard("mp5sd", SENSES.hearSilenced + 4)).toBe(false);
+    for (const id of IDS.filter((x) => x !== "mp5sd")) expect({ id, heard: heard(id, SENSES.hearSilenced + 4) }).toEqual({ id, heard: true });
   });
 });
 

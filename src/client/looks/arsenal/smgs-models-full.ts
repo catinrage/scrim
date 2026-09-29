@@ -146,10 +146,10 @@ const P90: ModelDef = {
   rest: ON_SIDE,
   held: { len: 0.1, color: [0.05, 0.05, 0.055] },
   parts: [
-    // The shell: the long upper body; the butt's deep belly sweeping up to the grip, its pad; the nose tapering to the barrel.
-    box(-0.305, 0.14, { mat: "polymer", w: 0.0265, h: 0.026, z: 0.04, bevel: 0.012 }),
-    box(-0.305, -0.05, { mat: "polymer", w: 0.0258, h: 0.034, h1: 0.016, z: 0.0, bevel: 0.014, turn: { pitch: 0.094 } }),
-    box(-0.313, -0.303, { mat: "rubber", w: 0.0252, h: 0.046, z: 0.021, bevel: 0.006 }),
+    // The shell, one piece: its top level under the magazine, its belly deep at the butt and sweeping up toward the
+    // thumbhole (a box tapered and pitched so the two cancel on top); the butt's pad; the nose tapering to the barrel.
+    box(-0.305, 0.14, { mat: "polymer", w: 0.0265, h: 0.0555, h1: 0.026, z: 0.0253, bevel: 0.014, turn: { pitch: 0.0662 } }),
+    box(-0.313, -0.303, { mat: "rubber", w: 0.0255, h: 0.054, z: 0.0105, bevel: 0.006 }),
     box(0.136, 0.186, { mat: "polymer", w: 0.0215, w1: 0.0145, h: 0.022, h1: 0.012, z: 0.034, bevel: 0.007 }),
     // The thumbhole loop: the shell under the trigger, the grip, the hand stop raked forward under the nose, the thick
     // bar joining their feet — and the trigger in the opening.

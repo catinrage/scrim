@@ -28,8 +28,8 @@ const X0 = 27.3;
 const DX = 1.5;
 const HAND = [19.6, 20.6] as const;
 const FLOOR = 21.45;
-/** Where the player fires from (one spot a gun along x, so each gun's brass lies on its own) and at. */
-const SHOOT = { x: 25.2, y: 17.9, dx: 0.55, aimX: 39.4, aimY: 13.5 } as const;
+/** Where the player fires from (the courtyard's east side, a wall ahead; each gun a step along, so its brass lies on its own) and at. */
+const SHOOT = { x: 24.2, y: 13.5, dx: 0.45, aimX: 34, aimY: 13.5 } as const;
 
 const colX = (i: number): number => X0 + i * DX;
 
@@ -98,15 +98,15 @@ async function reloadStills(page: Page, snap: (n: string) => Promise<void>, out:
     const id = row[i]!;
     const reload = SMGS[i]!.ammo!.reload;
     const time = reload.kind === "mag" ? reload.time : 2;
-    // Two rounds short, then R: the pose at 47 % of the reload (the old magazine gone, the new one on its way in).
+    // Two rounds short, then R: the pose at 60 % of the reload (the old magazine gone, the new one going in).
     await run(page, `(() => { const it = __echo.held(${id}).instance; it.mag = Math.max(0, it.mag - 2); })()`);
     await press(page, id, "Reload");
-    await run(page, `__echo.debugStep(${(time * 0.47).toFixed(3)})`);
+    await run(page, `__echo.debugStep(${(time * 0.6).toFixed(3)})`);
     await look(page, colX(i) + 0.3, HAND[0], 1.9);
     await snap(`reload-${gun}`);
     const c = middle(1.9, 1.9, 1.9 * 0.86);
     await sheet.cut(page, c.x, c.y, c.w, c.h);
-    await run(page, `__echo.debugStep(${(time * 0.6).toFixed(3)})`);
+    await run(page, `__echo.debugStep(${(time * 0.5).toFixed(3)})`);
   }
   await sheet.write(`${out}/smgs-reload.png`);
 }
@@ -120,13 +120,13 @@ async function firingStills(page: Page, snap: (n: string) => Promise<void>, out:
     await run(page, `(() => { __echo.arm(${js(gun)}, { reserve: 90 }, ${me}); const s = __echo.game.sim.soldier(${me}); s.drawTimer = 0; __echo.teleport(${x}, ${SHOOT.y}, ${me}); })()`);
     await run(page, `__echo.setAim(${SHOOT.aimX}, ${SHOOT.aimY})`);
     await hold(page, 0.4);
-    await look(page, x + 3.4, SHOOT.y - 1.3, 7.5);
+    await look(page, x + 1.9, SHOOT.y + 0.25, 4.2);
     await fireShots(page, 4);
     await hold(page, 1 / 64, { buttons: FIRE });
     await snap(`fire-${time}-${gun}`);
     await sheet.cut(page, 0, 0, viewport().w, viewport().h);
     await hold(page, 0.6);
-    await look(page, x + 0.5, SHOOT.y + 0.3, 2.6);
+    await look(page, x + 0.35, SHOOT.y + 0.75, 2.2);
     await snap(`brass-${time}-${gun}`);
   }
   await sheet.write(`${out}/smgs-fire-${time}.png`);

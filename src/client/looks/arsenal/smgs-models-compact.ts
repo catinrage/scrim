@@ -61,7 +61,7 @@ const MAC10: ModelDef = {
     ...muzzle("crown", 0.183, 0.19, { r: 0.0082, z: 0.038 }),
     // The strap's lug under the front, and the strap looped from it.
     box(0.097, 0.113, { mat: "gunmetal", w: 0.006, h: 0.005, z: -0.003, bevel: 0.0015 }),
-    strap(0.105, -0.031, 0.031, "olive"),
+    strap(0.105, -0.031, 0.031, "tan"),
     // The grip (the magazine well), its rubber panels, the long magazine out of its foot.
     ...grip(0, { top: 0.004, len: 0.108, w: 0.0165, rake: MAC_RAKE, depth: 0.022, mat: "gunmetal" }),
     { ...grip(0.002, { top: -0.012, len: 0.08, w: 0.0172, rake: MAC_RAKE, depth: 0.016, mat: "rubber", detail: true })[0]! },
