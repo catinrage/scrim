@@ -13,6 +13,9 @@
  *   `smoke`), position and velocity (a smoke cloud: its centre, at rest), and
  *   a dummy's hp.
  */
+import { PICKUP } from "../../src/sim/drops";
+import { DUMMY as DUMMY_KIND } from "../../src/sim/dummies";
+import { PROJECTILE } from "../../src/sim/grenades";
 import type { Sim } from "../../src/sim/sim";
 import { activeWeapon } from "../../src/sim/soldiers";
 import type { Soldier } from "../../src/sim/state";
@@ -74,9 +77,9 @@ export const deathsOf = (s: Soldier): number => s.deaths;
 function worldObjects(sim: Sim): ObjectView[] {
   const st = sim.state;
   const out: ObjectView[] = [];
-  for (const g of st.grenades) out.push({ id: g.id, what: `grenade:${g.kind}`, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz });
-  for (const d of st.drops) out.push({ id: d.id, what: `drop:${d.item.id}`, x: d.x, y: d.y, z: d.z, vx: d.vx, vy: d.vy, vz: d.vz });
-  for (const d of st.dummies) out.push({ id: d.id, what: "dummy", x: d.x, y: d.y, z: 0, vx: 0, vy: 0, vz: 0, hp: d.hp });
+  for (const g of sim.world.all(PROJECTILE)) out.push({ id: g.id, what: `grenade:${g.def}`, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz });
+  for (const d of sim.world.all(PICKUP)) out.push({ id: d.id, what: `drop:${d.item.id}`, x: d.x, y: d.y, z: d.z, vx: d.vx, vy: d.vy, vz: d.vz });
+  for (const d of sim.world.all(DUMMY_KIND)) out.push({ id: d.id, what: "dummy", x: d.x, y: d.y, z: 0, vx: 0, vy: 0, vz: 0, hp: d.hp });
   for (const c of st.smokes) out.push({ id: c.id, what: "smoke", x: c.x, y: c.y, z: 0, vx: 0, vy: 0, vz: 0 });
   return out;
 }

@@ -20,9 +20,11 @@ import { clearLine, lineOfSight, soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { SOLID, SOLID_HEIGHT } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
-import type { Grenade, SimRules, SmokeCloud, Soldier } from "../src/sim/state";
+import type { ProjectileEntity } from "../src/sim/grenades";
+import type { SimRules, SmokeCloud, Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, EYE_HEIGHT, TICK_DT, type GrenadeKind, type Team } from "../src/sim/types";
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { dummies } from "./world-fixtures";
 import { DIAG_MAP, LANE, LANES, LANES_MAP, LANES_ROWS } from "./sim-yards";
 
 /** A low solid's top as the map stores it (0.95 m, in float32). */
@@ -62,23 +64,28 @@ function lanesSim(rules: Partial<SimRules> = {}, seed = 7): Sim {
 const fireOnce = (sim: Sim, s: Soldier, aimAngle = 0): Logged[] =>
   runTicks(sim, 2, (i) => new Map([[s.id, cmd({ aimAngle, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
 
-/** A grenade of `kind` lying at (x, y, z), thrown by team `team` (no owner). */
-const grenade = (sim: Sim, kind: GrenadeKind, x: number, y: number, z: number, team: Team = 1): Grenade => ({
+/** A grenade of `kind` lying at (x, y, z), thrown by team `team` (no owner): going off now, never put into the world. */
+const grenade = (sim: Sim, kind: GrenadeKind, x: number, y: number, z: number, team: Team = 1): ProjectileEntity => ({
   id: sim.state.nextId++,
-  kind,
-  ownerId: -1,
-  team,
+  kind: "projectile",
   x,
   y,
   z,
   vx: 0,
   vy: 0,
   vz: 0,
+  angle: 0,
+  owner: -1,
+  team,
+  dead: false,
+  def: kind,
+  item: kind,
   fuse: 0,
-  spin: 0,
   spinRate: 0,
   resting: true,
   bounces: 0,
+  travelled: 0,
+  armed: true,
 });
 
 /** A tile query that is solid only for low tiles (tops at or below chest height): which low tiles a segment crosses. */
@@ -222,7 +229,7 @@ describe("bullets over low cover", () => {
     const sim = new Sim(LANES_WITH_DUMMY, { seed: 3, rules: { infiniteAmmo: true } });
     const s = addAt(sim, 5.5, LANE.lowWall + 0.5);
     const log = fireOnce(sim, s);
-    expect(of(log, "hit")).toEqual([expect.objectContaining({ targetKind: "dummy", targetId: sim.state.dummies[0]!.id })]);
+    expect(of(log, "hit")).toEqual([expect.objectContaining({ targetKind: "dummy", targetId: dummies(sim)[0]!.id })]);
   });
 
   test("a shotgun's pellets all fly over a crate at close range: none strikes it", () => {

@@ -4,6 +4,7 @@ import type { Sim } from "../src/sim/sim";
 import { FEED_LIFE, FEED_MAX, PING_GAP, UiEvents, type Listener } from "../src/ui/ui-events";
 import { TRACER_SPEED } from "../src/client/tracer";
 import { addAt, arm, cmd, DUMMY_RANGE, rangeSim, runTicks } from "./sim-fixtures";
+import { dummies } from "./world-fixtures";
 
 interface Ear {
   localId: number;
@@ -63,7 +64,7 @@ describe("UI event memory", () => {
     fire(sim, me.id, 0, 200);
     ui.update(0, 1);
     expect(ui.feed.some((e) => e.victim === "Dummy 1" && e.victimTeam === -1)).toBe(true);
-    expect(ui.nameOf(sim.state.dummies[1]!.id)).toBe("Dummy 2");
+    expect(ui.nameOf(dummies(sim)[1]!.id)).toBe("Dummy 2");
   });
 
   test("the hit marker, the damage number and the kill-feed row wait for the tracer (the counters do not)", () => {

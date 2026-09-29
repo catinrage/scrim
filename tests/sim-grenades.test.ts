@@ -5,9 +5,11 @@ import { THROW, throwSpeed } from "../src/sim/grenade-throw";
 import { FUSE, PIN_TIME, REDRAW_TIME, throwArc } from "../src/sim/grenades";
 import { lineOfSight } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";
-import type { Grenade, SimRules, Soldier } from "../src/sim/state";
-import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind, type Team } from "../src/sim/types";
+import type { ProjectileEntity } from "../src/sim/grenades";
+import type { SimRules, Soldier } from "../src/sim/state";
+import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, cmd, DUMMY_RANGE, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { addGrenade, dummies, grenades } from "./world-fixtures";
 import { PHYS } from "./sim-yards";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -24,26 +26,9 @@ function holding(s: Soldier, kind: GrenadeKind): void {
 }
 
 /** Put a live grenade straight into the world (owner, fuse and motion given). */
-function place(sim: Sim, kind: GrenadeKind, x: number, y: number, o: { z?: number; fuse?: number; owner?: Soldier; vx?: number; vy?: number; vz?: number } = {}): Grenade {
-  const g: Grenade = {
-    id: sim.state.nextId++,
-    kind,
-    ownerId: o.owner?.id ?? -1,
-    team: (o.owner?.team ?? 0) as Team,
-    x,
-    y,
-    z: o.z ?? 0,
-    vx: o.vx ?? 0,
-    vy: o.vy ?? 0,
-    vz: o.vz ?? 0,
-    fuse: o.fuse ?? 0.05,
-    spin: 0,
-    spinRate: 0,
-    resting: false,
-    bounces: 0,
-  };
-  sim.state.grenades.push(g);
-  return g;
+function place(sim: Sim, kind: GrenadeKind, x: number, y: number, o: { z?: number; fuse?: number; owner?: Soldier; vx?: number; vy?: number; vz?: number } = {}): ProjectileEntity {
+  const { owner, ...rest } = o;
+  return addGrenade(sim, kind, x, y, { ...rest, owner: owner?.id ?? -1, team: owner?.team ?? 0 });
 }
 
 describe("throwing", () => {
@@ -63,8 +48,8 @@ describe("throwing", () => {
     expect(Math.hypot(t.vx, t.vy, t.vz)).toBeLessThan(THROW.maxSpeed);
     expect(Math.atan2(t.vz, Math.hypot(t.vx, t.vy))).toBeCloseTo((18 * Math.PI) / 180, 6);
     expect(Math.atan2(t.vy, t.vx)).toBeCloseTo(0, 9);
-    expect(sim.state.grenades.map((g) => g.id)).toEqual([t.grenadeId]);
-    expect(sim.state.grenades[0]).toMatchObject({ kind: "he", ownerId: s.id, team: 0 });
+    expect(grenades(sim).map((g) => g.id)).toEqual([t.grenadeId]);
+    expect(grenades(sim)[0]).toMatchObject({ kind: "projectile", def: "he", item: "he", owner: s.id, team: 0 });
     expect(s.grenadeHold).toBe(0);
   });
 
@@ -92,7 +77,7 @@ describe("throwing", () => {
     expect(of(log, "explode")).toHaveLength(0);
     expect(s.grenadeHold).toBe(0);
     expect(s.activeSlot).toBe(1);
-    expect(sim.state.grenades).toHaveLength(0);
+    expect(grenades(sim)).toHaveLength(0);
   });
 
   test("with infinite grenades the next one is in hand shortly after a throw", () => {
@@ -129,7 +114,7 @@ describe("throwing", () => {
     hold(sim, s.id, cmd({ aimAngle: -0.4, buttons: BUTTON.Fire }), 0.3);
     const arc = throwArc(sim.map, s, "he");
     runTicks(sim, 1, () => new Map([[s.id, cmd({ aimAngle: -0.4 })]]));
-    const g = sim.state.grenades[0]!;
+    const g = grenades(sim)[0]!;
     // Tick for tick until it rests (a 4 m throw rests before its fuse), then it lies where the arc ends.
     for (let k = 1; k < ticks(FUSE.he) - 1; k++) {
       expect({ x: g.x, y: g.y, z: g.z }).toEqual(arc.points[Math.min(k, arc.points.length - 1)]!);
@@ -157,7 +142,7 @@ describe("throwing", () => {
     );
     expect(s.alive).toBe(false);
     expect(of(log, "throw")).toHaveLength(0);
-    expect(sim.state.grenades).toHaveLength(0);
+    expect(grenades(sim)).toHaveLength(0);
   });
 });
 
@@ -178,7 +163,7 @@ describe("fuses", () => {
     expect(e).toHaveLength(1);
     expect(e[0]).toMatchObject({ grenadeId: thrown.grenadeId, ownerId: s.id, radius: HE.radius });
     expect(Math.abs((e[0]!.at - thrown.at) * TICK_DT - 1.6)).toBeLessThanOrEqual(TICK_DT);
-    expect(sim.state.grenades).toHaveLength(0);
+    expect(grenades(sim)).toHaveLength(0);
   });
 
   test("a flashbang pops 1.4 s after the throw", () => {
@@ -318,7 +303,7 @@ describe("HE damage", () => {
   test("training dummies take blast damage too", () => {
     const sim = rangeSim({ map: DUMMY_RANGE });
     const owner = addAt(sim, 3.5, 2.5);
-    const dummy = sim.state.dummies[0]!;
+    const dummy = dummies(sim)[0]!;
     place(sim, "he", dummy.x + 2, dummy.y, { owner });
     const hits = of(runTicks(sim, 8), "hit").filter((h) => h.targetKind === "dummy");
     expect(hits).toEqual([expect.objectContaining({ targetId: dummy.id, damage: heDamageAt(2 - SOLDIER_RADIUS), source: "he" })]);

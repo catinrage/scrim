@@ -8,11 +8,11 @@
  * the cloud starts (effects-blasts).
  */
 import { GRENADE } from "../../sim/grenade-physics";
-import { throwArc, type ArcPrediction } from "../../sim/grenades";
+import { PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";
-import type { Grenade, Soldier } from "../../sim/state";
+import type { Soldier } from "../../sim/state";
 import type { GrenadeKind } from "../../sim/types";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
@@ -131,8 +131,8 @@ export function drawGrenade(out: DrawLists, kind: GrenadeKind, x: number, y: num
 export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void {
   const { ctx } = fx;
   const map = ctx.sim.map;
-  for (const g of ctx.sim.state.grenades) {
-    frame.interp.pose(g.id, g.x, g.y, g.z, g.spin, frame.alpha, pose);
+  for (const g of ctx.sim.world.all(PROJECTILE)) {
+    frame.interp.pose(g.id, g.x, g.y, g.z, g.angle, frame.alpha, pose);
     if (fx.hidden(g.team, pose.x, pose.y, pose.z + GRENADE.radius)) continue;
     const ground = map.groundAt(pose.x, pose.y);
     const speed = Math.hypot(g.vx, g.vy);
@@ -142,22 +142,22 @@ export function drawGrenades(fx: FxEnv, frame: FrameInfo, out: DrawLists): void 
     if (speed > 0.25) {
       heading = Math.atan2(g.vy, g.vx);
       // A rolling tube rolls across its axis.
-      if (!flying && g.kind !== "he") heading += Math.PI / 2;
+      if (!flying && g.item !== "he") heading += Math.PI / 2;
       headings.set(g.id, heading);
     }
     const fore = flying ? Math.abs(Math.cos(pose.angle)) : 1;
     const roll = flying ? 0 : pose.angle;
-    drawGrenade(out, g.kind, pose.x, pose.y, pose.z, heading, roll, fore, ground);
+    drawGrenade(out, g.item, pose.x, pose.y, pose.z, heading, roll, fore, ground);
   }
 }
 
 /** A faint trail behind grenades in flight, so the eye follows the throw. */
 export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
-  for (const g of ctx.sim.state.grenades) {
+  for (const g of ctx.sim.world.all(PROJECTILE)) {
     if (g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(g.team, g.x, g.y, g.z + GRENADE.radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
-    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.kind].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: TRAIL[g.kind], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
+    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + GRENADE_LOOK[g.item].radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: TRAIL[g.item], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
 }
 
@@ -200,7 +200,7 @@ export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
 export function onBounce(fx: FxEnv, e: SimEventMap["bounce"]): void {
   fx.count("bounce");
   const { ctx, rng } = fx;
-  const g: Grenade | undefined = ctx.sim.state.grenades.find((q) => q.id === e.grenadeId);
+  const g = ctx.sim.world.get(e.grenadeId) as ProjectileEntity | undefined;
   if (fx.hidden(g?.team ?? null, e.x, e.y, e.z)) return;
   const k = Math.min(1, e.speed / 8);
   const hard = e.surface === "stone" || e.surface === "metal";

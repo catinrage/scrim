@@ -48,6 +48,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   reset: { seed: 1 },
   smokeCarve: { smokeId: 0, source: "bullet", ax: 18, ay: 5, bx: 24, by: 5, radius: 0.45, refill: 1.75 },
   push: { grenadeId: 1, targetKind: "drop", targetId: 0, x: 15, y: 5, z: 0, vx: 4, vy: 0, vz: 1.8 },
+  entity: { entityId: 3, kind: "projectile", x: 15, y: 5, z: 1, owner: 1 },
+  entityEnd: { entityId: 3, kind: "projectile", reason: "went-off" },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -92,6 +94,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   reset: [],
   smokeCarve: [],
   push: [],
+  entity: [],
+  entityEnd: [],
 };
 
 describe("sim events → sound cues", () => {

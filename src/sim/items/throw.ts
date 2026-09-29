@@ -16,9 +16,9 @@
  */
 import type { SimContext } from "../context";
 import { THROW, throwLaunch } from "../grenade-throw";
-import { FUSE } from "../grenades";
+import { FUSE, spawnGrenade, type ProjectileEntity } from "../grenades";
 import { bestSlot, ownsSlot } from "../loadout";
-import type { Grenade, SimRules, Soldier } from "../state";
+import type { SimRules, Soldier } from "../state";
 import { equip, nextGrenade } from "../switching";
 import type { GrenadeKind, Slot } from "../types";
 import type { ActionBehaviour } from "./behaviours";
@@ -63,30 +63,13 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, held: boolean, acti
 }
 
 /** The grenade in hand leaves it, from the wielder's centre, toward its aim point (sim/grenade-throw.ts). */
-export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, action: ThrowAction): Grenade {
-  const st = ctx.state;
+export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, action: ThrowAction): ProjectileEntity {
   // The grenade on the belt that is in hand, and what flies.
   const kind = s.grenadeKind;
   const flies = grenadeKind(action.projectile);
   const b = throwLaunch(ctx.map, w, FUSE[flies]);
-  const g: Grenade = {
-    id: st.nextId++,
-    kind: flies,
-    ownerId: w.id,
-    team: w.team,
-    x: b.x,
-    y: b.y,
-    z: b.z,
-    vx: b.vx,
-    vy: b.vy,
-    vz: b.vz,
-    fuse: FUSE[flies],
-    spin: 0,
-    spinRate: THROW_SPIN * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed),
-    resting: false,
-    bounces: 0,
-  };
-  st.grenades.push(g);
+  const spinRate = THROW_SPIN * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
+  const g = spawnGrenade(ctx, { kind: flies, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, fuse: FUSE[flies], spinRate });
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
   w.hands.grenadeHold = 0;
   spend(ctx, s, kind, action.redraw);

@@ -1,0 +1,126 @@
+/**
+ * The world's queries under load (foundation P1.6): sim milliseconds and
+ * bytes allocated per tick with 64 moving bodies.
+ *
+ *   bun tools/bench-world.ts [seconds=20]
+ *
+ * Two loads, each after a warm-up, the same commands every run:
+ *  - `crowd`: 64 soldiers on Dust Valley's plaza walking where their scripts
+ *    say (bumping into each other), firing now and then, and a grenade every
+ *    second — the movement bodies, shot targets, blasts, grenade bodies and E;
+ *  - `fight`: 32 v 32 bots with their AI on Dust Valley (their senses and
+ *    paths cost the same with or without the hash).
+ *
+ * Allocations come from JavaScriptCore's own GC log (`BUN_JSC_logGC`): the
+ * bench runs each load in a child process and adds up the bytes each
+ * collection reports it allocated during the measured ticks (± one cycle,
+ * 8 MB, at the end: longer runs are closer).
+ */
+import { spawnSync } from "node:child_process";
+import { fullGC } from "bun:jsc";
+import { DUST_VALLEY } from "../src/maps/dust-valley";
+import { BUTTON, type Command } from "../src/sim/command";
+import { parseMap } from "../src/sim/map-parser";
+import { Sim } from "../src/sim/sim";
+import type { GunId } from "../src/sim/types";
+import { TICK_RATE } from "../src/sim/types";
+
+const MARK_START = "@@bench-start";
+const MARK_END = "@@bench-end";
+const GUNS: readonly GunId[] = ["carbine", "scattergun", "longshot", "sidearm"];
+const VALLEY = parseMap(DUST_VALLEY);
+
+/** A tiny LCG for the scripts (never the sim's own dice). */
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+}
+
+interface Load {
+  sim: Sim;
+  commands(t: number): Map<number, Command>;
+}
+
+function crowd(): Load {
+  const map = VALLEY;
+  const sim = new Sim(map, { seed: 11, rules: { botsAi: false, infiniteAmmo: true, godMode: false } });
+  const rnd = lcg(5);
+  // Spread over open ground round the map's first spawn point, 8 × 8.
+  const spawn = map.spawns[0]!;
+  const ids: number[] = [];
+  for (let i = 0; i < 64; i++) {
+    const x = spawn.x + ((i % 8) - 3.5) * 1.1;
+    const y = spawn.y + (Math.floor(i / 8) - 3.5) * 1.1;
+    ids.push(sim.addSoldier({ name: `c${i}`, team: (i % 2) as 0 | 1, x, y, primary: GUNS[i % 4] === "sidearm" ? null : GUNS[i % 4]! }).id);
+  }
+  const heading = ids.map(() => rnd() * Math.PI * 2);
+  return {
+    sim,
+    commands(t) {
+      const out = new Map<number, Command>();
+      ids.forEach((id, k) => {
+        if (t % 48 === k % 48) heading[k] = heading[k]! + (rnd() - 0.5) * 2.5;
+        const a = heading[k]!;
+        const fire = t % 20 === k % 20 ? BUTTON.Fire : 0;
+        // Every second one soldier throws a grenade (slot 3), then goes back to its gun.
+        const throwing = k === Math.floor(t / TICK_RATE) % 64;
+        const phase = t % TICK_RATE;
+        const slot = throwing ? (phase === 0 ? 3 : phase === 40 ? 0 : -1) : -1;
+        const buttons = throwing ? (phase > 8 && phase < 20 ? BUTTON.Fire : 0) : fire | (t % 97 === k ? BUTTON.Use : 0);
+        out.set(id, { moveX: Math.cos(a), moveY: Math.sin(a), aimAngle: a + 0.3, aimDist: 6, buttons, slot });
+      });
+      return out;
+    },
+  };
+}
+
+function fight(): Load {
+  const sim = new Sim(VALLEY, { seed: 12, rules: { botsAi: true, botsFire: true } });
+  for (let i = 0; i < 32; i++) {
+    sim.addSoldier({ name: `r${i}`, team: 0, isBot: true, primary: GUNS[i % 3]! });
+    sim.addSoldier({ name: `t${i}`, team: 1, isBot: true, primary: GUNS[(i + 1) % 3]! });
+  }
+  return { sim, commands: () => new Map() };
+}
+
+/** Child: run one load, print the ms per tick, and mark the measured window for the parent's GC log. */
+function child(name: string, seconds: number): void {
+  const load = name === "crowd" ? crowd() : fight();
+  const warm = 3 * TICK_RATE;
+  const ticks = seconds * TICK_RATE;
+  for (let t = 1; t <= warm; t++) load.sim.step(load.commands(t));
+  fullGC();
+  process.stderr.write(`${MARK_START}\n`);
+  const t0 = performance.now();
+  for (let t = warm + 1; t <= warm + ticks; t++) load.sim.step(load.commands(t));
+  const ms = performance.now() - t0;
+  process.stderr.write(`${MARK_END}\n`);
+  const entities = load.sim.state.entities.length;
+  const alive = load.sim.state.soldiers.filter((s) => s.alive).length;
+  process.stdout.write(JSON.stringify({ ms: ms / ticks, ticks, entities, alive }) + "\n");
+}
+
+/** Parent: each load in a child with the GC log on; bytes allocated in the window from the log. */
+function parent(seconds: number): void {
+  for (const name of ["crowd", "fight"]) {
+    const r = spawnSync("bun", [import.meta.path, "--child", name, String(seconds)], { env: { ...process.env, BUN_JSC_logGC: "1" }, encoding: "utf8", maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`${name} failed: ${r.stderr.slice(-2000)}`);
+    const log = r.stderr.split("\n");
+    const from = log.indexOf(MARK_START);
+    const to = log.indexOf(MARK_END);
+    let bytes = 0;
+    let gcs = 0;
+    for (const line of log.slice(from, to)) {
+      const m = /bytes allocated this cycle: (\d+)/.exec(line);
+      if (!m) continue;
+      bytes += Number(m[1]);
+      gcs++;
+    }
+    const out = JSON.parse(r.stdout.trim().split("\n").at(-1)!) as { ms: number; ticks: number; entities: number; alive: number };
+    console.log(`${name.padEnd(6)} ${out.ms.toFixed(3)} ms/tick  ${(bytes / out.ticks / 1024).toFixed(1)} KB/tick allocated (${gcs} collections)  ${out.ticks} ticks, ${out.entities} entities, ${out.alive} alive at the end`);
+  }
+}
+
+const args = process.argv.slice(2);
+if (args[0] === "--child") child(args[1]!, Number(args[2] ?? 20));
+else parent(Number(args[0] ?? 20));

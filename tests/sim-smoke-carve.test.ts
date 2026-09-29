@@ -15,10 +15,11 @@ import { denseLength, lineOfSight, SMOKE_SEE_DEPTH, smokeClear, smokeSeeReach } 
 import { Sim } from "../src/sim/sim";
 import { CARVE, carveBlast, carveBullet, carveOpenAt, carveRadius, smokeDensityAt } from "../src/sim/smoke-carve";
 import { smokeExtent } from "../src/sim/smoke";
-import type { Grenade, SmokeCloud, Soldier } from "../src/sim/state";
+import type { SmokeCloud, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 import { FIELD } from "./sim-yards";
+import { addGrenade } from "./world-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -150,8 +151,7 @@ describe("an HE blast in smoke", () => {
   test("blows a big hole that clears the cloud, then fills back in over the blast refill time", () => {
     const sim = rangeSim();
     const c = smokeOn(sim);
-    const g: Grenade = { id: sim.state.nextId++, kind: "he", ownerId: -1, team: 0, x: 20.5, y: 4.5, z: 0, vx: 0, vy: 0, vz: 0, fuse: TICK_DT / 2, spin: 0, spinRate: 0, resting: true, bounces: 0 };
-    sim.state.grenades.push(g);
+    addGrenade(sim, "he", 20.5, 4.5, { fuse: TICK_DT / 2, resting: true });
     const across = [14.5, 4.5, 26.5, 4.5] as const;
     const down = [20.5, 1.2, 20.5, 7.8] as const;
     expect(lineOfSight(sim.map, sim.state.smokes, ...across)).toBe(false);

@@ -14,6 +14,7 @@ import { Sim } from "../src/sim/sim";
 import { fullItem } from "../src/sim/state";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { cmd, of, runTicks } from "./sim-fixtures";
+import { dummies } from "./world-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 const byDistance = [...DUST.dummies].sort((a, b) => a.x - b.x);
@@ -50,7 +51,7 @@ describe("the firing range", () => {
 
   test("a carbine burst from the platform's middle at any dummy hits that one, never one in front of it", () => {
     const sim = new Sim(DUST);
-    const ids = sim.state.dummies.slice().sort((a, b) => a.x - b.x).map((d) => d.id);
+    const ids = dummies(sim).slice().sort((a, b) => a.x - b.x).map((d) => d.id);
     byDistance.forEach((d, i) => {
       const hits = burst(RANGE.x, RANGE.y, d.x, d.y, 4);
       expect(hits.length).toBeGreaterThan(0);

@@ -22,7 +22,7 @@ import type { WeaponItem } from "../state";
 import type { WeaponId } from "../types";
 import type { ActionBehaviour } from "./behaviours";
 import { weaponId } from "./legacy";
-import { listeners, standing, targetsFor } from "./targets";
+import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef } from "./types";
 import { mountOf, type Wielder } from "./wielder";
@@ -58,7 +58,9 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const my = w.y + cy * muzzle;
   ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone, ...mountOf(w) });
 
-  let targets = targetsFor(ctx, w);
+  let spread = 0;
+  for (const a of rays) spread = Math.max(spread, Math.abs(a - center));
+  let targets = shotTargets(ctx, w, center, spread, action.range);
   let ears = listeners(ctx, w);
   const heard = new Set<number>();
   for (const angle of rays) {

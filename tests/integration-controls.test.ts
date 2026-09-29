@@ -163,7 +163,7 @@ describe("the local player's input reaches the sim", () => {
     const drop = p.of("drop")[0];
     expect(drop?.weapon).toBe("carbine");
     expect(p.me.slots[0]).toBeNull();
-    const loose = p.sim.state.drops.find((d) => d.id === drop!.dropId)!;
+    const loose = p.sim.world.get(drop!.dropId)!;
     p.me.x = loose.x - 0.5;
     p.me.y = loose.y;
     p.tap("use", 1.0);

@@ -1,6 +1,6 @@
 /**
  * Explosions move loose things (user feedback). An HE blast shoves every
- * weapon lying loose on the floor (`state.drops`, not the ones on racks) and
+ * weapon lying loose on the floor (the pickups, not the ones on racks) and
  * every grenade in the world (resting, rolling or flying) straight away from
  * it, with a bit of lift, harder the nearer they are (falling off to nothing
  * at PUSH.radius), if the blast reaches them through the height field (the
@@ -15,9 +15,10 @@
  * the speeds PUSH suggests for them.
  */
 import type { SimContext } from "./context";
+import { PICKUP } from "./drops";
+import { PROJECTILE, type ProjectileEntity } from "./grenades";
 import type { HeightQuery } from "./los";
 import { clearLine } from "./los";
-import type { Grenade } from "./state";
 
 export const PUSH = {
   /** Nothing is pushed beyond this reach (m). */
@@ -82,10 +83,9 @@ const push: BlastPush = { strength: 0, dx: 0, dy: 0 };
 const vel = { vx: 0, vy: 0, vz: 0 };
 
 /** An HE grenade went off: shove the weapons on the floor and the grenades about. */
-export function pushLoose(ctx: SimContext, g: Readonly<Grenade>): void {
-  const st = ctx.state;
-  for (const d of st.drops) {
-    if (d.fromRack || !blastPush(ctx.map, g.x, g.y, g.z, d.x, d.y, d.z, d.id, push)) continue;
+export function pushLoose(ctx: SimContext, g: Readonly<ProjectileEntity>): void {
+  for (const d of ctx.world.all(PICKUP)) {
+    if (d.rack >= 0 || !blastPush(ctx.map, g.x, g.y, g.z, d.x, d.y, d.z, d.id, push)) continue;
     pushVelocity(push, PUSH.drop, vel);
     d.vx += vel.vx;
     d.vy += vel.vy;
@@ -94,7 +94,7 @@ export function pushLoose(ctx: SimContext, g: Readonly<Grenade>): void {
     d.spin += PUSH.spin * Math.hypot(vel.vx, vel.vy) * (d.id % 2 === 0 ? 1 : -1);
     ctx.emit("push", { grenadeId: g.id, targetKind: "drop", targetId: d.id, x: d.x, y: d.y, z: d.z, ...vel });
   }
-  for (const o of st.grenades) {
+  for (const o of ctx.world.all(PROJECTILE)) {
     if (o.id === g.id || !blastPush(ctx.map, g.x, g.y, g.z, o.x, o.y, o.z, o.id, push)) continue;
     pushVelocity(push, PUSH.grenade, vel);
     o.vx += vel.vx;

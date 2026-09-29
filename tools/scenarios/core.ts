@@ -13,10 +13,13 @@
  *   agrees with the sim's line of sight (Visibility.canSee), smoke included;
  * - `custom` (SHOT_SCRIPT).
  *
+ * The harness starts each on a warmed-up page (common.ts waitForGame), and
+ * `reopen` warms the new page up too.
+ *
  * Tracks add theirs in their own files.
  */
 import type { Page } from "playwright-core";
-import { fail, holdUntil, log, reopen, run, viewport, warmUp, type Scenarios } from "./common";
+import { fail, holdUntil, log, reopen, run, viewport, type Scenarios } from "./common";
 
 /** Record the sim's gameplay events into window.__log (type + payload). */
 const HOOK = `(() => {
@@ -91,7 +94,6 @@ async function sightCheck(page: Page, label: string): Promise<void> {
 export const CORE_SCENARIOS: Scenarios = {
   /** Spawn A, aimed four ways (the camera leans toward the aim). */
   async basic(page, snap) {
-    await warmUp(page);
     const s = JSON.parse((await run(page, "JSON.stringify(__echo.soldier())")) as string) as { x: number; y: number };
     for (const [dx, dy, label] of [
       [12, 0, "spawn-aim-east"],
@@ -106,7 +108,6 @@ export const CORE_SCENARIOS: Scenarios = {
   },
   /** Walls of three heights near the screen edges: they must lean away from the centre. */
   async walls(page, snap) {
-    await warmUp(page);
     for (const [x, y, label] of [
       [15.5, 20.5, "tall-blocks-and-dome"],
       [30.5, 11.5, "arcade-awnings"],
@@ -122,7 +123,6 @@ export const CORE_SCENARIOS: Scenarios = {
   },
   /** Deterministic movement: commands forced through the sim, snapshots along the way; ends against a low wall. */
   async move(page, snap) {
-    await warmUp(page);
     await run(page, "__echo.teleport(13.5, 16.5)");
     await run(page, "__echo.setAim(25, 16.5)");
     await run(page, "__echo.debugStep(0.3)");
@@ -149,7 +149,6 @@ export const CORE_SCENARIOS: Scenarios = {
   async live(page, snap) {
     // A smaller canvas keeps software GL frames short enough for real-time input.
     await page.setViewportSize({ width: 640, height: 360 });
-    await warmUp(page);
     await run(page, HOOK);
     // The Viper thinks (live mode); god mode keeps the player standing through the checks.
     await settings(page, { godMode: true });
@@ -194,8 +193,8 @@ export const CORE_SCENARIOS: Scenarios = {
     await expectEvent(page, "1 draws the carbine", "switch", () => page.keyboard.press("Digit1"));
     await until(page, idle);
     await expectEvent(page, "G drops the carbine", "drop", () => page.keyboard.press("KeyG"));
-    await until(page, `__echo.game.sim.state.drops.some((d) => !d.fromRack && d.z <= 0.001 && Math.hypot(d.vx, d.vy) < 0.05)`);
-    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.drops.find((d) => !d.fromRack))`)) as string) as { x: number; y: number };
+    await until(page, `__echo.game.sim.state.entities.some((d) => d.kind === "pickup" && d.rack < 0 && d.z <= 0.001 && Math.hypot(d.vx, d.vy) < 0.05)`);
+    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.entities.find((d) => d.kind === "pickup" && d.rack < 0))`)) as string) as { x: number; y: number };
     await run(page, `__echo.teleport(${drop.x - 0.5}, ${drop.y})`);
     await expectEvent(page, "E picks it up", "pickup", () => page.keyboard.press("KeyE"));
     await expectEvent(page, "F: flashlight", "flashlight", () => page.keyboard.press("KeyF"));
@@ -226,7 +225,6 @@ export const CORE_SCENARIOS: Scenarios = {
   /** A 3 v 3 on Dust Yard at golden hour: the player (god mode) and two bots against three, all AI on. */
   async fight(page, snap) {
     await reopen(page, "bots=2v3&ai=1");
-    await warmUp(page);
     await run(page, HOOK);
     await settings(page, { godMode: true, timeOfDay: 18 });
     const roster = (await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => s.name + ":" + s.team + ":" + (s.slots[0]?.id ?? "-")))`)) as string;

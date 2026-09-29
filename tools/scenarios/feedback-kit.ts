@@ -70,7 +70,7 @@ export async function bodyAndDrop(page: Page, id: number): Promise<{ body: { x: 
       page,
       `(() => { const b = __echo.ext.soldier.shown(${id}); const S = 1.18;
         const body = b ? { x: +(b.pelvis.x * S).toFixed(2), y: +(b.pelvis.y * S).toFixed(2) } : null;
-        const drops = __echo.game.sim.state.drops.filter((d) => !d.fromRack);
+        const drops = __echo.game.sim.state.entities.filter((d) => d.kind === "pickup" && d.rack < 0);
         let drop = null, best = Infinity;
         for (const d of drops) { const k = body ? Math.hypot(d.x - body.x, d.y - body.y) : 0; if (k < best) { best = k; drop = { x: +d.x.toFixed(2), y: +d.y.toFixed(2) }; } }
         return JSON.stringify({ body, drop }); })()`,
@@ -99,8 +99,8 @@ export async function throwAt(
   await frameAt(page, snap, `${label}-arc`, view);
   await hold(page, 0.05);
   // Until it rests or is about to go off.
-  await stepUntil(page, `(() => { const g = __echo.game.sim.state.grenades.at(-1); return !g || g.fuse < 0.04 || (g.resting && Math.hypot(g.vx, g.vy) < 1e-3); })()`, 3);
-  const g = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.grenades.at(-1) || null)`)) as string) as { x: number; y: number; resting: boolean } | null;
+  await stepUntil(page, `(() => { const g = __echo.game.sim.state.entities.findLast((e) => e.kind === "projectile"); return !g || g.fuse < 0.04 || (g.resting && Math.hypot(g.vx, g.vy) < 1e-3); })()`, 3);
+  const g = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.entities.findLast((e) => e.kind === "projectile") || null)`)) as string) as { x: number; y: number; resting: boolean } | null;
   await frameAt(page, snap, `${label}-landed`, view);
   const off = g ? Math.hypot(g.x - aim.x, g.y - aim.y) : NaN;
   const drawn = g ? Math.hypot(g.x - arc.end.x, g.y - arc.end.y) : NaN;

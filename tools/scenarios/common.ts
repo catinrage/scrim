@@ -31,27 +31,67 @@ export async function holdUntil(page: Page, key: string, condition: string, time
     .catch(() => {});
 }
 
+/*
+ * How long the GPU legitimately keeps a page waiting, measured on the WSL d3d12
+ * setup with another run sharing the GPU: the shader build takes ~10 s (boot()
+ * blocks on it, so a page's `load` event comes only then); the first frame
+ * after it 20–25 s (the driver finishes each program on first use), as does
+ * the first frame after a weather switch (~24 s); leaving a page whose first
+ * frame is still in the driver waits for that frame (~21 s) before the next
+ * page even starts. More runs on the GPU stretch all of these.
+ */
+/** Default for every page wait (a screenshot, a click, a waitForFunction without its own timeout): tools/shot.ts. */
+export const PAGE_TIMEOUT = 120_000;
+/** A navigation's commit, then the page's shader build until `__echo.ready`: each may take this long. */
+export const LOAD_TIMEOUT = 180_000;
+
+const READY = "(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false";
+const FATAL = "document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''";
+
+/**
+ * Wait until the page's shaders are built, then warm the GPU up (`warmUp`): a
+ * scenario starts on a page whose first frame is done. Throws — failing the
+ * run — when the page shows a fatal error or the build does not finish within
+ * LOAD_TIMEOUT: a scenario never runs on a page that draws only black.
+ */
+export async function waitForGame(page: Page): Promise<void> {
+  const failure = await page.waitForFunction(READY, null, { timeout: LOAD_TIMEOUT, polling: 100 }).then(
+    () => null,
+    (e: unknown) => (e instanceof Error ? e.message.split("\n")[0] : String(e)),
+  );
+  const fatal = (await page.evaluate(FATAL).catch(() => "")) as string;
+  if (fatal) throw new Error(`the page failed to start:\n${fatal}`);
+  if (failure !== null) throw new Error(`the shaders were not built within ${LOAD_TIMEOUT / 1000} s: ${failure}`);
+  await warmUp(page);
+}
+
+/**
+ * Open `url` and wait for the game (waitForGame). The navigation waits for the
+ * commit only, not for `load` (that comes after the whole shader build).
+ */
+export async function openGame(page: Page, url: string): Promise<void> {
+  await page.goto(url, { waitUntil: "commit", timeout: LOAD_TIMEOUT });
+  await waitForGame(page);
+}
+
 /**
  * Reload the page with extra URL options (client/url-options.ts: `map=test-yard`,
- * `ai=1`, `bots=2v3`) and wait until the shaders are built again. For a
- * scenario that needs something other than the default page.
+ * `ai=1`, `bots=2v3`), wait until the shaders are built again and warm the
+ * GPU up (openGame). For a scenario that needs something other than the
+ * default page.
  */
 export async function reopen(page: Page, query: string): Promise<void> {
   const url = new URL(page.url());
   for (const [k, v] of new URLSearchParams(query)) url.searchParams.set(k, v);
-  await page.goto(url.toString());
-  await page.waitForFunction("(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false", null, {
-    timeout: 120_000,
-    polling: 100,
-  });
-  const fatal = (await page.evaluate("document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''")) as string;
-  if (fatal) fail(`reopen(${query}): ${fatal}`);
+  await openGame(page, url.toString());
 }
 
 /**
  * Render one frame and wait for the GPU: the first frame after the shaders
  * are built still takes the driver tens of seconds (it finishes each program
- * on first use), longer than a screenshot waits.
+ * on first use), longer than a screenshot should wait. The harness warms every
+ * page up (waitForGame); a scenario calls this itself after something that
+ * draws with programs not used before (a weather switch, say).
  */
 export async function warmUp(page: Page): Promise<void> {
   const ms = await page.evaluate(

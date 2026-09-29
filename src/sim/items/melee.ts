@@ -12,6 +12,7 @@ import type { SimContext } from "../context";
 import { damageTarget } from "../damage";
 import { traceLine, type Target } from "../hitscan";
 import type { ActionBehaviour } from "./behaviours";
+import { LAYER } from "../world/entity";
 import { weaponId } from "./legacy";
 import { targetsFor } from "./targets";
 import { botPressOf } from "./trigger";
@@ -39,6 +40,9 @@ export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
   botPress: (action) => botPressOf(action.trigger),
 };
 
+/** The bodies in reach of a swing (the world's hash; reused). */
+const near: number[] = [];
+
 /** One swing of `action`. */
 export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction): void {
   const aim = w.aim;
@@ -46,7 +50,7 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
   ctx.emit("melee", { soldierId: w.id, heavy: action.heavy, angle: aim, ...mountOf(w) });
   let best: Target | null = null;
   let bestD = Infinity;
-  for (const t of targetsFor(ctx, w)) {
+  for (const t of targetsFor(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {
     const dx = t.x - w.x;
     const dy = t.y - w.y;
     const d = Math.hypot(dx, dy);

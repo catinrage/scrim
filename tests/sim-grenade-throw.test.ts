@@ -21,6 +21,7 @@ import type { Soldier } from "../src/sim/state";
 import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, cmd, hold, of, runTicks, type Logged } from "./sim-fixtures";
 import { FIELD, PHYS } from "./sim-yards";
+import { grenades } from "./world-fixtures";
 
 const G = GRENADE.gravity;
 const KINDS: readonly GrenadeKind[] = ["he", "flash", "smoke"];
@@ -194,7 +195,7 @@ describe("in hand", () => {
         const t = of(log, "throw")[0];
         if (t) real.push({ x: t.x, y: t.y, z: t.z });
         off = of(log, "explode")[0] ?? null;
-        const g = sim.state.grenades[0];
+        const g = grenades(sim)[0];
         if (g && !off) real.push({ x: g.x, y: g.y, z: g.z });
       }
       expect(off).not.toBeNull();

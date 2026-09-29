@@ -9,6 +9,7 @@
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
 import { ITEMS } from "./content";
 import { validSkin } from "./skins";
+import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 
@@ -230,27 +231,6 @@ export interface Soldier {
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
 export const SINCE_SHOT_CAP = 10;
 
-export interface Grenade {
-  readonly id: number;
-  kind: GrenadeKind;
-  ownerId: number;
-  team: Team;
-  x: number;
-  y: number;
-  /** Height above the floor (m). */
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  /** Seconds until it goes off (smoke: until it may start). */
-  fuse: number;
-  /** Visual spin angle and rate. */
-  spin: number;
-  spinRate: number;
-  resting: boolean;
-  bounces: number;
-}
-
 export interface SmokeCloud {
   readonly id: number;
   x: number;
@@ -285,53 +265,6 @@ export interface SmokeCarve {
   /** The cloud's age when it was carved, and the seconds it takes to fill back in. */
   at: number;
   refill: number;
-}
-
-export interface DroppedWeapon {
-  readonly id: number;
-  item: WeaponItem;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  rot: number;
-  spin: number;
-  /** Seconds on the floor (despawn later). */
-  age: number;
-  /** Racks keep a weapon that respawns after pickup. */
-  fromRack: boolean;
-}
-
-export interface Dummy {
-  readonly id: number;
-  x: number;
-  y: number;
-  facing: number;
-  radius: number;
-  hp: number;
-  maxHp: number;
-  lastHit: HitInfo | null;
-  /** Seconds until it stands back up after "dying" (0 = standing). */
-  resetTimer: number;
-}
-
-/**
- * A weapon rack (map prop). Its weapon lies in `drops` (fromRack) until taken;
- * then the rack stays empty for a while and a fresh one appears.
- */
-export interface RackState {
-  /** Index of the rack in the map's props. */
-  readonly propId: number;
-  readonly weapon: GunId;
-  readonly x: number;
-  readonly y: number;
-  readonly rot: number;
-  /** Drop currently on the rack (-1: empty). */
-  dropId: number;
-  /** Seconds until an empty rack is refilled. */
-  timer: number;
 }
 
 /** Rules the sandbox panel can change. Read by the sim every tick. */
@@ -409,13 +342,12 @@ export interface SimState {
   /** Rules in force (part of the state, so the hash and snapshots cover them). */
   rules: SimRules;
   soldiers: Soldier[];
-  grenades: Grenade[];
   smokes: SmokeCloud[];
-  drops: DroppedWeapon[];
-  dummies: Dummy[];
-  // appended (M3)
-  /** Weapon racks (map props) and their refill timers. */
-  racks: RackState[];
+  // appended (foundation P1: the world, sim/world/)
+  /** Every world object but the soldiers — dummies (sim/dummies.ts), grenades (sim/grenades.ts), weapons and racks (sim/drops.ts) … — in id order (sim/world/world.ts). */
+  entities: Entity[];
+  /** Next id for what the map places at populate (racks, item spawns: `World.place`), from MAP_IDS. */
+  nextMapId: number;
 }
 
 export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimState {
@@ -426,11 +358,9 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES): SimS
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
-    grenades: [],
     smokes: [],
-    drops: [],
-    dummies: [],
-    racks: [],
+    entities: [],
+    nextMapId: MAP_IDS,
   };
 }
 

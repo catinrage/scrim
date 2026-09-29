@@ -8,7 +8,7 @@
  */
 import type { SimContext } from "./context";
 import { killSoldier } from "./death";
-import { damageDummy } from "./dummies";
+import { damageDummy, DUMMY, type DummyEntity } from "./dummies";
 import type { Target } from "./hitscan";
 import type { Soldier } from "./state";
 import type { DamageSource } from "./types";
@@ -61,8 +61,8 @@ export function damageTarget(ctx: SimContext, target: Target, info: DamageInfo):
     if (s) damageSoldier(ctx, s, info);
     return;
   }
-  const d = ctx.state.dummies.find((o) => o.id === target.id);
-  if (d) damageDummy(ctx, d, info);
+  const d = ctx.world.get(target.id);
+  if (d?.kind === DUMMY.id) damageDummy(ctx, d as DummyEntity, info);
 }
 
 export function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): void {

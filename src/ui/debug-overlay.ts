@@ -11,6 +11,8 @@ import type { LightInput } from "../client/frame-builder";
 import { marchReach, shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
 import { EYE_HEIGHT } from "../sim/types";
 import type { FrameStats } from "../client/system";
+import { DUMMY, type DummyEntity } from "../sim/dummies";
+import { PROJECTILE } from "../sim/grenades";
 import type { GameMap } from "../sim/game-map";
 import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
@@ -165,7 +167,9 @@ export class DebugOverlay {
       label(g, `#${s.id} ${s.name} ${Math.round(s.hp)}${s.armour > 0 ? `+${Math.round(s.armour)}` : ""}${mode}`, c.x, c.y - r - 6, color);
       n++;
     }
-    for (const d of f.state.dummies) {
+    for (const e of f.state.entities) {
+      if (e.kind !== DUMMY.id) continue;
+      const d = e as DummyEntity;
       if (d.resetTimer > 0) continue;
       const c = f.project(d.x, d.y, AIM_HEIGHT);
       const edge = f.project(d.x + d.radius, d.y, AIM_HEIGHT);
@@ -178,7 +182,8 @@ export class DebugOverlay {
       label(g, `${Math.round(d.hp)}`, c.x, c.y - (edge.x - c.x) - 6, "rgba(240, 225, 190, 0.9)");
       n++;
     }
-    for (const gr of f.state.grenades) {
+    for (const gr of f.state.entities) {
+      if (gr.kind !== PROJECTILE.id) continue;
       const c = f.project(gr.x, gr.y, gr.z);
       g.strokeStyle = "rgba(160, 255, 170, 0.95)";
       g.beginPath();
