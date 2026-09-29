@@ -98,6 +98,46 @@
   animation: pulse 0.9s var(--ease-in-out) infinite;
 }
 
+/* The stance (the crouch round): a small figure, standing (dim bone) or crouched (lit amber), and its key. */
+.stance {
+  --crouch: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: center;
+  opacity: 0.55;
+  transition: opacity var(--dur) ease;
+}
+
+.stance-icon {
+  width: 1.05rem;
+  height: 1.45rem;
+  fill: var(--bone);
+  filter: drop-shadow(0 1px 1px rgba(12, 7, 2, 0.8));
+  transition: fill var(--dur) ease, filter var(--dur) ease;
+}
+
+.stance-up {
+  opacity: calc(1 - var(--crouch));
+}
+
+.stance-down {
+  opacity: var(--crouch);
+}
+
+.stance kbd {
+  font-size: 0.7rem;
+}
+
+.stance.is-down {
+  opacity: 1;
+}
+
+.stance.is-down .stance-icon {
+  fill: var(--amber);
+  filter: drop-shadow(0 0 6px var(--amber-glow)) drop-shadow(0 1px 1px rgba(12, 7, 2, 0.8));
+}
+
 /* Bars: a lit fill over a pale "just lost" trail that catches up late. */
 /* Hurt: the health number flares red for a moment. */
 .vital--hp.is-hurt .vital-value {

@@ -290,17 +290,21 @@ export class FxEnv {
     return this.hides(team, x, y, z, false);
   }
 
-  /** The same for what a soldier's own body shows (a reload, a flinch, a glint): hidden when the soldier is (canSeeSoldier). */
-  hiddenSoldier(team: Team | null, x: number, y: number): boolean {
-    return this.hides(team, x, y, 0, true);
+  /**
+   * The same for what a soldier's own body shows (a reload, a flinch, a glint): hidden when the soldier is
+   * (canSeeSoldier, its eyes `eyeZ` up: lower crouched; EYE_HEIGHT when not given).
+   */
+  hiddenSoldier(team: Team | null, x: number, y: number, eyeZ?: number): boolean {
+    return this.hides(team, x, y, eyeZ ?? -1, true);
   }
 
+  /** `z`: the point's height, or for a soldier its eyes' (−1: standing). */
   private hides(team: Team | null, x: number, y: number, z: number, soldier: boolean): boolean {
     const vis = this.ctx.visibility;
     if (!vis.enabled || team === null) return false;
     const mine = this.myTeam;
     if (mine === null || team === mine) return false;
-    if (soldier ? vis.canSeeSoldier(x, y) : vis.canSee(x, y, z)) return false;
+    if (soldier ? vis.canSeeSoldier(x, y, z >= 0 ? z : undefined) : vis.canSee(x, y, z)) return false;
     this.stats.hidden++;
     return true;
   }

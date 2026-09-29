@@ -15,7 +15,8 @@ import { hearingRange } from "../audio/spatial";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
 import type { Sim } from "../sim/sim";
-import type { DamageSource, Team } from "../sim/types";
+import { eyeHeight } from "../sim/stance";
+import { EYE_HEIGHT, type DamageSource, type Team } from "../sim/types";
 import { ShownVitals } from "../client/shown-vitals";
 import { TracerClock } from "../client/tracer";
 
@@ -97,8 +98,8 @@ export interface Listener {
   ear(): { x: number; y: number } | null;
   /** The local eye can see the point (x, y), `z` above the floor (fog of war: Visibility.canSee). */
   canSee(x: number, y: number, z?: number): boolean;
-  /** The local eye can see a soldier standing there (eye to eye: Visibility.canSeeSoldier). */
-  canSeeSoldier(x: number, y: number): boolean;
+  /** The local eye can see a soldier standing there, its eyes `eyeZ` up (eye to eye: Visibility.canSeeSoldier). */
+  canSeeSoldier(x: number, y: number, eyeZ?: number): boolean;
 }
 
 export class UiEvents {
@@ -142,6 +143,12 @@ export class UiEvents {
       }),
       ev.on("reset", () => this.clear()),
     );
+  }
+
+  /** A soldier's eye height (m: lower crouched, sim/stance.ts), EYE_HEIGHT for anyone else. */
+  private eyeOf(id: number): number {
+    const s = this.sim.soldier(id);
+    return s ? eyeHeight(s) : EYE_HEIGHT;
   }
 
   /** A body's display name: soldiers by name, dummies as "Dummy N". */
@@ -258,7 +265,7 @@ export class UiEvents {
     if (!l.soundPings || sourceId === l.localId) return;
     const ear = l.ear();
     if (!ear || Math.hypot(x - ear.x, y - ear.y) > PING_REACH[kind]) return;
-    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y)) return;
+    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId))) return;
     const key = `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
     this.lastPing.set(key, this.clock);

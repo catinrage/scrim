@@ -222,6 +222,10 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    // Crouch: C held, or toggled (Settings › Controls); a change of mode stands the player up.
+    const toggle = s.crouch === "toggle";
+    if (this.controls.crouchToggle !== toggle) this.controls.standUp();
+    this.controls.crouchToggle = toggle;
     applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
     // The player wears the kit picked for its team (client/rig/skins.ts; the sim's sandbox action).
     const me = this.sim.soldier(this.localId);
@@ -389,6 +393,8 @@ export class Game implements ClientContext {
     this.interp.capture(this.sim.state);
     this.commands.clear();
     const me = this.sim.soldier(this.localId);
+    // A toggled crouch ends with the life it was pressed in.
+    if (me && !me.alive) this.controls.standUp();
     if (me) {
       const dx = this.aimPoint.x - me.x;
       const dy = this.aimPoint.y - me.y;
@@ -421,7 +427,8 @@ export class Game implements ClientContext {
   private localPose(): Pose {
     const me = this.sim.soldier(this.localId);
     if (!me) return { x: this.camera.x, y: this.camera.y, z: 0, angle: 0 };
-    return this.interp.pose(me.id, me.x, me.y, 0, me.aim, this.loop.alpha, this.pose);
+    // z: how far down it is (client/interpolate.ts), for the eye's height.
+    return this.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, this.loop.alpha, this.pose);
   }
 
   /**

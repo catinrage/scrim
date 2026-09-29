@@ -76,6 +76,11 @@ export interface SoldierLook {
    * there, not where it stood. null: standing, at its feet.
    */
   lie: { x: number; y: number } | null;
+  /**
+   * How far down it is (Soldier.crouch, the crouch round): the shader judges its fog of war at its eyes (lower
+   * crouched, as `canSeeSoldier` does) and shades its lower body as a standing one's.
+   */
+  crouch: number;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -135,7 +140,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     order,
     set4(P0, x, y, look.team, look.local ? 1 : 0),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
-    set4(P2, look.rim, look.flashlight ? 1 : 0, look.skin, 0),
+    set4(P2, look.rim, look.flashlight ? 1 : 0, look.skin, look.crouch),
     undefined,
     buf.pose,
   ).depth = true;

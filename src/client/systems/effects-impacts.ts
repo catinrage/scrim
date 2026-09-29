@@ -7,6 +7,7 @@
  * dust puffs and fading footprints under running feet. The pool under the
  * dead is effects-pools.ts's.
  */
+import { eyeHeight } from "../../sim/stance";
 import type { SimEventMap } from "../../sim/events";
 import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
@@ -194,7 +195,8 @@ export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
 function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   const { ctx, rng } = fx;
   const team = e.targetKind === "soldier" ? fx.teamOf(e.targetId) : null;
-  const hidden = fx.hiddenSoldier(team, e.x, e.y);
+  const struck = e.targetKind === "soldier" ? ctx.sim.soldier(e.targetId) : undefined;
+  const hidden = fx.hiddenSoldier(team, e.x, e.y, struck ? eyeHeight(struck) : undefined);
   const blast = e.source === "he";
   const k = Math.min(1.6, 0.5 + e.damage / 40) * (e.source === "scattergun" ? 0.45 : 1);
   if (hidden) return;

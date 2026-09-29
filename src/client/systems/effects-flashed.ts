@@ -6,6 +6,7 @@
  * name tag's white star (ui/floaters.ts), the player sees who is blind. An
  * enemy the eye cannot see gets none.
  */
+import { eyeHeight } from "../../sim/stance";
 import type { SimEventMap } from "../../sim/events";
 import { livePose } from "../rig/anchors";
 import { worldPoint } from "../rig/space";
@@ -22,7 +23,7 @@ export function flashGlint(fx: FxEnv, e: SimEventMap["blind"]): void {
   const { ctx, rng } = fx;
   if (e.soldierId === ctx.localId || e.amount < GLINT_FROM) return;
   const s = ctx.sim.soldier(e.soldierId);
-  if (!s || !s.alive || fx.hiddenSoldier(s.team, s.x, s.y)) return;
+  if (!s || !s.alive || fx.hiddenSoldier(s.team, s.x, s.y, eyeHeight(s))) return;
   const pose = livePose(s.id);
   const head = pose ? worldPoint(pose.head) : { x: s.x, y: s.y, z: HEAD_Z };
   const k = Math.min(1, e.amount);
