@@ -26,7 +26,7 @@
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
-import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/blast-push";
+import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
 import { blindness } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { held } from "../../sim/items/inventory";

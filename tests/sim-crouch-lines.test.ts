@@ -13,11 +13,12 @@
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { popFlash } from "../src/sim/flash";
+import { FLASHBANG_POP } from "../src/sim/content/projectiles";
+import { popFlash } from "../src/sim/projectiles/flash";
 import { BUTTON } from "../src/sim/command";
 import { GameMap } from "../src/sim/game-map";
-import { FUSE, throwArc, type ProjectileEntity } from "../src/sim/grenades";
-import { THROW } from "../src/sim/grenade-throw";
+import { type ProjectileEntity } from "../src/sim/projectiles/projectile";
+import { THROW, throwArc } from "../src/sim/projectiles/throw";
 import { traceRay, type Target } from "../src/sim/hitscan";
 import { soldiersSee } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
@@ -29,7 +30,7 @@ import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { WEAPONS } from "./weapons-view";
 import { addAt, arm, cmd, holdSlot, type Logged, of, runTicks } from "./sim-fixtures";
-import { LANE, LANES, LANES_MAP } from "./sim-yards";
+import { FUSE, LANE, LANES, LANES_MAP } from "./sim-yards";
 import { blindness } from "../src/sim/damage/status";
 
 const WALL_ROW = LANE.lowWall + 0.5;
@@ -282,8 +283,8 @@ describe("crouched: grenades", () => {
       const sim = lanes();
       const s = addAt(sim, 11.5, WALL_ROW, { aim: Math.PI });
       runTicks(sim, 16, () => new Map([[s.id, cmd({ aimAngle: Math.PI, buttons: stance(crouched) })]]));
-      const g = { id: 999, kind: "projectile", def: "flash", x: 7.5, y: WALL_ROW, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 1, dead: false } as unknown as ProjectileEntity;
-      popFlash(sim, g);
+      const g = { id: 999, kind: "projectile", def: "flash", item: "flash", x: 7.5, y: WALL_ROW, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 1, dead: false } as unknown as ProjectileEntity;
+      popFlash(sim, g, FLASHBANG_POP);
       expect(blindness(s) > 0).toBe(!crouched);
     }
   });

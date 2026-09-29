@@ -1,13 +1,15 @@
 /**
- * The `projectile` kind's renderer (P7c): everything in flight that has a
- * model — today's thrown grenades — drawn with the model its item's look
+ * The `projectile` kind's renderer (P7c): everything in flight. What has a
+ * model — today's thrown grenades — is drawn with the model its item's look
  * names (ItemLook.model), larger than life by the look's `grenade.scale`,
  * tumbling end over end in the air, settling onto its side as it lands,
  * rolling about its axis and lying still at rest (renderers/thrown.ts), with
- * its footprint cast along the sun. What flies without a model is not drawn
- * here. The effects keep what they add round it: the held grenade's arc, the
- * trail behind it in flight, the sparks and dust where it bounces
- * (systems/effects-grenades.ts).
+ * its footprint cast along the sun; what has none (P4's test rockets and
+ * shells, until the launchers bring their looks) is a plain shell along its
+ * flight (renderers/shell.ts). The effects keep what they add round them: the
+ * held grenade's arc, the trails behind them in flight, a rocket's flame,
+ * light and smoke, the glint on a fast round, the sparks and dust where they
+ * bounce (systems/effects-grenades.ts, systems/projectiles.ts).
  *
  * What it leaves behind: a smoke grenade's canister lies under its cloud
  * while the cloud lives (drawAfter), turned as it came to rest — its pose is
@@ -16,13 +18,15 @@
  * puffs are the effects' (effects-blasts.ts drawSmokes) and its canister is
  * drawn here; then an `area` renderer takes both.
  */
+import { PROJECTILES } from "../../sim/content";
 import { kindOf } from "../../sim/world/kinds";
-import type { ProjectileEntity } from "../../sim/grenades";
+import type { ProjectileEntity } from "../../sim/projectiles/projectile";
 import { CLOUD_CANISTER, lookOf } from "../looks";
 import { itemModelRow } from "../looks/model-items";
 import type { ClientContext } from "../system";
 import { seenByEye } from "./fog";
 import { fromTurn, quat, toTurn, type Turn } from "./orient";
+import { drawShell } from "./shell";
 import { drawThrown, ThrownPose, type ThrownState } from "./thrown";
 import type { EntityRenderer } from "./types";
 
@@ -70,7 +74,11 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     visible: (ctx, e, pose) => seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + kindOf(e).extent(e)),
     draw(ctx, frame, e, pose, out, cam) {
       const row = itemModelRow(e.item);
-      if (row === 0) return;
+      const ground = ctx.sim.map.groundAt(pose.x, pose.y);
+      if (row === 0) {
+        drawShell(out, e, PROJECTILES.get(e.def), pose, ground);
+        return;
+      }
       state.vx = e.vx;
       state.vy = e.vy;
       state.vz = e.vz;
@@ -78,7 +86,7 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       // The sim rolls it (vz exactly 0) until it rests.
       state.lying = e.resting || e.vz === 0;
       const q = poseOf(e.id).update(frame.time, state);
-      drawThrown(out, cam, row, q, scaleOf(e.item), pose.x, pose.y, pose.z, ctx.sim.map.groundAt(pose.x, pose.y));
+      drawThrown(out, cam, row, q, scaleOf(e.item), pose.x, pose.y, pose.z, ground);
     },
     drawAfter(ctx, _frame, out, cam) {
       const map = ctx.sim.map;

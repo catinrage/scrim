@@ -21,7 +21,7 @@
  *   fresh aim error, while what is left of the whiteout still shrinks its
  *   view and spoils its aim.
  *
- * The flash's light reaches bots by the same rules as players (sim/flash.ts:
+ * The flash's light reaches bots by the same rules as players (sim/projectiles/flash.ts:
  * facing, distance, indoors or out; teammates' flashes too), and its bang
  * deafens and dazes them as it does anyone (sim/damage/status.ts mods: they
  * hear less far, turn slower, aim wider). Everything here is deterministic:

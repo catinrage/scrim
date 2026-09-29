@@ -9,11 +9,12 @@
  * P7c); `drawGrenade` here is the sprite they were drawn as before (the
  * arsenal scenario's originals).
  */
-import { GRENADE } from "../../sim/grenade-physics";
-import { THROW } from "../../sim/grenade-throw";
+import { PROJECTILES } from "../../sim/content";
+import type { ArcPrediction } from "../../sim/projectiles/motion-bounce";
+import { THROW, throwArc } from "../../sim/projectiles/throw";
 import { held, heldDef } from "../../sim/items/inventory";
 import { throwHeight } from "../../sim/stance";
-import { grenadeOf, PROJECTILE, throwArc, type ArcPrediction, type ProjectileEntity } from "../../sim/grenades";
+import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";
@@ -56,7 +57,7 @@ function predicted(map: GameMap, s: Soldier, kind: string, aim: number, dist: nu
   c.aim = aim;
   c.dist = dist;
   c.kind = kind;
-  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, grenadeOf(kind));
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, kind);
   return c.arc;
 }
 
@@ -136,7 +137,7 @@ export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
   for (const g of ctx.sim.world.all(PROJECTILE)) {
     const look = grenadeLook(g.item);
-    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(fx.ownerOf(g), g.x, g.y, g.z + GRENADE.radius)) continue;
+    if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(fx.ownerOf(g), g.x, g.y, g.z + PROJECTILES.get(g.def).radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
     ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + look.radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: look.trail, kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }

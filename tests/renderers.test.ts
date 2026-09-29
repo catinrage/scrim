@@ -16,6 +16,7 @@ import type { EntityDraw } from "../src/render/frame";
 import { PROP_INFO } from "../src/sim/map-types";
 import { entityKinds } from "../src/sim/world/kinds";
 import { harness } from "./effects-fixtures";
+import { ROCKET, RPG } from "./projectile-fixtures";
 import { RANGE_DEF } from "./sim-fixtures";
 import { addGrenade, addPickup, dummies, pickups, racks } from "./world-fixtures";
 
@@ -104,6 +105,19 @@ describe("the entities system", () => {
     expect(shadows.every((e) => e.order === THROWN_ORDER.shadow && e.z < 0.1)).toBe(true);
     const can = bodies.find((e) => e !== he)!;
     expect([can.params[12], can.params[13]]).toEqual(f32([12, 12.2]));
+  });
+
+  test("what flies without a model (a launcher's test rocket) is a plain shell along its flight, with its shadow", () => {
+    const h = harness({ entities: true });
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    addGrenade(h.ctx.sim, ROCKET.id, me.x + 3, me.y, { item: RPG.id, owner: me.id, team: me.team, z: 1.2, vx: 30, fuse: 5 });
+    const view = h.build();
+    expect(models(view.entities)).toHaveLength(0);
+    // The grenade shader's canister (kind 2) over the bodies, and its footprint on the ground.
+    const shell = view.entities.filter((e) => e.shader === "grenade" && e.params[3] === 0);
+    expect(shell).toHaveLength(1);
+    expect([shell[0]!.params[0], shell[0]!.order]).toEqual([2, THROWN_ORDER.body]);
+    expect(footprints(view.entities)).toHaveLength(1);
   });
 
   test("an enemy's grenade the eye cannot see is not drawn; the player's own team's always is", () => {
