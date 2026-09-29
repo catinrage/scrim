@@ -54,7 +54,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   item.mag--;
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
