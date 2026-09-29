@@ -13,7 +13,7 @@ import { DUST_YARD } from "../src/maps/dust-yard";
 import { TEST_YARD } from "../src/maps/test-yard";
 import { explodeHe, popFlash } from "../src/sim/blast";
 import { BUTTON } from "../src/sim/command";
-import { MUZZLE_DISTANCE } from "../src/sim/firing";
+import { MUZZLE_DISTANCE } from "../src/sim/items/wielder";
 import { GameMap } from "../src/sim/game-map";
 import { TILES_ONLY, traceLine, traceTiles } from "../src/sim/hitscan";
 import { clearLine, lineOfSight, soldiersSee } from "../src/sim/los";

@@ -60,11 +60,13 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 | `src/sim/placements.ts` | `SPAWNERS`: a map placement's kind → the entities it makes at populate (`item` → an item spawn); `spawnPlacements` |
 | `src/sim/smoke.ts` | `smokeExtent(cloud)`: radius and density by age — shared by LOS, the renderer's fog and the smoke visuals |
 | `src/sim/soldiers.ts` | Movement (run speed by weapon, accel 40 m/s², counter-strafe braking 52 m/s², walk = ½), spawning |
-| `src/sim/weapons-data.ts` | Weapon table from PLAN §4 (names, grips, rates, spread, recoil, jitter, falloff, run and draw speeds) |
-| `src/sim/weapons.ts`, `switching.ts`, `reload.ts`, `loadout.ts` | `stepWeapons` once per tick per living soldier (timers, switching, E / G, reload, trigger, recovery); keys 1–4, wheel, Q, the grenade cycle; magazine and shell reloads with keyframes; `heldItem`, `resetLoadout` |
-| `src/sim/spread.ts`, `firing.ts`, `melee.ts`, `hitscan.ts`, `damage.ts`, `death.ts` | Spread cone (`spreadCone` for the crosshair), recoil patterns + seeded jitter; one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`; the knife; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at `AIM_HEIGHT`, then circles); falloff, armour; death (`killSoldier`: the score, the respawn clock, the gun flung along the blow, `dropOnDeath`) |
+| `src/sim/content/` | The content registries (foundation P3a; [design/foundation.md](design/foundation.md) §3.2, §3.5): `categories.ts` (the eight inventory categories, 0–3 today's slots), `ammo.ts` (kinds of round), `items-legacy.ts` (today's five weapons and three grenades as item definitions, every number the old table had; the grenades' `PIN_TIME` / `THROW_TIME` / `REDRAW_TIME`), `index.ts` (`CATEGORIES`, `AMMO`, `ITEMS` filled in one order, `CONTENT_REGISTRIES`, `contentHash`) |
+| `src/sim/items/` | Items v2, the sim side (foundation P3a): `types.ts` (`ItemDef`, the eleven `ActionDef` shapes, `TriggerDef`, `SpreadDef`, `AmmoUse` / `ReloadDef` …), `behaviours.ts` (`ActionBehaviour`, the `BEHAVIOURS` code registry by action kind), `trigger.ts` (`pullTrigger`: the trigger gate every firing behaviour goes through), `hands.ts` (`stepHands` once per tick per living soldier: timers, switching, E / G, reload, `useHeld`, recovery), `wielder.ts` (`HandState`, `Hands`, `Wielder`, `wielderOf`, `mountOf`, `MUZZLE_DISTANCE`), the behaviours `hitscan.ts` (one trigger pull → `shot`, `bullet`, `whizz`, `impact` / `hit`), `melee.ts` (a swing), `throw.ts` (pin, hold, throw: `throwGrenade`), `zoom.ts` (`scopeTo`); `targets.ts` (who a round or a blade can hit), `legacy.ts` (casts to today's `WeaponId` / `GrenadeKind` / `Slot`) |
+| `src/sim/weapons-data.ts` | `WEAPONS`: today's weapon table as a view of `ITEMS` (names, grips, rates, spread, recoil, reloads, run and draw speeds) for the readers outside the sim until P3b / P7a; the sim reads the definitions |
+| `src/sim/switching.ts`, `reload.ts`, `loadout.ts` | Keys 1–4, wheel, Q, the grenade cycle; reloads of an item's `ReloadDef` in a pair of hands (magazine stages, shells), `stageDuration`, `reloadOf`; `heldItem`, `setScope`, `resetLoadout` |
+| `src/sim/spread.ts`, `hitscan.ts`, `damage.ts`, `death.ts` | Spread cone of an aimed action in a hand state (`coneOf`; `spreadCone(s)` for the crosshair), recoil patterns + seeded jitter; **the one 2.5D line rule** `traceLine` (a DDA through tiles, corner rule, a tile blocks only where the line is below its top) and `traceRay` (level at the muzzle's height, then circles); falloff, armour; death (`killSoldier`: the score, the respawn clock, the gun flung along the blow, `dropOnDeath`) |
 | `src/sim/drops.ts`, `pickup.ts`, `respawn.ts`, `dummies.ts` | Weapons on the floor and racks as entities (`PICKUP`, `RACK`: `spawnDrop`, tumble, settle; racks and item spawns that refill, `placeRack`); E's use of a weapon (`pickUp`), G drop, swaps (`pickup.ts`); respawn (3 s, bots 4 s, Space after 0.5 s); training dummies (`DUMMY`) |
-| `src/sim/grenade-hand.ts`, `grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | Pin / hold / throw (`grenade-hand.ts`: `stepGrenadeHand`, `throwGrenade`), grenades in the world (`grenades.ts`: the `PROJECTILE` kind, `spawnGrenade`, `FUSE`, `throwArc`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
+| `src/sim/grenades.ts`, `grenade-physics.ts`, `grenade-posts.ts`, `blast.ts` | (Pin / hold / throw: `items/throw.ts`.) Grenades in the world (`grenades.ts`: the `PROJECTILE` kind, `spawnGrenade`, `FUSE`, `throwArc`), exact 2.5D flight in 4 sub-steps (`stepGrenadeBody`, `predictArc`), props and bodies as upright cylinders (`GameMap.posts`, tops from `PROP_INFO.top`), HE / flash / smoke |
 | `src/sim/grenade-throw.ts` | The one throw, aimed at the cursor: `THROW` (pitch 18°, 1.2 m, ≤ 14 m/s, ≤ 16 m), `throwLaunch(map, thrower, fuse)` (speed solved by bisection with the sim's physics on the map's floors without walls), `launchAt`, `throwSpeed`, `flatReach`, `fuseTicks` |
 | `src/sim/blast-push.ts` | HE shoves loose things: `pushLoose` (loose pickups, then grenades → `push`), the pure rule `blastPush` / `pushVelocity` for the client's corpses and particles; `PUSH` |
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves`, `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans`; `CARVE` |
@@ -161,7 +163,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
   centre now, `originX, originY` where the canister lies (the effects draw it there). Everything reads the centre
   from the state each frame, so sight, the eye row, the veil and the puffs move together (`tests/smoke-drift.test.ts`).
 - **Tick order** (`Sim.step`): bots without a command think → for each soldier in roster order: movement,
-  flashlight, `stepWeapons` (grenades in hand included), or `stepDead` → the world's phases (`PHASE`, in order, each
+  flashlight, `stepHands` (grenades in hand included), or `stepDead` → the world's phases (`PHASE`, in order, each
   kind's entities in id order): loose (weapons on the floor tumble and expire) → spawners (racks and item spawns
   refill) → static (dummies) → status (blindness fades) → projectile (grenades fly and go off) → area (clouds age).
   An entity made during the tick steps in its own phase if that has not started yet (a grenade thrown this tick
@@ -190,7 +192,7 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 - **One 2.5D line rule** (`traceLine` in `sim/hitscan.ts`, PLAN §3 "Scale"): a line from (x0, y0, z0) climbing
   `rise` m per m is blocked by a solid tile only where its height inside that tile is below the tile's top (off the
   map: always); a falling line meets a low block's top (`LineHit.nz` 1), anything else a face. Bullets and pellets
-  (`traceRay`, level at `AIM_HEIGHT` 1.2), the knife (level at `KNIFE_HEIGHT` 1.1), the muzzle pull-in, sight, HE,
+  (`traceRay`, level at `AIM_HEIGHT` 1.2), the knife (level at its action's `height`, 1.1), the muzzle pull-in, sight, HE,
   flashbangs, blast pushes and the audio's occlusion all walk it; movement (`moveCircle`, bot shortcuts) and reach
   (`tilesClear`: a pickup, the ui's pickup hint) keep every solid. **Thin posts** (fix round): `GameMap.stems` — a
   palm's trunk, the floodlight's pole (`PROP_INFO.stem` radius, taller than any line) — follow the same rule in
@@ -259,6 +261,19 @@ afterimage capture → shock → six-level bloom → composite. Every pass can b
 - **Bots on long sightlines** (M6, `BOT.fireRange`, `BOT.swapBack`): no gun is fired from beyond its reach
   (Scattergun 13 m, sidearm 30 m); out there a bot rushes in, and a primary out of reach gives way to the sidearm,
   which the bot fires walking in until the target is well inside the primary's reach.
+- **Items** (foundation P3a, [design/foundation.md](design/foundation.md) §3.5): everything a soldier holds is an
+  `ItemDef` in `ITEMS` (`src/sim/content/`), plain frozen data — a category (`CATEGORIES`: its index is today's slot),
+  a weight, `ammo` (the rounds it loads from `AMMO`, magazine, reserve, a `ReloadDef`) and one `ActionDef` per button,
+  Fire and Alt, whose `kind` picks the behaviour that runs it (`BEHAVIOURS`, `src/sim/items/behaviours.ts`: hitscan,
+  melee, throw and zoom today). The sim reads the definition of what is in hand (`heldDef(s)`), never an item's id, so
+  an item that is only data fires, swings and moves by its own numbers (`tests/sim-items-behaviours.test.ts`).
+  `stepHands` keeps the old order and `useHeld` the old button order (a zoom Alt on its press → R → Fire → Alt's own
+  action while Fire is up); every firing behaviour goes through `pullTrigger` (the kept press, dry fire, the shell
+  reload a press cuts short) and supplies what a round does. Behaviours take a `Wielder` — a `HandState` (a Soldier's
+  own fields, so a Soldier is one), where it is and what it aims at — so a mounted gun will fire through the same code;
+  `wielderOf(s)` fills one scratch object per tick. Events from a mount's hands carry `mountId` (appended to shot,
+  bullet, impact, dryfire, reload, melee, scope, pin and throw; absent for a soldier's own). `WEAPONS` is a view of
+  `ITEMS` for the client's readers until P3b / P7a (`tests/sim-items-legacy.test.ts` holds it to the old table).
 
 ### Maps
 
@@ -552,7 +567,8 @@ editing shared paragraphs here; the lead folds them in.
 | `src/sim/events.ts` | sim | **append-only registry** (new events, new optional fields) |
 | `src/sim/map-types.ts` | world+light | **append-only registry** (materials, flags, props, markers) |
 | `src/sim/map-parser.ts`, `src/maps/**` | world+light | `maps/index.ts` is an append-only registry |
-| `src/sim/weapons-data.ts` | sim | read only (HUD names, rig grips, audio character) |
+| `src/sim/weapons-data.ts` | sim | read only (HUD names, rig grips, audio character): a view of `ITEMS`, going with P3b / P7a |
+| `src/sim/items/**`, `src/sim/content/items-*.ts`, `categories.ts`, `ammo.ts` | items (foundation P3a–c) | read only; `content/index.ts` is an append-only registry list |
 | `src/render/glsl/lighting*.ts`, `materials*.ts`, `scene.ts`, `occlusion.ts`, `palm.ts` | **world+light** | read only |
 | `src/render/level-textures.ts`, `occlusion.ts`, `occlusion-layout.ts`, `client/sky.ts`, `client/sight.ts`, `client/visibility.ts` (its `canSee` rule is the sim's), `client/world-props.ts`, `client/systems/sky.ts`, `fog.ts`, `map-lights.ts`, `props.ts`, `ambience.ts`, `world-debug.ts`, `client/systems/registry-world.ts`, `render/glsl/entities-world.ts`, `render/glsl/entity-props*.ts`, `tools/scenarios/world.ts`, `tests/world-*.test.ts` | world+light | read only |
 | `src/render/renderer.ts`, `frame.ts`, `frame-uniforms.ts`, `glsl/common.ts`, `gl.ts` | lead | `frame.ts` / `frame-uniforms.ts` append-only (end of layout) |

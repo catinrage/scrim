@@ -29,10 +29,9 @@ import type { SimContext } from "./context";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { isReloading } from "./reload";
-import { activeWeapon } from "./soldiers";
+import { heldDef } from "./soldiers";
 import type { BotBrain, Soldier } from "./state";
 import { TICK_DT } from "./types";
-import { WEAPONS } from "./weapons-data";
 
 type Span = readonly [number, number];
 
@@ -131,7 +130,7 @@ function enterPanic(ctx: SimContext, s: Soldier, b: BotBrain): void {
 
 /** A gun in hand with rounds in it (the knife never sprays). */
 function loaded(s: Soldier): boolean {
-  if (WEAPONS[activeWeapon(s)].mode === "melee") return false;
+  if (heldDef(s).fire?.kind === "melee") return false;
   const item = heldItem(s);
   return item !== null && item.mag > 0 && !isReloading(s) && s.drawTimer <= 0;
 }

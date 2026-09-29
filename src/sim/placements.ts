@@ -12,21 +12,23 @@
  * kinds — vehicles, emplacements, the drone station — get theirs with their
  * entity kinds (phases 7–8); until then the sim leaves them to the map.
  */
+import { ITEMS } from "./content";
 import { placeRack } from "./drops";
 import type { GameMap } from "./game-map";
+import { slotOf } from "./items/legacy";
 import type { EntityPlacement, PlacementKind } from "./map-placements";
 import type { GunId } from "./types";
-import { WEAPONS } from "./weapons-data";
 import type { World } from "./world/world";
 
 /** What makes a placement's entities. */
 export type Spawner = (world: World, map: GameMap, p: EntityPlacement) => void;
 
-/** A gun an item spawn can hold (what a rack holds: a primary or a sidearm), or null. */
+/** A gun an item spawn can hold (what a rack holds: an item of the primary or the secondary category), or null. */
 function gunOf(item: unknown): GunId | null {
-  if (typeof item !== "string" || !Object.hasOwn(WEAPONS, item)) return null;
-  const slot = WEAPONS[item as GunId].slot;
-  return slot === 0 || slot === 1 ? (item as GunId) : null;
+  const def = typeof item === "string" ? ITEMS.find(item) : undefined;
+  if (!def) return null;
+  const slot = slotOf(def);
+  return slot === 0 || slot === 1 ? (def.id as GunId) : null;
 }
 
 /** An item spawn: its gun lying on the ground, handed out like a rack's. One whose item the sim does not know holds nothing. */

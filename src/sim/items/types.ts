@@ -1,0 +1,341 @@
+/**
+ * Item definitions (docs/design/foundation.md §3.5, F3): every carried thing
+ * as plain data in the ITEMS registry (src/sim/content). An item has a
+ * category (its key and its place on the HUD), a weight, the ammunition it
+ * loads, and one action per button — Fire and Alt — whose `kind` picks the
+ * behaviour that runs it (sim/items/behaviours.ts). Content fills these
+ * shapes; code never names an item.
+ *
+ * Today's eight items use hitscan, melee, throw and zoom actions, which are
+ * the behaviours that exist; the other shapes are the design's, for the
+ * packages that bring their behaviours (projectile P4, the rest P3c).
+ */
+import type { ReloadStage } from "../state";
+
+// ------------------------------------------------------------------- ids
+
+/** An item's id: stable, in saves and on the wire ("carbine", "he"). */
+export type ItemId = string;
+export type CategoryId = string;
+export type AmmoId = string;
+/** Ids of the registries later packages bring (F1 entity kinds, F2 damage types and statuses, F4 projectiles, F5 areas). */
+export type EntityKindId = string;
+export type DamageTypeId = string;
+export type StatusId = string;
+export type ProjectileId = string;
+export type AreaId = string;
+
+// ------------------------------------------------------------ categories
+
+/** An inventory category: what a key selects (CATEGORIES, src/sim/content/categories.ts). */
+export interface CategoryDef {
+  readonly id: CategoryId;
+  /** `Command.slot` and the HUD's order; 0–3 are today's slots (primary, sidearm, knife, grenades). */
+  readonly index: number;
+  /** The key that selects it: "1".."7", "" when worn. */
+  readonly key: string;
+  /** Distinct item kinds carried in it (a full category swaps: the old one drops, as a pickup does today). */
+  readonly capacity: number;
+  /** Its key again moves to the next kind in it (today's HE → flash → smoke). */
+  readonly cycles: boolean;
+  /** Worn, not held (equipment). */
+  readonly worn: boolean;
+}
+
+// -------------------------------------------------------- the definition
+
+export interface ItemDef {
+  readonly id: ItemId;
+  /** "AK-47": the only place a real model name lives. */
+  readonly name: string;
+  readonly category: CategoryId;
+  /** "rifle", "smg", "pistol", "shotgun", "sniper", "lmg", "automatic", "silenced", "blade", "grenade" … */
+  readonly tags: readonly string[];
+  /** kg: what it adds to the load (P3c's speed rule). */
+  readonly weight: number;
+  /** m/s while in hand, before weight (walking halves it). */
+  readonly runSpeed: number;
+  /** s to raise it. */
+  readonly drawTime: number;
+  /** Most carried of it (1 for a gun; a stack of grenades, bandages, mines). */
+  readonly stack: number;
+  /** G drops it and death flings it (guns); the knife and grenades stay. */
+  readonly droppable: boolean;
+  /** What the cursor aims at with it in hand: the chest height, or the floor (throws, deploys). */
+  readonly aim: "chest" | "floor";
+  /** What Fire does. */
+  readonly fire?: ActionDef;
+  /** What Alt does. */
+  readonly alt?: ActionDef;
+  readonly ammo?: AmmoUse;
+  /** Overheats (M134, mounted MGs, the laser rifle). */
+  readonly heat?: HeatDef;
+  /** Spins or revs up first (M134, chainsaw). */
+  readonly spin?: SpinDef;
+  /** Variants a toggle switches (suppressor on / off, burst / auto): index 0 is the default. */
+  readonly modes?: readonly ItemMode[];
+  /** Equipment. */
+  readonly worn?: WornDef;
+  /** What bots need to use it (P3c: replaces the bots' per-weapon tables). */
+  readonly bot?: BotHints;
+}
+
+/**
+ * When a firing action goes off (sim/items/trigger.ts). `hold`: while held
+ * (automatic fire, the pump, a blade). `press`: one per press, and a press
+ * made while it cycles is kept (semi-automatics, bolt-actions). `burst`:
+ * `burst.count` rounds per press. `charge`: hold to charge, fires when full
+ * or on release. (Bursts, charges and spin come with P3c.)
+ */
+export interface TriggerDef {
+  readonly press: "hold" | "press" | "burst" | "charge";
+  /** Rounds (or swings) per minute. */
+  readonly rpm: number;
+  readonly burst?: { readonly count: number; readonly rpm: number };
+  readonly charge?: { readonly time: number; readonly fire: "full" | "release" };
+  /** Its cycle is working the action, so the spread settles meanwhile (bolt-actions). */
+  readonly settles?: boolean;
+  /** Fires only at full spin (M134). */
+  readonly needsSpin?: boolean;
+}
+
+/**
+ * The spread cone's half-angle (radians, sim/spread.ts): standing `base`
+ * (`scoped` replaces it while scoped), plus `moving` at full run speed, plus
+ * `perShot` per round up to `max`, recovering `recovery` per second.
+ */
+export interface SpreadDef {
+  readonly base: number;
+  readonly scoped?: number;
+  readonly moving: number;
+  readonly perShot: number;
+  readonly max: number;
+  readonly recovery: number;
+}
+
+/** What a firing action aims with: its trigger, its cone and its kick (sim/spread.ts). */
+export interface Aimed {
+  readonly trigger: TriggerDef;
+  readonly spread: SpreadDef;
+  /** Aim offsets (radians) per consecutive round of a burst; long bursts loop its tail. */
+  readonly recoil: readonly number[];
+  /** Largest seeded jitter (radians) added to each recoil step. */
+  readonly recoilJitter: number;
+}
+
+export interface HitscanAction extends Aimed {
+  readonly kind: "hitscan";
+  /** Per bullet, or per pellet. */
+  readonly damage: number;
+  /** "bullet" | "pellet". */
+  readonly damageType: DamageTypeId;
+  /** More than 1: spread evenly across the cone (shotguns). */
+  readonly pellets: number;
+  /** m. */
+  readonly range: number;
+  /** Damage × falloff^((distance − falloffStart) / 10 m), at least 1. */
+  readonly falloff: number;
+  /** m of full damage before the falloff starts. */
+  readonly falloffStart: number;
+  /** Every Nth round is a bright tracer. */
+  readonly tracerEvery: number;
+}
+
+export interface ProjectileAction extends Aimed {
+  readonly kind: "projectile";
+  /** The default; the loaded ammo may name another (40 mm HE / smoke, mortar shells). */
+  readonly projectile: ProjectileId;
+  /** m/s at the muzzle. */
+  readonly speed: number;
+  /** Level (RPG), or solved for the aim point: a low arc (40 mm) or a high one (mortar). */
+  readonly pitch: "level" | "solve-low" | "solve-high";
+  readonly backblast?: { readonly length: number; readonly arc: number; readonly damage: number };
+}
+
+export interface BeamAction {
+  readonly kind: "beam";
+  readonly trigger: TriggerDef;
+  readonly range: number;
+  readonly damage: number;
+  readonly pulse: number;
+  readonly damageType: DamageTypeId;
+  readonly heatPerPulse: number;
+  readonly burn: number;
+}
+
+export interface StreamAction {
+  readonly kind: "stream";
+  readonly trigger: TriggerDef;
+  readonly range: number;
+  readonly cone: number;
+  readonly rays: number;
+  readonly damage: number;
+  readonly pulse: number;
+  readonly status: StatusId;
+  readonly patch: AreaId;
+  readonly usePerSecond: number;
+}
+
+export interface MeleeAction {
+  readonly kind: "melee";
+  /** How often it swings (`press: "hold"`: a swing whenever it is ready and the button is down). */
+  readonly trigger: TriggerDef;
+  readonly damage: number;
+  /** "melee"; a blade's type may carry bleeding. */
+  readonly damageType: DamageTypeId;
+  /** m from the body's centre to the target's edge. */
+  readonly reach: number;
+  /** Half-angle of the swing (radians). */
+  readonly arc: number;
+  /** Height of the blade (m): it swings level under the one line rule. */
+  readonly height: number;
+  /** The `melee` event's flag: a heavy blow (the stab, a chop). */
+  readonly heavy: boolean;
+  /** Continuous while held and revved (chainsaw): a hit every `pulse` s. */
+  readonly pulse?: number;
+}
+
+/** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
+export interface ThrowAction {
+  readonly kind: "throw";
+  /** What flies. */
+  readonly projectile: ProjectileId;
+  /** s to pull the pin before it can leave the hand. */
+  readonly pin: number;
+  /** s of the throwing swing. */
+  readonly swing: number;
+  /** s until the next one is in hand. */
+  readonly redraw: number;
+}
+
+export interface DeployAction {
+  readonly kind: "deploy";
+  readonly entity: EntityKindId;
+  readonly def: string;
+  readonly place: "floor" | "wall" | "ahead";
+  readonly reach: number;
+  readonly time: number;
+  readonly maxOwned: number;
+  readonly pilot?: boolean;
+}
+
+export interface ConsumeAction {
+  readonly kind: "consume";
+  readonly time: number;
+  readonly heal: number;
+  readonly healOver: number;
+  readonly cleanse: readonly StatusId[];
+  readonly refill: boolean;
+}
+
+export interface ToggleAction {
+  readonly kind: "toggle";
+  readonly what: "mode" | "worn";
+  readonly time: number;
+}
+
+/** On a press: the next scope level, then off. */
+export interface ZoomAction {
+  readonly kind: "zoom";
+  readonly levels: number;
+}
+
+export interface DetonateAction {
+  readonly kind: "detonate";
+  readonly entity: EntityKindId;
+}
+
+export type ActionDef =
+  | HitscanAction
+  | ProjectileAction
+  | BeamAction
+  | StreamAction
+  | MeleeAction
+  | ThrowAction
+  | DeployAction
+  | ConsumeAction
+  | ToggleAction
+  | ZoomAction
+  | DetonateAction;
+
+export type ActionKind = ActionDef["kind"];
+
+// ------------------------------------------------------------- ammunition
+
+export interface AmmoUse {
+  /** What it loads; the first is the default. */
+  readonly types: readonly AmmoId[];
+  readonly magazine: number;
+  /** Spare rounds a fresh one comes with. */
+  readonly reserve: number;
+  readonly reload: ReloadDef;
+  /** Rounds per second it recharges by itself (the laser rifle's cell). */
+  readonly regen?: number;
+}
+
+/**
+ * How it reloads (sim/reload.ts). `mag`: the whole magazine over `time`, in
+ * stages (MAG_STAGES' shares unless it names its own). `shell`: the hand to
+ * the port (`start`, SHELL_START unless given), a shell every `perShell`,
+ * the closing pump (`pump`, SHELL_PUMP unless given).
+ */
+export type ReloadDef =
+  | { readonly kind: "mag"; readonly time: number; readonly stages?: readonly (readonly [ReloadStage, number])[] }
+  | { readonly kind: "shell"; readonly perShell: number; readonly start?: number; readonly pump?: number }
+  | { readonly kind: "none" };
+
+/** A kind of round (AMMO, src/sim/content/ammo.ts). */
+export interface AmmoDef {
+  readonly id: AmmoId;
+  readonly name: string;
+  /** 0..1 against armour classes (F2): a pistol 0.1, an AK 0.35, an RPG 0.9. */
+  readonly penetration: number;
+  /** What a launcher loaded with it fires. */
+  readonly projectile?: ProjectileId;
+}
+
+// ------------------------------------------------------------ extensions
+
+export interface HeatDef {
+  readonly perShot: number;
+  readonly coolPerSecond: number;
+  readonly lockAt: number;
+  readonly unlockAt: number;
+}
+
+export interface SpinDef {
+  readonly up: number;
+  readonly down: number;
+  readonly by: "fire" | "alt" | "either";
+}
+
+export interface ItemMode {
+  readonly id: string;
+  readonly fire?: Partial<HitscanAction>;
+  readonly tags: readonly string[];
+}
+
+export interface WornDef {
+  readonly slot: "face" | "eyes" | "arm";
+  readonly toggle: number;
+  readonly passive: Passive;
+  readonly raisedWith?: readonly CategoryId[];
+}
+
+export interface Passive {
+  /** Blocks statuses by tag while on (a gas mask: "gassed"). */
+  readonly immune?: readonly string[];
+  /** Scales doses while on (night vision: blinded × 1.6). */
+  readonly doses?: Readonly<Partial<Record<StatusId, number>>>;
+  /** A riot shield. */
+  readonly block?: { readonly arc: number; readonly types: readonly DamageTypeId[]; readonly scale: number };
+  /** s of use (night vision). */
+  readonly battery?: number;
+}
+
+export interface BotHints {
+  readonly range: number;
+  readonly fireRange: number;
+  readonly burst: readonly [number, number];
+  readonly role: "fight" | "anti-tank" | "heal" | "none";
+}

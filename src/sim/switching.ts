@@ -6,13 +6,13 @@
  * the burst.
  */
 import { BUTTON, hasButton, type Command } from "./command";
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { hasGrenades, ownsSlot, setScope } from "./loadout";
 import { cancelReload } from "./reload";
 import { activeWeapon } from "./soldiers";
 import type { SimRules, Soldier } from "./state";
 import { GRENADE_KINDS, SLOT_COUNT, type GrenadeKind, type Slot, type WeaponId } from "./types";
-import { WEAPONS } from "./weapons-data";
 
 /**
  * Raise the weapon in `slot` — also the slot already in hand, when what is in
@@ -29,7 +29,7 @@ export function equip(ctx: SimContext, s: Soldier, slot: Slot, from: WeaponId | 
     if (!ownsSlot(s, s.lastSlot, ctx.state.rules)) s.lastSlot = otherSlot(s, ctx.state.rules, older);
   }
   const to = activeWeapon(s);
-  const drawTime = WEAPONS[to].drawTime;
+  const drawTime = ITEMS.get(to).drawTime;
   s.drawTimer = drawTime;
   s.fireCooldown = 0;
   s.burst = 0;

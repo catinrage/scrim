@@ -4,6 +4,11 @@
  *
  * APPEND-ONLY registry: add new event types or new optional fields, never
  * rename or remove. Positions are metres, angles radians (world axes).
+ *
+ * `mountId?` (appended, foundation P3a.3) is on every event a pair of hands
+ * emits — shot, bullet, impact, dryfire, reload, melee, scope, pin, throw:
+ * the mount entity it came from (the flash goes on its barrel); absent for a
+ * soldier's own hands, so `soldierId` alone says where.
  */
 import type { Surface } from "./map-types";
 import type { ReloadStage } from "./state";
@@ -34,6 +39,8 @@ export interface SimEventMap {
     tracer?: boolean;
     /** Spread cone half-angle (radians) the shot was fired with. */
     spread?: number;
+    /** The mount it came from (see the header). */
+    mountId?: number;
   };
   /** One bullet / pellet ray, from the muzzle to where it stopped. Tracers are drawn from these. */
   bullet: {
@@ -47,6 +54,8 @@ export interface SimEventMap {
     /** Bright tracer round (every Nth). */
     tracer: boolean;
     end: "wall" | "floor" | "body" | "range";
+    /** The mount it came from (see the header). */
+    mountId?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
@@ -61,6 +70,8 @@ export interface SimEventMap {
     surface: Surface;
     /** A glancing hit that may whine off (ricochet sound). */
     ricochet: boolean;
+    /** The mount it came from (see the header). */
+    mountId?: number;
   };
   /** A body took damage. `angle` is the direction the damage travelled. */
   hit: {
@@ -96,18 +107,18 @@ export interface SimEventMap {
   /** A bullet passed close to a soldier without hitting (whizz-by, camera flinch). */
   whizz: { soldierId: number; shooterId: number; x: number; y: number; distance: number };
   /** Trigger pulled on an empty magazine. */
-  dryfire: { soldierId: number; weapon: WeaponId };
+  dryfire: { soldierId: number; weapon: WeaponId; mountId?: number };
   /** A reload keyframe (start, magOut, magIn, shell, bolt) or its end / interruption. */
-  reload: { soldierId: number; weapon: WeaponId; stage: ReloadStage | "done" | "cancel" };
+  reload: { soldierId: number; weapon: WeaponId; stage: ReloadStage | "done" | "cancel"; mountId?: number };
   /** Weapon switch started; the new weapon is ready after `drawTime`. */
   switch: { soldierId: number; slot: Slot; from: WeaponId | null; to: WeaponId; drawTime: number };
   /** Knife swing (hits arrive as `hit` / `impact`). */
-  melee: { soldierId: number; heavy: boolean; angle: number };
+  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number };
   /** Sniper scope level changed. */
-  scope: { soldierId: number; level: number };
+  scope: { soldierId: number; level: number; mountId?: number };
   flashlight: { soldierId: number; on: boolean };
   /** Grenade pin pulled (fire or alt pressed with a grenade in hand). */
-  pin: { soldierId: number; kind: GrenadeKind };
+  pin: { soldierId: number; kind: GrenadeKind; mountId?: number };
   /** A grenade left the hand. */
   throw: {
     soldierId: number;
@@ -120,6 +131,8 @@ export interface SimEventMap {
     vx: number;
     vy: number;
     vz: number;
+    /** The mount it came from (see the header). */
+    mountId?: number;
   };
   /** A grenade hit a wall face or the floor/roof. */
   bounce: {

@@ -1,0 +1,95 @@
+/**
+ * The item content (foundation §3.5, P3a.1): the categories, the ammunition
+ * and today's eight items as definitions — every reference resolves, every
+ * number is in range, the definitions are frozen, and the content hash leaves
+ * test-only definitions out.
+ */
+import { describe, expect, test } from "bun:test";
+import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS } from "../src/sim/content";
+import { hasBehaviour } from "../src/sim/items/behaviours";
+import type { ActionDef, ItemDef } from "../src/sim/items/types";
+import { SLOT } from "../src/sim/types";
+
+const TODAY = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
+
+const actions = (d: ItemDef): ActionDef[] => [d.fire, d.alt].filter((a): a is ActionDef => a !== undefined);
+const finite = (n: number): boolean => Number.isFinite(n);
+
+describe("the content registries", () => {
+  test("are filled in one fixed order: categories, ammunition, items", () => {
+    expect(CONTENT_REGISTRIES.map((r) => r.what)).toEqual(["category", "ammo", "item"]);
+    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual(TODAY);
+  });
+
+  test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {
+    expect(CATEGORIES.all.map((c) => c.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(CATEGORIES.get("primary").index).toBe(SLOT.Primary);
+    expect(CATEGORIES.get("secondary").index).toBe(SLOT.Sidearm);
+    expect(CATEGORIES.get("melee").index).toBe(SLOT.Knife);
+    expect(CATEGORIES.get("grenade").index).toBe(SLOT.Grenade);
+    const keys = CATEGORIES.all.filter((c) => !c.worn).map((c) => c.key);
+    expect(keys).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    expect(CATEGORIES.all.filter((c) => c.worn).map((c) => c.key)).toEqual([""]);
+    for (const c of CATEGORIES.all) expect({ id: c.id, capacity: c.capacity >= 1 }).toEqual({ id: c.id, capacity: true });
+  });
+
+  test("today's items sit in today's slots", () => {
+    const slot = (id: string): number => CATEGORIES.get(ITEMS.get(id).category).index;
+    expect(TODAY.map(slot)).toEqual([0, 0, 0, 1, 2, 3, 3, 3]);
+  });
+
+  test("every reference resolves: categories and ammunition", () => {
+    for (const d of ITEMS.all) {
+      expect({ id: d.id, category: CATEGORIES.has(d.category) }).toEqual({ id: d.id, category: true });
+      for (const a of d.ammo?.types ?? []) expect({ id: d.id, ammo: a, known: AMMO.has(a) }).toEqual({ id: d.id, ammo: a, known: true });
+    }
+  });
+
+  test("every number is finite and in range", () => {
+    for (const d of ITEMS.all) {
+      const ok = {
+        weight: finite(d.weight) && d.weight >= 0,
+        runSpeed: finite(d.runSpeed) && d.runSpeed > 0,
+        drawTime: finite(d.drawTime) && d.drawTime >= 0,
+        stack: Number.isInteger(d.stack) && d.stack >= 1,
+        ammo: !d.ammo || (d.ammo.types.length > 0 && d.ammo.magazine >= 1 && d.ammo.reserve >= 0),
+        actions: actions(d).every((a) => !("trigger" in a) || (finite(a.trigger.rpm) && a.trigger.rpm > 0)),
+        aimed: actions(d).every((a) => !("spread" in a) || (a.spread.base >= 0 && a.spread.max >= 0 && a.spread.recovery >= 0 && a.recoilJitter >= 0)),
+      };
+      expect({ id: d.id, ...ok }).toEqual({ id: d.id, weight: true, runSpeed: true, drawTime: true, stack: true, ammo: true, actions: true, aimed: true });
+    }
+    for (const a of AMMO.all) expect({ id: a.id, penetration: a.penetration >= 0 && a.penetration <= 1 }).toEqual({ id: a.id, penetration: true });
+  });
+
+  test("every action of every item has a behaviour; today's are hitscan, melee, throw and zoom", () => {
+    for (const d of ITEMS.all) for (const a of actions(d)) expect({ id: d.id, kind: a.kind, runs: hasBehaviour(a.kind) }).toEqual({ id: d.id, kind: a.kind, runs: true });
+    const kinds = new Set(TODAY.flatMap((id) => actions(ITEMS.get(id)).map((a) => a.kind)));
+    expect([...kinds].sort()).toEqual(["hitscan", "melee", "throw", "zoom"]);
+    // Every trigger today is a hold or a press (bursts and charges come with P3c).
+    for (const id of TODAY) for (const a of actions(ITEMS.get(id))) if ("trigger" in a) expect(["hold", "press"]).toContain(a.trigger.press);
+  });
+
+  test("today's loadouts weigh under the 8 kg allowance, so weight will change no speed", () => {
+    const kg = (id: string): number => ITEMS.get(id).weight;
+    const kit = (primary: string | null): number =>
+      (primary ? kg(primary) : 0) + kg("sidearm") + kg("knife") + kg("he") + kg("flash") + kg("smoke");
+    for (const p of ["carbine", "scattergun", "longshot", null]) expect(kit(p)).toBeLessThanOrEqual(8);
+  });
+
+  test("definitions are frozen, all the way down", () => {
+    const carbine = ITEMS.get("carbine");
+    expect(Object.isFrozen(carbine)).toBe(true);
+    expect(Object.isFrozen(carbine.fire)).toBe(true);
+    expect(Object.isFrozen(carbine.ammo!.reload)).toBe(true);
+    expect(() => {
+      (carbine as { runSpeed: number }).runSpeed = 9;
+    }).toThrow();
+  });
+
+  test("the content hash is stable, and a test-only item leaves it alone", () => {
+    const before = contentHash();
+    expect(contentHash()).toBe(before);
+    if (!ITEMS.has("test-content-rifle")) ITEMS.add({ ...ITEMS.get("carbine"), id: "test-content-rifle", name: "Test rifle" });
+    expect(contentHash()).toBe(before);
+  });
+});

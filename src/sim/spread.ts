@@ -1,24 +1,27 @@
 /**
- * Accuracy (PLAN §4 "Spread and recoil"). Two separate things move a shot off
- * the crosshair:
+ * Accuracy (PLAN §4 "Spread and recoil") of an aimed action — a gun's Fire:
+ * its trigger, cone and kick (`Aimed`, sim/items/types.ts) — in a pair of
+ * hands (`HandState`: a soldier's own, later a mount's). Two separate things
+ * move a shot off the crosshair:
  *
- * - **Recoil**: a fixed, learnable pattern per weapon (`WeaponDef.recoil`,
- *   indexed by the shot's place in the burst) plus a small seeded jitter. The
- *   burst ends — and the pattern starts over — once the trigger has rested
- *   for one cycle plus BURST_RESET_EXTRA.
+ * - **Recoil**: a fixed, learnable pattern per weapon (`recoil`, indexed by
+ *   the shot's place in the burst) plus a small seeded jitter. The burst
+ *   ends — and the pattern starts over — once the trigger has rested for one
+ *   cycle plus BURST_RESET_EXTRA.
  * - **Spread**: a random cone around that direction. Its half-angle is the
- *   weapon's base (or scoped) spread, plus moving inaccuracy scaled by speed
- *   (walking pace and slower is accurate), plus `Soldier.spread`, which grows
- *   per shot up to a cap and recovers while the gun is not cycling.
+ *   action's base (or scoped) spread, plus moving inaccuracy scaled by speed
+ *   (walking pace and slower is accurate), plus `HandState.spread`, which
+ *   grows per shot up to a cap and recovers while the gun is not cycling.
  *
- * All randomness comes from `shotJitter(soldier, shotIndex)`: a shot is
+ * All randomness comes from `shotJitter(jitterId, shotIndex)`: a shot is
  * reproducible from who fired it and how many shots they had fired before.
  */
 import { clamp01 } from "../core/math";
+import type { Aimed, HitscanAction, ItemDef, SpreadDef, TriggerDef } from "./items/types";
+import type { HandState } from "./items/wielder";
 import { shotJitter } from "./random";
-import { activeWeapon } from "./soldiers";
+import { heldDef } from "./soldiers";
 import { SINCE_SHOT_CAP, type Soldier } from "./state";
-import { fireInterval, WEAPONS, type WeaponDef } from "./weapons-data";
 
 /**
  * Below this fraction of the weapon's run speed there is no moving penalty
@@ -39,15 +42,26 @@ export function movingFactor(speed: number, runSpeed: number): number {
   return clamp01((speed / runSpeed - ACCURATE_SPEED_FRACTION) / (1 - ACCURATE_SPEED_FRACTION));
 }
 
-/** Standing spread of a weapon, scoped or not. */
-export const baseSpread = (def: WeaponDef, scoped: boolean): number =>
-  scoped && def.spread.scoped !== undefined ? def.spread.scoped : def.spread.base;
+/** What an item's Fire aims with, if it aims (a gun); a blade or a grenade has no cone or kick. */
+export const aimedOf = (def: ItemDef): Aimed | null => (def.fire && "spread" in def.fire ? def.fire : null);
 
-/** Current spread cone half-angle (radians) of the weapon in hand: what the crosshair shows. */
+/** Standing spread, scoped or not. */
+export const baseSpread = (spread: SpreadDef, scoped: boolean): number =>
+  scoped && spread.scoped !== undefined ? spread.scoped : spread.base;
+
+/**
+ * The cone half-angle (radians) the next round of `aimed` leaves these hands
+ * with, moving at `speed` m/s holding an item that runs at `runSpeed`.
+ */
+export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: number): number {
+  return baseSpread(aimed.spread, h.scope > 0) + aimed.spread.moving * movingFactor(speed, runSpeed) + h.spread;
+}
+
+/** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows. */
 export function spreadCone(s: Soldier): number {
-  const def = WEAPONS[activeWeapon(s)];
-  const speed = Math.hypot(s.vx, s.vy);
-  return baseSpread(def, s.scope > 0) + def.spread.moving * movingFactor(speed, def.runSpeed) + s.spread;
+  const def = heldDef(s);
+  const aimed = aimedOf(def);
+  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), def.runSpeed) : s.spread;
 }
 
 /**
@@ -55,8 +69,8 @@ export function spreadCone(s: Soldier): number {
  * the pattern's tail — its last RECOIL_TAIL entries, never the first shot's
  * (a short pattern such as the Sidearm's would snap back to the crosshair).
  */
-export function recoilAt(def: WeaponDef, burst: number): number {
-  const p = def.recoil;
+export function recoilAt(aimed: { readonly recoil: readonly number[] }, burst: number): number {
+  const p = aimed.recoil;
   const n = p.length;
   if (n === 0) return 0;
   if (burst < n) return p[burst]!;
@@ -65,10 +79,10 @@ export function recoilAt(def: WeaponDef, burst: number): number {
 }
 
 /** Seconds of rest after which the next shot starts a new burst. */
-export const burstResetTime = (def: WeaponDef): number => fireInterval(def) + BURST_RESET_EXTRA;
+export const burstResetTime = (trigger: TriggerDef): number => 60 / trigger.rpm + BURST_RESET_EXTRA;
 
 /** Largest recoil offset of a weapon (how far the kick has to settle back). */
-const recoilPeak = (def: WeaponDef): number => def.recoil.reduce((m, v) => Math.max(m, Math.abs(v)), 0) + def.recoilJitter;
+const recoilPeak = (aimed: Aimed): number => aimed.recoil.reduce((m, v) => Math.max(m, Math.abs(v)), 0) + aimed.recoilJitter;
 
 export interface ShotDirections {
   /** Aim after recoil: where the shot as a whole points (the `shot` event angle). */
@@ -78,17 +92,18 @@ export interface ShotDirections {
 }
 
 /**
- * Directions of one trigger pull. Single bullets fall in the cone with a
+ * Directions of one trigger pull from hands at burst `h.burst`, aimed at
+ * `aim`, seeded by `jitterId`. Single bullets fall in the cone with a
  * triangular distribution (most near the middle); pellets are spread evenly
  * across it, each jittered within its own slice.
  */
-export function shotDirections(s: Soldier, def: WeaponDef, aim: number, shotIndex: number, cone: number): ShotDirections {
-  const jitter = (salt: number): number => shotJitter(s.id, shotIndex, salt);
-  const center = aim + recoilAt(def, s.burst) + def.recoilJitter * jitter(JITTER_SALT.recoil);
+export function shotDirections(jitterId: number, h: HandState, action: HitscanAction, aim: number, shotIndex: number, cone: number): ShotDirections {
+  const jitter = (salt: number): number => shotJitter(jitterId, shotIndex, salt);
+  const center = aim + recoilAt(action, h.burst) + action.recoilJitter * jitter(JITTER_SALT.recoil);
   const rays: number[] = [];
-  if (def.pellets > 1) {
-    for (let p = 0; p < def.pellets; p++) {
-      const u = (p + 0.5 + 0.5 * jitter(JITTER_SALT.pellet + p)) / def.pellets;
+  if (action.pellets > 1) {
+    for (let p = 0; p < action.pellets; p++) {
+      const u = (p + 0.5 + 0.5 * jitter(JITTER_SALT.pellet + p)) / action.pellets;
       rays.push(center + cone * (u * 2 - 1));
     }
   } else {
@@ -98,35 +113,39 @@ export function shotDirections(s: Soldier, def: WeaponDef, aim: number, shotInde
 }
 
 /** Book-keeping after a shot: the burst goes on, the cone opens, the kick is at the pattern's offset. */
-export function afterShot(s: Soldier, def: WeaponDef): void {
-  s.recoil = recoilAt(def, s.burst);
-  s.burst++;
-  s.spread = Math.min(def.spread.max, s.spread + def.spread.perShot);
-  s.sinceShot = 0;
+export function afterShot(h: HandState, aimed: Aimed): void {
+  h.recoil = recoilAt(aimed, h.burst);
+  h.burst++;
+  h.spread = Math.min(aimed.spread.max, h.spread + aimed.spread.perShot);
+  h.sinceShot = 0;
 }
 
 /**
  * Whether the extra spread may settle this tick. Automatic and semi-automatic
  * guns recover only once they stop cycling, so sustained fire never
  * recovers; a bolt-action's cycle is working the bolt, not firing, so it
- * settles meanwhile — a scoped, still Longshot is perfect on every shot
- * (PLAN §4), not only the first.
+ * settles meanwhile (`TriggerDef.settles`) — a scoped, still Longshot is
+ * perfect on every shot (PLAN §4), not only the first.
  */
-const settles = (s: Soldier, def: WeaponDef): boolean => s.fireCooldown <= 0 || def.mode === "bolt";
+const settles = (h: HandState, trigger: TriggerDef): boolean => h.fireCooldown <= 0 || trigger.settles === true;
 
 /**
  * Per-tick recovery on ticks without a shot: the extra spread shrinks while
  * the gun is not cycling (bolt-actions: also while the bolt is worked), the
- * kick settles back, and a rested trigger ends the burst.
+ * kick settles back, and a rested trigger ends the burst. An item that does
+ * not aim (a blade, a grenade) never opened the cone or kicked: only the
+ * time since the last shot counts.
  */
-export function recoverAccuracy(s: Soldier, def: WeaponDef, dt: number, fired: boolean): void {
+export function recoverAccuracy(h: HandState, def: ItemDef, dt: number, fired: boolean): void {
   if (fired) return;
-  s.sinceShot = Math.min(SINCE_SHOT_CAP, s.sinceShot + dt);
-  if (settles(s, def) && s.spread > 0) s.spread = Math.max(0, s.spread - def.spread.recovery * dt);
-  const reset = burstResetTime(def);
-  if (s.recoil !== 0) {
-    const settle = (recoilPeak(def) / reset) * dt;
-    s.recoil = Math.abs(s.recoil) <= settle ? 0 : s.recoil - Math.sign(s.recoil) * settle;
+  h.sinceShot = Math.min(SINCE_SHOT_CAP, h.sinceShot + dt);
+  const aimed = aimedOf(def);
+  if (!aimed) return;
+  if (settles(h, aimed.trigger) && h.spread > 0) h.spread = Math.max(0, h.spread - aimed.spread.recovery * dt);
+  const reset = burstResetTime(aimed.trigger);
+  if (h.recoil !== 0) {
+    const settle = (recoilPeak(aimed) / reset) * dt;
+    h.recoil = Math.abs(h.recoil) <= settle ? 0 : h.recoil - Math.sign(h.recoil) * settle;
   }
-  if (s.sinceShot >= reset) s.burst = 0;
+  if (h.sinceShot >= reset) h.burst = 0;
 }

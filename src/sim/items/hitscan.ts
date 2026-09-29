@@ -1,0 +1,145 @@
+/**
+ * The hitscan behaviour (a gun's Fire): the trigger gate
+ * (sim/items/trigger.ts), then a round. A round is the `shot` (muzzle flash,
+ * sound, casing, kick), then for each bullet or pellet a hitscan ray, the
+ * `whizz` of soldiers it passed close to, its `bullet` (tracer), and what it
+ * did at the end — an `impact` on a wall or the floor, or a `hit` on a body.
+ * A bullet through a smoke cloud carves a tunnel along its line
+ * (`smokeCarve`, sim/smoke-carve.ts).
+ *
+ * Bullets fly level at the wielder's muzzle height (a soldier's chest,
+ * AIM_HEIGHT) under the one line rule (sim/hitscan.ts `traceLine`): over
+ * crates, sandbags and low walls, into walls, tall blocks and thin posts
+ * (palm trunks, the floodlight's pole). One that runs out of range over a
+ * low block comes down on its top.
+ */
+import type { SimContext } from "../context";
+import { damageTarget, falloffDamage } from "../damage";
+import { nearMisses, traceLine, traceRay, type RayResult } from "../hitscan";
+import { carveBullet } from "../smoke-carve";
+import { afterShot, coneOf, shotDirections } from "../spread";
+import type { WeaponItem } from "../state";
+import type { WeaponId } from "../types";
+import type { ActionBehaviour } from "./behaviours";
+import { weaponId } from "./legacy";
+import { listeners, shotTargets, standing } from "./targets";
+import { botPressOf, pullTrigger } from "./trigger";
+import type { HitscanAction, ItemDef } from "./types";
+import { mountOf, type Wielder } from "./wielder";
+
+/** A bullet passing within this distance of a soldier's centre whizzes by them (m). */
+export const WHIZZ_RADIUS = 1.0;
+/** Hits this close to parallel with a wall face (|cos| of the incidence) may ricochet. */
+export const RICOCHET_COS = 0.35;
+
+/** Guns: the trigger gate, then a round of bullets or pellets from the magazine in hand. */
+export const hitscanBehaviour: ActionBehaviour<HitscanAction> = {
+  kind: "hitscan",
+  onPress: false,
+  use: (ctx, w, item, def, action, button) => item !== null && pullTrigger(ctx, w, item, def, action, button, fireGun),
+  botPress: (action) => botPressOf(action.trigger),
+};
+
+/** Fire one round of `action` from `item` (the caller checked the trigger, timers and magazine). */
+export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, item: WeaponItem): void {
+  const h = w.hands;
+  const weapon = weaponId(def);
+  const z = w.muzzleZ;
+  const shotIndex = h.shotCount++;
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed);
+  const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
+  item.mag--;
+  const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
+  const cx = Math.cos(center);
+  const cy = Math.sin(center);
+  const wall = traceLine(ctx.map, w.x, w.y, z, cx, cy, 0, w.reach);
+  const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
+  const mx = w.x + cx * muzzle;
+  const my = w.y + cy * muzzle;
+  ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone, ...mountOf(w) });
+
+  let spread = 0;
+  for (const a of rays) spread = Math.max(spread, Math.abs(a - center));
+  let targets = shotTargets(ctx, w, center, spread, action.range);
+  let ears = listeners(ctx, w);
+  const heard = new Set<number>();
+  for (const angle of rays) {
+    const r = traceRay(ctx.map, targets, w.x, w.y, angle, action.range, z);
+    for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {
+      if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
+      heard.add(m.id);
+      ctx.emit("whizz", { soldierId: m.id, shooterId: w.id, x: m.x, y: m.y, distance: m.distance });
+    }
+    // The tracer starts at the muzzle distance along its own ray, so it draws exactly the path that was traced.
+    const start = Math.min(muzzle, r.t);
+    const x0 = w.x + Math.cos(angle) * start;
+    const y0 = w.y + Math.sin(angle) * start;
+    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w) });
+    // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
+    if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
+    if (r.target) {
+      const target = r.target;
+      damageTarget(ctx, target, {
+        attackerId: w.id,
+        source: weapon,
+        damage: falloffDamage(action, r.t),
+        angle,
+        x: r.x,
+        y: r.y,
+        z,
+        distance: r.t,
+      });
+      // A body that just fell no longer stops (or hears) the next pellet.
+      if (!standing(ctx, target)) {
+        targets = targets.filter((t) => t !== target);
+        if (target.kind === "soldier") ears = ears.filter((t) => t.id !== target.id);
+      }
+    } else {
+      emitImpact(ctx, w, weapon, r, angle);
+    }
+  }
+  afterShot(h, action);
+}
+
+/**
+ * A bullet that ended on a solid (its face, where it met it — or its top, had
+ * it come down into one) or, at the end of its range, on the ground under it:
+ * the floor, or the top of a low block it was passing over.
+ */
+function emitImpact(ctx: SimContext, w: Wielder, weapon: WeaponId, r: RayResult, angle: number): void {
+  const map = ctx.map;
+  const hit = r.wall;
+  if (r.end === "wall" && hit) {
+    const incidence = Math.abs(Math.cos(angle) * hit.nx + Math.sin(angle) * hit.ny);
+    ctx.emit("impact", {
+      soldierId: w.id,
+      weapon,
+      x: r.x,
+      y: r.y,
+      z: hit.z,
+      nx: hit.nx,
+      ny: hit.ny,
+      nz: hit.nz,
+      surface: hit.post?.surface ?? map.wallSurface(hit.tx, hit.ty),
+      ricochet: hit.nz === 0 && incidence < RICOCHET_COS,
+      ...mountOf(w),
+    });
+    return;
+  }
+  const tx = Math.floor(r.x);
+  const ty = Math.floor(r.y);
+  const ground = map.heightAt(tx, ty);
+  ctx.emit("impact", {
+    soldierId: w.id,
+    weapon,
+    x: r.x,
+    y: r.y,
+    z: ground,
+    nx: 0,
+    ny: 0,
+    nz: 1,
+    surface: ground > 0 ? map.wallSurface(tx, ty) : map.floorSurface(tx, ty),
+    ricochet: false,
+    ...mountOf(w),
+  });
+}
