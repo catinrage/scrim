@@ -34,5 +34,7 @@ export function modeGroup(current: () => string, go: (href: string) => void = (h
     },
   });
   picker.node.querySelector(".segmented")?.classList.add("segmented--wrap");
+  // Arrow keys and the d-pad move through it without switching (a switch reopens the page): Space, Enter or a click picks.
+  picker.node.dataset.noNudge = "";
   return group("Mode", [picker]);
 }
