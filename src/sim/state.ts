@@ -7,11 +7,11 @@
  * the tracks building on them read and write the same shape.
  */
 import type { DamageSource, GrenadeKind, GunId, Slot, Team, WeaponId } from "./types";
+import { ITEMS } from "./content";
 import { validSkin } from "./skins";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { MAX_HP, SOLDIER_RADIUS } from "./types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
-import { WEAPONS } from "./weapons-data";
 
 /** A gun (or knife) in an inventory slot or on the floor. */
 export interface WeaponItem {
@@ -90,6 +90,9 @@ export interface BotBrain {
   sprayTimer: number;
   /** Daze after a blindness wore off (s): added once to its next reaction. */
   dazeTimer: number;
+  // appended (the crouch round: bots crouch behind low cover and to shoot far, sim/bot-stance.ts)
+  /** Seconds its last stance choice holds before it may change it (no bobbing up and down every tick). */
+  stanceTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -121,6 +124,7 @@ export function createBotBrain(): BotBrain {
     flashY: 0,
     sprayTimer: 0,
     dazeTimer: 0,
+    stanceTimer: 0,
   };
 }
 
@@ -211,7 +215,7 @@ export interface Soldier {
 
   // ------------------------------------------------------ appended (fix round)
   /**
-   * A semi-automatic or bolt press not yet answered (sim/weapons.ts): made
+   * A semi-automatic or bolt press not yet answered (sim/items/trigger.ts): made
    * while the gun cycles, it fires as soon as the cycle ends if Fire is still
    * held, or was let go only in the cycle's last TRIGGER_BUFFER; the shot, a
    * draw or a reload spends it.
@@ -226,6 +230,14 @@ export interface Soldier {
    * respawns and restarts; `Sim.setSkin` changes it.
    */
   skin: number;
+
+  // ------------------------------------------------- appended (the crouch round)
+  /**
+   * How far down it is (sim/stance.ts): 0 standing .. 1 crouched, moving
+   * toward the Crouch button's wish over CROUCH.time. Its eye, chest and
+   * top, its speed, stride and steadiness follow it. 0 again at a respawn.
+   */
+  crouch: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -307,6 +319,9 @@ export interface SimRules {
   visibility: number;
   /** Share of their usual range at which bots hear running footsteps (rain and wind mask them; 1: dry and calm). */
   stepHearing: number;
+  // appended (the crouch round, sim/bot-stance.ts)
+  /** Bots crouch: behind low cover to reload or wait, and still at long range to shoot steadier; they stand to shoot over cover. */
+  botsCrouch: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -329,6 +344,7 @@ export const DEFAULT_RULES: SimRules = {
   windY: DEFAULT_WIND.y,
   visibility: CLEAR_VISIBILITY,
   stepHearing: 1,
+  botsCrouch: true,
 };
 
 export interface SimState {
@@ -376,8 +392,11 @@ export interface SoldierInit {
   skin?: number;
 }
 
-/** A weapon with a full magazine and reserve. */
-export const fullItem = (id: WeaponId): WeaponItem => ({ id, mag: WEAPONS[id].magazine, reserve: WEAPONS[id].reserve });
+/** A weapon with a full magazine and reserve (its definition's; none for a blade). */
+export function fullItem(id: WeaponId): WeaponItem {
+  const ammo = ITEMS.get(id).ammo;
+  return { id, mag: ammo?.magazine ?? 0, reserve: ammo?.reserve ?? 0 };
+}
 
 /** A soldier at rest with the default sandbox loadout (primary, sidearm, knife, one of each grenade). */
 export function createSoldier(id: number, init: SoldierInit): Soldier {
@@ -430,5 +449,6 @@ export function createSoldier(id: number, init: SoldierInit): Soldier {
     spawnPrimary: primary,
     triggerArmed: false,
     skin: validSkin(init.skin),
+    crouch: 0,
   };
 }

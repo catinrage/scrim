@@ -12,7 +12,9 @@
  * InteractDef), stepping in the loose phase; a rack — or an item spawn the
  * map places (sim/placements.ts) — is a `rack`, stepping in the spawners
  * phase. Racks take their ids from the map's range (`World.place`), so they
- * never shift the ids of soldiers and of what they throw and drop.
+ * never shift the ids of soldiers and of what they throw and drop; so do the
+ * first weapons of item spawns. A rack prop's first weapon takes the next id
+ * (`nextId`), as it did before the store; every refill does.
  */
 import { moveCircle } from "./collision";
 import type { SimContext } from "./context";
@@ -109,7 +111,7 @@ export function createRacks(world: World, map: GameMap): void {
   for (const p of map.data.props) {
     if (p.kind !== "rack") continue;
     const weapon = p.weapon ?? RACK_DEFAULTS[world.all(RACK).length % RACK_DEFAULTS.length]!;
-    placeRack(world, { x: p.x, y: p.y, angle: p.rot, prop: p.id, weapon, shelf: RACK_HEIGHT });
+    placeRack(world, { x: p.x, y: p.y, angle: p.rot, prop: p.id, weapon, shelf: RACK_HEIGHT }, false);
   }
 }
 
@@ -123,15 +125,19 @@ export interface RackPlacement {
   readonly shelf: number;
 }
 
-/** A rack (or item spawn) into the world, holding its weapon. */
-export function placeRack(world: World, r: RackPlacement): RackEntity {
+/**
+ * A rack (or item spawn) into the world, holding its weapon — whose id comes
+ * from the map's range too when `mapId` (an item spawn), from `nextId` when
+ * not (a rack prop: the ids the golden logs hold).
+ */
+export function placeRack(world: World, r: RackPlacement, mapId: boolean): RackEntity {
   const rack = world.place(RACK, { x: r.x, y: r.y, z: 0, vx: 0, vy: 0, vz: 0, angle: r.angle, owner: -1, team: -1, prop: r.prop, weapon: r.weapon, shelf: r.shelf, pickup: -1, timer: 0 });
-  fillRack(world, rack);
+  fillRack(world, rack, mapId);
   return rack;
 }
 
-function fillRack(world: World, rack: RackEntity): void {
-  const d = world.spawn(PICKUP, {
+function fillRack(world: World, rack: RackEntity, mapId = false): void {
+  const fields = {
     x: rack.x,
     y: rack.y,
     z: rack.shelf,
@@ -145,7 +151,8 @@ function fillRack(world: World, rack: RackEntity): void {
     spin: 0,
     age: 0,
     rack: rack.id,
-  });
+  };
+  const d = mapId ? world.place(PICKUP, fields) : world.spawn(PICKUP, fields);
   rack.pickup = d.id;
   rack.timer = 0;
 }

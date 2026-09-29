@@ -31,13 +31,14 @@ import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot
 import { visibleEnemy } from "./bot-senses";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
+import { behaviourOf } from "./items/behaviours";
+import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./reload";
-import { activeWeapon } from "./soldiers";
+import { heldDef } from "./soldiers";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { TICK_DT, type GunId, type Slot } from "./types";
-import { WEAPONS, type WeaponDef } from "./weapons-data";
 
 type Span = readonly [number, number];
 
@@ -191,7 +192,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   // Judged before this tick's share is spent, so the first shot never comes before the reaction drawn.
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
-  const def = WEAPONS[activeWeapon(s)];
+  const def = heldDef(s);
   const item = heldItem(s);
   // The burst clock: a shot last tick uses up a round of the burst; an empty burst starts a pause.
   if (b.burstLeft > 0 && s.sinceShot === 0) {
@@ -200,7 +201,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
-  const melee = def.mode === "melee";
+  const melee = def.fire?.kind === "melee";
   const loaded = melee || (item !== null && item.mag > 0 && !isReloading(s));
   const inRange = dist <= (BOT.fireRange[def.id as GunId | "knife"] ?? Infinity);
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && (!melee || dist <= BOT.knifeReach);
@@ -212,7 +213,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing ? BUTTON.Walk : 0;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
-  if (def.scopes && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
+  if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   return {
     move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def),
     aim: exact + error * Math.sin(st.time * BOT.aimSway + s.id * 1.7),
@@ -225,7 +226,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier): Intent {
 }
 
 /** Between bursts: sidestep across the line of fire, closing in or backing off by range. */
-function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: WeaponDef): Vec2 {
+function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef): Vec2 {
   b.strafeTimer -= TICK_DT;
   if (b.strafeTimer <= 0) {
     const r = nextRandom(ctx.state);
@@ -237,7 +238,7 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
   const want = Math.min(BOT.range[def.id as GunId | "knife"] ?? 15, primary ? (BOT.range[primary] ?? Infinity) : Infinity);
   // Out of its gun's reach (or on the sidearm because the primary is) it rushes in, weaving only a little.
   const far = dist > (BOT.fireRange[def.id as GunId | "knife"] ?? Infinity) || (primary !== undefined && dist > want);
-  const approach = far ? 1 : def.mode === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
+  const approach = far ? 1 : def.fire?.kind === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
   const side = far ? b.strafe * 0.3 : b.strafe;
   const mx = -uy * side + ux * approach;
   const my = ux * side + uy * approach;
@@ -302,10 +303,10 @@ function turn(from: number, to: number, max: number): number {
   return wrapAngle(Math.abs(d) <= max ? from + d : from + Math.sign(d) * max);
 }
 
-/** The trigger for this weapon: held for automatic fire, pressed afresh for semi-automatic and bolt. */
+/** The trigger for what is in hand: held down for one that fires while held (automatic fire, a blade), pressed afresh for the rest. */
 function trigger(s: Soldier): number {
-  const mode = WEAPONS[activeWeapon(s)].mode;
-  return mode === "auto" || mode === "pump" || mode === "melee" ? BUTTON.Fire : edge(s, BUTTON.Fire);
+  const fire = heldDef(s).fire;
+  return fire && behaviourOf(fire).botPress(fire) === "hold" ? BUTTON.Fire : edge(s, BUTTON.Fire);
 }
 
 /** A press: the button down this tick only if it was up last tick. */
@@ -316,9 +317,9 @@ const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== rules.bo
 
 /** Out of a fight: reload a gun that is running low. */
 function tidy(s: Soldier, rules: SimRules): number {
-  const def = WEAPONS[activeWeapon(s)];
+  const ammo = heldDef(s).ammo;
   const item = heldItem(s);
-  if (!item || isReloading(s) || item.mag >= def.magazine * BOT.reloadBelow || !canReload(s, def, rules)) return 0;
+  if (!item || !ammo || isReloading(s) || item.mag >= ammo.magazine * BOT.reloadBelow || !canReload(item, ammo, rules)) return 0;
   return edge(s, BUTTON.Reload);
 }
 

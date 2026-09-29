@@ -1,6 +1,6 @@
 /**
  * Grenades in the world (PLAN §4 "Grenades"), once they have left the hand
- * (sim/grenade-hand.ts: pin, hold, throw): entities of the `projectile` kind
+ * (sim/items/throw.ts: pin, hold, throw): entities of the `projectile` kind
  * (sim/world/, foundation §3.3, §3.6), stepping in the projectile phase.
  * As the phase starts the kind gathers the bodies grenades bounce off — the
  * living soldiers and standing dummies, where they stand after this tick's
@@ -22,8 +22,8 @@ import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 // The arc the client draws while a grenade is held (ARCHITECTURE: grenades.ts exports predictArc and throwArc).
 export { predictArc, type ArcPrediction } from "./grenade-physics";
 export { fuseTicks, throwLaunch, type Thrower } from "./grenade-throw";
-// The throw's timings belong to the hand; the rig (client/rig/actions.ts) and the tests read them here.
-export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./grenade-hand";
+// The throw's timings are the grenades' throw actions (content/items-legacy.ts); the rig (client/rig/actions.ts) and the tests read them here.
+export { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./content/items-legacy";
 
 /** Seconds from the throw until it goes off (smoke: until it starts at the latest). */
 export const FUSE: Readonly<Record<GrenadeKind, number>> = { he: 1.6, flash: 1.4, smoke: 1.5 };

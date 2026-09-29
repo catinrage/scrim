@@ -62,7 +62,7 @@ describe("the smoke veil over a point (client/smoke-veil.ts)", () => {
   });
 
   test("whoever fires from inside a cloud is not shown by his own tunnel; what it runs past is", () => {
-    // The sim carves from the shooter's centre (sim/firing.ts): here from (0, 0) south to the rim.
+    // The sim carves from the shooter's centre (sim/items/hitscan.ts): here from (0, 0) south to the rim.
     const own = cloud([{ ax: 0, ay: 0, bx: 0, by: 3.5, radius: CARVE.bullet.radius, at: 5, refill: CARVE.bullet.refill }]);
     expect(soldierVeil([own], 0, 0)).toBeLessThan(0.05);
     expect(soldierVeil([own], 0, 2)).toBeGreaterThan(0.95);

@@ -3,6 +3,8 @@
  * scope, and the fresh loadout a soldier (re)spawns with.
  */
 import type { SimContext } from "./context";
+import { ownHands } from "./items/wielder";
+import { scopeTo } from "./items/zoom";
 import { fullItem, SINCE_SHOT_CAP, type SimRules, type Soldier, type WeaponItem } from "./state";
 import { GRENADE_KINDS, type Slot } from "./types";
 
@@ -27,11 +29,9 @@ export function bestSlot(s: Soldier): Slot {
   return 2;
 }
 
-/** Change the scope level, announcing it. */
+/** Change a soldier's scope level, announcing it. */
 export function setScope(ctx: SimContext, s: Soldier, level: number): void {
-  if (s.scope === level) return;
-  s.scope = level;
-  ctx.emit("scope", { soldierId: s.id, level });
+  if (s.scope !== level) scopeTo(ctx, ownHands(s), level);
 }
 
 /** Primary (if any), sidearm, knife and one of each grenade; every weapon timer at rest. */

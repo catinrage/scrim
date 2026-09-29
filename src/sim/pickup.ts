@@ -8,14 +8,15 @@
  * are sim/drops.ts; which one E reaches is the world's rule for everything E
  * acts on (sim/world/interact.ts), `pickUp` what it does to a weapon.
  */
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
+import { slotOf } from "./items/legacy";
 import { bestSlot, setScope } from "./loadout";
 import { cancelReload } from "./reload";
 import { activeWeapon } from "./soldiers";
 import { fullItem, type Soldier } from "./state";
 import { equip } from "./switching";
-import { WEAPONS } from "./weapons-data";
 import { interact } from "./world/interact";
 
 /** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */
@@ -44,7 +45,7 @@ export function tryPickup(ctx: SimContext, s: Soldier): void {
 
 /** Pick weapon `d` up into its slot, dropping what was there, and raise it (the pickup kind's E, sim/drops.ts PICKUP). */
 export function pickUp(ctx: SimContext, s: Soldier, d: PickupEntity): void {
-  const slot = WEAPONS[d.item.id].slot;
+  const slot = slotOf(ITEMS.get(d.item.id));
   if (slot !== 0 && slot !== 1) return;
   const from = activeWeapon(s);
   cancelReload(ctx, s);

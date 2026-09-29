@@ -5,12 +5,14 @@
 import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import { BUTTON, type Command } from "./command";
+import { ITEMS } from "./content";
 import type { GameMap } from "./game-map";
+import type { ItemDef } from "./items/types";
 import type { SpawnPoint } from "./map-types";
+import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
 import type { WeaponId } from "./types";
 import { MAX_HP } from "./types";
-import { WEAPONS } from "./weapons-data";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -31,9 +33,12 @@ export function activeWeapon(s: Soldier): WeaponId {
   return s.slots[s.activeSlot]?.id ?? "knife";
 }
 
+/** The definition of what is in hand. */
+export const heldDef = (s: Soldier): ItemDef => ITEMS.get(activeWeapon(s));
+
 /** Top speed with the weapon in hand (walking halves it). */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  return WEAPONS[activeWeapon(s)].runSpeed * (walking ? MOVE.walkFactor : 1);
+  return heldDef(s).runSpeed * (walking ? MOVE.walkFactor : 1);
 }
 
 export interface StepInfo {
@@ -93,7 +98,8 @@ export function moveSoldier(
   dt: number,
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
-  const top = maxSpeed(s, s.walking);
+  // Crouched: slower still, walking or not (sim/stance.ts).
+  const top = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false));
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
     steer(s, cmd.moveX, cmd.moveY, top, dt);
   } else {
@@ -129,8 +135,10 @@ export function moveSoldier(
     s.vy = vy * k;
   }
   s.stride += moved;
-  if (s.stride < MOVE.stride) return { moved, step: false };
-  s.stride -= MOVE.stride;
+  // Crouched steps are shorter (sim/stance.ts).
+  const stride = strideOf(s, MOVE.stride);
+  if (s.stride < stride) return { moved, step: false };
+  s.stride -= stride;
   s.foot = s.foot === 0 ? 1 : 0;
   return { moved, step: true };
 }
@@ -156,4 +164,5 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.spread = 0;
   s.recoil = 0;
   s.burst = 0;
+  resetStance(s);
 }

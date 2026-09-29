@@ -9,7 +9,8 @@
 import type { ReloadStage } from "../../sim/state";
 import type { WeaponId } from "../../sim/types";
 import { WEAPONS } from "../../sim/weapons-data";
-import { MAG_STAGES, SHELL_START, stageDuration } from "../../sim/reload";
+import { ITEMS } from "../../sim/content";
+import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/reload";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../../sim/grenades";
 import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys } from "./keys";
@@ -79,7 +80,7 @@ function reloadLayer(r: ReloadAction, now: number): ActionLayer | null {
     return null;
   }
   if (def.reloadKind !== "mag") return null;
-  const dur = Math.max(stageDuration(def, r.stage), 1e-3);
+  const dur = Math.max(stageDuration(reloadOf(ITEMS.get(r.weapon)), r.stage), 1e-3);
   const u = stageOffset(r.stage) + (Math.min(since, dur) / def.reloadTime);
   return magReload(r.weapon, Math.min(u, 1));
 }

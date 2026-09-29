@@ -5,9 +5,9 @@
  */
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { heldItem } from "../sim/loadout";
-import { MAG_STAGES, stageDuration } from "../sim/reload";
+import { MAG_STAGES, reloadOf, stageDuration } from "../sim/reload";
 import { MIN_DEAD_TIME } from "../sim/respawn";
-import { activeWeapon } from "../sim/soldiers";
+import { activeWeapon, heldDef } from "../sim/soldiers";
 import type { SimRules, Soldier } from "../sim/state";
 import { GRENADE_KINDS, MAX_ARMOUR, MAX_HP, type DamageSource, type GrenadeKind, type Slot, type Team, type WeaponId } from "../sim/types";
 import { WEAPONS } from "../sim/weapons-data";
@@ -73,7 +73,7 @@ export function reloadProgress(s: Soldier): number {
     if (stage === s.reloadStage) break;
     before += share * total;
   }
-  const inStage = stageDuration(def, s.reloadStage) - s.reloadTimer;
+  const inStage = stageDuration(reloadOf(heldDef(s)), s.reloadStage) - s.reloadTimer;
   return Math.max(0, Math.min(1, (before + inStage) / total));
 }
 
