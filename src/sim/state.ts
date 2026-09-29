@@ -100,6 +100,13 @@ export interface BotBrain {
   throwStage: number;
   /** Seconds left: for the pin to come out before the throw is given up (stage 1), of the wait for the blast (stage 3). */
   throwTimer: number;
+  // appended (the emplacements: bots man nests and pits, sim/bot-man.ts, sim/bot-operator.ts)
+  /** The emplacement it is on its way to man (an entity id; -1: none). */
+  manGoal: number;
+  /** Seconds before it thinks of manning one again (after it left one, or chose to walk on by). */
+  manCooldown: number;
+  /** Seconds it has manned its gun with nothing to shoot at (it gives up after a while). */
+  manIdle: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -135,6 +142,9 @@ export function createBotBrain(): BotBrain {
     grenadeTimer: 0,
     throwStage: 0,
     throwTimer: 0,
+    manGoal: -1,
+    manCooldown: 0,
+    manIdle: 0,
   };
 }
 

@@ -29,10 +29,12 @@ const M2_SOUND: SoundLook = {
   },
   casing: "brass",
   casingDelay: 0.32,
-  // The box change: heavy parts, low clicks; the charging handle hauled back at the end.
-  reload: { light: 0.62, bolt: "handle" },
+  // The box change: heavy parts, low clicks, the feed cover slammed down on the new belt.
+  reload: { light: 0.6, bolt: "cover" },
   draw: "rifle",
   clatter: 1.6,
+  // Run hot until it locks: the barrel's steam hissing, a tick as it frees.
+  overheat: "steam",
 };
 
 /** The M2 as an item: a long flash, a bright tracer every fourth round, big brass dropping out under it. */
