@@ -42,12 +42,13 @@ import { held, heldDef } from "./items/inventory";
 import { fireOf } from "./items/modes";
 import type { ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
+import { traceLine } from "./hitscan";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
 import { runSpeedOf } from "./items/scoped-speed";
 import { charged } from "./items/trigger";
 import type { BotBrain, SimRules, Soldier } from "./state";
-import { TICK_DT } from "./types";
+import { AIM_HEIGHT, TICK_DT } from "./types";
 
 type Span = readonly [number, number];
 
@@ -138,7 +139,7 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range);
   const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
   const aim = turn(s.aim, intent.aim, BOT.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
-  let buttons = intent.buttons | crouch;
+  let buttons = intent.buttons | crouch | prespin(s, b, target);
   if (intent.fire && Math.abs(angleDiff(aim, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
@@ -210,7 +211,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
   const melee = def.fire?.kind === "melee";
-  const loaded = melee || (item !== null && item.mag > 0 && !isReloading(s));
+  // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile.)
+  const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
   const inRange = dist <= hints.fireRange;
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints);
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, hints.burst);
@@ -257,6 +259,8 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
 
 function search(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
   b.lostTimer += TICK_DT;
+  const suppressing = suppression(ctx, s, b);
+  if (suppressing) return suppressing;
   if (b.lostTimer >= BOT.searchTime) {
     toPatrol(b);
     return patrol(ctx, s, b);
@@ -272,6 +276,40 @@ function search(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
     return calm(s, s.aim + BOT.lookRate * TICK_DT, ZERO);
   }
   return walk(s, nav);
+}
+
+/**
+ * Suppressive fire (a machine gun's hints, `suppress`): for a moment after its foe went out of sight, a bot keeps
+ * the trigger down where it was last seen or heard — standing, turning onto the spot — if it can reach it and a
+ * wall in front does not stop the rounds within a few metres. Null: it searches as any bot does.
+ */
+function suppression(ctx: SimContext, s: Soldier, b: BotBrain): Intent | null {
+  const def = heldDef(s);
+  const hints = hintsOf(def);
+  const item = heldItem(s);
+  if (!hints.suppress || b.lostTimer > hints.suppress || b.targetId < 0 || !ctx.state.rules.botsFire) return null;
+  if (!item || item.mag <= 0 || item.locked || isReloading(s) || s.drawTimer > 0) return null;
+  const dx = b.lastKnownX - s.x;
+  const dy = b.lastKnownY - s.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < SUPPRESS_CLEAR || dist > hints.fireRange) return null;
+  const exact = Math.atan2(dy, dx);
+  if (traceLine(ctx.map, s.x, s.y, AIM_HEIGHT, dx / dist, dy / dist, 0, SUPPRESS_CLEAR)) return null;
+  return { move: ZERO, aim: exact, aimDist: dist, fire: true, exact, tolerance: 0.06, buttons: 0 };
+}
+
+/** Suppressive fire needs this much open line ahead (m): a bot never empties a belt into the wall at its elbow. */
+const SUPPRESS_CLEAR = 3;
+
+/**
+ * An item that spins up first (the M134) kept spinning on Alt while a bot expects contact: a foe in sight, or one
+ * lost or heard within its hints' `prespin` seconds — so its first round goes as soon as it has a shot.
+ */
+function prespin(s: Soldier, b: BotBrain, target: Soldier | null): number {
+  const def = heldDef(s);
+  const wait = hintsOf(def).prespin;
+  if (!def.spin || def.spin.by === "fire" || !wait) return 0;
+  return target !== null || (b.mode === "search" && b.lostTimer < wait) ? BUTTON.Alt : 0;
 }
 
 function patrol(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
