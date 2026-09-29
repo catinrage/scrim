@@ -42,6 +42,8 @@ export interface Thrower {
   readonly y: number;
   readonly aim: number;
   readonly aimDist: number;
+  /** Release height (m; the crouch round): lower crouched (sim/stance.ts `throwHeight`); absent, THROW.height. */
+  readonly z?: number;
 }
 
 /** Ticks until a grenade thrown now goes off: its fuse runs down one tick at a time and it goes off at 0. */
@@ -50,45 +52,49 @@ export const fuseTicks = (seconds: number): number => Math.max(0, Math.ceil(seco
 /** How far a throw is aimed (m): the aim distance, within [0, THROW.maxRange]. */
 export const throwDistance = (aimDist: number): number => Math.min(THROW.maxRange, Math.max(0, Number.isFinite(aimDist) ? aimDist : 0));
 
-/** The body leaving the hand at (x, y) along `aim` at `speed` m/s (THROW's pitch and height). */
-export function launchAt(x: number, y: number, aim: number, speed: number): GrenadeBody {
+/** The body leaving the hand at (x, y), `z` up (THROW.height), along `aim` at `speed` m/s (THROW's pitch). */
+export function launchAt(x: number, y: number, aim: number, speed: number, z: number = THROW.height): GrenadeBody {
   const h = speed * Math.cos(THROW.pitch);
-  return { x, y, z: THROW.height, vx: Math.cos(aim) * h, vy: Math.sin(aim) * h, vz: speed * Math.sin(THROW.pitch), resting: false };
+  return { x, y, z, vx: Math.cos(aim) * h, vy: Math.sin(aim) * h, vz: speed * Math.sin(THROW.pitch), resting: false };
 }
 
 /**
  * Where a throw at `speed` from (x, y) along `aim` ends on open flat ground
  * (m along the aim): at rest, or where it is once `seconds` (its fuse) run out.
  */
-export function flatReach(map: PhysicsMap, x: number, y: number, aim: number, speed: number, seconds: number): number {
-  return reachOn(flatGround(map), x, y, aim, speed, fuseTicks(seconds));
+export function flatReach(map: PhysicsMap, x: number, y: number, aim: number, speed: number, seconds: number, z: number = THROW.height): number {
+  return reachOn(flatGround(map), x, y, aim, speed, fuseTicks(seconds), z);
 }
 
-/** The launch speed (m/s) that ends a throw `dist` m along the aim on open flat ground within `seconds`. */
-export function throwSpeed(map: PhysicsMap, x: number, y: number, aim: number, dist: number, seconds: number): number {
+/**
+ * The launch speed (m/s) that ends a throw `dist` m along the aim on open flat ground within `seconds`, released `z`
+ * up (a crouched thrower's hand is lower: the throw is a little stronger to land in the same spot).
+ */
+export function throwSpeed(map: PhysicsMap, x: number, y: number, aim: number, dist: number, seconds: number, z: number = THROW.height): number {
   const flat = flatGround(map);
   const ticks = fuseTicks(seconds);
   const target = throwDistance(dist);
-  if (reachOn(flat, x, y, aim, THROW.maxSpeed, ticks) <= target) return THROW.maxSpeed;
+  if (reachOn(flat, x, y, aim, THROW.maxSpeed, ticks, z) <= target) return THROW.maxSpeed;
   let lo = 0;
   let hi: number = THROW.maxSpeed;
   for (let i = 0; i < THROW.solveSteps; i++) {
     const mid = (lo + hi) / 2;
-    if (reachOn(flat, x, y, aim, mid, ticks) < target) lo = mid;
+    if (reachOn(flat, x, y, aim, mid, ticks, z) < target) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
 }
 
-/** The launch of a grenade thrown at the thrower's aim point, `seconds` being its fuse. */
+/** The launch of a grenade thrown at the thrower's aim point, `seconds` being its fuse, from its hand (`Thrower.z`). */
 export function throwLaunch(map: PhysicsMap, t: Thrower, seconds: number): GrenadeBody {
-  return launchAt(t.x, t.y, t.aim, throwSpeed(map, t.x, t.y, t.aim, t.aimDist, seconds));
+  const z = t.z ?? THROW.height;
+  return launchAt(t.x, t.y, t.aim, throwSpeed(map, t.x, t.y, t.aim, t.aimDist, seconds, z), z);
 }
 
 // ------------------------------------------------------------------ internals
 
-function reachOn(flat: PhysicsMap, x: number, y: number, aim: number, speed: number, ticks: number): number {
-  const b = launchAt(x, y, aim, speed);
+function reachOn(flat: PhysicsMap, x: number, y: number, aim: number, speed: number, ticks: number, z: number): number {
+  const b = launchAt(x, y, aim, speed, z);
   for (let i = 0; i < ticks && !b.resting; i++) stepGrenadeBody(flat, b);
   return (b.x - x) * Math.cos(aim) + (b.y - y) * Math.sin(aim);
 }

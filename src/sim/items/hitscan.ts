@@ -7,15 +7,19 @@
  * A bullet through a smoke cloud carves a tunnel along its line
  * (`smokeCarve`, sim/smoke-carve.ts).
  *
- * Bullets fly level at the wielder's muzzle height (a soldier's chest,
- * AIM_HEIGHT) under the one line rule (sim/hitscan.ts `traceLine`): over
- * crates, sandbags and low walls, into walls, tall blocks and thin posts
- * (palm trunks, the floodlight's pole). One that runs out of range over a
- * low block comes down on its top.
+ * Bullets leave the wielder's muzzle height (a soldier's chest: AIM_HEIGHT
+ * standing, lower crouched, sim/stance.ts) and go chest to chest
+ * (sim/shot-line.ts `traceShot`) under the one line rule (sim/hitscan.ts
+ * `traceLine`): level between standing soldiers — over crates, sandbags and
+ * low walls, into walls, tall blocks and thin posts (palm trunks, the
+ * floodlight's pole) — and down to a crouched body's chest, or up from a
+ * crouched shooter's, which a low wall in between then stops. One that runs
+ * out of range over a low block comes down on its top.
  */
 import type { SimContext } from "../context";
 import { damageTarget, falloffDamage } from "../damage";
-import { nearMisses, traceLine, traceRay, type RayResult } from "../hitscan";
+import { nearMisses, traceLine, type RayResult } from "../hitscan";
+import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
 import { afterShot, coneOf, shotDirections } from "../spread";
 import type { WeaponItem } from "../state";
@@ -46,7 +50,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = weaponId(def);
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed);
+  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), def.runSpeed, w.steady);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   item.mag--;
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
@@ -64,7 +68,8 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   let ears = listeners(ctx, w);
   const heard = new Set<number>();
   for (const angle of rays) {
-    const r = traceRay(ctx.map, targets, w.x, w.y, angle, action.range, z);
+    // Chest to chest (sim/shot-line.ts): level between standing soldiers, down to a crouched one's chest, up from one's own.
+    const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range);
     for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {
       if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
       heard.add(m.id);
@@ -74,7 +79,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const start = Math.min(muzzle, r.t);
     const x0 = w.x + Math.cos(angle) * start;
     const y0 = w.y + Math.sin(angle) * start;
-    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w) });
+    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
     if (ctx.state.smokes.length > 0) carveBullet(ctx, w.x, w.y, r.x, r.y);
     if (r.target) {
@@ -86,7 +91,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
         angle,
         x: r.x,
         y: r.y,
-        z,
+        z: r.z,
         distance: r.t,
       });
       // A body that just fell no longer stops (or hears) the next pellet.

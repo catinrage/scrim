@@ -54,6 +54,12 @@ export interface SimEventMap {
     /** Bright tracer round (every Nth). */
     tracer: boolean;
     end: "wall" | "floor" | "body" | "range";
+    /**
+     * Height of its line where it stopped (appended, the crouch round: rounds
+     * go chest to chest, sim/shot-line.ts): a body's chest, where a solid met
+     * it; `z` (level) at its range.
+     */
+    z1?: number;
     /** The mount it came from (see the header). */
     mountId?: number;
   };

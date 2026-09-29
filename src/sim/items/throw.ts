@@ -16,6 +16,7 @@
  */
 import type { SimContext } from "../context";
 import { THROW, throwLaunch } from "../grenade-throw";
+import { throwHeight } from "../stance";
 import { FUSE, spawnGrenade, type ProjectileEntity } from "../grenades";
 import { bestSlot, ownsSlot } from "../loadout";
 import type { SimRules, Soldier } from "../state";
@@ -67,7 +68,8 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, action: Th
   // The grenade on the belt that is in hand, and what flies.
   const kind = s.grenadeKind;
   const flies = grenadeKind(action.projectile);
-  const b = throwLaunch(ctx.map, w, FUSE[flies]);
+  // From the hand: lower crouched (sim/stance.ts), THROW.height standing.
+  const b = throwLaunch(ctx.map, { x: w.x, y: w.y, aim: w.aim, aimDist: w.aimDist, z: throwHeight(s, THROW.height) }, FUSE[flies]);
   const spinRate = THROW_SPIN * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
   const g = spawnGrenade(ctx, { kind: flies, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, fuse: FUSE[flies], spinRate });
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });

@@ -12,6 +12,7 @@
  *   fills one scratch object for a soldier's own hands each tick (no
  *   allocation). It is valid until the next `wielderOf` call: never keep it.
  */
+import { chestHeight, steadiness } from "../stance";
 import type { ReloadStage, Soldier } from "../state";
 import { AIM_HEIGHT, type Team } from "../types";
 
@@ -58,7 +59,7 @@ export interface Wielder extends Hands {
   readonly aimDist: number;
   /** Height of the aim point (m): the chest today (bullets fly level); `Command.aimZ` later (P3c). */
   readonly aimZ: number;
-  /** Height a round leaves from (m): a standing soldier's chest (AIM_HEIGHT); a turret's barrel. */
+  /** Height a round leaves from (m): a soldier's chest (AIM_HEIGHT standing, lower crouched: sim/stance.ts); a turret's barrel. */
   readonly muzzleZ: number;
   /** How far in front of the centre the muzzle is (m): MUZZLE_DISTANCE; a barrel's length. */
   readonly reach: number;
@@ -68,6 +69,9 @@ export interface Wielder extends Hands {
    * ammunition). Only the throw reads it.
    */
   readonly soldier: Soldier | null;
+  // appended (the crouch round)
+  /** The share of its standing spread (base and bloom) a round leaves with: 1 standing or on a mount, less crouched (sim/stance.ts). */
+  readonly steady: number;
 }
 
 /** A soldier's own hands, for soldier-level code (a switch, a pickup, death): allocates, so never every tick. */
@@ -110,6 +114,7 @@ const scratch: Scratch = {
   muzzleZ: 0,
   reach: 0,
   soldier: null,
+  steady: 1,
 };
 
 /** A soldier's own hands as a wielder: the one scratch object, filled from the soldier as it stands now. */
@@ -127,8 +132,10 @@ export function wielderOf(s: Soldier): Wielder {
   w.aim = s.aim;
   w.aimDist = s.aimDist;
   w.aimZ = AIM_HEIGHT;
-  w.muzzleZ = AIM_HEIGHT;
+  // A crouched soldier's hands are lower, and steadier (sim/stance.ts); standing, exactly AIM_HEIGHT and 1.
+  w.muzzleZ = chestHeight(s);
   w.reach = MUZZLE_DISTANCE;
   w.soldier = s;
+  w.steady = steadiness(s);
   return w;
 }
