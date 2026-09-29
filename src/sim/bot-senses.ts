@@ -112,7 +112,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
     // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
-    if (!soldiersSee(ctx.map, st.smokes, s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
     bestScore = score;
   }

@@ -66,7 +66,7 @@ async function bench(page: Page, label: string, snap: (name: string) => Promise<
 async function counts(page: Page): Promise<string> {
   return (await run(
     page,
-    `(() => { const g = __echo.game; g.render(); const s = g.stats; return JSON.stringify({ lights: s.lights, entities: s.entities, particles: s.particles, soldiers: g.sim.state.soldiers.filter((x) => x.alive).length, smokes: g.sim.state.smokes.length }); })()`,
+    `(() => { const g = __echo.game; g.render(); const s = g.stats; return JSON.stringify({ lights: s.lights, entities: s.entities, particles: s.particles, soldiers: g.sim.state.soldiers.filter((x) => x.alive).length, smokes: g.sim.world.sightBlockers().length }); })()`,
   )) as string;
 }
 

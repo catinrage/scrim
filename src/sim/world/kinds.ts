@@ -9,6 +9,7 @@
  * import half the sim (a pickup's E, a grenade's blast), and some of that
  * leads back here, so at load time a kind may not be defined yet.
  */
+import { AREA } from "../areas/area";
 import { PICKUP, RACK } from "../drops";
 import { DUMMY } from "../dummies";
 import { PROJECTILE } from "../projectiles/projectile";
@@ -30,6 +31,7 @@ function fill(): void {
   add(RACK);
   add(DUMMY);
   add(PROJECTILE);
+  add(AREA);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

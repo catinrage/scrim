@@ -9,6 +9,7 @@ import type { MapDef } from "../src/sim/map-types";
 import { carveAside } from "../src/client/systems/effects-carve";
 import type { CarveView } from "../src/render/frame";
 import { harness, kinds } from "./effects-fixtures";
+import { addCloud } from "./world-fixtures";
 
 /** A small yard split by a wall at x = 6 (a wall-height column the blast cannot cross). */
 const WALLED: MapDef = {
@@ -45,18 +46,18 @@ describe("a cloud's puffs and its holes", () => {
   test("a bullet's tunnel throws wisps off its walls; a blast's hole a ring of smoke racing out", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
-    h.ctx.sim.state.smokes.push({ id: 90, x: me.x + 6, y: me.y, age: 5, duration: 15, radius: 3.5, carves: [] });
-    h.emit("smokeCarve", { smokeId: 90, source: "bullet", ax: me.x + 2.5, ay: me.y, bx: me.x + 9.5, by: me.y, radius: 0.45, refill: 1.75 });
+    const cloud = addCloud(h.ctx.sim, { x: me.x + 6, y: me.y, age: 5, duration: 15, radius: 3.5 });
+    h.emit("smokeCarve", { smokeId: cloud.id, source: "bullet", ax: me.x + 2.5, ay: me.y, bx: me.x + 9.5, by: me.y, radius: 0.45, refill: 1.75 });
     const wisps = kinds(h.ctx.lit).get(LIT_KIND.Smoke) ?? 0;
     expect(wisps).toBeGreaterThan(8);
-    h.emit("smokeCarve", { smokeId: 90, source: "blast", ax: me.x + 6, ay: me.y, bx: me.x + 6, by: me.y, radius: 4.5, refill: 3 });
+    h.emit("smokeCarve", { smokeId: cloud.id, source: "blast", ax: me.x + 6, ay: me.y, bx: me.x + 6, by: me.y, radius: 4.5, refill: 3 });
     expect((kinds(h.ctx.lit).get(LIT_KIND.Smoke) ?? 0) - wisps).toBeGreaterThan(12);
   });
 
   test("the cloud's own puffs are drawn as carved smoke", () => {
     const h = harness();
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
-    h.ctx.sim.state.smokes.push({ id: 91, x: me.x + 5, y: me.y, age: 5, duration: 15, radius: 3.5, carves: [] });
+    addCloud(h.ctx.sim, { x: me.x + 5, y: me.y, age: 5, duration: 15, radius: 3.5 });
     const view = h.build();
     let carved = 0;
     for (let i = 0; i < view.lit.count; i++) if (Math.floor(view.lit.data[i * 12 + 11]! + 0.001) === LIT_KIND.CarvedSmoke) carved++;
