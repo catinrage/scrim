@@ -34,6 +34,8 @@ import { GasPass } from "./gas";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
+import { compilesWithFxc } from "./backend";
+import { partDepth, SceneTrace } from "./scene-trace";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
@@ -104,6 +106,8 @@ export class Renderer {
   private readonly bodyScratch: BodyScratch;
   /** The pixel box of the body being drawn in passes (reused). */
   private readonly bodyBox: PixelBox = { x: 0, y: 0, w: 0, h: 0 };
+  /** FXC's backend: the part each pixel's ray meets, cast once for the scene's parts (render/scene-trace.ts). */
+  private readonly sceneTrace: SceneTrace;
   private level: LevelTextures | null = null;
   width = 1;
   height = 1;
@@ -178,7 +182,8 @@ export class Renderer {
     this.glowStream = this.createParticleStream();
     this.litStream = this.createParticleStream();
 
-    this.programs = new RendererPrograms(gl, this.parallel, options, (p) => this.bindWorldSamplers(p));
+    // The program set by the compiler that builds it (render/backend.ts): small programs for FXC, whole ones elsewhere.
+    this.programs = new RendererPrograms(gl, this.parallel, options, (p) => this.bindWorldSamplers(p), options.fxc ?? compilesWithFxc(this.info.renderer));
     // Hooks register their own programs here.
     const registry: ProgramRegistry = this.programs;
     this.occlusion = new OcclusionMap(gl, registry);
@@ -190,6 +195,7 @@ export class Renderer {
     this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     this.bodyScratch = new BodyScratch(gl);
+    this.sceneTrace = new SceneTrace(gl);
     this.programs.start();
 
     this.hdr = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true);
@@ -450,17 +456,22 @@ export class Renderer {
     const { gl, timer } = this;
     const main = target === this.hdr;
     if (main) timer.begin("scene");
-    target.bind();
+    gl.bindVertexArray(this.emptyVao);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
-    gl.clearDepth(1);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.bindVertexArray(this.emptyVao);
-    // The scene's parts, each its own surfaces (the others discarded): every pixel written once.
-    for (const p of this.scenePrograms) {
-      p.use();
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.handle : null;
+    const sceneDepth = this.programs.sceneDepth?.handle;
+    if (trace && sceneDepth) this.drawSceneParts(target, trace, sceneDepth);
+    else {
+      // The whole scene in one program (every backend but FXC's; or perf-debug's variant): it writes its depth.
+      target.bind();
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      for (const p of this.scenePrograms) {
+        p.use();
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
 
     // Everything else is depth-tested and blended: premultiplied (alpha) or added (glow).
@@ -512,6 +523,35 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
+  }
+
+  /**
+   * The scene in parts (FXC's backend: render/scene-trace.ts): the trace casts each pixel's ray once, writing its part
+   * as its depth and keeping the scene's depth; each part's program is drawn at its part's depth, tested for equality
+   * (only its own pixels are shaded); then the scene's depth is written, colour masked. Leaves `target` bound.
+   */
+  private drawSceneParts(target: RenderTarget, trace: Program, sceneDepth: Program): void {
+    const { gl } = this;
+    const depths = this.sceneTrace.begin(target);
+    trace.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    target.bind();
+    gl.depthFunc(gl.EQUAL);
+    gl.depthMask(false);
+    this.scenePrograms.forEach((p, k) => {
+      gl.depthRange(partDepth(k), partDepth(k));
+      p.use();
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
+    gl.depthRange(0, 1);
+    gl.depthFunc(gl.ALWAYS);
+    gl.depthMask(true);
+    gl.colorMask(false, false, false, false);
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.sceneTrace);
+    gl.bindTexture(gl.TEXTURE_2D, depths);
+    sceneDepth.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.colorMask(true, true, true, true);
   }
 
   /**

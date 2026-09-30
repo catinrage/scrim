@@ -30,6 +30,11 @@ export const TEX_UNIT = {
   heat: 14,
   /** The body scratch (render/body-scratch.ts): a body drawn in passes hands its surface on through it. */
   bodyScratch: 15,
+  /**
+   * The scene trace's depth (render/scene-trace.ts, FXC's backend), on the body scratch's unit (the 16th and last):
+   * the scene is drawn before any body, and a body binds its scratch before it reads it.
+   */
+  sceneTrace: 15,
 } as const;
 
 export const HEADER = /* glsl */ `#version 300 es

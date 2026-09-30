@@ -60,7 +60,10 @@ async function boot(): Promise<void> {
   loading.show("Starting the graphics…", 0.02);
   await nextFrame();
   try {
-    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh() }));
+    // `?fxc=1` / `?fxc=0` (debug): FXC's program set or every other backend's, whatever the GPU (render/backend.ts).
+    const fxc = params.get("fxc");
+    const programSet = fxc === "1" ? { fxc: true } : fxc === "0" ? { fxc: false } : {};
+    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), ...programSet }));
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err));
     return;
