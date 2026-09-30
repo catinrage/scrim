@@ -7,7 +7,8 @@
  *
  * A model's row: MODEL_HEADER texels, then PART_TEXELS per part.
  *   H0  part count, bore (the barrel's height over the grip), flags (bit 0: lies as a legacy weapon; bit 1: a vehicle's
- *       hull, reading its steering, embers, livery and scorch from uExtra[1] and [2]), 0
+ *       hull, reading its steering, embers, livery and scorch from uExtra[1] and [2]), the steps of the shader's loop
+ *       over its parts (modelSteps: a step a part, a cluster's a step a tube)
  *   H1  bounds min x, y, z, bound radius (half the bounds' diagonal)
  *   H2  bounds max x, y, z, the reach from the origin (the farthest corner of the bounds: any turn stays inside it)
  *   H3  rest: legacy grip offset `mid`, rest roll, contact shadow half length, half width
@@ -210,13 +211,21 @@ function putMaterial(out: Float32Array, m: MaterialDef, index: number): void {
   out.set([...m.albedo, m.spec, m.gloss, FINISH[m.finish], m.wear, m.grain, ...m.wearTo, m.clear ?? 0, ...m.glow, 0], o);
 }
 
+/**
+ * The steps render/glsl/model.ts drawModel's loop takes over a model's parts at most (H0.w): one a part, and a
+ * cluster one a tube (its count: P4.y, as the shader reads it; one when it has none).
+ */
+export function modelSteps(m: ModelDef): number {
+  return m.parts.reduce((sum, p) => sum + (p.shape === "cluster" ? Math.max(Math.round(p.n ?? 0), 1) : 1), 0);
+}
+
 function putModel(out: Float32Array, m: ModelDef, row: number, materials: ReadonlyMap<string, number>): void {
   const o = row * ATLAS_WIDTH * 4;
   const b = modelBounds(m);
   const radius = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2;
   const legacy = m.rest?.legacy;
   const held = m.held;
-  out.set([m.parts.length, m.anchors?.bore ?? 0, (legacy ? 1 : 0) + (m.vehicle ? 2 : 0), 0], o);
+  out.set([m.parts.length, m.anchors?.bore ?? 0, (legacy ? 1 : 0) + (m.vehicle ? 2 : 0), modelSteps(m)], o);
   out.set([...b.min, radius], o + 4);
   out.set([...b.max, originReach(b)], o + 8);
   out.set([legacy?.mid ?? 0, m.rest?.roll ?? 0, legacy?.shadow[0] ?? 0, legacy?.shadow[1] ?? 0], o + 12);

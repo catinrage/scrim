@@ -209,7 +209,19 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   ivec4 mask = ivec4(0);
   for (int k = k0; k <= k1; k++) mask |= ivec4(mdl(row, BIN_TEXEL + k) + 0.5);
   int n = int(head.x + 0.5);
-  for (int i = 0; i < n; i++) {
+  // Every part in order, a cluster's tubes one after another, in one loop: a step a part, or a tube of a cluster
+  // (FXC, ANGLE's D3D compiler, took a third longer over the tubes' loop nested in the parts'). \`part\`, \`tube\`:
+  // what the next step draws; H0.w: the steps a model takes at most (render/model-atlas.ts).
+  int steps = int(head.w + 0.5);
+  int part = 0;
+  int tube = 0;
+  for (int iter = 0; iter < steps; iter++) {
+    if (part >= n) break;
+    // This step's part and tube; the next step's: the next part, unless this cluster has tubes left (below).
+    int i = part;
+    int t = tube;
+    part++;
+    tube = 0;
     if (((mask[i >> 4] >> (i & 15)) & 1) == 0) continue;
     int base = MODEL_HEADER + i * PART_TEXELS;
     vec4 p0 = mdl(row, base);
@@ -267,8 +279,9 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       vec3 pf = max(pa, pb);
       float top = min(min(pf.x, pf.y), pf.z);
       if (max(max(pn.x, pn.y), pn.z) > top) continue;
-      // Wholly under a surface already opaque here (a magazine under its receiver, written after it): hidden.
-      if (s.a > 0.999 && top < s.h - 0.004) continue;
+      // Wholly under a surface already opaque here (a magazine under its receiver, written after it): hidden. (Judged
+      // before a cluster's first tube, for all of them.)
+      if (t == 0 && s.a > 0.999 && top < s.h - 0.004) continue;
     }
     int shape = code & 15;
     if (shape == SHAPE_CUSTOM) {
@@ -300,12 +313,17 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     int mtl = (code >> 4) & 63;
     int detail = (code >> 14) & 15;
     int count = shape == SHAPE_CLUSTER ? int(p4.y + 0.5) : 1;
-    for (int k = 0; k < count; k++) {
+    if (t >= count) continue;
+    if (t + 1 < count) {
+      part = i;
+      tube = t + 1;
+    }
+    {
       vec3 cr0 = pr;
       int sub = shape;
       if (shape == SHAPE_CLUSTER) {
-        // Tube k of the cluster, turned round its axis by the spin.
-        float a = anim.z + 6.2832 * float(k) / float(count);
+        // Tube t of the cluster, turned round its axis by the spin.
+        float a = anim.z + 6.2832 * float(t) / float(count);
         cr0 -= vec3(0.0, cos(a), sin(a)) * p2.w;
         sub = SHAPE_TUBE;
       }

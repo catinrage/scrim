@@ -19,6 +19,8 @@ describe("the soldier drawn in passes (load performance)", () => {
       expect(fs.includes("#define SURF_IN")).toBe(k > 0);
     });
     expect(next).toBe(SOLDIER_SEGMENTS);
+    // The last pass lays no part: it only lights (the lighting in a program of its own).
+    expect(define(SOLDIER_FS, "SEG_FROM")).toBe(SOLDIER_SEGMENTS);
     // The whole soldier in one program: every stretch, no scratch.
     expect(define(SOLDIER_WHOLE_FS, "SEG_FROM")).toBe(0);
     expect(define(SOLDIER_WHOLE_FS, "SEG_TO")).toBe(SOLDIER_SEGMENTS);

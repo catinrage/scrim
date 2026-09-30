@@ -14,6 +14,7 @@ import {
   MAX_PARTS,
   MODEL_HEADER,
   modelBounds,
+  modelSteps,
   packAtlas,
   PART_TEXELS,
   partCode,
@@ -49,7 +50,7 @@ describe("the model atlas", () => {
 
   test("a legacy weapon's header: one custom part, its bore, the old lying rule and magazine", () => {
     const row = modelRow("legacy-carbine");
-    expect(texel(row, 0)).toEqual([1, Math.fround(0.05), 1, 0]);
+    expect(texel(row, 0)).toEqual([1, Math.fround(0.05), 1, 1]);
     expect(texel(row, 3)).toEqual([Math.fround(0.11), 0, Math.fround(0.45), Math.fround(0.035)]);
     expect(texel(row, 4)[0]).toBe(Math.fround(0.07));
     const part = texel(row, MODEL_HEADER + 4);
@@ -59,6 +60,16 @@ describe("the model atlas", () => {
     expect(texel(modelRow("legacy-sidearm"), 0)[1]).toBe(Math.fround(0.045));
     expect(texel(modelRow("legacy-knife"), 0)[1]).toBe(0);
     expect(texel(modelRow("legacy-knife"), 4)[0]).toBe(0);
+  });
+
+  test("H0.w: the steps of the shader's loop over the parts, a cluster's a step a tube", () => {
+    const clustered = MODELS.all.filter((m) => m.parts.some((p) => p.shape === "cluster"));
+    expect(clustered.length).toBeGreaterThan(0);
+    for (const m of MODELS.all) {
+      const tubes = m.parts.reduce((sum, p) => sum + (p.shape === "cluster" ? Math.max(p.n ?? 0, 1) - 1 : 0), 0);
+      expect(modelSteps(m)).toBe(m.parts.length + tubes);
+      expect(texel(modelRow(m.id), 0)[3]).toBe(modelSteps(m));
+    }
   });
 
   test("the legacy weapons carry the rig's anchors", () => {
