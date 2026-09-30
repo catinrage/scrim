@@ -19,6 +19,7 @@
 import { ITEMS, SUPPLIES } from "../content";
 import type { SimContext } from "../context";
 import { tilesClear } from "../los";
+import { restockMounts } from "../seats/restock";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
@@ -64,6 +65,8 @@ function restockRounds(ctx: SimContext, s: Soldier, _box: SupplyEntity, def: Sup
 /** Every restock by id (code, append-only): what a crate's `stocks` may name. */
 export const RESTOCKS: Readonly<Record<string, Restock>> = {
   rounds: { soldier: restockRounds },
+  // An emplacement's belts and shells (sim/seats/restock.ts).
+  mounts: { entity: (ctx, e, _box, def) => restockMounts(ctx, e, def.need) },
 };
 
 const near: number[] = [];
@@ -88,7 +91,7 @@ function stepSupply(ctx: SimContext, box: SupplyEntity): void {
     if (!tilesClear(ctx.map, box.x, box.y, s.x, s.y)) continue;
     for (const id of def.stocks) if (RESTOCKS[id]?.soldier?.(ctx, s, box, def)) spend(ctx, box, s.id, id);
   }
-  // Things within reach (an emplacement, a mortar pit: none yet), for the restocks that serve them.
+  // Things within reach (an MG nest, a mortar pit: "mounts"), for the restocks that serve them.
   if (!def.stocks.some((id) => RESTOCKS[id]?.entity)) return;
   for (const id of ctx.world.near(box.x, box.y, def.reach, LAYER.Body | LAYER.Interact, near)) {
     const e = ctx.world.get(id);

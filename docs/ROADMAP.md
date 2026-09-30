@@ -438,7 +438,8 @@ run in parallel.
   shells, the loader fetching the next; the launch's flash, smoke and dust ring, the clank and thoomp; the shell's streak
   and gathering shadow; the crater's earth, dust and scorch. Bots shell what their team has spotted, never onto their
   friends, with the same dispersion. Dust Valley's three pits are real ([sim-mortar](../tests/sim-mortar.test.ts),
-  [mortar-client](../tests/mortar-client.test.ts)). Not yet: an illumination round, a gun shield, resupply
+  [mortar-client](../tests/mortar-client.test.ts)). An ammo box's crate restocks a nest or a pit
+  (`sim/seats/restock.ts`). Not yet: an illumination round, a gun shield
 - [ ] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down)
 
 ### Phase 8 — Vehicles

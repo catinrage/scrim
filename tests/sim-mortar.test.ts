@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON, type Command } from "../src/sim/command";
 import { ITEMS, PROJECTILES } from "../src/sim/content";
 import { MORTAR_PIT } from "../src/sim/content/emplacements";
+import { AMMO_CRATE } from "../src/sim/content/items-equipment";
 import { dispersionAt } from "../src/sim/items/dispersion";
 import type { ProjectileAction } from "../src/sim/items/types";
 import { arcRange, flightTime } from "../src/sim/projectiles/arc";
@@ -16,6 +17,7 @@ import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { pivotOf } from "../src/sim/seats/mount";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
+import { SUPPLY } from "../src/sim/supply/supply";
 import { emplacement, LONG_PIT, mortarSim, pressUse } from "./emplacement-fixtures";
 import { addAt, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 
@@ -178,6 +180,29 @@ describe("shells", () => {
     expect(gap).toBeCloseTo(3, 1);
     expect(of(log, "reload").some((r) => r.weapon === "m252" && r.stage === "start")).toBe(true);
     expect(e.mounts[0]!.item.reserve).toBeLessThan(24);
+  });
+
+  test("an ammo box's crate by the pit restocks its shells (one use); not a stack nearly full; nothing with infinite ammo", () => {
+    const put = (sim: Sim, left = AMMO_CRATE.uses) =>
+      sim.world.spawn(SUPPLY, { x: LONG_PIT.x - 1.5, y: LONG_PIT.y + 1, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 0, def: AMMO_CRATE.id, left, age: 0, empty: 0 });
+    const sim = mortarSim();
+    const tube = emplacement(sim, "mortar-pit").mounts[0]!.item;
+    tube.mag = 3;
+    tube.reserve = 0;
+    const box = put(sim);
+    const log = runTicks(sim, 2);
+    expect(of(log, "supply")).toEqual([expect.objectContaining({ entityId: box.id, to: emplacement(sim, "mortar-pit").id, stock: "mounts", left: AMMO_CRATE.uses - 1 })]);
+    expect(tube).toMatchObject({ mag: 12, reserve: 24 });
+    // A few shells short (under a fifth of the 36): the crate keeps its use.
+    tube.mag = 7;
+    expect(of(runTicks(sim, 8), "supply")).toHaveLength(0);
+    // The sandbox's infinite ammo: nothing to restock.
+    const free = mortarSim({ rules: { infiniteAmmo: true } });
+    const freeTube = emplacement(free, "mortar-pit").mounts[0]!.item;
+    freeTube.mag = 0;
+    put(free);
+    expect(of(runTicks(free, 8), "supply")).toHaveLength(0);
+    expect(freeTube.mag).toBe(0);
   });
 
   test("its HE is a big blast: a soldier 3 m from where it lands dies; one at 9 m is untouched", () => {
