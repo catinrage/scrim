@@ -36,6 +36,7 @@ with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. 
 | `Shift` | Walk: slower, silent, more accurate |
 | `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
 | `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
+| `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
 | `F` | Flashlight |
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard (kills · assists · deaths) |
@@ -63,6 +64,11 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   past a walled villa, old ruins, an oasis, rock outcrops and a wadi. Street lamps light the roads at night. It is
   built as data with a map builder, and places what comes next — vehicle spawns, MG nests, mortar pits, drone
   stations, item spawns — and a road graph for vehicle bots ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) › Maps).
+- **Emplacements**: Dust Valley's MG nests and mortar pits can be manned (E). An M2 .50 behind the bags covers ±60°
+  — heavy, a long belt, a barrel that glows and locks if you hold the trigger; duck (C) to let it cool. A mortar's
+  targeting view pulls the camera up: pick a point, watch the rings, the circle the shell lands in and the flight
+  time, and what your team has spotted; seconds later the shell whistles down. Bots man them too
+  ([docs/tracks/emplacements.md](docs/tracks/emplacements.md)).
 - **The arsenal** is CS2's, family by family, each gun with CS2's numbers (damage, rate, magazine, reload, speed,
   armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
   group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS
