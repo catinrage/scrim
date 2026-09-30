@@ -27,10 +27,13 @@ import { ModelAtlas, packAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
 import { visibleEntities } from "./entity-list";
 import { ElementSize } from "../core/element-size";
+import { PortalViews } from "./portal-views";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 
 const BLOOM_LEVELS = 6;
+/** No portal windows this frame. */
+const NO_WINDOWS: readonly import("./frame").WindowView[] = [];
 /** Internal resolution cap: the scene shader is heavy, so never shade more than ~1080p. */
 const MAX_RENDER_PIXELS = 1920 * 1080;
 const PARTICLE_FLOATS = 12;
@@ -103,6 +106,8 @@ export class Renderer implements ProgramRegistry {
   private readonly models: ModelAtlas;
   /** Rain, splashes and snow (weather round): instanced, after the lit particles. */
   private readonly weather: WeatherPass;
+  /** Portals' windows (the portal gun): each one's view rendered first, then laid on the floor (render/portal-views.ts). */
+  private readonly portals: PortalViews;
   private level: LevelTextures | null = null;
   width = 1;
   height = 1;
@@ -178,6 +183,7 @@ export class Renderer implements ProgramRegistry {
     this.occlusion = new OcclusionMap(gl, this);
     this.decals = new DecalMap(gl, this);
     this.weather = new WeatherPass(gl, this);
+    this.portals = new PortalViews(gl, this);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     // With parallel compilation the driver builds everything in the background at once.
     if (this.parallel) while (q.length > 0) this.buildNextProgram();
@@ -302,7 +308,19 @@ export class Renderer implements ProgramRegistry {
     // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
     // light crosses smoke (render/weather-free.ts).
     this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
-    this.drawWorld(view);
+    // Portals' windows (the portal gun): each one's view first, into its own target — then the frame's own block
+    // and rows again — and each laid on the floor once the frame's scene is drawn (render/portal-views.ts).
+    const windows = view.windows ?? NO_WINDOWS;
+    if (windows.some((w) => w.view)) {
+      timer.begin("portals");
+      let live = 0;
+      for (const w of windows) if (w.view) this.drawSubView(w.view, this.portals.target(live++), level);
+      this.uploadFrame(view, level, this.width, this.height);
+      gl.bindVertexArray(this.emptyVao);
+      this.occlusion.update(view, level);
+      this.bindWorldTextures(level, decals);
+    }
+    this.drawWorld(view, this.hdr, windows.length > 0 ? () => this.portals.composite(windows, this.quadVao) : null, true);
 
     if (view.post.captureAfterimage) {
       timer.begin("afterimage");
@@ -340,11 +358,35 @@ export class Renderer implements ProgramRegistry {
     timer.endFrame();
   }
 
-  /** Scene (writes depth), entities, lit particles, the weather, additive entities and glow particles. */
-  private drawWorld(view: FrameView): void {
+  /** Upload the frame block for `view`, drawn at width × height pixels. */
+  private uploadFrame(view: FrameView, level: LevelTextures, width: number, height: number): void {
+    const { gl } = this;
+    packFrame(view, this.uboData, { width, height, mapW: level.w, mapH: level.h });
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo);
+    gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.uboData);
+  }
+
+  /** A window's view (the portal gun): its own frame block and occlusion rows, then the world into its target (no weather pass). */
+  private drawSubView(view: FrameView, target: RenderTarget, level: LevelTextures): void {
+    const { gl } = this;
+    this.uploadFrame(view, level, target.width, target.height);
+    gl.bindVertexArray(this.emptyVao);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    this.occlusion.update(view, level);
+    this.bindWorldTextures(level, this.decals);
+    this.drawWorld(view, target, null, false);
+  }
+
+  /**
+   * Scene (writes depth), then `afterScene` (the portals' windows on its floor), entities, lit particles, the weather
+   * (`weather`: the frame's own, not a window's), additive entities and glow particles — into `target`.
+   */
+  private drawWorld(view: FrameView, target: RenderTarget, afterScene: (() => void) | null, weather: boolean): void {
     const { gl, timer } = this;
-    timer.begin("scene");
-    this.hdr.bind();
+    const main = target === this.hdr;
+    if (main) timer.begin("scene");
+    target.bind();
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
@@ -359,16 +401,25 @@ export class Renderer implements ProgramRegistry {
     gl.depthMask(false);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    timer.begin("entities");
-    this.culledEntities = 0;
-    this.drawEntities(view.entities, view.camera, false);
-    timer.begin("lit");
+    if (afterScene) {
+      if (main) timer.begin("windows");
+      afterScene();
+    }
+    const aspect = target.width / Math.max(1, target.height);
+    if (main) {
+      timer.begin("entities");
+      this.culledEntities = 0;
+    }
+    this.drawEntities(view.entities, view.camera, false, aspect, main, view.hide);
+    if (main) timer.begin("lit");
     this.drawParticles(view.lit, this.litStream, this.weatherFree.pick(this.litParticles, this.weatherShows));
-    timer.begin("weather");
-    this.weather.draw(view.weather, view.camera.viewHeight * (this.width / Math.max(1, this.height)), view.camera.viewHeight, this.quadVao);
+    if (weather) {
+      timer.begin("weather");
+      this.weather.draw(view.weather, view.camera.viewHeight * aspect, view.camera.viewHeight, this.quadVao);
+    }
     gl.blendFunc(gl.ONE, gl.ONE);
-    timer.begin("glow");
-    this.drawEntities(view.entities, view.camera, true);
+    if (main) timer.begin("glow");
+    this.drawEntities(view.entities, view.camera, true, aspect, main, view.hide);
     this.drawParticles(view.glow, this.glowStream, this.weatherFree.pick(this.glowParticles, this.weatherShows));
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
@@ -484,22 +535,25 @@ export class Renderer implements ProgramRegistry {
     gl.disable(gl.BLEND);
   }
 
-  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, additive: boolean): void {
+  /** The entities of one blend kind on screen, in order; `hide`: an entity left out (FrameView.hide). */
+  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, additive: boolean, aspect: number, main = true, hide?: number): void {
     const { gl } = this;
     const halfH = this.cullEntities ? cam.viewHeight / 2 : Infinity;
-    const halfW = halfH * (this.width / Math.max(1, this.height));
+    const halfW = halfH * aspect;
     const list = visibleEntities(entities, additive, cam, halfW, halfH, this.entityList);
-    let kind = 0;
-    for (let i = 0; i < entities.length; i++) if (!!entities[i]!.additive === additive) kind++;
-    this.culledEntities += kind - list.length;
+    if (main) {
+      let kind = 0;
+      for (let i = 0; i < entities.length; i++) if (!!entities[i]!.additive === additive) kind++;
+      this.culledEntities += kind - list.length;
+    }
     if (list.length === 0) return;
     gl.bindVertexArray(this.quadVao);
-    const detail = this.timer.detailed && this.timer.enabled;
+    const detail = main && this.timer.detailed && this.timer.enabled;
     const skip = this.skipEntities;
     for (let i = 0; i < list.length; i++) {
       const e = list[i]!;
       const full = this.entityPrograms.get(e.shader);
-      if (!full || skip?.has(e.shader)) continue;
+      if (!full || skip?.has(e.shader) || (hide !== undefined && e.entityId === hide)) continue;
       const prog = this.weatherFree.pick(full, this.weatherShows);
       if (detail) this.timer.begin(additive ? "glow" : "entities", `${additive ? "add" : "ent"}:${e.shader}`);
       prog.use();

@@ -21,6 +21,8 @@ import { cursorAimHeight } from "./aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
+import { SubViews } from "./sub-views";
+import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
 import { Interpolator, type Pose } from "./interpolate";
 import { FixedStep } from "./loop";
@@ -141,6 +143,8 @@ export class Game implements ClientContext {
   readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
   /** The weather: eased toward the settings' pick on game time; its rules are pushed into the sim (followWeather). */
   readonly weather = new WeatherState();
+  /** Views rendered besides the camera's this frame: portals' windows (the portal gun, client/sub-views.ts). */
+  readonly subViews = new SubViews();
   localId = -1;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
@@ -166,6 +170,9 @@ export class Game implements ClientContext {
   /** Scoped: the camera's push axis, and the aim kept away from the player (client/scope-aim.ts). */
   private readonly scopeAim = new ScopeAim();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  /** The move keys through a portal (the portal gun), and the last command's move before them. */
+  private readonly steer = new PortalSteer();
+  private readonly rawMove = { x: 0, y: 0 };
   private running = false;
   /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
   private haltedFlag = false;
@@ -194,6 +201,19 @@ export class Game implements ClientContext {
       if (e.soldierId !== this.localId) return;
       this.camera.snap(e.x, e.y);
       this.fade.cut(FADE.respawn);
+      this.steer.clear();
+    });
+    // Through a portal (the portal gun): the camera and the aim point jump with the local soldier, keeping the framing;
+    // the move keys held carry on the way they did (client/portal-steer.ts).
+    this.sim.events.on("transit", (e) => {
+      if (e.what !== "soldier" || e.id !== this.localId) return;
+      const dx = e.x2 - e.x;
+      const dy = e.y2 - e.y;
+      this.camera.x += dx;
+      this.camera.y += dy;
+      this.aimPoint.x += dx;
+      this.aimPoint.y += dy;
+      this.steer.through(e.turn, this.rawMove.x, this.rawMove.y);
     });
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them back.
     this.textures = new LevelTextures(renderer.gl, this.sim.map.tiles);
@@ -356,6 +376,8 @@ export class Game implements ClientContext {
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
     this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // The systems ask for the frame's extra views afresh (the portals' windows).
+    this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
     this.glow.update(frame.dt);
     this.lit.update(frame.dt);
@@ -415,6 +437,10 @@ export class Game implements ClientContext {
       const aim = { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
       if (this.forced) cmd = { ...cmd, ...this.forced };
+      // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).
+      this.rawMove.x = cmd.moveX;
+      this.rawMove.y = cmd.moveY;
+      cmd = this.steer.apply(cmd);
       this.commands.set(me.id, cmd);
     }
     for (const [id, c] of this.puppets) {

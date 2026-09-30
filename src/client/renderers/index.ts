@@ -15,8 +15,9 @@
  * looks.
  */
 import { LOOKS_RENDERERS } from "./renderers-looks";
+import { PORTAL_RENDERERS } from "./renderers-portal";
 import type { RendererFactory } from "./types";
 
-export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS];
+export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...PORTAL_RENDERERS];
 
 export type { EntityRenderer, RendererFactory } from "./types";

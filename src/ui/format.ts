@@ -202,7 +202,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     mag,
     magSize,
     reserve,
-    ammo: ammoState(mag, magSize, reserve, hasAmmo),
+    // A cell that charges itself and never reloads (the portal gun's): no reload to ask for.
+    ammo: def.ammo?.regen !== undefined && def.ammo.reload.kind === "none" ? "ok" : ammoState(mag, magSize, reserve, hasAmmo),
     reload: reloadProgress(s),
     strip: stripOf(s, rules),
     belts: beltsOf(s, rules),
