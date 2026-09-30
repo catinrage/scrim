@@ -381,6 +381,7 @@ export class Renderer {
     timer.begin("composite");
     const p = view.post;
     const thermal = (p.thermal ?? 0) > 0.001 && this.heat.draw(view.heat ?? NO_HEAT, this.width, this.height) ? p.thermal! : 0;
+    gl.bindVertexArray(this.emptyVao);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     this.bindTex(TEX_UNIT.scene, this.hdr.texture);
