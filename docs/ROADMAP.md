@@ -458,7 +458,18 @@ run in parallel.
   hits; the saw's engine loop (a putter idling, a howl and the chain's scream under throttle, bogging and chattering
   as it bites: `audio/engine-loops.ts`) ([sim-melee](../tests/sim-melee.test.ts), scenario `melee`)
 - [ ] Laser rifle (beam, heat, burns, light)
-- [ ] Flamethrower (stream, burning, fire patches)
+- [x] Flamethrower (stream, burning, fire patches) — the M2 (`content/fire-gas.ts`, heavy, key 5, 17 kg): Fire held
+  pours burning fuel sixteen pulses a second (the `stream` behaviour, `sim/items/stream.ts`): five rays arced over a
+  narrow cone (`stream-arc.ts`: bowed up half a metre, coming down where the cursor is on the floor, 3–9.5 m out),
+  stopped by the first wall, post, roof, floor or body (friends pass it with friendly fire off); whoever it reaches
+  takes 3 fire a pulse and `burning` 3; where it comes down a `fire-patch` starts (never within a patch's radius of
+  its own). A 160-unit tank (10 s), one spare, a 5.5 s refill. Bots take it up over their rifle within 7 m
+  (`BotHints.close`). Looks: the wand at the hip with its tanks on the back and the hose, the pilot light and the
+  igniter glowing; the stream drawn blob by blob along the sim's arc (`client/systems/stream-fx.ts`, `stream-blobs.ts`,
+  lit kind `Stream`: turbulent licks cooling to black smoke at their rims), bending like a hose's as it sweeps,
+  splashing and climbing walls, its smoke, burning drops, scorch and wall soot, a flickering shadowed light, heat
+  haze. Sounds: the pilot's hiss, the roar and crackle while it pours, a whump as it catches and a sputtering tail
+  (`audio/fire-loops.ts`, `synth-fire.ts`) ([sim-flamethrower](../tests/sim-flamethrower.test.ts), scenario `fire-gas`)
 - [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
 - [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)
   and up while a pistol, a blade or nothing is in hand (a rifle, a grenade or both hands on a chainsaw sling it on
@@ -477,7 +488,16 @@ run in parallel.
 
 ### Phase 5 — Explosives, throwables, deployables
 - [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
-- [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
+- [x] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare — the
+  Molotov and the gas grenade on the grenade belt (`content/fire-gas.ts`; the flare is the deployables track's): the
+  bottle breaks at its first contact — the floor on the cursor, a wall, a body — and spills a burning pool (`fire`)
+  that floods round the floor and never past a wall, which a smoke grenade puts out; the canister rests and vents a
+  toxic cloud (`gas`) that drifts on the wind and gasses (the mask keeps it off). Bots keep out of fire and gas
+  (`sim/bot-hazards.ts`: they walk out, slide round the rim, plan round it). Looks: a green bottle with a rag lit as
+  the pin comes out, burning in the hand and in flight, glass and burning fuel flying and a whoomph where it breaks
+  (`client/systems/throwables-fx.ts`); the olive canister lying under its cloud jetting gas. Sounds: the lighter,
+  the burst and whoomph, the canister's hiss, a fire's roar and crackle ([sim-fire-gas](../tests/sim-fire-gas.test.ts),
+  [sim-bot-hazards](../tests/sim-bot-hazards.test.ts), scenario `fire-gas`)
 - [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
 
 ### Phase 6 — Equipment and consumables
