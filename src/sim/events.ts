@@ -448,6 +448,11 @@ export interface SimEventMap {
   mineHit: { entityId: number; def: string; attackerId: number; source: string; x: number; y: number; z: number; damage: number; hpLeft: number };
   /** An enemy team found a mine (an enemy of its side saw it close enough): from now on that team knows where it is. */
   mineSpotted: { entityId: number; def: string; team: number; by: number; x: number; y: number };
+  /**
+   * A soldier tried to place `item` where its kind refuses it (sim/items/deploy.ts): `reason` "too-close" (a mine within
+   * another's spacing); (x, y) the spot. Nothing started.
+   */
+  deployRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

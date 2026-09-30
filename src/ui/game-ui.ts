@@ -38,6 +38,7 @@ import { modeHudOf } from "../client/looks/mode-huds";
 import { respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
+import { deployHint } from "./deploy-hint";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { targetingModel } from "./targeting-model";
@@ -231,7 +232,7 @@ export class GameUi {
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
       this.hud.render(model, {
-        hint: me.alive ? this.pickupHint(ctx, me) : "",
+        hint: me.alive ? this.pickupHint(ctx, me) || deployHint(ctx.sim, me) : "",
         hintFade: glare,
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),

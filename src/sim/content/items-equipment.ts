@@ -65,7 +65,7 @@ export const AMMO_BOX: ItemDef = {
   stack: 1,
   droppable: false,
   aim: "floor",
-  fire: { kind: "deploy", entity: "supply", def: "ammo-box", place: "floor", reach: 1.6, time: 1.2, maxOwned: 1, breaks: { hurt: true } },
+  fire: { kind: "deploy", entity: "supply", def: "ammo-box", place: "floor", reach: 0.6, time: 1.2, maxOwned: 1, breaks: { hurt: true } },
 };
 
 export const GAS_MASK: ItemDef = {
