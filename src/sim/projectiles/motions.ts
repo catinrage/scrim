@@ -24,7 +24,7 @@ import { DUMMY } from "../dummies";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } from "./flight";
-import { bounceOf, isAudible, stepGrenadeBody, strikePoint, type BounceBody, type Contact } from "./motion-bounce";
+import { bounceOf, isAudible, predictArc, stepGrenadeBody, strikePoint, type BounceBody, type Contact, type PhysicsMap } from "./motion-bounce";
 import { integrateRocket } from "./motion-rocket";
 import { gateFor } from "../portals/transit";
 import { sweptMotion } from "./motion-swept";
@@ -156,6 +156,13 @@ const bounce: Motion = {
     else if (p.vz === 0) p.spinRate = Math.hypot(p.vx, p.vy) / body.radius;
     p.angle = (p.angle + p.spinRate * TICK_DT) % TAU;
     if (p.resting) ctx.emit("rest", { grenadeId: p.id, kind: p.item, x: p.x, y: p.y, z: p.z });
+  },
+  // Where one that goes off on impact (the drone's grenade, a bottle) first strikes, the map alone (props included):
+  // `incoming`. One on a fuse strikes nothing (it rests or goes off where it is): no prediction.
+  predict(map, p, def, seconds) {
+    if (def.trigger !== "impact") return { points: [], t: 0, x: p.x, y: p.y, z: p.z, struck: false };
+    const arc = predictArc(map as PhysicsMap, p, bounceOf(def), seconds, true);
+    return { points: arc.points, t: (arc.points.length - 1) * TICK_DT, x: arc.end.x, y: arc.end.y, z: arc.end.z, struck: arc.struck };
   },
 };
 

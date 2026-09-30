@@ -30,6 +30,8 @@ import { startChannel } from "./channel";
 import { stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { DeployAction, ItemDef } from "./types";
+import { crewOf, takeSeat } from "../seats/seats";
+import type { CrewedEntity } from "../seats/types";
 
 /** Height (m) a thing placed on a wall goes at: a tripwire's box, low on the face. */
 export const WALL_Z = 0.3;
@@ -83,6 +85,8 @@ function place(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, ac
   const e = kind.deploy(ctx, s, action.def, at);
   ctx.emit("deploy", { soldierId: s.id, item: def.id, entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, angle: e.angle });
   useUp(ctx, s, item, def.drawTime);
+  // It seats its owner at once (the drone: its pilot kneels over the controller where it stands, sim/drone/).
+  if (action.pilot && crewOf(e)) takeSeat(ctx, s, e as CrewedEntity, 0);
 }
 
 /** Where `s` would place what `action` deploys now (null: nowhere it may go). */
@@ -95,7 +99,8 @@ export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): D
     if (!hit || hit.nz !== 0) return null;
     return { x: hit.x + hit.nx * OFF_WALL, y: hit.y + hit.ny * OFF_WALL, z: WALL_Z, angle: Math.atan2(hit.ny, hit.nx) };
   }
-  if (action.place === "ahead") return floorAt(ctx, s, dx, dy, action.reach);
+  // What flies off it needs the open sky over it (the drone).
+  if (action.place === "ahead") return skyOver(ctx, action, floorAt(ctx, s, dx, dy, action.reach));
   // At its feet, `reach` ahead along its facing; pulled back toward it while that spot is blocked.
   for (let d = action.reach; d > -1e-9; d -= PULL_STEP) {
     const at = floorAt(ctx, s, dx, dy, Math.max(0, d));
@@ -103,6 +108,10 @@ export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): D
   }
   return null;
 }
+
+/** The spot, if the action needs no open sky over it or it has it (the drone takes off from it), else null. */
+const skyOver = (ctx: SimContext, action: DeployAction, at: DeploySpot | null): DeploySpot | null =>
+  at && action.sky && ctx.map.isCovered(Math.floor(at.x), Math.floor(at.y)) ? null : at;
 
 /** How far a blocked floor spot is pulled back toward the soldier at a time (m). */
 const PULL_STEP = 0.05;

@@ -65,7 +65,10 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
       continue;
     }
     const distance = Math.hypot(t.x - at.x, t.y - at.y);
-    const damage = blastDamageAt(def, distance - t.r, blastRadiusToward(def, at, t.x, t.y));
+    // A body in a band of heights is as far as its band is, up or down (a drone overhead: Phase 7).
+    const dz = t.band ? Math.max(0, t.band.z0 - oz, oz - t.band.z1) : 0;
+    const reach = dz > 0 ? Math.hypot(Math.max(0, distance - t.r), dz) : distance - t.r;
+    const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, t.x, t.y));
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him (one standing
     // up in a hull's ring: its torso up there). A body in a band of heights (a mine) is reached at the middle of its band.
     const tz = t.band ? (t.band.z0 + t.band.z1) / 2 : def.bodyZ + (t.lift ?? 0);

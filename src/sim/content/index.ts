@@ -19,6 +19,7 @@ import type { AreaDef } from "../areas/types";
 import type { BotDifficultyDef } from "../bot-difficulty";
 import type { EmplacementDef } from "../seats/types";
 import type { SupplyDef } from "../supply/types";
+import type { DroneDef } from "../drone/types";
 import type { VehicleDef } from "../vehicles/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
@@ -29,6 +30,7 @@ import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
 import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS, EMPLACEMENT_PROJECTILES } from "./emplacements";
 import { EQUIPMENT_ITEMS, SUPPLY_DEFS } from "./items-equipment";
+import { DRONE_DEFS, DRONE_ITEMS, DRONE_PROFILE, DRONE_PROJECTILES } from "./drones";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -112,13 +114,19 @@ export const MINES = new Registry<MineDef>("mine").add(...MINE_DEFS);
 AMMO.add(...LASER_AMMO);
 ITEMS.add(...LASER_ITEMS);
 
+// appended (Phase 7: the drone, content/drones.ts): the kit, the grenade its clamp drops, its airframe's profile, the quad
+ITEMS.add(...DRONE_ITEMS);
+PROJECTILES.add(...DRONE_PROJECTILES);
+PROFILES.add(DRONE_PROFILE);
+/** The piloted drones: the quadcopter (sim/drone/). */
+export const DRONES = new Registry<DroneDef>("drone").add(...DRONE_DEFS);
 // appended (Phase 8: the vehicles, content/vehicles.ts): their hulls' armour and the vehicles
 PROFILES.add(...VEHICLE_PROFILES);
 /** What drives on the map: a pickup, a Humvee (sim/vehicles/). */
 export const VEHICLES = new Registry<VehicleDef>("vehicle").add(...VEHICLE_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, VEHICLES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

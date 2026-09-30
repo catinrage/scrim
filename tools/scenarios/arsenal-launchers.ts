@@ -14,6 +14,8 @@
  *              and a teammate standing behind the tube blown off his feet
  *   impact:    (once) fired at a wall 8 m off: it blows up on it; the tube empty
  *              after, the warhead back in it once reloaded
+ *   give:      (once) the sandbox panel's Give group listing them, the RPG given
+ *              from it in hand with the HUD
  *   reload:    (once) the RPG's rocket fetched and pushed into its mouth; the
  *              M32's cylinder loaded a round at a time
  *   close:     (once) the rocket and a 40 mm round close up in flight
@@ -38,11 +40,11 @@ const FLOOR_Y = 21.4;
 const RPG_AT = { x: 24.5, y: 13.5, aimX: 39, aimY: 13.5 } as const;
 /** The 40 mm volley: along the courtyard's south sand, east onto open sand by the sandbags ~14 m off. */
 const GL_AT = { x: 19.5, y: 25.5, aimX: 33.5, aimY: 25.6 } as const;
-/** Its back to the west building's wall (its face at x 12). */
-const WALL_AT = { x: 12.36, y: 13.5 } as const;
+/** Its back to the west building's wall (its face at x 12), the way east clear of the crates (the rocket goes off ~10 m out). */
+const WALL_AT = { x: 12.36, y: 14.5 } as const;
 
 const colX = (i: number): number => X0 + i * DX;
-const parts = (): Set<string> => new Set((process.env.LAUNCH_PARTS ?? "hand,floor,rpg,gl,backblast,impact,reload,close").split(","));
+const parts = (): Set<string> => new Set((process.env.LAUNCH_PARTS ?? "hand,floor,rpg,gl,backblast,impact,give,reload,close").split(","));
 
 /** The middle of a still, `wm` × `hm` metres of a view `view` metres tall (CSS px), for the contact sheets. */
 function middle(view: number, wm: number, hm: number): { x: number; y: number; w: number; h: number } {
@@ -196,6 +198,26 @@ async function impact(page: Page, snap: (n: string) => Promise<void>, me: number
   await snap("impact-reloaded");
 }
 
+/** The sandbox panel's Give group lists them (the Heavy family); the RPG given from it, in hand, on the HUD. */
+async function givePanel(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
+  await hud(page, true);
+  await run(page, `__echo.camera(null)`);
+  await wieldAt(page, me, "carbine", RPG_AT.x, RPG_AT.y, 0);
+  await page.keyboard.press("F1");
+  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `document.querySelector('[data-control="give-rpg7"]')?.scrollIntoView({ block: "center" })`);
+  await run(page, `document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} })`);
+  await run(page, `__echo.debugStep(0.05)`);
+  await snap("give-panel");
+  await page.click(`[data-control="give-rpg7"]`);
+  await stepUntil(page, `__echo.held()?.item === "rpg7" && __echo.game.sim.soldier(${me}).drawTimer <= 0`, 3);
+  if ((await run(page, `__echo.held()?.item`)) !== "rpg7") fail("Give: the RPG-7 should be in hand");
+  await page.keyboard.press("F1");
+  await run(page, `__echo.debugStep(0.3)`);
+  await snap("give-rpg7-hud");
+  await hud(page, false);
+}
+
 /** The RPG's reload (a third, two thirds, the end) and the M32's (the cylinder open, a round going in, shut). */
 async function reloads(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await wieldAt(page, me, "rpg7", RPG_AT.x, RPG_AT.y, 0);
@@ -276,6 +298,7 @@ export const LAUNCHERS_SCENARIOS: Scenarios = {
     await run(page, `__echo.timeOfDay("golden")`);
     if (want.has("backblast")) await backblast(page, snap, me, mate);
     if (want.has("impact")) await impact(page, snap, me);
+    if (want.has("give")) await givePanel(page, snap, me);
     if (want.has("reload")) await reloads(page, snap, me);
     if (want.has("close")) await closeUps(page, snap, me);
     await hud(page, true);

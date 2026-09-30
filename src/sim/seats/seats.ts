@@ -50,10 +50,16 @@ const spot = { x: 0, y: 0 };
 
 /**
  * Stand `s` where seat `index` of `e` puts it (the seat follows its gun), moving with it (at rest on an emplacement);
- * its feet at the seat's height, hidden when the seat is inside a hull.
+ * its feet at the seat's height, hidden when the seat is inside a hull. At a remote seat (the drone's pilot), where it
+ * is.
  */
 export function placeInSeat(s: Soldier, e: CrewedEntity, crew: CrewDef, index: number): void {
   const seat = crew.seats[index]!;
+  if (seat.remote) {
+    s.vx = 0;
+    s.vy = 0;
+    return;
+  }
   seatSpot(e, crew.mounts, seat, spot);
   s.x = spot.x;
   s.y = spot.y;
@@ -99,12 +105,14 @@ export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: nu
   s.seat = e.id;
   s.seatIndex = index;
   placeInSeat(s, e, crew, index);
-  const mounts = crew.seats[index]!.mounts;
+  const seat = crew.seats[index]!;
+  const mounts = seat.mounts;
   const down = hasButton(s.buttons, BUTTON.Fire);
   for (const m of mounts) e.mounts[m]!.latched = down;
   const first = mounts[0];
-  // Facing where its gun points, or along the hull.
-  s.aim = first !== undefined ? e.mounts[first]!.yaw : e.angle;
+  // Facing where its gun points, or along the hull (at a remote seat, as it was).
+  if (first !== undefined) s.aim = e.mounts[first]!.yaw;
+  else if (!seat.remote) s.aim = e.angle;
   ctx.world.touch(s);
   ctx.emit("seat", { soldierId: s.id, entityId: e.id, seat: index, taken: true, reason: "took", x: s.x, y: s.y });
   return true;
@@ -139,11 +147,12 @@ function exitClear(ctx: SimContext, e: CrewedEntity, p: SeatDef["exit"] & object
 /**
  * `s` gets out of its seat — `reason` "left" (E: its own item comes back up, drawn afresh; the best it carries if that
  * is gone), "moved" (to another seat of it: put away again), "died" (back in hand, for the death to let go of as ever),
- * "gone": the seat empties and its mounts let go (a burst, a charge, a reload under way). Nothing if it sits in nothing.
- * Out of a seat with an exit (a vehicle's), it steps out there (sim/seats/seats.ts `exitSpot`); leaving by choice with
- * no room to step out, it stays in (false). A body falls out by its door when there is room.
+ * "gone", "lost" (a remote seat's link cut — the drone shot down, out of range, its battery flat —: as "left"): the seat
+ * empties and its mounts let go (a burst, a charge, a reload under way). Nothing if it sits in nothing. Out of a seat
+ * with an exit (a vehicle's), it steps out there (`exitSpot`); leaving by choice with no room to step out, it stays in
+ * (false). A body falls out by its door when there is room.
  */
-export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" | "died" | "gone"): boolean {
+export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" | "died" | "gone" | "lost"): boolean {
   if (s.seat < 0) return false;
   const seated = seatedIn(ctx, s);
   const entityId = s.seat;
@@ -177,7 +186,7 @@ export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" 
   const own = itemOf(s, s.putAway);
   s.putAway = NO_ITEM;
   if (own) s.hand = own.uid;
-  if (reason !== "left" || !s.alive) return true;
+  if ((reason !== "left" && reason !== "lost") || !s.alive) return true;
   // … and out of the seat on its feet, it comes up, drawn afresh (Q still goes back to what it did).
   const up = own ?? bestItem(s, ctx.state.rules);
   if (up) equip(ctx, s, up, own);

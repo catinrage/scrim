@@ -60,6 +60,13 @@ export class Camera {
   scopeAngle = 0;
   /** Debug: fields pinned in view() (shot harness, console). */
   override: CameraOverride | null = null;
+  // appended (the drone: a remote seat's view, client/systems/drone-view.ts)
+  /** What the camera follows instead of the local soldier (the drone the local player flies); null: the soldier. */
+  follow: Point | null = null;
+  /** Where the local player's eye is instead of its soldier's (a drone's camera, `z` its height); null: its soldier's. */
+  eye: { x: number; y: number; z: number } | null = null;
+  /** 0..1: how much the view is a camera in the sky looking down (a drone's): roofs show solid, the focus cone goes. */
+  sky = 0;
   /**
    * A lead ahead of the soldier (world m), eased toward each frame (appended, the vehicles: a driven vehicle's way
    * ahead — client/systems/vehicle-view.ts); 0 on foot.
@@ -91,9 +98,9 @@ export class Camera {
     this.kickY += dy;
   }
 
-  /** Follow the soldier, leaning toward the aim point. */
+  /** Follow the soldier (or what `follow` names instead), leaning toward the aim point. */
   update(dt: number, soldier: Point, aim: Point): void {
-    const target = lookAheadTarget(soldier, aim, this.lookAhead, this.lookAheadMax);
+    const target = lookAheadTarget(this.follow ?? soldier, aim, this.lookAhead, this.lookAheadMax);
     this.ledX = damp(this.ledX, this.leadX, 2.5, dt);
     this.ledY = damp(this.ledY, this.leadY, 2.5, dt);
     target.x += this.ledX;

@@ -176,6 +176,12 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * spacing), or null: it may. Asked before a deploy's channel starts and again as it is placed. Absent: never refused.
    */
   refuse?(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): string | null;
+  // appended (Phase 7: the drone station)
+  /**
+   * What it takes up on the floor: a circle soldiers walk round (an emplacement's tripod or tube, a drone station's
+   * table: Sim.bodiesNear). Absent (or null): nothing to walk round.
+   */
+  footprint?(e: E): { readonly x: number; readonly y: number; readonly r: number } | null;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

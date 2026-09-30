@@ -42,6 +42,7 @@ import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
 import { links } from "../sim/portals/transit";
+import { DroneLoops, droneSounds } from "./drone-loops";
 import { VehicleLoops, type VehicleSound } from "./vehicle-loops";
 import { VEHICLES } from "../sim/content";
 import { forwardSpeed } from "../sim/vehicles/drive";
@@ -50,6 +51,7 @@ import { VEHICLE } from "../sim/vehicles/vehicle";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { StatusSounds } from "./status-sounds";
 import { EngineLoops } from "./engine-loops";
+import { BeamLoops } from "./beam-loops";
 import { lookOf, strikesOnAndOn } from "../client/looks";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
 
@@ -60,6 +62,8 @@ const SPIN_Z = 1.0;
 const spinVoiceOf = (item: string) => lookOf(item)?.sound.spin;
 /** An item's engine voice (its look's: a chainsaw's), if it has one. */
 const engineVoiceOf = (item: string) => lookOf(item)?.sound.engine;
+/** An item's beam voice (its look's: a laser rifle's), if it has one. */
+const beamVoiceOf = (item: string) => lookOf(item)?.sound.beam;
 
 /** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
 const TAIL_DUCK = 0.35;
@@ -96,6 +100,8 @@ export class AudioDirector implements CueWorld {
   readonly deployables = new DeployableLoops(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
+  /** The drones' rotors (audio/drone-loops.ts). */
+  readonly drones = new DroneLoops(this.core);
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
   /** Vehicles' engines, skids and horns (Phase 8: audio/vehicle-loops.ts). */
@@ -106,6 +112,8 @@ export class AudioDirector implements CueWorld {
   private readonly playCue = (cue: Cue): void => void this.play(cue);
   /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
   readonly engines = new EngineLoops(this.core);
+  /** Beams on: their hum, crackle and sizzle (Phase 4's laser rifle: audio/beam-loops.ts). */
+  readonly beams = new BeamLoops(this.core);
   /** Context time of the last frame (the loops' quiet timers). */
   private lastFrame = 0;
   /** Rockets tearing past the listener (Phase 5). */
@@ -171,6 +179,8 @@ export class AudioDirector implements CueWorld {
     this.detach();
     this.spins.stopAll();
     this.engines.stopAll();
+    this.beams.stopAll();
+    this.drones.stopAll();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
@@ -216,6 +226,11 @@ export class AudioDirector implements CueWorld {
     }
     // A running saw's teeth in a body or a wall: its engine bogs and chatters.
     if (type === "hit" || type === "impact") this.bite(type, payload as SimEventMap["hit"] | SimEventMap["impact"]);
+    // A beam on (Phase 4): its loops hear where it starts and ends, and what it burns.
+    if (type === "beam") {
+      const e = payload as SimEventMap["beam"];
+      this.beams.onBeam(e.soldierId, this.game?.sim.state.time ?? 0, e.item, e.hop, e.x0, e.y0, e.x1, e.y1, e.end);
+    }
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
     this.cues.length = 0;
@@ -325,6 +340,7 @@ export class AudioDirector implements CueWorld {
     this.deployables.stop();
     this.spins.stopAll();
     this.engines.stopAll();
+    this.beams.stopAll();
     this.vehicles.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
@@ -374,11 +390,14 @@ export class AudioDirector implements CueWorld {
     const dt = Math.min(0.1, Math.max(0, now - this.lastFrame));
     this.lastFrame = now;
     this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
+    // The drones' rotors, the nearest few (and its own pilot's, faintly, over the feed).
+    this.drones.follow(droneSounds(game.sim, game.localId), this.lx, this.ly, this.viewWidth, sheltered);
     this.followVehicles(game, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
     this.engines.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, engineVoiceOf);
+    this.beams.follow(game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, beamVoiceOf);
   }
 
   /** A blow from a running saw (its fire style's `continuous`): its engine hears what the teeth are in. */

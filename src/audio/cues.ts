@@ -85,6 +85,8 @@ export type CueName =
   // appended (Phase 5: the launchers)
   | "launch"
   | "flyby"
+  // appended (the drone: its launch, its clamp, its crash, its link dropping — audio/synth-drone.ts)
+  | "drone"
   // appended (Phase 8: the vehicles — audio/synth-vehicles.ts): a round off a hull, a crash, fire catching, one going up
   | "clang"
   | "crash"
@@ -203,6 +205,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // a rocket tearing past the listener (audio/flyby.ts).
   launch: { kind: "shot", reach: r(12, 140), dur: 2.4, reverb: 0.45 },
   flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
+  // The drone (audio/synth-drone.ts): its motors arming and spinning up, its clamp, its crash; small sounds, heard near.
+  drone: { kind: "foley", reach: r(4, 36), dur: 1.3, reverb: 0.15 },
   // (Phase 8) A round ringing off a hull; a crash, heard far; fire catching in an engine; a vehicle going up.
   clang: { kind: "impact", reach: r(5, 45), dur: 0.45, reverb: 0.2, gap: 0.02 },
   crash: { kind: "impact", reach: r(8, 70), dur: 0.9, reverb: 0.3, gap: 0.12 },
@@ -278,6 +282,9 @@ function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: P
 
 const silent = (): void => {};
 
+/** What a drone does that is heard (audio/synth-drone.ts). */
+const DRONE_SOUNDS: ReadonlySet<string> = new Set(["launch", "drop", "empty", "down", "crash", "land", "dock"]);
+
 /** Seconds until the tracer of `shooter`'s last shot reaches (x, y); 0 for the knife, a blast and an unknown muzzle. */
 function flight(w: CueWorld, shooter: number, source: string, x: number, y: number): number {
   if (!TRACER_SOURCES.has(source)) return 0;
@@ -291,6 +298,7 @@ const HANDLERS: Handlers = {
   rest: silent,
   smokeEnd: silent,
   leave: silent,
+  control: silent,
   reset: silent,
   smokeCarve: silent,
   push: silent,
@@ -516,7 +524,10 @@ const HANDLERS: Handlers = {
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
     // A round through the body's centre (the hit's zone, sim/damage/profiles.ts) lands solid: a deeper slap, its own tick.
     const solid = e.zone === "centre";
-    if (weapon) {
+    if (weapon && e.targetKind === "drone") {
+      // A round cracking into a drone's airframe: a hard, hollow strike, not flesh.
+      out.push(cue("impact", e.x, e.y, { z: e.z, weapon, surface: "metal", gain: firesPellets(e.source) ? 0.5 : 0.9, delay }));
+    } else if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
       out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: firesPellets(e.source) ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
     }
@@ -613,6 +624,15 @@ const HANDLERS: Handlers = {
   },
   pickup(e, w, out) {
     atSoldier(w, e.soldierId, out, "pickup", { weapon: e.weapon, variant: e.fromRack ? "rack" : "floor" });
+  },
+  // appended (the drone: sim/drone/) — what it does, where it is (its height too); its link dropping in its pilot's head.
+  drone(e, w, out) {
+    if (e.what === "lost") {
+      if (e.pilotId === w.localId) out.push(cue("drone", e.x, e.y, { positional: false, local: true, variant: "lost" }));
+      return;
+    }
+    if (!DRONE_SOUNDS.has(e.what)) return;
+    out.push(cue("drone", e.x, e.y, { z: e.z, variant: e.what, local: e.pilotId === w.localId || e.by === w.localId }));
   },
 };
 

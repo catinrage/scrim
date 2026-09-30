@@ -6,7 +6,8 @@
  * infinite ammo and grenades, no reloads, armour, friendly fire, solid soldiers, the
  * game mode (ui/mode-picker.ts: another reopens the page in it), bots per
  * team (a row for each team in play, in its name and colour), their
- * difficulty (Easy … Expert) and AI and fire switches, slow motion, the
+ * difficulty (Easy … Expert) and AI and fire switches, taking control of any
+ * soldier (ui/take-control.ts: the picker; "Back to <your name>"), slow motion, the
  * Give group (ui/give-picker.ts: any item into the player's hands, refill
  * ammo), the Vehicles group (ui/vehicles-picker.ts: a pickup or a Humvee ahead
  * of the player, remove them all), and the debug views. Every control writes
@@ -24,6 +25,7 @@ import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, percent, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
+import { controlButtons } from "./take-control";
 import { vehiclesPicker } from "./vehicles-picker";
 import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
@@ -47,6 +49,13 @@ export interface PanelHandlers {
   restart(): void;
   /** The player's soldier id (the Give group gives to it). */
   localId?(): number;
+  // appended (the sandbox tools: take control, ui/take-control.ts)
+  /** The player's own soldier (the bots rows never count or remove it while the AI drives it). */
+  homeId?(): number;
+  /** Open the take-control picker (the panel closes). */
+  pickControl?(): void;
+  /** Back to the player's own soldier. */
+  backHome?(): void;
 }
 
 type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "noReloads" | "armour" | "friendlyFire" | "solidSoldiers" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
@@ -131,6 +140,7 @@ export class SandboxPanel {
         this.difficulty(),
         this.flag("Bots think", "botsAi", "Off: they stand still"),
         this.flag("Bots fire", "botsFire", "Off: they aim, never shoot"),
+        this.control(),
       ]),
       this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
       // Phase 8: spawn a pickup or a Humvee ahead of the player, take them all away (ui/vehicles-picker.ts).
@@ -214,6 +224,16 @@ export class SandboxPanel {
     return [kind, intensity, wind, from];
   }
 
+  /** Take control of any soldier (the picker), and back to the player's own while controlling another. */
+  private control(): Control {
+    const h = this.h;
+    const homeName = (): string | null => {
+      const home = h.homeId?.() ?? -1;
+      return home >= 0 && home !== h.localId?.() ? (this.sim().soldier(home)?.name ?? null) : null;
+    };
+    return this.keep([controlButtons(() => h.pickControl?.(), () => h.backHome?.(), homeName)])[0]!;
+  }
+
   /** How well every bot fights: the difficulties in their registry's order (BOT_DIFFICULTIES). */
   private difficulty(): Control {
     const s = this.settings;
@@ -242,11 +262,16 @@ export class SandboxPanel {
         ...(color ? { color } : {}),
         min: 0,
         max: MAX_BOTS_PER_TEAM,
-        get: () => botCount(this.sim(), team),
-        add: () => addBot(this.sim(), team),
-        remove: () => removeBot(this.sim(), team),
+        get: () => botCount(this.sim(), team, this.home()),
+        add: () => addBot(this.sim(), team, this.home()),
+        remove: () => removeBot(this.sim(), team, this.home()),
       }),
     ])[0]!;
+  }
+
+  /** The player's own soldier (-1: none given). */
+  private home(): number {
+    return this.h.homeId?.() ?? -1;
   }
 
   private onClick = (e: Event): void => {

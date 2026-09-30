@@ -98,6 +98,8 @@ function commandYard(b: MapBuilder): void {
   b.prop("floodlight", 50.5, 47.5, { rot: (3 * Math.PI) / 4 });
   // An MP9 in the command post (CS: the task force's SMG).
   b.entity("item", 40.5, 58.5, 0, { item: "mp9" });
+  // An M32 grenade launcher at the supply dump, behind its sandbags (Phase 5).
+  b.entity("item", 46.5, 57.8, 0, { item: "m32" });
   b.waypoint(36, 43).waypoint(46, 47).waypoint(38, 57).waypoint(48, 53);
 }
 

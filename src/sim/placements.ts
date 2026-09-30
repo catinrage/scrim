@@ -22,6 +22,7 @@ import { placeRack } from "./drops";
 import type { ItemId } from "./items/types";
 import type { EntityPlacement, PlacementKind } from "./map-placements";
 import { emplacementFor, placeEmplacement } from "./seats/emplacement";
+import { placeStation } from "./drone/station";
 import { placeVehicle, vehicleFor } from "./vehicles/vehicle";
 
 /** What makes a placement's entities. */
@@ -58,6 +59,8 @@ export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   // appended (the emplacements, sim/seats/emplacement.ts)
   mg: spawnEmplacement,
   mortar: spawnEmplacement,
+  // appended (Phase 7: the drone, sim/drone/station.ts)
+  "drone-station": (ctx, p) => void placeStation(ctx, p),
   // appended (Phase 8: the vehicles, sim/vehicles/vehicle.ts; a kind with no definition yet — the car, the tank —
   // stays the map's)
   car: spawnVehicle,

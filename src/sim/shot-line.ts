@@ -192,7 +192,8 @@ function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy
   const zIn = z0 + rise * enter;
   if (zIn <= top + BAND_EPS) {
     if (zIn >= bottom - BAND_EPS) return enter;
-    // In under its band (a gunner standing up on a hull): up through its bottom, if the line rises into it inside.
+    // In under its band (a gunner standing up on a hull, a drone overhead): up through its bottom, if the line rises
+    // into it inside the circle (or the box).
     if (rise <= 0 || bottom <= 0) return null;
     const up = (bottom - z0) / rise;
     return up <= bandSpan.exit ? up : null;
