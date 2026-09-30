@@ -15,6 +15,11 @@
  *   spin value is the chain's run (m, at `saw.chain` m/s at full revs) and
  *   the heat value its revs (the chain's blur) — the soldier shader's `chain`
  *   channel reads the same two values.
+ * - A revolver (a look that reloads by its `cylinder`: the R8) turns its
+ *   cylinder a chamber a shot (its magazine's rounds are its chambers): as its
+ *   hammer comes back (a charge trigger's charge), or, fanned, right after the
+ *   shot at up to CYLINDER_RATE; the spin value is how far it has turned (its
+ *   flutes turn with it: every cluster turns by the spin angle).
  *
  * The soldier system updates it every frame and hands it to the soldier
  * shader (the model's spin and heat channels, client/rig/draw.ts); the
@@ -30,6 +35,8 @@ import { lookOf } from "./looks";
 /** Rad a second the barrels turn at full spin (almost 4 turns a second: 23° a 60 Hz frame), and the most a frame may turn them. */
 export const SPIN_RATE = 24;
 export const MAX_STEP = 0.42;
+/** Rad a second a revolver's cylinder catches up with its chamber at most (an eighth of a turn in 0.06 s). */
+export const CYLINDER_RATE = 13;
 
 /** What a soldier's hands show of its gun. */
 export interface Barrel {
@@ -51,12 +58,16 @@ export class Barrels {
   /** Shown heat by item uid (guns whose look glows), with what cools it. */
   private readonly heats = new Map<number, { heat: number; cool: number }>();
   private readonly shown = new Map<number, Barrel>();
+  /** Chambers a revolver's cylinder has turned, by item uid (a chamber a shot). */
+  private readonly chambers = new Map<number, number>();
 
-  /** A shot: the gun it came from heats, if its look glows (the gun in the shooter's hands). */
+  /** A shot: the gun it came from heats, if its look glows, and a revolver's cylinder turns on (the gun in the shooter's hands). */
   onShot(e: SimEventMap["shot"], shooter: Soldier | undefined): void {
-    const glow = lookOf(e.weapon, e.mode)?.gun?.glow;
     const it = shooter ? held(shooter) : null;
-    if (!glow || !it || it.def !== e.weapon) return;
+    if (!it || it.def !== e.weapon) return;
+    if (chambersOf(it.def) > 0) this.chambers.set(it.uid, (this.chambers.get(it.uid) ?? 0) + 1);
+    const glow = lookOf(e.weapon, e.mode)?.gun?.glow;
+    if (!glow) return;
     const h = this.heats.get(it.uid);
     if (h) h.heat = Math.min(1, h.heat + glow.perShot);
     else this.heats.set(it.uid, { heat: Math.min(1, glow.perShot), cool: glow.cool });
@@ -76,6 +87,17 @@ export class Barrels {
         b.heat = 0;
         b.spin = 0;
         b.uid = -1;
+        continue;
+      }
+      const chambers = chambersOf(it.def);
+      if (chambers > 0) {
+        // A revolver: its cylinder a chamber on for every shot, and the next coming round as the hammer comes back.
+        const target = ((this.chambers.get(it.uid) ?? 0) + hammerBack(s, it.def)) * (TAU / chambers);
+        // It only ever turns on (a hammer let down early leaves it where it got to), catching up at CYLINDER_RATE.
+        b.angle = b.uid !== it.uid ? target : Math.max(b.angle, Math.min(target, b.angle + CYLINDER_RATE * dt));
+        b.uid = it.uid;
+        b.heat = 0;
+        b.spin = 0;
         continue;
       }
       b.uid = it.uid;
@@ -105,7 +127,20 @@ export class Barrels {
   clear(): void {
     this.heats.clear();
     this.shown.clear();
+    this.chambers.clear();
   }
+}
+
+/** A revolver's chambers (its look reloads by its cylinder; its magazine's rounds), else 0. */
+function chambersOf(item: string): number {
+  return lookOf(item)?.reload === "cylinder" ? (ITEMS.find(item)?.ammo?.magazine ?? 0) : 0;
+}
+
+/** How far soldier `s`'s hammer is back on `item` (0..1: its Fire's charge built, of the charge's time; 0 with none). */
+function hammerBack(s: Soldier, item: string): number {
+  const fire = ITEMS.find(item)?.fire;
+  const time = fire && "trigger" in fire ? (fire.trigger.charge?.time ?? 0) : 0;
+  return time > 0 ? Math.min(1, Math.max(0, s.charge / time)) : 0;
 }
 
 /** An item's heat as shown: the sim's for one that heats, else the shown heat its shots built. */
