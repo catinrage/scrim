@@ -18,6 +18,7 @@ import { boundsOf } from "../looks/model-draw";
 import { coverPack, coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
 import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
+import { soldierShader } from "../looks/model-custom";
 
 /** Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, then soldiers (the local one last). */
 export const ORDER = { drop: 3, shadow: 4, corpse: 4.5, dummy: 5, soldier: 6, local: 6.5 } as const;
@@ -153,8 +154,9 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const pack = look.worn > 0 ? boundsOf(look.worn) : null;
   if (pack) coverPack(quad, pose, pack, PACK_PAD);
   quad.end();
+  // A legacy look in the hands (a custom part) is drawn by the soldier program that has it (client/looks/model-custom.ts).
   out.entities.add(
-    "soldier",
+    soldierShader(buf.pose[60]!),
     quad.cx,
     quad.cy,
     0,

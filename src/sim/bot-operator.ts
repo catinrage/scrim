@@ -34,6 +34,7 @@ import { eyeHeight } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { sightingOf } from "./team-sight";
 import { friendly, hostile } from "./teams/teams";
+import { smokeFor } from "./thermal-sight";
 import { TICK_DT } from "./types";
 import { underRoof } from "./roofs";
 
@@ -148,7 +149,7 @@ function gunnerTarget(ctx: SimContext, s: Soldier, e: CrewedEntity, def: Emplace
     if (!o.alive || !hostile(st, s, o) || !sightingOf(st, s.team, o.id)?.seen) continue;
     const dist = Math.hypot(o.x - s.x, o.y - s.y);
     if (dist > OPERATOR.teamReach || dist >= bestD || !bears(e, def, index, o.x, o.y)) continue;
-    if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
     bestD = dist;
   }

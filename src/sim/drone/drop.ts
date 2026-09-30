@@ -1,6 +1,7 @@
 /**
  * The drone's clamp (docs/tracks/drone.md): Fire, pressed while it flies with a pilot, lets go of a grenade — one of
- * the `bombs` it carries, one every `dropEvery` s — which falls from under it with the drone's own speed and goes off
+ * the `bombs` it carries (the clamp is its magazine: never spent under the sandbox's No reloads, `rules.noReloads`),
+ * one every `dropEvery` s — which falls from under it with the drone's own speed and goes off
  * where it first strikes (the definition's projectile: the HE's blast on an impact fuze, sim/projectiles/). Its owner
  * is the pilot (the kill is theirs), its item the grenade (the kill feed's icon). `dropArc` is where one let go of now
  * would strike: the pilot's reticle (the same physics, sim/projectiles/motion-bounce.ts `predictArc`).
@@ -30,7 +31,7 @@ export function dropStep(ctx: SimContext, e: DroneEntity, def: DroneDef, pilot: 
     droneEvent(ctx, e, "empty", pilot.id);
     return;
   }
-  e.bombs--;
+  if (!ctx.state.rules.noReloads) e.bombs--;
   e.dropIn = def.dropEvery;
   const p = spawnProjectile(ctx, {
     def: def.bomb,

@@ -2,12 +2,18 @@
  * The melt map's passes (render/melt.ts; the model in render/melt-layout.ts):
  *  - MELT_VS / MELT_FS: a heat stamp, one instance each — a disc, or a strip
  *    along a segment (a beam), `r` m either side — drawn into the map with a
- *    MAX blend: `clock + melt`, less towards its edge (melt-layout.ts
- *    stampValue is the CPU twin);
+ *    MAX blend: `clock + melt`, less towards its edge, easing over at least
+ *    MELT_SOFT (melt-layout.ts stampValue is the CPU twin); its reach wanders
+ *    with a world-space noise, the same every frame, so a patch has a ragged
+ *    edge and a strip stamped tick after tick keeps one organic edge;
  *  - MELT_SHIFT_FS: a rebase, every texel lowered by the same amount as the
  *    clock (an additive full-screen pass).
  */
-import { MELT_RES } from "../melt-layout";
+import { MELT_RES, MELT_SOFT } from "../melt-layout";
+import { NOISE } from "./common";
+
+/** How far a stamp's reach wanders (a share of r): broad bays and a finer fringe. */
+const RAG = { broad: 0.34, fine: 0.16 } as const;
 
 export const MELT_VS = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 aCorner;
@@ -27,8 +33,8 @@ void main() {
   float len = length(d);
   vec2 t = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 n = vec2(-t.y, t.x);
-  // A texel and a half of room round it, so its soft edge is never cut.
-  float r = aVal.x + ${(1.5 / MELT_RES).toFixed(4)};
+  // Room for its ragged reach and a texel and a half more, so its soft edge is never cut.
+  float r = aVal.x * ${(1 + (RAG.broad + RAG.fine) / 2 + 0.02).toFixed(3)} + ${(1.5 / MELT_RES).toFixed(4)};
   vec2 p = (a + b) * 0.5 + t * aCorner.x * (len * 0.5 + r) + n * aCorner.y * r;
   vP = p;
   vSeg = aSeg;
@@ -39,6 +45,9 @@ void main() {
 
 export const MELT_FS = /* glsl */ `#version 300 es
 precision highp float;
+precision highp int;
+#define LOOP_ZERO 0
+${NOISE}
 in vec2 vP;
 flat in vec4 vSeg;
 flat in vec2 vVal;
@@ -50,10 +59,13 @@ void main() {
   vec2 ab = vSeg.zw - a;
   float h = clamp(dot(vP - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
   float d = length(vP - a - ab * h);
-  float r = vVal.x;
+  // Its reach wanders with the ground under it: never a clean circle or a ruled line.
+  float rag = (vnoise(vP * 1.9) - 0.5) * ${RAG.broad.toFixed(2)} + (vnoise(vP * 4.7 + 13.1) - 0.5) * ${RAG.fine.toFixed(2)};
+  float r = vVal.x * (1.0 + rag);
   if (d >= r) discard;
-  // All of it within 55 % of r, easing to nothing at r (melt-layout.ts stampValue).
-  float t = clamp((d - r * 0.55) / (r * 0.45), 0.0, 1.0);
+  // All of it within 55 % of r, easing to nothing at r over at least MELT_SOFT (melt-layout.ts stampValue).
+  float soft = min(r, max(r * 0.45, ${MELT_SOFT.toFixed(4)}));
+  float t = clamp((d - (r - soft)) / soft, 0.0, 1.0);
   outColor = vec4(uClock + vVal.y * (1.0 - t * t * (3.0 - 2.0 * t)), 0.0, 0.0, 1.0);
 }
 `;

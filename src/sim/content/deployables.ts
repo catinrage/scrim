@@ -10,21 +10,26 @@
  *   later (a click, a blink). An enemy within a metre sets it off: its
  *   bounding charge pops out of the ground, leaps to waist height in 0.4 s and
  *   bursts there — deadly to ~2.5 m, wounding to 6 m. Hard to see: an enemy
- *   makes it out only within 2.5 m (then its whole team knows it). A round or a
- *   blast sets it off where it lies.
+ *   makes it out only within 2.5 m (then its whole team knows it). A blast
+ *   sets it off where it lies; a round passes it by (the gadgets playtest:
+ *   land mines are not shot clear — the AT mine neither).
  * - **AT mine**: a heavy plate that only a vehicle's weight sets off (900 kg:
  *   a soldier with all it carries weighs about a tenth of that) — a huge blast
  *   that beats any armour (penetration 1) and breaks walls once they break.
  * - **Tripwire**: a claymore-like box stuck low on the wall in front (1.2 s),
  *   its red laser across the corridor to the far wall (9 m at most). An enemy
  *   crossing the beam sets it off: a fan of fragments along the beam and out
- *   of its wall (8 m in a 110° fan; 2.5 m behind and to the sides).
+ *   of its wall (8 m in a 110° fan; 2.5 m behind and to the sides). Its box
+ *   can be shot: a round sets it off.
  * - **Satchel charge**: thrown (or dropped at your feet: aim close) — a canvas
  *   bag that sticks where it lands, and waits. Alt, or V whatever is in hand,
  *   sets off every one of yours: a big blast that hits walls hard.
  * - **Flare** (a grenade, key 4): thrown lit, it burns red for 40 s where it
  *   comes to rest — the areas' `flare` (content/areas.ts: its light, and by
  *   night the thrower's enemies in it spotted for the team).
+ *
+ * No cap on how many a soldier has out (the user's playtest): it plants and
+ * throws as many as it carries — mines only never within 2 m of another.
  */
 import type { ResistanceProfile } from "../damage/types";
 import type { MineDef } from "../deployables/types";
@@ -94,7 +99,7 @@ export const SATCHEL_BLAST = {
 export const AP_MINE: MineDef = {
   id: "ap-mine",
   mount: "floor",
-  body: { r: 0.12, z0: 0, z1: 0.06, hp: 12, profile: "mine" },
+  body: { r: 0.12, z0: 0, z1: 0.06, hp: 12, profile: "mine", roundsPass: true },
   arm: 2.5,
   trigger: { kind: "proximity", radius: 1 },
   delay: 0.42,
@@ -108,7 +113,7 @@ export const AP_MINE: MineDef = {
 export const AT_MINE: MineDef = {
   id: "at-mine",
   mount: "floor",
-  body: { r: 0.17, z0: 0, z1: 0.08, hp: 45, profile: "mine" },
+  body: { r: 0.17, z0: 0, z1: 0.08, hp: 45, profile: "mine", roundsPass: true },
   arm: 3,
   trigger: { kind: "weight", mass: 900 },
   delay: 0.06,
@@ -203,7 +208,7 @@ export const AP_MINE_ITEM: ItemDef = {
   drawTime: 0.5,
   stack: 3,
   aim: "floor",
-  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 0.5, time: 1.5, maxOwned: 3 },
+  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 0.5, time: 1.5 },
   bot: { range: 0, fireRange: 0, burst: [1, 1], role: "mine" },
 };
 
@@ -216,7 +221,7 @@ export const AT_MINE_ITEM: ItemDef = {
   drawTime: 0.7,
   stack: 2,
   aim: "floor",
-  fire: { kind: "deploy", entity: "mine", def: "at-mine", place: "floor", reach: 0.55, time: 2, maxOwned: 2 },
+  fire: { kind: "deploy", entity: "mine", def: "at-mine", place: "floor", reach: 0.55, time: 2 },
 };
 
 export const TRIPWIRE_ITEM: ItemDef = {
@@ -228,7 +233,7 @@ export const TRIPWIRE_ITEM: ItemDef = {
   drawTime: 0.5,
   stack: 2,
   aim: "chest",
-  fire: { kind: "deploy", entity: "mine", def: "tripwire", place: "wall", reach: 1.6, time: 1.2, maxOwned: 2 },
+  fire: { kind: "deploy", entity: "mine", def: "tripwire", place: "wall", reach: 1.6, time: 1.2 },
 };
 
 export const SATCHEL_ITEM: ItemDef = {
@@ -240,7 +245,7 @@ export const SATCHEL_ITEM: ItemDef = {
   drawTime: 0.6,
   stack: 5,
   aim: "floor",
-  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7, maxOwned: 5 },
+  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7 },
   alt: { kind: "detonate", entity: "projectile" },
 };
 

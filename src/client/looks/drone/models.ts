@@ -7,7 +7,7 @@
  *   over it (anim "spin": they strobe round slowly, as a camera sees them); the nav lights at the arm tips, red on the
  *   left and green on the right, and the white strobe at the tail (anim "light": it blinks); the camera gimbal under
  *   the nose with its glass eye; the grenade clamp's servo and jaws under the belly (the grenades are `drone-grenade`,
- *   drawn in it as many as it still holds). Its frame: the origin at the arms' plane, x forward (the nose), y right.
+ *   drawn in its two jaws while it holds any). Its frame: the origin at the arms' plane, x forward (the nose), y right.
  * - `drone-grenade`: an HE grenade as a drone drops it — the olive egg, its fuze and spoon, and the printed tail fin
  *   that keeps it nose down.
  * - `drone-kit`: the quad folded for carrying (arms swung back along its sides, props folded along them), held in the

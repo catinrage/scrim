@@ -4,7 +4,9 @@
  * visibilityAt(p, z) reads occlusion row 0 — the eye's, built like a light's
  * row from eye height (glsl/occlusion.ts) — the way a light's shadow is read
  * (rowLight): the one 2.5D line rule from the eye (EYE_HEIGHT) to the point
- * at its height, the sim's lineOfSight. Past that the world is still drawn,
+ * at its height, the sim's lineOfSight — and, while the camera shows far more
+ * than the soldier sees in play (a mortar's targeting view), only inside its
+ * own view (uEyeView: client/visibility.ts `bound`). Past that the world is still drawn,
  * but darker, desaturated and cooler (uFog.xyz). A soft 150° forward focus
  * cone (uFog.w, uFog2.xy) dims what lies behind the aim a little, without
  * hiding it.
@@ -29,11 +31,13 @@
  * Requires the helpers of LIGHTING (rowLight, heightAt).
  */
 export const FOG = /* glsl */ `
-/** 1 where the eye sees the point p, z above the floor (soft edges), 0 where it cannot. */
+/** 1 where the eye sees the point p, z above the floor (soft edges), 0 where it cannot — nor outside its own view (uEyeView). */
 float visibilityAt(vec2 p, float z) {
   if (uEye.w <= 0.0) return 1.0;
   if (length(p - uEye.xy) < 0.35) return 1.0;
-  return rowLight(0.0, uEye.xy, uEye.z, vec3(p, z));
+  vec2 room = uEyeView.zw - abs(p - uEyeView.xy);
+  float framed = uEyeView.z > 0.0 ? smoothstep(-0.3, 0.3, min(room.x, room.y)) : 1.0;
+  return framed <= 0.0 ? 0.0 : framed * rowLight(0.0, uEye.xy, uEye.z, vec3(p, z));
 }
 
 /** 1 where the eye sees the floor point p, 0 where it cannot (soft edge). */

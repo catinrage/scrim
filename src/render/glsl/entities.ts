@@ -25,4 +25,10 @@ export const ENTITY_SHADERS = {
 
 export type EntityShaderId = keyof typeof ENTITY_SHADERS;
 
+/**
+ * Entity looks built only when first drawn, never pre-warmed in the background (render/renderer-programs.ts): the
+ * programs with the model atlas's custom parts, which no shipped item is drawn with (client/looks/model-custom.ts).
+ */
+export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom"]);
+
 export { ENTITY_VS };

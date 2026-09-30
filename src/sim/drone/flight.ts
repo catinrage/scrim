@@ -8,8 +8,9 @@
  *           face where its pilot points; its link checked (sim/drone/link.ts), its camera looking (spot.ts) and its
  *           clamp dropping (drop.ts); let go (no pilot), it flies home;
  *   home:   back over its home spot at its height, slowing as it nears it; then
- *   land:   straight down onto it — at a station, back on the pad (docked: gone from the world); a kit's lies there
- *           switched off (idle) until E picks it up (or it is cleared away after IDLE_TIME);
+ *   land:   straight down onto it — at a station, back on the pad (docked: gone from the world); a kit's goes back
+ *           into its owner's kit (gone from the world: `backInKit`), or — its owner dead — lies there switched off
+ *           (idle) until E picks it up (or it is cleared away after IDLE_TIME);
  *   fall:   out of the sky, spinning, until it breaks on what is under it; then
  *   wreck:  smoking on the ground for `wreckTime` s.
  *
@@ -22,8 +23,9 @@ import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
 import { COVERED_ROOF_HEIGHT } from "../map-types";
 import { TICK_DT } from "../types";
-import { bringDown, droneEvent, flying, LEG, pilotOf } from "./drone";
+import { backInKit, bringDown, droneEvent, flying, LEG, pilotOf } from "./drone";
 import { dropStep } from "./drop";
+import { setFeedMode } from "./feed";
 import { linkOf, linkView } from "./link";
 import { spotStep } from "./spot";
 import { dock } from "./station";
@@ -44,8 +46,8 @@ const link = linkView();
 
 export function stepDrone(ctx: SimContext, e: DroneEntity): void {
   const def = DRONES.get(e.def);
-  // Its feed's night vision goes off once nobody flies it (back to the soldier, or its link gone).
-  if (e.nv && !pilotOf(ctx, e)) e.nv = false;
+  // Its feed's night vision (or thermal) goes off once nobody flies it (back to the soldier, or its link gone).
+  if ((e.nv || e.thermal) && !pilotOf(ctx, e)) setFeedMode(e, "off");
   if (flying(e.mode)) {
     e.battery = Math.max(0, e.battery - TICK_DT);
     if (e.battery <= 0) {
@@ -156,6 +158,8 @@ function land(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   e.mode = "idle";
   e.timer = 0;
   droneEvent(ctx, e, "land");
+  // Down: a kit's drone goes back into its owner's kit by itself, ready to launch again.
+  backInKit(ctx, e);
 }
 
 function idle(ctx: SimContext, e: DroneEntity): void {

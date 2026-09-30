@@ -18,10 +18,12 @@
  * - **Going off**: out of the world ("went-off"), then its payload where it
  *   is (PAYLOADS: a blast, a directional one along a tripwire's beam),
  *   credited to its owner with its item (the kill feed's icon).
- * - **A body** (in a band of heights: a round aimed at it strikes it, a blast
- *   reaches it): a blow takes its hp (`mineHit`); at 0 it cooks off where it
- *   lies after its definition's `cookoff` — shot, or set off by the blast of
- *   another (a chain of them goes off one after another).
+ * - **A body** (in a band of heights: a blast reaches it; a round aimed at it
+ *   strikes a tripwire's box, but passes a land mine by — its body's
+ *   `roundsPass`, the gadgets playtest): a blow takes its hp (`mineHit`); at 0
+ *   it cooks off where it lies after its definition's `cookoff` — a tripwire
+ *   shot, or any mine set off by the blast of another (a chain of them goes off
+ *   one after another).
  */
 import { MINES } from "../content";
 import type { SimContext } from "../context";
@@ -113,11 +115,16 @@ export function beamLength(ctx: SimContext, x: number, y: number, z: number, nx:
   return hit ? hit.t : max;
 }
 
-/** What rounds and blasts meet: its disc in its band over where it sits (a leaping charge's with it); nothing once it went off. */
+/**
+ * What blasts meet — and rounds, but for a land mine (`roundsPass`): its disc in its band over where it sits (a leaping
+ * charge's with it); nothing once it went off.
+ */
 function bodyOf(m: MineEntity): BodyShape | null {
   if (m.dead) return null;
   const b = mineDef(m).body;
-  return { shape: "circle", r: b.r, hw: 0, z0: m.z + m.lift + b.z0, z1: m.z + m.lift + b.z1, profile: b.profile };
+  const z0 = m.z + m.lift + b.z0;
+  const z1 = m.z + m.lift + b.z1;
+  return b.roundsPass ? { shape: "circle", r: b.r, hw: 0, z0, z1, profile: b.profile, roundsPass: true } : { shape: "circle", r: b.r, hw: 0, z0, z1, profile: b.profile };
 }
 
 /** One tick of a mine: spotted, arming, watching its trigger, or on its way to going off. */

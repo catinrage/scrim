@@ -13,7 +13,9 @@
  * - in gas (a status its mask would block), it pulls the mask on; with no
  *   such cloud near any more, it takes it off;
  * - at night (the rules' `botFlashlights`) it wears its night vision down —
- *   and its flashlight off (sim/bots.ts `lamp`) —, by day up.
+ *   and its flashlight off (sim/bots.ts `lamp`) —, by day up; thermal
+ *   goggles (they see through smoke: sim/thermal-sight.ts) come down at night
+ *   and whenever a smoke cloud is about (within KIT.smokeNear of its edge).
  *
  * `kitStep` gives the hands' intent (null: nothing to use); `kitEquip` the
  * worn slot to toggle this tick (-1: none). Neither draws a random number:
@@ -45,6 +47,8 @@ export const KIT = {
   placeAt: 1.2,
   /** A gas cloud this far past its edge (m) still keeps the mask on. */
   gasMargin: 2.5,
+  /** A smoke cloud this far past its edge (m) brings thermal goggles down. */
+  smokeNear: 20,
 } as const;
 
 const ZERO: Vec2 = { x: 0, y: 0 };
@@ -151,9 +155,15 @@ function wantOn(ctx: SimContext, s: Soldier, slot: WornSlot, def: ItemDef): bool
     const dosed = s.status.some((inst) => STATUSES.get(inst.id).blockedBy.some((t) => passive.immune!.includes(t)) && statusAmount(s, inst.id) > 0);
     return dosed || threatNear(ctx, s, def);
   }
-  // Goggles (they run on a battery): down at night, up by day.
-  if (slot === "eyes" && passive.battery !== undefined) return ctx.state.rules.botFlashlights;
+  // Goggles (they run on a battery): down at night, up by day — thermal ones down with smoke about too.
+  if (slot === "eyes" && passive.battery !== undefined) return ctx.state.rules.botFlashlights || (passive.thermal === true && smokeAbout(ctx, s));
   return null;
+}
+
+/** A smoke cloud (what hides sight: the world's sight blockers) within KIT.smokeNear of its edge. */
+function smokeAbout(ctx: SimContext, s: Soldier): boolean {
+  for (const c of ctx.world.sightBlockers()) if (Math.hypot(c.x - s.x, c.y - s.y) <= c.radius + KIT.smokeNear) return true;
+  return false;
 }
 
 /** The worn slot a bot toggles this tick (`Command.equip`; -1: none): one a tick, never while its hands are busy. */

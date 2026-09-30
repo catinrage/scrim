@@ -11,7 +11,7 @@ import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
 import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
-import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
+import { ENTITY_SHADERS, ENTITY_VS, ON_DEMAND_ENTITY_SHADERS, type EntityShaderId } from "./glsl/entities";
 import { entityOnScreen } from "./entity-list";
 import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
 import { ProgramBuilds, type ProgramBuild } from "./program-builds";
@@ -26,10 +26,14 @@ export interface ProgramRegistry {
    * Register a program; `assign` receives it once it is built (and its samplers bound). `when`: "boot" (the default)
    * builds it for the first frame whatever that shows (a pass that runs every frame, or keeps state a lost frame
    * would miss: the occlusion rows, the decal and melt maps); "use" only when first asked for (`get()` on the returned
-   * build: the feature waits, whole, until it is built) or pre-warmed in the background after the first frame.
+   * build: the feature waits, whole, until it is built) or pre-warmed in the background after the first frame;
+   * "demand" only when first asked for, never pre-warmed (a program for what shipped content never draws).
    */
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when?: "boot" | "use"): ProgramBuild<Program>;
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when?: ProgramWhen): ProgramBuild<Program>;
 }
+
+/** When a program is built (ProgramRegistry.request). */
+export type ProgramWhen = "boot" | "use" | "demand";
 
 /** How the renderer builds its programs. */
 export interface RendererOptions {
@@ -119,7 +123,8 @@ export class RendererPrograms implements ProgramRegistry {
     this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
     this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
     for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
-      this.entityPrograms.set(id as EntityShaderId, this.pair(`entity:${id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs)));
+      const when = ON_DEMAND_ENTITY_SHADERS.has(id) ? "demand" : "use";
+      this.entityPrograms.set(id as EntityShaderId, this.pair(`entity:${id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when));
     }
   }
 
@@ -139,19 +144,23 @@ export class RendererPrograms implements ProgramRegistry {
     }
   }
 
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: "boot" | "use" = "boot"): ProgramBuild<Program> {
-    const build = this.builds.add({ label, vs, fs }, (p) => {
-      this.bindWorldSamplers(p);
-      assign(p);
-    });
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: ProgramWhen = "boot"): ProgramBuild<Program> {
+    const build = this.builds.add(
+      { label, vs, fs },
+      (p) => {
+        this.bindWorldSamplers(p);
+        assign(p);
+      },
+      when !== "demand",
+    );
     if (when === "boot") this.core.push(build);
     if (this.booted && !this.eager) this.builds.prewarmAll();
     return build;
   }
 
-  /** A program and its weather-free copy (render/weather-free.ts), each built on demand. */
-  private pair(label: string, vs: string, fs: string, clearVs: string, clearFs: string): WeatherPair<Program> {
-    return this.weatherFree.add({ full: this.request(label, vs, fs, () => {}, "use"), clear: this.request(clearLabel(label), clearVs, clearFs, () => {}, "use") });
+  /** A program and its weather-free copy (render/weather-free.ts), each built on demand ("use", or "demand": never pre-warmed). */
+  private pair(label: string, vs: string, fs: string, clearVs: string, clearFs: string, when: "use" | "demand" = "use"): WeatherPair<Program> {
+    return this.weatherFree.add({ full: this.request(label, vs, fs, () => {}, when), clear: this.request(clearLabel(label), clearVs, clearFs, () => {}, when) });
   }
 
   /** True once the first whole frame is drawn — and, eager, every program is built. */

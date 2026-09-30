@@ -1,6 +1,8 @@
 /**
  * The HUD's hint line for the drone (docs/tracks/drone.md): flying one, how to hand control back; by a station's
- * table, how to fly its drone (or why not yet); by a drone lying switched off where it landed, how to pick it up.
+ * table, how to fly its drone — or exactly why it can't launch yet (its drone out, a new one on its way, the battery
+ * charging); by a drone lying switched off where it landed, how to pick it up. (The kit's refusals — under a roof, no
+ * room — are the deploy hint's: ui/deploy-hint.ts.)
  */
 import { DRONES } from "../sim/content";
 import { DRONE } from "../sim/drone/drone";
@@ -22,8 +24,8 @@ export function droneHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): 
   if (!station) return "";
   if (station.docked && station.battery >= MIN_CHARGE) return near === station ? "[E] Fly the drone" : "";
   if (Math.hypot(station.x - s.x, station.y - s.y) > 2) return "";
-  if (!station.docked) return station.drone >= 0 ? "Its drone is out" : `New drone in ${Math.ceil(station.restock)} s`;
-  return `Charging · ${Math.round((station.battery / DRONES.get(station.def).battery) * 100)} %`;
+  if (!station.docked) return station.drone >= 0 ? "Can't launch: its drone is out" : `Can't launch: a new drone in ${Math.ceil(station.restock)} s`;
+  return `Can't launch: battery charging · ${Math.round((station.battery / DRONES.get(station.def).battery) * 100)} %`;
 }
 
 function nearestStation(sim: Sim, s: Readonly<Soldier>): StationEntity | null {
