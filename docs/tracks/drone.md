@@ -71,8 +71,8 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   battery strapped on top with its label, the GPS puck on its mast, two antennas raked back, four graphite arms, gunmetal
   motor bells with red caps; over each its rotor — a faint dark disc, the tip path, the blades ghosted and strobing
   round slowly (anim `spin`); red and green nav lights at the arm tips (halos that bloom at night; dark when switched
-  off) and a white strobe blinking at the tail; the camera gimbal under the nose; the clamp and its grenades (drawn as
-  many as it still holds); landing skids. It leans into its pushes, tumbles as it falls, lies askew as a wreck.
+  off) and a white strobe blinking at the tail; the camera gimbal under the nose; the clamp and its grenades (two in its
+  jaws while it holds any); landing skids. It leans into its pushes, tumbles as it falls, lies askew as a wreck.
   `quad-still`: the same with stopped props (on a pad, landed, wrecked). The kit in hand is the quad folded; the pilot
   holds a rugged controller with a lit screen; the station is a field table with the charging pad and its light
   (amber charging, green ready, red restocking), a laptop, a spare battery and an antenna mast.
