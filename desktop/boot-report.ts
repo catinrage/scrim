@@ -1,0 +1,94 @@
+/**
+ * A test run of the app (`--boot-report=URL`, driven from WSL by desktop/boot-check.ts): watch the game's boot report
+ * (window.__echo.boot, src/client/boot/timeline.ts) and POST it to URL as JSON — `{ stage: "first-frame" }` at the
+ * first frame, with the GPU and the app's versions; `"all"` once every program is built; `"shot"`, a screenshot of the
+ * window (PNG, base64) a moment later; then `"done"` — or `"timeout"`. main.ts quits when it returns.
+ */
+import { app, type BrowserWindow } from "electron";
+import type { Log } from "./log";
+
+const POLL_MS = 250;
+/** Give up after this long without every program built. */
+const TIMEOUT_MS = 300_000;
+/** Between the last program built and the screenshot: a few frames drawn with everything ready. */
+const SETTLE_MS = 1000;
+
+/** The page's boot report and its clock's origin (epoch ms), or null before the game exists. */
+const READ_REPORT = "(() => { const r = window.__echo && window.__echo.boot; return r ? { timeOrigin: performance.timeOrigin, report: r } : null; })()";
+/** This run counted in the page's localStorage: 1 on a fresh profile, 2 on the next launch if the settings persist. */
+const COUNT_RUN =
+  "(() => { try { const k = 'echo-desktop:boot-checks'; const n = Number(localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, String(n)); return n; } catch (e) { return -1; } })()";
+
+interface Seen {
+  readonly timeOrigin: number;
+  readonly report: { readonly firstFrameMs: number | null; readonly programs: { readonly allDoneMs: number | null } };
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** When the app's main process was created (epoch ms, the clock the page's time origin uses). */
+export function launchedAt(): number {
+  return app.getAppMetrics().find((m) => m.type === "Browser")?.creationTime ?? performance.timeOrigin;
+}
+
+export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, log: Log): Promise<void> {
+  const post = async (body: Record<string, unknown>): Promise<void> => {
+    try {
+      const res = await fetch(target, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) log(`boot report "${String(body.stage)}": HTTP ${res.status}`);
+    } catch (err) {
+      log(`boot report "${String(body.stage)}" not sent: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+  // A page time (ms since its navigation) as ms since the app's process was created.
+  const launched = launchedAt();
+  const sinceLaunch = (seen: Seen, ms: number | null): number | null => (ms === null ? null : Math.round(seen.timeOrigin + ms - launched));
+  let lastError = "";
+  const read = async (code: string): Promise<unknown> => {
+    try {
+      return await win.webContents.executeJavaScript(code);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message !== lastError) log(`boot report: the page did not answer: ${message}`);
+      lastError = message;
+      return null;
+    }
+  };
+  const t0 = Date.now();
+  let first = false;
+  let last: Seen | null = null;
+  while (Date.now() - t0 < TIMEOUT_MS) {
+    await sleep(POLL_MS);
+    if (win.isDestroyed()) return;
+    const seen = (await read(READ_REPORT)) as Seen | null;
+    if (!seen) continue;
+    last = seen;
+    if (!first && seen.report.firstFrameMs !== null) {
+      first = true;
+      const storageRuns = await read(COUNT_RUN);
+      const gpu = await app.getGPUInfo("basic").catch((err: unknown) => String(err));
+      await post({
+        stage: "first-frame",
+        ...info,
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        angle: app.commandLine.getSwitchValue("use-angle"),
+        gpuFeatures: app.getGPUFeatureStatus(),
+        gpu,
+        storageRuns,
+        sinceLaunchMs: sinceLaunch(seen, seen.report.firstFrameMs),
+        report: seen.report,
+      });
+    }
+    if (first && seen.report.programs.allDoneMs !== null) {
+      await post({ stage: "all", sinceLaunchMs: sinceLaunch(seen, seen.report.programs.allDoneMs), report: seen.report });
+      await sleep(SETTLE_MS);
+      if (win.isDestroyed()) return;
+      const image = await win.webContents.capturePage();
+      await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
+      await post({ stage: "done" });
+      return;
+    }
+  }
+  await post({ stage: "timeout", report: last?.report ?? null });
+}

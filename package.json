@@ -9,10 +9,15 @@
     "build": "bun tools/build.ts",
     "test": "bun test --parallel=8",
     "typecheck": "tsc --noEmit",
-    "shot": "bun tools/shot.ts"
+    "shot": "bun tools/shot.ts",
+    "desktop:build": "tsc --noEmit -p desktop && bun run build && bun desktop/build.ts",
+    "desktop:install": "bun desktop/install.ts",
+    "desktop:check": "bun desktop/boot-check.ts"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.0",
     "@types/bun": "latest",
+    "electron": "^44.5.1",
     "playwright-core": "^1.63.0"
   },
   "peerDependencies": {

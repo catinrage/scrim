@@ -23,6 +23,33 @@ first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` 
 with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&limit=10`. Both open on the
 Dust Yard arena (`&map=dust-valley` for the big valley).
 
+## Desktop app (Windows)
+
+In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: the first load
+takes about a minute. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan backend, on the
+discrete GPU: the first frame in 2–3 s, every shader built by 4–5 s (the very first launch of a new install took
+18 s, as Windows and the driver met the new exe). Build and install it from WSL:
+
+```bash
+bun run desktop:build     # bundles the game and packages release/EchoStrike-win32-x64/ (Electron for Windows x64)
+bun run desktop:install   # copies it to %USERPROFILE%\EchoStrike\ and puts two shortcuts on the Windows desktop
+```
+
+- **Echo Strike** plays the build packaged in the app: the stable one, which changes only when you build and install
+  again.
+- **Echo Strike (dev)** (`--dev`) plays what `PORT=4433 bun run dev` serves in WSL (`--dev=URL` or `--dev=PORT` for
+  another server), so the latest code runs on Vulkan too; until the server answers, the window waits for it.
+- Keys: F11 fullscreen, F5 reload (in the dev build: the latest code), F12 DevTools. `--query=map=dust-yard&bots=2v3`
+  adds URL options; `--use-angle=d3d11` compares with Chrome's backend.
+- Files: the app lives in `%USERPROFILE%\EchoStrike\`; its data in `%APPDATA%\Echo Strike\` (the dev build's in
+  `%APPDATA%\Echo Strike (dev)\`): the game's settings, the window's size, place and fullscreen state
+  (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
+- `bun run desktop:check [--cold] [--dev]` times the installed app's boot in a throwaway profile (`--cold` empties it
+  first) and prints the renderer string, the time to the first frame and every program built; its screenshot goes to
+  `out/desktop/`.
+
+The web version still works as before (`bun run dev`, any browser), with Chrome's slow first load on Windows.
+
 ## Controls
 
 | Input | Action |
