@@ -218,6 +218,8 @@ export interface ProjectileLook {
   readonly motor?: MotorLook;
   /** A faint glowing trail behind it in flight (none when absent). */
   readonly trail?: { readonly color: RGB; readonly size: number; readonly life: number };
+  /** The thin smoke it leaves in flight without a motor (a 40 mm round's faint wake; none when absent). */
+  readonly wake?: TrailSmoke;
   /** Its blast (the `explode` of what it carries): as an HE's, scaled (client/systems/effects-blasts.ts). */
   readonly blast?: BlastLook;
 }
@@ -229,20 +231,26 @@ export interface MotorLook {
   readonly flameLife: number;
   readonly light: RGB;
   readonly lightRadius: number;
-  /**
-   * Its smoke: a puff laid every `every` m of flight, born `size` m wide and swelling to `sizeEnd`, living `life` s,
-   * `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color` its albedo.
-   */
-  readonly smoke: {
-    readonly color: RGB;
-    readonly every: number;
-    readonly size: number;
-    readonly sizeEnd: number;
-    readonly life: number;
-    readonly alpha: number;
-    readonly rise: number;
-    readonly drift: number;
-  };
+  /** Its smoke trail. */
+  readonly smoke: TrailSmoke;
+  /** The share of that smoke it still leaves once its motor has burnt out (a tracer's thin smoke; 0: none). */
+  readonly coast: number;
+}
+
+/**
+ * A smoke trail (client/systems/projectiles.ts): a puff laid every `every` m of flight, born `size` m wide and swelling
+ * to `sizeEnd`, living `life` s, `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color`
+ * its albedo.
+ */
+export interface TrailSmoke {
+  readonly color: RGB;
+  readonly every: number;
+  readonly size: number;
+  readonly sizeEnd: number;
+  readonly life: number;
+  readonly alpha: number;
+  readonly rise: number;
+  readonly drift: number;
 }
 
 /** How a blast looks against an HE's (1: an HE's): its fireball, smoke, dust ring, debris and light scale by `size`. */

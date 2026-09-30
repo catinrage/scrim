@@ -59,6 +59,9 @@ export interface RigInput {
   toFlash?: number | null;
   /** How far down it is (Soldier.crouch, interpolated: 0 standing .. 1 crouched; crouch.ts eases it). */
   crouch?: number;
+  // appended (Phase 5: the launchers)
+  /** What is in hand has nothing loaded and no reload is under way: a launcher whose look `showsLoad` shows its mouth empty. */
+  empty?: boolean;
 }
 
 /** The held weapon as the renderer draws it. */

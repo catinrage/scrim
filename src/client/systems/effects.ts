@@ -27,6 +27,7 @@ import { FxEnv } from "./effects-core";
 import { drawArc, grenadeTrails, onBounce } from "./effects-grenades";
 import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
 import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impacts";
+import { onBackblast, onLaunch } from "./effects-launchers";
 import { Pools } from "./effects-pools";
 import { PostFx } from "./effects-post";
 
@@ -66,6 +67,8 @@ export function effectsSystem(): ClientSystem {
         ev.on("step", (e) => onStep(env, e)),
         ev.on("bounce", (e) => onBounce(env, e)),
         ev.on("explode", (e) => onExplode(env, e)),
+        ev.on("launch", (e) => onLaunch(env, e)),
+        ev.on("backblast", (e) => onBackblast(env, e)),
         ev.on("flash", (e) => onFlash(env, e)),
         ev.on("blind", (e) => onBlind(env, e)),
         ev.on("smoke", () => onSmoke(env)),

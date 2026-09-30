@@ -306,6 +306,8 @@ export function soldierSystem(): ClientSystem {
         blind: up ? blindness(s) : 0,
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,
+        // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
+        empty: s.alive && s.reloadStage === "idle" && (held(s)?.mag ?? 1) === 0,
       });
       publishPose(s.id, pose);
       b.shown = pose;
