@@ -39,9 +39,10 @@ export const SOLDIER_SEGMENTS = 7;
  * The soldier is drawn in passes (load performance: FXC, ANGLE's D3D compiler, takes nearly the square of a
  * program's size, and the whole soldier in one program took minutes): each pass lays its stretch of the parts
  * (SOLDIER_SEGMENTS) over the surface the one before left in the body scratch (render/body-scratch.ts, exactly:
- * RGBA32F), and the last lights it. The first segment of each pass after the first; the last pass lights.
+ * RGBA32F), and the last lights it. The first segment of each pass after the first; the last pass (from
+ * SOLDIER_SEGMENTS: no parts) only lights.
  */
-export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5];
+export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5, SOLDIER_SEGMENTS];
 
 /**
  * The soldier's fragment shader; \`custom\`: with the model atlas's custom parts (the legacy looks: the
