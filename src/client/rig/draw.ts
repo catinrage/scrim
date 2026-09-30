@@ -14,7 +14,8 @@ import { traceLine, type HeightQuery } from "../../sim/hitscan";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
-import { coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
+import { boundsOf } from "../looks/model-draw";
+import { coverPack, coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
 import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
 
@@ -99,6 +100,8 @@ export interface SoldierLook {
 }
 
 const SX = DRAW_SCALE.xy;
+/** Room round a worn pack's bounds in its quad (world m): its edge's anti-aliasing and outline. */
+const PACK_PAD = 0.04 * SX;
 const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
 const P2 = [0, 0, 0, 0];
@@ -145,7 +148,11 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
   packPose(pose, buf.pose);
   if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
-  coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX).end();
+  coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX);
+  // What it wears on its back for what it carries, which reaches past the joints' cover.
+  const pack = look.worn > 0 ? boundsOf(look.worn) : null;
+  if (pack) coverPack(quad, pose, pack, PACK_PAD);
+  quad.end();
   out.entities.add(
     "soldier",
     quad.cx,
