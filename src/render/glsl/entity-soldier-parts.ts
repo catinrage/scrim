@@ -23,8 +23,6 @@
 import { SKIN_GLSL } from "./entity-soldier-skins";
 
 export const SOLDIER_PARTS = /* glsl */ `${SKIN_GLSL}
-/** How far down the body is (0 standing .. 1 crouched: uP[2].w, the crouch round); set before any part is drawn. */
-float gCrouch = 0.0;
 /**
  * Sky-facing parts high on the body see more light; legs under the torso less. Judged up the body as it would be
  * standing, so a crouched soldier's torso is not shaded as if it were its legs.

@@ -52,6 +52,8 @@ float gPxWorld = 1.0;
 vec2 gScale = vec2(1.0);
 /** The least of the body smoke may hide (smoke-veil.ts): 0, or VEIL_LOCAL for the local player. */
 float gVeilFloor = 0.0;
+/** How far down the body is (0 standing .. 1 crouched: uP[2].w, the crouch round); set before any part is drawn. */
+float gCrouch = 0.0;
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
@@ -266,6 +268,15 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
   gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : 0.0);
   if (SMOKE_COUNT > 0) veilBody(rayAt(max(s.h, 0.0)) * vec3(gScale.x, gScale.x, gScale.y), s.a);
 }
+
+/**
+ * bodyOutAt()'s arguments for a body: where its fog of war is judged (\`base\`, \`fogZ\` above the floor), its rim light
+ * (strength, colour) and its alpha. A body drawn in passes (render/body-scratch.ts) is lit by the bodies' lighting pass
+ * (body-light.ts) with the same ones its own program would have lit it with.
+ */
+struct BodyLight { vec2 base; float fogZ; float rim; vec3 rimCol; float alpha; };
+
+void bodyLit(Surf s, BodyLight l) { bodyOutAt(s, l.base, l.fogZ, l.rim, l.rimCol, l.alpha); }
 
 /** bodyOutAt() judged on the floor under \`base\` (a thing lying there). */
 void bodyOut(Surf s, vec2 base, float rim, vec3 rimCol, float alpha) { bodyOutAt(s, base, 0.0, rim, rimCol, alpha); }

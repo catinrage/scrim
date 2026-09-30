@@ -18,17 +18,16 @@
  * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
  * uExtra[1], [2] (a vehicle's hull only, Phase 8): steering (rad), embers (0..1), 0, 0; livery rgb, scorch (0..1)
  */
+import { BODY_SCRATCH_OUT } from "./body-scratch";
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { modelLoop } from "./entity-weapon";
 
 /**
- * The model shader; `custom`: with the atlas's custom parts (the legacy looks: the `model-custom` program, drawn
- * for a model with a custom part: client/looks/model-custom.ts).
+ * The space a model is drawn in, and how it is lit (bodyOutAt's arguments: entity-soldier-common.ts BodyLight), for
+ * the model's own program and the bodies' lighting pass (body-light.ts, a model drawn in passes). Requires
+ * SOLDIER_PRELUDE and MODEL_DEFS (mdl) before it.
  */
-export function modelFs(custom: boolean): string {
-  return /* glsl */ `${SOLDIER_PRELUDE}
-${modelLoop(custom)}
-
+export const MODEL_LIGHT = /* glsl */ `
 /** Draw in a space scaled by sc (across the floor, up) about the world's origin, as setupBody() does for the soldiers. */
 void setupScale(vec2 sc) {
   gScale = sc;
@@ -38,11 +37,42 @@ void setupScale(vec2 sc) {
   gEdgeW = gEdgePx * 1.1;
 }
 
-void main() {
-  setupRay();
+/** The model's space by its scale (uP[1].w: < 0 the soldiers' draw scale, as items in hand; 0 or 1 life size; else ×). */
+void modelSpace() {
   float scale = uP[1].w;
   if (scale < 0.0) setupBody();
   else if (scale > 0.0 && scale != 1.0) setupScale(vec2(scale));
+}
+
+/** Does atlas row \`row\` lie as a legacy weapon (its header's flag)? */
+bool modelLegacy(int row) { return (int(mdl(row, 0).z + 0.5) & 1) != 0; }
+
+/** How a model is lit: a legacy weapon judged on the floor where it lies, any other model over its base; a cool rim by night. */
+BodyLight modelLight(bool legacy) {
+  BodyLight l;
+  l.base = legacy ? uP[0].xy : uP[3].xy;
+  l.fogZ = legacy ? 0.0 : uP[3].z;
+  l.rim = 0.15 * darkness();
+  l.rimCol = vec3(0.5, 0.6, 0.8);
+  l.alpha = 1.0;
+  return l;
+}
+`;
+
+/**
+ * The model shader; `custom`: with the atlas's custom parts (the legacy looks: the `model-custom` program, drawn
+ * for a model with a custom part: client/looks/model-custom.ts). `surface`: its surface to the body scratch, for the
+ * bodies' lighting pass to light (render/body-scratch.ts); else it lights it itself.
+ */
+export function modelFs(custom: boolean, surface = false): string {
+  return /* glsl */ `${SOLDIER_PRELUDE}
+${modelLoop(custom)}
+${MODEL_LIGHT}
+${surface ? `#define SURF_OUT\n#define BODY_KIND BODY_MODEL\n${BODY_SCRATCH_OUT}` : ""}
+
+void main() {
+  setupRay();
+  modelSpace();
   float px = bodyPx();
   int row = int(uP[1].x + 0.5);
   float yaw = uP[0].w;
@@ -84,13 +114,23 @@ void main() {
     float sh = (1.0 - smoothstep(-soft, soft, sdRoundBox(q, size, min(size.y, soft)))) * uP[3].w;
     lay(s, sh, floorZ, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
   }
-  // Lit once (one call site): a legacy weapon judged on the floor where it lies, any other model over its base.
-  bodyOutAt(s, legacy ? uP[0].xy : uP[3].xy, legacy ? 0.0 : uP[3].z, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
+#ifdef SURF_OUT
+  // To the body scratch, for the bodies' lighting pass.
+  surfOut(s);
+#else
+  // Lit once (one call site).
+  bodyLit(s, modelLight(legacy));
+#endif
 }
 `;
 }
 
-/** Every model without a custom part. */
+/** Every model without a custom part, lit (the whole model in one program: the looks-perf tool's). */
 export const MODEL_FS = modelFs(false);
+/**
+ * Every model without a custom part: its surface, drawn before the bodies' lighting pass (glsl/entities.ts
+ * ENTITY_PRE_PASSES; the model's own program is that pass: body-light.ts).
+ */
+export const MODEL_SURFACE_FS = modelFs(false, true);
 /** A model with a custom part (a legacy look). */
 export const MODEL_CUSTOM_FS = modelFs(true);

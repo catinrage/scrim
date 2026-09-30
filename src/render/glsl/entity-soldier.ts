@@ -26,7 +26,8 @@ import { SOLDIER_PARTS } from "./entity-soldier-parts";
 import { SOLDIER_WORN } from "./entity-soldier-worn";
 import { weaponGlsl } from "./entity-weapon";
 import { BODY_SCRATCH_IN, BODY_SCRATCH_OUT } from "./body-scratch";
-import { CROUCH } from "../../sim/stance";
+import { BODY_LIGHT_FS } from "./body-light";
+import { SOLDIER_LIGHT } from "./entity-soldier-light";
 
 /**
  * The soldier's parts, in the order they are laid (each a stretch of main below): boots, legs, knee pads, belt and
@@ -39,37 +40,36 @@ export const SOLDIER_SEGMENTS = 7;
  * The soldier is drawn in passes (load performance: FXC, ANGLE's D3D compiler, takes nearly the square of a
  * program's size, and the whole soldier in one program took minutes): each pass lays its stretch of the parts
  * (SOLDIER_SEGMENTS) over the surface the one before left in the body scratch (render/body-scratch.ts, exactly:
- * RGBA32F), and the last lights it. The first segment of each pass after the first; the last pass (from
- * SOLDIER_SEGMENTS: no parts) only lights.
+ * RGBA32F), and the bodies' lighting pass (body-light.ts: the soldier's own program, SOLDIER_FS) lights it. The
+ * first segment of each pass.
  */
-export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5, SOLDIER_SEGMENTS];
+export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5];
 
 /**
  * The soldier's fragment shader; \`custom\`: with the model atlas's custom parts (the legacy looks: the
  * \`soldier-custom\` program, drawn for a soldier holding one: client/looks/model-custom.ts). \`pass\`: which pass
- * of SOLDIER_PASS_STARTS (-1: the whole soldier in one program).
+ * of SOLDIER_PASS_STARTS, its surface to the body scratch (-1: the whole soldier in one program, lit).
  */
 export function soldierFs(custom: boolean, pass = -1): string {
   const passes = SOLDIER_PASS_STARTS.length;
   const from = pass < 0 ? 0 : SOLDIER_PASS_STARTS[pass]!;
   const to = pass < 0 || pass === passes - 1 ? SOLDIER_SEGMENTS : SOLDIER_PASS_STARTS[pass + 1]!;
-  const last = pass < 0 || pass === passes - 1;
   return /* glsl */ `${SOLDIER_PRELUDE}
-// The crouch round: a crouched soldier's eyes are this much lower (sim/stance.ts), where its fog of war is judged.
-#define CROUCH_EYE_DROP ${CROUCH.eyeDrop.toFixed(3)}
-// This pass's stretch of the parts [SEG_FROM, SEG_TO), whether a pass came before it, whether it lights (the last).
+// This pass's stretch of the parts [SEG_FROM, SEG_TO), whether a pass came before it, whether it hands its surface on
+// (every pass: the bodies' lighting pass lights it) or lights it (the whole soldier).
 #define SEG_FROM ${from}
 #define SEG_TO ${to}
 #define SEG(k) (SEG_FROM <= (k) && (k) < SEG_TO)
 ${from > 0 ? "#define SURF_IN" : ""}
-${last ? "" : "#define SURF_OUT"}
+${pass < 0 ? "" : "#define SURF_OUT\n#define BODY_KIND BODY_SOLDIER"}
 ${from > 0 ? BODY_SCRATCH_IN : ""}
-${last ? "" : BODY_SCRATCH_OUT}
+${pass < 0 ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
 ${SOLDIER_HEADS}
 ${SOLDIER_KIT}
 ${SOLDIER_WORN}
+${SOLDIER_LIGHT}
 
 /**
  * A limb of cloth (creased) in its pattern (camo(): its kind; the cloth's coordinates round and along it). The body
@@ -91,12 +91,9 @@ void main() {
   float time = uP[1].x;
   float seed = uP[1].z;
   float fallen = uP[1].w;
-  float night = darkness();
-  // Under a roof it is dim by day too (a covered tunnel is dark): the rim and the team colour's own glow grow there.
-  float dim = max(night, coveredAt(base) * SHADE_DIM);
-  palette(uP[0].z, dim);
-  gVeilFloor = uP[0].w > 0.5 ? VEIL_LOCAL : 0.0;
-  gCrouch = uP[2].w;
+  float night;
+  float dim;
+  soldierDress(base, night, dim);
 
   vec3 pelvis = uExtra[0].xyz;
   float hipYaw = uExtra[0].w;
@@ -225,23 +222,22 @@ void main() {
 #endif
 
 #ifdef SURF_OUT
-  // To the body scratch, for the next pass.
+  // To the body scratch, for the next pass (or the bodies' lighting pass).
   surfOut(s);
 #else
-  // Rim: a faint sheen on the silhouette by day, a team-tinted moonlit edge at night.
-  float rim = uP[2].x * (0.35 + 0.4 * dim);
-  vec3 rimCol = mix(vec3(0.9, 0.88, 0.82), mix(vec3(0.45, 0.58, 0.95), TEAM * 2.0 + 0.1, 0.25), night);
-  // Judged at its eyes, as the client's canSeeSoldier does (lower crouched): a body drawn is never greyed.
-  bodyOutAt(s, base, EYE_H - CROUCH_EYE_DROP * gCrouch, rim, rimCol, uP[1].y);
+  bodyLit(s, soldierLight(base, night, dim));
 #endif
 }
 `;
 }
 
-/** The soldier's passes, without the custom parts (every soldier whose hands hold no legacy look): the last lights. */
+/** The soldier's passes, without the custom parts (every soldier whose hands hold no legacy look). */
 export const SOLDIER_PASS_FS: readonly string[] = SOLDIER_PASS_STARTS.map((_, k) => soldierFs(false, k));
-/** The soldier's last pass (the entity shader; the passes before it: SOLDIER_PASS_FS, render/body-scratch.ts). */
-export const SOLDIER_FS = SOLDIER_PASS_FS[SOLDIER_PASS_FS.length - 1]!;
+/**
+ * The soldier's own program (the entity shader), after its passes (SOLDIER_PASS_FS, render/body-scratch.ts): the
+ * bodies' lighting pass, which it shares with the other bodies drawn in passes.
+ */
+export const SOLDIER_FS = BODY_LIGHT_FS;
 /** The whole soldier in one program (the shot harness's perf variants and the skins scenario patch it). */
 export const SOLDIER_WHOLE_FS = soldierFs(false);
 /** The soldier holding a legacy look (a model with a custom part). */

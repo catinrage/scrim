@@ -626,8 +626,10 @@ export class Renderer {
       if (!pair || skip?.has(e.shader) || (hide !== undefined && e.entityId === hide)) continue;
       // Its look still building (a first grenade before the pre-warm reached it): it waits, whole.
       const prog = this.programs.weatherFree.pick(pair, this.weatherShows);
-      if (!prog) continue;
       const passes = this.programs.entityPrePasses.get(e.shader);
+      // Its passes are asked for with its own program, so they all build at once.
+      if (passes) for (const pass of passes) pass.get();
+      if (!prog) continue;
       if (passes && !this.drawPrePasses(e, passes, cam, aspect, target)) continue;
       if (detail) this.timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
       prog.use();
