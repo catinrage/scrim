@@ -39,6 +39,7 @@ import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
+import { steerClear } from "./bot-hazards";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
@@ -174,7 +175,8 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range, d.crouch);
   // Wide of the enemy mines its team knows (sim/bot-mines.ts).
   const wide = avoidMines(ctx, s, intent.move.x, intent.move.y);
-  const move = unstick(ctx, s, b, wide.x, wide.y);
+  // Out of, and round, what would hurt it: fire, gas (sim/bot-hazards.ts).
+  const move = steerClear(ctx, s, b, unstick(ctx, s, b, wide.x, wide.y));
   const aim = turn(s.aim, intent.aim, d.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
   let buttons = intent.buttons | crouch | prespin(s, b, target);
   // Pulling against the kick, the shot leaves where the aim was before the pull: that is what must be on the target.
