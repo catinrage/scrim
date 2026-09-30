@@ -51,6 +51,11 @@ export class Flybys {
     if (this.done.size > alive + 32) this.done.clear();
   }
 
+  /** Hear projectile `id` afresh: through a portal (the portal gun) it flies a new way, maybe at the listener. */
+  forget(id: number): void {
+    this.done.delete(id);
+  }
+
   reset(): void {
     this.done.clear();
   }

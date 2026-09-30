@@ -68,6 +68,8 @@ const gunLook = (item: ItemId, mode?: number): GunLook | undefined => lookOf(ite
 /** A shot: flash, light, smoke, casing, kick — as the gun's look (client/looks) says, in the mode it fired in. */
 export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   fx.count("shot");
+  // A new round flies from the muzzle again (not from where the last one came out of a portal).
+  fx.legs.forget(e.soldierId);
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const item = lookOf(e.weapon, e.mode);
@@ -244,6 +246,7 @@ function endHeight(map: GameMap, e: SimEventMap["bullet"], ux: number, uy: numbe
  * tracer before it gets there (`followed`: it has).
  */
 export function onBullet(fx: FxEnv, e: SimEventMap["bullet"], followed = false): void {
+  if (!followed) fx.legs.onBullet(e);
   // A round's leg out of a portal (the portal gun): its tracer flies on once the leg before it has reached the portal.
   if (!followed && e.after !== undefined && e.after > 0) {
     fx.afterFlight(e.after / TRACER_SPEED, () => onBullet(fx, e, true));

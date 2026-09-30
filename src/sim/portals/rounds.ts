@@ -75,14 +75,15 @@ export function roundOnward(
     const from = l.to.id;
     const targets = shotTargets(ctx, { id: w.id, team: w.team, x, y }, heading, 0, left);
     r = traceAlong(ctx.map, targets, x, y, z, heading, r.rise, left);
+    const next = hop < MAX_HOPS ? roundInto(ctx, r) : null;
+    const into = next ? { portal: next.from.id } : {};
+    // The leg first, then who it whizzes past: what the client times by the round's way (its legs) follows the leg.
+    ctx.emit("bullet", { soldierId: w.id, weapon: def.id, x0: x, y0: y, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, from, after: flown, ...into });
     for (const m of nearMisses(listeners(ctx, w), x, y, heading, r.t, WHIZZ_RADIUS)) {
       if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id)) continue;
       heard.add(m.id);
       ctx.emit("whizz", { soldierId: m.id, shooterId: w.id, x: m.x, y: m.y, distance: m.distance });
     }
-    const next = hop < MAX_HOPS ? roundInto(ctx, r) : null;
-    const into = next ? { portal: next.from.id } : {};
-    ctx.emit("bullet", { soldierId: w.id, weapon: def.id, x0: x, y0: y, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, from, after: flown, ...into });
     carveBullet(ctx, x, y, r.x, r.y);
     flown += r.t;
     if (next) {

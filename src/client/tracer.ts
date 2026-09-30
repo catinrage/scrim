@@ -32,6 +32,62 @@ export const firesTracers = (source: string): boolean => ITEMS.find(source)?.fir
 /** The damage sources whose rounds fly as tracers: the hitscan items (`firesTracers`). */
 export const TRACER_SOURCES: { has(source: string): boolean } = { has: firesTracers };
 
+/**
+ * A round's leg out of a portal (the portal gun, sim/portals/rounds.ts): the
+ * point it flies on from (the other end's face) and the metres it had flown
+ * before it. What that leg strikes waits for its tracer to fly those metres
+ * and then from the leg's start — not the straight line from the muzzle,
+ * which runs through the wall between the two ends.
+ */
+export interface RoundLeg {
+  x: number;
+  y: number;
+  after: number;
+}
+
+/** Seconds a tracer takes from a muzzle at (mx, my) — or, on a leg out of a portal, from where it went in — to (x, y). */
+export const legTime = (leg: RoundLeg | null | undefined, mx: number, my: number, x: number, y: number): number =>
+  leg ? (leg.after + Math.hypot(x - leg.x, y - leg.y)) / TRACER_SPEED : tracerTime(mx, my, x, y);
+
+/**
+ * Each shooter's round on a leg out of a portal (the portal gun): its last
+ * `bullet` that came out of one (`after`); a new `shot`, or any other
+ * `bullet` (a round's first leg), is back to the muzzle (`forget`). A round's
+ * legs come one after another in a tick and what each strikes or whizzes past
+ * follows its own `bullet`, so the last one is the one a hit, a death or a
+ * whizz belongs to. Every tracer clock keeps one (this file's, effects-core's,
+ * the audio's).
+ */
+export class RoundLegs {
+  private readonly legs = new Map<number, RoundLeg>();
+
+  onBullet(e: SimEventMap["bullet"]): void {
+    if (e.after === undefined || e.after <= 0) {
+      this.legs.delete(e.soldierId);
+      return;
+    }
+    const leg = this.legs.get(e.soldierId);
+    if (leg) {
+      leg.x = e.x0;
+      leg.y = e.y0;
+      leg.after = e.after;
+    } else this.legs.set(e.soldierId, { x: e.x0, y: e.y0, after: e.after });
+  }
+
+  /** The leg `shooterId`'s last round is on (none: from the muzzle). */
+  of(shooterId: number): RoundLeg | undefined {
+    return this.legs.get(shooterId);
+  }
+
+  forget(shooterId: number): void {
+    this.legs.delete(shooterId);
+  }
+
+  clear(): void {
+    this.legs.clear();
+  }
+}
+
 /** Delays shorter than this run at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
 
@@ -54,6 +110,8 @@ interface Job {
  */
 export class TracerClock {
   private readonly muzzles = new Map<number, { x: number; y: number }>();
+  /** Rounds on a leg out of a portal (the portal gun). */
+  private readonly legs = new RoundLegs();
   private jobs: Job[] = [];
   /** Game seconds added up (frame.dt): the tracers' clock. */
   private clock = 0;
@@ -63,17 +121,27 @@ export class TracerClock {
   /** Track muzzles from the sim's events; returns the unsubscribe. */
   follow(events: Emitter<SimEventMap>): () => void {
     const offs = [
-      events.on("shot", (e) => this.muzzles.set(e.soldierId, { x: e.x, y: e.y })),
-      events.on("leave", (e) => this.muzzles.delete(e.soldierId)),
+      events.on("shot", (e) => {
+        this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
+        this.legs.forget(e.soldierId);
+      }),
+      events.on("bullet", (e) => this.legs.onBullet(e)),
+      events.on("leave", (e) => {
+        this.muzzles.delete(e.soldierId);
+        this.legs.forget(e.soldierId);
+      }),
       events.on("reset", () => this.clear()),
     ];
     return () => offs.forEach((off) => off());
   }
 
-  /** Seconds until the tracer of `shooterId`'s last shot reaches (x, y); 0 for the knife, blasts and an unknown muzzle. */
+  /**
+   * Seconds until the tracer of `shooterId`'s last shot reaches (x, y) (through a portal: the way it flew, `legTime`);
+   * 0 for the knife, blasts and an unknown muzzle.
+   */
   delay(shooterId: number, source: string, x: number, y: number): number {
     const m = TRACER_SOURCES.has(source) ? this.muzzles.get(shooterId) : undefined;
-    return m ? tracerTime(m.x, m.y, x, y) : 0;
+    return m ? legTime(this.legs.of(shooterId), m.x, m.y, x, y) : 0;
   }
 
   /**
@@ -125,6 +193,7 @@ export class TracerClock {
   clear(): void {
     this.jobs = [];
     this.muzzles.clear();
+    this.legs.clear();
   }
 
   /** A job's arrival in the caller's time. */

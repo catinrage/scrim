@@ -198,6 +198,10 @@ export function soldierSystem(): ClientSystem {
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
+    // Through a portal (the portal gun): the body is carried out of the other end, stride and all.
+    on("transit", (e) => {
+      if (e.what === "soldier") bodies.get(e.id)?.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), e.turn);
+    });
     on("shot", (e) => {
       bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
       barrels.onShot(e, soldier(e.soldierId));
