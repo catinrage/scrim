@@ -10,7 +10,10 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   0.9 s and the soldier sets the folded quad down half a metre ahead (only under open sky), kneels over its controller
   and flies it at once. Or **E at a drone station's table** (Dust Valley has one by each base: the task force's by the
   ops hut south of the helipad, the raiders' by the town's armoury): the soldier steps behind the table and flies the
-  drone off its charging pad, standing.
+  drone off its charging pad, standing. A launch that can't happen says exactly why (the gadgets playtest): the kit's
+  hint "Can't launch under a roof" or "Can't launch: no room ahead" (sim/items/deploy.ts `deployBlocked`, and a press
+  there is refused with that reason: `deployRefused`, the deny beep); a station's "Can't launch: battery charging ·
+  N %", "… its drone is out", "… a new drone in N s".
 - **The body stays.** The pilot kneels (or stands at the table) where it is, a body others see crouched over its
   controller and can shoot; a hit shows on the feed ("your soldier is hit") and the damage arcs still flash.
 - **Flying.** The camera leaves the soldier for the drone, gliding over as it climbs; once it is up the screen is its
@@ -18,9 +21,10 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   into each push), the mouse turns its nose and leans the view to look ahead, the wheel moves the height it holds a
   metre a notch (7–14 m; it climbs to 10). It flies above every block, roof and palm; it never leaves the map.
 - **Handing back.** `E` (or `6`) returns control to the soldier at once; the drone flies home by itself and lands where
-  it rose from — a kit's lies there switched off until E picks it up (the kit is carried again; cleared after 90 s),
-  a station's docks on its pad (out of the world), charges (flat to full in 25 s) and has its clamp restocked. The
-  pilot dying or leaving sends it home the same way.
+  it rose from — a kit's goes back into its owner's kit by itself as it touches down, wherever the owner is, ready to
+  launch again (the gadgets playtest: `backInKit`; with its owner dead it lies there switched off until E picks it
+  up, cleared after 90 s), a station's docks on its pad (out of the world), charges (flat to full in 25 s) and has its
+  clamp restocked. The pilot dying or leaving sends it home the same way.
 - **Battery and link.** 75 s of flight. The radio reaches 60 m from the controller in the open, a fifth less for each
   wall between them (a roof over the pilot counts); the feed is clear to 60 % of that and breaks up past it (static,
   macro-blocks, slipped bands; "signal weak"); half a second beyond it the link is lost: the feed cuts to snow
@@ -67,13 +71,17 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   battery strapped on top with its label, the GPS puck on its mast, two antennas raked back, four graphite arms, gunmetal
   motor bells with red caps; over each its rotor — a faint dark disc, the tip path, the blades ghosted and strobing
   round slowly (anim `spin`); red and green nav lights at the arm tips (halos that bloom at night; dark when switched
-  off) and a white strobe blinking at the tail; the camera gimbal under the nose; the clamp and its grenades (drawn as
-  many as it still holds); landing skids. It leans into its pushes, tumbles as it falls, lies askew as a wreck.
+  off) and a white strobe blinking at the tail; the camera gimbal under the nose; the clamp and its grenades (two in its
+  jaws while it holds any); landing skids. It leans into its pushes, tumbles as it falls, lies askew as a wreck.
   `quad-still`: the same with stopped props (on a pad, landed, wrecked). The kit in hand is the quad folded; the pilot
   holds a rugged controller with a lit screen; the station is a field table with the charging pad and its light
   (amber charging, green ready, red restocking), a laptop, a spare battery and an antenna mast.
 - **Its shadow** (`render/glsl/entity-drone.ts`, mode 0): the quad's silhouette cast along the sun onto the ground,
   softened by its height, as dark as the sun's share of the light there. Mode 1: the lights' halos.
+- **On its own feed** (the gadgets playtest: "the model is not drawn once launched" — the renderer left its own
+  pilot's airframe out, the feed being its camera): its pilot sees the quad in flight too, the feed's camera being a
+  chase view well above it. An enemy's quad, its shadow and its pilot's controller are drawn only where the local eye
+  sees them (the shadow and the controller used to show regardless).
 - **Effects** (`client/systems/effects-drone.ts`): dust thrown out under it below 5.5 m (takeoff, landing), rain spray
   off its rotors, sparks and black chips when hit, smoke and sparks falling, the crash, the wreck's wisps.
 - **Sounds:** its rotors' loop (`audio/drone-loops.ts`: four detuned saws beating, the downwash's hiss, the pitch rising
@@ -86,7 +94,7 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
 | Path | What |
 | --- | --- |
 | `src/sim/drone/types.ts` | `DroneDef`, `DroneEntity` (mode, alt, battery, bombs, hp, signal, home, stick, drop, lean …), `StationEntity` |
-| `src/sim/drone/drone.ts` | the `drone` kind: `launchDrone`, the body, damage, `bringDown`, E to pick up, `pilotOf`, `droneEvent` |
+| `src/sim/drone/drone.ts` | the `drone` kind: `launchDrone`, the body, damage, `bringDown`, back in the kit (`backInKit`) or E to pick up, `pilotOf`, `droneEvent` |
 | `src/sim/drone/flight.ts` | `stepDrone`: launch, fly, home, land, idle, fall, wreck; the link each tick; `groundUnder` |
 | `src/sim/drone/fly.ts` | the "fly" seat control (the stick, the facing, the wheel, the drop, the kit's key) |
 | `src/sim/drone/link.ts`, `sky.ts` | the radio link (`wallsBetween`, `linkOf`); seeing down from the sky (`skyClear`, `canopiesOf`, `roofOver`) |

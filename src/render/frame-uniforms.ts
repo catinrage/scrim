@@ -78,6 +78,7 @@ const LAYOUT = [
   ["uSmokeFloodA", "MAX_SMOKES", "smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)"],
   ["uSmokeFloodB", "MAX_FLOOD_ROWS", "smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number"],
   ["uMelt", null, "heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted, 0, 0"],
+  ["uEyeView", null, "the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -192,4 +193,8 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   // Heat melting the snow (the fix round): the clock as the melt map stores it (less its rebased part).
   const melt = view.melt;
   if (melt) d.set([melt.clock - meltBase(melt.clock), melt.any ? 1 : 0, 0, 0], o.uMelt);
+  // The eye's own view (the mortar's targeting view), or none.
+  const v = fog.view;
+  if (v) d.set([v.x, v.y, v.halfWidth, v.halfHeight], o.uEyeView);
+  else d.fill(0, o.uEyeView, o.uEyeView + 4);
 }

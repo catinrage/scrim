@@ -120,6 +120,13 @@ export interface FogView {
   aim: number;
   focusCos: number;
   focusDim: number;
+  // appended (the gadgets playtest)
+  /**
+   * The eye's own view while the camera shows far more than its soldier sees in play (the mortar's targeting view):
+   * its play screen as the sim judges team sight (client/visibility.ts `bound`), centre and half extents (m) — nothing
+   * outside it is seen (uEyeView). Absent or null: no bound but the eye's sight.
+   */
+  view?: { readonly x: number; readonly y: number; readonly halfWidth: number; readonly halfHeight: number } | null;
 }
 
 /**

@@ -42,6 +42,7 @@ import { darkness, gloomAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
+import { boundEye } from "./systems/seats";
 import { WeatherState } from "./weather";
 
 /** What the game needs from the input devices. */
@@ -474,6 +475,8 @@ export class Game implements ClientContext {
     const eye = this.camera.eye;
     if (eye) this.visibility.update(this.sim, this.localId, this.settings, eye, true);
     else this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // A mortar's targeting view shows far more than its crew sees in play: the eye still sees only its own view.
+    this.visibility.bound(boundEye(this), this.sim.rules);
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
