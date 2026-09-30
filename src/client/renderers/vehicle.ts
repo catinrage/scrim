@@ -10,7 +10,8 @@
  *    by its id), its headlamps lit at night while someone is aboard, its tail lamps bright under the brakes;
  *  - its mounts (the Humvee's M2 and its shield turning in the ring: the emplacements' gun, drawn ahead of the ring's
  *    centre), kicked back by each round, glowing as they heat;
- *  - at night, its headlamps' beam: one shadowed cone of light ahead of it.
+ *  - at night, its headlamps' beam: one shadowed cone of light ahead of it; after dusk, under the brakes, its tail
+ *    lamps' red glow on the ground behind it.
  *
  * An enemy's vehicle is drawn while the eye sees any corner of it (the fog of war); an empty one (nobody's) always.
  */
@@ -38,8 +39,14 @@ const HAZE = { from: 0.28, strength: 0.9 } as const;
 const SPRING = { stiff: 90, damp: 11 } as const;
 /** Headlamps are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */
 export const LIGHTS_FROM = 0.45;
-/** The headlamps' beam: its colour (HDR), its cone (cos inner, outer) and its place in the light budget. */
-const BEAM = { color: [2.6, 2.45, 2.1] as const, inner: Math.cos(0.26), outer: Math.cos(0.55), priority: 3 } as const;
+/**
+ * The headlamps' beam: its colour (HDR), its cone (cos inner, outer), its place in the light budget and how slowly it
+ * fades (LightInput.falloff: a lamp's is 0.35 — a headlamp throws its light far down the road).
+ */
+const BEAM = { color: [3.1, 2.92, 2.5] as const, inner: Math.cos(0.24), outer: Math.cos(0.52), priority: 3, falloff: 0.05 } as const;
+
+/** The tail lamps' glow on the ground behind it under the brakes, after dusk: red (HDR, at full dark), its reach. */
+const TAIL = { color: [1.5, 0.05, 0.025] as const, radius: 5, priority: 1, back: 0.35, from: 0.2 } as const;
 
 /** What the renderer keeps per vehicle between frames. */
 interface Show {
@@ -60,6 +67,7 @@ interface Show {
   readonly extra: Float32Array;
   readonly shadow: Float32Array;
   readonly beam: LightInput & { cone: NonNullable<LightInput["cone"]> };
+  readonly tail: LightInput & { color: [number, number, number] };
   /** Each mount's kick and haze. */
   readonly kick: number[];
   readonly haze: ShockView[];
@@ -106,7 +114,8 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
         brake: 0,
         extra: new Float32Array(12),
         shadow: new Float32Array(64),
-        beam: { x: 0, y: 0, z: 0, color: BEAM.color, radius: 20, cone: { x: 1, y: 0, inner: BEAM.inner, outer: BEAM.outer }, shadows: true, priority: BEAM.priority },
+        beam: { x: 0, y: 0, z: 0, color: BEAM.color, radius: 20, cone: { x: 1, y: 0, inner: BEAM.inner, outer: BEAM.outer }, shadows: true, priority: BEAM.priority, falloff: BEAM.falloff },
+        tail: { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: TAIL.radius, priority: TAIL.priority },
         kick: def.mounts.map(() => 0),
         haze: def.mounts.map(() => ({ x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 })),
       };
@@ -202,6 +211,8 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       drawModel(out, cam, modelRow(look.body), body, VEHICLE_ORDER.body);
       drawMounts(f.interp, f.alpha, f.time, e, def, s, out, cam);
       if (lit) beam(look, s, x, y, yaw, out);
+      const dusk = Math.min(1, (ctx.sim.rules.dark - TAIL.from) / (1 - TAIL.from));
+      if (s.brake > 0.05 && dusk > 0) tailGlow(look, s, x, y, yaw, s.brake * dusk, out);
     },
     forget(id) {
       shows.delete(id);
@@ -302,6 +313,25 @@ function drawMounts(interp: Parameters<typeof mountAt>[2], alpha: number, time: 
       out.shocks.push(h);
     }
   }
+}
+
+/** Its tail lamps' red glow on the ground behind it (`k`: how bright, 0..1): one small light between the lamps. */
+function tailGlow(look: VehicleLook, s: Show, x: number, y: number, yaw: number, k: number, out: DrawLists): void {
+  const c = Math.cos(yaw);
+  const n = Math.sin(yaw);
+  const a = look.tail[0];
+  const b = look.tail[look.tail.length - 1];
+  if (!a || !b) return;
+  const tx = (a.x + b.x) / 2 - TAIL.back;
+  const ty = (a.y + b.y) / 2;
+  const t = s.tail;
+  t.x = x + c * tx - n * ty;
+  t.y = y + n * tx + c * ty;
+  t.z = (a.z + b.z) / 2;
+  t.color[0] = TAIL.color[0] * k;
+  t.color[1] = TAIL.color[1] * k;
+  t.color[2] = TAIL.color[2] * k;
+  out.lights.add(t);
 }
 
 /** A gun with its belt in (MAG_STATE.In: 0). */

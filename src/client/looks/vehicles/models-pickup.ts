@@ -80,7 +80,7 @@ export const PICKUP_BODY: ModelDef = {
     disc(P(-1.95, 0.34, 1.12), { mat: "steel", r: 0.19, h: 0.06, bevel: 0.02 }),
     box(-1.55, -1.25, { mat: "paint-green", w: 0.1, y: -0.55, h: 0.2, z: 1.2, bevel: 0.03 }),
     // The tail lamps (bright under the brakes) and the rear bumper, the tow ball.
-    ...[-1, 1].map((side) => box(-2.69, -2.6, { mat: "glow-red", w: 0.05, y: side * 0.87, h: 0.12, z: 1.08, bevel: 0.015, anim: "brake" })),
+    ...[-1, 1].map((side) => box(-2.76, -2.64, { mat: "glow-red", w: 0.055, y: side * 0.86, h: 0.13, z: 1.12, bevel: 0.015, anim: "brake" })),
     box(-2.74, -2.58, { mat: "steel", w: 0.9, h: 0.075, z: 0.6, bevel: 0.03 }),
     tube(-2.85, -2.74, { mat: "gunmetal", r: 0.03, z: 0.56, solid: true }),
     // The exhaust's tip under the back.

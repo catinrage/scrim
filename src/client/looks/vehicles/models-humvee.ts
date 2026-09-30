@@ -61,15 +61,15 @@ export const HUMVEE_BODY: ModelDef = {
     // The gun shield turning with the gun: the front plate with its armoured window, the side wings raked back.
     { ...box(-0.05, 0.05, { mat: "livery", w: 0.5, h: 0.24, z: 2.1, bevel: 0.02, anim: "turret" }), at: P(RING.x + 0.52, 0, 2.1) },
     { ...box(-0.012, 0.012, { mat: "auto-glass", w: 0.16, h: 0.08, z: 2.2, anim: "turret" }), at: P(RING.x + 0.585, -0.2, 2.2) },
-    ...[-1, 1].map((side) => ({ ...box(-0.24, 0.24, { mat: "livery", w: 0.035, h: 0.2, z: 2.06, bevel: 0.015, anim: "turret" as const, turn: { yaw: side * -0.55 } }), at: P(RING.x + 0.3, side * 0.6, 2.06) })),
-    ...[-1, 1].map((side) => ({ ...box(-0.18, 0.18, { mat: "livery", w: 0.03, h: 0.16, z: 2.02, bevel: 0.015, anim: "turret" as const }), at: P(RING.x - 0.12, side * 0.66, 2.02) })),
+    ...[-1, 1].map((side) => ({ ...box(-0.24, 0.24, { mat: "livery", w: 0.05, h: 0.2, z: 2.06, bevel: 0.02, anim: "turret" as const, turn: { yaw: side * -0.55 } }), at: P(RING.x + 0.3, side * 0.6, 2.06) })),
+    ...[-1, 1].map((side) => ({ ...box(-0.18, 0.18, { mat: "livery", w: 0.045, h: 0.16, z: 2.02, bevel: 0.02, anim: "turret" as const }), at: P(RING.x - 0.12, side * 0.66, 2.02) })),
     // The rear deck, lower than the roof: the cargo hatch, jerry cans, a strapped tarp, the tail lamps and bumper.
     box(-2.45, -1.48, { mat: "livery", w: 1.07, h: 0.06, z: 1.26, bevel: 0.05 }),
     box(-2.3, -1.72, { mat: "livery", w: 0.86, h: 0.02, z: 1.33, bevel: 0.02 }),
     ...[-0.8, -0.55].map((y) => box(-2.32, -2.02, { mat: "paint-olive", w: 0.11, y, h: 0.17, z: 1.48, bevel: 0.03 })),
     box(-2.0, -1.6, { mat: "canvas", w: 0.5, y: 0.3, h: 0.1, z: 1.42, bevel: 0.09 }),
     ...[-1.9, -1.7].map((x) => box(x - 0.02, x + 0.02, { mat: "black", w: 0.04, y: 0.3, h: 0.012, z: 1.52 })),
-    ...[-1, 1].map((side) => box(-2.47, -2.4, { mat: "glow-red", w: 0.07, y: side * 0.94, h: 0.07, z: 1.1, bevel: 0.015, anim: "brake" })),
+    ...[-1, 1].map((side) => box(-2.54, -2.42, { mat: "glow-red", w: 0.075, y: side * 0.94, h: 0.08, z: 1.16, bevel: 0.015, anim: "brake" })),
     box(-2.52, -2.38, { mat: "livery", w: 1.04, h: 0.1, z: 0.64, bevel: 0.03 }),
     tube(-2.64, -2.5, { mat: "gunmetal", r: 0.04, z: 0.6, solid: true }),
     // Whip antennae tied back from the rear corners.

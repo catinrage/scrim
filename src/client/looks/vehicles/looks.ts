@@ -46,7 +46,7 @@ export interface VehicleLook {
   readonly civilian: readonly RGB[];
   /** How it rides: its body's bob (m) and how far it pitches and rolls (rad) for a m/s² of braking or turning. */
   readonly springs: { readonly bob: number; readonly pitch: number; readonly roll: number };
-  /** Its headlamps' light (the cone's origin, its frame) and how far it reaches (m); its tail lamps (for the glow). */
+  /** Its headlamps' light (the cone's origin, its frame) and how far it reaches (m); its tail lamps (their red glow). */
   readonly headlight: { readonly at: WPoint; readonly reach: number };
   readonly tail: readonly WPoint[];
   /** Where its exhaust leaves (its frame) and which way (a unit direction in its frame). */
@@ -85,8 +85,8 @@ export const PICKUP_LOOK: VehicleLook = {
     [0.4, 0.2, 0.1],
   ],
   springs: { bob: 0.035, pitch: 0.006, roll: 0.008 },
-  headlight: { at: P(2.6, 0, 0.92), reach: 20 },
-  tail: [P(-2.66, -0.87, 1.08), P(-2.66, 0.87, 1.08)],
+  headlight: { at: P(2.6, 0, 0.92), reach: 28 },
+  tail: [P(-2.72, -0.86, 1.12), P(-2.72, 0.86, 1.12)],
   exhaust: { at: P(-2.72, 0.55, 0.4), dir: P(-1, 0.15, 0) },
   mounts: [],
   shadow: [
@@ -114,8 +114,8 @@ export const HUMVEE_LOOK: VehicleLook = {
   liveries: { raiders: [0.47, 0.4, 0.27], taskforce: [0.49, 0.41, 0.27] },
   civilian: [[0.49, 0.41, 0.27]],
   springs: { bob: 0.025, pitch: 0.004, roll: 0.005 },
-  headlight: { at: P(2.34, 0, 1.02), reach: 18 },
-  tail: [P(-2.45, -0.94, 1.1), P(-2.45, 0.94, 1.1)],
+  headlight: { at: P(2.34, 0, 1.02), reach: 26 },
+  tail: [P(-2.5, -0.94, 1.16), P(-2.5, 0.94, 1.16)],
   exhaust: { at: P(-2.55, 0.7, 0.45), dir: P(-1, 0.2, 0) },
   mounts: [HUMVEE_M2],
   shadow: [

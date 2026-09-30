@@ -35,14 +35,14 @@ import { windAt } from "../../sim/weather";
 import { DUST, SCORCH, scale, SPARK } from "./effects-palette";
 
 /** A smoke column's lean: this share of the wind's speed, and never slower than `least` (m/s). */
-const COLUMN = { share: 0.5, least: 1.1 } as const;
+const COLUMN = { share: 0.6, least: 1.6 } as const;
 const gust = { x: 0, y: 0, speed: 0, gust: 0 };
 
 /** Fine dust in the air is paler and greyer than the ground it came off: `c` a share `k` of the way to a pale haze. */
 const paler = (c: readonly [number, number, number], k: number): [number, number, number] => [c[0] + (0.93 - c[0]) * k, c[1] + (0.9 - c[1]) * k, c[2] + (0.84 - c[2]) * k];
 
 /** How much dust a surface throws up behind a wheel (0: none), and how deep its tracks are (decal alpha; 0 none). */
-const DUSTY: Readonly<Record<Surface, number>> = { sand: 1, earth: 0.85, stone: 0.18, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+const DUSTY: Readonly<Record<Surface, number>> = { sand: 1, earth: 0.85, stone: 0.08, wood: 0, metal: 0, cloth: 0, flesh: 0 };
 const TRACKS: Readonly<Record<Surface, number>> = { sand: 0.42, earth: 0.32, stone: 0, wood: 0, metal: 0, cloth: 0, flesh: 0 };
 /** Dust billows a second off each rear wheel at full dustiness (fast, on sand). */
 const DUST_RATE = 42;
@@ -245,7 +245,7 @@ export function vehicleFxSystem(): ClientSystem {
     const smoulder = fire <= 0 ? Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder) : 0;
     const t = tracks.get(w.id) ?? { last: [], run: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
     tracks.set(w.id, t);
-    const rate = fire > 0 ? 8 + 12 * fire : smoulder * 3;
+    const rate = fire > 0 ? 4 + 7 * fire : smoulder * 3;
     t.smoke += dt * rate;
     const n = budgeted(lit, Math.floor(t.smoke), fire > 0 ? TIER.Normal : TIER.Cosmetic);
     t.smoke -= Math.floor(t.smoke);
@@ -253,7 +253,7 @@ export function vehicleFxSystem(): ClientSystem {
       world(w, range(-def.hull.length * 0.35, def.hull.length * 0.35), range(-0.6, 0.6), pt);
       // The column climbs and leans away on the wind — thin over the fire, billowing as it goes —; black while it
       // burns, a thin grey after.
-      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * 0.7, vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1, 2) * (fire > 0 ? 1 : 0.5), life: range(5, 8) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.4 : 0.3, sizeEnd: fire > 0 ? range(3.4, 5.4) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.7, 1.2)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.6 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.7 });
+      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * 0.7, vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1, 2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.4 : 0.3, sizeEnd: fire > 0 ? range(2.6, 4.2) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.8, 1.5)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.42 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.8 });
     }
     // Its fire: flames licking up out of the hull, a flickering light.
     if (fire > 0) {
@@ -321,10 +321,10 @@ export function vehicleFxSystem(): ClientSystem {
       const r = range(0, def.hull.length * 0.45);
       lit.spawn({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: range(0.4, 1.6), vx: Math.cos(a) * range(0.5, 3), vy: Math.sin(a) * range(0.5, 3), vz: range(2.5, 7.5), life: range(0.6, 1.4), size: range(0.7, 1.3), sizeEnd: range(1.6, 2.6), color: [range(1.2, 1.6), 0.8, 0.3], alpha: 1, drag: 1.6, kind: LIT_KIND.Fire, fadeIn: 0.02 });
     }
-    const smoke = budgeted(lit, 30, TIER.Normal);
+    const smoke = budgeted(lit, 22, TIER.Normal);
     for (let i = 0; i < smoke; i++) {
       const a = range(0, TAU);
-      lit.spawn({ x: e.x + Math.cos(a) * range(0, 1.5), y: e.y + Math.sin(a) * range(0, 1.5), z: range(1, 3), vx: Math.cos(a) * range(0.5, 2.5), vy: Math.sin(a) * range(0.5, 2.5), vz: range(2, 5.5), life: range(3, 6), size: range(0.8, 1.4), sizeEnd: range(3.5, 6), color: scale(SOOT, range(0.6, 1.1)), alpha: 0.75, drag: 1.1, kind: LIT_KIND.Smoke });
+      lit.spawn({ x: e.x + Math.cos(a) * range(0, 1.5), y: e.y + Math.sin(a) * range(0, 1.5), z: range(1, 3), vx: Math.cos(a) * range(0.5, 2.5), vy: Math.sin(a) * range(0.5, 2.5), vz: range(2, 5.5), life: range(3, 5.5), size: range(0.8, 1.4), sizeEnd: range(3, 5), color: scale(SOOT, range(0.7, 1.3)), alpha: 0.62, drag: 1.1, kind: LIT_KIND.Smoke });
     }
     // Panels and parts flung out, some burning.
     const bits = budgeted(lit, 16, TIER.Normal);

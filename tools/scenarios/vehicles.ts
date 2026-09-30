@@ -185,7 +185,11 @@ async function night(page: Page, snap: (name: string) => Promise<void>): Promise
   await run(page, `__echo.camera(${js({ x: ROAD.x - 1, y: ROAD.y, viewHeight: 13 })})`);
   await hold(page, 0.05, driveCmd(-1));
   await snap("night-close");
+  // Pulling away down the road, then braking hard: the tail lamps blaze, their red glow on the road behind.
   await run(page, "__echo.camera(null)");
+  await hold(page, 1.6, driveCmd(0.7));
+  await hold(page, 0.25, driveCmd(-1));
+  await snap("night-braking");
 }
 
 /** A hull hurt: smoking at half its hit points, then burning; the explosion; the burning wreck, its column of smoke. */
