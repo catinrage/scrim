@@ -5,7 +5,7 @@
  * crouching, grenades, pre-aiming and corner checks — with Normal the bots
  * from before the table (the golden master holds it byte for byte).
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { DEFAULT_DIFFICULTY, difficultyById, difficultyOf } from "../src/sim/bot-difficulty";
 import { THROW_STAGE } from "../src/sim/bot-grenades";
@@ -19,6 +19,9 @@ import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, cmd, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
+
+// Seconds of simulation per test: a machine under heavy load (other agents building) needs far longer than 5 s.
+setDefaultTimeout(60_000);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const LEVELS = ["easy", "normal", "hard", "expert"] as const;

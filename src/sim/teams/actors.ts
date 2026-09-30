@@ -36,3 +36,9 @@ export function actorOf(x: HasActor): ActorDef {
 
 /** Its stance: heights and crouch. */
 export const stanceOf = (x: HasActor): StanceDef => actorOf(x).stance;
+
+/** Its personal space (m): how far from its centre it keeps other soldiers' (ActorDef.crowdRadius). */
+export const crowdOf = (x: HasActor): number => actorOf(x).crowdRadius;
+
+/** The least distance between two soldiers' centres (m): the sum of their personal spaces (sim/separate.ts). */
+export const spacing = (a: HasActor, b: HasActor): number => crowdOf(a) + crowdOf(b);

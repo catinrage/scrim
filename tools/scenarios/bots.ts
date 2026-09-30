@@ -5,8 +5,8 @@
  *   fight) walks from the yard through the one-tile doorway in the west wall
  *   of the walled room (tile 27, 6) to spots inside it, the camera pinned on
  *   the doorway, fog of war off: stills as they close on it, file through it
- *   and fan out inside. Fails when two ever overlap by more than a
- *   centimetre, or when one has not got in after 8 s.
+ *   and fan out inside. Fails when two ever come a centimetre closer than
+ *   their personal spaces (0.8 m), or when one has not got in after 8 s.
  * - `bots-panel`: the sandbox drawer (F1) at its Rules and Bots groups:
  *   "Solid soldiers" switched off and the Difficulty set to Expert from the
  *   drawer, checked in the sim's rules and the HUD's rule badges.
@@ -83,7 +83,8 @@ export const BOTS_SCENARIOS: Scenarios = {
     const closest = await get<number>(page, "window.__squadClosest");
     const n = await inside(page);
     console.log(`[squad-door] closest two ever: ${closest.toFixed(3)} m; inside the room: ${n} of ${STARTS.length}`);
-    if (closest < 0.59) fail(`two of the squad overlapped: ${closest.toFixed(3)} m apart`);
+    // Their personal spaces (ActorDef.crowdRadius): 0.8 m centre to centre.
+    if (closest < 0.79) fail(`two of the squad came closer than their personal spaces: ${closest.toFixed(3)} m apart`);
     if (n < STARTS.length) fail(`only ${n} of the squad got through the doorway`);
   },
 
