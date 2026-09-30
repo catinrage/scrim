@@ -343,6 +343,9 @@ export interface BeamLook {
   readonly cool: number;
   /** How much its glow thickens in smoke, dust and mist (× the medium's density). */
   readonly scatter: number;
+  // appended (the laser's colours)
+  /** The white heat of a spot it burns, tinged with its colour (HDR; hot metal's own white when absent). */
+  readonly molten?: RGB;
 }
 
 /**
@@ -663,6 +666,9 @@ export interface ModeLook {
    * "Removing suppressor"; on, "Fitting suppressor"); the item's channel look or name when absent.
    */
   readonly channel?: string;
+  // appended (the laser's colours)
+  /** Its beam in this mode (a laser's colour: client/systems/beams.ts draws the beam the shot's mode names). */
+  readonly beam?: BeamLook;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

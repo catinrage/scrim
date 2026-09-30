@@ -64,10 +64,10 @@ interface Spot {
   held: boolean;
 }
 
-/** The colour of hot metal at heat `h` (0..1), into `out`. */
-export function heatColor(h: number, out: [number, number, number]): [number, number, number] {
+/** The colour of hot metal at heat `h` (0..1), into `out`; `white` its white heat (a beam's colour tinges it). */
+export function heatColor(h: number, out: [number, number, number], white: RGB = WHITE): [number, number, number] {
   const k = Math.max(0, Math.min(1, h));
-  const [a, b, t] = k > 0.55 ? [ORANGE, WHITE, (k - 0.55) / 0.45] : k > 0.2 ? [RED, ORANGE, (k - 0.2) / 0.35] : [RED, RED, 0];
+  const [a, b, t] = k > 0.55 ? [ORANGE, white, (k - 0.55) / 0.45] : k > 0.2 ? [RED, ORANGE, (k - 0.2) / 0.35] : [RED, RED, 0];
   const dim = k > 0.2 ? 1 : k / 0.2;
   for (let i = 0; i < 3; i++) out[i] = (a[i]! + (b[i]! - a[i]!) * t) * dim;
   return out;
@@ -261,7 +261,7 @@ export class BeamBurns {
     let n = 0;
     for (const s of this.spots) {
       if (!seen(s.x, s.y, s.z)) continue;
-      const c = heatColor(s.heat, this.color);
+      const c = heatColor(s.heat, this.color, s.look.molten);
       const size = s.look.spot * (0.75 + 0.45 * Math.min(1, s.burned / 0.6));
       const alpha = Math.min(1, s.heat * 4);
       const seed = s.seed;

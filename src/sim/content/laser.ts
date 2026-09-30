@@ -20,14 +20,27 @@
  * - 4.8 kg, a rifle's run speed (4.7 m/s: CS2's 225 units).
  * - **Bots** hold it on a target from 16 m (opening fire from 36 m), in bursts of 0.6–1.25 s, and let it cool
  *   from 0.7 to 0.3 before the next: they never let it lock (`BotHints.cool`).
+ * - **Its colour**: right click turns the emitter's crystal to the next of six (its modes, LASER_MODES: emerald,
+ *   crimson, cobalt, violet, amber, white-cyan), at once. A look only: the beam's glow, its light and burns take
+ *   the colour (client/looks/laser/looks.ts); what it does is the same in every one.
  *
  * APPEND-ONLY, like every content list.
  */
-import type { AmmoDef, ItemDef } from "../items/types";
+import type { AmmoDef, ItemDef, ItemMode } from "../items/types";
 import { speed } from "./arsenal/cs2";
 
 /** The rifle's energy cell: a tick of beam a unit. Its penetration: what a beam beats of a hull's facing armour. */
 export const LASER_AMMO: readonly AmmoDef[] = [{ id: "laser-cell", name: "Energy cell", penetration: 0.3 }];
+
+/** Its colours (right click: the next one; the HUD names it). No mode changes what the beam does. */
+export const LASER_MODES: readonly ItemMode[] = [
+  { id: "emerald", tags: [], label: "Emerald" },
+  { id: "crimson", tags: [], label: "Crimson" },
+  { id: "cobalt", tags: [], label: "Cobalt" },
+  { id: "violet", tags: [], label: "Violet" },
+  { id: "amber", tags: [], label: "Amber" },
+  { id: "white-cyan", tags: [], label: "White-cyan" },
+];
 
 export const LASER_RIFLE: ItemDef = {
   id: "laser-rifle",
@@ -61,6 +74,8 @@ export const LASER_RIFLE: ItemDef = {
     wander: 0.03,
     heard: 20,
   },
+  alt: { kind: "toggle", what: "mode", time: 0 },
+  modes: LASER_MODES,
   bot: { range: 16, fireRange: 36, burst: [40, 80], role: "fight", cool: { from: 0.7, to: 0.3 } },
 };
 

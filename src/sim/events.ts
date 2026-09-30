@@ -481,6 +481,8 @@ export interface SimEventMap {
     pulse: boolean;
     burning: boolean;
     mountId?: number;
+    /** The mode it fired in (appended: the laser's colours, `ItemDef.modes`' index), for an item that has modes. */
+    mode?: number;
   };
   // appended (Phase 7: the drone, sim/drone/)
   /**

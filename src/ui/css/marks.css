@@ -135,8 +135,9 @@
   display: block;
   width: 2.6rem;
   height: auto;
-  color: var(--amber-hot);
-  filter: drop-shadow(0 0 6px var(--amber-glow));
+  /* A beam's colour in that mode (a laser's), else the HUD's amber. */
+  color: var(--callout-tint, var(--amber-hot));
+  filter: drop-shadow(0 0 6px var(--callout-glow, var(--amber-glow)));
 }
 
 .mode-callout-label {
