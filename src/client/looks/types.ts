@@ -449,6 +449,9 @@ export interface ModeLook {
   readonly gun?: GunLook;
   /** Its shot's voice. */
   readonly shot?: ShotVoice;
+  // appended (the Arsenal polish)
+  /** Its icon in this mode (the HUD shows the one in hand: a USP-S or an M4A1-S bare, without its can). */
+  readonly icon?: IconId;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */
