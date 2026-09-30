@@ -148,7 +148,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   mode: [],
   backblast: [],
   seat: [],
-  supply: [],
+  supply: ["equip"],
   block: [],
 };
 
