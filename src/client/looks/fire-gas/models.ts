@@ -39,7 +39,7 @@ const MOLOTOV: ModelDef = {
   anchors: thrownGeometry(-0.1, RAG_TIP.x, 0.04),
   rest: { roll: 0 },
   parts: [
-    tube(-0.105, 0.045, { mat: "bottle-fuel", r: 0.034, solid: true, bevel: 0.006 }),
+    tube(-0.105, 0.045, { mat: "amber", r: 0.034, solid: true, bevel: 0.006 }),
     tube(0.045, 0.07, { mat: "bottle-glass", r: 0.034, solid: true, bevel: 0.004 }),
     // The label: torn paper round the body, a little proud of the glass.
     tube(-0.07, 0.0, { mat: "paint-cream", r: 0.0346, solid: true, bevel: 0.002 }),
@@ -49,9 +49,9 @@ const MOLOTOV: ModelDef = {
     tube(0.105, 0.16, { mat: "bottle-glass", r: 0.0135, solid: true, bevel: 0.002 }),
     tube(0.156, 0.165, { mat: "bottle-glass", r: 0.0158, solid: true, bevel: 0.002 }),
     // The rag: a wad in the neck, its tail hanging out and drooping forward, a torn end.
-    tube(0.15, 0.185, { mat: "rag", r: 0.012, solid: true, bevel: 0.005 }),
-    box(0.17, 0.225, { mat: "rag", w: 0.016, w1: 0.012, h: 0.006, z: -0.012, bevel: 0.004, turn: { pitch: -0.45 } }),
-    box(0.212, 0.245, { mat: "rag", w: 0.011, w1: 0.007, h: 0.004, z: -0.027, bevel: 0.003, turn: { pitch: -0.8, yaw: 0.3 } }),
+    tube(0.15, 0.185, { mat: "tan", r: 0.012, solid: true, bevel: 0.005 }),
+    box(0.17, 0.225, { mat: "tan", w: 0.016, w1: 0.012, h: 0.006, z: -0.012, bevel: 0.004, turn: { pitch: -0.45 } }),
+    box(0.212, 0.245, { mat: "tan", w: 0.011, w1: 0.007, h: 0.004, z: -0.027, bevel: 0.003, turn: { pitch: -0.8, yaw: 0.3 } }),
   ],
 };
 
@@ -73,7 +73,7 @@ const GAS_GRENADE: ModelDef = {
   anchors: thrownGeometry(-0.05, 0.05, 0.04),
   rest: { roll: 0 },
   parts: [
-    tube(-0.048, 0.03, { mat: "paint-gas", r: 0.032, solid: true, bevel: 0.003 }),
+    tube(-0.048, 0.03, { mat: "paint-grey", r: 0.032, solid: true, bevel: 0.003 }),
     tube(-0.012, 0.004, { mat: "paint-yellow", r: 0.0325, solid: true, bevel: 0.001 }),
     tube(-0.036, -0.026, { mat: "paint-yellow", r: 0.0325, solid: true, bevel: 0.001 }),
     // The vent ring at its top: the holes the gas jets out of.
@@ -138,8 +138,8 @@ const FLAMETHROWER: ModelDef = {
 /** A fuel tank on the frame: a tall olive cylinder at (x, y), its domed top, a band round it, the filler cap. */
 function tank(x: number, y: number): PartDef[] {
   return [
-    disc(P(x, y, -0.02), { mat: "paint-tank", r: 0.086, h: 0.2, bevel: 0.012 }),
-    ball(P(x, y, 0.18), { mat: "paint-tank", r: 0.086, rz: 0.04 }),
+    disc(P(x, y, -0.02), { mat: "paint-olive", r: 0.086, h: 0.2, bevel: 0.012 }),
+    ball(P(x, y, 0.18), { mat: "paint-olive", r: 0.086, rz: 0.04 }),
     disc(P(x, y, -0.13), { mat: "black", r: 0.0875, h: 0.014, bevel: 0.003 }),
     disc(P(x, y, 0.215), { mat: "steel", r: 0.02, h: 0.014, bevel: 0.003, detail: "knurl", n: 8 }),
   ];

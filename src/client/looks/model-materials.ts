@@ -117,12 +117,8 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("rotor-blur", rgb(0.05, 0.052, 0.056), { spec: 0.35, gloss: 30, finish: "plain", clear: 0.82 }),
   mat("rotor-blade", rgb(0.045, 0.046, 0.05), { spec: 0.6, gloss: 44, finish: "polymer", clear: 0.45 }),
   mat("screen", rgb(0.02, 0.03, 0.04), { spec: 1.4, gloss: 120, finish: "emissive", glow: rgb(0.2, 0.42, 0.55) }),
-  // (Phases 4–5: fire and gas, client/looks/fire-gas/) A bottle's green glass, dark and glinting, a little of the
-  // world through it; the fuel in it, amber through the glass; a torn rag, grimy and oil-stained; a canister's
-  // olive-grey enamel; a flamethrower's tanks, olive drab, chipping to bare steel; its fuel hose, black rubber.
+  // (Phases 4–5: fire and gas, client/looks/fire-gas/) A bottle's green glass, dark and glinting, a little of the world
+  // through it (its fuel is the amber polymer, its rag tan cloth, the tanks and canister the stock paints: the atlas
+  // holds 64 materials).
   { ...mat("bottle-glass", rgb(0.035, 0.075, 0.035), { spec: 2.2, gloss: 160, finish: "glass", glow: rgb(0.03, 0.07, 0.03) }), clear: 0.3 },
-  mat("bottle-fuel", rgb(0.3, 0.14, 0.025), { spec: 1.8, gloss: 130, finish: "glass", glow: rgb(0.09, 0.04, 0.006) }),
-  mat("rag", rgb(0.44, 0.37, 0.26), { spec: 0.05, gloss: 5, finish: "polymer", wear: 0.35, wearTo: rgb(0.18, 0.13, 0.08) }),
-  mat("paint-gas", rgb(0.27, 0.29, 0.25), { spec: 0.3, gloss: 22, finish: "paint", wear: 0.5, wearTo: rgb(0.44, 0.45, 0.46) }),
-  mat("paint-tank", rgb(0.17, 0.2, 0.1), { spec: 0.35, gloss: 26, finish: "paint", wear: 0.55, wearTo: rgb(0.5, 0.5, 0.5) }),
 ];
