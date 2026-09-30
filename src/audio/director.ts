@@ -215,7 +215,8 @@ export class AudioDirector implements CueWorld {
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
       this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
-      this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
+      // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
+      if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
     }
     // A running saw's teeth in a body or a wall: its engine bogs and chatters.
     if (type === "hit" || type === "impact") this.bite(type, payload as SimEventMap["hit"] | SimEventMap["impact"]);
