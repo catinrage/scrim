@@ -574,7 +574,19 @@ run in parallel.
   friends, with the same dispersion. Dust Valley's three pits are real ([sim-mortar](../tests/sim-mortar.test.ts),
   [mortar-client](../tests/mortar-client.test.ts)). An ammo box's crate restocks a nest or a pit
   (`sim/seats/restock.ts`). Not yet: an illumination round, a gun shield
-- [ ] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down)
+- [x] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down) — a remote seat on
+  the seats framework: the kit (key 6) sets the quad down and its soldier kneels over the controller, a body left in
+  the world; or E at a Dust Valley drone station's table (two, one by each base: charging, docking, restocking). The
+  camera switches to the drone's feed (noise, colour split, scanlines, static as the link weakens, night gain) under a
+  ground-station HUD (compass, height, battery, link, hull, payload, drop reticle, the pilot's mark). WASD with
+  inertia and lean, the wheel for height (7–14 m), E hands back and it flies home and lands. 75 s battery; a 60 m link,
+  a fifth less per wall, lost beyond it. Its camera spots enemies in a wide cone that no roof, crown or smoke hides
+  (team sight: the radar, the mortar's view); two HE grenades dropped on an impact fuze, with `incoming`. A body at
+  altitude: aimed-up rounds (the player's aim takes it under the pointer) bring it down spinning in smoke to a wreck,
+  the feed cutting to snow; bots see and hear drones and shoot them. Its rotors' buzz, rotor wash, its sun shadow, nav
+  lights and strobe ([tracks/drone.md](tracks/drone.md); [sim-drone](../tests/sim-drone.test.ts),
+  [sim-drone-spot](../tests/sim-drone-spot.test.ts), [sim-drone-shot](../tests/sim-drone-shot.test.ts), scenario
+  `drone`). Not yet: a bot pilot, the feed post's cost measured
 
 ### Phase 8 — Vehicles
 - [ ] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage
