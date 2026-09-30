@@ -10,7 +10,9 @@
  * - **A body** at altitude: a disc of its radius, `band` m above and below its airframe (`z`): lines aimed up at it
  *   (`Command.aimZ`), rockets and shells meet it; its hit points go with every blow (its `drone` profile), and at none
  *   it falls, spinning, and breaks on the ground.
- * - **E** on a kit's drone lying switched off where it landed picks it up: the kit is carried again.
+ * - **Back in the kit**: a kit's drone that lands where it rose from goes back into its owner's kit by itself, ready
+ *   to launch again (the playtest), wherever its owner is — alive, with room for it (`backInKit`). Else (its owner
+ *   dead) it lies there switched off, and **E** on it picks it up: the kit is carried again.
  */
 import { DRONES, ITEMS } from "../content";
 import type { SimContext } from "../context";
@@ -65,7 +67,7 @@ export const DRONE: EntityKindDef<DroneEntity> = {
     reach: PICK_REACH,
     hold: 0,
     prompt: "pick-up",
-    can: (_ctx, s, e) => e.mode === "idle" && e.station < 0 && s.alive && s.seat < 0 && roomForKit(s),
+    can: (ctx, s, e) => e.mode === "idle" && e.station < 0 && s.alive && s.seat < 0 && roomForKit(s, ctx.state.rules.infiniteAmmo),
     use: pickUpDrone,
   },
   deploy: (ctx, by, def, at) => launchDrone(ctx, DRONES.get(def), by, at, -1),
@@ -185,20 +187,34 @@ export function lostToStation(ctx: SimContext, e: DroneEntity): void {
   st.restock = DRONES.get(e.def).restock;
 }
 
-/** Soldier `s` has room for the kit (it carries one used up, or its category has room). */
-function roomForKit(s: Readonly<Soldier>): boolean {
+/**
+ * Soldier `s` has room for the kit: it carries one used up (or none), or ammo is infinite — a kit is never used up
+ * then, and the drone packs into the one it still carries.
+ */
+function roomForKit(s: Readonly<Soldier>, infinite: boolean): boolean {
   const kit = s.items.find((it) => it.def === KIT);
-  if (kit) return kit.count < ITEMS.get(KIT).stack;
-  return true;
+  return !kit || infinite || kit.count < ITEMS.get(KIT).stack;
 }
 
-/** E on a kit's drone lying switched off: the kit is carried again, the drone gone from the world. */
+/** E on a kit's drone lying switched off (or its owner's, as it lands): the kit is carried again, the drone gone. */
 function pickUpDrone(ctx: SimContext, s: Soldier, e: DroneEntity): void {
   const kit = s.items.find((it) => it.def === KIT);
   if (kit) kit.count = Math.min(ITEMS.get(KIT).stack, kit.count + 1);
   else stow(s, newItem(ctx.state, KIT));
   droneEvent(ctx, e, "pickup", s.id);
   ctx.world.remove(e, "picked-up");
+}
+
+/**
+ * A kit's drone just landed where it rose from: it goes back into its owner's kit by itself (the owner alive, with
+ * room for it — wherever it is), ready to launch again; true if it did (it left the world).
+ */
+export function backInKit(ctx: SimContext, e: DroneEntity): boolean {
+  if (e.station >= 0) return false;
+  const s = ctx.world.soldier(e.owner);
+  if (!s?.alive || !roomForKit(s, ctx.state.rules.infiniteAmmo)) return false;
+  pickUpDrone(ctx, s, e);
+  return true;
 }
 
 /** Every mode a drone flies in (its rotors turn). */

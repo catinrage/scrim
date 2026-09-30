@@ -13,11 +13,16 @@
  * player, a little forward"), pulled back toward it while that spot is
  * blocked (a wall, a prop, no clear floor line to it); "ahead" — exactly
  * `reach` straight ahead; "wall" — on the face of the wall in front, within
- * `reach`, at WALL_Z. No spot, nothing starts (or, the soldier having turned
- * meanwhile, nothing is placed and nothing used). The kind may refuse a spot
- * (`EntityKindDef.refuse`: a mine too close to another) — refused, nothing
- * starts and `deployRefused` says why. A soldier keeps at most `maxOwned` of
- * a kind out: another takes the oldest's place (`entityEnd` "replaced").
+ * `reach`, at WALL_Z; what flies off it (the drone: `sky`) only under the
+ * open sky. A press where it cannot go starts nothing, and `deployRefused`
+ * says exactly why (`deployBlocked`, the HUD's hint too): "roof" (the drone
+ * under a roof), "no-room" (no clear floor ahead: a wall, a prop, the map's
+ * edge), "no-wall" (none in reach), or its kind's own refusal
+ * (`EntityKindDef.refuse`: "too-close", a mine within another's spacing). The
+ * soldier having turned meanwhile, nothing is placed and nothing used at the
+ * channel's end. With a `maxOwned`, a soldier keeps at
+ * most that many of a kind out (the drone, the ammo box): another takes the
+ * oldest's place (`entityEnd` "replaced"); mines have none.
  */
 import type { SimContext } from "../context";
 import { TILES_ONLY, traceLine } from "../hitscan";
@@ -49,12 +54,12 @@ export const deployBehaviour: ActionBehaviour<DeployAction> = {
   use(ctx, w, item, def, action, button) {
     const s = w.soldier;
     if (!s || !item || !button.pressed || w.hands.drawTimer > 0 || !stocked(item, ctx.state.rules)) return false;
-    const at = deploySpot(ctx, s, action);
-    if (!at) return false;
-    // Its kind may refuse the spot (a mine too close to another): nothing starts, and the soldier is told why.
-    const why = deployRefusal(ctx, s, action, at);
+    // Nowhere it may go (or its kind refuses the spot: a mine too close to another): nothing starts, and the soldier
+    // is told exactly why.
+    const why = deployBlocked(ctx, s, action);
     if (why !== null) {
-      ctx.emit("deployRefused", { soldierId: s.id, item: def.id, reason: why, x: at.x, y: at.y });
+      const at = spotAhead(ctx, s, action);
+      ctx.emit("deployRefused", { soldierId: s.id, item: def.id, reason: why, x: at?.x ?? s.x, y: at?.y ?? s.y });
       return false;
     }
     if (action.time > 0) startChannel(ctx, s, "deploy", item, action.time, button.bit, action.breaks);
@@ -75,13 +80,15 @@ function kindFor(action: DeployAction): EntityKindDef & Required<Pick<EntityKind
   return kind as EntityKindDef & Required<Pick<EntityKindDef, "deploy">>;
 }
 
-/** Place one of `item` where its action says, if there is a spot still: the oldest gives way past `maxOwned`. */
+/** Place one of `item` where its action says, if there is a spot still: the oldest gives way past `maxOwned`, if any. */
 function place(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, action: DeployAction): void {
   const at = deploySpot(ctx, s, action);
   if (!at || deployRefusal(ctx, s, action, at) !== null) return;
   const kind = kindFor(action);
-  const out = ctx.world.all(kind).filter((e) => e.owner === s.id);
-  for (let i = 0; i <= out.length - Math.max(1, action.maxOwned); i++) ctx.world.remove(out[i]!, "replaced");
+  if (action.maxOwned !== undefined) {
+    const out = ctx.world.all(kind).filter((e) => e.owner === s.id);
+    for (let i = 0; i <= out.length - Math.max(1, action.maxOwned); i++) ctx.world.remove(out[i]!, "replaced");
+  }
   const e = kind.deploy(ctx, s, action.def, at);
   ctx.emit("deploy", { soldierId: s.id, item: def.id, entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, angle: e.angle });
   useUp(ctx, s, item, def.drawTime);
@@ -89,8 +96,26 @@ function place(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, ac
   if (action.pilot && crewOf(e)) takeSeat(ctx, s, e as CrewedEntity, 0);
 }
 
-/** Where `s` would place what `action` deploys now (null: nowhere it may go). */
+/** Where `s` would place what `action` deploys now (null: nowhere it may go — `deployBlocked` says why). */
 export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): DeploySpot | null {
+  const at = spotAhead(ctx, s, action);
+  return at && !roofed(ctx, action, at) ? at : null;
+}
+
+/**
+ * Why `s` cannot place what `action` deploys now, or null: it can (at `deploySpot`). "no-wall": no wall in reach (a
+ * tripwire); "no-room": no clear floor for it (a wall, a prop, the map's edge in the way); "roof": what flies off it
+ * (the drone) is under a roof; else its kind's own refusal of the spot ("too-close": a mine within another's spacing).
+ */
+export function deployBlocked(ctx: SimContext, s: Soldier, action: DeployAction): string | null {
+  const at = spotAhead(ctx, s, action);
+  if (!at) return action.place === "wall" ? "no-wall" : "no-room";
+  if (roofed(ctx, action, at)) return "roof";
+  return deployRefusal(ctx, s, action, at);
+}
+
+/** The spot its place gives, the open sky aside (null: none — no wall in reach, no clear floor). */
+function spotAhead(ctx: SimContext, s: Soldier, action: DeployAction): DeploySpot | null {
   const map = ctx.map;
   const dx = Math.cos(s.aim);
   const dy = Math.sin(s.aim);
@@ -99,8 +124,7 @@ export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): D
     if (!hit || hit.nz !== 0) return null;
     return { x: hit.x + hit.nx * OFF_WALL, y: hit.y + hit.ny * OFF_WALL, z: WALL_Z, angle: Math.atan2(hit.ny, hit.nx) };
   }
-  // What flies off it needs the open sky over it (the drone).
-  if (action.place === "ahead") return skyOver(ctx, action, floorAt(ctx, s, dx, dy, action.reach));
+  if (action.place === "ahead") return floorAt(ctx, s, dx, dy, action.reach);
   // At its feet, `reach` ahead along its facing; pulled back toward it while that spot is blocked.
   for (let d = action.reach; d > -1e-9; d -= PULL_STEP) {
     const at = floorAt(ctx, s, dx, dy, Math.max(0, d));
@@ -109,9 +133,8 @@ export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): D
   return null;
 }
 
-/** The spot, if the action needs no open sky over it or it has it (the drone takes off from it), else null. */
-const skyOver = (ctx: SimContext, action: DeployAction, at: DeploySpot | null): DeploySpot | null =>
-  at && action.sky && ctx.map.isCovered(Math.floor(at.x), Math.floor(at.y)) ? null : at;
+/** What flies off it (the drone: `sky`) would be under a roof there. */
+const roofed = (ctx: SimContext, action: DeployAction, at: DeploySpot): boolean => action.sky === true && ctx.map.isCovered(Math.floor(at.x), Math.floor(at.y));
 
 /** How far a blocked floor spot is pulled back toward the soldier at a time (m). */
 const PULL_STEP = 0.05;

@@ -37,7 +37,7 @@ const feed = (page: Page): Promise<Record<string, number | string> | null> => ru
 async function onValley(page: Page, time: string): Promise<void> {
   const id = await run(page, `__echo.game.sim.map.data.def.id`);
   if (id !== "dust-valley") await reopen(page, "map=dust-valley");
-  await run(page, `(() => { const g = __echo.game; g.puppets.clear(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); for (const e of g.sim.state.entities.filter((e) => e.kind === "drone")) g.sim.world.remove(e, "scenario"); for (const st of g.sim.state.entities.filter((e) => e.kind === "drone-station")) Object.assign(st, { docked: true, drone: -1, restock: 0, battery: 75, bombs: 2 }); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: true }); g.applySettings(); __echo.timeOfDay(${js(time)}); })()`);
+  await run(page, `(() => { const g = __echo.game; g.puppets.clear(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); for (const e of g.sim.state.entities.filter((e) => e.kind === "drone")) g.sim.world.remove(e, "scenario"); for (const st of g.sim.state.entities.filter((e) => e.kind === "drone-station")) Object.assign(st, { docked: true, drone: -1, restock: 0, battery: 75, bombs: 4 }); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: true }); g.applySettings(); __echo.timeOfDay(${js(time)}); })()`);
 }
 
 /** The drone soldier `id` flies (or last flew): where it is. */

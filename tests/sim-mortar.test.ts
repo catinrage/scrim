@@ -1,8 +1,8 @@
 /**
  * The mortar pit (docs/tracks/emplacements.md): its crew kneels by the tube behind the bags; the tube turns all round;
  * its shells go up on the high arc solved for the aim point and come down inside the dispersion circle round it — which
- * grows with the range —, between its least range (the steepest arc) and its most (the farthest arc), several seconds
- * later, announced by `incoming` 1.8 s before with where they will land; the number keys pick HE or smoke; twelve to a
+ * grows with the range —, between its least range (the steepest arc) and its most (the farthest arc), a few seconds
+ * later, announced by `incoming` 0.9 s before with where they will land; the number keys pick HE or smoke; twelve to a
  * stack; all deterministic.
  */
 import { describe, expect, test } from "bun:test";
@@ -78,14 +78,25 @@ describe("range rings, flight time, dispersion", () => {
     expect(r.max).toBeLessThan(185);
   });
 
-  test("flights of several seconds: longer the nearer (the arc steeper), at least five", () => {
+  test("flights of a few seconds (the playtest halved them): longer the nearer (the arc steeper), 3.2–4.3 s", () => {
     const near = flightTime(HE, FIRE.speed, MUZZLE_Z, 30);
     const mid = flightTime(HE, FIRE.speed, MUZZLE_Z, 90);
-    const far = flightTime(HE, FIRE.speed, MUZZLE_Z, 160);
+    const far = flightTime(HE, FIRE.speed, MUZZLE_Z, 175);
     expect(near).toBeGreaterThan(mid);
     expect(mid).toBeGreaterThan(far);
-    expect(far).toBeGreaterThan(5);
-    expect(near).toBeLessThan(9.5);
+    expect(far).toBeGreaterThan(3.2);
+    expect(near).toBeLessThan(4.3);
+  });
+
+  test("the same arcs as a 42 m/s shell under true gravity, flown in half the time: same rings, least range, spread", () => {
+    const slow = { ...HE, gravity: 9.8, drag: HE.drag / 2 };
+    const was = arcRange(slow, 42, MUZZLE_Z);
+    const now = arcRange(HE, FIRE.speed, MUZZLE_Z);
+    expect(FIRE.speed).toBe(84);
+    expect(now.min).toBeCloseTo(was.min, 3);
+    expect(now.max).toBeCloseTo(was.max, 3);
+    for (const d of [20, 60, 120, 170]) expect(flightTime(HE, FIRE.speed, MUZZLE_Z, d)).toBeCloseTo(flightTime(slow, 42, MUZZLE_Z, d) / 2, 2);
+    expect(FIRE.dispersion).toEqual({ base: 1.2, perMetre: 0.028 });
   });
 
   test("the dispersion circle grows with the range", () => {
@@ -110,7 +121,7 @@ describe("range rings, flight time, dispersion", () => {
     const range = Math.hypot(target.x - p.x, target.y - p.y);
     expect(Math.hypot(boom.x - target.x, boom.y - target.y)).toBeLessThanOrEqual(dispersionAt(FIRE.dispersion!, range) + 0.3);
     const flight = (boom.at - launch.at) / 64;
-    expect(flight).toBeGreaterThan(4);
+    expect(flight).toBeGreaterThan(3);
     expect(flight).toBeCloseTo(flightTime(HE, FIRE.speed, MUZZLE_Z, range), 0);
   });
 
@@ -148,7 +159,7 @@ describe("range rings, flight time, dispersion", () => {
 });
 
 describe("incoming", () => {
-  test("announced once, 1.8 s before it lands, with where it will land", () => {
+  test("announced once, 0.9 s before it lands, with where it will land", () => {
     const sim = mortarSim({ rules: { infiniteAmmo: true } });
     const s = crew(sim);
     const log = shell(sim, s, 80.5, 10.5);
@@ -156,8 +167,8 @@ describe("incoming", () => {
     expect(incoming).toHaveLength(1);
     const boom = of(log, "explode")[0]!;
     expect(incoming[0]!).toMatchObject({ def: "mortar-he", item: "m252", ownerId: s.id });
-    expect(incoming[0]!.eta).toBeCloseTo(1.8, 1);
-    expect((boom.at - incoming[0]!.at) / 64).toBeCloseTo(1.8, 1);
+    expect(incoming[0]!.eta).toBeCloseTo(0.9, 1);
+    expect((boom.at - incoming[0]!.at) / 64).toBeCloseTo(0.9, 1);
     expect(Math.hypot(incoming[0]!.x - boom.x, incoming[0]!.y - boom.y)).toBeLessThan(0.5);
   });
 });

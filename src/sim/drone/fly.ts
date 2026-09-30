@@ -7,9 +7,9 @@
  * - where the pilot points is where it faces (its nose, its lights);
  * - the wheel moves the height it holds a step (up: higher);
  * - Fire's press lets a grenade go (sim/drone/drop.ts);
- * - night vision's key (N: `Command.equip`, the eyes' slot) turns its feed's night vision on or off (`nv`: the view's,
- *   client/systems/drone-view.ts; the soldier's own goggles stay as they are). It starts off, and goes off when its
- *   pilot lets go (sim/drone/flight.ts);
+ * - the eyes' key (N: `Command.equip`, the eyes' slot) cycles its camera: off → night vision (`nv`) → thermal
+ *   (`thermal`) → off (the view's, client/systems/drone-view.ts; the soldier's own goggles stay as they are). It starts
+ *   off, and goes off when its pilot lets go (sim/drone/flight.ts);
  * - the kit's key (6), like E (the seat's own rule), hands control back to the soldier: the drone flies home.
  */
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
@@ -21,11 +21,12 @@ import { leaveSeat } from "../seats/seats";
 import type { CrewedEntity } from "../seats/types";
 import type { Soldier } from "../state";
 import { KIT } from "./drone";
+import { nextFeedMode, setFeedMode } from "./feed";
 import type { DroneEntity } from "./types";
 
 /** Nearer than this to the drone (m), the aim point says nothing of where it should face. */
 const FACE_MIN = 0.6;
-/** The worn slot whose key (N: night vision) switches the feed's night vision. */
+/** The worn slot whose key (N: the eyes' goggles) cycles the feed's camera. */
 const EYES = WORN_SLOTS.indexOf("eyes");
 
 /** One tick of a drone's pilot, seated (false: it let go this tick — the kit's key). */
@@ -46,6 +47,6 @@ export function flyControl(ctx: SimContext, s: Soldier, entity: CrewedEntity, cm
   if (hasButton(cmd.buttons, BUTTON.Prev)) e.alt = Math.min(def.maxAlt, e.alt + def.altStep);
   if (hasButton(cmd.buttons, BUTTON.Next)) e.alt = Math.max(def.minAlt, e.alt - def.altStep);
   if (pressedNow(cmd.buttons, prev, BUTTON.Fire)) e.drop = true;
-  if (cmd.equip === EYES) e.nv = !e.nv;
+  if (cmd.equip === EYES) setFeedMode(e, nextFeedMode(e));
   return true;
 }

@@ -53,14 +53,15 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
 }
 
 /**
- * An entity that is a body in a band of heights now (appended, Phase 5: a mine in the dirt, a tripwire's box on a
- * wall) and takes blows: a target a round meets only at a height inside its band (Target.band).
+ * An entity that is a body in a band of heights now (appended, Phase 5: a tripwire's box on a wall, a drone overhead)
+ * and takes blows: a target a round meets only at a height inside its band (Target.band). Not one rounds pass by (a
+ * land mine in the dirt: `BodyShape.roundsPass`).
  */
 function banded(e: Entity, out: Target[]): void {
   const kind = kindOf(e);
   const shape = kind.damage ? kind.body?.(e) : null;
   // A box is a hull (Phase 8: `hullsAmong` adds it as a box).
-  if (shape && shape.shape !== "box") out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, band: { z0: shape.z0, z1: shape.z1 } });
+  if (shape && shape.shape !== "box" && !shape.roundsPass) out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, band: { z0: shape.z0, z1: shape.z1 } });
 }
 
 const found: number[] = [];
@@ -69,8 +70,8 @@ const found: number[] = [];
  * The bodies a shot from (x, y) along `center` can meet within `range`, its
  * rays fanning `spread` rad either side at most: those whose reach comes
  * within range × sin(spread) of the centre line (a scan of everyone less the
- * rest) — and the bodies in a band of heights there (mines, tripwires: a
- * round aimed at one strikes it).
+ * rest) — and the bodies in a band of heights there (a tripwire's box, a
+ * drone: a round aimed at one strikes it; a land mine it passes by).
  */
 export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: number; readonly y: number }, center: number, spread: number, range: number): Target[] {
   const { x, y } = shooter;

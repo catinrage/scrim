@@ -93,8 +93,11 @@ export type LoadSoundId = "rocket" | "cylinder";
  * clicks, an ammo box's latches and rattle (put down, and each time a friend takes rounds from its crate).
  */
 export type UseSoundId = "bandage" | "medkit" | "crate";
-/** What wearing it sounds like: a gas mask's rubber pulled on and its breathing, night vision's power whine. */
-export type WearSoundId = "mask" | "goggles";
+/**
+ * What wearing it sounds like: a gas mask's rubber pulled on and its breathing, night vision's power whine, thermal
+ * goggles' core humming up and their shutter's clack.
+ */
+export type WearSoundId = "mask" | "goggles" | "thermal";
 
 /** A tweak to its hold's grip spot (m, in the aim frame): a longer gun sits a little further forward and up. */
 export interface HoldOffset {

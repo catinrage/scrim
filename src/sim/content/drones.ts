@@ -5,14 +5,14 @@
  *
  * The quad: it climbs to 10 m (7–14 on the wheel), above every roof and palm, and flies at up to 12 m/s with a
  * little lag (it leans into each push); 75 s of battery; its radio reaches 60 m from its pilot in the open, a fifth
- * less for each wall between them, and half a second beyond it the link is lost and it falls. It carries two HE
- * grenades on an impact fuze (the HE's blast); its camera spots every enemy within 55° of straight down (up to 24 m
+ * less for each wall between them, and half a second beyond it the link is lost and it falls. It carries four HE
+ * grenades on an impact fuze (the HE's blast; the sandbox's No reloads: never spent); its camera spots every enemy within 55° of straight down (up to 24 m
  * out) that no roof or canopy hides, for its pilot's team, twice a second. 40 hit points in a disc of 0.36 m: a
  * rifle round or two brings it down.
  *
  * The kit: a deployable (key 6) — Fire held 0.9 s sets the quad down in front of the soldier (under open sky), who
- * kneels over its controller and flies it at once; the drone flies home when let go (E), and lands where it rose from,
- * where E picks it up again.
+ * kneels over its controller and flies it at once; the drone flies home when let go (E), lands where it rose from and
+ * goes back into its owner's kit by itself, ready to launch again (its owner dead: it lies there for E to pick up).
  */
 import type { DroneDef } from "../drone/types";
 import type { ResistanceProfile } from "../damage/types";
@@ -44,7 +44,7 @@ export const QUAD: DroneDef = {
   radius: 0.36,
   band: 0.14,
   profile: "drone",
-  bombs: 2,
+  bombs: 4,
   bomb: "drone-he",
   bombItem: "he",
   dropEvery: 0.8,

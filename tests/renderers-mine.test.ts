@@ -11,6 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { GLOW_KIND } from "../src/client/particles";
 import type { EntityDraw, FrameView } from "../src/render/frame";
+import { MINES } from "../src/sim/content";
 import { MINE, type MineEntity } from "../src/sim/deployables/mine";
 import { teamBit } from "../src/sim/deployables/spotting";
 import { WALL_Z } from "../src/sim/items/deploy";
@@ -100,33 +101,35 @@ describe("aiming at a mine (client/aim-deployed.ts)", () => {
   /** The cursor over (x, y) at height z, in screen units. */
   const cursor = (h: ReturnType<typeof harness>, x: number, y: number, z: number) => h.ctx.camera.worldToScreen(x, y, 16 / 9, z);
 
-  test("a gun with the cursor on a mine the player sees: aimed at it, down to its middle; off it, nothing", () => {
-    const { h, m } = planted("ap-mine", 10.5, 4.5);
+  test("a gun with the cursor on a tripwire's box the player sees: aimed at it, to its middle; off it, nothing", () => {
+    const { h, m } = planted("tripwire", 10.5, 4.5);
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     h.ctx.sim.give(me.id, "carbine");
-    const c = cursor(h, m.x, m.y, 0.03);
+    const mid = m.z + (MINES.get("tripwire").body.z0 + MINES.get("tripwire").body.z1) / 2;
+    const c = cursor(h, m.x, m.y, mid);
     const aim = aimAtMine(h.ctx, h.ctx.camera, me, c.x, c.y, 16 / 9);
     expect(aim).not.toBeNull();
     expect(aim!.angle).toBeCloseTo(Math.atan2(m.y - me.y, m.x - me.x), 9);
     expect(aim!.dist).toBeCloseTo(Math.hypot(m.x - me.x, m.y - me.y), 9);
-    expect(aim!.z).toBeCloseTo(0.03, 9);
-    const off = cursor(h, m.x + 1.5, m.y, 0.03);
+    expect(aim!.z).toBeCloseTo(mid, 9);
+    const off = cursor(h, m.x + 1.5, m.y, mid);
     expect(aimAtMine(h.ctx, h.ctx.camera, me, off.x, off.y, 16 / 9)).toBeNull();
+    // Not with a grenade in hand.
+    h.ctx.sim.give(me.id, "he");
+    me.hand = me.items.find((i) => i.def === "he")!.uid;
+    expect(aimAtMine(h.ctx, h.ctx.camera, me, c.x, c.y, 16 / 9)).toBeNull();
   });
 
-  test("not with a grenade in hand, and not at an enemy's hidden mine the team has not found", () => {
-    const own = planted("ap-mine", 10.5, 4.5);
-    const me = own.h.ctx.sim.soldier(own.h.ctx.localId)!;
-    own.h.ctx.sim.give(me.id, "he");
-    me.hand = me.items.find((i) => i.def === "he")!.uid;
-    const c = cursor(own.h, own.m.x, own.m.y, 0.03);
-    expect(aimAtMine(own.h.ctx, own.h.ctx.camera, me, c.x, c.y, 16 / 9)).toBeNull();
-    const theirs = planted("ap-mine", 10.5, 4.5, { enemy: true });
-    const me2 = theirs.h.ctx.sim.soldier(theirs.h.ctx.localId)!;
-    theirs.h.ctx.sim.give(me2.id, "carbine");
-    const c2 = cursor(theirs.h, theirs.m.x, theirs.m.y, 0.03);
-    expect(aimAtMine(theirs.h.ctx, theirs.h.ctx.camera, me2, c2.x, c2.y, 16 / 9)).toBeNull();
-    theirs.m.seen |= teamBit(0);
-    expect(aimAtMine(theirs.h.ctx, theirs.h.ctx.camera, me2, c2.x, c2.y, 16 / 9)).not.toBeNull();
+  test("never at a land mine (the playtest: rounds pass it by), AP or AT, its own side's or an enemy's it knows", () => {
+    for (const def of ["ap-mine", "at-mine"]) {
+      for (const enemy of [false, true]) {
+        const { h, m } = planted(def, 10.5, 4.5, { enemy });
+        const me = h.ctx.sim.soldier(h.ctx.localId)!;
+        h.ctx.sim.give(me.id, "carbine");
+        m.seen |= teamBit(0);
+        const c = cursor(h, m.x, m.y, 0.03);
+        expect(aimAtMine(h.ctx, h.ctx.camera, me, c.x, c.y, 16 / 9)).toBeNull();
+      }
+    }
   });
 });

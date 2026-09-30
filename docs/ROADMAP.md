@@ -602,10 +602,12 @@ run in parallel.
   blast of penetration 1 that hits tiles. The **tripwire** on the wall in front: a red laser to the far wall (9 m at
   most) — faint by day, bright at night, glowing in smoke, mist and dust —, a claymore's fan (`BlastPayload.cone`)
   along it. The **satchel**: a thrown bag that sticks and waits (a projectile with trigger `command`), set off by
-  its Alt or by V whatever is in hand (`items/gadget.ts`), a big blast with tile damage. Rounds aimed at one
-  (`Target.band`: bodies in a band of heights; the cursor on a mine aims down at it) and blasts set it off where it
-  lies, chains included. Counts per soldier as data; owner credit with each item's icon; bots lay mines in choke
-  points, shoot the known ones in their way, steer wide of them. Models, a renderer (sunk into the dirt, rings for
+  its Alt or by V whatever is in hand (`items/gadget.ts`), a big blast with tile damage. Blasts set a mine off where
+  it lies, chains included; rounds aimed at a tripwire's box (`Target.band`: bodies in a band of heights; the cursor
+  on one aims at it) set it off too, but pass a land mine by (the gadgets playtest: `MineBody.roundsPass`, AP and
+  AT). No cap on how many a soldier has out (the gadgets playtest; the drone and the ammo box keep `maxOwned`);
+  owner credit with each item's icon; bots lay mines in choke points, shoot the known tripwires in their way, steer
+  wide of the rest. Models, a renderer (sunk into the dirt, rings for
   its team, a warning ring when found), effects (digging dust, the pop, the fan, fragments, a big charge's column) and
   sounds (the dig, the arming click and beep, the pop, the click, the detonator, a tripwire's hum). Scenarios
   `deployables`, `deployables-perf` ([sim-deployables](../tests/sim-deployables.test.ts),

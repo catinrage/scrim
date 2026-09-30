@@ -150,14 +150,24 @@ describe("its clamp", () => {
     expect(boom!.x).toBeGreaterThan(x0 + vx * 1.2);
   });
 
-  test("one every so often, and no more than it carries", () => {
+  test("one every so often, and no more than it carries: four", () => {
     const { sim, s, e } = hoverAt(40.5, 20.5);
-    const log = runTicks(sim, 64 * 2, (i) => new Map([[s.id, fly(s, 0, 0, i % 4 === 0 ? BUTTON.Fire : 0)]]));
+    expect(e.bombs).toBe(4);
+    const log = runTicks(sim, 64 * 4, (i) => new Map([[s.id, fly(s, 0, 0, i % 4 === 0 ? BUTTON.Fire : 0)]]));
     const drops = of(log, "drone").filter((d) => d.what === "drop");
-    expect(drops).toHaveLength(2);
+    expect(drops).toHaveLength(4);
     expect(drops[1]!.at - drops[0]!.at).toBeGreaterThanOrEqual(QUAD.dropEvery - TICK_DT);
     expect(of(log, "drone").some((d) => d.what === "empty")).toBe(true);
     expect(e.bombs).toBe(0);
+  });
+
+  test("under the sandbox's No reloads the clamp never runs out: seven drops in 5 s, four still in it", () => {
+    const { sim, s, e } = hoverAt(40.5, 20.5);
+    sim.rules = { ...sim.rules, noReloads: true };
+    const log = runTicks(sim, 64 * 5, (i) => new Map([[s.id, fly(s, 0, 0, i % 4 === 0 ? BUTTON.Fire : 0)]]));
+    expect(of(log, "drone").filter((d) => d.what === "drop")).toHaveLength(7);
+    expect(of(log, "drone").some((d) => d.what === "empty")).toBe(false);
+    expect(e.bombs).toBe(QUAD.bombs);
   });
 
   test("its blast is the HE's, and the blow (and a kill) the pilot's", () => {

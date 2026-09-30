@@ -36,13 +36,16 @@ reload bar, its heat bar. Death and leaving the game empty the seat.
   fetched in 6 s (24 in reserve; the sandbox's infinite ammo keeps restocking). An ammo box's crate set down within
   reach fills the stack and the reserve again once they are a fifth short, spending a use as on a soldier (the M2's
   belts too: `sim/seats/restock.ts`, the crate's `stocks` "mounts").
-- Fire: P4's `solve-high` launch at 42 m/s. Its steepest arc, 88°, comes down ~12 m off (the least range); its farthest
-  ~175 m. Flights of 5–8 s (longer the nearer: the arc is steeper). Each shell lands in a circle round the aim point
+- Fire: P4's `solve-high` launch at 84 m/s. Its steepest arc, 88°, comes down ~12 m off (the least range); its farthest
+  ~178 m. Flights of 3.3–4.3 s (longer the nearer: the arc is steeper) — halved in the gadgets playtest (they were
+  6.6–8.5 s): the arcs a 42 m/s shell flies under true gravity, flown twice as fast (`SHELL_PACE`: the speed ×2, the
+  shell's gravity ×4 and drag ×2 — the very same paths, so the same rings, least range and dispersion). Each shell
+  lands in a circle round the aim point
   that grows with the range — radius 1.2 m + 2.8 % of the range (~5.5 m at 150 m) —, a seeded point uniform over the
   disc (`ProjectileAction.dispersion`, `sim/items/dispersion.ts`: the same for bots).
 - HE: 160 at the heart, nothing from 7.5 m (a grenade's 95 to 4.5 m), penetration 0.6, a bang heard far (deafening
   within 5 m, out by 30). Smoke: a cloud where it lands.
-- `incoming` (P4) announces each shell 1.8 s before it lands, with where: **the classic falling whistle** plays there
+- `incoming` (P4) announces each shell 0.9 s before it lands (the same stretch of its fall as 1.8 s was), with where: **the classic falling whistle** plays there
   for anyone near (reach 48 m), sliding down and swelling over the eta.
 
 **The targeting view.** Manning the pit pulls the camera well up (64 m tall, the camera raised with it so the world

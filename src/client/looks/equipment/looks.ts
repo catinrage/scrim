@@ -3,7 +3,8 @@
  * and the medkit in the right hand as a grenade is (`consume`: nothing out of
  * a muzzle), the ammo box carried by its handle (`deploy`), the gas mask and
  * night vision worn (`none`: never raised — the soldier shader draws them on
- * the head, client/systems/kit-worn.ts). What the channel bar calls each
+ * the head, client/systems/kit-worn.ts) — and thermal goggles, worn as night
+ * vision is. What the channel bar calls each
  * channel (`channel`), what they sound like (`use`, `wear`: audio/synth-
  * equipment.ts), and their icons — side views in the kill feed's 64 × 20
  * frame, as the guns' are.
@@ -67,6 +68,17 @@ export const EQUIPMENT_LOOKS: readonly ItemLook[] = [
     short: "NV",
     channel: { label: "Night vision on", off: "Night vision off", hands: "brow" },
   },
+  {
+    id: "thermal",
+    model: "thermal",
+    hold: "grenade",
+    reload: "none",
+    fire: "none",
+    sound: { draw: "grenade", wear: "thermal" },
+    icon: "thermal",
+    short: "Thermal",
+    channel: { label: "Thermal on", off: "Thermal off", hands: "brow" },
+  },
 ];
 
 export const EQUIPMENT_ICONS: readonly IconDef[] = [
@@ -115,6 +127,20 @@ export const EQUIPMENT_ICONS: readonly IconDef[] = [
       "M29.2 7.6L25 2H28.6L32.8 7.6Z",
       "M34 5H40.6V7.6H34Z",
       "M41.2 8.2H42.4V15H41.2Z",
+    ].join(""),
+  },
+  {
+    // Thermal goggles side on: a boxy housing, the wide objective's hood flaring forward to its lens, the eyecup behind,
+    // the mount arm up to the helmet, two buttons on top, a vent cut along the side.
+    id: "thermal",
+    path: [
+      "M26 7.4H43Q44.4 7.4 44.4 8.8V14.6Q44.4 16 43 16H26Z",
+      "M30 10.9H40.6V12.1H30Z",
+      "M45 7.4L49.6 5V18.4L45 16Z",
+      "M50.2 5.6H51.8V17.8H50.2Z",
+      "M20 8.8H25.4V14.6H20Q18.8 14.6 18.8 13.4V10Q18.8 8.8 20 8.8Z",
+      "M29.2 7L25 2H28.6L32.8 7Z",
+      "M35 5.2H38V7H35ZM39.4 5.2H41.6V7H39.4Z",
     ].join(""),
   },
 ];
