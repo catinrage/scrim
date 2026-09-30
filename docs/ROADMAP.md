@@ -192,6 +192,8 @@ run in parallel.
   `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
   for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
   `bun tools/crowd.ts`)
+- [ ] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
+  finding): clip it at walls like the rest of a blast, and tone it down
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
