@@ -7,7 +7,9 @@
  *   its reach; and where the cursor is;
  * - the enemies the team sees now, and where it last saw the others (`state.sightings`: the radar's rules — team
  *   sight, a teammate's view, a spotting flare; later the drone), fading over CONTACT_MEMORY s;
- * - the team's shells in the air: where each will land, and in how long.
+ * - the team's shells in the air: where each will land, and in how long;
+ * - the roofs (every covered tile's: sim/roofs.ts), where a shell bursts up on the roof and spares those under it —
+ *   and whether it is laid on one.
  *
  * Screen points are CSS px of a `width` × `height` view (the camera's floor projection).
  */
@@ -22,6 +24,7 @@ import type { EmplacementEntity } from "../sim/seats/types";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
 import { sightingOf } from "../sim/team-sight";
+import { underRoof } from "../sim/roofs";
 import { mountReload } from "./seat-hud";
 
 /** Seconds a last-seen mark stays on the view (fading). */
@@ -32,6 +35,53 @@ export interface ScreenPoint {
   y: number;
 }
 
+/** A rectangle of the floor on screen (CSS px). */
+export interface ScreenRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A rectangle of tiles (x0..x1, y0..y1: the far edges excluded). */
+export interface TileRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** What `roofRects` needs of a map. */
+export interface RoofMap {
+  readonly w: number;
+  readonly h: number;
+  isCovered(tx: number, ty: number): boolean;
+}
+
+const roofCache = new WeakMap<object, readonly TileRect[]>();
+
+/** The map's covered tiles as rectangles (each row's runs, runs alike in the rows below joined): computed once a map. */
+export function roofRects(map: RoofMap): readonly TileRect[] {
+  const known = roofCache.get(map);
+  if (known) return known;
+  const out: TileRect[] = [];
+  let open = new Map<string, { x0: number; x1: number; y0: number }>();
+  for (let ty = 0; ty <= map.h; ty++) {
+    const next = new Map<string, { x0: number; x1: number; y0: number }>();
+    for (let tx = 0; ty < map.h && tx < map.w; tx++) {
+      if (!map.isCovered(tx, ty)) continue;
+      const x0 = tx;
+      while (tx + 1 < map.w && map.isCovered(tx + 1, ty)) tx++;
+      const key = `${x0},${tx + 1}`;
+      next.set(key, open.get(key) ?? { x0, x1: tx + 1, y0: ty });
+    }
+    for (const [key, r] of open) if (next.get(key) !== r) out.push({ x0: r.x0, y0: r.y0, x1: r.x1, y1: ty });
+    open = next;
+  }
+  roofCache.set(map, out);
+  return out;
+}
+
 export interface TargetingModel {
   /** Screen px per metre of floor. */
   scale: number;
@@ -40,8 +90,13 @@ export interface TargetingModel {
   /** Its least and most range (m). */
   min: number;
   max: number;
-  /** Where it is laid: where its next shell lands (screen), the range and the flight (s), the circle's radius (m), in reach or not. */
-  laid: ScreenPoint & { range: number; flight: number; radius: number; reach: "ok" | "near" | "far" };
+  /**
+   * Where it is laid: where its next shell lands (screen), the range and the flight (s), the circle's radius (m), in
+   * reach or not, and on a roof (it bursts up there, sparing those under it).
+   */
+  laid: ScreenPoint & { range: number; flight: number; radius: number; reach: "ok" | "near" | "far"; roof: boolean };
+  /** The roofs on screen: where a shell bursts on the roof. */
+  roofs: ScreenRect[];
   /** The cursor on the floor (screen) and its range (m). */
   cursor: ScreenPoint & { range: number };
   /** The enemies the team knows of: seen now, or last seen `age` s ago. */
@@ -116,7 +171,12 @@ export function targetingModel(sim: Sim, me: Readonly<Soldier>, camera: Camera, 
     origin: toScreen(pivot.x, pivot.y),
     min: arc.min,
     max: arc.max,
-    laid: { ...toScreen(laidX, laidY), range, flight: arcAt(arc, range).time, radius: fire.dispersion ? dispersionAt(fire.dispersion, range) : 0, reach },
+    laid: { ...toScreen(laidX, laidY), range, flight: arcAt(arc, range).time, radius: fire.dispersion ? dispersionAt(fire.dispersion, range) : 0, reach, roof: underRoof(sim.map, laidX, laidY) },
+    roofs: roofRects(sim.map).map((r) => {
+      const a = toScreen(r.x0, r.y0);
+      const b = toScreen(r.x1, r.y1);
+      return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+    }),
     cursor: { ...aim, range: cursorRange(camera, aspect, width, height, aim, pivot) },
     contacts,
     inbound: shells,

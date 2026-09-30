@@ -180,9 +180,23 @@ cues, the arc table against the solve, the targeting model and what it shows of 
 `emplacements` (`EMPLACEMENTS_ONLY=mg,mortar,valley`): the gate nest manned at golden hour and at night, the mortar
 yard's targeting view, a launch, a descent and an impact, and the valley's nests and pits.
 
+## Playtest fixes
+
+- Manning puts away what is in hand (`Soldier.putAway`): no throw arc or rings, no scope, no hip ring from a seat; a
+  pulled pin goes back in (E works with the pin out; nothing thrown, nothing live dropped); the trigger held through
+  fires nothing until let go; leaving raises the item again.
+- What flies high stays in the picture (`client/altitude.ts`): drawn at its height up to half the camera's, then eased
+  under three quarters of it with a soft haze, so a shell never vanishes at the top of its arc.
+- Roofs (`sim/roofs.ts`): a shell over a covered tile bursts on the roof; the roof blocks its blast, push and most of
+  its bang from those under it (unhurt, ears ringing, a small shake, dust sifting down); beside the roof it hurts
+  those outside as ever. A smoke shell on a roof pours its cloud off the nearest open edge (within 6 m; deeper in, it
+  is lost). The targeting view hatches roofs ("On a roof — it bursts up there"); bots shell nobody under a roof.
+
 ## Not done
 
 - The illumination round: the area framework's floods reach 7 m round an area's centre, too little for a parachute
   flare's light; it wants an area of its own kind (or a wider flood) and a descending light.
 - A gun shield on the M2 (it would stop rounds from the front at the gunner: a body box on the emplacement).
+- Grenades (the bounce motion) still meet a roof's column as a wall above it: a drone's dropped grenade would need
+  the roof as a floor from above.
 - The drone spotting for the mortar (it will add `spotted`, which the targeting view and the bots read already).
