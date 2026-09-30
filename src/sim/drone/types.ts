@@ -113,6 +113,9 @@ export interface DroneEntity extends CrewedEntity {
   spin: number;
   /** Who brought it down (-1: its battery, its link or nobody). */
   downedBy: number;
+  // appended (playtest: the feed's night vision)
+  /** Night vision on its feed (N while flying it: sim/drone/fly.ts); off when its pilot lets go. A look only. */
+  nv?: boolean;
 }
 
 /** A drone station (the map's `drone-station`): a table with a drone charging on it, flown from there. */

@@ -44,6 +44,8 @@ const link = linkView();
 
 export function stepDrone(ctx: SimContext, e: DroneEntity): void {
   const def = DRONES.get(e.def);
+  // Its feed's night vision goes off once nobody flies it (back to the soldier, or its link gone).
+  if (e.nv && !pilotOf(ctx, e)) e.nv = false;
   if (flying(e.mode)) {
     e.battery = Math.max(0, e.battery - TICK_DT);
     if (e.battery <= 0) {

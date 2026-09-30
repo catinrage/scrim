@@ -80,6 +80,28 @@
   opacity: 1;
 }
 
+/* Its night vision (N): a chip beside the REC dot, lit phosphor green while it is on. */
+.df-nv {
+  padding: 0.08rem 0.4rem;
+  margin-right: 0.35rem;
+  border: 1px solid rgba(140, 230, 150, 0.35);
+  border-radius: 2px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: rgba(140, 230, 150, 0.4);
+  transition:
+    color 120ms linear,
+    background-color 120ms linear,
+    box-shadow 120ms linear;
+}
+
+.drone-feed.is-nv .df-nv {
+  color: #0b1a0d;
+  background: rgb(140, 230, 150);
+  box-shadow: 0 0 12px rgba(140, 230, 150, 0.55);
+}
+
 .df-rec-label {
   font-weight: 500;
   color: var(--text);

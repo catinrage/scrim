@@ -184,9 +184,10 @@ vec3 nightVision(vec3 hdr, vec2 vv) {
   float v = clamp(amp + n * (0.04 + 0.12 * (1.0 - amp)) + spark * 0.6 * (1.0 - amp), 0.0, 1.0);
   vec3 phos = mix(vec3(0.004, 0.024, 0.01), vec3(0.3, 1.05, 0.38), v);
   phos = mix(phos, vec3(0.82, 1.0, 0.8), smoothstep(0.82, 1.0, v) * 0.7);
-  // The tube's round field: the image falls off toward its rim, then the dark housing.
+  // The tube's round field: the image falls off toward its rim, then the dark housing (not on a drone's feed: its
+  // camera's night vision fills the frame).
   float r = length(vv * vec2(0.86, 1.0));
-  phos *= mix(0.22, 1.0, smoothstep(0.9, 0.45, r));
+  phos *= mix(mix(0.22, 1.0, smoothstep(0.9, 0.45, r)), 1.0, clamp(uPost9.x, 0.0, 1.0));
   // The phosphor screen's faint honeycomb, only up close to the eye.
   phos *= 0.94 + 0.06 * step(0.35, fract((gl_FragCoord.x + mod(floor(gl_FragCoord.y * 0.5), 2.0)) * 0.5));
   return phos;
