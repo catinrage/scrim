@@ -105,6 +105,9 @@ export interface HudModel {
   // appended (Phase 3: guns with modes)
   /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Bare"); "" when not. */
   mode: string;
+  // appended (the Arsenal polish: the spin gauge)
+  /** How far what is in hand has spun up, 0..1 (sim/items/spin.ts: a minigun's barrels, a saw's revs), or -1: it does not spin. */
+  spin: number;
 }
 
 /** An item's mode as the HUD names it: its id, capitalised ("burst" → "Burst"); "" for an item with one mode or none. */
@@ -214,6 +217,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     heat: item && def.heat ? item.heat : -1,
     overheated: !!item && item.locked,
     mode: modeLabel(s),
+    spin: item && def.spin ? item.spin : -1,
   };
 }
 
@@ -224,8 +228,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, reload: -1 };
 }
 
 /**
