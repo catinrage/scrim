@@ -60,17 +60,17 @@ describe("the Glock-18's selector", () => {
     expect(of(runTicks(sim, ticks(0.3), () => new Map([[s.id, FIRE]])), "shot").length).toBe(1);
   });
 
-  test("the HUD names the mode it is in beside the gun's name", () => {
+  test("the HUD names the mode it is in, in the chip after the gun's name (its label)", () => {
     const { sim, s } = range("glock-18");
-    expect(hudModel(s, sim.state.rules).weaponName).toBe("Glock-18 · Semi");
+    expect(hudModel(s, sim.state.rules)).toMatchObject({ weaponName: "Glock-18", mode: "Semi" });
     tapAlt(sim, s.id);
-    expect(hudModel(s, sim.state.rules).weaponName).toBe("Glock-18 · Burst");
+    expect(hudModel(s, sim.state.rules)).toMatchObject({ weaponName: "Glock-18", mode: "Burst" });
     const usp = range("usp-s");
-    expect(hudModel(usp.s, usp.sim.state.rules).weaponName).toBe("USP-S · Suppressed");
+    expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor on" });
     usp.it.mode = 1;
-    expect(hudModel(usp.s, usp.sim.state.rules).weaponName).toBe("USP-S · Unsuppressed");
+    expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor off" });
     const p250 = range("p250");
-    expect(hudModel(p250.s, p250.sim.state.rules).weaponName).toBe("P250");
+    expect(hudModel(p250.s, p250.sim.state.rules)).toMatchObject({ weaponName: "P250", mode: "" });
   });
 
   test("a burst is wider than a single shot", () => {
