@@ -37,10 +37,10 @@ export function refuelReloadKeys(g: WeaponGeometry): CylinderKeys {
     [0.1, onGun(s.x - 0.05, s.y - 0.08, s.z)],
     [0.2, HIP],
     [0.26, HIP],
-    // Over the cap, the can's spout down into it; held there as it pours; back to the hip.
-    [0.36, onGun(w.x + 0.02, w.y - 0.16, w.z + 0.2)],
-    [POUR.from, onGun(w.x + 0.01, w.y - 0.12, w.z + 0.16)],
-    [POUR.to, onGun(w.x + 0.01, w.y - 0.12, w.z + 0.15)],
+    // Over the cap (on top of the housing), the can's spout down into it; held there as it pours; back to the hip.
+    [0.36, onGun(w.x + 0.06, w.y - 0.2, w.z + 0.24)],
+    [POUR.from, onGun(w.x + 0.02, w.y - 0.15, w.z + 0.2)],
+    [POUR.to, onGun(w.x + 0.02, w.y - 0.15, w.z + 0.19)],
     [0.86, HIP],
     // The starter cord: the grip taken, a hard yank out and up, and back.
     [0.9, onGun(h.x, h.y - 0.02, h.z)],
@@ -53,5 +53,6 @@ export function refuelReloadKeys(g: WeaponGeometry): CylinderKeys {
     [0.22, MAG_STATE.InHand],
     [0.86, MAG_STATE.In],
   ];
-  return { gun: { forward: hold(-0.06), right: hold(-0.12), up: hold(0.1), yaw: hold(-0.55), pitch: hold(0.18) }, left, right: [], mag, action: [] };
+  // The saw comes up in front of the chest and across it, its bar to the left, level enough to pour into.
+  return { gun: { forward: hold(0.22), right: hold(-0.16), up: hold(0.1), yaw: hold(-0.75), pitch: hold(0.06) }, left, right: [], mag, action: [] };
 }

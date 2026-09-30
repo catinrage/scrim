@@ -126,7 +126,7 @@ export function markOf(e: SimEventMap["block"], pose: RigPose, reach: number, se
     z: Math.max(BOTTOM, Math.min(TOP, up)),
     kind: crack ? 1 : 0,
     turn: seed * Math.PI * 2,
-    size: pellet ? 0.65 : crack ? 1 + Math.min(0.6, (e.damage - CRACK_AT) / 120) : 0.85 + Math.min(0.3, e.damage / 150),
+    size: 1.35 * (pellet ? 0.65 : crack ? 1 + Math.min(0.6, (e.damage - CRACK_AT) / 120) : 0.85 + Math.min(0.3, e.damage / 150)),
   };
 }
 

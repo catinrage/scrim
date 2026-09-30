@@ -46,10 +46,18 @@ const GOUGE_EVERY = 0.35;
 
 interface Sample {
   at: number;
+  /** The tip (world). */
   x: number;
   y: number;
   z: number;
+  /** The hilt (world): the band runs between it and the tip. */
+  hx: number;
+  hy: number;
+  hz: number;
 }
+
+/** The trail's soft band behind the tip's bright line: its middle along the blade (hilt 0 .. tip 1), its half depth, its brightness. */
+const BAND = { at: 0.78, half: 0.2, bright: 0.3 } as const;
 
 /** What each soldier keeps: its blade's tip samples and until when to follow it; its saw's exhaust and gouge clocks. */
 interface Blade {
@@ -182,7 +190,8 @@ export function meleeFxSystem(): ClientSystem {
     const pose = livePose(s.id);
     if (!pose || pose.weapon.id !== item) return;
     muzzleAnchor(s, item, s.aim, pose, tip);
-    b.samples.push({ at: now, x: tip.x, y: tip.y, z: tip.z });
+    const g = pose.weapon.origin;
+    b.samples.push({ at: now, x: tip.x, y: tip.y, z: tip.z, hx: g.x * DRAW_SCALE.xy, hy: g.y * DRAW_SCALE.xy, hz: g.z * DRAW_SCALE.z });
     if (b.samples.length > TRAIL_SAMPLES) b.samples.shift();
   }
 
@@ -198,7 +207,7 @@ export function meleeFxSystem(): ClientSystem {
       ejectAnchor(s, item, s.aim, pose, port);
       // Out to the left of the saw (its muffler's side), faster with the revs.
       const v = (0.4 + revs * 1.2) * 0.3;
-      ctx.lit.spawn({ x: port.x, y: port.y, z: port.z, vx: Math.sin(s.aim) * v + (rand() - 0.5) * 0.3, vy: -Math.cos(s.aim) * v + (rand() - 0.5) * 0.3, vz: 0.25 + rand() * 0.3, life: EXHAUST_LIFE * (0.7 + rand() * 0.6), size: 0.05, sizeEnd: 0.3 + revs * 0.25, color: EXHAUST, alpha: 0.26 + revs * 0.18, drag: 1.8, gravity: -0.15, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
+      ctx.lit.spawn({ x: port.x, y: port.y, z: port.z, vx: Math.sin(s.aim) * v + (rand() - 0.5) * 0.3, vy: -Math.cos(s.aim) * v + (rand() - 0.5) * 0.3, vz: 0.25 + rand() * 0.3, life: EXHAUST_LIFE * (0.7 + rand() * 0.6), size: 0.07, sizeEnd: 0.36 + revs * 0.3, color: EXHAUST, alpha: 0.34 + revs * 0.22, drag: 1.8, gravity: -0.15, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
       stats.puffs++;
     }
   }
@@ -219,8 +228,9 @@ export function meleeFxSystem(): ClientSystem {
       can.x = pose.handL.x * DRAW_SCALE.xy;
       can.y = pose.handL.y * DRAW_SCALE.xy;
       can.z = pose.handL.z * DRAW_SCALE.z - 0.02;
-      can.yaw = s.aim - 0.9;
-      can.pitch = pour ? -0.85 : -0.1;
+      // Its spout toward the saw's cap: across the saw (its right), tipped down over it as it pours.
+      can.yaw = pour ? pose.weapon.yaw + Math.PI / 2 : s.aim - 0.9;
+      can.pitch = pour ? -0.75 : -0.1;
       can.roll = 0;
       can.scale = -1;
       can.anim = NO_ANIM;
@@ -243,28 +253,35 @@ export function meleeFxSystem(): ClientSystem {
     for (let i = 1; i < list.length; i++) {
       const p = list[i - 1]!;
       const q = list[i]!;
-      const len = Math.hypot(q.x - p.x, q.y - p.y);
-      if (len < 0.01) continue;
       const k = 1 - (now - q.at) / look.life;
       const fade = k * k;
-      seg.x = (p.x + q.x) / 2;
-      seg.y = (p.y + q.y) / 2;
-      seg.z = (p.z + q.z) / 2;
-      seg.dirX = (q.x - p.x) / len;
-      seg.dirY = (q.y - p.y) / len;
-      seg.stretch = len / 2 / look.width;
-      seg.size = look.width * (0.55 + 0.45 * k);
-      seg.color = look.color;
-      seg.alpha = fade;
-      seg.kind = GLOW_KIND.Streak;
-      ctx.glow.emit(seg);
-      // A wider, fainter sheen round it: the blade's sweep.
-      seg.size = look.width * 2.6;
-      seg.stretch = len / 2 / seg.size;
-      seg.alpha = fade * 0.22;
-      ctx.glow.emit(seg);
-      stats.segments++;
+      // The tip's bright line, and the soft band the blade swept behind it (as deep as the blade's outer part).
+      if (streak(ctx, p, q, 1, look.width * (0.55 + 0.45 * k), fade, look)) stats.segments++;
+      const depth = Math.hypot(q.x - q.hx, q.y - q.hy) * BAND.half;
+      streak(ctx, p, q, BAND.at, Math.max(look.width, depth), fade * BAND.bright, look);
     }
+  }
+
+  /** One streak of the band from sample p to q, `f` along the blade (hilt 0 .. tip 1). False when too short to see. */
+  function streak(ctx: ClientContext, p: Sample, q: Sample, f: number, width: number, alpha: number, look: TrailLook): boolean {
+    const px = p.hx + (p.x - p.hx) * f;
+    const py = p.hy + (p.y - p.hy) * f;
+    const qx = q.hx + (q.x - q.hx) * f;
+    const qy = q.hy + (q.y - q.hy) * f;
+    const len = Math.hypot(qx - px, qy - py);
+    if (len < 0.008) return false;
+    seg.x = (px + qx) / 2;
+    seg.y = (py + qy) / 2;
+    seg.z = (p.hz + (p.z - p.hz) * f + q.hz + (q.z - q.hz) * f) / 2;
+    seg.dirX = (qx - px) / len;
+    seg.dirY = (qy - py) / len;
+    seg.size = width;
+    seg.stretch = len / 2 / width;
+    seg.color = look.color;
+    seg.alpha = alpha;
+    seg.kind = GLOW_KIND.Streak;
+    ctx.glow.emit(seg);
+    return true;
   }
 
   return {

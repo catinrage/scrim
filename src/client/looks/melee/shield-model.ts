@@ -139,9 +139,9 @@ const SPLAT: ModelDef = {
   id: "shield-splat",
   anchors: SHIELD_ANCHORS,
   parts: [
-    disc(P(0, 0, 0.001), { mat: "crack", r: 0.024 }),
-    disc(P(0, 0, 0.0014), { mat: "gunmetal", r: 0.011 }),
-    disc(P(0, 0, 0.0018), { mat: "black", r: 0.0045 }),
+    disc(P(0, 0, 0.001), { mat: "crack", r: 0.026 }),
+    disc(P(0, 0, 0.0014), { mat: "gunmetal", r: 0.014 }),
+    disc(P(0, 0, 0.0018), { mat: "black", r: 0.006 }),
     ...[0.4, 1.9, 3.3, 4.8].map((a, k) => ray(a, 0.01, 0.034 + (k % 2) * 0.012, 0.0016)),
   ],
 };

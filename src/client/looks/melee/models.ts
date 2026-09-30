@@ -82,9 +82,9 @@ export const CHAINSAW_MODEL: ModelDef = {
     bore: BAR.z,
     // The off hand on the wrap handle's left.
     support: W(0.19, -0.075, 0.125),
-    // The muffler's outlet (the exhaust), the fuel cap (the can pours there), the pull cord's grip.
+    // The muffler's outlet (the exhaust), the fuel cap on top (the can pours there), the pull cord's grip.
     port: W(0.3, -0.07, -0.01),
-    magWell: W(0.045, -0.055, 0.075),
+    magWell: W(0.09, -0.045, 0.1),
     handle: W(0.05, -0.12, 0.02),
     travel: 0,
     kick: 0,
@@ -103,7 +103,7 @@ export const CHAINSAW_MODEL: ModelDef = {
     box(0.07, 0.21, { mat: "black", w: 0.05, h: 0.004, z: 0.1, bevel: 0.004, detail: "ribs", n: 7 }),
     box(-0.005, 0.285, { mat: "paint-black", w: 0.097, w1: 0.087, h: 0.012, z: -0.02, bevel: 0.004 }),
     // The fuel cap (the can pours in there) and the bar oil's cap, the spark plug's boot.
-    disc(P(0.045, -0.055, 0.075), { mat: "black", r: 0.019, h: 0.007, bevel: 0.003, detail: "knurl", n: 10 }),
+    disc(P(0.09, -0.045, 0.1), { mat: "black", r: 0.017, h: 0.006, bevel: 0.003, detail: "knurl", n: 10 }),
     disc(P(0.045, 0.055, 0.075), { mat: "black", r: 0.016, h: 0.006, bevel: 0.003 }),
     tube(0.22, 0.26, { mat: "grey", r: 0.009, z: 0.1, solid: true, bevel: 0.002 }),
     // The pull cord's grip on the left.

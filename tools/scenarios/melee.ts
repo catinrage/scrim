@@ -75,6 +75,7 @@ async function handAndFloor(page: Page, snap: (n: string) => Promise<void>, time
 
 /** The machete: a slash through two foes, a frame at a time (its trail), then the chop's wind-up and blow. */
 async function machete(page: Page, snap: (n: string) => Promise<void>, time: string, me: number, foes: number[]): Promise<void> {
+  for (const f of foes) await unshield(page, f);
   await kit(page, me, "machete", YARD.x, YARD.y, 0);
   await kit(page, foes[0]!, "knife", YARD.x + 1.15, YARD.y - 0.45, Math.PI);
   await kit(page, foes[1]!, "knife", YARD.x + 1.2, YARD.y + 0.5, Math.PI);
@@ -101,6 +102,7 @@ async function machete(page: Page, snap: (n: string) => Promise<void>, time: str
 
 /** The chainsaw: idling, revved, biting the wall, in a foe, and refuelled. */
 async function chainsaw(page: Page, snap: (n: string) => Promise<void>, time: string, me: number, foes: number[]): Promise<void> {
+  for (const f of foes) await unshield(page, f);
   // Clear of everyone: idling, then revved in the air.
   await run(page, `__echo.teleport(12, 26, ${foes[0]!}); __echo.teleport(13, 26, ${foes[1]!})`);
   await kit(page, me, "chainsaw", YARD.x, YARD.y, 0);
@@ -180,7 +182,8 @@ async function shield(page: Page, snap: (n: string) => Promise<void>, time: stri
   await step(page, 0.25);
   await snap(`${time}-shield-bash-after`);
   await unshield(page, me);
-  // Shot to pieces: a shotgun at close range until it breaks.
+  // Shot to pieces: a shotgun at close range until it breaks (the bashed foe out of the way).
+  await run(page, `__echo.teleport(13, 26, ${foes[1]!})`);
   await kit(page, bearer, "p2000", YARD.x + 3, YARD.y, Math.PI, true);
   await kit(page, me, "xm1014", YARD.x, YARD.y, 0);
   await run(page, `__echo.setAim(${YARD.x + 3}, ${YARD.y})`);

@@ -103,5 +103,5 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("polycarb", rgb(0.66, 0.76, 0.84), { spec: 1.9, gloss: 150, finish: "glass", glow: rgb(0.07, 0.09, 0.12), clear: 0.64 }),
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
-  mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  mat("crack", rgb(0.94, 0.97, 1.0), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.14, 0.15, 0.17), clear: 0.12 }),
 ];
