@@ -12,12 +12,16 @@
  * - its shadow, cast by the sun on the ground under it (it reads where it is from above), softer the higher it flies;
  * - its pilot's controller, in the pilot's hands.
  *
- * Its own pilot, looking through its camera, does not see the airframe (the feed is its camera): only its shadow, as a
- * drone camera does. The fog of war is the default rule (an enemy's drone overhead is seen from nearly anywhere).
+ * Its own pilot sees it on the feed too (the playtest: the quad must show in flight — the feed's camera flies well above
+ * it, a chase view). The fog of war: an enemy's airframe, lights and shadow only where the local eye sees it (an
+ * enemy's drone overhead is seen from nearly anywhere in play), a friend's always; an enemy pilot's controller only
+ * with its pilot seen.
  */
 import { DRONES } from "../../sim/content";
 import { DRONE, flying, LEG } from "../../sim/drone/drone";
 import type { DroneEntity } from "../../sim/drone/types";
+import { eyeHeight } from "../../sim/stance";
+import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import type { CameraView } from "../../render/frame";
 import type { DrawLists } from "../frame-builder";
@@ -112,11 +116,10 @@ export function droneRenderer(): EntityRenderer<DroneEntity> {
     draw(ctx, f, e, pose, out, cam) {
       const look = DRONE_LOOKS.get(e.def);
       const d = drawOf(e.id);
-      // Its own pilot, looking through its camera, sees only its shadow.
+      // Its own pilot sees it on the feed as anyone does: the feed's camera is well above it.
       const own = e.seats[0] === ctx.localId && feedShows(e);
-      const seen = own || seenOrFriendly(ctx, e, pose);
-      drawShadow(ctx, out, cam, e, pose, look);
-      if (!own && seen) {
+      if (own || seenOrFriendly(ctx, e, pose)) {
+        drawShadow(ctx, out, cam, e, pose, look);
         drawAirframe(out, cam, e, pose, d, look);
         drawGrenades(out, cam, e, pose, d, look);
         if (d.power > 0.05 || flying(e.mode)) drawLights(ctx, out, e, pose, d, look);
@@ -134,6 +137,15 @@ export function droneRenderer(): EntityRenderer<DroneEntity> {
 }
 
 const clamp = (v: number, max: number): number => Math.max(-max, Math.min(max, v));
+
+/** Its pilot is drawn for the local player (itself, a friend; an enemy only where the eye sees it, eye to eye). */
+function pilotShown(ctx: ClientContext, s: Soldier): boolean {
+  const vis = ctx.visibility;
+  if (!vis.enabled || s.id === ctx.localId) return true;
+  const me = ctx.sim.soldier(ctx.localId);
+  if (!me || friendly(ctx.sim.state, me, s)) return true;
+  return vis.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+}
 
 /** An enemy's drone is drawn where the local eye sees it; a friend's always. */
 function seenOrFriendly(ctx: ClientContext, e: DroneEntity, pose: Pose): boolean {
@@ -266,7 +278,7 @@ function drawController(ctx: ClientContext, _f: FrameInfo, out: DrawLists, cam: 
   if (pilot < 0) return;
   const rig = livePose(pilot);
   const s = ctx.sim.soldier(pilot);
-  if (!rig || !s?.alive) return;
+  if (!rig || !s?.alive || !pilotShown(ctx, s)) return;
   hands.x = ((rig.handL.x + rig.handR.x) / 2) * DRAW_SCALE.xy;
   hands.y = ((rig.handL.y + rig.handR.y) / 2) * DRAW_SCALE.xy;
   hands.z = ((rig.handL.z + rig.handR.z) / 2) * DRAW_SCALE.z;

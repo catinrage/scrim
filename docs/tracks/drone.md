@@ -78,6 +78,10 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   (amber charging, green ready, red restocking), a laptop, a spare battery and an antenna mast.
 - **Its shadow** (`render/glsl/entity-drone.ts`, mode 0): the quad's silhouette cast along the sun onto the ground,
   softened by its height, as dark as the sun's share of the light there. Mode 1: the lights' halos.
+- **On its own feed** (the gadgets playtest: "the model is not drawn once launched" — the renderer left its own
+  pilot's airframe out, the feed being its camera): its pilot sees the quad in flight too, the feed's camera being a
+  chase view well above it. An enemy's quad, its shadow and its pilot's controller are drawn only where the local eye
+  sees them (the shadow and the controller used to show regardless).
 - **Effects** (`client/systems/effects-drone.ts`): dust thrown out under it below 5.5 m (takeoff, landing), rain spray
   off its rotors, sparks and black chips when hit, smoke and sparks falling, the crash, the wreck's wisps.
 - **Sounds:** its rotors' loop (`audio/drone-loops.ts`: four detuned saws beating, the downwash's hiss, the pitch rising
