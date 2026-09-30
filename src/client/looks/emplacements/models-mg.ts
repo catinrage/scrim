@@ -101,8 +101,6 @@ export const MG_TRIPOD_MODEL: ModelDef = {
     ...leg(0.42, -0.4, 0.36, 0.022),
     ...leg(0.42, 0.4, 0.36, 0.022),
     ...leg(-0.62, 0, 0.36, 0.024),
-    // The traverse arc across the front legs.
-    { ...box(-0.34, 0.34, { mat: "gunmetal", w: 0.012, h: 0.008, bevel: 0.003, turn: { yaw: Math.PI / 2 } }), at: P(0.24, 0, 0.22) },
     // Spare cans by the rear leg: two stacked, one lying open beside them.
     ...can(-0.55, 0.45, 0.2),
     ...can(-0.55, 0.45, 0.25, 1),
