@@ -30,7 +30,7 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `W A S D` | Move (world-aligned) |
 | Mouse | Aim; the camera leans toward the cursor |
 | Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
-| Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab, the machete's overhead chop; with the riot shield in hand, swing it between in front (covered, the pistol silent) and aside (the pistol free) |
+| Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab, the machete's overhead chop; with the riot shield in hand, swing it between in front (covered, the pistol silent) and aside (the pistol free); the laser rifle's beam colour (emerald, crimson, cobalt, violet, amber, white-cyan: a look only) |
 | `V` | Set off every satchel charge of yours out there, whatever is in hand; with the riot shield in hand (key 1, the sidearm in the other hand), bash, in front or aside (a shove that dazes) |
 | `R` | Reload (the laser rifle: swap its energy cell) |
 | `1` `2` `3` `4` | Primary (or the riot shield, with the sidearm in the other hand), sidearm (alone: the shield rides on the back), melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke, flare) |

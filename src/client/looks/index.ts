@@ -86,7 +86,17 @@ export function lookOf(item: string | null | undefined, mode?: number): ItemLook
   if (!made) {
     const id = ITEMS.find(look.id)?.modes?.[mode]?.id;
     const m = id === undefined ? undefined : look.modes.find((x) => x.mode === id);
-    made = m ? deepFreeze({ ...look, model: m.model ?? look.model, fire: m.fire ?? look.fire, gun: m.gun ?? look.gun, sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound, icon: m.icon ?? look.icon }) : look;
+    made = m
+      ? deepFreeze({
+          ...look,
+          model: m.model ?? look.model,
+          fire: m.fire ?? look.fire,
+          gun: m.gun ?? look.gun,
+          sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound,
+          icon: m.icon ?? look.icon,
+          ...(m.beam ? { beam: m.beam } : {}),
+        })
+      : look;
     IN_MODE.set(key, made);
   }
   return made;

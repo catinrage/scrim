@@ -39,8 +39,9 @@ export interface BeamStretch {
 /** A soldier's beam as shown. */
 export interface ShownBeam {
   readonly soldierId: number;
-  /** What fires it (its look). */
+  /** What fires it, in which of its modes (its look: a laser's colour; -1 an item without modes). */
   item: string;
+  mode: number;
   look: BeamLook | null;
   /** The sim tick of its last stretches. */
   tick: number;
@@ -66,7 +67,7 @@ export class BeamViews {
   onBeam(e: SimEventMap["beam"], tick: number): void {
     let b = this.beams.get(e.soldierId);
     if (!b) {
-      b = { soldierId: e.soldierId, item: e.item, look: null, tick: -1, stretches: [], count: 0, prev: null, on: 0, off: 0, burning: false, pulse: false };
+      b = { soldierId: e.soldierId, item: e.item, mode: -1, look: null, tick: -1, stretches: [], count: 0, prev: null, on: 0, off: 0, burning: false, pulse: false };
       this.beams.set(e.soldierId, b);
     }
     if (b.tick !== tick) {
@@ -82,9 +83,11 @@ export class BeamViews {
       b.burning = false;
       b.pulse = false;
     }
-    if (b.item !== e.item || !b.look) {
+    const mode = e.mode ?? -1;
+    if (b.item !== e.item || b.mode !== mode || !b.look) {
       b.item = e.item;
-      b.look = lookOf(e.item)?.beam ?? null;
+      b.mode = mode;
+      b.look = lookOf(e.item, e.mode)?.beam ?? null;
     }
     if (b.count >= MAX_STRETCHES) return;
     if (b.stretches.length <= b.count) b.stretches.push(stretch());

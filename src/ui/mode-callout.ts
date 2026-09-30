@@ -21,6 +21,15 @@ export interface ModeCalloutModel {
   readonly label: string;
   /** The item's icon in that mode (null: it has no look). */
   readonly icon: IconId | null;
+  /** A beam's colour in that mode (a laser's: CSS), the icon drawn in it; absent: the HUD's own. */
+  readonly tint?: string;
+}
+
+/** The CSS colour of a beam's glow (HDR linear RGB): its hue at full brightness. */
+function tintOf(c: readonly [number, number, number]): string {
+  const top = Math.max(c[0], c[1], c[2], 1e-6);
+  const ch = (v: number): number => Math.round(255 * Math.pow(Math.min(1, Math.max(0, v / top)), 1 / 2.2));
+  return `rgb(${ch(c[0])}, ${ch(c[1])}, ${ch(c[2])})`;
 }
 
 /** The callout for a `toggle` event, if it is a mode change of `localId`'s (null: someone else's, or not a mode). */
@@ -29,7 +38,10 @@ export function modeCalloutOf(e: SimEventMap["toggle"], localId: number): ModeCa
   const def = ITEMS.find(e.item);
   if (!def?.modes || def.modes.length < 2) return null;
   const label = modeName(def, e.mode);
-  return label ? { label, icon: lookOf(e.item, e.mode)?.icon ?? null } : null;
+  if (!label) return null;
+  const look = lookOf(e.item, e.mode);
+  const beam = look?.beam;
+  return { label, icon: look?.icon ?? null, ...(beam ? { tint: tintOf(beam.color) } : {}) };
 }
 
 /**
@@ -86,6 +98,10 @@ export class ModeCallout {
     this.last = m;
     this.label.textContent = m.label;
     this.glyph.innerHTML = m.icon ? glyphSvg(m.icon, "mode-callout-icon") : "";
+    for (const [name, value] of [["--callout-tint", m.tint], ["--callout-glow", m.tint?.replace("rgb(", "rgba(").replace(")", ", 0.45)")]] as const) {
+      if (value) this.glyph.style.setProperty(name, value);
+      else this.glyph.style.removeProperty(name);
+    }
     replay(this.root, "is-on");
   }
 }
