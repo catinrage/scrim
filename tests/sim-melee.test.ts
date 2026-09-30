@@ -179,6 +179,34 @@ describe("the chainsaw", () => {
   });
 });
 
+describe("bots with a chainsaw", () => {
+  /** A bot with a carbine and a chainsaw, a human foe `d` m east of it (god mode spares the foe). */
+  function sawyer(d: number) {
+    const sim = rangeSim({ rules: { godMode: true } });
+    const bot = addAt(sim, 10.5, 4.5, { team: 1, isBot: true, aim: 0, primary: "carbine" });
+    sim.give(bot.id, "chainsaw");
+    const foe = addAt(sim, 10.5 + d, 4.5, { aim: Math.PI });
+    return { sim, bot, foe };
+  }
+
+  test("close in (within 7 m) it takes the chainsaw up over its rifle, charges straight in revving, and cuts", () => {
+    const { sim, bot, foe } = sawyer(5);
+    const log = runTicks(sim, 64 * 3, () => new Map([[foe.id, cmd({ aimAngle: Math.PI })]]));
+    expect(held(bot)?.def).toBe("chainsaw");
+    const cuts = of(log, "hit").filter((h) => h.attackerId === bot.id && h.source === "chainsaw");
+    expect(cuts.length).toBeGreaterThan(5);
+    // It revved on the way in: its first pulse came before it was in reach.
+    const first = of(log, "melee").find((e) => e.soldierId === bot.id && e.pulse)!;
+    expect(first.at).toBeLessThan(cuts[0]!.at);
+  });
+
+  test("far off it keeps its rifle", () => {
+    const { sim, bot, foe } = sawyer(18);
+    runTicks(sim, 64, () => new Map([[foe.id, cmd({ aimAngle: Math.PI })]]));
+    expect(held(bot)?.def).toBe("carbine");
+  });
+});
+
 describe("determinism", () => {
   test("the same blades and commands give the same fight, bit for bit", () => {
     const fight = (): number => {

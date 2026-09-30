@@ -125,9 +125,9 @@ describe("the HUD names a gun's mode", () => {
     held(s)!.mode = 1;
     expect(hudModel(s, sim.rules).mode).toBe("Burst");
     sim.give(s.id, "m4a1s");
-    expect(modeLabel(s)).toBe("Suppressed");
+    expect(modeLabel(s)).toBe("Suppressor on");
     held(s)!.mode = 1;
-    expect(modeLabel(s)).toBe("Bare");
+    expect(modeLabel(s)).toBe("Suppressor off");
     sim.give(s.id, "ak47");
     expect(hudModel(s, sim.rules).mode).toBe("");
   });

@@ -446,7 +446,10 @@ export interface ItemMode {
   readonly fire?: Partial<HitscanAction>;
   readonly tags: readonly string[];
   // appended (Phase 3: the HUD names the mode in use)
-  /** What the HUD calls it beside the item's name ("Burst", "Suppressed"; none: the item's name alone). */
+  /**
+   * What the HUD calls it: the chip after the item's name, and the callout when the mode changes ("Burst",
+   * "Suppressor off"; none: its id, capitalised).
+   */
   readonly label?: string;
 }
 
@@ -546,4 +549,10 @@ export interface BotHints {
    * (sim/bot-launchers.ts).
    */
   readonly splash?: { readonly group: number; readonly radius: number };
+  // appended (Phase 4: melee)
+  /**
+   * A blade a bot charges with (m: a chainsaw): within this distance of its foe it takes it up over its guns, runs
+   * straight at it with the throttle open — screaming as it comes — and cuts on contact.
+   */
+  readonly charge?: number;
 }

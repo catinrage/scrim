@@ -68,6 +68,17 @@ export interface RigInput {
   // appended (P7d: status looks)
   /** How far it sways, dazed (rad: client/systems/status-fx.ts swayOf); 0 or absent: steady. */
   sway?: number;
+  // appended (Phase 5: the launchers)
+  /** What is in hand has nothing loaded and no reload is under way: a launcher whose look `showsLoad` shows its mouth empty. */
+  empty?: boolean;
+  // appended (Phase 4: melee)
+  /**
+   * A riot shield it carries (rig/shield-arm.ts): 1 held up in front (the sim's raised shield), 0 slung on the back;
+   * absent: none. The rig eases between them.
+   */
+  shield?: number;
+  /** How hard what is in hand shakes it (m: a chainsaw's engine at its revs). */
+  shake?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */
@@ -145,6 +156,11 @@ export interface RigPose {
   fallen: number;
   /** How far the rear (right) boot is up on its toes, kneeling (the crouch round, rig/crouch.ts): 0 flat. */
   toes?: number;
+  // appended (Phase 4: melee, rig/shield-arm.ts)
+  /** A riot shield it carries: 1 up in front on the off arm (at `handL`, facing `aim`) .. 0 slung on its back; absent: none. */
+  shield?: number;
+  /** A shield's bash: how far the plate is thrust out past its hold (m). */
+  shieldThrust?: number;
 }
 
 /** A soldier standing at (x, y) facing `yaw`, arms at rest: the pose before any update. */

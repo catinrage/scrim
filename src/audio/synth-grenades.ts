@@ -49,16 +49,32 @@ export const bounce: Recipe = (c, out, t, cue) => {
   if (lookOf(cue.weapon)?.sound.bounce === "hollow") c.ring(out, t, 620 * w, [1, 2.1], 0.12, 0.1 * g);
 };
 
-/** HE: crack, blast (a mid-range roar, so it lands on small speakers too), sub-bass punch, rolling rumble, a crackle of fire. */
+/** The HE's radius (m): a blast's cue `amount` is its radius, sounding as an HE's scaled by it (0: an HE's). */
+const HE_RADIUS = 4.5;
+
+/**
+ * HE: crack, blast (a mid-range roar, so it lands on small speakers too), sub-bass punch, rolling rumble, a crackle of
+ * fire. Any blast by its size (`amount`: its radius): a bigger one (an RPG's rocket) lower, heavier and longer, its
+ * rumble rolling on; a smaller one (a 40 mm round) sharper and shorter.
+ */
 export const explode: Recipe = (c, out, t, cue) => {
-  const g = cue.gain;
-  c.burst(out, t, { type: "highpass", freq: 1500, q: 0.6, attack: 0.0005, decay: 0.03, gain: 1.0 * g });
-  c.burst(out, t, { type: "lowpass", freq: 2600, freq1: 240, q: 0.7, attack: 0.002, decay: 0.6, gain: 1.1 * g });
-  c.burst(out, t, { freq: 900, freq1: 220, q: 0.7, attack: 0.002, decay: 0.45, gain: 2.0 * g });
-  c.tone(out, t, { f0: 62, f1: 28, glide: 0.5, attack: 0.003, decay: 0.9, gain: 1.0 * g });
-  c.burst(out, t + 0.02, { type: "lowpass", freq: 420, freq1: 110, q: 0.5, attack: 0.05, decay: 2.6, gain: 0.7 * g, brown: true });
+  const k = cue.amount > 0 ? cue.amount / HE_RADIUS : 1;
+  const g = cue.gain * (k === 1 ? 1 : Math.sqrt(k));
+  const f = k === 1 ? 1 : Math.pow(k, -0.35);
+  const d = k === 1 ? 1 : Math.sqrt(k);
+  c.burst(out, t, { type: "highpass", freq: 1500 * f, q: 0.6, attack: 0.0005, decay: 0.03, gain: 1.0 * g });
+  c.burst(out, t, { type: "lowpass", freq: 2600 * f, freq1: 240 * f, q: 0.7, attack: 0.002, decay: 0.6 * d, gain: 1.1 * g });
+  c.burst(out, t, { freq: 900 * f, freq1: 220 * f, q: 0.7, attack: 0.002, decay: 0.45 * d, gain: 2.0 * g });
+  c.tone(out, t, { f0: 62 * f, f1: 28 * f, glide: 0.5 * d, attack: 0.003, decay: 0.9 * d, gain: 1.0 * g });
+  c.burst(out, t + 0.02, { type: "lowpass", freq: 420 * f, freq1: 110 * f, q: 0.5, attack: 0.05, decay: 2.6 * d, gain: 0.7 * g, brown: true });
   for (let i = 0; i < 6; i++) {
     c.burst(out, t + between(0.05, 0.45), { type: "highpass", freq: between(2200, 4200), q: 0.7, attack: 0.001, decay: 0.025, gain: 0.1 * g });
+  }
+  // A big one: a second, deeper boom rolling back off everything round it, and a heavier crackle.
+  if (k > 1.1) {
+    c.tone(out, t + 0.012, { f0: 44, f1: 22, glide: 0.8, attack: 0.02, decay: 1.4 * d, gain: 0.7 * g });
+    c.burst(out, t + 0.35, { type: "lowpass", freq: 300, freq1: 80, q: 0.5, attack: 0.25, decay: 2.4 * d, gain: 0.45 * g, brown: true });
+    for (let i = 0; i < 5; i++) c.burst(out, t + between(0.2, 0.9), { type: "highpass", freq: between(1800, 3600), q: 0.7, attack: 0.001, decay: 0.03, gain: 0.07 * g });
   }
 };
 

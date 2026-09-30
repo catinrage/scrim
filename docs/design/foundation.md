@@ -1466,6 +1466,22 @@ style, sound look or loop, icon, renderer.
 | Portal gun | heavy def: `projectile` (`portal-bolt`) on Fire (blue) and on Alt (orange); payload `portal` | **new code**: the `portal` kind (a pair per owner on wall faces) and one `transit` query consulted by soldier movement, the bounce and ballistic motions and hitscan lines (two hops at most); bots do not path through portals | — | a portal renderer on the face (a swirling rim, not a view through), a light, a whoosh |
 | Riot shield | equipment, worn `arm`, `raisedWith` secondary and melee (a primary or heavy lowers it); passive `block` { arc 1.2 rad; bullets, pellets, melee × 0; explosive × 0.4 }; `Gadget` = bash (melee, heavy, a `dazed` dose); 6 kg | the passive block in `applyDamage`: a blocked blow becomes an `impact` on the shield (metal), not a `hit` | melee, dazed | shield-pistol hold, a shield model as a worn part, sparks on it, a bash style |
 
+*Landed (the machete, the chainsaw, the riot shield: `content/melee.ts`, `sim/melee/`; ROADMAP Phase 4)*, as the rows
+say, with these differences. `MeleeAction` appended `cleave` (every body in the arc), `windup` (a committed channel
+before the blow: `busy` "melee"; the behaviour's `finish` strikes), `daze`, `push` and `heard` (bots' hearing, from the
+`melee` event); a `pulse` action (the chainsaw) runs through the trigger gate, a unit of its magazine (fuel) a pulse,
+and `SpinDef.fuel` keeps a dry engine from revving; `ItemDef.turnRate` limits the aim's turn (sim/melee/heft.ts); the
+`blade` damage type carries the bleeding (the knife keeps `melee`). The shield: `Passive.block` is a `BlockDef` (its
+arc is a half-angle, 0.96; `hp` 650 in the instance's `mag`, `blast` 0.4, `low` 0.3, `reach` 0.45, `speed` 0.8);
+rounds meet the plate *in their line* (`plateAlong`, sim/melee/shield-plate.ts: its circle and arc, its band of
+heights under the one line rule) and stop there — a `block` event, not an `impact` —, while blows with no line
+(blades, fists, blasts) meet it in `applyDamage` (`guardBlow`); `WornDef` appended `on` (raised as it comes), `lowers`
+(tags that sling it: "two-handed") and `gadget` (the bash, on V — and on Alt only while the item in hand has no Alt of
+its own: `altTaken`). The client: `ItemLook.swing` / `trail` / `saw` / `shield`, the `saw` hold, the `refuel` reload
+style, the `chain` model animation (the spin value the chain's run, the heat its revs: client/barrels.ts), clear
+materials (`MaterialDef.clear`), `RestPose.pitch`; systems `shields` (drawn at the rig's off hand, marks on the
+plate) and `melee-fx`; sounds `audio/engine-loops.ts` and `audio/synth-melee.ts`; scenario `melee`.
+
 ### Phase 5 — explosives, throwables, deployables
 
 | Item | Data | Code | Damage / status | Presentation |
@@ -2451,7 +2467,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   (`SoundLook.charge` "hammer", `toggle` "selector" / "suppressor": `audio/synth-mechanics.ts`, cues `charge` and
   `toggle` from the `charge`, `busy` and `toggle` events) and hands (`ItemLook.toggle`, `rig/toggle.ts`: a can screwed
   off and stowed or fetched and screwed on; a charge draws a hammer back on the action channel); `ItemMode.label`
-  (the HUD's "Glock-18 · Burst").
+  (the HUD's chip, "BURST"; since the Arsenal polish also the callout under the crosshair as it changes).
 - **What the heavies added** (the M249, the Negev, the M134): one CS2 conversion for every family
   (`content/arsenal/cs2.ts`: `speed`, `falloff`); `SpreadDef.tighten` (after `after` rounds of a burst the standing
   spread and the bloom shrink to `to` over `over` rounds: the Negev's laser — the P3c note's "one optional field");
@@ -2468,6 +2484,17 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   barrels, an overheat's steam); `SoundLook.spin` (a `SpinVoice`: the director's loops, `audio/spin-loops.ts` — a
   spinning gun has no shot voice) and `overheat` (cue `overheat`: `audio/synth-heavy.ts`), the reload's `cover` clack.
   The trigger fires at most a round a tick: a gun faster than 3,840 rpm would need `pullTrigger` to loop.
+- **What the Arsenal polish added**: every family's speeds and falloffs through `content/arsenal/cs2.ts`
+  (`tests/arsenal-cs2.test.ts`; the shotguns keep their own falloff, today's guns their own numbers); `ModeLook.icon`
+  (the HUD's icon in the mode in hand) and `ModeLook.channel` (the dial's name for a toggle into that mode: "Removing
+  suppressor"); every `ItemMode` labelled — the HUD's chip and `ui/mode-callout.ts` (the change called out under the
+  crosshair) show it; `client/looks/cycle.ts` (a cycle style's keys, sound and casing are written for
+  `CYCLE_REFERENCE` and stretched by the gun's own cycle, 60 / rpm); the atlas's `crane` channel (a part swung about
+  `ModelDef.crane`, a hinge along x kept in H5, by `travel` × anim2.y — in hand the pose's `WeaponPose.crane`,
+  packed in uExtra[13].w) and a revolver's chambers turned by `client/barrels.ts` (a look whose reload is
+  `cylinder`); `HudModel.spin` and the spin gauge; the heat haze apart from the shock rings (the shock target's ba),
+  kept off whatever the scene's alpha says is drawn over the world (the world pass writes alpha 0). `ItemLook.rack`
+  is gone.
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every

@@ -52,6 +52,7 @@ import { SandboxPanel } from "./sandbox-panel";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
+import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 
 /** Seconds of play before the key reminder fades. */
@@ -77,6 +78,8 @@ export class GameUi {
   readonly panel: SandboxPanel;
   /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
   readonly channel: ChannelBar;
+  /** A gun's mode changed: its name under the crosshair (the Arsenal polish). */
+  readonly callout: ModeCallout;
   readonly statuses: StatusRow;
   readonly worn: WornRow;
   layer: Layer = "none";
@@ -122,6 +125,7 @@ export class GameUi {
     this.feed = new KillFeed(root);
     this.mode = new ModeHudView(root);
     this.crosshair = new Crosshair(root);
+    this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
     this.targeting = new TargetingView(root, ctx.sim, () => ctx.sim.soldier(ctx.localId)?.team ?? null);
     this.scoreboard = new Scoreboard(root, mapName);
@@ -276,6 +280,7 @@ export class GameUi {
 
   dispose(): void {
     this.channel.dispose();
+    this.callout.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();

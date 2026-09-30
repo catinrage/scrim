@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { BLAST_EXTRAS, casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
+import { BLAST_EXTRAS, casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf, strikesOnAndOn } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -63,6 +63,8 @@ export type CueName =
   | "rustle"
   | "charge"
   | "toggle"
+  // appended (Phase 4: a blow on a riot shield, audio/synth-melee.ts)
+  | "block"
   | "overheat"
   | "portal"
   // appended (the emplacements: the mortar's thoomp, a shell's falling whistle)
@@ -78,7 +80,10 @@ export type CueName =
   | "mine"
   | "minePop"
   | "flare"
-  | "boom";
+  | "boom"
+  // appended (Phase 5: the launchers)
+  | "launch"
+  | "flyby";
 
 export interface Cue {
   name: CueName;
@@ -165,6 +170,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // The item mechanics (Phase 3): a revolver's hammer drawn back; a selector's click, a suppressor's thread and seat.
   charge: { kind: "foley", reach: r(2.5, 16), dur: 0.45, reverb: 0.08 },
   toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
+  // (Phase 4) A round, a blade or a fist on a riot shield: a thunk and a ping (a shell's pellets make one); it breaking.
+  block: { kind: "impact", reach: r(4, 40), dur: 0.9, reverb: 0.2, gap: 0.012 },
   // (the Phase 3 heavies) An overheat: the steam's hiss as the minigun locks, the relay's click as it frees.
   overheat: { kind: "foley", reach: r(4, 30), dur: 2.6, reverb: 0.1 },
   // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
@@ -186,6 +193,10 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   minePop: { kind: "grenade", reach: r(7, 55), dur: 0.7, reverb: 0.25 },
   flare: { kind: "foley", reach: r(4, 30), dur: 1.3, reverb: 0.12 },
   boom: { kind: "blast", reach: r(22, 220), dur: 3.6, reverb: 0.6 },
+  // The launchers (Phase 5, audio/synth-launchers.ts): a rocket's whoosh-bang or a 40 mm's thunk, heard far as a shot is;
+  // a rocket tearing past the listener (audio/flyby.ts).
+  launch: { kind: "shot", reach: r(12, 140), dur: 2.4, reverb: 0.45 },
+  flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
 };
 
 export interface Point {
@@ -300,6 +311,11 @@ const HANDLERS: Handlers = {
   },
   busy(e, w, out) {
     if (e.state !== "start") return;
+    // A blade's wind-up (a machete's chop raised): its creak and the breath of the air.
+    if (e.what === "melee") {
+      atSoldier(w, e.soldierId, out, "melee", { weapon: e.item, variant: "windup" });
+      return;
+    }
     // Phase 6: an item in use, as its look says (a bandage torn open and wound, a medkit's zip, a crate's latch).
     const use = lookOf(e.item)?.sound.use;
     if (use) {
@@ -311,9 +327,10 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "dig", amount: e.time, gain: e.soldierId === w.localId ? 0.8 : 1 });
       return;
     }
-    // A suppressor's thread turning under the hand while the toggle's channel runs.
-    if (e.what !== "toggle" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
-    atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
+    // A suppressor's thread turning under the hand while the toggle's channel runs; a riot shield coming up off the back.
+    const style = e.what === "toggle" ? lookOf(e.item)?.sound.toggle : undefined;
+    if (style === "suppressor") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
+    else if (style === "shield") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "shield" });
   },
   toggle(e, w, out) {
     // Phase 6: worn equipment on or off (a mask's rubber and its first breath; night vision's whine).
@@ -322,9 +339,9 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${wear}-${e.on ? "on" : "off"}` });
       return;
     }
-    // Done: a selector's click, or the can seated (or off its last thread).
+    // Done: a selector's click, or the can seated (or off its last thread); a shield's grip taken is its raise's.
     const sound = lookOf(e.item)?.sound.toggle;
-    if (sound) atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: sound === "selector" ? "click" : "seat" });
+    if (sound && sound !== "shield") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: sound === "selector" ? "click" : "seat" });
   },
   use(e, w, out) {
     // Phase 6: the bandage's tail torn off and tucked, the medkit's clasp snapped shut.
@@ -344,15 +361,17 @@ const HANDLERS: Handlers = {
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch(e, w, out) {
+    const sound = lookOf(e.item)?.sound.launch;
+    if (!sound) return;
+    const local = e.soldierId === w.localId;
     // A mortar's clank and thoomp (its look's launch sound: audio/synth-mortar.ts).
-    if (lookOf(e.item)?.sound.launch === "mortar") {
-      out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local: e.soldierId === w.localId, echo: true, source: e.soldierId }));
+    if (sound === "mortar") {
+      out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local, echo: true, source: e.soldierId }));
       return;
     }
-    // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch.
-    if (lookOf(e.item)?.sound.launch !== "portal") return;
-    const local = e.soldierId === w.localId;
-    out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+    // The portal gun's bolt leaving its emitter, in its end's pitch; a rocket's whoosh-bang, a 40 mm's thunk (Phase 5).
+    if (sound === "portal") out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+    else out.push(cue("launch", e.x, e.y, { z: e.z, weapon: e.item, variant: sound, local, echo: true, source: e.soldierId }));
   },
   // A shell coming down whistles where it will land, for the last seconds of its flight (its look's `incoming`).
   incoming(e, _w, out) {
@@ -386,8 +405,16 @@ const HANDLERS: Handlers = {
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.
   supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
-  // A riot shield took a blow (Phase 4): its thunk and ping come with the shield's look.
-  block: silent,
+  block(e, w, out) {
+    // A blow on a riot shield (Phase 4), as its look says: a round's thunk and ping when its tracer gets there, a
+    // blade's scrape, a fist's thud — and its shattering. A blast has its own boom; a running saw's teeth, its engine.
+    if (!lookOf(e.item)?.sound.block || e.damageType === "explosive" || strikesOnAndOn(e.source)) return;
+    const delay = flight(w, e.attackerId, e.source, e.x, e.y);
+    const variant = e.damageType === "bullet" ? "round" : e.damageType === "pellet" ? "pellet" : e.damageType === "blade" ? "blade" : "blunt";
+    const local = e.soldierId === w.localId || e.attackerId === w.localId;
+    out.push(cue("block", e.x, e.y, { z: e.z, weapon: e.item, variant, local, delay }));
+    if (e.broke) out.push(cue("block", e.x, e.y, { z: e.z, weapon: e.item, variant: "break", local, delay: delay + 0.01 }));
+  },
   // The deployables (Phase 5, audio/synth-deployables.ts): a mine's arming click and beep; set off, a bounding charge's
   // pop out of the ground, a tripwire's click; a round pinging off one. Finding one is silent (its team's HUD shows it).
   mineArmed(e, w, out) {
@@ -449,6 +476,11 @@ const HANDLERS: Handlers = {
     }
   },
   hit(e, w, out) {
+    // A running saw in a body is its engine's chatter (audio/engine-loops.ts) — and, for its sawyer, the kill's tick.
+    if (strikesOnAndOn(e.source)) {
+      if (e.attackerId === w.localId && e.hpLeft <= 0) out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: "kill", amount: e.damage }));
+      return;
+    }
     // A round or a blade slaps a body (its fire style); a blast and the world have sounds of their own.
     const weapon = strikeOf(e.source) !== "none" ? e.source : null;
     // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too).
@@ -507,6 +539,8 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });
   },
   melee(e, w, out) {
+    // A running saw's teeth (a pulse) are its engine's to sound (audio/engine-loops.ts), not a swing's.
+    if (e.pulse) return;
     atSoldier(w, e.soldierId, out, "melee", { weapon: e.item ?? null, variant: e.heavy ? "stab" : "slash" });
   },
   scope(e, w, out) {
