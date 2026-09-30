@@ -31,6 +31,19 @@ export interface HornVoice {
   readonly gain: number;
 }
 
+/** A lamp on a vehicle, and the light it throws (client/renderers/vehicle.ts): one light from each bulb. */
+export interface LampLook {
+  /**
+   * "head": a headlamp — a shadowed spot light from its bulb ahead, lit at night while someone is aboard; "tail": a
+   * tail lamp — a small red glow just behind its bulb, dim with the lights on, bright under the brakes.
+   */
+  readonly kind: "head" | "tail";
+  /** Its bulb (its frame, m). */
+  readonly at: WPoint;
+  /** A headlamp's aim, turned in toward the vehicle's middle line (rad). */
+  readonly toe?: number;
+}
+
 export interface VehicleLook {
   /** The vehicle it dresses (a VEHICLES id). */
   readonly id: string;
@@ -63,9 +76,22 @@ export interface VehicleLook {
   readonly enter: string;
   /** How a round rings off its hull: 0 thin sheet metal (a pickup) .. 1 armour plate (a Humvee). */
   readonly plate: number;
+  // appended (the playtest round: each bulb its own light)
+  /**
+   * Its lamps, each its own light: the headlamps' beams (reaching `headlight.reach`; `headlight.at` was the one
+   * beam's origin before) and the tail lamps' glow (at `tail`'s bulbs).
+   */
+  readonly lamps: readonly LampLook[];
 }
 
 const P = (x: number, y: number, z: number): WPoint => ({ x, y, z });
+
+/** How far a headlamp's beam is turned in toward the middle line (rad): the pair's beams cross far down the road. */
+const TOE = 0.035;
+
+/** A pair of lamps of `kind`, either side of the middle line: bulbs at (x, ±y, z), a headlamp's toed in. */
+const lampPair = (kind: LampLook["kind"], x: number, y: number, z: number): LampLook[] =>
+  [-1, 1].map((side) => ({ kind, at: P(x, side * y, z), ...(kind === "head" ? { toe: TOE } : {}) }));
 
 export const PICKUP_LOOK: VehicleLook = {
   id: "pickup",
@@ -99,6 +125,8 @@ export const PICKUP_LOOK: VehicleLook = {
   view: { height: 21, lead: 0.55, leadMax: 9 },
   enter: "Drive the pickup",
   plate: 0,
+  // Its headlamps' lenses either side of the grille (models-pickup.ts), its tail lamps on the tailgate's corners.
+  lamps: [...lampPair("head", 2.62, 0.68, 0.92), ...lampPair("tail", -2.76, 0.86, 1.12)],
 };
 
 /** The M2 on the Humvee: the emplacements' gun and its grips, drawn 0.36 m ahead of the ring's centre. */
@@ -129,6 +157,8 @@ export const HUMVEE_LOOK: VehicleLook = {
   view: { height: 22, lead: 0.55, leadMax: 8 },
   enter: "Get in the Humvee",
   plate: 1,
+  // Its headlamps in the grille's corners (models-humvee.ts), its tail lamps on the rear deck's corners.
+  lamps: [...lampPair("head", 2.39, 0.72, 1.02), ...lampPair("tail", -2.54, 0.94, 1.16)],
 };
 
 /** A circle (a wheel) of radius r at (x, y), as a path. */

@@ -10,8 +10,9 @@
  *    by its id), its headlamps lit at night while someone is aboard, its tail lamps bright under the brakes;
  *  - its mounts (the Humvee's M2 and its shield turning in the ring: the emplacements' gun, drawn ahead of the ring's
  *    centre), kicked back by each round, glowing as they heat;
- *  - at night, its headlamps' beam: one shadowed cone of light ahead of it; after dusk, under the brakes, its tail
- *    lamps' red glow on the ground behind it.
+ *  - its lamps' light, one from each bulb (its look's `lamps`): at night, while someone is aboard, each headlamp's
+ *    shadowed cone ahead of it, toed in a little; after dusk each tail lamp's red glow on the ground behind it, dim
+ *    with the lights on, bright under the brakes.
  *
  * An enemy's vehicle is drawn while the eye sees any corner of it (the fog of war); an empty one (nobody's) always.
  */
@@ -25,6 +26,7 @@ import type { DrawLists, LightInput } from "../frame-builder";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
+import type { LampLook } from "../looks/vehicles/looks";
 import { mountAt, mountFrame, mountLookOf, onGun } from "../mounts";
 import { drawShadow, RING, NO_PAINT } from "../rig/draw";
 import type { ClientContext } from "../system";
@@ -40,13 +42,21 @@ const SPRING = { stiff: 90, damp: 11 } as const;
 /** Headlamps are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */
 export const LIGHTS_FROM = 0.45;
 /**
- * The headlamps' beam: its colour (HDR), its cone (cos inner, outer), its place in the light budget and how slowly it
- * fades (LightInput.falloff: a lamp's is 0.35 — a headlamp throws its light far down the road).
+ * A headlamp's beam: its colour (HDR, a warm halogen white), its cone (cos inner, outer), its place in the light
+ * budget and how slowly it fades (LightInput.falloff: a lamp's is 0.35 — a headlamp throws its light far down the
+ * road); `ahead`: how far in front of the bulb the light sits (m), clear of the lens.
  */
-const BEAM = { color: [3.1, 2.92, 2.5] as const, inner: Math.cos(0.24), outer: Math.cos(0.52), priority: 3, falloff: 0.05 } as const;
+const BEAM = { color: [1.95, 1.72, 1.32] as const, inner: Math.cos(0.2), outer: Math.cos(0.47), priority: 3, falloff: 0.05, ahead: 0.04 } as const;
 
-/** The tail lamps' glow on the ground behind it under the brakes, after dusk: red (HDR, at full dark), its reach. */
-const TAIL = { color: [1.5, 0.05, 0.025] as const, radius: 5, priority: 1, back: 0.35, from: 0.2 } as const;
+/**
+ * A tail lamp's glow on the ground behind it, after dusk (from `from` dark): red (HDR, at full dark and full brakes),
+ * its reach, `back` m behind the bulb; `running`: how bright with the lights on and no brakes (the lamp's own
+ * running light: glsl/model-materials.ts ANIM_BRAKE).
+ */
+const TAIL = { color: [0.95, 0.035, 0.018] as const, radius: 3.6, priority: 1, back: 0.3, from: 0.2, running: 0.28 } as const;
+
+/** A lamp's light: a colour the renderer may set. */
+export type LampLight = LightInput & { color: [number, number, number] };
 
 /** What the renderer keeps per vehicle between frames. */
 interface Show {
@@ -63,11 +73,11 @@ interface Show {
   fwd: number;
   /** The brakes as the tail lamps show them (0..1). */
   brake: number;
-  /** Its uExtra (anim2: turret yaw, wheel turn; steering, embers; livery, scorch), its shadow's capsules, its beam. */
+  /** Its uExtra (anim2: turret yaw, wheel turn; steering, embers; livery, scorch), its shadow's capsules. */
   readonly extra: Float32Array;
   readonly shadow: Float32Array;
-  readonly beam: LightInput & { cone: NonNullable<LightInput["cone"]> };
-  readonly tail: LightInput & { color: [number, number, number] };
+  /** Each lamp's light (its look's `lamps`, in order): a headlamp's cone, a tail lamp's glow. */
+  readonly lamps: LampLight[];
   /** Each mount's kick and haze. */
   readonly kick: number[];
   readonly haze: ShockView[];
@@ -114,8 +124,7 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
         brake: 0,
         extra: new Float32Array(12),
         shadow: new Float32Array(64),
-        beam: { x: 0, y: 0, z: 0, color: BEAM.color, radius: 20, cone: { x: 1, y: 0, inner: BEAM.inner, outer: BEAM.outer }, shadows: true, priority: BEAM.priority, falloff: BEAM.falloff },
-        tail: { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: TAIL.radius, priority: TAIL.priority },
+        lamps: (VEHICLE_LOOKS.find(e.def)?.lamps ?? []).map(lampLight),
         kick: def.mounts.map(() => 0),
         haze: def.mounts.map(() => ({ x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 })),
       };
@@ -210,9 +219,9 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       bodyAnim[1] = lit ? 1 : 0;
       drawModel(out, cam, modelRow(look.body), body, VEHICLE_ORDER.body);
       drawMounts(f.interp, f.alpha, f.time, e, def, s, out, cam);
-      if (lit) beam(look, s, x, y, yaw, out);
+      // Its lamps' light: the headlamps' beams while lit, the tail lamps' glow after dusk (dim lit, bright braking).
       const dusk = Math.min(1, (ctx.sim.rules.dark - TAIL.from) / (1 - TAIL.from));
-      if (s.brake > 0.05 && dusk > 0) tailGlow(look, s, x, y, yaw, s.brake * dusk, out);
+      lampLights(look, s, x, y, yaw, lit, dusk > 0 ? dusk * Math.max(s.brake, lit ? TAIL.running : 0) : 0, out);
     },
     forget(id) {
       shows.delete(id);
@@ -315,39 +324,44 @@ function drawMounts(interp: Parameters<typeof mountAt>[2], alpha: number, time: 
   }
 }
 
-/** Its tail lamps' red glow on the ground behind it (`k`: how bright, 0..1): one small light between the lamps. */
-function tailGlow(look: VehicleLook, s: Show, x: number, y: number, yaw: number, k: number, out: DrawLists): void {
-  const c = Math.cos(yaw);
-  const n = Math.sin(yaw);
-  const a = look.tail[0];
-  const b = look.tail[look.tail.length - 1];
-  if (!a || !b) return;
-  const tx = (a.x + b.x) / 2 - TAIL.back;
-  const ty = (a.y + b.y) / 2;
-  const t = s.tail;
-  t.x = x + c * tx - n * ty;
-  t.y = y + n * tx + c * ty;
-  t.z = (a.z + b.z) / 2;
-  t.color[0] = TAIL.color[0] * k;
-  t.color[1] = TAIL.color[1] * k;
-  t.color[2] = TAIL.color[2] * k;
-  out.lights.add(t);
-}
-
 /** A gun with its belt in (MAG_STATE.In: 0). */
 const MAG_IN = new Float32Array(4);
 
-/** Its headlamps' beam at night: one shadowed cone ahead of it, from its nose. */
-function beam(look: VehicleLook, s: Show, x: number, y: number, yaw: number, out: DrawLists): void {
+/** A lamp's light, kept by its vehicle's show: a headlamp's shadowed cone, a tail lamp's red glow (its colour set per frame). */
+export function lampLight(lamp: LampLook): LampLight {
+  if (lamp.kind === "head") return { x: 0, y: 0, z: 0, color: [...BEAM.color], radius: 20, cone: { x: 1, y: 0, inner: BEAM.inner, outer: BEAM.outer }, shadows: true, priority: BEAM.priority, falloff: BEAM.falloff };
+  return { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: TAIL.radius, priority: TAIL.priority };
+}
+
+/**
+ * Its lamps' light, one from each bulb: while `lit`, each headlamp's beam — from just ahead of its lens, along the way
+ * it faces turned in by its toe; each tail lamp's red glow just behind it, at `tail` (0..1: 0 none).
+ */
+export function lampLights(look: VehicleLook, s: Pick<Show, "lamps">, x: number, y: number, yaw: number, lit: boolean, tail: number, out: DrawLists): void {
   const c = Math.cos(yaw);
   const n = Math.sin(yaw);
-  const b = s.beam;
-  b.x = x + c * look.headlight.at.x - n * look.headlight.at.y;
-  b.y = y + n * look.headlight.at.x + c * look.headlight.at.y;
-  b.z = look.headlight.at.z;
-  b.radius = look.headlight.reach;
-  b.cone.x = c;
-  b.cone.y = n;
-  out.lights.add(b);
+  for (let i = 0; i < look.lamps.length; i++) {
+    const lamp = look.lamps[i]!;
+    const l = s.lamps[i];
+    const head = lamp.kind === "head";
+    if (!l || (head ? !lit : tail < 0.02)) continue;
+    // Its light's place in the vehicle's frame: out in front of the lens, or back behind the tail lamp.
+    const ax = lamp.at.x + (head ? BEAM.ahead : -TAIL.back);
+    l.x = x + c * ax - n * lamp.at.y;
+    l.y = y + n * ax + c * lamp.at.y;
+    l.z = lamp.at.z;
+    if (l.cone) {
+      // Toed in: a lamp either side of the middle line aims a little toward it.
+      const aim = yaw - Math.sign(lamp.at.y) * (lamp.toe ?? 0);
+      l.radius = look.headlight.reach;
+      l.cone.x = Math.cos(aim);
+      l.cone.y = Math.sin(aim);
+    } else {
+      l.color[0] = TAIL.color[0] * tail;
+      l.color[1] = TAIL.color[1] * tail;
+      l.color[2] = TAIL.color[2] * tail;
+    }
+    out.lights.add(l);
+  }
 }
 
