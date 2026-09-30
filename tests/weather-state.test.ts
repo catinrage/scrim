@@ -280,7 +280,7 @@ describe("clear weather costs the scene nothing", () => {
   });
 
   test("the weather-free scene has none of the weather's code; the renderer draws it whenever the weather does not show", async () => {
-    // Every part of the scene (glsl/scene-parts.ts) and the whole scene in one program (perf-debug's).
+    // Every part of the scene (glsl/scene-parts.ts: FXC's backend) and the whole scene in one program (every other).
     const full = [SCENE_FS, ...SCENE_PART_FS];
     const clear = [SCENE_CLEAR_FS, ...SCENE_PART_CLEAR_FS];
     for (const call of ["applySnow(", "applyBlowing(", "applyWeatherSurface("]) {
@@ -296,6 +296,7 @@ describe("clear weather costs the scene nothing", () => {
     expect(renderer).toContain("for (const pair of programs.scenes) {");
     expect(renderer).toContain("const p = programs.weatherFree.pick(pair, this.weatherShows);");
     const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
-    expect(programs).toContain("this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));");
+    expect(programs).toContain("? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!))");
+    expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS)];');
   });
 });

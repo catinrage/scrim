@@ -6,8 +6,8 @@
  * call its heavy functions from one place, as the soldier, the model and the scene do (docs in their files).
  */
 import { describe, expect, test } from "bun:test";
-import { Renderer } from "../src/render/renderer";
 import { fxcSeconds, glslCost, preprocess } from "../tools/glsl-cost";
+import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
 
 /**
  * The seconds FXC may take over any shader (fxcSeconds, on the machine it was fitted on): the largest healthy ones'
@@ -33,30 +33,14 @@ const NAMED_BUDGETS_S: Readonly<Record<string, number>> = {
   "entity:model-custom:clear": 13,
 };
 
-/** GL constants read as 1, a framebuffer is always complete, every other method a no-op returning an empty object. */
-const SPECIAL: Record<string, () => unknown> = { checkFramebufferStatus: () => 1, getParameter: () => 16 };
-const NULL_GL = new Proxy({}, { get: (_t, k) => (typeof k === "string" && /^[A-Z_0-9]+$/.test(k) ? 1 : typeof k === "string" && k in SPECIAL ? SPECIAL[k] : () => ({})) });
-
-/** Every program the renderer registers (its own and its hooks'), from a renderer made over a GL that does nothing. */
-function programs(): { label: string; vs: string; fs: string }[] {
-  const g = globalThis as Record<string, unknown>;
-  const stub = !("window" in g);
-  if (stub) g.window = { devicePixelRatio: 1, addEventListener() {} };
-  try {
-    const canvas = { getContext: () => NULL_GL, clientWidth: 1280, clientHeight: 720 } as unknown as HTMLCanvasElement;
-    return new Renderer(canvas, {}).programSpecs();
-  } finally {
-    if (stub) delete g.window;
-  }
-}
-
 describe("the shader budget (FXC, ANGLE's D3D compiler)", () => {
-  const specs = programs();
+  // The program set a renderer builds where FXC compiles (render/backend.ts): the others' size does not matter.
+  const specs = rendererPrograms(D3D11_RENDERER);
 
-  test("every program the renderer builds is measured, and every named budget is one of them", () => {
+  test("every program the renderer builds on FXC's backend is measured, and every named budget is one of them", () => {
     expect(specs.length).toBeGreaterThan(50);
     const labels = new Set(specs.map((s) => s.label));
-    for (const label of ["composite", "scene-ground:clear", "entity:body-light", "entity:soldier#0", "entity:model#0", "litParticles:clear", "occlusion"]) {
+    for (const label of ["composite", "scene-trace", "scene-ground:clear", "entity:body-light", "entity:soldier#0", "entity:model#0", "litParticles:clear", "occlusion"]) {
       expect(labels.has(label)).toBe(true);
     }
     for (const label of Object.keys(NAMED_BUDGETS_S)) expect(labels.has(label)).toBe(true);

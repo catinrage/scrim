@@ -19,7 +19,7 @@ import { HEADER, NOISE, SDF, WORLD } from "./common";
 import { SCENE_PART, SCENE_PARTS } from "./scene-parts";
 import { FACE_DECALS } from "./face-decals";
 import { LIGHTING } from "./lighting";
-import { MATERIALS } from "./materials";
+import { MATERIAL_IDS, MATERIALS } from "./materials";
 import { SMOKE_VEIL } from "./smoke-veil";
 import { WEATHER_SURFACE } from "./weather-surface";
 
@@ -35,33 +35,10 @@ void main() {
 `;
 
 /**
- * The scene's fragment shader, with the weather's code (snow, blowing sand,
- * wet ground, mist: the weather round) or without it (`weather` false:
- * NO_WEATHER strips the mist and the wet streaks from LIGHTING too, and
- * NO_SMOKE_LIGHT the light crossing smoke). The renderer draws the lean one
- * whenever the weather leaves nothing to draw and no light crosses smoke, so
- * those cost the scene nothing (render/weather-free.ts).
- *
- * \`part\`: the scene part this program draws (scene-parts.ts SCENE_PART: it discards every other pixel and holds only
- * its own materials), or -1 for the whole scene in one program (a debug variant: perf-debug's patched scene).
+ * The camera ray through the tile height field (every scene program's, and the scene trace's), and the scene part
+ * whose surface it meets. Requires HEADER, WORLD and MATERIAL_IDS (materials.ts) before it.
  */
-export function sceneFs(weather: boolean, part = -1): string {
-  const call = (c: string) => (weather ? c : "");
-  return /* glsl */ `${HEADER}
-${weather ? "" : "#define NO_WEATHER\n#define NO_SMOKE_LIGHT"}
-#define SCENE_PART ${part}
-${NOISE}
-${SDF}
-${WORLD}
-${LIGHTING}
-${SMOKE_VEIL}
-${MATERIALS}
-${FACE_DECALS}
-${weather ? WEATHER_SURFACE : ""}
-
-in vec2 vNdc;
-out vec4 outColor;
-
+const SCENE_RAY = /* glsl */ `
 // face: 0 = a top surface (floor or roof), 1 = a vertical wall face
 struct Hit { vec3 pos; vec3 n; ivec2 tile; int face; Tile ti; };
 
@@ -139,17 +116,82 @@ int scenePart(Hit h) {
   return ground ? PART_GROUND : PART_PAVED;
 }
 
+`;
+
+/**
+ * The scene trace (FXC's backend, where the scene is drawn in parts: render/scene-trace.ts): each pixel's ray cast
+ * once. Its part is written as its depth — (part + 1) / 16, exact in any depth buffer — for the parts' programs to be
+ * depth-tested against (only a part's own pixels are shaded by its program), and the scene's own depth, depthOf the
+ * hit as the whole scene writes it, to a float target, for SCENE_DEPTH_FS to write once the parts are drawn.
+ */
+export const SCENE_TRACE_FS = /* glsl */ `${HEADER}
+${WORLD}
+${MATERIAL_IDS}
+${SCENE_RAY}
+in vec2 vNdc;
+out vec4 outColor;
+
 void main() {
   vec2 F = floorAtNdc(vNdc);
   Hit h = raycast(F);
-#if SCENE_PART >= 0
-  // Another part's surface: its own program draws it. (The discard alone does not stop a pixel's work on every GPU:
-  // the rest is skipped by the branch.)
-  if (scenePart(h) != SCENE_PART) {
-    discard;
-  } else {
-#endif
+  gl_FragDepth = float(scenePart(h) + 1) / 16.0;
+  outColor = vec4(depthOf(h.pos.z), 0.0, 0.0, 1.0);
+}
+`;
+
+/** After the scene's parts (FXC's backend): the scene's depth the trace kept (render/scene-trace.ts), written. */
+export const SCENE_DEPTH_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uSceneDepth;
+out vec4 outColor;
+
+void main() {
+  gl_FragDepth = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+  outColor = vec4(0.0);
+}
+`;
+
+/**
+ * The scene's fragment shader, with the weather's code (snow, blowing sand,
+ * wet ground, mist: the weather round) or without it (`weather` false:
+ * NO_WEATHER strips the mist and the wet streaks from LIGHTING too, and
+ * NO_SMOKE_LIGHT the light crossing smoke). The renderer draws the lean one
+ * whenever the weather leaves nothing to draw and no light crosses smoke, so
+ * those cost the scene nothing (render/weather-free.ts).
+ *
+ * \`part\`: the scene part this program draws (scene-parts.ts SCENE_PART: it holds only its own materials, and is drawn
+ * only on the pixels the scene trace gives it, writing no depth: FXC's backend, render/scene-trace.ts), or -1 for the
+ * whole scene in one program, writing its depth (every other backend: render/backend.ts; and perf-debug's patched
+ * scene).
+ */
+export function sceneFs(weather: boolean, part = -1): string {
+  const call = (c: string) => (weather ? c : "");
+  return /* glsl */ `${HEADER}
+${weather ? "" : "#define NO_WEATHER\n#define NO_SMOKE_LIGHT"}
+#define SCENE_PART ${part}
+${NOISE}
+${SDF}
+${WORLD}
+${LIGHTING}
+${SMOKE_VEIL}
+${MATERIALS}
+${FACE_DECALS}
+${weather ? WEATHER_SURFACE : ""}
+
+in vec2 vNdc;
+out vec4 outColor;
+
+${SCENE_RAY}
+void main() {
+  vec2 F = floorAtNdc(vNdc);
+  Hit h = raycast(F);
+#if SCENE_PART < 0
   gl_FragDepth = depthOf(h.pos.z);
+#endif
+  // (A part's program draws only the pixels whose ray meets its part: the scene trace wrote each pixel's part as its
+  // depth, and the part's triangle lies at its own, depth-tested for equality before a pixel is shaded. The trace
+  // writes the scene's depth after the parts: render/scene-trace.ts.)
 
   Mat m = matBase(vec3(0.0));
   float ao = 1.0;
@@ -194,9 +236,6 @@ void main() {
   // Alpha 0: the world's own. What is drawn over it adds its coverage (premultiplied), which the composite reads to
   // keep the heat haze off it (post.ts).
   outColor = vec4(col, 0.0);
-#if SCENE_PART >= 0
-  }
-#endif
 }
 `;
 }
@@ -205,7 +244,7 @@ void main() {
 export const SCENE_PART_FS: readonly string[] = Array.from({ length: SCENE_PARTS }, (_, k) => sceneFs(true, k));
 /** The scene's parts without it: clear, calm and dry. */
 export const SCENE_PART_CLEAR_FS: readonly string[] = Array.from({ length: SCENE_PARTS }, (_, k) => sceneFs(false, k));
-/** The whole scene in one program, with the weather's code (perf-debug patches it; the renderer draws the parts). */
+/** The whole scene in one program, with the weather's code (every backend but FXC's; perf-debug patches it). */
 export const SCENE_FS = sceneFs(true);
 /** The whole scene in one program, without it. */
 export const SCENE_CLEAR_FS = sceneFs(false);

@@ -8,10 +8,18 @@
 import { Program, type GL } from "./gl";
 import type { FrameView } from "./frame";
 import { TEX_UNIT } from "./glsl/common";
-import { FULLSCREEN_VS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES } from "./glsl/scene";
+import { FULLSCREEN_VS, SCENE_CLEAR_FS, SCENE_DEPTH_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES, SCENE_TRACE_FS } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
 import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
-import { ENTITY_PRE_PASSES, ENTITY_SHADERS, ENTITY_VS, ON_DEMAND_ENTITY_SHADERS, SHARED_ENTITY_PROGRAMS, type EntityShaderId } from "./glsl/entities";
+import {
+  ENTITY_PRE_PASSES,
+  ENTITY_SHADERS,
+  ENTITY_VS,
+  ON_DEMAND_ENTITY_SHADERS,
+  SHARED_ENTITY_PROGRAMS,
+  UNIFIED_ENTITY_SHADERS,
+  type EntityShaderId,
+} from "./glsl/entities";
 import { entityOnScreen } from "./entity-list";
 import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
 import { ProgramBuilds, type ProgramBuild } from "./program-builds";
@@ -50,6 +58,12 @@ export interface RendererOptions {
   readonly serial?: boolean;
   /** Called as a program is picked to build next (the boot overlay refreshes). */
   readonly onPick?: (label: string) => void;
+  /**
+   * Draw with the programs for FXC's backend (true: the scene in parts, the soldier and a model in passes) or for
+   * every other backend's (false: each in one program) whatever the renderer string says (render/backend.ts; debug:
+   * `?fxc=1` or `?fxc=0`, the shot harness proves both sets draw the same picture).
+   */
+  readonly fxc?: boolean;
 }
 
 /**
@@ -76,8 +90,22 @@ export class RendererPrograms implements ProgramRegistry {
   readonly bloomUp: ProgramBuild<Program>;
   readonly composite: ProgramBuild<Program>;
   readonly shock: ProgramBuild<Program>;
-  /** The scene, one program per part (glsl/scene-parts.ts): each draws its own surfaces and discards the rest. */
+  /**
+   * Is this the program set for FXC's backend (render/backend.ts)? There the scene is drawn in parts and the soldier
+   * and a model in passes, each program small enough for FXC; every other backend draws each with one program.
+   */
+  readonly fxc: boolean;
+  /**
+   * The scene: on FXC's backend one program per part (glsl/scene-parts.ts), each drawing the surfaces of its own part
+   * the scene trace gives it (sceneTrace) and discarding the rest; elsewhere the whole scene in one program.
+   */
   readonly scenes: readonly WeatherPair<Program>[];
+  /**
+   * FXC's backend (render/scene-trace.ts): each pixel's ray cast once, its part written as its depth for the parts and
+   * the scene's depth kept (sceneTrace), then that depth written after the parts (sceneDepth); else null.
+   */
+  readonly sceneTrace: ProgramBuild<Program> | null;
+  readonly sceneDepth: ProgramBuild<Program> | null;
   readonly glowParticles: WeatherPair<Program>;
   readonly litParticles: WeatherPair<Program>;
   readonly entityPrograms = new Map<EntityShaderId, WeatherPair<Program>>();
@@ -97,7 +125,10 @@ export class RendererPrograms implements ProgramRegistry {
     options: RendererOptions,
     /** Binds the world's samplers on a program just built (every program may read the world). */
     private readonly bindWorldSamplers: (p: Program) => void,
+    /** Build the program set for FXC's backend (render/backend.ts compilesWithFxc, or RendererOptions.fxc). */
+    fxc: boolean,
   ) {
+    this.fxc = fxc;
     this.eager = options.eager === true;
     const inFlight = options.serial ? 1 : this.eager ? Number.POSITIVE_INFINITY : maxInFlight();
     this.builds = new ProgramBuilds<Program>(
@@ -124,18 +155,24 @@ export class RendererPrograms implements ProgramRegistry {
       p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage).i("uHeat", TEX_UNIT.heat),
     );
     this.shock = this.request("shock", FULLSCREEN_VS, SHOCK_FS, () => {});
-    this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));
+    this.sceneTrace = fxc ? this.request("scene-trace", FULLSCREEN_VS, SCENE_TRACE_FS, () => {}) : null;
+    this.sceneDepth = fxc ? this.request("scene-depth", FULLSCREEN_VS, SCENE_DEPTH_FS, (p) => p.use().i("uSceneDepth", TEX_UNIT.sceneTrace)) : null;
+    this.scenes = fxc
+      ? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!))
+      : [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS)];
     this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
     this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
     // A program several looks share (glsl/entities.ts SHARED_ENTITY_PROGRAMS: the bodies' lighting) is built once.
+    // Off FXC's backend the looks drawn in passes there are drawn by one program each (UNIFIED_ENTITY_SHADERS).
     const shared = new Map<string, WeatherPair<Program>>();
-    for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
+    for (const [id, look] of Object.entries(ENTITY_SHADERS)) {
+      const fs = (!fxc && UNIFIED_ENTITY_SHADERS[id as EntityShaderId]) || look;
       const when = ON_DEMAND_ENTITY_SHADERS.has(id) ? "demand" : "use";
       const sharedAs = SHARED_ENTITY_PROGRAMS.get(fs);
       const pair = shared.get(fs) ?? this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when);
       if (sharedAs) shared.set(fs, pair);
       this.entityPrograms.set(id as EntityShaderId, pair);
-      const pre = ENTITY_PRE_PASSES[id as EntityShaderId];
+      const pre = fxc ? ENTITY_PRE_PASSES[id as EntityShaderId] : undefined;
       if (pre) this.entityPrePasses.set(id as EntityShaderId, pre.map((pfs, k) => this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, when)));
     }
   }

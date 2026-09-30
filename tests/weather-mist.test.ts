@@ -146,8 +146,9 @@ describe("weather-free copies", () => {
 
   test("the renderer has a copy of the scene, every entity look and both particle batches", async () => {
     const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
-    // The scene's parts (glsl/scene-parts.ts), each with its copy.
-    expect(programs).toContain("this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));");
+    // The scene's parts (glsl/scene-parts.ts; FXC's backend) or the whole scene (every other backend), each with its copy.
+    expect(programs).toContain("? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!))");
+    expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS)];');
     expect(programs).toContain('this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
     expect(programs).toContain('this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
     // Every entity look (a program several share, once: the bodies' lighting).

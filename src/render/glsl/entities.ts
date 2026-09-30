@@ -8,8 +8,8 @@
  */
 import { ENTITY_VS } from "./entity-common";
 import { BODY_LIGHT_FS } from "./body-light";
-import { MODEL_SURFACE_FS } from "./entity-model";
-import { SOLDIER_PASS_FS } from "./entity-soldier";
+import { MODEL_FS, MODEL_SURFACE_FS } from "./entity-model";
+import { SOLDIER_PASS_FS, SOLDIER_WHOLE_FS } from "./entity-soldier";
 import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
 import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
 import { PORTAL_ENTITY_SHADERS } from "./entities-portal";
@@ -40,8 +40,16 @@ export type EntityShaderId = keyof typeof ENTITY_SHADERS;
 export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly string[]>>> = { soldier: SOLDIER_PASS_FS, model: [MODEL_SURFACE_FS] };
 
 /**
+ * The looks drawn in passes on FXC's backend (ENTITY_PRE_PASSES: FXC's time grows nearly with the square of a
+ * program's size) drawn by one program on every other backend (render/backend.ts), where compiling takes a fraction
+ * of a second whatever the size: the whole soldier and the whole model, each lighting itself — no scratch passes on
+ * the GPU, and the picture exactly as before the passes.
+ */
+export const UNIFIED_ENTITY_SHADERS: Readonly<Partial<Record<EntityShaderId, string>>> = { soldier: SOLDIER_WHOLE_FS, model: MODEL_FS };
+
+/**
  * Programs several looks share (the same source): built once, under this label (render/renderer-programs.ts). The
- * bodies' lighting pass is the soldier's and the model's own program.
+ * bodies' lighting pass is the soldier's and the model's own program (FXC's backend).
  */
 export const SHARED_ENTITY_PROGRAMS: ReadonlyMap<string, string> = new Map([[BODY_LIGHT_FS, "body-light"]]);
 

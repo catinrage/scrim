@@ -25,7 +25,11 @@ import { ROCK_MATERIALS } from "./materials-rock";
 import { TOP_MATERIALS } from "./materials-top";
 import { WALL_MATERIALS } from "./materials-wall";
 
-export const MATERIALS = /* glsl */ `
+/**
+ * The materials' ids (sim/map-types.ts FLOOR, WALL, TILE_FLAG) and the scene's parts (SCENE_PART, HAS_PART): MATERIALS'
+ * head, and all the scene trace needs (glsl/scene.ts SCENE_TRACE_FS: whose part each pixel's ray meets).
+ */
+export const MATERIAL_IDS = /* glsl */ `
 #define FLOOR_SAND ${FLOOR.sand}
 #define FLOOR_EARTH ${FLOOR.earth}
 #define FLOOR_PAVING ${FLOOR.paving}
@@ -58,7 +62,9 @@ export const MATERIALS = /* glsl */ `
 #define PART_MASONRY ${SCENE_PART.masonry}
 #define PART_WORKS ${SCENE_PART.works}
 #define HAS_PART(k) (SCENE_PART < 0 || SCENE_PART == (k))
+`;
 
+export const MATERIALS = /* glsl */ `${MATERIAL_IDS}
 struct Mat { vec3 albedo; vec3 n; float spec; float gloss; float ao; vec3 emissive; };
 
 Mat matBase(vec3 albedo) {
