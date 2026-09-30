@@ -13,6 +13,7 @@
 @import "./ui/css/drone.css";
 @import "./ui/css/pick.css";
 @import "./ui/css/vehicles.css";
+@import "./ui/css/boot.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

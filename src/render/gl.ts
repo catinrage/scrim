@@ -35,6 +35,8 @@ export class Program {
   readonly handle: WebGLProgram;
   private readonly locations = new Map<string, WebGLUniformLocation | null>();
   private pending: { vs: WebGLShader; fs: WebGLShader; vsSrc: string; fsSrc: string } | null;
+  /** When it was handed to the driver and when it was done (performance.now() ms; −1: not yet): the boot report's. */
+  readonly timing = { submittedAt: 0, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0 };
 
   constructor(
     private readonly gl: GL,
@@ -42,6 +44,7 @@ export class Program {
     fragmentSource: string,
     readonly label: string,
   ) {
+    const t0 = performance.now();
     const program = gl.createProgram();
     if (!program) throw new Error(`${label}: could not create program`);
     const vs = createShader(gl, gl.VERTEX_SHADER, vertexSource, label);
@@ -51,18 +54,24 @@ export class Program {
     gl.linkProgram(program);
     this.handle = program;
     this.pending = { vs, fs, vsSrc: vertexSource, fsSrc: fragmentSource };
+    const t1 = performance.now();
+    this.timing.submittedAt = t0;
+    this.timing.submitMs = t1 - t0;
   }
 
   /** Non-blocking: true once the driver has finished building (always true without the extension). */
   isComplete(parallel: KHR_parallel_shader_compile | null): boolean {
-    if (!this.pending || !parallel) return true;
-    return this.gl.getProgramParameter(this.handle, parallel.COMPLETION_STATUS_KHR) === true;
+    if (!this.pending) return true;
+    const done = !parallel || this.gl.getProgramParameter(this.handle, parallel.COMPLETION_STATUS_KHR) === true;
+    if (done && this.timing.completedAt < 0) this.timing.completedAt = performance.now();
+    return done;
   }
 
   /** Verify compile/link status (blocks if still building) and bind the shared Frame block. */
   finalize(): void {
     const pending = this.pending;
     if (!pending) return;
+    const t0 = performance.now();
     const { gl, label } = this;
     if (!gl.getProgramParameter(this.handle, gl.LINK_STATUS)) {
       const problems: string[] = [];
@@ -82,6 +91,10 @@ export class Program {
     this.pending = null;
     const frameIndex = gl.getUniformBlockIndex(this.handle, "Frame");
     if (frameIndex !== gl.INVALID_INDEX) gl.uniformBlockBinding(this.handle, frameIndex, 0);
+    const t1 = performance.now();
+    this.timing.finalizeMs = t1 - t0;
+    this.timing.readyAt = t1;
+    if (this.timing.completedAt < 0) this.timing.completedAt = t1;
   }
 
   use(): this {

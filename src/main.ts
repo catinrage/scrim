@@ -4,12 +4,18 @@
  *
  * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`).
  */
+// First: the boot timeline starts as the bundle does (client/boot/start.ts).
+import { BOOT, heapBytes } from "./client/boot/start";
 import { Input } from "./core/input";
 import { createDebugApi, type EchoDebug } from "./client/debug";
 import { Game } from "./client/game";
 import { registerPerfDebug } from "./client/perf-debug";
 import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
+import type { BootReport } from "./client/boot/timeline";
+import { showBootOverlay } from "./ui/boot-overlay";
+
+BOOT.end("modules");
 
 declare global {
   interface Window {
@@ -33,16 +39,25 @@ function boot(): void {
   const params = new URLSearchParams(location.search);
   let renderer: Renderer;
   try {
-    renderer = new Renderer(canvas);
+    renderer = BOOT.run("renderer", () => new Renderer(canvas));
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err));
     return;
   }
+  const r = renderer;
+  const report = (): BootReport => BOOT.report({ gl: r.glInfo(), programs: r.programTimings(), gpu: r.gpuMemory.snapshot(), heapBytes: heapBytes() });
+  if (params.get("boot") === "1") showBootOverlay(report);
+  BOOT.begin("shaders");
   const input = new Input(canvas);
-  const game = new Game(renderer, input, optionsFromQuery(params));
+  const game = BOOT.run("game", () => new Game(renderer, input, { ...optionsFromQuery(params), timeline: BOOT }));
   game.onFatal = showFatal;
-  game.onReady = () => document.getElementById("loading")?.setAttribute("hidden", "");
-  window.__echo = createDebugApi(game);
+  game.onReady = () => {
+    BOOT.end("shaders");
+    BOOT.markFirstFrame();
+    BOOT.sampleHeap(heapBytes());
+    document.getElementById("loading")?.setAttribute("hidden", "");
+  };
+  window.__echo = createDebugApi(game, report);
   registerPerfDebug(game, renderer);
   window.addEventListener("resize", () => renderer.resize());
   canvas.addEventListener("webglcontextlost", () => {
@@ -55,8 +70,8 @@ function boot(): void {
     const poll = () => {
       try {
         if (renderer.ready) {
-          document.getElementById("loading")?.setAttribute("hidden", "");
           game.render();
+          game.onReady();
           return;
         }
       } catch (err) {
