@@ -2,13 +2,14 @@
  * The mortar's targeting view (docs/tracks/emplacements.md), in the HUD's language: while the local player mans a
  * mortar, the camera pulls up (client/systems/seats.ts) and this draws over the world —
  *
- * - on a canvas: the ground past the tube's reach dimmed, its least and most range as rings (labelled), the line to
+ * - on a canvas: the ground past the tube's reach dimmed, the roofs hatched (a shell bursts up on a roof and spares
+ *   those under it: sim/roofs.ts), its least and most range as rings (labelled), the line to
  *   where the tube is laid with range ticks every 25 m, the circle its next shell lands in (amber; red out of reach)
  *   with the range and the flight time beside it, the enemies the team sees (solid diamonds) and where it last saw the
  *   others (hollow, fading, with their age), and the team's shells in the air (a ring where each lands, shrinking to
  *   it, and its countdown);
  * - a panel at the top: the tube's name, the range, the flight time and the spread, the shells as keycaps (the next
- *   one lit), and what the crew is doing (laying, loading, ready, restocking).
+ *   one lit), and what the crew is doing (laying, loading, ready, restocking — or laid on a roof).
  *
  * The team's shells in the air are kept from the sim's `launch` (predicted at once) and `incoming` (predicted again).
  */
@@ -37,6 +38,26 @@ const MARKUP = `
   </div>
 </div>`;
 
+/** A tile of diagonal hatching for the roofs (null: no canvas to make it on). */
+function hatchPattern(g: CanvasRenderingContext2D): CanvasPattern | null {
+  const tile = globalThis.document?.createElement("canvas");
+  const t = tile?.getContext("2d");
+  if (!tile || !t) return null;
+  tile.width = 8;
+  tile.height = 8;
+  t.strokeStyle = `rgba(${HOT}, 0.42)`;
+  t.lineWidth = 1.2;
+  t.beginPath();
+  t.moveTo(-2, 10);
+  t.lineTo(10, -2);
+  t.moveTo(-2, 2);
+  t.lineTo(2, -2);
+  t.moveTo(6, 10);
+  t.lineTo(10, 6);
+  t.stroke();
+  return g.createPattern(tile, "repeat");
+}
+
 /** Range ticks along the line to the laid point (m). */
 const TICK_EVERY = 25;
 const AMBER = "255, 179, 92";
@@ -51,6 +72,7 @@ export class TargetingView {
   private readonly p: Record<string, HTMLElement> = {};
   private readonly inbound = new Map<number, Inbound>();
   private roundsFor = "";
+  private hatch: CanvasPattern | null = null;
   private shown = false;
   private readonly offs: (() => void)[] = [];
 
@@ -129,10 +151,24 @@ export class TargetingView {
         }),
       );
     }
-    const state = m.laid.reach === "near" ? "Too close — inside its least range" : m.laid.reach === "far" ? "Out of range" : m.restock >= 0 ? "Restocking shells" : m.mag <= 0 ? "No shells" : m.ready < 1 ? "Loading" : "Ready — [LMB] fire";
+    const state = m.laid.reach === "near" ? "Too close — inside its least range" : m.laid.reach === "far" ? "Out of range" : m.laid.roof ? "On a roof — it bursts up there" : m.restock >= 0 ? "Restocking shells" : m.mag <= 0 ? "No shells" : m.ready < 1 ? "Loading" : "Ready — [LMB] fire";
     w.text(p.state!, `${state} · ${m.mag} / ${m.magSize}`);
     this.root.classList.toggle("is-out", m.laid.reach !== "ok");
     this.root.classList.toggle("is-ready", m.laid.reach === "ok" && m.ready >= 1 && m.restock < 0 && m.mag > 0);
+  }
+
+  /** The roofs on screen, hatched and outlined (a pattern made once). */
+  private paintRoofs(g: CanvasRenderingContext2D, m: TargetingModel, width: number, height: number): void {
+    if (m.roofs.length === 0) return;
+    this.hatch ??= hatchPattern(g);
+    g.fillStyle = this.hatch ?? `rgba(${AMBER}, 0.12)`;
+    g.strokeStyle = `rgba(${HOT}, 0.35)`;
+    g.lineWidth = 1;
+    for (const r of m.roofs) {
+      if (r.x > width || r.y > height || r.x + r.w < 0 || r.y + r.h < 0) continue;
+      g.fillRect(r.x, r.y, r.w, r.h);
+      g.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    }
   }
 
   private paint(m: TargetingModel, width: number, height: number, time: number): void {
@@ -159,6 +195,8 @@ export class TargetingView {
     g.beginPath();
     g.arc(o.x, o.y, rMin, 0, Math.PI * 2);
     g.fill();
+    // The roofs, hatched: a shell bursts up there.
+    this.paintRoofs(g, m, width, height);
     // Its rings: the most, solid; the least, dashed; each labelled at its top.
     ring(g, o.x, o.y, rMax, `rgba(${AMBER}, 0.62)`, 1.5, []);
     ring(g, o.x, o.y, rMin, `rgba(${AMBER}, 0.5)`, 1.2, [5, 5]);

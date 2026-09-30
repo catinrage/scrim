@@ -9,7 +9,8 @@
  * up to `near`, fading out by `far` — whichever way it faces, `throughWall`
  * of it with a wall between the bang and its ears (the tile height field at
  * the bang's height `z` or more: a low wall does not muffle it; sound bends
- * round a palm's trunk, so tiles only). The status (content/statuses.ts)
+ * round a palm's trunk, so tiles only) — or a roof: a shell bursting on an
+ * arcade's roof rings the ears under it, muffled (sim/roofs.ts). The status (content/statuses.ts)
  * holds 1.5 s a unit, then fades at 0.4 a second: a bang at arm's length
  * numbs everything for about 4 s. The audio muffles and rings by the local
  * player's deafness (audio/director.ts); a bot hears less far meanwhile (its
@@ -20,6 +21,7 @@ import type { SimContext } from "../context";
 import { applyStatus, DEAFENED, type Dose } from "../damage/status";
 import { TILES_ONLY } from "../hitscan";
 import { clearLine } from "../los";
+import { roofBetween } from "../roofs";
 import { eyeHeight } from "../stance";
 import type { Soldier } from "../state";
 import type { BangDef } from "./types";
@@ -36,7 +38,9 @@ export function bangAt(def: BangDef, distance: number, walled: boolean): number 
 export function deafen(ctx: SimContext, s: Soldier, x: number, y: number, z: number, def: BangDef, dose: Dose): number {
   const distance = Math.hypot(x - s.x, y - s.y);
   if (distance >= def.far) return 0;
-  const walled = !clearLine(ctx.map, x, y, Math.max(z, def.z), s.x, s.y, eyeHeight(s), TILES_ONLY);
+  const bz = Math.max(z, def.z);
+  const ear = eyeHeight(s);
+  const walled = !clearLine(ctx.map, x, y, bz, s.x, s.y, ear, TILES_ONLY) || roofBetween(ctx.map, x, y, bz, s.x, s.y, ear);
   const bang = bangAt(def, distance, walled);
   if (bang < def.min) return 0;
   applyStatus(ctx, s, DEAFENED, bang, dose);

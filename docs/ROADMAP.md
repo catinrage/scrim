@@ -503,7 +503,13 @@ run in parallel.
   splashing and climbing walls, its smoke, burning drops, scorch and wall soot, a flickering shadowed light, heat
   haze. Sounds: the pilot's hiss, the roar and crackle while it pours, a whump as it catches and a sputtering tail
   (`audio/fire-loops.ts`, `synth-fire.ts`) ([sim-flamethrower](../tests/sim-flamethrower.test.ts), scenario `fire-gas`)
-- [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
+- [x] Portal gun (portals on walls; soldiers, projectiles and grenades pass through) — blue on Fire, orange on Alt,
+  one pair each, on wall faces with room for the opening (else the bolt fizzles); soldiers, grenades, rockets and
+  bolts go through with their velocity and facing turned, rounds fly on out of the other end (3 hops), sight and
+  sound carry through (one rule for the fog of war, team sight and bots), and each end shows a live window on the
+  floor of the view round the other end. Trails, tracers and poses break at the one `transit` signal
+  ([tracks/portal.md](tracks/portal.md); tests `sim-portals*`, `portal-client`, `portal-teleport`; scenarios `portal`,
+  `portal-through`)
 - [x] Riot shield (blocks bullets from the front, pistol only, bash) — CS 1.6's tactical shield: a primary (key 1,
   `ItemDef.shield`: data) held on the left arm with the sidearm in the right hand (`pair`; none: the shield alone,
   Fire bashes). Right click swings it between two stances over 0.3 s (its modes' `plate`, a toggle's channel): **in

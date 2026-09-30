@@ -26,7 +26,7 @@
 import { PROJECTILES } from "../content";
 import type { ProjectileId } from "../items/types";
 import { TICK_DT } from "../types";
-import { bounceOf, predictArc, stepGrenadeBody, strikePoint, type ArcPrediction, type BounceBody, type Contact, type GrenadeBody, type PhysicsMap } from "./motion-bounce";
+import { bounceOf, predictArc, stepGrenadeBody, strikePoint, type ArcPrediction, type BounceBody, type Contact, type Gate, type GrenadeBody, type PhysicsMap } from "./motion-bounce";
 import type { ProjectileDef } from "./types";
 
 const DEG = Math.PI / 180;
@@ -112,11 +112,12 @@ export function throwLaunch(map: PhysicsMap, t: Thrower, def: ProjectileDef): Gr
  * The path `projectile`, thrown now by `t` at its aim point, would fly (the
  * throw, its bounces, and where it rests or goes off — one that goes off on
  * impact, at its first contact): exactly the throw, props included
- * (soldiers, who move, are not). What the client draws while one is held.
+ * (soldiers, who move, are not); with a `gate` (the portal gun's linked
+ * pairs) through portals too. What the client draws while one is held.
  */
-export function throwArc(map: PhysicsMap, t: Thrower, projectile: ProjectileId): ArcPrediction {
+export function throwArc(map: PhysicsMap, t: Thrower, projectile: ProjectileId, gate: Gate | null = null): ArcPrediction {
   const def = PROJECTILES.get(projectile);
-  return predictArc(map, throwLaunch(map, t, def), bounceOf(def), throwTicks(def) * TICK_DT, endsAtContact(def));
+  return predictArc(map, throwLaunch(map, t, def), bounceOf(def), throwTicks(def) * TICK_DT, endsAtContact(def), gate);
 }
 
 // ------------------------------------------------------------------ internals

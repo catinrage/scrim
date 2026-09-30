@@ -8,7 +8,9 @@
  * - **blast** — an explosion (sim/projectiles/blast.ts): today's HE.
  * - **flashbang** — light and bang (sim/projectiles/flash.ts).
  * - **area** — an area of the payload's definition starts where it went off
- *   (sim/areas/area.ts `startArea`: smoke; fire, gas, a flare …).
+ *   (sim/areas/area.ts `startArea`: smoke; fire, gas, a flare …); gone off on
+ *   a roof, it pours off the roof's nearest open edge, or is lost up there
+ *   (sim/roofs.ts `pourOff`).
  * - **none** — nothing.
  * - **portal** — a portal opens where it struck a wall face (the portal gun:
  *   sim/portals/place.ts); anywhere else it fizzles.
@@ -19,6 +21,7 @@ import type { ItemId } from "../items/types";
 import { blast } from "./blast";
 import { popFlash } from "./flash";
 import { placePortal } from "../portals/place";
+import { onRoof, pourOff } from "../roofs";
 import type { AreaPayload, PayloadDef, PayloadKind } from "./types";
 
 /**
@@ -46,9 +49,14 @@ export interface PayloadSource {
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
 
-/** An area of the payload's definition starts where it went off, owned by whoever set it off, named after what did. */
+/**
+ * An area of the payload's definition starts where it went off, owned by whoever set it off, named after what did —
+ * gone off on a roof, where it pours off the roof's edge (none near: nothing, it is lost up there).
+ */
 function area(ctx: SimContext, at: PayloadSource, payload: AreaPayload): void {
-  startArea(ctx, payload.area, { x: at.x, y: at.y, owner: at.owner, team: at.team, item: at.item, source: at.id });
+  const spot = onRoof(ctx.map, at.x, at.y, at.z) ? pourOff(ctx.map, at.x, at.y) : at;
+  if (!spot) return;
+  startArea(ctx, payload.area, { x: spot.x, y: spot.y, owner: at.owner, team: at.team, item: at.item, source: at.id });
 }
 
 /** Every payload, by kind. */

@@ -117,14 +117,21 @@ export function drawBolt(fx: PortalFx, out: DrawLists, p: ProjectileEntity, pose
   out.lights.add({ x: pose.x, y: pose.y, z: pose.z, color: scaled(look.light, BOLT.light), radius: BOLT.lightRadius, priority: 1 });
 }
 
-/** A bolt's trail since the last frame: motes of its colour along its path (every frame it flies). */
-export function boltTrail(fx: PortalFx, p: ProjectileEntity, end: number, from: { x: number; y: number; z: number }): void {
+/** A point in the world. */
+interface At {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A bolt's trail from `from` to `to` (since the last frame; through a portal, on to the face it went into): motes of its colour. */
+export function boltTrail(fx: PortalFx, to: At, end: number, from: At): void {
   const look = endLook(end);
-  const gap = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+  const gap = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   const n = budgeted(fx.ctx.glow, Math.min(10, Math.floor(gap / 0.25)), TIER.Cosmetic);
   for (let i = 0; i < n; i++) {
     const f = (i + rng()) / Math.max(1, n);
-    fx.ctx.glow.spawn({ x: from.x + (p.x - from.x) * f, y: from.y + (p.y - from.y) * f, z: from.z + (p.z - from.z) * f, vx: range(-0.3, 0.3), vy: range(-0.3, 0.3), vz: range(-0.2, 0.3), drag: 2, life: range(0.18, 0.35), size: range(0.03, 0.06), sizeEnd: 0.005, color: scaled(look.spark, 0.8), kind: GLOW_KIND.Glow, fadeIn: 1e-3 });
+    fx.ctx.glow.spawn({ x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f, z: from.z + (to.z - from.z) * f, vx: range(-0.3, 0.3), vy: range(-0.3, 0.3), vz: range(-0.2, 0.3), drag: 2, life: range(0.18, 0.35), size: range(0.03, 0.06), sizeEnd: 0.005, color: scaled(look.spark, 0.8), kind: GLOW_KIND.Glow, fadeIn: 1e-3 });
   }
 }
 

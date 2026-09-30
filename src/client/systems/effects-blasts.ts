@@ -19,9 +19,17 @@
  * start past one) and their quads are cut at it (glsl/wall-cut.ts); its
  * fireball never drifts past one either, even above the wall's top, where
  * its quads are cut too (only a thin lip of it shows over the top's edge).
+ *
+ * A blast on a roof (a shell come down on an arcade: sim/roofs.ts) leaves no
+ * scorch on the floor under it; there dust sifts down from the roof, and the
+ * local player standing under it feels only a small shake, by distance — no
+ * kick, no flash (`blastShake`).
  */
 import type { GameMap } from "../../sim/game-map";
-import { SOLID, SOLID_HEIGHT } from "../../sim/map-types";
+import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
+import { onRoof, roofBetween } from "../../sim/roofs";
+import { eyeHeight } from "../../sim/stance";
+import type { Soldier } from "../../sim/state";
 import { blastReachAlong } from "../../sim/projectiles/blast-reach";
 import type { SimEventMap } from "../../sim/events";
 import { windAt, type WindNow } from "../../sim/weather";
@@ -95,6 +103,35 @@ export const blastLookOf = (e: SimEventMap["explode"]): BlastLook => projectileL
 /** `n` pieces of a blast of size `k`: more for a bigger one (as its volume goes, a little less). */
 const pieces = (n: number, k: number): number => (k === 1 ? n : Math.round(n * k ** 1.5));
 
+/** Under a roof a blast went off on: the shake's share (small), and the dust sifting down within `reach` × its size (m). */
+const SHELTERED = { shake: 0.18 } as const;
+const SIFT = { reach: 3.2, grit: 36, haze: 7 } as const;
+/** How far above where it went off (m) a blast is judged from (the sim's payloads lift theirs about this much). */
+const BLAST_LIFT = 0.3;
+
+/** How a blast of size `k` shakes the local player's view (0..1), how far it kicks it (m, away) and how much it flashes. */
+export interface BlastShake {
+  shake: number;
+  kick: number;
+  flash: number;
+  /** Under a roof the blast went off on (sim/roofs.ts): a small shake only. */
+  sheltered: boolean;
+}
+
+/**
+ * The local player's shake from a blast (`me`: where it stands; absent, the camera's centre `from`): in the open,
+ * every blast shakes a little and a near one hard, with a kick away from it and a flash; one on a roof the player
+ * stands under only a little, by distance.
+ */
+export function blastShake(map: GameMap, e: SimEventMap["explode"], me: Readonly<Soldier> | undefined, from: { x: number; y: number }, k: number): BlastShake {
+  const at = me ?? from;
+  const d = Math.hypot(at.x - e.x, at.y - e.y);
+  const near = Math.max(0, 1 - d / (18 * k));
+  const sheltered = me !== undefined && roofBetween(map, e.x, e.y, e.z + BLAST_LIFT, me.x, me.y, eyeHeight(me));
+  if (sheltered) return { shake: Math.min(1, SHELTERED.shake * (0.3 + 0.7 * near) * k), kick: 0, flash: 0, sheltered };
+  return { shake: Math.min(1, (0.25 + 0.75 * near) * k), kick: me && d > 0.1 ? 0.35 * near * k : 0, flash: near > 0 ? Math.min(0.5, 0.3 * near * near * k) : 0, sheltered };
+}
+
 /** A blast: an HE's, or any explosive's by its look. */
 export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fx.count("explode");
@@ -112,16 +149,21 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fx.lights.add({ x: e.x, y: e.y, z: z + 0.8 * k, color: lk === 1 ? FIRE_GLOW : scale(FIRE_GLOW, lk), radius: 6 * lk, shadows: true, priority: PRIORITY.explosion - 1, life: 1.4 * k, hold: 0.2 });
   fx.shocks.ring(e.x, e.y, 11 * k, 0.55 * Math.min(1.3, k), 0.6 * Math.sqrt(k));
   fx.shocks.haze(e.x, e.y, 2.6 * k, 1, 3.4 * k);
-  fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
+  // On a roof, nothing marks the floor under it: dust sifts down from the roof instead.
+  const roof = onRoof(map, e.x, e.y, e.z);
+  if (!roof) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
   // And on the wall faces round it that it reaches: soot climbing them.
   for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
   const me = ctx.sim.soldier(ctx.localId);
   const cam = ctx.camera;
-  const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(cam.x - e.x, cam.y - e.y);
-  const near = Math.max(0, 1 - d / (18 * k));
-  cam.shake(Math.min(1, (0.25 + 0.75 * near) * k));
-  if (me && d > 0.1) cam.kick(((me.x - e.x) / d) * 0.35 * near * k, ((me.y - e.y) / d) * 0.35 * near * k);
-  if (near > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: Math.min(0.5, 0.3 * near * near * k), age: 0, life: 0.18 });
+  const shake = blastShake(map, e, me, cam, k);
+  cam.shake(shake.shake);
+  if (me && shake.kick > 0) {
+    const d = Math.max(0.1, Math.hypot(me.x - e.x, me.y - e.y));
+    cam.kick(((me.x - e.x) / d) * shake.kick, ((me.y - e.y) / d) * shake.kick);
+  }
+  if (shake.flash > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: shake.flash, age: 0, life: 0.18 });
+  if (roof) siftDust(fx, e.x, e.y, k);
   if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   fireball(fx, e.x, e.y, z, k);
   blastSmoke(fx, e.x, e.y, z, k);
@@ -140,6 +182,36 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
     const a = rng.range(0, Math.PI * 2);
     const v = rng.range(3, 13) * Math.sqrt(k);
     ctx.glow.spawn({ x: e.x, y: e.y, z: z + 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(1, 7), life: rng.range(0.5, 1.6), size: rng.range(0.02, 0.038), color: scale([4.2, 1.7, 0.45], rng.range(0.6, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.035, gravity: 9.8, drag: 0.9, walls: true, restitution: 0.3 });
+  }
+}
+
+/** Dust shaken off a roof a blast went off on, sifting down over its covered floor near the burst: grit and a haze. */
+function siftDust(fx: FxEnv, x: number, y: number, k: number): void {
+  const { ctx, rng } = fx;
+  const map = ctx.sim.map;
+  const reach = SIFT.reach * k;
+  const spot = (): { x: number; y: number } | null => {
+    const a = rng.range(0, Math.PI * 2);
+    const r = reach * Math.sqrt(rng.next());
+    const px = x + Math.cos(a) * r;
+    const py = y + Math.sin(a) * r;
+    const tx = Math.floor(px);
+    const ty = Math.floor(py);
+    return map.isCovered(tx, ty) && !map.isSolid(tx, ty) ? { x: px, y: py } : null;
+  };
+  const grit = fx.budget(ctx.lit, pieces(SIFT.grit, k), TIER.Cosmetic);
+  for (let i = 0; i < grit; i++) {
+    const p = spot();
+    if (!p) continue;
+    const surf = map.floorSurface(Math.floor(p.x), Math.floor(p.y));
+    ctx.lit.spawn({ x: p.x, y: p.y, z: COVERED_ROOF_HEIGHT - 0.06, vx: rng.range(-0.08, 0.08), vy: rng.range(-0.08, 0.08), vz: rng.range(-0.6, -0.1), life: rng.range(1.1, 2.2), size: rng.range(0.012, 0.03), color: scale(DUST[surf], rng.range(0.75, 1)), alpha: 0.9, gravity: 3, drag: 1.2, kind: LIT_KIND.Dust, fadeIn: 0.02 + rng.range(0, 0.25), fadeOut: 0.5 });
+  }
+  const haze = fx.budget(ctx.lit, pieces(SIFT.haze, k), TIER.Cosmetic);
+  for (let i = 0; i < haze; i++) {
+    const p = spot();
+    if (!p) continue;
+    const surf = map.floorSurface(Math.floor(p.x), Math.floor(p.y));
+    ctx.lit.spawn({ x: p.x, y: p.y, z: rng.range(1.5, 2.05), vx: rng.range(-0.15, 0.15), vy: rng.range(-0.15, 0.15), vz: rng.range(-0.25, -0.05), life: rng.range(2, 3.4), size: rng.range(0.25, 0.4), sizeEnd: rng.range(0.9, 1.4), color: scale(DUST[surf], rng.range(0.85, 1.05)), alpha: rng.range(0.18, 0.3), drag: 1.5, kind: LIT_KIND.Puff, fadeIn: 0.15, fadeOut: 1.6 });
   }
 }
 

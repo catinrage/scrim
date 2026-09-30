@@ -9,13 +9,14 @@
  *   (its body and its shadow on the ground are the projectile renderer's); its whistle is the audio's (`incoming`);
  * - the impact: the blast is the projectile look's (a bigger HE's: effects-blasts, by its ProjectileLook.blast); a
  *   shell adds its crater — earth thrown up in a fountain, a column of dust over it, a second ring racing out, a wide
- *   scorch.
+ *   scorch —; on a roof (sim/roofs.ts) no crater: the roof's grit thrown up and a puff of dust over it.
  *
  * An enemy's launch the local eye cannot see shows nothing (the fog of war).
  */
 import type { SimEventMap } from "../../sim/events";
 import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { friendly } from "../../sim/teams/teams";
+import { onRoof } from "../../sim/roofs";
 import { shownHeight } from "../altitude";
 import { projectileLookOf } from "../looks";
 import type { LightInput } from "../frame-builder";
@@ -143,10 +144,12 @@ export function mortarEffectsSystem(): ClientSystem {
   function impact(ctx: ClientContext, e: SimEventMap["explode"]): void {
     if (projectileLookOf(e.def)?.incoming === undefined) return;
     const map = ctx.sim.map;
-    const ground = map.groundAt(e.x, e.y);
-    craters.push({ x: e.x, y: e.y, z: ground, radius: CRATER.scorch, rot: range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.95, seed: rand() });
+    // On a roof: no crater on the floor under it; what it throws up is the roof's (effects-blasts sifts the dust down).
+    const roof = onRoof(map, e.x, e.y, e.z);
+    const ground = roof ? e.z : map.groundAt(e.x, e.y);
+    if (!roof) craters.push({ x: e.x, y: e.y, z: ground, radius: CRATER.scorch, rot: range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.95, seed: rand() });
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1)) return;
-    const surf = map.floorSurface(Math.floor(e.x), Math.floor(e.y));
+    const surf = roof ? "stone" : map.floorSurface(Math.floor(e.x), Math.floor(e.y));
     // The fountain: clods and grit thrown steeply up, raining back round the crater.
     const clods = budgeted(ctx.lit, CRATER.clods, TIER.Normal);
     for (let i = 0; i < clods; i++) {
@@ -161,7 +164,7 @@ export function mortarEffectsSystem(): ClientSystem {
       const r = range(0, 1.2);
       ctx.lit.spawn({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: ground + range(0.3, 2.5), vx: Math.cos(a) * range(0.3, 1.2), vy: Math.sin(a) * range(0.3, 1.2), vz: range(1.5, 4.5), life: range(3, 5.5), size: range(0.5, 0.9), sizeEnd: range(2, 3.2), color: scale(DUST[surf], range(0.7, 0.95)), alpha: range(0.5, 0.75), drag: 1.4, kind: LIT_KIND.Smoke, fadeIn: 0.08, fadeOut: 2.5 });
     }
-    const ring = budgeted(ctx.lit, CRATER.ring, TIER.Cosmetic);
+    const ring = roof ? 0 : budgeted(ctx.lit, CRATER.ring, TIER.Cosmetic);
     for (let i = 0; i < ring; i++) {
       const a = (i / Math.max(1, ring)) * Math.PI * 2 + range(-0.06, 0.06);
       const v = range(13, 20);
