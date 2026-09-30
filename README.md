@@ -20,7 +20,8 @@ bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=dust-yard` (the
 first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` (the bots' skill, default Normal),
 `?solid=0` (soldiers pass through each other); game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch),
-with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&map=dust-yard&limit=10`.
+with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&limit=10`. Both open on the
+Dust Yard arena (`&map=dust-valley` for the big valley).
 
 ## Controls
 
@@ -50,7 +51,7 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 
 - **Game modes**: the sandbox by default — no score to reach, no clock — or `?mode=tdm`, **Team Deathmatch**: the
   raiders against the task force (you and two bots against three), every kill of an enemy a point for the team,
-  first to 25 or ahead after 10 minutes; or `?mode=dm`, **Deathmatch**: everyone for himself (five bots), each kill
+  first to 25 or ahead after 10 minutes; or `?mode=dm`, **Deathmatch**: everyone for themselves (five bots), each kill
   yours, quick respawns away from the others, first to 15. The match bar at the top shows the score and the clock
   (and in a deathmatch your place and the leaders); when a match is won a banner names the winner and the podium,
   play freezes, and ten seconds later the next match begins. The sandbox panel (F1 › Mode) switches between them.
