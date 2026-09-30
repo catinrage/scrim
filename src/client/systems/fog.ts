@@ -58,6 +58,8 @@ export function fogSystem(): ClientSystem {
       // The eye's row from its stance's height (crouched: less floor seen behind a low wall), as Visibility's.
       const eyeZ = ctx.visibility.eyeZ;
       setFog(out.fog, ctx.settings.fogOfWar, pose.x, pose.y, aim, eyeZ);
+      // Bound to its own view (the mortar's targeting view: client/visibility.ts `bound`), as the systems see it.
+      out.fog.view = ctx.visibility.view ?? null;
       if (sky) out.fog.focusDim *= 1 - ctx.camera.sky;
       worldStats.eyeX = pose.x;
       worldStats.eyeY = pose.y;
