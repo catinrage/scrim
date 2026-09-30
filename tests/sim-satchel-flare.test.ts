@@ -90,11 +90,11 @@ describe("the satchel charge", () => {
     expect(satchels(sim).map((c) => c.owner)).toEqual([other.id]);
   });
 
-  test("two out at most: a third takes the oldest's place", () => {
+  test("five out at most: a sixth takes the oldest's place", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = carrier(sim, "satchel", 5, 4.5);
     const ids: number[] = [];
-    for (const d of [3, 5, 7]) {
+    for (const d of [2.5, 3.5, 4.5, 5.5, 6.5, 7.5]) {
       toss(sim, s, 0, d);
       ids.push(sim.world.all(PROJECTILE).at(-1)!.id);
       hold(sim, s.id, cmd(), 0.9);
