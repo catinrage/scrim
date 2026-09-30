@@ -168,7 +168,10 @@ export const RIFLES_LOOKS: readonly ItemLook[] = [
     gun: gun({ flash: 0.12, stretch: 0.9, light: 0, reach: 2.2, kick: 0.075, shake: 0.024, mag: { width: 0.05, stretch: 1.2 }, smoke: 1, tracer: 0.55 }),
     sound: { ...sound(VOICE.m4a1s), toggle: "suppressor" },
     // Bare: an M4's flash, light and bark, the model without its can.
-    modes: [{ mode: "bare", model: "m4a1s-bare", fire: "gun", gun: gun({ flash: 0.34, stretch: 1.85, reach: 6.4, kick: 0.095, shake: 0.033, mag: { width: 0.05, stretch: 1.2 } }), shot: VOICE.m4a1sBare, icon: "m4a1s-bare" }],
+    modes: [
+      { mode: "suppressed", channel: "Fitting suppressor" },
+      { mode: "bare", channel: "Removing suppressor", model: "m4a1s-bare", fire: "gun", gun: gun({ flash: 0.34, stretch: 1.85, reach: 6.4, kick: 0.095, shake: 0.033, mag: { width: 0.05, stretch: 1.2 } }), shot: VOICE.m4a1sBare, icon: "m4a1s-bare" },
+    ],
   }),
   rifle("sg553", {
     reload: "bolt-right",

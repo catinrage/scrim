@@ -7,13 +7,15 @@ import { CUE_INFO, type Cue, type CueName } from "./cues";
 import type { RoomEcho } from "./echoes";
 import type { AudioCore, Voice } from "./engine";
 import type { Placement } from "./spatial";
-import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
+import { cycle, dryfire, draw, reload, shot } from "./synth-guns";
+import { block, swing } from "./synth-melee";
 import { charge, toggle } from "./synth-mechanics";
 import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
 import { boom, flare, mine, minePop } from "./synth-deployables";
 import { mortar, whistle } from "./synth-mortar";
 import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
+import { flyby, launch } from "./synth-launchers";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
 import {
@@ -43,7 +45,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   shot,
   cycle,
   casing,
-  melee,
+  melee: swing,
   impact,
   ricochet,
   bodyHit,
@@ -72,6 +74,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   rustle,
   charge,
   toggle,
+  block,
   overheat,
   portal,
   // appended (the emplacements)
@@ -86,6 +89,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   minePop,
   flare,
   boom,
+  launch,
+  flyby,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

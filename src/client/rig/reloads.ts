@@ -9,7 +9,8 @@
  * charging handle (`mag-rifle`), at a pistol's (`mag-pistol`), or with the
  * firing hand working a bolt (`bolt-right`); a revolver's cylinder swung out,
  * emptied and loaded on the same timeline (`cylinder`: reload-cylinder.ts); a
- * launcher's round pushed into its muzzle (`muzzle`: reload-muzzle.ts); a
+ * launcher's round pushed into its muzzle (`muzzle`: reload-muzzle.ts); a chainsaw
+ * refuelled from a gas can (`refuel`: reload-refuel.ts); a
  * tube loaded shell by shell, a cycle per shell, then the pump (`shell-tube`).
  * Its cycle works the action after every shot: a pump, or a bolt by the
  * firing hand.
@@ -21,6 +22,7 @@ import { keyHand, keyNum, keyStep, onBody, onGun, type HandBlend, type HandKeys,
 import { beltReloadKeys } from "./reload-belt";
 import { cylinderReloadKeys } from "./reload-cylinder";
 import { muzzleReloadKeys } from "./reload-muzzle";
+import { refuelReloadKeys } from "./reload-refuel";
 
 /** Gun offset from the ready hold, in the aim frame (m, rad). */
 export interface GunOffset {
@@ -151,9 +153,13 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
 
 /**
  * The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts;
- * a machine gun's belt box too: reload-belt.ts; a launcher's round into its muzzle: reload-muzzle.ts).
+ * a machine gun's belt box too: reload-belt.ts; a launcher's round into its muzzle: reload-muzzle.ts; a chainsaw's
+ * tank from a gas can: reload-refuel.ts).
  */
-const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle"]);
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel"]);
+
+/** The styles with keys of their own: a revolver's cylinder, a belt box, a launcher's muzzle, a chainsaw's refuel (reload-*.ts). */
+const SPECIAL_KEYS: Partial<Record<ReloadStyleId, (g: WeaponGeometry) => MagKeys>> = { cylinder: cylinderReloadKeys, "belt-box": beltReloadKeys, muzzle: muzzleReloadKeys, refuel: refuelReloadKeys };
 
 /** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
 const MAG_KEYS = new Map<string, MagKeys | null>();
@@ -162,7 +168,7 @@ function magKeysOf(look: ItemLook): MagKeys | null {
   let k = MAG_KEYS.get(look.id);
   if (k === undefined) {
     const g = anchorsOf(look.model);
-    k = g && MAG_STYLES.has(look.reload) ? (look.reload === "cylinder" ? cylinderReloadKeys(g) : look.reload === "belt-box" ? beltReloadKeys(g) : look.reload === "muzzle" ? muzzleReloadKeys(g) : magReloadKeys(g, look.reload)) : null;
+    k = g && MAG_STYLES.has(look.reload) ? (SPECIAL_KEYS[look.reload]?.(g) ?? magReloadKeys(g, look.reload)) : null;
     MAG_KEYS.set(look.id, k);
   }
   return k;
