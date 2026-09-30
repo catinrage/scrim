@@ -145,8 +145,8 @@ const PATCH: FireLook = {
 
 /** A toxic cloud: a sickly yellow-green haze. */
 const GAS: GasLook = {
-  color: [0.44, 0.58, 0.14],
-  opacity: 0.72,
+  color: [0.3, 0.55, 0.1],
+  opacity: 0.66,
 };
 
 /** A road flare: a hot red core, sparks, red smoke. */

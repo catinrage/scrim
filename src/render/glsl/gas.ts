@@ -108,19 +108,21 @@ void main() {
   // slice of the field, warped into curls.
   float turn = t * 0.06 * (1.0 - smoothstep(0.0, 1.1, r)) + uGasB.w * 6.2832;
   vec2 q = c + rot2(turn) * (p - c) - uEnv.xy * t * 0.3;
-  vec2 s = q * 0.62 + vec2(vH * 2.3, -vH * 1.7) + uGasB.w * 17.0;
+  // Each sheet reads the field a little further along (the lumps lean and billow up the cloud) but close enough that
+  // they stack into the same folds: sheets read far apart would average into a flat haze.
+  vec2 s = q * 0.62 + vec2(vH * 0.55, -vH * 0.4) + uGasB.w * 17.0;
   vec2 warp = vec2(vnoise(s + vec2(t * 0.1, 3.1)), vnoise(s * 1.31 + vec2(7.7, -t * 0.08))) - 0.5;
   float n = vnoise(s * 1.9 + warp * 2.6) * 0.62 + vnoise(s * 4.6 - warp * 1.5 + 9.3) * 0.38;
   // Across: full to about half its radius, the rim curling and fraying with the lumps.
   float edge = r + (0.5 - n) * 0.6 + warp.x * 0.25;
-  float across = 1.0 - smoothstep(0.45, 1.0, edge);
+  float across = 1.0 - smoothstep(0.5, 0.97, edge);
   // Up: heavy, dense low, thinning to a billowing top.
   float top = 0.55 + 0.6 * n;
   float up = 1.0 - smoothstep(top * 0.4, top, vH);
-  // Lumps and gaps; thinning at its end it breaks up into wisps.
+  // Dense folds and thin gaps between them; thinning at its end it breaks up into wisps (only the folds are left).
   float dens = clamp(uGasA.w, 0.0, 1.0);
-  float lumps = smoothstep(0.72 - 0.5 * dens, 1.08 - 0.38 * dens, n + 0.22);
-  float rho = dens * across * up * mix(0.25, 1.35, lumps);
+  float lumps = smoothstep(0.38 + 0.25 * (1.0 - dens), 0.72 + 0.15 * (1.0 - dens), n);
+  float rho = dens * across * up * mix(0.18, 1.4, lumps);
   if (rho <= 0.002) discard;
   rho *= gasFlood(p);
   float a = 1.0 - exp(-uGasC.w * rho * ${f(GAS_TOP / GAS_SLICES)});

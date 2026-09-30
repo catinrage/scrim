@@ -7,6 +7,9 @@
 import { describe, expect, test } from "bun:test";
 import { burnReach, burnSurface, faceBurnStamps, floorBurnStamp } from "../src/client/burn-stamps";
 import { STROKE, StrokeBuilder, burnStrength, type StrokeSegment } from "../src/client/burn-strokes";
+import { lookOf } from "../src/client/looks";
+import type { Particles } from "../src/client/particles";
+import { BeamTrail, TRAIL } from "../src/client/systems/beam-trail";
 import { BURN_SIZE, DECAL_KIND } from "../src/render/decal-layout";
 import { FACE_SIDE } from "../src/render/face-layout";
 import { GameMap } from "../src/sim/game-map";
@@ -136,5 +139,44 @@ describe("burn stamps", () => {
       expect(s.face!.p.slice(0, 9)).toEqual([5.8 - start, 1.1, 6.3 - start, 1.3, 5.5 - start, 1, 0.8, 0.5, start]);
       expect(s.face!.p[9]).toBe(1);
     }
+  });
+});
+
+describe("the hot line", () => {
+  const look = lookOf("laser-rifle")!.beam!;
+  const glowKinds = () => {
+    const drawn: { kind: number; alpha: number }[] = [];
+    return { drawn, glow: { emit: (p: { kind: number; alpha: number }) => void drawn.push({ ...p }) } as unknown as Particles };
+  };
+
+  test("a straight sweep is a few long segments, a curve many short ones; a face's and the floor's points keep their own side", () => {
+    const t = new BeamTrail();
+    for (let i = 0; i <= 60; i++) t.add(1, look, "f:0", 2 + i * 0.03, 3, 0, 0, 0, 1.8);
+    const straight = t.count;
+    expect(straight).toBeLessThanOrEqual(8);
+    for (let i = 0; i <= 60; i++) t.add(2, look, "f:0", 5 + Math.cos(i * 0.05), 5 + Math.sin(i * 0.05), 0, 0, 0, 1.8);
+    expect(t.count - straight).toBeGreaterThan(20);
+    // Off the floor onto a wall: the line breaks there, its new points carry the face.
+    for (let i = 0; i <= 10; i++) t.add(1, look, "w:3:4", 3.9 + i * 0.05, 4, 1.2, 0, 1, 1.8);
+    const { drawn, glow } = glowKinds();
+    expect(t.draw(glow, () => true)).toBeGreaterThan(0);
+    expect(drawn.every((p) => p.alpha > 0)).toBe(true);
+  });
+
+  test("it cools, breaks up and goes out over the look's cool time; at most TRAIL.points a beam", () => {
+    const t = new BeamTrail();
+    const lit = { spawn: () => {}, count: 0, capacity: 1e9 } as unknown as Particles;
+    for (let i = 0; i <= 40; i++) t.add(1, look, "f:0", 2 + i * 0.05, 3 + (i % 2) * 0.02, 0, 0, 0, 0.5);
+    const fresh = glowKinds();
+    const n0 = t.draw(fresh.glow, () => true);
+    for (let k = 0; k < 60; k++) t.update(lit, look.cool * 0.45 / 60);
+    const cooling = glowKinds();
+    const n1 = t.draw(cooling.glow, () => true);
+    expect(n1).toBeLessThan(n0);
+    t.forget(1);
+    for (let k = 0; k < 60; k++) t.update(lit, look.cool / 60);
+    expect(t.count).toBe(0);
+    for (let i = 0; i < TRAIL.points * 2; i++) t.add(3, look, "f:0", 2 + (i % 2) * 0.3, 3 + i * 0.001, 0, 0, 0, 1);
+    expect(t.count).toBeLessThanOrEqual(TRAIL.points);
   });
 });

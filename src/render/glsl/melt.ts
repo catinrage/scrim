@@ -12,8 +12,8 @@
 import { MELT_RES, MELT_SOFT } from "../melt-layout";
 import { NOISE } from "./common";
 
-/** How far a stamp's reach wanders (a share of r): broad bays and a finer fringe. */
-const RAG = { broad: 0.34, fine: 0.16 } as const;
+/** How far a stamp's reach wanders (a share of r): broad bays and a finer fringe (gradient noise: no lattice rhythm). */
+const RAG = { broad: 0.34, fine: 0.1 } as const;
 
 export const MELT_VS = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 aCorner;
@@ -34,7 +34,7 @@ void main() {
   vec2 t = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 n = vec2(-t.y, t.x);
   // Room for its ragged reach and a texel and a half more, so its soft edge is never cut.
-  float r = aVal.x * ${(1 + (RAG.broad + RAG.fine) / 2 + 0.02).toFixed(3)} + ${(1.5 / MELT_RES).toFixed(4)};
+  float r = aVal.x * ${(1.03 + (RAG.broad + RAG.fine) * 0.65).toFixed(3)} + ${(1.5 / MELT_RES).toFixed(4)};
   vec2 p = (a + b) * 0.5 + t * aCorner.x * (len * 0.5 + r) + n * aCorner.y * r;
   vP = p;
   vSeg = aSeg;
@@ -60,7 +60,7 @@ void main() {
   float h = clamp(dot(vP - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
   float d = length(vP - a - ab * h);
   // Its reach wanders with the ground under it: never a clean circle or a ruled line.
-  float rag = (vnoise(vP * 1.9) - 0.5) * ${RAG.broad.toFixed(2)} + (vnoise(vP * 4.7 + 13.1) - 0.5) * ${RAG.fine.toFixed(2)};
+  float rag = gnoise(rot2(0.61) * vP * 1.5) * ${(RAG.broad / 2).toFixed(3)} + gnoise(rot2(-1.13) * vP * 4.1 + 13.1) * ${(RAG.fine / 2).toFixed(3)};
   float r = vVal.x * (1.0 + rag);
   if (d >= r) discard;
   // All of it within 55 % of r, easing to nothing at r over at least MELT_SOFT (melt-layout.ts stampValue).
