@@ -14,10 +14,10 @@
  * overhead layer (the overhead round): drawn over what flies under it, beaded
  * by the rain, lit through by the lamps under it (canvas lets light through).
  */
-import { PROP_PRELUDE } from "./entity-props";
+import { PROP_PRELUDE, propLayers } from "./entity-props";
 import { OVERHEAD_GLSL } from "./overhead";
 
-export const ROOF_FS = /* glsl */ `${PROP_PRELUDE}
+export const ROOF_FS = /* glsl */ `${propLayers(5)}
 vec4 domeProp(vec2 c, float seed, float s, out float zOut) {
   float roof = uEnt.z;
   float r = 0.74 * s;
@@ -28,9 +28,9 @@ vec4 domeProp(vec2 c, float seed, float s, out float zOut) {
   bool glazed = seed > 0.68;
   // The finial: a small ball and spike on the crown.
   float zf = hitCylinder(c, 0.02, ctr.z + r, ctr.z + r + 0.32, n);
-  if (zf > 0.0) { col = litLayer(vec3(0.5, 0.4, 0.2), n, vec3(0.0), 1.0, 60.0, 1.0, rayPoint(zf)); zOut = zf; }
+  if (zf > 0.0) { layLit(col, vec3(0.5, 0.4, 0.2), n, vec3(0.0), 1.0, 60.0, 1.0, rayPoint(zf)); zOut = zf; }
   float zb = hitSphere(vec3(c, ctr.z + r + 0.08), 0.055, n);
-  if (zb > 0.0 && col.a < 0.99) { col = under(col, litLayer(vec3(0.55, 0.42, 0.2), n, vec3(0.0), 1.0, 60.0, 1.0, rayPoint(zb))); zOut = max(zOut, zb); }
+  if (zb > 0.0 && col.a < 0.99) { layLit(col, vec3(0.55, 0.42, 0.2), n, vec3(0.0), 1.0, 60.0, 1.0, rayPoint(zb)); zOut = max(zOut, zb); }
   float zd = hitSphere(ctr, r, n);
   if (zd > roof && col.a < 0.99) {
     vec3 p = rayPoint(zd);
@@ -55,13 +55,14 @@ vec4 domeProp(vec2 c, float seed, float s, out float zOut) {
       spec = 0.06;
       gloss = 14.0;
     }
-    col = under(col, litLayer(alb, n, vec3(0.0), spec, gloss, 1.0, p));
+    layLit(col, alb, n, vec3(0.0), spec, gloss, 1.0, p);
     zOut = max(zOut, zd);
   }
   // A drum ring where the dome meets the roof.
   float zr = hitCylinder(c, r * 1.06, roof, roof + 0.07, n);
-  if (zr > 0.0 && col.a < 0.99) { col = under(col, litLayer(vec3(0.8, 0.72, 0.6), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zr))); zOut = max(zOut, zr); }
-  return under(col, contactShadow(c, r * 1.1, 0.35));
+  if (zr > 0.0 && col.a < 0.99) { layLit(col, vec3(0.8, 0.72, 0.6), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zr)); zOut = max(zOut, zr); }
+  layRaw(col, contactShadow(c, r * 1.1, 0.35));
+  return col;
 }
 
 vec4 ventProp(vec2 c, float rot, float seed, float s, out float zOut) {
@@ -73,7 +74,7 @@ vec4 ventProp(vec2 c, float rot, float seed, float s, out float zOut) {
   float zc = hitBox(c, rot, vec2(0.34, 0.34) * s, roof + 0.4, roof + 0.47, n, l);
   if (zc > 0.0) {
     vec3 p = rayPoint(zc);
-    col = litLayer(vec3(0.46, 0.45, 0.42) * (0.85 + 0.25 * vnoise(l.xy * 14.0)), n, vec3(0.0), 0.3, 30.0, 1.0, p);
+    layLit(col, vec3(0.46, 0.45, 0.42) * (0.85 + 0.25 * vnoise(l.xy * 14.0)), n, vec3(0.0), 0.3, 30.0, 1.0, p);
     zOut = zc;
   }
   if (col.a < 0.99) {
@@ -82,11 +83,12 @@ vec4 ventProp(vec2 c, float rot, float seed, float s, out float zOut) {
       vec3 p = rayPoint(zv);
       float slat = smoothstep(0.3, 0.5, abs(fract((p.z - roof) / 0.06) - 0.5));
       vec3 alb = mix(vec3(0.3, 0.3, 0.29), vec3(0.08), slat * step(0.05, p.z - roof) * step(p.z - roof, 0.36));
-      col = under(col, litLayer(alb, n + vec3(0.0, 0.0, -0.4 * slat), vec3(0.0), 0.2, 20.0, 1.0, p));
+      layLit(col, alb, n + vec3(0.0, 0.0, -0.4 * slat), vec3(0.0), 0.2, 20.0, 1.0, p);
       zOut = max(zOut, zv);
     }
   }
-  return under(col, contactShadow(c, 0.3 * s, 0.4));
+  layRaw(col, contactShadow(c, 0.3 * s, 0.4));
+  return col;
 }
 
 void main() {
@@ -97,7 +99,7 @@ void main() {
   gSkipCaster = c;
   float zOut;
   vec4 col = uP[0].z < 0.5 ? domeProp(c, seed, s, zOut) : ventProp(c, uP[0].w, seed, s, zOut);
-  propOut(col, c, zOut);
+  propOut(litLayers(), c, zOut);
 }
 `;
 

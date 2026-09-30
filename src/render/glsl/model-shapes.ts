@@ -9,7 +9,7 @@
  * layers over what it covers), a box's edges round off over its bevel, a ball
  * domes — today's technique for guns, and cheap. Solid parts are met in 3D:
  * a (tapered) box by its six planes, a (conical) tube by its quadric and its
- * caps, a ball exactly, a disc as a tube standing on its end — so they can be
+ * caps, a ball exactly, a disc as a tube standing on its end (model.ts mShape) — so they can be
  * seen from any side (a gun lying on its side, a hull's flank).
  *
  * Every primitive returns an MHit with the silhouette's signed distance
@@ -390,14 +390,6 @@ MHit mTubeSolid(vec3 pr, vec3 pd, float len, float r0, float r1, float bevel, fl
     float lean = 1.0 - clamp(h.edge / b, 0.0, 1.0);
     h.n = normalize(vec3(-r * k, h.q.yz) / max(r, 1e-6) + vec3(sign(h.q.x), 0.0, 0.0) * lean * lean * 0.9);
   }
-  return h;
-}
-
-/** A solid disc: a tube standing on its end (radius w0, half height h0). */
-MHit mDiscSolid(vec3 pr, vec3 pd, vec4 p1, float h0, float bevel, float px) {
-  MHit h = mTubeSolid(pr.zyx, pd.zyx, h0, p1.y, p1.y, bevel, px);
-  h.n = h.n.zyx;
-  h.q = h.q.zyx;
   return h;
 }
 #endif

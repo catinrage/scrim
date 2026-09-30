@@ -14,6 +14,7 @@ import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
+import { benchOptions, pickPrograms, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 
 BOOT.end("modules");
@@ -64,6 +65,17 @@ async function boot(): Promise<void> {
   }
   const r = renderer;
   overlay?.refresh();
+  const bench = benchOptions(params);
+  if (bench) {
+    // `?shaderbench=1` (dev): time every program's build, one at a time, and nothing else (client/boot/shader-bench.ts).
+    const programs = pickPrograms(r.programSpecs(), bench.only);
+    await runShaderBench(r.gl, programs, bench, r.glInfo().renderer, (done, total, last) => {
+      const note = last ? `${last.label} ${(last.ms / 1000).toFixed(2)} s${last.ok ? "" : " FAILED"}` : "";
+      loading.show(`Shader bench ${done}/${total}…`, total > 0 ? done / total : 1, note);
+    });
+    loading.show("Shader bench done", 1);
+    return;
+  }
   loading.show("Building the map…", 0.08);
   await nextFrame();
   BOOT.begin("shaders");

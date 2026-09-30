@@ -183,6 +183,11 @@ export class RendererPrograms implements ProgramRegistry {
     return this.builds.inFlight();
   }
 
+  /** Every registered program's sources, in registration order (the shader bench: client/boot/shader-bench.ts). */
+  specs(): { label: string; vs: string; fs: string }[] {
+    return this.builds.all().map((b) => ({ label: b.spec.label, vs: b.spec.vs, fs: b.spec.fs }));
+  }
+
   timings(): ProgramTiming[] {
     return this.builds.all().map((b) =>
       b.handle

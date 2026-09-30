@@ -196,6 +196,11 @@ function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
     if (p.shape === "custom" && !(Number.isInteger(p.custom) && p.custom! >= 1 && p.custom! <= CUSTOM_PARTS)) {
       throw new Error(`model "${m.id}" part ${i}: custom part ${p.custom} is not one the shader knows (1..${CUSTOM_PARTS})`);
     }
+    // The shader draws a custom part after the model loop, outside it (render/glsl/model.ts drawCustom: in the
+    // program once): exact only for a model of that part alone.
+    if (p.shape === "custom" && m.parts.length !== 1) {
+      throw new Error(`model "${m.id}" part ${i}: a custom part must be its model's only part`);
+    }
     if (p.len < 0 || p.w0 < 0 || p.w1 < 0 || p.h0 < 0 || p.h1 < 0) throw new Error(`model "${m.id}" part ${i}: a negative size`);
   }
 }

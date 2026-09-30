@@ -271,6 +271,11 @@ export class Renderer {
     return this.info;
   }
 
+  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts). */
+  programSpecs(): { label: string; vs: string; fs: string }[] {
+    return this.programs.specs();
+  }
+
   /** Every program's build so far, for the boot report (client/boot/timeline.ts). */
   programTimings(): ProgramTiming[] {
     return this.programs.timings();

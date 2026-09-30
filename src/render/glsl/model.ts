@@ -66,7 +66,11 @@ vec3 mUnroll(vec3 v, vec3 p, float a) {
   return p + vec3(w.x, c * w.y + s * w.z, -s * w.y + c * w.z);
 }
 
-/** The part-frame ray met by part shape \`shape\` (flat or solid). */
+/**
+ * The part-frame ray met by part shape \`shape\` (flat or solid). Each primitive is called from one place (FXC, ANGLE's
+ * D3D compiler, inlines every call site): every solid's impostor through the one mSolidLod call at the end, and a
+ * solid disc as a solid tube standing on its end through the one mTubeSolid call (its axes swapped, and back).
+ */
 MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) {
   // (WebGL allows no ?: on structs.)
   // A solid part is met as an impostor (mSolidLod: its footprint along the axis facing the camera) when that loses
@@ -77,49 +81,81 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
   bool solid = (flags & FLAG_SOLID) != 0;
   float lod = px * 1.5;
   vec3 dir = abs(pd) / length(pd);
+  // The impostor's arguments (a disc: its axes swapped, and back).
+  vec3 le;
+  float lw1;
+  float lh1;
+  bool ltube = true;
+  bool swap = false;
+  // A solid tube (or disc) met in full: its half length and end radii.
+  bool full = false;
+  vec3 tube = vec3(p1.x, p1.y, p1.z);
   if (shape == SHAPE_BOX) {
-    if (solid) {
+    if (!solid) return mBoxFlat(pr, pd, p1, p2.z, (flags & FLAG_CURVE) != 0, px);
 #ifndef MODEL_HELD
-      float ak = max(dir.x, max(dir.y, dir.z));
-      float ek = dir.x >= ak ? p1.x : (dir.y >= ak ? max(p1.y, p1.z) : max(p2.x, p2.y));
-      float sliver = 2.0 * ek * sqrt(max(1.0 - ak * ak, 0.0)) / ak;
-      if (sliver >= px * 0.75 && min(max(p1.y, p1.z), max(p2.x, p2.y)) >= lod) return mBoxSolid(pr, pd, p1, p2, px);
+    float ak = max(dir.x, max(dir.y, dir.z));
+    float ek = dir.x >= ak ? p1.x : (dir.y >= ak ? max(p1.y, p1.z) : max(p2.x, p2.y));
+    float sliver = 2.0 * ek * sqrt(max(1.0 - ak * ak, 0.0)) / ak;
+    if (sliver >= px * 0.75 && min(max(p1.y, p1.z), max(p2.x, p2.y)) >= lod) return mBoxSolid(pr, pd, p1, p2, px);
 #endif
-      return mSolidLod(pr, pd, vec3(p1.x, p1.y, p2.x), p1.z, p2.y, false, p2.z, px);
-    }
-    return mBoxFlat(pr, pd, p1, p2.z, (flags & FLAG_CURVE) != 0, px);
-  }
-  if (shape == SHAPE_TUBE) {
-    if (solid) {
+    le = vec3(p1.x, p1.y, p2.x);
+    lw1 = p1.z;
+    lh1 = p2.y;
+    ltube = false;
+  } else if (shape == SHAPE_TUBE) {
+    if (!solid) return mTubeFlat(pr, pd, p1, (flags & FLAG_ROUND) != 0, px);
 #ifndef MODEL_HELD
-      // Across its axis a tube's outline is the same from any side: only its caps, tipped toward the camera, differ.
-      float r = max(p1.y, p1.z);
-      if (r >= lod && !(dir.x < 0.7 && 2.0 * r * dir.x < px * 0.75)) return mTubeSolid(pr, pd, p1.x, p1.y, p1.z, p2.z, px);
+    // Across its axis a tube's outline is the same from any side: only its caps, tipped toward the camera, differ.
+    float r = max(p1.y, p1.z);
+    full = r >= lod && !(dir.x < 0.7 && 2.0 * r * dir.x < px * 0.75);
 #endif
-      return mSolidLod(pr, pd, vec3(p1.x, p1.y, p1.y), p1.z, p1.z, true, p2.z, px);
-    }
-    return mTubeFlat(pr, pd, p1, (flags & FLAG_ROUND) != 0, px);
-  }
-  if (shape == SHAPE_BALL) {
+    le = vec3(p1.x, p1.y, p1.y);
+    lw1 = p1.z;
+    lh1 = p1.z;
+  } else if (shape == SHAPE_BALL) {
 #ifndef MODEL_HELD
     if (solid) return mBallSolid(pr, pd, vec3(p1.x, p1.y, p2.x), px);
 #endif
     return mBallFlat(pr, pd, p1, px);
-  }
-  if (shape == SHAPE_DISC) {
+  } else if (shape == SHAPE_DISC) {
+    if (!solid) return mDiscFlat(pr, pd, p1, 0.0, p2.z, px);
 #ifndef MODEL_HELD
-    if (solid && min(p1.y, p2.x) >= lod) return mDiscSolid(pr, pd, p1, p2.x, p2.z, px);
+    // A solid disc: a tube standing on its end (radius w0, half height h0).
+    full = min(p1.y, p2.x) >= lod;
+    tube = vec3(p2.x, p1.y, p1.y);
 #endif
-    if (solid) {
-      MHit h = mSolidLod(pr.zyx, pd.zyx, vec3(p2.x, p1.y, p1.y), p1.y, p1.y, true, p2.z, px);
-      h.n = h.n.zyx;
-      h.q = h.q.zyx;
-      return h;
-    }
-    return mDiscFlat(pr, pd, p1, 0.0, p2.z, px);
+    le = vec3(p2.x, p1.y, p1.y);
+    lw1 = p1.y;
+    lh1 = p1.y;
+    swap = true;
+  } else {
+    return mRing(pr, pd, p1, px);
   }
-  return mRing(pr, pd, p1, px);
+  vec3 sr = swap ? pr.zyx : pr;
+  vec3 sd = swap ? pd.zyx : pd;
+  MHit h;
+#ifndef MODEL_HELD
+  if (full) h = mTubeSolid(sr, sd, tube.x, tube.y, tube.z, p2.z, px);
+  else
+#endif
+  h = mSolidLod(sr, sd, le, lw1, lh1, ltube, p2.z, px);
+  if (swap) {
+    h.n = h.n.zyx;
+    h.q = h.q.zyx;
+  }
+  return h;
 }
+
+/**
+ * The custom part the last drawModel met (its number, 0: none), and where to draw it (its model's origin, turn,
+ * bore and animation): a custom part is its model's only part (render/model-atlas.ts check), drawn by drawCustom()
+ * after the loop — outside every loop, so its code is in the program once (FXC inlines every call, and code inside a
+ * loop costs it several times more).
+ */
+int gCustom = 0;
+vec3 gCustomAt = vec3(0.0);
+vec4 gCustomTurn = vec4(0.0);
+vec4 gCustomAnim = vec4(0.0);
 
 /**
  * Draw model \`row\` of the atlas with its origin (grip) at o, turned by yaw, pitched by pitch (its muzzle up) and
@@ -236,7 +272,11 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     }
     int shape = code & 15;
     if (shape == SHAPE_CUSTOM) {
-      customPart(s, int(p4.w + 0.5), o, yaw, pitch, head.y, anim, px);
+      // Drawn after the loop (drawCustom): it is the model's only part.
+      gCustom = int(p4.w + 0.5);
+      gCustomAt = o;
+      gCustomTurn = vec4(yaw, pitch, head.y, 0.0);
+      gCustomAnim = anim;
       continue;
     }
     vec4 p1 = mdl(row, base + 1);
@@ -293,6 +333,12 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       lay(s, h.a * l.a, h.t, nw, l.alb, l.emi, l.spec, l.gloss);
     }
   }
+}
+
+/** Draw the custom part the last drawModel met, if any (gCustom), as it would have drawn it. */
+void drawCustom(inout Surf s, float px) {
+  if (gCustom > 0) customPart(s, gCustom, gCustomAt, gCustomTurn.x, gCustomTurn.y, gCustomTurn.z, gCustomAnim, px);
+  gCustom = 0;
 }
 
 /**

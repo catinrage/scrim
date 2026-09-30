@@ -432,13 +432,27 @@ vec3 worldN(vec3 n) {
   return normalize(vec3(vDir * n.x + perp * n.y, n.z));
 }
 
+/**
+ * Every kind of lit particle, one path out: the kinds lit by the world set the lighting's inputs and shade() is
+ * called once below, and every kind leaves through the one fog-and-mist tail (ANGLE's D3D compiler, FXC, inlines each
+ * call site: the lighting and the mist were in the program once per kind). The emissive kinds finish as they did —
+ * their own alpha (\`own\`), the mist only.
+ */
 void main() {
   if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float r = length(vLocal);
   float a;
-  vec3 col;
+  vec3 col = vec3(0.0);
   bool fog = true;
   vec2 fogAt = vWorld.xy;
+  // Lit by the world (shade() below): its normal, albedo, specular and gloss.
+  bool lit = false;
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  vec3 alb = vec3(0.0);
+  float spec = 0.0;
+  float gloss = 8.0;
+  // Its alpha is its own (not faded at the quad's rim nor by vColor.a below).
+  bool own = false;
   if (vKind == 0 || vKind == 1) {
     // Puff (soft, a little noise so clouds do not look like discs) and dust mote: lit per vertex.
     a = vKind == 1 ? exp(-r * r * 5.0) : exp(-r * r * 2.6) * (0.75 + 0.25 * vnoise(vLocal * 2.5 + vWorld.xy * 1.7));
@@ -448,13 +462,13 @@ void main() {
     // dark in its folds and on the far side). A cloud's own puffs (12) are cut by the holes carved
     // through it: a clean tunnel along a bullet's line, swirling shut as it refills.
     // Its shape (smoke-look.ts): firm at the cloud's heart (vCore), frayed and drifting at its rim.
-    float n;
-    a = smokeBody(vLocal, r, vSeed, vWorld.xy, vKind == 12, vCore, n);
+    float nz;
+    a = smokeBody(vLocal, r, vSeed, vWorld.xy, vKind == 12, vCore, nz);
     if (vKind == 12) a *= (1.0 - carveOpen(vWorld.xy, vCarves, vRoots)) * veilBubble(vWorld.xy) * (vFlood != 0u ? floodPuff(vWorld.xy, vFlood) : 1.0);
-    col = vColor.rgb * puffLight(vLocal * 0.85, (n - 0.5) * 0.6) * (0.8 + 0.3 * n);
+    col = vColor.rgb * puffLight(vLocal * 0.85, (nz - 0.5) * 0.6) * (0.8 + 0.3 * nz);
     // The lights that cross smoke light a cloud's puffs per fragment (smoke-look.ts smokePuffLamps).
 #ifndef NO_SMOKE_LIGHT
-    if (vKind == 12 && a > 0.003) col += vColor.rgb * smokePuffLamps(vWorld, vLamps) * (0.8 + 0.3 * n);
+    if (vKind == 12 && a > 0.003) col += vColor.rgb * smokePuffLamps(vWorld, vLamps) * (0.8 + 0.3 * nz);
 #endif
     fog = false;
   } else if (vKind == 13) {
@@ -463,10 +477,10 @@ void main() {
     vec2 w = vWorld.xy * 0.8 - uEnv.xy * TIME * 0.32;
     float t = TIME * 0.21 + vSeed * 6.2832;
     vec2 warp = vec2(vnoise(w + vec2(t, 1.7)), vnoise(w * 1.3 + vec2(4.1, t))) - 0.5;
-    float n = vnoise(w * 1.6 + warp * 2.6) * 0.62 + vnoise(w * 3.7 - warp * 1.4 + 9.3) * 0.38;
-    float body = 1.0 - smoothstep(0.25, 1.0, r + (0.5 - n) * 0.75);
-    a = body * (0.18 + 0.95 * smoothstep(0.32, 0.78, n));
-    col = vColor.rgb * puffLight(vLocal * 0.6, (n - 0.5) * 0.35) * (0.75 + 0.4 * n);
+    float nz = vnoise(w * 1.6 + warp * 2.6) * 0.62 + vnoise(w * 3.7 - warp * 1.4 + 9.3) * 0.38;
+    float body = 1.0 - smoothstep(0.25, 1.0, r + (0.5 - nz) * 0.75);
+    a = body * (0.18 + 0.95 * smoothstep(0.32, 0.78, nz));
+    col = vColor.rgb * puffLight(vLocal * 0.6, (nz - 0.5) * 0.35) * (0.75 + 0.4 * nz);
     fog = false;
   } else if (vKind == 4) {
     // Casing: a brass capsule along its direction; a cylinder normal across it catches the light.
@@ -475,10 +489,12 @@ void main() {
     float d = sdSegmentLen(q, half2);
     a = 1.0 - smoothstep(0.72, 0.9, d);
     float across = clamp(q.y / 0.8, -1.0, 1.0);
-    vec3 n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
+    n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
     float mouth = smoothstep(half2 - 0.1, half2 + 0.3, q.x) * (1.0 - smoothstep(0.35, 0.6, abs(q.y)));
-    vec3 alb = vColor.rgb * (1.0 - mouth * 0.75);
-    col = shade(vWorld, n, alb, 1.4, 48.0, 1.0);
+    alb = vColor.rgb * (1.0 - mouth * 0.75);
+    lit = true;
+    spec = 1.4;
+    gloss = 48.0;
   } else if (vKind == 5) {
     // Slab: a flat chip with a ragged outline; its facet tilts by the seed.
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
@@ -486,9 +502,12 @@ void main() {
     float edge = 0.78 + 0.16 * sin(ang * 3.0 + vSeed * 20.0) + 0.08 * sin(ang * 5.0 + vSeed * 9.0);
     float d = length(vec2(vLocal.x, vLocal.y)) - edge;
     a = 1.0 - smoothstep(-0.08, 0.04, d);
-    vec3 n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
+    n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
     float rim = smoothstep(-0.25, 0.0, d);
-    col = shade(vWorld, n, vColor.rgb * (1.0 - rim * 0.35), 0.25, 18.0, 1.0);
+    alb = vColor.rgb * (1.0 - rim * 0.35);
+    lit = true;
+    spec = 0.25;
+    gloss = 18.0;
   } else if (vKind == 17) {
     // Beam core (the laser rifle): emissive over the scene, so it holds its colour by day. vLocal as the glow
     // beam's (half widths, x from the head back to -vStretch, round caps). White-hot along its middle (vColor:
@@ -504,9 +523,8 @@ void main() {
     vec3 c = vColor.rgb;
     vec3 sat = c / max(max(c.r, c.g), max(c.b, 1e-4));
     col = mix(c * sat * sat * 0.8, c * 1.15, smoothstep(0.25, 0.85, hot)) * crackle;
-    if (a < 0.003) discard;
-    outColor = vec4(applyMist(col, vWorld) * a, a);
-    return;
+    own = true;
+    fog = false;
   } else if (vKind == 20) {
     // Wire (a taser's): a thin lit cylinder, placed as the beam (half widths, x from the head back to -vStretch,
     // round caps); a soft edge a pixel wide, the light across it as a tube's, a sheen along its lacquer.
@@ -514,26 +532,25 @@ void main() {
     float past = vLocal.x > 0.0 ? vLocal.x : max(-len - vLocal.x, 0.0);
     float d = length(vec2(past, vLocal.y));
     a = (1.0 - smoothstep(0.45, 1.0, d)) * vColor.a;
-    if (a < 0.003) discard;
     float across = clamp(vLocal.y, -0.95, 0.95);
-    vec3 n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
-    col = shade(vWorld, n, vColor.rgb, 1.1, 36.0, 1.0);
-    col = applyFogAt(col, vWorld.xy, vWorld.z);
-    outColor = vec4(col * a, a);
-    return;
+    n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
+    alb = vColor.rgb;
+    lit = true;
+    spec = 1.1;
+    gloss = 36.0;
+    own = true;
   } else if (vKind == 18) {
     // Molten spot on a wall face (the laser rifle): emissive; vColor its heat's colour (HDR) and how much of it
     // still glows; hotter toward its heart, a ragged rim of cooling slag, the melt stirring.
     float ang = atan(vLocal.y, vLocal.x);
-    float n = vnoise(vLocal * 3.2 + vec2(vSeed * 31.0, TIME * 0.9));
-    float edge = 0.78 + 0.12 * sin(ang * 4.0 + vSeed * 20.0) + 0.07 * sin(ang * 7.0 + vSeed * 9.0) + (n - 0.5) * 0.22;
+    float nz = vnoise(vLocal * 3.2 + vec2(vSeed * 31.0, TIME * 0.9));
+    float edge = 0.78 + 0.12 * sin(ang * 4.0 + vSeed * 20.0) + 0.07 * sin(ang * 7.0 + vSeed * 9.0) + (nz - 0.5) * 0.22;
     float body = 1.0 - smoothstep(edge * 0.5, edge, r);
     float heart = exp(-r * r * 5.0);
     a = body * vColor.a;
-    col = vColor.rgb * (0.45 + heart * 0.95) * (0.85 + 0.3 * n);
-    if (a < 0.003) discard;
-    outColor = vec4(applyMist(col, vWorld) * a, a);
-    return;
+    col = vColor.rgb * (0.45 + heart * 0.95) * (0.85 + 0.3 * nz);
+    own = true;
+    fog = false;
   } else if (vKind == 10) {
     // Tracer core: an emissive streak over the scene, so it holds its colour on sunlit sand (the glow
     // batch adds the halo that blooms). vLocal in half widths, x from the head (negative behind it):
@@ -551,9 +568,8 @@ void main() {
     float I = vColor.r;
     col = mix(I * vec3(0.9, 0.16, 0.03), I * vec3(1.0, 0.42, 0.08), smoothstep(0.15, 0.55, heat));
     col = mix(col, I * vec3(1.05, 0.88, 0.55), smoothstep(0.6, 0.95, heat));
-    if (a < 0.003) discard;
-    outColor = vec4(applyMist(col, vWorld) * a, a);
-    return;
+    own = true;
+    fog = false;
   } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == 19) {
     // Fire (particle-fire.ts): a blast's ball of flame (11), a slice of a burning pool's flames (14), its fuel
     // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (19) — emissive over the
@@ -563,9 +579,10 @@ void main() {
       : vKind == 15 ? fireFuel(r, vWorld.xy, vStretch, vColor)
       : vKind == 19 ? fireStream(vLocal, r, vSeed, vColor)
       : fireCore(vLocal, r, vSeed, vColor);
-    if (f.a < 0.003) discard;
-    outColor = vec4(applyMist(f.rgb, vWorld) * f.a, f.a);
-    return;
+    a = f.a;
+    col = f.rgb;
+    own = true;
+    fog = false;
   } else if (vKind == 9) {
     // Flare: an emissive muzzle-flash star that covers what is under it (unlit, unfogged).
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
@@ -577,10 +594,6 @@ void main() {
     col = mix(I * vec3(0.85, 0.14, 0.025), I * vec3(1.0, 0.45, 0.08), smoothstep(0.2, 1.1, k));
     col = mix(col, I * vec3(1.1, 0.95, 0.7), clamp(exp(-dot(q, q) * 9.0), 0.0, 1.0));
     fog = false;
-    a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
-    if (a < 0.003) discard;
-    outColor = vec4(applyMist(col, vWorld) * a, a);
-    return;
   } else if (vKind == 8) {
     // Brick: a rounded box with a bevelled rim (a magazine, a block of debris).
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
@@ -590,8 +603,11 @@ void main() {
     a = 1.0 - smoothstep(-0.06, 0.04, d);
     float bevel = smoothstep(-0.3, 0.0, d);
     vec2 g = normalize(max(e, vec2(0.0)) + vec2(1e-4));
-    vec3 n = worldN(normalize(vec3(g * bevel * 1.2, 1.0)));
-    col = shade(vWorld, n, vColor.rgb * (1.0 - bevel * 0.2), 0.45, 30.0, 1.0);
+    n = worldN(normalize(vec3(g * bevel * 1.2, 1.0)));
+    alb = vColor.rgb * (1.0 - bevel * 0.2);
+    lit = true;
+    spec = 0.45;
+    gloss = 30.0;
   } else if (vKind == 6) {
     // Wall mark (bullet hole): a dark pit, a pale chipped ring, a few cracks; shaded as the wall face.
     float ang = atan(vLocal.y, vLocal.x);
@@ -607,21 +623,32 @@ void main() {
       crack = max(crack, (1.0 - smoothstep(0.012, 0.03, off)) * step(0.2, along) * (1.0 - smoothstep(0.55, 0.95, along)));
     }
     a = max(pit, max(ring * 0.75, crack * 0.8)) * (1.0 - smoothstep(0.92, 1.0, r));
-    vec3 alb = mix(vColor.rgb * 1.35, vColor.rgb * 0.12, max(pit, crack * 0.6));
-    vec3 n = normalize(vec3(vDir, 0.0));
-    col = shade(vWorld, n, alb, 0.0, 8.0, 1.0);
+    alb = mix(vColor.rgb * 1.35, vColor.rgb * 0.12, max(pit, crack * 0.6));
+    n = normalize(vec3(vDir, 0.0));
+    lit = true;
+    spec = 0.0;
+    gloss = 8.0;
     fogAt = vWorld.xy + vDir * 0.1;
   } else {
     // Chunk and droplet: small solid bits with a rounded top; droplets are wet and glint.
     bool drop = vKind == 3;
     a = 1.0 - smoothstep(drop ? 0.5 : 0.7, drop ? 0.9 : 0.85, r);
-    vec3 n = normalize(vec3(vLocal * (drop ? 0.6 : 0.8), 1.0));
-    col = shade(vWorld, n, vColor.rgb, drop ? 0.6 : 0.05, drop ? 40.0 : 8.0, 1.0);
+    n = normalize(vec3(vLocal * (drop ? 0.6 : 0.8), 1.0));
+    alb = vColor.rgb;
+    lit = true;
+    spec = drop ? 0.6 : 0.05;
+    gloss = drop ? 40.0 : 8.0;
   }
-  a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
+  if (!own) a *= (1.0 - smoothstep(0.92, 1.0, r)) * vColor.a;
   if (a < 0.003) discard;
-  // The fog of war where it is judged, the weather's mist where it is (smoke: the mist only).
-  col = fog ? applyFogAt(col, fogAt, vWorld.z) : applyMist(col, vWorld);
+  if (lit) col = shade(vWorld, n, alb, spec, gloss, 1.0);
+  // The fog of war where it is judged, the weather's mist where it is (smoke and the emissive kinds: the mist only).
+  vec3 mistAt = vWorld;
+  if (fog) {
+    col = warFogAt(col, fogAt, vWorld.z);
+    mistAt = vec3(fogAt, vWorld.z);
+  }
+  col = applyMist(col, mistAt);
   outColor = vec4(col * a, a);
 }
 `;

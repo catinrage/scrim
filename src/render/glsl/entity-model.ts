@@ -53,21 +53,21 @@ void main() {
     gLivery = uExtra[2].rgb;
     gScorch = uExtra[2].w;
   }
-  if ((flags & 1) != 0) {
-    // A legacy weapon lying on the floor, exactly as before the atlas: the grip \`mid\` behind where it lies, the bore
-    // 2 cm up, its contact shadow while it lies.
-    vec3 f = yawFwd(yaw);
-    vec3 o = vec3(at.xy - f.xy * rest.x, at.z - head.y + 0.02);
-    drawModel(s, row, o, yaw, 0.0, 0.0, vec4(0.0), vec4(0.0), px);
+  // One drawModel call for both kinds of draw (FXC inlines every call site). A legacy weapon lying on the floor,
+  // exactly as before the atlas: the grip \`mid\` behind where it lies, the bore 2 cm up, still; any other model at its
+  // origin, pitched, rolled and animated.
+  bool legacy = (flags & 1) != 0;
+  vec3 f = yawFwd(yaw);
+  vec3 o = legacy ? vec3(at.xy - f.xy * rest.x, at.z - head.y + 0.02) : at;
+  float roll = legacy ? 0.0 : uP[1].z;
+  drawModel(s, row, o, yaw, legacy ? 0.0 : uP[1].y, roll, legacy ? vec4(0.0) : uP[2], legacy ? vec4(0.0) : uExtra[0], px);
+  drawCustom(s, px);
+  if (legacy) {
+    // Its contact shadow while it lies.
     vec2 q = flatAt(0.0, at.xy, yaw);
     float sh = (1.0 - smoothstep(0.0, 0.06, sdRoundBox(q, rest.zw, 0.03))) * 0.45 * (1.0 - smoothstep(0.0, 0.4, at.z));
     lay(s, sh, 0.0, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
-    bodyOut(s, uP[0].xy, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
-    return;
-  }
-  float roll = uP[1].z;
-  drawModel(s, row, at, yaw, uP[1].y, roll, uP[2], uExtra[0], px);
-  if (uP[3].w > 0.0) {
+  } else if (uP[3].w > 0.0) {
     // A soft contact shadow: the model's bounds as they lie (turned by its roll), a little inside them, on the floor
     // under it, softer the bigger it is.
     vec4 b1 = mdl(row, 1);
@@ -79,6 +79,7 @@ void main() {
     float sh = (1.0 - smoothstep(-soft, soft, sdRoundBox(q, size, min(size.y, soft)))) * uP[3].w;
     lay(s, sh, floorZ, vec3(0.0, 0.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 8.0);
   }
-  bodyOutAt(s, uP[3].xy, uP[3].z, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
+  // Lit once (one call site): a legacy weapon judged on the floor where it lies, any other model over its base.
+  bodyOutAt(s, legacy ? uP[0].xy : uP[3].xy, legacy ? 0.0 : uP[3].z, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
 }
 `;

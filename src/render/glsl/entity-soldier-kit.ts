@@ -60,6 +60,8 @@ void drawCarried(inout Surf s, int row, vec3 o, float yaw, float pitch, float ac
     drawModel(s, back ? worn : row, back ? po : o, back ? pyaw : yaw, back ? ppitch : pitch, 0.0,
       back ? vec4(0.0) : vec4(action, light, kit.x, kit.y), back ? vec4(0.0) : vec4(mag, crane, 0.0, 0.0), px);
   }
+  // A legacy gun's custom part, after the loop (render/glsl/model.ts drawCustom): out of the loop, in the program once.
+  drawCustom(s, px);
   if (worn <= 0 || row <= 0) return;
   vec4 outlet = mdl(worn, 7);
   vec4 feed = mdl(row, 7);

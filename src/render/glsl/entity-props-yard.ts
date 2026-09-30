@@ -9,12 +9,12 @@
  * uP[1]: seed, scale, argument (sign: the number), 0. The quad lies on the floor.
  */
 import { PROP_INFO } from "../../sim/map-types";
-import { PROP_PRELUDE } from "./entity-props";
+import { propLayers } from "./entity-props";
 
 /** GLSL float literal. */
 const f = (v: number | undefined): string => (v ?? 0).toFixed(3);
 
-export const PROP_FS = /* glsl */ `${PROP_PRELUDE}
+export const PROP_FS = /* glsl */ `${propLayers(7)}
 // Tops of the bodies grenades land on (PROP_INFO.top): what is drawn is what the sim collides with.
 #define BARREL_TOP ${f(PROP_INFO.barrel.top)}
 #define WELL_TOP ${f(PROP_INFO.well.top)}
@@ -31,8 +31,12 @@ vec4 barrel(vec2 c, float seed, float s, out float zOut) {
   vec3 n;
   float z = hitCylinder(c, r, 0.0, h, n);
   zOut = max(z, 0.0);
+  vec4 col = vec4(0.0);
   vec4 shadow = contactShadow(c, r, 0.45);
-  if (z < 0.0) return shadow;
+  if (z < 0.0) {
+    layRaw(col, shadow);
+    return col;
+  }
   vec3 p = rayPoint(z);
   vec3 paint = drumPaint(seed);
   float rust = smoothstep(0.3, 0.7, fbm(p.xy * 3.0 + p.z * 4.0 + seed * 9.0, 3) + (1.0 - smoothstep(0.0, 0.3, p.z)) * 0.3);
@@ -56,7 +60,9 @@ vec4 barrel(vec2 c, float seed, float s, out float zOut) {
     alb = paint * (1.0 + hoop * 0.25) * (0.85 + 0.2 * vnoise(p.xy * 9.0 + p.z * 11.0));
   }
   alb = mix(alb, vec3(0.36, 0.19, 0.09), rust * 0.7);
-  return under(litLayer(alb, n, vec3(0.0), mix(0.45, 0.05, rust), 36.0, 1.0, p), shadow);
+  layLit(col, alb, n, vec3(0.0), mix(0.45, 0.05, rust), 36.0, 1.0, p);
+  layRaw(col, shadow);
+  return col;
 }
 
 vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
@@ -71,16 +77,16 @@ vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
   vec3 wood = vec3(0.38, 0.26, 0.15);
   // The timber frame: two posts, a beam, a rope and a bucket.
   float zb = hitBox(c, rot + PI * 0.5, vec2(0.86 * s, 0.06), 1.96, 2.08, n, l);
-  if (zb > 0.0) { col = litLayer(wood * (0.8 + 0.3 * vnoise(l.xy * vec2(3.0, 30.0))), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zb)); zOut = zb; }
+  if (zb > 0.0) { layLit(col, wood * (0.8 + 0.3 * vnoise(l.xy * vec2(3.0, 30.0))), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zb)); zOut = zb; }
   for (int k = 0; k < 2 + LOOP_ZERO; k++) {
     if (col.a > 0.99) break;
     vec2 pc = c + side * (k == 0 ? -0.74 : 0.74) * s;
     float zp = hitBox(pc, rot, vec2(0.065), 0.0, 2.0, n, l);
-    if (zp > 0.0) { col = under(col, litLayer(wood * 0.9, n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zp))); zOut = max(zOut, zp); }
+    if (zp > 0.0) { layLit(col, wood * 0.9, n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zp)); zOut = max(zOut, zp); }
   }
   if (col.a < 0.99) {
     float zr = hitCylinder(c, 0.014, 1.32, 1.97, n);
-    if (zr > 0.0) { col = under(col, litLayer(vec3(0.5, 0.42, 0.3), n, vec3(0.0), 0.02, 8.0, 1.0, rayPoint(zr))); zOut = max(zOut, zr); }
+    if (zr > 0.0) { layLit(col, vec3(0.5, 0.42, 0.3), n, vec3(0.0), 0.02, 8.0, 1.0, rayPoint(zr)); zOut = max(zOut, zr); }
   }
   if (col.a < 0.99) {
     float zk = hitCylinder(c, 0.13, 1.05, 1.32, n);
@@ -88,7 +94,7 @@ vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
       vec3 p = rayPoint(zk);
       bool inside = n.z > 0.5 && length(p.xy - c) < 0.11;
       vec3 alb = inside ? vec3(0.08, 0.07, 0.06) : mix(wood, vec3(0.2, 0.19, 0.18), 1.0 - smoothstep(0.01, 0.02, abs(p.z - 1.2)));
-      col = under(col, litLayer(alb, n, vec3(0.0), 0.1, 16.0, 1.0, p));
+      layLit(col, alb, n, vec3(0.0), 0.1, 16.0, 1.0, p);
       zOut = max(zOut, zk);
     }
   }
@@ -115,7 +121,7 @@ vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
       n = normalize(vec3((vnoise(p.xy * 5.0 + TIME * 0.3) - 0.5) * 0.12, (vnoise(p.xy * 5.0 + 5.0 - TIME * 0.2) - 0.5) * 0.12, 1.0));
       alb = vec3(0.03, 0.05, 0.05);
     }
-    col = under(col, litLayer(alb, n, vec3(0.0), p.z < 0.13 ? 0.5 : 0.05, 60.0, 1.0, p));
+    layLit(col, alb, n, vec3(0.0), p.z < 0.13 ? 0.5 : 0.05, 60.0, 1.0, p);
     zOut = max(zOut, p.z);
     return col;
   }
@@ -137,10 +143,11 @@ vec4 well(vec2 c, float rot, float seed, float s, out float zOut) {
       alb = vec3(0.72, 0.56, 0.4) * (0.8 + 0.3 * hash1(ivec2(int(ang / TAU * 14.0 + row * 0.5 + 14.0), int(row)))) * mix(0.62, 1.0, smoothstep(0.004, 0.018, joint));
       alb *= mix(0.72, 1.0, smoothstep(0.0, 0.35, p.z));
     }
-    col = under(col, litLayer(alb, n, vec3(0.0), 0.05, 14.0, 1.0, p));
+    layLit(col, alb, n, vec3(0.0), 0.05, 14.0, 1.0, p);
     zOut = max(zOut, zs);
   }
-  return under(col, contactShadow(c, ro, 0.4));
+  layRaw(col, contactShadow(c, ro, 0.4));
+  return col;
 }
 
 vec4 rack(vec2 c, float rot, float seed, out float zOut) {
@@ -156,16 +163,17 @@ vec4 rack(vec2 c, float rot, float seed, out float zOut) {
     vec3 p = rayPoint(zt);
     vec3 alb = wood * (0.8 + 0.25 * sin(l.x * 40.0 + vnoise(l.xy * vec2(2.0, 20.0)) * 6.0) * 0.3 + 0.1 * hash1(ivec2(floor(l.y / 0.1), 3)));
     alb *= mix(0.6, 1.0, smoothstep(0.0, 0.01, abs(fract(l.y / 0.1) - 0.5) * 0.1));
-    col = litLayer(alb, n, vec3(0.0), 0.06, 40.0, 1.0, p);
+    layLit(col, alb, n, vec3(0.0), 0.06, 40.0, 1.0, p);
     zOut = zt;
   }
   for (int k = 0; k < 2 + LOOP_ZERO; k++) {
     if (col.a > 0.99) break;
     vec2 lc = c + rotV(vec2((k == 0 ? -0.46 : 0.46), 0.0), along);
     float zl = hitBox(lc, along, vec2(0.035, 0.17), 0.0, RACK_TOP - 0.06, n, l);
-    if (zl > 0.0) { col = under(col, litLayer(wood * 0.85, n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zl))); zOut = max(zOut, zl); }
+    if (zl > 0.0) { layLit(col, wood * 0.85, n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zl)); zOut = max(zOut, zl); }
   }
-  return under(col, contactShadow(c, 0.45, 0.3));
+  layRaw(col, contactShadow(c, 0.45, 0.3));
+  return col;
 }
 
 /** One seven-segment digit, p in a 1 × 2 cell centred on 0 (y down), returns distance. */
@@ -208,14 +216,15 @@ vec4 rangeSign(vec2 c, float num, out float zOut) {
       float ink = (1.0 - smoothstep(-0.002, 0.004, d)) * (0.75 + 0.25 * smoothstep(0.3, 0.6, vnoise(l.xy * 40.0)));
       alb = mix(alb, vec3(0.08, 0.07, 0.06), ink);
     }
-    col = litLayer(alb, n, vec3(0.0), 0.08, 20.0, 1.0, p);
+    layLit(col, alb, n, vec3(0.0), 0.08, 20.0, 1.0, p);
     zOut = zt;
   }
   if (col.a < 0.99) {
     float zp = hitCylinder(c, 0.035, 0.0, SIGN_TOP - 0.05, n);
-    if (zp > 0.0) { col = under(col, litLayer(vec3(0.34, 0.24, 0.14), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zp))); zOut = max(zOut, zp); }
+    if (zp > 0.0) { layLit(col, vec3(0.34, 0.24, 0.14), n, vec3(0.0), 0.05, 12.0, 1.0, rayPoint(zp)); zOut = max(zOut, zp); }
   }
-  return under(col, contactShadow(c, 0.08, 0.3));
+  layRaw(col, contactShadow(c, 0.08, 0.3));
+  return col;
 }
 
 void main() {
@@ -232,6 +241,6 @@ void main() {
   else if (kind == 1) col = well(c, rot, seed, s, zOut);
   else if (kind == 2) col = rack(c, rot, seed, zOut);
   else col = rangeSign(c, uP[1].z, zOut);
-  propOut(col, c, zOut);
+  propOut(litLayers(), c, zOut);
 }
 `;

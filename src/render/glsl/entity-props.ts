@@ -167,6 +167,59 @@ vec4 contactShadow(vec2 base, float r, float strength) {
 `;
 
 /**
+ * A prop's parts lit together (load performance): PROP_PRELUDE plus a stack of `layers` layers. Each part the ray
+ * meets is laid behind the ones before it as it is met (layLit, layRaw: `col` keeps the coverage so far, exactly as
+ * under() leaves it, for the parts' tests), and litLayers() lights and composites them all at the end, front to back,
+ * as under() would have as each was met: the same colours, with one shade() call in the program. ANGLE's D3D
+ * compiler (FXC) inlines every call site, and a prop lit where each part is met held the whole lighting once per part
+ * — the yard props eleven times, minutes of compile on Windows.
+ */
+export function propLayers(layers: number): string {
+  return /* glsl */ `${PROP_PRELUDE}
+#define PROP_LAYERS ${layers}
+/** The layers laid so far, front to back: albedo, normal, emission (a raw layer: its premultiplied colour), point. */
+vec3 gLayerAlb[PROP_LAYERS];
+vec3 gLayerN[PROP_LAYERS];
+vec3 gLayerEmi[PROP_LAYERS];
+vec3 gLayerPos[PROP_LAYERS];
+/** Specular, gloss, coverage, and 1 for a lit layer (0: raw). */
+vec4 gLayerMat[PROP_LAYERS];
+int gLayerCount = 0;
+
+/** Lay a part lit by the world behind what is laid (litLayer's arguments); col.a: the coverage so far. */
+void layLit(inout vec4 col, vec3 alb, vec3 n, vec3 emi, float spec, float gloss, float a, vec3 pos) {
+  int i = gLayerCount;
+  gLayerAlb[i] = alb;
+  gLayerN[i] = n;
+  gLayerEmi[i] = emi;
+  gLayerPos[i] = pos;
+  gLayerMat[i] = vec4(spec, gloss, a, 1.0);
+  gLayerCount = i + 1;
+  col.a = col.a + a * (1.0 - col.a);
+}
+
+/** Lay a premultiplied colour (a contact shadow) behind what is laid. */
+void layRaw(inout vec4 col, vec4 c) {
+  int i = gLayerCount;
+  gLayerEmi[i] = c.rgb;
+  gLayerMat[i] = vec4(0.0, 0.0, c.a, 0.0);
+  gLayerCount = i + 1;
+  col.a = col.a + c.a * (1.0 - col.a);
+}
+
+/** Every layer laid, lit and composited front to back (premultiplied). */
+vec4 litLayers() {
+  vec4 col = vec4(0.0);
+  for (int i = 0; i < gLayerCount; i++) {
+    vec4 m = gLayerMat[i];
+    col = under(col, m.w > 0.5 ? litLayer(gLayerAlb[i], gLayerN[i], gLayerEmi[i], m.x, m.y, m.z, gLayerPos[i]) : vec4(gLayerEmi[i], m.z));
+  }
+  return col;
+}
+`;
+}
+
+/**
  * Palm tree. uP[0]: base xy, crown height (m), trunk radius (m).
  * uP[1]: seed, crown radius (m), sway (rad), part: 0 the whole palm, 1 the
  * trunk and its roots, 2 the crown (overhead round: the crown is drawn after
@@ -174,7 +227,7 @@ vec4 contactShadow(vec2 base, float r, float strength) {
  * the ground props).
  * The crown is PALM's palmFrond(), the same function the sun shadow uses.
  */
-export const PALM_FS = /* glsl */ `${PROP_PRELUDE}
+export const PALM_FS = /* glsl */ `${propLayers(4)}
 void main() {
   setupRay();
   vec2 B = uP[0].xy;
@@ -211,22 +264,18 @@ void main() {
     vec2 radial = q / max(length(q), 1e-4);
     vec2 perp = vec2(-radial.y, radial.x);
     vec3 n = normalize(vec3(radial * along * 1.2 + perp * sign(across) * 0.55, 1.0));
-    col = litLayer(alb, n, vec3(0.0), 0.12, 20.0, fr.x, rayPoint(z));
+    layLit(col, alb, n, vec3(0.0), 0.12, 20.0, fr.x, rayPoint(z));
     zOut = z;
   }
   // The heart, where the fronds meet: dark fibrous bases.
   float core = part > 0.5 && part < 1.5 ? 0.0 : 1.0 - smoothstep(0.1, 0.2, length(q));
   if (core > 0.0 && col.a < 0.99) {
-    col = under(col, litLayer(vec3(0.3, 0.22, 0.12), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.05, 8.0, core, rayPoint(top + 0.15)));
+    layLit(col, vec3(0.3, 0.22, 0.12), vec3(0.0, 0.0, 1.0), vec3(0.0), 0.05, 8.0, core, rayPoint(top + 0.15));
     zOut = max(zOut, top + 0.15);
   }
-  if (part > 1.5) {
-    propOut(col, B, zOut);
-    return;
-  }
-
-  // The trunk: a leaning, tapering cylinder with leaf-scar rings (closest approach of the ray to its axis).
-  if (col.a < 0.99) {
+  // The trunk (not for the crown alone): a leaning, tapering cylinder with leaf-scar rings (closest approach of the
+  // ray to its axis).
+  if (part <= 1.5 && col.a < 0.99) {
     vec2 lean = (crown - B) / top;
     vec2 o = rayO - B;
     vec2 v = rayD - lean;
@@ -241,12 +290,12 @@ void main() {
       vec3 n = normalize(vec3(side * across, sqrt(max(1.0 - across * across, 0.0)) * 0.6 + 0.2));
       float ring = smoothstep(0.35, 0.5, abs(fract(zt / 0.13) - 0.5));
       vec3 alb = mix(vec3(0.4, 0.32, 0.23), vec3(0.28, 0.22, 0.16), ring) * (0.85 + 0.25 * vnoise(vec2(zt * 9.0, atan(side.y, side.x) * 3.0)));
-      col = under(col, litLayer(alb, n, vec3(0.0), 0.04, 10.0, a, rayPoint(zt) + vec3(side * rad, 0.0)));
+      layLit(col, alb, n, vec3(0.0), 0.04, 10.0, a, rayPoint(zt) + vec3(side * rad, 0.0));
       if (zOut <= 0.0) zOut = zt;
     }
   }
   // Roots and sand heaped at the foot.
-  col = under(col, contactShadow(B, tr * 2.2, 0.35));
-  propOut(col, B, zOut);
+  if (part <= 1.5) layRaw(col, contactShadow(B, tr * 2.2, 0.35));
+  propOut(litLayers(), B, zOut);
 }
 `;
