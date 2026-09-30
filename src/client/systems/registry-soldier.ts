@@ -7,6 +7,7 @@
 import type { SystemFactory } from "../system";
 import { shieldsSystem } from "./shields";
 import { soldierSystem } from "./soldiers";
+import { spawnGuardFxSystem } from "./spawn-guard-fx";
 
-/** The soldiers, then their riot shields (Phase 4: drawn at the rigs' off hands, after their bearers). */
-export const SOLDIER_SYSTEMS: readonly SystemFactory[] = [soldierSystem, shieldsSystem];
+/** The soldiers, then their riot shields (Phase 4: drawn at the rigs' off hands, after their bearers), then the halo of their spawn protection. */
+export const SOLDIER_SYSTEMS: readonly SystemFactory[] = [soldierSystem, shieldsSystem, spawnGuardFxSystem];
