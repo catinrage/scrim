@@ -7,7 +7,8 @@
  * - on the screen: the point under it (the nadir), where a grenade let go of now would strike and how long it falls
  *   (sim/drone/drop.ts `dropArc`), its pilot (on screen, or an arrow at the edge toward it), and a bracket round each
  *   enemy its camera sees now (sim/drone/spot.ts `droneSees`: what it spots for the team);
- * - its warnings: the link weak or going, the battery low, the pilot's body hit, nothing left to drop.
+ * - its warnings: the link weak or going, the battery low, the pilot's body hit, nothing left to drop;
+ * - its night vision on (N).
  */
 import type { Camera } from "../client/camera";
 import type { Interpolator, Pose } from "../client/interpolate";
@@ -78,6 +79,8 @@ export interface DroneFeedModel {
   warnings: string[];
   /** The link's static (0..1): the HUD flickers with it. */
   static: number;
+  /** Its feed's night vision is on (N): the HUD's NV chip. */
+  nv: boolean;
 }
 
 /** Below this share of battery, a warning. */
@@ -188,5 +191,6 @@ export function droneFeedModel(sim: Sim, f: FeedState | null, localId: number, c
     falling,
     warnings,
     static: f.static,
+    nv: f.nv,
   };
 }

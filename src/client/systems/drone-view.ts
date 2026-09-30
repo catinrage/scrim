@@ -8,7 +8,10 @@
  * - the feed's look over everything (glsl/post.ts `droneFeed`): sensor noise, the colour split, scanlines; the
  *   static rising as the link weakens (its `signal`); a camera's gain lifting the night; a flash of snow as the feed
  *   comes up, and a burst of it as the link is lost — then back to the soldier. What the soldier's own eyes wear (night
- *   vision, a mask, gas, fire) is not the feed's: those looks are off while it is up.
+ *   vision, a mask, gas, fire) is not the feed's: those looks are off while it is up;
+ * - the feed's own night vision (N while flying: the drone's `nv`, sim/drone/fly.ts): the soldier's night-vision look
+ *   (glsl/post.ts nightVision — green phosphor, the dark amplified, grain, lights blooming; no tube's round field on a
+ *   camera) inside the feed's, a flare as it comes on, the camera's own gain off meanwhile.
  *
  * `feedOf(ctx)` is what the HUD reads (ui/drone-feed.ts). Registers `__echo.ext.drone` (see client/drone-debug.ts).
  */
@@ -21,6 +24,7 @@ import { DRONE_LOOKS, type DroneLook } from "../looks/drone-looks";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { registerDebug } from "../debug-ext";
+import { NV_BLOOM_THRESHOLD } from "./kit-view";
 
 /** What the local player's drone feed is now (null: it flies none). */
 export interface FeedState {
@@ -34,10 +38,16 @@ export interface FeedState {
   /** The link's static, 0..1 (eased), and seconds since the feed came up. */
   static: number;
   since: number;
+  /** Its night vision is on (the drone's `nv`), and how far the view shows it, 0..1 (eased). */
+  nv: boolean;
+  nvShown: number;
 }
 
-/** Seconds the feed takes to come up and the snow's flash as it does; the burst of snow as the link is lost. */
-export const FEED = { rise: 0.35, flash: 0.28, cut: 0.7 } as const;
+/**
+ * Seconds the feed takes to come up and the snow's flash as it does; the burst of snow as the link is lost; how fast
+ * its night vision follows the switch (1/s) and how long its warm-up flare lasts (s).
+ */
+export const FEED = { rise: 0.35, flash: 0.28, cut: 0.7, nvFollow: 16, nvFlare: 0.4 } as const;
 
 let current: FeedState | null = null;
 
@@ -70,6 +80,10 @@ export function droneViewSystem(): ClientSystem {
   /** Seconds of the cut's snow left (the link lost), and of the feed's coming-up flash. */
   let cut = 0;
   let flash = 0;
+  /** Its night vision: on last frame, shown (eased), seconds of its warm-up flare left. */
+  let nvWas = false;
+  let nvShown = 0;
+  let nvFlare = 0;
   const offs: (() => void)[] = [];
 
   const release = (ctx: ClientContext): void => {
@@ -89,7 +103,7 @@ export function droneViewSystem(): ClientSystem {
     attach(ctx) {
       registerDebug("drone", {
         /** The local player's feed now (null: it flies nothing). */
-        feed: () => (current ? { id: current.e.id, mode: current.e.mode, x: current.pose.x, y: current.pose.y, z: current.pose.z, up: current.up, static: current.static, signal: current.e.signal, battery: current.e.battery, bombs: current.e.bombs, hp: current.e.hp } : null),
+        feed: () => (current ? { id: current.e.id, mode: current.e.mode, x: current.pose.x, y: current.pose.y, z: current.pose.z, up: current.up, static: current.static, signal: current.e.signal, battery: current.e.battery, bombs: current.e.bombs, hp: current.e.hp, nv: current.nv } : null),
         /** Every drone in the world. */
         drones: () => ctx.sim.world.all(DRONE).map((e) => ({ id: e.id, def: e.def, mode: e.mode, x: e.x, y: e.y, z: e.z, pilot: e.seats[0] ?? -1, owner: e.owner, battery: e.battery, bombs: e.bombs, hp: e.hp, signal: e.signal, station: e.station })),
       });
@@ -110,13 +124,20 @@ export function droneViewSystem(): ClientSystem {
       cut = Math.max(0, cut - dt);
       cutLeft = cut;
       flash = Math.max(0, flash - dt);
+      nvFlare = Math.max(0, nvFlare - dt);
       const e = pilotedDrone(ctx);
       if (!e) {
         if (active) release(ctx);
         up = Math.max(0, up - dt / FEED.rise);
         current = null;
+        nvWas = false;
+        nvShown = 0;
         return;
       }
+      const nv = e.nv === true;
+      if (nv && !nvWas) nvFlare = FEED.nvFlare;
+      nvWas = nv;
+      nvShown += ((nv ? 1 : 0) - nvShown) * Math.min(1, dt * FEED.nvFollow);
       const look = DRONE_LOOKS.get(e.def);
       frame.interp.pose(e.id, e.x, e.y, e.z, e.angle, frame.alpha, pose);
       const shows = feedShows(e);
@@ -146,7 +167,7 @@ export function droneViewSystem(): ClientSystem {
       cam.lookAhead = LOOK_AHEAD + (look.feed.lean - LOOK_AHEAD) * up;
       cam.lookAheadMax = LOOK_AHEAD_MAX + (look.feed.leanMax - LOOK_AHEAD_MAX) * up;
       active = true;
-      current = { e, look, pose, up, static: noise, since };
+      current = { e, look, pose, up, static: noise, since, nv, nvShown };
     },
     draw(ctx, _frame, out) {
       const p = out.post;
@@ -156,7 +177,8 @@ export function droneViewSystem(): ClientSystem {
       const k = smooth(f.up);
       p.feed = Math.max(p.feed ?? 0, k);
       p.feedStatic = Math.max(p.feedStatic ?? 0, f.static);
-      p.feedGain = Math.max(p.feedGain ?? 0, (f.look.feed.nightGain - 1) * darkness(ctx.settings.timeOfDay) * k);
+      // The camera's gain lifts the night — not through its night vision, which amplifies the dark itself.
+      p.feedGain = Math.max(p.feedGain ?? 0, (f.look.feed.nightGain - 1) * darkness(ctx.settings.timeOfDay) * k * (1 - f.nvShown));
       if (flash > 0) p.feedCut = Math.max(p.feedCut ?? 0, (flash / FEED.flash) * 0.85);
       // The feed is a screen, not the soldier's eyes: what those wear does not show on it.
       if (k > 0.5) {
@@ -166,6 +188,13 @@ export function droneViewSystem(): ClientSystem {
         p.gas = 0;
         p.burn = 0;
         p.bloomThreshold = 1;
+      }
+      // Its own night vision: the tube's picture inside the feed's look, lights blooming hard, a flare as it comes on.
+      const v = f.nvShown * k;
+      if (v > 0.001) {
+        p.nv = Math.max(p.nv ?? 0, v);
+        p.bloomThreshold = Math.min(p.bloomThreshold ?? 1, 1 + (NV_BLOOM_THRESHOLD - 1) * v);
+        if (nvFlare > 0) p.nvFlare = Math.max(p.nvFlare ?? 0, (nvFlare / FEED.nvFlare) ** 2 * 0.6 * k);
       }
     },
     dispose() {

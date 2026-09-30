@@ -9,7 +9,7 @@
  *   there, the fall's line and its seconds; what the clamp holds (its grenades, lit), and whether it may drop;
  * - its pilot (a diamond, "PILOT" and the distance; an arrow at the edge when off screen); a bracket round each enemy
  *   its camera sees (spotted for the team);
- * - its warnings, amber or red, and the keys.
+ * - its warnings, amber or red, and the keys; NV lit while its night vision is on (N).
  *
  * It flickers a little as the link breaks up. Hidden while there is no feed.
  */
@@ -19,7 +19,7 @@ import type { DroneFeedModel } from "./drone-feed-model";
 const MARKUP = `
 <div class="drone-feed" aria-hidden="true" hidden>
   <canvas class="df-canvas" data-ui="canvas"></canvas>
-  <div class="df-rec"><span class="df-dot"></span><span class="df-rec-label">REC</span><span class="df-time" data-ui="time">00:00</span></div>
+  <div class="df-rec"><span class="df-nv" data-ui="nv">NV</span><span class="df-dot"></span><span class="df-rec-label">REC</span><span class="df-time" data-ui="time">00:00</span></div>
   <p class="df-cam" data-ui="cam"></p>
   <div class="df-side">
     <div class="df-row">
@@ -52,7 +52,7 @@ const MARKUP = `
   </div>
   <p class="df-warn" data-ui="warn"></p>
   <p class="df-lost" data-ui="lost">Signal lost</p>
-  <p class="df-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly <span class="df-sep"></span><kbd class="kbd-wide">Wheel</kbd> height <span class="df-sep"></span><kbd class="kbd-wide">LMB</kbd> drop <span class="df-sep"></span><kbd>E</kbd> back to soldier</p>
+  <p class="df-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly <span class="df-sep"></span><kbd class="kbd-wide">Wheel</kbd> height <span class="df-sep"></span><kbd class="kbd-wide">LMB</kbd> drop <span class="df-sep"></span><kbd>N</kbd> night vision <span class="df-sep"></span><kbd>E</kbd> back to soldier</p>
 </div>`;
 
 const AMBER = "255, 179, 92";
@@ -81,7 +81,7 @@ export class DroneFeedView {
     mount.append(this.root);
     this.canvas = part<HTMLCanvasElement>(this.root, "canvas");
     this.g = this.canvas.getContext("2d");
-    for (const name of ["time", "cam", "batt-fill", "batt", "batt-time", "bars", "dist", "reach", "hull-fill", "hull", "speed", "alt", "bombs", "drop", "warn"]) this.p[name] = part(this.root, name);
+    for (const name of ["time", "cam", "batt-fill", "batt", "batt-time", "bars", "dist", "reach", "hull-fill", "hull", "speed", "alt", "bombs", "drop", "warn", "nv"]) this.p[name] = part(this.root, name);
     this.bars = [...this.p.bars!.querySelectorAll("i")] as HTMLElement[];
   }
 
@@ -153,6 +153,8 @@ export class DroneFeedView {
     w.text(p.warn!, m.warnings.join("  ·  "));
     this.root.classList.toggle("has-warn", m.warnings.length > 0);
     this.root.classList.toggle("is-rec", Math.floor(time * 1.4) % 2 === 0);
+    // Night vision on (N): its chip lit.
+    this.root.classList.toggle("is-nv", m.nv);
   }
 
   private paint(m: DroneFeedModel, width: number, height: number, time: number): void {
