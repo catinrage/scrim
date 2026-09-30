@@ -107,21 +107,18 @@ struct Tile { float height; float variant; int floorMat; int wallMat; int flags;
  * as rock.
  */
 Tile tileAt(ivec2 t) {
-  Tile ti;
-  if (t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y)) {
-    vec4 e = texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0);
-    int eb = int(e.b * 255.0 + 0.5);
-    ti.height = MAX_H; ti.variant = e.g; ti.floorMat = eb >> 4; ti.wallMat = eb & 15;
-    ti.flags = int(e.a * 255.0 + 0.5) & ${TILE_FLAG.Trim};
-    return ti;
-  }
-  vec4 v = texelFetch(uTiles, t, 0);
-  ti.height = floor(v.r * 255.0 + 0.5) / HEIGHT_UNITS;
-  ti.variant = v.g;
+  // One fetch either way (FXC inlines every tileAt: one texel read in each copy, not two): inside the map the
+  // clamped tile is the tile itself.
+  bool outside = t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y);
+  vec4 v = texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0);
   int b = int(v.b * 255.0 + 0.5);
+  int flags = int(v.a * 255.0 + 0.5);
+  Tile ti;
+  ti.height = outside ? MAX_H : floor(v.r * 255.0 + 0.5) / HEIGHT_UNITS;
+  ti.variant = v.g;
   ti.floorMat = b >> 4;
   ti.wallMat = b & 15;
-  ti.flags = int(v.a * 255.0 + 0.5);
+  ti.flags = outside ? flags & ${TILE_FLAG.Trim} : flags;
   return ti;
 }
 
@@ -146,16 +143,29 @@ vec2 hash2(ivec2 c) {
 }
 float hashF(vec2 p) { return hash1(ivec2(floor(p))); }
 
+/**
+ * hashU and hashI2 four at a time, bit for bit: lane k is hashI2(ivec2(x[k], y[k])). The noises hash their four
+ * lattice corners through one of these: ANGLE's D3D compiler (FXC) pays for every instruction of a program, and
+ * nearly superlinearly, and a vector instruction costs it what a scalar one does.
+ */
+uvec4 hashU4(uvec4 x) {
+  x ^= x >> 16u; x *= 0x7feb352du;
+  x ^= x >> 15u; x *= 0x846ca68bu;
+  x ^= x >> 16u;
+  return x;
+}
+uvec4 hashI2v(ivec4 x, ivec4 y) { return hashU4(uvec4(x) * 1597334677u ^ hashU4(uvec4(y) + 0x9e3779b9u)); }
+/** hashI2 at the corners of the lattice cell at c: c, c + (1, 0), c + (0, 1), c + (1, 1). */
+uvec4 hashCorners(ivec2 c) { return hashI2v(ivec4(c.x, c.x + 1, c.x, c.x + 1), ivec4(c.y, c.y, c.y + 1, c.y + 1)); }
+/** hash1 at the corners of the lattice cell at c (hashCorners' order). */
+vec4 hash1x4(ivec2 c) { return vec4(hashCorners(c)) * (1.0 / 4294967296.0); }
+
 float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  ivec2 c = ivec2(i);
-  float a = hash1(c);
-  float b = hash1(c + ivec2(1, 0));
-  float d = hash1(c + ivec2(0, 1));
-  float e = hash1(c + ivec2(1, 1));
-  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+  vec4 h = hash1x4(ivec2(i));
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
 }
 
 /** Gradient noise, roughly in [-1, 1]. */
@@ -163,11 +173,14 @@ float gnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  ivec2 c = ivec2(i);
-  vec2 ga = hash2(c) * 2.0 - 1.0;
-  vec2 gb = hash2(c + ivec2(1, 0)) * 2.0 - 1.0;
-  vec2 gc = hash2(c + ivec2(0, 1)) * 2.0 - 1.0;
-  vec2 gd = hash2(c + ivec2(1, 1)) * 2.0 - 1.0;
+  // hash2 at the four corners: the low and the high halves of their hashes.
+  uvec4 h = hashCorners(ivec2(i));
+  vec4 lo = vec4(h & 0xffffu) * (1.0 / 65535.0);
+  vec4 hi = vec4(h >> 16u) * (1.0 / 65535.0);
+  vec2 ga = vec2(lo.x, hi.x) * 2.0 - 1.0;
+  vec2 gb = vec2(lo.y, hi.y) * 2.0 - 1.0;
+  vec2 gc = vec2(lo.z, hi.z) * 2.0 - 1.0;
+  vec2 gd = vec2(lo.w, hi.w) * 2.0 - 1.0;
   float va = dot(ga, f);
   float vb = dot(gb, f - vec2(1.0, 0.0));
   float vc = dot(gc, f - vec2(0.0, 1.0));
@@ -197,10 +210,12 @@ vec3 voronoi(vec2 p) {
   for (int j = -1; j <= 1 + LOOP_ZERO; j++) {
     for (int i = -1; i <= 1 + LOOP_ZERO; i++) {
       ivec2 c = ivec2(n) + ivec2(i, j);
-      vec2 o = hash2(c) * 0.8 + 0.1;
+      // hash2(c) and hash1(c + (19, 71)) in one go.
+      uvec4 h = hashI2v(ivec4(c.x, c.x + 19, 0, 0), ivec4(c.y, c.y + 71, 0, 0));
+      vec2 o = vec2(float(h.x & 0xffffu), float(h.x >> 16u)) * (1.0 / 65535.0) * 0.8 + 0.1;
       vec2 r = vec2(float(i), float(j)) + o - f;
       float d = dot(r, r);
-      if (d < f1) { f2 = f1; f1 = d; id = hash1(c + ivec2(19, 71)); }
+      if (d < f1) { f2 = f1; f1 = d; id = float(h.y) * (1.0 / 4294967296.0); }
       else if (d < f2) { f2 = d; }
     }
   }
