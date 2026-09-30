@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { MINES } from "../src/sim/content";
+import { ITEMS, MINES } from "../src/sim/content";
 import { MINE, mines, type MineEntity } from "../src/sim/deployables/mine";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { knows } from "../src/sim/deployables/spotting";
@@ -196,25 +196,36 @@ describe("the tripwire", () => {
 });
 
 describe("clearing a mine", () => {
-  test("a round aimed down at it strikes it and it goes off where it lies; a level round passes over it", () => {
+  test("rounds pass a land mine by (the playtest), AP or AT: aimed right down at it, nothing is hit and it stays", () => {
+    for (const def of ["ap-mine", "at-mine"]) {
+      const sim = rangeSim({ rules: { infiniteAmmo: true } });
+      const planter = sapper(sim, def, 5, 4.5);
+      const m = plant(sim, planter, 0, 1.5, 2.5);
+      planter.x = 40;
+      const shooter = addAt(sim, 14, 4.5, { team: 1, primary: "carbine" });
+      shooter.drawTimer = 0;
+      // Aimed at its middle (what the cursor on it sent before): the round goes into the dirt under it.
+      const log = runTicks(sim, ticks(0.6), (i) => new Map([[shooter.id, cmd({ aimAngle: Math.PI, aimDist: shooter.x - m.x, aimZ: 0.03, buttons: i % 8 === 0 ? BUTTON.Fire : 0 })]]));
+      expect(of(log, "shot").length).toBeGreaterThan(1);
+      expect(of(log, "mineHit")).toHaveLength(0);
+      expect(of(log, "explode")).toHaveLength(0);
+      expect(m.dead).toBe(false);
+      expect(m.hp).toBe(MINES.get(def).body.hp);
+    }
+  });
+
+  test("a tripwire's box is shot: a round aimed at it strikes it and it goes off; a level round passes under it", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
-    const planter = sapper(sim, "ap-mine", 5, 4.5);
-    const m = plant(sim, planter, 0, 1.5);
-    planter.x = 40;
-    const shooter = addAt(sim, 14, 4.5, { team: 1, primary: "carbine" });
+    const planter = sapper(sim, "tripwire", 30, 7);
+    const m = plant(sim, planter, Math.PI / 2, 1, 1.4);
+    planter.x = 60;
+    const shooter = addAt(sim, 30, 3, { team: 1, primary: "carbine", aim: Math.PI / 2 });
     shooter.drawTimer = 0;
-    // Level, chest to chest: over it.
-    const over = hold(sim, shooter.id, cmd({ aimAngle: Math.PI, aimDist: 8, buttons: BUTTON.Fire }), TICK_DT);
-    expect(of(over, "mineHit")).toHaveLength(0);
-    hold(sim, shooter.id, cmd({ aimAngle: Math.PI }), 0.3);
-    // Aimed at it (the client sends the aim point's height when the cursor is on a mine).
-    const log = runTicks(sim, ticks(0.4), (i) => new Map([[shooter.id, cmd({ aimAngle: Math.PI, aimDist: shooter.x - m.x, aimZ: 0.03, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
-    const hit = of(log, "mineHit")[0]!;
-    expect(hit).toMatchObject({ entityId: m.id, attackerId: shooter.id, source: "carbine", hpLeft: 0 });
-    const boom = of(log, "explode")[0]!;
-    // A shot mine does not leap: it bursts in the dirt.
-    expect(boom.z).toBeLessThan(0.05);
-    expect(boom.ownerId).toBe(planter.id);
+    const d = Math.hypot(m.x - shooter.x, m.y - shooter.y);
+    const at = Math.atan2(m.y - shooter.y, m.x - shooter.x);
+    const log = runTicks(sim, ticks(0.4), (i) => new Map([[shooter.id, cmd({ aimAngle: at, aimDist: d, aimZ: m.z, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+    expect(of(log, "mineHit")[0]).toMatchObject({ entityId: m.id, attackerId: shooter.id, source: "carbine", hpLeft: 0 });
+    expect(of(log, "explode").map((x) => x.grenadeId)).toEqual([m.id]);
   });
 
   test("a blast sets off the mines round it, one after another", () => {
@@ -256,17 +267,25 @@ describe("who knows where a mine is", () => {
 });
 
 describe("how many a soldier keeps out", () => {
-  test("AP mines: three at most, a fourth takes the oldest's place", () => {
+  test("no cap (the playtest): as many as it carries — with infinite ammo, five AP mines all stay out", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = sapper(sim, "ap-mine", 5, 4.5);
     const placed: number[] = [];
-    for (const x of [5, 7.5, 10, 12.5]) {
+    for (const x of [5, 7.5, 10, 12.5, 15]) {
       s.x = x;
       placed.push(plant(sim, s, 0, 1, 1.6).id);
       hold(sim, s.id, cmd(), 0.6);
     }
-    expect(mines(sim).map((m) => m.id)).toEqual(placed.slice(1));
+    expect(mines(sim).map((m) => m.id)).toEqual(placed);
     expect(held(s)!.def).toBe("ap-mine");
+  });
+
+  test("no cap on tripwires or AT mines either; the mines' 2 m spacing still holds", () => {
+    for (const d of ["ap-mine", "at-mine", "tripwire", "satchel"]) {
+      const f = ITEMS.get(d).fire;
+      expect(f && "maxOwned" in f ? f.maxOwned : undefined).toBeUndefined();
+    }
+    for (const d of MINES.all) expect(d.spacing).toBe(2);
   });
 
   test("every mine definition resolves: its payload, its trigger, a kind that places it", () => {

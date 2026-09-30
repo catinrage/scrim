@@ -2,8 +2,8 @@
  * The satchel charge and the flare (ROADMAP Phase 5; content/deployables.ts):
  * a satchel thrown sticks where it lands and waits; Alt with it in hand, or V
  * with anything in hand, sets off every one of its owner's (not a grenade in
- * flight, not another soldier's) — a big blast credited with its icon; two
- * out at most. A flare thrown lit burns 40 s where it comes to rest; from dusk
+ * flight, not another soldier's) — a big blast credited with its icon; as
+ * many out as it throws (no cap). A flare thrown lit burns 40 s where it comes to rest; from dusk
  * on, the enemies standing in its light are spotted for the thrower's team
  * (not by day, not behind a wall, not its own side).
  */
@@ -90,16 +90,18 @@ describe("the satchel charge", () => {
     expect(satchels(sim).map((c) => c.owner)).toEqual([other.id]);
   });
 
-  test("five out at most: a sixth takes the oldest's place", () => {
+  test("no cap (the playtest): with infinite ammo, seven thrown are seven waiting, and Alt sets off all seven", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = carrier(sim, "satchel", 5, 4.5);
     const ids: number[] = [];
-    for (const d of [2.5, 3.5, 4.5, 5.5, 6.5, 7.5]) {
+    for (const d of [2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5]) {
       toss(sim, s, 0, d);
       ids.push(sim.world.all(PROJECTILE).at(-1)!.id);
       hold(sim, s.id, cmd(), 0.9);
     }
-    expect(satchels(sim).map((c) => c.id)).toEqual(ids.slice(1));
+    expect(satchels(sim).map((c) => c.id)).toEqual(ids);
+    const log = hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), TICK_DT * 2);
+    expect(of(log, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 7 })]);
   });
 });
 

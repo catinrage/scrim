@@ -343,7 +343,7 @@ export interface ThrowAction {
   /** s until the next one is in hand. */
   readonly redraw: number;
   // appended (Phase 5: the satchel charge)
-  /** The most of what it throws a soldier has out at once (a satchel waiting for its detonator): another takes the oldest's place. */
+  /** The most of what it throws a soldier has out at once: another takes the oldest's place (absent: no cap — satchels). */
   readonly maxOwned?: number;
 }
 
@@ -363,8 +363,8 @@ export interface DeployAction {
   readonly reach: number;
   /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
-  /** The most of these a soldier has placed at once: another takes the place of the oldest. */
-  readonly maxOwned: number;
+  /** The most of these a soldier has placed at once: another takes the place of the oldest (absent: no cap — mines). */
+  readonly maxOwned?: number;
   /** It seats its owner at once (the drone: phase 7). */
   readonly pilot?: boolean;
   // appended (Phase 6: equipment)
