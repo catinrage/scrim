@@ -25,6 +25,7 @@ import { OCC_ANGLES, OCC_TEX_ROWS } from "../occlusion-layout";
 import { WALLDIST_MAX } from "../level-textures";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
 import { EYE_HEIGHT } from "../../sim/types";
+import { LIGHT_ROWS } from "./light-rows";
 import { FOG } from "./lighting-fog";
 import { SUN } from "./lighting-sun";
 import { PALM } from "./palm";
@@ -69,57 +70,9 @@ float occReach(float row, vec2 dir) { return occRow(row, dir).r; }
 ${PALM}
 ${SUN}
 
-/**
- * One texel of a row: how lit (seen) a point \`dist\` from the origin (at height pz; the origin at hl) is. A
- * light's reach softens with distance; the eye's (row 0) is a crisp edge just past it, so a wall's face and the
- * floor at its foot stay seen.
- */
-float rowShadow(vec4 o, float dist, float hl, float pz, bool eye) {
-  float soft = 0.05 + dist * 0.025;
-  float vis = 1.0 - (eye ? smoothstep(o.r - 0.04, o.r + 0.3, dist) : smoothstep(o.r - soft * 0.4, o.r + soft, dist));
-  if (o.a > 0.0 && dist > o.g + 0.05) {
-    if (dist <= o.b) {
-      // Within the run (this texel's ray may leave it a little later than the point's own ray): the solid's top
-      // and anything above it are lit; anything lower is its far face or the floor at its foot, in its shadow.
-      vis *= smoothstep(o.a - 0.12, o.a - 0.02, pz);
-    } else {
-      // The ray from the light to this point, where it leaves the low run: below its top, it is blocked.
-      float zRay = hl + (pz - hl) * (o.b / dist);
-      vis *= smoothstep(-0.05, 0.05 + dist * 0.01, zRay - o.a);
-    }
-  }
-  return vis;
-}
-
-/**
- * How lit (seen) the point pos is from row \`row\`'s origin o, hl above the
- * floor (a light, or the eye for row 0): walls stop it, lower solids shade
- * what lies just beyond them. The two nearest texels are read and their
- * verdicts blended: blending the texels themselves would invent a low run
- * that is in neither (a thin phantom shadow along the edge of every crate's
- * shadow). client/sight.ts rowSeesAt() is the CPU reading.
- */
-float rowLight(float row, vec2 o, float hl, vec3 pos) {
-  vec2 d = pos.xy - o;
-  float dist = length(d);
-  if (dist < 1e-3) return 1.0;
-  float u = (atan(d.y, d.x) / TAU + 0.5) * OCC_ANGLES - 0.5;
-  float u0 = floor(u);
-  int y = int(row);
-  bool eye = y == 0;
-  float a = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
-  float b = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
-  return mix(a, b, u - u0);
-}
+${LIGHT_ROWS}
 
 ${SMOKE_LIGHT_READ}
-
-/** Shadow term of light i toward a point (its occlusion row). */
-float lightShadow(int i, vec3 pos) {
-  float row = uLightB[i].w;
-  if (row < 0.0) return 1.0;
-  return rowLight(row, uLightA[i].xy, uLightA[i].z, pos);
-}
 
 /** Ambient occlusion from the wall-distance field: wall bases, corners and narrow alleys darken. */
 float wallAO(vec3 pos) {

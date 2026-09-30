@@ -698,7 +698,8 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   written only while a light crosses smoke (`glsl/smoke-light.ts smokeRowTexel`; `client/smoke-light.ts smokeRow` is
   the CPU reference, the `smoke-lights` scenario compares them texel by texel).
 - **LIGHTING** (`glsl/lighting*.ts`, one module for floors, walls, entities and lit particles): `occRow(row, dir)`,
-  `occReach`, `lightShadow(i, pos)` (reads the two nearest texels and blends their shadows), `pointLights`,
+  `occReach`, `lightShadow(i, pos)` (reads the two nearest texels and blends their shadows; `glsl/light-rows.ts`, the
+  row reading every light loop shares — the rain's drops and splashes and the snow's flakes too, fix round), `pointLights`,
   `sunShadow(pos, n)` = roof × `sunMarch` (exact walk of the height field, soft penumbra) × `casterShadow`
   (`gSkipCaster`: a prop's own base), `roofAt`, `coveredAt`, `coverDepth`, `wallAO`, `ambientLight`, `shade`,
   `rowLight(row, origin, height, pos)` (a row read like a light's: the two nearest texels' verdicts), and the fog of
