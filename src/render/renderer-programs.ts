@@ -203,7 +203,8 @@ export class RendererPrograms implements ProgramRegistry {
   }
 
   timings(): ProgramTiming[] {
-    return this.builds.all().map((b) =>
+    // (Not the on-demand programs never asked for: they are built only if something draws with them.)
+    return this.builds.all().filter((b) => b.prewarm || b.state !== "idle").map((b) =>
       b.handle
         ? { label: b.label, ...b.handle.timing, firstFrame: b.firstFrame }
         : { label: b.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, firstFrame: b.firstFrame },

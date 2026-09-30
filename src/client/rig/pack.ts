@@ -194,6 +194,73 @@ export class QuadCover implements QuadBounds {
   }
 }
 
+/**
+ * Where the soldier shader hangs what a soldier wears on its back for what it carries (render/glsl/entity-soldier-kit.ts
+ * drawCarried: `po`): this far behind the chest and below it, along the torso's axes (body space).
+ */
+export const PACK_HANG = { back: 0.245, down: 0.035 } as const;
+
+/** A model's bounds in its frame (render/model-atlas.ts modelBounds). */
+export interface Bounds3 {
+  readonly min: readonly number[];
+  readonly max: readonly number[];
+}
+
+/**
+ * The 8 corners (body space, 24 numbers into `out`) of bounds `b` of what pose `p` wears on its back, placed as the
+ * soldier shader places it: at PACK_HANG off the chest, its frame along the torso's forward (up the spine, forward out
+ * of the chest), pitched with it, never rolled (render/glsl/model.ts drawModel's frame).
+ */
+export function packCorners(p: RigPose, b: Bounds3, out: number[]): number[] {
+  let ux = p.chest.x - p.pelvis.x;
+  let uy = p.chest.y - p.pelvis.y;
+  let uz = p.chest.z - p.pelvis.z + 1e-4;
+  const ul = Math.hypot(ux, uy, uz);
+  ux /= ul;
+  uy /= ul;
+  uz /= ul;
+  const w = p.chestForward;
+  const d = w.x * ux + w.y * uy + w.z * uz;
+  let fx = w.x - ux * d + 1e-4;
+  let fy = w.y - uy * d;
+  let fz = w.z - uz * d;
+  const fl = Math.hypot(fx, fy, fz);
+  fx /= fl;
+  fy /= fl;
+  fz /= fl;
+  const ox = p.chest.x - fx * PACK_HANG.back - ux * PACK_HANG.down;
+  const oy = p.chest.y - fy * PACK_HANG.back - uy * PACK_HANG.down;
+  const oz = p.chest.z - fz * PACK_HANG.back - uz * PACK_HANG.down;
+  // The model's frame: forward F, right R0 = (−sin yaw, cos yaw, 0), up F × R0.
+  const h = Math.hypot(fx, fy) || 1;
+  const rx = -fy / h;
+  const ry = fx / h;
+  const vx = -fz * ry;
+  const vy = fz * rx;
+  const vz = fx * ry - fy * rx;
+  for (let i = 0; i < 8; i++) {
+    const cx = i & 1 ? b.max[0]! : b.min[0]!;
+    const cy = i & 2 ? b.max[1]! : b.min[1]!;
+    const cz = i & 4 ? b.max[2]! : b.min[2]!;
+    out[i * 3] = ox + fx * cx + rx * cy + vx * cz;
+    out[i * 3 + 1] = oy + fy * cx + ry * cy + vy * cz;
+    out[i * 3 + 2] = oz + fz * cx + vz * cz;
+  }
+  return out;
+}
+
+const corners = new Array<number>(24).fill(0);
+
+/**
+ * Cover what pose `p` wears on its back (bounds `b`: a minigun's ammo pack, the flamethrower's tanks). The joints
+ * alone leave it out: the quad's back edge follows the rear foot, so the pack showed one step and was cut the next.
+ */
+export function coverPack(q: QuadCover, p: RigPose, b: Bounds3, pad: number): QuadCover {
+  packCorners(p, b, corners);
+  for (let i = 0; i < 8; i++) q.point(corners[i * 3]! * SX, corners[i * 3 + 1]! * SX, corners[i * 3 + 2]! * SZ, pad);
+  return q;
+}
+
 /** Cover every joint of a pose and both ends of its gun (world). */
 export function coverPose(q: QuadCover, p: RigPose, pad: number): QuadCover {
   q.bodyPoint(p.pelvis, pad).bodyPoint(p.chest, pad).bodyPoint(p.head, pad);

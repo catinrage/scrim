@@ -14,7 +14,7 @@ import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
-import { benchOptions, pickPrograms, runShaderBench } from "./client/boot/shader-bench";
+import { benchOptions, pickPrograms, postBootReport, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 
 BOOT.end("modules");
@@ -102,6 +102,9 @@ async function boot(): Promise<void> {
   };
   track();
   window.__echo = createDebugApi(game, report);
+  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built.
+  const bootPost = params.get("bootpost");
+  if (bootPost) postBootReport(report, bootPost);
   registerPerfDebug(game, r);
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {

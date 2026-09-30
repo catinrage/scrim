@@ -7,9 +7,10 @@
  *   kind Fire: white-hot out of the nozzle, cooling to orange and a sooty red as it flies and splashes) with a glow
  *   over every other one for the bloom; the jet of unburnt fuel out of the nozzle; one flickering, shadowed light
  *   along it (lighting the walls round it) and one where it splashes on a wall; heat haze along it; black smoke
- *   rolling off its far half and its splash; burning drops falling off it; embers where it splashes; scorch on the
- *   floor where it comes down and soot on the walls it strikes. A burst's first pulse flares at the nozzle. Let go,
- *   the blobs in flight fly on: the stream's tail.
+ *   rolling off its far half and its splash; burning drops falling off it; embers where it splashes, some left
+ *   glowing on the ground as they fade; splashes of burnt fuel on the floor where it comes down (long the way it
+ *   flew, flung into fingers and drops: they build up into a charred smear where it dwells) and soot on the walls it
+ *   strikes. A burst's first pulse flares at the nozzle. Let go, the blobs in flight fly on: the stream's tail.
  * - **The pilot light**, while it is in hand with fuel and not pouring: a small flame at the nozzle, and a faint
  *   light by night.
  *
@@ -43,9 +44,16 @@ import { blobAt, lifeOf, smokeAt, wallSoot, type Blob, type BlobAt, type SmokeAt
 const POURING = 0.08;
 /** Most blobs a stream keeps (its life's worth at its rate, and its smoke's, with room). */
 const MAX_BLOBS = 180;
-/** Floor scorch: at least this far (m) from the last, or this long (s) after it; wall soot the same. */
+/** Wall soot: at least this far (m) from the last, or this long (s) after it. */
 const SCORCH_GAP = 0.45;
 const SCORCH_EVERY = 0.35;
+/**
+ * A splash of burnt fuel on the floor where a blob came down (render/glsl/burn-mark.ts `fuelSplash`): at least SPLASH.gap
+ * m from the last or SPLASH.every s after it, its size (m), how long along the way it flew, how far its leading
+ * edge is flung into fingers, how opaque (× the look's scorch: the splashes build up where the stream dwells); a
+ * resting ember left glowing by one splash in `embers`.
+ */
+const SPLASH = { gap: 0.16, every: 0.1, size: [0.16, 0.3], stretch: [1.25, 1.8], fingers: [0.4, 1], alpha: [0.55, 0.85], embers: 0.6 } as const;
 
 interface Stream {
   item: string;
@@ -178,6 +186,12 @@ export function streamsSystem(): ClientSystem {
       if (b.what === "body" || !seenByEye(ctx, owner, team, b.ex, b.ey, b.ez + 0.3)) continue;
       const sparks = budgeted(ctx.glow, rng.next() < 0.5 ? 2 : 1, TIER.Cosmetic);
       for (let i = 0; i < sparks; i++) ctx.glow.spawn({ x: b.ex, y: b.ey, z: b.ez + 0.1, vx: b.nx * 1.5 + rng.range(-1, 1), vy: b.ny * 1.5 + rng.range(-1, 1), vz: rng.range(0.8, 2.4), life: rng.range(0.4, 0.9), size: rng.range(0.012, 0.022), color: [3.6, 1.2, 0.3], kind: GLOW_KIND.Spark, stretch: 0.02, gravity: 2, drag: 1, walls: true, restitution: 0.3 });
+      // An ember left glowing on the ground, fading as it cools.
+      if (b.nz > 0.5 && budgeted(ctx.glow, rng.next() < SPLASH.embers ? 1 : 0, TIER.Cosmetic) > 0) {
+        const life = rng.range(1.2, 2.8);
+        const k = rng.range(0.7, 1.2);
+        ctx.glow.spawn({ x: b.ex + b.c * rng.range(-0.1, 0.35) + rng.range(-0.12, 0.12), y: b.ey + b.s * rng.range(-0.1, 0.35) + rng.range(-0.12, 0.12), z: b.ez + 0.012, life, size: rng.range(0.01, 0.019), color: [2.9 * k, 0.85 * k, 0.16 * k], kind: GLOW_KIND.Spark, fadeIn: 0.05, fadeOut: life * 0.8 });
+      }
       mark(ctx, st, b, look, out.scorch);
     }
   };
@@ -194,8 +208,19 @@ export function streamsSystem(): ClientSystem {
       st.soot.t = time;
       return;
     }
-    if (time - st.scorch.t < SCORCH_EVERY && Math.hypot(b.ex - st.scorch.x, b.ey - st.scorch.y) < SCORCH_GAP) return;
-    decals.push({ x: b.ex, y: b.ey, z: b.ez, radius: rng.range(0.35, 0.55), rot: rng.range(0, 6.28), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: look.scorch * rng.range(0.6, 0.9), seed: rng.next() });
+    if (time - st.scorch.t < SPLASH.every && Math.hypot(b.ex - st.scorch.x, b.ey - st.scorch.y) < SPLASH.gap) return;
+    decals.push({
+      x: b.ex,
+      y: b.ey,
+      z: b.ez,
+      radius: rng.range(SPLASH.size[0], SPLASH.size[1]),
+      rot: Math.atan2(b.s, b.c) + rng.range(-0.25, 0.25),
+      kind: DECAL_KIND.FuelSplash,
+      color: SCORCH,
+      alpha: look.scorch * rng.range(SPLASH.alpha[0], SPLASH.alpha[1]),
+      seed: rng.next(),
+      p: [rng.range(SPLASH.stretch[0], SPLASH.stretch[1]), rng.range(SPLASH.fingers[0], SPLASH.fingers[1])],
+    });
     st.scorch.x = b.ex;
     st.scorch.y = b.ey;
     st.scorch.t = time;

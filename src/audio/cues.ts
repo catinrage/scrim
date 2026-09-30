@@ -504,6 +504,13 @@ const HANDLERS: Handlers = {
     const local = e.soldierId === w.localId || e.targetId === w.localId;
     out.push(cue("taser", e.x, e.y, { z: e.z, weapon: e.item, variant: e.probes ? "probes" : "drive", amount: e.hold, local, source: e.targetId }));
   },
+  // A blow turned away by spawn protection (sim/spawn-guard.ts): a round whines off the body when its tracer gets
+  // there; the rest glance off silently (the looks' spark shows it).
+  deflect(e, w, out) {
+    if (e.damageType !== "bullet" && e.damageType !== "pellet") return;
+    const local = e.soldierId === w.localId || e.attackerId === w.localId;
+    out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.source, local, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
+  },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
