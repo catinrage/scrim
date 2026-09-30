@@ -97,8 +97,9 @@ void main() {
   // Only the surface it was made on: a mark at the floor stays off a wall's top, and one on a crate top
   // stays on that crate.
   if (vZ >= 0.0 && abs(groundAt(vW) - vZ) > 0.12) discard;
-  // A blast's scorch and a splash of fuel stay on their side of a wall: not on the floor behind it.
-  if ((vKind == K_SCORCH || vKind == K_FUEL) && wallBetween(vC, vW)) discard;
+  // A blast's scorch stays on its side of a wall: not on the floor behind it. A splash of fuel too.
+  if (vKind == K_SCORCH && wallBetween(vC, vW)) discard;
+  if (vKind == K_FUEL && wallBetween(vC, vW)) discard;
   vec2 q = vQ;
   if (vKind == K_BURN) {
     // A segment of a laser's burn (burn-mark.ts), the union with the one before it: one line, no beads.
