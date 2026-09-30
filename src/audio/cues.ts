@@ -63,7 +63,9 @@ export type CueName =
   | "rustle"
   | "charge"
   | "toggle"
-  | "portal";
+  | "portal"
+  | "launch"
+  | "flyby";
 
 export interface Cue {
   name: CueName;
@@ -152,6 +154,10 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
   // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
   portal: { kind: "grenade", reach: r(5, 42), dur: 1.1, reverb: 0.3 },
+  // The launchers (Phase 5, audio/synth-launchers.ts): a rocket's whoosh-bang or a 40 mm's thunk, heard far as a shot is;
+  // a rocket tearing past the listener (audio/flyby.ts).
+  launch: { kind: "shot", reach: r(12, 140), dur: 2.4, reverb: 0.45 },
+  flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
 };
 
 export interface Point {
@@ -277,10 +283,13 @@ const HANDLERS: Handlers = {
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch(e, w, out) {
-    // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch.
-    if (lookOf(e.item)?.sound.launch !== "portal") return;
+    // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch; a
+    // rocket's whoosh-bang, a 40 mm's thunk (Phase 5).
+    const sound = lookOf(e.item)?.sound.launch;
+    if (!sound) return;
     const local = e.soldierId === w.localId;
-    out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+    if (sound === "portal") out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+    else out.push(cue("launch", e.x, e.y, { z: e.z, weapon: e.item, variant: sound, local, echo: true, source: e.soldierId }));
   },
   incoming: silent,
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with

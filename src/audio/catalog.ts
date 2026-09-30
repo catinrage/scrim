@@ -7,6 +7,7 @@
 import { ARSENAL_SOUNDS } from "./catalog-arsenal";
 import type { Cue, CueName } from "./cues";
 import { PISTOL_SOUNDS } from "./catalog-pistols";
+import { LAUNCHER_SOUNDS } from "./catalog-launchers";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -133,6 +134,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...ARSENAL_SOUNDS,
   // The pistols' own: the USP-S bare, bursts, the R8's hammer, fan and empties, the selector, the thread.
   ...PISTOL_SOUNDS,
+  // The launchers (Phase 5): their launches, reloads, a rocket passing, their blasts (catalog-launchers.ts).
+  ...LAUNCHER_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

@@ -34,6 +34,7 @@ import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
+import { Flybys } from "./flyby";
 import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
@@ -70,6 +71,8 @@ export class AudioDirector implements CueWorld {
   readonly ringing = new Ringing(this.core);
   /** Rain, drips, splashes and thunder (weather round). */
   readonly weather = new WeatherSound(this.core);
+  /** Rockets tearing past the listener (Phase 5). */
+  private readonly flybys = new Flybys();
   localId = -1;
   private readonly weatherMix = emptyWeatherMix();
   private awnings: Point[] = [];
@@ -250,6 +253,7 @@ export class AudioDirector implements CueWorld {
   }
 
   private reset(): void {
+    this.flybys.reset();
     this.core.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
@@ -293,6 +297,7 @@ export class AudioDirector implements CueWorld {
     this.weather.update(this.weatherMix);
     this.core.setHush(this.weatherMix.hush);
     this.thunder(game);
+    this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, (cue) => void this.play(cue));
   }
 
   /** Each new lightning strike's thunder, delayed by its distance (343 m/s; slow motion stretches the wait). */

@@ -10,6 +10,7 @@ import type { Placement } from "./spatial";
 import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
 import { charge, toggle } from "./synth-mechanics";
 import { portal } from "./synth-portal";
+import { flyby, launch } from "./synth-launchers";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
 import {
@@ -69,6 +70,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   charge,
   toggle,
   portal,
+  launch,
+  flyby,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

@@ -12,6 +12,7 @@
 import { lookOf, type ShotVoice, type SoundLook } from "../client/looks";
 import type { AudioCore } from "./engine";
 import { between, wobble, type Recipe } from "./synth-kit";
+import { loadSound } from "./synth-launchers";
 
 /** The sound look of the item a cue is about (undefined: none, or an item without a look). */
 const soundOf = (item: string | null): SoundLook | undefined => lookOf(item)?.sound;
@@ -81,6 +82,12 @@ export const dryfire: Recipe = (c, out, t, cue) => {
 /** Reload keyframes: start (a rustle), magOut, magIn, shell, bolt (charging handle, slide, bolt, pump). */
 export const reload: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
+  // A launcher's reload sounds as its own (its look's `load`: audio/synth-launchers.ts).
+  const load = soundOf(cue.weapon)?.load;
+  if (load) {
+    loadSound(c, out, t, cue, load);
+    return;
+  }
   // A pistol's small parts click higher (its look's `light`).
   const light = soundOf(cue.weapon)?.reload?.light ?? 1;
   switch (cue.variant) {
