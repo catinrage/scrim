@@ -1,16 +1,20 @@
 /**
  * Solid soldiers (the playtest round; `rules.solidSoldiers`, on by default):
- * living soldiers can't walk through each other.
+ * living soldiers can't walk through each other — nor come closer than
+ * their personal spaces allow (`spacing`: the sum of their actors'
+ * `crowdRadius`, 0.8 m between two soldiers; the drawn soldier and its gun
+ * are wider than the 0.3 m body walls, props, cover and rounds meet).
  *
  * - **Moving** (sim/soldiers.ts `moveSoldier`, its bodies from Sim.bodiesNear):
  *   every other living soldier is a circle the mover slides round, like a
- *   pillar. Only the mover moves: nobody pushes anybody. A soldier already
- *   overlapping another — dropped on top of it by a spawn, a teleport or a
- *   portal's exit, or squeezed into it against a wall — may move away or
- *   along it but no deeper: that body counts only as big as the gap left
- *   (`bodyRadius`), so nobody pops out of anybody.
+ *   pillar, as big as their spacing needs (`bodyRadius`). Only the mover
+ *   moves: nobody pushes anybody. A soldier already closer to another than
+ *   their spacing — dropped beside it by a spawn, a teleport or a portal's
+ *   exit, or squeezed into it against a wall — may move away or along it
+ *   but no closer: that body counts only as big as the gap left, so nobody
+ *   pops out of anybody.
  * - **Separating** (`separateSoldiers`, once a tick after everyone has
- *   moved): overlapping living soldiers are eased apart along the line
+ *   moved): living soldiers closer than their spacing are eased apart along the line
  *   between them — two on top of each other, along the first of
  *   SEPARATE.tries ways round (from one their ids pick) with room for a
  *   body — each at most SEPARATE.step a tick, so the deepest overlap is
@@ -27,9 +31,10 @@ import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
 import type { SimContext } from "./context";
 import type { Soldier } from "./state";
+import { spacing } from "./teams/actors";
 
 export const SEPARATE = {
-  /** Most one soldier is moved apart from another in a tick (m): 2.56 m/s, a whole overlap (0.6 m) in five to eight ticks. */
+  /** Most one soldier is moved apart from another in a tick (m): 2.56 m/s, two on one spot (0.8 m) in ten or so ticks. */
   step: 0.04,
   /** An overlap smaller than this is touching (rounding): left alone (m). */
   slack: 1e-6,
@@ -37,16 +42,17 @@ export const SEPARATE = {
   tries: 8,
 } as const;
 
-type Body = Pick<Soldier, "x" | "y" | "radius">;
+type Body = Pick<Soldier, "x" | "y" | "radius" | "actor">;
 
 /**
- * How big living soldier `o` is to `s` moving: its radius, or — the two already overlapping — only what keeps them
- * from getting closer (their distance less `s`'s radius; zero or less on top of each other: nothing holds `s` back).
+ * How big living soldier `o` is to `s` moving (its circle's radius, `s`'s own being its body's): what keeps the two
+ * their spacing apart, or — already closer — only what keeps them from getting closer still (their distance less
+ * `s`'s radius; zero or less on top of each other: nothing holds `s` back).
  */
 export function bodyRadius(s: Body, o: Body): number {
   const d = Math.hypot(o.x - s.x, o.y - s.y);
-  const min = s.radius + o.radius;
-  return d < min - SEPARATE.slack ? d - s.radius : o.radius;
+  const min = spacing(s, o);
+  return (d < min - SEPARATE.slack ? d : min) - s.radius;
 }
 
 /** What a separating soldier must not be pushed into besides walls: the props and dummies round it (no soldiers). */
@@ -62,7 +68,7 @@ export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!;
       if (!b.alive) continue;
-      const min = a.radius + b.radius;
+      const min = spacing(a, b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;

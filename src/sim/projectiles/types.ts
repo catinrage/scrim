@@ -140,6 +140,13 @@ export interface BlastPayload {
   readonly tiles: number;
   /** Its bang: `deafened` on everyone near (none: silent to the ears). */
   readonly bang?: BangDef;
+  // appended (Phase 5: the tripwire's claymore, sim/projectiles/blast-cone.ts)
+  /**
+   * A directional blast (a claymore's fan of fragments): toward where it faces — the outward normal of what it went
+   * off on (`PayloadSource.nx, ny`: a tripwire's wall) — within `half` rad either side it reaches `reach` m, its damage
+   * falling off over that instead of its radius; everywhere else, its radius. Facing nowhere (no normal), a plain blast.
+   */
+  readonly cone?: { readonly half: number; readonly reach: number };
 }
 
 /** A flashbang's light (sim/projectiles/flash.ts): direct and reflected glare. */
