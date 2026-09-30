@@ -18,9 +18,10 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   into each push), the mouse turns its nose and leans the view to look ahead, the wheel moves the height it holds a
   metre a notch (7–14 m; it climbs to 10). It flies above every block, roof and palm; it never leaves the map.
 - **Handing back.** `E` (or `6`) returns control to the soldier at once; the drone flies home by itself and lands where
-  it rose from — a kit's lies there switched off until E picks it up (the kit is carried again; cleared after 90 s),
-  a station's docks on its pad (out of the world), charges (flat to full in 25 s) and has its clamp restocked. The
-  pilot dying or leaving sends it home the same way.
+  it rose from — a kit's goes back into its owner's kit by itself as it touches down, wherever the owner is, ready to
+  launch again (the gadgets playtest: `backInKit`; with its owner dead it lies there switched off until E picks it
+  up, cleared after 90 s), a station's docks on its pad (out of the world), charges (flat to full in 25 s) and has its
+  clamp restocked. The pilot dying or leaving sends it home the same way.
 - **Battery and link.** 75 s of flight. The radio reaches 60 m from the controller in the open, a fifth less for each
   wall between them (a roof over the pilot counts); the feed is clear to 60 % of that and breaks up past it (static,
   macro-blocks, slipped bands; "signal weak"); half a second beyond it the link is lost: the feed cuts to snow
@@ -86,7 +87,7 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
 | Path | What |
 | --- | --- |
 | `src/sim/drone/types.ts` | `DroneDef`, `DroneEntity` (mode, alt, battery, bombs, hp, signal, home, stick, drop, lean …), `StationEntity` |
-| `src/sim/drone/drone.ts` | the `drone` kind: `launchDrone`, the body, damage, `bringDown`, E to pick up, `pilotOf`, `droneEvent` |
+| `src/sim/drone/drone.ts` | the `drone` kind: `launchDrone`, the body, damage, `bringDown`, back in the kit (`backInKit`) or E to pick up, `pilotOf`, `droneEvent` |
 | `src/sim/drone/flight.ts` | `stepDrone`: launch, fly, home, land, idle, fall, wreck; the link each tick; `groundUnder` |
 | `src/sim/drone/fly.ts` | the "fly" seat control (the stick, the facing, the wheel, the drop, the kit's key) |
 | `src/sim/drone/link.ts`, `sky.ts` | the radio link (`wallsBetween`, `linkOf`); seeing down from the sky (`skyClear`, `canopiesOf`, `roofOver`) |

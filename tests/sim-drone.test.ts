@@ -1,8 +1,8 @@
 /**
  * The piloted quadcopter (docs/tracks/drone.md), its flight: the kit launches it and seats its pilot at once — a
  * remote seat, the body kneeling where it stood; the stick flies it with inertia, the wheel moves its height, it
- * faces where the pilot points; E (or the kit's key) hands control back and it flies home, lands and waits to be
- * picked up; a station's drone lifts off the table and docks back on it, charging; the battery runs out and the link
+ * faces where the pilot points; E (or the kit's key) hands control back and it flies home, lands and goes back into
+ * its owner's kit by itself (its owner dead: it waits to be picked up); a station's drone lifts off the table and docks back on it, charging; the battery runs out and the link
  * reaches only so far (less through walls); all of it deterministic.
  */
 import { describe, expect, test } from "bun:test";
@@ -14,7 +14,7 @@ import { linkOf, linkView, wallsBetween } from "../src/sim/drone/link";
 import { STATION_REACH, TABLE } from "../src/sim/drone/station";
 import { TICK_DT } from "../src/sim/types";
 import { drone, droneSim, drones, fly, flyFor, launchKit, pilotAt, station, STATION, WALL_X } from "./drone-fixtures";
-import { addAt, cmd, of, runTicks } from "./sim-fixtures";
+import { addAt, arm, cmd, of, runTicks } from "./sim-fixtures";
 
 const QUAD = DRONES.get("quad");
 
@@ -164,11 +164,44 @@ describe("handing control back", () => {
     // Its own legs again at once; the drone on its way home the same tick.
     expect(of(log, "drone").map((d) => d.what)).toEqual(["home"]);
     const after = runTicks(sim, 64 * 12, () => new Map([[s.id, cmd({ moveY: 0 })]]));
-    expect(of(after, "drone").map((d) => d.what)).toEqual(["descend", "land"]);
-    expect(e.mode).toBe("idle");
-    expect(e.x).toBeCloseTo(home.x, 1);
-    expect(e.y).toBeCloseTo(home.y, 1);
-    expect(e.z).toBeCloseTo(LEG, 6);
+    expect(of(after, "drone").map((d) => d.what)).toEqual(["descend", "land", "pickup"]);
+    const land = of(after, "drone").find((d) => d.what === "land")!;
+    expect(land.x).toBeCloseTo(home.x, 1);
+    expect(land.y).toBeCloseTo(home.y, 1);
+    expect(land.z).toBeCloseTo(LEG, 6);
+  });
+
+  test("landed, a kit's drone goes back into its owner's kit by itself — wherever the owner went — ready to fly again", () => {
+    const sim = droneSim();
+    const s = pilotAt(sim, 30.5, 20.5);
+    const e = launchKit(sim, s);
+    expect(s.items.find((it) => it.def === KIT)?.count).toBe(0);
+    flyFor(sim, s, fly(s, 1, 0), 3);
+    flyFor(sim, s, fly(s, 0, 0, BUTTON.Use), TICK_DT);
+    // The owner walks off meanwhile.
+    const log = runTicks(sim, 64 * 12, (i) => new Map([[s.id, cmd({ moveX: i < 64 * 2 ? -1 : 0 })]]));
+    expect(s.x).toBeLessThan(25);
+    expect(of(log, "drone").filter((d) => d.what === "pickup")).toEqual([expect.objectContaining({ droneId: e.id, by: s.id })]);
+    expect(drones(sim)).toHaveLength(0);
+    expect(s.items.find((it) => it.def === KIT)?.count).toBe(1);
+    // Ready: the kit raised, Fire held, and a drone is up again.
+    arm(sim, s, KIT);
+    const again = launchKit(sim, s);
+    expect(again.id).not.toBe(e.id);
+    expect(again.battery).toBeGreaterThan(QUAD.battery - 0.5);
+    expect(again.bombs).toBe(QUAD.bombs);
+    expect(s.seat).toBe(again.id);
+  });
+
+  test("under infinite ammo (the kit never used up) it packs into the kit its owner still carries", () => {
+    const sim = droneSim({ rules: { infiniteAmmo: true } });
+    const s = pilotAt(sim, 30.5, 20.5);
+    launchKit(sim, s);
+    flyFor(sim, s, fly(s, 1, 0), 2);
+    flyFor(sim, s, fly(s, 0, 0, BUTTON.Use), TICK_DT);
+    runTicks(sim, 64 * 10);
+    expect(drones(sim)).toHaveLength(0);
+    expect(s.items.filter((it) => it.def === KIT).map((it) => it.count)).toEqual([1]);
   });
 
   test("the kit's key hands control back as E does", () => {
@@ -183,18 +216,21 @@ describe("handing control back", () => {
     expect(e.mode).toBe("home");
   });
 
-  test("E by a drone lying where it landed picks it up: the kit is carried again", () => {
-    const sim = droneSim();
+  test("its owner dead, it lies where it landed, switched off: E by it picks it up — the kit is carried again", () => {
+    const sim = droneSim({ rules: { godMode: false, respawnDelay: 999 } });
     const s = pilotAt(sim, 30.5, 20.5);
     const e = launchKit(sim, s);
     flyFor(sim, s, fly(s, 1, 0), 3);
-    flyFor(sim, s, fly(s, 0, 0, BUTTON.Use), TICK_DT);
+    const killer = addAt(sim, 33.5, 20.5, { team: 1, aim: Math.PI, primary: "carbine" });
+    runTicks(sim, 64, () => new Map([[killer.id, cmd({ aimAngle: Math.PI, aimDist: 3, buttons: BUTTON.Fire })]]));
+    expect(s.alive).toBe(false);
     runTicks(sim, 64 * 12);
     expect(e.mode).toBe("idle");
-    const log = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Use : 0 })]]));
-    expect(of(log, "drone")).toEqual([expect.objectContaining({ what: "pickup", by: s.id })]);
+    const mate = addAt(sim, e.x - 1, e.y, { team: 0 });
+    const log = runTicks(sim, 2, (i) => new Map([[mate.id, cmd({ buttons: i === 0 ? BUTTON.Use : 0 })]]));
+    expect(of(log, "drone")).toEqual([expect.objectContaining({ what: "pickup", by: mate.id })]);
     expect(drones(sim)).toHaveLength(0);
-    expect(s.items.find((it) => it.def === KIT)?.count).toBe(1);
+    expect(mate.items.find((it) => it.def === KIT)?.count).toBe(1);
   });
 });
 
