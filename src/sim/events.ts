@@ -568,6 +568,12 @@ export interface SimEventMap {
    * shield's plate in the way, or the jolt killed it).
    */
   tase: { soldierId: number; targetId: number; item: string; x: number; y: number; z: number; hold: number; probes: boolean };
+  // appended (the playtest round: spawn protection, sim/spawn-guard.ts)
+  /**
+   * A blow struck soldier `soldierId` while its spawn protection held, and did nothing (a round glances off: the
+   * looks' deflect spark): who dealt it, with what, of which damage type, where it struck and the way it travelled.
+   */
+  deflect: { soldierId: number; attackerId: number; source: string; damageType: string; x: number; y: number; z: number; angle: number };
 }
 
 export type SimEventType = keyof SimEventMap;

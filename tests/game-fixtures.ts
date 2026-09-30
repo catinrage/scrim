@@ -72,6 +72,7 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
     buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "" }),
   };
   const input = new ScriptedInput();
-  const game = new Game(renderer as unknown as Renderer, input, opts);
+  // A headless game fights at once, as a bare sim does: no spawn protection unless the test asks for it.
+  const game = new Game(renderer as unknown as Renderer, input, { spawnProtection: 0, ...opts });
   return { game, renderer, input };
 }

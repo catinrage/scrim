@@ -16,6 +16,7 @@ import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
+import { gameSpawnProtection } from "../sim/spawn-guard";
 import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
@@ -73,6 +74,9 @@ export interface GameOptions {
   timeline?: StepTimer;
   /** Build the level's distance field while loading, a few ms a frame (loadFrame), not at once (the page's loading). */
   deferLevel?: boolean;
+  // appended (the playtest round: spawn protection, sim/spawn-guard.ts)
+  /** Seconds each spawn is protected (0: none); absent, its mode's, else SPAWN_PROTECTION (`gameSpawnProtection`). */
+  spawnProtection?: number;
 }
 
 /** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
@@ -236,7 +240,9 @@ export class Game implements ClientContext {
     const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
     const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};
     const data = timed.run("map-parse", () => parseMap(def));
-    this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs }));
+    // Every spawn protected a while (sim/spawn-guard.ts): the mode's time, else the game's; a bare sim has none.
+    const rules = { spawnProtection: opts.spawnProtection ?? gameSpawnProtection(modeById(mode)), ...rulesFrom(this.settings) };
+    this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules, ...teams, ...ffa, mode, ...knobs }));
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
     this.homeId = me.id;

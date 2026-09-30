@@ -36,6 +36,7 @@ import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
 import { actorOf } from "../teams/actors";
 import { guardBlow } from "../melee/shield";
+import { deflectBlow, guarded } from "../spawn-guard";
 import { armourShare, profileOf, resist } from "./profiles";
 import { applyStatus, type StatusBearer } from "./status";
 import type { DamageInfo } from "./types";
@@ -93,6 +94,8 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
+  // Protected after its spawn (sim/spawn-guard.ts): the blow is turned away whole.
+  if (guarded(victim)) return deflectBlow(ctx, victim, info);
   // A riot shield takes what it covers of a blow from where it stands (sim/melee/shield.ts): the rest reaches the body.
   const past = guardBlow(ctx, victim, info);
   if (!past) return 0;

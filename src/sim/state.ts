@@ -371,6 +371,13 @@ export interface Soldier {
    * or eye finds it, and nobody bumps into it; what hurts the hull hurts it as the hull's definition says.
    */
   hidden: boolean;
+
+  // --------------------------------------------- appended (the playtest round: spawn protection, sim/spawn-guard.ts)
+  /**
+   * Seconds of spawn protection left (0: none): from each spawn it counts down from `rules.spawnProtection`, and
+   * ends at once when it fires, throws or uses an item. While it lasts no blow hurts it and bots hold their fire.
+   */
+  spawnGuard: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -489,6 +496,13 @@ export interface SimRules {
    * (sim/items/reload.ts `spendRound`), so no reload is ever needed. Heat, spin and charge still apply.
    */
   noReloads: boolean;
+  // appended (the playtest round: spawn protection, sim/spawn-guard.ts)
+  /**
+   * Seconds a soldier is protected after each spawn (0: never): no blow hurts it until then, or until it attacks.
+   * A bare sim has none (tests and tools place soldiers and fight at once); the game gives its mode's, or
+   * SPAWN_PROTECTION (client/game.ts), and a mode may set its own (its `rules`).
+   */
+  spawnProtection: number;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -520,6 +534,7 @@ export const DEFAULT_RULES: SimRules = {
   dark: 0,
   gloom: 0,
   noReloads: false,
+  spawnProtection: 0,
 };
 
 export interface SimState {
@@ -731,6 +746,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     putAway: -1,
     lift: 0,
     hidden: false,
+    spawnGuard: 0,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);
