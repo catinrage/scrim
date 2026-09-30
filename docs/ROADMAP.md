@@ -188,8 +188,10 @@ run in parallel.
   another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
   bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
   squeezes eased apart a step a tick instead of popping, and bots steer round a soldier they are closing on —
-  `avoid`, keeping right head-on — before giving way; 5 v 5 for 3 × 3 min on each map: held up by a soldier never on
-  Dust Valley, 6 times on Dust Yard, the longest 1.1 s: `bun tools/crowd.ts`)
+  `avoid`, keeping right head-on — before giving way; then a personal space: soldiers keep 0.8 m apart, the actor's
+  `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
+  for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
+  `bun tools/crowd.ts`)
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
