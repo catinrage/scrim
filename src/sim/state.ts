@@ -452,6 +452,12 @@ export interface SimRules {
    * range (sim/dark-sight.ts `darkSightRange`) a soldier is seen only while it is lit — by bots, teams and the fog of war.
    */
   gloom: number;
+  // appended (the sandbox tools: sandbox panel › Rules, `?noreload=1`)
+  /**
+   * Magazines never run dry: a shot, a pellet's round, a launch or a pulse of fuel spends nothing
+   * (sim/items/reload.ts `spendRound`), so no reload is ever needed. Heat, spin and charge still apply.
+   */
+  noReloads: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -482,6 +488,7 @@ export const DEFAULT_RULES: SimRules = {
   wet: 0,
   dark: 0,
   gloom: 0,
+  noReloads: false,
 };
 
 export interface SimState {
