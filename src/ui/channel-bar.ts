@@ -44,6 +44,8 @@ const VERBS: Readonly<Record<string, string>> = { consume: "Using ", deploy: "Pl
 
 /** A wind-up's channel (sim/items/melee.ts: started by a melee action). */
 const WINDUP = "melee";
+/** A channel no longer than this (s) is a flick of the hands — a riot shield swung aside —, not something to wait on. */
+export const FLICK = 0.35;
 
 /** What the dial says of a broken channel, by the `busy` event's reason. */
 export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted" };
@@ -75,8 +77,9 @@ export function channelLabel(s: Pick<Soldier, "items">, what: string, item: stri
  */
 export function channelOf(s: Soldier, alpha = 1): ChannelModel | null {
   const b = s.busy;
-  // A blade's wind-up (a machete's chop, Phase 4) is a swing, not something to wait on: the dial stays out of it.
-  if (!b || !s.alive || b.what === WINDUP) return null;
+  // A blade's wind-up (a machete's chop, Phase 4) is a swing, not something to wait on, nor is a flick (a shield swung
+  // round: the mode callout says where it went): the dial stays out of them.
+  if (!b || !s.alive || b.what === WINDUP || b.total <= FLICK) return null;
   const left = Math.min(b.total, b.left + (1 - clamp01(alpha)) * TICK_DT);
   return {
     what: b.what,

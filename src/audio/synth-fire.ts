@@ -3,7 +3,7 @@
  * (`SoundLook.pin` "lighter", `shatter`, `vent`) and a flamethrower's burst starting and stopping (its loops are
  * audio/fire-loops.ts):
  *
- * - `ignite` by variant — "lighter": a lighter's wheel scraped over its flint, the click, the rag catching with a
+ * - `torch` by variant — "lighter": a lighter's wheel scraped over its flint, the click, the rag catching with a
  *   soft whump; "start": a flamethrower's burst catching — a deep whump and a rush of air; "stop": its stream let go
  *   — a sputter and the roar's breath falling away.
  * - `shatter` — a bottle bursting where it lands: a crunch, glass ringing and tinkling as it scatters, and the fuel
@@ -13,7 +13,7 @@
  */
 import { between, wobble, type Recipe } from "./synth-kit";
 
-export const ignite: Recipe = (c, out, t, cue) => {
+export const torch: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   switch (cue.variant) {
     case "lighter": {

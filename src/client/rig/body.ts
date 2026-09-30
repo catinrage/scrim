@@ -73,12 +73,14 @@ export interface RigInput {
   empty?: boolean;
   // appended (Phase 4: melee)
   /**
-   * A riot shield it carries (rig/shield-arm.ts): 1 held up in front (the sim's raised shield), 0 slung on the back;
-   * absent: none. The rig eases between them.
+   * A riot shield it carries (rig/shield-arm.ts): 1 in hand on the off arm, 0 slung on the back; absent: none. The rig
+   * eases between them.
    */
   shield?: number;
   /** How hard what is in hand shakes it (m: a chainsaw's engine at its revs). */
   shake?: number;
+  /** Where a shield in hand is turned off the facing (rad, + right): 0 up in front, its stance's aside (the sim's). */
+  shieldTurn?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */
@@ -157,10 +159,12 @@ export interface RigPose {
   /** How far the rear (right) boot is up on its toes, kneeling (the crouch round, rig/crouch.ts): 0 flat. */
   toes?: number;
   // appended (Phase 4: melee, rig/shield-arm.ts)
-  /** A riot shield it carries: 1 up in front on the off arm (at `handL`, facing `aim`) .. 0 slung on its back; absent: none. */
+  /** A riot shield it carries: 1 in hand on the off arm (at `handL`, facing `aim` + `shieldTurn`) .. 0 slung on its back; absent: none. */
   shield?: number;
   /** A shield's bash: how far the plate is thrust out past its hold (m). */
   shieldThrust?: number;
+  /** Where the shield in hand is turned off the aim (rad, + right): 0 in front; aside, round at the left flank. */
+  shieldTurn?: number;
 }
 
 /** A soldier standing at (x, y) facing `yaw`, arms at rest: the pose before any update. */

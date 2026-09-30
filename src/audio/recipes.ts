@@ -20,7 +20,8 @@ import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { flyby, launch } from "./synth-launchers";
 import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
-import { ignite, shatter, vent as gasVent } from "./synth-fire";
+import { clang, crash, ignite, wreck } from "./synth-vehicles";
+import { shatter, torch, vent as gasVent } from "./synth-fire";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -98,8 +99,12 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   flyby,
   // appended (the drone)
   drone,
-  // appended (Phases 4–5: fire and gas)
+  clang,
+  crash,
   ignite,
+  wreck,
+  // appended (Phases 4–5: fire and gas)
+  torch,
   shatter,
   vent: gasVent,
 };

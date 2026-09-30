@@ -498,6 +498,38 @@ export interface SimEventMap {
    * `fromId`, the body the player left, is its team's bot (a fresh brain).
    */
   control: { soldierId: number; fromId: number };
+  // appended (Phase 8: the vehicles, sim/vehicles/)
+  /**
+   * A blow struck vehicle `entityId` (of definition `def`: its look) — a round, a blast, a crash — after its armour:
+   * `damage` hit points taken, `hpLeft`. (x, y, z) where it struck, `angle` the way the blow travelled. `wreck`: it
+   * struck a wreck, which takes nothing (the sparks, the clang).
+   */
+  vehicleHit: {
+    entityId: number;
+    def: string;
+    attackerId: number;
+    source: string;
+    damage: number;
+    hpLeft: number;
+    x: number;
+    y: number;
+    z: number;
+    angle: number;
+    damageType: string;
+    wreck?: boolean;
+  };
+  /** Vehicle `entityId` got worse: `state` 1 it smokes, 2 it burns (sim/vehicles/types.ts VEHICLE_STATE). */
+  vehicleState: { entityId: number; def: string; state: number; x: number; y: number };
+  /**
+   * Vehicle `entityId` crashed into something at `speed` m/s (the hardest of its tick): `what` a wall, a prop, another
+   * vehicle or a wreck (`with` its id), a soldier (`with` its id). Where they touched.
+   */
+  vehicleCrash: { entityId: number; def: string; x: number; y: number; speed: number; what: string; with: number };
+  /**
+   * Vehicle `entityId` blew up where it stood, turned `angle`: its explosion's `explode` follows (item: its definition),
+   * and a wreck (`entity`) takes its place. `by` who is credited (-1: nobody), with `source`.
+   */
+  vehicleWrecked: { entityId: number; def: string; x: number; y: number; angle: number; by: number; source: string };
   // appended (Phase 4: the flamethrower, sim/items/stream.ts)
   /**
    * A pulse of a stream of burning fuel: `soldierId` poured `item`'s from its nozzle (x, y, z) along `angle`, aimed

@@ -49,7 +49,9 @@ export type Action =
   | "gadget"
   // appended (Phase 6: worn equipment): pull the gas mask on or off (the face slot), night vision down or up (the eyes)
   | "mask"
-  | "nightVision";
+  | "nightVision"
+  // appended (Phase 8: the vehicles): the driver's horn
+  | "horn";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -89,6 +91,8 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   // Worn equipment (Phase 6): the gas mask on the face slot, night vision on the eyes.
   KeyX: ["mask"],
   KeyN: ["nightVision"],
+  // The driver's horn (Phase 8). Space, the respawn key, is its handbrake.
+  KeyH: ["horn"],
 };
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */

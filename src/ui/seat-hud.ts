@@ -18,6 +18,7 @@ import type { Entity } from "../sim/world/entity";
 import { iconOf } from "../client/looks";
 import { EMPLACEMENT_LOOKS } from "../client/looks/emplacement-looks";
 import { ammoState, type HudModel } from "./format";
+import { vehicleHint, vehicleHud } from "./vehicle-hud";
 
 /** Progress 0..1 of a mount's reload (its box change), -1 while none is under way. */
 export function mountReload(h: Readonly<HandState>, def: ItemDef): number {
@@ -38,7 +39,8 @@ const roundName = (ammo: string): string => (AMMO.find(ammo)?.name ?? ammo).spli
 /** The arms block of a soldier manning a gun: the gun's, over `m` (its own); `m` as it is when it mans nothing. */
 export function seatedHud(sim: Sim, s: Readonly<Soldier>, m: HudModel, rules: SimRules): HudModel {
   const at = s.alive ? seatWeapon(sim, s) : null;
-  if (!at) return m;
+  // At a vehicle's wheel or in its seats (Phase 8): the vehicle's block (ui/vehicle-hud.ts).
+  if (!at) return (s.alive ? vehicleHud(sim, s, m) : null) ?? m;
   const mount = at.e.mounts[at.index]!;
   const def = ITEMS.get(mount.item.def);
   const magSize = def.ammo?.magazine ?? 0;
@@ -76,6 +78,9 @@ export function seatedHud(sim: Sim, s: Readonly<Soldier>, m: HudModel, rules: Si
  */
 export function seatHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): string {
   const seated = seatedIn(sim, s);
+  // In or by a vehicle (Phase 8: ui/vehicle-hud.ts).
+  const rides = vehicleHint(sim, s, seated?.e ?? near);
+  if (rides) return rides;
   if (seated) {
     const seat = seated.crew.seats[s.seatIndex];
     const at = seatWeapon(sim, s);

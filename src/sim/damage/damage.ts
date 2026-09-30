@@ -7,8 +7,8 @@
  *    rules, later scripts; sim/hooks.ts).
  * 2. The target's resistance profile (sim/damage/profiles.ts): the type's
  *    scale, facing armour (the face struck, from its heading), the threshold.
- * 3. A soldier: a raised riot shield takes what it covers of a blow from the
- *    front (sim/melee/shield.ts); god mode spares humans (a rule, checked here), then its
+ * 3. A soldier: a riot shield takes what it covers of a blow from where its
+ *    plate stands (sim/melee/shield.ts); god mode spares humans (a rule, checked here), then its
  *    kevlar absorbs its share of an armour-taking type (half, floored, while
  *    it lasts: `absorbArmour`; less of a round that says how much of it goes
  *    through: `armourPierce`); hp; `lastHit`; the `hit` event; at 0 hp its
@@ -93,7 +93,7 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
-  // A raised riot shield takes what it covers of a blow from the front (sim/melee/shield.ts): the rest reaches the body.
+  // A riot shield takes what it covers of a blow from where it stands (sim/melee/shield.ts): the rest reaches the body.
   const past = guardBlow(ctx, victim, info);
   if (!past) return 0;
   // Its body's profile (its actor's: "soldier").

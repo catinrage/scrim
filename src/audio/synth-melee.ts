@@ -10,8 +10,8 @@
  *   bright ping over it, a shotgun's pellets as a spatter of them, a blade's
  *   scrape, a fist's thud; and the plate giving way — a crack, a crash, the
  *   pieces tinkling down;
- * - a shield brought up off the back (the `toggle` cue, "shield"): straps and
- *   a flex of the plate.
+ * - a shield swung between its stances (the `toggle` cue, "shield"): straps
+ *   and a flex of the plate, the grip taken.
  */
 import { lookOf } from "../client/looks";
 import { melee as smallBlade } from "./synth-guns";
@@ -84,7 +84,7 @@ export const block: Recipe = (c, out, t, cue) => {
   }
 };
 
-/** A riot shield brought up off the back (the toggle's start): its straps, the plate flexing, the grip taken. */
+/** A riot shield swung between its stances (the toggle's start): its straps, the plate flexing, the grip taken. */
 export function shieldRaise(c: Parameters<Recipe>[0], out: AudioNode, t: number, g: number): void {
   c.burst(out, t, { type: "lowpass", freq: 1400, q: 0.6, attack: 0.05, decay: 0.16, gain: 0.14 * g });
   c.click(out, t + 0.05, 1900, 0.1 * g, 0.02, 2);

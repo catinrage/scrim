@@ -9,7 +9,7 @@ export const FIRE_GAS_SOUNDS: readonly SoundSpec[] = [
   {
     name: "molotov",
     cues: [
-      { at: 0, cue: { name: "ignite", weapon: "molotov", variant: "lighter" } },
+      { at: 0, cue: { name: "torch", weapon: "molotov", variant: "lighter" } },
       { at: 0.6, cue: { name: "throw", weapon: "molotov", variant: "full" } },
       { at: 1.3, cue: { name: "shatter", weapon: "molotov", echo: true } },
     ],
@@ -21,8 +21,8 @@ export const FIRE_GAS_SOUNDS: readonly SoundSpec[] = [
   {
     name: "flamethrower-burst",
     cues: [
-      { at: 0, cue: { name: "ignite", weapon: "flamethrower", variant: "start" } },
-      { at: 1.5, cue: { name: "ignite", weapon: "flamethrower", variant: "stop" } },
+      { at: 0, cue: { name: "torch", weapon: "flamethrower", variant: "start" } },
+      { at: 1.5, cue: { name: "torch", weapon: "flamethrower", variant: "stop" } },
     ],
     seconds: 2.6,
     distance: 3,

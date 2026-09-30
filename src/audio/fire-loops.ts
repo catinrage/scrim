@@ -8,7 +8,7 @@
  * - **A flamethrower's loops** (its look's `sound.stream`, a StreamVoice): while it is in hand with fuel, the
  *   pilot's thin hiss and flutter, close by only; while it pours (its `stream` pulses), the roar — a deep rumble, a
  *   rushing whoosh, a crackle of burning fuel riding on it —, falling away as it stops, with the tail's sputter
- *   (`ignite` "stop"; its first pulse's whump is the `shot` cue's `ignite` "start").
+ *   (`torch` "stop"; its first pulse's whump is the `shot` cue's `torch` "start").
  *
  * A loop is started when its fire is near enough to hear and stopped a moment after it has gone quiet. tools/render-
  * sounds.ts may drive the same classes offline.
@@ -221,7 +221,7 @@ export class FireLoops {
         continue;
       }
       const pours = now - (this.lastPulse.get(s.id) ?? -Infinity) <= POURING;
-      if (this.pouring.has(s.id) && !pours) play(makeCue("ignite", s.x, s.y, { z: 1, weapon: it.def, variant: "stop", local: s.id === game.localId, source: s.id }));
+      if (this.pouring.has(s.id) && !pours) play(makeCue("torch", s.x, s.y, { z: 1, weapon: it.def, variant: "stop", local: s.id === game.localId, source: s.id }));
       if (pours) this.pouring.add(s.id);
       else this.pouring.delete(s.id);
       if (streams >= MAX_STREAMS) continue;

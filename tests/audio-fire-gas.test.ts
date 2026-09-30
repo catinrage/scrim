@@ -30,7 +30,7 @@ const area = (item: string, def: string): SimEvent => ({ type: "area", areaId: 9
 
 describe("fire and gas heard", () => {
   test("a Molotov's pin is a lighter lighting its rag; a grenade's is still a pin", () => {
-    expect(cues({ type: "pin", soldierId: ME, kind: "molotov" }).map((c) => [c.name, c.variant])).toEqual([["ignite", "lighter"]]);
+    expect(cues({ type: "pin", soldierId: ME, kind: "molotov" }).map((c) => [c.name, c.variant])).toEqual([["torch", "lighter"]]);
     expect(cues({ type: "pin", soldierId: ME, kind: "gas-grenade" }).map((c) => c.name)).toEqual(["pin"]);
   });
 
@@ -46,13 +46,13 @@ describe("fire and gas heard", () => {
 
   test("a flamethrower's burst catches with a whump on its first pulse; its pulses are its loops, never a shot voice", () => {
     const pulse = (burst: number): SimEvent => ({ type: "shot", soldierId: ME, weapon: "flamethrower", x: 5.5, y: 5, z: 1.2, angle: 0, burst, mag: 100 });
-    expect(cues(pulse(0)).map((c) => [c.name, c.variant])).toEqual([["ignite", "start"]]);
+    expect(cues(pulse(0)).map((c) => [c.name, c.variant])).toEqual([["torch", "start"]]);
     expect(cues(pulse(5))).toEqual([]);
     expect(lookOf("flamethrower")!.sound.stream).toBeDefined();
   });
 
   test("every new cue has a recipe and a voice budget; the loops are bounded", () => {
-    for (const name of ["ignite", "shatter", "vent"] as const) {
+    for (const name of ["torch", "shatter", "vent"] as const) {
       expect(typeof RECIPES[name]).toBe("function");
       expect(CUE_INFO[name].dur).toBeGreaterThan(0);
     }

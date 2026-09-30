@@ -54,7 +54,7 @@ describe("the machete", () => {
     const foe = m.foes[0]!;
     const log = runTicks(m.sim, 1, press(m.s.id, BUTTON.Fire));
     expect(of(log, "status").find((e) => e.status === "bleeding" && e.targetId === foe.id)?.amount).toBeCloseTo(0.02 * SLASH.damage, 6);
-    expect(statusAmount(foe, "bleeding")).toBeCloseTo(1.1, 6);
+    expect(statusAmount(foe, "bleeding")).toBeCloseTo(0.02 * 90, 6);
     const after = foe.hp;
     hold(m.sim, m.s.id, cmd(), 2);
     expect(foe.hp).toBeLessThan(after - 2);
@@ -69,9 +69,11 @@ describe("the machete", () => {
     expect(of(hold(m.sim, m.s.id, cmd({ buttons: BUTTON.Fire }), 2), "melee")).toHaveLength(Math.ceil((2 * SLASH.trigger.rpm) / 60));
   });
 
-  test("Alt: the arm goes up for its wind-up, then the chop falls — 90, straight ahead, and a daze", () => {
+  test("Alt: the arm goes up for its wind-up, then the chop falls — 130, straight ahead, and a daze", () => {
     const m = duel("machete", [1, 0]);
     const foe = m.foes[0]!;
+    // (The chop, 130, would kill him outright: he is made to stand it, to show the daze.)
+    foe.hp = 400;
     const up = Math.ceil(CHOP.windup! / TICK_DT);
     const log = runTicks(m.sim, up + 2, (i) => new Map([[m.s.id, cmd({ buttons: i === 0 ? BUTTON.Alt : 0 })]]));
     expect(of(log, "busy")[0]).toMatchObject({ soldierId: m.s.id, what: "melee", item: "machete", state: "start" });
@@ -115,11 +117,14 @@ describe("the chainsaw", () => {
     expect(saw.mag).toBe(CHAINSAW.ammo!.magazine - cuts.length);
   });
 
-  test("damages everything on the bar within 1.2 m every pulse — about 96 a second, and it bleeds", () => {
+  test("damages everything on the bar within 1.2 m every pulse — about 192 a second, and it bleeds", () => {
     const c = duel("chainsaw", [1.1, 0.25], [1.05, -0.3]);
+    // (Made to stand half a second of it: every pulse shows its whole 12.)
+    for (const f of c.foes) f.hp = 400;
     const log = hold(c.sim, c.s.id, cmd({ buttons: BUTTON.Fire }), 0.35 + 0.5);
     for (const f of c.foes) {
-      const hits = of(log, "hit").filter((h) => h.targetId === f.id);
+      // The bar's pulses (the wound's own bleed ticks aside).
+      const hits = of(log, "hit").filter((h) => h.targetId === f.id && h.damageType !== "bleed");
       expect(hits.length).toBeGreaterThanOrEqual(7);
       expect(hits.every((h) => h.damageType === "blade" && h.source === "chainsaw" && h.damage === CUT.damage)).toBe(true);
       expect(statusAmount(f, "bleeding")).toBeGreaterThan(0.5);

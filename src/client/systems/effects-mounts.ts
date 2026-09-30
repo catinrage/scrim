@@ -5,7 +5,7 @@
  */
 import type { SimEventMap } from "../../sim/events";
 import { itemAnchors, type GunLook } from "../looks";
-import { eventMount, gunDir, mountFrame, mountLook, mountNow, onGun } from "../mounts";
+import { eventMount, gunDir, mountFrame, mountLookOf, mountNow, onGun } from "../mounts";
 import type { Anchor } from "../rig/anchors";
 import { LIT_KIND } from "../particles";
 import { TIER, type FxEnv } from "./effects-core";
@@ -35,11 +35,11 @@ export function ejectFromMount(fx: FxEnv, e: SimEventMap["shot"], look: GunLook)
   const c = look.casing;
   const { ctx, rng } = fx;
   const at = eventMount(ctx.sim, e.mountId, e.weapon);
-  const looks = at ? mountLook(at.e.def, at.index) : undefined;
-  if (!c || !at || !looks || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
+  const mount = at ? mountLookOf(at.e.def, at.index) : undefined;
+  if (!c || !at || !mount || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
   mountNow(at.e, at.index, frame);
-  onGun(frame, looks.mount.eject, 0, point);
-  const dir = gunDir(frame, looks.mount.ejectDir);
+  onGun(frame, mount.eject, 0, point);
+  const dir = gunDir(frame, mount.ejectDir);
   const v = rng.range(1.2, 2.2);
   const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(point.x), Math.floor(point.y))];
   ctx.lit.spawn({

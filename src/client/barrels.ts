@@ -28,7 +28,7 @@
  */
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
-import { held, type ItemInstance } from "../sim/items/inventory";
+import { wielded, type ItemInstance } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
 import { lookOf } from "./looks";
 
@@ -65,7 +65,7 @@ export class Barrels {
 
   /** A shot: the gun it came from heats, if its look glows, and a revolver's cylinder turns on (the gun in the shooter's hands). */
   onShot(e: SimEventMap["shot"], shooter: Soldier | undefined): void {
-    const it = shooter ? held(shooter) : null;
+    const it = shooter ? wielded(shooter) : null;
     if (!it || it.def !== e.weapon) return;
     if (chambersOf(it.def) > 0) this.chambers.set(it.uid, (this.chambers.get(it.uid) ?? 0) + 1);
     const glow = lookOf(e.weapon, e.mode)?.gun?.glow;
@@ -82,7 +82,7 @@ export class Barrels {
       if (h.heat <= 0) this.heats.delete(uid);
     }
     for (const s of soldiers) {
-      const it = s.alive ? held(s) : null;
+      const it = s.alive ? wielded(s) : null;
       let b = this.shown.get(s.id);
       if (!b) this.shown.set(s.id, (b = { heat: 0, spin: 0, angle: 0, uid: -1 }));
       if (!it) {

@@ -1,7 +1,7 @@
 /**
  * Fire and gas's models (P7b's parts; Phases 4–5): the Molotov, the gas grenade, the flamethrower and its tanks.
  *
- * - **Molotov**: a green glass bottle held in the right hand, neck forward — its fuel amber through the glass up to
+ * - **Molotov**: a green glass bottle (night vision's green lens glass: the atlas holds 64 materials) held in the right hand, neck forward — its fuel amber through the glass up to
  *   the shoulder, a torn paper label, the glass lip, and a grimy rag stuffed in the neck and hanging out of it (its
  *   tip is where the wick's flame burns: the look's `wick.at`).
  * - **Gas grenade**: a stubby olive-grey canister, a yellow band and its vent holes round the top, the fuze, spoon and
@@ -40,14 +40,14 @@ const MOLOTOV: ModelDef = {
   rest: { roll: 0 },
   parts: [
     tube(-0.105, 0.045, { mat: "amber", r: 0.034, solid: true, bevel: 0.006 }),
-    tube(0.045, 0.07, { mat: "bottle-glass", r: 0.034, solid: true, bevel: 0.004 }),
+    tube(0.045, 0.07, { mat: "lens-nv", r: 0.034, solid: true, bevel: 0.004 }),
     // The label: torn paper round the body, a little proud of the glass.
     tube(-0.07, 0.0, { mat: "paint-cream", r: 0.0346, solid: true, bevel: 0.002 }),
     box(-0.06, -0.01, { mat: "paint-red", w: 0.012, z: 0.0348 }),
     // The shoulder narrowing to the neck, the neck and its lip.
-    tube(0.07, 0.105, { mat: "bottle-glass", r: 0.034, r1: 0.014, solid: true, bevel: 0.004 }),
-    tube(0.105, 0.16, { mat: "bottle-glass", r: 0.0135, solid: true, bevel: 0.002 }),
-    tube(0.156, 0.165, { mat: "bottle-glass", r: 0.0158, solid: true, bevel: 0.002 }),
+    tube(0.07, 0.105, { mat: "lens-nv", r: 0.034, r1: 0.014, solid: true, bevel: 0.004 }),
+    tube(0.105, 0.16, { mat: "lens-nv", r: 0.0135, solid: true, bevel: 0.002 }),
+    tube(0.156, 0.165, { mat: "lens-nv", r: 0.0158, solid: true, bevel: 0.002 }),
     // The rag: a wad in the neck, its tail hanging out and drooping forward, a torn end.
     tube(0.15, 0.185, { mat: "tan", r: 0.012, solid: true, bevel: 0.005 }),
     box(0.17, 0.225, { mat: "tan", w: 0.016, w1: 0.012, h: 0.006, z: -0.012, bevel: 0.004, turn: { pitch: -0.45 } }),

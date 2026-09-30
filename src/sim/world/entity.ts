@@ -167,7 +167,7 @@ export interface EntityKindDef<E extends Entity = Entity> {
    */
   crew?(e: E): CrewDef;
   // appended (Phase 5: the deployables, sim/deployables/)
-  /** How heavy it is (kg): an AT mine goes off under a body this heavy (later pushes and crushes). Absent: weightless. */
+  /** How heavy it is (kg): an AT mine goes off under a body this heavy (the vehicles' pushes and crushes). Absent: weightless. */
   mass?(e: E): number;
   /** A detonator sets this one off (a satchel lying there, not a grenade in flight). Absent: every one of the kind is. */
   detonable?(e: E): boolean;

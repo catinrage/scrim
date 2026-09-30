@@ -33,7 +33,8 @@ import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
 import { blindness } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
-import { held } from "../../sim/items/inventory";
+import { ITEMS } from "../../sim/content";
+import { held, wielded } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
@@ -43,7 +44,8 @@ import { lookOf } from "../looks";
 import { paletteRow, teamLook } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
-import { clonePose, type RigPose } from "../rig/body";
+import { clonePose, type LivePose, type RigPose } from "../rig/body";
+import { liftPose } from "../rig/lift";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
@@ -103,6 +105,8 @@ interface Body {
   lie: { x: number; y: number };
   /** Its riot shield, its chainsaw's shake and chain (Phase 4: systems/melee-rig.ts). */
   melee: MeleeRig;
+  /** Standing up in a hull's ring (a gunner's `lift`): its pose raised, kept (rig/lift.ts). */
+  lifted: LivePose | null;
 }
 
 export interface SoldierStats {
@@ -112,10 +116,18 @@ export interface SoldierStats {
   flashlights: number;
 }
 
-/** The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands). */
+/**
+ * The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands) —
+ * with a riot shield in hand, the pistol held with it (the shield is the shields system's, on the off arm).
+ */
 function inHands(s: Soldier): ItemId | null {
-  const it = held(s);
+  const it = wielded(s);
   return it && lookOf(it.def) ? it.def : null;
+}
+
+/** A switch's item as the rig draws it: a shield's, the pistol held with it (null: the shield alone, empty hands). */
+function drawnFor(s: Soldier | undefined, id: ItemId): ItemId | null {
+  return ITEMS.find(id)?.shield ? (s ? inHands(s) : null) : id;
 }
 
 /** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
@@ -170,7 +182,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig() };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null };
       bodies.set(s.id, b);
     }
     return b;
@@ -203,7 +215,12 @@ export function soldierSystem(): ClientSystem {
       barrels.onShot(e, soldier(e.soldierId));
     });
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
-    on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
+    on("switch", (e) => {
+      // To (or from) a riot shield: the rig draws the pistol held with it (the plate swings round on its own).
+      const s = soldier(e.soldierId);
+      const to = drawnFor(s, e.to);
+      if (to !== null) bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from === null ? null : drawnFor(s, e.from), to, e.drawTime);
+    });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
@@ -319,13 +336,19 @@ export function soldierSystem(): ClientSystem {
       const up = s.alive || !b.rig.dead;
       if (s.alive) {
         b.hand = inHands(s);
-        b.mode = held(s)?.mode ?? 0;
+        b.mode = wielded(s)?.mode ?? 0;
       }
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
       // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
       const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
+      // Standing up in a hull's ring (a Humvee's gunner): posed as if on the floor, then raised (rig/lift.ts).
+      const lift = s.alive ? s.lift / DRAW_SCALE.z : 0;
+      if (seated && lift > 0) {
+        seated.left.z -= lift;
+        seated.right.z -= lift;
+      }
       // The local soldier faces the live cursor: no tick of latency on the aim. A hit's punch turns it (and its aim point).
       const punch = s.alive ? punches.of(s.id) : 0;
       const aim = (local && !seated ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
@@ -350,12 +373,14 @@ export function soldierSystem(): ClientSystem {
         mount: seated,
         sway: up ? swayOf(s) : 0,
         // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
-        empty: s.alive && s.reloadStage === "idle" && (held(s)?.mag ?? 1) === 0,
+        empty: s.alive && s.reloadStage === "idle" && (wielded(s)?.mag ?? 1) === 0,
         shield: stepMeleeRig(b.melee, s).shield,
         shake: b.melee.shake,
+        shieldTurn: b.melee.turn,
       });
-      publishPose(s.id, pose);
-      b.shown = pose;
+      const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
+      publishPose(s.id, drawn);
+      b.shown = drawn;
     }
     const map = ctx.sim.map;
     shoveBodies(map);
@@ -402,6 +427,8 @@ export function soldierSystem(): ClientSystem {
       stats.corpses++;
     }
     for (const s of state.soldiers) {
+      // Inside a hull (a vehicle's driver or passenger): not seen.
+      if (s.hidden && s.alive) continue;
       const b = bodyOf(s);
       if (s.alive && s.flashlight) {
         addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);

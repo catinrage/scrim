@@ -46,22 +46,23 @@ import { launchClear, splashChoice } from "./bot-launchers";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
+import { heldShield, shieldBash, shieldLetsFire, shieldSwing } from "./bot-shield";
 import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneIntent, droneThreat } from "./bot-drone";
+import { ride, rideIntent } from "./bot-vehicles";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import { ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { held, heldDef, type ItemInstance } from "./items/inventory";
+import { held, heldDef, wielded, wieldedDef, type ItemInstance } from "./items/inventory";
 import { fireOf } from "./items/modes";
 import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { traceLine } from "./hitscan";
-import { raisedShield } from "./melee/shield-plate";
 import { aimedOf, recoilAt } from "./items/spread";
 import { nextRandom, randomRange } from "./random";
 import { canReload, isReloading } from "./items/reload";
@@ -97,7 +98,7 @@ export const BOT = {
   lookRate: 2.5,
   /** Out of a fight, reload below this share of the magazine. */
   reloadBelow: 0.4,
-  /** Behind a raised riot shield it walks in on its foe until this close (m). */
+  /** Behind a riot shield it walks in on its foe until this close (m). */
   shieldClose: 3.5,
 } as const;
 
@@ -120,6 +121,9 @@ export interface Intent {
   // appended (Phase 5: a mine shot clear, sim/bot-mines.ts)
   /** The aim point's height (m: `Command.aimZ`): a round aimed down at a mine (absent: chest to chest). */
   aimZ?: number;
+  // appended (Phase 4: the riot shield, sim/bot-shield.ts)
+  /** A shield in hand goes aside, to fire (it has its shot); absent or false: in front. */
+  aside?: boolean;
 }
 
 const ZERO: Vec2 = { x: 0, y: 0 };
@@ -141,8 +145,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 }
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
-  // At a gun or a mortar: it works it (sim/bot-operator.ts).
-  if (s.seat >= 0) return operate(ctx, s, b);
+  // At a gun or a mortar: it works it (sim/bot-operator.ts); in a vehicle, its gun or its wheel (sim/bot-vehicles.ts).
+  if (s.seat >= 0) return ride(ctx, s, b) ?? operate(ctx, s, b);
   const arms = armoury(s, ctx.state.rules);
   const d = difficultyOf(ctx.state.rules, s);
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
@@ -168,7 +172,8 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
   const planted = thrown ?? plantStep(ctx, s, b, target);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
-  const man = planted || target ? null : manIntent(ctx, s, b);
+  // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
+  const man = planted || target ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
   const planned = planted ?? (target ? combat(ctx, s, b, target, arms, d) : (manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
@@ -184,13 +189,14 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
 function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, arms: Armoury, d: BotDifficultyDef): Command {
   const rules = ctx.state.rules;
   // Crouch or stand (sim/bot-stance.ts): it may hold the fire (a covered target) and the feet (shooting far).
-  const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range, d.crouch);
+  const crouch = botStance(ctx, s, b, intent, target, hintsOf(wieldedDef(s)).range, d.crouch);
   // Wide of the enemy mines its team knows (sim/bot-mines.ts).
   const wide = avoidMines(ctx, s, intent.move.x, intent.move.y);
   // Out of, and round, what would hurt it: fire, gas (sim/bot-hazards.ts).
   const move = steerClear(ctx, s, b, unstick(ctx, s, b, wide.x, wide.y));
   const aim = turn(s.aim, intent.aim, d.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
-  let buttons = intent.buttons | crouch | prespin(s, b, target);
+  // A riot shield in hand: aside while it has its shot, in front otherwise (sim/bot-shield.ts).
+  let buttons = intent.buttons | crouch | prespin(s, b, target) | shieldSwing(s, intent.aside ?? false);
   // Pulling against the kick, the shot leaves where the aim was before the pull: that is what must be on the target.
   const shot = intent.pull ? aim - intent.pull : aim;
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
@@ -257,7 +263,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // Judged before this tick's share is spent, so the first shot never comes before the reaction drawn.
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
-  const def = heldDef(s);
+  // What the hands fight with (a pistol held with a riot shield: sim/items/inventory.ts `wielded`).
+  const def = wieldedDef(s);
   const hints = hintsOf(def);
   const item = heldItem(s);
   // The burst clock: a shot last tick uses up a round of the burst; an empty burst starts a pause.
@@ -277,16 +284,18 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints) && dist >= (hints.minRange ?? 0) && block === "clear";
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
-  const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * d.fireSpeed;
+  const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(heldDef(s), s.scope) * d.fireSpeed;
   // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate);
-  // behind a raised riot shield it walks in all the time, square to its foe, firing round the plate's edge (sim/melee/).
-  const shielded = raisedShield(s) !== null;
+  // behind a riot shield it walks in all the time, square to its foe, the plate swung aside only to fire (sim/bot-shield.ts).
+  const shielded = heldShield(s) !== null;
   const pressing = shooting && !melee && (backup(arms) !== null || shielded);
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing || shielded ? BUTTON.Walk : 0;
   // Charging with a blade made for it (a chainsaw: sim/bot-arms.ts): straight at its foe, the throttle open all along.
   const charge = reacted && s.hand === arms.charger?.uid && charging(s, arms, dist);
   if (charge && st.rules.botsFire) buttons |= BUTTON.Fire;
+  // Up close behind a shield: the bash.
+  if (shielded && reacted && st.rules.botsFire) buttons |= shieldBash(s, dist);
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
@@ -298,11 +307,12 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
     move: block === "wall" ? { x: dx / dist, y: dy / dist } : hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
-    fire: shooting && (slow || melee),
+    fire: shooting && (slow || melee) && shieldLetsFire(s),
     exact,
     tolerance: error + Math.atan2(t.radius, dist) + 0.005,
     buttons,
     pull,
+    aside: ready,
   };
 }
 
@@ -344,8 +354,8 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
   const want = Math.min(hints.range, better ? hintsOf(ITEMS.get(better.def)).range : Infinity);
   // Out of its gun's reach (or on a backup because the better gun is) it rushes in, weaving only a little.
   const far = dist > hints.fireRange || (better !== null && dist > want);
-  // Behind a raised shield: straight at its foe (no sidestep: the plate faces it) until it is close.
-  const shielded = raisedShield(s) !== null;
+  // Behind a shield: straight at its foe (no sidestep: the plate faces it) until it is close.
+  const shielded = heldShield(s) !== null;
   const approach = shielded ? (dist > BOT.shieldClose ? 1 : 0) : far ? 1 : def.fire?.kind === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
   const side = shielded ? 0 : far ? b.strafe * 0.3 : b.strafe;
   const mx = -uy * side + ux * approach;
@@ -385,7 +395,7 @@ function search(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): 
  * wall in front does not stop the rounds within a few metres. Null: it searches as any bot does.
  */
 function suppression(ctx: SimContext, s: Soldier, b: BotBrain): Intent | null {
-  const def = heldDef(s);
+  const def = wieldedDef(s);
   const hints = hintsOf(def);
   const item = heldItem(s);
   if (!hints.suppress || b.lostTimer > hints.suppress || b.targetId < 0 || !ctx.state.rules.botsFire) return null;
@@ -407,7 +417,7 @@ const SUPPRESS_CLEAR = 3;
  * lost or heard within its hints' `prespin` seconds — so its first round goes as soon as it has a shot.
  */
 function prespin(s: Soldier, b: BotBrain, target: Soldier | null): number {
-  const def = heldDef(s);
+  const def = wieldedDef(s);
   const wait = hintsOf(def).prespin;
   if (!def.spin || def.spin.by === "fire" || !wait) return 0;
   return target !== null || (b.mode === "search" && b.lostTimer < wait) ? BUTTON.Alt : 0;
@@ -460,7 +470,7 @@ function turn(from: number, to: number, max: number): number {
  */
 function trigger(s: Soldier): number {
   // As the item's mode makes it (a fire selector's burst is tapped).
-  const fire = fireOf(heldDef(s), held(s));
+  const fire = fireOf(wieldedDef(s), wielded(s));
   const press = fire ? behaviourOf(fire).botPress(fire) : "tap";
   if (press === "hold") return BUTTON.Fire;
   if (press === "charge") return fire && "trigger" in fire && charged(s, fire.trigger) ? 0 : BUTTON.Fire;
@@ -475,7 +485,7 @@ const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== (rules.b
 
 /** Out of a fight: reload a gun that is running low. */
 function tidy(s: Soldier, rules: SimRules): number {
-  const ammo = heldDef(s).ammo;
+  const ammo = wieldedDef(s).ammo;
   const item = heldItem(s);
   if (!item || !ammo || isReloading(s) || item.mag >= ammo.magazine * BOT.reloadBelow || !canReload(item, ammo, rules)) return 0;
   return edge(s, BUTTON.Reload);
