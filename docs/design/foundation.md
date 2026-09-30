@@ -2468,6 +2468,17 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   barrels, an overheat's steam); `SoundLook.spin` (a `SpinVoice`: the director's loops, `audio/spin-loops.ts` — a
   spinning gun has no shot voice) and `overheat` (cue `overheat`: `audio/synth-heavy.ts`), the reload's `cover` clack.
   The trigger fires at most a round a tick: a gun faster than 3,840 rpm would need `pullTrigger` to loop.
+- **What the Arsenal polish added**: every family's speeds and falloffs through `content/arsenal/cs2.ts`
+  (`tests/arsenal-cs2.test.ts`; the shotguns keep their own falloff, today's guns their own numbers); `ModeLook.icon`
+  (the HUD's icon in the mode in hand) and `ModeLook.channel` (the dial's name for a toggle into that mode: "Removing
+  suppressor"); every `ItemMode` labelled — the HUD's chip and `ui/mode-callout.ts` (the change called out under the
+  crosshair) show it; `client/looks/cycle.ts` (a cycle style's keys, sound and casing are written for
+  `CYCLE_REFERENCE` and stretched by the gun's own cycle, 60 / rpm); the atlas's `crane` channel (a part swung about
+  `ModelDef.crane`, a hinge along x kept in H5, by `travel` × anim2.y — in hand the pose's `WeaponPose.crane`,
+  packed in uExtra[13].w) and a revolver's chambers turned by `client/barrels.ts` (a look whose reload is
+  `cylinder`); `HudModel.spin` and the spin gauge; the heat haze apart from the shock rings (the shock target's ba),
+  kept off whatever the scene's alpha says is drawn over the world (the world pass writes alpha 0). `ItemLook.rack`
+  is gone.
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every

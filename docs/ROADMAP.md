@@ -425,11 +425,22 @@ run in parallel.
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
   silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
   (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
-- [ ] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
-  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, snipers and shotguns moved onto it); guns lying on
-  rippled sand rest on it (today they sink into the ripples and look bent); the HUD icon follows the gun's mode (the
-  M4A1-S bare); `ItemLook.rack` removed; the R8's cylinder turns per shot and swings out on a reload; bolt and pump
-  timings per gun; the two suppressors screw on in the same time
+- [x] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
+  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, the snipers and the shotguns' speeds moved onto it: the
+  AWP 4.4 m/s, a pistol 4.88; every gun held to CS2's numbers through it); guns lying on rippled sand rest on it, crisp:
+  the heat haze (the noon shimmer, a fire's, a blast's) shimmers the ground only — the shock pass keeps it apart from
+  the rings, and the scene's alpha is the coverage of what is drawn over the world, so guns, bodies, grenades and
+  props stay still and whole; the HUD icon follows the gun's mode (`ModeLook.icon`: the USP-S and the M4A1-S bare);
+  `ItemLook.rack` removed; the R8's cylinder turns a chamber a shot (with the hammer, or just after a fanned shot:
+  `client/barrels.ts`) and swings out on its crane in a reload (the atlas's `crane` channel, `ModelDef.crane`); bolt
+  and pump timings per gun, from its cycle (`client/looks/cycle.ts`: the AWP's heavy bolt, the SSG 08's quicker one, a
+  Nova's pump, their sounds and casings in time with the hands); the two suppressors screw on in the same 1.5 s; a
+  spin gauge beside the heat bar for anything that spins up (the M134); a gun's mode change called out under the
+  crosshair with its icon ("BURST", "SUPPRESSOR OFF": `ui/mode-callout.ts`), every mode labelled and the HUD's chip
+  its label, the can's channel named on the dial ("Removing suppressor"), a firmer selector click and a can turning
+  on its thread ([arsenal-cs2](../tests/arsenal-cs2.test.ts), [looks-mode-icons](../tests/looks-mode-icons.test.ts),
+  [looks-cycle](../tests/looks-cycle.test.ts), [arsenal-r8-cylinder](../tests/arsenal-r8-cylinder.test.ts),
+  [ui-mode-callout](../tests/ui-mode-callout.test.ts))
 
 ### Phase 4 — Melee and special weapons
 - [ ] Machete · chainsaw (continuous, revving)
