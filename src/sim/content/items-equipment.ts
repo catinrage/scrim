@@ -37,7 +37,7 @@ export const BANDAGE: ItemDef = {
   stack: 3,
   droppable: false,
   aim: "chest",
-  fire: { kind: "consume", time: 2, heal: 10, healOver: 2, cleanse: ["bandage"], refill: false, breaks: STEADY },
+  fire: { kind: "consume", time: 2, heal: 20, healOver: 2, cleanse: ["bandage"], refill: false, breaks: STEADY },
 };
 
 export const MEDKIT: ItemDef = {

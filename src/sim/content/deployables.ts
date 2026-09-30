@@ -238,9 +238,9 @@ export const SATCHEL_ITEM: ItemDef = {
   tags: ["explosive"],
   weight: 2.2,
   drawTime: 0.6,
-  stack: 2,
+  stack: 5,
   aim: "floor",
-  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7, maxOwned: 2 },
+  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7, maxOwned: 5 },
   alt: { kind: "detonate", entity: "projectile" },
 };
 
