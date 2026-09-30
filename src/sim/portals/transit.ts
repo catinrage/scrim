@@ -223,6 +223,15 @@ export class PortalGate {
   private readonly passages: Passage[] = [];
   private used = 0;
 
+  /** Ready the gate over `pairs` for a prediction (a held grenade's arc): it moves what it passes, announcing nothing. */
+  over(pairs: readonly Link[]): this {
+    this.links = pairs;
+    this.id = -1;
+    this.what = "";
+    this.used = 0;
+    return this;
+  }
+
   /** Ready the gate for entity `id` of kind `what` this tick: false (and nothing to do) with no linked pair. */
   open(ctx: SimContext, id: number, what: string): boolean {
     this.links = links(ctx.world);

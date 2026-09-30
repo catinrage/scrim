@@ -12,7 +12,7 @@
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
 import { BLAST_EXTRAS, casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf, strikesOnAndOn } from "../client/looks";
-import { TRACER_SOURCES, tracerTime } from "../client/tracer";
+import { legTime, TRACER_SOURCES, type RoundLeg } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
@@ -92,6 +92,10 @@ export type CueName =
   | "crash"
   | "ignite"
   | "wreck"
+  // appended (Phases 4–5: fire and gas, audio/synth-fire.ts)
+  | "torch"
+  | "shatter"
+  | "vent"
   // appended (Phase 4: the taser — audio/synth-taser.ts): its cartridge's pop, the current's clacks
   | "taser";
 
@@ -214,6 +218,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   crash: { kind: "impact", reach: r(8, 70), dur: 0.9, reverb: 0.3, gap: 0.12 },
   ignite: { kind: "blast", reach: r(6, 50), dur: 1.5, reverb: 0.2 },
   wreck: { kind: "blast", reach: r(16, 180), dur: 4, reverb: 0.6 },
+  // (Phases 4–5: fire and gas) A Molotov's rag lit, a flamethrower's burst catching and let go; a bottle bursting into
+  // flame (heard as a small blast); a gas canister's long hiss.
+  torch: { kind: "foley", reach: r(4, 34), dur: 0.8, reverb: 0.12 },
+  shatter: { kind: "blast", reach: r(8, 70), dur: 1.4, reverb: 0.35 },
+  vent: { kind: "blast", reach: r(5, 40), dur: 6, reverb: 0.2 },
   // (Phase 4) The taser: its cartridge's pop, the current going in, a stunned body's clacks; heard close by.
   taser: { kind: "impact", reach: r(3.5, 32), dur: 0.8, reverb: 0.12 },
 };
@@ -237,6 +246,8 @@ export interface CueWorld {
    * effects show it — not at the instant sim bullet.
    */
   muzzleOf?(soldierId: number): Point | null;
+  /** The leg out of a portal `soldierId`'s last round is on (the portal gun, client/tracer.ts); none: from the muzzle. */
+  legOf?(soldierId: number): RoundLeg | undefined;
 }
 
 /** Chance that a glancing hit whines off. */
@@ -293,7 +304,7 @@ const DRONE_SOUNDS: ReadonlySet<string> = new Set(["launch", "drop", "empty", "d
 function flight(w: CueWorld, shooter: number, source: string, x: number, y: number): number {
   if (!TRACER_SOURCES.has(source)) return 0;
   const m = w.muzzleOf?.(shooter);
-  return m ? tracerTime(m.x, m.y, x, y) : 0;
+  return m ? legTime(w.legOf?.(shooter), m.x, m.y, x, y) : 0;
 }
 
 const HANDLERS: Handlers = {
@@ -408,7 +419,14 @@ const HANDLERS: Handlers = {
   },
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
-  area: silent,
+  // (Phases 4–5) A thrown thing that breaks where it lands (a Molotov's bottle) or vents its cloud (a gas canister), as
+  // its look says: the burst and whoomph, the long hiss. A fire's roar and crackle are loops (audio/fire-loops.ts).
+  area(e, w, out) {
+    const look = lookOf(e.item);
+    const local = e.owner === w.localId;
+    if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
+    if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
+  },
   areaEnd: silent,
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
@@ -478,6 +496,8 @@ const HANDLERS: Handlers = {
   vehicleWrecked(e, _w, out) {
     out.push(cue("wreck", e.x, e.y, { z: 1, echo: true }));
   },
+  // A flamethrower's pulse (Phase 4): the pilot's hiss and the stream's roar are its look's loops (audio/stream-loops.ts).
+  stream: silent,
   // (Phase 4) A taser's current going in (sim/damage/stun.ts): the probes striking home or the contacts pressed in,
   // and a burst of clacks — one snap when it did not take. A stunned body's own clacks are its status look's.
   tase(e, w, out) {
@@ -496,8 +516,12 @@ const HANDLERS: Handlers = {
     out.push(cue("step", e.x, e.y, { surface: e.surface, local, gain: clamp(e.speed / 4.7, 0.5, 1.1) * (local ? 0.8 : 1), variant: String(e.foot) }));
   },
   shot(e, w, out) {
-    // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest.
-    if (lookOf(e.weapon)?.sound.spin) return;
+    // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest;
+    // a stream of fire (a flamethrower) through its own (audio/stream-loops.ts).
+    const loops = lookOf(e.weapon)?.sound;
+    // A stream's burst catches with a whump on its first pulse.
+    if (loops?.stream && e.burst === 0) out.push(cue("torch", e.x, e.y, { z: e.z, weapon: e.weapon, variant: "start", local: e.soldierId === w.localId, source: e.soldierId }));
+    if (loops?.spin || loops?.stream) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
     // Its look: the pump or bolt it works after the shot, and when its casing lands (as slow or as quick as the gun
@@ -571,7 +595,7 @@ const HANDLERS: Handlers = {
     const side = me ? clamp((e.x - me.x) / Math.max(0.2, e.distance), -1, 1) : 0;
     // It whizzes by as its tracer streaks past.
     const m = w.muzzleOf?.(e.shooterId);
-    const delay = m ? tracerTime(m.x, m.y, e.x, e.y) : 0;
+    const delay = m ? legTime(w.legOf?.(e.shooterId), m.x, m.y, e.x, e.y) : 0;
     out.push(cue("whizz", e.x, e.y, { positional: false, local: true, pan: side * 0.7, gain: clamp(1.15 - e.distance, 0.35, 1), amount: e.distance, delay }));
   },
   dryfire(e, w, out) {
@@ -610,6 +634,7 @@ const HANDLERS: Handlers = {
     const pin = lookOf(e.kind)?.sound.pin;
     if (pin === "strike") atSoldier(w, e.soldierId, out, "flare", { weapon: e.kind, variant: "ignite" });
     else if (pin === "switch") atSoldier(w, e.soldierId, out, "mine", { weapon: e.kind, variant: "switch" });
+    else if (pin === "lighter") atSoldier(w, e.soldierId, out, "torch", { weapon: e.kind, variant: "lighter" });
     else atSoldier(w, e.soldierId, out, "pin", { weapon: e.kind });
   },
   throw(e, w, out) {

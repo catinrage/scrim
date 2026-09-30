@@ -112,6 +112,9 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
   group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS
   at the checkpoint, an F2000 in the oasis's hut …).
+- **The portal gun** (Give → Portal gun): Fire opens a blue portal on a wall face, Alt an orange one; walk, throw,
+  fire a rocket or shoot through the pair — you come out of the other end turned, and so does what you sent — and see
+  and hear through it: each end shows a live window on the floor of the view round the other ([docs/tracks/portal.md](docs/tracks/portal.md)).
 - **The laser rifle** (heavy, key 5; Give › Heavy): hold Fire for a continuous emerald beam that lights the ground
   and walls along it, glows in smoke and mist, burns what it is held on (about a second to kill; held on, it sets
   them alight) and leaves molten spots cooling to scorch on the walls. It heats as it fires — let go before it
@@ -126,6 +129,10 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   ([docs/tracks/crouch.md](docs/tracks/crouch.md)).
 - Grenades bounce off walls and floors and come to rest at the cursor. HE shoves loose guns, bodies and smoke;
   flashbangs blind bots too; smoke blocks sight, and bullets carve short-lived tunnels through it.
+- **Fire and gas** (F1 › Give): the **Molotov** breaks where it lands and spills a burning pool (a smoke grenade puts it
+  out); the **gas grenade** vents a toxic cloud that drifts on the wind (a gas mask keeps it off); the **flamethrower**
+  (key 5) pours a short stream of burning fuel that sets whoever it reaches on fire and leaves burning patches — slow to
+  carry, deadly in corridors. Bots walk round fire and gas, and use the flamethrower close in.
 - Fog of war hides what you can't see; sounds you can't see show as faint rings.
 - Each team has four faction skins, as in Counter-Strike: the raiders are Desert Raiders, Street Crew, Guerrilla and
   Mercenary; the task force is Task Force, Urban SWAT, Arctic and Recon — each its own uniform, headgear, vest or rig

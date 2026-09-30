@@ -27,6 +27,7 @@ import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
 import { DeployableLoops } from "./deployables-loops";
+import { FireLoops } from "./fire-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
 import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
@@ -41,6 +42,7 @@ import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
+import { RoundLegs, type RoundLeg } from "../client/tracer";
 import { links } from "../sim/portals/transit";
 import { DroneLoops, droneSounds } from "./drone-loops";
 import { VehicleLoops, type VehicleSound } from "./vehicle-loops";
@@ -98,6 +100,8 @@ export class AudioDirector implements CueWorld {
   readonly weather = new WeatherSound(this.core);
   /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
   readonly deployables = new DeployableLoops(this.core);
+  /** A fire's roar and crackle, a flamethrower's pilot and roar (Phases 4–5: audio/fire-loops.ts). */
+  readonly fires = new FireLoops(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
   /** The drones' rotors (audio/drone-loops.ts). */
@@ -137,6 +141,8 @@ export class AudioDirector implements CueWorld {
   private readonly lastShot = new Map<number, Voice>();
   /** Each soldier's last muzzle (sim `shot`): impacts sound when the tracer from it arrives. */
   private readonly muzzles = new Map<number, Point>();
+  /** Rounds on a leg out of a portal (the portal gun, client/tracer.ts): what they strike is heard as their tracer gets there. */
+  private readonly legs = new RoundLegs();
   private readonly counts: Record<string, number> = {};
   private readonly clock = new TickClock();
   private readonly gate = new RepeatGate();
@@ -181,6 +187,7 @@ export class AudioDirector implements CueWorld {
     this.engines.stopAll();
     this.beams.stopAll();
     this.drones.stopAll();
+    this.fires.stopAll();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
@@ -210,6 +217,10 @@ export class AudioDirector implements CueWorld {
     return this.muzzles.get(id) ?? null;
   }
 
+  legOf(id: number): RoundLeg | undefined {
+    return this.legs.of(id);
+  }
+
   // -------------------------------------------------------------------- events
   private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
     this.events++;
@@ -217,11 +228,16 @@ export class AudioDirector implements CueWorld {
     if (type === "leave") {
       this.lastShot.delete((payload as SimEventMap["leave"]).soldierId);
       this.muzzles.delete((payload as SimEventMap["leave"]).soldierId);
+      this.legs.forget((payload as SimEventMap["leave"]).soldierId);
       return;
     }
+    if (type === "bullet") this.legs.onBullet(payload as SimEventMap["bullet"]);
+    // Through a portal (the portal gun): a rocket flies a new way, and may pass the listener after all.
+    if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
       this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
+      this.legs.forget(e.soldierId);
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
     }
@@ -232,6 +248,7 @@ export class AudioDirector implements CueWorld {
       const e = payload as SimEventMap["beam"];
       this.beams.onBeam(e.soldierId, this.game?.sim.state.time ?? 0, e.item, e.hop, e.x0, e.y0, e.x1, e.y1, e.end);
     }
+    if (type === "stream") this.fires.onStream((payload as SimEventMap["stream"]).soldierId, this.game?.sim.state.time ?? 0);
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
     this.cues.length = 0;
@@ -343,10 +360,12 @@ export class AudioDirector implements CueWorld {
     this.engines.stopAll();
     this.beams.stopAll();
     this.vehicles.stopAll();
+    this.fires.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
     this.lastShot.clear();
     this.muzzles.clear();
+    this.legs.clear();
     this.gate.reset();
     this.clock.reset();
   }
@@ -396,6 +415,8 @@ export class AudioDirector implements CueWorld {
     this.followVehicles(game, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
+    // What burns: the fires' roar and crackle, the flamethrowers' pilots and roar (Phases 4–5).
+    if (!game.paused) this.fires.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
     this.engines.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, engineVoiceOf);
     this.beams.follow(game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, beamVoiceOf);

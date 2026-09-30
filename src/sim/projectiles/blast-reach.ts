@@ -5,7 +5,8 @@
  * low block shields what lies low behind it from a blast on the floor) — and
  * a little round an edge: from any of a few points close round its centre
  * that the centre itself reaches (BLAST_WRAP), so a blast in a doorway still
- * reaches round the doorway's edge. Never through a wall.
+ * reaches round the doorway's edge. Never through a wall, nor through a roof
+ * (sim/roofs.ts: a shell bursting on an arcade's roof spares those under it).
  *
  * One rule for every explosive payload (sim/projectiles/blast.ts: today's
  * HE, later rockets, shells, mines, satchels, barrels): its blow, its push
@@ -15,6 +16,7 @@
 import type { HeightQuery, LinePost } from "../hitscan";
 import { TILES_ONLY, traceLine } from "../hitscan";
 import { clearLine } from "../los";
+import { roofBetween, type RoofQuery } from "../roofs";
 
 /** The points round a blast's centre it also reaches from: this far out (m), this many, evenly round. */
 export const BLAST_WRAP = { radius: 0.4, points: 8 } as const;
@@ -27,17 +29,21 @@ for (let k = 0; k < BLAST_WRAP.points; k++) {
   WRAP_Y.push(Math.sin(a) * BLAST_WRAP.radius);
 }
 
+/** An open line for a blast: clear through the tiles and posts, and not through a roof. */
+const open = (map: HeightQuery & RoofQuery, x: number, y: number, z: number, tx: number, ty: number, tz: number, stems: readonly LinePost[]): boolean =>
+  clearLine(map, x, y, z, tx, ty, tz, stems) && !roofBetween(map, x, y, z, tx, ty, tz);
+
 /**
  * A blast centred at (x, y), `z` above the floor, reaches the point (tx, ty)
- * at `tz`: a clear line from its centre, or from a wrap point its centre
+ * at `tz`: an open line from its centre, or from a wrap point its centre
  * reaches (at its own height) to there.
  */
-export function blastReaches(map: HeightQuery, x: number, y: number, z: number, tx: number, ty: number, tz: number, stems: readonly LinePost[] = map.stems ?? TILES_ONLY): boolean {
-  if (clearLine(map, x, y, z, tx, ty, tz, stems)) return true;
+export function blastReaches(map: HeightQuery & RoofQuery, x: number, y: number, z: number, tx: number, ty: number, tz: number, stems: readonly LinePost[] = map.stems ?? TILES_ONLY): boolean {
+  if (open(map, x, y, z, tx, ty, tz, stems)) return true;
   for (let k = 0; k < BLAST_WRAP.points; k++) {
     const wx = x + WRAP_X[k]!;
     const wy = y + WRAP_Y[k]!;
-    if (clearLine(map, x, y, z, wx, wy, z, stems) && clearLine(map, wx, wy, z, tx, ty, tz, stems)) return true;
+    if (clearLine(map, x, y, z, wx, wy, z, stems) && open(map, wx, wy, z, tx, ty, tz, stems)) return true;
   }
   return false;
 }

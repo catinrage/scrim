@@ -27,6 +27,7 @@ import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
 import { DRONE_ICONS, DRONE_ITEM_LOOKS } from "./drone/looks";
 import { TASER_ICONS, TASER_LOOKS, TASER_PROJECTILE_LOOKS } from "./taser/looks";
 import { VEHICLE_ICONS } from "./vehicles/looks";
+import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -65,12 +66,15 @@ ITEM_LOOKS.add(...LASER_LOOKS);
 // appended (Phase 7: the drone, client/looks/drone/)
 ICONS.add(...DRONE_ICONS);
 ITEM_LOOKS.add(...DRONE_ITEM_LOOKS);
+// appended (Phase 8: the vehicles' icons, by their VEHICLES ids: client/looks/vehicles/looks.ts)
+ICONS.add(...VEHICLE_ICONS);
+// appended (Phases 4–5: fire and gas, client/looks/fire-gas/)
+ICONS.add(...FIRE_GAS_ICONS);
+ITEM_LOOKS.add(...FIRE_GAS_LOOKS);
 // appended (Phase 4: the taser, client/looks/taser/): the taser, its probes in flight
 ICONS.add(...TASER_ICONS);
 ITEM_LOOKS.add(...TASER_LOOKS);
 PROJECTILE_LOOKS.add(...TASER_PROJECTILE_LOOKS);
-// appended (Phase 8: the vehicles' icons, by their VEHICLES ids: client/looks/vehicles/looks.ts)
-ICONS.add(...VEHICLE_ICONS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

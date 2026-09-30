@@ -12,9 +12,12 @@
  *   It fails if a portal does not open, a window is not asked for, Viper is
  *   not seen through the window, the walk, the round or the grenade does not
  *   go through.
+ * - `portal-through`: an RPG fired into blue out of orange (its smoke trail
+ *   broken at the two faces) and a carbine's burst the same way (its tracers,
+ *   the rounds' two legs).
  * - `portal-perf`: the GPU cost with both windows on screen (the frame's
- *   passes timed, `__echo.ext.perf`), against the same frame with the portals
- *   gone.
+ *   passes timed, `__echo.ext.perf`), against the same frame with the windows
+ *   not asked for.
  */
 import type { Page } from "playwright-core";
 import { fail, run, type Scenarios } from "./common";
@@ -138,8 +141,40 @@ async function perf(page: Page, snap: (name: string) => Promise<void>): Promise<
   console.log(`[portal] the last round's passes (ms): ${js(passes)}`);
 }
 
+/**
+ * What flies through, trailing: an RPG fired into blue comes out of orange — its smoke trail ends at blue's face and
+ * starts again at orange's, nothing strung between — and a carbine's burst the same way, its tracers the rounds' two
+ * legs. Fails if the rocket does not go through.
+ */
+async function through(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, "golden");
+  await warmUp(page);
+  await transits(page);
+  await openPair(page, null);
+  await run(page, `(() => { void __echo.arm("rpg7"); __echo.teleport(20.5, 20.5); __echo.setAim(20.5, 27.5); __echo.camera({ x: 16.5, y: 20.5, viewHeight: 16 }); })()`);
+  await hold(page, 1.6);
+  const r0 = (await transits(page)).filter((w) => w === "projectile").length;
+  await hold(page, 1 / 64, { buttons: FIRE });
+  await stepUntil(page, `${TRANSITS}.filter((w) => w === "projectile").length > ${r0}`, 1.5, { buttons: 0 });
+  if ((await transits(page)).filter((w) => w === "projectile").length <= r0) fail("the rocket did not go through");
+  await hold(page, 0.1, { buttons: 0 });
+  await snap("rpg-through");
+  await hold(page, 0.9, { buttons: 0 });
+  await snap("rpg-trails");
+  await hold(page, 3, { buttons: 0 });
+  // A burst the same way.
+  await run(page, `(() => { void __echo.arm("carbine", { mag: 30, reserve: 90 }); __echo.teleport(20.5, 21.5); __echo.setAim(20.5, 27.5); })()`);
+  await hold(page, 0.9);
+  await hold(page, 0.16, { buttons: FIRE });
+  await snap("burst-through");
+  await hold(page, 0.2, { buttons: FIRE });
+  await hold(page, 3 / 64, { buttons: 0 });
+  await snap("burst-after");
+}
+
 export const PORTAL_SCENARIOS: Scenarios = {
   "portal-perf": perf,
+  "portal-through": through,
   async portal(page, snap) {
     await still(page, "golden");
     await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = true; g.applySettings(); })()`);

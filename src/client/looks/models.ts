@@ -23,6 +23,7 @@ import { SHIELD_MODELS } from "./melee/shield-model";
 import { LASER_MODELS } from "./laser/model";
 import { DRONE_MODELS } from "./drone/models";
 import { VEHICLE_MODELS } from "./vehicles/models";
+import { FIRE_GAS_MODELS } from "./fire-gas/models";
 import { TASER_MODELS } from "./taser/model";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
@@ -46,6 +47,8 @@ MODELS.add(...LASER_MODELS);
 MODELS.add(...DRONE_MODELS);
 // appended (Phase 8: the vehicles, client/looks/vehicles/)
 MODELS.add(...VEHICLE_MODELS);
+// appended (Phases 4–5: fire and gas, client/looks/fire-gas/models.ts)
+MODELS.add(...FIRE_GAS_MODELS);
 // appended (Phase 4: the taser, client/looks/taser/model.ts)
 MODELS.add(...TASER_MODELS);
 

@@ -21,6 +21,7 @@ import { flyby, launch } from "./synth-launchers";
 import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import { clang, crash, ignite, wreck } from "./synth-vehicles";
+import { shatter, torch, vent as gasVent } from "./synth-fire";
 import { taser } from "./synth-taser";
 import type { Recipe } from "./synth-kit";
 import {
@@ -103,6 +104,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   crash,
   ignite,
   wreck,
+  // appended (Phases 4–5: fire and gas)
+  torch,
+  shatter,
+  vent: gasVent,
   // appended (Phase 4: the taser)
   taser,
 };

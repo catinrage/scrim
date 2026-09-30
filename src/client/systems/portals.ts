@@ -185,6 +185,13 @@ export function portalSystem(): ClientSystem {
           const to = endOf(e.to);
           const local = e.what === "soldier" && e.id === ctx.localId;
           onTransit(env, e, endOf(e.from), to, local);
+          // A bolt through a portal: its trail runs on to the face it went into and starts again at the other.
+          const last = trails.get(e.id);
+          const bolt = last ? boltEnd((ctx.sim.world.get(e.id) as ProjectileEntity | undefined)?.def ?? "") : null;
+          if (last && bolt !== null) {
+            boltTrail(env, { x: e.x, y: e.y, z: e.z }, bolt, last);
+            trails.set(e.id, { x: e.x2, y: e.y2, z: e.z2 });
+          }
           if (!local) return;
           wash = 1;
           washColor = endLook(to).light;

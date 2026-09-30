@@ -192,8 +192,12 @@ run in parallel.
   `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
   for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
   `bun tools/crowd.ts`)
-- [ ] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
-  finding): clip it at walls like the rest of a blast, and tone it down
+- [x] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
+  finding): clip it at walls like the rest of a blast, and tone it down (every payload's fireball: fire — its balls,
+  licks and heart flash — is cut at a wall at any height, over a wall's top only a thin lip, `glsl/wall-cut.ts`
+  `fireCutNear`; its balls and licks never drift past a wall, above its top neither, `effects-blasts.ts`
+  `fireWithin`; its ring on the floor is cut too; the balls burn orange with yellow hearts, not white; sizes per
+  payload kept; test in `smoke-walls.test.ts`)
 - [x] Moonlight (F1 › Light, 0–100 %, default today's night): scales the moon and the night sky's ambient (the day
   untouched, dusk and dawn blend; a faint starlight at 0, where lamps, flashlights, fires, flares and flashes carry
   the world; night vision amplifies a moonless night back to a full moon's picture). Fair: `rules.gloom` makes a
@@ -487,8 +491,25 @@ run in parallel.
   the stock, a finned heat sink glowing with heat, focusing coils, the emitter's lens), its icon; its loops (a hum
   charging up, a crackle, a sizzle where it burns: `audio/beam-loops.ts`) and the vent's blast
   ([sim-laser](../tests/sim-laser.test.ts), scenario `laser`). Not done: a charged pulse on Alt; the GPU cost unmeasured
-- [ ] Flamethrower (stream, burning, fire patches)
-- [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
+- [x] Flamethrower (stream, burning, fire patches) — the M2 (`content/fire-gas.ts`, heavy, key 5, 17 kg): Fire held
+  pours burning fuel sixteen pulses a second (the `stream` behaviour, `sim/items/stream.ts`): five rays arced over a
+  narrow cone (`stream-arc.ts`: bowed up half a metre, coming down where the cursor is on the floor, 3–9.5 m out),
+  stopped by the first wall, post, roof, floor or body (friends pass it with friendly fire off); whoever it reaches
+  takes 3 fire a pulse and `burning` 3; where it comes down a `fire-patch` starts (never within a patch's radius of
+  its own). A 160-unit tank (10 s), one spare, a 5.5 s refill. Bots take it up over their rifle within 7 m
+  (`BotHints.close`). Looks: the wand at the hip with its tanks on the back and the hose, the pilot light and the
+  igniter glowing; the stream drawn blob by blob along the sim's arc (`client/systems/stream-fx.ts`, `stream-blobs.ts`,
+  lit kind `Stream`: turbulent licks cooling to black smoke at their rims), bending like a hose's as it sweeps,
+  splashing and climbing walls, its smoke, burning drops, scorch and wall soot, a flickering shadowed light, heat
+  haze. Sounds: the pilot's hiss, the roar and crackle while it pours, a whump as it catches and a sputtering tail
+  (`audio/fire-loops.ts`, `synth-fire.ts`) ([sim-flamethrower](../tests/sim-flamethrower.test.ts), scenario `fire-gas`)
+- [x] Portal gun (portals on walls; soldiers, projectiles and grenades pass through) — blue on Fire, orange on Alt,
+  one pair each, on wall faces with room for the opening (else the bolt fizzles); soldiers, grenades, rockets and
+  bolts go through with their velocity and facing turned, rounds fly on out of the other end (3 hops), sight and
+  sound carry through (one rule for the fog of war, team sight and bots), and each end shows a live window on the
+  floor of the view round the other end. Trails, tracers and poses break at the one `transit` signal
+  ([tracks/portal.md](tracks/portal.md); tests `sim-portals*`, `portal-client`, `portal-teleport`; scenarios `portal`,
+  `portal-through`)
 - [x] Riot shield (blocks bullets from the front, pistol only, bash) — CS 1.6's tactical shield: a primary (key 1,
   `ItemDef.shield`: data) held on the left arm with the sidearm in the right hand (`pair`; none: the shield alone,
   Fire bashes). Right click swings it between two stances over 0.3 s (its modes' `plate`, a toggle's channel): **in
@@ -538,7 +559,16 @@ run in parallel.
   listener (`audio/flyby.ts`), the M32's thunk and the cylinder's click, their reloads, blasts by size; icons. One of
   each on Dust Valley (the M32 at the supply dump, the RPG under the raiders' armoury portico). Tests
   `sim-launchers`, `sim-backblast`, `sim-bot-launchers`, `looks-launchers`; scenario `arsenal-launchers`
-- [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
+- [x] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare — the
+  Molotov and the gas grenade on the grenade belt (`content/fire-gas.ts`; the flare is the deployables track's): the
+  bottle breaks at its first contact — the floor on the cursor, a wall, a body — and spills a burning pool (`fire`)
+  that floods round the floor and never past a wall, which a smoke grenade puts out; the canister rests and vents a
+  toxic cloud (`gas`) that drifts on the wind and gasses (the mask keeps it off). Bots keep out of fire and gas
+  (`sim/bot-hazards.ts`: they walk out, slide round the rim, plan round it). Looks: a green bottle with a rag lit as
+  the pin comes out, burning in the hand and in flight, glass and burning fuel flying and a whoomph where it breaks
+  (`client/systems/throwables-fx.ts`); the olive canister lying under its cloud jetting gas. Sounds: the lighter,
+  the burst and whoomph, the canister's hiss, a fire's roar and crackle ([sim-fire-gas](../tests/sim-fire-gas.test.ts),
+  [sim-bot-hazards](../tests/sim-bot-hazards.test.ts), scenario `fire-gas`)
   - [x] Flare: a grenade (key 4) struck (its fizz) and thrown lit — burning in the air, a light and sparks — that
     burns 40 s where it comes to rest (the areas' `flare`: its flickering red shadowed light, sparks and red smoke on
     the wind; by night its thrower's enemies in its light are spotted for the team); its stick lies there, its end

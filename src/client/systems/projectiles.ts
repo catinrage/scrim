@@ -26,6 +26,7 @@
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import { PROJECTILES } from "../../sim/content";
+import type { SimEventMap } from "../../sim/events";
 import { launchProjectile, type Launch } from "../../sim/projectiles/launch";
 import { thrustShare } from "../../sim/projectiles/motion-rocket";
 import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
@@ -92,11 +93,18 @@ interface Trail {
 
 export function projectilesSystem(): ClientSystem {
   const trails = new Map<number, Trail>();
-  let off: (() => void) | null = null;
+  const offs: (() => void)[] = [];
   return {
     name: "projectiles",
     attach(ctx) {
-      off = ctx.sim.events.on("entityEnd", (e) => trails.delete(e.entityId));
+      offs.push(
+        ctx.sim.events.on("entityEnd", (e) => trails.delete(e.entityId)),
+        // Through a portal (the portal gun): its trail ends at the face it went into and starts afresh at the other.
+        ctx.sim.events.on("transit", (e) => {
+          const p = ctx.sim.world.get(e.id);
+          if (p?.kind === PROJECTILE.id && trails.has(e.id)) breakTrail(ctx, p as ProjectileEntity, e, trails);
+        }),
+      );
       registerDebug("projectiles", {
         define: (def: ProjectileDef) => {
           if (!def.id.startsWith(TEST_PREFIX)) throw new Error(`A projectile defined from outside the content starts with "${TEST_PREFIX}" (got "${def.id}")`);
@@ -128,8 +136,8 @@ export function projectilesSystem(): ClientSystem {
       }
     },
     dispose() {
-      off?.();
-      off = null;
+      for (const off of offs) off();
+      offs.length = 0;
       trails.clear();
     },
   };
@@ -212,6 +220,27 @@ function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trai
     return;
   }
   smoke(ctx, p, wake, share, burning || !motor, tx, ty, tz, trails);
+}
+
+/**
+ * Its trail through a portal (the portal gun: `transit`, in the tick it went through): the smoke laid on to the face
+ * it went into, then the trail — smoke and exhaust — taken up again at the face it came out of, so nothing is strung
+ * across the ground between the two ends.
+ */
+function breakTrail(ctx: ClientContext, p: ProjectileEntity, e: SimEventMap["transit"], trails: Map<number, Trail>): void {
+  const def = PROJECTILES.get(p.def);
+  const look = projectileLookOf(p.def);
+  const { lift } = bodyOf(def, look);
+  const motor = motorOf(p, look);
+  const burning = motor !== undefined && thrustShare(def, p.age) > 0;
+  const wake = motor ? motor.smoke : look?.wake;
+  const share = motor ? (burning ? 1 : motor.coast) : wake ? 1 : 0;
+  if (wake && share > 0 && !hidden(ctx, p, e.x, e.y, e.z)) smoke(ctx, p, wake, share, burning || !motor, e.x, e.y, e.z + lift, trails);
+  const t = trails.get(p.id);
+  if (!t) return;
+  t.x = t.fx = e.x2;
+  t.y = t.fy = e.y2;
+  t.z = t.fz = e.z2 + lift;
 }
 
 /** Exhaust glows laid along the way its tail went this frame: one every this many metres, at most this many. */

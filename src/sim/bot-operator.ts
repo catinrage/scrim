@@ -35,6 +35,7 @@ import type { BotBrain, Soldier } from "./state";
 import { sightingOf } from "./team-sight";
 import { friendly, hostile } from "./teams/teams";
 import { TICK_DT } from "./types";
+import { underRoof } from "./roofs";
 
 export const OPERATOR = {
   /** A gunner opens up on what its team sees this far into its arc (m), in line of sight from its gun. */
@@ -84,7 +85,8 @@ const pivot = { x: 0, y: 0 };
 
 /**
  * What a mortar at `e` (its mount `index`) could shell for `s`'s team, nearest first: enemies its team sees now or saw
- * within OPERATOR.memory s, inside the tube's reach, with none of `s`'s friends within its blast and dispersion.
+ * within OPERATOR.memory s, inside the tube's reach, not under a roof (a shell bursts up on it: sim/roofs.ts), with
+ * none of `s`'s friends within its blast and dispersion.
  */
 export function mortarTargets(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number): Vec2[] {
   const mount = crewOf(e)?.mounts[index];
@@ -102,7 +104,7 @@ export function mortarTargets(ctx: SimContext, s: Soldier, e: CrewedEntity, inde
     const seen = sightingOf(st, s.team, o.id);
     if (!seen || (!seen.seen && st.time - seen.at > OPERATOR.memory)) continue;
     const d = Math.hypot(seen.x - pivot.x, seen.y - pivot.y);
-    if (d < reach.min + 2 || d > reach.max - 2) continue;
+    if (d < reach.min + 2 || d > reach.max - 2 || underRoof(ctx.map, seen.x, seen.y)) continue;
     const safe = blast + (fire?.kind === "projectile" && fire.dispersion ? dispersionAt(fire.dispersion, d) : 0);
     if (st.soldiers.some((f) => f.alive && f.id !== o.id && friendly(st, s, f) && Math.hypot(f.x - seen.x, f.y - seen.y) < safe)) continue;
     out.push({ x: seen.x, y: seen.y, d });

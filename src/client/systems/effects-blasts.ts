@@ -16,9 +16,20 @@
  * 40 mm round three quarters of one): the fireball, smoke, dust ring, debris,
  * scorch, light, ring and shake scale with it. A blast's fire, smoke and dust
  * start on its side of a wall (sim/projectiles/blast-reach.ts: they never
- * start past one) and their quads are cut at it (glsl/wall-cut.ts).
+ * start past one) and their quads are cut at it (glsl/wall-cut.ts); its
+ * fireball never drifts past one either, even above the wall's top, where
+ * its quads are cut too (only a thin lip of it shows over the top's edge).
+ *
+ * A blast on a roof (a shell come down on an arcade: sim/roofs.ts) leaves no
+ * scorch on the floor under it; there dust sifts down from the roof, and the
+ * local player standing under it feels only a small shake, by distance — no
+ * kick, no flash (`blastShake`).
  */
 import type { GameMap } from "../../sim/game-map";
+import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
+import { onRoof, roofBetween } from "../../sim/roofs";
+import { eyeHeight } from "../../sim/stance";
+import type { Soldier } from "../../sim/state";
 import { blastReachAlong } from "../../sim/projectiles/blast-reach";
 import type { SimEventMap } from "../../sim/events";
 import { windAt, type WindNow } from "../../sim/weather";
@@ -49,6 +60,17 @@ export function drift(ctx: ClientContext): typeof DRIFT {
 /** How far from a blast at (x, y) something at height z may start along angle a (up to r): short of a wall. */
 const within = (map: GameMap, x: number, y: number, z: number, a: number, r: number): number => blastReachAlong(map, x, y, z, Math.cos(a), Math.sin(a), r);
 
+/** A wall's top (m): a blast's fire stays short of a wall even above it. */
+const WALL_TOP = SOLID_HEIGHT[SOLID.Wall]!;
+
+/**
+ * How far from a blast at (x, y), z up, its fire at height zs may reach along angle a (up to r): short of a
+ * wall at any height — above the wall's top too — and of a block taller than zs. A blast on a wall's top
+ * spreads over it.
+ */
+const fireWithin = (map: GameMap, x: number, y: number, z: number, zs: number, a: number, r: number): number =>
+  within(map, x, y, Math.min(zs, Math.max(z, WALL_TOP - 0.01)), a, r);
+
 /** The blast's flash light (HDR, × falloff) and the fire's lingering glow. */
 const HE_LIGHT = [5.5, 1.9, 0.45] as const;
 const FIRE_GLOW = [2.4, 0.75, 0.16] as const;
@@ -58,6 +80,20 @@ const FLASH_LIGHT = [34, 34, 38] as const;
 
 /** A blast's pieces (counts before the budget thins them). */
 const HE = { fire: 14, flames: 7, smoke: 22, ring: 48, debris: 18, embers: 44 } as const;
+/**
+ * The fireball's look, HDR (it washed out white): the flash at its heart; its balls of fire — their brightness,
+ * and their heat (the alpha, glsl/particle-fire.ts: above about 0.9 a ball's heart burns white, so these stop
+ * short and burn orange with yellow hearts) — and the flame licks over them. The balls and licks slow by their
+ * drag (1/s): launched at v, one drifts v / drag metres at most.
+ */
+const FIREBALL = {
+  flash: [1.6, 0.85, 0.28],
+  fire: [1.6, 2.2],
+  heat: 0.82,
+  fireDrag: 4.5,
+  flame: [0.36, 0.12, 0.025],
+  flameDrag: 3,
+} as const;
 /** An HE's own look: what a blast without a look of its own is drawn as. */
 const HE_LOOK: BlastLook = { size: 1, light: 1, burning: BURNING.count };
 
@@ -66,6 +102,35 @@ export const blastLookOf = (e: SimEventMap["explode"]): BlastLook => projectileL
 
 /** `n` pieces of a blast of size `k`: more for a bigger one (as its volume goes, a little less). */
 const pieces = (n: number, k: number): number => (k === 1 ? n : Math.round(n * k ** 1.5));
+
+/** Under a roof a blast went off on: the shake's share (small), and the dust sifting down within `reach` × its size (m). */
+const SHELTERED = { shake: 0.18 } as const;
+const SIFT = { reach: 3.2, grit: 36, haze: 7 } as const;
+/** How far above where it went off (m) a blast is judged from (the sim's payloads lift theirs about this much). */
+const BLAST_LIFT = 0.3;
+
+/** How a blast of size `k` shakes the local player's view (0..1), how far it kicks it (m, away) and how much it flashes. */
+export interface BlastShake {
+  shake: number;
+  kick: number;
+  flash: number;
+  /** Under a roof the blast went off on (sim/roofs.ts): a small shake only. */
+  sheltered: boolean;
+}
+
+/**
+ * The local player's shake from a blast (`me`: where it stands; absent, the camera's centre `from`): in the open,
+ * every blast shakes a little and a near one hard, with a kick away from it and a flash; one on a roof the player
+ * stands under only a little, by distance.
+ */
+export function blastShake(map: GameMap, e: SimEventMap["explode"], me: Readonly<Soldier> | undefined, from: { x: number; y: number }, k: number): BlastShake {
+  const at = me ?? from;
+  const d = Math.hypot(at.x - e.x, at.y - e.y);
+  const near = Math.max(0, 1 - d / (18 * k));
+  const sheltered = me !== undefined && roofBetween(map, e.x, e.y, e.z + BLAST_LIFT, me.x, me.y, eyeHeight(me));
+  if (sheltered) return { shake: Math.min(1, SHELTERED.shake * (0.3 + 0.7 * near) * k), kick: 0, flash: 0, sheltered };
+  return { shake: Math.min(1, (0.25 + 0.75 * near) * k), kick: me && d > 0.1 ? 0.35 * near * k : 0, flash: near > 0 ? Math.min(0.5, 0.3 * near * near * k) : 0, sheltered };
+}
 
 /** A blast: an HE's, or any explosive's by its look. */
 export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
@@ -84,16 +149,21 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   fx.lights.add({ x: e.x, y: e.y, z: z + 0.8 * k, color: lk === 1 ? FIRE_GLOW : scale(FIRE_GLOW, lk), radius: 6 * lk, shadows: true, priority: PRIORITY.explosion - 1, life: 1.4 * k, hold: 0.2 });
   fx.shocks.ring(e.x, e.y, 11 * k, 0.55 * Math.min(1.3, k), 0.6 * Math.sqrt(k));
   fx.shocks.haze(e.x, e.y, 2.6 * k, 1, 3.4 * k);
-  fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
+  // On a roof, nothing marks the floor under it: dust sifts down from the roof instead.
+  const roof = onRoof(map, e.x, e.y, e.z);
+  if (!roof) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
   // And on the wall faces round it that it reaches: soot climbing them.
   for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
   const me = ctx.sim.soldier(ctx.localId);
   const cam = ctx.camera;
-  const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(cam.x - e.x, cam.y - e.y);
-  const near = Math.max(0, 1 - d / (18 * k));
-  cam.shake(Math.min(1, (0.25 + 0.75 * near) * k));
-  if (me && d > 0.1) cam.kick(((me.x - e.x) / d) * 0.35 * near * k, ((me.y - e.y) / d) * 0.35 * near * k);
-  if (near > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: Math.min(0.5, 0.3 * near * near * k), age: 0, life: 0.18 });
+  const shake = blastShake(map, e, me, cam, k);
+  cam.shake(shake.shake);
+  if (me && shake.kick > 0) {
+    const d = Math.max(0.1, Math.hypot(me.x - e.x, me.y - e.y));
+    cam.kick(((me.x - e.x) / d) * shake.kick, ((me.y - e.y) / d) * shake.kick);
+  }
+  if (shake.flash > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: shake.flash, age: 0, life: 0.18 });
+  if (roof) siftDust(fx, e.x, e.y, k);
   if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   fireball(fx, e.x, e.y, z, k);
   blastSmoke(fx, e.x, e.y, z, k);
@@ -115,37 +185,77 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   }
 }
 
+/** Dust shaken off a roof a blast went off on, sifting down over its covered floor near the burst: grit and a haze. */
+function siftDust(fx: FxEnv, x: number, y: number, k: number): void {
+  const { ctx, rng } = fx;
+  const map = ctx.sim.map;
+  const reach = SIFT.reach * k;
+  const spot = (): { x: number; y: number } | null => {
+    const a = rng.range(0, Math.PI * 2);
+    const r = reach * Math.sqrt(rng.next());
+    const px = x + Math.cos(a) * r;
+    const py = y + Math.sin(a) * r;
+    const tx = Math.floor(px);
+    const ty = Math.floor(py);
+    return map.isCovered(tx, ty) && !map.isSolid(tx, ty) ? { x: px, y: py } : null;
+  };
+  const grit = fx.budget(ctx.lit, pieces(SIFT.grit, k), TIER.Cosmetic);
+  for (let i = 0; i < grit; i++) {
+    const p = spot();
+    if (!p) continue;
+    const surf = map.floorSurface(Math.floor(p.x), Math.floor(p.y));
+    ctx.lit.spawn({ x: p.x, y: p.y, z: COVERED_ROOF_HEIGHT - 0.06, vx: rng.range(-0.08, 0.08), vy: rng.range(-0.08, 0.08), vz: rng.range(-0.6, -0.1), life: rng.range(1.1, 2.2), size: rng.range(0.012, 0.03), color: scale(DUST[surf], rng.range(0.75, 1)), alpha: 0.9, gravity: 3, drag: 1.2, kind: LIT_KIND.Dust, fadeIn: 0.02 + rng.range(0, 0.25), fadeOut: 0.5 });
+  }
+  const haze = fx.budget(ctx.lit, pieces(SIFT.haze, k), TIER.Cosmetic);
+  for (let i = 0; i < haze; i++) {
+    const p = spot();
+    if (!p) continue;
+    const surf = map.floorSurface(Math.floor(p.x), Math.floor(p.y));
+    ctx.lit.spawn({ x: p.x, y: p.y, z: rng.range(1.5, 2.05), vx: rng.range(-0.15, 0.15), vy: rng.range(-0.15, 0.15), vz: rng.range(-0.25, -0.05), life: rng.range(2, 3.4), size: rng.range(0.25, 0.4), sizeEnd: rng.range(0.9, 1.4), color: scale(DUST[surf], rng.range(0.85, 1.05)), alpha: rng.range(0.18, 0.3), drag: 1.5, kind: LIT_KIND.Puff, fadeIn: 0.15, fadeOut: 1.6 });
+  }
+}
+
 /**
- * The fireball: a white-hot flash at the heart, balls of flame drawn over the
- * scene that boil outward and up and cool from white through orange to a
- * sooty red as they die (lit kind Fire, so they hold their colour by day),
- * and glowing licks over them for the bloom (stronger at night).
+ * The fireball: a hot flash at the heart, balls of flame drawn over the scene
+ * that boil outward and up and cool from yellow through orange to a sooty red
+ * as they die (lit kind Fire, so they hold their colour by day), and glowing
+ * licks over them for the bloom (stronger at night). Its flash, balls and
+ * licks are fire (glsl/wall-cut.ts cuts fire at a wall at any height) and
+ * never drift past a wall, above its top neither (fireWithin); its ring on
+ * the floor is cut at walls too.
  */
 function fireball(fx: FxEnv, x: number, y: number, z: number, k = 1): void {
   const { ctx, rng } = fx;
   const glow = ctx.glow;
   // The glow parts bloom at night; by day the lit fire carries the colour and the glow would wash it out.
   const night = 0.3 + 0.7 * fx.dark;
-  glow.spawn({ x, y, z: z + 0.6 * k, life: 0.08, size: 0.5 * k, sizeEnd: 1.1 * k, color: scale([3.5, 2.4, 1.2], night), kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.07 });
+  glow.spawn({ x, y, z: z + 0.6 * k, life: 0.08, size: 0.5 * k, sizeEnd: 1.1 * k, color: scale(FIREBALL.flash, night), kind: GLOW_KIND.Flame, fadeIn: 1e-4, fadeOut: 0.07 });
   glow.spawn({ x, y, z: z + 0.05, life: 0.22, size: 0.6 * k, sizeEnd: 6 * k, color: scale([0.32, 0.19, 0.08], night), kind: GLOW_KIND.Ring, fadeIn: 1e-4 });
   const map = ctx.sim.map;
+  const { fireDrag, flameDrag } = FIREBALL;
   const fire = fx.budget(ctx.lit, pieces(HE.fire, k), TIER.Vital);
   for (let i = 0; i < fire; i++) {
     const a = rng.range(0, Math.PI * 2);
     const zs = z + rng.range(0.25, 0.9) * k;
-    const r = within(map, x, y, zs, a, rng.range(0, 0.45) * k);
-    const v = rng.range(1.5, 5.5) * k;
+    const r0 = rng.range(0, 0.45) * k;
+    const v0 = rng.range(1.5, 5.5) * k;
+    const reach = fireWithin(map, x, y, z, zs, a, r0 + v0 / fireDrag);
+    const r = Math.min(r0, reach);
+    const v = Math.min(v0, (reach - r) * fireDrag);
     const life = rng.range(0.4, 0.85) * Math.sqrt(k);
-    const I = rng.range(2.3, 3.2);
-    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: zs, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.6, 2.6) * k, life, size: rng.range(0.35, 0.55) * k, sizeEnd: rng.range(0.95, 1.45) * k, color: [I, I * 0.5, I * 0.2], alpha: 1, drag: 4.5, kind: LIT_KIND.Fire, walls: true, restitution: 0.2, fadeIn: 0.012, fadeOut: life });
+    const I = rng.range(FIREBALL.fire[0], FIREBALL.fire[1]);
+    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: zs, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.6, 2.6) * k, life, size: rng.range(0.35, 0.55) * k, sizeEnd: rng.range(0.95, 1.45) * k, color: [I, I * 0.5, I * 0.2], alpha: FIREBALL.heat, drag: fireDrag, kind: LIT_KIND.Fire, walls: true, restitution: 0.2, fadeIn: 0.012, fadeOut: life });
   }
   const flames = fx.budget(glow, pieces(HE.flames, k), TIER.Vital);
   for (let i = 0; i < flames; i++) {
     const a = rng.range(0, Math.PI * 2);
     const zs = z + rng.range(0.3, 1) * k;
-    const r = within(map, x, y, zs, a, rng.range(0.2, 0.8) * k);
-    const v = rng.range(0.6, 2.4) * k;
-    glow.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: zs, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.8, 3) * k, life: rng.range(0.3, 0.6) * Math.sqrt(k), size: rng.range(0.45, 0.75) * k, sizeEnd: rng.range(1.0, 1.6) * k, color: scale([0.95, 0.36, 0.08], rng.range(0.7, 1.1) * night), kind: GLOW_KIND.Flame, drag: 3, fadeIn: 0.02, walls: true, restitution: 0.1 });
+    const r0 = rng.range(0.2, 0.8) * k;
+    const v0 = rng.range(0.6, 2.4) * k;
+    const reach = fireWithin(map, x, y, z, zs, a, r0 + v0 / flameDrag);
+    const r = Math.min(r0, reach);
+    const v = Math.min(v0, (reach - r) * flameDrag);
+    glow.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: zs, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.8, 3) * k, life: rng.range(0.3, 0.6) * Math.sqrt(k), size: rng.range(0.45, 0.75) * k, sizeEnd: rng.range(1.0, 1.6) * k, color: scale(FIREBALL.flame, rng.range(0.7, 1.1) * night), kind: GLOW_KIND.Flame, drag: flameDrag, fadeIn: 0.02, walls: true, restitution: 0.1 });
   }
 }
 

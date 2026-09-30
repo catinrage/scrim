@@ -6,9 +6,19 @@
  * stack; all deterministic.
  */
 import { describe, expect, test } from "bun:test";
+import { mapById } from "../src/maps";
+import { AREA } from "../src/sim/areas/area";
+import { mortarTargets } from "../src/sim/bot-operator";
 import { BUTTON, type Command } from "../src/sim/command";
 import { ITEMS, PROJECTILES } from "../src/sim/content";
-import { MORTAR_PIT } from "../src/sim/content/emplacements";
+import { MORTAR_BLAST, MORTAR_PIT } from "../src/sim/content/emplacements";
+import { GameMap } from "../src/sim/game-map";
+import { parseMap } from "../src/sim/map-parser";
+import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
+import { setOff } from "../src/sim/projectiles/payloads";
+import { sweepHit, sweepWorld } from "../src/sim/projectiles/sweep";
+import type { AreaPayload } from "../src/sim/projectiles/types";
+import { pourOff, underRoof } from "../src/sim/roofs";
 import { AMMO_CRATE } from "../src/sim/content/items-equipment";
 import { dispersionAt } from "../src/sim/items/dispersion";
 import type { ProjectileAction } from "../src/sim/items/types";
@@ -18,7 +28,7 @@ import { pivotOf } from "../src/sim/seats/mount";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { SUPPLY } from "../src/sim/supply/supply";
-import { emplacement, LONG_PIT, mortarSim, pressUse } from "./emplacement-fixtures";
+import { emplacement, LONG_PIT, mortarSim, pressUse, ROOF } from "./emplacement-fixtures";
 import { addAt, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 
 const TUBE = ITEMS.get("m252");
@@ -217,6 +227,89 @@ describe("shells", () => {
     const dFar = Math.hypot(far.x - boom.x, far.y - boom.y);
     if (dNear < 3.2) expect(near.alive).toBe(false);
     if (dFar > 7.6) expect(far.hp).toBe(100);
+  });
+});
+
+describe("roofs (the playtest: a shell over a roof strikes the roof; under it nobody is hurt, the ears ring)", () => {
+  const deafenedOf = (log: readonly Logged[], id: number): number =>
+    Math.max(0, ...of(log, "status").filter((e) => e.targetId === id && e.status === "deafened").map((e) => e.amount));
+
+  test("a shell over a roof bursts on it at its height: nobody under it is hurt or pushed, their ears ring muffled", () => {
+    const sim = mortarSim({ rules: { infiniteAmmo: true } }, true);
+    const s = crew(sim);
+    const under = [addAt(sim, 64.5, 12.5, { team: 1 }), addAt(sim, 62.5, 10.5, { team: 1 }), addAt(sim, 67.5, 15.5, { team: 1 })];
+    const log = shell(sim, s, 64.5, 12.5);
+    const boom = of(log, "explode")[0]!;
+    expect(Math.abs(boom.z - COVERED_ROOF_HEIGHT)).toBeLessThan(0.05);
+    expect(underRoof(sim.map, boom.x, boom.y)).toBe(true);
+    expect(of(log, "hit").filter((h) => under.some((u) => u.id === h.targetId))).toEqual([]);
+    for (const u of under) {
+      expect([u.alive, u.hp]).toEqual([true, 100]);
+      // Muffled by the roof: at most its bang's share through a wall.
+      const deaf = deafenedOf(log, u.id);
+      expect(deaf).toBeGreaterThan(0);
+      expect(deaf).toBeLessThanOrEqual(MORTAR_BLAST.bang.throughWall + 1e-9);
+    }
+  });
+
+  test("a shell beside the roof bursts on the open ground and hurts those outside, as ever", () => {
+    const sim = mortarSim({ rules: { infiniteAmmo: true } }, true);
+    const s = crew(sim);
+    const outside = addAt(sim, 74.5, 13, { team: 1 });
+    const log = shell(sim, s, 74.5, 12.5);
+    const boom = of(log, "explode")[0]!;
+    expect(underRoof(sim.map, boom.x, boom.y)).toBe(false);
+    expect(boom.z).toBeLessThan(0.1);
+    expect(of(log, "hit").some((h) => h.targetId === outside.id)).toBe(true);
+  });
+
+  test("a smoke shell's cloud pours off the roof's nearest open edge; deep under a wide roof it is lost up there", () => {
+    const sim = mortarSim({ rules: { infiniteAmmo: true } }, true);
+    const smoke = PROJECTILES.get("mortar-smoke").payload as AreaPayload;
+    const at = { id: 999, owner: -1, team: 0, item: "m252", x: 65.5, y: 12.5, z: COVERED_ROOF_HEIGHT };
+    setOff(sim, at, smoke);
+    const [cloud] = sim.world.all(AREA);
+    expect(cloud).toBeDefined();
+    expect(underRoof(sim.map, cloud!.x, cloud!.y)).toBe(false);
+    // The nearest open ground is 4.5 m off (north, and east): the first in tile order, just past the edge.
+    expect(cloud!.x).toBeCloseTo(65.5, 6);
+    expect(cloud!.y).toBeLessThan(ROOF.y0);
+    expect(cloud!.y).toBeGreaterThan(ROOF.y0 - 1);
+    // A roof wider than twice the pour's reach: from its middle, nothing.
+    const row = (y: number): string => (y === 0 || y === 23 ? "H".repeat(24) : y === 1 ? `HA${"-".repeat(20)}BH` : `H${"-".repeat(22)}H`);
+    const wide = new GameMap(parseMap({ id: "t", name: "t", map: Array.from({ length: 24 }, (_, y) => row(y)), legend: {} }));
+    expect(pourOff(wide, 12, 12)).toBeNull();
+    expect(pourOff(wide, 12, 1.5)).toBeNull();
+  });
+
+  test("bots do not shell a soldier they know of under a roof", () => {
+    const sim = mortarSim({ rules: { infiniteAmmo: true } }, true);
+    const s = crew(sim);
+    const e = emplacement(sim, "mortar-pit");
+    const under = addAt(sim, 64.5, 12.5, { team: 1 });
+    const open = addAt(sim, 90.5, 12.5, { team: 1 });
+    for (const o of [under, open]) sim.state.sightings.push({ team: 0, id: o.id, x: o.x, y: o.y, at: sim.state.time, seen: true, by: s.id, life: o.deaths });
+    const targets = mortarTargets(sim, s, e, 0);
+    expect(targets.map((t) => [t.x, t.y])).toEqual([[open.x, open.y]]);
+  });
+
+  test("every covered tile on Dust Valley is a roof to what comes down, and every awning stands on one", () => {
+    const map = new GameMap(parseMap(mapById("dust-valley")));
+    const hit = sweepHit();
+    let roofs = 0;
+    for (let ty = 0; ty < map.h; ty++) {
+      for (let tx = 0; tx < map.w; tx++) {
+        if (!map.isCovered(tx, ty) || map.isSolid(tx, ty)) continue;
+        expect(sweepWorld(map, tx + 0.5, ty + 0.5, 30, tx + 0.5, ty + 0.5, -1, hit)).toBe(true);
+        expect(hit.what).toBe("roof");
+        expect(hit.z).toBeCloseTo(COVERED_ROOF_HEIGHT, 9);
+        roofs++;
+      }
+    }
+    expect(roofs).toBeGreaterThan(100);
+    const awnings = map.data.props.filter((p) => p.kind === "awning");
+    expect(awnings.length).toBeGreaterThan(10);
+    for (const p of awnings) expect(map.isCovered(Math.floor(p.x), Math.floor(p.y))).toBe(true);
   });
 });
 
