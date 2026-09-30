@@ -185,7 +185,7 @@ async function mist(page: Page, snap: Snap, me: number): Promise<void> {
 async function wall(page: Page, snap: Snap, me: number, time: string): Promise<void> {
   await run(page, `__echo.timeOfDay(${js(time)})`);
   await wield(page, me, WALL.x, WALL.y, WALL.from, WALL.face);
-  await pin(page, 21.3, 25.0, 4.2);
+  await pin(page, 21.4, 24.9, 6.5);
   await hold(page, 0.3);
   await beam(page, 0.9);
   await snap(`wall-${time}-burning`);
