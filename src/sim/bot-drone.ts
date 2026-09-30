@@ -1,0 +1,146 @@
+/**
+ * Bots and drones (docs/tracks/drone.md): a bot with no enemy soldier in sight that sees a hostile drone in the air —
+ * on its screen (`botView`), within the weather's visibility and its reach — or hears its buzz close by, and has the
+ * line up to it clear (sim/drone/sky.ts: no roof over it, no crown or wall in the way), shoots at it: it reacts (its
+ * difficulty's reaction), stands still, aims up at it (`Command.aimZ` at the drone's height; its aim error, shrinking
+ * while it keeps it in sight, as against a soldier) and fires its gun in bursts. An enemy soldier in sight comes
+ * first; a drone gone, shot down or out of sight lets it go back to what it was doing.
+ *
+ * The bots' brains keep the drone in `targetId` while they engage it (a soldier's lookup finds none there, so losing
+ * it sends the bot back to patrol). Nothing changes where no drone flies.
+ */
+import { angleDiff } from "../core/math";
+import { hintsOf, weaponChoice, type Armoury } from "./bot-arms";
+import { inBotView } from "./bot-senses";
+import type { BotDifficultyDef } from "./bot-difficulty";
+import { BUTTON } from "./command";
+import { DRONES } from "./content";
+import type { SimContext } from "./context";
+import { DRONE, flying } from "./drone/drone";
+import { skyClear } from "./drone/sky";
+import type { DroneEntity } from "./drone/types";
+import { heldDef } from "./items/inventory";
+import { isReloading } from "./items/reload";
+import { heldItem } from "./loadout";
+import { nextRandom, randomRange } from "./random";
+import { chestAt, eyeHeight } from "./stance";
+import type { BotBrain, Soldier } from "./state";
+import { hostile } from "./teams/teams";
+import { TICK_DT } from "./types";
+import { withinVisibility } from "./weather";
+
+/** A bot looks for drones this far out (m, along the floor), and hears one this near (m, its height too). */
+export const DRONE_SENSE = { sight: 34, hearing: 20 } as const;
+/** A drone is harder to hit than a soldier: its aim errors a bot starts and settles at, scaled. */
+const HARDER = 1.25;
+/** Below this height a drone is not "overhead" (taking off, landing): bots leave it be. */
+const AIRBORNE = 2.5;
+
+/** What a bot wants this tick against a drone (bots.ts turns it into a command, as its own intents). */
+export interface DroneIntent {
+  move: { x: number; y: number };
+  aim: number;
+  aimDist: number;
+  fire: boolean;
+  exact: number;
+  tolerance: number;
+  buttons: number;
+  item: number;
+  /** The height it aims at (Command.aimZ). */
+  aimZ: number;
+}
+
+/** The hostile drone in the air bot `s` sees or hears with the line up to it clear, the nearest (null: none). */
+export function droneThreat(ctx: SimContext, s: Soldier): DroneEntity | null {
+  const drones = ctx.world.all(DRONE);
+  if (drones.length === 0) return null;
+  const st = ctx.state;
+  const rules = st.rules;
+  const eye = eyeHeight(s);
+  let best: DroneEntity | null = null;
+  let bestD = Infinity;
+  for (const e of drones) {
+    if (!flying(e.mode) || e.z < AIRBORNE || !hostile(st, s, e)) continue;
+    const dx = e.x - s.x;
+    const dy = e.y - s.y;
+    const flat = Math.hypot(dx, dy);
+    if (flat > DRONE_SENSE.sight || flat >= bestD) continue;
+    const heard = Math.hypot(flat, e.z - eye) <= DRONE_SENSE.hearing * rules.stepHearing;
+    const seen = inBotView(s, rules, e.x, e.y) && withinVisibility(rules, flat, e.z - eye);
+    if (!heard && !seen) continue;
+    // Seeing up to it is the drone's own seeing down (the same line): no roof over the bot, no crown in the way.
+    if (!skyClear(ctx.map, ctx.world.sightBlockers(), e.x, e.y, e.z, s.x, s.y, eye)) continue;
+    best = e;
+    bestD = flat;
+  }
+  return best;
+}
+
+/**
+ * Bot `s` (brain `b`, difficulty `d`) against drone `e`: it reacts once, then stands and fires bursts up at it with
+ * the gun it would use at that range, its aim wandering and settling as against a soldier.
+ */
+export function droneIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: DroneEntity, d: BotDifficultyDef, arms: Armoury): DroneIntent {
+  const st = ctx.state;
+  if (b.mode !== "engage" || b.targetId !== e.id) {
+    b.mode = "engage";
+    b.targetId = e.id;
+    b.reactTimer = randomRange(st, d.react[0], d.react[1]);
+    b.aimError = d.aimErrorStart * HARDER;
+    b.burstLeft = 0;
+    b.burstTimer = 0;
+    b.lostTimer = 0;
+  }
+  const dx = e.x - s.x;
+  const dy = e.y - s.y;
+  const flat = Math.max(1e-6, Math.hypot(dx, dy));
+  const up = e.z - chestAt(s.crouch);
+  const dist = Math.hypot(flat, up);
+  // Tracking a drone that moves: where it was a moment ago (its difficulty's lag).
+  const exact = d.trackLag > 0 ? Math.atan2(dy - e.vy * d.trackLag, dx - e.vx * d.trackLag) : Math.atan2(dy, dx);
+  b.lastKnownX = e.x;
+  b.lastKnownY = e.y;
+  b.lostTimer = 0;
+  b.aimError = Math.max(d.aimErrorMin * HARDER, b.aimError * Math.exp(-d.aimSettle * TICK_DT));
+  const reacted = b.reactTimer <= 0;
+  b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
+  const item = weaponChoice(s, arms, dist, 1);
+  const def = heldDef(s);
+  const hints = hintsOf(def);
+  const held = heldItem(s);
+  if (b.burstLeft > 0 && s.sinceShot === 0) {
+    b.burstLeft--;
+    if (b.burstLeft === 0) b.burstTimer = randomRange(st, d.pause[0], d.pause[1]);
+  } else if (b.burstLeft === 0) {
+    b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
+  }
+  const gun = def.fire?.kind === "hitscan";
+  const loaded = gun && held !== null && held.mag > 0 && !held.locked && !isReloading(s);
+  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && dist <= hints.fireRange;
+  if (ready && b.burstLeft === 0 && b.burstTimer <= 0) {
+    const [lo, hi] = hints.burst;
+    b.burstLeft = lo + Math.floor(nextRandom(st) * (hi - lo + 1));
+  }
+  const aim = exact + b.aimError * Math.sin(st.time * d.aimSway + s.id * 1.7);
+  const radius = DRONES.get(e.def).radius;
+  const buttons = gun && held && held.mag === 0 && !isReloading(s) ? edge(s, BUTTON.Reload) : 0;
+  return {
+    move: STILL,
+    aim,
+    aimDist: flat,
+    fire: ready && b.burstLeft > 0,
+    exact,
+    tolerance: b.aimError + Math.atan2(radius, dist) + 0.005,
+    buttons,
+    item,
+    aimZ: e.z,
+  };
+}
+
+const STILL = { x: 0, y: 0 } as const;
+
+/** A press: the button down this tick only if it was up last tick. */
+const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
+
+/** The angle between where a bot aims and a drone (the tests' measure of how well it tracks). */
+export const offAim = (s: Soldier, e: DroneEntity): number => Math.abs(angleDiff(s.aim, Math.atan2(e.y - s.y, e.x - s.x)));

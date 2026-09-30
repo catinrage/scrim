@@ -47,6 +47,7 @@ import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
+import { droneIntent, droneThreat } from "./bot-drone";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -143,7 +144,17 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
   if (target) acquire(ctx, b, target, d);
-  else if (b.mode === "engage") lose(ctx, b);
+  else {
+    // No soldier in sight, a hostile drone overhead seen or heard: it shoots up at it (sim/bot-drone.ts).
+    const drone = droneThreat(ctx, s);
+    if (drone) {
+      const aimed = droneIntent(ctx, s, b, drone, d, arms);
+      const out = command(ctx, s, b, aimed, null, arms, d);
+      out.aimZ = aimed.aimZ;
+      return out;
+    }
+    if (b.mode === "engage") lose(ctx, b);
+  }
   // Out of a fight: a bandage, a medkit, an ammo box for its friends (sim/bot-kit.ts: nothing without them).
   const kit = kitStep(ctx, s, b, target);
   // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
