@@ -91,7 +91,7 @@ async function scene(page: Parameters<Scenarios[string]>[0], snap: (n: string) =
   console.log(`[areas] ${time}: fires (x, radius, strength) ${radii}`);
 }
 
-export const AREAS_SCENARIOS: Scenarios = {
+const AREA_LOOK_SCENARIOS: Scenarios = {
   async areas(page, snap) {
     const [me] = await stage(page, { time: "golden", ai: false, fog: false, god: true });
     await put(page, me!, 12.5, 23.5, 0);
@@ -248,4 +248,5 @@ const WALL_SCENARIOS: Scenarios = {
 };
 
 /** Every scenario of the areas (the index merges them). */
-export const AREAS_ALL: Scenarios = { ...WALL_SCENARIOS, ...AREAS_SCENARIOS };
+/** Every areas scenario: the walls', then the looks'. */
+export const AREAS_SCENARIOS: Scenarios = { ...WALL_SCENARIOS, ...AREA_LOOK_SCENARIOS };

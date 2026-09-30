@@ -22,7 +22,7 @@ export const EQUIPMENT_LOOKS: readonly ItemLook[] = [
     fire: "consume",
     sound: { draw: "grenade", clatter: 0.25, use: "bandage" },
     icon: "bandage",
-    channel: { label: "Bandaging" },
+    channel: { label: "Bandaging", hands: "wrap" },
   },
   {
     id: "medkit",
@@ -32,7 +32,7 @@ export const EQUIPMENT_LOOKS: readonly ItemLook[] = [
     fire: "consume",
     sound: { draw: "grenade", clatter: 0.5, use: "medkit" },
     icon: "medkit",
-    channel: { label: "Medkit" },
+    channel: { label: "Medkit", hands: "case" },
   },
   {
     id: "ammo-box",
@@ -43,7 +43,7 @@ export const EQUIPMENT_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", clatter: 1, use: "crate" },
     icon: "ammo-box",
     short: "Ammo",
-    channel: { label: "Placing ammo box" },
+    channel: { label: "Placing ammo box", hands: "set-down" },
   },
   {
     id: "gas-mask",
@@ -54,7 +54,7 @@ export const EQUIPMENT_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", wear: "mask" },
     icon: "gas-mask",
     short: "Mask",
-    channel: { label: "Mask on", off: "Mask off" },
+    channel: { label: "Mask on", off: "Mask off", hands: "face" },
   },
   {
     id: "night-vision",
@@ -65,7 +65,7 @@ export const EQUIPMENT_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", wear: "goggles" },
     icon: "night-vision",
     short: "NV",
-    channel: { label: "Night vision on", off: "Night vision off" },
+    channel: { label: "Night vision on", off: "Night vision off", hands: "brow" },
   },
 ];
 
