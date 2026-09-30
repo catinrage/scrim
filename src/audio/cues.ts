@@ -433,6 +433,8 @@ const HANDLERS: Handlers = {
   deployRefused(e, w, out) {
     if (e.soldierId === w.localId) atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "deny" });
   },
+  // (Phase 4) A beam's hum, crackle and sizzle are loops the director keeps while it is on (audio/beam-loops.ts).
+  beam: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

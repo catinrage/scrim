@@ -2115,6 +2115,19 @@ know:
   and flares: `bounce`, a fuse, an `area`. The mortar (Phase 7): `solve-high`, a `ballistic` shell with `incoming`.
   Mines and satchels are entities of their own kinds that go off through `setOff(ctx, source, payload)`. What has no
   look is drawn as a plain shell with its motor's flame and smoke until its look comes.
+  *Landed (Phase 5, the launchers: the RPG-7 and the M32, `content/arsenal/launchers.ts`)*, with what the next
+  launchers can build on: the backblast is real (`sim/items/backblast.ts` `fireBackblast` after the launch: a cone
+  that hurts, shoves and deafens, a wall behind throwing it back; `BackblastDef` gained `back`, `push`, `reflect`,
+  `deafen`; the `backblast` event); `ThrustDef.lift` (the share of gravity a rocket's fins hold it up against in
+  flight; its dud falls whole); `explode.def` and `PayloadSource.def` (what went off: its look sizes the blast);
+  `BotHints.minRange` and `splash` (sim/bot-launchers.ts); a press trigger's press now fires as it cuts a shell
+  reload short. Presentation: `PROJECTILE_LOOKS` (by projectile id: model — a folded one first —, scale, spin, a
+  motor's flame, light and smoke trail, a wake, a `BlastLook`), drawn along the flight by `renderers/flying.ts`; the
+  `projectile` fire style and `ItemLook.launcher` (the launch's flash, kick, smoke and the backblast's cloud:
+  `effects-launchers.ts`); `ItemLook.showsLoad` (a launcher's round shown only while loaded, held and lying:
+  `RigInput.empty`, `drawLying`'s `anim2`); the `muzzle` reload style (`rig/reload-muzzle.ts`); `SoundLook.launch`
+  "rocket" / "thump" and `load` (`audio/synth-launchers.ts`), and a rocket passing the listener (`audio/flyby.ts`);
+  `WeaponGeometry.tip` (a launcher's warhead past its muzzle, for the soldier's quad and shadow).
 
 **P5 — Areas (F5)** (M; after P1, P2.3, P4.1)
 1. `AREAS`; smoke clouds → `area` entities (`SmokeCloud`'s names kept); `state.smokes` → `world.sightBlockers()` in

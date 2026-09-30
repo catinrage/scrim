@@ -148,7 +148,8 @@ export function reloadProgress(s: Soldier): number {
 export function ammoState(mag: number, magSize: number, reserve: number, hasAmmo: boolean): AmmoState {
   if (!hasAmmo) return "none";
   if (mag <= 0) return reserve > 0 ? "empty" : "dry";
-  return mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
+  // A full magazine is never low (a launcher's single round: the RPG's).
+  return mag < magSize && mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
 }
 
 /** The strip: every category a key selects, keys 1–4 always and the rest while they hold something. */

@@ -6,7 +6,7 @@
  * world after the camera has moved, and draws the radar and debug views.
  */
 import { cursorAimHeight } from "../client/aim";
-import { aimedItem } from "../client/mounts";
+import { aimedItem, ownItemUp } from "../client/mounts";
 import type { Point } from "../client/camera";
 import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
@@ -20,7 +20,6 @@ import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
-import { held, heldDef } from "../sim/items/inventory";
 import { aimedOf, spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
@@ -211,8 +210,9 @@ export class GameUi {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
       const cone = seatedCone(ctx.sim, me) ?? spreadCone(me);
       const view = ctx.camera.view();
-      // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer.
-      const hip = showsHipRing(aimedOf(heldDef(me), held(me))?.spread, me.scope);
+      // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer (never from a seat).
+      const up = ownItemUp(me);
+      const hip = up !== null && showsHipRing(aimedOf(ITEMS.get(up.def), up)?.spread, me.scope);
       this.crosshair.tick(frame.realDt, spreadPixels(cone, dist, view, this.viewH, AIM_HEIGHT), hipRingPixels(hip, cone, dist, view, this.viewH, AIM_HEIGHT));
     }
     if (this.controlsDue) {
