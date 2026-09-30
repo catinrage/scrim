@@ -91,7 +91,8 @@ export function statusFxSystem(): ClientSystem {
     b.lit = a * flick;
     b.light.x = x;
     b.light.y = y;
-    b.light.z = top * 0.6;
+    // Well over the head: the pool it throws on the floor round the body, not a lamp that bleaches the body itself.
+    b.light.z = top + 1.1;
     b.light.radius = look.reach;
     for (let i = 0; i < 3; i++) b.light.color[i] = look.light[i]! * b.lit;
     if (!seen) return;
@@ -99,13 +100,18 @@ export function statusFxSystem(): ClientSystem {
     b.flames += look.flames * a * dt;
     while (b.flames >= 1) {
       b.flames--;
-      const p = onBody(x, y, 0.9);
-      const z = rng.range(0.25, top - 0.15);
-      const I = rng.range(2.1, 3.1);
-      const life = rng.range(0.22, 0.42);
-      lit.spawn({ x: p.x, y: p.y, z, vx: rng.range(-0.2, 0.2), vy: rng.range(-0.2, 0.2), vz: rng.range(1.0, 2.2), life, size: rng.range(0.08, 0.14), sizeEnd: rng.range(0.2, 0.3), color: [I, I * 0.5, I * 0.2], alpha: 1, drag: 3, kind: LIT_KIND.Fire, fadeIn: 0.02, fadeOut: life });
+      // Tongues lick up from the body's edge (its clothes), rising past the shoulders, cooling from yellow to red.
+      const ang = rng.range(0, Math.PI * 2);
+      const r = R * rng.range(0.55, 1.05);
+      const px = x + Math.cos(ang) * r;
+      const py = y + Math.sin(ang) * r;
+      const z = rng.range(0.35, top - 0.1);
+      const I = rng.range(1.15, 1.75);
+      const life = rng.range(0.28, 0.5);
+      lit.spawn({ x: px, y: py, z, vx: Math.cos(ang) * 0.25, vy: Math.sin(ang) * 0.25, vz: rng.range(1.3, 2.4), life, size: rng.range(0.07, 0.12), sizeEnd: rng.range(0.18, 0.26), color: [I, I * 0.46, I * 0.14], alpha: 1, drag: 3, kind: LIT_KIND.Fire, fadeIn: 0.03, fadeOut: life });
+      const p = { x: px, y: py };
       // By night the licks glow into the bloom too.
-      if (rng.chance(0.35)) ctx.glow.spawn({ x: p.x, y: p.y, z: z + 0.1, vz: rng.range(0.9, 1.8), life: rng.range(0.25, 0.4), size: rng.range(0.14, 0.24), sizeEnd: 0.34, color: [0.9 * (0.25 + 0.75 * dark), 0.34 * (0.25 + 0.75 * dark), 0.07 * (0.25 + 0.75 * dark)], kind: GLOW_KIND.Flame, drag: 2.5, fadeIn: 0.02 });
+      if (rng.chance(0.35)) ctx.glow.spawn({ x: p.x, y: p.y, z: z + 0.1, vz: rng.range(0.9, 1.8), life: rng.range(0.25, 0.4), size: rng.range(0.14, 0.24), sizeEnd: 0.34, color: [0.55 * (0.2 + 0.8 * dark), 0.2 * (0.2 + 0.8 * dark), 0.04 * (0.2 + 0.8 * dark)], kind: GLOW_KIND.Flame, drag: 2.5, fadeIn: 0.02 });
       if (rng.chance(0.08)) ctx.glow.spawn({ x: p.x, y: p.y, z: z + 0.2, vx: rng.range(-0.4, 0.4), vy: rng.range(-0.4, 0.4), vz: rng.range(1.2, 2.4), life: rng.range(0.5, 1.1), size: 0.016, color: [3.2, 1.25, 0.3], kind: GLOW_KIND.Spark, stretch: 0.02, drag: 1.1 });
     }
     b.smoke += look.smoke * a * dt;

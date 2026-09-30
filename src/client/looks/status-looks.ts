@@ -107,7 +107,7 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
     label: "Burning",
     color: "#ff8a3d",
     hud: true,
-    body: { kind: "fire", flames: 70, smoke: 9, light: [2.6, 1.15, 0.32], reach: 4.2 },
+    body: { kind: "fire", flames: 80, smoke: 9, light: [2.6, 1.1, 0.3], reach: 5 },
     screen: { burn: 1 },
     sound: "crackle",
   },

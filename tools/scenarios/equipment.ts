@@ -202,8 +202,11 @@ const status: Scenario = async (page, snap) => {
     ["dazed", 1, 3],
   ];
   const ids: number[] = [];
+  // On the open sand north of the courtyard's palms.
+  const CX = YARD.x + 1;
+  const CY = YARD.y - 2.4;
   for (let i = 0; i < cast.length; i++) {
-    const b = await bot(page, (i % 2) as 0 | 1, `S${i}`, YARD.x - 2.4 + i * 1.2, YARD.y + (i % 2) * 0.6, -Math.PI / 2 + 0.3);
+    const b = await bot(page, (i % 2) as 0 | 1, `S${i}`, CX - 2.4 + i * 1.2, CY + (i % 2) * 0.6, -Math.PI / 2 + 0.3);
     ids.push(b);
   }
   const dosed = async (): Promise<void> => {
@@ -212,26 +215,28 @@ const status: Scenario = async (page, snap) => {
   };
   await dosed();
   // The bleeder walks east a few metres first: a trail of drops behind it.
-  await run(page, `(() => { const s = __echo.game.sim.soldier(${ids[1]}); __echo.teleport(${YARD.x - 4.5}, ${YARD.y + 2.2}, s.id); __echo.game.puppets.set(s.id, { moveX: 1, moveY: 0, aimAngle: 0, aimDist: 4, buttons: 128, slot: -1 }); })()`);
-  await hold(page, 1.6);
+  await run(page, `(() => { const s = __echo.game.sim.soldier(${ids[1]}); __echo.teleport(${CX - 4.2}, ${CY + 1.6}, s.id); __echo.game.puppets.set(s.id, { moveX: 1, moveY: -0.35, aimAngle: 0, aimDist: 4, buttons: 0, slot: -1 }); })()`);
+  await hold(page, 0.62);
   await run(page, `__echo.game.puppets.clear()`);
   await dosed();
   await hold(page, 0.9);
   await heal(page);
-  await at(page, YARD.x, YARD.y + 0.8, 7);
+  await at(page, CX, CY + 0.6, 7);
   await snap("status-noon");
-  await at(page, YARD.x - 2.4, YARD.y, 2.4);
+  await at(page, CX - 2.4, CY, 2.4);
   await snap("burning-close-noon");
   await hour(page, "night");
   await dosed();
   await hold(page, 0.8);
   await heal(page);
-  await at(page, YARD.x, YARD.y + 0.8, 7);
+  await at(page, CX, CY + 0.6, 7);
   await snap("status-night");
-  await at(page, YARD.x - 2.4, YARD.y, 2.4);
+  await at(page, CX - 2.4, CY, 2.4);
   await snap("burning-close-night");
-  await at(page, YARD.x - 1.2, YARD.y + 1.2, 2.6);
+  await at(page, CX - 0.6, CY + 0.3, 3.0);
   await snap("gassed-bleeding-close-night");
+  await at(page, CX + 1.8, CY + 0.3, 3.0);
+  await snap("healing-dazed-close-night");
   await hour(page, "noon");
   await run(page, `[${ids.join(",")}].forEach((b) => __echo.game.sim.removeSoldier(b))`);
 
