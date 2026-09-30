@@ -38,8 +38,8 @@ const FLOOR_Y = 21.4;
 const RPG_AT = { x: 24.5, y: 13.5, aimX: 39, aimY: 13.5 } as const;
 /** The 40 mm volley: along the courtyard's south sand, east onto open sand by the sandbags ~14 m off. */
 const GL_AT = { x: 19.5, y: 25.5, aimX: 33.5, aimY: 25.6 } as const;
-/** Its back to the west building's wall (its face at x 12). */
-const WALL_AT = { x: 12.36, y: 13.5 } as const;
+/** Its back to the west building's wall (its face at x 12), the way east clear of the crates (the rocket goes off ~10 m out). */
+const WALL_AT = { x: 12.36, y: 14.5 } as const;
 
 const colX = (i: number): number => X0 + i * DX;
 const parts = (): Set<string> => new Set((process.env.LAUNCH_PARTS ?? "hand,floor,rpg,gl,backblast,impact,reload,close").split(","));
