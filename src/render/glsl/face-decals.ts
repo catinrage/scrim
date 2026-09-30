@@ -18,11 +18,17 @@
  *  - FaceDrip: u, top z, length, half width · the bottom of the face, wander.
  *  - FaceHole: centre (u, z), size.
  *  - FaceScorch: centre (u, z), radius, strength.
+ *  - FaceBurnLine: a segment of a laser's burn stroke (glsl/burn-mark.ts):
+ *    its ends (u, z) · the previous segment's start (u, z), this one's
+ *    strength, the previous one's (0: the stroke's first) · where the face
+ *    starts along its run (the stroke's noise runs on across faces), how
+ *    mineral the wall is (1: stone and metal fuse to glass).
  * Drying (uDry 1) draws the same shape as a multiply by its colour: blood
  * darkens where it lies, and nothing else changes.
  */
-import { DECAL_KIND } from "../decal-layout";
+import { BURN_SIZE, DECAL_KIND } from "../decal-layout";
 import { FACE_ATLAS_H, FACE_ATLAS_W, FACE_COLS, FACE_RES_U, FACE_RES_Z, FACE_SLOT_H, FACE_SLOT_W } from "../face-layout";
+import { BURN_LINE } from "./burn-mark";
 import { HEADER, NOISE } from "./common";
 
 /** Floats of shape parameters per face stamp (aD, aE, aF). */
@@ -65,6 +71,7 @@ ${NOISE}
 #define K_DRIP ${DECAL_KIND.FaceDrip}
 #define K_HOLE ${DECAL_KIND.FaceHole}
 #define K_SCORCH ${DECAL_KIND.FaceScorch}
+#define K_BURN ${DECAL_KIND.FaceBurnLine}
 #define MAX_DROPLETS ${MAX_DROPLETS}
 /** About a texel (m): edges are softened over it. */
 #define TEXEL ${(1.1 / FACE_RES_U).toFixed(5)}
@@ -76,6 +83,8 @@ flat in vec4 vP1;
 flat in vec4 vP2;
 uniform float uDry;
 out vec4 outColor;
+
+${BURN_LINE}
 
 int seedI() { return int(vA.w * 65536.0); }
 float rnd(int i, int k) { return hash1(ivec2(i * 7 + k, seedI())); }
@@ -237,6 +246,14 @@ void main() {
     col = hole(p);
   } else if (kind == K_SCORCH) {
     col = scorch(p);
+  } else if (kind == K_BURN) {
+    // A segment of a laser's burn, the union with the one before it; its noise read along the wall's run.
+    vec3 size = vec3(${BURN_SIZE.face.map((v) => v.toFixed(3)).join(", ")});
+    vec2 w = p + vec2(vP2.x, 0.0);
+    float spot = length(vP0.zw - vP0.xy) < 1e-4 ? 1.0 : 0.0;
+    vec4 now = burnLook(burnDepth(p, vP0.xy, vP0.zw, vP1.z, w, vA.w, size, TEXEL, spot), vP2.y);
+    vec4 was = vP1.w > 0.0 ? burnLook(burnDepth(p, vP1.xy, vP0.xy, vP1.w, w, vA.w, size, TEXEL, 0.0), vP2.y) : vec4(0.0);
+    col = burnOver(now, was);
   }
   col *= vC.a;
   if (col.a < 0.002) discard;
