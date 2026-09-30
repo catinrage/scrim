@@ -13,7 +13,9 @@
  *   pulled from it, a rattle of links; "mask-on": the rubber stretched over the
  *   face, the straps' snap, the first breath through the filter; "mask-off":
  *   the seal peeled off; "goggles-on": the tube's power whine rising, a
- *   click; "goggles-off": the whine falling.
+ *   click; "goggles-off": the whine falling; "thermal-on": a click, the
+ *   sensor's hum rising, the calibration shutter's double clack;
+ *   "thermal-off": the hum falling.
  * - `breath` — through a gas mask's filter (the local player's, in the head):
  *   "in" a hollow draw, "out" the valve's flutter.
  * - `crackle` — fire on a body: pops and fizz.
@@ -127,6 +129,19 @@ export const equip: Recipe = (c, out, t, cue) => {
     case "goggles-off":
       c.click(out, t, 3600, 0.16 * g, 0.006, 6);
       c.tone(out, t + 0.01, { f0: 8000, f1: 1800, glide: 0.35, attack: 0.005, decay: 0.35, gain: 0.025 * g });
+      return;
+    case "thermal-on":
+      // The sensor's core powering up: a relay's click, a low electronic hum rising, then the calibration shutter's
+      // double clack as the picture comes (its flag dropping over the sensor and back).
+      c.click(out, t, 3800, 0.16 * g, 0.006, 6);
+      c.tone(out, t + 0.01, { type: "triangle", f0: 420, f1: 1650, glide: 0.35, attack: 0.05, decay: 0.45, gain: 0.03 * g });
+      c.tone(out, t + 0.02, { f0: 3100, f1: 5400, glide: 0.3, attack: 0.06, decay: 0.3, gain: 0.012 * g });
+      c.click(out, t + 0.36, 2300 * wobble(0.03), 0.22 * g, 0.012, 4);
+      c.click(out, t + 0.43, 1900 * wobble(0.03), 0.18 * g, 0.012, 4);
+      return;
+    case "thermal-off":
+      c.click(out, t, 3200, 0.15 * g, 0.006, 6);
+      c.tone(out, t + 0.01, { type: "triangle", f0: 1500, f1: 380, glide: 0.3, attack: 0.005, decay: 0.3, gain: 0.022 * g });
       return;
   }
 };

@@ -49,6 +49,8 @@ export const EQUIPMENT_SOUNDS: readonly SoundSpec[] = [
   },
   one("night-vision-on", { name: "equip", weapon: "night-vision", variant: "goggles-on" }, 1),
   one("night-vision-off", { name: "equip", weapon: "night-vision", variant: "goggles-off" }, 0.6),
+  one("thermal-on", { name: "equip", weapon: "thermal", variant: "thermal-on" }, 1),
+  one("thermal-off", { name: "equip", weapon: "thermal", variant: "thermal-off" }, 0.6),
   {
     name: "burning",
     cues: [0, 0.22, 0.47, 0.7, 0.95, 1.2].map((at) => ({ at, cue: { name: "crackle" as const } })),

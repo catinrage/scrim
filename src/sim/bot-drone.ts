@@ -26,6 +26,7 @@ import { nextRandom, randomRange } from "./random";
 import { chestAt, eyeHeight } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
+import { smokeFor } from "./thermal-sight";
 import { TICK_DT } from "./types";
 import { withinVisibility } from "./weather";
 
@@ -69,7 +70,7 @@ export function droneThreat(ctx: SimContext, s: Soldier): DroneEntity | null {
     const seen = inBotView(s, rules, e.x, e.y) && withinVisibility(rules, flat, e.z - eye);
     if (!heard && !seen) continue;
     // Seeing up to it is the drone's own seeing down (the same line): no roof over the bot, no crown in the way.
-    if (!skyClear(ctx.map, ctx.world.sightBlockers(), e.x, e.y, e.z, s.x, s.y, eye)) continue;
+    if (!skyClear(ctx.map, smokeFor(ctx, s), e.x, e.y, e.z, s.x, s.y, eye)) continue;
     best = e;
     bestD = flat;
   }

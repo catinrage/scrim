@@ -24,6 +24,7 @@ import { COVERED_ROOF_HEIGHT } from "../map-types";
 import { TICK_DT } from "../types";
 import { bringDown, droneEvent, flying, LEG, pilotOf } from "./drone";
 import { dropStep } from "./drop";
+import { setFeedMode } from "./feed";
 import { linkOf, linkView } from "./link";
 import { spotStep } from "./spot";
 import { dock } from "./station";
@@ -44,8 +45,8 @@ const link = linkView();
 
 export function stepDrone(ctx: SimContext, e: DroneEntity): void {
   const def = DRONES.get(e.def);
-  // Its feed's night vision goes off once nobody flies it (back to the soldier, or its link gone).
-  if (e.nv && !pilotOf(ctx, e)) e.nv = false;
+  // Its feed's night vision (or thermal) goes off once nobody flies it (back to the soldier, or its link gone).
+  if ((e.nv || e.thermal) && !pilotOf(ctx, e)) setFeedMode(e, "off");
   if (flying(e.mode)) {
     e.battery = Math.max(0, e.battery - TICK_DT);
     if (e.battery <= 0) {
