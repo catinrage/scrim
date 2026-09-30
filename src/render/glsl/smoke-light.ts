@@ -116,9 +116,11 @@ vec4 smokeRowTexel(int i, int texel, vec2 dir) {
     float from = s0 + len * slStep(k);
     float h = len * (slStep(k + 1) - slStep(k)) / float(SL_SUBSTEPS);
     for (int j = 0; j < SL_SUBSTEPS; j++) acc += slDensity(L.xy + dir * (from + (float(j) + 0.5) * h), mask, holes) * h;
-    // Step k's total goes to its slot: texel 0 holds steps 1–2 in z, w; texel 1 steps 3–6; texel 2 steps 7–10.
-    int slot = k + 2 - texel * 4;
-    if (slot >= 0 && slot < 4) outT[slot] = acc;
+    // Step k's total goes to its slot: texel 0 holds steps 1–2 in z, w; texel 1 steps 3–6; texel 2 steps 7–10. A lane
+    // select, never outT[slot]: with the flood's uSmokeFloodB[…][l.y & 3] in the same shader, ANGLE's D3D11 output
+    // defines its vec4 index helper twice, FXC rejects the pixel shader and the occlusion pass never draws on Windows
+    // (no light's wall shadow, no fog of war). tests/shader-dynamic-index.test.ts.
+    outT = mix(outT, vec4(acc), equal(ivec4(k + 2 - texel * 4), ivec4(0, 1, 2, 3)));
   }
   return texel == 0 ? vec4(s0, s1, outT.z, outT.w) : outT;
 }

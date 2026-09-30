@@ -28,7 +28,9 @@ import { registerDebug } from "../debug-ext";
 import type { DrawLists, LightList } from "../frame-builder";
 import type { BeamLook } from "../looks";
 import { GLOW_KIND, LIT_KIND, type Particles } from "../particles";
-import { muzzleAnchor, type Anchor } from "../rig/anchors";
+import { muzzleAnchor, type Anchor, type Holder } from "../rig/anchors";
+import { keepLightOut } from "../rig/draw";
+import type { HeightQuery } from "../../sim/hitscan";
 import { smokeDisc } from "../sight-carve";
 import type { ClientContext, ClientSystem } from "../system";
 import { BeamBurns } from "./beam-burns";
@@ -46,6 +48,21 @@ interface Point3 {
   x: number;
   y: number;
   z: number;
+}
+
+/**
+ * Where a soldier's beam starts as drawn, into `out`: the emitter on the drawn gun (`at`: the anchor's scratch) —
+ * flush against a wall the barrel pokes into it, so it is pulled back along the line from the soldier's centre to
+ * just in front of the face (keepLightOut, as the flashlight and the muzzle flash): the beam's glow and its line
+ * light start on the soldier's side, never inside the wall or past it.
+ */
+export function beamStart(map: HeightQuery, soldier: Holder, item: string, at: Anchor, out: Point3): Point3 {
+  muzzleAnchor(soldier, item, soldier.aim, undefined, at);
+  out.x = at.x;
+  out.y = at.y;
+  out.z = at.z;
+  keepLightOut(map, soldier.x, soldier.y, out);
+  return out;
 }
 
 /** What one frame drew (debug). */
@@ -81,12 +98,8 @@ export function beamsSystem(): ClientSystem {
   const ends = (ctx: ClientContext, b: ShownBeam, i: number, alpha: number, a: Point3, e: Point3): void => {
     const s = b.stretches[i]!;
     const soldier = ctx.sim.soldier(b.soldierId);
-    if (i === 0 && soldier?.alive) {
-      muzzleAnchor(soldier, b.item, soldier.aim, undefined, at);
-      a.x = at.x;
-      a.y = at.y;
-      a.z = at.z;
-    } else {
+    if (i === 0 && soldier?.alive) beamStart(ctx.sim.map, soldier, b.item, at, a);
+    else {
       a.x = s.x0;
       a.y = s.y0;
       a.z = s.z0;
