@@ -114,7 +114,7 @@ export function packShadow(p: RigPose, out: Float32Array): number {
   const ax = gun.x;
   const ay = gun.y;
   const az = gun.z;
-  gunPoint(p, g.muzzle, g.bore);
+  gunPoint(p, Math.max(g.muzzle, g.tip ?? g.muzzle), g.bore);
   putCapsule(out, 7, ax, ay, az, gun.x, gun.y, gun.z, 0.03 * SX);
   return 8;
 }
@@ -203,7 +203,7 @@ export function coverPose(q: QuadCover, p: RigPose, pad: number): QuadCover {
   if (g) {
     gunPoint(p, g.butt, 0);
     q.point(gun.x, gun.y, gun.z, pad);
-    gunPoint(p, g.muzzle, g.bore);
+    gunPoint(p, Math.max(g.muzzle, g.tip ?? g.muzzle), g.bore);
     q.point(gun.x, gun.y, gun.z, pad);
   }
   return q;

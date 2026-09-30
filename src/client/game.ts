@@ -15,9 +15,11 @@ import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
+import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
 import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
+import { aimedItem } from "./mounts";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
@@ -30,6 +32,7 @@ import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
 import { createPost } from "./post";
+import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
@@ -58,10 +61,15 @@ export interface GameOptions {
   teams?: readonly string[];
   /** Everyone hostile, each team to itself too (?ffa): a free-for-all (sim/teams/teams.ts). */
   freeForAll?: boolean;
+  // appended (foundation P6b: game modes)
+  /** The game mode (?mode=: "sandbox" by default, "tdm", "dm"; sim/teams/modes.ts): its teams, rules and HUD. */
+  mode?: string;
+  /** Its knobs over its defaults (?limit= the score to win, ?minutes= the time limit). */
+  modeOptions?: ModeOptions;
 }
 
-/** The sandbox roster without a panel (PLAN §4): one bot to fight. */
-export const DEFAULT_BOTS: BotRoster = [0, 1];
+/** The sandbox roster without a panel (PLAN §4): one bot to fight (the sandbox mode HUD's: client/looks/mode-huds.ts). */
+export const DEFAULT_BOTS: BotRoster = modeHudOf(DEFAULT_MODE).bots;
 /** Most bots a side the URL may ask for. */
 export const MAX_BOTS_PER_TEAM = 8;
 
@@ -98,16 +106,21 @@ export const flashlightsAt = (hours: number): boolean => darkness(hours) >= FLAS
 
 /**
  * The weather's rules have moved enough to push again: the wind by 2 cm/s, the hearing by half a percent, the
- * visibility by 0.3 %; once the weather has `settled`, any difference at all (so the sim ends on the exact values).
+ * visibility by 0.3 %, the rain or the ground's wetness by 1 %; once the weather has `settled`, any difference at all
+ * (so the sim ends on the exact values).
  */
-export function weatherRulesDiffer(now: Readonly<SimRules>, next: Readonly<Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing">>, settled = false): boolean {
-  if (now.windX === next.windX && now.windY === next.windY && now.visibility === next.visibility && now.stepHearing === next.stepHearing) return false;
+export function weatherRulesDiffer(now: Readonly<SimRules>, next: Readonly<Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing"> & Partial<Pick<SimRules, "rain" | "wet">>>, settled = false): boolean {
+  const rain = next.rain ?? now.rain;
+  const wet = next.wet ?? now.wet;
+  if (now.windX === next.windX && now.windY === next.windY && now.visibility === next.visibility && now.stepHearing === next.stepHearing && now.rain === rain && now.wet === wet) return false;
   return (
     settled ||
     Math.abs(now.windX - next.windX) > 0.02 ||
     Math.abs(now.windY - next.windY) > 0.02 ||
     Math.abs(now.stepHearing - next.stepHearing) > 0.005 ||
-    Math.abs(now.visibility - next.visibility) > Math.min(now.visibility, next.visibility) * 0.003
+    Math.abs(now.visibility - next.visibility) > Math.min(now.visibility, next.visibility) * 0.003 ||
+    Math.abs(now.rain - rain) > 0.01 ||
+    Math.abs(now.wet - wet) > 0.01
   );
 }
 
@@ -118,9 +131,12 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     armour: s.armour,
     friendlyFire: s.friendlyFire,
     botDifficulty: s.botDifficulty,
+    solidSoldiers: s.solidSoldiers,
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),
+    // How dark it is (foundation P5: what a flare shows, sim/areas/apply.ts).
+    dark: darkness(s.timeOfDay),
     // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
     botViewHalfHeight: s.viewHeight / 2,
     botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
@@ -187,14 +203,18 @@ export class Game implements ClientContext {
     readonly input: GameInput,
     opts: GameOptions = {},
   ) {
-    const def = opts.map ?? mapById(DEFAULT_MAP_ID);
+    // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs, HUD and map.
+    const mode = opts.mode ?? DEFAULT_MODE;
+    const def = opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID);
     this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
     const teams = opts.teams ? { teams: opts.teams } : {};
-    const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? 2) } : {};
-    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa });
+    const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
+    const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};
+    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs });
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
-    addBots(this.sim, opts.bots ?? DEFAULT_BOTS);
+    // The mode's own roster unless the page asks for one (the sandbox's: Viper).
+    addBots(this.sim, opts.bots ?? modeHudOf(mode).bots);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
     this.interp.follow(this.sim.events);
     this.sim.events.on("spawn", (e) => {
@@ -255,6 +275,7 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    this.camera.baseHeight = s.cameraHeight;
     // Crouch: C held, or toggled (Settings › Controls); a change of mode stands the player up.
     const toggle = s.crouch === "toggle";
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
@@ -393,7 +414,8 @@ export class Game implements ClientContext {
     if (hours === this.lightsHour) return;
     this.lightsHour = hours;
     const on = flashlightsAt(hours);
-    if (this.sim.rules.botFlashlights !== on) this.sim.rules = { ...this.sim.rules, botFlashlights: on };
+    const dark = darkness(hours);
+    if (this.sim.rules.botFlashlights !== on || Math.abs(this.sim.rules.dark - dark) > 0.01) this.sim.rules = { ...this.sim.rules, botFlashlights: on, dark };
   }
 
   /**
@@ -485,7 +507,8 @@ export class Game implements ClientContext {
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
       // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
-      const height = cursorAimHeight(soldier ? heldDef(soldier) : null);
+      // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
+      const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
       this.aimPoint.x = p.x;
       this.aimPoint.y = p.y;

@@ -6,8 +6,10 @@
  * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
  *
  * Per frame: occlusion rows → decal stamps → scene → entities (alpha) →
- * lit particles → weather (rain, splashes, snow) → entities (additive) + glow
- * particles → afterimage capture → shock → bloom → composite.
+ * lit particles → entities (additive) + glow particles → the overhead layer
+ * (canopies and roofs, over the particles under them) and the particles above
+ * it → weather (rain, splashes, snow) → afterimage capture → shock → bloom →
+ * composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
@@ -22,10 +24,10 @@ import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
 import { clearLabel, lightsCrossSmoke, WeatherFreePrograms, withoutWeather } from "./weather-free";
-import { GpuTimer } from "./gpu-timer";
+import { GpuTimer, type GpuPass } from "./gpu-timer";
 import { ModelAtlas, packAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
-import { visibleEntities } from "./entity-list";
+import { ENTITY_GROUP, entityGroup as entityGroupOf, visibleEntities, type EntityGroup } from "./entity-list";
 import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 
@@ -34,6 +36,9 @@ export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } fro
 const BLOOM_LEVELS = 6;
 /** No portal windows this frame. */
 const NO_WINDOWS: readonly import("./frame").WindowView[] = [];
+/** Each entity group's GPU pass, and its tag in a detailed timing (render/gpu-timer.ts). */
+const GROUP_PASS = ["entities", "glow", "overhead"] as const;
+const GROUP_TAG = ["ent", "add", "top"] as const;
 /** Internal resolution cap: the scene shader is heavy, so never shade more than ~1080p. */
 const MAX_RENDER_PIXELS = 1920 * 1080;
 const PARTICLE_FLOATS = 12;
@@ -115,6 +120,8 @@ export class Renderer implements ProgramRegistry {
   renderScale = 1;
   /** Bloom levels drawn (graphics quality; 1..BLOOM_LEVELS): fewer, a tighter glow. */
   bloomLevels = BLOOM_LEVELS;
+  /** The bloom's bright pass this frame (PostParams.bloomThreshold: 1, lower under night vision). */
+  private bloomThreshold = 1;
   /** Per-pass GPU timings (debug; off by default and free when off): `__echo.ext.perf`. */
   readonly timer: GpuTimer;
   /** Debug (perf experiments): entity shaders not to draw. */
@@ -308,6 +315,9 @@ export class Renderer implements ProgramRegistry {
     // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
     // light crosses smoke (render/weather-free.ts).
     this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
+    // The particle batches, once a frame: the windows' views and the frame's world all draw from them.
+    this.uploadParticles(view.lit, this.litStream);
+    this.uploadParticles(view.glow, this.glowStream);
     // Portals' windows (the portal gun): each one's view first, into its own target — then the frame's own block
     // and rows again — and each laid on the floor once the frame's scene is drawn (render/portal-views.ts).
     const windows = view.windows ?? NO_WINDOWS;
@@ -327,7 +337,8 @@ export class Renderer implements ProgramRegistry {
       this.captureAfterimage();
     }
 
-    // 7. Shock distortion + bloom.
+    // 7. Shock distortion + bloom (night vision lowers the bright pass: lights bloom hard through the tube).
+    this.bloomThreshold = view.post.bloomThreshold ?? 1;
     timer.begin("shock");
     gl.bindVertexArray(this.emptyVao);
     this.shockTarget.bind();
@@ -353,6 +364,8 @@ export class Renderer implements ProgramRegistry {
       .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)
       .f4("uPost5", p.scopeRadius, p.scopeX, p.scopeY, p.scopeBlur ?? 0)
       .f4("uPost6", p.scopeFromX ?? 0.5, p.scopeFromY ?? 0.5, p.scopeLane ?? 0, 0)
+      .f4("uPost7", p.nv ?? 0, p.mask ?? 0, p.burn ?? 0, p.gas ?? 0)
+      .f4("uPost8", p.bleed ?? 0, p.nvFlare ?? 0, 0, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
@@ -379,8 +392,11 @@ export class Renderer implements ProgramRegistry {
   }
 
   /**
-   * Scene (writes depth), then `afterScene` (the portals' windows on its floor), entities, lit particles, the weather
-   * (`weather`: the frame's own, not a window's), additive entities and glow particles — into `target`.
+   * Scene (writes depth), then `afterScene` (the portals' windows on its floor), entities, the particles under the
+   * overhead layer (lit, then additive entities and glows), the overhead layer — palm crowns, awnings, the roof
+   * layer, lanterns under roofs: over whatever flies under them, as over the soldiers (overhead round) — and the
+   * particles above it, then the weather (`weather`: the frame's own, not a window's) — into `target`. The particle
+   * batches are uploaded once a frame, before (`render`).
    */
   private drawWorld(view: FrameView, target: RenderTarget, afterScene: (() => void) | null, weather: boolean): void {
     const { gl, timer } = this;
@@ -396,31 +412,48 @@ export class Renderer implements ProgramRegistry {
     (this.sceneOverride ?? this.weatherFree.pick(this.scene, this.weatherShows)).use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Entities, lit particles, the weather, additive entities and glow particles (depth-tested).
+    // Everything else is depth-tested and blended: premultiplied (alpha) or added (glow).
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const alpha = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const add = () => gl.blendFunc(gl.ONE, gl.ONE);
+    const lit = this.weatherFree.pick(this.litParticles, this.weatherShows);
+    const glow = this.weatherFree.pick(this.glowParticles, this.weatherShows);
+    const litLow = Math.min(view.lit.low ?? view.lit.count, view.lit.count);
+    const glowLow = Math.min(view.glow.low ?? view.glow.count, view.glow.count);
+    // A window's view is timed as the "portals" pass as a whole: only the frame's own passes begin their queries.
+    const pass = (name: GpuPass): void => {
+      if (main) timer.begin(name);
+    };
+    alpha();
     if (afterScene) {
-      if (main) timer.begin("windows");
+      pass("windows");
       afterScene();
     }
     const aspect = target.width / Math.max(1, target.height);
-    if (main) {
-      timer.begin("entities");
-      this.culledEntities = 0;
-    }
-    this.drawEntities(view.entities, view.camera, false, aspect, main, view.hide);
-    if (main) timer.begin("lit");
-    this.drawParticles(view.lit, this.litStream, this.weatherFree.pick(this.litParticles, this.weatherShows));
+    pass("entities");
+    if (main) this.culledEntities = 0;
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha, aspect, main, view.hide);
+    pass("lit");
+    this.drawParticles(this.litStream, lit, 0, litLow);
+    add();
+    pass("glow");
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, main, view.hide);
+    this.drawParticles(this.glowStream, glow, 0, glowLow);
+    alpha();
+    pass("overhead");
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, main, view.hide);
+    // (A detailed timing gave each entity its own query: what flies above is the pass's own again.)
+    if (timer.detailed) pass("overhead");
+    this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);
+    add();
+    this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);
+    alpha();
     if (weather) {
       timer.begin("weather");
       this.weather.draw(view.weather, view.camera.viewHeight * aspect, view.camera.viewHeight, this.quadVao);
     }
-    gl.blendFunc(gl.ONE, gl.ONE);
-    if (main) timer.begin("glow");
-    this.drawEntities(view.entities, view.camera, true, aspect, main, view.hide);
-    this.drawParticles(view.glow, this.glowStream, this.weatherFree.pick(this.glowParticles, this.weatherShows));
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -514,7 +547,7 @@ export class Renderer implements ProgramRegistry {
       this.bloomDown
         .use()
         .f2("uTexel", 1 / src.width, 1 / src.height)
-        .f("uThreshold", 1.0)
+        .f("uThreshold", this.bloomThreshold)
         .i("uPrefilter", i === 0 ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       src = dst;
@@ -535,27 +568,28 @@ export class Renderer implements ProgramRegistry {
     gl.disable(gl.BLEND);
   }
 
-  /** The entities of one blend kind on screen, in order; `hide`: an entity left out (FrameView.hide). */
-  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, additive: boolean, aspect: number, main = true, hide?: number): void {
+  /** The entities of one group on screen, in order; `hide`: an entity left out (FrameView.hide). */
+  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, group: EntityGroup, aspect: number, main = true, hide?: number): void {
     const { gl } = this;
     const halfH = this.cullEntities ? cam.viewHeight / 2 : Infinity;
     const halfW = halfH * aspect;
-    const list = visibleEntities(entities, additive, cam, halfW, halfH, this.entityList);
+    const list = visibleEntities(entities, group, cam, halfW, halfH, this.entityList);
     if (main) {
       let kind = 0;
-      for (let i = 0; i < entities.length; i++) if (!!entities[i]!.additive === additive) kind++;
+      for (let i = 0; i < entities.length; i++) if (entityGroupOf(entities[i]!) === group) kind++;
       this.culledEntities += kind - list.length;
     }
     if (list.length === 0) return;
     gl.bindVertexArray(this.quadVao);
     const detail = main && this.timer.detailed && this.timer.enabled;
     const skip = this.skipEntities;
+    const additive = group === ENTITY_GROUP.additive;
     for (let i = 0; i < list.length; i++) {
       const e = list[i]!;
       const full = this.entityPrograms.get(e.shader);
       if (!full || skip?.has(e.shader) || (hide !== undefined && e.entityId === hide)) continue;
       const prog = this.weatherFree.pick(full, this.weatherShows);
-      if (detail) this.timer.begin(additive ? "glow" : "entities", `${additive ? "add" : "ent"}:${e.shader}`);
+      if (detail) this.timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) prog.f4v("uExtra[0]", e.extra);
@@ -565,10 +599,10 @@ export class Renderer implements ProgramRegistry {
     gl.depthMask(false);
   }
 
-  private drawParticles(batch: ParticleBatch, stream: ParticleStream, program: Program): void {
+  /** Copy a particle batch into its stream's buffer (once a frame: both of its draws read it). */
+  private uploadParticles(batch: ParticleBatch, stream: ParticleStream): void {
     if (batch.count === 0) return;
     const { gl } = this;
-    gl.bindVertexArray(stream.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
     const floats = batch.count * PARTICLE_FLOATS;
     if (floats > stream.capacity) {
@@ -576,8 +610,17 @@ export class Renderer implements ProgramRegistry {
       gl.bufferData(gl.ARRAY_BUFFER, stream.capacity * 4, gl.DYNAMIC_DRAW);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.data, 0, floats);
+  }
+
+  /** Draw `count` particles of the uploaded batch from `first` on (its instances read from there). */
+  private drawParticles(stream: ParticleStream, program: Program, first: number, count: number): void {
+    if (count <= 0) return;
+    const { gl } = this;
+    gl.bindVertexArray(stream.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
+    for (let i = 0; i < 3; i++) gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PARTICLE_FLOATS * 4, (first * PARTICLE_FLOATS + i * 4) * 4);
     program.use();
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   }
 
   private bindQuadCorners(): void {

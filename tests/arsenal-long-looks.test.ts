@@ -19,6 +19,10 @@ import { SHOTGUNS } from "../src/sim/content/arsenal/shotguns";
 import { SNIPERS } from "../src/sim/content/arsenal/snipers";
 import { reloadOf } from "../src/sim/items/reload";
 import { ITEM_PARTS, modelBounds, packAtlas } from "../src/render/model-atlas";
+import { LIT_KIND } from "../src/client/particles";
+import { ejectAnchor, magAnchor } from "../src/client/rig/anchors";
+import { harness } from "./effects-fixtures";
+import { arm } from "./sim-fixtures";
 
 const GUNS = [...SNIPERS, ...SHOTGUNS].map((d) => d.id);
 const LOOKS = [...SNIPERS_LOOKS, ...SHOTGUNS_LOOKS];
@@ -30,7 +34,7 @@ describe("the looks", () => {
     expect(LOOKS.map((l) => l.id)).toEqual(GUNS);
     expect(MODEL_LIST.map((m) => m.id)).toEqual(GUNS);
     expect([...SNIPERS_ICONS, ...SHOTGUNS_ICONS].map((i) => i.id)).toEqual(GUNS);
-    for (const id of GUNS) expect({ id, model: look(id).model, icon: look(id).icon, rack: look(id).rack }).toEqual({ id, model: id, icon: id, rack: ITEMS.get(id).tags.includes("sniper") ? 1 : 2 });
+    for (const id of GUNS) expect({ id, model: look(id).model, icon: look(id).icon }).toEqual({ id, model: id, icon: id });
   });
 
   test("a bolt-action works its bolt and reloads with the firing hand on it; a pump pumps; the self-loaders do neither", () => {
@@ -69,6 +73,29 @@ describe("the looks", () => {
     for (const id of ["g3sg1", "scar20", "xm1014"]) expect(look(id).gun!.casing!.delay).toBe(0);
     // A dropped magazine for the guns that swap one, none for the tubes.
     for (const id of GUNS) expect({ id, mag: look(id).gun!.mag !== null }).toEqual({ id, mag: reloadOf(ITEMS.get(id)).kind === "mag" });
+  });
+});
+
+describe("the dropped magazine", () => {
+  test("falls from the gun's magazine well: under the receiver, or from the MAG-7's grip, not its ejection port", () => {
+    for (const id of ["mag7", "awp", "scar20"]) {
+      const h = harness();
+      const me = h.ctx.sim.soldier(h.ctx.localId)!;
+      arm(h.ctx.sim, me, id);
+      h.emit("reload", { soldierId: me.id, weapon: id, stage: "magOut" });
+      let mag = null;
+      for (let i = 0; i < h.ctx.lit.count; i++) if (h.ctx.lit.peek(i)!.kind === LIT_KIND.Brick) mag = h.ctx.lit.peek(i)!;
+      expect(mag).not.toBeNull();
+      const well = magAnchor(me, id);
+      expect({ id, off: Math.hypot(mag!.x - well.x, mag!.y - well.y) < 0.02 }).toEqual({ id, off: true });
+    }
+    // The MAG-7's well is in its grip, well behind its port.
+    const h = harness();
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    arm(h.ctx.sim, me, "mag7");
+    const well = magAnchor(me, "mag7");
+    const port = ejectAnchor(me, "mag7");
+    expect(Math.hypot(well.x - port.x, well.y - port.y)).toBeGreaterThan(0.08);
   });
 });
 

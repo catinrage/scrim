@@ -13,6 +13,7 @@
  *
  * Only the local eye's fog decides what is drawn: smoke is never hidden.
  */
+import { floodsPoint } from "../../sim/areas/flood";
 import type { SimEventMap } from "../../sim/events";
 import type { SmokeCloud } from "../../sim/state";
 import type { CarveView } from "../../render/frame";
@@ -84,6 +85,7 @@ function tunnelWisps(fx: FxEnv, e: SimEventMap["smokeCarve"]): void {
   const ux = (e.bx - e.ax) / len;
   const uy = (e.by - e.ay) / len;
   const ground = ctx.sim.map.groundAt(e.ax, e.ay);
+  const cloud = ctx.sim.world.get(e.smokeId) as SmokeCloud | undefined;
   const n = fx.budget(ctx.lit, Math.ceil(len / TUNNEL_WISP.every) * 2, TIER.Cosmetic);
   for (let i = 0; i < n; i++) {
     const side = i % 2 === 0 ? 1 : -1;
@@ -93,9 +95,13 @@ function tunnelWisps(fx: FxEnv, e: SimEventMap["smokeCarve"]): void {
     const nx = -uy * side;
     const ny = ux * side;
     const off = e.radius * rng.range(0.4, 1.1);
+    const x = e.ax + ux * at + nx * off;
+    const y = e.ay + uy * at + ny * off;
+    // Only smoke that is there: never out of a wall's face or in the corridor behind it (its flood).
+    if (cloud && !floodsPoint(cloud.flood, x, y)) continue;
     ctx.lit.spawn({
-      x: e.ax + ux * at + nx * off,
-      y: e.ay + uy * at + ny * off,
+      x,
+      y,
       z: ground + rng.range(0.4, 1.8),
       vx: nx * v + ux * rng.range(0.3, 1.2),
       vy: ny * v + uy * rng.range(0.3, 1.2),
@@ -124,8 +130,8 @@ function blastBurst(fx: FxEnv, e: SimEventMap["smokeCarve"]): void {
     const r = rng.range(0.6, 1.6);
     const x = e.ax + Math.cos(a) * r;
     const y = e.ay + Math.sin(a) * r;
-    // Only smoke that was there: puffs start inside the cloud.
-    if (cloud && Math.hypot(x - cloud.x, y - cloud.y) > cloud.radius + 0.5) continue;
+    // Only smoke that was there: puffs start inside the cloud, where it floods (never past a wall).
+    if (cloud && (Math.hypot(x - cloud.x, y - cloud.y) > cloud.radius + 0.5 || !floodsPoint(cloud.flood, x, y))) continue;
     const v = rng.range(BLAST_BURST.speed[0], BLAST_BURST.speed[1]);
     const life = rng.range(BLAST_BURST.life[0], BLAST_BURST.life[1]);
     ctx.lit.spawn({

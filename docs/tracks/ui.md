@@ -183,3 +183,26 @@ per team in play: its name and colour) and the Kit picker (a row per look with a
 Who is a friend is the sim's relations (`friendly`): the tags and blips shown whether seen or not, the smoke veil's
 (`tagVeil(clouds, friend, …)`). Two teams look exactly as before; `teams-three` and `teams-ffa`
 (`tools/scenarios/teams.ts`) show three teams and a free-for-all.
+
+## Game modes and assists (foundation P6b; the playtest round)
+
+- **The mode HUD** (`ui/mode-hud.ts`): a game mode's HUD (`client/looks/mode-huds.ts` `MODE_HUDS`, by mode id) fills
+  one generic model — title and goal, score tiles (a side's label, score, colour, the player's own, the leader, its
+  place), a clock, a short leaderboard, a banner — and one view prints it: the **match bar** at the top centre (the
+  mode and its goal in small caps over the tiles, the clock in their middle: `m:ss`, red and pulsing in the last
+  30 s; a deathmatch's top three and the player under it), and at a match's end the **banner** at the centre (a
+  pool of shade, "Match over" in amber, the winner in Cinzel in its colour — "Raiders win", "Viper wins", "You
+  win", "Draw" —, how, the podium, "Next match in 8"). The sandbox's model is null: nothing shows and the overlay
+  is as it was. While the banner is up the respawn prompt waits (the centre is the mode's), and the sandbox's rule
+  chips move under the bar (`#ui.has-mode`). The respawn prompt counts the mode's delay (`respawnDelayOf`). The
+  scoreboard's foot is the mode's title and goal ("Team Deathmatch · First to 25 kills").
+- **Mode** (F1): a segmented choice of the modes (`ui/mode-picker.ts`); another reopens the page in it (`?mode=`,
+  the map kept, the old roster's `bots` / `teams` / `ffa` / `limit` / `minutes` dropped: a mode brings its own).
+- **K · A · D**: the scoreboard's columns are kills, assists (a shade quieter) and deaths; rows by kills, then
+  assists, then fewest deaths.
+- **The kill feed's assister**: "Killer + Assister [icon] Victim" — a quiet "+", the assister in its team's colour,
+  and for a flash assist the flashbang's small glowing icon before its name (`FLASH_ASSIST_ICON`, client/looks).
+  `rowHtml` builds a row's markup (tested).
+- Scenarios (`tools/scenarios/modes.ts`): `modes-tdm`, `modes-dm` (the bar, Tab, the banner, frozen play, the next
+  match; TDM's last seconds and time's up), `assists` (a damage assist and a flash assist in the feed, K · A · D).
+  Tests: `ui-mode-hud`, `ui-assists`.

@@ -172,6 +172,14 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     vec3 md = rd;
     if (anm == ANIM_ACTION) mo.x += p4.z * anim.x;
     else if (anm == ANIM_MAG && anim2.x > 0.5 && anim2.x < 2.5) continue;
+    else if (anm == ANIM_LID && anim.x > 0.0) {
+      // A feed cover: hinged along its +x end's foot, its −x end raised by travel × action.
+      vec4 lp1 = mdl(row, base + 1);
+      vec4 lp2 = mdl(row, base + 2);
+      vec3 hinge = p0.xyz + vec3(lp1.x, 0.0, -max(lp2.x, lp2.y));
+      mo = mUnpitch(mo, hinge, -p4.z * anim.x);
+      md = mUnpitch(md, vec3(0.0), -p4.z * anim.x);
+    }
 #ifndef MODEL_HELD
     else if (anm == ANIM_TURRET || anm == ANIM_BARREL) {
       // Turned with the turret about its pivot (H5); a gun's parts pitched about theirs (H6) first.
@@ -185,7 +193,7 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
 #endif
     int flags = code >> 18;
     bool turned = (flags & FLAG_TURNED) != 0;
-    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL) {
+    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL || anm == ANIM_LID) {
       if (mMisses(mo, md, ird, p0.xyz, p0.w + pad)) continue;
     } else {
       // A part with no turn: its own box (P3), grown by the pad, against the ray.
@@ -241,11 +249,20 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       vec3 nw = normalize(F * nm.x + R * nm.y + U * nm.z);
       MLook l = mMaterial(mtl, h, nw, anm, anim, px);
       if (detail != DETAIL_NONE) {
-        mDetail(l, nq, h, detail, p4.y, sub, p1.x, max(p1.y, p1.z), p2.w, px);
+        MHit hd = h;
+        vec3 bare = l.alb;
+        // A running chain (anim "chain"): its pattern slides along the part by the spin value (m) × its travel's way.
+        if (anm == ANIM_CHAIN) hd.q.x = mod(h.q.x + p1.x + anim.z * p4.z, 2.0 * max(p1.x, 1e-4)) - p1.x;
+        mDetail(l, nq, hd, detail, p4.y, sub, p1.x, max(p1.y, p1.z), p2.w, px);
+        // At speed its links blur into a grey band that glints.
+        if (anm == ANIM_CHAIN) {
+          l.alb = mix(l.alb, bare * 0.75, anim.w * 0.8);
+          nq = mix(nq, h.n, anim.w * 0.8);
+        }
         nm = mRotate(qt, normalize(nq));
         nw = normalize(F * nm.x + R * nm.y + U * nm.z);
       }
-      lay(s, h.a, h.t, nw, l.alb, l.emi, l.spec, l.gloss);
+      lay(s, h.a * l.a, h.t, nw, l.alb, l.emi, l.spec, l.gloss);
     }
   }
 }

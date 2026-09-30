@@ -121,6 +121,8 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     h.triggerArmed = false;
     if (!held || def.ammo?.reload.kind !== "shell" || !pressed || item.mag <= 0) return false;
     stopReload(ctx, w, def);
+    // The press that cut it short is the pull, a press trigger's too (the M32's).
+    h.triggerArmed = tapped;
   }
   if (h.fireCooldown > 0) return false;
   if (tapped && !h.triggerArmed) return false;
@@ -223,7 +225,7 @@ export function dropCharge(ctx: SimContext, w: Hands, def: ItemDef): void {
 }
 
 /** An empty gun clicks, and starts a reload if there is anything to load (else it clicks only on a fresh pull). */
-function dryFire(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, pull: boolean): void {
+export function dryFire(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, pull: boolean): void {
   if (canReload(item, def.ammo, ctx.state.rules)) {
     ctx.emit("dryfire", { soldierId: w.id, weapon: def.id, ...mountOf(w) });
     startReload(ctx, w, def);

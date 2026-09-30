@@ -63,6 +63,12 @@ export interface DamageInfo {
    * `AmmoDef.punch`). Absent: none — a blade, a blast, fire, a status.
    */
   punch?: number;
+  // appended (Phase 6: equipment)
+  /**
+   * A status's own damage pulse (sim/damage/status-phase.ts: bleeding, burning, gas), not a blow that lands: it does
+   * not break a channel (a bandage wrapped while bleeding). Absent: a blow.
+   */
+  pulse?: boolean;
 }
 
 /** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */
@@ -160,6 +166,12 @@ export interface StatusDef {
   // appended (foundation P3c: a consumable's heal over time, sim/items/consume.ts)
   /** Hit points it gives back while it lasts: `perSecond` × amount, in whole points every `pulse` s (the fraction carried). */
   readonly heal?: { readonly perSecond: number; readonly pulse: number };
+  // appended (assists: the playtest round, sim/assists.ts)
+  /**
+   * A dose of at least this amount earns its doser an assist (a flash assist) when an enemy kills the bearer while
+   * it still has at least this much of it: the flashbang's solid whiteout. Absent: none.
+   */
+  readonly assist?: number;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */

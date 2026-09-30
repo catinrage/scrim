@@ -72,6 +72,7 @@ export class EntityList {
     d.order = order;
     d.additive = additive;
     d.depth = false;
+    d.overhead = false;
     d.entityId = undefined;
     d.params.fill(0);
     d.params.set(p0, 0);
@@ -123,6 +124,12 @@ export interface DrawLists {
   fog: FogView;
   /** The weather as the renderer draws it (the weather system fills it every frame; weather round). */
   weather: WeatherView;
+  /**
+   * The top (m) of the highest overhead entity drawn this frame (EntityDraw.overhead: a palm's crown, an awning,
+   * the roof layer; -Infinity: none), raised by whoever draws one: the particles above it are drawn over the
+   * overhead layer, the others under it (overhead round).
+   */
+  overheadTop: number;
 }
 
 /** No decals: a window's view stamps none (the frame's are stamped once, into the one decal map). */
@@ -192,6 +199,7 @@ export class FrameBuilder {
         focusDim: 0.15,
       },
       weather: clearWeatherView(),
+      overheadTop: -Infinity,
     };
   }
 
@@ -201,12 +209,14 @@ export class FrameBuilder {
     L.lights.clear();
     L.shocks.length = 0;
     L.decals.length = 0;
+    L.overheadTop = -Infinity;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
     const clearDecals = this.clearDecalsNext;
     this.clearDecalsNext = false;
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
+    const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
     const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
     if (this.smokeLights) markSmokeLights(lights, smokes, ctx.sim.map);
@@ -220,8 +230,9 @@ export class FrameBuilder {
       shocks: L.shocks.length > MAX_SHOCKS ? L.shocks.slice(0, MAX_SHOCKS) : L.shocks,
       smokes,
       entities: L.entities.items,
-      glow: ctx.glow.batch(),
-      lit: ctx.lit.batch(),
+      // Particles above every canopy drawn go over the overhead layer (none drawn: no split).
+      glow: ctx.glow.batch(overhead),
+      lit: ctx.lit.batch(overhead),
       decals: L.decals,
       clearDecals,
       post: L.post,

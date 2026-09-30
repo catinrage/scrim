@@ -42,6 +42,8 @@ export function compound(b: MapBuilder): void {
 
 function forecourt(b: MapBuilder): void {
   b.ground(rect(88, 93, 16, 8), "paving");
+  // The prize in the middle of the map: the villa's M134 on its forecourt, whoever gets there first.
+  b.entity("item", 96.5, 97.5, 0, { item: "m134" });
   b.prop("palm", 91.5, 94.5, { scale: 1.1 }).prop("palm", 100.5, 94.5, { scale: 1.05 });
   b.prop("palm", 89.5, 99.8, { scale: 0.9 }).prop("palm", 102.6, 99.6, { scale: 0.95 });
 }

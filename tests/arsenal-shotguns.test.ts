@@ -48,17 +48,17 @@ describe("the shotguns' numbers (CS2's, in the Scattergun's terms)", () => {
     }
   });
 
-  test("pellets × damage, rate, magazine, reload, draw, speed and weight", () => {
+  test("pellets × damage, rate, magazine, reload, draw, speed (CS2's units through content/arsenal/cs2.ts) and weight", () => {
     const row = (id: string) => {
       const d = ITEMS.get(id);
       const f = fireOfDef(id);
       const r = reloadOf(d);
       return [f.pellets, f.damage, f.trigger.rpm, f.trigger.press, d.ammo!.magazine, d.ammo!.reserve, r.kind, r.kind === "shell" ? r.perShell : r.kind === "mag" ? r.time : 0, d.drawTime, d.runSpeed, d.weight];
     };
-    expect(row("nova")).toEqual([9, 13, 68, "hold", 8, 32, "shell", 0.5, 0.9, 4.4, 3.5]);
-    expect(row("xm1014")).toEqual([6, 16, 171, "hold", 7, 32, "shell", 0.45, 1.0, 4.3, 3.8]);
-    expect(row("sawedoff")).toEqual([8, 18, 71, "hold", 7, 32, "shell", 0.55, 0.8, 4.2, 2.8]);
-    expect(row("mag7")).toEqual([8, 15, 71, "hold", 5, 32, "mag", 2.5, 0.95, 4.5, 4.0]);
+    expect(row("nova")).toEqual([9, 13, 68, "hold", 8, 32, "shell", 0.5, 0.9, 4.64, 3.5]);
+    expect(row("xm1014")).toEqual([6, 16, 171, "hold", 7, 32, "shell", 0.45, 1.0, 4.58, 3.8]);
+    expect(row("sawedoff")).toEqual([8, 18, 71, "hold", 7, 32, "shell", 0.55, 0.8, 4.52, 2.8]);
+    expect(row("mag7")).toEqual([8, 15, 71, "hold", 5, 32, "mag", 2.5, 0.95, 4.7, 4.0]);
   });
 
   test("full damage to the falloff start, then it falls away fast", () => {
@@ -105,14 +105,21 @@ describe("deadly close, useless far (unarmoured, still)", () => {
     expect(fireOfDef("sawedoff").pellets * fireOfDef("sawedoff").damage).toBeGreaterThan(Math.max(...ID.filter((i) => i !== "sawedoff").map((i) => fireOfDef(i).pellets * fireOfDef(i).damage)));
   });
 
-  test("against armour (kevlar takes half) close in: two shots for every one of them", () => {
+  test("against armour, CS2's armour penetration: the MAG-7 and the Sawed-Off still kill with one close in, the Nova and the XM1014 take two", () => {
+    // Shots to kill a soldier with full kevlar, 2 m and 4 m away (the share of each pellet through the kevlar: CS2's).
+    const ARMOURED: Readonly<Record<(typeof ID)[number], readonly [number, number]>> = { nova: [2, 2], xm1014: [2, 2], sawedoff: [1, 2], mag7: [1, 1] };
     for (const id of ID) {
-      const r = range(id, 2, { armour: 100 });
-      fire(r, 1);
-      expect({ id, alive: r.target.alive }).toEqual({ id, alive: true });
-      fire(r, 1);
-      expect({ id, alive: r.target.alive }).toEqual({ id, alive: false });
+      const shots = (d: number) => {
+        const r = range(id, d, { armour: 100 });
+        for (let n = 1; n <= 4; n++) {
+          fire(r, 1);
+          if (!r.target.alive) return n;
+        }
+        return Infinity;
+      };
+      expect({ id, shots: [shots(2), shots(4)] }).toEqual({ id, shots: [...ARMOURED[id]] });
     }
+    expect(ID.map((id) => fireOfDef(id).armourPierce)).toEqual([0.5, 0.8, 0.75, 0.75]);
   });
 });
 

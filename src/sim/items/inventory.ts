@@ -20,7 +20,7 @@
  * This module is the data and the queries. Switching is
  * sim/items/switching.ts; what comes from and goes to the world (E, G, a
  * dead soldier's gun, `give`) sim/pickup.ts and sim/death.ts; the spawn kit
- * sim/loadout.ts.
+ * is its game mode's (a `LoadoutEntry` list: sim/teams/modes.ts, sim/loadout.ts).
  */
 import { CATEGORIES, ITEMS } from "../content";
 import type { Kit } from "../content/kits";
@@ -74,6 +74,11 @@ export interface Busy {
   item: string;
   /** The button (a BUTTON bit) it needs held all along — letting go cancels it; 0: none. */
   hold: number;
+  // appended (Phase 6: equipment; ConsumeAction.breaks)
+  /** Moving faster than this (m/s) cancels it; 0: movement never does. */
+  speed: number;
+  /** A blow landing cancels it (not a status's own pulses). */
+  hurt: boolean;
 }
 
 /** Where item uids come from: the state's counter (a standalone soldier in a test brings its own). */
@@ -87,7 +92,10 @@ export type Carrier = Pick<Soldier, "items" | "hand">;
 /** Which rules decide whether a stack is usable. */
 type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 
-/** A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery: charged). */
+/**
+ * A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery:
+ * charged; a riot shield's plate whole — its hit points in `mag`; worn that comes on: on).
+ */
 export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
   const def = ITEMS.get(id);
   const ammo = def.ammo;
@@ -95,13 +103,13 @@ export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
     uid: uids.nextItemUid++,
     def: id,
     count,
-    mag: ammo?.magazine ?? def.worn?.passive.battery ?? 0,
+    mag: ammo?.magazine ?? def.worn?.passive.battery ?? def.worn?.passive.block?.hp ?? 0,
     reserve: ammo?.reserve ?? 0,
     ammo: ammo?.types[0] ?? "",
     mode: 0,
     heat: 0,
     spin: 0,
-    on: false,
+    on: def.worn?.on ?? false,
     locked: false,
     regen: 0,
   };
@@ -277,11 +285,15 @@ export function refillReserves(s: Pick<Soldier, "items">): void {
  */
 export function restock(s: Pick<Soldier, "items">): void {
   for (const it of s.items) {
-    const ammo = ITEMS.get(it.def).ammo;
+    const def = ITEMS.get(it.def);
+    const ammo = def.ammo;
     if (ammo) {
       it.mag = Math.max(it.mag, ammo.magazine);
       it.reserve = Math.max(it.reserve, ammo.reserve);
     }
+    // A riot shield's plate whole again (Phase 4).
+    const plate = def.worn?.passive.block?.hp;
+    if (plate !== undefined) it.mag = Math.max(it.mag, plate);
     if (it.count < 1) it.count = 1;
   }
 }
@@ -289,14 +301,32 @@ export function restock(s: Pick<Soldier, "items">): void {
 /** An empty `picks`: one per category, none yet. */
 export const noPicks = (): number[] => CATEGORIES.all.map(() => NO_ITEM);
 
+/** One thing a soldier (re)spawns with (a game mode's loadout, sim/teams/modes.ts): an item, fresh, and how many of it (a stack; 1 by default). */
+export interface LoadoutEntry {
+  readonly item: ItemId;
+  readonly count?: number;
+}
+
+/** A kit as a loadout: `primary` (null: none), then the kit's rest, one of each. */
+export const kitLoadout = (kit: Kit, primary: ItemId | null): LoadoutEntry[] => (primary === null ? kit.rest : [primary, ...kit.rest]).map((item) => ({ item }));
+
 /**
  * Dress a soldier in a kit: `primary` (null: none) and the kit's rest, fresh,
  * each in its category; the best of them in hand, Q set to go back to what
  * LAST ranks first (the knife), each category's first item its pick.
  */
 export function fillKit(s: Soldier, uids: ItemUids, kit: Kit, primary: ItemId | null): void {
+  fillLoadout(s, uids, kitLoadout(kit, primary));
+}
+
+/**
+ * Dress a soldier in a loadout: each entry fresh, in its category, in the
+ * order given (uids in that order); the best of them in hand, Q set to go
+ * back to what LAST ranks first, each category's first item its pick.
+ */
+export function fillLoadout(s: Soldier, uids: ItemUids, loadout: readonly LoadoutEntry[]): void {
   s.items = [];
-  for (const id of primary === null ? kit.rest : [primary, ...kit.rest]) stow(s, newItem(uids, id));
+  for (const e of loadout) stow(s, newItem(uids, e.item, e.count ?? 1));
   s.picks = noPicks();
   for (const it of s.items) {
     const index = categoryIndex(it.def);

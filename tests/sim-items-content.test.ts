@@ -8,6 +8,9 @@ import { describe, expect, test } from "bun:test";
 import { AMMO, CATEGORIES, CONTENT_REGISTRIES, contentHash, ITEMS, PROJECTILES } from "../src/sim/content";
 import { ARSENAL_ITEMS } from "../src/sim/content/arsenal";
 import { PORTAL_ITEMS } from "../src/sim/content/portal";
+import { EMPLACEMENT_ITEMS } from "../src/sim/content/emplacements";
+import { EQUIPMENT_ITEMS } from "../src/sim/content/items-equipment";
+import { MELEE_ITEMS } from "../src/sim/content/melee";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
@@ -21,8 +24,16 @@ const finite = (n: number): boolean => Number.isFinite(n);
 describe("the content registries", () => {
   test("are filled in one fixed order: categories, ammunition, items (later packages append theirs)", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what).slice(0, 3)).toEqual(["category", "ammo", "item"]);
-    // Today's eight first, in the weapon table's order; then the Phase 3 arsenal, family by family; then the portal gun.
-    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([...TODAY, ...ARSENAL_ITEMS.map((d) => d.id), ...PORTAL_ITEMS.map((d) => d.id)]);
+    // Today's eight first, in the weapon table's order; then the Phase 3 arsenal, family by family; then the portal gun;
+    // then the emplacements' mounted weapons; then Phase 6's equipment; then Phase 4's melee.
+    expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([
+      ...TODAY,
+      ...ARSENAL_ITEMS.map((d) => d.id),
+      ...PORTAL_ITEMS.map((d) => d.id),
+      ...EMPLACEMENT_ITEMS.map((d) => d.id),
+      ...EQUIPMENT_ITEMS.map((d) => d.id),
+      ...MELEE_ITEMS.map((d) => d.id),
+    ]);
   });
 
   test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {

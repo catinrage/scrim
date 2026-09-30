@@ -42,7 +42,8 @@ export function hudSystem(): ClientSystem {
       registerDebug("ui", {
         /** Counters and list sizes of the HUD's event memory. */
         stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings }),
-        feed: () => ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local, killerTeam: e.killerTeam, victimTeam: e.victimTeam })),
+        feed: () =>
+          ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local, killerTeam: e.killerTeam, victimTeam: e.victimTeam, assister: e.assister, flashAssist: e.flashAssist })),
         /** A soldier's health, armour and life as the HUD shows them (a blow counts when its tracer lands). */
         vitals: (id?: number) => {
           const s = ctx.sim.soldier(id ?? ctx.localId);
@@ -51,6 +52,9 @@ export function hudSystem(): ClientSystem {
         /** The crosshair's drawn gap and the spread's gap it eases toward (px). */
         crosshairGap: () => ui?.crosshair.currentGap ?? -1,
         crosshairTarget: () => ui?.crosshair.targetGap ?? -1,
+        /** The hip ring's drawn radius and the one it eases toward (px; 0: none — an unscoped sniper's). */
+        crosshairRing: () => ui?.crosshair.currentRing ?? -1,
+        crosshairRingTarget: () => ui?.crosshair.targetRing ?? -1,
         /** Which menu is up: none, pause, settings, panel. */
         layer: () => ui?.layer ?? "none",
         /** Open a menu as its key would (pause, panel, back). */

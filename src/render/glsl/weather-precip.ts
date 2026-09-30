@@ -10,16 +10,17 @@
  *   runs toward the view's centre as it falls away from the camera: each
  *   streak is the drop's path over one exposure, projected — long and
  *   radial toward the screen's edges, a dot straight below the camera,
- *   bigger and softer close to the lens. A drop is gone under a roof
- *   (covered tiles, below the roof) and when it reaches the ground of its
- *   tile (a crate's top, a wall's); the depth buffer hides it behind walls.
+ *   bigger and softer close to the lens. A drop is gone when it reaches a
+ *   roof (covered tiles: it falls onto the roof, drawn faintly, never under
+ *   it) or the ground of its tile (a crate's top, a wall's); the depth buffer
+ *   hides it behind walls.
  *   It shines with the sky it refracts, a little sun, the lamps near it and
  *   the lightning.
  * - **Splashes**: each instance lands somewhere in view once per cycle — on
  *   the ground a fleck and a faint crown of spray, gone in a blink; on
  *   standing water only the spray jumping from it (the rings are the water's
- *   own: glsl/weather-surface.ts rainRipples). Never under a roof; on a
- *   crate's top at its height.
+ *   own: glsl/weather-surface.ts rainRipples). On a roof over a covered
+ *   tile, never under it; on a crate's top at its height.
  *
  * Both blend premultiplied over the lit particles (render/renderer.ts).
  */
@@ -46,12 +47,12 @@ vec2 rnd2(int i, int k, int salt) { return hash2(ivec2(i * 3 + salt, k)); }
 
 /**
  * Is the air at (xy, z) open to the sky: above the ground of its tile, and
- * not over a covered one at all — the roof is drawn see-through, so rain on
- * it would seem to fall indoors.
+ * over a covered one above its roof — the roof is drawn now, faintly (the
+ * overhead round's roof layer), and the rain falls onto it, not under it.
  */
 bool openAir(vec2 xy, float z) {
   Tile t = tileAt(ivec2(floor(xy)));
-  return z >= t.height && (t.flags & FLAG_COVERED) == 0;
+  return z >= t.height && ((t.flags & FLAG_COVERED) == 0 || z >= ROOF_H);
 }
 
 /** Light reaching a drop at p: the sky it refracts, a little sun, the lamps near it, the lightning. */
@@ -173,12 +174,14 @@ void main() {
   if (age > SPLASH_LIFE) { hide(); return; }
   vec2 xy = inBox(rnd2(i, int(k), 6));
   Tile ti = tileAt(ivec2(floor(xy)));
-  if ((ti.flags & FLAG_COVERED) != 0 && ti.height < ROOF_H) { hide(); return; }
+  // Over a covered tile it lands on the roof (drawn faintly: the overhead round), never on the dry floor under it.
+  bool roofed = (ti.flags & FLAG_COVERED) != 0;
+  float ground = roofed ? max(ti.height, ROOF_H) : ti.height;
   float s = age / SPLASH_LIFE;
   // In the puddles spray jumping from the water; on the ground a fleck of spray, smaller and quicker.
-  vPuddle = ti.height <= 0.0 ? step(0.5, puddleAt(xy, 0.0, 0.85)) : 0.0;
+  vPuddle = ground <= 0.0 ? step(0.5, puddleAt(xy, 0.0, 0.85)) : 0.0;
   float r = SPLASH_R * (0.6 + 0.8 * fract(h.y * 5.7)) * mix(0.3, 1.0, vPuddle);
-  vec3 c = vec3(xy, ti.height + 0.012);
+  vec3 c = vec3(xy, ground + 0.012);
   vec2 local = aCorner * r;
   gl_Position = projectWorld(c.xy + local, c.z);
   vLocal = aCorner;

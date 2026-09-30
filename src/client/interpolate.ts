@@ -4,13 +4,18 @@
  * Captures positions (and angles) by id — soldiers (their aim; their `z` is
  * how far down they are, `Soldier.crouch`: pass it as `z` to `pose` to blend
  * it) and every entity whose kind the client interpolates (sim/world:
- * grenades, weapons on the floor).
+ * grenades, weapons on the floor), and every crewed entity's mounts (where
+ * each points: `mountKey`).
  */
 import type { Emitter } from "../core/events";
 import { angleDiff, lerp } from "../core/math";
 import type { SimEventMap } from "../sim/events";
 import type { SimState } from "../sim/state";
 import { kindOf } from "../sim/world/kinds";
+import type { CrewedEntity } from "../sim/seats/types";
+
+/** The key a crewed entity's mount `index` is interpolated under (never a soldier's or an entity's id). */
+export const mountKey = (entityId: number, index: number): number => -(entityId * 8 + index + 1);
 
 export interface Pose {
   x: number;
@@ -39,7 +44,16 @@ export class Interpolator {
       next.set(id, p);
     };
     for (const s of state.soldiers) put(s.id, s.x, s.y, s.crouch, s.aim);
-    for (const e of state.entities) if (kindOf(e).interpolate) put(e.id, e.x, e.y, e.z, e.angle);
+    for (const e of state.entities) {
+      const kind = kindOf(e);
+      if (kind.interpolate) put(e.id, e.x, e.y, e.z, e.angle);
+      // A crewed thing's mounts (an MG's gun, a mortar's tube: sim/seats/): where each points (its `angle`) and how
+      // far off its aim point is (its `z`), by `mountKey`.
+      if (kind.crew) {
+        const mounts = (e as CrewedEntity).mounts;
+        for (let i = 0; i < mounts.length; i++) put(mountKey(e.id, i), e.x, e.y, mounts[i]!.aimDist, mounts[i]!.yaw);
+      }
+    }
     this.spare = this.prev;
     this.prev = next;
   }

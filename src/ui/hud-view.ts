@@ -4,8 +4,8 @@
  * its key: the crouch round); the key strip (a key per category: 1–4 always,
  * 5–7 while they hold something), magazine │ reserve, the weapon and the belts
  * (the grenade kinds) bottom-right; the reload bar, the heat bar (an item that
- * overheats: P3c) and hints; the respawn prompt. It prints a HudModel (format.ts) and writes the DOM only when a
- * value moves.
+ * overheats: P3c) with the spin gauge beside it (an item that spins up: a minigun's barrels, a saw's revs) and
+ * hints; the respawn prompt. It prints a HudModel (format.ts) and writes the DOM only when a value moves.
  */
 import { iconOf } from "../client/looks";
 import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
@@ -14,6 +14,16 @@ import { glyphSvg } from "./glyphs";
 
 /** Health at or below this pulses red. */
 const LOW_HP = 30;
+
+/**
+ * The spin gauge: a tachometer's arc (three quarters of a turn, pathLength 1, filled as the item spins up) round a
+ * rotor of six barrels that turns while it is at full spin (arms.css).
+ */
+const SPIN_GAUGE = /* html */ `<svg class="spin-dial" viewBox="0 0 24 24" aria-hidden="true">
+  <path class="spin-track" d="M5.64 18.36A9 9 0 1 1 18.36 18.36"/>
+  <path class="spin-fill" d="M5.64 18.36A9 9 0 1 1 18.36 18.36" pathLength="1"/>
+  <g class="spin-rotor">${[0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${(12 + 3.6 * Math.cos((i * Math.PI) / 3)).toFixed(2)}" cy="${(12 + 3.6 * Math.sin((i * Math.PI) / 3)).toFixed(2)}" r="1.5"/>`).join("")}</g>
+</svg>`;
 const RING = 2 * Math.PI * 46;
 
 /** The stance figure: standing, and crouched (knees bent, leaning in, head low); the HUD cross-fades them by `--crouch`. */
@@ -24,7 +34,7 @@ const STANCE_ICON = /* html */ `<svg class="stance-icon" viewBox="0 0 20 28" ari
 
 const MARKUP = /* html */ `
 <div class="hud" data-ui="hud">
-  <section class="hud-vitals" aria-label="Health and armour">
+  <section class="hud-vitals" data-ui="vitals" aria-label="Health and armour">
     <div class="vitals-row">
       <span class="vital vital--hp" data-ui="hp"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 2.5h5.6v6.7h6.7v5.6h-6.7v6.7H9.2v-6.7H2.5V9.2h6.7z"/></svg><span class="vital-value" data-ui="hp-value">100</span></span>
       <span class="vital vital--armour" data-ui="armour"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5L22.5 12L12 22.5L1.5 12ZM12 4.6L4.6 12L12 19.4L19.4 12Z"/><path d="M12 8L16 12L12 16L8 12Z"/></svg><span class="vital-value" data-ui="armour-value">0</span></span>
@@ -40,7 +50,10 @@ const MARKUP = /* html */ `
     </div>
     <div class="weapon-line" data-ui="weapon-line"><span class="weapon-glyph" data-ui="weapon-glyph"></span><span class="weapon-name" data-ui="weapon">—</span><span class="weapon-mode" data-ui="weapon-mode"></span></div>
     <span class="bar bar--reload" data-ui="reload"><i></i></span>
-    <span class="bar bar--heat" data-ui="heat"><i></i></span>
+    <div class="spin-heat" data-ui="spin-heat">
+      <span class="spin-gauge" data-ui="spin">${SPIN_GAUGE}</span>
+      <span class="bar bar--heat" data-ui="heat"><i></i></span>
+    </div>
   </section>
   <p class="hud-hint" data-ui="hint" aria-live="polite"></p>
   <p class="hud-status" data-ui="status" aria-label="Sandbox rules in force"></p>
@@ -81,10 +94,19 @@ export class HudView {
   private lastHp = -1;
   private hintText = "";
 
+  /** The health block (the status row goes over it) and the arms block (the worn kit goes over its key strip). */
+  get vitals(): HTMLElement {
+    return this.p.vitals!;
+  }
+
+  get arms(): HTMLElement {
+    return this.p.arms!;
+  }
+
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "weapon-mode", "reload", "heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
+    for (const name of ["vitals", "stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "weapon-mode", "reload", "heat", "spin", "spin-heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
   }
@@ -127,6 +149,12 @@ export class HudView {
     p.heat!.classList.toggle("is-on", m.heat >= 0);
     p.heat!.classList.toggle("is-hot", m.overheated);
     w.prop(p.heat!, "--fill", Math.max(0, m.heat).toFixed(3));
+    // Beside it, how far what spins has spun up (any item that spins): the arc fills, and at full spin it burns hot
+    // and its rotor turns — a minigun is ready to fire.
+    p["spin-heat"]!.classList.toggle("is-on", m.heat >= 0 || m.spin >= 0);
+    p.spin!.classList.toggle("is-on", m.spin >= 0);
+    p.spin!.classList.toggle("is-full", m.spin >= 1);
+    w.prop(p.spin!, "--spin", Math.max(0, m.spin).toFixed(3));
     this.renderBelts(m);
 
     const hint = x.hint || ammoHint(m);

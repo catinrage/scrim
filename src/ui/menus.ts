@@ -32,6 +32,8 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ["[C]", "Crouch: low behind cover, slow, silent, steady (hold or toggle: Settings)"],
   ["[E] [G]", "Pick up · drop"],
   ["[F]", "Flashlight"],
+  ["[7] [6]", "Bandage · medkit (hold [LMB]) · ammo box (hold [LMB] to put down)"],
+  ["[X] [N]", "Gas mask · night vision on or off"],
   ["[Tab]", "Scoreboard"],
   ["[M]", "Radar zoom: near · far · whole map"],
   ["[F1] [`]", "Sandbox panel"],
@@ -243,8 +245,9 @@ export function nudge(node: HTMLElement, dir: 1 | -1): boolean {
     node.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   }
+  // A choice that acts at once (the game mode: it reopens the page) is pressed, never nudged into.
   const row = node.closest(".segmented");
-  if (!row) return false;
+  if (!row || row.closest("[data-no-nudge]")) return false;
   const options = [...row.querySelectorAll<HTMLElement>(".segment")];
   const next = options[options.indexOf(node) + dir];
   if (next) {

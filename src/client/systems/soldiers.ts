@@ -43,7 +43,7 @@ import { lookOf } from "../looks";
 import { paletteRow, teamLook } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
-import type { RigPose } from "../rig/body";
+import { clonePose, type RigPose } from "../rig/body";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
@@ -53,8 +53,13 @@ import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
+import { Barrels, publishBarrels } from "../barrels";
+import { modelRow } from "../looks/models";
+import { KitWorn, packKit } from "../kit-worn";
+import { swayOf } from "./status-fx";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -110,12 +115,27 @@ function inHands(s: Soldier): ItemId | null {
   return it && lookOf(it.def) ? it.def : null;
 }
 
+/** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
+function wornRow(s: Soldier): number {
+  for (const it of s.items) {
+    const pack = lookOf(it.def)?.pack;
+    if (pack) return modelRow(pack);
+  }
+  return 0;
+}
+
 export function soldierSystem(): ClientSystem {
   const bodies = new Map<number, Body>();
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0 };
+  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0, kit: null };
+  /** The guns' barrels as shown: their heat and their rotary barrels' turn (client/barrels.ts). */
+  const barrels = new Barrels();
+  /** What each soldier wears, as drawn (client/kit-worn.ts: a mask, goggles, a bandage's wrap), and its scratch. */
+  const kitWorn = new KitWorn();
+  const kit = [0, 0, 0, 0];
+  const kitPacked = [0, 0, 0, 0];
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
@@ -140,6 +160,8 @@ export function soldierSystem(): ClientSystem {
   const punches = new ShownPunch();
   /** The local player's aim point, turned by its punch (reused). */
   const aimAt = { x: 0, y: 0 };
+  /** A seated soldier's hands on its mount's grips (reused). */
+  const mountHands = seatedHands();
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -159,7 +181,9 @@ export function soldierSystem(): ClientSystem {
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
     unsub.push(tracers.follow(ev));
+    unsub.push(kitWorn.follow((type, fn) => ev.on(type, fn)));
     publishPunches(punches);
+    publishBarrels(barrels);
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
       if (!s) return;
@@ -171,12 +195,20 @@ export function soldierSystem(): ClientSystem {
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
     });
-    on("shot", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon));
+    on("shot", (e) => {
+      bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
+      barrels.onShot(e, soldier(e.soldierId));
+    });
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
     on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
     on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
-    on("busy", (e) => bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (soldier(e.soldierId) && held(soldier(e.soldierId)!)?.mode) ?? 0));
+    on("busy", (e) => {
+      const s = soldier(e.soldierId);
+      // Is the thing the channel is on switched on now (worn equipment coming off)?
+      const on = s?.busy?.ref !== undefined ? (s.items.find((it) => it.uid === s.busy!.ref)?.on ?? false) : false;
+      bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (s && held(s)?.mode) ?? 0, on);
+    });
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
     // A dummy's blows are its renderer's (renderers/dummy.ts).
@@ -203,10 +235,12 @@ export function soldierSystem(): ClientSystem {
       punches.forget(e.soldierId);
       bodies.delete(e.soldierId);
       flashes.delete(e.soldierId);
+      barrels.forget(e.soldierId);
       publishPose(e.soldierId, null);
     });
     on("reset", () => {
       punches.clear();
+      barrels.clear();
       bodies.clear();
       corpses.length = 0;
       blasts.length = 0;
@@ -223,11 +257,15 @@ export function soldierSystem(): ClientSystem {
       corpses: () => corpses.length,
       /** Does the rig show soldier `id` fallen? (Its fall waits for the killing tracer.) */
       fallen: (id: number) => bodies.get(id)?.rig.dead ?? false,
+      /** How much soldier `id` breathes idly (rig/breath.ts: 0 moving or busy .. 1 standing still). */
+      breathing: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.breathing ?? 0,
     });
   }
 
   function keepCorpse(b: Body, s: Soldier, key: string): void {
-    corpses.push({ key, side: { id: s.id, team: s.team }, pose: b.rig.pose, shown: b.shown, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
+    // A copy: the rig goes on (a fall just flushed may still have its live, standing pose).
+    const pose = clonePose(b.rig.pose);
+    corpses.push({ key, side: { id: s.id, team: s.team }, pose, shown: pose, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -270,6 +308,7 @@ export function soldierSystem(): ClientSystem {
     // The shown punches move on to now; then the blows whose tracers land join them at their age.
     punches.step(frame.dt);
     tracers.advance(frame.dt, frame.time);
+    barrels.update(ctx.sim.state.soldiers, frame.dt);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
@@ -281,9 +320,11 @@ export function soldierSystem(): ClientSystem {
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       const local = s.id === ctx.localId;
+      // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
+      const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
       // The local soldier faces the live cursor: no tick of latency on the aim. A hit's punch turns it (and its aim point).
       const punch = s.alive ? punches.of(s.id) : 0;
-      const aim = (local ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
+      const aim = (local && !seated ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
       if (local) punchedPoint(interp.x, interp.y, frame.aim.x, frame.aim.y, punch, aimAt);
       const aimX = local ? aimAt.x : interp.x + Math.cos(aim) * s.aimDist;
       const aimY = local ? aimAt.y : interp.y + Math.sin(aim) * s.aimDist;
@@ -294,7 +335,7 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: s.alive ? inHands(s) : up ? b.hand : null,
+        inHand: seated ? null : s.alive ? inHands(s) : up ? b.hand : null,
         mode: b.mode,
         grenadeHold: s.grenadeHold,
         time: frame.time,
@@ -302,6 +343,8 @@ export function soldierSystem(): ClientSystem {
         blind: up ? blindness(s) : 0,
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,
+        mount: seated,
+        sway: up ? swayOf(s) : 0,
       });
       publishPose(s.id, pose);
       b.shown = pose;
@@ -345,6 +388,8 @@ export function soldierSystem(): ClientSystem {
       look.lie = lie;
       look.held = 0;
       look.crouch = 0;
+      look.spin = look.heat = look.worn = 0;
+      look.kit = null;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
@@ -369,6 +414,12 @@ export function soldierSystem(): ClientSystem {
       look.lie = b.rig.dead ? b.lie : null;
       look.held = wieldedRow(s.id);
       look.crouch = s.alive ? s.crouch : 0;
+      // Its gun's barrels (turned, hot), and what it wears for what it carries (a minigun's ammo pack).
+      const barrel = barrels.of(s.id);
+      look.spin = barrel?.angle ?? 0;
+      look.heat = barrel?.heat ?? 0;
+      look.worn = s.alive ? wornRow(s) : 0;
+      look.kit = packKit(kitWorn.pack(s, kit), kitPacked);
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }
@@ -384,6 +435,7 @@ export function soldierSystem(): ClientSystem {
       unsub.length = 0;
       clearPoses();
       publishPunches(null);
+      publishBarrels(null);
     },
   };
 }

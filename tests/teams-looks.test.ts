@@ -37,8 +37,8 @@ describe("the team looks (client/looks/team-looks.ts)", () => {
     for (const key of ["css", "color", "ring"] as const) expect(new Set(looks.map((l) => JSON.stringify(l[key]))).size).toBe(looks.length);
   });
 
-  test("the palette: every look's kits in order — raiders 0–3, task force 4–7, the militia 8–11 — a soldier's row is its look's first + its skin", () => {
-    expect(paletteRows().map((r) => r.look.id)).toEqual([...Array(4).fill("raiders"), ...Array(4).fill("taskforce"), ...Array(4).fill("test-militia")]);
+  test("the palette: every look's kits in order — raiders 0–3, task force 4–7, the militia 8–11, the deathmatch's everyone 12–19 — a soldier's row is its look's first + its skin", () => {
+    expect(paletteRows().map((r) => r.look.id)).toEqual([...Array(4).fill("raiders"), ...Array(4).fill("taskforce"), ...Array(4).fill("test-militia"), ...Array(8).fill("everyone")]);
     expect(THREE.map((id) => paletteBase(TEAM_LOOKS.get(id)))).toEqual([0, 4, 8]);
     const st = threeState();
     expect([paletteRow(st, 0, 2), paletteRow(st, 1, 3), paletteRow(st, 2, 1)]).toEqual([2, 7, 9]);

@@ -16,6 +16,8 @@ import { PERF_SYSTEMS } from "./registry-perf";
 import { SOLDIER_SYSTEMS } from "./registry-soldier";
 import { UI_SYSTEMS } from "./registry-ui";
 import { WORLD_SYSTEMS } from "./registry-world";
+import { EMPLACEMENT_SYSTEMS } from "./registry-emplacements";
+import { EQUIPMENT_SYSTEMS } from "./registry-equipment";
 import { PORTAL_SYSTEMS } from "./registry-portal";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
@@ -26,5 +28,7 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...UI_SYSTEMS,
   ...PERF_SYSTEMS,
   ...LOOKS_SYSTEMS,
+  ...EMPLACEMENT_SYSTEMS,
+  ...EQUIPMENT_SYSTEMS,
   ...PORTAL_SYSTEMS,
 ];

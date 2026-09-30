@@ -203,6 +203,11 @@
   text-align: left;
 }
 
+/* Assists (K · A · D): a shade quieter than kills and deaths, as CS2 sets them. */
+.score-table .c-assists {
+  color: var(--text-soft);
+}
+
 .score-row.is-local {
   background: linear-gradient(90deg, rgba(255, 179, 92, 0.18), rgba(255, 179, 92, 0.03));
 }
