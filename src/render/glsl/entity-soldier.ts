@@ -153,7 +153,7 @@ void main() {
 
   // The weapon in hand (its barrels turned and hot) and what is worn for it (a minigun's ammo pack and its chute),
   // then the forearms and hands round it.
-  drawCarried(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, mag, uP[3], chest, F, R, U, haL, px, fallen);
+  drawCarried(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, mag, uExtra[13].w, uP[3], chest, F, R, U, haL, px, fallen);
   if (mag > 0.5 && mag != 2.0) drawHeld(s, kind, mag, haL, uExtra[14].w, px);
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
   // A bandage's wrap on the left forearm (Phase 6: the worn kit, packed in uP[2].z and uP[3].w).

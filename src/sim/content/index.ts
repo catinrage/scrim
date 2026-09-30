@@ -37,6 +37,8 @@ import { MELEE_AMMO, MELEE_ITEMS } from "./melee";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
+import { DEPLOYABLE_ITEMS, DEPLOYABLE_PROFILES, DEPLOYABLE_PROJECTILES, MINE_DEFS } from "./deployables";
+import type { MineDef } from "../deployables/types";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 
@@ -98,6 +100,14 @@ export const SUPPLIES = new Registry<SupplyDef>("supply").add(...SUPPLY_DEFS);
 AMMO.add(...MELEE_AMMO);
 ITEMS.add(...MELEE_ITEMS);
 
+// appended (Phase 5: the deployables, content/deployables.ts): the mines, the satchel and the flare; what the satchel and
+// the flare fly as (the flare's light is the areas': content/areas.ts), and a mine as a body
+ITEMS.add(...DEPLOYABLE_ITEMS);
+PROJECTILES.add(...DEPLOYABLE_PROJECTILES);
+PROFILES.add(...DEPLOYABLE_PROFILES);
+/** The mines: AP, AT, the tripwire (sim/deployables/). */
+export const MINES = new Registry<MineDef>("mine").add(...MINE_DEFS);
+
 // appended (Phase 7: the drone, content/drones.ts): the kit, the grenade its clamp drops, its airframe's profile, the quad
 ITEMS.add(...DRONE_ITEMS);
 PROJECTILES.add(...DRONE_PROJECTILES);
@@ -106,7 +116,7 @@ PROFILES.add(DRONE_PROFILE);
 export const DRONES = new Registry<DroneDef>("drone").add(...DRONE_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, DRONES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

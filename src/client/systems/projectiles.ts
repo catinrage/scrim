@@ -40,8 +40,11 @@ const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** The per-frame glint a fast projectile shows (emit copies it). */
 const glint: FrameParticle = { x: 0, y: 0, z: 0, size: GLINT.size, color: [...GLINT.color], alpha: GLINT.alpha, kind: GLOW_KIND.Glow };
 
-/** It has a grenade look (its trail is effects-grenades'), or none (these effects are its). */
-const plain = (p: ProjectileEntity): boolean => lookOf(p.item)?.grenade === undefined;
+/** It has a grenade look (its trail is effects-grenades'), an energy bolt's (the portal gun's: its own), or none (these effects are its). */
+const plain = (p: ProjectileEntity): boolean => {
+  const look = lookOf(p.item);
+  return look?.grenade === undefined && look?.fire !== "energy";
+};
 
 export function projectilesSystem(): ClientSystem {
   /** Where each rocket's smoke trail was last laid (by id; dropped when it goes). */

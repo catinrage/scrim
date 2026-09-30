@@ -33,7 +33,9 @@ reload bar, its heat bar. Death and leaving the game empty the seat.
   bags (a seat of stance "kneel": down all along, covered).
 - A stack of twelve shells beside it (`ammo.magazine`), the number keys pick what the next one is — **1 HE, 2
   smoke** (`Command.slot` indexes the mount's ammunition types: a `toggle` event "ammo") —; one every 3 s, another stack
-  fetched in 6 s (24 in reserve; the sandbox's infinite ammo keeps restocking). Resupply comes with the Phase 6 ammo box.
+  fetched in 6 s (24 in reserve; the sandbox's infinite ammo keeps restocking). An ammo box's crate set down within
+  reach fills the stack and the reserve again once they are a fifth short, spending a use as on a soldier (the M2's
+  belts too: `sim/seats/restock.ts`, the crate's `stocks` "mounts").
 - Fire: P4's `solve-high` launch at 42 m/s. Its steepest arc, 88°, comes down ~12 m off (the least range); its farthest
   ~175 m. Flights of 5–8 s (longer the nearer: the arc is steeper). Each shell lands in a circle round the aim point
   that grows with the range — radius 1.2 m + 2.8 % of the range (~5.5 m at 150 m) —, a seeded point uniform over the
@@ -99,7 +101,8 @@ The code: `seats.ts` (`crewOf`, `seatedIn`, `canSit`, `takeSeat`, `leaveSeat`, `
 `control.ts` (`stepSeated`: the actor stage of a seated soldier — stance, E, `Command.seat`, the aim punch, the control,
 where it stands, what it carries; the "aim" control; `bears`), `emplacement.ts` (the `emplacement` kind: the control
 phase — seats held by nobody empty, unmanned mounts run their cycle out, what is not firing cools —, its E, its
-factory `placeEmplacement`, `emplacementFor`, `footprintOf`). `Sim.stepSoldier` hands a seated soldier to `stepSeated`;
+factory `placeEmplacement`, `emplacementFor`, `footprintOf`), `restock.ts` (the ammo box's crate filling the mounts:
+`restockMounts`). `Sim.stepSoldier` hands a seated soldier to `stepSeated`;
 `killSoldier` and `removeSoldier` leave the seat; `Sim.bodiesNear` walks soldiers round each footprint.
 
 A mount fires through the soldier's own code: `useHeld` with a mount `Wielder` (its pivot, its yaw jolted by the
@@ -182,5 +185,4 @@ yard's targeting view, a launch, a descent and an impact, and the valley's nests
 - The illumination round: the area framework's floods reach 7 m round an area's centre, too little for a parachute
   flare's light; it wants an area of its own kind (or a wider flood) and a descending light.
 - A gun shield on the M2 (it would stop rounds from the front at the gunner: a body box on the emplacement).
-- Resupply: the Phase 6 ammo box refilling a mount's reserve.
 - The drone spotting for the mortar (it will add `spotted`, which the targeting view and the bots read already).

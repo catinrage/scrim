@@ -12,6 +12,7 @@ import { charge, toggle } from "./synth-mechanics";
 import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
 import { mortar, whistle } from "./synth-mortar";
+import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
@@ -76,6 +77,11 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (the emplacements)
   mortar,
   whistle,
+  equip,
+  breath,
+  crackle,
+  cough,
+  heartbeat,
   // appended (the drone)
   drone,
 };

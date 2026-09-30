@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
+import { casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -68,6 +68,12 @@ export type CueName =
   // appended (the emplacements: the mortar's thoomp, a shell's falling whistle)
   | "mortar"
   | "whistle"
+  // appended (Phase 6 and P7d: equipment in use, and the statuses on bodies — audio/synth-equipment.ts)
+  | "equip"
+  | "breath"
+  | "crackle"
+  | "cough"
+  | "heartbeat"
   // appended (the drone: its launch, its clamp, its crash, its link dropping — audio/synth-drone.ts)
   | "drone";
 
@@ -163,6 +169,14 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // The mortar (audio/synth-mortar.ts): its thoomp carries across the valley; a shell's whistle is heard near where it lands.
   mortar: { kind: "blast", reach: r(12, 150), dur: 2.2, reverb: 0.5 },
   whistle: { kind: "grenade", reach: r(9, 48), dur: 2.4, reverb: 0.2 },
+  // (Phase 6) An item in use (a bandage's rip, a medkit's zip, a crate's latch and rattle, a mask's rubber, night
+  // vision's whine), close by only; a breath through the local player's mask and its heart, in the head; fire's
+  // crackle on a body and a gassed soldier's cough (P7d's status sounds, audio/status-sounds.ts).
+  equip: { kind: "foley", reach: r(2.5, 16), dur: 4.2, reverb: 0.06 },
+  breath: { kind: "ui", reach: r(1, 1), dur: 1.4, reverb: 0 },
+  crackle: { kind: "impact", reach: r(3, 24), dur: 0.35, reverb: 0.1 },
+  cough: { kind: "body", reach: r(3, 22), dur: 0.7, reverb: 0.1 },
+  heartbeat: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0 },
   // The drone (audio/synth-drone.ts): its motors arming and spinning up, its clamp, its crash; small sounds, heard near.
   drone: { kind: "foley", reach: r(4, 36), dur: 1.3, reverb: 0.15 },
 };
@@ -281,17 +295,37 @@ const HANDLERS: Handlers = {
     if (lookOf(e.item)?.sound.overheat) atSoldier(w, e.soldierId, out, "overheat", { weapon: e.item, variant: e.locked ? "lock" : "free" });
   },
   busy(e, w, out) {
+    if (e.state !== "start") return;
+    // Phase 6: an item in use, as its look says (a bandage torn open and wound, a medkit's zip, a crate's latch).
+    const use = lookOf(e.item)?.sound.use;
+    if (use) {
+      atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: use, amount: e.time });
+      return;
+    }
     // A suppressor's thread turning under the hand while the toggle's channel runs.
-    if (e.what !== "toggle" || e.state !== "start" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
+    if (e.what !== "toggle" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
     atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
   },
   toggle(e, w, out) {
+    // Phase 6: worn equipment on or off (a mask's rubber and its first breath; night vision's whine).
+    const wear = lookOf(e.item)?.sound.wear;
+    if (wear && e.what === "worn") {
+      atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${wear}-${e.on ? "on" : "off"}` });
+      return;
+    }
     // Done: a selector's click, or the can seated (or off its last thread).
     const sound = lookOf(e.item)?.sound.toggle;
     if (sound) atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: sound === "selector" ? "click" : "seat" });
   },
-  use: silent,
-  deploy: silent,
+  use(e, w, out) {
+    // Phase 6: the bandage's tail torn off and tucked, the medkit's clasp snapped shut.
+    const use = lookOf(e.item)?.sound.use;
+    if (use === "bandage" || use === "medkit") atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${use}-done` });
+  },
+  deploy(e, w, out) {
+    // Phase 6: an ammo box's crate set on the floor.
+    if (lookOf(e.item)?.sound.use === "crate") out.push(cue("equip", e.x, e.y, { weapon: e.item, variant: "crate-down", local: e.soldierId === w.localId }));
+  },
   detonate: silent,
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
@@ -336,9 +370,15 @@ const HANDLERS: Handlers = {
   mode: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
-  supply: silent,
+  // Phase 6: rounds taken from a crate, a rattle of links at it.
+  supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
   // A riot shield took a blow (Phase 4): its thunk and ping come with the shield's look.
   block: silent,
+  // The deployables (Phase 5): their sounds come with their looks.
+  mineArmed: silent,
+  mineTrip: silent,
+  mineHit: silent,
+  mineSpotted: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
@@ -355,11 +395,13 @@ const HANDLERS: Handlers = {
     if (lookOf(e.weapon)?.sound.spin) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
-    // Its look: the pump or bolt it works after the shot, and when its casing lands.
-    const sound = lookOf(e.weapon)?.sound;
-    const cycle = sound?.cycle ? sound.cycleDelay : undefined;
+    // Its look: the pump or bolt it works after the shot, and when its casing lands (as slow or as quick as the gun
+    // cycles: client/looks/cycle.ts).
+    const look = lookOf(e.weapon);
+    const sound = look?.sound;
+    const cycle = cycleSoundDelay(look);
     if (cycle !== undefined) out.push(cue("cycle", e.x, e.y, { weapon: e.weapon, local, delay: cycle }));
-    const fall = sound?.casing && sound.casing !== "none" ? sound.casingDelay : undefined;
+    const fall = sound?.casing && sound.casing !== "none" ? casingLandDelay(look) : undefined;
     if (fall === undefined) return;
     const cx = e.x - Math.sin(e.angle) * EJECT_SIDE - Math.cos(e.angle) * EJECT_BACK;
     const cy = e.y + Math.cos(e.angle) * EJECT_SIDE - Math.sin(e.angle) * EJECT_BACK;

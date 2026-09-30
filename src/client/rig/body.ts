@@ -91,6 +91,9 @@ export interface WeaponPose {
   mag: number;
   /** The mode the item in hand is in (`ItemDef.modes`' index: a suppressor on or off), absent: its first. */
   mode?: number;
+  // appended (the Arsenal polish)
+  /** A revolver's crane swung out, 0 shut .. 1 out (its cylinder in a reload); absent: shut. */
+  crane?: number;
 }
 
 /** Where the magazine is during a reload (shader reads the code). */

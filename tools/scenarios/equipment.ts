@@ -264,7 +264,7 @@ const status: Scenario = async (page, snap) => {
   await run(page, `__echo.game.sim.soldier(${id}).status = []`);
 };
 
-/** Night by the arcade's lanterns: without and with night vision; a flare; a flashbang; a bot's goggles. */
+/** Night by the arcade's lanterns: without and with night vision; a flashlight through it; a bot's goggles; a flashbang. */
 const nightVision: Scenario = async (page, snap) => {
   const id = await studio(page, "night", true);
   await run(page, `(() => { __echo.teleport(${ARCADE.x}, ${ARCADE.y + 5}, ${id}); __echo.game.sim.give(${id}, "night-vision"); __echo.camera(null); __echo.setAim(${ARCADE.x + 3}, ${ARCADE.y + 5}); })()`);
@@ -278,37 +278,33 @@ const nightVision: Scenario = async (page, snap) => {
   await snap("nv-flipping");
   await hold(page, 0.8);
   await snap("nv-on");
-  // A flare burning on the ground a few metres off (the area, if the build has one).
-  const flare = (await run(page, `(() => { try { return __echo.ext.areas.start("flare", ${ARCADE.x + 5}, ${ARCADE.y + 3}); } catch (e) { return -1; } })()`)) as number;
-  await hold(page, 1.2);
-  await snap(flare >= 0 ? "nv-flare" : "nv-lamps");
-  // Night vision off: the flare as the bare eye sees it.
-  await hold(page, 1 / 64, { equip: 1 });
-  await hold(page, 0.7);
-  await snap(flare >= 0 ? "flare-bare" : "lamps-bare");
-  if (flare >= 0) await run(page, `__echo.ext.areas.clear("flare")`);
-  // A flashbang in front of the goggles: the whiteout deeper and longer.
-  await hold(page, 1 / 64, { equip: 1 });
-  await hold(page, 0.7);
-  const blind = (await run(
-    page,
-    `(() => { const g = __echo.game; const s = g.sim.soldier(${id}); __echo.arm("flash", {}, ${id}); s.drawTimer = 0; return true; })()`,
-  )) as boolean;
-  if (blind) {
-    await run(page, `__echo.setAim(${ARCADE.x + 4}, ${ARCADE.y + 5})`);
-    await hold(page, 0.4, { buttons: FIRE });
-    await hold(page, 1.6);
-    await snap("nv-flashed");
-    await hold(page, 2.0);
-    await snap("nv-flash-fading");
-  }
-  // The other soldier's goggles, close by night.
+  // The other soldier's goggles, close by and at play zoom, through the player's own.
   await hud(page, false);
   await at(page, ARCADE.x + 4.5, ARCADE.y + 6, 2.2);
   await snap("nv-others-close");
   await at(page, ARCADE.x + 3, ARCADE.y + 5.5, 12);
   await snap("nv-others-play");
+  await run(page, `__echo.camera(null)`);
+  await hud(page, true);
+  // A flashlight shone at the player: through the tube it blooms hard.
+  await run(page, `(() => { const s = __echo.game.sim.soldier(${other}); s.flashlight = true; s.aim = Math.atan2(${ARCADE.y + 5} - s.y, ${ARCADE.x} - s.x); })()`);
+  await hold(page, 0.3);
+  await snap("nv-flashlight");
+  // Night vision off: the same as the bare eye sees it.
+  await hold(page, 1 / 64, { equip: 1 });
+  await hold(page, 0.7);
+  await snap("flashlight-bare");
+  await run(page, `__echo.game.sim.soldier(${other}).flashlight = false`);
   await run(page, `__echo.game.sim.removeSoldier(${other})`);
+  // A flashbang in front of the goggles: the whiteout deeper and longer.
+  await hold(page, 1 / 64, { equip: 1 });
+  await hold(page, 0.7);
+  await run(page, `(() => { const s = __echo.game.sim.soldier(${id}); __echo.arm("flash", {}, ${id}); s.drawTimer = 0; __echo.setAim(${ARCADE.x + 4}, ${ARCADE.y + 5}); })()`);
+  await hold(page, 0.4, { buttons: FIRE });
+  await hold(page, 1.6);
+  await snap("nv-flashed");
+  await hold(page, 4.0);
+  await snap("nv-flash-fading");
 };
 
 /** A gas cloud by day: the player in it without its mask, then with it on. */

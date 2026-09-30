@@ -99,8 +99,11 @@ export const NIGHT_VISION: ItemDef = {
 /** Phase 6's items, in the registry's order. */
 export const EQUIPMENT_ITEMS: readonly ItemDef[] = [BANDAGE, MEDKIT, AMMO_BOX, GAS_MASK, NIGHT_VISION];
 
-/** The ammo box's crate: six top-ups within 1.4 m, for anyone a fifth short of a full load; 3 minutes, 8 s empty. */
-export const AMMO_CRATE: SupplyDef = { id: "ammo-box", uses: 6, reach: 1.4, need: 0.2, life: 180, linger: 8, stocks: ["rounds"] };
+/**
+ * The ammo box's crate: six top-ups within 1.4 m, for anyone a fifth short of a full load — and for an emplacement
+ * within reach (its belts, its shells: "mounts") —; 3 minutes, 8 s empty.
+ */
+export const AMMO_CRATE: SupplyDef = { id: "ammo-box", uses: 6, reach: 1.4, need: 0.2, life: 180, linger: 8, stocks: ["rounds", "mounts"] };
 
 /** Every crate, in the registry's order. */
 export const SUPPLY_DEFS: readonly SupplyDef[] = [AMMO_CRATE];

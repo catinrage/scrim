@@ -7,9 +7,11 @@
  * Modelled on CS2 in the Scattergun's terms (items-legacy.ts): pellets fan
  * evenly across the cone (sim/items/spread.ts), so how many land is how far
  * the target is, and each keeps its full damage to `falloffStart` and then
- * falls away fast — deadly close, useless far. CS2's pellet counts, its fire
- * rates, magazines and speeds (× 0.02 m/s); the damage per pellet is sized so
- * a still shot kills an unarmoured soldier out to (tests/arsenal-shotguns):
+ * falls away fast — deadly close, useless far (their own falloff model, not
+ * CS2's range modifiers). CS2's pellet counts, its fire rates, magazines and
+ * speeds (through the families' one conversion, ./cs2.ts); the damage per
+ * pellet is sized so a still shot kills an unarmoured soldier out to
+ * (tests/arsenal-shotguns):
  *
  * | gun       | pellets      | one shot kills | two shots kill | a shot does ≤ 20 from |
  * | --------- | ------------ | -------------- | -------------- | --------------------- |
@@ -30,6 +32,7 @@
  * widest by far (a man-wide fan at 3 m), the MAG-7's the tightest.
  */
 import type { ItemDef } from "../../items/types";
+import { speed } from "./cs2";
 
 /** Every shotgun loads 12 gauge (content/ammo.ts: buckshot barely scratches a hull). */
 const BUCKSHOT = ["12g"];
@@ -40,7 +43,7 @@ export const NOVA: ItemDef = {
   category: "primary",
   tags: ["shotgun", "pump"],
   weight: 3.5,
-  runSpeed: 4.4,
+  runSpeed: speed(220),
   drawTime: 0.9,
   stack: 1,
   droppable: true,
@@ -72,7 +75,7 @@ export const XM1014: ItemDef = {
   category: "primary",
   tags: ["shotgun", "automatic"],
   weight: 3.8,
-  runSpeed: 4.3,
+  runSpeed: speed(215),
   drawTime: 1.0,
   stack: 1,
   droppable: true,
@@ -103,7 +106,7 @@ export const SAWED_OFF: ItemDef = {
   category: "primary",
   tags: ["shotgun", "pump"],
   weight: 2.8,
-  runSpeed: 4.2,
+  runSpeed: speed(210),
   drawTime: 0.8,
   stack: 1,
   droppable: true,
@@ -134,7 +137,7 @@ export const MAG7: ItemDef = {
   category: "primary",
   tags: ["shotgun", "pump"],
   weight: 4.0,
-  runSpeed: 4.5,
+  runSpeed: speed(225),
   drawTime: 0.95,
   stack: 1,
   droppable: true,

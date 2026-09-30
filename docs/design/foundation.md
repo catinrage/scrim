@@ -1489,6 +1489,27 @@ style, sound look or loop, icon, renderer.
 | Gas mask | equipment, worn `face`, 1 s toggle; passive `immune: ["gassed"]` | toggle | blocks `gassed` | a mask part on the head, a vignette and breathing loop for the local player |
 | Night vision | equipment, worn `eyes`, 0.5 s toggle; passive `doses: { blinded: 1.6 }`, battery 120 s | toggle, batteries in `carryItems` | more `blinded` from flashes and flares | goggles part (flipped down), a new post layer (green phosphor, amplified light, noise, lights blooming) for the local player |
 
+*Landed* (track/equipment, with P7d above): as planned, with these numbers and differences —
+
+- **Bandage** (`consumable`, stack 3): Fire held 2 s; 10 hp over 2 s (`mending`), ends `bleeding`; a run (> 2.8 m/s:
+  a walk keeps it) or a blow breaks it (`ConsumeAction.breaks`). **Medkit** (stack 1: its charges): 4 s; 50 hp over
+  6 s, ends `bleeding` and `burning`; the same breaks.
+- **Ammo box** (`deployable`): 1.2 s to put down on the floor at the cursor within 1.6 m (a blow breaks it), one out
+  per soldier; its `supply` crate tops up every friend within 1.4 m — every carried gun's magazine and spare rounds,
+  for anyone a fifth short of a full load — six times, lies empty 8 s, and goes after 3 minutes. Walked up to, not
+  E-pressed (bots use it without knowing it). `RESTOCKS` is the hook for a mortar pit's shells and an emplacement's
+  belts: a restock with an `entity` function (the crate offers it every body and interactable within its reach) and
+  its id in a crate's `stocks`.
+- **Gas mask**: 0.9 s on or off (the gun stays in hand, dipped: the off hand works it); lends "gas-mask".
+  **Night vision**: 0.5 s; doses `blinded` × 1.6 and holds it 1.6 × as long; a 150 s battery, recharging at a third of
+  a second a second while off (a flat one comes back on at a tenth).
+- **Keys**: `X` the face slot (the mask), `N` the eyes (night vision): `WORN_ACTIONS` → `Command.equip`; `6` / `7`
+  raise the ammo box and the consumables as before.
+- **Bots** (`sim/bot-kit.ts`, from the items' data): out of a fight they bandage when bleeding (the cure that heals
+  least first) and open a medkit at 55 hp or less, drop their ammo box where a friend within 6 m is short of rounds,
+  pull the mask on in a cloud whose status it blocks (off once none is within 2.5 m of its edge), and wear goggles down
+  at night with their flashlight off.
+
 ### Phase 7 — emplacements and the drone
 
 | Item | Data | Code | Damage / status | Presentation |
@@ -2078,11 +2099,108 @@ know:
   and flares: `bounce`, a fuse, an `area`. The mortar (Phase 7): `solve-high`, a `ballistic` shell with `incoming`.
   Mines and satchels are entities of their own kinds that go off through `setOff(ctx, source, payload)`. What has no
   look is drawn as a plain shell with its motor's flame and smoke until its look comes.
- (M; after P1, P2.3, P4.1)
+
+**P5 — Areas (F5)** (M; after P1, P2.3, P4.1)
 1. `AREAS`; smoke clouds → `area` entities (`SmokeCloud`'s names kept); `state.smokes` → `world.sightBlockers()` in
    line of sight, the FrameBuilder, the effects and the ui; tests add clouds with `addCloud(sim, …)`; the GPU fog vs
    sim scenarios (`fight`, `occlusion`) unchanged.
 2. `fire`, `fire-patch`, `gas`, `flare`, `zone`; applying statuses, smothering, `areaEnd`; unit tests.
+
+*Landed* (`78af556` the area kind and smoke on it, `c656a8a` the flood and sight in it, `39729ea` the blasts' reach,
+`c0af3a3` the golden master's one re-record, `3acde69` the walls on the screen, `b9fb137` fire, gas, flares and zones,
+`c32f3e6` their looks), as planned, with the playtest round's two wall bugs (ROADMAP Phase 0b) folded in: smoke and
+explosions stay out of walls. The golden master matched byte for byte at every step but one, re-recorded in its own
+commit: `grenade-yard`'s last HE, west of the 2.2 m wall at x 55, no longer carves the two clouds east of it (their
+two `smokeCarve` lines are the only ones that went). What the packages after it need to know:
+
+- **Where things are.** `src/sim/areas/`: `types.ts` (`AreaDef` and its parts — `AreaDrift`, `AreaSight`, `AreaCarve`
+  / `CarveKind`, `AreaApply`, `AreaSmother`, `AreaSpread`, `AreaDamp` —, `AreaEntity`), `area.ts` (the `area` kind,
+  `AREA`, phase 60: `areaDef`, `areaExtent`, `spawnArea` — a sandbox's: no events —, `startArea(ctx, id, at)` — play's:
+  the `area` event, and `smoke` for a sight blocker —, `endArea(ctx, a, reason)`), `flood.ts` (`Flood`, `floodFrom`,
+  `floodReach`, `floodHas`, `floodsPoint`, `floodGaps`), `apply.ts` (`doseArea`, `smotherArea`, `inArea`,
+  `soldiersIn`, `wetness`, `discCover`), `drift.ts` (`areaDrift`, `driftArea`). Content: `content/areas.ts`
+  (`SMOKE_AREA`, `FIRE_AREA`, `FIRE_PATCH_AREA`, `GAS_AREA`, `FLARE_AREA`, `ZONE_AREA`; `AREAS`, in
+  `CONTENT_REGISTRIES`). `sim/smoke-clouds.ts` and `sim/smoke.ts` keep the old names, read from `SMOKE_AREA`
+  (`smokeExtent` is `extentAt` with the cloud's definition). `sim/projectiles/blast-reach.ts` (`blastReaches`,
+  `blastReachAlong`, `BLAST_WRAP`). `World.sightBlockers()` lists the entities whose kind `blocksSight`, in id order;
+  `state.smokes` is gone. Events appended: `area` (areaId, def, item, sourceId, owner, where, radius, duration) and
+  `areaEnd` (areaId, def, reason — "expired", "evicted", "smothered", "removed" —, where); `smoke` and `smokeEnd` stay
+  for sight blockers. `SimRules` appended: `rain` and `wet` (the client's weather pushes them: `client/weather.ts`
+  `WeatherRules`) and `dark` (the hour: `client/game.ts` `rulesFrom`). The client: `client/systems/areas.ts` (the
+  `areas` system, in the effects list after the projectiles; `__echo.ext.areas`: `add`, `start`, `clear`, `list`,
+  `get`, `blast`, `stats`) and its styles `area-fire.ts`, `area-gas.ts`, `area-flare.ts`, `area-plume.ts`, sharing
+  `area-env.ts`; the looks, `client/looks/area-looks.ts` (`AREA_LOOKS` by definition id — `cloud`, `fire`, `gas`,
+  `flare`, `none` — with `FireLook`, `GasLook`, `FlareLook`, `PlumeLook`); the smoke clouds' drawing,
+  `systems/effects-clouds.ts` (out of `effects-blasts.ts`). Scenarios `areas`, `areas-look`, `areas-walls`,
+  `areas-perf` (`tools/scenarios/areas.ts`).
+- **Where it differs from §3.7.** Every area fills the tiles it can **flood** from its centre (`AreaEntity.flood`,
+  plain data: a window and a row of tile bits per row; `SmokeCloud.flood?`): Dial's algorithm on octile steps (5 and
+  7), no corner cutting, out to `floodReach(radius)` — the radius × 1.08 + 0.75 m, in quarter metres; a cloud
+  (`pool: false`) over open floor and low cover, a pool (`pool: true`) over floor at its own level; never through or
+  over a wall or a tall block. It is made as the area starts and again when its centre crosses into another tile, its
+  reach grows or the map changes. The area is its disc within its flood, so `apply.walls` went: the flood is the
+  walls. Sight follows it (the dense spans leave out a ray's stretches outside it, `floodGaps`): the bots, team sight,
+  the flashbang and the fog of war agree that a cloud against a wall hides nothing past it; a cloud made by hand
+  without a flood is its whole disc. `AreaApply` gained `every` (s between doses), `hold`, `who` (`all`: friendly
+  fire decides, as for a blast — the owner always, friends only with it on —; `hostile`), `reach` (a light: the bodies
+  within it that a line from the area reaches, the flare's) and `dark` (only this dark, the rules' `dark`); a dose is
+  `dose` × strength × density, credited to the owner. The smotherer must reach the fire's heart (flood its centre's
+  tile); strength falls at `rate` × the share of the fire's disc it covers × its density (`discCover`), and at 0 the
+  fire ends "smothered". New: `pool`, `AreaSpread` (a pool creeps on flammable floor, by surface) and `AreaDamp` (rain
+  in the open and a wet ground age it faster and lower it; a roof keeps the rain off). Gas is **not carved** and
+  hides nothing: a bullet's wake does not clear a heavy gas, and a tunnel through what hides nothing would show
+  nothing ("thins sight a little" is left for later: a `sight` with a low `blocks`). `burning` stacks by the larger
+  dose, to 3: a pool's 2.5 and a patch's 1.5 do not add. A zone does nothing itself: a mode asks `soldiersIn` or
+  `inArea`.
+- **Walls** (the playtest round, ROADMAP Phase 0b). Smoke: the flood, in the frame too — `SmokeView.flood`, the
+  uniform block's `uSmokeFloodA` (each cloud's window) and `uSmokeFloodB` (its rows, 16-bit rows as floats,
+  `FLOOD_MAX_SIDE`), read by the veil, the smoke's density and glow, the light rows and the eye's row
+  (`glsl/smoke-flood.ts`; the CPU twin `client/smoke-flood.ts`: `floodSoft`, `FLOOD_EDGE` — a soft cut, whole 0.3 m
+  before a wall's face, nothing at it); a cloud's puffs are cut where none of its clouds floods, drawn back in clear of
+  the soft cut, and a puff corner inside or past a wall is lit at the puff's heart. Explosions: one reach rule,
+  `blastReaches` — an open line from where it went off, or from one of eight points 0.4 m round it that the centre
+  reaches (a little wrap round a doorway's edge) —, for the blow, the pushes on bodies, weapons and grenades, and the
+  hole blown in smoke (only in a cloud it went off in or whose heart it reaches); mines, rockets and shells inherit it
+  with the blast payload. A low block still shields what lies low behind it from a floor blast (PLAN §4), and the
+  deafening's halving behind a wall is as it was. On the screen, a blast's fire, smoke and dust start on its side of a
+  wall (`blastReachAlong`), and every soft quad — puffs, blast smoke, fire, glows, flames, gas, a pool's flames — is
+  cut where a wall stands between it and its centre (`glsl/wall-cut.ts`: `wallCutNear` per vertex from the
+  wall-distance texture, `wallBetween` per fragment), the scorch too (`glsl/decals.ts`); the lights were shadowed
+  already. Checked in `areas-walls` on Dust Valley's walled lanes, golden hour and night: the GPU's eye row against
+  the sim's sight from the lane and from past the wall (0 and 7 of ~4 900 points differ), the smoke rows against the
+  CPU's (0 of 6 144 texels), an HE against the wall (no particle past it).
+- **The looks** (`AREA_LOOKS`, drawn each frame by the `areas` system from the sim's area and clock; it keeps only
+  spawn accumulators, the scorch's mark and the haze view, dropped at `areaEnd` and on a restart). *Fire*: its fuel
+  burning on the ground (lit kind `Fuel`, 15) and its flames in three slices over it (lit kind `Flames`, 14,
+  `glsl/particle-fire.ts`: one turbulent field in world space rising through the slices and thinning as it rises, so
+  a layer's few quads make one sheet and, drawn at their heights, the slices part toward the view's edge as a wall's
+  top does; a patch's flames finer, by its quads' size), its smoke rising and drifting over them
+  (`area-plume.ts`: puffs placed from the clock, stopping short of a wall), embers, a heat haze, one flickering
+  shadowed light and a scorch; smothered or damped, lower and dimmer. *Gas*: a low yellow-green haze of wisps (lit
+  kind `Gas`, 13, lit as smoke) swirling on the wind inside its flood, tendrils peeling off downwind. *Flare*: a red
+  core (lit kind `Core`, 16: its own colour, sputtering, a white-hot heart) in a red halo, sparks, red smoke, a bright
+  red shadowed light. Smoke keeps its look (the effects); a zone has none. They are a client system rather than an
+  `area` entity renderer (P7c's hook): they emit per-frame particles, lights, haze and decals that the fog of war
+  never hides, and the smoke clouds stay with the effects, their stills and GPU checks as they were — moving both
+  onto an `area` renderer is a mechanical step for later. Cost (`areas-perf`, 1080p, night, each against the same
+  view without it, medians of five rounds): a Molotov's pool +0.20 ms (the lit pass +0.15), three patches +0.10, gas
+  +0.09, a flare +0.08 (a smoke cloud, for comparison, +0.49).
+- **Recipes** — each a definition and a look, no code in the areas:
+  - *Molotov*: a throwable whose projectile is a `bounce` definition with an `impact` trigger (it breaks at its first
+    contact) and the payload `{ kind: "area", area: "fire" }` (a test bottle does it: `tests/sim-areas-apply.test.ts`);
+    its throw solved to that contact (`throwArc`, `predictArc(…, untilContact)`); a bottle model for its `ItemLook`.
+  - *Gas grenade*: `bounce`, `rest-or-fuse` or a fuse, the payload `area: "gas"`; the gas mask (the `gassed`
+    status's `blockedBy`, worn with `Command.equip`) is its answer.
+  - *Flamethrower*: a `stream` action (`StreamAction`, data only today: range, cone, rays, damage, pulse, status,
+    `patch: "fire-patch"`, use per second) whose behaviour, still to write, casts its rays each pulse, doses what they
+    meet and starts a `fire-patch` where a ray lands (`startArea(ctx, action.patch, …)`), not within a patch's radius
+    of another of its own.
+  - *Flare*: `bounce`, a short fuse or `rest-or-fuse`, the payload `area: "flare"`: a light for 30 s that, by night,
+    marks its thrower's enemies in its reach and line as `spotted`.
+  - *Zones*: a mode starts `zone` areas (`startArea`, or `spawnArea` with its radius), asks `soldiersIn` each tick and
+    ends them with `endArea(ctx, a, "removed")`.
+  - *Burning ground from a blast* (a barrel, a wreck): `BlastPayload.leaves`, an area started where it went off, is the
+    one line to add when the first needs it.
 
 **P6a — Teams (F6)** (teams agent, M; parallel with P1)
 1. Sim: `TeamId = number`, `TEAMS` (raiders, task force), `state.teams`, `state.relations`, `relation / friendly /
@@ -2278,7 +2396,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
 - **Where it differs from §3.10.** The hold style and the draw sound call a knife's "blade" (a style id never equals
   an item id, so the lint can hold strings). No `crosshair` or `arc` yet (nothing reads them: every crosshair is the
   spread cone, and any throw in hand draws its arc); `short` (a belt chip's label) and `rack` (the gun a rack's shader
-  draws) are new. Fire styles are data — `FIRE_STYLES` (muzzle sparks, pellets, what a blow strikes with) for gun,
+  drew: removed in the Arsenal polish, racks show their gun's own model) are new. Fire styles are data — `FIRE_STYLES` (muzzle sparks, pellets, what a blow strikes with) for gun,
   shotgun, melee and throw, which differ only in numbers —; a style that draws differently (a beam, a stream, the
   minigun) brings its module. The `SoundLook` is `shot` (a `ShotVoice`; no loops before P7d), `cycle` and
   `cycleDelay`, `casing` (brass, shell) and `casingDelay`, `reload` (`light`, and its last stage: a charging
@@ -2318,7 +2436,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
      — `mag-rifle`, `mag-pistol`, `bolt-right` — or `shell-tube`), `cycle` if it works an action after each shot,
      `fire` (`gun`; `shotgun` for pellets), `gun` (flash, light, kick, shake, casing, magazine, smoke, tracer, exit
      wound), `sound` (its `ShotVoice`, casing and when it lands, cycle and when, reload clicks, draw, clatter),
-     `icon` (an `IconDef` appended to `icons.ts`: an SVG path in the 64 × 20 frame), `rack` if a rack shows it.
+     `icon` (an `IconDef` appended to `icons.ts`: an SVG path in the 64 × 20 frame; a mode's own in its `ModeLook`).
   3. *Model*: a `ModelDef` in `src/client/looks/model-<family>.ts` (P7b's parts kit), with its `anchors` (butt,
      muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
   The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
@@ -2456,8 +2574,8 @@ need to know:
   drawn as before (the arsenal's originals), and the effects keep the arc, the trail and the bounces. P4's plain shell
   for a projectile with no model (a test rocket, a 40 mm round, a mortar shell) moved from `systems/projectiles.ts`
   into `renderers/shell.ts`; the effects there keep the motor's flame, light and smoke, the glow trail and the glint.
-  The rack shader's painted gun is gone, and `ItemLook.rack` is read by nothing (deprecated: it goes once the gun
-  tracks that still set it have landed): an empty rack shows empty until it refills — it showed its gun all along.
+  The rack shader's painted gun is gone, and `ItemLook.rack` with it (removed in the Arsenal polish): an empty rack
+  shows empty until it refills — it showed its gun all along.
 - **Thrown grenades** are their look's model (`ItemLook.model`) at `GrenadeLook.scale` (1.62, the sprites' size; the
   HE's 1.8, its round body reading smaller than the sprite's egg; `tube` is gone), placed from the sim's `z` (the
   body's lowest point) as a capsule of the model's bounds. In the air they tumble end over end along their heading
@@ -2514,6 +2632,50 @@ need to know:
 **P7d — Status looks and loops (F7)** (M; after P2.3)
 1. `STATUS_LOOKS`; `LOOPS` and their budget in the audio director; HUD status icons and the channel bar; a
    `statuses` scenario.
+
+*Landed* with Phase 6's equipment (track/equipment: `36f6e4b` the items, the crate, channel breaks and the bots,
+`bb3d9f4` the channel dial, the status row and the keys, `6f74c50` the kit on the soldiers, the crate's renderer and
+night vision's and the mask's views, `2332c55` the status looks on the bodies, `98d0256` the hands, `e8977bd` the
+sounds). The golden master matched byte for byte throughout (no golden script carries the kit). What the packages
+after it need to know:
+
+- **Where things are.** Sim: `content/items-equipment.ts` (the five items, `SUPPLY_DEFS`; the `SUPPLIES` registry,
+  appended to `CONTENT_REGISTRIES`), `sim/supply/` (the `supply` kind: `SupplyDef`, `SupplyEntity`, `RESTOCKS`,
+  `roundsShort`), `sim/bot-kit.ts` (`kitStep`, `kitEquip`, `goggled`), `ChannelBreaks` (items/types.ts) with
+  `hurtChannel` (items/channel.ts). Client: `client/looks/status-looks.ts` (`STATUS_LOOKS`, `statusLookOf`,
+  `STATUS_ICONS`, `STATUS_VIEWBOX`), `client/looks/equipment/` (the looks, icons and models), `client/kit-worn.ts`
+  (`KitWorn`, `wornKit`, `packKit`), `client/renderers/supply.ts`, `client/rig/kit-hands.ts`,
+  `client/systems/kit-view.ts` and `status-fx.ts` (`swayOf`), `render/glsl/entity-soldier-worn.ts` (`SOLDIER_WORN`:
+  the mask, the goggles, the wrap; `wornOf`), the composite's night vision and status layers (`glsl/post.ts`
+  `nightVision`, `uPost7`, `uPost8`), `ui/channel-bar.ts` (`ChannelBar`, `channelOf`, `channelLabel`),
+  `ui/status-row.ts` (`StatusRow`, `WornRow`, `statusChips`, `wornChips`), `ui/css/status.css`, `audio/
+  synth-equipment.ts`, `audio/status-sounds.ts` (`StatusSounds`), `audio/catalog-equipment.ts`.
+- **The channel bar** is the one for every channelled action: it reads `Soldier.busy` and nothing else. A new
+  channel (a mine planted, a bomb defused) shows by itself as "Placing …" / "Using …" / the item's name; its look may
+  name it (`ItemLook.channel`: `label`, `off` for a worn toggle taking it off) and say how the hands work it
+  (`channel.hands`: `wrap`, `case`, `set-down` — down on one knee, `ActionPose.kneel` —, `face`, `brow`: a new style
+  is a case in `rig/kit-hands.ts`). A channel broken short says why (the `busy` event's appended `reason`:
+  "released", "moved", "hurt"), and the dial goes red with it.
+- **Channel breaks** (`ConsumeAction.breaks`, `DeployAction.breaks`: `{ speed?, hurt? }`, copied into `Busy.speed` and
+  `Busy.hurt` at the start): faster than `speed` (m/s) cancels ("moved"), a blow that lands ("hurt": `applyDamage`
+  calls `hurtChannel`) — never a status's own pulse (`DamageInfo.pulse`, appended; the status phase sets it), so a
+  bleeding soldier can bandage.
+- **Worn doses hold longer**: a dose a worn passive scales (`passive.doses`) now holds as much longer as it is deeper
+  (`applyStatus`: an explicit hold × the scale) — night vision's 1.6 makes a flash's whiteout deeper and 60 % longer.
+- **Status looks** (`StatusLook`): the HUD's chip (`icon`, `label`, `color`, `hud`), what shows on the body (`body`:
+  `fire` — lit flames, glow licks, smoke, embers and a shadowed flickering light that spills even where the body is
+  hidden —, `drips` — droplets that land as blood through the effects' stamping, a trail of them with the distance
+  walked —, `haze`, `pulse`, `wobble` — the rig's `RigInput.sway`), the local player's screen (`screen`: `burn`,
+  `gas`, `bleed` → `PostParams.burn`, `gas`, `bleed`) and sound (`sound`: `crackle`, `cough`, `heartbeat`). A new
+  status is one entry; nothing else names a status.
+- **Where it differs from the plan.** No `LOOPS` registry: the status sounds are one-shots the director plays on its
+  own clocks each frame (`StatusSounds`: a crackle every 0.18–0.3 s at a burning body within 28 m, a cough every
+  1.2–2.6 s, the local heart and breath) — the voice budget covers them; a true loop (an engine) can still come as the
+  heavies' `SpinLoops` did. The scenario is `equipment-status` (and `equipment`), not `statuses`.
+- **The worn kit on the soldier** is packed into two floats (`packKit`: uP[2].z — the skin's old slot — and uP[3].w;
+  uP[3].xyz are the held model's spin and heat and the worn pack's row, the heavies'). Which part is drawn is the worn
+  slot's (the face a mask, the eyes goggles), not the item's.
+- **Night vision's cost**: see Phase 6 below; its view is the composite's only (no extra pass).
 
 **P8 — Hooks (F8)** (S; after P2.1, P6b)
 1. `sim/hooks.ts`; the points in `step`, `applyDamage`, `heal`, spawn, death, item use, interact and `emit`; the

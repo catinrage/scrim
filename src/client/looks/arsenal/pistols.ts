@@ -83,6 +83,7 @@ export const USP_LOOK = pistol("usp-s", shots({ flash: 0.09, stretch: 0.7, light
       fire: "gun",
       gun: shots({ flash: 0.3, stretch: 1.25, light: 0.9, reach: 5.5, kick: 0.075, shake: 0.032, casing: { width: 0.025, stretch: 0.92 }, mag: { width: 0.04, stretch: 0.95 } }),
       shot: USP_BARE_SHOT,
+      icon: "usp-s-bare",
     },
   ],
 });

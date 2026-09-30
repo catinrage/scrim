@@ -12,6 +12,7 @@ import { dmHud, goalText, ordinal, ranks, tdmHud } from "../src/client/looks/mod
 import { MODE_HUDS, modeChoices, modeHudOf } from "../src/client/looks/mode-huds";
 import { teamCss } from "../src/client/looks/team-looks";
 import { optionsFromQuery } from "../src/client/url-options";
+import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -193,5 +194,14 @@ describe("the page and the Game in a mode", () => {
     expect(headlessGame({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
     // The sandbox is today's: Viper alone.
     expect(headlessGame({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
+  });
+});
+
+describe("the map a mode opens on", () => {
+  test("the deathmatches open on the Dust Yard arena, the sandbox on the default map; every map a mode names exists", () => {
+    expect(modeHudOf("tdm").map).toBe("dust-yard");
+    expect(modeHudOf("dm").map).toBe("dust-yard");
+    expect(modeHudOf("sandbox").map).toBeUndefined();
+    for (const hud of Object.values(MODE_HUDS)) if (hud.map) expect(mapById(hud.map).id).toBe(hud.map);
   });
 });

@@ -3,7 +3,7 @@
  * 20 frame, side view, muzzle to the right, filled with the text colour; a
  * sub-path inside another cuts a hole: fill-rule evenodd). Each pistol's
  * silhouette as it would be told apart across a room: the Glock's block, the
- * USP-S's long can, the P2000's chamfered nose and hammer, the P250's slanted
+ * USP-S's long can (and without it, its bare mode's), the P2000's chamfered nose and hammer, the P250's slanted
  * nose and square guard, the Five-SeveN's long grip and hooked guard, the
  * Tec-9's shroud of vents and magazine ahead of the trigger, the CZ75-Auto's
  * compensator and spare magazine, the Desert Eagle's tall slide and railed
@@ -32,6 +32,25 @@ function guard(x0: number, x1: number, top: number, bottom: number, rake = 0.8):
   return [P(x0, top, x1, top, x1 - rake, bottom, x0 - 0.2, bottom), hole, trigger].join("");
 }
 
+/**
+ * The USP-S without its can, `dx` along the frame: its slide and frame, the threaded barrel just past the slide, the
+ * grip and guard (the icon with the can adds the can after the barrel; the bare one is centred as the others are).
+ */
+function usp(dx: number): string[] {
+  const x = (v: number): number => Math.round((v + dx) * 100) / 100;
+  return [
+    P(x(7.2), 6.6, x(8.9), 5.7, x(9), 8.4, x(7.8), 8.8),
+    R(x(9), 5.6, 27.7, 5.4),
+    slots(x(10.4), 6.2, 4.2, 4, 1),
+    R(x(10), 4.5, 2.2, 1.1),
+    R(x(34.4), 4.6, 1.1, 1),
+    R(x(36.7), 7, 1.7, 2.4),
+    R(x(8.2), 11, 25.5, 2.3),
+    P(x(9), 13.3, x(17.4), 13.3, x(15), 19.8, x(6.8), 19.8),
+    guard(x(17.4), x(24.8), 13.3, 16.9, 0.4),
+  ];
+}
+
 export const PISTOL_ICONS: readonly IconDef[] = [
   {
     id: "glock-18",
@@ -39,18 +58,7 @@ export const PISTOL_ICONS: readonly IconDef[] = [
   },
   {
     id: "usp-s",
-    path: [
-      P(7.2, 6.6, 8.9, 5.7, 9, 8.4, 7.8, 8.8),
-      R(9, 5.6, 27.7, 5.4),
-      slots(10.4, 6.2, 4.2, 4, 1),
-      R(10, 4.5, 2.2, 1.1),
-      R(34.4, 4.6, 1.1, 1),
-      R(36.7, 7, 1.7, 2.4),
-      "M39.4 5.8H57.2Q58.2 5.8 58.2 6.8V10Q58.2 11 57.2 11H39.4Q38.4 11 38.4 10V6.8Q38.4 5.8 39.4 5.8Z",
-      R(8.2, 11, 25.5, 2.3),
-      P(9, 13.3, 17.4, 13.3, 15, 19.8, 6.8, 19.8),
-      guard(17.4, 24.8, 13.3, 16.9, 0.4),
-    ].join(""),
+    path: [...usp(0).slice(0, 6), "M39.4 5.8H57.2Q58.2 5.8 58.2 6.8V10Q58.2 11 57.2 11H39.4Q38.4 11 38.4 10V6.8Q38.4 5.8 39.4 5.8Z", ...usp(0).slice(6)].join(""),
   },
   {
     id: "p2000",
@@ -139,5 +147,11 @@ export const PISTOL_ICONS: readonly IconDef[] = [
       O(22, 15.4, 2.3),
       O(22, 15.4, 1.3),
     ].join(""),
+  },
+  // appended (the Arsenal polish: an icon per mode)
+  {
+    // The USP-S with its can off (its "bare" mode: the HUD shows it), the threaded barrel's end just past the slide.
+    id: "usp-s-bare",
+    path: usp(10).join(""),
   },
 ];

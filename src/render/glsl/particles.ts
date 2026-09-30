@@ -21,7 +21,13 @@
  *      placed like the glow tracer; the glow one adds its halo) · 11 fire (a
  *      boiling ball of flame, emissive, cooling as it fades) · 12 carved smoke
  *      (a smoke cloud's puff: the smoke look, cut where bullets and blasts
- *      carved holes through the cloud, glsl/smoke-carve.ts)
+ *      carved holes through the cloud, glsl/smoke-carve.ts) · 13 gas (a toxic
+ *      cloud's wisp: a low, flat, wispy haze flowing on the wind, lit per
+ *      vertex as smoke, never fogged) · 14 flames (a slice of a burning pool's
+ *      flames at one height, in world space; emissive: particle-fire.ts) ·
+ *      15 fuel (a burning pool's fuel, a sheet of flame on the ground in
+ *      world space; emissive) · 16 core (a flare's burning core, its own
+ *      colour, sputtering; emissive)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -39,6 +45,7 @@
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
+import { PARTICLE_FIRE } from "./particle-fire";
 import { SMOKE_CARVE_LOOK } from "./smoke-carve";
 import { SMOKE_LOOK_FS, SMOKE_LOOK_VS } from "./smoke-look";
 import { SMOKE_VEIL } from "./smoke-veil";
@@ -184,12 +191,19 @@ flat out uint vLamps;
 flat out uint vFlood;
 ${PLACE}
 #define K_CARVED 12
+#define K_GAS 13
+#define K_FLAMES 14
+#define K_FUEL 15
+#define K_CORE 16
 void main() {
   vec3 w = placeCorner(true);
-  // A puff, blast smoke or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
-  vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 7 || vKind == 11) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
+  // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
+  bool soft = vKind == 0 || vKind == 7 || vKind == 11 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE;
+  vCut = vec4(aPos.xyz, soft && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
   // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
-  if (vKind != 7 && vKind != K_CARVED && vKind != 11) vColor.a *= smokeVeil(w);
+  if (vKind != 7 && vKind != K_CARVED && vKind != 11 && vKind != K_FLAMES && vKind != K_FUEL && vKind != K_CORE) vColor.a *= smokeVeil(w);
+  // A pool's layers take their grain from their quads' size (particle-fire.ts): a small patch's flames are finer.
+  if (vKind == K_FLAMES || vKind == K_FUEL) vStretch = aPos.w;
   vWorld = w;
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
@@ -206,7 +220,7 @@ void main() {
 #else
   vLamps = vKind == K_CARVED && SMOKE_LIT > 0 ? smokeLampMask(aPos.xy, aPos.z, aPos.w * 1.42) : 0u;
 #endif
-  if (vKind == 0 || vKind == 1 || vKind == 7 || vKind == K_CARVED) {
+  if (vKind == 0 || vKind == 1 || vKind == 7 || vKind == K_CARVED || vKind == K_GAS) {
     // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
     // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
     vec2 out2 = vDir * aCorner.x + vec2(-vDir.y, vDir.x) * aCorner.y;
@@ -321,6 +335,7 @@ ${NOISE}
 ${WORLD}
 ${LIGHTING}
 ${STAR}
+${PARTICLE_FIRE}
 ${SMOKE_VEIL}
 ${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_FS}
@@ -390,6 +405,17 @@ void main() {
     if (vKind == 12 && a > 0.003) col += vColor.rgb * smokePuffLamps(vWorld, vLamps) * (0.8 + 0.3 * n);
 #endif
     fog = false;
+  } else if (vKind == 13) {
+    // Gas: a low, wispy haze — its fine lumps flow on the wind and turn slowly, warped into tendrils, thin at
+    // its edges and between the wisps; lit per vertex as smoke (the sun, the sky, lamps and fires).
+    vec2 w = vWorld.xy * 0.8 - uEnv.xy * TIME * 0.32;
+    float t = TIME * 0.21 + vSeed * 6.2832;
+    vec2 warp = vec2(vnoise(w + vec2(t, 1.7)), vnoise(w * 1.3 + vec2(4.1, t))) - 0.5;
+    float n = vnoise(w * 1.6 + warp * 2.6) * 0.62 + vnoise(w * 3.7 - warp * 1.4 + 9.3) * 0.38;
+    float body = 1.0 - smoothstep(0.25, 1.0, r + (0.5 - n) * 0.75);
+    a = body * (0.18 + 0.95 * smoothstep(0.32, 0.78, n));
+    col = vColor.rgb * puffLight(vLocal * 0.6, (n - 0.5) * 0.35) * (0.75 + 0.4 * n);
+    fog = false;
   } else if (vKind == 4) {
     // Casing: a brass capsule along its direction; a cylinder normal across it catches the light.
     vec2 q = vec2(vLocal.x * vStretch, vLocal.y);
@@ -431,24 +457,15 @@ void main() {
     if (a < 0.003) discard;
     outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
-  } else if (vKind == 11) {
-    // Fire: a ball of flame over the scene (emissive: it covers what is under it, so it holds its colour
-    // by day), boiling with noise; it cools as it fades (vColor.a): white-hot, yellow, orange, then a
-    // sooty red rim. vColor.r is its brightness.
-    float turn = vSeed * 6.2832 + TIME * (vSeed - 0.5) * 1.2;
-    vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vLocal;
-    float n = vnoise(q * 2.4 + vSeed * 23.0 + vec2(0.0, TIME * 1.7)) * 0.6 + vnoise(q * 5.3 + vSeed * 7.0 - TIME * 1.1) * 0.4;
-    float edge = r + (n - 0.5) * 0.55;
-    float body = 1.0 - smoothstep(0.45, 0.9, edge);
-    float heat = vColor.a * (1.0 - smoothstep(0.0, 0.85, edge)) * (0.6 + 0.5 * n);
-    float I = vColor.r;
-    // HDR ratios chosen through the tone curve (green saturates early): sooty red, orange, yellow, white.
-    col = mix(I * vec3(0.28, 0.035, 0.01), I * vec3(0.9, 0.12, 0.02), smoothstep(0.06, 0.3, heat));
-    col = mix(col, I * vec3(1.0, 0.3, 0.06), smoothstep(0.3, 0.6, heat));
-    col = mix(col, I * vec3(1.1, 0.85, 0.5), smoothstep(0.7, 1.0, heat));
-    a = body * clamp(vColor.a * 1.6, 0.0, 1.0);
-    if (a < 0.003) discard;
-    outColor = vec4(applyMist(col, vWorld) * a, a);
+  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16) {
+    // Fire (particle-fire.ts): a blast's ball of flame (11), a slice of a burning pool's flames (14), its fuel
+    // burning on the ground (15), a flare's core (16) — emissive over the scene, so they hold their colour by day.
+    vec4 f = vKind == 11 ? fireBall(vLocal, r, vSeed, vColor)
+      : vKind == 14 ? fireSlice(r, vWorld.xy, vStretch, vColor)
+      : vKind == 15 ? fireFuel(r, vWorld.xy, vStretch, vColor)
+      : fireCore(vLocal, r, vSeed, vColor);
+    if (f.a < 0.003) discard;
+    outColor = vec4(applyMist(f.rgb, vWorld) * f.a, f.a);
     return;
   } else if (vKind == 9) {
     // Flare: an emissive muzzle-flash star that covers what is under it (unlit, unfogged).

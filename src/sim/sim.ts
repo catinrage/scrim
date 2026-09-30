@@ -40,6 +40,7 @@ import { botSkin, validSkin } from "./skins";
 import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { closePortalsOf } from "./portals/portal";
+import { clearMinesOf } from "./deployables/mine";
 import { stepSeated } from "./seats/control";
 import { EMPLACEMENT } from "./seats/emplacement";
 import { DRONE_STATION } from "./drone/station";
@@ -225,8 +226,9 @@ export class Sim implements SimContext {
     leaveSeat(this, this.state.soldiers[i]!, "gone");
     this.state.soldiers.splice(i, 1);
     this.world.forgetSoldier(id);
-    // Its portals close with it (sim/portals/portal.ts).
+    // Its portals close with it (sim/portals/portal.ts), and what it planted goes (sim/deployables/mine.ts).
     closePortalsOf(this, id);
+    clearMinesOf(this, id);
     this.emit("leave", { soldierId: id });
     return true;
   }

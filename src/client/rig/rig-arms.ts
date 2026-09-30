@@ -163,6 +163,7 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   w.pitch = gunPitch;
   w.action = layer.action;
   w.mag = shown ? layer.mag : MAG_STATE.In;
+  w.crane = shown ? (layer.crane ?? 0) : 0;
   w.mode = shown !== null && shown === a.inHand ? (layer.mode ?? a.mode) : undefined;
 }
 
