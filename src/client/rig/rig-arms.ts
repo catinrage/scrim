@@ -13,6 +13,7 @@ import type { ActionPose } from "./actions";
 import { BODY, MAG_STATE, type LivePose, type MountHands } from "./body";
 import { weaponPoint, type HoldPlacement, type WPoint } from "./holds";
 import { solveTwoBoneTo } from "./ik";
+import { PAST_EDGE, shieldGripSpot } from "./shield-arm";
 import type { HandBlend, HandRef } from "./keys";
 import type { GunOffset } from "./reloads";
 import { addTo, copy3, inFrameTo, mixTo, normTo, toFrameTo, type MutV3, type V3 } from "./vec";
@@ -62,6 +63,11 @@ export interface ArmsInput {
   // appended (Phase 5: the launchers)
   /** Nothing loaded in it, no reload under way (RigInput.empty). */
   empty: boolean;
+  // appended (Phase 4: melee, rig/shield-arm.ts)
+  /** A riot shield on the off arm: 1 up in front .. 0 slung (the off hand free), -1 none. */
+  shield: number;
+  /** A bash's thrust of the plate (m). */
+  thrust: number;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -83,6 +89,8 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   mode: undefined,
   mount: null,
   empty: false,
+  shield: -1,
+  thrust: 0,
 });
 
 // Scratch (never re-entered).
@@ -96,6 +104,7 @@ const ra: MutV3 = { x: 0, y: 0, z: 0 };
 const rb: MutV3 = { x: 0, y: 0, z: 0 };
 const pole: MutV3 = { x: 0, y: 0, z: 0 };
 const support: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+const spot: MutV3 = { x: 0, y: 0, z: 0 };
 /** The gun's frame this frame, for `resolveTo`. */
 const gunAt = { yaw: 0, pitch: 0, aim: 0, frame: grip as V3 };
 
@@ -119,7 +128,9 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   gun.up = damp(gun.up, g.up, HAND_RATE, dt);
   gun.yaw = damp(gun.yaw, g.yaw, HAND_RATE, dt);
   gun.pitch = damp(gun.pitch, g.pitch, HAND_RATE, dt);
-  inFrameTo(grip, frame, aim, hold.forward + gun.forward, hold.right + gun.right, hold.up + gun.up + a.bob);
+  // A raised shield takes the off hand: what is in hand is held one-handed, out past the plate's right edge.
+  const up = Math.max(0, a.shield);
+  inFrameTo(grip, frame, aim, hold.forward + gun.forward, hold.right + gun.right + PAST_EDGE * up, hold.up + gun.up + a.bob);
   const toAim = Math.hypot(a.aimX - grip.x, a.aimY - grip.y) > 1.5 ? Math.atan2(a.aimY - grip.y, a.aimX - grip.x) : aim;
   const gunYaw = aim + clamp(angleDiff(aim, toAim), -0.3, 0.3) + hold.yawOffset + gun.yaw + kick * 0.5 + a.swayYaw;
   const gunPitch = gun.pitch + kick * 1.4 + a.swayPitch;
@@ -140,6 +151,11 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
     weaponPoint(grip, gunYaw, gunPitch, support as WPoint, leftT);
   } else inFrameTo(leftT, frame, aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
   if (!shown) inFrameTo(rightT, frame, aim, 0.12, 0.26, 1.02);
+  // The off hand on a raised shield's grip (the plate is drawn there: client/systems/shields.ts).
+  if (up > 0) {
+    shieldGripSpot(a.thrust, spot);
+    mixTo(leftT, leftT, inFrameTo(ra, frame, aim, spot.x, spot.y, spot.z), up);
+  }
   // Seated at a gun or a tube: the hands on its grips.
   if (a.mount) {
     copy3(leftT, a.mount.left);

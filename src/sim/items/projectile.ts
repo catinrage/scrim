@@ -24,6 +24,7 @@ import { afterShot, coneOf, shotDirections } from "./spread";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { ItemDef, ProjectileAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
+import { spendRound } from "./reload";
 
 /** Where a dispersed round's aim point moves to (reused). */
 const spot = { x: 0, y: 0 };
@@ -53,7 +54,7 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
     aim = Math.atan2(ty - w.y, tx - w.x);
     dist = Math.hypot(tx - w.x, ty - w.y);
   }
-  item.mag--;
+  spendRound(ctx.state.rules, item);
   const flies = PROJECTILES.get(AMMO.find(item.ammo)?.projectile ?? action.projectile);
   const cx = Math.cos(aim);
   const cy = Math.sin(aim);

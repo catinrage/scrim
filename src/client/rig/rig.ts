@@ -41,6 +41,7 @@ import { armsInput, armsState, poseArms } from "./rig-arms";
 import { poseLegs } from "./rig-legs";
 import { hipTarget, limitTwist, spring1, spring2, stepSpring1, stepSpring2, type HipChoice } from "./torso";
 import { inFrameTo, normTo, offsetTo, set3, type MutV3 } from "./vec";
+import { easeShake, easeShield, shakeAt, thrustAt } from "./shield-arm";
 
 export type { RigInput } from "./body";
 
@@ -54,6 +55,7 @@ const BASE: MutV3 = { x: 0, y: 0, z: 0 };
 const LEAN: MutV3 = { x: 0, y: 0, z: 0 };
 const FLINCH: MutV3 = { x: 0, y: 0, z: 0 };
 const HEAD_BASE: MutV3 = { x: 0, y: 0, z: 0 };
+const SHAKE: MutV3 = { x: 0, y: 0, z: 0 };
 
 export class SoldierRig {
   readonly actions: ActionState = createActions();
@@ -87,6 +89,9 @@ export class SoldierRig {
   private readonly arms = armsInput(this.layer, holdOf(undefined));
   /** Blindness, eased (blind.ts). */
   private blind = 0;
+  /** A riot shield it carries, eased: 1 up .. 0 slung, -1 none; a chainsaw's shake, eased (rig/shield-arm.ts). */
+  private shieldUp = -1;
+  private shake = 0;
   /** Idle breathing (breath.ts): its state, what it asks of this frame and what it adds to the pose (reused). */
   private readonly breath = createBreath();
   private readonly breathIn: BreathInput = { dt: 0, time: 0, idle: false, run: 0, crouch: 0, seed: 0 };
@@ -140,6 +145,8 @@ export class SoldierRig {
     this.death = null;
     this.fallen = null;
     this.blind = 0;
+    this.shieldUp = -1;
+    this.shake = 0;
     this.breath.still = this.breath.weight = this.breath.exertion = 0;
   }
 
@@ -179,11 +186,17 @@ export class SoldierRig {
   }
 
   /**
-   * A channel began on `item` in mode `mode` (a toggle taking `time` s), or ended: the hands work it meanwhile — a
-   * toggle of the item in hand (a suppressor), or a channel on the kit its look says how to work (`hands`: a bandage,
-   * a medkit, a crate, a mask, goggles; `on`: the worn thing is on now, so it is coming off).
+   * A channel began on `item` in mode `mode` (a toggle taking `time` s; a blade's wind-up), or ended: the hands work it
+   * meanwhile — a toggle of the item in hand (a suppressor), a blade raised for its blow, or a channel on the kit its
+   * look says how to work (`hands`: a bandage, a medkit, a crate, a mask, goggles; `on`: the worn thing is on now, so
+   * it is coming off).
    */
   onBusy(at: number, what: string, state: "start" | "done" | "cancel", item: ItemId, time: number, mode: number, on = false): void {
+    if (what === "melee") {
+      // A chop wound up: the arm goes up (it falls on the chop's own `melee`; called off, it comes down again).
+      this.actions.windup = state === "start" ? { at, dur: time } : state === "cancel" ? null : this.actions.windup;
+      return;
+    }
     const hands = lookOf(item)?.channel?.hands;
     if (hands) {
       this.actions.kit = state === "start" ? { at, dur: time, hands, off: on } : null;
@@ -193,8 +206,10 @@ export class SoldierRig {
     this.actions.toggle = state === "start" ? { at, dur: time, item, mode } : null;
   }
 
-  onMelee(at: number, heavy: boolean): void {
-    this.actions.melee = { at, heavy };
+  /** A swing (`item`: what swung it — a shield's bash thrusts the plate, rig/shield-arm.ts; anything else swings the blade in hand). */
+  onMelee(at: number, heavy: boolean, item?: ItemId): void {
+    if (lookOf(item)?.swing === "bash") this.actions.bash = at;
+    else this.actions.melee = { at, heavy };
   }
 
   onPin(at: number, lob: boolean): void {
@@ -345,7 +360,10 @@ export class SoldierRig {
     const dx = Math.cos(inp.aim) * handsForward * c;
     const dy = Math.sin(inp.aim) * handsForward * c;
     const dz = -drop - CROUCH_POSE.handsHunch * c;
-    set3(a.frame, base.x + dx + (lean.x * 0.8 + flinch.x * 0.8), base.y + dy + (lean.y * 0.8 + flinch.y * 0.8), base.z + dz + (0 + 0));
+    // A running chainsaw buzzes the hands and the saw (rig/shield-arm.ts).
+    this.shake = easeShake(this.shake, inp.shake ?? 0, dt);
+    const buzz = shakeAt(this.shake, inp.time, this.seed, SHAKE);
+    set3(a.frame, base.x + dx + (lean.x * 0.8 + flinch.x * 0.8) + buzz.x, base.y + dy + (lean.y * 0.8 + flinch.y * 0.8) + buzz.y, base.z + dz + buzz.z);
     a.aim = inp.aim;
     a.aimX = inp.aimX;
     a.aimY = inp.aimY;
@@ -362,7 +380,15 @@ export class SoldierRig {
     a.mode = inp.mode;
     a.mount = inp.mount ?? null;
     a.empty = inp.empty ?? false;
+    // A riot shield up on the off arm, or slung (rig/shield-arm.ts); a bash thrusts it out.
+    this.shieldUp = easeShield(this.shieldUp, inp.shield, dt);
+    const bash = this.actions.bash;
+    const thrust = bash !== null ? thrustAt(inp.time - bash) : 0;
+    a.shield = this.shieldUp;
+    a.thrust = thrust;
     poseArms(p, this.hands, a);
+    p.shield = this.shieldUp >= 0 ? this.shieldUp : undefined;
+    p.shieldThrust = thrust;
 
     p.x = inp.x;
     p.y = inp.y;

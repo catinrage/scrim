@@ -93,8 +93,9 @@ describe("the behaviours", () => {
   });
 
   test("an action no behaviour runs yet is refused by name", () => {
-    const beam: ActionDef = { kind: "beam", trigger: { press: "hold", rpm: 1920 }, range: 40, damage: 4, pulse: 1 / 32, damageType: "laser", heatPerPulse: 0.01, burn: 0.1 };
-    expect(() => behaviourOf(beam)).toThrow(/beam/);
+    // (Every kind the content uses has one: an unknown kind stands in.)
+    const unknown = { kind: "teleport", trigger: { press: "hold", rpm: 600 } } as unknown as ActionDef;
+    expect(() => behaviourOf(unknown)).toThrow(/teleport/);
   });
 
   test("a gun that is only data fires at its own rate, damage and magazine, and runs at its own speed", () => {

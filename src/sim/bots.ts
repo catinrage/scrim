@@ -40,7 +40,7 @@ import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind
 import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { visibleEnemy } from "./bot-senses";
-import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
@@ -53,9 +53,9 @@ import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import { ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { held, heldDef } from "./items/inventory";
+import { held, heldDef, type ItemInstance } from "./items/inventory";
 import { fireOf } from "./items/modes";
-import type { ItemDef } from "./items/types";
+import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { traceLine } from "./hitscan";
 import { raisedShield } from "./melee/shield-plate";
@@ -250,6 +250,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
+  letCool(b, item, def, hints);
   const melee = def.fire?.kind === "melee";
   // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile.)
   const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
@@ -264,6 +265,9 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pressing = shooting && !melee && (backup(arms) !== null || shielded);
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing || shielded ? BUTTON.Walk : 0;
+  // Charging with a blade made for it (a chainsaw: sim/bot-arms.ts): straight at its foe, the throttle open all along.
+  const charge = reacted && s.hand === arms.charger?.uid && charging(s, arms, dist);
+  if (charge && st.rules.botsFire) buttons |= BUTTON.Fire;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
@@ -271,7 +275,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
   const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
   return {
-    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    move: hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee),
@@ -280,6 +284,18 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
     buttons,
     pull,
   };
+}
+
+/**
+ * An item that overheats and whose hints say to let it cool (a laser rifle's `cool`): hot enough, the burst ends
+ * and the next waits until it has cooled to `cool.to` — so a bot never lets it lock.
+ */
+function letCool(b: BotBrain, item: ItemInstance | null, def: ItemDef, hints: BotHints): void {
+  const cool = hints.cool;
+  const heat = def.heat;
+  if (!cool || !heat || !item || item.heat < cool.from) return;
+  b.burstLeft = 0;
+  b.burstTimer = Math.max(b.burstTimer, (item.heat - cool.to) / heat.coolPerSecond);
 }
 
 /**

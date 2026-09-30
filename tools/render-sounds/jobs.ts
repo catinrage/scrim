@@ -14,6 +14,7 @@ import type { RoomEcho } from "../../src/audio/echoes";
 import type { AudioCore } from "../../src/audio/engine";
 import { playCue } from "../../src/audio/recipes";
 import { SpinLoop } from "../../src/audio/spin-loops";
+import { EngineLoop, ENGINE_REACH, type Bite } from "../../src/audio/engine-loops";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "../../src/audio/spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "../../src/audio/synth-grenades";
 import { lookOf } from "../../src/client/looks";
@@ -251,6 +252,54 @@ const MINIGUN: readonly Job[] = [
   spinJob("m134-overheat", "m134", 2, 4.4, (t) => ({ spin: spinOf(t, [0.1, 1.4]), firing: t >= 0.8 && t < 1.4 }), 1.4),
 ];
 
+/**
+ * A running saw's engine (audio/engine-loops.ts) through a scripted rev, heard `distance` m off: `script(t)` gives its
+ * revs and what its teeth are in at t s; followed every 20 ms, as the director follows it every frame.
+ */
+function engineJob(name: string, weapon: string, distance: number, seconds: number, script: (t: number) => { revs: number; bite: Bite }): Job {
+  return {
+    name,
+    seconds,
+    schedule(core, when) {
+      const voice = lookOf(weapon)?.sound.engine;
+      if (!voice) return;
+      const [x, y] = spot(distance);
+      const p = emptyPlacement();
+      place(p, x, y, 0, 0, VIEW_WIDTH, ENGINE_REACH, false);
+      let loop: EngineLoop | null = null;
+      for (let t = 0; t < seconds; t += 0.02) {
+        const at = t;
+        when(at, (now) => {
+          loop ??= new EngineLoop(core, voice, now);
+          const s = script(at);
+          loop.follow(now, s.revs, s.bite, p);
+          if (at + 0.02 >= seconds - 0.25) loop.stop(now);
+        });
+      }
+    },
+  };
+}
+
+/** The revs as the sim runs them: up over 0.35 s while the throttle is held, down over 0.7 s let go (content/melee.ts). */
+function revsOf(t: number, held: readonly [number, number]): number {
+  const up = Math.min(1, Math.max(0, t - held[0]) / 0.35);
+  if (t <= held[1]) return up;
+  const top = Math.min(1, Math.max(0, held[1] - held[0]) / 0.35);
+  return Math.max(0, top - (t - held[1]) / 0.7);
+}
+
+/**
+ * The chainsaw: idling (`chainsaw-idle`); blipped twice and let go (`chainsaw-rev`); revved into a body — the engine
+ * bogging, the wet chatter (`chainsaw-cut`) — and into a wall (`chainsaw-wall`); a rev 30 m off (`chainsaw-far`).
+ */
+const CHAINSAW: readonly Job[] = [
+  engineJob("chainsaw-idle", "chainsaw", 1.5, 2.5, () => ({ revs: 0, bite: "none" })),
+  engineJob("chainsaw-rev", "chainsaw", 1.5, 4, (t) => ({ revs: Math.max(revsOf(t, [0.5, 1.2]), revsOf(t, [2, 2.5])), bite: "none" })),
+  engineJob("chainsaw-cut", "chainsaw", 1.5, 4, (t) => ({ revs: revsOf(t, [0.4, 3]), bite: t > 1 && t < 2.8 ? "flesh" : "none" })),
+  engineJob("chainsaw-wall", "chainsaw", 1.5, 4, (t) => ({ revs: revsOf(t, [0.4, 3]), bite: t > 1 && t < 2.8 ? "wall" : "none" })),
+  engineJob("chainsaw-far", "chainsaw", 30, 4, (t) => ({ revs: revsOf(t, [0.5, 3]), bite: "none" })),
+];
+
 export const JOBS: readonly Job[] = [
   ...SOUNDS.map(specJob),
   BLIND,
@@ -261,4 +310,5 @@ export const JOBS: readonly Job[] = [
   firefight("firefight-he", true),
   ...MEASUREMENTS,
   ...MINIGUN,
+  ...CHAINSAW,
 ];
