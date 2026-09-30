@@ -105,8 +105,8 @@ export class Renderer {
   skipEntities: ReadonlySet<string> | null = null;
   /** Debug (perf experiments): a variant of the scene program drawn instead (see sceneVariant). */
   private sceneOverride: Program | null = null;
-  /** The scene program this frame draws with (render: the weather's variant, or the debug override). */
-  private sceneProgram: Program | null = null;
+  /** The scene programs this frame draws with, one per part (render: the weather's variants, or the debug override). */
+  private readonly scenePrograms: Program[] = [];
   private readonly sceneVariants = new Map<string, Program>();
   /** The entities drawn in one blend pass (reused every frame). */
   private readonly entityList: EntityDraw[] = [];
@@ -294,7 +294,15 @@ export class Renderer {
     // then it waits, whole (the weather-free programs draw the frame).
     const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
-    const scene = this.sceneOverride ?? programs.weatherFree.pick(programs.scene, this.weatherShows);
+    // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
+    const scenes = this.scenePrograms;
+    scenes.length = 0;
+    if (this.sceneOverride) scenes.push(this.sceneOverride);
+    else for (const pair of programs.scenes) {
+      const p = programs.weatherFree.pick(pair, this.weatherShows);
+      if (p) scenes.push(p);
+    }
+    const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length);
     const shock = programs.shock.handle;
     const composite = programs.composite.handle;
     if (!core || !scene || !shock || !composite) {
@@ -304,7 +312,6 @@ export class Renderer {
       if ((view.windows?.length ?? 0) > 0) this.portals.program();
       return;
     }
-    this.sceneProgram = scene;
     const { gl } = this;
     this.resize();
     level.sync(gl);
@@ -429,8 +436,11 @@ export class Renderer {
     gl.clearDepth(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(this.emptyVao);
-    this.sceneProgram!.use();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // The scene's parts, each its own surfaces (the others discarded): every pixel written once.
+    for (const p of this.scenePrograms) {
+      p.use();
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     // Everything else is depth-tested and blended: premultiplied (alpha) or added (glow).
     gl.depthFunc(gl.LEQUAL);
