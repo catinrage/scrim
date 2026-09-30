@@ -3,6 +3,7 @@
  * and compiled by FXC on the CPU), from WSL, without touching the user's own browser.
  *
  *   bun tools/fxc-bench.ts [--only=entity:soldier,scene] [--hlsl | --translate] [--keep-cache] [--window]
+ *   bun tools/fxc-bench.ts --load [--all] [--keep-cache] [--query=map=dust-yard]
  *
  * Serves the game on PORT (default 4455) with the dev-only `/__bench` route, opens
  * `?shaderbench=1` (src/client/boot/shader-bench.ts) in Windows Chrome with a throwaway profile
@@ -10,6 +11,10 @@
  * report every program, then stops that Chrome (only processes started with that profile). Results: one JSON line
  * per program in out/bench/shader-bench.jsonl; --hlsl also writes ANGLE's HLSL of each shader to out/bench/hlsl/
  * (--translate: the HLSL only, no FXC: seconds).
+ *
+ * --load: a real page load instead (`?boot=1&bootpost=…`: the game, the loader's own concurrency) — the time to the
+ * first frame and its slowest programs, and with --all the time until every program is built (the background's
+ * too). Run it twice with --keep-cache for the shader cache on a reload.
  *
  * Environment: PORT, BENCH_TIMEOUT (s, default 1800), CHROME_EXE (the Windows chrome.exe, as a WSL path).
  */
@@ -30,11 +35,13 @@ const port = Number(process.env.PORT ?? 4455);
 const timeoutS = Number(process.env.BENCH_TIMEOUT ?? 1800);
 const run = `r${Date.now()}`;
 
-const query = new URLSearchParams({ shaderbench: "1", run });
+const load = flag("load");
+const query = load ? new URLSearchParams({ boot: "1", bootpost: run }) : new URLSearchParams({ shaderbench: "1", run });
 const only = value("only");
 if (only) query.set("only", only);
 if (flag("translate")) query.set("hlsl", "only");
 else if (flag("hlsl")) query.set("hlsl", "1");
+for (const [k, v] of new URLSearchParams(value("query") ?? "")) query.set(k, v);
 
 /** Stop the Chrome processes started with the bench's profile, and no other. */
 async function stopChrome(): Promise<void> {
@@ -44,7 +51,15 @@ async function stopChrome(): Promise<void> {
   await Bun.$`powershell.exe -NoProfile -Command ${ps}`.quiet().nothrow();
 }
 
+interface ProgramRow {
+  label: string;
+  ms: number;
+  firstFrame: boolean;
+}
+
 interface Line {
+  stage?: "first-frame" | "all";
+  report?: { firstFrameMs: number | null; programs: { ready: number; total: number; firstFrame: number; allDoneMs: number | null; slowest: ProgramRow[] } };
   run?: string;
   label?: string;
   ms?: number;
@@ -96,7 +111,7 @@ const chromeArgs = [
   ...(flag("keep-cache") ? [] : ["--disable-gpu-shader-disk-cache"]),
   `http://localhost:${port}/?${query}`,
 ];
-console.log(`bench ${run}: ${only ?? "every program"}${flag("translate") ? " (translate only)" : ""}`);
+console.log(load ? `load ${run}: ?${query}${flag("keep-cache") ? " (the profile's shader cache kept)" : " (cold)"}` : `bench ${run}: ${only ?? "every program"}${flag("translate") ? " (translate only)" : ""}`);
 const chrome = Bun.spawn([CHROME, ...chromeArgs], { stdout: "ignore", stderr: "ignore" });
 
 const t0 = performance.now();
@@ -107,7 +122,13 @@ try {
     await Bun.sleep(500);
     const lines = await readRun();
     for (const l of lines.slice(printed)) {
-      if (l.start) console.log(`renderer: ${l.renderer}`);
+      if (l.stage && l.report) {
+        const p = l.report.programs;
+        const s = (ms: number | null) => (ms === null ? "…" : `${(ms / 1000).toFixed(1)} s`);
+        console.log(`${l.stage}: first frame at ${s(l.report.firstFrameMs)} (${p.firstFrame} programs); ${p.ready}/${p.total} built; all at ${s(p.allDoneMs)}`);
+        for (const q of p.slowest.slice(0, 12)) console.log(`  ${q.label.padEnd(30)} ${(q.ms / 1000).toFixed(2).padStart(8)} s${q.firstFrame ? "  first frame" : ""}`);
+        if (l.stage === "all" || !flag("all")) finished = true;
+      } else if (l.start) console.log(`renderer: ${l.renderer}`);
       else if (l.done) {
         console.log(`done: ${l.totalMs} ms over the programs`);
         finished = true;

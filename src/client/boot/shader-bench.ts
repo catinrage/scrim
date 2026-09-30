@@ -158,3 +158,31 @@ export async function runShaderBench(
   await post({ run: options.run, done: true, totalMs: Math.round(total), programs: results.length });
   return results;
 }
+
+/**
+ * `?bootpost=<run>` (dev): the boot report (client/boot/timeline.ts) POSTed to `/__bench` once the first frame is
+ * drawn and again once every program is built (the background's too) — tools/fxc-bench.ts --load reads them: a real
+ * cold load on Windows (ANGLE, FXC), timed without anyone reading the page.
+ */
+export function postBootReport(read: () => { firstFrameMs: number | null; programs: { allDoneMs: number | null } }, run: string): void {
+  let sentFirst = false;
+  const tick = (): void => {
+    let r: ReturnType<typeof read>;
+    try {
+      r = read();
+    } catch {
+      setTimeout(tick, 1000);
+      return;
+    }
+    if (!sentFirst && r.firstFrameMs !== null) {
+      sentFirst = true;
+      void post({ run, stage: "first-frame", report: r });
+    }
+    if (sentFirst && r.programs.allDoneMs !== null) {
+      void post({ run, stage: "all", report: r });
+      return;
+    }
+    setTimeout(tick, 500);
+  };
+  tick();
+}
