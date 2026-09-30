@@ -115,6 +115,8 @@ describe("HUD view model", () => {
     expect(ammoState(30, 30, 90, true)).toBe("ok");
     expect(ammoState(8, 30, 90, true)).toBe("ok");
     expect(ammoState(7, 30, 90, true)).toBe("low");
+    // A launcher's single round, loaded, is a full magazine, not a low one.
+    expect(ammoState(1, 1, 2, true)).toBe("ok");
     expect(ammoState(1, 5, 20, true)).toBe("low");
     expect(ammoState(0, 30, 90, true)).toBe("empty");
     expect(ammoState(0, 30, 0, true)).toBe("dry");

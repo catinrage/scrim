@@ -8,8 +8,9 @@
  * and reset are sandbox actions outside step(): their events reach handlers at
  * once, and the per-step log drops them at the next step(). setSkin (a
  * soldier's look, sim/skins.ts) is one too, and emits nothing; give (an item,
- * sim/pickup.ts: the give-weapon picker) and refill (the picker's restock,
- * silent as setSkin) are the last.
+ * sim/pickup.ts: the give-weapon picker), refill (the picker's restock,
+ * silent as setSkin) and takeControl (the player takes another soldier's body,
+ * the AI the one left: emits `control`) are the last.
  *
  * A sim is made with its game mode (`SimOptions.mode`, sim/teams/modes.ts:
  * the Sandbox by default), which gives it its teams and how they stand toward
@@ -42,14 +43,15 @@ import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { closePortalsOf } from "./portals/portal";
 import { clearMinesOf } from "./deployables/mine";
 import { stepSeated } from "./seats/control";
-import { EMPLACEMENT, footprintOf } from "./seats/emplacement";
+import { EMPLACEMENT } from "./seats/emplacement";
+import { DRONE_STATION } from "./drone/station";
+import { kindOf } from "./world/kinds";
 import { leaveSeat } from "./seats/seats";
-import type { EmplacementEntity } from "./seats/types";
 import { soldierThrough } from "./portals/transit";
 import { stepStance } from "./stance";
 import { ITEMS } from "./content";
 import { stepTeamSight } from "./team-sight";
-import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
+import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
@@ -217,6 +219,25 @@ export class Sim implements SimContext {
     return true;
   }
 
+  /**
+   * Hand soldier `toId`'s body to the player, who leaves `fromId`'s (sandbox: F1 › Bots › Take control; enemy or
+   * ally): `toId` stops being a bot — its brain goes, the commands given for it drive it from the next step — and
+   * `fromId` becomes its team's bot, with a fresh brain, so nothing stands frozen. Its bot-ness follows the body
+   * everywhere the rules ask (god mode spares the player's body, a bot's respawn delay is the AI's). Emits `control`.
+   * False, changing nothing, unless both are there, `toId` is a bot and `fromId` is not.
+   */
+  takeControl(fromId: number, toId: number): boolean {
+    const from = this.soldier(fromId);
+    const to = this.soldier(toId);
+    if (!from || !to || fromId === toId || !to.isBot || from.isBot) return false;
+    to.isBot = false;
+    to.bot = null;
+    from.isBot = true;
+    from.bot = createBotBrain();
+    this.emit("control", { soldierId: toId, fromId });
+    return true;
+  }
+
   /** Remove a soldier (sandbox: remove a bot). Emits `leave`. Returns false if there was none. */
   removeSoldier(id: number): boolean {
     const i = this.state.soldiers.findIndex((s) => s.id === id);
@@ -370,13 +391,13 @@ export class Sim implements SimContext {
       const d = this.world.get(id);
       if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) this.circle(out, d.x, d.y, (d as DummyEntity).radius);
     }
-    // The guns on their tripods and the mortars' tubes (sim/seats/emplacement.ts), where the map has any.
-    if (this.world.all(EMPLACEMENT).length > 0) {
+    // What stands on the floor to walk round (its kind's `footprint`): the guns on their tripods and the mortars' tubes
+    // (sim/seats/emplacement.ts), the drone stations' tables (sim/drone/station.ts), where the map has any.
+    if (this.world.all(EMPLACEMENT).length > 0 || this.world.all(DRONE_STATION).length > 0) {
       for (const id of this.world.near(s.x, s.y, MOVE_REACH, LAYER.Interact, this.nearIds)) {
         const e = this.world.get(id);
-        if (e?.kind !== EMPLACEMENT.id) continue;
-        const f = footprintOf(e as EmplacementEntity);
-        this.circle(out, f.x, f.y, f.r);
+        const f = e ? kindOf(e).footprint?.(e) : null;
+        if (f) this.circle(out, f.x, f.y, f.r);
       }
     }
     return out;

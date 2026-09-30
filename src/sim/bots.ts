@@ -42,6 +42,7 @@ import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { launchClear, splashChoice } from "./bot-launchers";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
@@ -49,6 +50,7 @@ import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
+import { droneIntent, droneThreat } from "./bot-drone";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -148,7 +150,17 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
   if (target) acquire(ctx, b, target, d);
-  else if (b.mode === "engage") lose(ctx, b);
+  else {
+    // No soldier in sight, a hostile drone overhead seen or heard: it shoots up at it (sim/bot-drone.ts).
+    const drone = droneThreat(ctx, s);
+    if (drone) {
+      const aimed = droneIntent(ctx, s, b, drone, d, arms);
+      const out = command(ctx, s, b, aimed, null, arms, d);
+      out.aimZ = aimed.aimZ;
+      return out;
+    }
+    if (b.mode === "engage") lose(ctx, b);
+  }
   // Out of a fight: a bandage, a medkit, an ammo box for its friends (sim/bot-kit.ts: nothing without them).
   const kit = kitStep(ctx, s, b, target);
   // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
@@ -184,7 +196,10 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
-  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0, BOT.swapBack);
+  const dist = target ? Math.hypot(target.x - s.x, target.y - s.y) : 0;
+  // A launcher for its blast (a group, a covered foe: sim/bot-launchers.ts), else the best gun for the distance.
+  const prefer = splashChoice(ctx, s, arms, target, dist);
+  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, dist, BOT.swapBack, prefer);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item, ...(intent.aimZ !== undefined ? { aimZ: intent.aimZ } : {}) };
 }
 
@@ -257,7 +272,9 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile.)
   const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
   const inRange = dist <= hints.fireRange;
-  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints);
+  // A launcher: never point-blank, never with a wall or a friend behind its tube (sim/bot-launchers.ts).
+  const block = launchClear(ctx, s, def);
+  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints) && dist >= (hints.minRange ?? 0) && block === "clear";
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
   const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * d.fireSpeed;
@@ -277,7 +294,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
   const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
   return {
-    move: hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    // With a wall close behind its tube it steps forward, off the wall, before it fires.
+    move: block === "wall" ? { x: dx / dist, y: dy / dist } : hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee),

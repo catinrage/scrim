@@ -88,21 +88,34 @@ export const backup = (arms: Armoury): ItemInstance | null => (arms.inHand > 0 ?
  * the last of them (a backup it closes in with: the sidearm, when the
  * Scattergun cannot reach); with no gun to use, its blade — or, a foe within a
  * charging blade's reach (a chainsaw's `charge`), that blade over any gun. With
- * a pin out it keeps what it holds.
+ * a pin out it keeps what it holds. A gun is never chosen closer than its
+ * `minRange` (a launcher's own blast), and `prefer` (a launcher taken up for its
+ * blast: sim/bot-launchers.ts) goes before everything.
  */
-export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: number): number {
+export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: number, prefer = -1): number {
   if (s.grenadeHold !== 0) return -1;
+  // A launcher taken up for its blast (sim/bot-launchers.ts splashChoice).
+  if (prefer >= 0) return prefer !== s.hand ? prefer : -1;
   const { guns } = arms;
   // Close enough to charge with a blade made for it (a chainsaw): that, over any gun; else a close-in gun (a
   // flamethrower) near enough.
   let want: ItemInstance | null = dist > 0 && charging(s, arms, dist) ? arms.charger : null;
   if (!want && dist > 0) want = closeIn(s, guns, dist, swapBack);
   for (let i = 0; i < guns.length && !want; i++) {
-    const reach = hintsOf(ITEMS.get(guns[i]!.def)).fireRange * (arms.inHand > i ? swapBack : 1);
+    const hints = hintsOf(ITEMS.get(guns[i]!.def));
+    // Never point-blank: a launcher's own blast (Phase 5: `minRange`).
+    if (dist < (hints.minRange ?? 0)) continue;
+    const reach = hints.fireRange * (arms.inHand > i ? swapBack : 1);
     if (dist <= reach) want = guns[i]!;
   }
-  want ??= guns.at(-1) ?? arms.blade;
+  want ??= lastUsable(guns, dist) ?? arms.blade;
   return want && want.uid !== s.hand ? want.uid : -1;
+}
+
+/** The last of `guns` a bot may use `dist` m from its target (none closer than its `minRange`). */
+function lastUsable(guns: readonly ItemInstance[], dist: number): ItemInstance | null {
+  for (let i = guns.length - 1; i >= 0; i--) if (dist >= (hintsOf(ITEMS.get(guns[i]!.def)).minRange ?? 0)) return guns[i]!;
+  return null;
 }
 
 /**

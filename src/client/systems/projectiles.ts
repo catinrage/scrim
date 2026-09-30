@@ -15,7 +15,8 @@
  *
  * Their bodies are the projectile renderer's (client/renderers/projectile.ts,
  * flying.ts, shell.ts). An enemy's projectile the local eye cannot see shows
- * none of it (the fog of war).
+ * none of it (the fog of war). High in its flight all of it is laid at the
+ * height its body is shown at, under the lens (client/altitude.ts).
  *
  * Debug (`__echo.ext.projectiles`, for scenarios): `define(def)` registers a
  * test-only projectile definition (plain JSON under a `test-` id: content is
@@ -31,6 +32,7 @@ import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/project
 import type { ProjectileDef } from "../../sim/projectiles/types";
 import { TEST_PREFIX } from "../../sim/registry";
 import { friendly } from "../../sim/teams/teams";
+import { shownHeight } from "../altitude";
 import { registerDebug } from "../debug-ext";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
@@ -108,16 +110,20 @@ export function projectilesSystem(): ClientSystem {
     },
     update(ctx, frame) {
       if (frame.dt <= 0) return;
+      const camHeight = ctx.camera.view().height;
       for (const p of ctx.sim.world.all(PROJECTILE)) {
         if (thrown(p) || p.resting || hidden(ctx, p, p.x, p.y, p.z)) continue;
-        trail(ctx, p, trails);
+        trail(ctx, p, trails, camHeight);
       }
     },
     draw(ctx, frame, out) {
+      const camHeight = ctx.camera.view().height;
       for (const p of ctx.sim.world.all(PROJECTILE)) {
         if (thrown(p) || p.resting) continue;
         frame.interp.pose(p.id, p.x, p.y, p.z, p.angle, frame.alpha, pose);
         if (hidden(ctx, p, pose.x, pose.y, pose.z)) continue;
+        // On its body as drawn: under the lens when it flies high (client/altitude.ts).
+        pose.z = shownHeight(pose.z, camHeight);
         drawOn(ctx, out, p, PROJECTILES.get(p.def), projectileLookOf(p.def));
       }
     },
@@ -176,8 +182,11 @@ function tailOf(p: ProjectileEntity, back: number): { x: number; y: number; z: n
   return tailAt;
 }
 
-/** A burning motor's flame at the tail, its smoke along the path flown since the last frame, and a glow behind anything fast. */
-function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trail>): void {
+/**
+ * A burning motor's flame at the tail, its smoke along the path flown since the last frame, and a glow behind anything
+ * fast — laid at the height its body is shown at under a camera `camHeight` up (client/altitude.ts).
+ */
+function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trail>, camHeight: number): void {
   const def = PROJECTILES.get(p.def);
   const look = projectileLookOf(p.def);
   const speed = Math.hypot(p.vx, p.vy, p.vz);
@@ -187,7 +196,7 @@ function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trai
   const back = speed > 1e-6 ? tail / speed : 0;
   const tx = p.x - p.vx * back;
   const ty = p.y - p.vy * back;
-  const tz = p.z - p.vz * back + lift;
+  const tz = shownHeight(p.z - p.vz * back, camHeight) + lift;
   if (burning) flame(ctx, p, motor, tx, ty, tz, trails);
   else {
     const glow = look ? look.trail : PLAIN_TRAIL;

@@ -11,6 +11,7 @@ import { EQUIPMENT_SOUNDS } from "./catalog-equipment";
 import { DEPLOYABLE_SOUNDS } from "./catalog-deployables";
 import { LAUNCHER_SOUNDS } from "./catalog-launchers";
 import { MELEE_SOUNDS } from "./catalog-melee";
+import { LASER_SOUNDS } from "./catalog-laser";
 import { FIRE_GAS_SOUNDS } from "./catalog-fire-gas";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
@@ -145,6 +146,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...LAUNCHER_SOUNDS,
   // Phase 4's blades and shield (catalog-melee.ts).
   ...MELEE_SOUNDS,
+  // Phase 4's laser rifle: its vent, its cell (catalog-laser.ts; its loops are render-sounds' beam-*).
+  ...LASER_SOUNDS,
   // Fire and gas (Phases 4–5): a Molotov lit and bursting, a gas canister venting, a flamethrower's burst (catalog-fire-gas.ts).
   ...FIRE_GAS_SOUNDS,
 ];

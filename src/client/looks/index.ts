@@ -24,6 +24,7 @@ import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
 import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
+import { DRONE_ICONS, DRONE_ITEM_LOOKS } from "./drone/looks";
 import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
@@ -60,6 +61,9 @@ export const BLAST_EXTRAS = new Registry<BlastExtra>("blast extra").add(...BLAST
 // appended (Phase 4: the laser rifle, client/looks/laser/)
 ICONS.add(...LASER_ICONS);
 ITEM_LOOKS.add(...LASER_LOOKS);
+// appended (Phase 7: the drone, client/looks/drone/)
+ICONS.add(...DRONE_ICONS);
+ITEM_LOOKS.add(...DRONE_ITEM_LOOKS);
 // appended (Phases 4–5: fire and gas, client/looks/fire-gas/)
 ICONS.add(...FIRE_GAS_ICONS);
 ITEM_LOOKS.add(...FIRE_GAS_LOOKS);

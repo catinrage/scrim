@@ -21,6 +21,7 @@ import { EQUIPMENT_MODELS } from "./equipment/models";
 import { BLADE_MODELS } from "./melee/models";
 import { SHIELD_MODELS } from "./melee/shield-model";
 import { LASER_MODELS } from "./laser/model";
+import { DRONE_MODELS } from "./drone/models";
 import { FIRE_GAS_MODELS } from "./fire-gas/models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
@@ -40,6 +41,8 @@ MATERIALS.add(...DEPLOYABLE_MATERIALS);
 MODELS.add(...DEPLOYABLE_MODELS);
 // appended (Phase 4: the laser rifle, client/looks/laser/model.ts)
 MODELS.add(...LASER_MODELS);
+// appended (Phase 7: the drone, client/looks/drone/models.ts)
+MODELS.add(...DRONE_MODELS);
 // appended (Phases 4–5: fire and gas, client/looks/fire-gas/models.ts)
 MODELS.add(...FIRE_GAS_MODELS);
 

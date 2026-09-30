@@ -30,9 +30,9 @@ export const LASER_BEAM: BeamLook = {
 
 /** Its loops: a low hum charging up as it comes on, a crackling buzz over it, a sizzle where it burns. */
 export const LASER_VOICE: BeamVoice = {
-  hum: { from: 70, to: 196, gain: 0.3 },
-  crackle: { freq: 2900, rate: 41, gain: 0.34 },
-  sizzle: { freq: 4600, gain: 0.3 },
+  hum: { from: 62, to: 196, gain: 0.17 },
+  crackle: { freq: 2900, rate: 41, gain: 0.2 },
+  sizzle: { freq: 4600, gain: 0.22 },
 };
 
 export const LASER_RIFLE_LOOK: ItemLook = {

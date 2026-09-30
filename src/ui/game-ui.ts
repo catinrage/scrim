@@ -40,6 +40,12 @@ import { HudView } from "./hud-view";
 import { deployHint } from "./deploy-hint";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
+import { DroneFeedView } from "./drone-feed";
+import { AirLockView } from "./air-lock";
+import { airAimOf } from "../client/air-aim";
+import { droneFeedModel } from "./drone-feed-model";
+import { droneHint } from "./drone-hints";
+import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -53,6 +59,7 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
 import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
+import { ControlPicker } from "./take-control";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -67,6 +74,10 @@ export class GameUi {
   readonly radar: Radar;
   /** The mortar's targeting view while the local player mans one (ui/targeting.ts). */
   readonly targeting: TargetingView;
+  /** The drone's feed HUD while the local player flies one (ui/drone-feed.ts). */
+  readonly droneFeed: DroneFeedView;
+  /** The ring round a drone the local player's aim has taken (ui/air-lock.ts). */
+  readonly airLock: AirLockView;
   /** Who the radar shows: friends, enemies the team sees, last-seen marks (ui/radar-contacts.ts). */
   readonly contacts = new RadarContacts();
   readonly debug: DebugOverlay;
@@ -75,6 +86,8 @@ export class GameUi {
   readonly mode: ModeHudView;
   readonly menus: Menus;
   readonly panel: SandboxPanel;
+  /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
+  readonly picker: ControlPicker;
   /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
   readonly channel: ChannelBar;
   /** A gun's mode changed: its name under the crosshair (the Arsenal polish). */
@@ -127,13 +140,20 @@ export class GameUi {
     this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
     this.targeting = new TargetingView(root, ctx.sim, () => ctx.sim.soldier(ctx.localId)?.team ?? null);
+    // The drone's feed HUD (ui/drone-feed.ts): over the world, under the menus.
+    this.droneFeed = new DroneFeedView(root);
+    this.airLock = new AirLockView(root);
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
       changed: () => this.settingsChanged(),
       close: () => this.setLayer("none"),
       restart: () => this.restart(),
       localId: () => ctx.localId,
+      homeId: () => ctx.homeId ?? ctx.localId,
+      pickControl: () => this.setLayer("pick"),
+      backHome: () => this.take(ctx.homeId ?? ctx.localId),
     });
+    this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
     this.menus = new Menus(root, ctx.settings, mapName, {
       resume: () => this.setLayer("none"),
       restart: () => this.restart(),
@@ -163,6 +183,7 @@ export class GameUi {
     this.menus.pause.hidden = layer !== "pause";
     this.menus.settingsScreen.hidden = layer !== "settings";
     this.panel.show(layer === "panel");
+    this.picker.show(layer === "pick");
     this.root.classList.toggle("has-panel", layer === "panel");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
@@ -188,7 +209,7 @@ export class GameUi {
     this.played += dt;
     this.channel.update(dt);
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
-    this.hud.status = sandboxStatus(ctx.settings);
+    this.hud.status = [...sandboxStatus(ctx.settings), ...this.controlStatus(ctx)];
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const solid = this.events.solid;
     const marker = this.events.takeMarker();
@@ -245,7 +266,14 @@ export class GameUi {
       this.statuses.render(statusChips(me));
       this.worn.render(me.alive ? wornChips(me) : []);
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);
-      const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
+      // Flying a drone, its feed's HUD is the screen's (ui/drone-feed.ts): the soldier's crosshair and arms give way.
+      const feed = this.menuOpen ? null : droneFeedModel(ctx.sim, feedOf(), ctx.localId, ctx.camera, ctx.aspect(), w, h, frame.interp, frame.alpha);
+      this.droneFeed.render(feed, w, h, frame.time, feedCutOf() > 0.15);
+      // Aimed at a drone overhead: a ring round it (client/air-aim.ts).
+      const air = up && !this.menuOpen ? airAimOf() : null;
+      this.airLock.render(air ? proj.toScreen(air.x, air.y, air.z) : null, air ? Math.hypot(air.x - me.x, air.y - me.y, air.z - 1.2) : 0);
+      this.root.classList.toggle("is-feed", feed !== null && feed.up > 0.5);
+      const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null && !(feed && feed.up > 0.5);
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me, out);
       // Manning a mortar: its targeting view over the world (ui/targeting-model.ts).
@@ -254,6 +282,8 @@ export class GameUi {
     } else {
       this.crosshair.place(0, 0, false);
       this.targeting.render(null, w, h, 0);
+      this.droneFeed.render(null, w, h, 0);
+      this.airLock.render(null, 0);
     }
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null);
@@ -275,7 +305,21 @@ export class GameUi {
       (s) => teamCss(st, s.team),
     );
     this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y), glare);
+    if (this.layer === "pick") this.picker.frame(ctx, frame, w, h);
     this.drawDebug(ctx, frame, out, me, w, h);
+  }
+
+  /** Take control of soldier `id` (enemy or ally; the player's own: back to it) and close whatever was open. */
+  private take(id: number): void {
+    this.ctx.takeControl?.(id);
+    this.setLayer("none");
+  }
+
+  /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
+  private controlStatus(ctx: ClientContext): string[] {
+    const home = ctx.homeId ?? ctx.localId;
+    const now = home === ctx.localId ? undefined : ctx.sim.soldier(ctx.localId);
+    return now ? [`As ${now.name}`] : [];
   }
 
   dispose(): void {
@@ -285,6 +329,8 @@ export class GameUi {
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();
     this.targeting.dispose();
+    this.droneFeed.dispose();
+    this.airLock.dispose();
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
     this.root.classList.remove("is-live", "has-panel");
@@ -445,6 +491,9 @@ export class GameUi {
    */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
     const e = me.seat >= 0 ? null : interactable(ctx.sim, me);
+    // A drone flown, a station's table or a drone lying switched off in reach (ui/drone-hints.ts).
+    const drone = droneHint(ctx.sim, me, e);
+    if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
     return e?.kind === PICKUP.id ? `[E] Pick up ${ITEMS.get((e as PickupEntity).item.def).name}` : "";
@@ -472,12 +521,13 @@ export class GameUi {
     if (this.layer === "pause") return this.menus.pause;
     if (this.layer === "settings") return this.menus.settingsScreen;
     if (this.layer === "panel") return this.panel.root;
+    if (this.layer === "pick") return this.picker.root;
     return null;
   }
 
   /** Leaving the window (alt-tab) pauses, so nobody is shot while away (the drawer does not stop the world). */
   private onBlur = (): void => {
-    if (this.layer === "none" || this.layer === "panel") this.setLayer("pause");
+    if (this.layer === "none" || this.layer === "panel" || this.layer === "pick") this.setLayer("pause");
   };
 
   /**
