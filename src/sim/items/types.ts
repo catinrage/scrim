@@ -543,4 +543,10 @@ export interface BotHints {
    * (sim/bot-launchers.ts).
    */
   readonly splash?: { readonly group: number; readonly radius: number };
+  // appended (Phase 4: melee)
+  /**
+   * A blade a bot charges with (m: a chainsaw): within this distance of its foe it takes it up over its guns, runs
+   * straight at it with the throttle open — screaming as it comes — and cuts on contact.
+   */
+  readonly charge?: number;
 }

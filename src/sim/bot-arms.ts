@@ -37,6 +37,8 @@ export function strikeReach(def: ItemDef, hints: BotHints): number {
 export interface Armoury {
   readonly guns: readonly ItemInstance[];
   readonly blade: ItemInstance | null;
+  /** A blade it charges with (its hints' `charge`: a chainsaw), if its first blade is one. */
+  readonly charger: ItemInstance | null;
   /** When a gun of its own is in hand (usable or not), how many of `guns` rank above it; else -1. */
   readonly inHand: number;
 }
@@ -60,7 +62,19 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
       if (carried(it, rules) && (!def.ammo || it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo)) guns.push(it);
     }
   }
-  return { guns, blade, inHand };
+  const charger = blade && hintsOf(ITEMS.get(blade.def)).charge !== undefined ? blade : null;
+  return { guns, blade, inHand, charger };
+}
+
+/** Share of its charge distance a bot already charging keeps its blade within (it does not flap at the edge). */
+export const CHARGE_KEEP = 1.4;
+
+/** Is `s` charging (a blade with a `charge` hint in hand, its foe `dist` m off within it)? */
+export function charging(s: Soldier, arms: Armoury, dist: number): boolean {
+  const c = arms.charger;
+  if (!c) return false;
+  const reach = hintsOf(ITEMS.get(c.def)).charge ?? 0;
+  return dist <= reach * (c.uid === s.hand ? CHARGE_KEEP : 1);
 }
 
 /** The better gun a bot on a backup is closing in to use (its best, when a lesser gun is in hand), or null. */
@@ -72,13 +86,15 @@ export const backup = (arms: Armoury): ItemInstance | null => (arms.inHand > 0 ?
  * off — one better than the gun in hand only well inside its reach
  * (`swapBack` of it: BOT.swapBack), so it does not flap at the edge — else
  * the last of them (a backup it closes in with: the sidearm, when the
- * Scattergun cannot reach); with no gun to use, its blade. With a pin out it
- * keeps what it holds.
+ * Scattergun cannot reach); with no gun to use, its blade — or, a foe within a
+ * charging blade's reach (a chainsaw's `charge`), that blade over any gun. With
+ * a pin out it keeps what it holds.
  */
 export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: number): number {
   if (s.grenadeHold !== 0) return -1;
   const { guns } = arms;
-  let want: ItemInstance | null = null;
+  // Close enough to charge with a blade made for it (a chainsaw): that, over any gun.
+  let want: ItemInstance | null = dist > 0 && charging(s, arms, dist) ? arms.charger : null;
   for (let i = 0; i < guns.length && !want; i++) {
     const reach = hintsOf(ITEMS.get(guns[i]!.def)).fireRange * (arms.inHand > i ? swapBack : 1);
     if (dist <= reach) want = guns[i]!;
