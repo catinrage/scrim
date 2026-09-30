@@ -528,6 +528,26 @@ run in parallel.
   edge, the plate thrust out in a bash, slung on the back. Sounds: rounds' thunk and ping, a shell's spatter, a
   blade's scrape, the crack and crash of it breaking, the bash, its straps as it swings
   ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
+- [x] Taser — an X26-style sidearm (key 2, `content/taser.ts`), data on the frameworks: its cartridge is its magazine
+  (one loaded, three spare, a 2 s swap at the front: the `cartridge` reload); Fire launches the probes (a projectile at
+  55 m/s, level) on 5.6 m of wire (`ProjectileDef.tether`: the wire's end stops them dead and they drop, spent), going
+  off only on a body (trigger `body`; a wall or the floor: they drop there) — they reach about 6 m. The `stun` payload
+  puts 5 of the new `shock` damage type (no kevlar stops it) into the body and doses the new `stunned` 3 s: a status
+  that `holds` its bearer (`Sim.stepHeld`: down on its knees, braking to a stop, no steering, turning or hands — their
+  timers wait, a pinned grenade stays in hand), `blocks` a second stun while it runs, and leaves it `numb` 2.5 s as it
+  fades (`then`; numb blocks stuns too): nobody is chain-stunned. A raised shield's plate takes the probes. Alt is a
+  drive stun (`MeleeAction.stun`: arm's reach, 3 and 1.5 s, 2 s between two, no cartridge needed). A `tase` event
+  says where the current went in and for how long. Bots take it up over their guns against a foe within 6 m the stun
+  can still take, fire, and finish it with their guns or knife (`BotHints.stuns`, `sim/bot-stun.ts`). Looks: the
+  yellow-and-black X26 (its black ribbed cartridge, red laser and LED lenses, the CID screen), in hand and on the
+  floor; the probes flying on two thin lacquered wires (a new lit `Wire` particle kind) from the cartridge's face,
+  sagging to the body they struck while the current runs, lying slack on the floor a while once they drop; a blue-white
+  spark, a breath of nitrogen and the cartridge's confetti tags at each shot; the stunned body crackling with arcs,
+  spitting sparks, throwing a flickering blue light (the `shock` status look), its rig kneeling, arched rigid, fists
+  clenched, shaking with the pulses (`rig/shock.ts`); the drive stun jabbed out in both hands; the spent cartridge
+  dropped at the bay; tased yourself, the view shakes. Sounds: the cartridge's pop, the clack-clack-clack of the
+  current (19 pulses a second) while the stun lasts, the drive stun's arc (`audio/synth-taser.ts`); its kill-feed icon
+  and the HUD's Stunned and Numb chips ([sim-taser](../tests/sim-taser.test.ts))
 
 ### Phase 5 — Explosives, throwables, deployables
 - [x] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades) — as data on P4's

@@ -16,7 +16,6 @@
  * An enemy's wires show where the local eye sees them (the fog of war). `__echo.ext.taser.stats()`: wires flying,
  * stuck and lying, the pieces drawn.
  */
-import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import { PROJECTILES } from "../../sim/content";
 import { isHeld } from "../../sim/damage/status";
@@ -28,11 +27,12 @@ import { registerDebug } from "../debug-ext";
 import type { Pose } from "../interpolate";
 import { lookOf, projectileLookOf, type WireLook } from "../looks";
 import { PROBE_GAP } from "../looks/taser/model";
-import { GLOW_KIND, LIT_KIND } from "../particles";
+import { GLOW_KIND } from "../particles";
 import { magAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { drawHanging, drawLying, lyingWire, LYING_POINTS, type P3 } from "../taser-wires";
 import { drawArc } from "./status-shock";
+import { contactFx, shotFx, spentCartridge } from "./taser-fx";
 
 /** Probes in flight on their wires: the projectile, whose, what, where the gun was, its wires' bows. */
 interface Flying {
@@ -58,6 +58,8 @@ interface Stuck {
   turn: number;
   z: number;
   bow: number;
+  /** The wires' length (m): past it (and a little more) they pull out. */
+  wire: number;
   /** The gun's muzzle last drawn (where the wires fall from if the gun is gone), and the body's last place. */
   gun: P3;
   last: { x: number; y: number };
@@ -89,15 +91,8 @@ const scaleOf = (def: string): number => projectileLookOf(def)?.scale ?? 1;
 const MAX_LYING = 12;
 /** The two probes on a body: this far either side of the strike across its front (m), and above and below it. */
 const ON_BODY = { across: 0.05, up: 0.1 } as const;
-/** A contact's burst: sparks, and how long its snap of arcs lasts (s). */
-const CONTACT = { sparks: 22, snap: 0.14 } as const;
-/** The tag confetti's colours (paper dots: yellow, white, pink, green). */
-const TAG_COLORS: readonly RGB[] = [
-  [0.72, 0.62, 0.12],
-  [0.78, 0.78, 0.74],
-  [0.7, 0.32, 0.42],
-  [0.3, 0.6, 0.3],
-];
+/** How long a contact's snap of arcs lasts (s). */
+const SNAP_TIME = 0.14;
 
 interface TaserStats {
   flying: number;
@@ -203,38 +198,17 @@ export function taserSystem(): ClientSystem {
 
   /** The shot: the camera's kick, the spark, the breath of gas and the confetti tags at the cartridge's face. */
   const shot = (ctx: ClientContext, s: Soldier, look: WireLook, x: number, y: number, z: number): void => {
-    const dx = Math.cos(s.aim);
-    const dy = Math.sin(s.aim);
     if (s.id === ctx.localId) {
-      ctx.camera.kick(-dx * look.kick, -dy * look.kick);
+      ctx.camera.kick(-Math.cos(s.aim) * look.kick, -Math.sin(s.aim) * look.kick);
       ctx.camera.shake(look.shake);
     }
-    if (!seenBy(ctx, s)({ x, y, z })) return;
-    ctx.glow.spawn({ x: x + dx * 0.02, y: y + dy * 0.02, z, life: 0.07, size: 0.07, sizeEnd: 0.12, color: look.arc, kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.05 });
-    for (let i = 0; i < 5; i++) {
-      const a = s.aim + rng.range(-0.5, 0.5);
-      const v = rng.range(2, 5);
-      ctx.glow.spawn({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.3, 0.6), life: rng.range(0.05, 0.12), size: 0.012, color: look.arc, kind: GLOW_KIND.Spark, stretch: 0.015, drag: 5 });
-    }
-    ctx.lit.spawn({ x: x + dx * 0.05, y: y + dy * 0.05, z, vx: dx * 1.2 + s.vx * 0.5, vy: dy * 1.2 + s.vy * 0.5, vz: 0.2, life: 1.1, size: 0.05, sizeEnd: 0.35, color: [0.62, 0.64, 0.66], alpha: 0.18, drag: 2.5, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
-    for (let i = 0; i < look.tags; i++) {
-      const a = s.aim + rng.range(-0.7, 0.7);
-      const v = rng.range(0.8, 3.2);
-      const life = rng.range(7, 11);
-      ctx.lit.spawn({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.2, 1.4), life, size: 0.016, color: TAG_COLORS[i % TAG_COLORS.length]!, gravity: 2.2, drag: 3.2, kind: LIT_KIND.Slab, walls: true, restitution: 0.1, friction: 0.9, angle: rng.range(0, 6.28), spin: rng.range(-18, 18), fadeIn: 1e-4, fadeOut: 1.5 });
-    }
+    if (seenBy(ctx, s)({ x, y, z })) shotFx(ctx, rng, s, look, x, y, z);
   };
 
   /** A contact's burst where a drive stun pressed in (and the snap of arcs after it). */
   const contact = (ctx: ClientContext, look: WireLook, x: number, y: number, z: number, took: boolean): void => {
-    const n = took ? CONTACT.sparks : Math.round(CONTACT.sparks / 3);
-    for (let i = 0; i < n; i++) {
-      const a = rng.range(0, 6.28);
-      const v = rng.range(1.5, 4.5);
-      ctx.glow.spawn({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 2), life: rng.range(0.1, 0.3), size: 0.013, color: look.arc, kind: GLOW_KIND.Spark, stretch: 0.02, gravity: 9.8, drag: 3, walls: true });
-    }
-    ctx.glow.spawn({ x, y, z, life: 0.12, size: took ? 0.2 : 0.1, sizeEnd: 0.05, color: look.arc, kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.1 });
-    snaps.push({ x, y, z, until: now + CONTACT.snap, look });
+    contactFx(ctx, rng, look, x, y, z, took);
+    snaps.push({ x, y, z, until: now + SNAP_TIME, look });
   };
 
   return {
@@ -278,6 +252,7 @@ export function taserSystem(): ClientSystem {
             turn: Math.atan2(e.y - cy, e.x - cx) - facing,
             z: e.z,
             bow: f?.bow ?? rng.range(-1, 1),
+            wire: f ? tetherOf(f.def) : 6,
             gun: { x: shooter?.x ?? e.x, y: shooter?.y ?? e.y, z: 1.2 },
             last: { x: cx, y: cy },
           });
@@ -292,8 +267,7 @@ export function taserSystem(): ClientSystem {
           for (let i = flying.length - 1; i >= 0; i--) if (flying[i]!.shooter === s.id) flying.splice(i, 1);
           for (const w of stuck) if (w.shooter === s.id) w.until = 0;
           const well = magAnchor(s, e.weapon);
-          if (!seenBy(ctx, s)(well)) return;
-          ctx.lit.spawn({ x: well.x, y: well.y, z: well.z, vx: Math.cos(s.aim) * 0.4 + s.vx, vy: Math.sin(s.aim) * 0.4 + s.vy, vz: -0.2, life: 20, size: 0.017, color: look.cartridge, gravity: 9.8, kind: LIT_KIND.Brick, stretch: 1.25, walls: true, restitution: 0.2, friction: 0.7, angle: s.aim + rng.range(-0.4, 0.4), spin: rng.range(-6, 6), fadeIn: 1e-4, fadeOut: 2 });
+          if (seenBy(ctx, s)(well)) spentCartridge(ctx, rng, s, look, well);
         }),
         ev.on("leave", (e) => {
           for (let i = flying.length - 1; i >= 0; i--) if (flying[i]!.shooter === e.soldierId) flying.splice(i, 1);
@@ -341,7 +315,7 @@ export function taserSystem(): ClientSystem {
           w.gun.y = at.y;
           w.gun.z = at.z;
         }
-        const far = Math.hypot(w.gun.x - body.x, w.gun.y - body.y) > 6 + SNAP;
+        const far = Math.hypot(w.gun.x - body.x, w.gun.y - body.y) > w.wire + SNAP;
         if (!flowing || !inHand || far) unstick(ctx, i);
       }
       for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i]!.until <= now) snaps.splice(i, 1);
@@ -392,7 +366,7 @@ export function taserSystem(): ClientSystem {
         if (!bays(s, w.item)) continue;
         probesIn(w);
         const len = Math.hypot(body.x - gunA.x, body.y - gunA.y);
-        const sag = w.look.sag * Math.min(1, len / 6);
+        const sag = w.look.sag * Math.min(1, len / w.wire);
         const seen = seenBy(ctx, s);
         stats.pieces += drawHanging(ctx.lit, w.look, gunA, endA, w.bow, sag, 1, seen);
         stats.pieces += drawHanging(ctx.lit, w.look, gunB, endB, -w.bow * 0.7, sag * 1.1, 1, seen);
