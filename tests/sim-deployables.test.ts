@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { MINES } from "../src/sim/content";
+import { ITEMS, MINES } from "../src/sim/content";
 import { MINE, mines, type MineEntity } from "../src/sim/deployables/mine";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { knows } from "../src/sim/deployables/spotting";
@@ -256,17 +256,25 @@ describe("who knows where a mine is", () => {
 });
 
 describe("how many a soldier keeps out", () => {
-  test("AP mines: three at most, a fourth takes the oldest's place", () => {
+  test("no cap (the playtest): as many as it carries — with infinite ammo, five AP mines all stay out", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = sapper(sim, "ap-mine", 5, 4.5);
     const placed: number[] = [];
-    for (const x of [5, 7.5, 10, 12.5]) {
+    for (const x of [5, 7.5, 10, 12.5, 15]) {
       s.x = x;
       placed.push(plant(sim, s, 0, 1, 1.6).id);
       hold(sim, s.id, cmd(), 0.6);
     }
-    expect(mines(sim).map((m) => m.id)).toEqual(placed.slice(1));
+    expect(mines(sim).map((m) => m.id)).toEqual(placed);
     expect(held(s)!.def).toBe("ap-mine");
+  });
+
+  test("no cap on tripwires or AT mines either; the mines' 2 m spacing still holds", () => {
+    for (const d of ["ap-mine", "at-mine", "tripwire", "satchel"]) {
+      const f = ITEMS.get(d).fire;
+      expect(f && "maxOwned" in f ? f.maxOwned : undefined).toBeUndefined();
+    }
+    for (const d of MINES.all) expect(d.spacing).toBe(2);
   });
 
   test("every mine definition resolves: its payload, its trigger, a kind that places it", () => {

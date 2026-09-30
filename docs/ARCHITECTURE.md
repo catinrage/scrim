@@ -546,7 +546,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   (magazines that refill while not fired); channels (`Soldier.busy`: a consumable used, a deployable placed, a
   toggle's time — the hands busy, cancelled by letting go, a switch, a drop or death); `consume` (heal — over time
   as `mending` —, cleanse by tag, refill reserves), `deploy` (an entity kind's `deploy` factory at a spot on the
-  floor, ahead or on a wall; `maxOwned`) and `detonate` (every entity of a kind the soldier owns, through the kind's
+  floor, ahead or on a wall; `maxOwned` where a kind keeps a cap — the drone, the ammo box; mines have none) and `detonate` (every entity of a kind the soldier owns, through the kind's
   `detonate`). `carryItems` runs heat, spin, regen and batteries after the hands each tick. Details and the recipes
   for the items of phases 3–6: foundation §5.2 P3c.
 - **Seats and mounts** (Phase 7 emplacements, [tracks/emplacements.md](tracks/emplacements.md), `src/sim/seats/`):

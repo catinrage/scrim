@@ -107,7 +107,7 @@ export function plantStep(ctx: SimContext, s: Soldier, b: BotBrain, target: Sold
   b.plantWait = BOT_MINES.every;
   const action = mineAction(it)!;
   const out = owned(ctx, s, action);
-  if (out >= action.maxOwned) return null;
+  if (action.maxOwned !== undefined && out >= action.maxOwned) return null;
   const h = headingOf(s);
   if (!chokeAt(ctx, s.x, s.y, h)) return null;
   const px = s.x + Math.cos(h) * BOT_MINES.placeAt;

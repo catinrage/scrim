@@ -25,6 +25,9 @@
  * - **Flare** (a grenade, key 4): thrown lit, it burns red for 40 s where it
  *   comes to rest — the areas' `flare` (content/areas.ts: its light, and by
  *   night the thrower's enemies in it spotted for the team).
+ *
+ * No cap on how many a soldier has out (the user's playtest): it plants and
+ * throws as many as it carries — mines only never within 2 m of another.
  */
 import type { ResistanceProfile } from "../damage/types";
 import type { MineDef } from "../deployables/types";
@@ -203,7 +206,7 @@ export const AP_MINE_ITEM: ItemDef = {
   drawTime: 0.5,
   stack: 3,
   aim: "floor",
-  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 0.5, time: 1.5, maxOwned: 3 },
+  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 0.5, time: 1.5 },
   bot: { range: 0, fireRange: 0, burst: [1, 1], role: "mine" },
 };
 
@@ -216,7 +219,7 @@ export const AT_MINE_ITEM: ItemDef = {
   drawTime: 0.7,
   stack: 2,
   aim: "floor",
-  fire: { kind: "deploy", entity: "mine", def: "at-mine", place: "floor", reach: 0.55, time: 2, maxOwned: 2 },
+  fire: { kind: "deploy", entity: "mine", def: "at-mine", place: "floor", reach: 0.55, time: 2 },
 };
 
 export const TRIPWIRE_ITEM: ItemDef = {
@@ -228,7 +231,7 @@ export const TRIPWIRE_ITEM: ItemDef = {
   drawTime: 0.5,
   stack: 2,
   aim: "chest",
-  fire: { kind: "deploy", entity: "mine", def: "tripwire", place: "wall", reach: 1.6, time: 1.2, maxOwned: 2 },
+  fire: { kind: "deploy", entity: "mine", def: "tripwire", place: "wall", reach: 1.6, time: 1.2 },
 };
 
 export const SATCHEL_ITEM: ItemDef = {
@@ -240,7 +243,7 @@ export const SATCHEL_ITEM: ItemDef = {
   drawTime: 0.6,
   stack: 5,
   aim: "floor",
-  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7, maxOwned: 5 },
+  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7 },
   alt: { kind: "detonate", entity: "projectile" },
 };
 

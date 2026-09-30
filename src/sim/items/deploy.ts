@@ -16,8 +16,9 @@
  * `reach`, at WALL_Z. No spot, nothing starts (or, the soldier having turned
  * meanwhile, nothing is placed and nothing used). The kind may refuse a spot
  * (`EntityKindDef.refuse`: a mine too close to another) — refused, nothing
- * starts and `deployRefused` says why. A soldier keeps at most `maxOwned` of
- * a kind out: another takes the oldest's place (`entityEnd` "replaced").
+ * starts and `deployRefused` says why. With a `maxOwned`, a soldier keeps at
+ * most that many of a kind out (the drone, the ammo box): another takes the
+ * oldest's place (`entityEnd` "replaced"); mines have none.
  */
 import type { SimContext } from "../context";
 import { TILES_ONLY, traceLine } from "../hitscan";
@@ -75,13 +76,15 @@ function kindFor(action: DeployAction): EntityKindDef & Required<Pick<EntityKind
   return kind as EntityKindDef & Required<Pick<EntityKindDef, "deploy">>;
 }
 
-/** Place one of `item` where its action says, if there is a spot still: the oldest gives way past `maxOwned`. */
+/** Place one of `item` where its action says, if there is a spot still: the oldest gives way past `maxOwned`, if any. */
 function place(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, action: DeployAction): void {
   const at = deploySpot(ctx, s, action);
   if (!at || deployRefusal(ctx, s, action, at) !== null) return;
   const kind = kindFor(action);
-  const out = ctx.world.all(kind).filter((e) => e.owner === s.id);
-  for (let i = 0; i <= out.length - Math.max(1, action.maxOwned); i++) ctx.world.remove(out[i]!, "replaced");
+  if (action.maxOwned !== undefined) {
+    const out = ctx.world.all(kind).filter((e) => e.owner === s.id);
+    for (let i = 0; i <= out.length - Math.max(1, action.maxOwned); i++) ctx.world.remove(out[i]!, "replaced");
+  }
   const e = kind.deploy(ctx, s, action.def, at);
   ctx.emit("deploy", { soldierId: s.id, item: def.id, entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, angle: e.angle });
   useUp(ctx, s, item, def.drawTime);
