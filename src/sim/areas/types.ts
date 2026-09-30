@@ -128,6 +128,9 @@ export interface AreaDef {
   readonly damp?: AreaDamp;
   /** At once, of this definition; the oldest ends first (smoke: MAX_SMOKES, the GPU's budget). */
   readonly max: number;
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
+  /** m: how far its light shows a soldier in the dark (× its strength; a line from it must reach): a flare, a fire. */
+  readonly light?: number;
 }
 
 /**

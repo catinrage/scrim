@@ -30,9 +30,10 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `W A S D` | Move (world-aligned) |
 | Mouse | Aim; the camera leans toward the cursor |
 | Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
-| Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab |
+| Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab, the machete's overhead chop; with a riot shield up and a pistol that has no second function (a P250, a Desert Eagle) or bare hands, the shield's bash |
+| `V` | The riot shield: bring it up; with it up, bash (a shove that dazes) |
 | `R` | Reload |
-| `1` `2` `3` `4` | Primary, sidearm, knife, grenades (`4` again cycles HE, flash, smoke) |
+| `1` `2` `3` `4` | Primary, sidearm, melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke) |
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
 | `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |

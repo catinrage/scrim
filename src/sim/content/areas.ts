@@ -49,6 +49,7 @@ export const FIRE_AREA = {
   spread: { creep: 0.15, reach: 1.3, surfaces: { wood: 1, cloth: 1, earth: 0.35 } },
   damp: { life: 1.5, strength: 0.6 },
   max: 8,
+  light: 5,
 } as const satisfies AreaDef;
 
 /**
@@ -67,6 +68,7 @@ export const FIRE_PATCH_AREA = {
   smotheredBy: { area: "smoke", rate: 6 },
   damp: { life: 2, strength: 0.7 },
   max: 32,
+  light: 2.5,
 } as const satisfies AreaDef;
 
 /**
@@ -106,6 +108,7 @@ export const FLARE_AREA = {
   pool: true,
   apply: { status: "spotted", dose: 1, hold: 0.6, every: 0.5, z0: 0.3, z1: 1.2, reach: 7, who: "hostile", dark: 0.5 },
   max: 8,
+  light: 7,
 } as const satisfies AreaDef;
 
 /**

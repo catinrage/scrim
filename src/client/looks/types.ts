@@ -40,7 +40,7 @@ export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "lmg" | "hi
  * launcher's round fetched from the back and pushed into its muzzle, the
  * hammer cocked (`muzzle`: client/rig/reload-muzzle.ts).
  */
-export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle";
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle" | "refuel";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
 /**
@@ -439,6 +439,8 @@ export interface SawLook {
   readonly shake: number;
   /** How fast its chain runs at full revs (m/s, as drawn). */
   readonly chain: number;
+  /** The can its refuel pours from (a model drawn in the off hand). */
+  readonly can?: ModelId;
 }
 
 /** A riot shield (client/systems/shield-fx.ts): what blows leave on it and throw off it. */

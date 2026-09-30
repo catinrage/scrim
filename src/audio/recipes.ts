@@ -7,7 +7,8 @@ import { CUE_INFO, type Cue, type CueName } from "./cues";
 import type { RoomEcho } from "./echoes";
 import type { AudioCore, Voice } from "./engine";
 import type { Placement } from "./spatial";
-import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
+import { cycle, dryfire, draw, reload, shot } from "./synth-guns";
+import { block, swing } from "./synth-melee";
 import { charge, toggle } from "./synth-mechanics";
 import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
@@ -45,7 +46,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   shot,
   cycle,
   casing,
-  melee,
+  melee: swing,
   impact,
   ricochet,
   bodyHit,
@@ -74,6 +75,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   rustle,
   charge,
   toggle,
+  block,
   overheat,
   portal,
   // appended (the emplacements)

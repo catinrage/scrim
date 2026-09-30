@@ -7,6 +7,7 @@
  */
 import type { Recipe } from "./synth-kit";
 import { between, wobble } from "./synth-kit";
+import { shieldRaise } from "./synth-melee";
 
 /** A revolver's hammer coming back over the charge (0.4 s): the trigger's take-up, the sear's ratchet, the cock. */
 export const charge: Recipe = (c, out, t, cue) => {
@@ -33,6 +34,11 @@ const RIDGES = 6;
  */
 export const toggle: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
+  // A riot shield brought up off the back (Phase 4: audio/synth-melee.ts).
+  if (cue.variant === "shield") {
+    shieldRaise(c, out, t, g);
+    return;
+  }
   if (cue.variant === "turn") {
     // A steel can turned on its thread, a wrist's turn at a time: a low gritty purr of metal on metal rising a little
     // as it turns, the thread's ridges ticking by under it, the hollow can ringing faintly; between turns the hand

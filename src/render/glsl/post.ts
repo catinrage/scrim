@@ -70,7 +70,7 @@ uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y 
 uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), scope blur 0..1
 uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
 uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
-uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare, 0, 0
+uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight), 0
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -90,6 +90,12 @@ vec3 aces(vec3 x) {
 
 /** Night vision's gain: how much the tube amplifies the light (a dark night street reads, a lamp saturates). */
 #define NV_GAIN 7.0
+/**
+ * Its extra gain on a darker night (uPost8.z, the moonlight: client/systems/sky.ts) works like the tube's automatic
+ * gain: whole on the dark, fading out above this amplified level, so a moonless street reads as under a full moon
+ * while the lamps' pools do not swell into a white-out.
+ */
+#define NV_KNEE 0.35
 /** Gas in the eyes: the blur at full (as a share of the scope's widest) and how far the tears warp the edges. */
 #define GAS_BLUR 0.5
 #define GAS_TEARS 0.012
@@ -113,7 +119,9 @@ vec3 scopeBlur(vec2 uv, float amount) {
 vec3 nightVision(vec3 hdr, vec2 vv) {
   float lum = dot(hdr, vec3(0.2126, 0.7152, 0.0722));
   // The intensifier's response: the dark lifted, the bright compressed, contrast kept (shadows stay shadows).
-  float amp = pow(1.0 - exp(-lum * NV_GAIN), 1.35);
+  float x = lum * NV_GAIN;
+  x *= pow(max(uPost8.z, 1.0), NV_KNEE / (NV_KNEE + x));
+  float amp = pow(1.0 - exp(-x), 1.35);
   ivec2 px = ivec2(gl_FragCoord.xy);
   int f = int(TIME * 60.0);
   float n = hash1(px + ivec2(f * 97, f * 61)) - 0.5;

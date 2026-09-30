@@ -44,7 +44,8 @@ import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
 import { links } from "../sim/portals/transit";
 import { StatusSounds } from "./status-sounds";
-import { lookOf } from "../client/looks";
+import { EngineLoops } from "./engine-loops";
+import { lookOf, strikesOnAndOn } from "../client/looks";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
 
 /** A spinning gun's loops are judged for walls from its height at the hip (m). */
@@ -52,6 +53,8 @@ const SPIN_Z = 1.0;
 
 /** An item's spin voice (its look's), if it spins. */
 const spinVoiceOf = (item: string) => lookOf(item)?.sound.spin;
+/** An item's engine voice (its look's: a chainsaw's), if it has one. */
+const engineVoiceOf = (item: string) => lookOf(item)?.sound.engine;
 
 /** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
 const TAIL_DUCK = 0.35;
@@ -93,6 +96,8 @@ export class AudioDirector implements CueWorld {
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
   private readonly playCue = (cue: Cue): void => void this.play(cue);
+  /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
+  readonly engines = new EngineLoops(this.core);
   /** Context time of the last frame (the loops' quiet timers). */
   private lastFrame = 0;
   /** Rockets tearing past the listener (Phase 5). */
@@ -157,6 +162,7 @@ export class AudioDirector implements CueWorld {
   dispose(): void {
     this.detach();
     this.spins.stopAll();
+    this.engines.stopAll();
     this.fires.stopAll();
     this.ambience.stop();
     this.ringing.stop();
@@ -201,6 +207,8 @@ export class AudioDirector implements CueWorld {
       this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
       this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
     }
+    // A running saw's teeth in a body or a wall: its engine bogs and chatters.
+    if (type === "hit" || type === "impact") this.bite(type, payload as SimEventMap["hit"] | SimEventMap["impact"]);
     if (type === "stream") this.fires.onStream((payload as SimEventMap["stream"]).soldierId, this.game?.sim.state.time ?? 0);
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
@@ -310,6 +318,7 @@ export class AudioDirector implements CueWorld {
     this.core.stopAll();
     this.deployables.stop();
     this.spins.stopAll();
+    this.engines.stopAll();
     this.fires.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
@@ -364,6 +373,15 @@ export class AudioDirector implements CueWorld {
     // What burns: the fires' roar and crackle, the flamethrowers' pilots and roar (Phases 4–5).
     if (!game.paused) this.fires.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
+    this.engines.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, engineVoiceOf);
+  }
+
+  /** A blow from a running saw (its fire style's `continuous`): its engine hears what the teeth are in. */
+  private bite(type: "hit" | "impact", e: SimEventMap["hit"] | SimEventMap["impact"]): void {
+    const source = "source" in e ? e.source : e.weapon;
+    if (!strikesOnAndOn(source)) return;
+    const by = "attackerId" in e ? e.attackerId : e.soldierId;
+    this.engines.onBite(by, type === "hit" ? "flesh" : "wall", this.game?.sim.state.time ?? 0);
   }
 
   /** A wall between (x, y) (a gunner, its gun at the hip) and the listener's ears. */

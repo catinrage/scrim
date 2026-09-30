@@ -499,6 +499,9 @@ export interface Passive {
   // appended (foundation P3c)
   /** s of battery back per second while off (absent: it never recharges by itself). */
   readonly recharge?: number;
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
+  /** Its wearer sees in the dark while it is on (night vision): no dark-sight range limits it. */
+  readonly darkSight?: boolean;
 }
 
 /**
@@ -564,6 +567,12 @@ export interface BotHints {
    * (sim/bot-launchers.ts).
    */
   readonly splash?: { readonly group: number; readonly radius: number };
+  // appended (Phase 4: melee)
+  /**
+   * A blade a bot charges with (m: a chainsaw): within this distance of its foe it takes it up over its guns, runs
+   * straight at it with the throttle open — screaming as it comes — and cuts on contact.
+   */
+  readonly charge?: number;
   // appended (Phase 4: the flamethrower)
   /**
    * A close-in weapon: with a target this near (m, centre to centre), a bot takes it up over the weapons ranked above

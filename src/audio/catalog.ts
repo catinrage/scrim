@@ -10,6 +10,7 @@ import { PISTOL_SOUNDS } from "./catalog-pistols";
 import { EQUIPMENT_SOUNDS } from "./catalog-equipment";
 import { DEPLOYABLE_SOUNDS } from "./catalog-deployables";
 import { LAUNCHER_SOUNDS } from "./catalog-launchers";
+import { MELEE_SOUNDS } from "./catalog-melee";
 import { FIRE_GAS_SOUNDS } from "./catalog-fire-gas";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
@@ -142,6 +143,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...DEPLOYABLE_SOUNDS,
   // The launchers (Phase 5): their launches, reloads, a rocket passing, their blasts (catalog-launchers.ts).
   ...LAUNCHER_SOUNDS,
+  // Phase 4's blades and shield (catalog-melee.ts).
+  ...MELEE_SOUNDS,
   // Fire and gas (Phases 4–5): a Molotov lit and bursting, a gas canister venting, a flamethrower's burst (catalog-fire-gas.ts).
   ...FIRE_GAS_SOUNDS,
 ];

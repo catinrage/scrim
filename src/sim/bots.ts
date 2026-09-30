@@ -41,7 +41,7 @@ import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
 import { visibleEnemy } from "./bot-senses";
-import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
@@ -266,6 +266,9 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pressing = shooting && !melee && (backup(arms) !== null || shielded);
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing || shielded ? BUTTON.Walk : 0;
+  // Charging with a blade made for it (a chainsaw: sim/bot-arms.ts): straight at its foe, the throttle open all along.
+  const charge = reacted && s.hand === arms.charger?.uid && charging(s, arms, dist);
+  if (charge && st.rules.botsFire) buttons |= BUTTON.Fire;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
@@ -273,7 +276,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
   const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
   return {
-    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    move: hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee),
