@@ -32,9 +32,9 @@ import { carryItems } from "./carry";
 import { RUNNING, stepChannel } from "./channel";
 import { fireOf } from "./modes";
 import { toggleWorn } from "./toggle";
+import { pressGadget } from "./gadget";
 import { spinFed, spinHeld, spinStep } from "./spin";
 import { useGadget } from "../melee/gadget";
-import { altTaken } from "../melee/shield";
 import { held, heldDef, type ItemInstance } from "./inventory";
 import type { ItemDef } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
@@ -53,6 +53,8 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   handleSwitching(ctx, s, cmd);
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
+  // V: the detonators carried, whatever is in hand (sim/items/gadget.ts: a satchel's remote).
+  if (pressedNow(cmd.buttons, prev, BUTTON.Gadget)) pressGadget(ctx, s);
   // A channel under way runs its time — done, what it does happens (its behaviour's `finish`) —; free hands may toggle
   // worn equipment (sim/items/channel.ts, toggle.ts).
   const channel = stepChannel(ctx, s, cmd);
@@ -107,8 +109,8 @@ export function useHeld(
   const fire = button(fireButton, cmd, prev, BUTTON.Fire, cycling);
   const alt = button(altButton, cmd, prev, BUTTON.Alt, cycling);
   const onAlt = def.alt ? behaviourOf(def.alt) : null;
-  // An Alt that acts on its press (a zoom, a toggle), with the item up and not reloading (not while a raised shield has Alt).
-  if (def.alt && onAlt?.onPress && alt.pressed && ready(h) && !(w.soldier !== null && altTaken(w.soldier))) {
+  // An Alt that acts on its press (a zoom, a toggle), with the item up and not reloading.
+  if (def.alt && onAlt?.onPress && alt.pressed && ready(h)) {
     onAlt.use(ctx, w, item, def, def.alt, alt);
     // It took the hands for a while (a toggle's channel): nothing more this tick.
     if (w.soldier?.busy) return false;
@@ -122,7 +124,8 @@ export function useHeld(
     if (!fireBehaviour.onPress) fired = fireBehaviour.use(ctx, w, item, def, onFire, fire);
     else if (fire.pressed && ready(h)) fireBehaviour.use(ctx, w, item, def, onFire, fire);
   }
-  // Alt's own action (the knife's stab) only while Fire is up and did nothing — and not while a raised shield has Alt (its bash).
-  if (fired || fire.held || !def.alt || !onAlt || onAlt.onPress || (w.soldier !== null && altTaken(w.soldier))) return fired;
+  // Alt's own action (the knife's stab) only while Fire is up and did nothing. (An item with no Alt of its own lends
+  // it to a raised riot shield's bash: sim/melee/gadget.ts.)
+  if (fired || fire.held || !def.alt || !onAlt || onAlt.onPress) return fired;
   return onAlt.use(ctx, w, item, def, def.alt, alt);
 }

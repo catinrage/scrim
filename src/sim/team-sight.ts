@@ -15,6 +15,10 @@
  * - **by a device**: an enemy wearing a `spotted` status that a member dosed
  *   (a drone, a flare: later), for as long as it lasts.
  *
+ * On a dark night (the sandbox's moonlight: `rules.gloom`) an enemy past the
+ * dark-sight range is seen by eye only while it is lit (sim/dark-sight.ts
+ * `seenInDark`; `stepLight` judges who is lit first, once a tick).
+ *
  * The team remembers where and when it last saw each enemy it has seen in
  * that enemy's present life (`state.sightings`, sorted by team, then id); a
  * respawn is a new body nobody has seen. Each change is announced
@@ -31,6 +35,7 @@ import { botView, inBotView, type BotView } from "./bot-senses";
 import { bodyThrough, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
 import type { SimContext } from "./context";
+import { seenInDark, stepLight } from "./dark-sight";
 import { blindness } from "./damage/status";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
@@ -67,18 +72,23 @@ export const teamSees = (state: Readonly<SimState>, team: number, id: number): b
 
 /**
  * Soldier `a` has `b` in view: on its screen (shrunk by a whiteout), within
- * the weather's visibility. The line of sight is the caller's (one per pair).
+ * the weather's visibility, made out in the dark (sim/dark-sight.ts). The
+ * line of sight is the caller's (one per pair).
  */
 export function inView(state: Readonly<SimState>, a: Readonly<Soldier>, b: Readonly<Soldier>): boolean {
   const scale = sightScale(blindness(a));
   if (scale <= 0) return false;
-  return inBotView(a, state.rules, b.x, b.y, scale) && withinVisibility(state.rules, b.x - a.x, b.y - a.y);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return inBotView(a, state.rules, b.x, b.y, scale) && withinVisibility(state.rules, dx, dy) && seenInDark(state.rules, a, b, dx, dy);
 }
 
 /** The tick's team sight: who sees whom, the `spotted` statuses, then the records' changes announced. */
 export function stepTeamSight(ctx: SimContext): void {
   const st = ctx.state;
   const now = st.time;
+  // Who shows in the dark this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
+  stepLight(ctx);
   forgetStale(st);
   const list = st.soldiers;
   for (let i = 0; i < list.length; i++) {
@@ -121,7 +131,10 @@ function seenThroughPortals(ctx: SimContext, now: number): void {
     for (const b of st.soldiers) {
       if (!b.alive || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
       const l = bodyThrough(ctx.map, ctx.world.sightBlockers(), pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
-      if (l && withinVisibility(st.rules, spotX(l.from) - a.x, spotY(l.from) - a.y)) mark(st, a.team, b, a.id, now);
+      if (!l) continue;
+      const dx = spotX(l.from) - a.x;
+      const dy = spotY(l.from) - a.y;
+      if (withinVisibility(st.rules, dx, dy) && seenInDark(st.rules, a, b, dx, dy)) mark(st, a.team, b, a.id, now);
     }
   }
 }

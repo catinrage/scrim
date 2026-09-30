@@ -38,6 +38,7 @@ import { modeHudOf } from "../client/looks/mode-huds";
 import { respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
+import { deployHint } from "./deploy-hint";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { targetingModel } from "./targeting-model";
@@ -51,6 +52,7 @@ import { SandboxPanel } from "./sandbox-panel";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
+import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 
 /** Seconds of play before the key reminder fades. */
@@ -76,6 +78,8 @@ export class GameUi {
   readonly panel: SandboxPanel;
   /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
   readonly channel: ChannelBar;
+  /** A gun's mode changed: its name under the crosshair (the Arsenal polish). */
+  readonly callout: ModeCallout;
   readonly statuses: StatusRow;
   readonly worn: WornRow;
   layer: Layer = "none";
@@ -121,6 +125,7 @@ export class GameUi {
     this.feed = new KillFeed(root);
     this.mode = new ModeHudView(root);
     this.crosshair = new Crosshair(root);
+    this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
     this.targeting = new TargetingView(root, ctx.sim, () => ctx.sim.soldier(ctx.localId)?.team ?? null);
     this.scoreboard = new Scoreboard(root, mapName);
@@ -231,7 +236,7 @@ export class GameUi {
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
       this.hud.render(model, {
-        hint: me.alive ? this.pickupHint(ctx, me) : "",
+        hint: me.alive ? this.pickupHint(ctx, me) || deployHint(ctx.sim, me) : "",
         hintFade: glare,
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
@@ -262,7 +267,7 @@ export class GameUi {
     };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => s.id !== ctx.localId && (friend(s) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s))),
+      (s) => s.id !== ctx.localId && (friend(s) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
       (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),
@@ -275,6 +280,7 @@ export class GameUi {
 
   dispose(): void {
     this.channel.dispose();
+    this.callout.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();
@@ -373,7 +379,7 @@ export class GameUi {
     const p = ctx.camera.worldToScreen(s.x, s.y, aspect, AIM_HEIGHT);
     const half = 0.5 * scale;
     if (Math.abs(p.x - 0.5) > half || Math.abs(p.y - 0.5) > half || !scopeShows(out.post, p.x, p.y, aspect)) return false;
-    return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s)) && this.smokeVeil(ctx, friendly(ctx.sim.state, me, s), s.x, s.y) > 0;
+    return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) && this.smokeVeil(ctx, friendly(ctx.sim.state, me, s), s.x, s.y) > 0;
   }
 
   private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: Soldier | undefined, w: number, h: number): void {

@@ -31,6 +31,12 @@ export interface FireStyle {
    * Absent: every round.
    */
   readonly every?: { readonly light: number; readonly casing: number; readonly puff: number; readonly sound: number };
+  // appended (Phase 4: the chainsaw)
+  /**
+   * Its blows come every pulse (a chainsaw's teeth): the effects and the audio show and sound them as a stream —
+   * sparks, a spray, the engine bogging down (client/systems/melee-fx.ts, audio/engine-loops.ts) — not one by one.
+   */
+  readonly continuous?: boolean;
 }
 
 export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
@@ -52,7 +58,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   deploy: { muzzleSparks: 0, pellets: false, strike: "none" },
   none: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Phase 4) A chainsaw: a blade that runs — it cuts as a blade, it never swings.
-  saw: { muzzleSparks: 0, pellets: false, strike: "blade" },
+  saw: { muzzleSparks: 0, pellets: false, strike: "blade", continuous: true },
   // A riot shield's bash: a shove with the plate, a blunt blow.
   shield: { muzzleSparks: 0, pellets: false, strike: "blunt" },
   // (Phase 4) A laser rifle's beam: nothing out of its muzzle but the beam (client/systems/beams.ts draws it, its

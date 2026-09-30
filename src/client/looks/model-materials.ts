@@ -23,6 +23,7 @@ function mat(id: string, albedo: readonly [number, number, number], o: Partial<O
     wearTo: o.wearTo ?? albedo,
     glow: o.glow ?? NONE,
     grain: o.grain ?? 0,
+    ...(o.clear !== undefined ? { clear: o.clear } : {}),
   };
 }
 
@@ -96,13 +97,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   // at its edges; a chainsaw's orange housing (tough paint that chips to grey plastic); a saw chain's steel, dark with
   // bright cutters; clear polycarbonate (a riot shield: see-through, glinting, a cool tint), and a clearer window;
   // stencil white; a crack's frosted white (a jerry can's red enamel is the medkit's paint-red).
-  mat("blade-black", rgb(0.055, 0.056, 0.06), { spec: 0.7, gloss: 36, finish: "metal", wear: 0.5, wearTo: rgb(0.46, 0.47, 0.49), grain: 260 }),
+  mat("blade-black", rgb(0.045, 0.046, 0.05), { spec: 0.3, gloss: 16, finish: "paint", wear: 0.55, wearTo: rgb(0.5, 0.51, 0.53) }),
   mat("saw-orange", rgb(0.78, 0.23, 0.035), { spec: 0.45, gloss: 32, finish: "paint", wear: 0.3, wearTo: rgb(0.22, 0.2, 0.19) }),
-  mat("chain", rgb(0.2, 0.205, 0.215), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.6, wearTo: rgb(0.62, 0.63, 0.66), grain: 400 }),
-  mat("polycarb", rgb(0.5, 0.58, 0.64), { spec: 1.9, gloss: 150, finish: "glass", glow: rgb(0.05, 0.06, 0.08), clear: 0.8 }),
+  mat("chain", rgb(0.1, 0.1, 0.11), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.7, wearTo: rgb(0.7, 0.71, 0.74), grain: 400 }),
+  mat("polycarb", rgb(0.66, 0.76, 0.84), { spec: 1.9, gloss: 150, finish: "glass", glow: rgb(0.07, 0.09, 0.12), clear: 0.64 }),
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
-  mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  mat("crack", rgb(0.94, 0.97, 1.0), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.14, 0.15, 0.17), clear: 0.12 }),
   // (Phase 4: the laser rifle, client/looks/laser/) A sci-fi rifle's shell: graphite composite, dark blue-grey with a
   // satin sheen, worn to a paler grey at its edges; the beam's emerald — its lens, coils and conduits glowing —; and its
   // energy cell, a thick glass tube with the charge glowing green inside.

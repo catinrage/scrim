@@ -70,7 +70,7 @@ uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y 
 uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), scope blur 0..1
 uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
 uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
-uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare, 0, 0
+uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight), 0
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -90,6 +90,12 @@ vec3 aces(vec3 x) {
 
 /** Night vision's gain: how much the tube amplifies the light (a dark night street reads, a lamp saturates). */
 #define NV_GAIN 7.0
+/**
+ * Its extra gain on a darker night (uPost8.z, the moonlight: client/systems/sky.ts) works like the tube's automatic
+ * gain: whole on the dark, fading out above this amplified level, so a moonless street reads as under a full moon
+ * while the lamps' pools do not swell into a white-out.
+ */
+#define NV_KNEE 0.35
 /** Gas in the eyes: the blur at full (as a share of the scope's widest) and how far the tears warp the edges. */
 #define GAS_BLUR 0.5
 #define GAS_TEARS 0.012
@@ -113,7 +119,9 @@ vec3 scopeBlur(vec2 uv, float amount) {
 vec3 nightVision(vec3 hdr, vec2 vv) {
   float lum = dot(hdr, vec3(0.2126, 0.7152, 0.0722));
   // The intensifier's response: the dark lifted, the bright compressed, contrast kept (shadows stay shadows).
-  float amp = pow(1.0 - exp(-lum * NV_GAIN), 1.35);
+  float x = lum * NV_GAIN;
+  x *= pow(max(uPost8.z, 1.0), NV_KNEE / (NV_KNEE + x));
+  float amp = pow(1.0 - exp(-x), 1.35);
   ivec2 px = ivec2(gl_FragCoord.xy);
   int f = int(TIME * 60.0);
   float n = hash1(px + ivec2(f * 97, f * 61)) - 0.5;
@@ -129,10 +137,23 @@ vec3 nightVision(vec3 hdr, vec2 vv) {
   return phos;
 }
 
+/** Where the scene is this covered by what is drawn over the world (its alpha), the heat haze leaves it be. */
+#define HAZE_KEEP_FROM 0.02
+#define HAZE_KEEP_FULL 0.35
+
 void main() {
   vec2 uv = vUv;
-  vec2 shock = texture(uShock, uv).rg;
+  vec4 shocks = texture(uShock, uv);
+  vec2 shock = shocks.rg;
   uv += shock;
+  // The heat haze (noon over the sand, a fire's, a blast's) shimmers the ground only. What lies or stands on it — all
+  // that is drawn over the world, whose coverage is the scene's alpha (the world's own pass writes none) — stays
+  // crisp where it is (a gun lying on the sand, a body, a grenade), and the ground beside it never borrows its pixels.
+  vec2 haze = shocks.ba;
+  if (dot(haze, haze) > 1e-12) {
+    float over = max(textureLod(uScene, uv, 0.0).a, textureLod(uScene, uv + haze, 0.0).a);
+    uv += haze * (1.0 - smoothstep(HAZE_KEEP_FROM, HAZE_KEEP_FULL, over));
+  }
   // Gas in the eyes (P7d): tears warp the view toward its edges, rippling.
   if (uPost7.w > 0.001) {
     vec2 vc = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
@@ -279,7 +300,9 @@ void main() {
 /**
  * Screen-space displacement from explosion shockwaves (rings) and heat haze
  * (blobs, plus the global noon shimmer), rendered at quarter resolution.
- * Output: rg = uv offset.
+ * Output: rg = the rings' uv offset (it warps everything), ba = the haze's (it
+ * shimmers the ground only: the composite keeps what is drawn over the world
+ * crisp).
  */
 export const SHOCK_FS = /* glsl */ `${HEADER}
 ${NOISE}
@@ -288,6 +311,7 @@ out vec4 outColor;
 void main() {
   vec2 p = floorAtNdc(vNdc);
   vec2 off = vec2(0.0);
+  vec2 haze = vec2(0.0);
   int n = min(SHOCK_COUNT, MAX_SHOCKS);
   for (int i = 0; i < n; i++) {
     vec4 A = uShockA[i];
@@ -303,14 +327,15 @@ void main() {
       float k = 1.0 - smoothstep(0.0, A.z, d);
       if (k <= 0.0) continue;
       vec2 q = p * 3.0 + vec2(0.0, -TIME * 2.2);
-      off += vec2(gnoise(q), gnoise(q + 17.0)) * k * A.w * 0.05;
+      haze += vec2(gnoise(q), gnoise(q + 17.0)) * k * A.w * 0.05;
     }
   }
   if (uEnv.w > 0.0) {
     vec2 q = p * 1.7 + vec2(TIME * 0.4, -TIME * 1.1);
-    off += vec2(gnoise(q), gnoise(q + 9.0)) * uEnv.w * 0.012;
+    haze += vec2(gnoise(q), gnoise(q + 9.0)) * uEnv.w * 0.012;
   }
   // World metres → uv (screen y runs opposite to world y).
-  outColor = vec4(off.x / (2.0 * uCam.z), -off.y / (2.0 * uCam.w), 0.0, 1.0);
+  vec2 toUv = vec2(1.0 / (2.0 * uCam.z), -1.0 / (2.0 * uCam.w));
+  outColor = vec4(off * toUv, haze * toUv);
 }
 `;

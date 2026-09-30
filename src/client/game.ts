@@ -23,6 +23,8 @@ import { aimedItem } from "./mounts";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
+import { SubViews } from "./sub-views";
+import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
 import { Interpolator, type Pose } from "./interpolate";
 import { FixedStep } from "./loop";
@@ -33,8 +35,9 @@ import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
+import { aimAtMine } from "./aim-deployed";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
-import { darkness } from "./sky";
+import { darkness, gloomAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
@@ -135,6 +138,8 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     botFlashlights: flashlightsAt(s.timeOfDay),
     // How dark it is (foundation P5: what a flare shows, sim/areas/apply.ts).
     dark: darkness(s.timeOfDay),
+    // How dark the night is past the lights (the moonlight): who is seen in the dark (sim/dark-sight.ts).
+    gloom: gloomAt(s.timeOfDay, s.moonlight),
     // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
     botViewHalfHeight: s.viewHeight / 2,
     botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
@@ -157,6 +162,8 @@ export class Game implements ClientContext {
   readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
   /** The weather: eased toward the settings' pick on game time; its rules are pushed into the sim (followWeather). */
   readonly weather = new WeatherState();
+  /** Views rendered besides the camera's this frame: portals' windows (the portal gun, client/sub-views.ts). */
+  readonly subViews = new SubViews();
   localId = -1;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
@@ -182,12 +189,16 @@ export class Game implements ClientContext {
   /** Scoped: the camera's push axis, and the aim kept away from the player (client/scope-aim.ts). */
   private readonly scopeAim = new ScopeAim();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  /** The move keys through a portal (the portal gun), and the last command's move before them. */
+  private readonly steer = new PortalSteer();
+  private readonly rawMove = { x: 0, y: 0 };
   private running = false;
   /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
   private haltedFlag = false;
   private pausedFlag = false;
-  /** The hour the bots' flashlight rule was last set for (the slider may move without applySettings). */
+  /** The hour and the moonlight the bots' flashlight and the dark rules were last set for (the sliders may move without applySettings). */
   private lightsHour = Number.NaN;
+  private lightsMoon = Number.NaN;
   private readyFired = false;
   private last = 0;
 
@@ -214,6 +225,19 @@ export class Game implements ClientContext {
       if (e.soldierId !== this.localId) return;
       this.camera.snap(e.x, e.y);
       this.fade.cut(FADE.respawn);
+      this.steer.clear();
+    });
+    // Through a portal (the portal gun): the camera and the aim point jump with the local soldier, keeping the framing;
+    // the move keys held carry on the way they did (client/portal-steer.ts).
+    this.sim.events.on("transit", (e) => {
+      if (e.what !== "soldier" || e.id !== this.localId) return;
+      const dx = e.x2 - e.x;
+      const dy = e.y2 - e.y;
+      this.camera.x += dx;
+      this.camera.y += dy;
+      this.aimPoint.x += dx;
+      this.aimPoint.y += dy;
+      this.steer.through(e.turn, this.rawMove.x, this.rawMove.y);
     });
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them back.
     this.textures = new LevelTextures(renderer.gl, this.sim.map.tiles);
@@ -377,6 +401,8 @@ export class Game implements ClientContext {
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
     this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // The systems ask for the frame's extra views afresh (the portals' windows).
+    this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
     this.glow.update(frame.dt);
     this.lit.update(frame.dt);
@@ -386,14 +412,18 @@ export class Game implements ClientContext {
     input.endFrame();
   }
 
-  /** Night falls or lifts: the bots' flashlights follow the hour (a sandbox rule, pushed like applySettings). */
+  /** Night falls or lifts: the bots' flashlights and the dark's rules follow the hour and the moon (sandbox rules, pushed like applySettings). */
   private followTimeOfDay(): void {
     const hours = this.settings.timeOfDay;
-    if (hours === this.lightsHour) return;
+    const moon = this.settings.moonlight;
+    if (hours === this.lightsHour && moon === this.lightsMoon) return;
     this.lightsHour = hours;
+    this.lightsMoon = moon;
     const on = flashlightsAt(hours);
     const dark = darkness(hours);
-    if (this.sim.rules.botFlashlights !== on || Math.abs(this.sim.rules.dark - dark) > 0.01) this.sim.rules = { ...this.sim.rules, botFlashlights: on, dark };
+    const gloom = gloomAt(hours, moon);
+    const r = this.sim.rules;
+    if (r.botFlashlights !== on || Math.abs(r.dark - dark) > 0.01 || Math.abs(r.gloom - gloom) > 0.01) this.sim.rules = { ...r, botFlashlights: on, dark, gloom };
   }
 
   /**
@@ -434,9 +464,16 @@ export class Game implements ClientContext {
     if (me) {
       const dx = this.aimPoint.x - me.x;
       const dy = this.aimPoint.y - me.y;
-      const aim = { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
+      // A gun with the cursor on a mine the player can see: aimed down at it (client/aim-deployed.ts).
+      const input = this.input;
+      const mine = input.mouseInside && !this.aimOverride ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
+      const aim = mine ? { angle: mine.angle, dist: mine.dist, z: mine.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
       if (this.forced) cmd = { ...cmd, ...this.forced };
+      // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).
+      this.rawMove.x = cmd.moveX;
+      this.rawMove.y = cmd.moveY;
+      cmd = this.steer.apply(cmd);
       this.commands.set(me.id, cmd);
     }
     for (const [id, c] of this.puppets) {

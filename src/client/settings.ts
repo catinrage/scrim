@@ -6,6 +6,7 @@
  */
 import { BASE_VIEW_HEIGHT, CAMERA_HEIGHT } from "./camera";
 import type { GraphicsQuality } from "./quality";
+import { FULL_MOON } from "./sky";
 import { DEFAULT_WIND_FROM, PRESET_WIND, type WeatherKind } from "./weather";
 
 export type SlowMotion = 1 | 0.5 | 0.25;
@@ -63,6 +64,12 @@ export interface SandboxSettings {
   botDifficulty: string;
   /** Soldiers can't walk through each other (SimRules.solidSoldiers). */
   solidSoldiers: boolean;
+  // appended (the sandbox tools: sandbox panel › Light, remembered)
+  /**
+   * The moon's light at night, 0..1 (client/sky.ts): 1 the night as it always was, 0 no moon — only lamps, lights,
+   * fires and flashes show the world, and past a short range only a lit soldier is seen (SimRules.gloom).
+   */
+  moonlight: number;
 }
 
 /** How the crouch key works: held down, or pressed on and off. */
@@ -102,4 +109,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   friendlyFire: false,
   botDifficulty: "normal",
   solidSoldiers: true,
+  moonlight: FULL_MOON,
 };

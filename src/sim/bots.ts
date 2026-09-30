@@ -37,11 +37,13 @@
  */
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
-import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
+import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
+import { unstick } from "./bot-traffic";
 import { visibleEnemy } from "./bot-senses";
-import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
+import { avoidMines, mineInWay, plantStep } from "./bot-mines";
 import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
@@ -112,6 +114,9 @@ export interface Intent {
   pull?: number;
   /** Hold this item (a uid: a grenade to throw), over the weapon choice (-1 or absent: the choice's). */
   item?: number;
+  // appended (Phase 5: a mine shot clear, sim/bot-mines.ts)
+  /** The aim point's height (m: `Command.aimZ`): a round aimed down at a mine (absent: chest to chest). */
+  aimZ?: number;
 }
 
 const ZERO: Vec2 = { x: 0, y: 0 };
@@ -147,10 +152,14 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   const kit = kitStep(ctx, s, b, target);
   // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
   const thrown = kit ?? throwStep(ctx, s, b, d, target);
+  // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
+  const planted = thrown ?? plantStep(ctx, s, b, target);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
-  const man = thrown || target ? null : manIntent(ctx, s, b);
+  const man = planted || target ? null : manIntent(ctx, s, b);
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
-  const intent = thrown ?? (target ? combat(ctx, s, b, target, arms, d) : (manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
+  const planned = planted ?? (target ? combat(ctx, s, b, target, arms, d) : (manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
+  // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
+  const intent = (planted ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
   // Worn kit: the mask in gas, night vision at night (-1: nothing to toggle).
   const equip = kitEquip(ctx, s);
@@ -163,7 +172,9 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   const rules = ctx.state.rules;
   // Crouch or stand (sim/bot-stance.ts): it may hold the fire (a covered target) and the feet (shooting far).
   const crouch = botStance(ctx, s, b, intent, target, hintsOf(heldDef(s)).range, d.crouch);
-  const move = unstick(ctx, s, b, intent.move.x, intent.move.y);
+  // Wide of the enemy mines its team knows (sim/bot-mines.ts).
+  const wide = avoidMines(ctx, s, intent.move.x, intent.move.y);
+  const move = unstick(ctx, s, b, wide.x, wide.y);
   const aim = turn(s.aim, intent.aim, d.turnRate * turnScale(blindness(s)) * statusMod(s, "turn") * TICK_DT);
   let buttons = intent.buttons | crouch | prespin(s, b, target);
   // Pulling against the kick, the shot leaves where the aim was before the pull: that is what must be on the target.
@@ -172,7 +183,7 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
   const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0, BOT.swapBack);
-  return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item };
+  return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item, ...(intent.aimZ !== undefined ? { aimZ: intent.aimZ } : {}) };
 }
 
 /** An enemy came into sight: engage it, after a reaction. */
@@ -254,6 +265,9 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pressing = shooting && !melee && (backup(arms) !== null || shielded);
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing || shielded ? BUTTON.Walk : 0;
+  // Charging with a blade made for it (a chainsaw: sim/bot-arms.ts): straight at its foe, the throttle open all along.
+  const charge = reacted && s.hand === arms.charger?.uid && charging(s, arms, dist);
+  if (charge && st.rules.botsFire) buttons |= BUTTON.Fire;
   if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
@@ -261,7 +275,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
   const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
   return {
-    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    move: hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee),

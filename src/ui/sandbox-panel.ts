@@ -1,6 +1,7 @@
 /**
  * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
- * Time of day (presets and a slider), the weather (a preset, its intensity,
+ * Time of day (presets and a slider) and the moonlight (a darker night: 100 %
+ * the night as it always was), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
  * infinite ammo and grenades, armour, friendly fire, solid soldiers, the
  * game mode (ui/mode-picker.ts: another reopens the page in it), bots per
@@ -20,7 +21,7 @@ import type { Sim } from "../sim/sim";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
-import { choice, group, slider, stepper, toggle, type Control } from "./form";
+import { choice, group, percent, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
 import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
@@ -89,6 +90,15 @@ export class SandboxPanel {
       get: () => s.timeOfDay,
       set: (v) => this.set(() => (s.timeOfDay = v)),
     });
+    const moon = slider({
+      label: "Moonlight",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      format: percent,
+      get: () => s.moonlight,
+      set: (v) => this.set(() => (s.moonlight = v)),
+    });
     const slow = choice<SlowMotion>({
       label: "Slow motion",
       options: [
@@ -101,7 +111,7 @@ export class SandboxPanel {
     });
     const body = part(this.root, "sandbox-body");
     body.append(
-      group("Light", this.keep([preset, time])),
+      group("Light", this.keep([preset, time, moon])),
       group("Weather", this.keep(this.weather())),
       group("World", [this.flag("Fog of war", "fogOfWar"), this.flag("Sound pings", "soundPings"), this.keep([slow])[0]!]),
       group("Rules", [

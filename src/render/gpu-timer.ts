@@ -14,8 +14,11 @@
  */
 import type { GL } from "./gl";
 
-/** The renderer's passes, in the order they run (render/renderer.ts). */
-export const GPU_PASSES = ["occlusion", "decals", "scene", "entities", "lit", "glow", "overhead", "weather", "afterimage", "shock", "bloom", "composite"] as const;
+/**
+ * The renderer's passes, in the order they run (render/renderer.ts) — but the portals' (appended, the portal gun):
+ * `portals` (the windows' own views) runs after `decals`, `windows` (laid on the floor) after `scene`.
+ */
+export const GPU_PASSES = ["occlusion", "decals", "scene", "entities", "lit", "glow", "overhead", "weather", "afterimage", "shock", "bloom", "composite", "portals", "windows"] as const;
 export type GpuPass = (typeof GPU_PASSES)[number];
 
 /** Frames of queries kept in flight at most (older ones are dropped rather than let the pool grow). */

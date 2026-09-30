@@ -83,6 +83,8 @@ export function traceShot(
   let dist = aim ? Math.max(MIN_AIM_DIST, aim.dist) : range;
   if (!aim) {
     for (const b of targets) {
+      // Chest to chest aims at bodies with a chest: a mine in the dirt is struck only when aimed at (aimZ).
+      if (b.band) continue;
       const t = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
       if (t !== null && t < dist) {
         dist = t;
@@ -161,9 +163,11 @@ const BAND_EPS = 1e-9;
 function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number): number | null {
   const enter = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
   if (enter === null) return null;
-  const top = topOf(b);
+  // A body in a band of heights (a mine, a box on a wall: Target.band), else the floor to its stance's top.
+  const top = b.band ? b.band.z1 : topOf(b);
+  const bottom = b.band ? b.band.z0 : 0;
   const zIn = z0 + rise * enter;
-  if (zIn <= top + BAND_EPS) return zIn >= -BAND_EPS ? enter : null;
+  if (zIn <= top + BAND_EPS) return zIn >= bottom - BAND_EPS ? enter : null;
   if (rise >= 0) return null;
   // Down through the top, if that is before the line leaves the circle.
   const t = (top - z0) / rise;

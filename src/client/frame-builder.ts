@@ -16,7 +16,9 @@ import type {
   SmokeView,
   CarveView,
   WeatherView,
+  WindowView,
 } from "../render/frame";
+import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
 import type { SmokeCloud } from "../sim/state";
@@ -71,6 +73,7 @@ export class EntityList {
     d.additive = additive;
     d.depth = false;
     d.overhead = false;
+    d.entityId = undefined;
     d.params.fill(0);
     d.params.set(p0, 0);
     if (p1) d.params.set(p1, 4);
@@ -135,6 +138,9 @@ export interface DrawLists {
   overheadTop: number;
 }
 
+/** No decals: a window's view stamps none (the frame's are stamped once, into the one decal map). */
+const NO_DECALS: readonly DecalStamp[] = [];
+
 /** Clear, calm, dry: the weather view before any system fills it. */
 export function clearWeatherView(): WeatherView {
   return {
@@ -173,6 +179,9 @@ export class FrameBuilder {
   private readonly lightViews: LightView[] = [];
   private readonly visibleLights: LightInput[] = [];
   private readonly smokeViews: (SmokeView & { carves: CarveView[] })[] = [];
+  /** The portals' windows this frame and each one's lights (the portal gun: reused). */
+  private readonly windowViews: WindowView[] = [];
+  private readonly windowLights: LightView[][] = [];
   private clearDecalsNext = false;
 
   constructor(post: PostParams) {
@@ -217,7 +226,7 @@ export class FrameBuilder {
     const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
     if (this.smokeLights) markSmokeLights(lights, smokes, ctx.sim.map);
-    return {
+    const view: FrameView = {
       time: frame.time,
       dt: frame.dt,
       camera,
@@ -235,6 +244,35 @@ export class FrameBuilder {
       post: L.post,
       weather: L.weather,
     };
+    // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
+    const asked = ctx.subViews?.windows;
+    if (asked && asked.length > 0) view.windows = this.windowsFor(ctx, view, asked);
+    return view;
+  }
+
+  /**
+   * The windows asked for this frame; a live one with its FrameView: the frame's world (entities, particles, smoke,
+   * sky, weather) seen by its camera over the other end's window, its fog of war's eye where that end looks out (no
+   * focus cone), and its own lights — the requests budgeted to its view, as the frame's are to the camera's.
+   */
+  private windowsFor(ctx: ClientContext, main: FrameView, asked: readonly WindowRequest[]): WindowView[] {
+    const out = this.windowViews;
+    out.length = 0;
+    let live = 0;
+    for (const w of asked) {
+      const shape = { x: w.x, y: w.y, nx: w.nx, ny: w.ny, fromX: w.fromX, fromY: w.fromY, fromNx: w.fromNx, fromNy: w.fromNy, reach: w.reach, wide: w.wide, rim: w.rim, core: w.core, open: w.open, shows: w.shows, seed: w.seed };
+      if (!w.live) {
+        out.push({ ...shape, shows: 0 });
+        continue;
+      }
+      const lights = this.budgetLights(w.camX, w.camY, w.viewHeight, w.viewHeight, (this.windowLights[live++] ??= []));
+      if (this.smokeLights) markSmokeLights(lights, main.smokes, ctx.sim.map);
+      const fog = { ...main.fog, eyeX: w.eyeX, eyeY: w.eyeY, eyeZ: w.eyeZ, aim: w.aim, focusDim: 0 };
+      const camera = { x: w.camX, y: w.camY, viewHeight: w.viewHeight, height: main.camera.height };
+      const view: FrameView = { ...main, camera, fog, lights, decals: NO_DECALS, clearDecals: false, windows: undefined, hide: w.hide };
+      out.push({ ...shape, view });
+    }
+    return out;
   }
 
   /** Wipe the decal map on the next frame (sandbox restart). */
@@ -262,8 +300,8 @@ export class FrameBuilder {
     return out;
   }
 
-  /** Drop lights that cannot touch the view, then keep the lightBudget (≤ MAX_LIGHTS) most important. */
-  private budgetLights(cx: number, cy: number, viewW: number, viewH: number): LightView[] {
+  /** Drop lights that cannot touch the view, then keep the lightBudget (≤ MAX_LIGHTS) most important (into `out`). */
+  private budgetLights(cx: number, cy: number, viewW: number, viewH: number, out: LightView[] = this.lightViews): LightView[] {
     const hw = viewW / 2 + 1;
     const hh = viewH / 2 + 1;
     const visible = this.visibleLights;
@@ -278,7 +316,6 @@ export class FrameBuilder {
       visible.sort((a, b) => score(b) - score(a));
       visible.length = budget;
     }
-    const out = this.lightViews;
     out.length = 0;
     visible.forEach((l, i) => {
       out.push({

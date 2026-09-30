@@ -40,6 +40,8 @@ const YARD_KIND: Partial<Record<PropKind, number>> = { barrel: 0, well: 1, rack:
 const LANTERN_GLOW = 1.6;
 /** Opacity of an awning while someone stands under it. */
 const AWNING_SEE_THROUGH = 0.25;
+/** How near a portal window's view (m) a prop is drawn for it: a palm's crown reaches this far. */
+const WINDOW_MARGIN = 3;
 
 interface Bounds {
   cx: number;
@@ -158,7 +160,7 @@ export function propsSystem(): ClientSystem {
     update(ctx, frame) {
       // Awnings turn see-through while someone the player can see stands under them (never giving away a hidden enemy).
       const soldiers = ctx.sim.state.soldiers;
-      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
+      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
       props.forEach((p, i) => {
         if (p.kind !== "awning") return;
         const d = awningDirs[i]!;
@@ -171,6 +173,9 @@ export function propsSystem(): ClientSystem {
     draw(ctx, frame, out) {
       const cam = ctx.camera.view();
       const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 0.5);
+      // On screen, or in a portal's window (the portal gun: client/sub-views.ts): the view round its other end.
+      const windows = ctx.subViews;
+      const shown = (p: { x: number; y: number }): boolean => overlaps(b, view) || (windows !== undefined && windows.near(p.x, p.y, WINDOW_MARGIN));
       const H = cam.height;
       const t = frame.time;
       const gust = out.sky.gust;
@@ -191,21 +196,21 @@ export function propsSystem(): ClientSystem {
             const crown = palmCrown(p);
             if (!overhead) {
               projectedBounds(p.x, p.y, crown + 0.9, 0, top + 0.3, 0, cam.x, cam.y, H, b);
-              if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, four(P0, p.x, p.y, top, PALM_TRUNK * s), four(P1, p.seed, crown, sway, PALM_PART.whole));
+              if (shown(p)) add(ctx, out, "palm", b, 0, ORDER.palm, four(P0, p.x, p.y, top, PALM_TRUNK * s), four(P1, p.seed, crown, sway, PALM_PART.whole));
               continue;
             }
             // The trunk with the ground props; the crown overhead, over whatever flies under it.
             four(P0, p.x, p.y, top, PALM_TRUNK * s);
             projectedBounds(p.x, p.y, TRUNK_REACH * s, 0, top, 0, cam.x, cam.y, H, b);
-            if (overlaps(b, view)) add(ctx, out, "palm", b, 0, ORDER.palm, P0, four(P1, p.seed, crown, sway, PALM_PART.trunk));
+            if (shown(p)) add(ctx, out, "palm", b, 0, ORDER.palm, P0, four(P1, p.seed, crown, sway, PALM_PART.trunk));
             projectedBounds(p.x, p.y, crown + 0.9, top - 0.9, top + 0.3, 0, cam.x, cam.y, H, b);
-            if (overlaps(b, view)) overheadDraw(add(ctx, out, "palm", b, 0, OVERHEAD_ORDER.crown, P0, four(P1, p.seed, crown, sway, PALM_PART.crown)), top + 0.3, out);
+            if (shown(p)) overheadDraw(add(ctx, out, "palm", b, 0, OVERHEAD_ORDER.crown, P0, four(P1, p.seed, crown, sway, PALM_PART.crown)), top + 0.3, out);
             continue;
           }
           case "lantern": {
             const light = PROP_INFO.lantern.light!;
             projectedBounds(p.x, p.y, 0.75, light.height - 0.2, light.height + 0.8, light.height, cam.x, cam.y, H, b);
-            if (!overlaps(b, view)) continue;
+            if (!shown(p)) continue;
             const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1) * LANTERN_GLOW * (0.35 + 0.65 * lanternPower(hours));
             const c = light.color;
             // Hung above chest height: overhead, over the rounds that pass under it.
@@ -217,7 +222,7 @@ export function propsSystem(): ClientSystem {
             const light = PROP_INFO.floodlight.light!;
             caster(i, p, 0);
             projectedBounds(p.x + Math.cos(p.rot) * 0.3, p.y + Math.sin(p.rot) * 0.3, 1.0, 0, light.height + 0.3, 0, cam.x, cam.y, H, b);
-            if (!overlaps(b, view)) continue;
+            if (!shown(p)) continue;
             const col = light.color;
             add(ctx, out, "lamp", b, 0, ORDER.lamp, four(P0, p.x, p.y, light.height, 1), four(P1, p.seed, flood * lampFlicker(t * 0.2, p.seed, false), p.rot, s), four(P2, col[0], col[1], col[2], 0));
             continue;
@@ -227,7 +232,7 @@ export function propsSystem(): ClientSystem {
             caster(i, p, 0);
             const arm = STREET_ARM * s;
             projectedBounds(p.x + Math.cos(p.rot) * arm * 0.5, p.y + Math.sin(p.rot) * arm * 0.5, arm * 0.5 + 0.45 * s, 0, (light.height + 0.3) * s, 0, cam.x, cam.y, H, b);
-            if (!overlaps(b, view)) continue;
+            if (!shown(p)) continue;
             const glow = Math.min(1, street * 2.2) * lampFlicker(t * 0.3, p.seed, false);
             const col = light.color;
             add(ctx, out, "streetlight", b, 0, ORDER.lamp, four(P0, p.x, p.y, (light.height + 0.2) * s, arm), four(P1, p.seed, glow, p.rot, s), four(P2, col[0], col[1], col[2], 0));
@@ -237,13 +242,13 @@ export function propsSystem(): ClientSystem {
           case "vent": {
             caster(i, p, 0);
             projectedBounds(p.x, p.y, 1.0 * s, 3.0, 4.4, 3.0, cam.x, cam.y, H, b);
-            if (overlaps(b, view)) add(ctx, out, "roof-prop", b, 3.0, ORDER.roof, four(P0, p.x, p.y, p.kind === "dome" ? 0 : 1, p.rot), four(P1, p.seed, s, 0, 0));
+            if (shown(p)) add(ctx, out, "roof-prop", b, 3.0, ORDER.roof, four(P0, p.x, p.y, p.kind === "dome" ? 0 : 1, p.rot), four(P1, p.seed, s, 0, 0));
             continue;
           }
           case "awning": {
             const d = awningDirs[i]!;
             projectedBounds(p.x + d.x * 0.25, p.y + d.y * 0.25, 0.95, 2.0, 2.6, 2.3, cam.x, cam.y, H, b);
-            if (!overlaps(b, view)) continue;
+            if (!shown(p)) continue;
             const e = add(ctx, out, "awning", b, 2.3, overhead ? OVERHEAD_ORDER.awning : ORDER.awning, four(P0, p.x, p.y, d.x, d.y), four(P1, awningSeeds[i]!, fades[i]!, 0, 0));
             if (overhead) overheadDraw(e, AWNING_TOP, out);
             continue;
@@ -256,7 +261,7 @@ export function propsSystem(): ClientSystem {
             const zHi = p.kind === "well" ? 2.15 : p.kind === "sign" ? 1.2 : 0.95;
             const arg = p.kind === "sign" ? Number(p.label ?? 0) : 0;
             projectedBounds(p.x, p.y, r * s, 0, zHi * s, 0, cam.x, cam.y, H, b);
-            if (overlaps(b, view)) add(ctx, out, "prop", b, 0, ORDER.ground, four(P0, p.x, p.y, kind, p.rot), four(P1, p.seed, s, arg, 0));
+            if (shown(p)) add(ctx, out, "prop", b, 0, ORDER.ground, four(P0, p.x, p.y, kind, p.rot), four(P1, p.seed, s, arg, 0));
           }
         }
       }

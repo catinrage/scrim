@@ -77,7 +77,9 @@ const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] *
  * The lamps lit at `hours` and `time` whose light reaches `view`, as light
  * requests (appended to `out`).
  */
-export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = []): LightInput[] {
+export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = [], also: readonly ViewRect[] = NO_RECTS): LightInput[] {
+  // Out of reach of the view — and of any other view the frame draws (`also`: portals' windows, client/sub-views.ts).
+  const far = (x: number, y: number, reach: number): boolean => distToRect(view, x, y) > reach && also.every((r) => distToRect(r, x, y) > reach);
   const flood = floodlightPower(hours);
   const lantern = lanternPower(hours);
   const shape = lanternShape(hours);
@@ -89,7 +91,7 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
       // Street lamps come on with the floodlights, dimly while the sun is still up.
       if (flood <= 0.01) continue;
       const radius = light.radius * p.scale;
-      if (distToRect(view, p.x, p.y) > radius + STREET_ARM) continue;
+      if (far(p.x, p.y, radius + STREET_ARM)) continue;
       const k = LAMP_POWER.street * flood * lampFlicker(time * 0.3, p.seed, false);
       out.push({ x: p.x + Math.cos(p.rot) * STREET_ARM * p.scale, y: p.y + Math.sin(p.rot) * STREET_ARM * p.scale, z: light.height * p.scale, color: scaled(light.color, k), radius, shadows: true });
       continue;
@@ -98,7 +100,7 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
     // The arcade's lanterns take the night shape; the tunnel's tired lamps already leave dark stretches.
     const night = !isFlood && !tired;
     const radius = light.radius * Math.max(p.scale, 0.8) * (night ? shape.reach : 1);
-    if (distToRect(view, p.x, p.y) > radius) continue;
+    if (far(p.x, p.y, radius)) continue;
     if (isFlood) {
       if (flood <= 0.01) continue;
       const k = LAMP_POWER.floodlight * flood * lampFlicker(time * 0.2, p.seed, false);
@@ -119,6 +121,8 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
   return out;
 }
 
+const NO_RECTS: readonly ViewRect[] = [];
+
 export function mapLightsSystem(): ClientSystem {
   const scratch: LightInput[] = [];
   return {
@@ -127,7 +131,7 @@ export function mapLightsSystem(): ClientSystem {
       const cam = ctx.camera.view();
       const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1);
       scratch.length = 0;
-      for (const l of lampLights(ctx.sim.map.data.props, ctx.settings.timeOfDay, frame.time, view, scratch)) out.lights.add(l);
+      for (const l of lampLights(ctx.sim.map.data.props, ctx.settings.timeOfDay, frame.time, view, scratch, ctx.subViews?.rects)) out.lights.add(l);
       worldStats.lamps = scratch.length;
     },
   };
