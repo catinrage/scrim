@@ -73,6 +73,8 @@ flat out vec2 vDir;
 
 /** Places the corner of a particle quad in the world (shared by both batches). */
 const PLACE = /* glsl */ `
+// How far under the camera a particle may be and still be drawn (m): closer, it would fill the view or flip over it.
+#define LENS_GAP 1.0
 #define K_TRACER 5
 #define K_MARK 6
 #define K_LTRACER 10
@@ -169,6 +171,9 @@ flat out float vVeil;
 flat out vec4 vCut;
 ${PLACE}
 void main() {
+  // At the lens or over it nothing can be drawn (it would project mirrored): what flies high is laid under it
+  // (client/altitude.ts); anything else that far up is hidden.
+  if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(false);
   // A glow or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
   vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 6) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
@@ -212,6 +217,8 @@ ${PLACE}
 #define K_FUEL 15
 #define K_CORE 16
 void main() {
+  // At the lens or over it nothing can be drawn (it would project mirrored): hidden (client/altitude.ts).
+  if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(true);
   // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
   bool soft = vKind == 0 || vKind == 7 || vKind == 11 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE;

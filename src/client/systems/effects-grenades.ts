@@ -22,6 +22,7 @@ import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { lookOf, type GrenadeLook } from "../looks";
 import { ownItemUp } from "../mounts";
+import { shownHeight } from "../altitude";
 import type { DrawLists } from "../frame-builder";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { sunShadowAt } from "./effects-arc-shadow";
@@ -140,14 +141,15 @@ export function drawGrenade(out: DrawLists, item: ItemId, x: number, y: number, 
   out.entities.add("grenade", sx, sy, ground + 0.005, heading, half * 1.4, half * 1.4, ORDER_SHADOW, P0, P1);
 }
 
-/** A faint trail behind grenades in flight, so the eye follows the throw. */
+/** A faint trail behind grenades in flight, so the eye follows the throw (behind its body as drawn: client/altitude.ts). */
 export function grenadeTrails(fx: FxEnv): void {
   const { ctx } = fx;
+  const camHeight = ctx.camera.view().height;
   for (const g of ctx.sim.world.all(PROJECTILE)) {
     const look = grenadeLook(g.item);
     if (!look || g.resting || Math.hypot(g.vx, g.vy, g.vz) < 1.5 || fx.hidden(fx.ownerOf(g), g.x, g.y, g.z + PROJECTILES.get(g.def).radius)) continue;
     if (fx.budget(ctx.glow, 1, TIER.Cosmetic) === 0) return;
-    ctx.glow.spawn({ x: g.x, y: g.y, z: g.z + look.radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: look.trail, kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
+    ctx.glow.spawn({ x: g.x, y: g.y, z: shownHeight(g.z, camHeight) + look.radius, life: 0.22, size: 0.05, sizeEnd: 0.02, color: look.trail, kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
   }
 }
 
