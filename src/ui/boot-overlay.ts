@@ -1,8 +1,8 @@
 /**
  * The `?boot=1` overlay (load performance): the boot report (client/boot/timeline.ts) over the page from the first
  * moment — the GPU and driver at the top (so a screenshot says where it ran), then what is happening now (the step
- * running, the program being compiled and for how long: under `?boot=1` programs build one at a time, each named here
- * before it goes to the driver, so if the browser hangs on one, the screen still names it), the time to the first
+ * running, every program being compiled and for how long; under `?boot=serial` programs build one at a time, each
+ * named here before it goes to the driver, so if the browser hangs on one, the screen still names it), the time to the first
  * frame, the main thread's long tasks, the JS heap and GPU memory, the slowest steps and programs. It refreshes four
  * times a second (and as each program is picked) until every program is built, then keeps its last numbers.
  * Formatting is pure (`bootOverlayHtml`); the element only shows it.

@@ -39,18 +39,22 @@ export interface RendererOptions {
    */
   readonly eager?: boolean;
   /**
-   * One program at a time, each named before it is handed to the driver (`?boot=1`: the boot overlay shows which one
-   * is building, so a program the driver chokes on is named on screen even if the browser hangs on it).
+   * One program at a time, each named before it is handed to the driver (`?boot=serial`: the boot overlay shows which
+   * one is building, so a program the driver chokes on is named on screen even if the browser hangs on it, and each
+   * program's time is its own).
    */
   readonly serial?: boolean;
   /** Called as a program is picked to build next (the boot overlay refreshes). */
   readonly onPick?: (label: string) => void;
 }
 
-/** Programs handed to the driver at once while the first frame (or a feature) waits: a quarter of the CPU's threads, 2..4. */
+/**
+ * Programs handed to the driver at once while the first frame (or a feature) waits: a quarter of the CPU's threads,
+ * 2..3 (each is a core for FXC on Windows: three keep the load fast without taking the machine).
+ */
 function maxInFlight(): number {
   const threads = typeof navigator !== "undefined" && navigator.hardwareConcurrency > 0 ? navigator.hardwareConcurrency : 4;
-  return Math.max(2, Math.min(4, Math.round(threads / 4)));
+  return Math.max(2, Math.min(3, Math.round(threads / 4)));
 }
 
 type Check = { readonly ready: boolean; get(): Program | null } | undefined;

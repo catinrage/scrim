@@ -43,9 +43,11 @@ async function boot(): Promise<void> {
   if (!canvas) throw new Error("Missing #view canvas");
   const params = new URLSearchParams(location.search);
   const manual = params.has("manual");
-  // `?boot=1`: the boot report over the page from the first moment, and programs built one at a time, each named
-  // before it goes to the driver (so a program the browser hangs on is named on screen).
-  const bootReport = params.get("boot") === "1";
+  // `?boot=1`: the boot report over the page from the first moment, every program in flight listed, built as usual;
+  // `?boot=serial`: the same with programs built one at a time, each named before it goes to the driver (a program the
+  // browser hangs on is named on screen; each program's time is its own).
+  const bootMode = params.get("boot");
+  const bootReport = bootMode === "1" || bootMode === "serial";
   let renderer: Renderer | null = null;
   const report = (): BootReport =>
     BOOT.report(
@@ -58,7 +60,7 @@ async function boot(): Promise<void> {
   loading.show("Starting the graphics…", 0.02);
   await nextFrame();
   try {
-    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootReport, onPick: () => overlay?.refresh() }));
+    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh() }));
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err));
     return;

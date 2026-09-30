@@ -94,7 +94,7 @@ export interface BuildOptions {
   /** Programs set up per pump at most (each setup is a few round trips to the GPU process). */
   readonly finalizePerPump: number;
   /**
-   * Pumps between picking a build and handing it to the driver (default 0): the boot report's serial mode (`?boot=1`)
+   * Pumps between picking a build and handing it to the driver (default 0): the boot report's serial mode (`?boot=serial`)
    * shows which program is next and lets that frame reach the screen first, so a program the driver chokes on is
    * named on screen even if the browser hangs on it.
    */
