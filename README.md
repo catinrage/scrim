@@ -120,6 +120,11 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   them alight) and leaves molten spots cooling to scorch on the walls. It heats as it fires — let go before it
   overheats, or it locks with a blast of steam from its vent —; R swaps its energy cell. Walk or stand to hold it on
   a target: it wanders at a run.
+- **The taser** (sidearm, key 2; F1 › Give › Pistols): an X26-style taser in yellow and black. Fire shoots two probes on
+  thin wires out to about 6 m: a hit drops the target to its knees, convulsing, for 3 s — it can't move, aim, fire or
+  throw — while the current crackles blue-white at the probes; it is numb for 2.5 s after, so it can't be stunned
+  again at once. A miss drops the probes short, their wires lying on the floor. Right click is a drive stun at arm's
+  reach (1.5 s); R swaps the cartridge (one loaded, three spare). Bots open with it close in, then finish with a gun.
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
 - Bullets are hitscan, chest to chest: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.
