@@ -23,6 +23,7 @@ import { beltReloadKeys } from "./reload-belt";
 import { cylinderReloadKeys } from "./reload-cylinder";
 import { muzzleReloadKeys } from "./reload-muzzle";
 import { refuelReloadKeys } from "./reload-refuel";
+import { cartridgeReloadKeys } from "./reload-cartridge";
 
 /** Gun offset from the ready hold, in the aim frame (m, rad). */
 export interface GunOffset {
@@ -154,12 +155,19 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
 /**
  * The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts;
  * a machine gun's belt box too: reload-belt.ts; a launcher's round into its muzzle: reload-muzzle.ts; a chainsaw's
- * tank from a gas can: reload-refuel.ts).
+ * tank from a gas can: reload-refuel.ts; a taser's cartridge at its front: reload-cartridge.ts).
  */
-const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel"]);
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel", "cartridge"]);
 
 /** The styles with keys of their own: a revolver's cylinder, a belt box, a launcher's muzzle, a chainsaw's refuel (reload-*.ts). */
-const SPECIAL_KEYS: Partial<Record<ReloadStyleId, (g: WeaponGeometry) => MagKeys>> = { cylinder: cylinderReloadKeys, "belt-box": beltReloadKeys, muzzle: muzzleReloadKeys, refuel: refuelReloadKeys };
+const SPECIAL_KEYS: Partial<Record<ReloadStyleId, (g: WeaponGeometry) => MagKeys>> = {
+  cylinder: cylinderReloadKeys,
+  "belt-box": beltReloadKeys,
+  muzzle: muzzleReloadKeys,
+  refuel: refuelReloadKeys,
+  // (Phase 4) A taser's cartridge, off the front and a fresh one on (rig/reload-cartridge.ts).
+  cartridge: cartridgeReloadKeys,
+};
 
 /** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
 const MAG_KEYS = new Map<string, MagKeys | null>();

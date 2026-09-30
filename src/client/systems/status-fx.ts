@@ -13,7 +13,9 @@
  * - haze: sickly wisps curling round the head and chest, a cough's puff out of
  *   the mouth now and then;
  * - a pulse: a soft green ring spreading from the feet and motes rising up the
- *   body (a heal over time).
+ *   body (a heal over time);
+ * - a shock (a taser's stun): blue-white arcs crackling over the torso, sparks
+ *   spitting off it, a flickering light round it (client/systems/status-shock.ts).
  *
  * And night vision switched on glows green at the lenses, a spark that reads
  * at play zoom by night. The rates scale with the status's amount; a body's
@@ -32,6 +34,7 @@ import { GLOW_KIND, LIT_KIND } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { BLOOD } from "./effects-palette";
+import { shockArcs, shockLight, shockSparks } from "./status-shock";
 
 /** A body's own clocks: what is owed of each effect (fractions carry), its fire's light, where it was last frame. */
 interface BodyFx {
@@ -48,6 +51,11 @@ interface BodyFx {
   light: LightInput & { color: [number, number, number] };
   /** The fire's light this frame (0: none). */
   lit: number;
+  // appended (Phase 4: the taser's stun, client/systems/status-shock.ts)
+  /** Sparks owed off a shocked body; its current's light and how bright it is this frame (0: none). */
+  sparks: number;
+  zap: LightInput & { color: [number, number, number] };
+  zapLit: number;
 }
 
 /** A standing body's top (m) and how much lower crouched. */
@@ -72,7 +80,22 @@ export function statusFxSystem(): ClientSystem {
   const fxOf = (s: Soldier): BodyFx => {
     let b = bodies.get(s.id);
     if (!b) {
-      b = { flames: 0, smoke: 0, drops: 0, wisps: 0, pulse: 0, cough: 1, trail: 0, lastX: s.x, lastY: s.y, light: { x: 0, y: 0, z: 1, color: [0, 0, 0], radius: 4, shadows: true, priority: FIRE_PRIORITY }, lit: 0 };
+      b = {
+        flames: 0,
+        smoke: 0,
+        drops: 0,
+        wisps: 0,
+        pulse: 0,
+        cough: 1,
+        trail: 0,
+        lastX: s.x,
+        lastY: s.y,
+        light: { x: 0, y: 0, z: 1, color: [0, 0, 0], radius: 4, shadows: true, priority: FIRE_PRIORITY },
+        lit: 0,
+        sparks: 0,
+        zap: { x: 0, y: 0, z: 1, color: [0, 0, 0], radius: 3, shadows: true, priority: 3 },
+        zapLit: 0,
+      };
       bodies.set(s.id, b);
     }
     return b;
@@ -176,6 +199,17 @@ export function statusFxSystem(): ClientSystem {
     }
   }
 
+  /** The arcs over a shocked soldier `s` the local eye can see (`me`: the local soldier). */
+  function arcsOver(ctx: ClientContext, frame: FrameInfo, s: Soldier, me: Soldier | undefined): void {
+    if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
+    frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
+    const top = TOP - CROUCH_DROP * s.crouch;
+    for (const inst of s.status) {
+      const look = statusLookOf(inst.id)?.body;
+      if (look?.kind === "shock" && inst.amount > 0) shockArcs(ctx.glow, ctx.lit, look, clamp01(inst.amount), pose.x, pose.y, top, frame.time, s.id);
+    }
+  }
+
   return {
     name: "status-fx",
     attach(ctx) {
@@ -192,6 +226,7 @@ export function statusFxSystem(): ClientSystem {
       for (const s of st.soldiers) {
         const b = fxOf(s);
         b.lit = 0;
+        b.zapLit = 0;
         frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
         const moved = Math.hypot(pose.x - b.lastX, pose.y - b.lastY);
         b.lastX = pose.x;
@@ -204,7 +239,11 @@ export function statusFxSystem(): ClientSystem {
           if (!look || inst.amount <= 0) continue;
           const a = clamp01(inst.amount);
           if (look.kind === "fire") fire(ctx, b, look, a, pose.x, pose.y, top, dt, seen);
-          else if (!seen) continue;
+          // A current through it (a taser's stun): its light spills whether the body shows or not; sparks where it shows.
+          else if (look.kind === "shock") {
+            b.zapLit = shockLight(look, a, pose.x, pose.y, top, frame.time, s.id, b.zap);
+            if (seen) b.sparks = shockSparks(ctx.glow, rng, look, b.sparks, a, pose.x, pose.y, top, dt);
+          } else if (!seen) continue;
           else if (look.kind === "drips") drips(ctx, b, look, inst.amount, pose.x, pose.y, moved > 1 ? 0 : moved, dt);
           else if (look.kind === "haze") haze(ctx, b, look, a, s, pose.x, pose.y, top, dt);
           else if (look.kind === "pulse") pulse(ctx, b, look, pose.x, pose.y, top, dt);
@@ -217,6 +256,9 @@ export function statusFxSystem(): ClientSystem {
       for (const s of st.soldiers) {
         const b = bodies.get(s.id);
         if (b && b.lit > 0.01) out.lights.add(b.light);
+        if (b && b.zapLit > 0.01) out.lights.add(b.zap);
+        // A current through it: the arcs crackling over it, where the local eye sees it (client/systems/status-shock.ts).
+        if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s, me);
         // Night vision's lenses by night: a green spark at the brow that reads at play zoom.
         if (!s.alive || dark < 0.2 || wornKit(s, kit)[2]! < 0.05) continue;
         if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) continue;
@@ -233,6 +275,17 @@ export function statusFxSystem(): ClientSystem {
       bodies.clear();
     },
   };
+}
+
+/** How hard a body convulses from what it carries (the `shock` looks: a taser's stun), 0..1 at the rig (rig/shock.ts). */
+export function convulsionOf(s: Pick<Soldier, "status" | "alive">): number {
+  if (!s.alive) return 0;
+  let k = 0;
+  for (const inst of s.status) {
+    const look = statusLookOf(inst.id)?.body;
+    if (look?.kind === "shock") k = Math.max(k, look.convulse * clamp01(inst.amount));
+  }
+  return k;
 }
 
 /** How far a body sways from what it carries (the `wobble` looks: dazed), in radians at the rig. */

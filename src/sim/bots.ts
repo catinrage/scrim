@@ -43,6 +43,7 @@ import { steerClear } from "./bot-hazards";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
+import { stunChoice } from "./bot-stun";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
@@ -203,8 +204,10 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
   const dist = target ? Math.hypot(target.x - s.x, target.y - s.y) : 0;
-  // A launcher for its blast (a group, a covered foe: sim/bot-launchers.ts), else the best gun for the distance.
-  const prefer = splashChoice(ctx, s, arms, target, dist);
+  // A taser against a foe it can still stun (sim/bot-stun.ts); a launcher for its blast (a group, a covered foe:
+  // sim/bot-launchers.ts); else the best gun for the distance.
+  const stun = stunChoice(s, arms, target, dist);
+  const prefer = stun >= 0 ? stun : splashChoice(ctx, s, arms, target, dist);
   const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, dist, BOT.swapBack, prefer);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item, ...(intent.aimZ !== undefined ? { aimZ: intent.aimZ } : {}) };
 }

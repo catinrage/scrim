@@ -160,15 +160,19 @@ function goesOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): bool
   if (p.fuse === 0) return true;
   if (p.dudAt >= 0) return false;
   if (def.trigger === "rest-or-fuse" && p.resting) return true;
-  if (def.trigger === "impact" && strike.struck) return true;
+  if ((def.trigger === "impact" || def.trigger === "body") && strike.struck) return true;
   return def.proximity !== undefined && p.armed && bodyNear(ctx, p, def.proximity);
 }
 
 /** `p` goes off: out of the world, then its payload where it is (`struck`: the surface it went off on, if it struck one). */
 export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def), struck: Readonly<Strike> | null = null): void {
   ctx.world.remove(p, "went-off");
-  setOff(ctx, struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, def: p.def, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz } : p, def.payload);
+  // Struck: the surface's normal, and the body when it was one (a taser's probes: whose body the current goes through).
+  const body = struck && struck.body >= 0 ? { body: struck.body } : NO_BODY;
+  setOff(ctx, struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, def: p.def, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz, ...body } : p, def.payload);
 }
+
+const NO_BODY = {} as const;
 
 /** Where and when (its age) a projectile will strike, the map alone; null if its motion predicts none or it would not strike soon. */
 export function predictStrike(ctx: SimContext, p: Readonly<ProjectileEntity>, def: ProjectileDef = PROJECTILES.get(p.def)): { t: number; x: number; y: number; z: number } | null {

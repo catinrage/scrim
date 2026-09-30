@@ -32,6 +32,8 @@ import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
+import { isHeld } from "./damage/status";
+import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
@@ -354,6 +356,11 @@ export class Sim implements SimContext {
   }
 
   private stepSoldier(s: Soldier, cmd: Command): void {
+    // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
+    if (isHeld(s)) {
+      this.stepHeld(s, cmd);
+      return;
+    }
     // Seated (an MG nest, a mortar pit): its command drives the seat, not its legs and hands (sim/seats/control.ts);
     // the tick it gets out it stands where it was, on its feet from the next.
     if (s.seat >= 0) {
@@ -387,6 +394,23 @@ export class Sim implements SimContext {
       this.emit("flashlight", { soldierId: s.id, on: s.flashlight });
     }
     stepHands(this, s, cmd);
+  }
+
+  /**
+   * A soldier held by a status (a taser's stun): down on its knees, it brakes to a stop; it neither steers nor turns,
+   * and its hands wait — their timers too (a reload, a draw, a pin held out) — whatever `cmd` says. What it carries
+   * runs on (heat cools, a spin runs down). Seated, its seat gets no command (a gun stops firing, a vehicle rolls to a
+   * halt).
+   */
+  private stepHeld(s: Soldier, cmd: Command): void {
+    const still: Command = { ...idleCommand(s.aim), aimDist: s.aimDist };
+    if (s.seat >= 0) {
+      stepSeated(this, s, still);
+      return;
+    }
+    stepStance(this, s, cmd, true);
+    moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT);
+    carryItems(this, s, null, false);
   }
 
   /** The map's dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */

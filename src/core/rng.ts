@@ -30,6 +30,11 @@ export class Rng {
     return items[Math.floor(this.next() * items.length)] as T;
   }
 
+  /** Start over from `seed` (a generator reused for shapes keyed by a moment: a taser's arcs, client/systems/status-shock.ts). */
+  reseed(seed: number): void {
+    this.state = seed >>> 0;
+  }
+
   /** Uniformly distributed point on a disc of the given radius. */
   disc(radius: number): { x: number; y: number } {
     const a = this.next() * Math.PI * 2;

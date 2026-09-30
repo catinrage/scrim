@@ -22,6 +22,7 @@ import { hammerBack, shownMode, suppressorLayer, type ToggleAction } from "./tog
 import { holdOf } from "./holds";
 import { kitLayer, type KitAction } from "./kit-hands";
 import { swingPose, windupPose } from "./swings";
+import { thrustAt } from "./thrust";
 
 export interface ReloadAction {
   stage: ReloadStage;
@@ -288,6 +289,8 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
       out.gun.pitch = k.pitch;
     }
   }
+  // A gun's own blow (a taser's drive stun: its look's `thrust`): the gun jabbed forward in both hands (rig/thrust.ts).
+  if (look?.thrust && st.melee) thrustAt(now - st.melee.at, out.gun);
   const thrown = st.thrown;
   if (thrown && now - thrown.at < REDRAW_END) {
     const t = now - thrown.at;

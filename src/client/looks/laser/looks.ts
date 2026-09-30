@@ -7,8 +7,11 @@
  * steam and hiss when it overheats, and its kill-feed icon.
  *
  * Emerald, so it reads as nothing else: not a tripwire's red, not a portal's blue or orange, not fire or a flare.
+ * Right click turns it to the next of its six colours (the item's modes, sim/content/laser.ts): each mode's beam here
+ * (LASER_BEAMS) — its glow and core, its light, its glow in smoke, the sparks' motes and the white heat of what it
+ * burns — in that colour; the rifle's own crystal and coils keep their emerald.
  */
-import type { BeamLook, BeamVoice, IconDef, ItemLook } from "../types";
+import type { BeamLook, BeamVoice, IconDef, ItemLook, ModeLook } from "../types";
 
 /** The beam: an emerald glow round a white-hot core; its light along its length and where it strikes. */
 export const LASER_BEAM: BeamLook = {
@@ -26,7 +29,27 @@ export const LASER_BEAM: BeamLook = {
   spot: 0.075,
   cool: 2.6,
   scatter: 1,
+  molten: [6.2, 6.0, 3.0],
 };
+
+/** A colour (linear HDR RGB). */
+type Tint = BeamLook["color"];
+
+/** The beam in another colour: its glow, core, light, the splash where it strikes and the white heat of its burns. */
+const tinted = (color: Tint, core: Tint, light: Tint, splash: Tint, molten: Tint): BeamLook => ({ ...LASER_BEAM, color, core, light, splash, molten });
+
+/** The beam in each of the rifle's colours, by its mode's id (sim/content/laser.ts LASER_MODES). */
+export const LASER_BEAMS: Readonly<Record<string, BeamLook>> = {
+  emerald: LASER_BEAM,
+  crimson: tinted([3.1, 0.14, 0.24], [4.6, 2.0, 2.0], [5.2, 0.42, 0.55], [5.4, 1.1, 1.1], [7.4, 4.0, 2.6]),
+  cobalt: tinted([0.2, 0.7, 3.4], [2.2, 3.0, 4.8], [0.55, 1.5, 5.2], [1.2, 2.1, 5.4], [4.6, 5.0, 6.2]),
+  violet: tinted([1.7, 0.22, 3.0], [3.8, 2.3, 4.8], [2.6, 0.6, 4.6], [3.4, 1.3, 5.0], [6.0, 4.2, 6.0]),
+  amber: tinted([3.0, 1.15, 0.08], [4.8, 3.6, 1.6], [4.9, 2.1, 0.35], [5.4, 2.9, 0.8], [7.4, 5.2, 2.2]),
+  "white-cyan": tinted([1.0, 2.4, 2.8], [4.2, 4.8, 5.0], [1.9, 3.8, 4.3], [2.8, 4.6, 5.0], [5.4, 6.2, 6.4]),
+};
+
+/** What each colour changes of the look: its beam. */
+const LASER_MODE_LOOKS: readonly ModeLook[] = Object.entries(LASER_BEAMS).map(([mode, beam]) => ({ mode, beam }));
 
 /** Its loops: a low hum charging up as it comes on, a crackling buzz over it, a sizzle where it burns. */
 export const LASER_VOICE: BeamVoice = {
@@ -43,8 +66,11 @@ export const LASER_RIFLE_LOOK: ItemLook = {
   reload: "mag-rifle",
   fire: "beam",
   beam: LASER_BEAM,
-  sound: { draw: "rifle", clatter: 1.15, reload: { light: 1.2, bolt: "handle" }, overheat: "vent", beam: LASER_VOICE },
+  // Its colour turned: a thumb on the selector (the rig), its click.
+  toggle: "selector",
+  sound: { draw: "rifle", clatter: 1.15, reload: { light: 1.2, bolt: "handle" }, overheat: "vent", beam: LASER_VOICE, toggle: "selector" },
   icon: "laser-rifle",
+  modes: LASER_MODE_LOOKS,
 };
 
 export const LASER_LOOKS: readonly ItemLook[] = [LASER_RIFLE_LOOK];

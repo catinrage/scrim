@@ -1,18 +1,24 @@
 /**
  * What a wall hides of something beside it (the playtest round: smoke and
  * blasts stay out of walls): a soft thing drawn as a flat quad at its height
- * — a blast's fire, its smoke and dust, a flame, a glow — does not show where
- * a wall stands between its centre and the point drawn, nor inside the wall
- * itself: not on a wall's top, not in the corridor behind it.
+ * — a blast's fire, its smoke and dust, a flame, a glow, a ring — does not
+ * show where a wall stands between its centre and the point drawn, nor
+ * inside the wall itself: not on a wall's top, not in the corridor behind it.
+ * Fire is cut so at any height (the fireball round): above a wall's top too,
+ * where only a thin lip of it shows over the top's edge (a quad above the
+ * top, cut at the wall's line, lies a little outward on the screen).
  *
  *  - WALL_CUT_REACH: how far (m) the wall-distance texture tells (a quad
  *    reaching less far from its centre than the nearest wall needs no test).
  *  - wallCutNear(c, reach, z): the vertex shader's test: a wall (or a tall
  *    block) within `reach` of c, below which the thing at height z sits.
+ *  - fireCutNear(c, reach, z): the same for fire, at any height — unless it
+ *    burns on a wall's top or on a roof (then it spreads over it).
  *  - wallBetween(c, p): the fragment's: a tile at least wall height on the
- *    way from c to p, p's own tile included, c's not (a DDA, a few tiles).
+ *    way from c to p, p's own tile included, c's not (a DDA: up to 16 tiles,
+ *    so a blast's ring several metres wide is cut too).
  *
- * Requires HEADER and WORLD; wallCutNear also LIGHTING (wallDistAt, WALL_H).
+ * Requires HEADER and WORLD; wallCutNear and fireCutNear also LIGHTING (wallDistAt, coveredAt).
  * Guarded: several chunks of one program may include it.
  */
 import { WALLDIST_MAX } from "../level-textures";
@@ -37,7 +43,7 @@ bool wallBetween(vec2 c, vec2 p) {
     ad.x > 1e-6 ? (v.x > 0.0 ? float(t.x) + 1.0 - c.x : c.x - float(t.x)) * tDelta.x : 1e9,
     ad.y > 1e-6 ? (v.y > 0.0 ? float(t.y) + 1.0 - c.y : c.y - float(t.y)) * tDelta.y : 1e9
   );
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 16; i++) {
     if (tMax.x < tMax.y) { tMax.x += tDelta.x; t.x += stp.x; }
     else { tMax.y += tDelta.y; t.y += stp.y; }
     if (heightAt(t) >= WALL_CUT_H - 0.01) return true;
@@ -50,9 +56,18 @@ bool wallBetween(vec2 c, vec2 p) {
 
 /** The vertex shader's side (needs LIGHTING's wallDistAt). */
 export const WALL_CUT_NEAR = /* glsl */ `
+/** A wall within \`reach\` m of c: its fragments must test wallBetween. */
+bool wallWithin(vec2 c, float reach) { return reach >= WALL_CUT_REACH || wallDistAt(c).g * WALL_CUT_REACH < reach; }
+
 /** A wall within \`reach\` m of c, and the thing at height z below its top: its fragments must test wallBetween. */
-bool wallCutNear(vec2 c, float reach, float z) {
-  if (z >= WALL_CUT_H) return false;
-  return reach >= WALL_CUT_REACH || wallDistAt(c).g * WALL_CUT_REACH < reach;
+bool wallCutNear(vec2 c, float reach, float z) { return z < WALL_CUT_H && wallWithin(c, reach); }
+
+/**
+ * Fire: a wall within \`reach\` m of c at any height, unless it burns on a wall's top (c's tile a wall) or on a roof
+ * (a shell's burst on an arcade: sim/roofs.ts; its pillars stand under it) — there it spreads over the top.
+ */
+bool fireCutNear(vec2 c, float reach, float z) {
+  if (z >= WALL_CUT_H && (heightAt(ivec2(floor(c))) >= WALL_CUT_H - 0.01 || coveredAt(c) > 0.5)) return false;
+  return wallWithin(c, reach);
 }
 `;

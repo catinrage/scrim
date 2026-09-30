@@ -31,7 +31,7 @@
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
-import { blindness } from "../../sim/damage/status";
+import { blindness, isHeld } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
 import { held, wielded } from "../../sim/items/inventory";
@@ -61,7 +61,7 @@ import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels } from "../barrels";
 import { modelRow } from "../looks/models";
 import { KitWorn, packKit } from "../kit-worn";
-import { swayOf } from "./status-fx";
+import { convulsionOf, swayOf } from "./status-fx";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
@@ -354,11 +354,13 @@ export function soldierSystem(): ClientSystem {
         seated.right.z -= lift;
       }
       // The local soldier faces the live cursor: no tick of latency on the aim. A hit's punch turns it (and its aim point).
+      // Held by a status (a taser's stun: it can't turn), it faces where the sim holds it.
       const punch = s.alive ? punches.of(s.id) : 0;
-      const aim = (local && !seated ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
-      if (local) punchedPoint(interp.x, interp.y, frame.aim.x, frame.aim.y, punch, aimAt);
-      const aimX = local ? aimAt.x : interp.x + Math.cos(aim) * s.aimDist;
-      const aimY = local ? aimAt.y : interp.y + Math.sin(aim) * s.aimDist;
+      const live = local && !seated && !(s.alive && isHeld(s));
+      const aim = (live ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
+      if (live) punchedPoint(interp.x, interp.y, frame.aim.x, frame.aim.y, punch, aimAt);
+      const aimX = live ? aimAt.x : interp.x + Math.cos(aim) * s.aimDist;
+      const aimY = live ? aimAt.y : interp.y + Math.sin(aim) * s.aimDist;
       // The rig works in body space (rig/space.ts: the draw scale about the world's origin).
       const pose = b.rig.update({
         x: toBody(interp.x),
@@ -376,6 +378,7 @@ export function soldierSystem(): ClientSystem {
         crouch: s.alive ? interp.z : 0,
         mount: seated,
         sway: up ? swayOf(s) : 0,
+        shock: up ? convulsionOf(s) : 0,
         // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
         empty: s.alive && s.reloadStage === "idle" && (wielded(s)?.mag ?? 1) === 0,
         shield: stepMeleeRig(b.melee, s).shield,

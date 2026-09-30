@@ -95,7 +95,9 @@ export type CueName =
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts)
   | "torch"
   | "shatter"
-  | "vent";
+  | "vent"
+  // appended (Phase 4: the taser — audio/synth-taser.ts): its cartridge's pop, the current's clacks
+  | "taser";
 
 export interface Cue {
   name: CueName;
@@ -221,6 +223,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   torch: { kind: "foley", reach: r(4, 34), dur: 0.8, reverb: 0.12 },
   shatter: { kind: "blast", reach: r(8, 70), dur: 1.4, reverb: 0.35 },
   vent: { kind: "blast", reach: r(5, 40), dur: 6, reverb: 0.2 },
+  // (Phase 4) The taser: its cartridge's pop, the current going in, a stunned body's clacks; heard close by.
+  taser: { kind: "impact", reach: r(3.5, 32), dur: 0.8, reverb: 0.12 },
 };
 
 export interface Point {
@@ -399,6 +403,11 @@ const HANDLERS: Handlers = {
       out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local, echo: true, source: e.soldierId }));
       return;
     }
+    // A taser's cartridge fired (Phase 4): the nitrogen's pop, then the first clacks of the current.
+    if (sound === "taser") {
+      out.push(cue("taser", e.x, e.y, { z: e.z, weapon: e.item, variant: "pop", local, source: e.soldierId }));
+      return;
+    }
     // The portal gun's bolt leaving its emitter, in its end's pitch; a rocket's whoosh-bang, a 40 mm's thunk (Phase 5).
     if (sound === "portal") out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
     else out.push(cue("launch", e.x, e.y, { z: e.z, weapon: e.item, variant: sound, local, echo: true, source: e.soldierId }));
@@ -489,6 +498,12 @@ const HANDLERS: Handlers = {
   },
   // A flamethrower's pulse (Phase 4): the pilot's hiss and the stream's roar are its look's loops (audio/stream-loops.ts).
   stream: silent,
+  // (Phase 4) A taser's current going in (sim/damage/stun.ts): the probes striking home or the contacts pressed in,
+  // and a burst of clacks — one snap when it did not take. A stunned body's own clacks are its status look's.
+  tase(e, w, out) {
+    const local = e.soldierId === w.localId || e.targetId === w.localId;
+    out.push(cue("taser", e.x, e.y, { z: e.z, weapon: e.item, variant: e.probes ? "probes" : "drive", amount: e.hold, local, source: e.targetId }));
+  },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

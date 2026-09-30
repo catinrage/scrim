@@ -33,7 +33,8 @@
  *      core, placed as the glow beam; emissive) · 18 molten spot (upright on a
  *      wall face as a wall mark; emissive, its heat's colour) · 19 stream (a
  *      blob of a flamethrower's burning fuel along its flight, cooling to black
- *      smoke at its rim; emissive: particle-fire.ts)
+ *      smoke at its rim; emissive: particle-fire.ts) · 20 wire (a taser's: a
+ *      thin lit cylinder, placed as the beam core)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -45,9 +46,10 @@
  * up from inside instead of showing its star).
  *
  * At a wall (wall-cut.ts): soft things drawn as big quads — puffs, blast
- * smoke, fire, glows and flames — do not show inside a wall below its top,
- * nor past it: a vertex near a wall asks its fragments to test the wall
- * between them and the particle's centre (vCut).
+ * smoke, fire, glows, rings and flames — do not show inside a wall below its
+ * top, nor past it: a vertex near a wall asks its fragments to test the wall
+ * between them and the particle's centre (vCut). Fire (a blast's balls of
+ * fire, flames) is cut so at any height: above a wall's top too.
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
@@ -84,6 +86,7 @@ const PLACE = /* glsl */ `
 #define K_BEAM 8
 #define K_LBEAM 17
 #define K_MOLTEN 18
+#define K_WIRE 20
 /** World position of this corner; lit: the batch is the lit one (wall marks stand on faces). */
 vec3 placeCorner(bool lit) {
   float code = aVel.w + 0.001;
@@ -106,7 +109,7 @@ vec3 placeCorner(bool lit) {
     vStretch = len / size;
     return vec3(aPos.xy + dir * along + perp * aCorner.y * size, aPos.z);
   }
-  if ((!lit && vKind == K_BEAM) || (lit && vKind == K_LBEAM)) {
+  if ((!lit && vKind == K_BEAM) || (lit && (vKind == K_LBEAM || vKind == K_WIRE))) {
     // A stretch of a beam: from its head back \`stretch\` metres, a round cap a half width past each end.
     // vLocal and vStretch in half widths (size): x from the head (negative behind it).
     float len = aVel.z;
@@ -177,8 +180,11 @@ void main() {
   // (client/altitude.ts); anything else that far up is hidden.
   if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(false);
-  // A glow or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
-  vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 6) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
+  // A glow, a ring or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts);
+  // a flame is fire, cut so at any height (over a wall's top only a thin lip of it shows).
+  float reach = aPos.w * 1.42 * max(vStretch, 1.0);
+  bool cut = vKind == 6 ? fireCutNear(aPos.xy, reach, aPos.z) : (vKind == 0 || vKind == 2) && wallCutNear(aPos.xy, reach, aPos.z);
+  vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
   // Sparks, flashes and glows seen through smoke (not tracers in their own tunnel, rings, flames, pings).
   vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 || vKind == K_BEAM ? smokeVeil(aPos.xyz) : 1.0;
   // ...and through the weather's mist and haze where they are (weather-mist.ts): glows, sparks, rings and
@@ -213,6 +219,7 @@ flat out float vCore;
 flat out uint vLamps;
 flat out uint vFlood;
 ${PLACE}
+#define K_FIRE 11
 #define K_CARVED 12
 #define K_GAS 13
 #define K_FLAMES 14
@@ -223,9 +230,12 @@ void main() {
   // At the lens or over it nothing can be drawn (it would project mirrored): hidden (client/altitude.ts).
   if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(true);
-  // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
-  bool soft = vKind == 0 || vKind == 7 || vKind == 11 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
-  vCut = vec4(aPos.xyz, soft && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
+  // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts);
+  // a blast's ball of fire not even above the wall's top (over it only a thin lip of it shows).
+  bool soft = vKind == 0 || vKind == 7 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
+  float reach = aPos.w * 1.42 * max(vStretch, 1.0);
+  bool cut = vKind == K_FIRE ? fireCutNear(aPos.xy, reach, aPos.z) : soft && wallCutNear(aPos.xy, reach, aPos.z);
+  vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
   // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
   if (vKind != 7 && vKind != K_CARVED && vKind != 11 && vKind != K_FLAMES && vKind != K_FUEL && vKind != K_CORE && vKind != K_STREAM) vColor.a *= smokeVeil(w);
   // A pool's layers take their grain from their quads' size (particle-fire.ts): a small patch's flames are finer.
@@ -294,8 +304,10 @@ float scattered(float a, float r) {
 }
 
 void main() {
-  if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float r = length(vLocal);
+  // A ring is empty but for its rim (below; unscattered): a blast's is metres wide, so its hollow skips the wall test.
+  if (vKind == 2 && vVeil >= 0.999 && abs(r - 0.8) > 0.26) discard;
+  if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float a;
   vec3 col = vColor.rgb;
   if (vKind == 1) {
@@ -494,6 +506,20 @@ void main() {
     col = mix(c * sat * sat * 0.8, c * 1.15, smoothstep(0.25, 0.85, hot)) * crackle;
     if (a < 0.003) discard;
     outColor = vec4(applyMist(col, vWorld) * a, a);
+    return;
+  } else if (vKind == 20) {
+    // Wire (a taser's): a thin lit cylinder, placed as the beam (half widths, x from the head back to -vStretch,
+    // round caps); a soft edge a pixel wide, the light across it as a tube's, a sheen along its lacquer.
+    float len = max(vStretch, 1e-3);
+    float past = vLocal.x > 0.0 ? vLocal.x : max(-len - vLocal.x, 0.0);
+    float d = length(vec2(past, vLocal.y));
+    a = (1.0 - smoothstep(0.45, 1.0, d)) * vColor.a;
+    if (a < 0.003) discard;
+    float across = clamp(vLocal.y, -0.95, 0.95);
+    vec3 n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
+    col = shade(vWorld, n, vColor.rgb, 1.1, 36.0, 1.0);
+    col = applyFogAt(col, vWorld.xy, vWorld.z);
+    outColor = vec4(col * a, a);
     return;
   } else if (vKind == 18) {
     // Molten spot on a wall face (the laser rifle): emissive; vColor its heat's colour (HDR) and how much of it

@@ -34,8 +34,9 @@ function fireStylesFor(def: ItemDef): string[] {
     if (fire.trigger.needsSpin) return ["gun", "minigun"];
     return silenced ? ["gun", "suppressed"] : ["gun"];
   }
-  // A launcher: its bolts' energy (the portal gun), or a round leaving it with a flash (a rocket, a 40 mm round).
-  if (fire?.kind === "projectile") return ["energy", "projectile"];
+  // A launcher: its bolts' energy (the portal gun), or a round leaving it with a flash (a rocket, a 40 mm round), or a
+  // taser's probes on their wires.
+  if (fire?.kind === "projectile") return ["energy", "projectile", "taser"];
   // A blade that runs (a chainsaw's pulses) cuts as a saw; a shield (its bash) shoves.
   if (fire?.kind === "melee" && fire.pulse !== undefined) return ["saw"];
   if (!fire && def.shield) return ["shield"];
@@ -45,7 +46,7 @@ function fireStylesFor(def: ItemDef): string[] {
 /** The reload styles an item's ReloadDef can be dressed in. */
 function reloadStylesFor(def: ItemDef): string[] {
   const kind = reloadOf(def).kind;
-  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel"];
+  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel", "cartridge"];
   if (kind === "shell") return ["shell-tube"];
   return ["none"];
 }

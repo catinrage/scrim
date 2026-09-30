@@ -68,7 +68,26 @@ export interface WobbleBody {
   readonly amount: number;
 }
 
-export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody;
+/**
+ * A current through the body (a taser's stun: client/systems/status-shock.ts): blue-white arcs crackling over it,
+ * sparks spitting off it, a flickering light round it; the rig convulses (rig/shock.ts), down on its knees.
+ */
+export interface ShockBody {
+  readonly kind: "shock";
+  /** Arcs over the body at once, and how often they jump to new paths (a second). */
+  readonly arcs: number;
+  readonly flicker: number;
+  /** Sparks a second off it. */
+  readonly sparks: number;
+  /** The arcs' colour (HDR), the light they throw (HDR) and how far (m). */
+  readonly color: RGB;
+  readonly light: RGB;
+  readonly reach: number;
+  /** How hard the rig convulses (0..1 at a full dose). */
+  readonly convulse: number;
+}
+
+export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody;
 
 /** What it does to the local player's view (client/systems/status-post.ts → the composite's layers). */
 export interface ScreenLook {
@@ -81,7 +100,7 @@ export interface ScreenLook {
 }
 
 /** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's). */
-export type StatusSoundId = "crackle" | "cough" | "heartbeat";
+export type StatusSoundId = "crackle" | "cough" | "heartbeat" | "zap";
 
 export interface StatusLook {
   readonly id: StatusId;
@@ -133,6 +152,17 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
   },
   { id: "spotted", icon: "status-spotted", label: "Spotted", color: "#ff6b5e", hud: false },
   { id: "mending", icon: "status-mending", label: "Healing", color: "#62d98f", hud: true, body: { kind: "pulse", rate: 1.1, color: [0.35, 1.6, 0.7] } },
+  // appended (Phase 4: the taser) Tased: the current's arcs crackling over the body, its clacks; numb after it.
+  {
+    id: "stunned",
+    icon: "status-stunned",
+    label: "Stunned",
+    color: "#8fd3ff",
+    hud: true,
+    body: { kind: "shock", arcs: 4, flicker: 26, sparks: 34, color: [1.6, 2.5, 4.4], light: [0.9, 1.5, 3.2], reach: 2.8, convulse: 1 },
+    sound: "zap",
+  },
+  { id: "numb", icon: "status-numb", label: "Numb", color: "#b9c8d8", hud: true },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */
@@ -190,4 +220,7 @@ export const STATUS_ICONS: readonly IconDef[] = [
   { id: "status-spotted", path: [circle(32, 10, 6), circle(32, 10, 4.2), "M31.1 1.6H32.9V6.2H31.1ZM31.1 13.8H32.9V18.4H31.1ZM23.6 9.1H28.2V10.9H23.6ZM35.8 9.1H40.4V10.9H35.8Z"].join("") },
   // A cross (a medic's), a pulse cut through it.
   { id: "status-mending", path: ["M29.4 2.4H34.6V7.4H39.6V12.6H34.6V17.6H29.4V12.6H24.4V7.4H29.4Z", "M24.4 10.4H28.2L29.4 8.4L31.4 13L33.2 9.6H39.6V10.6H33.8L31.3 14.9L29.3 10.4L28.8 11.4H24.4Z"].join("") },
+  // appended (Phase 4: the taser) A lightning bolt; numb: the bolt in a ring, struck through.
+  { id: "status-stunned", path: "M34.6 1.2L25.4 11.2H31.2L28.2 18.8L38.6 8H32.6Z" },
+  { id: "status-numb", path: [circle(32, 10, 8.6), circle(32, 10, 7), "M33.6 3.8L27.6 10.6H31.4L29.6 16.2L36.4 9H32.4Z", "M26.2 4.8L27.4 3.6L37.8 15.2L36.6 16.4Z"].join("") },
 ];

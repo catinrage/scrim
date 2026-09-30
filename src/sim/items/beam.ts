@@ -125,7 +125,7 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
     const plate = plateAlong(ctx, w.id, ox, oy, z0, Math.cos(heading), Math.sin(heading), r.rise, r.t, PLATE);
     const link = !plate && hop < MAX_HOPS ? roundInto(ctx, r) : null;
     if (link) {
-      emitBeam(ctx, w, def, x0, y0, z0, r, hop, "portal", -1, false, false);
+      emitBeam(ctx, w, def, item, x0, y0, z0, r, hop, "portal", -1, false, false);
       flown += r.t;
       const left = action.range - flown;
       if (left <= 1e-6) break;
@@ -158,7 +158,7 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
       else if (r.target) burning = burn(ctx, w, def, action, r, heading, flown + r.t, c);
     }
     const end = plate || r.target ? "body" : r.end === "floor" && r.z > groundAt(ctx, r.x, r.y) + AIR ? "range" : r.end;
-    emitBeam(ctx, w, def, x0, y0, z0, r, hop, end, on, pulse, burning);
+    emitBeam(ctx, w, def, item, x0, y0, z0, r, hop, end, on, pulse, burning);
     break;
   }
   c.next = Math.max(0, c.next - 1);
@@ -223,6 +223,7 @@ function emitBeam(
   ctx: SimContext,
   w: Wielder,
   def: ItemDef,
+  item: ItemInstance,
   x0: number,
   y0: number,
   z0: number,
@@ -268,5 +269,7 @@ function emitBeam(
     pulse,
     burning,
     ...mountOf(w),
+    // Its colour (the laser's modes): the look draws the beam in it.
+    ...(def.modes ? { mode: item.mode } : {}),
   });
 }

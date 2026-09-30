@@ -68,4 +68,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // (Phase 4) A flamethrower's stream of burning fuel: its look is its own (client/systems/stream-fx.ts), nothing out of
   // a muzzle, no blow's sound of its own (the fire's).
   stream: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Phase 4) A taser: its probes and their wires (client/systems/taser.ts draws them, the current's arcs, the confetti);
+  // its jolt is heard as the taser's own clacks (audio/synth-taser.ts), no round's slap.
+  taser: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

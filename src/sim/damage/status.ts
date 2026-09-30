@@ -27,6 +27,8 @@ export const BLINDED = "blinded";
 export const DEAFENED = "deafened";
 /** Knocked silly for a moment. */
 export const DAZED = "dazed";
+/** Tased (Phase 4: the taser): held down on its knees, convulsing (content/statuses.ts). */
+export const STUNNED = "stunned";
 
 /** What carries statuses: a soldier, or an entity whose kind has a `status` list. */
 export interface StatusBearer {
@@ -61,6 +63,21 @@ export const blindHold = (s: Readonly<Soldier>): number => statusOf(s, BLINDED)?
 /** How deaf a bang left a soldier, 0..1 (the `deafened` status): the ringing and the muffle. */
 export const deafness = (s: Readonly<Soldier>): number => statusAmount(s, DEAFENED);
 
+/** A status the bearer carries keeps doses of status `id` off (its `blocks`: a stun while stunned, or numb after one). */
+export function resists(bearer: Readonly<StatusBearer>, id: StatusId): boolean {
+  for (const inst of bearer.status) if (STATUSES.get(inst.id).blocks?.includes(id)) return true;
+  return false;
+}
+
+/** A status holds the bearer now (its `holds`: a taser's stun): it neither moves, turns nor uses its hands. */
+export function isHeld(bearer: Readonly<StatusBearer>): boolean {
+  for (const inst of bearer.status) if (STATUSES.get(inst.id).holds === true && inst.amount > 0) return true;
+  return false;
+}
+
+/** A dose of status `id` would take on the bearer now: nothing it carries or wears keeps it off. */
+export const canTake = (bearer: Readonly<StatusBearer>, id: StatusId): boolean => !resists(bearer, id) && !statusBlocked(bearer, STATUSES.get(id));
+
 /**
  * The bearer's modifier `key` now: the product over its statuses of each
  * one's mod scaled by its amount (1 + (m − 1) × min(amount, 1)). Exactly 1
@@ -88,6 +105,8 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   if (!(amount > 0)) return null;
   // What it wears on may keep the status off (a gas mask) or scale the dose (night vision): sim/items/passives.ts.
   if (statusBlocked(bearer, def)) return null;
+  // A status it carries may keep it off (a stun while stunned, or numb after one: `blocks`).
+  if (resists(bearer, id)) return null;
   const scale = doseScale(bearer, id);
   if (scale !== 1) amount *= scale;
   // A dose scaled by what is worn holds as much longer too (night vision: a flash's whiteout 1.6× as deep and as long).

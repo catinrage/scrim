@@ -81,6 +81,9 @@ export interface RigInput {
   shake?: number;
   /** Where a shield in hand is turned off the facing (rad, + right): 0 up in front, its stance's aside (the sim's). */
   shieldTurn?: number;
+  // appended (Phase 4: the taser)
+  /** How hard it convulses (0..1: a current through it, client/systems/status-fx.ts convulsionOf; rig/shock.ts). */
+  shock?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

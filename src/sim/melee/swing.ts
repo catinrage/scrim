@@ -23,6 +23,7 @@ import { angleDiff } from "../../core/math";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { applyStatus } from "../damage/status";
+import { tase } from "../damage/stun";
 import { traceLine, type Target } from "../hitscan";
 import { heldDrop, heldDropAt } from "../stance";
 import type { ItemDef, MeleeAction } from "../items/types";
@@ -106,6 +107,12 @@ function inReach(ctx: SimContext, w: Wielder, action: MeleeAction, blade: number
 function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, t: Target, d: number): void {
   const angle = d > 1e-6 ? Math.atan2(t.y - w.y, t.x - w.x) : w.aim;
   const z = strikeZ(action.height, t);
+  // A taser's contacts driven in (a drive stun): the current through the body, and its stun (sim/damage/stun.ts).
+  if (action.stun !== undefined) {
+    const at = { x: t.x - Math.cos(angle) * t.r, y: t.y - Math.sin(angle) * t.r, z, angle };
+    tase(ctx, { targetId: t.id, by: w.id, item: def.id, ...at, damage: action.damage, damageType: action.damageType, hold: action.stun, byId: w.mountId, probes: false });
+    return;
+  }
   applyDamage(ctx, t.id, {
     attackerId: w.id,
     source: def.id,

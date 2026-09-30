@@ -14,6 +14,7 @@
  *    the torso leaning in, the head and the gun down with it (crouch.ts);
  *  - death: a fall along the killing blow (death.ts);
  *  - flashed: the off-hand over the eyes, the head turned away (blind.ts);
+ *  - tased: down on its knees, rigid and arched, the fists clenched in, shaking (shock.ts);
  *  - standing still with idle hands, it breathes: millimetres of chest, a
  *    slight sway of the gun, now and then a weight shift or a glance
  *    (breath.ts).
@@ -32,6 +33,7 @@ import { itemAnchors, lookOf } from "../looks";
 import { actionLayer, actionPose, createActions, type ActionState } from "./actions";
 import { CROUCH_POSE, crouchEase, crouchFeet, pelvisDropOf, stillOf } from "./crouch";
 import { blindLayer, easeBlind } from "./blind";
+import { easeShock, shockLayer } from "./shock";
 import { breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
 import { BODY, clonePose, restPose, type LivePose, type RigInput, type RigPose } from "./body";
 import { deathPose, FALL_TIME, type DeathInfo, type FallLay } from "./death";
@@ -89,6 +91,8 @@ export class SoldierRig {
   private readonly arms = armsInput(this.layer, holdOf(undefined));
   /** Blindness, eased (blind.ts). */
   private blind = 0;
+  /** A current's convulsion, eased (shock.ts). */
+  private shock = 0;
   /** A riot shield it carries, eased: 1 up .. 0 slung, -1 none; a chainsaw's shake, eased (rig/shield-arm.ts). */
   private shieldUp = -1;
   private shake = 0;
@@ -145,6 +149,7 @@ export class SoldierRig {
     this.death = null;
     this.fallen = null;
     this.blind = 0;
+    this.shock = 0;
     this.shieldUp = -1;
     this.shake = 0;
     this.breath.still = this.breath.weight = this.breath.exertion = 0;
@@ -436,6 +441,9 @@ export class SoldierRig {
     // Flashed: the off-hand over the eyes, the head turned away, a stagger (a pose of its own while it lasts).
     this.blind = easeBlind(this.blind, inp.blind ?? 0, dt);
     if (this.blind > 1e-3) this.pose = blindLayer(p, { amount: this.blind, toFlash: inp.toFlash ?? null, time: inp.time, seed: this.seed });
+    // Tased: rigid, arched back, the fists clenched in, shaking (a layer of its own while it lasts: shock.ts).
+    this.shock = easeShock(this.shock, inp.shock ?? 0, dt);
+    if (this.shock > 1e-3) this.pose = shockLayer(this.pose, { amount: this.shock, time: inp.time, seed: this.seed });
     return this.pose;
   }
 
