@@ -8,11 +8,10 @@
  * knife) it is exactly the old primary / sidearm / knife rule.
  */
 import { CATEGORIES, ITEMS } from "./content";
-import { BEST, carried, inCategory, type ItemInstance } from "./items/inventory";
+import { BEST, carried, inCategory, pairOf, type ItemInstance } from "./items/inventory";
 import type { BotHints, ItemDef } from "./items/types";
 import type { SimRules, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
-import { raisesWith, shieldOf } from "./melee/shield-plate";
 
 /**
  * What a bot makes of an item without hints (a grenade, bare hands, a test's): it likes 15 m, fires it from any
@@ -47,13 +46,11 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
   const guns: ItemInstance[] = [];
   let blade: ItemInstance | null = null;
   let inHand = -1;
-  // A riot shield it has up stays up: only what it rises with (a pistol, a blade) is a weapon then (sim/melee/).
-  const shield = shieldOf(s);
-  const worn = shield?.on ? ITEMS.get(shield.def).worn : undefined;
   for (const category of BEST) {
     for (const it of inCategory(s, CATEGORIES.get(category).index)) {
       const def = ITEMS.get(it.def);
-      if (def.bot?.role !== "fight" || (worn && !raisesWith(worn, def))) continue;
+      // A riot shield fights with the pistol it is held with (sim/bot-shield.ts): alone, it is no weapon.
+      if (def.bot?.role !== "fight" || (def.shield && !pairOf(s, def))) continue;
       if (def.fire?.kind === "melee") {
         if (carried(it, rules)) blade ??= it;
         continue;
@@ -97,8 +94,10 @@ export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: 
   // A launcher taken up for its blast (sim/bot-launchers.ts splashChoice).
   if (prefer >= 0) return prefer !== s.hand ? prefer : -1;
   const { guns } = arms;
-  // Close enough to charge with a blade made for it (a chainsaw): that, over any gun.
+  // Close enough to charge with a blade made for it (a chainsaw): that, over any gun; else a close-in gun (a
+  // flamethrower) near enough.
   let want: ItemInstance | null = dist > 0 && charging(s, arms, dist) ? arms.charger : null;
+  if (!want && dist > 0) want = closeIn(s, guns, dist, swapBack);
   for (let i = 0; i < guns.length && !want; i++) {
     const hints = hintsOf(ITEMS.get(guns[i]!.def));
     // Never point-blank: a launcher's own blast (Phase 5: `minRange`).
@@ -113,5 +112,17 @@ export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: 
 /** The last of `guns` a bot may use `dist` m from its target (none closer than its `minRange`). */
 function lastUsable(guns: readonly ItemInstance[], dist: number): ItemInstance | null {
   for (let i = guns.length - 1; i >= 0; i--) if (dist >= (hintsOf(ITEMS.get(guns[i]!.def)).minRange ?? 0)) return guns[i]!;
+  return null;
+}
+
+/**
+ * A close-in weapon for a target `dist` m off (its hints' `close`: a flamethrower), the first that is near enough —
+ * one in hand kept out to `close` / `swapBack`, so it does not flap at the edge —, or null.
+ */
+function closeIn(s: Soldier, guns: readonly ItemInstance[], dist: number, swapBack: number): ItemInstance | null {
+  for (const g of guns) {
+    const close = hintsOf(ITEMS.get(g.def)).close;
+    if (close !== undefined && dist <= (g.uid === s.hand ? close / swapBack : close)) return g;
+  }
   return null;
 }

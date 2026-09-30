@@ -43,7 +43,7 @@ const toggle = (sim: Sim, s: Soldier, slot: number, seconds: number) =>
   runTicks(sim, ticks(seconds), (i) => new Map([[s.id, cmd({ aimAngle: s.aim, ...(i === 0 ? { equip: slot } : {}) })]]));
 
 describe("the bandage", () => {
-  test("Fire held 2 s stops the bleeding and gives 10 hp back over 2 s; the bleeding's own pulses never break it", () => {
+  test("Fire held 2 s stops the bleeding and gives 20 hp back over 2 s; the bleeding's own pulses never break it", () => {
     const { sim, s } = kitted(BANDAGE.id, 3.5, 3);
     s.hp = 60;
     applyStatus(sim, s, "bleeding", 2, from);
@@ -58,8 +58,8 @@ describe("the bandage", () => {
     expect(of(log, "statusEnd")).toEqual([expect.objectContaining({ status: "bleeding", reason: "cleansed" })]);
     const hp = s.hp;
     const heals = of(runTicks(sim, ticks(2.2)), "heal");
-    expect(heals.reduce((sum, h) => sum + h.amount, 0)).toBe(10);
-    expect(s.hp).toBe(hp + 10);
+    expect(heals.reduce((sum, h) => sum + h.amount, 0)).toBe(20);
+    expect(s.hp).toBe(hp + 20);
     expect(held(s)).toMatchObject({ def: BANDAGE.id, count: 2 });
   });
 

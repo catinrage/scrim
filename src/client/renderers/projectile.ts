@@ -29,6 +29,7 @@ import { kindOf } from "../../sim/world/kinds";
 import type { ProjectileEntity } from "../../sim/projectiles/projectile";
 import { altitudeBlur, shownHeight } from "../altitude";
 import type { Pose } from "../interpolate";
+import type { Entity } from "../../sim/world/entity";
 import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
 import { itemModelRow } from "../looks/model-items";
 import { LIT_KIND, type FrameParticle } from "../particles";
@@ -68,6 +69,8 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
   const ended = new Map<number, ThrownPose>();
   /** Each smoke cloud's canister, by smoke id: what was thrown, and how it lay (its yaw and roll). */
   const canisters = new Map<number, { item: string; yaw: number; roll: number }>();
+  /** Each venting canister under a cloud that hides nothing (gas), by area id: the same. */
+  const vented = new Map<number, { item: string; yaw: number; roll: number }>();
   const offs: (() => void)[] = [];
 
   const poseOf = (id: number): ThrownPose => {
@@ -90,6 +93,14 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
           canisters.set(e.smokeId, { item: e.item ?? CLOUD_CANISTER, yaw: p ? turn.yaw : 0, roll: p ? turn.roll : 0 });
         }),
         ev.on("smokeEnd", (e) => canisters.delete(e.smokeId)),
+        // A canister venting a cloud that hides nothing (a gas grenade: its look's `vent`) lies under it the same way.
+        ev.on("area", (e) => {
+          if (!lookOf(e.item)?.grenade?.vent || canisters.has(e.areaId)) return;
+          const p = ended.get(e.sourceId) ?? poses.get(e.sourceId);
+          if (p) toTurn(p.q, turn);
+          vented.set(e.areaId, { item: e.item, yaw: p ? turn.yaw : 0, roll: p ? turn.roll : 0 });
+        }),
+        ev.on("areaEnd", (e) => vented.delete(e.areaId)),
       );
     },
     update() {
@@ -142,6 +153,14 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
         fromTurn(can?.yaw ?? 0, 0, can?.roll ?? 0, still);
         drawThrown(out, cam, row, still, scaleOf(item), x, y, ground, ground);
       }
+      for (const [id, can] of vented) {
+        const a = ctx.sim.world.get(id) as (Entity & { originX: number; originY: number }) | undefined;
+        const row = itemModelRow(can.item);
+        if (!a || row === 0) continue;
+        const ground = map.groundAt(a.originX, a.originY);
+        fromTurn(can.yaw, 0, can.roll, still);
+        drawThrown(out, cam, row, still, scaleOf(can.item), a.originX, a.originY, ground, ground);
+      }
     },
     forget(id, gone) {
       const p = poses.get(id);
@@ -152,8 +171,9 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       poses.clear();
       ended.clear();
       canisters.clear();
+      vented.clear();
     },
-    held: () => poses.size + canisters.size,
+    held: () => poses.size + canisters.size + vented.size,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

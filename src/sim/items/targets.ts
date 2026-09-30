@@ -26,9 +26,11 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
   const ff = st.rules.friendlyFire;
   const out: Target[] = [];
   const soldier = (o: Soldier): void => {
-    if (!o.alive || o.id === shooter.id || (!ff && friendly(st, shooter, o))) return;
-    // Its stance: rounds and blades aim at a crouched soldier's lower chest (sim/shot-line.ts).
-    out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius, crouch: o.crouch });
+    if (!o.alive || o.hidden || o.id === shooter.id || (!ff && friendly(st, shooter, o))) return;
+    // Its stance: rounds and blades aim at a crouched soldier's lower chest (sim/shot-line.ts); one standing up in a
+    // hull's ring (Phase 8) from where its feet are.
+    if (o.lift > 0) out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius, crouch: o.crouch, lift: o.lift });
+    else out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius, crouch: o.crouch });
   };
   const dummy = (d: DummyEntity): void => {
     if (d.resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: d.radius });
@@ -57,7 +59,8 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
 function banded(e: Entity, out: Target[]): void {
   const kind = kindOf(e);
   const shape = kind.damage ? kind.body?.(e) : null;
-  if (shape) out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, band: { z0: shape.z0, z1: shape.z1 } });
+  // A box is a hull (Phase 8: `hullsAmong` adds it as a box).
+  if (shape && shape.shape !== "box") out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, band: { z0: shape.z0, z1: shape.z1 } });
 }
 
 const found: number[] = [];
@@ -71,9 +74,25 @@ const found: number[] = [];
  */
 export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: number; readonly y: number }, center: number, spread: number, range: number): Target[] {
   const { x, y } = shooter;
-  if (spread >= Math.PI / 2) return targetsFor(ctx, shooter, ctx.world.near(x, y, range, LAYER.Body, found), true);
-  const pad = range * Math.sin(spread);
-  return targetsFor(ctx, shooter, ctx.world.along(x, y, x + Math.cos(center) * range, y + Math.sin(center) * range, pad, LAYER.Body, found), true);
+  const ids = spread >= Math.PI / 2 ? ctx.world.near(x, y, range, LAYER.Body, found) : ctx.world.along(x, y, x + Math.cos(center) * range, y + Math.sin(center) * range, range * Math.sin(spread), LAYER.Body, found);
+  const out = targetsFor(ctx, shooter, ids, true);
+  hullsAmong(ctx, shooter, ids, out);
+  return out;
+}
+
+/**
+ * The hulls among `ids` (appended, Phase 8: vehicles and wrecks — entities whose body is a box), after the rest: a
+ * round meets their box from the floor to their height. Never the one the shooter rides (a gunner's own Humvee).
+ */
+function hullsAmong(ctx: SimContext, shooter: Shooter, ids: readonly number[], out: Target[]): void {
+  const rides = ctx.world.soldier(shooter.id)?.seat ?? -1;
+  for (const id of ids) {
+    if (id === rides || ctx.world.soldier(id)) continue;
+    const e = ctx.world.get(id);
+    const shape = e ? kindOf(e).body?.(e) : null;
+    if (!e || !shape || shape.shape !== "box") continue;
+    out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1 });
+  }
 }
 
 /** Living soldiers other than the shooter: who can hear a bullet whizz by. */
@@ -83,7 +102,7 @@ export function listeners(ctx: SimContext, shooter: Shooter): Target[] {
   return out;
 }
 
-/** The body is still up: a living soldier, a dummy on its feet, an entity that is still a body (a mine not gone off). */
+/** The body is still up: a living soldier, a dummy on its feet, an entity that is still a body (a mine not gone off, a hull not blown up). */
 export function standing(ctx: SimContext, t: Target): boolean {
   if (t.kind === "soldier") return ctx.state.soldiers.some((o) => o.id === t.id && o.alive);
   const e = ctx.world.get(t.id);

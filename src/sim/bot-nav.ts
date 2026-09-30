@@ -16,6 +16,7 @@ import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
 import type { CircleObstacle } from "./collision";
+import { hazardGrid } from "./bot-hazards";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
 
@@ -152,7 +153,7 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
     b.stuckCount = 0;
     return FAILED;
   }
-  if (b.path.length === 0 && !plan(ctx.map, s, b)) return FAILED;
+  if (b.path.length === 0 && !plan(ctx, s, b)) return FAILED;
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
   for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
@@ -168,9 +169,10 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
 
 const dist = (s: Soldier, p: Vec2): number => Math.hypot(p.x - s.x, p.y - s.y);
 
-/** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on). */
-function plan(map: GameMap, s: Soldier, b: BotBrain): boolean {
-  const grid = botGrid(map);
+/** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
+function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
+  const map = ctx.map;
+  const grid = hazardGrid(ctx, s, botGrid(map));
   const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;

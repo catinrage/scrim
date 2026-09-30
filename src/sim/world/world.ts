@@ -226,10 +226,13 @@ export class World {
     for (const e of this.host.state.entities) if (!e.dead) this.index(e);
   }
 
-  /** A soldier moved by fiat (its turn in the tick: a respawn is a jump): re-bucket it now. */
+  /**
+   * A soldier moved by fiat (its turn in the tick: a respawn is a jump): re-bucket it now. One riding inside a hull
+   * (`hidden`: a vehicle's driver or passenger) is under no layer: no body query finds it.
+   */
   touch(s: Soldier): void {
     this.soldiers.set(s.id, s);
-    this.hash.put(s.id, s, s.x, s.y, s.radius, LAYER.Body);
+    this.hash.put(s.id, s, s.x, s.y, s.radius, s.hidden ? 0 : LAYER.Body);
   }
 
   /** A soldier left the roster. */

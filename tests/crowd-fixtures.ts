@@ -91,7 +91,8 @@ export function crowdRun(mapId: string, o: CrowdOptions): CrowdResult {
   const ticks = Math.round((o.minutes * 60) / TICK_DT);
   for (let t = 1; t <= ticks; t++) {
     sim.step(none);
-    const living = sim.state.soldiers.filter((s) => s.alive);
+    // Bodies on foot (a vehicle's crew sits closer together than two soldiers could stand: sim/vehicles/).
+    const living = sim.state.soldiers.filter((s) => s.alive && s.seat < 0);
     for (let i = 0; i < living.length; i++) {
       for (let j = i + 1; j < living.length; j++) closest = Math.min(closest, Math.hypot(living[i]!.x - living[j]!.x, living[i]!.y - living[j]!.y));
     }

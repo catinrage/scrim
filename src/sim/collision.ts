@@ -1,4 +1,5 @@
 import { clamp } from "../core/math";
+import { circleOut, type Obb, type Push } from "./world/obb";
 
 export interface BlockQuery {
   /** True when the tile blocks bodies of the given kind. */
@@ -18,7 +19,7 @@ export interface MoveResult {
 }
 
 /** Push a circle out of any blocked tiles it overlaps. */
-function resolveTiles(q: BlockQuery, x: number, y: number, r: number): { x: number; y: number; hit: boolean } {
+export function resolveTiles(q: BlockQuery, x: number, y: number, r: number): { x: number; y: number; hit: boolean } {
   let hit = false;
   for (let iter = 0; iter < 3; iter++) {
     let moved = false;
@@ -89,7 +90,33 @@ function resolveCircles(obstacles: readonly CircleObstacle[], x: number, y: numb
   return { x, y };
 }
 
-/** Moves a circle by (dx, dy) with sub-stepping, sliding along walls and round obstacles. */
+/**
+ * A box obstacle (appended, the vehicles: a hull, a wreck — sim/world/obb.ts): a turned box in plan a body cannot
+ * walk into; it slides along its sides and round its corners.
+ */
+export type BoxObstacle = Obb;
+
+/** No boxes (the default: everything before the vehicles). */
+export const NO_BOXES: readonly BoxObstacle[] = [];
+
+const boxPush: Push = { nx: 0, ny: 0, depth: 0 };
+
+/** Push a circle out of the boxes it overlaps (a few passes, as for circles). */
+function resolveBoxes(boxes: readonly BoxObstacle[], x: number, y: number, r: number): { x: number; y: number } {
+  for (let iter = 0; iter < 3; iter++) {
+    let moved = false;
+    for (const b of boxes) {
+      if (!circleOut(b, x, y, r, boxPush)) continue;
+      x += boxPush.nx * boxPush.depth;
+      y += boxPush.ny * boxPush.depth;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return { x, y };
+}
+
+/** Moves a circle by (dx, dy) with sub-stepping, sliding along walls and round obstacles (and boxes: hulls). */
 export function moveCircle(
   q: BlockQuery,
   obstacles: readonly CircleObstacle[],
@@ -98,13 +125,15 @@ export function moveCircle(
   r: number,
   dx: number,
   dy: number,
+  boxes: readonly BoxObstacle[] = NO_BOXES,
 ): MoveResult {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.45)));
   let hit = false;
   for (let i = 0; i < steps; i++) {
     x += dx / steps;
     y += dy / steps;
-    const c = resolveCircles(obstacles, x, y, r);
+    const c0 = resolveCircles(obstacles, x, y, r);
+    const c = boxes.length > 0 ? resolveBoxes(boxes, c0.x, c0.y, r) : c0;
     const t = resolveTiles(q, c.x, c.y, r);
     x = t.x;
     y = t.y;

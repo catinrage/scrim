@@ -6,15 +6,18 @@
  * its queries are sim/items/inventory.ts.
  */
 import type { SimContext } from "./context";
-import { categoryAt, categoryIndex, fillLoadout, held, inCategory, newItem, onBelt, pickOf, stow, unstow, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
+import { categoryAt, categoryIndex, fillLoadout, inCategory, newItem, onBelt, pickOf, stow, unstow, wielded, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
 import { ownHands } from "./items/wielder";
 import { scopeTo } from "./items/zoom";
 import { SINCE_SHOT_CAP, type Soldier } from "./state";
 
-/** The gun or blade in hand, with its magazine (null: nothing, or a stack from a belt — a grenade). */
+/**
+ * The gun or blade the hands use, with its magazine (null: nothing, or a stack from a belt — a grenade): what is in
+ * hand, or the pistol held with a riot shield (sim/items/inventory.ts `wielded`).
+ */
 export function heldItem(s: Soldier): ItemInstance | null {
-  const it = held(s);
+  const it = wielded(s);
   return it && !onBelt(it.def) ? it : null;
 }
 

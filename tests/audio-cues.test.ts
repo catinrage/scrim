@@ -85,6 +85,11 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   mineSpotted: { entityId: 50, def: "ap-mine", team: 0, by: ME, x: 12, y: 4 },
   deployRefused: { soldierId: ME, item: "ap-mine", reason: "too-close", x: 5.5, y: 5 },
   beam: { soldierId: BOT, item: "laser-rifle", x0: 15.6, y0: 5, z0: 1.2, x1: 30, y1: 5, z1: 1.2, hop: 0, end: "wall", targetId: -1, nx: -1, ny: 0, nz: 0, surface: "stone", pulse: false, burning: false },
+  vehicleHit: { entityId: 60, def: "humvee", attackerId: ME, source: "carbine", damage: 7, hpLeft: 993, x: 15, y: 5, z: 1.2, angle: 0, damageType: "bullet" },
+  vehicleState: { entityId: 60, def: "humvee", state: 2, x: 15, y: 5 },
+  vehicleCrash: { entityId: 60, def: "humvee", x: 15, y: 5, speed: 9, what: "wall", with: -1 },
+  vehicleWrecked: { entityId: 60, def: "humvee", x: 15, y: 5, angle: 0, by: ME, source: "rpg7" },
+  stream: { soldierId: BOT, item: "flamethrower", x: 15.5, y: 5, z: 1.2, angle: 0, land: 8, reach: 8, end: "ground", ex: 23.5, ey: 5, ez: 0, nx: 0, ny: 0, nz: 1, fuel: 120, patch: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -166,6 +171,12 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   mineSpotted: [],
   deployRefused: ["mine"],
   beam: [],
+  vehicleHit: ["clang", "hitMarker"],
+  vehicleState: ["ignite"],
+  vehicleCrash: ["crash"],
+  vehicleWrecked: ["wreck"],
+  // A flamethrower's pulse: its roar is a loop (audio/stream-loops.ts), its shot silent.
+  stream: [],
 };
 
 describe("sim events → sound cues", () => {

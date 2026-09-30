@@ -28,7 +28,7 @@
  */
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
-import { held, type ItemInstance } from "../sim/items/inventory";
+import { wielded, type ItemInstance } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
 import { lookOf } from "./looks";
 
@@ -51,6 +51,8 @@ export interface Barrel {
 }
 
 const TAU = Math.PI * 2;
+/** How hot a flamethrower's igniter element shows while its pilot burns (the model's heat channel: orange). */
+const PILOT_GLOW = 0.95;
 /** Where a saw chain's run wraps (m): far enough that its pattern never visibly jumps. */
 const CHAIN_WRAP = 1000;
 
@@ -63,7 +65,7 @@ export class Barrels {
 
   /** A shot: the gun it came from heats, if its look glows, and a revolver's cylinder turns on (the gun in the shooter's hands). */
   onShot(e: SimEventMap["shot"], shooter: Soldier | undefined): void {
-    const it = shooter ? held(shooter) : null;
+    const it = shooter ? wielded(shooter) : null;
     if (!it || it.def !== e.weapon) return;
     if (chambersOf(it.def) > 0) this.chambers.set(it.uid, (this.chambers.get(it.uid) ?? 0) + 1);
     const glow = lookOf(e.weapon, e.mode)?.gun?.glow;
@@ -80,7 +82,7 @@ export class Barrels {
       if (h.heat <= 0) this.heats.delete(uid);
     }
     for (const s of soldiers) {
-      const it = s.alive ? held(s) : null;
+      const it = s.alive ? wielded(s) : null;
       let b = this.shown.get(s.id);
       if (!b) this.shown.set(s.id, (b = { heat: 0, spin: 0, angle: 0, uid: -1 }));
       if (!it) {
@@ -102,6 +104,11 @@ export class Barrels {
       }
       b.uid = it.uid;
       b.spin = ITEMS.find(it.def)?.spin ? it.spin : 0;
+      // A flamethrower's pilot (its look's `stream`): its igniter's element glows while there is fuel to light.
+      if (lookOf(it.def)?.stream) {
+        b.heat = it.mag > 0 ? PILOT_GLOW : 0;
+        continue;
+      }
       const saw = lookOf(it.def)?.saw;
       if (saw) {
         // A saw's chain runs as far as its revs take it; its "heat" is its revs.

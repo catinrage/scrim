@@ -220,6 +220,7 @@ export class GameUi {
     this.gpu.update(frame.realDt, ctx.settings.showStats);
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
+      this.callout.watch(me);
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
       const cone = seatedCone(ctx.sim, me) ?? spreadCone(me);
       const view = ctx.camera.view();

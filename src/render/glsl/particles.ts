@@ -31,7 +31,9 @@
  *      world space; emissive) · 16 core (a flare's burning core, its own
  *      colour, sputtering; emissive) · 17 beam core (a laser's white-hot
  *      core, placed as the glow beam; emissive) · 18 molten spot (upright on a
- *      wall face as a wall mark; emissive, its heat's colour)
+ *      wall face as a wall mark; emissive, its heat's colour) · 19 stream (a
+ *      blob of a flamethrower's burning fuel along its flight, cooling to black
+ *      smoke at its rim; emissive: particle-fire.ts)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -221,18 +223,19 @@ ${PLACE}
 #define K_FLAMES 14
 #define K_FUEL 15
 #define K_CORE 16
+#define K_STREAM 19
 void main() {
   // At the lens or over it nothing can be drawn (it would project mirrored): hidden (client/altitude.ts).
   if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(true);
   // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts);
   // a blast's ball of fire not even above the wall's top (over it only a thin lip of it shows).
-  bool soft = vKind == 0 || vKind == 7 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE;
+  bool soft = vKind == 0 || vKind == 7 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
   float reach = aPos.w * 1.42 * max(vStretch, 1.0);
   bool cut = vKind == K_FIRE ? fireCutNear(aPos.xy, reach, aPos.z) : soft && wallCutNear(aPos.xy, reach, aPos.z);
   vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
   // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
-  if (vKind != 7 && vKind != K_CARVED && vKind != 11 && vKind != K_FLAMES && vKind != K_FUEL && vKind != K_CORE) vColor.a *= smokeVeil(w);
+  if (vKind != 7 && vKind != K_CARVED && vKind != 11 && vKind != K_FLAMES && vKind != K_FUEL && vKind != K_CORE && vKind != K_STREAM) vColor.a *= smokeVeil(w);
   // A pool's layers take their grain from their quads' size (particle-fire.ts): a small patch's flames are finer.
   if (vKind == K_FLAMES || vKind == K_FUEL) vStretch = aPos.w;
   vWorld = w;
@@ -535,12 +538,14 @@ void main() {
     if (a < 0.003) discard;
     outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
-  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16) {
+  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == 19) {
     // Fire (particle-fire.ts): a blast's ball of flame (11), a slice of a burning pool's flames (14), its fuel
-    // burning on the ground (15), a flare's core (16) — emissive over the scene, so they hold their colour by day.
+    // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (19) — emissive over the
+    // scene, so they hold their colour by day.
     vec4 f = vKind == 11 ? fireBall(vLocal, r, vSeed, vColor)
       : vKind == 14 ? fireSlice(r, vWorld.xy, vStretch, vColor)
       : vKind == 15 ? fireFuel(r, vWorld.xy, vStretch, vColor)
+      : vKind == 19 ? fireStream(vLocal, r, vSeed, vColor)
       : fireCore(vLocal, r, vSeed, vColor);
     if (f.a < 0.003) discard;
     outColor = vec4(applyMist(f.rgb, vWorld) * f.a, f.a);

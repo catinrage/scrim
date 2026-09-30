@@ -5,7 +5,7 @@
  * of its kind the soldier owns (sim/items/detonate.ts), once per kind — so a
  * soldier can throw its satchels, raise its rifle and blow them when the
  * enemy walks in. With nothing of its out there it does nothing: V is also
- * a worn riot shield's (sim/melee/gadget.ts).
+ * the bash of a riot shield in hand (sim/melee/shield-hands.ts).
  */
 import { BUTTON } from "../command";
 import { ITEMS } from "../content";
@@ -32,7 +32,7 @@ export function pressGadget(ctx: SimContext, s: Soldier): void {
     const action = detonatorOf(def);
     if (!action || done.includes(action.entity)) continue;
     done.push(action.entity);
-    // Only with something of its out there (V is also a worn shield's: sim/melee/gadget.ts).
+    // Only with something of its out there (V is also a shield's bash: sim/melee/shield-hands.ts).
     if (outThere(ctx, s, action)) detonateBehaviour.use(ctx, wielderOf(s), it, def, action, PRESS);
   }
 }

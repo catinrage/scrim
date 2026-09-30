@@ -465,10 +465,10 @@ run in parallel.
 ### Phase 4 — Melee and special weapons
 - [x] Machete · chainsaw (continuous, revving) — data (`content/melee.ts`) and the melee behaviour, no per-id code.
   The **machete** slashes a 120° arc 1.35 m past a body's edge and cleaves (every body in it: `MeleeAction.cleave`),
-  55 of the new `blade` damage type, which bleeds (0.02 stacks a point); Alt raises it (a 0.3 s wind-up: a committed
-  channel, `windup`) and chops straight ahead for 90 and a daze. The **chainsaw** revs up under the throttle (spin,
-  fed by its tank: `SpinDef.fuel`) and then cuts everything within 1.2 m every 1/16 s through the trigger gate (6 a
-  pulse of `blade`: ~96 a second, bleeding), a unit of fuel a pulse (100 in the tank, 6 s of cutting; a reload
+  90 of the new `blade` damage type (twice the knife's slash), which bleeds (0.02 stacks a point); Alt raises it (a
+  0.3 s wind-up: a committed channel, `windup`) and chops straight ahead for 130 (twice the knife's stab) and a daze. The **chainsaw** revs up under the throttle (spin,
+  fed by its tank: `SpinDef.fuel`) and then cuts everything within 1.2 m every 1/16 s through the trigger gate (12 a
+  pulse of `blade`: ~192 a second, bleeding; a high two-stroke whine that screams under throttle), a unit of fuel a pulse (100 in the tank, 6 s of cutting; a reload
   refuels it from a gas can); 7 kg, 4.35 m/s, it turns at 3.2 rad/s (`ItemDef.turnRate`), and bots hear it from 55 m
   (`MeleeAction.heard`); bots take it up within 7 m of a foe and charge in revving (`BotHints.charge`). Looks: the
   machete's blackened latin blade and walnut grip, a bright band streaming off its edge as it swings, the chop raised
@@ -491,22 +491,37 @@ run in parallel.
   the stock, a finned heat sink glowing with heat, focusing coils, the emitter's lens), its icon; its loops (a hum
   charging up, a crackle, a sizzle where it burns: `audio/beam-loops.ts`) and the vent's blast
   ([sim-laser](../tests/sim-laser.test.ts), scenario `laser`). Not done: a charged pulse on Alt; the GPU cost unmeasured
-- [ ] Flamethrower (stream, burning, fire patches)
+- [x] Flamethrower (stream, burning, fire patches) — the M2 (`content/fire-gas.ts`, heavy, key 5, 17 kg): Fire held
+  pours burning fuel sixteen pulses a second (the `stream` behaviour, `sim/items/stream.ts`): five rays arced over a
+  narrow cone (`stream-arc.ts`: bowed up half a metre, coming down where the cursor is on the floor, 3–9.5 m out),
+  stopped by the first wall, post, roof, floor or body (friends pass it with friendly fire off); whoever it reaches
+  takes 3 fire a pulse and `burning` 3; where it comes down a `fire-patch` starts (never within a patch's radius of
+  its own). A 160-unit tank (10 s), one spare, a 5.5 s refill. Bots take it up over their rifle within 7 m
+  (`BotHints.close`). Looks: the wand at the hip with its tanks on the back and the hose, the pilot light and the
+  igniter glowing; the stream drawn blob by blob along the sim's arc (`client/systems/stream-fx.ts`, `stream-blobs.ts`,
+  lit kind `Stream`: turbulent licks cooling to black smoke at their rims), bending like a hose's as it sweeps,
+  splashing and climbing walls, its smoke, burning drops, scorch and wall soot, a flickering shadowed light, heat
+  haze. Sounds: the pilot's hiss, the roar and crackle while it pours, a whump as it catches and a sputtering tail
+  (`audio/fire-loops.ts`, `synth-fire.ts`) ([sim-flamethrower](../tests/sim-flamethrower.test.ts), scenario `fire-gas`)
 - [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
-- [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)
-  and up while a pistol, a blade or nothing is in hand (a rifle, a grenade or both hands on a chainsaw sling it on
-  the back; it comes up again with the pistol). Up, it is a plate 0.45 m out covering 110° of the facing, from the
-  shins (0.3 m) to the top of the body standing and all of a crouched one: rounds meet it in their line under the one
-  line rule and stop on it (`plateAlong`: the tracer ends on the plate), blades and fists from the front land on it,
-  a blast from the front gets 40 % through, everything from the flanks gets through. It takes 650 and shatters (the
-  `block` event, `broke`). V raises it, then bashes (a 7.5 m/s shove and a daze); right click bashes too with a pistol
-  that has no second function of its own (a P250, a Desert Eagle) or bare hands — a Glock keeps its selector, a USP-S
-  its suppressor. Up, its bearer moves at 80 %. Bots behind one fight with their pistol and walk straight in. Looks:
-  clear polycarbonate leaning back in the off hand (its face and "RIOT" stencil read from above), a black rubber rim,
-  a viewport; a splat or a star crack left on the plate where each round struck, sparks and a puff off it, shards
-  when it breaks; the arm on its grip, the pistol past its edge, the plate thrust out in a bash. Sounds: rounds'
-  thunk and ping, a shell's spatter, a blade's scrape, the crack and crash of it breaking, the bash, its straps as it
-  comes up ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
+- [x] Riot shield (blocks bullets from the front, pistol only, bash) — CS 1.6's tactical shield: a primary (key 1,
+  `ItemDef.shield`: data) held on the left arm with the sidearm in the right hand (`pair`; none: the shield alone,
+  Fire bashes). Right click swings it between two stances over 0.3 s (its modes' `plate`, a toggle's channel): **in
+  front** — a plate 0.45 m out covering 110°, from the shins (0.3 m) to the top of the body standing and all of a
+  crouched one; the pistol cannot fire (a trigger pulled behind it flashes SHIELD UP); 80 % pace — and **aside**, at
+  the left flank, covering a little of it; the pistol fires as ever; 95 %. The HUD's mode callout and chip say SHIELD
+  UP / SHIELD ASIDE. V bashes in either stance (a 7.5 m/s shove and a daze). Anything else in hand (key 2: the pistol
+  alone, its own right click back) slings it on the back, where it stops rounds from behind. A rifle taken up swaps
+  it out onto the floor, as any primary. Rounds meet the plate in their line under the one line rule and stop on it
+  (`plateAlong`: the tracer ends on the plate), blades and fists from where it stands land on it, a blast from its
+  side gets 40 % through, everything from the open sides gets through. It takes 650 and shatters (the `block` event,
+  `broke`). Bots walk straight in behind it, swing it aside to fire their pistol when they have the shot and back in
+  front when they have none, and bash up close. Looks: clear polycarbonate leaning back (its face and "RIOT" stencil
+  read from above), a black rubber rim, a viewport; a splat or a star crack left on the plate where each round
+  struck, sparks and a puff off it, shards when it breaks; the arm on its grip, the swing aside, the pistol past its
+  edge, the plate thrust out in a bash, slung on the back. Sounds: rounds' thunk and ping, a shell's spatter, a
+  blade's scrape, the crack and crash of it breaking, the bash, its straps as it swings
+  ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
 
 ### Phase 5 — Explosives, throwables, deployables
 - [x] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades) — as data on P4's
@@ -538,7 +553,16 @@ run in parallel.
   listener (`audio/flyby.ts`), the M32's thunk and the cylinder's click, their reloads, blasts by size; icons. One of
   each on Dust Valley (the M32 at the supply dump, the RPG under the raiders' armoury portico). Tests
   `sim-launchers`, `sim-backblast`, `sim-bot-launchers`, `looks-launchers`; scenario `arsenal-launchers`
-- [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
+- [x] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare — the
+  Molotov and the gas grenade on the grenade belt (`content/fire-gas.ts`; the flare is the deployables track's): the
+  bottle breaks at its first contact — the floor on the cursor, a wall, a body — and spills a burning pool (`fire`)
+  that floods round the floor and never past a wall, which a smoke grenade puts out; the canister rests and vents a
+  toxic cloud (`gas`) that drifts on the wind and gasses (the mask keeps it off). Bots keep out of fire and gas
+  (`sim/bot-hazards.ts`: they walk out, slide round the rim, plan round it). Looks: a green bottle with a rag lit as
+  the pin comes out, burning in the hand and in flight, glass and burning fuel flying and a whoomph where it breaks
+  (`client/systems/throwables-fx.ts`); the olive canister lying under its cloud jetting gas. Sounds: the lighter,
+  the burst and whoomph, the canister's hiss, a fire's roar and crackle ([sim-fire-gas](../tests/sim-fire-gas.test.ts),
+  [sim-bot-hazards](../tests/sim-bot-hazards.test.ts), scenario `fire-gas`)
   - [x] Flare: a grenade (key 4) struck (its fizz) and thrown lit — burning in the air, a light and sparks — that
     burns 40 s where it comes to rest (the areas' `flare`: its flickering red shadowed light, sparks and red smoke on
     the wind; by night its thrower's enemies in its light are spotted for the team); its stick lies there, its end
@@ -622,9 +646,12 @@ run in parallel.
   `drone`). Not yet: a bot pilot, the feed post's cost measured
 
 ### Phase 8 — Vehicles
-- [ ] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage
-  states), physics and collisions, enter/exit and seat switching, driving camera, burning wrecks
-- [ ] Car and pickup · Humvee with an M2 gunner turret · tank (cannon + coaxial MG)
+- [x] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage
+  states), physics and collisions, enter/exit and seat switching, driving camera, burning wrecks — the `vehicle` kind
+  driven by its `VehicleDef` (a `wheeled` drive; a tracked one comes with the tank) ([tracks/vehicles.md](tracks/vehicles.md))
+- [ ] Car and pickup · Humvee with an M2 gunner turret · tank (cannon + coaxial MG) — the pickup (a civilian's faded
+  paint or a technical's) and the Humvee with its M2 gunner have landed; the tank is ON HOLD (the user, 2026-09-30:
+  "lets ignore tanks for now")
 - [ ] Anti-tank balance: small arms chip, AT weapons kill; bots driving (road graph) and gunning
 
 ### Phase 9 — Integration

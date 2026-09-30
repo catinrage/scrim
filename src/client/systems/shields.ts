@@ -12,7 +12,6 @@
  * enemies eye to eye) hides his shield too. `__echo.ext.shields.stats()`.
  */
 import type { SimEventMap } from "../../sim/events";
-import { ITEMS } from "../../sim/content";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { shieldOf } from "../../sim/melee/shield-plate";
@@ -86,7 +85,7 @@ export function shieldsSystem(): ClientSystem {
     const pose = livePose(e.soldierId);
     if (!s || !look || !pose) return;
     const h = held.get(s.id);
-    if (h && !e.broke) addMark(h.marks, markOf(e, pose, ITEMS.get(e.item).worn?.passive.block?.reach ?? 0.45, rand()));
+    if (h && !e.broke) addMark(h.marks, markOf(e, shieldPlace(pose, at), s.x, s.y, rand()));
     if (!visible(ctx, s)) return;
     if (e.damageType === "explosive") return;
     sparks(ctx, e, look);

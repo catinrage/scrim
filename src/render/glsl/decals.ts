@@ -56,6 +56,7 @@ ${WORLD}
 #define K_POOL ${DECAL_KIND.BloodPool}
 #define K_FOOT ${DECAL_KIND.BloodFoot}
 #define K_SMEAR ${DECAL_KIND.BloodSmear}
+#define K_TYRE ${DECAL_KIND.TyreMark}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 ${WALL_CUT}
 in vec2 vQ;
@@ -135,6 +136,13 @@ void main() {
   } else if (vKind == K_HOLE) {
     // A bullet hole in the floor: a dark pit and a faint scuff round it.
     a = max(fill(r - R * 0.5), (1.0 - smoothstep(0.0, R * 1.4 + TEXEL, r)) * 0.35);
+  } else if (vKind == K_TYRE) {
+    // A tyre's track (the vehicles): a strip along x, a tyre wide (the seed's fraction: 0.2..0.36 m), its lugs pressed
+    // across it, its edges ploughed up a little darker; the stamp's alpha fades it (a skid's rubber is darker).
+    float w = 0.1 + 0.08 * vSeed;
+    float lug = 0.5 + 0.5 * sin((q.x + abs(q.y) * 0.8) * 62.0);
+    float edge = smoothstep(w * 0.55, w, abs(q.y));
+    a = fill(abs(q.y) - w) * fill(abs(q.x) - R) * (0.55 + 0.3 * lug + 0.25 * edge) * (0.85 + 0.3 * vnoise(q * 14.0 + vSeed * 40.0));
   } else if (vKind == K_PRINT) {
     // A boot print, toe along +x: a sole and a heel.
     float sole = length(max(abs(q - vec2(0.045, 0.0)) - vec2(0.075, 0.02), 0.0)) - 0.028;

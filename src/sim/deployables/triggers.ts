@@ -23,6 +23,7 @@ import type { Soldier } from "../state";
 import { hostile, type Side } from "../teams/teams";
 import { LAYER, type BodyShape, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
+import { obb, obbNearest, rayObb, type Obb } from "../world/obb";
 import type { BeamTrigger, MineEntity, MineTrigger, MineTriggerKind, ProximityTrigger, WeightTrigger } from "./types";
 
 /** A soldier's own mass (kg), before what it carries. */
@@ -45,20 +46,36 @@ type Trigger<T extends MineTrigger> = (ctx: SimContext, m: MineEntity, t: T) => 
 
 const ids: number[] = [];
 
-/** The first body of the mine's enemies, soldiers first, for which `meets` says yes (its shape: a soldier's is its circle and stance). */
-function firstHostile(ctx: SimContext, m: MineEntity, found: readonly number[], meets: (x: number, y: number, r: number, z0: number, z1: number, body: Soldier | Entity) => boolean): number {
+const hull = obb();
+const nearest = { x: 0, y: 0 };
+
+/**
+ * The first body of the mine's enemies, soldiers first, for which `meets` says yes (its shape: a soldier's is its
+ * circle and stance). A box (appended, Phase 8: a vehicle's hull) is met as its point nearest the mine, of radius 0 —
+ * and `box` is handed on for a test along a line (a tripwire's beam).
+ */
+function firstHostile(ctx: SimContext, m: MineEntity, found: readonly number[], meets: (x: number, y: number, r: number, z0: number, z1: number, body: Soldier | Entity, box?: Obb) => boolean): number {
   const st = ctx.state;
   const side = sideOf(m);
   for (const id of found) {
     const s = ctx.world.soldier(id);
-    if (s && s.alive && hostile(st, side, s) && meets(s.x, s.y, s.radius, 0, bodyTop(s), s)) return s.id;
+    if (s && s.alive && hostile(st, side, s) && meets(s.x, s.y, s.radius, s.lift, s.lift + bodyTop(s), s)) return s.id;
   }
   for (const id of found) {
     if (ctx.world.soldier(id) || id === m.id) continue;
     const e = ctx.world.get(id);
     if (!e) continue;
     const shape: BodyShape | null | undefined = kindOf(e).body?.(e);
-    if (shape && hostile(st, side, { id: e.owner, team: e.team }) && meets(e.x, e.y, shape.r, shape.z0, shape.z1, e)) return e.id;
+    if (!shape || !hostile(st, side, { id: e.owner, team: e.team })) continue;
+    if (shape.shape === "box") {
+      hull.x = e.x;
+      hull.y = e.y;
+      hull.angle = e.angle;
+      hull.hl = shape.r;
+      hull.hw = shape.hw;
+      obbNearest(hull, m.x, m.y, nearest);
+      if (meets(nearest.x, nearest.y, 0, shape.z0, shape.z1, e, hull)) return e.id;
+    } else if (meets(e.x, e.y, shape.r, shape.z0, shape.z1, e)) return e.id;
   }
   return -1;
 }
@@ -81,8 +98,17 @@ const beam: Trigger<BeamTrigger> = (ctx, m) => {
   const x1 = m.x + m.nx * m.beam;
   const y1 = m.y + m.ny * m.beam;
   const found = ctx.world.along(m.x, m.y, x1, y1, BODY_PAD, LAYER.Body, ids);
-  return firstHostile(ctx, m, found, (x, y, r, z0, z1) => m.z >= z0 && m.z <= z1 && crosses(m.x, m.y, x1, y1, x, y, r));
+  return firstHostile(ctx, m, found, (x, y, r, z0, z1, _body, box) => m.z >= z0 && m.z <= z1 && (box ? acrossBox(box, m.x, m.y, x1, y1) : crosses(m.x, m.y, x1, y1, x, y, r)));
 };
+
+const span = { enter: 0, exit: 0 };
+
+/** Does the segment (ax, ay)–(bx, by) cross box `b` (a hull across a tripwire's beam)? */
+function acrossBox(b: Obb, ax: number, ay: number, bx: number, by: number): boolean {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1e-9) return false;
+  return rayObb(b, ax, ay, (bx - ax) / len, (by - ay) / len, span) && span.enter <= len;
+}
 
 /** Does the segment (ax, ay)–(bx, by) pass within `r` of (x, y)? */
 export function crosses(ax: number, ay: number, bx: number, by: number, x: number, y: number, r: number): boolean {

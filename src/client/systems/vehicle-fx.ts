@@ -1,0 +1,396 @@
+/**
+ * The vehicles' effects (docs/tracks/vehicles.md "Looks"), from the sim's state each frame and its events:
+ *
+ *  - on the move: a plume of dust behind it on sand, earth and gravel (thicker the faster), the tracks its tyres press
+ *    into soft ground (decals), the rubber a skid burns onto a hard one and its white smoke, and its exhaust's puffs
+ *    (blacker as it revs);
+ *  - hurt: grey smoke out of its engine from half its hit points, and from a quarter fire — flames licking out and a
+ *    thick black smoke (a flickering light at night);
+ *  - a round on the hull: sparks and a puff of paint and dust (`vehicleHit`); a crash: sparks, dust and the camera
+ *    shaken for its driver (`vehicleCrash`);
+ *  - blowing up (`vehicleWrecked`): a fireball rising in a column over the grenade's own blast (the `explode` it
+ *    comes with), panels and burning pieces flung out, a wide scorch; then its wreck burning — flames and a column of
+ *    black smoke drifting on the wind — for its `wreck.burn` s, then smouldering.
+ *
+ * An enemy's vehicle the local eye cannot see makes none of it (the fog of war).
+ */
+import { TAU } from "../../core/math";
+import { VEHICLES } from "../../sim/content";
+import type { SimEventMap } from "../../sim/events";
+import type { Surface } from "../../sim/map-types";
+import { friendly } from "../../sim/teams/teams";
+import { forwardSpeed } from "../../sim/vehicles/drive";
+import { VEHICLE_STATE, type VehicleEntity, type WreckEntity } from "../../sim/vehicles/types";
+import { VEHICLE } from "../../sim/vehicles/vehicle";
+import { WRECK } from "../../sim/vehicles/wreck";
+import { DECAL_KIND } from "../../render/decal-layout";
+import type { DecalStamp } from "../../render/frame";
+import type { LightInput } from "../frame-builder";
+import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
+import { GLOW_KIND, LIT_KIND } from "../particles";
+import type { ClientContext, ClientSystem } from "../system";
+import { budgeted, TIER } from "./effects-core";
+import { drift } from "./effects-blasts";
+import { windAt } from "../../sim/weather";
+import { DUST, SCORCH, scale, SPARK } from "./effects-palette";
+
+/** A smoke column's lean: this share of the wind's speed, and never slower than `least` (m/s). */
+const COLUMN = { share: 0.6, least: 1.6 } as const;
+const gust = { x: 0, y: 0, speed: 0, gust: 0 };
+
+/** Fine dust in the air is paler and greyer than the ground it came off: `c` a share `k` of the way to a pale haze. */
+const paler = (c: readonly [number, number, number], k: number): [number, number, number] => [c[0] + (0.93 - c[0]) * k, c[1] + (0.9 - c[1]) * k, c[2] + (0.84 - c[2]) * k];
+
+/** How much dust a surface throws up behind a wheel (0: none), and how deep its tracks are (decal alpha; 0 none). */
+const DUSTY: Readonly<Record<Surface, number>> = { sand: 1, earth: 0.85, stone: 0.08, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+const TRACKS: Readonly<Record<Surface, number>> = { sand: 0.42, earth: 0.32, stone: 0, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+/** Dust billows a second off each rear wheel at full dustiness (fast, on sand). */
+const DUST_RATE = 42;
+/** A tyre track's stamp every this far (m), and how long each stamp is (half, m). */
+const MARK_STEP = 0.32;
+const MARK_HALF = 0.26;
+const TRACK_COLOR = [0.07, 0.055, 0.04] as const;
+const RUBBER_COLOR = [0.025, 0.024, 0.024] as const;
+/** A skid (sideways, m/s) that burns rubber and smokes. */
+const SKID = 1.6;
+const EXHAUST: readonly [number, number, number] = [0.32, 0.31, 0.3];
+const SOOT: readonly [number, number, number] = [0.07, 0.065, 0.06];
+const ENGINE_SMOKE: readonly [number, number, number] = [0.46, 0.45, 0.44];
+
+/** What the system keeps per vehicle: each wheel's travel since its last stamp and where it was, the clocks. */
+interface Track {
+  readonly last: { x: number; y: number }[];
+  readonly run: number[];
+  exhaust: number;
+  dust: number;
+  smoke: number;
+  seen: boolean;
+}
+
+/** A light that fades (a crash's flash, the wreck's fire). */
+interface Glow extends LightInput {
+  age: number;
+  life: number;
+  base: readonly [number, number, number];
+}
+
+export function vehicleFxSystem(): ClientSystem {
+  const tracks = new Map<number, Track>();
+  const stamps: DecalStamp[] = [];
+  const lights: Glow[] = [];
+  const burning = new Map<number, LightInput>();
+  const offs: (() => void)[] = [];
+  let seed = 0x9e3779b9;
+  const rand = (): number => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  };
+  const range = (a: number, b: number): number => a + (b - a) * rand();
+
+  const trackOf = (e: VehicleEntity, look: VehicleLook): Track => {
+    let t = tracks.get(e.id);
+    if (!t) {
+      t = { last: look.contacts.map(() => ({ x: NaN, y: NaN })), run: look.contacts.map(() => 0), exhaust: 0, dust: 0, smoke: 0, seen: true };
+      tracks.set(e.id, t);
+    }
+    return t;
+  };
+
+  /** Does the local player see it (friends' and nobody's always)? */
+  function seen(ctx: ClientContext, e: VehicleEntity): boolean {
+    const vis = ctx.visibility;
+    if (!vis.enabled || e.team < 0) return true;
+    const me = ctx.sim.soldier(ctx.localId);
+    if (!me || friendly(ctx.sim.state, me, { id: e.owner, team: e.team })) return true;
+    return vis.canSee(e.x, e.y, 1.2);
+  }
+
+  /** A point of `e`'s frame (x forward, y right) in the world, into `p`. */
+  const world = (e: { x: number; y: number; angle: number }, fx: number, fy: number, p: { x: number; y: number }) => {
+    const c = Math.cos(e.angle);
+    const s = Math.sin(e.angle);
+    p.x = e.x + c * fx - s * fy;
+    p.y = e.y + s * fx + c * fy;
+    return p;
+  };
+  const pt = { x: 0, y: 0 };
+
+  function moving(ctx: ClientContext, e: VehicleEntity, look: VehicleLook, dt: number): void {
+    const t = trackOf(e, look);
+    t.seen = seen(ctx, e);
+    const map = ctx.sim.map;
+    const fwd = forwardSpeed(e);
+    const speed = Math.hypot(e.vx, e.vy);
+    const wind = drift(ctx);
+    const lit = ctx.lit;
+    for (let i = 0; i < look.contacts.length; i++) {
+      const c = look.contacts[i]!;
+      world(e, c.x, c.y, pt);
+      const last = t.last[i]!;
+      const moved = Number.isNaN(last.x) ? 0 : Math.hypot(pt.x - last.x, pt.y - last.y);
+      last.x = pt.x;
+      last.y = pt.y;
+      if (moved > 2) continue;
+      const surf = map.floorSurface(Math.floor(pt.x), Math.floor(pt.y));
+      const onFloor = map.groundAt(pt.x, pt.y) === 0;
+      // Tracks: pressed into soft ground; rubber burnt onto a hard one in a skid.
+      t.run[i]! += moved;
+      const skid = e.slip > SKID;
+      const depth = TRACKS[surf] + (skid ? 0.35 : 0);
+      if (onFloor && t.run[i]! >= MARK_STEP && depth > 0) {
+        t.run[i] = 0;
+        stamps.push({ x: pt.x, y: pt.y, z: 0, radius: MARK_HALF, rot: Math.atan2(e.vy, e.vx) || e.angle, kind: DECAL_KIND.TyreMark, color: skid && TRACKS[surf] === 0 ? RUBBER_COLOR : TRACK_COLOR, alpha: Math.min(0.75, depth), seed: 0.5 + 0.3 * Math.min(1, look.wheelRadius / 0.46) });
+      } else if (t.run[i]! >= MARK_STEP) t.run[i] = 0;
+      if (!t.seen || c.x > 0) continue;
+      // Dust off the rear wheels (the front ones' is in it), thicker the faster.
+      const dusty = DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
+      if (dusty > 0 && onFloor) {
+        t.dust += dt * dusty * DUST_RATE;
+        const n = budgeted(lit, Math.floor(t.dust), TIER.Cosmetic);
+        t.dust -= Math.floor(t.dust);
+        for (let k = 0; k < n; k++) {
+          // Lumpy, sunlit billows a shade paler than the ground they came off, rolling back and rising.
+          lit.spawn({
+            x: pt.x + range(-0.3, 0.3),
+            y: pt.y + range(-0.3, 0.3),
+            z: range(0.2, 0.5),
+            vx: -e.vx * range(0.12, 0.35) + wind.x * 2 + range(-1.3, 1.3),
+            vy: -e.vy * range(0.12, 0.35) + wind.y * 2 + range(-1.3, 1.3),
+            vz: range(0.4, 1.4),
+            life: range(2.4, 4.4) * (0.6 + 0.5 * dusty),
+            size: range(0.55, 0.9),
+            sizeEnd: range(2.8, 4.6) * (0.65 + 0.45 * dusty),
+            color: paler(DUST[surf], range(0.3, 0.5)),
+            alpha: range(0.55, 0.78) * (0.45 + 0.55 * dusty),
+            drag: 1.1,
+            kind: LIT_KIND.Smoke,
+            fadeIn: 0.12,
+          });
+        }
+      }
+      // A skid's white smoke off hard ground.
+      if (skid && DUSTY[surf] < 0.5 && budgeted(lit, 1, TIER.Cosmetic) > 0 && rand() < dt * 30) {
+        lit.spawn({ x: pt.x, y: pt.y, z: 0.15, vx: wind.x + range(-0.4, 0.4), vy: wind.y + range(-0.4, 0.4), vz: range(0.2, 0.6), life: range(1.2, 2), size: 0.3, sizeEnd: 1.3, color: [0.78, 0.78, 0.8], alpha: 0.28, drag: 1.2, kind: LIT_KIND.Smoke });
+      }
+    }
+    if (!t.seen) return;
+    // The exhaust: a puff a moment, more and darker under throttle.
+    const aboard = e.seats.some((id) => id >= 0);
+    if (aboard) {
+      const rev = Math.abs(e.throttle);
+      t.exhaust += dt * (3 + 14 * rev);
+      if (t.exhaust >= 1 && budgeted(lit, 1, TIER.Cosmetic) > 0) {
+        t.exhaust = 0;
+        world(e, look.exhaust.at.x, look.exhaust.at.y, pt);
+        const c = Math.cos(e.angle);
+        const s = Math.sin(e.angle);
+        const dx = c * look.exhaust.dir.x - s * look.exhaust.dir.y;
+        const dy = s * look.exhaust.dir.x + c * look.exhaust.dir.y;
+        const v = 0.8 + 1.8 * rev;
+        lit.spawn({ x: pt.x, y: pt.y, z: look.exhaust.at.z, vx: dx * v + e.vx * 0.5 + wind.x, vy: dy * v + e.vy * 0.5 + wind.y, vz: range(0.2, 0.5), life: range(0.8, 1.4), size: 0.12, sizeEnd: 0.55 + 0.4 * rev, color: scale(EXHAUST, 1 - 0.55 * rev), alpha: 0.18 + 0.2 * rev, drag: 2.2, kind: LIT_KIND.Smoke });
+      }
+    }
+    void fwd;
+    hurt(ctx, e, look, t, dt);
+  }
+
+  /**
+   * The way a column of smoke leans (m/s): the wind's, never less than a slow drift (still air takes it off its
+   * fire too), so from above it trails away downwind — the fire under it stays in sight — into `out`.
+   */
+  const column = { x: 0, y: 0 };
+  function lean(ctx: ClientContext): { x: number; y: number } {
+    windAt(ctx.sim.rules, ctx.sim.state.time, gust);
+    const speed = Math.hypot(gust.x, gust.y);
+    const k = Math.max(COLUMN.least, COLUMN.share * speed) / Math.max(speed, 1e-6);
+    column.x = speed > 1e-3 ? gust.x * k : COLUMN.least * Math.SQRT1_2;
+    column.y = speed > 1e-3 ? gust.y * k : COLUMN.least * Math.SQRT1_2;
+    return column;
+  }
+
+  /** Smoke from the engine once it is hurt; fire and black smoke once it burns. */
+  function hurt(ctx: ClientContext, e: VehicleEntity, look: VehicleLook, t: Track, dt: number): void {
+    if (e.state === VEHICLE_STATE.Fine) return;
+    const wind = lean(ctx);
+    const lit = ctx.lit;
+    const fire = e.state === VEHICLE_STATE.Burning;
+    const def = VEHICLES.get(e.def);
+    const nose = def.hull.length * 0.32;
+    t.smoke += dt * (fire ? 16 : 6);
+    const n = budgeted(lit, Math.floor(t.smoke), TIER.Normal);
+    t.smoke -= Math.floor(t.smoke);
+    for (let k = 0; k < n; k++) {
+      world(e, nose + range(-0.4, 0.4), range(-0.4, 0.4), pt);
+      const top = def.hull.height * 0.8;
+      // It leaves the engine thin and small, thickening and spreading as it drifts off downwind.
+      lit.spawn({ x: pt.x, y: pt.y, z: top, vx: wind.x * range(0.8, 1.2) + e.vx * 0.3 + range(-0.25, 0.25), vy: wind.y * range(0.8, 1.2) + e.vy * 0.3 + range(-0.25, 0.25), vz: range(0.7, 1.4), life: range(3, 5), size: fire ? 0.35 : 0.25, sizeEnd: fire ? range(2.4, 3.6) : range(1.5, 2.3), color: fire ? scale(SOOT, range(0.8, 1.3)) : scale(ENGINE_SMOKE, range(0.8, 1.1)), alpha: fire ? 0.55 : 0.3, drag: 0.4, kind: LIT_KIND.Smoke, fadeIn: 0.5 });
+    }
+    if (!fire) return;
+    const flames = budgeted(lit, Math.floor(dt * 40 + rand()), TIER.Normal);
+    for (let k = 0; k < flames; k++) {
+      world(e, nose + range(-0.6, 0.5), range(-0.65, 0.65), pt);
+      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.45, 0.8), vx: wind.x * 0.4 + range(-0.3, 0.3), vy: wind.y * 0.4 + range(-0.3, 0.3), vz: range(0.8, 1.7), life: range(0.35, 0.75), size: range(0.3, 0.55), sizeEnd: 0.12, color: [range(0.85, 1.25), 0.62, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });
+    }
+    void look;
+  }
+
+  /** A wreck: burning — flames and a column of black smoke on the wind — then smouldering, a thin grey smoke. */
+  function wreck(ctx: ClientContext, w: WreckEntity, dt: number): void {
+    const def = VEHICLES.get(w.def);
+    const lit = ctx.lit;
+    const wind = lean(ctx);
+    const fire = Math.max(0, 1 - w.age / def.wreck.burn);
+    const smoulder = fire <= 0 ? Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder) : 0;
+    const t = tracks.get(w.id) ?? { last: [], run: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
+    tracks.set(w.id, t);
+    const rate = fire > 0 ? 4 + 7 * fire : smoulder * 3;
+    t.smoke += dt * rate;
+    const n = budgeted(lit, Math.floor(t.smoke), fire > 0 ? TIER.Normal : TIER.Cosmetic);
+    t.smoke -= Math.floor(t.smoke);
+    for (let k = 0; k < n; k++) {
+      world(w, range(-def.hull.length * 0.35, def.hull.length * 0.35), range(-0.6, 0.6), pt);
+      // The column climbs and leans away on the wind — thin over the fire, billowing as it goes —; black while it
+      // burns, a thin grey after.
+      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * 0.7, vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1, 2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.4 : 0.3, sizeEnd: fire > 0 ? range(2.6, 4.2) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.8, 1.5)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.42 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.8 });
+    }
+    // Its fire: flames licking up out of the hull, a flickering light.
+    if (fire > 0) {
+      const flames = budgeted(lit, Math.floor(dt * (30 + 40 * fire) + rand()), TIER.Normal);
+      for (let k = 0; k < flames; k++) {
+        world(w, range(-def.hull.length * 0.4, def.hull.length * 0.4), range(-0.7, 0.7), pt);
+        lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.3, 0.75), vx: wind.x + range(-0.3, 0.3), vy: wind.y + range(-0.3, 0.3), vz: range(1, 2.2), life: range(0.4, 0.85), size: range(0.3, 0.6) * (0.6 + 0.4 * fire), sizeEnd: 0.12, color: [range(0.8, 1.25), 0.65, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });
+      }
+      let l = burning.get(w.id);
+      if (!l) {
+        l = { x: w.x, y: w.y, z: 1.6, color: [0, 0, 0], radius: 9, shadows: true, priority: 3 };
+        burning.set(w.id, l);
+      }
+      const flicker = 0.75 + 0.25 * Math.sin(ctx.sim.state.time * 17 + w.id) * Math.sin(ctx.sim.state.time * 7.3);
+      const k = (0.4 + 0.6 * fire) * flicker;
+      l.color = [2.6 * k, 0.95 * k, 0.24 * k];
+    } else burning.delete(w.id);
+  }
+
+  function onHit(ctx: ClientContext, e: SimEventMap["vehicleHit"]): void {
+    if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, e.z)) return;
+    const n = budgeted(ctx.glow, e.damageType === "explosive" ? 0 : 5, TIER.Normal);
+    const back = e.angle + Math.PI;
+    for (let i = 0; i < n; i++) {
+      const a = back + range(-1.1, 1.1);
+      const v = range(2, 6);
+      ctx.glow.spawn({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: range(-0.5, 2.5), life: range(0.12, 0.3), size: range(0.015, 0.03), color: scale(SPARK, range(0.7, 1.2)), kind: GLOW_KIND.Spark, stretch: 0.03, gravity: 9.8, drag: 1.5 });
+    }
+    if (budgeted(ctx.lit, 1, TIER.Cosmetic) > 0) ctx.lit.spawn({ x: e.x, y: e.y, z: e.z, vx: Math.cos(back) * 0.6, vy: Math.sin(back) * 0.6, vz: 0.4, life: 0.6, size: 0.08, sizeEnd: 0.35, color: [0.55, 0.52, 0.48], alpha: 0.35, drag: 2, kind: LIT_KIND.Dust });
+  }
+
+  function onCrash(ctx: ClientContext, e: SimEventMap["vehicleCrash"]): void {
+    const hard = Math.min(1, e.speed / 14);
+    const me = ctx.sim.soldier(ctx.localId);
+    if (me && me.seat === e.entityId) ctx.camera.shake(0.15 + 0.55 * hard);
+    if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 0.8)) return;
+    const n = budgeted(ctx.glow, Math.round(4 + 20 * hard), TIER.Normal);
+    for (let i = 0; i < n; i++) {
+      const a = range(0, TAU);
+      const v = range(1.5, 7) * (0.5 + hard);
+      ctx.glow.spawn({ x: e.x, y: e.y, z: range(0.4, 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: range(0, 3), life: range(0.15, 0.45), size: 0.025, color: scale(SPARK, range(0.7, 1.2)), kind: GLOW_KIND.Spark, stretch: 0.03, gravity: 9.8, drag: 1.2 });
+    }
+    const surf = ctx.sim.map.floorSurface(Math.floor(e.x), Math.floor(e.y));
+    const dust = budgeted(ctx.lit, Math.round(3 + 10 * hard), TIER.Cosmetic);
+    for (let i = 0; i < dust; i++) {
+      const a = range(0, TAU);
+      ctx.lit.spawn({ x: e.x, y: e.y, z: 0.3, vx: Math.cos(a) * range(0.5, 2), vy: Math.sin(a) * range(0.5, 2), vz: range(0.2, 1), life: range(1, 2), size: 0.3, sizeEnd: 1.4, color: scale(DUST[surf], 0.9), alpha: 0.3, drag: 1.5, kind: LIT_KIND.Dust });
+    }
+  }
+
+  function onWrecked(ctx: ClientContext, e: SimEventMap["vehicleWrecked"]): void {
+    const def = VEHICLES.get(e.def);
+    // The fire's light and the flash, never hidden.
+    lights.push({ x: e.x, y: e.y, z: 2.5, color: [0, 0, 0], base: [9, 3.6, 0.9], radius: 22, shadows: true, priority: 7, age: 0, life: 1.6 });
+    stamps.push({ x: e.x, y: e.y, z: 0, radius: def.hull.length * 0.62, rot: e.angle, kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.95, seed: rand() });
+    const me = ctx.sim.soldier(ctx.localId);
+    const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(ctx.camera.x - e.x, ctx.camera.y - e.y);
+    ctx.camera.shake(0.35 + 0.65 * Math.max(0, 1 - d / 28));
+    if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1.5)) return;
+    const lit = ctx.lit;
+    // A fireball climbing in a column over the grenade's blast: balls of flame boiling up, cooling to soot.
+    const fire = budgeted(lit, 34, TIER.Vital);
+    for (let i = 0; i < fire; i++) {
+      const a = range(0, TAU);
+      const r = range(0, def.hull.length * 0.45);
+      lit.spawn({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: range(0.4, 1.6), vx: Math.cos(a) * range(0.5, 3), vy: Math.sin(a) * range(0.5, 3), vz: range(2.5, 7.5), life: range(0.6, 1.4), size: range(0.7, 1.3), sizeEnd: range(1.6, 2.6), color: [range(1.2, 1.6), 0.8, 0.3], alpha: 1, drag: 1.6, kind: LIT_KIND.Fire, fadeIn: 0.02 });
+    }
+    const smoke = budgeted(lit, 22, TIER.Normal);
+    for (let i = 0; i < smoke; i++) {
+      const a = range(0, TAU);
+      lit.spawn({ x: e.x + Math.cos(a) * range(0, 1.5), y: e.y + Math.sin(a) * range(0, 1.5), z: range(1, 3), vx: Math.cos(a) * range(0.5, 2.5), vy: Math.sin(a) * range(0.5, 2.5), vz: range(2, 5.5), life: range(3, 5.5), size: range(0.8, 1.4), sizeEnd: range(3, 5), color: scale(SOOT, range(0.7, 1.3)), alpha: 0.62, drag: 1.1, kind: LIT_KIND.Smoke });
+    }
+    // Panels and parts flung out, some burning.
+    const bits = budgeted(lit, 16, TIER.Normal);
+    for (let i = 0; i < bits; i++) {
+      const a = range(0, TAU);
+      const v = range(3, 11);
+      lit.spawn({ x: e.x, y: e.y, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: range(3, 10), life: range(6, 12), size: range(0.06, 0.16), color: scale([0.1, 0.09, 0.08], range(0.6, 1.4)), gravity: 9.8, drag: 0.15, kind: rand() < 0.5 ? LIT_KIND.Slab : LIT_KIND.Brick, walls: true, restitution: 0.25, friction: 0.5, slide: 6, angle: a, spin: range(-10, 10), fadeIn: 1e-4, fadeOut: 1.5 });
+    }
+    const embers = budgeted(ctx.glow, 40, TIER.Normal);
+    for (let i = 0; i < embers; i++) {
+      const a = range(0, TAU);
+      const v = range(2, 10);
+      ctx.glow.spawn({ x: e.x, y: e.y, z: 1.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: range(2, 9), life: range(0.8, 2.2), size: range(0.02, 0.04), color: scale([4.2, 1.7, 0.45], range(0.6, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.03, gravity: 9.8, drag: 0.8, walls: true, restitution: 0.3 });
+    }
+  }
+
+  return {
+    name: "vehicle-fx",
+    attach(ctx) {
+      const ev = ctx.sim.events;
+      offs.push(
+        ev.on("vehicleHit", (e) => onHit(ctx, e)),
+        ev.on("vehicleCrash", (e) => onCrash(ctx, e)),
+        ev.on("vehicleWrecked", (e) => onWrecked(ctx, e)),
+        ev.on("entityEnd", (e) => {
+          tracks.delete(e.entityId);
+          burning.delete(e.entityId);
+        }),
+        ev.on("reset", () => {
+          tracks.clear();
+          burning.clear();
+          lights.length = 0;
+        }),
+      );
+    },
+    update(ctx, f) {
+      const dt = f.dt;
+      if (dt <= 0) return;
+      for (const e of ctx.sim.world.all(VEHICLE)) {
+        const look = VEHICLE_LOOKS.find(e.def);
+        if (look) moving(ctx, e, look, dt);
+      }
+      for (const w of ctx.sim.world.all(WRECK)) wreck(ctx, w, dt);
+      for (let i = lights.length - 1; i >= 0; i--) {
+        const l = lights[i]!;
+        l.age += dt;
+        const k = Math.max(0, 1 - l.age / l.life) ** 2;
+        l.color = [l.base[0] * k, l.base[1] * k, l.base[2] * k];
+        if (l.age >= l.life) lights.splice(i, 1);
+      }
+    },
+    draw(ctx, _f, out) {
+      for (const s of stamps) out.decals.push(s);
+      stamps.length = 0;
+      for (const l of lights) out.lights.add(l);
+      for (const [id, l] of burning) {
+        const w = ctx.sim.world.get(id);
+        if (!w) continue;
+        l.x = w.x;
+        l.y = w.y;
+        out.lights.add(l);
+      }
+    },
+    dispose() {
+      for (const off of offs) off();
+      offs.length = 0;
+    },
+  };
+}

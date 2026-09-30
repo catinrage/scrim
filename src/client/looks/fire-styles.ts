@@ -65,4 +65,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // light, its sparks and scorch); its pulses burn a body as a stream, without a slap or a tick each (its sizzle is the
   // beam's loop, audio/beam-loops.ts).
   beam: { muzzleSparks: 0, pellets: false, strike: "none", continuous: true },
+  // (Phase 4) A flamethrower's stream of burning fuel: its look is its own (client/systems/stream-fx.ts), nothing out of
+  // a muzzle, no blow's sound of its own (the fire's).
+  stream: { muzzleSparks: 0, pellets: false, strike: "none" },
 };
