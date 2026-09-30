@@ -7,7 +7,8 @@
  * - **RPG-7**: one PG-7V rocket in the tube and a slow reload (3 s, loaded at
  *   the muzzle); 7 kg. The rocket leaves at 35 m/s and its motor pushes it to
  *   125 m/s within half a second (P4's rocket motion, its small wobble); it arms
- *   after 9 m — before that it strikes as a dud and tumbles — and self-destructs
+ *   after 2 m (the PG-7's fuze: anything it strikes past that, it blows up on;
+ *   point-blank it strikes as a dud and drops) — and self-destructs
  *   after 4.5 s. On impact a big blast, bigger than an HE (150 at the body, out
  *   to 5.5 m), with an anti-tank warhead's penetration (0.95: it beats a tank's
  *   side) and full damage to the wall tiles it reaches (nothing breaks yet). Its
@@ -87,7 +88,8 @@ export const GRENADE_40MM_BLAST = {
 
 /**
  * The RPG's rocket: out of the tube at 35 m/s, its motor pushing 180 m/s² for 0.55 s up to 125 m/s with a slight
- * wobble, then coasting; armed after 9 m; it goes off on whatever it strikes (bodies too), or by itself after 4.5 s.
+ * wobble, then coasting; armed after 2 m (closer, it strikes as a dud and drops); it goes off on whatever it strikes
+ * past that (walls, floors, props, bodies), or by itself after 4.5 s.
  * It flies true over its fighting range — its fins and motor hold it up against 0.9 of gravity (`lift`): it sinks at a
  * tenth of a free fall, 0.5 m in its first 100 m, and meets flat ground some 160 m out; a dud falls whole — and
  * announces its strike 0.4 s before (`incoming`: the hiss arriving).
@@ -100,7 +102,7 @@ export const RPG_ROCKET: ProjectileDef = {
   drag: 0.03,
   bounce: ROCKET_DUD,
   thrust: { accel: 180, burn: 0.55, top: 125, wobble: 0.008, wobbleRate: 2.6, lift: 0.9 },
-  arm: { distance: 9, time: 0 },
+  arm: { distance: 2, time: 0 },
   fuse: 4.5,
   trigger: "impact",
   hitsBodies: true,

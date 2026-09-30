@@ -19,7 +19,9 @@
 import { PICKUP, type PickupEntity, type RackEntity } from "../../sim/drops";
 import type { SimEventMap } from "../../sim/events";
 import { PROP_INFO } from "../../sim/map-types";
-import { drawLying } from "../looks/model-draw";
+import { lookOf } from "../looks";
+import { drawLying, MAG_OUT_ANIM2, NO_ANIM2 } from "../looks/model-draw";
+import type { ItemInstance } from "../../sim/items/inventory";
 import { itemModelRow } from "../looks/model-items";
 import { DropLag } from "../rig/drop-lag";
 import { ORDER } from "../rig/draw";
@@ -29,6 +31,9 @@ import type { EntityRenderer } from "./types";
 
 /** Entity draw order of a racked gun: over its rack (props.ts ORDER.ground 2), under the loose weapons (rig/draw.ts ORDER.drop 3). */
 export const RACKED_ORDER = 2.5;
+
+/** How a weapon lies: a launcher that shows its load (its look's `showsLoad`) with its mouth empty when nothing is in it. */
+export const lyingAnim2 = (item: Pick<ItemInstance, "def" | "mag">): Float32Array => (item.mag <= 0 && lookOf(item.def)?.showsLoad ? MAG_OUT_ANIM2 : NO_ANIM2);
 
 /** A lagged gun's interpolated pose (scratch). */
 const at = { x: 0, y: 0, z: 0, angle: 0 };
@@ -84,11 +89,11 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
       const top = rackTop(ctx, rack);
       if (rack && top >= 0) {
         // On its top, along its planks (the rack's facing turned a quarter), as the rack's shader laid its gun before.
-        drawLying(out, cam, row, rack.x, rack.y, top, rack.angle + Math.PI / 2, RACKED_ORDER, top);
+        drawLying(out, cam, row, rack.x, rack.y, top, rack.angle + Math.PI / 2, RACKED_ORDER, top, -1, lyingAnim2(d.item));
         return;
       }
       if (!lagged.pose(d.id, frame.time, pose)) return;
-      drawLying(out, cam, row, pose.x, pose.y, pose.z, pose.angle, ORDER.drop, ctx.sim.map.groundAt(pose.x, pose.y));
+      drawLying(out, cam, row, pose.x, pose.y, pose.z, pose.angle, ORDER.drop, ctx.sim.map.groundAt(pose.x, pose.y), -1, lyingAnim2(d.item));
     },
     reset() {
       lagged.clear();
