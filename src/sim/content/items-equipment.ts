@@ -93,7 +93,7 @@ export const NIGHT_VISION: ItemDef = {
   stack: 1,
   droppable: false,
   aim: "chest",
-  worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 }, battery: 150, recharge: 1 / 3 } },
+  worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 }, battery: 150, recharge: 1 / 3, darkSight: true } },
 };
 
 /** Phase 6's items, in the registry's order. */

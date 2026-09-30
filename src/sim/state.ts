@@ -332,6 +332,14 @@ export interface Soldier {
   seat: number;
   /** Which of that entity's seats (-1: none). */
   seatIndex: number;
+
+  // ----------------------------------------- appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
+  /**
+   * It shows in the dark this tick (its flashlight, a muzzle flash, burning, a lamp's pool, a flare's or a fire's
+   * light, someone's beam on it): judged after the world's phases while the night's gloom counts; false otherwise.
+   * Past the dark-sight range only a lit soldier is seen.
+   */
+  lit: boolean;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -438,6 +446,12 @@ export interface SimRules {
   wet: number;
   /** How dark it is (0 day .. 1 night): what a flare shows (AreaApply.dark). */
   dark: number;
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts; the client pushes it from the hour and the moonlight)
+  /**
+   * How dark the night is beyond what lights show (0 by day or under a full moon .. 1 with no moon): past a short
+   * range (sim/dark-sight.ts `darkSightRange`) a soldier is seen only while it is lit — by bots, teams and the fog of war.
+   */
+  gloom: number;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -467,6 +481,7 @@ export const DEFAULT_RULES: SimRules = {
   rain: 0,
   wet: 0,
   dark: 0,
+  gloom: 0,
 };
 
 export interface SimState {
@@ -674,6 +689,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     ledger: [],
     seat: -1,
     seatIndex: -1,
+    lit: false,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

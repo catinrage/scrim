@@ -481,6 +481,9 @@ export interface Passive {
   // appended (foundation P3c)
   /** s of battery back per second while off (absent: it never recharges by itself). */
   readonly recharge?: number;
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
+  /** Its wearer sees in the dark while it is on (night vision): no dark-sight range limits it. */
+  readonly darkSight?: boolean;
 }
 
 /**
