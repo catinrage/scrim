@@ -168,7 +168,7 @@ export const RIFLES_LOOKS: readonly ItemLook[] = [
     gun: gun({ flash: 0.12, stretch: 0.9, light: 0, reach: 2.2, kick: 0.075, shake: 0.024, mag: { width: 0.05, stretch: 1.2 }, smoke: 1, tracer: 0.55 }),
     sound: { ...sound(VOICE.m4a1s), toggle: "suppressor" },
     // Bare: an M4's flash, light and bark, the model without its can.
-    modes: [{ mode: "bare", model: "m4a1s-bare", fire: "gun", gun: gun({ flash: 0.34, stretch: 1.85, reach: 6.4, kick: 0.095, shake: 0.033, mag: { width: 0.05, stretch: 1.2 } }), shot: VOICE.m4a1sBare }],
+    modes: [{ mode: "bare", model: "m4a1s-bare", fire: "gun", gun: gun({ flash: 0.34, stretch: 1.85, reach: 6.4, kick: 0.095, shake: 0.033, mag: { width: 0.05, stretch: 1.2 } }), shot: VOICE.m4a1sBare, icon: "m4a1s-bare" }],
   }),
   rifle("sg553", {
     reload: "bolt-right",
@@ -187,6 +187,18 @@ export const RIFLES_LOOKS: readonly ItemLook[] = [
 ];
 
 const R = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${w}v${h}h${-w}z`;
+
+/** The M4A1-S's icon without its can: the stock, the receiver and its sights, the slim handguard, the magazine and grip. */
+const M4A1S_BODY: readonly string[] = [
+  "M1.6 7.4L11 6.6V11.8L3.2 13.8L1.6 12.8Z",
+  R(11, 7.4, 3.6, 2.4),
+  R(14.6, 6, 18.8, 5.4),
+  R(15.6, 4.6, 17.2, 1.4),
+  R(16.2, 3.2, 2.2, 1.4),
+  R(33.4, 6.4, 12.4, 4.4),
+  "M24.6 11.4H30.2L30.8 16.2H25.4Z",
+  "M15.8 11.4H20L18.4 17.4H14.2Z",
+];
 
 /**
  * Side-view silhouettes, muzzle to the right (the kill feed reads "killer ⌐╦═ victim" along the shot). Shapes meet
@@ -266,17 +278,7 @@ export const RIFLES_ICONS: readonly IconDef[] = [
   {
     // M4A1-S: the stock and receiver, a slim handguard, a short magazine — and the long suppressor.
     id: "m4a1s",
-    path: [
-      "M1.6 7.4L11 6.6V11.8L3.2 13.8L1.6 12.8Z",
-      R(11, 7.4, 3.6, 2.4),
-      R(14.6, 6, 18.8, 5.4),
-      R(15.6, 4.6, 17.2, 1.4),
-      R(16.2, 3.2, 2.2, 1.4),
-      R(33.4, 6.4, 12.4, 4.4),
-      "M45.8 6.6H61.8Q63.2 6.6 63.2 8V9.6Q63.2 11 61.8 11H45.8Z",
-      "M24.6 11.4H30.2L30.8 16.2H25.4Z",
-      "M15.8 11.4H20L18.4 17.4H14.2Z",
-    ].join(""),
+    path: [...M4A1S_BODY.slice(0, 6), "M45.8 6.6H61.8Q63.2 6.6 63.2 8V9.6Q63.2 11 61.8 11H45.8Z", ...M4A1S_BODY.slice(6)].join(""),
   },
   {
     // SG 553: the skeletal stock, the scope on its high mount, the ribbed handguard, the curved magazine.
@@ -320,5 +322,11 @@ export const RIFLES_ICONS: readonly IconDef[] = [
       R(44.2, 8.2, 10.4, 1.6),
       R(54.6, 7.5, 4.2, 2.8),
     ].join(""),
+  },
+  // appended (the Arsenal polish: an icon per mode)
+  {
+    // The M4A1-S with its can off (its "bare" mode: the HUD shows it): the short barrel and its knurled thread protector.
+    id: "m4a1s-bare",
+    path: [...M4A1S_BODY, R(45.8, 8.15, 4.3, 1.3), R(50.1, 7.6, 1.9, 2.4)].join(""),
   },
 ];

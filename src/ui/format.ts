@@ -24,10 +24,10 @@ import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 /** A belt chip's label: its look's short one ("HE"), else the item's name. */
 export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
 
-/** The icon of what is in hand (its look's; null: nothing, or an item without a look). */
+/** The icon of what is in hand, in the mode it is in (its look's; null: nothing, or an item without a look). */
 export function heldIcon(s: Carrier): IconId | null {
   const it = held(s);
-  return it ? (lookOf(it.def)?.icon ?? null) : null;
+  return it ? (lookOf(it.def, it.mode)?.icon ?? null) : null;
 }
 
 /** Keys 1–4 (today's slots: the primary, the sidearm, the knife, the grenades) are always on the strip, dimmed when empty; 5–7 only while they hold something. */
