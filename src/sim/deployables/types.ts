@@ -97,4 +97,6 @@ export interface MineEntity extends Entity {
   seen: number;
   /** How high a bounding charge has leapt (m): 0 until it pops. */
   lift: number;
+  /** When a team last learned where it is (s, sim time: its placing, or an enemy spotting it): bots take a moment to react. */
+  seenAt: number;
 }

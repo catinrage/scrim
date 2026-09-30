@@ -99,7 +99,7 @@ export const AP_MINE: MineDef = {
   delay: 0.42,
   bound: { height: 0.95 },
   payload: AP_BLAST,
-  hidden: { near: 4 },
+  hidden: { near: 2.5 },
   cookoff: 0.12,
 };
 

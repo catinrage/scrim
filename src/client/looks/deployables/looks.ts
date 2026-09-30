@@ -15,14 +15,17 @@ const R = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${
 /** A thrown one's faint trail, from its arc's colour. */
 const trail = (c: RGB): RGB => [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35];
 
-/** Something planted: held in the right hand, nothing to reload; its icon and model its own. */
-function planted(id: string, short: string): ItemLook {
-  return { id, model: id, hold: "grenade", reload: "none", fire: "deploy", sound: { draw: "grenade", clatter: 0.5 }, icon: id, short };
+/**
+ * Something planted: held in the right hand, nothing to reload; its icon and model its own; planted down on one knee,
+ * lowered to the floor ahead and steadied (the channel bar's `label`).
+ */
+function planted(id: string, short: string, label: string): ItemLook {
+  return { id, model: id, hold: "grenade", reload: "none", fire: "deploy", sound: { draw: "grenade", clatter: 0.5 }, icon: id, short, channel: { label, hands: "set-down" } };
 }
 
-export const AP_MINE_LOOK = planted("ap-mine", "AP");
-export const AT_MINE_LOOK = planted("at-mine", "AT");
-export const TRIPWIRE_LOOK = planted("tripwire", "Wire");
+export const AP_MINE_LOOK = planted("ap-mine", "AP", "Planting mine");
+export const AT_MINE_LOOK = planted("at-mine", "AT", "Planting AT mine");
+export const TRIPWIRE_LOOK = planted("tripwire", "Wire", "Rigging tripwire");
 
 /** The satchel: thrown like a grenade (a heavy bag: a dull thud where it lands), its detonator on Alt and V. */
 export const SATCHEL_LOOK: ItemLook = {
