@@ -9,6 +9,7 @@
  */
 import type { WeatherView } from "./frame";
 import { Program, type GL } from "./gl";
+import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
 import { RAIN_FS, RAIN_VS, SPLASH_FS, SPLASH_VS } from "./glsl/weather-precip";
 import { SNOW_FS, SNOW_VS } from "./glsl/weather-snow";
@@ -29,17 +30,28 @@ export function weatherOnScene(w: WeatherView | undefined): boolean {
 }
 
 export class WeatherPass {
-  private rain: Program | null = null;
-  private splash: Program | null = null;
-  private snow: Program | null = null;
+  /** Built when first wanted (the weather's first frame) or pre-warmed after the first frame (render/program-builds.ts). */
+  private readonly rain: ProgramBuild<Program>;
+  private readonly splash: ProgramBuild<Program>;
+  private readonly snow: ProgramBuild<Program>;
 
   constructor(
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    programs.request("weather-rain", RAIN_VS, RAIN_FS, (p) => (this.rain = p));
-    programs.request("weather-splash", SPLASH_VS, SPLASH_FS, (p) => (this.splash = p));
-    programs.request("weather-snow", SNOW_VS, SNOW_FS, (p) => (this.snow = p));
+    this.rain = programs.request("weather-rain", RAIN_VS, RAIN_FS, () => {}, "use");
+    this.splash = programs.request("weather-splash", SPLASH_VS, SPLASH_FS, () => {}, "use");
+    this.snow = programs.request("weather-snow", SNOW_VS, SNOW_FS, () => {}, "use");
+  }
+
+  /** The programs this frame's precipitation draws with (the renderer waits for them with the rest of the weather). */
+  programsFor(w: WeatherView | undefined): ProgramBuild<Program>[] {
+    const out: ProgramBuild<Program>[] = [];
+    if (!w) return out;
+    if (w.splashes > 0) out.push(this.splash);
+    if (w.drops > 0) out.push(this.rain);
+    if (w.flakes > 0) out.push(this.snow);
+    return out;
   }
 
   /**
@@ -53,16 +65,19 @@ export class WeatherPass {
     gl.bindVertexArray(quadVao);
     const bx = viewW + BOX_MARGIN * 2;
     const by = viewH + BOX_MARGIN * 2;
-    if (w.splashes > 0 && this.splash) {
-      this.splash.use().f2("uBox", viewW + 2, viewH + 2);
+    const splash = w.splashes > 0 ? this.splash.get() : null;
+    const rain = w.drops > 0 ? this.rain.get() : null;
+    const snow = w.flakes > 0 ? this.snow.get() : null;
+    if (splash) {
+      splash.use().f2("uBox", viewW + 2, viewH + 2);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.floor(w.splashes));
     }
-    if (w.drops > 0 && this.rain) {
-      this.rain.use().f2("uBox", bx, by);
+    if (rain) {
+      rain.use().f2("uBox", bx, by);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.floor(w.drops));
     }
-    if (w.flakes > 0 && this.snow) {
-      this.snow.use().f2("uBox", bx, by);
+    if (snow) {
+      snow.use().f2("uBox", bx, by);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.floor(w.flakes));
     }
   }

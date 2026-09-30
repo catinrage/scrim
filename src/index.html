@@ -15,9 +15,11 @@
     <!-- DOM overlay: the HUD, panels and menus (src/ui/game-ui.ts builds them here). -->
     <div id="ui"></div>
 
-    <div id="loading" class="loading" role="status">
+    <div id="loading" class="loading" role="status" aria-live="polite">
       <p class="eyebrow">Echo Strike</p>
-      <p class="loading-note">Building the yard&hellip;</p>
+      <div class="loading-bar" aria-hidden="true"><span></span></div>
+      <p class="loading-note">Starting&hellip;</p>
+      <p class="loading-detail"></p>
     </div>
 
     <pre id="fatal" hidden></pre>

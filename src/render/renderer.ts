@@ -15,15 +15,13 @@ import { Program, RenderTarget, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
-import { FULLSCREEN_VS, SCENE_CLEAR_FS, SCENE_FS } from "./glsl/scene";
-import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
-import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
-import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
+import { FULLSCREEN_VS } from "./glsl/scene";
 import type { LevelTextures } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
-import { clearLabel, lightsCrossSmoke, WeatherFreePrograms, withoutWeather } from "./weather-free";
+import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
+import { RendererPrograms, type ProgramRegistry, type RendererOptions } from "./renderer-programs";
 import { GpuTimer, type GpuPass } from "./gpu-timer";
 import { ModelAtlas, packAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
@@ -35,6 +33,7 @@ import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
+export type { ProgramRegistry, RendererOptions } from "./renderer-programs";
 
 const BLOOM_LEVELS = 6;
 /** No portal windows this frame. */
@@ -46,22 +45,6 @@ const GROUP_TAG = ["ent", "add", "top"] as const;
 const MAX_RENDER_PIXELS = 1920 * 1080;
 const PARTICLE_FLOATS = 12;
 
-/**
- * Lets render hooks (occlusion rows, decals, future passes) queue their own
- * programs on the shared parallel build, without editing this file.
- */
-export interface ProgramRegistry {
-  /** Queue a program; `assign` receives it at once, and it is finalized before the first frame. */
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void): void;
-}
-
-interface ProgramSpec {
-  label: string;
-  vs: string;
-  fs: string;
-  assign: (p: Program) => void;
-}
-
 /** A dynamic instance buffer + VAO for one particle batch. */
 interface ParticleStream {
   vao: WebGLVertexArrayObject;
@@ -69,7 +52,7 @@ interface ParticleStream {
   capacity: number;
 }
 
-export class Renderer implements ProgramRegistry {
+export class Renderer {
   readonly gl: GL;
   private readonly canvas: HTMLCanvasElement;
   /** The canvas' CSS size, measured only after it changes (no forced layout per frame). */
@@ -82,27 +65,16 @@ export class Renderer implements ProgramRegistry {
   private readonly glowStream: ParticleStream;
   private readonly litStream: ParticleStream;
 
-  private scene!: Program;
   /**
-   * Weather-free copies of the scene, the entities and the particles, built with the rest and drawn
-   * whenever the weather does not show (render/weather-free.ts); `enabled` false always draws the full
-   * programs (perf proof).
+   * Every program, built when wanted (render/program-builds.ts): the first frame's as the page loads, the rest
+   * pre-warmed in the background right after it (render/renderer-programs.ts).
    */
-  readonly weatherFree = new WeatherFreePrograms();
-  /** Does the weather show this frame (render/weather.ts weatherOnScene)? */
+  private readonly programs: RendererPrograms;
+  /** Does the weather show this frame (render/weather.ts weatherOnScene) — and are its programs all built? */
   private weatherShows = false;
-  private bloomDown!: Program;
-  private bloomUp!: Program;
-  private composite!: Program;
-  private shock!: Program;
-  private glowParticles!: Program;
-  private litParticles!: Program;
-  private readonly entityPrograms = new Map<EntityShaderId, Program>();
-  /** Programs not yet handed to the driver (only used without parallel compilation). */
-  private readonly programQueue: ProgramSpec[] = [];
-  private readonly builtPrograms: Program[] = [];
   private readonly parallel: KHR_parallel_shader_compile | null;
-  private programsReady = false;
+  /** Did the last frame draw with every program it needed (none still building)? */
+  frameWhole = false;
 
   private readonly hdr: RenderTarget;
   private readonly shockTarget: RenderTarget;
@@ -133,6 +105,8 @@ export class Renderer implements ProgramRegistry {
   skipEntities: ReadonlySet<string> | null = null;
   /** Debug (perf experiments): a variant of the scene program drawn instead (see sceneVariant). */
   private sceneOverride: Program | null = null;
+  /** The scene program this frame draws with (render: the weather's variant, or the debug override). */
+  private sceneProgram: Program | null = null;
   private readonly sceneVariants = new Map<string, Program>();
   /** The entities drawn in one blend pass (reused every frame). */
   private readonly entityList: EntityDraw[] = [];
@@ -142,8 +116,13 @@ export class Renderer implements ProgramRegistry {
   cullEntities = true;
   /** Every byte of GPU memory allocated through the context (the boot report: render/gpu-memory.ts). */
   readonly gpuMemory: GpuMemory;
+  /**
+   * The GPU and driver, read once as the context is made: reading them asks the GPU process, and a question waits for
+   * everything queued before it (a program being compiled, on some drivers).
+   */
+  private readonly info: { renderer: string; vendor: string; parallelCompile: boolean };
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, options: RendererOptions = {}) {
     this.canvas = canvas;
     this.cssSize = new ElementSize(canvas);
     const gl = canvas.getContext("webgl2", {
@@ -161,6 +140,12 @@ export class Renderer implements ProgramRegistry {
     }
     gl.getExtension("OES_texture_float_linear");
     this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    this.info = {
+      renderer: String(gl.getParameter(debugInfo ? debugInfo.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ""),
+      vendor: String(gl.getParameter(debugInfo ? debugInfo.UNMASKED_VENDOR_WEBGL : gl.VENDOR) ?? ""),
+      parallelCompile: this.parallel !== null,
+    };
     this.gl = gl;
     this.timer = new GpuTimer(gl);
 
@@ -179,30 +164,16 @@ export class Renderer implements ProgramRegistry {
     this.glowStream = this.createParticleStream();
     this.litStream = this.createParticleStream();
 
-    const q = this.programQueue;
-    q.push({ label: "scene", vs: FULLSCREEN_VS, fs: SCENE_FS, assign: (p) => (this.scene = p) });
-    this.queueWeatherFree("scene", FULLSCREEN_VS, SCENE_CLEAR_FS);
-    q.push({ label: "bloomDown", vs: FULLSCREEN_VS, fs: BLOOM_DOWN_FS, assign: (p) => (this.bloomDown = p) });
-    q.push({ label: "bloomUp", vs: FULLSCREEN_VS, fs: BLOOM_UP_FS, assign: (p) => (this.bloomUp = p) });
-    q.push({ label: "composite", vs: FULLSCREEN_VS, fs: COMPOSITE_FS, assign: (p) => (this.composite = p) });
-    q.push({ label: "shock", vs: FULLSCREEN_VS, fs: SHOCK_FS, assign: (p) => (this.shock = p) });
-    q.push({ label: "glowParticles", vs: PARTICLE_VS, fs: PARTICLE_FS, assign: (p) => (this.glowParticles = p) });
-    this.queueWeatherFree("glowParticles", withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
-    q.push({ label: "litParticles", vs: LIT_PARTICLE_VS, fs: LIT_PARTICLE_FS, assign: (p) => (this.litParticles = p) });
-    this.queueWeatherFree("litParticles", withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
-    for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
-      q.push({ label: `entity:${id}`, vs: ENTITY_VS, fs, assign: (p) => this.entityPrograms.set(id as EntityShaderId, p) });
-      this.queueWeatherFree(`entity:${id}`, ENTITY_VS, withoutWeather(fs));
-    }
-    // Hooks queue their own programs here.
-    this.occlusion = new OcclusionMap(gl, this);
-    this.decals = new DecalMap(gl, this);
-    this.weather = new WeatherPass(gl, this);
-    this.portals = new PortalViews(gl, this);
-    this.melt = new MeltMap(gl, this);
+    this.programs = new RendererPrograms(gl, this.parallel, options, (p) => this.bindWorldSamplers(p));
+    // Hooks register their own programs here.
+    const registry: ProgramRegistry = this.programs;
+    this.occlusion = new OcclusionMap(gl, registry);
+    this.decals = new DecalMap(gl, registry);
+    this.weather = new WeatherPass(gl, registry);
+    this.portals = new PortalViews(gl, registry);
+    this.melt = new MeltMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
-    // With parallel compilation the driver builds everything in the background at once.
-    if (this.parallel) while (q.length > 0) this.buildNextProgram();
+    this.programs.start();
 
     this.hdr = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true);
     // The rings' offset (rg) and the heat haze's (ba): the composite applies them apart (glsl/post.ts).
@@ -247,11 +218,6 @@ export class Renderer implements ProgramRegistry {
     }
   }
 
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void): void {
-    if (this.programsReady) throw new Error(`[${label}] programs must be requested before the renderer is ready`);
-    this.programQueue.push({ label, vs, fs, assign });
-  }
-
   /** Bind the map's textures and size its decal map. */
   setLevel(level: LevelTextures): void {
     this.level = level;
@@ -260,70 +226,80 @@ export class Renderer implements ProgramRegistry {
   }
 
   /**
-   * True once every shader program is built. Non-blocking while the driver
-   * compiles in the background; throws if a program failed to compile.
+   * True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every
+   * program is built. Throws (from the builds) if a program failed to compile.
    */
   get ready(): boolean {
-    if (this.programsReady) return true;
-    if (this.programQueue.length > 0) {
-      // No parallel compilation: build one program per frame so the page never locks up.
-      this.buildNextProgram().finalize();
-      return false;
-    }
-    const all = this.builtPrograms;
-    // Every program asked each time (not up to the first still building): each one's completion time is its own.
-    let complete = 0;
-    for (const p of all) if (p.isComplete(this.parallel)) complete++;
-    if (complete < all.length) return false;
-    for (const p of all) p.finalize();
-    this.bindSamplers();
-    this.programsReady = true;
-    return true;
+    return this.programs.ready;
   }
 
-  /** How far shader building has come, for a loading screen. */
-  get buildStatus(): { done: number; total: number; building: string } {
-    const total = this.builtPrograms.length + this.programQueue.length;
-    if (this.programsReady) return { done: total, total, building: "" };
-    let done = 0;
-    let building = this.programQueue[0]?.label ?? "";
-    for (const p of this.builtPrograms) {
-      if (p.isComplete(this.parallel)) done++;
-      else if (!building) building = p.label;
-    }
-    return { done, total, building };
+  /** Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. */
+  pump(): void {
+    this.programs.pump();
+  }
+
+  /**
+   * The first whole frame is drawn: the page plays. Every program not built yet is pre-warmed in the background from
+   * now on, so each is ready before it is first needed.
+   */
+  markBooted(): void {
+    this.programs.markBooted();
+  }
+
+  /** How far the builds have come (the loading screen): built / asked for so far, of all. */
+  buildProgress(): { ready: number; wanted: number; total: number; building: string } {
+    return this.programs.progress();
+  }
+
+  /** The programs being built now, and since when (performance.now() ms): the boot overlay's "compiling …". */
+  compiling(): { label: string; since: number }[] {
+    return this.programs.compiling();
+  }
+
+  /** No program is waiting to be built or building. */
+  get buildsIdle(): boolean {
+    return this.programs.idle;
+  }
+
+  /** Weather-free copies of the programs (render/weather-free.ts; debug: `enabled`, `count`). */
+  get weatherFree(): WeatherFreePrograms {
+    return this.programs.weatherFree;
   }
 
   /** The GPU and driver (WEBGL_debug_renderer_info's unmasked strings where the browser gives them), for the boot report. */
   glInfo(): { renderer: string; vendor: string; parallelCompile: boolean } {
-    const { gl } = this;
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
-    const vendor = String(gl.getParameter(info ? info.UNMASKED_VENDOR_WEBGL : gl.VENDOR) ?? "");
-    return { renderer, vendor, parallelCompile: this.parallel !== null };
+    return this.info;
   }
 
   /** Every program's build so far, for the boot report (client/boot/timeline.ts). */
   programTimings(): ProgramTiming[] {
-    // Non-blocking: a program the driver has finished since the last look gets its completion time now.
-    for (const p of this.builtPrograms) p.isComplete(this.parallel);
-    const out: ProgramTiming[] = this.builtPrograms.map((p) => ({ label: p.label, ...p.timing, firstFrame: true }));
-    for (const spec of this.programQueue) out.push({ label: spec.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, firstFrame: true });
-    return out;
-  }
-
-  private buildNextProgram(): Program {
-    const spec = this.programQueue.shift()!;
-    const program = new Program(this.gl, spec.vs, spec.fs, spec.label);
-    spec.assign(program);
-    this.builtPrograms.push(program);
-    return program;
+    return this.programs.timings();
   }
 
   render(view: FrameView): void {
     const level = this.level;
     const decals = this.decals;
-    if (!level || !this.ready) return;
+    this.frameWhole = false;
+    if (!level) return;
+    const programs = this.programs;
+    const misses = programs.misses;
+    // Nothing is drawn until the frame's core programs (the post chain, the hooks' passes) and a scene are built.
+    const core = programs.coreReady();
+    // The weather (or a light crossing smoke) shows only once every program it needs this frame is built: until
+    // then it waits, whole (the weather-free programs draw the frame).
+    const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
+    this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
+    const scene = this.sceneOverride ?? programs.weatherFree.pick(programs.scene, this.weatherShows);
+    const shock = programs.shock.handle;
+    const composite = programs.composite.handle;
+    if (!core || !scene || !shock || !composite) {
+      // Ask for what the frame shows, so it builds meanwhile.
+      const halfH = view.camera.viewHeight / 2;
+      programs.discover(view, halfH * (this.width / Math.max(1, this.height)), halfH, this.weatherShows);
+      if ((view.windows?.length ?? 0) > 0) this.portals.program();
+      return;
+    }
+    this.sceneProgram = scene;
     const { gl } = this;
     this.resize();
     level.sync(gl);
@@ -348,14 +324,15 @@ export class Renderer implements ProgramRegistry {
     this.bindWorldTextures(level, decals);
 
     // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
-    // light crosses smoke (render/weather-free.ts).
-    this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
+    // light crosses smoke (render/weather-free.ts; this.weatherShows, above).
     // The particle batches, once a frame: the windows' views and the frame's world all draw from them.
     this.uploadParticles(view.lit, this.litStream);
     this.uploadParticles(view.glow, this.glowStream);
     // Portals' windows (the portal gun): each one's view first, into its own target — then the frame's own block
-    // and rows again — and each laid on the floor once the frame's scene is drawn (render/portal-views.ts).
-    const windows = view.windows ?? NO_WINDOWS;
+    // and rows again — and each laid on the floor once the frame's scene is drawn (render/portal-views.ts). They wait,
+    // whole, until their program is built.
+    const asked = view.windows ?? NO_WINDOWS;
+    const windows = asked.length > 0 && !this.portals.program() ? NO_WINDOWS : asked;
     if (windows.some((w) => w.view)) {
       timer.begin("portals");
       let live = 0;
@@ -377,7 +354,7 @@ export class Renderer implements ProgramRegistry {
     timer.begin("shock");
     gl.bindVertexArray(this.emptyVao);
     this.shockTarget.bind();
-    this.shock.use();
+    shock.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.begin("bloom");
     this.renderBloom();
@@ -391,7 +368,7 @@ export class Renderer implements ProgramRegistry {
     this.bindTex(TEX_UNIT.shock, this.shockTarget.texture);
     this.bindTex(TEX_UNIT.afterimage, this.afterimage.texture);
     const p = view.post;
-    this.composite
+    composite
       .use()
       .f4("uPost", p.exposure, p.bloom, p.chromatic, p.grain)
       .f4("uPost2", p.vignette, p.fade, p.lowHp, p.damage)
@@ -405,6 +382,8 @@ export class Renderer implements ProgramRegistry {
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
+    // Whole: nothing it needed was still building (an entity or a feature waiting for its program leaves it out).
+    this.frameWhole = programs.misses === misses;
   }
 
   /** Upload the frame block for `view`, drawn at width × height pixels. */
@@ -445,7 +424,7 @@ export class Renderer implements ProgramRegistry {
     gl.clearDepth(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(this.emptyVao);
-    (this.sceneOverride ?? this.weatherFree.pick(this.scene, this.weatherShows)).use();
+    this.sceneProgram!.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // Everything else is depth-tested and blended: premultiplied (alpha) or added (glow).
@@ -454,8 +433,9 @@ export class Renderer implements ProgramRegistry {
     gl.enable(gl.BLEND);
     const alpha = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const add = () => gl.blendFunc(gl.ONE, gl.ONE);
-    const lit = this.weatherFree.pick(this.litParticles, this.weatherShows);
-    const glow = this.weatherFree.pick(this.glowParticles, this.weatherShows);
+    const lit = this.programs.weatherFree.pick(this.programs.litParticles, this.weatherShows);
+    const glow = this.programs.weatherFree.pick(this.programs.glowParticles, this.weatherShows);
+    // (Either still building: those particles wait, whole — drawParticles skips a null program.)
     const litLow = Math.min(view.lit.low ?? view.lit.count, view.lit.count);
     const glowLow = Math.min(view.glow.low ?? view.glow.count, view.glow.count);
     // A window's view is timed as the "portals" pass as a whole: only the frame's own passes begin their queries.
@@ -486,7 +466,8 @@ export class Renderer implements ProgramRegistry {
     add();
     this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);
     alpha();
-    if (weather) {
+    // The precipitation waits, whole, with the rest of the weather (render: weatherShows) while its programs build.
+    if (weather && (this.weatherShows || !weatherOnScene(view.weather))) {
       timer.begin("weather");
       this.weather.draw(view.weather, view.camera.viewHeight * aspect, view.camera.viewHeight, this.quadVao);
     }
@@ -546,24 +527,6 @@ export class Renderer implements ProgramRegistry {
       .i("uMeltMap", TEX_UNIT.melt);
   }
 
-  /** Queue the weather-free copy of the program labelled `label` (render/weather-free.ts). */
-  private queueWeatherFree(label: string, vs: string, fs: string): void {
-    this.programQueue.push({ label: clearLabel(label), vs, fs, assign: (p) => this.weatherFree.set(label, p) });
-  }
-
-  private bindSamplers(): void {
-    // Every program may read the world.
-    for (const p of this.builtPrograms) this.bindWorldSamplers(p);
-    this.composite
-      .use()
-      .i("uScene", TEX_UNIT.scene)
-      .i("uBloom", TEX_UNIT.bloom)
-      .i("uShock", TEX_UNIT.shock)
-      .i("uAfterimage", TEX_UNIT.afterimage);
-    this.bloomDown.use().i("uSrc", TEX_UNIT.source);
-    this.bloomUp.use().i("uSrc", TEX_UNIT.source);
-  }
-
   /** Freeze the current HDR image as the flashbang afterimage. */
   private captureAfterimage(): void {
     const { gl } = this;
@@ -575,6 +538,8 @@ export class Renderer implements ProgramRegistry {
 
   private renderBloom(): void {
     const { gl } = this;
+    const bloomDown = this.programs.bloomDown.handle!;
+    const bloomUp = this.programs.bloomUp.handle!;
     let src = this.hdr;
     const levels = Math.max(1, Math.min(this.bloom.length, Math.floor(this.bloomLevels)));
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
@@ -582,7 +547,7 @@ export class Renderer implements ProgramRegistry {
       const dst = this.bloom[i]!;
       dst.bind();
       gl.bindTexture(gl.TEXTURE_2D, src.texture);
-      this.bloomDown
+      bloomDown
         .use()
         .f2("uTexel", 1 / src.width, 1 / src.height)
         .f("uThreshold", this.bloomThreshold)
@@ -597,7 +562,7 @@ export class Renderer implements ProgramRegistry {
       const dst = this.bloom[i - 1]!;
       dst.bind();
       gl.bindTexture(gl.TEXTURE_2D, s.texture);
-      this.bloomUp
+      bloomUp
         .use()
         .f2("uTexel", 0.5 / s.width, 0.5 / s.height)
         .f("uWeight", 1.0);
@@ -624,9 +589,11 @@ export class Renderer implements ProgramRegistry {
     const additive = group === ENTITY_GROUP.additive;
     for (let i = 0; i < list.length; i++) {
       const e = list[i]!;
-      const full = this.entityPrograms.get(e.shader);
-      if (!full || skip?.has(e.shader) || (hide !== undefined && e.entityId === hide)) continue;
-      const prog = this.weatherFree.pick(full, this.weatherShows);
+      const pair = this.programs.entityPrograms.get(e.shader);
+      if (!pair || skip?.has(e.shader) || (hide !== undefined && e.entityId === hide)) continue;
+      // Its look still building (a first grenade before the pre-warm reached it): it waits, whole.
+      const prog = this.programs.weatherFree.pick(pair, this.weatherShows);
+      if (!prog) continue;
       if (detail) this.timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
@@ -651,8 +618,8 @@ export class Renderer implements ProgramRegistry {
   }
 
   /** Draw `count` particles of the uploaded batch from `first` on (its instances read from there). */
-  private drawParticles(stream: ParticleStream, program: Program, first: number, count: number): void {
-    if (count <= 0) return;
+  private drawParticles(stream: ParticleStream, program: Program | null, first: number, count: number): void {
+    if (count <= 0 || !program) return;
     const { gl } = this;
     gl.bindVertexArray(stream.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);

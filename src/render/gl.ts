@@ -89,8 +89,8 @@ export class Program {
     gl.deleteShader(pending.vs);
     gl.deleteShader(pending.fs);
     this.pending = null;
-    const frameIndex = gl.getUniformBlockIndex(this.handle, "Frame");
-    if (frameIndex !== gl.INVALID_INDEX) gl.uniformBlockBinding(this.handle, frameIndex, 0);
+    // The Frame block (the only uniform block) reads binding point 0, where every block starts after a link (GLSL ES
+    // 3.00 §2.11.6): no binding call, and no question to the GPU process (each one waits for all queued before it).
     const t1 = performance.now();
     this.timing.finalizeMs = t1 - t0;
     this.timing.readyAt = t1;

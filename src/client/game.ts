@@ -71,6 +71,8 @@ export interface GameOptions {
   // appended (load performance: the boot timeline, client/boot/timeline.ts)
   /** Times the construction's steps (the map, the sim, the level textures, the systems) for the boot report. */
   timeline?: StepTimer;
+  /** Build the level's distance field while loading, a few ms a frame (loadFrame), not at once (the page's loading). */
+  deferLevel?: boolean;
 }
 
 /** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
@@ -107,6 +109,8 @@ export function addBots(sim: Sim, bots: BotRoster): void {
 
 /** Longest real frame the game catches up on (a longer hitch is dropped). */
 const MAX_FRAME = 0.25;
+/** CPU time a loading frame spends building the level (ms): the loading screen keeps its frame rate. */
+const LOAD_SLICE_MS = 10;
 /** Stick aim reaches this far from the soldier (m). */
 const STICK_AIM_RANGE = 6;
 
@@ -214,6 +218,8 @@ export class Game implements ClientContext {
   private lightsHour = Number.NaN;
   private lightsMoon = Number.NaN;
   private readyFired = false;
+  /** Programs built when the last loading frame was drawn (loadFrame draws again only once another is built). */
+  private loadBuilt = -1;
   private last = 0;
 
   constructor(
@@ -261,7 +267,7 @@ export class Game implements ClientContext {
       this.steer.through(e.turn, this.rawMove.x, this.rawMove.y);
     });
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them back.
-    this.textures = timed.run("level-textures", () => new LevelTextures(renderer.gl, this.sim.map.tiles));
+    this.textures = timed.run("level-textures", () => new LevelTextures(renderer.gl, this.sim.map.tiles, { deferDistances: opts.deferLevel }));
     renderer.setLevel(this.textures);
     let tiles = this.sim.map.version;
     this.sim.events.on("tile", (e) => {
@@ -429,19 +435,22 @@ export class Game implements ClientContext {
     const raw = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     try {
-      if (!this.renderer.ready) {
+      if (!this.readyFired) {
+        // Loading: the world as it stands is drawn under the loading screen until a frame is drawn whole.
+        if (this.loadFrame()) {
+          this.readyFired = true;
+          this.perf.settle();
+          this.renderer.markBooted();
+          // The first frame is drawn (the boot timeline's; the loading screen goes).
+          this.onReady();
+        }
         requestAnimationFrame(this.frame);
         return;
       }
-      const first = !this.readyFired;
-      if (first) {
-        this.readyFired = true;
-        this.perf.settle();
-      }
+      // The programs not built yet are pre-warmed in the background (render/program-builds.ts).
+      this.renderer.pump();
       this.perf.update(raw);
       this.advance(Math.min(raw, MAX_FRAME));
-      // After the first frame is drawn (the boot timeline's first frame; the loading screen goes).
-      if (first) this.onReady();
     } catch (err) {
       this.halt(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
       return;
@@ -500,9 +509,25 @@ export class Game implements ClientContext {
     if (weatherRulesDiffer(this.sim.rules, w.rules, w.settled)) this.sim.rules = { ...this.sim.rules, ...w.rules };
   }
 
+  /**
+   * One loading frame (load performance): the program builds move on, and once another program is built the world
+   * is drawn as it stands — no time passes — which asks for every program that frame shows (render/program-builds.ts).
+   * True once a frame is drawn whole (every program it needed built).
+   */
+  loadFrame(): boolean {
+    this.renderer.pump();
+    // The level's distance field, a few ms a frame (LevelTextures.buildSome), while the driver compiles.
+    const level = this.textures.complete || this.textures.buildSome(performance.now() + LOAD_SLICE_MS);
+    const built = this.renderer.buildProgress().ready + (level ? 1 : 0);
+    if (built === this.loadBuilt) return false;
+    this.loadBuilt = built;
+    this.advance(0);
+    return level && this.renderer.frameWhole;
+  }
+
   /** Render the current state without advancing time. */
   render(frame = this.frameInfo(0, 0)): void {
-    if (this.haltedFlag || !this.renderer.ready) return;
+    if (this.haltedFlag) return;
     const view = this.builder.build(this, frame, this.systems);
     this.renderer.render(view);
     const st = this.stats;

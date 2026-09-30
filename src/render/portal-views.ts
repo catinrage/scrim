@@ -15,6 +15,7 @@ import { Program, RenderTarget, type GL } from "./gl";
 import type { WindowView } from "./frame";
 import { WINDOW_FS, WINDOW_VS } from "./glsl/portal-window";
 import type { ProgramRegistry } from "./renderer";
+import type { ProgramBuild } from "./program-builds";
 
 /** Where a window without a view "looks" (nothing is read). */
 const NO_CAMERA = { x: 0, y: 0, viewHeight: 2, height: 20 } as const;
@@ -26,14 +27,20 @@ export const WINDOW_UNIT = 12;
 
 export class PortalViews {
   private readonly targets: RenderTarget[] = [];
-  private program: Program | null = null;
+  /** Built when the first window shows (or pre-warmed after the first frame): until then the windows wait, whole. */
+  private readonly build: ProgramBuild<Program>;
   private none: WebGLTexture | null = null;
 
   constructor(
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    programs.request("portal-window", WINDOW_VS, WINDOW_FS, (p) => (this.program = p));
+    this.build = programs.request("portal-window", WINDOW_VS, WINDOW_FS, () => {}, "use");
+  }
+
+  /** The windows' program once built; else null (and it is wanted now). */
+  program(): Program | null {
+    return this.build.get();
   }
 
   /** The i-th live window's target (made on first use): its view is rendered into it. */
@@ -53,8 +60,8 @@ export class PortalViews {
    */
   composite(windows: readonly WindowView[], quadVao: WebGLVertexArrayObject): void {
     const { gl } = this;
-    const p = this.program;
-    if (!p || windows.length === 0) return;
+    const p = this.build.handle;
+    if (!p || !this.build.ready || windows.length === 0) return;
     gl.bindVertexArray(quadVao);
     p.use().i("uView", WINDOW_UNIT);
     let live = 0;
