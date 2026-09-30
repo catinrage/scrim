@@ -11,9 +11,10 @@
  *
  * The mortar pit: an M252 81 mm mortar on its baseplate in a sandbagged pit, all round, its crew kneeling by the tube
  * behind the bags. A stack of twelve shells (HE or smoke: the number keys pick the next), one every 3 s, another stack
- * fetched in 6 s. Each shell leaves at 42 m/s on the high arc solved to come down on the aim point — its steepest arc,
- * 88°, still lands ~12 m off (the least range), its farthest ~175 m — and lands in a circle round it 1.2 m plus 2.8 %
- * of the range wide (radius: ~5.5 m at 150 m); five to eight seconds in the air, it whistles in for the last 1.8.
+ * fetched in 6 s. Each shell leaves at 84 m/s on the high arc solved to come down on the aim point — its steepest arc,
+ * 88°, still lands ~12 m off (the least range), its farthest ~178 m — and lands in a circle round it 1.2 m plus 2.8 %
+ * of the range wide (radius: ~5.5 m at 150 m); 3.3–4.3 s in the air (the playtest halved it: the arcs a 42 m/s shell
+ * flies under true gravity, flown twice as fast — SHELL_PACE), it whistles in for the last 0.9.
  * Its HE is a big blast (160 at the heart, out to 7.5 m, a bang heard far off); its smoke a cloud where it lands.
  */
 import type { AmmoDef, ItemDef } from "../items/types";
@@ -32,8 +33,29 @@ export const EMPLACEMENT_AMMO: readonly AmmoDef[] = [
   { id: "81mm-smoke", name: "Smoke 81 mm", penetration: 0, projectile: "mortar-smoke" },
 ];
 
-/** A mortar shell's body in flight: a finned bomb on a ballistic arc, a little drag, armed after 12 m, announced 1.8 s out. */
-const SHELL = { motion: "ballistic", radius: 0.045, gravity: 9.8, drag: 0.004, arm: { distance: 12, time: 0 }, fuse: -1, trigger: "impact", hitsBodies: true, tumble: 0, incoming: 1.8 } as const;
+/**
+ * How much faster a mortar shell flies its arcs than a 42 m/s shell would under true gravity (the playtest: flights
+ * halved, from 6.6–8.5 s to 3.3–4.3 s). Launched this much faster, with gravity × its square and drag × it, a shell
+ * flies exactly the same path in 1/SHELL_PACE of the time: the same range rings, least range and dispersion.
+ */
+const SHELL_PACE = 2;
+
+/**
+ * A mortar shell's body in flight: a finned bomb on a ballistic arc, a little drag, armed after 12 m, announced 0.9 s
+ * out (the same stretch of its fall as 1.8 s at the old pace).
+ */
+const SHELL = {
+  motion: "ballistic",
+  radius: 0.045,
+  gravity: 9.8 * SHELL_PACE * SHELL_PACE,
+  drag: 0.004 * SHELL_PACE,
+  arm: { distance: 12, time: 0 },
+  fuse: -1,
+  trigger: "impact",
+  hitsBodies: true,
+  tumble: 0,
+  incoming: 1.8 / SHELL_PACE,
+} as const;
 
 /**
  * An 81 mm HE shell's blast: 160 at the heart, nothing from 7.5 m (an HE grenade's 95 to 4.5 m); its centre 0.3 m
@@ -124,7 +146,7 @@ export const M252: ItemDef = {
     // Hang a shell, let it drop, fetch the next: one every 3 s.
     trigger: { press: "press", rpm: 20 },
     projectile: "mortar-he",
-    speed: 42,
+    speed: 42 * SHELL_PACE,
     pitch: "solve-high",
     spread: { base: 0, moving: 0, perShot: 0, max: 0, recovery: 1 },
     recoil: [0],
