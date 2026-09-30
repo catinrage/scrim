@@ -71,7 +71,10 @@ describe("the renderer's order", () => {
 
   test("the palm draws its trunk or its crown alone; a grenade in flight writes no depth where it is empty", () => {
     expect(PALM_FS).toContain("float part = uP[1].w;");
-    expect(PALM_FS).toContain("if (part > 1.5) {");
+    // The crown alone (part 2) skips the trunk and its roots; every part leaves through the one propOut.
+    expect(PALM_FS).toContain("if (part <= 1.5 && col.a < 0.99) {");
+    expect(PALM_FS).toContain("if (part <= 1.5) layRaw(col, contactShadow(B, tr * 2.2, 0.35));");
+    expect(PALM_FS.split("propOut(").length - 1).toBe(2);
     expect(GRENADE_FS).toContain("if (outColor.a < 0.02) discard;");
   });
 });
