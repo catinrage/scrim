@@ -58,6 +58,8 @@ export class ProgramBuild<P> {
     private readonly owner: ProgramBuilds<P>,
     readonly spec: BuildSpec,
     private readonly onReady: (program: P) => void,
+    /** Pre-warmed in the background after the first frame (false: built only when first asked for). */
+    readonly prewarm = true,
   ) {}
 
   get label(): string {
@@ -119,8 +121,8 @@ export class ProgramBuilds<P> {
   ) {}
 
   /** Register a program (nothing is built until it is wanted or pre-warmed). */
-  add(spec: BuildSpec, onReady: (program: P) => void = () => {}): ProgramBuild<P> {
-    const build = new ProgramBuild(this, spec, onReady);
+  add(spec: BuildSpec, onReady: (program: P) => void = () => {}, prewarm = true): ProgramBuild<P> {
+    const build = new ProgramBuild(this, spec, onReady, prewarm);
     this.builds.push(build);
     return build;
   }
@@ -137,9 +139,9 @@ export class ProgramBuilds<P> {
     }
   }
 
-  /** Every program not asked for yet, built in the background (registration order). */
+  /** Every program not asked for yet, built in the background (registration order; not the on-demand ones). */
   prewarmAll(): void {
-    for (const b of this.builds) if (b.state === "idle") this.enqueue(b, PREWARM);
+    for (const b of this.builds) if (b.state === "idle" && b.prewarm) this.enqueue(b, PREWARM);
   }
 
   /** Every program, now (the shot harness: deterministic frames never wait for a build). */
