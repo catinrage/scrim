@@ -521,14 +521,14 @@ void main() {
     if (a < 0.003) discard;
     outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
-  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == K_STREAM) {
+  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == 19) {
     // Fire (particle-fire.ts): a blast's ball of flame (11), a slice of a burning pool's flames (14), its fuel
-    // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (K_STREAM) — emissive over
-    // the scene, so they hold their colour by day.
+    // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (19) — emissive over the
+    // scene, so they hold their colour by day.
     vec4 f = vKind == 11 ? fireBall(vLocal, r, vSeed, vColor)
       : vKind == 14 ? fireSlice(r, vWorld.xy, vStretch, vColor)
       : vKind == 15 ? fireFuel(r, vWorld.xy, vStretch, vColor)
-      : vKind == K_STREAM ? fireStream(vLocal, r, vSeed, vColor)
+      : vKind == 19 ? fireStream(vLocal, r, vSeed, vColor)
       : fireCore(vLocal, r, vSeed, vColor);
     if (f.a < 0.003) discard;
     outColor = vec4(applyMist(f.rgb, vWorld) * f.a, f.a);
