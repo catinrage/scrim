@@ -35,9 +35,12 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * the scene — white-hot along its middle, its colour saturating toward its
  * edges. Molten: a molten spot standing on a wall face (placed as a WallMark:
  * its direction the face normal), emissive, its colour the heat the CPU gives
- * it, hotter at its heart, a ragged molten rim.
+ * it, hotter at its heart, a ragged molten rim. Wire (Phase 4: the taser,
+ * client/systems/taser.ts): a thin wire, placed as the Beam (from its head
+ * back `stretch` metres, round caps), lit as a thin cylinder with a sheen
+ * along it — its colour is its albedo; draw it a pixel or so wide.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Beam: 17, Molten: 18 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Beam: 17, Molten: 18, Wire: 19 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

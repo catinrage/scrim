@@ -31,7 +31,8 @@
  *      world space; emissive) · 16 core (a flare's burning core, its own
  *      colour, sputtering; emissive) · 17 beam core (a laser's white-hot
  *      core, placed as the glow beam; emissive) · 18 molten spot (upright on a
- *      wall face as a wall mark; emissive, its heat's colour)
+ *      wall face as a wall mark; emissive, its heat's colour) · 19 wire (a
+ *      taser's: a thin lit cylinder, placed as the beam core)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -82,6 +83,7 @@ const PLACE = /* glsl */ `
 #define K_BEAM 8
 #define K_LBEAM 17
 #define K_MOLTEN 18
+#define K_WIRE 19
 /** World position of this corner; lit: the batch is the lit one (wall marks stand on faces). */
 vec3 placeCorner(bool lit) {
   float code = aVel.w + 0.001;
@@ -104,7 +106,7 @@ vec3 placeCorner(bool lit) {
     vStretch = len / size;
     return vec3(aPos.xy + dir * along + perp * aCorner.y * size, aPos.z);
   }
-  if ((!lit && vKind == K_BEAM) || (lit && vKind == K_LBEAM)) {
+  if ((!lit && vKind == K_BEAM) || (lit && (vKind == K_LBEAM || vKind == K_WIRE))) {
     // A stretch of a beam: from its head back \`stretch\` metres, a round cap a half width past each end.
     // vLocal and vStretch in half widths (size): x from the head (negative behind it).
     float len = aVel.z;
@@ -491,6 +493,20 @@ void main() {
     col = mix(c * sat * sat * 0.8, c * 1.15, smoothstep(0.25, 0.85, hot)) * crackle;
     if (a < 0.003) discard;
     outColor = vec4(applyMist(col, vWorld) * a, a);
+    return;
+  } else if (vKind == 19) {
+    // Wire (a taser's): a thin lit cylinder, placed as the beam (half widths, x from the head back to -vStretch,
+    // round caps); a soft edge a pixel wide, the light across it as a tube's, a sheen along its lacquer.
+    float len = max(vStretch, 1e-3);
+    float past = vLocal.x > 0.0 ? vLocal.x : max(-len - vLocal.x, 0.0);
+    float d = length(vec2(past, vLocal.y));
+    a = (1.0 - smoothstep(0.45, 1.0, d)) * vColor.a;
+    if (a < 0.003) discard;
+    float across = clamp(vLocal.y, -0.95, 0.95);
+    vec3 n = worldN(vec3(0.0, across, sqrt(1.0 - across * across)));
+    col = shade(vWorld, n, vColor.rgb, 1.1, 36.0, 1.0);
+    col = applyFogAt(col, vWorld.xy, vWorld.z);
+    outColor = vec4(col * a, a);
     return;
   } else if (vKind == 18) {
     // Molten spot on a wall face (the laser rifle): emissive; vColor its heat's colour (HDR) and how much of it
