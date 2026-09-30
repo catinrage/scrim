@@ -61,7 +61,12 @@ export interface DeathInfo {
   back?: number;
   /** Floor free either side of its spine where the arms land (body m, left, right). Absent: as far as they need. */
   side?: readonly [number, number];
+  /** How much faster than a shot body it goes down (a blast throws it off its feet: BLAST_FALL). Absent: 1. */
+  rate?: number;
 }
+
+/** A body a blast kills goes over this much faster than a shot one: thrown off its feet, no knees buckling first. */
+export const BLAST_FALL = 1.7;
 
 /** Head centre above the pelvis, along the spine (body m). */
 const SPINE = BODY.headHeight - BODY.pelvisHeight;

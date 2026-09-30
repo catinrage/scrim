@@ -47,8 +47,9 @@ import type { Pose } from "../interpolate";
 import { clonePose, type LivePose, type RigPose } from "../rig/body";
 import { liftPose } from "../rig/lift";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
-import { corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
+import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
+import { BLAST_FALL } from "../rig/death";
 import { beginFallen, clearFallen, endFallen, fallenKey, lyingPoint, publishFallen } from "../rig/fallen";
 import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
@@ -107,6 +108,8 @@ interface Body {
   melee: MeleeRig;
   /** Standing up in a hull's ring (a gunner's `lift`): its pose raised, kept (rig/lift.ts). */
   lifted: LivePose | null;
+  /** Killed by a blast this frame: where it stood and the way the blow went — flung once the frame's blasts are in. */
+  blown: { x: number; y: number; angle: number } | null;
 }
 
 export interface SoldierStats {
@@ -182,7 +185,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null };
       bodies.set(s.id, b);
     }
     return b;
@@ -209,6 +212,7 @@ export function soldierSystem(): ClientSystem {
       if (b.rig.dead) keepCorpse(b, s, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
+      b.blown = null;
     });
     // Through a portal (the portal gun): the body is carried out of the other end, stride and all.
     on("transit", (e) => {
@@ -250,7 +254,14 @@ export function soldierSystem(): ClientSystem {
       if (e.victimKind === "dummy") return;
       // Down on its own floor, short of walls: along the blow, or turned along the wall, or crumpled against it.
       const lay = layFall(ctx.sim.map, e.x, e.y, e.angle);
-      tracers.when(`s${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => bodies.get(e.victimId)?.rig.onDeath(at, e.angle, lay));
+      // A blast's kill is thrown off its feet, then flung away from it (`flingBlown`, once the tick's blasts are in).
+      const blast = e.damageType === "explosive";
+      tracers.when(`s${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => {
+        const b = bodies.get(e.victimId);
+        if (!b) return;
+        b.rig.onDeath(at, e.angle, lay, blast ? BLAST_FALL : 1);
+        if (blast) b.blown = { x: e.x, y: e.y, angle: e.angle };
+      });
     });
     on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
     // Blasts shove the fallen once the tick's deaths are in (a body the blast killed flies too).
@@ -304,10 +315,26 @@ export function soldierSystem(): ClientSystem {
         pushVelocity(push, PUSH.corpse, vel);
         shoveCorpse(m, vel.vx, vel.vy, vel.vz, seed);
       };
-      for (const b of bodies.values()) if (b.rig.dead) shove(b.rig.pose, b.motion, b.rig.seed);
+      for (const b of bodies.values()) if (b.rig.dead && !b.blown) shove(b.rig.pose, b.motion, b.rig.seed);
       for (const c of corpses) shove(c.pose, c.motion, c.seed);
     }
+    for (const b of bodies.values()) if (b.blown) flingBlown(b);
     blasts.length = 0;
+  }
+
+  /**
+   * A body a blast killed flies straight away from it, along the killing blow: harder the nearer the blast (the
+   * nearest of the frame's to where it stood: the one that killed it; none, a blast's own share), turning little
+   * (rig/corpse-push.ts CORPSE.fling), so it lands lying along its flight.
+   */
+  function flingBlown(b: Body): void {
+    const k = b.blown!;
+    b.blown = null;
+    let near = Infinity;
+    for (const e of blasts) near = Math.min(near, Math.hypot(k.x - e.x, k.y - e.y));
+    const share = near === Infinity ? 0.5 : Math.max(CORPSE.flingMin, 1 - near / PUSH.radius);
+    const v = CORPSE.fling * share;
+    shoveCorpse(b.motion, Math.cos(k.angle) * v, Math.sin(k.angle) * v, v * CORPSE.flingLift, b.rig.seed, CORPSE.flingSpin);
   }
 
   /** A fallen body's motion this frame, and the pose it is drawn in. */
