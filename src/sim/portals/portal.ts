@@ -5,21 +5,38 @@
  * steps") and is no query target: what passes through it asks the pairs
  * (sim/portals/transit.ts). A soldier owns one of each end; opening one again
  * moves it (the old one closes: `portalClose` "moved"), and a soldier leaving
- * the game takes both with it ("left"). They outlive their owner's death, as
- * in Portal, and a mode's new round clears them (`roundScoped`).
+ * the game takes both with it ("left"). A portal is its gun's: the moment the
+ * gun that opened it is no longer its owner's — dropped with G, fallen from
+ * its hands at its death, gone with its kit at a respawn — both close
+ * ("dropped", with their closing look and sound), and whoever picks the gun
+ * up starts with no portals. Its owner's death alone leaves them open, as in
+ * Portal, while the gun stays with the body; a mode's new round clears them
+ * (`roundScoped`).
  */
 import type { SimContext } from "../context";
-import type { EntityKindDef } from "../world/entity";
+import { NO_ITEM } from "../items/inventory";
+import { PHASE, type EntityKindDef } from "../world/entity";
 import type { PortalEntity, PortalPayload } from "./types";
 
 export const PORTAL: EntityKindDef<PortalEntity> = {
   id: "portal",
-  // No phase: nothing to step, a portal is where it opened until it closes. No layers: nothing queries for it.
+  // No layers: nothing queries for it. It stays where it opened; its step only asks whether its gun is still held.
   layers: 0,
+  phase: PHASE.Deployed,
+  step: (ctx, p) => {
+    if (!gunHeld(ctx, p)) closePortal(ctx, p, "dropped");
+  },
   extent: (p) => p.half,
   interpolate: false,
   roundScoped: true,
 };
+
+/** Portal `p`'s gun is still its owner's (true for one no gun holds open: a sandbox action's, a test's). */
+function gunHeld(ctx: SimContext, p: PortalEntity): boolean {
+  if (p.gun === NO_ITEM) return true;
+  const s = ctx.state.soldiers.find((o) => o.id === p.owner);
+  return s !== undefined && s.items.some((it) => it.uid === p.gun);
+}
 
 /** Where a portal opens: the face (its tile and outward normal), its centre on the face's line, the free stretch it sits in. */
 export interface PortalSpot {
@@ -33,8 +50,11 @@ export interface PortalSpot {
   readonly hi: number;
 }
 
-/** Open a portal (its one factory: the record's fields in a fixed order) for `owner` of `team`, as `payload` says. */
-export function spawnPortal(ctx: SimContext, owner: number, team: number, payload: PortalPayload, at: PortalSpot): PortalEntity {
+/**
+ * Open a portal (its one factory: the record's fields in a fixed order) for `owner` of `team`, as `payload` says,
+ * held open by the gun `gun` (an item instance's uid; NO_ITEM: none).
+ */
+export function spawnPortal(ctx: SimContext, owner: number, team: number, payload: PortalPayload, at: PortalSpot, gun = NO_ITEM): PortalEntity {
   return ctx.world.spawn(PORTAL, {
     x: at.x,
     y: at.y,
@@ -58,6 +78,7 @@ export function spawnPortal(ctx: SimContext, owner: number, team: number, payloa
     lo: at.lo,
     hi: at.hi,
     since: ctx.state.time,
+    gun,
   });
 }
 
@@ -70,7 +91,7 @@ export function portalOf(ctx: SimContext, owner: number, end: number): PortalEnt
   return undefined;
 }
 
-/** Close portal `p` (`reason`: "moved", "left"): out of the world (`entityEnd`), announced (`portalClose`). */
+/** Close portal `p` (`reason`: "moved", "left", "dropped"): out of the world (`entityEnd`), announced (`portalClose`). */
 export function closePortal(ctx: SimContext, p: PortalEntity, reason: string): void {
   if (p.dead) return;
   ctx.world.remove(p, reason);

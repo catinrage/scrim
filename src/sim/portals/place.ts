@@ -15,11 +15,17 @@
  *   the nearest place it fits — no farther than NUDGE; else it fizzles.
  * - The same end opened again moves: the old one closes (`portalClose`
  *   "moved") and the new one opens (`portal`, `replaced` naming the old one).
+ * - The gun holds it open (`PortalEntity.gun`: the instance its owner carries
+ *   of the item that fired the bolt, the one in hand first): a bolt still in
+ *   flight when its gun left its owner (dropped, fallen at its death) opens
+ *   nothing — it fizzles. A bolt no soldier fired (a sandbox action, a test)
+ *   opens a portal no gun holds.
  *
  * What cannot open fizzles (`portalFizzle`: where, the surface's normal).
  * Deterministic: tiles and props in a fixed order, no randomness.
  */
 import type { SimContext } from "../context";
+import { held, NO_ITEM } from "../items/inventory";
 import { STRIKE_GAP } from "../projectiles/motion-bounce";
 import type { PayloadSource } from "../projectiles/payloads";
 import { closePortal, portalOf, portals, spawnPortal, type PortalSpot } from "./portal";
@@ -131,16 +137,30 @@ export function fitOpening(ctx: SimContext, f: Face, payload: PortalPayload, end
   return best;
 }
 
+/**
+ * The gun a bolt's portal is held open by: the instance its owner carries of the item that fired it (the one in hand
+ * first); NO_ITEM when no soldier fired it; null when its soldier no longer has one (the gun dropped, or fallen at its
+ * death, while the bolt flew).
+ */
+function gunOf(ctx: SimContext, at: PayloadSource): number | null {
+  const s = ctx.state.soldiers.find((o) => o.id === at.owner);
+  if (!s) return NO_ITEM;
+  const inHand = held(s);
+  if (inHand?.def === at.item) return inHand.uid;
+  return s.items.find((it) => it.def === at.item)?.uid ?? null;
+}
+
 /** The `portal` payload: its owner's portal of this end opens on the wall face it struck, or it fizzles. */
 export function placePortal(ctx: SimContext, at: PayloadSource, payload: PortalPayload): void {
-  const face = faceStruck(ctx, at, payload);
+  const gun = gunOf(ctx, at);
+  const face = gun === null ? null : faceStruck(ctx, at, payload);
   const spot = face ? fitOpening(ctx, face, payload, payload.end, at.owner) : null;
-  if (!spot) {
+  if (!spot || gun === null) {
     ctx.emit("portalFizzle", { owner: at.owner, end: payload.end, item: at.item, x: at.x, y: at.y, z: at.z, nx: at.nx ?? 0, ny: at.ny ?? 0, nz: at.nz ?? 0 });
     return;
   }
   const old = portalOf(ctx, at.owner, payload.end);
   if (old) closePortal(ctx, old, "moved");
-  const p = spawnPortal(ctx, at.owner, at.team, payload, spot);
+  const p = spawnPortal(ctx, at.owner, at.team, payload, spot, gun);
   ctx.emit("portal", { entityId: p.id, owner: p.owner, end: p.end, x: p.x, y: p.y, nx: p.nx, ny: p.ny, half: p.half, bottom: p.bottom, top: p.top, replaced: old ? old.id : -1 });
 }
