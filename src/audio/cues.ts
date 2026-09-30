@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
+import { casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -383,11 +383,13 @@ const HANDLERS: Handlers = {
     if (lookOf(e.weapon)?.sound.spin) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
-    // Its look: the pump or bolt it works after the shot, and when its casing lands.
-    const sound = lookOf(e.weapon)?.sound;
-    const cycle = sound?.cycle ? sound.cycleDelay : undefined;
+    // Its look: the pump or bolt it works after the shot, and when its casing lands (as slow or as quick as the gun
+    // cycles: client/looks/cycle.ts).
+    const look = lookOf(e.weapon);
+    const sound = look?.sound;
+    const cycle = cycleSoundDelay(look);
     if (cycle !== undefined) out.push(cue("cycle", e.x, e.y, { weapon: e.weapon, local, delay: cycle }));
-    const fall = sound?.casing && sound.casing !== "none" ? sound.casingDelay : undefined;
+    const fall = sound?.casing && sound.casing !== "none" ? casingLandDelay(look) : undefined;
     if (fall === undefined) return;
     const cx = e.x - Math.sin(e.angle) * EJECT_SIDE - Math.cos(e.angle) * EJECT_BACK;
     const cy = e.y + Math.cos(e.angle) * EJECT_SIDE - Math.sin(e.angle) * EJECT_BACK;

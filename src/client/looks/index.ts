@@ -105,5 +105,6 @@ export const FALLBACK_ITEM = "carbine";
 export const CLOUD_CANISTER = "smoke";
 
 export { FIRE_STYLES, type FireStyle } from "./fire-styles";
+export { casingDelay, casingLandDelay, cycleScale, cycleSoundDelay, CYCLE_REFERENCE } from "./cycle";
 export { FLASH_ASSIST_ICON, WORLD_ICON } from "./icons";
 export type * from "./types";
