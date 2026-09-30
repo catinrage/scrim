@@ -46,9 +46,15 @@ export const canSit = (s: Readonly<Soldier>): boolean => s.alive && s.seat < 0;
 
 const spot = { x: 0, y: 0 };
 
-/** Stand `s` where seat `index` of `e` puts it (the seat follows its gun), at rest. */
+/** Stand `s` where seat `index` of `e` puts it (the seat follows its gun), at rest; at a remote seat, where it is. */
 export function placeInSeat(s: Soldier, e: CrewedEntity, crew: CrewDef, index: number): void {
-  seatSpot(e, crew.mounts, crew.seats[index]!, spot);
+  const seat = crew.seats[index]!;
+  if (seat.remote) {
+    s.vx = 0;
+    s.vy = 0;
+    return;
+  }
+  seatSpot(e, crew.mounts, seat, spot);
   s.x = spot.x;
   s.y = spot.y;
   s.vx = 0;
@@ -106,9 +112,10 @@ const mountHands = (e: CrewedEntity, index: number, soldierId: number): Hands =>
 /**
  * `s` gets out of its seat — `reason` "left" (E: its own item comes back up, drawn afresh; the best it carries if that
  * is gone), "moved" (to another seat of it: put away again), "died" (back in hand, for the death to let go of as ever),
- * "gone": the seat empties and its mounts let go (a burst, a charge, a reload under way). Nothing if it sits in nothing.
+ * "gone", "lost" (a remote seat's link cut — the drone shot down, out of range, its battery flat —: as "left"): the seat
+ * empties and its mounts let go (a burst, a charge, a reload under way). Nothing if it sits in nothing.
  */
-export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" | "died" | "gone"): void {
+export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" | "died" | "gone" | "lost"): void {
   if (s.seat < 0) return;
   const seated = seatedIn(ctx, s);
   const entityId = s.seat;
@@ -131,7 +138,7 @@ export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" 
   const own = itemOf(s, s.putAway);
   s.putAway = NO_ITEM;
   if (own) s.hand = own.uid;
-  if (reason !== "left" || !s.alive) return;
+  if ((reason !== "left" && reason !== "lost") || !s.alive) return;
   // … and out of the seat on its feet, it comes up, drawn afresh (Q still goes back to what it did).
   const up = own ?? bestItem(s, ctx.state.rules);
   if (up) equip(ctx, s, up, own);

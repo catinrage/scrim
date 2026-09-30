@@ -12,6 +12,7 @@ import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
 import { PORTAL_ENTITY_SHADERS } from "./entities-portal";
 import { SOLDIER_ENTITY_SHADERS } from "./entities-soldier";
 import { WORLD_ENTITY_SHADERS } from "./entities-world";
+import { DRONE_ENTITY_SHADERS } from "./entities-drone";
 
 export const ENTITY_SHADERS = {
   ...WORLD_ENTITY_SHADERS,
@@ -19,6 +20,7 @@ export const ENTITY_SHADERS = {
   ...EFFECTS_ENTITY_SHADERS,
   ...LOOKS_ENTITY_SHADERS,
   ...PORTAL_ENTITY_SHADERS,
+  ...DRONE_ENTITY_SHADERS,
 } as const;
 
 export type EntityShaderId = keyof typeof ENTITY_SHADERS;

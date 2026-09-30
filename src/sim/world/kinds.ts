@@ -17,6 +17,8 @@ import { PORTAL } from "../portals/portal";
 import { MINE } from "../deployables/mine";
 import { EMPLACEMENT } from "../seats/emplacement";
 import { SUPPLY } from "../supply/supply";
+import { DRONE } from "../drone/drone";
+import { DRONE_STATION } from "../drone/station";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -44,6 +46,9 @@ function fill(): void {
   add(SUPPLY);
   // appended (Phase 5: mines and tripwires, sim/deployables/)
   add(MINE);
+  // appended (Phase 7: the drone, flying in the control phase; its station's table, charging in the static phase)
+  add(DRONE);
+  add(DRONE_STATION);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */
