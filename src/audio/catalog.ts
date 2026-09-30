@@ -10,6 +10,7 @@ import { PISTOL_SOUNDS } from "./catalog-pistols";
 import { EQUIPMENT_SOUNDS } from "./catalog-equipment";
 import { DEPLOYABLE_SOUNDS } from "./catalog-deployables";
 import { LAUNCHER_SOUNDS } from "./catalog-launchers";
+import { FIRE_GAS_SOUNDS } from "./catalog-fire-gas";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -141,6 +142,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...DEPLOYABLE_SOUNDS,
   // The launchers (Phase 5): their launches, reloads, a rocket passing, their blasts (catalog-launchers.ts).
   ...LAUNCHER_SOUNDS,
+  // Fire and gas (Phases 4–5): a Molotov lit and bursting, a gas canister venting, a flamethrower's burst (catalog-fire-gas.ts).
+  ...FIRE_GAS_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

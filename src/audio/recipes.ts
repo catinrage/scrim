@@ -16,6 +16,7 @@ import { mortar, whistle } from "./synth-mortar";
 import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { flyby, launch } from "./synth-launchers";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
+import { ignite, shatter, vent } from "./synth-fire";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -89,6 +90,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   boom,
   launch,
   flyby,
+  // appended (Phases 4–5: fire and gas)
+  ignite,
+  shatter,
+  vent,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

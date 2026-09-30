@@ -81,7 +81,11 @@ export type CueName =
   | "boom"
   // appended (Phase 5: the launchers)
   | "launch"
-  | "flyby";
+  | "flyby"
+  // appended (Phases 4–5: fire and gas, audio/synth-fire.ts)
+  | "ignite"
+  | "shatter"
+  | "vent";
 
 export interface Cue {
   name: CueName;
@@ -193,6 +197,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // a rocket tearing past the listener (audio/flyby.ts).
   launch: { kind: "shot", reach: r(12, 140), dur: 2.4, reverb: 0.45 },
   flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
+  // (Phases 4–5: fire and gas) A Molotov's rag lit, a flamethrower's burst catching and let go; a bottle bursting into
+  // flame (heard as a small blast); a gas canister's long hiss.
+  ignite: { kind: "foley", reach: r(4, 34), dur: 0.8, reverb: 0.12 },
+  shatter: { kind: "blast", reach: r(8, 70), dur: 1.4, reverb: 0.35 },
+  vent: { kind: "blast", reach: r(5, 40), dur: 6, reverb: 0.2 },
 };
 
 export interface Point {
@@ -370,7 +379,14 @@ const HANDLERS: Handlers = {
   },
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
-  area: silent,
+  // (Phases 4–5) A thrown thing that breaks where it lands (a Molotov's bottle) or vents its cloud (a gas canister), as
+  // its look says: the burst and whoomph, the long hiss. A fire's roar and crackle are loops (audio/fire-loops.ts).
+  area(e, w, out) {
+    const look = lookOf(e.item);
+    const local = e.owner === w.localId;
+    if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
+    if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
+  },
   areaEnd: silent,
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
@@ -427,6 +443,8 @@ const HANDLERS: Handlers = {
     // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest;
     // a stream of fire (a flamethrower) through its own (audio/stream-loops.ts).
     const loops = lookOf(e.weapon)?.sound;
+    // A stream's burst catches with a whump on its first pulse.
+    if (loops?.stream && e.burst === 0) out.push(cue("ignite", e.x, e.y, { z: e.z, weapon: e.weapon, variant: "start", local: e.soldierId === w.localId, source: e.soldierId }));
     if (loops?.spin || loops?.stream) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
@@ -530,6 +548,7 @@ const HANDLERS: Handlers = {
     const pin = lookOf(e.kind)?.sound.pin;
     if (pin === "strike") atSoldier(w, e.soldierId, out, "flare", { weapon: e.kind, variant: "ignite" });
     else if (pin === "switch") atSoldier(w, e.soldierId, out, "mine", { weapon: e.kind, variant: "switch" });
+    else if (pin === "lighter") atSoldier(w, e.soldierId, out, "ignite", { weapon: e.kind, variant: "lighter" });
     else atSoldier(w, e.soldierId, out, "pin", { weapon: e.kind });
   },
   throw(e, w, out) {
