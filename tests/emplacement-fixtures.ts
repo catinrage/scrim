@@ -85,7 +85,10 @@ export function pressUse(sim: Sim, s: Soldier): void {
 /** The long mortar range: 220 × 25, walls all round, a pit at (10.5, 12.5) facing east, open ground out to x 218. */
 export const LONG_PIT = { x: 10.5, y: 12.5 } as const;
 
-function longRange(): MapDef {
+/** The long range's roof (with `roofed`): an open hall's roof over x 60–69, y 8–16 — covered paving, no walls. */
+export const ROOF = { x0: 60, x1: 70, y0: 8, y1: 17 } as const;
+
+function longRange(roofed = false): MapDef {
   const w = 220;
   const h = 25;
   const rows: string[] = [];
@@ -97,15 +100,16 @@ function longRange(): MapDef {
       const dx = x - 10;
       const dy = y - 12;
       const ring = Math.max(Math.abs(dx), Math.abs(dy)) === 3 && !(Math.abs(dx) === 3 && Math.abs(dy) === 3) && !(dx === -3 && Math.abs(dy) <= 1);
-      row += edge ? "H" : ring ? "s" : y === 2 && x === 2 ? "A" : y === 22 && x === w - 3 ? "B" : ".";
+      const roof = roofed && x >= ROOF.x0 && x < ROOF.x1 && y >= ROOF.y0 && y < ROOF.y1;
+      row += edge ? "H" : ring ? "s" : roof ? "-" : y === 2 && x === 2 ? "A" : y === 22 && x === w - 3 ? "B" : ".";
     }
     rows.push(row);
   }
   return { id: "test-mortar-range", name: "Mortar range", map: rows, legend: {} };
 }
 
-/** A sim on the long mortar range with its pit (team 0's), infinite ammo off unless asked. */
-export function mortarSim(opts: SimOptions = {}): Sim {
-  const map = parseMap({ ...longRange(), entities: [{ kind: "mortar", x: LONG_PIT.x, y: LONG_PIT.y, angle: 0, params: { team: 0 } }] });
+/** A sim on the long mortar range with its pit (team 0's), infinite ammo off unless asked; `roofed`: with ROOF. */
+export function mortarSim(opts: SimOptions = {}, roofed = false): Sim {
+  const map = parseMap({ ...longRange(roofed), entities: [{ kind: "mortar", x: LONG_PIT.x, y: LONG_PIT.y, angle: 0, params: { team: 0 } }] });
   return new Sim(map, { seed: 5, ...opts, rules: { infiniteAmmo: false, ...opts.rules } });
 }
