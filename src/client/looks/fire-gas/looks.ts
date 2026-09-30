@@ -32,7 +32,7 @@ const MOLOTOV_GRENADE: GrenadeLook = {
   arc: [2.6, 1.05, 0.3],
   trail: trail([2.6, 1.05, 0.3]),
   ring: 0.5,
-  wick: { at: RAG_TIP, size: 0.075, bright: 2.4, light: [2.2, 0.95, 0.3], reach: 3.2 },
+  wick: { at: RAG_TIP, size: 0.12, bright: 2, light: [2.2, 0.95, 0.3], reach: 3.2 },
   shatter: { shards: 22, glass: [0.08, 0.2, 0.09], speed: 3.2, drops: 26, whoomph: 1.6, light: [7, 3, 0.9], reach: 8 },
 };
 
@@ -55,8 +55,8 @@ const STREAM: StreamLook = {
   rate: 60,
   speed: 17,
   linger: 0.4,
-  size: [0.09, 0.62],
-  bright: 2.2,
+  size: [0.1, 0.7],
+  bright: 1.5,
   jet: 0.5,
   light: [4.2, 1.75, 0.5],
   lightRadius: 10,

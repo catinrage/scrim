@@ -138,10 +138,10 @@ const FLAMETHROWER: ModelDef = {
 /** A fuel tank on the frame: a tall olive cylinder at (x, y), its domed top, a band round it, the filler cap. */
 function tank(x: number, y: number): PartDef[] {
   return [
-    disc(P(x, y, -0.02), { mat: "paint-tank", r: 0.072, h: 0.19, bevel: 0.01 }),
-    ball(P(x, y, 0.17), { mat: "paint-tank", r: 0.072, rz: 0.035 }),
-    disc(P(x, y, -0.13), { mat: "black", r: 0.0735, h: 0.012, bevel: 0.003 }),
-    disc(P(x, y, 0.2), { mat: "steel", r: 0.018, h: 0.012, bevel: 0.003, detail: "knurl", n: 8 }),
+    disc(P(x, y, -0.02), { mat: "paint-tank", r: 0.086, h: 0.2, bevel: 0.012 }),
+    ball(P(x, y, 0.18), { mat: "paint-tank", r: 0.086, rz: 0.04 }),
+    disc(P(x, y, -0.13), { mat: "black", r: 0.0875, h: 0.014, bevel: 0.003 }),
+    disc(P(x, y, 0.215), { mat: "steel", r: 0.02, h: 0.014, bevel: 0.003, detail: "knurl", n: 8 }),
   ];
 }
 
@@ -155,13 +155,13 @@ const FLAMETHROWER_TANKS: ModelDef = {
   parts: [
     // The frame against the back.
     box(0.065, 0.085, { mat: "black", w: 0.15, h: 0.2, z: -0.02, bevel: 0.004 }),
-    ...tank(-0.04, -0.082),
-    ...tank(-0.04, 0.082),
+    ...tank(-0.07, -0.095),
+    ...tank(-0.07, 0.095),
     // The pressure bottle between them, set back; its valve and the gauge's face.
-    disc(P(-0.12, 0, -0.03), { mat: "steel", r: 0.045, h: 0.16, bevel: 0.008 }),
-    ball(P(-0.12, 0, 0.13), { mat: "steel", r: 0.045, rz: 0.024 }),
-    disc(P(-0.12, 0, 0.165), { mat: "brass", r: 0.012, h: 0.014, bevel: 0.002 }),
-    disc(P(-0.16, 0.0, 0.1), { mat: "paint-white", r: 0.016, h: 0.004, turn: { pitch: Math.PI / 2 } }),
+    disc(P(-0.17, 0, -0.03), { mat: "steel", r: 0.05, h: 0.17, bevel: 0.008 }),
+    ball(P(-0.17, 0, 0.14), { mat: "steel", r: 0.05, rz: 0.026 }),
+    disc(P(-0.17, 0, 0.178), { mat: "brass", r: 0.013, h: 0.015, bevel: 0.002 }),
+    disc(P(-0.215, 0.0, 0.1), { mat: "paint-white", r: 0.017, h: 0.004, turn: { pitch: Math.PI / 2 } }),
     // The straps over the shoulders.
     box(0.07, 0.09, { mat: "leather", w: 0.02, h: 0.004, y: -0.07, z: 0.19, bevel: 0.003 }),
     box(0.07, 0.09, { mat: "leather", w: 0.02, h: 0.004, y: 0.07, z: 0.19, bevel: 0.003 }),

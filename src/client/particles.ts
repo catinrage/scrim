@@ -28,9 +28,12 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * in world space (a layer's quads make one sheet): red is the brightness,
  * green the heat at the root (1: white-hot), alpha how fully it burns. Core:
  * a burning core of its own colour (a flare's; HDR), sputtering at its rim,
- * emissive; alpha is how white-hot its heart is.
+ * emissive; alpha is how white-hot its heart is. Stream: a blob of a
+ * flamethrower's burning fuel (Phase 4), stretched along its flight (its
+ * direction), cooling to black smoke at its rim: red is its brightness, green
+ * its heat, blue its soot, alpha how opaque it is; emissive.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Stream: 17 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {
