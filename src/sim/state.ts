@@ -327,11 +327,18 @@ export interface Soldier {
   /**
    * What it mans: an entity with seats (an MG nest, a mortar pit; later a vehicle), -1 none. Seated, its command
    * drives the seat's control instead of its legs and hands (sim/seats/seats.ts): it stands where the seat is, a
-   * body in the world, and its own item waits in hand, unused.
+   * body in the world, its own item put away (`putAway`), nothing in hand.
    */
   seat: number;
   /** Which of that entity's seats (-1: none). */
   seatIndex: number;
+
+  // ------------------------------------------ appended (the emplacements' playtest: nothing in hand while seated)
+  /**
+   * The item it put away to take its seat (its uid; NO_ITEM, -1: none): its hand is empty while it sits — no arc,
+   * no scope, no throw, a pulled pin back in — and this comes back up as it leaves (sim/seats/seats.ts).
+   */
+  putAway: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -674,6 +681,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     ledger: [],
     seat: -1,
     seatIndex: -1,
+    putAway: -1,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

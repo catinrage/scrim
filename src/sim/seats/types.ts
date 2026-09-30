@@ -89,6 +89,8 @@ export interface MountState extends HandState {
   /** Where it points (world angle, rad), and how far off the aim point is (m): a mortar's range. */
   yaw: number;
   aimDist: number;
+  /** Its gunner sat down with the trigger held (a grenade's pin was out): it fires nothing until that is let go. */
+  latched: boolean;
 }
 
 /** An entity with seats (an emplacement, later a vehicle): who mans each seat, its mounts. */

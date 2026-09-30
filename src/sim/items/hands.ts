@@ -53,6 +53,8 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
 
   handleSwitching(ctx, s, cmd);
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
+  // E manned a gun (sim/seats/seats.ts): its hands put away, they are the seat's from the next tick.
+  if (s.seat >= 0) return;
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
   // V: the detonators carried, whatever is in hand (sim/items/gadget.ts: a satchel's remote).
   if (pressedNow(cmd.buttons, prev, BUTTON.Gadget)) pressGadget(ctx, s);
