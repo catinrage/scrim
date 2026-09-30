@@ -32,6 +32,7 @@ import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { MELEE_AMMO, MELEE_ITEMS } from "./melee";
+import { LASER_AMMO, LASER_ITEMS } from "./laser";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
@@ -95,6 +96,10 @@ export const SUPPLIES = new Registry<SupplyDef>("supply").add(...SUPPLY_DEFS);
 // appended (Phase 4 melee, content/melee.ts): the chainsaw's fuel; the machete, the chainsaw, the riot shield
 AMMO.add(...MELEE_AMMO);
 ITEMS.add(...MELEE_ITEMS);
+
+// appended (Phase 4: the laser rifle, content/laser.ts): its energy cell, the rifle
+AMMO.add(...LASER_AMMO);
+ITEMS.add(...LASER_ITEMS);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES] as const;

@@ -367,6 +367,8 @@ const HANDLERS: Handlers = {
   supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
   // A riot shield took a blow (Phase 4): its thunk and ping come with the shield's look.
   block: silent,
+  // (Phase 4) A beam's hum, crackle and sizzle are loops the director keeps while it is on (audio/beam-loops.ts).
+  beam: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

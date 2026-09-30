@@ -103,4 +103,10 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
   mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  // (Phase 4: the laser rifle, client/looks/laser/) A sci-fi rifle's shell: graphite composite, dark blue-grey with a
+  // satin sheen, worn to a paler grey at its edges; the beam's emerald — its lens, coils and conduits glowing —; and its
+  // energy cell, a thick glass tube with the charge glowing green inside.
+  mat("graphite", rgb(0.055, 0.06, 0.068), { spec: 0.62, gloss: 44, finish: "paint", wear: 0.35, wearTo: rgb(0.3, 0.32, 0.35) }),
+  mat("glow-laser", rgb(0.02, 0.3, 0.08), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.45, 3.4, 0.75) }),
+  mat("laser-cell", rgb(0.03, 0.16, 0.06), { spec: 1.8, gloss: 130, finish: "glass", glow: rgb(0.14, 1.3, 0.3) }),
 ];

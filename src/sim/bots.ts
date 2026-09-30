@@ -51,9 +51,9 @@ import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import { ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { held, heldDef } from "./items/inventory";
+import { held, heldDef, type ItemInstance } from "./items/inventory";
 import { fireOf } from "./items/modes";
-import type { ItemDef } from "./items/types";
+import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
 import { traceLine } from "./hitscan";
 import { raisedShield } from "./melee/shield-plate";
@@ -239,6 +239,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
+  letCool(b, item, def, hints);
   const melee = def.fire?.kind === "melee";
   // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile.)
   const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
@@ -269,6 +270,18 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
     buttons,
     pull,
   };
+}
+
+/**
+ * An item that overheats and whose hints say to let it cool (a laser rifle's `cool`): hot enough, the burst ends
+ * and the next waits until it has cooled to `cool.to` — so a bot never lets it lock.
+ */
+function letCool(b: BotBrain, item: ItemInstance | null, def: ItemDef, hints: BotHints): void {
+  const cool = hints.cool;
+  const heat = def.heat;
+  if (!cool || !heat || !item || item.heat < cool.from) return;
+  b.burstLeft = 0;
+  b.burstTimer = Math.max(b.burstTimer, (item.heat - cool.to) / heat.coolPerSecond);
 }
 
 /**

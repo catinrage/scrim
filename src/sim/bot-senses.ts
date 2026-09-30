@@ -16,7 +16,8 @@
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire (a shot
  *   through a suppressor — its gun "silenced" in the mode it is in — only
- *   close by), a chainsaw screaming (far: its action's `heard`), running
+ *   close by), a chainsaw screaming (far: its action's `heard`), a laser's
+ *   beam humming (its action's `heard`), running
  *   footsteps (walking is silent; rain and wind mask them:
  *   `rules.stepHearing`) and explosions within their ranges, through walls,
  *   send a bot that is not fighting to search there; a deafened bot's ranges
@@ -36,6 +37,7 @@ import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
+import { beamHeard, HEARD_EVERY } from "./items/beam";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
@@ -193,6 +195,10 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
       return;
     case "blind":
       flashed(ctx, e);
+      return;
+    // appended (Phase 4: the laser rifle) A beam hums and crackles: heard within its action's `heard`, from its muzzle.
+    case "beam":
+      if (e.hop === 0 && ctx.state.tick % HEARD_EVERY === 0) noise(ctx, e.soldierId, e.x0, e.y0, beamHeard(e.item));
       return;
   }
 }

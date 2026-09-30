@@ -22,6 +22,7 @@ import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS, EMPLACEMENT_PROJECTILE_LOOKS
 import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
+import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -45,6 +46,9 @@ ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
 // appended (Phase 4 melee: client/looks/melee/)
 ICONS.add(...MELEE_ICONS);
 ITEM_LOOKS.add(...MELEE_LOOKS);
+// appended (Phase 4: the laser rifle, client/looks/laser/)
+ICONS.add(...LASER_ICONS);
+ITEM_LOOKS.add(...LASER_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
