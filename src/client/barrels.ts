@@ -51,6 +51,8 @@ export interface Barrel {
 }
 
 const TAU = Math.PI * 2;
+/** How hot a flamethrower's igniter element shows while its pilot burns (the model's heat channel: orange). */
+const PILOT_GLOW = 0.95;
 /** Where a saw chain's run wraps (m): far enough that its pattern never visibly jumps. */
 const CHAIN_WRAP = 1000;
 
@@ -102,6 +104,11 @@ export class Barrels {
       }
       b.uid = it.uid;
       b.spin = ITEMS.find(it.def)?.spin ? it.spin : 0;
+      // A flamethrower's pilot (its look's `stream`): its igniter's element glows while there is fuel to light.
+      if (lookOf(it.def)?.stream) {
+        b.heat = it.mag > 0 ? PILOT_GLOW : 0;
+        continue;
+      }
       const saw = lookOf(it.def)?.saw;
       if (saw) {
         // A saw's chain runs as far as its revs take it; its "heat" is its revs.

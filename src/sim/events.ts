@@ -530,6 +530,34 @@ export interface SimEventMap {
    * and a wreck (`entity`) takes its place. `by` who is credited (-1: nobody), with `source`.
    */
   vehicleWrecked: { entityId: number; def: string; x: number; y: number; angle: number; by: number; source: string };
+  // appended (Phase 4: the flamethrower, sim/items/stream.ts)
+  /**
+   * A pulse of a stream of burning fuel: `soldierId` poured `item`'s from its nozzle (x, y, z) along `angle`, aimed
+   * to come down `land` m out; its middle ray ended `reach` m out (along the floor) at (ex, ey, ez) on `end` —
+   * "ground", "wall", "post", "roof", "ceiling" or "body" — whose surface faces (nx, ny, nz); `fuel` is left in the
+   * tank; `patch`: it lit a patch where it came down (its `area` came first). Its `shot` came before it; the bodies
+   * it reached took their blows (`hit`) and doses (`status`).
+   */
+  stream: {
+    soldierId: number;
+    item: string;
+    x: number;
+    y: number;
+    z: number;
+    angle: number;
+    land: number;
+    reach: number;
+    end: string;
+    ex: number;
+    ey: number;
+    ez: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    fuel: number;
+    patch: boolean;
+    mountId?: number;
+  };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -91,7 +91,11 @@ export type CueName =
   | "clang"
   | "crash"
   | "ignite"
-  | "wreck";
+  | "wreck"
+  // appended (Phases 4–5: fire and gas, audio/synth-fire.ts)
+  | "torch"
+  | "shatter"
+  | "vent";
 
 export interface Cue {
   name: CueName;
@@ -212,6 +216,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   crash: { kind: "impact", reach: r(8, 70), dur: 0.9, reverb: 0.3, gap: 0.12 },
   ignite: { kind: "blast", reach: r(6, 50), dur: 1.5, reverb: 0.2 },
   wreck: { kind: "blast", reach: r(16, 180), dur: 4, reverb: 0.6 },
+  // (Phases 4–5: fire and gas) A Molotov's rag lit, a flamethrower's burst catching and let go; a bottle bursting into
+  // flame (heard as a small blast); a gas canister's long hiss.
+  torch: { kind: "foley", reach: r(4, 34), dur: 0.8, reverb: 0.12 },
+  shatter: { kind: "blast", reach: r(8, 70), dur: 1.4, reverb: 0.35 },
+  vent: { kind: "blast", reach: r(5, 40), dur: 6, reverb: 0.2 },
 };
 
 export interface Point {
@@ -399,7 +408,14 @@ const HANDLERS: Handlers = {
   },
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
-  area: silent,
+  // (Phases 4–5) A thrown thing that breaks where it lands (a Molotov's bottle) or vents its cloud (a gas canister), as
+  // its look says: the burst and whoomph, the long hiss. A fire's roar and crackle are loops (audio/fire-loops.ts).
+  area(e, w, out) {
+    const look = lookOf(e.item);
+    const local = e.owner === w.localId;
+    if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
+    if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
+  },
   areaEnd: silent,
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
@@ -469,6 +485,8 @@ const HANDLERS: Handlers = {
   vehicleWrecked(e, _w, out) {
     out.push(cue("wreck", e.x, e.y, { z: 1, echo: true }));
   },
+  // A flamethrower's pulse (Phase 4): the pilot's hiss and the stream's roar are its look's loops (audio/stream-loops.ts).
+  stream: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
@@ -481,8 +499,12 @@ const HANDLERS: Handlers = {
     out.push(cue("step", e.x, e.y, { surface: e.surface, local, gain: clamp(e.speed / 4.7, 0.5, 1.1) * (local ? 0.8 : 1), variant: String(e.foot) }));
   },
   shot(e, w, out) {
-    // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest.
-    if (lookOf(e.weapon)?.sound.spin) return;
+    // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest;
+    // a stream of fire (a flamethrower) through its own (audio/stream-loops.ts).
+    const loops = lookOf(e.weapon)?.sound;
+    // A stream's burst catches with a whump on its first pulse.
+    if (loops?.stream && e.burst === 0) out.push(cue("torch", e.x, e.y, { z: e.z, weapon: e.weapon, variant: "start", local: e.soldierId === w.localId, source: e.soldierId }));
+    if (loops?.spin || loops?.stream) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
     // Its look: the pump or bolt it works after the shot, and when its casing lands (as slow or as quick as the gun
@@ -595,6 +617,7 @@ const HANDLERS: Handlers = {
     const pin = lookOf(e.kind)?.sound.pin;
     if (pin === "strike") atSoldier(w, e.soldierId, out, "flare", { weapon: e.kind, variant: "ignite" });
     else if (pin === "switch") atSoldier(w, e.soldierId, out, "mine", { weapon: e.kind, variant: "switch" });
+    else if (pin === "lighter") atSoldier(w, e.soldierId, out, "torch", { weapon: e.kind, variant: "lighter" });
     else atSoldier(w, e.soldierId, out, "pin", { weapon: e.kind });
   },
   throw(e, w, out) {

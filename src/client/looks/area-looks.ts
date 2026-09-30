@@ -148,7 +148,7 @@ const GAS: GasLook = {
   wisps: 22,
   size: [0.42, 0.62],
   z: [0.15, 1.3],
-  color: [0.4, 0.6, 0.16],
+  color: [0.36, 0.58, 0.16],
   alpha: 0.6,
   swirl: 0.35,
   tendrils: 3,
