@@ -18,7 +18,8 @@
  *    it breaks up into wisps). Each sheet adds 1 − exp(−opacity · density · its thickness): thin even at its heart.
  *
  * Per cloud (uniforms): uGasA centre x, y, radius (m), density 0..1 · uGasB the grid's corner x, y, the ground under
- * it (m), its seed · uGasC its colour (albedo), opacity (per m of full-density gas) · uGasFloodA / uGasFloodB its
+ * it (m), its seed · uGasC its colour (albedo), opacity (per m of full-density gas) · uGasD its age (s), 0, 0, 0 ·
+ * uGasFloodA / uGasFloodB its
  * flood as the smoke's (glsl/smoke-flood.ts): window x0, y0, w, h (w 0: its whole disc) and 16 rows of tile bits.
  */
 import { FLOOD_EDGE } from "../../client/smoke-flood";
@@ -72,6 +73,7 @@ flat in float vH;
 uniform vec4 uGasA;
 uniform vec4 uGasB;
 uniform vec4 uGasC;
+uniform vec4 uGasD;
 uniform vec4 uGasFloodA;
 uniform vec4 uGasFloodB[4];
 out vec4 outColor;
@@ -106,8 +108,9 @@ void main() {
   float t = TIME;
   // The lumps drift downwind with the cloud's air and turn slowly round its heart (faster near it), each height its own
   // slice of the field, warped into curls.
-  float turn = t * 0.06 * (1.0 - smoothstep(0.0, 1.1, r)) + uGasB.w * 6.2832;
-  vec2 q = c + rot2(turn) * (p - c) - uEnv.xy * t * 0.3;
+  // (By its age, not the clock: turning faster near its heart, a cloud's swirl would wind up into a tight spiral.)
+  float turn = uGasD.x * 0.06 * (1.0 - smoothstep(0.0, 1.1, r)) + uGasB.w * 6.2832;
+  vec2 q = c + rot2(turn) * (p - c) - uEnv.xy * uGasD.x * 0.3;
   // Each sheet reads the field a little further along (the lumps lean and billow up the cloud) but close enough that
   // they stack into the same folds: sheets read far apart would average into a flat haze.
   vec2 s = q * 0.62 + vec2(vH * 0.55, -vH * 0.4) + uGasB.w * 17.0;

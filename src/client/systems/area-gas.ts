@@ -27,6 +27,7 @@ export function drawGas(env: AreaEnv, a: AreaEntity, L: GasLook, out: DrawLists)
     density,
     ground: env.ctx.sim.map.groundAt(a.originX, a.originY),
     seed: hash2(a.id, 3, 7),
+    age: a.age,
     color: L.color,
     opacity: L.opacity,
     flood: a.flood,

@@ -469,9 +469,10 @@ export interface GasView {
   radius: number;
   /** 0..1: how thick it is now (the sim's density by its age). */
   density: number;
-  /** The ground under it (m) and its own random (its lumps). */
+  /** The ground under it (m), its own random (its lumps) and its age (s: its swirl). */
   ground: number;
   seed: number;
+  age: number;
   /** Its colour (the albedo of its haze) and opacity (optical depth per m of full-density gas). */
   color: RGB;
   opacity: number;
