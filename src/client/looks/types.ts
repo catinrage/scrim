@@ -389,11 +389,6 @@ export interface ItemLook {
   readonly icon: IconId;
   /** A short label for a belt's chip on the HUD ("HE"); its name when absent. */
   readonly short?: string;
-  /**
-   * Deprecated, read by nothing: which gun a weapon rack's shader painted on it before racks showed their gun's own
-   * model (P7c: client/renderers/pickup.ts). It goes once the gun tracks that still set it have landed.
-   */
-  readonly rack?: number;
   // appended (Phase 3: guns with modes)
   /** What its modes change (ItemDef.modes, by the mode's id): a suppressor screwed on or off. */
   readonly modes?: readonly ModeLook[];
