@@ -75,6 +75,9 @@ export const fireStyleOf = (item: string | null | undefined): FireStyle | undefi
 /** Do its rounds fly as pellets (a shotgun's)? */
 export const firesPellets = (item: string | null | undefined): boolean => fireStyleOf(item)?.pellets ?? false;
 
+/** Its blows come as a stream, every pulse (a chainsaw's): shown and heard as one, not blow by blow. */
+export const strikesOnAndOn = (item: string | null | undefined): boolean => fireStyleOf(item)?.continuous ?? false;
+
 /** What its blows sound like on bodies and walls (none: a blast's own boom, the world, an item with no look). */
 export const strikeOf = (item: string | null | undefined): FireStyle["strike"] => fireStyleOf(item)?.strike ?? "none";
 

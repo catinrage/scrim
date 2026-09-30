@@ -5,6 +5,8 @@
  * renderers (client/renderers/, the looks list's `entities` system).
  */
 import type { SystemFactory } from "../system";
+import { shieldsSystem } from "./shields";
 import { soldierSystem } from "./soldiers";
 
-export const SOLDIER_SYSTEMS: readonly SystemFactory[] = [soldierSystem];
+/** The soldiers, then their riot shields (Phase 4: drawn at the rigs' off hands, after their bearers). */
+export const SOLDIER_SYSTEMS: readonly SystemFactory[] = [soldierSystem, shieldsSystem];

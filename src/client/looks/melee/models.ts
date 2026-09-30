@@ -15,7 +15,7 @@
  * - **Gas can**: a red enamel jerry can with its handle and black spout.
  */
 import { ball, box, disc, P, ring, tube } from "../model-parts";
-import type { ModelDef } from "../model-types";
+import type { ModelDef, PartDef } from "../model-types";
 import type { WeaponGeometry } from "../../rig/holds";
 
 const W = (x: number, y: number, z: number) => ({ x, y, z });
@@ -32,37 +32,44 @@ const blade = (butt: number, muzzle: number): WeaponGeometry => ({
   kick: 0,
 });
 
-/** The blade's line: its half width at the grip end, at the widest (short of the tip), and where the sweep starts. */
-const M = { root: 0.018, wide: 0.027, sweep: 0.4, tip: 0.475 } as const;
+/** The blade's line: its half width at the bolster and where it is widest (the tip's sweep starts there), its tip. */
+const M = { root: 0.023, wide: 0.036, sweep: 0.38, tip: 0.5, drop: -0.002 } as const;
+
+/** A flat strip (a bevel, the spine) from (x0, y0) to (x1, y1), `w` half wide, laid `z` over the flat. */
+function strip(x0: number, y0: number, x1: number, y1: number, w: number, mat: string, z: number): PartDef {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  const c = P((x0 + x1) / 2, (y0 + y1) / 2, z);
+  return { ...box(-len / 2, len / 2, { mat, w, z }), at: c, turn: { yaw: Math.atan2(y1 - y0, x1 - x0), pitch: 0, roll: 0 } };
+}
 
 export const MACHETE_MODEL: ModelDef = {
   id: "machete",
   anchors: blade(-0.128, M.tip),
   rest: { roll: 0 },
   parts: [
-    // The grip: a flared brass-capped butt, two walnut scales, three rivets, a lanyard hole.
-    box(-0.132, -0.118, { mat: "brass", w: 0.0165, w1: 0.015, h: 0.0115, bevel: 0.004 }),
-    box(-0.12, -0.004, { mat: "wood", w: 0.0152, w1: 0.0138, h: 0.0105, bevel: 0.006 }),
-    disc(P(-0.1, 0, 0.0108), { mat: "black", r: 0.0042, h: 0.0006 }),
-    disc(P(-0.08, 0, 0.0108), { mat: "brass", r: 0.0034, h: 0.0006, bevel: 0.001 }),
-    disc(P(-0.05, 0, 0.0108), { mat: "brass", r: 0.0034, h: 0.0006, bevel: 0.001 }),
-    disc(P(-0.02, 0, 0.0108), { mat: "brass", r: 0.0034, h: 0.0006, bevel: 0.001 }),
+    // The grip: a flared brass-capped butt, two walnut scales, three brass rivets, a lanyard hole.
+    box(-0.132, -0.118, { mat: "brass", w: 0.0165, w1: 0.015, bevel: 0.004 }),
+    box(-0.12, -0.004, { mat: "wood", w: 0.0152, w1: 0.0138, bevel: 0.006, z: 0.001 }),
+    disc(P(-0.106, 0, 0.002), { mat: "black", r: 0.0042 }),
+    disc(P(-0.082, 0, 0.002), { mat: "brass", r: 0.0034, bevel: 0.001 }),
+    disc(P(-0.052, 0, 0.002), { mat: "brass", r: 0.0034, bevel: 0.001 }),
+    disc(P(-0.022, 0, 0.002), { mat: "brass", r: 0.0034, bevel: 0.001 }),
     // The bolster where the tang meets the blade.
-    box(-0.006, 0.012, { mat: "steel", w: 0.0165, h: 0.006, bevel: 0.002 }),
-    // The blade: its flat widening toward the tip, then the sweep round to the point.
-    box(0.01, M.sweep, { mat: "blade-black", w: M.root, w1: M.wide, h: 0.0016, bevel: 0.003 }),
-    box(M.sweep, M.tip, { mat: "blade-black", w: M.wide, w1: 0, h: 0.0016, bevel: 0.003, curve: true }),
-    // The honed edge down its belly (the −y side), bright; the thicker spine along the back, darker.
-    box(0.02, M.sweep, { mat: "steel", w: 0.0034, h: 0.0012, y: -(M.root + M.wide) / 2 + 0.0034, z: 0.0008, bevel: 0.001, turn: { yaw: -Math.atan2(M.wide - M.root, M.sweep - 0.02) / 2 } }),
-    box(M.sweep, M.tip - 0.006, { mat: "steel", w: 0.0028, w1: 0.0008, h: 0.0012, y: -M.wide + 0.009, z: 0.0008, bevel: 0.001, turn: { yaw: 0.34 } }),
-    box(0.02, M.sweep + 0.02, { mat: "black", w: 0.0026, h: 0.0022, y: (M.root + M.wide) / 2 - 0.0028, z: 0.0006, bevel: 0.001, turn: { yaw: Math.atan2(M.wide - M.root, M.sweep) / 2 } }),
+    box(-0.006, 0.012, { mat: "steel", w: 0.0168, bevel: 0.002, z: 0.0012 }),
+    // The blade: its dark flat widening toward the tip, then the spine sweeping down to the point on the edge's side.
+    box(0.01, M.sweep, { mat: "blade-black", w: M.root, w1: M.wide, y: M.drop, bevel: 0.002 }),
+    { ...box(M.sweep - 0.004, M.tip, { mat: "blade-black", w: M.wide, w1: 0, y: M.drop - 0.004, bevel: 0.002, curve: true }), turn: { yaw: -0.11, pitch: 0, roll: 0 } },
+    // The honed edge down its belly (−y), bright, round into the point; the spine along its back, dark.
+    strip(0.02, M.drop - M.root + 0.0035, M.sweep, M.drop - M.wide + 0.0035, 0.0036, "steel", 0.0008),
+    strip(M.sweep, M.drop - M.wide + 0.0035, M.tip - 0.012, M.drop - 0.02, 0.0028, "steel", 0.0008),
+    strip(0.012, M.drop + M.root - 0.0018, M.sweep, M.drop + M.wide - 0.002, 0.0022, "black", 0.0006),
     // A fuller down the flat, catching the light.
-    box(0.05, 0.3, { mat: "gunmetal", w: 0.0028, h: 0.0006, y: 0.004, z: 0.0015, bevel: 0.0012 }),
+    box(0.05, 0.3, { mat: "gunmetal", w: 0.0025, y: 0.004, z: 0.0015, bevel: 0.0012 }),
   ],
 };
 
 /** The chainsaw's bar: its root, its nose, its half width, its height. */
-const BAR = { x0: 0.27, x1: 0.71, w: 0.031, z: -0.035 } as const;
+const BAR = { x0: 0.27, x1: 0.71, w: 0.028, z: -0.035 } as const;
 /** The chain's links along each edge of the bar: a link every 9 mm. */
 const LINKS = Math.round((BAR.x1 - BAR.x0) / 0.009);
 
@@ -82,10 +89,11 @@ export const CHAINSAW_MODEL: ModelDef = {
     travel: 0,
     kick: 0,
   },
-  rest: { roll: Math.PI / 2 },
+  // It lies as it stands: on its housing's feet, the bar flat.
+  rest: { roll: 0 },
   parts: [
     // The chain round the bar's nose (the bar is laid over its back half).
-    ring(P(BAR.x1, 0, BAR.z), { mat: "chain", r: BAR.w + 0.002, tube: 0.0045 }),
+    ring(P(BAR.x1, 0, BAR.z), { mat: "chain", r: BAR.w + 0.004, tube: 0.0062 }),
     // The rear handle: a black loop off the back of the housing, the orange throttle under it.
     tube(-0.15, 0.02, { mat: "rubber", r: 0.016, z: 0.035, solid: true, bevel: 0.004, caps: "round" }),
     box(-0.1, -0.05, { mat: "saw-orange", w: 0.007, h: 0.012, z: 0.012, bevel: 0.003 }),
@@ -116,8 +124,8 @@ export const CHAINSAW_MODEL: ModelDef = {
     box(BAR.x0 + 0.03, BAR.x1 - 0.03, { mat: "gunmetal", w: 0.011, h: 0.0006, z: BAR.z + 0.0042, bevel: 0.003 }),
     disc(P(BAR.x1 - 0.012, 0, BAR.z + 0.004), { mat: "gunmetal", r: 0.012, h: 0.0006, detail: "knurl", n: 6 }),
     // The chain's links along both edges, running out along the left and back along the right.
-    box(BAR.x0 - 0.01, BAR.x1, { mat: "chain", w: 0.0045, h: 0.0055, y: -BAR.w - 0.0015, z: BAR.z, bevel: 0.0015, detail: "serrate", n: LINKS, anim: "chain", travel: 1 }),
-    box(BAR.x0 - 0.01, BAR.x1, { mat: "chain", w: 0.0045, h: 0.0055, y: BAR.w + 0.0015, z: BAR.z, bevel: 0.0015, detail: "serrate", n: LINKS, anim: "chain", travel: -1 }),
+    box(BAR.x0 - 0.01, BAR.x1, { mat: "chain", w: 0.0062, y: -BAR.w - 0.004, z: BAR.z + 0.001, bevel: 0.002, detail: "serrate", n: LINKS, anim: "chain", travel: 1 }),
+    box(BAR.x0 - 0.01, BAR.x1, { mat: "chain", w: 0.0062, y: BAR.w + 0.004, z: BAR.z + 0.001, bevel: 0.002, detail: "serrate", n: LINKS, anim: "chain", travel: -1 }),
   ],
 };
 

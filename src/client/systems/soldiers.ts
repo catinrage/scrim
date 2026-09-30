@@ -56,6 +56,7 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
+import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -96,6 +97,8 @@ interface Body {
   mode: number;
   /** Fallen: where it lies as the fog of war judges it (world, rig/fallen.ts lyingPoint). */
   lie: { x: number; y: number };
+  /** Its riot shield, its chainsaw's shake and chain (Phase 4: systems/melee-rig.ts). */
+  melee: MeleeRig;
 }
 
 export interface SoldierStats {
@@ -148,7 +151,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 } };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig() };
       bodies.set(s.id, b);
     }
     return b;
@@ -177,7 +180,8 @@ export function soldierSystem(): ClientSystem {
     on("shot", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon));
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
     on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
-    on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
+    // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
+    on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (soldier(e.soldierId) && held(soldier(e.soldierId)!)?.mode) ?? 0));
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
@@ -312,6 +316,8 @@ export function soldierSystem(): ClientSystem {
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,
         mount: seated,
+        shield: stepMeleeRig(b.melee, s).shield,
+        shake: b.melee.shake,
       });
       publishPose(s.id, pose);
       b.shown = pose;

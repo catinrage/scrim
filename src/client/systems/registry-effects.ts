@@ -7,10 +7,11 @@
 import type { SystemFactory } from "../system";
 import { areasSystem } from "./areas";
 import { effectsSystem } from "./effects";
+import { meleeFxSystem } from "./melee-fx";
 import { projectilesSystem } from "./projectiles";
 
 /**
  * The effects, then what shows round projectiles without a grenade look (foundation P4: a rocket's flame, light and
  * smoke; glints), then the areas (P5).
  */
-export const EFFECTS_SYSTEMS: readonly SystemFactory[] = [effectsSystem, projectilesSystem, areasSystem];
+export const EFFECTS_SYSTEMS: readonly SystemFactory[] = [effectsSystem, projectilesSystem, areasSystem, meleeFxSystem];

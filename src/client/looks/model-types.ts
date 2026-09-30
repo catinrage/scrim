@@ -139,6 +139,9 @@ export interface HeldMag {
 export interface RestPose {
   readonly roll: number;
   readonly legacy?: { readonly mid: number; readonly shadow: readonly [number, number] };
+  // appended (Phase 4: a riot shield lies on its back)
+  /** Pitched this far about its y as it lies (π/2: its +x end up — a shield's face, up), after its roll. */
+  readonly pitch?: number;
 }
 
 /** Pivots of a model's moving groups (vehicles): what turns with the turret, what pitches with the gun. */

@@ -159,16 +159,18 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
   }
   const b = boundsOf(row)!;
   const roll = m.rest?.roll ?? 0;
-  axes(yaw, 0, roll, AX);
+  const pitch = m.rest?.pitch ?? 0;
+  axes(yaw, pitch, roll, AX);
   const sx = scale < 0 ? DRAW_SCALE.xy : scale;
   const sz = scale < 0 ? DRAW_SCALE.z : scale;
   const c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
-  // Its lowest point: the up components of its right and up axes against the bounds.
-  const low = Math.min(AX[5]! * b.min[1], AX[5]! * b.max[1]) + Math.min(AX[8]! * b.min[2], AX[8]! * b.max[2]);
+  // Its lowest point: the up components of its axes against the bounds (forward's only when it is pitched).
+  const low = Math.min(AX[2]! * b.min[0], AX[2]! * b.max[0]) + Math.min(AX[5]! * b.min[1], AX[5]! * b.max[1]) + Math.min(AX[8]! * b.min[2], AX[8]! * b.max[2]);
   rest.x = x - (AX[0]! * c[0]! + AX[3]! * c[1]! + AX[6]! * c[2]!) * sx;
   rest.y = y - (AX[1]! * c[0]! + AX[4]! * c[1]! + AX[7]! * c[2]!) * sx;
   rest.z = z - low * sz;
   rest.yaw = yaw;
+  rest.pitch = pitch;
   rest.roll = roll;
   rest.baseX = x;
   rest.baseY = y;
