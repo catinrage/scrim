@@ -38,8 +38,10 @@ vec4 palmFrond(vec2 r, float R, float seed, float sway, float blur) {
   for (int j = -1; j <= 1 + LOOP_ZERO; j++) {
     float k = base + float(j);
     int kk = int(mod(k, n));
-    float h = hash1(ivec2(kk, sd + 7));
-    float h2 = hash1(ivec2(kk + 31, sd));
+    // hash1 at (kk, sd + 7) and (kk + 31, sd), both in one go.
+    uvec4 hh = hashI2v(ivec4(kk, kk + 31, 0, 0), ivec4(sd + 7, sd, 0, 0));
+    float h = float(hh.x) * (1.0 / 4294967296.0);
+    float h2 = float(hh.y) * (1.0 / 4294967296.0);
     float len = R * (0.76 + 0.24 * h);
     float t = rr / len;
     if (t >= 1.0) continue;
