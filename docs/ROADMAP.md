@@ -163,11 +163,19 @@ run in parallel.
   teamkill, a suicide or a death to the world; `Soldier.assists`, `death.assisterId` / `flashAssist`; the
   scoreboard's K · A · D; the feed's "Killer + Assister [icon] Victim", a small flashbang before a flash assister;
   the golden master unchanged (scenario `assists`)
-- [ ] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
+- [x] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
   corners — but never through or over a wall or a tall block; its look is clipped at walls (no haze on wall tops or
-  in the next corridor); sight follows the same shape
-- [ ] Explosions stay out of walls (bug): a blast (HE, and every explosive payload after it) doesn't reach through a
-  wall — damage, pushes, fire and debris, scorch, light — only along open lines and round a doorway's edge
+  in the next corridor); sight follows the same shape — every area floods the tiles it can reach from its centre
+  (`sim/areas/flood.ts`: octile steps, no corner cutting, never through or over a wall or a tall block), sight's dense
+  spans leave out what lies outside the flood, and the frame carries it (`SmokeView.flood`, `uSmokeFloodA/B`) to the
+  veil, the smoke's density and glow, the light rows and the eye's row, softly cut just before a wall's face; the puffs
+  are cut there too (P5; scenario `areas-walls`: the GPU's eye row and the sim's sight agree from both sides)
+- [x] Explosions stay out of walls (bug): a blast (HE, and every explosive payload after it) doesn't reach through a
+  wall — damage, pushes, fire and debris, scorch, light — only along open lines and round a doorway's edge — one reach
+  rule for the blow, the pushes and the hole in smoke (`blastReaches`: an open line, or one from eight points 0.4 m
+  round it), so mines, rockets and shells inherit it; a blast's fire, smoke and dust start on its side of a wall and
+  every soft quad and the scorch are cut at walls (`glsl/wall-cut.ts`); a low block still shields what lies low behind
+  it (P5; the golden master's `grenade-yard` re-recorded: its last HE no longer carves two clouds past a wall)
 - [x] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
   roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
   rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
@@ -219,7 +227,17 @@ run in parallel.
   pitch solved to come down on the aim point: a 40 mm's low arc, a mortar's high one), `launch` and `incoming` events;
   a plain look for what has none and the `proj-test` scenario; proven with test-only rockets, 40 mm rounds and mortar
   shells; the golden master byte for byte, the grenade scenarios as they were (foundation §5.2 P4)
-- [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
+- [x] F5 Area framework (fire, gas, smoke) with wind and interactions (P5: `src/sim/areas/` — one `area` entity kind
+  and `AREAS` (`content/areas.ts`): smoke (every number the grenade code had; `state.smokes` became
+  `world.sightBlockers()`), a Molotov's burning `fire` (it lies on the floor where it broke, burns whoever stands in
+  it, creeps on planks and earth), `fire-patch`es, a toxic `gas` rolling on the wind (`gassed` unless masked), a
+  `flare` (by night it shows its thrower's enemies near it) and a mode's `zone`; every area floods the space it is in,
+  never through a wall; statuses dosed and credited, friendly fire deciding; smoke smothers fire (CS2); rain and a wet
+  ground damp it (`rules.rain`, `wet`, `dark`); `area` / `areaEnd` events; the looks (`client/looks/area-looks.ts`,
+  the `areas` system: a pool's fuel and its flames in slices with smoke rising, the gas's wisps, the flare's red core,
+  sparks, smoke and light); recipes for the Molotov, gas grenade, flamethrower and flare in foundation §5.2 P5; the
+  golden master byte for byte but the one wall re-record; scenarios `areas`, `areas-look`, `areas-walls`,
+  `areas-perf`)
 - [x] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
   - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
     `state.teams`, with a relation matrix, `state.relations` (allies, enemies, neutral; a team hostile to itself is a
