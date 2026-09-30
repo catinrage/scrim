@@ -281,7 +281,8 @@ run in parallel.
   what Dust Yard does: GPU 1.7–2.3 ms a frame (scene 1.3–1.4 ms v 0.9–1.3), JS 0.8–1.0 ms a frame (v 0.9–1.3),
   measured with `valley-perf` on a shared GPU.
 - [ ] Draw what the placements stand for once it exists (vehicles, emplacements, the drone station; Phases 7–8): until
-  then they show on the radar and in the tests only.
+  then they show on the radar and in the tests only. The emplacements are drawn and manned now (Phase 7); the vehicles
+  and the drone station wait for theirs.
 
 ### Phase 3 — Guns (CS2-style arsenal)
 - [x] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver — CS2's
@@ -415,8 +416,29 @@ run in parallel.
 - [ ] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode)
 
 ### Phase 7 — Emplacements and drone
-- [ ] Mounted machine gun nests (E to man, arc, overheat; bots can man them)
-- [ ] Mortar pit (targeting view, flight time, incoming whistle, shell types)
+- [x] Mounted machine gun nests (E to man, arc, overheat; bots can man them) — the seat and mount framework
+  (`sim/seats/`: seats and mounts as data on any entity kind with a crew, `Command.seat`, a mount fired through the
+  soldier's own trigger, reload and heat code; the recipe for vehicles in the track doc) and the M2 nest: a .50 on a
+  tall tripod behind the bags, ±60° at 1.6 rad/s, 550 rpm, 85 a body round, a 150-round belt and a 7 s box change, a
+  learnable wander as it fires, locking after ~70 rounds; the gunner a body exposed over the bags, ducking behind them
+  (and holding fire) on Crouch. Drawn from parts — the gun turned with its mount, its barrel glowing and shimmering as
+  it heats, the belt off in a box change, the brass piling up under it, the gunner's hands on the spade grips —, its
+  flashes lighting the nest at night, its thud, the feed cover's slam, the steam as it locks; the HUD shows the gun.
+  Bots go to man a free nest of their side now and then, hold its sector (their own sight or the team's), fire bursts
+  and let the barrel cool behind the bags, and leave when flanked or bored. Dust Valley's nine nests are real
+  ([tracks/emplacements.md](tracks/emplacements.md); [sim-emplacements](../tests/sim-emplacements.test.ts),
+  [sim-bot-emplacements](../tests/sim-bot-emplacements.test.ts), scenario `emplacements`)
+- [x] Mortar pit (targeting view, flight time, incoming whistle, shell types) — an M252 81 mm, all round, its crew
+  kneeling behind the bags; twelve shells a stack (1 HE, 2 smoke), one every 3 s; the high arc solved for the aim point
+  at 42 m/s (least range ~12 m at its 88° arc, most ~175 m), 5–8 s flights, each shell landing in a circle that grows
+  with the range (`ProjectileAction.dispersion`); HE a big blast; the falling whistle on `incoming`, 1.8 s out, near
+  where it lands. The targeting view: the camera pulled up and leaning far toward the aim, the range rings, the circle
+  and the flight time, what the team knows of its enemies (`state.sightings`), the team's shells in the air with their
+  countdowns, a panel in the HUD's language. The tube pitched to its arc on its bipod and baseplate, crates of finned
+  shells, the loader fetching the next; the launch's flash, smoke and dust ring, the clank and thoomp; the shell's streak
+  and gathering shadow; the crater's earth, dust and scorch. Bots shell what their team has spotted, never onto their
+  friends, with the same dispersion. Dust Valley's three pits are real ([sim-mortar](../tests/sim-mortar.test.ts),
+  [mortar-client](../tests/mortar-client.test.ts)). Not yet: an illumination round, a gun shield, resupply
 - [ ] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down)
 
 ### Phase 8 — Vehicles
