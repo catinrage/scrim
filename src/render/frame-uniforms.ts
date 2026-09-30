@@ -26,6 +26,11 @@ export const FLOOD_MAX_SIDE = 16;
  */
 export const LIGHT_FALLOFF = 0.35;
 /**
+ * uLightC.w of a line light (a beam, LightView.line: uLightC.xyz its half length from its middle): below −3, where an
+ * omni light's cone is −2 (glsl/common.ts `lightFrom`, `lightReach`).
+ */
+export const LINE_LIGHT = -4;
+/**
  * How far the eye sees at most (m): past the corners of the widest view. The
  * occlusion layout's EYE_SIGHT_MAX is this; the frame carries the weather's
  * limit (uWeather2.w, never more than this), and it is this with no weather.
@@ -51,7 +56,7 @@ const LAYOUT = [
   ["uEnv", null, "wind xy (m/s), gust 0..1, heat shimmer 0..1"],
   ["uLightA", "MAX_LIGHTS", "position xy, height, radius"],
   ["uLightB", "MAX_LIGHTS", "colour rgb (HDR), occlusion row (-1 = unshadowed)"],
-  ["uLightC", "MAX_LIGHTS", "cone dir xy, cos inner, cos outer (<= -1: omni)"],
+  ["uLightC", "MAX_LIGHTS", "cone dir xy, cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT"],
   ["uShockA", "MAX_SHOCKS", "centre xy, radius, strength"],
   ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), 0, 0"],
   ["uSmoke", "MAX_SMOKES", "centre xy, radius (m), density 0..1"],
@@ -134,7 +139,8 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     const l = view.lights[i]!;
     d.set([l.x, l.y, l.z, l.radius], o.uLightA + i * 4);
     d.set([l.color[0], l.color[1], l.color[2], l.shadowRow], o.uLightB + i * 4);
-    d.set([l.coneX, l.coneY, l.coneInner, l.coneOuter], o.uLightC + i * 4);
+    if (l.line) d.set([l.line[0], l.line[1], l.line[2], LINE_LIGHT], o.uLightC + i * 4);
+    else d.set([l.coneX, l.coneY, l.coneInner, l.coneOuter], o.uLightC + i * 4);
     const mask = l.smokeMask ?? 0;
     if (mask !== 0) smokeLit++;
     d.set([l.falloff ?? LIGHT_FALLOFF, mask !== 0 ? 1 : 0, l.smokeGround ?? 0, mask], o.uLightD + i * 4);

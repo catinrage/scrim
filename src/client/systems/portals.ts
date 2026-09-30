@@ -14,7 +14,8 @@
  * the near end (render/portal-views.ts).
  *
  * Registers `__echo.ext.portals`: `stats()` (windows asked for, bolts drawn,
- * effect lights and ripples alive) and `pairs()` (the linked pairs).
+ * effect lights and ripples alive), `pairs()` (the linked pairs), `portals()`
+ * and `windows(on)` (ask for windows or not: their cost, `portal-perf`).
  */
 import type { RGB } from "../../core/math";
 import { PROJECTILES } from "../../sim/content";
@@ -84,6 +85,8 @@ export function portalSystem(): ClientSystem {
   let wash = 0;
   let washColor: RGB = [0, 0, 0];
   let bolts = 0;
+  /** Windows are asked for (a debug switch, `__echo.ext.portals.windows(on)`: their cost measured against none). */
+  let windowsOn = true;
   const offs: (() => void)[] = [];
 
   /**
@@ -202,6 +205,7 @@ export function portalSystem(): ClientSystem {
         stats: () => ({ windows: ctx.subViews?.windows.length ?? 0, bolts, lights: lights.count, shocks: shocks.count }),
         pairs: () => links(ctx.sim.world).map((l) => ({ from: l.from.id, to: l.to.id, end: l.from.end, owner: l.from.owner, x: l.from.x, y: l.from.y, nx: l.from.nx, ny: l.from.ny })),
         portals: () => ctx.sim.world.all(PORTAL).map((p) => ({ id: p.id, owner: p.owner, end: p.end, x: p.x, y: p.y, nx: p.nx, ny: p.ny })),
+        windows: (on: boolean = true) => (windowsOn = on),
       });
     },
     update(ctx, frame) {
@@ -217,7 +221,7 @@ export function portalSystem(): ClientSystem {
           trails.set(p.id, { x: p.x, y: p.y, z: p.z });
         }
       }
-      askWindows(ctx, frame);
+      if (windowsOn) askWindows(ctx, frame);
     },
     draw(ctx, frame, out) {
       lights.draw(out.lights);

@@ -73,6 +73,8 @@ export interface MineDef {
   readonly hidden?: { readonly near: number };
   /** s after a blow took its last hp until it goes off where it lies (a chain of them goes off one after another). */
   readonly cookoff: number;
+  /** No mine (of any side: one cannot be buried on another) may be planted closer than this to it (m, in plan). */
+  readonly spacing: number;
 }
 
 /** A mine in the world: an entity of the `mine` kind. */
@@ -97,4 +99,6 @@ export interface MineEntity extends Entity {
   seen: number;
   /** How high a bounding charge has leapt (m): 0 until it pops. */
   lift: number;
+  /** When a team last learned where it is (s, sim time: its placing, or an enemy spotting it): bots take a moment to react. */
+  seenAt: number;
 }

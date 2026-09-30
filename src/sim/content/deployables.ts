@@ -5,7 +5,8 @@
  * the satchel and the flare fly as (PROJECTILES) and the flare's light
  * (AREAS). APPEND-ONLY, as every content list.
  *
- * - **AP mine** (key 6): planted in the dirt over 1.5 s, kneeling; armed 2.5 s
+ * - **AP mine** (key 6): planted at the feet, half a metre ahead, over 1.5 s
+ *   kneeling (never within 2 m of another mine: `spacing`); armed 2.5 s
  *   later (a click, a blink). An enemy within a metre sets it off: its
  *   bounding charge pops out of the ground, leaps to waist height in 0.4 s and
  *   bursts there — deadly to ~2.5 m, wounding to 6 m. Hard to see: an enemy
@@ -99,8 +100,9 @@ export const AP_MINE: MineDef = {
   delay: 0.42,
   bound: { height: 0.95 },
   payload: AP_BLAST,
-  hidden: { near: 4 },
+  hidden: { near: 2.5 },
   cookoff: 0.12,
+  spacing: 2,
 };
 
 export const AT_MINE: MineDef = {
@@ -113,6 +115,7 @@ export const AT_MINE: MineDef = {
   payload: AT_BLAST,
   hidden: { near: 3.5 },
   cookoff: 0.15,
+  spacing: 2,
 };
 
 /** The tripwire's box sits low on the wall (the deploy spot's height, sim/items/deploy.ts WALL_Z); its lens is on the beam. */
@@ -125,6 +128,7 @@ export const TRIPWIRE: MineDef = {
   delay: 0.1,
   payload: CLAYMORE_BLAST,
   cookoff: 0.1,
+  spacing: 2,
 };
 
 export const MINE_DEFS: readonly MineDef[] = [AP_MINE, AT_MINE, TRIPWIRE];
@@ -199,7 +203,7 @@ export const AP_MINE_ITEM: ItemDef = {
   drawTime: 0.5,
   stack: 3,
   aim: "floor",
-  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 1.6, time: 1.5, maxOwned: 3 },
+  fire: { kind: "deploy", entity: "mine", def: "ap-mine", place: "floor", reach: 0.5, time: 1.5, maxOwned: 3 },
   bot: { range: 0, fireRange: 0, burst: [1, 1], role: "mine" },
 };
 
@@ -212,7 +216,7 @@ export const AT_MINE_ITEM: ItemDef = {
   drawTime: 0.7,
   stack: 2,
   aim: "floor",
-  fire: { kind: "deploy", entity: "mine", def: "at-mine", place: "floor", reach: 1.6, time: 2, maxOwned: 2 },
+  fire: { kind: "deploy", entity: "mine", def: "at-mine", place: "floor", reach: 0.55, time: 2, maxOwned: 2 },
 };
 
 export const TRIPWIRE_ITEM: ItemDef = {

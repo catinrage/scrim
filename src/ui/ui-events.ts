@@ -109,8 +109,8 @@ export interface Listener {
   ear(): { x: number; y: number } | null;
   /** The local eye can see the point (x, y), `z` above the floor (fog of war: Visibility.canSee). */
   canSee(x: number, y: number, z?: number): boolean;
-  /** The local eye can see a soldier standing there, its eyes `eyeZ` up (eye to eye: Visibility.canSeeSoldier). */
-  canSeeSoldier(x: number, y: number, eyeZ?: number): boolean;
+  /** The local eye can see a soldier standing there, its eyes `eyeZ` up (eye to eye: Visibility.canSeeSoldier; `id`: which, for the dark's rule). */
+  canSeeSoldier(x: number, y: number, eyeZ?: number, id?: number): boolean;
 }
 
 export class UiEvents {
@@ -318,7 +318,7 @@ export class UiEvents {
     if (!l.soundPings || sourceId === l.localId) return;
     const ear = l.ear();
     if (!ear || Math.hypot(x - ear.x, y - ear.y) > reach) return;
-    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId))) return;
+    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined)) return;
     const key = `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
     this.lastPing.set(key, this.clock);

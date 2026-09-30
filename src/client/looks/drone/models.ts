@@ -58,7 +58,7 @@ function span(x0: number, y0: number, z0: number, x1: number, y1: number, z1: nu
 }
 
 /** An arm from the body's corner out to motor (x, y): carbon, thinning a little. */
-const arm = (x: number, y: number): PartDef => span(x * 0.22, y * 0.22, 0, x * 0.93, y * 0.93, 0, 0.0105, "carbon", 0.0085);
+const arm = (x: number, y: number): PartDef => span(x * 0.22, y * 0.22, 0, x * 0.93, y * 0.93, 0, 0.0105, "graphite", 0.0085);
 
 /** Motor (x, y): its mount under the arm's end, the bell, its red cap, the prop's hub. */
 function motor(x: number, y: number): PartDef[] {
@@ -74,7 +74,7 @@ function motor(x: number, y: number): PartDef[] {
 function rotor(x: number, y: number, phase: number): PartDef[] {
   return [
     disc(P(x, y, ROTOR_Z), { mat: "rotor-blur", r: ROTOR_R }),
-    ring(P(x, y, ROTOR_Z + 0.0005), { mat: "rotor-tip", r: ROTOR_R - 0.006, tube: 0.006 }),
+    ring(P(x, y, ROTOR_Z + 0.0005), { mat: "rotor-blade", r: ROTOR_R - 0.006, tube: 0.006 }),
     // The blade's thin side (its own x) stands up, so the spin turns it round in the rotor's plane.
     { ...box(-0.0016, 0.0016, { mat: "rotor-blade", w: ROTOR_R - 0.004, h: 0.0115, turn: { pitch: HALF_PI, roll: phase }, anim: "spin", bevel: 0.001 }), at: P(x, y, ROTOR_Z + 0.001) },
   ];
@@ -127,7 +127,7 @@ function airframe(id: string, spinning: boolean): ModelDef {
       ...MOTORS.flatMap(([x, y]) => motor(x, y)),
       ...navLights(spinning),
       // The strobe at the tail (anim "light": it blinks).
-      { ...ball(P(NAV.strobe.x, NAV.strobe.y, NAV.strobe.z), { mat: "glow-white", r: 0.007 }), anim: "light" },
+      { ...ball(P(NAV.strobe.x, NAV.strobe.y, NAV.strobe.z), { mat: "light", r: 0.007 }), anim: "light" },
       ...(spinning ? MOTORS.flatMap(([x, y], i) => rotor(x, y, phases[i]!)) : MOTORS.map(([x, y], i) => prop(x, y, phases[i]!))),
     ],
   };
@@ -163,8 +163,8 @@ export const DRONE_KIT_MODEL: ModelDef = {
   parts: [
     // Arms folded along the sides (front ones back, rear ones forward), the motors at their ends.
     ...[-1, 1].flatMap((side) => [
-      span(0.1, side * 0.05, 0, -0.06, side * 0.066, 0, 0.0095, "carbon"),
-      span(-0.09, side * 0.05, -0.012, 0.07, side * 0.07, -0.012, 0.0095, "carbon"),
+      span(0.1, side * 0.05, 0, -0.06, side * 0.066, 0, 0.0095, "graphite"),
+      span(-0.09, side * 0.05, -0.012, 0.07, side * 0.07, -0.012, 0.0095, "graphite"),
       disc(P(-0.065, side * 0.068, 0.006), { mat: "gunmetal", r: 0.02, h: 0.01, bevel: 0.004 }),
       disc(P(0.075, side * 0.072, -0.004), { mat: "gunmetal", r: 0.02, h: 0.01, bevel: 0.004 }),
       box(-0.12, 0.02, { mat: "polymer", w: 0.008, h: 0.002, y: side * 0.082, z: 0.018 }),

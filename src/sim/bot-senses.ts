@@ -12,11 +12,13 @@
  *   than the weather lets anyone see (`rules.visibility`, sim/weather.ts:
  *   the player's fog of war stops at the same distance). A flashbang's
  *   whiteout shrinks that screen, to nothing at the blind limit
- *   (sim/bot-blind.ts).
+ *   (sim/bot-blind.ts). On a dark night, past the dark-sight range, only a
+ *   lit enemy is seen (sim/dark-sight.ts: the player's fog of war too).
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire (a shot
  *   through a suppressor — its gun "silenced" in the mode it is in — only
- *   close by), a chainsaw screaming (far: its action's `heard`), running
+ *   close by), a chainsaw screaming (far: its action's `heard`), a laser's
+ *   beam humming (its action's `heard`), running
  *   footsteps (walking is silent; rain and wind mask them:
  *   `rules.stepHearing`) and explosions within their ranges, through walls,
  *   send a bot that is not fighting to search there; a deafened bot's ranges
@@ -30,12 +32,14 @@ import { BLIND, sightScale } from "./bot-blind";
 import { difficultyOf } from "./bot-difficulty";
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
+import { seenInDark } from "./dark-sight";
 import { blindness, statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
+import { beamHeard, HEARD_EVERY } from "./items/beam";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
@@ -112,7 +116,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
-    if (d > SENSES.sightRange || !withinVisibility(st.rules, dx, dy)) continue;
+    if (d > SENSES.sightRange || !withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
@@ -150,7 +154,7 @@ function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: num
     if (!l) continue;
     const dx = spotX(l.from) - s.x;
     const dy = spotY(l.from) - s.y;
-    if (!withinVisibility(st.rules, dx, dy)) continue;
+    if (!withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
     if (o.id !== current && Math.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
     apparent(l, o.x, o.y, seen);
     const d = Math.hypot(seen.x - s.x, seen.y - s.y);
@@ -193,6 +197,10 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
       return;
     case "blind":
       flashed(ctx, e);
+      return;
+    // appended (Phase 4: the laser rifle) A beam hums and crackles: heard within its action's `heard`, from its muzzle.
+    case "beam":
+      if (e.hop === 0 && ctx.state.tick % HEARD_EVERY === 0) noise(ctx, e.soldierId, e.x0, e.y0, beamHeard(e.item));
       return;
   }
 }

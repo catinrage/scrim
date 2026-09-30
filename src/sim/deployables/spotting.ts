@@ -39,6 +39,7 @@ export function spotMine(ctx: SimContext, m: MineEntity, def: MineDef): void {
     if (Math.hypot(s.x - m.x, s.y - m.y) > reach) continue;
     if (!lineOfSight(ctx.map, smokes, s.x, s.y, m.x, m.y, eyeHeight(s), m.z + def.body.z1)) continue;
     m.seen |= bit;
+    m.seenAt = st.time;
     ctx.emit("mineSpotted", { entityId: m.id, def: m.def, team: s.team, by: s.id, x: m.x, y: m.y });
   }
 }

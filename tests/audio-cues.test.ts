@@ -82,6 +82,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   mineTrip: { entityId: 50, def: "ap-mine", item: "ap-mine", by: ME, x: 12, y: 4, z: 0, delay: 0.45, bound: 0.9 },
   mineHit: { entityId: 50, def: "ap-mine", attackerId: ME, source: "carbine", x: 12, y: 4, z: 0.03, damage: 34, hpLeft: 0 },
   mineSpotted: { entityId: 50, def: "ap-mine", team: 0, by: ME, x: 12, y: 4 },
+  deployRefused: { soldierId: ME, item: "ap-mine", reason: "too-close", x: 5.5, y: 5 },
+  beam: { soldierId: BOT, item: "laser-rifle", x0: 15.6, y0: 5, z0: 1.2, x1: 30, y1: 5, z1: 1.2, hop: 0, end: "wall", targetId: -1, nx: -1, ny: 0, nz: 0, surface: "stone", pulse: false, burning: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -141,7 +143,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   toggle: [],
   use: [],
   deploy: [],
-  detonate: [],
+  detonate: ["mine"],
   launch: [],
   incoming: [],
   area: [],
@@ -155,11 +157,13 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   seat: [],
   supply: ["equip"],
   drone: ["drone"],
-  block: [],
-  mineArmed: [],
-  mineTrip: [],
-  mineHit: [],
+  block: ["block"],
+  mineArmed: ["mine"],
+  mineTrip: ["minePop"],
+  mineHit: ["mine"],
   mineSpotted: [],
+  deployRefused: ["mine"],
+  beam: [],
 };
 
 describe("sim events → sound cues", () => {

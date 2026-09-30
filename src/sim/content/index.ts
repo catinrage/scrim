@@ -34,6 +34,7 @@ import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { MELEE_AMMO, MELEE_ITEMS } from "./melee";
+import { LASER_AMMO, LASER_ITEMS } from "./laser";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
@@ -107,6 +108,9 @@ PROJECTILES.add(...DEPLOYABLE_PROJECTILES);
 PROFILES.add(...DEPLOYABLE_PROFILES);
 /** The mines: AP, AT, the tripwire (sim/deployables/). */
 export const MINES = new Registry<MineDef>("mine").add(...MINE_DEFS);
+// appended (Phase 4: the laser rifle, content/laser.ts): its energy cell, the rifle
+AMMO.add(...LASER_AMMO);
+ITEMS.add(...LASER_ITEMS);
 
 // appended (Phase 7: the drone, content/drones.ts): the kit, the grenade its clamp drops, its airframe's profile, the quad
 ITEMS.add(...DRONE_ITEMS);

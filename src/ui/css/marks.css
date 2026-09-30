@@ -101,6 +101,79 @@
 }
 
 /* Hit markers: four diagonal ticks; a kill turns them red and sends out a ring. */
+/* A gun's mode changed (the Arsenal polish: ui/mode-callout.ts): its name — "BURST", "SUPPRESSOR OFF" — and its icon in
+   that mode under the crosshair, clear of the spread's ticks; it pops in, holds, and drifts up as it fades. */
+.mode-callout {
+  position: absolute;
+  left: 0;
+  top: calc(var(--gap) + var(--len) + 1.1rem);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.8rem 0.26rem 0.55rem;
+  border: 1px solid rgba(255, 179, 92, 0.6);
+  border-radius: 5px;
+  background: rgba(24, 15, 7, 0.66);
+  box-shadow:
+    0 0 18px rgba(255, 179, 92, 0.22),
+    0 2px 6px rgba(12, 7, 2, 0.6);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+
+.mode-callout.is-on {
+  animation: mode-callout 1.5s var(--ease-out) both;
+}
+
+.mode-callout-glyph:empty {
+  display: none;
+}
+
+.mode-callout-icon {
+  display: block;
+  width: 2.6rem;
+  height: auto;
+  color: var(--amber-hot);
+  filter: drop-shadow(0 0 6px var(--amber-glow));
+}
+
+.mode-callout-label {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  text-transform: uppercase;
+  color: var(--amber-hot);
+  text-shadow:
+    0 0 12px var(--amber-glow),
+    0 1px 2px rgba(12, 7, 2, 0.9);
+}
+
+@keyframes mode-callout {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0.45rem) scale(0.86);
+  }
+  10% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.08);
+  }
+  20% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -0.35rem) scale(1);
+  }
+}
+
 .hitmarker {
   position: absolute;
   left: 0;

@@ -23,6 +23,7 @@ import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS, EMPLACEMENT_PROJECTILE_LOOKS
 import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
+import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
 import { DRONE_ICONS, DRONE_ITEM_LOOKS } from "./drone/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
@@ -56,6 +57,9 @@ export const MINE_LOOKS = new Registry<MineLook>("mine look").add(...MINE_LOOK_D
 export const BURN_LOOKS = new Registry<BurnLook>("burn look").add(...BURN_LOOK_DEFS);
 /** What a deployable's blast adds to the stock one (client/systems/deployables-blasts.ts), by its item. */
 export const BLAST_EXTRAS = new Registry<BlastExtra>("blast extra").add(...BLAST_EXTRA_DEFS);
+// appended (Phase 4: the laser rifle, client/looks/laser/)
+ICONS.add(...LASER_ICONS);
+ITEM_LOOKS.add(...LASER_LOOKS);
 // appended (Phase 7: the drone, client/looks/drone/)
 ICONS.add(...DRONE_ICONS);
 ITEM_LOOKS.add(...DRONE_ITEM_LOOKS);
@@ -89,6 +93,9 @@ export const fireStyleOf = (item: string | null | undefined): FireStyle | undefi
 
 /** Do its rounds fly as pellets (a shotgun's)? */
 export const firesPellets = (item: string | null | undefined): boolean => fireStyleOf(item)?.pellets ?? false;
+
+/** Its blows come as a stream, every pulse (a chainsaw's): shown and heard as one, not blow by blow. */
+export const strikesOnAndOn = (item: string | null | undefined): boolean => fireStyleOf(item)?.continuous ?? false;
 
 /** What its blows sound like on bodies and walls (none: a blast's own boom, the world, an item with no look). */
 export const strikeOf = (item: string | null | undefined): FireStyle["strike"] => fireStyleOf(item)?.strike ?? "none";

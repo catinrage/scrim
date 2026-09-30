@@ -171,6 +171,11 @@ export interface EntityKindDef<E extends Entity = Entity> {
   mass?(e: E): number;
   /** A detonator sets this one off (a satchel lying there, not a grenade in flight). Absent: every one of the kind is. */
   detonable?(e: E): boolean;
+  /**
+   * Why one of definition `def` may not be placed at `at` by `by` (a reason: "too-close" — a mine within another's
+   * spacing), or null: it may. Asked before a deploy's channel starts and again as it is placed. Absent: never refused.
+   */
+  refuse?(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): string | null;
   // appended (Phase 7: the drone station)
   /**
    * What it takes up on the floor: a circle soldiers walk round (an emplacement's tripod or tube, a drone station's

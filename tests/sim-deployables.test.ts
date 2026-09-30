@@ -11,6 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { MINES } from "../src/sim/content";
 import { MINE, mines, type MineEntity } from "../src/sim/deployables/mine";
+import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { knows } from "../src/sim/deployables/spotting";
 import { massOf, SOLDIER_MASS } from "../src/sim/deployables/triggers";
 import { held } from "../src/sim/items/inventory";
@@ -52,7 +53,7 @@ describe("the AP mine", () => {
     expect(of(log, "busy").map((e) => e.state)).toEqual(["start"]);
     const done = hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1.5, buttons: BUTTON.Fire }), 0.8);
     const [m] = mines(sim);
-    expect(m).toMatchObject({ kind: "mine", def: "ap-mine", item: "ap-mine", owner: s.id, team: 0, x: 11.5, y: 4.5, z: 0 });
+    expect(m).toMatchObject({ kind: "mine", def: "ap-mine", item: "ap-mine", owner: s.id, team: 0, x: 10.5, y: 4.5, z: 0 });
     expect(of(done, "deploy")).toHaveLength(1);
     expect(knows(m!, 0)).toBe(true);
     expect(knows(m!, 1)).toBe(false);
@@ -221,12 +222,15 @@ describe("clearing a mine", () => {
     const s = sapper(sim, "ap-mine", 5, 4.5, 3);
     const a = plant(sim, s, 0, 1.5);
     hold(sim, s.id, cmd(), 0.6);
-    const b = plant(sim, s, Math.PI / 2, 1.5);
+    // 2.2 m on: past the mines' spacing, well inside the burst.
+    s.x = 7.2;
+    const b = plant(sim, s, 0, 1.5);
     hold(sim, s.id, cmd(), 0.6);
     s.x = 40;
     const e = enemy(sim, 20, 4.5);
     hold(sim, s.id, cmd(), 3);
-    e.x = a.x + 1;
+    // From the far side of the first: only the first is his to set off.
+    e.x = a.x - 1;
     const log = hold(sim, s.id, cmd(), 1.5);
     const booms = of(log, "explode");
     expect(booms.map((x) => x.grenadeId)).toEqual([a.id, b.id]);
@@ -240,9 +244,9 @@ describe("who knows where a mine is", () => {
     const sim = rangeSim();
     const s = sapper(sim, "ap-mine", 5, 4.5);
     const m = plant(sim, s, 0, 1.5);
-    const e = enemy(sim, m.x + 8, m.y);
+    const e = enemy(sim, m.x + 4, m.y);
     expect(of(hold(sim, s.id, cmd(), 0.5), "mineSpotted")).toHaveLength(0);
-    e.x = m.x + 3;
+    e.x = m.x + 2;
     const log = hold(sim, s.id, cmd(), 0.5);
     expect(of(log, "mineSpotted")).toEqual([expect.objectContaining({ entityId: m.id, team: 1, by: e.id })]);
     expect(knows(m, 1)).toBe(true);
@@ -256,8 +260,9 @@ describe("how many a soldier keeps out", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = sapper(sim, "ap-mine", 5, 4.5);
     const placed: number[] = [];
-    for (const d of [0.8, 1.1, 1.4, 1.6]) {
-      placed.push(plant(sim, s, 0, d, 1.6).id);
+    for (const x of [5, 7.5, 10, 12.5]) {
+      s.x = x;
+      placed.push(plant(sim, s, 0, 1, 1.6).id);
       hold(sim, s.id, cmd(), 0.6);
     }
     expect(mines(sim).map((m) => m.id)).toEqual(placed.slice(1));
@@ -288,5 +293,62 @@ describe("determinism", () => {
 
   test("the same commands give the same state, mines and blasts included", () => {
     expect(run()).toBe(run());
+  });
+});
+
+describe("where a mine goes (the playtest: at the feet, a little forward; never within 2 m of another)", () => {
+  test("at the soldier's feet, half a metre ahead along its facing, wherever the cursor is", () => {
+    for (const [aim, dist] of [
+      [0, 6],
+      [Math.PI / 2, 1],
+      [-2.4, 0.2],
+    ] as const) {
+      const sim = rangeSim();
+      const s = sapper(sim, "ap-mine", 20, 4.5);
+      hold(sim, s.id, cmd({ aimAngle: aim, aimDist: dist, buttons: BUTTON.Fire }), 1.6);
+      const [m] = mines(sim);
+      expect({ aim, x: m!.x, y: m!.y }).toEqual({ aim, x: expect.closeTo(20 + Math.cos(aim) * 0.5, 9), y: expect.closeTo(4.5 + Math.sin(aim) * 0.5, 9) });
+    }
+  });
+
+  test("blocked ahead (a wall right there), it is pulled back toward the soldier, short of the wall", () => {
+    const sim = rangeSim();
+    // The range's north wall's face is at y = 1: 0.35 m ahead of a soldier at y 1.35 facing north.
+    const s = sapper(sim, "ap-mine", 20, 1.35);
+    hold(sim, s.id, cmd({ aimAngle: -Math.PI / 2, aimDist: 3, buttons: BUTTON.Fire }), 1.6);
+    const [m] = mines(sim);
+    expect(m!.x).toBeCloseTo(20, 9);
+    expect(m!.y).toBeGreaterThanOrEqual(1);
+    expect(m!.y).toBeLessThan(1.35);
+  });
+
+  test("never within 2 m of another mine, anyone's: refused before the channel starts, and said why", () => {
+    const sim = rangeSim();
+    const other = addAt(sim, 14, 6.5, { team: 1, primary: null });
+    MINE.deploy!(sim, other, "at-mine", { x: 11.8, y: 4.5, z: 0, angle: 0 });
+    const s = sapper(sim, "ap-mine", 10, 4.5, 2);
+    // 1.3 m from the AT plate: refused.
+    const log = hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1, buttons: BUTTON.Fire }), 1.6);
+    expect(of(log, "deployRefused")).toEqual([expect.objectContaining({ soldierId: s.id, item: "ap-mine", reason: "too-close" })]);
+    expect(of(log, "busy")).toHaveLength(0);
+    expect(mines(sim)).toHaveLength(1);
+    // Facing away, 2.3 m off it: it goes down.
+    hold(sim, s.id, cmd(), 0.3);
+    hold(sim, s.id, cmd({ aimAngle: Math.PI, aimDist: 1, buttons: BUTTON.Fire }), 1.6);
+    expect(mines(sim)).toHaveLength(2);
+    expect(MINES.get("ap-mine").spacing).toBe(2);
+  });
+
+  test("a satchel is no mine: it may lie right by one, and a mine may go down right by it", () => {
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = sapper(sim, "ap-mine", 10, 4.5);
+    hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1, buttons: BUTTON.Fire }), 1.6);
+    sim.give(s.id, "satchel");
+    hold(sim, s.id, cmd({ slot: 5 }), 0.1);
+    const up = s.items.find((i) => i.def === "satchel")!;
+    s.hand = up.uid;
+    s.drawTimer = 0;
+    runTicks(sim, ticks(1.2), (i) => new Map([[s.id, cmd({ aimAngle: 0, aimDist: 0.6, buttons: i < ticks(0.3) ? BUTTON.Fire : 0 })]]));
+    expect(sim.world.all(PROJECTILE).filter((p) => p.def === "satchel")).toHaveLength(1);
   });
 });

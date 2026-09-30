@@ -40,7 +40,7 @@ export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "lmg" | "hi
  * launcher's round fetched from the back and pushed into its muzzle, the
  * hammer cocked (`muzzle`: client/rig/reload-muzzle.ts).
  */
-export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle";
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle" | "refuel";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
 /**
@@ -49,9 +49,10 @@ export type CycleStyleId = "pump" | "bolt";
  * bolt and its splash are its projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's
  * `launcher`: the flash, the backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy`
  * (an ammo box put down), `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it
- * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash).
+ * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
+ * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -215,8 +216,12 @@ export interface SoundLook {
    * from the spin and the firing (audio/spin-loops.ts) — it has no `shot`: one voice a round would drown the rest.
    */
   readonly spin?: SpinVoice;
-  /** What an overheat sounds like (its `overheat` event): the steam's hiss as it locks, a tick as it frees. */
-  readonly overheat?: "steam";
+  /**
+   * What an overheat sounds like (its `overheat` event): the steam's hiss as it locks, a tick as it frees; a laser's
+   * `vent` — a warning chirp, the vent's pressurised jet of steam and the fins ticking as they cool, the charge's
+   * chime as it frees.
+   */
+  readonly overheat?: "steam" | "vent";
   // appended (the portal gun)
   /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap, a rocket's whoosh-bang, a 40 mm's thunk. */
   readonly launch?: LaunchSoundId;
@@ -235,6 +240,53 @@ export interface SoundLook {
   readonly engine?: EngineVoice;
   /** What blows sound like on it (a `block` event): a riot shield's thunk and ping. */
   readonly block?: "shield";
+  // appended (Phase 5: the deployables)
+  /** What its pin is (the `pin` event): a flare's striker catching (its fizz), a satchel's arming switch; a pin pulled when absent. */
+  readonly pin?: "strike" | "switch";
+  // appended (Phase 4: the laser rifle)
+  /** A beam's loops while it is on (audio/beam-loops.ts): its charge hum, its crackle, the sizzle where it burns. */
+  readonly beam?: BeamVoice;
+}
+
+/**
+ * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
+ * from `hum.from` to `hum.to` Hz as it comes on, a crackling buzz of energy over it (noise in a band round
+ * `crackle.freq`, broken up `crackle.rate` times a second); where it burns, a sizzle (hiss round `sizzle.freq`,
+ * spitting) — louder on a body. Levels are each part's at full.
+ */
+export interface BeamVoice {
+  readonly hum: { readonly from: number; readonly to: number; readonly gain: number };
+  readonly crackle: { readonly freq: number; readonly rate: number; readonly gain: number };
+  readonly sizzle: { readonly freq: number; readonly gain: number };
+}
+
+/**
+ * A continuous beam (the `beam` fire style: client/systems/beams.ts on the sim's `beam`): a white-hot core in a
+ * coloured glow, the light it throws along its length (a line light: render/glsl/common.ts `lightFrom`), its glow in
+ * smoke, dust and mist, the emitter's glow, and where it strikes — sparks, a molten spot cooling into a scorch.
+ */
+export interface BeamLook {
+  /** The glow's colour and the core's (linear HDR): the core runs white-hot. */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** Half widths (m): the core, and the glow round it. */
+  readonly width: number;
+  readonly glow: number;
+  /** The light along it (HDR) and how far from it it reaches (m); the light where it strikes (HDR, m). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly splash: RGB;
+  readonly splashReach: number;
+  /** How fast both fall off with distance (LightInput.falloff: higher keeps it closer to the beam). */
+  readonly falloff: number;
+  /** The emitter's glow at the muzzle (half size, m). */
+  readonly muzzle: number;
+  /** Sparks a second where it burns a wall; the molten spot's half size (m) and seconds to cool to a scorch. */
+  readonly sparks: number;
+  readonly spot: number;
+  readonly cool: number;
+  /** How much its glow thickens in smoke, dust and mist (× the medium's density). */
+  readonly scatter: number;
 }
 
 /**
@@ -294,6 +346,8 @@ export interface ProjectileLook {
   readonly motor?: MotorLook;
   /** A faint glowing trail behind it in flight (none when absent). */
   readonly trail?: { readonly color: RGB; readonly size: number; readonly life: number };
+  /** The thin smoke it leaves in flight without a motor (a 40 mm round's faint wake; none when absent). */
+  readonly wake?: TrailSmoke;
   /** Its blast (the `explode` of what it carries): as an HE's, scaled (client/systems/effects-blasts.ts). */
   readonly blast?: BlastLook;
   // appended (the emplacements)
@@ -308,20 +362,26 @@ export interface MotorLook {
   readonly flameLife: number;
   readonly light: RGB;
   readonly lightRadius: number;
-  /**
-   * Its smoke: a puff laid every `every` m of flight, born `size` m wide and swelling to `sizeEnd`, living `life` s,
-   * `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color` its albedo.
-   */
-  readonly smoke: {
-    readonly color: RGB;
-    readonly every: number;
-    readonly size: number;
-    readonly sizeEnd: number;
-    readonly life: number;
-    readonly alpha: number;
-    readonly rise: number;
-    readonly drift: number;
-  };
+  /** Its smoke trail. */
+  readonly smoke: TrailSmoke;
+  /** The share of that smoke it still leaves once its motor has burnt out (a tracer's thin smoke; 0: none). */
+  readonly coast: number;
+}
+
+/**
+ * A smoke trail (client/systems/projectiles.ts): a puff laid every `every` m of flight, born `size` m wide and swelling
+ * to `sizeEnd`, living `life` s, `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color`
+ * its albedo.
+ */
+export interface TrailSmoke {
+  readonly color: RGB;
+  readonly every: number;
+  readonly size: number;
+  readonly sizeEnd: number;
+  readonly life: number;
+  readonly alpha: number;
+  readonly rise: number;
+  readonly drift: number;
 }
 
 /** How a blast looks against an HE's (1: an HE's): its fireball, smoke, dust ring, debris and light scale by `size`. */
@@ -363,6 +423,8 @@ export interface SawLook {
   readonly shake: number;
   /** How fast its chain runs at full revs (m/s, as drawn). */
   readonly chain: number;
+  /** The can its refuel pours from (a model drawn in the off hand). */
+  readonly can?: ModelId;
 }
 
 /** A riot shield (client/systems/shield-fx.ts): what blows leave on it and throw off it. */
@@ -423,6 +485,9 @@ export interface ItemLook {
   readonly saw?: SawLook;
   /** A riot shield's look. */
   readonly shield?: ShieldLook;
+  // appended (Phase 4: the laser rifle)
+  /** A beam's look (the `beam` fire style). */
+  readonly beam?: BeamLook;
 }
 
 /**
@@ -458,6 +523,11 @@ export interface ModeLook {
   // appended (the Arsenal polish)
   /** Its icon in this mode (the HUD shows the one in hand: a USP-S or an M4A1-S bare, without its can). */
   readonly icon?: IconId;
+  /**
+   * What the channel dial calls a toggle into this mode, while it runs (ui/channel-bar.ts: the can screwed off,
+   * "Removing suppressor"; on, "Fitting suppressor"); the item's channel look or name when absent.
+   */
+  readonly channel?: string;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

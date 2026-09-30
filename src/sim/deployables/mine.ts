@@ -53,7 +53,18 @@ export const MINE: EntityKindDef<MineEntity> = {
   body: bodyOf,
   damage: damageMine,
   deploy: placeMine,
+  refuse: tooClose,
 };
+
+/** A mine of `def` at `at` would be closer to another mine (of anyone's) than either's spacing: "too-close". */
+function tooClose(ctx: SimContext, _by: Soldier, def: string, at: DeploySpot): string | null {
+  const spacing = MINES.get(def).spacing;
+  for (const m of ctx.world.all(MINE)) {
+    if (m.dead) continue;
+    if (Math.hypot(m.x - at.x, m.y - at.y) < Math.max(spacing, mineDef(m).spacing)) return "too-close";
+  }
+  return null;
+}
 
 /** Every mine in the world, in id order. */
 export const mines = (ctx: SimContext): readonly MineEntity[] => ctx.world.all(MINE);
@@ -85,6 +96,7 @@ function placeMine(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): M
     beam: d.trigger.kind === "beam" ? beamLength(ctx, at.x, at.y, at.z, nx, ny, d.trigger.length) : 0,
     seen: teamBit(by.team),
     lift: 0,
+    seenAt: ctx.state.time,
   });
 }
 

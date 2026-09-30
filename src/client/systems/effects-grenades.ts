@@ -9,10 +9,9 @@
  * P7c); `drawGrenade` here is the sprite they were drawn as before (the
  * arsenal scenario's originals).
  */
-import { PROJECTILES } from "../../sim/content";
+import { ITEMS, PROJECTILES } from "../../sim/content";
 import type { ArcPrediction } from "../../sim/projectiles/motion-bounce";
 import { THROW, throwArc } from "../../sim/projectiles/throw";
-import { held, heldDef } from "../../sim/items/inventory";
 import { throwHeight } from "../../sim/stance";
 import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { SimEventMap } from "../../sim/events";
@@ -21,6 +20,7 @@ import type { GameMap } from "../../sim/game-map";
 import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { lookOf, type GrenadeLook } from "../looks";
+import { ownItemUp } from "../mounts";
 import type { DrawLists } from "../frame-builder";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { sunShadowAt } from "./effects-arc-shadow";
@@ -154,9 +154,11 @@ export function grenadeTrails(fx: FxEnv): void {
 export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   const { ctx } = fx;
   const s = ctx.sim.soldier(ctx.localId);
-  // A throw in hand (a grenade on the belt), up and ready: the arc of what it throws, in its look's colour.
-  const fire = s && s.alive ? heldDef(s).fire : undefined;
-  const look = s && fire?.kind === "throw" ? grenadeLook(held(s)?.def ?? "") : undefined;
+  // A throw in hand (a grenade on the belt), up and ready — never from a seat (its hands are the gun's) —: the arc of
+  // what it throws, in its look's colour.
+  const up = s && s.alive ? ownItemUp(s) : null;
+  const fire = up ? ITEMS.get(up.def).fire : undefined;
+  const look = up && fire?.kind === "throw" ? grenadeLook(up.def) : undefined;
   if (!s || fire?.kind !== "throw" || !look || s.drawTimer > 0 || s.actionTimer > 0) return 0;
   const map = ctx.sim.map;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);

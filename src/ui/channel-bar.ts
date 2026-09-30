@@ -5,8 +5,9 @@
  * generic channel, `Soldier.busy` (sim/items/channel.ts: what started it, the
  * item, seconds left of how many), so a new channelled action needs nothing
  * here: its look may name it (`ItemLook.channel`: "Bandaging"; a worn
- * toggle's `off` while the thing is on), else it is "Using …", "Placing …"
- * or the item's name, by what started it.
+ * toggle's `off` while the thing is on; a toggle into a mode, the mode's look's
+ * `channel`: "Removing suppressor"), else it is "Using …", "Placing …" or the
+ * item's name, by what started it.
  *
  * Under the local soldier, in the HUD's language: an amber ring filling round
  * the item's icon, the action's name under it in wide-tracked capitals, the
@@ -47,8 +48,18 @@ const WINDUP = "melee";
 /** What the dial says of a broken channel, by the `busy` event's reason. */
 export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted" };
 
-/** The channel's name: its item's look's, the look's `off` when it takes worn equipment off, else a verb and the name. */
+/**
+ * The channel's name: a toggle into a mode, the mode's look's (the next mode: a toggle steps to it); its item's
+ * look's, the look's `off` when it takes worn equipment off; else a verb and the name.
+ */
 export function channelLabel(s: Pick<Soldier, "items">, what: string, item: string, ref: number): string {
+  if (what === "toggle") {
+    const modes = ITEMS.find(item)?.modes;
+    const now = s.items.find((it) => it.uid === ref)?.mode;
+    const into = modes && now !== undefined ? modes[(now + 1) % modes.length] : undefined;
+    const named = into ? lookOf(item)?.modes?.find((m) => m.mode === into.id)?.channel : undefined;
+    if (named) return named;
+  }
   const look = lookOf(item)?.channel;
   if (look) {
     const on = what === "toggle" && s.items.find((it) => it.uid === ref)?.on === true;

@@ -21,6 +21,7 @@ import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, sh
 import { hammerBack, shownMode, suppressorLayer, type ToggleAction } from "./toggle";
 import { holdOf } from "./holds";
 import { kitLayer, type KitAction } from "./kit-hands";
+import { swingPose, windupPose } from "./swings";
 
 export interface ReloadAction {
   stage: ReloadStage;
@@ -48,9 +49,14 @@ export interface ActionState {
   // appended (Phase 6: equipment)
   /** A channel on the kit under way (a bandage wound, a medkit, a crate set down, a mask, goggles: rig/kit-hands.ts). */
   kit: KitAction | null;
+  // appended (Phase 4: melee)
+  /** A blade's wind-up under way (the machete's chop raised: the sim's channel), since `at`, `dur` s long. */
+  windup: { at: number; dur: number } | null;
+  /** A shield's bash began at this time (rig/shield-arm.ts `thrustAt`). */
+  bash: number | null;
 }
 
-export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null, charge: null, toggle: null, kit: null });
+export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null, charge: null, toggle: null, kit: null, windup: null, bash: null });
 
 /** What the action layer decides this frame. */
 export interface ActionPose extends ActionLayer {
@@ -132,50 +138,6 @@ function reloadLayer(r: ReloadAction, now: number): ActionLayer | null {
   const dur = Math.max(stageDuration(reload, r.stage), 1e-3);
   const u = stageOffset(reload, r.stage) + (Math.min(since, dur) / reload.time);
   return magReload(look, Math.min(u, 1));
-}
-
-/** The knife: a sweeping slash right to left, or a wound-up stab straight ahead (right hand in the aim frame). */
-function knifeLayer(heavy: boolean, t: number): { right: ActionLayer["right"]; twist: number; yaw: number } | null {
-  if (heavy) {
-    if (t > 0.6) return null;
-    const keys: HandKeys = [
-      [0, onBody(0.3, 0.21, 1.1)],
-      [0.15, onBody(0.04, 0.24, 1.26)],
-      [0.24, onBody(0.72, 0.04, 1.3)],
-      [0.36, onBody(0.66, 0.05, 1.28)],
-      [0.6, onBody(0.3, 0.21, 1.1)],
-    ];
-    const twist = keyNum(t, [
-      [0, 0],
-      [0.15, 0.35],
-      [0.24, -0.35],
-      [0.36, -0.3],
-      [0.6, 0],
-    ]);
-    return { right: keyHand(t, keys), twist, yaw: keyNum(t, [[0, 0], [0.15, 0.3], [0.24, 0.42], [0.6, 0]]) };
-  }
-  if (t > 0.42) return null;
-  const keys: HandKeys = [
-    [0, onBody(0.3, 0.21, 1.1)],
-    [0.08, onBody(0.14, 0.42, 1.3)],
-    [0.15, onBody(0.58, 0.18, 1.26)],
-    [0.22, onBody(0.36, -0.28, 1.18)],
-    [0.42, onBody(0.3, 0.21, 1.1)],
-  ];
-  const twist = keyNum(t, [
-    [0, 0],
-    [0.08, 0.45],
-    [0.22, -0.55],
-    [0.42, 0],
-  ]);
-  const yaw = keyNum(t, [
-    [0, 0],
-    [0.08, 1.1],
-    [0.15, 0.25],
-    [0.22, -0.9],
-    [0.42, 0],
-  ]);
-  return { right: keyHand(t, keys), twist, yaw };
 }
 
 /** Grenade in hand: the pin pulled with the off hand, then the arm cocked (overhand) or dropped low (lob). */
@@ -313,14 +275,17 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
     const layer = t < CYCLE_TIME[look.cycle] ? shotCycle(look, t) : null;
     if (layer) takeLayer(out, layer);
   }
-  // A blade in hand swings (a melee fire style).
-  if (look?.fire === "melee" && st.melee) {
-    const k = knifeLayer(st.melee.heavy, now - st.melee.at);
+  // A blade in hand swings (a melee fire style), as its look's swing says; a wind-up raises it first (rig/swings.ts).
+  if (look?.fire === "melee") {
+    const wu = st.windup;
+    const m = st.melee;
+    const k = wu && (!m || m.at < wu.at) && now < wu.at + wu.dur + 0.1 ? windupPose(look.swing, (now - wu.at) / Math.max(wu.dur, 1e-3)) : m ? swingPose(look.swing, m.heavy, now - m.at) : null;
     if (k) {
       out.right = k.right;
       out.twist = k.twist;
       copyOffset(out.gun, NO_OFFSET);
       out.gun.yaw = k.yaw;
+      out.gun.pitch = k.pitch;
     }
   }
   const thrown = st.thrown;

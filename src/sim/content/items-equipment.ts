@@ -65,7 +65,7 @@ export const AMMO_BOX: ItemDef = {
   stack: 1,
   droppable: false,
   aim: "floor",
-  fire: { kind: "deploy", entity: "supply", def: "ammo-box", place: "floor", reach: 1.6, time: 1.2, maxOwned: 1, breaks: { hurt: true } },
+  fire: { kind: "deploy", entity: "supply", def: "ammo-box", place: "floor", reach: 0.6, time: 1.2, maxOwned: 1, breaks: { hurt: true } },
 };
 
 export const GAS_MASK: ItemDef = {
@@ -93,7 +93,7 @@ export const NIGHT_VISION: ItemDef = {
   stack: 1,
   droppable: false,
   aim: "chest",
-  worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 }, battery: 150, recharge: 1 / 3 } },
+  worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 }, battery: 150, recharge: 1 / 3, darkSight: true } },
 };
 
 /** Phase 6's items, in the registry's order. */

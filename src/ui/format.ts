@@ -7,9 +7,9 @@
  */
 import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
+import { FULL_MOON } from "../client/sky";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier, type ItemInstance } from "../sim/items/inventory";
-import { modeOf } from "../sim/items/modes";
+import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
@@ -103,20 +103,26 @@ export interface HudModel {
   /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
   overheated: boolean;
   // appended (Phase 3: guns with modes)
-  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Bare"); "" when not. */
+  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Suppressor off"); "" when not. */
   mode: string;
   // appended (the Arsenal polish: the spin gauge)
   /** How far what is in hand has spun up, 0..1 (sim/items/spin.ts: a minigun's barrels, a saw's revs), or -1: it does not spin. */
   spin: number;
 }
 
-/** An item's mode as the HUD names it: its id, capitalised ("burst" → "Burst"); "" for an item with one mode or none. */
+/** What the HUD calls mode `index` of `def` (the chip, the callout): its label, else its id capitalised ("burst" → "Burst"). */
+export function modeName(def: ItemDef, index: number): string {
+  const mode = def.modes?.[index];
+  if (!mode) return "";
+  return mode.label ?? mode.id.charAt(0).toUpperCase() + mode.id.slice(1);
+}
+
+/** The mode of what is in hand as the HUD's chip names it ("Burst", "Suppressor off"); "" for an item with one mode or none. */
 export function modeLabel(s: Carrier): string {
   const it = held(s);
-  const modes = it ? ITEMS.get(it.def).modes : undefined;
-  if (!it || !modes || modes.length < 2) return "";
-  const id = modes[it.mode]?.id ?? "";
-  return id.charAt(0).toUpperCase() + id.slice(1);
+  const def = it ? ITEMS.get(it.def) : undefined;
+  if (!it || !def?.modes || def.modes.length < 2) return "";
+  return modeName(def, it.mode);
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -179,12 +185,6 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
   return out;
 }
 
-/** An item's name, and the mode it is in when its modes are labelled ("Glock-18 · Burst"). */
-export function nameInMode(def: ItemDef, item: Pick<ItemInstance, "mode"> | null): string {
-  const label = modeOf(def, item)?.label;
-  return label ? `${def.name} · ${label}` : def.name;
-}
-
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   const item = heldItem(s);
@@ -200,7 +200,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
     weapon: heldIcon(s),
-    weaponName: nameInMode(def, item),
+    // The mode it is in has a chip of its own after the name (`mode`).
+    weaponName: def.name,
     slot: handCategory(s),
     hasAmmo,
     mag,
@@ -370,6 +371,8 @@ export function sandboxStatus(s: {
   friendlyFire?: boolean;
   botDifficulty?: string;
   solidSoldiers?: boolean;
+  moonlight?: number;
+  noReloads?: boolean;
 }): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
@@ -377,10 +380,12 @@ export function sandboxStatus(s: {
   if (s.friendlyFire) out.push("Friendly fire");
   if (s.solidSoldiers === false) out.push("Soldiers pass through");
   if (!s.infiniteAmmo) out.push("Counted ammo");
+  if (s.noReloads) out.push("No reloads");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");
   else if (!s.botsFire) out.push("Bots hold fire");
   if (s.botDifficulty !== undefined && s.botDifficulty !== DEFAULT_DIFFICULTY) out.push(`${difficultyById(s.botDifficulty).name} bots`);
+  if (s.moonlight !== undefined && s.moonlight < FULL_MOON) out.push(`Moonlight ${Math.round(s.moonlight * 100)} %`);
   return out;
 }
 

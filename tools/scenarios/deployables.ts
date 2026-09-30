@@ -71,6 +71,32 @@ async function hand(page: Page, snap: Snap): Promise<void> {
   for (const id of ids.slice(1)) await run(page, `__echo.game.sim.removeSoldier(${id})`);
 }
 
+/** Planting an AP mine: down on one knee, the dirt scraped over it, the channel bar; then it lies there, ringed. */
+async function plant(page: Page, snap: Snap): Promise<void> {
+  await stage(page, "golden");
+  const p = await me(page);
+  await put(page, p, 15.5, 20.5, 0);
+  await run(page, `void __echo.arm("ap-mine")`);
+  await pin(page, 16.2, 20.5, 3.2);
+  await warmUp(page);
+  await hold(page, 0.8, { aimAngle: 0, aimDist: 1.4, buttons: 1 });
+  await snap("plant-kneeling");
+  await hold(page, 0.9, { aimAngle: 0, aimDist: 1.4, buttons: 1 });
+  await hold(page, 0.4, { aimAngle: 0, aimDist: 1.4, buttons: 0 });
+  await snap("plant-down");
+  await hold(page, 2.5);
+  await snap("plant-armed");
+  // Another up in hand right there: the marker goes red, the HUD says why, the press is refused.
+  await run(page, `void __echo.arm("ap-mine")`);
+  await hold(page, 0.3, { aimAngle: 0.3, aimDist: 1.4, buttons: 1 });
+  await hold(page, 0.1, { aimAngle: 0.3, aimDist: 1.4, buttons: 0 });
+  await snap("plant-too-close");
+  await put(page, p, 13.2, 20.5, 0);
+  await hold(page, 0.2, { aimAngle: 0, aimDist: 1.4, buttons: 0 });
+  await snap("plant-marker");
+  await clearAll(page);
+}
+
 /** Everything deployed, in a row by the L wall; as its team sees it and as an enemy who found it does. */
 async function lying(page: Page, snap: Snap): Promise<void> {
   await stage(page, "golden");
@@ -171,7 +197,8 @@ async function pop(page: Page, snap: Snap): Promise<void> {
   await pin(page, 22.3, 20.6, 6.5);
   await hold(page, 0.2);
   await snap("pop-before");
-  await walkUntil(page, e, 0.07, 0, "(__echo.ext.deployables.stats().pops || 0) > 0", 4);
+  const pops = (await run(page, "__echo.ext.deployables.stats().pops")) as number;
+  await walkUntil(page, e, 0.07, 0, `__echo.ext.deployables.stats().pops > ${pops}`, 4);
   await hold(page, 6 / 64);
   await snap("pop-leap");
   const n = await booms(page);
@@ -254,6 +281,7 @@ export const DEPLOYABLES_SCENARIOS: Scenarios = {
   async deployables(page, snap) {
     await run(page, "__echo.ext.effects.stats()");
     if (part("hand")) await hand(page, snap);
+    if (part("plant")) await plant(page, snap);
     if (part("lying")) await lying(page, snap);
     if (part("wire")) await wire(page, snap);
     if (part("pop")) await pop(page, snap);
