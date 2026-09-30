@@ -10,6 +10,7 @@ import type { DrawLists } from "../frame-builder";
 import { QuadCover } from "../rig/pack";
 import { DRAW_SCALE } from "../rig/space";
 import { modelAt } from "./models";
+import { modelShader } from "./model-custom";
 
 /** Where and how a model is drawn: origin (world, its grip), turn, scale (< 0: the soldiers' draw scale). */
 export interface ModelPlace {
@@ -126,7 +127,7 @@ export function drawModel(out: DrawLists, cam: CameraView, row: number, p: Model
   P3[1] = p.baseY;
   P3[2] = p.floor;
   P3[3] = p.shadow;
-  out.entities.add("model", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3, p.anim2).depth = true;
+  out.entities.add(modelShader(row), quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3, p.anim2).depth = true;
 }
 
 const rest = placeOf();
@@ -160,7 +161,7 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
     P3[1] = y;
     P3[2] = floor;
     P3[3] = 0;
-    out.entities.add("model", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, undefined, P3, NO_ANIM2).depth = true;
+    out.entities.add(modelShader(row), quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, undefined, P3, NO_ANIM2).depth = true;
     return;
   }
   const b = boundsOf(row)!;

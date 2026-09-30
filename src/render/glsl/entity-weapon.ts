@@ -8,21 +8,27 @@
  * shader draws whatever model is in hand with drawModel (render/glsl/model.ts),
  * and the `model` entity shader (entity-model.ts) draws a weapon on the floor.
  *
- * WEAPON_GLSL = these legacy looks, the custom-part dispatch, the model loop
- * built for the hands (MODEL_HELD), and drawHeld (what the off hand holds); the
- * soldier shader draws what is in hand with the loop (entity-soldier-kit.ts
- * drawCarried). MODEL_LOOP is the full loop, for the `model` shader.
+ * weaponGlsl() = the old colours, the model loop built for the hands (MODEL_HELD)
+ * and drawHeld (what the off hand holds) — with the legacy looks and the
+ * custom-part dispatch only in the soldier program that draws custom parts;
+ * the soldier shader draws what is in hand with the loop (entity-soldier-kit.ts
+ * drawCarried). modelLoop() is the full loop, for the `model` shaders.
  */
 import { MODEL_GLSL } from "./model";
 import { MODEL_CUSTOM } from "./model-custom";
 
-export const WEAPON_LEGACY = /* glsl */ `
+/** The old weapons' colours (the off hand's grenade pin reads W_STEEL too: every model program has them). */
+export const WEAPON_COLOURS = /* glsl */ `
 const vec3 W_BLACK = vec3(0.03, 0.032, 0.035);
 const vec3 W_METAL = vec3(0.075, 0.08, 0.085);
 const vec3 W_STEEL = vec3(0.5, 0.52, 0.55);
 const vec3 W_TAN = vec3(0.4, 0.31, 0.19);
 const vec3 W_WOOD = vec3(0.34, 0.16, 0.06);
 const vec3 W_OLIVE = vec3(0.17, 0.2, 0.1);
+`;
+
+/** The legacy looks' hand-written GLSL (custom parts 1–8), for the programs that draw custom parts. */
+export const WEAPON_LEGACY = /* glsl */ `
 
 /** Rounded bar from x0 to x1 (half-width w0 at x0 tapering to w1), across y centred on y0; x: distance, yz: normal xy. */
 vec3 bar(vec2 q, float x0, float x1, float w0, float w1, float y0) {
@@ -155,22 +161,28 @@ void drawGrenade(inout Surf s, int kind, vec3 c, float yaw, float px) {
 
 /**
  * The model loop for the `model` entity shader: every primitive met in full (solid parts in 3D), every finish's
- * texture. Needs SOLDIER_PRELUDE before it.
+ * texture. Needs SOLDIER_PRELUDE before it. `custom`: with the custom parts (the legacy looks, render/glsl/model.ts
+ * drawCustom): only the `model-custom` program has them (FXC, ANGLE's D3D compiler, took twice as long with them in
+ * every model program, and no shipped item is drawn with one: client/looks/model-custom.ts).
  */
-export const MODEL_LOOP = /* glsl */ `${WEAPON_LEGACY}
-${MODEL_CUSTOM}
+export function modelLoop(custom: boolean): string {
+  return /* glsl */ `${WEAPON_COLOURS}
+${custom ? `#define MODEL_CUSTOM_PARTS\n${WEAPON_LEGACY}\n${MODEL_CUSTOM}` : ""}
 ${MODEL_GLSL}`;
+}
 
 /**
  * What the soldier shader includes: the loop built lean (MODEL_HELD — solid parts met as their impostors, no fine
  * noise: the full code would cost the whole soldier program registers, and from above a held gun's parts are their
- * footprints), and what the off hand holds.
+ * footprints), and what the off hand holds. `custom`: with the custom parts (the `soldier-custom` program only).
  */
-export const WEAPON_GLSL = /* glsl */ `${WEAPON_LEGACY}
-${MODEL_CUSTOM}
+export function weaponGlsl(custom: boolean): string {
+  return /* glsl */ `${WEAPON_COLOURS}
+${custom ? `#define MODEL_CUSTOM_PARTS\n${WEAPON_LEGACY}\n${MODEL_CUSTOM}` : ""}
 #define MODEL_HELD
 ${MODEL_GLSL}
 
 /** What the off hand holds (what: MAG_STATE — 1 the model's magazine, 3 a shell, 4 a pin). */
 void drawHeld(inout Surf s, int row, float what, vec3 hand, float yaw, float px) { drawHeldModel(s, row, what, hand, yaw, px); }
 `;
+}
