@@ -305,6 +305,12 @@ export interface MeleeAction {
   readonly push?: number;
   /** How far bots hear it swung (m: a chainsaw's scream). Absent: silent, as a knife. */
   readonly heard?: number;
+  // appended (Phase 4: the taser's drive stun)
+  /**
+   * A taser's contacts driven into what it strikes: its damage is the current's (sim/damage/stun.ts), and a soldier
+   * it strikes is stunned this long (s) unless it resists. Absent: a blow.
+   */
+  readonly stun?: number;
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
@@ -616,4 +622,11 @@ export interface BotHints {
    * only when it has cooled to `to` — it never lets it lock (sim/bots.ts).
    */
   readonly cool?: { readonly from: number; readonly to: number };
+  // appended (Phase 4: the taser)
+  /**
+   * The status its Fire doses (a taser's stun): a bot takes it up over its guns against a foe within its `fireRange`
+   * that the status can still take, and fires; a foe already under it — or resisting it (numb) — it finishes with its
+   * guns or its blade (sim/bot-stun.ts). Such an item is never one of its guns otherwise.
+   */
+  readonly stuns?: StatusId;
 }

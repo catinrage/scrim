@@ -25,6 +25,7 @@ import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
 import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
 import { DRONE_ICONS, DRONE_ITEM_LOOKS } from "./drone/looks";
+import { TASER_ICONS, TASER_LOOKS, TASER_PROJECTILE_LOOKS } from "./taser/looks";
 import { VEHICLE_ICONS } from "./vehicles/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
@@ -64,6 +65,10 @@ ITEM_LOOKS.add(...LASER_LOOKS);
 // appended (Phase 7: the drone, client/looks/drone/)
 ICONS.add(...DRONE_ICONS);
 ITEM_LOOKS.add(...DRONE_ITEM_LOOKS);
+// appended (Phase 4: the taser, client/looks/taser/): the taser, its probes in flight
+ICONS.add(...TASER_ICONS);
+ITEM_LOOKS.add(...TASER_LOOKS);
+PROJECTILE_LOOKS.add(...TASER_PROJECTILE_LOOKS);
 // appended (Phase 8: the vehicles' icons, by their VEHICLES ids: client/looks/vehicles/looks.ts)
 ICONS.add(...VEHICLE_ICONS);
 

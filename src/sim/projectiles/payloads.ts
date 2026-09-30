@@ -12,6 +12,8 @@
  * - **none** — nothing.
  * - **portal** — a portal opens where it struck a wall face (the portal gun:
  *   sim/portals/place.ts); anywhere else it fizzles.
+ * - **stun** — a taser's current through the body its probes struck
+ *   (sim/damage/stun.ts); no body, nothing.
  */
 import { startArea } from "../areas/area";
 import type { SimContext } from "../context";
@@ -19,6 +21,7 @@ import type { ItemId } from "../items/types";
 import { blast } from "./blast";
 import { popFlash } from "./flash";
 import { placePortal } from "../portals/place";
+import { probesStruck } from "../damage/stun";
 import type { AreaPayload, PayloadDef, PayloadKind } from "./types";
 
 /**
@@ -42,6 +45,9 @@ export interface PayloadSource {
   // appended (Phase 5: the launchers)
   /** What went off, when it is a projectile: its definition (a rocket, a 40 mm round; the client's look sizes its blast). */
   readonly def?: string;
+  // appended (Phase 4: the taser)
+  /** The body it struck (a soldier's or a body entity's id), when it went off striking one (absent: none). */
+  readonly body?: number;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
@@ -58,6 +64,8 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   area,
   none: () => {},
   portal: placePortal,
+  // appended (Phase 4: the taser)
+  stun: probesStruck,
 };
 
 /** Set `payload` off at `at`. */

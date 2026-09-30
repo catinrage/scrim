@@ -73,4 +73,23 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     cleansedBy: [],
     blockedBy: [],
   },
+  // appended (Phase 4: the taser, content/taser.ts) Tased: the current locks every muscle — down on its knees,
+  // convulsing, it can't move, turn, fire or throw while it lasts (a probe hit 3 s, a drive stun 1.5 s: the dose names
+  // its hold). No second stun reaches it meanwhile, and as it ends it goes numb for 2.5 s, when none reaches it either:
+  // nobody is chain-stunned forever.
+  {
+    id: "stunned",
+    stack: "max",
+    maxAmount: 1,
+    hold: 3,
+    decay: 0,
+    keepOnDeath: false,
+    cleansedBy: [],
+    blockedBy: [],
+    holds: true,
+    blocks: ["stunned"],
+    then: { status: "numb", hold: 2.5 },
+  },
+  // Numb after a stun: the nerves do not answer another for a moment (a stun's dose does nothing).
+  { id: "numb", stack: "refresh", maxAmount: 1, hold: 2.5, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [], blocks: ["stunned"] },
 ];

@@ -11,14 +11,16 @@
  * to the next pulse — through `applyDamage` (hooks, resistance, armour),
  * credited to whoever dosed it, as its own damage type, from its source. One
  * that heals (a heal over time, P3c's `mending`) gives its whole points back
- * the same way, through `heal`.
+ * the same way, through `heal`. One that leaves another behind as it fades
+ * (`then`: a stun leaves its bearer numb) doses it once the bearer's
+ * statuses have ticked.
  */
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { applyDamage } from "./damage";
 import { heal } from "./heal";
-import type { StatusBearer } from "./status";
+import { applyStatus, type StatusBearer } from "./status";
 import type { StatusInstance } from "./types";
 
 /** A bearer as the phase sees it: where it is and which way it faces (a status's blow travels back from its front). */
@@ -41,6 +43,7 @@ export function stepStatuses(ctx: SimContext): void {
 
 function tickBearer(ctx: SimContext, bearer: Placed, facing: number): void {
   const list = bearer.status;
+  following.length = 0;
   for (let i = 0; i < list.length; ) {
     const inst = list[i]!;
     pulse(ctx, bearer, inst, facing);
@@ -53,8 +56,17 @@ function tickBearer(ctx: SimContext, bearer: Placed, facing: number): void {
     }
     list.splice(i, 1);
     ctx.emit("statusEnd", { targetId: bearer.id, status: inst.id, reason: "faded" });
+    // What it leaves behind as it fades (a stun: numb), dosed once every status has ticked.
+    if (STATUSES.get(inst.id).then) following.push(inst);
+  }
+  for (const inst of following) {
+    const then = STATUSES.get(inst.id).then!;
+    applyStatus(ctx, bearer, then.status, 1, { source: inst.source, by: inst.by, hold: then.hold });
   }
 }
+
+/** Statuses that faded this tick and leave another behind (`StatusDef.then`); reused. */
+const following: StatusInstance[] = [];
 
 /** Its damage for this tick, if it deals any: a pulse every `pulse` s, in whole points, the fraction carried. */
 function pulse(ctx: SimContext, bearer: Placed, inst: StatusInstance, facing: number): void {

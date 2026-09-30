@@ -89,6 +89,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   vehicleState: { entityId: 60, def: "humvee", state: 2, x: 15, y: 5 },
   vehicleCrash: { entityId: 60, def: "humvee", x: 15, y: 5, speed: 9, what: "wall", with: -1 },
   vehicleWrecked: { entityId: 60, def: "humvee", x: 15, y: 5, angle: 0, by: ME, source: "rpg7" },
+  tase: { soldierId: ME, targetId: 2, item: "taser", x: 4, y: 5, z: 1.1, hold: 3, probes: true },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -174,6 +175,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   vehicleState: ["ignite"],
   vehicleCrash: ["crash"],
   vehicleWrecked: ["wreck"],
+  tase: ["taser"],
 };
 
 describe("sim events → sound cues", () => {

@@ -65,4 +65,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // light, its sparks and scorch); its pulses burn a body as a stream, without a slap or a tick each (its sizzle is the
   // beam's loop, audio/beam-loops.ts).
   beam: { muzzleSparks: 0, pellets: false, strike: "none", continuous: true },
+  // (Phase 4) A taser: its probes and their wires (client/systems/taser.ts draws them, the current's arcs, the confetti);
+  // its jolt is heard as the taser's own clacks (audio/synth-taser.ts), no round's slap.
+  taser: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

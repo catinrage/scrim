@@ -530,6 +530,14 @@ export interface SimEventMap {
    * and a wreck (`entity`) takes its place. `by` who is credited (-1: nobody), with `source`.
    */
   vehicleWrecked: { entityId: number; def: string; x: number; y: number; angle: number; by: number; source: string };
+  // appended (Phase 4: the taser, sim/damage/stun.ts)
+  /**
+   * A taser's current went into body `targetId` (a soldier, or a body entity) at (x, y, z): its probes struck it
+   * (`probes`: their wires run back to `soldierId`, the shooter) or its contacts were driven into it (a drive stun).
+   * `hold`: how long the stun holds it (s; 0: it did not take — no soldier, stunned already, numb after one, a
+   * shield's plate in the way, or the jolt killed it).
+   */
+  tase: { soldierId: number; targetId: number; item: string; x: number; y: number; z: number; hold: number; probes: boolean };
 }
 
 export type SimEventType = keyof SimEventMap;

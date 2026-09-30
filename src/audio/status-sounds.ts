@@ -6,6 +6,7 @@
  * - fire's crackle ("crackle") at every burning body within earshot, a burst
  *   of pops every 0.18–0.3 s;
  * - a cough ("cough") from a gassed body every 1.2–2.6 s;
+ * - a taser's clacks ("zap") at every stunned body, bursts of five back to back;
  * - the local player's heart ("heartbeat"), in the head, while a wound bleeds
  *   it, quickening and louder as its health falls;
  * - the local player's breath through its gas mask ("breath" in, then out),
@@ -27,14 +28,16 @@ import { makeCue, type Cue } from "./cues";
 const EARSHOT = 28;
 /** A breath in, the pause, a breath out, the pause: one cycle (s). */
 const BREATH = { in: 1.35, gap: 0.25, out: 1.5, rest: 0.6 };
+/** A stunned body's zap: one burst of the taser's clacks, five at 19 a second (s), played back to back. */
+const ZAP = 5 / 19;
 /** The heart's beats a second at full health and at none (a wound bleeding), and the health below which it is heard. */
 const HEART = { calm: 1.1, racing: 2.3, below: 75 };
 
 type Play = (cue: Cue) => void;
 
 export class StatusSounds {
-  /** Each body's next crackle and cough (real s from now), by soldier id. */
-  private readonly next = new Map<number, { crackle: number; cough: number }>();
+  /** Each body's next crackle, cough and zap (real s from now), by soldier id. */
+  private readonly next = new Map<number, { crackle: number; cough: number; zap: number }>();
   private breath = 0;
   private breathing = false;
   private beat = 0;
@@ -54,10 +57,17 @@ export class StatusSounds {
       let timers = this.next.get(s.id);
       for (const inst of s.status) {
         const sound = statusLookOf(inst.id)?.sound;
-        if (sound !== "crackle" && sound !== "cough") continue;
+        if (sound !== "crackle" && sound !== "cough" && sound !== "zap") continue;
         timers ??= this.timers(s.id);
         timers[sound] -= dt;
         if (timers[sound] > 0) continue;
+        if (sound === "zap") {
+          // A taser's current: its clacks back to back, a burst of five at 19 a second (audio/synth-taser.ts).
+          timers.zap += ZAP;
+          if (timers.zap <= 0) timers.zap = ZAP;
+          play(makeCue("taser", s.x, s.y, { z: 0.9, variant: "zap", local: s === me, source: s.id }));
+          continue;
+        }
         timers[sound] = sound === "crackle" ? 0.18 + Math.random() * 0.12 : 1.2 + Math.random() * 1.4;
         play(makeCue(sound, s.x, s.y, { z: 1.4, gain: sound === "crackle" ? clamp(inst.amount, 0.3, 1) : 1, local: s === me, source: s.id }));
       }
@@ -66,8 +76,9 @@ export class StatusSounds {
     this.breathe(me, dt, play);
   }
 
-  private timers(id: number): { crackle: number; cough: number } {
-    const t = { crackle: 0, cough: 0.4 + Math.random() };
+  private timers(id: number): { crackle: number; cough: number; zap: number } {
+    // (The zap's first burst waits for the jolt's own: the `tase` cue.)
+    const t = { crackle: 0, cough: 0.4 + Math.random(), zap: 0.3 };
     this.next.set(id, t);
     return t;
   }

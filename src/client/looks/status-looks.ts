@@ -81,7 +81,7 @@ export interface ScreenLook {
 }
 
 /** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's). */
-export type StatusSoundId = "crackle" | "cough" | "heartbeat";
+export type StatusSoundId = "crackle" | "cough" | "heartbeat" | "zap";
 
 export interface StatusLook {
   readonly id: StatusId;

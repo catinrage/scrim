@@ -9,7 +9,7 @@
  * barrels and vehicles). Content fills these shapes; code never names a
  * projectile.
  */
-import type { AreaId, ProjectileId } from "../items/types";
+import type { AreaId, DamageTypeId, ProjectileId } from "../items/types";
 import type { PortalPayload } from "../portals/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
@@ -70,9 +70,11 @@ export interface SkipDef {
  * What sets it off besides its fuse: nothing ("fuse": HE, flashbangs), coming
  * to rest ("rest-or-fuse": smoke), striking anything once armed ("impact":
  * walls, floors, roofs, props and bodies — rockets, shells, 40 mm rounds, a
- * Molotov's bottle), or a detonator ("command": a satchel, later).
+ * Molotov's bottle), or a detonator ("command": a satchel, later). Appended
+ * (Phase 4: the taser): striking a body once armed ("body": a taser's
+ * probes) — anything else ends its flight, and it drops, spent.
  */
-export type TriggerKind = "fuse" | "impact" | "rest-or-fuse" | "command";
+export type TriggerKind = "fuse" | "impact" | "rest-or-fuse" | "command" | "body";
 
 export interface ProjectileDef {
   /** "he", "flash", "smoke"; later "molotov", "40mm-he", "rpg-rocket", "mortar-he" … */
@@ -104,6 +106,12 @@ export interface ProjectileDef {
   readonly payload: PayloadDef;
   /** s before it strikes to announce it (`incoming`: a mortar's whistle, an RPG's warning); none: never. */
   readonly incoming?: number;
+  // appended (Phase 4: the taser's probes)
+  /**
+   * m of wire it pays out behind it (a taser's probes): once it has flown that far without striking, the wire stops it
+   * and it drops, spent (a dud). Absent: no wire.
+   */
+  readonly tether?: number;
 }
 
 // ------------------------------------------------------------------ payloads
@@ -212,5 +220,16 @@ export interface NoPayload {
 /** A portal opens where it strikes a wall face (the portal gun: sim/portals/place.ts); anywhere else it fizzles. */
 export type { PortalPayload };
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload;
+/**
+ * A taser's current through the body it struck (sim/damage/stun.ts): `damage` of `damageType`, and the stun held
+ * `hold` s — unless the body resists it (stunned already, or numb after a stun). Striking no body, nothing.
+ */
+export interface StunPayload {
+  readonly kind: "stun";
+  readonly hold: number;
+  readonly damage: number;
+  readonly damageType: DamageTypeId;
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload;
 export type PayloadKind = PayloadDef["kind"];

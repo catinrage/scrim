@@ -121,7 +121,7 @@ describe("today's grenades as projectile definitions", () => {
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
     for (const d of PROJECTILES.all) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
-      expect(["blast", "flashbang", "area", "none", "portal"]).toContain(d.payload.kind);
+      expect(["blast", "flashbang", "area", "none", "portal", "stun"]).toContain(d.payload.kind);
       if (d.payload.kind === "area") expect({ id: d.id, area: AREAS.has(d.payload.area) }).toEqual({ id: d.id, area: true });
       expect(Number.isFinite(d.fuse) && (d.fuse >= 0 || d.fuse === -1)).toBe(true);
       expect(d.radius > 0 && d.gravity >= 0 && d.drag >= 0).toBe(true);

@@ -21,6 +21,7 @@ import { flyby, launch } from "./synth-launchers";
 import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import { clang, crash, ignite, wreck } from "./synth-vehicles";
+import { taser } from "./synth-taser";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -102,6 +103,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   crash,
   ignite,
   wreck,
+  // appended (Phase 4: the taser)
+  taser,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

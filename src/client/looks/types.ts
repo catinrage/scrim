@@ -38,9 +38,10 @@ export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "lmg" | "hi
  * gun's belt box (`belt-box`: the feed cover raised, the box off and a full one
  * on, the belt laid in, the cover slammed shut — client/rig/reload-belt.ts); a
  * launcher's round fetched from the back and pushed into its muzzle, the
- * hammer cocked (`muzzle`: client/rig/reload-muzzle.ts).
+ * hammer cocked (`muzzle`: client/rig/reload-muzzle.ts); a taser's cartridge pulled off its front and a fresh one
+ * pushed on (`cartridge`: client/rig/reload-cartridge.ts).
  */
-export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle" | "refuel";
+export type ReloadStyleId = "mag-rifle" | "mag-pistol" | "bolt-right" | "shell-tube" | "none" | "cylinder" | "belt-box" | "muzzle" | "refuel" | "cartridge";
 /** The action worked after each shot (the rig's keys and the audio's cycle sound): a pump, a bolt. */
 export type CycleStyleId = "pump" | "bolt";
 /**
@@ -50,9 +51,10 @@ export type CycleStyleId = "pump" | "bolt";
  * `launcher`: the flash, the backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy`
  * (an ammo box put down), `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it
  * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
- * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own).
+ * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own); `taser` a
+ * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "taser";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -71,8 +73,11 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder" | "cover";
 export type ToggleStyleId = "selector" | "suppressor" | "shield";
 /** How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead chop, a shield's shove. */
 export type SwingStyleId = "knife" | "machete" | "bash";
-/** What a swing sounds like (audio/synth-melee.ts): a knife's whoosh, a machete's heavier sweep, a shield's shove. */
-export type SwingSoundId = "knife" | "machete" | "bash";
+/**
+ * What a swing sounds like (audio/synth-melee.ts): a knife's whoosh, a machete's heavier sweep, a shield's shove; a
+ * taser's arc across its electrodes (a drive stun: audio/synth-taser.ts).
+ */
+export type SwingSoundId = "knife" | "machete" | "bash" | "arc";
 
 /** What a charge sounds like as it builds: a revolver's hammer drawn back. */
 export type ChargeSoundId = "hammer";
@@ -80,7 +85,7 @@ export type ChargeSoundId = "hammer";
  * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
  * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
  */
-export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar";
+export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
 /**
@@ -488,6 +493,35 @@ export interface ItemLook {
   // appended (Phase 4: the laser rifle)
   /** A beam's look (the `beam` fire style). */
   readonly beam?: BeamLook;
+  // appended (Phase 4: the taser)
+  /** Its probes' wires and the current's arcs (the `taser` fire style: client/systems/taser.ts). */
+  readonly wires?: WireLook;
+  /** Its Alt's blow is the gun thrust forward in both hands (a taser's drive stun: rig/thrust.ts), not a swing. */
+  readonly thrust?: boolean;
+}
+
+/**
+ * A taser's wires and current (the `taser` fire style: client/systems/taser.ts): two thin wires from the cartridge to
+ * its probes — in flight, then to the body they struck while its stun holds, the current's arcs crackling blue-white
+ * at the probes, then lying slack on the floor a while.
+ */
+export interface WireLook {
+  /** The wire's albedo (linear: lacquered copper) and its half width as drawn (m: about a pixel at play zoom). */
+  readonly color: RGB;
+  readonly width: number;
+  /** How far a wire sags at its middle (m, over a taut 6 m: less as it shortens). */
+  readonly sag: number;
+  /** The current's arcs (HDR: blue-white), the light they throw (HDR) and how far (m). */
+  readonly arc: RGB;
+  readonly light: RGB;
+  readonly reach: number;
+  /** Seconds the wires lie on the floor once they drop, and the confetti tags a cartridge throws out as it fires. */
+  readonly linger: number;
+  readonly tags: number;
+  /** Camera kick back along the shot (m) and shake trauma, for the local player; the spent cartridge's albedo (linear). */
+  readonly kick: number;
+  readonly shake: number;
+  readonly cartridge: RGB;
 }
 
 /**
