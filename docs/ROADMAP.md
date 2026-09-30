@@ -476,7 +476,35 @@ run in parallel.
   comes up ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
 
 ### Phase 5 — Explosives, throwables, deployables
-- [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
+- [x] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades) — as data on P4's
+  projectiles (`content/arsenal/launchers.ts`): the **RPG-7** (heavy, key 5, 7 kg; one PG-7V in the tube, two spare,
+  a 3 s reload at the muzzle: the rocket fetched off the back and pushed in, the hammer cocked) fires a rocket on the
+  rocket motion — 35 m/s out of the tube, its motor to 125 m/s in half a second, a slight wobble, its fins holding it
+  up against 0.9 of gravity (`ThrustDef.lift`: fired level at chest height it meets nothing of the floor within
+  30 m) — armed after 2 m (point-blank a dud that drops), self-destructing after 4.5 s, and on impact a big anti-tank
+  blast (150 out to 5.5 m, penetration 0.95: it beats a tank's side; full damage to the wall tiles it reaches, for
+  when walls break). Its **backblast** is real (`sim/items/backblast.ts`): a 6 m cone of hot gas behind the tube
+  that hurts, shoves and deafens whoever stands in it — teammates as friendly fire allows (shoved either way) —,
+  shielded by walls, and a wall within 3 m behind throws it back at the shooter (up to 55 and a shove forward; low
+  cover under the tube does not). The **M32 MGL** (heavy, 6 kg; a six-round cylinder, semi-automatic, loaded a round
+  at a time — a press with a round in cuts the reload short and fires) lobs 40 mm HE rounds at 32 m/s on the low arc
+  solved for the aim point (1.8 m high at 30 m, 100 m at most), armed after 5 m (a dud bounces off harmlessly), a
+  medium blast on impact (80 out to 3.2 m). Bots use them (`sim/bot-launchers.ts`, `BotHints.minRange`/`splash`):
+  taken up over the rifle against two or more foes within the blast or one behind cover, never point-blank (the
+  sidearm then), never with a wall or a friend behind the tube (a step forward off the wall first). Looks: the RPG-7
+  of parts (the dark tube and its flared venturi, varnished birch heat shields, bakelite grips, the PGO-7 on its
+  bracket, the PG-7V's olive arrowhead — gone from the mouth once fired, in the hands and on the floor: the look's
+  `showsLoad`), the M32 (the fat parkerised cylinder and its flutes, the railed handguard, the reflex sight, FDE
+  furniture), the rocket in flight (its fins spring out after 0.045 s; it spins) and the 40 mm round
+  (`PROJECTILE_LOOKS`, drawn along their flight: `renderers/flying.ts`); the launch (a flash and a ball of fire, a
+  shadowed light, smoke rolling off the muzzle: `effects-launchers.ts`), the backblast's cloud of dust and grey smoke
+  born big and billowing out behind — splashing off a wall and engulfing a shooter it is thrown back at —, the
+  rocket's flame, light and exhaust and its long white trail laid every 16 cm that swells, lingers 7 s and drifts on
+  the wind, the 40 mm's faint wake, and blasts sized by what went off (`BlastLook`: the RPG's a third bigger than an
+  HE, the 40 mm's three quarters); sounds (`synth-launchers.ts`): the RPG's whoosh-bang, a rocket tearing past the
+  listener (`audio/flyby.ts`), the M32's thunk and the cylinder's click, their reloads, blasts by size; icons. One of
+  each on Dust Valley (the M32 at the supply dump, the RPG under the raiders' armoury portico). Tests
+  `sim-launchers`, `sim-backblast`, `sim-bot-launchers`, `looks-launchers`; scenario `arsenal-launchers`
 - [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
   - [x] Flare: a grenade (key 4) struck (its fizz) and thrown lit — burning in the air, a light and sparks — that
     burns 40 s where it comes to rest (the areas' `flare`: its flickering red shadowed light, sparks and red smoke on
