@@ -28,13 +28,13 @@ const BANDAGE: ModelDef = {
   anchors: handGeometry(-0.03, 0.09, 0.03),
   rest: { roll: 0 },
   parts: [
-    tube(-0.038, 0.038, { mat: "cloth", r: 0.027, solid: true, bevel: 0.008, detail: "ribs", n: 9, turn: { yaw: Math.PI / 2 } }),
+    tube(-0.045, 0.045, { mat: "cloth", r: 0.031, solid: true, bevel: 0.009, detail: "ribs", n: 10, turn: { yaw: Math.PI / 2 } }),
     // The paper band round its middle, and the roll's hollow core showing at its ends.
-    tube(-0.009, 0.009, { mat: "paint-olive", r: 0.0275, solid: true, bevel: 0.002, turn: { yaw: Math.PI / 2 } }),
-    disc(P(0, 0.0385, 0), { mat: "rubber", r: 0.007, turn: { roll: Math.PI / 2 } }),
-    disc(P(0, -0.0385, 0), { mat: "rubber", r: 0.007, turn: { roll: Math.PI / 2 } }),
+    tube(-0.01, 0.01, { mat: "paint-olive", r: 0.0315, solid: true, bevel: 0.002, turn: { yaw: Math.PI / 2 } }),
+    disc(P(0, 0.0455, 0), { mat: "rubber", r: 0.008, turn: { roll: Math.PI / 2 } }),
+    disc(P(0, -0.0455, 0), { mat: "rubber", r: 0.008, turn: { roll: Math.PI / 2 } }),
     // The loose tail: a strip unrolled forward over the hand, its end frayed a little narrower.
-    box(0.012, 0.095, { mat: "cloth", w: 0.021, w1: 0.018, z: 0.022, detail: "ribs", n: 5, turn: { pitch: -0.28 } }),
+    box(0.014, 0.13, { mat: "cloth", w: 0.026, w1: 0.022, z: 0.026, detail: "ribs", n: 6, turn: { pitch: -0.24 } }),
   ],
 };
 

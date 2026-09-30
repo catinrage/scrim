@@ -19,6 +19,8 @@ import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys, type NumKeys } from "./keys";
 import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, shotCycle, type ActionLayer, type GunOffset } from "./reloads";
 import { hammerBack, shownMode, suppressorLayer, type ToggleAction } from "./toggle";
+import { holdOf } from "./holds";
+import { kitLayer, type KitAction } from "./kit-hands";
 
 export interface ReloadAction {
   stage: ReloadStage;
@@ -43,9 +45,12 @@ export interface ActionState {
   charge: { at: number; item: ItemId } | null;
   /** A toggle's channel under way (a suppressor screwed on or off). */
   toggle: ToggleAction | null;
+  // appended (Phase 6: equipment)
+  /** A channel on the kit under way (a bandage wound, a medkit, a crate set down, a mask, goggles: rig/kit-hands.ts). */
+  kit: KitAction | null;
 }
 
-export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null, charge: null, toggle: null });
+export const createActions = (): ActionState => ({ reload: null, shot: null, draw: null, melee: null, pin: null, thrown: null, charge: null, toggle: null, kit: null });
 
 /** What the action layer decides this frame. */
 export interface ActionPose extends ActionLayer {
@@ -55,6 +60,9 @@ export interface ActionPose extends ActionLayer {
   twist: number;
   /** The mode the model shows, when an action says (a can coming off or going on); absent: the item's own. */
   mode?: number;
+  // appended (Phase 6)
+  /** Down on one knee for it (a crate set down: rig/kit-hands.ts), 0..1: the rig crouches at least this far. */
+  kneel: number;
 }
 
 /** Fraction of a switch spent lowering the old weapon. */
@@ -79,7 +87,7 @@ function blendOffsetTo(out: GunOffset, a: GunOffset, b: GunOffset, k: number): G
 const copyOffset = (out: GunOffset, o: GunOffset): GunOffset => blendOffsetTo(out, o, o, 0);
 
 /** A new, empty action pose: the rig keeps one and hands it to `actionLayer` every frame. */
-export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0 });
+export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0, kneel: 0 });
 
 /** `out` takes what a layer does (as `{ ...out, ...layer }` would, its gun offset copied in). */
 function takeLayer(out: ActionPose, l: ActionLayer): ActionPose {
@@ -245,6 +253,7 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   out.right = null;
   out.twist = 0;
   out.mode = undefined;
+  out.kneel = 0;
   // Switching: lower the old weapon, swap, raise the new one.
   const d = st.draw;
   if (d && now < d.at + d.dur) {
@@ -275,6 +284,17 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
       out.mode = shownMode(tg, u, ITEMS.find(tg.item)?.modes?.length ?? 1);
       return out;
     }
+  }
+  // A channel on the kit (Phase 6): the hands wind a bandage, open a medkit, set a crate down, pull a mask on, tip
+  // goggles down (rig/kit-hands.ts), as the channel's look says.
+  const kt = st.kit;
+  if (kt && now < kt.at + kt.dur) {
+    const u = Math.min(1, Math.max(0, now - kt.at) / Math.max(kt.dur, 1e-3));
+    const look = lookOf(inHand);
+    const layer = kitLayer(kt, u, look && !holdOf(look).inHand ? (anchorsOf(look.model)?.support ?? null) : null);
+    takeLayer(out, layer);
+    out.kneel = layer.kneel;
+    return out;
   }
   // A charge building: the hammer comes back with it (the model's action channel).
   const ch = st.charge;

@@ -28,9 +28,14 @@ export interface StatusChip {
   readonly color: string;
   /** Seconds until it is gone (its hold, then its fade). */
   readonly left: number;
-  /** How much of it there is (bleeding's stacks). */
+  /** How much of it there is. */
   readonly amount: number;
+  /** Its stacks, when it stacks as doses add up (bleeding: 1..3); 0 when it does not. */
+  readonly stacks: number;
 }
+
+/** A status whose doses add up to a few (bleeding's three) shows its stacks; a rate (a heal over time's) does not. */
+const STACK_LIMIT = 5;
 
 /** Seconds a status instance has left: its hold, then its amount fading at its decay (a decay of 0 ends it with the hold). */
 export function statusLeft(id: string, amount: number, hold: number): number {
@@ -45,7 +50,9 @@ export function statusChips(s: Pick<Soldier, "status" | "alive">): StatusChip[] 
   for (const inst of s.status) {
     const look = statusLookOf(inst.id);
     if (!look?.hud || inst.amount <= 0.01) continue;
-    out.push({ id: inst.id, icon: look.icon, label: look.label, color: look.color, left: statusLeft(inst.id, inst.amount, inst.hold), amount: inst.amount });
+    const def = STATUSES.find(inst.id);
+    const stacks = def && def.stack === "add" && def.maxAmount <= STACK_LIMIT ? Math.round(inst.amount) : 0;
+    out.push({ id: inst.id, icon: look.icon, label: look.label, color: look.color, left: statusLeft(inst.id, inst.amount, inst.hold), amount: inst.amount, stacks });
   }
   return out;
 }
@@ -142,8 +149,7 @@ export class StatusRow {
       c.total = Math.max(c.total, s.left);
       this.w.prop(c.node, "--left", clamp01(s.left / Math.max(c.total, 1e-3)).toFixed(3));
       this.w.text(c.time, s.left >= 10 ? s.left.toFixed(0) : s.left.toFixed(1));
-      const stacks = Math.round(s.amount);
-      this.w.text(c.count, stacks > 1 ? `×${stacks}` : "");
+      this.w.text(c.count, s.stacks > 1 ? `×${s.stacks}` : "");
     }
   }
 }
