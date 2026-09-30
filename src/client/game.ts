@@ -35,6 +35,7 @@ import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
+import { aimAtMine } from "./aim-deployed";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 import { darkness } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
@@ -456,7 +457,10 @@ export class Game implements ClientContext {
     if (me) {
       const dx = this.aimPoint.x - me.x;
       const dy = this.aimPoint.y - me.y;
-      const aim = { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
+      // A gun with the cursor on a mine the player can see: aimed down at it (client/aim-deployed.ts).
+      const input = this.input;
+      const mine = input.mouseInside && !this.aimOverride ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
+      const aim = mine ? { angle: mine.angle, dist: mine.dist, z: mine.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
       if (this.forced) cmd = { ...cmd, ...this.forced };
       // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).

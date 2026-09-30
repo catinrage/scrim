@@ -95,11 +95,11 @@ export const USP_S: ItemDef = pistol({
     armourPierce: 0.505,
   }),
   modes: [
-    { id: "suppressed", tags: ["silenced"], label: "Suppressed" },
+    { id: "suppressed", tags: ["silenced"], label: "Suppressor on" },
     {
       id: "bare",
       tags: [],
-      label: "Unsuppressed",
+      label: "Suppressor off",
       fire: {
         falloff: falloff(0.95),
         spread: spread(0.0045, 0.045, 0.042, 0.13, 0.4),

@@ -240,9 +240,9 @@ describe("who knows where a mine is", () => {
     const sim = rangeSim();
     const s = sapper(sim, "ap-mine", 5, 4.5);
     const m = plant(sim, s, 0, 1.5);
-    const e = enemy(sim, m.x + 8, m.y);
+    const e = enemy(sim, m.x + 4, m.y);
     expect(of(hold(sim, s.id, cmd(), 0.5), "mineSpotted")).toHaveLength(0);
-    e.x = m.x + 3;
+    e.x = m.x + 2;
     const log = hold(sim, s.id, cmd(), 0.5);
     expect(of(log, "mineSpotted")).toEqual([expect.objectContaining({ entityId: m.id, team: 1, by: e.id })]);
     expect(knows(m, 1)).toBe(true);

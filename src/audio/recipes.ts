@@ -11,6 +11,7 @@ import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
 import { charge, toggle } from "./synth-mechanics";
 import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
+import { boom, flare, mine, minePop } from "./synth-deployables";
 import { mortar, whistle } from "./synth-mortar";
 import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { flyby, launch } from "./synth-launchers";
@@ -82,6 +83,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   crackle,
   cough,
   heartbeat,
+  mine,
+  minePop,
+  flare,
+  boom,
   launch,
   flyby,
 };

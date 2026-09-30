@@ -40,10 +40,10 @@ export const PISTOL_SOUNDS: readonly SoundSpec[] = [
   {
     name: "suppressor-usp-s",
     cues: [
-      { at: 0, cue: { name: "toggle", weapon: "usp-s", variant: "turn", amount: 1.2 } },
-      { at: 1.2, cue: { name: "toggle", weapon: "usp-s", variant: "seat" } },
+      { at: 0, cue: { name: "toggle", weapon: "usp-s", variant: "turn", amount: 1.5 } },
+      { at: 1.5, cue: { name: "toggle", weapon: "usp-s", variant: "seat" } },
     ],
     distance: 0.5,
-    seconds: 1.8,
+    seconds: 2.0,
   },
 ];

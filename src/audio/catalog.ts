@@ -8,6 +8,7 @@ import { ARSENAL_SOUNDS } from "./catalog-arsenal";
 import type { Cue, CueName } from "./cues";
 import { PISTOL_SOUNDS } from "./catalog-pistols";
 import { EQUIPMENT_SOUNDS } from "./catalog-equipment";
+import { DEPLOYABLE_SOUNDS } from "./catalog-deployables";
 import { LAUNCHER_SOUNDS } from "./catalog-launchers";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
@@ -137,6 +138,7 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...PISTOL_SOUNDS,
   // Phase 6's equipment in use and P7d's statuses on a body (catalog-equipment.ts).
   ...EQUIPMENT_SOUNDS,
+  ...DEPLOYABLE_SOUNDS,
   // The launchers (Phase 5): their launches, reloads, a rocket passing, their blasts (catalog-launchers.ts).
   ...LAUNCHER_SOUNDS,
 ];
