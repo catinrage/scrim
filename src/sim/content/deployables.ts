@@ -10,15 +10,17 @@
  *   later (a click, a blink). An enemy within a metre sets it off: its
  *   bounding charge pops out of the ground, leaps to waist height in 0.4 s and
  *   bursts there — deadly to ~2.5 m, wounding to 6 m. Hard to see: an enemy
- *   makes it out only within 2.5 m (then its whole team knows it). A round or a
- *   blast sets it off where it lies.
+ *   makes it out only within 2.5 m (then its whole team knows it). A blast
+ *   sets it off where it lies; a round passes it by (the gadgets playtest:
+ *   land mines are not shot clear — the AT mine neither).
  * - **AT mine**: a heavy plate that only a vehicle's weight sets off (900 kg:
  *   a soldier with all it carries weighs about a tenth of that) — a huge blast
  *   that beats any armour (penetration 1) and breaks walls once they break.
  * - **Tripwire**: a claymore-like box stuck low on the wall in front (1.2 s),
  *   its red laser across the corridor to the far wall (9 m at most). An enemy
  *   crossing the beam sets it off: a fan of fragments along the beam and out
- *   of its wall (8 m in a 110° fan; 2.5 m behind and to the sides).
+ *   of its wall (8 m in a 110° fan; 2.5 m behind and to the sides). Its box
+ *   can be shot: a round sets it off.
  * - **Satchel charge**: thrown (or dropped at your feet: aim close) — a canvas
  *   bag that sticks where it lands, and waits. Alt, or V whatever is in hand,
  *   sets off every one of yours: a big blast that hits walls hard.
@@ -97,7 +99,7 @@ export const SATCHEL_BLAST = {
 export const AP_MINE: MineDef = {
   id: "ap-mine",
   mount: "floor",
-  body: { r: 0.12, z0: 0, z1: 0.06, hp: 12, profile: "mine" },
+  body: { r: 0.12, z0: 0, z1: 0.06, hp: 12, profile: "mine", roundsPass: true },
   arm: 2.5,
   trigger: { kind: "proximity", radius: 1 },
   delay: 0.42,
@@ -111,7 +113,7 @@ export const AP_MINE: MineDef = {
 export const AT_MINE: MineDef = {
   id: "at-mine",
   mount: "floor",
-  body: { r: 0.17, z0: 0, z1: 0.08, hp: 45, profile: "mine" },
+  body: { r: 0.17, z0: 0, z1: 0.08, hp: 45, profile: "mine", roundsPass: true },
   arm: 3,
   trigger: { kind: "weight", mass: 900 },
   delay: 0.06,

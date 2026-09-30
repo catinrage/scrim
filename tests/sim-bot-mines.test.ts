@@ -2,13 +2,15 @@
  * Bots and the deployables (ROADMAP Phase 5; sim/bot-mines.ts,
  * sim/bot-grenades.ts): a bot on patrol carrying an AP mine plants one in a
  * choke point — a narrow passage — and walks on (not in the open); a bot
- * whose team knows an enemy mine in its way shoots it clear; one walking past
- * a known mine is pushed wide of it; at night a bot that lost an enemy throws
+ * whose team knows an enemy tripwire in its way shoots it clear (a land mine
+ * it does not: rounds pass it by); one walking past a known mine is pushed
+ * wide of it; at night a bot that lost an enemy throws
  * its flare toward the spot. A bot with none of it thinks as before.
  */
 import { describe, expect, test } from "bun:test";
 import { chokeAt } from "../src/sim/bot-mines";
 import { MINE, mines } from "../src/sim/deployables/mine";
+import { WALL_Z } from "../src/sim/items/deploy";
 import { teamBit } from "../src/sim/deployables/spotting";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -86,11 +88,15 @@ describe("a bot laying a mine", () => {
   });
 });
 
-/** A bot of team 1 patrolling the corridor westward, and an AP mine of team 0's in its way, known to team 1 (or not). */
-function mined(known: boolean): { s: Sim; bot: Soldier; mineId: number } {
+/**
+ * A bot of team 1 patrolling the corridor westward, and a mine of team 0's in its way, known to team 1 (or not): an AP
+ * mine in the middle of the floor, or a tripwire on the north wall, its beam across the corridor.
+ */
+function mined(known: boolean, def: "ap-mine" | "tripwire" = "ap-mine"): { s: Sim; bot: Soldier; mineId: number } {
   const s = sim({ respawnDelay: 999 });
   const owner = addAt(s, 27.5, 1.5, { team: 0, name: "owner", aim: 0, primary: null });
-  const m = MINE.deploy!(s, owner, "ap-mine", { x: 14.5, y: 4.5, z: 0, angle: 0 });
+  const at = def === "tripwire" ? { x: 14.5, y: 3.02, z: WALL_Z, angle: Math.PI / 2 } : { x: 14.5, y: 4.5, z: 0, angle: 0 };
+  const m = MINE.deploy!(s, owner, def, at);
   // Its owner out of the picture (dead, not gone: a soldier who leaves takes its mines with it).
   owner.alive = false;
   owner.hp = 0;
@@ -103,14 +109,23 @@ function mined(known: boolean): { s: Sim; bot: Soldier; mineId: number } {
 }
 
 describe("a mine in a bot's way", () => {
-  test("known to its team, the bot stops and shoots it clear", () => {
-    const { s, mineId } = mined(true);
+  test("a tripwire known to its team: the bot stops and shoots its box clear", () => {
+    const { s, mineId } = mined(true, "tripwire");
     const log = runTicks(s, ticks(6));
     const hits = of(log, "mineHit");
     expect(hits.length).toBeGreaterThan(0);
     expect(of(log, "explode").some((e) => e.grenadeId === mineId)).toBe(true);
-    // Shot, not stepped on: it went off lying (no leap).
+    // Shot, not crossed: its beam never tripped.
     expect(of(log, "mineTrip").filter((e) => e.entityId === mineId)).toHaveLength(0);
+  });
+
+  test("a land mine known to its team is not shot (rounds pass it by): the bot steers wide instead", () => {
+    const { s, bot, mineId } = mined(true);
+    const log = runTicks(s, ticks(6));
+    expect(of(log, "mineHit")).toHaveLength(0);
+    expect(of(log, "shot").filter((e) => e.soldierId === bot.id)).toHaveLength(0);
+    // If it went off, the bot walked into it: never shot.
+    if (of(log, "explode").some((e) => e.grenadeId === mineId)) expect(of(log, "mineTrip").some((e) => e.entityId === mineId)).toBe(true);
   });
 
   test("not known, the bot walks on into it", () => {

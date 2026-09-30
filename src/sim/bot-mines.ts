@@ -12,10 +12,12 @@
  *   after planting one.
  * - **One in the way** (`mineInWay`): a mine of its enemies' that its team
  *   knows of (sim/deployables/spotting.ts), ahead of it and near its way — a
- *   mine it would walk onto, a tripwire's beam it would cross —, it clears: it
- *   stops and shoots it (aimed down at it: `Intent.aimZ`, sim/shot-line.ts),
- *   with a gun and a clear line from its eyes; else it steers wide
- *   (`avoidMines`: pushed away from every one its team knows within reach).
+ *   mine it would walk onto, a tripwire's beam it would cross —, it clears
+ *   when a round can (a tripwire's box: not a land mine, whose body rounds
+ *   pass): it stops and shoots it (aimed at it: `Intent.aimZ`,
+ *   sim/shot-line.ts), with a gun and a clear line from its eyes; else it
+ *   steers wide (`avoidMines`: pushed away from every one its team knows
+ *   within reach).
  *
  * Deterministic and random-free; a bot with no mine and no known mine about
  * thinks exactly as before.
@@ -191,14 +193,16 @@ function segmentsMeet(ax: number, ay: number, bx: number, by: number, cx: number
 }
 
 /**
- * A known enemy mine in the way of `intent`'s move: the bot stops and shoots it, aimed down at it — with a gun in hand
- * and a clear line from its eyes to it (null: none in the way, or it cannot: it steers round instead, `avoidMines`).
+ * A known enemy mine in the way of `intent`'s move that a round can strike (a tripwire's box; rounds pass a land mine
+ * by): the bot stops and shoots it, aimed at it — with a gun in hand and a clear line from its eyes to it (null: none
+ * in the way, or it cannot: it steers round instead, `avoidMines`).
  */
 export function mineInWay(ctx: SimContext, s: Soldier, intent: Intent | null, target: Soldier | null): Intent | null {
   if (!intent || target || s.busy) return null;
   const m = inWay(ctx, s, intent.move.x, intent.move.y);
   if (!m || wieldedDef(s).fire?.kind !== "hitscan") return null;
   const b = MINES.get(m.def).body;
+  if (b.roundsPass) return null;
   const z = m.z + (b.z0 + b.z1) / 2;
   if (!clearLine(ctx.map, s.x, s.y, eyeHeight(s), m.x, m.y, z)) return null;
   const aim = Math.atan2(m.y - s.y, m.x - s.x);
