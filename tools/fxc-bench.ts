@@ -3,7 +3,7 @@
  * and compiled by FXC on the CPU), from WSL, without touching the user's own browser.
  *
  *   bun tools/fxc-bench.ts [--only=entity:soldier,scene] [--hlsl | --translate] [--keep-cache] [--window]
- *   bun tools/fxc-bench.ts --load [--all] [--reload] [--keep-cache] [--query=map=dust-yard]
+ *   bun tools/fxc-bench.ts --load [--all] [--reload] [--shot] [--keep-cache] [--query=map=dust-yard]
  *
  * Serves the game on PORT (default 4455) with the dev-only `/__bench` route, opens
  * `?shaderbench=1` (src/client/boot/shader-bench.ts) in Windows Chrome with a throwaway profile
@@ -15,7 +15,9 @@
  * --load: a real page load instead (`?boot=1&bootpost=…`: the game, the loader's own concurrency) — the time to the
  * first frame and its slowest programs, and with --all the time until every program is built (the background's
  * too). --reload: then the page reloads itself once in the same browser and reports again (Chrome's shader cache as
- * the first load left it: a reload's load); or run it twice with --keep-cache for a browser started again.
+ * the first load left it: a reload's load); or run it twice with --keep-cache for a browser started again. --shot:
+ * also the picture 90 frames after the page plays, written to out/bench/boot-shot-<run>.png (what Windows Chrome
+ * draws: ANGLE on Direct3D 11).
  *
  * Environment: PORT, BENCH_TIMEOUT (s, default 1800), CHROME_EXE (the Windows chrome.exe, as a WSL path), CHROME_FLAGS
  * (more switches for that Chrome, e.g. --gpu-program-cache-size-kb=65536).
@@ -40,8 +42,51 @@ const run = `r${Date.now()}`;
 const load = flag("load");
 const query = load ? new URLSearchParams({ boot: "1", bootpost: run }) : new URLSearchParams({ shaderbench: "1", run });
 if (load && flag("reload")) query.set("bootreload", flag("all") ? "all" : "first-frame");
+if (load && flag("shot")) query.set("bootshot", "90");
 /** The stage that ends a load: the first frame or every program, the reload's when it reloads. */
 const lastStage = `${flag("reload") ? "reload " : ""}${flag("all") ? "all" : "first-frame"}`;
+let shotDone = !flag("shot");
+
+/** The picture the page posted (RGBA, bottom row first, base64) as a PNG. */
+async function writeShot(line: { width?: number; height?: number }): Promise<string> {
+  const { deflateSync } = await import("node:zlib");
+  const w = line.width ?? 0;
+  const h = line.height ?? 0;
+  const b64 = await Bun.file(`${BENCH_FILE.replace(/[^/]*$/, "")}hlsl/boot-shot-${run}.rgba.b64`).text();
+  const px = Buffer.from(b64, "base64");
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const src = (h - 1 - y) * w * 4;
+    for (let x = 0; x < w; x++) px.copy(raw, y * (w * 3 + 1) + 1 + x * 3, src + x * 4, src + x * 4 + 3);
+  }
+  const table = new Uint32Array(256).map((_, k) => {
+    let c = k;
+    for (let j = 0; j < 8; j++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Uint8Array): number => {
+    let c = 0xffffffff;
+    for (const v of buf) c = table[(c ^ v) & 255]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Uint8Array): Buffer => {
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(8 + data.length + 4);
+    out.writeUInt32BE(data.length, 0);
+    td.copy(out, 4);
+    out.writeUInt32BE(crc(td), 8 + data.length);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+  const path = `${BENCH_FILE.replace(/[^/]*$/, "")}boot-shot-${run}.png`;
+  await Bun.write(path, png);
+  return path;
+}
 const only = value("only");
 if (only) query.set("only", only);
 if (flag("translate")) query.set("hlsl", "only");
@@ -64,6 +109,8 @@ interface ProgramRow {
 
 interface Line {
   stage?: string;
+  width?: number;
+  height?: number;
   report?: { firstFrameMs: number | null; programs: { ready: number; total: number; firstFrame: number; allDoneMs: number | null; slowest: ProgramRow[] } };
   run?: string;
   label?: string;
@@ -133,7 +180,11 @@ try {
         const s = (ms: number | null) => (ms === null ? "…" : `${(ms / 1000).toFixed(1)} s`);
         console.log(`${l.stage}: first frame at ${s(l.report.firstFrameMs)} (${p.firstFrame} programs); ${p.ready}/${p.total} built; all at ${s(p.allDoneMs)}`);
         for (const q of p.slowest.slice(0, 12)) console.log(`  ${q.label.padEnd(30)} ${(q.ms / 1000).toFixed(2).padStart(8)} s${q.firstFrame ? "  first frame" : ""}`);
-        if (l.stage === lastStage) finished = true;
+        if (l.stage === lastStage) finished = shotDone;
+      } else if (l.stage === "shot") {
+        console.log(`shot: ${await writeShot(l as { width?: number; height?: number })}`);
+        shotDone = true;
+        finished ||= lines.some((x) => x.stage === lastStage);
       } else if (l.start) console.log(`renderer: ${l.renderer}`);
       else if (l.done) {
         console.log(`done: ${l.totalMs} ms over the programs`);

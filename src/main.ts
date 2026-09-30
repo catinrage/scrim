@@ -14,7 +14,7 @@ import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
-import { benchOptions, pickPrograms, postBootReport, runShaderBench } from "./client/boot/shader-bench";
+import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 
 BOOT.end("modules");
@@ -110,6 +110,9 @@ async function boot(): Promise<void> {
   const bootPost = params.get("bootpost");
   const bootReload = params.get("bootreload");
   if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
+  // `&bootshot=<frames>` (dev): the picture that many frames after the page plays, to the dev server too.
+  const bootShot = Number(params.get("bootshot") ?? 0);
+  if (bootPost && bootShot > 0) postBootShot(r, bootPost, bootShot);
   registerPerfDebug(game, r);
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {

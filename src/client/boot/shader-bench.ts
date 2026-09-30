@@ -210,3 +210,33 @@ export function postBootReport(
   };
   tick();
 }
+
+/** What postBootShot reads of the renderer. */
+interface ShotSource {
+  render(view: never): void;
+  readonly ready: boolean;
+  readonly gl: WebGL2RenderingContext;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * `?bootshot=<frames>` (dev, with `?bootpost=<run>`): `frames` frames after the page plays, the picture as drawn (the
+ * canvas' pixels, RGBA, bottom row first, base64) POSTed to `/__bench`, saved beside the results as
+ * boot-shot-<run>.rgba.b64 — a look at what a real Chrome on Windows draws (tools/fxc-bench.ts --shot).
+ */
+export function postBootShot(r: ShotSource, run: string, frames: number): void {
+  const render = r.render.bind(r);
+  let played = 0;
+  (r as { render(view: never): void }).render = (view: never): void => {
+    render(view);
+    if (!r.ready || ++played !== frames) return;
+    const { gl, width, height } = r;
+    const px = new Uint8Array(width * height * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let bin = "";
+    for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode(...px.subarray(i, i + 0x8000));
+    void post({ run, stage: "shot", width, height, files: { [`boot-shot-${run}.rgba.b64`]: btoa(bin) } });
+  };
+}
