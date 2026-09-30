@@ -206,9 +206,11 @@ export interface ArcPrediction {
  * impact: a bottle), until its first contact, where it goes off — exactly,
  * since it runs the same physics (props included; soldiers, who move, are
  * not). Pure: the client calls it every frame while a grenade is held
- * (sim/projectiles/throw.ts `throwArc`).
+ * (sim/projectiles/throw.ts `throwArc`). With a `gate` (the portal gun's
+ * linked pairs, a prediction's: sim/portals/transit.ts) it goes through
+ * portals as the throw will.
  */
-export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3, untilContact = false): ArcPrediction {
+export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3, untilContact = false, gate: Gate | null = null): ArcPrediction {
   const b: GrenadeBody = { x: launch.x, y: launch.y, z: launch.z, vx: launch.vx, vy: launch.vy, vz: launch.vz, resting: launch.resting };
   const points: ArcPoint[] = [{ x: b.x, y: b.y, z: b.z }];
   const bounces: Contact[] = [];
@@ -216,7 +218,7 @@ export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body:
   const ticks = Math.round(seconds / TICK_DT);
   for (let i = 0; i < ticks && !b.resting; i++) {
     contacts.length = 0;
-    stepGrenadeBody(map, b, body, TICK_DT, contacts);
+    stepGrenadeBody(map, b, body, TICK_DT, contacts, NO_POSTS, gate);
     const first = contacts[0];
     if (untilContact && first) {
       const at = { x: 0, y: 0, z: 0 };

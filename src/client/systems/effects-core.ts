@@ -12,7 +12,7 @@ import { friendly, type Side } from "../../sim/teams/teams";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
-import { TRACER_SOURCES, tracerTime } from "../tracer";
+import { legTime, RoundLegs, TRACER_SOURCES } from "../tracer";
 import { DecalQueue } from "./effects-decals";
 
 /** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
@@ -188,6 +188,8 @@ export class FxEnv {
   readonly nearMiss = new Set<number>();
   /** Where each soldier's last shot left the drawn muzzle (the flash): its bullets' tracers start there. */
   readonly muzzles = new Map<number, { x: number; y: number; z: number }>();
+  /** Rounds on a leg out of a portal (the portal gun, client/tracer.ts): what they strike waits for the way they flew. */
+  readonly legs = new RoundLegs();
   /** When each bullet hole still on a wall was made (effects-impacts keeps them bounded). */
   readonly markTimes: number[] = [];
   /** Full-screen flashes (a blast close by): colour, peak amount, age and life. */
@@ -219,7 +221,7 @@ export class FxEnv {
   /** Seconds until the tracer of `shooterId`'s last shot passes (x, y) (0 for an unknown muzzle). */
   flight(shooterId: number, x: number, y: number): number {
     const m = this.muzzles.get(shooterId);
-    return m ? tracerTime(m.x, m.y, x, y) : 0;
+    return m ? legTime(this.legs.of(shooterId), m.x, m.y, x, y) : 0;
   }
 
   /** Run `show` when that tracer arrives (at once when it is already there): what a bullet strikes shows then, not before. */
@@ -258,6 +260,7 @@ export class FxEnv {
     this.later.length = 0;
     this.nearMiss.clear();
     this.muzzles.clear();
+    this.legs.clear();
     this.markTimes.length = 0;
     this.screenFlashes.length = 0;
     this.captureAfterimage = false;

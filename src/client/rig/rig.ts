@@ -35,7 +35,7 @@ import { blindLayer, easeBlind } from "./blind";
 import { breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
 import { BODY, clonePose, restPose, type LivePose, type RigInput, type RigPose } from "./body";
 import { deathPose, FALL_TIME, type DeathInfo, type FallLay } from "./death";
-import { createGait, gaitPhase, snapGait, stepGait, type Gait, type GaitInput, type GaitPhase } from "./gait";
+import { carryGait, createGait, gaitPhase, snapGait, stepGait, type Gait, type GaitInput, type GaitPhase } from "./gait";
 import { holdOf } from "./holds";
 import { armsInput, armsState, poseArms } from "./rig-arms";
 import { poseLegs } from "./rig-legs";
@@ -151,6 +151,33 @@ export class SoldierRig {
   }
 
   // ------------------------------------------------------------------ events
+
+  /**
+   * Through a portal (the portal gun): carried from (x, y) to (x2, y2) and turned by `turn` — its feet and stride,
+   * its velocity, lean and hips with it, as if the floor had moved under it — neither stood square (a snap) nor
+   * stretched across the jump.
+   */
+  onTransit(x: number, y: number, x2: number, y2: number, turn: number): void {
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    const carry = (px: number, py: number, out: { x: number; y: number }): void => {
+      out.x = x2 + c * (px - x) - s * (py - y);
+      out.y = y2 + s * (px - x) + c * (py - y);
+    };
+    const at = { x: 0, y: 0 };
+    carry(this.lastX, this.lastY, at);
+    this.lastX = at.x;
+    this.lastY = at.y;
+    const turnV = (vx: number, vy: number): [number, number] => [c * vx - s * vy, s * vx + c * vy];
+    [this.vx, this.vy] = turnV(this.vx, this.vy);
+    [this.ax, this.ay] = turnV(this.ax, this.ay);
+    for (const sp of [this.lean, this.flinch, this.headFlinch]) {
+      [sp.x, sp.y] = turnV(sp.x, sp.y);
+      [sp.vx, sp.vy] = turnV(sp.vx, sp.vy);
+    }
+    this.hipYaw += turn;
+    carryGait(this.gait, carry, turn);
+  }
 
   onSpawn(x: number, y: number, aim: number): void {
     this.snap(x, y, aim);

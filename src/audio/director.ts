@@ -42,6 +42,7 @@ import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
+import { RoundLegs, type RoundLeg } from "../client/tracer";
 import { links } from "../sim/portals/transit";
 import { DroneLoops, droneSounds } from "./drone-loops";
 import { VehicleLoops, type VehicleSound } from "./vehicle-loops";
@@ -140,6 +141,8 @@ export class AudioDirector implements CueWorld {
   private readonly lastShot = new Map<number, Voice>();
   /** Each soldier's last muzzle (sim `shot`): impacts sound when the tracer from it arrives. */
   private readonly muzzles = new Map<number, Point>();
+  /** Rounds on a leg out of a portal (the portal gun, client/tracer.ts): what they strike is heard as their tracer gets there. */
+  private readonly legs = new RoundLegs();
   private readonly counts: Record<string, number> = {};
   private readonly clock = new TickClock();
   private readonly gate = new RepeatGate();
@@ -214,6 +217,10 @@ export class AudioDirector implements CueWorld {
     return this.muzzles.get(id) ?? null;
   }
 
+  legOf(id: number): RoundLeg | undefined {
+    return this.legs.of(id);
+  }
+
   // -------------------------------------------------------------------- events
   private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
     this.events++;
@@ -221,11 +228,16 @@ export class AudioDirector implements CueWorld {
     if (type === "leave") {
       this.lastShot.delete((payload as SimEventMap["leave"]).soldierId);
       this.muzzles.delete((payload as SimEventMap["leave"]).soldierId);
+      this.legs.forget((payload as SimEventMap["leave"]).soldierId);
       return;
     }
+    if (type === "bullet") this.legs.onBullet(payload as SimEventMap["bullet"]);
+    // Through a portal (the portal gun): a rocket flies a new way, and may pass the listener after all.
+    if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
       this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
+      this.legs.forget(e.soldierId);
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
     }
@@ -353,6 +365,7 @@ export class AudioDirector implements CueWorld {
     this.core.setMuffle(0);
     this.lastShot.clear();
     this.muzzles.clear();
+    this.legs.clear();
     this.gate.reset();
     this.clock.reset();
   }

@@ -12,7 +12,7 @@
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
 import { BLAST_EXTRAS, casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf, strikesOnAndOn } from "../client/looks";
-import { TRACER_SOURCES, tracerTime } from "../client/tracer";
+import { legTime, TRACER_SOURCES, type RoundLeg } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
@@ -242,6 +242,8 @@ export interface CueWorld {
    * effects show it — not at the instant sim bullet.
    */
   muzzleOf?(soldierId: number): Point | null;
+  /** The leg out of a portal `soldierId`'s last round is on (the portal gun, client/tracer.ts); none: from the muzzle. */
+  legOf?(soldierId: number): RoundLeg | undefined;
 }
 
 /** Chance that a glancing hit whines off. */
@@ -298,7 +300,7 @@ const DRONE_SOUNDS: ReadonlySet<string> = new Set(["launch", "drop", "empty", "d
 function flight(w: CueWorld, shooter: number, source: string, x: number, y: number): number {
   if (!TRACER_SOURCES.has(source)) return 0;
   const m = w.muzzleOf?.(shooter);
-  return m ? tracerTime(m.x, m.y, x, y) : 0;
+  return m ? legTime(w.legOf?.(shooter), m.x, m.y, x, y) : 0;
 }
 
 const HANDLERS: Handlers = {
@@ -578,7 +580,7 @@ const HANDLERS: Handlers = {
     const side = me ? clamp((e.x - me.x) / Math.max(0.2, e.distance), -1, 1) : 0;
     // It whizzes by as its tracer streaks past.
     const m = w.muzzleOf?.(e.shooterId);
-    const delay = m ? tracerTime(m.x, m.y, e.x, e.y) : 0;
+    const delay = m ? legTime(w.legOf?.(e.shooterId), m.x, m.y, e.x, e.y) : 0;
     out.push(cue("whizz", e.x, e.y, { positional: false, local: true, pan: side * 0.7, gain: clamp(1.15 - e.distance, 0.35, 1), amount: e.distance, delay }));
   },
   dryfire(e, w, out) {

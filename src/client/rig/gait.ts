@@ -294,6 +294,28 @@ export function snapGait(g: Gait, x: number, y: number, hipYaw: number, rest: Ga
   g.striding = false;
 }
 
+/**
+ * Carry the gait through a portal (the portal gun): every boot — where it is, and where its swing is from and to —
+ * moved by `carry` (a point by the jump) and turned by `turn`, so the stride goes on out of the other end.
+ */
+export function carryGait(g: Gait, carry: (x: number, y: number, out: { x: number; y: number }) => void, turn: number): void {
+  const at = { x: 0, y: 0 };
+  for (const f of g.feet) {
+    carry(f.x, f.y, at);
+    f.x = at.x;
+    f.y = at.y;
+    carry(f.fromX, f.fromY, at);
+    f.fromX = at.x;
+    f.fromY = at.y;
+    carry(f.toX, f.toY, at);
+    f.toX = at.x;
+    f.toY = at.y;
+    f.yaw += turn;
+    f.fromYaw += turn;
+    f.toYaw += turn;
+  }
+}
+
 /** Where the gait is in its cycle: the swinging foot (-1: both planted) and how far through its swing. */
 export interface GaitPhase {
   foot: -1 | 0 | 1;

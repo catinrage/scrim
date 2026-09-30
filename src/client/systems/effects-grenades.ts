@@ -12,6 +12,7 @@
 import { ITEMS, PROJECTILES } from "../../sim/content";
 import type { ArcPrediction } from "../../sim/projectiles/motion-bounce";
 import { THROW, throwArc } from "../../sim/projectiles/throw";
+import { links, PortalGate, type Link } from "../../sim/portals/transit";
 import { throwHeight } from "../../sim/stance";
 import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { SimEventMap } from "../../sim/events";
@@ -44,21 +45,27 @@ const grenadeLook = (item: ItemId): GrenadeLook | undefined => lookOf(item)?.gre
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: GLOW_KIND.Glow };
 
 /** The last predicted throw and what it was predicted from: while nothing changes it is not run again. */
-const last = { map: null as GameMap | null, x: NaN, y: NaN, z: NaN, aim: NaN, dist: NaN, kind: "", arc: null as ArcPrediction | null };
+const last = { map: null as GameMap | null, pairs: null as readonly Link[] | null, x: NaN, y: NaN, z: NaN, aim: NaN, dist: NaN, kind: "", arc: null as ArcPrediction | null };
+/** The arc's way through the portals (the portal gun): the linked pairs now, announcing nothing. */
+const THROUGH = new PortalGate();
 
-/** The throw of projectile `kind` at the aim point (`dist` m along `aim`) from the soldier's hand (lower crouched): the sim's throwArc, exactly the throw. */
-function predicted(map: GameMap, s: Soldier, kind: string, aim: number, dist: number): ArcPrediction {
+/**
+ * The throw of projectile `kind` at the aim point (`dist` m along `aim`) from the soldier's hand (lower crouched): the
+ * sim's throwArc, exactly the throw — through the linked portals `pairs` as the throw will go.
+ */
+export function predicted(map: GameMap, pairs: readonly Link[], s: Soldier, kind: string, aim: number, dist: number): ArcPrediction {
   const c = last;
   const z = throwHeight(s, THROW.height);
-  if (c.arc && c.map === map && c.x === s.x && c.y === s.y && c.z === z && c.aim === aim && c.dist === dist && c.kind === kind) return c.arc;
+  if (c.arc && c.map === map && c.pairs === pairs && c.x === s.x && c.y === s.y && c.z === z && c.aim === aim && c.dist === dist && c.kind === kind) return c.arc;
   c.map = map;
+  c.pairs = pairs;
   c.x = s.x;
   c.y = s.y;
   c.z = z;
   c.aim = aim;
   c.dist = dist;
   c.kind = kind;
-  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, kind);
+  c.arc = throwArc(map, { x: s.x, y: s.y, aim, aimDist: dist, z }, kind, pairs.length > 0 ? THROUGH.over(pairs) : null);
   return c.arc;
 }
 
@@ -164,7 +171,7 @@ export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   if (!s || fire?.kind !== "throw" || !look || s.drawTimer > 0 || s.actionTimer > 0) return 0;
   const map = ctx.sim.map;
   const aim = Math.atan2(frame.aim.y - s.y, frame.aim.x - s.x);
-  const arc = predicted(map, s, fire.projectile, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
+  const arc = predicted(map, links(ctx.sim.world), s, fire.projectile, aim, Math.hypot(frame.aim.x - s.x, frame.aim.y - s.y));
   const pinned = s.grenadeHold > 0;
   const color = look.arc;
   const strength = pinned ? 1 : 0.4;
