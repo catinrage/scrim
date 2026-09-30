@@ -102,9 +102,11 @@ async function boot(): Promise<void> {
   };
   track();
   window.__echo = createDebugApi(game, report);
-  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built.
+  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built;
+  // `&bootreload=first-frame|all`: then the page reloads itself once and reports again (the shader cache warm).
   const bootPost = params.get("bootpost");
-  if (bootPost) postBootReport(report, bootPost);
+  const bootReload = params.get("bootreload");
+  if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   registerPerfDebug(game, r);
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {

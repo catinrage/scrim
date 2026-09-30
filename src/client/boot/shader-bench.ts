@@ -162,9 +162,33 @@ export async function runShaderBench(
 /**
  * `?bootpost=<run>` (dev): the boot report (client/boot/timeline.ts) POSTed to `/__bench` once the first frame is
  * drawn and again once every program is built (the background's too) — tools/fxc-bench.ts --load reads them: a real
- * cold load on Windows (ANGLE, FXC), timed without anyone reading the page.
+ * cold load on Windows (ANGLE, FXC), timed without anyone reading the page. `reloadAfter` (`?bootreload=first-frame`
+ * or `all`): once that stage is posted, the page reloads itself, once (the same browser, its shader cache as the
+ * first load left it), and the reload posts its stages as "reload first-frame" and "reload all".
  */
-export function postBootReport(read: () => { firstFrameMs: number | null; programs: { allDoneMs: number | null } }, run: string): void {
+export function postBootReport(
+  read: () => { firstFrameMs: number | null; programs: { allDoneMs: number | null } },
+  run: string,
+  reloadAfter: "first-frame" | "all" | null = null,
+): void {
+  const key = `echo-bootreload-${run}`;
+  let again = false;
+  try {
+    again = sessionStorage.getItem(key) === "1";
+  } catch {
+    // (No session storage: no reload.)
+  }
+  const prefix = again ? "reload " : "";
+  const sent = (stage: "first-frame" | "all"): void => {
+    if (reloadAfter !== stage || again) return;
+    try {
+      sessionStorage.setItem(key, "1");
+    } catch {
+      return;
+    }
+    // A moment for the browser to keep what it caches, then the same page again.
+    setTimeout(() => location.reload(), 1000);
+  };
   let sentFirst = false;
   const tick = (): void => {
     let r: ReturnType<typeof read>;
@@ -176,10 +200,10 @@ export function postBootReport(read: () => { firstFrameMs: number | null; progra
     }
     if (!sentFirst && r.firstFrameMs !== null) {
       sentFirst = true;
-      void post({ run, stage: "first-frame", report: r });
+      void post({ run, stage: `${prefix}first-frame`, report: r }).then(() => sent("first-frame"));
     }
     if (sentFirst && r.programs.allDoneMs !== null) {
-      void post({ run, stage: "all", report: r });
+      void post({ run, stage: `${prefix}all`, report: r }).then(() => sent("all"));
       return;
     }
     setTimeout(tick, 500);
