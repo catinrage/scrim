@@ -440,7 +440,10 @@ export interface ItemMode {
   readonly fire?: Partial<HitscanAction>;
   readonly tags: readonly string[];
   // appended (Phase 3: the HUD names the mode in use)
-  /** What the HUD calls it beside the item's name ("Burst", "Suppressed"; none: the item's name alone). */
+  /**
+   * What the HUD calls it: the chip after the item's name, and the callout when the mode changes ("Burst",
+   * "Suppressor off"; none: its id, capitalised).
+   */
   readonly label?: string;
 }
 

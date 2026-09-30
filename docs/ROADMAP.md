@@ -334,7 +334,7 @@ run in parallel.
   fluted steel cylinder ahead of the hand, top rail and walnut grip. Each its own flash, kick, brass (the 5.7's
   long and pale; none from the R8, whose cylinder reload — muzzle up, swung out, the eight empties spilling, a
   speedloader, snapped shut — dumps them) and voice (the Five-SeveN's whip, the Tec-9's crackle, the Deagle's boom,
-  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: "Glock-18 · Burst"). The looks follow
+  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: the chip after the name, "BURST"). The looks follow
   a gun's mode (`ItemLook.modes`, `lookOf(item, mode)`: shots say theirs) — the M4A1-S uses them too
   ([arsenal-pistols](../tests/arsenal-pistols.test.ts),
   [arsenal-pistols-mechanics](../tests/arsenal-pistols-mechanics.test.ts),

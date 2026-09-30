@@ -503,7 +503,8 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   fire style (no sparks, a faint tracer; its look: a small flash, no light). The mechanics sound as the look says
   (`SoundLook.charge`: a revolver's hammer on a charge's start; `toggle`: a selector's click, a can's thread through
   the channel and its seat — `audio/synth-mechanics.ts`); a revolver throws no brass and dumps its empties on its
-  reload (`GunLook.dump`, the `cylinder` reload style); the HUD names a labelled mode (`ItemMode.label`).
+  reload (`GunLook.dump`, the `cylinder` reload style); the HUD names a mode by its label (`ItemMode.label`: the chip after the gun's name; a change of it
+  called out under the crosshair, `ui/mode-callout.ts`).
 - **The inventory** (foundation P3b, `src/sim/items/inventory.ts`, `switching.ts`): a soldier carries item instances
   (`Soldier.items`: `ItemInstance` — its own `uid` from `state.nextItemUid`, `def`, `count` (a stack), `mag`,
   `reserve`, `ammo`, `mode`, `heat`, `spin`, `on`) by category index, then in the order they came; `hand` is the uid

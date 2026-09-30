@@ -2451,7 +2451,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   (`SoundLook.charge` "hammer", `toggle` "selector" / "suppressor": `audio/synth-mechanics.ts`, cues `charge` and
   `toggle` from the `charge`, `busy` and `toggle` events) and hands (`ItemLook.toggle`, `rig/toggle.ts`: a can screwed
   off and stowed or fetched and screwed on; a charge draws a hammer back on the action channel); `ItemMode.label`
-  (the HUD's "Glock-18 · Burst").
+  (the HUD's chip, "BURST"; since the Arsenal polish also the callout under the crosshair as it changes).
 - **What the heavies added** (the M249, the Negev, the M134): one CS2 conversion for every family
   (`content/arsenal/cs2.ts`: `speed`, `falloff`); `SpreadDef.tighten` (after `after` rounds of a burst the standing
   spread and the bloom shrink to `to` over `over` rounds: the Negev's laser — the P3c note's "one optional field");
