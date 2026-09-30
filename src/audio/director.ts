@@ -35,6 +35,7 @@ import { AudioCore, type Voice, type Volumes } from "./engine";
 import { playCue } from "./recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
+import { Flybys } from "./flyby";
 import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
@@ -96,6 +97,8 @@ export class AudioDirector implements CueWorld {
   readonly engines = new EngineLoops(this.core);
   /** Context time of the last frame (the loops' quiet timers). */
   private lastFrame = 0;
+  /** Rockets tearing past the listener (Phase 5). */
+  private readonly flybys = new Flybys();
   localId = -1;
   private readonly weatherMix = emptyWeatherMix();
   private awnings: Point[] = [];
@@ -306,6 +309,7 @@ export class AudioDirector implements CueWorld {
 
   private reset(): void {
     this.statusSounds.clear();
+    this.flybys.reset();
     this.core.stopAll();
     this.deployables.stop();
     this.spins.stopAll();
@@ -360,6 +364,7 @@ export class AudioDirector implements CueWorld {
     this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
+    this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
     this.engines.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, engineVoiceOf);
   }
 

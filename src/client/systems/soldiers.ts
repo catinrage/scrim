@@ -349,6 +349,8 @@ export function soldierSystem(): ClientSystem {
         crouch: s.alive ? interp.z : 0,
         mount: seated,
         sway: up ? swayOf(s) : 0,
+        // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
+        empty: s.alive && s.reloadStage === "idle" && (held(s)?.mag ?? 1) === 0,
         shield: stepMeleeRig(b.melee, s).shield,
         shake: b.melee.shake,
       });

@@ -379,6 +379,7 @@ export class SoldierRig {
     a.inHand = inp.inHand;
     a.mode = inp.mode;
     a.mount = inp.mount ?? null;
+    a.empty = inp.empty ?? false;
     // A riot shield up on the off arm, or slung (rig/shield-arm.ts); a bash thrusts it out.
     this.shieldUp = easeShield(this.shieldUp, inp.shield, dt);
     const bash = this.actions.bash;

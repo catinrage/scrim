@@ -68,6 +68,9 @@ export interface RigInput {
   // appended (P7d: status looks)
   /** How far it sways, dazed (rad: client/systems/status-fx.ts swayOf); 0 or absent: steady. */
   sway?: number;
+  // appended (Phase 5: the launchers)
+  /** What is in hand has nothing loaded and no reload is under way: a launcher whose look `showsLoad` shows its mouth empty. */
+  empty?: boolean;
   // appended (Phase 4: melee)
   /**
    * A riot shield it carries (rig/shield-arm.ts): 1 held up in front (the sim's raised shield), 0 slung on the back;
