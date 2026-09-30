@@ -8,6 +8,7 @@ import { ARSENAL_SOUNDS } from "./catalog-arsenal";
 import type { Cue, CueName } from "./cues";
 import { PISTOL_SOUNDS } from "./catalog-pistols";
 import { EQUIPMENT_SOUNDS } from "./catalog-equipment";
+import { DEPLOYABLE_SOUNDS } from "./catalog-deployables";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -136,6 +137,7 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...PISTOL_SOUNDS,
   // Phase 6's equipment in use and P7d's statuses on a body (catalog-equipment.ts).
   ...EQUIPMENT_SOUNDS,
+  ...DEPLOYABLE_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

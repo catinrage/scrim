@@ -26,6 +26,7 @@ import type { Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
+import { DeployableLoops } from "./deployables-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
 import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
@@ -79,6 +80,8 @@ export class AudioDirector implements CueWorld {
   readonly ringing = new Ringing(this.core);
   /** Rain, drips, splashes and thunder (weather round). */
   readonly weather = new WeatherSound(this.core);
+  /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
+  readonly deployables = new DeployableLoops(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
@@ -270,6 +273,7 @@ export class AudioDirector implements CueWorld {
   private reset(): void {
     this.statusSounds.clear();
     this.core.stopAll();
+    this.deployables.stop();
     this.spins.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
@@ -306,6 +310,7 @@ export class AudioDirector implements CueWorld {
     weatherAmbience(this.mix, this.wind.speed, Math.max(weather.rain, weather.snow));
     this.ambience.update(this.mix);
     this.ambience.gusts(this.wind.speed, this.wind.gust);
+    this.deployables.update(game, this.lx, this.ly, (cue) => this.play(cue));
     // The rain where the listener stands (under a roof: drumming on it, the rain outside muffled), drips off the
     // roofs nearby, and snow's hush on everything.
     const w = game.weather;

@@ -229,6 +229,9 @@ export interface SoundLook {
   readonly engine?: EngineVoice;
   /** What blows sound like on it (a `block` event): a riot shield's thunk and ping. */
   readonly block?: "shield";
+  // appended (Phase 5: the deployables)
+  /** What its pin is (the `pin` event): a flare's striker catching (its fizz), a satchel's arming switch; a pin pulled when absent. */
+  readonly pin?: "strike" | "switch";
 }
 
 /**

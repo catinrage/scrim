@@ -32,7 +32,7 @@ export const SATCHEL_LOOK: ItemLook = {
   reload: "none",
   fire: "throw",
   grenade: { scale: 1.35, half: 0.13, radius: 0.05, shader: 2, arc: [1.8, 1.4, 0.5], trail: trail([1.8, 1.4, 0.5]), ring: 0.6 },
-  sound: { draw: "grenade", bounce: "solid", clatter: 0.6 },
+  sound: { draw: "grenade", bounce: "solid", clatter: 0.6, pin: "switch" },
   icon: "satchel",
   short: "C4",
 };
@@ -45,7 +45,7 @@ export const FLARE_LOOK: ItemLook = {
   reload: "none",
   fire: "throw",
   grenade: { scale: 1.5, half: 0.12, radius: 0.02, shader: 1, arc: [2.6, 0.5, 0.35], trail: trail([2.6, 0.5, 0.35]), ring: 0.35 },
-  sound: { draw: "grenade", bounce: "hollow" },
+  sound: { draw: "grenade", bounce: "hollow", pin: "strike" },
   icon: "flare",
   short: "Flare",
 };
