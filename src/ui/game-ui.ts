@@ -357,7 +357,8 @@ export class GameUi {
    */
   private smokeVeil(ctx: ClientContext, friend: boolean, x: number, y: number): number {
     const clouds = ctx.sim.world.sightBlockers();
-    if (clouds.length === 0) return 1;
+    // Eyes that see heat (thermal: client/visibility.ts) see through it.
+    if (clouds.length === 0 || ctx.visibility.heat) return 1;
     const me = ctx.sim.soldier(ctx.localId);
     return tagVeil(clouds, friend, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
   }
@@ -408,7 +409,7 @@ export class GameUi {
       enemies: contacts.enemies,
       ghosts: contacts.ghosts,
       pings: ctx.settings.soundPings ? this.events.pings : [],
-      smokes: ctx.sim.world.sightBlockers(),
+      smokes: ctx.visibility.heat ? [] : ctx.sim.world.sightBlockers(),
       fog: ctx.visibility.enabled,
       sight: eyeSight(ctx.sim.rules),
       eyeZ: ctx.visibility.eyeZ,

@@ -72,7 +72,7 @@ export interface WornChip {
   readonly flat: boolean;
 }
 
-/** The keys that toggle the worn slots (controls: KEY_BINDINGS' "mask" and "nightVision"), by slot; "" for none yet. */
+/** The keys that toggle the worn slots (controls: KEY_BINDINGS' "mask" and "nightVision" — the eyes' goggles, night vision or thermal), by slot; "" for none yet. */
 export const WORN_KEYS: readonly string[] = ["X", "N", ""];
 
 /** The chips of what `s` wears, by slot. */
@@ -178,6 +178,7 @@ export class WornRow {
       if (!c) {
         const node = el("span", "worn");
         node.dataset.slot = String(x.slot);
+        node.dataset.item = x.item;
         node.innerHTML = x.icon ? statusSvg(x.icon).replace(STATUS_VIEWBOX, "8 0 48 20").replace("status-icon", "worn-icon") : "";
         node.append(el("span", "worn-label", x.label));
         if (x.key) node.append(el("kbd", "", x.key));
