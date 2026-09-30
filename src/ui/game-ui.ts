@@ -54,6 +54,7 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
 import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
+import { ControlPicker } from "./take-control";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -76,6 +77,8 @@ export class GameUi {
   readonly mode: ModeHudView;
   readonly menus: Menus;
   readonly panel: SandboxPanel;
+  /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
+  readonly picker: ControlPicker;
   /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
   readonly channel: ChannelBar;
   /** A gun's mode changed: its name under the crosshair (the Arsenal polish). */
@@ -134,7 +137,11 @@ export class GameUi {
       close: () => this.setLayer("none"),
       restart: () => this.restart(),
       localId: () => ctx.localId,
+      homeId: () => ctx.homeId ?? ctx.localId,
+      pickControl: () => this.setLayer("pick"),
+      backHome: () => this.take(ctx.homeId ?? ctx.localId),
     });
+    this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
     this.menus = new Menus(root, ctx.settings, mapName, {
       resume: () => this.setLayer("none"),
       restart: () => this.restart(),
@@ -164,6 +171,7 @@ export class GameUi {
     this.menus.pause.hidden = layer !== "pause";
     this.menus.settingsScreen.hidden = layer !== "settings";
     this.panel.show(layer === "panel");
+    this.picker.show(layer === "pick");
     this.root.classList.toggle("has-panel", layer === "panel");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
@@ -189,7 +197,7 @@ export class GameUi {
     this.played += dt;
     this.channel.update(dt);
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
-    this.hud.status = sandboxStatus(ctx.settings);
+    this.hud.status = [...sandboxStatus(ctx.settings), ...this.controlStatus(ctx)];
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const solid = this.events.solid;
     const marker = this.events.takeMarker();
@@ -275,7 +283,21 @@ export class GameUi {
       (s) => teamCss(st, s.team),
     );
     this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y), glare);
+    if (this.layer === "pick") this.picker.frame(ctx, frame, w, h);
     this.drawDebug(ctx, frame, out, me, w, h);
+  }
+
+  /** Take control of soldier `id` (enemy or ally; the player's own: back to it) and close whatever was open. */
+  private take(id: number): void {
+    this.ctx.takeControl?.(id);
+    this.setLayer("none");
+  }
+
+  /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
+  private controlStatus(ctx: ClientContext): string[] {
+    const home = ctx.homeId ?? ctx.localId;
+    const now = home === ctx.localId ? undefined : ctx.sim.soldier(ctx.localId);
+    return now ? [`As ${now.name}`] : [];
   }
 
   dispose(): void {
@@ -472,12 +494,13 @@ export class GameUi {
     if (this.layer === "pause") return this.menus.pause;
     if (this.layer === "settings") return this.menus.settingsScreen;
     if (this.layer === "panel") return this.panel.root;
+    if (this.layer === "pick") return this.picker.root;
     return null;
   }
 
   /** Leaving the window (alt-tab) pauses, so nobody is shot while away (the drawer does not stop the world). */
   private onBlur = (): void => {
-    if (this.layer === "none" || this.layer === "panel") this.setLayer("pause");
+    if (this.layer === "none" || this.layer === "panel" || this.layer === "pick") this.setLayer("pause");
   };
 
   /**

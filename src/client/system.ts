@@ -61,6 +61,16 @@ export interface ClientContext {
    * bare contexts.
    */
   readonly subViews?: SubViews;
+  /**
+   * The player's own soldier (appended, the sandbox tools): the one it joined as, which "Back to <name>" returns to;
+   * `localId` differs from it while the player controls another soldier (`takeControl`). Absent in tests' bare contexts.
+   */
+  readonly homeId?: number;
+  /**
+   * Sandbox (appended: F1 › Bots › Take control): play as soldier `id`, enemy or ally — the body left becomes its
+   * team's bot (Sim.takeControl) and everything local follows the new one. False if it cannot be taken.
+   */
+  takeControl?(id: number): boolean;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

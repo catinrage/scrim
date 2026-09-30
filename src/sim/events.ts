@@ -453,6 +453,12 @@ export interface SimEventMap {
    * another's spacing); (x, y) the spot. Nothing started.
    */
   deployRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // appended (the sandbox tools: take control of another soldier, Sim.takeControl)
+  /**
+   * A sandbox action moved the bot brain: soldier `soldierId` takes the player's commands now (its brain gone), and
+   * `fromId`, the body the player left, is its team's bot (a fresh brain).
+   */
+  control: { soldierId: number; fromId: number };
 }
 
 export type SimEventType = keyof SimEventMap;

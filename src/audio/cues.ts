@@ -280,6 +280,7 @@ const HANDLERS: Handlers = {
   rest: silent,
   smokeEnd: silent,
   leave: silent,
+  control: silent,
   reset: silent,
   smokeCarve: silent,
   push: silent,

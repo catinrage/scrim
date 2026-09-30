@@ -166,6 +166,8 @@ export class Game implements ClientContext {
   /** Views rendered besides the camera's this frame: portals' windows (the portal gun, client/sub-views.ts). */
   readonly subViews = new SubViews();
   localId = -1;
+  /** The player's own soldier: the one it joined as ("Back to <name>"); its kit is the player's pick. */
+  homeId = -1;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
@@ -218,6 +220,7 @@ export class Game implements ClientContext {
     this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs });
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
+    this.homeId = me.id;
     // The mode's own roster unless the page asks for one (the sandbox's: Viper).
     addBots(this.sim, opts.bots ?? modeHudOf(mode).bots);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
@@ -227,6 +230,10 @@ export class Game implements ClientContext {
       this.camera.snap(e.x, e.y);
       this.fade.cut(FADE.respawn);
       this.steer.clear();
+    });
+    // Taking control of another soldier (the sandbox's: Sim.takeControl, whoever asked): everything local follows it.
+    this.sim.events.on("control", (e) => {
+      if (e.fromId === this.localId) this.follow(e.soldierId);
     });
     // Through a portal (the portal gun): the camera and the aim point jump with the local soldier, keeping the framing;
     // the move keys held carry on the way they did (client/portal-steer.ts).
@@ -288,8 +295,9 @@ export class Game implements ClientContext {
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
     this.controls.crouchToggle = toggle;
     applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
-    // The player wears the kit picked for its team (client/looks/team-looks.ts; the sim's sandbox action).
-    const me = this.sim.soldier(this.localId);
+    // The player wears the kit picked for its team (client/looks/team-looks.ts; the sim's sandbox action) — on its own
+    // soldier, not on one it took control of.
+    const me = this.sim.soldier(this.homeId);
     const kit = me ? pickedSkin(s, teamLook(this.sim.state, me.team)) : 0;
     if (me && me.skin !== kit) this.sim.setSkin(me.id, kit);
   }
@@ -306,9 +314,11 @@ export class Game implements ClientContext {
   /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster; fades in from black unless `fade` is false (debug stills). */
   restart(fade = true): void {
     const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
+    const home = this.sim.state.soldiers.findIndex((s) => s.id === this.homeId);
     this.sim.reset();
     this.puppets.clear();
     this.localId = this.sim.state.soldiers[index]?.id ?? -1;
+    this.homeId = this.sim.state.soldiers[home]?.id ?? this.localId;
     this.interp.reset();
     this.loop.reset();
     this.glow.clear();
@@ -318,6 +328,37 @@ export class Game implements ClientContext {
     if (me) this.camera.snap(me.x, me.y);
     if (fade) this.fade.cut(FADE.restart);
     else this.fade.clear(this.post);
+  }
+
+  /**
+   * Sandbox (F1 › Bots › Take control): play as soldier `id`, enemy or ally. The sim moves the bot brain (the body left
+   * is its team's bot: Sim.takeControl) and its `control` event moves everything local here (`follow`). True when the
+   * player is soldier `id` now.
+   */
+  takeControl(id: number): boolean {
+    if (id === this.localId) return true;
+    return this.sim.takeControl(this.localId, id);
+  }
+
+  /**
+   * The player is soldier `id` now: the camera cuts to it through a short dip, the aim starts along its own, the toggled
+   * crouch and the portal steering start afresh, and a debug puppet command on it lets go. The HUD, the radar and the
+   * team's sight, the fog of war, the name tags, the kill feed's "You", the audio listener, the channel dial, the mode
+   * HUD and the scope read `localId` each frame and follow.
+   */
+  private follow(id: number): void {
+    this.localId = id;
+    this.puppets.delete(id);
+    this.controls.standUp();
+    this.steer.clear();
+    const s = this.sim.soldier(id);
+    if (!s) return;
+    this.camera.snap(s.x, s.y);
+    this.fade.cut(FADE.control);
+    this.aimOffset.x = Math.cos(s.aim) * 4;
+    this.aimOffset.y = Math.sin(s.aim) * 4;
+    this.aimPoint.x = s.x + this.aimOffset.x;
+    this.aimPoint.y = s.y + this.aimOffset.y;
   }
 
   get paused(): boolean {
