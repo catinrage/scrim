@@ -15,7 +15,9 @@
  *   it) or the ground of its tile (a crate's top, a wall's); the depth buffer
  *   hides it behind walls.
  *   It shines with the sky it refracts, a little sun, the lamps near it and
- *   the lightning.
+ *   the lightning — each lamp, flashlight or flash only where its light
+ *   reaches past the walls (its occlusion row: glsl/light-rows.ts), so a
+ *   flashlight aimed at a wall lights no drop, flake or splash beyond it.
  * - **Splashes**: each instance lands somewhere in view once per cycle — on
  *   the ground a fleck and a faint crown of spray, gone in a blink; on
  *   standing water only the spray jumping from it (the rings are the water's
@@ -25,7 +27,9 @@
  * Both blend premultiplied over the lit particles (render/renderer.ts).
  */
 import { COVERED_ROOF_HEIGHT, TILE_FLAG } from "../../sim/map-types";
+import { OCC_ANGLES } from "../occlusion-layout";
 import { HEADER, NOISE, WORLD } from "./common";
+import { LIGHT_ROWS } from "./light-rows";
 import { PUDDLE_BASIN } from "./weather-surface";
 
 /** How high the rain box reaches (m): drops above it would fill the lens. */
@@ -35,6 +39,8 @@ export const RAIN_TOP = 11;
 export const PRECIP_COMMON = /* glsl */ `
 #define ROOF_H ${COVERED_ROOF_HEIGHT.toFixed(3)}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
+#define OCC_ANGLES ${OCC_ANGLES.toFixed(1)}
+${LIGHT_ROWS}
 layout(location = 0) in vec2 aCorner;
 /** The floor area the box covers round the camera (m): a little more than the view. */
 uniform vec2 uBox;
@@ -55,7 +61,10 @@ bool openAir(vec2 xy, float z) {
   return z >= t.height && ((t.flags & FLAG_COVERED) == 0 || z >= ROOF_H);
 }
 
-/** Light reaching a drop at p: the sky it refracts, a little sun, the lamps near it, the lightning. */
+/**
+ * Light reaching a drop at p: the sky it refracts, a little sun, the lamps near it — each only where its light gets
+ * past the walls (lightShadow: its occlusion row, as the floor under the drop is lit) — the lightning.
+ */
 vec3 precipLight(vec3 p) {
   vec3 c = uSky.rgb * 1.35 + uGround.rgb * 0.35 + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.22;
   int n = min(LIGHT_COUNT, MAX_LIGHTS);
@@ -68,6 +77,9 @@ vec3 precipLight(vec3 p) {
     float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + r * r * uLightD[i].x);
     vec4 C = uLightC[i];
     if (C.w > -1.0) fall *= smoothstep(C.w, C.z, dot(-d.xy / max(length(d.xy), 1e-4), C.xy));
+    if (fall <= 0.0) continue;
+    // Walls and tall blocks stop it (its occlusion row): nothing beyond a wall is lit through it.
+    fall *= lightShadow(i, p);
     c += uLightB[i].rgb * fall * 1.6;
   }
   return c + vec3(0.8, 0.86, 1.0) * uWeather3.z * 1.6;
