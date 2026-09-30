@@ -71,7 +71,7 @@ export function lookOf(item: string | null | undefined, mode?: number): ItemLook
   if (!made) {
     const id = ITEMS.find(look.id)?.modes?.[mode]?.id;
     const m = id === undefined ? undefined : look.modes.find((x) => x.mode === id);
-    made = m ? deepFreeze({ ...look, model: m.model ?? look.model, fire: m.fire ?? look.fire, gun: m.gun ?? look.gun, sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound }) : look;
+    made = m ? deepFreeze({ ...look, model: m.model ?? look.model, fire: m.fire ?? look.fire, gun: m.gun ?? look.gun, sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound, icon: m.icon ?? look.icon }) : look;
     IN_MODE.set(key, made);
   }
   return made;
@@ -115,6 +115,7 @@ export const FALLBACK_ITEM = "carbine";
 export const CLOUD_CANISTER = "smoke";
 
 export { FIRE_STYLES, type FireStyle } from "./fire-styles";
+export { casingDelay, casingLandDelay, cycleScale, cycleSoundDelay, CYCLE_REFERENCE } from "./cycle";
 export { FLASH_ASSIST_ICON, WORLD_ICON } from "./icons";
 export type * from "./types";
 export type { BlastExtra, BurnLook, MineLook } from "./deployables/looks";

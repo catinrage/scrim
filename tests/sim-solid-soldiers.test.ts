@@ -7,12 +7,13 @@
  * a soldier in their way (sim/bot-nav.ts `avoid`) and give way where only one
  * fits, so nobody jams in corridors, doorways or crowds.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { roomFor, setGoal } from "../src/sim/bot-nav";
 import { BUTTON } from "../src/sim/command";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapData } from "../src/sim/map-types";
 import { SEPARATE } from "../src/sim/separate";
+import { spacing } from "../src/sim/teams/actors";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
@@ -20,9 +21,13 @@ import { BODY_NEAR, crowdRun } from "./crowd-fixtures";
 import { PORTAL_YARD, yardPair } from "./portal-fixtures";
 import { addAt, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
 
+// Seconds of simulation per test: a machine under heavy load (other agents building) needs far longer than 5 s.
+setDefaultTimeout(60_000);
+
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const dist = (a: Soldier, b: Soldier): number => Math.hypot(a.x - b.x, a.y - b.y);
-const TOUCH = 0.6;
+/** How close two soldiers' centres come (m): their personal spaces (ActorDef.crowdRadius, 0.4 each). */
+const TOUCH = spacing({}, {});
 
 /** Two soldiers on the firing range: `a` at (5.5, ay) walking east with `buttons`, `b` standing at (8.5, 4.5). */
 function walkInto(ay: number, rules: Partial<SimRules> = {}, bButtons = 0) {
@@ -99,6 +104,28 @@ describe("moving", () => {
   });
 });
 
+describe("personal space is only between soldiers", () => {
+  test("two soldiers keep 0.8 m apart; walls, dummies and rounds still meet a 0.3 m body", () => {
+    expect(TOUCH).toBeCloseTo(0.8, 12);
+    // Into the range's north wall (y 1 is its face): the body stops 0.3 m off it.
+    const sim = rangeSim();
+    const a = addAt(sim, 10.5, 3.5);
+    const b = addAt(sim, 16.5, 4.5, { team: 1 });
+    runTicks(sim, ticks(1), () => new Map([[a.id, cmd({ moveY: -1 })]]));
+    expect(a.y).toBeCloseTo(1 + a.radius, 9);
+    expect(a.radius).toBe(0.3);
+    // A round passing 0.35 m from a soldier's centre misses it; 0.25 m off, it hits.
+    const shooter = addAt(sim, 6.5, 4.5, { team: 0 });
+    const hits = (offset: number) => {
+      const log = runTicks(sim, 1, () => new Map([[shooter.id, cmd({ aimAngle: Math.atan2(offset, b.x - shooter.x), aimDist: 10, buttons: BUTTON.Fire })]]));
+      runTicks(sim, ticks(0.5));
+      return log.filter((e) => e.type === "hit" && e.targetId === b.id).length;
+    };
+    expect(hits(0.25)).toBe(1);
+    expect(hits(0.35)).toBe(0);
+  });
+});
+
 describe("overlaps are eased apart", () => {
   test("two on one spot part to touching in a few ticks, a step at a time, their velocities untouched", () => {
     const sim = rangeSim();
@@ -113,8 +140,9 @@ describe("overlaps are eased apart", () => {
       expect(Math.hypot(b.x - bx, b.y - by)).toBeLessThanOrEqual(SEPARATE.step + 1e-9);
       expect([a.vx, a.vy, b.vx, b.vy]).toEqual([0, 0, 0, 0]);
     }
-    expect(n).toBeGreaterThanOrEqual(5);
-    expect(n).toBeLessThanOrEqual(10);
+    // 0.8 m apart at 4 cm a tick each.
+    expect(n).toBeGreaterThanOrEqual(8);
+    expect(n).toBeLessThanOrEqual(12);
     expect(dist(a, b)).toBeGreaterThanOrEqual(TOUCH - SEPARATE.slack);
     // Touching, they stay put.
     const [ax, ay] = [a.x, a.y];
@@ -166,12 +194,13 @@ describe("overlaps are eased apart", () => {
     expect(through).toBeGreaterThanOrEqual(0);
     expect(dist(s, there)).toBeLessThan(0.3);
     let n = 0;
-    while (dist(s, there) < TOUCH - SEPARATE.slack && n < 32) {
+    while (dist(s, there) < TOUCH - SEPARATE.slack && n < 48) {
       runTicks(sim, 1, () => new Map([[s.id, cmd({ moveY: -1 })]]));
       n++;
       for (const o of [s, there]) expect(roomFor(sim.map, o.x, o.y)).toBe(true);
     }
-    expect(n).toBeLessThanOrEqual(12);
+    // The one out of the portal has the wall at its back: the other steps off the rest, 4 cm a tick.
+    expect(n).toBeLessThanOrEqual(24);
   });
 
   test("with the rule off, overlaps stay", () => {
@@ -247,6 +276,7 @@ describe("bots find their way round each other", () => {
     for (const t of both) expect(t).toBeLessThan(12);
   });
 
+  // A minute of 5 v 5 on each map: a few seconds, far longer on a machine under heavy load (hence the minute's timeout).
   test("5 v 5 for a minute on Dust Valley and Dust Yard: nobody held up by a soldier for long, nobody inside anybody", () => {
     for (const map of ["dust-valley", "dust-yard"]) {
       const r = crowdRun(map, { minutes: 1, seed: 0x5011d, solid: true });
@@ -257,5 +287,5 @@ describe("bots find their way round each other", () => {
       // A squeeze against a wall at most a couple of centimetres, eased out the next tick.
       expect(r.closest).toBeGreaterThan(TOUCH - 0.03);
     }
-  });
+  }, 60_000);
 });

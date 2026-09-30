@@ -11,7 +11,7 @@
  *   H2  bounds max x, y, z, the reach from the origin (the farthest corner of the bounds: any turn stays inside it)
  *   H3  rest: legacy grip offset `mid`, rest roll, contact shadow half length, half width
  *   H4  the magazine in the off hand: half length, colour r, g, b (len 0: none)
- *   H5  turret pivot x, y, z, 0      H6  barrel pivot x, y, z, 0
+ *   H5  turret pivot x, y, z, 0 (a revolver: its crane's hinge)      H6  barrel pivot x, y, z, 0
  *   H7  the hose: where a feed chute meets it x, y, z, and 1 (0 0 0 0: none)
  *   H8 … H8+MODEL_BINS−1: the bins — the bounds cut into MODEL_BINS slices along x, each the set of parts that reach
  *       into it, 16 parts a float (parts 0–15, 16–31, 32–47, 48–63): a pixel visits only the parts of the slices its
@@ -133,6 +133,13 @@ export function partBox(p: PartDef, m: ModelDef): Box3 {
     const r = Math.hypot(p.at.x - pv.x, p.at.y - pv.y) + partRadius(p);
     return { min: [pv.x - r, pv.y - r, p.at.z - partRadius(p) - 1], max: [pv.x + r, pv.y + r, p.at.z + partRadius(p) + 1] };
   }
+  if (p.anim === "crane") {
+    // Swung out on its crane: anywhere on the circle round the hinge it sweeps (x unchanged: the hinge runs along x).
+    const h = m.crane ?? { x: 0, y: 0, z: 0 };
+    const ex = partExtent(p);
+    const r = Math.hypot(p.at.y - h.y, p.at.z - h.z) + Math.hypot(ex[1], ex[2]);
+    return { min: [c[0]! - ex[0], h.y - r, h.z - r], max: [c[0]! + ex[0], h.y + r, h.z + r] };
+  }
   if (p.turn || p.anim === "lid") {
     const r = partRadius(p);
     e = [r, r, r];
@@ -208,7 +215,7 @@ function putModel(out: Float32Array, m: ModelDef, row: number, materials: Readon
   out.set([...b.max, originReach(b)], o + 8);
   out.set([legacy?.mid ?? 0, m.rest?.roll ?? 0, legacy?.shadow[0] ?? 0, legacy?.shadow[1] ?? 0], o + 12);
   out.set([held?.len ?? 0, ...(held?.color ?? [0, 0, 0])], o + 16);
-  const t = m.pivots?.turret;
+  const t = m.pivots?.turret ?? m.crane;
   const g = m.pivots?.barrel;
   out.set([t?.x ?? 0, t?.y ?? 0, t?.z ?? 0, 0, g?.x ?? 0, g?.y ?? 0, g?.z ?? 0, 0], o + 20);
   const hose = m.hose;

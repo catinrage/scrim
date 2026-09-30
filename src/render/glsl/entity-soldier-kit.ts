@@ -12,7 +12,9 @@
  * The weapon and the pack go through one call of the model loop (a loop the
  * compiler keeps rolled): the loop is in the soldier program once.
  *
- * uP[3] (client/rig/draw.ts): the barrels' turn (rad), their heat (0..1), the atlas row of what is worn (0: none).
+ * uP[3] (client/rig/draw.ts): the barrels' turn (rad: a revolver's cylinder, its chambers turned), their heat (0..1),
+ * the atlas row of what is worn (0: none). \`crane\` (uExtra[13].w, client/rig/pack.ts): a revolver's crane swung out
+ * (0..1: its cylinder in a reload).
  */
 export const SOLDIER_KIT = /* glsl */ `
 const vec3 CHUTE_DARK = vec3(0.07, 0.085, 0.045);
@@ -46,7 +48,7 @@ void feedChute(inout Surf s, vec3 a, vec3 b, vec3 bulge, float px, float fallen)
  * \`kit\` — uP[3] — its spin and heat) and what is worn for it (kit.z: an ammo pack's row) on the torso frame (chest,
  * F, U), with the chute from the pack to the gun's feed (\`hand\`: the off hand, which brings the belt in a reload).
  */
-void drawCarried(inout Surf s, int row, vec3 o, float yaw, float pitch, float action, float light, float mag, vec4 kit, vec3 chest, vec3 F, vec3 R, vec3 U, vec3 hand, float px, float fallen) {
+void drawCarried(inout Surf s, int row, vec3 o, float yaw, float pitch, float action, float light, float mag, float crane, vec4 kit, vec3 chest, vec3 F, vec3 R, vec3 U, vec3 hand, float px, float fallen) {
   int worn = int(kit.z + 0.5);
   // The pack against the back, square to the torso, riding a little low.
   vec3 po = chest - F * 0.245 - U * 0.035;
@@ -56,7 +58,7 @@ void drawCarried(inout Surf s, int row, vec3 o, float yaw, float pitch, float ac
   for (int k = 0; k < n; k++) {
     bool back = k == 1;
     drawModel(s, back ? worn : row, back ? po : o, back ? pyaw : yaw, back ? ppitch : pitch, 0.0,
-      back ? vec4(0.0) : vec4(action, light, kit.x, kit.y), back ? vec4(0.0) : vec4(mag, 0.0, 0.0, 0.0), px);
+      back ? vec4(0.0) : vec4(action, light, kit.x, kit.y), back ? vec4(0.0) : vec4(mag, crane, 0.0, 0.0), px);
   }
   if (worn <= 0 || row <= 0) return;
   vec4 outlet = mdl(worn, 7);

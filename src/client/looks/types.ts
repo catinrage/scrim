@@ -107,7 +107,10 @@ export interface GunLook {
   /** Camera kick back along the shot (m) and shake trauma, for the local player. */
   readonly kick: number;
   readonly shake: number;
-  /** Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt). */
+  /**
+   * Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt: at its cycle style's
+   * reference cycle, stretched by the gun's own — client/looks/cycle.ts).
+   */
   readonly casing: { readonly width: number; readonly stretch: number; readonly color: RGB; readonly delay: number } | null;
   /** Magazine dropped on a reload (half-width, stretch; appended: its albedo, a dark steel one's when absent), or null (shells). */
   readonly mag: { readonly width: number; readonly stretch: number; readonly color?: RGB } | null;
@@ -182,7 +185,10 @@ export interface ShotVoice {
 export interface SoundLook {
   /** Its shot (guns). */
   readonly shot?: ShotVoice;
-  /** The action it works after each shot, heard `cycleDelay` s after it. */
+  /**
+   * The action it works after each shot, heard `cycleDelay` s after it — at its style's reference cycle: a gun that
+   * cycles slower or quicker is heard later or sooner (client/looks/cycle.ts), as its hands and casing are.
+   */
   readonly cycle?: CycleStyleId;
   readonly cycleDelay?: number;
   /** Its casings (none when absent), landing `casingDelay` s after the shot. */
@@ -452,6 +458,9 @@ export interface ModeLook {
   readonly gun?: GunLook;
   /** Its shot's voice. */
   readonly shot?: ShotVoice;
+  // appended (the Arsenal polish)
+  /** Its icon in this mode (the HUD shows the one in hand: a USP-S or an M4A1-S bare, without its can). */
+  readonly icon?: IconId;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

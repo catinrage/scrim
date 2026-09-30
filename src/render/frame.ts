@@ -278,6 +278,8 @@ export interface EntityDraw {
    * drawWorld), so a tracer, a muzzle flash or blood mist under it is covered by it as a soldier is.
    */
   overhead?: boolean;
+  /** The sim entity it draws, where a view may leave it out (FrameView.hide: a portal's window, the portal it looks out of). */
+  entityId?: number;
 }
 
 /** Instanced particles: 12 floats each — pos (x, y, z, size), colour (rgb, alpha), vel (vx, vy, stretch, kind). */
@@ -404,4 +406,45 @@ export interface FrameView {
   post: PostParams;
   /** The weather (weather round, appended); absent: clear, calm and dry. */
   weather?: WeatherView;
+  // appended (the portal gun: render/portal-views.ts)
+  /** Portals' windows on screen this frame (at most MAX_WINDOWS): each renders its own view first, then lies on the floor. */
+  windows?: readonly WindowView[];
+  /** An entity this view leaves out (EntityDraw.entityId): a window's view does not show the portal it looks out of. */
+  hide?: number;
+}
+
+/**
+ * A portal's window (the portal gun, appended; render/portal-views.ts): a
+ * half ellipse on the floor in front of this end, `reach` out and `wide`
+ * either side, ringed by a swirling rim in its colour. A live window (`view`)
+ * shows the view round the other end of a linked pair — rendered first into a
+ * small target of its own (its camera over the other end's window, its fog of
+ * war's eye where that end looks out, its own lights): what is `u` along and
+ * `w` out from the other end shows `u` along and `w` out from this one. One
+ * without (a lone portal, or past the frame's budget of live ones) swirls with
+ * energy instead, as a live one does where its view does not show.
+ */
+export interface WindowView {
+  view?: FrameView;
+  /** This end: the centre of its opening on the face, and the face's outward normal (±1 on one axis). */
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  /** The other end, the same way. */
+  fromX: number;
+  fromY: number;
+  fromNx: number;
+  fromNy: number;
+  /** Its size (m). */
+  reach: number;
+  wide: number;
+  /** Its rim's colour and the deep colour at its edge (HDR, linear). */
+  rim: RGB;
+  core: RGB;
+  /** How far it has opened (0..1: a portal opens and closes over a moment) and how much of the view shows (0..1). */
+  open: number;
+  shows: number;
+  /** Its swirl's own phase. */
+  seed: number;
 }

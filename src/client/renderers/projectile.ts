@@ -78,6 +78,8 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     // An enemy's grenade is judged at its centre: z is its lowest point, its kind's extent its radius.
     visible: (ctx, e, pose) => seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + kindOf(e).extent(e)),
     draw(ctx, frame, e, pose, out, cam) {
+      // An energy bolt (the portal gun's) is its fire style's to draw (client/systems/portals.ts).
+      if (lookOf(e.item)?.fire === "energy") return;
       // Up near the camera or over it (a mortar's shell at the top of its arc): out of the picture until it comes down.
       if (pose.z > cam.height * ABOVE_CAMERA) return;
       const ground = ctx.sim.map.groundAt(pose.x, pose.y);
