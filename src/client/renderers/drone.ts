@@ -6,7 +6,7 @@
  *   to speed up, back to brake, rolls into a turn), its rotors spinning — their blur, the blades strobing round, a
  *   little faster as it works — or stopped: spinning up at launch, winding down as it lands; tumbling as it falls,
  *   askew where it broke;
- * - its grenades in the clamp, as many as it still carries;
+ * - its grenades in the clamp's two jaws, as many as it still carries (two at most: the rest wait behind them);
  * - its lights: the nav lights (red left, green right) and the white strobe blinking at the tail, each a halo that
  *   reads — and blooms — at night;
  * - its shadow, cast by the sun on the ground under it (it reads where it is from above), softer the higher it flies;
@@ -179,7 +179,7 @@ function drawAirframe(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pos
   drawModel(out, cam, modelRow(spinning ? look.model : look.still), place, DRONE_ORDER.body);
 }
 
-/** Its grenades in the clamp, as many as it still carries (left first), turned and tipped with it. */
+/** Its grenades in the clamp's two jaws, as many as it still carries up to two (left first), turned and tipped with it. */
 function drawGrenades(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook): void {
   if (e.bombs <= 0 || e.mode === "wreck") return;
   const row = modelRow(look.grenade);

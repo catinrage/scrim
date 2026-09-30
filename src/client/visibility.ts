@@ -36,16 +36,33 @@
  * and the teams' (sim/dark-sight.ts: `darkSightRange`, `Soldier.lit`) — unless
  * the local eye wears night vision on. `canSeeSoldier` applies it when told
  * which soldier it asks about (`id`).
+ *
+ * Heat (thermal goggles on, or the flown drone's thermal camera): smoke hides
+ * nothing from the eye — the sim's rule for the wearer (sim/thermal-sight.ts);
+ * walls, roofs and crowns still do (`heat`, the frame's thinned smoke:
+ * client/frame-builder.ts).
+ *
+ * Its own view (the gadgets playtest: the mortar's targeting view showed
+ * enemies nobody on the team saw): while the camera shows far more than the
+ * soldier sees in play — the targeting view, 64 m tall — the eye still sees
+ * only its play screen as the sim judges team sight (sim/bot-senses.ts
+ * `botView`: the view rectangle round it, leaned toward its aim): `view`, set
+ * by `bound`; nothing outside it is seen (the GPU's fog darkens it too:
+ * uEyeView). What the team knows beyond it is the targeting view's own marks.
  */
 import type { GameMap } from "../sim/game-map";
+import { botView, type BotView } from "../sim/bot-senses";
 import { darkSightRange, seesInDark } from "../sim/dark-sight";
 import { lineOfSight, soldiersSee } from "../sim/los";
+import { DRONE } from "../sim/drone/drone";
 import { skyClear } from "../sim/drone/sky";
+import type { DroneEntity } from "../sim/drone/types";
+import { NO_SMOKE, seesHeat } from "../sim/thermal-sight";
 import { seenThrough } from "../sim/portals/sight";
 import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
 import type { Sim } from "../sim/sim";
-import type { SimRules, SmokeCloud } from "../sim/state";
+import type { SimRules, SmokeCloud, Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import type { SandboxSettings } from "./settings";
 import { EYE_SIGHT_MAX, type SmokeDisc } from "./sight";
@@ -57,6 +74,8 @@ export const eyeSight = (rules: Readonly<Pick<SimRules, "visibility">>): number 
 export interface VisibilityQuery {
   /** Fog of war is on (settings.fogOfWar) and there is a local eye. */
   readonly enabled: boolean;
+  /** The local eye sees heat (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. Absent: no. */
+  readonly heat?: boolean;
   /** The local player's eye, where line of sight starts. */
   readonly eyeX: number;
   readonly eyeY: number;
@@ -80,6 +99,8 @@ export interface VisibilityQuery {
    * range or lit (sim/dark-sight.ts), as the bots see.
    */
   canSeeSoldier(x: number, y: number, eyeZ?: number, id?: number): boolean;
+  /** The eye's own view while bound (the mortar's targeting view: `Visibility.bound`), else null or absent. */
+  readonly view?: Readonly<BotView> | null;
 }
 
 export class Visibility implements VisibilityQuery {
@@ -91,6 +112,8 @@ export class Visibility implements VisibilityQuery {
   sight = EYE_SIGHT_MAX;
   /** How far an unlit soldier is seen this frame (m; Infinity: the dark hides nobody — by day, a full moon, night vision). */
   darkSight = Number.POSITIVE_INFINITY;
+  /** The eye sees heat this frame (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. */
+  heat = false;
   private sim: Sim | null = null;
   /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts, their open holes), as the GPU row gets them. */
   readonly smokes: SmokeDisc[] = [];
@@ -110,8 +133,11 @@ export class Visibility implements VisibilityQuery {
   update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
     this.map = sim.map;
     this.sim = sim;
-    // The world's sight blockers (smoke: sim/areas/), as they are this frame.
-    const clouds = sim.world.sightBlockers();
+    const me = sim.soldier(localId);
+    // Eyes that see heat (thermal goggles on; the flown drone's thermal camera) look through smoke (sim/thermal-sight.ts).
+    this.heat = !!me && (sky && eye?.z !== undefined ? droneThermal(sim, me.seat) : seesHeat(me));
+    // The world's sight blockers (smoke: sim/areas/), as they are this frame — none for eyes that see heat.
+    const clouds = this.heat ? NO_SMOKE : sim.world.sightBlockers();
     this.clouds = clouds;
     this.pairs = links(sim.world);
     this.sight = eyeSight(sim.rules);
@@ -120,7 +146,6 @@ export class Visibility implements VisibilityQuery {
       const d = smokeDisc(c);
       if (d) this.smokes.push(d);
     }
-    const me = sim.soldier(localId);
     this.enabled = settings.fogOfWar && !!me;
     // Night vision on sees in the dark: no range limits it (sim/dark-sight.ts seesInDark).
     this.darkSight = me && !seesInDark(me) ? darkSightRange(sim.rules) : Number.POSITIVE_INFINITY;
@@ -135,8 +160,27 @@ export class Visibility implements VisibilityQuery {
   /** The eye is a camera in the sky (a drone's): roofs, palm crowns and smoke below hide what is under them. */
   sky = false;
 
+  /** The eye's own view while the camera shows more (the mortar's targeting view): nothing outside it is seen. Null: none. */
+  view: BotView | null = null;
+  private readonly rect: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 };
+
+  /**
+   * After `update`: bound the eye to soldier `me`'s own view (its play screen as team sight judges it: `botView`) — while
+   * the camera shows more than it (the mortar's targeting view) — or not (`me` undefined).
+   */
+  bound(me: Readonly<Soldier> | undefined, rules: Readonly<SimRules>): void {
+    this.view = me && !this.sky ? botView(me, rules, this.rect) : null;
+  }
+
+  /** Outside the eye's own view (when bound). */
+  private outside(x: number, y: number): boolean {
+    const v = this.view;
+    return v !== null && (Math.abs(x - v.x) > v.halfWidth || Math.abs(y - v.y) > v.halfHeight);
+  }
+
   canSee(x: number, y: number, z = 0): boolean {
     if (!this.enabled || !this.map) return true;
+    if (this.outside(x, y)) return false;
     if (this.sky) return this.fromSky(x, y, z);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
@@ -146,6 +190,7 @@ export class Visibility implements VisibilityQuery {
 
   canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT, id?: number): boolean {
     if (!this.enabled || !this.map) return true;
+    if (this.outside(x, y)) return false;
     if (this.sky) return this.fromSky(x, y, eyeZ);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
@@ -176,4 +221,10 @@ export class Visibility implements VisibilityQuery {
   private throughPortal(x: number, y: number, z: number): boolean {
     return this.pairs.length > 0 && seenThrough(this.map!, this.clouds, this.pairs, this.eyeX, this.eyeY, this.eyeZ, x, y, z, this.sight) !== null;
   }
+}
+
+/** The drone seated `seat` (a soldier's `seat`; -1 none) has its camera in thermal (sim/drone/feed.ts). */
+function droneThermal(sim: Sim, seat: number): boolean {
+  const e = seat >= 0 ? sim.world.get(seat) : undefined;
+  return e?.kind === DRONE.id && (e as DroneEntity).thermal === true;
 }

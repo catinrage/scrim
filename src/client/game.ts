@@ -16,6 +16,7 @@ import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
+import { gameSpawnProtection } from "../sim/spawn-guard";
 import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
@@ -42,6 +43,7 @@ import { darkness, gloomAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
+import { boundEye } from "./systems/seats";
 import { WeatherState } from "./weather";
 
 /** What the game needs from the input devices. */
@@ -73,6 +75,9 @@ export interface GameOptions {
   timeline?: StepTimer;
   /** Build the level's distance field while loading, a few ms a frame (loadFrame), not at once (the page's loading). */
   deferLevel?: boolean;
+  // appended (the playtest round: spawn protection, sim/spawn-guard.ts)
+  /** Seconds each spawn is protected (0: none); absent, its mode's, else SPAWN_PROTECTION (`gameSpawnProtection`). */
+  spawnProtection?: number;
 }
 
 /** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
@@ -236,7 +241,9 @@ export class Game implements ClientContext {
     const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
     const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};
     const data = timed.run("map-parse", () => parseMap(def));
-    this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs }));
+    // Every spawn protected a while (sim/spawn-guard.ts): the mode's time, else the game's; a bare sim has none.
+    const rules = { spawnProtection: opts.spawnProtection ?? gameSpawnProtection(modeById(mode)), ...rulesFrom(this.settings) };
+    this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules, ...teams, ...ffa, mode, ...knobs }));
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
     this.homeId = me.id;
@@ -474,6 +481,8 @@ export class Game implements ClientContext {
     const eye = this.camera.eye;
     if (eye) this.visibility.update(this.sim, this.localId, this.settings, eye, true);
     else this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // A mortar's targeting view shows far more than its crew sees in play: the eye still sees only its own view.
+    this.visibility.bound(boundEye(this), this.sim.rules);
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);

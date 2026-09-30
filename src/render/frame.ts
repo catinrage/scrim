@@ -120,6 +120,13 @@ export interface FogView {
   aim: number;
   focusCos: number;
   focusDim: number;
+  // appended (the gadgets playtest)
+  /**
+   * The eye's own view while the camera shows far more than its soldier sees in play (the mortar's targeting view):
+   * its play screen as the sim judges team sight (client/visibility.ts `bound`), centre and half extents (m) — nothing
+   * outside it is seen (uEyeView). Absent or null: no bound but the eye's sight.
+   */
+  view?: { readonly x: number; readonly y: number; readonly halfWidth: number; readonly halfHeight: number } | null;
 }
 
 /**
@@ -259,6 +266,13 @@ export interface PostParams {
   feedStatic?: number;
   feedGain?: number;
   feedCut?: number;
+  // appended (thermal goggles — client/systems/kit-view.ts, drone-view.ts; glsl/post.ts thermalView)
+  /**
+   * The thermal view, 0 off .. 1 on: heat, not light (FrameView.heat, drawn by render/heat.ts); `thermalFlare` its
+   * calibration's flat grey flash as it comes on.
+   */
+  thermal?: number;
+  thermalFlare?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */
@@ -440,6 +454,9 @@ export interface FrameView {
   // appended (the gas round: render/gas.ts, client/systems/area-gas.ts)
   /** Toxic clouds drawn as thin volumes; absent or empty: none. */
   gases?: readonly GasView[];
+  // appended (thermal goggles — client/systems/thermal.ts, render/heat.ts)
+  /** What is hot this frame, as the thermal view sees it (drawn only while `post.thermal` is up); absent: nothing. */
+  heat?: readonly HeatStamp[];
 }
 
 /**
@@ -460,6 +477,24 @@ export interface GasView {
   opacity: number;
   /** The tiles it fills (never past a wall); absent: its whole disc. */
   flood?: FloodView;
+}
+
+/**
+ * Something hot, for the thermal view (client/thermal-heat.ts; render/heat.ts draws it, glsl/post.ts thermalView reads
+ * it): a disc at (x, y) of radius `r` m — or a capsule from (x, y) to (x2, y2), `r` m round the line — seen `z` m up,
+ * `heat` hot at its core (on the view's scale: a living body ~0.7, a fire 1.3 and more; below 0 cooler than the world:
+ * gas), easing to nothing at `r`. `body`: its heat shows on what is drawn there (a body, a gun, a hull: the scene's
+ * coverage) with a faint halo round it; else on everything (the ground, a fire, a footprint).
+ */
+export interface HeatStamp {
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+  z: number;
+  r: number;
+  heat: number;
+  body: boolean;
 }
 
 /**

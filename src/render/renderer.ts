@@ -9,7 +9,7 @@
  * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → the overhead layer
  * (canopies and roofs, over the particles under them) and the particles above
  * it → weather (rain, splashes, snow) → afterimage capture → shock → bloom →
- * composite.
+ * (the thermal view's heat) → composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
@@ -30,6 +30,7 @@ import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
 import { GasPass } from "./gas";
+import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import type { ProgramTiming } from "../client/boot/timeline";
 
@@ -37,6 +38,8 @@ export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } fro
 export type { ProgramRegistry, RendererOptions } from "./renderer-programs";
 
 const BLOOM_LEVELS = 6;
+/** Nothing hot this frame. */
+const NO_HEAT: readonly import("./frame").HeatStamp[] = [];
 /** No portal windows this frame. */
 const NO_WINDOWS: readonly import("./frame").WindowView[] = [];
 /** Each entity group's GPU pass, and its tag in a detailed timing (render/gpu-timer.ts). */
@@ -93,6 +96,8 @@ export class Renderer {
   private readonly melt: MeltMap;
   /** Toxic clouds as thin lit volumes (the gas round: render/gas.ts). */
   private readonly gas: GasPass;
+  /** What is hot this frame, for the thermal view (thermal goggles: render/heat.ts). */
+  private readonly heat: HeatMap;
   private level: LevelTextures | null = null;
   width = 1;
   height = 1;
@@ -176,6 +181,7 @@ export class Renderer {
     this.portals = new PortalViews(gl, registry);
     this.melt = new MeltMap(gl, registry);
     this.gas = new GasPass(gl, registry);
+    this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     this.programs.start();
 
@@ -375,15 +381,18 @@ export class Renderer {
     timer.begin("bloom");
     this.renderBloom();
 
-    // 8. Composite to screen.
+    // 8. Composite to screen — with the thermal view, its heat first (render/heat.ts; it waits, whole, until built).
     timer.begin("composite");
+    const p = view.post;
+    const thermal = (p.thermal ?? 0) > 0.001 && this.heat.draw(view.heat ?? NO_HEAT, this.width, this.height) ? p.thermal! : 0;
+    gl.bindVertexArray(this.emptyVao);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     this.bindTex(TEX_UNIT.scene, this.hdr.texture);
     this.bindTex(TEX_UNIT.bloom, this.bloom[0]!.texture);
     this.bindTex(TEX_UNIT.shock, this.shockTarget.texture);
     this.bindTex(TEX_UNIT.afterimage, this.afterimage.texture);
-    const p = view.post;
+    this.bindTex(TEX_UNIT.heat, this.heat.texture);
     composite
       .use()
       .f4("uPost", p.exposure, p.bloom, p.chromatic, p.grain)
@@ -395,6 +404,7 @@ export class Renderer {
       .f4("uPost7", p.nv ?? 0, p.mask ?? 0, p.burn ?? 0, p.gas ?? 0)
       .f4("uPost8", p.bleed ?? 0, p.nvFlare ?? 0, p.nvGain ?? 1, 0)
       .f4("uPost9", p.feed ?? 0, p.feedStatic ?? 0, p.feedGain ?? 0, p.feedCut ?? 0)
+      .f4("uPost10", thermal, thermal > 0 ? (p.thermalFlare ?? 0) : 0, 0, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();

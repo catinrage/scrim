@@ -58,6 +58,13 @@ the team knows (`state.sightings`: team sight, a teammate's view, a spotting fla
 shells in the air (a ring closing on where each lands, with its countdown). A panel at the top in the HUD's language
 gives the range, the flight time and the spread, the shells as keycaps (the next one lit), and what the crew is doing
 (laying, loading, ready, restocking, out of range, too close).
+Its fog of war is the crew's own (the gadgets playtest: the view showed enemies nobody on the team saw — the eye's
+48 m of sight all round, on a screen four times the play view): the local eye stays bound to what the crew sees in
+play, its play screen as team sight judges it (`client/visibility.ts` `bound`, `client/systems/seats.ts` `boundEye`;
+the GPU's fog darkens the rest the same way, `uEyeView`) — past it the world is fogged as in play, no enemy body, shot
+or grenade of theirs is drawn, and the team's knowledge is the view's own marks. An M2 or a tube an unseen enemy
+mans stays as it was last seen (where it pointed, its heat, brass and shells: `renderers/emplacement.ts`), and an
+enemy drone's shadow and its pilot's controller keep to the eye's sight too.
 
 ### Bots
 

@@ -46,6 +46,7 @@ import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
 import { apparent, bodyThrough, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
+import { guarded } from "./spawn-guard";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -113,7 +114,8 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   let best: Soldier | null = null;
   let bestScore = Infinity;
   for (const o of st.soldiers) {
-    if (!o.alive || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
+    // One under spawn protection is no target (sim/spawn-guard.ts): no shot is wasted on it.
+    if (!o.alive || guarded(o) || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
@@ -151,7 +153,7 @@ function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: num
   let bx = 0;
   let by = 0;
   for (const o of st.soldiers) {
-    if (!o.alive || !hostile(st, s, o)) continue;
+    if (!o.alive || guarded(o) || !hostile(st, s, o)) continue;
     const l = bodyThrough(ctx.map, smokeFor(ctx, s), pairs, s.x, s.y, eyeHeight(s), o.x, o.y, eyeHeight(o), view, sight);
     if (!l) continue;
     const dx = spotX(l.from) - s.x;

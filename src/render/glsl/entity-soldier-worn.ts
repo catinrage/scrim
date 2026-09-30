@@ -8,7 +8,8 @@
  *  - night vision (0 none, 1 + how far down): a black binocular
  *    hinged on a mount at the brow, tipped up over the helmet while off,
  *    down over the eyes while on; its lenses glow phosphor green while it is
- *    switched on, faintly by day, plainly at night;
+ *    switched on, faintly by day, plainly at night (thermal goggles the same,
+ *    their lenses dark germanium glowing a dull amber);
  *  - a bandage's wrap round the left forearm (0 .. 1 as it is
  *    wound): white gauze in turns, blood seeping through here and there.
  *
@@ -59,15 +60,20 @@ void gasMask(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float k, float 
   lay(s, strap.a * band, strap.z + 0.002, strap.n, MASK_RUBBER * 1.2, vec3(0.0), 0.2, 12.0);
 }
 
-/** Night vision on the brow: \`down\` 0 tipped up over the helmet .. 1 down over the eyes; \`glow\` its lenses lit. */
+/**
+ * Night vision on the brow: \`down\` 0 tipped up over the helmet .. 1 down over the eyes; \`glow\` its lenses lit —
+ * over 2 (wornOf) thermal goggles: dark germanium lenses, a little wider, glowing a dull amber.
+ */
 void goggles(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float k, float down, float glow, float night, float px) {
+  float th = step(1.5, glow);
+  glow -= 2.0 * th;
   vec3 pivot = head + fh * 0.105 + uh * 0.082;
   Hit mount = ellipsoid(pivot, fh, rh, uh, vec3(0.026, 0.036, 0.02) * k, px);
   layHit(s, mount, KIT_BLACK, vec3(0.0), 0.6, 40.0);
   // Along the tubes: tipped up and back over the helmet's front (off), forward and a little down (on).
   vec3 dir = normalize(mix(uh * 0.55 - fh * 0.6, fh - uh * 0.22, down));
   vec3 from = pivot + mix(uh * 0.03, fh * 0.012 - uh * 0.058, down);
-  vec3 emi = vec3(0.14, 1.0, 0.32) * glow * (0.35 + 2.2 * night);
+  vec3 emi = mix(vec3(0.14, 1.0, 0.32), vec3(0.8, 0.36, 0.1), th) * glow * (0.35 + 2.2 * night);
   for (int i = 0; i < 2 + LOOP_ZERO; i++) {
     float side = i == 0 ? 1.0 : -1.0;
     vec3 a = from + rh * (side * 0.033);
@@ -76,8 +82,8 @@ void goggles(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float k, float 
     float knurl = 0.85 + 0.15 * step(0.5, fract(t.s * 7.0));
     layHit(s, t, KIT_BLACK * knurl, vec3(0.0), 0.45, 34.0);
     // The objective: green-tinted glass, lit from within while it runs.
-    Hit lens = sphere(b + dir * 0.006, 0.018 * k, px);
-    layHit(s, lens, vec3(0.02, 0.06, 0.035), emi, 2.2, 160.0);
+    Hit lens = sphere(b + dir * 0.006, (0.018 + 0.005 * th) * k, px);
+    layHit(s, lens, mix(vec3(0.02, 0.06, 0.035), vec3(0.045, 0.03, 0.065), th), emi, 2.2, 160.0);
   }
 }
 
@@ -95,15 +101,16 @@ void wrapArm(inout Surf s, vec3 el, vec3 ha, float amount, float fallen, float p
 
 /**
  * The worn kit from its two packed floats (uP[2].z and uP[3].w; client/kit-worn.ts packKit): the first = mask × 255 +
- * 256 × goggles (0 none, else 1 + how far down × 254), the second = wrap × 255 + 256 × glow × 255 — whole numbers,
- * exact in a float. Returns (mask 0..1, goggles 0 or 1 + down, glow 0..1, wrap 0..1).
+ * 256 × goggles (0 none, else 1 + how far down × 254), the second = wrap × 255 + 256 × (glow × 255 + 256 × thermal) —
+ * whole numbers, exact in a float. Returns (mask 0..1, goggles 0 or 1 + down, glow 0..1 — thermal's + 2 —, wrap 0..1).
  */
 vec4 wornOf(vec2 packed) {
   float gz = floor(packed.x / 256.0 + 1e-4);
   float gw = floor(packed.y / 256.0 + 1e-4);
   float mask = (packed.x - gz * 256.0) / 255.0;
   float wrap = (packed.y - gw * 256.0) / 255.0;
-  return vec4(mask, gz > 0.5 ? 1.0 + (gz - 1.0) / 254.0 : 0.0, gw / 255.0, wrap);
+  float th = step(255.5, gw);
+  return vec4(mask, gz > 0.5 ? 1.0 + (gz - 1.0) / 254.0 : 0.0, (gw - 256.0 * th) / 255.0 + 2.0 * th, wrap);
 }
 
 /** Everything worn on the head (after the headgear: over it). */

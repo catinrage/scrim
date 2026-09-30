@@ -1,0 +1,260 @@
+/**
+ * The thermal view's heat (thermal goggles; a drone's thermal camera): every frame the view shows (`post.thermal`, set
+ * by client/systems/kit-view.ts and drone-view.ts), what is hot in view as heat stamps into `DrawLists.heat`
+ * (client/thermal-heat.ts says what and how hot; render/heat.ts draws them). It follows the sim's events all along —
+ * blasts, flashbangs' pops, beams and streams, footsteps, shots, deaths — and every vehicle's engine warmth, so the
+ * view comes up on a world already warm where it should be.
+ *
+ * What the local eye could not see is not sent: an enemy's body, barrel and footprints only where the fog of war shows
+ * them (client/visibility.ts; smoke hides nothing from eyes that see heat), and from a drone's camera nothing under a
+ * roof or a crown (sim/drone/sky.ts: walls and roofs stop heat as they stop light).
+ */
+import { AREA, areaExtent } from "../../sim/areas/area";
+import { AREAS, ITEMS, STATUSES, VEHICLES } from "../../sim/content";
+import { skyClear } from "../../sim/drone/sky";
+import { wielded } from "../../sim/items/inventory";
+import { eyeHeight } from "../../sim/stance";
+import type { Soldier } from "../../sim/state";
+import { friendly } from "../../sim/teams/teams";
+import { NO_SMOKE } from "../../sim/thermal-sight";
+import { VEHICLE_STATE } from "../../sim/vehicles/types";
+import { VEHICLE } from "../../sim/vehicles/vehicle";
+import { WRECK } from "../../sim/vehicles/wreck";
+import { barrelOf } from "../barrels";
+import type { Pose } from "../interpolate";
+import { areaLookOf } from "../looks/area-looks";
+import { VEHICLE_LOOKS } from "../looks/vehicle-looks";
+import { FULL_FALL_ROOM } from "../rig/fall-room";
+import { muzzleAnchor, type Anchor } from "../rig/anchors";
+import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL } from "../thermal-heat";
+
+/** Something hot for a moment, where it was (a blast, a pop, a beam's or a stream's stretch, a footprint). */
+interface Moment {
+  x: number;
+  y: number;
+  z: number;
+  x2: number;
+  y2: number;
+  z2: number;
+  /** A blast's radius; a beam's or a stream's: 1 if it struck something; a footprint's: who left it. */
+  size: number;
+  age: number;
+}
+
+/** Where a soldier fell and when (sim time), and which way. */
+interface Fallen {
+  x: number;
+  y: number;
+  angle: number;
+  at: number;
+}
+
+export function thermalSystem(): ClientSystem {
+  const writer = new HeatWriter();
+  const blasts: Moment[] = [];
+  const pops: Moment[] = [];
+  const beams: Moment[] = [];
+  const steps: Moment[] = [];
+  const fallen = new Map<number, Fallen>();
+  /** Each soldier's barrel heat from its shots (0..1), and each vehicle's engine warmth (0..1). */
+  const shots = new Map<number, number>();
+  const engines = new Map<number, number>();
+  const offs: (() => void)[] = [];
+  const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  const at: Anchor = { x: 0, y: 0, z: 0, dirX: 1, dirY: 0, dirZ: 0 };
+
+  const moment = (list: Moment[], x: number, y: number, z: number, x2: number, y2: number, z2: number, size: number, max = 256): void => {
+    if (list.length >= max) list.shift();
+    list.push({ x, y, z, x2, y2, z2, size, age: 0 });
+  };
+  const age = (list: Moment[], dt: number, life: number): void => {
+    let n = 0;
+    for (const m of list) {
+      m.age += dt;
+      if (m.age < life) list[n++] = m;
+    }
+    list.length = n;
+  };
+
+  return {
+    name: "thermal",
+    attach(ctx) {
+      const ev = ctx.sim.events;
+      offs.push(
+        ev.on("explode", (e) => moment(blasts, e.x, e.y, e.z, e.x, e.y, e.z, e.radius)),
+        ev.on("flash", (e) => moment(pops, e.x, e.y, e.z, e.x, e.y, e.z, 0)),
+        ev.on("beam", (e) => moment(beams, e.x0, e.y0, e.z0, e.x1, e.y1, e.z1, e.end === "range" || e.end === "portal" ? 0 : 1)),
+        ev.on("stream", (e) => moment(beams, e.x, e.y, e.z, e.ex, e.ey, e.ez, 1)),
+        ev.on("step", (e) => {
+          const s = ctx.sim.soldier(e.soldierId);
+          const speed = s ? Math.hypot(s.vx, s.vy) : 0;
+          const heading = s && speed > 0.2 ? Math.atan2(s.vy, s.vx) : (s?.aim ?? 0);
+          // Left foot to the left of the heading (y down: left is (sin, −cos)), as the effects' prints.
+          const side = (e.foot === 0 ? 1 : -1) * THERMAL.step.side;
+          moment(steps, e.x + Math.sin(heading) * side, e.y - Math.cos(heading) * side, 0, 0, 0, 0, e.soldierId, THERMAL.step.max);
+        }),
+        ev.on("shot", (e) => shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot))),
+        ev.on("death", (e) => {
+          if (e.victimKind === "soldier") fallen.set(e.victimId, { x: e.x, y: e.y, angle: e.angle, at: ctx.sim.state.time });
+        }),
+        ev.on("spawn", (e) => {
+          fallen.delete(e.soldierId);
+          shots.delete(e.soldierId);
+        }),
+        ev.on("entityEnd", (e) => engines.delete(e.entityId)),
+        ev.on("reset", () => {
+          for (const list of [blasts, pops, beams, steps]) list.length = 0;
+          fallen.clear();
+          shots.clear();
+          engines.clear();
+        }),
+      );
+    },
+    update(ctx: ClientContext, frame: FrameInfo) {
+      const dt = frame.dt;
+      if (dt <= 0) return;
+      age(blasts, dt, THERMAL.blast.life);
+      age(pops, dt, THERMAL.pop.time);
+      age(beams, dt, THERMAL.beam.fade);
+      age(steps, dt, THERMAL.step.life);
+      for (const [id, h] of shots) {
+        const left = h - THERMAL.barrel.cool * dt;
+        if (left > 0) shots.set(id, left);
+        else shots.delete(id);
+      }
+      for (const v of ctx.sim.world.all(VEHICLE)) {
+        const w = engineWarmth(engines.get(v.id) ?? 0, v.seats.some((id) => id >= 0), dt);
+        if (w > 0) engines.set(v.id, w);
+        else engines.delete(v.id);
+      }
+    },
+    draw(ctx, frame, out) {
+      if ((out.post.thermal ?? 0) <= 0.001) return;
+      writer.begin(out.heat);
+      const eye = ctx.camera.eye;
+      const map = ctx.sim.map;
+      // From a drone's camera, nothing under a roof or a crown shows (as nothing does to it by day).
+      const open = (x: number, y: number, z: number): boolean => !eye || z >= eye.z || skyClear(map, NO_SMOKE, eye.x, eye.y, eye.z, x, y, z);
+      const vis = ctx.visibility;
+      const me = ctx.sim.soldier(ctx.localId);
+      const st = ctx.sim.state;
+      const ours = (s: Soldier): boolean => s.id === ctx.localId || (me !== undefined && friendly(st, me, s));
+      for (const s of st.soldiers) {
+        if (!s.alive) {
+          corpse(s);
+          continue;
+        }
+        frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
+        const eyeZ = eyeHeight(s);
+        if (!(ours(s) || vis.canSeeSoldier(pose.x, pose.y, eyeZ, s.id)) || !open(pose.x, pose.y, eyeZ - THERMAL.body.below)) continue;
+        let burn = 0;
+        for (const inst of s.status) burn = Math.max(burn, (STATUSES.find(inst.id)?.heat ?? 0) * Math.min(1, inst.amount));
+        writer.body(pose.x, pose.y, pose.angle, eyeZ, burn > 0 ? THERMAL.burning.body : 0);
+        if (burn > 0) writer.disc(pose.x, pose.y, 0.2, burn, THERMAL.burning.ground, false);
+        barrel(s);
+      }
+      // Footprints: an enemy's only where the local eye sees the floor.
+      for (const m of steps) {
+        const who = ctx.sim.soldier(m.size);
+        if (who && !ours(who) && !vis.canSee(m.x, m.y, 0)) continue;
+        if (open(m.x, m.y, 0)) writer.disc(m.x, m.y, 0, THERMAL.step.r, THERMAL.step.heat * (1 - m.age / THERMAL.step.life), false);
+      }
+      areas();
+      vehicles();
+      for (const m of blasts) {
+        if (!open(m.x, m.y, 0)) continue;
+        const h = blastHeat(m.age, m.size);
+        if (h.flash > 0) writer.disc(m.x, m.y, Math.min(m.z, 1.5), h.flashR, h.flash, false);
+        if (h.spot > 0) writer.disc(m.x, m.y, 0, h.spotR, h.spot, false);
+      }
+      for (const m of pops) if (open(m.x, m.y, m.z)) writer.disc(m.x, m.y, m.z, THERMAL.pop.r, THERMAL.pop.heat * (1 - m.age / THERMAL.pop.time), false);
+      const B = THERMAL.beam;
+      for (const m of beams) {
+        const k = 1 - m.age / B.fade;
+        writer.capsule(m.x, m.y, m.x2, m.y2, (m.z + m.z2) / 2, B.r, B.heat * k, false);
+        if (m.size > 0 && open(m.x2, m.y2, m.z2)) writer.disc(m.x2, m.y2, m.z2, B.strikeR, B.strike * k, false);
+      }
+
+      /** A fallen soldier's body, cooling along its fall — where the local eye sees it. */
+      function corpse(s: Soldier): void {
+        const f = fallen.get(s.id);
+        const heat = f ? corpseHeat(st.time - f.at) : 0;
+        if (!f || heat <= 0) return;
+        const dx = Math.cos(f.angle);
+        const dy = Math.sin(f.angle);
+        const mx = f.x + dx * FULL_FALL_ROOM * 0.5;
+        const my = f.y + dy * FULL_FALL_ROOM * 0.5;
+        if (!(ours(s) || vis.canSeeSoldier(mx, my)) || !open(mx, my, THERMAL.corpse.z)) return;
+        writer.capsule(f.x + dx * 0.1, f.y + dy * 0.1, f.x + dx * (FULL_FALL_ROOM - 0.05), f.y + dy * (FULL_FALL_ROOM - 0.05), THERMAL.corpse.z, THERMAL.corpse.r, heat, true);
+      }
+
+      /** The barrel of the gun in `s`'s hands, hot from its shots (or the sim's heat, or a machine gun's shown heat). */
+      function barrel(s: Soldier): void {
+        const it = wielded(s);
+        if (!it) return;
+        const sim = ITEMS.find(it.def)?.heat ? it.heat : 0;
+        const h = Math.max(shots.get(s.id) ?? 0, sim, barrelOf(s.id)?.heat ?? 0);
+        const R = THERMAL.barrel;
+        if (h < R.least) return;
+        muzzleAnchor(s, undefined, pose.angle, undefined, at);
+        writer.capsule(at.x - at.dirX * R.length, at.y - at.dirY * R.length, at.x, at.y, at.z, R.r, R.heat * h, true);
+      }
+
+      /** Hot areas round themselves (a fire, a pool, a flare), gas a faint cool haze, smoke a thin warm one. */
+      function areas(): void {
+        for (const a of ctx.sim.world.all(AREA)) {
+          const def = AREAS.find(a.def);
+          if (!def || a.strength <= 0 || !open(a.x, a.y, 0)) continue;
+          const k = Math.min(1, a.strength);
+          const ext = areaExtent(a);
+          const style = areaLookOf(a.def).style;
+          if ((def.heat ?? 0) > 0) writer.disc(a.x, a.y, THERMAL.area.z, ext.radius * def.heat! * k, THERMAL.area.heat * k, false);
+          else if (style === "gas") writer.disc(a.x, a.y, THERMAL.gas.z, ext.radius, THERMAL.gas.heat * k, false);
+          else if (style === "cloud") writer.disc(a.x, a.y, THERMAL.smoke.z, ext.radius, THERMAL.smoke.heat * ext.density, false);
+        }
+      }
+
+      /** Engines warm while they run, their exhaust; burning hulls and wrecks, smouldering ones warm. */
+      function vehicles(): void {
+        const E = THERMAL.engine;
+        const H = THERMAL.hull;
+        for (const v of ctx.sim.world.all(VEHICLE)) {
+          const def = VEHICLES.find(v.def);
+          if (!def) continue;
+          frame.interp.pose(v.id, v.x, v.y, 0, v.angle, frame.alpha, pose);
+          if (!open(pose.x, pose.y, def.hull.height)) continue;
+          const c = Math.cos(pose.angle);
+          const sn = Math.sin(pose.angle);
+          const w = engines.get(v.id) ?? 0;
+          if (w > 0.02) {
+            const nose = def.hull.length * E.nose;
+            writer.disc(pose.x + c * nose, pose.y + sn * nose, def.hull.height * 0.75, def.hull.width * 0.42, E.heat * w, true);
+            const ex = VEHICLE_LOOKS.find(v.def)?.exhaust.at;
+            if (ex) writer.disc(pose.x + c * ex.x - sn * ex.y, pose.y + sn * ex.x + c * ex.y, ex.z, E.exhaustR, E.exhaust * w, false);
+          }
+          if (v.state === VEHICLE_STATE.Burning) hull(pose.x, pose.y, pose.angle, def.hull, H.heat, true);
+        }
+        for (const w of ctx.sim.world.all(WRECK)) {
+          const def = VEHICLES.find(w.def);
+          if (!def || !open(w.x, w.y, def.hull.height)) continue;
+          const burning = w.age <= def.wreck.burn;
+          const heat = burning ? H.heat : H.smoulder * Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder);
+          if (heat > 0.02) hull(w.x, w.y, w.angle, def.hull, heat, burning);
+        }
+      }
+
+      /** A hull `heat` hot along its length (`ground`: the ground round it burning too). */
+      function hull(x: number, y: number, angle: number, h: { length: number; width: number; height: number }, heat: number, ground: boolean): void {
+        const dx = Math.cos(angle) * h.length * 0.3;
+        const dy = Math.sin(angle) * h.length * 0.3;
+        writer.capsule(x - dx, y - dy, x + dx, y + dy, h.height * 0.6, h.width * 0.5, heat, true);
+        if (ground) writer.disc(x, y, 0.2, Math.hypot(h.length, h.width) * 0.55, THERMAL.hull.ground, false);
+      }
+    },
+    dispose() {
+      for (const off of offs) off();
+      offs.length = 0;
+    },
+  };
+}
