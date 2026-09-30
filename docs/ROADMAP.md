@@ -447,10 +447,10 @@ run in parallel.
 ### Phase 4 — Melee and special weapons
 - [x] Machete · chainsaw (continuous, revving) — data (`content/melee.ts`) and the melee behaviour, no per-id code.
   The **machete** slashes a 120° arc 1.35 m past a body's edge and cleaves (every body in it: `MeleeAction.cleave`),
-  55 of the new `blade` damage type, which bleeds (0.02 stacks a point); Alt raises it (a 0.3 s wind-up: a committed
-  channel, `windup`) and chops straight ahead for 90 and a daze. The **chainsaw** revs up under the throttle (spin,
-  fed by its tank: `SpinDef.fuel`) and then cuts everything within 1.2 m every 1/16 s through the trigger gate (6 a
-  pulse of `blade`: ~96 a second, bleeding), a unit of fuel a pulse (100 in the tank, 6 s of cutting; a reload
+  90 of the new `blade` damage type (twice the knife's slash), which bleeds (0.02 stacks a point); Alt raises it (a
+  0.3 s wind-up: a committed channel, `windup`) and chops straight ahead for 130 (twice the knife's stab) and a daze. The **chainsaw** revs up under the throttle (spin,
+  fed by its tank: `SpinDef.fuel`) and then cuts everything within 1.2 m every 1/16 s through the trigger gate (12 a
+  pulse of `blade`: ~192 a second, bleeding; a high two-stroke whine that screams under throttle), a unit of fuel a pulse (100 in the tank, 6 s of cutting; a reload
   refuels it from a gas can); 7 kg, 4.35 m/s, it turns at 3.2 rad/s (`ItemDef.turnRate`), and bots hear it from 55 m
   (`MeleeAction.heard`); bots take it up within 7 m of a foe and charge in revving (`BotHints.charge`). Looks: the
   machete's blackened latin blade and walnut grip, a bright band streaming off its edge as it swings, the chop raised

@@ -43,10 +43,10 @@ export const MACHETE: ItemDef = {
   stack: 1,
   droppable: true,
   aim: "chest",
-  // A wide slash that cleaves: 55 to every body in the arc (two kill an unarmoured soldier, the wounds bleed).
-  fire: { kind: "melee", trigger: { press: "hold", rpm: 95 }, damage: 55, ...MACHETE_BLADE, arc: 1.05, heavy: false, cleave: true },
-  // An overhead chop: 0.3 s up, then 90 straight ahead (narrower), a daze; a second to the next.
-  alt: { kind: "melee", trigger: { press: "hold", rpm: 45 }, damage: 90, ...MACHETE_BLADE, arc: 0.55, heavy: true, windup: 0.3, daze: 0.55 },
+  // A wide slash that cleaves: 90 to every body in the arc — twice the knife's slash (45) —, and the wounds bleed.
+  fire: { kind: "melee", trigger: { press: "hold", rpm: 95 }, damage: 90, ...MACHETE_BLADE, arc: 1.05, heavy: false, cleave: true },
+  // An overhead chop: 0.3 s up, then 130 straight ahead (narrower; twice the knife's stab, 65), a daze; a second to the next.
+  alt: { kind: "melee", trigger: { press: "hold", rpm: 45 }, damage: 130, ...MACHETE_BLADE, arc: 0.55, heavy: true, windup: 0.3, daze: 0.55 },
   // A bot closes in and strikes from 1.5 m, centre to centre.
   bot: { range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.5 },
 };
@@ -54,9 +54,9 @@ export const MACHETE: ItemDef = {
 /** The chainsaw's cut: the bar's teeth 0.9 m past the body's edge (1.2 m centre to centre), 0.6 rad either side, at 1 m. */
 const CUT: MeleeAction = {
   kind: "melee",
-  // 16 pulses a second at full revs (it will not cut short of them), 6 each: 96 a second to everything on the bar.
+  // 16 pulses a second at full revs (it will not cut short of them), 12 each: 192 a second to everything on the bar.
   trigger: { press: "hold", rpm: 960, needsSpin: true },
-  damage: 6,
+  damage: 12,
   damageType: "blade",
   reach: 0.9,
   arc: 0.6,

@@ -275,7 +275,7 @@ describe("what gets past it", () => {
     const front = stand(Math.PI, -1, 0, "machete");
     const log = runTicks(front.sim, 1, () => new Map([[front.shooter.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire })]]));
     expect(of(log, "hit")).toHaveLength(0);
-    expect(of(log, "block")[0]).toMatchObject({ damageType: "blade", source: "machete", damage: 55 });
+    expect(of(log, "block")[0]).toMatchObject({ damageType: "blade", source: "machete", damage: (ITEMS.get("machete").fire as { damage: number }).damage });
     expect(statusAmount(front.bearer, "bleeding")).toBe(0);
     const behind = stand(0, -1, 0, "machete");
     const log2 = runTicks(behind.sim, 1, () => new Map([[behind.shooter.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire })]]));

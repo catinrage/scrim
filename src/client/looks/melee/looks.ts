@@ -37,7 +37,7 @@ export const CHAINSAW_LOOK: ItemLook = {
   reload: "refuel",
   fire: "saw",
   saw: { exhaust: [6, 18], shake: 0.016, chain: 14, can: "gas-can" },
-  sound: { draw: "rifle", clatter: 1.4, reload: { light: 0.4, bolt: "handle" }, engine: { idle: 42, full: 138, scream: 1250, gain: 0.34 } },
+  sound: { draw: "rifle", clatter: 1.4, reload: { light: 0.4, bolt: "handle" }, engine: { idle: 62, full: 235, scream: 2400, gain: 0.34 } },
   icon: "chainsaw",
 };
 
