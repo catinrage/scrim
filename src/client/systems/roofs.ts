@@ -62,6 +62,8 @@ export function roofsSystem(): ClientSystem {
         P1[2] = r.rx0;
         P1[3] = r.ry0;
         P2[0] = r.edges.length / 4;
+        // Seen from a camera in the sky (a drone's), a roof is solid: what is under it is hidden.
+        P2[1] = ctx.camera.sky;
         const extra = outlines.get(r);
         const d = out.entities.add("roof-layer", (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, COVERED_ROOF_HEIGHT, 0, (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2, OVERHEAD_ORDER.roof, P0, P1, P2, undefined, extra);
         overheadDraw(d, COVERED_ROOF_HEIGHT, out);

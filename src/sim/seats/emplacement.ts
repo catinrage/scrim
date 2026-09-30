@@ -39,6 +39,7 @@ export const EMPLACEMENT: EntityKindDef<EmplacementEntity> = {
   roundScoped: false,
   step: stepEmplacement,
   crew: (e) => EMPLACEMENTS.get(e.def),
+  footprint: (e) => footprintOf(e),
   interact: {
     reach: MAN_REACH,
     hold: 0,

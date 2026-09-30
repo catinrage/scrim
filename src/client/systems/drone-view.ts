@@ -1,0 +1,182 @@
+/**
+ * The pilot's view (docs/tracks/drone.md): while the local player flies a drone (a remote seat), the camera leaves its
+ * soldier for the drone — gliding over as it climbs off its spot — and, once it is up, the screen is its camera's feed:
+ *
+ * - the camera follows the drone, a wider view the higher it flies, leaning toward the pointer to look ahead;
+ * - the local eye is the drone's camera (the fog of war and what is drawn: client/visibility.ts `sky`): roofs, palm
+ *   crowns and dense smoke hide what is under them, and roofs show solid (the roof layer's `sky`);
+ * - the feed's look over everything (glsl/post.ts `droneFeed`): sensor noise, the colour split, scanlines; the
+ *   static rising as the link weakens (its `signal`); a camera's gain lifting the night; a flash of snow as the feed
+ *   comes up, and a burst of it as the link is lost — then back to the soldier. What the soldier's own eyes wear (night
+ *   vision, a mask, gas, fire) is not the feed's: those looks are off while it is up.
+ *
+ * `feedOf(ctx)` is what the HUD reads (ui/drone-feed.ts). Registers `__echo.ext.drone` (see client/drone-debug.ts).
+ */
+import { DRONE } from "../../sim/drone/drone";
+import { CLEAR_HEIGHT } from "../../sim/drone/flight";
+import type { DroneEntity } from "../../sim/drone/types";
+import { LOOK_AHEAD, LOOK_AHEAD_MAX, type Point } from "../camera";
+import type { Pose } from "../interpolate";
+import { DRONE_LOOKS, type DroneLook } from "../looks/drone-looks";
+import { darkness } from "../sky";
+import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { registerDebug } from "../debug-ext";
+
+/** What the local player's drone feed is now (null: it flies none). */
+export interface FeedState {
+  /** Its drone, and how it looks. */
+  e: DroneEntity;
+  look: DroneLook;
+  /** Where it is between ticks. */
+  pose: Pose;
+  /** 0..1: the feed is up (it eases in as the drone climbs clear, and out as it lands). */
+  up: number;
+  /** The link's static, 0..1 (eased), and seconds since the feed came up. */
+  static: number;
+  since: number;
+}
+
+/** Seconds the feed takes to come up and the snow's flash as it does; the burst of snow as the link is lost. */
+export const FEED = { rise: 0.35, flash: 0.28, cut: 0.7 } as const;
+
+let current: FeedState | null = null;
+
+/** The local player's drone feed now (null: it flies none): the HUD's and the audio's. */
+export const feedOf = (): FeedState | null => current;
+
+let cutLeft = 0;
+/** Seconds left of the snow after the local player's link was lost (0: none): the HUD's "signal lost". */
+export const feedCutOf = (): number => cutLeft;
+
+/** The drone the local player flies now, seated (null: none). */
+export function pilotedDrone(ctx: Pick<ClientContext, "sim" | "localId">): DroneEntity | null {
+  const me = ctx.sim.soldier(ctx.localId);
+  if (!me?.alive || me.seat < 0) return null;
+  const e = ctx.sim.world.get(me.seat);
+  return e?.kind === DRONE.id ? (e as DroneEntity) : null;
+}
+
+/** The drone is up where its feed shows (flying, or climbing clear of the blocks). */
+export const feedShows = (e: Readonly<DroneEntity>): boolean => e.mode === "fly" || (e.mode === "launch" && e.z > CLEAR_HEIGHT);
+
+export function droneViewSystem(): ClientSystem {
+  const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+  const follow: Point = { x: 0, y: 0 };
+  const eye = { x: 0, y: 0, z: 0 };
+  let active = false;
+  let up = 0;
+  let noise = 0;
+  let since = 0;
+  /** Seconds of the cut's snow left (the link lost), and of the feed's coming-up flash. */
+  let cut = 0;
+  let flash = 0;
+  const offs: (() => void)[] = [];
+
+  const release = (ctx: ClientContext): void => {
+    const cam = ctx.camera;
+    cam.follow = null;
+    cam.eye = null;
+    cam.sky = 0;
+    cam.baseViewHeight = ctx.settings.viewHeight;
+    cam.baseHeight = ctx.settings.cameraHeight;
+    cam.lookAhead = LOOK_AHEAD;
+    cam.lookAheadMax = LOOK_AHEAD_MAX;
+    active = false;
+  };
+
+  return {
+    name: "drone-view",
+    attach(ctx) {
+      registerDebug("drone", {
+        /** The local player's feed now (null: it flies nothing). */
+        feed: () => (current ? { id: current.e.id, mode: current.e.mode, x: current.pose.x, y: current.pose.y, z: current.pose.z, up: current.up, static: current.static, signal: current.e.signal, battery: current.e.battery, bombs: current.e.bombs, hp: current.e.hp } : null),
+        /** Every drone in the world. */
+        drones: () => ctx.sim.world.all(DRONE).map((e) => ({ id: e.id, def: e.def, mode: e.mode, x: e.x, y: e.y, z: e.z, pilot: e.seats[0] ?? -1, owner: e.owner, battery: e.battery, bombs: e.bombs, hp: e.hp, signal: e.signal, station: e.station })),
+      });
+      offs.push(
+        ctx.sim.events.on("drone", (e) => {
+          // The link lost (shot down, out of reach, flat) while the local player flew it: a burst of snow.
+          if (e.pilotId === ctx.localId && (e.what === "down" || e.what === "lost" || e.what === "flat")) cut = FEED.cut;
+        }),
+        ctx.sim.events.on("reset", () => {
+          cut = 0;
+          flash = 0;
+          up = 0;
+        }),
+      );
+    },
+    update(ctx: ClientContext, frame: FrameInfo) {
+      const dt = frame.realDt;
+      cut = Math.max(0, cut - dt);
+      cutLeft = cut;
+      flash = Math.max(0, flash - dt);
+      const e = pilotedDrone(ctx);
+      if (!e) {
+        if (active) release(ctx);
+        up = Math.max(0, up - dt / FEED.rise);
+        current = null;
+        return;
+      }
+      const look = DRONE_LOOKS.get(e.def);
+      frame.interp.pose(e.id, e.x, e.y, e.z, e.angle, frame.alpha, pose);
+      const shows = feedShows(e);
+      if (shows && up === 0) {
+        flash = FEED.flash;
+        since = 0;
+      }
+      up = shows ? Math.min(1, up + dt / FEED.rise) : Math.max(0, up - dt / FEED.rise);
+      since += dt;
+      // The static follows the link, a little eased (the feed's own breakup flickers on top in the shader).
+      const want = Math.pow(1 - e.signal, 1.6);
+      noise += (want - noise) * Math.min(1, dt * 10);
+      // The camera: on the drone, wider the higher it flies (from its cruise), leaning to look ahead.
+      const cam = ctx.camera;
+      const s = ctx.settings;
+      follow.x = pose.x;
+      follow.y = pose.y;
+      cam.follow = follow;
+      eye.x = pose.x;
+      eye.y = pose.y;
+      eye.z = pose.z;
+      cam.eye = eye;
+      cam.sky = up;
+      const view = s.viewHeight + (look.feed.view + (pose.z - 10) * look.feed.widen - s.viewHeight) * smooth(up);
+      cam.baseViewHeight = view;
+      cam.baseHeight = s.cameraHeight * (view / s.viewHeight);
+      cam.lookAhead = LOOK_AHEAD + (look.feed.lean - LOOK_AHEAD) * up;
+      cam.lookAheadMax = LOOK_AHEAD_MAX + (look.feed.leanMax - LOOK_AHEAD_MAX) * up;
+      active = true;
+      current = { e, look, pose, up, static: noise, since };
+    },
+    draw(ctx, _frame, out) {
+      const p = out.post;
+      if (cut > 0) p.feedCut = Math.max(p.feedCut ?? 0, Math.min(1, cut / (FEED.cut * 0.6)));
+      const f = current;
+      if (!f) return;
+      const k = smooth(f.up);
+      p.feed = Math.max(p.feed ?? 0, k);
+      p.feedStatic = Math.max(p.feedStatic ?? 0, f.static);
+      p.feedGain = Math.max(p.feedGain ?? 0, (f.look.feed.nightGain - 1) * darkness(ctx.settings.timeOfDay) * k);
+      if (flash > 0) p.feedCut = Math.max(p.feedCut ?? 0, (flash / FEED.flash) * 0.85);
+      // The feed is a screen, not the soldier's eyes: what those wear does not show on it.
+      if (k > 0.5) {
+        p.nv = 0;
+        p.nvFlare = 0;
+        p.mask = 0;
+        p.gas = 0;
+        p.burn = 0;
+        p.bloomThreshold = 1;
+      }
+    },
+    dispose() {
+      for (const off of offs) off();
+      offs.length = 0;
+      current = null;
+    },
+  };
+}
+
+const smooth = (t: number): number => {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+};
