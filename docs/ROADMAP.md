@@ -460,20 +460,24 @@ run in parallel.
 - [ ] Laser rifle (beam, heat, burns, light)
 - [ ] Flamethrower (stream, burning, fire patches)
 - [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
-- [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)
-  and up while a pistol, a blade or nothing is in hand (a rifle, a grenade or both hands on a chainsaw sling it on
-  the back; it comes up again with the pistol). Up, it is a plate 0.45 m out covering 110° of the facing, from the
-  shins (0.3 m) to the top of the body standing and all of a crouched one: rounds meet it in their line under the one
-  line rule and stop on it (`plateAlong`: the tracer ends on the plate), blades and fists from the front land on it,
-  a blast from the front gets 40 % through, everything from the flanks gets through. It takes 650 and shatters (the
-  `block` event, `broke`). V raises it, then bashes (a 7.5 m/s shove and a daze); right click bashes too with a pistol
-  that has no second function of its own (a P250, a Desert Eagle) or bare hands — a Glock keeps its selector, a USP-S
-  its suppressor. Up, its bearer moves at 80 %. Bots behind one fight with their pistol and walk straight in. Looks:
-  clear polycarbonate leaning back in the off hand (its face and "RIOT" stencil read from above), a black rubber rim,
-  a viewport; a splat or a star crack left on the plate where each round struck, sparks and a puff off it, shards
-  when it breaks; the arm on its grip, the pistol past its edge, the plate thrust out in a bash. Sounds: rounds'
-  thunk and ping, a shell's spatter, a blade's scrape, the crack and crash of it breaking, the bash, its straps as it
-  comes up ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
+- [x] Riot shield (blocks bullets from the front, pistol only, bash) — CS 1.6's tactical shield: a primary (key 1,
+  `ItemDef.shield`: data) held on the left arm with the sidearm in the right hand (`pair`; none: the shield alone,
+  Fire bashes). Right click swings it between two stances over 0.3 s (its modes' `plate`, a toggle's channel): **in
+  front** — a plate 0.45 m out covering 110°, from the shins (0.3 m) to the top of the body standing and all of a
+  crouched one; the pistol cannot fire (a trigger pulled behind it flashes SHIELD UP); 80 % pace — and **aside**, at
+  the left flank, covering a little of it; the pistol fires as ever; 95 %. The HUD's mode callout and chip say SHIELD
+  UP / SHIELD ASIDE. V bashes in either stance (a 7.5 m/s shove and a daze). Anything else in hand (key 2: the pistol
+  alone, its own right click back) slings it on the back, where it stops rounds from behind. A rifle taken up swaps
+  it out onto the floor, as any primary. Rounds meet the plate in their line under the one line rule and stop on it
+  (`plateAlong`: the tracer ends on the plate), blades and fists from where it stands land on it, a blast from its
+  side gets 40 % through, everything from the open sides gets through. It takes 650 and shatters (the `block` event,
+  `broke`). Bots walk straight in behind it, swing it aside to fire their pistol when they have the shot and back in
+  front when they have none, and bash up close. Looks: clear polycarbonate leaning back (its face and "RIOT" stencil
+  read from above), a black rubber rim, a viewport; a splat or a star crack left on the plate where each round
+  struck, sparks and a puff off it, shards when it breaks; the arm on its grip, the swing aside, the pistol past its
+  edge, the plate thrust out in a bash, slung on the back. Sounds: rounds' thunk and ping, a shell's spatter, a
+  blade's scrape, the crack and crash of it breaking, the bash, its straps as it swings
+  ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
 
 ### Phase 5 — Explosives, throwables, deployables
 - [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
