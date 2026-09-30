@@ -72,6 +72,8 @@ uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the la
 uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
 uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight), 0
 uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
+uniform vec4 uPost10; // thermal goggles: the thermal view (0..1), its calibration's flash, 0, 0
+uniform sampler2D uHeat;
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -154,7 +156,7 @@ vec3 droneFeed(vec3 col, vec2 vv) {
   // Its noise: grainy, heavier in the dark and with the gain up.
   float n = hash1(px + ivec2(f * 131, f * 71)) - 0.5;
   float dark = 1.0 - smoothstep(0.05, 0.45, luma);
-  c += n * feed * (0.035 + 0.06 * dark + 0.05 * uPost9.z);
+  c += n * feed * (0.035 + (0.06 * dark + 0.05 * uPost9.z) * (1.0 - 0.75 * uPost10.x));
   // Scanlines, every other row, faint; a lens's vignette.
   c *= 1.0 - feed * 0.055 * step(0.5, fract(gl_FragCoord.y * 0.5));
   c *= 1.0 - feed * smoothstep(0.55, 1.25, length(vv)) * 0.35;
@@ -191,6 +193,40 @@ vec3 nightVision(vec3 hdr, vec2 vv) {
   // The phosphor screen's faint honeycomb, only up close to the eye.
   phos *= 0.94 + 0.06 * step(0.35, fract((gl_FragCoord.x + mod(floor(gl_FragCoord.y * 0.5), 2.0)) * 0.5));
   return phos;
+}
+
+/**
+ * Thermal (thermal goggles; a drone's thermal camera): heat, not light. The world is cold — its light read as a little
+ * warmth (sunlit sand warmer than the shade), squeezed into a band of dim greys and blues —; the
+ * heat map (render/heat.ts) lies on it: what is hot on everything (fires, blasts, footprints), and a body's heat where
+ * the scene drew something (its coverage: the silhouette), a faint halo round it. An iron palette: blue-grey, violet,
+ * orange, yellow, white at the top. The sensor's grain and faint columns; its calibration's flat grey flash as it
+ * comes on (uPost10.y); an eyepiece's falling-off edge (not on a drone's feed).
+ */
+#define THERMAL_GAIN 1.6
+#define THERMAL_COLD 0.04
+#define THERMAL_SPAN 0.26
+#define THERMAL_HALO 0.35
+
+vec3 thermalPalette(float t) {
+  vec3 c = mix(vec3(0.01, 0.013, 0.03), vec3(0.17, 0.2, 0.29), smoothstep(0.0, 0.4, t));
+  c = mix(c, vec3(0.5, 0.14, 0.46), smoothstep(0.36, 0.52, t));
+  c = mix(c, vec3(0.96, 0.36, 0.07), smoothstep(0.5, 0.68, t));
+  c = mix(c, vec3(1.0, 0.84, 0.3), smoothstep(0.66, 0.84, t));
+  return mix(c, vec3(1.0, 0.99, 0.94), smoothstep(0.82, 1.05, t));
+}
+
+vec3 thermalView(vec2 uv, vec2 vv) {
+  vec4 sc = texture(uScene, uv);
+  float x = dot(sc.rgb, vec3(0.2126, 0.7152, 0.0722)) * uPost.x * THERMAL_GAIN;
+  float t = THERMAL_COLD + THERMAL_SPAN * x / (1.0 + x);
+  vec2 h = texture(uHeat, uv).rg;
+  t += h.r + h.g * mix(THERMAL_HALO, 1.0, clamp(sc.a * 1.5, 0.0, 1.0)) + uPost3.a * 0.4;
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  int f = int(TIME * 30.0);
+  t += (hash1(px + ivec2(f * 97, f * 61)) - 0.5) * 0.035 + (hash1(ivec2(px.x, 7)) - 0.5) * 0.012;
+  vec3 c = mix(thermalPalette(t), vec3(0.55, 0.58, 0.62), clamp(uPost10.y, 0.0, 1.0));
+  return c * mix(1.0 - 0.55 * smoothstep(0.62, 1.25, length(vv * vec2(0.8, 1.0))), 1.0, clamp(uPost9.x, 0.0, 1.0));
 }
 
 /** Where the scene is this covered by what is drawn over the world (its alpha), the heat haze leaves it be. */
@@ -251,6 +287,8 @@ void main() {
     vec3 nv = nightVision(hdr + uPost3.rgb * uPost3.a, vv) + vec3(0.3, 0.8, 0.35) * uPost8.y;
     col = mix(col, nv, uPost7.x);
   }
+  // Thermal (thermal goggles; a drone's thermal camera): heat, not light.
+  if (uPost10.x > 0.001) col = mix(col, thermalView(uv, vv), uPost10.x);
 
   // Gas in the lungs (P7d): a sickly yellow-green cast, the colour draining toward it.
   if (uPost7.w > 0.001) {

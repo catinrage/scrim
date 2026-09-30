@@ -18,6 +18,7 @@ import type {
   WeatherView,
   WindowView,
   MeltView,
+  HeatStamp,
 } from "../render/frame";
 import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
@@ -140,7 +141,16 @@ export interface DrawLists {
    * overhead layer, the others under it (overhead round).
    */
   overheadTop: number;
+  // appended (thermal goggles)
+  /** What is hot this frame, for the thermal view (client/systems/thermal.ts fills it while the view shows; render/heat.ts). */
+  heat: HeatStamp[];
 }
+
+/**
+ * How dense smoke is to eyes that see heat (the thermal view, `post.thermal`): the frame's clouds thinned to this share
+ * — their veil over what is in them all but gone, and never dense enough to stop the eye's row (sim/thermal-sight.ts).
+ */
+export const THERMAL_SMOKE = 0.12;
 
 /** No decals: a window's view stamps none (the frame's are stamped once, into the one decal map). */
 const NO_DECALS: readonly DecalStamp[] = [];
@@ -211,6 +221,7 @@ export class FrameBuilder {
       weather: clearWeatherView(),
       overheadTop: -Infinity,
       melt: { clock: 0, any: false, clear: false, stamps: [] },
+      heat: [],
     };
   }
 
@@ -223,6 +234,7 @@ export class FrameBuilder {
     L.overheadTop = -Infinity;
     L.melt.stamps.length = 0;
     L.melt.clear = false;
+    L.heat.length = 0;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -230,7 +242,8 @@ export class FrameBuilder {
     this.clearDecalsNext = false;
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
     const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
-    const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y);
+    // Through the thermal view the smoke is thin: its veil all but gone, the eye's row not stopped by it.
+    const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y, 1 - (1 - THERMAL_SMOKE) * Math.min(1, L.post.thermal ?? 0));
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
     if (this.smokeLights) markSmokeLights(lights, smokes, ctx.sim.map);
     const view: FrameView = {
@@ -251,6 +264,7 @@ export class FrameBuilder {
       post: L.post,
       weather: L.weather,
       melt: L.melt,
+      heat: L.heat,
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;
@@ -291,14 +305,15 @@ export class FrameBuilder {
   /**
    * Smoke clouds as sight sees them (sim/smoke.ts): all of them (MAX_SMOKES =
    * the sim's cap; the nearest to the camera if ever more), with the holes
-   * carved through them (the least filled in, MAX_CARVES over all).
+   * carved through them (the least filled in, MAX_CARVES over all); `density`
+   * the share of theirs the frame shows (the thermal view's thin smoke).
    */
-  private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number): SmokeView[] {
+  private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number, density = 1): SmokeView[] {
     const out = this.smokeViews;
     out.length = 0;
     for (const c of clouds) {
       const d = smokeDisc(c);
-      if (d) out.push(d);
+      if (d) out.push(density < 1 ? { ...d, density: d.density * density } : d);
     }
     if (out.length > MAX_SMOKES) {
       out.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));

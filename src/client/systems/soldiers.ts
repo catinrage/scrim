@@ -152,7 +152,7 @@ export function soldierSystem(): ClientSystem {
   const barrels = new Barrels();
   /** What each soldier wears, as drawn (client/kit-worn.ts: a mask, goggles, a bandage's wrap), and its scratch. */
   const kitWorn = new KitWorn();
-  const kit = [0, 0, 0, 0];
+  const kit = [0, 0, 0, 0, 0];
   const kitPacked = [0, 0, 0, 0];
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };

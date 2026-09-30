@@ -224,7 +224,7 @@
 }
 
 /* The worn kit (ui/status-row.ts WornRow), over the key strip: each piece its icon, its name and key; lit while it is
-   on — the mask amber, night vision phosphor green, its battery under it. */
+   on — the mask amber, night vision phosphor green, thermal goggles white-hot —, a battery under the goggles. */
 .hud-worn {
   display: flex;
   gap: 0.35rem;
@@ -276,6 +276,12 @@
   color: #b9ffc6;
   border-color: #6fe98a;
   box-shadow: 0 0 12px rgba(90, 240, 130, 0.38);
+}
+
+.worn[data-item="thermal"].is-on {
+  color: #fff4dc;
+  border-color: #ffc45c;
+  box-shadow: 0 0 12px rgba(255, 190, 90, 0.42);
 }
 
 .worn.is-flat {

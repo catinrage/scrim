@@ -9,7 +9,7 @@
  *   there, the fall's line and its seconds; what the clamp holds (its grenades, lit), and whether it may drop;
  * - its pilot (a diamond, "PILOT" and the distance; an arrow at the edge when off screen); a bracket round each enemy
  *   its camera sees (spotted for the team);
- * - its warnings, amber or red, and the keys; NV lit while its night vision is on (N).
+ * - its warnings, amber or red, and the keys; its camera's chip (N cycles it): CAM, NV lit green, THERM white-hot.
  *
  * It flickers a little as the link breaks up. Hidden while there is no feed.
  */
@@ -19,7 +19,7 @@ import type { DroneFeedModel } from "./drone-feed-model";
 const MARKUP = `
 <div class="drone-feed" aria-hidden="true" hidden>
   <canvas class="df-canvas" data-ui="canvas"></canvas>
-  <div class="df-rec"><span class="df-nv" data-ui="nv">NV</span><span class="df-dot"></span><span class="df-rec-label">REC</span><span class="df-time" data-ui="time">00:00</span></div>
+  <div class="df-rec"><span class="df-nv" data-ui="nv">CAM</span><span class="df-dot"></span><span class="df-rec-label">REC</span><span class="df-time" data-ui="time">00:00</span></div>
   <p class="df-cam" data-ui="cam"></p>
   <div class="df-side">
     <div class="df-row">
@@ -52,7 +52,7 @@ const MARKUP = `
   </div>
   <p class="df-warn" data-ui="warn"></p>
   <p class="df-lost" data-ui="lost">Signal lost</p>
-  <p class="df-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly <span class="df-sep"></span><kbd class="kbd-wide">Wheel</kbd> height <span class="df-sep"></span><kbd class="kbd-wide">LMB</kbd> drop <span class="df-sep"></span><kbd>N</kbd> night vision <span class="df-sep"></span><kbd>E</kbd> back to soldier</p>
+  <p class="df-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly <span class="df-sep"></span><kbd class="kbd-wide">Wheel</kbd> height <span class="df-sep"></span><kbd class="kbd-wide">LMB</kbd> drop <span class="df-sep"></span><kbd>N</kbd> NV · thermal <span class="df-sep"></span><kbd>E</kbd> back to soldier</p>
 </div>`;
 
 const AMBER = "255, 179, 92";
@@ -61,6 +61,9 @@ const TEXT = "243, 230, 211";
 const BLOOD = "255, 59, 74";
 const GREEN = "140, 230, 150";
 /** The grenade glyph in the payload row (an egg with its fuze). */
+/** The camera chip's word by mode (N cycles them). */
+const CAMERA_WORD: Readonly<Record<DroneFeedModel["camera"], string>> = { off: "CAM", nv: "NV", thermal: "THERM" };
+
 const BOMB = `<svg viewBox="0 0 14 20" aria-hidden="true"><path d="M5.2 1h3.6v2.4H5.2z"/><ellipse cx="7" cy="11.4" rx="5.4" ry="7.2"/></svg>`;
 
 export class DroneFeedView {
@@ -153,8 +156,10 @@ export class DroneFeedView {
     w.text(p.warn!, m.warnings.join("  ·  "));
     this.root.classList.toggle("has-warn", m.warnings.length > 0);
     this.root.classList.toggle("is-rec", Math.floor(time * 1.4) % 2 === 0);
-    // Night vision on (N): its chip lit.
-    this.root.classList.toggle("is-nv", m.nv);
+    // Its camera's mode (N): the chip's word, lit green for night vision, white-hot for thermal.
+    this.root.classList.toggle("is-nv", m.camera === "nv");
+    this.root.classList.toggle("is-thermal", m.camera === "thermal");
+    w.text(p.nv!, CAMERA_WORD[m.camera]);
   }
 
   private paint(m: DroneFeedModel, width: number, height: number, time: number): void {

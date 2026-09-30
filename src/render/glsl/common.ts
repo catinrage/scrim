@@ -26,6 +26,8 @@ export const TEX_UNIT = {
   faceAtlas: 10,
   models: 11,
   melt: 13,
+  // appended (thermal goggles: render/heat.ts, the composite's thermal view)
+  heat: 14,
 } as const;
 
 export const HEADER = /* glsl */ `#version 300 es

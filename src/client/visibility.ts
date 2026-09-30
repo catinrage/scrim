@@ -36,11 +36,19 @@
  * and the teams' (sim/dark-sight.ts: `darkSightRange`, `Soldier.lit`) — unless
  * the local eye wears night vision on. `canSeeSoldier` applies it when told
  * which soldier it asks about (`id`).
+ *
+ * Heat (thermal goggles on, or the flown drone's thermal camera): smoke hides
+ * nothing from the eye — the sim's rule for the wearer (sim/thermal-sight.ts);
+ * walls, roofs and crowns still do (`heat`, the frame's thinned smoke:
+ * client/frame-builder.ts).
  */
 import type { GameMap } from "../sim/game-map";
 import { darkSightRange, seesInDark } from "../sim/dark-sight";
 import { lineOfSight, soldiersSee } from "../sim/los";
+import { DRONE } from "../sim/drone/drone";
 import { skyClear } from "../sim/drone/sky";
+import type { DroneEntity } from "../sim/drone/types";
+import { NO_SMOKE, seesHeat } from "../sim/thermal-sight";
 import { seenThrough } from "../sim/portals/sight";
 import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
@@ -57,6 +65,8 @@ export const eyeSight = (rules: Readonly<Pick<SimRules, "visibility">>): number 
 export interface VisibilityQuery {
   /** Fog of war is on (settings.fogOfWar) and there is a local eye. */
   readonly enabled: boolean;
+  /** The local eye sees heat (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. Absent: no. */
+  readonly heat?: boolean;
   /** The local player's eye, where line of sight starts. */
   readonly eyeX: number;
   readonly eyeY: number;
@@ -91,6 +101,8 @@ export class Visibility implements VisibilityQuery {
   sight = EYE_SIGHT_MAX;
   /** How far an unlit soldier is seen this frame (m; Infinity: the dark hides nobody — by day, a full moon, night vision). */
   darkSight = Number.POSITIVE_INFINITY;
+  /** The eye sees heat this frame (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. */
+  heat = false;
   private sim: Sim | null = null;
   /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts, their open holes), as the GPU row gets them. */
   readonly smokes: SmokeDisc[] = [];
@@ -110,8 +122,11 @@ export class Visibility implements VisibilityQuery {
   update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
     this.map = sim.map;
     this.sim = sim;
-    // The world's sight blockers (smoke: sim/areas/), as they are this frame.
-    const clouds = sim.world.sightBlockers();
+    const me = sim.soldier(localId);
+    // Eyes that see heat (thermal goggles on; the flown drone's thermal camera) look through smoke (sim/thermal-sight.ts).
+    this.heat = !!me && (sky && eye?.z !== undefined ? droneThermal(sim, me.seat) : seesHeat(me));
+    // The world's sight blockers (smoke: sim/areas/), as they are this frame — none for eyes that see heat.
+    const clouds = this.heat ? NO_SMOKE : sim.world.sightBlockers();
     this.clouds = clouds;
     this.pairs = links(sim.world);
     this.sight = eyeSight(sim.rules);
@@ -120,7 +135,6 @@ export class Visibility implements VisibilityQuery {
       const d = smokeDisc(c);
       if (d) this.smokes.push(d);
     }
-    const me = sim.soldier(localId);
     this.enabled = settings.fogOfWar && !!me;
     // Night vision on sees in the dark: no range limits it (sim/dark-sight.ts seesInDark).
     this.darkSight = me && !seesInDark(me) ? darkSightRange(sim.rules) : Number.POSITIVE_INFINITY;
@@ -176,4 +190,10 @@ export class Visibility implements VisibilityQuery {
   private throughPortal(x: number, y: number, z: number): boolean {
     return this.pairs.length > 0 && seenThrough(this.map!, this.clouds, this.pairs, this.eyeX, this.eyeY, this.eyeZ, x, y, z, this.sight) !== null;
   }
+}
+
+/** The drone seated `seat` (a soldier's `seat`; -1 none) has its camera in thermal (sim/drone/feed.ts). */
+function droneThermal(sim: Sim, seat: number): boolean {
+  const e = seat >= 0 ? sim.world.get(seat) : undefined;
+  return e?.kind === DRONE.id && (e as DroneEntity).thermal === true;
 }

@@ -39,7 +39,7 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
 | Walking over a weapon / `E` / `G` | A weapon on the floor whose slot you have empty is picked up as you walk over it (as in CS; into its slot, raised only if you hold nothing or a blade) / `E` picks up the weapon by you or on a rack — with its slot full the hint says "Replace … with …", and the old one is left where the new one lay / drop the one in hand |
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
-| `E` at a drone station, or `6` → the drone kit + hold left click | Fly a quadcopter (your soldier kneels over the controller where it is, exposed): the screen is its camera's feed. `W A S D` fly it, the mouse turns it and looks ahead, the wheel changes its height, left click drops a grenade where the reticle shows; `N` switches the feed's night vision (green phosphor, the dark lifted, lights blooming: NV lit on the feed; off again when you go back to your soldier); `E` (or `6`) hands control back and it flies home to land. `E` by a drone that landed picks it up |
+| `E` at a drone station, or `6` → the drone kit + hold left click | Fly a quadcopter (your soldier kneels over the controller where it is, exposed): the screen is its camera's feed. `W A S D` fly it, the mouse turns it and looks ahead, the wheel changes its height, left click drops a grenade where the reticle shows; `N` cycles the feed's camera — off, night vision (green phosphor, the dark lifted, lights blooming), thermal (heat in white and yellow on a cold blue world, smoke all but gone) — its chip (CAM, NV, THERM) on the feed; off again when you go back to your soldier; `E` (or `6`) hands control back and it flies home to land. `E` by a drone that landed picks it up |
 | Left click on a drone overhead | With the pointer on an enemy drone (a red ring), rounds go up to it |
 | `E` by a vehicle | Get in (the wheel first, else the free seat nearest you); `E` again gets out by your seat's door; `1`–`5` switch to a free seat |
 | Driving: `W` / `S` / `A` `D` / `Space` / `H` | Throttle / brake, then reverse / steer / handbrake (a slide) / horn |
@@ -47,7 +47,7 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `F` | Flashlight |
 | `6` / `7` | Deployables (AP mine, AT mine, tripwire, satchel charge, the ammo box; `6` again cycles them) / consumables (the bandage, the medkit; `7` again cycles them) — then hold left click: plant a mine at your feet, half a metre ahead (1.5 s kneeling; not within 2 m of another mine — the marker turns red), stick a tripwire on the wall in front, throw a satchel (right click or `V` sets them all off), bandage (2 s), medkit (4 s), put the ammo box down at your feet (1.2 s). A run or a hit breaks a bandage or a medkit (walking is fine); the dial under you shows what is going on |
 | Left click on a mine | With a gun in hand and the cursor on a mine you can see (a tripwire's box, a mine your team has found), the shot goes down onto it: it blows where it lies |
-| `X` / `N` | Gas mask on or off (the face) / night vision down or up (the eyes): worn, never in hand; a short channel, your gun stays up |
+| `X` / `N` | Gas mask on or off (the face) / the goggles down or up (the eyes: night vision or thermal goggles — one pair at a time, taking one swaps the other): worn, never in hand; a short channel, your gun stays up |
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard (kills · assists · deaths) |
 | `M` | Radar zoom: near, far, the whole map |
@@ -69,8 +69,12 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   down that tops up every friend who walks up to it — magazines and spare rounds — six times, then lies empty; the
   **gas mask** keeps gas out (you breathe through its filter and see through its two eyes); **night vision** turns the
   night green and bright — the dark lifted, lights blooming hard — on a battery that recharges while it is off, but
-  a flashbang through it whites you out deeper and longer. Bots bandage, heal, drop their ammo box for a friend short
-  of rounds, pull their mask on in gas and wear their goggles at night. The HUD shows your statuses over your health
+  a flashbang through it whites you out deeper and longer; **thermal goggles** (the same `N`; the eyes wear one pair,
+  so taking one swaps the other) see heat, not light — a cold blue-grey world, bodies white-hot, barrels hot after a
+  burst, fires, flares and blasts glaring, footprints fading, corpses cooling — and see through smoke (you, and your
+  team's radar, spot enemies in it; walls still hide them), and a flashbang barely blinds them. Bots bandage, heal,
+  drop their ammo box for a friend short of rounds, pull their mask on in gas, wear their goggles at night and bring
+  thermal goggles down when smoke is about. The HUD shows your statuses over your health
   (burning, bleeding, gassed, healing, dazed, blinded, deafened — each with its time left) and what you wear over the
   key strip.
 - **Mines and charges** (F1 › Give › Deployables; the flare with the grenades): the **AP mine** is planted at your
