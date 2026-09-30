@@ -335,9 +335,15 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   }
 }
 
-/** Draw the custom part the last drawModel met, if any (gCustom), as it would have drawn it. */
+/**
+ * Draw the custom part the last drawModel met, if any (gCustom), as it would have drawn it. Only the programs built
+ * with MODEL_CUSTOM_PARTS (\`soldier-custom\`, \`model-custom\`) have the custom parts' code; the renderers draw a
+ * model with a custom part with those (client/looks/model-custom.ts).
+ */
 void drawCustom(inout Surf s, float px) {
+#ifdef MODEL_CUSTOM_PARTS
   if (gCustom > 0) customPart(s, gCustom, gCustomAt, gCustomTurn.x, gCustomTurn.y, gCustomTurn.z, gCustomAnim, px);
+#endif
   gCustom = 0;
 }
 

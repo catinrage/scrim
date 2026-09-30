@@ -19,10 +19,15 @@
  * uExtra[1], [2] (a vehicle's hull only, Phase 8): steering (rad), embers (0..1), 0, 0; livery rgb, scorch (0..1)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
-import { MODEL_LOOP } from "./entity-weapon";
+import { modelLoop } from "./entity-weapon";
 
-export const MODEL_FS = /* glsl */ `${SOLDIER_PRELUDE}
-${MODEL_LOOP}
+/**
+ * The model shader; `custom`: with the atlas's custom parts (the legacy looks: the `model-custom` program, drawn
+ * for a model with a custom part: client/looks/model-custom.ts).
+ */
+export function modelFs(custom: boolean): string {
+  return /* glsl */ `${SOLDIER_PRELUDE}
+${modelLoop(custom)}
 
 /** Draw in a space scaled by sc (across the floor, up) about the world's origin, as setupBody() does for the soldiers. */
 void setupScale(vec2 sc) {
@@ -83,3 +88,9 @@ void main() {
   bodyOutAt(s, legacy ? uP[0].xy : uP[3].xy, legacy ? 0.0 : uP[3].z, 0.15 * darkness(), vec3(0.5, 0.6, 0.8), 1.0);
 }
 `;
+}
+
+/** Every model without a custom part. */
+export const MODEL_FS = modelFs(false);
+/** A model with a custom part (a legacy look). */
+export const MODEL_CUSTOM_FS = modelFs(true);

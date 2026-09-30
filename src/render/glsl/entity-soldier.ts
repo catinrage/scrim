@@ -24,13 +24,18 @@ import { SOLDIER_HEADS } from "./entity-soldier-heads";
 import { SOLDIER_KIT } from "./entity-soldier-kit";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
 import { SOLDIER_WORN } from "./entity-soldier-worn";
-import { WEAPON_GLSL } from "./entity-weapon";
+import { weaponGlsl } from "./entity-weapon";
 import { CROUCH } from "../../sim/stance";
 
-export const SOLDIER_FS = /* glsl */ `${SOLDIER_PRELUDE}
+/**
+ * The soldier's fragment shader; `custom`: with the model atlas's custom parts (the legacy looks: the
+ * `soldier-custom` program, drawn for a soldier holding one: client/looks/model-custom.ts).
+ */
+export function soldierFs(custom: boolean): string {
+  return /* glsl */ `${SOLDIER_PRELUDE}
 // The crouch round: a crouched soldier's eyes are this much lower (sim/stance.ts), where its fog of war is judged.
 #define CROUCH_EYE_DROP ${CROUCH.eyeDrop.toFixed(3)}
-${WEAPON_GLSL}
+${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
 ${SOLDIER_HEADS}
 ${SOLDIER_KIT}
@@ -175,3 +180,9 @@ void main() {
   bodyOutAt(s, base, EYE_H - CROUCH_EYE_DROP * gCrouch, rim, rimCol, uP[1].y);
 }
 `;
+}
+
+/** The soldier, without the custom parts (every soldier whose hands hold no legacy look). */
+export const SOLDIER_FS = soldierFs(false);
+/** The soldier holding a legacy look (a model with a custom part). */
+export const SOLDIER_CUSTOM_FS = soldierFs(true);

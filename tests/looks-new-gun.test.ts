@@ -35,6 +35,7 @@ import { RANGE_DEF } from "./sim-fixtures";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { harness, kinds } from "./effects-fixtures";
 import { arm } from "./sim-fixtures";
+import { modelShader, soldierShader } from "../src/client/looks/model-custom";
 
 const ID = "test-looks-rifle";
 /** A model the atlas holds that no shipped item is drawn with: the Carbine's hand-written original. */
@@ -139,7 +140,8 @@ const advance = (game: ReturnType<typeof stage>["game"], seconds: number): void 
 /** The local soldier's body as drawn in the last frame (its uExtra: the rig's joints, [60] the model row in hand). */
 function drawnBody(h: ReturnType<typeof stage>) {
   const view = h.renderer.frames.at(-1)!;
-  return view.entities.find((e) => e.shader === "soldier" && e.params[3] === 1 && e.extra)!;
+  // Its model is a legacy look (a custom part): the soldier program that has the custom parts draws it.
+  return view.entities.find((e) => e.shader === soldierShader(modelRow(MODEL)) && e.params[3] === 1 && e.extra)!;
 }
 
 describe("a gun that is only data", () => {
@@ -235,7 +237,8 @@ describe("a gun that is only data", () => {
     expect(lying).toBeDefined();
     // On the floor: a `model` entity (P7b) of its look's model.
     const view = h.renderer.frames.at(-1)!;
-    expect(view.entities.some((e) => e.shader === "model" && Math.abs(e.x - lying.x) < 1 && Math.abs(e.y - lying.y) < 1)).toBe(true);
+    expect(modelShader(modelRow(MODEL))).toBe("model-custom");
+    expect(view.entities.some((e) => e.shader === "model-custom" && Math.abs(e.x - lying.x) < 1 && Math.abs(e.y - lying.y) < 1)).toBe(true);
     // Walking over it picks it up again (its slot is empty: CS's rule, sim/pickup.ts autoPickup); key 1 raises it.
     game.teleport(lying.x - 0.3, lying.y);
     advance(game, 0.2);
