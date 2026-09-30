@@ -364,7 +364,30 @@ run in parallel.
   the AWP's thunder; models: the AWP's thumbhole stock, monopod and big scope, the SSG's skeleton stock and thin
   barrel, the G3's classic lines and drum sight, the SCAR's railed flat-dark-earth upper
   ([arsenal-snipers](../tests/arsenal-snipers.test.ts), scenarios `arsenal-long`, `arsenal-snipers`)
-- [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
+- [x] Heavy: M249, Negev, M134 minigun — the machine guns CS2's (damage 32 / 35, 750 / 800 rpm, belts of 100 / 150
+  with 200 / 300 spare, 5.7 s belt reloads, 195 / 150 units, range modifier 0.97, armour penetration 80 / 71 %, 5.56 /
+  7.62 NATO) through the families' one conversion (`content/arsenal/cs2.ts`: the rifles and SMGs import it too), their
+  real weights loaded (8.5 / 10.5 kg: 4.0 / 3.3 m/s with the kit, a rifle 4.7); heavy on the move, but a bloom that
+  stops early, so planted or crouched a belt keeps landing round a spot; the Negev's spray wild for ten rounds, then a
+  laser (`SpreadDef.tighten`: a tenth of its cone, its kick flat). The M134 (the heavy category, key 5) spins up for
+  0.7 s on Fire or Alt (Alt spins it without firing) and fires only at full spin: a round every tick (3,840 rpm, the
+  64 Hz brrrt; every second a tracer), 18 damage, 7.62 NATO; it overheats after 6.9 s of continuous fire (440 rounds)
+  and locks while it cools (~2.9 s; the HUD's heat bar); hip only, a wide cone that narrows to 70 % while held; 18 kg:
+  2.7 m/s. Unarmoured the Negev kills in three body rounds (0.15 s), the M249 in four (0.24 s), the spun minigun in six
+  (0.08 s, if they land); through kevlar both machine guns in four. Bots fire long bursts, keep firing where a foe
+  ducked out of sight (`BotHints.suppress`), keep a minigun spinning while they expect contact (`prespin`), and treat
+  an overheated gun as empty. Models of parts: the M249's olive pouch off the left, railed feed cover, perforated heat
+  shield, carry handle and folded bipod; the Negev's skeletal stock, big black box, big handle and long barrel; the
+  M134's six barrels (they spin with it: `client/barrels.ts`), motor, delinker and carry handle, and the ammo pack its
+  gunner wears with a feed chute to the gun (`ItemLook.pack`, `ModelDef.hose`); feed covers rise in the belt reload
+  (anim `lid`), barrels glow a dull red brightening to orange (anim `heat`; spinning ones too) and smoke after long
+  bursts, an overheat bursts into steam. Holds `lmg` (low on the sling) and `hip`; the `belt-box` reload; belts throw
+  their links (`GunLook.links`); the `minigun` fire style (a flame every round, its light every third, brass every
+  second, only its tracers streak: `FireStyle.every`). Voices: the M249's rattle, the Negev's heavier chug, a feed
+  cover's clack; the minigun's loops (`audio/spin-loops.ts`: the motor's whine up and down, the buzz-saw roar pulsed
+  at 64 Hz, the brass raining) and its overheat's hiss. On Dust Valley: the M249 in the checkpoint's MG nest, the Negev
+  in the town gate's, the M134 on the compound's forecourt ([arsenal-heavy](../tests/arsenal-heavy.test.ts),
+  [looks-heavy](../tests/looks-heavy.test.ts), scenario `arsenal-heavy`)
 - [x] Sandbox "give weapon" loadout picker; racks and spawns for the new guns — the F1 panel's Give group
   (`ui/give-picker.ts`): every item from `ITEMS` by family (by tag, else category; a family's new guns show up by
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new

@@ -124,6 +124,13 @@ export interface SpreadDef {
    * one rarely does. Scoped, `scoped` as ever. Absent: `base` at any distance.
    */
   readonly hip?: { readonly perMetre: number; readonly max: number };
+  // appended (the Phase 3 heavies: the Negev's laser, the M134's narrowing stream)
+  /**
+   * Held on, it tightens: after `after` rounds of a burst the standing spread and the bloom shrink, over the next
+   * `over` rounds, to `to` of themselves (the moving penalty stays) — CS2's Negev, wild at first, then a laser.
+   * A rested trigger (a new burst) opens it again. Absent: the cone never tightens.
+   */
+  readonly tighten?: { readonly after: number; readonly over: number; readonly to: number };
 }
 
 /** What a firing action aims with: its trigger, its cone and its kick (sim/items/spread.ts). */
@@ -170,6 +177,19 @@ export interface ProjectileAction extends Aimed {
   readonly pitch: "level" | "solve-low" | "solve-high";
   /** Hot gas out of the back of the tube as it fires (an RPG's: sim/items/backblast.ts). */
   readonly backblast?: BackblastDef;
+  // appended (the emplacements: the mortar)
+  /**
+   * Each round lands somewhere in a circle round the aim point that grows with the range (a mortar's): `base` m
+   * across plus `perMetre` m for every metre of it, radius — a seeded point in that disc (sim/items/dispersion.ts).
+   * Absent: it goes where it is aimed (its cone aside).
+   */
+  readonly dispersion?: DispersionDef;
+}
+
+/** How far off its aim point a round may land, by the range (m): `base` + `perMetre` × the range. */
+export interface DispersionDef {
+  readonly base: number;
+  readonly perMetre: number;
 }
 
 /**
@@ -499,6 +519,14 @@ export interface BotHints {
   // appended (P3c)
   /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
   readonly reach?: number;
+  // appended (the Phase 3 heavies)
+  /**
+   * An item that spins up first (the M134): a bot keeps it spinning on Alt while it expects contact — a foe in
+   * sight, and this many seconds after losing one or hearing one — so it fires the moment it has a shot.
+   */
+  readonly prespin?: number;
+  /** Suppressive fire (a machine gun): a foe that ducks out of sight is fired at where it went for this many seconds. */
+  readonly suppress?: number;
   // appended (Phase 5: the launchers)
   /** Never used on a target nearer than this (m, centre to centre): its own blast, a round not yet armed. */
   readonly minRange?: number;

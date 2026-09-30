@@ -172,6 +172,14 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     vec3 md = rd;
     if (anm == ANIM_ACTION) mo.x += p4.z * anim.x;
     else if (anm == ANIM_MAG && anim2.x > 0.5 && anim2.x < 2.5) continue;
+    else if (anm == ANIM_LID && anim.x > 0.0) {
+      // A feed cover: hinged along its +x end's foot, its −x end raised by travel × action.
+      vec4 lp1 = mdl(row, base + 1);
+      vec4 lp2 = mdl(row, base + 2);
+      vec3 hinge = p0.xyz + vec3(lp1.x, 0.0, -max(lp2.x, lp2.y));
+      mo = mUnpitch(mo, hinge, -p4.z * anim.x);
+      md = mUnpitch(md, vec3(0.0), -p4.z * anim.x);
+    }
 #ifndef MODEL_HELD
     else if (anm == ANIM_TURRET || anm == ANIM_BARREL) {
       // Turned with the turret about its pivot (H5); a gun's parts pitched about theirs (H6) first.
@@ -185,7 +193,7 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
 #endif
     int flags = code >> 18;
     bool turned = (flags & FLAG_TURNED) != 0;
-    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL) {
+    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL || anm == ANIM_LID) {
       if (mMisses(mo, md, ird, p0.xyz, p0.w + pad)) continue;
     } else {
       // A part with no turn: its own box (P3), grown by the pad, against the ray.

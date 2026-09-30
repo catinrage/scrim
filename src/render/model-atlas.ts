@@ -11,7 +11,8 @@
  *   H2  bounds max x, y, z, the reach from the origin (the farthest corner of the bounds: any turn stays inside it)
  *   H3  rest: legacy grip offset `mid`, rest roll, contact shadow half length, half width
  *   H4  the magazine in the off hand: half length, colour r, g, b (len 0: none)
- *   H5  turret pivot x, y, z, 0      H6  barrel pivot x, y, z, 0      H7  0
+ *   H5  turret pivot x, y, z, 0      H6  barrel pivot x, y, z, 0
+ *   H7  the hose: where a feed chute meets it x, y, z, and 1 (0 0 0 0: none)
  *   H8 … H8+MODEL_BINS−1: the bins — the bounds cut into MODEL_BINS slices along x, each the set of parts that reach
  *       into it, 16 parts a float (parts 0–15, 16–31, 32–47, 48–63): a pixel visits only the parts of the slices its
  *       ray crosses (a rifle's barrel and its stock never meet the same pixel)
@@ -100,10 +101,12 @@ export function partExtent(p: PartDef): [number, number, number] {
   }
 }
 
-/** What a part can cover, from its centre: its half diagonal, and an action's slide. */
+/** What a part can cover, from its centre: its half diagonal, an action's slide, a lid's swing about its hinge. */
 export function partRadius(p: PartDef): number {
   const [x, y, z] = partExtent(p);
-  return Math.hypot(x, y, z) + (p.anim === "action" ? Math.abs(p.travel ?? 0) : 0);
+  const r = Math.hypot(x, y, z);
+  if (p.anim === "lid") return r + Math.hypot(x, z) + z;
+  return r + (p.anim === "action" ? Math.abs(p.travel ?? 0) : 0);
 }
 
 /** The code float: shape | material << 4 | anim << 10 | detail << 14 | flags << 18 (24 bits: exact in a float). */
@@ -130,7 +133,7 @@ export function partBox(p: PartDef, m: ModelDef): Box3 {
     const r = Math.hypot(p.at.x - pv.x, p.at.y - pv.y) + partRadius(p);
     return { min: [pv.x - r, pv.y - r, p.at.z - partRadius(p) - 1], max: [pv.x + r, pv.y + r, p.at.z + partRadius(p) + 1] };
   }
-  if (p.turn) {
+  if (p.turn || p.anim === "lid") {
     const r = partRadius(p);
     e = [r, r, r];
   } else e = partExtent(p);
@@ -208,6 +211,8 @@ function putModel(out: Float32Array, m: ModelDef, row: number, materials: Readon
   const t = m.pivots?.turret;
   const g = m.pivots?.barrel;
   out.set([t?.x ?? 0, t?.y ?? 0, t?.z ?? 0, 0, g?.x ?? 0, g?.y ?? 0, g?.z ?? 0, 0], o + 20);
+  const hose = m.hose;
+  if (hose) out.set([hose.x, hose.y, hose.z, 1], o + 28);
   modelBins(m).forEach((words, k) => out.set(words, o + (BIN_TEXEL + k) * 4));
   for (const [i, p] of m.parts.entries()) {
     const q = p.turn ? turnQuat(p.turn.yaw, p.turn.pitch, p.turn.roll) : [...partExtent(p), 0];

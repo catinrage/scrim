@@ -19,6 +19,7 @@ import { anchorsOf, type CycleStyleId, type ItemLook, type ReloadStyleId } from 
 import { MAG_STATE } from "./body";
 import type { WeaponGeometry } from "./holds";
 import { keyHand, keyNum, keyStep, onBody, onGun, type HandBlend, type HandKeys, type NumKeys } from "./keys";
+import { beltReloadKeys } from "./reload-belt";
 import { cylinderReloadKeys } from "./reload-cylinder";
 import { muzzleReloadKeys } from "./reload-muzzle";
 import { refuelReloadKeys } from "./reload-refuel";
@@ -145,11 +146,15 @@ function magReloadKeys(g: WeaponGeometry, style: ReloadStyleId): MagKeys {
   return { gun, left, right, mag, action };
 }
 
-/** The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts). */
-const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "muzzle", "refuel"]);
+/**
+ * The reload styles that swap a magazine (a revolver's cylinder is loaded on the same timeline: reload-cylinder.ts;
+ * a machine gun's belt box too: reload-belt.ts; a launcher's round into its muzzle: reload-muzzle.ts; a chainsaw's
+ * tank from a gas can: reload-refuel.ts).
+ */
+const MAG_STYLES: ReadonlySet<ReloadStyleId> = new Set<ReloadStyleId>(["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel"]);
 
-/** The styles with keys of their own: a revolver's cylinder, a launcher's muzzle, a chainsaw's refuel (reload-*.ts). */
-const SPECIAL_KEYS: Partial<Record<ReloadStyleId, (g: WeaponGeometry) => MagKeys>> = { cylinder: cylinderReloadKeys, muzzle: muzzleReloadKeys, refuel: refuelReloadKeys };
+/** The styles with keys of their own: a revolver's cylinder, a belt box, a launcher's muzzle, a chainsaw's refuel (reload-*.ts). */
+const SPECIAL_KEYS: Partial<Record<ReloadStyleId, (g: WeaponGeometry) => MagKeys>> = { cylinder: cylinderReloadKeys, "belt-box": beltReloadKeys, muzzle: muzzleReloadKeys, refuel: refuelReloadKeys };
 
 /** Each look's magazine reload keys, made once (null: its style swaps no magazine, or its model has no anchors). */
 const MAG_KEYS = new Map<string, MagKeys | null>();

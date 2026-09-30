@@ -19,10 +19,13 @@
  *  - arsenal-snipers, arsenal-shotguns: the same for the snipers and the shotguns (the legacy Longshot and
  *            Scattergun, which carry those tags, among them).
  *  - arsenal-smgs: the Phase 3 SMGs in both teams' hands, on the floor, reloading and firing (arsenal-smgs.ts).
+ *  - arsenal-heavy: the M249, the Negev and the M134 in hand, on the floor, firing, the minigun spinning, hot and
+ *            overheated, their belt reloads, the Give panel (arsenal-heavy.ts).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
 import { SHOW_STEP } from "../../src/client/looks/model-showcase";
 import { fail, run, type Scenarios } from "./common";
+import { arsenalHeavy } from "./arsenal-heavy";
 import { arsenalSmgs } from "./arsenal-smgs";
 import { arsenal } from "./looks-arsenal";
 import { arsenalLong } from "./looks-arsenal-long";
@@ -58,6 +61,7 @@ export const LOOKS_SCENARIOS: Scenarios = {
   "arsenal-snipers": familyArsenal("snipers", "sniper"),
   "arsenal-shotguns": familyArsenal("shotguns", "shotgun"),
   "arsenal-smgs": arsenalSmgs,
+  "arsenal-heavy": arsenalHeavy,
   async models(page, snap) {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).

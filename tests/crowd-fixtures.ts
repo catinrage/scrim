@@ -98,7 +98,8 @@ export function crowdRun(mapId: string, o: CrowdOptions): CrowdResult {
       const b = s.bot!;
       const list = trail.get(s.id)!;
       const looking = b.mode === "search" && Math.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y) <= NAV.arrive + 0.3;
-      const nav = s.alive && (b.mode === "patrol" || (b.mode === "search" && !looking));
+      // Manning a gun (sim/seats/) is no walk: it stands where its seat is.
+      const nav = s.alive && s.seat < 0 && (b.mode === "patrol" || (b.mode === "search" && !looking));
       list.push({ x: s.x, y: s.y, nav });
       if (list.length > window + 1) list.shift();
       if (!nav) {

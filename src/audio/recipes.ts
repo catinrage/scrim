@@ -9,7 +9,9 @@ import type { AudioCore, Voice } from "./engine";
 import type { Placement } from "./spatial";
 import { cycle, dryfire, draw, melee, reload, shot } from "./synth-guns";
 import { charge, toggle } from "./synth-mechanics";
+import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
+import { mortar, whistle } from "./synth-mortar";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
 import {
@@ -68,7 +70,11 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   rustle,
   charge,
   toggle,
+  overheat,
   portal,
+  // appended (the emplacements)
+  mortar,
+  whistle,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */
