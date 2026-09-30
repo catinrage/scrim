@@ -29,7 +29,8 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   visibility, whose head the camera sees from the sky — no roof over it, no palm crown's heart, no dense smoke round it
   — wears `spotted` for 1.2 s, dosed by the pilot: team sight shows it on the team's radar and in the mortar's
   targeting view. The feed brackets the enemies it sees. It sees in the dark (its gain), not under roofs.
-- **Dropping.** Two HE grenades in the clamp; left click lets one go (one every 0.8 s). It falls with the drone's own
+- **Dropping.** Four HE grenades in the clamp (the sandbox's No reloads: never spent — the clamp is its magazine);
+  left click lets one go (one every 0.8 s). It falls with the drone's own
   speed and goes off where it first strikes (the HE's blast on an impact fuze, `drone-he`), announcing itself with P4's
   `incoming`; the kill is the pilot's. The reticle under the drone shows where one let go of now would strike and how
   long it falls; the feed tracks the ones on their way down.
