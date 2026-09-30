@@ -217,15 +217,41 @@ export interface BackblastDef {
   readonly deafen?: number;
 }
 
+/**
+ * A continuous beam (Phase 4: the laser rifle, sim/items/beam.ts). While its button is held — a `hold` trigger at
+ * `rpm`: 3,840 is a tick of beam every sim tick — a line under the one line rule leaves the muzzle along the aim
+ * (chest to chest, or through the command's aim point), to the first solid or body in its `range`, through linked
+ * portals; each tick of it spends a round of the magazine (a cell's charge) and heats the item (`HeatDef.perShot`).
+ * What it is on takes `damage` every `pulse` s — the first the tick it touches it —, and after `burn.after` s on the
+ * same body a `burn` dose. It goes where it is aimed, but wanders `wander` rad at full run speed (× the stance's and
+ * statuses' steadiness): walk or stand to hold it on a target.
+ */
 export interface BeamAction {
   readonly kind: "beam";
   readonly trigger: TriggerDef;
+  /** m it reaches. */
   readonly range: number;
+  /** Whole points to what it is on, each pulse. */
   readonly damage: number;
+  /** s between its pulses (a whole number of ticks). */
   readonly pulse: number;
   readonly damageType: DamageTypeId;
-  readonly heatPerPulse: number;
-  readonly burn: number;
+  /** Share of a pulse that goes through worn body armour to health (absent: the wearer's profile decides). */
+  readonly armourPierce?: number;
+  /** Sustained contact sets a body burning. */
+  readonly burn?: BeamBurn;
+  /** Rad it wanders either side of the aim at full run speed (0 standing still; less crouched). */
+  readonly wander?: number;
+  /** How far bots hear it hum (m; absent: silent). */
+  readonly heard?: number;
+}
+
+/** A beam kept on one body `after` s doses `status` (burning) at `dose` for `hold` s, every pulse it stays on. */
+export interface BeamBurn {
+  readonly after: number;
+  readonly status: StatusId;
+  readonly dose: number;
+  readonly hold: number;
 }
 
 export interface StreamAction {
@@ -297,9 +323,12 @@ export interface DeployAction {
   readonly entity: EntityKindId;
   /** Which of that kind's definitions (a mine's), handed to its `deploy`. */
   readonly def: string;
-  /** On the floor where the cursor is (within reach), `reach` straight ahead, or on the wall face in front. */
+  /**
+   * At the soldier's feet a little forward (`reach` ahead along its facing, pulled back while blocked), exactly `reach`
+   * straight ahead, or on the wall face in front (within `reach`).
+   */
   readonly place: "floor" | "wall" | "ahead";
-  /** m from the soldier's centre it can be placed at. */
+  /** m from the soldier's centre it goes at (the floor's: its forward reach, pulled back while blocked). */
   readonly reach: number;
   /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
@@ -481,6 +510,9 @@ export interface Passive {
   // appended (foundation P3c)
   /** s of battery back per second while off (absent: it never recharges by itself). */
   readonly recharge?: number;
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
+  /** Its wearer sees in the dark while it is on (night vision): no dark-sight range limits it. */
+  readonly darkSight?: boolean;
 }
 
 /**
@@ -552,4 +584,10 @@ export interface BotHints {
    * straight at it with the throttle open — screaming as it comes — and cuts on contact.
    */
   readonly charge?: number;
+  // appended (Phase 4: the laser rifle)
+  /**
+   * An item that overheats (a laser rifle): a bot ends its burst once the heat reaches `from`, and starts the next
+   * only when it has cooled to `to` — it never lets it lock (sim/bots.ts).
+   */
+  readonly cool?: { readonly from: number; readonly to: number };
 }

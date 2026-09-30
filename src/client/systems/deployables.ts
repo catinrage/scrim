@@ -19,7 +19,7 @@ import { MINES } from "../../sim/content";
 import { MINE, type MineEntity } from "../../sim/deployables/mine";
 import { knows } from "../../sim/deployables/spotting";
 import { TILES_ONLY, traceLine } from "../../sim/hitscan";
-import { deploySpot, WALL_Z } from "../../sim/items/deploy";
+import { deployRefusal, deploySpot, WALL_Z } from "../../sim/items/deploy";
 import { held, heldDef } from "../../sim/items/inventory";
 import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { PROJECTILES } from "../../sim/content";
@@ -90,6 +90,7 @@ export function deployablesSystem(): ClientSystem {
       fx.shocks.draw(out.shocks);
       fx.decals.flush(out.decals);
       satchelLeds(ctx, frame.time);
+      marker(ctx, frame.time);
     },
     dispose() {
       for (const off of offs) off();
@@ -145,7 +146,7 @@ function puffs(fx: FxEnv, x: number, y: number, z: number, n: number, clods: num
   for (let i = 0; i < k; i++) {
     const a = rng.range(0, Math.PI * 2);
     const s = rng.range(0.2, 1) * v;
-    ctx.lit.spawn({ x: x + Math.cos(a) * 0.05, y: y + Math.sin(a) * 0.05, z: z + 0.03, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rng.range(0.15, 0.5), life: rng.range(0.7, 1.3), size: rng.range(0.05, 0.09), sizeEnd: rng.range(0.18, 0.3), color: scale(DUST[surf], rng.range(0.75, 1)), alpha: 0.55, drag: 2.4, kind: LIT_KIND.Dust, fadeIn: 0.05, fadeOut: 0.7 });
+    ctx.lit.spawn({ x: x + Math.cos(a) * 0.05, y: y + Math.sin(a) * 0.05, z: z + 0.03, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rng.range(0.15, 0.5), life: rng.range(0.8, 1.4), size: rng.range(0.08, 0.13), sizeEnd: rng.range(0.28, 0.45), color: scale(DUST[surf], rng.range(0.8, 1.05)), alpha: 0.6, drag: 2.4, kind: LIT_KIND.Dust, fadeIn: 0.05, fadeOut: 0.7 });
   }
   const c = fx.budget(ctx.lit, clods, TIER.Cosmetic);
   for (let i = 0; i < c; i++) {
@@ -210,6 +211,33 @@ function onHit(fx: FxEnv, e: SimEventMap["mineHit"], stats: DeployableStats): vo
     const v = rng.range(1.5, 4.5);
     ctx.glow.spawn({ x: e.x, y: e.y, z: e.z + 0.02, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.5, 2.5), life: rng.range(0.12, 0.3), size: 0.014, color: [4.5, 3, 1.4], kind: GLOW_KIND.Spark, stretch: 0.03, gravity: 9.8, drag: 1 });
   }
+}
+
+/** The placement marker: where the local player's deployable in hand would go, a soft pale ring — red where it may not (too close to another mine). */
+const MARK = { ok: [0.55, 0.75, 0.6] as const, refused: [2.6, 0.2, 0.12] as const, size: 0.3, wall: 0.07 } as const;
+const MARK_COLOR: [number, number, number] = [0, 0, 0];
+const mark: FrameParticle = { x: 0, y: 0, z: 0, size: MARK.size, color: MARK_COLOR, alpha: 0.8, kind: GLOW_KIND.Ring };
+
+function marker(ctx: ClientContext, time: number): void {
+  const me = ctx.sim.soldier(ctx.localId);
+  if (!me || !me.alive) return;
+  const action = heldDef(me).fire;
+  if (action?.kind !== "deploy") return;
+  const at = deploySpot(ctx.sim, me, action);
+  if (!at) return;
+  const refused = deployRefusal(ctx.sim, me, action, at) !== null;
+  const c = refused ? MARK.refused : MARK.ok;
+  const k = refused ? 0.75 + 0.25 * Math.sin(time * 12) : 1;
+  MARK_COLOR[0] = c[0] * k;
+  MARK_COLOR[1] = c[1] * k;
+  MARK_COLOR[2] = c[2] * k;
+  const wall = action.place === "wall";
+  mark.x = at.x;
+  mark.y = at.y;
+  mark.z = wall ? at.z : ctx.sim.map.groundAt(at.x, at.y) + 0.02;
+  mark.size = wall ? MARK.wall : MARK.size;
+  mark.kind = wall ? GLOW_KIND.Glow : GLOW_KIND.Ring;
+  ctx.glow.emit(mark);
 }
 
 /** Each satchel lying in wait blinks its LED (its owner's side always; an enemy's where the eye sees it). */

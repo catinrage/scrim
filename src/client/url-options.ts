@@ -20,6 +20,8 @@
  *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored);
  *  - `?solid=0|1` — soldiers pass through each other (0), or can't (1: the
  *    default);
+ *  - `?noreload=1` — magazines never run dry (the sandbox's "No reloads";
+ *    `?noreload=0` off), over the remembered setting;
  *  - `?mode=tdm|dm` — a game mode (sim/teams/modes.ts; default the sandbox):
  *    Team Deathmatch or Deathmatch, with `?limit=N` (the score that wins; 0:
  *    none) and `?minutes=M` (the time limit; 0: none) over its own.
@@ -51,6 +53,8 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (BOT_DIFFICULTIES.has(difficulty)) opts.settings = { ...opts.settings, botDifficulty: difficulty };
   const solid = params.get("solid");
   if (solid !== null) opts.settings = { ...opts.settings, solidSoldiers: solid !== "0" && solid !== "off" && solid !== "false" };
+  const noReload = params.get("noreload");
+  if (noReload !== null) opts.settings = { ...opts.settings, noReloads: noReload !== "0" && noReload !== "off" && noReload !== "false" };
   const mode = params.get("mode");
   if (mode && modes()[mode]) opts.mode = mode;
   const limit = count(params, "limit");

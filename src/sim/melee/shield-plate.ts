@@ -48,9 +48,9 @@ export function handAllows(s: Pick<Soldier, "items" | "hand">, worn: WornDef): b
   return !it || raisesWith(worn, ITEMS.get(it.def));
 }
 
-/** The shield `s` holds up now — alive, on, and what is in hand lets it up — or null. */
+/** The shield `s` holds up now — alive, on, what is in hand lets it up, and its hands not on a seat's gun — or null. */
 export function raisedShield(s: Soldier): ItemInstance | null {
-  if (!s.alive) return null;
+  if (!s.alive || s.seat >= 0) return null;
   const it = shieldOf(s);
   if (!it || !it.on) return null;
   return handAllows(s, ITEMS.get(it.def).worn!) ? it : null;

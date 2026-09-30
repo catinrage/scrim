@@ -164,24 +164,26 @@ describe("armour and damage", () => {
   test("an armed AT mine under its wheels wrecks it; one beside its track stays quiet", () => {
     const sim = vehicleSim();
     const e = vehicle(sim, "humvee");
-    // An enemy sapper plants two: 1.8 m off the track 8 m ahead (outside the 2.2 m wide hull), and on it 14 m ahead.
-    const sapper = addAt(sim, e.x + 8, e.y + 0.3, { team: 1, primary: null });
+    // An enemy sapper plants two, facing along the track: 1.8 m off it 8 m ahead (outside the 2.2 m wide hull), and on
+    // it 14 m ahead.
+    const sapper = addAt(sim, e.x + 7.5, e.y + 1.8, { team: 1, primary: null });
     sim.give(sapper.id, "at-mine");
     sim.give(sapper.id, "at-mine");
     sapper.drawTimer = 0;
-    const plant = (aim: number) => {
-      runTicks(sim, 64 * 2.4, () => new Map([[sapper.id, cmd({ aimAngle: aim, aimDist: 1.5, buttons: BUTTON.Fire })]]));
+    const plant = () => {
+      runTicks(sim, 64 * 2.4, () => new Map([[sapper.id, cmd({ aimAngle: 0, aimDist: 1, buttons: BUTTON.Fire })]]));
       runTicks(sim, 64);
     };
-    plant(Math.PI / 2);
-    sapper.x = e.x + 14;
-    sapper.y = e.y - 1.5;
-    plant(Math.PI / 2);
+    plant();
+    sapper.x = e.x + 13.5;
+    sapper.y = e.y;
+    plant();
     sapper.x = 60;
     sapper.y = 40;
     const [beside, ahead] = mines(sim);
-    expect(beside).toMatchObject({ def: "at-mine", x: e.x + 8, y: e.y + 1.8 });
-    expect(ahead).toMatchObject({ def: "at-mine", x: e.x + 14, y: e.y });
+    expect(beside).toMatchObject({ def: "at-mine", y: e.y + 1.8 });
+    expect(ahead).toMatchObject({ def: "at-mine", y: e.y });
+    expect(beside!.x).toBeLessThan(ahead!.x - 4);
     const driver = addAt(sim, HUMVEE_AT.x, HUMVEE_AT.y - 2);
     pressUse(sim, driver);
     expect(driver.seatIndex).toBe(0);

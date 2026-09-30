@@ -439,6 +439,12 @@ const HANDLERS: Handlers = {
     out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.source, variant: "hit", local: e.attackerId === w.localId }));
   },
   mineSpotted: silent,
+  // A placement refused (a mine too close to another): a short low double beep, the local player's only.
+  deployRefused(e, w, out) {
+    if (e.soldierId === w.localId) atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "deny" });
+  },
+  // (Phase 4) A beam's hum, crackle and sizzle are loops the director keeps while it is on (audio/beam-loops.ts).
+  beam: silent,
   // Phase 8: the vehicles (audio/synth-vehicles.ts; their loops — engines, skids, horns — audio/vehicle-loops.ts).
   vehicleHit(e, w, out) {
     // A round rings off the hull (plate or sheet, its look's); the attacker's hit marker. A blast's is its own bang.

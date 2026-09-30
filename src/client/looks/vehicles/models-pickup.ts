@@ -33,16 +33,16 @@ export const PICKUP_BODY: ModelDef = {
     box(1.12, 2.42, { mat: "livery", w: 0.82, w1: 0.74, h: 0.04, z: 1.08, bevel: 0.06 }),
     box(1.3, 2.25, { mat: "livery", w: 0.3, w1: 0.26, h: 0.03, z: 1.12, bevel: 0.05 }),
     // The grille (black, a chrome surround), the bumper under it, the headlamps either side (lit at night).
-    box(2.47, 2.6, { mat: "chrome", w: 0.54, h: 0.12, z: 0.86, bevel: 0.02 }),
+    box(2.47, 2.6, { mat: "steel", w: 0.54, h: 0.12, z: 0.86, bevel: 0.02 }),
     box(2.5, 2.62, { mat: "black", w: 0.48, h: 0.095, z: 0.86, bevel: 0.015, detail: "serrate", n: 6 }),
     box(2.45, 2.68, { mat: "black", w: 0.93, h: 0.13, z: 0.56, bevel: 0.05 }),
-    ...[-1, 1].map((side) => box(2.46, 2.6, { mat: "headlamp", w: 0.14, y: side * 0.68, h: 0.065, z: 0.92, bevel: 0.025, anim: "light" })),
+    ...[-1, 1].map((side) => box(2.46, 2.6, { mat: "light", w: 0.14, y: side * 0.68, h: 0.065, z: 0.92, bevel: 0.025, anim: "light" })),
     // Amber indicators at the bumper's corners.
     ...[-1, 1].map((side) => box(2.6, 2.69, { mat: "glow-amber", w: 0.05, y: side * 0.84, h: 0.03, z: 0.66, bevel: 0.01 })),
     // The bull bar: a hoop of chrome tubes in front of the grille, its two uprights and a cross bar.
-    rod(P(2.76, -0.58, 0.64), P(2.76, 0.58, 0.64), 0.035, "chrome"),
-    rod(P(2.76, -0.42, 1.02), P(2.76, 0.42, 1.02), 0.035, "chrome"),
-    ...[-1, 1].map((side) => rod(P(2.7, side * 0.5, 0.45), P(2.78, side * 0.46, 1.03), 0.035, "chrome")),
+    rod(P(2.76, -0.58, 0.64), P(2.76, 0.58, 0.64), 0.035, "steel"),
+    rod(P(2.76, -0.42, 1.02), P(2.76, 0.42, 1.02), 0.035, "steel"),
+    ...[-1, 1].map((side) => rod(P(2.7, side * 0.5, 0.45), P(2.78, side * 0.46, 1.03), 0.035, "steel")),
     // The windscreen leaning back from the bonnet to the roof, its black frame round it.
     slab(P(1.18, 0, 1.1), P(0.66, 0, 1.73), 0.84, 0.035, "black"),
     slab(P(1.2, 0, 1.11), P(0.68, 0, 1.72), 0.79, 0.04, "auto-glass", { bevel: 0.01 }),
@@ -58,12 +58,12 @@ export const PICKUP_BODY: ModelDef = {
     // Roof rails.
     ...[-1, 1].map((side) => box(-0.7, 0.45, { mat: "black", w: 0.025, y: side * 0.72, h: 0.02, z: 1.81, bevel: 0.01 })),
     // Door handles (chrome) and the seams between the doors.
-    box(0.26, 0.38, { mat: "chrome", w: 0.94, h: 0.018, z: 1.08, bevel: 0.006 }),
-    box(-0.62, -0.5, { mat: "chrome", w: 0.94, h: 0.018, z: 1.08, bevel: 0.006 }),
+    box(0.26, 0.38, { mat: "steel", w: 0.94, h: 0.018, z: 1.08, bevel: 0.006 }),
+    box(-0.62, -0.5, { mat: "steel", w: 0.94, h: 0.018, z: 1.08, bevel: 0.006 }),
     box(-0.1, -0.08, { mat: "black", w: 0.93, h: 0.27, z: 0.86 }),
     // The mirrors on their arms.
     ...[-1, 1].map((side) => box(0.66, 0.84, { mat: "black", w: 0.07, y: side * 1.02, h: 0.075, z: 1.28, bevel: 0.025 })),
-    ...[-1, 1].map((side) => box(0.68, 0.74, { mat: "chrome", w: 0.06, y: side * 0.955, h: 0.015, z: 1.26, bevel: 0.005 })),
+    ...[-1, 1].map((side) => box(0.68, 0.74, { mat: "steel", w: 0.06, y: side * 0.955, h: 0.015, z: 1.26, bevel: 0.005 })),
     // The flared black arches over the wheels.
     box(FRONT - 0.5, FRONT + 0.5, { mat: "black", w: 0.965, h: 0.05, z: 0.83, bevel: 0.04 }),
     box(REAR - 0.5, REAR + 0.5, { mat: "black", w: 0.965, h: 0.05, z: 0.83, bevel: 0.04 }),
@@ -71,17 +71,17 @@ export const PICKUP_BODY: ModelDef = {
     box(-2.55, -0.98, { mat: "polymer", w: 0.84, h: 0.03, z: 0.97, bevel: 0.02, detail: "ribs", n: 9 }),
     ...[-1, 1].map((side) => box(-2.62, -0.95, { mat: "livery", w: 0.07, y: side * 0.86, h: 0.2, z: 1.08, bevel: 0.03 })),
     box(-2.66, -2.55, { mat: "livery", w: 0.93, h: 0.2, z: 1.08, bevel: 0.03 }),
-    box(-2.62, -2.58, { mat: "chrome", w: 0.1, h: 0.02, z: 1.2, bevel: 0.006 }),
+    box(-2.62, -2.58, { mat: "steel", w: 0.1, h: 0.02, z: 1.2, bevel: 0.006 }),
     // The roll bar behind the cab.
-    rod(P(-1.1, -0.82, 1.28), P(-1.1, 0.82, 1.28), 0.04, "chrome"),
-    ...[-1, 1].map((side) => rod(P(-1.1, side * 0.82, 1.28), P(-1.02, side * 0.86, 0.95), 0.04, "chrome")),
+    rod(P(-1.1, -0.82, 1.28), P(-1.1, 0.82, 1.28), 0.04, "steel"),
+    ...[-1, 1].map((side) => rod(P(-1.1, side * 0.82, 1.28), P(-1.02, side * 0.86, 0.95), 0.04, "steel")),
     // The spare wheel lying in the bed, its rim, and a jerry can strapped beside it.
     disc(P(-1.95, 0.34, 1.07), { mat: "rubber", r: 0.34, h: 0.1, bevel: 0.05 }),
     disc(P(-1.95, 0.34, 1.12), { mat: "steel", r: 0.19, h: 0.06, bevel: 0.02 }),
     box(-1.55, -1.25, { mat: "paint-green", w: 0.1, y: -0.55, h: 0.2, z: 1.2, bevel: 0.03 }),
     // The tail lamps (bright under the brakes) and the rear bumper, the tow ball.
-    ...[-1, 1].map((side) => box(-2.69, -2.6, { mat: "taillamp", w: 0.05, y: side * 0.87, h: 0.12, z: 1.08, bevel: 0.015, anim: "brake" })),
-    box(-2.74, -2.58, { mat: "chrome", w: 0.9, h: 0.075, z: 0.6, bevel: 0.03 }),
+    ...[-1, 1].map((side) => box(-2.69, -2.6, { mat: "glow-red", w: 0.05, y: side * 0.87, h: 0.12, z: 1.08, bevel: 0.015, anim: "brake" })),
+    box(-2.74, -2.58, { mat: "steel", w: 0.9, h: 0.075, z: 0.6, bevel: 0.03 }),
     tube(-2.85, -2.74, { mat: "gunmetal", r: 0.03, z: 0.56, solid: true }),
     // The exhaust's tip under the back.
     tube(-2.72, -2.55, { mat: "gunmetal", r: 0.035, y: 0.55, z: 0.4, solid: true, bevel: 0.01, detail: "bore", param: 0.024 }),

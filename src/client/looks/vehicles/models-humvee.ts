@@ -38,7 +38,7 @@ export const HUMVEE_BODY: ModelDef = {
     ...[-1, 1].map((side) => rod(P(2.48, side * 0.62, 0.62), P(2.52, side * 0.58, 1.12), 0.035, "black")),
     rod(P(2.52, -0.62, 1.12), P(2.52, 0.62, 1.12), 0.035, "black"),
     // The headlamps in the grille's corners (lit at night), the blackout lamps over them, towing shackles.
-    ...[-1, 1].map((side) => box(2.26, 2.37, { mat: "headlamp", w: 0.1, y: side * 0.72, h: 0.08, z: 1.02, bevel: 0.03, anim: "light" })),
+    ...[-1, 1].map((side) => box(2.26, 2.37, { mat: "light", w: 0.1, y: side * 0.72, h: 0.08, z: 1.02, bevel: 0.03, anim: "light" })),
     ...[-1, 1].map((side) => box(2.3, 2.38, { mat: "glow-amber", w: 0.04, y: side * 0.94, h: 0.03, z: 1.12, bevel: 0.01 })),
     ...[-1, 1].map((side) => box(2.42, 2.52, { mat: "gunmetal", w: 0.05, y: side * 0.4, h: 0.04, z: 0.62, bevel: 0.01 })),
     // The split windscreen leaning back from the bonnet to the roof, its thick frame.
@@ -69,7 +69,7 @@ export const HUMVEE_BODY: ModelDef = {
     ...[-0.8, -0.55].map((y) => box(-2.32, -2.02, { mat: "paint-olive", w: 0.11, y, h: 0.17, z: 1.48, bevel: 0.03 })),
     box(-2.0, -1.6, { mat: "canvas", w: 0.5, y: 0.3, h: 0.1, z: 1.42, bevel: 0.09 }),
     ...[-1.9, -1.7].map((x) => box(x - 0.02, x + 0.02, { mat: "black", w: 0.04, y: 0.3, h: 0.012, z: 1.52 })),
-    ...[-1, 1].map((side) => box(-2.47, -2.4, { mat: "taillamp", w: 0.07, y: side * 0.94, h: 0.07, z: 1.1, bevel: 0.015, anim: "brake" })),
+    ...[-1, 1].map((side) => box(-2.47, -2.4, { mat: "glow-red", w: 0.07, y: side * 0.94, h: 0.07, z: 1.1, bevel: 0.015, anim: "brake" })),
     box(-2.52, -2.38, { mat: "livery", w: 1.04, h: 0.1, z: 0.64, bevel: 0.03 }),
     tube(-2.64, -2.5, { mat: "gunmetal", r: 0.04, z: 0.6, solid: true }),
     // Whip antennae tied back from the rear corners.

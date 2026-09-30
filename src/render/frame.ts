@@ -95,6 +95,14 @@ export interface LightView {
   smokeMask?: number;
   /** The ground its clouds stand on (m; the highest of them): the smoke's layer starts there. */
   smokeGround?: number;
+  // appended (Phase 4: the laser rifle's beam)
+  /**
+   * A line light (a beam): it shines from the whole segment from (x, y, z) − line to (x, y, z) + line, `radius` m round
+   * it less the half length |line| (so `radius` is its whole reach from its middle, what the culls and the shadow
+   * row take); omni, no cone. Its shadow row is its middle's (frame-uniforms.ts packs it into uLightC,
+   * glsl/common.ts `lightFrom`).
+   */
+  line?: readonly [number, number, number];
 }
 
 /** Line of sight / fog of war (M6). */
@@ -238,6 +246,9 @@ export interface PostParams {
   bleed?: number;
   /** The bloom's bright pass (1 when absent); night vision lowers it so lights bloom hard. */
   bloomThreshold?: number;
+  // appended (the sandbox tools: the moonlight, client/systems/sky.ts)
+  /** Night vision's extra gain (1 when absent): a moonless night is amplified back to a full moon's picture. */
+  nvGain?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

@@ -8,7 +8,7 @@
 import { AMMO, ITEMS, PROJECTILES } from "../sim/content";
 import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
 import { inFrame, pivotOf } from "../sim/seats/mount";
-import { heldDef } from "../sim/items/inventory";
+import { held, heldDef, type ItemInstance } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { crewOf, seatWeapon } from "../sim/seats/seats";
 import type { Sim } from "../sim/sim";
@@ -272,6 +272,13 @@ export function eventMount(sim: Sim, mountId: number | undefined, item: string):
   const index = e.mounts.findIndex((m) => m.item.def === item);
   return index >= 0 ? { e, index } : null;
 }
+
+/**
+ * What `s` holds up in its own hands — what its held-item UI is drawn for: a grenade's throw arc and rings, a gun's
+ * hip-spread ring — or null: seated, its hands are the seat's (the sim puts the item away; this also covers the frame
+ * an item is raised while it sits, before the next tick puts that away too).
+ */
+export const ownItemUp = (s: Readonly<Soldier>): ItemInstance | null => (s.seat >= 0 ? null : held(s));
 
 /** What `s` aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/aim.ts `cursorAimHeight`). */
 export function aimedItem(sim: Sim, s: Readonly<Soldier>): ItemDef {

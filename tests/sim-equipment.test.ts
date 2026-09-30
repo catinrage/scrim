@@ -128,7 +128,7 @@ describe("the ammo box", () => {
   }
   const boxes = (sim: Sim) => sim.world.all(SUPPLY);
 
-  test("held 1.2 s, a crate goes down at the cursor: the sapper's, six uses; the hands go back to the gun", () => {
+  test("held 1.2 s, a crate goes down at the sapper's feet, a little ahead (not at the cursor): the sapper's, six uses; the hands go back to the gun", () => {
     const { sim, s } = crate();
     const log = hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1.5, buttons: BUTTON.Fire }), 1.25);
     expect(of(log, "busy").map((e) => [e.what, e.state])).toEqual([
@@ -136,7 +136,7 @@ describe("the ammo box", () => {
       ["deploy", "done"],
     ]);
     const [box] = boxes(sim);
-    expect(box).toMatchObject({ kind: "supply", def: "ammo-box", x: 7, y: 4.5, owner: s.id, team: 0, left: AMMO_CRATE.uses });
+    expect(box).toMatchObject({ kind: "supply", def: "ammo-box", x: 6.1, y: 4.5, owner: s.id, team: 0, left: AMMO_CRATE.uses });
     expect(of(log, "deploy")).toEqual([expect.objectContaining({ item: "ammo-box", entityId: box!.id, kind: "supply" })]);
     expect(held(s)!.def).toBe("carbine");
   });

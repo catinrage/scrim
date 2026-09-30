@@ -34,6 +34,7 @@ export function newMount(uids: ItemUids, def: MountDef, yaw: number): MountState
     item: newItem(uids, def.item),
     yaw,
     aimDist: 20,
+    latched: false,
   };
 }
 

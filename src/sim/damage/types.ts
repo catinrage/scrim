@@ -172,6 +172,9 @@ export interface StatusDef {
    * it still has at least this much of it: the flashbang's solid whiteout. Absent: none.
    */
   readonly assist?: number;
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
+  /** Its bearer shows in the dark while it lasts (burning): seen past the dark-sight range. */
+  readonly glows?: boolean;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */
