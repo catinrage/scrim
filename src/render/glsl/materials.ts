@@ -74,11 +74,11 @@ vec3 vnoiseD(vec2 p) {
   vec2 f = p - i;
   vec2 u = f * f * (3.0 - 2.0 * f);
   vec2 du = 6.0 * f * (1.0 - f);
-  ivec2 c = ivec2(i);
-  float a = hash1(c);
-  float b = hash1(c + ivec2(1, 0));
-  float d = hash1(c + ivec2(0, 1));
-  float e = hash1(c + ivec2(1, 1));
+  vec4 h = hash1x4(ivec2(i));
+  float a = h.x;
+  float b = h.y;
+  float d = h.z;
+  float e = h.w;
   float k = a - b - d + e;
   return vec3(a + (b - a) * u.x + (d - a) * u.y + k * u.x * u.y, du * vec2(b - a + k * u.y, d - a + k * u.x));
 }

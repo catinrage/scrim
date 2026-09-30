@@ -10,7 +10,7 @@
  *    (flashes, casings and debris: the lit particles), a grenade in the air.
  *  - `valley-snow`: Dust Valley in snow at dusk: street lamps, the town's props, snow on the ground.
  *
- * Compare two runs with tools/perf-diff.ts (before and after a rewrite): they must match within noise.
+ * Compare two runs with tools/perf-diff.ts (before and after a rewrite): two runs of the same build match exactly.
  */
 import type { Page } from "playwright-core";
 import { reopen, run, type Scenarios } from "./common";
@@ -20,8 +20,11 @@ import { frameAt, put, recruit, stage } from "./signature-kit";
 /** A seeded Math.random (cosmetic effects draw from it): the same stills every run. */
 const SEED_RANDOM = `(() => { let s = 12345; Math.random = () => { s = (s * 1103515245 + 12345) >>> 0; return ((s >>> 8) & 0xffffff) / 16777216; }; })()`;
 
-/** Full resolution, whatever the frame times (the adaptive resolution stays out of the comparison). */
-const FULL_RES = `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); })()`;
+/**
+ * Full resolution, whatever the frame times (the adaptive resolution stays out of the comparison), and the HUD
+ * hidden (the radar's sweep runs on the wall clock: the only thing that differs between two runs).
+ */
+const FULL_RES = `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); document.getElementById("ui").style.visibility = "hidden"; })()`;
 
 async function weather(page: Page, kind: string, ground: Record<string, number>, wind: number): Promise<void> {
   await run(
