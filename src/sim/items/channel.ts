@@ -21,7 +21,7 @@ import type { SimContext } from "../context";
 import { setScope } from "../loadout";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { heldDef, itemOf, type Busy, type ItemInstance } from "./inventory";
+import { itemOf, wieldedDef, type Busy, type ItemInstance } from "./inventory";
 import type { ChannelBreaks } from "./types";
 import { cancelReload } from "./reload";
 import { releaseTrigger } from "./trigger";
@@ -46,7 +46,7 @@ export function startChannel(ctx: SimContext, s: Soldier, what: string, it: Item
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   // A burst under way ends, a charge is lost (a worn toggle while a gun is in hand).
-  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), heldDef(s));
+  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), wieldedDef(s));
   s.busy = { what, ref: it.uid, left: time, total: time, item: it.def, hold, speed: breaks?.speed ?? 0, hurt: breaks?.hurt ?? false };
   ctx.emit("busy", { soldierId: s.id, what, item: it.def, state: "start", time });
 }

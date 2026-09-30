@@ -33,4 +33,8 @@ export const DECAL_KIND = {
   FaceHole: 9,
   FaceScorch: 10,
   BloodSmear: 11,
+  // appended (Phase 8: the vehicles) A tyre's track on soft ground (or rubber burnt onto a hard one in a skid): a strip
+  // along x as long as twice its radius, its width a tyre's (radius is half its length; the stamps overlap along a
+  // track), the lugs pressed into it.
+  TyreMark: 12,
 } as const;

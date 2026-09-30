@@ -253,10 +253,11 @@ describe("where it goes", () => {
     for (let i = 1; i < off.length; i++) expect(Math.abs(off[i]! - off[i - 1]!)).toBeLessThan(0.01);
   });
 
-  test("a raised riot shield's plate stops it and melts: blocks, no hit on its bearer", () => {
+  test("a riot shield's plate up in front stops it and melts: blocks, no hit on its bearer", () => {
     const { sim, s, foe } = duel(8);
-    sim.give(foe.id, "riot-shield");
+    // The shield in hand (a primary), the P2000 with it.
     arm(sim, foe, "p2000");
+    sim.give(foe.id, "riot-shield");
     foe.drawTimer = 0;
     const log = runTicks(sim, ticks(0.5), beamOn(s, foe));
     expect(of(log, "hit").filter((e) => e.targetId === foe.id)).toEqual([]);

@@ -43,6 +43,12 @@ import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
 import { links } from "../sim/portals/transit";
 import { DroneLoops, droneSounds } from "./drone-loops";
+import { VehicleLoops, type VehicleSound } from "./vehicle-loops";
+import { VEHICLES } from "../sim/content";
+import { forwardSpeed } from "../sim/vehicles/drive";
+import type { VehicleEntity } from "../sim/vehicles/types";
+import { VEHICLE } from "../sim/vehicles/vehicle";
+import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { StatusSounds } from "./status-sounds";
 import { EngineLoops } from "./engine-loops";
 import { BeamLoops } from "./beam-loops";
@@ -98,6 +104,11 @@ export class AudioDirector implements CueWorld {
   readonly drones = new DroneLoops(this.core);
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
+  /** Vehicles' engines, skids and horns (Phase 8: audio/vehicle-loops.ts). */
+  readonly vehicles = new VehicleLoops(this.core);
+  private readonly vehicleSounds: VehicleSound[] = [];
+  private readonly vehicleSoundPool: VehicleSound[] = [];
+  private readonly vehicleDefs = new Map<number, string>();
   private readonly playCue = (cue: Cue): void => void this.play(cue);
   /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
   readonly engines = new EngineLoops(this.core);
@@ -331,6 +342,7 @@ export class AudioDirector implements CueWorld {
     this.spins.stopAll();
     this.engines.stopAll();
     this.beams.stopAll();
+    this.vehicles.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
     this.lastShot.clear();
@@ -381,6 +393,7 @@ export class AudioDirector implements CueWorld {
     this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
     // The drones' rotors, the nearest few (and its own pilot's, faintly, over the feed).
     this.drones.follow(droneSounds(game.sim, game.localId), this.lx, this.ly, this.viewWidth, sheltered);
+    this.followVehicles(game, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
@@ -394,6 +407,32 @@ export class AudioDirector implements CueWorld {
     if (!strikesOnAndOn(source)) return;
     const by = "attackerId" in e ? e.attackerId : e.soldierId;
     this.engines.onBite(by, type === "hit" ? "flesh" : "wall", this.game?.sim.state.time ?? 0);
+  }
+
+  /** Each vehicle's engine, skid and horn (audio/vehicle-loops.ts), from the sim; nothing allocated once warm. */
+  private followVehicles(game: ClientContext, dt: number): void {
+    const list = game.sim.world.all(VEHICLE);
+    const sounds = this.vehicleSounds;
+    sounds.length = 0;
+    this.vehicleDefs.clear();
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i] as VehicleEntity;
+      const pool = this.vehicleSoundPool;
+      const s = pool[i] ?? (pool[i] = { id: 0, x: 0, y: 0, speed: 0, throttle: 0, slip: 0, horn: false, running: false, top: 1 });
+      s.id = e.id;
+      s.x = e.x;
+      s.y = e.y;
+      s.speed = forwardSpeed(e);
+      s.throttle = e.throttle;
+      s.slip = e.slip;
+      s.horn = e.horn;
+      s.running = e.seats.some((id) => id >= 0);
+      s.top = VEHICLES.get(e.def).drive.top;
+      sounds.push(s);
+      this.vehicleDefs.set(e.id, e.def);
+    }
+    if (game.paused) for (const s of sounds) s.running = s.horn = false;
+    this.vehicles.follow(sounds, (id) => VEHICLE_LOOKS.find(this.vehicleDefs.get(id) ?? ""), this.lx, this.ly, this.viewWidth, this.wallBetween, dt);
   }
 
   /** A wall between (x, y) (a gunner, its gun at the hip) and the listener's ears. */

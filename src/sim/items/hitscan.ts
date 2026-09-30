@@ -85,7 +85,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   for (const angle of rays) {
     // Chest to chest by default: level between standing soldiers, down to a crouched one's chest, up from one's own.
     const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range, aimAt);
-    // A raised riot shield in its line first stops it on the plate (sim/melee/shield-plate.ts).
+    // A riot shield's plate in its line (in front, aside, on a back) first stops it (sim/melee/shield-plate.ts).
     const plate = plateAlong(ctx, w.id, w.x, w.y, z, Math.cos(angle), Math.sin(angle), r.rise, r.t, PLATE);
     if (plate) stopOnPlate(r, plate);
     for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {

@@ -20,6 +20,7 @@ import type { BotDifficultyDef } from "../bot-difficulty";
 import type { EmplacementDef } from "../seats/types";
 import type { SupplyDef } from "../supply/types";
 import type { DroneDef } from "../drone/types";
+import type { VehicleDef } from "../vehicles/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
@@ -42,6 +43,7 @@ import { DEPLOYABLE_ITEMS, DEPLOYABLE_PROFILES, DEPLOYABLE_PROJECTILES, MINE_DEF
 import type { MineDef } from "../deployables/types";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
+import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -118,9 +120,13 @@ PROJECTILES.add(...DRONE_PROJECTILES);
 PROFILES.add(DRONE_PROFILE);
 /** The piloted drones: the quadcopter (sim/drone/). */
 export const DRONES = new Registry<DroneDef>("drone").add(...DRONE_DEFS);
+// appended (Phase 8: the vehicles, content/vehicles.ts): their hulls' armour and the vehicles
+PROFILES.add(...VEHICLE_PROFILES);
+/** What drives on the map: a pickup, a Humvee (sim/vehicles/). */
+export const VEHICLES = new Registry<VehicleDef>("vehicle").add(...VEHICLE_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

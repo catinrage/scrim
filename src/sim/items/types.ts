@@ -84,6 +84,13 @@ export interface ItemDef {
    * pointed (sim/melee/heft.ts: a chainsaw). Absent: at once, as every gun.
    */
   readonly turnRate?: number;
+  // appended (Phase 4: the riot shield as a primary, sim/melee/)
+  /**
+   * A shield (the riot shield): held on the off arm with the item of its `pair` category (the sidearm) in the other
+   * hand — that item's Fire and R are the hands' — its plate where its mode's stance puts it (`ItemMode.plate`); carried
+   * but not held, slung on the back (its `back` stance).
+   */
+  readonly shield?: ShieldDef;
 }
 
 /**
@@ -480,9 +487,12 @@ export interface ItemMode {
    * "Suppressor off"; none: its id, capitalised).
    */
   readonly label?: string;
+  // appended (Phase 4: the riot shield's two stances)
+  /** Where a shield's plate stands in this mode (its stance: in front, aside). */
+  readonly plate?: PlateStance;
 }
 
-/** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (a riot shield). */
+/** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (unused: a riot shield is held, ItemDef.shield). */
 export const WORN_SLOTS = ["face", "eyes", "arm"] as const;
 export type WornSlot = (typeof WORN_SLOTS)[number];
 
@@ -490,15 +500,6 @@ export interface WornDef {
   readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
-  /** A worn slot's item held up in front (a riot shield) is up only while one of these categories is in hand (or nothing is). */
-  readonly raisedWith?: readonly CategoryId[];
-  // appended (Phase 4: the riot shield, sim/melee/shield.ts)
-  /** Switched on as it comes (given, picked up, from a kit): a riot shield raised at once. Absent: off. */
-  readonly on?: boolean;
-  /** Tags of held items that lower it whatever their category (a chainsaw's "two-handed": both hands on it). */
-  readonly lowers?: readonly string[];
-  /** What the gadget (V) does while it is up — and Alt, the off hand being on it: a shield's bash (a melee swing). */
-  readonly gadget?: MeleeAction;
 }
 
 export interface Passive {
@@ -506,8 +507,6 @@ export interface Passive {
   readonly immune?: readonly string[];
   /** Scales doses while on (night vision: blinded × 1.6). */
   readonly doses?: Readonly<Partial<Record<StatusId, number>>>;
-  /** A riot shield: a plate in front of its bearer while it is up (sim/melee/shield.ts). */
-  readonly block?: BlockDef;
   /** s of use (night vision): it drains while on, and switches off flat. */
   readonly battery?: number;
   // appended (foundation P3c)
@@ -519,29 +518,53 @@ export interface Passive {
 }
 
 /**
- * A plate held up in front (a riot shield, sim/melee/shield.ts): it covers `arc` either side of the bearer's facing,
- * from `low` over the floor standing (down to the floor crouched) to the top of the body. Rounds meet it in their line
- * (the one line rule) at `reach` from the body's centre and stop there, whatever their type; a blow of one of `types`
- * that comes from within the arc (a blade, a fist) lands on it instead of the body, `scale` of it getting through; a
- * blast from the front reaches the body at `blast` of its force. What the plate takes wears it down from `hp`: at 0 it
- * breaks.
+ * A shield (ItemDef.shield; the riot shield, sim/melee/): its plate, the hand it is held with, where it rides when
+ * carried but not held, its bash. Held, its stance is its mode's (`ItemMode.plate`: in front, aside; Alt swings it
+ * from one to the other, a toggle's channel).
  */
-export interface BlockDef {
-  /** Half-angle it covers either side of the facing (rad). */
-  readonly arc: number;
+export interface ShieldDef {
+  readonly plate: PlateDef;
+  /** The category of what the other hand holds with it (the sidearm): Fire and R are that item's. None carried: the shield alone. */
+  readonly pair: CategoryId;
+  /** Where it rides carried but not held: slung on the back. */
+  readonly back: PlateStance;
+  /** The bash (V in either stance, and Fire with nothing in the other hand): a swing that shoves and dazes. */
+  readonly bash: MeleeAction;
+}
+
+/**
+ * A shield's plate (sim/melee/shield.ts): rounds meet it in their line (the one line rule) and stop there, whatever
+ * their type; a blow of one of `types` from where it stands (a blade, a fist) lands on it instead of the body, `scale`
+ * of it getting through; a blast from its side reaches the body at `blast` of its force. What it takes wears it down
+ * from `hp`: at 0 it breaks.
+ */
+export interface PlateDef {
   readonly types: readonly DamageTypeId[];
   readonly scale: number;
-  // appended (Phase 4: the riot shield)
   /** Its hit points: what it takes before it breaks (the item's `mag` holds what is left). Absent: it never breaks. */
   readonly hp?: number;
-  /** Share of a blast from the front that reaches the body (absent: all of it). */
+  /** Share of a blast from its side that reaches the body (absent: all of it). */
   readonly blast?: number;
-  /** Height of its bottom edge standing (m): below it the shins are open. Crouched it rests on the floor. */
-  readonly low?: number;
-  /** How far in front of the body's centre it is held (m): where rounds meet it. */
-  readonly reach?: number;
-  /** Share of the run speed kept while it is up (absent: all of it). */
+}
+
+/**
+ * Where a shield's plate stands round its bearer (sim/melee/shield-plate.ts): `arc` either side of `at` off his
+ * facing, `reach` from his centre, from `low` over the floor standing (down to the floor crouched) to the top of his
+ * body.
+ */
+export interface PlateStance {
+  /** Half the angle it covers (rad). */
+  readonly arc: number;
+  /** Its middle, off the bearer's facing (rad, in the aim's sense: + toward his right, − his left; π behind him). */
+  readonly at: number;
+  /** How far from the body's centre it stands (m): where rounds meet it. */
+  readonly reach: number;
+  /** Height of its bottom edge standing (m): below it the shins are open. Crouched it comes down with the body. */
+  readonly low: number;
+  /** Share of the run speed kept (absent: all of it). */
   readonly speed?: number;
+  /** In the way of what the other hand holds: that cannot fire (the plate held up in front). */
+  readonly stopsFire?: boolean;
 }
 
 /**

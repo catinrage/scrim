@@ -14,7 +14,7 @@
  * chest — so a low wall between covers the crouched, and a crouched knifer
  * cannot reach over one.
  *
- * A blow a raised riot shield takes from the front lands on its plate
+ * A blow a riot shield takes where its plate stands lands on it
  * (sim/melee/shield.ts, through `applyDamage`). A soldier struck is dazed by
  * a blow that dazes (a chop, a bash) unless his shield took it, and shoved
  * along it by one that pushes (a bash: a shield is shoved all the same).

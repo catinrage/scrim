@@ -22,6 +22,7 @@
 import type { BodyKind } from "./events";
 import type { Surface } from "./map-types";
 import { AIM_HEIGHT } from "./types";
+import { rayObb, type Obb, type Span } from "./world/obb";
 
 export interface TileQuery {
   isSolid(tx: number, ty: number): boolean;
@@ -74,7 +75,7 @@ export interface LineHit extends TileHit {
 
 /** A body a bullet can hit. */
 export interface Target {
-  /** A soldier, a dummy, or (appended, Phase 5) any other entity kind that is a body now (a mine: its `band`). */
+  /** A soldier, a dummy, or (appended, Phase 5) any other entity kind that is a body now (a mine: its `band`; Phase 8: a vehicle's hull, a wreck). */
   readonly kind: BodyKind | (string & {});
   readonly id: number;
   readonly x: number;
@@ -89,7 +90,49 @@ export interface Target {
    * passes over a mine; one aimed down at it (`Command.aimZ`) strikes it. Never the aim of chest to chest.
    */
   readonly band?: { readonly z0: number; readonly z1: number };
+  // appended (Phase 8: the vehicles)
+  /** A box, not a circle (a hull, a wreck): `r` its half length along `angle`, `hw` its half width. */
+  readonly box?: { readonly angle: number; readonly hw: number };
+  /** The height its band starts at (m): a gunner standing in a hull's ring (absent: the floor). */
+  readonly lift?: number;
+  /** The top of its band (m) for a body without a stance (a hull: its height; absent: its stance's top). */
+  readonly top?: number;
 }
+
+const span: Span = { enter: 0, exit: 0 };
+const boxOf: Obb = { x: 0, y: 0, angle: 0, hl: 0, hw: 0 };
+
+/**
+ * Where the unit ray from (x0, y0) along (dx, dy) enters body `b` in plan — its circle, or its box — 0 when it starts
+ * inside, null when it misses; and where it leaves it (`exit`, a box's: the far side), into `out` when given.
+ */
+export function rayTarget(x0: number, y0: number, dx: number, dy: number, b: Target, out?: Span): number | null {
+  if (!b.box) {
+    const t = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+    if (t !== null && out) {
+      const fx = x0 - b.x;
+      const fy = y0 - b.y;
+      const along = fx * dx + fy * dy;
+      out.enter = t;
+      out.exit = -along + Math.sqrt(Math.max(0, along * along - (fx * fx + fy * fy - b.r * b.r)));
+    }
+    return t;
+  }
+  boxOf.x = b.x;
+  boxOf.y = b.y;
+  boxOf.angle = b.box.angle;
+  boxOf.hl = b.r;
+  boxOf.hw = b.box.hw;
+  if (!rayObb(boxOf, x0, y0, dx, dy, span)) return null;
+  if (out) {
+    out.enter = span.enter;
+    out.exit = span.exit;
+  }
+  return span.enter;
+}
+
+/** Whether a level line at height `z` passes within body `b`'s band of heights (bodies without one: always). */
+export const levelMeets = (b: Target, z: number): boolean => (b.lift === undefined || z >= b.lift) && (b.top === undefined || z <= b.top);
 
 export interface RayResult {
   /** What stopped it: a solid, a body, or the end of its range (it falls to the floor). */
@@ -325,9 +368,10 @@ export function traceRay(map: HeightQuery, targets: readonly Target[], x0: numbe
   let best = wall ? wall.t : range;
   let target: Target | null = null;
   for (const b of targets) {
-    // A body in a band of heights (a mine) is met only by a line at a height inside it.
+    // A body in a band of heights (a mine; a gunner up in a hull's ring, a hull) is met only by a line at a height inside it.
     if (b.band && (z < b.band.z0 || z > b.band.z1)) continue;
-    const t = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+    if ((b.lift !== undefined || b.top !== undefined) && !levelMeets(b, z)) continue;
+    const t = b.box ? rayTarget(x0, y0, dx, dy, b) : rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
     if (t !== null && t < best) {
       best = t;
       target = b;

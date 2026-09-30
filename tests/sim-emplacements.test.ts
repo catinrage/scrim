@@ -10,7 +10,7 @@ import { BUTTON } from "../src/sim/command";
 import { EMPLACEMENTS, ITEMS } from "../src/sim/content";
 import { MG_NEST } from "../src/sim/content/emplacements";
 import { held, NO_ITEM } from "../src/sim/items/inventory";
-import { raisedShield } from "../src/sim/melee/shield-plate";
+import { shieldInHand, stanceOf } from "../src/sim/melee/shield-plate";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { pivotOf } from "../src/sim/seats/mount";
 import type { Sim } from "../src/sim/sim";
@@ -189,14 +189,15 @@ describe("manning puts away what is in hand (the playtest: a grenade's arc drawn
     expect(held(s)?.def).toBe("sidearm");
   });
 
-  test("a riot shield worn and up is not up at the gun: the hands are on the grips", () => {
+  test("a riot shield in hand is not up at the gun: the hands are on the grips, and it rides on the back", () => {
     const { sim, s } = at("knife");
     sim.give(s.id, "riot-shield");
+    s.drawTimer = 0;
     const shield = s.items.find((x) => x.def === "riot-shield")!;
-    shield.on = true;
-    expect(raisedShield(s)).toBe(shield);
+    expect(shieldInHand(s)).toBe(shield);
     pressUse(sim, s);
-    expect(raisedShield(s)).toBeNull();
+    expect(shieldInHand(s)).toBeNull();
+    expect(stanceOf(s, shield).at).toBeCloseTo(Math.PI, 6);
   });
 
   test("the client draws no held-item UI (the throw arc, the hip ring) for a seated soldier, even an item still in hand", () => {

@@ -42,11 +42,22 @@ export function easeShield(now: number, target: number | undefined, dt: number):
   return target > now ? Math.min(target, now + k) : Math.max(target, now - k);
 }
 
-/** The off hand's target on a raised shield's grip (aim frame into `out`, world via the rig's frame), `thrust` out. */
-export function shieldGripSpot(thrust: number, out: MutV3): MutV3 {
-  out.x = SHIELD_GRIP.forward + thrust;
-  out.y = SHIELD_GRIP.right;
-  out.z = SHIELD_GRIP.up;
+/** How far a shield swung aside hangs lower than one up in front (m, at a quarter turn). */
+export const ASIDE_DROP = 0.14;
+
+/**
+ * The off hand's target on the grip of a shield in hand (aim frame into `out`, world via the rig's frame): up in
+ * front, `thrust` out; turned `turn` off the aim (rad, + right) round the body — aside, at the left flank, a little
+ * lower.
+ */
+export function shieldGripSpot(thrust: number, turn: number, out: MutV3): MutV3 {
+  const f = SHIELD_GRIP.forward + thrust;
+  const r = SHIELD_GRIP.right;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  out.x = f * c - r * s;
+  out.y = f * s + r * c;
+  out.z = SHIELD_GRIP.up - ASIDE_DROP * Math.abs(s);
   return out;
 }
 

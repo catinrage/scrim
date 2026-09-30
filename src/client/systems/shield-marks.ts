@@ -3,16 +3,17 @@
  * shields.ts draws them; the models are client/looks/melee/shield-model.ts).
  *
  * **Where**: its model's frame (the grip at the origin, x out of its face,
- * y to the bearer's right, z up) placed in the world — up in front on the off
- * hand (the rig's `handL`, rig/shield-arm.ts), facing the aim; slung on the
- * back, facing behind; eased between the two by the rig's `shield`; lying on
- * its back by a fallen bearer. Body space to the world by the soldiers' draw
- * scale (rig/space.ts), as the model shader draws it (scale −1).
+ * y to the bearer's right, z up) placed in the world — in hand on the off hand
+ * (the rig's `handL`, rig/shield-arm.ts), facing the aim turned by its stance
+ * (the rig's `shieldTurn`: up in front, or aside at the left flank); slung on
+ * the back, facing behind; eased between the two by the rig's `shield`; lying
+ * on its back by a fallen bearer. Body space to the world by the soldiers'
+ * draw scale (rig/space.ts), as the model shader draws it (scale −1).
  *
  * **Marks**: each blow the plate takes (the sim's `block`) leaves one where
  * it struck, kept in the plate's own frame — across its width (the angle the
- * blow met the sim's plate at, off the bearer's facing) and up its height —
- * so it moves with the shield: a round's splat, a heavy blow's star crack
+ * blow met the sim's plate at, off the way the plate faces) and up its height
+ * — so it moves with the shield: a round's splat, a heavy blow's star crack
  * (its look's `marks`). Up to MAX_MARKS a shield; the oldest goes first. A
  * mark lies on the face of the panel it is on (the centre one, or a side one
  * bent back).
@@ -68,9 +69,9 @@ export function shieldPlace(pose: RigPose, out: ShieldPlace): ShieldPlace {
   out.x = (bx + (hx - bx) * up) * DRAW_SCALE.xy;
   out.y = (by + (hy - by) * up) * DRAW_SCALE.xy;
   out.z = (bz + (hz - bz) * up) * DRAW_SCALE.z;
-  // From facing back (slung) round to the aim: the shorter way round, by the ease.
+  // From facing back (slung) round to the aim, turned by its stance: the shorter way round, by the ease.
   const back = facing + Math.PI;
-  let d = pose.aim - back;
+  let d = pose.aim + (pose.shieldTurn ?? 0) - back;
   while (d > Math.PI) d -= 2 * Math.PI;
   while (d < -Math.PI) d += 2 * Math.PI;
   out.yaw = back + d * up;
@@ -110,15 +111,16 @@ const BOTTOM = SHIELD_PLATE.z - SHIELD_PLATE.half + 0.03;
 const TOP = SHIELD_PLATE.z + SHIELD_PLATE.half - 0.03;
 
 /**
- * The mark block `e` leaves on the shield of `pose` (its bearer's rig as it stands; `reach`: the sim's plate's
- * reach, m), and a seed for its turn: across the plate where the blow met the sim's arc, up it at the blow's height.
+ * The mark block `e` leaves on the shield placed at `at` on its bearer at (x, y) (world), and a seed for its turn:
+ * across the plate where the blow met the sim's arc (off the way the plate faces, at the distance it met it), up it
+ * at the blow's height.
  */
-export function markOf(e: SimEventMap["block"], pose: RigPose, reach: number, seed: number): Mark {
-  const ax = e.x - pose.x * DRAW_SCALE.xy;
-  const ay = e.y - pose.y * DRAW_SCALE.xy;
-  const off = Math.atan2(ay, ax) - pose.aim;
-  const across = (Math.sin(off) * reach) / DRAW_SCALE.xy;
-  const up = e.z / DRAW_SCALE.z - pose.handL.z;
+export function markOf(e: SimEventMap["block"], at: ShieldPlace, x: number, y: number, seed: number): Mark {
+  const ax = e.x - x;
+  const ay = e.y - y;
+  const off = Math.atan2(ay, ax) - at.yaw;
+  const across = (Math.sin(off) * Math.hypot(ax, ay)) / DRAW_SCALE.xy;
+  const up = (e.z - at.z) / DRAW_SCALE.z;
   const crack = e.damage >= CRACK_AT || e.damageType === "blade" || e.damageType === "melee";
   const pellet = e.damageType === "pellet";
   return {

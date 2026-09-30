@@ -16,7 +16,7 @@ import type { SimContext } from "./context";
 import type { DamageInfo } from "./damage/damage";
 import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
-import { held, heldDef, NO_ITEM, unstow, type ItemInstance } from "./items/inventory";
+import { held, NO_ITEM, unstow, wieldedDef, type ItemInstance } from "./items/inventory";
 import { setScope } from "./loadout";
 import { nextRandom } from "./random";
 import { cancelChannel } from "./items/channel";
@@ -50,7 +50,7 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
   cancelReload(ctx, victim);
   setScope(ctx, victim, 0);
   // A burst under way ends, a charge is lost (sim/items/trigger.ts).
-  if (victim.burstLeft > 0 || victim.charge > 0) releaseTrigger(ctx, ownHands(victim), heldDef(victim));
+  if (victim.burstLeft > 0 || victim.charge > 0) releaseTrigger(ctx, ownHands(victim), wieldedDef(victim));
   victim.alive = false;
   victim.hp = 0;
   victim.vx = 0;

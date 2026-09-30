@@ -11,7 +11,7 @@
 import { MINES } from "../sim/content";
 import { MINE } from "../sim/deployables/mine";
 import { knows } from "../sim/deployables/spotting";
-import { heldDef } from "../sim/items/inventory";
+import { wieldedDef } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
 import { friendly } from "../sim/teams/teams";
 import type { Camera } from "./camera";
@@ -35,7 +35,7 @@ const aim: MineAim = { angle: 0, dist: 0, z: 0 };
  * it may see there. The nearest to the cursor wins.
  */
 export function aimAtMine(ctx: ClientContext, camera: Camera, me: Soldier, u: number, v: number, aspect: number): MineAim | null {
-  if (heldDef(me).fire?.kind !== "hitscan") return null;
+  if (wieldedDef(me).fire?.kind !== "hitscan") return null;
   let best = Infinity;
   for (const m of ctx.sim.world.all(MINE)) {
     if (!shownTo(ctx, me, m)) continue;

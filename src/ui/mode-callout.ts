@@ -1,12 +1,17 @@
 /**
  * The mode callout (the Arsenal polish): when the local soldier's gun changes mode — a fire selector moved, a can
  * screwed off or on (the sim's `toggle` event, what "mode") — the new mode's name flashes up under the crosshair,
- * where the eyes are, with the gun's icon in that mode: "BURST", "AUTO", "SUPPRESSOR OFF". It says what the HUD's
- * chip then says (format.ts `modeName`: the mode's label), a moment larger. Generic: any item with modes.
+ * where the eyes are, with the gun's icon in that mode: "BURST", "AUTO", "SUPPRESSOR OFF", a riot shield's "SHIELD
+ * UP" and "SHIELD ASIDE". It says what the HUD's chip then says (format.ts `modeName`: the mode's label), a moment
+ * larger. Generic: any item with modes. A trigger pulled while a shield's stance keeps the pistol quiet (up in front)
+ * flashes the stance again (`stoppedCalloutOf`): that is why nothing fired.
  */
 import { lookOf, type IconId } from "../client/looks";
+import { BUTTON } from "../sim/command";
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
+import { held } from "../sim/items/inventory";
+import type { Soldier } from "../sim/state";
 import { el, replay } from "./dom";
 import { modeName } from "./format";
 import { glyphSvg } from "./glyphs";
@@ -25,6 +30,18 @@ export function modeCalloutOf(e: SimEventMap["toggle"], localId: number): ModeCa
   if (!def?.modes || def.modes.length < 2) return null;
   const label = modeName(def, e.mode);
   return label ? { label, icon: lookOf(e.item, e.mode)?.icon ?? null } : null;
+}
+
+/**
+ * The callout for soldier `s` pulling the trigger (Fire down now, `wasDown` before) while the shield in its hand
+ * stands where its pistol cannot fire (its stance's `stopsFire`): the stance's name again (null: nothing to say).
+ */
+export function stoppedCalloutOf(s: Soldier, wasDown: boolean): ModeCalloutModel | null {
+  if (wasDown || (s.buttons & BUTTON.Fire) === 0 || !s.alive || s.busy !== null) return null;
+  const it = held(s);
+  const def = it ? ITEMS.get(it.def) : undefined;
+  if (!it || !def?.shield || !def.modes?.[it.mode]?.plate?.stopsFire) return null;
+  return { label: modeName(def, it.mode), icon: lookOf(it.def, it.mode)?.icon ?? null };
 }
 
 /** Subscribe to the sim's `toggle` event (its `events.on`). */
@@ -55,6 +72,15 @@ export class ModeCallout {
     this.off();
     this.root.remove();
   }
+
+  /** Once a frame with the local soldier: a trigger pulled behind a shield up in front flashes its stance. */
+  watch(s: Soldier): void {
+    const m = stoppedCalloutOf(s, this.fireWasDown);
+    this.fireWasDown = (s.buttons & BUTTON.Fire) !== 0;
+    if (m) this.show(m);
+  }
+
+  private fireWasDown = false;
 
   private show(m: ModeCalloutModel): void {
     this.last = m;

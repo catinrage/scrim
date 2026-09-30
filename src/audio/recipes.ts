@@ -20,6 +20,7 @@ import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { flyby, launch } from "./synth-launchers";
 import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
+import { clang, crash, ignite, wreck } from "./synth-vehicles";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -97,6 +98,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   flyby,
   // appended (the drone)
   drone,
+  clang,
+  crash,
+  ignite,
+  wreck,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */
