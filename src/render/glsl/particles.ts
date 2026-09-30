@@ -45,9 +45,10 @@
  * up from inside instead of showing its star).
  *
  * At a wall (wall-cut.ts): soft things drawn as big quads — puffs, blast
- * smoke, fire, glows and flames — do not show inside a wall below its top,
- * nor past it: a vertex near a wall asks its fragments to test the wall
- * between them and the particle's centre (vCut).
+ * smoke, fire, glows, rings and flames — do not show inside a wall below its
+ * top, nor past it: a vertex near a wall asks its fragments to test the wall
+ * between them and the particle's centre (vCut). Fire (a blast's balls of
+ * fire, flames) is cut so at any height: above a wall's top too.
  */
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
@@ -177,8 +178,11 @@ void main() {
   // (client/altitude.ts); anything else that far up is hidden.
   if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(false);
-  // A glow or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
-  vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 6) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
+  // A glow, a ring or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts);
+  // a flame is fire, cut so at any height (over a wall's top only a thin lip of it shows).
+  float reach = aPos.w * 1.42 * max(vStretch, 1.0);
+  bool cut = vKind == 6 ? fireCutNear(aPos.xy, reach, aPos.z) : (vKind == 0 || vKind == 2) && wallCutNear(aPos.xy, reach, aPos.z);
+  vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
   // Sparks, flashes and glows seen through smoke (not tracers in their own tunnel, rings, flames, pings).
   vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 || vKind == K_BEAM ? smokeVeil(aPos.xyz) : 1.0;
   // ...and through the weather's mist and haze where they are (weather-mist.ts): glows, sparks, rings and
@@ -213,6 +217,7 @@ flat out float vCore;
 flat out uint vLamps;
 flat out uint vFlood;
 ${PLACE}
+#define K_FIRE 11
 #define K_CARVED 12
 #define K_GAS 13
 #define K_FLAMES 14
@@ -223,9 +228,12 @@ void main() {
   // At the lens or over it nothing can be drawn (it would project mirrored): hidden (client/altitude.ts).
   if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(true);
-  // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
-  bool soft = vKind == 0 || vKind == 7 || vKind == 11 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
-  vCut = vec4(aPos.xyz, soft && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
+  // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts);
+  // a blast's ball of fire not even above the wall's top (over it only a thin lip of it shows).
+  bool soft = vKind == 0 || vKind == 7 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
+  float reach = aPos.w * 1.42 * max(vStretch, 1.0);
+  bool cut = vKind == K_FIRE ? fireCutNear(aPos.xy, reach, aPos.z) : soft && wallCutNear(aPos.xy, reach, aPos.z);
+  vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
   // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
   if (vKind != 7 && vKind != K_CARVED && vKind != 11 && vKind != K_FLAMES && vKind != K_FUEL && vKind != K_CORE && vKind != K_STREAM) vColor.a *= smokeVeil(w);
   // A pool's layers take their grain from their quads' size (particle-fire.ts): a small patch's flames are finer.
@@ -294,8 +302,10 @@ float scattered(float a, float r) {
 }
 
 void main() {
-  if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float r = length(vLocal);
+  // A ring is empty but for its rim (below; unscattered): a blast's is metres wide, so its hollow skips the wall test.
+  if (vKind == 2 && vVeil >= 0.999 && abs(r - 0.8) > 0.26) discard;
+  if (vCut.w > 0.5 && wallBetween(vCut.xy, vWorld.xy)) discard;
   float a;
   vec3 col = vColor.rgb;
   if (vKind == 1) {
