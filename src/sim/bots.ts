@@ -48,6 +48,7 @@ import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
+import { ride, rideIntent } from "./bot-vehicles";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -138,8 +139,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 }
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
-  // At a gun or a mortar: it works it (sim/bot-operator.ts).
-  if (s.seat >= 0) return operate(ctx, s, b);
+  // At a gun or a mortar: it works it (sim/bot-operator.ts); in a vehicle, its gun or its wheel (sim/bot-vehicles.ts).
+  if (s.seat >= 0) return ride(ctx, s, b) ?? operate(ctx, s, b);
   const arms = armoury(s, ctx.state.rules);
   const d = difficultyOf(ctx.state.rules, s);
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
@@ -155,7 +156,8 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
   const planted = thrown ?? plantStep(ctx, s, b, target);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
-  const man = planted || target ? null : manIntent(ctx, s, b);
+  // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
+  const man = planted || target ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
   const planned = planted ?? (target ? combat(ctx, s, b, target, arms, d) : (manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).

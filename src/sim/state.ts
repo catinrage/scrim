@@ -115,6 +115,14 @@ export interface BotBrain {
   plantOwned: number;
   plantAim: number;
   plantTimer: number;
+  // appended (Phase 8: bots in the vehicles, sim/bot-vehicles.ts)
+  /** The vehicle it is on its way to get into (an entity id; -1: none). */
+  rideGoal: number;
+  /** Seconds before it thinks of getting into one again (it chose to walk on by, or bailed out). */
+  rideCooldown: number;
+  /** At the wheel: seconds it has pressed on without getting anywhere, and seconds left of backing off. */
+  driveStuck: number;
+  driveBack: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -158,6 +166,10 @@ export function createBotBrain(): BotBrain {
     plantOwned: 0,
     plantAim: 0,
     plantTimer: 0,
+    rideGoal: -1,
+    rideCooldown: 0,
+    driveStuck: 0,
+    driveBack: 0,
   };
 }
 
