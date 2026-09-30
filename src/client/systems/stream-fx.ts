@@ -44,6 +44,8 @@ import { blobAt, lifeOf, smokeAt, wallSoot, type Blob, type BlobAt, type SmokeAt
 const POURING = 0.08;
 /** Most blobs a stream keeps (its life's worth at its rate, and its smoke's, with room). */
 const MAX_BLOBS = 180;
+/** Marks held for the next draw at most. */
+const MAX_PENDING_MARKS = 256;
 /** Wall soot: at least this far (m) from the last, or this long (s) after it. */
 const SCORCH_GAP = 0.45;
 const SCORCH_EVERY = 0.35;
@@ -198,6 +200,7 @@ export function streamsSystem(): ClientSystem {
 
   /** The scorch a splash leaves: on the floor where the fuel comes down, soot up a wall's face — spaced out. */
   const mark = (ctx: ClientContext, st: Stream, b: Blob, look: StreamLook, decals: DrawLists["decals"]): void => {
+    if (decals.length >= MAX_PENDING_MARKS) return;
     if (b.what === "wall" || b.what === "post") {
       if (time - st.soot.t < SCORCH_EVERY && Math.hypot(b.ex - st.soot.x, b.ey - st.soot.y) < SCORCH_GAP) return;
       const soot = wallSoot(ctx.sim.map, b.ex, b.ey, b.ez, b.nx, b.ny, rng.range(0.45, 0.7), look.scorch * rng.range(0.5, 0.8));
@@ -423,7 +426,7 @@ export function streamsSystem(): ClientSystem {
       dark = darkness(ctx.settings.timeOfDay);
       windAt(ctx.sim.rules, time, wind);
       if (frame.dt <= 0) return;
-      pendingMarks.length = 0;
+      // Marks wait for the next draw (several updates may come between two: a paused frame, a stepped scenario).
       for (const [id, st] of streams) step(ctx, ctx.sim.soldier(id), st, frame.dt, { scorch: pendingMarks });
     },
     draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists) {

@@ -1,16 +1,17 @@
 /**
  * The hot line a laser's end leaves as it sweeps (the burn paths round; beam-burns.ts feeds it): where it has just
  * been glows — orange where it swept slowly, a duller red where it was flicked across (the spot where it is held is
- * beam-burns.ts's, white-hot) — and cools over its look's `cool` s, the charred stroke (client/burn-strokes.ts)
- * showing black through it as it fades. Drawn as additive streaks between its points (glow Streak: each spans its
- * segment and fades out over its ends, so the chain reads as one unbroken line), a hair off the floor or the face,
- * with a faint halo over the hottest stretch for the bloom; a wisp of smoke curls off it now and then while it is hot.
- * Bounded: TRAIL.points a beam, dropped oldest first.
+ * beam-burns.ts's, white-hot) — unevenly, hotter here and there along it, and cools over its look's `cool` s: as it
+ * cools it breaks up into glowing bits, then goes out, the charred stroke (client/burn-strokes.ts) showing black
+ * through it. Drawn as additive streaks between its points (glow Streak: each spans its segment and fades out over
+ * its ends, so the chain reads as one unbroken line), a hair off the floor or the face, with a faint halo over the
+ * hottest stretch for the bloom; a wisp of smoke curls off it now and then while it is hot. A straight run is one
+ * long segment (its points merged), and a beam keeps TRAIL.points at most, dropped oldest first.
  *
  * Cosmetic: its own RNG and the particle budget's tiers.
  */
 import type { RGB } from "../../core/math";
-import { Rng } from "../../core/rng";
+import { hash2, Rng } from "../../core/rng";
 import type { BeamLook } from "../looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle, type Particles } from "../particles";
 import { heatColor } from "./beam-heat";
@@ -21,15 +22,20 @@ export const TRAIL = {
   step: 0.04,
   /** A move longer than this (m) between points breaks the line (the end jumped). */
   jump: 1,
+  /** A point on the straight line on from the two before it (within `straight` m) moves the last one on instead, up to `run` m. */
+  straight: 0.004,
+  run: 0.3,
   /** Points kept a beam. */
-  points: 120,
-  /** A fresh point's heat: `base` + `slow` × STROKE-like slowness (1 held .. 0 flicked); sweep speed (m/s) of half. */
+  points: 240,
+  /** A fresh point's heat: `base` + `slow` × slowness (1 held .. 0 flicked), half at `speed` m/s. */
   base: 0.35,
   slow: 0.45,
   speed: 1.5,
   /** The glowing line's size (m: its quad's half width; the bright core is about a third of it), floor and face. */
-  size: 0.06,
-  faceSize: 0.045,
+  size: 0.05,
+  faceSize: 0.04,
+  /** Below this heat the line breaks up into glowing bits as it goes out. */
+  breakup: 0.42,
   /** Wisps of smoke a second off a hot line. */
   wisps: 4,
 } as const;
@@ -38,17 +44,23 @@ interface TrailPoint {
   x: number;
   y: number;
   z: number;
+  /** The face it is on (its normal: a hair off it), or 0, 0 on the floor. */
+  nx: number;
+  ny: number;
   heat: number;
-  /** Joined to the point before it. */
+  /** How hot this stretch burns against the rest (0.6 .. 1.2) and its own random. */
+  glow: number;
+  seed: number;
+  /** Joined to the point before it, and the way the run from it set out (a unit vector: points on it are merged). */
   link: boolean;
+  ux: number;
+  uy: number;
+  uz: number;
 }
 
 interface Line {
   look: BeamLook;
   key: string | null;
-  /** The face it is on (its normal: a hair off it), or 0, 0 on the floor. */
-  nx: number;
-  ny: number;
   points: TrailPoint[];
   wisps: number;
 }
@@ -63,11 +75,11 @@ export class BeamTrail {
 
   /**
    * `soldierId`'s beam end is at (x, y, z) on surface `key` (null: nowhere a line is drawn, a body), its face pointing
-   * (nx, ny), moving at `speed` m/s.
+   * (nx, ny) (0, 0: the floor), moving at `speed` m/s.
    */
   add(soldierId: number, look: BeamLook, key: string | null, x: number, y: number, z: number, nx: number, ny: number, speed: number): void {
     let line = this.lines.get(soldierId);
-    if (!line) this.lines.set(soldierId, (line = { look, key: null, nx: 0, ny: 0, points: [], wisps: 0 }));
+    if (!line) this.lines.set(soldierId, (line = { look, key: null, points: [], wisps: 0 }));
     line.look = look;
     if (key === null) {
       line.key = null;
@@ -78,11 +90,21 @@ export class BeamTrail {
     const joined = line.key === key && last !== undefined && Math.hypot(x - last.x, y - last.y, z - last.z) <= TRAIL.jump;
     if (joined && Math.hypot(x - last.x, y - last.y, z - last.z) < TRAIL.step) return;
     line.key = key;
-    line.nx = nx;
-    line.ny = ny;
     const heat = TRAIL.base + TRAIL.slow * (TRAIL.speed / (TRAIL.speed + Math.max(0, speed)));
+    // Straight on along the way the last run set out: its end moves on (one long segment), up to TRAIL.run.
+    const before = pts[pts.length - 2];
+    if (joined && last.link && before && straightOn(before, last, x, y, z)) {
+      last.x = x;
+      last.y = y;
+      last.z = z;
+      last.heat = Math.max(last.heat, heat);
+      return;
+    }
     if (pts.length >= TRAIL.points) pts.shift();
-    pts.push({ x, y, z, heat, link: joined });
+    const seed = hash2(Math.floor(x * 97), Math.floor(y * 97), Math.floor(z * 31));
+    const l = last ? Math.hypot(x - last.x, y - last.y, z - last.z) : 0;
+    const [ux, uy, uz] = last && l > 1e-6 ? [(x - last.x) / l, (y - last.y) / l, (z - last.z) / l] : [0, 0, 0];
+    pts.push({ x, y, z, nx, ny, heat, glow: 0.6 + 0.6 * seed, seed, link: joined, ux, uy, uz });
   }
 
   /** `dt` s: the line cools; the cold points at its old end go; wisps off the hot stretch. */
@@ -104,7 +126,7 @@ export class BeamTrail {
       line.wisps += TRAIL.wisps * Math.min(1, hot / 12) * dt;
       const n = budgeted(lit, Math.floor(line.wisps), TIER.Cosmetic);
       line.wisps -= Math.floor(line.wisps);
-      for (let i = 0; i < n; i++) this.wisp(lit, line, pts[Math.floor(this.rng.next() * pts.length)]!);
+      for (let i = 0; i < n; i++) this.wisp(lit, pts[Math.floor(this.rng.next() * pts.length)]!);
     }
   }
 
@@ -114,19 +136,24 @@ export class BeamTrail {
     const g = this.glow;
     for (const line of this.lines.values()) {
       const pts = line.points;
-      const face = line.nx !== 0 || line.ny !== 0;
-      const size = face ? TRAIL.faceSize : TRAIL.size;
       for (let i = 1; i < pts.length; i++) {
         const b = pts[i]!;
         if (!b.link) continue;
         const a = pts[i - 1]!;
         const h = Math.min(a.heat, b.heat);
         if (h <= 0.02) continue;
-        const mx = (a.x + b.x) / 2 + line.nx * 0.012;
-        const my = (a.y + b.y) / 2 + line.ny * 0.012;
+        // Cooling, it breaks up: a stretch goes out once the line is cooler than its own share of the break-up.
+        if (h < TRAIL.breakup && b.seed > h / TRAIL.breakup + 0.15) continue;
+        const face = b.nx !== 0 || b.ny !== 0;
+        const size = face ? TRAIL.faceSize : TRAIL.size;
+        const mx = (a.x + b.x) / 2 + b.nx * 0.012;
+        const my = (a.y + b.y) / 2 + b.ny * 0.012;
         const mz = (a.z + b.z) / 2 + (face ? 0 : 0.012);
         if (!seen(mx, my, mz)) continue;
-        heatColor(h, this.color, line.look.molten);
+        // Hotter here and there along it, with a flicker on top: the line smoulders.
+        const flick = 0.85 + 0.15 * Math.sin(b.seed * 40 + h * 23);
+        heatColor(Math.min(1, h * (0.75 + 0.35 * b.glow)), this.color, line.look.molten);
+        const k = b.glow * flick;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const flat = Math.hypot(dx, dy);
@@ -134,10 +161,10 @@ export class BeamTrail {
         g.x = mx;
         g.y = my;
         g.z = mz;
-        g.color[0] = this.color[0];
-        g.color[1] = this.color[1];
-        g.color[2] = this.color[2];
-        g.seed = (i * 0.137) % 1;
+        g.color[0] = this.color[0] * k;
+        g.color[1] = this.color[1] * k;
+        g.color[2] = this.color[2] * k;
+        g.seed = b.seed;
         if (flat < 0.01) {
           // Up or down a face: a round glow.
           g.kind = GLOW_KIND.Glow;
@@ -162,7 +189,7 @@ export class BeamTrail {
         // A faint halo over the hottest stretch, every other segment, for the bloom.
         if (h > 0.5 && i % 2 === 0) {
           g.kind = GLOW_KIND.Glow;
-          g.size = size * 2.2;
+          g.size = size * 2.4;
           g.alpha = (h - 0.5) * 0.5;
           g.dirX = 1;
           g.dirY = 0;
@@ -192,15 +219,15 @@ export class BeamTrail {
   }
 
   /** A wisp of smoke curling up off point p. */
-  private wisp(lit: Particles, line: Line, p: TrailPoint): void {
+  private wisp(lit: Particles, p: TrailPoint): void {
     if (p.heat <= 0.3) return;
     const rng = this.rng;
     lit.spawn({
-      x: p.x + line.nx * 0.04 + rng.range(-0.02, 0.02),
-      y: p.y + line.ny * 0.04 + rng.range(-0.02, 0.02),
+      x: p.x + p.nx * 0.04 + rng.range(-0.02, 0.02),
+      y: p.y + p.ny * 0.04 + rng.range(-0.02, 0.02),
       z: p.z + 0.02,
-      vx: line.nx * rng.range(0.05, 0.2) + rng.range(-0.05, 0.05),
-      vy: line.ny * rng.range(0.05, 0.2) + rng.range(-0.05, 0.05),
+      vx: p.nx * rng.range(0.05, 0.2) + rng.range(-0.05, 0.05),
+      vy: p.ny * rng.range(0.05, 0.2) + rng.range(-0.05, 0.05),
       vz: rng.range(0.25, 0.55),
       life: rng.range(1.2, 2.2),
       size: rng.range(0.025, 0.04),
@@ -213,4 +240,19 @@ export class BeamTrail {
       fadeIn: 0.15,
     });
   }
+}
+
+/**
+ * Does (x, y, z) carry the run from `a` to `b` straight on — within TRAIL.straight of the line it set out along
+ * (b's u), ahead of b, the run no longer than TRAIL.run? A curve is followed within a few millimetres.
+ */
+function straightOn(a: Readonly<TrailPoint>, b: Readonly<TrailPoint>, x: number, y: number, z: number): boolean {
+  if (b.ux === 0 && b.uy === 0 && b.uz === 0) return false;
+  const rx = x - a.x;
+  const ry = y - a.y;
+  const rz = z - a.z;
+  const along = rx * b.ux + ry * b.uy + rz * b.uz;
+  const off = Math.hypot(rx - b.ux * along, ry - b.uy * along, rz - b.uz * along);
+  const reached = (b.x - a.x) * b.ux + (b.y - a.y) * b.uy + (b.z - a.z) * b.uz;
+  return off <= TRAIL.straight && along > reached && Math.hypot(rx, ry, rz) <= TRAIL.run;
 }

@@ -290,7 +290,8 @@ export class BeamBurns {
    * ends its stroke; the hot line cools (`lit`: its wisps).
    */
   update(dt: number, lit?: Particles): void {
-    for (const [id, st] of this.strokes) {
+    // (Paused, nothing burns and nothing ends: a stroke goes on when time does.)
+    for (const [id, st] of dt > 0 ? this.strokes : []) {
       if (st.held) {
         st.held = false;
         continue;

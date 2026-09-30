@@ -451,9 +451,33 @@ export interface FrameView {
   // appended (the fix round: heat melts the snow — client/snow-melt.ts, render/melt.ts)
   /** The heat melting the lying snow: the regrowth clock and this frame's new stamps; absent: none. */
   melt?: MeltView;
+  // appended (the gas round: render/gas.ts, client/systems/area-gas.ts)
+  /** Toxic clouds drawn as thin volumes; absent or empty: none. */
+  gases?: readonly GasView[];
   // appended (thermal goggles — client/systems/thermal.ts, render/heat.ts)
   /** What is hot this frame, as the thermal view sees it (drawn only while `post.thermal` is up); absent: nothing. */
   heat?: readonly HeatStamp[];
+}
+
+/**
+ * A toxic cloud as the renderer draws it (render/gas.ts, glsl/gas.ts): a thin, lit volume over the ground it stands
+ * on — its sim extent now (centre, radius, density: swelling, thinning over its last seconds), only where it floods.
+ */
+export interface GasView {
+  x: number;
+  y: number;
+  radius: number;
+  /** 0..1: how thick it is now (the sim's density by its age). */
+  density: number;
+  /** The ground under it (m), its own random (its lumps) and its age (s: its swirl). */
+  ground: number;
+  seed: number;
+  age: number;
+  /** Its colour (the albedo of its haze) and opacity (optical depth per m of full-density gas). */
+  color: RGB;
+  opacity: number;
+  /** The tiles it fills (never past a wall); absent: its whole disc. */
+  flood?: FloodView;
 }
 
 /**

@@ -9,7 +9,7 @@
  *    slices over it (leaning downwind; seen from above, out of the view as
  *    they rise), embers, smoke rising, heat haze, a flickering shadowed
  *    light, a scorch;
- *  - gas: a low, sickly cloud of wisps swirling on the wind, lit as smoke;
+ *  - gas: a thin, sickly volume rolling and swirling on the wind, lit as smoke, what is inside it always seen;
  *  - flare: a hot red core spitting sparks, drifting red smoke, a red light;
  *  - none: invisible (a mode's zone).
  */
@@ -71,16 +71,10 @@ export interface FireLook {
 }
 
 export interface GasLook {
-  /** Wisps drawn per cloud each frame, their size (share of its radius) and height band (m). */
-  readonly wisps: number;
-  readonly size: readonly [number, number];
-  readonly z: readonly [number, number];
-  /** Its colour (lit), how opaque at full density, how fast its wisps swirl (rad/s either way). */
+  /** Its colour: the albedo of its haze, lit by the sun, the sky and the lamps (render/glsl/gas.ts). */
   readonly color: RGB;
-  readonly alpha: number;
-  readonly swirl: number;
-  /** Tendrils peeling off its edge per second, carried on the wind. */
-  readonly tendrils: number;
+  /** How thick it is: optical depth per metre of full-density gas (thin: what is inside it always shows). */
+  readonly opacity: number;
 }
 
 export interface FlareLook {
@@ -151,13 +145,8 @@ const PATCH: FireLook = {
 
 /** A toxic cloud: a sickly yellow-green haze. */
 const GAS: GasLook = {
-  wisps: 22,
-  size: [0.42, 0.62],
-  z: [0.15, 1.3],
-  color: [0.36, 0.58, 0.16],
-  alpha: 0.6,
-  swirl: 0.35,
-  tendrils: 3,
+  color: [0.3, 0.55, 0.1],
+  opacity: 0.66,
 };
 
 /** A road flare: a hot red core, sparks, red smoke. */
