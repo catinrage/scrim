@@ -96,6 +96,12 @@ export interface LightInput {
   priority?: number;
   /** Distance² falloff coefficient (render/frame-uniforms LIGHT_FALLOFF when missing): lower reaches further. */
   falloff?: number;
+  // appended (Phase 4: the laser rifle's beam)
+  /**
+   * A line light: it shines from the segment from (x, y, z) − line to (x, y, z) + line (its middle, and its half
+   * length), `radius` m round it; omni. Its shadow row is its middle's.
+   */
+  line?: { x: number; y: number; z: number };
 }
 
 /** Lights requested this frame; culled to the view and budgeted to MAX_LIGHTS. */
@@ -262,7 +268,10 @@ export class FrameBuilder {
     const hh = viewH / 2 + 1;
     const visible = this.visibleLights;
     visible.length = 0;
-    for (const l of this.lists.lights.requests) if (Math.abs(l.x - cx) < hw + l.radius && Math.abs(l.y - cy) < hh + l.radius) visible.push(l);
+    for (const l of this.lists.lights.requests) {
+      const r = reachOf(l);
+      if (Math.abs(l.x - cx) < hw + r && Math.abs(l.y - cy) < hh + r) visible.push(l);
+    }
     const budget = Math.max(0, Math.min(MAX_LIGHTS, Math.floor(this.lightBudget)));
     if (visible.length > budget) {
       const score = (l: LightInput) => (l.priority ?? 0) * 1000 - Math.hypot(l.x - cx, l.y - cy);
@@ -277,15 +286,19 @@ export class FrameBuilder {
         y: l.y,
         z: l.z,
         color: l.color,
-        radius: l.radius,
+        radius: reachOf(l),
         coneX: l.cone?.x ?? 1,
         coneY: l.cone?.y ?? 0,
         coneInner: l.cone?.inner ?? -2,
         coneOuter: l.cone?.outer ?? -2,
         shadowRow: l.shadows ? 1 + i : -1,
         falloff: l.falloff,
+        ...(l.line ? { line: [l.line.x, l.line.y, l.line.z] as const } : {}),
       });
     });
     return out;
   }
 }
+
+/** How far a light reaches from its position (a line light: its radius round the line, plus its half length). */
+const reachOf = (l: LightInput): number => (l.line ? l.radius + Math.hypot(l.line.x, l.line.y, l.line.z) : l.radius);

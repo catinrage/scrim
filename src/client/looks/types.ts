@@ -274,6 +274,8 @@ export interface BeamLook {
   readonly reach: number;
   readonly splash: RGB;
   readonly splashReach: number;
+  /** How fast both fall off with distance (LightInput.falloff: higher keeps it closer to the beam). */
+  readonly falloff: number;
   /** The emitter's glow at the muzzle (half size, m). */
   readonly muzzle: number;
   /** Sparks a second where it burns a wall; the molten spot's half size (m) and seconds to cool to a scorch. */

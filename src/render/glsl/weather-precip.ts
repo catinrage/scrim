@@ -60,11 +60,11 @@ vec3 precipLight(vec3 p) {
   vec3 c = uSky.rgb * 1.35 + uGround.rgb * 0.35 + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.22;
   int n = min(LIGHT_COUNT, MAX_LIGHTS);
   for (int i = 0; i < n; i++) {
-    vec4 A = uLightA[i];
-    vec3 d = vec3(A.xy, A.z) - p;
+    vec3 d = lightFrom(i, p) - p;
     float r = length(d);
-    if (r > A.w) continue;
-    float u = r / A.w;
+    float R = lightReach(i);
+    if (r > R) continue;
+    float u = r / R;
     float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + r * r * uLightD[i].x);
     vec4 C = uLightC[i];
     if (C.w > -1.0) fall *= smoothstep(C.w, C.z, dot(-d.xy / max(length(d.xy), 1e-4), C.xy));

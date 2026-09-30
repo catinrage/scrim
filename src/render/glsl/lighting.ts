@@ -184,14 +184,15 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
   bool smoky = SMOKE_LIT > 0;
 #endif
   for (int i = 0; i < count; i++) {
-    vec4 A = uLightA[i];
-    vec3 toL = vec3(A.xy, A.z) - pos;
+    // From its position, or a line light's nearest point (common.ts lightFrom).
+    vec3 toL = lightFrom(i, pos) - pos;
     float d = length(toL);
-    if (d > A.w) continue;
+    float R = lightReach(i);
+    if (d > R) continue;
     vec3 L = toL / max(d, 1e-4);
     float ndl = dot(n, L);
     if (ndl <= 0.0) continue;
-    float u = d / A.w;
+    float u = d / R;
     float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
     vec4 C = uLightC[i];
     if (C.w > -1.0) {
