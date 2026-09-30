@@ -15,7 +15,6 @@
   pointer-events: none;
   text-shadow: var(--legible);
   opacity: 0;
-  transition: opacity 0.16s ease;
 }
 
 /* A pool of shade: the dial reads over noon sand and a lamp's pool alike. */
@@ -31,8 +30,10 @@
   z-index: -1;
 }
 
+/* It fades in as a channel starts; it goes at once when one ends without a word (a done or broken one fades by --fade). */
 .channel[data-phase="running"] {
   opacity: 1;
+  transition: opacity 0.16s ease;
 }
 
 .channel[data-phase="done"],

@@ -39,6 +39,8 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
 | `F` | Flashlight |
+| `6` / `7` | Deployables (the ammo box) / consumables (the bandage, the medkit; `7` again cycles them) — then hold left click: bandage (2 s), medkit (4 s), put the ammo box down at the cursor (1.2 s). A run or a hit breaks a bandage or a medkit (walking is fine); the dial under you shows what is going on |
+| `X` / `N` | Gas mask on or off (the face) / night vision down or up (the eyes): worn, never in hand; a short channel, your gun stays up |
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard (kills · assists · deaths) |
 | `M` | Radar zoom: near, far, the whole map |
@@ -55,6 +57,15 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   yours, quick respawns away from the others, first to 15. The match bar at the top shows the score and the clock
   (and in a deathmatch your place and the leaders); when a match is won a banner names the winner and the podium,
   play freezes, and ten seconds later the next match begins. The sandbox panel (F1 › Mode) switches between them.
+- **Equipment** (F1 › Give › Consumables, Deployables, Equipment): the **bandage** stops bleeding and gives a little
+  health back; the **medkit** heals 50 over six seconds and ends bleeding and burning; the **ammo box** puts a crate
+  down that tops up every friend who walks up to it — magazines and spare rounds — six times, then lies empty; the
+  **gas mask** keeps gas out (you breathe through its filter and see through its two eyes); **night vision** turns the
+  night green and bright — the dark lifted, lights blooming hard — on a battery that recharges while it is off, but
+  a flashbang through it whites you out deeper and longer. Bots bandage, heal, drop their ammo box for a friend short
+  of rounds, pull their mask on in gas and wear their goggles at night. The HUD shows your statuses over your health
+  (burning, bleeding, gassed, healing, dazed, blinded, deafened — each with its time left) and what you wear over the
+  key strip.
 - **Assists**, as in CS2: dealing 41 or more damage to an enemy a teammate then kills, or blinding him with your
   flashbang so a teammate kills him while he is still white, is an assist; the scoreboard shows kills, assists and
   deaths, and the kill feed names the assister ("Killer + Assister", a small flashbang for a flash assist).
