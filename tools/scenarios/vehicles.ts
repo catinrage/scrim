@@ -117,6 +117,112 @@ async function pool(page: Page, snap: (name: string) => Promise<void>): Promise<
   await run(page, "__echo.camera(null)");
 }
 
+/** Add a bot of team `team` at (x, y) facing `aim`: its id. */
+const bot = (page: Page, name: string, team: number, x: number, y: number, aim: number): Promise<unknown> =>
+  run(page, `__echo.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, x: ${x}, y: ${y}, aim: ${aim} }).id`);
+
+/** Soldier `id` presses E for a tick (a puppet: the bots' AI is off), then lets go. */
+async function puppetUse(page: Page, id: number): Promise<void> {
+  await run(page, `__echo.game.puppets.set(${id}, { buttons: ${USE} })`);
+  await hold(page, 1 / 64);
+  await run(page, `__echo.game.puppets.set(${id}, { buttons: 0 })`);
+  await hold(page, 1 / 64);
+}
+
+/** Soldier `id`'s seat: [entity, index]. */
+const seatOf = (page: Page, id: number): Promise<unknown> => run(page, `(() => { const s = __echo.game.sim.soldier(${id}); return [s.seat, s.seatIndex]; })()`);
+
+/** The Humvee's gunner firing the M2 from its ring at raiders down the road, a bot at the wheel. */
+async function gunner(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await onValley(page, "golden");
+  const hv = (await spawn(page, "humvee", ROAD.x, ROAD.y, 0)) as number;
+  // A task force driver: the player gets in behind it and climbs up into the ring (key 2).
+  await run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); s.team = 1; })()`);
+  const driver = (await bot(page, "Hawk", 1, ROAD.x + 0.35, ROAD.y - 1.7, 0)) as number;
+  await puppetUse(page, driver);
+  await run(page, `__echo.teleport(${ROAD.x - 0.85}, ${ROAD.y + 1.8})`);
+  await hold(page, 0.1);
+  await pressUse(page);
+  await hold(page, 1 / 64, { slot: 1 });
+  await hold(page, 1 / 64, { slot: -1 });
+  const at = await seat(page);
+  console.log(`[vehicles] the gunner: ${js(at)}, the driver: ${js(await seatOf(page, driver))}, humvee ${hv}`);
+  if (!Array.isArray(at) || at[1] !== 1) fail("the player is not in the Humvee's ring");
+  // Raiders up the road to the east.
+  for (const [i, dy] of [-2.5, 1, 3.5].entries()) await bot(page, `R${i}`, 0, ROAD.x + 22 + i * 2, ROAD.y + dy, Math.PI);
+  await run(page, `__echo.setAim(${ROAD.x + 23}, ${ROAD.y})`);
+  await hold(page, 1.2);
+  await snap("gunner-ring");
+  await hold(page, 0.45, { buttons: FIRE });
+  await snap("gunner-firing");
+  await run(page, `__echo.camera(${js({ x: ROAD.x - 0.3, y: ROAD.y, viewHeight: 7 })})`);
+  await hold(page, 0.3, { buttons: FIRE });
+  await snap("gunner-close");
+  await run(page, "__echo.camera(null)");
+  // Driving off with the gun held on the target (the driver's puppet at the throttle).
+  await run(page, `__echo.game.puppets.set(${driver}, { moveY: -0.6, moveX: -0.35 })`);
+  await hold(page, 1.6, { buttons: FIRE });
+  await snap("gunner-moving");
+  await run(page, `__echo.game.puppets.delete(${driver})`);
+}
+
+/** Night: a pickup and a Humvee with their headlamps' beams down the highway, a tail lamp braking. */
+async function night(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await onValley(page, "night");
+  await spawn(page, "pickup", ROAD.x - 6, ROAD.y - 2, 0.05);
+  const hv = (await spawn(page, "humvee", ROAD.x + 4, ROAD.y + 2.2, Math.PI)) as number;
+  const other = (await bot(page, "Kite", 0, ROAD.x + 4.35, ROAD.y + 2.2 + 1.7, Math.PI)) as number;
+  await puppetUse(page, other);
+  console.log(`[vehicles] the Humvee's driver: ${js(await seatOf(page, other))} (humvee ${hv})`);
+  await run(page, `__echo.teleport(${ROAD.x - 5.75}, ${ROAD.y - 3.8})`);
+  await hold(page, 0.1);
+  await pressUse(page);
+  await run(page, `__echo.setAim(${ROAD.x + 10}, ${ROAD.y - 2})`);
+  await hold(page, 0.4, driveCmd(0.35));
+  await hold(page, 0.4, driveCmd(-1));
+  await warmUp(page);
+  await snap("night-lights");
+  await run(page, `__echo.camera(${js({ x: ROAD.x - 1, y: ROAD.y, viewHeight: 13 })})`);
+  await hold(page, 0.05, driveCmd(-1));
+  await snap("night-close");
+  await run(page, "__echo.camera(null)");
+}
+
+/** A hull hurt: smoking at half its hit points, then burning; the explosion; the burning wreck, its column of smoke. */
+async function damage(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await onValley(page, "noon");
+  const hv = (await spawn(page, "humvee", ROAD.x, ROAD.y, 0.2)) as number;
+  const pk = (await spawn(page, "pickup", ROAD.x - 9, ROAD.y - 1, -0.1)) as number;
+  await run(page, `__echo.teleport(${ROAD.x - 3}, ${ROAD.y + 5})`);
+  await run(page, `__echo.setAim(${ROAD.x}, ${ROAD.y})`);
+  // Hurt them (a blow straight onto each hull: __echo.ext.vehicles.hurt): the Humvee to 40 %, smoking; the pickup to
+  // 20 %, burning.
+  await run(page, `__echo.ext.vehicles.hurt(${hv}, 600)`);
+  await run(page, `__echo.ext.vehicles.hurt(${pk}, 360)`);
+  await hold(page, 2.5);
+  await snap("damage-smoke-fire");
+  await run(page, `__echo.camera(${js({ x: ROAD.x - 9, y: ROAD.y - 1, viewHeight: 8 })})`);
+  await hold(page, 0.05);
+  await snap("damage-burning-close");
+  await run(page, "__echo.camera(null)");
+  // The pickup burns down and goes up.
+  const t = (await run(page, `(() => { const g = __echo.game; let t = 0; while (t < 20 && g.sim.world.get(${pk})) { g.advance(1 / 64, false); t += 1 / 64; } g.render(); return t; })()`)) as number;
+  console.log(`[vehicles] the pickup burnt down in ${t.toFixed(1)} s`);
+  await hold(page, 0.08);
+  await snap("wreck-explosion");
+  await hold(page, 0.5);
+  await snap("wreck-fireball");
+  await hold(page, 4);
+  await snap("wreck-burning");
+  await run(page, `__echo.camera(${js({ x: ROAD.x - 9, y: ROAD.y - 1, viewHeight: 9 })})`);
+  await hold(page, 0.05);
+  await snap("wreck-close");
+  await run(page, `__echo.timeOfDay("night")`);
+  await hold(page, 0.2);
+  await snap("wreck-night");
+  await run(page, "__echo.camera(null)");
+}
+
 /** Which parts to shoot (VEHICLES_ONLY), all by default. */
 const only = (process.env.VEHICLES_ONLY ?? "").split(",").filter(Boolean);
 const wants = (part: string): boolean => only.length === 0 || only.includes(part);
@@ -125,7 +231,9 @@ export const VEHICLE_SCENARIOS: Scenarios = {
   async vehicles(page, snap) {
     if (wants("look")) await look(page, snap);
     if (wants("drive")) await drive(page, snap);
+    if (wants("gunner")) await gunner(page, snap);
+    if (wants("night")) await night(page, snap);
+    if (wants("damage")) await damage(page, snap);
     if (wants("pool")) await pool(page, snap);
-    void FIRE;
   },
 };

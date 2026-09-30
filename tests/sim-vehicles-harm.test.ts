@@ -5,7 +5,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
+import { AT_BLAST } from "../src/sim/content/deployables";
 import { HUMVEE, PICKUP } from "../src/sim/content/vehicles";
+import { mines } from "../src/sim/deployables/mine";
 import type { SimEventMap, SimEventType } from "../src/sim/events";
 import { setOff } from "../src/sim/projectiles/payloads";
 import type { Sim } from "../src/sim/sim";
@@ -25,8 +27,6 @@ function reload(sim: Sim, id: number): void {
   runTicks(sim, 64 * 4, (i) => new Map([[id, cmd({ aimAngle: -Math.PI / 2, buttons: i === 0 ? BUTTON.Reload : 0 })]]));
 }
 
-/** An anti-tank mine's blast (the deployables' AT_BLAST): huge, beating any armour. */
-const AT_BLAST = { kind: "blast", damage: 420, radius: 7, lift: 0.1, bodyZ: 1, penetration: 1, push: true, carve: true, tiles: 1 } as const;
 
 describe("crashes", () => {
   test("into a wall at speed: it stops at the wall's face, hurt by how hard it hit", () => {
@@ -157,6 +157,38 @@ describe("armour and damage", () => {
     const e = vehicle(sim, "humvee");
     const wrecked = listen(sim, "vehicleWrecked");
     setOff(sim, { id: -1, owner: -1, team: -1, item: "at-mine", x: e.x + 0.5, y: e.y, z: 0 }, AT_BLAST);
+    expect(wrecked).toHaveLength(1);
+    expect(e.dead).toBe(true);
+  });
+
+  test("an armed AT mine under its wheels wrecks it; one beside its track stays quiet", () => {
+    const sim = vehicleSim();
+    const e = vehicle(sim, "humvee");
+    // An enemy sapper plants two: 1.8 m off the track 8 m ahead (outside the 2.2 m wide hull), and on it 14 m ahead.
+    const sapper = addAt(sim, e.x + 8, e.y + 0.3, { team: 1, primary: null });
+    sim.give(sapper.id, "at-mine");
+    sim.give(sapper.id, "at-mine");
+    sapper.drawTimer = 0;
+    const plant = (aim: number) => {
+      runTicks(sim, 64 * 2.4, () => new Map([[sapper.id, cmd({ aimAngle: aim, aimDist: 1.5, buttons: BUTTON.Fire })]]));
+      runTicks(sim, 64);
+    };
+    plant(Math.PI / 2);
+    sapper.x = e.x + 14;
+    sapper.y = e.y - 1.5;
+    plant(Math.PI / 2);
+    sapper.x = 60;
+    sapper.y = 40;
+    const [beside, ahead] = mines(sim);
+    expect(beside).toMatchObject({ def: "at-mine", x: e.x + 8, y: e.y + 1.8 });
+    expect(ahead).toMatchObject({ def: "at-mine", x: e.x + 14, y: e.y });
+    const driver = addAt(sim, HUMVEE_AT.x, HUMVEE_AT.y - 2);
+    pressUse(sim, driver);
+    expect(driver.seatIndex).toBe(0);
+    runTicks(sim, 64 * 3.2);
+    const wrecked = listen(sim, "vehicleWrecked");
+    const log = holdFor(sim, driver.id, drive(1), 3);
+    expect(of(log, "mineTrip")).toEqual([expect.objectContaining({ entityId: ahead!.id, by: e.id })]);
     expect(wrecked).toHaveLength(1);
     expect(e.dead).toBe(true);
   });

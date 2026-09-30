@@ -31,7 +31,12 @@ import { GLOW_KIND, LIT_KIND } from "../particles";
 import type { ClientContext, ClientSystem } from "../system";
 import { budgeted, TIER } from "./effects-core";
 import { drift } from "./effects-blasts";
+import { windAt } from "../../sim/weather";
 import { DUST, SCORCH, scale, SPARK } from "./effects-palette";
+
+/** A smoke column's lean: this share of the wind's speed, and never slower than `least` (m/s). */
+const COLUMN = { share: 0.5, least: 1.1 } as const;
+const gust = { x: 0, y: 0, speed: 0, gust: 0 };
 
 /** Fine dust in the air is paler and greyer than the ground it came off: `c` a share `k` of the way to a pale haze. */
 const paler = (c: readonly [number, number, number], k: number): [number, number, number] => [c[0] + (0.93 - c[0]) * k, c[1] + (0.9 - c[1]) * k, c[2] + (0.84 - c[2]) * k];
@@ -191,27 +196,42 @@ export function vehicleFxSystem(): ClientSystem {
     hurt(ctx, e, look, t, dt);
   }
 
+  /**
+   * The way a column of smoke leans (m/s): the wind's, never less than a slow drift (still air takes it off its
+   * fire too), so from above it trails away downwind — the fire under it stays in sight — into `out`.
+   */
+  const column = { x: 0, y: 0 };
+  function lean(ctx: ClientContext): { x: number; y: number } {
+    windAt(ctx.sim.rules, ctx.sim.state.time, gust);
+    const speed = Math.hypot(gust.x, gust.y);
+    const k = Math.max(COLUMN.least, COLUMN.share * speed) / Math.max(speed, 1e-6);
+    column.x = speed > 1e-3 ? gust.x * k : COLUMN.least * Math.SQRT1_2;
+    column.y = speed > 1e-3 ? gust.y * k : COLUMN.least * Math.SQRT1_2;
+    return column;
+  }
+
   /** Smoke from the engine once it is hurt; fire and black smoke once it burns. */
   function hurt(ctx: ClientContext, e: VehicleEntity, look: VehicleLook, t: Track, dt: number): void {
     if (e.state === VEHICLE_STATE.Fine) return;
-    const wind = drift(ctx);
+    const wind = lean(ctx);
     const lit = ctx.lit;
     const fire = e.state === VEHICLE_STATE.Burning;
     const def = VEHICLES.get(e.def);
     const nose = def.hull.length * 0.32;
-    t.smoke += dt * (fire ? 22 : 7);
+    t.smoke += dt * (fire ? 16 : 6);
     const n = budgeted(lit, Math.floor(t.smoke), TIER.Normal);
     t.smoke -= Math.floor(t.smoke);
     for (let k = 0; k < n; k++) {
       world(e, nose + range(-0.4, 0.4), range(-0.4, 0.4), pt);
-      const top = def.hull.height * 0.75;
-      lit.spawn({ x: pt.x, y: pt.y, z: top, vx: wind.x * 2 + e.vx * 0.3 + range(-0.3, 0.3), vy: wind.y * 2 + e.vy * 0.3 + range(-0.3, 0.3), vz: range(0.9, 1.8), life: range(2.5, 4.5), size: fire ? 0.5 : 0.35, sizeEnd: fire ? range(2.2, 3.4) : range(1.4, 2.2), color: fire ? scale(SOOT, range(0.8, 1.3)) : scale(ENGINE_SMOKE, range(0.8, 1.1)), alpha: fire ? 0.62 : 0.34, drag: 0.8, kind: LIT_KIND.Smoke });
+      const top = def.hull.height * 0.8;
+      // It leaves the engine thin and small, thickening and spreading as it drifts off downwind.
+      lit.spawn({ x: pt.x, y: pt.y, z: top, vx: wind.x * range(0.8, 1.2) + e.vx * 0.3 + range(-0.25, 0.25), vy: wind.y * range(0.8, 1.2) + e.vy * 0.3 + range(-0.25, 0.25), vz: range(0.7, 1.4), life: range(3, 5), size: fire ? 0.35 : 0.25, sizeEnd: fire ? range(2.4, 3.6) : range(1.5, 2.3), color: fire ? scale(SOOT, range(0.8, 1.3)) : scale(ENGINE_SMOKE, range(0.8, 1.1)), alpha: fire ? 0.55 : 0.3, drag: 0.4, kind: LIT_KIND.Smoke, fadeIn: 0.5 });
     }
     if (!fire) return;
-    const flames = budgeted(lit, rand() < dt * 30 ? 2 : 0, TIER.Normal);
+    const flames = budgeted(lit, Math.floor(dt * 40 + rand()), TIER.Normal);
     for (let k = 0; k < flames; k++) {
-      world(e, nose + range(-0.6, 0.5), range(-0.6, 0.6), pt);
-      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.5, 0.85), vx: wind.x + range(-0.3, 0.3), vy: wind.y + range(-0.3, 0.3), vz: range(0.8, 1.7), life: range(0.35, 0.7), size: range(0.25, 0.45), sizeEnd: 0.1, color: [range(0.8, 1.2), 0.6, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });
+      world(e, nose + range(-0.6, 0.5), range(-0.65, 0.65), pt);
+      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.45, 0.8), vx: wind.x * 0.4 + range(-0.3, 0.3), vy: wind.y * 0.4 + range(-0.3, 0.3), vz: range(0.8, 1.7), life: range(0.35, 0.75), size: range(0.3, 0.55), sizeEnd: 0.12, color: [range(0.85, 1.25), 0.62, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });
     }
     void look;
   }
@@ -220,23 +240,24 @@ export function vehicleFxSystem(): ClientSystem {
   function wreck(ctx: ClientContext, w: WreckEntity, dt: number): void {
     const def = VEHICLES.get(w.def);
     const lit = ctx.lit;
-    const wind = drift(ctx);
+    const wind = lean(ctx);
     const fire = Math.max(0, 1 - w.age / def.wreck.burn);
     const smoulder = fire <= 0 ? Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder) : 0;
     const t = tracks.get(w.id) ?? { last: [], run: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
     tracks.set(w.id, t);
-    const rate = fire > 0 ? 10 + 16 * fire : smoulder * 3;
+    const rate = fire > 0 ? 8 + 12 * fire : smoulder * 3;
     t.smoke += dt * rate;
     const n = budgeted(lit, Math.floor(t.smoke), fire > 0 ? TIER.Normal : TIER.Cosmetic);
     t.smoke -= Math.floor(t.smoke);
     for (let k = 0; k < n; k++) {
       world(w, range(-def.hull.length * 0.35, def.hull.length * 0.35), range(-0.6, 0.6), pt);
-      // The column climbs and leans on the wind; black while it burns, a thin grey after.
-      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * 0.6, vx: wind.x * 3 + range(-0.25, 0.25), vy: wind.y * 3 + range(-0.25, 0.25), vz: range(1.2, 2.4) * (fire > 0 ? 1 : 0.5), life: range(4, 7) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.6 : 0.35, sizeEnd: fire > 0 ? range(3.2, 5.2) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.7, 1.2)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.7 : 0.25 * smoulder + 0.05, drag: 0.6, kind: LIT_KIND.Smoke });
+      // The column climbs and leans away on the wind — thin over the fire, billowing as it goes —; black while it
+      // burns, a thin grey after.
+      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * 0.7, vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1, 2) * (fire > 0 ? 1 : 0.5), life: range(5, 8) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.4 : 0.3, sizeEnd: fire > 0 ? range(3.4, 5.4) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.7, 1.2)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.6 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.7 });
     }
     // Its fire: flames licking up out of the hull, a flickering light.
     if (fire > 0) {
-      const flames = budgeted(lit, rand() < dt * (25 + 30 * fire) ? 2 : 0, TIER.Normal);
+      const flames = budgeted(lit, Math.floor(dt * (30 + 40 * fire) + rand()), TIER.Normal);
       for (let k = 0; k < flames; k++) {
         world(w, range(-def.hull.length * 0.4, def.hull.length * 0.4), range(-0.7, 0.7), pt);
         lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.3, 0.75), vx: wind.x + range(-0.3, 0.3), vy: wind.y + range(-0.3, 0.3), vz: range(1, 2.2), life: range(0.4, 0.85), size: range(0.3, 0.6) * (0.6 + 0.4 * fire), sizeEnd: 0.12, color: [range(0.8, 1.25), 0.65, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });

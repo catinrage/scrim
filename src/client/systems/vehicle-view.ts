@@ -5,6 +5,8 @@
  * cursor); the gunner keeps the aim's lean to fight. Leaving, it eases back to the settings' view.
  */
 import { VEHICLES } from "../../sim/content";
+import { applyDamage } from "../../sim/damage/damage";
+import { registerDebug } from "../debug-ext";
 import type { VehicleEntity } from "../../sim/vehicles/types";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
@@ -26,6 +28,23 @@ export function vehicleViewSystem(): ClientSystem {
   let inside = false;
   return {
     name: "vehicle-view",
+    attach(ctx) {
+      // `__echo.ext.vehicles`: every vehicle (id, definition, where, hit points, who is aboard), what the local player
+      // rides, and a blow of `damage` straight onto one (a `crush`: no armour, no scale — the shot scenarios' way to
+      // show its damage states).
+      registerDebug("vehicles", {
+        list: () => ctx.sim.world.all(VEHICLE).map((e) => ({ id: e.id, def: e.def, x: e.x, y: e.y, angle: e.angle, hp: e.hp, state: e.state, seats: [...e.seats] })),
+        riding: () => {
+          const r = riding(ctx);
+          return r ? { id: r.e.id, def: r.e.def, seat: r.seat } : null;
+        },
+        hurt: (id: number, damage: number) => {
+          const e = ctx.sim.world.get(id);
+          if (e?.kind !== VEHICLE.id) return 0;
+          return applyDamage(ctx.sim, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
+        },
+      });
+    },
     update(ctx) {
       const cam = ctx.camera;
       const s = ctx.settings;
