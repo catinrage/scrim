@@ -28,10 +28,10 @@ export interface Point3 {
 
 /**
  * What a seated soldier's command drives (CONTROLS): "aim" — its mounts turn toward the aim inside their arcs and
- * fire through their triggers (an MG's gunner, a mortar's crew, later a Humvee's gunner); "none" — a passenger.
- * "drive" and "fly" come with the vehicles and the drone.
+ * fire through their triggers (an MG's gunner, a mortar's crew, later a Humvee's gunner); "none" — a passenger;
+ * "fly" — the drone's pilot flies it (sim/drone/fly.ts). "drive" comes with the vehicles.
  */
-export type SeatControl = "aim" | "none";
+export type SeatControl = "aim" | "none" | "fly";
 
 /**
  * How a seat holds its soldier: "stand" — up behind the gun, exposed over the parapet; Crouch ducks behind it (and
@@ -48,6 +48,12 @@ export interface SeatDef {
   /** Its mounts, by index into the definition's: Fire works the first. */
   readonly mounts: readonly number[];
   readonly stance: SeatStance;
+  // appended (the drone: its pilot)
+  /**
+   * A remote seat (the drone's pilot): the soldier stays where it stood when it took it — a body in the world, kneeling
+   * over its controller — and `at` is not read. Absent: it stands at the seat.
+   */
+  readonly remote?: boolean;
 }
 
 export interface MountDef {
@@ -89,6 +95,8 @@ export interface MountState extends HandState {
   /** Where it points (world angle, rad), and how far off the aim point is (m): a mortar's range. */
   yaw: number;
   aimDist: number;
+  /** Its gunner sat down with the trigger held (a grenade's pin was out): it fires nothing until that is let go. */
+  latched: boolean;
 }
 
 /** An entity with seats (an emplacement, later a vehicle): who mans each seat, its mounts. */

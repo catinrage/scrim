@@ -18,6 +18,7 @@ import { boom, flare, mine, minePop } from "./synth-deployables";
 import { mortar, whistle } from "./synth-mortar";
 import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { flyby, launch } from "./synth-launchers";
+import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
 import type { Recipe } from "./synth-kit";
 import {
@@ -94,6 +95,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   boom,
   launch,
   flyby,
+  // appended (the drone)
+  drone,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

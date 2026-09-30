@@ -3,7 +3,7 @@
  * Time of day (presets and a slider) and the moonlight (a darker night: 100 %
  * the night as it always was), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
- * infinite ammo and grenades, armour, friendly fire, solid soldiers, the
+ * infinite ammo and grenades, no reloads, armour, friendly fire, solid soldiers, the
  * game mode (ui/mode-picker.ts: another reopens the page in it), bots per
  * team (a row for each team in play, in its name and colour), their
  * difficulty (Easy … Expert) and AI and fire switches, slow motion, the
@@ -47,7 +47,7 @@ export interface PanelHandlers {
   localId?(): number;
 }
 
-type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "armour" | "friendlyFire" | "solidSoldiers" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
+type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "noReloads" | "armour" | "friendlyFire" | "solidSoldiers" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
 
 export class SandboxPanel {
   readonly root: HTMLElement;
@@ -117,6 +117,7 @@ export class SandboxPanel {
       group("Rules", [
         this.flag("God mode", "godMode"),
         this.flag("Infinite ammo", "infiniteAmmo", "And grenades"),
+        this.flag("No reloads", "noReloads", "Magazines never run dry"),
         this.flag("Armour", "armour", "From the next spawn"),
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
         this.flag("Solid soldiers", "solidSoldiers", "Off: soldiers pass through each other"),

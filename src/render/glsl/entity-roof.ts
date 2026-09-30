@@ -27,6 +27,8 @@ import { ROOF_MATERIAL } from "../../client/overhead";
 import { PROP_PRELUDE } from "./entity-props";
 import { OVERHEAD_GLSL } from "./overhead";
 
+/** How solid a roof is seen from a camera in the sky (a drone's feed): what is under it is hidden. */
+const SKY_A = 0.94;
 /** How opaque each part of the layer is (0..1), and what is left of it over the local soldier. */
 export const ROOF_LOOK = {
   skin: 0.085,
@@ -63,6 +65,7 @@ ${OVERHEAD_GLSL}
 #define EDGE_NIGHT_A ${f(ROOF_LOOK.edgeNight)}
 #define CUT_IN ${f(ROOF_LOOK.cutIn)}
 #define CUT_OUT ${f(ROOF_LOOK.cutOut)}
+#define SKY_A ${f(SKY_A)}
 
 /** Distance (m) from p to the roof's outline along this rect (its segments in uExtra). */
 float roofEdge(vec2 p) {
@@ -244,6 +247,8 @@ void main() {
   // Fainter still over the local soldier: round where the camera's ray to their chest crosses the roof.
   vec2 me = uCam.xy + (uEye.xy - uCam.xy) * ((CAM_H - ROOF_Z) / (CAM_H - CHEST_Z));
   a *= mix(CUT_A, 1.0, smoothstep(CUT_IN, CUT_OUT, length(p - me)));
+  // Seen from a camera in the sky (a drone's feed, uP[2].y): the roof is solid, as it is to that camera.
+  a = mix(a, SKY_A, uP[2].y);
 
   vec3 pos = vec3(p, ROOF_Z + 0.02);
   vec3 col = roofShade(pos, n, alb, spec, gloss) + uSky.rgb * 0.45 * beadSky;

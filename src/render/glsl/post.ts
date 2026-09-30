@@ -71,6 +71,7 @@ uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen
 uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
 uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
 uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight), 0
+uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
 uniform vec2 uRes;
 in vec2 vUv;
 out vec4 outColor;
@@ -112,6 +113,60 @@ vec3 scopeBlur(vec2 uv, float amount) {
     sum += textureLod(uScene, uv + vec2(cos(a), sin(a)) * sqrt(fi / float(SCOPE_BLUR_TAPS)) * scale, 0.0).rgb;
   }
   return sum / float(SCOPE_BLUR_TAPS);
+}
+
+/**
+ * A drone's camera feed (Phase 7; docs/tracks/drone.md): a small sensor's picture sent over a radio — rows torn
+ * sideways as the link breaks up (a band rolling down the screen, lines jumping), a video's colour split, the sensor's
+ * noise (heavier in the dark and under gain), faint scanlines, a lens's vignette, and snow in bands, more as the
+ * static rises, all of it at a cut. \`uv\` in, torn; the rest on the tone-mapped colour.
+ */
+float feedHash(float a, float b) { return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453); }
+
+vec2 feedTear(vec2 uv) {
+  float st = max(uPost9.y, uPost9.w);
+  if (st < 0.02) return uv;
+  float f = floor(TIME * 24.0);
+  // A digital link breaking up: blocks of the picture gone coarse (the codec's macroblocks, stale for a frame) — more
+  // of them as it weakens —, and here and there a band of rows slipped sideways.
+  vec2 cell = floor(gl_FragCoord.xy / 16.0);
+  if (feedHash(cell.x + cell.y * 131.0, f) > 1.0 - st * st * 0.5) {
+    vec2 coarse = (floor(gl_FragCoord.xy / 8.0) * 8.0 + 4.0) / uRes;
+    uv = coarse + (uv - vUv);
+  }
+  float band = floor(gl_FragCoord.y / 18.0);
+  float slip = step(1.0 - st * 0.22, feedHash(band, f)) * (feedHash(band + 7.0, f) - 0.5) * 0.02 * st;
+  return uv + vec2(slip, 0.0);
+}
+
+vec3 droneFeed(vec3 col, vec2 vv) {
+  float feed = uPost9.x;
+  float st = clamp(uPost9.y, 0.0, 1.0);
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  int f = int(TIME * 30.0);
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  // A small sensor's colour: a little flat and cool; at night, with its gain up, grey-green and grainy (a low-light
+  // camera's picture, not the night's blue).
+  float gain = clamp(uPost9.z, 0.0, 1.0);
+  vec3 c = mix(col, vec3(luma), (0.16 + 0.55 * gain) * feed);
+  c = mix(c, c * mix(vec3(0.95, 1.0, 1.04), vec3(0.92, 1.04, 0.94), gain), feed);
+  c = (c - 0.5) * (1.0 + 0.08 * feed) + 0.5;
+  // Its noise: grainy, heavier in the dark and with the gain up.
+  float n = hash1(px + ivec2(f * 131, f * 71)) - 0.5;
+  float dark = 1.0 - smoothstep(0.05, 0.45, luma);
+  c += n * feed * (0.035 + 0.06 * dark + 0.05 * uPost9.z);
+  // Scanlines, every other row, faint; a lens's vignette.
+  c *= 1.0 - feed * 0.055 * step(0.5, fract(gl_FragCoord.y * 0.5));
+  c *= 1.0 - feed * smoothstep(0.55, 1.25, length(vv)) * 0.35;
+  // Snow: in bands, more of them and denser as the static rises; all of it at a cut.
+  float band = floor(gl_FragCoord.y / 2.0);
+  float bandOn = smoothstep(1.0 - st * 0.85, 1.0, feedHash(floor(band / 5.0), float(f)));
+  float snow = hash1(px / 2 + ivec2(f * 57, f * 23));
+  float amount = max(bandOn * (0.3 + 0.7 * st) * st, uPost9.w);
+  c = mix(c, vec3(snow * 0.9 + 0.05), clamp(amount, 0.0, 1.0));
+  // A faint rolling bar of brightness, as the signal beats.
+  c += feed * st * 0.04 * smoothstep(0.1, 0.0, abs(fract(vUv.y + TIME * 0.23) - 0.5));
+  return mix(col, c, max(feed, uPost9.w));
 }
 
 /** Night vision (Phase 6): the tube's picture of the HDR light \`hdr\` — amplified (the dark lifted, the bright
@@ -160,9 +215,13 @@ void main() {
     float wet = smoothstep(0.25, 0.85, length(vc)) * uPost7.w;
     uv += vec2(gnoise(vc * 5.0 + vec2(0.0, TIME * 0.7)), gnoise(vc * 5.0 + vec2(TIME * 0.5, 7.0))) * GAS_TEARS * wet;
   }
+  // A drone's feed (Phase 7): its rows torn as the link breaks up.
+  if (uPost9.x > 0.001 || uPost9.w > 0.001) uv = feedTear(uv);
   vec2 dc = uv - 0.5;
   float r2 = dot(dc, dc);
   vec2 caOff = dc * uPost.z * (0.25 + r2 * 2.5) + shock * 0.12;
+  // ... and its video's colour split, sideways, wider as it breaks up.
+  caOff += vec2(uPost9.x * (0.0011 + 0.004 * uPost9.y), 0.0);
   vec3 col;
   float blur = max(uPost4.w * uPost5.w, uPost7.w * GAS_BLUR);
   if (blur > 0.002) {
@@ -177,6 +236,8 @@ void main() {
   // Flashbang afterimage: the frozen frame of the bang, fading out.
   col = mix(col, texture(uAfterimage, vUv).rgb * 1.4, uPost4.y);
   col *= uPost.x;
+  // A drone's camera lifts the night with its gain (Phase 7).
+  col *= 1.0 + uPost9.x * uPost9.z;
   vec3 hdr = col;
   col += uPost3.rgb * uPost3.a;
   col = aces(col);
@@ -289,6 +350,9 @@ void main() {
 
   // Flashbang whiteout (through night vision, a green-white one).
   col = mix(col, mix(vec3(1.0), vec3(0.78, 1.0, 0.74), uPost7.x), clamp(uPost4.x, 0.0, 1.0));
+
+  // A drone's feed over everything (Phase 7).
+  if (uPost9.x > 0.001 || uPost9.w > 0.001) col = droneFeed(col, vv);
 
   float g = hash1(ivec2(gl_FragCoord.xy) + ivec2(int(TIME * 60.0) * 131, int(TIME * 60.0) * 71)) - 0.5;
   col += g * uPost.w * (0.3 + 0.7 * smoothstep(0.0, 0.1, luma));
