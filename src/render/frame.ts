@@ -337,6 +337,8 @@ export interface DecalStamp {
    * of war judges it (effects track, appended).
    */
   face?: FaceMark;
+  /** The shape's parameters by kind (render/decal-layout.ts: the burn marks), at most four (appended). */
+  p?: readonly number[];
 }
 
 /**

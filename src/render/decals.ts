@@ -25,8 +25,11 @@ import { FaceDecals } from "./face-decals";
 
 export { DECAL_KIND, DECAL_RES } from "./decal-layout";
 
-/** Floats per packed stamp: x, y, drawn radius, rot · rgb, alpha · kind, seed, radius, surface height (−1: any). */
-export const STAMP_FLOATS = 12;
+/**
+ * Floats per packed stamp: x, y, drawn radius, rot · rgb, alpha · kind, seed, radius, surface height (−1: any) ·
+ * the shape's parameters (DecalStamp.p: four, 0 when absent).
+ */
+export const STAMP_FLOATS = 16;
 /** Stamps drawn per frame at most (the effects system queues the rest). */
 export const MAX_STAMPS = 2048;
 
@@ -58,6 +61,7 @@ export function packStamps(stamps: readonly DecalStamp[], out: Float32Array, inc
     out[o + 9] = s.seed;
     out[o + 10] = s.radius;
     out[o + 11] = s.z !== undefined && Number.isFinite(s.z) ? Math.max(0, s.z) : -1;
+    for (let k = 0; k < 4; k++) out[o + 12 + k] = s.p?.[k] ?? 0;
   }
   return n;
 }
@@ -192,7 +196,7 @@ export class DecalMap {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < STAMP_FLOATS / 4; i++) {
       gl.enableVertexAttribArray(1 + i);
       gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, STAMP_FLOATS * 4, i * 16);
       gl.vertexAttribDivisor(1 + i, 1);
