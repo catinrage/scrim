@@ -28,6 +28,7 @@ import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
 import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS, EMPLACEMENT_PROJECTILES } from "./emplacements";
 import { EQUIPMENT_ITEMS, SUPPLY_DEFS } from "./items-equipment";
+import { FIRE_GAS_AMMO, FIRE_GAS_ITEMS, FIRE_GAS_PROJECTILES } from "./fire-gas";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -95,6 +96,12 @@ export const SUPPLIES = new Registry<SupplyDef>("supply").add(...SUPPLY_DEFS);
 // appended (Phase 4 melee, content/melee.ts): the chainsaw's fuel; the machete, the chainsaw, the riot shield
 AMMO.add(...MELEE_AMMO);
 ITEMS.add(...MELEE_ITEMS);
+
+// appended (Phases 4–5: fire and gas, content/fire-gas.ts): the flamethrower's fuel; the Molotov, the gas grenade, the
+// flamethrower; the bottle and the canister in flight
+AMMO.add(...FIRE_GAS_AMMO);
+ITEMS.add(...FIRE_GAS_ITEMS);
+PROJECTILES.add(...FIRE_GAS_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES] as const;

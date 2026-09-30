@@ -78,11 +78,23 @@ export const backup = (arms: Armoury): ItemInstance | null => (arms.inHand > 0 ?
 export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: number): number {
   if (s.grenadeHold !== 0) return -1;
   const { guns } = arms;
-  let want: ItemInstance | null = null;
+  let want: ItemInstance | null = dist > 0 ? closeIn(s, guns, dist, swapBack) : null;
   for (let i = 0; i < guns.length && !want; i++) {
     const reach = hintsOf(ITEMS.get(guns[i]!.def)).fireRange * (arms.inHand > i ? swapBack : 1);
     if (dist <= reach) want = guns[i]!;
   }
   want ??= guns.at(-1) ?? arms.blade;
   return want && want.uid !== s.hand ? want.uid : -1;
+}
+
+/**
+ * A close-in weapon for a target `dist` m off (its hints' `close`: a flamethrower), the first that is near enough —
+ * one in hand kept out to `close` / `swapBack`, so it does not flap at the edge —, or null.
+ */
+function closeIn(s: Soldier, guns: readonly ItemInstance[], dist: number, swapBack: number): ItemInstance | null {
+  for (const g of guns) {
+    const close = hintsOf(ITEMS.get(g.def)).close;
+    if (close !== undefined && dist <= (g.uid === s.hand ? close / swapBack : close)) return g;
+  }
+  return null;
 }

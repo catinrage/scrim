@@ -103,4 +103,12 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
   mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  // (Phases 4–5: fire and gas, client/looks/fire-gas/) A bottle's green glass, dark and glinting, a little of the
+  // world through it; the fuel in it, amber through the glass; a torn rag, grimy and oil-stained; a canister's
+  // olive-grey enamel; a flamethrower's tanks, olive drab, chipping to bare steel; its fuel hose, black rubber.
+  { ...mat("bottle-glass", rgb(0.035, 0.075, 0.035), { spec: 2.2, gloss: 160, finish: "glass", glow: rgb(0.03, 0.07, 0.03) }), clear: 0.3 },
+  mat("bottle-fuel", rgb(0.3, 0.14, 0.025), { spec: 1.8, gloss: 130, finish: "glass", glow: rgb(0.09, 0.04, 0.006) }),
+  mat("rag", rgb(0.44, 0.37, 0.26), { spec: 0.05, gloss: 5, finish: "polymer", wear: 0.35, wearTo: rgb(0.18, 0.13, 0.08) }),
+  mat("paint-gas", rgb(0.27, 0.29, 0.25), { spec: 0.3, gloss: 22, finish: "paint", wear: 0.5, wearTo: rgb(0.44, 0.45, 0.46) }),
+  mat("paint-tank", rgb(0.17, 0.2, 0.1), { spec: 0.35, gloss: 26, finish: "paint", wear: 0.55, wearTo: rgb(0.5, 0.5, 0.5) }),
 ];

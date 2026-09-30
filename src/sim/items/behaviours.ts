@@ -19,6 +19,7 @@ import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { projectileBehaviour } from "./projectile";
+import { streamBehaviour } from "./stream";
 import { throwBehaviour } from "./throw";
 import { toggleBehaviour } from "./toggle";
 import type { BotPress } from "./trigger";
@@ -74,6 +75,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   detonate: detonateBehaviour,
   // appended (foundation P4)
   projectile: projectileBehaviour,
+  // appended (Phase 4: the flamethrower)
+  stream: streamBehaviour,
 };
 
 /** The behaviour that runs `action`. */

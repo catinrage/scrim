@@ -77,6 +77,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
   block: { soldierId: BOT, attackerId: ME, item: "riot-shield", source: "carbine", damageType: "bullet", x: 15, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, damage: 34, hpLeft: 616, broke: false },
+  stream: { soldierId: BOT, item: "flamethrower", x: 15.5, y: 5, z: 1.2, angle: 0, land: 8, reach: 8, end: "ground", ex: 23.5, ey: 5, ez: 0, nx: 0, ny: 0, nz: 1, fuel: 120, patch: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -150,6 +151,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   seat: [],
   supply: ["equip"],
   block: [],
+  // A flamethrower's pulse: its roar is a loop (audio/stream-loops.ts), its shot silent.
+  stream: [],
 };
 
 describe("sim events → sound cues", () => {
