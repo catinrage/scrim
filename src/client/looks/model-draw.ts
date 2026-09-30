@@ -39,6 +39,8 @@ export interface ModelPlace {
 
 /** No second animation: every model draw sets uExtra[0], so a stale value from another draw never moves its parts. */
 export const NO_ANIM2 = new Float32Array(4);
+/** Its magazine out (MAG_STATE.Out, client/rig/body.ts): a launcher lying empty, its round gone from its mouth. */
+export const MAG_OUT_ANIM2 = new Float32Array([2, 0, 0, 0]);
 
 export const placeOf = (): ModelPlace => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, scale: -1, anim: [0, 0, 0, 0], anim2: NO_ANIM2, baseX: 0, baseY: 0, floor: 0, shadow: 0 });
 
@@ -136,9 +138,10 @@ const STILL = [0, 0, 0, 0] as const;
  * turned `yaw`, drawn at the soldiers' scale: on its side as its RestPose says, centred on its bounds; a legacy
  * weapon exactly as before the atlas. `floor`: the floor's height under it (its contact shadow fades above it);
  * `scale`: as ModelPlace's (< 0: the soldiers' draw scale); `anim`: its animation (action, light, spin, heat: a
- * feed cover raised, barrels spun and hot on display), none by default.
+ * feed cover raised, barrels spun and hot on display), none by default; `anim2`: its magazine's state and the rest
+ * (MAG_OUT_ANIM2: a launcher lying empty).
  */
-export function drawLying(out: DrawLists, cam: CameraView, row: number, x: number, y: number, z: number, yaw: number, order: number, floor = 0, scale = -1, anim: readonly [number, number, number, number] = STILL): void {
+export function drawLying(out: DrawLists, cam: CameraView, row: number, x: number, y: number, z: number, yaw: number, order: number, floor = 0, scale = -1, anim: readonly [number, number, number, number] = STILL, anim2: Float32Array = NO_ANIM2): void {
   const m = modelAt(row);
   if (!m) return;
   if (m.rest?.legacy) {
@@ -179,5 +182,6 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
   rest.shadow = 0.3 * (1 - Math.min(1, Math.max(0, (z - floor) / 0.4)));
   rest.scale = scale;
   rest.anim = anim;
+  rest.anim2 = anim2;
   drawModel(out, cam, row, rest, order);
 }
