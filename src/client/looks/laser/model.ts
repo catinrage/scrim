@@ -45,17 +45,21 @@ export const LASER_RIFLE_MODEL: ModelDef = {
   // The cell in the off hand: a glass tube, the charge glowing in it.
   held: heldMag(0.07, [0.06, 0.42, 0.13]),
   parts: [
-    // The stock and its pad.
-    box(-0.275, -0.02, { mat: "graphite", w: 0.026, w1: 0.03, h: 0.044, h1: 0.038, z: 0.03, bevel: 0.016 }),
-    box(-0.283, -0.271, { mat: "rubber", w: 0.025, h: 0.043, z: 0.03, bevel: 0.004 }),
+    // The skeletal stock: a spine up to the cell's cradle, a frame raking down from the grip to the butt (the gap
+    // between them its thumbhole), the rubber pad joining them.
+    box(-0.27, -0.025, { mat: "graphite", w: 0.022, w1: 0.028, h: 0.017, h1: 0.02, z: 0.064, bevel: 0.009 }),
+    box(-0.268, -0.03, { mat: "graphite", w: 0.019, w1: 0.024, h: 0.014, h1: 0.017, z: 0.0, bevel: 0.008, turn: { pitch: 0.1 } }),
+    box(-0.286, -0.262, { mat: "rubber", w: 0.024, h: 0.052, z: 0.03, bevel: 0.006 }),
+    box(-0.262, -0.24, { mat: "graphite", w: 0.022, h: 0.048, z: 0.03, bevel: 0.007 }),
     // The energy cell on top of the stock, in its two clamps: the glass, its steel caps.
     box(-0.222, -0.206, { mat: "black", w: 0.019, h: 0.01, z: CELL_Z - 0.006, bevel: 0.004 }),
     box(-0.1, -0.084, { mat: "black", w: 0.019, h: 0.01, z: CELL_Z - 0.006, bevel: 0.004 }),
     tube(-0.232, -0.074, { mat: "laser-cell", r: 0.0128, z: CELL_Z, solid: true, bevel: 0.004, anim: "mag" }),
     tube(-0.24, -0.228, { mat: "steel", r: 0.0138, z: CELL_Z, solid: true, bevel: 0.003, anim: "mag" }),
     tube(-0.078, -0.066, { mat: "steel", r: 0.0138, z: CELL_Z, solid: true, bevel: 0.003, anim: "mag" }),
-    // The receiver, and the conduit along its spine carrying the charge forward.
+    // The receiver, a pale alloy panel down each flank, and the conduit along its spine carrying the charge forward.
     box(-0.03, 0.205, { mat: "graphite", w: 0.03, w1: 0.027, h: 0.033, h1: 0.029, z: Z, bevel: 0.014 }),
+    box(0.012, 0.19, { mat: "paint-grey", w: 0.0308, w1: 0.0278, h: 0.011, h1: 0.009, z: Z - 0.008, bevel: 0.004 }),
     box(-0.05, 0.2, { mat: GLOW, w: 0.0032, h: 0.0024, z: Z + 0.032, bevel: 0.0012 }),
     // The grip, its guard and the trigger.
     ...pistolGrip(0, { top: 0.024, len: 0.09, rake: 0.28, w: 0.0138, depth: 0.018, mat: "rubber", stipple: true }),

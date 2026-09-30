@@ -459,7 +459,20 @@ run in parallel.
   spray and red mist off bodies, the can over its cap as it refuels. Sounds: the machete's shing, sweep, chop and wet
   hits; the saw's engine loop (a putter idling, a howl and the chain's scream under throttle, bogging and chattering
   as it bites: `audio/engine-loops.ts`) ([sim-melee](../tests/sim-melee.test.ts), scenario `melee`)
-- [ ] Laser rifle (beam, heat, burns, light)
+- [x] Laser rifle (beam, heat, burns, light) — a heavy item (key 5, `content/laser.ts`) whose Fire is the `beam`
+  behaviour (`sim/items/beam.ts`): a line under the one line rule every tick while held, stopped by walls, the floor,
+  the first body and a raised shield's plate, on through linked portals (`beam` events); 6 a pulse, 16 pulses a second
+  (an unarmoured kill in about a second, 1.2 s through kevlar), a `burning` dose after 0.35 s on one body, no cone
+  but a wander on the run; heat locks it after 3.5 s of beam (2.3 s lockout), the energy cell is its magazine (5 s of
+  beam, a 2.6 s swap). Bots fight with it, hear it hum within 20 m and let it cool before it locks
+  (`BotHints.cool`). The look (`client/systems/beams.ts`): an emerald glow round a white-hot emissive core (new
+  particle kinds), a LINE LIGHT along it (`LightView.line`, `glsl/common.ts` `lightFrom`: every light loop — surfaces,
+  smoke, mist, rain — lights from a beam's nearest point) so it lights the floor and walls along its length and glows
+  in smoke and mist, the emitter's glow, a splash light where it strikes, molten spots cooling to scorch (face
+  decals), sparks, dripping slag, the side vent's steam jet on an overheat; the model (a graphite shell, the cell on
+  the stock, a finned heat sink glowing with heat, focusing coils, the emitter's lens), its icon; its loops (a hum
+  charging up, a crackle, a sizzle where it burns: `audio/beam-loops.ts`) and the vent's blast
+  ([sim-laser](../tests/sim-laser.test.ts), scenario `laser`). Not done: a charged pulse on Alt; the GPU cost unmeasured
 - [ ] Flamethrower (stream, burning, fire patches)
 - [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
 - [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)

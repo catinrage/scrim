@@ -32,7 +32,7 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
 | Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab, the machete's overhead chop; with a riot shield up and a pistol that has no second function (a P250, a Desert Eagle) or bare hands, the shield's bash |
 | `V` | Set off every satchel charge of yours out there, whatever is in hand; else the riot shield: bring it up, with it up bash (a shove that dazes) |
-| `R` | Reload |
+| `R` | Reload (the laser rifle: swap its energy cell) |
 | `1` `2` `3` `4` | Primary, sidearm, melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke, flare) |
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
@@ -105,6 +105,11 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
   group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS
   at the checkpoint, an F2000 in the oasis's hut …).
+- **The laser rifle** (heavy, key 5; Give › Heavy): hold Fire for a continuous emerald beam that lights the ground
+  and walls along it, glows in smoke and mist, burns what it is held on (about a second to kill; held on, it sets
+  them alight) and leaves molten spots cooling to scorch on the walls. It heats as it fires — let go before it
+  overheats, or it locks with a blast of steam from its vent —; R swaps its energy cell. Walk or stand to hold it on
+  a target: it wanders at a run.
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
 - Bullets are hitscan, chest to chest: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.
