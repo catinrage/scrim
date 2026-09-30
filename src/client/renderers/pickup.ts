@@ -89,11 +89,11 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
       const top = rackTop(ctx, rack);
       if (rack && top >= 0) {
         // On its top, along its planks (the rack's facing turned a quarter), as the rack's shader laid its gun before.
-        drawLying(out, cam, row, rack.x, rack.y, top, rack.angle + Math.PI / 2, RACKED_ORDER, top, -1, lyingAnim2(d.item));
+        drawLying(out, cam, row, rack.x, rack.y, top, rack.angle + Math.PI / 2, RACKED_ORDER, top, -1, undefined, lyingAnim2(d.item));
         return;
       }
       if (!lagged.pose(d.id, frame.time, pose)) return;
-      drawLying(out, cam, row, pose.x, pose.y, pose.z, pose.angle, ORDER.drop, ctx.sim.map.groundAt(pose.x, pose.y), -1, lyingAnim2(d.item));
+      drawLying(out, cam, row, pose.x, pose.y, pose.z, pose.angle, ORDER.drop, ctx.sim.map.groundAt(pose.x, pose.y), -1, undefined, lyingAnim2(d.item));
     },
     reset() {
       lagged.clear();

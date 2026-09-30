@@ -1,0 +1,170 @@
+/**
+ * The hands working a channel on the soldier's kit (Phase 6; the channel's
+ * look says how: `ItemLook.channel.hands`):
+ *
+ * - `wrap` (a bandage): the left forearm held across in front of the chest,
+ *   the right hand winding the roll round it, three turns creeping from the
+ *   wrist toward the elbow (the wrap it leaves: client/kit-worn.ts);
+ * - `case` (a medkit): the case held low in front, the left hand opening it,
+ *   pressing a dressing to the chest, to the thigh, back to the case;
+ * - `set-down` (an ammo box): down on one knee, the crate lowered to the
+ *   floor ahead, the left hand steadying it, and up again, the hand empty;
+ * - `face` (a gas mask): the gun dipped, the off hand bringing the mask up
+ *   over the face and its straps back over the head (off: the other way);
+ * - `brow` (night vision): the off hand up to the goggles at the brow, tipping
+ *   them down over the eyes (off: up).
+ *
+ * Keyed on the channel's own fraction (0..1), so they fit any channel time.
+ */
+import type { ChannelHandsId } from "../looks";
+import { MAG_STATE } from "./body";
+import type { WPoint } from "./holds";
+import { keyHand, keyNum, onBody, onGun, type HandKeys, type HandRef, type NumKeys } from "./keys";
+import { NO_OFFSET, type ActionLayer, type GunOffset } from "./reloads";
+
+/** A channel under way on the kit: when it began (sim time), how long it takes, how the hands work it, and whether it takes worn equipment off. */
+export interface KitAction {
+  readonly at: number;
+  readonly dur: number;
+  readonly hands: ChannelHandsId;
+  readonly off: boolean;
+}
+
+/** What a kit layer adds to the action layer: how far down on one knee (0..1). */
+export interface KitLayer extends ActionLayer {
+  kneel: number;
+}
+
+/** Where the right hand holds a thing in the grenade hold, and where the free left hand rests (rig/holds.ts HOLDS.grenade). */
+const REST_R = onBody(0.24, 0.15, 1.2);
+const REST_L = onBody(0.15, -0.12, 1.16);
+
+/** The bandage: the left forearm across the chest, the right hand winding round it. */
+const WRAP_ARM = onBody(0.3, -0.03, 1.13);
+const WRAP_L: HandKeys = [
+  [0, REST_L],
+  [0.1, WRAP_ARM],
+  [0.9, WRAP_ARM],
+  [1, REST_L],
+];
+/** Turns of the roll round the forearm, and how far along it they creep (from the wrist toward the elbow, m). */
+const TURNS = 3;
+const CREEP = 0.09;
+const WRAP_R: HandKeys = (() => {
+  const keys: [number, HandRef][] = [[0, REST_R]];
+  const per = 8;
+  const n = TURNS * per;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / per) * Math.PI * 2;
+    keys.push([0.12 + (0.76 * i) / n, onBody(0.3 + 0.075 * Math.cos(a), -0.02 - (CREEP * i) / n, 1.13 + 0.07 * Math.sin(a))]);
+  }
+  keys.push([1, REST_R]);
+  return keys;
+})();
+
+/** The medkit: held low in front; the left hand opens it, dresses the chest, the thigh. */
+const CASE_AT = onBody(0.32, 0.05, 0.98);
+const CASE_R: HandKeys = [
+  [0, REST_R],
+  [0.1, CASE_AT],
+  [0.9, CASE_AT],
+  [1, REST_R],
+];
+const CASE_L: HandKeys = [
+  [0, REST_L],
+  [0.1, onBody(0.35, -0.02, 1.03)],
+  [0.22, onBody(0.31, -0.07, 1.06)],
+  [0.38, onBody(0.12, -0.16, 1.28)],
+  [0.52, onBody(0.33, -0.03, 1.03)],
+  [0.7, onBody(0.14, -0.2, 0.88)],
+  [0.84, onBody(0.33, -0.02, 1.03)],
+  [1, REST_L],
+];
+
+/** The ammo box: down on one knee, the crate to the floor ahead; up again, the hand empty. */
+const SET_R: HandKeys = [
+  [0, REST_R],
+  [0.45, onBody(0.5, 0.08, 0.5)],
+  [0.85, onBody(0.52, 0.08, 0.46)],
+  [1, onBody(0.3, 0.16, 0.92)],
+];
+const SET_L: HandKeys = [
+  [0, REST_L],
+  [0.45, onBody(0.42, -0.12, 0.62)],
+  [0.88, onBody(0.44, -0.12, 0.6)],
+  [1, REST_L],
+];
+const SET_KNEEL: NumKeys = [
+  [0, 0],
+  [0.4, 1],
+  [0.88, 1],
+  [1, 0.2],
+];
+
+/** The gun dipped out of the way while the off hand is at the face. */
+const DIPPED: GunOffset = { forward: -0.05, right: 0.02, up: -0.06, yaw: -0.15, pitch: -0.3 };
+const DIP: NumKeys = [
+  [0, 0],
+  [0.18, 1],
+  [0.82, 1],
+  [1, 0],
+];
+
+/** The mask: up from under the chin, over the face, the straps over the head (off: back down). */
+const MASK_ON = [onBody(0.2, -0.05, 1.42), onBody(0.13, -0.02, 1.53), onBody(0.03, -0.02, 1.68), onBody(0.1, -0.1, 1.46)];
+/** Night vision: the hand up to the goggles at the brow, then tipping them down (off: up). */
+const BROW_DOWN = [onBody(0.15, -0.04, 1.71), onBody(0.17, -0.03, 1.62)];
+
+const scratch: KitLayer = { gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, kneel: 0 };
+
+function dip(out: GunOffset, u: number): void {
+  const k = keyNum(u, DIP);
+  out.forward = DIPPED.forward * k;
+  out.right = DIPPED.right * k;
+  out.up = DIPPED.up * k;
+  out.yaw = DIPPED.yaw * k;
+  out.pitch = DIPPED.pitch * k;
+}
+
+/**
+ * The layer of kit action `a` at fraction `u` of it; `support` is the gun's off-hand grip in hand (null: the hand is
+ * free), where the off hand goes from and back to. Written into one scratch layer (copy what must outlive the frame).
+ */
+export function kitLayer(a: KitAction, u: number, support: WPoint | null): KitLayer {
+  const out = scratch;
+  out.action = 0;
+  out.mag = MAG_STATE.In;
+  out.kneel = 0;
+  Object.assign(out.gun, NO_OFFSET);
+  const home = support ? onGun(support.x, support.y, support.z) : REST_L;
+  switch (a.hands) {
+    case "wrap":
+      out.left = keyHand(u, WRAP_L);
+      out.right = keyHand(u, WRAP_R);
+      break;
+    case "case":
+      out.left = keyHand(u, CASE_L);
+      out.right = keyHand(u, CASE_R);
+      break;
+    case "set-down":
+      out.left = keyHand(u, SET_L);
+      out.right = keyHand(u, SET_R);
+      out.kneel = keyNum(u, SET_KNEEL);
+      break;
+    case "face": {
+      const path = a.off ? [...MASK_ON].reverse() : MASK_ON;
+      out.left = keyHand(u, [[0, home], [0.22, path[0]!], [0.45, path[1]!], [0.68, path[2]!], [0.84, path[3]!], [1, home]]);
+      out.right = null;
+      dip(out.gun, u);
+      break;
+    }
+    case "brow": {
+      const path = a.off ? [...BROW_DOWN].reverse() : BROW_DOWN;
+      out.left = keyHand(u, [[0, home], [0.32, path[0]!], [0.62, path[1]!], [1, home]]);
+      out.right = null;
+      dip(out.gun, u);
+      break;
+    }
+  }
+  return out;
+}

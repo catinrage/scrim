@@ -56,9 +56,9 @@ export function spawnAway(ctx: SimContext, s: Soldier, joining: boolean): SpawnS
   const foes = st.soldiers.filter((o) => o.alive && o.id !== s.id && hostile(st, s, o));
   if (foes.length === 0) return spawnInTurn(ctx, s, joining);
   const points = teamSpawns(ctx, s.team);
-  const away = points.map((p) => (roomFor(ctx, p.x, p.y, s.id) ? Math.min(...foes.map((o) => Math.hypot(o.x - p.x, o.y - p.y))) : -1));
+  const away = points.map((p) => (roomFor(ctx, p.x, p.y, s.id, s) ? Math.min(...foes.map((o) => Math.hypot(o.x - p.x, o.y - p.y))) : -1));
   const far = Math.max(...away);
-  if (far < 0) return spawnSpot(ctx, s.team, s.spawnIndex + 1, s.id);
+  if (far < 0) return spawnSpot(ctx, s.team, s.spawnIndex + 1, s.id, s);
   const good = away.flatMap((d, i) => (d >= far * SPAWN_AWAY_SHARE ? [i] : []));
   const index = good[(s.id * 7 + s.deaths * 3) % good.length]!;
   return { index, spawn: points[index]! };

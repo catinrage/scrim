@@ -62,11 +62,12 @@ export function familyOf(def: ItemDef, families: readonly GiveFamilyDef[] = GIVE
   return families.find((f) => f.category === def.category)?.label ?? OTHER_FAMILY;
 }
 
-/** The items of `list` by family, in GIVE_FAMILIES' order then the list's; empty families left out, test-only items too. */
+/** The items of `list` by family, in GIVE_FAMILIES' order then the list's; empty families left out, test-only and mounted items too. */
 export function giveFamilies(list: readonly ItemDef[] = ITEMS.all): GiveFamily[] {
   const by = new Map<string, GiveItem[]>();
   for (const def of list) {
-    if (def.id.startsWith(TEST_PREFIX)) continue;
+    // Test-only items, and the guns only a nest or a pit carries (tagged "mounted": sim/seats/).
+    if (def.id.startsWith(TEST_PREFIX) || def.tags.includes("mounted")) continue;
     const label = familyOf(def);
     let items = by.get(label);
     if (!items) by.set(label, (items = []));

@@ -16,9 +16,10 @@ import { resetLoadout } from "./loadout";
 import type { SpawnPoint } from "./map-types";
 import { placeAtSpawn } from "./soldiers";
 import { createBotBrain, type Soldier } from "./state";
+import { actorOf, crowdOf, spacing, type HasActor } from "./teams/actors";
 import { loadoutFor, respawnDelayOf, spawnFor } from "./teams/modes";
 import { spawnGroupOf } from "./teams/teams";
-import { SOLDIER_RADIUS, TICK_DT, type TeamId } from "./types";
+import { TICK_DT, type TeamId } from "./types";
 
 /** Seconds a soldier stays down before Space can bring them back. */
 export const MIN_DEAD_TIME = 0.5;
@@ -34,10 +35,13 @@ export function teamSpawns(ctx: Pick<SimContext, "map" | "state">, team: TeamId)
   return own.length > 0 ? own : all;
 }
 
-/** Spare spots round a spawn point when every point is held: two rings, eight directions each (m). */
-const SPARE_RINGS = [0.75, 1.5] as const;
+/**
+ * Spare spots round a spawn point when every point is held: two rings, eight directions each, one and two soldiers'
+ * spacings out (the newcomer's personal space twice, and SPAWN_GAP: 0.85 and 1.7 m for soldiers).
+ */
+const SPARE_RINGS = [1, 2] as const;
 const SPARE_DIRECTIONS = 8;
-/** Room kept between two bodies placed at spawn (m). */
+/** Room kept between two soldiers placed at spawn beyond their spacing (m). */
 const SPAWN_GAP = 0.05;
 
 /** Where a soldier (re)spawns: the spawn point it was given and the spot (the point itself, or a spare spot beside it). */
@@ -51,23 +55,25 @@ export interface SpawnSpot {
  * holds; when every one is held (more soldiers than points), the first free
  * spot round them — open floor, clear of walls, props and bodies. Deterministic.
  */
-export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId = -1): SpawnSpot | null {
+export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId = -1, self: HasActor = selfOf(ctx, selfId)): SpawnSpot | null {
   const spawns = teamSpawns(ctx, team);
   const n = spawns.length;
   if (n === 0) return null;
   const at = (k: number): number => (((first + k) % n) + n) % n;
   for (let k = 0; k < n; k++) {
     const p = spawns[at(k)]!;
-    if (roomFor(ctx, p.x, p.y, selfId)) return { index: at(k), spawn: p };
+    if (roomFor(ctx, p.x, p.y, selfId, self)) return { index: at(k), spawn: p };
   }
-  for (const ring of SPARE_RINGS) {
+  const step = 2 * crowdOf(self) + SPAWN_GAP;
+  for (const rings of SPARE_RINGS) {
+    const ring = rings * step;
     for (let k = 0; k < n; k++) {
       const p = spawns[at(k)]!;
       for (let d = 0; d < SPARE_DIRECTIONS; d++) {
         const a = p.angle + (d * 2 * Math.PI) / SPARE_DIRECTIONS;
         const x = p.x + Math.cos(a) * ring;
         const y = p.y + Math.sin(a) * ring;
-        if (roomFor(ctx, x, y, selfId)) return { index: at(k), spawn: { ...p, x, y } };
+        if (roomFor(ctx, x, y, selfId, self)) return { index: at(k), spawn: { ...p, x, y } };
       }
     }
   }
@@ -82,12 +88,18 @@ export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId =
 export function spawnInTurn(ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null {
   const team = s.team;
   const first = joining ? ctx.state.soldiers.filter((o) => o.team === team).length : s.spawnIndex + 1;
-  return spawnSpot(ctx, s.team, first, s.id);
+  return spawnSpot(ctx, s.team, first, s.id, s);
 }
 
-/** A soldier's circle fits at (x, y): no solid tile, prop or living body (but `selfId`'s) in it. */
-export function roomFor(ctx: SimContext, x: number, y: number, selfId: number): boolean {
-  const r = SOLDIER_RADIUS;
+/** Who is spawning, by id: a soldier on the roster, else one joining (the default actor's body, until it has joined). */
+const selfOf = (ctx: SimContext, selfId: number): HasActor => ctx.state.soldiers.find((o) => o.id === selfId) ?? {};
+
+/**
+ * A soldier (`self`, by default the one `selfId` names) fits at (x, y): no solid tile or prop in its body, no living
+ * soldier (but itself) within their spacing and SPAWN_GAP (sim/separate.ts: their personal spaces).
+ */
+export function roomFor(ctx: SimContext, x: number, y: number, selfId: number, self: HasActor = selfOf(ctx, selfId)): boolean {
+  const r = actorOf(self).radius;
   const map = ctx.map;
   for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
     for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
@@ -99,7 +111,7 @@ export function roomFor(ctx: SimContext, x: number, y: number, selfId: number): 
   }
   for (const o of map.obstacles) if (Math.hypot(x - o.x, y - o.y) < r + o.r) return false;
   for (const o of ctx.state.soldiers) {
-    if (o.alive && o.id !== selfId && Math.hypot(x - o.x, y - o.y) < r + o.radius + SPAWN_GAP) return false;
+    if (o.alive && o.id !== selfId && Math.hypot(x - o.x, y - o.y) < spacing(self, o) + SPAWN_GAP) return false;
   }
   return true;
 }

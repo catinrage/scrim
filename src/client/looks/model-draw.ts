@@ -130,15 +130,18 @@ export function drawModel(out: DrawLists, cam: CameraView, row: number, p: Model
 }
 
 const rest = placeOf();
+/** No animation: a model lying as it was put down. */
+const STILL = [0, 0, 0, 0] as const;
 
 /**
  * Model `row` lying at (x, y), its lowest point at height `z` (a weapon dropped: tumbling, or at rest on the floor),
  * turned `yaw`, drawn at the soldiers' scale: on its side as its RestPose says, centred on its bounds; a legacy
  * weapon exactly as before the atlas. `floor`: the floor's height under it (its contact shadow fades above it);
- * `scale`: as ModelPlace's (< 0: the soldiers' draw scale); `anim2`: its magazine's state and the rest (MAG_OUT_ANIM2: a
- * launcher lying empty).
+ * `scale`: as ModelPlace's (< 0: the soldiers' draw scale); `anim`: its animation (action, light, spin, heat: a
+ * feed cover raised, barrels spun and hot on display), none by default; `anim2`: its magazine's state and the rest
+ * (MAG_OUT_ANIM2: a launcher lying empty).
  */
-export function drawLying(out: DrawLists, cam: CameraView, row: number, x: number, y: number, z: number, yaw: number, order: number, floor = 0, scale = -1, anim2: Float32Array = NO_ANIM2): void {
+export function drawLying(out: DrawLists, cam: CameraView, row: number, x: number, y: number, z: number, yaw: number, order: number, floor = 0, scale = -1, anim: readonly [number, number, number, number] = STILL, anim2: Float32Array = NO_ANIM2): void {
   const m = modelAt(row);
   if (!m) return;
   if (m.rest?.legacy) {
@@ -178,6 +181,7 @@ export function drawLying(out: DrawLists, cam: CameraView, row: number, x: numbe
   rest.floor = floor;
   rest.shadow = 0.3 * (1 - Math.min(1, Math.max(0, (z - floor) / 0.4)));
   rest.scale = scale;
+  rest.anim = anim;
   rest.anim2 = anim2;
   drawModel(out, cam, row, rest, order);
 }

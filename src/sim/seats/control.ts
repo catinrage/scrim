@@ -1,0 +1,127 @@
+/**
+ * A seated soldier's tick (docs/design/foundation.md §3.8 "The actor stage"; docs/tracks/emplacements.md): instead
+ * of moving and using its own hands, its command drives its seat (CONTROLS by the seat's `control`).
+ *
+ *   stance (a "kneel" seat keeps it down; a "stand" seat ducks while Crouch is held) → E leaves, `Command.seat`
+ *   moves → the aim punch settles → the control → it stands where the seat now is → what it carries (heat cools …)
+ *
+ * The "aim" control: each of the seat's mounts turns toward the aim point — from its own pivot — clamped into its arc,
+ * at most its traverse speed a tick; a number key picks the round its first mount loads next (a mortar's shells:
+ * `Command.slot` is an index into its ammunition's types); then the first mount's hands step as a soldier's do
+ * (sim/items/hands.ts: timers, the reload, the trigger and its behaviour — a gun's rounds, a launcher's shells — the
+ * spread's recovery), through a mount wielder (sim/seats/mount.ts). Ducked, nothing fires. The mount's heat cools in
+ * the entity's own step (sim/seats/emplacement.ts), manned or not.
+ */
+import { angleDiff } from "../../core/math";
+import { BUTTON, hasButton, pressedNow, type Command } from "../command";
+import { ITEMS } from "../content";
+import type { SimContext } from "../context";
+import { carryItems } from "../items/carry";
+import { useHeld } from "../items/hands";
+import { stepReload } from "../items/reload";
+import { recoverAccuracy } from "../items/spread";
+import { settlePunch } from "../punch";
+import { CROUCH } from "../stance";
+import type { Soldier } from "../state";
+import { TICK_DT } from "../types";
+import { aimInArc, mountWielder, pivotOf, traverse } from "./mount";
+import { leaveSeat, moveSeat, placeInSeat, seatedIn } from "./seats";
+import type { CrewDef, CrewedEntity, SeatDef } from "./types";
+
+/** Past this far down, a gunner at a "stand" seat is ducked behind the parapet: its gun does not fire. */
+export const DUCKED = 0.5;
+
+/**
+ * One tick of seated soldier `s` (alive). False when it is no longer seated after it (it left, or what it sat in is
+ * gone): the caller steps it on its feet from the next tick.
+ */
+export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
+  const seated = seatedIn(ctx, s);
+  if (!seated) {
+    leaveSeat(ctx, s, "gone");
+    return false;
+  }
+  const { e, crew } = seated;
+  const seat = crew.seats[s.seatIndex]!;
+  const prev = s.buttons;
+  seatStance(ctx, s, seat, cmd, prev);
+  if (pressedNow(cmd.buttons, prev, BUTTON.Use)) {
+    leaveSeat(ctx, s, "left");
+    return false;
+  }
+  if (cmd.seat !== undefined && cmd.seat >= 0 && cmd.seat < crew.seats.length) moveSeat(ctx, s, cmd.seat);
+  settlePunch(s, TICK_DT);
+  if (seat.control === "aim") aimControl(ctx, s, e, crew, seat, cmd, prev);
+  placeInSeat(s, e, crew, s.seatIndex);
+  s.aimDist = cmd.aimDist;
+  s.aimZ = null;
+  carryItems(ctx, s, null, false);
+  return true;
+}
+
+/** Down or up: a "kneel" seat keeps it down all along; a "stand" seat as its Crouch says (a `stance` event as it changes). */
+function seatStance(ctx: SimContext, s: Soldier, seat: SeatDef, cmd: Command, prev: number): void {
+  const kneel = seat.stance === "kneel";
+  const want = kneel || hasButton(cmd.buttons, BUTTON.Crouch);
+  if (!kneel && want !== hasButton(prev, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
+  const rate = TICK_DT / CROUCH.time;
+  s.crouch = want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+}
+
+const aimAt = { x: 0, y: 0 };
+const pivot = { x: 0, y: 0 };
+
+/** The "aim" control: the seat's mounts turn toward the aim point inside their arcs; the first one's rounds and hands. */
+function aimControl(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: CrewDef, seat: SeatDef, cmd: Command, prev: number): void {
+  // Where the command aims (from where the soldier stands): each mount turns toward it from its own pivot.
+  aimAt.x = s.x + Math.cos(cmd.aimAngle) * cmd.aimDist;
+  aimAt.y = s.y + Math.sin(cmd.aimAngle) * cmd.aimDist;
+  for (const index of seat.mounts) {
+    const def = crew.mounts[index]!;
+    const m = e.mounts[index]!;
+    pivotOf(e, def, pivot);
+    const want = Math.atan2(aimAt.y - pivot.y, aimAt.x - pivot.x);
+    m.yaw = traverse(m.yaw, aimInArc(want, e.angle, def.arc), def.turn * TICK_DT);
+    m.aimDist = Math.hypot(aimAt.x - pivot.x, aimAt.y - pivot.y);
+  }
+  const first = seat.mounts[0];
+  if (first === undefined) return;
+  const m = e.mounts[first]!;
+  s.aim = m.yaw;
+  pickRound(ctx, s, e, first, cmd.slot);
+  const ducked = seat.stance === "stand" && s.crouch >= DUCKED;
+  stepMountHands(ctx, s, e, crew, first, ducked ? { ...cmd, buttons: cmd.buttons & ~BUTTON.Fire } : cmd, prev);
+}
+
+/** A number key while seated picks the round the mount loads next (its ammunition's types, in order): a `toggle` "ammo". */
+function pickRound(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number, slot: number): void {
+  const m = e.mounts[index]!;
+  const types = ITEMS.get(m.item.def).ammo?.types ?? [];
+  const next = types[slot];
+  if (slot < 0 || next === undefined || next === m.item.ammo || types.length < 2) return;
+  m.item.ammo = next;
+  ctx.emit("toggle", { soldierId: s.id, item: m.item.def, what: "ammo", mode: slot, on: true });
+}
+
+/** One tick of a manned mount's hands, as a soldier's own (sim/items/hands.ts): timers, reload, the trigger, the recovery. */
+function stepMountHands(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: CrewDef, index: number, cmd: Command, prev: number): void {
+  const m = e.mounts[index]!;
+  const def = ITEMS.get(m.item.def);
+  const cycling = m.fireCooldown > 0;
+  m.fireCooldown -= TICK_DT;
+  m.drawTimer = Math.max(0, m.drawTimer - TICK_DT);
+  m.actionTimer = Math.max(0, m.actionTimer - TICK_DT);
+  const w = mountWielder(ctx, e, crew.mounts[index]!, index, s);
+  stepReload(ctx, w, m.item, def);
+  const fired = useHeld(ctx, w, m.item, def, cmd, prev, cycling);
+  if (!fired) m.fireCooldown = Math.max(0, m.fireCooldown);
+  recoverAccuracy(m, def, TICK_DT, fired, m.item);
+}
+
+/** Whether a mount of `crew` can bear on (x, y) from `e`: inside its arc (the bots' test for a target). */
+export function bears(e: Readonly<CrewedEntity>, crew: CrewDef, index: number, x: number, y: number): boolean {
+  const def = crew.mounts[index]!;
+  pivotOf(e, def, pivot);
+  const want = Math.atan2(y - pivot.y, x - pivot.x);
+  return def.arc >= Math.PI || Math.abs(angleDiff(e.angle, want)) <= def.arc;
+}

@@ -19,7 +19,7 @@
  */
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
-import { spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
+import { PROJECTILE, spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
 import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
 import type { Soldier } from "../state";
@@ -74,9 +74,17 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: Item
   const spinRate = flies.tumble * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
   const g = spawnProjectile(ctx, { def: flies.id, item: kind, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, spinRate });
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
+  // At most `maxOwned` of what it throws out at once (satchels waiting for a detonator): the oldest gives way.
+  if (action.maxOwned !== undefined) replaceOldest(ctx, w.id, flies.id, action.maxOwned);
   w.hands.grenadeHold = 0;
   // One fewer on the belt (not with infinite ammo): the next of it is raised after `redraw`, or the belt moves on.
   useUp(ctx, s, item, action.redraw);
   w.hands.actionTimer = action.swing;
   return g;
+}
+
+/** More than `max` of projectile `def` thrown by `owner` out at once: the oldest are gone ("replaced"). */
+function replaceOldest(ctx: SimContext, owner: number, def: string, max: number): void {
+  const out = ctx.world.all(PROJECTILE).filter((p) => p.owner === owner && p.def === def);
+  for (let i = 0; i < out.length - Math.max(1, max); i++) ctx.world.remove(out[i]!, "replaced");
 }

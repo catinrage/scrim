@@ -104,7 +104,6 @@ export const SSG08_LOOK: ItemLook = {
   gun: { flash: 0.36, stretch: 2.5, light: 1.3, reach: 8, kick: 0.3, shake: 0.13, casing: { width: 0.027, stretch: 1.9, color: BRASS, delay: 0.5 }, mag: { width: 0.042, stretch: 1.3 }, smoke: 3, tracer: 1.1, splash: SPLASH.sniper },
   sound: SSG08_SOUND,
   icon: "ssg08",
-  rack: 1,
 };
 
 export const AWP_LOOK: ItemLook = {
@@ -119,7 +118,6 @@ export const AWP_LOOK: ItemLook = {
   gun: { flash: 0.5, stretch: 3.1, light: 1.9, reach: 10, kick: 0.46, shake: 0.23, casing: { width: 0.032, stretch: 2.3, color: BRASS, delay: 0.52 }, mag: { width: 0.046, stretch: 1.1 }, smoke: 5, tracer: 1.5, splash: SPLASH.magnum },
   sound: AWP_SOUND,
   icon: "awp",
-  rack: 1,
 };
 
 export const G3SG1_LOOK: ItemLook = {
@@ -132,7 +130,6 @@ export const G3SG1_LOOK: ItemLook = {
   gun: { flash: 0.4, stretch: 2.2, light: 1.4, reach: 8, kick: 0.2, shake: 0.08, casing: { width: 0.028, stretch: 1.9, color: BRASS, delay: 0 }, mag: { width: 0.05, stretch: 1.5 }, smoke: 3, tracer: 1.05, splash: SPLASH.auto },
   sound: autoSound(0.94, 2500),
   icon: "g3sg1",
-  rack: 1,
 };
 
 export const SCAR20_LOOK: ItemLook = {
@@ -145,7 +142,6 @@ export const SCAR20_LOOK: ItemLook = {
   gun: { flash: 0.38, stretch: 2.3, light: 1.35, reach: 8, kick: 0.18, shake: 0.075, casing: { width: 0.028, stretch: 1.9, color: BRASS, delay: 0 }, mag: { width: 0.048, stretch: 1.4 }, smoke: 3, tracer: 1.05, splash: SPLASH.auto },
   sound: autoSound(1.06, 3100),
   icon: "scar20",
-  rack: 1,
 };
 
 export const SNIPERS_LOOKS: readonly ItemLook[] = [SSG08_LOOK, AWP_LOOK, G3SG1_LOOK, SCAR20_LOOK];

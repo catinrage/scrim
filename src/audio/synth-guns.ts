@@ -11,6 +11,7 @@
  */
 import { lookOf, type ShotVoice, type SoundLook } from "../client/looks";
 import type { AudioCore } from "./engine";
+import { coverSlam } from "./synth-heavy";
 import { between, wobble, type Recipe } from "./synth-kit";
 import { loadSound } from "./synth-launchers";
 
@@ -119,6 +120,11 @@ function boltSound(c: AudioCore, out: AudioNode, t: number, weapon: string | nul
   const bolt = soundOf(weapon)?.reload?.bolt;
   if (bolt === "cycle") {
     cycleSound(c, out, t, weapon, g);
+    return;
+  }
+  if (bolt === "cover") {
+    // A machine gun's feed cover slammed shut on its fresh belt (synth-heavy.ts).
+    coverSlam(c, out, t, g);
     return;
   }
   if (bolt === "cylinder") {

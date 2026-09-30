@@ -145,6 +145,13 @@ const R8_AXIS = 0.036;
 const R8_HAMMER = 0.012;
 /** The cylinder's rear and front faces. */
 const CYL = [0.016, 0.066] as const;
+/**
+ * The crane the cylinder swings out on in a reload: hinged along the frame's lower left edge, under the cylinder, it
+ * turns the cylinder a quarter turn out to the left (where the off hand empties and loads it: the port and magazine
+ * well anchors), clear of the frame.
+ */
+const R8_CRANE = P(0, -0.0118, 0.0143);
+const R8_SWING = Math.PI / 2;
 const R8: ModelDef = {
   id: "r8-revolver",
   anchors: anchors({
@@ -162,6 +169,7 @@ const R8: ModelDef = {
   rest: ON_SIDE,
   // A speedloader of brass rounds in the off hand.
   held: { len: 0.016, color: [0.32, 0.22, 0.08] },
+  crane: R8_CRANE,
   parts: [
     ...grip(-0.004, { top: 0.022, len: 0.09, rake: 0.4, w: 0.0165, depth: 0.0205, mat: "wood" }),
     ball(P(-0.046, 0, -0.056), { mat: "wood", r: 0.021, ry: 0.0165, rz: 0.015 }),
@@ -172,9 +180,10 @@ const R8: ModelDef = {
     box(CYL[0] - 0.002, CYL[1] + 0.002, { mat: "gunmetal", w: 0.0112, h: 0.0052, z: 0.0195, bevel: 0.0022 }),
     box(CYL[0] - 0.002, CYL[1] + 0.008, { mat: "gunmetal", w: 0.0104, h: 0.0042, z: 0.0632, bevel: 0.002 }),
     box(CYL[1], CYL[1] + 0.012, { mat: "gunmetal", w: 0.0112, h: 0.0175, z: 0.0425, bevel: 0.0025 }),
-    // The cylinder and its flutes (swung out, hidden, in a reload: anim mag).
-    tube(CYL[0], CYL[1], { mat: "steel", r: 0.0206, z: R8_AXIS, solid: true, bevel: 0.0035, anim: "mag" }),
-    cluster(CYL[0] + 0.007, CYL[1] - 0.01, { mat: "black", count: 8, r: 0.0032, radius: 0.0188, z: R8_AXIS, solid: true, anim: "mag" }),
+    // The cylinder and its flutes: swung out on the crane in a reload (anim crane), turned a chamber a shot (the flutes
+    // turn by the spin angle, client/barrels.ts).
+    tube(CYL[0], CYL[1], { mat: "steel", r: 0.0206, z: R8_AXIS, solid: true, bevel: 0.0035, anim: "crane", travel: R8_SWING }),
+    cluster(CYL[0] + 0.007, CYL[1] - 0.01, { mat: "black", count: 8, r: 0.0032, radius: 0.0188, z: R8_AXIS, solid: true, anim: "crane", travel: R8_SWING }),
     // The barrel over its full underlug, the top rail from the frame to the muzzle, the crown and the front post.
     box(CYL[1] + 0.012, 0.198, { mat: "gunmetal", w: 0.0098, h: 0.0084, z: 0.0348, bevel: 0.0026 }),
     tube(CYL[1] + 0.012, 0.198, { mat: "gunmetal", r: 0.0089, z: R8_BORE, solid: true, bevel: 0.002 }),

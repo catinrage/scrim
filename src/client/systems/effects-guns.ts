@@ -3,8 +3,10 @@
  * the star-shaped muzzle flash, its shadow-casting warm light (~60 ms), a
  * smoke wisp, the camera kick; a tracer on every bullet (300 m/s, the bright
  * round brighter, a round that whizzes past the local player bright too); brass
- * thrown to the right that bounces on the floor and off walls; the flinch of a
- * near miss; the magazine dropped on a reload.
+ * thrown to the right that bounces on the floor and off walls, and a belt's
+ * links with it; the flinch of a near miss; the magazine dropped on a reload.
+ * A stream of rounds (the minigun's fire style, `every`) lights, throws brass
+ * and puffs smoke only with every so many of its rounds.
  */
 import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
@@ -13,10 +15,11 @@ import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
-import { ejectAnchor, magAnchor, muzzleAnchor } from "../rig/anchors";
+import { ejectAnchor, magAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
+import { ejectFromMount, mountMuzzle } from "./effects-mounts";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
-import { FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
+import { casingDelay, FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
 import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale } from "./effects-palette";
 
 /** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
@@ -46,6 +49,8 @@ export const DAY_REACH = 0.8;
 const FLASH_DAY = 0.72;
 /** The flash's glow star (× its colour) by full day: faint, or it washes the flame out to white; 0.3 at night. */
 const FLASH_BLOOM_DAY = 0.12;
+/** A dropped magazine's albedo when its look names none: dark steel. */
+const MAG_COLOR: readonly [number, number, number] = [0.09, 0.09, 0.1];
 /** Casings and magazines lie this long (s) before they fade. */
 const CASING_LIFE = [14, 20] as const;
 const MAG_LIFE = 28;
@@ -53,6 +58,9 @@ const MAG_LIFE = 28;
 const SIGHT_STEP = 0.5;
 /** A bullet starts at the shot's drawn muzzle when the sim's muzzle is within this of it (m). */
 const MUZZLE_MATCH = 1.2;
+
+/** A mounted gun's muzzle this shot (reused). */
+const mountAt: Anchor = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
 
 /** A gun's shots, by its look in the mode it fired in (none: an item that does not shoot, or has no look). */
 const gunLook = (item: ItemId, mode?: number): GunLook | undefined => lookOf(item, mode)?.gun;
@@ -68,15 +76,20 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   const local = s.id === ctx.localId;
   const dx = Math.cos(e.angle);
   const dy = Math.sin(e.angle);
+  // A stream (the minigun) does its light, brass and smoke with every so many rounds of its burst.
+  const every = FIRE_STYLES[item.fire].every;
+  const nth = (n: number | undefined): boolean => n === undefined || n <= 1 || e.burst % n === 0;
   if (local) {
     ctx.camera.kick(-dx * look.kick + rng.range(-0.02, 0.02), -dy * look.kick + rng.range(-0.02, 0.02));
     ctx.camera.shake(look.shake);
   }
-  // The muzzle: the rig's (fallback: aim × barrel), unless a wall pulled the sim's muzzle in closer.
-  const m = muzzleAnchor(s, e.weapon, e.angle);
+  // The muzzle: a mounted gun's own (effects-mounts.ts), else the rig's (fallback: aim × barrel), unless a wall pulled
+  // the sim's muzzle in closer.
+  const mounted = mountMuzzle(fx, e, mountAt);
+  const m = mounted ?? muzzleAnchor(s, e.weapon, e.angle);
   const simReach = Math.hypot(e.x - s.x, e.y - s.y);
-  const mx = simReach < 0.5 ? e.x : m.x;
-  const my = simReach < 0.5 ? e.y : m.y;
+  const mx = !mounted && simReach < 0.5 ? e.x : m.x;
+  const my = !mounted && simReach < 0.5 ? e.y : m.y;
   // The shot's bullets draw their tracers from here (they follow this event in the same tick).
   let muzzle = fx.muzzles.get(s.id);
   if (!muzzle) fx.muzzles.set(s.id, (muzzle = { x: 0, y: 0, z: 0 }));
@@ -104,7 +117,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     glow.spawn({ x: mx, y: my, z: m.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1), life: rng.range(0.05, 0.12), size: 0.02, color: SPARK, walls: true, kind: GLOW_KIND.Spark, stretch: 0.02, drag: 6 });
   }
   // The flash light: by day the sun drowns most of it, at night it lights a pool round the shooter (a suppressed shot has none).
-  if (look.light > 0) {
+  if (look.light > 0 && nth(every?.light)) {
     const power = look.light * k * (DAY_LIGHT + (1 - DAY_LIGHT) * fx.dark);
     const lightReach = look.reach * (1 + DAY_REACH * (1 - fx.dark) + NIGHT_REACH * fx.dark);
     const falloff = DAY_FALLOFF + (NIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
@@ -113,14 +126,18 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
     fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, falloff, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
   }
   // A wisp of smoke drifting off the muzzle.
-  const puffs = fx.budget(ctx.lit, look.smoke, TIER.Cosmetic);
+  const puffs = nth(every?.puff) ? fx.budget(ctx.lit, look.smoke, TIER.Cosmetic) : 0;
   for (let i = 0; i < puffs; i++) {
     const v = rng.range(0.4, 1.4);
     ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
   }
-  if (look.casing) {
-    if (look.casing.delay <= 0) ejectCasing(fx, s, e.weapon, look);
-    else fx.after(look.casing.delay, () => {
+  if (look.links && !mounted && e.burst % Math.max(1, look.links.every) === 0) ejectLink(fx, s, e.weapon, look.links);
+  if (look.casing && mounted) ejectFromMount(fx, e, look);
+  else if (look.casing && nth(every?.casing)) {
+    // Thrown at once, or as the action is worked (as slow or as quick as the gun cycles: client/looks/cycle.ts).
+    const delay = casingDelay(item);
+    if (delay <= 0) ejectCasing(fx, s, e.weapon, look);
+    else fx.after(delay, () => {
       const now = ctx.sim.soldier(e.soldierId);
       if (now?.alive) ejectCasing(fx, now, e.weapon, look);
     });
@@ -171,6 +188,37 @@ export function ejectCasing(fx: FxEnv, s: Soldier, weapon: ItemId, look: GunLook
     slide: floor.slide,
     angle: s.aim + Math.PI / 2 + rng.range(-0.6, 0.6),
     spin: rng.range(14, 28) * (rng.chance(0.5) ? 1 : -1),
+    fadeIn: 1e-4,
+    fadeOut: 2,
+  });
+}
+
+/** A belt's link, out of the gun's side with its brass: thrown out lower and slower, it drops, rattles and lies. */
+function ejectLink(fx: FxEnv, s: Soldier, weapon: ItemId, link: NonNullable<GunLook["links"]>): void {
+  const { ctx, rng } = fx;
+  if (fx.budget(ctx.lit, 1, TIER.Cosmetic) === 0) return;
+  const p = ejectAnchor(s, weapon);
+  const v = rng.range(0.5, 1.1);
+  const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(p.x), Math.floor(p.y))];
+  ctx.lit.spawn({
+    x: p.x,
+    y: p.y,
+    z: p.z - 0.02,
+    vx: p.dirX * v + s.vx + rng.range(-0.25, 0.25),
+    vy: p.dirY * v + s.vy + rng.range(-0.25, 0.25),
+    vz: rng.range(-0.4, 0.4),
+    life: rng.range(CASING_LIFE[0], CASING_LIFE[1]),
+    size: link.width,
+    color: link.color,
+    gravity: 9.8,
+    kind: LIT_KIND.Casing,
+    stretch: link.stretch,
+    walls: true,
+    restitution: floor.restitution * 0.5,
+    friction: 0.8,
+    slide: floor.slide * 0.6,
+    angle: s.aim + rng.range(-0.8, 0.8),
+    spin: rng.range(6, 16) * (rng.chance(0.5) ? 1 : -1),
     fadeIn: 1e-4,
     fadeOut: 2,
   });
@@ -227,6 +275,8 @@ export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
   }
   const passed = fx.nearMiss.delete(e.soldierId);
   const bright = e.tracer || passed;
+  // A stream (the minigun) streaks only its tracer rounds: the rest would run into one beam.
+  if (!bright && item && FIRE_STYLES[item.fire].every) return;
   // Pellets keep their short, thin look even on a tracer shot (a fan of twelve bright rounds is a laser show).
   const pellet = firesPellets(e.weapon);
   const style = pellet ? TRACER_LOOK.pellet : bright ? TRACER_LOOK.bright : TRACER_LOOK.plain;
@@ -295,7 +345,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
     vz: rng.range(-0.4, 0.2),
     life: MAG_LIFE,
     size: mag.width,
-    color: [0.09, 0.09, 0.1],
+    color: mag.color ?? MAG_COLOR,
     gravity: 9.8,
     kind: LIT_KIND.Brick,
     stretch: mag.stretch,

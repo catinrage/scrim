@@ -12,6 +12,7 @@ import { BEST, carried, inCategory, type ItemInstance } from "./items/inventory"
 import type { BotHints, ItemDef } from "./items/types";
 import type { SimRules, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
+import { raisesWith, shieldOf } from "./melee/shield-plate";
 
 /**
  * What a bot makes of an item without hints (a grenade, bare hands, a test's): it likes 15 m, fires it from any
@@ -44,10 +45,13 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
   const guns: ItemInstance[] = [];
   let blade: ItemInstance | null = null;
   let inHand = -1;
+  // A riot shield it has up stays up: only what it rises with (a pistol, a blade) is a weapon then (sim/melee/).
+  const shield = shieldOf(s);
+  const worn = shield?.on ? ITEMS.get(shield.def).worn : undefined;
   for (const category of BEST) {
     for (const it of inCategory(s, CATEGORIES.get(category).index)) {
       const def = ITEMS.get(it.def);
-      if (def.bot?.role !== "fight") continue;
+      if (def.bot?.role !== "fight" || (worn && !raisesWith(worn, def))) continue;
       if (def.fire?.kind === "melee") {
         if (carried(it, rules)) blade ??= it;
         continue;

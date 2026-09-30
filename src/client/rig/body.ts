@@ -59,9 +59,24 @@ export interface RigInput {
   toFlash?: number | null;
   /** How far down it is (Soldier.crouch, interpolated: 0 standing .. 1 crouched; crouch.ts eases it). */
   crouch?: number;
+  // appended (the emplacements)
+  /**
+   * Seated at a mount (sim/seats/: an M2's spade grips, a mortar's tube): where its hands go (body space), the left
+   * and the right — its own item stays unseen (`inHand` null). Absent: its own hands.
+   */
+  mount?: MountHands | null;
+  // appended (P7d: status looks)
+  /** How far it sways, dazed (rad: client/systems/status-fx.ts swayOf); 0 or absent: steady. */
+  sway?: number;
   // appended (Phase 5: the launchers)
   /** What is in hand has nothing loaded and no reload is under way: a launcher whose look `showsLoad` shows its mouth empty. */
   empty?: boolean;
+}
+
+/** Where a seated soldier's hands hold its mount (body space). */
+export interface MountHands {
+  readonly left: V3;
+  readonly right: V3;
 }
 
 /** The held weapon as the renderer draws it. */
@@ -79,6 +94,9 @@ export interface WeaponPose {
   mag: number;
   /** The mode the item in hand is in (`ItemDef.modes`' index: a suppressor on or off), absent: its first. */
   mode?: number;
+  // appended (the Arsenal polish)
+  /** A revolver's crane swung out, 0 shut .. 1 out (its cylinder in a reload); absent: shut. */
+  crane?: number;
 }
 
 /** Where the magazine is during a reload (shader reads the code). */

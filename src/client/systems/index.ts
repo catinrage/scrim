@@ -5,7 +5,7 @@
  *
  * Order is draw order within a frame: world first (the sky, so later systems
  * can read it), then soldiers, effects, audio, ui, perf (the benchmark's
- * stress top-up) and looks (models on display). Within a track, its list
+ * stress top-up), looks (models on display) and the portal gun's. Within a track, its list
  * order. System names must be unique (tests/registries.test.ts).
  */
 import type { SystemFactory } from "../system";
@@ -16,6 +16,9 @@ import { PERF_SYSTEMS } from "./registry-perf";
 import { SOLDIER_SYSTEMS } from "./registry-soldier";
 import { UI_SYSTEMS } from "./registry-ui";
 import { WORLD_SYSTEMS } from "./registry-world";
+import { EMPLACEMENT_SYSTEMS } from "./registry-emplacements";
+import { EQUIPMENT_SYSTEMS } from "./registry-equipment";
+import { PORTAL_SYSTEMS } from "./registry-portal";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -25,4 +28,7 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...UI_SYSTEMS,
   ...PERF_SYSTEMS,
   ...LOOKS_SYSTEMS,
+  ...EMPLACEMENT_SYSTEMS,
+  ...EQUIPMENT_SYSTEMS,
+  ...PORTAL_SYSTEMS,
 ];

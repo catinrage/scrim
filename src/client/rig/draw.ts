@@ -87,12 +87,22 @@ export interface SoldierLook {
    * crouched, as `canSeeSoldier` does) and shades its lower body as a standing one's.
    */
   crouch: number;
+  // appended (the Phase 3 heavies)
+  /** Its gun's barrels as shown (client/barrels.ts): how far the rotary ones have turned (rad), and their heat (0..1). */
+  spin: number;
+  heat: number;
+  /** The atlas row of what it wears on its back for what it carries (a minigun's ammo pack; 0: nothing). */
+  worn: number;
+  // appended (Phase 6: equipment)
+  /** What it wears, as drawn (client/kit-worn.ts packKit: its two floats in [2] and [3] → uP[2].z, uP[3].w); null: nothing. */
+  kit: readonly number[] | null;
 }
 
 const SX = DRAW_SCALE.xy;
 const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
 const P2 = [0, 0, 0, 0];
+const P3 = [0, 0, 0, 0];
 const quad = new QuadCover();
 
 function set4(a: number[], x: number, y: number, z: number, w: number): number[] {
@@ -147,8 +157,8 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     order,
     set4(P0, x, y, look.row, look.local ? 1 : 0),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
-    set4(P2, look.rim, look.flashlight ? 1 : 0, 0, look.crouch),
-    undefined,
+    set4(P2, look.rim, look.flashlight ? 1 : 0, look.kit?.[2] ?? 0, look.crouch),
+    set4(P3, look.spin, look.heat, look.worn, look.kit?.[3] ?? 0),
     buf.pose,
   ).depth = true;
 }

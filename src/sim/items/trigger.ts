@@ -225,7 +225,7 @@ export function dropCharge(ctx: SimContext, w: Hands, def: ItemDef): void {
 }
 
 /** An empty gun clicks, and starts a reload if there is anything to load (else it clicks only on a fresh pull). */
-function dryFire(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, pull: boolean): void {
+export function dryFire(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, pull: boolean): void {
   if (canReload(item, def.ammo, ctx.state.rules)) {
     ctx.emit("dryfire", { soldierId: w.id, weapon: def.id, ...mountOf(w) });
     startReload(ctx, w, def);

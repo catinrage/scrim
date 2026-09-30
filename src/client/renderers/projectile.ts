@@ -37,6 +37,8 @@ import type { EntityRenderer } from "./types";
 const scaleOf = (item: string): number => lookOf(item)?.grenade?.scale ?? 1;
 
 const state: ThrownState = { vx: 0, vy: 0, vz: 0, angle: 0, lying: false };
+/** Higher than this share of the camera's height, what flies is not drawn (it would be over the lens). */
+export const ABOVE_CAMERA = 0.8;
 const turn: Turn = { yaw: 0, pitch: 0, roll: 0 };
 const still = quat();
 
@@ -76,6 +78,10 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     // An enemy's grenade is judged at its centre: z is its lowest point, its kind's extent its radius.
     visible: (ctx, e, pose) => seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + kindOf(e).extent(e)),
     draw(ctx, frame, e, pose, out, cam) {
+      // An energy bolt (the portal gun's) is its fire style's to draw (client/systems/portals.ts).
+      if (lookOf(e.item)?.fire === "energy") return;
+      // Up near the camera or over it (a mortar's shell at the top of its arc): out of the picture until it comes down.
+      if (pose.z > cam.height * ABOVE_CAMERA) return;
       const ground = ctx.sim.map.groundAt(pose.x, pose.y);
       // What flies with a look of its own (a rocket, a 40 mm round): along its flight; a dud of it tumbles as thrown.
       const flies = projectileLookOf(e.def);

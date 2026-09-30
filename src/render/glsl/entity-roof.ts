@@ -8,9 +8,9 @@
  *  - Its skin, a hint of the material (clay tiles, planks, corrugated tin, canvas), faintest; its frame — the beams
  *    across the region, the edge all round it (eaves over open floor, the wall plate along a wall, the line where
  *    an awning or a pillar takes over) — stronger. The outline is this rect's share of the region's (uExtra).
- *  - Lit as a surface open to the sky (LIGHTING's shade(): the sun, a wall's or a palm's shadow on it, the lamps
- *    above it); at night its frame is stronger, dark against the lamplit floor under it. Seen as the roofs are by
- *    the fog of war (roofOut: always seen, only the focus cone dims it), in the weather's mist where it is.
+ *  - Lit as a surface open to the sky (roofShade: the sun, a wall's or a palm's shadow on it, the lamps above it);
+ *    at night its frame is stronger, dark against the lamplit floor under it. Seen as the roofs are by
+ *    the fog of war (always seen, only the focus cone dims it), in the air's veil where it is (roofFinish).
  *  - The weather on it: rain darkens it, makes it shine and beads on it (the splashes are the weather pass's, which
  *    lands them on roofs); snow settles on it in patches, thinner at the eaves.
  *  - Fainter still over the local soldier: a soft cut-away round the point where the camera's ray to their chest
@@ -134,6 +134,43 @@ void roofSkin(int mat, float u, float v, float px, out vec3 alb, out vec2 tilt, 
   }
 }
 
+/**
+ * LIGHTING's shade() for the roof's top: the sun on its tilted skin (the shadow walked from the roof's plane), the
+ * sky, and only the lamps above it — a lantern hung under it lights its underside, which the camera never sees, and
+ * costs nothing here (the lamps' loop is walked with the plane's normal, so every lamp below it is skipped at once).
+ */
+vec3 roofShade(vec3 pos, vec3 n, vec3 alb, float spec, float gloss) {
+  vec3 L = uSunDir.xyz;
+  vec3 up = vec3(0.0, 0.0, 1.0);
+  float ndl = max(dot(n, L), 0.0);
+  gSunVis = ndl > 0.0 ? sunShadow(pos, up) : 0.0;
+  float sun = ndl * gSunVis;
+  vec3 V = viewDir(pos);
+  vec3 diff = uSunCol.rgb * sun + ambientLight(pos, n);
+  vec3 sp = uSunCol.rgb * sun * specLobe(n, normalize(L + V), L, V, gloss);
+  pointLights(pos, up, gloss, diff, sp);
+  return alb * diff + sp * spec;
+}
+
+/**
+ * Out, as the roofs are seen (roofOut's rule: always seen by the fog of war, dimmed only by the focus cone), in the
+ * air's veil and haze where it is. Not the mist's lamp glow: that lies over the roof in the scene already, seen
+ * through it, and would cost a walk over every lamp per pixel.
+ */
+void roofFinish(vec3 col, float a, vec3 pos) {
+  col = fogColor(col, 1.0, mix(1.0, focusAt(pos.xy), max(uEye.w, 0.0)));
+#ifndef NO_WEATHER
+  if (uWeather.w > 0.0) {
+    float field;
+    vec2 v = mistVeil(pos, field);
+    vec3 light = mistLight(pos);
+    col = mix(col * v.x + light * (1.0 - v.x), light * 0.92, v.y);
+  }
+#endif
+  outColor = vec4(col * a, a);
+  gl_FragDepth = depthOf(ROOF_Z + 0.005);
+}
+
 /** The frame's colour: timber, or steel over tin. */
 vec3 frameColour(int mat) { return mat == M_TIN ? vec3(0.3, 0.31, 0.33) : vec3(0.26, 0.18, 0.12); }
 
@@ -192,8 +229,10 @@ void main() {
   float snow = uWeather2.z;
   if (snow > 0.0) {
     // Drifts: the deeper the cover, the more of the roof they bury; thin where it slides off the edge.
-    float drift = vnoise(p * 0.7 + 3.1) * 0.6 + vnoise(p * 2.3) * 0.3 + vnoise(p * 9.0) * 0.1;
-    float lie = snow * smoothstep(0.66 - snow * 0.45, 0.9 - snow * 0.4, drift);
+    // (Gradient noise, turned: value noise's grid would show in the drifts' edges.)
+    vec2 q2 = mat2(0.8, 0.6, -0.6, 0.8) * p;
+    float drift = 0.5 + 0.5 * (gnoise(q2 * 0.7 + 3.1) * 0.62 + gnoise(q2 * 2.1 + 7.7) * 0.28 + gnoise(q2 * 6.3) * 0.1);
+    float lie = snow * smoothstep(0.62 - snow * 0.4, 0.86 - snow * 0.36, drift);
     lie *= smoothstep(0.0, 0.3, edge);
     alb = mix(alb, vec3(0.86, 0.88, 0.92), lie);
     a = max(a, SNOW_A * lie);
@@ -207,7 +246,7 @@ void main() {
   a *= mix(CUT_A, 1.0, smoothstep(CUT_IN, CUT_OUT, length(p - me)));
 
   vec3 pos = vec3(p, ROOF_Z + 0.02);
-  vec3 col = shade(pos, n, alb, spec, gloss, 1.0) + uSky.rgb * 0.45 * beadSky;
-  roofOut(vec4(col * a, a), p, ROOF_Z + 0.005);
+  vec3 col = roofShade(pos, n, alb, spec, gloss) + uSky.rgb * 0.45 * beadSky;
+  roofFinish(col, a, pos);
 }
 `;

@@ -6,8 +6,8 @@
  * effects-impacts (walls, floors, bodies, deaths, footsteps), effects-grenades
  * (the predicted arc, trails, bounces: the grenades themselves are the
  * projectile renderer's, client/renderers/), effects-blasts (HE,
- * flashbang, smoke clouds) and effects-post (damage, low HP, scope,
- * whiteout). Enemies' effects the local eye cannot see are not drawn (the
+ * flashbang, smoke clouds), effects-barrels (smoke off hot barrels, an
+ * overheat's steam) and effects-post (damage, low HP, scope, whiteout). Enemies' effects the local eye cannot see are not drawn (the
  * fog of war); explosion light always is.
  */
 import { CATEGORIES, ITEMS } from "../../sim/content";
@@ -25,6 +25,7 @@ import { drawSmokes, smokeWisps } from "./effects-clouds";
 import { onSmokeCarve } from "./effects-carve";
 import { FxEnv } from "./effects-core";
 import { drawArc, grenadeTrails, onBounce } from "./effects-grenades";
+import { barrelSmoke, onOverheat, resetBarrelSmoke } from "./effects-barrels";
 import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
 import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impacts";
 import { onBackblast, onLaunch } from "./effects-launchers";
@@ -55,6 +56,7 @@ export function effectsSystem(): ClientSystem {
         ev.on("bullet", (e) => onBullet(env, e)),
         ev.on("whizz", (e) => onWhizz(env, e)),
         ev.on("reload", (e) => onReload(env, e)),
+        ev.on("overheat", (e) => onOverheat(env, e)),
         ev.on("impact", (e) => onImpact(env, e)),
         ev.on("hit", (e) => {
           onHit(env, e);
@@ -79,6 +81,7 @@ export function effectsSystem(): ClientSystem {
         }),
         ev.on("reset", () => {
           env.reset();
+          resetBarrelSmoke();
           post.reset();
           pools.reset();
         }),
@@ -108,6 +111,7 @@ export function effectsSystem(): ClientSystem {
       if (frame.dt > 0) {
         grenadeTrails(fx);
         smokeWisps(fx, frame.dt);
+        barrelSmoke(fx, frame.dt);
       }
       post.update(fx, frame.dt);
     },

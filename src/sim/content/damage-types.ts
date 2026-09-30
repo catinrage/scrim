@@ -18,4 +18,7 @@ export const DAMAGE_TYPE_DEFS: readonly DamageTypeDef[] = [
   { id: "crush", armour: false, blood: true },
   { id: "fall", armour: false, blood: false },
   { id: "bleed", armour: false, blood: false },
+  // appended (Phase 4: melee) A long blade's cut or a chain's teeth: kevlar takes its share, and the wound bleeds —
+  // 0.02 stacks of bleeding a point (a machete's slash, 55, about one stack: 1.5 a second for 10 s).
+  { id: "blade", armour: true, blood: true, status: { id: "bleeding", perDamage: 0.02, chance: 1 } },
 ];

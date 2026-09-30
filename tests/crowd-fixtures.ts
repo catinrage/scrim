@@ -11,6 +11,7 @@ import { NAV } from "../src/sim/bot-nav";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { SimRules } from "../src/sim/state";
+import { spacing } from "../src/sim/teams/actors";
 import { TICK_DT, TICK_RATE } from "../src/sim/types";
 
 export const STUCK = {
@@ -98,7 +99,8 @@ export function crowdRun(mapId: string, o: CrowdOptions): CrowdResult {
       const b = s.bot!;
       const list = trail.get(s.id)!;
       const looking = b.mode === "search" && Math.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y) <= NAV.arrive + 0.3;
-      const nav = s.alive && (b.mode === "patrol" || (b.mode === "search" && !looking));
+      // Manning a gun (sim/seats/) is no walk: it stands where its seat is.
+      const nav = s.alive && s.seat < 0 && (b.mode === "patrol" || (b.mode === "search" && !looking));
       list.push({ x: s.x, y: s.y, nav });
       if (list.length > window + 1) list.shift();
       if (!nav) {
@@ -107,7 +109,7 @@ export function crowdRun(mapId: string, o: CrowdOptions): CrowdResult {
         continue;
       }
       navigating += TICK_DT;
-      if (living.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < s.radius + o.radius + 0.02)) contact += TICK_DT;
+      if (living.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < spacing(s, o) + 0.02)) contact += TICK_DT;
       const then = list[0]!;
       const stuck = list.length > window && list.every((p) => p.nav) && Math.hypot(s.x - then.x, s.y - then.y) < STUCK.progress;
       if (!stuck) {
@@ -130,7 +132,7 @@ export function crowdRun(mapId: string, o: CrowdOptions): CrowdResult {
         const e = open.get(s.id);
         if (e) e.seconds = r;
       }
-      if (living.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < s.radius + o.radius + 0.15)) bodyStuck += add;
+      if (living.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < spacing(s, o) + 0.15)) bodyStuck += add;
       const key = `${Math.floor(s.x)},${Math.floor(s.y)}`;
       spots.set(key, (spots.get(key) ?? 0) + add);
       if (r > longest) {

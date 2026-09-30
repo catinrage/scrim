@@ -165,8 +165,11 @@ export interface SimEventMap {
    * a category index: 0–3 mean what they meant, CATEGORIES has the rest).
    */
   switch: { soldierId: number; slot: number; from: ItemId | null; to: ItemId; drawTime: number };
-  /** Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). */
-  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string };
+  /**
+   * Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). `pulse`
+   * (appended, Phase 4): a continuous blade's cut — a chainsaw's teeth, one every pulse while it runs — not a swing.
+   */
+  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string; pulse?: boolean };
   /** Sniper scope level changed. */
   scope: { soldierId: number; level: number; mountId?: number };
   flashlight: { soldierId: number; on: boolean };
@@ -205,9 +208,11 @@ export interface SimEventMap {
   rest: { grenadeId: number; kind: ItemId; x: number; y: number; z: number };
   /**
    * HE detonation. `item` (appended, P7a): what was thrown (its look). `def` (appended, Phase 5): what went off, when
-   * it was a projectile (its definition: a rocket, a 40 mm round — its look sizes the blast).
+   * it was a projectile (its definition: a rocket, a 40 mm round — its look sizes the blast). Appended (Phase 5): a
+   * directional blast (a tripwire's claymore fan) says which way it faces (`dirX`, `dirY`: a unit vector), how far it
+   * reaches that way (`reach`, m) and how wide its fan is (`spread`: its half angle, rad).
    */
-  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; def?: string };
+  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; def?: string; dirX?: number; dirY?: number; reach?: number; spread?: number };
   /** Flashbang pop. `item` (appended, P7a): what was thrown (its look). */
   flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number; item?: string };
   /** A soldier was flashed: whiteout `amount` 0..1. */
@@ -311,9 +316,10 @@ export interface SimEventMap {
    * A channelled use (sim/items/channel.ts: a consumable being used, a deployable being placed, a toggle taking its
    * time): it began (`start`: it takes `time` s — `Soldier.busy` counts it down), ran its time (`done`: what it does
    * follows — `use`, `deploy`, `toggle`) or stopped short (`cancel`: let go of, switched away from, killed). `what` is
-   * the kind of action that started it, `item` what it is on.
+   * the kind of action that started it, `item` what it is on. Appended (Phase 6): a cancel's `reason` when the channel
+   * was broken — "released" (its button let go), "moved" (a run), "hurt" (a blow landed).
    */
-  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number };
+  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number; reason?: string };
   /**
    * An item changed (sim/items/toggle.ts): to its next mode (`what` "mode": `mode` is its index now — a fire
    * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
@@ -393,6 +399,55 @@ export interface SimEventMap {
    * blows, shoves and deafness it dealt follow (`hit`, `status`); `mountId` a mount's (see the header).
    */
   backblast: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; length: number; arc: number; wall: number; reflected: number; mountId?: number };
+  // appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * A soldier took seat `seat` of entity `entityId` (`taken`: an MG nest's gunner, a mortar's crew), or left it —
+   * `reason` "left" (E), "moved" (to another seat of it), "died", "gone" (it left the game). Where it stands (x, y).
+   */
+  seat: { soldierId: number; entityId: number; seat: number; taken: boolean; reason: string; x: number; y: number };
+  // appended (Phase 6: equipment, sim/supply/)
+  /**
+   * A crate (the ammo box's `supply` entity, `entityId`, of definition `def`) spent a use on `to` — a soldier it
+   * topped up (`stock` "rounds": every gun full again), later a thing (a mortar pit's shells) —; `left` uses remain
+   * (0: it is empty, and lingers open). Where the crate is.
+   */
+  supply: { entityId: number; to: number; def: string; stock: string; left: number; x: number; y: number };
+  // appended (Phase 4: the riot shield, sim/melee/shield.ts)
+  /**
+   * A raised riot shield took a blow: a round stopped on its plate where its line met it, or a blade, a fist or a
+   * blast from the front. `soldierId` bears it, `item` is the shield (its look); `source` and `damageType` are the
+   * blow's item and damage type, `angle` the way it travelled; (x, y, z) the point on the plate and (nx, ny) the face it
+   * struck (out of it); `damage` what the plate took and `hpLeft` what it has left; `broke`: that was the last of it —
+   * it shattered, and its bearer carries it no more.
+   */
+  block: {
+    soldierId: number;
+    attackerId: number;
+    item: string;
+    source: string;
+    damageType: string;
+    x: number;
+    y: number;
+    z: number;
+    nx: number;
+    ny: number;
+    angle: number;
+    damage: number;
+    hpLeft: number;
+    broke: boolean;
+  };
+  // appended (Phase 5: the deployables — mines, tripwires, satchels, flares: sim/deployables/)
+  /** A mine armed (sim/deployables/mine.ts): its click and blink. `def` its definition, `item` what placed it. */
+  mineArmed: { entityId: number; def: string; item: string; owner: number; x: number; y: number; z: number };
+  /**
+   * A mine was set off (its trigger: `by` the body that did it): it goes off `delay` s later — a bounding charge
+   * leaps `bound` m first (0: it goes off where it lies), a tripwire clicks.
+   */
+  mineTrip: { entityId: number; def: string; item: string; by: number; x: number; y: number; z: number; delay: number; bound: number };
+  /** A blow struck a mine (a round, a blast): how much, what is left; at 0 it cooks off where it lies. */
+  mineHit: { entityId: number; def: string; attackerId: number; source: string; x: number; y: number; z: number; damage: number; hpLeft: number };
+  /** An enemy team found a mine (an enemy of its side saw it close enough): from now on that team knows where it is. */
+  mineSpotted: { entityId: number; def: string; team: number; by: number; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -64,7 +64,7 @@ export function looksSystem(): ClientSystem {
         // Resting on the floor at z: rolled round its axis by roll, seen whole (no tumble).
         drawGrenade(out, d.grenade, d.x, d.y, z, yaw, d.roll ?? 0, 1, z);
       } else if (d.lying) {
-        drawLying(out, cam, row, d.x, d.y, z, yaw, ORDER_DISPLAY, 0, d.scale ?? -1);
+        drawLying(out, cam, row, d.x, d.y, z, yaw, ORDER_DISPLAY, 0, d.scale ?? -1, d.anim);
       } else {
         place.x = d.x;
         place.y = d.y;

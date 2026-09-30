@@ -45,7 +45,7 @@ export const deployBehaviour: ActionBehaviour<DeployAction> = {
     const s = w.soldier;
     if (!s || !item || !button.pressed || w.hands.drawTimer > 0 || !stocked(item, ctx.state.rules)) return false;
     if (!deploySpot(ctx, s, action)) return false;
-    if (action.time > 0) startChannel(ctx, s, "deploy", item, action.time, button.bit);
+    if (action.time > 0) startChannel(ctx, s, "deploy", item, action.time, button.bit, action.breaks);
     else place(ctx, s, item, def, action);
     return false;
   },

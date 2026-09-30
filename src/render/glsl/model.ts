@@ -52,6 +52,14 @@ vec3 mUnpitch(vec3 v, vec3 p, float a) {
   return p + vec3(c * w.x + s * w.z, w.y, -s * w.x + c * w.z);
 }
 
+/** Roll a point about the x axis through pivot p back by a (the inverse of a part rolled by a: its +y side up). */
+vec3 mUnroll(vec3 v, vec3 p, float a) {
+  vec3 w = v - p;
+  float c = cos(a);
+  float s = sin(a);
+  return p + vec3(w.x, c * w.y + s * w.z, -s * w.y + c * w.z);
+}
+
 /** The part-frame ray met by part shape \`shape\` (flat or solid). */
 MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) {
   // (WebGL allows no ?: on structs.)
@@ -110,7 +118,7 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
 /**
  * Draw model \`row\` of the atlas with its origin (grip) at o, turned by yaw, pitched by pitch (its muzzle up) and
  * rolled by roll (its right side up). anim: action (0 home .. 1 back), light (0/1), spin (rad), heat (0..1); anim2:
- * the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn.
+ * the magazine's MAG_STATE, turret yaw (a revolver's crane: its swing 0..1), barrel pitch, wheel turn.
  */
 void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll, vec4 anim, vec4 anim2, float px) {
   if (row <= 0) return;
@@ -172,6 +180,20 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     vec3 md = rd;
     if (anm == ANIM_ACTION) mo.x += p4.z * anim.x;
     else if (anm == ANIM_MAG && anim2.x > 0.5 && anim2.x < 2.5) continue;
+    else if (anm == ANIM_LID && anim.x > 0.0) {
+      // A feed cover: hinged along its +x end's foot, its −x end raised by travel × action.
+      vec4 lp1 = mdl(row, base + 1);
+      vec4 lp2 = mdl(row, base + 2);
+      vec3 hinge = p0.xyz + vec3(lp1.x, 0.0, -max(lp2.x, lp2.y));
+      mo = mUnpitch(mo, hinge, -p4.z * anim.x);
+      md = mUnpitch(md, vec3(0.0), -p4.z * anim.x);
+    }
+    else if (anm == ANIM_CRANE && anim2.y > 0.0) {
+      // A revolver's cylinder on its crane: swung out about the hinge (H5, along x) by travel × the swing.
+      float a = p4.z * anim2.y;
+      mo = mUnroll(mo, mdl(row, 5).xyz, a);
+      md = mUnroll(md, vec3(0.0), a);
+    }
 #ifndef MODEL_HELD
     else if (anm == ANIM_TURRET || anm == ANIM_BARREL) {
       // Turned with the turret about its pivot (H5); a gun's parts pitched about theirs (H6) first.
@@ -185,7 +207,7 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
 #endif
     int flags = code >> 18;
     bool turned = (flags & FLAG_TURNED) != 0;
-    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL) {
+    if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL || anm == ANIM_LID) {
       if (mMisses(mo, md, ird, p0.xyz, p0.w + pad)) continue;
     } else {
       // A part with no turn: its own box (P3), grown by the pad, against the ray.
@@ -241,11 +263,20 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       vec3 nw = normalize(F * nm.x + R * nm.y + U * nm.z);
       MLook l = mMaterial(mtl, h, nw, anm, anim, px);
       if (detail != DETAIL_NONE) {
-        mDetail(l, nq, h, detail, p4.y, sub, p1.x, max(p1.y, p1.z), p2.w, px);
+        MHit hd = h;
+        vec3 bare = l.alb;
+        // A running chain (anim "chain"): its pattern slides along the part by the spin value (m) × its travel's way.
+        if (anm == ANIM_CHAIN) hd.q.x = mod(h.q.x + p1.x + anim.z * p4.z, 2.0 * max(p1.x, 1e-4)) - p1.x;
+        mDetail(l, nq, hd, detail, p4.y, sub, p1.x, max(p1.y, p1.z), p2.w, px);
+        // At speed its links blur into a grey band that glints.
+        if (anm == ANIM_CHAIN) {
+          l.alb = mix(l.alb, bare * 0.75, anim.w * 0.8);
+          nq = mix(nq, h.n, anim.w * 0.8);
+        }
         nm = mRotate(qt, normalize(nq));
         nw = normalize(F * nm.x + R * nm.y + U * nm.z);
       }
-      lay(s, h.a, h.t, nw, l.alb, l.emi, l.spec, l.gloss);
+      lay(s, h.a * l.a, h.t, nw, l.alb, l.emi, l.spec, l.gloss);
     }
   }
 }

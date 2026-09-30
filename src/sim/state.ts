@@ -100,6 +100,13 @@ export interface BotBrain {
   throwStage: number;
   /** Seconds left: for the pin to come out before the throw is given up (stage 1), of the wait for the blast (stage 3). */
   throwTimer: number;
+  // appended (the emplacements: bots man nests and pits, sim/bot-man.ts, sim/bot-operator.ts)
+  /** The emplacement it is on its way to man (an entity id; -1: none). */
+  manGoal: number;
+  /** Seconds before it thinks of manning one again (after it left one, or chose to walk on by). */
+  manCooldown: number;
+  /** Seconds it has manned its gun with nothing to shoot at (it gives up after a while). */
+  manIdle: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -135,6 +142,9 @@ export function createBotBrain(): BotBrain {
     grenadeTimer: 0,
     throwStage: 0,
     throwTimer: 0,
+    manGoal: -1,
+    manCooldown: 0,
+    manIdle: 0,
   };
 }
 
@@ -299,6 +309,16 @@ export interface Soldier {
   assists: number;
   /** Its enemies' part in its present life — hit points taken off it, solid whiteouts dosed — for the assist at its death. Emptied at every spawn and at death. */
   ledger: Contribution[];
+
+  // ----------------------------------------- appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * What it mans: an entity with seats (an MG nest, a mortar pit; later a vehicle), -1 none. Seated, its command
+   * drives the seat's control instead of its legs and hands (sim/seats/seats.ts): it stands where the seat is, a
+   * body in the world, and its own item waits in hand, unused.
+   */
+  seat: number;
+  /** Which of that entity's seats (-1: none). */
+  seatIndex: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -639,6 +659,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     actor: actor.id,
     assists: 0,
     ledger: [],
+    seat: -1,
+    seatIndex: -1,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);
