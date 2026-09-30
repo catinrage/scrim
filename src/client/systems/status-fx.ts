@@ -197,7 +197,7 @@ export function statusFxSystem(): ClientSystem {
         b.lastX = pose.x;
         b.lastY = pose.y;
         if (!s.alive || dt <= 0 || s.status.length === 0) continue;
-        const seen = s.id === ctx.localId || (me !== undefined && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
+        const seen = s.id === ctx.localId || (me !== undefined && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
         const top = TOP - CROUCH_DROP * s.crouch;
         for (const inst of s.status) {
           const look = statusLookOf(inst.id)?.body;
@@ -219,7 +219,7 @@ export function statusFxSystem(): ClientSystem {
         if (b && b.lit > 0.01) out.lights.add(b.light);
         // Night vision's lenses by night: a green spark at the brow that reads at play zoom.
         if (!s.alive || dark < 0.2 || wornKit(s, kit)[2]! < 0.05) continue;
-        if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s))) continue;
+        if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) continue;
         frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
         const g = kit[2]! * dark * (kit[1]! - 1);
         const fx = Math.cos(pose.angle);

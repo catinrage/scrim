@@ -453,6 +453,35 @@ export interface SimEventMap {
    * another's spacing); (x, y) the spot. Nothing started.
    */
   deployRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // appended (Phase 4: the laser rifle, sim/items/beam.ts)
+  /**
+   * A tick of a beam (`item`: a laser rifle's) that `soldierId` fires: one stretch of it, from (x0, y0, z0) — the
+   * muzzle, or (`hop` ≥ 1) the portal it came out of — to (x1, y1, z1), where it ends (`end`): "wall" (a solid's face
+   * or top, its outward normal nx, ny, nz, its `surface`), "floor", "body" (`targetId`: a soldier or a dummy — or a
+   * raised riot shield's plate, `targetId` its bearer's), "portal" (into one: the next stretch comes out of its other
+   * end), "range" (it ran out in the air). `pulse`: what it is on took a pulse this tick; `burning`: it set it
+   * burning. A beam that is on is an event every tick; a soldier's beam missing a tick is off.
+   */
+  beam: {
+    soldierId: number;
+    item: string;
+    x0: number;
+    y0: number;
+    z0: number;
+    x1: number;
+    y1: number;
+    z1: number;
+    hop: number;
+    end: "wall" | "floor" | "body" | "portal" | "range";
+    targetId: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    surface: Surface;
+    pulse: boolean;
+    burning: boolean;
+    mountId?: number;
+  };
 }
 
 export type SimEventType = keyof SimEventMap;

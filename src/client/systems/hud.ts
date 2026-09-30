@@ -24,7 +24,7 @@ export function listenerFor(ctx: ClientContext): Listener {
       return me ? { x: me.x, y: me.y } : null;
     },
     canSee: (x, y, z) => ctx.visibility.canSee(x, y, z),
-    canSeeSoldier: (x, y, eyeZ) => ctx.visibility.canSeeSoldier(x, y, eyeZ),
+    canSeeSoldier: (x, y, eyeZ, id) => ctx.visibility.canSeeSoldier(x, y, eyeZ, id),
   };
 }
 
