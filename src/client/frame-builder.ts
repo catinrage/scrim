@@ -18,6 +18,7 @@ import type {
   WeatherView,
   WindowView,
   MeltView,
+  GasView,
 } from "../render/frame";
 import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
@@ -134,6 +135,9 @@ export interface DrawLists {
   // appended (the fix round: heat melts the snow)
   /** Heat on the snow this frame (client/systems/snow-melt.ts fills it; render/melt.ts draws it). */
   melt: MeltView;
+  // appended (the gas round)
+  /** Toxic clouds drawn as volumes this frame (client/systems/area-gas.ts fills it; render/gas.ts draws it). */
+  gases: GasView[];
   /**
    * The top (m) of the highest overhead entity drawn this frame (EntityDraw.overhead: a palm's crown, an awning,
    * the roof layer; -Infinity: none), raised by whoever draws one: the particles above it are drawn over the
@@ -211,6 +215,7 @@ export class FrameBuilder {
       weather: clearWeatherView(),
       overheadTop: -Infinity,
       melt: { clock: 0, any: false, clear: false, stamps: [] },
+      gases: [],
     };
   }
 
@@ -223,6 +228,7 @@ export class FrameBuilder {
     L.overheadTop = -Infinity;
     L.melt.stamps.length = 0;
     L.melt.clear = false;
+    L.gases.length = 0;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -251,6 +257,7 @@ export class FrameBuilder {
       post: L.post,
       weather: L.weather,
       melt: L.melt,
+      gases: L.gases,
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;

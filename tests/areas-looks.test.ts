@@ -5,7 +5,7 @@
  * Flames), a glow for the bloom,
  * one shadowed flickering light, heat haze and — once — a scorch, only where
  * it floods (never past a wall), as strong as the sim says it burns; a gas
- * cloud its wisps (lit Gas) inside its flood; a flare a red light and its
+ * cloud one thin volume (FrameView.gases) inside its flood; a flare a red light and its
  * core; embers, smoke, tendrils and sparks rise over time; a zone and a
  * smoke cloud nothing here. What the system keeps goes with its area.
  */
@@ -153,16 +153,28 @@ describe("area looks", () => {
     expect(view.lights).toHaveLength(0);
   });
 
-  test("a gas cloud: its wisps (lit Gas) inside its flood, tendrils rolling off it over time", () => {
+  test("a gas cloud: one thin volume, its extent and flood (never past the wall) — no sprites, over time neither", () => {
     const { h, build, tick, start } = setup();
     const g = start("gas", 6, 2.5);
     g.age = 4;
     const view = build();
-    const wisps = drawnOf(view.lit, LIT_KIND.Gas);
-    expect(wisps.length).toBe(areaLookOf("gas").gas!.wisps);
-    expect(wisps.every((p) => p.y < 4)).toBe(true);
+    const look = areaLookOf("gas").gas!;
+    expect(view.gases).toHaveLength(1);
+    const v = view.gases![0]!;
+    expect(v).toMatchObject({ x: g.x, y: g.y, color: look.color, opacity: look.opacity, ground: 0 });
+    expect(v.radius).toBeGreaterThan(2);
+    expect(v.density).toBeGreaterThan(0.5);
+    // Its flood stops at the wall along y = 4: no tile of it lies past the wall.
+    const f = v.flood!;
+    for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) if ((f.rows[j]! >> i) & 1) expect(f.y0 + j).toBeLessThan(4);
+    expect(drawnOf(view.lit, LIT_KIND.Gas)).toHaveLength(0);
     tick(2);
-    expect(kinds(h.ctx.lit).get(LIT_KIND.Gas) ?? 0).toBeGreaterThan(0);
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Gas) ?? 0).toBe(0);
+    // Thinning at its end, then gone.
+    g.age = g.duration - 0.5;
+    expect(build().gases![0]!.density).toBeLessThan(v.density);
+    g.age = g.duration + 1;
+    expect(build().gases).toHaveLength(0);
   });
 
   test("a flare: a red shadowed light, its core, its glow and its smoke; sparks over time", () => {
@@ -194,7 +206,7 @@ describe("area looks", () => {
     expect(held()).toBeGreaterThan(0);
     endArea(h.ctx.sim, f, "removed");
     expect(held()).toBe(0);
-    const g = start("gas", 6, 6.5);
+    const g = start("flare", 6, 6.5);
     g.age = 3;
     tick(1);
     expect(held()).toBeGreaterThan(0);

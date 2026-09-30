@@ -1,8 +1,8 @@
 /**
  * The `areas` client system (foundation P5, F5): what the world's areas show,
  * by their looks (client/looks/area-looks.ts): a burning pool's flames,
- * embers, smoke, haze, light and scorch (area-fire.ts), a toxic cloud's wisps
- * (area-gas.ts), a flare's core, sparks, smoke and light (area-flare.ts); a
+ * embers, smoke, haze, light and scorch (area-fire.ts), a toxic cloud's volume
+ * (area-gas.ts: FrameView.gases), a flare's core, sparks, smoke and light (area-flare.ts); a
  * smoke grenade's cloud is the effects' (effects-clouds.ts), a zone nothing.
  * Every frame it steps what they emit over time (pool particles) and draws
  * what they are now (per-frame particles, lights, haze); an area is never
@@ -26,7 +26,7 @@ import type { ClientContext, ClientSystem } from "../system";
 import { AreaEnv } from "./area-env";
 import { drawFire, scorchFire, stepFire } from "./area-fire";
 import { drawFlare, stepFlare } from "./area-flare";
-import { drawGas, stepGas } from "./area-gas";
+import { drawGas } from "./area-gas";
 
 /** What `__echo.ext.areas.add` takes: where, which definition (default: a smoke cloud), whose, and any of the record's fields. */
 export interface AreaSpec extends AreaFields {
@@ -90,7 +90,6 @@ export function areasSystem(): ClientSystem {
       for (const a of ctx.sim.world.all(AREA)) {
         const look = areaLookOf(a.def);
         if (look.fire) stepFire(env, a, look.fire, frame.dt);
-        else if (look.gas) stepGas(env, a, look.gas, frame.dt);
         else if (look.flare) stepFlare(env, a, look.flare, frame.dt);
       }
     },
@@ -106,7 +105,7 @@ export function areasSystem(): ClientSystem {
         if (look.fire) {
           n = drawFire(env, a, look.fire, out);
           scorchFire(env, a, look.fire, out);
-        } else if (look.gas) n = drawGas(env, a, look.gas);
+        } else if (look.gas) n = drawGas(env, a, look.gas, out);
         else if (look.flare) n = drawFlare(env, a, look.flare, out);
         if (n > 0) drawn.areas++;
         drawn.particles += n;
