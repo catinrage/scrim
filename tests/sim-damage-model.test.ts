@@ -17,7 +17,7 @@ import { addGrenade, dummies } from "./world-fixtures";
 if (!PROFILES.has("test-plated")) PROFILES.add({ id: "test-plated", scale: { gas: 0, explosive: 1.5 }, threshold: 5 });
 
 describe("damage types and profiles (content)", () => {
-  test("the eleven kinds of damage (the blade appended by Phase 4's melee), registered after the items", () => {
+  test("the twelve kinds of damage (the blade appended by Phase 4's melee, shock by the taser), registered after the items", () => {
     expect(DAMAGE_TYPES.all.filter((t) => !t.id.startsWith("test-")).map((t) => t.id)).toEqual([
       "bullet",
       "pellet",
@@ -30,6 +30,7 @@ describe("damage types and profiles (content)", () => {
       "fall",
       "bleed",
       "blade",
+      "shock",
     ]);
     expect(CONTENT_REGISTRIES.map((r) => r.what).slice(0, 5)).toEqual(["category", "ammo", "item", "damage type", "resistance profile"]);
   });

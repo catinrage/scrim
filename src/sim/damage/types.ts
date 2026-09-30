@@ -175,6 +175,16 @@ export interface StatusDef {
   // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
   /** Its bearer shows in the dark while it lasts (burning): seen past the dark-sight range. */
   readonly glows?: boolean;
+  // appended (Phase 4: the taser's stun, sim/damage/status.ts `isHeld`)
+  /**
+   * It holds its bearer while it lasts (a taser's stun): a soldier drops to its knees and brakes to a stop; it neither
+   * steers, turns nor uses its hands — their timers wait — whatever its commands say (sim/sim.ts `stepHeld`).
+   */
+  readonly holds?: boolean;
+  /** While it lasts, doses of these statuses do nothing (a stun cannot be dosed again while it runs, nor while its bearer is numb after it). */
+  readonly blocks?: readonly StatusId[];
+  /** As it ends by fading, its bearer gets `status` held `hold` s (a stun leaves it numb: sim/damage/status-phase.ts). */
+  readonly then?: { readonly status: StatusId; readonly hold: number };
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */

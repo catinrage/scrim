@@ -40,11 +40,15 @@ export interface Armoury {
   readonly charger: ItemInstance | null;
   /** When a gun of its own is in hand (usable or not), how many of `guns` rank above it; else -1. */
   readonly inHand: number;
+  // appended (Phase 4: the taser)
+  /** An item whose Fire stuns (its hints' `stuns`: a taser) it can fire or reload: never one of `guns` (sim/bot-stun.ts). */
+  readonly stunner: ItemInstance | null;
 }
 
 export function armoury(s: Soldier, rules: SimRules): Armoury {
   const guns: ItemInstance[] = [];
   let blade: ItemInstance | null = null;
+  let stunner: ItemInstance | null = null;
   let inHand = -1;
   for (const category of BEST) {
     for (const it of inCategory(s, CATEGORIES.get(category).index)) {
@@ -55,13 +59,21 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
         if (carried(it, rules)) blade ??= it;
         continue;
       }
+      // A stunning item (a taser) is taken up for its stun alone (sim/bot-stun.ts), never as a gun.
+      if (def.bot.stuns !== undefined) {
+        if (usable(it, def, rules)) stunner ??= it;
+        continue;
+      }
       if (it.uid === s.hand) inHand = guns.length;
-      if (carried(it, rules) && (!def.ammo || it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo)) guns.push(it);
+      if (usable(it, def, rules)) guns.push(it);
     }
   }
   const charger = blade && hintsOf(ITEMS.get(blade.def)).charge !== undefined ? blade : null;
-  return { guns, blade, inHand, charger };
+  return { guns, blade, inHand, charger, stunner };
 }
+
+/** A gun it can use: carried, and with rounds in it or to load (or infinite ammo). */
+const usable = (it: ItemInstance, def: ItemDef, rules: SimRules): boolean => carried(it, rules) && (!def.ammo || it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo);
 
 /** Share of its charge distance a bot already charging keeps its blade within (it does not flap at the edge). */
 export const CHARGE_KEEP = 1.4;

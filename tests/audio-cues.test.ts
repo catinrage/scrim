@@ -90,6 +90,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   vehicleCrash: { entityId: 60, def: "humvee", x: 15, y: 5, speed: 9, what: "wall", with: -1 },
   vehicleWrecked: { entityId: 60, def: "humvee", x: 15, y: 5, angle: 0, by: ME, source: "rpg7" },
   stream: { soldierId: BOT, item: "flamethrower", x: 15.5, y: 5, z: 1.2, angle: 0, land: 8, reach: 8, end: "ground", ex: 23.5, ey: 5, ez: 0, nx: 0, ny: 0, nz: 1, fuel: 120, patch: false },
+  tase: { soldierId: ME, targetId: 2, item: "taser", x: 4, y: 5, z: 1.1, hold: 3, probes: true },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -177,6 +178,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   vehicleWrecked: ["wreck"],
   // A flamethrower's pulse: its roar is a loop (audio/stream-loops.ts), its shot silent.
   stream: [],
+  tase: ["taser"],
 };
 
 describe("sim events → sound cues", () => {

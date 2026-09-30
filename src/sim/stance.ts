@@ -74,14 +74,15 @@ export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s)
 /**
  * One tick of a living soldier's stance, before it moves: toward crouched
  * while Crouch is held, toward standing when not, its crouch's time end to end.
- * The button going down or up emits `stance`.
+ * The button going down or up emits `stance`. `down`: it goes down whatever
+ * its button says (a stun drops it to its knees: sim/sim.ts `stepHeld`).
  */
-export function stepStance(ctx: SimContext, s: Soldier, cmd: Command): void {
+export function stepStance(ctx: SimContext, s: Soldier, cmd: Command, down = false): void {
   const want = hasButton(cmd.buttons, BUTTON.Crouch);
   if (want !== hasButton(s.buttons, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / stanceOf(s).crouch.time;
   // Planting something (a deploy's channel: a mine in the dirt, a box on a wall's foot) is done kneeling (Phase 5).
-  s.crouch = want || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  s.crouch = want || down || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
 }
 
 /** It kneels whatever its button says: planting a deployable (sim/items/deploy.ts: the channel of a deploy action). */

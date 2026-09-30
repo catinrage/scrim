@@ -45,6 +45,7 @@ import type { MineDef } from "../deployables/types";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
+import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -130,6 +131,10 @@ export const VEHICLES = new Registry<VehicleDef>("vehicle").add(...VEHICLE_DEFS)
 AMMO.add(...FIRE_GAS_AMMO);
 ITEMS.add(...FIRE_GAS_ITEMS);
 PROJECTILES.add(...FIRE_GAS_PROJECTILES);
+// appended (Phase 4: the taser, content/taser.ts): its cartridge, the taser, its probes
+AMMO.add(...TASER_AMMO);
+ITEMS.add(...TASER_ITEMS);
+PROJECTILES.add(...TASER_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES] as const;

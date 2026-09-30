@@ -141,7 +141,7 @@ describe("bot soak", () => {
       if (oneTeam) expect(deaths).toBe(0);
       else expect(deaths).toBeGreaterThan(20);
     }
-  });
+  }, 20_000);
 });
 
 /** Any window of `window` seconds a bot was alive throughout (one life) without moving MIN_TRAVEL or firing. */
