@@ -7,6 +7,7 @@
  * (tests/registries.test.ts).
  */
 import { ENTITY_VS } from "./entity-common";
+import { SOLDIER_PASS_FS } from "./entity-soldier";
 import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
 import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
 import { PORTAL_ENTITY_SHADERS } from "./entities-portal";
@@ -29,6 +30,13 @@ export type EntityShaderId = keyof typeof ENTITY_SHADERS;
  * Entity looks built only when first drawn, never pre-warmed in the background (render/renderer-programs.ts): the
  * programs with the model atlas's custom parts, which no shipped item is drawn with (client/looks/model-custom.ts).
  */
+/**
+ * Entity looks drawn in passes (render/body-scratch.ts): the passes before the look's own, each handing the body's
+ * surface on to the next through the body scratch (load performance: the whole soldier in one program took minutes
+ * to compile on Windows). The look's own program is the last pass.
+ */
+export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly string[]>>> = { soldier: SOLDIER_PASS_FS.slice(0, -1) };
+
 export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom"]);
 
 export { ENTITY_VS };

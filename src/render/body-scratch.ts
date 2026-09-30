@@ -1,0 +1,127 @@
+/**
+ * The body scratch (load performance): a body drawn in passes — the soldier, SOLDIER_PASS_STARTS in
+ * glsl/entity-soldier.ts, because the whole soldier in one program took FXC, ANGLE's D3D compiler, minutes — hands
+ * its layered surface from one pass to the next here: two RGBA32F texture arrays of four layers (the surface's
+ * floats exactly: glsl/body-scratch.ts), used in turn, each as big as the largest body drawn so far (a pass draws
+ * only its body's own pixels into it: `begin` shifts the viewport so the body's box starts at the scratch's origin).
+ */
+import type { CameraView, EntityDraw } from "./frame";
+import type { GL } from "./gl";
+
+/** A pixel box in a target: x0, y0 (bottom left, GL's window origin) and its size. */
+export interface PixelBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Room round a body's projected quad (pixels): the rasteriser's rounding never reaches outside it. */
+const MARGIN = 2;
+const LAYERS = 4;
+
+/**
+ * The pixels entity `e`'s quad covers in a target of w × h pixels (the entity vertex shader's projection:
+ * glsl/common.ts projectWorld), grown by MARGIN and clipped to the target; null when it misses it.
+ */
+export function quadPixels(e: EntityDraw, cam: CameraView, aspect: number, w: number, h: number, out: PixelBox): PixelBox | null {
+  const halfH = cam.viewHeight / 2;
+  const halfW = halfH * aspect;
+  const k = cam.height / (cam.height - e.z);
+  const c = Math.cos(e.rot);
+  const s = Math.sin(e.rot);
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const lx = (i & 1 ? 1 : -1) * e.hw;
+    const ly = (i & 2 ? 1 : -1) * e.hh;
+    const wx = e.x + c * lx - s * ly;
+    const wy = e.y + s * lx + c * ly;
+    const sx = ((((wx - cam.x) * k) / halfW + 1) / 2) * w;
+    const sy = ((-((wy - cam.y) * k) / halfH + 1) / 2) * h;
+    x0 = Math.min(x0, sx);
+    y0 = Math.min(y0, sy);
+    x1 = Math.max(x1, sx);
+    y1 = Math.max(y1, sy);
+  }
+  const bx0 = Math.max(0, Math.floor(x0) - MARGIN);
+  const by0 = Math.max(0, Math.floor(y0) - MARGIN);
+  const bx1 = Math.min(w, Math.ceil(x1) + MARGIN);
+  const by1 = Math.min(h, Math.ceil(y1) + MARGIN);
+  if (bx1 <= bx0 || by1 <= by0) return null;
+  out.x = bx0;
+  out.y = by0;
+  out.w = bx1 - bx0;
+  out.h = by1 - by0;
+  return out;
+}
+
+export class BodyScratch {
+  private readonly textures: WebGLTexture[] = [];
+  private readonly fbos: WebGLFramebuffer[] = [];
+  private width = 0;
+  private height = 0;
+
+  constructor(private readonly gl: GL) {}
+
+  /** Scratch `k` (0 or 1): its texture array (four layers). */
+  texture(k: number): WebGLTexture {
+    return this.textures[k]!;
+  }
+
+  /**
+   * Draw into scratch `k` a body whose pixels in the target (tw × th) are `box`: its framebuffer bound, the viewport
+   * shifted so the box starts at the scratch's origin, the box cleared (scissored). The caller draws, then `end`s.
+   */
+  begin(k: number, box: PixelBox, tw: number, th: number): void {
+    const { gl } = this;
+    this.ensure(box.w, box.h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[k]!);
+    gl.viewport(-box.x, -box.y, tw, th);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, box.w, box.h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 1);
+  }
+
+  end(): void {
+    this.gl.disable(this.gl.SCISSOR_TEST);
+  }
+
+  /** Grow both scratches to at least w × h (never shrinks). */
+  private ensure(w: number, h: number): void {
+    if (w <= this.width && h <= this.height) return;
+    const { gl } = this;
+    const nw = Math.max(this.width, 64, 1 << Math.ceil(Math.log2(w)));
+    const nh = Math.max(this.height, 64, 1 << Math.ceil(Math.log2(h)));
+    for (const t of this.textures) gl.deleteTexture(t);
+    for (const f of this.fbos) gl.deleteFramebuffer(f);
+    this.textures.length = 0;
+    this.fbos.length = 0;
+    for (let k = 0; k < 2; k++) {
+      const tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA32F, nw, nh, LAYERS, 0, gl.RGBA, gl.FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const fbo = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      const buffers: number[] = [];
+      for (let layer = 0; layer < LAYERS; layer++) {
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + layer, tex, 0, layer);
+        buffers.push(gl.COLOR_ATTACHMENT0 + layer);
+      }
+      // (RGBA32F colour attachments: EXT_color_buffer_float, which the renderer requires. No status query: it would
+      // wait for every program being compiled.)
+      gl.drawBuffers(buffers);
+      this.textures.push(tex);
+      this.fbos.push(fbo);
+    }
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+    this.width = nw;
+    this.height = nh;
+  }
+}

@@ -41,7 +41,7 @@ uniform vec4 uP[4];
 uniform vec4 uExtra[16];
 in vec2 vLocal;
 in vec2 vWorld;
-out vec4 outColor;
+layout(location = 0) out vec4 outColor;
 
 /** A layered surface: albedo, local normal, emission, specular, gloss, coverage, height above the quad. */
 struct Surf { vec3 alb; vec3 n; vec3 emi; float spec; float gloss; float a; float h; };

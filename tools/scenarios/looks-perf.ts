@@ -14,7 +14,7 @@
 import type { Page } from "playwright-core";
 import { ENTITY_VS } from "../../src/render/glsl/entity-common";
 import { MODEL_FS } from "../../src/render/glsl/entity-model";
-import { SOLDIER_FS } from "../../src/render/glsl/entity-soldier";
+import { SOLDIER_WHOLE_FS as SOLDIER_FS } from "../../src/render/glsl/entity-soldier";
 import { withoutWeather } from "../../src/render/weather-free";
 import { run, type Scenario } from "./common";
 import { look, studio } from "./looks-kit";
