@@ -192,8 +192,12 @@ run in parallel.
   `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
   for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
   `bun tools/crowd.ts`)
-- [ ] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
-  finding): clip it at walls like the rest of a blast, and tone it down
+- [x] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
+  finding): clip it at walls like the rest of a blast, and tone it down (every payload's fireball: fire — its balls,
+  licks and heart flash — is cut at a wall at any height, over a wall's top only a thin lip, `glsl/wall-cut.ts`
+  `fireCutNear`; its balls and licks never drift past a wall, above its top neither, `effects-blasts.ts`
+  `fireWithin`; its ring on the floor is cut too; the balls burn orange with yellow hearts, not white; sizes per
+  payload kept; test in `smoke-walls.test.ts`)
 - [x] Moonlight (F1 › Light, 0–100 %, default today's night): scales the moon and the night sky's ambient (the day
   untouched, dusk and dawn blend; a faint starlight at 0, where lamps, flashlights, fires, flares and flashes carry
   the world; night vision amplifies a moonless night back to a full moon's picture). Fair: `rules.gloom` makes a
