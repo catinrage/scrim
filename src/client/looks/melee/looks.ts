@@ -25,7 +25,7 @@ export const MACHETE_LOOK: ItemLook = {
   reload: "none",
   fire: "melee",
   swing: "machete",
-  trail: { color: [2.6, 2.7, 2.9], width: 0.022, life: 0.16 },
+  trail: { color: [3.2, 3.3, 3.6], width: 0.03, life: 0.2 },
   sound: { draw: "blade", clatter: 0.85, swing: "machete" },
   icon: "machete",
 };
@@ -34,9 +34,9 @@ export const CHAINSAW_LOOK: ItemLook = {
   id: "chainsaw",
   model: "chainsaw",
   hold: "saw",
-  reload: "mag-rifle",
+  reload: "refuel",
   fire: "saw",
-  saw: { exhaust: [5, 16], shake: 0.012, chain: 14 },
+  saw: { exhaust: [6, 18], shake: 0.016, chain: 14, can: "gas-can" },
   sound: { draw: "rifle", clatter: 1.4, reload: { light: 0.4, bolt: "handle" }, engine: { idle: 42, full: 138, scream: 1250, gain: 0.34 } },
   icon: "chainsaw",
 };

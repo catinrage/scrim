@@ -7,6 +7,7 @@
 import type { SystemFactory } from "../system";
 import { areasSystem } from "./areas";
 import { effectsSystem } from "./effects";
+import { meleeFxSystem } from "./melee-fx";
 import { projectilesSystem } from "./projectiles";
 import { deployablesSystem } from "./deployables";
 import { flaresSystem } from "./flares";
@@ -15,4 +16,4 @@ import { flaresSystem } from "./flares";
  * The effects, then what shows round projectiles without a grenade look (foundation P4: a rocket's flame, light and
  * smoke; glints), then the areas (P5), then the deployables (Phase 5: mines, satchels) and what burns (flares).
  */
-export const EFFECTS_SYSTEMS: readonly SystemFactory[] = [effectsSystem, projectilesSystem, areasSystem, deployablesSystem, flaresSystem];
+export const EFFECTS_SYSTEMS: readonly SystemFactory[] = [effectsSystem, projectilesSystem, areasSystem, deployablesSystem, flaresSystem, meleeFxSystem];

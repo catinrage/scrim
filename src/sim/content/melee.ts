@@ -88,8 +88,8 @@ export const CHAINSAW: ItemDef = {
   fire: CUT,
   // 3.2 rad/s: a heavy half turn takes a second.
   turnRate: 3.2,
-  // Bots charge in and hold the throttle open from 1.35 m.
-  bot: { range: 0, fireRange: 60, burst: [40, 80], role: "fight", reach: 1.35 },
+  // Within 7 m a bot takes it up over its guns and charges, the throttle open; it cuts from 1.35 m.
+  bot: { range: 0, fireRange: 60, burst: [40, 80], role: "fight", reach: 1.35, charge: 7 },
 };
 
 /** The shield's bash: a shove with the plate, 1.1 m past the body's edge, 0.9 rad either side, a second apart. */

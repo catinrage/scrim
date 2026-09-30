@@ -45,7 +45,7 @@ function fireStylesFor(def: ItemDef): string[] {
 /** The reload styles an item's ReloadDef can be dressed in. */
 function reloadStylesFor(def: ItemDef): string[] {
   const kind = reloadOf(def).kind;
-  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle"];
+  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle", "refuel"];
   if (kind === "shell") return ["shell-tube"];
   return ["none"];
 }

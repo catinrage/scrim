@@ -1466,6 +1466,22 @@ style, sound look or loop, icon, renderer.
 | Portal gun | heavy def: `projectile` (`portal-bolt`) on Fire (blue) and on Alt (orange); payload `portal` | **new code**: the `portal` kind (a pair per owner on wall faces) and one `transit` query consulted by soldier movement, the bounce and ballistic motions and hitscan lines (two hops at most); bots do not path through portals | — | a portal renderer on the face (a swirling rim, not a view through), a light, a whoosh |
 | Riot shield | equipment, worn `arm`, `raisedWith` secondary and melee (a primary or heavy lowers it); passive `block` { arc 1.2 rad; bullets, pellets, melee × 0; explosive × 0.4 }; `Gadget` = bash (melee, heavy, a `dazed` dose); 6 kg | the passive block in `applyDamage`: a blocked blow becomes an `impact` on the shield (metal), not a `hit` | melee, dazed | shield-pistol hold, a shield model as a worn part, sparks on it, a bash style |
 
+*Landed (the machete, the chainsaw, the riot shield: `content/melee.ts`, `sim/melee/`; ROADMAP Phase 4)*, as the rows
+say, with these differences. `MeleeAction` appended `cleave` (every body in the arc), `windup` (a committed channel
+before the blow: `busy` "melee"; the behaviour's `finish` strikes), `daze`, `push` and `heard` (bots' hearing, from the
+`melee` event); a `pulse` action (the chainsaw) runs through the trigger gate, a unit of its magazine (fuel) a pulse,
+and `SpinDef.fuel` keeps a dry engine from revving; `ItemDef.turnRate` limits the aim's turn (sim/melee/heft.ts); the
+`blade` damage type carries the bleeding (the knife keeps `melee`). The shield: `Passive.block` is a `BlockDef` (its
+arc is a half-angle, 0.96; `hp` 650 in the instance's `mag`, `blast` 0.4, `low` 0.3, `reach` 0.45, `speed` 0.8);
+rounds meet the plate *in their line* (`plateAlong`, sim/melee/shield-plate.ts: its circle and arc, its band of
+heights under the one line rule) and stop there — a `block` event, not an `impact` —, while blows with no line
+(blades, fists, blasts) meet it in `applyDamage` (`guardBlow`); `WornDef` appended `on` (raised as it comes), `lowers`
+(tags that sling it: "two-handed") and `gadget` (the bash, on V — and on Alt only while the item in hand has no Alt of
+its own: `altTaken`). The client: `ItemLook.swing` / `trail` / `saw` / `shield`, the `saw` hold, the `refuel` reload
+style, the `chain` model animation (the spin value the chain's run, the heat its revs: client/barrels.ts), clear
+materials (`MaterialDef.clear`), `RestPose.pitch`; systems `shields` (drawn at the rig's off hand, marks on the
+plate) and `melee-fx`; sounds `audio/engine-loops.ts` and `audio/synth-melee.ts`; scenario `melee`.
+
 ### Phase 5 — explosives, throwables, deployables
 
 | Item | Data | Code | Damage / status | Presentation |

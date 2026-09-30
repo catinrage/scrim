@@ -12,7 +12,7 @@ import type { SimEventMap } from "../../sim/events";
 import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
-import { firesPellets } from "../looks";
+import { firesPellets, strikesOnAndOn } from "../looks";
 import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
 import { holeStamps } from "./effects-wall-marks";
@@ -56,6 +56,8 @@ function wallMarksAlive(fx: FxEnv): number[] {
 /** A bullet (or a knife) struck a wall face or the floor: shown when its tracer gets there (FxEnv.whenTracerArrives). */
 export function onImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
   fx.count("impact");
+  // A saw's teeth on a wall every pulse are a stream of sparks of their own (client/systems/melee-fx.ts).
+  if (strikesOnAndOn(e.weapon)) return;
   fx.whenTracerArrives(e.soldierId, e.weapon, e.x, e.y, () => showImpact(fx, e));
 }
 
@@ -186,6 +188,8 @@ function floorImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void
  */
 export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   fx.count("hit");
+  // A saw in a body every pulse is a spray of its own (client/systems/melee-fx.ts).
+  if (strikesOnAndOn(e.source)) return;
   // Where the body stood as the round went through it: the spray leaves its far side.
   const body = e.targetKind === "soldier" ? fx.ctx.sim.soldier(e.targetId) : null;
   const bx = body?.x;
