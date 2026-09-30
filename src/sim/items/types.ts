@@ -516,7 +516,10 @@ export interface ItemMode {
   readonly plate?: PlateStance;
 }
 
-/** The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision), 2 the arm (unused: a riot shield is held, ItemDef.shield). */
+/**
+ * The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision or thermal goggles: one
+ * of them — taking one swaps the other out), 2 the arm (unused: a riot shield is held, ItemDef.shield).
+ */
 export const WORN_SLOTS = ["face", "eyes", "arm"] as const;
 export type WornSlot = (typeof WORN_SLOTS)[number];
 
@@ -539,6 +542,12 @@ export interface Passive {
   // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
   /** Its wearer sees in the dark while it is on (night vision): no dark-sight range limits it. */
   readonly darkSight?: boolean;
+  // appended (thermal goggles: sim/thermal-sight.ts)
+  /**
+   * Its wearer sees heat while it is on (thermal goggles): smoke hides nothing from it — its own eyes, a bot's, its
+   * team's sight —, walls still do; the client draws the thermal view.
+   */
+  readonly thermal?: boolean;
 }
 
 /**
