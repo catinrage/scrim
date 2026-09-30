@@ -618,9 +618,11 @@ run in parallel.
   `drone`). Not yet: a bot pilot, the feed post's cost measured
 
 ### Phase 8 — Vehicles
-- [ ] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage
-  states), physics and collisions, enter/exit and seat switching, driving camera, burning wrecks
-- [ ] Car and pickup · Humvee with an M2 gunner turret · tank (cannon + coaxial MG)
+- [x] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage
+  states), physics and collisions, enter/exit and seat switching, driving camera, burning wrecks — the `vehicle` kind
+  driven by its `VehicleDef` (a `wheeled` drive; a tracked one comes with the tank) ([tracks/vehicles.md](tracks/vehicles.md))
+- [ ] Car and pickup · Humvee with an M2 gunner turret · tank (cannon + coaxial MG) — the pickup (a civilian's faded
+  paint or a technical's) and the Humvee with its M2 gunner have landed; the tank is next
 - [ ] Anti-tank balance: small arms chip, AT weapons kill; bots driving (road graph) and gunning
 
 ### Phase 9 — Integration
