@@ -11,6 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { createPost } from "../src/client/post";
+import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { sightAlong } from "../src/client/sight";
 import { smokeDisc } from "../src/client/sight-carve";
 import { FLOOD_EDGE, floodSoft } from "../src/client/smoke-flood";
@@ -159,6 +160,26 @@ describe("a blast's look at a wall", () => {
       }
     }
     expect(near).toBeGreaterThan(30);
+    expect(past).toBe(0);
+  });
+
+  test("a rocket's blast high on a wall: its fireball stays on its side at any height, above the wall's top too", () => {
+    const h = harness({ map: CORRIDORS, glow: 3000, lit: 3000 });
+    h.emit("explode", { grenadeId: 98, ownerId: -1, x: 4.5, y: 3.8, z: 1.5, radius: 4.5, def: "rpg-rocket" });
+    let past = 0;
+    let high = 0;
+    for (let i = 0; i < 60; i++) {
+      h.tick(1 / 60);
+      for (const [pool, kind] of [[h.ctx.lit, LIT_KIND.Fire], [h.ctx.glow, GLOW_KIND.Flame]] as const) {
+        for (let j = 0; j < pool.count; j++) {
+          const p = pool.peek(j)!;
+          if (p.kind !== kind) continue;
+          if (p.z > 2.2) high++;
+          if (p.y >= 4) past++;
+        }
+      }
+    }
+    expect(high).toBeGreaterThan(20);
     expect(past).toBe(0);
   });
 });
