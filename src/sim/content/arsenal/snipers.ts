@@ -10,19 +10,21 @@
  *   34 is an M4's 33), and a round through a body's centre deals ×1.25, as
  *   CS2's stomach does. So the AWP (115) kills an unarmoured soldier through
  *   the centre and the body (a graze, 86, does not); the SSG 08 (88) and the
- *   auto-snipers (80) only through the centre, the SSG out to ~60 m, the
+ *   auto-snipers (80) only through the centre, the SSG out to ~35 m, the
  *   auto-snipers only point-blank (their falloff takes the 80 under it): two
  *   taps, as in CS2. Against kevlar, CS2's armour penetration (`armourPierce`,
  *   the share that goes through to health): the AWP's 97.5 % still kills
  *   through the body; the SSG 08's 85 % and the auto-snipers' 82.5 % lose a
  *   little to it.
- * - **Falloff**: CS2's range modifier per 500 units (12.7 m) as a share per
- *   10 m (0.99 → 0.992, 0.98 → 0.984).
- * - **Speed**: CS2's movement speed × 0.02 m/s (the knife's 250 is 5 m/s):
- *   the SSG 08 is the fast one (230 → 4.6), the AWP the slow one (200 → 4.0,
- *   and at 6.5 kg a whole kit is just past the 8 kg allowance). Scoped, the
- *   AWP keeps half its speed and the auto-snipers 0.56 (CS2's 100 and 120);
- *   the SSG 08 runs scoped as fast as not.
+ * - **Falloff**: CS2's range modifier through the families' one conversion
+ *   (./cs2.ts: ^1.34 per 10 m, the rifles' scale: 0.99 → 0.987, 0.98 →
+ *   0.973).
+ * - **Speed**: CS2's movement speed through the same conversion (./cs2.ts:
+ *   the knife's 250 is 5 m/s, 0.012 m/s a unit): the SSG 08 is the fast one
+ *   (230 → 4.76), the AWP the slow one (200 → 4.4, and at 6.5 kg a whole kit
+ *   is just past the 8 kg allowance). Scoped, the AWP keeps half its speed
+ *   and the auto-snipers 0.56 (CS2's 100 and 120); the SSG 08 runs scoped as
+ *   fast as not.
  * - **Accuracy**: scoped and still, the bolt-actions are perfect; the
  *   auto-snipers nearly so, their spread and kick growing with every quick
  *   shot (tap them). Unscoped, a sniper is a gamble: its spread starts at
@@ -34,6 +36,7 @@
  *   7.62 × 51 (their penetration: content/arsenal/ammo.ts).
  */
 import type { ItemDef } from "../../items/types";
+import { falloff, speed } from "./cs2";
 
 /** A scope with two levels on Alt (the Longshot's): 1, 2, off — and running scoped as fast as not (the SSG 08). */
 const SCOPE = { kind: "zoom", levels: 2 } as const;
@@ -50,7 +53,7 @@ export const SSG08: ItemDef = {
   category: "primary",
   tags: ["sniper", "bolt"],
   weight: 3.9,
-  runSpeed: 4.6,
+  runSpeed: speed(230),
   drawTime: 1.0,
   stack: 1,
   droppable: true,
@@ -64,7 +67,7 @@ export const SSG08: ItemDef = {
     damageType: "bullet",
     pellets: 1,
     range: 140,
-    falloff: 0.984,
+    falloff: falloff(0.98),
     falloffStart: 0,
     // The scout you can run and gun with: the most forgiving from the hip, half the AWP's moving penalty.
     spread: { base: 0.02, scoped: 0, moving: 0.07, perShot: 0.06, max: 0.16, recovery: 0.45, hip: { perMetre: 0.003, max: 0.12 } },
@@ -84,7 +87,7 @@ export const AWP: ItemDef = {
   category: "primary",
   tags: ["sniper", "bolt"],
   weight: 6.5,
-  runSpeed: 4.0,
+  runSpeed: speed(200),
   drawTime: 1.3,
   stack: 1,
   droppable: true,
@@ -98,7 +101,7 @@ export const AWP: ItemDef = {
     damageType: "bullet",
     pellets: 1,
     range: 150,
-    falloff: 0.992,
+    falloff: falloff(0.99),
     falloffStart: 0,
     // The wildest from the hip (a close shot may land, a far one hardly ever) and on the move; scoped and still, dead on.
     spread: { base: 0.05, scoped: 0, moving: 0.2, perShot: 0.09, max: 0.22, recovery: 0.3, hip: { perMetre: 0.007, max: 0.25 } },
@@ -121,7 +124,7 @@ export const G3SG1: ItemDef = {
   category: "primary",
   tags: ["sniper", "semi-auto"],
   weight: 5.5,
-  runSpeed: 4.3,
+  runSpeed: speed(215),
   drawTime: 1.2,
   stack: 1,
   droppable: true,
@@ -135,7 +138,7 @@ export const G3SG1: ItemDef = {
     damageType: "bullet",
     pellets: 1,
     range: 130,
-    falloff: 0.984,
+    falloff: falloff(0.98),
     falloffStart: 0,
     spread: { base: 0.035, scoped: 0.001, moving: 0.14, perShot: 0.022, max: 0.08, recovery: 0.28, hip: { perMetre: 0.005, max: 0.18 } },
     // The heavier roller-delayed action kicks a touch less than the SCAR's gas piston.
@@ -154,7 +157,7 @@ export const SCAR20: ItemDef = {
   category: "primary",
   tags: ["sniper", "semi-auto"],
   weight: 5.2,
-  runSpeed: 4.3,
+  runSpeed: speed(215),
   drawTime: 1.1,
   stack: 1,
   droppable: true,
@@ -167,7 +170,7 @@ export const SCAR20: ItemDef = {
     damageType: "bullet",
     pellets: 1,
     range: 130,
-    falloff: 0.984,
+    falloff: falloff(0.98),
     falloffStart: 0,
     spread: { base: 0.035, scoped: 0.001, moving: 0.14, perShot: 0.02, max: 0.075, recovery: 0.3, hip: { perMetre: 0.005, max: 0.18 } },
     recoil: [...AUTO_KICK],

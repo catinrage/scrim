@@ -285,11 +285,11 @@ run in parallel.
 
 ### Phase 3 — Guns (CS2-style arsenal)
 - [x] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver — CS2's
-  damage, rates, magazines, reloads, draw and run speeds (4.9 m/s; the Deagle 4.75, the R8 4.6), calibres (9 mm,
+  damage, rates, magazines, reloads, draw and run speeds (4.88 m/s; the Deagle 4.76, the R8 4.64), calibres (9 mm,
   .45, .357 SIG, 5.7, .50 AE, .44 Magnum), range modifiers as falloff per 10 m, its armour penetration
   (`armourPierce`: through kevlar the Five-SeveN and the Tec-9 kill in four body rounds, a Glock in eight). A body's
-  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 12 m and two body hits to
-  35 m; the R8 (86, falloff 0.95) one centre hit to 22 m, but its hammer comes back for 0.4 s before each aimed round
+  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 10 m and two body hits to
+  27 m; the R8 (86, falloff 0.92) one centre hit to 15 m, but its hammer comes back for 0.4 s before each aimed round
   (a charge that goes off as it fills, the model's hammer drawn back with it, its click) — Alt fans it, a round a
   quarter second, wide and wild. The USP-S kills in three body rounds to any range, suppressed (a spark of a flash, no
   light, a faint tracer, a cough 10 dB under a Glock, bots hear it within 10 m); Alt screws its can off or on over
@@ -355,9 +355,9 @@ run in parallel.
   scenarios `arsenal-rifles`, `arsenal-rifles-perf`: the entities pass 0.35 ms at play zoom with six rifles in hand
   and twelve on the floor, as with the Carbine's port)
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
-  and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
-  the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
-  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
+  and speeds; two scope levels each. The AWP (115, .338, 4.4 m/s, 6.5 kg) kills unarmoured through the centre at
+  any range and through the body to 110 m, a graze does not; the SSG 08 (88, .308, 4.76 m/s, forgiving on the move)
+  through the centre out to 35 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
   (`armourPierce`): the AWP's 97.5 % still kills through the body, the SSG 08 and the auto-snipers take two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
   half its speed scoped, the auto-snipers 0.56, the SSG 08 all of it; running scoped still spoils the aim. Bolt-actions work their bolt (a light one and a heavy one: `cycleTone`) and
   reload by it; the G3's reload ends in the HK slap far forward on its cocking tube. Long flashes, bright tracers,
