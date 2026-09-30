@@ -8,7 +8,7 @@
 import { Program, type GL } from "./gl";
 import type { FrameView } from "./frame";
 import { TEX_UNIT } from "./glsl/common";
-import { FULLSCREEN_VS, SCENE_CLEAR_FS, SCENE_FS } from "./glsl/scene";
+import { FULLSCREEN_VS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
 import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
 import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
@@ -72,7 +72,8 @@ export class RendererPrograms implements ProgramRegistry {
   readonly bloomUp: ProgramBuild<Program>;
   readonly composite: ProgramBuild<Program>;
   readonly shock: ProgramBuild<Program>;
-  readonly scene: WeatherPair<Program>;
+  /** The scene, one program per part (glsl/scene-parts.ts): each draws its own surfaces and discards the rest. */
+  readonly scenes: readonly WeatherPair<Program>[];
   readonly glowParticles: WeatherPair<Program>;
   readonly litParticles: WeatherPair<Program>;
   readonly entityPrograms = new Map<EntityShaderId, WeatherPair<Program>>();
@@ -114,7 +115,7 @@ export class RendererPrograms implements ProgramRegistry {
       p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage),
     );
     this.shock = this.request("shock", FULLSCREEN_VS, SHOCK_FS, () => {});
-    this.scene = this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS);
+    this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));
     this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
     this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
     for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
@@ -133,7 +134,7 @@ export class RendererPrograms implements ProgramRegistry {
       return;
     }
     for (const b of this.core) this.builds.want(b);
-    for (const pair of [this.scene, this.litParticles, this.glowParticles, this.entityPrograms.get("soldier"), this.entityPrograms.get("soldier-shadow")]) {
+    for (const pair of [...this.scenes, this.litParticles, this.glowParticles, this.entityPrograms.get("soldier"), this.entityPrograms.get("soldier-shadow")]) {
       pair?.clear.get();
     }
   }
@@ -212,7 +213,8 @@ export class RendererPrograms implements ProgramRegistry {
    * entity in the frame and in its windows' views, the precipitation's (`precip`)? Asks for each missing one.
    */
   weatherReady(view: FrameView, precip: readonly ProgramBuild<Program>[]): boolean {
-    let ok = this.check(this.scene.full);
+    let ok = true;
+    for (const pair of this.scenes) ok = this.check(pair.full) && ok;
     ok = this.check(this.litParticles.full) && ok;
     ok = this.check(this.glowParticles.full) && ok;
     for (const e of view.entities) ok = this.check(this.entityPrograms.get(e.shader)?.full) && ok;

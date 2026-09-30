@@ -30,7 +30,7 @@ import {
   type WeatherSettings,
 } from "../src/client/weather";
 import { clearWeatherView } from "../src/client/frame-builder";
-import { SCENE_CLEAR_FS, SCENE_FS } from "../src/render/glsl/scene";
+import { SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS } from "../src/render/glsl/scene";
 import { weatherOnScene } from "../src/render/weather";
 import { DEFAULT_RULES } from "../src/sim/state";
 import { CLEAR_VISIBILITY } from "../src/sim/weather";
@@ -280,18 +280,22 @@ describe("clear weather costs the scene nothing", () => {
   });
 
   test("the weather-free scene has none of the weather's code; the renderer draws it whenever the weather does not show", async () => {
+    // Every part of the scene (glsl/scene-parts.ts) and the whole scene in one program (perf-debug's).
+    const full = [SCENE_FS, ...SCENE_PART_FS];
+    const clear = [SCENE_CLEAR_FS, ...SCENE_PART_CLEAR_FS];
     for (const call of ["applySnow(", "applyBlowing(", "applyWeatherSurface("]) {
-      expect(SCENE_FS).toContain(call);
-      expect(SCENE_CLEAR_FS).not.toContain(call);
+      for (const fs of full) expect(fs).toContain(call);
+      for (const fs of clear) expect(fs).not.toContain(call);
     }
-    expect(SCENE_CLEAR_FS).toContain("#define NO_WEATHER");
-    expect(SCENE_FS).not.toContain("#define NO_WEATHER");
+    for (const fs of clear) expect(fs).toContain("#define NO_WEATHER");
+    for (const fs of full) expect(fs).not.toContain("#define NO_WEATHER");
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
     // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round).
     expect(renderer).toContain("const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
     expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));");
-    expect(renderer).toContain("programs.weatherFree.pick(programs.scene, this.weatherShows)");
+    expect(renderer).toContain("for (const pair of programs.scenes) {");
+    expect(renderer).toContain("const p = programs.weatherFree.pick(pair, this.weatherShows);");
     const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
-    expect(programs).toContain('this.scene = this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS);');
+    expect(programs).toContain("this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));");
   });
 });

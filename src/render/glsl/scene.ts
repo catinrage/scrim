@@ -16,6 +16,7 @@
  * Owned by the world+light track.
  */
 import { HEADER, NOISE, SDF, WORLD } from "./common";
+import { SCENE_PART, SCENE_PARTS } from "./scene-parts";
 import { FACE_DECALS } from "./face-decals";
 import { LIGHTING } from "./lighting";
 import { MATERIALS } from "./materials";
@@ -40,11 +41,15 @@ void main() {
  * NO_SMOKE_LIGHT the light crossing smoke). The renderer draws the lean one
  * whenever the weather leaves nothing to draw and no light crosses smoke, so
  * those cost the scene nothing (render/weather-free.ts).
+ *
+ * \`part\`: the scene part this program draws (scene-parts.ts SCENE_PART: it discards every other pixel and holds only
+ * its own materials), or -1 for the whole scene in one program (a debug variant: perf-debug's patched scene).
  */
-export function sceneFs(weather: boolean): string {
+export function sceneFs(weather: boolean, part = -1): string {
   const call = (c: string) => (weather ? c : "");
   return /* glsl */ `${HEADER}
 ${weather ? "" : "#define NO_WEATHER\n#define NO_SMOKE_LIGHT"}
+#define SCENE_PART ${part}
 ${NOISE}
 ${SDF}
 ${WORLD}
@@ -119,14 +124,37 @@ Hit raycast(vec2 F) {
   return h;
 }
 
+/**
+ * The scene part whose program draws the pixel whose ray meets h (scene-parts.ts): the solid's or the floor's
+ * material as solidMat and floorMat pick them.
+ */
+int scenePart(Hit h) {
+  if (h.face == 1 || h.ti.height > 0.0) {
+    int wm = h.ti.wallMat;
+    bool works = wm == WALL_CRATE || wm == WALL_SANDBAG || wm == WALL_METAL || wm == WALL_ROCK || wm == WALL_CONCRETE || h.ti.height < LOW_TOP;
+    return works ? PART_WORKS : PART_MASONRY;
+  }
+  int f = h.ti.floorMat;
+  bool ground = f == FLOOR_SAND || f == FLOOR_EARTH || f == FLOOR_PLANKS || f == FLOOR_CONCRETE || f == FLOOR_GRAVEL;
+  return ground ? PART_GROUND : PART_PAVED;
+}
+
 void main() {
   vec2 F = floorAtNdc(vNdc);
   Hit h = raycast(F);
+#if SCENE_PART >= 0
+  // Another part's surface: its own program draws it. (The discard alone does not stop a pixel's work on every GPU:
+  // the rest is skipped by the branch.)
+  if (scenePart(h) != SCENE_PART) {
+    discard;
+  } else {
+#endif
   gl_FragDepth = depthOf(h.pos.z);
 
-  Mat m;
-  float ao;
+  Mat m = matBase(vec3(0.0));
+  float ao = 1.0;
   if (h.face == 1 || h.ti.height > 0.0) {
+#if HAS_PART(PART_MASONRY) || HAS_PART(PART_WORKS)
     m = solidMat(h.face == 0, h.pos, h.n, h.tile, h.ti);
     ${call("applySnow(m, h.pos, h.n, h.face == 0);")}
     if (h.face == 0) applyDecals(m, h.pos.xy);
@@ -134,13 +162,16 @@ void main() {
     ${call("applyBlowing(m, h.pos, h.face == 0, h.ti, true);")}
     ${call("applyWeatherSurface(m, h.pos, h.n, h.face == 0, h.ti, true);")}
     ao = m.ao;
+#endif
   } else {
+#if HAS_PART(PART_GROUND) || HAS_PART(PART_PAVED)
     m = floorMat(h.pos.xy, h.tile, h.ti);
     ${call("applySnow(m, h.pos, h.n, true);")}
     applyDecals(m, h.pos.xy);
     ${call("applyBlowing(m, h.pos, true, h.ti, false);")}
     ${call("applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);")}
     ao = m.ao * wallAO(h.pos);
+#endif
   }
 
   // Under smoke lit by a lamp (smoke-lights round): the camera sees its pool only through the smoke
@@ -163,11 +194,22 @@ void main() {
   // Alpha 0: the world's own. What is drawn over it adds its coverage (premultiplied), which the composite reads to
   // keep the heat haze off it (post.ts).
   outColor = vec4(col, 0.0);
+#if SCENE_PART >= 0
+  }
+#endif
 }
 `;
 }
 
-/** The scene with the weather's code (drawn while the weather leaves anything to draw). */
+/** The scene's parts with the weather's code (drawn while the weather leaves anything to draw), one per part. */
+export const SCENE_PART_FS: readonly string[] = Array.from({ length: SCENE_PARTS }, (_, k) => sceneFs(true, k));
+/** The scene's parts without it: clear, calm and dry. */
+export const SCENE_PART_CLEAR_FS: readonly string[] = Array.from({ length: SCENE_PARTS }, (_, k) => sceneFs(false, k));
+/** The whole scene in one program, with the weather's code (perf-debug patches it; the renderer draws the parts). */
 export const SCENE_FS = sceneFs(true);
-/** The scene without it: clear, calm and dry. */
+/** The whole scene in one program, without it. */
 export const SCENE_CLEAR_FS = sceneFs(false);
+/** The scene parts' names, in part order (the programs' labels). */
+export const SCENE_PART_NAMES: readonly string[] = Object.entries(SCENE_PART)
+  .sort((a, b) => a[1] - b[1])
+  .map(([name]) => name);

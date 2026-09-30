@@ -18,6 +18,7 @@
  * Requires HEADER, NOISE, SDF, WORLD and LIGHTING (wallDistAt) before it.
  */
 import { FLOOR, SOLID, SOLID_HEIGHT, TILE_FLAG, WALL } from "../../sim/map-types";
+import { SCENE_PART } from "./scene-parts";
 import { FLOOR_MATERIALS } from "./materials-floor";
 import { GROUND_MATERIALS } from "./materials-ground";
 import { ROCK_MATERIALS } from "./materials-rock";
@@ -43,6 +44,20 @@ export const MATERIALS = /* glsl */ `
 #define FLAG_CRACKS ${TILE_FLAG.Cracks}
 #define FLAG_TRIM ${TILE_FLAG.Trim}
 #define LOW_TOP ${(SOLID_HEIGHT[SOLID.Low]! + 0.05).toFixed(3)}
+
+/**
+ * The scene's parts (render/glsl/scene.ts SCENE_PART): the scene is drawn by one program per part, each holding only
+ * its own materials (FXC's time grows nearly with the square of a program's size). SCENE_PART: this program's part
+ * (-1: every part, one program).
+ */
+#ifndef SCENE_PART
+#define SCENE_PART -1
+#endif
+#define PART_GROUND ${SCENE_PART.ground}
+#define PART_PAVED ${SCENE_PART.paved}
+#define PART_MASONRY ${SCENE_PART.masonry}
+#define PART_WORKS ${SCENE_PART.works}
+#define HAS_PART(k) (SCENE_PART < 0 || SCENE_PART == (k))
 
 struct Mat { vec3 albedo; vec3 n; float spec; float gloss; float ao; vec3 emissive; };
 
@@ -115,14 +130,32 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
   Mat m = matBase(vec3(0.0));
   float sand = 1.0;
   if (!sandy) {
-    if (mat == FLOOR_EARTH) m = earthMat(p);
-    else if (mat == FLOOR_PLANKS) m = planksMat(p);
-    else if (mat == FLOOR_ASPHALT) m = asphaltMat(p, t, ti);
-    else if (mat == FLOOR_CONCRETE) m = concreteMat(p);
-    else if (mat == FLOOR_GRAVEL) m = gravelMat(p);
-    else {
+    // (Each part's program holds only its own floors' code: scene.ts scenePart sends it only those.)
+    if (mat == FLOOR_EARTH) {
+#if HAS_PART(PART_GROUND)
+      m = earthMat(p);
+#endif
+    } else if (mat == FLOOR_PLANKS) {
+#if HAS_PART(PART_GROUND)
+      m = planksMat(p);
+#endif
+    } else if (mat == FLOOR_ASPHALT) {
+#if HAS_PART(PART_PAVED)
+      m = asphaltMat(p, t, ti);
+#endif
+    } else if (mat == FLOOR_CONCRETE) {
+#if HAS_PART(PART_GROUND)
+      m = concreteMat(p);
+#endif
+    } else if (mat == FLOOR_GRAVEL) {
+#if HAS_PART(PART_GROUND)
+      m = gravelMat(p);
+#endif
+    } else {
+#if HAS_PART(PART_PAVED)
       bool setts = mat == FLOOR_STONE;
       m = slabMat(p, setts ? 2.0 : 1.0, setts ? vec3(0.43, 0.39, 0.34) : vec3(0.66, 0.56, 0.43), setts ? vec3(0.57, 0.51, 0.43) : vec3(0.8, 0.7, 0.55), setts || (ti.flags & FLAG_CRACKS) != 0 || ti.variant > 0.6);
+#endif
     }
     if ((ti.flags & (FLAG_PAINT | FLAG_BAY)) != 0) applyPaint(m, p, t, ti.flags);
     // Sand drifts over the edges from sandy neighbours, and gathers at wall bases.
@@ -189,14 +222,18 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     fu = q.x - (alongY ? float(t.y) : float(t.x));
   }
   int wm = ti.wallMat;
-  Mat m;
+  // (Each part's program holds only its own solids' code: scene.ts scenePart sends it only those.)
+  Mat m = matBase(vec3(0.0));
   if (wm == WALL_CRATE) {
+#if HAS_PART(PART_WORKS)
     // One crate per tile (two stacked on a wall-height stack); a lid on top.
     float modH = top > 1.5 ? top * 0.5 : top;
     float stack = floor(z / modH);
     vec2 cq = isTop ? f.yx : vec2(fu, z - stack * modH);
     m = crateMat(cq, isTop ? vec2(1.0) : vec2(1.0, modH), nIn, isTop ? B : T, isTop ? T : B, fract(ti.variant * 7.0 + stack * 0.37));
+#endif
   } else if (wm == WALL_SANDBAG) {
+#if HAS_PART(PART_WORKS)
     // From above, the bags lie along the berm's run: the axis with more sandbags beside it (two tiles out
     // count half, so a berm two bags deep runs its long way to its very ends; walls beside it do not count).
     float runX = bagAt(t + ivec2(-1, 0)) + bagAt(t + ivec2(1, 0)) + 0.5 * (bagAt(t + ivec2(-2, 0)) + bagAt(t + ivec2(2, 0)));
@@ -206,20 +243,32 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     vec3 sT = isTop ? (alongX ? T : B) : T;
     vec3 sB = isTop ? (alongX ? B : T) : B;
     m = sandbagSurface(sq, isTop ? 0.33 : 0.19, isTop ? 0.52 : 0.5, nIn, sT, sB);
+#endif
   } else if (wm == WALL_METAL) {
+#if HAS_PART(PART_WORKS)
     if (isTop) m = metalTop(q, e, eg);
     else m = metalFace(q, n, T);
+#endif
   } else if (wm == WALL_ROCK) {
+#if HAS_PART(PART_WORKS)
     m = rockSurface(isTop, q, nIn, T, B, e, eg);
+#endif
   } else if (wm == WALL_CONCRETE) {
+#if HAS_PART(PART_WORKS)
     m = concreteSurface(isTop, q, nIn, T, B, e, eg);
+#endif
   } else if (top < LOW_TOP) {
+#if HAS_PART(PART_WORKS)
     m = rubbleSurface(q * (isTop ? vec2(3.2) : vec2(3.2, 4.2)), nIn, T, B);
     if (isTop) m.n = normalize(m.n + vec3(-eg * (1.0 - smoothstep(0.0, 0.1, e)) * 0.8, 0.0));
+#endif
   } else if (isTop) {
+#if HAS_PART(PART_MASONRY)
     if (top > WALL_H + 0.1) m = roofMat(q, e, eg, (ti.flags & FLAG_TRIM) != 0, wm == WALL_PLASTER);
     else m = copingMat(q, e, eg);
+#endif
   } else {
+#if HAS_PART(PART_MASONRY)
     // Stone faces: lime plaster over ashlar, or bare ashlar.
     float bare = 1.0;
     float lip = 0.0;
@@ -232,6 +281,7 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     } else {
       m = pl;
     }
+#endif
   }
   if (!isTop) {
     // Where the face ends along its run: a convex corner (chipped), or a concave one (shadowed).
