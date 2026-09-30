@@ -116,7 +116,7 @@ export class RendererPrograms implements ProgramRegistry {
     this.bloomDown = this.request("bloomDown", FULLSCREEN_VS, BLOOM_DOWN_FS, (p) => p.use().i("uSrc", TEX_UNIT.source));
     this.bloomUp = this.request("bloomUp", FULLSCREEN_VS, BLOOM_UP_FS, (p) => p.use().i("uSrc", TEX_UNIT.source));
     this.composite = this.request("composite", FULLSCREEN_VS, COMPOSITE_FS, (p) =>
-      p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage),
+      p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage).i("uHeat", TEX_UNIT.heat),
     );
     this.shock = this.request("shock", FULLSCREEN_VS, SHOCK_FS, () => {});
     this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));
@@ -203,7 +203,8 @@ export class RendererPrograms implements ProgramRegistry {
   }
 
   timings(): ProgramTiming[] {
-    return this.builds.all().map((b) =>
+    // (Not the on-demand programs never asked for: they are built only if something draws with them.)
+    return this.builds.all().filter((b) => b.prewarm || b.state !== "idle").map((b) =>
       b.handle
         ? { label: b.label, ...b.handle.timing, firstFrame: b.firstFrame }
         : { label: b.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, firstFrame: b.firstFrame },

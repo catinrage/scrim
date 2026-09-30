@@ -10,6 +10,7 @@
  *   [1]  the eyes slot's goggles: 0 none, else 1 + how far down (1 up on the brow .. 2 down over the eyes)
  *   [2]  their lenses' glow: 0 off .. 1 on
  *   [3]  the wrap round the left forearm: 0 none .. 1 wound (it winds on as the bandage's channel runs)
+ *   [4]  the goggles see heat (thermal goggles, `Passive.thermal`: their dark lens, the thermal view): 1, else 0
  *
  * and `packKit` packs them into two floats, the soldier shader's uP[2].z and uP[3].w (render/glsl/entity-soldier-worn.ts
  * wornOf).
@@ -18,6 +19,7 @@
  * hands (`ItemLook.channel.hands` "wrap") say which item leaves a wrap. No item is named here.
  */
 import { clamp01, smoothstep } from "../core/math";
+import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
 import { wornIn } from "../sim/items/toggle";
 import { itemOf } from "../sim/items/inventory";
@@ -78,10 +80,10 @@ export class KitWorn {
 }
 
 /**
- * The worn kit (mask, goggles, glow, wrap: `KitWorn.pack`) as the soldier shader takes it, two floats in `out`'s [2]
- * and [3] (client/rig/draw.ts puts them in uP[2].z and uP[3].w): [2] = mask × 255 + 256 × goggles (0 none, else 1 +
- * down × 254), [3] = wrap × 255 + 256 × glow × 255 — whole numbers, exact in a float (render/glsl/entity-soldier-worn.ts
- * wornOf).
+ * The worn kit (mask, goggles, glow, wrap, thermal: `KitWorn.pack`) as the soldier shader takes it, two floats in
+ * `out`'s [2] and [3] (client/rig/draw.ts puts them in uP[2].z and uP[3].w): [2] = mask × 255 + 256 × goggles (0 none,
+ * else 1 + down × 254), [3] = wrap × 255 + 256 × (glow × 255 + 256 × thermal) — whole numbers, exact in a float
+ * (render/glsl/entity-soldier-worn.ts wornOf).
  */
 export function packKit(kit: readonly number[], out: number[]): number[] {
   const q = (v: number, n: number): number => Math.round(clamp01(v) * n);
@@ -89,19 +91,21 @@ export function packKit(kit: readonly number[], out: number[]): number[] {
   out[0] = 0;
   out[1] = 0;
   out[2] = q(kit[0]!, 255) + 256 * goggles;
-  out[3] = q(kit[3]!, 255) + 256 * q(kit[2]!, 255);
+  out[3] = q(kit[3]!, 255) + 256 * (q(kit[2]!, 255) + 256 * ((kit[4] ?? 0) > 0.5 ? 1 : 0));
   return out;
 }
 
 /**
- * What `s` wears on its head now, into `out`'s first three (uP[3]'s x, y, z; w is left alone): how far its mask is on
- * (0..1), its goggles (0 none, 1 + how far down), how brightly their lenses glow (0..1: off until the flip is done,
- * fading as they go up). The local player's view reads the same (client/systems/kit-view.ts).
+ * What `s` wears on its head now, into `out`'s first three (uP[3]'s x, y, z; w is left alone) and [4]: how far its
+ * mask is on (0..1), its goggles (0 none, 1 + how far down), how brightly their lenses glow (0..1: off until the flip
+ * is done, fading as they go up), and whether those goggles see heat (thermal: 1). The local player's view reads the
+ * same (client/systems/kit-view.ts).
  */
 export function wornKit(s: Soldier, out: number[]): number[] {
   out[0] = 0;
   out[1] = 0;
   out[2] = 0;
+  out[4] = 0;
   const mask = wornIn(s, FACE);
   if (mask) {
     const t = toggling(s, mask.uid);
@@ -116,6 +120,7 @@ export function wornKit(s: Soldier, out: number[]): number[] {
     const down = nv.on ? 1 - (t < 0 ? 0 : k) : t < 0 ? 0 : k;
     out[1] = 1 + down;
     out[2] = nv.on ? (t < 0 ? 1 : 1 - k) : 0;
+    out[4] = ITEMS.get(nv.def).worn?.passive.thermal ? 1 : 0;
   }
   return out;
 }

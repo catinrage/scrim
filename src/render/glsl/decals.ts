@@ -4,14 +4,17 @@
  * scene reads the map in applyDecals() (glsl/materials.ts): albedo × (1 − a) + rgb.
  *
  * Per instance: aA = x, y, drawn radius, rotation · aB = rgb, alpha ·
- * aC = kind, seed, true radius, surface height (−1: any). A stamp with a
+ * aC = kind, seed, true radius, surface height (−1: any) · aD = the shape's
+ * parameters (the burn marks, glsl/burn-mark.ts). A stamp with a
  * height marks only the tiles whose ground is at that height (the tile
  * texture), so a scorch by a wall stays off the wall's top — and off the floor behind the wall (the
  * scorch is cut where a wall stands between it and its centre: wall-cut.ts). Shapes are built in metres, x along the
  * rotation (the direction a shot or a step went), edges softened by a texel
  * so small marks still land on the grid.
  */
-import { DECAL_KIND, DECAL_RES } from "../decal-layout";
+import { BURN_SIZE, DECAL_KIND, DECAL_RES } from "../decal-layout";
+import { FLOOR, WALL } from "../../sim/map-types";
+import { BURN_LINE, FUEL_SPLASH } from "./burn-mark";
 import { HEADER, NOISE, WORLD } from "./common";
 import { POOL_SHAPE } from "./pool";
 import { WALL_CUT } from "./wall-cut";
@@ -21,9 +24,11 @@ layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec4 aA;
 layout(location = 2) in vec4 aB;
 layout(location = 3) in vec4 aC;
+layout(location = 4) in vec4 aD;
 out vec2 vQ;
 out vec2 vW;
 flat out vec4 vCol;
+flat out vec4 vP;
 flat out int vKind;
 flat out float vSeed;
 flat out float vR;
@@ -39,6 +44,7 @@ void main() {
   vZ = aC.w;
   vC = aA.xy;
   vCol = aB;
+  vP = aD;
   vKind = int(aC.x + 0.5);
   vSeed = aC.y;
   vR = aC.z;
@@ -57,11 +63,16 @@ ${WORLD}
 #define K_FOOT ${DECAL_KIND.BloodFoot}
 #define K_SMEAR ${DECAL_KIND.BloodSmear}
 #define K_TYRE ${DECAL_KIND.TyreMark}
+#define K_BURN ${DECAL_KIND.BurnLine}
+#define K_FUEL ${DECAL_KIND.FuelSplash}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 ${WALL_CUT}
+${BURN_LINE}
+${FUEL_SPLASH}
 in vec2 vQ;
 in vec2 vW;
 flat in vec4 vCol;
+flat in vec4 vP;
 flat in int vKind;
 flat in float vSeed;
 flat in float vR;
@@ -75,13 +86,39 @@ float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); 
 /** 1 inside a shape whose signed distance is d (m), softened by a texel. */
 float fill(float d) { return 1.0 - smoothstep(-TEXEL * 0.5, TEXEL * 0.7, d); }
 
+/** 1 where the ground at w is stone, paving, concrete, gravel, asphalt or a mineral top (it fuses to glass); 0 sand, earth, wood. */
+float mineralAt(vec2 w) {
+  Tile t = tileAt(ivec2(floor(w)));
+  if (t.height > 0.0) return t.wallMat == ${WALL.crate} || t.wallMat == ${WALL.sandbag} ? 0.0 : 1.0;
+  return t.floorMat == ${FLOOR.sand} || t.floorMat == ${FLOOR.earth} || t.floorMat == ${FLOOR.planks} ? 0.0 : 1.0;
+}
+
 void main() {
   // Only the surface it was made on: a mark at the floor stays off a wall's top, and one on a crate top
   // stays on that crate.
   if (vZ >= 0.0 && abs(groundAt(vW) - vZ) > 0.12) discard;
-  // A blast's scorch stays on its side of a wall: not on the floor behind it.
+  // A blast's scorch stays on its side of a wall: not on the floor behind it. A splash of fuel too.
   if (vKind == K_SCORCH && wallBetween(vC, vW)) discard;
+  if (vKind == K_FUEL && wallBetween(vC, vW)) discard;
   vec2 q = vQ;
+  if (vKind == K_BURN) {
+    // A segment of a laser's burn (burn-mark.ts), the union with the one before it: one line, no beads.
+    vec3 size = vec3(${BURN_SIZE.floor.map((v) => v.toFixed(3)).join(", ")});
+    vec2 a0 = vec2(-vP.x, 0.0);
+    float spot = vP.x < 1e-4 ? 1.0 : 0.0;
+    float mineral = mineralAt(vW);
+    vec4 now = burnLook(burnDepth(q, a0, vec2(vP.x, 0.0), vCol.a, vW, vSeed, size, TEXEL, spot), mineral);
+    vec4 was = vP.w > 0.0 ? burnLook(burnDepth(q, vP.yz, a0, vP.w, vW, vSeed, size, TEXEL, 0.0), mineral) : vec4(0.0);
+    outColor = burnOver(now, was);
+    if (outColor.a < 0.002) discard;
+    return;
+  }
+  if (vKind == K_FUEL) {
+    // Burnt fuel where a flamethrower's blob came down (burn-mark.ts), long the way it flew.
+    outColor = fuelSplash(q, max(vR, 1e-3), max(vP.x, 1.0), vP.y, vW, vSeed, TEXEL) * vCol.a;
+    if (outColor.a < 0.002) discard;
+    return;
+  }
   float R = max(vR, 1e-3);
   float r = length(q);
   float ang = atan(q.y, q.x);

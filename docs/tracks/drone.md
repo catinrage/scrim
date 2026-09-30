@@ -57,7 +57,8 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   static rising with the link (macro-blocks of the picture going coarse, bands slipping, snow in bands); a flash of snow
   as the feed comes up and a burst of it as the link is lost; at night the camera's gain lifts the picture (×1.9 at
   full dark), grey-green and grainy. Night vision, a gas mask, gas and fire on the soldier are not the feed's: off while
-  it is up.
+  it is up. `N` cycles its own camera off → night vision → thermal (`sim/drone/feed.ts`; the thermal goggles' view,
+  glsl/post.ts `thermalView`: heat through smoke, not under roofs), the chip by REC reading CAM, NV or THERM.
 - **The HUD** (`ui/drone-feed.ts`, the HUD's language): viewfinder corners, REC blinking with the flight's timecode,
   the camera's name; the compass tape; the height ladder (its height, and the one it holds); battery (share and time
   left), link (bars, the distance back to the pilot, the reach now), hull, speed; the payload and whether it may drop;
