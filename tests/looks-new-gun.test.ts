@@ -236,13 +236,14 @@ describe("a gun that is only data", () => {
     // On the floor: a `model` entity (P7b) of its look's model.
     const view = h.renderer.frames.at(-1)!;
     expect(view.entities.some((e) => e.shader === "model" && Math.abs(e.x - lying.x) < 1 && Math.abs(e.y - lying.y) < 1)).toBe(true);
-    game.teleport(lying.x - 0.5, lying.y);
+    // Walking over it picks it up again (its slot is empty: CS's rule, sim/pickup.ts autoPickup); key 1 raises it.
+    game.teleport(lying.x - 0.3, lying.y);
     advance(game, 0.2);
-    game.forced = { buttons: BUTTON.Use };
+    expect(log.some((e) => e.type === "pickup" && e.weapon === ID)).toBe(true);
+    game.forced = { slot: 0 };
     advance(game, 0.05);
     game.forced = null;
     advance(game, 1);
-    expect(log.some((e) => e.type === "pickup" && e.weapon === ID)).toBe(true);
     expect(held(me)?.def).toBe(ID);
   });
 

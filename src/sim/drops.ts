@@ -28,7 +28,7 @@ import type { ItemId } from "./items/types";
 import { nextRandom } from "./random";
 import type { Soldier } from "./state";
 import type { GameMap } from "./game-map";
-import { pickUp, PICKUP_MAX_Z } from "./pickup";
+import { justDropped, pickUp, PICKUP_MAX_Z } from "./pickup";
 import { TICK_DT } from "./types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 
@@ -94,8 +94,9 @@ export const PICKUP: EntityKindDef<PickupEntity> = {
     reach: PICKUP_RADIUS,
     hold: 0,
     prompt: "pick-up",
-    // A racked weapon always; a loose one once it is down (not while it flies past).
-    can: (_ctx, _s, d) => d.rack >= 0 || d.z <= PICKUP_MAX_Z,
+    // A racked weapon always; a loose one once it is down (not while it flies past), and not the one the soldier just
+    // let go of (a swap's would be swapped straight back by the next press: sim/pickup.ts OWN_DROP_WAIT).
+    can: (_ctx, s, d) => d.rack >= 0 || (d.z <= PICKUP_MAX_Z && !justDropped(d, s.id)),
     use: (ctx, s, d) => pickUp(ctx, s, d),
   },
 };
@@ -163,12 +164,15 @@ function fillRack(ctx: SimContext, rack: RackEntity, mapId = false): void {
   rack.timer = 0;
 }
 
-/** Let go of an item at a soldier's hands with a throw velocity (it keeps its magazine, reserve and uid). */
-export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle: number, fling: { speed: number; up: number }): void {
+/**
+ * Let go of an item at a soldier's hands with a throw velocity (it keeps its magazine, reserve and uid) — or, given
+ * `at`, put it down there (a swap: where the one taken lay).
+ */
+export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle: number, fling: { speed: number; up: number }, at?: { x: number; y: number; z: number }): void {
   const vx = Math.cos(angle) * fling.speed;
   const vy = Math.sin(angle) * fling.speed;
   const spin = (nextRandom(ctx.state) * 2 - 1) * MAX_SPIN;
-  const d = ctx.world.spawn(PICKUP, { x: s.x, y: s.y, z: HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
+  const d = ctx.world.spawn(PICKUP, { x: at?.x ?? s.x, y: at?.y ?? s.y, z: at?.z ?? HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.def, x: d.x, y: d.y, vx, vy });
   const loose = ctx.world.all(PICKUP).filter((x) => x.rack < 0);
   if (loose.length > MAX_DROPS) ctx.world.remove(loose[0]!, "evicted");
