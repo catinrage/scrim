@@ -10,6 +10,7 @@
 @import "./ui/css/mode.css";
 @import "./ui/css/status.css";
 @import "./ui/css/targeting.css";
+@import "./ui/css/vehicles.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

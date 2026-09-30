@@ -68,8 +68,12 @@ export type PartShape = keyof typeof SHAPE;
  *            machine gun's feed cover raised in a belt reload (the rig keys the action; a part with no turn)
  *  - chain:  (appended, Phase 4's chainsaw) its surface pattern runs along its x by the spin value (m) × `travel`
  *            (±1: the way it runs), blurred by the heat value (the revs): a saw chain round its bar
+ *  (the vehicles, Phase 8: a model flagged `vehicle` reads uExtra[1] and [2] — its steering, embers, livery, scorch)
+ *  - wheel:  turns about its own x (its axle: a wheel is a tube turned across the hull) by anim2's wheel turn
+ *  - steer:  a front wheel: turned about its own centre's z by the steering (uExtra[1].x), then as `wheel`
+ *  - brake:  a tail lamp: glows × the action value (the brakes, 0..1), dimly with the lights (a running light)
  */
-export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12 } as const;
+export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12, brake: 13 } as const;
 export type AnimChannel = keyof typeof ANIM;
 
 /**
@@ -78,13 +82,15 @@ export type AnimChannel = keyof typeof ANIM;
  * serrate: fine lines across x (a slide, a rail); grid: a frag grid (a ball
  * or a tube); holes: vent holes round a tube; knurl: diamond knurling;
  * slots: slots cut round the +x end of a tube (a flash hider, a brake); bore:
- * the dark bore in a tube's +x cap (`param` its radius).
+ * the dark bore in a tube's +x cap (`param` its radius); tread (appended, the vehicles): a tyre's lugs, chevrons
+ * across its width round its circumference (`n` round it), turning with the wheel.
  */
-export const DETAIL = { none: 0, ribs: 1, serrate: 2, grid: 3, holes: 4, knurl: 5, slots: 6, bore: 7 } as const;
+export const DETAIL = { none: 0, ribs: 1, serrate: 2, grid: 3, holes: 4, knurl: 5, slots: 6, bore: 7, tread: 8 } as const;
 export type Detail = keyof typeof DETAIL;
 
 /** How a material's surface is shaded (render/glsl/model-materials.ts). */
-export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7 } as const;
+/** (livery, appended with the vehicles: paint whose colour is the draw's — a pickup's faded blue, a technical's tan.) */
+export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7, livery: 8 } as const;
 export type Finish = keyof typeof FINISH;
 
 /** Bits of a part's flags. solid: met by the ray in 3D; turned: has a turn; round: rounded tube caps; curve: the taper is t² (a blade). */
@@ -166,6 +172,12 @@ export interface ModelDef {
    * outlet. The soldier shader runs the chute between the two (render/glsl/entity-soldier-kit.ts).
    */
   readonly hose?: Point3;
+  // appended (Phase 8: the vehicles)
+  /**
+   * A vehicle's hull (atlas H0 flag 2): its draw's uExtra[1] and [2] carry its steering, its embers (a burning wreck),
+   * its livery's colour and its scorch (0 new .. 1 burnt out: charred, rusted, the tyres gone).
+   */
+  readonly vehicle?: boolean;
 }
 
 /** A material: how a part's surface looks. Colours are linear RGB. */

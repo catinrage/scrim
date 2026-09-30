@@ -77,6 +77,10 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
   block: { soldierId: BOT, attackerId: ME, item: "riot-shield", source: "carbine", damageType: "bullet", x: 15, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, damage: 34, hpLeft: 616, broke: false },
+  vehicleHit: { entityId: 60, def: "humvee", attackerId: ME, source: "carbine", damage: 7, hpLeft: 993, x: 15, y: 5, z: 1.2, angle: 0, damageType: "bullet" },
+  vehicleState: { entityId: 60, def: "humvee", state: 2, x: 15, y: 5 },
+  vehicleCrash: { entityId: 60, def: "humvee", x: 15, y: 5, speed: 9, what: "wall", with: -1 },
+  vehicleWrecked: { entityId: 60, def: "humvee", x: 15, y: 5, angle: 0, by: ME, source: "rpg7" },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -150,6 +154,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   seat: [],
   supply: ["equip"],
   block: [],
+  vehicleHit: ["clang", "hitMarker"],
+  vehicleState: ["ignite"],
+  vehicleCrash: ["crash"],
+  vehicleWrecked: ["wreck"],
 };
 
 describe("sim events → sound cues", () => {

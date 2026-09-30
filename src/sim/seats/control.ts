@@ -26,6 +26,7 @@ import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { aimInArc, mountWielder, pivotOf, traverse } from "./mount";
 import { leaveSeat, moveSeat, placeInSeat, seatedIn } from "./seats";
+import { driveControl } from "../vehicles/drive-control";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
 
 /** Past this far down, a gunner at a "stand" seat is ducked behind the parapet: its gun does not fire. */
@@ -45,13 +46,16 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   const seat = crew.seats[s.seatIndex]!;
   const prev = s.buttons;
   seatStance(ctx, s, seat, cmd, prev);
-  if (pressedNow(cmd.buttons, prev, BUTTON.Use)) {
-    leaveSeat(ctx, s, "left");
-    return false;
-  }
+  // Out (where its seat lets it: a vehicle's door; boxed in, it stays).
+  if (pressedNow(cmd.buttons, prev, BUTTON.Use) && leaveSeat(ctx, s, "left")) return false;
   if (cmd.seat !== undefined && cmd.seat >= 0 && cmd.seat < crew.seats.length) moveSeat(ctx, s, cmd.seat);
+  // A vehicle's number keys move its crew between seats (a mortar's pick its shells: the "aim" control).
+  if (crew.seatKeys && cmd.slot >= 0 && cmd.slot < crew.seats.length) moveSeat(ctx, s, cmd.slot);
   settlePunch(s, TICK_DT);
-  if (seat.control === "aim") aimControl(ctx, s, e, crew, seat, cmd, prev);
+  const now = crew.seats[s.seatIndex]!;
+  if (now.control === "aim") aimControl(ctx, s, e, crew, now, crew.seatKeys ? { ...cmd, slot: -1 } : cmd, prev);
+  else if (now.control === "drive") driveControl(e, s, now, cmd);
+  else s.aim = e.angle;
   placeInSeat(s, e, crew, s.seatIndex);
   s.aimDist = cmd.aimDist;
   s.aimZ = null;

@@ -19,6 +19,7 @@ import type { AreaDef } from "../areas/types";
 import type { BotDifficultyDef } from "../bot-difficulty";
 import type { EmplacementDef } from "../seats/types";
 import type { SupplyDef } from "../supply/types";
+import type { VehicleDef } from "../vehicles/types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
@@ -37,6 +38,7 @@ import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
 import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
+import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -96,8 +98,13 @@ export const SUPPLIES = new Registry<SupplyDef>("supply").add(...SUPPLY_DEFS);
 AMMO.add(...MELEE_AMMO);
 ITEMS.add(...MELEE_ITEMS);
 
+// appended (Phase 8: the vehicles, content/vehicles.ts): their hulls' armour and the vehicles
+PROFILES.add(...VEHICLE_PROFILES);
+/** What drives on the map: a pickup, a Humvee (sim/vehicles/). */
+export const VEHICLES = new Registry<VehicleDef>("vehicle").add(...VEHICLE_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, VEHICLES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

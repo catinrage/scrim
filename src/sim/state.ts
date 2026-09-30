@@ -319,6 +319,17 @@ export interface Soldier {
   seat: number;
   /** Which of that entity's seats (-1: none). */
   seatIndex: number;
+  // ----------------------------------------------- appended (the vehicles: sim/vehicles/, docs/tracks/vehicles.md)
+  /**
+   * How high its feet stand (m): a gunner standing in a Humvee's ring (its seat's `at.z`); 0 on the floor. Its body
+   * fills the band from here to its stance's top above it — for rounds, blasts and sight.
+   */
+  lift: number;
+  /**
+   * It rides inside a hull (a vehicle's driver or passenger: its seat's `inside`): hidden — no round, blade, blast
+   * or eye finds it, and nobody bumps into it; what hurts the hull hurts it as the hull's definition says.
+   */
+  hidden: boolean;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -661,6 +672,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     ledger: [],
     seat: -1,
     seatIndex: -1,
+    lift: 0,
+    hidden: false,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

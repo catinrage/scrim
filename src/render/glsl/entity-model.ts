@@ -16,6 +16,7 @@
  * uP[3]: base x, y and height (where the fog of war judges it: the floor it lies on, or where it flies), contact
  *        shadow strength (0 none; the shadow lies on that floor)
  * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
+ * uExtra[1], [2] (a vehicle's hull only, Phase 8): steering (rad), embers (0..1), 0, 0; livery rgb, scorch (0..1)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { MODEL_LOOP } from "./entity-weapon";
@@ -44,7 +45,15 @@ void main() {
   Surf s = surfEmpty();
   vec4 head = mdl(row, 0);
   vec4 rest = mdl(row, 3);
-  if (head.z > 0.5) {
+  int flags = int(head.z + 0.5);
+  if ((flags & 2) != 0) {
+    // A vehicle's hull (Phase 8): its steering, embers, livery and scorch.
+    gSteer = uExtra[1].x;
+    gEmbers = uExtra[1].y;
+    gLivery = uExtra[2].rgb;
+    gScorch = uExtra[2].w;
+  }
+  if ((flags & 1) != 0) {
     // A legacy weapon lying on the floor, exactly as before the atlas: the grip \`mid\` behind where it lies, the bore
     // 2 cm up, its contact shadow while it lies.
     vec3 f = yawFwd(yaw);

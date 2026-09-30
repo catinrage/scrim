@@ -166,6 +166,9 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * its record carries `seats` and `mounts` (sim/seats/types.ts CrewedEntity). Absent: nobody sits in it.
    */
   crew?(e: E): CrewDef;
+  // appended (the vehicles: sim/vehicles/)
+  /** How heavy it is (kg): what it shoves and is shoved by, what an AT mine feels. Absent: weightless. */
+  mass?(e: E): number;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

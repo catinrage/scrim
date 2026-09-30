@@ -7,7 +7,8 @@
  * team (a row for each team in play, in its name and colour), their
  * difficulty (Easy … Expert) and AI and fire switches, slow motion, the
  * Give group (ui/give-picker.ts: any item into the player's hands, refill
- * ammo), and the debug views. Every control writes
+ * ammo), the Vehicles group (ui/vehicles-picker.ts: a pickup or a Humvee ahead
+ * of the player, remove them all), and the debug views. Every control writes
  * `settings` and calls applySettings(), or uses the sim's sandbox actions
  * (bots), so each one really changes the game.
  */
@@ -22,6 +23,7 @@ import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
+import { vehiclesPicker } from "./vehicles-picker";
 import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
@@ -120,6 +122,8 @@ export class SandboxPanel {
         this.flag("Bots fire", "botsFire", "Off: they aim, never shoot"),
       ]),
       this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
+      // Phase 8: spawn a pickup or a Humvee ahead of the player, take them all away (ui/vehicles-picker.ts).
+      this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
       group("Debug views", [
         this.flag("Hitboxes", "showHitboxes"),
         this.flag("Bullet rays", "showBulletRays"),

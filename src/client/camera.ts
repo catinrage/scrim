@@ -60,6 +60,14 @@ export class Camera {
   scopeAngle = 0;
   /** Debug: fields pinned in view() (shot harness, console). */
   override: CameraOverride | null = null;
+  /**
+   * A lead ahead of the soldier (world m), eased toward each frame (appended, the vehicles: a driven vehicle's way
+   * ahead — client/systems/vehicle-view.ts); 0 on foot.
+   */
+  leadX = 0;
+  leadY = 0;
+  private ledX = 0;
+  private ledY = 0;
   private trauma = 0;
   private t = 0;
   private offX = 0;
@@ -86,6 +94,10 @@ export class Camera {
   /** Follow the soldier, leaning toward the aim point. */
   update(dt: number, soldier: Point, aim: Point): void {
     const target = lookAheadTarget(soldier, aim, this.lookAhead, this.lookAheadMax);
+    this.ledX = damp(this.ledX, this.leadX, 2.5, dt);
+    this.ledY = damp(this.ledY, this.leadY, 2.5, dt);
+    target.x += this.ledX;
+    target.y += this.ledY;
     if (this.scopePush > 0) {
       target.x += Math.cos(this.scopeAngle) * this.scopePush;
       target.y += Math.sin(this.scopeAngle) * this.scopePush;

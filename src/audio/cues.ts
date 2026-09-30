@@ -22,6 +22,7 @@ import type { Reach } from "./spatial";
 import { bounceGain } from "./surfaces";
 import type { VoiceKind } from "./voices";
 import { PROJECTILES } from "../sim/content";
+import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -73,7 +74,12 @@ export type CueName =
   | "breath"
   | "crackle"
   | "cough"
-  | "heartbeat";
+  | "heartbeat"
+  // appended (Phase 8: the vehicles — audio/synth-vehicles.ts): a round off a hull, a crash, fire catching, one going up
+  | "clang"
+  | "crash"
+  | "ignite"
+  | "wreck";
 
 export interface Cue {
   name: CueName;
@@ -175,6 +181,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   crackle: { kind: "impact", reach: r(3, 24), dur: 0.35, reverb: 0.1 },
   cough: { kind: "body", reach: r(3, 22), dur: 0.7, reverb: 0.1 },
   heartbeat: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0 },
+  // (Phase 8) A round ringing off a hull; a crash, heard far; fire catching in an engine; a vehicle going up.
+  clang: { kind: "impact", reach: r(5, 45), dur: 0.45, reverb: 0.2, gap: 0.02 },
+  crash: { kind: "impact", reach: r(8, 70), dur: 0.9, reverb: 0.3, gap: 0.12 },
+  ignite: { kind: "blast", reach: r(6, 50), dur: 1.5, reverb: 0.2 },
+  wreck: { kind: "blast", reach: r(16, 180), dur: 4, reverb: 0.6 },
 };
 
 export interface Point {
@@ -367,6 +378,22 @@ const HANDLERS: Handlers = {
   supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
   // A riot shield took a blow (Phase 4): its thunk and ping come with the shield's look.
   block: silent,
+  // Phase 8: the vehicles (audio/synth-vehicles.ts; their loops — engines, skids, horns — audio/vehicle-loops.ts).
+  vehicleHit(e, w, out) {
+    // A round rings off the hull (plate or sheet, its look's); the attacker's hit marker. A blast's is its own bang.
+    if (e.damageType === "explosive" || e.damageType === "fire" || e.damageType === "gas") return;
+    out.push(cue("clang", e.x, e.y, { z: e.z, amount: VEHICLE_LOOKS.find(e.def)?.plate ?? 0, local: e.attackerId === w.localId, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
+    if (e.attackerId === w.localId && e.damage > 0) out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, amount: e.damage, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
+  },
+  vehicleState(e, _w, out) {
+    if (e.state >= 2) out.push(cue("ignite", e.x, e.y, { z: 1 }));
+  },
+  vehicleCrash(e, _w, out) {
+    out.push(cue("crash", e.x, e.y, { z: 0.8, amount: e.speed }));
+  },
+  vehicleWrecked(e, _w, out) {
+    out.push(cue("wreck", e.x, e.y, { z: 1, echo: true }));
+  },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

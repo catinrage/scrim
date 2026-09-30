@@ -22,6 +22,7 @@ import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS, EMPLACEMENT_PROJECTILE_LOOKS
 import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
+import { VEHICLE_ICONS } from "./vehicles/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -45,6 +46,8 @@ ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
 // appended (Phase 4 melee: client/looks/melee/)
 ICONS.add(...MELEE_ICONS);
 ITEM_LOOKS.add(...MELEE_LOOKS);
+// appended (Phase 8: the vehicles' icons, by their VEHICLES ids: client/looks/vehicles/looks.ts)
+ICONS.add(...VEHICLE_ICONS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
@@ -82,7 +85,9 @@ export const strikeOf = (item: string | null | undefined): FireStyle["strike"] =
 /** The icon of what dealt a blow or is in hand: its look's, or the world's for anything without one ("world" itself). */
 export function iconOf(source: string): IconId {
   const icon = lookOf(source)?.icon;
-  return icon !== undefined && ICONS.find(icon) ? icon : WORLD_ICON;
+  if (icon !== undefined && ICONS.find(icon)) return icon;
+  // Not an item: a definition with an icon of its own id (a vehicle that ran someone over, or went up), else the world.
+  return ICONS.find(source) ? source : WORLD_ICON;
 }
 
 /** A model's anchors (MODELS, the model atlas's: P7b): the rig's grips and the effects' muzzle, port and magazine well (undefined: an unknown model, or one without them). */

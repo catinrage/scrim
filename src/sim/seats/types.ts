@@ -28,10 +28,11 @@ export interface Point3 {
 
 /**
  * What a seated soldier's command drives (CONTROLS): "aim" — its mounts turn toward the aim inside their arcs and
- * fire through their triggers (an MG's gunner, a mortar's crew, later a Humvee's gunner); "none" — a passenger.
- * "drive" and "fly" come with the vehicles and the drone.
+ * fire through their triggers (an MG's gunner, a mortar's crew, a Humvee's gunner); "none" — a passenger; "drive"
+ * (appended, the vehicles: sim/vehicles/) — the stick is the throttle and the steering, Space the handbrake, H the
+ * horn. "fly" comes with the drone.
  */
-export type SeatControl = "aim" | "none";
+export type SeatControl = "aim" | "none" | "drive";
 
 /**
  * How a seat holds its soldier: "stand" — up behind the gun, exposed over the parapet; Crouch ducks behind it (and
@@ -48,6 +49,19 @@ export interface SeatDef {
   /** Its mounts, by index into the definition's: Fire works the first. */
   readonly mounts: readonly number[];
   readonly stance: SeatStance;
+  // appended (the vehicles, sim/vehicles/)
+  /**
+   * Where the soldier steps out (the entity's frame): beside a vehicle's door. Absent: where it stands (an
+   * emplacement's crew steps off its spot).
+   */
+  readonly exit?: Point3;
+  /**
+   * Inside the hull (a driver, a passenger): hidden and out of every body query — no round, blade or blast finds it;
+   * what hurts the hull hurts it as the hull's definition says (sim/vehicles/harm.ts). Absent: out in the open (a
+   * gunner in its ring, an emplacement's crew). A seat's `at.z` is the height its soldier's feet stand at (a gunner
+   * standing up through the roof); 0 on the floor.
+   */
+  readonly inside?: boolean;
 }
 
 export interface MountDef {
@@ -67,6 +81,9 @@ export interface MountDef {
 export interface CrewDef {
   readonly seats: readonly SeatDef[];
   readonly mounts: readonly MountDef[];
+  // appended (the vehicles)
+  /** The number keys move its crew between seats (`Command.slot` names the seat); absent: they pick a mount's round. */
+  readonly seatKeys?: boolean;
 }
 
 /** A crewed thing that stands where the map put it (an MG nest, a mortar pit). */

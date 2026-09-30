@@ -103,4 +103,17 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
   mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  // (Phase 8: the vehicles, client/looks/vehicles/) Body paint in the draw's colour (a livery — a pickup's faded blue,
+  // white or red, a technical's tan): near white, so the draw's colour is the paint's; it chips to primer grey.
+  mat("livery", rgb(0.94, 0.94, 0.94), { spec: 0.45, gloss: 32, finish: "livery", wear: 0.3, wearTo: rgb(0.36, 0.35, 0.33) }),
+  // A car's windows: dark tinted glass, a hard glint of the sky.
+  mat("auto-glass", rgb(0.02, 0.026, 0.032), { spec: 2.4, gloss: 190, finish: "glass", glow: rgb(0.07, 0.09, 0.12) }),
+  // Chrome and bright steel: a bumper, a bull bar's tubes, a mirror's arm.
+  mat("chrome", rgb(0.52, 0.54, 0.57), { spec: 1.7, gloss: 120, finish: "metal", wear: 0.25, wearTo: rgb(0.3, 0.27, 0.24) }),
+  // A headlamp's lens: pale glass that blazes while the lights are on (anim light).
+  mat("headlamp", rgb(0.6, 0.62, 0.6), { spec: 1.8, gloss: 140, finish: "glass", glow: rgb(3.6, 3.3, 2.7) }),
+  // A tail lamp's red lens: bright under the brakes, a dim running light at night (anim brake).
+  mat("taillamp", rgb(0.3, 0.025, 0.02), { spec: 1.4, gloss: 110, finish: "glass", glow: rgb(3.4, 0.14, 0.07) }),
+  // Olive canvas: a Humvee's covers and straps, a tarp.
+  mat("canvas", rgb(0.19, 0.19, 0.125), { spec: 0.06, gloss: 6, finish: "polymer", wear: 0.2, wearTo: rgb(0.3, 0.29, 0.2) }),
 ];

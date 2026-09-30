@@ -1,0 +1,155 @@
+/**
+ * The vehicles' looks (docs/tracks/vehicles.md; VEHICLE_LOOKS, by VEHICLES id: client/looks/vehicle-looks.ts): what
+ * a vehicle is drawn with (its body and its wheels, life size), in what paint (a livery per team, or a civilian's
+ * faded colour picked by the vehicle), how it rides (its springs), where its lamps and exhaust are, the dust and marks
+ * its wheels leave, its mounts (the Humvee's M2: the emplacements' gun), its engine's and horn's voices, the camera
+ * while it is driven, what the E hint calls getting in. Read by the vehicle renderer (client/renderers/vehicle.ts),
+ * its effects (client/systems/vehicle-fx.ts), the audio's loops (audio/vehicle-loops.ts), the camera and the HUD.
+ * APPEND ONLY.
+ */
+import type { WPoint } from "../../rig/holds";
+import { MG_NEST_LOOK, type MountLook } from "../emplacements/looks";
+import type { IconDef, ModelId } from "../types";
+
+type RGB = readonly [number, number, number];
+
+/** An engine's voice (audio/vehicle-loops.ts): its firing rate from idle to the redline, its gears, its growl. */
+export interface VehicleEngineVoice {
+  /** Firing pulses a second at idle and at the redline (Hz: cylinders × rpm / 120). */
+  readonly idle: number;
+  readonly redline: number;
+  /** The speeds (m/s) it shifts up at: each gear takes the revs from the bottom again. */
+  readonly shifts: readonly number[];
+  /** How dark its note is (a diesel's low grumble 0.35 .. a petrol's buzz 1), and its level at full revs. */
+  readonly tone: number;
+  readonly gain: number;
+}
+
+/** A horn: its two notes (Hz) and its level. */
+export interface HornVoice {
+  readonly notes: readonly [number, number];
+  readonly gain: number;
+}
+
+export interface VehicleLook {
+  /** The vehicle it dresses (a VEHICLES id). */
+  readonly id: string;
+  /** Its body (rolled and pitched on its springs) and its wheels (level on the floor), life size. */
+  readonly body: ModelId;
+  readonly wheels: ModelId;
+  /** Its wheels' radius (m): how fast they turn for its speed. */
+  readonly wheelRadius: number;
+  /** Where its wheels touch the floor (its frame, x and y): dust, tyre marks, a skid's smoke. */
+  readonly contacts: readonly WPoint[];
+  /** Its paint by team look (TEAM_LOOKS id) — else a civilian's faded colour, picked by the vehicle's id. */
+  readonly liveries: Readonly<Record<string, RGB>>;
+  readonly civilian: readonly RGB[];
+  /** How it rides: its body's bob (m) and how far it pitches and rolls (rad) for a m/s² of braking or turning. */
+  readonly springs: { readonly bob: number; readonly pitch: number; readonly roll: number };
+  /** Its headlamps' light (the cone's origin, its frame) and how far it reaches (m); its tail lamps (for the glow). */
+  readonly headlight: { readonly at: WPoint; readonly reach: number };
+  readonly tail: readonly WPoint[];
+  /** Where its exhaust leaves (its frame) and which way (a unit direction in its frame). */
+  readonly exhaust: { readonly at: WPoint; readonly dir: WPoint };
+  /** Its mounts, by the definition's order (the Humvee's M2: the emplacements' gun, drawn `ahead` of its ring's centre). */
+  readonly mounts: readonly MountLook[];
+  /** Its sun shadow: capsules along it (its frame: from, to, radius), cast along the sun. */
+  readonly shadow: readonly { readonly a: WPoint; readonly b: WPoint; readonly r: number }[];
+  readonly engine: VehicleEngineVoice;
+  readonly horn: HornVoice;
+  /** The camera while driving it: its view's height (m) and how far it leads the way it goes (s of travel, capped m). */
+  readonly view: { readonly height: number; readonly lead: number; readonly leadMax: number };
+  /** What the E hint says ("Drive the pickup", "Get in the Humvee"). */
+  readonly enter: string;
+  /** How a round rings off its hull: 0 thin sheet metal (a pickup) .. 1 armour plate (a Humvee). */
+  readonly plate: number;
+}
+
+const P = (x: number, y: number, z: number): WPoint => ({ x, y, z });
+
+export const PICKUP_LOOK: VehicleLook = {
+  id: "pickup",
+  body: "pickup-body",
+  wheels: "pickup-wheels",
+  wheelRadius: 0.38,
+  contacts: [P(1.5, -0.8, 0), P(1.5, 0.8, 0), P(-1.6, -0.8, 0), P(-1.6, 0.8, 0)],
+  // A raiders' technical in sun-faded khaki; the task force's in sand.
+  liveries: { raiders: [0.42, 0.36, 0.25], taskforce: [0.5, 0.42, 0.29] },
+  // Sun-bleached white, faded blue, a dull red, beige, a washed-out green, rust-brown.
+  civilian: [
+    [0.6, 0.6, 0.57],
+    [0.17, 0.27, 0.38],
+    [0.42, 0.1, 0.08],
+    [0.55, 0.47, 0.34],
+    [0.26, 0.33, 0.25],
+    [0.4, 0.2, 0.1],
+  ],
+  springs: { bob: 0.035, pitch: 0.006, roll: 0.008 },
+  headlight: { at: P(2.6, 0, 0.92), reach: 20 },
+  tail: [P(-2.66, -0.87, 1.08), P(-2.66, 0.87, 1.08)],
+  exhaust: { at: P(-2.72, 0.55, 0.4), dir: P(-1, 0.15, 0) },
+  mounts: [],
+  shadow: [
+    { a: P(2.2, 0, 0.75), b: P(-2.3, 0, 0.75), r: 0.62 },
+    { a: P(0.4, 0, 1.35), b: P(-0.6, 0, 1.35), r: 0.5 },
+  ],
+  // A four-cylinder petrol: a buzzing note, four gears.
+  engine: { idle: 28, redline: 190, shifts: [5, 9.5, 14], tone: 0.8, gain: 0.55 },
+  horn: { notes: [415, 520], gain: 0.5 },
+  view: { height: 21, lead: 0.55, leadMax: 9 },
+  enter: "Drive the pickup",
+  plate: 0,
+};
+
+/** The M2 on the Humvee: the emplacements' gun and its grips, drawn 0.36 m ahead of the ring's centre. */
+const HUMVEE_M2: MountLook = { ...MG_NEST_LOOK.mounts[0]!, brass: [], ahead: 0.36 };
+
+export const HUMVEE_LOOK: VehicleLook = {
+  id: "humvee",
+  body: "humvee-body",
+  wheels: "humvee-wheels",
+  wheelRadius: 0.46,
+  contacts: [P(1.65, -0.93, 0), P(1.65, 0.93, 0), P(-1.65, -0.93, 0), P(-1.65, 0.93, 0)],
+  // Desert tan for the task force; a captured one in the raiders' hands keeps its paint.
+  liveries: { raiders: [0.47, 0.4, 0.27], taskforce: [0.49, 0.41, 0.27] },
+  civilian: [[0.49, 0.41, 0.27]],
+  springs: { bob: 0.025, pitch: 0.004, roll: 0.005 },
+  headlight: { at: P(2.34, 0, 1.02), reach: 18 },
+  tail: [P(-2.45, -0.94, 1.1), P(-2.45, 0.94, 1.1)],
+  exhaust: { at: P(-2.55, 0.7, 0.45), dir: P(-1, 0.2, 0) },
+  mounts: [HUMVEE_M2],
+  shadow: [
+    { a: P(2.0, -0.38, 0.8), b: P(-2.1, -0.38, 0.8), r: 0.72 },
+    { a: P(2.0, 0.38, 0.8), b: P(-2.1, 0.38, 0.8), r: 0.72 },
+    { a: P(0.5, 0, 1.45), b: P(-1.3, 0, 1.45), r: 0.72 },
+  ],
+  // A V8 turbo-diesel: a low grumble, four gears.
+  engine: { idle: 22, redline: 140, shifts: [4.5, 8.5, 12.5], tone: 0.4, gain: 0.65 },
+  horn: { notes: [330, 392], gain: 0.55 },
+  view: { height: 22, lead: 0.55, leadMax: 8 },
+  enter: "Get in the Humvee",
+  plate: 1,
+};
+
+/** A circle (a wheel) of radius r at (x, y), as a path. */
+const wheelPath = (x: number, y: number, r: number): string => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+/**
+ * Their icons (ICONS, by the vehicle's id: the kill feed's for a soldier run over or caught in one going up; the HUD's
+ * while driving), side on, nose right, in the 64 × 20 frame.
+ */
+export const VEHICLE_ICONS: readonly IconDef[] = [
+  {
+    // The pickup: the open bed, the cab with its raked screen, the long bonnet, the bull bar.
+    id: "pickup",
+    path: ["M2 8.2H27.5V14.4H2Z", "M27.5 3.6L29.4 2.4H40.2L44.8 8H58.6L61.2 9.8V14.4H27.5Z", "M61.4 7.6H63V14H61.4Z", wheelPath(14.5, 15.2, 4.4), wheelPath(49.5, 15.2, 4.4)].join(""),
+  },
+  {
+    // The Humvee: its wide square body, the armoured cab, the ring with the M2 and its shield over it.
+    id: "humvee",
+    path: ["M3 7.4H60.5L62 9.6V14.6H3Z", "M16 3.8H46L48.4 7.4H14Z", "M27 1.6H33V3.8H27Z", "M33 1.9H52.5V2.9H33Z", "M26.2 0.6H27.4V3.8H26.2Z", wheelPath(15.5, 15.4, 4.6), wheelPath(49, 15.4, 4.6)].join(""),
+  },
+];
+
+/** Every vehicle's look, in the registry's order (VEHICLE_LOOKS, client/looks/vehicle-looks.ts). */
+export const VEHICLE_LOOK_DEFS: readonly VehicleLook[] = [PICKUP_LOOK, HUMVEE_LOOK];
