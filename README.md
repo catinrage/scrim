@@ -86,6 +86,9 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
   group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS
   at the checkpoint, an F2000 in the oasis's hut …).
+- **The portal gun** (Give → Portal gun): Fire opens a blue portal on a wall face, Alt an orange one; walk, throw,
+  fire a rocket or shoot through the pair — you come out of the other end turned, and so does what you sent — and see
+  and hear through it: each end shows a live window on the floor of the view round the other ([docs/tracks/portal.md](docs/tracks/portal.md)).
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
 - Bullets are hitscan, chest to chest: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.

@@ -459,7 +459,13 @@ run in parallel.
   as it bites: `audio/engine-loops.ts`) ([sim-melee](../tests/sim-melee.test.ts), scenario `melee`)
 - [ ] Laser rifle (beam, heat, burns, light)
 - [ ] Flamethrower (stream, burning, fire patches)
-- [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
+- [x] Portal gun (portals on walls; soldiers, projectiles and grenades pass through) — blue on Fire, orange on Alt,
+  one pair each, on wall faces with room for the opening (else the bolt fizzles); soldiers, grenades, rockets and
+  bolts go through with their velocity and facing turned, rounds fly on out of the other end (3 hops), sight and
+  sound carry through (one rule for the fog of war, team sight and bots), and each end shows a live window on the
+  floor of the view round the other end. Trails, tracers and poses break at the one `transit` signal
+  ([tracks/portal.md](tracks/portal.md); tests `sim-portals*`, `portal-client`, `portal-teleport`; scenarios `portal`,
+  `portal-through`)
 - [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)
   and up while a pistol, a blade or nothing is in hand (a rifle, a grenade or both hands on a chainsaw sling it on
   the back; it comes up again with the pistol). Up, it is a plate 0.45 m out covering 110° of the facing, from the
