@@ -10,7 +10,10 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   0.9 s and the soldier sets the folded quad down half a metre ahead (only under open sky), kneels over its controller
   and flies it at once. Or **E at a drone station's table** (Dust Valley has one by each base: the task force's by the
   ops hut south of the helipad, the raiders' by the town's armoury): the soldier steps behind the table and flies the
-  drone off its charging pad, standing.
+  drone off its charging pad, standing. A launch that can't happen says exactly why (the gadgets playtest): the kit's
+  hint "Can't launch under a roof" or "Can't launch: no room ahead" (sim/items/deploy.ts `deployBlocked`, and a press
+  there is refused with that reason: `deployRefused`, the deny beep); a station's "Can't launch: battery charging ·
+  N %", "… its drone is out", "… a new drone in N s".
 - **The body stays.** The pilot kneels (or stands at the table) where it is, a body others see crouched over its
   controller and can shoot; a hit shows on the feed ("your soldier is hit") and the damage arcs still flash.
 - **Flying.** The camera leaves the soldier for the drone, gliding over as it climbs; once it is up the screen is its
