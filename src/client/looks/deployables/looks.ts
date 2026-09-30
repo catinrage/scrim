@@ -15,14 +15,17 @@ const R = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${
 /** A thrown one's faint trail, from its arc's colour. */
 const trail = (c: RGB): RGB => [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35];
 
-/** Something planted: held in the right hand, nothing to reload; its icon and model its own. */
-function planted(id: string, short: string): ItemLook {
-  return { id, model: id, hold: "grenade", reload: "none", fire: "deploy", sound: { draw: "grenade", clatter: 0.5 }, icon: id, short };
+/**
+ * Something planted: held in the right hand, nothing to reload; its icon and model its own; planted down on one knee,
+ * lowered to the floor ahead and steadied (the channel bar's `label`).
+ */
+function planted(id: string, short: string, label: string): ItemLook {
+  return { id, model: id, hold: "grenade", reload: "none", fire: "deploy", sound: { draw: "grenade", clatter: 0.5 }, icon: id, short, channel: { label, hands: "set-down" } };
 }
 
-export const AP_MINE_LOOK = planted("ap-mine", "AP");
-export const AT_MINE_LOOK = planted("at-mine", "AT");
-export const TRIPWIRE_LOOK = planted("tripwire", "Wire");
+export const AP_MINE_LOOK = planted("ap-mine", "AP", "Planting mine");
+export const AT_MINE_LOOK = planted("at-mine", "AT", "Planting AT mine");
+export const TRIPWIRE_LOOK = planted("tripwire", "Wire", "Rigging tripwire");
 
 /** The satchel: thrown like a grenade (a heavy bag: a dull thud where it lands), its detonator on Alt and V. */
 export const SATCHEL_LOOK: ItemLook = {
@@ -32,7 +35,7 @@ export const SATCHEL_LOOK: ItemLook = {
   reload: "none",
   fire: "throw",
   grenade: { scale: 1.35, half: 0.13, radius: 0.05, shader: 2, arc: [1.8, 1.4, 0.5], trail: trail([1.8, 1.4, 0.5]), ring: 0.6 },
-  sound: { draw: "grenade", bounce: "solid", clatter: 0.6 },
+  sound: { draw: "grenade", bounce: "solid", clatter: 0.6, pin: "switch" },
   icon: "satchel",
   short: "C4",
 };
@@ -45,7 +48,7 @@ export const FLARE_LOOK: ItemLook = {
   reload: "none",
   fire: "throw",
   grenade: { scale: 1.5, half: 0.12, radius: 0.02, shader: 1, arc: [2.6, 0.5, 0.35], trail: trail([2.6, 0.5, 0.35]), ring: 0.35 },
-  sound: { draw: "grenade", bounce: "hollow" },
+  sound: { draw: "grenade", bounce: "hollow", pin: "strike" },
   icon: "flare",
   short: "Flare",
 };

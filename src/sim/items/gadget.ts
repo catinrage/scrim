@@ -4,8 +4,8 @@
  * detonate action (Fire or Alt: the satchel charge's) sets off every entity
  * of its kind the soldier owns (sim/items/detonate.ts), once per kind — so a
  * soldier can throw its satchels, raise its rifle and blow them when the
- * enemy walks in. With nothing out, the detonator only clicks (`detonate`,
- * count 0). Later the riot shield's bash shares the button (its worn item).
+ * enemy walks in. With nothing of its out there it does nothing: V is also
+ * a worn riot shield's (sim/melee/gadget.ts).
  */
 import { BUTTON } from "../command";
 import { ITEMS } from "../content";
@@ -15,6 +15,7 @@ import type { ButtonState } from "./behaviours";
 import { detonateBehaviour } from "./detonate";
 import type { DetonateAction, ItemDef } from "./types";
 import { wielderOf } from "./wielder";
+import { entityKinds } from "../world/kinds";
 
 /** The press that works a detonator from the belt. */
 const PRESS: ButtonState = { held: true, pressed: true, cycling: false, bit: BUTTON.Gadget };
@@ -31,6 +32,15 @@ export function pressGadget(ctx: SimContext, s: Soldier): void {
     const action = detonatorOf(def);
     if (!action || done.includes(action.entity)) continue;
     done.push(action.entity);
-    detonateBehaviour.use(ctx, wielderOf(s), it, def, action, PRESS);
+    // Only with something of its out there (V is also a worn shield's: sim/melee/gadget.ts).
+    if (outThere(ctx, s, action)) detonateBehaviour.use(ctx, wielderOf(s), it, def, action, PRESS);
   }
+}
+
+/** Does soldier `s` own anything out there that the detonator `action` sets off? */
+function outThere(ctx: SimContext, s: Soldier, action: DetonateAction): boolean {
+  const kind = entityKinds()[action.entity];
+  if (!kind) return false;
+  for (const e of ctx.world.all(kind)) if (e.owner === s.id && (kind.detonable?.(e) ?? true)) return true;
+  return false;
 }

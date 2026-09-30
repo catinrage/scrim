@@ -49,6 +49,9 @@ export const BOT_GRENADE = {
   timeout: 2.5,
   /** After the throw it waits for the grenade to go off, and this much more (s). */
   after: 0.25,
+  // appended (Phase 5: flares)
+  /** From this dark on (rules.dark: dusk) a bot throws a flare it carries toward an enemy it lost. */
+  night: 0.5,
 } as const;
 
 /** The stages of a throw (`BotBrain.throwStage`). */
@@ -123,8 +126,14 @@ function aimAt(s: Soldier, b: BotBrain, uid: number, buttons: number): Intent {
   return { move: STILL, aim, aimDist: Math.hypot(dx, dy), fire: false, exact: aim, tolerance: 0, buttons, item: uid };
 }
 
-/** The first grenade its difficulty throws that it carries (null: none). */
+/**
+ * What it throws: at night a flare it carries (hints' role "light", Phase 5: it lights the spot and shows the
+ * enemy there to its team), whatever its difficulty; else the first grenade its difficulty throws that it carries
+ * (null: none).
+ */
 function grenadeOf(ctx: SimContext, s: Soldier, d: BotDifficultyDef): ItemInstance | null {
+  const light = ctx.state.rules.dark >= BOT_GRENADE.night ? s.items.find((i) => ITEMS.get(i.def).bot?.role === "light" && carried(i, ctx.state.rules)) : undefined;
+  if (light) return light;
   for (const kind of d.grenades) {
     const it = s.items.find((i) => i.def === kind && carried(i, ctx.state.rules));
     if (it) return it;
@@ -134,7 +143,8 @@ function grenadeOf(ctx: SimContext, s: Soldier, d: BotDifficultyDef): ItemInstan
 
 /** A moment to throw: looking for an enemy just lost or heard, the spot in reach of a lob, the way clear, no friend there. */
 function wantsThrow(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): boolean {
-  if (d.grenades.length === 0 || b.grenadeTimer > 0 || b.mode !== "search" || b.lostTimer > BOT_GRENADE.fresh || s.grenadeHold !== 0) return false;
+  if (b.grenadeTimer > 0 || b.mode !== "search" || b.lostTimer > BOT_GRENADE.fresh || s.grenadeHold !== 0) return false;
+  if (d.grenades.length === 0 && ctx.state.rules.dark < BOT_GRENADE.night) return false;
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
   const dist = Math.hypot(dx, dy);

@@ -107,6 +107,14 @@ export interface BotBrain {
   manCooldown: number;
   /** Seconds it has manned its gun with nothing to shoot at (it gives up after a while). */
   manIdle: number;
+  // appended (Phase 5: bots lay mines in choke points, sim/bot-mines.ts)
+  /** Seconds before it looks for a choke point to mine again (it waits longer after planting one). */
+  plantWait: number;
+  /** A planting under way: the mine's item uid (-1: none), how many of it were out as it began, which way it plants, seconds left. */
+  plantUid: number;
+  plantOwned: number;
+  plantAim: number;
+  plantTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -145,6 +153,11 @@ export function createBotBrain(): BotBrain {
     manGoal: -1,
     manCooldown: 0,
     manIdle: 0,
+    plantWait: 0,
+    plantUid: -1,
+    plantOwned: 0,
+    plantAim: 0,
+    plantTimer: 0,
   };
 }
 
