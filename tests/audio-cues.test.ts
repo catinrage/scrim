@@ -149,7 +149,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   backblast: [],
   seat: [],
   supply: [],
-  block: [],
+  block: ["block"],
 };
 
 describe("sim events → sound cues", () => {
