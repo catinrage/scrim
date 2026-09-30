@@ -13,6 +13,10 @@
  * light and smoke, the glint on a fast round, the sparks and dust where they
  * bounce (systems/effects-grenades.ts, systems/projectiles.ts).
  *
+ * High in its flight (a mortar's shell at the top of its arc, a 40 mm round
+ * lobbed far) it is drawn under the lens at a capped height, softer the higher
+ * it truly is (client/altitude.ts), so it never drops out of the picture.
+ *
  * What it leaves behind: a smoke grenade's canister lies under its cloud
  * while the cloud lives (drawAfter), turned as it came to rest — its pose is
  * kept one frame past its `entityEnd` so the `smoke` event that follows can
@@ -23,13 +27,16 @@
 import { PROJECTILES } from "../../sim/content";
 import { kindOf } from "../../sim/world/kinds";
 import type { ProjectileEntity } from "../../sim/projectiles/projectile";
+import { altitudeBlur, shownHeight } from "../altitude";
+import type { Pose } from "../interpolate";
 import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
 import { itemModelRow } from "../looks/model-items";
+import { LIT_KIND, type FrameParticle } from "../particles";
 import type { ClientContext } from "../system";
 import { seenByEye } from "./fog";
 import { fromTurn, quat, toTurn, type Turn } from "./orient";
-import { drawFlying, flyingRow } from "./flying";
-import { drawShell } from "./shell";
+import { drawFlying, flyingRow, flyingTail } from "./flying";
+import { drawShell, shellSize } from "./shell";
 import { drawThrown, ThrownPose, type ThrownState } from "./thrown";
 import type { EntityRenderer } from "./types";
 
@@ -37,10 +44,23 @@ import type { EntityRenderer } from "./types";
 const scaleOf = (item: string): number => lookOf(item)?.grenade?.scale ?? 1;
 
 const state: ThrownState = { vx: 0, vy: 0, vz: 0, angle: 0, lying: false };
-/** Higher than this share of the camera's height, what flies is not drawn (it would be over the lens). */
-export const ABOVE_CAMERA = 0.8;
 const turn: Turn = { yaw: 0, pitch: 0, roll: 0 };
 const still = quat();
+/** Where a projectile is drawn this frame: its pose, at the height it is shown at (client/altitude.ts). */
+const shown: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+/** A body high in its flight, out of focus: a soft haze round it, this many times its length across at full blur. */
+const HAZE = { across: 2.6, alpha: 0.5, color: [0.1, 0.1, 0.08] as const } as const;
+const haze: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: [...HAZE.color], alpha: 0, kind: LIT_KIND.Puff };
+
+/** A soft haze round a body `length` m long drawn out of focus by `blur` (0..1) at `at`: it grows and thickens with it. */
+function blurred(ctx: ClientContext, at: Pose, length: number, blur: number): void {
+  haze.x = at.x;
+  haze.y = at.y;
+  haze.z = at.z;
+  haze.size = Math.max(0.2, length) * (1 + (HAZE.across - 1) * blur);
+  haze.alpha = HAZE.alpha * blur;
+  ctx.lit.emit(haze);
+}
 
 export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
   const poses = new Map<number, ThrownPose>();
@@ -80,18 +100,23 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
     draw(ctx, frame, e, pose, out, cam) {
       // An energy bolt (the portal gun's) is its fire style's to draw (client/systems/portals.ts).
       if (lookOf(e.item)?.fire === "energy") return;
-      // Up near the camera or over it (a mortar's shell at the top of its arc): out of the picture until it comes down.
-      if (pose.z > cam.height * ABOVE_CAMERA) return;
+      // High in its flight (a mortar's shell at the top of its arc): under the lens, softer the higher it truly is.
+      shown.x = pose.x;
+      shown.y = pose.y;
+      shown.z = shownHeight(pose.z, cam.height);
+      shown.angle = pose.angle;
+      const blur = altitudeBlur(pose.z, cam.height);
       const ground = ctx.sim.map.groundAt(pose.x, pose.y);
       // What flies with a look of its own (a rocket, a 40 mm round): along its flight; a dud of it tumbles as thrown.
       const flies = projectileLookOf(e.def);
+      if (blur > 0) blurred(ctx, shown, flies ? 2 * flyingTail(flies) : 2 * shellSize(PROJECTILES.get(e.def)).half, blur);
       if (flies && e.dudAt < 0) {
-        drawFlying(out, cam, e, flies, pose, ground);
+        drawFlying(out, cam, e, flies, shown, ground);
         return;
       }
       const row = flies ? flyingRow(flies, e.age) : itemModelRow(e.item);
       if (row === 0) {
-        drawShell(out, e, PROJECTILES.get(e.def), pose, ground);
+        drawShell(out, e, PROJECTILES.get(e.def), shown, ground);
         return;
       }
       state.vx = e.vx;
@@ -101,7 +126,7 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       // The sim rolls it (vz exactly 0) until it rests.
       state.lying = e.resting || e.vz === 0;
       const q = poseOf(e.id).update(frame.time, state);
-      drawThrown(out, cam, row, q, flies ? flies.scale : scaleOf(e.item), pose.x, pose.y, pose.z, ground);
+      drawThrown(out, cam, row, q, flies ? flies.scale : scaleOf(e.item), shown.x, shown.y, shown.z, ground);
     },
     drawAfter(ctx, _frame, out, cam) {
       const map = ctx.sim.map;

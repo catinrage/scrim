@@ -11,45 +11,9 @@
  * The page is Dust Valley's (`reopen`): the player is a raider (team 0), the task force (team 1) holds the west.
  */
 import type { Page } from "playwright-core";
-import { fail, reopen, run, warmUp, type Scenarios } from "./common";
-
-const js = (v: unknown): string => JSON.stringify(v);
-
-/** The raiders' M2 nest at the town's gate, facing west (sim placement at 116.5, 56.5), and the mortar yard's pit. */
-const NEST = { x: 116.5, y: 56.5 } as const;
-const PIT = { x: 137.5, y: 112.5 } as const;
-
-/** Step `seconds` tick by tick with the local player's command forced (null: none), then render. */
-const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
-  run(page, `(() => { const g = __echo.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) g.advance(1 / 64, false); } finally { g.forced = before; } g.render(); })()`);
-
-/** Step until `cond` (page JS) holds, or `max` seconds; then render. */
-const until = (page: Page, cond: string, max: number): Promise<unknown> =>
-  run(page, `(() => { const g = __echo.game; let t = 0; while (t < ${max}) { g.advance(1 / 64, false); t += 1 / 64; if (${cond}) break; } g.render(); return t; })()`);
-
-const FIRE = 1;
-const USE = 8;
-
-/** Press E for a tick, then let go. */
-async function pressUse(page: Page): Promise<void> {
-  await hold(page, 1 / 64, { buttons: USE });
-  await hold(page, 1 / 64, { buttons: 0 });
-}
-
-async function seated(page: Page): Promise<{ def: string } | null> {
-  return (await run(page, "__echo.ext.seats.seated()")) as { def: string } | null;
-}
-
-/** A still world on Dust Valley: no bots, the AI off, the player unhurt; the hour. */
-async function onValley(page: Page, time: string): Promise<void> {
-  const id = await run(page, `__echo.game.sim.map.data.def.id`);
-  if (id !== "dust-valley") await reopen(page, "map=dust-valley");
-  await run(page, `(() => { const g = __echo.game; for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: true }); g.applySettings(); __echo.timeOfDay(${js(time)}); })()`);
-}
-
-/** Add a bot of team `team` standing at (x, y), aiming along `aim`: its id. */
-const bot = (page: Page, name: string, team: number, x: number, y: number, aim: number): Promise<unknown> =>
-  run(page, `__echo.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, x: ${x}, y: ${y}, aim: ${aim} }).id`);
+import { fail, run, warmUp, type Scenarios } from "./common";
+import { bot, FIRE, hold, js, NEST, onValley, PIT, pressUse, seated, until } from "./emplacements-kit";
+import { PLAYTEST_PARTS } from "./emplacements-playtest";
 
 async function mgNest(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await onValley(page, "golden");
@@ -167,7 +131,7 @@ async function valley(page: Page, snap: (name: string) => Promise<void>): Promis
   await run(page, "__echo.camera(null)");
 }
 
-const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { mg: mgNest, mortar, valley };
+const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { mg: mgNest, mortar, valley, ...PLAYTEST_PARTS };
 
 export const EMPLACEMENT_SCENARIOS: Scenarios = {
   async emplacements(page, snap) {

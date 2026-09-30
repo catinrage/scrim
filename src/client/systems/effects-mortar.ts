@@ -16,6 +16,7 @@
 import type { SimEventMap } from "../../sim/events";
 import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { friendly } from "../../sim/teams/teams";
+import { shownHeight } from "../altitude";
 import { projectileLookOf } from "../looks";
 import type { LightInput } from "../frame-builder";
 import { eventMount, mountFrame, mountLook, mountNow, onGun } from "../mounts";
@@ -183,12 +184,14 @@ export function mortarEffectsSystem(): ClientSystem {
         if (l.age >= l.life) flashes.splice(i, 1);
       }
       if (f.dt <= 0) return;
-      // A shell coming down: a streak of disturbed air behind it for its last metres.
+      // A shell coming down: a streak of disturbed air behind it for its last metres (on its body as drawn: under
+      // the lens, client/altitude.ts).
+      const camHeight = ctx.camera.view().height;
       for (const p of ctx.sim.world.all(PROJECTILE)) {
         if (p.z > STREAK.from || p.vz > -STREAK.speed || projectileLookOf(p.def)?.incoming === undefined) continue;
         if (ctx.visibility.enabled && !ctx.visibility.canSee(p.x, p.y, Math.min(p.z, 2))) continue;
         if (budgeted(ctx.glow, 1, TIER.Cosmetic) === 0) continue;
-        ctx.glow.spawn({ x: p.x, y: p.y, z: p.z + 0.3, vx: p.vx * 0.25, vy: p.vy * 0.25, vz: p.vz * 0.25, life: 0.16, size: 0.05, stretch: 0.55, color: [1.1, 1.05, 0.98], kind: GLOW_KIND.Streak, fadeIn: 1e-4, fadeOut: 0.12 });
+        ctx.glow.spawn({ x: p.x, y: p.y, z: shownHeight(p.z, camHeight) + 0.3, vx: p.vx * 0.25, vy: p.vy * 0.25, vz: p.vz * 0.25, life: 0.16, size: 0.05, stretch: 0.55, color: [1.1, 1.05, 0.98], kind: GLOW_KIND.Streak, fadeIn: 1e-4, fadeOut: 0.12 });
       }
     },
     draw(ctx, f, out) {
