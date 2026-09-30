@@ -78,7 +78,7 @@ function sapper(id: string, x = 5.5, n = 3): { sim: Sim; s: Soldier } {
 }
 
 describe("deploying", () => {
-  test("held for its time, a mine goes down on the floor where the cursor is: its kind's entity, the soldier's, one fewer", () => {
+  test("held for its time, a mine goes down at the soldier's feet, its reach ahead (not at the cursor): its kind's entity, the soldier's, one fewer", () => {
     const { sim, s } = sapper(MINE.id);
     const log = hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1.5, buttons: BUTTON.Fire }), 1.1);
     expect(of(log, "busy").map((e) => [e.what, e.state])).toEqual([
@@ -86,21 +86,23 @@ describe("deploying", () => {
       ["deploy", "done"],
     ]);
     const [m] = mines(sim);
-    expect(m).toMatchObject({ kind: MINE_KIND.id, x: 7, y: 4.5, z: 0, owner: s.id, team: 0, def: "test-ap" });
+    expect(m).toMatchObject({ kind: MINE_KIND.id, x: 7.5, y: 4.5, z: 0, owner: s.id, team: 0, def: "test-ap" });
     expect(of(log, "entity").map((e) => e.entityId)).toEqual([m!.id]);
-    expect(of(log, "deploy")).toEqual([expect.objectContaining({ soldierId: s.id, item: MINE.id, entityId: m!.id, kind: MINE_KIND.id, x: 7, y: 4.5 })]);
+    expect(of(log, "deploy")).toEqual([expect.objectContaining({ soldierId: s.id, item: MINE.id, entityId: m!.id, kind: MINE_KIND.id, x: 7.5, y: 4.5 })]);
     expect(held(s)!.count).toBe(2);
   });
 
-  test("no farther than its reach; a spot in a wall is no spot (nothing starts); let go early, nothing is placed", () => {
+  test("wherever the cursor is; a spot in a wall is pulled back to the soldier's side of it; let go early, nothing is placed", () => {
     const far = sapper(MINE.id);
     hold(far.sim, far.s.id, cmd({ aimAngle: 0, aimDist: 9, buttons: BUTTON.Fire }), 1.1);
     expect(mines(far.sim)[0]).toMatchObject({ x: 7.5, y: 4.5 });
 
-    const walled = sapper(MINE.id, 1.5);
-    const none = hold(walled.sim, walled.s.id, cmd({ aimAngle: Math.PI, aimDist: 1.5, buttons: BUTTON.Fire }), 1.1);
-    expect(of(none, "busy")).toHaveLength(0);
-    expect(mines(walled.sim)).toHaveLength(0);
+    // Facing the range's west wall (its face at x = 1) from 1.5 m: its reach would be in the wall, so it goes short of it.
+    const walled = sapper(MINE.id, 2.5);
+    hold(walled.sim, walled.s.id, cmd({ aimAngle: Math.PI, aimDist: 1.5, buttons: BUTTON.Fire }), 1.1);
+    const [short] = mines(walled.sim);
+    expect(short!.x).toBeGreaterThanOrEqual(1);
+    expect(short!.x).toBeLessThan(2.5);
 
     const early = sapper(MINE.id);
     const log = runTicks(early.sim, ticks(1.5), (i) => new Map([[early.s.id, cmd({ aimAngle: 0, aimDist: 1.5, buttons: i < ticks(0.5) ? BUTTON.Fire : 0 })]]));
@@ -112,13 +114,14 @@ describe("deploying", () => {
   test("at most `maxOwned` out: another takes the oldest's place", () => {
     const { sim, s } = sapper(MINE.id);
     const ids: number[] = [];
-    for (const d of [1, 1.5, 2]) {
-      hold(sim, s.id, cmd({ aimAngle: 0, aimDist: d, buttons: BUTTON.Fire }), 1.1);
+    for (const x of [5, 6, 7]) {
+      s.x = x;
+      hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1, buttons: BUTTON.Fire }), 1.1);
       ids.push(mines(sim).at(-1)!.id);
       hold(sim, s.id, cmd(), 0.6);
     }
     expect(mines(sim).map((m) => m.id)).toEqual(ids.slice(1));
-    expect(mines(sim).map((m) => m.x)).toEqual([7, 7.5]);
+    expect(mines(sim).map((m) => m.x)).toEqual([8, 9]);
   });
 
   test("on the wall in front: on its face, low, facing out of it", () => {

@@ -297,9 +297,12 @@ export interface DeployAction {
   readonly entity: EntityKindId;
   /** Which of that kind's definitions (a mine's), handed to its `deploy`. */
   readonly def: string;
-  /** On the floor where the cursor is (within reach), `reach` straight ahead, or on the wall face in front. */
+  /**
+   * At the soldier's feet a little forward (`reach` ahead along its facing, pulled back while blocked), exactly `reach`
+   * straight ahead, or on the wall face in front (within `reach`).
+   */
   readonly place: "floor" | "wall" | "ahead";
-  /** m from the soldier's centre it can be placed at. */
+  /** m from the soldier's centre it goes at (the floor's: its forward reach, pulled back while blocked). */
   readonly reach: number;
   /** s the channel takes, Fire held all along (0: at once). */
   readonly time: number;
