@@ -32,13 +32,15 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
 | Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab, the machete's overhead chop; with the riot shield in hand, swing it between in front (covered, the pistol silent) and aside (the pistol free) |
 | `V` | Set off every satchel charge of yours out there, whatever is in hand; with the riot shield in hand (key 1, the sidearm in the other hand), bash, in front or aside (a shove that dazes) |
-| `R` | Reload |
+| `R` | Reload (the laser rifle: swap its energy cell) |
 | `1` `2` `3` `4` | Primary (or the riot shield, with the sidearm in the other hand), sidearm (alone: the shield rides on the back), melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke, flare) |
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
 | `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
 | `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
+| `E` at a drone station, or `6` → the drone kit + hold left click | Fly a quadcopter (your soldier kneels over the controller where it is, exposed): the screen is its camera's feed. `W A S D` fly it, the mouse turns it and looks ahead, the wheel changes its height, left click drops a grenade where the reticle shows; `E` (or `6`) hands control back and it flies home to land. `E` by a drone that landed picks it up |
+| Left click on a drone overhead | With the pointer on an enemy drone (a red ring), rounds go up to it |
 | `F` | Flashlight |
 | `6` / `7` | Deployables (AP mine, AT mine, tripwire, satchel charge, the ammo box; `6` again cycles them) / consumables (the bandage, the medkit; `7` again cycles them) — then hold left click: plant a mine at your feet, half a metre ahead (1.5 s kneeling; not within 2 m of another mine — the marker turns red), stick a tripwire on the wall in front, throw a satchel (right click or `V` sets them all off), bandage (2 s), medkit (4 s), put the ammo box down at your feet (1.2 s). A run or a hit breaks a bandage or a medkit (walking is fine); the dial under you shows what is going on |
 | Left click on a mine | With a gun in hand and the cursor on a mine you can see (a tripwire's box, a mine your team has found), the shot goes down onto it: it blows where it lies |
@@ -96,10 +98,18 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   targeting view pulls the camera up: pick a point, watch the rings, the circle the shell lands in and the flight
   time, and what your team has spotted; seconds later the shell whistles down. Bots man them too
   ([docs/tracks/emplacements.md](docs/tracks/emplacements.md)).
+- **The drone**: fly a quadcopter from the kit or a station's table. Its camera spots enemies for your team (the
+  radar), it drops grenades, and it can be shot down — while your soldier kneels over the controller, a target
+  ([docs/tracks/drone.md](docs/tracks/drone.md)).
 - **The arsenal** is CS2's, family by family, each gun with CS2's numbers (damage, rate, magazine, reload, speed,
   armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
   group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS
   at the checkpoint, an F2000 in the oasis's hut …).
+- **The laser rifle** (heavy, key 5; Give › Heavy): hold Fire for a continuous emerald beam that lights the ground
+  and walls along it, glows in smoke and mist, burns what it is held on (about a second to kill; held on, it sets
+  them alight) and leaves molten spots cooling to scorch on the walls. It heats as it fires — let go before it
+  overheats, or it locks with a blast of steam from its vent —; R swaps its energy cell. Walk or stand to hold it on
+  a target: it wanders at a run.
 - Standing still or walking is accurate; running is not. Each gun has a learnable recoil pattern.
 - Bullets are hitscan, chest to chest: they fly over crates, sandbags and low walls (0.95 m) and stop at walls. You see
   exactly what you can shoot, and bots only see what a player standing where they stand would have on screen.

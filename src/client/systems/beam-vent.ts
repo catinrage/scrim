@@ -15,6 +15,7 @@ export const VENT_TIME = 1.2;
 const PUFFS = 120;
 const STEAM: readonly [number, number, number] = [0.88, 0.9, 0.93];
 const MOTE: readonly [number, number, number] = [2.6, 2.2, 1.6];
+const VENT_FLASH: readonly [number, number, number] = [3.2, 2.6, 1.8];
 
 interface Jet {
   soldierId: number;
@@ -50,7 +51,7 @@ export class BeamVents {
       if (n <= 0) continue;
       const a = ejectAnchor(s, j.item, s.aim, undefined, this.at);
       if (hidden(s, a.x, a.y, a.z)) continue;
-      this.blast(lit, glow, s, a, k, budgeted(lit, n, TIER.Normal), j.age < 0.12);
+      this.blast(lit, glow, s, a, k, budgeted(lit, n, TIER.Vital), j.age < 0.12);
     }
   }
 
@@ -72,17 +73,21 @@ export class BeamVents {
         vy: (dy / l) * v + (dx / l) * sx * v + s.vy * 0.7,
         vz: rng.range(0.1, 0.5),
         life: rng.range(0.7, 1.4),
-        size: rng.range(0.03, 0.05),
-        sizeEnd: rng.range(0.34, 0.55),
+        size: rng.range(0.04, 0.07),
+        sizeEnd: rng.range(0.38, 0.6),
         color: STEAM,
-        alpha: rng.range(0.24, 0.4) * (0.55 + 0.45 * k),
+        alpha: rng.range(0.4, 0.58) * (0.5 + 0.5 * k),
         drag: 2.6,
         walls: true,
         kind: LIT_KIND.Puff,
+        // Stretched along the jet while it is fast: a hard streak of steam, easing into a cloud.
+        stretch: 0.07,
         fadeIn: 0.02,
       });
     }
     if (!first) return;
+    // The vent flaring hot as it blows.
+    glow.spawn({ x: a.x, y: a.y, z: a.z, vx: (dx / l) * 1.2, vy: (dy / l) * 1.2, life: 0.18, size: 0.09, color: VENT_FLASH, kind: GLOW_KIND.Glow, drag: 6, fadeIn: 1e-3, fadeOut: 0.15 });
     for (let i = 0; i < 3; i++) {
       const v = rng.range(2, 4);
       glow.spawn({ x: a.x, y: a.y, z: a.z, vx: (dx / l) * v + rng.range(-0.6, 0.6), vy: (dy / l) * v + rng.range(-0.6, 0.6), vz: rng.range(0, 1.2), life: rng.range(0.1, 0.25), size: 0.012, color: MOTE, kind: GLOW_KIND.Spark, stretch: 0.03, drag: 3 });
