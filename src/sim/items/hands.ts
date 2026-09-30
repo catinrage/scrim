@@ -32,6 +32,7 @@ import { carryItems } from "./carry";
 import { RUNNING, stepChannel } from "./channel";
 import { fireOf } from "./modes";
 import { toggleWorn } from "./toggle";
+import { pressGadget } from "./gadget";
 import { spinFed, spinHeld, spinStep } from "./spin";
 import { useGadget } from "../melee/gadget";
 import { altTaken } from "../melee/shield";
@@ -53,6 +54,8 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   handleSwitching(ctx, s, cmd);
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
+  // V: the detonators carried, whatever is in hand (sim/items/gadget.ts: a satchel's remote).
+  if (pressedNow(cmd.buttons, prev, BUTTON.Gadget)) pressGadget(ctx, s);
   // A channel under way runs its time — done, what it does happens (its behaviour's `finish`) —; free hands may toggle
   // worn equipment (sim/items/channel.ts, toggle.ts).
   const channel = stepChannel(ctx, s, cmd);
