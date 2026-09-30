@@ -28,6 +28,8 @@ export const TEX_UNIT = {
   melt: 13,
   // appended (thermal goggles: render/heat.ts, the composite's thermal view)
   heat: 14,
+  /** The body scratch (render/body-scratch.ts): a body drawn in passes hands its surface on through it. */
+  bodyScratch: 15,
 } as const;
 
 export const HEADER = /* glsl */ `#version 300 es
