@@ -117,7 +117,9 @@ function blowUp(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     const id = e.seats[i]!;
     const s = id >= 0 ? ctx.world.soldier(id) : undefined;
     if (!s || !s.alive) continue;
-    applyDamage(ctx, id, { attackerId: e.lastBy, source: def.id, damage: def.occupants.wreck, angle: e.angle, x: s.x, y: s.y, z: 1, type: "explosive", penetration: 1, byId: e.id, fromAbove: false });
+    // The blow goes out from the hull's middle through its seat (one killed is flung away from it); dead centre, forward.
+    const angle = Math.hypot(s.x - e.x, s.y - e.y) > 1e-6 ? Math.atan2(s.y - e.y, s.x - e.x) : e.angle;
+    applyDamage(ctx, id, { attackerId: e.lastBy, source: def.id, damage: def.occupants.wreck, angle, x: s.x, y: s.y, z: 1, type: "explosive", penetration: 1, byId: e.id, fromAbove: false });
     if (s.alive && s.seat === e.id) leaveSeat(ctx, s, "gone");
   }
   ctx.world.remove(e, "wrecked");

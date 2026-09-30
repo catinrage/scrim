@@ -259,12 +259,13 @@ export class SoldierRig {
 
   /**
    * The killing blow landed, travelling along `angle`: the body goes down along it — or along `lay` (rig/fall-room.ts:
-   * turned along a wall, with the room there), which keeps it on its own floor, short of walls.
+   * turned along a wall, with the room there), which keeps it on its own floor, short of walls; `rate` times as fast
+   * as a shot body (a blast's: rig/death.ts BLAST_FALL).
    */
-  onDeath(at: number, angle: number, lay?: FallLay): void {
+  onDeath(at: number, angle: number, lay?: FallLay, rate = 1): void {
     if (this.death) return;
     // From the pose as it stood (a copy: the live one is written again once it stands up elsewhere).
-    this.death = { from: clonePose(this.pose), angle: lay?.angle ?? angle, seed: this.seed, at, room: lay?.room, back: lay?.back, side: lay?.side };
+    this.death = { from: clonePose(this.pose), angle: lay?.angle ?? angle, seed: this.seed, at, room: lay?.room, back: lay?.back, side: lay?.side, rate };
     this.fallen = null;
   }
 
@@ -442,7 +443,7 @@ export class SoldierRig {
   /** The fall: a pose a frame while it lasts, then the one it came to rest in, kept (death.ts). */
   private fall(time: number): RigPose {
     const d = this.death!;
-    const t = Math.max(0, time - d.at);
+    const t = Math.max(0, time - d.at) * (d.rate ?? 1);
     this.pose = t >= SETTLED ? (this.fallen ??= deathPose(d, t)) : deathPose(d, t);
     return this.pose;
   }

@@ -31,6 +31,16 @@ export const CORPSE = {
   radius: 0.4,
   /** Below this speed on the floor it rests. */
   rest: 0.04,
+  /**
+   * The body a blast KILLS is flung (playtest: "thrown away in the correct direction"): straight away from the blast
+   * along the killing blow, `fling` m/s at the blast falling off with the distance (sim/blast-push.ts's rule, never
+   * less than `flingMin` of it: the blast killed it), `flingLift` of that upward; it turns only `flingSpin` of what a
+   * shove turns a body, so it lands lying along its flight — its head away from the blast.
+   */
+  fling: 5,
+  flingMin: 0.3,
+  flingLift: 0.5,
+  flingSpin: 0.04,
 } as const;
 
 /** A body's motion since it fell: offset (world m) from where it lay, lift, turn and rock. */
@@ -57,14 +67,14 @@ export function resetMotion(m: CorpseMotion): void {
   Object.assign(m, corpseMotion());
 }
 
-/** A blast shoves the body by (vx, vy, vz) m/s; `seed` (0..1) picks which way it turns and rocks. */
-export function shoveCorpse(m: CorpseMotion, vx: number, vy: number, vz: number, seed: number): void {
+/** A blast shoves the body by (vx, vy, vz) m/s; `seed` (0..1) picks which way it turns and rocks; `spin` how much it turns. */
+export function shoveCorpse(m: CorpseMotion, vx: number, vy: number, vz: number, seed: number, spin = 1): void {
   m.vx += vx;
   m.vy += vy;
   m.vz += vz;
   const v = Math.hypot(vx, vy);
   const turn = seed < 0.5 ? -1 : 1;
-  m.spin += turn * CORPSE.spin * v * (0.6 + 0.8 * seed);
+  m.spin += turn * CORPSE.spin * spin * v * (0.6 + 0.8 * seed);
   m.rollRate += -turn * CORPSE.roll * v * 10;
   m.moving = v > 1e-4 || Math.abs(vz) > 1e-4;
 }
