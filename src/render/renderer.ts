@@ -190,7 +190,8 @@ export class Renderer implements ProgramRegistry {
     if (this.parallel) while (q.length > 0) this.buildNextProgram();
 
     this.hdr = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true);
-    this.shockTarget = new RenderTarget(gl, 1, 1, gl.RG16F, gl.RG, gl.HALF_FLOAT);
+    // The rings' offset (rg) and the heat haze's (ba): the composite applies them apart (glsl/post.ts).
+    this.shockTarget = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     this.afterimage = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     this.resize();
   }
