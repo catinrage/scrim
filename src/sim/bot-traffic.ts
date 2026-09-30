@@ -48,12 +48,13 @@ import { TICK_DT } from "./types";
 export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my: number): Vec2 {
   if (b.dodgeTimer > 0) {
     b.dodgeTimer = Math.max(0, b.dodgeTimer - TICK_DT);
-    // A step back that has run into a wall (a corridor's bend) ends early: the next give-way turns the way there is room.
+    // Giving way, a step back that has run into a wall (a corridor's bend) ends early: the next give-way turns the way
+    // there is room. (A sidestep round a wall runs its time: it slides along it.)
     if (Math.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stallDist) {
       b.anchorX = s.x;
       b.anchorY = s.y;
       b.stuckTimer = 0;
-    } else if ((b.stuckTimer += TICK_DT) >= NAV.stallTime) {
+    } else if ((b.stuckTimer += TICK_DT) >= NAV.stallTime && soldierNear(ctx, s)) {
       // Still held up: it gives way again at once (and, stuck, it still counts as pushing to the other).
       b.dodgeTimer = 0;
       b.stuckTimer = NAV.bodyStuckTime;
@@ -195,6 +196,14 @@ function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Sold
     bestD = d;
   }
   return best;
+}
+
+/** A living soldier near enough to be the one `s` is giving way to (within their spacing, NAV.touch and NAV.clearing). */
+function soldierNear(ctx: SimContext, s: Soldier): boolean {
+  for (const o of ctx.state.soldiers) {
+    if (o !== s && o.alive && Math.hypot(o.x - s.x, o.y - s.y) <= spacing(s, o) + NAV.touch + NAV.clearing) return true;
+  }
+  return false;
 }
 
 /** `o` (its brain `ob`) is stepping back toward `s`: its dodge within 60° of the way from it to `s`. */
