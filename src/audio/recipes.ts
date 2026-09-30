@@ -12,6 +12,7 @@ import { block, swing } from "./synth-melee";
 import { charge, toggle } from "./synth-mechanics";
 import { overheat } from "./synth-heavy";
 import { portal } from "./synth-portal";
+import { boom, flare, mine, minePop } from "./synth-deployables";
 import { mortar, whistle } from "./synth-mortar";
 import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
@@ -83,6 +84,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   crackle,
   cough,
   heartbeat,
+  mine,
+  minePop,
+  flare,
+  boom,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

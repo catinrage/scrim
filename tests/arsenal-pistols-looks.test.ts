@@ -43,17 +43,23 @@ describe("the pistols' models", () => {
     }
   });
 
-  test("what moves moves by the anchors' travel; the magazine (a revolver's cylinder) hides while it is out", () => {
+  test("what moves moves by the anchors' travel; the magazine hides while it is out, a revolver's cylinder swings out", () => {
     for (const m of PISTOLS_MODELS) {
       const g = m.anchors!;
       for (const p of m.parts.filter((q) => q.anim === "action")) expect({ id: m.id, travel: p.travel }).toEqual({ id: m.id, travel: g.travel });
-      expect({ id: m.id, mag: m.parts.some((p) => p.anim === "mag") }).toEqual({ id: m.id, mag: true });
+      expect({ id: m.id, mag: m.parts.some((p) => p.anim === "mag" || p.anim === "crane") }).toEqual({ id: m.id, mag: true });
       expect({ id: m.id, held: (m.held?.len ?? 0) > 0 }).toEqual({ id: m.id, held: true });
     }
-    // The R8's hammer rides the action channel (drawn back by its charge); its cylinder hides in a reload.
+    // The R8's hammer rides the action channel (drawn back by its charge); its cylinder and flutes swing out on the
+    // crane in a reload (a quarter turn, to the left of the frame), never hidden.
     const r8 = MODELS.get("r8-revolver");
     expect(r8.parts.filter((p) => p.anim === "action").length).toBeGreaterThanOrEqual(2);
-    expect(r8.parts.filter((p) => p.anim === "mag").map((p) => p.shape).sort()).toEqual(["cluster", "tube"]);
+    expect(r8.parts.filter((p) => p.anim === "mag")).toEqual([]);
+    expect(r8.parts.filter((p) => p.anim === "crane").map((p) => [p.shape, p.travel])).toEqual([
+      ["tube", Math.PI / 2],
+      ["cluster", Math.PI / 2],
+    ]);
+    expect(r8.crane).toBeDefined();
   });
 
   test("keep to an item's part budget, lie on their side, and pack", () => {

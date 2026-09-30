@@ -23,7 +23,7 @@ export const EXTRA_FLOATS = 64;
  *  0 pelvis, hip yaw        1 chest, shoulder roll    2 head, head yaw        3 chest forward, bob
  *  4 knee L, foot yaw L     5 knee R, foot yaw R      6 ankle L               7 ankle R, its boot's toes-down pitch
  *  8 shoulder L             9 shoulder R             10 elbow L              11 elbow R
- * 12 hand L                13 hand R                 14 weapon grip, yaw     15 model row, pitch, action, magazine
+ * 12 hand L                13 hand R, crane swing    14 weapon grip, yaw     15 model row, pitch, action, magazine
  *
  * The model row is the held item's model in the atlas (client/looks/model-items.ts; 0: nothing in hand).
  */
@@ -48,7 +48,8 @@ export function packPose(p: RigPose, out: Float32Array): Float32Array {
   put(10, p.elbowL);
   put(11, p.elbowR);
   put(12, p.handL);
-  put(13, p.handR);
+  // The firing hand's w: the gun's crane swung out (a revolver's cylinder in a reload, 0..1).
+  put(13, p.handR, p.weapon.crane ?? 0);
   put(14, p.weapon.origin, p.weapon.yaw);
   const w = p.weapon;
   out[60] = w.id ? itemModelRow(w.id, w.mode) : 0;

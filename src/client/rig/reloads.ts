@@ -42,6 +42,9 @@ export interface ActionLayer {
   mag: number;
   left: HandBlend | null;
   right: HandBlend | null;
+  // appended (the Arsenal polish)
+  /** A revolver's crane swung out, 0 shut .. 1 out (its cylinder in a reload: the model's `crane` parts); 0 when absent. */
+  crane?: number;
 }
 
 interface GunKeys {
@@ -79,6 +82,8 @@ interface MagKeys {
   right: HandKeys;
   mag: NumKeys;
   action: NumKeys;
+  /** A revolver's crane (reload-cylinder.ts). */
+  crane?: NumKeys;
 }
 
 /** A magazine reload's keys for a model's anchors `g`, in reload style `style`. */
@@ -179,6 +184,7 @@ export function magReload(look: ItemLook, u: number): ActionLayer | null {
     mag: keyStep(u, k.mag),
     left: keyHand(u, k.left),
     right: k.right.length > 0 ? keyHand(u, k.right) : null,
+    crane: k.crane ? keyNum(u, k.crane) : 0,
   };
 }
 

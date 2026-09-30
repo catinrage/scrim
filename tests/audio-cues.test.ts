@@ -140,7 +140,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   toggle: [],
   use: [],
   deploy: [],
-  detonate: [],
+  detonate: ["mine"],
   launch: [],
   incoming: [],
   area: [],
@@ -154,9 +154,9 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   seat: [],
   supply: ["equip"],
   block: ["block"],
-  mineArmed: [],
-  mineTrip: [],
-  mineHit: [],
+  mineArmed: ["mine"],
+  mineTrip: ["minePop"],
+  mineHit: ["mine"],
   mineSpotted: [],
 };
 

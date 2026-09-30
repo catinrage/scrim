@@ -235,6 +235,9 @@ export interface SoundLook {
   readonly engine?: EngineVoice;
   /** What blows sound like on it (a `block` event): a riot shield's thunk and ping. */
   readonly block?: "shield";
+  // appended (Phase 5: the deployables)
+  /** What its pin is (the `pin` event): a flare's striker catching (its fizz), a satchel's arming switch; a pin pulled when absent. */
+  readonly pin?: "strike" | "switch";
 }
 
 /**
@@ -460,6 +463,11 @@ export interface ModeLook {
   // appended (the Arsenal polish)
   /** Its icon in this mode (the HUD shows the one in hand: a USP-S or an M4A1-S bare, without its can). */
   readonly icon?: IconId;
+  /**
+   * What the channel dial calls a toggle into this mode, while it runs (ui/channel-bar.ts: the can screwed off,
+   * "Removing suppressor"; on, "Fitting suppressor"); the item's channel look or name when absent.
+   */
+  readonly channel?: string;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

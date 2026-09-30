@@ -160,7 +160,9 @@ void main() {
   col = applyFogSurface(col, h.pos, h.n);
   if (veil < 0.999) col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);
 #endif
-  outColor = vec4(col, 1.0);
+  // Alpha 0: the world's own. What is drawn over it adds its coverage (premultiplied), which the composite reads to
+  // keep the heat haze off it (post.ts).
+  outColor = vec4(col, 0.0);
 }
 `;
 }

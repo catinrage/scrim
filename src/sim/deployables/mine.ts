@@ -85,6 +85,7 @@ function placeMine(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): M
     beam: d.trigger.kind === "beam" ? beamLength(ctx, at.x, at.y, at.z, nx, ny, d.trigger.length) : 0,
     seen: teamBit(by.team),
     lift: 0,
+    seenAt: ctx.state.time,
   });
 }
 

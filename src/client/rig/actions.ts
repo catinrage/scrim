@@ -93,7 +93,7 @@ function blendOffsetTo(out: GunOffset, a: GunOffset, b: GunOffset, k: number): G
 const copyOffset = (out: GunOffset, o: GunOffset): GunOffset => blendOffsetTo(out, o, o, 0);
 
 /** A new, empty action pose: the rig keeps one and hands it to `actionLayer` every frame. */
-export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0, kneel: 0 });
+export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0, kneel: 0, crane: 0 });
 
 /** `out` takes what a layer does (as `{ ...out, ...layer }` would, its gun offset copied in). */
 function takeLayer(out: ActionPose, l: ActionLayer): ActionPose {
@@ -102,6 +102,7 @@ function takeLayer(out: ActionPose, l: ActionLayer): ActionPose {
   out.mag = l.mag;
   out.left = l.left;
   out.right = l.right;
+  out.crane = l.crane ?? 0;
   return out;
 }
 
@@ -216,6 +217,7 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   out.twist = 0;
   out.mode = undefined;
   out.kneel = 0;
+  out.crane = 0;
   // Switching: lower the old weapon, swap, raise the new one.
   const d = st.draw;
   if (d && now < d.at + d.dur) {

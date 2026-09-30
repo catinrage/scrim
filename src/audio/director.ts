@@ -26,6 +26,7 @@ import type { Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
+import { DeployableLoops } from "./deployables-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
 import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
@@ -38,6 +39,8 @@ import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
+import { heardThrough } from "./portal-hearing";
+import { links } from "../sim/portals/transit";
 import { StatusSounds } from "./status-sounds";
 import { EngineLoops } from "./engine-loops";
 import { lookOf, strikesOnAndOn } from "../client/looks";
@@ -82,6 +85,8 @@ export class AudioDirector implements CueWorld {
   readonly ringing = new Ringing(this.core);
   /** Rain, drips, splashes and thunder (weather round). */
   readonly weather = new WeatherSound(this.core);
+  /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
+  readonly deployables = new DeployableLoops(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
@@ -102,6 +107,8 @@ export class AudioDirector implements CueWorld {
   private lamps: Point[] = [];
   private readonly cues: Cue[] = [];
   private readonly placement = emptyPlacement();
+  /** Where the cue being placed is heard through a portal (reused). */
+  private readonly portalPoint = { x: 0, y: 0 };
   private readonly mix = emptyMix();
   private readonly wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
   private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
@@ -216,9 +223,16 @@ export class AudioDirector implements CueWorld {
     // Slow motion slows what a cue waits for (the tracer, the fall): its delay is game time.
     const delay = realDelay(cue.delay, this.game?.settings.slowMotion ?? 1);
     if (!cue.positional) placeDirect(p, delay, cue.pan);
-    else if (!place(p, cue.x, cue.y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, this.blocked(cue), delay)) {
-      this.culled++;
-      return null;
+    else {
+      // Heard through a portal (the portal gun): from behind the near end's face, when that way is open and shorter.
+      const blocked = this.blocked(cue);
+      const through = this.throughPortal(cue, blocked);
+      const x = through ? through.x : cue.x;
+      const y = through ? through.y : cue.y;
+      if (!place(p, x, y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, through ? false : blocked, delay)) {
+        this.culled++;
+        return null;
+      }
     }
     const room = cue.echo && this.rooms ? this.rooms.at(cue.x, cue.y) : null;
     const v = playCue(this.core, cue, p, room, at);
@@ -232,6 +246,21 @@ export class AudioDirector implements CueWorld {
     this.count(cue);
     if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);
     return v;
+  }
+
+  /**
+   * Where a cue is heard through a linked pair of portals (audio/portal-hearing.ts): the way through when it is open
+   * and the direct way is walled off (`blocked`) or longer; else null.
+   */
+  private throughPortal(cue: Cue, blocked: boolean): Point | null {
+    const sim = this.game?.sim;
+    if (!sim) return null;
+    const pairs = links(sim.world);
+    if (pairs.length === 0) return null;
+    const at = this.portalPoint;
+    if (!heardThrough(sim.map, pairs, this.lx, this.ly, cue.x, cue.y, Math.max(MIN_SOURCE_Z, cue.z), at)) return null;
+    if (!blocked && Math.hypot(at.x - this.lx, at.y - this.ly) >= Math.hypot(cue.x - this.lx, cue.y - this.ly)) return null;
+    return at;
   }
 
   /** A wall stands between the sound and the listener's ears (the sim's 3D line through the height field). */
@@ -278,6 +307,7 @@ export class AudioDirector implements CueWorld {
   private reset(): void {
     this.statusSounds.clear();
     this.core.stopAll();
+    this.deployables.stop();
     this.spins.stopAll();
     this.engines.stopAll();
     this.ringing.stop();
@@ -315,6 +345,7 @@ export class AudioDirector implements CueWorld {
     weatherAmbience(this.mix, this.wind.speed, Math.max(weather.rain, weather.snow));
     this.ambience.update(this.mix);
     this.ambience.gusts(this.wind.speed, this.wind.gust);
+    this.deployables.update(game, this.lx, this.ly, (cue) => this.play(cue));
     // The rain where the listener stands (under a roof: drumming on it, the rain outside muffled), drips off the
     // roofs nearby, and snow's hush on everything.
     const w = game.weather;
