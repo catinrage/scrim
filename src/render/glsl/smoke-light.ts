@@ -188,9 +188,16 @@ float smokeDepth(int i, vec3 p) {
   vec4 b = reach > SL_STEP2 ? textureLod(uOcclusion, vec2(u, (row + 1.0) / SL_TEX_ROWS), 0.0) : vec4(0.0);
   vec4 c = reach > SL_STEP6 ? textureLod(uOcclusion, vec2(u, (row + 2.0) / SL_TEX_ROWS), 0.0) : vec4(0.0);
   float t[SL_SAMPLES + 1] = float[SL_SAMPLES + 1](0.0, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w);
+  // The row read at the bands' four ends, through one slTau (FXC inlines each call site: one copy, not four).
+  vec4 ends = vec4(full.y, full.x, fade.y, fade.x) * d;
+  vec4 at = vec4(0.0);
+  for (int k = 0; k < 4 + LOOP_ZERO; k++) {
+    float v = slTau(a.xy, t, k == 0 ? ends.x : k == 1 ? ends.y : k == 2 ? ends.z : ends.w);
+    at = mix(at, vec4(v), equal(ivec4(0, 1, 2, 3), ivec4(k)));
+  }
   float tau = 0.0;
-  if (full.y > full.x) tau += slTau(a.xy, t, full.y * d) - slTau(a.xy, t, full.x * d);
-  if (fade.y > fade.x) tau += SL_FADE * (slTau(a.xy, t, fade.y * d) - slTau(a.xy, t, fade.x * d));
+  if (full.y > full.x) tau += at.x - at.y;
+  if (fade.y > fade.x) tau += SL_FADE * (at.z - at.w);
   return tau * sqrt(1.0 + dz * dz / (d * d));
 }
 

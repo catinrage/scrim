@@ -14,25 +14,26 @@
  */
 export const LIGHT_ROWS = /* glsl */ `
 /**
- * One texel of a row: how lit (seen) a point \`dist\` from the origin (at height pz; the origin at hl) is. A
- * light's reach softens with distance; the eye's (row 0) is a crisp edge just past it, so a wall's face and the
- * floor at its foot stay seen.
+ * Two texels of a row at once (lane for lane what one texel's reading was; ANGLE's D3D compiler, FXC, pays for every
+ * copy of a function, so both texels go through one): how lit (seen) a point \`dist\` from the origin (at height pz;
+ * the origin at hl) is by each. A light's reach softens with distance; the eye's (row 0) is a crisp edge just past
+ * it, so a wall's face and the floor at its foot stay seen. oa, ob: the texels.
  */
-float rowShadow(vec4 o, float dist, float hl, float pz, bool eye) {
+vec2 rowShadow2(vec4 oa, vec4 ob, float dist, float hl, float pz, bool eye) {
+  vec2 r = vec2(oa.r, ob.r);
+  vec2 g = vec2(oa.g, ob.g);
+  vec2 b = vec2(oa.b, ob.b);
+  vec2 h = vec2(oa.a, ob.a);
   float soft = 0.05 + dist * 0.025;
-  float vis = 1.0 - (eye ? smoothstep(o.r - 0.04, o.r + 0.3, dist) : smoothstep(o.r - soft * 0.4, o.r + soft, dist));
-  if (o.a > 0.0 && dist > o.g + 0.05) {
-    if (dist <= o.b) {
-      // Within the run (this texel's ray may leave it a little later than the point's own ray): the solid's top
-      // and anything above it are lit; anything lower is its far face or the floor at its foot, in its shadow.
-      vis *= smoothstep(o.a - 0.12, o.a - 0.02, pz);
-    } else {
-      // The ray from the light to this point, where it leaves the low run: below its top, it is blocked.
-      float zRay = hl + (pz - hl) * (o.b / dist);
-      vis *= smoothstep(-0.05, 0.05 + dist * 0.01, zRay - o.a);
-    }
-  }
-  return vis;
+  vec2 vis = 1.0 - (eye ? smoothstep(r - 0.04, r + 0.3, vec2(dist)) : smoothstep(r - soft * 0.4, r + soft, vec2(dist)));
+  // Within the run (this texel's ray may leave it a little later than the point's own ray): the solid's top and
+  // anything above it are lit; anything lower is its far face or the floor at its foot, in its shadow.
+  vec2 within = smoothstep(h - 0.12, h - 0.02, vec2(pz));
+  // Past it: the ray from the light to this point, where it leaves the low run: below its top, it is blocked.
+  vec2 zRay = hl + (pz - hl) * (b / dist);
+  vec2 past = smoothstep(vec2(-0.05), vec2(0.05 + dist * 0.01), zRay - h);
+  bvec2 run = bvec2(h.x > 0.0 && dist > g.x + 0.05, h.y > 0.0 && dist > g.y + 0.05);
+  return mix(vis, vis * mix(past, within, lessThanEqual(vec2(dist), b)), run);
 }
 
 /**
@@ -51,9 +52,10 @@ float rowLight(float row, vec2 o, float hl, vec3 pos) {
   float u0 = floor(u);
   int y = int(row);
   bool eye = y == 0;
-  float a = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
-  float b = rowShadow(texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0), dist, hl, pos.z, eye);
-  return mix(a, b, u - u0);
+  vec4 ta = texelFetch(uOcclusion, ivec2(int(mod(u0, OCC_ANGLES)), y), 0);
+  vec4 tb = texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0);
+  vec2 v = rowShadow2(ta, tb, dist, hl, pos.z, eye);
+  return mix(v.x, v.y, u - u0);
 }
 
 /** Shadow term of light i toward a point (its occlusion row; 1 for a light without one). */
