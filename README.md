@@ -116,7 +116,7 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   fire a rocket or shoot through the pair — you come out of the other end turned, and so does what you sent — and see
   and hear through it: each end shows a live window on the floor of the view round the other ([docs/tracks/portal.md](docs/tracks/portal.md)).
 - **The laser rifle** (heavy, key 5; Give › Heavy): hold Fire for a continuous emerald beam that lights the ground
-  and walls along it, glows in smoke and mist, burns what it is held on (about a second to kill; held on, it sets
+  and walls along it, glows in smoke and mist, burns what it is held on (a quarter of a second to kill; held on, it sets
   them alight) and leaves molten spots cooling to scorch on the walls. It heats as it fires — let go before it
   overheats, or it locks with a blast of steam from its vent —; R swaps its energy cell. Walk or stand to hold it on
   a target: it wanders at a run.
