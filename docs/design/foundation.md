@@ -2813,7 +2813,7 @@ disjoint):
 | Voices | 56 one-shots + 12 loops | 56 | nearest first |
 
 - **Entity counts**: loose pickups ≤ 32 (`MAX_DROPS`) plus spawns; projectiles ≤ 64 live; smoke ≤ 16, other areas
-  ≤ 32; mines ≤ 3 per soldier (`maxOwned`); vehicles, emplacements ≤ 16 each; drones ≤ 4 a team; breakable props
+  ≤ 32; mines as many as their soldiers carry (no cap since the gadgets playtest: `maxOwned` only on the drone and the ammo box); vehicles, emplacements ≤ 16 each; drones ≤ 4 a team; breakable props
   ≤ 300 (they have no phase: never stepped).
 - **The spatial hash**: 4 m cells, synced per phase with an integer compare per thing, queries into reused arrays.
   Beside it a **static prop index**: `GameMap` buckets `stems`, `posts` and `obstacles` per tile at load, so

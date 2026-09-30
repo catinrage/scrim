@@ -53,7 +53,8 @@ const quad = new QuadCover();
 /** Bounds of each row, computed once (model frame, body units for items). */
 const bounds = new Map<number, { min: [number, number, number]; max: [number, number, number] }>();
 
-function boundsOf(row: number): { min: [number, number, number]; max: [number, number, number] } | null {
+/** Model `row`'s bounds in its frame (body units for items), computed once; null for no model. */
+export function boundsOf(row: number): { min: [number, number, number]; max: [number, number, number] } | null {
   let b = bounds.get(row);
   if (!b) {
     const m = modelAt(row);

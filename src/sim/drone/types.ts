@@ -116,6 +116,9 @@ export interface DroneEntity extends CrewedEntity {
   // appended (playtest: the feed's night vision)
   /** Night vision on its feed (N while flying it: sim/drone/fly.ts); off when its pilot lets go. A look only. */
   nv?: boolean;
+  // appended (thermal goggles: the feed's thermal camera)
+  /** Its feed in thermal (N cycles off → night vision → thermal: sim/drone/fly.ts); off when its pilot lets go. A look only. */
+  thermal?: boolean;
 }
 
 /** A drone station (the map's `drone-station`): a table with a drone charging on it, flown from there. */

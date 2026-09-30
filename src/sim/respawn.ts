@@ -15,6 +15,7 @@ import type { SimContext } from "./context";
 import { resetLoadout } from "./loadout";
 import type { SpawnPoint } from "./map-types";
 import { placeAtSpawn } from "./soldiers";
+import { guardAtSpawn } from "./spawn-guard";
 import { createBotBrain, type Soldier } from "./state";
 import { actorOf, crowdOf, spacing, type HasActor } from "./teams/actors";
 import { loadoutFor, respawnDelayOf, spawnFor } from "./teams/modes";
@@ -132,6 +133,7 @@ export function respawn(ctx: SimContext, s: Soldier): void {
   if (!spot) return;
   s.spawnIndex = spot.index;
   placeAtSpawn(s, spot.spawn, ctx.state.rules.armour);
+  guardAtSpawn(ctx, s);
   resetLoadout(ctx.state, s, loadoutFor(ctx, s));
   if (s.bot) Object.assign(s.bot, createBotBrain());
   ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });

@@ -64,7 +64,7 @@ describe("the laser rifle's numbers", () => {
     expect(BEAM).toMatchObject({ kind: "beam", damageType: "laser", range: 40 });
     // 6 a pulse, 16 pulses a second: 96 a second on whatever it is on.
     expect(pulseTicks(BEAM)).toBe(4);
-    expect(BEAM.damage * (1 / BEAM.pulse)).toBe(96);
+    expect(BEAM.damage * (1 / BEAM.pulse)).toBe(384);
     expect(LASER_RIFLE.bot).toMatchObject({ role: "fight" });
     expect(LASER_RIFLE.bot!.range).toBeLessThan(LASER_RIFLE.bot!.fireRange);
     expect(LASER_RIFLE.bot!.fireRange).toBeLessThanOrEqual(BEAM.range);
@@ -91,29 +91,29 @@ describe("the beam", () => {
     expect(beams(hold(sim, s.id, IDLE_UP, 0.5), s.id)).toEqual([]);
   });
 
-  test("held on a body it kills in about a second: 6 a pulse, 16 pulses a second — the first the tick it touches", () => {
+  test("held on a body it kills in a quarter of a second: 24 a pulse, 16 pulses a second — the first the tick it touches", () => {
     const { sim, s, foe } = duel(10);
     const log = runTicks(sim, ticks(1.5), beamOn(s, foe));
     const hits = of(log, "hit").filter((e) => e.targetId === foe.id && e.source === "laser-rifle");
     expect(hits[0]!.at).toBe(1);
-    expect(hits.slice(0, 5).map((e) => e.damage)).toEqual([6, 6, 6, 6, 6]);
+    expect(hits.slice(0, 5).map((e) => e.damage)).toEqual([24, 24, 24, 24, 24]);
     expect(hits.slice(0, 5).map((e) => e.at)).toEqual([1, 5, 9, 13, 17]);
     expect(hits[0]).toMatchObject({ damageType: "laser", attackerId: s.id });
     const death = of(log, "death").find((e) => e.victimId === foe.id)!;
-    // 100 hp: 17 pulses (16 intervals, 1.0 s) of the beam — a little less with the burn it set on the way.
-    expect(seconds(death.at - 1)).toBeGreaterThan(0.85);
-    expect(seconds(death.at - 1)).toBeLessThanOrEqual(1.0);
+    // 100 hp: 5 pulses (4 intervals, 0.25 s) of the beam, before its burn has set.
+    expect(seconds(death.at - 1)).toBeGreaterThan(0.2);
+    expect(seconds(death.at - 1)).toBeLessThanOrEqual(0.26);
     expect(death.source).toBe("laser-rifle");
   });
 
-  test("through 100 kevlar about 1.2 s: a quarter of each pulse is the vest's (5 to health, 1 to the vest)", () => {
+  test("through 100 kevlar about 0.3 s: a quarter of each pulse is the vest's (18 to health, 6 to the vest)", () => {
     const { sim, s, foe } = duel(10, 100);
     const log = runTicks(sim, ticks(2), beamOn(s, foe));
     const first = of(log, "hit").find((e) => e.targetId === foe.id)!;
-    expect({ hp: first.damage, vest: first.armourDamage }).toEqual({ hp: 5, vest: 1 });
+    expect({ hp: first.damage, vest: first.armourDamage }).toEqual({ hp: 18, vest: 6 });
     const death = of(log, "death").find((e) => e.victimId === foe.id)!;
-    expect(seconds(death.at - 1)).toBeGreaterThan(1.05);
-    expect(seconds(death.at - 1)).toBeLessThanOrEqual(1.25);
+    expect(seconds(death.at - 1)).toBeGreaterThan(0.28);
+    expect(seconds(death.at - 1)).toBeLessThanOrEqual(0.33);
   });
 
   test("walls stop it: no pulse reaches a body behind one", () => {
@@ -133,7 +133,8 @@ describe("the beam", () => {
   test("the first body stops it: the one behind takes nothing", () => {
     const { sim, s, foe } = duel(8);
     const behind = addAt(sim, 5.5 + 14, 4.5, { team: 1, aim: Math.PI });
-    const log = runTicks(sim, ticks(0.5), beamOn(s, foe));
+    // Four pulses (96): the foe still stands, so nothing gets past it.
+    const log = runTicks(sim, ticks(0.2), beamOn(s, foe));
     const hit = new Set(of(log, "hit").map((e) => e.targetId));
     expect([...hit]).toEqual([foe.id]);
     expect(behind.hp).toBe(100);
@@ -169,6 +170,7 @@ describe("the beam", () => {
 describe("burns", () => {
   test("held on the same body 0.35 s it sets it burning, and keeps it burning while it stays on", () => {
     const { sim, s, foe } = duel(10, 100);
+    foe.hp = 1000; // lives long enough under the beam to catch fire
     const early = runTicks(sim, ticks(0.3), beamOn(s, foe));
     expect(statusAmount(foe, "burning")).toBe(0);
     expect(of(early, "status").filter((e) => e.status === "burning")).toEqual([]);
@@ -182,6 +184,7 @@ describe("burns", () => {
 
   test("the burn outlasts the beam a moment (1.2 s), then goes out; a brush of the beam never sets it", () => {
     const { sim, s, foe } = duel(10, 100);
+    foe.hp = 1000; // lives long enough under the beam to catch fire
     runTicks(sim, ticks(0.5), beamOn(s, foe));
     runTicks(sim, ticks(0.8), () => new Map([[s.id, cmd({ aimAngle: E })]]));
     expect(statusAmount(foe, "burning")).toBe(1);
@@ -189,6 +192,7 @@ describe("burns", () => {
     expect(statusAmount(foe, "burning")).toBe(0);
     // Brushed on and off (two ticks on, three off): never 0.35 s of contact.
     const brush = duel(10, 100);
+    brush.foe.hp = 1000;
     const off = cmd({ buttons: BUTTON.Fire, aimAngle: 0.6 });
     runTicks(brush.sim, ticks(1), (i) => (i % 5 < 2 ? beamOn(brush.s, brush.foe)() : new Map([[brush.s.id, off]])));
     expect(statusAmount(brush.foe, "burning")).toBe(0);
@@ -263,7 +267,7 @@ describe("where it goes", () => {
     expect(of(log, "hit").filter((e) => e.targetId === foe.id)).toEqual([]);
     const blocks = of(log, "block");
     expect(blocks.length).toBe(8);
-    expect(blocks[0]).toMatchObject({ soldierId: foe.id, source: "laser-rifle", damageType: "laser", damage: 6 });
+    expect(blocks[0]).toMatchObject({ soldierId: foe.id, source: "laser-rifle", damageType: "laser", damage: 24 });
     expect(beams(log, s.id).every((e) => e.end === "body" && e.targetId === foe.id)).toBe(true);
   });
 
@@ -284,7 +288,7 @@ describe("where it goes", () => {
     expect(bs[0]!.y1).toBeCloseTo(5, 9);
     expect(bs[1]!.x0).toBeCloseTo(24, 3);
     expect(bs[1]!.targetId).toBe(target.id);
-    expect(of(log, "hit")[0]).toMatchObject({ targetId: target.id, source: "laser-rifle", damage: 6 });
+    expect(of(log, "hit")[0]).toMatchObject({ targetId: target.id, source: "laser-rifle", damage: 24 });
     expect([a.id, b.id].length).toBe(2);
   });
 });

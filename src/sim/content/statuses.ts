@@ -23,7 +23,7 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   {
     id: "burning",
     stack: "max",
-    maxAmount: 3,
+    maxAmount: 7.5, // a Molotov's pool doses 7.5 (60 a second); the flamethrower 3, a fire patch 1.5, the laser 1
     hold: 3,
     decay: 0,
     damage: { type: "fire", perSecond: 8, pulse: 0.25 },

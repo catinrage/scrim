@@ -3,10 +3,10 @@
  * Fire is a continuous beam (the `beam` behaviour, sim/items/beam.ts). Its numbers, at this game's tick:
  *
  * - **The beam**: a line under the one line rule every tick while Fire is held, 40 m, stopped by walls, the floor
- *   and the first body (a raised riot shield's plate too), on through linked portals. 6 a pulse, 16 pulses a
- *   second, to whatever it is on — 96 a second: held on an unarmoured body it kills in about a second (17 pulses,
- *   1.0 s), 1.2 s through kevlar (a quarter of each pulse is the vest's: 5 to health, 1 to the vest). It needs
- *   tracking, where a rifle needs three rounds (0.2 s): the price of a beam that does not miss while it is on.
+ *   and the first body (a raised riot shield's plate too), on through linked portals. 24 a pulse, 16 pulses a
+ *   second, to whatever it is on — 384 a second (the user's call: four times the first 96): held on an unarmoured
+ *   body it kills in a quarter of a second (5 pulses), ~0.3 s through kevlar (a quarter of each pulse is the
+ *   vest's: 18 to health, 6 to the vest). It still needs holding on a target, where a rifle's rounds may miss.
  * - **Burns**: held on the same body 0.35 s, each pulse sets it burning (`burning` at 1, 1.2 s from the last): 8
  *   a second more, the fire on the body, the panic — and it burns on a moment after the beam leaves.
  * - **It goes where it is aimed** — no cone, no kick —, but wanders ±0.03 rad at a run (a third less crouched): walk
@@ -66,7 +66,7 @@ export const LASER_RIFLE: ItemDef = {
     kind: "beam",
     trigger: { press: "hold", rpm: 3840 },
     range: 40,
-    damage: 6,
+    damage: 24,
     pulse: 1 / 16,
     damageType: "laser",
     armourPierce: 0.75,

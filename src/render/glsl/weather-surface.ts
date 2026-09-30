@@ -143,20 +143,23 @@ void applySnow(inout Mat m, vec3 pos, vec3 n, bool top) {
   // Heat melted it (render/melt.ts): bare ground with a ragged edge, and its water — a slushy rim round it; the snow
   // comes back from the edge in as the melt runs out.
   float melt = meltAt(pos);
+  float slush = 0.0;
   if (melt > 0.0) {
     float bare = smoothstep(0.25, 0.6, melt + (uneven - 0.5) * 0.4);
     gMeltWet = c * max(bare, smoothstep(0.02, 0.3, melt) * 0.55);
     c *= 1.0 - bare;
     if (c <= 0.001) return;
+    // The rim the heat did not quite take: slush, grey with water and glossy.
+    slush = smoothstep(0.02, 0.28, melt) * (1.0 - bare);
   }
   // Snow: white with a little grain, gently rolling; a glint here and there where the sun catches a crystal.
-  vec3 snowAlb = vec3(0.85, 0.87, 0.91) * (0.93 + 0.07 * uneven);
+  vec3 snowAlb = vec3(0.85, 0.87, 0.91) * (0.93 + 0.07 * uneven) * (1.0 - 0.34 * slush);
   vec3 sn = normalize(vec3(-un.yz * (0.08 + 0.1 * lee), 1.0));
   float glint = step(0.994, hash1(ivec2(floor(pos.xy * 90.0)))) * smoothstep(0.6, 0.9, c);
   m.albedo = mix(m.albedo, snowAlb, c);
   m.n = normalize(mix(m.n, sn, c));
   m.spec = mix(m.spec, 0.1 + glint * 3.0, c);
-  m.gloss = mix(m.gloss, 24.0 + glint * 300.0, c);
+  m.gloss = mix(m.gloss, 24.0 + glint * 300.0 + slush * 90.0, c);
   m.ao = mix(m.ao, 1.0, c * 0.7);
 }
 

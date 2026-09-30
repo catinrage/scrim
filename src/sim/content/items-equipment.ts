@@ -16,6 +16,12 @@
  * - Night vision: worn over the eyes, 0.5 s to flip down or up; a 150 s
  *   battery that recharges at a third of a second a second while off; while
  *   on, a flash's `blinded` dose × 1.6 (the client's green view).
+ * - Thermal goggles: worn over the eyes too (the slot holds one of the two:
+ *   taking one lets the other go), 0.5 s to flip down or up; a 120 s battery
+ *   recharging as night vision's; while on, its wearer sees in the dark and
+ *   through smoke (sim/thermal-sight.ts), and a flash's `blinded` dose × 0.5
+ *   (a sensor that reads heat, not light: less than bare eyes, far less than
+ *   night vision's).
  *
  * APPEND-ONLY: a new item goes at the end of EQUIPMENT_ITEMS, a new crate at
  * the end of SUPPLY_DEFS.
@@ -96,8 +102,22 @@ export const NIGHT_VISION: ItemDef = {
   worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 }, battery: 150, recharge: 1 / 3, darkSight: true } },
 };
 
+export const THERMAL_GOGGLES: ItemDef = {
+  id: "thermal",
+  name: "Thermal goggles",
+  category: "equipment",
+  tags: ["gear"],
+  weight: 0.7,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+  worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 0.5 }, battery: 120, recharge: 1 / 3, darkSight: true, thermal: true } },
+};
+
 /** Phase 6's items, in the registry's order. */
-export const EQUIPMENT_ITEMS: readonly ItemDef[] = [BANDAGE, MEDKIT, AMMO_BOX, GAS_MASK, NIGHT_VISION];
+export const EQUIPMENT_ITEMS: readonly ItemDef[] = [BANDAGE, MEDKIT, AMMO_BOX, GAS_MASK, NIGHT_VISION, THERMAL_GOGGLES];
 
 /**
  * The ammo box's crate: six top-ups within 1.4 m, for anyone a fifth short of a full load — and for an emplacement

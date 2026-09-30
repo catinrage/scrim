@@ -37,6 +37,7 @@ import { blindness, statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
+import { smokeFor } from "./thermal-sight";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
 import { beamHeard, HEARD_EVERY } from "./items/beam";
@@ -45,6 +46,7 @@ import { hostile } from "./teams/teams";
 import { withinVisibility } from "./weather";
 import { apparent, bodyThrough, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
+import { guarded } from "./spawn-guard";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -112,7 +114,8 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   let best: Soldier | null = null;
   let bestScore = Infinity;
   for (const o of st.soldiers) {
-    if (!o.alive || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
+    // One under spawn protection is no target (sim/spawn-guard.ts): no shot is wasted on it.
+    if (!o.alive || guarded(o) || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = Math.hypot(dx, dy);
@@ -121,7 +124,8 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
     // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
-    if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    // Smoke hides nothing from eyes that see heat (thermal goggles: sim/thermal-sight.ts).
+    if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
     bestScore = score;
   }
@@ -149,8 +153,8 @@ function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: num
   let bx = 0;
   let by = 0;
   for (const o of st.soldiers) {
-    if (!o.alive || !hostile(st, s, o)) continue;
-    const l = bodyThrough(ctx.map, ctx.world.sightBlockers(), pairs, s.x, s.y, eyeHeight(s), o.x, o.y, eyeHeight(o), view, sight);
+    if (!o.alive || guarded(o) || !hostile(st, s, o)) continue;
+    const l = bodyThrough(ctx.map, smokeFor(ctx, s), pairs, s.x, s.y, eyeHeight(s), o.x, o.y, eyeHeight(o), view, sight);
     if (!l) continue;
     const dx = spotX(l.from) - s.x;
     const dy = spotY(l.from) - s.y;

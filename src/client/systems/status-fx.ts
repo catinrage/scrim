@@ -69,7 +69,7 @@ const SOOT: RGB = [0.07, 0.066, 0.062];
 const FIRE_PRIORITY = 3.5;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-const kit = [0, 0, 0, 0];
+const kit = [0, 0, 0, 0, 0];
 
 export function statusFxSystem(): ClientSystem {
   const bodies = new Map<number, BodyFx>();
@@ -259,14 +259,15 @@ export function statusFxSystem(): ClientSystem {
         if (b && b.zapLit > 0.01) out.lights.add(b.zap);
         // A current through it: the arcs crackling over it, where the local eye sees it (client/systems/status-shock.ts).
         if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s, me);
-        // Night vision's lenses by night: a green spark at the brow that reads at play zoom.
+        // Night vision's lenses by night: a green spark at the brow that reads at play zoom (thermal's: a dull amber).
         if (!s.alive || dark < 0.2 || wornKit(s, kit)[2]! < 0.05) continue;
         if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) continue;
         frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
         const g = kit[2]! * dark * (kit[1]! - 1);
         const fx = Math.cos(pose.angle);
         const fy = Math.sin(pose.angle);
-        ctx.glow.emit({ x: pose.x + fx * 0.2, y: pose.y + fy * 0.2, z: eyeHeight(s) + 0.05, size: 0.09, color: [0.06 * g, 0.5 * g, 0.16 * g], alpha: 1, kind: GLOW_KIND.Glow });
+        const color: [number, number, number] = kit[4]! > 0.5 ? [0.3 * g, 0.13 * g, 0.04 * g] : [0.06 * g, 0.5 * g, 0.16 * g];
+        ctx.glow.emit({ x: pose.x + fx * 0.2, y: pose.y + fy * 0.2, z: eyeHeight(s) + 0.05, size: 0.09, color, alpha: 1, kind: GLOW_KIND.Glow });
       }
     },
     dispose() {

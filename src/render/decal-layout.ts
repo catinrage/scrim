@@ -37,4 +37,18 @@ export const DECAL_KIND = {
   // along x as long as twice its radius, its width a tyre's (radius is half its length; the stamps overlap along a
   // track), the lugs pressed into it.
   TyreMark: 12,
+  // appended (the burn paths: render/glsl/burn-mark.ts, client/burn-strokes.ts)
+  // BurnLine (floor map): one segment of a laser's burn stroke — x, y its middle, rot its direction, radius its half
+  // length plus the burn's reach, alpha its strength; `p` = half length, the previous segment's start (x, y in this
+  // one's frame), the previous segment's strength (0: the stroke's first). Drawn as the union with the one before:
+  // the stroke joins into one line. A half length of 0 is a spot the beam was held on.
+  // FuelSplash (floor map): where a flamethrower's burning fuel came down, a splat long along rot (the way it flew);
+  // radius its size; `p` = how elongated (1 round), how far its leading edge is flung into fingers (0..1).
+  // FaceBurnLine: a segment of a laser's burn stroke on a wall face (FaceMark.p, render/glsl/face-decals.ts).
+  BurnLine: 13,
+  FuelSplash: 14,
+  FaceBurnLine: 15,
 } as const;
+
+/** The burn line's half widths (m) at full strength — kerf, charred band, soot haze — on the floor map and on a face. */
+export const BURN_SIZE = { floor: [0.032, 0.075, 0.22], face: [0.014, 0.045, 0.15] } as const;

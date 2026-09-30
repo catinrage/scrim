@@ -24,6 +24,12 @@ export interface MineBody {
   readonly hp: number;
   /** Resistance profile (content/profiles.ts): a mine shrugs off a scratch, not a round. */
   readonly profile: string;
+  // appended (the gadgets playtest)
+  /**
+   * Rounds pass it by (a land mine in the dirt: shooting it does not set it off, and the cursor does not aim down at
+   * it); a blast still reaches it, a chain of them going off in turn. Absent: a round strikes it (a tripwire's box).
+   */
+  readonly roundsPass?: boolean;
 }
 
 /** A hostile body comes within `radius` m of it (to the body's edge): the AP mine's tilt fuze. */

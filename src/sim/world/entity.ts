@@ -208,6 +208,9 @@ export interface BodyShape {
   readonly z1: number;
   /** Resistance profile id (F2: "soldier", "dummy" …). */
   readonly profile: string;
+  // appended (the gadgets playtest)
+  /** Rounds and beams pass it by (a land mine in the dirt): only blasts, blades and what flies meet it. */
+  readonly roundsPass?: boolean;
 }
 
 /** The header's fields: what `World.spawn` takes besides a kind's own. */

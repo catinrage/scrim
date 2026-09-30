@@ -31,7 +31,7 @@ export const SMOKE_AREA = {
  * A burning pool (a Molotov's fuel): it runs out over 0.8 s to 2.5 m, burns
  * 7 s and dies down over its last 1.2 s; it lies on the floor where it broke
  * (a pool: only floor at that level, never through or over a wall or onto a
- * crate); whoever stands in it burns — `burning` at 2.5 (20 a second) held
+ * crate); whoever stands in it burns — `burning` at 7.5 (60 a second: the user's call, three times the first 20) held
  * half a second past each dose, dosed four times a second, below 1.2 m of it;
  * a smoke cloud that reaches it puts it out (CS2), fast; on planks it creeps
  * outward (0.15 m/s, to 1.3 × its radius), on earth slower; rain and a wet
@@ -44,7 +44,7 @@ export const FIRE_AREA = {
   swell: 0.8,
   fade: 1.2,
   pool: true,
-  apply: { status: "burning", dose: 2.5, hold: 0.5, every: 0.25, z0: 0, z1: 1.2, who: "all" },
+  apply: { status: "burning", dose: 7.5, hold: 0.5, every: 0.25, z0: 0, z1: 1.2, who: "all" },
   smotheredBy: { area: "smoke", rate: 4 },
   spread: { creep: 0.15, reach: 1.3, surfaces: { wood: 1, cloth: 1, earth: 0.35 } },
   damp: { life: 1.5, strength: 0.6 },

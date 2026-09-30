@@ -1,6 +1,6 @@
 /**
  * The mortar as the player meets it (docs/tracks/emplacements.md): its thoomp on launch and a shell's falling whistle
- * where it will land, 1.8 s out (the audio's cues); the arc table the view reads agrees with the sim's solve; the
+ * where it will land, 0.9 s out (the audio's cues); the arc table the view reads agrees with the sim's solve; the
  * targeting view's model — the rings, where the tube is laid with its circle and flight time, what the team knows of
  * its enemies — while the local player mans a pit, nothing while it does not.
  */
@@ -86,7 +86,8 @@ describe("the targeting view's model", () => {
     expect([m.min, m.max]).toEqual([arc.min, arc.max]);
     expect(m.laid.reach).toBe("ok");
     expect(m.laid.range).toBeCloseTo(emplacement(sim, "mortar-pit").mounts[0]!.aimDist, 6);
-    expect(m.laid.flight).toBeGreaterThan(5);
+    expect(m.laid.flight).toBeGreaterThan(2.5);
+    expect(m.laid.flight).toBeLessThan(4.5);
     expect(m.laid.radius).toBeCloseTo(FIRE.dispersion!.base + FIRE.dispersion!.perMetre * m.laid.range, 6);
     // Screen px per metre on the floor: the view's height over the camera's.
     expect(m.scale).toBeCloseTo(720 / 64, 6);

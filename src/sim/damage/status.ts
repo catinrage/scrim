@@ -19,6 +19,7 @@ import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import { doseScale, statusBlocked } from "../items/passives";
 import type { Soldier } from "../state";
+import { guardRefuses } from "../spawn-guard";
 import type { StatusId, StatusInstance, StatusMods } from "./types";
 
 /** A flashbang's light: the whiteout (content/statuses.ts). */
@@ -107,6 +108,8 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   if (statusBlocked(bearer, def)) return null;
   // A status it carries may keep it off (a stun while stunned, or numb after one: `blocks`).
   if (resists(bearer, id)) return null;
+  // Spawn protection keeps off what hurts or holds (sim/spawn-guard.ts).
+  if (guardRefuses(bearer, def)) return null;
   const scale = doseScale(bearer, id);
   if (scale !== 1) amount *= scale;
   // A dose scaled by what is worn holds as much longer too (night vision: a flash's whiteout 1.6× as deep and as long).

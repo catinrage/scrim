@@ -1,8 +1,12 @@
 /**
  * Where a beam burns (Phase 4: the laser rifle; client/systems/beams.ts runs it): on a wall's face (or a block's top,
  * the floor) a MOLTEN SPOT that heats up while the beam is held on it — white-hot, a halo round it — and cools
- * through orange and a dull red once it moves on (its look's `cool` s), leaving a SCORCH (the face decal layer, or
- * the floor's), darker the longer it burned; a beam swept across a wall leaves a trail of spots and a scorched line.
+ * through orange and a dull red once it moves on (its look's `cool` s); held there, it burns a SPOT into the surface
+ * (a pool of fused glass on stone, blackened grit on sand), deeper the longer it burned.
+ * Swept, its end draws a BURN STROKE along the very path it took (client/burn-strokes.ts: a thin charred line with
+ * ragged edges and a soot haze beside it, stamped segment by segment into the floor's decal map or the wall faces'
+ * atlas — the burn paths round) and a HOT LINE over it (beam-trail.ts) that glows orange where it has just been and
+ * cools to black.
  * Where it strikes: a spray of sparks (by the surface: stone and metal throw the most), motes of its own colour, a
  * wisp of smoke rising; on a body, a hot glow, smoke and fewer sparks (the `burning` status brings its fire).
  *
@@ -10,16 +14,16 @@
  */
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
-import { DECAL_KIND } from "../../render/decals";
 import type { DecalStamp } from "../../render/frame";
 import type { GameMap } from "../../sim/game-map";
 import type { Surface } from "../../sim/map-types";
-import { holeMark } from "../face-marks";
+import { burnSurface, faceBurnStamps, floorBurnStamp, type BurnSurface } from "../burn-stamps";
+import { StrokeBuilder, type StrokeSegment } from "../burn-strokes";
 import type { BeamLook } from "../looks";
 import { GLOW_KIND, LIT_KIND, type Particles } from "../particles";
+import { heatColor } from "./beam-heat";
+import { BeamTrail } from "./beam-trail";
 import { budgeted, TIER } from "./effects-core";
-import { SCORCH } from "./effects-palette";
-import { faceStamp } from "./effects-wall-blood";
 
 /** Molten spots kept at once (the coolest go first). */
 export const MAX_SPOTS = 48;
@@ -27,16 +31,17 @@ export const MAX_SPOTS = 48;
 const HEAT_UP = 0.3;
 /** A beam's end this close to one of its spots (× the look's spot size) heats that spot; farther, a new one. */
 const SAME_SPOT = 0.9;
-/** Seconds of burning between scorch stamps on one spot, and the most stamps one spot leaves. */
+/**
+ * A spot is burned into the surface once the beam has been held on it DWELL s (a sweep burns a stroke, not a row of
+ * spots), then again every SCORCH_EVERY s, deeper each time, MAX_SCORCH times at most.
+ */
+const DWELL = 0.4;
 const SCORCH_EVERY = 0.22;
 const MAX_SCORCH = 4;
 /** Sparks a second by surface (× the look's `sparks`); a body's are few. */
 const SPARK_SHARE: Readonly<Record<Surface, number>> = { stone: 1, metal: 1.4, wood: 0.35, sand: 0.25, earth: 0.3, cloth: 0.2, flesh: 0.15 };
-/** Hot metal's colours, white-hot to a dull red (linear HDR), by heat 1 → 0. */
-const WHITE: RGB = [7, 5.2, 2.8];
-const ORANGE: RGB = [4.2, 1.5, 0.25];
-const RED: RGB = [1.3, 0.16, 0.02];
 const SPARK: RGB = [6.5, 3.6, 1.2];
+export { heatColor } from "./beam-heat";
 /** Slag drips a second off a white-hot face (× the surface's share), and its glow. */
 const SLAG = 14;
 const SLAG_COLOR: RGB = [4.6, 1.5, 0.22];
@@ -64,13 +69,15 @@ interface Spot {
   held: boolean;
 }
 
-/** The colour of hot metal at heat `h` (0..1), into `out`; `white` its white heat (a beam's colour tinges it). */
-export function heatColor(h: number, out: [number, number, number], white: RGB = WHITE): [number, number, number] {
-  const k = Math.max(0, Math.min(1, h));
-  const [a, b, t] = k > 0.55 ? [ORANGE, white, (k - 0.55) / 0.45] : k > 0.2 ? [RED, ORANGE, (k - 0.2) / 0.35] : [RED, RED, 0];
-  const dim = k > 0.2 ? 1 : k / 0.2;
-  for (let i = 0; i < 3; i++) out[i] = (a[i]! + (b[i]! - a[i]!) * t) * dim;
-  return out;
+/** A beam's burn stroke: its builder, the map and surface it is on, where its end was, whether it burned this frame. */
+interface Stroke {
+  builder: StrokeBuilder;
+  map: GameMap;
+  surface: BurnSurface | null;
+  x: number;
+  y: number;
+  z: number;
+  held: boolean;
 }
 
 export class BeamBurns {
@@ -81,6 +88,10 @@ export class BeamBurns {
   /** The spot the last burn heated (its slag drips once it is hot). */
   private last: Spot | null = null;
   private readonly color: [number, number, number] = [0, 0, 0];
+  /** Each beam's stroke, and the hot line over them. */
+  private readonly strokes = new Map<number, Stroke>();
+  private readonly trail = new BeamTrail();
+  private readonly closed: StrokeSegment[] = [];
   /** Stamps made this frame, for the decal lists. */
   readonly stamps: DecalStamp[] = [];
 
@@ -91,6 +102,8 @@ export class BeamBurns {
   burn(map: GameMap, lit: Particles, glow: Particles, soldierId: number, look: BeamLook, x: number, y: number, z: number, nx: number, ny: number, nz: number, surface: Surface, dt: number, hidden: boolean): void {
     const body = nx === 0 && ny === 0 && nz === 0;
     if (!body) this.heatSpot(map, soldierId, look, x, y, z, nx, ny, nz, dt, hidden);
+    // Its stroke and hot line: only where a line is drawn (not on a body) and where the eye sees it burn.
+    this.stroke(map, soldierId, look, body || hidden ? null : burnSurface(map, x, y, z, nx, ny, nz), x, y, z, nx, ny, dt);
     if (hidden || dt <= 0) return;
     let o = this.owed.get(soldierId);
     if (!o) this.owed.set(soldierId, (o = { sparks: 0, smoke: 0, slag: 0 }));
@@ -153,7 +166,7 @@ export class BeamBurns {
     }
     if (!spot) {
       if (this.spots.length >= MAX_SPOTS) this.dropCoolest();
-      spot = { x, y, z, nx, ny, nz, heat: 0.25, burned: 0, owed: SCORCH_EVERY * 0.6, stamps: 0, seed: this.rng.next(), soldierId, look, held: true };
+      spot = { x, y, z, nx, ny, nz, heat: 0.25, burned: 0, owed: SCORCH_EVERY, stamps: 0, seed: this.rng.next(), soldierId, look, held: true };
       this.spots.push(spot);
     }
     spot.held = true;
@@ -161,10 +174,43 @@ export class BeamBurns {
     spot.heat = Math.min(1, spot.heat + dt / HEAT_UP);
     spot.burned += dt;
     spot.owed += dt;
-    if (spot.owed >= SCORCH_EVERY && spot.stamps < MAX_SCORCH && !hidden) {
+    if (spot.burned >= DWELL && spot.owed >= SCORCH_EVERY && spot.stamps < MAX_SCORCH && !hidden) {
       spot.owed = 0;
       spot.stamps++;
       this.scorch(map, spot);
+    }
+  }
+
+  /**
+   * One frame of `soldierId`'s stroke: its end at (x, y, z) on `surf` (null: off any surface a line is drawn on) — the
+   * segments it closes stamped, the hot line fed.
+   */
+  private stroke(map: GameMap, soldierId: number, look: BeamLook, surf: BurnSurface | null, x: number, y: number, z: number, nx: number, ny: number, dt: number): void {
+    let st = this.strokes.get(soldierId);
+    if (!st) this.strokes.set(soldierId, (st = { builder: new StrokeBuilder(() => this.rng.next()), map, surface: null, x, y, z, held: false }));
+    st.map = map;
+    const speed = dt > 0 ? Math.hypot(x - st.x, y - st.y, z - st.z) / dt : 0;
+    st.x = x;
+    st.y = y;
+    st.z = z;
+    st.held = true;
+    const closed = this.closed;
+    closed.length = 0;
+    if (surf) st.builder.step(surf.key, surf.u, surf.v, dt, closed);
+    else st.builder.end(closed);
+    this.stampAll(st, closed);
+    st.surface = surf;
+    const face = surf?.kind === "face";
+    this.trail.add(soldierId, look, surf?.key ?? null, x, y, z, face ? nx : 0, face ? ny : 0, speed);
+  }
+
+  /** The closed segments of `st`'s stroke as stamps, on the surface they were made on. */
+  private stampAll(st: Stroke, closed: readonly StrokeSegment[]): void {
+    for (const seg of closed) {
+      const surf = st.surface;
+      if (!surf || surf.key !== seg.key) continue;
+      if (surf.kind === "floor") this.stamps.push(floorBurnStamp(seg, surf.z));
+      else for (const f of faceBurnStamps(st.map, seg, surf.side, surf.plane)) this.stamps.push(f);
     }
   }
 
@@ -175,19 +221,17 @@ export class BeamBurns {
     this.spots.splice(k, 1);
   }
 
-  /** A scorch where `spot` burns: on the face it is on (the face layer), or the floor's decal map. */
+  /**
+   * The beam held on `spot` burns it into the surface (a stroke segment of no length: glsl/burn-mark.ts): on stone a
+   * pool of fused glass, on sand blackened grit — deeper each time.
+   */
   private scorch(map: GameMap, spot: Spot): void {
-    const r = spot.look.spot * (1.05 + 0.25 * spot.stamps);
-    const strength = 0.35 + 0.15 * spot.stamps;
-    if (spot.nz > 0.5) {
-      this.stamps.push({ x: spot.x, y: spot.y, z: spot.z, radius: r * 1.2, rot: spot.seed * Math.PI * 2, kind: DECAL_KIND.Scorch, color: SCORCH, alpha: strength, seed: this.rng.next() });
-      return;
-    }
-    const hole = holeMark(map, spot.x, spot.y, spot.z, spot.nx, spot.ny, r);
-    if (!hole) return;
-    for (const f of hole.spans) {
-      this.stamps.push(faceStamp(DECAL_KIND.FaceScorch, f, [f.u0, f.u1, f.z0, f.z1], [hole.along - f.start, hole.z, r, strength], SCORCH, this.rng.next(), hole.along - f.start, hole.z));
-    }
+    const surf = burnSurface(map, spot.x, spot.y, spot.z, spot.nx, spot.ny, spot.nz);
+    if (!surf) return;
+    const strength = Math.min(1, 0.5 + 0.17 * spot.stamps);
+    const seg: StrokeSegment = { key: surf.key, ax: surf.u, ay: surf.v, bx: surf.u, by: surf.v, px: surf.u, py: surf.v, prev: 0, strength, seed: spot.seed };
+    if (surf.kind === "floor") this.stamps.push(floorBurnStamp(seg, surf.z));
+    else for (const f of faceBurnStamps(map, seg, surf.side, surf.plane)) this.stamps.push(f);
   }
 
   private sparks(glow: Particles, look: BeamLook, x: number, y: number, z: number, nx: number, ny: number, nz: number, n: number): void {
@@ -241,8 +285,24 @@ export class BeamBurns {
     }
   }
 
-  /** One frame: the spots not held cool (`dt` s of game time); the cold ones go. */
-  update(dt: number): void {
+  /**
+   * One frame: the spots not held cool (`dt` s of game time); the cold ones go; a beam that burned nothing last frame
+   * ends its stroke; the hot line cools (`lit`: its wisps).
+   */
+  update(dt: number, lit?: Particles): void {
+    for (const [id, st] of this.strokes) {
+      if (st.held) {
+        st.held = false;
+        continue;
+      }
+      const closed = this.closed;
+      closed.length = 0;
+      st.builder.end(closed);
+      this.stampAll(st, closed);
+      this.trail.forget(id);
+      this.strokes.delete(id);
+    }
+    if (lit) this.trail.update(lit, dt);
     for (let i = this.spots.length - 1; i >= 0; i--) {
       const s = this.spots[i]!;
       if (!s.held) s.heat -= dt / s.look.cool;
@@ -263,7 +323,10 @@ export class BeamBurns {
       if (!seen(s.x, s.y, s.z)) continue;
       const c = heatColor(s.heat, this.color, s.look.molten);
       const size = s.look.spot * (0.75 + 0.45 * Math.min(1, s.burned / 0.6));
-      const alpha = Math.min(1, s.heat * 4);
+      // Only a spot the beam dwelt on melts (one it swept across is the hot line's: beam-trail.ts).
+      const dwelt = Math.min(1, Math.max(0, (s.burned - 0.08) / 0.27));
+      const alpha = Math.min(1, s.heat * 4) * dwelt * dwelt * (3 - 2 * dwelt);
+      if (alpha <= 0.01) continue;
       const seed = s.seed;
       if (s.nz > 0.5) {
         glow.emit({ x: s.x, y: s.y, z: s.z + 0.01, size: size * 1.3, color: c, alpha: alpha * 0.8, kind: GLOW_KIND.Glow, seed });
@@ -273,7 +336,7 @@ export class BeamBurns {
       }
       n++;
     }
-    return n;
+    return n + this.trail.draw(glow, seen);
   }
 
   /** The hottest spot not under a beam (a cooling one's glow may light the wall a moment), or null. */
@@ -285,10 +348,24 @@ export class BeamBurns {
 
   forget(soldierId: number): void {
     this.owed.delete(soldierId);
+    const st = this.strokes.get(soldierId);
+    if (st) {
+      const closed = this.closed;
+      closed.length = 0;
+      st.builder.end(closed);
+      this.stampAll(st, closed);
+      this.strokes.delete(soldierId);
+    }
+    this.trail.forget(soldierId);
   }
 
   get count(): number {
     return this.spots.length;
+  }
+
+  /** Points of the hot lines kept (debug). */
+  get trailPoints(): number {
+    return this.trail.count;
   }
 
   clear(): void {
@@ -296,5 +373,7 @@ export class BeamBurns {
     this.last = null;
     this.owed.clear();
     this.stamps.length = 0;
+    this.strokes.clear();
+    this.trail.clear();
   }
 }

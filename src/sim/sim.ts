@@ -39,6 +39,7 @@ import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import type { MapData } from "./map-types";
 import { stepDead } from "./respawn";
+import { endGuardOn, guardAtSpawn, wearGuard } from "./spawn-guard";
 import { botSkin, validSkin } from "./skins";
 import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
@@ -167,6 +168,8 @@ export class Sim implements SimContext {
     this.events.emit(type, payload);
     // Bots hear gunfire, footsteps, blasts and blows as they happen (into their brains, in the state).
     hearEvent(this, e);
+    // A soldier who fires, throws or uses an item ends its spawn protection (sim/spawn-guard.ts).
+    endGuardOn(this, e);
   }
 
   /**
@@ -189,6 +192,8 @@ export class Sim implements SimContext {
     s.skin = init.isBot && init.skin === undefined ? botSkin(this.seed, s.id, mates.map((m) => m.skin), skins) : validSkin(init.skin, skins);
     if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
     s.spawnIndex = spot.index;
+    // Protected for a while after it spawns (sim/spawn-guard.ts).
+    guardAtSpawn(this, s);
     this.state.soldiers.push(s);
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     return s;
@@ -356,6 +361,8 @@ export class Sim implements SimContext {
   }
 
   private stepSoldier(s: Soldier, cmd: Command): void {
+    // Its spawn protection runs out (sim/spawn-guard.ts).
+    wearGuard(s);
     // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
     if (isHeld(s)) {
       this.stepHeld(s, cmd);

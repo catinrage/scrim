@@ -84,6 +84,7 @@ describe("the Molotov", () => {
     const s = addAt(sim, 12.5, 5.5, { team: 0 });
     const past = addAt(sim, 12.5, 8.5, { team: 1 });
     const near = addAt(sim, 12.5, 6.5, { team: 1 });
+    near.hp = 1000; // lives through 2 s of the pool (60 a second) to show it burns
     // The cursor beyond the wall: the bottle meets the wall first.
     throwAt(sim, s, "molotov", Math.PI / 2, 4);
     const { started } = untilArea(sim, "fire");

@@ -11,7 +11,8 @@
  * - its glow thickening where it crosses smoke (client/beam-medium.ts) and in mist and blowing dust;
  * - the emitter's glow and hot lens at the muzzle, flaring as it charges on; the splash of light and a white-hot point
  *   where it strikes;
- * - what it burns (beam-burns.ts): molten spots cooling to scorch marks, sparks, smoke;
+ * - what it burns (beam-burns.ts): the burn stroke along the path its end swept and the hot line over it cooling to
+ *   black, molten spots where it is held, sparks, smoke;
  * - once off, it collapses over OFF_FADE.
  *
  * The fog of war hides an enemy's beam where the local eye cannot see it, stretch by stretch.
@@ -130,7 +131,7 @@ export function beamsSystem(): ClientSystem {
     },
     update(ctx, frame) {
       views.update(ctx.sim.state.tick, frame.dt);
-      burns.update(frame.dt);
+      burns.update(frame.dt, ctx.lit);
       if (frame.dt <= 0) return;
       vents.update(ctx.lit, ctx.glow, frame.dt, (id) => ctx.sim.soldier(id), (s, x, y, z) => !seen(ctx, s, x, y, z));
       const src = { x: 0, y: 0, z: 0 };

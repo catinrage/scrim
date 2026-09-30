@@ -187,11 +187,20 @@ export function stepFire(env: AreaEnv, a: AreaEntity, L: FireLook, dt: number): 
   }
 }
 
-/** The scorch it leaves, once, when it has spread (drawn into the floor at its level, cut at walls: glsl/decals.ts). */
+/**
+ * The scorch it leaves, once, when it has spread (drawn into the floor at its level, cut at walls: glsl/decals.ts):
+ * soot raying out, or (its look's `mark`) burnt fuel, a lobed oily splat that is never a circle.
+ */
 export function scorchFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawLists): void {
   if (L.scorch <= 0 || a.age < 0.9) return;
   areaExtent(a, ext);
   if (ext.radius <= 0.05 || !env.mark(a.id)) return;
   const ground = env.ctx.sim.map.groundAt(a.originX, a.originY);
-  out.decals.push({ x: a.x, y: a.y, z: ground, radius: ext.radius * 0.92, rot: env.rng.range(0, TAU), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: L.scorch, seed: env.rng.next() });
+  const rng = env.rng;
+  if (L.mark === "fuel") {
+    const p = [rng.range(1.05, 1.35), rng.range(0.2, 0.55)];
+    out.decals.push({ x: a.x, y: a.y, z: ground, radius: ext.radius * 0.9, rot: rng.range(0, TAU), kind: DECAL_KIND.FuelSplash, color: SCORCH, alpha: L.scorch * 1.3, seed: rng.next(), p });
+    return;
+  }
+  out.decals.push({ x: a.x, y: a.y, z: ground, radius: ext.radius * 0.92, rot: rng.range(0, TAU), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: L.scorch, seed: rng.next() });
 }

@@ -602,10 +602,12 @@ run in parallel.
   blast of penetration 1 that hits tiles. The **tripwire** on the wall in front: a red laser to the far wall (9 m at
   most) — faint by day, bright at night, glowing in smoke, mist and dust —, a claymore's fan (`BlastPayload.cone`)
   along it. The **satchel**: a thrown bag that sticks and waits (a projectile with trigger `command`), set off by
-  its Alt or by V whatever is in hand (`items/gadget.ts`), a big blast with tile damage. Rounds aimed at one
-  (`Target.band`: bodies in a band of heights; the cursor on a mine aims down at it) and blasts set it off where it
-  lies, chains included. Counts per soldier as data; owner credit with each item's icon; bots lay mines in choke
-  points, shoot the known ones in their way, steer wide of them. Models, a renderer (sunk into the dirt, rings for
+  its Alt or by V whatever is in hand (`items/gadget.ts`), a big blast with tile damage. Blasts set a mine off where
+  it lies, chains included; rounds aimed at a tripwire's box (`Target.band`: bodies in a band of heights; the cursor
+  on one aims at it) set it off too, but pass a land mine by (the gadgets playtest: `MineBody.roundsPass`, AP and
+  AT). No cap on how many a soldier has out (the gadgets playtest; the drone and the ammo box keep `maxOwned`);
+  owner credit with each item's icon; bots lay mines in choke points, shoot the known tripwires in their way, steer
+  wide of the rest. Models, a renderer (sunk into the dirt, rings for
   its team, a warning ring when found), effects (digging dust, the pop, the fan, fragments, a big charge's column) and
   sounds (the dig, the arming click and beep, the pop, the click, the detonator, a tripwire's hum). Scenarios
   `deployables`, `deployables-perf` ([sim-deployables](../tests/sim-deployables.test.ts),
@@ -631,6 +633,19 @@ run in parallel.
   bandage, heal, drop their box for a friend short of rounds, pull the mask on in gas and wear goggles at night
   (`sim/bot-kit.ts`) (foundation §4 Phase 6 and §5.2 P7d; tests `sim-equipment`, `sim-bot-kit`, `ui-channel`,
   `kit-worn`, `audio-status-sounds`; scenarios `equipment`, `equipment-kit`, `-status`, `-nv`, `-mask`, `-perf`)
+- [x] Thermal goggles (the user: "add thermal goggles as well as night vision item, quadcopters are equipped with them
+  too") — the eyes' other item (`content/items-equipment.ts` THERMAL_GOGGLES: the slot holds one pair, taking one swaps
+  the other; `N`, 0.5 s; a 120 s battery): its wearer sees in the dark and through smoke — its eyes, a bot's, its
+  team's sight, a gunner's, a drone overhead (`sim/thermal-sight.ts`; walls still stop it) — and a flash blinds it half
+  as much (NV: 1.6×). The view (glsl/post.ts `thermalView`): a cold world in dim blue-greys, heat in an iron palette
+  topped white — from a small heat pass (`render/heat.ts`, its own program built on first use: stamps into a half-size
+  target, a body's heat masked by the scene's coverage) fed by `client/systems/thermal.ts` from the sim's data: bodies,
+  corpses cooling over ~20 s, barrels after firing, fires, pools, flares, blasts, flashbangs, beams, streams,
+  footprints, engines, burning hulls and wrecks; gas a faint cool haze, smoke thin (the frame's clouds at 12 %, the
+  fog of war and tags see through them). The goggles on the helmet with a dark germanium lens; icon, model, sounds (the
+  core's hum, the shutter's clack). Bots bring them down at night and with smoke about. The drone's `N` cycles its
+  camera off → NV → thermal (`sim/drone/feed.ts`), the feed's chip CAM / NV / THERM ([sim-thermal](../tests/sim-thermal.test.ts),
+  [thermal-view](../tests/thermal-view.test.ts), [sim-drone-nv](../tests/sim-drone-nv.test.ts); scenario `thermal`)
 
 ### Phase 7 — Emplacements and drone
 - [x] Mounted machine gun nests (E to man, arc, overheat; bots can man them) — the seat and mount framework

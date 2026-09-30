@@ -47,7 +47,8 @@ export type Action =
   | "slot7"
   // appended (foundation P3c): the gadget, the arm slot's action (the riot shield's bash)
   | "gadget"
-  // appended (Phase 6: worn equipment): pull the gas mask on or off (the face slot), night vision down or up (the eyes)
+  // appended (Phase 6: worn equipment): pull the gas mask on or off (the face slot), the goggles down or up (the eyes:
+  // night vision or thermal)
   | "mask"
   | "nightVision"
   // appended (Phase 8: the vehicles): the driver's horn
@@ -88,7 +89,7 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   KeyC: ["crouch"],
   // The gadget (foundation P3c): the arm slot's action.
   KeyV: ["gadget"],
-  // Worn equipment (Phase 6): the gas mask on the face slot, night vision on the eyes.
+  // Worn equipment (Phase 6): the gas mask on the face slot, the goggles on the eyes (night vision or thermal).
   KeyX: ["mask"],
   KeyN: ["nightVision"],
   // The driver's horn (Phase 8). Space, the respawn key, is its handbrake.

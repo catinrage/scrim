@@ -1,12 +1,13 @@
 /**
- * Shooting a mine (ROADMAP Phase 5: "it can be shot to clear it"): a round
- * flies chest to chest, over anything lying on the floor or low on a wall —
- * so with a gun in hand and the cursor on a mine the local player can see (a
- * tripwire's box on its wall, a mine in the dirt its team knows of), the aim
- * goes to that mine instead: its bearing and distance, and its body's middle
- * height as the command's aim point (`Command.aimZ`: sim/shot-line.ts), so the
- * round comes down onto it (a body in a band of heights, sim/hitscan.ts
- * Target.band). Off it, chest to chest as ever.
+ * Shooting a tripwire (ROADMAP Phase 5: "it can be shot to clear it"): a round
+ * flies chest to chest, over anything low on a wall — so with a gun in hand
+ * and the cursor on a tripwire's box the local player can see, the aim goes to
+ * that box instead: its bearing and distance, and its body's middle height as
+ * the command's aim point (`Command.aimZ`: sim/shot-line.ts), so the round
+ * comes down onto it (a body in a band of heights, sim/hitscan.ts
+ * Target.band). Off it, chest to chest as ever. A land mine in the dirt is
+ * not aimed at (the gadgets playtest): rounds pass it by (`MineBody.roundsPass`)
+ * — only a blast sets one off.
  */
 import { MINES } from "../sim/content";
 import { MINE } from "../sim/deployables/mine";
@@ -32,14 +33,14 @@ const aim: MineAim = { angle: 0, dist: 0, z: 0 };
 
 /**
  * The aim at the mine under the cursor (screen u, v in 0..1) for soldier `me`, or null: no gun in hand, or no mine
- * it may see there. The nearest to the cursor wins.
+ * a round can strike that it may see there (never a land mine). The nearest to the cursor wins.
  */
 export function aimAtMine(ctx: ClientContext, camera: Camera, me: Soldier, u: number, v: number, aspect: number): MineAim | null {
   if (wieldedDef(me).fire?.kind !== "hitscan") return null;
   let best = Infinity;
   for (const m of ctx.sim.world.all(MINE)) {
-    if (!shownTo(ctx, me, m)) continue;
     const def = MINES.get(m.def);
+    if (def.body.roundsPass || !shownTo(ctx, me, m)) continue;
     const look = MINE_LOOKS.find(m.def);
     const mid = m.z + (def.body.z0 + def.body.z1) / 2;
     const p = camera.screenToWorld(u, v, aspect, mid);

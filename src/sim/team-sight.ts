@@ -11,7 +11,8 @@
  *   bots' blind limit: `sightScale`), within the weather's visibility
  *   (`withinVisibility`) and eye to eye (`soldiersSee`, each at its stance's
  *   eye height: walls, tall blocks and dense smoke hide it; low cover does
- *   not);
+ *   not; smoke hides nothing from a member whose eyes see heat — thermal
+ *   goggles on, sim/thermal-sight.ts);
  * - **by a device**: an enemy wearing a `spotted` status that a member dosed
  *   (a drone, a flare: later), for as long as it lasts.
  *
@@ -37,8 +38,9 @@ import { links } from "./portals/transit";
 import type { SimContext } from "./context";
 import { seenInDark, stepLight } from "./dark-sight";
 import { blindness } from "./damage/status";
-import { soldiersSee } from "./los";
+import { clearLine, smokeClear, soldiersSee } from "./los";
 import { eyeHeight } from "./stance";
+import { seesHeat, smokeFor } from "./thermal-sight";
 import type { Sighting, SimState, Soldier } from "./state";
 import { hostile, REL, sharesSight, teamRelation } from "./teams/teams";
 import { withinVisibility } from "./weather";
@@ -101,8 +103,19 @@ export function stepTeamSight(ctx: SimContext): void {
       const aLooks = hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now) && inView(st, a, b);
       const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && inView(st, b, a);
       if (!aLooks && !bLooks) continue;
+      const smokes = ctx.world.sightBlockers();
+      // Eyes that see heat (thermal goggles: sim/thermal-sight.ts) look through the smoke, walls still stop them.
+      const aHeat = aLooks && smokes.length > 0 && seesHeat(a);
+      const bHeat = bLooks && smokes.length > 0 && seesHeat(b);
+      if (aHeat || bHeat) {
+        if (!clearLine(ctx.map, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b))) continue;
+        const clear = smokeClear(smokes, a.x, a.y, b.x, b.y);
+        if (aLooks && (aHeat || clear)) mark(st, a.team, b, a.id, now);
+        if (bLooks && (bHeat || clear)) mark(st, b.team, a, b.id, now);
+        continue;
+      }
       // Eye to eye is mutual: one line serves both ways.
-      if (!soldiersSee(ctx.map, ctx.world.sightBlockers(), a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
+      if (!soldiersSee(ctx.map, smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
       if (aLooks) mark(st, a.team, b, a.id, now);
       if (bLooks) mark(st, b.team, a, b.id, now);
     }
@@ -130,7 +143,7 @@ function seenThroughPortals(ctx: SimContext, now: number): void {
     botView(a, st.rules, screen);
     for (const b of st.soldiers) {
       if (!b.alive || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
-      const l = bodyThrough(ctx.map, ctx.world.sightBlockers(), pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
+      const l = bodyThrough(ctx.map, smokeFor(ctx, a), pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
       if (!l) continue;
       const dx = spotX(l.from) - a.x;
       const dy = spotY(l.from) - a.y;

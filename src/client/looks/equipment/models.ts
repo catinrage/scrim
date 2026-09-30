@@ -7,7 +7,8 @@
  * can opened, the lid back on its hinge and the belts of brass inside (empty:
  * dark inside, the lid down flat beside it); the gas mask a grey-olive face
  * piece, its two glass eyes and the filter canister on its cheek; the night
- * vision a black binocular on its mount with green-tinted lenses.
+ * vision a black binocular on its mount with green-tinted lenses; thermal
+ * goggles a boxy housing with one wide dark objective.
  *
  * The weapon frame (x forward from the hand, y right, z up). The consumables
  * and the ammo box sit in the right hand as a grenade does (`grenade` hold):
@@ -158,4 +159,25 @@ const NIGHT_VISION: ModelDef = {
   ],
 };
 
-export const EQUIPMENT_MODELS: readonly ModelDef[] = [BANDAGE, MEDKIT, AMMO_BOX, AMMO_CRATE, AMMO_CRATE_EMPTY, GAS_MASK, NIGHT_VISION];
+/**
+ * Thermal goggles: night vision's mount and eyecups, but one boxy housing across both eyes and a single wide objective
+ * in its hood — dark germanium glass with a violet sheen (the atlas's `glass`), not night vision's green.
+ */
+const THERMAL: ModelDef = {
+  id: "thermal",
+  anchors: handGeometry(-0.06, 0.11, 0.045),
+  rest: { roll: 0 },
+  parts: [
+    box(-0.03, 0.06, { mat: "black", w: 0.1, h: 0.036, z: 0.0, round: 0.012, bevel: 0.004 }),
+    box(0.0, 0.05, { mat: "polymer", w: 0.102, h: 0.004, z: 0.0, bevel: 0.001 }),
+    tube(0.055, 0.098, { mat: "black", r: 0.025, r1: 0.029, solid: true, bevel: 0.003 }),
+    disc(P(0.099, 0, 0), { mat: "glass", r: 0.025, h: 0.002, turn: { pitch: Math.PI / 2 } }),
+    tube(-0.058, -0.03, { mat: "rubber", r: 0.019, r1: 0.017, solid: true, bevel: 0.004, y: 0.03 }),
+    tube(-0.058, -0.03, { mat: "rubber", r: 0.019, r1: 0.017, solid: true, bevel: 0.004, y: -0.03 }),
+    // The mount's arm up to the helmet, and the buttons on top.
+    box(-0.03, 0.01, { mat: "gunmetal", w: 0.012, h: 0.02, z: 0.035, bevel: 0.003 }),
+    box(0.015, 0.035, { mat: "polymer", w: 0.03, h: 0.008, z: 0.021, round: 0.003, bevel: 0.002 }),
+  ],
+};
+
+export const EQUIPMENT_MODELS: readonly ModelDef[] = [BANDAGE, MEDKIT, AMMO_BOX, AMMO_CRATE, AMMO_CRATE_EMPTY, GAS_MASK, NIGHT_VISION, THERMAL];
