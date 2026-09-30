@@ -38,6 +38,7 @@ import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
+import { DroneLoops, droneSounds } from "./drone-loops";
 import { StatusSounds } from "./status-sounds";
 import { lookOf } from "../client/looks";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
@@ -81,6 +82,8 @@ export class AudioDirector implements CueWorld {
   readonly weather = new WeatherSound(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
+  /** The drones' rotors (audio/drone-loops.ts). */
+  readonly drones = new DroneLoops(this.core);
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
   private readonly playCue = (cue: Cue): void => void this.play(cue);
@@ -144,6 +147,7 @@ export class AudioDirector implements CueWorld {
   dispose(): void {
     this.detach();
     this.spins.stopAll();
+    this.drones.stopAll();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
@@ -318,6 +322,8 @@ export class AudioDirector implements CueWorld {
     const dt = Math.min(0.1, Math.max(0, now - this.lastFrame));
     this.lastFrame = now;
     this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
+    // The drones' rotors, the nearest few (and its own pilot's, faintly, over the feed).
+    this.drones.follow(droneSounds(game.sim, game.localId), this.lx, this.ly, this.viewWidth, sheltered);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
   }

@@ -80,9 +80,9 @@ function rotor(x: number, y: number, phase: number): PartDef[] {
   ];
 }
 
-/** The nav lights at the arm tips, outboard of the motors (left red, right green), under the rotors. */
-function navLights(): PartDef[] {
-  return MOTORS.map(([x, y]) => ball(P(x * NAV.front, y * NAV.front, NAV.z), { mat: y < 0 ? "glow-red" : "glow-green", r: 0.0085 }));
+/** The nav lights at the arm tips, outboard of the motors (left red, right green), under the rotors; dark when off. */
+function navLights(lit: boolean): PartDef[] {
+  return MOTORS.map(([x, y]) => ball(P(x * NAV.front, y * NAV.front, NAV.z), { mat: y < 0 ? (lit ? "glow-red" : "hull-red") : lit ? "glow-green" : "paint-green", r: 0.0085 }));
 }
 
 /** The rotor as it stands stopped: a plain two-blade prop at `phase`. */
@@ -125,7 +125,7 @@ function airframe(id: string, spinning: boolean): ModelDef {
       ball(P(0.136, 0, -0.034), { mat: "black", r: 0.022, ry: 0.021, rz: 0.02 }),
       disc(P(0.152, 0, -0.042), { mat: "glass", r: 0.0115, h: 0.003, turn: { pitch: HALF_PI - 0.6 } }),
       ...MOTORS.flatMap(([x, y]) => motor(x, y)),
-      ...navLights(),
+      ...navLights(spinning),
       // The strobe at the tail (anim "light": it blinks).
       { ...ball(P(NAV.strobe.x, NAV.strobe.y, NAV.strobe.z), { mat: "glow-white", r: 0.007 }), anim: "light" },
       ...(spinning ? MOTORS.flatMap(([x, y], i) => rotor(x, y, phases[i]!)) : MOTORS.map(([x, y], i) => prop(x, y, phases[i]!))),

@@ -21,11 +21,18 @@ import type { DroneEntity } from "../sim/drone/types";
 import type { Sim } from "../sim/sim";
 import { bodyTop } from "../sim/stance";
 import { hostile } from "../sim/teams/teams";
+import { PROJECTILE, predictStrike } from "../sim/projectiles/projectile";
 
 /** A point on the screen (CSS px). */
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+/** A grenade the pilot let go of, falling: where it is now and where it will strike (px), in how long (s). */
+export interface FeedFall extends ScreenPoint {
+  hit: ScreenPoint;
+  t: number;
 }
 
 export interface FeedTarget extends ScreenPoint {
@@ -65,6 +72,7 @@ export interface DroneFeedModel {
   impact: (ScreenPoint & { t: number }) | null;
   pilot: { x: number; y: number; on: boolean; angle: number };
   targets: FeedTarget[];
+  falling: FeedFall[];
   warnings: string[];
   /** The link's static (0..1): the HUD flickers with it. */
   static: number;
@@ -134,6 +142,15 @@ export function droneFeedModel(sim: Sim, f: FeedState | null, localId: number, c
       targets.push({ id: s.id, x: (top.x + foot.x) / 2, y: (top.y + foot.y) / 2, r: Math.max(12, pxPerM * 0.55), dist: Math.hypot(s.x - p.x, s.y - p.y, p.z - 1) });
     }
   }
+  // Its grenades on their way down: where each is, and where and when it strikes (the sim's own prediction).
+  const falling: FeedFall[] = [];
+  for (const b of sim.world.all(PROJECTILE)) {
+    if (b.owner !== localId || b.def !== def.bomb) continue;
+    const strike = predictStrike(sim, b);
+    if (!strike) continue;
+    interp.pose(b.id, b.x, b.y, b.z, b.angle, alpha, seen);
+    falling.push({ ...toScreen(seen.x, seen.y, seen.z), hit: toScreen(strike.x, strike.y, strike.z), t: Math.max(0, strike.t - b.age) });
+  }
   const battery = e.battery / def.battery;
   const warnings: string[] = [];
   if (e.beyond > 0 || link.distance > link.reach) warnings.push("Link lost — turn back");
@@ -164,6 +181,7 @@ export function droneFeedModel(sim: Sim, f: FeedState | null, localId: number, c
     impact,
     pilot,
     targets,
+    falling,
     warnings,
     static: f.static,
   };

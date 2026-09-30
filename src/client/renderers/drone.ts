@@ -205,11 +205,11 @@ function drawLights(ctx: ClientContext, out: DrawLists, e: DroneEntity, pose: Po
   const c = Math.cos(pose.angle);
   const s = Math.sin(pose.angle);
   const sc = look.scale;
-  const r = look.lights.glow * (0.7 + 0.5 * night);
+  const r = look.lights.glow * (0.8 + 0.4 * night);
   for (const [mx, my] of MOTORS) {
     const lx = mx * NAV.front * sc;
     const ly = my * NAV.front * sc;
-    glow(out, pose.x + c * lx - s * ly, pose.y + s * lx + c * ly, pose.z + NAV.z * sc + 0.06, my < 0 ? RED : GREEN, r, strength * 0.7, 1.2);
+    glow(out, pose.x + c * lx - s * ly, pose.y + s * lx + c * ly, pose.z + NAV.z * sc + 0.06, my < 0 ? RED : GREEN, r, strength * 0.75, 2.2);
   }
   if (flying(e.mode) && d.t % look.lights.every < look.lights.lit) {
     const lx = NAV.strobe.x * sc;

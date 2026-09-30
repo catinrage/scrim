@@ -87,7 +87,7 @@ export const DRONE_LOOK_DEFS: readonly DroneLook[] = [
     lean: 0.03,
     leanMax: 0.32,
     strobe: 9,
-    lights: { glow: 0.22, every: 1.1, lit: 0.07 },
+    lights: { glow: 0.11, every: 1.1, lit: 0.07 },
     feed: { view: 30, widen: 1.4, lean: 0.25, leanMax: 6, nightGain: 1.9 },
     whine: { hz: 196, rise: 0.22, gain: 0.5 },
   },

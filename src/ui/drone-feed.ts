@@ -146,6 +146,7 @@ export class DroneFeedView {
     compass(g, m.heading, width / 2, 54, Math.min(440, width * 0.36));
     ladder(g, m, 46, height / 2, Math.min(300, height * 0.44));
     for (const t of m.targets) bracket(g, t.x, t.y, t.r, t.dist, time);
+    for (const f of m.falling) falling(g, f.x, f.y, f.hit.x, f.hit.y, f.t, time);
     reticle(g, m, time);
     pilotMark(g, m, time);
   }
@@ -323,6 +324,27 @@ function reticle(g: CanvasRenderingContext2D, m: DroneFeedModel, time: number): 
   g.arc(i.x, i.y, 2, 0, Math.PI * 2);
   g.fill();
   label(g, `${i.t.toFixed(1)} s`, i.x + r + 8, i.y - 6, `rgba(${tone}, ${alpha})`, "left");
+}
+
+/** A grenade on its way down: a small diamond on it, and where it strikes a ring closing on the point, its countdown. */
+function falling(g: CanvasRenderingContext2D, x: number, y: number, hx: number, hy: number, t: number, time: number): void {
+  g.strokeStyle = `rgba(${HOT}, 0.9)`;
+  g.lineWidth = 1.3;
+  g.beginPath();
+  g.moveTo(x, y - 6);
+  g.lineTo(x + 6, y);
+  g.lineTo(x, y + 6);
+  g.lineTo(x - 6, y);
+  g.closePath();
+  g.stroke();
+  const r = 8 + t * 16;
+  const blink = 0.6 + 0.4 * Math.sin(time * 18);
+  g.strokeStyle = `rgba(${BLOOD}, ${0.9 * blink})`;
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.arc(hx, hy, r, 0, Math.PI * 2);
+  g.stroke();
+  label(g, `IMPACT ${t.toFixed(1)} s`, hx, hy - r - 9, `rgba(${BLOOD}, 0.95)`, "center");
 }
 
 /** The pilot: a diamond and its distance where it is, or an arrow at the edge toward it. */

@@ -87,7 +87,7 @@ export function droneViewSystem(): ClientSystem {
         /** The local player's feed now (null: it flies nothing). */
         feed: () => (current ? { id: current.e.id, mode: current.e.mode, x: current.pose.x, y: current.pose.y, z: current.pose.z, up: current.up, static: current.static, signal: current.e.signal, battery: current.e.battery, bombs: current.e.bombs, hp: current.e.hp } : null),
         /** Every drone in the world. */
-        drones: () => ctx.sim.world.all(DRONE).map((e) => ({ id: e.id, def: e.def, mode: e.mode, x: e.x, y: e.y, z: e.z, pilot: e.seats[0] ?? -1, battery: e.battery, bombs: e.bombs, hp: e.hp, signal: e.signal, station: e.station })),
+        drones: () => ctx.sim.world.all(DRONE).map((e) => ({ id: e.id, def: e.def, mode: e.mode, x: e.x, y: e.y, z: e.z, pilot: e.seats[0] ?? -1, owner: e.owner, battery: e.battery, bombs: e.bombs, hp: e.hp, signal: e.signal, station: e.station })),
       });
       offs.push(
         ctx.sim.events.on("drone", (e) => {
