@@ -27,8 +27,8 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 
 In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: the first load
 takes about a minute. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan backend, on the
-discrete GPU: the first frame in 2–3 s, every shader built by 4–5 s (the very first launch of a new install took
-18 s, as Windows and the driver met the new exe). Build and install it from WSL:
+discrete GPU: the first frame in 2–3 s, every shader built by about 4 s (only the app's very first launch took 18 s,
+while Windows and the driver met a new exe; reinstalling did not bring that back). Build and install it from WSL:
 
 ```bash
 bun run desktop:build     # bundles the game and packages release/EchoStrike-win32-x64/ (Electron for Windows x64)
