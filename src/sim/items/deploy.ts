@@ -27,6 +27,8 @@ import { startChannel } from "./channel";
 import { stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { DeployAction, ItemDef } from "./types";
+import { crewOf, takeSeat } from "../seats/seats";
+import type { CrewedEntity } from "../seats/types";
 
 /** Height (m) a thing placed on a wall goes at: a tripwire's box, low on the face. */
 export const WALL_Z = 0.3;
@@ -73,6 +75,8 @@ function place(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, ac
   const e = kind.deploy(ctx, s, action.def, at);
   ctx.emit("deploy", { soldierId: s.id, item: def.id, entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, angle: e.angle });
   useUp(ctx, s, item, def.drawTime);
+  // It seats its owner at once (the drone: its pilot kneels over the controller where it stands, sim/drone/).
+  if (action.pilot && crewOf(e)) takeSeat(ctx, s, e as CrewedEntity, 0);
 }
 
 /** Where `s` would place what `action` deploys now (null: nowhere it may go). */
@@ -91,6 +95,8 @@ export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): D
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   if (!map.inBounds(tx, ty) || map.isSolid(tx, ty) || !tilesClear(map, s.x, s.y, x, y)) return null;
+  // What flies off it needs the open sky over it (the drone).
+  if (action.sky && map.isCovered(tx, ty)) return null;
   for (const o of map.obstacles) if (Math.hypot(x - o.x, y - o.y) < o.r) return null;
   return { x, y, z: 0, angle: s.aim };
 }

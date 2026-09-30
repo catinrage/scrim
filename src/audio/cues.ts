@@ -67,7 +67,9 @@ export type CueName =
   | "portal"
   // appended (the emplacements: the mortar's thoomp, a shell's falling whistle)
   | "mortar"
-  | "whistle";
+  | "whistle"
+  // appended (the drone: its launch, its clamp, its crash, its link dropping — audio/synth-drone.ts)
+  | "drone";
 
 export interface Cue {
   name: CueName;
@@ -161,6 +163,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // The mortar (audio/synth-mortar.ts): its thoomp carries across the valley; a shell's whistle is heard near where it lands.
   mortar: { kind: "blast", reach: r(12, 150), dur: 2.2, reverb: 0.5 },
   whistle: { kind: "grenade", reach: r(9, 48), dur: 2.4, reverb: 0.2 },
+  // The drone (audio/synth-drone.ts): its motors arming and spinning up, its clamp, its crash; small sounds, heard near.
+  drone: { kind: "foley", reach: r(4, 36), dur: 1.3, reverb: 0.15 },
 };
 
 export interface Point {
@@ -230,6 +234,9 @@ function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: P
 }
 
 const silent = (): void => {};
+
+/** What a drone does that is heard (audio/synth-drone.ts). */
+const DRONE_SOUNDS: ReadonlySet<string> = new Set(["launch", "drop", "empty", "down", "crash", "land", "dock"]);
 
 /** Seconds until the tracer of `shooter`'s last shot reaches (x, y); 0 for the knife, a blast and an unknown muzzle. */
 function flight(w: CueWorld, shooter: number, source: string, x: number, y: number): number {
@@ -469,6 +476,15 @@ const HANDLERS: Handlers = {
   },
   pickup(e, w, out) {
     atSoldier(w, e.soldierId, out, "pickup", { weapon: e.weapon, variant: e.fromRack ? "rack" : "floor" });
+  },
+  // appended (the drone: sim/drone/) — what it does, where it is (its height too); its link dropping in its pilot's head.
+  drone(e, w, out) {
+    if (e.what === "lost") {
+      if (e.pilotId === w.localId) out.push(cue("drone", e.x, e.y, { positional: false, local: true, variant: "lost" }));
+      return;
+    }
+    if (!DRONE_SOUNDS.has(e.what)) return;
+    out.push(cue("drone", e.x, e.y, { z: e.z, variant: e.what, local: e.pilotId === w.localId || e.by === w.localId }));
   },
 };
 

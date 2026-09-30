@@ -76,6 +76,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
+  drone: { droneId: 60, def: "quad", pilotId: BOT, what: "drop", by: BOT, x: 14, y: 6, z: 10, projectileId: 61 },
   block: { soldierId: BOT, attackerId: ME, item: "riot-shield", source: "carbine", damageType: "bullet", x: 15, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, damage: 34, hpLeft: 616, broke: false },
 };
 
@@ -149,6 +150,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   backblast: [],
   seat: [],
   supply: [],
+  drone: ["drone"],
   block: [],
 };
 

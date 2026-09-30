@@ -21,7 +21,7 @@ import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
 import type { Team } from "./types";
 
-export type BodyKind = "soldier" | "dummy";
+export type BodyKind = "soldier" | "dummy" | "drone";
 
 export interface SimEventMap {
   /** A soldier (re)appeared. */
@@ -434,6 +434,16 @@ export interface SimEventMap {
     hpLeft: number;
     broke: boolean;
   };
+  // appended (Phase 7: the drone, sim/drone/)
+  /**
+   * A drone (`droneId`, of definition `def`; `pilotId` who flies it now, -1 nobody) did something — `what`: "launch"
+   * (it spins up and rises: `by` its pilot), "drop" (its clamp let go of a grenade: `projectileId`; `by` the pilot),
+   * "empty" (Fire, none left), "home" (let go: it flies back), "descend" (over its spot, coming down), "land" (down
+   * and switched off where it rose from), "dock" (back on its station's pad), "pickup" (`by` took it up), "down"
+   * (shot down: `by` the attacker), "flat" (its battery), "lost" (its link, out of reach), "crash" (it hit the
+   * ground: `by` who brought it down, -1 none), "gone" (a wreck or a drone left lying cleared away). Where it is.
+   */
+  drone: { droneId: number; def: string; pilotId: number; what: string; by: number; x: number; y: number; z: number; projectileId?: number };
 }
 
 export type SimEventType = keyof SimEventMap;

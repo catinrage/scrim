@@ -69,7 +69,7 @@ describe("item spawns", () => {
       { seed: 1 },
     );
     expect(racks(sim)).toHaveLength(1);
-    expect(Object.keys(SPAWNERS)).toEqual(["item", "mg", "mortar"]);
+    expect(Object.keys(SPAWNERS)).toEqual(["item", "mg", "mortar", "drone-station"]);
     // The `mg` placement is an emplacement now (sim/seats/emplacement.ts); the car still nothing.
     expect(sim.state.entities.filter((e) => e.kind === "emplacement").map((e) => [e.x, e.y])).toEqual([[20.5, 5.5]]);
     expect(sim.state.entities.filter((e) => e.kind !== "emplacement" && e.kind !== "rack" && e.kind !== "pickup")).toEqual([]);
