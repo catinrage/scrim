@@ -167,10 +167,12 @@ function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy
   const top = b.band ? b.band.z1 : topOf(b);
   const bottom = b.band ? b.band.z0 : 0;
   const zIn = z0 + rise * enter;
-  if (zIn <= top + BAND_EPS) return zIn >= bottom - BAND_EPS ? enter : null;
-  if (rise >= 0) return null;
-  // Down through the top, if that is before the line leaves the circle.
-  const t = (top - z0) / rise;
+  if (zIn <= top + BAND_EPS && zIn >= bottom - BAND_EPS) return enter;
+  // Down through the top, or (a band off the floor: a drone overhead) up through the bottom, if that is before the
+  // line leaves the circle.
+  const through = zIn > top ? (rise < 0 ? top : null) : rise > 0 ? bottom : null;
+  if (through === null) return null;
+  const t = (through - z0) / rise;
   const fx = x0 - b.x;
   const fy = y0 - b.y;
   const along = fx * dx + fy * dy;

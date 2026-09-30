@@ -13,7 +13,8 @@
  */
 import type { GameMap } from "../game-map";
 import { TILES_ONLY } from "../hitscan";
-import { clearLine, smokeClear } from "../los";
+import { clearLine, denseLength, SMOKE_SEE_DEPTH, smokeChord } from "../los";
+import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "../smoke";
 import { COVERED_ROOF_HEIGHT, type PropPlacement } from "../map-types";
 import type { SmokeCloud } from "../state";
 
@@ -103,7 +104,26 @@ export function skyClear(map: GameMap, smokes: readonly SmokeCloud[], ax: number
     if (x * x + y * y < c.r * c.r) return false;
   }
   if (smokes.length === 0 || bz >= SMOKE_TOP) return true;
-  // Smoke: the line's stretch below the cloud's top, along the floor.
+  // Smoke: the line's stretch below the cloud's top, as long as it truly is (it comes down steeply through it).
   const t = drop > 1e-6 ? Math.max(0, (az - SMOKE_TOP) / drop) : 0;
-  return smokeClear(smokes, ax + dx * t, ay + dy * t, bx, by);
+  return !smokeHides(smokes, ax + dx * t, ay + dy * t, Math.min(az, SMOKE_TOP), bx, by, bz);
+}
+
+const extent: SmokeExtent = { radius: 0, density: 0 };
+
+/**
+ * Dense smoke on the stretch from (ax, ay, az) down to (bx, by, bz), all of it under the clouds' top, is deeper than
+ * sight sees through (SMOKE_SEE_DEPTH): the share of it over dense smoke along the floor (carved holes and where a
+ * cloud does not reach left out) times its length in the air.
+ */
+function smokeHides(smokes: readonly SmokeCloud[], ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  const flat = Math.hypot(bx - ax, by - ay);
+  const long = Math.hypot(flat, az - bz);
+  for (const c of smokes) {
+    smokeExtent(c, extent);
+    if (extent.density < SMOKE_BLOCKS_SIGHT) continue;
+    const share = flat > 1e-6 ? (c.carves.length > 0 || c.flood ? denseLength(c, ax, ay, bx, by) : smokeChord(c, ax, ay, bx, by, extent.radius)) / flat : Math.hypot(bx - c.x, by - c.y) < extent.radius ? 1 : 0;
+    if (share * long > SMOKE_SEE_DEPTH) return true;
+  }
+  return false;
 }
