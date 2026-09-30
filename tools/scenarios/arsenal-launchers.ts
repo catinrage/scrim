@@ -12,6 +12,8 @@
  *   gl:        a volley of 40 mm rounds arcing onto the sand and bursting
  *   backblast: (once) fired with the back to a wall — the blast thrown back —,
  *              and a teammate standing behind the tube blown off his feet
+ *   impact:    (once) fired at a wall 8 m off: it blows up on it; the tube empty
+ *              after, the warhead back in it once reloaded
  *   reload:    (once) the RPG's rocket fetched and pushed into its mouth; the
  *              M32's cylinder loaded a round at a time
  *   close:     (once) the rocket and a 40 mm round close up in flight
@@ -40,7 +42,7 @@ const GL_AT = { x: 19.5, y: 25.5, aimX: 33.5, aimY: 25.6 } as const;
 const WALL_AT = { x: 12.36, y: 13.5 } as const;
 
 const colX = (i: number): number => X0 + i * DX;
-const parts = (): Set<string> => new Set((process.env.LAUNCH_PARTS ?? "hand,floor,rpg,gl,backblast,reload,close").split(","));
+const parts = (): Set<string> => new Set((process.env.LAUNCH_PARTS ?? "hand,floor,rpg,gl,backblast,impact,reload,close").split(","));
 
 /** The middle of a still, `wm` × `hm` metres of a view `view` metres tall (CSS px), for the contact sheets. */
 function middle(view: number, wm: number, hm: number): { x: number; y: number; w: number; h: number } {
@@ -170,6 +172,30 @@ async function backblast(page: Page, snap: (n: string) => Promise<void>, me: num
   await hold(page, 2);
 }
 
+/** The RPG fired at a wall 8 m off: it blows up on it; the tube empty after, the warhead back once reloaded. */
+async function impact(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
+  // The low walls' corner at x 39, 8 m east.
+  await wieldAt(page, me, "rpg7", 31, 13.5, 0);
+  await run(page, `__echo.setAim(39, 13.5)`);
+  await hold(page, 0.4);
+  await pin(page, 35, 13.5, 9);
+  const booms = await events(page, "explode");
+  const shots = await events(page, "shot");
+  await stepUntil(page, `(fx().events.shot || 0) > ${shots}`, 1, { buttons: FIRE });
+  await stepUntil(page, `(fx().events.explode || 0) > ${booms}`, 1);
+  if ((await events(page, "explode")) <= booms) fail("the rocket should blow up on the wall 8 m off");
+  await hold(page, 2 / 64);
+  await snap("impact-8m-blast");
+  await hold(page, 0.4);
+  await snap("impact-8m-fire");
+  await pin(page, 31.3, 13.5, 2.4);
+  await run(page, `__echo.debugStep(0.05)`);
+  await snap("impact-empty-tube");
+  await hold(page, 1 / 64, { buttons: 4 });
+  await hold(page, 3.3);
+  await snap("impact-reloaded");
+}
+
 /** The RPG's reload (a third, two thirds, the end) and the M32's (the cylinder open, a round going in, shut). */
 async function reloads(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await wieldAt(page, me, "rpg7", RPG_AT.x, RPG_AT.y, 0);
@@ -249,6 +275,7 @@ export const LAUNCHERS_SCENARIOS: Scenarios = {
     }
     await run(page, `__echo.timeOfDay("golden")`);
     if (want.has("backblast")) await backblast(page, snap, me, mate);
+    if (want.has("impact")) await impact(page, snap, me);
     if (want.has("reload")) await reloads(page, snap, me);
     if (want.has("close")) await closeUps(page, snap, me);
     await hud(page, true);
