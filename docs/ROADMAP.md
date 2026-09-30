@@ -478,7 +478,28 @@ run in parallel.
 ### Phase 5 — Explosives, throwables, deployables
 - [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
 - [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
-- [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
+  - [x] Flare: a grenade (key 4) struck (its fizz) and thrown lit — burning in the air, a light and sparks — that
+    burns 40 s where it comes to rest (the areas' `flare`: its flickering red shadowed light, sparks and red smoke on
+    the wind; by night its thrower's enemies in its light are spotted for the team); its stick lies there, its end
+    lit; bots throw one at night where they lost an enemy
+- [x] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote) — the `mine`
+  entity kind (`src/sim/deployables/`) with its definitions as data (`MINES`, `content/deployables.ts`: body, arming,
+  trigger — a body near it, a heavy weight, a body crossing its beam —, a bounding leap, the payload, who sees it, a
+  2 m spacing). The **AP mine** planted at the feet (1.5 s kneeling), armed after 2.5 s (a click and a blink), popped
+  out of the ground by an enemy within a metre to burst at waist height; hidden: an enemy sees it only within 2.5 m,
+  then his team knows it (`seen`). The **AT mine**: 900 kg to set off (never a soldier; vehicles to come), a huge
+  blast of penetration 1 that hits tiles. The **tripwire** on the wall in front: a red laser to the far wall (9 m at
+  most) — faint by day, bright at night, glowing in smoke, mist and dust —, a claymore's fan (`BlastPayload.cone`)
+  along it. The **satchel**: a thrown bag that sticks and waits (a projectile with trigger `command`), set off by
+  its Alt or by V whatever is in hand (`items/gadget.ts`), a big blast with tile damage. Rounds aimed at one
+  (`Target.band`: bodies in a band of heights; the cursor on a mine aims down at it) and blasts set it off where it
+  lies, chains included. Counts per soldier as data; owner credit with each item's icon; bots lay mines in choke
+  points, shoot the known ones in their way, steer wide of them. Models, a renderer (sunk into the dirt, rings for
+  its team, a warning ring when found), effects (digging dust, the pop, the fan, fragments, a big charge's column) and
+  sounds (the dig, the arming click and beep, the pop, the click, the detonator, a tripwire's hum). Scenarios
+  `deployables`, `deployables-perf` ([sim-deployables](../tests/sim-deployables.test.ts),
+  [sim-satchel-flare](../tests/sim-satchel-flare.test.ts), [sim-bot-mines](../tests/sim-bot-mines.test.ts),
+  [renderers-mine](../tests/renderers-mine.test.ts))
 
 ### Phase 6 — Equipment and consumables
 - [x] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode) — as data on P3c's mechanics
