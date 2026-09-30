@@ -68,7 +68,17 @@ export interface GameOptions {
   mode?: string;
   /** Its knobs over its defaults (?limit= the score to win, ?minutes= the time limit). */
   modeOptions?: ModeOptions;
+  // appended (load performance: the boot timeline, client/boot/timeline.ts)
+  /** Times the construction's steps (the map, the sim, the level textures, the systems) for the boot report. */
+  timeline?: StepTimer;
 }
+
+/** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
+export interface StepTimer {
+  run<T>(name: string, fn: () => T): T;
+}
+
+const UNTIMED: StepTimer = { run: (_name, fn) => fn() };
 
 /** The sandbox roster without a panel (PLAN §4): one bot to fight (the sandbox mode HUD's: client/looks/mode-huds.ts). */
 export const DEFAULT_BOTS: BotRoster = modeHudOf(DEFAULT_MODE).bots;
@@ -180,7 +190,7 @@ export class Game implements ClientContext {
    */
   readonly puppets = new Map<number, Partial<Command>>();
   onFatal: (message: string) => void = () => {};
-  /** Called once, when every shader is built and the first frame is drawn. */
+  /** Called once, when every shader is built and the first frame is drawn (right after it). */
   onReady: () => void = () => {};
 
   private readonly systems: ClientSystem[];
@@ -213,12 +223,14 @@ export class Game implements ClientContext {
   ) {
     // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs, HUD and map.
     const mode = opts.mode ?? DEFAULT_MODE;
-    const def = opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID);
+    const timed = opts.timeline ?? UNTIMED;
+    const def = timed.run("map", () => opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID));
     this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
     const teams = opts.teams ? { teams: opts.teams } : {};
     const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
     const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};
-    this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs });
+    const data = timed.run("map-parse", () => parseMap(def));
+    this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs }));
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
     this.homeId = me.id;
@@ -249,7 +261,7 @@ export class Game implements ClientContext {
       this.steer.through(e.turn, this.rawMove.x, this.rawMove.y);
     });
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them back.
-    this.textures = new LevelTextures(renderer.gl, this.sim.map.tiles);
+    this.textures = timed.run("level-textures", () => new LevelTextures(renderer.gl, this.sim.map.tiles));
     renderer.setLevel(this.textures);
     let tiles = this.sim.map.version;
     this.sim.events.on("tile", (e) => {
@@ -267,8 +279,10 @@ export class Game implements ClientContext {
     this.aimOffset.y = Math.sin(me.aim) * 4;
     this.aimPoint.x = me.x + this.aimOffset.x;
     this.aimPoint.y = me.y + this.aimOffset.y;
-    this.systems = SYSTEM_FACTORIES.map((f) => f());
-    for (const s of this.systems) s.attach?.(this);
+    this.systems = timed.run("systems", () => SYSTEM_FACTORIES.map((f) => f()));
+    timed.run("systems-attach", () => {
+      for (const s of this.systems) s.attach?.(this);
+    });
     // The page's own settings (the URL's: `?noreload=1` …) win over the preferences the ui remembered as it attached.
     Object.assign(this.settings, opts.settings);
     this.applySettings();
@@ -419,13 +433,15 @@ export class Game implements ClientContext {
         requestAnimationFrame(this.frame);
         return;
       }
-      if (!this.readyFired) {
+      const first = !this.readyFired;
+      if (first) {
         this.readyFired = true;
         this.perf.settle();
-        this.onReady();
       }
       this.perf.update(raw);
       this.advance(Math.min(raw, MAX_FRAME));
+      // After the first frame is drawn (the boot timeline's first frame; the loading screen goes).
+      if (first) this.onReady();
     } catch (err) {
       this.halt(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
       return;

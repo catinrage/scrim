@@ -31,6 +31,8 @@ import { ENTITY_GROUP, entityGroup as entityGroupOf, visibleEntities, type Entit
 import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
+import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
+import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 
@@ -138,6 +140,8 @@ export class Renderer implements ProgramRegistry {
   culledEntities = 0;
   /** Debug (perf proof): false draws every entity quad, as before the culling. */
   cullEntities = true;
+  /** Every byte of GPU memory allocated through the context (the boot report: render/gpu-memory.ts). */
+  readonly gpuMemory: GpuMemory;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -151,6 +155,7 @@ export class Renderer implements ProgramRegistry {
       powerPreference: "high-performance",
     });
     if (!gl) throw new Error("WebGL2 is not available in this browser.");
+    this.gpuMemory = trackGpuMemory(gl);
     if (!gl.getExtension("EXT_color_buffer_float")) {
       throw new Error("This GPU/browser lacks EXT_color_buffer_float (floating point render targets).");
     }
@@ -226,6 +231,7 @@ export class Renderer implements ProgramRegistry {
     this.height = h;
     this.canvas.width = w;
     this.canvas.height = h;
+    this.gpuMemory.setDrawingBuffer(w, h);
     const { gl } = this;
     this.hdr.resize(w, h);
     this.afterimage.resize(w, h);
@@ -265,7 +271,10 @@ export class Renderer implements ProgramRegistry {
       return false;
     }
     const all = this.builtPrograms;
-    if (!all.every((p) => p.isComplete(this.parallel))) return false;
+    // Every program asked each time (not up to the first still building): each one's completion time is its own.
+    let complete = 0;
+    for (const p of all) if (p.isComplete(this.parallel)) complete++;
+    if (complete < all.length) return false;
     for (const p of all) p.finalize();
     this.bindSamplers();
     this.programsReady = true;
@@ -283,6 +292,24 @@ export class Renderer implements ProgramRegistry {
       else if (!building) building = p.label;
     }
     return { done, total, building };
+  }
+
+  /** The GPU and driver (WEBGL_debug_renderer_info's unmasked strings where the browser gives them), for the boot report. */
+  glInfo(): { renderer: string; vendor: string; parallelCompile: boolean } {
+    const { gl } = this;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+    const vendor = String(gl.getParameter(info ? info.UNMASKED_VENDOR_WEBGL : gl.VENDOR) ?? "");
+    return { renderer, vendor, parallelCompile: this.parallel !== null };
+  }
+
+  /** Every program's build so far, for the boot report (client/boot/timeline.ts). */
+  programTimings(): ProgramTiming[] {
+    // Non-blocking: a program the driver has finished since the last look gets its completion time now.
+    for (const p of this.builtPrograms) p.isComplete(this.parallel);
+    const out: ProgramTiming[] = this.builtPrograms.map((p) => ({ label: p.label, ...p.timing, firstFrame: true }));
+    for (const spec of this.programQueue) out.push({ label: spec.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, firstFrame: true });
+    return out;
   }
 
   private buildNextProgram(): Program {

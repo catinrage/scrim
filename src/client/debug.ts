@@ -10,6 +10,7 @@ import { DEBUG_EXT, type DebugHelpers } from "./debug-ext";
 import type { CameraOverride } from "./camera";
 import type { Game } from "./game";
 import { TIME_PRESETS, type TimePreset } from "./sky";
+import type { BootReport } from "./boot/timeline";
 
 export interface EchoDebug {
   readonly game: Game;
@@ -19,6 +20,8 @@ export interface EchoDebug {
   readonly ext: Readonly<Record<string, DebugHelpers>>;
   /** True once every shader is built. */
   readonly ready: boolean;
+  /** The boot report (client/boot/timeline.ts): steps, program builds, long tasks, memory; null without one. */
+  readonly boot: BootReport | null;
   /** Advance `seconds` of real time at `fps` frames per second, forcing command fields, then render. */
   debugStep(seconds: number, fps?: number, command?: Partial<Command>): void;
   /** Hold command fields for every following tick (live mode), or clear with null. */
@@ -55,13 +58,16 @@ export interface EchoDebug {
 /** An item instance's fields a kit may set. */
 export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
 
-export function createDebugApi(game: Game): EchoDebug {
+export function createDebugApi(game: Game, boot?: () => BootReport): EchoDebug {
   return {
     game,
     BUTTON,
     ext: DEBUG_EXT,
     get ready() {
       return game.ready;
+    },
+    get boot() {
+      return boot ? boot() : null;
     },
     debugStep(seconds, fps = 60, command) {
       const frames = Math.max(1, Math.round(seconds * fps));
