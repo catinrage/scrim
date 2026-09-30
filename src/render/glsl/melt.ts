@@ -1,0 +1,69 @@
+/**
+ * The melt map's passes (render/melt.ts; the model in render/melt-layout.ts):
+ *  - MELT_VS / MELT_FS: a heat stamp, one instance each — a disc, or a strip
+ *    along a segment (a beam), `r` m either side — drawn into the map with a
+ *    MAX blend: `clock + melt`, less towards its edge (melt-layout.ts
+ *    stampValue is the CPU twin);
+ *  - MELT_SHIFT_FS: a rebase, every texel lowered by the same amount as the
+ *    clock (an additive full-screen pass).
+ */
+import { MELT_RES } from "../melt-layout";
+
+export const MELT_VS = /* glsl */ `#version 300 es
+layout(location = 0) in vec2 aCorner;
+/** The segment's ends (a disc: both the same), world metres. */
+layout(location = 1) in vec4 aSeg;
+/** Its half width r (m), how bare it leaves the snow (melt), 0, 0. */
+layout(location = 2) in vec4 aVal;
+/** The map's size (m): the map's texture covers it exactly. */
+uniform vec2 uMapSize;
+out vec2 vP;
+flat out vec4 vSeg;
+flat out vec2 vVal;
+void main() {
+  vec2 a = aSeg.xy;
+  vec2 b = aSeg.zw;
+  vec2 d = b - a;
+  float len = length(d);
+  vec2 t = len > 1e-4 ? d / len : vec2(1.0, 0.0);
+  vec2 n = vec2(-t.y, t.x);
+  // A texel and a half of room round it, so its soft edge is never cut.
+  float r = aVal.x + ${(1.5 / MELT_RES).toFixed(4)};
+  vec2 p = (a + b) * 0.5 + t * aCorner.x * (len * 0.5 + r) + n * aCorner.y * r;
+  vP = p;
+  vSeg = aSeg;
+  vVal = aVal.xy;
+  gl_Position = vec4(p / uMapSize * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+export const MELT_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vP;
+flat in vec4 vSeg;
+flat in vec2 vVal;
+/** The clock as the map stores it (less its rebased part). */
+uniform float uClock;
+out vec4 outColor;
+void main() {
+  vec2 a = vSeg.xy;
+  vec2 ab = vSeg.zw - a;
+  float h = clamp(dot(vP - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+  float d = length(vP - a - ab * h);
+  float r = vVal.x;
+  if (d >= r) discard;
+  // All of it within 55 % of r, easing to nothing at r (melt-layout.ts stampValue).
+  float t = clamp((d - r * 0.55) / (r * 0.45), 0.0, 1.0);
+  outColor = vec4(uClock + vVal.y * (1.0 - t * t * (3.0 - 2.0 * t)), 0.0, 0.0, 1.0);
+}
+`;
+
+export const MELT_SHIFT_FS = /* glsl */ `#version 300 es
+precision highp float;
+/** What every texel is lowered by (negative), added. */
+uniform float uShift;
+out vec4 outColor;
+void main() {
+  outColor = vec4(uShift, 0.0, 0.0, 1.0);
+}
+`;

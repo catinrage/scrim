@@ -38,7 +38,8 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
-clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → scene ray cast (writes depth; the
+clear (after a restart) + stamps (permanent layer, then the footprint fade layer) → the melt map's heat stamps (fix
+round: `render/melt.ts`) → scene ray cast (writes depth; the
 lean program while neither the weather shows nor a light crosses smoke) → alpha entities (soldiers, dummies, every model — weapons on the floor, thrown grenades — and shells in flight write depth) → the
 particles under the overhead layer (lit, then additive entities + glow) → the overhead layer (palm crowns, awnings,
 lanterns, the roof layer: over what flies under them; overhead round) and the particles above it → weather (rain,
@@ -149,6 +150,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/render/weather.ts` | The weather pass (weather round): rain, splashes and snow as instanced quads with no per-drop data, after the lit particles (GPU timer `weather`); `weatherOnScene(view.weather)` — false: the renderer draws the weather-free copies |
 | `src/render/weather-free.ts` | The weather-free copies (`NO_WEATHER`) of the scene, every entity look and both particle batches, queued with the rest; `withoutWeather`, `WeatherFreePrograms.pick` |
 | `src/render/decals.ts`, `decal-layout.ts` | The world decal map (effects track): `DECAL_RES`, `DECAL_KIND`, two layers (permanent marks; + fading footprints) |
+| `src/render/melt.ts`, `melt-layout.ts`, `glsl/melt.ts`; `src/client/snow-melt.ts`, `client/systems/snow-melt.ts` | Heat melts the snow (fix round): the melt map (`MeltMap`: a half float per texel, `MELT_RES` 8 a metre, heat stamps drawn with a MAX blend, rebased every `MELT_REBASE` units), its model (`meltLeft`, `stampValue`, `meltBase`: a patch is bare `stored − clock`, 0..1; the clock runs with the snowfall, `REGROW_RATE`), the scene's `meltAt` (`glsl/weather-surface.ts`: bare, wet, dark ground with a ragged edge); what is hot, by data (`HEAT`, `heatNow`, `blastMelt`, `beamMelt`: `AreaDef.heat` — fire, fire patch, flare —, `StatusDef.heat` — burning —, burning hulls and wrecks, every `explode`, every `beam`), sent only while snow lies |
 | `src/render/face-decals.ts`, `face-slots.ts`, `face-layout.ts` | The wall-face decal layer (effects track): an atlas of 192 face slots handed out only to marked faces (least recently marked reused first) and a lookup texture (a texel per tile, a channel per side); `DecalMap` routes face stamps to it |
 | `src/render/glsl/` | `common` (header, `WORLD` samplers + tile decode, noise, SDF, `projectWorld`), `lighting` (+ `lighting-sun`, `lighting-fog`), `materials` (+ `-floor`, `-wall`, `-top`, `-ground`: asphalt with its painted lines, concrete, gravel, road paint and bays; `-rock`: natural rock, cast concrete), `occlusion`, `scene`, `post`, `particles` (+ `particle-fire`: the fire kinds, P5), `smoke-flood` (a cloud's flood, P5), `wall-cut` (soft quads cut at walls, P5), `decals`, `palm`, `entity-common`, `entities` (merges `entities-<track>.ts`), `entity-*` (`entity-props*`: palms, lamps, yard props, roof props, awnings, street lamps; `entity-soldier*`, `entity-weapon` (today's weapons' GLSL, custom parts of the atlas), `entity-dummy`; `entity-grenade`; `entity-model`: any model of the atlas; `entity-roof`: the faint roof layer, with `overhead` — rain beads, the lamps' light through canvas — shared with the awnings), the model loop `model` (+ `-defs`, `-shapes`: flat, solid and impostor primitives; `-materials`: finishes, wear, patterns; `-custom`), the weather's `weather-surface` (snow, blowing sand and snow, wet ground and puddles), `weather-mist`, `weather-precip` (rain, splashes), `weather-snow` |
 | `src/audio/` | Synthesized, spatial sound for every sim event (audio track): [tracks/audio.md](tracks/audio.md); what an item sounds like is its look's `SoundLook` (P7a: each gun's `ShotVoice`, its casing, cycle, reload clicks, draw, clatter); the weather's (`weather-mix`, `weather-sound`: the rain's beds, drips, splashing and crunching steps, thunder; the snow's hush on the sfx bus) |
@@ -678,7 +680,9 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   rows 1 / 0, the ground its clouds stand on, the mask of its clouds) and appends `uSmokeLit` (x: lights crossing
   smoke, `SMOKE_LIT` in GLSL). Appended in P5 (the playtest round's walls): `uSmokeFloodA[MAX_SMOKES]` (each cloud's
   flood window: x0, y0, w, h; w 0: no flood, the whole disc) and `uSmokeFloodB` (their rows, one float per row of
-  tile bits, `MAX_FLOOD_ROWS`; a side at most `FLOOD_MAX_SIDE`), read by `glsl/smoke-flood.ts`.
+  tile bits, `MAX_FLOOD_ROWS`; a side at most `FLOOD_MAX_SIDE`), read by `glsl/smoke-flood.ts`. Appended in the fix
+  round: `uMelt` (the snow's regrowth clock less its rebased part, 1 once anything melted), with `FrameView.melt?`
+  (`MeltView`: the clock, `any`, `clear`, this frame's `MeltStamp`s — discs, and strips along a beam).
 - **Occlusion rows** (`occlusion-layout.ts`): an RGBA16F texture, `OCC_ANGLES` (512) × `OCC_ROWS` (1 + 16), rebuilt
   every frame by one pass; texel i covers the angle `(i + 0.5) / 512 · 2π − π`. Every row is the one 2.5D line rule
   per angle from an origin at a height: row 0 the eye (`EYE_HEIGHT`; its reach also cut `SMOKE_SEE_INTO` into dense
@@ -777,7 +781,7 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
   `screenToWorld`, `scopeX/Y`); shaders flip to GL's y-up themselves.
 - **Texture units** (`TEX_UNIT` in `glsl/common.ts`): 0 tiles, 1 wall distance, 2 occlusion, 3 decals, 4 scene,
   5 bloom, 6 shock, 7 bloom source, 8 afterimage, 9 face-decal lookup, 10 face-decal atlas, 11 the model atlas
-  (P7b). 12+ are free for hooks.
+  (P7b), 12 a portal's window (while laid), 13 the melt map (fix round). 14+ are free for hooks.
 
 ### Hook points (documented in each file)
 

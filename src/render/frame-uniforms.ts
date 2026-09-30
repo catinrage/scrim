@@ -5,6 +5,7 @@
  * Append new fields at the END of the layout only.
  */
 import type { FrameView } from "./frame";
+import { meltBase } from "./melt-layout";
 
 export const MAX_LIGHTS = 16;
 export const MAX_SHOCKS = 8;
@@ -76,6 +77,7 @@ const LAYOUT = [
   ["uSmokeLit", null, "lights whose light crosses smoke (their smoke rows: uLightD.y), 0, 0, 0"],
   ["uSmokeFloodA", "MAX_SMOKES", "smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)"],
   ["uSmokeFloodB", "MAX_FLOOD_ROWS", "smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number"],
+  ["uMelt", null, "heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted, 0, 0"],
 ] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -187,4 +189,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     d.set([w.flashDirX, w.flashDirY, w.flashDirZ, w.overcast], o.uWeather4);
     d.set([w.mistDriftX, w.mistDriftY, w.sandDriftX, w.sandDriftY], o.uWeather5);
   } else d[o.uWeather2 + 3] = EYE_SIGHT_LIMIT;
+  // Heat melting the snow (the fix round): the clock as the melt map stores it (less its rebased part).
+  const melt = view.melt;
+  if (melt) d.set([melt.clock - meltBase(melt.clock), melt.any ? 1 : 0, 0, 0], o.uMelt);
 }

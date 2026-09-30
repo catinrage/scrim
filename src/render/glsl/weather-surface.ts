@@ -16,7 +16,10 @@
  *   wets a hand's breadth in under the edge.
  * - **Snow** lies on the tops in the open (applySnow, before the decals):
  *   hollows first, drifts in the lee of walls; sand and snow blow along the
- *   ground in a gale (applyBlowing).
+ *   ground in a gale (applyBlowing). Heat melts it (the fix round: the melt
+ *   map, render/melt.ts, `meltAt`): a fire, a blast, a flare, a burning
+ *   body, a laser's beam leave bare, wet, dark ground with a ragged edge,
+ *   which the snow takes back from the edge in while it keeps snowing.
  *
  * Free when dry: one uniform test. Requires HEADER, NOISE, WORLD, LIGHTING
  * and MATERIALS (the Mat struct) before it.
@@ -42,6 +45,22 @@ float puddleAt(vec2 p, float cavity, float soak) {
 
 export const WEATHER_SURFACE = /* glsl */ `
 ${PUDDLE_BASIN}
+
+/** Where heat melted the snow (render/melt.ts): the latest clock-plus-melt a heat stamp left, per texel. */
+uniform sampler2D uMeltMap;
+
+/**
+ * How bare heat has left the snow at pos, 0..1: the map's value less the regrowth clock (uMelt.x; render/
+ * melt-layout.ts meltLeft is the CPU twin). Heat lies on the ground: the tops of walls and blocks keep theirs.
+ */
+float meltAt(vec3 pos) {
+  if (uMelt.y <= 0.0) return 0.0;
+  float b = textureLod(uMeltMap, pos.xy / MAP_SIZE, 0.0).r;
+  return clamp(b - uMelt.x, 0.0, 1.0) * (1.0 - smoothstep(1.2, 2.4, pos.z));
+}
+
+/** The melt water on this pixel (applySnow sets it where heat bared the snow; applyWeatherSurface wets the ground). */
+float gMeltWet = 0.0;
 
 /** Rain rings on standing water at p: the surface normal's tilt (xy). Small rings, a few at a time, each gone in a moment. */
 vec2 rainRipples(vec2 p) {
@@ -121,6 +140,15 @@ void applySnow(inout Mat m, vec3 pos, vec3 n, bool top) {
   float depth = cover * (0.72 + 0.5 * uneven) + cavity * 0.5 * cover - bumps * 0.8 * (1.0 - cover) + lee * cover * 0.9 - uWeather3.y * 0.18 * (1.0 - lee);
   float c = smoothstep(0.26, 0.52, depth) * open;
   if (c <= 0.001) return;
+  // Heat melted it (render/melt.ts): bare ground with a ragged edge, and its water — a slushy rim round it; the snow
+  // comes back from the edge in as the melt runs out.
+  float melt = meltAt(pos);
+  if (melt > 0.0) {
+    float bare = smoothstep(0.25, 0.6, melt + (uneven - 0.5) * 0.4);
+    gMeltWet = c * max(bare, smoothstep(0.02, 0.3, melt) * 0.55);
+    c *= 1.0 - bare;
+    if (c <= 0.001) return;
+  }
   // Snow: white with a little grain, gently rolling; a glint here and there where the sun catches a crystal.
   vec3 snowAlb = vec3(0.85, 0.87, 0.91) * (0.93 + 0.07 * uneven);
   vec3 sn = normalize(vec3(-un.yz * (0.08 + 0.1 * lee), 1.0));
@@ -160,9 +188,10 @@ void applyBlowing(inout Mat m, vec3 pos, bool top, Tile ti, bool solid) {
 /** Wet the surface (the ground's memory, uWeather2.xy): darker, richer, a sheen; puddles in the low spots. */
 void applyWeatherSurface(inout Mat m, vec3 pos, vec3 n, bool top, Tile ti, bool solid) {
   float wet = uWeather2.x;
-  if (wet <= 0.0) return;
+  if (wet <= 0.0 && gMeltWet <= 0.0) return;
   vec2 ex = rainExposure(pos, n);
-  float w = wet * ex.x;
+  // The ground's memory, where the rain reaches; and the water of the snow heat melted here (applySnow).
+  float w = max(wet * ex.x, gMeltWet * 0.85);
   if (w <= 0.001) return;
   vec3 k = wetness(top, ti.floorMat, ti.wallMat, solid);
   if (!top) {
@@ -175,6 +204,8 @@ void applyWeatherSurface(inout Mat m, vec3 pos, vec3 n, bool top, Tile ti, bool 
   }
   float l = dot(m.albedo, vec3(0.3, 0.59, 0.11));
   m.albedo = mix(vec3(l), m.albedo, 1.0 + 0.3 * w) * (1.0 - k.x * w);
+  // Soaked by snow the heat melted: darker still, a muddy wet patch against the white.
+  m.albedo *= 1.0 - 0.3 * gMeltWet;
   m.spec = mix(m.spec, 0.18 + 0.3 * k.y, w * k.y);
   m.gloss = mix(m.gloss, 60.0, w * k.y);
   // A film of water on the ground draws lamps and flashes out into long streaks toward the eye.

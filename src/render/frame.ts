@@ -432,6 +432,35 @@ export interface FrameView {
   windows?: readonly WindowView[];
   /** An entity this view leaves out (EntityDraw.entityId): a window's view does not show the portal it looks out of. */
   hide?: number;
+  // appended (the fix round: heat melts the snow — client/snow-melt.ts, render/melt.ts)
+  /** The heat melting the lying snow: the regrowth clock and this frame's new stamps; absent: none. */
+  melt?: MeltView;
+}
+
+/**
+ * A heat mark on the lying snow (client/snow-melt.ts): a disc at (x, y) of radius `r` m — or, where (x2, y2) is
+ * elsewhere, a strip from (x, y) to (x2, y2), `r` m either side of the line — bare `melt` (1: bare now; more stays
+ * bare that many regrowths less one before the snow comes back), less towards its edge (render/melt-layout.ts).
+ */
+export interface MeltStamp {
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+  r: number;
+  melt: number;
+}
+
+/** The melt map's input for a frame (render/melt.ts, the scene's snow: glsl/weather-surface.ts). */
+export interface MeltView {
+  /** The regrowth clock: units of regrowth the snowfall has brought (render/melt-layout.ts). */
+  clock: number;
+  /** Anything melted since the map was last cleared: 0 skips reading it. */
+  any: boolean;
+  /** Wipe the map first (the snow is all gone: old patches must not show under a new fall). */
+  clear: boolean;
+  /** New heat this frame. */
+  stamps: MeltStamp[];
 }
 
 /**

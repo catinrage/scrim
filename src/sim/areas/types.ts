@@ -131,6 +131,9 @@ export interface AreaDef {
   // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
   /** m: how far its light shows a soldier in the dark (× its strength; a line from it must reach): a flare, a fire. */
   readonly light?: number;
+  // appended (the fix round: heat melts the snow, client/snow-melt.ts)
+  /** It is hot: it melts the lying snow round itself out to this share of its radius as it is (× its strength). */
+  readonly heat?: number;
 }
 
 /**

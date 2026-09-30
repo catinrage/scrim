@@ -175,6 +175,9 @@ export interface StatusDef {
   // appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
   /** Its bearer shows in the dark while it lasts (burning): seen past the dark-sight range. */
   readonly glows?: boolean;
+  // appended (the fix round: heat melts the snow, client/snow-melt.ts)
+  /** m: its bearer is hot while it lasts (burning): it melts the lying snow round itself out to this. */
+  readonly heat?: number;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */
