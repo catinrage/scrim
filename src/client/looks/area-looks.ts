@@ -63,6 +63,11 @@ export interface FireLook {
   readonly haze: number;
   /** The scorch it leaves (0: none): its alpha. */
   readonly scorch: number;
+  /**
+   * What the scorch is (appended, the burn paths round): "soot", a blast of soot raying out (a Molotov's pool, the
+   * default); "fuel", burnt fuel — an oily black-brown splat with a lobed, dripping edge (a flamethrower's patches).
+   */
+  readonly mark?: "soot" | "fuel";
 }
 
 export interface GasLook {
@@ -141,6 +146,7 @@ const PATCH: FireLook = {
   lightZ: 0.5,
   haze: 0.35,
   scorch: 0.45,
+  mark: "fuel",
 };
 
 /** A toxic cloud: a sickly yellow-green haze. */
