@@ -2078,11 +2078,108 @@ know:
   and flares: `bounce`, a fuse, an `area`. The mortar (Phase 7): `solve-high`, a `ballistic` shell with `incoming`.
   Mines and satchels are entities of their own kinds that go off through `setOff(ctx, source, payload)`. What has no
   look is drawn as a plain shell with its motor's flame and smoke until its look comes.
- (M; after P1, P2.3, P4.1)
+
+**P5 — Areas (F5)** (M; after P1, P2.3, P4.1)
 1. `AREAS`; smoke clouds → `area` entities (`SmokeCloud`'s names kept); `state.smokes` → `world.sightBlockers()` in
    line of sight, the FrameBuilder, the effects and the ui; tests add clouds with `addCloud(sim, …)`; the GPU fog vs
    sim scenarios (`fight`, `occlusion`) unchanged.
 2. `fire`, `fire-patch`, `gas`, `flare`, `zone`; applying statuses, smothering, `areaEnd`; unit tests.
+
+*Landed* (`78af556` the area kind and smoke on it, `c656a8a` the flood and sight in it, `39729ea` the blasts' reach,
+`c0af3a3` the golden master's one re-record, `3acde69` the walls on the screen, `b9fb137` fire, gas, flares and zones,
+`c32f3e6` their looks), as planned, with the playtest round's two wall bugs (ROADMAP Phase 0b) folded in: smoke and
+explosions stay out of walls. The golden master matched byte for byte at every step but one, re-recorded in its own
+commit: `grenade-yard`'s last HE, west of the 2.2 m wall at x 55, no longer carves the two clouds east of it (their
+two `smokeCarve` lines are the only ones that went). What the packages after it need to know:
+
+- **Where things are.** `src/sim/areas/`: `types.ts` (`AreaDef` and its parts — `AreaDrift`, `AreaSight`, `AreaCarve`
+  / `CarveKind`, `AreaApply`, `AreaSmother`, `AreaSpread`, `AreaDamp` —, `AreaEntity`), `area.ts` (the `area` kind,
+  `AREA`, phase 60: `areaDef`, `areaExtent`, `spawnArea` — a sandbox's: no events —, `startArea(ctx, id, at)` — play's:
+  the `area` event, and `smoke` for a sight blocker —, `endArea(ctx, a, reason)`), `flood.ts` (`Flood`, `floodFrom`,
+  `floodReach`, `floodHas`, `floodsPoint`, `floodGaps`), `apply.ts` (`doseArea`, `smotherArea`, `inArea`,
+  `soldiersIn`, `wetness`, `discCover`), `drift.ts` (`areaDrift`, `driftArea`). Content: `content/areas.ts`
+  (`SMOKE_AREA`, `FIRE_AREA`, `FIRE_PATCH_AREA`, `GAS_AREA`, `FLARE_AREA`, `ZONE_AREA`; `AREAS`, in
+  `CONTENT_REGISTRIES`). `sim/smoke-clouds.ts` and `sim/smoke.ts` keep the old names, read from `SMOKE_AREA`
+  (`smokeExtent` is `extentAt` with the cloud's definition). `sim/projectiles/blast-reach.ts` (`blastReaches`,
+  `blastReachAlong`, `BLAST_WRAP`). `World.sightBlockers()` lists the entities whose kind `blocksSight`, in id order;
+  `state.smokes` is gone. Events appended: `area` (areaId, def, item, sourceId, owner, where, radius, duration) and
+  `areaEnd` (areaId, def, reason — "expired", "evicted", "smothered", "removed" —, where); `smoke` and `smokeEnd` stay
+  for sight blockers. `SimRules` appended: `rain` and `wet` (the client's weather pushes them: `client/weather.ts`
+  `WeatherRules`) and `dark` (the hour: `client/game.ts` `rulesFrom`). The client: `client/systems/areas.ts` (the
+  `areas` system, in the effects list after the projectiles; `__echo.ext.areas`: `add`, `start`, `clear`, `list`,
+  `get`, `blast`, `stats`) and its styles `area-fire.ts`, `area-gas.ts`, `area-flare.ts`, `area-plume.ts`, sharing
+  `area-env.ts`; the looks, `client/looks/area-looks.ts` (`AREA_LOOKS` by definition id — `cloud`, `fire`, `gas`,
+  `flare`, `none` — with `FireLook`, `GasLook`, `FlareLook`, `PlumeLook`); the smoke clouds' drawing,
+  `systems/effects-clouds.ts` (out of `effects-blasts.ts`). Scenarios `areas`, `areas-look`, `areas-walls`,
+  `areas-perf` (`tools/scenarios/areas.ts`).
+- **Where it differs from §3.7.** Every area fills the tiles it can **flood** from its centre (`AreaEntity.flood`,
+  plain data: a window and a row of tile bits per row; `SmokeCloud.flood?`): Dial's algorithm on octile steps (5 and
+  7), no corner cutting, out to `floodReach(radius)` — the radius × 1.08 + 0.75 m, in quarter metres; a cloud
+  (`pool: false`) over open floor and low cover, a pool (`pool: true`) over floor at its own level; never through or
+  over a wall or a tall block. It is made as the area starts and again when its centre crosses into another tile, its
+  reach grows or the map changes. The area is its disc within its flood, so `apply.walls` went: the flood is the
+  walls. Sight follows it (the dense spans leave out a ray's stretches outside it, `floodGaps`): the bots, team sight,
+  the flashbang and the fog of war agree that a cloud against a wall hides nothing past it; a cloud made by hand
+  without a flood is its whole disc. `AreaApply` gained `every` (s between doses), `hold`, `who` (`all`: friendly
+  fire decides, as for a blast — the owner always, friends only with it on —; `hostile`), `reach` (a light: the bodies
+  within it that a line from the area reaches, the flare's) and `dark` (only this dark, the rules' `dark`); a dose is
+  `dose` × strength × density, credited to the owner. The smotherer must reach the fire's heart (flood its centre's
+  tile); strength falls at `rate` × the share of the fire's disc it covers × its density (`discCover`), and at 0 the
+  fire ends "smothered". New: `pool`, `AreaSpread` (a pool creeps on flammable floor, by surface) and `AreaDamp` (rain
+  in the open and a wet ground age it faster and lower it; a roof keeps the rain off). Gas is **not carved** and
+  hides nothing: a bullet's wake does not clear a heavy gas, and a tunnel through what hides nothing would show
+  nothing ("thins sight a little" is left for later: a `sight` with a low `blocks`). `burning` stacks by the larger
+  dose, to 3: a pool's 2.5 and a patch's 1.5 do not add. A zone does nothing itself: a mode asks `soldiersIn` or
+  `inArea`.
+- **Walls** (the playtest round, ROADMAP Phase 0b). Smoke: the flood, in the frame too — `SmokeView.flood`, the
+  uniform block's `uSmokeFloodA` (each cloud's window) and `uSmokeFloodB` (its rows, 16-bit rows as floats,
+  `FLOOD_MAX_SIDE`), read by the veil, the smoke's density and glow, the light rows and the eye's row
+  (`glsl/smoke-flood.ts`; the CPU twin `client/smoke-flood.ts`: `floodSoft`, `FLOOD_EDGE` — a soft cut, whole 0.3 m
+  before a wall's face, nothing at it); a cloud's puffs are cut where none of its clouds floods, drawn back in clear of
+  the soft cut, and a puff corner inside or past a wall is lit at the puff's heart. Explosions: one reach rule,
+  `blastReaches` — an open line from where it went off, or from one of eight points 0.4 m round it that the centre
+  reaches (a little wrap round a doorway's edge) —, for the blow, the pushes on bodies, weapons and grenades, and the
+  hole blown in smoke (only in a cloud it went off in or whose heart it reaches); mines, rockets and shells inherit it
+  with the blast payload. A low block still shields what lies low behind it from a floor blast (PLAN §4), and the
+  deafening's halving behind a wall is as it was. On the screen, a blast's fire, smoke and dust start on its side of a
+  wall (`blastReachAlong`), and every soft quad — puffs, blast smoke, fire, glows, flames, gas, a pool's flames — is
+  cut where a wall stands between it and its centre (`glsl/wall-cut.ts`: `wallCutNear` per vertex from the
+  wall-distance texture, `wallBetween` per fragment), the scorch too (`glsl/decals.ts`); the lights were shadowed
+  already. Checked in `areas-walls` on Dust Valley's walled lanes, golden hour and night: the GPU's eye row against
+  the sim's sight from the lane and from past the wall (0 and 7 of ~4 900 points differ), the smoke rows against the
+  CPU's (0 of 6 144 texels), an HE against the wall (no particle past it).
+- **The looks** (`AREA_LOOKS`, drawn each frame by the `areas` system from the sim's area and clock; it keeps only
+  spawn accumulators, the scorch's mark and the haze view, dropped at `areaEnd` and on a restart). *Fire*: its fuel
+  burning on the ground (lit kind `Fuel`, 15) and its flames in three slices over it (lit kind `Flames`, 14,
+  `glsl/particle-fire.ts`: one turbulent field in world space rising through the slices and thinning as it rises, so
+  a layer's few quads make one sheet and, drawn at their heights, the slices part toward the view's edge as a wall's
+  top does; a patch's flames finer, by its quads' size), its smoke rising and drifting over them
+  (`area-plume.ts`: puffs placed from the clock, stopping short of a wall), embers, a heat haze, one flickering
+  shadowed light and a scorch; smothered or damped, lower and dimmer. *Gas*: a low yellow-green haze of wisps (lit
+  kind `Gas`, 13, lit as smoke) swirling on the wind inside its flood, tendrils peeling off downwind. *Flare*: a red
+  core (lit kind `Core`, 16: its own colour, sputtering, a white-hot heart) in a red halo, sparks, red smoke, a bright
+  red shadowed light. Smoke keeps its look (the effects); a zone has none. They are a client system rather than an
+  `area` entity renderer (P7c's hook): they emit per-frame particles, lights, haze and decals that the fog of war
+  never hides, and the smoke clouds stay with the effects, their stills and GPU checks as they were — moving both
+  onto an `area` renderer is a mechanical step for later. Cost (`areas-perf`, 1080p, night, each against the same
+  view without it, medians of five rounds): a Molotov's pool +0.20 ms (the lit pass +0.15), three patches +0.10, gas
+  +0.09, a flare +0.08 (a smoke cloud, for comparison, +0.49).
+- **Recipes** — each a definition and a look, no code in the areas:
+  - *Molotov*: a throwable whose projectile is a `bounce` definition with an `impact` trigger (it breaks at its first
+    contact) and the payload `{ kind: "area", area: "fire" }` (a test bottle does it: `tests/sim-areas-apply.test.ts`);
+    its throw solved to that contact (`throwArc`, `predictArc(…, untilContact)`); a bottle model for its `ItemLook`.
+  - *Gas grenade*: `bounce`, `rest-or-fuse` or a fuse, the payload `area: "gas"`; the gas mask (the `gassed`
+    status's `blockedBy`, worn with `Command.equip`) is its answer.
+  - *Flamethrower*: a `stream` action (`StreamAction`, data only today: range, cone, rays, damage, pulse, status,
+    `patch: "fire-patch"`, use per second) whose behaviour, still to write, casts its rays each pulse, doses what they
+    meet and starts a `fire-patch` where a ray lands (`startArea(ctx, action.patch, …)`), not within a patch's radius
+    of another of its own.
+  - *Flare*: `bounce`, a short fuse or `rest-or-fuse`, the payload `area: "flare"`: a light for 30 s that, by night,
+    marks its thrower's enemies in its reach and line as `spotted`.
+  - *Zones*: a mode starts `zone` areas (`startArea`, or `spawnArea` with its radius), asks `soldiersIn` each tick and
+    ends them with `endArea(ctx, a, "removed")`.
+  - *Burning ground from a blast* (a barrel, a wreck): `BlastPayload.leaves`, an area started where it went off, is the
+    one line to add when the first needs it.
 
 **P6a — Teams (F6)** (teams agent, M; parallel with P1)
 1. Sim: `TeamId = number`, `TEAMS` (raiders, task force), `state.teams`, `state.relations`, `relation / friendly /
