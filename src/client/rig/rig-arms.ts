@@ -68,6 +68,8 @@ export interface ArmsInput {
   shield: number;
   /** A bash's thrust of the plate (m). */
   thrust: number;
+  /** The shield's turn off the aim (rad, + right): 0 in front, aside round at the left flank. */
+  turn: number;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -91,6 +93,7 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   empty: false,
   shield: -1,
   thrust: 0,
+  turn: 0,
 });
 
 // Scratch (never re-entered).
@@ -128,9 +131,11 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   gun.up = damp(gun.up, g.up, HAND_RATE, dt);
   gun.yaw = damp(gun.yaw, g.yaw, HAND_RATE, dt);
   gun.pitch = damp(gun.pitch, g.pitch, HAND_RATE, dt);
-  // A raised shield takes the off hand: what is in hand is held one-handed, out past the plate's right edge.
+  // A shield in hand takes the off hand: what is in hand is held one-handed — out past the plate's right edge while
+  // it is up in front, free once it is swung aside.
   const up = Math.max(0, a.shield);
-  inFrameTo(grip, frame, aim, hold.forward + gun.forward, hold.right + gun.right + PAST_EDGE * up, hold.up + gun.up + a.bob);
+  const past = PAST_EDGE * up * Math.max(0, Math.cos(a.turn));
+  inFrameTo(grip, frame, aim, hold.forward + gun.forward, hold.right + gun.right + past, hold.up + gun.up + a.bob);
   const toAim = Math.hypot(a.aimX - grip.x, a.aimY - grip.y) > 1.5 ? Math.atan2(a.aimY - grip.y, a.aimX - grip.x) : aim;
   const gunYaw = aim + clamp(angleDiff(aim, toAim), -0.3, 0.3) + hold.yawOffset + gun.yaw + kick * 0.5 + a.swayYaw;
   const gunPitch = gun.pitch + kick * 1.4 + a.swayPitch;
@@ -151,9 +156,9 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
     weaponPoint(grip, gunYaw, gunPitch, support as WPoint, leftT);
   } else inFrameTo(leftT, frame, aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
   if (!shown) inFrameTo(rightT, frame, aim, 0.12, 0.26, 1.02);
-  // The off hand on a raised shield's grip (the plate is drawn there: client/systems/shields.ts).
+  // The off hand on the grip of a shield in hand (the plate is drawn there: client/systems/shields.ts).
   if (up > 0) {
-    shieldGripSpot(a.thrust, spot);
+    shieldGripSpot(a.thrust, a.turn, spot);
     mixTo(leftT, leftT, inFrameTo(ra, frame, aim, spot.x, spot.y, spot.z), up);
   }
   // Seated at a gun or a tube: the hands on its grips.

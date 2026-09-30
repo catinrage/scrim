@@ -31,7 +31,7 @@ import type { Intent } from "./bots";
 import { heldItem } from "./loadout";
 import { isReloading } from "./items/reload";
 import { reaches } from "./shot-line";
-import { heldDef } from "./items/inventory";
+import { wieldedDef } from "./items/inventory";
 import { chestAt, chestHeight } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { AIM_HEIGHT, TICK_DT } from "./types";
@@ -56,7 +56,7 @@ const STILL = { x: 0, y: 0 } as const;
  * `crouches`, whether its difficulty crouches at all.
  */
 export function botStance(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, target: Soldier | null, range: number, crouches = true): number {
-  const gun = heldDef(s).fire?.kind === "hitscan";
+  const gun = wieldedDef(s).fire?.kind === "hitscan";
   // Its difficulty may never crouch (`crouches`: Easy), whatever the rule lets bots do.
   const crouch = ctx.state.rules.botsCrouch && crouches && chooseStance(ctx, s, b, intent, target && gun ? target : null, range);
   // Fire discipline: its round would only strike a low wall (the target crouched behind it, or it crouched behind one:

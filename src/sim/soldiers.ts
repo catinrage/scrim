@@ -36,7 +36,7 @@ export const MOVE = {
  * allowance; walking halves it), for its body (its actor's `speed`: 1 for a soldier).
  */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  // A raised riot shield slows its bearer (sim/melee/shield.ts: exactly 1 without one).
+  // A riot shield in hand slows its bearer by its stance (sim/melee/shield.ts: exactly 1 without one).
   return runSpeedOf(heldDef(s), s.scope) * load(s) * actorOf(s).speed * shieldSpeed(s) * (walking ? MOVE.walkFactor : 1);
 }
 

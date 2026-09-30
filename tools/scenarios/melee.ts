@@ -2,14 +2,17 @@
  * Phase 4's blades and shield (`melee`): the machete, the chainsaw and the riot shield on Dust Yard at noon, golden
  * hour and night —
  *
- *   hand:      three raiders on the paved square, one each (the shield up with a P2000), close up and at play zoom
+ *   hand:      three raiders on the paved square, one each (the shield up in front, a P2000 with it), close up and at
+ *              play zoom
  *   floor:     the three lying on the paving (the shield on its back)
  *   machete:   the player's slash through two foes — its trail a frame at a time, the blood —, then the chop: the
  *              arm up in its wind-up, the blow
  *   chainsaw:  idling (exhaust), revved (the chain running, the shake), biting a wall (sparks), in a foe (the spray),
  *              and refuelled from its gas can (the can over the cap, the starter cord)
  *   shield:    a shield raider taking the player's fire — sparks off the plate, the splats and cracks it keeps —, a
- *              close-up of the marked plate, the player's own shield up and its bash into a foe, the plate shattering
+ *              close-up of the marked plate; the player's own: up in front, its bash into a foe, swung aside (right
+ *              click) and the pistol fired past it; a raider with his pistol alone, the shield on his back taking the
+ *              player's rounds from behind; the plate shattering
  *
  * Stills `<time>-<part>-…`. MELEE_TIMES="noon,night" picks the hours, MELEE_PARTS="hand,shield" the parts.
  */
@@ -28,15 +31,18 @@ const FLOOR = { y: 22.1, x: [28.0, 29.7, 31.9] } as const;
 const YARD = { x: 24.5, y: 13.5 } as const;
 const WALL = { x: 37.45, y: 13.5 } as const;
 
-/** Soldier `id` at (x, y) facing `aim` with `item` in hand, drawn, loaded; `shield`: the riot shield given first. */
-async function kit(page: Page, id: number, item: string, x: number, y: number, aim: number, shield = false): Promise<void> {
+/**
+ * Soldier `id` at (x, y) facing `aim` with `item` in hand, drawn, loaded; `shield`: with the riot shield in hand (the
+ * primary) and `item` (a pistol) as its sidearm, in stance `stance` (0 in front, 1 aside).
+ */
+async function kit(page: Page, id: number, item: string, x: number, y: number, aim: number, shield = false, stance = 0): Promise<void> {
   await run(
     page,
     `(() => {
       const sim = __echo.game.sim;
       const s = sim.soldier(${id});
-      if (${shield}) sim.give(${id}, "riot-shield");
       __echo.arm(${js(item)}, { reserve: 90 }, ${id});
+      if (${shield}) __echo.arm("riot-shield", { mode: ${stance} }, ${id});
       s.aim = ${aim};
       s.hp = 100;
       __echo.teleport(${x}, ${y}, ${id});
@@ -50,6 +56,10 @@ const unshield = (page: Page, id: number): Promise<unknown> => run(page, `(() =>
 
 /** Step `seconds` with the player's command (buttons held), then draw. */
 const step = (page: Page, seconds: number, buttons = 0): Promise<unknown> => run(page, `__echo.debugStep(${seconds}, 60, ${js({ buttons })})`);
+
+/** The riot shield's mode (0 in front, 1 aside) on soldier `id` (-1: none). */
+const stanceOf = async (page: Page, id: number): Promise<number> =>
+  (await run(page, `(() => { const it = __echo.game.sim.soldier(${id}).items.find((i) => i.def === "riot-shield"); return it ? it.mode : -1; })()`)) as number;
 
 /** One tick's press of `buttons`, then let go. */
 const tap = (page: Page, buttons: number): Promise<unknown> => step(page, 0.03, buttons);
@@ -148,7 +158,10 @@ async function chainsaw(page: Page, snap: (n: string) => Promise<void>, time: st
   if (mag <= 0) fail(`${time}: the chainsaw should be refuelled (tank ${mag})`);
 }
 
-/** The shield: a raider behind one takes the player's fire, its marks close up; the player's own and its bash; the break. */
+/**
+ * The shield: a raider behind one takes the player's fire, its marks close up; the player's own — up in front, its
+ * bash, swung aside and firing past it —; a raider with his pistol alone, his shield on his back taking rounds; the break.
+ */
 async function shield(page: Page, snap: (n: string) => Promise<void>, time: string, me: number, foes: number[]): Promise<void> {
   const bearer = foes[0]!;
   await kit(page, bearer, "p2000", YARD.x + 6, YARD.y, Math.PI, true);
@@ -170,7 +183,8 @@ async function shield(page: Page, snap: (n: string) => Promise<void>, time: stri
   await snap(`${time}-shield-marks`);
   const hp = (await run(page, `(() => { const it = __echo.game.sim.soldier(${bearer}).items.find((i) => i.def === "riot-shield"); return it ? it.mag : -1; })()`)) as number;
   if (hp < 0 || hp >= 650) fail(`${time}: the shield should have taken rounds (hp ${hp})`);
-  // The player's own shield and its bash into a foe.
+  // The player's own: up in front with a P2000, and its bash into a foe.
+  await run(page, `__echo.teleport(13, 26, ${bearer})`);
   await kit(page, me, "p2000", YARD.x, YARD.y, 0, true);
   await kit(page, foes[1]!, "knife", YARD.x + 1.15, YARD.y, Math.PI);
   await run(page, `__echo.camera(${js({ x: YARD.x + 0.5, y: YARD.y, viewHeight: 2.8 })})`);
@@ -181,9 +195,38 @@ async function shield(page: Page, snap: (n: string) => Promise<void>, time: stri
   await snap(`${time}-shield-bash`);
   await step(page, 0.25);
   await snap(`${time}-shield-bash-after`);
-  await unshield(page, me);
-  // Shot to pieces: a shotgun at close range until it breaks (the bashed foe out of the way).
+  await step(page, 0.8);
+  await heal(page);
+  // Right click: swung aside, a moment into the swing and done; then the pistol fired past it at a foe 3 m off.
+  await kit(page, foes[1]!, "knife", YARD.x + 3, YARD.y + 0.3, Math.PI);
+  await tap(page, ALT);
+  await step(page, 0.1);
+  await snap(`${time}-shield-swing`);
+  await step(page, 0.4);
+  if ((await stanceOf(page, me)) !== 1) fail(`${time}: right click should swing the shield aside`);
+  await snap(`${time}-shield-aside`);
+  await tap(page, FIRE);
+  await step(page, 0.01);
+  await snap(`${time}-shield-aside-fire`);
+  await step(page, 0.5);
+  await heal(page);
+  // A raider with his pistol alone (key 2): his shield rides on his back and takes the player's rounds from behind.
   await run(page, `__echo.teleport(13, 26, ${foes[1]!})`);
+  await unshield(page, me);
+  await kit(page, bearer, "p2000", YARD.x + 4, YARD.y, 0, true);
+  await run(page, `(() => { __echo.pick("p2000", ${bearer}); })()`);
+  await kit(page, me, "carbine", YARD.x, YARD.y, 0);
+  await run(page, `__echo.setAim(${YARD.x + 6}, ${YARD.y})`);
+  await run(page, `__echo.camera(${js({ x: YARD.x + 3.4, y: YARD.y, viewHeight: 2.6 })})`);
+  await step(page, 0.6);
+  await snap(`${time}-shield-back`);
+  const before = (await run(page, `__echo.game.sim.soldier(${bearer}).hp`)) as number;
+  await tap(page, FIRE);
+  await step(page, 0.02);
+  await snap(`${time}-shield-back-hit`);
+  if (((await run(page, `__echo.game.sim.soldier(${bearer}).hp`)) as number) !== before) fail(`${time}: the shield on the back should stop a round from behind`);
+  await step(page, 0.5);
+  // Shot to pieces: a shotgun at close range until it breaks.
   await kit(page, bearer, "p2000", YARD.x + 3, YARD.y, Math.PI, true);
   await kit(page, me, "xm1014", YARD.x, YARD.y, 0);
   await run(page, `__echo.setAim(${YARD.x + 3}, ${YARD.y})`);

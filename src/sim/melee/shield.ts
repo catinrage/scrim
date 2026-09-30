@@ -1,30 +1,29 @@
 /**
- * The riot shield in play (ROADMAP Phase 4; content/melee.ts; the plate's
- * geometry is sim/melee/shield-plate.ts):
+ * The riot shield in play (ROADMAP Phase 4; content/melee.ts; where its plate
+ * stands is sim/melee/shield-plate.ts, what the hands do with it
+ * sim/melee/shield-hands.ts):
  *
  * - **Rounds** meet the plate in their line (sim/items/hitscan.ts asks
- *   `plateAlong`): they stop there, and the plate takes them (`blockRound`).
+ *   `plateAlong`) — in front, aside or on the back: they stop there, and the
+ *   plate takes them (`blockRound`).
  * - **Blows** that have no line (a blade, a fist, a blast) meet it in
- *   `applyDamage` (`guardBlow`): one of its `types` from within its arc lands
+ *   `applyDamage` (`guardBlow`): one of its `types` from where it stands lands
  *   on it instead of the body (`scale` of it getting through), a blast from
- *   the front reaches the body at `blast` of its force. From the flanks, or
+ *   its side reaches the body at `blast` of its force. From anywhere else, or
  *   under or over its band, everything gets through.
  * - What the plate takes wears it down (`ItemInstance.mag` holds its hit
  *   points): at 0 it shatters — the `block` event says `broke`, and its bearer
  *   no longer carries it.
- * - **The gadget** (V, sim/melee/gadget.ts): a shield that is down comes up;
- *   one that is up bashes — on Alt too while the item in hand has no Alt of
- *   its own (`altTaken`: a Glock keeps its selector, a USP-S its suppressor).
- * - Up, its bearer moves at its `speed` (sim/soldiers.ts `maxSpeed`).
+ * - In hand, its bearer moves at its stance's `speed` (sim/soldiers.ts
+ *   `maxSpeed`): 80 % behind it in front, 95 % with it aside.
  */
-import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
-import { heldDef, unstow, type ItemInstance } from "../items/inventory";
+import { unstow, type ItemInstance } from "../items/inventory";
 import type { ItemDef } from "../items/types";
 import type { Wielder } from "../items/wielder";
 import type { Soldier } from "../state";
-import { blockOf, fromFront, plateLow, plateTop, raisedShield, type PlateHit } from "./shield-plate";
+import { facesBlow, guardOf, plateLow, plateOf, plateTop, shieldInHand, stanceOf, type PlateHit } from "./shield-plate";
 
 /** A blast's damage type: a plate facing it lets `blast` of it through (content/damage-types.ts). */
 const EXPLOSIVE = "explosive";
@@ -43,7 +42,7 @@ interface Blow {
  */
 function plateTakes(ctx: SimContext, bearer: Soldier, it: ItemInstance, damage: number, blow: Blow, x: number, y: number, z: number, nx: number, ny: number): void {
   const took = Math.max(0, Math.round(damage));
-  const hp = blockOf(it).hp;
+  const hp = plateOf(it).hp;
   if (hp !== undefined) it.mag = Math.max(0, it.mag - took);
   const broke = hp !== undefined && it.mag <= 0;
   ctx.emit("block", {
@@ -71,41 +70,32 @@ export function blockRound(ctx: SimContext, w: Wielder, def: ItemDef, type: stri
 }
 
 /**
- * Blow `blow` on soldier `victim` (after the damage hooks): what of it reaches the body past a raised plate — `blow`
- * itself when the plate takes none of it, a smaller copy when it takes some, null when it takes it all.
+ * Blow `blow` on soldier `victim` (after the damage hooks): what of it reaches the body past his plate — `blow` itself
+ * when the plate takes none of it, a smaller copy when it takes some, null when it takes it all.
  */
 export function guardBlow(ctx: SimContext, victim: Soldier, blow: DamageInfo): DamageInfo | null {
-  const it = raisedShield(victim);
-  if (!it) return blow;
-  const block = blockOf(it);
-  if (!fromFront(victim, block, blow.angle)) return blow;
+  const g = guardOf(victim);
+  if (!g) return blow;
+  const { item, stance } = g;
+  const plate = plateOf(item);
+  if (!facesBlow(victim, stance, blow.angle)) return blow;
   let share: number;
-  if (blow.type === EXPLOSIVE && block.blast !== undefined) share = block.blast;
-  else if (block.types.includes(blow.type) && blow.z >= plateLow(victim, block) - 1e-9 && blow.z <= plateTop(victim) + 1e-9) share = block.scale;
+  if (blow.type === EXPLOSIVE && plate.blast !== undefined) share = plate.blast;
+  else if (plate.types.includes(blow.type) && blow.z >= plateLow(victim, stance) - 1e-9 && blow.z <= plateTop(victim) + 1e-9) share = plate.scale;
   else return blow;
   const through = Math.round(blow.damage * share);
   // Where it struck the plate: straight back along the blow from the bearer's centre, at the plate's reach.
   const back = blow.angle + Math.PI;
-  const r = block.reach ?? victim.radius;
+  const r = stance.reach;
   const nx = Math.cos(back);
   const ny = Math.sin(back);
-  const z = Math.min(plateTop(victim), Math.max(plateLow(victim, block), blow.z));
-  plateTakes(ctx, victim, it, blow.damage - through, blow, victim.x + nx * r, victim.y + ny * r, z, nx, ny);
+  const z = Math.min(plateTop(victim), Math.max(plateLow(victim, stance), blow.z));
+  plateTakes(ctx, victim, item, blow.damage - through, blow, victim.x + nx * r, victim.y + ny * r, z, nx, ny);
   return through > 0 ? { ...blow, damage: through } : null;
 }
 
-/** Share of its run speed `s` keeps: its raised plate's `speed` (exactly 1 with none up). */
+/** Share of its run speed `s` keeps: the stance of the shield in its hand (exactly 1 with none in hand). */
 export function shieldSpeed(s: Soldier): number {
-  const it = raisedShield(s);
-  return it ? (blockOf(it).speed ?? 1) : 1;
+  const it = shieldInHand(s);
+  return it ? (stanceOf(s, it).speed ?? 1) : 1;
 }
-
-/**
- * Alt bashes with the shield up in `s`'s hands: only while the item in hand has no Alt of its own (a P250, a Desert
- * Eagle, bare hands) — a Glock's selector, a USP-S's suppressor, an R8's fan, a knife's stab keep theirs (V always
- * bashes: sim/melee/gadget.ts).
- */
-export const altTaken = (s: Soldier): boolean => {
-  const it = raisedShield(s);
-  return it !== null && ITEMS.get(it.def).worn?.gadget !== undefined && heldDef(s).alt === undefined;
-};

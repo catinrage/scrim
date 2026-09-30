@@ -8,8 +8,8 @@
  * - `doses`: scales the doses of the statuses it names (night vision:
  *   `blinded` × 1.6), multiplied together over everything worn on.
  *
- * (`battery` is sim/items/carry.ts's; `block`, the riot shield's frontal
- * block, comes with the shield in Phase 4.) Only a soldier wears anything:
+ * (`battery` is sim/items/carry.ts's; the riot shield is held, not worn:
+ * its plate is `ItemDef.shield`, sim/melee/.) Only a soldier wears anything:
  * any other bearer is unaffected.
  */
 import { ITEMS } from "../content";
