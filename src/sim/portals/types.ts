@@ -63,6 +63,13 @@ export interface PortalEntity extends Entity {
   hi: number;
   /** When it opened (sim time, s). */
   since: number;
+  // appended (the fix round: portals vanish with their gun)
+  /**
+   * The gun that holds it open: the uid of the item instance whose bolt opened it (NO_ITEM, −1: none — one a
+   * sandbox action or a test opened). The moment that gun is no longer its owner's — dropped, fallen at its death,
+   * gone at a respawn — the portal closes (`portalClose` "dropped", sim/portals/portal.ts).
+   */
+  gun: number;
 }
 
 /** A portal's two directions: its outward normal (n) and its tangent along the face (t = n turned a quarter left). */

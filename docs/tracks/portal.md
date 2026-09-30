@@ -11,6 +11,12 @@ The user asked for it by name; looks first. Left click fires blue, right click o
   1.2 m of straight, clear face: the opening is nudged along the face up to `NUDGE` 1.25 m to fit; props, stems and
   the other portals on that face block it. Otherwise the bolt fizzles (`portalFizzle`). Firing a colour again moves
   that portal (`portalClose` "moved", then `portal`). A soldier leaving closes his pair.
+- **A portal is its gun's** (the fix round; `PortalEntity.gun`: the instance that fired its bolt, the one in hand
+  first): the moment that gun is no longer its owner's — dropped with G, fallen from its hands at its death, gone
+  with the kit at a respawn — both its portals close (`portalClose` "dropped": the closing look and sound), checked
+  in the `Deployed` phase; whoever picks the gun up starts with none. A bolt still flying when its gun goes fizzles.
+  Its owner's death alone (the gun slung, staying with the body) leaves them open, as in Portal. Portals a sandbox
+  action or a test opens with no gun (`gun` −1) stay. Test: `sim-portals-drop`.
 - **Through a linked pair** (`sim/portals/transit.ts`; the mapping: `u` along the face and `w` out of it become −`u`,
   −`w` at the other end, a turn of `atan2(nB) − atan2(nA) + π`):
   - soldiers (`soldierThrough`, after `moveSoldier`): touching the face inside the opening and moving into it —
@@ -58,7 +64,8 @@ The user asked for it by name; looks first. Left click fires blue, right click o
 `client/sub-views.ts`; `__echo.ext.portals` (`stats`, `pairs`, `portals`, `windows(on)`).
 
 Scenarios: `portal` (placing, windows, a round, an HE and a walk through, a fizzle, night), `portal-through` (an RPG
-and a burst through the pair), `portal-perf` (the windows' GPU cost). Tests: `sim-portals*`, `portal-client`,
+and a burst through the pair), `portal-perf` (the windows' GPU cost). Tests: `sim-portals*` (`sim-portals-drop`: the
+gun dropped, a death, a bolt in flight), `portal-client`,
 `portal-teleport`, `audio-portal-hearing`.
 
 ## Cost
