@@ -37,7 +37,15 @@ import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
 import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
+import { SpinLoops } from "./spin-loops";
+import { lookOf } from "../client/looks";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
+
+/** A spinning gun's loops are judged for walls from its height at the hip (m). */
+const SPIN_Z = 1.0;
+
+/** An item's spin voice (its look's), if it spins. */
+const spinVoiceOf = (item: string) => lookOf(item)?.sound.spin;
 
 /** A new shot ducks the same soldier's previous tail to this, so auto fire stays clean. */
 const TAIL_DUCK = 0.35;
@@ -70,6 +78,10 @@ export class AudioDirector implements CueWorld {
   readonly ringing = new Ringing(this.core);
   /** Rain, drips, splashes and thunder (weather round). */
   readonly weather = new WeatherSound(this.core);
+  /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
+  readonly spins = new SpinLoops(this.core);
+  /** Context time of the last frame (the loops' quiet timers). */
+  private lastFrame = 0;
   localId = -1;
   private readonly weatherMix = emptyWeatherMix();
   private awnings: Point[] = [];
@@ -127,6 +139,7 @@ export class AudioDirector implements CueWorld {
 
   dispose(): void {
     this.detach();
+    this.spins.stopAll();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
@@ -168,6 +181,7 @@ export class AudioDirector implements CueWorld {
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
       this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
+      this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
     }
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
@@ -251,6 +265,7 @@ export class AudioDirector implements CueWorld {
 
   private reset(): void {
     this.core.stopAll();
+    this.spins.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
     this.lastShot.clear();
@@ -293,7 +308,18 @@ export class AudioDirector implements CueWorld {
     this.weather.update(this.weatherMix);
     this.core.setHush(this.weatherMix.hush);
     this.thunder(game);
+    // The spinning guns: each loop follows its gun's spin and fire, and its gunner.
+    const now = this.core.now;
+    const dt = Math.min(0.1, Math.max(0, now - this.lastFrame));
+    this.lastFrame = now;
+    this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
   }
+
+  /** A wall between (x, y) (a gunner, its gun at the hip) and the listener's ears. */
+  private readonly wallBetween = (x: number, y: number): boolean => {
+    const map = this.game?.sim.map;
+    return map ? !clearLine(map, x, y, SPIN_Z, this.lx, this.ly, EYE_HEIGHT, TILES_ONLY) : false;
+  };
 
   /** Each new lightning strike's thunder, delayed by its distance (343 m/s; slow motion stretches the wait). */
   private thunder(game: ClientContext): void {

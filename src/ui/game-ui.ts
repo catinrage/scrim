@@ -6,6 +6,7 @@
  * world after the camera has moved, and draws the radar and debug views.
  */
 import { cursorAimHeight } from "../client/aim";
+import { aimedItem } from "../client/mounts";
 import type { Point } from "../client/camera";
 import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
@@ -37,6 +38,9 @@ import { modeHudOf } from "../client/looks/mode-huds";
 import { respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
+import { seatedCone, seatedHud, seatHint } from "./seat-hud";
+import { TargetingView } from "./targeting";
+import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
 import { Menus, moveFocus, nudge } from "./menus";
@@ -46,6 +50,8 @@ import { RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
+import { ChannelBar } from "./channel-bar";
+import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -58,6 +64,8 @@ export class GameUi {
   readonly feed: KillFeed;
   readonly floaters: Floaters;
   readonly radar: Radar;
+  /** The mortar's targeting view while the local player mans one (ui/targeting.ts). */
+  readonly targeting: TargetingView;
   /** Who the radar shows: friends, enemies the team sees, last-seen marks (ui/radar-contacts.ts). */
   readonly contacts = new RadarContacts();
   readonly debug: DebugOverlay;
@@ -66,6 +74,10 @@ export class GameUi {
   readonly mode: ModeHudView;
   readonly menus: Menus;
   readonly panel: SandboxPanel;
+  /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
+  readonly channel: ChannelBar;
+  readonly statuses: StatusRow;
+  readonly worn: WornRow;
   layer: Layer = "none";
   private played = 0;
   /** The view's CSS height at the last draw (the crosshair's spread is sized against it). */
@@ -103,9 +115,14 @@ export class GameUi {
     // Teams and their spawn groups in their looks' colours (the sim's teams are set for its life).
     const teams = ctx.sim.state;
     this.radar = new Radar(this.hud.root, ctx.sim.map, { team: (t) => teamCss(teams, t), group: (g) => teamCss(teams, teamOfGroup(teams, g)) });
+    this.channel = new ChannelBar(this.hud.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
+    this.statuses = new StatusRow(this.hud.vitals);
+    this.worn = new WornRow(this.hud.arms);
     this.feed = new KillFeed(root);
     this.mode = new ModeHudView(root);
     this.crosshair = new Crosshair(root);
+    // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
+    this.targeting = new TargetingView(root, ctx.sim, () => ctx.sim.soldier(ctx.localId)?.team ?? null);
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
       changed: () => this.settingsChanged(),
@@ -178,7 +195,7 @@ export class GameUi {
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
-      const cone = spreadCone(me);
+      const cone = seatedCone(ctx.sim, me) ?? spreadCone(me);
       const view = ctx.camera.view();
       // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer.
       const hip = showsHipRing(aimedOf(heldDef(me), held(me))?.spread, me.scope);
@@ -206,7 +223,8 @@ export class GameUi {
     this.mode.render(mode);
     const banner = !!mode?.banner;
     if (me) {
-      const live = hudModel(me, ctx.sim.rules);
+      // Manning a gun, the arms block is the gun's (ui/seat-hud.ts).
+      const live = seatedHud(ctx.sim, me, hudModel(me, ctx.sim.rules), ctx.sim.rules);
       if (live.alive) this.lastAlive = live;
       // Hurt (and down) when the enemy's round lands, not on the sim's instant bullet.
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
@@ -217,12 +235,19 @@ export class GameUi {
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
-      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(heldDef(me)), me);
+      this.channel.render(me, frame.alpha, ctx.paused ? 0 : frame.realDt);
+      this.statuses.render(statusChips(me));
+      this.worn.render(me.alive ? wornChips(me) : []);
+      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null;
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       this.drawRadar(ctx, frame, me, out);
+      // Manning a mortar: its targeting view over the world (ui/targeting-model.ts).
+      const tg = this.menuOpen ? null : targetingModel(ctx.sim, me, ctx.camera, ctx.aspect(), w, h, at ?? { x: w / 2, y: h / 2 }, this.targeting.shells);
+      this.targeting.render(tg, w, h, frame.time);
     } else {
       this.crosshair.place(0, 0, false);
+      this.targeting.render(null, w, h, 0);
     }
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null);
@@ -248,9 +273,11 @@ export class GameUi {
   }
 
   dispose(): void {
+    this.channel.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();
+    this.targeting.dispose();
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
     this.root.classList.remove("is-live", "has-panel");
@@ -405,9 +432,14 @@ export class GameUi {
     return at;
   }
 
-  /** "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts). */
+  /**
+   * "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts);
+   * "[E] Man the M2" near a gun it may man, how to leave it while it mans one (ui/seat-hud.ts).
+   */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
-    const e = interactable(ctx.sim, me);
+    const e = me.seat >= 0 ? null : interactable(ctx.sim, me);
+    const seat = seatHint(ctx.sim, me, e);
+    if (seat) return seat;
     return e?.kind === PICKUP.id ? `[E] Pick up ${ITEMS.get((e as PickupEntity).item.def).name}` : "";
   }
 

@@ -2431,6 +2431,22 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   `toggle` from the `charge`, `busy` and `toggle` events) and hands (`ItemLook.toggle`, `rig/toggle.ts`: a can screwed
   off and stowed or fetched and screwed on; a charge draws a hammer back on the action channel); `ItemMode.label`
   (the HUD's "Glock-18 · Burst").
+- **What the heavies added** (the M249, the Negev, the M134): one CS2 conversion for every family
+  (`content/arsenal/cs2.ts`: `speed`, `falloff`); `SpreadDef.tighten` (after `after` rounds of a burst the standing
+  spread and the bloom shrink to `to` over `over` rounds: the Negev's laser — the P3c note's "one optional field");
+  `BotHints.prespin` (a bot holds Alt on a spinning item while a foe is in sight or was lately) and `suppress` (it
+  keeps firing where its foe went, for that long), and a bot treats an overheated gun as empty; the atlas's anim `lid`
+  (a part hinged at its +x end's foot, raised by `travel` × action: a feed cover) and H7 `ModelDef.hose` (where a feed
+  chute meets a model); the soldier shader draws the held item and what is worn for it in one loop of the model
+  atlas (`entity-soldier-kit.ts` `drawCarried`: `uP[3]` = the barrels' turn, their heat, the worn model's row) and runs
+  the chute between the two hoses; spinning parts glow with heat too, hot steel a dull red brightening to orange;
+  `client/barrels.ts` (the heat and turn shown: the sim's heat for an item that heats, else the look's `GunLook.glow`
+  shot by shot; a turn capped at `MAX_STEP` a frame); `ItemLook.pack`; holds `lmg` and `hip`; the `belt-box` reload
+  (`rig/reload-belt.ts`); the `minigun` fire style (`FireStyle.every`: its light, brass, smoke and heard strikes one
+  round in so many, only tracers streak); `GunLook.links` and `mag.color`; `effects-barrels.ts` (smoke off hot
+  barrels, an overheat's steam); `SoundLook.spin` (a `SpinVoice`: the director's loops, `audio/spin-loops.ts` — a
+  spinning gun has no shot voice) and `overheat` (cue `overheat`: `audio/synth-heavy.ts`), the reload's `cover` clack.
+  The trigger fires at most a round a tick: a gun faster than 3,840 rpm would need `pullTrigger` to loop.
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every

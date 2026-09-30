@@ -137,8 +137,11 @@ run in parallel.
   0.3 s. The client replays it from `hit.punch` as each tracer lands (`client/shown-punch.ts`): the body's facing,
   the crosshair and the scope's circle turn with it) ([sim-aim-punch](../tests/sim-aim-punch.test.ts),
   [feel-punch-client](../tests/feel-punch-client.test.ts))
-- [ ] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
+- [x] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
   covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
+  (the overhead layer, [tracks/overhead.md](tracks/overhead.md): palm crowns, awnings, lanterns and the roof layer
+  are drawn after the particles under them — tracers, flashes, sparks, blood mist, smoke —, the particles above every
+  canopy after it; grenades and shells in flight write their depth)
 - [x] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
   (`client/rig/breath.ts`: chest 4 mm and shoulders 3 mm more, 12–16 breaths a minute by the soldier's seed; the gun
@@ -173,10 +176,14 @@ run in parallel.
   round it), so mines, rockets and shells inherit it; a blast's fire, smoke and dust start on its side of a wall and
   every soft quad and the scorch are cut at walls (`glsl/wall-cut.ts`); a low block still shields what lies low behind
   it (P5; the golden master's `grenade-yard` re-recorded: its last HE no longer carves two clouds past a wall)
-- [ ] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
+- [x] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
   roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
   rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
   action under it
+  (the roof layer, [tracks/overhead.md](tracks/overhead.md): every covered tile's roof at its height — the skin a hint
+  of its floor's material (clay tiles, planks, tin, canvas), beams and the outline stronger, stronger still at night,
+  cut away round the local soldier; the rain falls onto it, beads and splashes there, snow lies on it; awnings keep
+  their canvas, bead and glow over a lantern)
 - [x] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
   another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
   bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
@@ -375,7 +382,30 @@ run in parallel.
   the AWP's thunder; models: the AWP's thumbhole stock, monopod and big scope, the SSG's skeleton stock and thin
   barrel, the G3's classic lines and drum sight, the SCAR's railed flat-dark-earth upper
   ([arsenal-snipers](../tests/arsenal-snipers.test.ts), scenarios `arsenal-long`, `arsenal-snipers`)
-- [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
+- [x] Heavy: M249, Negev, M134 minigun — the machine guns CS2's (damage 32 / 35, 750 / 800 rpm, belts of 100 / 150
+  with 200 / 300 spare, 5.7 s belt reloads, 195 / 150 units, range modifier 0.97, armour penetration 80 / 71 %, 5.56 /
+  7.62 NATO) through the families' one conversion (`content/arsenal/cs2.ts`: the rifles and SMGs import it too), their
+  real weights loaded (8.5 / 10.5 kg: 4.0 / 3.3 m/s with the kit, a rifle 4.7); heavy on the move, but a bloom that
+  stops early, so planted or crouched a belt keeps landing round a spot; the Negev's spray wild for ten rounds, then a
+  laser (`SpreadDef.tighten`: a tenth of its cone, its kick flat). The M134 (the heavy category, key 5) spins up for
+  0.7 s on Fire or Alt (Alt spins it without firing) and fires only at full spin: a round every tick (3,840 rpm, the
+  64 Hz brrrt; every second a tracer), 18 damage, 7.62 NATO; it overheats after 6.9 s of continuous fire (440 rounds)
+  and locks while it cools (~2.9 s; the HUD's heat bar); hip only, a wide cone that narrows to 70 % while held; 18 kg:
+  2.7 m/s. Unarmoured the Negev kills in three body rounds (0.15 s), the M249 in four (0.24 s), the spun minigun in six
+  (0.08 s, if they land); through kevlar both machine guns in four. Bots fire long bursts, keep firing where a foe
+  ducked out of sight (`BotHints.suppress`), keep a minigun spinning while they expect contact (`prespin`), and treat
+  an overheated gun as empty. Models of parts: the M249's olive pouch off the left, railed feed cover, perforated heat
+  shield, carry handle and folded bipod; the Negev's skeletal stock, big black box, big handle and long barrel; the
+  M134's six barrels (they spin with it: `client/barrels.ts`), motor, delinker and carry handle, and the ammo pack its
+  gunner wears with a feed chute to the gun (`ItemLook.pack`, `ModelDef.hose`); feed covers rise in the belt reload
+  (anim `lid`), barrels glow a dull red brightening to orange (anim `heat`; spinning ones too) and smoke after long
+  bursts, an overheat bursts into steam. Holds `lmg` (low on the sling) and `hip`; the `belt-box` reload; belts throw
+  their links (`GunLook.links`); the `minigun` fire style (a flame every round, its light every third, brass every
+  second, only its tracers streak: `FireStyle.every`). Voices: the M249's rattle, the Negev's heavier chug, a feed
+  cover's clack; the minigun's loops (`audio/spin-loops.ts`: the motor's whine up and down, the buzz-saw roar pulsed
+  at 64 Hz, the brass raining) and its overheat's hiss. On Dust Valley: the M249 in the checkpoint's MG nest, the Negev
+  in the town gate's, the M134 on the compound's forecourt ([arsenal-heavy](../tests/arsenal-heavy.test.ts),
+  [looks-heavy](../tests/looks-heavy.test.ts), scenario `arsenal-heavy`)
 - [x] Sandbox "give weapon" loadout picker; racks and spawns for the new guns — the F1 panel's Give group
   (`ui/give-picker.ts`): every item from `ITEMS` by family (by tag, else category; a family's new guns show up by
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new

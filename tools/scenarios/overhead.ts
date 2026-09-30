@@ -5,18 +5,21 @@
  *
  * - `overhead` (Dust Yard): a tracer under the palm on the square (and the blood mist of the soldier it hits there, a
  *   muzzle flash under the crown), a tracer down the arcade under its roof; the arcade and its awnings at clear noon,
- *   at golden hour, in rain at night and in snow, a soldier under the roof and the player under it (the cut-away).
+ *   at golden hour, in rain at night and in snow, a soldier under the roof and the player under it (the cut-away);
+ *   smoke round the palm and in the arcade, by day and at night.
  * - `overhead-valley` (Dust Valley): the checkpoint's canopy, the market row's colonnade and awnings, the bazaar's
  *   hall, the village stalls and the tunnel, at clear noon, in rain at night and in snow.
  * - `overhead-perf`: the GPU passes (timer queries) over the arcade and over the town, with the overhead layer on and
  *   off (`__echo.ext.overhead.enabled(false)`: roofs hidden, everything drawn in the old order), golden hour and a
  *   rainy night, at 1920×1080.
  *
- * OVERHEAD_ONLY=tracer,yard (Dust Yard) or checkpoint,market,bazaar,stalls,tunnel (Dust Valley) shoots just those.
+ * OVERHEAD_ONLY=tracer,yard,smoke (Dust Yard) or checkpoint,market,bazaar,stalls,plaza-stalls,tunnel (Dust Valley)
+ * shoots just those.
  */
 import type { Page } from "playwright-core";
 import { fail, reopen, run, warmUp, type Scenarios } from "./common";
 import { arm, fireShots, hold, js } from "./effects-kit";
+import { smokeAt } from "./feedback-kit";
 import { frameAt, put, stage } from "./signature-kit";
 import { weatherNow, type Preset } from "./weather";
 
@@ -133,6 +136,22 @@ async function yardLooks(page: Page, snap: Snap, me: number, viper: number): Pro
   await weatherNow(page, "clear");
 }
 
+/** Smoke under the canopies: a cloud round the palm (its crown over the smoke) and one in the arcade (the roof over it). */
+async function smokeUnder(page: Page, snap: Snap, me: number): Promise<void> {
+  await put(page, me, 24.5, 12.5, 0);
+  await run(page, "__echo.setAim(30, 10)");
+  const palm = await palmAt(page, 28.5, 16.5);
+  await smokeAt(page, palm.x + 0.5, palm.y + 0.3);
+  await smokeAt(page, 36.5, 6.5);
+  for (const time of ["noon", "night"]) {
+    await run(page, `__echo.timeOfDay(${js(time)})`);
+    await hold(page, 0.4);
+    await frameAt(page, snap, `smoke-palm-${time}`, [palm.x, palm.y, 11]);
+    await frameAt(page, snap, `smoke-arcade-${time}`, [35, 7.5, 11]);
+  }
+  await run(page, "__echo.camera(null)");
+}
+
 /** Dust Valley's covered places: where the player stands, and the frame. */
 const VALLEY_SPOTS: readonly { name: string; me: [number, number]; view: View }[] = [
   { name: "checkpoint", me: [62.5, 66.5], view: [67, 66.5, 16] },
@@ -211,6 +230,7 @@ export const OVERHEAD_SCENARIOS: Scenarios = {
       await arcadeTracer(page, snap, me!, viper!);
     }
     if (wanted("yard")) await yardLooks(page, snap, me!, viper!);
+    if (wanted("smoke")) await smokeUnder(page, snap, me!);
   },
 
   async "overhead-valley"(page, snap) {

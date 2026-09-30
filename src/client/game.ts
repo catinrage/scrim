@@ -19,6 +19,7 @@ import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
 import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
+import { aimedItem } from "./mounts";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
@@ -254,6 +255,7 @@ export class Game implements ClientContext {
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
+    this.camera.baseHeight = s.cameraHeight;
     // Crouch: C held, or toggled (Settings › Controls); a change of mode stands the player up.
     const toggle = s.crouch === "toggle";
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
@@ -479,7 +481,8 @@ export class Game implements ClientContext {
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
       // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
-      const height = cursorAimHeight(soldier ? heldDef(soldier) : null);
+      // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
+      const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
       this.aimPoint.x = p.x;
       this.aimPoint.y = p.y;
