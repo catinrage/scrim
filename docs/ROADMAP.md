@@ -240,7 +240,7 @@ run in parallel.
     scores to 25 or 10 minutes, respawns, the end banner, the next match after an intermission) and **Deathmatch**
     (`?mode=dm`: everyone on their own, spawns away from the others, a leaderboard, first to 15) (foundation §5.2 P6b;
     scenarios `modes-tdm`, `modes-dm`)
-- [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
+- [x] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
     its offset, reload and cycle styles, fire style, the gun's flash, casing, kick and exit wound, the grenade's
@@ -265,6 +265,17 @@ run in parallel.
     footprints cast along the sun, and a smoke grenade's canister lies under its cloud as it came to rest; what flies
     without a model is a plain shell. The effects keep the arc, the trails and the glints. Scenarios `renderers`,
     `renderers-perf` (foundation §5.2 P7c, with the recipe for drawing a new entity kind)
+  - [x] P7d Status looks and the shared channel bar: each status looks, sounds and shows as its look says
+    (`STATUS_LOOKS`, `client/looks/status-looks.ts`) — burning: flames licking up the body, smoke and embers off it,
+    a flickering light round it, the crackle, a hot flickering edge on the local screen; bleeding: drips that land as
+    blood and a trail of drops behind a body on the move, the heart thudding at low health, the edges throbbing red
+    with it; gassed: a sickly haze round the body, a cough, and on screen a yellow-green cast, a blur and tears;
+    mending: a soft green ring and motes; dazed: the body reeling; blinded and deafened as they were — and a HUD row
+    of their icons over the health, each ringed by its time left (a wound's stacks beside it). One channel dial for
+    every channelled action (`ui/channel-bar.ts`, read from `Soldier.busy`: a mine or a defusal shows by itself): an
+    amber ring round the item's icon under the soldier, the action's name and the seconds left, a flare when done,
+    red with why when broken ("Moved — hold still", "Hit — interrupted") (foundation §5.2 P7d; scenarios
+    `equipment-status`, `equipment-kit`)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)
@@ -412,7 +423,24 @@ run in parallel.
 - [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
 
 ### Phase 6 — Equipment and consumables
-- [ ] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode)
+- [x] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode) — as data on P3c's mechanics
+  (`content/items-equipment.ts`): the **bandage** (key 7, hold Fire 2 s: bleeding stops, 10 hp back; the left forearm
+  held across, the roll wound round it in three turns, a white wrap left on the arm till the next life; the paper's
+  rip), the **medkit** (4 s: 50 hp over 6 s as `mending`, ends bleeding and burning; the case low in front, the
+  dressings to the chest and thigh; its zip and clasp) — a run or a hit breaks either (`ChannelBreaks`: a bleeding
+  soldier's own pulses do not) —; the **ammo box** (key 6, 1.2 s down on one knee: an olive can set on the floor at
+  the cursor; its crate, open with the belts of brass inside, tops up every friend who walks up to it — magazines and
+  spare rounds — six times, then lies empty; `sim/supply/`, `RESTOCKS` the hook for a mortar pit's shells); the **gas
+  mask** (`X`, 0.9 s: pulled on over the face with the off hand, the gun dipped; blocks `gassed`; its snout and filter
+  drum on the soldier, and for the wearer the view through its two eyes, fogging a little with each breath, the breath
+  heard through the filter); **night vision** (`N`, 0.5 s: tipped down from the brow; a 150 s battery recharging while
+  off; the goggles on the soldier, their lenses glowing green by night) with a real post mode — the scene's light
+  through an image intensifier (the dark lifted, contrast kept), green phosphor, grain and scintillation heavier in
+  the dark, the tube's round field, lights blooming hard, a green flare as it warms up — and a flash through it whiting
+  out 1.6× deeper and longer. Models, icons, sounds (`audio/synth-equipment.ts`); the F1 Give lists them. Bots
+  bandage, heal, drop their box for a friend short of rounds, pull the mask on in gas and wear goggles at night
+  (`sim/bot-kit.ts`) (foundation §4 Phase 6 and §5.2 P7d; tests `sim-equipment`, `sim-bot-kit`, `ui-channel`,
+  `kit-worn`, `audio-status-sounds`; scenarios `equipment`, `equipment-kit`, `-status`, `-nv`, `-mask`, `-perf`)
 
 ### Phase 7 — Emplacements and drone
 - [ ] Mounted machine gun nests (E to man, arc, overheat; bots can man them)
