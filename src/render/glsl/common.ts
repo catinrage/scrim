@@ -9,7 +9,8 @@ import { HEIGHT_UNITS_PER_METRE, MAX_TILE_HEIGHT, TILE_FLAG } from "../../sim/ma
 
 /**
  * Texture units, shared by every program (renderer binds samplers by name). faceSlots, faceAtlas: the wall-face
- * decals (effects track, appended); models: the model atlas (render/model-atlas.ts, P7b, appended).
+ * decals (effects track, appended); models: the model atlas (render/model-atlas.ts, P7b, appended); melt: where heat
+ * melted the snow (render/melt.ts, the fix round, appended; 12 is the portals' windows').
  */
 export const TEX_UNIT = {
   tiles: 0,
@@ -24,6 +25,7 @@ export const TEX_UNIT = {
   faceSlots: 9,
   faceAtlas: 10,
   models: 11,
+  melt: 13,
 } as const;
 
 export const HEADER = /* glsl */ `#version 300 es

@@ -153,6 +153,11 @@ profile, every entity and particle under it, the weather-free copies);
 - Soldiers do not get wet or snowy (their shaders were another track's files during this round); rain passes
   through them only where they hide it by depth.
 - Snow lies on tops only: wind-driven snow on wall faces and on the palms' trunks is not drawn.
+- Heat melts the snow (the fix round): fires, fire patches and flares (`AreaDef.heat`), burning soldiers
+  (`StatusDef.heat`), burning hulls and wrecks, every blast (`explode`: a quick round melt, 0.6 of its radius, ≤ 5 m)
+  and the laser's beam (`beam`: a 0.16 m strip under it, a 0.5 m spot where it strikes) stamp the melt map
+  (`render/melt.ts`, `client/snow-melt.ts`): bare, wet, dark ground with a ragged edge, taken back from the edge in
+  over about 75 s of full snow, and not at all while the snow stops. Props keep their snow.
 - The lightning's bolt itself is never seen (the camera looks down at the ground): its light, the lit deck and the
   edge glow carry it.
 - Blasts do not stir the mist or the blowing sand; bullets and grenades ignore the wind (by design).

@@ -30,6 +30,7 @@ import { MATERIALS, MODELS } from "../client/looks/models";
 import { ENTITY_GROUP, entityGroup as entityGroupOf, visibleEntities, type EntityGroup } from "./entity-list";
 import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
+import { MeltMap } from "./melt";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 
@@ -113,6 +114,8 @@ export class Renderer implements ProgramRegistry {
   private readonly weather: WeatherPass;
   /** Portals' windows (the portal gun): each one's view rendered first, then laid on the floor (render/portal-views.ts). */
   private readonly portals: PortalViews;
+  /** Where heat melted the snow (the fix round: render/melt.ts). */
+  private readonly melt: MeltMap;
   private level: LevelTextures | null = null;
   width = 1;
   height = 1;
@@ -191,6 +194,7 @@ export class Renderer implements ProgramRegistry {
     this.decals = new DecalMap(gl, this);
     this.weather = new WeatherPass(gl, this);
     this.portals = new PortalViews(gl, this);
+    this.melt = new MeltMap(gl, this);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     // With parallel compilation the driver builds everything in the background at once.
     if (this.parallel) while (q.length > 0) this.buildNextProgram();
@@ -246,6 +250,7 @@ export class Renderer implements ProgramRegistry {
   setLevel(level: LevelTextures): void {
     this.level = level;
     this.decals.resize(level.w, level.h);
+    this.melt.resize(level.w, level.h);
   }
 
   /**
@@ -311,6 +316,8 @@ export class Renderer implements ProgramRegistry {
     timer.begin("decals");
     if (view.clearDecals) decals.clear();
     decals.stamp(view.decals, level);
+    // Heat on the snow (the fix round): this frame's melt, wiped with the decals after a restart.
+    this.melt.update(view.melt, view.clearDecals);
     this.bindWorldTextures(level, decals);
 
     // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
@@ -496,6 +503,7 @@ export class Renderer implements ProgramRegistry {
     this.bindTex(TEX_UNIT.faceSlots, decals.faces.lookup);
     this.bindTex(TEX_UNIT.faceAtlas, decals.faces.atlas.texture);
     this.bindTex(TEX_UNIT.models, this.models.texture);
+    this.bindTex(TEX_UNIT.melt, this.melt.texture);
   }
 
   /** A program's world samplers (unused sampler uniforms are simply absent). */
@@ -507,7 +515,8 @@ export class Renderer implements ProgramRegistry {
       .i("uDecals", TEX_UNIT.decals)
       .i("uFaceSlots", TEX_UNIT.faceSlots)
       .i("uFaceAtlas", TEX_UNIT.faceAtlas)
-      .i("uModels", TEX_UNIT.models);
+      .i("uModels", TEX_UNIT.models)
+      .i("uMeltMap", TEX_UNIT.melt);
   }
 
   /** Queue the weather-free copy of the program labelled `label` (render/weather-free.ts). */

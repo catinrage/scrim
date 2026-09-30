@@ -50,6 +50,7 @@ export const FIRE_AREA = {
   damp: { life: 1.5, strength: 0.6 },
   max: 8,
   light: 5,
+  heat: 1.25,
 } as const satisfies AreaDef;
 
 /**
@@ -69,6 +70,7 @@ export const FIRE_PATCH_AREA = {
   damp: { life: 2, strength: 0.7 },
   max: 32,
   light: 2.5,
+  heat: 1.4,
 } as const satisfies AreaDef;
 
 /**
@@ -109,6 +111,7 @@ export const FLARE_AREA = {
   apply: { status: "spotted", dose: 1, hold: 0.6, every: 0.5, z0: 0.3, z1: 1.2, reach: 7, who: "hostile", dark: 0.5 },
   max: 8,
   light: 7,
+  heat: 2.4,
 } as const satisfies AreaDef;
 
 /**
