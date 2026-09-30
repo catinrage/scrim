@@ -5,20 +5,27 @@
  * body units) lands in the world as the drawn gun has it, and the gunner's hands (body space) meet its grips.
  * The emplacement renderer, the soldier system's seated pose and the effects (a mounted gun's muzzle, its brass) read it.
  */
-import { AMMO, EMPLACEMENTS, ITEMS, PROJECTILES } from "../sim/content";
+import { AMMO, ITEMS, PROJECTILES } from "../sim/content";
 import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
 import { inFrame, pivotOf } from "../sim/seats/mount";
 import { held, heldDef, type ItemInstance } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
-import { seatedIn, seatWeapon } from "../sim/seats/seats";
+import { crewOf, seatedIn, seatWeapon } from "../sim/seats/seats";
 import { chestAt } from "../sim/stance";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
-import type { EmplacementEntity } from "../sim/seats/types";
+import type { CrewedEntity, EmplacementEntity, MountDef } from "../sim/seats/types";
 import type { WPoint } from "./rig/holds";
 import { DRAW_SCALE } from "./rig/space";
 import { mountKey, type Interpolator, type Pose } from "./interpolate";
 import { EMPLACEMENT_LOOKS, type EmplacementLook, type MountLook } from "./looks/emplacement-looks";
+import { VEHICLE_LOOKS } from "./looks/vehicle-looks";
+
+/** Something with mounts and a definition (an emplacement, a vehicle: sim/seats/). */
+export type Crewed = CrewedEntity & { readonly def: string };
+
+/** Mount `index`'s definition on `e` (its kind's crew). */
+const mountDef = (e: Crewed, index: number): MountDef => crewOf(e)!.mounts[index]!;
 
 /**
  * A mount this frame: its model's origin (world; `z` the height it is drawn at — the pivot's, or its look's), where it
@@ -41,8 +48,8 @@ const pivot = { x: 0, y: 0 };
 const arcs = new Map<string, ArcTable>();
 
 /** The arc a mount's loaded round flies to the ground (null: it is no launcher). */
-export function mountArc(e: EmplacementEntity, index: number): ArcTable | null {
-  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+export function mountArc(e: Crewed, index: number): ArcTable | null {
+  const def = mountDef(e, index);
   const m = e.mounts[index]!;
   const fire = ITEMS.get(m.item.def).fire;
   if (fire?.kind !== "projectile") return null;
@@ -56,20 +63,38 @@ export function mountArc(e: EmplacementEntity, index: number): ArcTable | null {
   return table;
 }
 
-/** Fill a frame's height and pitch from the mount's look: its model's origin, and the arc it stands at. */
-function lookOn(e: EmplacementEntity, index: number, out: MountFrame): MountFrame {
-  const look = mountLook(e.def, index)?.mount;
+/**
+ * Fill a frame's height and pitch from the mount's look: its model's origin (ahead of its pivot when the look says: a
+ * gun forward in a turret's ring), and the arc it stands at.
+ */
+function lookOn(e: Crewed, index: number, out: MountFrame): MountFrame {
+  const look = mountLookOf(e.def, index);
   if (look?.z !== undefined) out.z = look.z;
+  if (look?.ahead) {
+    out.x += Math.cos(out.yaw) * look.ahead;
+    out.y += Math.sin(out.yaw) * look.ahead;
+  }
   const arc = look?.arc ? mountArc(e, index) : null;
   out.pitch = arc ? arcAt(arc, out.aimDist).pitch : 0;
   return out;
 }
 
-/** Mount `index` of `e` this frame (`alpha`: the frame between ticks), into `out`. */
-export function mountAt(e: EmplacementEntity, index: number, interp: Interpolator, alpha: number, out: MountFrame): MountFrame {
-  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+const hull: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+const posed = { x: 0, y: 0, angle: 0, mounts: [] as CrewedEntity["mounts"] };
+
+/**
+ * Mount `index` of `e` this frame (`alpha`: the frame between ticks), into `out`: its pivot where the entity is drawn
+ * (a vehicle moves: its pose between ticks), where it points blended between ticks.
+ */
+export function mountAt(e: Crewed, index: number, interp: Interpolator, alpha: number, out: MountFrame): MountFrame {
+  const def = mountDef(e, index);
   const m = e.mounts[index]!;
-  pivotOf(e, def, pivot);
+  interp.pose(e.id, e.x, e.y, e.z, e.angle, alpha, hull);
+  posed.x = hull.x;
+  posed.y = hull.y;
+  posed.angle = hull.angle;
+  posed.mounts = e.mounts;
+  pivotOf(posed as unknown as CrewedEntity, def, pivot);
   interp.pose(mountKey(e.id, index), pivot.x, pivot.y, m.aimDist, m.yaw, alpha, blend);
   out.x = pivot.x;
   out.y = pivot.y;
@@ -114,6 +139,11 @@ export function mountLook(def: string, index: number): { look: EmplacementLook; 
   return look && mount ? { look, mount } : undefined;
 }
 
+/** Mount `index`'s look on a crewed thing of definition `def`: an emplacement's, or (Phase 8) a vehicle's. */
+export function mountLookOf(def: string, index: number): MountLook | undefined {
+  return EMPLACEMENT_LOOKS.find(def)?.mounts[index] ?? VEHICLE_LOOKS.find(def)?.mounts[index];
+}
+
 /** What the soldier system hands the rig for a seated soldier: its hands on the mount's grips (body space). */
 export interface SeatedHands {
   left: { x: number; y: number; z: number };
@@ -132,13 +162,13 @@ export function handsOnMount(sim: Sim, s: Readonly<Soldier>, interp: Interpolato
   // A remote seat (the drone's pilot): both hands on its controller, in front of the chest.
   if (pilotHands(sim, s, interp, alpha, out)) return out;
   const seat = seatWeapon(sim, s);
-  const looks = seat ? mountLook((seat.e as EmplacementEntity).def, seat.index) : undefined;
-  if (!seat || !looks) return null;
-  const e = seat.e as EmplacementEntity;
+  const look = seat ? mountLookOf((seat.e as Crewed).def, seat.index) : undefined;
+  if (!seat || !look) return null;
+  const e = seat.e as Crewed;
   mountAt(e, seat.index, interp, alpha, hands);
-  const [l, r] = looks.mount.grips;
+  const [l, r] = look.grips;
   toBodyPoint(onGun(hands, l, hands.pitch, out.left));
-  if (looks.mount.rounds) loaderHand(e, seat.index, hands, looks.mount, out.right);
+  if (look.rounds) loaderHand(e as EmplacementEntity, seat.index, hands, look, out.right);
   else onGun(hands, r, hands.pitch, out.right);
   toBodyPoint(out.right);
   return out;
@@ -182,7 +212,7 @@ const spotAt = { x: 0, y: 0 };
 /** The round at hand nearest the loader's side of the tube (world, into `out`). */
 function nearestRound(e: EmplacementEntity, index: number, look: MountLook, f: Readonly<MountFrame>, out: { x: number; y: number; z: number }): void {
   const spots = look.rounds?.spots ?? [];
-  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+  const def = mountDef(e, index);
   pivotOf(e, def, pivot);
   let best = Infinity;
   const bx = f.x - Math.cos(f.yaw) * 0.5;
@@ -225,8 +255,8 @@ function toBodyPoint(p: { x: number; y: number; z: number }): void {
 }
 
 /** Mount `index` of `e` as the sim has it now (no blending: an event's own tick), into `out`. */
-export function mountNow(e: EmplacementEntity, index: number, out: MountFrame): MountFrame {
-  const def = EMPLACEMENTS.get(e.def).mounts[index]!;
+export function mountNow(e: Crewed, index: number, out: MountFrame): MountFrame {
+  const def = mountDef(e, index);
   const m = e.mounts[index]!;
   pivotOf(e, def, pivot);
   out.x = pivot.x;
@@ -237,7 +267,7 @@ export function mountNow(e: EmplacementEntity, index: number, out: MountFrame): 
   return lookOn(e, index, out);
 }
 
-/** The emplacement and the mount a hand event came from (`mountId`, and the item it fired), or null. */
+/** The crewed thing (an emplacement, a vehicle) and the mount a hand event came from (`mountId`, and the item it fired), or null. */
 export function eventMount(sim: Sim, mountId: number | undefined, item: string): { e: EmplacementEntity; index: number } | null {
   if (mountId === undefined) return null;
   const e = sim.world.get(mountId) as EmplacementEntity | undefined;

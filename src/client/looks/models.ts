@@ -22,6 +22,7 @@ import { BLADE_MODELS } from "./melee/models";
 import { SHIELD_MODELS } from "./melee/shield-model";
 import { LASER_MODELS } from "./laser/model";
 import { DRONE_MODELS } from "./drone/models";
+import { VEHICLE_MODELS } from "./vehicles/models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -42,6 +43,8 @@ MODELS.add(...DEPLOYABLE_MODELS);
 MODELS.add(...LASER_MODELS);
 // appended (Phase 7: the drone, client/looks/drone/models.ts)
 MODELS.add(...DRONE_MODELS);
+// appended (Phase 8: the vehicles, client/looks/vehicles/)
+MODELS.add(...VEHICLE_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

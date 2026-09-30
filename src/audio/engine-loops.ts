@@ -171,7 +171,7 @@ export class EngineLoop {
     this.popPulse.frequency.setTargetAtTime(f, t, FOLLOW);
     this.whine.frequency.setTargetAtTime(f * 4, t, FOLLOW);
     // A low, lumpy putter at idle; the howl opens up under throttle.
-    this.body.frequency.setTargetAtTime(380 + 2600 * r * r, t, FOLLOW);
+    this.body.frequency.setTargetAtTime(520 + 3800 * r * r, t, FOLLOW);
     // Idling it is a soft putter (a chainsaw idles some 20 dB under its scream); the howl comes with the throttle.
     this.bodyGain.gain.setTargetAtTime(v.gain * (0.16 + 0.84 * r), t, FOLLOW);
     // The pops stand out at idle, drown in the howl at full revs.

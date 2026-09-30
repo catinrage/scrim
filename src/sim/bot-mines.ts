@@ -30,7 +30,7 @@ import { knows } from "./deployables/spotting";
 import { crosses } from "./deployables/triggers";
 import { TILES_ONLY, traceLine } from "./hitscan";
 import { deployRefusal, deploySpot } from "./items/deploy";
-import { heldDef, stocked, type ItemInstance } from "./items/inventory";
+import { heldDef, stocked, wieldedDef, type ItemInstance } from "./items/inventory";
 import type { DeployAction } from "./items/types";
 import { clearLine } from "./los";
 import { eyeHeight } from "./stance";
@@ -197,7 +197,7 @@ function segmentsMeet(ax: number, ay: number, bx: number, by: number, cx: number
 export function mineInWay(ctx: SimContext, s: Soldier, intent: Intent | null, target: Soldier | null): Intent | null {
   if (!intent || target || s.busy) return null;
   const m = inWay(ctx, s, intent.move.x, intent.move.y);
-  if (!m || heldDef(s).fire?.kind !== "hitscan") return null;
+  if (!m || wieldedDef(s).fire?.kind !== "hitscan") return null;
   const b = MINES.get(m.def).body;
   const z = m.z + (b.z0 + b.z1) / 2;
   if (!clearLine(ctx.map, s.x, s.y, eyeHeight(s), m.x, m.y, z)) return null;

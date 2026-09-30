@@ -32,3 +32,21 @@ describe("the audio director's ears", () => {
     director.detach();
   });
 });
+
+describe("the spinning guns' loops hear only their own rounds", () => {
+  test("a rifle fired with a minigun slung never counts as the minigun firing; the minigun's own round does", () => {
+    const sim = new Sim(RANGE, { seed: 1 });
+    const handlers = new Map<string, (payload: unknown) => void>();
+    const events = { on: (type: string, fn: (payload: unknown) => void) => (handlers.set(type, fn), () => {}) };
+    const game = { localId: -1, sim: { map: sim.map, events, state: sim.state } } as unknown as ClientContext;
+    const director = new AudioDirector();
+    director.attach(game);
+    const lastShot = (director.spins as unknown as { lastShot: Map<number, number> }).lastShot;
+    const shot = (weapon: string) => handlers.get("shot")?.({ soldierId: 7, weapon, x: 0, y: 0, z: 1.4, angle: 0, burst: 0, mag: 10 });
+    shot("m4a4");
+    expect(lastShot.has(7)).toBe(false);
+    shot("m134");
+    expect(lastShot.has(7)).toBe(true);
+    director.detach();
+  });
+});

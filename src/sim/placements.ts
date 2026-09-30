@@ -12,9 +12,9 @@
  *
  * `mg` and `mortar` (the emplacements round) are emplacements: the definition
  * whose `placement` is the kind (EMPLACEMENTS: an MG nest, a mortar pit), facing
- * the placement's angle, for the team of its `params.team` spawn group. The
- * other kinds — vehicles, the drone station — get theirs with their entity
- * kinds (phases 7–8); until then the sim leaves them to the map.
+ * the placement's angle, for the team of its `params.team` spawn group.
+ * `pickup` and `humvee` (Phase 8) are vehicles the same way (VEHICLES); `car`
+ * and `tank` wait for their definitions, the drone station for its kind.
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
@@ -23,6 +23,7 @@ import type { ItemId } from "./items/types";
 import type { EntityPlacement, PlacementKind } from "./map-placements";
 import { emplacementFor, placeEmplacement } from "./seats/emplacement";
 import { placeStation } from "./drone/station";
+import { placeVehicle, vehicleFor } from "./vehicles/vehicle";
 
 /** What makes a placement's entities. */
 export type Spawner = (ctx: SimContext, p: EntityPlacement) => void;
@@ -46,6 +47,12 @@ function spawnEmplacement(ctx: SimContext, p: EntityPlacement): void {
   if (def) placeEmplacement(ctx, p, def);
 }
 
+/** A vehicle: the definition that stands for the placement's kind (a pickup, a Humvee), if there is one yet. */
+function spawnVehicle(ctx: SimContext, p: EntityPlacement): void {
+  const def = vehicleFor(p.kind);
+  if (def) placeVehicle(ctx, p, def);
+}
+
 /** SPAWNERS: placement kind → what it makes (code registry; a kind without one is only the map's for now). */
 export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   item: spawnItem,
@@ -54,6 +61,12 @@ export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   mortar: spawnEmplacement,
   // appended (Phase 7: the drone, sim/drone/station.ts)
   "drone-station": (ctx, p) => void placeStation(ctx, p),
+  // appended (Phase 8: the vehicles, sim/vehicles/vehicle.ts; a kind with no definition yet — the car, the tank —
+  // stays the map's)
+  car: spawnVehicle,
+  pickup: spawnVehicle,
+  humvee: spawnVehicle,
+  tank: spawnVehicle,
 };
 
 /** Every placement of the map that has a spawner, in the map's order. */

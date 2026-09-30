@@ -413,9 +413,11 @@ export class SoldierRig {
     const thrust = bash !== null ? thrustAt(inp.time - bash) : 0;
     a.shield = this.shieldUp;
     a.thrust = thrust;
+    a.turn = inp.shieldTurn ?? 0;
     poseArms(p, this.hands, a);
     p.shield = this.shieldUp >= 0 ? this.shieldUp : undefined;
     p.shieldThrust = thrust;
+    p.shieldTurn = a.turn;
 
     p.x = inp.x;
     p.y = inp.y;

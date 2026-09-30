@@ -1,0 +1,160 @@
+/**
+ * The vehicles (docs/ROADMAP.md Phase 8; docs/tracks/vehicles.md): their definitions (VEHICLES), the armour of their
+ * hulls (PROFILES) and the blasts they go up in. A new vehicle is one definition here and its look
+ * (client/looks/vehicles/). APPEND-ONLY.
+ *
+ * - **Pickup** (a civilian or a raiders' technical): a light truck — quick (19 m/s), nimble, a little loose at speed;
+ *   a driver and a passenger in the cab. Its thin skin stops little: a 5.56 round takes ~4 % off its side, less off
+ *   its engine block; one RPG, or two grenades, burn it out.
+ * - **Humvee** (the task force's up-armoured M1114): wide, low, heavy — slower (16 m/s), planted; a driver, a
+ *   passenger and two behind in its armoured cab, a gunner standing up through the roof in the ring with an M2 and its
+ *   shield. Small arms chip it (~0.7 % a 5.56 round); the .50 bites; two RPGs or one AT mine wreck it.
+ *
+ * Both smoke from half their hit points, catch fire under a quarter and burn down in ~10 s — time to bail out — then
+ * blow up, leaving a burning wreck.
+ */
+import type { ResistanceProfile } from "../damage/types";
+import type { BlastPayload } from "../projectiles/types";
+import type { VehicleDef } from "../vehicles/types";
+import { M2 } from "./emplacements";
+
+/**
+ * The hulls' armour (sim/damage/profiles.ts `resist`: the type's scale, then the facing's class against the round's
+ * penetration, a `chip` getting through what cannot beat it). A blast's pressure is what wrecks a hull (explosive ×3.5
+ * on an armoured one), a bullet only what beats its plate; gas and bleeding do nothing to steel.
+ */
+export const VEHICLE_PROFILES: readonly ResistanceProfile[] = [
+  // An up-armoured Humvee: rifle rounds only chip it (a 5.56 or a 7.62 × 39: ~7 of 1000); a .50 or a .338 goes through
+  // the sides; an RPG (0.95) beats every face.
+  { id: "armoured-car", scale: { explosive: 3.5, fire: 0.35, melee: 0.05, blade: 0.05, gas: 0, bleed: 0 }, facing: { front: 0.75, side: 0.55, rear: 0.5, top: 0.4 }, chip: 0.2 },
+  // A pickup's sheet metal: rounds go through it (half of each does harm), its engine block stops more.
+  { id: "soft-car", scale: { explosive: 3, bullet: 0.5, pellet: 0.5, fire: 0.5, melee: 0.05, blade: 0.05, gas: 0, bleed: 0 }, facing: { front: 0.35, side: 0.25, rear: 0.25, top: 0.2 }, chip: 0.4 },
+  // A burnt-out hull: blows ring off it and do nothing (sim/vehicles/wreck.ts).
+  { id: "wreck", scale: { bullet: 0, pellet: 0, explosive: 0, fire: 0, gas: 0, melee: 0, laser: 0, crush: 0, fall: 0, bleed: 0, blade: 0 } },
+];
+
+/** A blast's bang, by how loud: whole within `near` m, gone by `far`, half through a wall. */
+const bang = (near: number, far: number) => ({ near, far, throughWall: 0.5, min: 0.05, z: 1 }) as const;
+
+/** A pickup going up: its tank and its cab — a big blast, a heavier one than an HE's (95 to 4.5 m). */
+export const PICKUP_BLAST = {
+  kind: "blast",
+  damage: 170,
+  radius: 6.5,
+  lift: 0.6,
+  bodyZ: 1.0,
+  penetration: 0.6,
+  push: true,
+  carve: true,
+  tiles: 0.5,
+  bang: bang(5, 32),
+} as const satisfies BlastPayload;
+
+/** A Humvee going up: its fuel and whatever it carried. */
+export const HUMVEE_BLAST = {
+  kind: "blast",
+  damage: 210,
+  radius: 7.5,
+  lift: 0.6,
+  bodyZ: 1.0,
+  penetration: 0.65,
+  push: true,
+  carve: true,
+  tiles: 0.6,
+  bang: bang(6, 36),
+} as const satisfies BlastPayload;
+
+/** How both crash: past 5 m/s a hit hurts the hull; past 3 m/s a soldier run over is hurt (and killed from ~10). */
+const CRASH = { speed: 5, perSpeed: 10, bounce: 0.15, runOver: { speed: 3, perSpeed: 14 } } as const;
+
+/** Smoking under half, burning under a quarter — down to nothing in ten seconds —, then it blows. */
+const STATES = { smoking: 0.5, burning: 0.25, burnRate: 0.025 } as const;
+
+/** A wreck burns black for 40 s, then smoulders; touching it while it burns hurts. */
+const WRECK = { burn: 40, smoulder: 90, fire: 6, reach: 0.45 } as const;
+
+export const PICKUP: VehicleDef = {
+  id: "pickup",
+  name: "Pickup",
+  placement: "pickup",
+  hull: { length: 5.3, width: 2.0, height: 1.8, clearance: 0.3 },
+  mass: 2000,
+  drive: {
+    kind: "wheeled",
+    top: 19,
+    reverse: 6,
+    accel: 6.5,
+    brake: 11,
+    coast: 1,
+    handbrake: 6,
+    wheelbase: 3.1,
+    steer: 0.62,
+    steerRate: 2.6,
+    steerFade: 12,
+    grip: 8.5,
+    drift: 0.35,
+    handbrakeGrip: 0.35,
+  },
+  hp: 450,
+  profile: "soft-car",
+  states: STATES,
+  // Thin doors: a blast on the hull reaches those inside.
+  occupants: { blast: 0.3, wreck: 200, crash: 10, perSpeed: 5 },
+  crash: CRASH,
+  explosion: PICKUP_BLAST,
+  wreck: WRECK,
+  reach: 1.3,
+  seatKeys: true,
+  mounts: [],
+  seats: [
+    // The driver on the left of the cab, its passenger on the right; each gets out by its own door.
+    { name: "driver", at: { x: 0.25, y: -0.42, z: 0 }, control: "drive", mounts: [], stance: "stand", exit: { x: 0.25, y: -1.55, z: 0 }, inside: true },
+    { name: "passenger", at: { x: 0.25, y: 0.42, z: 0 }, control: "none", mounts: [], stance: "stand", exit: { x: 0.25, y: 1.55, z: 0 }, inside: true },
+  ],
+};
+
+export const HUMVEE: VehicleDef = {
+  id: "humvee",
+  name: "Humvee",
+  placement: "humvee",
+  hull: { length: 4.9, width: 2.3, height: 1.85, clearance: 0.4 },
+  mass: 4500,
+  drive: {
+    kind: "wheeled",
+    top: 16,
+    reverse: 5,
+    accel: 5,
+    brake: 10,
+    coast: 1.2,
+    handbrake: 6,
+    wheelbase: 3.3,
+    steer: 0.56,
+    steerRate: 2.2,
+    steerFade: 11,
+    grip: 8,
+    drift: 0.25,
+    handbrakeGrip: 0.4,
+  },
+  hp: 1000,
+  profile: "armoured-car",
+  states: STATES,
+  occupants: { blast: 0.12, wreck: 220, crash: 12, perSpeed: 4 },
+  crash: CRASH,
+  explosion: HUMVEE_BLAST,
+  wreck: WRECK,
+  reach: 1.3,
+  seatKeys: true,
+  // The M2 in the roof ring (its traverse about the ring's centre), all round; its muzzle over the roof.
+  mounts: [{ item: M2.id, at: { x: -0.35, y: 0, z: 2.15 }, arc: Math.PI, turn: 2, reach: 1.65 }],
+  seats: [
+    { name: "driver", at: { x: 0.35, y: -0.5, z: 0 }, control: "drive", mounts: [], stance: "stand", exit: { x: 0.35, y: -1.7, z: 0 }, inside: true },
+    // The gunner stands in the ring behind the gun's grips, its chest at the gun's height; Crouch drops it into the hull.
+    { name: "gunner", at: { x: -0.5, y: 0, z: 0.95 }, control: "aim", mounts: [0], stance: "stand", exit: { x: -1.6, y: -1.7, z: 0 } },
+    { name: "passenger", at: { x: 0.35, y: 0.5, z: 0 }, control: "none", mounts: [], stance: "stand", exit: { x: 0.35, y: 1.7, z: 0 }, inside: true },
+    { name: "rear left", at: { x: -0.85, y: -0.5, z: 0 }, control: "none", mounts: [], stance: "stand", exit: { x: -0.85, y: -1.7, z: 0 }, inside: true },
+    { name: "rear right", at: { x: -0.85, y: 0.5, z: 0 }, control: "none", mounts: [], stance: "stand", exit: { x: -0.85, y: 1.7, z: 0 }, inside: true },
+  ],
+};
+
+/** Every vehicle, in the registry's order. */
+export const VEHICLE_DEFS: readonly VehicleDef[] = [PICKUP, HUMVEE];

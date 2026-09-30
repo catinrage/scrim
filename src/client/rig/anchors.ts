@@ -20,7 +20,7 @@
  *
  * Pure apart from reading the live-pose table the soldier system fills.
  */
-import { held } from "../../sim/items/inventory";
+import { wielded } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
 import type { Soldier } from "../../sim/state";
 import { FALLBACK_ITEM, itemAnchors, lookOf } from "../looks";
@@ -57,7 +57,7 @@ export type Holder = Pick<Soldier, "id" | "x" | "y" | "aim"> & Partial<Pick<Sold
 
 /** What is in the soldier's hands, as its anchors are found: an item with a look, else the fallback's (FALLBACK_ITEM). */
 function inHand(soldier: Holder): ItemId {
-  const it = soldier.items && soldier.hand !== undefined ? held({ items: soldier.items, hand: soldier.hand }) : undefined;
+  const it = soldier.items && soldier.hand !== undefined ? wielded({ items: soldier.items, hand: soldier.hand }) : undefined;
   return it && itemAnchors(it.def) ? it.def : FALLBACK_ITEM;
 }
 
@@ -66,7 +66,7 @@ function inHand(soldier: Holder): ItemId {
  * the muzzle); an item without them (no look) stands in with the fallback's.
  */
 function anchorsFor(weapon: ItemId, soldier: Holder): WeaponGeometry {
-  const it = soldier.items && soldier.hand !== undefined ? held({ items: soldier.items, hand: soldier.hand }) : undefined;
+  const it = soldier.items && soldier.hand !== undefined ? wielded({ items: soldier.items, hand: soldier.hand }) : undefined;
   const mode = it && it.def === weapon ? it.mode : undefined;
   return itemAnchors(weapon, mode) ?? itemAnchors(FALLBACK_ITEM)!;
 }

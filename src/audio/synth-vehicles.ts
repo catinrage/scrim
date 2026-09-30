@@ -1,0 +1,52 @@
+/**
+ * The vehicles' one-shots (docs/tracks/vehicles.md "Sounds"; cues in audio/cues.ts): a round ringing off a hull, a
+ * crash, fire catching in an engine, and a vehicle going up — the deep boom and the rain of metal under the blast's own
+ * bang (its `explode` plays that). Their loops — the engine, a skid, the horn — are audio/vehicle-loops.ts.
+ */
+import { between, type Recipe } from "./synth-kit";
+
+/** A round on a hull: a hard tick, a bright ping of sheet or plate (the amount: 1 armour, 0 sheet metal), a rattle. */
+export const clang: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  const plate = cue.amount;
+  c.click(out, t, between(3200, 4600), 0.45 * g, 0.006, 2);
+  const f = between(1300, 1900) * (plate > 0.5 ? 0.7 : 1);
+  c.ring(out, t + 0.001, f, [1, 2.76, 5.4], plate > 0.5 ? 0.22 : 0.12, 0.16 * g);
+  c.burst(out, t, { type: "bandpass", freq: plate > 0.5 ? 900 : 1700, q: 1.4, attack: 0.001, decay: 0.08, gain: 0.35 * g });
+};
+
+/** A crash: a crunch of metal and a thump by how hard (the amount: m/s), glass and parts rattling after it. */
+export const crash: Recipe = (c, out, t, cue) => {
+  const k = Math.min(1, cue.amount / 14);
+  const g = cue.gain * (0.35 + 0.65 * k);
+  c.tone(out, t, { f0: 90, f1: 38, glide: 0.25, attack: 0.003, decay: 0.35, gain: 0.9 * g });
+  c.burst(out, t, { type: "lowpass", freq: 1800, freq1: 300, q: 0.8, attack: 0.002, decay: 0.28, gain: 1.1 * g });
+  c.burst(out, t, { type: "bandpass", freq: 2600, freq1: 900, q: 1.2, attack: 0.002, decay: 0.18, gain: 0.7 * g });
+  const n = Math.round(3 + 7 * k);
+  for (let i = 0; i < n; i++) {
+    const at = t + between(0.03, 0.4) * (0.5 + k);
+    c.click(out, at, between(1800, 5200), 0.12 * g, between(0.01, 0.03), 3);
+    if (Math.random() < 0.35) c.ring(out, at, between(800, 1500), [1, 2.3], 0.07, 0.05 * g);
+  }
+};
+
+/** Fire catching in an engine: a soft whump and a rising roar of flame. */
+export const ignite: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  c.tone(out, t, { f0: 70, f1: 45, glide: 0.3, attack: 0.02, decay: 0.4, gain: 0.5 * g });
+  c.burst(out, t, { type: "lowpass", freq: 300, freq1: 1400, q: 0.7, attack: 0.25, decay: 1.2, gain: 0.55 * g, brown: true });
+  c.burst(out, t + 0.1, { type: "bandpass", freq: 900, freq1: 2400, q: 0.9, attack: 0.3, decay: 1.0, gain: 0.2 * g });
+};
+
+/** A vehicle going up (under its blast's own bang): a deep second boom as its tank goes, and a rain of metal. */
+export const wreck: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  c.tone(out, t + 0.08, { f0: 48, f1: 22, glide: 1.1, attack: 0.02, decay: 1.8, gain: 1.2 * g });
+  c.burst(out, t + 0.06, { type: "lowpass", freq: 520, freq1: 90, q: 0.5, attack: 0.08, decay: 3.4, gain: 0.9 * g, brown: true });
+  c.burst(out, t + 0.12, { type: "bandpass", freq: 700, freq1: 260, q: 0.6, attack: 0.04, decay: 1.4, gain: 0.5 * g });
+  for (let i = 0; i < 14; i++) {
+    const at = t + 0.5 + Math.pow(Math.random(), 1.4) * 2.2;
+    c.click(out, at, between(1500, 4200), 0.09 * g, between(0.01, 0.04), 3);
+    if (Math.random() < 0.5) c.ring(out, at, between(500, 1300), [1, 2.6, 4.1], 0.12, 0.05 * g);
+  }
+};

@@ -22,6 +22,7 @@ import type { Reach } from "./spatial";
 import { bounceGain } from "./surfaces";
 import type { VoiceKind } from "./voices";
 import { PROJECTILES } from "../sim/content";
+import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -85,7 +86,12 @@ export type CueName =
   | "launch"
   | "flyby"
   // appended (the drone: its launch, its clamp, its crash, its link dropping — audio/synth-drone.ts)
-  | "drone";
+  | "drone"
+  // appended (Phase 8: the vehicles — audio/synth-vehicles.ts): a round off a hull, a crash, fire catching, one going up
+  | "clang"
+  | "crash"
+  | "ignite"
+  | "wreck";
 
 export interface Cue {
   name: CueName;
@@ -201,6 +207,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
   // The drone (audio/synth-drone.ts): its motors arming and spinning up, its clamp, its crash; small sounds, heard near.
   drone: { kind: "foley", reach: r(4, 36), dur: 1.3, reverb: 0.15 },
+  // (Phase 8) A round ringing off a hull; a crash, heard far; fire catching in an engine; a vehicle going up.
+  clang: { kind: "impact", reach: r(5, 45), dur: 0.45, reverb: 0.2, gap: 0.02 },
+  crash: { kind: "impact", reach: r(8, 70), dur: 0.9, reverb: 0.3, gap: 0.12 },
+  ignite: { kind: "blast", reach: r(6, 50), dur: 1.5, reverb: 0.2 },
+  wreck: { kind: "blast", reach: r(16, 180), dur: 4, reverb: 0.6 },
 };
 
 export interface Point {
@@ -337,7 +348,7 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "dig", amount: e.time, gain: e.soldierId === w.localId ? 0.8 : 1 });
       return;
     }
-    // A suppressor's thread turning under the hand while the toggle's channel runs; a riot shield coming up off the back.
+    // A suppressor's thread turning under the hand while the toggle's channel runs; a riot shield swung round (its straps).
     const style = e.what === "toggle" ? lookOf(e.item)?.sound.toggle : undefined;
     if (style === "suppressor") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
     else if (style === "shield") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "shield" });
@@ -349,7 +360,7 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${wear}-${e.on ? "on" : "off"}` });
       return;
     }
-    // Done: a selector's click, or the can seated (or off its last thread); a shield's grip taken is its raise's.
+    // Done: a selector's click, or the can seated (or off its last thread); a shield's swing is heard as it starts.
     const sound = lookOf(e.item)?.sound.toggle;
     if (sound && sound !== "shield") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: sound === "selector" ? "click" : "seat" });
   },
@@ -444,6 +455,22 @@ const HANDLERS: Handlers = {
   },
   // (Phase 4) A beam's hum, crackle and sizzle are loops the director keeps while it is on (audio/beam-loops.ts).
   beam: silent,
+  // Phase 8: the vehicles (audio/synth-vehicles.ts; their loops — engines, skids, horns — audio/vehicle-loops.ts).
+  vehicleHit(e, w, out) {
+    // A round rings off the hull (plate or sheet, its look's); the attacker's hit marker. A blast's is its own bang.
+    if (e.damageType === "explosive" || e.damageType === "fire" || e.damageType === "gas") return;
+    out.push(cue("clang", e.x, e.y, { z: e.z, amount: VEHICLE_LOOKS.find(e.def)?.plate ?? 0, local: e.attackerId === w.localId, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
+    if (e.attackerId === w.localId && e.damage > 0) out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, amount: e.damage, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
+  },
+  vehicleState(e, _w, out) {
+    if (e.state >= 2) out.push(cue("ignite", e.x, e.y, { z: 1 }));
+  },
+  vehicleCrash(e, _w, out) {
+    out.push(cue("crash", e.x, e.y, { z: 0.8, amount: e.speed }));
+  },
+  vehicleWrecked(e, _w, out) {
+    out.push(cue("wreck", e.x, e.y, { z: 1, echo: true }));
+  },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

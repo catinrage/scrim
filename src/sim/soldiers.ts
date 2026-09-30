@@ -4,8 +4,8 @@
  * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
  */
 import { clearLedger } from "./assists";
-import type { CircleObstacle } from "./collision";
-import { moveCircle } from "./collision";
+import type { BoxObstacle, CircleObstacle } from "./collision";
+import { moveCircle, NO_BOXES } from "./collision";
 import { BUTTON, type Command } from "./command";
 import { clearStatuses, statusMod } from "./damage/status";
 import type { GameMap } from "./game-map";
@@ -36,7 +36,7 @@ export const MOVE = {
  * allowance; walking halves it), for its body (its actor's `speed`: 1 for a soldier).
  */
 export function maxSpeed(s: Soldier, walking: boolean): number {
-  // A raised riot shield slows its bearer (sim/melee/shield.ts: exactly 1 without one).
+  // A riot shield in hand slows its bearer by its stance (sim/melee/shield.ts: exactly 1 without one).
   return runSpeedOf(heldDef(s), s.scope) * load(s) * actorOf(s).speed * shieldSpeed(s) * (walking ? MOVE.walkFactor : 1);
 }
 
@@ -90,7 +90,8 @@ function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number
 }
 
 /**
- * Accelerate toward the commanded velocity, slide along walls and bodies,
+ * Accelerate toward the commanded velocity, slide along walls and bodies
+ * (and `boxes`: the hulls and wrecks round it, appended with the vehicles),
  * and advance the stride. Pure except for mutating `s`.
  */
 export function moveSoldier(
@@ -99,6 +100,7 @@ export function moveSoldier(
   map: GameMap,
   bodies: readonly CircleObstacle[],
   dt: number,
+  boxes: readonly BoxObstacle[] = NO_BOXES,
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
   // Crouched: slower still, walking or not (sim/stance.ts); a status may speed it up or slow it (sim/damage/status.ts: 1 with none).
@@ -124,7 +126,7 @@ export function moveSoldier(
   const vy0 = s.vy;
   // Bodies first, props last: squeezed between a body and a prop, a soldier ends up out of the prop (bodies give).
   const obstacles = map.obstacles.length > 0 ? [...bodies, ...map.obstacles] : bodies;
-  const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt);
+  const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt, boxes);
   s.x = r.x;
   s.y = r.y;
   const mx = s.x - x0;

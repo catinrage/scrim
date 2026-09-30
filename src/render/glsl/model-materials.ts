@@ -65,6 +65,9 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     l.emi = mdl(0, at + 3).rgb * (0.35 + 1.3 * glance) * (0.25 + dot(uSky.rgb, vec3(0.3, 0.5, 0.2)));
   } else if (finish == FINISH_EMISSIVE) {
     l.emi = mdl(0, at + 3).rgb;
+  } else if (finish == FINISH_LIVERY) {
+    // Paint in the draw's colour (a vehicle's livery: the material's albedo tints it).
+    l.alb *= gLivery;
   }
   // Worn edges: bare metal where paint chips, a paler edge on polymer, polished steel on blued.
   float wear = m1.z;
@@ -76,11 +79,13 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     float nz = vnoise(q.xy * 420.0 + q.z * 170.0);
 #endif
     float w = wear * e * smoothstep(0.2, 0.8, nz * 0.8 + e * 0.5);
-    if (finish == FINISH_PAINT) w = smoothstep(0.3, 0.42, w);
+    if (finish == FINISH_PAINT || finish == FINISH_LIVERY) w = smoothstep(0.3, 0.42, w);
     l.alb = mix(l.alb, mdl(0, at + 2).rgb, w);
     l.spec = mix(l.spec, max(l.spec, 0.7), w);
   }
   if (anim == ANIM_LIGHT) l.emi = mdl(0, at + 3).rgb * animA.y;
+  // A tail lamp (a vehicle's): bright under the brakes, a dim running light with the lights on.
+  else if (anim == ANIM_BRAKE) l.emi = mdl(0, at + 3).rgb * max(animA.x, animA.y * 0.28);
   else if ((anim == ANIM_HEAT || anim == ANIM_SPIN) && animA.w > 0.12) {
     // Hot steel (a barrel after a long burst; rotary barrels heat as they spin): a dull red that brightens to orange.
     float heat = animA.w;
@@ -88,6 +93,24 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     l.emi += hot * heat * heat * heat * 0.5;
     l.alb *= 1.0 - 0.45 * smoothstep(0.3, 0.9, heat);
   }
+#ifndef MODEL_HELD
+  if (gScorch > 0.0) {
+    // A burnt-out hull: soot over everything, rust where the paint burnt off, the glass and the lamps dead; while it
+    // burns, embers glowing through the char.
+    float n1 = vnoise(q.xy * 6.0 + q.z * 4.0);
+    float n2 = vnoise(q.yz * 31.0 + q.x * 17.0);
+    vec3 soot = mix(vec3(0.016, 0.014, 0.013), vec3(0.17, 0.075, 0.035), smoothstep(0.52, 0.8, n1)) * (0.65 + 0.7 * n2);
+    l.alb = mix(l.alb, soot, gScorch * 0.94);
+    l.spec *= 1.0 - 0.85 * gScorch;
+    l.gloss = mix(l.gloss, 5.0, gScorch);
+    l.emi *= 1.0 - gScorch;
+    if (gEmbers > 0.0) {
+      float e = vnoise(q.xy * 9.0 + q.z * 5.0 + vec2(uCam2.y * 0.9, -uCam2.y * 0.6));
+      float f = 0.75 + 0.25 * sin(uCam2.y * 7.0 + q.x * 13.0);
+      l.emi += vec3(2.8, 0.75, 0.12) * gEmbers * smoothstep(0.6, 0.9, e) * f;
+    }
+  }
+#endif
   return l;
 }
 
@@ -136,6 +159,31 @@ void mDetail(inout MLook l, inout vec3 nq, MHit h, int detail, float n, int shap
     float bore = 1.0 - smoothstep(param * 0.8, param, length(q.yz));
     l.alb = mix(l.alb, vec3(0.004), bore);
     l.spec *= 1.0 - bore;
+  } else if (detail == DETAIL_TREAD) {
+    float rho = length(q.yz) / max(r, 1e-4);
+    if (h.face != 0) {
+      // A wheel's side: the tyre's wall, the steel rim inside it with its holes, the hub and its nuts (they turn).
+      float rim = 1.0 - smoothstep(0.6, 0.64, rho);
+      l.alb = mix(l.alb, vec3(0.26, 0.27, 0.28), rim);
+      l.spec = mix(l.spec, 0.7, rim);
+      l.gloss = mix(l.gloss, 34.0, rim);
+      float a = atan(q.z, q.y);
+      float fade = smoothstep(px * 1.5, px * 3.0, 0.2 * r);
+      float holes = (1.0 - smoothstep(0.3, 0.42, abs(fract(a * 0.9549 + 0.25) - 0.5) * 2.0)) * step(0.32, rho) * step(rho, 0.5) * fade;
+      l.alb *= 1.0 - 0.85 * holes;
+      float hub = 1.0 - smoothstep(0.17, 0.2, rho);
+      l.alb = mix(l.alb, vec3(0.1, 0.1, 0.11), hub);
+      // The lip of the rim, a bright ring.
+      l.alb += vec3(0.12) * (1.0 - smoothstep(0.0, 0.04, abs(rho - 0.62))) * fade;
+    } else {
+      // A tyre's lugs: chevrons across its width, n round it (they turn with the wheel), on its running face.
+      float fade = smoothstep(px * 1.5, px * 3.5, 6.2832 * r / max(n, 1.0));
+      float v = fract(around * n + abs(u - 0.5) * 0.9) - 0.5;
+      float groove = (1.0 - smoothstep(0.12, 0.26, abs(v))) * fade * step(0.06, u) * step(u, 0.94);
+      l.alb *= 1.0 - 0.6 * groove;
+      l.spec *= 1.0 - 0.5 * groove;
+      nq.yz += vec2(-q.z, q.y) / max(r, 1e-4) * sign(v) * groove * 0.35;
+    }
   }
 }
 `;

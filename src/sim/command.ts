@@ -39,6 +39,9 @@ export const BUTTON = {
    * first item does.
    */
   Gadget: 1 << 12,
+  // appended (the vehicles, sim/vehicles/): the driver's horn (H). The handbrake is Space: the Respawn bit, which only
+  // the dead read otherwise.
+  Horn: 1 << 13,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
 

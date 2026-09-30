@@ -21,7 +21,7 @@ import type { Aimed, ItemDef, SpreadDef, TriggerDef } from "./types";
 import type { HandState } from "./wielder";
 import { shotJitter } from "../random";
 import { statusMod } from "../damage/status";
-import { held, heldDef, type ItemInstance } from "./inventory";
+import { wielded, wieldedDef, type ItemInstance } from "./inventory";
 import { fireOf } from "./modes";
 import { runSpeedOf } from "./scoped-speed";
 import { steadiness } from "../stance";
@@ -87,8 +87,9 @@ export function tightness(spread: SpreadDef, burst: number): number {
 
 /** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows. */
 export function spreadCone(s: Soldier): number {
-  const def = heldDef(s);
-  const aimed = aimedOf(def, held(s));
+  // What the hands fire (a pistol held with a riot shield: sim/items/inventory.ts `wielded`).
+  const def = wieldedDef(s);
+  const aimed = aimedOf(def, wielded(s));
   // As the round will leave (sim/items/wielder.ts `steady`): the stance's steadiness and the statuses' accuracy.
   return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), runSpeedOf(def, s.scope), steadiness(s) * statusMod(s, "accuracy"), s.aimDist) : s.spread;
 }

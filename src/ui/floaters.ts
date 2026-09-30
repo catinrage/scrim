@@ -103,8 +103,9 @@ export class Floaters {
   }
 
   /**
-   * Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones; health and
-   * life as shown (`vitals`: a blow counts when its tracer lands); each in its team's colour (`color`: the look's).
+   * Name tags for `soldiers` at their interpolated positions (`pose(s)`), skipping hidden ones and those riding inside
+   * a hull; health and life as shown (`vitals`: a blow counts when its tracer lands); each in its team's colour
+   * (`color`: the look's).
    */
   renderTags(
     soldiers: readonly Soldier[],
@@ -117,7 +118,8 @@ export class Floaters {
   ): void {
     const seen = new Set<number>();
     for (const s of soldiers) {
-      if (!vitals.alive(s) || !show(s)) continue;
+      // Riding inside a hull (a vehicle's driver or passengers: `Soldier.hidden`), no tag over it.
+      if (!vitals.alive(s) || s.hidden || !show(s)) continue;
       const p = pose(s);
       const o = opacity(s, p);
       if (o < OPACITY_SHOWN) continue;

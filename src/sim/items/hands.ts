@@ -34,8 +34,8 @@ import { fireOf } from "./modes";
 import { toggleWorn } from "./toggle";
 import { pressGadget } from "./gadget";
 import { spinFed, spinHeld, spinStep } from "./spin";
-import { useGadget } from "../melee/gadget";
-import { held, heldDef, type ItemInstance } from "./inventory";
+import { pairCommand, pairMask, useShield } from "../melee/shield-hands";
+import { HANDS, held, heldDef, pairOf, type ItemInstance } from "./inventory";
 import type { ItemDef } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
 
@@ -64,15 +64,25 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   if (channel === null && cmd.equip !== undefined && cmd.equip >= 0) toggleWorn(ctx, s, cmd.equip);
   const busy = channel !== null || s.busy !== null;
 
-  // The instance in hand (a gun with its magazine, a blade, a grenade's stack) and what it is.
-  const item = held(s);
-  const def = heldDef(s);
+  // The instance in hand (a gun with its magazine, a blade, a grenade's stack) and what it is — with a shield in
+  // hand, what the other hand holds with it (its pair: the sidearm) is what fires and reloads (sim/melee/shield-hands.ts).
+  const inHand = held(s);
+  const handDef = heldDef(s);
+  const shield = handDef.shield && inHand ? inHand : null;
+  const pair = shield ? pairOf(s, handDef) : null;
+  const item = shield ? pair : inHand;
+  const def = shield ? (pair ? ITEMS.get(pair.def) : HANDS) : handDef;
   const w = wielderOf(s);
   stepReload(ctx, w, item, def);
   // An item that spins up first spins while its button is held with it up in hand (sim/items/spin.ts), and has fuel if it runs on it.
-  if (item && def.spin) spinStep(item, def, !busy && s.drawTimer <= 0 && s.reloadStage === "idle" && spinHeld(def.spin, cmd.buttons) && spinFed(item, def));
-  // The arm slot's gadget first (sim/melee/gadget.ts: a shield raised, or its bash); a bash takes the hands this tick.
-  const fired = !busy && (useGadget(ctx, s, cmd, prev) || useHeld(ctx, w, item, def, cmd, prev, cycling));
+  const spinButtons = shield ? cmd.buttons & ~pairMask(s, shield) : cmd.buttons;
+  if (item && def.spin) spinStep(item, def, !busy && s.drawTimer <= 0 && s.reloadStage === "idle" && spinHeld(def.spin, spinButtons) && spinFed(item, def));
+  let fired = false;
+  if (!busy && shield) {
+    // V bashes, Alt swings the plate round; else the other hand's item on what the plate lets through.
+    fired = useShield(ctx, w, s, shield, handDef, pair, cmd, prev);
+    if (!fired && s.busy === null && pair) fired = useHeld(ctx, w, pair, def, pairCommand(s, shield, cmd), prev & ~BUTTON.Alt, cycling);
+  } else if (!busy) fired = useHeld(ctx, w, item, def, cmd, prev, cycling);
   if (!fired) s.fireCooldown = Math.max(0, s.fireCooldown);
   recoverAccuracy(s, def, TICK_DT, fired, item);
   // Everything carried: heat cools off what is not being fired, what is not spun runs down (sim/items/carry.ts).
@@ -126,8 +136,7 @@ export function useHeld(
     if (!fireBehaviour.onPress) fired = fireBehaviour.use(ctx, w, item, def, onFire, fire);
     else if (fire.pressed && ready(h)) fireBehaviour.use(ctx, w, item, def, onFire, fire);
   }
-  // Alt's own action (the knife's stab) only while Fire is up and did nothing. (An item with no Alt of its own lends
-  // it to a raised riot shield's bash: sim/melee/gadget.ts.)
+  // Alt's own action (the knife's stab) only while Fire is up and did nothing.
   if (fired || fire.held || !def.alt || !onAlt || onAlt.onPress) return fired;
   return onAlt.use(ctx, w, item, def, def.alt, alt);
 }

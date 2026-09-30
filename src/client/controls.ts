@@ -23,6 +23,7 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["respawn", BUTTON.Respawn],
   ["crouch", BUTTON.Crouch],
   ["gadget", BUTTON.Gadget],
+  ["horn", BUTTON.Horn],
 ];
 
 /** Actions → `Command.equip`, a worn slot's index (WORN_SLOTS: 0 the face — the gas mask —, 1 the eyes — night vision). */

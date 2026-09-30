@@ -33,8 +33,9 @@
  * the first one never changes where the round goes.
  */
 import type { Target } from "./hitscan";
-import { rayCircle, traceLine, traceRay, type HeightQuery, type RayResult } from "./hitscan";
+import { rayTarget, traceLine, traceRay, type HeightQuery, type RayResult } from "./hitscan";
 import { BODY_TOP, chestAt, topAt } from "./stance";
+import type { Span } from "./world/obb";
 
 /** A round's path: `traceRay`'s result, and the line's height where it ended and its climb (m per m along the floor). */
 export interface ShotLine extends RayResult {
@@ -52,11 +53,16 @@ export interface AimPoint {
 /** An aim point nearer than this (m) is taken this far out: it is inside the muzzle's reach. */
 export const MIN_AIM_DIST = 0.5;
 
-/** The chest a round is aimed at on this body (m): a crouched soldier's is lower (sim/stance.ts); a dummy stands. */
-export const chestOf = (t: Target): number => chestAt(t.crouch ?? 0);
+/**
+ * The chest a round is aimed at on this body (m): a crouched soldier's is lower (sim/stance.ts); a dummy stands; a
+ * gunner up in a hull's ring stands on it (`lift`); a hull is aimed at level, at a standing chest's height.
+ */
+export const chestOf = (t: Target): number => (t.lift ?? 0) + chestAt(t.crouch ?? 0);
 
-/** The top of this body (m): the band a line must cross to meet it runs from the floor to here. */
-export const topOf = (t: Target): number => (t.crouch === undefined ? BODY_TOP : topAt(t.crouch));
+/** The top of this body (m): the band a line must cross to meet it runs from its bottom (`lift`, the floor) to here. */
+export const topOf = (t: Target): number => t.top ?? (t.lift ?? 0) + (t.crouch === undefined ? BODY_TOP : topAt(t.crouch));
+
+const hullSpan: Span = { enter: 0, exit: 0 };
 
 /**
  * One round from (x0, y0), `z0` above the floor (the shooter's chest), along
@@ -82,13 +88,29 @@ export function traceShot(
   let first: Target | null = null;
   let dist = aim ? Math.max(MIN_AIM_DIST, aim.dist) : range;
   if (!aim) {
+    let hull: Target | null = null;
+    let hullExit = 0;
     for (const b of targets) {
       // Chest to chest aims at bodies with a chest: a mine in the dirt is struck only when aimed at (aimZ).
       if (b.band) continue;
-      const t = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+      const t = rayTarget(x0, y0, dx, dy, b, hullSpan);
       if (t !== null && t < dist) {
         dist = t;
         first = b;
+        hullExit = hullSpan.exit;
+      }
+    }
+    // A hull first along the aim with a soldier standing up in it (a gunner in its ring): the round is aimed at him —
+    // over the hull's roof if the line clears it, into the hull if not.
+    if (first?.box) {
+      hull = first;
+      for (const b of targets) {
+        if (b.box || b === hull) continue;
+        const t = rayTarget(x0, y0, dx, dy, b);
+        if (t !== null && t <= hullExit && (first === hull || t < dist)) {
+          dist = t;
+          first = b;
+        }
       }
     }
   }
@@ -161,24 +183,28 @@ const BAND_EPS = 1e-9;
  * where it drops through the top inside the circle.
  */
 function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number): number | null {
-  const enter = rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+  const enter = rayTarget(x0, y0, dx, dy, b, bandSpan);
   if (enter === null) return null;
-  // A body in a band of heights (a mine, a box on a wall: Target.band), else the floor to its stance's top.
+  // A body in a band of heights (a mine, a box on a wall: Target.band); a gunner up on a hull (its `lift`); else the
+  // floor to its stance's top.
   const top = b.band ? b.band.z1 : topOf(b);
-  const bottom = b.band ? b.band.z0 : 0;
+  const bottom = b.band ? b.band.z0 : (b.lift ?? 0);
   const zIn = z0 + rise * enter;
-  if (zIn <= top + BAND_EPS && zIn >= bottom - BAND_EPS) return enter;
-  // Down through the top, or (a band off the floor: a drone overhead) up through the bottom, if that is before the
-  // line leaves the circle.
-  const through = zIn > top ? (rise < 0 ? top : null) : rise > 0 ? bottom : null;
-  if (through === null) return null;
-  const t = (through - z0) / rise;
-  const fx = x0 - b.x;
-  const fy = y0 - b.y;
-  const along = fx * dx + fy * dy;
-  const exit = -along + Math.sqrt(Math.max(0, along * along - (fx * fx + fy * fy - b.r * b.r)));
-  return t <= exit ? t : null;
+  if (zIn <= top + BAND_EPS) {
+    if (zIn >= bottom - BAND_EPS) return enter;
+    // In under its band (a gunner standing up on a hull, a drone overhead): up through its bottom, if the line rises
+    // into it inside the circle (or the box).
+    if (rise <= 0 || bottom <= 0) return null;
+    const up = (bottom - z0) / rise;
+    return up <= bandSpan.exit ? up : null;
+  }
+  if (rise >= 0) return null;
+  // Down through the top, if that is before the line leaves the circle (or the box).
+  const t = (top - z0) / rise;
+  return t <= bandSpan.exit ? t : null;
 }
+
+const bandSpan: Span = { enter: 0, exit: 0 };
 
 /**
  * Would a round from (x0, y0), `z0` up, reach the chest `z` of a body of

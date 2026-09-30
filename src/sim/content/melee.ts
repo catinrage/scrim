@@ -11,17 +11,20 @@
  *   and then cuts everything in front of it every pulse while held, a tank of
  *   fuel running down as it screams (its magazine: a reload refuels it). Heavy
  *   (7 kg) and slow to swing round (its turn rate), and loud: bots hear it far.
- * - **Riot shield**: worn on the arm and up while a pistol, a blade or nothing
- *   is in hand (both hands on a chainsaw lower it, as a rifle does). A plate in
- *   front covering 110°, from the shins to the top of the head (all of a
- *   crouched body): rounds stop on it, blades from the front land on it, a
- *   blast from the front reaches the body at 40 %. It takes 650 before it
- *   breaks. V — or Alt, the off hand on it — bashes: a shove and a daze. Up,
- *   its bearer moves at 80 %.
+ * - **Riot shield**: a primary (key 1), held on the off arm with the sidearm
+ *   in the other hand (none carried: the shield alone). Alt swings it between
+ *   two stances (0.3 s): **in front** — 110° covered from the shins to the
+ *   top of the head (all of a crouched body), the pistol held behind it and
+ *   silent, 80 % speed — and **aside**, down at the left flank, covering only
+ *   a little of it, the pistol free, 95 % speed. Rounds stop on the plate,
+ *   blades from where it stands land on it, a blast from its side reaches the
+ *   body at 40 %; 650 before it breaks. V bashes in either stance (and Fire,
+ *   with no pistol): a shove and a daze. Held or not it is carried: anything
+ *   else in hand, it rides on the back and stops rounds from behind.
  *
  * APPEND-ONLY, like every content list.
  */
-import type { AmmoDef, ItemDef, MeleeAction } from "../items/types";
+import type { AmmoDef, ItemDef, MeleeAction, PlateStance } from "../items/types";
 
 /** The chainsaw's tank: two-stroke petrol, a unit a pulse of cutting. */
 export const MELEE_AMMO: readonly AmmoDef[] = [{ id: "fuel", name: "Two-stroke fuel", penetration: 0 }];
@@ -40,10 +43,10 @@ export const MACHETE: ItemDef = {
   stack: 1,
   droppable: true,
   aim: "chest",
-  // A wide slash that cleaves: 55 to every body in the arc (two kill an unarmoured soldier, the wounds bleed).
-  fire: { kind: "melee", trigger: { press: "hold", rpm: 95 }, damage: 55, ...MACHETE_BLADE, arc: 1.05, heavy: false, cleave: true },
-  // An overhead chop: 0.3 s up, then 90 straight ahead (narrower), a daze; a second to the next.
-  alt: { kind: "melee", trigger: { press: "hold", rpm: 45 }, damage: 90, ...MACHETE_BLADE, arc: 0.55, heavy: true, windup: 0.3, daze: 0.55 },
+  // A wide slash that cleaves: 90 to every body in the arc — twice the knife's slash (45) —, and the wounds bleed.
+  fire: { kind: "melee", trigger: { press: "hold", rpm: 95 }, damage: 90, ...MACHETE_BLADE, arc: 1.05, heavy: false, cleave: true },
+  // An overhead chop: 0.3 s up, then 130 straight ahead (narrower; twice the knife's stab, 65), a daze; a second to the next.
+  alt: { kind: "melee", trigger: { press: "hold", rpm: 45 }, damage: 130, ...MACHETE_BLADE, arc: 0.55, heavy: true, windup: 0.3, daze: 0.55 },
   // A bot closes in and strikes from 1.5 m, centre to centre.
   bot: { range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.5 },
 };
@@ -51,9 +54,9 @@ export const MACHETE: ItemDef = {
 /** The chainsaw's cut: the bar's teeth 0.9 m past the body's edge (1.2 m centre to centre), 0.6 rad either side, at 1 m. */
 const CUT: MeleeAction = {
   kind: "melee",
-  // 16 pulses a second at full revs (it will not cut short of them), 6 each: 96 a second to everything on the bar.
+  // 16 pulses a second at full revs (it will not cut short of them), 12 each: 192 a second to everything on the bar.
   trigger: { press: "hold", rpm: 960, needsSpin: true },
-  damage: 6,
+  damage: 12,
   damageType: "blade",
   reach: 0.9,
   arc: 0.6,
@@ -107,30 +110,40 @@ const BASH: MeleeAction = {
   push: 7.5,
 };
 
+/** In front: 110° in all, 0.45 m out, from 0.3 m (the shins) up; the pistol behind it cannot fire; 80 % speed. */
+const SHIELD_FRONT: PlateStance = { arc: 0.96, at: 0, reach: 0.45, low: 0.3, speed: 0.8, stopsFire: true };
+/** Aside: swung down to the left flank (80° off the facing), covering 48° of it; 95 % speed. */
+const SHIELD_ASIDE: PlateStance = { arc: 0.42, at: -1.4, reach: 0.4, low: 0.3, speed: 0.95 };
+/** On the back: behind him (86° of it), from the hips up. */
+const SHIELD_BACK: PlateStance = { arc: 0.75, at: Math.PI, reach: 0.36, low: 0.55 };
+
 export const RIOT_SHIELD: ItemDef = {
   id: "riot-shield",
   name: "Riot shield",
-  category: "equipment",
+  category: "primary",
   tags: ["shield"],
   weight: 6,
-  runSpeed: 5,
-  drawTime: 0,
+  // A pistol's pace, before its stance's share (and the weight on the load).
+  runSpeed: 4.9,
+  drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: true,
   aim: "chest",
-  worn: {
-    slot: "arm",
-    // 0.4 s to bring it up (V, when it is down).
-    toggle: 0.4,
-    passive: {
-      // 110° in all, 0.45 m out, from 0.3 m (the shins) up; 650 hit points; a blast from the front at 40 %; 80 % speed.
-      block: { arc: 0.96, types: ["melee", "blade"], scale: 0, hp: 650, blast: 0.4, low: 0.3, reach: 0.45, speed: 0.8 },
-    },
-    raisedWith: ["secondary", "melee"],
-    on: true,
-    lowers: ["two-handed"],
-    gadget: BASH,
+  // Alt: swung from one stance to the other over 0.3 s (a toggle's channel, the hands busy).
+  alt: { kind: "toggle", what: "mode", time: 0.3 },
+  modes: [
+    { id: "front", label: "Shield up", tags: [], plate: SHIELD_FRONT },
+    { id: "aside", label: "Shield aside", tags: [], plate: SHIELD_ASIDE },
+  ],
+  shield: {
+    // 650 hit points; blades and fists land on it; a blast from its side at 40 %.
+    plate: { types: ["melee", "blade"], scale: 0, hp: 650, blast: 0.4 },
+    pair: "secondary",
+    back: SHIELD_BACK,
+    bash: BASH,
   },
+  // A bot keeps it in hand at any range (the pistol it holds with it fights: sim/bots.ts swings the plate aside to fire).
+  bot: { range: 8, fireRange: 60, burst: [1, 3], role: "fight" },
 };
 
 export const MELEE_ITEMS: readonly ItemDef[] = [MACHETE, CHAINSAW, RIOT_SHIELD];

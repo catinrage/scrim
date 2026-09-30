@@ -117,4 +117,10 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("rotor-blur", rgb(0.05, 0.052, 0.056), { spec: 0.35, gloss: 30, finish: "plain", clear: 0.82 }),
   mat("rotor-blade", rgb(0.045, 0.046, 0.05), { spec: 0.6, gloss: 44, finish: "polymer", clear: 0.45 }),
   mat("screen", rgb(0.02, 0.03, 0.04), { spec: 1.4, gloss: 120, finish: "emissive", glow: rgb(0.2, 0.42, 0.55) }),
+  // (Phase 8: the vehicles, client/looks/vehicles/) Body paint in the draw's colour (a livery — a pickup's faded blue,
+  // white or red, a technical's tan): near white, so the draw's colour is the paint's; it chips to primer grey.
+  mat("livery", rgb(0.94, 0.94, 0.94), { spec: 0.45, gloss: 32, finish: "livery", wear: 0.3, wearTo: rgb(0.36, 0.35, 0.33) }),
+  // A car's windows: dark tinted glass, a hard glint of the sky. (Its bright steel is "steel", its headlamps "light",
+  // its tail lamps "glow-red" — lit by the part's anim: light, brake.)
+  mat("auto-glass", rgb(0.02, 0.026, 0.032), { spec: 2.4, gloss: 190, finish: "glass", glow: rgb(0.07, 0.09, 0.12) }),
 ];

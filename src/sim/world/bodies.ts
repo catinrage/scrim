@@ -146,7 +146,9 @@ export function bodiesAlong(ctx: SimContext, x0: number, y0: number, z0: number,
     if (s) {
       if (!s.alive) continue;
       soldierShape.r = s.radius;
-      soldierShape.z1 = bodyTop(s);
+      // Its band: from where its feet stand (a gunner up in a hull's ring, Phase 8) to its stance's top above them.
+      soldierShape.z0 = s.lift;
+      soldierShape.z1 = s.lift + bodyTop(s);
       entered = segmentEnters(soldierShape, s.x, s.y, 0, x0, y0, z0, x1, y1, z1, pad, hit);
     } else {
       const e = ctx.world.get(id);
