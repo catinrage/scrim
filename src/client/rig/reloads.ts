@@ -245,14 +245,18 @@ export const pumpTravel = (t: number, at: number): number =>
 
 // ---------------------------------------------------------- after each shot
 
-/** Seconds after a shot a pump is worked (the Scattergun's look hears it at 0.3 s). */
+/**
+ * The keys after a shot are written for a gun that cycles in its style's CYCLE_REFERENCE (client/looks/cycle.ts); the
+ * rig plays them stretched by the gun's own cycle (`cycleScale`), as its look's cycle sound and casing are.
+ */
+/** Seconds after a shot a pump is worked (a look hears it 0.3 s after: its `cycleDelay`). */
 export const PUMP_AT = 0.2;
-/** Seconds after a shot a bolt is worked (the Longshot's look hears it at 0.5 s). */
+/** Seconds after a shot a bolt is worked (a look hears it 0.5 s after). */
 export const BOLT_AT = 0.32;
-/** How long a cycle keeps the hands busy (s), by its style. */
+/** How long a cycle keeps the hands busy (s, at its style's reference cycle), by its style. */
 export const CYCLE_TIME: Readonly<Record<CycleStyleId, number>> = { pump: PUMP_AT + 0.3, bolt: BOLT_AT + 0.58 };
 
-/** The pump or bolt the item `look` dresses works t seconds after a shot (null for guns that cycle themselves). */
+/** The pump or bolt the item `look` dresses works t seconds after a shot, at its style's reference (null for guns that cycle themselves). */
 export function shotCycle(look: ItemLook, t: number): ActionLayer | null {
   if (look.cycle === "pump") return { gun: { ...NO_OFFSET }, action: pumpTravel(t, PUMP_AT), mag: MAG_STATE.In, left: null, right: null };
   const g = anchorsOf(look.model);

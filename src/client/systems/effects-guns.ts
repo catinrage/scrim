@@ -19,7 +19,7 @@ import { ejectAnchor, magAnchor, muzzleAnchor, type Anchor } from "../rig/anchor
 import { ejectFromMount, mountMuzzle } from "./effects-mounts";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
-import { FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
+import { casingDelay, FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
 import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale } from "./effects-palette";
 
 /** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
@@ -134,8 +134,10 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   if (look.links && !mounted && e.burst % Math.max(1, look.links.every) === 0) ejectLink(fx, s, e.weapon, look.links);
   if (look.casing && mounted) ejectFromMount(fx, e, look);
   else if (look.casing && nth(every?.casing)) {
-    if (look.casing.delay <= 0) ejectCasing(fx, s, e.weapon, look);
-    else fx.after(look.casing.delay, () => {
+    // Thrown at once, or as the action is worked (as slow or as quick as the gun cycles: client/looks/cycle.ts).
+    const delay = casingDelay(item);
+    if (delay <= 0) ejectCasing(fx, s, e.weapon, look);
+    else fx.after(delay, () => {
       const now = ctx.sim.soldier(e.soldierId);
       if (now?.alive) ejectCasing(fx, now, e.weapon, look);
     });
