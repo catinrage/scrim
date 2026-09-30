@@ -1,12 +1,13 @@
 # Echo Strike — approved concept 02
 
 - File: echo-strike-logo-02.png
-- Dimensions: 1223 × 1286 pixels, RGBA PNG, true transparent background.
-- Verified PNG decode, alpha channel, transparent corners and artwork bounding box (21, 62)–(1165, 1256).
-- Artwork: approved angular ES monogram, amber echo arcs, ECHO / STRIKE wordmark.
+- Dimensions: 1254 × 1254 pixels, RGBA PNG, true transparent background.
+- Verified PNG decode, alpha channel and transparent corners.
+- Artwork: approved angular ES monogram and amber echo arcs; bottom wordmark removed for use as the game icon.
+- The previous full-logo file was replaced with the text-free icon at the user's request. echo-strike-icon-02.png contains the same image.
 - Generated with the built-in image generation tool from the approved concept sheet.
 - Raster master: use at native size or smaller; larger or vector exports require a separate master.
-- Gold lettering is optimized for dark backgrounds. Artwork has not been wired into the game.
+- Gold artwork is optimized for dark backgrounds. Artwork has not been wired into the game.
 
 ## Generation prompt
 
