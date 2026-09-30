@@ -112,7 +112,6 @@ export const NOVA_LOOK: ItemLook = {
   gun: { flash: 0.52, stretch: 1.3, light: 1.5, reach: 8, kick: 0.32, shake: 0.15, casing: { width: 0.036, stretch: 1.5, color: RED_HULL, delay: 0.32 }, mag: null, smoke: 4, tracer: 0.6, splash: SPLASH.shot, burst: { tongues: 4, spread: 0.34, size: 0.62 } },
   sound: NOVA_SOUND,
   icon: "nova",
-  rack: 2,
 };
 
 export const XM1014_LOOK: ItemLook = {
@@ -125,7 +124,6 @@ export const XM1014_LOOK: ItemLook = {
   gun: { flash: 0.48, stretch: 1.25, light: 1.3, reach: 7.5, kick: 0.24, shake: 0.1, casing: { width: 0.035, stretch: 1.5, color: BLACK_HULL, delay: 0 }, mag: null, smoke: 3, tracer: 0.55, splash: SPLASH.shot, burst: { tongues: 2, spread: 0.26, size: 0.55 } },
   sound: XM1014_SOUND,
   icon: "xm1014",
-  rack: 2,
 };
 
 export const SAWED_OFF_LOOK: ItemLook = {
@@ -140,7 +138,6 @@ export const SAWED_OFF_LOOK: ItemLook = {
   gun: { flash: 0.66, stretch: 1.05, light: 1.9, reach: 8.5, kick: 0.4, shake: 0.2, casing: { width: 0.036, stretch: 1.5, color: RED_HULL, delay: 0.32 }, mag: null, smoke: 6, tracer: 0.7, splash: SPLASH.heavy, burst: { tongues: 6, spread: 0.52, size: 0.7 } },
   sound: SAWED_OFF_SOUND,
   icon: "sawedoff",
-  rack: 2,
 };
 
 export const MAG7_LOOK: ItemLook = {
@@ -154,7 +151,6 @@ export const MAG7_LOOK: ItemLook = {
   gun: { flash: 0.55, stretch: 1.2, light: 1.6, reach: 8, kick: 0.34, shake: 0.16, casing: { width: 0.036, stretch: 1.5, color: GREEN_HULL, delay: 0.32 }, mag: { width: 0.048, stretch: 0.9 }, smoke: 4, tracer: 0.6, splash: SPLASH.shot, burst: { tongues: 4, spread: 0.3, size: 0.6 } },
   sound: MAG7_SOUND,
   icon: "mag7",
-  rack: 2,
 };
 
 export const SHOTGUNS_LOOKS: readonly ItemLook[] = [NOVA_LOOK, XM1014_LOOK, SAWED_OFF_LOOK, MAG7_LOOK];

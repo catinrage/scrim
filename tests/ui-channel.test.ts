@@ -50,10 +50,13 @@ describe("the status row", () => {
     applyStatus(sim, s, "gassed", 1, from);
     applyStatus(sim, s, "spotted", 1, from);
     const chips = statusChips(s);
-    expect(chips.map((c) => [c.id, c.label, Math.round(c.amount)])).toEqual([
+    expect(chips.map((c) => [c.id, c.label, c.stacks])).toEqual([
       ["bleeding", "Bleeding", 2],
-      ["gassed", "Gassed", 1],
+      ["gassed", "Gassed", 0],
     ]);
+    // A heal over time's amount is a rate, not stacks.
+    applyStatus(sim, s, "mending", 6, { ...from, hold: 3 });
+    expect(statusChips(s).find((c) => c.id === "mending")!.stacks).toBe(0);
     expect(chips[0]!.left).toBeCloseTo(20, 9);
     expect(chips[1]!.left).toBeCloseTo(statusLeft("gassed", 1, 1), 9);
     expect(statusLeft("gassed", 1, 1)).toBeCloseTo(3, 9);

@@ -8,7 +8,8 @@ import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
 import type { Soldier } from "../state";
 import { friendly, type Side } from "../teams/teams";
-import { LAYER } from "../world/entity";
+import { LAYER, type Entity } from "../world/entity";
+import { kindOf } from "../world/kinds";
 
 /** Who fires or swings: the soldier credited, and its team. */
 export type Shooter = Side;
@@ -20,7 +21,7 @@ export type Shooter = Side;
  * the world's hash under LAYER.Body) when given: the same list less what the
  * round or the blade cannot reach.
  */
-export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly number[]): Target[] {
+export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly number[], bands = false): Target[] {
   const st = ctx.state;
   const ff = st.rules.friendlyFire;
   const out: Target[] = [];
@@ -44,8 +45,19 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
   for (const id of near) {
     const d = ctx.world.get(id);
     if (d?.kind === DUMMY.id) dummy(d as DummyEntity);
+    else if (bands && d) banded(d, out);
   }
   return out;
+}
+
+/**
+ * An entity that is a body in a band of heights now (appended, Phase 5: a mine in the dirt, a tripwire's box on a
+ * wall) and takes blows: a target a round meets only at a height inside its band (Target.band).
+ */
+function banded(e: Entity, out: Target[]): void {
+  const kind = kindOf(e);
+  const shape = kind.damage ? kind.body?.(e) : null;
+  if (shape) out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, band: { z0: shape.z0, z1: shape.z1 } });
 }
 
 const found: number[] = [];
@@ -54,13 +66,14 @@ const found: number[] = [];
  * The bodies a shot from (x, y) along `center` can meet within `range`, its
  * rays fanning `spread` rad either side at most: those whose reach comes
  * within range × sin(spread) of the centre line (a scan of everyone less the
- * rest).
+ * rest) — and the bodies in a band of heights there (mines, tripwires: a
+ * round aimed at one strikes it).
  */
 export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: number; readonly y: number }, center: number, spread: number, range: number): Target[] {
   const { x, y } = shooter;
-  if (spread >= Math.PI / 2) return targetsFor(ctx, shooter, ctx.world.near(x, y, range, LAYER.Body, found));
+  if (spread >= Math.PI / 2) return targetsFor(ctx, shooter, ctx.world.near(x, y, range, LAYER.Body, found), true);
   const pad = range * Math.sin(spread);
-  return targetsFor(ctx, shooter, ctx.world.along(x, y, x + Math.cos(center) * range, y + Math.sin(center) * range, pad, LAYER.Body, found));
+  return targetsFor(ctx, shooter, ctx.world.along(x, y, x + Math.cos(center) * range, y + Math.sin(center) * range, pad, LAYER.Body, found), true);
 }
 
 /** Living soldiers other than the shooter: who can hear a bullet whizz by. */
@@ -70,9 +83,11 @@ export function listeners(ctx: SimContext, shooter: Shooter): Target[] {
   return out;
 }
 
-/** The body is still up: a living soldier, a dummy on its feet. */
+/** The body is still up: a living soldier, a dummy on its feet, an entity that is still a body (a mine not gone off). */
 export function standing(ctx: SimContext, t: Target): boolean {
   if (t.kind === "soldier") return ctx.state.soldiers.some((o) => o.id === t.id && o.alive);
-  const d = ctx.world.get(t.id) as DummyEntity | undefined;
-  return d !== undefined && d.resetTimer <= 0;
+  const e = ctx.world.get(t.id);
+  if (!e) return false;
+  if (e.kind === DUMMY.id) return (e as DummyEntity).resetTimer <= 0;
+  return (kindOf(e).body?.(e) ?? null) !== null;
 }

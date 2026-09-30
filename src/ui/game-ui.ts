@@ -182,6 +182,7 @@ export class GameUi {
     if (this.layer !== "none") this.padMenu(ctx);
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;
+    this.channel.update(dt);
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
     this.hud.status = sandboxStatus(ctx.settings);
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
@@ -235,7 +236,7 @@ export class GameUi {
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
-      this.channel.render(me, frame.alpha, ctx.paused ? 0 : frame.realDt);
+      this.channel.render(me, frame.alpha);
       this.statuses.render(statusChips(me));
       this.worn.render(me.alive ? wornChips(me) : []);
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);

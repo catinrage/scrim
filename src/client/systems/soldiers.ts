@@ -58,6 +58,8 @@ import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels } from "../barrels";
 import { modelRow } from "../looks/models";
+import { KitWorn, packKit } from "../kit-worn";
+import { swayOf } from "./status-fx";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
@@ -130,9 +132,13 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0 };
+  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0, kit: null };
   /** The guns' barrels as shown: their heat and their rotary barrels' turn (client/barrels.ts). */
   const barrels = new Barrels();
+  /** What each soldier wears, as drawn (client/kit-worn.ts: a mask, goggles, a bandage's wrap), and its scratch. */
+  const kitWorn = new KitWorn();
+  const kit = [0, 0, 0, 0];
+  const kitPacked = [0, 0, 0, 0];
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
@@ -178,6 +184,7 @@ export function soldierSystem(): ClientSystem {
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
     unsub.push(tracers.follow(ev));
+    unsub.push(kitWorn.follow((type, fn) => ev.on(type, fn)));
     publishPunches(punches);
     publishBarrels(barrels);
     on("spawn", (e) => {
@@ -200,7 +207,12 @@ export function soldierSystem(): ClientSystem {
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
-    on("busy", (e) => bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (soldier(e.soldierId) && held(soldier(e.soldierId)!)?.mode) ?? 0));
+    on("busy", (e) => {
+      const s = soldier(e.soldierId);
+      // Is the thing the channel is on switched on now (worn equipment coming off)?
+      const on = s?.busy?.ref !== undefined ? (s.items.find((it) => it.uid === s.busy!.ref)?.on ?? false) : false;
+      bodies.get(e.soldierId)?.rig.onBusy(t(), e.what, e.state, e.item, e.time, (s && held(s)?.mode) ?? 0, on);
+    });
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
     // A dummy's blows are its renderer's (renderers/dummy.ts).
@@ -336,6 +348,7 @@ export function soldierSystem(): ClientSystem {
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,
         mount: seated,
+        sway: up ? swayOf(s) : 0,
         shield: stepMeleeRig(b.melee, s).shield,
         shake: b.melee.shake,
       });
@@ -382,6 +395,7 @@ export function soldierSystem(): ClientSystem {
       look.held = 0;
       look.crouch = 0;
       look.spin = look.heat = look.worn = 0;
+      look.kit = null;
       drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
@@ -411,6 +425,7 @@ export function soldierSystem(): ClientSystem {
       look.spin = barrel?.angle ?? 0;
       look.heat = barrel?.heat ?? 0;
       look.worn = s.alive ? wornRow(s) : 0;
+      look.kit = packKit(kitWorn.pack(s, kit), kitPacked);
       drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }

@@ -18,6 +18,7 @@ import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
 import { MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
+import { BLAST_EXTRAS as BLAST_EXTRA_DEFS, BURN_LOOKS as BURN_LOOK_DEFS, DEPLOYABLE_ICONS, DEPLOYABLE_LOOKS, MINE_LOOKS as MINE_LOOK_DEFS, type BlastExtra, type BurnLook, type MineLook } from "./deployables/looks";
 import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS, EMPLACEMENT_PROJECTILE_LOOKS } from "./emplacements/looks";
 import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
@@ -45,6 +46,15 @@ ITEM_LOOKS.add(...EQUIPMENT_LOOKS);
 // appended (Phase 4 melee: client/looks/melee/)
 ICONS.add(...MELEE_ICONS);
 ITEM_LOOKS.add(...MELEE_LOOKS);
+// appended (Phase 5: the deployables, client/looks/deployables/)
+ICONS.add(...DEPLOYABLE_ICONS);
+ITEM_LOOKS.add(...DEPLOYABLE_LOOKS);
+/** How each mine looks where it lies (client/renderers/mine.ts), by its definition. */
+export const MINE_LOOKS = new Registry<MineLook>("mine look").add(...MINE_LOOK_DEFS);
+/** How something burning looks (a flare in the air: client/systems/flares.ts), by its area. */
+export const BURN_LOOKS = new Registry<BurnLook>("burn look").add(...BURN_LOOK_DEFS);
+/** What a deployable's blast adds to the stock one (client/systems/deployables-blasts.ts), by its item. */
+export const BLAST_EXTRAS = new Registry<BlastExtra>("blast extra").add(...BLAST_EXTRA_DEFS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
@@ -61,7 +71,7 @@ export function lookOf(item: string | null | undefined, mode?: number): ItemLook
   if (!made) {
     const id = ITEMS.find(look.id)?.modes?.[mode]?.id;
     const m = id === undefined ? undefined : look.modes.find((x) => x.mode === id);
-    made = m ? deepFreeze({ ...look, model: m.model ?? look.model, fire: m.fire ?? look.fire, gun: m.gun ?? look.gun, sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound }) : look;
+    made = m ? deepFreeze({ ...look, model: m.model ?? look.model, fire: m.fire ?? look.fire, gun: m.gun ?? look.gun, sound: m.shot ? { ...look.sound, shot: m.shot } : look.sound, icon: m.icon ?? look.icon }) : look;
     IN_MODE.set(key, made);
   }
   return made;
@@ -108,5 +118,7 @@ export const FALLBACK_ITEM = "carbine";
 export const CLOUD_CANISTER = "smoke";
 
 export { FIRE_STYLES, type FireStyle } from "./fire-styles";
+export { casingDelay, casingLandDelay, cycleScale, cycleSoundDelay, CYCLE_REFERENCE } from "./cycle";
 export { FLASH_ASSIST_ICON, WORLD_ICON } from "./icons";
 export type * from "./types";
+export type { BlastExtra, BurnLook, MineLook } from "./deployables/looks";

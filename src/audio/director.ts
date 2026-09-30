@@ -38,6 +38,7 @@ import { realDelay, RepeatGate, TickClock } from "./timing";
 import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
+import { StatusSounds } from "./status-sounds";
 import { EngineLoops } from "./engine-loops";
 import { lookOf, strikesOnAndOn } from "../client/looks";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
@@ -83,6 +84,9 @@ export class AudioDirector implements CueWorld {
   readonly weather = new WeatherSound(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
+  /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
+  readonly statusSounds = new StatusSounds();
+  private readonly playCue = (cue: Cue): void => void this.play(cue);
   /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
   readonly engines = new EngineLoops(this.core);
   /** Context time of the last frame (the loops' quiet timers). */
@@ -272,6 +276,7 @@ export class AudioDirector implements CueWorld {
   }
 
   private reset(): void {
+    this.statusSounds.clear();
     this.core.stopAll();
     this.spins.stopAll();
     this.engines.stopAll();
@@ -322,6 +327,8 @@ export class AudioDirector implements CueWorld {
     const dt = Math.min(0.1, Math.max(0, now - this.lastFrame));
     this.lastFrame = now;
     this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
+    // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
+    if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
     this.engines.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, engineVoiceOf);
   }
 

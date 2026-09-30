@@ -107,7 +107,10 @@ export interface GunLook {
   /** Camera kick back along the shot (m) and shake trauma, for the local player. */
   readonly kick: number;
   readonly shake: number;
-  /** Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt). */
+  /**
+   * Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt: at its cycle style's
+   * reference cycle, stretched by the gun's own — client/looks/cycle.ts).
+   */
   readonly casing: { readonly width: number; readonly stretch: number; readonly color: RGB; readonly delay: number } | null;
   /** Magazine dropped on a reload (half-width, stretch; appended: its albedo, a dark steel one's when absent), or null (shells). */
   readonly mag: { readonly width: number; readonly stretch: number; readonly color?: RGB } | null;
@@ -182,7 +185,10 @@ export interface ShotVoice {
 export interface SoundLook {
   /** Its shot (guns). */
   readonly shot?: ShotVoice;
-  /** The action it works after each shot, heard `cycleDelay` s after it. */
+  /**
+   * The action it works after each shot, heard `cycleDelay` s after it — at its style's reference cycle: a gun that
+   * cycles slower or quicker is heard later or sooner (client/looks/cycle.ts), as its hands and casing are.
+   */
   readonly cycle?: CycleStyleId;
   readonly cycleDelay?: number;
   /** Its casings (none when absent), landing `casingDelay` s after the shot. */
@@ -391,11 +397,6 @@ export interface ItemLook {
   readonly icon: IconId;
   /** A short label for a belt's chip on the HUD ("HE"); its name when absent. */
   readonly short?: string;
-  /**
-   * Deprecated, read by nothing: which gun a weapon rack's shader painted on it before racks showed their gun's own
-   * model (P7c: client/renderers/pickup.ts). It goes once the gun tracks that still set it have landed.
-   */
-  readonly rack?: number;
   // appended (Phase 3: guns with modes)
   /** What its modes change (ItemDef.modes, by the mode's id): a suppressor screwed on or off. */
   readonly modes?: readonly ModeLook[];
@@ -426,11 +427,20 @@ export interface ItemLook {
   readonly shield?: ShieldLook;
 }
 
-/** How a channel on an item is named on the channel bar. */
+/**
+ * How the hands work a channel on an item (client/rig/kit-hands.ts; Phase 6): the roll wound round the left forearm
+ * (`wrap`: it leaves the wrap on the arm, client/kit-worn.ts), a case opened low in front (`case`), a crate set down on
+ * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`).
+ */
+export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow";
+
+/** How a channel on an item is named on the channel bar, and how the hands work it. */
 export interface ChannelLook {
   readonly label: string;
   /** A worn toggle taking it off (absent: `label` either way). */
   readonly off?: string;
+  /** How the hands work it (absent: they hold still). */
+  readonly hands?: ChannelHandsId;
 }
 
 /**
@@ -447,6 +457,9 @@ export interface ModeLook {
   readonly gun?: GunLook;
   /** Its shot's voice. */
   readonly shot?: ShotVoice;
+  // appended (the Arsenal polish)
+  /** Its icon in this mode (the HUD shows the one in hand: a USP-S or an M4A1-S bare, without its can). */
+  readonly icon?: IconId;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

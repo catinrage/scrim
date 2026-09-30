@@ -48,17 +48,17 @@ describe("the shotguns' numbers (CS2's, in the Scattergun's terms)", () => {
     }
   });
 
-  test("pellets × damage, rate, magazine, reload, draw, speed and weight", () => {
+  test("pellets × damage, rate, magazine, reload, draw, speed (CS2's units through content/arsenal/cs2.ts) and weight", () => {
     const row = (id: string) => {
       const d = ITEMS.get(id);
       const f = fireOfDef(id);
       const r = reloadOf(d);
       return [f.pellets, f.damage, f.trigger.rpm, f.trigger.press, d.ammo!.magazine, d.ammo!.reserve, r.kind, r.kind === "shell" ? r.perShell : r.kind === "mag" ? r.time : 0, d.drawTime, d.runSpeed, d.weight];
     };
-    expect(row("nova")).toEqual([9, 13, 68, "hold", 8, 32, "shell", 0.5, 0.9, 4.4, 3.5]);
-    expect(row("xm1014")).toEqual([6, 16, 171, "hold", 7, 32, "shell", 0.45, 1.0, 4.3, 3.8]);
-    expect(row("sawedoff")).toEqual([8, 18, 71, "hold", 7, 32, "shell", 0.55, 0.8, 4.2, 2.8]);
-    expect(row("mag7")).toEqual([8, 15, 71, "hold", 5, 32, "mag", 2.5, 0.95, 4.5, 4.0]);
+    expect(row("nova")).toEqual([9, 13, 68, "hold", 8, 32, "shell", 0.5, 0.9, 4.64, 3.5]);
+    expect(row("xm1014")).toEqual([6, 16, 171, "hold", 7, 32, "shell", 0.45, 1.0, 4.58, 3.8]);
+    expect(row("sawedoff")).toEqual([8, 18, 71, "hold", 7, 32, "shell", 0.55, 0.8, 4.52, 2.8]);
+    expect(row("mag7")).toEqual([8, 15, 71, "hold", 5, 32, "mag", 2.5, 0.95, 4.7, 4.0]);
   });
 
   test("full damage to the falloff start, then it falls away fast", () => {

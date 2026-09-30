@@ -197,7 +197,9 @@ describe("the gadget", () => {
     const usp = stand(Math.PI, -1.1, 0);
     arm(usp.sim, usp.bearer, "usp-s");
     usp.bearer.drawTimer = 0;
-    const log2 = runTicks(usp.sim, 90, (i) => new Map([[usp.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    // Its screw-off channel runs its time (the USP-S's toggle), then the mode has changed.
+    const screw = (ITEMS.get("usp-s").alt as { time: number }).time;
+    const log2 = runTicks(usp.sim, Math.ceil(screw * 64) + 4, (i) => new Map([[usp.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
     expect(of(log2, "melee")).toHaveLength(0);
     expect(of(log2, "busy")[0]).toMatchObject({ what: "toggle", item: "usp-s", state: "start" });
     expect(held(usp.bearer)!.mode).toBe(1);

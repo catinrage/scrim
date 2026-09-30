@@ -65,6 +65,9 @@ export interface RigInput {
    * and the right — its own item stays unseen (`inHand` null). Absent: its own hands.
    */
   mount?: MountHands | null;
+  // appended (P7d: status looks)
+  /** How far it sways, dazed (rad: client/systems/status-fx.ts swayOf); 0 or absent: steady. */
+  sway?: number;
   // appended (Phase 4: melee)
   /**
    * A riot shield it carries (rig/shield-arm.ts): 1 held up in front (the sim's raised shield), 0 slung on the back;

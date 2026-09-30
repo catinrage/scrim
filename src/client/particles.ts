@@ -20,9 +20,17 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * (emissive), cooling from white-hot to a sooty red as it fades (its colour's
  * red channel is its brightness); CarvedSmoke: a smoke cloud's own puff (the
  * Smoke look), cut where bullets and blasts carved holes through the cloud
- * (the frame's uCarve holes, feedback round).
+ * (the frame's uCarve holes, feedback round); Gas: a toxic cloud's wisp
+ * (foundation P5: a low, flat, wispy haze whose fine lumps flow on the wind
+ * and turn, lit per vertex as smoke is); Flames: a slice of a burning pool's
+ * flames at one height (blue: its height's share of the flames'); Fuel: a
+ * burning pool's fuel, a sheet of flame on the ground. Both are emissive and
+ * in world space (a layer's quads make one sheet): red is the brightness,
+ * green the heat at the root (1: white-hot), alpha how fully it burns. Core:
+ * a burning core of its own colour (a flare's; HDR), sputtering at its rim,
+ * emissive; alpha is how white-hot its heart is.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

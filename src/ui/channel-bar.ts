@@ -119,17 +119,21 @@ export class ChannelBar {
     this.off = on("busy", (e) => this.onBusy(e));
   }
 
-  /** The dial for the local soldier `me` this frame (`alpha`: the frame's share of the next tick), aged by `dt` real s. */
-  render(me: Soldier | undefined, alpha: number, dt: number): void {
+  /** Age a finished or broken dial by `dt` real seconds (every frame, drawn or not: GameUi.update). */
+  update(dt: number): void {
+    if (this.phase !== "done" && this.phase !== "broken") return;
+    this.fade += dt;
+    if (this.fade >= (this.phase === "done" ? DONE_HOLD : BROKEN_HOLD)) this.phase = "idle";
+  }
+
+  /** The dial for the local soldier `me` this frame (`alpha`: the frame's share of the next tick). */
+  render(me: Soldier | undefined, alpha: number): void {
     const m = me ? channelOf(me, alpha) : null;
     if (m) {
       this.phase = "running";
       this.fade = 0;
       this.show(m.label, m.icon, m.progress, `${m.left.toFixed(1)}`);
-    } else if (this.phase === "done" || this.phase === "broken") {
-      this.fade += dt;
-      if (this.fade >= (this.phase === "done" ? DONE_HOLD : BROKEN_HOLD)) this.phase = "idle";
-    } else {
+    } else if (this.phase === "running") {
       this.phase = "idle";
     }
     this.root.dataset.phase = this.phase;

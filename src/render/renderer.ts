@@ -115,6 +115,8 @@ export class Renderer implements ProgramRegistry {
   renderScale = 1;
   /** Bloom levels drawn (graphics quality; 1..BLOOM_LEVELS): fewer, a tighter glow. */
   bloomLevels = BLOOM_LEVELS;
+  /** The bloom's bright pass this frame (PostParams.bloomThreshold: 1, lower under night vision). */
+  private bloomThreshold = 1;
   /** Per-pass GPU timings (debug; off by default and free when off): `__echo.ext.perf`. */
   readonly timer: GpuTimer;
   /** Debug (perf experiments): entity shaders not to draw. */
@@ -314,7 +316,8 @@ export class Renderer implements ProgramRegistry {
       this.captureAfterimage();
     }
 
-    // 7. Shock distortion + bloom.
+    // 7. Shock distortion + bloom (night vision lowers the bright pass: lights bloom hard through the tube).
+    this.bloomThreshold = view.post.bloomThreshold ?? 1;
     timer.begin("shock");
     gl.bindVertexArray(this.emptyVao);
     this.shockTarget.bind();
@@ -340,6 +343,8 @@ export class Renderer implements ProgramRegistry {
       .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)
       .f4("uPost5", p.scopeRadius, p.scopeX, p.scopeY, p.scopeBlur ?? 0)
       .f4("uPost6", p.scopeFromX ?? 0.5, p.scopeFromY ?? 0.5, p.scopeLane ?? 0, 0)
+      .f4("uPost7", p.nv ?? 0, p.mask ?? 0, p.burn ?? 0, p.gas ?? 0)
+      .f4("uPost8", p.bleed ?? 0, p.nvFlare ?? 0, 0, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
@@ -489,7 +494,7 @@ export class Renderer implements ProgramRegistry {
       this.bloomDown
         .use()
         .f2("uTexel", 1 / src.width, 1 / src.height)
-        .f("uThreshold", 1.0)
+        .f("uThreshold", this.bloomThreshold)
         .i("uPrefilter", i === 0 ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       src = dst;

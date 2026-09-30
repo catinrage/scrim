@@ -20,6 +20,8 @@ export const ACTOR_DEFS: readonly ActorDef[] = [
     id: DEFAULT_ACTOR,
     name: "Soldier",
     radius: SOLDIER_RADIUS,
+    // 0.8 m apart centre to centre: the drawn soldier and its gun are wider than its 0.3 m body, and pressed any closer two look as if they pass through each other.
+    crowdRadius: 0.4,
     hp: MAX_HP,
     profile: "soldier",
     speed: 1,
