@@ -34,6 +34,7 @@ import type { BeamContact, ItemInstance } from "./inventory";
 import { runSpeedOf } from "./scoped-speed";
 import { movingFactor } from "./spread";
 import { shotTargets } from "./targets";
+import { spendRound } from "./reload";
 import { pullTrigger } from "./trigger";
 import type { BeamAction, ItemDef } from "./types";
 import { mountOf, type Wielder } from "./wielder";
@@ -100,7 +101,8 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
   h.shotCount++;
   // The hands fired this tick (the bots' burst clock, the rig).
   h.sinceShot = 0;
-  item.mag--;
+  // A unit of its cell, as a round leaves a magazine (none under the sandbox's "No reloads": sim/items/reload.ts).
+  spendRound(ctx.state.rules, item);
   const c = contactOf(ctx, item);
   const angle = w.aim + wanderOf(ctx, w, def, action);
   const z = w.muzzleZ;
