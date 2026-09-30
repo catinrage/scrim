@@ -19,7 +19,7 @@ bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 
 URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=dust-yard` (the
 first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` (the bots' skill, default Normal),
-`?solid=0` (soldiers pass through each other); game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch),
+`?solid=0` (soldiers pass through each other), `?noreload=1` (magazines never run dry); game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch),
 with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&limit=10`. Both open on the
 Dust Yard arena (`&map=dust-valley` for the big valley).
 
@@ -48,7 +48,7 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard (kills · assists · deaths) |
 | `M` | Radar zoom: near, far, the whole map |
-| `F1` or `` ` `` | Sandbox panel: time of day, weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, armour, the game mode (Sandbox, Team Deathmatch, Deathmatch: another reopens the yard in it), bots (add/remove, AI, hold fire), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
+| `F1` or `` ` `` | Sandbox panel: time of day and **moonlight** (0 %: a truly dark night — only lamps, lights, fires and flashes show the world, and past a few metres only a lit soldier is seen, by bots too), weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, **no reloads**, armour, the game mode (Sandbox, Team Deathmatch, Deathmatch: another reopens the yard in it), bots (add/remove, AI, hold fire, **take control**: click any soldier, enemy or ally, or pick one from the list — the body you leave is a bot until "Back to Player"), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
 
 A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches.

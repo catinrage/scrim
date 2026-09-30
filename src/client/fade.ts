@@ -20,6 +20,8 @@ export const FADE = {
   restart: { from: 1, seconds: 0.7 },
   /** The local player respawns: a short dip while the camera jumps. */
   respawn: { from: 0.85, seconds: 0.45 },
+  /** The player takes control of another soldier (the sandbox's): a quick dip as the camera cuts to it. */
+  control: { from: 0.75, seconds: 0.35 },
 } as const satisfies Record<string, FadeCut>;
 
 export class ScreenFade {

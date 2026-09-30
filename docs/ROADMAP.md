@@ -194,6 +194,20 @@ run in parallel.
   `bun tools/crowd.ts`)
 - [ ] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
   finding): clip it at walls like the rest of a blast, and tone it down
+- [x] Moonlight (F1 › Light, 0–100 %, default today's night): scales the moon and the night sky's ambient (the day
+  untouched, dusk and dawn blend; a faint starlight at 0, where lamps, flashlights, fires, flares and flashes carry
+  the world; night vision amplifies a moonless night back to a full moon's picture). Fair: `rules.gloom` makes a
+  dark-sight rule for everyone — bots, team sight, the fog of war — past 5 m on a moonless night (10 m at half) a
+  soldier is seen only while lit (its flashlight, a muzzle flash, burning, a lamp's pool, a flare's or fire's light,
+  someone's beam); night vision sees in the dark (`sim/dark-sight.ts`, `Soldier.lit`)
+  ([sandbox-moonlight](../tests/sandbox-moonlight.test.ts))
+- [x] Take control of any soldier (F1 › Bots › Take control): click a soldier on screen, enemy or ally, or pick one
+  from the list; the body left becomes its team's bot, and everything local follows the new one — camera, HUD, radar
+  and team sight, fog of war, name tags, kill feed, audio; "Back to <your name>" returns (`Sim.takeControl`, a
+  sandbox action that moves the bot brain; `ui/take-control.ts`) ([sandbox-control](../tests/sandbox-control.test.ts))
+- [x] No reloads (F1 › Rules, `?noreload=1`): magazines never run dry — a shot, a launch, a laser's cell, a
+  chainsaw's fuel spend nothing (`spendRound`), heat and spin still apply
+  ([sandbox-noreload](../tests/sandbox-noreload.test.ts))
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout

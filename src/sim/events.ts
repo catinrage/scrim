@@ -492,6 +492,12 @@ export interface SimEventMap {
    * ground: `by` who brought it down, -1 none), "gone" (a wreck or a drone left lying cleared away). Where it is.
    */
   drone: { droneId: number; def: string; pilotId: number; what: string; by: number; x: number; y: number; z: number; projectileId?: number };
+  // appended (the sandbox tools: take control of another soldier, Sim.takeControl)
+  /**
+   * A sandbox action moved the bot brain: soldier `soldierId` takes the player's commands now (its brain gone), and
+   * `fromId`, the body the player left, is its team's bot (a fresh brain).
+   */
+  control: { soldierId: number; fromId: number };
 }
 
 export type SimEventType = keyof SimEventMap;

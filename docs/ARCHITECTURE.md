@@ -178,7 +178,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   emits nothing), `give` (an item into a living soldier's inventory, raised as a pickup is: the give-weapon picker;
   emits `give`, then `drop` / `switch` as they happen; foundation P3b), `refill` (the Give panel's "Refill ammo":
   every carried magazine and reserve full, a used-up belt kind back to one — `items/inventory.ts` `restock`; emits
-  nothing, as `setSkin`) — are the only writes other tracks may make
+  nothing, as `setSkin`), `takeControl(fromId, toId)` (the sandbox tools: the player takes bot `toId`'s body — its
+  brain goes — and `fromId` becomes its team's bot with a fresh brain; emits `control`, which the Game follows by
+  moving `localId`; `homeId` stays the player's own) — are the only writes other tracks may make
   (the ui panel, the Game dressing the player). Their events reach handlers at once; the log drops them at the next
   `step()`.
 - **Determinism:** fixed `TICK_DT = 1/64`; randomness only from `state.rng` (`nextRandom`) or stateless
@@ -240,7 +242,12 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   bot's, `BOT_DIFFICULTIES` id, "normal"), `teamBotDifficulty` (per team over it, for a mode) and `solidSoldiers` (on:
   living soldiers keep their personal spaces apart — `ActorDef.crowdRadius`, 0.8 m between two soldiers, while walls,
   props, cover and rounds meet the 0.3 m body — slide round each other and overlaps are eased apart,
-  `sim/separate.ts`; off: they pass through).
+  `sim/separate.ts`; off: they pass through). Appended in the sandbox tools: `gloom` (the client's, from the hour and
+  the moonlight: `client/sky.ts` `gloomAt`) — **dark sight** (`sim/dark-sight.ts`): past `DARK_SIGHT.near` / gloom a
+  soldier is seen only while `Soldier.lit` (judged once a tick before team sight: its flashlight, a muzzle flash not
+  suppressed, a glowing status, an area's `light`, a lamp's pool, someone's beam), by bots, team sight and the fog of
+  war alike (`Visibility.canSeeSoldier(x, y, eyeZ, id)`); a `Passive.darkSight` worn on (night vision) sees in the
+  dark — and `noReloads` (`items/reload.ts` `spendRound`, the one place a firing spends a round: nothing spent).
 - **One 2.5D line rule** (`traceLine` in `sim/hitscan.ts`, PLAN §3 "Scale"): a line from (x0, y0, z0) climbing
   `rise` m per m is blocked by a solid tile only where its height inside that tile is below the tile's top (off the
   map: always); a falling line meets a low block's top (`LineHit.nz` 1), anything else a face. Bullets and pellets

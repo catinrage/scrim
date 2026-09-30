@@ -1,7 +1,7 @@
 /**
  * The sandbox's "No reloads" (F1 › Rules; `?noreload=1`; SimRules.noReloads):
  * firing never lowers the magazine — a shot, a shotgun's round of pellets, a
- * launch, a chainsaw's fuel (sim/items/reload.ts `spendRound`, the one place a
+ * launch, a laser's cell, a chainsaw's fuel (sim/items/reload.ts `spendRound`, the one place a
  * firing spends one) — so no reload is ever needed or triggered, while the
  * heat, the spin and the charge still apply. Off by default.
  */
@@ -76,6 +76,17 @@ describe("no reloads", () => {
     expect(of(log, "overheat").map((e) => e.locked)).toEqual([true]);
     expect(held(s)!.locked).toBe(true);
     expect(item.mag).toBe(mag);
+  });
+
+  test("the laser rifle's cell follows the same rule", () => {
+    const { sim, s, item } = shooter("laser-rifle", true);
+    const cell = item.mag;
+    const log = hold(sim, s.id, FIRE, 1);
+    expect(of(log, "beam").length).toBeGreaterThan(10);
+    expect(item.mag).toBe(cell);
+    const off = shooter("laser-rifle", false);
+    hold(off.sim, off.s.id, FIRE, 1);
+    expect(off.item.mag).toBeLessThan(cell);
   });
 
   test("the chainsaw's fuel follows the same rule", () => {
