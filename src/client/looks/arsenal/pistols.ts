@@ -77,12 +77,15 @@ export const USP_LOOK = pistol("usp-s", shots({ flash: 0.09, stretch: 0.7, light
   toggle: "suppressor",
   sound: { ...PISTOL_SOUND, shot: USP_SUPPRESSED_SHOT, toggle: "suppressor" },
   modes: [
+    { mode: "suppressed", channel: "Fitting suppressor" },
     {
       mode: "bare",
+      channel: "Removing suppressor",
       model: "usp-s-bare",
       fire: "gun",
       gun: shots({ flash: 0.3, stretch: 1.25, light: 0.9, reach: 5.5, kick: 0.075, shake: 0.032, casing: { width: 0.025, stretch: 0.92 }, mag: { width: 0.04, stretch: 0.95 } }),
       shot: USP_BARE_SHOT,
+      icon: "usp-s-bare",
     },
   ],
 });

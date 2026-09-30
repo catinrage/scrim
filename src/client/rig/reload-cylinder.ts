@@ -7,8 +7,10 @@
  * and the palm slaps the ejector (the empties fall: the effects' `dump` at
  * magOut); the muzzle goes down while the hand fetches a speedloader (the
  * model's held magazine, MAG_STATE.InHand) and seats it; the cylinder is
- * flicked shut, the gun comes back level. The model's cylinder hides while it
- * is swung out (anim mag: MAG_STATE.Out).
+ * flicked shut, the gun comes back level. The model's cylinder swings out on
+ * its crane as the thumb pushes it and back in as it is flicked shut (anim
+ * crane: the layer's `crane`, 0 shut .. 1 out), turned to the left of the
+ * frame where the off hand works it.
  */
 import { MAG_STATE } from "./body";
 import type { WeaponGeometry } from "./holds";
@@ -21,6 +23,8 @@ export interface CylinderKeys {
   readonly right: HandKeys;
   readonly mag: NumKeys;
   readonly action: NumKeys;
+  /** A revolver's crane swung out (0 shut .. 1 out); none for the reloads that share these keys' shape. */
+  readonly crane?: NumKeys;
 }
 
 const POUCH = onBody(0.13, -0.13, 1.03);
@@ -78,5 +82,12 @@ export function cylinderReloadKeys(g: WeaponGeometry): CylinderKeys {
     [0.62, MAG_STATE.Out],
     [0.8, MAG_STATE.In],
   ];
-  return { gun: { forward: tilt(-0.1), right: tilt(-0.05), up: tilt(0.02), yaw, pitch }, left, right: [], mag, action: [] };
+  // The thumb swings the cylinder out as the hand comes to it; it stays out through the loading; flicked shut.
+  const crane: NumKeys = [
+    [0.05, 0],
+    [0.11, 1],
+    [0.775, 1],
+    [0.81, 0],
+  ];
+  return { gun: { forward: tilt(-0.1), right: tilt(-0.05), up: tilt(0.02), yaw, pitch }, left, right: [], mag, action: [], crane };
 }

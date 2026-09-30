@@ -28,6 +28,7 @@
  */
 import type { ItemDef, ItemMode } from "../../items/types";
 import { falloff, speed } from "./cs2";
+import { SUPPRESSOR_TIME } from "./suppressor";
 
 /**
  * A recoil pattern of `n` rounds through its key points `[round, offset (rad)]`
@@ -138,14 +139,16 @@ export const M4A4: ItemDef = {
 /**
  * The M4A1-S's suppressor (CS2's): on by default — its first mode, tagged
  * "silenced" (the looks, the bots' hearing) —; Alt screws it off or on over
- * 1.6 s (a channel: the hands do nothing else meanwhile). Bare, its rounds fall
+ * 1.5 s (./suppressor.ts: the USP-S's time too; a channel: the hands do
+ * nothing else meanwhile). Bare, its rounds fall
  * off sooner, its cone opens wider and it kicks harder.
  */
 const M4A1S_MODES: readonly ItemMode[] = [
-  { id: "suppressed", tags: ["silenced"] },
+  { id: "suppressed", tags: ["silenced"], label: "Suppressor on" },
   {
     id: "bare",
     tags: [],
+    label: "Suppressor off",
     fire: {
       falloff: falloff(0.97),
       spread: { base: 0.0042, moving: 0.09, perShot: 0.0125, max: 0.09, recovery: 0.3 },
@@ -199,7 +202,7 @@ export const M4A1S: ItemDef = {
     tracerEvery: 4,
     armourPierce: 0.7,
   },
-  alt: { kind: "toggle", what: "mode", time: 1.6 },
+  alt: { kind: "toggle", what: "mode", time: SUPPRESSOR_TIME },
   modes: M4A1S_MODES,
   bot: { range: 24, fireRange: 62, burst: [3, 6], role: "fight" },
 };
@@ -252,9 +255,10 @@ export const GALIL: ItemDef = {
  * 0.06 s apart, the next burst a third of a second on.
  */
 const FAMAS_MODES: readonly ItemMode[] = [
-  { id: "auto", tags: [] },
+  { id: "auto", tags: [], label: "Auto" },
   {
     id: "burst",
+    label: "Burst",
     fire: {
       trigger: { press: "burst", rpm: 180, burst: { count: 3, rpm: 1000 } },
       spread: { base: 0.004, moving: 0.095, perShot: 0.0055, max: 0.06, recovery: 0.3 },

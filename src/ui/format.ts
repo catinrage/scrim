@@ -8,8 +8,7 @@
 import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier, type ItemInstance } from "../sim/items/inventory";
-import { modeOf } from "../sim/items/modes";
+import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
@@ -24,10 +23,10 @@ import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 /** A belt chip's label: its look's short one ("HE"), else the item's name. */
 export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
 
-/** The icon of what is in hand (its look's; null: nothing, or an item without a look). */
+/** The icon of what is in hand, in the mode it is in (its look's; null: nothing, or an item without a look). */
 export function heldIcon(s: Carrier): IconId | null {
   const it = held(s);
-  return it ? (lookOf(it.def)?.icon ?? null) : null;
+  return it ? (lookOf(it.def, it.mode)?.icon ?? null) : null;
 }
 
 /** Keys 1–4 (today's slots: the primary, the sidearm, the knife, the grenades) are always on the strip, dimmed when empty; 5–7 only while they hold something. */
@@ -103,17 +102,26 @@ export interface HudModel {
   /** It has overheated: it fires nothing until it has cooled (the bar burns red). */
   overheated: boolean;
   // appended (Phase 3: guns with modes)
-  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Bare"); "" when not. */
+  /** The mode of what is in hand, when it has more than one (a fire selector's "Burst", a suppressor's "Suppressor off"); "" when not. */
   mode: string;
+  // appended (the Arsenal polish: the spin gauge)
+  /** How far what is in hand has spun up, 0..1 (sim/items/spin.ts: a minigun's barrels, a saw's revs), or -1: it does not spin. */
+  spin: number;
 }
 
-/** An item's mode as the HUD names it: its id, capitalised ("burst" → "Burst"); "" for an item with one mode or none. */
+/** What the HUD calls mode `index` of `def` (the chip, the callout): its label, else its id capitalised ("burst" → "Burst"). */
+export function modeName(def: ItemDef, index: number): string {
+  const mode = def.modes?.[index];
+  if (!mode) return "";
+  return mode.label ?? mode.id.charAt(0).toUpperCase() + mode.id.slice(1);
+}
+
+/** The mode of what is in hand as the HUD's chip names it ("Burst", "Suppressor off"); "" for an item with one mode or none. */
 export function modeLabel(s: Carrier): string {
   const it = held(s);
-  const modes = it ? ITEMS.get(it.def).modes : undefined;
-  if (!it || !modes || modes.length < 2) return "";
-  const id = modes[it.mode]?.id ?? "";
-  return id.charAt(0).toUpperCase() + id.slice(1);
+  const def = it ? ITEMS.get(it.def) : undefined;
+  if (!it || !def?.modes || def.modes.length < 2) return "";
+  return modeName(def, it.mode);
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
@@ -176,12 +184,6 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
   return out;
 }
 
-/** An item's name, and the mode it is in when its modes are labelled ("Glock-18 · Burst"). */
-export function nameInMode(def: ItemDef, item: Pick<ItemInstance, "mode"> | null): string {
-  const label = modeOf(def, item)?.label;
-  return label ? `${def.name} · ${label}` : def.name;
-}
-
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   const item = heldItem(s);
@@ -197,13 +199,15 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
     weapon: heldIcon(s),
-    weaponName: nameInMode(def, item),
+    // The mode it is in has a chip of its own after the name (`mode`).
+    weaponName: def.name,
     slot: handCategory(s),
     hasAmmo,
     mag,
     magSize,
     reserve,
-    ammo: ammoState(mag, magSize, reserve, hasAmmo),
+    // A cell that charges itself and never reloads (the portal gun's): no reload to ask for.
+    ammo: def.ammo?.regen !== undefined && def.ammo.reload.kind === "none" ? "ok" : ammoState(mag, magSize, reserve, hasAmmo),
     reload: reloadProgress(s),
     strip: stripOf(s, rules),
     belts: beltsOf(s, rules),
@@ -214,6 +218,7 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     heat: item && def.heat ? item.heat : -1,
     overheated: !!item && item.locked,
     mode: modeLabel(s),
+    spin: item && def.spin ? item.spin : -1,
   };
 }
 
@@ -224,8 +229,8 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, reload: -1 };
 }
 
 /**

@@ -188,8 +188,10 @@ run in parallel.
   another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
   bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
   squeezes eased apart a step a tick instead of popping, and bots steer round a soldier they are closing on —
-  `avoid`, keeping right head-on — before giving way; 5 v 5 for 3 × 3 min on each map: held up by a soldier never on
-  Dust Valley, 6 times on Dust Yard, the longest 1.1 s: `bun tools/crowd.ts`)
+  `avoid`, keeping right head-on — before giving way; then a personal space: soldiers keep 0.8 m apart, the actor's
+  `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
+  for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
+  `bun tools/crowd.ts`)
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
@@ -258,7 +260,7 @@ run in parallel.
     scores to 25 or 10 minutes, respawns, the end banner, the next match after an intermission) and **Deathmatch**
     (`?mode=dm`: everyone on their own, spawns away from the others, a leaderboard, first to 15) (foundation §5.2 P6b;
     scenarios `modes-tdm`, `modes-dm`)
-- [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
+- [x] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
     its offset, reload and cycle styles, fire style, the gun's flash, casing, kick and exit wound, the grenade's
@@ -283,6 +285,17 @@ run in parallel.
     footprints cast along the sun, and a smoke grenade's canister lies under its cloud as it came to rest; what flies
     without a model is a plain shell. The effects keep the arc, the trails and the glints. Scenarios `renderers`,
     `renderers-perf` (foundation §5.2 P7c, with the recipe for drawing a new entity kind)
+  - [x] P7d Status looks and the shared channel bar: each status looks, sounds and shows as its look says
+    (`STATUS_LOOKS`, `client/looks/status-looks.ts`) — burning: flames licking up the body, smoke and embers off it,
+    a flickering light round it, the crackle, a hot flickering edge on the local screen; bleeding: drips that land as
+    blood and a trail of drops behind a body on the move, the heart thudding at low health, the edges throbbing red
+    with it; gassed: a sickly haze round the body, a cough, and on screen a yellow-green cast, a blur and tears;
+    mending: a soft green ring and motes; dazed: the body reeling; blinded and deafened as they were — and a HUD row
+    of their icons over the health, each ringed by its time left (a wound's stacks beside it). One channel dial for
+    every channelled action (`ui/channel-bar.ts`, read from `Soldier.busy`: a mine or a defusal shows by itself): an
+    amber ring round the item's icon under the soldier, the action's name and the seconds left, a flare when done,
+    red with why when broken ("Moved — hold still", "Hit — interrupted") (foundation §5.2 P7d; scenarios
+    `equipment-status`, `equipment-kit`)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)
@@ -304,15 +317,15 @@ run in parallel.
 
 ### Phase 3 — Guns (CS2-style arsenal)
 - [x] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver — CS2's
-  damage, rates, magazines, reloads, draw and run speeds (4.9 m/s; the Deagle 4.75, the R8 4.6), calibres (9 mm,
+  damage, rates, magazines, reloads, draw and run speeds (4.88 m/s; the Deagle 4.76, the R8 4.64), calibres (9 mm,
   .45, .357 SIG, 5.7, .50 AE, .44 Magnum), range modifiers as falloff per 10 m, its armour penetration
   (`armourPierce`: through kevlar the Five-SeveN and the Tec-9 kill in four body rounds, a Glock in eight). A body's
-  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 12 m and two body hits to
-  35 m; the R8 (86, falloff 0.95) one centre hit to 22 m, but its hammer comes back for 0.4 s before each aimed round
+  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 10 m and two body hits to
+  27 m; the R8 (86, falloff 0.92) one centre hit to 15 m, but its hammer comes back for 0.4 s before each aimed round
   (a charge that goes off as it fills, the model's hammer drawn back with it, its click) — Alt fans it, a round a
   quarter second, wide and wild. The USP-S kills in three body rounds to any range, suppressed (a spark of a flash, no
   light, a faint tracer, a cough 10 dB under a Glock, bots hear it within 10 m); Alt screws its can off or on over
-  1.2 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
+  1.5 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
   kicking; drawn without the can, dropped without it). The Glock's selector on Alt (bursts of three at 1100 rpm, a
   half-second's rest). The CZ75-Auto sprays twelve in 1.2 s; the Tec-9 spams, steady on the move. Every pistol a
   learnable recoil pattern with seeded jitter and the Sidearm's spam penalty (`perShot` bloom); bot hints. Models of
@@ -323,7 +336,7 @@ run in parallel.
   fluted steel cylinder ahead of the hand, top rail and walnut grip. Each its own flash, kick, brass (the 5.7's
   long and pale; none from the R8, whose cylinder reload — muzzle up, swung out, the eight empties spilling, a
   speedloader, snapped shut — dumps them) and voice (the Five-SeveN's whip, the Tec-9's crackle, the Deagle's boom,
-  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: "Glock-18 · Burst"). The looks follow
+  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: the chip after the name, "BURST"). The looks follow
   a gun's mode (`ItemLook.modes`, `lookOf(item, mode)`: shots say theirs) — the M4A1-S uses them too
   ([arsenal-pistols](../tests/arsenal-pistols.test.ts),
   [arsenal-pistols-mechanics](../tests/arsenal-pistols-mechanics.test.ts),
@@ -363,7 +376,7 @@ run in parallel.
   Each a learnable sway a magazine long (`sway`: the climb of CS2's sprays as a drift, then its swings; the AK's the
   widest, the M4A1-S's the softest) with seeded jitter; first-shot accuracy in CS2's order. The FAMAS's selector on
   Alt (three-round bursts, tight); the SG 553 and the AUG scope on Alt; the M4A1-S suppressed as it comes (a faint
-  trace, bots hear it within 10 m) and its can screwed off or on over 1.6 s (bare: an M4's flash and bark, less
+  trace, bots hear it within 10 m) and its can screwed off or on over 1.5 s (bare: an M4's flash and bark, less
   reach, more kick; drawn without the can). Bot hints (the AK's bursts short, the scoped rifles opening fire from
   78 m). Models of parts: the AK's walnut, stamped receiver and banana magazine, the M4A4's quad rail, foregrip and A2
   sight, the M4A1-S's slim handguard and long can, the Galil's skeleton stock, bent handle and sight tower, the
@@ -374,9 +387,9 @@ run in parallel.
   scenarios `arsenal-rifles`, `arsenal-rifles-perf`: the entities pass 0.35 ms at play zoom with six rifles in hand
   and twelve on the floor, as with the Carbine's port)
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
-  and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
-  the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
-  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
+  and speeds; two scope levels each. The AWP (115, .338, 4.4 m/s, 6.5 kg) kills unarmoured through the centre at
+  any range and through the body to 110 m, a graze does not; the SSG 08 (88, .308, 4.76 m/s, forgiving on the move)
+  through the centre out to 35 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
   (`armourPierce`): the AWP's 97.5 % still kills through the body, the SSG 08 and the auto-snipers take two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
   half its speed scoped, the auto-snipers 0.56, the SSG 08 all of it; running scoped still spoils the aim. Bolt-actions work their bolt (a light one and a heavy one: `cycleTone`) and
   reload by it; the G3's reload ends in the HK slap far forward on its cocking tube. Long flashes, bright tracers,
@@ -412,18 +425,55 @@ run in parallel.
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
   silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
   (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
-- [ ] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
-  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, snipers and shotguns moved onto it); guns lying on
-  rippled sand rest on it (today they sink into the ripples and look bent); the HUD icon follows the gun's mode (the
-  M4A1-S bare); `ItemLook.rack` removed; the R8's cylinder turns per shot and swings out on a reload; bolt and pump
-  timings per gun; the two suppressors screw on in the same time
+- [x] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
+  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, the snipers and the shotguns' speeds moved onto it: the
+  AWP 4.4 m/s, a pistol 4.88; every gun held to CS2's numbers through it); guns lying on rippled sand rest on it, crisp:
+  the heat haze (the noon shimmer, a fire's, a blast's) shimmers the ground only — the shock pass keeps it apart from
+  the rings, and the scene's alpha is the coverage of what is drawn over the world, so guns, bodies, grenades and
+  props stay still and whole; the HUD icon follows the gun's mode (`ModeLook.icon`: the USP-S and the M4A1-S bare);
+  `ItemLook.rack` removed; the R8's cylinder turns a chamber a shot (with the hammer, or just after a fanned shot:
+  `client/barrels.ts`) and swings out on its crane in a reload (the atlas's `crane` channel, `ModelDef.crane`); bolt
+  and pump timings per gun, from its cycle (`client/looks/cycle.ts`: the AWP's heavy bolt, the SSG 08's quicker one, a
+  Nova's pump, their sounds and casings in time with the hands); the two suppressors screw on in the same 1.5 s; a
+  spin gauge beside the heat bar for anything that spins up (the M134); a gun's mode change called out under the
+  crosshair with its icon ("BURST", "SUPPRESSOR OFF": `ui/mode-callout.ts`), every mode labelled and the HUD's chip
+  its label, the can's channel named on the dial ("Removing suppressor"), a firmer selector click and a can turning
+  on its thread ([arsenal-cs2](../tests/arsenal-cs2.test.ts), [looks-mode-icons](../tests/looks-mode-icons.test.ts),
+  [looks-cycle](../tests/looks-cycle.test.ts), [arsenal-r8-cylinder](../tests/arsenal-r8-cylinder.test.ts),
+  [ui-mode-callout](../tests/ui-mode-callout.test.ts))
 
 ### Phase 4 — Melee and special weapons
-- [ ] Machete · chainsaw (continuous, revving)
+- [x] Machete · chainsaw (continuous, revving) — data (`content/melee.ts`) and the melee behaviour, no per-id code.
+  The **machete** slashes a 120° arc 1.35 m past a body's edge and cleaves (every body in it: `MeleeAction.cleave`),
+  55 of the new `blade` damage type, which bleeds (0.02 stacks a point); Alt raises it (a 0.3 s wind-up: a committed
+  channel, `windup`) and chops straight ahead for 90 and a daze. The **chainsaw** revs up under the throttle (spin,
+  fed by its tank: `SpinDef.fuel`) and then cuts everything within 1.2 m every 1/16 s through the trigger gate (6 a
+  pulse of `blade`: ~96 a second, bleeding), a unit of fuel a pulse (100 in the tank, 6 s of cutting; a reload
+  refuels it from a gas can); 7 kg, 4.35 m/s, it turns at 3.2 rad/s (`ItemDef.turnRate`), and bots hear it from 55 m
+  (`MeleeAction.heard`); bots take it up within 7 m of a foe and charge in revving (`BotHints.charge`). Looks: the
+  machete's blackened latin blade and walnut grip, a bright band streaming off its edge as it swings, the chop raised
+  over the head; the chainsaw's orange two-stroke with its chain running round the bar (the `chain` animation channel,
+  driven through barrels.ts), low in both hands, the arms buzzing with it, blue-grey exhaust, sparks off walls, a
+  spray and red mist off bodies, the can over its cap as it refuels. Sounds: the machete's shing, sweep, chop and wet
+  hits; the saw's engine loop (a putter idling, a howl and the chain's scream under throttle, bogging and chattering
+  as it bites: `audio/engine-loops.ts`) ([sim-melee](../tests/sim-melee.test.ts), scenario `melee`)
 - [ ] Laser rifle (beam, heat, burns, light)
 - [ ] Flamethrower (stream, burning, fire patches)
 - [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
-- [ ] Riot shield (blocks bullets from the front, pistol only, bash)
+- [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)
+  and up while a pistol, a blade or nothing is in hand (a rifle, a grenade or both hands on a chainsaw sling it on
+  the back; it comes up again with the pistol). Up, it is a plate 0.45 m out covering 110° of the facing, from the
+  shins (0.3 m) to the top of the body standing and all of a crouched one: rounds meet it in their line under the one
+  line rule and stop on it (`plateAlong`: the tracer ends on the plate), blades and fists from the front land on it,
+  a blast from the front gets 40 % through, everything from the flanks gets through. It takes 650 and shatters (the
+  `block` event, `broke`). V raises it, then bashes (a 7.5 m/s shove and a daze); right click bashes too with a pistol
+  that has no second function of its own (a P250, a Desert Eagle) or bare hands — a Glock keeps its selector, a USP-S
+  its suppressor. Up, its bearer moves at 80 %. Bots behind one fight with their pistol and walk straight in. Looks:
+  clear polycarbonate leaning back in the off hand (its face and "RIOT" stencil read from above), a black rubber rim,
+  a viewport; a splat or a star crack left on the plate where each round struck, sparks and a puff off it, shards
+  when it breaks; the arm on its grip, the pistol past its edge, the plate thrust out in a bash. Sounds: rounds'
+  thunk and ping, a shell's spatter, a blade's scrape, the crack and crash of it breaking, the bash, its straps as it
+  comes up ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
 
 ### Phase 5 — Explosives, throwables, deployables
 - [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
@@ -431,7 +481,24 @@ run in parallel.
 - [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
 
 ### Phase 6 — Equipment and consumables
-- [ ] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode)
+- [x] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode) — as data on P3c's mechanics
+  (`content/items-equipment.ts`): the **bandage** (key 7, hold Fire 2 s: bleeding stops, 10 hp back; the left forearm
+  held across, the roll wound round it in three turns, a white wrap left on the arm till the next life; the paper's
+  rip), the **medkit** (4 s: 50 hp over 6 s as `mending`, ends bleeding and burning; the case low in front, the
+  dressings to the chest and thigh; its zip and clasp) — a run or a hit breaks either (`ChannelBreaks`: a bleeding
+  soldier's own pulses do not) —; the **ammo box** (key 6, 1.2 s down on one knee: an olive can set on the floor at
+  the cursor; its crate, open with the belts of brass inside, tops up every friend who walks up to it — magazines and
+  spare rounds — six times, then lies empty; `sim/supply/`, `RESTOCKS` the hook for a mortar pit's shells); the **gas
+  mask** (`X`, 0.9 s: pulled on over the face with the off hand, the gun dipped; blocks `gassed`; its snout and filter
+  drum on the soldier, and for the wearer the view through its two eyes, fogging a little with each breath, the breath
+  heard through the filter); **night vision** (`N`, 0.5 s: tipped down from the brow; a 150 s battery recharging while
+  off; the goggles on the soldier, their lenses glowing green by night) with a real post mode — the scene's light
+  through an image intensifier (the dark lifted, contrast kept), green phosphor, grain and scintillation heavier in
+  the dark, the tube's round field, lights blooming hard, a green flare as it warms up — and a flash through it whiting
+  out 1.6× deeper and longer. Models, icons, sounds (`audio/synth-equipment.ts`); the F1 Give lists them. Bots
+  bandage, heal, drop their box for a friend short of rounds, pull the mask on in gas and wear goggles at night
+  (`sim/bot-kit.ts`) (foundation §4 Phase 6 and §5.2 P7d; tests `sim-equipment`, `sim-bot-kit`, `ui-channel`,
+  `kit-worn`, `audio-status-sounds`; scenarios `equipment`, `equipment-kit`, `-status`, `-nv`, `-mask`, `-perf`)
 
 ### Phase 7 — Emplacements and drone
 - [x] Mounted machine gun nests (E to man, arc, overheat; bots can man them) — the seat and mount framework

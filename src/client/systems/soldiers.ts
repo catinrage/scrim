@@ -61,6 +61,7 @@ import { Barrels, publishBarrels } from "../barrels";
 import { modelRow } from "../looks/models";
 import { KitWorn, packKit } from "../kit-worn";
 import { swayOf } from "./status-fx";
+import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -101,6 +102,8 @@ interface Body {
   mode: number;
   /** Fallen: where it lies as the fog of war judges it (world, rig/fallen.ts lyingPoint). */
   lie: { x: number; y: number };
+  /** Its riot shield, its chainsaw's shake and chain (Phase 4: systems/melee-rig.ts). */
+  melee: MeleeRig;
   /** Standing up in a hull's ring (a gunner's `lift`): its pose raised, kept (rig/lift.ts). */
   lifted: LivePose | null;
 }
@@ -170,7 +173,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, lifted: null };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null };
       bodies.set(s.id, b);
     }
     return b;
@@ -204,7 +207,8 @@ export function soldierSystem(): ClientSystem {
     });
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
     on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
-    on("melee", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy));
+    // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
+    on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {
       const s = soldier(e.soldierId);
@@ -354,6 +358,10 @@ export function soldierSystem(): ClientSystem {
         crouch: s.alive ? interp.z : 0,
         mount: seated,
         sway: up ? swayOf(s) : 0,
+        // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
+        empty: s.alive && s.reloadStage === "idle" && (held(s)?.mag ?? 1) === 0,
+        shield: stepMeleeRig(b.melee, s).shield,
+        shake: b.melee.shake,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);

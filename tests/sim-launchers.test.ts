@@ -131,10 +131,24 @@ describe("the RPG-7", () => {
     expect(of(log, "death")[0]).toMatchObject({ victimId: target.id, killerId: s.id, source: RPG7.id });
   });
 
-  test("before it arms (9 m) it is a dud: it strikes, tumbles and lies there, no blast", () => {
+  test("it blows up on whatever it strikes past its 2 m arming: a wall 3, 6 or 20 m off", () => {
+    for (const dist of [3, 6, 20]) {
+      const sim = yard();
+      // The east wall's face is at x 60.
+      const s = addAt(sim, 60 - dist, 9.5);
+      arm(sim, s, RPG7.id);
+      const log = fire(sim, s.id, 1.5);
+      const boom = of(log, "explode")[0];
+      expect({ dist, went: boom !== undefined }).toEqual({ dist, went: true });
+      expect(boom!.x).toBeGreaterThan(59.9);
+      expect(boom!.x).toBeLessThan(60);
+      expect(flying(sim)).toHaveLength(0);
+    }
+  });
+
+  test("point-blank (a wall 1 m off) it has not armed: a dud that drops at the wall, no blast", () => {
     const sim = yard();
-    // 5 m in front of the wall block at x 10.
-    const s = addAt(sim, 5.2, 9.5);
+    const s = addAt(sim, 9, 9.5);
     arm(sim, s, RPG7.id);
     const log = fire(sim, s.id, 2);
     expect(of(log, "explode")).toHaveLength(0);
@@ -143,17 +157,38 @@ describe("the RPG-7", () => {
     expect(dud.armed).toBe(false);
     expect(dud.x).toBeLessThan(10);
     expect(dud.resting).toBe(true);
+    expect(s.hp).toBe(100);
   });
 
-  test("an unarmed rocket that hits a body drops at its feet: nobody hurt", () => {
+  test("point-blank into a body it drops at its feet: nobody hurt; a step further it blows up", () => {
     const sim = yard();
     const s = addAt(sim, 5.5, 5.5);
-    const target = addAt(sim, 10.5, 5.5, { team: 1 });
+    const target = addAt(sim, 6.9, 5.5, { team: 1 });
     arm(sim, s, RPG7.id);
     const log = fire(sim, s.id, 1.5);
     expect(of(log, "explode")).toHaveLength(0);
     expect(target.hp).toBe(100);
-    expect(flying(sim)[0]!.x).toBeLessThan(10.5);
+    expect(flying(sim)[0]!.x).toBeLessThan(6.9);
+    const sim2 = yard();
+    const s2 = addAt(sim2, 5.5, 5.5);
+    const t2 = addAt(sim2, 9.5, 5.5, { team: 1 });
+    arm(sim2, s2, RPG7.id);
+    expect(of(fire(sim2, s2.id, 1.5), "explode")).toHaveLength(1);
+    expect(t2.alive).toBe(false);
+  });
+
+  test("fired level at chest height it flies true: nothing strikes the floor within 30 m, whatever its wobble", () => {
+    const W = 120;
+    const H = 30;
+    const open = parseMap({ id: "test-open", name: "Open", map: Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (x === 0 || y === 0 || x === W - 1 || y === H - 1 ? "H" : x === 2 && y === 2 ? "A" : ".")).join("")) });
+    const sim = new Sim(open, { seed: 2 });
+    // Twelve rockets (twelve wobble phases), one from each of twelve soldiers in a column, all fired east at once.
+    const shooters = Array.from({ length: 12 }, (_, k) => addAt(sim, 3.5, 3.5 + k * 2));
+    for (const s of shooters) arm(sim, s, RPG7.id);
+    const log = runTicks(sim, Math.round(1 / TICK_DT), (i) => new Map(shooters.map((s) => [s.id, cmd({ aimAngle: 0, aimDist: 15, buttons: i === 0 ? BUTTON.Fire : 0 })])));
+    for (const boom of of(log, "explode")) expect(boom.x).toBeGreaterThan(3.5 + 30);
+    for (const b of of(log, "bounce")) expect(b.x).toBeGreaterThan(3.5 + 30);
+    for (const p of flying(sim)) expect(p.z).toBeGreaterThan(0.3);
   });
 
   test("with nothing in its way it self-destructs after 4.5 s", () => {
@@ -222,6 +257,26 @@ describe("the M32", () => {
     const round = flying(sim)[0]!;
     // Half way it is well above the muzzle.
     expect(round.z).toBeGreaterThan(2.5);
+  });
+
+  test("past its 5 m arming every impact bursts: a wall 6, 10 or 20 m off, a body", () => {
+    for (const dist of [6, 10, 20]) {
+      const sim = yard();
+      const s = addAt(sim, 60 - dist, 9.5);
+      arm(sim, s, M32.id);
+      // Aimed past the wall: the low arc comes down into its face.
+      const boom = of(fire(sim, s.id, 3, 0, dist + 6), "explode")[0];
+      expect({ dist, went: boom !== undefined }).toEqual({ dist, went: true });
+      expect(boom!.x).toBeLessThan(60);
+      expect(boom!.x).toBeGreaterThan(59.9);
+    }
+    const sim = yard();
+    const s = addAt(sim, 5.5, 5.5);
+    const target = addAt(sim, 13.5, 5.5, { team: 1 });
+    arm(sim, s, M32.id);
+    const log = fire(sim, s.id, 2, 0, 8);
+    expect(of(log, "explode")).toHaveLength(1);
+    expect(target.hp).toBeLessThan(100);
   });
 
   test("before it arms (5 m) a round is a dud that bounces off harmlessly", () => {

@@ -2,34 +2,22 @@
  * How bots get about (PLAN §4 "patrol: walk between points using A*"): an A*
  * path over the tiles (sim/pathfinding.ts, from Sonic Sense) to a goal,
  * followed point by point, cutting corners where the straight line is clear
- * for a body; the patrol points of a map; and getting unstuck — a bot that
- * wants to move but has not made progress for NAV.stuckTime sidesteps and
- * plans again.
+ * for a body; the patrol points of a map. Getting round the soldiers in the
+ * way — steering, getting unstuck, giving way — is sim/bot-traffic.ts.
  *
  * Bots walk the tiles a soldier can stand on: floor, minus the tiles taken by
  * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy.
- *
- * Bodies that move are not in the plan, so two soldiers can meet where only
- * one fits. Soldiers are solid (`rules.solidSoldiers`, sim/separate.ts), so
- * a bot finding its way steers round a soldier it is closing on before they
- * touch (`avoid`: past the side it is already on, keeping right of one dead
- * ahead, so two meeting head-on pass each other). A stuck bot with a body in
- * front gives way — backs off the way it came, or wherever there is room away
- * from that body (at the elbow of a corridor straight back is a wall) —
- * unless that body is a bot of higher id that is pushing too (the lower id
- * goes first, so two bots never both back off for ever). A bot stuck
- * NAV.giveUp times on the way to one goal gives the goal up (`navigate`
- * fails: patrol picks another point, search ends).
+ * A bot stuck NAV.giveUp times on the way to one goal gives the goal up
+ * (`navigate` fails: patrol picks another point, search ends).
  */
 import type { Vec2 } from "../core/math";
 import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
-import { nextRandom } from "./random";
 import type { CircleObstacle } from "./collision";
 import type { BotBrain, Soldier } from "./state";
-import { SOLDIER_RADIUS, TICK_DT } from "./types";
+import { SOLDIER_RADIUS } from "./types";
 
 export const NAV = {
   /** Within this of its goal a bot has arrived (m). */
@@ -61,7 +49,7 @@ export const NAV = {
   /** A* gives up after expanding this many tiles, or a quarter of a bigger map's (Dust Valley: 6,144). */
   searchNodes: 4000,
   // appended (solid soldiers: local avoidance, `avoid`)
-  /** A soldier this far ahead (m, centre to centre), closing, and within touching (plus `avoidMargin`) of its line, is steered round. */
+  /** A soldier this far ahead (m, centre to centre), closing, and within their spacing (plus `avoidMargin`) of its line, is steered round. */
   avoidAhead: 1.5,
   avoidMargin: 0.15,
   /** Closing slower than this (m/s), it is followed, not passed. */
@@ -70,6 +58,17 @@ export const NAV = {
   avoidTurn: 1.2,
   /** A side step needs room for a body this far along it (m). */
   avoidRoom: 0.5,
+  // appended (solid soldiers' spacing: right of way by passing places, sim/bot-traffic.ts)
+  /** How far back (tiles) a bot looks for a passing place when two push against each other. */
+  passLook: 12,
+  /** A soldier that held a bot up and is moving off out of its way within this (m, beyond their spacing and `touch`): the way is opening. */
+  clearing: 1,
+  /** Giving way: back off NAV.yieldTime for every this many tiles to the passing place, up to this many times as long. */
+  yieldTiles: 4,
+  yieldMost: 3,
+  /** A step back or aside that has not got this far (m) in this long (s) has run into a wall: it ends. */
+  stallDist: 0.1,
+  stallTime: 0.2,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -200,134 +199,6 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
   return true;
 }
 
-/**
- * The move a bot makes this tick given the one it wants: a sidestep (or
- * backing off) while one is running; otherwise, if it has tried to move
- * without progress for too long, get out of the way — give way to a body in
- * front (`giveWay`: back the way it came, where there is room), or sidestep a
- * wall (half back, half to a random side) — and plan again.
- *
- * Right of way: a bot pinned against a bot of higher id that pushes too
- * keeps going (for up to NAV.patience), since the other gives way — unless
- * that bot is backing off into it, giving way to someone else: then it
- * gives way too, so a queue in a narrow passage unwinds. Being stuck counts
- * toward giving the goal up, except when giving way to a bot that is on its
- * way (it will clear the passage).
- */
-export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my: number): Vec2 {
-  if (b.dodgeTimer > 0) {
-    b.dodgeTimer = Math.max(0, b.dodgeTimer - TICK_DT);
-    return { x: b.dodgeX, y: b.dodgeY };
-  }
-  // Finding its way (not fighting, not blind), it steers round a soldier it is about to walk into.
-  const want = b.mode === "patrol" || b.mode === "search" ? avoid(ctx, s, mx, my) : { x: mx, y: my };
-  if ((mx === 0 && my === 0) || Math.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stuckDist) {
-    b.anchorX = s.x;
-    b.anchorY = s.y;
-    b.stuckTimer = 0;
-    return want;
-  }
-  b.stuckTimer += TICK_DT;
-  if (b.stuckTimer < NAV.bodyStuckTime) return want;
-  const o = blockerAhead(ctx, s, mx, my);
-  const ob = o?.bot ?? null;
-  const pushing = ob !== null && (ob.stuckTimer > 0 || ob.dodgeTimer > 0);
-  // A bot backing off into this one (giving way to someone else) needs room: pass it on down the line.
-  const backingIn = ob !== null && ob.dodgeTimer > 0 && ob.dodgeX * -mx + ob.dodgeY * -my > 0;
-  if (o && pushing && !backingIn && o.id > s.id && b.stuckTimer < NAV.patience) return want;
-  if (!o && b.stuckTimer < NAV.stuckTime) return want;
-  b.stuckTimer = 0;
-  if (!pushing) b.stuckCount++;
-  let dx: number;
-  let dy: number;
-  if (o) {
-    [dx, dy] = giveWay(ctx.map, s, o, mx, my);
-    b.dodgeTimer = NAV.yieldTime;
-  } else {
-    const side = nextRandom(ctx.state) < 0.5 ? 1 : -1;
-    dx = -0.5 * mx - my * side;
-    dy = -0.5 * my + mx * side;
-    b.dodgeTimer = NAV.dodgeTime;
-  }
-  const len = Math.hypot(dx, dy) || 1;
-  b.dodgeX = dx / len;
-  b.dodgeY = dy / len;
-  b.strafe = b.strafe === 1 ? -1 : 1;
-  replan(b);
-  return { x: b.dodgeX, y: b.dodgeY };
-}
-
-/**
- * Local avoidance (solid soldiers): the move (mx, my), bent round the nearest living soldier ahead that the bot is
- * closing on and would brush — to the side it is already offset to, or right of one dead ahead (two meeting head-on
- * both keep right) — harder the nearer and the more head-on, if there is room that way; as it was otherwise.
- */
-export function avoid(ctx: SimContext, s: Soldier, mx: number, my: number): Vec2 {
-  const len = Math.hypot(mx, my);
-  if (len < 1e-9 || !ctx.state.rules.solidSoldiers) return { x: mx, y: my };
-  const ux = mx / len;
-  const uy = my / len;
-  // Its right hand (x right, y down): the way u turns clockwise on the screen.
-  const rx = -uy;
-  const ry = ux;
-  let push = 0;
-  let nearest = Infinity;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive) continue;
-    const dx = o.x - s.x;
-    const dy = o.y - s.y;
-    const ahead = dx * ux + dy * uy;
-    if (ahead <= 0 || ahead > NAV.avoidAhead || ahead >= nearest) continue;
-    const side = dx * rx + dy * ry;
-    const clear = s.radius + o.radius + NAV.avoidMargin;
-    if (Math.abs(side) >= clear) continue;
-    if ((s.vx - o.vx) * ux + (s.vy - o.vy) * uy < NAV.avoidClosing) continue;
-    nearest = ahead;
-    // Away from the side it is on (dead ahead: to the right), harder the nearer and the more in the way.
-    const away = side > 1e-6 ? -1 : 1;
-    push = away * NAV.avoidTurn * (1 - ahead / NAV.avoidAhead) * (1 - Math.abs(side) / clear);
-  }
-  if (push === 0) return { x: mx, y: my };
-  const vx = ux + rx * push;
-  const vy = uy + ry * push;
-  const v = Math.hypot(vx, vy);
-  const sx = Math.sign(push) * rx;
-  const sy = Math.sign(push) * ry;
-  if (!roomFor(ctx.map, s.x + sx * NAV.avoidRoom, s.y + sy * NAV.avoidRoom)) return { x: mx, y: my };
-  return { x: (vx / v) * len, y: (vy / v) * len };
-}
-
-/** Turns tried when giving way, from straight back: 45°, 90° and 135° either side. */
-const YIELD_TURNS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 4);
-
-/**
- * Which way to give way to the body `o` in front: straight back the way the
- * bot was heading (-m: along a corridor, out of a doorway) if a body has room
- * there, else the nearest turn from it that has room and does not lead
- * toward `o`, turning away from `o` first (at a corridor's elbow straight
- * back is a wall; back along the other leg is the way out). Straight back if
- * nothing has room.
- */
-function giveWay(map: GameMap, s: Soldier, o: Soldier, mx: number, my: number): [number, number] {
-  const ox = o.x - s.x;
-  const oy = o.y - s.y;
-  const od = Math.hypot(ox, oy) || 1;
-  // Turn first to the side away from the body: the sign of (−m) × (o − s).
-  const away = mx * oy - my * ox > 0 ? 1 : -1;
-  for (const turn of YIELD_TURNS) {
-    for (const side of turn === 0 ? [1] : [away, -away]) {
-      const a = Math.atan2(-my, -mx) + side * turn;
-      const dx = Math.cos(a);
-      const dy = Math.sin(a);
-      if ((dx * ox + dy * oy) / od > 0.5) continue;
-      if (roomFor(map, s.x + dx * NAV.yieldRoom * 0.5, s.y + dy * NAV.yieldRoom * 0.5) && roomFor(map, s.x + dx * NAV.yieldRoom, s.y + dy * NAV.yieldRoom)) {
-        return [dx, dy];
-      }
-    }
-  }
-  return [-mx, -my];
-}
-
 /** A body could stand at (x, y): no solid tile, blocking prop or dummy overlapping it (touching is fine). */
 export function roomFor(map: GameMap, x: number, y: number): boolean {
   const r = SOLDIER_RADIUS - 0.02;
@@ -341,21 +212,4 @@ export function roomFor(map: GameMap, x: number, y: number): boolean {
   }
   for (const o of navObstacles(map)) if (Math.hypot(x - o.x, y - o.y) < o.r + r) return false;
   return true;
-}
-
-/** The nearest living soldier touching `s` and ahead of the way it wants to go (none when soldiers pass through each other). */
-function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Soldier | null {
-  if (!ctx.state.rules.solidSoldiers) return null;
-  let best: Soldier | null = null;
-  let bestD = Infinity;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive) continue;
-    const dx = o.x - s.x;
-    const dy = o.y - s.y;
-    const d = Math.hypot(dx, dy);
-    if (d > s.radius + o.radius + NAV.touch || d >= bestD || dx * mx + dy * my <= 0) continue;
-    best = o;
-    bestD = d;
-  }
-  return best;
 }

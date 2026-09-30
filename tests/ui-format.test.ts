@@ -183,6 +183,41 @@ describe("HUD view model", () => {
     expect(hudModel(s, sim.rules)).toMatchObject({ hasAmmo: true, mag: 7, magSize: 10 });
   });
 
+  test("the spin gauge: only for what spins up (any SpinDef: the M134, a test item), its spin as it is; kept while down", () => {
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = addAt(sim, 5, 4);
+    expect(hudModel(s, sim.rules).spin).toBe(-1);
+    const gun = armWith(sim.state, s, "m134");
+    expect(hudModel(s, sim.rules)).toMatchObject({ spin: 0, heat: 0 });
+    // Alt spins it up without firing (0.7 s to full): the gauge climbs to 1 and holds there.
+    const seen: number[] = [];
+    for (let i = 0; i < 64; i++) {
+      hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), 1 / 64);
+      seen.push(hudModel(s, sim.rules).spin);
+    }
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]!);
+    expect(seen[10]!).toBeGreaterThan(0);
+    expect(seen[10]!).toBeLessThan(1);
+    expect(seen.at(-1)).toBe(1);
+    expect(hudModel(s, sim.rules).spin).toBe(gun.spin);
+    // Let go, it runs down.
+    hold(sim, s.id, cmd(), 0.3);
+    const down = hudModel(s, sim.rules).spin;
+    expect(down).toBeGreaterThan(0);
+    expect(down).toBeLessThan(1);
+    // Any item that spins shows it, heat or not (a test item: a spin and nothing else).
+    const SPINNER: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-spin", name: "Test spinner", spin: { up: 0.5, down: 1, by: "alt" } };
+    if (!ITEMS.has(SPINNER.id)) ITEMS.add(SPINNER);
+    const spinner = armWith(sim.state, s, SPINNER.id);
+    spinner.spin = 0.25;
+    expect(hudModel(s, sim.rules)).toMatchObject({ spin: 0.25, heat: -1 });
+    // Down, the gauge shows what the gun in hand showed last.
+    const alive = hudModel(s, sim.rules);
+    s.alive = false;
+    fling(s);
+    expect(heldWhileDown(hudModel(s, sim.rules), alive).spin).toBe(0.25);
+  });
+
   test("reload progress climbs from 0 to 1 through the magazine stages", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);

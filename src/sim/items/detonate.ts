@@ -18,7 +18,8 @@ export const detonateBehaviour: ActionBehaviour<DetonateAction> = {
   use(ctx, w, _item, def, action) {
     const kind = entityKinds()[action.entity];
     if (!kind?.detonate) throw new Error(`Entity kind "${action.entity}" cannot be detonated (a detonate action names a kind that can)`);
-    const mine = ctx.world.all(kind).filter((e) => e.owner === w.id);
+    // Only what waits for a detonator (a satchel lying there, not a grenade of the same kind in flight).
+    const mine = ctx.world.all(kind).filter((e) => e.owner === w.id && (kind.detonable?.(e) ?? true));
     ctx.emit("detonate", { soldierId: w.id, item: def.id, kind: kind.id, count: mine.length });
     for (const e of mine) if (!e.dead) kind.detonate(ctx, e, w.id);
     return false;

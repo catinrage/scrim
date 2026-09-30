@@ -38,20 +38,24 @@ const SIDE = {
   y: SHIELD_PLATE.centre + Math.cos(SHIELD_PLATE.bend) * SHIELD_PLATE.side,
 } as const;
 
-/** A stroke of the stencil on the face: half width `w` (across), half height `h`, at (y, z); rolled `roll` (a diagonal). */
+/**
+ * A stroke of the stencil on the face: half width `w` (across), half height `h`, at (y, z); rolled `roll` (a
+ * diagonal). The letters are laid out mirrored across y, as the camera shows the world (x right, y down the screen, z
+ * up out of it): so they read left to right on screen.
+ */
 function stroke(y: number, z: number, w: number, h: number, roll = 0): PartDef {
   const x = SHIELD_PLATE.x + SHIELD_PLATE.t;
-  const p = box(x, x + 0.0015, { mat: "stencil", w, h, y, z, bevel: 0.0008 });
-  return roll === 0 ? p : { ...p, turn: { yaw: 0, pitch: 0, roll } };
+  const p = box(x, x + 0.0015, { mat: "stencil", w, h, y: -y, z, bevel: 0.0008 });
+  return roll === 0 ? p : { ...p, turn: { yaw: 0, pitch: 0, roll: -roll } };
 }
 
 /** "RIOT" in block capitals across the centre panel, above the grip: 12 strokes. */
 function stencil(): PartDef[] {
-  const a = 0.022;
-  const b = 0.038;
-  const t = 0.0055;
-  const z = 0.2;
-  const [r, i, o, tt] = [-0.084, -0.028, 0.028, 0.084];
+  const a = 0.025;
+  const b = 0.046;
+  const t = 0.0068;
+  const z = 0.19;
+  const [r, i, o, tt] = [-0.0945, -0.0315, 0.0315, 0.0945];
   const leg = Math.hypot(a - t, b);
   return [
     // R: its stem, its bowl's top, middle and right side, its leg.
@@ -73,8 +77,9 @@ function stencil(): PartDef[] {
   ];
 }
 
-/** A black rubber strip along the top edge of a panel (following its turn). */
-const rim = (x: number, y: number, w: number, yaw: number): PartDef => panel(x, y, w + 0.004, yaw, "rubber", 0.011, SHIELD_PLATE.z + SHIELD_PLATE.half);
+/** A black rubber strip along the top (or bottom) edge of a panel (following its turn). */
+const rim = (x: number, y: number, w: number, yaw: number, bottom = false): PartDef =>
+  panel(x, y, w + 0.004, yaw, "rubber", 0.011, SHIELD_PLATE.z + (bottom ? -SHIELD_PLATE.half : SHIELD_PLATE.half));
 
 /** The viewport's frame at eye height on the centre panel: four thin black strips round a window 17 × 8 cm. */
 function viewport(): PartDef[] {
@@ -100,7 +105,7 @@ export const RIOT_SHIELD_MODEL: ModelDef = {
   id: "riot-shield",
   anchors: SHIELD_ANCHORS,
   // On the floor it lies on its back, the face (and the stencil) up.
-  rest: { roll: 0 },
+  rest: { roll: 0, pitch: Math.PI / 2 },
   parts: [
     // Behind the plate: the grip, and the forearm's strap above it.
     box(-0.012, 0.012, { mat: "rubber", w: 0.012, h: 0.055, z: 0, bevel: 0.006 }),
@@ -113,6 +118,9 @@ export const RIOT_SHIELD_MODEL: ModelDef = {
     rim(SHIELD_PLATE.x, 0, SHIELD_PLATE.centre, 0),
     rim(SIDE.x, SIDE.y, SHIELD_PLATE.side, SHIELD_PLATE.bend),
     rim(SIDE.x, -SIDE.y, SHIELD_PLATE.side, -SHIELD_PLATE.bend),
+    rim(SHIELD_PLATE.x, 0, SHIELD_PLATE.centre, 0, true),
+    rim(SIDE.x, SIDE.y, SHIELD_PLATE.side, SHIELD_PLATE.bend, true),
+    rim(SIDE.x, -SIDE.y, SHIELD_PLATE.side, -SHIELD_PLATE.bend, true),
     panel(SHIELD_PLATE.x - Math.sin(SHIELD_PLATE.bend) * SHIELD_PLATE.side * 2, SHIELD_PLATE.centre + Math.cos(SHIELD_PLATE.bend) * SHIELD_PLATE.side * 2, 0.009, SHIELD_PLATE.bend, "rubber"),
     panel(SHIELD_PLATE.x - Math.sin(SHIELD_PLATE.bend) * SHIELD_PLATE.side * 2, -(SHIELD_PLATE.centre + Math.cos(SHIELD_PLATE.bend) * SHIELD_PLATE.side * 2), 0.009, -SHIELD_PLATE.bend, "rubber"),
     ...viewport(),
@@ -131,10 +139,10 @@ const SPLAT: ModelDef = {
   id: "shield-splat",
   anchors: SHIELD_ANCHORS,
   parts: [
-    disc(P(0, 0, 0.001), { mat: "crack", r: 0.016 }),
-    disc(P(0, 0, 0.0014), { mat: "gunmetal", r: 0.0075 }),
-    disc(P(0, 0, 0.0018), { mat: "black", r: 0.0032 }),
-    ...[0.4, 1.9, 3.3, 4.8].map((a, k) => ray(a, 0.006, 0.02 + (k % 2) * 0.008, 0.0011)),
+    disc(P(0, 0, 0.001), { mat: "crack", r: 0.026 }),
+    disc(P(0, 0, 0.0014), { mat: "gunmetal", r: 0.014 }),
+    disc(P(0, 0, 0.0018), { mat: "black", r: 0.006 }),
+    ...[0.4, 1.9, 3.3, 4.8].map((a, k) => ray(a, 0.01, 0.034 + (k % 2) * 0.012, 0.0016)),
   ],
 };
 
@@ -143,8 +151,8 @@ const CRACK: ModelDef = {
   id: "shield-crack",
   anchors: SHIELD_ANCHORS,
   parts: [
-    disc(P(0, 0, 0.001), { mat: "crack", r: 0.007 }),
-    ...[0.2, 1.2, 2.1, 3.0, 4.2, 5.3].map((a, k) => ray(a, 0.003, 0.028 + (k % 3) * 0.012, 0.0012)),
+    disc(P(0, 0, 0.001), { mat: "crack", r: 0.011 }),
+    ...[0.2, 1.2, 2.1, 3.0, 4.2, 5.3].map((a, k) => ray(a, 0.004, 0.045 + (k % 3) * 0.018, 0.0018)),
   ],
 };
 

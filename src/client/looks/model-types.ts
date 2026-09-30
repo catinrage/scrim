@@ -68,12 +68,15 @@ export type PartShape = keyof typeof SHAPE;
  *            machine gun's feed cover raised in a belt reload (the rig keys the action; a part with no turn)
  *  - chain:  (appended, Phase 4's chainsaw) its surface pattern runs along its x by the spin value (m) × `travel`
  *            (±1: the way it runs), blurred by the heat value (the revs): a saw chain round its bar
+ *  - crane:  (appended, the Arsenal polish) swung out about the model's crane (`ModelDef.crane`: a hinge along x) by
+ *            `travel` rad × the swing (anim2.y: 0 shut .. 1 out), its +y side rising: a revolver's cylinder in a
+ *            reload; a cluster on it turns by the spin angle as every cluster does (a chamber a shot)
  *  (the vehicles, Phase 8: a model flagged `vehicle` reads uExtra[1] and [2] — its steering, embers, livery, scorch)
  *  - wheel:  turns about its own x (its axle: a wheel is a tube turned across the hull) by anim2's wheel turn
  *  - steer:  a front wheel: turned about its own centre's z by the steering (uExtra[1].x), then as `wheel`
  *  - brake:  a tail lamp: glows × the action value (the brakes, 0..1), dimly with the lights (a running light)
  */
-export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12, brake: 13 } as const;
+export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12, crane: 13, brake: 14 } as const;
 export type AnimChannel = keyof typeof ANIM;
 
 /**
@@ -147,6 +150,9 @@ export interface HeldMag {
 export interface RestPose {
   readonly roll: number;
   readonly legacy?: { readonly mid: number; readonly shadow: readonly [number, number] };
+  // appended (Phase 4: a riot shield lies on its back)
+  /** Pitched this far about its y as it lies (π/2: its +x end up — a shield's face, up), after its roll. */
+  readonly pitch?: number;
 }
 
 /** Pivots of a model's moving groups (vehicles): what turns with the turret, what pitches with the gun. */
@@ -172,6 +178,12 @@ export interface ModelDef {
    * outlet. The soldier shader runs the chute between the two (render/glsl/entity-soldier-kit.ts).
    */
   readonly hose?: Point3;
+  // appended (the Arsenal polish: the R8's cylinder)
+  /**
+   * A revolver's crane: the hinge (an axis along x through this point; its x is unused) its `crane` parts swing out
+   * on (atlas H5, where a vehicle keeps its turret's pivot: a model has one or the other).
+   */
+  readonly crane?: Point3;
   // appended (Phase 8: the vehicles)
   /**
    * A vehicle's hull (atlas H0 flag 2): its draw's uExtra[1] and [2] carry its steering, its embers (a burning wreck),

@@ -75,7 +75,7 @@ export interface LineHit extends TileHit {
 
 /** A body a bullet can hit. */
 export interface Target {
-  /** A soldier, a dummy, or (appended, Phase 8) another entity kind that is a body now (a vehicle's hull, a wreck). */
+  /** A soldier, a dummy, or (appended, Phase 5) any other entity kind that is a body now (a mine: its `band`; Phase 8: a vehicle's hull, a wreck). */
   readonly kind: BodyKind | (string & {});
   readonly id: number;
   readonly x: number;
@@ -83,6 +83,13 @@ export interface Target {
   readonly r: number;
   /** How far down it is (sim/stance.ts: a soldier's `crouch`; absent: standing): where a round and a blade aim on it. */
   readonly crouch?: number;
+  // appended (Phase 5: mines and tripwires are bodies a round can strike)
+  /**
+   * A body that fills only a band of heights (m above the floor: a mine in the dirt, a box on a wall), not a
+   * soldier's floor-to-top: a line meets it only where its height is within the band — a level round at the chest
+   * passes over a mine; one aimed down at it (`Command.aimZ`) strikes it. Never the aim of chest to chest.
+   */
+  readonly band?: { readonly z0: number; readonly z1: number };
   // appended (Phase 8: the vehicles)
   /** A box, not a circle (a hull, a wreck): `r` its half length along `angle`, `hw` its half width. */
   readonly box?: { readonly angle: number; readonly hw: number };
@@ -361,7 +368,8 @@ export function traceRay(map: HeightQuery, targets: readonly Target[], x0: numbe
   let best = wall ? wall.t : range;
   let target: Target | null = null;
   for (const b of targets) {
-    // A body in a band of heights (a gunner up in a hull's ring, a hull) is met only by a line at a height inside it.
+    // A body in a band of heights (a mine; a gunner up in a hull's ring, a hull) is met only by a line at a height inside it.
+    if (b.band && (z < b.band.z0 || z > b.band.z1)) continue;
     if ((b.lift !== undefined || b.top !== undefined) && !levelMeets(b, z)) continue;
     const t = b.box ? rayTarget(x0, y0, dx, dy, b) : rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
     if (t !== null && t < best) {

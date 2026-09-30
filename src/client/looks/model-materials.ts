@@ -23,6 +23,7 @@ function mat(id: string, albedo: readonly [number, number, number], o: Partial<O
     wearTo: o.wearTo ?? albedo,
     glow: o.glow ?? NONE,
     grain: o.grain ?? 0,
+    ...(o.clear !== undefined ? { clear: o.clear } : {}),
   };
 }
 
@@ -96,13 +97,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   // at its edges; a chainsaw's orange housing (tough paint that chips to grey plastic); a saw chain's steel, dark with
   // bright cutters; clear polycarbonate (a riot shield: see-through, glinting, a cool tint), and a clearer window;
   // stencil white; a crack's frosted white (a jerry can's red enamel is the medkit's paint-red).
-  mat("blade-black", rgb(0.055, 0.056, 0.06), { spec: 0.7, gloss: 36, finish: "metal", wear: 0.5, wearTo: rgb(0.46, 0.47, 0.49), grain: 260 }),
+  mat("blade-black", rgb(0.045, 0.046, 0.05), { spec: 0.3, gloss: 16, finish: "paint", wear: 0.55, wearTo: rgb(0.5, 0.51, 0.53) }),
   mat("saw-orange", rgb(0.78, 0.23, 0.035), { spec: 0.45, gloss: 32, finish: "paint", wear: 0.3, wearTo: rgb(0.22, 0.2, 0.19) }),
-  mat("chain", rgb(0.2, 0.205, 0.215), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.6, wearTo: rgb(0.62, 0.63, 0.66), grain: 400 }),
-  mat("polycarb", rgb(0.5, 0.58, 0.64), { spec: 1.9, gloss: 150, finish: "glass", glow: rgb(0.05, 0.06, 0.08), clear: 0.8 }),
+  mat("chain", rgb(0.1, 0.1, 0.11), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.7, wearTo: rgb(0.7, 0.71, 0.74), grain: 400 }),
+  mat("polycarb", rgb(0.66, 0.76, 0.84), { spec: 1.9, gloss: 150, finish: "glass", glow: rgb(0.07, 0.09, 0.12), clear: 0.64 }),
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
-  mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  mat("crack", rgb(0.94, 0.97, 1.0), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.14, 0.15, 0.17), clear: 0.12 }),
   // (Phase 8: the vehicles, client/looks/vehicles/) Body paint in the draw's colour (a livery — a pickup's faded blue,
   // white or red, a technical's tan): near white, so the draw's colour is the paint's; it chips to primer grey.
   mat("livery", rgb(0.94, 0.94, 0.94), { spec: 0.45, gloss: 32, finish: "livery", wear: 0.3, wearTo: rgb(0.36, 0.35, 0.33) }),
@@ -114,6 +115,4 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("headlamp", rgb(0.6, 0.62, 0.6), { spec: 1.8, gloss: 140, finish: "glass", glow: rgb(3.6, 3.3, 2.7) }),
   // A tail lamp's red lens: bright under the brakes, a dim running light at night (anim brake).
   mat("taillamp", rgb(0.3, 0.025, 0.02), { spec: 1.4, gloss: 110, finish: "glass", glow: rgb(3.4, 0.14, 0.07) }),
-  // Olive canvas: a Humvee's covers and straps, a tarp.
-  mat("canvas", rgb(0.19, 0.19, 0.125), { spec: 0.06, gloss: 6, finish: "polymer", wear: 0.2, wearTo: rgb(0.3, 0.29, 0.2) }),
 ];

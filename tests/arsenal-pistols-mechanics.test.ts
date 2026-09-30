@@ -3,7 +3,7 @@
  * and toggles, as the Phase 3 items use them) and what the client makes of
  * them: the Glock-18's selector and three-round bursts; the R8's hammer (a
  * charge that goes off as it fills) and its fan on Alt; the USP-S's can
- * screwed off and on over 1.2 s, its shots saying which mode they were fired
+ * screwed off and on over 1.5 s, its shots saying which mode they were fired
  * in, its look, model, muzzle and voice following; the recoil patterns
  * reproducible shot for shot; the hammer's, the selector's, the thread's and
  * the dumped empties' sounds.
@@ -20,7 +20,7 @@ import type { SimEvent } from "../src/sim/events";
 import { held } from "../src/sim/items/inventory";
 import { tagsOf } from "../src/sim/items/modes";
 import { recoilAt } from "../src/sim/items/spread";
-import type { HitscanAction } from "../src/sim/items/types";
+import type { HitscanAction, ToggleAction } from "../src/sim/items/types";
 import { TICK_DT } from "../src/sim/types";
 import { hudModel } from "../src/ui/format";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, tapping, type Logged } from "./sim-fixtures";
@@ -60,17 +60,17 @@ describe("the Glock-18's selector", () => {
     expect(of(runTicks(sim, ticks(0.3), () => new Map([[s.id, FIRE]])), "shot").length).toBe(1);
   });
 
-  test("the HUD names the mode it is in beside the gun's name", () => {
+  test("the HUD names the mode it is in, in the chip after the gun's name (its label)", () => {
     const { sim, s } = range("glock-18");
-    expect(hudModel(s, sim.state.rules).weaponName).toBe("Glock-18 · Semi");
+    expect(hudModel(s, sim.state.rules)).toMatchObject({ weaponName: "Glock-18", mode: "Semi" });
     tapAlt(sim, s.id);
-    expect(hudModel(s, sim.state.rules).weaponName).toBe("Glock-18 · Burst");
+    expect(hudModel(s, sim.state.rules)).toMatchObject({ weaponName: "Glock-18", mode: "Burst" });
     const usp = range("usp-s");
-    expect(hudModel(usp.s, usp.sim.state.rules).weaponName).toBe("USP-S · Suppressed");
+    expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor on" });
     usp.it.mode = 1;
-    expect(hudModel(usp.s, usp.sim.state.rules).weaponName).toBe("USP-S · Unsuppressed");
+    expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor off" });
     const p250 = range("p250");
-    expect(hudModel(p250.s, p250.sim.state.rules).weaponName).toBe("P250");
+    expect(hudModel(p250.s, p250.sim.state.rules)).toMatchObject({ weaponName: "P250", mode: "" });
   });
 
   test("a burst is wider than a single shot", () => {
@@ -124,14 +124,14 @@ describe("the R8 Revolver", () => {
 });
 
 describe("the USP-S's suppressor", () => {
-  test("Alt screws it off over 1.2 s (a channel: no round meanwhile), and on again; the shots say their mode", () => {
+  test("Alt screws it off over 1.5 s (a channel: no round meanwhile), and on again; the shots say their mode", () => {
     const { sim, s, it } = range("usp-s");
     const first = of(hold(sim, s.id, FIRE, 0.05), "shot")[0]!;
     expect(first.mode).toBe(0);
     expect(tagsOf(ITEMS.get("usp-s"), it)).toContain("silenced");
     hold(sim, s.id, cmd(), 0.4);
-    const log = [...tapAlt(sim, s.id), ...runTicks(sim, ticks(1.0), tapping(s.id, BUTTON.Fire))];
-    expect(of(log, "busy").map((e) => [e.what, e.state, e.time])).toEqual([["toggle", "start", 1.2]]);
+    const log = [...tapAlt(sim, s.id), ...runTicks(sim, ticks(1.3), tapping(s.id, BUTTON.Fire))];
+    expect(of(log, "busy").map((e) => [e.what, e.state, e.time])).toEqual([["toggle", "start", 1.5]]);
     expect(of(log, "shot").length).toBe(0);
     const done = hold(sim, s.id, cmd(), 0.3);
     expect(of(done, "toggle").map((e) => e.mode)).toEqual([1]);
@@ -141,6 +141,11 @@ describe("the USP-S's suppressor", () => {
     expect(bare.spread!).toBeGreaterThan(first.spread!);
     // Every bullet of a shot carries the shot's mode.
     expect(of(hold(sim, s.id, cmd(), 0.5), "bullet").length).toBe(0);
+  });
+
+  test("its can and the M4A1-S's screw off and on in the same time: 1.5 s", () => {
+    const time = (id: string) => (ITEMS.get(id).alt as ToggleAction).time;
+    expect([time("usp-s"), time("m4a1s")]).toEqual([1.5, 1.5]);
   });
 
   test("its look follows the mode: the model without the can, a pistol's flash and light, the bare voice", () => {
@@ -218,9 +223,9 @@ describe("what the mechanics sound like", () => {
 
   test("the Glock's selector clicks; the USP's thread turns through the channel and the can seats", () => {
     expect(cues({ type: "toggle", soldierId: 3, item: "glock-18", what: "mode", mode: 1, on: false }).map((c) => c.variant)).toEqual(["click"]);
-    expect(cues({ type: "busy", soldierId: 3, what: "toggle", item: "usp-s", state: "start", time: 1.2 }).map((c) => [c.name, c.variant, c.amount])).toEqual([["toggle", "turn", 1.2]]);
+    expect(cues({ type: "busy", soldierId: 3, what: "toggle", item: "usp-s", state: "start", time: 1.5 }).map((c) => [c.name, c.variant, c.amount])).toEqual([["toggle", "turn", 1.5]]);
     expect(cues({ type: "toggle", soldierId: 3, item: "usp-s", what: "mode", mode: 1, on: false }).map((c) => c.variant)).toEqual(["seat"]);
-    expect(cues({ type: "busy", soldierId: 3, what: "toggle", item: "usp-s", state: "done", time: 1.2 })).toEqual([]);
+    expect(cues({ type: "busy", soldierId: 3, what: "toggle", item: "usp-s", state: "done", time: 1.5 })).toEqual([]);
   });
 
   test("a shot's cue carries its mode (its voice); the R8 drops no brass, but spills eight empties from its cylinder", () => {

@@ -61,7 +61,7 @@ const RPG7: ModelDef = {
   anchors: RPG7_ANCHORS,
   rest: ON_RIGHT,
   // A PG-7V in the off hand on its way to the muzzle.
-  held: { len: 0.22, color: [0.16, 0.19, 0.09] },
+  held: { len: 0.26, color: [0.26, 0.3, 0.13] },
   parts: [
     // The venturi's flared bell at the back; the tube forward to its mouth.
     tube(-0.5, -0.4, { mat: "gunmetal", r: 0.047, r1: 0.024, z: RPG_BORE, solid: true, bevel: 0.004 }),

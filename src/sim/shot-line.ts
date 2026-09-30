@@ -91,6 +91,8 @@ export function traceShot(
     let hull: Target | null = null;
     let hullExit = 0;
     for (const b of targets) {
+      // Chest to chest aims at bodies with a chest: a mine in the dirt is struck only when aimed at (aimZ).
+      if (b.band) continue;
       const t = rayTarget(x0, y0, dx, dy, b, hullSpan);
       if (t !== null && t < dist) {
         dist = t;
@@ -183,8 +185,10 @@ const BAND_EPS = 1e-9;
 function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number): number | null {
   const enter = rayTarget(x0, y0, dx, dy, b, bandSpan);
   if (enter === null) return null;
-  const top = topOf(b);
-  const bottom = b.lift ?? 0;
+  // A body in a band of heights (a mine, a box on a wall: Target.band); a gunner up on a hull (its `lift`); else the
+  // floor to its stance's top.
+  const top = b.band ? b.band.z1 : topOf(b);
+  const bottom = b.band ? b.band.z0 : (b.lift ?? 0);
   const zIn = z0 + rise * enter;
   if (zIn <= top + BAND_EPS) {
     if (zIn >= bottom - BAND_EPS) return enter;

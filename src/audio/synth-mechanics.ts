@@ -7,6 +7,7 @@
  */
 import type { Recipe } from "./synth-kit";
 import { between, wobble } from "./synth-kit";
+import { shieldRaise } from "./synth-melee";
 
 /** A revolver's hammer coming back over the charge (0.4 s): the trigger's take-up, the sear's ratchet, the cock. */
 export const charge: Recipe = (c, out, t, cue) => {
@@ -23,22 +24,37 @@ export const charge: Recipe = (c, out, t, cue) => {
   c.tone(out, t + 0.33, { f0: 820 * w, f1: 600, decay: 0.03, gain: 0.08 * g });
 };
 
+/** How long a wrist's turn of a can on its thread takes (s), and how many thread ridges tick by in one. */
+const TURN = 0.26;
+const RIDGES = 6;
+
 /**
- * A toggle, as its look says (`variant`): "click" a fire selector moved; "turn" a suppressor's thread turning for
- * `amount` s (a channel under way); "seat" the can seated (or off the last thread).
+ * A toggle, as its look says (`variant`): "click" a fire selector moved; "turn" a suppressor screwed along its
+ * thread for `amount` s (a channel under way); "seat" the can seated (or off the last thread).
  */
 export const toggle: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
+  // A riot shield brought up off the back (Phase 4: audio/synth-melee.ts).
+  if (cue.variant === "shield") {
+    shieldRaise(c, out, t, g);
+    return;
+  }
   if (cue.variant === "turn") {
-    // Metal on metal, a dry scrape each quarter turn, the hand shifting between them.
-    const span = Math.max(0.3, Math.min(cue.amount || 1, 1.3));
-    const turns = Math.max(3, Math.round(span / 0.16));
+    // A steel can turned on its thread, a wrist's turn at a time: a low gritty purr of metal on metal rising a little
+    // as it turns, the thread's ridges ticking by under it, the hollow can ringing faintly; between turns the hand
+    // lets go and takes hold again.
+    const span = Math.max(0.4, Math.min(cue.amount || 1, 1.8));
+    const turns = Math.max(3, Math.round(span / (TURN + 0.06)));
+    const every = (span - 0.12) / turns;
+    const len = Math.min(TURN, every * 0.8);
     for (let i = 0; i < turns; i++) {
-      const at = t + 0.08 + (i * (span - 0.2)) / turns + between(0, 0.02);
-      c.burst(out, at, { freq: between(2600, 3400), freq1: between(1900, 2400), q: 3.2, attack: 0.012, decay: 0.07, gain: 0.07 * g });
-      c.click(out, at + 0.05, between(4000, 5200), 0.05 * g, 0.005, 5);
+      const at = t + 0.05 + i * every + between(0, 0.015);
+      c.burst(out, at, { freq: between(820, 980), freq1: between(1250, 1500), q: 1.4, attack: 0.04, decay: len, gain: 0.065 * g });
+      c.burst(out, at + 0.02, { freq: between(2100, 2500), q: 2.2, attack: 0.03, decay: len * 0.8, gain: 0.025 * g });
+      for (let k = 0; k < RIDGES; k++) c.click(out, at + 0.02 + (k * len) / RIDGES + between(0, 0.008), between(1700, 2400), 0.045 * g, 0.005, 3);
+      c.ring(out, at + 0.015, between(1250, 1380), [1, 2.76, 5.4], 0.11, 0.022 * g);
+      c.burst(out, at + len + 0.015, { type: "lowpass", freq: 650, q: 0.7, attack: 0.008, decay: 0.05, gain: 0.04 * g });
     }
-    c.burst(out, t, { type: "lowpass", freq: 1500, q: 0.5, attack: 0.03, decay: 0.12, gain: 0.05 * g });
     return;
   }
   if (cue.variant === "seat") {
@@ -47,7 +63,11 @@ export const toggle: Recipe = (c, out, t, cue) => {
     c.ring(out, t + 0.002, 3600, [1, 2.3], 0.08, 0.025 * g);
     return;
   }
-  // A selector: a small detent, snapped.
-  c.click(out, t, 3800 * wobble(0.03), 0.3 * g, 0.008, 5);
-  c.click(out, t + 0.012, 2600, 0.12 * g, 0.006, 4);
+  // A selector: a firm detent snapped over — the lever's click, a clack through the receiver a beat after, a short
+  // ring of the steel: small, but it cuts through the room.
+  const w = wobble(0.03);
+  c.click(out, t, 3500 * w, 0.55 * g, 0.009, 4);
+  c.tone(out, t + 0.001, { f0: 1250 * w, f1: 820, decay: 0.03, gain: 0.16 * g });
+  c.click(out, t + 0.016, 2300 * w, 0.34 * g, 0.012, 3);
+  c.ring(out, t + 0.017, 3100 * w, [1, 2.4, 4.1], 0.06, 0.05 * g);
 };

@@ -14,6 +14,7 @@ import { PICKUP, RACK } from "../drops";
 import { DUMMY } from "../dummies";
 import { PROJECTILE } from "../projectiles/projectile";
 import { PORTAL } from "../portals/portal";
+import { MINE } from "../deployables/mine";
 import { EMPLACEMENT } from "../seats/emplacement";
 import { SUPPLY } from "../supply/supply";
 import { VEHICLE } from "../vehicles/vehicle";
@@ -43,6 +44,8 @@ function fill(): void {
   add(EMPLACEMENT);
   // appended (Phase 6: the ammo box's crate)
   add(SUPPLY);
+  // appended (Phase 5: mines and tripwires, sim/deployables/)
+  add(MINE);
   // appended (Phase 8: vehicles, stepping in the control phase, and the wrecks they leave)
   add(VEHICLE);
   add(WRECK);
