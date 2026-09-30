@@ -1,0 +1,230 @@
+/**
+ * The renderer's programs (load performance): every program it and its hooks draw with, registered on the on-demand
+ * builds (render/program-builds.ts) — the post chain, the scene, the particles and every entity look, each with its
+ * weather-free copy (render/weather-free.ts), and the hooks' own — and what a frame asks of them: are its core
+ * programs built, is everything the weather needs built (it waits, whole, until it is), which programs does a frame
+ * still being loaded show (so they build meanwhile).
+ */
+import { Program, type GL } from "./gl";
+import type { FrameView } from "./frame";
+import { TEX_UNIT } from "./glsl/common";
+import { FULLSCREEN_VS, SCENE_CLEAR_FS, SCENE_FS } from "./glsl/scene";
+import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
+import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
+import { ENTITY_SHADERS, ENTITY_VS, type EntityShaderId } from "./glsl/entities";
+import { entityOnScreen } from "./entity-list";
+import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
+import { ProgramBuilds, type ProgramBuild } from "./program-builds";
+import type { ProgramTiming } from "../client/boot/timeline";
+
+/**
+ * Lets render hooks (occlusion rows, decals, future passes) register their own
+ * programs on the shared builds (render/program-builds.ts), without editing the renderer.
+ */
+export interface ProgramRegistry {
+  /**
+   * Register a program; `assign` receives it once it is built (and its samplers bound). `when`: "boot" (the default)
+   * builds it for the first frame whatever that shows (a pass that runs every frame, or keeps state a lost frame
+   * would miss: the occlusion rows, the decal and melt maps); "use" only when first asked for (`get()` on the returned
+   * build: the feature waits, whole, until it is built) or pre-warmed in the background after the first frame.
+   */
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when?: "boot" | "use"): ProgramBuild<Program>;
+}
+
+/** How the renderer builds its programs. */
+export interface RendererOptions {
+  /**
+   * Build every program before the first frame (the shot harness's `?manual` pages: deterministic stills never wait
+   * for a build). Default: only what the first frame draws, the rest pre-warmed in the background after it.
+   */
+  readonly eager?: boolean;
+  /**
+   * One program at a time, each named before it is handed to the driver (`?boot=1`: the boot overlay shows which one
+   * is building, so a program the driver chokes on is named on screen even if the browser hangs on it).
+   */
+  readonly serial?: boolean;
+  /** Called as a program is picked to build next (the boot overlay refreshes). */
+  readonly onPick?: (label: string) => void;
+}
+
+/** Programs handed to the driver at once while the first frame (or a feature) waits: a quarter of the CPU's threads, 2..4. */
+function maxInFlight(): number {
+  const threads = typeof navigator !== "undefined" && navigator.hardwareConcurrency > 0 ? navigator.hardwareConcurrency : 4;
+  return Math.max(2, Math.min(4, Math.round(threads / 4)));
+}
+
+type Check = { readonly ready: boolean; get(): Program | null } | undefined;
+
+export class RendererPrograms implements ProgramRegistry {
+  private readonly builds: ProgramBuilds<Program>;
+  /** Programs every frame draws with whatever it shows: the post chain and the hooks' "boot" programs. */
+  private readonly core: ProgramBuild<Program>[] = [];
+  /**
+   * Weather-free copies of the scene, the entities and the particles, drawn whenever the weather does not show
+   * (render/weather-free.ts); `enabled` false always draws the full programs (perf proof).
+   */
+  readonly weatherFree = new WeatherFreePrograms();
+  readonly bloomDown: ProgramBuild<Program>;
+  readonly bloomUp: ProgramBuild<Program>;
+  readonly composite: ProgramBuild<Program>;
+  readonly shock: ProgramBuild<Program>;
+  readonly scene: WeatherPair<Program>;
+  readonly glowParticles: WeatherPair<Program>;
+  readonly litParticles: WeatherPair<Program>;
+  readonly entityPrograms = new Map<EntityShaderId, WeatherPair<Program>>();
+  /** Every program built before the first frame (RendererOptions.eager). */
+  private readonly eager: boolean;
+  /** The first whole frame is drawn (markBooted). */
+  private booted = false;
+
+  constructor(
+    gl: GL,
+    parallel: KHR_parallel_shader_compile | null,
+    options: RendererOptions,
+    /** Binds the world's samplers on a program just built (every program may read the world). */
+    private readonly bindWorldSamplers: (p: Program) => void,
+  ) {
+    this.eager = options.eager === true;
+    const inFlight = options.serial ? 1 : this.eager ? Number.POSITIVE_INFINITY : maxInFlight();
+    this.builds = new ProgramBuilds<Program>(
+      {
+        start: (spec) => new Program(gl, spec.vs, spec.fs, spec.label),
+        isComplete: (p) => p.isComplete(parallel),
+        finalize: (p) => p.finalize(),
+      },
+      {
+        parallel: parallel !== null,
+        maxInFlight: inFlight,
+        maxPrewarm: Math.max(1, Math.floor(inFlight / 2)),
+        finalizePerPump: 4,
+        announcePumps: options.serial ? 3 : 0,
+        onPick: options.onPick,
+      },
+    );
+    // Nothing is handed to the driver here: the first builds start with the first pump, once the renderer's render
+    // targets and the level's exist (making one asks the GPU process a question, which would wait for every compile
+    // queued ahead of it on a driver that compiles on the GPU process's own thread).
+    this.bloomDown = this.request("bloomDown", FULLSCREEN_VS, BLOOM_DOWN_FS, (p) => p.use().i("uSrc", TEX_UNIT.source));
+    this.bloomUp = this.request("bloomUp", FULLSCREEN_VS, BLOOM_UP_FS, (p) => p.use().i("uSrc", TEX_UNIT.source));
+    this.composite = this.request("composite", FULLSCREEN_VS, COMPOSITE_FS, (p) =>
+      p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage),
+    );
+    this.shock = this.request("shock", FULLSCREEN_VS, SHOCK_FS, () => {});
+    this.scene = this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS);
+    this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
+    this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
+    for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
+      this.entityPrograms.set(id as EntityShaderId, this.pair(`entity:${id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs)));
+    }
+  }
+
+  /**
+   * The hooks have registered theirs: ask for what the first frame will draw — eager, everything; else the core, the
+   * clear-weather scene and particles and the soldiers (the player is one). The frame itself asks for the rest it
+   * shows (its props, the weather's programs if it starts in weather).
+   */
+  start(): void {
+    if (this.eager) {
+      this.builds.wantAll();
+      return;
+    }
+    for (const b of this.core) this.builds.want(b);
+    for (const pair of [this.scene, this.litParticles, this.glowParticles, this.entityPrograms.get("soldier"), this.entityPrograms.get("soldier-shadow")]) {
+      pair?.clear.get();
+    }
+  }
+
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: "boot" | "use" = "boot"): ProgramBuild<Program> {
+    const build = this.builds.add({ label, vs, fs }, (p) => {
+      this.bindWorldSamplers(p);
+      assign(p);
+    });
+    if (when === "boot") this.core.push(build);
+    if (this.booted && !this.eager) this.builds.prewarmAll();
+    return build;
+  }
+
+  /** A program and its weather-free copy (render/weather-free.ts), each built on demand. */
+  private pair(label: string, vs: string, fs: string, clearVs: string, clearFs: string): WeatherPair<Program> {
+    return this.weatherFree.add({ full: this.request(label, vs, fs, () => {}, "use"), clear: this.request(clearLabel(label), clearVs, clearFs, () => {}, "use") });
+  }
+
+  /** True once the first whole frame is drawn — and, eager, every program is built. */
+  get ready(): boolean {
+    return this.booted && (!this.eager || this.builds.idle);
+  }
+
+  get idle(): boolean {
+    return this.builds.idle;
+  }
+
+  /** Asks for a program not built yet, ever: a frame that adds none was drawn whole. */
+  get misses(): number {
+    return this.builds.misses;
+  }
+
+  pump(): void {
+    this.builds.pump();
+  }
+
+  /** The first whole frame is drawn: every program not built yet is pre-warmed in the background from now on. */
+  markBooted(): void {
+    if (this.booted) return;
+    this.booted = true;
+    this.builds.markBooted();
+    if (!this.eager) this.builds.prewarmAll();
+  }
+
+  progress(): { ready: number; wanted: number; total: number; building: string } {
+    return this.builds.progress();
+  }
+
+  compiling(): { label: string; since: number }[] {
+    return this.builds.inFlight();
+  }
+
+  timings(): ProgramTiming[] {
+    return this.builds.all().map((b) =>
+      b.handle
+        ? { label: b.label, ...b.handle.timing, firstFrame: b.firstFrame }
+        : { label: b.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, firstFrame: b.firstFrame },
+    );
+  }
+
+  /** Are the core programs built? Asks for the missing ones. */
+  coreReady(): boolean {
+    let ok = true;
+    for (const b of this.core) ok = this.check(b) && ok;
+    return ok;
+  }
+
+  /**
+   * Is every program the weather needs this frame built — the full scene and particles, the full look of every
+   * entity in the frame and in its windows' views, the precipitation's (`precip`)? Asks for each missing one.
+   */
+  weatherReady(view: FrameView, precip: readonly ProgramBuild<Program>[]): boolean {
+    let ok = this.check(this.scene.full);
+    ok = this.check(this.litParticles.full) && ok;
+    ok = this.check(this.glowParticles.full) && ok;
+    for (const e of view.entities) ok = this.check(this.entityPrograms.get(e.shader)?.full) && ok;
+    for (const w of view.windows ?? []) if (w.view) for (const e of w.view.entities) ok = this.check(this.entityPrograms.get(e.shader)?.full) && ok;
+    for (const b of precip) ok = this.check(b) && ok;
+    return ok;
+  }
+
+  /** Nothing drawn yet (its core still building): ask for what the frame shows (the view's halfW × halfH), so it builds meanwhile. */
+  discover(view: FrameView, halfW: number, halfH: number, weatherShows: boolean): void {
+    for (const e of view.entities) {
+      const pair = this.entityPrograms.get(e.shader);
+      if (pair && entityOnScreen(e, view.camera, halfW, halfH)) this.weatherFree.pick(pair, weatherShows);
+    }
+    if (view.lit.count > 0) this.weatherFree.pick(this.litParticles, weatherShows);
+    if (view.glow.count > 0) this.weatherFree.pick(this.glowParticles, weatherShows);
+  }
+
+  private check(b: Check): boolean {
+    if (!b || b.ready) return true;
+    b.get();
+    return false;
+  }
+}

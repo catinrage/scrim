@@ -12,6 +12,8 @@ import { createTexture, type GL } from "./gl";
 
 export const WALLDIST_RES = 8;
 export const WALLDIST_MAX = 2;
+/** Rows of tiles the distance field is built by at a time, when deferred (load performance: a few ms a band). */
+const DIST_BAND = 4;
 
 /** Read-only view of the tiles the textures are built from (MapData satisfies it). */
 export interface TileSource {
@@ -34,10 +36,17 @@ export class LevelTextures {
   private readonly distData: Uint8Array;
   private tilesDirty = true;
   private distDirty = true;
+  /** The next row of tiles whose distances are still to build (h: all built). */
+  private distRow = 0;
 
+  /**
+   * `deferDistances` (load performance): the distance field is built later, a band of rows at a time (`buildSome`),
+   * so the page stays responsive; it is uploaded once complete.
+   */
   constructor(
     gl: GL,
     private readonly src: TileSource,
+    options: { readonly deferDistances?: boolean } = {},
   ) {
     this.w = src.w;
     this.h = src.h;
@@ -59,7 +68,32 @@ export class LevelTextures {
       type: gl.UNSIGNED_BYTE,
     });
     packTiles(src, this.tileData);
+    if (options.deferDistances) {
+      this.distDirty = false;
+      return;
+    }
     buildDistances(src, this.distData);
+    this.distRow = src.h;
+  }
+
+  /** Is the distance field complete (not still being built a band at a time)? */
+  get complete(): boolean {
+    return this.distRow >= this.h;
+  }
+
+  /**
+   * Build the deferred distance field, a band of rows at a time, until `deadline` (performance.now() ms) passes (at
+   * least one band); true once complete. The same texels as the whole build: each band reads the whole map.
+   */
+  buildSome(deadline: number, now: () => number = () => performance.now()): boolean {
+    while (this.distRow < this.h) {
+      const y1 = Math.min(this.h - 1, this.distRow + DIST_BAND - 1);
+      buildDistances(this.src, this.distData, { x0: 0, y0: this.distRow, x1: this.w - 1, y1 });
+      this.distRow = y1 + 1;
+      if (this.distRow >= this.h) this.distDirty = true;
+      if (now() >= deadline) break;
+    }
+    return this.complete;
   }
 
   dispose(gl: GL): void {
@@ -71,6 +105,7 @@ export class LevelTextures {
   markDirty(): void {
     packTiles(this.src, this.tileData);
     buildDistances(this.src, this.distData);
+    this.distRow = this.h;
     this.tilesDirty = true;
     this.distDirty = true;
   }

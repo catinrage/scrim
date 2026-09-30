@@ -124,26 +124,31 @@ describe("weather-free copies", () => {
   });
 
   test("are drawn only while the weather does not show, and only while enabled", () => {
-    const full = { label: "entity:palm" } as Program;
-    const copy = { label: clearLabel("entity:palm") } as Program;
-    const other = { label: "entity:lamp" } as Program;
+    const built = (p: string, ready = true) => ({ ready, get: () => (ready ? p : null) });
     const free = new WeatherFreePrograms();
-    free.set("entity:palm", copy);
-    expect(free.pick(full, false)).toBe(copy);
-    expect(free.pick(full, true)).toBe(full);
-    expect(free.pick(other, false)).toBe(other);
+    const pair = free.add({ full: built("full"), clear: built("copy") });
+    expect(free.pick(pair, false)).toBe("copy");
+    expect(free.pick(pair, true)).toBe("full");
+    // The copy still building (load performance: built on demand): the full program draws clear weather, the same
+    // picture; with neither built, nothing (the copy is wanted).
+    expect(free.pick({ full: built("full"), clear: built("copy", false) }, false)).toBe("full");
+    expect(free.pick({ full: built("full", false), clear: built("copy", false) }, false)).toBeNull();
     free.enabled = false;
-    expect(free.pick(full, false)).toBe(full);
+    expect(free.pick(pair, false)).toBe("full");
     expect(free.count).toBe(1);
+    expect(clearLabel("entity:palm")).toBe("entity:palm:clear");
   });
 
-  test("the renderer builds a copy of the scene, every entity look and both particle batches with the rest", async () => {
+  test("the renderer has a copy of the scene, every entity look and both particle batches", async () => {
+    const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
+    expect(programs).toContain('this.scene = this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS);');
+    expect(programs).toContain('this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
+    expect(programs).toContain('this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
+    expect(programs).toContain("this.pair(`entity:${id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs))");
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
-    expect(renderer).toContain('this.queueWeatherFree("scene", FULLSCREEN_VS, SCENE_CLEAR_FS);');
-    expect(renderer).toContain('this.queueWeatherFree("glowParticles", withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
-    expect(renderer).toContain('this.queueWeatherFree("litParticles", withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
-    expect(renderer).toContain("this.queueWeatherFree(`entity:${id}`, ENTITY_VS, withoutWeather(fs));");
-    // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round).
-    expect(renderer).toContain("this.weatherShows = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
+    // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round) —
+    // or while the weather's own programs are still building (it waits, whole).
+    expect(renderer).toContain("const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
+    expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));");
   });
 });

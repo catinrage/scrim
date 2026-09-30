@@ -243,6 +243,35 @@ kbd {
   animation: breathe 2.4s var(--ease-in-out) infinite;
 }
 
+/* How far the load has come (ui/loading-screen.ts sets --progress, 0..1): a 1px amber rule filling from the left. */
+.loading-bar {
+  position: relative;
+  width: min(19rem, 64vw);
+  height: 1px;
+  margin: 0 auto 1.25rem;
+  background: var(--line-soft);
+}
+
+.loading-bar span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--amber-deep), var(--amber-hot));
+  box-shadow: 0 0 10px var(--amber-glow);
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 0.5s var(--ease-out);
+}
+
+/* The step's detail (the shader being compiled), under the step, quieter. */
+.loading-detail {
+  margin: 0.55rem 0 0;
+  min-height: 1.2em;
+  font-size: 0.68rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
 @keyframes sonar {
   0% {
     transform: scale(0.6);

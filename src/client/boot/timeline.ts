@@ -75,6 +75,8 @@ export interface BootReport {
     readonly allDoneMs: number | null;
     /** The slowest first (their build as the page waited for it). */
     readonly slowest: readonly ProgramReport[];
+    /** Being built right now, and for how long so far (ms). */
+    readonly compiling: readonly { readonly label: string; readonly ms: number }[];
   };
   readonly longTasks: { readonly count: number; readonly totalMs: number; readonly maxMs: number };
   /** The JS heap now and at its peak (MB; Chrome's performance.memory), null where the browser does not say. */
@@ -89,6 +91,8 @@ export interface BootSources {
   readonly gpu?: GpuBytes | null;
   /** The JS heap in use now (bytes), when the browser says. */
   readonly heapBytes?: number | null;
+  /** The programs being built right now, and since when (performance.now() ms). */
+  readonly compiling?: readonly { label: string; since: number }[];
 }
 
 interface Step {
@@ -201,6 +205,7 @@ export class BootTimeline {
         firstFrameDoneMs: lastReady(first),
         allDoneMs: lastReady(programs),
         slowest,
+        compiling: (src.compiling ?? []).map((c) => ({ label: c.label, ms: round(this.clock.now() - c.since) })),
       },
       longTasks: { count: this.longCount, totalMs: round(this.longTotal), maxMs: round(this.longMax) },
       heap: this.heapSeen ? { usedMB: round((src.heapBytes ?? this.heapPeak) / MB), peakMB: round(this.heapPeak / MB) } : null,

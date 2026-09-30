@@ -22,8 +22,13 @@ export interface FakeRenderer {
   frames: FrameView[];
   /** Throw this from render() (a fatal). */
   failWith: Error | null;
+  /** Every frame is drawn whole (no program to wait for). */
+  frameWhole: boolean;
   setLevel(): void;
   render(view: FrameView): void;
+  pump(): void;
+  markBooted(): void;
+  buildProgress(): { ready: number; wanted: number; total: number; building: string };
 }
 
 export class ScriptedInput implements GameInput {
@@ -56,11 +61,15 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
     bloomLevels: 6,
     frames: [],
     failWith: null,
+    frameWhole: true,
     setLevel() {},
     render(view) {
       if (this.failWith) throw this.failWith;
       this.frames.push(view);
     },
+    pump() {},
+    markBooted() {},
+    buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "" }),
   };
   const input = new ScriptedInput();
   const game = new Game(renderer as unknown as Renderer, input, opts);

@@ -1,14 +1,16 @@
 /**
- * The `?boot=1` overlay (load performance): the boot report (client/boot/timeline.ts) over the page, from the
- * loading screen on — the GPU and driver at the top (so a screenshot says where it ran), the time to the first frame,
- * the main thread's long tasks, the JS heap and GPU memory, the slowest steps and the slowest shader programs. It
- * refreshes twice a second until every program is built, then keeps its last numbers. Formatting is pure
- * (`bootOverlayHtml`); the element only shows it.
+ * The `?boot=1` overlay (load performance): the boot report (client/boot/timeline.ts) over the page from the first
+ * moment — the GPU and driver at the top (so a screenshot says where it ran), then what is happening now (the step
+ * running, the program being compiled and for how long: under `?boot=1` programs build one at a time, each named here
+ * before it goes to the driver, so if the browser hangs on one, the screen still names it), the time to the first
+ * frame, the main thread's long tasks, the JS heap and GPU memory, the slowest steps and programs. It refreshes four
+ * times a second (and as each program is picked) until every program is built, then keeps its last numbers.
+ * Formatting is pure (`bootOverlayHtml`); the element only shows it.
  */
 import type { BootReport } from "../client/boot/timeline";
 import { escapeHtml } from "./dom";
 
-const REFRESH_MS = 500;
+const REFRESH_MS = 250;
 /** Steps and programs listed. */
 const ROWS = 8;
 
@@ -31,11 +33,16 @@ export function bootOverlayHtml(r: BootReport): string {
     .slice(0, ROWS)
     .map((q) => row(q.label, secs(q.ms), q.firstFrame ? "first frame" : "background"))
     .join("");
+  const now = [
+    ...r.steps.filter((s) => s.ms < 0).map((s) => row(`Step: ${s.name}`, "running", `since ${secs(s.startMs)}`)),
+    ...p.compiling.map((c) => row(`Compiling ${c.label}`, secs(c.ms), `${p.ready} of ${p.total} built`)),
+  ].join("");
   const heap = r.heap ? `${r.heap.usedMB} MB · peak ${r.heap.peakMB} MB` : "n/a";
   const gpu = r.gpu ? `${r.gpu.totalMB} MB · peak ${r.gpu.peakMB} MB` : "n/a";
   return [
     `<p class="boot-gpu">${escapeHtml(r.gl.renderer || "unknown GPU")}</p>`,
     `<p class="boot-vendor">${escapeHtml(r.gl.vendor || "unknown vendor")} · parallel shader compile ${r.gl.parallelCompile ? "on" : "off"}</p>`,
+    now ? `<div class="boot-block boot-now">${now}</div>` : "",
     `<div class="boot-block">`,
     row("First frame", secs(r.firstFrameMs), `bundle ran at ${secs(r.bundleMs)}`),
     row("Programs", `${p.ready} / ${p.total}`, `first frame ${p.firstFrame} ready at ${secs(p.firstFrameDoneMs)} · all at ${secs(p.allDoneMs)}`),
@@ -48,26 +55,30 @@ export function bootOverlayHtml(r: BootReport): string {
   ].join("");
 }
 
-/** Show the overlay, reading the report from `read` until every program is built. */
-export function showBootOverlay(read: () => BootReport): void {
+/** Show the overlay, reading the report from `read` until every program is built; `refresh` redraws it at once. */
+export function showBootOverlay(read: () => BootReport): { refresh(): void } {
   const panel = document.createElement("aside");
   panel.className = "boot-overlay";
   panel.setAttribute("aria-label", "Boot report");
   document.body.append(panel);
   let last = "";
-  const refresh = (): boolean => {
-    const r = read();
-    const html = bootOverlayHtml(r);
-    if (html !== last) panel.innerHTML = html;
-    last = html;
-    return r.programs.allDoneMs !== null && r.firstFrameMs !== null;
+  let done = false;
+  const refresh = (): void => {
+    if (done) return;
+    try {
+      const r = read();
+      const html = bootOverlayHtml(r);
+      if (html !== last) panel.innerHTML = html;
+      last = html;
+      done = r.programs.total > 0 && r.programs.allDoneMs !== null && r.firstFrameMs !== null;
+    } catch {
+      // A report that cannot be read (the context lost): keep the last one on screen.
+    }
   };
   refresh();
   const timer = setInterval(() => {
-    try {
-      if (refresh()) clearInterval(timer);
-    } catch {
-      clearInterval(timer);
-    }
+    refresh();
+    if (done) clearInterval(timer);
   }, REFRESH_MS);
+  return { refresh };
 }

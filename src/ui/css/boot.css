@@ -46,6 +46,16 @@
   border-top: 1px solid var(--line-soft);
 }
 
+/* What is happening now: the step running, the program compiling (named before it goes to the driver). */
+.boot-overlay .boot-now {
+  margin-bottom: 0.5rem;
+  border-top-color: var(--amber-glow);
+}
+
+.boot-overlay .boot-now b {
+  color: var(--amber-hot);
+}
+
 .boot-overlay .boot-row {
   display: grid;
   grid-template-columns: minmax(7rem, 1.1fr) auto minmax(0, 1.6fr);

@@ -14,13 +14,13 @@
  * while the weather shows or a light's reach touches a smoke cloud
  * (`lightsCrossSmoke`), so a frame with neither costs what it did before.
  *
- * The copies are built with the others in the renderer's queue, before it
- * is ready: a driver that cannot really compile in the background (it says
- * it can, then blocks when asked how the link went) would otherwise freeze
- * the game for seconds when they come in.
+ * Load performance: each copy and each full program is built when first
+ * wanted (the first frame builds the ones it draws: in clear weather, the
+ * copies) and the rest are pre-warmed in the background right after it
+ * (render/program-builds.ts), so the weather's own come in before it is
+ * first picked. Until then the weather waits, whole (the renderer's
+ * weatherReady): never some programs with it and some without.
  */
-import type { Program } from "./gl";
-
 /** The same GLSL with NO_WEATHER and NO_SMOKE_LIGHT defined (right after its #version line). */
 export function withoutWeather(src: string): string {
   const nl = src.indexOf("\n");
@@ -37,25 +37,44 @@ export function lightsCrossSmoke(lights: readonly { smokeMask?: number }[]): boo
 /** The label a weather-free copy is built under. */
 export const clearLabel = (label: string): string => `${label}:clear`;
 
+/** A program being built on demand (render/program-builds.ts ProgramBuild). */
+export interface VariantBuild<P> {
+  readonly ready: boolean;
+  /** The program when built; else null, and it is wanted now. */
+  get(): P | null;
+}
+
+/** A program and its weather-free copy, each built when first wanted or pre-warmed (load performance). */
+export interface WeatherPair<P> {
+  readonly full: VariantBuild<P>;
+  readonly clear: VariantBuild<P>;
+}
+
 export class WeatherFreePrograms {
-  /** Each copy by its full program's label. */
-  private readonly copies = new Map<string, Program>();
+  private pairs = 0;
   /** Debug (perf proof): false always draws the full programs. */
   enabled = true;
 
-  /** The weather-free copy of the program labelled `label`. */
-  set(label: string, copy: Program): void {
-    this.copies.set(label, copy);
+  /** Count a pair (debug: `count`). */
+  add<P>(pair: WeatherPair<P>): WeatherPair<P> {
+    this.pairs++;
+    return pair;
   }
 
-  /** The program to draw: `full`'s weather-free copy when the weather does not show, else `full`. */
-  pick(full: Program, weatherShows: boolean): Program {
-    if (weatherShows || !this.enabled) return full;
-    return this.copies.get(full.label) ?? full;
+  /**
+   * The program to draw: the full one while the weather shows (or the copies are off); in clear weather the lean copy
+   * — or, while the copy is still building, the full program if it is built (the same picture: its weather code is
+   * switched off by the uniforms when nothing shows, the copies only save its cost). null when the one needed is not
+   * built (it is wanted now).
+   */
+  pick<P>(pair: WeatherPair<P>, weatherShows: boolean): P | null {
+    if (weatherShows || !this.enabled) return pair.full.get();
+    if (pair.clear.ready || !pair.full.ready) return pair.clear.get();
+    return pair.full.get();
   }
 
-  /** How many copies there are (debug). */
+  /** How many programs have a copy (debug). */
   get count(): number {
-    return this.copies.size;
+    return this.pairs;
   }
 }

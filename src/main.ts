@@ -14,6 +14,7 @@ import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
+import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 
 BOOT.end("modules");
 
@@ -33,46 +34,80 @@ function showFatal(message: string): void {
   console.error(message);
 }
 
-function boot(): void {
+/** Wait for the next frame to be drawn (the loading screen and the boot overlay reach the screen before heavy work). */
+const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+async function boot(): Promise<void> {
   const canvas = document.getElementById("view") as HTMLCanvasElement | null;
   if (!canvas) throw new Error("Missing #view canvas");
   const params = new URLSearchParams(location.search);
-  let renderer: Renderer;
+  const manual = params.has("manual");
+  // `?boot=1`: the boot report over the page from the first moment, and programs built one at a time, each named
+  // before it goes to the driver (so a program the browser hangs on is named on screen).
+  const bootReport = params.get("boot") === "1";
+  let renderer: Renderer | null = null;
+  const report = (): BootReport =>
+    BOOT.report(
+      renderer
+        ? { gl: renderer.glInfo(), programs: renderer.programTimings(), compiling: renderer.compiling(), gpu: renderer.gpuMemory.snapshot(), heapBytes: heapBytes() }
+        : { heapBytes: heapBytes() },
+    );
+  const overlay = bootReport ? showBootOverlay(report) : null;
+  const loading = new LoadingScreen(document.getElementById("loading"));
+  loading.show("Starting the graphics…", 0.02);
+  await nextFrame();
   try {
-    renderer = BOOT.run("renderer", () => new Renderer(canvas));
+    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootReport, onPick: () => overlay?.refresh() }));
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err));
     return;
   }
   const r = renderer;
-  const report = (): BootReport => BOOT.report({ gl: r.glInfo(), programs: r.programTimings(), gpu: r.gpuMemory.snapshot(), heapBytes: heapBytes() });
-  if (params.get("boot") === "1") showBootOverlay(report);
+  overlay?.refresh();
+  loading.show("Building the map…", 0.08);
+  await nextFrame();
   BOOT.begin("shaders");
   const input = new Input(canvas);
-  const game = BOOT.run("game", () => new Game(renderer, input, { ...optionsFromQuery(params), timeline: BOOT }));
+  const game = BOOT.run("game", () => new Game(r, input, { ...optionsFromQuery(params), timeline: BOOT, deferLevel: !manual }));
+  let loaded = false;
   game.onFatal = showFatal;
   game.onReady = () => {
+    loaded = true;
     BOOT.end("shaders");
     BOOT.markFirstFrame();
     BOOT.sampleHeap(heapBytes());
-    document.getElementById("loading")?.setAttribute("hidden", "");
+    overlay?.refresh();
+    loading.hide();
   };
+  // The shaders' progress on the loading screen, until the first frame is drawn.
+  const track = (): void => {
+    if (loaded) return;
+    const p = r.buildProgress();
+    loading.show(shaderStep(p.ready, p.wanted), loadFraction(1, p.ready, p.wanted), p.building);
+    requestAnimationFrame(track);
+  };
+  track();
   window.__echo = createDebugApi(game, report);
-  registerPerfDebug(game, renderer);
-  window.addEventListener("resize", () => renderer.resize());
+  registerPerfDebug(game, r);
+  window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): stop the game for good.
     game.halt("The graphics context was lost (the GPU may have been reset). Please reload the page.");
   });
   canvas.focus({ preventScroll: true });
-  if (params.has("manual")) {
-    // Deterministic mode for the shot harness: build shaders, never start the clock.
+  if (manual) {
+    // Deterministic mode for the shot harness: every program built (eager), one whole frame drawn, the clock never
+    // started.
     const poll = () => {
       try {
-        if (renderer.ready) {
+        r.pump();
+        if (r.buildsIdle) {
           game.render();
-          game.onReady();
-          return;
+          if (r.frameWhole) {
+            r.markBooted();
+            game.onReady();
+            return;
+          }
         }
       } catch (err) {
         game.halt(err instanceof Error ? err.message : String(err));
@@ -86,8 +121,6 @@ function boot(): void {
   game.start();
 }
 
-try {
-  boot();
-} catch (err) {
+boot().catch((err: unknown) => {
   showFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
-}
+});
