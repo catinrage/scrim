@@ -159,6 +159,9 @@ export interface MountLook {
   readonly rounds?: { readonly spots: readonly WPoint[]; readonly yaws: readonly number[]; readonly model: ModelId; readonly inHand: Readonly<Record<string, ModelId>> };
   /** The launch (a mortar's): a puff of `smoke` puffs up out of its muzzle and a ring of `dust` round its foot, the flash's light. */
   readonly launch?: { readonly smoke: number; readonly dust: number; readonly light: number };
+  // (the vehicles)
+  /** How far ahead of its pivot its model's origin sits, along where it points (m): a gun forward in a turret's ring. */
+  readonly ahead?: number;
 }
 
 export interface EmplacementLook {

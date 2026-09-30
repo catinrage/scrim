@@ -20,6 +20,12 @@ import { MODEL_SHAPES } from "./model-shapes";
 
 export const MODEL_GLSL = /* glsl */ `
 ${MODEL_DEFS}
+/** A vehicle's hull draw (Phase 8; set by the model shader from uExtra for a model flagged a vehicle): its front
+ * wheels' steering (rad), the embers glowing through a burning wreck (0..1), its livery's colour, its scorch. */
+float gSteer = 0.0;
+float gEmbers = 0.0;
+vec3 gLivery = vec3(1.0);
+float gScorch = 0.0;
 ${MODEL_SHAPES}
 ${MODEL_MATERIALS}
 
@@ -203,7 +209,13 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
         mo = mUnpitch(mo, mdl(row, 6).xyz, anim2.z);
         md = mUnpitch(md, vec3(0.0), anim2.z);
       }
+    } else if (anm == ANIM_STEER) {
+      // A steered wheel (a vehicle): turned about its own centre by the steering.
+      mo = mUnturnZ(mo, p0.xyz, gSteer);
+      md = mUnturnZ(md, vec3(0.0), gSteer);
     }
+    // A burnt-out hull has lost its tyres (rubber on its wheels): only the rims are left.
+    if (gScorch > 0.5 && (anm == ANIM_WHEEL || anm == ANIM_STEER) && int(mdl(0, ((code >> 4) & 63) * MAT_TEXELS + 1).y + 0.5) == FINISH_RUBBER) continue;
 #endif
     int flags = code >> 18;
     bool turned = (flags & FLAG_TURNED) != 0;
@@ -237,9 +249,11 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       pr = mRotate(vec4(-qt.xyz, qt.w), pr);
       pd = mRotate(vec4(-qt.xyz, qt.w), pd);
     }
-    if (anm == ANIM_SPIN && shape != SHAPE_CLUSTER) {
-      float c = cos(anim.z);
-      float sn = sin(anim.z);
+    if ((anm == ANIM_SPIN && shape != SHAPE_CLUSTER) || anm == ANIM_WHEEL || anm == ANIM_STEER) {
+      // Turned about its own x: rotary barrels by the spin, a wheel (a vehicle's) by the wheel turn.
+      float a = anm == ANIM_SPIN ? anim.z : anim2.w;
+      float c = cos(a);
+      float sn = sin(a);
       pr.yz = vec2(c * pr.y + sn * pr.z, -sn * pr.y + c * pr.z);
       pd.yz = vec2(c * pd.y + sn * pd.z, -sn * pd.y + c * pd.z);
     }

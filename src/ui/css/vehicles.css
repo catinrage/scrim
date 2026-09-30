@@ -1,0 +1,29 @@
+/* ---------------------------------------------------- the Vehicles group */
+/* The sandbox panel's Vehicles group (ui/vehicles-picker.ts): a spawn button per vehicle, then "Remove vehicles". */
+
+.vehicles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.vehicles .group-title {
+  flex-basis: 100%;
+}
+
+.vehicle-spawn,
+.vehicle-remove {
+  margin-top: 0;
+}
+
+.vehicle-spawn.is-done,
+.vehicle-remove.is-done {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+
+.vehicle-spawn.is-refused,
+.vehicle-remove.is-refused {
+  color: var(--blood);
+  border-color: var(--blood);
+}

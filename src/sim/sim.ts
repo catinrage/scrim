@@ -49,7 +49,10 @@ import { kindOf } from "./world/kinds";
 import { leaveSeat } from "./seats/seats";
 import { soldierThrough } from "./portals/transit";
 import { stepStance } from "./stance";
-import { ITEMS } from "./content";
+import { ITEMS, VEHICLES } from "./content";
+import type { VehicleEntity } from "./vehicles/types";
+import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
+import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
 import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
@@ -60,6 +63,9 @@ import { restock } from "./items/inventory";
 import { resetLoadout } from "./loadout";
 import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
+import { NO_BOXES, type BoxObstacle } from "./collision";
+import { solidBoxesNear } from "./world/blockers";
+import type { Obb } from "./world/obb";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -129,6 +135,9 @@ export class Sim implements SimContext {
   private readonly moveBodies: CircleObstacle[] = [];
   private readonly circles: CircleObstacle[] = [];
   private readonly nearIds: number[] = [];
+  /** The solid boxes round one soldier's move (hulls, wrecks: sim/world/blockers.ts), and their pool (reused). */
+  private readonly moveBoxes: BoxObstacle[] = [];
+  private readonly boxPool: Obb[] = [];
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
@@ -238,6 +247,31 @@ export class Sim implements SimContext {
     return true;
   }
 
+  /**
+   * Put a vehicle of definition `def` (VEHICLES: "pickup", "humvee") down at (x, y) facing `angle` (sandbox: the
+   * Vehicles group), nobody's until someone gets in. Emits `entity`. Null for an unknown definition, or — `roomy` —
+   * when there is no room for its hull there (sim/vehicles/vehicle.ts `roomForHull`).
+   */
+  spawnVehicle(def: string, x: number, y: number, angle: number, roomy = false): VehicleEntity | null {
+    const d = VEHICLES.find(def);
+    if (!d || (roomy && !roomForHull(this, d, x, y, angle))) return null;
+    return spawnVehicle(this, d, x, y, angle);
+  }
+
+  /** Take every vehicle and wreck off the map (sandbox): their crews step out first. Returns how many went. */
+  removeVehicles(): number {
+    let n = 0;
+    for (const e of [...this.world.all(VEHICLE), ...this.world.all(WRECK)]) {
+      for (const id of (e as VehicleEntity).seats ?? []) {
+        const s = id >= 0 ? this.soldier(id) : undefined;
+        if (s) leaveSeat(this, s, "gone");
+      }
+      this.world.remove(e, "removed");
+      n++;
+    }
+    return n;
+  }
+
   /** Remove a soldier (sandbox: remove a bot). Emits `leave`. Returns false if there was none. */
   removeSoldier(id: number): boolean {
     const i = this.state.soldiers.findIndex((s) => s.id === id);
@@ -333,7 +367,7 @@ export class Sim implements SimContext {
     s.aimZ = cmd.aimZ ?? null;
     // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
     stepStance(this, s, cmd);
-    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT);
+    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT, this.boxesNear(s));
     // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
     soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
@@ -401,6 +435,12 @@ export class Sim implements SimContext {
       }
     }
     return out;
+  }
+
+  /** The solid boxes round soldier `s` it may walk into (hulls, wrecks: sim/world/blockers.ts); none on a map without. */
+  private boxesNear(s: Soldier): readonly BoxObstacle[] {
+    if (this.world.all(VEHICLE).length === 0 && this.world.all(WRECK).length === 0) return NO_BOXES;
+    return solidBoxesNear(this, s.x, s.y, MOVE_REACH, this.boxPool, this.moveBoxes);
   }
 
   private circle(out: CircleObstacle[], x: number, y: number, r: number): void {

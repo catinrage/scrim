@@ -41,6 +41,9 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
 | `E` at a drone station, or `6` → the drone kit + hold left click | Fly a quadcopter (your soldier kneels over the controller where it is, exposed): the screen is its camera's feed. `W A S D` fly it, the mouse turns it and looks ahead, the wheel changes its height, left click drops a grenade where the reticle shows; `E` (or `6`) hands control back and it flies home to land. `E` by a drone that landed picks it up |
 | Left click on a drone overhead | With the pointer on an enemy drone (a red ring), rounds go up to it |
+| `E` by a vehicle | Get in (the wheel first, else the free seat nearest you); `E` again gets out by your seat's door; `1`–`5` switch to a free seat |
+| Driving: `W` / `S` / `A` `D` / `Space` / `H` | Throttle / brake, then reverse / steer / handbrake (a slide) / horn |
+| The Humvee's gunner (seat `2`) | The mouse turns the M2 all round, left click fires, `R` changes the belt, `C` drops you into the hull |
 | `F` | Flashlight |
 | `6` / `7` | Deployables (AP mine, AT mine, tripwire, satchel charge, the ammo box; `6` again cycles them) / consumables (the bandage, the medkit; `7` again cycles them) — then hold left click: plant a mine at your feet, half a metre ahead (1.5 s kneeling; not within 2 m of another mine — the marker turns red), stick a tripwire on the wall in front, throw a satchel (right click or `V` sets them all off), bandage (2 s), medkit (4 s), put the ammo box down at your feet (1.2 s). A run or a hit breaks a bandage or a medkit (walking is fine); the dial under you shows what is going on |
 | Left click on a mine | With a gun in hand and the cursor on a mine you can see (a tripwire's box, a mine your team has found), the shot goes down onto it: it blows where it lies |
@@ -101,6 +104,10 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 - **The drone**: fly a quadcopter from the kit or a station's table. Its camera spots enemies for your team (the
   radar), it drops grenades, and it can be shot down — while your soldier kneels over the controller, a target
   ([docs/tracks/drone.md](docs/tracks/drone.md)).
+- **Vehicles**: a pickup and a Humvee with an M2 in its roof ring (Dust Valley's motor pool, checkpoint and town, or
+  F1 › Vehicles). Drive them (dust, tyre marks, headlamps at night), crash them, run over enemies; small arms chip them,
+  RPGs and AT mines wreck them, a burning hull blows up and leaves a burning wreck. Bots gun and drive them too
+  ([docs/tracks/vehicles.md](docs/tracks/vehicles.md)).
 - **The arsenal** is CS2's, family by family, each gun with CS2's numbers (damage, rate, magazine, reload, speed,
   armour penetration, falloff) and its own model, flash, sound and icon: try any of them from the sandbox panel's Give
   group (F1), or find them on Dust Valley's racks and item spawns (the task force's M4A4, the raiders' AK-47, a FAMAS

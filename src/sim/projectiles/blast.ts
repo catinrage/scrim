@@ -34,6 +34,7 @@ import { carveBlast } from "../smoke-carve";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
+import { obb, obbNearest } from "../world/obb";
 import { blastFacing, blastRadiusToward, blastReachOf } from "./blast-cone";
 import { deafenAround } from "./bang";
 import { pushLoose } from "./blast-push";
@@ -59,14 +60,18 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
   // fades while it is down), from where it went off (the audio rings from there).
   if (def.bang) deafenAround(ctx, at.x, at.y, oz, def.bang, { source: at.item, by: at.owner, fromX: at.x, fromY: at.y });
   for (const t of blastTargets(ctx, at, blastReachOf(def))) {
+    if (t.box) {
+      blastHull(ctx, at, def, oz, t);
+      continue;
+    }
     const distance = Math.hypot(t.x - at.x, t.y - at.y);
     // A body in a band of heights is as far as its band is, up or down (a drone overhead: Phase 7).
     const dz = t.band ? Math.max(0, t.band.z0 - oz, oz - t.band.z1) : 0;
     const reach = dz > 0 ? Math.hypot(Math.max(0, distance - t.r), dz) : distance - t.r;
     const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, t.x, t.y));
-    // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him. A body in
-    // a band of heights (a mine) is reached at the middle of its band.
-    const tz = t.band ? (t.band.z0 + t.band.z1) / 2 : def.bodyZ;
+    // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him (one standing
+    // up in a hull's ring: its torso up there). A body in a band of heights (a mine) is reached at the middle of its band.
+    const tz = t.band ? (t.band.z0 + t.band.z1) / 2 : def.bodyZ + (t.lift ?? 0);
     if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, tz)) continue;
     const angle = distance > 1e-6 ? Math.atan2(t.y - at.y, t.x - at.x) : 0;
     applyDamage(ctx, t.id, {
@@ -89,6 +94,44 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
 }
 
 const near: number[] = [];
+const hull = obb();
+const nearest = { x: 0, y: 0 };
+
+/**
+ * A hull (appended, Phase 8: a vehicle, a wreck) in a blast: the blow by the distance to its nearest point, if the
+ * blast reaches that point at its middle height — from above (its roof's armour) when it went off over its top; the
+ * way the blow travels from the blast toward the hull's centre, so it strikes the face nearest it.
+ */
+function blastHull(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: number, t: Target): void {
+  hull.x = t.x;
+  hull.y = t.y;
+  hull.angle = t.box!.angle;
+  hull.hl = t.r;
+  hull.hw = t.box!.hw;
+  obbNearest(hull, at.x, at.y, nearest);
+  const reach = Math.hypot(nearest.x - at.x, nearest.y - at.y);
+  const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, nearest.x, nearest.y));
+  const top = t.top ?? 1.8;
+  const z = Math.min(top * 0.5, oz);
+  if (damage <= 0 || (reach > 1e-6 && !blastReaches(ctx.map, at.x, at.y, oz, nearest.x, nearest.y, z))) return;
+  const dx = t.x - at.x;
+  const dy = t.y - at.y;
+  const angle = Math.hypot(dx, dy) > 1e-6 ? Math.atan2(dy, dx) : 0;
+  applyDamage(ctx, t.id, {
+    attackerId: at.owner,
+    source: at.item,
+    damage,
+    angle,
+    x: nearest.x,
+    y: nearest.y,
+    z,
+    distance: reach,
+    type: "explosive",
+    penetration: def.penetration,
+    byId: at.id,
+    fromAbove: oz >= top,
+  });
+}
 
 /**
  * Bodies a blast can hurt: living soldiers (the thrower too; its allies only
@@ -105,12 +148,18 @@ function blastTargets(ctx: SimContext, at: PayloadSource, radius: number): Targe
   for (const id of ids) {
     const s = ctx.world.soldier(id);
     if (!s || !s.alive || (!ff && s.id !== at.owner && friendly(st, thrower, s))) continue;
-    out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
+    if (s.lift > 0) out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius, lift: s.lift });
+    else out.push({ kind: "soldier", id: s.id, x: s.x, y: s.y, r: s.radius });
   }
   for (const id of ids) {
     const d = ctx.world.get(id);
     if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) out.push({ kind: "dummy", id: d.id, x: d.x, y: d.y, r: (d as DummyEntity).radius });
-    else if (d && d.kind !== DUMMY.id && d.id !== at.id) bandedBody(d, out);
+    else if (d && d.kind !== DUMMY.id && d.id !== at.id && !ctx.world.soldier(id)) {
+      // A hull (Phase 8: a vehicle, a wreck): an entity whose body is a box; else a body in a band (a mine).
+      const shape = kindOf(d).body?.(d);
+      if (shape?.shape === "box") out.push({ kind: d.kind, id: d.id, x: d.x, y: d.y, r: shape.r, box: { angle: d.angle, hw: shape.hw }, top: shape.z1 });
+      else bandedBody(d, out);
+    }
   }
   return out;
 }

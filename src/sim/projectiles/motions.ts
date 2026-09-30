@@ -29,6 +29,7 @@ import { integrateRocket } from "./motion-rocket";
 import { gateFor } from "../portals/transit";
 import { sweptMotion } from "./motion-swept";
 import { bodyPost, type Post } from "./posts";
+import { hullPosts } from "./hull-posts";
 import type { ProjectileEntity } from "./projectile";
 import type { SweepMap } from "./sweep";
 import type { MotionKind, ProjectileDef } from "./types";
@@ -78,6 +79,17 @@ function gatherBodies(ctx: SimContext): void {
 }
 
 /**
+ * The hulls round a grenade (appended, Phase 8: vehicles and wrecks — entities whose body is a box), each as posts of
+ * its height along its length (sim/projectiles/hull-posts.ts): a grenade bounces off its sides, lands on its roof and
+ * rolls off. Gathered as they are met (they are few).
+ */
+const hullPostsOf = (ctx: SimContext, id: number): readonly Post[] | null => {
+  if (ctx.world.soldier(id)) return null;
+  const e = ctx.world.get(id);
+  return e ? hullPosts(e) : null;
+};
+
+/**
  * The bodies gathered this tick that projectile `p` can reach in one tick, in
  * the order grenades always met them: soldiers (roster order), then dummies.
  * How far past a tick's flight a body can be met: its radius and a body's,
@@ -95,9 +107,12 @@ function bodiesNear(ctx: SimContext, p: ProjectileEntity, body: BounceBody): rea
   for (const id of ids) {
     const post = bodyPosts.get(id);
     if (post && !ctx.world.soldier(id)) nearBodies.push(post);
+    else if (!post) for (const h of hullPostsOf(ctx, id) ?? NO_POSTS) nearBodies.push(h);
   }
   return nearBodies;
 }
+
+const NO_POSTS: readonly Post[] = [];
 
 const bounce: Motion = {
   id: "bounce",

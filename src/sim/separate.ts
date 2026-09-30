@@ -64,10 +64,11 @@ export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
   const list = ctx.state.soldiers;
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
-    if (!a.alive) continue;
+    // Those riding inside a hull (Phase 8) are out of everyone's way.
+    if (!a.alive || a.hidden) continue;
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!;
-      if (!b.alive) continue;
+      if (!b.alive || b.hidden) continue;
       const min = spacing(a, b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
