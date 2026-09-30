@@ -31,6 +31,7 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     keepOnDeath: false,
     cleansedBy: ["medkit"],
     blockedBy: [],
+    glows: true,
   },
   // A wound (a blade, barbed wire): 1.5 a second a stack, up to three, 10 s from the last; a bandage stops it.
   {
