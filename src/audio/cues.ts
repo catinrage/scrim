@@ -428,6 +428,10 @@ const HANDLERS: Handlers = {
     out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.source, variant: "hit", local: e.attackerId === w.localId }));
   },
   mineSpotted: silent,
+  // A placement refused (a mine too close to another): a short low double beep, the local player's only.
+  deployRefused(e, w, out) {
+    if (e.soldierId === w.localId) atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "deny" });
+  },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;

@@ -73,6 +73,8 @@ export interface MineDef {
   readonly hidden?: { readonly near: number };
   /** s after a blow took its last hp until it goes off where it lies (a chain of them goes off one after another). */
   readonly cookoff: number;
+  /** No mine (of any side: one cannot be buried on another) may be planted closer than this to it (m, in plan). */
+  readonly spacing: number;
 }
 
 /** A mine in the world: an entity of the `mine` kind. */
