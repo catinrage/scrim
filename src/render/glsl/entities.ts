@@ -7,6 +7,8 @@
  * (tests/registries.test.ts).
  */
 import { ENTITY_VS } from "./entity-common";
+import { BODY_LIGHT_FS } from "./body-light";
+import { MODEL_SURFACE_FS } from "./entity-model";
 import { SOLDIER_PASS_FS } from "./entity-soldier";
 import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
 import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
@@ -33,9 +35,15 @@ export type EntityShaderId = keyof typeof ENTITY_SHADERS;
 /**
  * Entity looks drawn in passes (render/body-scratch.ts): the passes before the look's own, each handing the body's
  * surface on to the next through the body scratch (load performance: the whole soldier in one program took minutes
- * to compile on Windows). The look's own program is the last pass.
+ * to compile on Windows). The look's own program is the last pass: for these, the bodies' lighting (body-light.ts).
  */
-export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly string[]>>> = { soldier: SOLDIER_PASS_FS.slice(0, -1) };
+export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly string[]>>> = { soldier: SOLDIER_PASS_FS, model: [MODEL_SURFACE_FS] };
+
+/**
+ * Programs several looks share (the same source): built once, under this label (render/renderer-programs.ts). The
+ * bodies' lighting pass is the soldier's and the model's own program.
+ */
+export const SHARED_ENTITY_PROGRAMS: ReadonlyMap<string, string> = new Map([[BODY_LIGHT_FS, "body-light"]]);
 
 export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom"]);
 

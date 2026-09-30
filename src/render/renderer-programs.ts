@@ -11,7 +11,7 @@ import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
 import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
-import { ENTITY_PRE_PASSES, ENTITY_SHADERS, ENTITY_VS, ON_DEMAND_ENTITY_SHADERS, type EntityShaderId } from "./glsl/entities";
+import { ENTITY_PRE_PASSES, ENTITY_SHADERS, ENTITY_VS, ON_DEMAND_ENTITY_SHADERS, SHARED_ENTITY_PROGRAMS, type EntityShaderId } from "./glsl/entities";
 import { entityOnScreen } from "./entity-list";
 import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
 import { ProgramBuilds, type ProgramBuild } from "./program-builds";
@@ -127,9 +127,14 @@ export class RendererPrograms implements ProgramRegistry {
     this.scenes = SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!));
     this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
     this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
+    // A program several looks share (glsl/entities.ts SHARED_ENTITY_PROGRAMS: the bodies' lighting) is built once.
+    const shared = new Map<string, WeatherPair<Program>>();
     for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
       const when = ON_DEMAND_ENTITY_SHADERS.has(id) ? "demand" : "use";
-      this.entityPrograms.set(id as EntityShaderId, this.pair(`entity:${id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when));
+      const sharedAs = SHARED_ENTITY_PROGRAMS.get(fs);
+      const pair = shared.get(fs) ?? this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when);
+      if (sharedAs) shared.set(fs, pair);
+      this.entityPrograms.set(id as EntityShaderId, pair);
       const pre = ENTITY_PRE_PASSES[id as EntityShaderId];
       if (pre) this.entityPrePasses.set(id as EntityShaderId, pre.map((pfs, k) => this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, when)));
     }
