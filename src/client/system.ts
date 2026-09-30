@@ -13,6 +13,7 @@ import type { SandboxSettings } from "./settings";
 import type { DrawLists } from "./frame-builder";
 import type { VisibilityQuery } from "./visibility";
 import type { WeatherState } from "./weather";
+import type { SubViews } from "./sub-views";
 import type { Sim } from "../sim/sim";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
@@ -54,6 +55,12 @@ export interface ClientContext {
    * sim. The Game steps it once a frame; systems read it.
    */
   readonly weather: WeatherState;
+  /**
+   * Views the frame renders besides the camera's (appended, the portal gun: client/sub-views.ts): portals' windows,
+   * asked for in `update`; what culls to the camera's view keeps what stands in them too (`near`). Absent in tests'
+   * bare contexts.
+   */
+  readonly subViews?: SubViews;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
