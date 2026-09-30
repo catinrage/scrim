@@ -120,14 +120,17 @@ float feedHash(float a, float b) { return fract(sin(a * 12.9898 + b * 78.233) * 
 vec2 feedTear(vec2 uv) {
   float st = max(uPost9.y, uPost9.w);
   if (st < 0.02) return uv;
-  float f = floor(TIME * 30.0);
-  float line = floor(gl_FragCoord.y / 3.0);
-  float band = floor(gl_FragCoord.y / 24.0);
-  // Lines jumping sideways (more of them, further, as the link breaks up) and a band rolling down, pulled harder.
-  float jump = step(1.0 - st * 0.45, feedHash(band, f)) * (feedHash(line, f) - 0.5) * 0.03 * st;
-  float roll = fract(TIME * 0.23);
-  float inBar = smoothstep(0.06, 0.0, abs(vUv.y - (1.0 - roll)));
-  return uv + vec2(jump + inBar * st * 0.012 * sin(gl_FragCoord.y * 0.7 + TIME * 40.0), 0.0);
+  float f = floor(TIME * 24.0);
+  // A digital link breaking up: blocks of the picture gone coarse (the codec's macroblocks, stale for a frame) — more
+  // of them as it weakens —, and here and there a band of rows slipped sideways.
+  vec2 cell = floor(gl_FragCoord.xy / 16.0);
+  if (feedHash(cell.x + cell.y * 131.0, f) > 1.0 - st * st * 0.5) {
+    vec2 coarse = (floor(gl_FragCoord.xy / 8.0) * 8.0 + 4.0) / uRes;
+    uv = coarse + (uv - vUv);
+  }
+  float band = floor(gl_FragCoord.y / 18.0);
+  float slip = step(1.0 - st * 0.22, feedHash(band, f)) * (feedHash(band + 7.0, f) - 0.5) * 0.02 * st;
+  return uv + vec2(slip, 0.0);
 }
 
 vec3 droneFeed(vec3 col, vec2 vv) {
@@ -151,9 +154,9 @@ vec3 droneFeed(vec3 col, vec2 vv) {
   c *= 1.0 - feed * smoothstep(0.55, 1.25, length(vv)) * 0.35;
   // Snow: in bands, more of them and denser as the static rises; all of it at a cut.
   float band = floor(gl_FragCoord.y / 2.0);
-  float bandOn = smoothstep(1.0 - st * 1.15, 1.0, feedHash(floor(band / 5.0), float(f)));
+  float bandOn = smoothstep(1.0 - st * 0.85, 1.0, feedHash(floor(band / 5.0), float(f)));
   float snow = hash1(px / 2 + ivec2(f * 57, f * 23));
-  float amount = max(bandOn * (0.35 + 0.65 * st) * st, uPost9.w);
+  float amount = max(bandOn * (0.3 + 0.7 * st) * st, uPost9.w);
   c = mix(c, vec3(snow * 0.9 + 0.05), clamp(amount, 0.0, 1.0));
   // A faint rolling bar of brightness, as the signal beats.
   c += feed * st * 0.04 * smoothstep(0.1, 0.0, abs(fract(vUv.y + TIME * 0.23) - 0.5));

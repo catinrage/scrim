@@ -37,7 +37,7 @@ const feed = (page: Page): Promise<Record<string, number | string> | null> => ru
 async function onValley(page: Page, time: string): Promise<void> {
   const id = await run(page, `__echo.game.sim.map.data.def.id`);
   if (id !== "dust-valley") await reopen(page, "map=dust-valley");
-  await run(page, `(() => { const g = __echo.game; g.puppets.clear(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); for (const e of g.sim.state.entities.filter((e) => e.kind === "drone")) g.sim.world.remove(e, "scenario"); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: true }); g.applySettings(); __echo.timeOfDay(${js(time)}); })()`);
+  await run(page, `(() => { const g = __echo.game; g.puppets.clear(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); for (const e of g.sim.state.entities.filter((e) => e.kind === "drone")) g.sim.world.remove(e, "scenario"); for (const st of g.sim.state.entities.filter((e) => e.kind === "drone-station")) Object.assign(st, { docked: true, drone: -1, restock: 0, battery: 75, bombs: 2 }); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: true }); g.applySettings(); __echo.timeOfDay(${js(time)}); })()`);
 }
 
 /** The drone soldier `id` flies (or last flew): where it is. */
@@ -207,7 +207,108 @@ async function spot(page: Page, snap: (name: string) => Promise<void>): Promise<
   await tap(page, USE);
 }
 
-const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { launch, kit, outside, spot };
+/**
+ * Shot down: the player flies the station's drone over an enemy with the AI on — its rounds crack into the airframe
+ * (the hull's row flashing), it goes down, the feed cuts to snow and back to the soldier; then from outside, a friend's
+ * drone brought down by the same enemy: falling in smoke, the crash, the wreck. And the static as the link stretches.
+ */
+async function shot(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await onValley(page, "noon");
+  await run(page, `__echo.teleport(${STATION.x}, ${STATION.y + 1.6})`);
+  await hold(page, 0.2);
+  await tap(page, USE);
+  await run(page, `__echo.setAim(${STATION.x}, ${STATION.y - 30})`);
+  await hold(page, 3.8);
+  await hold(page, 1.6, { moveY: -1 });
+  await hold(page, 1.4);
+  const at = (await feed(page))!;
+  // An enemy on the pad under it, its AI on: it sees the drone and shoots it down.
+  const gunner = await bot(page, "Kite", 1, (at.x as number) + 5, (at.y as number) - 3, Math.PI);
+  await run(page, `(() => { const g = __echo.game; g.settings.botsAi = true; g.applySettings(); })()`);
+  let hit = false;
+  for (let i = 0; i < 64 * 6 && !hit; i++) {
+    await hold(page, 1 / 64);
+    hit = ((await run(page, "__echo.ext.drone.feed()?.hp ?? 40")) as number) < 40;
+  }
+  await hold(page, 0.05);
+  await snap("shot-hit");
+  let lost = false;
+  for (let i = 0; i < 64 * 8 && !lost; i++) {
+    await hold(page, 1 / 64);
+    lost = (await run(page, "__echo.ext.drone.feed()")) === null;
+  }
+  console.log(`[drone] shot down: ${lost}`);
+  if (!lost) fail("the enemy did not bring the drone down");
+  await hold(page, 0.05);
+  await snap("shot-down-static");
+  await hold(page, 0.9);
+  await snap("shot-back-to-soldier");
+  await run(page, `(() => { const g = __echo.game; g.settings.botsAi = false; g.applySettings(); })()`);
+  await run(page, `__echo.game.sim.removeSoldier(${gunner})`);
+  // From outside: a friend's drone over the field, the same enemy bringing it down.
+  await run(page, `__echo.teleport(${FIELD.x - 2}, ${FIELD.y + 2})`);
+  await run(page, `__echo.setAim(${FIELD.x + 3}, ${FIELD.y})`);
+  const pilot = await bot(page, "Hawk", 0, FIELD.x, FIELD.y, 0);
+  await giveKit(page, pilot);
+  await hold(page, 0.6);
+  await puppet(page, pilot, { aimAngle: 0, aimDist: 3, buttons: FIRE });
+  await hold(page, 1.0);
+  await puppet(page, pilot, { aimAngle: 0, aimDist: 12 });
+  await hold(page, 3.5);
+  await puppet(page, pilot, { aimAngle: 0, aimDist: 12, moveX: 1 });
+  await hold(page, 1.0);
+  await puppet(page, pilot, { aimAngle: 0, aimDist: 12 });
+  await hold(page, 1.2);
+  const d = (await droneOf(page, pilot))!;
+  const shooter = await bot(page, "Kite", 1, d.x + 7, d.y + 4, Math.PI);
+  await run(page, `(() => { const g = __echo.game; g.settings.botsAi = true; g.applySettings(); })()`);
+  let falling = false;
+  for (let i = 0; i < 64 * 8 && !falling; i++) {
+    await hold(page, 1 / 64);
+    falling = ((await run(page, `__echo.ext.drone.drones().find((x) => x.owner === ${pilot})?.mode`)) as string) === "fall";
+  }
+  await run(page, `(() => { const g = __echo.game; g.settings.botsAi = false; g.applySettings(); })()`);
+  await hold(page, 0.35);
+  const f = (await droneOf(page, pilot))!;
+  await run(page, `__echo.camera(${js({ x: f.x, y: f.y, viewHeight: 7 })})`);
+  await hold(page, 0.02);
+  await snap("outside-falling");
+  let crashed = false;
+  for (let i = 0; i < 64 * 3 && !crashed; i++) {
+    await hold(page, 1 / 64);
+    crashed = ((await run(page, `__echo.ext.drone.drones().find((x) => x.owner === ${pilot})?.mode`)) as string) === "wreck";
+  }
+  await hold(page, 0.06);
+  const w = (await droneOf(page, pilot))!;
+  await run(page, `__echo.camera(${js({ x: w.x, y: w.y, viewHeight: 5 })})`);
+  await hold(page, 0.02);
+  await snap("outside-crash");
+  await hold(page, 2.5);
+  await snap("outside-wreck");
+  await run(page, "__echo.camera(null)");
+  await run(page, `__echo.game.sim.removeSoldier(${shooter})`);
+}
+
+/** The static rising as the link stretches: the station's drone flown out toward the edge of its reach. */
+async function reach(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await onValley(page, "noon");
+  await run(page, `__echo.teleport(${STATION.x}, ${STATION.y + 1.6})`);
+  await hold(page, 0.2);
+  await tap(page, USE);
+  await hold(page, 3.8);
+  let f = (await feed(page))!;
+  for (let i = 0; i < 64 * 12 && (f.static as number) < 0.45; i++) {
+    await hold(page, 1 / 64, { moveX: 0.55, moveY: -0.85 });
+    f = (await feed(page)) ?? f;
+  }
+  await run(page, `__echo.setAim(${(f.x as number) + 2}, ${(f.y as number) - 3})`);
+  await hold(page, 0.1);
+  console.log(`[drone] at the edge: ${js(await feed(page))}`);
+  await snap("feed-static");
+  await tap(page, USE);
+}
+
+const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { launch, kit, outside, spot, shot, reach };
 
 export const DRONE_SCENARIOS: Scenarios = {
   async drone(page, snap) {

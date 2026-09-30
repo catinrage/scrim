@@ -322,3 +322,97 @@
     animation: none;
   }
 }
+
+/* The ring round a drone the aim has taken (ui/air-lock.ts). */
+.air-lock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.air-lock[hidden] {
+  display: none;
+}
+
+.air-lock-ring {
+  position: absolute;
+  left: -1.35rem;
+  top: -1.35rem;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 59, 74, 0.9);
+  box-shadow: 0 0 12px var(--blood-glow);
+  animation: air-lock-spin 2.4s linear infinite;
+}
+
+.air-lock-label {
+  position: absolute;
+  left: 1.7rem;
+  top: -1.9rem;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text);
+  text-shadow: var(--legible);
+  font-variant-numeric: tabular-nums;
+}
+
+.air-lock-tag {
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--blood);
+}
+
+@keyframes air-lock-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .air-lock-ring {
+    animation: none;
+  }
+}
+
+.df-bar--hull i {
+  background: linear-gradient(90deg, #6f8f76, #b9dcbf);
+  box-shadow: none;
+}
+
+.drone-feed.is-struck .df-bar--hull i {
+  background: var(--blood);
+  box-shadow: 0 0 10px var(--blood-glow);
+}
+
+/* The link cut: a card over the snow, then back to the soldier. */
+.df-lost {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  margin: 0;
+  padding: 0.55rem 1.4rem;
+  border: 1px solid rgba(255, 59, 74, 0.45);
+  border-radius: 4px;
+  background: rgba(12, 6, 4, 0.72);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--blood);
+  display: none;
+}
+
+.drone-feed.is-lost .df-lost {
+  display: block;
+}
+
+.drone-feed.is-lost > :not(.df-lost) {
+  display: none;
+}

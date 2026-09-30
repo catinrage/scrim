@@ -35,6 +35,11 @@ const MARKUP = `
     </div>
     <div class="df-row df-row--sub"><span class="df-label"></span><span class="df-sub" data-ui="reach">reach 60 m</span></div>
     <div class="df-row">
+      <span class="df-label">Hull</span>
+      <span class="df-bar df-bar--hull"><i data-ui="hull-fill"></i></span>
+      <span class="df-value df-value--small" data-ui="hull">100</span><span class="df-unit">%</span>
+    </div>
+    <div class="df-row">
       <span class="df-label">Spd</span>
       <span class="df-value df-value--small" data-ui="speed">0.0</span><span class="df-unit">m/s</span>
     </div>
@@ -46,6 +51,7 @@ const MARKUP = `
     <span class="df-state" data-ui="drop"></span>
   </div>
   <p class="df-warn" data-ui="warn"></p>
+  <p class="df-lost" data-ui="lost">Signal lost</p>
   <p class="df-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly <span class="df-sep"></span><kbd class="kbd-wide">Wheel</kbd> height <span class="df-sep"></span><kbd class="kbd-wide">LMB</kbd> drop <span class="df-sep"></span><kbd>E</kbd> back to soldier</p>
 </div>`;
 
@@ -66,18 +72,31 @@ export class DroneFeedView {
   private readonly bars: HTMLElement[];
   private shown = false;
   private bombsFor = "";
+  /** The hull last frame, and when it was last struck (the row's flash). */
+  private hull = 1;
+  private struck = -Infinity;
 
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
     this.canvas = part<HTMLCanvasElement>(this.root, "canvas");
     this.g = this.canvas.getContext("2d");
-    for (const name of ["time", "cam", "batt-fill", "batt", "batt-time", "bars", "dist", "reach", "speed", "alt", "bombs", "drop", "warn"]) this.p[name] = part(this.root, name);
+    for (const name of ["time", "cam", "batt-fill", "batt", "batt-time", "bars", "dist", "reach", "hull-fill", "hull", "speed", "alt", "bombs", "drop", "warn"]) this.p[name] = part(this.root, name);
     this.bars = [...this.p.bars!.querySelectorAll("i")] as HTMLElement[];
   }
 
-  /** Draw the HUD for `m` over a `width` × `height` view at `time` (null: hide it). */
-  render(m: DroneFeedModel | null, width: number, height: number, time: number): void {
+  /** Draw the HUD for `m` over a `width` × `height` view at `time` (null: hide it; `lost`: the link just cut, its card). */
+  render(m: DroneFeedModel | null, width: number, height: number, time: number, lost = false): void {
+    this.root.classList.toggle("is-lost", lost);
+    if (!m && lost) {
+      if (!this.shown) {
+        this.root.hidden = false;
+        this.shown = true;
+      }
+      this.root.style.opacity = "1";
+      this.g?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
     if (!m) {
       if (this.shown) {
         this.root.hidden = true;
@@ -117,6 +136,12 @@ export class DroneFeedView {
     w.text(p.dist!, String(Math.round(m.pilotDist)));
     w.text(p.reach!, `reach ${Math.round(m.reach)} m`);
     w.text(p.speed!, m.speed.toFixed(1));
+    w.text(p.hull!, String(Math.round(m.hull * 100)));
+    p["hull-fill"]!.style.transform = `scaleX(${Math.max(0, Math.min(1, m.hull)).toFixed(3)})`;
+    // Struck: the hull's row flashes.
+    if (m.hull < this.hull - 1e-6) this.struck = time;
+    this.hull = m.hull;
+    this.root.classList.toggle("is-struck", time - this.struck < 0.35);
     w.text(p.alt!, m.alt.toFixed(1));
     const bombs = `${m.bombs}/${m.bombsMax}`;
     if (bombs !== this.bombsFor) {

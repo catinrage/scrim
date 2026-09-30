@@ -20,6 +20,7 @@ import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { aimedItem } from "./mounts";
+import { airAimOf, clearAirAim, pickAirTarget } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
@@ -461,6 +462,9 @@ export class Game implements ClientContext {
       const dy = this.aimPoint.y - me.y;
       const aim = { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
+      // Aimed at a drone overhead: up at its height (client/air-aim.ts).
+      const air = airAimOf();
+      if (air) cmd = { ...cmd, aimZ: air.z };
       if (this.forced) cmd = { ...cmd, ...this.forced };
       // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).
       this.rawMove.x = cmd.moveX;
@@ -506,6 +510,7 @@ export class Game implements ClientContext {
     const soldier = this.sim.soldier(this.localId);
     let fromCursor = false;
     if (this.aimOverride) {
+      clearAirAim();
       this.aimPoint.x = this.aimOverride.x;
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
@@ -513,10 +518,13 @@ export class Game implements ClientContext {
       // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
       const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
-      this.aimPoint.x = p.x;
-      this.aimPoint.y = p.y;
+      // On a drone overhead the aim takes the drone itself: its spot, up at its height (client/air-aim.ts).
+      const air = pickAirTarget(this.sim, this.camera, this.visibility, this.localId, input.mouseX, input.mouseY, input.viewWidth, input.viewHeight, this.interp, this.loop.alpha);
+      this.aimPoint.x = air ? air.x : p.x;
+      this.aimPoint.y = air ? air.y : p.y;
       fromCursor = true;
     } else {
+      clearAirAim();
       const stick = input.aimStick();
       if (stick) {
         this.aimOffset.x = stick.x * STICK_AIM_RANGE;

@@ -429,7 +429,10 @@ const HANDLERS: Handlers = {
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
     // A round through the body's centre (the hit's zone, sim/damage/profiles.ts) lands solid: a deeper slap, its own tick.
     const solid = e.zone === "centre";
-    if (weapon) {
+    if (weapon && e.targetKind === "drone") {
+      // A round cracking into a drone's airframe: a hard, hollow strike, not flesh.
+      out.push(cue("impact", e.x, e.y, { z: e.z, weapon, surface: "metal", gain: firesPellets(e.source) ? 0.5 : 0.9, delay }));
+    } else if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
       out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: firesPellets(e.source) ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
     }

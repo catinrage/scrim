@@ -65,6 +65,8 @@ export interface DroneFeedModel {
   speed: number;
   bombs: number;
   bombsMax: number;
+  /** Its airframe: hit points left (0..1). */
+  hull: number;
   /** Its clamp may let one go now. */
   ready: boolean;
   /** The point under it, where a drop would strike (and in how long), its pilot, what it sees. */
@@ -156,6 +158,7 @@ export function droneFeedModel(sim: Sim, f: FeedState | null, localId: number, c
   if (e.beyond > 0 || link.distance > link.reach) warnings.push("Link lost — turn back");
   else if (e.signal < 0.45) warnings.push("Signal weak");
   if (battery < LOW_BATTERY) warnings.push("Low battery — return");
+  if (e.hp < e.maxHp * 0.5) warnings.push("Airframe damaged");
   const hit = me?.lastHit;
   if (me && hit && (sim.state.tick - hit.tick) / 64 < HIT_SHOWS) warnings.push("Your soldier is hit");
   return {
@@ -176,6 +179,7 @@ export function droneFeedModel(sim: Sim, f: FeedState | null, localId: number, c
     speed: Math.hypot(e.vx, e.vy),
     bombs: e.bombs,
     bombsMax: def.bombs,
+    hull: e.hp / Math.max(1, e.maxHp),
     ready: e.bombs > 0 && e.dropIn <= 0,
     nadir: toScreen(p.x, p.y, ground),
     impact,

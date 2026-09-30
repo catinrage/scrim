@@ -163,7 +163,7 @@ function chips(ctx: ClientContext, rng: Rng, x: number, y: number, z: number, an
 
 /** Where it breaks on the ground: a flash, a spray of sparks, a puff of dark smoke, its bits flung out. */
 function crash(ctx: ClientContext, rng: Rng, x: number, y: number, z: number): void {
-  ctx.glow.spawn({ x, y, z: z + 0.1, life: 0.14, size: 0.5, sizeEnd: 1.1, color: [4, 2.6, 1.2], kind: GLOW_KIND.Glow, fadeIn: 0.005, fadeOut: 0.12 });
+  ctx.glow.spawn({ x, y, z: z + 0.1, life: 0.12, size: 0.28, sizeEnd: 0.7, color: [4, 2.6, 1.2], kind: GLOW_KIND.Glow, fadeIn: 0.005, fadeOut: 0.1 });
   sparks(ctx, rng, x, y, z + 0.05, 0, 10);
   sparks(ctx, rng, x, y, z + 0.05, Math.PI, 10);
   for (let i = 0; i < 6; i++) {

@@ -44,6 +44,10 @@ let current: FeedState | null = null;
 /** The local player's drone feed now (null: it flies none): the HUD's and the audio's. */
 export const feedOf = (): FeedState | null => current;
 
+let cutLeft = 0;
+/** Seconds left of the snow after the local player's link was lost (0: none): the HUD's "signal lost". */
+export const feedCutOf = (): number => cutLeft;
+
 /** The drone the local player flies now, seated (null: none). */
 export function pilotedDrone(ctx: Pick<ClientContext, "sim" | "localId">): DroneEntity | null {
   const me = ctx.sim.soldier(ctx.localId);
@@ -104,6 +108,7 @@ export function droneViewSystem(): ClientSystem {
     update(ctx: ClientContext, frame: FrameInfo) {
       const dt = frame.realDt;
       cut = Math.max(0, cut - dt);
+      cutLeft = cut;
       flash = Math.max(0, flash - dt);
       const e = pilotedDrone(ctx);
       if (!e) {
