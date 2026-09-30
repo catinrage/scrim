@@ -77,6 +77,8 @@ export const MIST = /* glsl */ `
 /** How brightly the mist scatters the sky and the sun, and the lamps. */
 #define MIST_ALBEDO 0.85
 #define MIST_LAMP 0.16
+/** A line light's share of that (a beam: a line of lamps, each fainter). */
+#define MIST_LINE 0.3
 /** The mist's and the blowing dust's extinction at full strength (1/m; client/weather.ts EXTINCTION): their shares of the air's. */
 #define MIST_SIGMA ${EXTINCTION.mist.toFixed(4)}
 #define DUST_SIGMA ${EXTINCTION.dust.toFixed(4)}
@@ -151,23 +153,26 @@ vec3 mistLamps(vec3 pos, float dens) {
   vec3 sum = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
   for (int i = 0; i < count; i++) {
-    vec4 A = uLightA[i];
-    vec2 d = pos.xy - A.xy;
+    // From its position, or a line light's nearest point (a beam's glow in the mist along its length).
+    vec3 lp = lightFrom(i, pos);
+    vec2 d = pos.xy - lp.xy;
     float r = length(d);
-    if (r > A.w) continue;
-    float u = r / A.w;
+    float R = lightReach(i);
+    if (r > R) continue;
+    float u = r / R;
     float win = (1.0 - u * u) * (1.0 - u * u);
     vec4 C = uLightC[i];
     if (C.w > -1.0) win *= r > 0.05 ? smoothstep(C.w, C.z, dot(d / r, C.xy)) : 1.0;
     if (win <= 0.0) continue;
-    float h = A.z;
+    float h = lp.z;
     float top = max(MIST_TOP, h + 0.6);
     float rr = max(r, 0.2);
     float column = (atan((top - h) / rr) - atan((pos.z - h) / rr)) / rr;
     if (column <= 0.0) continue;
     vec3 q = vec3(pos.xy, clamp(h, pos.z, top));
-    // Walls cut its shafts, and a smoke cloud on its way dims them (smoke-light.ts).
-    win *= lightShadow(i, q) * lightSmoke(i, q);
+    // Walls cut its shafts, and a smoke cloud on its way dims them (smoke-light.ts). A line light (a beam) is a line of
+    // lamps: its halo along it, fainter.
+    win *= lightShadow(i, q) * lightSmoke(i, q) * (C.w < -3.0 ? MIST_LINE : 1.0);
     sum += uLightB[i].rgb * win * column;
   }
   return sum * dens * MIST_LAMP;

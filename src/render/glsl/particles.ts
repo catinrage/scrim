@@ -9,7 +9,9 @@
  *      from its head back `stretch` metres) · 6 flame (a noisy fireball lick) ·
  *      7 sound front (a ping: Sonic Sense's wavefront, faint — a thin chromatic
  *      line at 0.9 of the size with a soft halo and a short trail inside;
- *      `stretch` is the line's width in metres)
+ *      `stretch` is the line's width in metres) · 8 beam (a stretch of a laser's
+ *      glow: from its head back `stretch` metres, round caps, energy running
+ *      along it)
  *  - lit (premultiplied alpha, lit by LIGHTING): smoke, dust, blood, debris.
  *      0 soft puff · 1 dust mote · 2 hard chunk · 3 droplet · 4 casing (brass
  *      cylinder along its direction, glints) · 5 slab (a flat chip) · 6 wall
@@ -27,7 +29,11 @@
  *      flames at one height, in world space; emissive: particle-fire.ts) ·
  *      15 fuel (a burning pool's fuel, a sheet of flame on the ground in
  *      world space; emissive) · 16 core (a flare's burning core, its own
- *      colour, sputtering; emissive)
+ *      colour, sputtering; emissive) · 17 beam core (a laser's white-hot
+ *      core, placed as the glow beam; emissive) · 18 molten spot (upright on a
+ *      wall face as a wall mark; emissive, its heat's colour) · 19 stream (a
+ *      blob of a flamethrower's burning fuel along its flight, cooling to black
+ *      smoke at its rim; emissive: particle-fire.ts)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
@@ -73,6 +79,9 @@ const PLACE = /* glsl */ `
 #define K_MARK 6
 #define K_LTRACER 10
 #define K_FRONT 7
+#define K_BEAM 8
+#define K_LBEAM 17
+#define K_MOLTEN 18
 /** World position of this corner; lit: the batch is the lit one (wall marks stand on faces). */
 vec3 placeCorner(bool lit) {
   float code = aVel.w + 0.001;
@@ -95,10 +104,19 @@ vec3 placeCorner(bool lit) {
     vStretch = len / size;
     return vec3(aPos.xy + dir * along + perp * aCorner.y * size, aPos.z);
   }
-  if (lit && vKind == K_MARK) {
+  if ((!lit && vKind == K_BEAM) || (lit && vKind == K_LBEAM)) {
+    // A stretch of a beam: from its head back \`stretch\` metres, a round cap a half width past each end.
+    // vLocal and vStretch in half widths (size): x from the head (negative behind it).
+    float len = aVel.z;
+    float along = mix(-len - size, size, aCorner.x * 0.5 + 0.5);
+    vLocal = vec2(along / size, aCorner.y);
+    vStretch = len / size;
+    return vec3(aPos.xy + dir * along + perp * aCorner.y * size, aPos.z);
+  }
+  if (lit && (vKind == K_MARK || vKind == K_MOLTEN)) {
     // Upright on the wall face: across along the face, up the wall; a hair off the face.
     vStretch = 1.0;
-    return vec3(aPos.xy + dir * 0.012 + perp * aCorner.x * size, aPos.z + aCorner.y * size);
+    return vec3(aPos.xy + dir * (vKind == K_MOLTEN ? 0.006 : 0.012) + perp * aCorner.x * size, aPos.z + aCorner.y * size);
   }
   if (!lit && vKind == K_FRONT) {
     // A sound front: vStretch is its line width as a share of the size, so it stays thin as it grows.
@@ -157,7 +175,7 @@ void main() {
   // A glow or a flame by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
   vCut = vec4(aPos.xyz, (vKind == 0 || vKind == 6) && wallCutNear(aPos.xy, aPos.w * 1.42 * max(vStretch, 1.0), aPos.z) ? 1.0 : 0.0);
   // Sparks, flashes and glows seen through smoke (not tracers in their own tunnel, rings, flames, pings).
-  vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 ? smokeVeil(aPos.xyz) : 1.0;
+  vVeil = vKind == 0 || vKind == 1 || vKind == 3 || vKind == 4 || vKind == K_BEAM ? smokeVeil(aPos.xyz) : 1.0;
   // ...and through the weather's mist and haze where they are (weather-mist.ts): glows, sparks, rings and
   // flashes scatter into a soft, dimmer glow as it thickens; tracers' halos and flames dim. Not the sound pings.
   if (vKind != 7) {
@@ -195,7 +213,7 @@ ${PLACE}
 #define K_FLAMES 14
 #define K_FUEL 15
 #define K_CORE 16
-#define K_STREAM 17
+#define K_STREAM 19
 void main() {
   vec3 w = placeCorner(true);
   // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts).
@@ -310,6 +328,20 @@ void main() {
     // Hotter inside, at the lick's own brightness (a fixed white here turned a few licks into a white cloud).
     col = mix(col, vec3(max(col.r, col.g)) * vec3(1.0, 0.7, 0.35), pow(body, 3.0) * 0.5);
     outColor = vec4(col * a * vColor.a, 0.0);
+    return;
+  } else if (vKind == 8) {
+    // Beam glow (the laser rifle): vLocal in half widths, x from the head back to -vStretch; round caps past
+    // both ends. A soft halo with a brighter middle, energy running along it (bands flowing toward the head,
+    // in world metres along it, so its stretches join), a quick shimmer; seen through smoke, scattered.
+    float len = max(vStretch, 1e-3);
+    float past = vLocal.x > 0.0 ? vLocal.x : max(-len - vLocal.x, 0.0);
+    float d2 = past * past + vLocal.y * vLocal.y;
+    float across = exp(-d2 * 3.4) * 0.75 + exp(-d2 * 16.0) * 0.6;
+    float w = dot(vWorld.xy, vDir);
+    float flow = 0.8 + 0.2 * sin(w * 7.0 - TIME * 44.0 + vSeed * 6.2832) * (0.6 + 0.4 * sin(w * 1.9 - TIME * 17.0));
+    float shimmer = 0.9 + 0.1 * vnoise(vec2(w * 3.0 - TIME * 30.0, vSeed * 13.0 + TIME * 9.0));
+    a = across * flow * shimmer;
+    outColor = vec4(col * scattered(a, abs(vLocal.y) * 0.6) * vColor.a, 0.0);
     return;
   } else if (vKind == 7) {
     // Sound front (glsl/sonar.ts in Sonic Sense, faint): a thin chromatic core, a soft halo, a trail inside.
@@ -438,6 +470,37 @@ void main() {
     vec3 n = worldN(normalize(vec3(sin(vSeed * 40.0) * 0.5, cos(vSeed * 23.0) * 0.5, 1.0)));
     float rim = smoothstep(-0.25, 0.0, d);
     col = shade(vWorld, n, vColor.rgb * (1.0 - rim * 0.35), 0.25, 18.0, 1.0);
+  } else if (vKind == 17) {
+    // Beam core (the laser rifle): emissive over the scene, so it holds its colour by day. vLocal as the glow
+    // beam's (half widths, x from the head back to -vStretch, round caps). White-hot along its middle (vColor:
+    // the core's HDR colour), its colour saturating toward its edges; a fine crackle running along it.
+    float len = max(vStretch, 1e-3);
+    float past = vLocal.x > 0.0 ? vLocal.x : max(-len - vLocal.x, 0.0);
+    float d2 = past * past + vLocal.y * vLocal.y;
+    float body = exp(-d2 * 2.4);
+    float hot = exp(-d2 * 9.0);
+    float w = dot(vWorld.xy, vDir);
+    float crackle = 0.88 + 0.12 * vnoise(vec2(w * 16.0 - TIME * 70.0, vSeed * 17.0 + TIME * 23.0));
+    a = clamp(body * 1.7, 0.0, 1.0) * vColor.a;
+    vec3 c = vColor.rgb;
+    vec3 sat = c / max(max(c.r, c.g), max(c.b, 1e-4));
+    col = mix(c * sat * sat * 0.8, c * 1.15, smoothstep(0.25, 0.85, hot)) * crackle;
+    if (a < 0.003) discard;
+    outColor = vec4(applyMist(col, vWorld) * a, a);
+    return;
+  } else if (vKind == 18) {
+    // Molten spot on a wall face (the laser rifle): emissive; vColor its heat's colour (HDR) and how much of it
+    // still glows; hotter toward its heart, a ragged rim of cooling slag, the melt stirring.
+    float ang = atan(vLocal.y, vLocal.x);
+    float n = vnoise(vLocal * 3.2 + vec2(vSeed * 31.0, TIME * 0.9));
+    float edge = 0.78 + 0.12 * sin(ang * 4.0 + vSeed * 20.0) + 0.07 * sin(ang * 7.0 + vSeed * 9.0) + (n - 0.5) * 0.22;
+    float body = 1.0 - smoothstep(edge * 0.5, edge, r);
+    float heart = exp(-r * r * 5.0);
+    a = body * vColor.a;
+    col = vColor.rgb * (0.45 + heart * 0.95) * (0.85 + 0.3 * n);
+    if (a < 0.003) discard;
+    outColor = vec4(applyMist(col, vWorld) * a, a);
+    return;
   } else if (vKind == 10) {
     // Tracer core: an emissive streak over the scene, so it holds its colour on sunlit sand (the glow
     // batch adds the halo that blooms). vLocal in half widths, x from the head (negative behind it):
@@ -458,14 +521,14 @@ void main() {
     if (a < 0.003) discard;
     outColor = vec4(applyMist(col, vWorld) * a, a);
     return;
-  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == 17) {
+  } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == K_STREAM) {
     // Fire (particle-fire.ts): a blast's ball of flame (11), a slice of a burning pool's flames (14), its fuel
-    // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (17) — emissive over the
-    // scene, so they hold their colour by day.
+    // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (K_STREAM) — emissive over
+    // the scene, so they hold their colour by day.
     vec4 f = vKind == 11 ? fireBall(vLocal, r, vSeed, vColor)
       : vKind == 14 ? fireSlice(r, vWorld.xy, vStretch, vColor)
       : vKind == 15 ? fireFuel(r, vWorld.xy, vStretch, vColor)
-      : vKind == 17 ? fireStream(vLocal, r, vSeed, vColor)
+      : vKind == K_STREAM ? fireStream(vLocal, r, vSeed, vColor)
       : fireCore(vLocal, r, vSeed, vColor);
     if (f.a < 0.003) discard;
     outColor = vec4(applyMist(f.rgb, vWorld) * f.a, f.a);

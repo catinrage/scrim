@@ -21,7 +21,7 @@
  *  - fireCore: kind 16, a burning core of its own colour (a flare's): its rim
  *    sputtering, its heart white-hot; c.rgb its colour (HDR), c.a how
  *    white-hot its heart is.
- *  - fireStream: kind 17, a blob of a flamethrower's burning fuel (Phase 4):
+ *  - fireStream: kind 19, a blob of a flamethrower's burning fuel (Phase 4):
  *    a ragged lick of flame stretched along its flight (the quad's
  *    direction), rolling back along it as it flies, hot in its heart and
  *    cooling toward its rim, where it turns to black smoke; c.r its

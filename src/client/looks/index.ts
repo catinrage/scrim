@@ -23,6 +23,7 @@ import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS, EMPLACEMENT_PROJECTILE_LOOKS
 import { EQUIPMENT_ICONS, EQUIPMENT_LOOKS } from "./equipment/looks";
 import { STATUS_ICONS } from "./status-looks";
 import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
+import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
 import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
@@ -56,6 +57,9 @@ export const MINE_LOOKS = new Registry<MineLook>("mine look").add(...MINE_LOOK_D
 export const BURN_LOOKS = new Registry<BurnLook>("burn look").add(...BURN_LOOK_DEFS);
 /** What a deployable's blast adds to the stock one (client/systems/deployables-blasts.ts), by its item. */
 export const BLAST_EXTRAS = new Registry<BlastExtra>("blast extra").add(...BLAST_EXTRA_DEFS);
+// appended (Phase 4: the laser rifle, client/looks/laser/)
+ICONS.add(...LASER_ICONS);
+ITEM_LOOKS.add(...LASER_LOOKS);
 // appended (Phases 4–5: fire and gas, client/looks/fire-gas/)
 ICONS.add(...FIRE_GAS_ICONS);
 ITEM_LOOKS.add(...FIRE_GAS_LOOKS);

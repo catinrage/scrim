@@ -58,13 +58,11 @@ export const DEPLOYABLE_MATERIALS: readonly MaterialDef[] = [
   { id: "led-red", albedo: rgb(0.2, 0.02, 0.02), spec: 0.6, gloss: 40, finish: "glass", wear: 0, wearTo: rgb(0.2, 0.02, 0.02), glow: rgb(5, 0.3, 0.15), grain: 0 },
 ];
 
-/** A thin wire prong from (x, y, z) splayed out along `yaw`, `pitch` up, `len` long. */
-function prong(yaw: number, pitch: number, len: number, z: number): PartDef {
-  const h = len / 2;
-  const cx = Math.cos(yaw) * Math.cos(pitch) * h;
-  const cy = Math.sin(yaw) * Math.cos(pitch) * h;
-  const cz = z + Math.sin(pitch) * h;
-  return tube(cx - h, cx + h, { mat: "steel", r: 0.0036, y: cy, z: cz, solid: true, turn: { yaw, pitch } });
+/** A wire prong splayed out from the fuze along `yaw`, `len` long, at height `z`: flat (from above, its footprint). */
+function prong(yaw: number, len: number, z: number): PartDef {
+  const cx = Math.cos(yaw) * (0.008 + len / 2);
+  const cy = Math.sin(yaw) * (0.008 + len / 2);
+  return box(cx - len / 2, cx + len / 2, { mat: "steel", w: 0.0028, w1: 0.0018, y: cy, z, turn: { yaw } });
 }
 
 /** The AP mine's drum is 11 cm tall: its body's top at 0.11, the fuze and prongs above. */
@@ -76,12 +74,13 @@ const AP_MINE_MODEL: ModelDef = {
   rest: { roll: 0 },
   parts: [
     disc(P(0, 0, AP_TOP / 2), { mat: "mine-olive", r: 0.052, h: AP_TOP / 2, bevel: 0.006 }),
-    ring(P(0, 0, AP_TOP - 0.002), { mat: "gunmetal", r: 0.045, tube: 0.006 }),
+    ring(P(0, 0, AP_TOP - 0.002), { mat: "black", r: 0.046, tube: 0.005 }),
     disc(P(0, 0, AP_TOP + 0.006), { mat: "black", r: 0.022, h: 0.006, bevel: 0.002 }),
-    disc(P(0, 0, AP_TOP + 0.022), { mat: "steel", r: 0.012, h: 0.012, bevel: 0.002 }),
-    prong(0.3, 0.95, 0.05, AP_TOP + 0.03),
-    prong(0.3 + (2 * Math.PI) / 3, 0.95, 0.05, AP_TOP + 0.03),
-    prong(0.3 - (2 * Math.PI) / 3, 0.95, 0.05, AP_TOP + 0.03),
+    disc(P(0, 0, AP_TOP + 0.02), { mat: "steel", r: 0.011, h: 0.01, bevel: 0.002 }),
+    // The tilt fuze's three prongs, splayed out over the top (what a sharp eye sees in the dirt).
+    prong(0.3, 0.05, AP_TOP + 0.031),
+    prong(0.3 + (2 * Math.PI) / 3, 0.05, AP_TOP + 0.031),
+    prong(0.3 - (2 * Math.PI) / 3, 0.05, AP_TOP + 0.031),
     ball(P(0.03, -0.02, AP_TOP + 0.004), { mat: "led-red", r: 0.0055, anim: "light" }),
   ],
 };

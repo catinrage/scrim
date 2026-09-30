@@ -49,9 +49,10 @@ export type CycleStyleId = "pump" | "bolt";
  * bolt and its splash are its projectile's look, client/looks/portal/); `projectile` a launcher's round (its look's
  * `launcher`: the flash, the backblast). Phase 6: `consume` (a bandage, a medkit: used up over a channel), `deploy`
  * (an ammo box put down), `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it
- * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash).
+ * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
+ * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "stream";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -256,8 +257,12 @@ export interface SoundLook {
    * from the spin and the firing (audio/spin-loops.ts) — it has no `shot`: one voice a round would drown the rest.
    */
   readonly spin?: SpinVoice;
-  /** What an overheat sounds like (its `overheat` event): the steam's hiss as it locks, a tick as it frees. */
-  readonly overheat?: "steam";
+  /**
+   * What an overheat sounds like (its `overheat` event): the steam's hiss as it locks, a tick as it frees; a laser's
+   * `vent` — a warning chirp, the vent's pressurised jet of steam and the fins ticking as they cool, the charge's
+   * chime as it frees.
+   */
+  readonly overheat?: "steam" | "vent";
   // appended (the portal gun)
   /** What a launch of it sounds like (its `launch` event; a gun's shot is its `shot`): a portal bolt's zap, a rocket's whoosh-bang, a 40 mm's thunk. */
   readonly launch?: LaunchSoundId;
@@ -289,6 +294,50 @@ export interface SoundLook {
   readonly vent?: "gas";
   /** A stream's loops (a flamethrower): the pilot's hiss while in hand, the roar while it pours, the tail as it stops. */
   readonly stream?: StreamVoice;
+  // appended (Phase 4: the laser rifle)
+  /** A beam's loops while it is on (audio/beam-loops.ts): its charge hum, its crackle, the sizzle where it burns. */
+  readonly beam?: BeamVoice;
+}
+
+/**
+ * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
+ * from `hum.from` to `hum.to` Hz as it comes on, a crackling buzz of energy over it (noise in a band round
+ * `crackle.freq`, broken up `crackle.rate` times a second); where it burns, a sizzle (hiss round `sizzle.freq`,
+ * spitting) — louder on a body. Levels are each part's at full.
+ */
+export interface BeamVoice {
+  readonly hum: { readonly from: number; readonly to: number; readonly gain: number };
+  readonly crackle: { readonly freq: number; readonly rate: number; readonly gain: number };
+  readonly sizzle: { readonly freq: number; readonly gain: number };
+}
+
+/**
+ * A continuous beam (the `beam` fire style: client/systems/beams.ts on the sim's `beam`): a white-hot core in a
+ * coloured glow, the light it throws along its length (a line light: render/glsl/common.ts `lightFrom`), its glow in
+ * smoke, dust and mist, the emitter's glow, and where it strikes — sparks, a molten spot cooling into a scorch.
+ */
+export interface BeamLook {
+  /** The glow's colour and the core's (linear HDR): the core runs white-hot. */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** Half widths (m): the core, and the glow round it. */
+  readonly width: number;
+  readonly glow: number;
+  /** The light along it (HDR) and how far from it it reaches (m); the light where it strikes (HDR, m). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly splash: RGB;
+  readonly splashReach: number;
+  /** How fast both fall off with distance (LightInput.falloff: higher keeps it closer to the beam). */
+  readonly falloff: number;
+  /** The emitter's glow at the muzzle (half size, m). */
+  readonly muzzle: number;
+  /** Sparks a second where it burns a wall; the molten spot's half size (m) and seconds to cool to a scorch. */
+  readonly sparks: number;
+  readonly spot: number;
+  readonly cool: number;
+  /** How much its glow thickens in smoke, dust and mist (× the medium's density). */
+  readonly scatter: number;
 }
 
 /**
@@ -501,6 +550,9 @@ export interface ItemLook {
   readonly saw?: SawLook;
   /** A riot shield's look. */
   readonly shield?: ShieldLook;
+  // appended (Phase 4: the laser rifle)
+  /** A beam's look (the `beam` fire style). */
+  readonly beam?: BeamLook;
   // appended (Phase 4: the flamethrower, client/systems/stream-fx.ts)
   /** A stream of burning fuel (the `stream` fire style) and the pilot light at its nozzle. */
   readonly stream?: StreamLook;

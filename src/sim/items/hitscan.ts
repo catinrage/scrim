@@ -37,6 +37,7 @@ import { mountOf, type Wielder } from "./wielder";
 import { roundInto, roundOnward } from "../portals/rounds";
 import { blockRound } from "../melee/shield";
 import { plateAlong, plateHit, type PlateHit } from "../melee/shield-plate";
+import { spendRound } from "./reload";
 
 /** What an item without modes adds to its events: nothing. */
 const NO_MODE = {} as const;
@@ -62,7 +63,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const shotIndex = h.shotCount++;
   const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
-  item.mag--;
+  spendRound(ctx.state.rules, item);
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
   const cx = Math.cos(center);
   const cy = Math.sin(center);

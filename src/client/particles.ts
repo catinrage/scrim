@@ -4,9 +4,11 @@ import type { ParticleBatch } from "../render/frame";
 /**
  * Glow batch kinds (additive): see render/glsl/particles.ts. APPEND-ONLY.
  * Star: a muzzle flash (spikes along `angle`, the long one forward); Tracer: a
- * segment particle (spawnTracer); Flame: a noisy fireball lick.
+ * segment particle (spawnTracer); Flame: a noisy fireball lick; Beam (Phase 4:
+ * the laser rifle, client/systems/beams.ts) a stretch of a beam's glow — from
+ * its head back `stretch` metres, round caps, the energy running along it.
  */
-export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6, Front: 7 } as const;
+export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6, Front: 7, Beam: 8 } as const;
 /**
  * Lit batch kinds (alpha, lit): see render/glsl/particles.ts. APPEND-ONLY.
  * Casing: a brass cylinder that glints; Slab: a flat chip (stone, wood, straw,
@@ -28,12 +30,17 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * in world space (a layer's quads make one sheet): red is the brightness,
  * green the heat at the root (1: white-hot), alpha how fully it burns. Core:
  * a burning core of its own colour (a flare's; HDR), sputtering at its rim,
- * emissive; alpha is how white-hot its heart is. Stream: a blob of a
- * flamethrower's burning fuel (Phase 4), stretched along its flight (its
+ * emissive; alpha is how white-hot its heart is. Beam (Phase 4: the laser
+ * rifle): a stretch of a beam's core, placed as the glow Beam, emissive over
+ * the scene — white-hot along its middle, its colour saturating toward its
+ * edges. Molten: a molten spot standing on a wall face (placed as a WallMark:
+ * its direction the face normal), emissive, its colour the heat the CPU gives
+ * it, hotter at its heart, a ragged molten rim. Stream (Phase 4: the
+ * flamethrower): a blob of burning fuel, stretched along its flight (its
  * direction), cooling to black smoke at its rim: red is its brightness, green
  * its heat, blue its soot, alpha how opaque it is; emissive.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Stream: 17 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Beam: 17, Molten: 18, Stream: 19 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

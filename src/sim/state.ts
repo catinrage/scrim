@@ -327,7 +327,7 @@ export interface Soldier {
   /**
    * What it mans: an entity with seats (an MG nest, a mortar pit; later a vehicle), -1 none. Seated, its command
    * drives the seat's control instead of its legs and hands (sim/seats/seats.ts): it stands where the seat is, a
-   * body in the world, and its own item waits in hand, unused.
+   * body in the world, its own item put away (`putAway`), nothing in hand.
    */
   seat: number;
   /** Which of that entity's seats (-1: none). */
@@ -340,6 +340,13 @@ export interface Soldier {
    * Past the dark-sight range only a lit soldier is seen.
    */
   lit: boolean;
+
+  // ------------------------------------------ appended (the emplacements' playtest: nothing in hand while seated)
+  /**
+   * The item it put away to take its seat (its uid; NO_ITEM, -1: none): its hand is empty while it sits — no arc,
+   * no scope, no throw, a pulled pin back in — and this comes back up as it leaves (sim/seats/seats.ts).
+   */
+  putAway: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -452,6 +459,12 @@ export interface SimRules {
    * range (sim/dark-sight.ts `darkSightRange`) a soldier is seen only while it is lit — by bots, teams and the fog of war.
    */
   gloom: number;
+  // appended (the sandbox tools: sandbox panel › Rules, `?noreload=1`)
+  /**
+   * Magazines never run dry: a shot, a pellet's round, a launch or a pulse of fuel spends nothing
+   * (sim/items/reload.ts `spendRound`), so no reload is ever needed. Heat, spin and charge still apply.
+   */
+  noReloads: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -482,6 +495,7 @@ export const DEFAULT_RULES: SimRules = {
   wet: 0,
   dark: 0,
   gloom: 0,
+  noReloads: false,
 };
 
 export interface SimState {
@@ -690,6 +704,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     seat: -1,
     seatIndex: -1,
     lit: false,
+    putAway: -1,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);
