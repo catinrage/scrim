@@ -10,7 +10,8 @@ import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
 import { inFrame, pivotOf } from "../sim/seats/mount";
 import { heldDef } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
-import { seatWeapon } from "../sim/seats/seats";
+import { seatedIn, seatWeapon } from "../sim/seats/seats";
+import { chestAt } from "../sim/stance";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
 import type { EmplacementEntity } from "../sim/seats/types";
@@ -128,6 +129,8 @@ const hands = mountFrame();
  * this frame, in body space (client/rig/space.ts), into `out`.
  */
 export function handsOnMount(sim: Sim, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
+  // A remote seat (the drone's pilot): both hands on its controller, in front of the chest.
+  if (pilotHands(sim, s, interp, alpha, out)) return out;
   const seat = seatWeapon(sim, s);
   const looks = seat ? mountLook((seat.e as EmplacementEntity).def, seat.index) : undefined;
   if (!seat || !looks) return null;
@@ -247,4 +250,31 @@ export function eventMount(sim: Sim, mountId: number | undefined, item: string):
 export function aimedItem(sim: Sim, s: Readonly<Soldier>): ItemDef {
   const seat = s.alive ? seatWeapon(sim, s) : null;
   return seat ? ITEMS.get(seat.e.mounts[seat.index]!.item.def) : heldDef(s);
+}
+
+// appended (the drone: a remote seat's pilot holds its controller, client/renderers/drone.ts draws it in its hands)
+
+/** Where a pilot holds its controller: this far out in front of the chest, the hands this far apart, this far under it. */
+const CONTROLLER = { out: 0.3, apart: 0.1, under: 0.14 } as const;
+const blend2: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+
+/**
+ * Where soldier `s`'s hands hold a remote seat's controller (the drone's pilot), in body space, into `out`; null: it
+ * sits in no remote seat.
+ */
+export function pilotHands(sim: Sim, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
+  if (s.seat < 0 || !s.alive) return null;
+  const seated = seatedIn(sim, s);
+  if (!seated?.crew.seats[s.seatIndex]?.remote) return null;
+  interp.pose(s.id, s.x, s.y, s.crouch, s.aim, alpha, blend2);
+  const c = Math.cos(blend2.angle);
+  const sn = Math.sin(blend2.angle);
+  const z = chestAt(blend2.z) - CONTROLLER.under;
+  for (const [hand, side] of [[out.left, -1], [out.right, 1]] as const) {
+    hand.x = blend2.x + c * CONTROLLER.out - sn * side * CONTROLLER.apart;
+    hand.y = blend2.y + sn * CONTROLLER.out + c * side * CONTROLLER.apart;
+    hand.z = z;
+    toBodyPoint(hand);
+  }
+  return out;
 }

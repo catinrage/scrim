@@ -33,6 +33,7 @@
  */
 import type { GameMap } from "../sim/game-map";
 import { lineOfSight, soldiersSee } from "../sim/los";
+import { skyClear } from "../sim/drone/sky";
 import { seenThrough } from "../sim/portals/sight";
 import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
@@ -94,7 +95,7 @@ export class Visibility implements VisibilityQuery {
    * floor is seen behind a low wall). A dead soldier still looks from where it
    * fell; spectating, with no local soldier, sees everything.
    */
-  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }): void {
+  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
     this.map = sim.map;
     // The world's sight blockers (smoke: sim/areas/), as they are this frame.
     const clouds = sim.world.sightBlockers();
@@ -111,11 +112,17 @@ export class Visibility implements VisibilityQuery {
     if (!me) return;
     this.eyeX = eye?.x ?? me.x;
     this.eyeY = eye?.y ?? me.y;
-    this.eyeZ = eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0);
+    // A camera in the sky (a drone's): its eye is its height, and it looks down past roofs and crowns (sim/drone/sky.ts).
+    this.sky = sky && eye?.z !== undefined;
+    this.eyeZ = this.sky ? eye!.z! : eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0);
   }
+
+  /** The eye is a camera in the sky (a drone's): roofs, palm crowns and smoke below hide what is under them. */
+  sky = false;
 
   canSee(x: number, y: number, z = 0): boolean {
     if (!this.enabled || !this.map) return true;
+    if (this.sky) return this.fromSky(x, y, z);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
     if (dx * dx + dy * dy <= this.sight * this.sight && lineOfSight(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, z)) return true;
@@ -124,10 +131,19 @@ export class Visibility implements VisibilityQuery {
 
   canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT): boolean {
     if (!this.enabled || !this.map) return true;
+    if (this.sky) return this.fromSky(x, y, eyeZ);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
     if (dx * dx + dy * dy <= this.sight * this.sight && soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, eyeZ)) return true;
     return this.throughPortal(x, y, eyeZ);
+  }
+
+  /** From the sky (a drone's camera): within sight, the line down to it clear of blocks, roofs, crowns and smoke. */
+  private fromSky(x: number, y: number, z: number): boolean {
+    const dx = x - this.eyeX;
+    const dy = y - this.eyeY;
+    if (dx * dx + dy * dy > this.sight * this.sight) return false;
+    return z >= this.eyeZ || skyClear(this.map!, this.clouds, this.eyeX, this.eyeY, this.eyeZ, x, y, z);
   }
 
   /** Seen through a linked pair of portals (the portal gun: sim/portals/sight.ts, the windows the renderer draws). */

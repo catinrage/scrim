@@ -17,8 +17,9 @@
 import { LOOKS_RENDERERS } from "./renderers-looks";
 import { EMPLACEMENT_RENDERERS } from "./renderers-emplacements";
 import { EQUIPMENT_RENDERERS } from "./renderers-equipment";
+import { DRONE_RENDERERS } from "./renderers-drone";
 import type { RendererFactory } from "./types";
 
-export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...EMPLACEMENT_RENDERERS, ...EQUIPMENT_RENDERERS];
+export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...EMPLACEMENT_RENDERERS, ...EQUIPMENT_RENDERERS, ...DRONE_RENDERERS];
 
 export type { EntityRenderer, RendererFactory } from "./types";

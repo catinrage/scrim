@@ -1,0 +1,324 @@
+/* ---------------------------------------------------------------- drone */
+/* The drone feed's HUD (ui/drone-feed.ts): a ground station's overlay on the feed, in the HUD's language. */
+
+.drone-feed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  font-family: var(--font-ui);
+  color: var(--text);
+  text-shadow: var(--legible);
+  font-variant-numeric: tabular-nums;
+}
+
+.drone-feed[hidden] {
+  display: none;
+}
+
+.df-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.drone-feed .df-label {
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.drone-feed .df-value {
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--text);
+}
+
+.drone-feed .df-value--small {
+  font-size: 1rem;
+}
+
+.drone-feed .df-unit {
+  font-size: 0.7rem;
+  color: var(--text-soft);
+  margin-left: 0.12rem;
+}
+
+.drone-feed .df-sub {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: var(--text-soft);
+}
+
+/* REC and its timecode, top left inside the frame; the camera's name under it. */
+.df-rec {
+  position: absolute;
+  top: calc(var(--gutter) + 1.2rem);
+  right: calc(var(--gutter) + 1.4rem);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+}
+
+.df-dot {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: var(--blood);
+  box-shadow: 0 0 10px var(--blood-glow);
+  opacity: 0.25;
+  transition: opacity 120ms linear;
+}
+
+.drone-feed.is-rec .df-dot {
+  opacity: 1;
+}
+
+.df-rec-label {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.df-time {
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  color: var(--text-soft);
+}
+
+.df-cam {
+  position: absolute;
+  top: calc(var(--gutter) + 2.7rem);
+  right: calc(var(--gutter) + 1.4rem);
+  margin: 0;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Battery, link and speed: a column on the right, halfway down. */
+.df-side {
+  position: absolute;
+  right: calc(var(--gutter) + 1.2rem);
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.7rem 0.9rem 0.75rem;
+  min-width: 12.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 179, 92, 0.06), rgba(255, 179, 92, 0) 60%),
+    rgba(16, 10, 5, 0.46);
+  box-shadow: 0 10px 30px rgba(8, 5, 2, 0.35);
+}
+
+.df-row {
+  display: grid;
+  grid-template-columns: 2.7rem 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.df-row--sub {
+  margin-top: -0.25rem;
+  margin-bottom: 0.15rem;
+}
+
+.df-row--sub .df-sub {
+  grid-column: 2 / 5;
+}
+
+.df-bar {
+  position: relative;
+  height: 0.38rem;
+  border-radius: 2px;
+  background: rgba(255, 214, 160, 0.12);
+  overflow: hidden;
+}
+
+.df-bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--amber-deep), var(--amber));
+  box-shadow: 0 0 8px var(--amber-glow);
+}
+
+.drone-feed.is-low .df-bar i {
+  background: linear-gradient(90deg, #b3202c, var(--blood));
+  animation: df-blink 0.8s steps(2, jump-none) infinite;
+}
+
+.df-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 0.95rem;
+}
+
+.df-bars i {
+  width: 5px;
+  border-radius: 1px;
+  background: rgba(255, 214, 160, 0.16);
+}
+
+.df-bars i:nth-child(1) {
+  height: 22%;
+}
+.df-bars i:nth-child(2) {
+  height: 40%;
+}
+.df-bars i:nth-child(3) {
+  height: 58%;
+}
+.df-bars i:nth-child(4) {
+  height: 78%;
+}
+.df-bars i:nth-child(5) {
+  height: 100%;
+}
+
+.df-bars i.is-on {
+  background: var(--amber);
+  box-shadow: 0 0 6px var(--amber-glow);
+}
+
+.drone-feed.is-weak .df-bars i.is-on {
+  background: var(--blood);
+  box-shadow: 0 0 6px var(--blood-glow);
+}
+
+/* The height's readout beside the ladder (the canvas draws the ladder). */
+.df-alt {
+  position: absolute;
+  left: calc(var(--gutter) + 3.9rem);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem;
+}
+
+.df-alt .df-label {
+  margin-left: 0.35rem;
+}
+
+/* The clamp: its grenades and whether it may drop, bottom middle. */
+.df-payload {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + 3.1rem);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(16, 10, 5, 0.46);
+}
+
+.df-bombs {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.df-bomb svg {
+  display: block;
+  width: 0.72rem;
+  height: 1.02rem;
+  fill: rgba(255, 214, 160, 0.14);
+}
+
+.df-bomb.is-armed svg {
+  fill: var(--amber);
+  filter: drop-shadow(0 0 5px var(--amber-glow));
+}
+
+.df-state {
+  min-width: 4.2rem;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.drone-feed.is-ready .df-state {
+  color: var(--amber-hot);
+}
+
+/* Warnings: over the middle, a little under the compass. */
+.df-warn {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--gutter) + 5.4rem);
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--blood);
+  background: rgba(40, 6, 8, 0.45);
+  opacity: 0;
+}
+
+.drone-feed.has-warn .df-warn {
+  opacity: 1;
+  animation: df-blink 1s steps(2, jump-none) infinite;
+}
+
+.df-keys {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + 0.4rem);
+  translate: -50% 0;
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.df-sep {
+  display: inline-block;
+  width: 1px;
+  height: 0.7rem;
+  margin: 0 0.55rem;
+  vertical-align: -0.08rem;
+  background: var(--line);
+}
+
+@keyframes df-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* While the feed is up, the soldier's own arms block, crosshair hints and keys give way to it. */
+#ui.is-feed .hud-arms,
+#ui.is-feed .hud-keys,
+#ui.is-feed .hud-hint,
+#ui.is-feed .hud-status {
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drone-feed.has-warn .df-warn,
+  .drone-feed.is-low .df-bar i {
+    animation: none;
+  }
+}

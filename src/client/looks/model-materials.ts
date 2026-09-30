@@ -23,6 +23,8 @@ function mat(id: string, albedo: readonly [number, number, number], o: Partial<O
     wearTo: o.wearTo ?? albedo,
     glow: o.glow ?? NONE,
     grain: o.grain ?? 0,
+    // A clear material keeps its see-through share (polycarbonate, a rotor's blur).
+    ...(o.clear !== undefined ? { clear: o.clear } : {}),
   };
 }
 
@@ -103,4 +105,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("polycarb-window", rgb(0.46, 0.56, 0.62), { spec: 2.2, gloss: 180, finish: "glass", glow: rgb(0.03, 0.04, 0.05), clear: 0.9 }),
   mat("stencil", rgb(0.86, 0.87, 0.85), { spec: 0.25, gloss: 18, finish: "paint", wear: 0.35, wearTo: rgb(0.55, 0.6, 0.64) }),
   mat("crack", rgb(0.92, 0.95, 0.98), { spec: 1.2, gloss: 90, finish: "glass", glow: rgb(0.08, 0.09, 0.1), clear: 0.3 }),
+  // (Phase 7: the drone, client/looks/drone/) Carbon fibre — near black, a woven sheen along the part; a rotor's
+  // blur — its blades turning faster than the eye: a dark, faint disc, and the tip path a shade deeper; the blades
+  // themselves, ghosted over it; a white strobe; a lit screen (a controller's, the station's laptop), cool blue-grey.
+  mat("carbon", rgb(0.028, 0.03, 0.034), { spec: 0.55, gloss: 46, finish: "metal", wear: 0.12, wearTo: rgb(0.1, 0.105, 0.115), grain: 150 }),
+  mat("rotor-blur", rgb(0.05, 0.052, 0.056), { spec: 0.35, gloss: 30, finish: "plain", clear: 0.82 }),
+  mat("rotor-tip", rgb(0.07, 0.072, 0.076), { spec: 0.5, gloss: 40, finish: "plain", clear: 0.55 }),
+  mat("rotor-blade", rgb(0.045, 0.046, 0.05), { spec: 0.6, gloss: 44, finish: "polymer", clear: 0.45 }),
+  mat("glow-white", rgb(0.6, 0.6, 0.6), { spec: 0.5, gloss: 30, finish: "emissive", glow: rgb(3.2, 3.2, 3.0) }),
+  mat("screen", rgb(0.02, 0.03, 0.04), { spec: 1.4, gloss: 120, finish: "emissive", glow: rgb(0.2, 0.42, 0.55) }),
 ];

@@ -376,7 +376,10 @@ export class Game implements ClientContext {
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
-    this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
+    const eye = this.camera.eye;
+    if (eye) this.visibility.update(this.sim, this.localId, this.settings, eye, true);
+    else this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
     for (const s of this.systems) s.update?.(this, frame);
     this.glow.update(frame.dt);
     this.lit.update(frame.dt);
