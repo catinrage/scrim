@@ -28,6 +28,7 @@
  */
 import type { ItemDef, ItemMode } from "../../items/types";
 import { falloff, speed } from "./cs2";
+import { SUPPRESSOR_TIME } from "./suppressor";
 
 /**
  * A recoil pattern of `n` rounds through its key points `[round, offset (rad)]`
@@ -138,7 +139,8 @@ export const M4A4: ItemDef = {
 /**
  * The M4A1-S's suppressor (CS2's): on by default — its first mode, tagged
  * "silenced" (the looks, the bots' hearing) —; Alt screws it off or on over
- * 1.6 s (a channel: the hands do nothing else meanwhile). Bare, its rounds fall
+ * 1.5 s (./suppressor.ts: the USP-S's time too; a channel: the hands do
+ * nothing else meanwhile). Bare, its rounds fall
  * off sooner, its cone opens wider and it kicks harder.
  */
 const M4A1S_MODES: readonly ItemMode[] = [
@@ -199,7 +201,7 @@ export const M4A1S: ItemDef = {
     tracerEvery: 4,
     armourPierce: 0.7,
   },
-  alt: { kind: "toggle", what: "mode", time: 1.6 },
+  alt: { kind: "toggle", what: "mode", time: SUPPRESSOR_TIME },
   modes: M4A1S_MODES,
   bot: { range: 24, fireRange: 62, burst: [3, 6], role: "fight" },
 };

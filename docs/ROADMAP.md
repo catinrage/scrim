@@ -293,7 +293,7 @@ run in parallel.
   (a charge that goes off as it fills, the model's hammer drawn back with it, its click) — Alt fans it, a round a
   quarter second, wide and wild. The USP-S kills in three body rounds to any range, suppressed (a spark of a flash, no
   light, a faint tracer, a cough 10 dB under a Glock, bots hear it within 10 m); Alt screws its can off or on over
-  1.2 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
+  1.5 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
   kicking; drawn without the can, dropped without it). The Glock's selector on Alt (bursts of three at 1100 rpm, a
   half-second's rest). The CZ75-Auto sprays twelve in 1.2 s; the Tec-9 spams, steady on the move. Every pistol a
   learnable recoil pattern with seeded jitter and the Sidearm's spam penalty (`perShot` bloom); bot hints. Models of
@@ -344,7 +344,7 @@ run in parallel.
   Each a learnable sway a magazine long (`sway`: the climb of CS2's sprays as a drift, then its swings; the AK's the
   widest, the M4A1-S's the softest) with seeded jitter; first-shot accuracy in CS2's order. The FAMAS's selector on
   Alt (three-round bursts, tight); the SG 553 and the AUG scope on Alt; the M4A1-S suppressed as it comes (a faint
-  trace, bots hear it within 10 m) and its can screwed off or on over 1.6 s (bare: an M4's flash and bark, less
+  trace, bots hear it within 10 m) and its can screwed off or on over 1.5 s (bare: an M4's flash and bark, less
   reach, more kick; drawn without the can). Bot hints (the AK's bursts short, the scoped rifles opening fire from
   78 m). Models of parts: the AK's walnut, stamped receiver and banana magazine, the M4A4's quad rail, foregrip and A2
   sight, the M4A1-S's slim handguard and long can, the Galil's skeleton stock, bent handle and sight tower, the

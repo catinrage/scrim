@@ -16,8 +16,9 @@
  * learnable pattern with a little seeded jitter.
  *
  * - Glock-18: semi, or bursts of three on Alt (a fire selector: `modes`).
- * - USP-S: suppressed by default; Alt screws the can off or on over 1.2 s
- *   (the bare gun kicks harder and spreads wider; its look loses the can).
+ * - USP-S: suppressed by default; Alt screws the can off or on over 1.5 s
+ *   (./suppressor.ts: the M4A1-S's time too; the bare gun kicks harder and
+ *   spreads wider; its look loses the can).
  * - Five-SeveN: the 5.7 round beats armour (and a Humvee's front).
  * - Tec-9: fast and spammable, steady on the move.
  * - R8 Revolver: the hammer is pulled for 0.4 s before each aimed round
@@ -25,6 +26,7 @@
  */
 import type { HitscanAction, ItemDef, SpreadDef } from "../../items/types";
 import { falloff, speed } from "./cs2";
+import { SUPPRESSOR_TIME } from "./suppressor";
 
 /** A pistol's Fire: one bullet, a tracer every third round, its rate, damage, falloff, cone and kick as given. */
 function round(o: Pick<HitscanAction, "trigger" | "damage" | "range" | "falloff" | "spread" | "recoil" | "recoilJitter"> & Partial<HitscanAction>): HitscanAction {
@@ -107,7 +109,7 @@ export const USP_S: ItemDef = pistol({
     },
   ],
   // Alt: the can screwed off, or on (a channel: the hands do nothing else meanwhile).
-  alt: { kind: "toggle", what: "mode", time: 1.2 },
+  alt: { kind: "toggle", what: "mode", time: SUPPRESSOR_TIME },
   bot: { range: 14, fireRange: 34, burst: [1, 2], role: "fight" },
 });
 
