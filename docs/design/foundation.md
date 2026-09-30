@@ -2375,7 +2375,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
 - **Where it differs from §3.10.** The hold style and the draw sound call a knife's "blade" (a style id never equals
   an item id, so the lint can hold strings). No `crosshair` or `arc` yet (nothing reads them: every crosshair is the
   spread cone, and any throw in hand draws its arc); `short` (a belt chip's label) and `rack` (the gun a rack's shader
-  draws) are new. Fire styles are data — `FIRE_STYLES` (muzzle sparks, pellets, what a blow strikes with) for gun,
+  drew: removed in the Arsenal polish, racks show their gun's own model) are new. Fire styles are data — `FIRE_STYLES` (muzzle sparks, pellets, what a blow strikes with) for gun,
   shotgun, melee and throw, which differ only in numbers —; a style that draws differently (a beam, a stream, the
   minigun) brings its module. The `SoundLook` is `shot` (a `ShotVoice`; no loops before P7d), `cycle` and
   `cycleDelay`, `casing` (brass, shell) and `casingDelay`, `reload` (`light`, and its last stage: a charging
@@ -2415,7 +2415,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
      — `mag-rifle`, `mag-pistol`, `bolt-right` — or `shell-tube`), `cycle` if it works an action after each shot,
      `fire` (`gun`; `shotgun` for pellets), `gun` (flash, light, kick, shake, casing, magazine, smoke, tracer, exit
      wound), `sound` (its `ShotVoice`, casing and when it lands, cycle and when, reload clicks, draw, clatter),
-     `icon` (an `IconDef` appended to `icons.ts`: an SVG path in the 64 × 20 frame), `rack` if a rack shows it.
+     `icon` (an `IconDef` appended to `icons.ts`: an SVG path in the 64 × 20 frame; a mode's own in its `ModeLook`).
   3. *Model*: a `ModelDef` in `src/client/looks/model-<family>.ts` (P7b's parts kit), with its `anchors` (butt,
      muzzle, bore, support, port, magazine well, handle, travel, kick) — or a model the atlas already holds.
   The effects, the audio, the rig, the HUD, the kill feed and the pickup hint follow. To hear it in the WAV
@@ -2553,8 +2553,8 @@ need to know:
   drawn as before (the arsenal's originals), and the effects keep the arc, the trail and the bounces. P4's plain shell
   for a projectile with no model (a test rocket, a 40 mm round, a mortar shell) moved from `systems/projectiles.ts`
   into `renderers/shell.ts`; the effects there keep the motor's flame, light and smoke, the glow trail and the glint.
-  The rack shader's painted gun is gone, and `ItemLook.rack` is read by nothing (deprecated: it goes once the gun
-  tracks that still set it have landed): an empty rack shows empty until it refills — it showed its gun all along.
+  The rack shader's painted gun is gone, and `ItemLook.rack` with it (removed in the Arsenal polish): an empty rack
+  shows empty until it refills — it showed its gun all along.
 - **Thrown grenades** are their look's model (`ItemLook.model`) at `GrenadeLook.scale` (1.62, the sprites' size; the
   HE's 1.8, its round body reading smaller than the sprite's egg; `tube` is gone), placed from the sim's `z` (the
   body's lowest point) as a capsule of the model's bounds. In the air they tumble end over end along their heading

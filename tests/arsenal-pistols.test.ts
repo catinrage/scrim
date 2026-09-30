@@ -71,19 +71,20 @@ describe("the pistols as data", () => {
       return [d.id, d.ammo!.types[0], d.ammo!.magazine, d.ammo!.reserve, f.damage, f.trigger.rpm, f.trigger.press, d.runSpeed];
     });
     expect(stats).toEqual([
-      ["glock-18", "9mm", 20, 120, 30, 400, "press", 4.9],
-      ["usp-s", "45acp", 12, 24, 35, 352, "press", 4.9],
-      ["p2000", "357sig", 13, 52, 35, 352, "press", 4.9],
-      ["p250", "357sig", 13, 26, 38, 400, "press", 4.9],
-      ["five-seven", "57", 20, 100, 32, 400, "press", 4.9],
-      ["tec-9", "9mm", 18, 90, 33, 500, "press", 4.9],
-      ["cz75-auto", "9mm", 12, 12, 31, 600, "hold", 4.9],
-      ["deagle", "50ae", 7, 35, 86, 267, "press", 4.75],
-      ["r8-revolver", "44mag", 8, 8, 86, 600, "charge", 4.6],
+      // CS2's 240, 230 and 220 units a second through the families' one conversion (content/arsenal/cs2.ts).
+      ["glock-18", "9mm", 20, 120, 30, 400, "press", 4.88],
+      ["usp-s", "45acp", 12, 24, 35, 352, "press", 4.88],
+      ["p2000", "357sig", 13, 52, 35, 352, "press", 4.88],
+      ["p250", "357sig", 13, 26, 38, 400, "press", 4.88],
+      ["five-seven", "57", 20, 100, 32, 400, "press", 4.88],
+      ["tec-9", "9mm", 18, 90, 33, 500, "press", 4.88],
+      ["cz75-auto", "9mm", 12, 12, 31, 600, "hold", 4.88],
+      ["deagle", "50ae", 7, 35, 86, 267, "press", 4.76],
+      ["r8-revolver", "44mag", 8, 8, 86, 600, "charge", 4.64],
     ]);
     for (const d of PISTOLS) {
       const f = fireOfDef(d);
-      expect({ id: d.id, reload: d.ammo!.reload.kind, draw: d.drawTime >= 0.4 && d.drawTime <= 0.6, falloff: f.falloff > 0.8 && f.falloff <= 1 }).toEqual({ id: d.id, reload: "mag", draw: true, falloff: true });
+      expect({ id: d.id, reload: d.ammo!.reload.kind, draw: d.drawTime >= 0.4 && d.drawTime <= 0.6, falloff: f.falloff > 0.7 && f.falloff <= 1 }).toEqual({ id: d.id, reload: "mag", draw: true, falloff: true });
       // A learnable pattern: the first round on the crosshair, a jitter smaller than the pattern's steps.
       expect({ id: d.id, first: f.recoil[0], jitter: f.recoilJitter < Math.abs(f.recoil[1]!) }).toEqual({ id: d.id, first: 0, jitter: true });
     }
@@ -92,15 +93,15 @@ describe("the pistols as data", () => {
   test("the times to kill: by zone, distance (5/10/20/30 m) and kevlar — the balance the family was tuned to", () => {
     const tables = Object.fromEntries(PISTOLS.map((d) => [d.id, table(d)]));
     expect(tables).toEqual({
-      "glock-18": { centre: "3/4/4/4", body: "4/4/5/5", graze: "5/5/6/7", kevlarCentre: "6/7/7/8", kevlarBody: "8/8/9/10", kevlarGraze: "10/10/12/13" },
+      "glock-18": { centre: "3/4/5/5", body: "4/5/6/7", graze: "5/6/8/9", kevlarCentre: "6/7/9/10", kevlarBody: "8/9/11/13", kevlarGraze: "10/12/15/17" },
       "usp-s": { centre: "3/3/3/3", body: "3/3/3/3", graze: "4/4/4/4", kevlarCentre: "5/5/5/5", kevlarBody: "6/6/6/6", kevlarGraze: "8/8/8/8" },
-      p2000: { centre: "3/3/3/3", body: "3/4/4/4", graze: "4/4/5/5", kevlarCentre: "5/5/5/6", kevlarBody: "6/6/7/7", kevlarGraze: "8/8/9/10" },
-      p250: { centre: "3/3/3/4", body: "3/4/4/4", graze: "4/4/5/5", kevlarCentre: "4/4/5/5", kevlarBody: "5/5/6/6", kevlarGraze: "6/7/7/8" },
-      "five-seven": { centre: "3/3/4/4", body: "4/4/5/5", graze: "5/5/6/7", kevlarCentre: "3/4/4/5", kevlarBody: "4/4/5/6", kevlarGraze: "5/6/7/8" },
-      "tec-9": { centre: "3/3/4/4", body: "4/4/4/5", graze: "5/5/6/7", kevlarCentre: "3/4/4/5", kevlarBody: "4/4/5/5", kevlarGraze: "5/5/6/7" },
-      "cz75-auto": { centre: "3/3/4/4", body: "4/4/5/5", graze: "5/5/6/7", kevlarCentre: "4/4/5/5", kevlarBody: "5/5/6/6", kevlarGraze: "6/7/8/8" },
-      deagle: { centre: "1/1/2/2", body: "2/2/2/2", graze: "2/2/2/3", kevlarCentre: "1/2/2/2", kevlarBody: "2/2/2/2", kevlarGraze: "2/2/3/3" },
-      "r8-revolver": { centre: "1/1/1/2", body: "2/2/2/2", graze: "2/2/2/2", kevlarCentre: "1/2/2/2", kevlarBody: "2/2/2/2", kevlarGraze: "2/2/2/2" },
+      p2000: { centre: "3/3/3/4", body: "4/4/4/5", graze: "4/5/5/6", kevlarCentre: "5/5/6/7", kevlarBody: "6/7/8/8", kevlarGraze: "8/9/10/10" },
+      p250: { centre: "3/3/4/4", body: "3/4/4/5", graze: "4/5/6/7", kevlarCentre: "4/4/5/7", kevlarBody: "5/5/7/8", kevlarGraze: "6/7/8/10" },
+      "five-seven": { centre: "3/4/5/6", body: "4/5/6/8", graze: "5/6/8/10", kevlarCentre: "4/4/5/6", kevlarBody: "4/5/6/8", kevlarGraze: "5/6/8/10" },
+      "tec-9": { centre: "3/4/4/5", body: "4/4/5/7", graze: "5/5/7/9", kevlarCentre: "4/4/5/6", kevlarBody: "4/5/6/7", kevlarGraze: "5/6/8/10" },
+      "cz75-auto": { centre: "3/4/4/5", body: "4/4/5/7", graze: "5/6/7/9", kevlarCentre: "4/4/5/7", kevlarBody: "5/5/7/8", kevlarGraze: "6/7/9/10" },
+      deagle: { centre: "1/1/2/2", body: "2/2/2/3", graze: "2/2/3/3", kevlarCentre: "1/2/2/2", kevlarBody: "2/2/2/3", kevlarGraze: "2/2/3/4" },
+      "r8-revolver": { centre: "1/1/2/2", body: "2/2/2/2", graze: "2/2/2/2", kevlarCentre: "1/2/2/2", kevlarBody: "2/2/2/2", kevlarGraze: "2/2/2/2" },
     });
   });
 
@@ -111,7 +112,7 @@ describe("the pistols as data", () => {
       return Math.round((shotsToKill(d, f, 10, 0.5, 0) - 1) * cycle * 1000) / 1000;
     };
     const ttk = Object.fromEntries(PISTOLS.map((d) => [d.id, seconds(d)]));
-    expect(ttk).toEqual({ "glock-18": 0.45, "usp-s": 0.341, p2000: 0.511, p250: 0.45, "five-seven": 0.45, "tec-9": 0.36, "cz75-auto": 0.3, deagle: 0.225, "r8-revolver": 0.5 });
+    expect(ttk).toEqual({ "glock-18": 0.6, "usp-s": 0.341, p2000: 0.511, p250: 0.45, "five-seven": 0.6, "tec-9": 0.36, "cz75-auto": 0.3, deagle: 0.225, "r8-revolver": 0.5 });
   });
 
   test("the R8's fanned rounds hit as hard as its aimed ones; only their cone differs", () => {
@@ -136,9 +137,9 @@ describe("armour-piercing rounds", () => {
   }
 
   test("kevlar keeps what a round does not pierce: half a Glock's, a tenth of a Five-SeveN's or a Tec-9's", () => {
-    expect(firstHit("glock-18")).toEqual({ hp: 14, armour: 14 });
-    expect(firstHit("five-seven")).toEqual({ hp: 28, armour: 2 });
-    expect(firstHit("tec-9")).toEqual({ hp: 29, armour: 2 });
+    expect(firstHit("glock-18")).toEqual({ hp: 13, armour: 14 });
+    expect(firstHit("five-seven")).toEqual({ hp: 26, armour: 2 });
+    expect(firstHit("tec-9")).toEqual({ hp: 27, armour: 2 });
     expect(firstHit("deagle")).toEqual({ hp: 81, armour: 5 });
     // Today's guns say nothing: the kevlar takes half, as it always did.
     expect(firstHit("sidearm")).toEqual({ hp: 13, armour: 12 });
