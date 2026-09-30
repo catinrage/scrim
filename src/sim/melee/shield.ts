@@ -13,14 +13,14 @@
  *   points): at 0 it shatters — the `block` event says `broke`, and its bearer
  *   no longer carries it.
  * - **The gadget** (V, sim/melee/gadget.ts): a shield that is down comes up;
- *   one that is up bashes — on Alt too, the off hand being on the plate (the
- *   hands leave the item's own Alt alone meanwhile: `altTaken`).
+ *   one that is up bashes — on Alt too while the item in hand has no Alt of
+ *   its own (`altTaken`: a Glock keeps its selector, a USP-S its suppressor).
  * - Up, its bearer moves at its `speed` (sim/soldiers.ts `maxSpeed`).
  */
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
-import { unstow, type ItemInstance } from "../items/inventory";
+import { heldDef, unstow, type ItemInstance } from "../items/inventory";
 import type { ItemDef } from "../items/types";
 import type { Wielder } from "../items/wielder";
 import type { Soldier } from "../state";
@@ -100,8 +100,12 @@ export function shieldSpeed(s: Soldier): number {
   return it ? (blockOf(it).speed ?? 1) : 1;
 }
 
-/** The shield up in `s`'s hands takes Alt (its bash): the item in hand's own Alt waits meanwhile. */
+/**
+ * Alt bashes with the shield up in `s`'s hands: only while the item in hand has no Alt of its own (a P250, a Desert
+ * Eagle, bare hands) — a Glock's selector, a USP-S's suppressor, an R8's fan, a knife's stab keep theirs (V always
+ * bashes: sim/melee/gadget.ts).
+ */
 export const altTaken = (s: Soldier): boolean => {
   const it = raisedShield(s);
-  return it !== null && ITEMS.get(it.def).worn?.gadget !== undefined;
+  return it !== null && ITEMS.get(it.def).worn?.gadget !== undefined && heldDef(s).alt === undefined;
 };

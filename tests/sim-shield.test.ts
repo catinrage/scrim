@@ -173,14 +173,42 @@ describe("the gadget", () => {
     expect(shooter.x).toBeLessThan(20.5 - 1.1 - 0.3);
   });
 
-  test("Alt bashes too while it is up — the pistol's own Alt (a suppressor) waits", () => {
+  test("Alt bashes too while it is up with a pistol that has no Alt of its own (a P250, a Desert Eagle)", () => {
+    for (const pistol of ["p250", "deagle"]) {
+      const { sim, bearer, shooter } = stand(Math.PI, -1.1, 0);
+      arm(sim, bearer, pistol);
+      bearer.drawTimer = 0;
+      const log = runTicks(sim, 10, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+      expect({ pistol, bash: of(log, "melee").map((e) => e.item) }).toEqual({ pistol, bash: ["riot-shield"] });
+      expect(of(log, "hit")[0]?.targetId).toBe(shooter.id);
+    }
+  });
+
+  test("a pistol's own Alt stays its own with the shield up — the Glock's selector, the USP-S's suppressor; V still bashes", () => {
+    const glock = stand(Math.PI, -1.1, 0);
+    arm(glock.sim, glock.bearer, "glock-18");
+    glock.bearer.drawTimer = 0;
+    const log = runTicks(glock.sim, 10, (i) => new Map([[glock.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    expect(of(log, "melee")).toHaveLength(0);
+    expect(of(log, "toggle")[0]).toMatchObject({ item: "glock-18", what: "mode", mode: 1 });
+    expect(held(glock.bearer)!.mode).toBe(1);
+    const bash = runTicks(glock.sim, 10, (i) => new Map([[glock.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Gadget : 0 })]]));
+    expect(of(bash, "melee").map((e) => e.item)).toEqual(["riot-shield"]);
+    const usp = stand(Math.PI, -1.1, 0);
+    arm(usp.sim, usp.bearer, "usp-s");
+    usp.bearer.drawTimer = 0;
+    const log2 = runTicks(usp.sim, 90, (i) => new Map([[usp.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    expect(of(log2, "melee")).toHaveLength(0);
+    expect(of(log2, "busy")[0]).toMatchObject({ what: "toggle", item: "usp-s", state: "start" });
+    expect(held(usp.bearer)!.mode).toBe(1);
+  });
+
+  test("a blade keeps its Alt too: the knife stabs, the machete chops, with the shield up", () => {
     const { sim, bearer } = stand(Math.PI, -1.1, 0);
-    arm(sim, bearer, "usp-s");
+    arm(sim, bearer, "knife");
     bearer.drawTimer = 0;
-    const log = runTicks(sim, 90, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
-    expect(of(log, "melee")).toHaveLength(1);
-    expect(of(log, "toggle")).toHaveLength(0);
-    expect(held(bearer)!.mode).toBe(0);
+    const log = runTicks(sim, 4, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    expect(of(log, "melee")[0]).toMatchObject({ item: "knife", heavy: true });
   });
 
   test("V brings a shield that is down up over its toggle time; with a rifle in hand it stays down", () => {
