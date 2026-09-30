@@ -61,4 +61,8 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   saw: { muzzleSparks: 0, pellets: false, strike: "blade", continuous: true },
   // A riot shield's bash: a shove with the plate, a blunt blow.
   shield: { muzzleSparks: 0, pellets: false, strike: "blunt" },
+  // (Phase 4) A laser rifle's beam: nothing out of its muzzle but the beam (client/systems/beams.ts draws it, its
+  // light, its sparks and scorch); its pulses burn a body as a stream, without a slap or a tick each (its sizzle is the
+  // beam's loop, audio/beam-loops.ts).
+  beam: { muzzleSparks: 0, pellets: false, strike: "none", continuous: true },
 };

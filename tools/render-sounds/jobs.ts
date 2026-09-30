@@ -15,6 +15,7 @@ import type { AudioCore } from "../../src/audio/engine";
 import { playCue } from "../../src/audio/recipes";
 import { SpinLoop } from "../../src/audio/spin-loops";
 import { EngineLoop, ENGINE_REACH, type Bite } from "../../src/audio/engine-loops";
+import { BeamLoop, BEAM_REACH, type Burning } from "../../src/audio/beam-loops";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "../../src/audio/spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "../../src/audio/synth-grenades";
 import { lookOf } from "../../src/client/looks";
@@ -300,6 +301,50 @@ const CHAINSAW: readonly Job[] = [
   engineJob("chainsaw-far", "chainsaw", 30, 4, (t) => ({ revs: revsOf(t, [0.5, 3]), bite: "none" })),
 ];
 
+/**
+ * A beam's loops (audio/beam-loops.ts) through a scripted beam, heard `distance` m off (its end `end` m further on):
+ * `script(t)` gives whether it is on and what its end burns at t s; followed every 20 ms, as the director does.
+ */
+function beamJob(name: string, weapon: string, distance: number, end: number, seconds: number, script: (t: number) => { on: boolean; burning: Burning }, lockAt?: number): Job {
+  return {
+    name,
+    seconds,
+    schedule(core, when) {
+      const voice = lookOf(weapon)?.sound.beam;
+      if (!voice) return;
+      const [x, y] = spot(distance);
+      const p = emptyPlacement();
+      const e = emptyPlacement();
+      place(p, x, y, 0, 0, VIEW_WIDTH, BEAM_REACH, false);
+      place(e, x + end, y, 0, 0, VIEW_WIDTH, BEAM_REACH, false);
+      let loop: BeamLoop | null = null;
+      for (let t = 0; t < seconds; t += 0.02) {
+        const at = t;
+        when(at, (now) => {
+          loop ??= new BeamLoop(core, voice, now);
+          const s = script(at);
+          loop.follow(now, s.on, s.burning, p, e);
+          if (at + 0.02 >= seconds - 0.25) loop.stop(now);
+        });
+      }
+      if (lockAt !== undefined) when(lockAt, () => play(core, makeCue("overheat", x, y, { weapon, variant: "lock" }), null));
+    },
+  };
+}
+
+/**
+ * The laser rifle: a beam into the air (`beam-laser`: the hum charging up, the crackle, dropping away), held on a wall
+ * (`beam-laser-wall`: the sizzle 8 m off) and on a body (`beam-laser-body`), short bursts (`beam-laser-bursts`), and
+ * held to its overheat (`beam-laser-overheat`: the vent).
+ */
+const LASER: readonly Job[] = [
+  beamJob("beam-laser", "laser-rifle", 1.5, 8, 2.4, (t) => ({ on: t > 0.2 && t < 1.8, burning: "none" })),
+  beamJob("beam-laser-wall", "laser-rifle", 1.5, 8, 2.6, (t) => ({ on: t > 0.2 && t < 2, burning: "wall" })),
+  beamJob("beam-laser-body", "laser-rifle", 1.5, 6, 2.6, (t) => ({ on: t > 0.2 && t < 2, burning: "body" })),
+  beamJob("beam-laser-bursts", "laser-rifle", 1.5, 8, 3.2, (t) => ({ on: (t > 0.2 && t < 0.7) || (t > 1.1 && t < 1.5) || (t > 1.9 && t < 2.7), burning: "wall" })),
+  beamJob("beam-laser-overheat", "laser-rifle", 1.5, 8, 4, (t) => ({ on: t > 0.2 && t < 1.2, burning: "wall" }), 1.2),
+];
+
 export const JOBS: readonly Job[] = [
   ...SOUNDS.map(specJob),
   BLIND,
@@ -311,4 +356,5 @@ export const JOBS: readonly Job[] = [
   ...MEASUREMENTS,
   ...MINIGUN,
   ...CHAINSAW,
+  ...LASER,
 ];

@@ -16,6 +16,7 @@
  *   the rig holds it (a reload's MAG_STATE.InHand), tipped over the cap as it
  *   pours (the sim's reload stage `magIn`).
  */
+import { DAMAGE_TYPES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import { held } from "../../sim/items/inventory";
 import type { Soldier } from "../../sim/state";
@@ -117,7 +118,8 @@ export function meleeFxSystem(): ClientSystem {
     );
     unsub.push(
       ev.on("hit", (e) => {
-        if (strikesOnAndOn(e.source) && e.targetKind === "soldier") spray(ctx, e);
+        // (Only a blow that draws blood: a laser's beam burns on and on too, bloodless.)
+        if (strikesOnAndOn(e.source) && e.targetKind === "soldier" && DAMAGE_TYPES.find(e.damageType ?? "")?.blood !== false) spray(ctx, e);
       }),
     );
     unsub.push(ev.on("leave", (e) => blades.delete(e.soldierId)));

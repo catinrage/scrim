@@ -7,6 +7,7 @@
  */
 import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
+import { FULL_MOON } from "../client/sky";
 import { CATEGORIES, ITEMS } from "../sim/content";
 import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
@@ -147,7 +148,8 @@ export function reloadProgress(s: Soldier): number {
 export function ammoState(mag: number, magSize: number, reserve: number, hasAmmo: boolean): AmmoState {
   if (!hasAmmo) return "none";
   if (mag <= 0) return reserve > 0 ? "empty" : "dry";
-  return mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
+  // A full magazine is never low (a launcher's single round: the RPG's).
+  return mag < magSize && mag <= Math.max(1, Math.floor(magSize * LOW_AMMO)) ? "low" : "ok";
 }
 
 /** The strip: every category a key selects, keys 1–4 always and the rest while they hold something. */
@@ -370,6 +372,8 @@ export function sandboxStatus(s: {
   friendlyFire?: boolean;
   botDifficulty?: string;
   solidSoldiers?: boolean;
+  moonlight?: number;
+  noReloads?: boolean;
 }): string[] {
   const out: string[] = [];
   if (s.slowMotion !== 1) out.push(s.slowMotion === 0.5 ? "½× time" : "¼× time");
@@ -377,10 +381,12 @@ export function sandboxStatus(s: {
   if (s.friendlyFire) out.push("Friendly fire");
   if (s.solidSoldiers === false) out.push("Soldiers pass through");
   if (!s.infiniteAmmo) out.push("Counted ammo");
+  if (s.noReloads) out.push("No reloads");
   if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");
   else if (!s.botsFire) out.push("Bots hold fire");
   if (s.botDifficulty !== undefined && s.botDifficulty !== DEFAULT_DIFFICULTY) out.push(`${difficultyById(s.botDifficulty).name} bots`);
+  if (s.moonlight !== undefined && s.moonlight < FULL_MOON) out.push(`Moonlight ${Math.round(s.moonlight * 100)} %`);
   return out;
 }
 

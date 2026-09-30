@@ -307,7 +307,7 @@ export function soldierSystem(): ClientSystem {
     const me = ctx.sim.soldier(ctx.localId);
     const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
     if (b.rig.dead) return lyingPoint(b.shown, canSee, b.lie) || friendly;
-    return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
+    return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
   }
   let canSee: (x: number, y: number) => boolean = () => true;
 

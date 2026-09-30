@@ -65,6 +65,18 @@ describe("a bot laying a mine", () => {
     expect(Math.hypot(bot.x - m.x, bot.y - m.y)).toBeGreaterThan(2);
   });
 
+  test("it keeps to the mines' spacing: never within 2 m of another mine, anyone's", () => {
+    const s = sim({ respawnDelay: 999 });
+    const other = addAt(s, 27.5, 1.5, { team: 0, name: "other", aim: 0, primary: null });
+    // An AT plate of the other side's in the corridor (only a vehicle sets it off), known to nobody but its side.
+    const plate = MINE.deploy!(s, other, "at-mine", { x: 9.5, y: 4.5, z: 0, angle: 0 });
+    other.alive = false;
+    const bot = addAt(s, 3.5, 4.5, { team: 1, isBot: true, name: "sapper", aim: 0 });
+    s.give(bot.id, "ap-mine");
+    const log = runTicks(s, ticks(30));
+    for (const d of of(log, "deploy")) expect(Math.hypot(d.x - plate.x, d.y - plate.y)).toBeGreaterThanOrEqual(2);
+  });
+
   test("a bot carrying none plants nothing, and its brain's clock is untouched", () => {
     const s = sim();
     const bot = addAt(s, 3.5, 4.5, { team: 1, isBot: true, name: "rifleman", aim: 0 });

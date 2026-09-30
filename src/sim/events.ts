@@ -21,7 +21,7 @@ import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
 import type { Team } from "./types";
 
-export type BodyKind = "soldier" | "dummy";
+export type BodyKind = "soldier" | "dummy" | "drone";
 
 export interface SimEventMap {
   /** A soldier (re)appeared. */
@@ -448,6 +448,50 @@ export interface SimEventMap {
   mineHit: { entityId: number; def: string; attackerId: number; source: string; x: number; y: number; z: number; damage: number; hpLeft: number };
   /** An enemy team found a mine (an enemy of its side saw it close enough): from now on that team knows where it is. */
   mineSpotted: { entityId: number; def: string; team: number; by: number; x: number; y: number };
+  /**
+   * A soldier tried to place `item` where its kind refuses it (sim/items/deploy.ts): `reason` "too-close" (a mine within
+   * another's spacing); (x, y) the spot. Nothing started.
+   */
+  deployRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // appended (Phase 4: the laser rifle, sim/items/beam.ts)
+  /**
+   * A tick of a beam (`item`: a laser rifle's) that `soldierId` fires: one stretch of it, from (x0, y0, z0) — the
+   * muzzle, or (`hop` ≥ 1) the portal it came out of — to (x1, y1, z1), where it ends (`end`): "wall" (a solid's face
+   * or top, its outward normal nx, ny, nz, its `surface`), "floor", "body" (`targetId`: a soldier or a dummy — or a
+   * raised riot shield's plate, `targetId` its bearer's), "portal" (into one: the next stretch comes out of its other
+   * end), "range" (it ran out in the air). `pulse`: what it is on took a pulse this tick; `burning`: it set it
+   * burning. A beam that is on is an event every tick; a soldier's beam missing a tick is off.
+   */
+  beam: {
+    soldierId: number;
+    item: string;
+    x0: number;
+    y0: number;
+    z0: number;
+    x1: number;
+    y1: number;
+    z1: number;
+    hop: number;
+    end: "wall" | "floor" | "body" | "portal" | "range";
+    targetId: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    surface: Surface;
+    pulse: boolean;
+    burning: boolean;
+    mountId?: number;
+  };
+  // appended (Phase 7: the drone, sim/drone/)
+  /**
+   * A drone (`droneId`, of definition `def`; `pilotId` who flies it now, -1 nobody) did something — `what`: "launch"
+   * (it spins up and rises: `by` its pilot), "drop" (its clamp let go of a grenade: `projectileId`; `by` the pilot),
+   * "empty" (Fire, none left), "home" (let go: it flies back), "descend" (over its spot, coming down), "land" (down
+   * and switched off where it rose from), "dock" (back on its station's pad), "pickup" (`by` took it up), "down"
+   * (shot down: `by` the attacker), "flat" (its battery), "lost" (its link, out of reach), "crash" (it hit the
+   * ground: `by` who brought it down, -1 none), "gone" (a wreck or a drone left lying cleared away). Where it is.
+   */
+  drone: { droneId: number; def: string; pilotId: number; what: string; by: number; x: number; y: number; z: number; projectileId?: number };
 }
 
 export type SimEventType = keyof SimEventMap;

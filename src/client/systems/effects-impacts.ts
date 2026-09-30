@@ -190,6 +190,8 @@ export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   fx.count("hit");
   // A saw in a body every pulse is a spray of its own (client/systems/melee-fx.ts).
   if (strikesOnAndOn(e.source)) return;
+  // A drone's airframe sparks and sheds chips, no blood (client/systems/effects-drone.ts).
+  if (e.targetKind === "drone") return;
   // Where the body stood as the round went through it: the spray leaves its far side.
   const body = e.targetKind === "soldier" ? fx.ctx.sim.soldier(e.targetId) : null;
   const bx = body?.x;

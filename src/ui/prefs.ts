@@ -1,7 +1,7 @@
 /**
  * Settings that outlive the page (the settings menu's): volumes, screen
  * shake, damage numbers, the hit flash, the camera, fog of war, sound pings,
- * the graphics quality, the weather (preset, intensity, wind), the kit the
+ * the graphics quality, the weather (preset, intensity, wind), the moonlight, no reloads, the kit the
  * player wears on each team (client/looks/team-looks.ts) and how the crouch key works. Sandbox rules (god mode,
  * bots, slow motion…) start fresh every time.
  *
@@ -15,8 +15,8 @@ import { MAX_WIND, WEATHER_KINDS } from "../client/weather";
 
 export const PREFS_KEY = "echo-strike:settings:v1";
 
-type NumberKey = "volumeMaster" | "volumeSfx" | "volumeAmbience" | "viewHeight" | "cameraHeight" | "weatherIntensity" | "windStrength" | "windFrom";
-type BoolKey = "screenShake" | "damageNumbers" | "hitFlash" | "fogOfWar" | "soundPings";
+type NumberKey = "volumeMaster" | "volumeSfx" | "volumeAmbience" | "viewHeight" | "cameraHeight" | "weatherIntensity" | "windStrength" | "windFrom" | "moonlight";
+type BoolKey = "screenShake" | "damageNumbers" | "hitFlash" | "fogOfWar" | "soundPings" | "noReloads";
 
 /** Numeric preferences and the range each is clamped to. */
 export const NUMBER_PREFS: Readonly<Record<NumberKey, readonly [number, number]>> = {
@@ -28,8 +28,9 @@ export const NUMBER_PREFS: Readonly<Record<NumberKey, readonly [number, number]>
   weatherIntensity: [0, 1],
   windStrength: [0, MAX_WIND],
   windFrom: [0, 360],
+  moonlight: [0, 1],
 };
-export const BOOL_PREFS: readonly BoolKey[] = ["screenShake", "damageNumbers", "hitFlash", "fogOfWar", "soundPings"];
+export const BOOL_PREFS: readonly BoolKey[] = ["screenShake", "damageNumbers", "hitFlash", "fogOfWar", "soundPings", "noReloads"];
 
 /** Preferences that take one of a few values, and those values. */
 type ChoiceKey = "graphicsQuality" | "weather" | "skinRaiders" | "skinTaskForce" | "crouch";

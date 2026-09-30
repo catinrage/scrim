@@ -31,16 +31,17 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | Mouse | Aim; the camera leans toward the cursor |
 | Left click | Fire, or hold to aim a grenade and release to throw it where the cursor is |
 | Right click | A gun's second function: a scope (snipers, the SG 553, the AUG), a fire selector (the FAMAS's and the Glock-18's bursts), a suppressor screwed off or on (the M4A1-S, the USP-S); the knife's stab, the machete's overhead chop; with a riot shield up and a pistol that has no second function (a P250, a Desert Eagle) or bare hands, the shield's bash |
-| `V` | The riot shield: bring it up; with it up, bash (a shove that dazes) |
+| `V` | Set off every satchel charge of yours out there, whatever is in hand; else the riot shield: bring it up, with it up bash (a shove that dazes) |
 | `R` | Reload |
-| `1` `2` `3` `4` | Primary, sidearm, melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke) |
+| `1` `2` `3` `4` | Primary, sidearm, melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke, flare) |
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
 | `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
 | `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
 | `F` | Flashlight |
-| `6` / `7` | Deployables (the ammo box) / consumables (the bandage, the medkit; `7` again cycles them) — then hold left click: bandage (2 s), medkit (4 s), put the ammo box down at the cursor (1.2 s). A run or a hit breaks a bandage or a medkit (walking is fine); the dial under you shows what is going on |
+| `6` / `7` | Deployables (AP mine, AT mine, tripwire, satchel charge, the ammo box; `6` again cycles them) / consumables (the bandage, the medkit; `7` again cycles them) — then hold left click: plant a mine at your feet, half a metre ahead (1.5 s kneeling; not within 2 m of another mine — the marker turns red), stick a tripwire on the wall in front, throw a satchel (right click or `V` sets them all off), bandage (2 s), medkit (4 s), put the ammo box down at your feet (1.2 s). A run or a hit breaks a bandage or a medkit (walking is fine); the dial under you shows what is going on |
+| Left click on a mine | With a gun in hand and the cursor on a mine you can see (a tripwire's box, a mine your team has found), the shot goes down onto it: it blows where it lies |
 | `X` / `N` | Gas mask on or off (the face) / night vision down or up (the eyes): worn, never in hand; a short channel, your gun stays up |
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard (kills · assists · deaths) |
@@ -67,6 +68,19 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   of rounds, pull their mask on in gas and wear their goggles at night. The HUD shows your statuses over your health
   (burning, bleeding, gassed, healing, dazed, blinded, deafened — each with its time left) and what you wear over the
   key strip.
+- **Mines and charges** (F1 › Give › Deployables; the flare with the grenades): the **AP mine** is planted at your
+  feet and arms after 2.5 s with a click and a blink; an enemy who comes within a metre pops it out of the ground —
+  it leaps to waist height and bursts, deadly within a few metres. It is hard to see: a faint shape in the dirt that
+  an enemy makes out only within 2.5 m (then his whole team knows it, and sees it with a warning ring); your own team
+  sees yours ringed. The **AT mine** waits for a vehicle's weight (soldiers never set it off) and hits like a truck
+  bomb. The **tripwire** sticks low on the wall in front and throws a thin red laser across to the far wall — faint by
+  day, bright at night, glowing in smoke, dust and mist; an enemy crossing it gets a claymore's fan of steel along the
+  beam. The **satchel charge** is thrown (aim close to drop it at your feet) and sticks where it lands; right click or
+  `V` sets off every one of yours — a big blast that hits walls hard. Mines keep 2 m apart. Shoot any of them to
+  blow it where it lies (a blast sets them off too, one after another). The **flare** is struck and thrown like a
+  grenade: it burns red for 40 s where it lands, lighting the place, and by night shows your team the enemies in its
+  light. Bots lay mines in the narrow passages they patrol, shoot the enemy mines they know of that lie in their way,
+  and throw flares at night where they lost an enemy.
 - **Assists**, as in CS2: dealing 41 or more damage to an enemy a teammate then kills, or blinding him with your
   flashbang so a teammate kills him while he is still white, is an assist; the scoreboard shows kills, assists and
   deaths, and the kill feed names the assister ("Killer + Assister", a small flashbang for a flash assist).

@@ -307,7 +307,7 @@ export class FxEnv {
     if (!vis.enabled || side === null) return false;
     const me = this.ctx.sim.soldier(this.ctx.localId);
     if (!me || friendly(this.ctx.sim.state, me, side)) return false;
-    if (soldier ? vis.canSeeSoldier(x, y, z >= 0 ? z : undefined) : vis.canSee(x, y, z)) return false;
+    if (soldier ? vis.canSeeSoldier(x, y, z >= 0 ? z : undefined, side.id >= 0 ? side.id : undefined) : vis.canSee(x, y, z)) return false;
     this.stats.hidden++;
     return true;
   }

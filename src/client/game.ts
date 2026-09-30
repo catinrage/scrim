@@ -20,6 +20,7 @@ import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { aimedItem } from "./mounts";
+import { airAimOf, clearAirAim, pickAirTarget } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
@@ -37,7 +38,7 @@ import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
 import { aimAtMine } from "./aim-deployed";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
-import { darkness } from "./sky";
+import { darkness, gloomAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
@@ -131,6 +132,7 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     infiniteAmmo: s.infiniteAmmo,
     armour: s.armour,
     friendlyFire: s.friendlyFire,
+    noReloads: s.noReloads,
     botDifficulty: s.botDifficulty,
     solidSoldiers: s.solidSoldiers,
     botsAi: s.botsAi,
@@ -138,6 +140,8 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     botFlashlights: flashlightsAt(s.timeOfDay),
     // How dark it is (foundation P5: what a flare shows, sim/areas/apply.ts).
     dark: darkness(s.timeOfDay),
+    // How dark the night is past the lights (the moonlight): who is seen in the dark (sim/dark-sight.ts).
+    gloom: gloomAt(s.timeOfDay, s.moonlight),
     // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
     botViewHalfHeight: s.viewHeight / 2,
     botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
@@ -194,8 +198,9 @@ export class Game implements ClientContext {
   /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
   private haltedFlag = false;
   private pausedFlag = false;
-  /** The hour the bots' flashlight rule was last set for (the slider may move without applySettings). */
+  /** The hour and the moonlight the bots' flashlight and the dark rules were last set for (the sliders may move without applySettings). */
   private lightsHour = Number.NaN;
+  private lightsMoon = Number.NaN;
   private readyFired = false;
   private last = 0;
 
@@ -257,6 +262,8 @@ export class Game implements ClientContext {
     this.aimPoint.y = me.y + this.aimOffset.y;
     this.systems = SYSTEM_FACTORIES.map((f) => f());
     for (const s of this.systems) s.attach?.(this);
+    // The page's own settings (the URL's: `?noreload=1` …) win over the preferences the ui remembered as it attached.
+    Object.assign(this.settings, opts.settings);
     this.applySettings();
   }
 
@@ -397,7 +404,10 @@ export class Game implements ClientContext {
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
-    this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
+    const eye = this.camera.eye;
+    if (eye) this.visibility.update(this.sim, this.localId, this.settings, eye, true);
+    else this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
@@ -409,14 +419,18 @@ export class Game implements ClientContext {
     input.endFrame();
   }
 
-  /** Night falls or lifts: the bots' flashlights follow the hour (a sandbox rule, pushed like applySettings). */
+  /** Night falls or lifts: the bots' flashlights and the dark's rules follow the hour and the moon (sandbox rules, pushed like applySettings). */
   private followTimeOfDay(): void {
     const hours = this.settings.timeOfDay;
-    if (hours === this.lightsHour) return;
+    const moon = this.settings.moonlight;
+    if (hours === this.lightsHour && moon === this.lightsMoon) return;
     this.lightsHour = hours;
+    this.lightsMoon = moon;
     const on = flashlightsAt(hours);
     const dark = darkness(hours);
-    if (this.sim.rules.botFlashlights !== on || Math.abs(this.sim.rules.dark - dark) > 0.01) this.sim.rules = { ...this.sim.rules, botFlashlights: on, dark };
+    const gloom = gloomAt(hours, moon);
+    const r = this.sim.rules;
+    if (r.botFlashlights !== on || Math.abs(r.dark - dark) > 0.01 || Math.abs(r.gloom - gloom) > 0.01) this.sim.rules = { ...r, botFlashlights: on, dark, gloom };
   }
 
   /**
@@ -462,6 +476,9 @@ export class Game implements ClientContext {
       const mine = input.mouseInside && !this.aimOverride ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
       const aim = mine ? { angle: mine.angle, dist: mine.dist, z: mine.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
+      // Aimed at a drone overhead: up at its height (client/air-aim.ts).
+      const air = airAimOf();
+      if (air) cmd = { ...cmd, aimZ: air.z };
       if (this.forced) cmd = { ...cmd, ...this.forced };
       // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).
       this.rawMove.x = cmd.moveX;
@@ -507,6 +524,7 @@ export class Game implements ClientContext {
     const soldier = this.sim.soldier(this.localId);
     let fromCursor = false;
     if (this.aimOverride) {
+      clearAirAim();
       this.aimPoint.x = this.aimOverride.x;
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
@@ -514,10 +532,13 @@ export class Game implements ClientContext {
       // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
       const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
-      this.aimPoint.x = p.x;
-      this.aimPoint.y = p.y;
+      // On a drone overhead the aim takes the drone itself: its spot, up at its height (client/air-aim.ts).
+      const air = pickAirTarget(this.sim, this.camera, this.visibility, this.localId, input.mouseX, input.mouseY, input.viewWidth, input.viewHeight, this.interp, this.loop.alpha);
+      this.aimPoint.x = air ? air.x : p.x;
+      this.aimPoint.y = air ? air.y : p.y;
       fromCursor = true;
     } else {
+      clearAirAim();
       const stick = input.aimStick();
       if (stick) {
         this.aimOffset.x = stick.x * STICK_AIM_RANGE;

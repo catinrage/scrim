@@ -169,6 +169,8 @@ vec2 slBand(float h0, float dz, float lo, float hi) {
  * smoke rows at p's angle; the stretch in the full layer whole, the fading band above it SL_FADE of it.
  */
 float smokeDepth(int i, vec3 p) {
+  // A line light (a beam) glows in the smoke round it: its rows are its middle's, not along it (none taken).
+  if (uLightC[i].w < -3.0) return 0.0;
   vec4 A = uLightA[i];
   vec2 v = p.xy - A.xy;
   float d = length(v);
@@ -224,11 +226,11 @@ vec3 glowKnee(vec3 l) { return l * inversesqrt(1.0 + l * l / (SL_GLOW_MAX * SL_G
  * falloff, cone, shadow row and the smoke on its way (lightSmokeGlow).
  */
 vec3 slLight(int i, vec3 q) {
-  vec4 A = uLightA[i];
-  vec3 toL = A.xyz - q;
+  vec3 toL = lightFrom(i, q) - q;
   float d = length(toL);
-  if (d > A.w) return vec3(0.0);
-  float u = d / A.w;
+  float R = lightReach(i);
+  if (d > R) return vec3(0.0);
+  float u = d / R;
   float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
   vec4 C = uLightC[i];
   if (C.w > -1.0) fall *= smoothstep(C.w, C.z, dot(-toL.xy / max(length(toL.xy), 1e-4), C.xy));
@@ -269,9 +271,13 @@ uint smokeLampMask(vec2 c, float z, float reach) {
     if (dist > A.w + reach) continue;
     vec4 C = uLightC[i];
     if (C.w > -1.0 && dist > reach && acos(clamp(dot(v / dist, C.xy), -1.0, 1.0)) - asin(reach / dist) > acos(C.w)) continue;
-    vec3 q = vec3(A.xy + v * (max(dist - reach, 0.0) / max(dist, 1e-4)), z);
-    float d = length(A.xyz - q);
-    float u = min(d / A.w, 1.0);
+    // The quad's point nearest where the light shines on it from (a line light's nearest point).
+    vec3 lp = lightFrom(i, vec3(c, z));
+    vec2 w = c - lp.xy;
+    float wl = length(w);
+    vec3 q = vec3(lp.xy + w * (max(wl - reach, 0.0) / max(wl, 1e-4)), z);
+    float d = length(lp - q);
+    float u = min(d / lightReach(i), 1.0);
     float most = dot(uLightB[i].rgb, vec3(0.3, 0.5, 0.2)) * (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
     if (most * lightSmokeGlow(i, q) < SL_CULL) continue;
     mask |= 1u << uint(i);

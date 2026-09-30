@@ -109,8 +109,8 @@ export interface Listener {
   ear(): { x: number; y: number } | null;
   /** The local eye can see the point (x, y), `z` above the floor (fog of war: Visibility.canSee). */
   canSee(x: number, y: number, z?: number): boolean;
-  /** The local eye can see a soldier standing there, its eyes `eyeZ` up (eye to eye: Visibility.canSeeSoldier). */
-  canSeeSoldier(x: number, y: number, eyeZ?: number): boolean;
+  /** The local eye can see a soldier standing there, its eyes `eyeZ` up (eye to eye: Visibility.canSeeSoldier; `id`: which, for the dark's rule). */
+  canSeeSoldier(x: number, y: number, eyeZ?: number, id?: number): boolean;
 }
 
 export class UiEvents {
@@ -146,6 +146,10 @@ export class UiEvents {
       this.vitals.follow(ev),
       ev.on("death", (e) => this.onDeath(e)),
       ev.on("hit", (e) => this.onHit(e)),
+      // A drone shot down (Phase 7): a row in the kill feed, "Viper [carbine] Player's drone".
+      ev.on("drone", (e) => {
+        if (e.what === "down") this.onDroneDown(e);
+      }),
       ev.on("bullet", (e) => this.onBullet(e)),
       ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot", 0, silencedShot(e) ? PING_REACH_SILENCED : PING_REACH.shot)),
       // The player's own grenades never ping (it knows where it threw them); others' do, once per blast.
@@ -201,6 +205,7 @@ export class UiEvents {
 
   clear(): void {
     this.feed.length = 0;
+    this.droneHits.clear();
     this.numbers.length = 0;
     this.pings.length = 0;
     this.newPings.length = 0;
@@ -244,7 +249,32 @@ export class UiEvents {
     });
   }
 
+  /** The weapon that last struck each drone (the kill feed's icon when it is brought down). */
+  private readonly droneHits = new Map<number, string>();
+
+  private onDroneDown(e: SimEventMap["drone"]): void {
+    const pilot = this.nameOf(e.pilotId);
+    const local = this.listener.localId;
+    const entry: FeedEntry = {
+      killer: this.nameOf(e.by) ?? "",
+      killerTeam: this.teamOf(e.by),
+      victim: pilot ? `${pilot}'s drone` : "Drone",
+      victimTeam: this.teamOf(e.pilotId),
+      assister: "",
+      assisterTeam: -1,
+      flashAssist: false,
+      source: this.droneHits.get(e.droneId) ?? "drone",
+      local: e.by === local || e.pilotId === local,
+      self: false,
+      age: 0,
+    };
+    this.droneHits.delete(e.droneId);
+    this.feed.push(entry);
+    while (this.feed.length > FEED_MAX) this.feed.shift();
+  }
+
   private onHit(e: SimEventMap["hit"]): void {
+    if (e.targetKind === "drone") this.droneHits.set(e.targetId, e.source);
     const local = this.listener.localId;
     if (e.attackerId !== local || e.targetId === local) return;
     this.counts.hits++;
@@ -288,7 +318,7 @@ export class UiEvents {
     if (!l.soundPings || sourceId === l.localId) return;
     const ear = l.ear();
     if (!ear || Math.hypot(x - ear.x, y - ear.y) > reach) return;
-    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId))) return;
+    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined)) return;
     const key = `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
     this.lastPing.set(key, this.clock);
