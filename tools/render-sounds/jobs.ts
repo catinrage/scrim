@@ -13,6 +13,7 @@ import { CUE_INFO, makeCue, type Cue, type CueName } from "../../src/audio/cues"
 import type { RoomEcho } from "../../src/audio/echoes";
 import type { AudioCore } from "../../src/audio/engine";
 import { playCue } from "../../src/audio/recipes";
+import { SpinLoop } from "../../src/audio/spin-loops";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "../../src/audio/spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "../../src/audio/synth-grenades";
 import { lookOf } from "../../src/client/looks";
@@ -201,6 +202,55 @@ const MEASUREMENTS: readonly Job[] = [
   single("shot-carbine-dry", at("shot", 0, 0, { weapon: "carbine" }), 3, 2.2, null),
 ];
 
+/**
+ * A spinning gun's loops (audio/spin-loops.ts) through a scripted spin, heard `distance` m off: `script(t)` gives
+ * its spin and whether it fires at t s; the loop is followed every 20 ms, as the director follows it every frame.
+ * With `lockAt`, the overheat's cue as it locks there.
+ */
+function spinJob(name: string, weapon: string, distance: number, seconds: number, script: (t: number) => { spin: number; firing: boolean }, lockAt?: number): Job {
+  return {
+    name,
+    seconds,
+    schedule(core, when) {
+      const voice = lookOf(weapon)?.sound.spin;
+      if (!voice) return;
+      const [x, y] = spot(distance);
+      const p = emptyPlacement();
+      place(p, x, y, 0, 0, VIEW_WIDTH, { half: 9, max: 110 }, false);
+      let loop: SpinLoop | null = null;
+      for (let t = 0; t < seconds; t += 0.02) {
+        const at = t;
+        when(at, (now) => {
+          loop ??= new SpinLoop(core, voice, now);
+          const s = script(at);
+          loop.follow(now, s.spin, s.firing, p);
+        });
+      }
+      if (lockAt !== undefined) when(lockAt, () => play(core, makeCue("overheat", x, y, { weapon, variant: "lock" }), null));
+    },
+  };
+}
+
+/** The spin as the sim runs it: up over 0.7 s while held, down over 1.5 s let go (sim/items/spin.ts). */
+function spinOf(t: number, held: readonly [number, number]): number {
+  const up = Math.min(1, Math.max(0, t - held[0]) / 0.7);
+  if (t <= held[1]) return up;
+  const top = Math.min(1, Math.max(0, held[1] - held[0]) / 0.7);
+  return Math.max(0, top - (t - held[1]) / 1.5);
+}
+
+/**
+ * The minigun: its whine up, a moment at full spin, down (`m134-spin`); spun up and fired for 2.5 s — the buzz-saw
+ * roar, then the whine down (`m134-fire`, and 12 m off: `m134-fire-far`); fired to its overheat — the roar cut, the
+ * steam's hiss, the whine down (`m134-overheat`).
+ */
+const MINIGUN: readonly Job[] = [
+  spinJob("m134-spin", "m134", 2, 4, (t) => ({ spin: spinOf(t, [0.1, 1.6]), firing: false })),
+  spinJob("m134-fire", "m134", 2, 5.4, (t) => ({ spin: spinOf(t, [0.1, 3.3]), firing: t >= 0.8 && t < 3.3 })),
+  spinJob("m134-fire-far", "m134", 12, 5.4, (t) => ({ spin: spinOf(t, [0.1, 3.3]), firing: t >= 0.8 && t < 3.3 })),
+  spinJob("m134-overheat", "m134", 2, 4.4, (t) => ({ spin: spinOf(t, [0.1, 1.4]), firing: t >= 0.8 && t < 1.4 }), 1.4),
+];
+
 export const JOBS: readonly Job[] = [
   ...SOUNDS.map(specJob),
   BLIND,
@@ -210,4 +260,5 @@ export const JOBS: readonly Job[] = [
   firefight("firefight", false),
   firefight("firefight-he", true),
   ...MEASUREMENTS,
+  ...MINIGUN,
 ];

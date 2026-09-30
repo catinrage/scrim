@@ -70,7 +70,19 @@ export function baseSpread(spread: SpreadDef, scoped: boolean, aimDist = 0): num
  * `aimDist` m away (a hip spread widens with it).
  */
 export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: number, steady = 1, aimDist = 0): number {
-  return baseSpread(aimed.spread, h.scope > 0, aimDist) * steady + aimed.spread.moving * movingFactor(speed, runSpeed) + h.spread * steady;
+  // (Summed in this order, × 1 for a cone that never tightens: every other gun's cone to the last bit as before.)
+  const k = steady * tightness(aimed.spread, h.burst);
+  return baseSpread(aimed.spread, h.scope > 0, aimDist) * k + aimed.spread.moving * movingFactor(speed, runSpeed) + h.spread * k;
+}
+
+/**
+ * How far a held-on burst has tightened a cone that tightens (`SpreadDef.tighten`: the Negev), at the burst's
+ * `burst`-th round: 1 for its first `after` rounds, then down to `to` over the next `over`; 1 for any other cone.
+ */
+export function tightness(spread: SpreadDef, burst: number): number {
+  const t = spread.tighten;
+  if (!t) return 1;
+  return 1 - (1 - t.to) * clamp01((burst - t.after) / Math.max(1, t.over));
 }
 
 /** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows. */

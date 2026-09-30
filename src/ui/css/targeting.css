@@ -1,0 +1,151 @@
+/* ------------------------------------------------------------ targeting */
+/* The mortar's targeting view (ui/targeting.ts): its canvas over the world, and its panel at the top. */
+
+.targeting {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.targeting[hidden] {
+  display: none;
+}
+
+.tg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tg-panel {
+  position: absolute;
+  top: calc(var(--gutter) + 2.1rem);
+  left: 50%;
+  translate: -50% 0;
+  min-width: 17rem;
+  padding: 0.7rem 1.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 179, 92, 0.07), rgba(255, 179, 92, 0) 60%),
+    rgba(16, 10, 5, 0.62);
+  box-shadow:
+    0 10px 30px rgba(8, 5, 2, 0.45),
+    inset 0 1px 0 rgba(255, 214, 160, 0.08);
+  text-align: center;
+  text-shadow: var(--legible);
+}
+
+.tg-panel p {
+  margin: 0;
+}
+
+.tg-title {
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tg-mark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  color: var(--amber);
+  text-shadow: 0 0 12px var(--amber-glow);
+}
+
+.tg-read {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.2rem;
+  margin: 0.35rem 0 0.45rem;
+}
+
+.tg-value {
+  font-size: 1.9rem;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.tg-value--small {
+  font-size: 1.25rem;
+  color: var(--text-soft);
+}
+
+.tg-unit {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  margin-right: 0.2rem;
+}
+
+.tg-sep {
+  width: 1px;
+  height: 1.2rem;
+  margin: 0 0.75rem;
+  align-self: center;
+  background: var(--line);
+}
+
+.tg-rounds {
+  display: flex;
+  justify-content: center;
+  gap: 0.9rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tg-round {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  opacity: 0.6;
+  transition: opacity var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.tg-round kbd {
+  margin: 0;
+  font-size: 0.64rem;
+}
+
+.tg-round.is-active {
+  opacity: 1;
+  color: var(--amber-hot);
+}
+
+.tg-round.is-active kbd {
+  color: var(--ink);
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 0 12px var(--amber-glow);
+}
+
+.tg-state {
+  margin-top: 0.5rem !important;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.66rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.targeting.is-ready .tg-state {
+  color: var(--amber-hot);
+}
+
+.targeting.is-out .tg-state,
+.targeting.is-out .tg-value {
+  color: var(--blood);
+  text-shadow: 0 0 10px var(--blood-glow);
+}

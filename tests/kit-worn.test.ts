@@ -3,7 +3,7 @@
  * off over its toggle, night vision tipped down with its lenses lit once the
  * flip is done, a bandage's wrap winding on with its channel and staying till
  * the soldier respawns — and the two floats the soldier shader unpacks them
- * from (render/glsl/entity-soldier-kit.ts kitOf, mirrored here).
+ * from (render/glsl/entity-soldier-worn.ts wornOf, mirrored here).
  */
 import { describe, expect, test } from "bun:test";
 import { KitWorn, packKit, wornKit } from "../src/client/kit-worn";
@@ -11,7 +11,7 @@ import { BUTTON } from "../src/sim/command";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, cmd, hold, rangeSim, runTicks } from "./sim-fixtures";
 
-/** kitOf, as the shader does it. */
+/** wornOf, as the shader does it. */
 function kitOf(z: number, w: number): [number, number, number, number] {
   const gz = Math.floor(z / 256 + 1e-4);
   const gw = Math.floor(w / 256 + 1e-4);

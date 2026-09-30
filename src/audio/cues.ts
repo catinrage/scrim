@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { firesPellets, lookOf, strikeOf } from "../client/looks";
+import { fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -63,7 +63,11 @@ export type CueName =
   | "rustle"
   | "charge"
   | "toggle"
-  | "portal";
+  | "overheat"
+  | "portal"
+  // appended (the emplacements: the mortar's thoomp, a shell's falling whistle)
+  | "mortar"
+  | "whistle";
 
 export interface Cue {
   name: CueName;
@@ -150,8 +154,13 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // The item mechanics (Phase 3): a revolver's hammer drawn back; a selector's click, a suppressor's thread and seat.
   charge: { kind: "foley", reach: r(2.5, 16), dur: 0.45, reverb: 0.08 },
   toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
+  // (the Phase 3 heavies) An overheat: the steam's hiss as the minigun locks, the relay's click as it frees.
+  overheat: { kind: "foley", reach: r(4, 30), dur: 2.6, reverb: 0.1 },
   // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
   portal: { kind: "grenade", reach: r(5, 42), dur: 1.1, reverb: 0.3 },
+  // The mortar (audio/synth-mortar.ts): its thoomp carries across the valley; a shell's whistle is heard near where it lands.
+  mortar: { kind: "blast", reach: r(12, 150), dur: 2.2, reverb: 0.5 },
+  whistle: { kind: "grenade", reach: r(9, 48), dur: 2.4, reverb: 0.2 },
 };
 
 export interface Point {
@@ -260,7 +269,10 @@ const HANDLERS: Handlers = {
     const sound = lookOf(e.item)?.sound.charge;
     if (e.stage === "start" && sound) atSoldier(w, e.soldierId, out, "charge", { weapon: e.item, variant: sound });
   },
-  overheat: silent,
+  overheat(e, w, out) {
+    // Its look's: the steam's hiss as it locks, the relay's click as it frees.
+    if (lookOf(e.item)?.sound.overheat) atSoldier(w, e.soldierId, out, "overheat", { weapon: e.item, variant: e.locked ? "lock" : "free" });
+  },
   busy(e, w, out) {
     // A suppressor's thread turning under the hand while the toggle's channel runs.
     if (e.what !== "toggle" || e.state !== "start" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
@@ -277,12 +289,21 @@ const HANDLERS: Handlers = {
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch(e, w, out) {
+    // A mortar's clank and thoomp (its look's launch sound: audio/synth-mortar.ts).
+    if (lookOf(e.item)?.sound.launch === "mortar") {
+      out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local: e.soldierId === w.localId, echo: true, source: e.soldierId }));
+      return;
+    }
     // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch.
     if (lookOf(e.item)?.sound.launch !== "portal") return;
     const local = e.soldierId === w.localId;
     out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
   },
-  incoming: silent,
+  // A shell coming down whistles where it will land, for the last seconds of its flight (its look's `incoming`).
+  incoming(e, _w, out) {
+    if (projectileLookOf(e.def)?.incoming !== "whistle") return;
+    out.push(cue("whistle", e.x, e.y, { z: 14, weapon: e.item, amount: e.eta }));
+  },
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
   area: silent,
@@ -323,6 +344,8 @@ const HANDLERS: Handlers = {
     out.push(cue("step", e.x, e.y, { surface: e.surface, local, gain: clamp(e.speed / 4.7, 0.5, 1.1) * (local ? 0.8 : 1), variant: String(e.foot) }));
   },
   shot(e, w, out) {
+    // A gun that spins (the minigun) is heard through its loops (audio/spin-loops.ts): a voice a round would drown the rest.
+    if (lookOf(e.weapon)?.sound.spin) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
     // Its look: the pump or bolt it works after the shot, and when its casing lands.
@@ -336,6 +359,9 @@ const HANDLERS: Handlers = {
     out.push(cue("casing", cx, cy, { weapon: e.weapon, surface: w.floorSurface(cx, cy), local, delay: fall }));
   },
   impact(e, w, out) {
+    // A stream of rounds (the minigun's fire style) is heard striking one round in so many.
+    const every = fireStyleOf(e.weapon)?.every?.sound ?? 1;
+    if (every > 1 && w.random() * every >= 1) return;
     const floor = e.nz > 0.7;
     // Twelve pellets land at once: each is quieter.
     const pellet = firesPellets(e.weapon);

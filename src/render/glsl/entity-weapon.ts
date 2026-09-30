@@ -9,8 +9,9 @@
  * and the `model` entity shader (entity-model.ts) draws a weapon on the floor.
  *
  * WEAPON_GLSL = these legacy looks, the custom-part dispatch, the model loop
- * built for the hands (MODEL_HELD), and the two calls the soldier shader makes:
- * drawWeapon and drawHeld. MODEL_LOOP is the full loop, for the `model` shader.
+ * built for the hands (MODEL_HELD), and drawHeld (what the off hand holds); the
+ * soldier shader draws what is in hand with the loop (entity-soldier-kit.ts
+ * drawCarried). MODEL_LOOP is the full loop, for the `model` shader.
  */
 import { MODEL_GLSL } from "./model";
 import { MODEL_CUSTOM } from "./model-custom";
@@ -163,20 +164,12 @@ ${MODEL_GLSL}`;
 /**
  * What the soldier shader includes: the loop built lean (MODEL_HELD — solid parts met as their impostors, no fine
  * noise: the full code would cost the whole soldier program registers, and from above a held gun's parts are their
- * footprints), and the two calls it makes.
+ * footprints), and what the off hand holds.
  */
 export const WEAPON_GLSL = /* glsl */ `${WEAPON_LEGACY}
 ${MODEL_CUSTOM}
 #define MODEL_HELD
 ${MODEL_GLSL}
-
-/**
- * Draw the model at atlas row \`row\` (0: nothing) in the hand: its grip at o, pointing along yaw (pitch: muzzle up),
- * the pump / bolt / slide travelled \`action\` (0..1), its light on (0/1), the magazine where MAG_STATE \`mag\` says.
- */
-void drawWeapon(inout Surf s, int row, vec3 o, float yaw, float pitch, float action, float light, float spin, float heat, float mag, float px) {
-  drawModel(s, row, o, yaw, pitch, 0.0, vec4(action, light, spin, heat), vec4(mag, 0.0, 0.0, 0.0), px);
-}
 
 /** What the off hand holds (what: MAG_STATE — 1 the model's magazine, 3 a shell, 4 a pin). */
 void drawHeld(inout Surf s, int row, float what, vec3 hand, float yaw, float px) { drawHeldModel(s, row, what, hand, yaw, px); }

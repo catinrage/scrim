@@ -81,3 +81,31 @@ export function emplacement(sim: Sim, def = "mg-nest"): EmplacementEntity {
 export function pressUse(sim: Sim, s: Soldier): void {
   runTicks(sim, 2, (i) => new Map([[s.id, cmd({ aimAngle: s.aim, buttons: i === 0 ? BUTTON.Use : 0 })]]));
 }
+
+/** The long mortar range: 220 × 25, walls all round, a pit at (10.5, 12.5) facing east, open ground out to x 218. */
+export const LONG_PIT = { x: 10.5, y: 12.5 } as const;
+
+function longRange(): MapDef {
+  const w = 220;
+  const h = 25;
+  const rows: string[] = [];
+  for (let y = 0; y < h; y++) {
+    let row = "";
+    for (let x = 0; x < w; x++) {
+      const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+      // The pit's ring of bags round (10, 12), open to the west.
+      const dx = x - 10;
+      const dy = y - 12;
+      const ring = Math.max(Math.abs(dx), Math.abs(dy)) === 3 && !(Math.abs(dx) === 3 && Math.abs(dy) === 3) && !(dx === -3 && Math.abs(dy) <= 1);
+      row += edge ? "H" : ring ? "s" : y === 2 && x === 2 ? "A" : y === 22 && x === w - 3 ? "B" : ".";
+    }
+    rows.push(row);
+  }
+  return { id: "test-mortar-range", name: "Mortar range", map: rows, legend: {} };
+}
+
+/** A sim on the long mortar range with its pit (team 0's), infinite ammo off unless asked. */
+export function mortarSim(opts: SimOptions = {}): Sim {
+  const map = parseMap({ ...longRange(), entities: [{ kind: "mortar", x: LONG_PIT.x, y: LONG_PIT.y, angle: 0, params: { team: 0 } }] });
+  return new Sim(map, { seed: 5, ...opts, rules: { infiniteAmmo: false, ...opts.rules } });
+}

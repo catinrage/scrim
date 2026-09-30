@@ -11,7 +11,8 @@
  *   [2]  their lenses' glow: 0 off .. 1 on
  *   [3]  the wrap round the left forearm: 0 none .. 1 wound (it winds on as the bandage's channel runs)
  *
- * and `packKit` packs them into the soldier shader's uP[3].zw (render/glsl/entity-soldier-kit.ts kitOf).
+ * and `packKit` packs them into two floats, the soldier shader's uP[2].z and uP[3].w (render/glsl/entity-soldier-worn.ts
+ * wornOf).
  *
  * Which part a piece of equipment is drawn as is its worn slot's (the face a mask, the eyes goggles); a channel's
  * hands (`ItemLook.channel.hands` "wrap") say which item leaves a wrap. No item is named here.
@@ -77,9 +78,10 @@ export class KitWorn {
 }
 
 /**
- * The worn kit (mask, goggles, glow, wrap: `KitWorn.pack`) as the soldier shader takes it, in uP[3]'s z and w (x and
- * y are the held model's spin and heat): z = mask × 255 + 256 × goggles (0 none, else 1 + down × 254), w = wrap × 255
- * + 256 × glow × 255 — whole numbers, exact in a float (render/glsl/entity-soldier-kit.ts kitOf).
+ * The worn kit (mask, goggles, glow, wrap: `KitWorn.pack`) as the soldier shader takes it, two floats in `out`'s [2]
+ * and [3] (client/rig/draw.ts puts them in uP[2].z and uP[3].w): [2] = mask × 255 + 256 × goggles (0 none, else 1 +
+ * down × 254), [3] = wrap × 255 + 256 × glow × 255 — whole numbers, exact in a float (render/glsl/entity-soldier-worn.ts
+ * wornOf).
  */
 export function packKit(kit: readonly number[], out: number[]): number[] {
   const q = (v: number, n: number): number => Math.round(clamp01(v) * n);
