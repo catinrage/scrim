@@ -37,7 +37,8 @@
  */
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
-import { navigate, patrolPoints, setGoal, unstick, NAV, type Steer } from "./bot-nav";
+import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
+import { unstick } from "./bot-traffic";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";

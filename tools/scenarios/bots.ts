@@ -5,8 +5,12 @@
  *   fight) walks from the yard through the one-tile doorway in the west wall
  *   of the walled room (tile 27, 6) to spots inside it, the camera pinned on
  *   the doorway, fog of war off: stills as they close on it, file through it
- *   and fan out inside. Fails when two ever overlap by more than a
- *   centimetre, or when one has not got in after 8 s.
+ *   and fan out inside. Fails when two ever come a centimetre closer than
+ *   their personal spaces (0.8 m), or when one has not got in after 8 s.
+ * - `side-by-side`: on the test yard at noon, two soldiers facing north, one
+ *   stepping sideways into the other until it stops, the camera close:
+ *   they rest their personal spaces apart (0.8 m centre to centre, guns and
+ *   all clear of each other). Fails when they end closer than 0.79 m.
  * - `bots-panel`: the sandbox drawer (F1) at its Rules and Bots groups:
  *   "Solid soldiers" switched off and the Difficulty set to Expert from the
  *   drawer, checked in the sim's rules and the HUD's rule badges.
@@ -83,8 +87,36 @@ export const BOTS_SCENARIOS: Scenarios = {
     const closest = await get<number>(page, "window.__squadClosest");
     const n = await inside(page);
     console.log(`[squad-door] closest two ever: ${closest.toFixed(3)} m; inside the room: ${n} of ${STARTS.length}`);
-    if (closest < 0.59) fail(`two of the squad overlapped: ${closest.toFixed(3)} m apart`);
+    // Their personal spaces (ActorDef.crowdRadius): 0.8 m centre to centre.
+    if (closest < 0.79) fail(`two of the squad came closer than their personal spaces: ${closest.toFixed(3)} m apart`);
     if (n < STARTS.length) fail(`only ${n} of the squad got through the doorway`);
+  },
+
+  async "side-by-side"(page, snap) {
+    await reopen(page, "map=test-yard&bots=0v0&ai=0");
+    await run(
+      page,
+      `(() => {
+        const g = __echo.game;
+        Object.assign(g.settings, { fogOfWar: false });
+        g.applySettings();
+        __echo.timeOfDay("noon");
+        const sim = g.sim;
+        // Two teammates facing north on open sand; the player stands off to the east, out of the frame.
+        __echo.teleport(38.5, 14.5);
+        const a = sim.addSoldier({ name: "Alpha", team: 0, isBot: true, x: 12.5, y: 12.5, aim: -Math.PI / 2 });
+        const b = sim.addSoldier({ name: "Bravo", team: 0, isBot: true, x: 14.5, y: 12.5, aim: -Math.PI / 2 });
+        window.__pair = [a, b];
+        g.puppets.set(a.id, { aimAngle: -Math.PI / 2 });
+        g.puppets.set(b.id, { moveX: -1, aimAngle: -Math.PI / 2, buttons: __echo.BUTTON.Walk });
+        __echo.camera({ x: 13.2, y: 13, viewHeight: 5.5 });
+      })()`,
+    );
+    await step(page, 1.2);
+    await shot(page, snap, "side-by-side");
+    const gap = await get<number>(page, "(() => { const [a, b] = window.__pair; return Math.hypot(a.x - b.x, a.y - b.y); })()");
+    console.log(`[side-by-side] centre to centre: ${gap.toFixed(3)} m`);
+    if (gap < 0.79) fail(`the two stood closer than their personal spaces: ${gap.toFixed(3)} m`);
   },
 
   async "bots-panel"(page, snap) {

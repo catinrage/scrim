@@ -15,6 +15,7 @@ import { LEGACY_MODELS } from "./model-legacy";
 import { MATERIAL_DEFS } from "./model-materials";
 import { SHOWCASE_MODELS } from "./model-showcase";
 import { PORTAL_MODELS } from "./portal/model";
+import { DEPLOYABLE_MATERIALS, DEPLOYABLE_MODELS } from "./deployables/models";
 import { EMPLACEMENT_MODELS } from "./emplacements/models";
 import { EQUIPMENT_MODELS } from "./equipment/models";
 import { BLADE_MODELS } from "./melee/models";
@@ -32,6 +33,9 @@ MODELS.add(...EMPLACEMENT_MODELS);
 MODELS.add(...EQUIPMENT_MODELS);
 // appended (Phase 4 melee: client/looks/melee/)
 MODELS.add(...BLADE_MODELS).add(...SHIELD_MODELS);
+// appended (Phase 5: the deployables' materials and models, client/looks/deployables/models.ts)
+MATERIALS.add(...DEPLOYABLE_MATERIALS);
+MODELS.add(...DEPLOYABLE_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;
