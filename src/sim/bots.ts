@@ -41,6 +41,7 @@ import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { launchClear, splashChoice } from "./bot-launchers";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
@@ -182,7 +183,10 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
-  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, target ? Math.hypot(target.x - s.x, target.y - s.y) : 0, BOT.swapBack);
+  const dist = target ? Math.hypot(target.x - s.x, target.y - s.y) : 0;
+  // A launcher for its blast (a group, a covered foe: sim/bot-launchers.ts), else the best gun for the distance.
+  const prefer = splashChoice(ctx, s, arms, target, dist);
+  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, dist, BOT.swapBack, prefer);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item, ...(intent.aimZ !== undefined ? { aimZ: intent.aimZ } : {}) };
 }
 
@@ -254,7 +258,9 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile.)
   const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
   const inRange = dist <= hints.fireRange;
-  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints);
+  // A launcher: never point-blank, never with a wall or a friend behind its tube (sim/bot-launchers.ts).
+  const block = launchClear(ctx, s, def);
+  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints) && dist >= (hints.minRange ?? 0) && block === "clear";
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
   const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(def, s.scope) * d.fireSpeed;
@@ -271,7 +277,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
   const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
   return {
-    move: hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    // With a wall close behind its tube it steps forward, off the wall, before it fires.
+    move: block === "wall" ? { x: dx / dist, y: dy / dist } : hold ? ZERO : pressing ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee),
