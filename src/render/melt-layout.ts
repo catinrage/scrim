@@ -17,8 +17,13 @@
  * stored values and the clock drop by that much together).
  */
 
-/** Texels per metre: a laser's strip (~0.3 m wide) spans a few. */
-export const MELT_RES = 8;
+/** Texels per metre: a laser's strip (~0.3 m wide) spans five. */
+export const MELT_RES = 16;
+/**
+ * The least a stamp eases over (m): two and a half texels, so the map holds a smooth field that its linear read
+ * follows exactly along a strip — a thin strip thresholded from a coarser, harder field came out as a staircase.
+ */
+export const MELT_SOFT = 2.5 / MELT_RES;
 /** The clock's span before a rebase (units of regrowth): half floats keep ~0.02 there. */
 export const MELT_REBASE = 32;
 /** What a texel no heat ever touched holds: bare nowhere, whatever the clock. */
@@ -30,8 +35,14 @@ export const meltBase = (clock: number): number => Math.floor(Math.max(0, clock)
 /** How bare a texel holding `stored` is at `clock` (both less the same base), 0 (snow as everywhere) .. 1 (bare). */
 export const meltLeft = (stored: number, clock: number): number => Math.min(1, Math.max(0, stored - clock));
 
-/** What a stamp of `melt` leaves `d` m from its centre (radius r): all of it within 55 % of r, fading to nothing at r. */
+/**
+ * What a stamp of `melt` leaves `d` m from its centre (radius r): all of it within 55 % of r, fading to nothing at r
+ * — over MELT_SOFT at least (a thin strip is a ridge, whole only along its middle). The GPU's stamp also lets its
+ * reach wander with a world-space noise (glsl/melt.ts: a ragged edge, never a clean circle or line); this is the
+ * noise-free reference.
+ */
 export function stampValue(clock: number, melt: number, d: number, r: number): number {
-  const t = Math.min(1, Math.max(0, (d - r * 0.55) / (r * 0.45)));
+  const soft = Math.min(r, Math.max(r * 0.45, MELT_SOFT));
+  const t = Math.min(1, Math.max(0, (d - (r - soft)) / soft));
   return clock + melt * (1 - t * t * (3 - 2 * t));
 }
