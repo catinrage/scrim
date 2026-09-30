@@ -131,6 +131,7 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     infiniteAmmo: s.infiniteAmmo,
     armour: s.armour,
     friendlyFire: s.friendlyFire,
+    noReloads: s.noReloads,
     botDifficulty: s.botDifficulty,
     solidSoldiers: s.solidSoldiers,
     botsAi: s.botsAi,
@@ -260,6 +261,8 @@ export class Game implements ClientContext {
     this.aimPoint.y = me.y + this.aimOffset.y;
     this.systems = SYSTEM_FACTORIES.map((f) => f());
     for (const s of this.systems) s.attach?.(this);
+    // The page's own settings (the URL's: `?noreload=1` …) win over the preferences the ui remembered as it attached.
+    Object.assign(this.settings, opts.settings);
     this.applySettings();
   }
 

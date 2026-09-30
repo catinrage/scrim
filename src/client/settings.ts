@@ -70,6 +70,9 @@ export interface SandboxSettings {
    * fires and flashes show the world, and past a short range only a lit soldier is seen (SimRules.gloom).
    */
   moonlight: number;
+  // appended (the sandbox tools: sandbox panel › Rules, remembered; `?noreload=1`)
+  /** Magazines never run dry: firing spends no round, so no reload is needed (SimRules.noReloads). */
+  noReloads: boolean;
 }
 
 /** How the crouch key works: held down, or pressed on and off. */
@@ -110,4 +113,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   botDifficulty: "normal",
   solidSoldiers: true,
   moonlight: FULL_MOON,
+  noReloads: false,
 };
