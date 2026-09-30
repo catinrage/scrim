@@ -10,7 +10,7 @@
  *   later (a click, a blink). An enemy within a metre sets it off: its
  *   bounding charge pops out of the ground, leaps to waist height in 0.4 s and
  *   bursts there — deadly to ~2.5 m, wounding to 6 m. Hard to see: an enemy
- *   makes it out only within 4 m (then its whole team knows it). A round or a
+ *   makes it out only within 2.5 m (then its whole team knows it). A round or a
  *   blast sets it off where it lies.
  * - **AT mine**: a heavy plate that only a vehicle's weight sets off (900 kg:
  *   a soldier with all it carries weighs about a tenth of that) — a huge blast
@@ -238,9 +238,9 @@ export const SATCHEL_ITEM: ItemDef = {
   tags: ["explosive"],
   weight: 2.2,
   drawTime: 0.6,
-  stack: 2,
+  stack: 5,
   aim: "floor",
-  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7, maxOwned: 2 },
+  fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7, maxOwned: 5 },
   alt: { kind: "detonate", entity: "projectile" },
 };
 

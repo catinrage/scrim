@@ -249,6 +249,16 @@ export interface PostParams {
   // appended (the sandbox tools: the moonlight, client/systems/sky.ts)
   /** Night vision's extra gain (1 when absent): a moonless night is amplified back to a full moon's picture. */
   nvGain?: number;
+  // appended (Phase 7: the drone's feed — client/systems/drone-view.ts, glsl/post.ts droneFeed)
+  /**
+   * Looking through a drone's camera, 0 .. 1: its feed's look (sensor noise, a video's colour split, scanlines);
+   * `feedStatic` the link's breakup (0 clear .. 1 all snow); `feedGain` the camera's gain lifting the night (× 1 +
+   * it); `feedCut` a cut's flash of snow (the link lost, the feed coming up).
+   */
+  feed?: number;
+  feedStatic?: number;
+  feedGain?: number;
+  feedCut?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

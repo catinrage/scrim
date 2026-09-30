@@ -339,6 +339,9 @@ export interface DeployAction {
   // appended (Phase 6: equipment)
   /** What else stops its channel short (a blow landing: an ammo box put down under fire). */
   readonly breaks?: ChannelBreaks;
+  // appended (Phase 7: the drone)
+  /** Its spot must be under open sky (no covered roof over it): what flies off it (the drone). */
+  readonly sky?: boolean;
 }
 
 /** Used up over a channel (sim/items/consume.ts): a bandage, a medkit. */

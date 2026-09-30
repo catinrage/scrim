@@ -192,6 +192,22 @@ run in parallel.
   `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
   for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
   `bun tools/crowd.ts`)
+- [ ] The blast fireball (HE, satchel, AT mine) is overexposed and still drawn across walls (the deployables agent's
+  finding): clip it at walls like the rest of a blast, and tone it down
+- [x] Moonlight (F1 › Light, 0–100 %, default today's night): scales the moon and the night sky's ambient (the day
+  untouched, dusk and dawn blend; a faint starlight at 0, where lamps, flashlights, fires, flares and flashes carry
+  the world; night vision amplifies a moonless night back to a full moon's picture). Fair: `rules.gloom` makes a
+  dark-sight rule for everyone — bots, team sight, the fog of war — past 5 m on a moonless night (10 m at half) a
+  soldier is seen only while lit (its flashlight, a muzzle flash, burning, a lamp's pool, a flare's or fire's light,
+  someone's beam); night vision sees in the dark (`sim/dark-sight.ts`, `Soldier.lit`)
+  ([sandbox-moonlight](../tests/sandbox-moonlight.test.ts))
+- [x] Take control of any soldier (F1 › Bots › Take control): click a soldier on screen, enemy or ally, or pick one
+  from the list; the body left becomes its team's bot, and everything local follows the new one — camera, HUD, radar
+  and team sight, fog of war, name tags, kill feed, audio; "Back to <your name>" returns (`Sim.takeControl`, a
+  sandbox action that moves the bot brain; `ui/take-control.ts`) ([sandbox-control](../tests/sandbox-control.test.ts))
+- [x] No reloads (F1 › Rules, `?noreload=1`): magazines never run dry — a shot, a launch, a laser's cell, a
+  chainsaw's fuel spend nothing (`spendRound`), heat and spin still apply
+  ([sandbox-noreload](../tests/sandbox-noreload.test.ts))
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
@@ -457,7 +473,20 @@ run in parallel.
   spray and red mist off bodies, the can over its cap as it refuels. Sounds: the machete's shing, sweep, chop and wet
   hits; the saw's engine loop (a putter idling, a howl and the chain's scream under throttle, bogging and chattering
   as it bites: `audio/engine-loops.ts`) ([sim-melee](../tests/sim-melee.test.ts), scenario `melee`)
-- [ ] Laser rifle (beam, heat, burns, light)
+- [x] Laser rifle (beam, heat, burns, light) — a heavy item (key 5, `content/laser.ts`) whose Fire is the `beam`
+  behaviour (`sim/items/beam.ts`): a line under the one line rule every tick while held, stopped by walls, the floor,
+  the first body and a raised shield's plate, on through linked portals (`beam` events); 6 a pulse, 16 pulses a second
+  (an unarmoured kill in about a second, 1.2 s through kevlar), a `burning` dose after 0.35 s on one body, no cone
+  but a wander on the run; heat locks it after 3.5 s of beam (2.3 s lockout), the energy cell is its magazine (5 s of
+  beam, a 2.6 s swap). Bots fight with it, hear it hum within 20 m and let it cool before it locks
+  (`BotHints.cool`). The look (`client/systems/beams.ts`): an emerald glow round a white-hot emissive core (new
+  particle kinds), a LINE LIGHT along it (`LightView.line`, `glsl/common.ts` `lightFrom`: every light loop — surfaces,
+  smoke, mist, rain — lights from a beam's nearest point) so it lights the floor and walls along its length and glows
+  in smoke and mist, the emitter's glow, a splash light where it strikes, molten spots cooling to scorch (face
+  decals), sparks, dripping slag, the side vent's steam jet on an overheat; the model (a graphite shell, the cell on
+  the stock, a finned heat sink glowing with heat, focusing coils, the emitter's lens), its icon; its loops (a hum
+  charging up, a crackle, a sizzle where it burns: `audio/beam-loops.ts`) and the vent's blast
+  ([sim-laser](../tests/sim-laser.test.ts), scenario `laser`). Not done: a charged pulse on Alt; the GPU cost unmeasured
 - [ ] Flamethrower (stream, burning, fire patches)
 - [ ] Portal gun (portals on walls; soldiers, projectiles and grenades pass through)
 - [x] Riot shield (blocks bullets from the front, pistol only, bash) — worn on the arm (`WornDef`, `Passive.block`: data)
@@ -476,9 +505,58 @@ run in parallel.
   comes up ([sim-shield](../tests/sim-shield.test.ts), scenario `melee`)
 
 ### Phase 5 — Explosives, throwables, deployables
-- [ ] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades)
+- [x] RPG (rocket, smoke trail, backblast; anti-tank) · grenade launcher (40 mm impact grenades) — as data on P4's
+  projectiles (`content/arsenal/launchers.ts`): the **RPG-7** (heavy, key 5, 7 kg; one PG-7V in the tube, two spare,
+  a 3 s reload at the muzzle: the rocket fetched off the back and pushed in, the hammer cocked) fires a rocket on the
+  rocket motion — 35 m/s out of the tube, its motor to 125 m/s in half a second, a slight wobble, its fins holding it
+  up against 0.9 of gravity (`ThrustDef.lift`: fired level at chest height it meets nothing of the floor within
+  30 m) — armed after 2 m (point-blank a dud that drops), self-destructing after 4.5 s, and on impact a big anti-tank
+  blast (150 out to 5.5 m, penetration 0.95: it beats a tank's side; full damage to the wall tiles it reaches, for
+  when walls break). Its **backblast** is real (`sim/items/backblast.ts`): a 6 m cone of hot gas behind the tube
+  that hurts, shoves and deafens whoever stands in it — teammates as friendly fire allows (shoved either way) —,
+  shielded by walls, and a wall within 3 m behind throws it back at the shooter (up to 55 and a shove forward; low
+  cover under the tube does not). The **M32 MGL** (heavy, 6 kg; a six-round cylinder, semi-automatic, loaded a round
+  at a time — a press with a round in cuts the reload short and fires) lobs 40 mm HE rounds at 32 m/s on the low arc
+  solved for the aim point (1.8 m high at 30 m, 100 m at most), armed after 5 m (a dud bounces off harmlessly), a
+  medium blast on impact (80 out to 3.2 m). Bots use them (`sim/bot-launchers.ts`, `BotHints.minRange`/`splash`):
+  taken up over the rifle against two or more foes within the blast or one behind cover, never point-blank (the
+  sidearm then), never with a wall or a friend behind the tube (a step forward off the wall first). Looks: the RPG-7
+  of parts (the dark tube and its flared venturi, varnished birch heat shields, bakelite grips, the PGO-7 on its
+  bracket, the PG-7V's olive arrowhead — gone from the mouth once fired, in the hands and on the floor: the look's
+  `showsLoad`), the M32 (the fat parkerised cylinder and its flutes, the railed handguard, the reflex sight, FDE
+  furniture), the rocket in flight (its fins spring out after 0.045 s; it spins) and the 40 mm round
+  (`PROJECTILE_LOOKS`, drawn along their flight: `renderers/flying.ts`); the launch (a flash and a ball of fire, a
+  shadowed light, smoke rolling off the muzzle: `effects-launchers.ts`), the backblast's cloud of dust and grey smoke
+  born big and billowing out behind — splashing off a wall and engulfing a shooter it is thrown back at —, the
+  rocket's flame, light and exhaust and its long white trail laid every 16 cm that swells, lingers 7 s and drifts on
+  the wind, the 40 mm's faint wake, and blasts sized by what went off (`BlastLook`: the RPG's a third bigger than an
+  HE, the 40 mm's three quarters); sounds (`synth-launchers.ts`): the RPG's whoosh-bang, a rocket tearing past the
+  listener (`audio/flyby.ts`), the M32's thunk and the cylinder's click, their reloads, blasts by size; icons. One of
+  each on Dust Valley (the M32 at the supply dump, the RPG under the raiders' armoury portico). Tests
+  `sim-launchers`, `sim-backblast`, `sim-bot-launchers`, `looks-launchers`; scenario `arsenal-launchers`
 - [ ] Molotov (fire area; smoke puts it out) · gas grenade (toxic cloud; the gas mask counters it) · flare
-- [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
+  - [x] Flare: a grenade (key 4) struck (its fizz) and thrown lit — burning in the air, a light and sparks — that
+    burns 40 s where it comes to rest (the areas' `flare`: its flickering red shadowed light, sparks and red smoke on
+    the wind; by night its thrower's enemies in its light are spotted for the team); its stick lies there, its end
+    lit; bots throw one at night where they lost an enemy
+- [x] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote) — the `mine`
+  entity kind (`src/sim/deployables/`) with its definitions as data (`MINES`, `content/deployables.ts`: body, arming,
+  trigger — a body near it, a heavy weight, a body crossing its beam —, a bounding leap, the payload, who sees it, a
+  2 m spacing). The **AP mine** planted at the feet (1.5 s kneeling), armed after 2.5 s (a click and a blink), popped
+  out of the ground by an enemy within a metre to burst at waist height; hidden: an enemy sees it only within 2.5 m,
+  then his team knows it (`seen`). The **AT mine**: 900 kg to set off (never a soldier; vehicles to come), a huge
+  blast of penetration 1 that hits tiles. The **tripwire** on the wall in front: a red laser to the far wall (9 m at
+  most) — faint by day, bright at night, glowing in smoke, mist and dust —, a claymore's fan (`BlastPayload.cone`)
+  along it. The **satchel**: a thrown bag that sticks and waits (a projectile with trigger `command`), set off by
+  its Alt or by V whatever is in hand (`items/gadget.ts`), a big blast with tile damage. Rounds aimed at one
+  (`Target.band`: bodies in a band of heights; the cursor on a mine aims down at it) and blasts set it off where it
+  lies, chains included. Counts per soldier as data; owner credit with each item's icon; bots lay mines in choke
+  points, shoot the known ones in their way, steer wide of them. Models, a renderer (sunk into the dirt, rings for
+  its team, a warning ring when found), effects (digging dust, the pop, the fan, fragments, a big charge's column) and
+  sounds (the dig, the arming click and beep, the pop, the click, the detonator, a tripwire's hum). Scenarios
+  `deployables`, `deployables-perf` ([sim-deployables](../tests/sim-deployables.test.ts),
+  [sim-satchel-flare](../tests/sim-satchel-flare.test.ts), [sim-bot-mines](../tests/sim-bot-mines.test.ts),
+  [renderers-mine](../tests/renderers-mine.test.ts))
 
 ### Phase 6 — Equipment and consumables
 - [x] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode) — as data on P3c's mechanics
@@ -525,7 +603,19 @@ run in parallel.
   friends, with the same dispersion. Dust Valley's three pits are real ([sim-mortar](../tests/sim-mortar.test.ts),
   [mortar-client](../tests/mortar-client.test.ts)). An ammo box's crate restocks a nest or a pit
   (`sim/seats/restock.ts`). Not yet: an illumination round, a gun shield
-- [ ] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down)
+- [x] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down) — a remote seat on
+  the seats framework: the kit (key 6) sets the quad down and its soldier kneels over the controller, a body left in
+  the world; or E at a Dust Valley drone station's table (two, one by each base: charging, docking, restocking). The
+  camera switches to the drone's feed (noise, colour split, scanlines, static as the link weakens, night gain) under a
+  ground-station HUD (compass, height, battery, link, hull, payload, drop reticle, the pilot's mark). WASD with
+  inertia and lean, the wheel for height (7–14 m), E hands back and it flies home and lands. 75 s battery; a 60 m link,
+  a fifth less per wall, lost beyond it. Its camera spots enemies in a wide cone that no roof, crown or smoke hides
+  (team sight: the radar, the mortar's view); two HE grenades dropped on an impact fuze, with `incoming`. A body at
+  altitude: aimed-up rounds (the player's aim takes it under the pointer) bring it down spinning in smoke to a wreck,
+  the feed cutting to snow; bots see and hear drones and shoot them. Its rotors' buzz, rotor wash, its sun shadow, nav
+  lights and strobe ([tracks/drone.md](tracks/drone.md); [sim-drone](../tests/sim-drone.test.ts),
+  [sim-drone-spot](../tests/sim-drone-spot.test.ts), [sim-drone-shot](../tests/sim-drone-shot.test.ts), scenario
+  `drone`). Not yet: a bot pilot, the feed post's cost measured
 
 ### Phase 8 — Vehicles
 - [ ] Vehicle framework: definitions (chassis, wheeled/tracked drive, seats, weapon mounts, armour by facing, damage

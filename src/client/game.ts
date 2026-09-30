@@ -20,6 +20,7 @@ import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { aimedItem } from "./mounts";
+import { airAimOf, clearAirAim, pickAirTarget } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
 import { FADE, ScreenFade } from "./fade";
@@ -166,6 +167,8 @@ export class Game implements ClientContext {
   /** Views rendered besides the camera's this frame: portals' windows (the portal gun, client/sub-views.ts). */
   readonly subViews = new SubViews();
   localId = -1;
+  /** The player's own soldier: the one it joined as ("Back to <name>"); its kit is the player's pick. */
+  homeId = -1;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
@@ -218,6 +221,7 @@ export class Game implements ClientContext {
     this.sim = new Sim(parseMap(def), { seed: opts.seed, rules: rulesFrom(this.settings), ...teams, ...ffa, mode, ...knobs });
     const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
     this.localId = me.id;
+    this.homeId = me.id;
     // The mode's own roster unless the page asks for one (the sandbox's: Viper).
     addBots(this.sim, opts.bots ?? modeHudOf(mode).bots);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
@@ -227,6 +231,10 @@ export class Game implements ClientContext {
       this.camera.snap(e.x, e.y);
       this.fade.cut(FADE.respawn);
       this.steer.clear();
+    });
+    // Taking control of another soldier (the sandbox's: Sim.takeControl, whoever asked): everything local follows it.
+    this.sim.events.on("control", (e) => {
+      if (e.fromId === this.localId) this.follow(e.soldierId);
     });
     // Through a portal (the portal gun): the camera and the aim point jump with the local soldier, keeping the framing;
     // the move keys held carry on the way they did (client/portal-steer.ts).
@@ -288,8 +296,9 @@ export class Game implements ClientContext {
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
     this.controls.crouchToggle = toggle;
     applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
-    // The player wears the kit picked for its team (client/looks/team-looks.ts; the sim's sandbox action).
-    const me = this.sim.soldier(this.localId);
+    // The player wears the kit picked for its team (client/looks/team-looks.ts; the sim's sandbox action) — on its own
+    // soldier, not on one it took control of.
+    const me = this.sim.soldier(this.homeId);
     const kit = me ? pickedSkin(s, teamLook(this.sim.state, me.team)) : 0;
     if (me && me.skin !== kit) this.sim.setSkin(me.id, kit);
   }
@@ -306,9 +315,11 @@ export class Game implements ClientContext {
   /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster; fades in from black unless `fade` is false (debug stills). */
   restart(fade = true): void {
     const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
+    const home = this.sim.state.soldiers.findIndex((s) => s.id === this.homeId);
     this.sim.reset();
     this.puppets.clear();
     this.localId = this.sim.state.soldiers[index]?.id ?? -1;
+    this.homeId = this.sim.state.soldiers[home]?.id ?? this.localId;
     this.interp.reset();
     this.loop.reset();
     this.glow.clear();
@@ -318,6 +329,37 @@ export class Game implements ClientContext {
     if (me) this.camera.snap(me.x, me.y);
     if (fade) this.fade.cut(FADE.restart);
     else this.fade.clear(this.post);
+  }
+
+  /**
+   * Sandbox (F1 › Bots › Take control): play as soldier `id`, enemy or ally. The sim moves the bot brain (the body left
+   * is its team's bot: Sim.takeControl) and its `control` event moves everything local here (`follow`). True when the
+   * player is soldier `id` now.
+   */
+  takeControl(id: number): boolean {
+    if (id === this.localId) return true;
+    return this.sim.takeControl(this.localId, id);
+  }
+
+  /**
+   * The player is soldier `id` now: the camera cuts to it through a short dip, the aim starts along its own, the toggled
+   * crouch and the portal steering start afresh, and a debug puppet command on it lets go. The HUD, the radar and the
+   * team's sight, the fog of war, the name tags, the kill feed's "You", the audio listener, the channel dial, the mode
+   * HUD and the scope read `localId` each frame and follow.
+   */
+  private follow(id: number): void {
+    this.localId = id;
+    this.puppets.delete(id);
+    this.controls.standUp();
+    this.steer.clear();
+    const s = this.sim.soldier(id);
+    if (!s) return;
+    this.camera.snap(s.x, s.y);
+    this.fade.cut(FADE.control);
+    this.aimOffset.x = Math.cos(s.aim) * 4;
+    this.aimOffset.y = Math.sin(s.aim) * 4;
+    this.aimPoint.x = s.x + this.aimOffset.x;
+    this.aimPoint.y = s.y + this.aimOffset.y;
   }
 
   get paused(): boolean {
@@ -403,7 +445,10 @@ export class Game implements ClientContext {
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
-    this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
+    const eye = this.camera.eye;
+    if (eye) this.visibility.update(this.sim, this.localId, this.settings, eye, true);
+    else this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
@@ -472,6 +517,9 @@ export class Game implements ClientContext {
       const mine = input.mouseInside && !this.aimOverride ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
       const aim = mine ? { angle: mine.angle, dist: mine.dist, z: mine.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
+      // Aimed at a drone overhead: up at its height (client/air-aim.ts).
+      const air = airAimOf();
+      if (air) cmd = { ...cmd, aimZ: air.z };
       if (this.forced) cmd = { ...cmd, ...this.forced };
       // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).
       this.rawMove.x = cmd.moveX;
@@ -517,6 +565,7 @@ export class Game implements ClientContext {
     const soldier = this.sim.soldier(this.localId);
     let fromCursor = false;
     if (this.aimOverride) {
+      clearAirAim();
       this.aimPoint.x = this.aimOverride.x;
       this.aimPoint.y = this.aimOverride.y;
     } else if (input.mouseInside) {
@@ -524,10 +573,13 @@ export class Game implements ClientContext {
       // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
       const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
-      this.aimPoint.x = p.x;
-      this.aimPoint.y = p.y;
+      // On a drone overhead the aim takes the drone itself: its spot, up at its height (client/air-aim.ts).
+      const air = pickAirTarget(this.sim, this.camera, this.visibility, this.localId, input.mouseX, input.mouseY, input.viewWidth, input.viewHeight, this.interp, this.loop.alpha);
+      this.aimPoint.x = air ? air.x : p.x;
+      this.aimPoint.y = air ? air.y : p.y;
       fromCursor = true;
     } else {
+      clearAirAim();
       const stick = input.aimStick();
       if (stick) {
         this.aimOffset.x = stick.x * STICK_AIM_RANGE;

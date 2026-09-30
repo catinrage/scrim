@@ -28,6 +28,7 @@ import { settlePunch } from "../punch";
 import { CROUCH } from "../stance";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
+import { flyControl } from "../drone/fly";
 import { aimInArc, mountWielder, pivotOf, traverse } from "./mount";
 import { leaveSeat, moveSeat, placeInSeat, seatedIn, stowHand } from "./seats";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
@@ -57,6 +58,7 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   if (cmd.seat !== undefined && cmd.seat >= 0 && cmd.seat < crew.seats.length) moveSeat(ctx, s, cmd.seat);
   settlePunch(s, TICK_DT);
   if (seat.control === "aim") aimControl(ctx, s, e, crew, seat, cmd, prev);
+  else if (seat.control === "fly" && !flyControl(ctx, s, e, cmd, prev)) return false;
   placeInSeat(s, e, crew, s.seatIndex);
   s.aimDist = cmd.aimDist;
   s.aimZ = null;

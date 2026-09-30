@@ -71,6 +71,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/sim/seats/` | Seats and mounts (Phase 7 emplacements, [tracks/emplacements.md](tracks/emplacements.md); the frame Phase 8's vehicles reuse): `types.ts` (`SeatDef` — where, `control` "aim" / "none", the mounts it works, `stance` —, `MountDef` — its item, pivot, arc, turn rate, reach —, `CrewDef`, `EmplacementDef`, `MountState` — a `HandState` plus `item`, `yaw`, `aimDist` —, `CrewedEntity`), `mount.ts` (`newMount`, `pivotOf`, `seatSpot`, `aimInArc`, `traverse`, `inArc`; `mountWielder`: a mount's hands as a `Wielder`, so a mounted gun fires through `useHeld`), `seats.ts` (`crewOf`, `seatedIn`, `freeSeat`, `takeSeat`, `leaveSeat` — "left", "moved", "died", "gone" —, `moveSeat`, `seatHeld`, `isMounted`), `control.ts` (`stepSeated`: a seated soldier's tick instead of `stepSoldier` — E leaves, `Command.seat` moves, the aim turns the mounts it works at their turn rate inside their arc, the buttons are the mount's hands, `Command.slot` picks its round), `emplacement.ts` (the `emplacement` entity kind: E mans it, `stepEmplacement` cools an idle gun; `placeEmplacement`, `emplacementFor`, `footprintOf`), `restock.ts` (the ammo box's crate restocking a crewed thing's mounts — `restockMounts`, `mountsShort` —: the crate's `stocks` "mounts", sim/supply/) |
 | `src/sim/roofs.ts` | Roofs (the emplacements' playtest): every covered tile's roof at `COVERED_ROOF_HEIGHT` — what comes down on it strikes it (the sweep), and a line through its plane over a covered tile is blocked as by a wall: a blast's reach and push (`blast-reach.ts`), a bang's share (`bang.ts`: muffled ringing under it), the client's shake (`effects-blasts.ts blastShake`); `roofBetween`, `onRoof`, `underRoof`, `pourOff` (an area gone off on a roof starts past its nearest open edge within `POUR_REACH`, else not at all); bots shell nobody under a roof; the targeting view hatches roofs |
 | `src/client/altitude.ts` | What flies high, as the camera shows it: `shownHeight` (its own height up to half the camera's, then eased under three quarters of it, never at the lens), `altitudeBlur` (a haze round it); the projectile renderer and everything laid on a body in flight use it; the particle shaders hide anything at the lens |
+| `src/sim/drone/`, `bot-drone.ts`, `content/drones.ts` | The piloted quadcopter (Phase 7, [tracks/drone.md](tracks/drone.md)): the `drone` kind (`drone.ts`: a crewed entity with one remote seat; `flight.ts` its modes — launch, fly, home, land, idle, fall, wreck —, battery and link; `fly.ts` the "fly" seat control; `link.ts` reach through walls; `sky.ts` seeing down past roofs, crowns and smoke; `spot.ts` spotting for the team; `drop.ts` the clamp and its reticle's arc), the `drone-station` kind (`station.ts`: the table, launching, docking, charging), bots shooting at drones (`droneThreat`, `droneIntent`), `QUAD` (`DRONES`), the kit and `drone-he` |
 | `src/sim/content/emplacements.ts`, `items/dispersion.ts`, `projectiles/arc.ts` | The emplacements as data: the M2's `.50 BMG` belt and the mortar's `81mm-he` / `81mm-smoke` shells (`EMPLACEMENT_AMMO`), their projectiles (`mortar-he`, `mortar-smoke`), the M2 and M252 items (tag `mounted`: never a soldier's, never in Give), `MG_NEST` and `MORTAR_PIT` (`EMPLACEMENTS`, appended to `CONTENT_REGISTRIES`); a projectile action's `dispersion` (`dispersionAt`, `dispersionOffset`: a landing circle that grows with range, seeded per shot); the high arc's table (`arcRange`, `flightTime`, `arcTable` / `arcAt`: range → pitch and flight time for the targeting view) |
 | `src/sim/smoke.ts` | `smokeExtent(cloud)`: radius and density by age (`extentAt` with the cloud's area definition: swell, fade) — shared by LOS, the renderer's fog and the smoke visuals; `SMOKE_SWELL`, `SMOKE_FADE`, `SMOKE_BLOCKS_SIGHT` read from `SMOKE_AREA` |
 | `src/sim/smoke-clouds.ts` | The smoke clouds' numbers for the code that reads clouds (a cloud is an area of `SMOKE_AREA` since P5): `SMOKE_RADIUS`, `SMOKE_DURATION`, `MAX_SMOKES`, `SMOKE_WIND_SHARE`, `SMOKE_DRIFT_MAX`, `smokeDrift` |
@@ -179,7 +180,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   emits nothing), `give` (an item into a living soldier's inventory, raised as a pickup is: the give-weapon picker;
   emits `give`, then `drop` / `switch` as they happen; foundation P3b), `refill` (the Give panel's "Refill ammo":
   every carried magazine and reserve full, a used-up belt kind back to one — `items/inventory.ts` `restock`; emits
-  nothing, as `setSkin`) — are the only writes other tracks may make
+  nothing, as `setSkin`), `takeControl(fromId, toId)` (the sandbox tools: the player takes bot `toId`'s body — its
+  brain goes — and `fromId` becomes its team's bot with a fresh brain; emits `control`, which the Game follows by
+  moving `localId`; `homeId` stays the player's own) — are the only writes other tracks may make
   (the ui panel, the Game dressing the player). Their events reach handlers at once; the log drops them at the next
   `step()`.
 - **Determinism:** fixed `TICK_DT = 1/64`; randomness only from `state.rng` (`nextRandom`) or stateless
@@ -241,7 +244,12 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   bot's, `BOT_DIFFICULTIES` id, "normal"), `teamBotDifficulty` (per team over it, for a mode) and `solidSoldiers` (on:
   living soldiers keep their personal spaces apart — `ActorDef.crowdRadius`, 0.8 m between two soldiers, while walls,
   props, cover and rounds meet the 0.3 m body — slide round each other and overlaps are eased apart,
-  `sim/separate.ts`; off: they pass through).
+  `sim/separate.ts`; off: they pass through). Appended in the sandbox tools: `gloom` (the client's, from the hour and
+  the moonlight: `client/sky.ts` `gloomAt`) — **dark sight** (`sim/dark-sight.ts`): past `DARK_SIGHT.near` / gloom a
+  soldier is seen only while `Soldier.lit` (judged once a tick before team sight: its flashlight, a muzzle flash not
+  suppressed, a glowing status, an area's `light`, a lamp's pool, someone's beam), by bots, team sight and the fog of
+  war alike (`Visibility.canSeeSoldier(x, y, eyeZ, id)`); a `Passive.darkSight` worn on (night vision) sees in the
+  dark — and `noReloads` (`items/reload.ts` `spendRound`, the one place a firing spends a round: nothing spent).
 - **One 2.5D line rule** (`traceLine` in `sim/hitscan.ts`, PLAN §3 "Scale"): a line from (x0, y0, z0) climbing
   `rise` m per m is blocked by a solid tile only where its height inside that tile is below the tile's top (off the
   map: always); a falling line meets a low block's top (`LineHit.nz` 1), anything else a face. Bullets and pellets
@@ -555,6 +563,16 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   `manCooldown`, `manIdle`; `EntityKindDef.crew`; `ProjectileAction.dispersion` (`DispersionDef`); `Command.seat`
   (P3c's) is read now. Events appended: `seat` (soldierId, entityId, seat, taken, reason, where). The golden master
   is unchanged (nothing in the frozen maps has a crew).
+- **The drone** (Phase 7, [tracks/drone.md](tracks/drone.md), `src/sim/drone/`): a crewed entity with one **remote
+  seat** (`SeatDef.remote`: the soldier stays where it stood, a body; `control` "fly": its command is the drone's
+  stick, facing, height and drop, integrated in the control phase). Launched by the kit's deploy (`DeployAction.pilot`
+  seats the owner; `sky`: only under open sky) or a station's E; `leaveSeat` "lost" when the link is cut. A body at
+  altitude (a band round its height): rounds aimed up (`Command.aimZ`) meet it, including rising into it from below;
+  a blast reaches a banded body by its 3D distance. Spotting doses `spotted` (by the pilot) for team sight. Appended:
+  `EntityKindDef.footprint` (walked round: the emplacements' guns, the stations' tables), `BodyKind` "drone", the
+  `drone` event (launch, drop, empty, home, descend, land, dock, pickup, down, flat, lost, crash, gone), `DRONES`;
+  the bounce motion's `predict` for impact-fuzed projectiles. Client: `Camera.follow` / `eye` / `sky` (the view and the
+  eye a remote seat looks through; `Visibility.update(…, sky)`), `PostParams.feed*` (`uPost9`).
 
 ### Maps
 
