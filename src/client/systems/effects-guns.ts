@@ -239,9 +239,16 @@ function endHeight(map: GameMap, e: SimEventMap["bullet"], ux: number, uy: numbe
 /**
  * A bullet's tracer, from the drawn muzzle (the flash) to where the bullet
  * stopped, at the height it struck: an emissive core that reads on sunlit sand
- * and a glow halo that blooms at night.
+ * and a glow halo that blooms at night. A leg of a round out of a portal (the
+ * portal gun: `after` m flown before it) flies on from the portal once the
+ * tracer before it gets there (`followed`: it has).
  */
-export function onBullet(fx: FxEnv, e: SimEventMap["bullet"]): void {
+export function onBullet(fx: FxEnv, e: SimEventMap["bullet"], followed = false): void {
+  // A round's leg out of a portal (the portal gun): its tracer flies on once the leg before it has reached the portal.
+  if (!followed && e.after !== undefined && e.after > 0) {
+    fx.afterFlight(e.after / TRACER_SPEED, () => onBullet(fx, e, true));
+    return;
+  }
   fx.count("bullet");
   const { ctx, rng } = fx;
   const item = lookOf(e.weapon, e.mode);
