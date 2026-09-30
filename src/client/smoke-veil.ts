@@ -9,7 +9,9 @@
  *    over CARVE.edge) with a soft rim: full out to VEIL.inner of its radius,
  *    thinning to nothing at VEIL.outer;
  *  - up it, full from the ground it stands on to VEIL.full, thinning
- *    (smoothstep) to nothing at VEIL.top.
+ *    (smoothstep) to nothing at VEIL.top;
+ *  - only where it floods (sim/areas/flood.ts): never past a wall or on its
+ *    top, thinning to nothing at its face (client/smoke-flood.ts).
  *
  * The transmittance is T = exp(−VEIL.extinction · optical depth), the depth
  * taken along the view ray (its tilt toward the camera included), with the
@@ -29,6 +31,7 @@
  * Pure: no allocation, sim data in.
  */
 import { smokeExtent, type SmokeExtent } from "../sim/smoke";
+import { floodSoft } from "./smoke-flood";
 import { CARVE, carveRadius } from "../sim/smoke-carve";
 import type { SmokeCarve, SmokeCloud } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
@@ -165,7 +168,10 @@ export function smokeVeil(clouds: readonly Readonly<SmokeCloud>[], x: number, y:
     const qy = y + dy * half;
     const r = Math.hypot(qx - c.x, qy - c.y) / ext.radius;
     if (r >= VEIL.outer) continue;
-    let rho = ext.density * veilProfile(r) * (1 - holesAt(c, ext.radius, qx, qy));
+    // Only where the cloud floods: never past a wall, thinning to nothing at its face (client/smoke-flood.ts).
+    let rho = ext.density * veilProfile(r) * floodSoft(c.flood, qx, qy);
+    if (rho <= 0) continue;
+    rho *= 1 - holesAt(c, ext.radius, qx, qy);
     if (eye) rho *= veilBubble(Math.hypot(qx - eye.x, qy - eye.y));
     depth += rho * veilColumn(zr);
   }

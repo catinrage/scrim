@@ -18,13 +18,19 @@
  *    for lighting the cloud's own puffs (glsl/particles.ts): how much smoke
  *    the sun's light and the sky's cross to reach a point inside it.
  *
+ * A cloud is only where it floods (glsl/smoke-flood.ts `floodAt`): never on
+ * a wall's top, never in the corridor behind it, thinning to nothing at a
+ * wall's face.
+ *
  * Requires HEADER and WORLD (the ground a cloud stands on).
  */
 import { VEIL } from "../../client/smoke-veil";
+import { SMOKE_FLOOD } from "./smoke-flood";
 
 const f = (v: number): string => v.toFixed(4);
 
 export const SMOKE_VEIL = /* glsl */ `
+${SMOKE_FLOOD}
 #define VEIL_K ${f(VEIL.extinction)}
 #define VEIL_INNER ${f(VEIL.inner)}
 #define VEIL_OUTER ${f(VEIL.outer)}
@@ -103,7 +109,8 @@ float smokeVeil(vec3 p) {
     vec2 q = p.xy + drift * ((VEIL_TOP - max(zr, 0.0)) * 0.5 + max(-zr, 0.0));
     float r = length(q - c.xy) / c.z;
     if (r >= VEIL_OUTER) continue;
-    float rho = c.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r));
+    float rho = c.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r)) * floodAt(i, q);
+    if (rho <= 0.0) continue;
     if (uCarve.x > 0.5) rho *= 1.0 - veilHoles(i, q);
     depth += rho * veilBubble(q) * veilColumn(zr);
   }
@@ -119,7 +126,7 @@ float smokeDensity(vec3 p) {
     float r = length(p.xy - c.xy) / c.z;
     if (r >= VEIL_OUTER) continue;
     float zr = p.z - groundAt(c.xy);
-    d += c.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r)) * step(0.0, zr) * (1.0 - smoothstep(VEIL_FULL, VEIL_TOP, zr));
+    d += c.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r)) * step(0.0, zr) * (1.0 - smoothstep(VEIL_FULL, VEIL_TOP, zr)) * floodAt(i, p.xy);
   }
   return d;
 }
@@ -137,7 +144,7 @@ float smokeSkyDepth(vec3 p) {
     vec4 c = uSmoke[i];
     if (c.w <= 0.0 || c.z <= 0.0) continue;
     float r = length(p.xy - c.xy) / c.z;
-    if (r < VEIL_OUTER) d += c.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r)) * veilColumn(p.z - groundAt(c.xy));
+    if (r < VEIL_OUTER) d += c.w * (1.0 - smoothstep(VEIL_INNER, VEIL_OUTER, r)) * veilColumn(p.z - groundAt(c.xy)) * floodAt(i, p.xy);
   }
   return d;
 }

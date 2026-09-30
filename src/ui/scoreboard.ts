@@ -1,10 +1,10 @@
 /**
- * The scoreboard (Tab, held): kills and deaths per team in the sandbox, a
- * section per team in play side by side in its colour (two, three … or one
- * for a free-for-all), each with its members' kill total, the local player's
- * row lit. Rows are sorted by kills, then fewest deaths, then name
- * (scoreRows, tested). (A game mode's own team score, `TeamState.score`, is
- * its HUD's: P6b.)
+ * The scoreboard (Tab, held): kills, assists and deaths (K · A · D; assists:
+ * sim/assists.ts) per team, a section per team in play side by side in its
+ * colour (two, three … or one for a free-for-all), each with its members'
+ * kill total, the local player's row lit. Rows are sorted by kills, then
+ * assists, then fewest deaths, then name (scoreRows, tested). (A game mode's
+ * own team score, `TeamState.score`, is its HUD's: ui/mode-hud.ts.)
  */
 import { teamCss } from "../client/looks/team-looks";
 import type { SimState, Soldier } from "../sim/state";
@@ -16,6 +16,7 @@ export interface ScoreRow {
   id: number;
   name: string;
   kills: number;
+  assists: number;
   deaths: number;
   bot: boolean;
   alive: boolean;
@@ -39,8 +40,8 @@ export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
   return state.teams.map((_, team) => {
     const rows = state.soldiers
       .filter((s: Soldier) => s.team === team)
-      .map((s) => ({ id: s.id, name: s.name, kills: s.kills, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
-      .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.name.localeCompare(b.name));
+      .map((s) => ({ id: s.id, name: s.name, kills: s.kills, assists: s.assists, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
+      .sort((a, b) => b.kills - a.kills || b.assists - a.assists || a.deaths - b.deaths || a.name.localeCompare(b.name));
     return {
       team,
       name: teamDef(state, team).name,
@@ -51,10 +52,14 @@ export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
   });
 }
 
+/** The foot line in the sandbox (a game mode's is its name and goal). */
+export const SANDBOX_FOOT = "Sandbox · kills, assists and deaths since the yard was opened";
+
 export class Scoreboard {
   readonly root: HTMLElement;
   private readonly w = new Writer();
   private readonly teamsBox: HTMLElement;
+  private readonly footLine: HTMLElement;
   private bodies: HTMLElement[] = [];
   private totals: HTMLElement[] = [];
   /** The teams the sections were built for (their definitions, in order). */
@@ -69,10 +74,11 @@ export class Scoreboard {
           <h2 class="score-title" data-ui="score-map"></h2>
         </header>
         <div class="score-teams" data-ui="score-teams"></div>
-        <p class="score-foot">Sandbox · kills and deaths since the yard was opened</p>
+        <p class="score-foot" data-ui="score-foot">${SANDBOX_FOOT}</p>
       </section>`);
     part(this.root, "score-map").textContent = mapName;
     this.teamsBox = part(this.root, "score-teams");
+    this.footLine = part(this.root, "score-foot");
     mount.append(this.root);
   }
 
@@ -84,8 +90,10 @@ export class Scoreboard {
     show(this.root, on);
   }
 
-  render(state: ScoreView, localId: number): void {
+  /** `foot`: the line under the tables — a game mode's name and goal (null: the sandbox's). */
+  render(state: ScoreView, localId: number, foot: string | null = null): void {
     if (this.root.hidden) return;
+    this.w.text(this.footLine, foot ?? SANDBOX_FOOT);
     this.build(state);
     const teams = scoreRows(state, localId);
     const key = JSON.stringify(teams);
@@ -100,7 +108,7 @@ export class Scoreboard {
           name.append(el("span", "score-name", r.name));
           if (r.bot) name.append(el("span", "score-tag", "bot"));
           if (!r.alive) name.append(el("span", "score-tag score-tag--dead", "down"));
-          tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num", String(r.deaths)));
+          tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num c-assists", String(r.assists)), el("td", "c-num", String(r.deaths)));
           return tr;
         }),
       );
@@ -125,7 +133,7 @@ export class Scoreboard {
       head.append(el("span", "score-team-name", teamDef(state, team).name));
       const total = el("span", "score-team-total");
       head.append(total);
-      const table = fromHtml(`<table class="score-table"><thead><tr><th class="c-name">Name</th><th>K</th><th>D</th></tr></thead><tbody></tbody></table>`);
+      const table = fromHtml(`<table class="score-table"><thead><tr><th class="c-name">Name</th><th title="Kills">K</th><th title="Assists">A</th><th title="Deaths">D</th></tr></thead><tbody></tbody></table>`);
       const body = table.querySelector("tbody")!;
       box.append(head, table);
       this.teamsBox.append(box);

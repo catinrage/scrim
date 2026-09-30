@@ -119,7 +119,7 @@ describe("the flare", () => {
 
   test("at night the enemies in its light are spotted for the thrower's team; not by day, not behind a wall, not its own", () => {
     const run = (darkness: number, enemyAt: readonly [number, number], map = RANGE): { spotted: number; friend: number } => {
-      const sim = rangeSim({ map, rules: { darkness } });
+      const sim = rangeSim({ map, rules: { dark: darkness } });
       const s = carrier(sim, "flare", 5, 4.5);
       const e = addAt(sim, enemyAt[0], enemyAt[1], { team: 1, primary: null });
       const friend = addAt(sim, 16, 4.5, { team: 0, primary: null });
@@ -137,13 +137,13 @@ describe("the flare", () => {
   });
 
   test("spotted enemies show for the thrower's team (team sight): a sighting while it burns", () => {
-    const sim = rangeSim({ rules: { darkness: 1 } });
-    const s = carrier(sim, "flare", 3, 4.5);
-    // 15 m off: past the edge of the thrower's screen (team sight's), 7 m from where the flare lands.
-    const e = addAt(sim, 18, 4.5, { team: 1, primary: null });
+    const sim = rangeSim({ rules: { dark: 1 } });
+    const s = carrier(sim, "flare", 1.5, 4.5);
+    // 15 m off: past the edge of the thrower's screen (team sight's), 5 m from where the flare lands.
+    const e = addAt(sim, 16.5, 4.5, { team: 1, primary: null });
     runTicks(sim, 2);
     expect(sim.state.sightings.some((r) => r.team === 0 && r.id === e.id && r.seen)).toBe(false);
-    toss(sim, s, 0, 8);
+    toss(sim, s, 0, 10);
     const log = hold(sim, s.id, cmd(), 3);
     expect(statusAmount(e, "spotted")).toBe(1);
     expect(of(log, "sighting").some((x) => x.team === 0 && x.soldierId === e.id && x.seen)).toBe(true);

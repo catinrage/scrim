@@ -70,6 +70,8 @@ export interface SkinLook {
 export const RAIDERS_COLOR: Rgb = [0.62, 0.03, 0.07];
 export const TASK_FORCE_COLOR: Rgb = [0.05, 0.19, 0.78];
 export const MILITIA_COLOR: Rgb = [0.03, 0.4, 0.09];
+/** The deathmatch's `everyone` (foundation P6b): violet, a colour no side wears — every one of them is an enemy. */
+export const FREE_COLOR: Rgb = [0.34, 0.05, 0.6];
 
 const SKIN_TONE: Rgb = [0.36, 0.21, 0.14];
 const CLASSIC_TORSO: Rgb = [0.17, 0.26, 0.28];
@@ -294,4 +296,14 @@ export const MILITIA: readonly SkinLook[] = RAIDERS.map((k) => ({
   id: `militia-${k.id}`,
   name: `Militia ${k.name.replace(/ Raiders$/, "")}`,
   neck: k.neck === RAIDERS_NECK ? neckOf(MILITIA_COLOR) : k.neck,
+}));
+
+/**
+ * The deathmatch's free-for-all (`everyone`, foundation P6b): both sides' kits — eight looks, so a crowd of fighters
+ * seldom doubles up — worn in violet, the raiders' scarves and neckerchiefs too.
+ */
+export const FREE_FOR_ALL: readonly SkinLook[] = [...RAIDERS, ...TASK_FORCE].map((k) => ({
+  ...k,
+  id: `ffa-${k.id}`,
+  neck: k.neck === RAIDERS_NECK ? neckOf(FREE_COLOR) : k.neck,
 }));

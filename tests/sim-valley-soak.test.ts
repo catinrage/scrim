@@ -61,7 +61,8 @@ describe("bot soak on Dust Valley", () => {
         for (const s of a.state.soldiers) {
           modes.add(s.bot!.mode);
           const l = since.get(s.id);
-          if (!s.alive || !l || Math.hypot(s.x - l.x, s.y - l.y) > 1 || s.shotCount !== l.shots) {
+          // Manning a gun (sim/seats/) is holding still on purpose: it watches its sector or fires the gun.
+          if (!s.alive || !l || Math.hypot(s.x - l.x, s.y - l.y) > 1 || s.shotCount !== l.shots || s.seat >= 0) {
             since.set(s.id, { x: s.x, y: s.y, tick: t, shots: s.shotCount });
           } else if ((t - l.tick) * TICK_DT > WINDOW) {
             stuck.push(`${s.name} at ${s.x.toFixed(1)},${s.y.toFixed(1)} (${s.bot!.mode})`);

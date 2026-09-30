@@ -7,7 +7,8 @@
  *    rules, later scripts; sim/hooks.ts).
  * 2. The target's resistance profile (sim/damage/profiles.ts): the type's
  *    scale, facing armour (the face struck, from its heading), the threshold.
- * 3. A soldier: god mode spares humans (a rule, checked here), then its
+ * 3. A soldier: a raised riot shield takes what it covers of a blow from the
+ *    front (sim/melee/shield.ts); god mode spares humans (a rule, checked here), then its
  *    kevlar absorbs its share of an armour-taking type (half, floored, while
  *    it lasts: `absorbArmour`; less of a round that says how much of it goes
  *    through: `armourPierce`); hp; `lastHit`; the `hit` event; at 0 hp its
@@ -26,12 +27,16 @@
 import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
+import { noteDamage } from "../assists";
 import { killSoldier } from "../death";
+import { hurtChannel } from "../items/channel";
 import { kickPunch } from "../punch";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
-import { armourShare, profileOf, resist, SOLDIER_PROFILE } from "./profiles";
+import { actorOf } from "../teams/actors";
+import { guardBlow } from "../melee/shield";
+import { armourShare, profileOf, resist } from "./profiles";
 import { applyStatus, type StatusBearer } from "./status";
 import type { DamageInfo } from "./types";
 
@@ -88,8 +93,12 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
-  const profile = profileOf(SOLDIER_PROFILE);
-  const blow = resist(profile, info, victim.aim);
+  // A raised riot shield takes what it covers of a blow from the front (sim/melee/shield.ts): the rest reaches the body.
+  const past = guardBlow(ctx, victim, info);
+  if (!past) return 0;
+  // Its body's profile (its actor's: "soldier").
+  const profile = profileOf(actorOf(victim).profile);
+  const blow = resist(profile, past, victim.aim);
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const share = armourShare(profile, blow.type);
   // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).
@@ -97,9 +106,13 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(share, blow));
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
+  // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts).
+  noteDamage(ctx, victim, blow.attackerId, split.hp);
   const headshot = blow.headshot ?? false;
   const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };
+  // A blow that lands (not a status's own pulse) breaks a channel that a blow breaks: a bandage, a medkit (Phase 6).
+  if (!blow.pulse) hurtChannel(ctx, victim);
   // A round jolts the aim of the soldier it hit (god mode spares the health, not the jolt); a dead one's is moot.
   const punch = blow.punch !== undefined && victim.hp > 0 ? kickPunch(victim, blow.punch, blow.damage, blow.angle, armoured, ctx.state.tick) : 0;
   ctx.emit("hit", {

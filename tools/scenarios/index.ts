@@ -3,17 +3,23 @@
  * this file only merges them (scenario names must be unique).
  */
 import type { Scenarios } from "./common";
+import { AREAS_SCENARIOS } from "./areas";
 import { PISTOLS_SCENARIOS } from "./arsenal-pistols";
+import { LAUNCHERS_SCENARIOS } from "./arsenal-launchers";
 import { AUDIO_SCENARIOS } from "./audio";
+import { BOTS_SCENARIOS } from "./bots";
 import { CORE_SCENARIOS } from "./core";
 import { CROUCH_SCENARIOS } from "./crouch";
 import { DEPLOYABLES_SCENARIOS } from "./deployables";
 import { DAMAGE_SCENARIOS } from "./damage";
 import { EFFECTS_SCENARIOS } from "./effects";
+import { EQUIPMENT_SCENARIOS } from "./equipment";
 import { FEEDBACK_SCENARIOS } from "./feedback";
 import { HEIGHTS_SCENARIOS } from "./heights";
 import { LOOKS_SCENARIOS } from "./looks";
 import { M6_SCENARIOS } from "./m6";
+import { MODES_SCENARIOS } from "./modes";
+import { OVERHEAD_SCENARIOS } from "./overhead";
 import { PERF_SCENARIOS } from "./perf";
 import { PROJECTILE_SCENARIOS } from "./projectiles";
 import { RADAR_SCENARIOS } from "./radar";
@@ -26,8 +32,9 @@ import { UI_SCENARIOS } from "./ui";
 import { VALLEY_SCENARIOS } from "./valley";
 import { WEATHER_SCENARIOS } from "./weather";
 import { WORLD_SCENARIOS } from "./world";
+import { EMPLACEMENT_SCENARIOS } from "./emplacements";
 
-const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, EFFECTS_SCENARIOS, AUDIO_SCENARIOS, UI_SCENARIOS, PERF_SCENARIOS, SIGNATURE_SCENARIOS, M6_SCENARIOS, FEEDBACK_SCENARIOS, HEIGHTS_SCENARIOS, SMOKE_SCENARIOS, WEATHER_SCENARIOS, VALLEY_SCENARIOS, CROUCH_SCENARIOS, DAMAGE_SCENARIOS, RADAR_SCENARIOS, LOOKS_SCENARIOS, TEAMS_SCENARIOS, PROJECTILE_SCENARIOS, PISTOLS_SCENARIOS, DEPLOYABLES_SCENARIOS];
+const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, EFFECTS_SCENARIOS, AUDIO_SCENARIOS, UI_SCENARIOS, PERF_SCENARIOS, SIGNATURE_SCENARIOS, M6_SCENARIOS, FEEDBACK_SCENARIOS, HEIGHTS_SCENARIOS, SMOKE_SCENARIOS, WEATHER_SCENARIOS, VALLEY_SCENARIOS, CROUCH_SCENARIOS, DAMAGE_SCENARIOS, RADAR_SCENARIOS, LOOKS_SCENARIOS, TEAMS_SCENARIOS, PROJECTILE_SCENARIOS, PISTOLS_SCENARIOS, BOTS_SCENARIOS, MODES_SCENARIOS, OVERHEAD_SCENARIOS, AREAS_SCENARIOS, LAUNCHERS_SCENARIOS, EMPLACEMENT_SCENARIOS, EQUIPMENT_SCENARIOS, DEPLOYABLES_SCENARIOS];
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};
@@ -49,5 +56,5 @@ export const SCENARIOS: Scenarios = merge();
  * for its own. A scenario may still `reopen` on another map.
  */
 export function pageMapFor(name: string): string {
-  return name in VALLEY_SCENARIOS ? "dust-valley" : "dust-yard";
+  return name in VALLEY_SCENARIOS || name in EMPLACEMENT_SCENARIOS ? "dust-valley" : "dust-yard";
 }

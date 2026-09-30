@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CameraView, EntityDraw } from "../src/render/frame";
-import { entityOnScreen, visibleEntities } from "../src/render/entity-list";
+import { ENTITY_GROUP, entityOnScreen, visibleEntities } from "../src/render/entity-list";
 
 const cam: CameraView = { x: 20, y: 10, viewHeight: 15, height: 20.4 };
 const halfH = 7.5;
@@ -61,9 +61,9 @@ describe("entity culling (the renderer's draw list)", () => {
     const d = ent(19, 10, { order: 2 });
     const far = ent(90, 90, { order: 1 });
     const out: EntityDraw[] = [];
-    const list = visibleEntities([a, b, c, d, far], false, cam, halfW, halfH, out);
+    const list = visibleEntities([a, b, c, d, far], ENTITY_GROUP.alpha, cam, halfW, halfH, out);
     expect(list).toBe(out);
     expect(list).toEqual([b, d, a]);
-    expect(visibleEntities([a, b, c, d, far], true, cam, halfW, halfH, out)).toEqual([c]);
+    expect(visibleEntities([a, b, c, d, far], ENTITY_GROUP.additive, cam, halfW, halfH, out)).toEqual([c]);
   });
 });

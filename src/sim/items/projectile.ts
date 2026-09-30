@@ -8,12 +8,15 @@
  * `Aimed` part, at its action's speed and pitch (sim/projectiles/launch.ts:
  * level, or solved to come down on the aim point), announced by `launch`.
  * What it does in flight and when it goes off is its projectile definition's.
- * The muzzle is pulled in by a wall in front of it, as a gun's is.
+ * The muzzle is pulled in by a wall in front of it, as a gun's is. A
+ * recoilless tube's backblast follows the launch (sim/items/backblast.ts).
  */
 import { AMMO, PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { traceLine } from "../hitscan";
 import { aimedLaunch, launchProjectile } from "../projectiles/launch";
+import { dispersionOffset } from "./dispersion";
+import { fireBackblast } from "./backblast";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
 import { runSpeedOf } from "./scoped-speed";
@@ -21,6 +24,9 @@ import { afterShot, coneOf, shotDirections } from "./spread";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { ItemDef, ProjectileAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
+
+/** Where a dispersed round's aim point moves to (reused). */
+const spot = { x: 0, y: 0 };
 
 /** Launchers: the trigger gate, then a round from the magazine in hand. */
 export const projectileBehaviour: ActionBehaviour<ProjectileAction> = {
@@ -37,7 +43,16 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   const shotIndex = h.shotCount++;
   const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
-  const aim = rays[0] ?? center;
+  let aim = rays[0] ?? center;
+  let dist = w.aimDist;
+  // A round that lands somewhere round its aim point (a mortar's: sim/items/dispersion.ts), aimed there instead.
+  if (action.dispersion) {
+    const off = dispersionOffset(action.dispersion, w.aimDist, w.jitterId, shotIndex, spot);
+    const tx = w.x + Math.cos(aim) * w.aimDist + off.x;
+    const ty = w.y + Math.sin(aim) * w.aimDist + off.y;
+    aim = Math.atan2(ty - w.y, tx - w.x);
+    dist = Math.hypot(tx - w.x, ty - w.y);
+  }
   item.mag--;
   const flies = PROJECTILES.get(AMMO.find(item.ammo)?.projectile ?? action.projectile);
   const cx = Math.cos(aim);
@@ -47,7 +62,9 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   const mx = w.x + cx * muzzle;
   const my = w.y + cy * muzzle;
   ctx.emit("shot", { soldierId: w.id, weapon: def.id, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer: false, spread: cone, ...mountOf(w) });
-  const v = aimedLaunch(ctx.map, flies, action.speed, action.pitch, { x: mx, y: my, z, aim, aimDist: Math.max(0, w.aimDist - muzzle), aimZ: w.aimZ });
+  const v = aimedLaunch(ctx.map, flies, action.speed, action.pitch, { x: mx, y: my, z, aim, aimDist: Math.max(0, dist - muzzle), aimZ: w.aimZ });
   launchProjectile(ctx, { def: flies.id, item: def.id, owner: w.id, team: w.team, ...v, angle: aim, soldierId: w.id, mountId: w.mountId });
+  // A recoilless tube blows its gas out of the back (sim/items/backblast.ts).
+  if (action.backblast) fireBackblast(ctx, w, def, action.backblast, aim);
   afterShot(h, action);
 }

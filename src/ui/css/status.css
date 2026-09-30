@@ -1,0 +1,306 @@
+/* ------------------------------------------- channel dial, statuses, worn kit (foundation P7d, Phase 6) */
+
+/* The channel dial (ui/channel-bar.ts): under the local soldier, an amber ring filling round the item's icon, the
+   action's name under it. Done, it flares and fades; broken short, it goes red and shakes. */
+.channel {
+  --fade: 0;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 4.4rem);
+  translate: -50% 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  text-shadow: var(--legible);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+/* A pool of shade: the dial reads over noon sand and a lamp's pool alike. */
+.channel::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 15rem;
+  height: 8rem;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.62), rgba(14, 8, 3, 0.36) 60%, rgba(14, 8, 3, 0));
+  z-index: -1;
+}
+
+.channel[data-phase="running"] {
+  opacity: 1;
+}
+
+.channel[data-phase="done"],
+.channel[data-phase="broken"] {
+  opacity: calc(1 - var(--fade) * var(--fade));
+  transition: none;
+}
+
+.channel-dial {
+  position: relative;
+  width: 3.9rem;
+  height: 3.9rem;
+}
+
+.channel-dial svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.channel-track {
+  fill: rgba(18, 11, 4, 0.55);
+  stroke: rgba(255, 214, 160, 0.18);
+  stroke-width: 3;
+}
+
+.channel-fill {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--amber-glow));
+}
+
+.channel-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.channel-icon {
+  width: 3.3rem;
+  height: auto;
+  color: var(--text);
+  filter: drop-shadow(0 1px 1px rgba(12, 7, 2, 0.9));
+}
+
+.channel-label {
+  margin: 0.5rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--amber-hot);
+}
+
+.channel-time {
+  min-height: 0.9rem;
+  margin: 0.12rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.channel[data-phase="done"] .channel-fill {
+  stroke: var(--amber-hot);
+  filter: drop-shadow(0 0 10px var(--amber-glow));
+}
+
+.channel[data-phase="done"] .channel-dial {
+  animation: channel-done 0.45s var(--ease-out);
+}
+
+.channel[data-phase="broken"] .channel-fill {
+  stroke: #ff5a5a;
+  filter: drop-shadow(0 0 8px var(--blood-glow));
+}
+
+.channel[data-phase="broken"] .channel-label {
+  color: #ff8a7a;
+}
+
+.channel[data-phase="broken"] .channel-dial {
+  animation: channel-broken 0.36s ease-out;
+}
+
+@keyframes channel-done {
+  35% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes channel-broken {
+  20% {
+    transform: translateX(-4px);
+  }
+  45% {
+    transform: translateX(3px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+/* The status row (ui/status-row.ts), over the health: each status its icon in its colour inside a ring that empties
+   as it runs out, the seconds left under it, a wound's stacks beside it. */
+.hud-statuses {
+  display: flex;
+  gap: 0.5rem;
+  min-height: 0;
+  margin-bottom: 1.35rem;
+}
+
+.hud-statuses:empty {
+  margin-bottom: 0;
+}
+
+.status {
+  --c: var(--amber);
+  --left: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, rgba(16, 10, 4, 0.82) 80%, rgba(16, 10, 4, 0) 83%),
+    conic-gradient(var(--c) calc(var(--left) * 360deg), rgba(255, 214, 160, 0.13) 0);
+  color: var(--c);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 32%, transparent);
+  animation: status-in 0.4s var(--ease-out);
+}
+
+.status-icon {
+  width: 1.3rem;
+  height: 1.3rem;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 55%, transparent)) drop-shadow(0 1px 1px rgba(12, 7, 2, 0.9));
+}
+
+.status-time {
+  position: absolute;
+  top: calc(100% + 0.18rem);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-count {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.55rem;
+  font-size: 0.6rem;
+  font-weight: 500;
+  color: var(--c);
+}
+
+/* Burning flickers; a wound throbs. */
+.status[data-status="burning"] .status-icon {
+  animation: status-flicker 0.34s steps(2, jump-none) infinite alternate;
+}
+
+.status[data-status="bleeding"] {
+  animation:
+    status-in 0.4s var(--ease-out),
+    pulse 1.1s var(--ease-in-out) infinite;
+}
+
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes status-flicker {
+  to {
+    opacity: 0.72;
+    transform: scale(1.06, 0.95);
+  }
+}
+
+/* The worn kit (ui/status-row.ts WornRow), over the key strip: each piece its icon, its name and key; lit while it is
+   on — the mask amber, night vision phosphor green, its battery under it. */
+.hud-worn {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.3rem;
+}
+
+.worn {
+  --battery: 1;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.45rem;
+  padding: 0 0.3rem 0 0.1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(24, 15, 7, 0.5);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  opacity: 0.72;
+  transition:
+    opacity var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur) ease;
+}
+
+.worn-icon {
+  width: 2.2rem;
+  height: 0.92rem;
+}
+
+.worn kbd {
+  margin: 0;
+  font-size: 0.58rem;
+}
+
+.worn.is-on {
+  opacity: 1;
+  color: var(--amber-hot);
+  border-color: var(--amber);
+  box-shadow: 0 0 12px var(--amber-glow);
+}
+
+.worn[data-slot="1"].is-on {
+  color: #b9ffc6;
+  border-color: #6fe98a;
+  box-shadow: 0 0 12px rgba(90, 240, 130, 0.38);
+}
+
+.worn.is-flat {
+  opacity: 0.4;
+}
+
+.worn-battery {
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 214, 160, 0.14);
+  overflow: hidden;
+}
+
+.worn-battery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--battery));
+  transform-origin: left center;
+  background: #6fe98a;
+  box-shadow: 0 0 6px rgba(90, 240, 130, 0.5);
+}
+
+.worn.is-flat .worn-battery::after {
+  background: #ff6b6b;
+}

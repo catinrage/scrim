@@ -1,16 +1,14 @@
 /**
- * Burning things (ROADMAP Phase 5: the flare; BURN_LOOKS, by the area they
- * light — a flare's projectile burns in the air too, its payload naming the
- * area): a bright, flickering light that really lights the place round it (a
- * point light shadowed like the others), the burning end's flame, sparks
- * spitting off it and bouncing on the floor, and a plume of smoke drifting
- * away on the one wind (sim/weather.ts windAt). Where it lies, the stick
- * itself (its model, its end lit); it dies down over the area's fade. In the
- * air (thrown lit): the flame, a light and a trail of sparks round it — its
- * body is the projectile renderer's.
+ * A flare's stick (ROADMAP Phase 5; BURN_LOOKS, by the area it lights): thrown
+ * lit, it burns in the air — its flame, a light and a trail of sparks round it
+ * (its body is the projectile renderer's, tumbling) —; where it came to rest,
+ * the stick itself lies with its end burning (its model, its end lit) while
+ * the area it started burns — the burning itself (the core, the sparks, the
+ * red smoke, the shadowed light) is the areas' `flare` look
+ * (client/systems/area-flare.ts), centred on where it lies: the stick's end.
  *
- * The light always shows (it lights what the eye sees); the stick, the flame,
- * the sparks and the smoke of an enemy's flare the eye cannot see do not.
+ * The light always shows (it lights what the eye sees); the stick, the flame
+ * and the sparks of an enemy's flare the eye cannot see do not.
  */
 import { AREA, areaExtent, type AreaEntity } from "../../sim/areas/area";
 import { PROJECTILES } from "../../sim/content";
@@ -27,7 +25,7 @@ import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
 import { budgeted, TIER } from "./effects-core";
 
-/** Sparks and smoke puffs a second off a burning end, and the smoke's share of the wind. */
+/** Sparks and smoke puffs a second off a burning end in the air, and the smoke's share of the wind. */
 const RATE = { sparks: 38, smoke: 7, flying: 60 } as const;
 const WIND_SHARE = 0.35;
 /** The stick drawn larger than life (as a thrown one), its end this far along it (m, life size). */
@@ -93,13 +91,6 @@ export function flaresSystem(): ClientSystem {
         if (Math.hypot(p.vx, p.vy) > 0.3) headings.set(p.id, Math.atan2(p.vy, p.vx));
         if (!hidden(ctx, p.owner, p.team, p.x, p.y, p.z)) spit(ctx, p.id, owedOf(p.id), look, p.x, p.y, p.z + 0.03, frame.dt, 1, true);
       }
-      for (const a of ctx.sim.world.all(AREA)) {
-        const look = BURN_LOOKS.find(a.def);
-        if (!look) continue;
-        const k = areaExtent(a, extent).density;
-        const tip = tipOf(ctx, a, sticks.get(a.id) ?? 0);
-        if (k > 0 && !hidden(ctx, a.owner, a.team, tip.x, tip.y, tip.z)) spit(ctx, a.id, owedOf(a.id), look, tip.x, tip.y, tip.z, frame.dt, k, false);
-      }
     },
     draw(ctx, frame, out) {
       const cam = ctx.camera.view();
@@ -115,17 +106,11 @@ export function flaresSystem(): ClientSystem {
         if (!hidden(ctx, p.owner, p.team, pose.x, pose.y, pose.z)) burn(ctx, look, pose.x, pose.y, pose.z + 0.03, f, 1);
       }
       for (const a of ctx.sim.world.all(AREA)) {
-        const look = BURN_LOOKS.find(a.def);
-        if (!look) continue;
-        const k = areaExtent(a, extent).density;
-        if (k <= 0) continue;
+        if (!BURN_LOOKS.find(a.def)) continue;
+        const k = areaExtent(a, extent).density * a.strength;
         const yaw = sticks.get(a.id) ?? 0;
-        const tip = tipOf(ctx, a, yaw);
-        const f = flicker(look, t, a.id) * k;
-        out.lights.add({ x: tip.x, y: tip.y, z: tip.z + 0.32, color: tint(look.light, f * day), radius: look.radius * (0.75 + 0.25 * k), shadows: true, priority: LIGHT_PRIORITY });
-        if (hidden(ctx, a.owner, a.team, tip.x, tip.y, tip.z)) continue;
+        if (hidden(ctx, a.owner, a.team, a.originX, a.originY, 0)) continue;
         stick(ctx, out, cam, a, yaw, k);
-        burn(ctx, look, tip.x, tip.y, tip.z, f, k);
       }
     },
     dispose() {
@@ -136,16 +121,6 @@ export function flaresSystem(): ClientSystem {
 }
 
 const POSE = { x: 0, y: 0, z: 0, angle: 0 };
-const TIP = { x: 0, y: 0, z: 0 };
-
-/** Where a lying flare's burning end is: its origin (where it came to rest) along its yaw. */
-function tipOf(ctx: ClientContext, a: AreaEntity, yaw: number): typeof TIP {
-  const ground = ctx.sim.map.groundAt(a.originX, a.originY);
-  TIP.x = a.originX + Math.cos(yaw) * STICK.tip * STICK.scale;
-  TIP.y = a.originY + Math.sin(yaw) * STICK.tip * STICK.scale;
-  TIP.z = ground + STICK.radius * STICK.scale;
-  return TIP;
-}
 
 /** Its light's flicker now (0..1+): a burning flare sputters. */
 function flicker(look: BurnLook, t: number, id: number): number {
@@ -155,21 +130,21 @@ function flicker(look: BurnLook, t: number, id: number): number {
 
 const tint = (c: readonly number[], k: number): [number, number, number] => [c[0]! * k, c[1]! * k, c[2]! * k];
 
-/** The stick lying where it came to rest, its end lit while it burns. */
+/** The stick lying where it came to rest, its burning end where the area burns (its origin), lit while it burns. */
 function stick(ctx: ClientContext, out: DrawLists, cam: CameraView, a: AreaEntity, yaw: number, k: number): void {
   const row = itemModelRow(a.item);
   if (row === 0) return;
   const ground = ctx.sim.map.groundAt(a.originX, a.originY);
-  place.x = a.originX;
-  place.y = a.originY;
+  place.x = a.originX - Math.cos(yaw) * STICK.tip * STICK.scale;
+  place.y = a.originY - Math.sin(yaw) * STICK.tip * STICK.scale;
   place.z = ground + STICK.radius * STICK.scale;
   place.yaw = yaw;
   place.pitch = 0;
   place.roll = Math.PI / 2;
   place.scale = STICK.scale;
   ANIM[1] = k > 0.05 ? 1 : 0;
-  place.baseX = a.originX;
-  place.baseY = a.originY;
+  place.baseX = place.x;
+  place.baseY = place.y;
   place.floor = ground;
   place.shadow = 0.25;
   drawModel(out, cam, row, place, 3);

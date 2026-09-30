@@ -51,7 +51,7 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
   const facing = blastFacing(def, at);
   // A directional blast (a claymore) says which way it faces and how far its fan reaches.
   const dir = facing && def.cone ? { dirX: facing.x, dirY: facing.y, reach: def.cone.reach, spread: def.cone.half } : NO_DIR;
-  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item, ...dir });
+  ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item, ...(at.def !== undefined ? { def: at.def } : {}), ...dir });
   if (def.carve) carveBlast(ctx, at.x, at.y, def.radius, at.z + def.lift);
   if (def.push) pushLoose(ctx, at);
   const oz = at.z + def.lift;

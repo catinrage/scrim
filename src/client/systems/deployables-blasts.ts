@@ -1,44 +1,38 @@
 /**
  * What the stock blast (effects-blasts.ts: an HE's fireball, smoke, ring,
  * debris and light, whatever went off) leaves out of the deployables' blasts,
- * read off the `explode` event alone (no item named: sim/projectiles/blast.ts
- * says which way a directional one faces and how far its fan reaches):
+ * by the item that went off (BLAST_EXTRAS: client/looks/deployables/looks.ts):
  *
  * - **a claymore's fan** (a tripwire): steel fragments fanning out of the box
- *   along its facing, as far as its reach, glancing off walls; dust jets
- *   kicked up along the fan; a scorch spread on the floor in front of it;
- * - **an air burst** (a bounding mine's, a metre up): a sphere of fragments
+ *   along its facing (the `explode` event's), as far as its reach, glancing
+ *   off walls; dust jets kicked up along the fan; a scorch spread on the floor
+ *   in front of it;
+ * - **fragments** (a bounding mine's burst in the air): a sphere of them
  *   raking the ground, and the dirt they kick up in a ring under it;
- * - **a big one** (radius from 6.5 m: an AT mine, a satchel): a column of
- *   smoke and dust thrown high, a wider ring of dust racing out, more and
- *   heavier debris, a wider scorch, a longer and stronger light and ring.
+ * - **a column** (an AT mine, a satchel): a column of smoke and dust thrown
+ *   high, a wider ring of dust racing out, more and heavier debris, a wider
+ *   scorch, a longer and stronger light and ring.
  * The light and the ring always show; the particles of an enemy's blast the
  * eye cannot see do not.
  */
 import { DECAL_KIND } from "../../render/decals";
 import type { SimEventMap } from "../../sim/events";
+import { BLAST_EXTRAS } from "../looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { CHIPS, DUST, SCORCH, scale } from "./effects-palette";
 
-/** A blast this big (radius, m) or more is a big one. */
-const BIG = 6.5;
-/** Higher than this (m over its ground) it bursts in the air. */
-const AIR = 0.5;
-
-/** A blast of the deployables' sorts: its extra layers. True if it added any. */
+/** A deployable's blast: its extra layers, as its item's BLAST_EXTRAS entry says. True if it added any. */
 export function deployableBlast(fx: FxEnv, e: SimEventMap["explode"]): boolean {
+  const extra = e.item ? BLAST_EXTRAS.find(e.item) : undefined;
+  if (!extra) return false;
   const ground = fx.ctx.sim.map.groundAt(e.x, e.y);
-  const fan = e.dirX !== undefined && e.dirY !== undefined;
-  const air = e.z - ground > AIR;
-  const big = e.radius >= BIG;
-  if (!fan && !air && !big) return false;
-  if (big) bigLight(fx, e, ground);
-  const hidden = fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z);
-  if (hidden) return true;
+  const fan = extra.fan === true && e.dirX !== undefined && e.dirY !== undefined;
+  if (extra.column) bigLight(fx, e, ground);
+  if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return true;
   if (fan) claymore(fx, e, ground);
-  if (air) airBurst(fx, e, ground);
-  if (big) column(fx, e, ground);
+  if (extra.fragments) airBurst(fx, e, ground);
+  if (extra.column) column(fx, e, ground);
   return true;
 }
 

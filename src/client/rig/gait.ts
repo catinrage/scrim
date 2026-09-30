@@ -9,7 +9,8 @@
  * turn, a shove) steps at once; standing still, feet that ended up off their
  * rest spots (after a stop or a turn) shuffle home one at a time.
  *
- * Pure and deterministic: the state is plain numbers, advanced by stepGait().
+ * Pure and deterministic: the state is plain numbers, advanced by stepGait()
+ * — which allocates nothing (its scratch is this module's: never re-entered).
  */
 import { MOVE } from "../../sim/soldiers";
 import { angleDiff, clamp, easeInOutSine, smoothstep } from "../../core/math";
@@ -97,12 +98,27 @@ function makeFoot(x: number, y: number, yaw: number): Foot {
   return { x, y, yaw, fromX: x, fromY: y, fromYaw: yaw, toX: x, toY: y, toYaw: yaw, t: -1, dur: GAIT.settleTime, lift: 0, liftMax: 0 };
 }
 
+/** Where a boot goes: a point on the floor and its heading. */
+export interface Spot {
+  x: number;
+  y: number;
+  yaw: number;
+}
+
 /** Rest spot of foot i for a body at (x, y) with hips at hipYaw. */
-export function restSpot(i: 0 | 1, x: number, y: number, hipYaw: number, rest: GaitInput["rest"]): { x: number; y: number; yaw: number } {
-  const [f, r] = rest[i] ?? [0, i === 0 ? -0.12 : 0.12];
+export const restSpot = (i: 0 | 1, x: number, y: number, hipYaw: number, rest: GaitInput["rest"]): Spot => restSpotTo({ x: 0, y: 0, yaw: 0 }, i, x, y, hipYaw, rest);
+
+/** restSpot into `out`. */
+function restSpotTo(out: Spot, i: 0 | 1, x: number, y: number, hipYaw: number, rest: GaitInput["rest"]): Spot {
+  const spot = rest[i];
+  const f = spot ? spot[0] : 0;
+  const r = spot ? spot[1] : i === 0 ? -0.12 : 0.12;
   const c = Math.cos(hipYaw);
   const s = Math.sin(hipYaw);
-  return { x: x + c * f - s * r, y: y + s * f + c * r, yaw: hipYaw + (i === 0 ? -GAIT.splay : GAIT.splay) };
+  out.x = x + c * f - s * r;
+  out.y = y + s * f + c * r;
+  out.yaw = hipYaw + (i === 0 ? -GAIT.splay : GAIT.splay);
+  return out;
 }
 
 /** Feet standing at their rest spots. */
@@ -115,13 +131,28 @@ export function createGait(x: number, y: number, hipYaw: number, rest: GaitInput
 /** Step length for a speed: short shuffles when slow, the full stride from a brisk walk up. */
 export const stepLength = (speed: number, k = 1): number => clamp(0.2 + speed * 0.22, GAIT.minStep, GAIT.maxStep) * k;
 
-/** Where foot i wants to be: its rest spot, a little over half a step ahead along the movement. */
-function footTarget(i: 0 | 1, inp: GaitInput, speed: number, moving: number): { x: number; y: number; yaw: number } {
-  const spot = restSpot(i, inp.x, inp.y, inp.hipYaw, inp.rest);
-  if (speed < 1e-4) return spot;
+/** Where foot i wants to be (into `out`): its rest spot, a little over half a step ahead along the movement. */
+function footTarget(out: Spot, i: 0 | 1, inp: GaitInput, speed: number, moving: number): Spot {
+  restSpotTo(out, i, inp.x, inp.y, inp.hipYaw, inp.rest);
+  if (speed < 1e-4) return out;
   const lead = stepLength(speed, inp.stride) * GAIT.lead * moving;
-  return { x: spot.x + (inp.vx / speed) * lead, y: spot.y + (inp.vy / speed) * lead, yaw: spot.yaw };
+  out.x = out.x + (inp.vx / speed) * lead;
+  out.y = out.y + (inp.vy / speed) * lead;
+  return out;
 }
+
+/** stepGait's scratch: where each foot wants to be, how far off it (and turned from it) each is, a rest spot. */
+const targets: readonly [Spot, Spot] = [
+  { x: 0, y: 0, yaw: 0 },
+  { x: 0, y: 0, yaw: 0 },
+];
+const off: readonly [{ d: number; yaw: number }, { d: number; yaw: number }] = [
+  { d: 0, yaw: 0 },
+  { d: 0, yaw: 0 },
+];
+const spotScratch: Spot = { x: 0, y: 0, yaw: 0 };
+/** Foot k (0 left, 1 right) as the index type. */
+const foot = (k: number): 0 | 1 => (k === 0 ? 0 : 1);
 
 /** Seconds a stride swing takes at this speed (it fits in the time the body takes to cover a step). */
 const swingTime = (speed: number, k = 1): number => clamp((GAIT.swingShare * stepLength(speed, k)) / Math.max(speed, 0.1), GAIT.minSwing, GAIT.maxSwing);
@@ -130,8 +161,9 @@ const swingTime = (speed: number, k = 1): number => clamp((GAIT.swingShare * ste
  * Swinging feet travel toward where their target will be when they come
  * down; a stride swing speeds up with the body (the first step of a sprint).
  */
-function swingFeet(g: Gait, inp: GaitInput, targets: readonly { x: number; y: number; yaw: number }[], speed: number): void {
-  for (const i of [0, 1] as const) {
+function swingFeet(g: Gait, inp: GaitInput, targets: readonly Spot[], speed: number): void {
+  for (let n = 0; n < 2; n++) {
+    const i = foot(n);
     const f = g.feet[i];
     if (f.t < 0) continue;
     if (g.striding) f.dur = Math.min(f.dur, swingTime(speed, inp.stride));
@@ -170,15 +202,18 @@ export function stepGait(g: Gait, inp: GaitInput): void {
   const speed = Math.hypot(inp.vx, inp.vy);
   const moving = smoothstep(GAIT.moveFrom, GAIT.moveTo, speed);
   const step = stepLength(speed, inp.stride);
-  const targets = [footTarget(0, inp, speed, moving), footTarget(1, inp, speed, moving)] as const;
+  footTarget(targets[0], 0, inp, speed, moving);
+  footTarget(targets[1], 1, inp, speed, moving);
   swingFeet(g, inp, targets, speed);
-  const off = [0, 1].map((i) => {
-    const f = g.feet[i]!;
-    const tg = targets[i]!;
+  for (let k = 0; k < 2; k++) {
+    const i = foot(k);
+    const f = g.feet[i];
+    const tg = targets[i];
     const d = Math.hypot(f.x - tg.x, f.y - tg.y);
     if (f.t < 0 && d > GAIT.snapDist) place(f, tg);
-    return { d: Math.min(d, GAIT.snapDist), yaw: Math.abs(angleDiff(f.yaw, tg.yaw)) };
-  });
+    off[i].d = Math.min(d, GAIT.snapDist);
+    off[i].yaw = Math.abs(angleDiff(f.yaw, tg.yaw));
+  }
   const both = g.feet[0].t < 0 && g.feet[1].t < 0;
 
   if (moving > 0.05) {
@@ -190,7 +225,7 @@ export function stepGait(g: Gait, inp: GaitInput): void {
       const swinging = g.feet[0].t >= 0 ? 0 : g.feet[1].t >= 0 ? 1 : null;
       if (swinging === null) {
         // Starting off: the foot further from its spot leads at once, quickly (the body is at speed in 0.1 s).
-        lift(g, off[0]!.d >= off[1]!.d ? 0 : 1, Math.min(swingTime(speed, inp.stride), GAIT.startSwing), height);
+        lift(g, off[0].d >= off[1].d ? 0 : 1, Math.min(swingTime(speed, inp.stride), GAIT.startSwing), height);
         return;
       }
       // A shuffle under way becomes the first step, quickened.
@@ -210,9 +245,10 @@ export function stepGait(g: Gait, inp: GaitInput): void {
       return;
     }
     // A planted foot left far off its spot (a sharp turn, a shove) goes as the other comes down.
-    for (const i of [0, 1] as const) {
+    for (let k = 0; k < 2; k++) {
+      const i = foot(k);
       const o = g.feet[otherFoot(i)];
-      if (g.feet[i].t < 0 && off[i]!.d > step * GAIT.catchUp && (o.t < 0 || o.t > 0.5)) {
+      if (g.feet[i].t < 0 && off[i].d > step * GAIT.catchUp && (o.t < 0 || o.t > 0.5)) {
         lift(g, i, swingTime(speed, inp.stride), height);
         return;
       }
@@ -223,24 +259,26 @@ export function stepGait(g: Gait, inp: GaitInput): void {
   g.idle += inp.dt;
   if (!both || g.idle < GAIT.settleDelay) return;
   // Standing: shuffle the foot that is furthest off home.
-  const score = (i: 0 | 1) => (off[i]!.d > GAIT.settleDist || off[i]!.yaw > GAIT.settleYaw ? off[i]!.d + off[i]!.yaw * 0.1 : -1);
-  const s0 = score(0);
-  const s1 = score(1);
+  const s0 = homeScore(0);
+  const s1 = homeScore(1);
   if (s0 < 0 && s1 < 0) return;
   lift(g, s0 >= s1 ? 0 : 1, GAIT.settleTime, 0.025);
 }
+
+/** How far foot i is off home, if far enough to shuffle there (−1: it is home): from stepGait's `off`. */
+const homeScore = (i: 0 | 1): number => (off[i].d > GAIT.settleDist || off[i].yaw > GAIT.settleYaw ? off[i].d + off[i].yaw * 0.1 : -1);
 
 /** How far (m) foot i stands behind its rest spot along the movement (negative: ahead of it). */
 function behindSpot(g: Gait, i: 0 | 1, inp: GaitInput, speed: number): number {
   if (speed < 1e-4) return 0;
   const f = g.feet[i];
-  const spot = restSpot(i, inp.x, inp.y, inp.hipYaw, inp.rest);
+  const spot = restSpotTo(spotScratch, i, inp.x, inp.y, inp.hipYaw, inp.rest);
   return -((f.x - spot.x) * inp.vx + (f.y - spot.y) * inp.vy) / speed;
 }
 
 const otherFoot = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 
-function place(f: Foot, tg: { x: number; y: number; yaw: number }): void {
+function place(f: Foot, tg: Spot): void {
   f.x = f.fromX = f.toX = tg.x;
   f.y = f.fromY = f.toY = tg.y;
   f.yaw = f.fromYaw = f.toYaw = tg.yaw;
@@ -256,13 +294,25 @@ export function snapGait(g: Gait, x: number, y: number, hipYaw: number, rest: Ga
   g.striding = false;
 }
 
-/**
- * Where the gait is in its cycle, for sway and bob: the swinging foot (-1:
- * both planted) and how far through its swing.
- */
-export function gaitPhase(g: Gait): { foot: -1 | 0 | 1; t: number } {
-  const [l, r] = g.feet;
-  if (l.t >= 0 && (r.t < 0 || l.t < r.t)) return { foot: 0, t: l.t };
-  if (r.t >= 0) return { foot: 1, t: r.t };
-  return { foot: -1, t: 0 };
+/** Where the gait is in its cycle: the swinging foot (-1: both planted) and how far through its swing. */
+export interface GaitPhase {
+  foot: -1 | 0 | 1;
+  t: number;
+}
+
+/** Where the gait is in its cycle, for sway and bob (into `out`, or a new one). */
+export function gaitPhase(g: Gait, out: GaitPhase = { foot: -1, t: 0 }): GaitPhase {
+  const l = g.feet[0];
+  const r = g.feet[1];
+  if (l.t >= 0 && (r.t < 0 || l.t < r.t)) {
+    out.foot = 0;
+    out.t = l.t;
+  } else if (r.t >= 0) {
+    out.foot = 1;
+    out.t = r.t;
+  } else {
+    out.foot = -1;
+    out.t = 0;
+  }
+  return out;
 }

@@ -10,7 +10,6 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { AREAS, CONTENT_REGISTRIES, ITEMS, PROJECTILES } from "../src/sim/content";
-import { DEPLOYABLE_PROJECTILES } from "../src/sim/content/deployables";
 import { changeTile } from "../src/sim/damage/tiles";
 import { deafness } from "../src/sim/damage/status";
 import type { ItemDef } from "../src/sim/items/types";
@@ -74,10 +73,8 @@ const BOUNCER_NADE: ItemDef = {
 for (const d of [BOUNCER, POPPER]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
 if (!ITEMS.has(BOUNCER_NADE.id)) ITEMS.add(BOUNCER_NADE);
 
-/** Today's grenades: the content's projectiles less the tests' and the portal gun's bolts (tests/sim-portals.test.ts). */
-/** Today's three grenades: not a test's, the portal gun's bolts or the deployables' (the satchel, the flare). */
-const LATER = new Set(DEPLOYABLE_PROJECTILES.map((d) => d.id));
-const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal" && !LATER.has(d.id));
+/** Today's grenades: the content's first three projectiles (the launchers' rockets and rounds come after them), the tests' and the portal gun's bolts left out (tests/sim-portals.test.ts). */
+const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal").slice(0, 3);
 
 describe("today's grenades as projectile definitions", () => {
   test("three, in the belt's order, with the grenade code's numbers", () => {

@@ -6,7 +6,7 @@
  */
 import { BUTTON } from "../src/sim/command";
 import { ITEMS, PROFILES } from "../src/sim/content";
-import { BODY_ZONES } from "../src/sim/content/profiles";
+import { BODY_ZONES, KEVLAR_ABSORB } from "../src/sim/content/profiles";
 import { absorbArmour, falloffDamage } from "../src/sim/damage/damage";
 import { resist } from "../src/sim/damage/profiles";
 import type { HitscanAction, ItemDef } from "../src/sim/items/types";
@@ -78,10 +78,14 @@ export function zoneOffset(zone: "centre" | "body" | "graze"): number {
   return (lo + BODY_ZONES[i]!.within) / 2;
 }
 
-/** The hp one round of `gun` takes from a soldier `d` m away in `zone`, with `armour` left (and what the kevlar takes). */
+/**
+ * The hp one round of `gun` takes from a soldier `d` m away in `zone`, with `armour` left (and what the kevlar
+ * takes: the round's own share through it, `armourPierce`, else half — sim/damage/damage.ts).
+ */
 export function roundOn(gun: string, d: number, zone: "centre" | "body" | "graze", armour = 0): { hp: number; armour: number } {
-  const landed = resist(PROFILES.get("soldier"), blow({ damage: falloffDamage(fireOfDef(gun), d), offset: zoneOffset(zone) })).damage;
-  return absorbArmour(landed, armour);
+  const fire = fireOfDef(gun);
+  const landed = resist(PROFILES.get("soldier"), blow({ damage: falloffDamage(fire, d), offset: zoneOffset(zone) })).damage;
+  return absorbArmour(landed, armour, fire.armourPierce === undefined ? KEVLAR_ABSORB : 1 - fire.armourPierce);
 }
 
 /** Rounds of `gun`, each `d` m away in `zone`, that kill a soldier with full health and `armour` (the model's arithmetic). */

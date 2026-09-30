@@ -7,9 +7,11 @@
  * Modelled on CS2 in the Scattergun's terms (items-legacy.ts): pellets fan
  * evenly across the cone (sim/items/spread.ts), so how many land is how far
  * the target is, and each keeps its full damage to `falloffStart` and then
- * falls away fast — deadly close, useless far. CS2's pellet counts, its fire
- * rates, magazines and speeds (× 0.02 m/s); the damage per pellet is sized so
- * a still shot kills an unarmoured soldier out to (tests/arsenal-shotguns):
+ * falls away fast — deadly close, useless far (their own falloff model, not
+ * CS2's range modifiers). CS2's pellet counts, its fire rates, magazines and
+ * speeds (through the families' one conversion, ./cs2.ts); the damage per
+ * pellet is sized so a still shot kills an unarmoured soldier out to
+ * (tests/arsenal-shotguns):
  *
  * | gun       | pellets      | one shot kills | two shots kill | a shot does ≤ 20 from |
  * | --------- | ------------ | -------------- | -------------- | --------------------- |
@@ -20,7 +22,9 @@
  *
  * (The Scattergun: one shot to 4 m, two to 6 m, ≤ 16 from 13 m.) Pellets
  * through a body's centre deal ×1.25 like any round, so the XM1014's 96 still
- * kills close up.
+ * kills close up. Against kevlar, CS2's armour penetration (`armourPierce`):
+ * the XM1014's pellets go through 80 %, the Sawed-Off's and the MAG-7's 75 %,
+ * the Nova's only half.
  *
  * The Nova and the Sawed-Off load shell by shell and pump; the XM1014 loads
  * shell by shell and fires as fast as it is held (171 rpm); the MAG-7 pumps a
@@ -28,6 +32,7 @@
  * widest by far (a man-wide fan at 3 m), the MAG-7's the tightest.
  */
 import type { ItemDef } from "../../items/types";
+import { speed } from "./cs2";
 
 /** Every shotgun loads 12 gauge (content/ammo.ts: buckshot barely scratches a hull). */
 const BUCKSHOT = ["12g"];
@@ -38,7 +43,7 @@ export const NOVA: ItemDef = {
   category: "primary",
   tags: ["shotgun", "pump"],
   weight: 3.5,
-  runSpeed: 4.4,
+  runSpeed: speed(220),
   drawTime: 0.9,
   stack: 1,
   droppable: true,
@@ -58,6 +63,8 @@ export const NOVA: ItemDef = {
     recoil: [0],
     recoilJitter: 0.01,
     tracerEvery: 1,
+    // CS2's armour penetration: the share of each pellet that goes through kevlar to health.
+    armourPierce: 0.5,
   },
   bot: { range: 4, fireRange: 13, burst: [1, 1], role: "fight" },
 };
@@ -68,7 +75,7 @@ export const XM1014: ItemDef = {
   category: "primary",
   tags: ["shotgun", "automatic"],
   weight: 3.8,
-  runSpeed: 4.3,
+  runSpeed: speed(215),
   drawTime: 1.0,
   stack: 1,
   droppable: true,
@@ -88,6 +95,7 @@ export const XM1014: ItemDef = {
     recoil: [0, 0.012, 0.022, 0.03, 0.034, 0.036],
     recoilJitter: 0.012,
     tracerEvery: 1,
+    armourPierce: 0.8,
   },
   bot: { range: 4, fireRange: 13, burst: [2, 3], role: "fight" },
 };
@@ -98,7 +106,7 @@ export const SAWED_OFF: ItemDef = {
   category: "primary",
   tags: ["shotgun", "pump"],
   weight: 2.8,
-  runSpeed: 4.2,
+  runSpeed: speed(210),
   drawTime: 0.8,
   stack: 1,
   droppable: true,
@@ -118,6 +126,7 @@ export const SAWED_OFF: ItemDef = {
     recoil: [0],
     recoilJitter: 0.015,
     tracerEvery: 1,
+    armourPierce: 0.75,
   },
   bot: { range: 3, fireRange: 8, burst: [1, 1], role: "fight" },
 };
@@ -128,7 +137,7 @@ export const MAG7: ItemDef = {
   category: "primary",
   tags: ["shotgun", "pump"],
   weight: 4.0,
-  runSpeed: 4.5,
+  runSpeed: speed(225),
   drawTime: 0.95,
   stack: 1,
   droppable: true,
@@ -149,6 +158,7 @@ export const MAG7: ItemDef = {
     recoil: [0],
     recoilJitter: 0.012,
     tracerEvery: 1,
+    armourPierce: 0.75,
   },
   bot: { range: 5, fireRange: 13, burst: [1, 1], role: "fight" },
 };

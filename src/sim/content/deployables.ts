@@ -22,11 +22,9 @@
  *   bag that sticks where it lands, and waits. Alt, or V whatever is in hand,
  *   sets off every one of yours: a big blast that hits walls hard.
  * - **Flare** (a grenade, key 4): thrown lit, it burns red for 40 s where it
- *   lands, lighting the place round it; at dusk and at night the enemies
- *   standing in its light (in its sight, within 10 m) are spotted for the
- *   thrower's team.
+ *   comes to rest — the areas' `flare` (content/areas.ts: its light, and by
+ *   night the thrower's enemies in it spotted for the team).
  */
-import type { AreaDef } from "../areas/types";
 import type { ResistanceProfile } from "../damage/types";
 import type { MineDef } from "../deployables/types";
 import type { ItemDef } from "../items/types";
@@ -188,23 +186,6 @@ export const FLARE_PROJECTILE: ProjectileDef = {
 
 export const DEPLOYABLE_PROJECTILES: readonly ProjectileDef[] = [SATCHEL_PROJECTILE, FLARE_PROJECTILE];
 
-/**
- * A burning flare (its look is the client's): 40 s of red light, fading out over its last 4; at dusk and at night
- * (the sim's `darkness` from 0.35) every half second it spots the thrower's enemies standing in its light — in its
- * sight, within 10 m — for the thrower's team (`spotted`: they show through the fog of war and on the radar).
- */
-export const FLARE_AREA: AreaDef = {
-  id: "flare",
-  radius: 10,
-  duration: 40,
-  swell: 0.4,
-  fade: 4,
-  pool: false,
-  apply: { status: "spotted", dose: 1, every: 0.5, z0: 0, z1: 2, walls: true, who: "hostile", dark: 0.35 },
-  max: 12,
-};
-
-export const DEPLOYABLE_AREAS: readonly AreaDef[] = [FLARE_AREA];
 
 /** What they all share: a deployable on key 6, not dropped, drawn quickly. */
 const deployable = { category: "deployable", runSpeed: 4.9, droppable: false } as const;

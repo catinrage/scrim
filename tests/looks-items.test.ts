@@ -30,17 +30,22 @@ function fireStylesFor(def: ItemDef): string[] {
   if (fire?.kind === "hitscan") {
     if (fire.pellets > 1) return ["shotgun"];
     const silenced = def.tags.includes("silenced") || (def.modes?.[0]?.tags.includes("silenced") ?? false);
+    // A gun that must spin up (the M134) fires a stream.
+    if (fire.trigger.needsSpin) return ["gun", "minigun"];
     return silenced ? ["gun", "suppressed"] : ["gun"];
   }
-  // A launcher: its bolts' energy (the portal gun), later a launch's backblast.
-  if (fire?.kind === "projectile") return ["energy"];
+  // A launcher: its bolts' energy (the portal gun), or a round leaving it with a flash (a rocket, a 40 mm round).
+  if (fire?.kind === "projectile") return ["energy", "projectile"];
+  // A blade that runs (a chainsaw's pulses) cuts as a saw; worn equipment with a gadget (a shield's bash) shoves.
+  if (fire?.kind === "melee" && fire.pulse !== undefined) return ["saw"];
+  if (!fire && def.worn?.gadget) return ["shield"];
   return [fire?.kind ?? "none"];
 }
 
 /** The reload styles an item's ReloadDef can be dressed in. */
 function reloadStylesFor(def: ItemDef): string[] {
   const kind = reloadOf(def).kind;
-  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder"];
+  if (kind === "mag") return ["mag-rifle", "mag-pistol", "bolt-right", "cylinder", "belt-box", "muzzle"];
   if (kind === "shell") return ["shell-tube"];
   return ["none"];
 }
@@ -64,8 +69,8 @@ describe("the item looks", () => {
       expect({ id: l.id, fire: fireStylesFor(def).includes(l.fire) }).toEqual({ id: l.id, fire: true });
       expect({ id: l.id, reload: reloadStylesFor(def).includes(l.reload) }).toEqual({ id: l.id, reload: true });
       const hitscan = def.fire?.kind === "hitscan";
-      // A gun has its shots' look and voice, and its casings land after it; nothing else has them.
-      expect({ id: l.id, gun: l.gun !== undefined, voice: l.sound.shot !== undefined }).toEqual({ id: l.id, gun: hitscan, voice: hitscan });
+      // A gun has its shots' look and voice (a spinning gun's stream: its loops), and its casings land after it; nothing else has them.
+      expect({ id: l.id, gun: l.gun !== undefined, voice: l.sound.shot !== undefined || l.sound.spin !== undefined }).toEqual({ id: l.id, gun: hitscan, voice: hitscan });
       if (l.sound.casing && l.sound.casing !== "none") expect({ id: l.id, casingDelay: l.sound.casingDelay !== undefined }).toEqual({ id: l.id, casingDelay: true });
       // A throw is drawn as a grenade in flight and bounces as one.
       const thrown = def.fire?.kind === "throw";

@@ -6,13 +6,15 @@
  * Per instance: aA = x, y, drawn radius, rotation · aB = rgb, alpha ·
  * aC = kind, seed, true radius, surface height (−1: any). A stamp with a
  * height marks only the tiles whose ground is at that height (the tile
- * texture), so a scorch by a wall stays off the wall's top. Shapes are built in metres, x along the
+ * texture), so a scorch by a wall stays off the wall's top — and off the floor behind the wall (the
+ * scorch is cut where a wall stands between it and its centre: wall-cut.ts). Shapes are built in metres, x along the
  * rotation (the direction a shot or a step went), edges softened by a texel
  * so small marks still land on the grid.
  */
 import { DECAL_KIND, DECAL_RES } from "../decal-layout";
 import { HEADER, NOISE, WORLD } from "./common";
 import { POOL_SHAPE } from "./pool";
+import { WALL_CUT } from "./wall-cut";
 
 export const DECAL_VS = /* glsl */ `${HEADER}
 layout(location = 0) in vec2 aCorner;
@@ -26,6 +28,7 @@ flat out int vKind;
 flat out float vSeed;
 flat out float vR;
 flat out float vZ;
+flat out vec2 vC;
 void main() {
   float c = cos(aA.w);
   float s = sin(aA.w);
@@ -34,6 +37,7 @@ void main() {
   vQ = local;
   vW = w;
   vZ = aC.w;
+  vC = aA.xy;
   vCol = aB;
   vKind = int(aC.x + 0.5);
   vSeed = aC.y;
@@ -53,6 +57,7 @@ ${WORLD}
 #define K_FOOT ${DECAL_KIND.BloodFoot}
 #define K_SMEAR ${DECAL_KIND.BloodSmear}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
+${WALL_CUT}
 in vec2 vQ;
 in vec2 vW;
 flat in vec4 vCol;
@@ -60,6 +65,7 @@ flat in int vKind;
 flat in float vSeed;
 flat in float vR;
 flat in float vZ;
+flat in vec2 vC;
 out vec4 outColor;
 ${POOL_SHAPE}
 
@@ -72,6 +78,8 @@ void main() {
   // Only the surface it was made on: a mark at the floor stays off a wall's top, and one on a crate top
   // stays on that crate.
   if (vZ >= 0.0 && abs(groundAt(vW) - vZ) > 0.12) discard;
+  // A blast's scorch stays on its side of a wall: not on the floor behind it.
+  if (vKind == K_SCORCH && wallBetween(vC, vW)) discard;
   vec2 q = vQ;
   float R = max(vR, 1e-3);
   float r = length(q);

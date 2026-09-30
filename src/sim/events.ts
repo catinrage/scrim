@@ -145,6 +145,11 @@ export interface SimEventMap {
     headshot: boolean;
     /** The killing blow's damage type (appended, foundation P2). */
     damageType?: string;
+    // appended (assists: the playtest round, sim/assists.ts)
+    /** Who helped the killer (an enemy of the victim: 41+ damage, or the flash it died blinded by); absent: nobody. */
+    assisterId?: number;
+    /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
+    flashAssist?: boolean;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };
@@ -160,8 +165,11 @@ export interface SimEventMap {
    * a category index: 0–3 mean what they meant, CATEGORIES has the rest).
    */
   switch: { soldierId: number; slot: number; from: ItemId | null; to: ItemId; drawTime: number };
-  /** Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). */
-  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string };
+  /**
+   * Knife swing (hits arrive as `hit` / `impact`). `item` (appended, P7a): the blade swung (its look). `pulse`
+   * (appended, Phase 4): a continuous blade's cut — a chainsaw's teeth, one every pulse while it runs — not a swing.
+   */
+  melee: { soldierId: number; heavy: boolean; angle: number; mountId?: number; item?: string; pulse?: boolean };
   /** Sniper scope level changed. */
   scope: { soldierId: number; level: number; mountId?: number };
   flashlight: { soldierId: number; on: boolean };
@@ -199,11 +207,12 @@ export interface SimEventMap {
   /** A grenade came to rest. */
   rest: { grenadeId: number; kind: ItemId; x: number; y: number; z: number };
   /**
-   * HE detonation. `item` (appended, P7a): what was thrown (its look). Appended (Phase 5): a directional blast (a
-   * tripwire's claymore fan) says which way it faces (`dirX`, `dirY`: a unit vector), how far it reaches that way
-   * (`reach`, m) and how wide its fan is (`spread`: its half angle, rad).
+   * HE detonation. `item` (appended, P7a): what was thrown (its look). `def` (appended, Phase 5): what went off, when
+   * it was a projectile (its definition: a rocket, a 40 mm round — its look sizes the blast). Appended (Phase 5): a
+   * directional blast (a tripwire's claymore fan) says which way it faces (`dirX`, `dirY`: a unit vector), how far it
+   * reaches that way (`reach`, m) and how wide its fan is (`spread`: its half angle, rad).
    */
-  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; dirX?: number; dirY?: number; reach?: number; spread?: number };
+  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; def?: string; dirX?: number; dirY?: number; reach?: number; spread?: number };
   /** Flashbang pop. `item` (appended, P7a): what was thrown (its look). */
   flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number; item?: string };
   /** A soldier was flashed: whiteout `amount` 0..1. */
@@ -307,9 +316,10 @@ export interface SimEventMap {
    * A channelled use (sim/items/channel.ts: a consumable being used, a deployable being placed, a toggle taking its
    * time): it began (`start`: it takes `time` s — `Soldier.busy` counts it down), ran its time (`done`: what it does
    * follows — `use`, `deploy`, `toggle`) or stopped short (`cancel`: let go of, switched away from, killed). `what` is
-   * the kind of action that started it, `item` what it is on.
+   * the kind of action that started it, `item` what it is on. Appended (Phase 6): a cancel's `reason` when the channel
+   * was broken — "released" (its button let go), "moved" (a run), "hurt" (a blow landed).
    */
-  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number };
+  busy: { soldierId: number; what: string; item: string; state: "start" | "done" | "cancel"; time: number; reason?: string };
   /**
    * An item changed (sim/items/toggle.ts): to its next mode (`what` "mode": `mode` is its index now — a fire
    * selector, a suppressor), or on or off (`what` "worn": `on` — worn equipment through `Command.equip`, a light).
@@ -373,6 +383,59 @@ export interface SimEventMap {
    * its heading and velocity turned by `turn` (rad). A jump: nothing glides between the two.
    */
   transit: { id: number; what: string; from: number; to: number; x: number; y: number; z: number; x2: number; y2: number; z2: number; turn: number };
+  // appended (foundation P6b: game modes, sim/teams/modes.ts)
+  /**
+   * The game mode moved on (sim/teams/match.ts): a match ended (`what` "end": `winner` is the team index — Team
+   * Deathmatch — or the soldier id — Deathmatch — that won, -1 a draw) or the next one began ("start", after the
+   * intermission; every soldier's `spawn` came first). `mode` is the mode's id, `match` the match's number. The
+   * mode's state (`state.mode.state`) holds the same: the HUD reads that; the audio may sting.
+   */
+  mode: { mode: string; what: string; winner: number; match: number };
+  // appended (Phase 5: the launchers, sim/items/backblast.ts)
+  /**
+   * A launcher's backblast: hot gas and dust blown out of the back of `item`'s tube as `soldierId` fired it, from
+   * (x, y, z) along `angle` in a cone `length` m long and `arc` rad either side; the wall behind along its axis `wall`
+   * m off (-1: none within its length) and the share of it a wall threw back at the shooter (`reflected`, 0..1). The
+   * blows, shoves and deafness it dealt follow (`hit`, `status`); `mountId` a mount's (see the header).
+   */
+  backblast: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; length: number; arc: number; wall: number; reflected: number; mountId?: number };
+  // appended (the emplacements: seats and mounts, sim/seats/)
+  /**
+   * A soldier took seat `seat` of entity `entityId` (`taken`: an MG nest's gunner, a mortar's crew), or left it —
+   * `reason` "left" (E), "moved" (to another seat of it), "died", "gone" (it left the game). Where it stands (x, y).
+   */
+  seat: { soldierId: number; entityId: number; seat: number; taken: boolean; reason: string; x: number; y: number };
+  // appended (Phase 6: equipment, sim/supply/)
+  /**
+   * A crate (the ammo box's `supply` entity, `entityId`, of definition `def`) spent a use on `to` — a soldier it
+   * topped up (`stock` "rounds": every gun full again), later a thing (a mortar pit's shells) —; `left` uses remain
+   * (0: it is empty, and lingers open). Where the crate is.
+   */
+  supply: { entityId: number; to: number; def: string; stock: string; left: number; x: number; y: number };
+  // appended (Phase 4: the riot shield, sim/melee/shield.ts)
+  /**
+   * A raised riot shield took a blow: a round stopped on its plate where its line met it, or a blade, a fist or a
+   * blast from the front. `soldierId` bears it, `item` is the shield (its look); `source` and `damageType` are the
+   * blow's item and damage type, `angle` the way it travelled; (x, y, z) the point on the plate and (nx, ny) the face it
+   * struck (out of it); `damage` what the plate took and `hpLeft` what it has left; `broke`: that was the last of it —
+   * it shattered, and its bearer carries it no more.
+   */
+  block: {
+    soldierId: number;
+    attackerId: number;
+    item: string;
+    source: string;
+    damageType: string;
+    x: number;
+    y: number;
+    z: number;
+    nx: number;
+    ny: number;
+    angle: number;
+    damage: number;
+    hpLeft: number;
+    broke: boolean;
+  };
   // appended (Phase 5: the deployables — mines, tripwires, satchels, flares: sim/deployables/)
   /** A mine armed (sim/deployables/mine.ts): its click and blink. `def` its definition, `item` what placed it. */
   mineArmed: { entityId: number; def: string; item: string; owner: number; x: number; y: number; z: number };

@@ -88,6 +88,7 @@ export const difficultyById = (id: string): BotDifficultyDef => BOT_DIFFICULTIES
 
 /** The difficulty bot `s` plays at: its team's (`rules.teamBotDifficulty`), else every bot's (`rules.botDifficulty`). */
 export function difficultyOf(rules: Pick<SimRules, "botDifficulty" | "teamBotDifficulty">, s: Pick<Soldier, "team">): BotDifficultyDef {
-  const own = rules.teamBotDifficulty[s.team];
+  // (A rules object from before the per-team entry, a snapshot say, has none: every bot's then.)
+  const own = rules.teamBotDifficulty?.[s.team];
   return difficultyById(own !== undefined && own !== "" ? own : rules.botDifficulty);
 }

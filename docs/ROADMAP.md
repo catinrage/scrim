@@ -61,12 +61,13 @@ foundation phase replaces them with **definitions + registries**. The rules:
 
 ### Built for what's coming later (not scheduled yet)
 
-The user listed these so the foundation leaves room for them; nothing here is implemented now.
+The user listed these so the foundation leaves room for them; nothing here is implemented now, but for deathmatch and
+team deathmatch (any number of teams), delivered early with the game modes (P6b: `?mode=dm`, `?mode=tdm`).
 
 | Later | What the foundation gives it |
 | --- | --- |
 | Zombies & zombie mode | Entity kinds with AI + `GameMode` (waves, infection) + N teams |
-| Capture the flag, deathmatch, team deathmatch, multiple teams | `GameMode` interface + team registry (N teams, relations) |
+| Capture the flag, deathmatch, team deathmatch, multiple teams | `GameMode` interface + team registry (N teams, relations); deathmatch and team deathmatch landed with P6b, a new mode is a `GameModeDef` + a mode HUD (foundation §5.2 P6b) |
 | Advanced map editor | Maps as data: layers (tiles, heights, materials) + typed placements (spawns, props, entities, vehicles, emplacements); the ASCII format stays a loader |
 | Console (CS-style) | A command/cvar registry over settings and the debug API |
 | Breakable walls and objects | Damage model on tiles/props (resistance profiles, damage states) + map textures updatable at runtime |
@@ -127,30 +128,62 @@ run in parallel.
   to 0.22); moving and bloom on top, scoped unchanged; the crosshair's hip ring (`hipRingPixels`: the lateral
   spread at the pointer). The golden `gun-longshot` re-recorded (its five unscoped shots only)
   ([arsenal-hip](../tests/arsenal-hip.test.ts))
-- [ ] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
+- [x] Aim punch: a hit jolts the victim's aim — a small decaying offset in the sim (away from the hit's side, by
   damage, halved by armour), so the next shots stray; the crosshair and the soldier's facing show it and settle in
-  ~0.3 s; bots flinch under the same rule
-- [ ] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
+  ~0.3 s; bots flinch under the same rule (`sim/punch.ts`: `Soldier.punch` added to the aim wherever the hands
+  use it; the round's `AmmoDef.punch` per point of damage — handgun and SMG rounds 0.045°, buckshot 0.05°, rifles
+  0.07°, snipers 0.08°: an AK body hit ~2.5°, a Glock's ~1.4° —, halved through armour, stacking to 6°; the way the
+  round crosses the facing, a seeded side from dead ahead; a critically damped spring, 46 % left at 0.1 s, 3 % at
+  0.3 s. The client replays it from `hit.punch` as each tracer lands (`client/shown-punch.ts`): the body's facing,
+  the crosshair and the scope's circle turn with it) ([sim-aim-punch](../tests/sim-aim-punch.test.ts),
+  [feel-punch-client](../tests/feel-punch-client.test.ts))
+- [x] Tracers under canopies: a round at chest height passes under palm fronds, awnings and roofs — anything above it
   covers the tracer, as it covers soldiers (today the tracer is drawn over the palms' leaves)
-- [ ] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
+  (the overhead layer, [tracks/overhead.md](tracks/overhead.md): palm crowns, awnings, lanterns and the roof layer
+  are drawn after the particles under them — tracers, flashes, sparks, blood mist, smoke —, the particles above every
+  canopy after it; grenades and shells in flight write their depth)
+- [x] Idle breathing: a soldier standing still breathes — a slow chest rise, a slight weapon sway, now and then a
   small weight shift — millimetres, out of step between soldiers; cosmetic (the aim doesn't move)
+  (`client/rig/breath.ts`: chest 4 mm and shoulders 3 mm more, 12–16 breaths a minute by the soldier's seed; the gun
+  wanders under 0.35° and lifts with each breath; a weight shift of 12 mm every 8–12 s, a 10° glance once in 7–11 s;
+  crouched slower and smaller, after a run faster and deeper for ~6 s; in 0.4 s after it stops, out at once when it
+  moves, fires, reloads or switches. The rig now allocates nothing per frame: a live pose written in place)
+  ([rig-breath](../tests/rig-breath.test.ts))
 - [x] Bot difficulty: Easy / Normal / Hard / Expert in F1 › Bots (and `?difficulty=`): reaction time, aim error and
   tracking, spray control, awareness, utility; Normal is today's bots (`BOT_DIFFICULTIES`, data: reaction, turn
   rate, aim error and settling, tracking lag, bursts, pauses, recoil control, taps at range, hearing, pre-aiming,
   corner checks, HE grenades for Hard and Expert, strafing, crouching; `rules.botDifficulty`, per team
   `rules.teamBotDifficulty`; the golden master unchanged at Normal; median time to kill a still enemy at 8 m: Easy
   3.3 s, Normal 1.4 s, Hard 1.0 s, Expert 0.5 s)
-- [ ] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
-  rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister
-- [ ] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
+- [x] Assists and K · A · D: an assist for 41+ damage to a victim someone else kills, or for flashing them (CS2's
+  rules), tracked in the sim; the scoreboard shows kills, assists and deaths; the kill feed names the assister —
+  a damage ledger per life in the sim (`sim/assists.ts`, every mode: enemies' hit points and solid whiteouts, emptied
+  at every spawn and death); one assist to the other enemy who took the most off the victim, 41+, else a flash
+  assist to whoever dosed the whiteout it died in (`StatusDef.assist`: 0.5), never the killer's own; none for a
+  teamkill, a suicide or a death to the world; `Soldier.assists`, `death.assisterId` / `flashAssist`; the
+  scoreboard's K · A · D; the feed's "Killer + Assister [icon] Victim", a small flashbang before a flash assister;
+  the golden master unchanged (scenario `assists`)
+- [x] Smoke stays out of walls (bug): a cloud fills the space it is in — over low cover, through doorways and round
   corners — but never through or over a wall or a tall block; its look is clipped at walls (no haze on wall tops or
-  in the next corridor); sight follows the same shape
-- [ ] Explosions stay out of walls (bug): a blast (HE, and every explosive payload after it) doesn't reach through a
-  wall — damage, pushes, fire and debris, scorch, light — only along open lines and round a doorway's edge
-- [ ] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
+  in the next corridor); sight follows the same shape — every area floods the tiles it can reach from its centre
+  (`sim/areas/flood.ts`: octile steps, no corner cutting, never through or over a wall or a tall block), sight's dense
+  spans leave out what lies outside the flood, and the frame carries it (`SmokeView.flood`, `uSmokeFloodA/B`) to the
+  veil, the smoke's density and glow, the light rows and the eye's row, softly cut just before a wall's face; the puffs
+  are cut there too (P5; scenario `areas-walls`: the GPU's eye row and the sim's sight agree from both sides)
+- [x] Explosions stay out of walls (bug): a blast (HE, and every explosive payload after it) doesn't reach through a
+  wall — damage, pushes, fire and debris, scorch, light — only along open lines and round a doorway's edge — one reach
+  rule for the blow, the pushes and the hole in smoke (`blastReaches`: an open line, or one from eight points 0.4 m
+  round it), so mines, rockets and shells inherit it; a blast's fire, smoke and dust start on its side of a wall and
+  every soft quad and the scorch are cut at walls (`glsl/wall-cut.ts`); a low block still shields what lies low behind
+  it (P5; the golden master's `grenade-yard` re-recorded: its last HE no longer carves two clouds past a wall)
+- [x] Roofs and covers shown faintly (bug: today they are invisible, yet stop the rain and cast shadows): arcade
   roofs, covered floors and awnings are drawn as a faint, low-alpha layer — their frame and a hint of their surface,
   rain beading on them — so a player knows something is overhead; fainter over their own soldier; never hides the
   action under it
+  (the roof layer, [tracks/overhead.md](tracks/overhead.md): every covered tile's roof at its height — the skin a hint
+  of its floor's material (clay tiles, planks, tin, canvas), beams and the outline stronger, stronger still at night,
+  cut away round the local soldier; the rain falls onto it, beads and splashes there, snow lies on it; awnings keep
+  their canvas, bead and glow over a lantern)
 - [x] Solid soldiers (F1 › Rules, on by default): soldiers can't walk through each other — they slide round one
   another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
   bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
@@ -194,8 +227,18 @@ run in parallel.
   pitch solved to come down on the aim point: a 40 mm's low arc, a mortar's high one), `launch` and `incoming` events;
   a plain look for what has none and the `proj-test` scenario; proven with test-only rockets, 40 mm rounds and mortar
   shells; the golden master byte for byte, the grenade scenarios as they were (foundation §5.2 P4)
-- [ ] F5 Area framework (fire, gas, smoke) with wind and interactions
-- [~] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
+- [x] F5 Area framework (fire, gas, smoke) with wind and interactions (P5: `src/sim/areas/` — one `area` entity kind
+  and `AREAS` (`content/areas.ts`): smoke (every number the grenade code had; `state.smokes` became
+  `world.sightBlockers()`), a Molotov's burning `fire` (it lies on the floor where it broke, burns whoever stands in
+  it, creeps on planks and earth), `fire-patch`es, a toxic `gas` rolling on the wind (`gassed` unless masked), a
+  `flare` (by night it shows its thrower's enemies near it) and a mode's `zone`; every area floods the space it is in,
+  never through a wall; statuses dosed and credited, friendly fire deciding; smoke smothers fire (CS2); rain and a wet
+  ground damp it (`rules.rain`, `wet`, `dark`); `area` / `areaEnd` events; the looks (`client/looks/area-looks.ts`,
+  the `areas` system: a pool's fuel and its flames in slices with smoke rising, the gas's wisps, the flare's red core,
+  sparks, smoke and light); recipes for the Molotov, gas grenade, flamethrower and flare in foundation §5.2 P5; the
+  golden master byte for byte but the one wall re-record; scenarios `areas`, `areas-look`, `areas-walls`,
+  `areas-perf`)
+- [x] F6 Team registry (N teams) + `GameMode` interface; Sandbox as the first mode
   - [x] P6a Teams: `TEAMS` (raiders, task force; `src/sim/content/teams.ts`) and the teams in play,
     `state.teams`, with a relation matrix, `state.relations` (allies, enemies, neutral; a team hostile to itself is a
     free-for-all): every friend-or-foe rule — friendly fire, blasts, the bots' sight and hearing, scoring, team
@@ -204,7 +247,17 @@ run in parallel.
     number of teams — the scoreboard, the kill feed, the radar, the panel's bots per team; `?teams=`, `?ffa`. Proven
     with a test-only third team and a free-for-all (tests; `teams-three`, `teams-ffa`); the default sandbox, the
     golden master and the stills unchanged (foundation §5.2 P6a)
-  - [ ] P6b Game modes: `GameModeDef`, `MODES`, `ACTORS`, `state.mode`; Sandbox as the first mode
+  - [x] P6b Game modes: `GameModeDef`, `MODES`, `ACTORS`, `state.mode`; Sandbox as the first mode — a sim is made
+    with its mode (`new Sim(map, { mode })`, the Sandbox by default: today's loadout, spawning, respawn and scoring
+    moved behind the interface, the golden master byte for byte), which gives its teams and relations, rules,
+    loadouts, spawn points, respawn delays, scoring, what a death leaves, its own state and clock, and may freeze
+    play (`src/sim/teams/modes.ts`); `ACTORS` (`soldier`: the crouch round's heights and speeds, radius, hit points,
+    speed, profile) and `Soldier.actor` (its team's); the mode HUD — one generic model (a match bar, a leaderboard,
+    the end banner) that every mode's HUD fills (`MODE_HUDS`, `ui/mode-hud.ts`); `?mode=`, `?limit=`, `?minutes=`,
+    the panel's Mode group. Two real modes delivered early (from "later"): **Team Deathmatch** (`?mode=tdm`: team
+    scores to 25 or 10 minutes, respawns, the end banner, the next match after an intermission) and **Deathmatch**
+    (`?mode=dm`: everyone on their own, spawns away from the others, a leaderboard, first to 15) (foundation §5.2 P6b;
+    scenarios `modes-tdm`, `modes-dm`)
 - [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
@@ -246,19 +299,20 @@ run in parallel.
   what Dust Yard does: GPU 1.7–2.3 ms a frame (scene 1.3–1.4 ms v 0.9–1.3), JS 0.8–1.0 ms a frame (v 0.9–1.3),
   measured with `valley-perf` on a shared GPU.
 - [ ] Draw what the placements stand for once it exists (vehicles, emplacements, the drone station; Phases 7–8): until
-  then they show on the radar and in the tests only.
+  then they show on the radar and in the tests only. The emplacements are drawn and manned now (Phase 7); the vehicles
+  and the drone station wait for theirs.
 
 ### Phase 3 — Guns (CS2-style arsenal)
 - [x] Pistols: Glock-18, USP-S, P2000, P250, Five-SeveN, Tec-9, CZ75-Auto, Desert Eagle, R8 Revolver — CS2's
-  damage, rates, magazines, reloads, draw and run speeds (4.9 m/s; the Deagle 4.75, the R8 4.6), calibres (9 mm,
+  damage, rates, magazines, reloads, draw and run speeds (4.88 m/s; the Deagle 4.76, the R8 4.64), calibres (9 mm,
   .45, .357 SIG, 5.7, .50 AE, .44 Magnum), range modifiers as falloff per 10 m, its armour penetration
   (`armourPierce`: through kevlar the Five-SeveN and the Tec-9 kill in four body rounds, a Glock in eight). A body's
-  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 12 m and two body hits to
-  35 m; the R8 (86, falloff 0.95) one centre hit to 22 m, but its hammer comes back for 0.4 s before each aimed round
+  centre is this game's headshot: the Desert Eagle (86) kills with one centre hit within 10 m and two body hits to
+  27 m; the R8 (86, falloff 0.92) one centre hit to 15 m, but its hammer comes back for 0.4 s before each aimed round
   (a charge that goes off as it fills, the model's hammer drawn back with it, its click) — Alt fans it, a round a
   quarter second, wide and wild. The USP-S kills in three body rounds to any range, suppressed (a spark of a flash, no
   light, a faint tracer, a cough 10 dB under a Glock, bots hear it within 10 m); Alt screws its can off or on over
-  1.2 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
+  1.5 s (the off hand turning it, carrying it to and from the pouch; bare: a .45's flash and bark, wider, harder
   kicking; drawn without the can, dropped without it). The Glock's selector on Alt (bursts of three at 1100 rpm, a
   half-second's rest). The CZ75-Auto sprays twelve in 1.2 s; the Tec-9 spams, steady on the move. Every pistol a
   learnable recoil pattern with seeded jitter and the Sidearm's spam penalty (`perShot` bloom); bot hints. Models of
@@ -294,7 +348,8 @@ run in parallel.
 - [x] Shotguns: Nova, XM1014, Sawed-Off, MAG-7 — CS2's pellets, rates, magazines and speeds in the Scattergun's
   terms (full damage to a falloff start, then gone fast): one still shot kills unarmoured to 5 m (Nova, 9 × 13),
   3.5 m (XM1014, 6 × 16 at 171 rpm: two quick ones to 6 m), 3.5 m (Sawed-Off, 8 × 18, the widest cone, nothing past
-  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); pumps rack after every shot, tubes load
+  12 m), 5.5 m (MAG-7, 8 × 15, the tightest, a 5-round box swapped whole); CS2's armour penetration (the MAG-7
+  and the Sawed-Off still kill armoured with one close in, the Nova and the XM1014 take two); pumps rack after every shot, tubes load
   shell by shell; wide bursts of flame (`GunLook.burst`), red, black and green hulls, each pump its own tone
   (`SoundLook.cycleTone`); models: a polymer Nova, the XM1014's gas pistons, a bird's-head Sawed-Off with its shell
   saddle, the MAG-7's box in its grip ([arsenal-shotguns](../tests/arsenal-shotguns.test.ts), scenarios
@@ -308,7 +363,7 @@ run in parallel.
   Each a learnable sway a magazine long (`sway`: the climb of CS2's sprays as a drift, then its swings; the AK's the
   widest, the M4A1-S's the softest) with seeded jitter; first-shot accuracy in CS2's order. The FAMAS's selector on
   Alt (three-round bursts, tight); the SG 553 and the AUG scope on Alt; the M4A1-S suppressed as it comes (a faint
-  trace, bots hear it within 10 m) and its can screwed off or on over 1.6 s (bare: an M4's flash and bark, less
+  trace, bots hear it within 10 m) and its can screwed off or on over 1.5 s (bare: an M4's flash and bark, less
   reach, more kick; drawn without the can). Bot hints (the AK's bursts short, the scoped rifles opening fire from
   78 m). Models of parts: the AK's walnut, stamped receiver and banana magazine, the M4A4's quad rail, foregrip and A2
   sight, the M4A1-S's slim handguard and long can, the Galil's skeleton stock, bent handle and sight tower, the
@@ -319,16 +374,39 @@ run in parallel.
   scenarios `arsenal-rifles`, `arsenal-rifles-perf`: the entities pass 0.35 ms at play zoom with six rifles in hand
   and twelve on the floor, as with the Carbine's port)
 - [x] Snipers: SSG 08, AWP, G3SG1, SCAR-20 — CS2's damage (the game's scale is CS2's), rates, magazines, reloads
-  and speeds; two scope levels each. The AWP (115, .338, 4.0 m/s, 6.5 kg) kills unarmoured through the centre or
-  the body at any range, a graze does not; the SSG 08 (88, .308, 4.6 m/s, forgiving on the move) through the centre
-  out to 60 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Kevlar still takes half of every round, so
-  against armour even the AWP needs two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
+  and speeds; two scope levels each. The AWP (115, .338, 4.4 m/s, 6.5 kg) kills unarmoured through the centre at
+  any range and through the body to 110 m, a graze does not; the SSG 08 (88, .308, 4.76 m/s, forgiving on the move)
+  through the centre out to 35 m; the auto-snipers (80, 7.62 × 51, 240 rpm) are a two-tap. Against kevlar, CS2's armour penetration
+  (`armourPierce`): the AWP's 97.5 % still kills through the body, the SSG 08 and the auto-snipers take two. A scope that slows (`ZoomAction.speed`, CS2's scoped speeds): the AWP keeps
   half its speed scoped, the auto-snipers 0.56, the SSG 08 all of it; running scoped still spoils the aim. Bolt-actions work their bolt (a light one and a heavy one: `cycleTone`) and
   reload by it; the G3's reload ends in the HK slap far forward on its cocking tube. Long flashes, bright tracers,
   the AWP's thunder; models: the AWP's thumbhole stock, monopod and big scope, the SSG's skeleton stock and thin
   barrel, the G3's classic lines and drum sight, the SCAR's railed flat-dark-earth upper
   ([arsenal-snipers](../tests/arsenal-snipers.test.ts), scenarios `arsenal-long`, `arsenal-snipers`)
-- [ ] Heavy: M249, Negev, M134 minigun (spin-up, overheat, slow)
+- [x] Heavy: M249, Negev, M134 minigun — the machine guns CS2's (damage 32 / 35, 750 / 800 rpm, belts of 100 / 150
+  with 200 / 300 spare, 5.7 s belt reloads, 195 / 150 units, range modifier 0.97, armour penetration 80 / 71 %, 5.56 /
+  7.62 NATO) through the families' one conversion (`content/arsenal/cs2.ts`: the rifles and SMGs import it too), their
+  real weights loaded (8.5 / 10.5 kg: 4.0 / 3.3 m/s with the kit, a rifle 4.7); heavy on the move, but a bloom that
+  stops early, so planted or crouched a belt keeps landing round a spot; the Negev's spray wild for ten rounds, then a
+  laser (`SpreadDef.tighten`: a tenth of its cone, its kick flat). The M134 (the heavy category, key 5) spins up for
+  0.7 s on Fire or Alt (Alt spins it without firing) and fires only at full spin: a round every tick (3,840 rpm, the
+  64 Hz brrrt; every second a tracer), 18 damage, 7.62 NATO; it overheats after 6.9 s of continuous fire (440 rounds)
+  and locks while it cools (~2.9 s; the HUD's heat bar); hip only, a wide cone that narrows to 70 % while held; 18 kg:
+  2.7 m/s. Unarmoured the Negev kills in three body rounds (0.15 s), the M249 in four (0.24 s), the spun minigun in six
+  (0.08 s, if they land); through kevlar both machine guns in four. Bots fire long bursts, keep firing where a foe
+  ducked out of sight (`BotHints.suppress`), keep a minigun spinning while they expect contact (`prespin`), and treat
+  an overheated gun as empty. Models of parts: the M249's olive pouch off the left, railed feed cover, perforated heat
+  shield, carry handle and folded bipod; the Negev's skeletal stock, big black box, big handle and long barrel; the
+  M134's six barrels (they spin with it: `client/barrels.ts`), motor, delinker and carry handle, and the ammo pack its
+  gunner wears with a feed chute to the gun (`ItemLook.pack`, `ModelDef.hose`); feed covers rise in the belt reload
+  (anim `lid`), barrels glow a dull red brightening to orange (anim `heat`; spinning ones too) and smoke after long
+  bursts, an overheat bursts into steam. Holds `lmg` (low on the sling) and `hip`; the `belt-box` reload; belts throw
+  their links (`GunLook.links`); the `minigun` fire style (a flame every round, its light every third, brass every
+  second, only its tracers streak: `FireStyle.every`). Voices: the M249's rattle, the Negev's heavier chug, a feed
+  cover's clack; the minigun's loops (`audio/spin-loops.ts`: the motor's whine up and down, the buzz-saw roar pulsed
+  at 64 Hz, the brass raining) and its overheat's hiss. On Dust Valley: the M249 in the checkpoint's MG nest, the Negev
+  in the town gate's, the M134 on the compound's forecourt ([arsenal-heavy](../tests/arsenal-heavy.test.ts),
+  [looks-heavy](../tests/looks-heavy.test.ts), scenario `arsenal-heavy`)
 - [x] Sandbox "give weapon" loadout picker; racks and spawns for the new guns — the F1 panel's Give group
   (`ui/give-picker.ts`): every item from `ITEMS` by family (by tag, else category; a family's new guns show up by
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
@@ -356,8 +434,30 @@ run in parallel.
 - [ ] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode)
 
 ### Phase 7 — Emplacements and drone
-- [ ] Mounted machine gun nests (E to man, arc, overheat; bots can man them)
-- [ ] Mortar pit (targeting view, flight time, incoming whistle, shell types)
+- [x] Mounted machine gun nests (E to man, arc, overheat; bots can man them) — the seat and mount framework
+  (`sim/seats/`: seats and mounts as data on any entity kind with a crew, `Command.seat`, a mount fired through the
+  soldier's own trigger, reload and heat code; the recipe for vehicles in the track doc) and the M2 nest: a .50 on a
+  tall tripod behind the bags, ±60° at 1.6 rad/s, 550 rpm, 85 a body round, a 150-round belt and a 7 s box change, a
+  learnable wander as it fires, locking after ~70 rounds; the gunner a body exposed over the bags, ducking behind them
+  (and holding fire) on Crouch. Drawn from parts — the gun turned with its mount, its barrel glowing and shimmering as
+  it heats, the belt off in a box change, the brass piling up under it, the gunner's hands on the spade grips —, its
+  flashes lighting the nest at night, its thud, the feed cover's slam, the steam as it locks; the HUD shows the gun.
+  Bots go to man a free nest of their side now and then, hold its sector (their own sight or the team's), fire bursts
+  and let the barrel cool behind the bags, and leave when flanked or bored. Dust Valley's nine nests are real
+  ([tracks/emplacements.md](tracks/emplacements.md); [sim-emplacements](../tests/sim-emplacements.test.ts),
+  [sim-bot-emplacements](../tests/sim-bot-emplacements.test.ts), scenario `emplacements`)
+- [x] Mortar pit (targeting view, flight time, incoming whistle, shell types) — an M252 81 mm, all round, its crew
+  kneeling behind the bags; twelve shells a stack (1 HE, 2 smoke), one every 3 s; the high arc solved for the aim point
+  at 42 m/s (least range ~12 m at its 88° arc, most ~175 m), 5–8 s flights, each shell landing in a circle that grows
+  with the range (`ProjectileAction.dispersion`); HE a big blast; the falling whistle on `incoming`, 1.8 s out, near
+  where it lands. The targeting view: the camera pulled up and leaning far toward the aim, the range rings, the circle
+  and the flight time, what the team knows of its enemies (`state.sightings`), the team's shells in the air with their
+  countdowns, a panel in the HUD's language. The tube pitched to its arc on its bipod and baseplate, crates of finned
+  shells, the loader fetching the next; the launch's flash, smoke and dust ring, the clank and thoomp; the shell's streak
+  and gathering shadow; the crater's earth, dust and scorch. Bots shell what their team has spotted, never onto their
+  friends, with the same dispersion. Dust Valley's three pits are real ([sim-mortar](../tests/sim-mortar.test.ts),
+  [mortar-client](../tests/mortar-client.test.ts)). An ammo box's crate restocks a nest or a pit
+  (`sim/seats/restock.ts`). Not yet: an illumination round, a gun shield
 - [ ] Piloted quadcopter drone (camera switch, spotting, grenade drop, battery, can be shot down)
 
 ### Phase 8 — Vehicles

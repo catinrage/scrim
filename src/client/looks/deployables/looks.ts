@@ -159,3 +159,22 @@ export interface BurnLook {
 export const BURN_LOOKS: readonly BurnLook[] = [
   { id: "flare", light: [3.4, 0.42, 0.26], radius: 11, flicker: 0.28, spark: [4.5, 1.4, 0.6], smoke: [0.5, 0.4, 0.4], flame: [7, 1.3, 0.6], size: 0.07 },
 ];
+
+/**
+ * What a deployable's blast adds to the stock one (client/systems/deployables-blasts.ts), by the item that went off:
+ * `fan` a claymore's fan of fragments out of its face (the blast's facing: the `explode` event's), `fragments` an air
+ * burst's sphere of them raking the ground, `column` a big charge's column of smoke and dust, wider ring and scorch.
+ */
+export interface BlastExtra {
+  readonly id: string;
+  readonly fan?: boolean;
+  readonly fragments?: boolean;
+  readonly column?: boolean;
+}
+
+export const BLAST_EXTRAS: readonly BlastExtra[] = [
+  { id: "ap-mine", fragments: true },
+  { id: "at-mine", column: true },
+  { id: "tripwire", fan: true },
+  { id: "satchel", column: true },
+];

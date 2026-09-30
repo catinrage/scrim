@@ -5,7 +5,8 @@
  * shotgun (a gun whose rounds are pellets: short thin tracers, more sparks at
  * the muzzle, half the dust and chips and a smaller hole where each strikes,
  * quieter one by one, a spray of fine blood), a blade, a throw, and a gun
- * through a suppressor (no sparks, a faint tracer; a mode's look, ModeLook). A style that
+ * through a suppressor (no sparks, a faint tracer; a mode's look, ModeLook), a
+ * launcher's round (its look's `launcher`). A style that
  * draws differently (a beam, a stream, a minigun's burr) comes with its own
  * module and a line here.
  */
@@ -17,10 +18,19 @@ export interface FireStyle {
   /** Its rounds are pellets (a shotgun's). */
   readonly pellets: boolean;
   /** What its blows sound like on bodies and walls: a round's, a blade's, or none of their own (a blast has its boom). */
-  readonly strike: "round" | "blade" | "none";
+  readonly strike: "round" | "blade" | "blunt" | "none";
   // appended (Phase 3: the suppressed style)
   /** How bright its tracers glow (× the tracer's colours; 1 when absent): a round through a suppressor barely shows. */
   readonly tracerGlow?: number;
+  // appended (Phase 3: the minigun's stream)
+  /**
+   * A stream of rounds (the minigun, one a tick): its flash lights up every `light`-th round, a casing flies with
+   * every `casing`-th, smoke puffs with every `puff`-th, and one round in `sound` is heard where it strikes (every
+   * round's light, brass and crack would swamp the lights, the particles and the voices); only its bright rounds
+   * (its tracers, every `tracerEvery`-th) draw a streak — sixty-four streaks a second would run into one beam.
+   * Absent: every round.
+   */
+  readonly every?: { readonly light: number; readonly casing: number; readonly puff: number; readonly sound: number };
 }
 
 export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
@@ -30,8 +40,19 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   throw: { muzzleSparks: 0, pellets: false, strike: "none" },
   // A gun through a can: no sparks, a faint tracer (its look gives it a small flash and no light).
   suppressed: { muzzleSparks: 0, pellets: false, strike: "round", tracerGlow: 0.4 },
+  // The minigun's stream: a flame at the muzzle every round, its light every third, brass every second, a puff of
+  // smoke every fourth, one strike in three heard.
+  minigun: { muzzleSparks: 1, pellets: false, strike: "round", every: { light: 3, casing: 2, puff: 4, sound: 3 } },
   // An energy bolt's launcher (the portal gun): nothing out of its muzzle but the bolt, and it strikes nobody.
   energy: { muzzleSparks: 0, pellets: false, strike: "none" },
-  // Something planted (a mine, a tripwire): no muzzle, no blow of its own (its blast has its boom).
+  // A launcher's round (its look's `launcher`: client/systems/effects-launchers.ts): what it strikes, its blast says.
+  projectile: { muzzleSparks: 6, pellets: false, strike: "none" },
+  // Phase 6: a consumable used up, a deployable put down, worn equipment — nothing out of a muzzle, nobody struck.
+  consume: { muzzleSparks: 0, pellets: false, strike: "none" },
   deploy: { muzzleSparks: 0, pellets: false, strike: "none" },
+  none: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Phase 4) A chainsaw: a blade that runs — it cuts as a blade, it never swings.
+  saw: { muzzleSparks: 0, pellets: false, strike: "blade" },
+  // A riot shield's bash: a shove with the plate, a blunt blow.
+  shield: { muzzleSparks: 0, pellets: false, strike: "blunt" },
 };

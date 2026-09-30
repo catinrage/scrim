@@ -9,9 +9,13 @@
  *   whoever set it off; a sight blocker (smoke) announces itself as
  *   `smoke`, every area as `area`; past its definition's `max` the oldest of
  *   it ends ("evicted").
- * - **One tick** (id order): it ages; spent, it ends ("expired"); else its
- *   filled-in holes are forgotten and it drifts on the one wind (its
- *   definition's share and cap, sim/areas/drift.ts).
+ * - **One tick** (id order): it ages (faster when the weather damps it:
+ *   rain in the open, a wet ground); spent, it ends ("expired"); else its
+ *   filled-in holes are forgotten, it drifts on the one wind (its
+ *   definition's share and cap, sim/areas/drift.ts), a pool creeps over
+ *   flammable floor, the weather lowers it, what smothers it puts it out
+ *   ("smothered"), and it doses its status on the bodies in it
+ *   (sim/areas/apply.ts).
  * - **Where it is** (sim/areas/flood.ts): the tiles it floods from its
  *   centre — never through or over a wall — flooded as it starts and again
  *   when its centre crosses into another tile, its reach grows or the map
@@ -33,10 +37,10 @@ import { TICK_DT } from "../types";
 import type { GameMap } from "../game-map";
 import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/entity";
 import type { World } from "../world/world";
-import { applyArea } from "./apply";
+import { doseArea, smotherArea, wetness } from "./apply";
 import { driftArea } from "./drift";
 import { emptyFlood, floodFrom, floodReach } from "./flood";
-import type { AreaDef, AreaEntity } from "./types";
+import type { AreaDef, AreaEntity, AreaSpread } from "./types";
 
 export type { AreaEntity } from "./types";
 
@@ -159,17 +163,35 @@ function evictBeyond(ctx: SimContext, def: AreaDef): void {
   for (let i = 0; i < mine.length - def.max; i++) endArea(ctx, mine[i]!, "evicted");
 }
 
-/** One tick of an area: it ages; spent, it ends; else its filled-in holes go and it drifts. */
+/**
+ * One tick of an area: it ages (a damp one faster); spent, it ends; else its
+ * filled-in holes go, it drifts, creeps, is lowered by the weather and
+ * smothered, floods where it now is and doses what is in it.
+ */
 function stepArea(ctx: SimContext, a: AreaEntity): void {
-  a.age += TICK_DT;
+  const def = areaDef(a);
+  const wet = def.damp ? wetness(ctx, a) : 0;
+  a.age += wet > 0 ? TICK_DT * (1 + def.damp!.life * wet) : TICK_DT;
   if (a.duration >= 0 && a.age >= a.duration) {
     endArea(ctx, a, "expired");
     return;
   }
-  const def = areaDef(a);
   if (def.carve) pruneCarves(a);
   if (def.drift) driftArea(ctx, a, def.drift);
+  if (def.spread && wet < DAMP_SPREAD) creep(ctx, a, def, def.spread);
+  if (def.damp && wet > 0) a.strength = Math.min(a.strength, 1 - def.damp.strength * wet);
+  if (def.smotheredBy && smotherArea(ctx, a, def.smotheredBy)) return;
   reflood(ctx.map, a, def);
-  // What it doses on the bodies inside it (sim/areas/apply.ts): a flare's spotting (later fire's burning, gas).
-  if (def.apply) applyArea(ctx, a, def.apply, areaExtent(a).radius);
+  if (def.apply) doseArea(ctx, a, def, def.apply);
+}
+
+/** Wetter than this, a pool no longer creeps. */
+const DAMP_SPREAD = 0.2;
+
+/** A pool on flammable floor creeps outward while it burns (not in its last fade). */
+function creep(ctx: SimContext, a: AreaEntity, def: AreaDef, s: AreaSpread): void {
+  const pace = s.surfaces[ctx.map.floorSurface(Math.floor(a.originX), Math.floor(a.originY))] ?? 0;
+  const most = def.radius * s.reach;
+  if (pace <= 0 || a.radius >= most || (a.duration >= 0 && a.age >= a.duration - def.fade)) return;
+  a.radius = Math.min(most, a.radius + s.creep * pace * TICK_DT);
 }

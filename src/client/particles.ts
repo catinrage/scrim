@@ -20,9 +20,17 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * (emissive), cooling from white-hot to a sooty red as it fades (its colour's
  * red channel is its brightness); CarvedSmoke: a smoke cloud's own puff (the
  * Smoke look), cut where bullets and blasts carved holes through the cloud
- * (the frame's uCarve holes, feedback round).
+ * (the frame's uCarve holes, feedback round); Gas: a toxic cloud's wisp
+ * (foundation P5: a low, flat, wispy haze whose fine lumps flow on the wind
+ * and turn, lit per vertex as smoke is); Flames: a slice of a burning pool's
+ * flames at one height (blue: its height's share of the flames'); Fuel: a
+ * burning pool's fuel, a sheet of flame on the ground. Both are emissive and
+ * in world space (a layer's quads make one sheet): red is the brightness,
+ * green the heat at the root (1: white-hot), alpha how fully it burns. Core:
+ * a burning core of its own colour (a flare's; HDR), sputtering at its rim,
+ * emissive; alpha is how white-hot its heart is.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {
@@ -163,6 +171,8 @@ export class Particles {
   private readonly aux: Float32Array;
   private readonly out: Float32Array;
   private readonly frameOut: Float32Array;
+  /** Scratch for the batch's particles above the overhead layer (made the first time there are any). */
+  private high: Float32Array | null = null;
   private frameCount = 0;
   private world: ParticleWorld | null = null;
   private landed: Landing[] = [];
@@ -470,7 +480,13 @@ export class Particles {
     return { x: s[o]!, y: s[o + 1]!, z: s[o + 2]!, vx: s[o + 3]!, vy: s[o + 4]!, vz: s[o + 5]!, life: s[o + 6]!, kind: s[o + 16]!, resting: (s[o + 18]! & F_RESTING) !== 0 };
   }
 
-  batch(): ParticleBatch {
+  /**
+   * The batch to draw: every live particle, then the frame's own (emit). Those higher than `above` (m: the top
+   * of the overhead layer drawn this frame — canopies, roofs; Infinity when there is none) go last, each group
+   * in its order, and `low` counts the others: the renderer draws them under the overhead layer and the high
+   * ones over it (a glint at a shell's apex stays over a palm; overhead round).
+   */
+  batch(above = Infinity): ParticleBatch {
     const s = this.s;
     const out = this.out;
     for (let i = 0; i < this.count; i++) {
@@ -521,6 +537,26 @@ export class Particles {
     if (this.frameCount > 0 && n < this.capacity) out.copyWithin(n * 12, this.capacity * 12, (this.capacity + this.frameCount) * 12);
     const count = n + this.frameCount;
     this.frameCount = 0;
-    return { count, data: out };
+    return { count, data: out, low: above === Infinity ? count : this.lowFirst(count, above) };
+  }
+
+  /** Move the particles of the batch higher than `above` behind the others (both groups keep their order); how many stay low. */
+  private lowFirst(count: number, above: number): number {
+    const out = this.out;
+    const high = (this.high ??= new Float32Array(out.length));
+    let low = 0;
+    let up = 0;
+    for (let i = 0; i < count; i++) {
+      const k = i * 12;
+      if (out[k + 2]! > above) {
+        for (let j = 0; j < 12; j++) high[up * 12 + j] = out[k + j]!;
+        up++;
+      } else {
+        if (low !== i) out.copyWithin(low * 12, k, k + 12);
+        low++;
+      }
+    }
+    if (up > 0) out.set(high.subarray(0, up * 12), low * 12);
+    return low;
   }
 }
