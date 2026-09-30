@@ -14,6 +14,7 @@ import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
 import { heldItem } from "../sim/loadout";
+import { letGoFor } from "../sim/pickup";
 import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules, Soldier } from "../sim/state";
@@ -108,6 +109,16 @@ export interface HudModel {
   // appended (the Arsenal polish: the spin gauge)
   /** How far what is in hand has spun up, 0..1 (sim/items/spin.ts: a minigun's barrels, a saw's revs), or -1: it does not spin. */
   spin: number;
+}
+
+/**
+ * E's hint by a weapon `item` (the HUD's): "[E] Pick up Longshot", or — its category full, so E swaps them —
+ * "[E] Replace AK-47 with Longshot" (sim/pickup.ts `letGoFor`: what taking it lets go of).
+ */
+export function pickupText(s: Soldier, item: string): string {
+  const name = ITEMS.get(item).name;
+  const out = letGoFor(s, item);
+  return out ? `[E] Replace ${ITEMS.get(out.def).name} with ${name}` : `[E] Pick up ${name}`;
 }
 
 /** What the HUD calls mode `index` of `def` (the chip, the callout): its label, else its id capitalised ("burst" → "Burst"). */

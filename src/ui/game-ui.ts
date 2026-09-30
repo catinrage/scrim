@@ -32,7 +32,7 @@ import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
 import { modeHudOf } from "../client/looks/mode-huds";
 import { respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
@@ -487,7 +487,8 @@ export class GameUi {
   }
 
   /**
-   * "[E] Pick up Longshot" when E would take a weapon: the sim's own rule for what E reaches (sim/world/interact.ts);
+   * "[E] Pick up Longshot" when E would take a weapon — "[E] Replace AK-47 with Longshot" when its slot is full (E
+   * swaps them; with the slot empty, walking over it picks it up) —: the sim's own rule for what E reaches (sim/world/interact.ts);
    * "[E] Man the M2" near a gun it may man, how to leave it while it mans one (ui/seat-hud.ts).
    */
   private pickupHint(ctx: ClientContext, me: Soldier): string {
@@ -497,7 +498,7 @@ export class GameUi {
     if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
-    return e?.kind === PICKUP.id ? `[E] Pick up ${ITEMS.get((e as PickupEntity).item.def).name}` : "";
+    return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 
   /** A gamepad in a menu: d-pad moves, A presses, B backs out. */

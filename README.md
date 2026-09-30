@@ -37,7 +37,7 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
 | `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
-| `E` / `G` | Pick up a weapon (floor or rack) / drop the one in hand |
+| Walking over a weapon / `E` / `G` | A weapon on the floor whose slot you have empty is picked up as you walk over it (as in CS; into its slot, raised only if you hold nothing or a blade) / `E` picks up the weapon by you or on a rack — with its slot full the hint says "Replace … with …", and the old one is left where the new one lay / drop the one in hand |
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
 | `E` at a drone station, or `6` → the drone kit + hold left click | Fly a quadcopter (your soldier kneels over the controller where it is, exposed): the screen is its camera's feed. `W A S D` fly it, the mouse turns it and looks ahead, the wheel changes its height, left click drops a grenade where the reticle shows; `E` (or `6`) hands control back and it flies home to land. `E` by a drone that landed picks it up |
 | Left click on a drone overhead | With the pointer on an enemy drone (a red ring), rounds go up to it |
