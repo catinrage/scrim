@@ -49,7 +49,11 @@ export const RIOT_SHIELD_LOOK: ItemLook = {
   fire: "shield",
   swing: "bash",
   toggle: "shield",
-  channel: { label: "Raising the shield", off: "Lowering the shield" },
+  // What a swing into each stance is called, should the dial show one (a flick: it does not, ui/channel-bar.ts).
+  modes: [
+    { mode: "front", channel: "Bringing the shield up" },
+    { mode: "aside", channel: "Swinging the shield aside" },
+  ],
   shield: { marks: ["shield-splat", "shield-crack"], sparks: 7, shards: [0.62, 0.72, 0.8] },
   sound: { draw: "rifle", clatter: 1.2, swing: "bash", toggle: "shield", block: "shield" },
   icon: "riot-shield",

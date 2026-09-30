@@ -20,7 +20,7 @@ import { PICKUP, type PickupEntity } from "../sim/drops";
 import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
-import { held, heldDef } from "../sim/items/inventory";
+import { wielded, wieldedDef } from "../sim/items/inventory";
 import { aimedOf, spreadCone } from "../sim/items/spread";
 import type { Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
@@ -199,11 +199,12 @@ export class GameUi {
     this.gpu.update(frame.realDt, ctx.settings.showStats);
     const me = ctx.sim.soldier(ctx.localId);
     if (me) {
+      this.callout.watch(me);
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
       const cone = seatedCone(ctx.sim, me) ?? spreadCone(me);
       const view = ctx.camera.view();
       // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer.
-      const hip = showsHipRing(aimedOf(heldDef(me), held(me))?.spread, me.scope);
+      const hip = showsHipRing(aimedOf(wieldedDef(me), wielded(me))?.spread, me.scope);
       this.crosshair.tick(frame.realDt, spreadPixels(cone, dist, view, this.viewH, AIM_HEIGHT), hipRingPixels(hip, cone, dist, view, this.viewH, AIM_HEIGHT));
     }
     if (this.controlsDue) {

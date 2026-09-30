@@ -327,7 +327,7 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "dig", amount: e.time, gain: e.soldierId === w.localId ? 0.8 : 1 });
       return;
     }
-    // A suppressor's thread turning under the hand while the toggle's channel runs; a riot shield coming up off the back.
+    // A suppressor's thread turning under the hand while the toggle's channel runs; a riot shield swung round (its straps).
     const style = e.what === "toggle" ? lookOf(e.item)?.sound.toggle : undefined;
     if (style === "suppressor") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
     else if (style === "shield") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "shield" });
@@ -339,7 +339,7 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${wear}-${e.on ? "on" : "off"}` });
       return;
     }
-    // Done: a selector's click, or the can seated (or off its last thread); a shield's grip taken is its raise's.
+    // Done: a selector's click, or the can seated (or off its last thread); a shield's swing is heard as it starts.
     const sound = lookOf(e.item)?.sound.toggle;
     if (sound && sound !== "shield") atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: sound === "selector" ? "click" : "seat" });
   },

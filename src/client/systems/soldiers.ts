@@ -33,7 +33,8 @@ import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
 import { blindness } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
-import { held } from "../../sim/items/inventory";
+import { ITEMS } from "../../sim/content";
+import { held, wielded } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
@@ -112,10 +113,18 @@ export interface SoldierStats {
   flashlights: number;
 }
 
-/** The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands). */
+/**
+ * The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands) —
+ * with a riot shield in hand, the pistol held with it (the shield is the shields system's, on the off arm).
+ */
 function inHands(s: Soldier): ItemId | null {
-  const it = held(s);
+  const it = wielded(s);
   return it && lookOf(it.def) ? it.def : null;
+}
+
+/** A switch's item as the rig draws it: a shield's, the pistol held with it (null: the shield alone, empty hands). */
+function drawnFor(s: Soldier | undefined, id: ItemId): ItemId | null {
+  return ITEMS.find(id)?.shield ? (s ? inHands(s) : null) : id;
 }
 
 /** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
@@ -203,7 +212,12 @@ export function soldierSystem(): ClientSystem {
       barrels.onShot(e, soldier(e.soldierId));
     });
     on("reload", (e) => bodies.get(e.soldierId)?.rig.onReload(t(), e.weapon, e.stage));
-    on("switch", (e) => bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from, e.to, e.drawTime));
+    on("switch", (e) => {
+      // To (or from) a riot shield: the rig draws the pistol held with it (the plate swings round on its own).
+      const s = soldier(e.soldierId);
+      const to = drawnFor(s, e.to);
+      if (to !== null) bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from === null ? null : drawnFor(s, e.from), to, e.drawTime);
+    });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
@@ -319,7 +333,7 @@ export function soldierSystem(): ClientSystem {
       const up = s.alive || !b.rig.dead;
       if (s.alive) {
         b.hand = inHands(s);
-        b.mode = held(s)?.mode ?? 0;
+        b.mode = wielded(s)?.mode ?? 0;
       }
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
@@ -350,9 +364,10 @@ export function soldierSystem(): ClientSystem {
         mount: seated,
         sway: up ? swayOf(s) : 0,
         // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
-        empty: s.alive && s.reloadStage === "idle" && (held(s)?.mag ?? 1) === 0,
+        empty: s.alive && s.reloadStage === "idle" && (wielded(s)?.mag ?? 1) === 0,
         shield: stepMeleeRig(b.melee, s).shield,
         shake: b.melee.shake,
+        shieldTurn: b.melee.turn,
       });
       publishPose(s.id, pose);
       b.shown = pose;

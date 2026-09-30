@@ -8,7 +8,7 @@
 import { lookOf, type IconId } from "../client/looks";
 import type { VitalsOf, VitalsView } from "../client/shown-vitals";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, handCategory, held, heldDef, inCategory, owns, type Carrier } from "../sim/items/inventory";
+import { categoryAt, HANDS, handCategory, held, heldDef, inCategory, owns, wieldedDef, type Carrier } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
@@ -127,7 +127,7 @@ export function modeLabel(s: Carrier): string {
 /** Progress 0..1 of the reload in progress (-1 when idle). */
 export function reloadProgress(s: Soldier): number {
   if (s.reloadStage === "idle") return -1;
-  const def = heldDef(s);
+  const def = wieldedDef(s);
   const reload = reloadOf(def);
   if (reload.kind === "shell") {
     const item = heldItem(s);
@@ -186,11 +186,13 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
 
 export function hudModel(s: Soldier, rules: SimRules): HudModel {
   const def = heldDef(s);
+  // What the hands fire — what is in hand, or the pistol held with a riot shield: its magazine, reload, heat, spin.
+  const gun = wieldedDef(s);
   const item = heldItem(s);
   // A gun with a magazine — reloaded, or one that refills by itself (sim/items/regen.ts).
-  const hasAmmo = !!item && def.ammo !== undefined;
+  const hasAmmo = !!item && gun.ammo !== undefined;
   const mag = hasAmmo ? item.mag : 0;
-  const magSize = def.ammo?.magazine ?? 0;
+  const magSize = gun.ammo?.magazine ?? 0;
   const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
   return {
     alive: s.alive,
@@ -199,15 +201,15 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     hpFill: clamp01(s.hp / MAX_HP),
     armourFill: clamp01(s.armour / MAX_ARMOUR),
     weapon: heldIcon(s),
-    // The mode it is in has a chip of its own after the name (`mode`).
-    weaponName: def.name,
+    // The mode it is in has a chip of its own after the name (`mode`). A shield names the pistol it is held with.
+    weaponName: gun !== def && gun !== HANDS ? `${def.name} + ${gun.name}` : def.name,
     slot: handCategory(s),
     hasAmmo,
     mag,
     magSize,
     reserve,
     // A cell that charges itself and never reloads (the portal gun's): no reload to ask for.
-    ammo: def.ammo?.regen !== undefined && def.ammo.reload.kind === "none" ? "ok" : ammoState(mag, magSize, reserve, hasAmmo),
+    ammo: gun.ammo?.regen !== undefined && gun.ammo.reload.kind === "none" ? "ok" : ammoState(mag, magSize, reserve, hasAmmo),
     reload: reloadProgress(s),
     strip: stripOf(s, rules),
     belts: beltsOf(s, rules),
@@ -215,10 +217,10 @@ export function hudModel(s: Soldier, rules: SimRules): HudModel {
     nextKey: beltKey(s),
     scoped: s.scope > 0,
     crouch: s.alive ? s.crouch : 0,
-    heat: item && def.heat ? item.heat : -1,
+    heat: item && gun.heat ? item.heat : -1,
     overheated: !!item && item.locked,
     mode: modeLabel(s),
-    spin: item && def.spin ? item.spin : -1,
+    spin: item && gun.spin ? item.spin : -1,
   };
 }
 

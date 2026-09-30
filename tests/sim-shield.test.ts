@@ -1,32 +1,48 @@
 /**
- * The riot shield in the sim (content/melee.ts; sim/melee/shield-plate.ts, shield.ts, gadget.ts): the plate in the
- * shot line — its arc and its heights, standing and crouched —, what it lets through from the flanks, under it and in
- * a blast, the hands it rises with, the bash, its breaking, its bearer's speed, bots behind it, determinism.
+ * The riot shield in the sim (content/melee.ts; sim/melee/shield-plate.ts, shield.ts, shield-hands.ts): a primary held
+ * with the sidearm; right click swings it between its stances — in front, aside — and the plate's arcs and heights in
+ * each; what the pistol may do in each; the bash on V in both; the shield on the back when anything else is in hand;
+ * what gets past it; its breaking; speed; bots behind it; determinism.
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { applyDamage } from "../src/sim/damage/damage";
 import { statusAmount } from "../src/sim/damage/status";
-import { held } from "../src/sim/items/inventory";
-import type { BlockDef } from "../src/sim/items/types";
-import { raisedShield, shieldOf } from "../src/sim/melee/shield-plate";
+import { handCategory, held, wielded } from "../src/sim/items/inventory";
+import type { PlateStance } from "../src/sim/items/types";
+import { shieldInHand, shieldOf, stanceOf } from "../src/sim/melee/shield-plate";
 import { maxSpeed } from "../src/sim/soldiers";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
-import { weaponChoice, armoury } from "../src/sim/bot-arms";
+import { armoury, weaponChoice } from "../src/sim/bot-arms";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { pickups } from "./world-fixtures";
 
 const SHIELD = ITEMS.get("riot-shield");
-const PLATE = SHIELD.worn!.passive.block as BlockDef;
+const PLATE = SHIELD.shield!.plate;
+const FRONT = SHIELD.modes![0]!.plate as PlateStance;
+const ASIDE = SHIELD.modes![1]!.plate as PlateStance;
+const BACK = SHIELD.shield!.back;
+const SWING = (SHIELD.alt as { time: number }).time;
+/** Ticks a stance swing takes, and a couple over. */
+const SWING_TICKS = Math.ceil(SWING * 64) + 2;
+const SIDEARM = 1;
+const PRIMARY = 0;
 
-/** A bearer at (20.5, 4.5) facing `facing` with the shield up and a sidearm in hand, a shooter at (dx, dy) from him. */
-function stand(facing: number, dx: number, dy: number, gun = "carbine") {
+/** Give `s` the shield (it takes the primary slot and comes up) with `pistol` as its sidearm; drawn, in stance `stance` (0 in front, 1 aside). */
+function shieldUp(sim: Sim, s: Soldier, pistol = "p2000", stance = 0): void {
+  arm(sim, s, pistol);
+  sim.give(s.id, "riot-shield");
+  s.drawTimer = 0;
+  shieldOf(s)!.mode = stance;
+}
+
+/** A bearer at (20.5, 4.5) facing `facing`, the shield in hand in `stance`, and a shooter at (dx, dy) from him with `gun`. */
+function stand(facing: number, dx: number, dy: number, gun = "carbine", stance = 0) {
   const sim = rangeSim();
   const bearer = addAt(sim, 20.5, 4.5, { team: 1, aim: facing });
-  sim.give(bearer.id, "riot-shield");
-  arm(sim, bearer, "p2000");
-  bearer.drawTimer = 0;
+  shieldUp(sim, bearer, "p2000", stance);
   const shooter = addAt(sim, 20.5 + dx, 4.5 + dy, { aim: Math.atan2(-dy, -dx) });
   arm(sim, shooter, gun);
   shooter.drawTimer = 0;
@@ -45,37 +61,92 @@ function fire(sim: Sim, shooter: Soldier, bearer: Soldier, aimZ?: number) {
   );
 }
 
-describe("the plate in the shot line", () => {
-  test("a round from the front stops on the plate: no hit, a block where its line met it, the plate worn down", () => {
+/** One tap of `buttons` by `s` (facing as it does), then `ticks` more ticks with nothing pressed. */
+const tap = (sim: Sim, s: Soldier, buttons: number, ticks = 4) => runTicks(sim, ticks + 1, (i) => new Map([[s.id, cmd({ aimAngle: s.aim, buttons: i === 0 ? buttons : 0 })]]));
+
+/** Did a round from `off` rad off the bearer's facing (3.5 m out) stop on his plate (1) or hit him (0)? */
+function blockedFrom(off: number, stance: number, facing = 0): number {
+  const { sim, bearer, shooter } = stand(facing, Math.cos(facing + off) * 3.5, Math.sin(facing + off) * 3.5, "carbine", stance);
+  const log = fire(sim, shooter, bearer);
+  expect(of(log, "block").length + of(log, "hit").length).toBe(1);
+  return of(log, "block").length;
+}
+
+describe("a primary, with the sidearm", () => {
+  test("given, it takes the primary slot (the rifle drops) and comes up with the sidearm in the other hand", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 20.5, 4.5);
+    sim.give(s.id, "riot-shield");
+    expect(held(s)!.def).toBe("riot-shield");
+    expect(handCategory(s)).toBe(PRIMARY);
+    expect(s.items.some((it) => it.def === "carbine")).toBe(false);
+    expect(pickups(sim).some((d) => d.item.def === "carbine")).toBe(true);
+    // The hands fire the sidearm: the one in the secondary slot.
+    expect(ITEMS.get(wielded(s)!.def).category).toBe("secondary");
+  });
+
+  test("key 2 holds the pistol alone and slings the shield on the back; key 1 brings it round again", () => {
+    const { sim, bearer } = stand(0, -8, 0);
+    runTicks(sim, 2, () => new Map([[bearer.id, cmd({ slot: SIDEARM })]]));
+    expect(ITEMS.get(held(bearer)!.def).category).toBe("secondary");
+    expect(shieldInHand(bearer)).toBeNull();
+    expect(stanceOf(bearer, shieldOf(bearer)!)).toBe(BACK);
+    hold(sim, bearer.id, cmd({ slot: PRIMARY }), SHIELD.drawTime + 0.05);
+    expect(held(bearer)!.def).toBe("riot-shield");
+    expect(stanceOf(bearer, shieldOf(bearer)!)).toBe(FRONT);
+  });
+
+  test("a rifle taken up swaps it out, as any primary: it lies on the floor with what is left of its plate", () => {
     const { sim, bearer, shooter } = stand(Math.PI, -8, 0);
+    fire(sim, shooter, bearer);
+    const left = shieldOf(bearer)!.mag;
+    expect(left).toBeLessThan(PLATE.hp!);
+    sim.give(bearer.id, "carbine");
+    expect(shieldOf(bearer)).toBeNull();
+    expect(held(bearer)!.def).toBe("carbine");
+    expect(pickups(sim).find((d) => d.item.def === "riot-shield")?.item.mag).toBe(left);
+  });
+
+  test("with no sidearm it is the shield alone: Fire bashes, and nothing is fired", () => {
+    const { sim, bearer, shooter } = stand(Math.PI, -1.1, 0);
+    bearer.items = bearer.items.filter((it) => ITEMS.get(it.def).category !== "secondary");
+    expect(wielded(bearer)).toBeNull();
+    const log = tap(sim, bearer, BUTTON.Fire);
+    expect(of(log, "shot")).toHaveLength(0);
+    expect(of(log, "melee").map((e) => e.item)).toEqual(["riot-shield"]);
+    expect(of(log, "hit")[0]?.targetId).toBe(shooter.id);
+  });
+});
+
+describe("right click: in front, aside", () => {
+  test("Alt swings it aside over its 0.3 s (the hands busy), and back; each change a mode the HUD names", () => {
+    const { sim, bearer } = stand(0, -8, 0);
     const shield = shieldOf(bearer)!;
-    const log = fire(sim, shooter, bearer);
-    expect(of(log, "hit")).toHaveLength(0);
-    const b = of(log, "block")[0]!;
-    expect(b).toMatchObject({ soldierId: bearer.id, attackerId: shooter.id, item: "riot-shield", source: "carbine", damageType: "bullet", broke: false });
-    expect(b.x).toBeCloseTo(bearer.x - PLATE.reach!, 2);
-    expect(b.nx).toBeCloseTo(-1, 2);
-    expect(shield.mag).toBe(PLATE.hp! - b.damage);
-    expect(b.hpLeft).toBe(shield.mag);
-    // The tracer ends on the plate.
-    expect(of(log, "bullet")[0]!.x1).toBeCloseTo(b.x, 9);
-    expect(bearer.hp).toBe(100);
+    const log = tap(sim, bearer, BUTTON.Alt, SWING_TICKS);
+    expect(of(log, "busy")[0]).toMatchObject({ what: "toggle", item: "riot-shield", state: "start" });
+    expect(of(log, "toggle")[0]).toMatchObject({ item: "riot-shield", what: "mode", mode: 1 });
+    expect(shield.mode).toBe(1);
+    expect(stanceOf(bearer, shield)).toBe(ASIDE);
+    // Still in front until the swing is done.
+    const back = runTicks(sim, 3, (i) => new Map([[bearer.id, cmd({ buttons: i === 0 ? BUTTON.Alt : 0 })]]));
+    expect(of(back, "toggle")).toHaveLength(0);
+    expect(stanceOf(bearer, shield)).toBe(ASIDE);
+    runTicks(sim, SWING_TICKS, () => new Map([[bearer.id, cmd({})]]));
+    expect(shield.mode).toBe(0);
+    expect(SHIELD.modes!.map((m) => m.label)).toEqual(["Shield up", "Shield aside"]);
   });
 
-  test("it covers 55° either side of the facing: a round from 45° off stops, one from 70° off (the flank) hits", () => {
-    for (const [off, blocked] of [
-      [0.785, true],
-      [-0.785, true],
-      [1.22, false],
-      [Math.PI, false],
-    ] as const) {
-      const { sim, bearer, shooter } = stand(0, Math.cos(off) * 3.5, Math.sin(off) * 3.5);
-      const log = fire(sim, shooter, bearer);
-      expect({ off, blocks: of(log, "block").length, hits: of(log, "hit").length }).toEqual({ off, blocks: blocked ? 1 : 0, hits: blocked ? 0 : 1 });
-    }
+  test("in front it covers 55° either side of the facing: 45° off stops, 70° off (the flank) and behind hit", () => {
+    expect([0.785, -0.785, 0, 1.22, -1.22, Math.PI].map((off) => blockedFrom(off, 0))).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(FRONT.arc).toBeCloseTo(0.96, 6);
   });
 
-  test("standing, its bottom edge is at the shins: a round aimed under it hits; crouched it rests on the floor and covers all", () => {
+  test("aside it covers only the left flank, a little: the front and the right are open", () => {
+    // Left of the facing is − in the aim's sense (y down): 80° to the left stops, the front and 80° right hit.
+    expect([-1.4, -1.1, 0, 0.6, 1.4, Math.PI].map((off) => blockedFrom(off, 1))).toEqual([1, 1, 0, 0, 0, 0]);
+  });
+
+  test("in front, standing, its bottom edge is at the shins: a round aimed under it hits; crouched it covers all", () => {
     const low = stand(Math.PI, -6, 0);
     const log = fire(low.sim, low.shooter, low.bearer, 0.05);
     expect(of(log, "block")).toHaveLength(0);
@@ -84,8 +155,7 @@ describe("the plate in the shot line", () => {
     crouched.bearer.crouch = 1;
     const log2 = fire(crouched.sim, crouched.shooter, crouched.bearer, 0.05);
     expect(of(log2, "hit")).toHaveLength(0);
-    expect(of(log2, "block")[0]!.z).toBeLessThan(PLATE.low!);
-    // Chest to chest — standing or crouched — always on the plate.
+    expect(of(log2, "block")[0]!.z).toBeLessThan(FRONT.low);
     for (const c of [0, 1]) {
       const t = stand(Math.PI, -6, 0);
       t.bearer.crouch = c;
@@ -93,25 +163,115 @@ describe("the plate in the shot line", () => {
     }
   });
 
-  test("every pellet of a shotgun's shell stops on it", () => {
+  test("every pellet of a shotgun's shell stops on it; it never stops its own bearer's rounds", () => {
     const { sim, bearer, shooter } = stand(Math.PI, -5, 0, "nova");
     const log = fire(sim, shooter, bearer);
     expect(of(log, "hit")).toHaveLength(0);
     expect(of(log, "block").length).toBe((ITEMS.get("nova").fire as { pellets: number }).pellets);
+    const own = stand(Math.PI, -8, 0, "carbine", 1);
+    const back = tap(own.sim, own.bearer, BUTTON.Fire, 0);
+    expect(of(back, "block")).toHaveLength(0);
+    expect(of(back, "hit")[0]?.targetId).toBe(own.shooter.id);
+  });
+});
+
+describe("the pistol behind it", () => {
+  test("in front the pistol stays quiet (R still reloads it); aside it fires as ever", () => {
+    const front = stand(Math.PI, -8, 0);
+    expect(of(tap(front.sim, front.bearer, BUTTON.Fire), "shot")).toHaveLength(0);
+    const pistol = wielded(front.bearer)!;
+    pistol.mag = 3;
+    const reload = tap(front.sim, front.bearer, BUTTON.Reload, 2);
+    expect(of(reload, "reload")[0]).toMatchObject({ weapon: "p2000", stage: "start" });
+    const aside = stand(Math.PI, -8, 0, "carbine", 1);
+    const log = tap(aside.sim, aside.bearer, BUTTON.Fire);
+    expect(of(log, "shot").map((e) => e.weapon)).toEqual(["p2000"]);
+    expect(of(log, "hit")[0]?.targetId).toBe(aside.shooter.id);
   });
 
-  test("it does not stop its own bearer's rounds, and a dead bearer's is down", () => {
-    const { sim, bearer, shooter } = stand(Math.PI, -8, 0);
-    const back = runTicks(sim, 1, () => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: BUTTON.Fire })]]));
-    expect(of(back, "block")).toHaveLength(0);
-    expect(of(back, "hit")[0]?.targetId).toBe(shooter.id);
-    bearer.alive = false;
-    expect(raisedShield(bearer)).toBeNull();
+  test("with the shield in hand right click is the shield's: the Glock's selector does not move", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 20.5, 4.5);
+    shieldUp(sim, s, "glock-18");
+    const log = tap(sim, s, BUTTON.Alt, SWING_TICKS);
+    expect(of(log, "toggle").map((e) => e.item)).toEqual(["riot-shield"]);
+    expect(wielded(s)!.mode).toBe(0);
+  });
+
+  test("held alone (key 2) the pistol's own Alt works: the Glock's burst, the USP-S's suppressor", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 20.5, 4.5);
+    shieldUp(sim, s, "glock-18");
+    hold(sim, s.id, cmd({ slot: SIDEARM }), 0.6);
+    expect(held(s)!.def).toBe("glock-18");
+    const log = tap(sim, s, BUTTON.Alt);
+    expect(of(log, "toggle")[0]).toMatchObject({ item: "glock-18", what: "mode", mode: 1 });
+    expect(of(log, "melee")).toHaveLength(0);
+    const usp = rangeSim();
+    const u = addAt(usp, 20.5, 4.5);
+    shieldUp(usp, u, "usp-s");
+    hold(usp, u.id, cmd({ slot: SIDEARM }), 0.6);
+    const screw = (ITEMS.get("usp-s").alt as { time: number }).time;
+    const log2 = tap(usp, u, BUTTON.Alt, Math.ceil(screw * 64) + 4);
+    expect(of(log2, "busy")[0]).toMatchObject({ what: "toggle", item: "usp-s", state: "start" });
+    expect(held(u)!.mode).toBe(1);
+  });
+});
+
+describe("V bashes", () => {
+  test("in front and aside: the one before it struck, shoved back and dazed; the next bash waits a second", () => {
+    for (const stance of [0, 1]) {
+      const { sim, bearer, shooter } = stand(Math.PI, -1.1, 0, "carbine", stance);
+      const log = runTicks(sim, 30, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 || i === 10 ? BUTTON.Gadget : 0 })]]));
+      expect({ stance, bashes: of(log, "melee").map((e) => e.item) }).toEqual({ stance, bashes: ["riot-shield"] });
+      expect(of(log, "melee")[0]).toMatchObject({ soldierId: bearer.id, heavy: true });
+      expect(of(log, "hit")[0]).toMatchObject({ targetId: shooter.id, source: "riot-shield" });
+      expect(statusAmount(shooter, "dazed")).toBeGreaterThan(0);
+      expect(shooter.x).toBeLessThan(20.5 - 1.1 - 0.3);
+    }
+  });
+
+  test("whatever pistol it is held with — the Glock, the Deagle — and with none: the user's case", () => {
+    for (const pistol of ["glock-18", "deagle", "usp-s", null]) {
+      const sim = rangeSim();
+      const s = addAt(sim, 20.5, 4.5, { aim: 0 });
+      shieldUp(sim, s, pistol ?? "p2000");
+      if (pistol === null) s.items = s.items.filter((it) => ITEMS.get(it.def).category !== "secondary");
+      const log = tap(sim, s, BUTTON.Gadget);
+      expect({ pistol, bash: of(log, "melee").map((e) => e.item) }).toEqual({ pistol, bash: ["riot-shield"] });
+    }
+  });
+
+  test("with the shield on the back V does not bash", () => {
+    const { sim, bearer } = stand(0, -8, 0);
+    hold(sim, bearer.id, cmd({ slot: SIDEARM }), 0.6);
+    expect(of(tap(sim, bearer, BUTTON.Gadget), "melee")).toHaveLength(0);
+  });
+});
+
+describe("on the back", () => {
+  test("anything else in hand, it rides on the back: a round from behind stops on it, one from the front hits", () => {
+    for (const [from, blocked] of [
+      [Math.PI, 1],
+      [0, 0],
+    ] as const) {
+      const { sim, bearer, shooter } = stand(0, Math.cos(from) * 5, Math.sin(from) * 5);
+      runTicks(sim, 2, () => new Map([[bearer.id, cmd({ aimAngle: 0, slot: SIDEARM })]]));
+      const log = fire(sim, shooter, bearer);
+      expect({ from, blocks: of(log, "block").length, hits: of(log, "hit").length }).toEqual({ from, blocks: blocked, hits: 1 - blocked });
+    }
+    expect(BACK.at).toBeCloseTo(Math.PI, 6);
+  });
+
+  test("it is on the back until drawn round: a round from the front while it comes up still hits", () => {
+    const { sim, bearer, shooter } = stand(0, 6, 0);
+    bearer.drawTimer = SHIELD.drawTime;
+    expect(of(fire(sim, shooter, bearer), "hit")).toHaveLength(1);
   });
 });
 
 describe("what gets past it", () => {
-  test("a blade from the front lands on the plate; from behind it cuts", () => {
+  test("a blade from where the plate stands lands on it; from behind a shield in front it cuts", () => {
     const front = stand(Math.PI, -1, 0, "machete");
     const log = runTicks(front.sim, 1, () => new Map([[front.shooter.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire })]]));
     expect(of(log, "hit")).toHaveLength(0);
@@ -122,7 +282,7 @@ describe("what gets past it", () => {
     expect(of(log2, "hit")).toHaveLength(1);
   });
 
-  test("a blast from the front reaches the body at 40 %; from the side whole", () => {
+  test("a blast from where the plate stands reaches the body at 40 %; from an open side whole", () => {
     const blast = (facing: number): number => {
       const { sim, bearer } = stand(facing, -8, 0);
       const info = { attackerId: -1, source: "he", damage: 80, angle: 0, x: bearer.x, y: bearer.y, z: 1, type: "explosive", penetration: 0, byId: -1, fromAbove: false };
@@ -134,97 +294,21 @@ describe("what gets past it", () => {
   });
 });
 
-describe("the hands it rises with", () => {
-  test("up with a pistol, a blade or nothing; down with a rifle, a heavy weapon, a grenade or a chainsaw (both hands)", () => {
-    const { sim, bearer } = stand(0, -8, 0);
-    const up = (item: string | null): boolean => {
-      if (item === null) bearer.hand = -1;
-      else arm(sim, bearer, item);
-      return raisedShield(bearer) !== null;
-    };
-    expect([up("p2000"), up("knife"), up("machete"), up(null)]).toEqual([true, true, true, true]);
-    expect([up("carbine"), up("he"), up("chainsaw")]).toEqual([false, false, false]);
-  });
-
-  test("raised, its bearer is slower (80 %); lowered, only its weight counts", () => {
-    const { sim, bearer } = stand(0, -8, 0);
-    const up = maxSpeed(bearer, false);
-    arm(sim, bearer, "knife");
-    const knifeUp = maxSpeed(bearer, false);
-    expect(up).toBeCloseTo(ITEMS.get("p2000").runSpeed * 0.8 * loadOf(bearer), 6);
-    expect(knifeUp).toBeCloseTo(ITEMS.get("knife").runSpeed * 0.8 * loadOf(bearer), 6);
-  });
-});
-
 /** The load factor (sim/items/weight.ts) of what `s` carries. */
 function loadOf(s: Soldier): number {
   const kg = s.items.reduce((sum, it) => sum + ITEMS.get(it.def).weight * Math.max(1, it.count), 0);
   return Math.min(1, Math.max(0.6, 1 - 0.025 * Math.max(0, kg - 8)));
 }
 
-describe("the gadget", () => {
-  test("V bashes with it up: the one in front is struck, shoved back and dazed; the next bash waits a second", () => {
-    const { sim, bearer, shooter } = stand(Math.PI, -1.1, 0);
-    const log = runTicks(sim, 30, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 || i === 10 ? BUTTON.Gadget : 0 })]]));
-    expect(of(log, "melee")).toHaveLength(1);
-    expect(of(log, "melee")[0]).toMatchObject({ soldierId: bearer.id, item: "riot-shield", heavy: true });
-    expect(of(log, "hit")[0]).toMatchObject({ targetId: shooter.id, source: "riot-shield" });
-    expect(statusAmount(shooter, "dazed")).toBeGreaterThan(0);
-    expect(shooter.x).toBeLessThan(20.5 - 1.1 - 0.3);
-  });
-
-  test("Alt bashes too while it is up with a pistol that has no Alt of its own (a P250, a Desert Eagle)", () => {
-    for (const pistol of ["p250", "deagle"]) {
-      const { sim, bearer, shooter } = stand(Math.PI, -1.1, 0);
-      arm(sim, bearer, pistol);
-      bearer.drawTimer = 0;
-      const log = runTicks(sim, 10, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
-      expect({ pistol, bash: of(log, "melee").map((e) => e.item) }).toEqual({ pistol, bash: ["riot-shield"] });
-      expect(of(log, "hit")[0]?.targetId).toBe(shooter.id);
-    }
-  });
-
-  test("a pistol's own Alt stays its own with the shield up — the Glock's selector, the USP-S's suppressor; V still bashes", () => {
-    const glock = stand(Math.PI, -1.1, 0);
-    arm(glock.sim, glock.bearer, "glock-18");
-    glock.bearer.drawTimer = 0;
-    const log = runTicks(glock.sim, 10, (i) => new Map([[glock.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
-    expect(of(log, "melee")).toHaveLength(0);
-    expect(of(log, "toggle")[0]).toMatchObject({ item: "glock-18", what: "mode", mode: 1 });
-    expect(held(glock.bearer)!.mode).toBe(1);
-    const bash = runTicks(glock.sim, 10, (i) => new Map([[glock.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Gadget : 0 })]]));
-    expect(of(bash, "melee").map((e) => e.item)).toEqual(["riot-shield"]);
-    const usp = stand(Math.PI, -1.1, 0);
-    arm(usp.sim, usp.bearer, "usp-s");
-    usp.bearer.drawTimer = 0;
-    // Its screw-off channel runs its time (the USP-S's toggle), then the mode has changed.
-    const screw = (ITEMS.get("usp-s").alt as { time: number }).time;
-    const log2 = runTicks(usp.sim, Math.ceil(screw * 64) + 4, (i) => new Map([[usp.bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
-    expect(of(log2, "melee")).toHaveLength(0);
-    expect(of(log2, "busy")[0]).toMatchObject({ what: "toggle", item: "usp-s", state: "start" });
-    expect(held(usp.bearer)!.mode).toBe(1);
-  });
-
-  test("a blade keeps its Alt too: the knife stabs, the machete chops, with the shield up", () => {
-    const { sim, bearer } = stand(Math.PI, -1.1, 0);
-    arm(sim, bearer, "knife");
-    bearer.drawTimer = 0;
-    const log = runTicks(sim, 4, (i) => new Map([[bearer.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Alt : 0 })]]));
-    expect(of(log, "melee")[0]).toMatchObject({ item: "knife", heavy: true });
-  });
-
-  test("V brings a shield that is down up over its toggle time; with a rifle in hand it stays down", () => {
+describe("its bearer's pace", () => {
+  test("in front 80 %, aside 95 %; on the back only its weight counts", () => {
     const { sim, bearer } = stand(0, -8, 0);
-    const shield = shieldOf(bearer)!;
-    shield.on = false;
-    expect(raisedShield(bearer)).toBeNull();
-    const log = hold(sim, bearer.id, cmd({ buttons: BUTTON.Gadget }), SHIELD.worn!.toggle + 0.05);
-    expect(of(log, "busy")[0]).toMatchObject({ what: "toggle", item: "riot-shield", state: "start" });
-    expect(raisedShield(bearer)).toBe(shield);
-    arm(sim, bearer, "carbine");
-    expect(raisedShield(bearer)).toBeNull();
-    const log2 = runTicks(sim, 5, (i) => new Map([[bearer.id, cmd({ buttons: i === 0 ? BUTTON.Gadget : 0 })]]));
-    expect(of(log2, "melee")).toHaveLength(0);
+    const base = SHIELD.runSpeed * loadOf(bearer);
+    expect(maxSpeed(bearer, false)).toBeCloseTo(base * FRONT.speed!, 6);
+    shieldOf(bearer)!.mode = 1;
+    expect(maxSpeed(bearer, false)).toBeCloseTo(base * ASIDE.speed!, 6);
+    hold(sim, bearer.id, cmd({ slot: SIDEARM }), 0.6);
+    expect(maxSpeed(bearer, false)).toBeCloseTo(ITEMS.get("p2000").runSpeed * loadOf(bearer), 6);
   });
 });
 
@@ -244,7 +328,6 @@ describe("its breaking", () => {
     expect(broke).toBe(true);
     expect(blocks.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(PLATE.hp!);
     expect(shieldOf(bearer)).toBeNull();
-    // Now rounds reach the body (a carbine's first round, true).
     arm(sim, shooter, "carbine");
     shooter.drawTimer = 0;
     hold(sim, shooter.id, cmd({ aimAngle: 0 }), 0.5);
@@ -263,21 +346,36 @@ describe("its breaking", () => {
 });
 
 describe("bots behind it", () => {
-  test("a shield bot fights with its pistol (its rifle would lower the shield) and walks in on its foe", () => {
+  test("a shield bot keeps it in hand, walks in with it in front, and swings it aside to fire its pistol", () => {
     // (God mode spares the human: the fight goes on.)
     const sim = rangeSim({ rules: { godMode: true } });
     const me = addAt(sim, 5.5, 4.5, { aim: 0 });
-    const bot = addAt(sim, 14.5, 4.5, { team: 1, isBot: true, aim: Math.PI, primary: "carbine" });
+    const bot = addAt(sim, 14.5, 4.5, { team: 1, isBot: true, aim: Math.PI });
     sim.give(bot.id, "riot-shield");
-    const arms = armoury(bot, sim.state.rules);
-    const choice = weaponChoice(bot, arms, 13, 0.75);
-    expect(ITEMS.get(bot.items.find((it) => it.uid === choice)!.def).category).toBe("secondary");
-    const log = runTicks(sim, 64 * 4, () => new Map([[me.id, cmd({ aimAngle: 0 })]]));
-    expect(ITEMS.get(held(bot)!.def).category).toBe("secondary");
-    expect(raisedShield(bot)).not.toBeNull();
-    // It fired its pistol as it came, and walked in from 9 m to within a few metres.
-    expect(of(log, "shot").filter((e) => e.soldierId === bot.id).length).toBeGreaterThan(3);
-    expect(Math.hypot(bot.x - me.x, bot.y - me.y)).toBeLessThan(5);
+    expect(weaponChoice(bot, armoury(bot, sim.state.rules), 13, 0.75)).toBe(-1);
+    // The shield's mode as each tick began (by the tick its events are logged at).
+    const stances = new Map<number, number>();
+    const log = runTicks(sim, 64 * 4, () => {
+      stances.set(sim.state.tick + 1, shieldOf(bot)!.mode);
+      return new Map([[me.id, cmd({ aimAngle: 0 })]]);
+    });
+    const shots = of(log, "shot").filter((e) => e.soldierId === bot.id);
+    expect(shots.length).toBeGreaterThan(3);
+    expect(shots.every((e) => ITEMS.get(e.weapon).category === "secondary")).toBe(true);
+    // Every round went with the plate aside.
+    expect(shots.map((e) => stances.get(e.at))).toEqual(shots.map(() => 1));
+    expect(held(bot)!.def).toBe("riot-shield");
+    expect(Math.hypot(bot.x - me.x, bot.y - me.y)).toBeLessThan(6);
+  });
+
+  test("with no one to fight it brings the plate back in front", () => {
+    const sim = rangeSim();
+    const bot = addAt(sim, 14.5, 4.5, { team: 1, isBot: true, aim: Math.PI });
+    sim.give(bot.id, "riot-shield");
+    bot.drawTimer = 0;
+    shieldOf(bot)!.mode = 1;
+    runTicks(sim, 64);
+    expect(shieldOf(bot)!.mode).toBe(0);
   });
 });
 
@@ -285,10 +383,10 @@ describe("determinism", () => {
   test("the same shield fight twice gives the same state, bit for bit", () => {
     const fight = (): number => {
       const { sim, bearer, shooter } = stand(Math.PI, -4, 0.5);
-      runTicks(sim, 240, (i) =>
+      runTicks(sim, 320, (i) =>
         new Map([
           [shooter.id, cmd({ aimAngle: Math.atan2(bearer.y - shooter.y, bearer.x - shooter.x), buttons: i % 3 === 0 ? BUTTON.Fire : 0, moveY: Math.sin(i / 30) })],
-          [bearer.id, cmd({ aimAngle: Math.PI + Math.sin(i / 25), buttons: i % 40 === 0 ? BUTTON.Gadget : i % 7 === 0 ? BUTTON.Fire : 0, moveX: -0.5 })],
+          [bearer.id, cmd({ aimAngle: Math.PI + Math.sin(i / 25), buttons: i % 40 === 0 ? BUTTON.Gadget : i % 55 === 0 ? BUTTON.Alt : i % 7 === 0 ? BUTTON.Fire : 0, moveX: -0.5, slot: i === 200 ? SIDEARM : i === 260 ? PRIMARY : -1 })],
         ]),
       );
       return sim.stateHash();

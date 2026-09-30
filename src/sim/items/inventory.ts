@@ -94,7 +94,7 @@ type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 
 /**
  * A fresh `id`: one of it, a full magazine and its reserve, loaded with its first kind of round (worn with a battery:
- * charged; a riot shield's plate whole — its hit points in `mag`; worn that comes on: on).
+ * charged; a riot shield's plate whole — its hit points in `mag`).
  */
 export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
   const def = ITEMS.get(id);
@@ -103,13 +103,13 @@ export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
     uid: uids.nextItemUid++,
     def: id,
     count,
-    mag: ammo?.magazine ?? def.worn?.passive.battery ?? def.worn?.passive.block?.hp ?? 0,
+    mag: ammo?.magazine ?? def.worn?.passive.battery ?? def.shield?.plate.hp ?? 0,
     reserve: ammo?.reserve ?? 0,
     ammo: ammo?.types[0] ?? "",
     mode: 0,
     heat: 0,
     spin: 0,
-    on: def.worn?.on ?? false,
+    on: false,
     locked: false,
     regen: 0,
   };
@@ -168,6 +168,35 @@ export function heldDef(s: Carrier): ItemDef {
 export function handCategory(s: Carrier): number {
   const it = held(s);
   return it ? categoryIndex(it.def) : NO_ITEM;
+}
+
+/**
+ * What the other hand holds with a shield `def` (its `pair` category's item carried: the sidearm), or null — none
+ * carried, or `def` is no shield.
+ */
+export function pairOf(s: Pick<Soldier, "items">, def: ItemDef): ItemInstance | null {
+  const pair = def.shield?.pair;
+  if (pair === undefined) return null;
+  const index = CATEGORIES.get(pair).index;
+  for (const it of s.items) if (categoryIndex(it.def) === index) return it;
+  return null;
+}
+
+/**
+ * What the hands fight with: what is in hand — or, a shield in hand (the riot shield), what the other hand holds with
+ * it (its pair: the sidearm; null: the shield alone). Its Fire, R, magazine, spread and bot hints are the hands'.
+ */
+export function wielded(s: Carrier): ItemInstance | null {
+  const it = held(s);
+  if (!it) return null;
+  const def = ITEMS.get(it.def);
+  return def.shield ? pairOf(s, def) : it;
+}
+
+/** The definition of what the hands fight with (`wielded`; HANDS when nothing: a shield alone, empty hands). */
+export function wieldedDef(s: Carrier): ItemDef {
+  const it = wielded(s);
+  return it ? ITEMS.get(it.def) : HANDS;
 }
 
 /**
@@ -292,7 +321,7 @@ export function restock(s: Pick<Soldier, "items">): void {
       it.reserve = Math.max(it.reserve, ammo.reserve);
     }
     // A riot shield's plate whole again (Phase 4).
-    const plate = def.worn?.passive.block?.hp;
+    const plate = def.shield?.plate.hp;
     if (plate !== undefined) it.mag = Math.max(it.mag, plate);
     if (it.count < 1) it.count = 1;
   }

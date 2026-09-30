@@ -21,7 +21,7 @@ import type { AmmoUse, ItemDef, ReloadDef } from "./types";
 import { mountOf, ownHands, type Hands, type HandState } from "./wielder";
 import { scopeTo } from "./zoom";
 import type { ReloadStage, SimRules, Soldier } from "../state";
-import { heldDef, type ItemInstance } from "./inventory";
+import { wieldedDef, type ItemInstance } from "./inventory";
 import { TICK_DT } from "../types";
 
 /** Magazine reload stages and their share of the reload time, in order: every magazine's unless it names its own. */
@@ -69,7 +69,7 @@ export function startReload(ctx: SimContext, w: Hands, def: ItemDef): void {
 
 /** Stop a soldier's reload in progress (a switch, a pickup, death). Rounds already loaded stay loaded. */
 export function cancelReload(ctx: SimContext, s: Soldier): void {
-  if (isReloading(s)) stopReload(ctx, ownHands(s), heldDef(s));
+  if (isReloading(s)) stopReload(ctx, ownHands(s), wieldedDef(s));
 }
 
 /** Stop the reload in progress in these hands (a fresh trigger press cuts a shell reload short). */
