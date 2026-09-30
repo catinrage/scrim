@@ -95,9 +95,9 @@ describe("everything under the same mist", () => {
 
   test("lit particles all take it (smoke and flames too); glows scatter and flames dim by what gets through", () => {
     expect(LIT_PARTICLE_FS).toContain("col = fog ? applyFogAt(col, fogAt, vWorld.z) : applyMist(col, vWorld);");
-    // The tracer core and the muzzle flash's star; every fire kind (particle-fire.ts: blast fire, a pool's flames and
-    // fuel, a flare's core) through one line.
-    expect(LIT_PARTICLE_FS.split("outColor = vec4(applyMist(col, vWorld) * a, a);").length - 1).toBe(2);
+    // The tracer core and the muzzle flash's star, a beam's core and a molten spot (the laser rifle); every fire kind
+    // (particle-fire.ts: blast fire, a pool's flames and fuel, a flare's core) through one line.
+    expect(LIT_PARTICLE_FS.split("outColor = vec4(applyMist(col, vWorld) * a, a);").length - 1).toBe(4);
     expect(LIT_PARTICLE_FS).toContain("outColor = vec4(applyMist(f.rgb, vWorld) * f.a, f.a);");
     expect(PARTICLE_VS).toContain("float m = mistTransmit(aPos.xyz);");
     expect(PARTICLE_VS).toContain("vVeil *= m;");

@@ -26,6 +26,7 @@ import type { ItemInstance } from "./inventory";
 import { botPressOf, dryFire, pullTrigger } from "./trigger";
 import type { ItemDef, MeleeAction } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
+import { spendRound } from "./reload";
 
 export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
   kind: "melee",
@@ -82,7 +83,7 @@ function cutOn(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, ac
 
 /** One pulse of a continuous blade: a unit of fuel, and a cut. */
 function cut(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, item: ItemInstance): void {
-  item.mag--;
+  spendRound(ctx.state.rules, item);
   swing(ctx, w, def, action, PULSE);
 }
 

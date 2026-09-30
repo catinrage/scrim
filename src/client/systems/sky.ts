@@ -1,6 +1,8 @@
 /**
  * Sun, sky and environment for the frame (world+light track):
- *  - the time of day from the settings (client/sky.ts turns hours into light);
+ *  - the time of day from the settings (client/sky.ts turns hours into light),
+ *    and the moonlight (the sandbox's: a darker night; night vision's tube
+ *    amplifies it back, post.nvGain, so it shows the world as under a full moon);
  *  - eye adaptation: stepping from the blazing yard under a roof opens the
  *    eye up over about a second (post.exposure; the sky system owns it);
  *  - heat haze over the sunlit sand at noon (up to HAZE_SHOCKS haze shocks).
@@ -9,7 +11,7 @@
 import { damp } from "../../core/math";
 import type { ShockView } from "../../render/frame";
 import type { GameMap } from "../../sim/game-map";
-import { darkness, skyAt, skyExposure } from "../sky";
+import { darkness, moonScale, skyAt, skyExposure } from "../sky";
 import type { ClientSystem } from "../system";
 import { distToRect, viewRect } from "../world-props";
 import { worldStats } from "./world-debug";
@@ -83,7 +85,9 @@ export function skySystem(): ClientSystem {
       else adapt = damp(adapt, target, target > adapt ? ADAPT_TO_DARK : ADAPT_TO_LIGHT, frame.realDt);
     },
     draw(ctx, frame, out) {
-      const sky = skyAt(ctx.settings.timeOfDay, out.sky);
+      const sky = skyAt(ctx.settings.timeOfDay, out.sky, ctx.settings.moonlight);
+      // Night vision amplifies a moonless night back to a full moon's picture (glsl/post.ts nightVision).
+      out.post.nvGain = 1 / moonScale(ctx.settings.timeOfDay, ctx.settings.moonlight);
       const t = frame.time;
       // The wind (sky.windX, windY, gust) is the weather system's: the sim's one wind (systems/weather.ts).
       if (adapt > 0) out.post.exposure = adapt;

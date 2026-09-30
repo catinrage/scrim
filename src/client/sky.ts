@@ -9,6 +9,11 @@
  * linear: golden hour stays a saturated orange, noon stays sand-coloured
  * rather than white, and shadows (lit only by the sky) read violet at golden
  * hour and cool grey at noon. Night is a dim cold moon; lamps carry it.
+ * The sandbox's moonlight (settings.moonlight, 0..1) scales the moon and the
+ * night sky's ambient: at 1 the night is as it always was, at 0 only a faint
+ * starlight (STARLIGHT) is left and lamps, flashlights, fires and flashes
+ * show the world. Only the night keys carry the moon (`moon`), so the day is
+ * untouched and dusk and dawn blend into the darker night.
  * The ground term is the sunlit sand bouncing light back up: it is what makes
  * a wall face in shadow glow warm (floors facing the sky do not see it).
  */
@@ -34,6 +39,8 @@ interface SkyKey {
   heat: number;
   /** Eye adaptation: the exposure the eye settles on out in the open. */
   exposure: number;
+  /** How much of this key's light is the moon's (1 at night, 0 by day): what the moonlight setting scales. */
+  moon: number;
 }
 
 const DEG = Math.PI / 180;
@@ -52,6 +59,7 @@ const NIGHT: Key = {
   softness: 0.05,
   heat: 0,
   exposure: 1.35,
+  moon: 1,
 };
 const GOLDEN: Key = {
   elevation: 22 * DEG,
@@ -63,6 +71,7 @@ const GOLDEN: Key = {
   softness: 0.035,
   heat: 0,
   exposure: 1.0,
+  moon: 0,
 };
 const DUSK: Key = {
   ...GOLDEN,
@@ -83,6 +92,7 @@ const NOON: Key = {
   softness: 0.022,
   heat: 1,
   exposure: 0.88,
+  moon: 0,
 };
 
 const KEYS: readonly SkyKey[] = [
@@ -102,13 +112,29 @@ const KEYS: readonly SkyKey[] = [
 export const TIME_PRESETS = { noon: 12, golden: 18, night: 0 } as const;
 export type TimePreset = keyof typeof TIME_PRESETS;
 
-/** a → b by t, written into `out` (the frame's sky is refilled in place: no garbage per frame). */
-function mix3(out: [number, number, number], a: RGB, b: RGB, t: number): RGB {
-  out[0] = lerp(a[0], b[0], t);
-  out[1] = lerp(a[1], b[1], t);
-  out[2] = lerp(a[2], b[2], t);
+/** a × ka → b × kb by t, written into `out` (the frame's sky is refilled in place: no garbage per frame). */
+function mix3(out: [number, number, number], a: RGB, b: RGB, t: number, ka = 1, kb = 1): RGB {
+  out[0] = lerp(a[0] * ka, b[0] * kb, t);
+  out[1] = lerp(a[1] * ka, b[1] * kb, t);
+  out[2] = lerp(a[2] * ka, b[2] * kb, t);
   return out;
 }
+
+/** The sandbox's moonlight when nobody moves the slider: the night as it always was. */
+export const FULL_MOON = 1;
+/** What is left of the night's light with no moon at all: a faint starlight, so the world is not pure black. */
+export const STARLIGHT = 0.07;
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** The moon's light at the slider's `moonlight` (0..1): squared, so the slider reads evenly (half way looks half as bright). */
+const moonCurve = (moonlight: number): number => clamp01(moonlight) ** 2;
+
+/** The night's light at `moonlight` (0..1) as a share of the full moon's: STARLIGHT at 0, 1 at 1. */
+export const nightLight = (moonlight: number): number => STARLIGHT + (1 - STARLIGHT) * moonCurve(moonlight);
+
+/** The factor a key's light takes at `moonlight`: its moonlit share scaled, the rest (the sun's) untouched. */
+const keyScale = (k: SkyKey, moonlight: number): number => 1 - k.moon * (1 - nightLight(moonlight));
 
 /** Wrap hours into [0, 24). */
 export const wrapHours = (h: number): number => ((h % 24) + 24) % 24;
@@ -131,9 +157,14 @@ function keysAt(hours: number): { a: SkyKey; b: SkyKey; t: number; h: number } {
   return span;
 }
 
-/** Sky for an hour of the day (wraps at 24). Writes into `out` when given. */
-export function skyAt(hours: number, out?: SkyView): SkyView {
+/**
+ * Sky for an hour of the day (wraps at 24). Writes into `out` when given. `moonlight` (0..1, the sandbox's: FULL_MOON
+ * by default) scales the moon and the night sky's ambient; the day's keys are untouched.
+ */
+export function skyAt(hours: number, out?: SkyView, moonlight = FULL_MOON): SkyView {
   const { a, b, t, h } = keysAt(hours);
+  const ka = keyScale(a, moonlight);
+  const kb = keyScale(b, moonlight);
   const el = lerp(a.elevation, b.elevation, t);
   const az = a.azimuth + (((b.azimuth - a.azimuth + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * t;
   const c = Math.cos(el);
@@ -155,9 +186,9 @@ export function skyAt(hours: number, out?: SkyView): SkyView {
   dir[0] = Math.cos(az) * c;
   dir[1] = Math.sin(az) * c;
   dir[2] = Math.sin(el);
-  sky.sunColor = mix3(sky.sunColor as [number, number, number], a.sun, b.sun, t);
-  sky.skyColor = mix3(sky.skyColor as [number, number, number], a.sky, b.sky, t);
-  sky.groundColor = mix3(sky.groundColor as [number, number, number], a.ground, b.ground, t);
+  sky.sunColor = mix3(sky.sunColor as [number, number, number], a.sun, b.sun, t, ka, kb);
+  sky.skyColor = mix3(sky.skyColor as [number, number, number], a.sky, b.sky, t, ka, kb);
+  sky.groundColor = mix3(sky.groundColor as [number, number, number], a.ground, b.ground, t, ka, kb);
   sky.coveredAmbient = lerp(a.covered, b.covered, t);
   sky.sunSoftness = lerp(a.softness, b.softness, t);
   sky.heat = lerp(a.heat, b.heat, t);
@@ -169,6 +200,26 @@ export function skyAt(hours: number, out?: SkyView): SkyView {
 export function skyExposure(hours: number): number {
   const { a, b, t } = keysAt(hours);
   return lerp(a.exposure, b.exposure, t);
+}
+
+/** How much of the light at this hour is the moon's (0 by day .. 1 at night; dusk and dawn between). */
+export function moonShare(hours: number): number {
+  const { a, b, t } = keysAt(hours);
+  return lerp(a.moon, b.moon, t);
+}
+
+/** The share of the full moon's light the scene has at this hour and moonlight (1 by day, or under a full moon). */
+export function moonScale(hours: number, moonlight: number): number {
+  return 1 - moonShare(hours) * (1 - nightLight(moonlight));
+}
+
+/**
+ * How dark the night is beyond what the lamps show (0 by day or under a full moon .. 1 on a moonless night): the
+ * sim's `rules.gloom` (sim/dark-sight.ts: past a short range an unlit soldier is seen only when lit). Linear in the
+ * slider, gentler than the light's curve: a half moon still shows a soldier 10 m off, the darkest night 5 m.
+ */
+export function gloomAt(hours: number, moonlight: number): number {
+  return moonShare(hours) * (1 - clamp01(moonlight));
 }
 
 /** Scratch sky for darkness() and the last hour it was asked for (several systems ask every frame, for the same hour). */

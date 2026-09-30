@@ -2,15 +2,18 @@
  * Manning and leaving (docs/design/foundation.md §3.8; docs/tracks/emplacements.md): a soldier takes a seat of an
  * entity whose kind has a crew (`EntityKindDef.crew`: an emplacement's definition, later a vehicle's) — E near it
  * (its kind's InteractDef, sim/world/interact.ts) or `Command.seat` —, and leaves it with E again, by dying or by
- * leaving the game. Seated, its command drives the seat (sim/seats/control.ts); its own item waits in hand, and comes
- * back up (drawn) when it leaves.
+ * leaving the game. Seated, its command drives the seat (sim/seats/control.ts).
  *
- * Taking a seat stops what the soldier's own hands were doing (a reload, the scope, a burst, a charge); leaving lets
- * go of the seat's mounts (a burst, a charge, a box change half done). Each is a `seat` event.
+ * Taking a seat puts away what the soldier's own hands held (`Soldier.putAway`; its hand is empty while it sits): a
+ * channel, a reload, the scope, a burst, a charge stop, and a pulled pin goes back in — nothing live is ever let go
+ * of, nothing is thrown from a seat. Leaving lets go of the seat's mounts (a burst, a charge, a box change half done)
+ * and brings the item back up (drawn afresh). Each is a `seat` event.
  */
+import { BUTTON, hasButton } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { held, heldDef } from "../items/inventory";
+import { cancelChannel } from "../items/channel";
+import { bestItem, heldDef, itemOf, NO_ITEM } from "../items/inventory";
 import { cancelReload, stopReload } from "../items/reload";
 import { equip } from "../items/switching";
 import { releaseTrigger } from "../items/trigger";
@@ -38,8 +41,8 @@ export function seatedIn(ctx: SimContext, s: Readonly<Soldier>): { e: CrewedEnti
 /** The first empty seat of `e` (-1: all taken). */
 export const freeSeat = (e: Readonly<CrewedEntity>): number => e.seats.indexOf(-1);
 
-/** `s` may take a seat now: alive, sitting in nothing, its hands free (no channel under way, no grenade's pin out). */
-export const canSit = (s: Readonly<Soldier>): boolean => s.alive && s.seat < 0 && s.busy === null && s.grenadeHold === 0;
+/** `s` may take a seat now: alive and sitting in nothing (whatever its hands hold is put away as it sits). */
+export const canSit = (s: Readonly<Soldier>): boolean => s.alive && s.seat < 0;
 
 const spot = { x: 0, y: 0 };
 
@@ -53,21 +56,45 @@ export function placeInSeat(s: Soldier, e: CrewedEntity, crew: CrewDef, index: n
 }
 
 /**
- * `s` takes seat `index` of `e` (false: it may not, or the seat is taken): its own hands let go of what they were doing,
- * it stands at the seat, facing where the seat's gun points.
+ * `s`'s own hands put away what they hold, for a seat: a channel, a reload, the scope, a burst or a charge stop, a
+ * pulled pin goes back in (as a switch puts it back), and the item leaves its hand (`putAway`: what comes back up).
  */
-export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number): boolean {
-  const crew = crewOf(e);
-  if (!crew || !canSit(s) || e.seats[index] !== -1) return false;
+function putAwayHands(ctx: SimContext, s: Soldier): void {
+  cancelChannel(ctx, s);
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), heldDef(s));
   s.triggerArmed = false;
+  s.grenadeHold = 0;
+  s.actionTimer = 0;
+  s.drawTimer = 0;
+  stowHand(s);
+}
+
+/** Whatever is in `s`'s hand goes out of it, to come back up as it leaves its seat (an item raised while it sits too). */
+export function stowHand(s: Soldier): void {
+  if (s.hand === NO_ITEM) return;
+  s.putAway = s.hand;
+  s.hand = NO_ITEM;
+}
+
+/**
+ * `s` takes seat `index` of `e` (false: it may not, or the seat is taken): its own hands put away what they held, it
+ * stands at the seat, facing where the seat's gun points. A trigger it still holds down (a pin it was holding out)
+ * fires nothing from the seat's mounts until it lets go (`MountState.latched`).
+ */
+export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number): boolean {
+  const crew = crewOf(e);
+  if (!crew || !canSit(s) || e.seats[index] !== -1) return false;
+  putAwayHands(ctx, s);
   e.seats[index] = s.id;
   s.seat = e.id;
   s.seatIndex = index;
   placeInSeat(s, e, crew, index);
-  const first = crew.seats[index]!.mounts[0];
+  const mounts = crew.seats[index]!.mounts;
+  const down = hasButton(s.buttons, BUTTON.Fire);
+  for (const m of mounts) e.mounts[m]!.latched = down;
+  const first = mounts[0];
   if (first !== undefined) s.aim = e.mounts[first]!.yaw;
   ctx.emit("seat", { soldierId: s.id, entityId: e.id, seat: index, taken: true, reason: "took", x: s.x, y: s.y });
   return true;
@@ -77,7 +104,8 @@ export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: nu
 const mountHands = (e: CrewedEntity, index: number, soldierId: number): Hands => ({ hands: e.mounts[index]!, id: soldierId, mountId: e.id });
 
 /**
- * `s` gets out of its seat — `reason` "left" (E: its own item comes back up), "moved" (to another seat of it), "died",
+ * `s` gets out of its seat — `reason` "left" (E: its own item comes back up, drawn afresh; the best it carries if that
+ * is gone), "moved" (to another seat of it: put away again), "died" (back in hand, for the death to let go of as ever),
  * "gone": the seat empties and its mounts let go (a burst, a charge, a reload under way). Nothing if it sits in nothing.
  */
 export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" | "died" | "gone"): void {
@@ -99,9 +127,14 @@ export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" 
   s.seat = -1;
   s.seatIndex = -1;
   ctx.emit("seat", { soldierId: s.id, entityId, seat: index, taken: false, reason, x: s.x, y: s.y });
-  // Out of the seat on its feet: its own item comes back up (drawn afresh).
-  const own = held(s);
-  if (reason === "left" && own && s.alive) equip(ctx, s, own, null);
+  // What it put away is back in its hand (quietly: a death lets go of it as ever, another seat puts it away again) …
+  const own = itemOf(s, s.putAway);
+  s.putAway = NO_ITEM;
+  if (own) s.hand = own.uid;
+  if (reason !== "left" || !s.alive) return;
+  // … and out of the seat on its feet, it comes up, drawn afresh (Q still goes back to what it did).
+  const up = own ?? bestItem(s, ctx.state.rules);
+  if (up) equip(ctx, s, up, own);
 }
 
 /** `s` moves to seat `index` of what it sits in (`Command.seat`), if that seat is empty. */
