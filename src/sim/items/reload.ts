@@ -54,6 +54,15 @@ export function stageDuration(reload: ReloadDef, stage: ReloadStage): number {
   return entry ? entry[1] * reload.time : 0;
 }
 
+/**
+ * A round leaves the magazine: a shot (every pellet of it), a launch, a pulse of a chainsaw's fuel — the one place a
+ * firing spends one. Under `rules.noReloads` (the sandbox's "No reloads") it spends nothing: the magazine never runs
+ * dry, a launcher stays loaded; the heat, the spin and the charge are the trigger's and still apply.
+ */
+export function spendRound(rules: Readonly<Pick<SimRules, "noReloads">>, item: ItemInstance): void {
+  if (!rules.noReloads) item.mag--;
+}
+
 /** A reload would do something: a reloadable item, not full, rounds to load. */
 export function canReload(item: ItemInstance | null, ammo: AmmoUse | undefined, rules: SimRules): boolean {
   if (!item || !ammo || ammo.reload.kind === "none" || item.mag >= ammo.magazine) return false;

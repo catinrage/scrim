@@ -36,17 +36,17 @@ export function shieldOf(s: Pick<Soldier, "items">): ItemInstance | null {
 /** The plate of shield `it`. */
 export const plateOf = (it: ItemInstance): PlateDef => ITEMS.get(it.def).shield!.plate;
 
-/** Where `s`'s shield `it` stands: its mode's stance in hand once drawn; on the back otherwise. */
-export function stanceOf(s: Pick<Soldier, "hand" | "drawTimer">, it: ItemInstance): PlateStance {
+/** Where `s`'s shield `it` stands: its mode's stance in hand once drawn (the hands not on a seat's gun); on the back otherwise. */
+export function stanceOf(s: Pick<Soldier, "hand" | "drawTimer" | "seat">, it: ItemInstance): PlateStance {
   const def = ITEMS.get(it.def);
-  const inHand = s.hand === it.uid && s.drawTimer <= 0;
+  const inHand = s.hand === it.uid && s.drawTimer <= 0 && s.seat < 0;
   return (inHand ? def.modes?.[it.mode]?.plate : undefined) ?? def.shield!.back;
 }
 
-/** The shield in `s`'s hand, drawn (null: none, or not up yet). */
+/** The shield in `s`'s hand, drawn (null: none, not up yet, or the hands on a seat's gun). */
 export function shieldInHand(s: Soldier): ItemInstance | null {
   const it = shieldOf(s);
-  return it && s.alive && s.hand === it.uid && s.drawTimer <= 0 ? it : null;
+  return it && s.alive && s.hand === it.uid && s.drawTimer <= 0 && s.seat < 0 ? it : null;
 }
 
 /** A living bearer's shield and where it stands (`guardOf`'s answer, one at a time). */

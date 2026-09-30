@@ -58,6 +58,20 @@ export interface ItemInstance {
   locked: boolean;
   /** How much of its next round a magazine that refills by itself has put back, 0..1 (AmmoUse.regen, sim/items/regen.ts). */
   regen: number;
+  // appended (Phase 4: the laser rifle, sim/items/beam.ts)
+  /** A beam's contact with what it is on (absent until it first fires). */
+  beam?: BeamContact;
+}
+
+/**
+ * What a beam is on (sim/items/beam.ts): the body (-1: none), how many ticks it has been on it (a miss takes two
+ * back), the ticks to its next pulse, and the tick it last fired (a pause breaks the contact).
+ */
+export interface BeamContact {
+  on: number;
+  ticks: number;
+  next: number;
+  tick: number;
 }
 
 /**

@@ -55,20 +55,46 @@ async function hand(page: Page, snap: Snap): Promise<void> {
   for (let i = 0; i < 4; i++) ids.push(await bot(page, 0, `H${i}`));
   const items = ["ap-mine", "at-mine", "tripwire", "satchel", "flare"];
   for (let i = 0; i < items.length; i++) {
-    await put(page, ids[i]!, 20.5 + i * 1.1, 21.5, Math.PI / 2);
+    await put(page, ids[i]!, 13.5 + i * 1.1, 19.5, Math.PI / 2);
     await run(page, `void __echo.arm(${js(items[i])}, {}, ${ids[i]})`);
   }
-  await pin(page, 22.7, 21.9, 3.4);
+  await pin(page, 15.7, 19.9, 3.4);
   await warmUp(page);
   await hold(page, 0.3);
   await snap("hand-row");
-  await pin(page, 21.05, 21.9, 1.9);
+  await pin(page, 14.05, 19.9, 1.9);
   await hold(page, 0.05);
   await snap("hand-mines");
-  await pin(page, 24.35, 21.9, 1.9);
+  await pin(page, 17.35, 19.9, 1.9);
   await hold(page, 0.05);
   await snap("hand-satchel-flare");
   for (const id of ids.slice(1)) await run(page, `__echo.game.sim.removeSoldier(${id})`);
+}
+
+/** Planting an AP mine: down on one knee, the dirt scraped over it, the channel bar; then it lies there, ringed. */
+async function plant(page: Page, snap: Snap): Promise<void> {
+  await stage(page, "golden");
+  const p = await me(page);
+  await put(page, p, 15.5, 20.5, 0);
+  await run(page, `void __echo.arm("ap-mine")`);
+  await pin(page, 16.2, 20.5, 3.2);
+  await warmUp(page);
+  await hold(page, 0.8, { aimAngle: 0, aimDist: 1.4, buttons: 1 });
+  await snap("plant-kneeling");
+  await hold(page, 0.9, { aimAngle: 0, aimDist: 1.4, buttons: 1 });
+  await hold(page, 0.4, { aimAngle: 0, aimDist: 1.4, buttons: 0 });
+  await snap("plant-down");
+  await hold(page, 2.5);
+  await snap("plant-armed");
+  // Another up in hand right there: the marker goes red, the HUD says why, the press is refused.
+  await run(page, `void __echo.arm("ap-mine")`);
+  await hold(page, 0.3, { aimAngle: 0.3, aimDist: 1.4, buttons: 1 });
+  await hold(page, 0.1, { aimAngle: 0.3, aimDist: 1.4, buttons: 0 });
+  await snap("plant-too-close");
+  await put(page, p, 13.2, 20.5, 0);
+  await hold(page, 0.2, { aimAngle: 0, aimDist: 1.4, buttons: 0 });
+  await snap("plant-marker");
+  await clearAll(page);
 }
 
 /** Everything deployed, in a row by the L wall; as its team sees it and as an enemy who found it does. */
@@ -171,7 +197,8 @@ async function pop(page: Page, snap: Snap): Promise<void> {
   await pin(page, 22.3, 20.6, 6.5);
   await hold(page, 0.2);
   await snap("pop-before");
-  await walkUntil(page, e, 0.07, 0, "(__echo.ext.deployables.stats().pops || 0) > 0", 4);
+  const pops = (await run(page, "__echo.ext.deployables.stats().pops")) as number;
+  await walkUntil(page, e, 0.07, 0, `__echo.ext.deployables.stats().pops > ${pops}`, 4);
   await hold(page, 6 / 64);
   await snap("pop-leap");
   const n = await booms(page);
@@ -250,10 +277,71 @@ async function flare(page: Page, snap: Snap): Promise<void> {
   await run(page, `__echo.game.sim.removeSoldier(${e})`);
 }
 
+interface Bench {
+  gpu: { medians: Record<string, number>; median: number } | null;
+}
+
+/**
+ * What the deployables cost the GPU: a night yard in a light mist at play zoom — two AP mines, two AT plates, two
+ * tripwires with their beams through the haze, two satchels blinking and a flare burning — timed with them and
+ * without, rounds alternating (DEP_PERF_ROUNDS, 4); the medians of each pass logged.
+ */
+async function perf(page: Page, snap: Snap): Promise<void> {
+  await stage(page, "night");
+  await weatherNow(page, "mist", { intensity: 0.5 });
+  await stage(page, "night");
+  const p = await me(page);
+  await put(page, p, 21.5, 16.5, 0);
+  await pin(page, 22, 17, 15);
+  const place = async (): Promise<void> => {
+    await run(page, `(() => { const d = __echo.ext.deployables;
+      d.plant("ap-mine", 18.5, 19.5); d.plant("ap-mine", 25.5, 20.5); d.plant("at-mine", 16.5, 14.5); d.plant("at-mine", 28.5, 14.5);
+      d.wall("tripwire", 21, 11.4, Math.PI); d.wall("tripwire", 5.4, 25.5, 0); })()`);
+    await run(page, `void __echo.arm("satchel")`);
+    for (const a of [0.3, -0.4]) {
+      await hold(page, 0.3, { aimAngle: a, aimDist: 5, buttons: 1 });
+      await hold(page, 0.9, { aimAngle: a, aimDist: 5, buttons: 0 });
+    }
+    await run(page, `void __echo.arm("flare")`);
+    await hold(page, 0.45, { aimAngle: 1.2, aimDist: 4, buttons: 1 });
+    await hold(page, 2.5, { aimAngle: 1.2, aimDist: 4, buttons: 0 });
+    await run(page, `void __echo.arm("carbine")`);
+  };
+  const clear = async (): Promise<void> => {
+    await run(page, `(() => { __echo.ext.deployables.clear(); __echo.ext.areas.clear("flare");
+      const w = __echo.game.sim.world; for (const e of [...__echo.game.sim.state.entities]) if (e.kind === "projectile") w.remove(e, "removed"); })()`);
+  };
+  await place();
+  await snap("perf-scene");
+  await run(page, "__echo.ext.perf.settle(3000)");
+  const rounds = Number(process.env.DEP_PERF_ROUNDS ?? 4);
+  const out: Record<string, Record<string, number[]>> = { with: {}, without: {} };
+  for (let r = 0; r < rounds; r++) {
+    for (const on of [true, false]) {
+      if (on) await place();
+      else await clear();
+      const b = JSON.parse((await run(page, "__echo.ext.perf.bench(120).then(JSON.stringify)")) as string) as Bench;
+      if (!b.gpu) {
+        console.log("[dep] no GPU timer: nothing to measure");
+        return;
+      }
+      const key = on ? "with" : "without";
+      for (const [pass, ms] of Object.entries({ ...b.gpu.medians, total: b.gpu.median })) (out[key]![pass] ??= []).push(ms);
+    }
+  }
+  const med = (xs: number[]): number => Math.round(([...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0) * 1000) / 1000;
+  const row = (k: string) => Object.fromEntries(Object.entries(out[k]!).map(([pass, v]) => [pass, med(v)]));
+  console.log(`[dep] GPU ms with the deployables: ${JSON.stringify(row("with"))}`);
+  console.log(`[dep] GPU ms without:            ${JSON.stringify(row("without"))}`);
+  await weatherNow(page, "clear");
+}
+
 export const DEPLOYABLES_SCENARIOS: Scenarios = {
+  "deployables-perf": perf,
   async deployables(page, snap) {
     await run(page, "__echo.ext.effects.stats()");
     if (part("hand")) await hand(page, snap);
+    if (part("plant")) await plant(page, snap);
     if (part("lying")) await lying(page, snap);
     if (part("wire")) await wire(page, snap);
     if (part("pop")) await pop(page, snap);

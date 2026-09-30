@@ -29,8 +29,8 @@ import { MINE, type MineEntity } from "./deployables/mine";
 import { knows } from "./deployables/spotting";
 import { crosses } from "./deployables/triggers";
 import { TILES_ONLY, traceLine } from "./hitscan";
-import { deploySpot } from "./items/deploy";
-import { stocked, wieldedDef, type ItemInstance } from "./items/inventory";
+import { deployRefusal, deploySpot } from "./items/deploy";
+import { heldDef, stocked, wieldedDef, type ItemInstance } from "./items/inventory";
 import type { DeployAction } from "./items/types";
 import { clearLine } from "./los";
 import { eyeHeight } from "./stance";
@@ -113,7 +113,9 @@ export function plantStep(ctx: SimContext, s: Soldier, b: BotBrain, target: Sold
   const px = s.x + Math.cos(h) * BOT_MINES.placeAt;
   const py = s.y + Math.sin(h) * BOT_MINES.placeAt;
   if (sideMineNear(ctx, s, px, py, BOT_MINES.spacing)) return null;
-  if (!deploySpot(ctx, { ...s, aim: h, aimDist: BOT_MINES.placeAt }, action)) return null;
+  const at = deploySpot(ctx, { ...s, aim: h }, action);
+  // Where it may go: not too close to another mine (anyone's: the mine's spacing).
+  if (!at || deployRefusal(ctx, s, action, at) !== null) return null;
   b.plantUid = it.uid;
   b.plantOwned = out;
   b.plantAim = h;

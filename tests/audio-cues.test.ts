@@ -76,11 +76,14 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
+  drone: { droneId: 60, def: "quad", pilotId: BOT, what: "drop", by: BOT, x: 14, y: 6, z: 10, projectileId: 61 },
   block: { soldierId: BOT, attackerId: ME, item: "riot-shield", source: "carbine", damageType: "bullet", x: 15, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, damage: 34, hpLeft: 616, broke: false },
   mineArmed: { entityId: 50, def: "ap-mine", item: "ap-mine", owner: BOT, x: 12, y: 4, z: 0 },
   mineTrip: { entityId: 50, def: "ap-mine", item: "ap-mine", by: ME, x: 12, y: 4, z: 0, delay: 0.45, bound: 0.9 },
   mineHit: { entityId: 50, def: "ap-mine", attackerId: ME, source: "carbine", x: 12, y: 4, z: 0.03, damage: 34, hpLeft: 0 },
   mineSpotted: { entityId: 50, def: "ap-mine", team: 0, by: ME, x: 12, y: 4 },
+  deployRefused: { soldierId: ME, item: "ap-mine", reason: "too-close", x: 5.5, y: 5 },
+  beam: { soldierId: BOT, item: "laser-rifle", x0: 15.6, y0: 5, z0: 1.2, x1: 30, y1: 5, z1: 1.2, hop: 0, end: "wall", targetId: -1, nx: -1, ny: 0, nz: 0, surface: "stone", pulse: false, burning: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -153,11 +156,14 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   backblast: [],
   seat: [],
   supply: ["equip"],
+  drone: ["drone"],
   block: ["block"],
   mineArmed: ["mine"],
   mineTrip: ["minePop"],
   mineHit: ["mine"],
   mineSpotted: [],
+  deployRefused: ["mine"],
+  beam: [],
 };
 
 describe("sim events → sound cues", () => {

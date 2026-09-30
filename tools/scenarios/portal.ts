@@ -94,7 +94,52 @@ async function walkThrough(page: Page, snap: (name: string) => Promise<void>, ta
   if ((await transits(page)).filter((w) => w === "soldier").length <= before || me.x < 12.2 || me.y > 20) fail("the player did not come out of orange");
 }
 
+/** A GPU bench's result (`__echo.ext.perf.bench`): the frame's median and each pass's (ms), or none without a timer. */
+interface Bench {
+  wall: { median: number };
+  gpu: { median: number; medians: Record<string, number> } | null;
+}
+
+/**
+ * The windows' GPU cost: the frame with both windows on screen, timed with the windows asked for and not (the
+ * portals, their lights and sparks drawn both ways), rounds alternating (PORTAL_PERF_ROUNDS, default 4).
+ */
+async function perf(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, "golden");
+  await warmUp(page);
+  await openPair(page, null);
+  await run(page, `(() => { __echo.teleport(18.5, 21.5); __echo.setAim(20.5, 26); __echo.camera({ x: 16.5, y: 20.5, viewHeight: 15 }); })()`);
+  await hold(page, 0.3);
+  await snap("perf-frame");
+  await run(page, "__echo.ext.perf.settle(3000)");
+  const rounds = Number(process.env.PORTAL_PERF_ROUNDS ?? 4);
+  const out: Record<string, number[]> = { offWall: [], onWall: [], offTotal: [], onTotal: [], portals: [], windows: [], scene: [] };
+  const passes: Record<string, Record<string, number>> = {};
+  for (let r = 0; r < rounds; r++) {
+    for (const on of [false, true]) {
+      await run(page, `(() => { __echo.ext.portals.windows(${on}); for (let i = 0; i < 4; i++) __echo.game.advance(1 / 60, false); })()`);
+      const b = JSON.parse((await run(page, "__echo.ext.perf.bench(120).then(JSON.stringify)")) as string) as Bench;
+      if (!b.gpu) {
+        console.log("[portal] no GPU timer: nothing to measure");
+        return;
+      }
+      out[on ? "onTotal" : "offTotal"]!.push(b.gpu.median);
+      out[on ? "onWall" : "offWall"]!.push(b.wall.median);
+      passes[on ? "on" : "off"] = b.gpu.medians;
+      if (!on) continue;
+      out.portals!.push(b.gpu.medians.portals ?? 0);
+      out.windows!.push(b.gpu.medians.windows ?? 0);
+      out.scene!.push(b.gpu.medians.scene ?? 0);
+    }
+  }
+  await run(page, "__echo.ext.portals.windows(true)");
+  const med = (xs: number[]): number => Math.round(([...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0) * 1000) / 1000;
+  console.log(`[portal] GPU (medians of ${rounds} rounds, ms): ${js(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, med(v)])))}`);
+  console.log(`[portal] the last round's passes (ms): ${js(passes)}`);
+}
+
 export const PORTAL_SCENARIOS: Scenarios = {
+  "portal-perf": perf,
   async portal(page, snap) {
     await still(page, "golden");
     await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = true; g.applySettings(); })()`);

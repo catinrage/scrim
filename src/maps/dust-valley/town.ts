@@ -105,6 +105,8 @@ function spawnSquare(b: MapBuilder): void {
   b.prop("rack", 185.4, 70.5, { rot: Math.PI, weapon: "g3sg1" });
   b.prop("rack", 185.4, 74.5, { rot: Math.PI, weapon: "sawedoff" });
   b.prop("lantern", 184, 68.5).prop("lantern", 184, 72.5);
+  // An RPG-7 laid under the portico between the racks (Phase 5: the raiders' anti-tank weapon).
+  b.entity("item", 183.6, 68.9, 0, { item: "rpg7" });
   b.block(rect(185, 64, 1, 1), "low", { wall: "crate" });
   b.block(rect(185, 76, 1, 1), "low", { wall: "crate" });
   for (const [x, y] of [[176, 66], [179, 68], [176, 70], [179, 72], [176, 74], [173, 70]] as const) b.spawn(0, x, y, Math.PI);

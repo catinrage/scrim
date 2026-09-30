@@ -9,8 +9,12 @@
  * at most its traverse speed a tick; a number key picks the round its first mount loads next (a mortar's shells:
  * `Command.slot` is an index into its ammunition's types); then the first mount's hands step as a soldier's do
  * (sim/items/hands.ts: timers, the reload, the trigger and its behaviour — a gun's rounds, a launcher's shells — the
- * spread's recovery), through a mount wielder (sim/seats/mount.ts). Ducked, nothing fires. The mount's heat cools in
- * the entity's own step (sim/seats/emplacement.ts), manned or not.
+ * spread's recovery), through a mount wielder (sim/seats/mount.ts). Ducked, nothing fires; nor while a trigger held
+ * down as it sat (`MountState.latched`) is still down. The mount's heat cools in the entity's own step
+ * (sim/seats/emplacement.ts), manned or not.
+ *
+ * Its own hands hold nothing all along: anything raised meanwhile (the sandbox's Give) is put away at once
+ * (`stowHand`), to come up as it leaves.
  */
 import { angleDiff } from "../../core/math";
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
@@ -24,8 +28,9 @@ import { settlePunch } from "../punch";
 import { CROUCH } from "../stance";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
+import { flyControl } from "../drone/fly";
 import { aimInArc, mountWielder, pivotOf, traverse } from "./mount";
-import { leaveSeat, moveSeat, placeInSeat, seatedIn } from "./seats";
+import { leaveSeat, moveSeat, placeInSeat, seatedIn, stowHand } from "./seats";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
 
 /** Past this far down, a gunner at a "stand" seat is ducked behind the parapet: its gun does not fire. */
@@ -43,6 +48,7 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   }
   const { e, crew } = seated;
   const seat = crew.seats[s.seatIndex]!;
+  stowHand(s);
   const prev = s.buttons;
   seatStance(ctx, s, seat, cmd, prev);
   if (pressedNow(cmd.buttons, prev, BUTTON.Use)) {
@@ -52,6 +58,7 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   if (cmd.seat !== undefined && cmd.seat >= 0 && cmd.seat < crew.seats.length) moveSeat(ctx, s, cmd.seat);
   settlePunch(s, TICK_DT);
   if (seat.control === "aim") aimControl(ctx, s, e, crew, seat, cmd, prev);
+  else if (seat.control === "fly" && !flyControl(ctx, s, e, cmd, prev)) return false;
   placeInSeat(s, e, crew, s.seatIndex);
   s.aimDist = cmd.aimDist;
   s.aimZ = null;
@@ -90,7 +97,9 @@ function aimControl(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: CrewDef,
   s.aim = m.yaw;
   pickRound(ctx, s, e, first, cmd.slot);
   const ducked = seat.stance === "stand" && s.crouch >= DUCKED;
-  stepMountHands(ctx, s, e, crew, first, ducked ? { ...cmd, buttons: cmd.buttons & ~BUTTON.Fire } : cmd, prev);
+  // A trigger held down as it sat (a pin it was holding out) fires nothing until it is let go.
+  if (m.latched && !hasButton(cmd.buttons, BUTTON.Fire)) m.latched = false;
+  stepMountHands(ctx, s, e, crew, first, ducked || m.latched ? { ...cmd, buttons: cmd.buttons & ~BUTTON.Fire } : cmd, prev);
 }
 
 /** A number key while seated picks the round the mount loads next (its ammunition's types, in order): a `toggle` "ammo". */

@@ -6,7 +6,8 @@
  *   "arm": the arming click and a short high beep; "click": a tripwire's (or
  *   an AT fuze's) click-clack as it is set off; "hit": a round pinging off its
  *   steel; "detonator": the clacker squeezed twice and its spring; "switch": a
- *   satchel's arming toggle and its chirp;
+ *   satchel's arming toggle and its chirp; "deny": a placement refused (a low
+ *   double beep);
  * - `minePop`: a bounding charge kicked out of the ground — a sharp crack, a
  *   dull thump and the whoosh of it leaping;
  * - `flare`, by variant — "ignite": the striker's scratch and the fizz
@@ -57,6 +58,10 @@ export const mine: Recipe = (c, out, t, cue) => {
       c.click(out, t + 0.045, 2100, 0.38 * g, 0.016, 4);
       c.burst(out, t + 0.045, { type: "lowpass", freq: 700, q: 0.8, attack: 0.002, decay: 0.05, gain: 0.12 * g });
       c.tone(out, t + 0.05, { type: "sawtooth", f0: 190, f1: 150, glide: 0.06, attack: 0.002, decay: 0.07, gain: 0.05 * g });
+      return;
+    case "deny":
+      c.tone(out, t, { type: "square", f0: 420, attack: 0.003, decay: 0.06, gain: 0.035 * g });
+      c.tone(out, t + 0.09, { type: "square", f0: 330, attack: 0.003, decay: 0.08, gain: 0.035 * g });
       return;
     case "switch":
       c.click(out, t, 3100, 0.26 * g, 0.01, 5);

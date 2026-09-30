@@ -30,9 +30,17 @@
  * the sim's `rules.visibility`, the very limit the bots see by — so both
  * questions stop at `eyeSight(rules)`, and the GPU's eye row marches no
  * farther (uWeather2.w).
+ *
+ * The dark (the sandbox's moonlight): on a dark night a soldier past the
+ * dark-sight range is seen only while it is lit — the sim's rule, the bots'
+ * and the teams' (sim/dark-sight.ts: `darkSightRange`, `Soldier.lit`) — unless
+ * the local eye wears night vision on. `canSeeSoldier` applies it when told
+ * which soldier it asks about (`id`).
  */
 import type { GameMap } from "../sim/game-map";
+import { darkSightRange, seesInDark } from "../sim/dark-sight";
 import { lineOfSight, soldiersSee } from "../sim/los";
+import { skyClear } from "../sim/drone/sky";
 import { seenThrough } from "../sim/portals/sight";
 import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
@@ -68,8 +76,10 @@ export interface VisibilityQuery {
    * sim/stance.ts `eyeHeight`): eye to eye, the bots' rule (`soldiersSee` in
    * sim/los.ts), within EYE_SIGHT_MAX — over crates, sandbags and low walls,
    * not through walls or dense smoke (always true with fog of war off).
+   * Given its `id`, on a dark night it must also be within the dark-sight
+   * range or lit (sim/dark-sight.ts), as the bots see.
    */
-  canSeeSoldier(x: number, y: number, eyeZ?: number): boolean;
+  canSeeSoldier(x: number, y: number, eyeZ?: number, id?: number): boolean;
 }
 
 export class Visibility implements VisibilityQuery {
@@ -79,6 +89,9 @@ export class Visibility implements VisibilityQuery {
   eyeZ = EYE_HEIGHT;
   /** How far the eye sees this frame (m): eyeSight of the sim's rules. */
   sight = EYE_SIGHT_MAX;
+  /** How far an unlit soldier is seen this frame (m; Infinity: the dark hides nobody — by day, a full moon, night vision). */
+  darkSight = Number.POSITIVE_INFINITY;
+  private sim: Sim | null = null;
   /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts, their open holes), as the GPU row gets them. */
   readonly smokes: SmokeDisc[] = [];
   private map: GameMap | null = null;
@@ -94,8 +107,9 @@ export class Visibility implements VisibilityQuery {
    * floor is seen behind a low wall). A dead soldier still looks from where it
    * fell; spectating, with no local soldier, sees everything.
    */
-  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }): void {
+  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
     this.map = sim.map;
+    this.sim = sim;
     // The world's sight blockers (smoke: sim/areas/), as they are this frame.
     const clouds = sim.world.sightBlockers();
     this.clouds = clouds;
@@ -108,26 +122,54 @@ export class Visibility implements VisibilityQuery {
     }
     const me = sim.soldier(localId);
     this.enabled = settings.fogOfWar && !!me;
+    // Night vision on sees in the dark: no range limits it (sim/dark-sight.ts seesInDark).
+    this.darkSight = me && !seesInDark(me) ? darkSightRange(sim.rules) : Number.POSITIVE_INFINITY;
     if (!me) return;
     this.eyeX = eye?.x ?? me.x;
     this.eyeY = eye?.y ?? me.y;
-    this.eyeZ = eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0);
+    // A camera in the sky (a drone's): its eye is its height, and it looks down past roofs and crowns (sim/drone/sky.ts).
+    this.sky = sky && eye?.z !== undefined;
+    this.eyeZ = this.sky ? eye!.z! : eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0);
   }
+
+  /** The eye is a camera in the sky (a drone's): roofs, palm crowns and smoke below hide what is under them. */
+  sky = false;
 
   canSee(x: number, y: number, z = 0): boolean {
     if (!this.enabled || !this.map) return true;
+    if (this.sky) return this.fromSky(x, y, z);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
     if (dx * dx + dy * dy <= this.sight * this.sight && lineOfSight(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, z)) return true;
     return this.throughPortal(x, y, z);
   }
 
-  canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT): boolean {
+  canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT, id?: number): boolean {
     if (!this.enabled || !this.map) return true;
+    if (this.sky) return this.fromSky(x, y, eyeZ);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
+    if (id !== undefined && this.inTheDark(id, dx * dx + dy * dy)) return false;
     if (dx * dx + dy * dy <= this.sight * this.sight && soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, eyeZ)) return true;
     return this.throughPortal(x, y, eyeZ);
+  }
+
+  /**
+   * Soldier `id`, `d2` (m²) from the eye, is lost in the dark: past the dark-sight range and not lit (sim/dark-sight.ts,
+   * the rule the bots see by). A fallen body is judged as before (it does not stand in the dark's rule).
+   */
+  private inTheDark(id: number, d2: number): boolean {
+    if (this.darkSight === Number.POSITIVE_INFINITY || d2 <= this.darkSight * this.darkSight) return false;
+    const s = this.sim?.soldier(id);
+    return !!s && s.alive && !s.lit;
+  }
+
+  /** From the sky (a drone's camera, its gain up at night: no dark limit): within sight, the line down to it clear of blocks, roofs, crowns and smoke. */
+  private fromSky(x: number, y: number, z: number): boolean {
+    const dx = x - this.eyeX;
+    const dy = y - this.eyeY;
+    if (dx * dx + dy * dy > this.sight * this.sight) return false;
+    return z >= this.eyeZ || skyClear(this.map!, this.clouds, this.eyeX, this.eyeY, this.eyeZ, x, y, z);
   }
 
   /** Seen through a linked pair of portals (the portal gun: sim/portals/sight.ts, the windows the renderer draws). */

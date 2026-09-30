@@ -47,6 +47,25 @@ ${FRAME_BLOCK_GLSL}
 #define SHOCK_COUNT int(uCam3.w)
 #define SMOKE_COUNT int(uFog2.z)
 
+/**
+ * Where light i shines on p from: its position — or, a line light (a beam: uLightC.w below -3, its half length
+ * uLightC.xyz from its middle uLightA.xyz), the point of its segment nearest p. Every light loop takes a light's
+ * distance and direction from here.
+ */
+vec3 lightFrom(int i, vec3 p) {
+  vec4 C = uLightC[i];
+  vec3 c = uLightA[i].xyz;
+  if (C.w > -3.0) return c;
+  float t = clamp(dot(p - c, C.xyz) / max(dot(C.xyz, C.xyz), 1e-6), -1.0, 1.0);
+  return c + C.xyz * t;
+}
+
+/** How far light i reaches from where it shines from (m): its radius; a line light's, less its half length. */
+float lightReach(int i) {
+  vec4 C = uLightC[i];
+  return C.w > -3.0 ? uLightA[i].w : uLightA[i].w - length(C.xyz);
+}
+
 /** Depth of a point at height z: nearer the camera is smaller. Scene and entities share it. */
 float depthOf(float z) { return clamp((CAM_H - z) / (CAM_H + 1.0), 0.0, 1.0); }
 
