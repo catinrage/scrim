@@ -52,7 +52,7 @@ export type CycleStyleId = "pump" | "bolt";
  * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
  * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -160,6 +160,47 @@ export interface GrenadeLook {
   readonly trail: RGB;
   /** The ring where the predicted arc ends (m). */
   readonly ring: number;
+  // appended (Phases 4–5: fire and gas, client/systems/throwables-fx.ts)
+  /** A burning rag in its neck (a Molotov's): lit once the pin is pulled, burning in the hand and in flight. */
+  readonly wick?: WickLook;
+  /** It breaks where it lands (a bottle): glass flying, its fuel splashed and catching with a whoomph. */
+  readonly shatter?: ShatterLook;
+  /** It vents its cloud (a gas canister): a hissing jet out of its top while the cloud swells, the canister lying under it. */
+  readonly vent?: VentLook;
+}
+
+/** A burning rag (a Molotov's wick): where its tip is on the model (its frame), its flame's size and colour, its light. */
+export interface WickLook {
+  /** The rag's tip on the model (m, the model's frame: x forward along the neck, z up). */
+  readonly at: { readonly x: number; readonly y: number; readonly z: number };
+  /** The flame's size (m) and its brightness (HDR). */
+  readonly size: number;
+  readonly bright: number;
+  /** Its light: colour (HDR) and reach (m); by day a third of it. */
+  readonly light: RGB;
+  readonly reach: number;
+}
+
+/** A bottle breaking (on its area's start): glass shards thrown off, fuel splashed out, the whoomph of it catching. */
+export interface ShatterLook {
+  /** Shards of glass, their colour (albedo), how hard they fly (m/s). */
+  readonly shards: number;
+  readonly glass: RGB;
+  readonly speed: number;
+  /** Drops of burning fuel splashed out. */
+  readonly drops: number;
+  /** The whoomph: the fireball's size (m), its flash light (HDR) and reach (m). */
+  readonly whoomph: number;
+  readonly light: RGB;
+  readonly reach: number;
+}
+
+/** A canister venting its cloud: how long its jet runs (s), its colour (lit), how fast it pours out (puffs a second), how far it reaches (m). */
+export interface VentLook {
+  readonly time: number;
+  readonly color: RGB;
+  readonly rate: number;
+  readonly reach: number;
 }
 
 /**
@@ -240,9 +281,19 @@ export interface SoundLook {
   readonly engine?: EngineVoice;
   /** What blows sound like on it (a `block` event): a riot shield's thunk and ping. */
   readonly block?: "shield";
-  // appended (Phase 5: the deployables)
-  /** What its pin is (the `pin` event): a flare's striker catching (its fizz), a satchel's arming switch; a pin pulled when absent. */
-  readonly pin?: "strike" | "switch";
+  // appended (Phase 5: the deployables; fire and gas)
+  /**
+   * What its pin is (the `pin` event): a flare's striker catching (its fizz), a satchel's arming switch, a Molotov's
+   * lighter flicked and its rag catching; a pin pulled when absent.
+   */
+  readonly pin?: "strike" | "switch" | "lighter";
+  // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
+  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph. */
+  readonly shatter?: "bottle";
+  /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
+  readonly vent?: "gas";
+  /** A stream's loops (a flamethrower): the pilot's hiss while in hand, the roar while it pours, the tail as it stops. */
+  readonly stream?: StreamVoice;
   // appended (Phase 4: the laser rifle)
   /** A beam's loops while it is on (audio/beam-loops.ts): its charge hum, its crackle, the sizzle where it burns. */
   readonly beam?: BeamVoice;
@@ -287,6 +338,20 @@ export interface BeamLook {
   readonly cool: number;
   /** How much its glow thickens in smoke, dust and mist (× the medium's density). */
   readonly scatter: number;
+}
+
+/**
+ * A flamethrower's loops (audio/stream-loops.ts): the pilot light's soft hiss and flutter while it is in hand; while
+ * it pours, a roar — low rumbling noise and a breathy whoosh in a band, a crackle of burning fuel over it —, and as it
+ * stops, the roar falling away into a sputter.
+ */
+export interface StreamVoice {
+  /** The pilot's hiss: its band (Hz) and level. */
+  readonly pilot: { readonly freq: number; readonly gain: number };
+  /** The roar: its low rumble's cutoff (Hz), its whoosh's band (Hz, Q), its level. */
+  readonly roar: { readonly low: number; readonly freq: number; readonly q: number; readonly gain: number };
+  /** The crackle over it: pops a second and their level. */
+  readonly crackle: { readonly rate: number; readonly gain: number };
 }
 
 /**
@@ -488,6 +553,42 @@ export interface ItemLook {
   // appended (Phase 4: the laser rifle)
   /** A beam's look (the `beam` fire style). */
   readonly beam?: BeamLook;
+  // appended (Phase 4: the flamethrower, client/systems/stream-fx.ts)
+  /** A stream of burning fuel (the `stream` fire style) and the pilot light at its nozzle. */
+  readonly stream?: StreamLook;
+}
+
+/**
+ * A flamethrower's stream as it is seen (client/systems/stream-fx.ts): blobs of burning fuel leaving the nozzle
+ * along the sim's arc, turbulent, widening and cooling as they fly, splashing where they end — against a wall, on
+ * the floor, on a body — and burning there a moment; its jet of unburnt fuel out of the nozzle; its flickering,
+ * shadowed light; heat haze along it; black smoke rolling off it; burning drops falling from it; scorch where it
+ * comes down and on the walls it strikes; and, while it is in hand, its pilot light.
+ */
+export interface StreamLook {
+  /** Blobs a second, how fast they fly (m/s), and how long one burns on where it ended (s). */
+  readonly rate: number;
+  readonly speed: number;
+  readonly linger: number;
+  /** A blob's size (m) leaving the nozzle and at full range; how bright it burns (HDR). */
+  readonly size: readonly [number, number];
+  readonly bright: number;
+  /** The jet of unburnt fuel: how far out of the nozzle it runs before it catches (m). */
+  readonly jet: number;
+  /** Its light: colour (HDR), reach (m), how much it flickers (0..1). */
+  readonly light: RGB;
+  readonly lightRadius: number;
+  readonly flicker: number;
+  /** Black smoke off it: puffs a second, colour (lit), opacity, size leaving and at its end (m), life (s), rise (m/s). */
+  readonly smoke: { readonly rate: number; readonly color: RGB; readonly alpha: number; readonly size: readonly [number, number]; readonly life: readonly [number, number]; readonly rise: number };
+  /** Burning drops falling off it, a second. */
+  readonly drips: number;
+  /** Heat haze along it (0: none). */
+  readonly haze: number;
+  /** The scorch it leaves where it comes down and on the walls it strikes (alpha). */
+  readonly scorch: number;
+  /** The pilot light at its nozzle while in hand with fuel: its flame (m, HDR colour) and its light (HDR, reach m). */
+  readonly pilot: { readonly size: number; readonly color: RGB; readonly light: RGB; readonly reach: number };
 }
 
 /**

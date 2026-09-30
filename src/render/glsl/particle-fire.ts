@@ -21,6 +21,12 @@
  *  - fireCore: kind 16, a burning core of its own colour (a flare's): its rim
  *    sputtering, its heart white-hot; c.rgb its colour (HDR), c.a how
  *    white-hot its heart is.
+ *  - fireStream: kind 19, a blob of a flamethrower's burning fuel (Phase 4):
+ *    a ragged lick of flame stretched along its flight (the quad's
+ *    direction), rolling back along it as it flies, hot in its heart and
+ *    cooling toward its rim, where it turns to black smoke; c.r its
+ *    brightness, c.g its heat (0..1), c.b its soot (how much of its cool rim
+ *    is smoke), c.a how opaque it is.
  *
  * For 14 and 15, c.r is the brightness, c.g the heat at the root (1:
  * white-hot), c.a how fully it burns (0..1); for 14, c.b the slice's
@@ -91,6 +97,25 @@ vec4 fireFuel(float r, vec2 world, float size, vec4 c) {
   float heat = c.g * c.a * mix(0.2, 0.95, cells);
   float a = body * c.a * mix(0.25, 0.85, cells);
   return vec4(fireColor(c.r * mix(0.55, 1.0, cells), heat), a);
+}
+
+/** local: the quad's corner space (x along its flight); seed its own; c: brightness, heat, soot, opacity. */
+vec4 fireStream(vec2 local, float r, float seed, vec4 c) {
+  float t = TIME;
+  // The flame's field, rolling back along the flight and churning, the blob's own.
+  vec2 p = local * vec2(1.25, 1.9) + vec2(t * 3.2 + seed * 29.0, seed * 13.0);
+  vec2 warp = vec2(vnoise(p * 0.7 + vec2(0.0, t * 1.3)), vnoise(p * 0.7 + vec2(5.2, -t * 1.1))) - 0.5;
+  p += warp * 1.6;
+  float n = vnoise(p * 1.5) * 0.55 + vnoise(p * 3.2 + 7.0) * 0.3 + vnoise(p * 6.7 - t * 2.0) * 0.15;
+  float edge = r + (0.5 - n) * 0.8;
+  float body = 1.0 - smoothstep(0.55, 0.95, edge);
+  float heart = 1.0 - smoothstep(0.0, 0.75, edge);
+  float heat = clamp(c.g * mix(0.45, 1.15, heart) * (0.75 + 0.45 * n), 0.0, 1.0);
+  vec3 col = fireColor(c.r * (0.7 + 0.5 * heart), heat);
+  // Where it has cooled (its rim, and the more so the sootier it is), it is black smoke.
+  float soot = c.b * (1.0 - smoothstep(0.08, 0.42, heat)) * smoothstep(0.35, 0.85, edge);
+  col = mix(col, vec3(0.045, 0.034, 0.028) * (0.55 + 0.6 * n), clamp(soot * 1.4, 0.0, 1.0));
+  return vec4(col, body * clamp(c.a, 0.0, 1.0));
 }
 
 /** local: the quad's corner space; c.rgb its colour (HDR); c.a how white-hot its heart is (0..1). */

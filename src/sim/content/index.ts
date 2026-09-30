@@ -31,6 +31,7 @@ import { DIFFICULTY_DEFS } from "./difficulties";
 import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS, EMPLACEMENT_PROJECTILES } from "./emplacements";
 import { EQUIPMENT_ITEMS, SUPPLY_DEFS } from "./items-equipment";
 import { DRONE_DEFS, DRONE_ITEMS, DRONE_PROFILE, DRONE_PROJECTILES } from "./drones";
+import { FIRE_GAS_AMMO, FIRE_GAS_ITEMS, FIRE_GAS_PROJECTILES } from "./fire-gas";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
@@ -113,7 +114,6 @@ export const MINES = new Registry<MineDef>("mine").add(...MINE_DEFS);
 // appended (Phase 4: the laser rifle, content/laser.ts): its energy cell, the rifle
 AMMO.add(...LASER_AMMO);
 ITEMS.add(...LASER_ITEMS);
-
 // appended (Phase 7: the drone, content/drones.ts): the kit, the grenade its clamp drops, its airframe's profile, the quad
 ITEMS.add(...DRONE_ITEMS);
 PROJECTILES.add(...DRONE_PROJECTILES);
@@ -124,6 +124,12 @@ export const DRONES = new Registry<DroneDef>("drone").add(...DRONE_DEFS);
 PROFILES.add(...VEHICLE_PROFILES);
 /** What drives on the map: a pickup, a Humvee (sim/vehicles/). */
 export const VEHICLES = new Registry<VehicleDef>("vehicle").add(...VEHICLE_DEFS);
+
+// appended (Phases 4–5: fire and gas, content/fire-gas.ts): the flamethrower's fuel; the Molotov, the gas grenade, the
+// flamethrower; the bottle and the canister in flight
+AMMO.add(...FIRE_GAS_AMMO);
+ITEMS.add(...FIRE_GAS_ITEMS);
+PROJECTILES.add(...FIRE_GAS_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES] as const;

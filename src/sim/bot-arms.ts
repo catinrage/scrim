@@ -94,8 +94,10 @@ export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: 
   // A launcher taken up for its blast (sim/bot-launchers.ts splashChoice).
   if (prefer >= 0) return prefer !== s.hand ? prefer : -1;
   const { guns } = arms;
-  // Close enough to charge with a blade made for it (a chainsaw): that, over any gun.
+  // Close enough to charge with a blade made for it (a chainsaw): that, over any gun; else a close-in gun (a
+  // flamethrower) near enough.
   let want: ItemInstance | null = dist > 0 && charging(s, arms, dist) ? arms.charger : null;
+  if (!want && dist > 0) want = closeIn(s, guns, dist, swapBack);
   for (let i = 0; i < guns.length && !want; i++) {
     const hints = hintsOf(ITEMS.get(guns[i]!.def));
     // Never point-blank: a launcher's own blast (Phase 5: `minRange`).
@@ -110,5 +112,17 @@ export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: 
 /** The last of `guns` a bot may use `dist` m from its target (none closer than its `minRange`). */
 function lastUsable(guns: readonly ItemInstance[], dist: number): ItemInstance | null {
   for (let i = guns.length - 1; i >= 0; i--) if (dist >= (hintsOf(ITEMS.get(guns[i]!.def)).minRange ?? 0)) return guns[i]!;
+  return null;
+}
+
+/**
+ * A close-in weapon for a target `dist` m off (its hints' `close`: a flamethrower), the first that is near enough —
+ * one in hand kept out to `close` / `swapBack`, so it does not flap at the edge —, or null.
+ */
+function closeIn(s: Soldier, guns: readonly ItemInstance[], dist: number, swapBack: number): ItemInstance | null {
+  for (const g of guns) {
+    const close = hintsOf(ITEMS.get(g.def)).close;
+    if (close !== undefined && dist <= (g.uid === s.hand ? close / swapBack : close)) return g;
+  }
   return null;
 }

@@ -261,6 +261,14 @@ export interface BeamBurn {
   readonly hold: number;
 }
 
+/**
+ * A stream of burning fuel (sim/items/stream.ts: the flamethrower): every `pulse` s while its trigger lets it (the
+ * trigger's rpm is 60 / pulse), `rays` arcs fanned over ±`cone` round the aim, each flying from the nozzle to where
+ * it comes down — the aim point on the floor, between `near` m and `range` m out — bowed up `arc` m over the straight
+ * line, and stopped by the first wall, post, roof, floor or body it meets. Each body reached takes `damage` (fire) and
+ * a `dose` of `status` once a pulse; where a ray comes down (or runs down a wall) a `patch` area starts, unless one of
+ * the wielder's own lies within its radius. The tank (the magazine) loses `usePerSecond` × `pulse` a pulse.
+ */
 export interface StreamAction {
   readonly kind: "stream";
   readonly trigger: TriggerDef;
@@ -272,6 +280,16 @@ export interface StreamAction {
   readonly status: StatusId;
   readonly patch: AreaId;
   readonly usePerSecond: number;
+  // appended (Phase 4: the flamethrower, sim/items/stream.ts)
+  /** The status's amount dosed on a body the stream reaches, each pulse, and how long it holds (s; absent: the status's own rule). */
+  readonly dose?: number;
+  readonly hold?: number;
+  /** m the stream bows up over the straight line from the nozzle to where it comes down, at full range (less aimed closer). */
+  readonly arc?: number;
+  /** The nearest it comes down (m from the nozzle): aimed closer than this, it still flies this far. */
+  readonly near?: number;
+  /** m: the stream's half width at the nozzle and at `range` (what a ray reaches either side of its line). */
+  readonly width?: readonly [number, number];
 }
 
 export interface MeleeAction {
@@ -616,4 +634,10 @@ export interface BotHints {
    * only when it has cooled to `to` — it never lets it lock (sim/bots.ts).
    */
   readonly cool?: { readonly from: number; readonly to: number };
+  // appended (Phase 4: the flamethrower)
+  /**
+   * A close-in weapon: with a target this near (m, centre to centre), a bot takes it up over the weapons ranked above
+   * it (sim/bot-arms.ts `weaponChoice`: a flamethrower over its rifle in a corridor).
+   */
+  readonly close?: number;
 }

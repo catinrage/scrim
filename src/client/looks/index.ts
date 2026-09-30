@@ -26,6 +26,7 @@ import { MELEE_ICONS, MELEE_LOOKS } from "./melee/looks";
 import { LASER_ICONS, LASER_LOOKS } from "./laser/looks";
 import { DRONE_ICONS, DRONE_ITEM_LOOKS } from "./drone/looks";
 import { VEHICLE_ICONS } from "./vehicles/looks";
+import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -66,6 +67,9 @@ ICONS.add(...DRONE_ICONS);
 ITEM_LOOKS.add(...DRONE_ITEM_LOOKS);
 // appended (Phase 8: the vehicles' icons, by their VEHICLES ids: client/looks/vehicles/looks.ts)
 ICONS.add(...VEHICLE_ICONS);
+// appended (Phases 4–5: fire and gas, client/looks/fire-gas/)
+ICONS.add(...FIRE_GAS_ICONS);
+ITEM_LOOKS.add(...FIRE_GAS_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

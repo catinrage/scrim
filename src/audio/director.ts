@@ -27,6 +27,7 @@ import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
 import { DeployableLoops } from "./deployables-loops";
+import { FireLoops } from "./fire-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
 import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
@@ -99,6 +100,8 @@ export class AudioDirector implements CueWorld {
   readonly weather = new WeatherSound(this.core);
   /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
   readonly deployables = new DeployableLoops(this.core);
+  /** A fire's roar and crackle, a flamethrower's pilot and roar (Phases 4–5: audio/fire-loops.ts). */
+  readonly fires = new FireLoops(this.core);
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
   readonly spins = new SpinLoops(this.core);
   /** The drones' rotors (audio/drone-loops.ts). */
@@ -184,6 +187,7 @@ export class AudioDirector implements CueWorld {
     this.engines.stopAll();
     this.beams.stopAll();
     this.drones.stopAll();
+    this.fires.stopAll();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
@@ -244,6 +248,7 @@ export class AudioDirector implements CueWorld {
       const e = payload as SimEventMap["beam"];
       this.beams.onBeam(e.soldierId, this.game?.sim.state.time ?? 0, e.item, e.hop, e.x0, e.y0, e.x1, e.y1, e.end);
     }
+    if (type === "stream") this.fires.onStream((payload as SimEventMap["stream"]).soldierId, this.game?.sim.state.time ?? 0);
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
     this.cues.length = 0;
@@ -355,6 +360,7 @@ export class AudioDirector implements CueWorld {
     this.engines.stopAll();
     this.beams.stopAll();
     this.vehicles.stopAll();
+    this.fires.stopAll();
     this.ringing.stop();
     this.core.setMuffle(0);
     this.lastShot.clear();
@@ -409,6 +415,8 @@ export class AudioDirector implements CueWorld {
     this.followVehicles(game, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
+    // What burns: the fires' roar and crackle, the flamethrowers' pilots and roar (Phases 4–5).
+    if (!game.paused) this.fires.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
     this.engines.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, engineVoiceOf);
     this.beams.follow(game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, beamVoiceOf);

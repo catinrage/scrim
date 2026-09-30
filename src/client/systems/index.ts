@@ -22,6 +22,7 @@ import { PORTAL_SYSTEMS } from "./registry-portal";
 import { LASER_SYSTEMS } from "./registry-laser";
 import { DRONE_SYSTEMS } from "./registry-drone";
 import { VEHICLE_SYSTEMS } from "./registry-vehicles";
+import { FIRE_GAS_SYSTEMS } from "./registry-fire-gas";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -37,4 +38,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...LASER_SYSTEMS,
   ...DRONE_SYSTEMS,
   ...VEHICLE_SYSTEMS,
+  ...FIRE_GAS_SYSTEMS,
 ];
