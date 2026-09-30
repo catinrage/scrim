@@ -26,9 +26,12 @@ type Snap = (n: string) => Promise<void>;
 const parts = (): Set<string> => new Set((process.env.FIRE_GAS_PARTS ?? "hand,flight,gas,corridor,perf").split(","));
 const times = (): string[] => (process.env.FIRE_GAS_TIMES ?? "golden,night").split(",");
 
-/** Dust Yard's courtyard: where the three stand (in a row, aiming east), and the open paving east of them. */
+/**
+ * Dust Yard's courtyard: where the three stand (in a row, aiming east), and the open ground east of the paved square
+ * (clear of its palm and well) where things are thrown; the gas grenade's lane a row and a half north of it.
+ */
 const ROW = { x: 27.5, y: 20.2, dx: 1.6 } as const;
-const COURT = { x: 33, y: 16.5 } as const;
+const COURT = { x: 46, y: 20.5, gasY: 18.5 } as const;
 
 /** Dust Valley's walled lane (y 39–41, the 2.2 m wall of row 38 north of it): where the thrower stands, and its far end. */
 const LANE = { x: 31.4, y: 39.9, far: 40.5 } as const;
@@ -50,6 +53,7 @@ async function inHand(page: Page, snap: Snap, time: string, me: number, row: num
   for (const [i, item] of items.entries()) await frameAt(page, snap, `${time}-hand-${item}`, [ROW.x + i * ROW.dx + 0.3, ROW.y, 2.2]);
   // The pin back (a switch puts it back): the next hour pulls it afresh.
   await hold(page, 0.1, { slot: 0 });
+  await hold(page, 1.4);
   void me;
 }
 
@@ -75,8 +79,9 @@ async function flightPart(page: Page, snap: Snap): Promise<void> {
   await warmUp(page);
   await hold(page, 0.35, { buttons: FIRE });
   await frameAt(page, snap, "flight-molotov-lit", [COURT.x - 6.5, COURT.y, 4]);
-  // Let go: it flies.
-  await hold(page, 0.2);
+  // Let go: it flies (and the rifle comes up, so no next bottle's arc is drawn).
+  await hold(page, 0.05);
+  await hold(page, 0.15, { slot: 0 });
   await frameAt(page, snap, "flight-molotov-air", [COURT.x - 3.5, COURT.y, 8]);
   await stepUntil(page, `__echo.ext.areas.list().some((a) => a.def === "fire")`, 2);
   await frameAt(page, snap, "flight-molotov-burst", [COURT.x, COURT.y, 6]);
@@ -86,18 +91,20 @@ async function flightPart(page: Page, snap: Snap): Promise<void> {
   await frameAt(page, snap, "flight-molotov-pool", [COURT.x, COURT.y, 7]);
   // The gas grenade: thrown, venting at rest, the cloud swelling.
   await run(page, "__echo.ext.areas.clear()");
-  await wield(page, me!, "gas-grenade", COURT.x - 7, COURT.y + 1.5, 0);
-  await run(page, `__echo.setAim(${COURT.x - 1}, ${COURT.y + 1.5})`);
+  await wield(page, me!, "gas-grenade", COURT.x - 7, COURT.gasY, 0);
+  await run(page, `__echo.setAim(${COURT.x - 1}, ${COURT.gasY})`);
   await hold(page, 0.3, { buttons: FIRE });
-  await hold(page, 0.25);
-  await frameAt(page, snap, "flight-gas-air", [COURT.x - 4, COURT.y + 1.5, 8]);
+  await hold(page, 0.05);
+  await hold(page, 0.2, { slot: 0 });
+  await frameAt(page, snap, "flight-gas-air", [COURT.x - 4, COURT.gasY, 8]);
   await stepUntil(page, `__echo.ext.areas.list().some((a) => a.def === "gas")`, 3);
+  const at = JSON.parse((await run(page, `JSON.stringify(__echo.ext.areas.list().find((a) => a.def === "gas"))`)) as string) as { originX: number; originY: number };
   await hold(page, 0.3);
-  await frameAt(page, snap, "flight-gas-vent", [COURT.x - 1, COURT.y + 1.5, 4]);
+  await frameAt(page, snap, "flight-gas-vent", [at.originX, at.originY, 4]);
   await hold(page, 1.2);
-  await frameAt(page, snap, "flight-gas-venting", [COURT.x - 1, COURT.y + 1.5, 7]);
+  await frameAt(page, snap, "flight-gas-venting", [at.originX, at.originY, 7]);
   await hold(page, 2.5);
-  await frameAt(page, snap, "flight-gas-cloud", [COURT.x, COURT.y + 1.5, 12]);
+  await frameAt(page, snap, "flight-gas-cloud", [at.originX + 1, at.originY, 12]);
 }
 
 /** A gas cloud rolling on a stiff wind across the courtyard: golden hour, then night. */

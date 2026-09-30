@@ -196,7 +196,7 @@ export function throwablesSystem(): ClientSystem {
         fadeOut: life,
       });
     }
-    ctx.glow.spawn({ x, y, z: z + 0.5, life: 0.5, size: s.whoomph * 1.1, sizeEnd: s.whoomph * 1.5, color: [2.6, 1.1, 0.3], kind: GLOW_KIND.Flame, fadeIn: 0.02, fadeOut: 0.45 });
+    ctx.glow.spawn({ x, y, z: z + 0.5, life: 0.45, size: s.whoomph * 0.7, sizeEnd: s.whoomph * 1.1, color: [1.2, 0.5, 0.14], kind: GLOW_KIND.Flame, fadeIn: 0.02, fadeOut: 0.4 });
   };
 
   /** One frame of a canister's jet: puffs poured out of its top along its heading, fewer as it empties. */
@@ -212,9 +212,9 @@ export function throwablesSystem(): ClientSystem {
     const c = L.color;
     for (let i = 0; i < n; i++) {
       const a = v.dir + rng.range(-0.35, 0.35);
-      const speed = L.reach * rng.range(2.2, 3.4) * (0.5 + 0.5 * k);
-      const life = rng.range(0.9, 1.7);
-      const shade = rng.range(0.85, 1.1);
+      const speed = L.reach * rng.range(2.4, 3.6) * (0.5 + 0.5 * k);
+      const life = rng.range(1, 1.9);
+      const shade = rng.range(0.8, 1.1);
       ctx.lit.spawn({
         x: v.x + Math.cos(v.dir) * 0.1,
         y: v.y + Math.sin(v.dir) * 0.1,
@@ -223,12 +223,12 @@ export function throwablesSystem(): ClientSystem {
         vy: Math.sin(a) * speed,
         vz: rng.range(0.3, 1.1),
         life,
-        size: rng.range(0.08, 0.14),
-        sizeEnd: rng.range(0.55, 0.95),
+        size: rng.range(0.1, 0.18),
+        sizeEnd: rng.range(0.7, 1.15),
         color: [c[0] * shade, c[1] * shade, c[2] * shade],
-        alpha: rng.range(0.45, 0.7),
+        alpha: rng.range(0.6, 0.85),
         kind: LIT_KIND.Smoke,
-        drag: 2.6,
+        drag: 2.2,
         gravity: -0.35,
         walls: true,
         restitution: 0.1,

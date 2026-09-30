@@ -33,7 +33,7 @@ const MOLOTOV_GRENADE: GrenadeLook = {
   trail: trail([2.6, 1.05, 0.3]),
   ring: 0.5,
   wick: { at: RAG_TIP, size: 0.12, bright: 2, light: [2.2, 0.95, 0.3], reach: 3.2 },
-  shatter: { shards: 22, glass: [0.08, 0.2, 0.09], speed: 3.2, drops: 26, whoomph: 1.6, light: [7, 3, 0.9], reach: 8 },
+  shatter: { shards: 26, glass: [0.1, 0.24, 0.11], speed: 3.4, drops: 26, whoomph: 1.6, light: [4, 1.7, 0.5], reach: 7 },
 };
 
 const GAS_GRENADE_LOOK: GrenadeLook = {
@@ -44,7 +44,7 @@ const GAS_GRENADE_LOOK: GrenadeLook = {
   arc: [1.3, 2.0, 0.35],
   trail: trail([1.3, 2.0, 0.35]),
   ring: 0.4,
-  vent: { time: 5, color: [0.42, 0.6, 0.15], rate: 26, reach: 1.4 },
+  vent: { time: 5, color: [0.36, 0.6, 0.15], rate: 44, reach: 2 },
 };
 
 /**
