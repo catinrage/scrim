@@ -52,22 +52,23 @@ const fire = (sim: Sim, x: number, y: number, owner = -1, team = -1): AreaEntity
 const idle = (sim: Sim, seconds: number) => runTicks(sim, ticks(seconds));
 
 describe("fire", () => {
-  test("whoever stands in it burns (20 a second, as fire, credited to its owner); not past the wall, nor outside it", () => {
+  test("whoever stands in it burns (60 a second, as fire, credited to its owner); not past the wall, nor outside it", () => {
     const sim = make();
     const owner = addAt(sim, 18.5, 2.5, { team: 0 });
     const inIt = addAt(sim, 5.5, 2.5, { team: 1 });
+    inIt.hp = 1000; // lives through 2 s of it (60 a second)
     const pastWall = addAt(sim, 5.5, 5.5, { team: 1 });
     const beyond = addAt(sim, 9.5, 2.5, { team: 1 });
     fire(sim, 5.5, 3.2, owner.id, owner.team);
     const log = idle(sim, 2);
-    expect(statusAmount(inIt, "burning")).toBeCloseTo(2.5, 6);
+    expect(statusAmount(inIt, "burning")).toBeCloseTo(7.5, 6);
     expect(statusOf(inIt, "burning")!.by).toBe(owner.id);
     expect(statusOf(pastWall, "burning")).toBeUndefined();
     expect(statusOf(beyond, "burning")).toBeUndefined();
     const burns = of(log, "hit").filter((h) => h.targetId === inIt.id);
     expect(burns.length).toBeGreaterThan(4);
     expect(burns.every((h) => h.attackerId === owner.id && h.damageType === "fire" && h.source === "test-area")).toBe(true);
-    expect(100 - inIt.hp).toBeGreaterThanOrEqual(30);
+    expect(1000 - inIt.hp).toBeGreaterThanOrEqual(90);
     expect(pastWall.hp).toBe(100);
     expect(beyond.hp).toBe(100);
   });

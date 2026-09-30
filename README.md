@@ -134,7 +134,7 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   ([docs/tracks/crouch.md](docs/tracks/crouch.md)).
 - Grenades bounce off walls and floors and come to rest at the cursor. HE shoves loose guns, bodies and smoke;
   flashbangs blind bots too; smoke blocks sight, and bullets carve short-lived tunnels through it.
-- **Fire and gas** (F1 › Give): the **Molotov** breaks where it lands and spills a burning pool (a smoke grenade puts it
+- **Fire and gas** (F1 › Give): the **Molotov** breaks where it lands and spills a burning pool (60 damage a second to whoever stands in it; a smoke grenade puts it
   out); the **gas grenade** vents a toxic cloud that drifts on the wind (a gas mask keeps it off); the **flamethrower**
   (key 5) pours a short stream of burning fuel that sets whoever it reaches on fire and leaves burning patches — slow to
   carry, deadly in corridors. Bots walk round fire and gas, and use the flamethrower close in.
