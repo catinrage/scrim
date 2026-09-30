@@ -11,7 +11,7 @@ import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES } from "./glsl/scene";
 import { BLOOM_DOWN_FS, BLOOM_UP_FS, COMPOSITE_FS, SHOCK_FS } from "./glsl/post";
 import { LIT_PARTICLE_FS, LIT_PARTICLE_VS, PARTICLE_FS, PARTICLE_VS } from "./glsl/particles";
-import { ENTITY_SHADERS, ENTITY_VS, ON_DEMAND_ENTITY_SHADERS, type EntityShaderId } from "./glsl/entities";
+import { ENTITY_PRE_PASSES, ENTITY_SHADERS, ENTITY_VS, ON_DEMAND_ENTITY_SHADERS, type EntityShaderId } from "./glsl/entities";
 import { entityOnScreen } from "./entity-list";
 import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
 import { ProgramBuilds, type ProgramBuild } from "./program-builds";
@@ -81,6 +81,11 @@ export class RendererPrograms implements ProgramRegistry {
   readonly glowParticles: WeatherPair<Program>;
   readonly litParticles: WeatherPair<Program>;
   readonly entityPrograms = new Map<EntityShaderId, WeatherPair<Program>>();
+  /**
+   * The passes before an entity look's own (glsl/entities.ts ENTITY_PRE_PASSES: the soldier's), in order. They hold no
+   * lighting, so no weather: one program each for both of the look's.
+   */
+  readonly entityPrePasses = new Map<EntityShaderId, ProgramBuild<Program>[]>();
   /** Every program built before the first frame (RendererOptions.eager). */
   private readonly eager: boolean;
   /** The first whole frame is drawn (markBooted). */
@@ -125,6 +130,8 @@ export class RendererPrograms implements ProgramRegistry {
     for (const [id, fs] of Object.entries(ENTITY_SHADERS)) {
       const when = ON_DEMAND_ENTITY_SHADERS.has(id) ? "demand" : "use";
       this.entityPrograms.set(id as EntityShaderId, this.pair(`entity:${id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when));
+      const pre = ENTITY_PRE_PASSES[id as EntityShaderId];
+      if (pre) this.entityPrePasses.set(id as EntityShaderId, pre.map((pfs, k) => this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, when)));
     }
   }
 
@@ -142,6 +149,7 @@ export class RendererPrograms implements ProgramRegistry {
     for (const pair of [...this.scenes, this.litParticles, this.glowParticles, this.entityPrograms.get("soldier"), this.entityPrograms.get("soldier-shadow")]) {
       pair?.clear.get();
     }
+    for (const pass of this.entityPrePasses.get("soldier") ?? []) pass.get();
   }
 
   request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: ProgramWhen = "boot"): ProgramBuild<Program> {
@@ -237,7 +245,10 @@ export class RendererPrograms implements ProgramRegistry {
   discover(view: FrameView, halfW: number, halfH: number, weatherShows: boolean): void {
     for (const e of view.entities) {
       const pair = this.entityPrograms.get(e.shader);
-      if (pair && entityOnScreen(e, view.camera, halfW, halfH)) this.weatherFree.pick(pair, weatherShows);
+      if (pair && entityOnScreen(e, view.camera, halfW, halfH)) {
+        this.weatherFree.pick(pair, weatherShows);
+        for (const pass of this.entityPrePasses.get(e.shader) ?? []) pass.get();
+      }
     }
     if (view.lit.count > 0) this.weatherFree.pick(this.litParticles, weatherShows);
     if (view.glow.count > 0) this.weatherFree.pick(this.glowParticles, weatherShows);

@@ -22,6 +22,7 @@ import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
 import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import { RendererPrograms, type ProgramRegistry, type RendererOptions } from "./renderer-programs";
+import type { ProgramBuild } from "./program-builds";
 import { GpuTimer, type GpuPass } from "./gpu-timer";
 import { ModelAtlas, packAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
@@ -32,6 +33,7 @@ import { MeltMap } from "./melt";
 import { GasPass } from "./gas";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
+import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
@@ -98,6 +100,10 @@ export class Renderer {
   private readonly gas: GasPass;
   /** What is hot this frame, for the thermal view (thermal goggles: render/heat.ts). */
   private readonly heat: HeatMap;
+  /** A body drawn in passes hands its surface on through it (the soldier: render/body-scratch.ts). */
+  private readonly bodyScratch: BodyScratch;
+  /** The pixel box of the body being drawn in passes (reused). */
+  private readonly bodyBox: PixelBox = { x: 0, y: 0, w: 0, h: 0 };
   private level: LevelTextures | null = null;
   width = 1;
   height = 1;
@@ -183,6 +189,7 @@ export class Renderer {
     this.gas = new GasPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
+    this.bodyScratch = new BodyScratch(gl);
     this.programs.start();
 
     this.hdr = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true);
@@ -479,18 +486,18 @@ export class Renderer {
     const aspect = target.width / Math.max(1, target.height);
     pass("entities");
     if (main) this.culledEntities = 0;
-    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha, aspect, main, view.hide);
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha, aspect, target, main, view.hide);
     pass("lit");
     // Toxic clouds over the bodies in them (hazed where the gas is over them), under the particles.
     this.gas.draw(view.gases);
     this.drawParticles(this.litStream, lit, 0, litLow);
     add();
     pass("glow");
-    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, main, view.hide);
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, target, main, view.hide);
     this.drawParticles(this.glowStream, glow, 0, glowLow);
     alpha();
     pass("overhead");
-    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, main, view.hide);
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, target, main, view.hide);
     // (A detailed timing gave each entity its own query: what flies above is the pass's own again.)
     if (timer.detailed) pass("overhead");
     this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);
@@ -555,7 +562,8 @@ export class Renderer {
       .i("uFaceSlots", TEX_UNIT.faceSlots)
       .i("uFaceAtlas", TEX_UNIT.faceAtlas)
       .i("uModels", TEX_UNIT.models)
-      .i("uMeltMap", TEX_UNIT.melt);
+      .i("uMeltMap", TEX_UNIT.melt)
+      .i("uBodyScratch", TEX_UNIT.bodyScratch);
   }
 
   /** Freeze the current HDR image as the flashbang afterimage. */
@@ -603,7 +611,7 @@ export class Renderer {
   }
 
   /** The entities of one group on screen, in order; `hide`: an entity left out (FrameView.hide). */
-  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, group: EntityGroup, aspect: number, main = true, hide?: number): void {
+  private drawEntities(entities: readonly EntityDraw[], cam: CameraView, group: EntityGroup, aspect: number, target: RenderTarget, main = true, hide?: number): void {
     const { gl } = this;
     const halfH = this.cullEntities ? cam.viewHeight / 2 : Infinity;
     const halfW = halfH * aspect;
@@ -625,14 +633,53 @@ export class Renderer {
       // Its look still building (a first grenade before the pre-warm reached it): it waits, whole.
       const prog = this.programs.weatherFree.pick(pair, this.weatherShows);
       if (!prog) continue;
+      const passes = this.programs.entityPrePasses.get(e.shader);
+      if (passes && !this.drawPrePasses(e, passes, cam, aspect, target)) continue;
       if (detail) this.timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) prog.f4v("uExtra[0]", e.extra);
+      if (passes) prog.f2("uScratchOrigin", this.bodyBox.x, this.bodyBox.y);
       gl.depthMask(!additive && e.depth === true);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.depthMask(false);
+  }
+
+  /**
+   * The passes before entity `e`'s own (render/body-scratch.ts): each lays its stretch of the body into the scratch
+   * over what the one before left there; then the target, its viewport and blending are back, and the last scratch
+   * is bound for the look's own program (the last pass) to read. False when a pass is still building, or the body
+   * is off the target: then it is not drawn (it waits, whole).
+   */
+  private drawPrePasses(e: EntityDraw, passes: readonly ProgramBuild<Program>[], cam: CameraView, aspect: number, target: RenderTarget): boolean {
+    const { gl } = this;
+    for (const pass of passes) if (!pass.get()) return false;
+    const box = quadPixels(e, cam, aspect, target.width, target.height, this.bodyBox);
+    if (!box) return false;
+    const scratch = this.bodyScratch;
+    gl.disable(gl.BLEND);
+    for (let k = 0; k < passes.length; k++) {
+      scratch.begin(k & 1, box, target.width, target.height);
+      if (k > 0) this.bindScratch(scratch.texture((k - 1) & 1));
+      const p = passes[k]!.handle!;
+      p.use();
+      p.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
+      if (e.extra) p.f4v("uExtra[0]", e.extra);
+      if (k > 0) p.f2("uScratchOrigin", 0, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      scratch.end();
+    }
+    target.bind();
+    gl.enable(gl.BLEND);
+    this.bindScratch(scratch.texture((passes.length - 1) & 1));
+    return true;
+  }
+
+  private bindScratch(tex: WebGLTexture): void {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.bodyScratch);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
   }
 
   /** Copy a particle batch into its stream's buffer (once a frame: both of its draws read it). */

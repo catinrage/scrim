@@ -25,16 +25,45 @@ import { SOLDIER_KIT } from "./entity-soldier-kit";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
 import { SOLDIER_WORN } from "./entity-soldier-worn";
 import { weaponGlsl } from "./entity-weapon";
+import { BODY_SCRATCH_IN, BODY_SCRATCH_OUT } from "./body-scratch";
 import { CROUCH } from "../../sim/stance";
 
 /**
- * The soldier's fragment shader; `custom`: with the model atlas's custom parts (the legacy looks: the
- * `soldier-custom` program, drawn for a soldier holding one: client/looks/model-custom.ts).
+ * The soldier's parts, in the order they are laid (each a stretch of main below): boots, legs, knee pads, belt and
+ * pack; the vest, the neck and the face; the upper arms and the shoulders; what is carried (the model loop) and what
+ * the off hand holds; the forearms, a bandage and the gloves; the headgear; what is worn on the head.
  */
-export function soldierFs(custom: boolean): string {
+export const SOLDIER_SEGMENTS = 7;
+
+/**
+ * The soldier is drawn in passes (load performance: FXC, ANGLE's D3D compiler, takes nearly the square of a
+ * program's size, and the whole soldier in one program took minutes): each pass lays its stretch of the parts
+ * (SOLDIER_SEGMENTS) over the surface the one before left in the body scratch (render/body-scratch.ts, exactly:
+ * RGBA32F), and the last lights it. The first segment of each pass after the first; the last pass lights.
+ */
+export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5];
+
+/**
+ * The soldier's fragment shader; \`custom\`: with the model atlas's custom parts (the legacy looks: the
+ * \`soldier-custom\` program, drawn for a soldier holding one: client/looks/model-custom.ts). \`pass\`: which pass
+ * of SOLDIER_PASS_STARTS (-1: the whole soldier in one program).
+ */
+export function soldierFs(custom: boolean, pass = -1): string {
+  const passes = SOLDIER_PASS_STARTS.length;
+  const from = pass < 0 ? 0 : SOLDIER_PASS_STARTS[pass]!;
+  const to = pass < 0 || pass === passes - 1 ? SOLDIER_SEGMENTS : SOLDIER_PASS_STARTS[pass + 1]!;
+  const last = pass < 0 || pass === passes - 1;
   return /* glsl */ `${SOLDIER_PRELUDE}
 // The crouch round: a crouched soldier's eyes are this much lower (sim/stance.ts), where its fog of war is judged.
 #define CROUCH_EYE_DROP ${CROUCH.eyeDrop.toFixed(3)}
+// This pass's stretch of the parts [SEG_FROM, SEG_TO), whether a pass came before it, whether it lights (the last).
+#define SEG_FROM ${from}
+#define SEG_TO ${to}
+#define SEG(k) (SEG_FROM <= (k) && (k) < SEG_TO)
+${from > 0 ? "#define SURF_IN" : ""}
+${last ? "" : "#define SURF_OUT"}
+${from > 0 ? BODY_SCRATCH_IN : ""}
+${last ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
 ${SOLDIER_HEADS}
@@ -98,8 +127,20 @@ void main() {
   vec3 fh = mix(yawFwd(headYaw), F, fallen);
   fh = normalize(fh - U * dot(fh, U) + vec3(1e-4, 0.0, 0.0));
   vec3 rh = cross(U, fh);
+  vec3 sleeve = CLOTH * SLEEVE;
+  vec3 forearm = ROLLED ? SKIN * 0.9 : sleeve;
+  bool armour = TORSO_STYLE == TORSO_HEAVY;
+  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob);
+  // The worn kit (Phase 6: packed in uP[2].z and uP[3].w).
+  vec4 worn = wornOf(vec2(uP[2].z, uP[3].w));
+#ifdef SURF_IN
+  // The surface the pass before left (and the silhouette edge's coverage).
+  Surf s = surfIn();
+#else
   Surf s = surfEmpty();
+#endif
 
+#if SEG(0)
   // Boots and legs.
   boot(s, uExtra[6].xyz, uExtra[4].w, 0.0, px, fallen);
   boot(s, uExtra[7].xyz, uExtra[5].w, uExtra[7].w, px, fallen);
@@ -127,7 +168,9 @@ void main() {
 
   // (A minigunner's ammo pack takes the place of the kit's own: drawn with the gun, below.)
   if (uP[3].z < 0.5) pack(s, chest, F, R, U, px, fallen);
+#endif
 
+#if SEG(1)
   // Vest over the torso, straps of the pack over the shoulders.
   Hit ch = ellipsoid(chest + U * 0.02, F, R, U, TORSO_R, px);
   float vspec;
@@ -141,13 +184,11 @@ void main() {
   layHit(s, neck, NECK * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
   Hit face = sphere(head, 0.088 * (1.0 + bob), px);
   layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
+#endif
 
+#if SEG(2)
   // Shoulders in team colour (the SWAT's are armoured: bigger, all of it), arms, gloves.
-  vec3 sleeve = CLOTH * SLEEVE;
-  vec3 forearm = ROLLED ? SKIN * 0.9 : sleeve;
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? shL : shR, i == 0 ? elL : elR, 0.062, 0.052, sleeve, px, fallen, 0.04, CAMO_TOP);
-  bool armour = TORSO_STYLE == TORSO_HEAVY;
-  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob);
   Hit sL = sphere(shL - U * (armour ? 0.0 : 0.01), pad, px);
   Hit sR = sphere(shR - U * (armour ? 0.0 : 0.01), pad, px);
   // A team patch on each shoulder (the raiders' scarf ends).
@@ -155,34 +196,52 @@ void main() {
   float tR = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z);
   layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
   layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
+#endif
 
+#if SEG(3)
   // The weapon in hand (its barrels turned and hot) and what is worn for it (a minigun's ammo pack and its chute),
   // then the forearms and hands round it.
   drawCarried(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, mag, uExtra[13].w, uP[3], chest, F, R, U, haL, px, fallen);
   if (mag > 0.5 && mag != 2.0) drawHeld(s, kind, mag, haL, uExtra[14].w, px);
+#endif
+
+#if SEG(4)
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
-  // A bandage's wrap on the left forearm (Phase 6: the worn kit, packed in uP[2].z and uP[3].w).
-  vec4 worn = wornOf(vec2(uP[2].z, uP[3].w));
+  // A bandage's wrap on the left forearm (Phase 6: the worn kit).
   if (worn.w > 0.01) wrapArm(s, elL, haL, worn.w, fallen, px);
   Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.043, px);
   Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), 0.043, px);
   layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);
   layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.12, 16.0);
+#endif
 
+#if SEG(5)
   headgear(s, head, fh, rh, U, bob, time, seed, px);
+#endif
+#if SEG(6)
   // Worn equipment over it (Phase 6): a gas mask, night vision.
   wornHead(s, head, fh, rh, U, bob, night, worn, px);
+#endif
 
+#ifdef SURF_OUT
+  // To the body scratch, for the next pass.
+  surfOut(s);
+#else
   // Rim: a faint sheen on the silhouette by day, a team-tinted moonlit edge at night.
   float rim = uP[2].x * (0.35 + 0.4 * dim);
   vec3 rimCol = mix(vec3(0.9, 0.88, 0.82), mix(vec3(0.45, 0.58, 0.95), TEAM * 2.0 + 0.1, 0.25), night);
   // Judged at its eyes, as the client's canSeeSoldier does (lower crouched): a body drawn is never greyed.
   bodyOutAt(s, base, EYE_H - CROUCH_EYE_DROP * gCrouch, rim, rimCol, uP[1].y);
+#endif
 }
 `;
 }
 
-/** The soldier, without the custom parts (every soldier whose hands hold no legacy look). */
-export const SOLDIER_FS = soldierFs(false);
+/** The soldier's passes, without the custom parts (every soldier whose hands hold no legacy look): the last lights. */
+export const SOLDIER_PASS_FS: readonly string[] = SOLDIER_PASS_STARTS.map((_, k) => soldierFs(false, k));
+/** The soldier's last pass (the entity shader; the passes before it: SOLDIER_PASS_FS, render/body-scratch.ts). */
+export const SOLDIER_FS = SOLDIER_PASS_FS[SOLDIER_PASS_FS.length - 1]!;
+/** The whole soldier in one program (the shot harness's perf variants and the skins scenario patch it). */
+export const SOLDIER_WHOLE_FS = soldierFs(false);
 /** The soldier holding a legacy look (a model with a custom part). */
 export const SOLDIER_CUSTOM_FS = soldierFs(true);

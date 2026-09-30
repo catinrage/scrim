@@ -13,7 +13,7 @@
  */
 import type { Page } from "playwright-core";
 import { ENTITY_VS } from "../../src/render/glsl/entity-common";
-import { SOLDIER_FS } from "../../src/render/glsl/entity-soldier";
+import { SOLDIER_WHOLE_FS as SOLDIER_FS } from "../../src/render/glsl/entity-soldier";
 import { fail, run, type Scenarios } from "./common";
 import { js, pin, place, recruit, stage, stats, warmUp, type Weapon } from "./soldier-kit";
 
