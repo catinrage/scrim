@@ -38,10 +38,12 @@ describe("the snipers' numbers (CS2's, in this game's units)", () => {
       const reload = reloadOf(d);
       return [f.damage, f.trigger.rpm, d.ammo!.magazine, d.ammo!.reserve, reload.kind === "mag" ? reload.time : 0, d.drawTime, d.runSpeed, d.weight, d.ammo!.types[0], f.falloff, f.range];
     };
-    expect(row("ssg08")).toEqual([88, 48, 10, 90, 3.7, 1.0, 4.6, 3.9, "308", 0.984, 140]);
-    expect(row("awp")).toEqual([115, 41, 5, 30, 3.7, 1.3, 4.0, 6.5, "338", 0.992, 150]);
-    expect(row("g3sg1")).toEqual([80, 240, 20, 90, 4.7, 1.2, 4.3, 5.5, "762x51", 0.984, 130]);
-    expect(row("scar20")).toEqual([80, 240, 20, 90, 3.1, 1.1, 4.3, 5.2, "762x51", 0.984, 130]);
+    // Speeds and falloffs through the families' one conversion (content/arsenal/cs2.ts): CS2's 230, 200 and 215
+    // units a second; its range modifiers 0.98 and 0.99 at ^1.34.
+    expect(row("ssg08")).toEqual([88, 48, 10, 90, 3.7, 1.0, 4.76, 3.9, "308", 0.973, 140]);
+    expect(row("awp")).toEqual([115, 41, 5, 30, 3.7, 1.3, 4.4, 6.5, "338", 0.987, 150]);
+    expect(row("g3sg1")).toEqual([80, 240, 20, 90, 4.7, 1.2, 4.58, 5.5, "762x51", 0.973, 130]);
+    expect(row("scar20")).toEqual([80, 240, 20, 90, 3.1, 1.1, 4.58, 5.2, "762x51", 0.973, 130]);
   });
 
   test("the calibres go through armour classes in order: the .338 Lapua most, then the .308, then the 7.62 NATO", () => {
@@ -75,15 +77,16 @@ describe("the snipers' numbers (CS2's, in this game's units)", () => {
 });
 
 describe("what a round does (scoped, still)", () => {
-  test("the AWP kills an unarmoured soldier through the centre or the body at any range; a graze does not", () => {
-    for (const d of [5, 30, 60, 100, 140]) {
+  test("the AWP kills an unarmoured soldier through the centre at any range, through the body out to 110 m; a graze does not", () => {
+    for (const d of [5, 30, 60, 100, 110]) {
       expect({ d, centre: roundsToKill("awp", d, "centre"), body: roundsToKill("awp", d, "body"), graze: roundsToKill("awp", d, "graze") }).toEqual({ d, centre: 1, body: 1, graze: 2 });
     }
+    expect({ centre: roundsToKill("awp", 140, "centre"), body: roundsToKill("awp", 140, "body") }).toEqual({ centre: 1, body: 2 });
   });
 
-  test("the SSG 08 kills through the centre out to 60 m, the body takes two", () => {
-    for (const d of [5, 30, 60]) expect(roundsToKill("ssg08", d, "centre")).toBe(1);
-    expect(roundsToKill("ssg08", 80, "centre")).toBe(2);
+  test("the SSG 08 kills through the centre out to 35 m, the body takes two", () => {
+    for (const d of [5, 20, 35]) expect(roundsToKill("ssg08", d, "centre")).toBe(1);
+    expect(roundsToKill("ssg08", 50, "centre")).toBe(2);
     for (const d of [5, 60]) expect({ d, body: roundsToKill("ssg08", d, "body"), graze: roundsToKill("ssg08", d, "graze") }).toEqual({ d, body: 2, graze: 2 });
   });
 
@@ -99,9 +102,12 @@ describe("what a round does (scoped, still)", () => {
   test("against armour, CS2's armour penetration: the AWP still kills through the centre or the body, the others take two", () => {
     const A = 100;
     const zones = (id: string, d: number) => (["centre", "body", "graze"] as const).map((z) => roundsToKill(id, d, z, A));
-    // 97.5 % of the AWP's round goes through the kevlar: armoured or not, one through the centre or the body.
-    for (const d of [5, 30, 100]) expect({ d, awp: zones("awp", d) }).toEqual({ d, awp: [1, 1, 2] });
-    for (const d of [5, 30, 60]) expect({ d, ssg08: zones("ssg08", d) }).toEqual({ d, ssg08: [2, 2, 2] });
+    // 97.5 % of the AWP's round goes through the kevlar: armoured or not, one through the centre or the body (armoured,
+    // the body out to 95 m).
+    for (const d of [5, 30, 90]) expect({ d, awp: zones("awp", d) }).toEqual({ d, awp: [1, 1, 2] });
+    expect(zones("awp", 100)).toEqual([1, 2, 2]);
+    for (const d of [5, 30]) expect({ d, ssg08: zones("ssg08", d) }).toEqual({ d, ssg08: [2, 2, 2] });
+    expect(zones("ssg08", 60)).toEqual([2, 2, 3]);
     for (const id of AUTO) for (const d of [5, 30, 100]) expect({ id, d, n: zones(id, d) }).toEqual({ id, d, n: [2, 2, 3] });
     // The share each lets through: CS2's.
     expect(SNIPERS.map((s) => [s.id, (s.fire as { armourPierce?: number }).armourPierce])).toEqual([["ssg08", 0.85], ["awp", 0.975], ["g3sg1", 0.825], ["scar20", 0.825]]);
@@ -110,17 +116,17 @@ describe("what a round does (scoped, still)", () => {
     expect(zones("longshot", 30)).toEqual([2, 2, 3]);
   });
 
-  test("in the sim: a scoped AWP round through the body at 60 m kills, armoured or not; the SSG 08's through the centre too, through the body not", () => {
+  test("in the sim: a scoped AWP round through the body at 60 m kills, armoured or not; the SSG 08's at 30 m through the centre too, through the body not", () => {
     const awp = shotsToKill("awp", 60, { dy: 0.15 });
     expect(awp.shots).toBe(1);
     expect(awp.hits[0]).toMatchObject({ zone: "body" });
     const armoured = shotsToKill("awp", 60, { dy: 0.15, armour: 100 });
     expect(armoured.shots).toBe(1);
     expect(armoured.hits[0]).toMatchObject({ zone: "body" });
-    const centre = shotsToKill("ssg08", 40);
+    const centre = shotsToKill("ssg08", 30);
     expect(centre.shots).toBe(1);
     expect(centre.hits[0]).toMatchObject({ zone: "centre" });
-    const body = shotsToKill("ssg08", 40, { dy: 0.15 });
+    const body = shotsToKill("ssg08", 30, { dy: 0.15 });
     expect(body.shots).toBe(2);
     expect(body.hits.map((h) => (h as { zone?: string }).zone)).toEqual(["body", "body"]);
   });

@@ -196,10 +196,10 @@ export class Game implements ClientContext {
     readonly input: GameInput,
     opts: GameOptions = {},
   ) {
-    const def = opts.map ?? mapById(DEFAULT_MAP_ID);
-    this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
-    // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs and HUD.
+    // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs, HUD and map.
     const mode = opts.mode ?? DEFAULT_MODE;
+    const def = opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID);
+    this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
     const teams = opts.teams ? { teams: opts.teams } : {};
     const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
     const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};

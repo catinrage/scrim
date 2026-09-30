@@ -78,6 +78,8 @@ export interface ModeHud {
   readonly id: string;
   /** The bots a page opens with in this mode, per team in play (?bots= overrides; client/game.ts). */
   readonly bots: BotRoster;
+  /** The map a page opens with in this mode (?map= overrides; absent: the default map): an arena for the deathmatches. */
+  readonly map?: string;
   model(view: ModeView, localId: number): ModeHudModel | null;
 }
 
@@ -87,8 +89,8 @@ const SANDBOX_HUD: ModeHud = { id: DEFAULT_MODE, bots: [0, 1], model: () => null
 /** Every mode's HUD, by mode id. */
 export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   [SANDBOX_HUD.id]: SANDBOX_HUD,
-  tdm: { id: "tdm", bots: [2, 3], model: tdmHud },
-  dm: { id: "dm", bots: [5], model: dmHud },
+  tdm: { id: "tdm", bots: [2, 3], map: "dust-yard", model: tdmHud },
+  dm: { id: "dm", bots: [5], map: "dust-yard", model: dmHud },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

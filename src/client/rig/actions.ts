@@ -14,7 +14,7 @@ import type { ItemId, ReloadDef } from "../../sim/items/types";
 import { ITEMS } from "../../sim/content";
 import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/items/reload";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../../sim/content/items-legacy";
-import { anchorsOf, lookOf } from "../looks";
+import { anchorsOf, cycleScale, lookOf } from "../looks";
 import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys, type NumKeys } from "./keys";
 import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, shotCycle, type ActionLayer, type GunOffset } from "./reloads";
@@ -305,9 +305,10 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   }
   const shot = st.shot;
   const look = lookOf(inHand);
-  // The pump or bolt its look works after a shot.
-  if (shot && look?.cycle && shot.weapon === inHand && now - shot.at < CYCLE_TIME[look.cycle]) {
-    const layer = shotCycle(look, now - shot.at);
+  // The pump or bolt its look works after a shot, as slow or as quick as the gun cycles (client/looks/cycle.ts).
+  if (shot && look?.cycle && shot.weapon === inHand) {
+    const t = (now - shot.at) / cycleScale(look);
+    const layer = t < CYCLE_TIME[look.cycle] ? shotCycle(look, t) : null;
     if (layer) takeLayer(out, layer);
   }
   // A blade in hand swings (a melee fire style).

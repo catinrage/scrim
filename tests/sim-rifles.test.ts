@@ -283,7 +283,7 @@ describe("fire rates and the FAMAS's fire selector", () => {
 });
 
 describe("the M4A1-S's suppressor", () => {
-  test("on as it comes; Alt screws it off over 1.6 s with the hands busy, and on again; each shot says its mode", () => {
+  test("on as it comes; Alt screws it off over 1.5 s with the hands busy, and on again; each shot says its mode", () => {
     const { sim, s } = shooter("m4a1s");
     expect(held(s)!.mode).toBe(0);
     expect(M4A1S.modes!.map((m) => [m.id, m.tags])).toEqual([

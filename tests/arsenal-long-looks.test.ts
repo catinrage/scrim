@@ -34,7 +34,7 @@ describe("the looks", () => {
     expect(LOOKS.map((l) => l.id)).toEqual(GUNS);
     expect(MODEL_LIST.map((m) => m.id)).toEqual(GUNS);
     expect([...SNIPERS_ICONS, ...SHOTGUNS_ICONS].map((i) => i.id)).toEqual(GUNS);
-    for (const id of GUNS) expect({ id, model: look(id).model, icon: look(id).icon, rack: look(id).rack }).toEqual({ id, model: id, icon: id, rack: ITEMS.get(id).tags.includes("sniper") ? 1 : 2 });
+    for (const id of GUNS) expect({ id, model: look(id).model, icon: look(id).icon }).toEqual({ id, model: id, icon: id });
   });
 
   test("a bolt-action works its bolt and reloads with the firing hand on it; a pump pumps; the self-loaders do neither", () => {
