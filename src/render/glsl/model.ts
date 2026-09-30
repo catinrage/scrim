@@ -52,6 +52,14 @@ vec3 mUnpitch(vec3 v, vec3 p, float a) {
   return p + vec3(c * w.x + s * w.z, w.y, -s * w.x + c * w.z);
 }
 
+/** Roll a point about the x axis through pivot p back by a (the inverse of a part rolled by a: its +y side up). */
+vec3 mUnroll(vec3 v, vec3 p, float a) {
+  vec3 w = v - p;
+  float c = cos(a);
+  float s = sin(a);
+  return p + vec3(w.x, c * w.y + s * w.z, -s * w.y + c * w.z);
+}
+
 /** The part-frame ray met by part shape \`shape\` (flat or solid). */
 MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) {
   // (WebGL allows no ?: on structs.)
@@ -110,7 +118,7 @@ MHit mShape(int shape, int flags, vec3 pr, vec3 pd, vec4 p1, vec4 p2, float px) 
 /**
  * Draw model \`row\` of the atlas with its origin (grip) at o, turned by yaw, pitched by pitch (its muzzle up) and
  * rolled by roll (its right side up). anim: action (0 home .. 1 back), light (0/1), spin (rad), heat (0..1); anim2:
- * the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn.
+ * the magazine's MAG_STATE, turret yaw (a revolver's crane: its swing 0..1), barrel pitch, wheel turn.
  */
 void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll, vec4 anim, vec4 anim2, float px) {
   if (row <= 0) return;
@@ -179,6 +187,12 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       vec3 hinge = p0.xyz + vec3(lp1.x, 0.0, -max(lp2.x, lp2.y));
       mo = mUnpitch(mo, hinge, -p4.z * anim.x);
       md = mUnpitch(md, vec3(0.0), -p4.z * anim.x);
+    }
+    else if (anm == ANIM_CRANE && anim2.y > 0.0) {
+      // A revolver's cylinder on its crane: swung out about the hinge (H5, along x) by travel × the swing.
+      float a = p4.z * anim2.y;
+      mo = mUnroll(mo, mdl(row, 5).xyz, a);
+      md = mUnroll(md, vec3(0.0), a);
     }
 #ifndef MODEL_HELD
     else if (anm == ANIM_TURRET || anm == ANIM_BARREL) {

@@ -1489,6 +1489,27 @@ style, sound look or loop, icon, renderer.
 | Gas mask | equipment, worn `face`, 1 s toggle; passive `immune: ["gassed"]` | toggle | blocks `gassed` | a mask part on the head, a vignette and breathing loop for the local player |
 | Night vision | equipment, worn `eyes`, 0.5 s toggle; passive `doses: { blinded: 1.6 }`, battery 120 s | toggle, batteries in `carryItems` | more `blinded` from flashes and flares | goggles part (flipped down), a new post layer (green phosphor, amplified light, noise, lights blooming) for the local player |
 
+*Landed* (track/equipment, with P7d above): as planned, with these numbers and differences —
+
+- **Bandage** (`consumable`, stack 3): Fire held 2 s; 10 hp over 2 s (`mending`), ends `bleeding`; a run (> 2.8 m/s:
+  a walk keeps it) or a blow breaks it (`ConsumeAction.breaks`). **Medkit** (stack 1: its charges): 4 s; 50 hp over
+  6 s, ends `bleeding` and `burning`; the same breaks.
+- **Ammo box** (`deployable`): 1.2 s to put down on the floor at the cursor within 1.6 m (a blow breaks it), one out
+  per soldier; its `supply` crate tops up every friend within 1.4 m — every carried gun's magazine and spare rounds,
+  for anyone a fifth short of a full load — six times, lies empty 8 s, and goes after 3 minutes. Walked up to, not
+  E-pressed (bots use it without knowing it). `RESTOCKS` is the hook for a mortar pit's shells and an emplacement's
+  belts: a restock with an `entity` function (the crate offers it every body and interactable within its reach) and
+  its id in a crate's `stocks`.
+- **Gas mask**: 0.9 s on or off (the gun stays in hand, dipped: the off hand works it); lends "gas-mask".
+  **Night vision**: 0.5 s; doses `blinded` × 1.6 and holds it 1.6 × as long; a 150 s battery, recharging at a third of
+  a second a second while off (a flat one comes back on at a tenth).
+- **Keys**: `X` the face slot (the mask), `N` the eyes (night vision): `WORN_ACTIONS` → `Command.equip`; `6` / `7`
+  raise the ammo box and the consumables as before.
+- **Bots** (`sim/bot-kit.ts`, from the items' data): out of a fight they bandage when bleeding (the cure that heals
+  least first) and open a medkit at 55 hp or less, drop their ammo box where a friend within 6 m is short of rounds,
+  pull the mask on in a cloud whose status it blocks (off once none is within 2.5 m of its edge), and wear goggles down
+  at night with their flashlight off.
+
 ### Phase 7 — emplacements and the drone
 
 | Item | Data | Code | Damage / status | Presentation |
@@ -2430,7 +2451,7 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   (`SoundLook.charge` "hammer", `toggle` "selector" / "suppressor": `audio/synth-mechanics.ts`, cues `charge` and
   `toggle` from the `charge`, `busy` and `toggle` events) and hands (`ItemLook.toggle`, `rig/toggle.ts`: a can screwed
   off and stowed or fetched and screwed on; a charge draws a hammer back on the action channel); `ItemMode.label`
-  (the HUD's "Glock-18 · Burst").
+  (the HUD's chip, "BURST"; since the Arsenal polish also the callout under the crosshair as it changes).
 - **What the heavies added** (the M249, the Negev, the M134): one CS2 conversion for every family
   (`content/arsenal/cs2.ts`: `speed`, `falloff`); `SpreadDef.tighten` (after `after` rounds of a burst the standing
   spread and the bloom shrink to `to` over `over` rounds: the Negev's laser — the P3c note's "one optional field");
@@ -2447,6 +2468,17 @@ its tinnitus check included (radar-deafen fixed the director). What the packages
   barrels, an overheat's steam); `SoundLook.spin` (a `SpinVoice`: the director's loops, `audio/spin-loops.ts` — a
   spinning gun has no shot voice) and `overheat` (cue `overheat`: `audio/synth-heavy.ts`), the reload's `cover` clack.
   The trigger fires at most a round a tick: a gun faster than 3,840 rpm would need `pullTrigger` to loop.
+- **What the Arsenal polish added**: every family's speeds and falloffs through `content/arsenal/cs2.ts`
+  (`tests/arsenal-cs2.test.ts`; the shotguns keep their own falloff, today's guns their own numbers); `ModeLook.icon`
+  (the HUD's icon in the mode in hand) and `ModeLook.channel` (the dial's name for a toggle into that mode: "Removing
+  suppressor"); every `ItemMode` labelled — the HUD's chip and `ui/mode-callout.ts` (the change called out under the
+  crosshair) show it; `client/looks/cycle.ts` (a cycle style's keys, sound and casing are written for
+  `CYCLE_REFERENCE` and stretched by the gun's own cycle, 60 / rpm); the atlas's `crane` channel (a part swung about
+  `ModelDef.crane`, a hinge along x kept in H5, by `travel` × anim2.y — in hand the pose's `WeaponPose.crane`,
+  packed in uExtra[13].w) and a revolver's chambers turned by `client/barrels.ts` (a look whose reload is
+  `cylinder`); `HudModel.spin` and the spin gauge; the heat haze apart from the shock rings (the shock target's ba),
+  kept off whatever the scene's alpha says is drawn over the world (the world pass writes alpha 0). `ItemLook.rack`
+  is gone.
 
 **P7b — The model atlas (F7)** (GPU agent, L; from the start)
 1. `ModelDef` / `PartDef`, the atlas packer, `drawModel`, the `model` entity shader, a `models` scenario (every
@@ -2611,6 +2643,50 @@ need to know:
 **P7d — Status looks and loops (F7)** (M; after P2.3)
 1. `STATUS_LOOKS`; `LOOPS` and their budget in the audio director; HUD status icons and the channel bar; a
    `statuses` scenario.
+
+*Landed* with Phase 6's equipment (track/equipment: `36f6e4b` the items, the crate, channel breaks and the bots,
+`bb3d9f4` the channel dial, the status row and the keys, `6f74c50` the kit on the soldiers, the crate's renderer and
+night vision's and the mask's views, `2332c55` the status looks on the bodies, `98d0256` the hands, `e8977bd` the
+sounds). The golden master matched byte for byte throughout (no golden script carries the kit). What the packages
+after it need to know:
+
+- **Where things are.** Sim: `content/items-equipment.ts` (the five items, `SUPPLY_DEFS`; the `SUPPLIES` registry,
+  appended to `CONTENT_REGISTRIES`), `sim/supply/` (the `supply` kind: `SupplyDef`, `SupplyEntity`, `RESTOCKS`,
+  `roundsShort`), `sim/bot-kit.ts` (`kitStep`, `kitEquip`, `goggled`), `ChannelBreaks` (items/types.ts) with
+  `hurtChannel` (items/channel.ts). Client: `client/looks/status-looks.ts` (`STATUS_LOOKS`, `statusLookOf`,
+  `STATUS_ICONS`, `STATUS_VIEWBOX`), `client/looks/equipment/` (the looks, icons and models), `client/kit-worn.ts`
+  (`KitWorn`, `wornKit`, `packKit`), `client/renderers/supply.ts`, `client/rig/kit-hands.ts`,
+  `client/systems/kit-view.ts` and `status-fx.ts` (`swayOf`), `render/glsl/entity-soldier-worn.ts` (`SOLDIER_WORN`:
+  the mask, the goggles, the wrap; `wornOf`), the composite's night vision and status layers (`glsl/post.ts`
+  `nightVision`, `uPost7`, `uPost8`), `ui/channel-bar.ts` (`ChannelBar`, `channelOf`, `channelLabel`),
+  `ui/status-row.ts` (`StatusRow`, `WornRow`, `statusChips`, `wornChips`), `ui/css/status.css`, `audio/
+  synth-equipment.ts`, `audio/status-sounds.ts` (`StatusSounds`), `audio/catalog-equipment.ts`.
+- **The channel bar** is the one for every channelled action: it reads `Soldier.busy` and nothing else. A new
+  channel (a mine planted, a bomb defused) shows by itself as "Placing …" / "Using …" / the item's name; its look may
+  name it (`ItemLook.channel`: `label`, `off` for a worn toggle taking it off) and say how the hands work it
+  (`channel.hands`: `wrap`, `case`, `set-down` — down on one knee, `ActionPose.kneel` —, `face`, `brow`: a new style
+  is a case in `rig/kit-hands.ts`). A channel broken short says why (the `busy` event's appended `reason`:
+  "released", "moved", "hurt"), and the dial goes red with it.
+- **Channel breaks** (`ConsumeAction.breaks`, `DeployAction.breaks`: `{ speed?, hurt? }`, copied into `Busy.speed` and
+  `Busy.hurt` at the start): faster than `speed` (m/s) cancels ("moved"), a blow that lands ("hurt": `applyDamage`
+  calls `hurtChannel`) — never a status's own pulse (`DamageInfo.pulse`, appended; the status phase sets it), so a
+  bleeding soldier can bandage.
+- **Worn doses hold longer**: a dose a worn passive scales (`passive.doses`) now holds as much longer as it is deeper
+  (`applyStatus`: an explicit hold × the scale) — night vision's 1.6 makes a flash's whiteout deeper and 60 % longer.
+- **Status looks** (`StatusLook`): the HUD's chip (`icon`, `label`, `color`, `hud`), what shows on the body (`body`:
+  `fire` — lit flames, glow licks, smoke, embers and a shadowed flickering light that spills even where the body is
+  hidden —, `drips` — droplets that land as blood through the effects' stamping, a trail of them with the distance
+  walked —, `haze`, `pulse`, `wobble` — the rig's `RigInput.sway`), the local player's screen (`screen`: `burn`,
+  `gas`, `bleed` → `PostParams.burn`, `gas`, `bleed`) and sound (`sound`: `crackle`, `cough`, `heartbeat`). A new
+  status is one entry; nothing else names a status.
+- **Where it differs from the plan.** No `LOOPS` registry: the status sounds are one-shots the director plays on its
+  own clocks each frame (`StatusSounds`: a crackle every 0.18–0.3 s at a burning body within 28 m, a cough every
+  1.2–2.6 s, the local heart and breath) — the voice budget covers them; a true loop (an engine) can still come as the
+  heavies' `SpinLoops` did. The scenario is `equipment-status` (and `equipment`), not `statuses`.
+- **The worn kit on the soldier** is packed into two floats (`packKit`: uP[2].z — the skin's old slot — and uP[3].w;
+  uP[3].xyz are the held model's spin and heat and the worn pack's row, the heavies'). Which part is drawn is the worn
+  slot's (the face a mask, the eyes goggles), not the item's.
+- **Night vision's cost**: see Phase 6 below; its view is the composite's only (no extra pass).
 
 **P8 — Hooks (F8)** (S; after P2.1, P6b)
 1. `sim/hooks.ts`; the points in `step`, `applyDamage`, `heal`, spawn, death, item use, interact and `emit`; the

@@ -82,3 +82,9 @@ export function drawFlying(out: DrawLists, cam: CameraView, p: ProjectileEntity,
   const fore = Math.cos(pitch);
   footprint(out, pose.x, pose.y, Math.max(ground, pose.z - size.radius * k), ground, yaw, fore, size.half * k, size.radius * k);
 }
+
+/** How far behind its centre a projectile with look `look` ends, as drawn (m): its motor's tail. */
+export function flyingTail(look: ProjectileLook): number {
+  const size = sizeOf(modelRow(look.model));
+  return size ? size.half * look.scale : 0;
+}

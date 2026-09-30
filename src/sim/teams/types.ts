@@ -86,8 +86,14 @@ export interface StanceDef {
 export interface ActorDef {
   readonly id: ActorId;
   readonly name: string;
-  /** The body's radius (m): what walks into walls and bodies, what rounds meet. */
+  /** The body's radius (m): what walks into walls, props and dummies, what rounds and blades meet. */
   readonly radius: number;
+  /**
+   * Its personal space (m, from its centre): two soldiers keep at least the sum of theirs apart — walking, parting
+   * (sim/separate.ts), bots steering round each other, spawning. Only between soldiers: walls, props, doorways,
+   * cover, hits and bullets see `radius`.
+   */
+  readonly crowdRadius: number;
   /** Hit points at spawn, and what healing tops up to. */
   readonly hp: number;
   /** How it resists blows (PROFILES: "soldier"). */

@@ -107,7 +107,10 @@ export interface GunLook {
   /** Camera kick back along the shot (m) and shake trauma, for the local player. */
   readonly kick: number;
   readonly shake: number;
-  /** Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt). */
+  /**
+   * Casing: half-width, stretch (length), albedo; seconds after the shot it flies (pump, bolt: at its cycle style's
+   * reference cycle, stretched by the gun's own — client/looks/cycle.ts).
+   */
   readonly casing: { readonly width: number; readonly stretch: number; readonly color: RGB; readonly delay: number } | null;
   /** Magazine dropped on a reload (half-width, stretch; appended: its albedo, a dark steel one's when absent), or null (shells). */
   readonly mag: { readonly width: number; readonly stretch: number; readonly color?: RGB } | null;
@@ -223,7 +226,10 @@ export interface ShotVoice {
 export interface SoundLook {
   /** Its shot (guns). */
   readonly shot?: ShotVoice;
-  /** The action it works after each shot, heard `cycleDelay` s after it. */
+  /**
+   * The action it works after each shot, heard `cycleDelay` s after it — at its style's reference cycle: a gun that
+   * cycles slower or quicker is heard later or sooner (client/looks/cycle.ts), as its hands and casing are.
+   */
   readonly cycle?: CycleStyleId;
   readonly cycleDelay?: number;
   /** Its casings (none when absent), landing `casingDelay` s after the shot. */
@@ -270,9 +276,13 @@ export interface SoundLook {
   readonly engine?: EngineVoice;
   /** What blows sound like on it (a `block` event): a riot shield's thunk and ping. */
   readonly block?: "shield";
+  // appended (Phase 5: the deployables; fire and gas)
+  /**
+   * What its pin is (the `pin` event): a flare's striker catching (its fizz), a satchel's arming switch, a Molotov's
+   * lighter flicked and its rag catching; a pin pulled when absent.
+   */
+  readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** Its pin, as heard: a Molotov's lighter flicked and its rag catching (a grenade's pin and ring when absent). */
-  readonly pin?: "lighter";
   /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph. */
   readonly shatter?: "bottle";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
@@ -352,6 +362,8 @@ export interface ProjectileLook {
   readonly motor?: MotorLook;
   /** A faint glowing trail behind it in flight (none when absent). */
   readonly trail?: { readonly color: RGB; readonly size: number; readonly life: number };
+  /** The thin smoke it leaves in flight without a motor (a 40 mm round's faint wake; none when absent). */
+  readonly wake?: TrailSmoke;
   /** Its blast (the `explode` of what it carries): as an HE's, scaled (client/systems/effects-blasts.ts). */
   readonly blast?: BlastLook;
   // appended (the emplacements)
@@ -366,20 +378,26 @@ export interface MotorLook {
   readonly flameLife: number;
   readonly light: RGB;
   readonly lightRadius: number;
-  /**
-   * Its smoke: a puff laid every `every` m of flight, born `size` m wide and swelling to `sizeEnd`, living `life` s,
-   * `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color` its albedo.
-   */
-  readonly smoke: {
-    readonly color: RGB;
-    readonly every: number;
-    readonly size: number;
-    readonly sizeEnd: number;
-    readonly life: number;
-    readonly alpha: number;
-    readonly rise: number;
-    readonly drift: number;
-  };
+  /** Its smoke trail. */
+  readonly smoke: TrailSmoke;
+  /** The share of that smoke it still leaves once its motor has burnt out (a tracer's thin smoke; 0: none). */
+  readonly coast: number;
+}
+
+/**
+ * A smoke trail (client/systems/projectiles.ts): a puff laid every `every` m of flight, born `size` m wide and swelling
+ * to `sizeEnd`, living `life` s, `alpha` thick, rising at `rise` m/s and drifting on the wind at `drift` of it; `color`
+ * its albedo.
+ */
+export interface TrailSmoke {
+  readonly color: RGB;
+  readonly every: number;
+  readonly size: number;
+  readonly sizeEnd: number;
+  readonly life: number;
+  readonly alpha: number;
+  readonly rise: number;
+  readonly drift: number;
 }
 
 /** How a blast looks against an HE's (1: an HE's): its fireball, smoke, dust ring, debris and light scale by `size`. */
@@ -549,6 +567,14 @@ export interface ModeLook {
   readonly gun?: GunLook;
   /** Its shot's voice. */
   readonly shot?: ShotVoice;
+  // appended (the Arsenal polish)
+  /** Its icon in this mode (the HUD shows the one in hand: a USP-S or an M4A1-S bare, without its can). */
+  readonly icon?: IconId;
+  /**
+   * What the channel dial calls a toggle into this mode, while it runs (ui/channel-bar.ts: the can screwed off,
+   * "Removing suppressor"; on, "Fitting suppressor"); the item's channel look or name when absent.
+   */
+  readonly channel?: string;
 }
 
 /** An icon: an SVG path in the kill feed's 64 × 20 frame, muzzle to the right (ui/glyphs.ts draws it). */

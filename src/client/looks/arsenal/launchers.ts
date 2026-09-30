@@ -36,7 +36,7 @@ export const RPG7_LOOK: ItemLook = {
   holdOffset: { forward: 0.02, up: 0.1 },
   reload: "muzzle",
   fire: "projectile",
-  launcher: { flash: 0.62, stretch: 1.3, light: 3.2, reach: 12, kick: 0.22, shake: 0.4, smoke: 9, backblast: { dust: 30, smoke: 34, flame: 12, light: 2.6 } },
+  launcher: { flash: 0.62, stretch: 1.3, light: 3.2, reach: 12, kick: 0.22, shake: 0.4, smoke: 9, backblast: { dust: 40, smoke: 44, flame: 12, light: 2.6 } },
   showsLoad: true,
   sound: { draw: "rifle", reload: { light: 0.85, bolt: "slide" }, clatter: 1.4, load: "rocket", launch: "rocket" },
   icon: "rpg7",
@@ -72,17 +72,22 @@ export const RPG_ROCKET_LOOK: ProjectileLook = {
     lightRadius: 7,
     // A dense white trail laid every 0.2 m, thin at birth, swelling to a metre and a half, lingering 7 s and
     // drifting on the wind.
-    smoke: { color: [0.64, 0.62, 0.59], every: 0.2, size: 0.14, sizeEnd: 1.5, life: 7, alpha: 0.46, rise: 0.1, drift: 1 },
+    smoke: { color: [0.64, 0.62, 0.59], every: 0.16, size: 0.24, sizeEnd: 1.5, life: 7, alpha: 0.42, rise: 0.1, drift: 1 },
+    // Its tracer burns on once the motor is spent: a thinner smoke, and the glow behind it (`trail`).
+    coast: 0.35,
   },
-  blast: { size: 1.35, light: 1.45, burning: 6 },
+  trail: { color: [3.4, 1.7, 0.55], size: 0.07, life: 0.1 },
+  blast: { size: 1.3, light: 1.45, burning: 6 },
 };
 
 export const ROUND_40MM_LOOK: ProjectileLook = {
   id: "40mm-he",
   model: "40mm-round",
-  scale: 2.6,
+  scale: 4,
   spin: 55,
   trail: { color: [0.75, 0.62, 0.45], size: 0.04, life: 0.3 },
+  // A faint grey wake behind it, so the arc reads by day.
+  wake: { color: [0.72, 0.7, 0.66], every: 0.22, size: 0.07, sizeEnd: 0.42, life: 1.3, alpha: 0.42, rise: 0.05, drift: 1 },
   blast: { size: 0.72, light: 0.75, burning: 1 },
 };
 

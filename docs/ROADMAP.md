@@ -188,8 +188,10 @@ run in parallel.
   another; bots step aside or path round a teammate in the way; off, they pass through as before (`sim/separate.ts`:
   bodies were already circles to the mover; now `rules.solidSoldiers`, `?solid=0`, overlaps from spawns, portals and
   squeezes eased apart a step a tick instead of popping, and bots steer round a soldier they are closing on —
-  `avoid`, keeping right head-on — before giving way; 5 v 5 for 3 × 3 min on each map: held up by a soldier never on
-  Dust Valley, 6 times on Dust Yard, the longest 1.1 s: `bun tools/crowd.ts`)
+  `avoid`, keeping right head-on — before giving way; then a personal space: soldiers keep 0.8 m apart, the actor's
+  `crowdRadius`, while walls, cover and rounds meet the 0.3 m body, and the one nearer a passing place gives way; 5 v 5
+  for 3 × 3 min on each map: held up by a soldier once on Dust Valley and 4 times on Dust Yard, the longest 1.05 s:
+  `bun tools/crowd.ts`)
 
 ### Phase 1 — Foundation (blocks phases 3–8)
 - [x] F0 Design: `docs/design/foundation.md` — concrete interfaces, migration plan (work packages P0–P8), file layout
@@ -258,7 +260,7 @@ run in parallel.
     scores to 25 or 10 minutes, respawns, the end banner, the next match after an intermission) and **Deathmatch**
     (`?mode=dm`: everyone on their own, spawns away from the others, a leaderboard, first to 15) (foundation §5.2 P6b;
     scenarios `modes-tdm`, `modes-dm`)
-- [~] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
+- [x] F7 Client presentation registries: parametric gun/item models, hold styles, fire-effect styles, sound recipes,
   HUD icons; entity-kind renderers
   - [x] P7a Looks: `ITEM_LOOKS` and `ICONS` (`src/client/looks/`) — today's eight dressed in looks (model, hold and
     its offset, reload and cycle styles, fire style, the gun's flash, casing, kick and exit wound, the grenade's
@@ -283,6 +285,17 @@ run in parallel.
     footprints cast along the sun, and a smoke grenade's canister lies under its cloud as it came to rest; what flies
     without a model is a plain shell. The effects keep the arc, the trails and the glints. Scenarios `renderers`,
     `renderers-perf` (foundation §5.2 P7c, with the recipe for drawing a new entity kind)
+  - [x] P7d Status looks and the shared channel bar: each status looks, sounds and shows as its look says
+    (`STATUS_LOOKS`, `client/looks/status-looks.ts`) — burning: flames licking up the body, smoke and embers off it,
+    a flickering light round it, the crackle, a hot flickering edge on the local screen; bleeding: drips that land as
+    blood and a trail of drops behind a body on the move, the heart thudding at low health, the edges throbbing red
+    with it; gassed: a sickly haze round the body, a cough, and on screen a yellow-green cast, a blur and tears;
+    mending: a soft green ring and motes; dazed: the body reeling; blinded and deafened as they were — and a HUD row
+    of their icons over the health, each ringed by its time left (a wound's stacks beside it). One channel dial for
+    every channelled action (`ui/channel-bar.ts`, read from `Soldier.busy`: a mine or a defusal shows by itself): an
+    amber ring round the item's icon under the soldier, the action's name and the seconds left, a flare when done,
+    red with why when broken ("Moved — hold still", "Hit — interrupted") (foundation §5.2 P7d; scenarios
+    `equipment-status`, `equipment-kit`)
 - [ ] F8 Hook layer over sim events (pre/post step, damage, spawn/death, item use)
 
 ### Phase 2 — A much bigger map (can start now, in parallel)
@@ -323,7 +336,7 @@ run in parallel.
   fluted steel cylinder ahead of the hand, top rail and walnut grip. Each its own flash, kick, brass (the 5.7's
   long and pale; none from the R8, whose cylinder reload — muzzle up, swung out, the eight empties spilling, a
   speedloader, snapped shut — dumps them) and voice (the Five-SeveN's whip, the Tec-9's crackle, the Deagle's boom,
-  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: "Glock-18 · Burst"). The looks follow
+  the R8's double crack), icon, and the HUD names the mode (`ItemMode.label`: the chip after the name, "BURST"). The looks follow
   a gun's mode (`ItemLook.modes`, `lookOf(item, mode)`: shots say theirs) — the M4A1-S uses them too
   ([arsenal-pistols](../tests/arsenal-pistols.test.ts),
   [arsenal-pistols-mechanics](../tests/arsenal-pistols-mechanics.test.ts),
@@ -412,11 +425,22 @@ run in parallel.
   themselves), icon and name, a click gives it through `Sim.give` (the one in hand lit), Refill ammo through the new
   silent sandbox action `Sim.refill` (magazines and reserves full, used-up grenades back); racks hold any item
   (`ItemId`, no longer the legacy `GunId`) and Dust Valley's hold the families' guns ([ui-give](../tests/ui-give.test.ts))
-- [ ] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
-  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, snipers and shotguns moved onto it); guns lying on
-  rippled sand rest on it (today they sink into the ripples and look bent); the HUD icon follows the gun's mode (the
-  M4A1-S bare); `ItemLook.rack` removed; the R8's cylinder turns per shot and swings out on a reload; bolt and pump
-  timings per gun; the two suppressors screw on in the same time
+- [x] Arsenal polish (the family agents' leftovers): one CS2 conversion for every family (`arsenal/cs2.ts`: run speed
+  5 − 0.012 × (250 − u), falloff r^1.34 per 10 m — the pistols, the snipers and the shotguns' speeds moved onto it: the
+  AWP 4.4 m/s, a pistol 4.88; every gun held to CS2's numbers through it); guns lying on rippled sand rest on it, crisp:
+  the heat haze (the noon shimmer, a fire's, a blast's) shimmers the ground only — the shock pass keeps it apart from
+  the rings, and the scene's alpha is the coverage of what is drawn over the world, so guns, bodies, grenades and
+  props stay still and whole; the HUD icon follows the gun's mode (`ModeLook.icon`: the USP-S and the M4A1-S bare);
+  `ItemLook.rack` removed; the R8's cylinder turns a chamber a shot (with the hammer, or just after a fanned shot:
+  `client/barrels.ts`) and swings out on its crane in a reload (the atlas's `crane` channel, `ModelDef.crane`); bolt
+  and pump timings per gun, from its cycle (`client/looks/cycle.ts`: the AWP's heavy bolt, the SSG 08's quicker one, a
+  Nova's pump, their sounds and casings in time with the hands); the two suppressors screw on in the same 1.5 s; a
+  spin gauge beside the heat bar for anything that spins up (the M134); a gun's mode change called out under the
+  crosshair with its icon ("BURST", "SUPPRESSOR OFF": `ui/mode-callout.ts`), every mode labelled and the HUD's chip
+  its label, the can's channel named on the dial ("Removing suppressor"), a firmer selector click and a can turning
+  on its thread ([arsenal-cs2](../tests/arsenal-cs2.test.ts), [looks-mode-icons](../tests/looks-mode-icons.test.ts),
+  [looks-cycle](../tests/looks-cycle.test.ts), [arsenal-r8-cylinder](../tests/arsenal-r8-cylinder.test.ts),
+  [ui-mode-callout](../tests/ui-mode-callout.test.ts))
 
 ### Phase 4 — Melee and special weapons
 - [ ] Machete · chainsaw (continuous, revving)
@@ -431,7 +455,24 @@ run in parallel.
 - [ ] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote)
 
 ### Phase 6 — Equipment and consumables
-- [ ] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode)
+- [x] Bandage (stops bleeding) · medkit · ammo box · gas mask · night vision (post mode) — as data on P3c's mechanics
+  (`content/items-equipment.ts`): the **bandage** (key 7, hold Fire 2 s: bleeding stops, 10 hp back; the left forearm
+  held across, the roll wound round it in three turns, a white wrap left on the arm till the next life; the paper's
+  rip), the **medkit** (4 s: 50 hp over 6 s as `mending`, ends bleeding and burning; the case low in front, the
+  dressings to the chest and thigh; its zip and clasp) — a run or a hit breaks either (`ChannelBreaks`: a bleeding
+  soldier's own pulses do not) —; the **ammo box** (key 6, 1.2 s down on one knee: an olive can set on the floor at
+  the cursor; its crate, open with the belts of brass inside, tops up every friend who walks up to it — magazines and
+  spare rounds — six times, then lies empty; `sim/supply/`, `RESTOCKS` the hook for a mortar pit's shells); the **gas
+  mask** (`X`, 0.9 s: pulled on over the face with the off hand, the gun dipped; blocks `gassed`; its snout and filter
+  drum on the soldier, and for the wearer the view through its two eyes, fogging a little with each breath, the breath
+  heard through the filter); **night vision** (`N`, 0.5 s: tipped down from the brow; a 150 s battery recharging while
+  off; the goggles on the soldier, their lenses glowing green by night) with a real post mode — the scene's light
+  through an image intensifier (the dark lifted, contrast kept), green phosphor, grain and scintillation heavier in
+  the dark, the tube's round field, lights blooming hard, a green flare as it warms up — and a flash through it whiting
+  out 1.6× deeper and longer. Models, icons, sounds (`audio/synth-equipment.ts`); the F1 Give lists them. Bots
+  bandage, heal, drop their box for a friend short of rounds, pull the mask on in gas and wear goggles at night
+  (`sim/bot-kit.ts`) (foundation §4 Phase 6 and §5.2 P7d; tests `sim-equipment`, `sim-bot-kit`, `ui-channel`,
+  `kit-worn`, `audio-status-sounds`; scenarios `equipment`, `equipment-kit`, `-status`, `-nv`, `-mask`, `-perf`)
 
 ### Phase 7 — Emplacements and drone
 - [x] Mounted machine gun nests (E to man, arc, overheat; bots can man them) — the seat and mount framework

@@ -166,13 +166,26 @@
   opacity: 1;
 }
 
-/* The heat of an item that overheats (foundation P3c: the M134), under the reload bar: only for one; it burns red
-   and throbs while an overheat cools off. */
+/* Under the reload bar, a row for an item that heats or spins (shown only for one): the spin gauge, then the heat
+   bar. */
+.spin-heat {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.spin-heat.is-on {
+  display: flex;
+}
+
+/* The heat of an item that overheats (foundation P3c: the M134): only for one; it burns red and throbs while an
+   overheat cools off. */
 .bar--heat {
   display: none;
   width: 9.5rem;
   height: 2px;
-  margin-top: 0.15rem;
+  margin-top: 0;
 }
 
 .bar--heat::before {
@@ -200,6 +213,73 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+/* The spin gauge (the Arsenal polish), beside the heat bar, for any item that spins up (a minigun's barrels, a saw's
+   revs): a tachometer's arc that fills as it spins up, round a rotor of six barrels turning with it; at full spin
+   the arc burns hot and the rotor whirls — ready to fire. */
+.spin-gauge {
+  --spin: 0;
+  display: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  filter: drop-shadow(0 1px 1px rgba(12, 7, 2, 0.8));
+}
+
+.spin-gauge.is-on {
+  display: block;
+}
+
+.spin-dial {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.spin-track,
+.spin-fill {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.spin-track {
+  stroke: rgba(255, 214, 160, 0.18);
+}
+
+.spin-fill {
+  stroke: var(--amber);
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(1 - var(--spin));
+  opacity: min(1, calc(var(--spin) * 40));
+  filter: drop-shadow(0 0 3px var(--amber-glow));
+}
+
+.spin-rotor {
+  fill: var(--text-soft);
+  transform-origin: 12px 12px;
+  transform: rotate(calc(var(--spin) * 120deg));
+}
+
+.spin-gauge.is-full .spin-fill {
+  stroke: var(--amber-hot);
+  filter: drop-shadow(0 0 4px var(--amber));
+}
+
+.spin-gauge.is-full .spin-rotor {
+  fill: var(--amber-hot);
+  animation: spin-rotor 0.3s linear infinite;
+}
+
+/* A sixth of a turn: the six barrels look the same again, so the loop never jumps. */
+@keyframes spin-rotor {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(60deg);
   }
 }
 

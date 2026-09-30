@@ -74,7 +74,12 @@ export class Interpolator {
    * name tag would sit midway for a frame). Returns the unsubscribe.
    */
   follow(events: Emitter<SimEventMap>): () => void {
-    const offs = [events.on("spawn", (e) => this.forget(e.soldierId)), events.on("leave", (e) => this.forget(e.soldierId))];
+    const offs = [
+      events.on("spawn", (e) => this.forget(e.soldierId)),
+      events.on("leave", (e) => this.forget(e.soldierId)),
+      // Through a portal (the portal gun): out of the other end, not a glide across the map.
+      events.on("transit", (e) => this.forget(e.id)),
+    ];
     return () => offs.forEach((off) => off());
   }
 

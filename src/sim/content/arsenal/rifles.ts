@@ -144,10 +144,11 @@ export const M4A4: ItemDef = {
  * off sooner, its cone opens wider and it kicks harder.
  */
 const M4A1S_MODES: readonly ItemMode[] = [
-  { id: "suppressed", tags: ["silenced"] },
+  { id: "suppressed", tags: ["silenced"], label: "Suppressor on" },
   {
     id: "bare",
     tags: [],
+    label: "Suppressor off",
     fire: {
       falloff: falloff(0.97),
       spread: { base: 0.0042, moving: 0.09, perShot: 0.0125, max: 0.09, recovery: 0.3 },
@@ -254,9 +255,10 @@ export const GALIL: ItemDef = {
  * 0.06 s apart, the next burst a third of a second on.
  */
 const FAMAS_MODES: readonly ItemMode[] = [
-  { id: "auto", tags: [] },
+  { id: "auto", tags: [], label: "Auto" },
   {
     id: "burst",
+    label: "Burst",
     fire: {
       trigger: { press: "burst", rpm: 180, burst: { count: 3, rpm: 1000 } },
       spread: { base: 0.004, moving: 0.095, perShot: 0.0055, max: 0.06, recovery: 0.3 },

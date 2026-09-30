@@ -14,7 +14,7 @@ import type { ItemId, ReloadDef } from "../../sim/items/types";
 import { ITEMS } from "../../sim/content";
 import { MAG_STAGES, reloadOf, SHELL_START, stageDuration } from "../../sim/items/reload";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../../sim/content/items-legacy";
-import { anchorsOf, lookOf } from "../looks";
+import { anchorsOf, cycleScale, lookOf } from "../looks";
 import { MAG_STATE } from "./body";
 import { keyHand, keyNum, onBody, onGun, type HandKeys, type NumKeys } from "./keys";
 import { CYCLE_TIME, magReload, NO_OFFSET, shellCycle, shellPump, shellStart, shotCycle, type ActionLayer, type GunOffset } from "./reloads";
@@ -87,7 +87,7 @@ function blendOffsetTo(out: GunOffset, a: GunOffset, b: GunOffset, k: number): G
 const copyOffset = (out: GunOffset, o: GunOffset): GunOffset => blendOffsetTo(out, o, o, 0);
 
 /** A new, empty action pose: the rig keeps one and hands it to `actionLayer` every frame. */
-export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0, kneel: 0 });
+export const actionPose = (): ActionPose => ({ shown: null, gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, twist: 0, kneel: 0, crane: 0 });
 
 /** `out` takes what a layer does (as `{ ...out, ...layer }` would, its gun offset copied in). */
 function takeLayer(out: ActionPose, l: ActionLayer): ActionPose {
@@ -96,6 +96,7 @@ function takeLayer(out: ActionPose, l: ActionLayer): ActionPose {
   out.mag = l.mag;
   out.left = l.left;
   out.right = l.right;
+  out.crane = l.crane ?? 0;
   return out;
 }
 
@@ -254,6 +255,7 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   out.twist = 0;
   out.mode = undefined;
   out.kneel = 0;
+  out.crane = 0;
   // Switching: lower the old weapon, swap, raise the new one.
   const d = st.draw;
   if (d && now < d.at + d.dur) {
@@ -305,9 +307,10 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   }
   const shot = st.shot;
   const look = lookOf(inHand);
-  // The pump or bolt its look works after a shot.
-  if (shot && look?.cycle && shot.weapon === inHand && now - shot.at < CYCLE_TIME[look.cycle]) {
-    const layer = shotCycle(look, now - shot.at);
+  // The pump or bolt its look works after a shot, as slow or as quick as the gun cycles (client/looks/cycle.ts).
+  if (shot && look?.cycle && shot.weapon === inHand) {
+    const t = (now - shot.at) / cycleScale(look);
+    const layer = t < CYCLE_TIME[look.cycle] ? shotCycle(look, t) : null;
     if (layer) takeLayer(out, layer);
   }
   // A blade in hand swings (a melee fire style).

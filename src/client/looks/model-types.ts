@@ -68,8 +68,11 @@ export type PartShape = keyof typeof SHAPE;
  *            machine gun's feed cover raised in a belt reload (the rig keys the action; a part with no turn)
  *  - chain:  (appended, Phase 4's chainsaw) its surface pattern runs along its x by the spin value (m) × `travel`
  *            (±1: the way it runs), blurred by the heat value (the revs): a saw chain round its bar
+ *  - crane:  (appended, the Arsenal polish) swung out about the model's crane (`ModelDef.crane`: a hinge along x) by
+ *            `travel` rad × the swing (anim2.y: 0 shut .. 1 out), its +y side rising: a revolver's cylinder in a
+ *            reload; a cluster on it turns by the spin angle as every cluster does (a chamber a shot)
  */
-export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12 } as const;
+export const ANIM = { none: 0, action: 1, light: 2, spin: 3, heat: 4, mag: 5, turret: 6, barrel: 7, wheel: 8, steer: 9, track: 10, lid: 11, chain: 12, crane: 13 } as const;
 export type AnimChannel = keyof typeof ANIM;
 
 /**
@@ -166,6 +169,12 @@ export interface ModelDef {
    * outlet. The soldier shader runs the chute between the two (render/glsl/entity-soldier-kit.ts).
    */
   readonly hose?: Point3;
+  // appended (the Arsenal polish: the R8's cylinder)
+  /**
+   * A revolver's crane: the hinge (an axis along x through this point; its x is unused) its `crane` parts swing out
+   * on (atlas H5, where a vehicle keeps its turret's pivot: a model has one or the other).
+   */
+  readonly crane?: Point3;
 }
 
 /** A material: how a part's surface looks. Colours are linear RGB. */

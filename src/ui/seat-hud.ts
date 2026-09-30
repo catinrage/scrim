@@ -63,6 +63,7 @@ export function seatedHud(sim: Sim, s: Readonly<Soldier>, m: HudModel, rules: Si
     scoped: false,
     heat: def.heat ? mount.item.heat : -1,
     overheated: mount.item.locked,
+    spin: def.spin ? mount.item.spin : -1,
     // A mortar's next shell ("HE", "Smoke"); nothing for a gun with one kind of round.
     mode: rounds > 1 ? roundName(mount.item.ammo) : "",
   };

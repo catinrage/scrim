@@ -1,19 +1,29 @@
 /**
- * What projectiles without a grenade look show round them (foundation P4: a
- * test rocket, a 40 mm round, a mortar shell — until the launchers' looks
- * come with their items in Phases 5 and 7): a flame, a light and a smoke
- * trail while a rocket's motor burns (the sim's `thrustShare`), a faint glow
- * trail behind anything fast and a glint on it. Their bodies are the
- * projectile renderer's (client/renderers/projectile.ts: the item's model, or
- * the plain shell of renderers/shell.ts); grenades' trails are the effects'
- * (effects-grenades.ts, by their looks). An enemy's projectile the local eye
- * cannot see shows none of it (the fog of war).
+ * What shows round projectiles in flight that are not thrown grenades (those
+ * are effects-grenades'), as their looks say (PROJECTILE_LOOKS: a rocket, a
+ * 40 mm round) — or, without one, P4's plain look (a test rocket, a mortar
+ * shell):
+ *
+ *  - a rocket's motor while it burns (the sim's `thrustShare`): a flame at its
+ *    tail — a glow for the bloom and a small ball of fire that keeps its colour
+ *    by day —, a warm light round it, and its smoke: puffs laid along the path
+ *    it flew every `every` m, born thin and swelling, lingering and drifting on
+ *    the one wind, so the trail stays where it was fired, thickens and slowly
+ *    breaks up; once the motor is spent, its tracer's thinner smoke (`coast`);
+ *  - a faint glowing trail behind anything fast (its look's `trail`), and a
+ *    glint on it, so the eye follows it.
+ *
+ * Their bodies are the projectile renderer's (client/renderers/projectile.ts,
+ * flying.ts, shell.ts). An enemy's projectile the local eye cannot see shows
+ * none of it (the fog of war).
  *
  * Debug (`__echo.ext.projectiles`, for scenarios): `define(def)` registers a
  * test-only projectile definition (plain JSON under a `test-` id: content is
  * data), `launch(l)` launches one (a sandbox action, as a debug teleport is),
  * `flying()` lists what is in the world.
  */
+import type { RGB } from "../../core/math";
+import { Rng } from "../../core/rng";
 import { PROJECTILES } from "../../sim/content";
 import { launchProjectile, type Launch } from "../../sim/projectiles/launch";
 import { thrustShare } from "../../sim/projectiles/motion-rocket";
@@ -23,29 +33,63 @@ import { TEST_PREFIX } from "../../sim/registry";
 import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import type { DrawLists } from "../frame-builder";
-import { shellSize } from "../renderers/shell";
 import type { Pose } from "../interpolate";
-import { lookOf } from "../looks";
+import { lookOf, projectileLookOf, type MotorLook, type ProjectileLook, type TrailSmoke } from "../looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
+import { flyingTail } from "../renderers/flying";
+import { shellSize } from "../renderers/shell";
 import type { ClientContext, ClientSystem } from "../system";
+import { drift } from "./effects-blasts";
 import { budgeted, TIER } from "./effects-core";
 
-/** The motor's flame and light, and its smoke: a puff every `puffEvery` m of flight, at most `puffsPerFrame`. */
-const MOTOR = { flame: [4.5, 2.2, 0.7] as const, light: [1.0, 0.62, 0.3] as const, lightRadius: 4, smoke: [0.33, 0.32, 0.3] as const, puffEvery: 0.4, puffsPerFrame: 8 } as const;
-/** Anything faster than this (m/s) leaves a faint glow trail and glints where it is, so the eye catches it in flight. */
+/** P4's plain motor, for what flies without a look of its own (a test rocket). */
+const PLAIN_MOTOR: MotorLook = {
+  flame: [4.5, 2.2, 0.7],
+  flameLife: 0.07,
+  light: [1.0, 0.62, 0.3],
+  lightRadius: 4,
+  smoke: { color: [0.33, 0.32, 0.3], every: 0.4, size: 0.28, sizeEnd: 1.1, life: 2.2, alpha: 0.65, rise: 0.3, drift: 0 },
+  coast: 0,
+};
+/** P4's plain glow trail, and how fast a thing must fly to leave one (m/s) and to glint. */
+const PLAIN_TRAIL = { color: [1.2, 1.0, 0.8] as RGB, size: 0.05, life: 0.18 } as const;
 const TRAIL_SPEED = 20;
+/** Smoke puffs a trail lays in one frame at most. */
+const PUFFS_PER_FRAME = 24;
+/** A rocket's first metres out of the tube smoke thicker (its booster's burn). */
+const BOOSTER = { reach: 4, alpha: 1.5 } as const;
 const GLINT = { size: 0.1, color: [2.4, 2.0, 1.5] as const, alpha: 0.85 } as const;
+/** The trails' own cosmetic randomness (seeded: a still shows the same trail every run). */
+const RNG = new Rng(0x5eed7a11);
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** The per-frame glint a fast projectile shows (emit copies it). */
 const glint: FrameParticle = { x: 0, y: 0, z: 0, size: GLINT.size, color: [...GLINT.color], alpha: GLINT.alpha, kind: GLOW_KIND.Glow };
 
-/** It has a grenade look (its trail is effects-grenades'), or none (these effects are its). */
-const plain = (p: ProjectileEntity): boolean => lookOf(p.item)?.grenade === undefined;
+/**
+ * It has a grenade look (its trail is effects-grenades'), or is an energy bolt (the portal gun's: its own effects), and
+ * no projectile look of its own; else these effects are its.
+ */
+const thrown = (p: ProjectileEntity): boolean => {
+  if (projectileLookOf(p.def)) return false;
+  const look = lookOf(p.item);
+  return look?.grenade !== undefined || look?.fire === "energy";
+};
+
+/** Where each smoking projectile's trail was last laid and how far it has laid it (by id; dropped when it goes). */
+interface Trail {
+  x: number;
+  y: number;
+  z: number;
+  laid: number;
+  /** Where its flame was last frame (its exhaust streaks from there). */
+  fx: number;
+  fy: number;
+  fz: number;
+}
 
 export function projectilesSystem(): ClientSystem {
-  /** Where each rocket's smoke trail was last laid (by id; dropped when it goes). */
-  const trails = new Map<number, { x: number; y: number; z: number }>();
+  const trails = new Map<number, Trail>();
   let off: (() => void) | null = null;
   return {
     name: "projectiles",
@@ -59,21 +103,22 @@ export function projectilesSystem(): ClientSystem {
         },
         launch: (l: Launch) => launchProjectile(ctx.sim, l).id,
         flying: () => ctx.sim.world.all(PROJECTILE).map((p) => ({ id: p.id, def: p.def, x: p.x, y: p.y, z: p.z, speed: Math.hypot(p.vx, p.vy, p.vz), resting: p.resting, dud: p.dudAt >= 0 })),
+        trails: () => trails.size,
       });
     },
     update(ctx, frame) {
       if (frame.dt <= 0) return;
       for (const p of ctx.sim.world.all(PROJECTILE)) {
-        if (!plain(p) || p.resting || hidden(ctx, p, p.x, p.y, p.z)) continue;
+        if (thrown(p) || p.resting || hidden(ctx, p, p.x, p.y, p.z)) continue;
         trail(ctx, p, trails);
       }
     },
     draw(ctx, frame, out) {
       for (const p of ctx.sim.world.all(PROJECTILE)) {
-        if (!plain(p)) continue;
+        if (thrown(p) || p.resting) continue;
         frame.interp.pose(p.id, p.x, p.y, p.z, p.angle, frame.alpha, pose);
         if (hidden(ctx, p, pose.x, pose.y, pose.z)) continue;
-        drawOn(ctx, out, p, PROJECTILES.get(p.def));
+        drawOn(ctx, out, p, PROJECTILES.get(p.def), projectileLookOf(p.def));
       }
     },
     dispose() {
@@ -92,60 +137,158 @@ function hidden(ctx: ClientContext, p: ProjectileEntity, x: number, y: number, z
   return !vis.canSee(x, y, z);
 }
 
-/** What shows on it at the interpolated pose (its body is the projectile renderer's): a glint when it is fast, a burning motor's light. */
-function drawOn(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def: ProjectileDef): void {
+/** Its motor's look while it burns (none when it has a look without a motor, or is a dud). */
+const motorOf = (p: ProjectileEntity, look: ProjectileLook | undefined): MotorLook | undefined => (p.dudAt >= 0 ? undefined : look ? look.motor : PLAIN_MOTOR);
+
+/** How far behind the point drawn its tail is (m), and how far above the sim's point its axis runs. */
+function bodyOf(def: ProjectileDef, look: ProjectileLook | undefined): { tail: number; lift: number } {
+  if (look) return { tail: flyingTail(look), lift: 0 };
   const { half, radius } = shellSize(def);
-  const level = Math.hypot(p.vx, p.vy);
+  return { tail: half, lift: radius };
+}
+
+/** What shows on it at the interpolated pose (its body is the projectile renderer's): a glint when it is fast, a burning motor's light. */
+function drawOn(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def: ProjectileDef, look: ProjectileLook | undefined): void {
+  const { tail, lift } = bodyOf(def, look);
   // A glint on anything fast: a round in flight is a bright point the eye follows.
-  if (!p.resting && Math.hypot(level, p.vz) >= TRAIL_SPEED) {
+  if (Math.hypot(p.vx, p.vy, p.vz) >= TRAIL_SPEED) {
     glint.x = pose.x;
     glint.y = pose.y;
-    glint.z = pose.z + radius;
+    glint.z = pose.z + lift;
     ctx.glow.emit(glint);
   }
-  if (thrustShare(def, p.age) > 0) {
-    // The motor: a warm light at its tail.
-    const tail = tailOf(p, half);
-    out.lights.add({ x: tail.x, y: tail.y, z: tail.z + radius, color: [...MOTOR.light], radius: MOTOR.lightRadius, priority: 1 });
-  }
+  const motor = motorOf(p, look);
+  if (!motor || thrustShare(def, p.age) <= 0) return;
+  // The motor: a warm light at its tail.
+  const t = tailOf(p, tail);
+  out.lights.add({ x: t.x, y: t.y, z: t.z + lift, color: [motor.light[0], motor.light[1], motor.light[2]], radius: motor.lightRadius, priority: 1 });
 }
 
 const tailAt = { x: 0, y: 0, z: 0 };
 
-/** The back end of a shell of half length `half` at the drawn pose, along its flight. */
-function tailOf(p: ProjectileEntity, half: number): { x: number; y: number; z: number } {
+/** The back end of it, `back` m behind the drawn pose along its flight. */
+function tailOf(p: ProjectileEntity, back: number): { x: number; y: number; z: number } {
   const speed = Math.hypot(p.vx, p.vy, p.vz);
-  const k = speed > 1e-6 ? half / speed : 0;
+  const k = speed > 1e-6 ? back / speed : 0;
   tailAt.x = pose.x - p.vx * k;
   tailAt.y = pose.y - p.vy * k;
   tailAt.z = pose.z - p.vz * k;
   return tailAt;
 }
 
-/** A rocket's flame and smoke along the path it flew since the last frame; a faint glow behind anything fast. */
-function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, { x: number; y: number; z: number }>): void {
+/** A burning motor's flame at the tail, its smoke along the path flown since the last frame, and a glow behind anything fast. */
+function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trail>): void {
   const def = PROJECTILES.get(p.def);
+  const look = projectileLookOf(p.def);
   const speed = Math.hypot(p.vx, p.vy, p.vz);
-  const { radius } = shellSize(def);
-  if (thrustShare(def, p.age) <= 0) {
-    trails.delete(p.id);
-    if (speed >= TRAIL_SPEED && budgeted(ctx.glow, 1, TIER.Cosmetic) > 0) {
-      ctx.glow.spawn({ x: p.x, y: p.y, z: p.z + radius, life: 0.18, size: 0.05, sizeEnd: 0.02, color: [1.2, 1.0, 0.8], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
+  const { tail, lift } = bodyOf(def, look);
+  const motor = motorOf(p, look);
+  const burning = motor !== undefined && thrustShare(def, p.age) > 0;
+  const back = speed > 1e-6 ? tail / speed : 0;
+  const tx = p.x - p.vx * back;
+  const ty = p.y - p.vy * back;
+  const tz = p.z - p.vz * back + lift;
+  if (burning) flame(ctx, p, motor, tx, ty, tz, trails);
+  else {
+    const glow = look ? look.trail : PLAIN_TRAIL;
+    if (glow && speed >= TRAIL_SPEED && budgeted(ctx.glow, 1, TIER.Cosmetic) > 0) {
+      ctx.glow.spawn({ x: tx, y: ty, z: tz, life: glow.life, size: glow.size, sizeEnd: glow.size * 0.4, color: [glow.color[0], glow.color[1], glow.color[2]], kind: GLOW_KIND.Glow, fadeIn: 1e-4 });
     }
+  }
+  // Its motor's smoke (thinner once spent), or the wake of a round without one.
+  const wake = motor ? motor.smoke : look?.wake;
+  const share = motor ? (burning ? 1 : motor.coast) : wake ? 1 : 0;
+  if (!wake || share <= 0 || p.dudAt >= 0) {
+    trails.delete(p.id);
     return;
   }
-  // The flame at its tail, spent at once.
-  if (budgeted(ctx.glow, 1, TIER.Normal) > 0) {
-    const back = speed > 1e-6 ? 1 / speed : 0;
-    ctx.glow.spawn({ x: p.x - p.vx * back * 0.2, y: p.y - p.vy * back * 0.2, z: p.z + radius - p.vz * back * 0.2, vx: -p.vx * 0.05, vy: -p.vy * 0.05, vz: -p.vz * 0.05, life: 0.07, size: 0.16, sizeEnd: 0.05, color: [...MOTOR.flame], kind: GLOW_KIND.Flame, fadeIn: 1e-4 });
+  smoke(ctx, p, wake, share, burning || !motor, tx, ty, tz, trails);
+}
+
+/** Exhaust glows laid along the way its tail went this frame: one every this many metres, at most this many. */
+const EXHAUST = { every: 0.3, most: 10 } as const;
+
+/**
+ * The flame at its tail this frame: a glow for the bloom (strong at night), a small ball of fire that keeps its colour
+ * by day, and its exhaust streaked back along the way it came since the last frame, cooling as it goes.
+ */
+function flame(ctx: ClientContext, p: ProjectileEntity, motor: MotorLook, x: number, y: number, z: number, trails: Map<number, Trail>): void {
+  const speed = Math.hypot(p.vx, p.vy, p.vz);
+  const ux = speed > 1e-6 ? p.vx / speed : 0;
+  const uy = speed > 1e-6 ? p.vy / speed : 0;
+  const uz = speed > 1e-6 ? p.vz / speed : 0;
+  const t = trails.get(p.id);
+  if (t) {
+    const gap = Math.hypot(x - t.fx, y - t.fy, z - t.fz);
+    const n = budgeted(ctx.glow, Math.min(EXHAUST.most, Math.floor(gap / EXHAUST.every)), TIER.Normal);
+    for (let i = 1; i <= n; i++) {
+      const f = i / (n + 1);
+      const k = 0.35 + 0.4 * f;
+      ctx.glow.spawn({ x: t.fx + (x - t.fx) * f, y: t.fy + (y - t.fy) * f, z: t.fz + (z - t.fz) * f, life: motor.flameLife * (0.5 + 0.7 * f), size: 0.13 * (0.6 + 0.4 * f), sizeEnd: 0.03, color: [motor.flame[0] * k, motor.flame[1] * k * 0.8, motor.flame[2] * k * 0.6], kind: GLOW_KIND.Flame, fadeIn: 1e-4 });
+    }
+    t.fx = x;
+    t.fy = y;
+    t.fz = z;
   }
-  // Its smoke, laid along the path since the last puff: grey puffs swelling and drifting as they thin.
-  const last = trails.get(p.id) ?? { x: p.x, y: p.y, z: p.z };
-  const gap = Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z);
-  const n = budgeted(ctx.lit, Math.min(MOTOR.puffsPerFrame, Math.floor(gap / MOTOR.puffEvery)), TIER.Cosmetic);
+  if (budgeted(ctx.glow, 2, TIER.Normal) > 0) {
+    ctx.glow.spawn({ x, y, z, vx: -ux * 6, vy: -uy * 6, vz: -uz * 6, life: motor.flameLife, size: 0.2, sizeEnd: 0.06, color: [motor.flame[0], motor.flame[1], motor.flame[2]], kind: GLOW_KIND.Flame, fadeIn: 1e-4 });
+    ctx.glow.spawn({ x: x - ux * 0.25, y: y - uy * 0.25, z: z - uz * 0.25, vx: -ux * 4, vy: -uy * 4, vz: -uz * 4, life: motor.flameLife * 1.6, size: 0.14, sizeEnd: 0.04, color: [motor.flame[0] * 0.5, motor.flame[1] * 0.4, motor.flame[2] * 0.3], kind: GLOW_KIND.Flame, fadeIn: 1e-4 });
+  }
+  if (budgeted(ctx.lit, 1, TIER.Normal) > 0) {
+    ctx.lit.spawn({ x, y, z, vx: -ux * 5, vy: -uy * 5, vz: -uz * 5, life: 0.05, size: 0.1, sizeEnd: 0.05, color: [3, 1.5, 0.5], alpha: 1, kind: LIT_KIND.Fire, fadeIn: 1e-4, fadeOut: 0.05 });
+  }
+}
+
+/**
+ * Its smoke, laid along the path from the last puff to its tail now, every `every` m (× 1 / `share` once its motor
+ * is spent): born thin and swelling, lingering, drifting on the wind, a little turbulence spreading the trail; thicker
+ * in its first metres out of the tube.
+ */
+function smoke(ctx: ClientContext, p: ProjectileEntity, m: TrailSmoke, share: number, burning: boolean, x: number, y: number, z: number, trails: Map<number, Trail>): void {
+  let t = trails.get(p.id);
+  if (!t) {
+    t = { x, y, z, laid: 0, fx: x, fy: y, fz: z };
+    trails.set(p.id, t);
+    return;
+  }
+  const gap = Math.hypot(x - t.x, y - t.y, z - t.z);
+  const every = m.every / Math.max(share, 1e-3);
+  const want = Math.min(PUFFS_PER_FRAME, Math.floor(gap / every));
+  if (want <= 0) return;
+  const n = budgeted(ctx.lit, want, burning ? TIER.Normal : TIER.Cosmetic);
+  const D = drift(ctx);
+  const rng = (): number => RNG.next();
   for (let i = 1; i <= n; i++) {
-    const f = i / n;
-    ctx.lit.spawn({ x: last.x + (p.x - last.x) * f, y: last.y + (p.y - last.y) * f, z: last.z + (p.z - last.z) * f + radius, vz: 0.3, life: 2.2, size: 0.28, sizeEnd: 1.1, color: [...MOTOR.smoke], alpha: 0.65, drag: 1.5, kind: LIT_KIND.Smoke, fadeIn: 0.04, fadeOut: 1.6 });
+    // Every `every` m along the way (the budget may thin them).
+    const f = (i * want * every) / (n * gap);
+    const laid = t.laid + gap * f;
+    const thick = laid < BOOSTER.reach ? BOOSTER.alpha : 1;
+    const life = m.life * (0.75 + 0.5 * rng());
+    const size = m.size * (0.8 + 0.4 * rng());
+    ctx.lit.spawn({
+      x: t.x + (x - t.x) * f + (rng() - 0.5) * 0.06,
+      y: t.y + (y - t.y) * f + (rng() - 0.5) * 0.06,
+      z: t.z + (z - t.z) * f + (rng() - 0.5) * 0.04,
+      vx: D.x * m.drift + (rng() - 0.5) * 0.5,
+      vy: D.y * m.drift + (rng() - 0.5) * 0.5,
+      vz: m.rise + (rng() - 0.5) * 0.12,
+      life,
+      size,
+      sizeEnd: m.sizeEnd * (0.8 + 0.4 * rng()) * (burning ? 1 : 0.7),
+      color: [m.color[0], m.color[1], m.color[2]],
+      alpha: Math.min(1, m.alpha * thick * (0.8 + 0.3 * rng()) * (burning ? 1 : 0.75)),
+      drag: 1.2,
+      kind: LIT_KIND.Smoke,
+      walls: true,
+      restitution: 0,
+      fadeIn: 0.05,
+      fadeOut: life * 0.6,
+    });
   }
-  if (n > 0 || !trails.has(p.id)) trails.set(p.id, { x: p.x, y: p.y, z: p.z });
+  // Moved on to where the last puff went (the rest of the gap is laid next frame).
+  const f = (want * every) / gap;
+  t.x += (x - t.x) * f;
+  t.y += (y - t.y) * f;
+  t.z += (z - t.z) * f;
+  t.laid += gap * f;
 }

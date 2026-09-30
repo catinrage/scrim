@@ -68,6 +68,9 @@ export interface RigInput {
   // appended (P7d: status looks)
   /** How far it sways, dazed (rad: client/systems/status-fx.ts swayOf); 0 or absent: steady. */
   sway?: number;
+  // appended (Phase 5: the launchers)
+  /** What is in hand has nothing loaded and no reload is under way: a launcher whose look `showsLoad` shows its mouth empty. */
+  empty?: boolean;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */
@@ -91,6 +94,9 @@ export interface WeaponPose {
   mag: number;
   /** The mode the item in hand is in (`ItemDef.modes`' index: a suppressor on or off), absent: its first. */
   mode?: number;
+  // appended (the Arsenal polish)
+  /** A revolver's crane swung out, 0 shut .. 1 out (its cylinder in a reload); absent: shut. */
+  crane?: number;
 }
 
 /** Where the magazine is during a reload (shader reads the code). */

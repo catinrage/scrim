@@ -208,9 +208,11 @@ export interface SimEventMap {
   rest: { grenadeId: number; kind: ItemId; x: number; y: number; z: number };
   /**
    * HE detonation. `item` (appended, P7a): what was thrown (its look). `def` (appended, Phase 5): what went off, when
-   * it was a projectile (its definition: a rocket, a 40 mm round — its look sizes the blast).
+   * it was a projectile (its definition: a rocket, a 40 mm round — its look sizes the blast). Appended (Phase 5): a
+   * directional blast (a tripwire's claymore fan) says which way it faces (`dirX`, `dirY`: a unit vector), how far it
+   * reaches that way (`reach`, m) and how wide its fan is (`spread`: its half angle, rad).
    */
-  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; def?: string };
+  explode: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; item?: string; def?: string; dirX?: number; dirY?: number; reach?: number; spread?: number };
   /** Flashbang pop. `item` (appended, P7a): what was thrown (its look). */
   flash: { grenadeId: number; ownerId: number; x: number; y: number; z: number; item?: string };
   /** A soldier was flashed: whiteout `amount` 0..1. */
@@ -434,6 +436,18 @@ export interface SimEventMap {
     hpLeft: number;
     broke: boolean;
   };
+  // appended (Phase 5: the deployables — mines, tripwires, satchels, flares: sim/deployables/)
+  /** A mine armed (sim/deployables/mine.ts): its click and blink. `def` its definition, `item` what placed it. */
+  mineArmed: { entityId: number; def: string; item: string; owner: number; x: number; y: number; z: number };
+  /**
+   * A mine was set off (its trigger: `by` the body that did it): it goes off `delay` s later — a bounding charge
+   * leaps `bound` m first (0: it goes off where it lies), a tripwire clicks.
+   */
+  mineTrip: { entityId: number; def: string; item: string; by: number; x: number; y: number; z: number; delay: number; bound: number };
+  /** A blow struck a mine (a round, a blast): how much, what is left; at 0 it cooks off where it lies. */
+  mineHit: { entityId: number; def: string; attackerId: number; source: string; x: number; y: number; z: number; damage: number; hpLeft: number };
+  /** An enemy team found a mine (an enemy of its side saw it close enough): from now on that team knows where it is. */
+  mineSpotted: { entityId: number; def: string; team: number; by: number; x: number; y: number };
   // appended (Phase 4: the flamethrower, sim/items/stream.ts)
   /**
    * A pulse of a stream of burning fuel: `soldierId` poured `item`'s from its nozzle (x, y, z) along `angle`, aimed

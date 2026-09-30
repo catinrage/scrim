@@ -59,6 +59,9 @@ export interface ArmsInput {
   // appended (the emplacements)
   /** Seated at a mount: where its hands go (body space), over the hold's (null: its own hands). */
   mount: MountHands | null;
+  // appended (Phase 5: the launchers)
+  /** Nothing loaded in it, no reload under way (RigInput.empty). */
+  empty: boolean;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -79,6 +82,7 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   inHand: null,
   mode: undefined,
   mount: null,
+  empty: false,
 });
 
 // Scratch (never re-entered).
@@ -162,7 +166,9 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   w.yaw = gunYaw;
   w.pitch = gunPitch;
   w.action = layer.action;
-  w.mag = shown ? layer.mag : MAG_STATE.In;
+  // A launcher that shows its load (its look's `showsLoad`) shows its mouth empty with nothing in it.
+  w.mag = !shown ? MAG_STATE.In : a.empty && shown === a.inHand && layer.mag === MAG_STATE.In && a.look?.showsLoad ? MAG_STATE.Out : layer.mag;
+  w.crane = shown ? (layer.crane ?? 0) : 0;
   w.mode = shown !== null && shown === a.inHand ? (layer.mode ?? a.mode) : undefined;
 }
 

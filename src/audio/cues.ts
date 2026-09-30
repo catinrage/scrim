@@ -11,7 +11,7 @@
  * (client/looks SoundLook), and what its blows sound like its fire style's
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
-import { fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
+import { BLAST_EXTRAS, casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf } from "../client/looks";
 import { TRACER_SOURCES, tracerTime } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
@@ -73,7 +73,15 @@ export type CueName =
   | "breath"
   | "crackle"
   | "cough"
-  | "heartbeat";
+  | "heartbeat"
+  // appended (Phase 5: the deployables — audio/synth-deployables.ts)
+  | "mine"
+  | "minePop"
+  | "flare"
+  | "boom"
+  // appended (Phase 5: the launchers)
+  | "launch"
+  | "flyby";
 
 export interface Cue {
   name: CueName;
@@ -175,6 +183,16 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   crackle: { kind: "impact", reach: r(3, 24), dur: 0.35, reverb: 0.1 },
   cough: { kind: "body", reach: r(3, 22), dur: 0.7, reverb: 0.1 },
   heartbeat: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0 },
+  // (Phase 5) A mine planted, armed, set off, struck; a detonator; a satchel's switch: small sounds, heard close by.
+  // A bounding charge's pop carries; a flare's hiss and sputter; the weight under a big charge's blast carries far.
+  mine: { kind: "foley", reach: r(3, 22), dur: 1.8, reverb: 0.1 },
+  minePop: { kind: "grenade", reach: r(7, 55), dur: 0.7, reverb: 0.25 },
+  flare: { kind: "foley", reach: r(4, 30), dur: 1.3, reverb: 0.12 },
+  boom: { kind: "blast", reach: r(22, 220), dur: 3.6, reverb: 0.6 },
+  // The launchers (Phase 5, audio/synth-launchers.ts): a rocket's whoosh-bang or a 40 mm's thunk, heard far as a shot is;
+  // a rocket tearing past the listener (audio/flyby.ts).
+  launch: { kind: "shot", reach: r(12, 140), dur: 2.4, reverb: 0.45 },
+  flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
 };
 
 export interface Point {
@@ -295,6 +313,11 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: use, amount: e.time });
       return;
     }
+    // Phase 5: something planted, kneeling (a deploy's channel) — dirt scraped and patted over it.
+    if (e.what === "deploy" && lookOf(e.item)?.fire === "deploy") {
+      atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "dig", amount: e.time, gain: e.soldierId === w.localId ? 0.8 : 1 });
+      return;
+    }
     // A suppressor's thread turning under the hand while the toggle's channel runs.
     if (e.what !== "toggle" || lookOf(e.item)?.sound.toggle !== "suppressor") return;
     atSoldier(w, e.soldierId, out, "toggle", { weapon: e.item, variant: "turn", amount: e.time });
@@ -318,20 +341,27 @@ const HANDLERS: Handlers = {
   deploy(e, w, out) {
     // Phase 6: an ammo box's crate set on the floor.
     if (lookOf(e.item)?.sound.use === "crate") out.push(cue("equip", e.x, e.y, { weapon: e.item, variant: "crate-down", local: e.soldierId === w.localId }));
+    // Phase 5: a mine set down (a tripwire's box clipped to its wall).
+    else if (lookOf(e.item)?.fire === "deploy") out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "set", local: e.soldierId === w.localId }));
   },
-  detonate: silent,
+  // Phase 5: a detonator squeezed (what it sets off sounds as it goes off).
+  detonate(e, w, out) {
+    atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "detonator" });
+  },
   // A launcher fired (foundation P4) — its shot sounds through `shot` — and a strike is coming: their sounds (a rocket's
   // motor, a mortar's whistle) come with the launchers' looks (Phase 5, 7).
   launch(e, w, out) {
+    const sound = lookOf(e.item)?.sound.launch;
+    if (!sound) return;
+    const local = e.soldierId === w.localId;
     // A mortar's clank and thoomp (its look's launch sound: audio/synth-mortar.ts).
-    if (lookOf(e.item)?.sound.launch === "mortar") {
-      out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local: e.soldierId === w.localId, echo: true, source: e.soldierId }));
+    if (sound === "mortar") {
+      out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local, echo: true, source: e.soldierId }));
       return;
     }
-    // A launcher's own sound, as its look says: the portal gun's bolt leaving its emitter, in its end's pitch.
-    if (lookOf(e.item)?.sound.launch !== "portal") return;
-    const local = e.soldierId === w.localId;
-    out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+    // The portal gun's bolt leaving its emitter, in its end's pitch; a rocket's whoosh-bang, a 40 mm's thunk (Phase 5).
+    if (sound === "portal") out.push(cue("portal", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", amount: portalEnd(e.def), local, source: e.soldierId }));
+    else out.push(cue("launch", e.x, e.y, { z: e.z, weapon: e.item, variant: sound, local, echo: true, source: e.soldierId }));
   },
   // A shell coming down whistles where it will land, for the last seconds of its flight (its look's `incoming`).
   incoming(e, _w, out) {
@@ -367,6 +397,19 @@ const HANDLERS: Handlers = {
   supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
   // A riot shield took a blow (Phase 4): its thunk and ping come with the shield's look.
   block: silent,
+  // The deployables (Phase 5, audio/synth-deployables.ts): a mine's arming click and beep; set off, a bounding charge's
+  // pop out of the ground, a tripwire's click; a round pinging off one. Finding one is silent (its team's HUD shows it).
+  mineArmed(e, w, out) {
+    out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "arm", local: e.owner === w.localId, gain: e.owner === w.localId ? 0.8 : 1 }));
+  },
+  mineTrip(e, _w, out) {
+    if (e.bound > 0) out.push(cue("minePop", e.x, e.y, { z: e.z, weapon: e.item, echo: true }));
+    else out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "click" }));
+  },
+  mineHit(e, w, out) {
+    out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.source, variant: "hit", local: e.attackerId === w.localId }));
+  },
+  mineSpotted: silent,
   // A flamethrower's pulse (Phase 4): the pilot's hiss and the stream's roar are its look's loops (audio/stream-loops.ts).
   stream: silent,
   stance(e, w, out) {
@@ -387,11 +430,13 @@ const HANDLERS: Handlers = {
     if (loops?.spin || loops?.stream) return;
     const local = e.soldierId === w.localId;
     out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
-    // Its look: the pump or bolt it works after the shot, and when its casing lands.
-    const sound = lookOf(e.weapon)?.sound;
-    const cycle = sound?.cycle ? sound.cycleDelay : undefined;
+    // Its look: the pump or bolt it works after the shot, and when its casing lands (as slow or as quick as the gun
+    // cycles: client/looks/cycle.ts).
+    const look = lookOf(e.weapon);
+    const sound = look?.sound;
+    const cycle = cycleSoundDelay(look);
     if (cycle !== undefined) out.push(cue("cycle", e.x, e.y, { weapon: e.weapon, local, delay: cycle }));
-    const fall = sound?.casing && sound.casing !== "none" ? sound.casingDelay : undefined;
+    const fall = sound?.casing && sound.casing !== "none" ? casingLandDelay(look) : undefined;
     if (fall === undefined) return;
     const cx = e.x - Math.sin(e.angle) * EJECT_SIDE - Math.cos(e.angle) * EJECT_BACK;
     const cy = e.y + Math.cos(e.angle) * EJECT_SIDE - Math.sin(e.angle) * EJECT_BACK;
@@ -481,7 +526,11 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "flashlight", { variant: e.on ? "on" : "off" });
   },
   pin(e, w, out) {
-    atSoldier(w, e.soldierId, out, "pin", { weapon: e.kind });
+    // What its look says the pin is (Phase 5): a flare's striker catching, a satchel's arming switch; else a pin pulled.
+    const pin = lookOf(e.kind)?.sound.pin;
+    if (pin === "strike") atSoldier(w, e.soldierId, out, "flare", { weapon: e.kind, variant: "ignite" });
+    else if (pin === "switch") atSoldier(w, e.soldierId, out, "mine", { weapon: e.kind, variant: "switch" });
+    else atSoldier(w, e.soldierId, out, "pin", { weapon: e.kind });
   },
   throw(e, w, out) {
     out.push(cue("throw", e.x, e.y, { z: e.z, weapon: e.kind, local: e.soldierId === w.localId, gain: e.lob ? 0.6 : 1, variant: e.lob ? "lob" : "full" }));
@@ -491,6 +540,8 @@ const HANDLERS: Handlers = {
   },
   explode(e, w, out) {
     out.push(cue("explode", e.x, e.y, { z: e.z, weapon: e.item ?? null, echo: true, amount: e.radius }));
+    // A big charge (Phase 5: an AT mine, a satchel — its look's blast column) shakes the ground under its bang.
+    if (e.item && BLAST_EXTRAS.find(e.item)?.column) out.push(cue("boom", e.x, e.y, { z: e.z, weapon: e.item, echo: true, amount: e.radius }));
     out.push(cue("debris", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: DEBRIS_DELAY, amount: e.radius }));
   },
   flash(e, _w, out) {

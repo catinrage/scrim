@@ -50,10 +50,10 @@ describe("the renderer's order", () => {
       return i;
     };
     const order = [
-      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha);"),
+      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha,"),
       at("this.drawParticles(this.litStream, lit, 0, litLow);"),
       at("this.drawParticles(this.glowStream, glow, 0, glowLow);"),
-      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead);"),
+      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead,"),
       at("this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);"),
       at("this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);"),
       at("this.weather.draw("),
