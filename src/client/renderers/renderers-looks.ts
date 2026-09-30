@@ -7,6 +7,7 @@
 import { dummyRenderer } from "./dummy";
 import { pickupRenderer } from "./pickup";
 import { projectileRenderer } from "./projectile";
+import { mineRenderer } from "./mine";
 import type { RendererFactory } from "./types";
 
-export const LOOKS_RENDERERS: readonly RendererFactory[] = [dummyRenderer, pickupRenderer, projectileRenderer];
+export const LOOKS_RENDERERS: readonly RendererFactory[] = [dummyRenderer, pickupRenderer, projectileRenderer, mineRenderer];

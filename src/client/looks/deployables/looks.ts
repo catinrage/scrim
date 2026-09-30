@@ -135,9 +135,9 @@ export interface MineLook {
 }
 
 export const MINE_LOOKS: readonly MineLook[] = [
-  { id: "ap-mine", model: "ap-mine", scale: 1.45, sink: 0.1, ring: 0.42, led: [3.5, 0.25, 0.1] },
-  { id: "at-mine", model: "at-mine", scale: 1.3, sink: 0.08, ring: 0.62, led: [3.5, 0.25, 0.1] },
-  { id: "tripwire", model: "tripwire", scale: 1.4, sink: 0, ring: 0.3, led: [3.5, 0.25, 0.1], beam: { color: [4.2, 0.12, 0.06], width: 0.009, day: 0.22, night: 1, haze: 1 } },
+  { id: "ap-mine", model: "ap-mine", scale: 1.7, sink: 0.1, ring: 0.3, led: [3.5, 0.25, 0.1] },
+  { id: "at-mine", model: "at-mine", scale: 1.35, sink: 0.075, ring: 0.44, led: [3.5, 0.25, 0.1] },
+  { id: "tripwire", model: "tripwire", scale: 1.9, sink: 0, ring: 0.3, led: [3.5, 0.25, 0.1], beam: { color: [5, 0.05, 0.025], width: 0.008, day: 0.3, night: 1, haze: 1 } },
 ];
 
 /**

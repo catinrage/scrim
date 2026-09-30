@@ -43,12 +43,17 @@ const rgb = (r: number, g: number, b: number): readonly [number, number, number]
 /** The deployables' own materials (appended to MATERIALS: client/looks/models.ts). */
 export const DEPLOYABLE_MATERIALS: readonly MaterialDef[] = [
   // Olive drab canvas, dull and a little fuzzy, rubbed pale at the edges.
-  { id: "canvas", albedo: rgb(0.105, 0.11, 0.06), spec: 0.05, gloss: 6, finish: "polymer", wear: 0.35, wearTo: rgb(0.2, 0.19, 0.12), glow: rgb(0, 0, 0), grain: 0 },
+  { id: "canvas", albedo: rgb(0.09, 0.105, 0.05), spec: 0.05, gloss: 6, finish: "polymer", wear: 0.35, wearTo: rgb(0.2, 0.19, 0.12), glow: rgb(0, 0, 0), grain: 0 },
   { id: "canvas-dark", albedo: rgb(0.06, 0.066, 0.038), spec: 0.05, gloss: 6, finish: "polymer", wear: 0.3, wearTo: rgb(0.14, 0.14, 0.09), glow: rgb(0, 0, 0), grain: 0 },
   // A road flare's waxed red paper.
   { id: "flare-red", albedo: rgb(0.5, 0.035, 0.025), spec: 0.35, gloss: 24, finish: "paint", wear: 0.3, wearTo: rgb(0.62, 0.42, 0.3), glow: rgb(0, 0, 0), grain: 0 },
   // A flare's burning end: white-hot pink-red, lit by the part's `light` channel.
   { id: "glow-flare", albedo: rgb(0.9, 0.3, 0.2), spec: 0.2, gloss: 10, finish: "emissive", wear: 0, wearTo: rgb(0.9, 0.3, 0.2), glow: rgb(7.5, 1.6, 0.7), grain: 0 },
+  // A mine's olive drab paint, flat and dusty; the AT plate's darker green.
+  { id: "mine-olive", albedo: rgb(0.14, 0.15, 0.075), spec: 0.2, gloss: 14, finish: "paint", wear: 0.45, wearTo: rgb(0.34, 0.33, 0.28), glow: rgb(0, 0, 0), grain: 0 },
+  { id: "mine-green", albedo: rgb(0.075, 0.1, 0.05), spec: 0.25, gloss: 18, finish: "paint", wear: 0.4, wearTo: rgb(0.3, 0.31, 0.29), glow: rgb(0, 0, 0), grain: 0 },
+  // A laser's emitter lens: deep red, glowing.
+  { id: "lens-laser", albedo: rgb(0.2, 0.01, 0.01), spec: 1.5, gloss: 120, finish: "emissive", wear: 0, wearTo: rgb(0.2, 0.01, 0.01), glow: rgb(3.2, 0.1, 0.05), grain: 0 },
   // An LED that blinks with the part's `light` channel (red, and a mine's arming green).
   { id: "led-red", albedo: rgb(0.2, 0.02, 0.02), spec: 0.6, gloss: 40, finish: "glass", wear: 0, wearTo: rgb(0.2, 0.02, 0.02), glow: rgb(5, 0.3, 0.15), grain: 0 },
 ];
@@ -59,7 +64,7 @@ function prong(yaw: number, pitch: number, len: number, z: number): PartDef {
   const cx = Math.cos(yaw) * Math.cos(pitch) * h;
   const cy = Math.sin(yaw) * Math.cos(pitch) * h;
   const cz = z + Math.sin(pitch) * h;
-  return tube(cx - h, cx + h, { mat: "steel", r: 0.0024, y: cy, z: cz, solid: true, turn: { yaw, pitch } });
+  return tube(cx - h, cx + h, { mat: "steel", r: 0.0036, y: cy, z: cz, solid: true, turn: { yaw, pitch } });
 }
 
 /** The AP mine's drum is 11 cm tall: its body's top at 0.11, the fuze and prongs above. */
@@ -70,14 +75,14 @@ const AP_MINE_MODEL: ModelDef = {
   anchors: HELD,
   rest: { roll: 0 },
   parts: [
-    disc(P(0, 0, AP_TOP / 2), { mat: "paint-olive", r: 0.052, h: AP_TOP / 2, bevel: 0.006 }),
-    ring(P(0, 0, AP_TOP - 0.004), { mat: "gunmetal", r: 0.044, tube: 0.005 }),
-    disc(P(0, 0, AP_TOP + 0.005), { mat: "gunmetal", r: 0.02, h: 0.005, bevel: 0.002 }),
-    disc(P(0, 0, AP_TOP + 0.02), { mat: "steel", r: 0.011, h: 0.012, bevel: 0.002 }),
-    prong(0.3, 1.05, 0.042, AP_TOP + 0.028),
-    prong(0.3 + (2 * Math.PI) / 3, 1.05, 0.042, AP_TOP + 0.028),
-    prong(0.3 - (2 * Math.PI) / 3, 1.05, 0.042, AP_TOP + 0.028),
-    ball(P(0.028, -0.018, AP_TOP + 0.004), { mat: "led-red", r: 0.0045, anim: "light" }),
+    disc(P(0, 0, AP_TOP / 2), { mat: "mine-olive", r: 0.052, h: AP_TOP / 2, bevel: 0.006 }),
+    ring(P(0, 0, AP_TOP - 0.002), { mat: "gunmetal", r: 0.045, tube: 0.006 }),
+    disc(P(0, 0, AP_TOP + 0.006), { mat: "black", r: 0.022, h: 0.006, bevel: 0.002 }),
+    disc(P(0, 0, AP_TOP + 0.022), { mat: "steel", r: 0.012, h: 0.012, bevel: 0.002 }),
+    prong(0.3, 0.95, 0.05, AP_TOP + 0.03),
+    prong(0.3 + (2 * Math.PI) / 3, 0.95, 0.05, AP_TOP + 0.03),
+    prong(0.3 - (2 * Math.PI) / 3, 0.95, 0.05, AP_TOP + 0.03),
+    ball(P(0.03, -0.02, AP_TOP + 0.004), { mat: "led-red", r: 0.0055, anim: "light" }),
   ],
 };
 
@@ -89,12 +94,11 @@ const AT_MINE_MODEL: ModelDef = {
   anchors: HELD,
   rest: { roll: 0 },
   parts: [
-    disc(P(0, 0, AT_TOP / 2), { mat: "paint-green", r: 0.16, h: AT_TOP / 2, bevel: 0.012 }),
-    ring(P(0, 0, AT_TOP - 0.002), { mat: "paint-green", r: 0.148, tube: 0.009 }),
+    disc(P(0, 0, AT_TOP / 2), { mat: "mine-green", r: 0.16, h: AT_TOP / 2, bevel: 0.012 }),
+    ring(P(0, 0, AT_TOP - 0.002), { mat: "mine-green", r: 0.148, tube: 0.009 }),
     ring(P(0, 0, AT_TOP + 0.001), { mat: "paint-yellow", r: 0.078, tube: 0.004 }),
     disc(P(0, 0, AT_TOP + 0.012), { mat: "paint-black", r: 0.058, h: 0.012, bevel: 0.005 }),
     disc(P(0, 0, AT_TOP + 0.026), { mat: "gunmetal", r: 0.024, h: 0.004, bevel: 0.002 }),
-    box(-0.03, 0.03, { mat: "canvas-dark", w: 0.012, h: 0.006, y: 0.162, z: AT_TOP * 0.55 }),
     ball(P(0.1, 0.06, AT_TOP + 0.002), { mat: "led-red", r: 0.005, anim: "light" }),
   ],
 };
@@ -108,13 +112,13 @@ const TRIPWIRE_MODEL: ModelDef = {
     // The bracket that holds it off the wall, and its screw plate.
     box(-0.004, 0.012, { mat: "gunmetal", w: 0.032, h: 0.026, z: 0, bevel: 0.003 }),
     // The body and its convex face.
-    box(0.012, 0.036, { mat: "od-green", w: 0.108, h: 0.041, z: 0, bevel: 0.006 }),
-    ball(P(0.036, 0, 0), { mat: "od-green", r: 0.013, ry: 0.104, rz: 0.039 }),
+    box(0.012, 0.036, { mat: "mine-olive", w: 0.108, h: 0.041, z: 0, bevel: 0.006 }),
+    ball(P(0.036, 0, 0), { mat: "mine-olive", r: 0.013, ry: 0.104, rz: 0.039 }),
     // A stencilled band across the face.
     box(0.047, 0.05, { mat: "paint-cream", w: 0.07, h: 0.004, z: 0.018 }),
     // The laser housing on top, its red lens looking out along the beam, and its arming LED.
     box(0.012, 0.046, { mat: "black", w: 0.016, h: 0.011, z: 0.052, bevel: 0.003 }),
-    tube(0.046, 0.052, { mat: "lens-red", r: 0.0075, z: 0.052, solid: true, bevel: 0.001 }),
+    tube(0.046, 0.052, { mat: "lens-laser", r: 0.0075, z: 0.052, solid: true, bevel: 0.001 }),
     ball(P(0.03, 0.03, 0.044), { mat: "led-red", r: 0.004, anim: "light" }),
     // The sight slit on top and the two fuze wells.
     box(0.02, 0.03, { mat: "black", w: 0.003, h: 0.002, y: -0.05, z: 0.042 }),
@@ -129,8 +133,8 @@ const SATCHEL_MODEL: ModelDef = {
   rest: { roll: 0 },
   parts: [
     // The bag, its flap over the back two thirds.
-    box(-0.125, 0.125, { mat: "canvas", w: 0.082, h: 0.046, z: 0.046, bevel: 0.018 }),
-    box(-0.127, 0.045, { mat: "canvas-dark", w: 0.084, h: 0.006, z: 0.088, bevel: 0.006 }),
+    box(-0.125, 0.125, { mat: "canvas", w: 0.082, h: 0.046, z: 0.046, bevel: 0.03, round: 0.03 }),
+    box(-0.127, 0.045, { mat: "canvas-dark", w: 0.084, h: 0.006, z: 0.088, bevel: 0.012, round: 0.02 }),
     // Two webbing straps round it, their buckles on the flap's edge.
     box(-0.128, 0.128, { mat: "black", w: 0.009, h: 0.048, y: 0.045, z: 0.046, bevel: 0.002 }),
     box(-0.128, 0.128, { mat: "black", w: 0.009, h: 0.048, y: -0.045, z: 0.046, bevel: 0.002 }),

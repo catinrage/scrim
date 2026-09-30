@@ -91,6 +91,9 @@ const STICK_AIM_RANGE = 6;
 /** Darkness (client/sky.ts, 0 day .. 1 night) from which bots carry their flashlights on: dusk to dawn. */
 export const FLASHLIGHT_DARKNESS = 0.7;
 
+/** The sim's `rules.darkness` at this hour: the sky's darkness to a hundredth (it changes only when the hour does). */
+export const darknessRule = (hours: number): number => Math.round(darkness(hours) * 100) / 100;
+
 /** Bots switch their flashlights on at this hour (the sim's `rules.botFlashlights`). */
 export const flashlightsAt = (hours: number): boolean => darkness(hours) >= FLASHLIGHT_DARKNESS;
 
@@ -120,6 +123,8 @@ export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
     botsAi: s.botsAi,
     botsFire: s.botsFire,
     botFlashlights: flashlightsAt(s.timeOfDay),
+    // How dark it is, for what shows more at night (a flare's spotting): the sky's, to a hundredth.
+    darkness: darknessRule(s.timeOfDay),
     // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
     botViewHalfHeight: s.viewHeight / 2,
     botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
@@ -373,6 +378,8 @@ export class Game implements ClientContext {
     this.lightsHour = hours;
     const on = flashlightsAt(hours);
     if (this.sim.rules.botFlashlights !== on) this.sim.rules = { ...this.sim.rules, botFlashlights: on };
+    const dark = darknessRule(hours);
+    if (this.sim.rules.darkness !== dark) this.sim.rules = { ...this.sim.rules, darkness: dark };
   }
 
   /**
