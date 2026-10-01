@@ -75,7 +75,7 @@ export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s)
  * One tick of a living soldier's stance, before it moves: toward crouched
  * while Crouch is held, toward standing when not, its crouch's time end to end.
  * The button going down or up emits `stance`. `down`: it goes down whatever
- * its button says (a stun drops it to its knees: sim/sim.ts `stepHeld`).
+ * its button says (a stun drops it to its knees: sim/soldier-step.ts `stepHeld`).
  */
 export function stepStance(ctx: SimContext, s: Soldier, cmd: Command, down = false): void {
   const want = hasButton(cmd.buttons, BUTTON.Crouch);
