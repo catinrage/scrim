@@ -11,6 +11,8 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { HE_BLAST as HE } from "../src/sim/content/projectiles";
 import { smokeDrift } from "../src/sim/smoke-clouds";
+import { limitCarves, smokeDisc } from "../src/client/sight-carve";
+import { MAX_CARVES } from "../src/render/frame-uniforms";
 import { visibleEnemy } from "../src/sim/bot-senses";
 import { denseLength, lineOfSight, SMOKE_SEE_DEPTH, smokeClear, smokeSeeReach } from "../src/sim/los";
 import { Sim } from "../src/sim/sim";
@@ -191,6 +193,34 @@ describe("carves in the state", () => {
     c.age += 0.5;
     for (let i = 0; i < CARVE.max - 1; i++) carveBullet(sim, 10.5, 3.5, 30.5, 3.5);
     expect(c.carves.some((k) => k.radius === CARVE.blast.radius)).toBe(true);
+  });
+
+  test("are bounded over all clouds at what a frame carries (C12): the most filled-in hole anywhere gives way", () => {
+    expect(CARVE.total).toBe(MAX_CARVES);
+    const sim = rangeSim();
+    const a = smokeOn(sim, 12.5, 4.5);
+    const b = smokeOn(sim, 24.5, 4.5);
+    const c = smokeOn(sim, 36.5, 4.5);
+    const all = (): number => a.carves.length + b.carves.length + c.carves.length;
+    // A hole in the first cloud, older than all that follow.
+    carveBullet(sim, 9.5, 4.5, 15.5, 4.5);
+    for (const cloud of [a, b, c]) cloud.age += 0.2;
+    // Then rounds through the other two until the three hold a frame's worth between them.
+    for (let i = 0; all() < CARVE.total; i++) {
+      const y = 2 + (i % 16) * 0.3;
+      carveBullet(sim, i % 2 === 0 ? 21.5 : 33.5, y, i % 2 === 0 ? 27.5 : 39.5, y);
+      for (const cloud of [a, b, c]) cloud.age += 0.005;
+    }
+    expect([a.carves.length, all()]).toEqual([1, CARVE.total]);
+    // One more, through a cloud with room of its own: never more than the frame carries, and the oldest went.
+    carveBullet(sim, 33.5, 6.9, 39.5, 6.9);
+    expect([a.carves.length, all()]).toEqual([0, CARVE.total]);
+    for (let i = 0; i < 40; i++) carveBullet(sim, 9.5, 2 + i * 0.1, 15.5, 2 + i * 0.1);
+    expect(all()).toBe(CARVE.total);
+    // What sight walks is what the frame gets: nothing for the frame's own limit to drop.
+    const discs = clouds(sim).map((cloud) => smokeDisc(cloud)!);
+    limitCarves(discs);
+    expect(discs.reduce((n, d) => n + (d.carves?.length ?? 0), 0)).toBe(all());
   });
 
   test("are covered by the state hash, and two runs carve alike", () => {

@@ -26,11 +26,10 @@ import { PINGS } from "./content";
 import type { PingCommand } from "./command";
 import type { SimContext } from "./context";
 import type { SimEvent } from "./events";
-import { soldiersSee } from "./los";
+import { canSee } from "./perception/sight";
 import type { PingDef, TeamPing } from "./ping-types";
-import { eyeHeight } from "./stance";
 import type { SimState, Soldier } from "./state";
-import { inView, teamSees } from "./team-sight";
+import { teamSees } from "./team-sight";
 import { friendly, hostile, sharesSight, type Side, type TeamsView } from "./teams/teams";
 import type { Entity } from "./world/entity";
 import { kindOf } from "./world/kinds";
@@ -120,8 +119,7 @@ function sideSees(ctx: SimContext, team: number, by: Soldier | undefined, t: Sol
   const st = ctx.state;
   if (!t.alive || t.hidden) return false;
   if (sharesSight(st, team)) return teamSees(st, team, t.id);
-  if (!by || !by.alive || !inView(st, by, t)) return false;
-  return soldiersSee(ctx.map, ctx.world.sightBlockers(), by.x, by.y, t.x, t.y, eyeHeight(by), eyeHeight(t));
+  return by !== undefined && canSee(ctx, by, t);
 }
 
 /** Place a ping of `def` by `s` at (x, y), riding `on` (null: the spot) — or refuse it: too many lately. */
