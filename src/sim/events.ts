@@ -661,6 +661,15 @@ export interface SimEventMap {
    * past to go back to yet), "charging" (what would do it has not its charge back yet). Nothing moved.
    */
   warpFail: { soldierId: number; how: string; item: string; reason: string; x: number; y: number; z: number; nx: number; ny: number; nz: number };
+  // --- appended (forces: sim/forces/forces.ts)
+  /**
+   * A force holds from now: entity `sourceId` (a projectile of `def`, thrown from `item` by `ownerId`) holds its field
+   * round itself — of `kind` ("pull"), reaching `radius` m — where it is now, and wherever it goes, for `time` s if
+   * nothing ends it sooner (-1: until it is gone).
+   */
+  field: { sourceId: number; ownerId: number; item: string; def: string; kind: string; x: number; y: number; z: number; radius: number; time: number };
+  /** The field entity `sourceId` held is over, where it was then (what it does as it goes — a blast — says so itself). */
+  fieldEnd: { sourceId: number; ownerId: number; item: string; x: number; y: number; z: number };
 }
 
 export type SimEventType = keyof SimEventMap;

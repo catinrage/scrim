@@ -15,15 +15,39 @@ import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { createPost } from "../src/client/post";
 import { boltSystem } from "../src/client/systems/arcana/bolt-fx";
 import { DISSOLVE, rewindSystem } from "../src/client/systems/arcana/rewind-fx";
+import { fieldSystem } from "../src/client/systems/arcana/void-fx";
 import { warpSystem } from "../src/client/systems/arcana/warp-fx";
+import { CORPSE_PULL, pullCorpse } from "../src/client/rig/corpse-pull";
+import { corpseMotion } from "../src/client/rig/corpse-push";
+import { restPose } from "../src/client/rig/body";
+import { toBody } from "../src/client/rig/space";
+import { blastLookOf } from "../src/client/systems/effects-blasts";
 import type { ParticleBatch } from "../src/render/frame";
-import { BACKSTEP, BACKSTEP_HOURGLASS, BACKSTEP_RECHARGE, CHANGELING_BOLT, CHANGELING_BOLT_PROJECTILE, CHANGELING_SPEED, RIFT_DAGGER, RIFT_DAGGER_PROJECTILE, RIFT_WINDOW } from "../src/sim/content/arcana/space";
+import {
+  BACKSTEP,
+  BACKSTEP_HOURGLASS,
+  BACKSTEP_RECHARGE,
+  CHANGELING_BOLT,
+  CHANGELING_BOLT_PROJECTILE,
+  CHANGELING_SPEED,
+  RIFT_DAGGER,
+  RIFT_DAGGER_PROJECTILE,
+  RIFT_WINDOW,
+  VOID_HOLDS,
+  VOID_OPENS,
+  VOID_PEARL,
+  VOID_PEARL_PROJECTILE,
+  VOID_POP,
+  VOID_PULL,
+} from "../src/sim/content/arcana/space";
+import { openFields } from "../src/sim/forces/forces";
 import { applyStatus } from "../src/sim/damage/status";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import type { MapDef } from "../src/sim/map-types";
 import { wornIn } from "../src/sim/items/toggle";
 import { launchProjectile } from "../src/sim/projectiles/launch";
-import { spawnProjectile } from "../src/sim/projectiles/projectile";
+import { spawnProjectile, type ProjectileEntity } from "../src/sim/projectiles/projectile";
+import type { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
 import { refusedCalloutOf } from "../src/ui/mode-callout";
 import { WORN_KEYS, wornChips } from "../src/ui/status-row";
@@ -32,6 +56,7 @@ import { harness, kinds } from "./effects-fixtures";
 const DAGGER = RIFT_DAGGER.id;
 const BOLT_GUN = CHANGELING_BOLT.id;
 const GLASS = BACKSTEP_HOURGLASS.id;
+const PEARL = VOID_PEARL.id;
 
 /** How many particles of `kind` a frame's batch holds (the pool's and the frame's own). */
 function drawn(b: ParticleBatch, kind: number): number {
@@ -57,7 +82,7 @@ const ROOMS: MapDef = {
 
 function setup(fog = false) {
   const h = harness({ map: ROOMS, fog, glow: 4000, lit: 4000 });
-  const systems = [warpSystem(), boltSystem(), rewindSystem()];
+  const systems = [warpSystem(), boltSystem(), rewindSystem(), fieldSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(0), systems);
@@ -96,16 +121,17 @@ function fakeCore() {
   return { core: core as unknown as AudioCore, calls };
 }
 
-/** Every variant of the `warp` cue a sound makes: what it schedules is finite, audible and over within the cue's time. */
-function soundsRight(sound: string, variants: readonly string[]): void {
+/** Every variant of cue `name` (the `warp` cue's by default) a sound makes: what it schedules is finite, audible and over within the cue's time. */
+function soundsRight(sound: string, variants: readonly string[], name: "warp" | "field" = "warp", amount = 0): void {
   for (const v of variants) {
     const { core, calls } = fakeCore();
-    RECIPES.warp(core, {} as AudioNode, 2, { name: "warp", x: 0, y: 0, z: 1, positional: true, delay: 0, gain: 1, local: false, weapon: null, surface: null, variant: `${sound}-${v}`, amount: 0, pan: 0, echo: false, source: -1 });
+    RECIPES[name](core, {} as AudioNode, 2, { name, x: 0, y: 0, z: 1, positional: true, delay: 0, gain: 1, local: false, weapon: null, surface: null, variant: `${sound}-${v}`, amount, pan: 0, echo: false, source: -1 });
     expect({ variant: `${sound}-${v}`, sources: calls.length > 0 }).toEqual({ variant: `${sound}-${v}`, sources: true });
     for (const c of calls) {
       expect(Number.isFinite(c.t) && Number.isFinite(c.gain) && c.gain > 0 && c.gain <= 1).toBe(true);
       expect(c.t).toBeGreaterThanOrEqual(2);
-      expect(c.t - 2 + c.dur).toBeLessThanOrEqual(CUE_INFO.warp.dur);
+      expect(c.dur).toBeGreaterThan(0);
+      expect(c.t - 2 + c.dur).toBeLessThanOrEqual(CUE_INFO[name].dur);
     }
   }
 }
@@ -425,5 +451,128 @@ describe("the Backstep Hourglass's look", () => {
     expect(cues({ ...fail, soldierId: 2, reason: "empty" })).toEqual([]);
     expect(cues({ ...fail, soldierId: 2, reason: "no-room" }).map((c) => c.variant)).toEqual(["rewind-fail"]);
     soundsRight("rewind", ["out", "in", "fail"]);
+  });
+});
+
+/** A pearl of `owner`'s lying at (x, y), its field open from now. */
+function openPearl(sim: Sim, owner: { id: number; team: number }, x: number, y: number): ProjectileEntity {
+  const p = spawnProjectile(sim, { def: VOID_PEARL_PROJECTILE.id, item: PEARL, owner: owner.id, team: owner.team, x, y, z: 0, vx: 0, vy: 0, vz: 0, fuse: VOID_HOLDS });
+  p.resting = true;
+  p.age = VOID_OPENS;
+  p.armed = true;
+  return p;
+}
+
+describe("the Void Pearl's look", () => {
+  test("a model in the atlas, an icon, a grenade's hold and throw, a field's look and sound, a blast with no fire in it", () => {
+    const look = lookOf(PEARL)!;
+    expect(look).toMatchObject({ model: "void-pearl", hold: "grenade", reload: "none", fire: "throw", icon: "void-pearl", sound: { bounce: "solid", field: "void" } });
+    expect(itemModelRow(PEARL)).toBeGreaterThan(0);
+    expect(ICONS.get("void-pearl").path.length).toBeGreaterThan(40);
+    expect(look.field!.bend).toBeGreaterThan(0);
+    expect(look.grenade!.blast).toMatchObject({ fire: false, burning: 0 });
+    // Its pop is drawn as its own blast look says; an HE's is still an HE's.
+    const pop: SimEventMap["explode"] = { grenadeId: 5, ownerId: 1, x: 6, y: 3, z: 0, radius: VOID_POP.radius, item: PEARL, def: VOID_PEARL_PROJECTILE.id };
+    expect(blastLookOf(pop)).toBe(look.grenade!.blast!);
+    expect(blastLookOf({ ...pop, item: "he", def: "he" }).fire).toBeUndefined();
+  });
+
+  test("while it holds: the picture bent in toward it, rings of the bend closing, a black heart in its rim, motes and dust drawn in, a little light", () => {
+    const { h, build, run, me } = setup();
+    const L = lookOf(PEARL)!.field!;
+    const p = openPearl(h.ctx.sim, me, 6.5, 3.5);
+    run(0.6);
+    const view = build();
+    // The lens: a shock standing at its point (no radius), drawing the picture in; and rings closing on it.
+    const lens = view.shocks.find((s) => s.radius === 0 && Math.hypot(s.x - p.x, s.y - p.y) < 1e-6)!;
+    expect(lens.strength).toBeGreaterThan(L.bend * 0.85);
+    expect(lens.width).toBe(L.lens);
+    expect(view.shocks.some((s) => s.radius > 0 && s.strength < 0)).toBe(true);
+    // The heart (dark: an unlit core that adds nothing) and its two rims; its light, in its own colour.
+    expect(drawn(view.lit, LIT_KIND.Core)).toBe(1);
+    expect(drawn(view.glow, GLOW_KIND.Ring)).toBe(2);
+    const light = view.lights.find((l) => Math.hypot(l.x - p.x, l.y - p.y) < 1e-6)!;
+    expect(light.color[2]).toBeGreaterThan(light.color[1]);
+    expect(Math.max(...light.color)).toBeLessThan(1.2);
+    // Motes spiralling in, wisps of dust off the floor.
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBeGreaterThan(10);
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Puff)).toBeGreaterThan(3);
+  });
+
+  test("what only the client has loose is drawn in by the sim's rule: brass slides to it; a mark on a wall, and brass behind a wall, stay", () => {
+    const { h, run, me } = setup();
+    const lit = h.ctx.lit;
+    const brass = (x: number, y: number) => lit.spawn({ x, y, z: 0.02, life: 20, size: 0.02, color: [0.8, 0.6, 0.2], kind: LIT_KIND.Casing, walls: true, bounce: true });
+    brass(9, 3.5);
+    brass(13.5, 3.5);
+    lit.spawn({ x: 9, y: 2.5, z: 0.6, life: 20, size: 0.05, color: [0.1, 0.1, 0.1], kind: LIT_KIND.WallMark });
+    openPearl(h.ctx.sim, me, 6.5, 3.5);
+    run(1.2);
+    const at: { kind: number; x: number; y: number }[] = [];
+    for (let i = 0; i < lit.count; i++) {
+      const q = lit.peek(i)!;
+      if (q.kind === LIT_KIND.Casing || q.kind === LIT_KIND.WallMark) at.push({ kind: q.kind, x: q.x, y: q.y });
+    }
+    const casings = at.filter((q) => q.kind === LIT_KIND.Casing).sort((a, b) => a.x - b.x);
+    expect(casings[0]!.x).toBeLessThan(8);
+    // East of the wall (x 12): the point does not reach it.
+    expect(casings[1]!.x).toBe(13.5);
+    expect(at.find((q) => q.kind === LIT_KIND.WallMark)).toMatchObject({ x: 9, y: 2.5 });
+  });
+
+  test("the fallen are dragged to it by the same rule, at a body's share; not through a wall", () => {
+    const { h, me } = setup();
+    openPearl(h.ctx.sim, me, 6.5, 3.5);
+    const fields = openFields(h.ctx.sim, []);
+    const m = corpseMotion();
+    pullCorpse(h.ctx.sim.map, fields, restPose(toBody(9.5), toBody(3.5), 0), m, 0.3, 1 / 60);
+    // 3 m east of it: half the pull, toward the west, along the floor.
+    expect(m.vx).toBeCloseTo((-VOID_PULL.accel * 0.5 * CORPSE_PULL) / 60, 6);
+    expect([m.vy, m.vz, m.moving]).toEqual([0, 0, true]);
+    const behind = corpseMotion();
+    pullCorpse(h.ctx.sim.map, fields, restPose(toBody(13.5), toBody(3.5), 0), behind, 0.3, 1 / 60);
+    expect([behind.vx, behind.moving]).toEqual([0, false]);
+  });
+
+  test("an enemy's field the eye cannot see is not drawn", () => {
+    const { h, build, run, them } = setup(true);
+    run(0.1);
+    openPearl(h.ctx.sim, them, 20.5, 3.5);
+    run(0.5);
+    const view = build();
+    expect(view.shocks).toEqual([]);
+    expect(drawn(view.lit, LIT_KIND.Core)).toBe(0);
+    expect(h.ctx.glow.count).toBe(0);
+  });
+
+  test("its end: the heart gone in a flash of its light, a ring out and sparks thrown; nothing of it is drawn after", () => {
+    const { h, build, run, me } = setup();
+    const L = lookOf(PEARL)!.field!;
+    const p = openPearl(h.ctx.sim, me, 6.5, 3.5);
+    run(VOID_HOLDS - 0.1);
+    h.ctx.glow.clear();
+    run(0.15);
+    expect(p.dead).toBe(true);
+    // Its sparks (and the last few motes it drew in before it went).
+    const sparks = kinds(h.ctx.glow).get(GLOW_KIND.Spark)!;
+    expect(sparks).toBeGreaterThanOrEqual(L.sparks);
+    expect(sparks).toBeLessThan(L.sparks + 12);
+    const view = build();
+    const flash = view.lights.find((l) => Math.hypot(l.x - 6.5, l.y - 3.5) < 0.2)!;
+    expect(flash.radius).toBe(L.flashReach);
+    expect(drawn(view.lit, LIT_KIND.Core)).toBe(0);
+    expect(view.shocks.some((s) => s.radius === 0)).toBe(false);
+  });
+
+  test("it is heard: the air drawn out for as long as it holds, and let go", () => {
+    const open: SimEvent = { type: "field", sourceId: 70, ownerId: 1, item: PEARL, def: VOID_PEARL_PROJECTILE.id, kind: "pull", x: 6.5, y: 3.5, z: 0, radius: VOID_PULL.radius, time: VOID_HOLDS };
+    expect(cues(open).map((c) => [c.name, c.variant, c.amount, c.local])).toEqual([["field", "void-open", VOID_HOLDS, true]]);
+    expect(cues({ type: "fieldEnd", sourceId: 70, ownerId: 2, item: PEARL, x: 6.5, y: 3.5, z: 0 }).map((c) => [c.name, c.variant, c.local, c.echo])).toEqual([["field", "void-pop", false, true]]);
+    // A field of something without a sound for it is silent.
+    expect(cues({ ...open, item: "he" })).toEqual([]);
+    soundsRight("void", ["open", "pop"], "field", VOID_HOLDS);
+    // The hold's voice lasts as long as the hold, whatever it is told — never past the cue's time.
+    soundsRight("void", ["open"], "field", 0.2);
+    soundsRight("void", ["open"], "field", 30);
   });
 });

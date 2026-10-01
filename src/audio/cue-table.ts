@@ -105,7 +105,9 @@ export type CueName =
   | "suspicion"
   | "sting"
   // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
-  | "warp";
+  | "warp"
+  // appended (forces — audio/synth-field.ts): a field that holds (a void pearl's pull), and its end
+  | "field";
 
 export interface Cue {
   name: CueName;
@@ -259,6 +261,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   sting: { kind: "ui", reach: r(1, 1), dur: 1.7, reverb: 0.14 },
   // (jumps) A seam torn open and shut, two places changing hands, time run back: heard as far as a portal's.
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
+  // (forces) The air drawn out of a place for as long as a field holds, and let go: heard as far as a grenade's bounce carries and more.
+  field: { kind: "grenade", reach: r(7, 55), dur: 3.6, reverb: 0.4 },
 };
 
 export interface Point {

@@ -16,10 +16,10 @@
 import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
-import type { BoltLook, WarpLook } from "./types-jumps";
+import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 
-// A jump's look and a bolt's (types-jumps.ts), under their names here.
-export type { BoltLook, GhostLook, WarpLook } from "./types-jumps";
+// A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
+export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -191,6 +191,9 @@ export interface GrenadeLook {
    * shaking for the first `shake` s of it.
    */
   readonly husk?: { readonly time: number; readonly shake: number };
+  // appended (a thrown thing with a blast of its own look: a void pearl's pop)
+  /** Its blast (the `explode` of what it carries), as an HE's scaled (client/systems/effects-blasts.ts); an HE's when absent. */
+  readonly blast?: BlastLook;
 }
 
 /**
@@ -359,10 +362,15 @@ export interface SoundLook {
    * (`swap`), time run back (`rewind`).
    */
   readonly warp?: WarpSoundId;
+  // appended (forces)
+  /** The field what it throws holds (its `field` and `fieldEnd` events): the air drawn out of the place, and let go. */
+  readonly field?: FieldSoundId;
 }
 
 /** How a jump sounds (audio/synth-warp.ts). */
 export type WarpSoundId = "rift" | "swap" | "rewind";
+/** What a field it holds sounds like (the `field` cue, audio/synth-field.ts): a void pearl's pull. */
+export type FieldSoundId = "void";
 
 /**
  * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
@@ -524,6 +532,12 @@ export interface BlastLook {
   readonly light: number;
   /** Burning bits thrown round it (an HE's three). */
   readonly burning: number;
+  // appended (a blast that is no fire: a void pearl's pop)
+  /**
+   * False: nothing burns in it — no ball of fire, no fire's light, heat haze, smoke, soot, scorch or embers: only its
+   * shock, the dust it lifts and the debris it throws (what went off draws the rest itself). An explosive's when absent.
+   */
+  readonly fire?: boolean;
 }
 
 /**
@@ -634,6 +648,9 @@ export interface ItemLook {
   readonly warp?: WarpLook;
   /** What it fires is a bolt of light (an `energy` fire style: client/systems/arcana/bolt-fx.ts draws it in flight and as it leaves). */
   readonly bolt?: BoltLook;
+  // appended (forces: what it throws holds a field — a void pearl)
+  /** The field what it throws holds (the sim's `field`), as it is seen. */
+  readonly field?: FieldLook;
 }
 
 /**
