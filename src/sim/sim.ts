@@ -3,8 +3,11 @@
  * WebGL, no wall-clock time, no Math.random — the same seed and the same
  * commands always produce the same state (see stateHash and tests/sim.test.ts).
  *
- * Event handlers run synchronously inside step(); they may read the state but
- * must never mutate it (the client only observes).
+ * Listeners never run inside a tick (sim/event-channel.ts, M3.7): the events
+ * of a tick are stamped with it and their number within it, heard by the
+ * sim's own consumers as they are emitted, and handed to the listeners once
+ * the tick is whole — each listener isolated, in emission order. They read the
+ * state, never write it (the client only observes).
  *
  * Besides the commands, the sim's only inputs are actions (sim/actions.ts):
  * `dispatch(action)` checks one, logs it with the tick it takes effect on
@@ -25,7 +28,6 @@
  */
 import * as smath from "../core/smath";
 import { heftAim } from "./melee/heft";
-import { Emitter } from "../core/events";
 import { cleanAction, refused, type ActionResult, type JoinInit, type LoggedAction, type SimAction } from "./actions";
 import { runDebugOp } from "./debug-ops";
 import { applyEnvRules, createEnv, setTimeOfDay, setWeatherTarget, settleWeather, stepEnv, withoutEnvRules, type EnvSetup } from "./environment";
@@ -36,7 +38,8 @@ import { holdCommand, idleCommand, pressedNow, sanitizeCommand, BUTTON, type Com
 import type { SimContext } from "./context";
 import { createDummies, DUMMY, type DummyEntity } from "./dummies";
 import { createRacks } from "./drops";
-import type { SimEvent, SimEventMap } from "./events";
+import { EventChannel } from "./event-channel";
+import type { EventStamp, LoggedEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
@@ -153,9 +156,10 @@ export class Sim implements SimContext {
   readonly map: GameMap;
   /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
   readonly state: SimState;
-  readonly events = new Emitter<SimEventMap>();
-  /** Every event of the last step, in emission order (tests, replays, network). */
-  readonly log: SimEvent[] = [];
+  /** Where listeners hear what happened: after the tick, each isolated (sim/event-channel.ts). */
+  readonly events = new EventChannel(() => this.nextStamp());
+  /** Every event of the last step, in emission order, each with its tick and its number within it (tests, replays, network). */
+  readonly log: LoggedEvent[] = [];
   readonly seed: number;
   /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
   readonly modeOptions: ModeOptions;
@@ -181,6 +185,16 @@ export class Sim implements SimContext {
   private readonly queued: SimAction[] = [];
   /** A tick is running (an action dispatched now waits for the next). */
   private stepping = false;
+  /** The running tick has its number (`state.tick`): an event emitted now is that tick's; else it is the next one's. */
+  private ticked = false;
+  /** The next event's number within its tick (`EventStamp.seq`): from 0 again once a tick is whole. */
+  private seq = 0;
+  /** Events emitted and not yet handed to listeners: they wait for the tick, or the action, to be whole. */
+  private readonly outbox: LoggedEvent[] = [];
+  /** How many steps and actions are under way (0: an event emitted now goes to listeners at once). */
+  private hold = 0;
+  /** Listeners are being called (an action one dispatches waits for the next tick; an event emitted now joins the queue). */
+  private delivering = false;
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
@@ -208,17 +222,25 @@ export class Sim implements SimContext {
   /**
    * Take an action: checked (a malformed one is refused), logged with the tick it takes effect on, and applied as
    * that tick starts. Between two ticks that is now, and this answers what it did (`ActionResults`: an id, a count,
-   * whether it was done); while a tick runs (an event handler) it waits for the next tick, and this answers
-   * `undefined`.
+   * whether it was done) — its events have reached the listeners by then; while a tick runs or its events are being
+   * handed out (an event handler) it waits for the next tick, and this answers `undefined`.
    */
   dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined {
     const clean = cleanAction(action);
     if (!clean) return refused(action);
-    if (this.stepping) {
+    if (this.stepping || this.delivering) {
       this.queued.push(clean);
       return undefined;
     }
-    return this.take(clean) as ActionResult<A>;
+    this.hold++;
+    let result: ActionResult;
+    try {
+      result = this.take(clean);
+    } finally {
+      this.hold--;
+    }
+    this.deliver();
+    return result as ActionResult<A>;
   }
 
   /** Log a checked action for the tick to come, and apply it. */
@@ -291,14 +313,42 @@ export class Sim implements SimContext {
     }
   }
 
+  /**
+   * Something happened: stamped, logged, and heard by the sim's own consumers at once, in this order — never by a
+   * listener, which gets it once the tick (or the action) is whole (`deliver`).
+   */
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
-    const e = { type, ...payload } as SimEvent;
+    const e = { type, tick: this.ticked ? this.state.tick : this.state.tick + 1, seq: this.seq++, ...payload } as LoggedEvent;
     this.log.push(e);
-    this.events.emit(type, payload);
     // Bots hear gunfire, footsteps, blasts and blows as they happen (into their brains, in the state).
     hearEvent(this, e);
     // A soldier who fires, throws or uses an item ends its spawn protection (sim/spawn-guard.ts).
     endGuardOn(this, e);
+    this.outbox.push(e);
+    if (this.hold === 0) this.deliver();
+  }
+
+  /** The stamp an event emitted now would get (sim/event-channel.ts: one handed to the listeners from outside). */
+  private nextStamp(): EventStamp {
+    return { tick: this.ticked ? this.state.tick : this.state.tick + 1, seq: this.seq++ };
+  }
+
+  /**
+   * Hand the listeners every event that waits, in the order they were emitted (sim/event-channel.ts: each listener
+   * isolated; what one threw is thrown again here, once all have run, unless the channel's `onError` took it). An
+   * event emitted meanwhile is handed out in its turn; an action dispatched meanwhile waits for the next tick.
+   */
+  private deliver(): void {
+    const out = this.outbox;
+    if (this.delivering || this.hold > 0 || out.length === 0) return;
+    this.delivering = true;
+    try {
+      for (let i = 0; i < out.length; i++) this.events.publish(out[i]!);
+    } finally {
+      out.length = 0;
+      this.delivering = false;
+    }
+    this.events.rethrow();
   }
 
   /**
@@ -477,10 +527,31 @@ export class Sim implements SimContext {
    * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, statuses,
    * grenades, smoke; then what each team sees (sim/team-sight.ts); last, the
    * teams' pings (sim/pings.ts). Before any of it, as the tick starts, its actions are applied (sim/actions.ts):
-   * those dispatched while the last tick ran, then `actions`, in order.
+   * those dispatched while the last tick ran, then `actions`, in order. Once the tick is whole, its events go to the
+   * listeners (`deliver`).
    */
   step(commands: CommandSet, actions: readonly SimAction[] = NO_ACTIONS): void {
+    if (this.stepping || this.delivering) throw new Error("Sim.step while a tick runs or its events are being handed out: a listener reads, it never steps");
     this.log.length = 0;
+    this.stepping = true;
+    this.hold++;
+    let whole = false;
+    try {
+      this.tick(commands, actions);
+      whole = true;
+    } finally {
+      this.stepping = false;
+      this.ticked = false;
+      this.seq = 0;
+      this.hold--;
+      // A tick that threw is not handed out: no listener sees half of one.
+      if (!whole) this.outbox.length = 0;
+    }
+    this.deliver();
+  }
+
+  /** The tick itself (`step`). */
+  private tick(commands: CommandSet, actions: readonly SimAction[]): void {
     if (this.queued.length > 0) for (const a of this.queued.splice(0)) this.take(a);
     for (const a of actions) {
       const clean = cleanAction(a);
@@ -488,12 +559,12 @@ export class Sim implements SimContext {
     }
     const st = this.state;
     st.tick++;
+    this.ticked = true;
     st.time = st.tick * TICK_DT;
     // The environment's tick (sim/environment.ts): the weather eases toward its target, the rules follow.
     stepEnv(st, TICK_DT);
     const world = this.world;
     world.beginStep();
-    this.stepping = true;
     try {
       // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down,
       // and nobody is at the controls of a vehicle or a drone.
@@ -529,7 +600,6 @@ export class Sim implements SimContext {
       // The teams' pings (sim/pings.ts): those up follow what they ride, this tick's are placed.
       stepPings(this, asks, this.log);
     } finally {
-      this.stepping = false;
       world.endStep();
     }
   }

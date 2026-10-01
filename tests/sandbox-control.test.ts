@@ -42,7 +42,7 @@ describe("the brain swap (Sim.takeControl)", () => {
     expect([viper.isBot, viper.bot]).toEqual([false, null]);
     expect(me.isBot).toBe(true);
     expect(me.bot?.mode).toBe("patrol");
-    expect(seen).toEqual({ soldierId: viper.id, fromId: me.id });
+    expect(seen).toMatchObject({ type: "control", soldierId: viper.id, fromId: me.id });
     expect(of(sim.log.map((e) => ({ ...e, at: 0 })), "control")).toHaveLength(1);
   });
 

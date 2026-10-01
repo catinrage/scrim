@@ -13,7 +13,7 @@
  *   is carried through, stride and all, not stretched or stood square.
  */
 import { describe, expect, test } from "bun:test";
-import { Emitter } from "../src/core/events";
+import { EventChannel } from "../src/sim/event-channel";
 import { Interpolator } from "../src/client/interpolate";
 import { LIT_KIND, type TracerSpec } from "../src/client/particles";
 import { carryGait, createGait, stepGait, type GaitInput } from "../src/client/rig/gait";
@@ -140,7 +140,7 @@ describe("a round through a pair (the client)", () => {
   });
 
   test("what a leg out of a portal strikes waits for the way the round flew, not the straight line from the muzzle", () => {
-    const ev = new Emitter<SimEventMap>();
+    const ev = new EventChannel();
     const clock = new TracerClock();
     clock.follow(ev);
     const base = { soldierId: 1, weapon: "carbine", z: 1.2, tracer: false, end: "wall" as const };
@@ -157,7 +157,7 @@ describe("a round through a pair (the client)", () => {
 
 describe("drawn between ticks", () => {
   test("the interpolation snaps through a portal: no glide between the two ends", () => {
-    const ev = new Emitter<SimEventMap>();
+    const ev = new EventChannel();
     const interp = new Interpolator();
     interp.follow(ev);
     const state = { soldiers: [{ id: 3, x: 10, y: 10, crouch: 0, aim: 0 }], entities: [] } as never;

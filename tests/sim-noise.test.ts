@@ -45,7 +45,10 @@ describe("the noise event", () => {
     s.log.length = 0;
     makeNoise(s, { x: 12, y: 9, reach: 7, by: me.id, source: "test-door" });
     makeNoise(s, { x: 12, y: 9, reach: 0, by: me.id, source: "test-door" });
-    expect(s.log.filter((e) => e.type === "noise")).toEqual([{ type: "noise", x: 12, y: 9, z: 0, reach: 7, by: me.id, source: "test-door", sourceId: -1 }]);
+    const heard = s.log.filter((e) => e.type === "noise");
+    expect(heard).toHaveLength(1);
+    // (Beside its own fields an event carries its stamp: its tick and its number within it.)
+    expect(heard[0]).toMatchObject({ type: "noise", x: 12, y: 9, z: 0, reach: 7, by: me.id, source: "test-door", sourceId: -1 });
   });
 
   test("moving loudly is running: not walking, not standing", () => {

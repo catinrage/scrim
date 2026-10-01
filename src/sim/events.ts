@@ -639,3 +639,21 @@ export type SimEventType = keyof SimEventMap;
 
 /** Discriminated union of all events, for logs, replays and tests. */
 export type SimEvent = { [K in SimEventType]: { type: K } & SimEventMap[K] }[SimEventType];
+
+// appended (the sim's state, M3.7: events after the step, sim/event-channel.ts)
+/**
+ * When an event happened: every event the sim emits carries it, in its log (`Sim.log`), on a wire and as listeners get
+ * it — beside its own fields, which never use these two names (nor `type`).
+ */
+export interface EventStamp {
+  /**
+   * The tick it happened in. An action's events carry the tick the action takes effect on (sim/actions.ts): the one
+   * to come, when it was dispatched between two ticks.
+   */
+  readonly tick: number;
+  /** Its number among the events of that tick, from 0, in the order they were emitted. */
+  readonly seq: number;
+}
+
+/** An event as the sim logs it and as a listener gets it: its type, its stamp, its fields. */
+export type LoggedEvent = SimEvent & EventStamp;
