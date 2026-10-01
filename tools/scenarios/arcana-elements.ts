@@ -1,0 +1,83 @@
+/**
+ * Arcana, batch 2 — elements, on Dust Yard (fog of war off, bots still): up to two stills an item.
+ *
+ *   rime-day:   a Rime Flask broken by the south wall a few seconds ago — its sheet of ice run out over the yard, glazed
+ *               blue with a white, ragged rim, rime up the wall's foot — and a soldier sliding across it, ice dust
+ *               spraying off his boots
+ *   rime-night: the same sheet by night, the lamps and a flashlight streaking across it
+ *
+ * ARCANA_ONLY=rime (…) runs one item's stills; ARCANA_DRY=1 the run and its log, no stills (the shaders built, the
+ * systems run: any console error fails it).
+ */
+import type { Page } from "playwright-core";
+import { run, type Scenarios } from "./common";
+import { hold, js, warmUp } from "./effects-kit";
+import { hud } from "./looks-kit";
+import { frameAt, put, recruit, stage } from "./signature-kit";
+
+type Snap = (n: string) => Promise<void>;
+
+/** A thrown thing of `def` at (x, y), `z` up, falling: it breaks (or goes off in `fuse` s) there, soldier `by`'s. */
+const drop = (page: Page, by: number, def: string, x: number, y: number, fuse = -1, z = 0.5): Promise<unknown> =>
+  run(
+    page,
+    `(() => { const s = __scrim.game.sim.soldier(${by}); __scrim.ext.projectiles.launch({ soldierId: ${by}, def: ${js(def)}, item: ${js(def)}, owner: ${by}, team: s.team, x: ${x}, y: ${y}, z: ${z}, vx: 0.3, vy: 0.1, vz: 0, fuse: ${fuse}, spinRate: 3 }); })()`,
+  );
+
+/** Drive bot `id` with command `cmd` (null: let it go). */
+const puppet = (page: Page, id: number, cmd: Record<string, unknown> | null): Promise<unknown> =>
+  run(page, cmd ? `__scrim.game.puppets.set(${id}, ${js(cmd)})` : `__scrim.game.puppets.delete(${id})`);
+
+/** What the areas and the soldiers are doing (the run's log). */
+async function logState(page: Page, label: string): Promise<void> {
+  const s = await run(
+    page,
+    `JSON.stringify({ areas: __scrim.ext.areas.list().map((a) => ({ def: a.def, age: +a.age.toFixed(2), strength: +a.strength.toFixed(2), r: +a.radius.toFixed(2) })),
+      soldiers: __scrim.game.sim.state.soldiers.map((s) => ({ id: s.id, hp: s.hp, x: +s.x.toFixed(1), y: +s.y.toFixed(1), v: +Math.hypot(s.vx, s.vy).toFixed(2), status: s.status.map((i) => i.id + ":" + i.hold.toFixed(2)).join(",") })) })`,
+  );
+  console.log(`[arcana-elements] ${label}: ${s}`);
+}
+
+/** The Rime Flask's stills: its sheet by day with a soldier sliding over it, and by night under a flashlight. */
+async function rime(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay(15)`);
+  await put(page, me, 31.2, 20.4, 0.5);
+  const slider = await recruit(page, 1, "Viper");
+  await put(page, slider, 44.5, 23.3, Math.PI);
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  await hold(page, 0.3);
+  // On the open sand north of the low wall, its rim on the plaza's paving.
+  await drop(page, me, "rime-flask", 37.5, 22.8);
+  // The sheet runs out (1.4 s) and sets; then the soldier runs onto it from the east and lets go: it slides on.
+  await hold(page, 2.4);
+  await puppet(page, slider, { moveX: -1, aimAngle: Math.PI, aimDist: 6 });
+  await hold(page, 0.95);
+  await puppet(page, slider, { aimAngle: Math.PI, aimDist: 6 });
+  await hold(page, 0.3);
+  await logState(page, "rime-day");
+  await frameAt(page, snap, "rime-day", [37.6, 22.7, 9]);
+  await puppet(page, slider, null);
+  // By night: a fresh sheet, the player's flashlight across it.
+  await run(page, `(() => { __scrim.ext.areas.clear(); __scrim.timeOfDay("night"); })()`);
+  await put(page, me, 32.6, 23.0, 0);
+  await put(page, slider, 39.2, 22.2, Math.PI * 0.9);
+  await drop(page, me, "rime-flask", 37.5, 22.8);
+  await run(page, `(() => { const s = __scrim.game.sim.soldier(${me}); if (!s.flashlight) { s.flashlight = true; } })()`);
+  await hold(page, 2.6);
+  await logState(page, "rime-night");
+  await frameAt(page, snap, "rime-night", [36.6, 22.7, 9]);
+  await run(page, `(() => { __scrim.game.sim.soldier(${me}).flashlight = false; __scrim.ext.areas.clear(); __scrim.game.sim.removeSoldier(${slider}); })()`);
+}
+
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime };
+
+export const ARCANA_ELEMENTS_SCENARIOS: Scenarios = {
+  async "arcana-elements"(page, shoot) {
+    const snap: Snap = process.env.ARCANA_DRY ? async () => {} : shoot;
+    const [me] = await stage(page, { time: "golden", ai: false, fog: false, god: true });
+    await hud(page, false);
+    await warmUp(page);
+    const only = process.env.ARCANA_ONLY;
+    for (const [name, stills] of Object.entries(ITEMS)) if (!only || only === name) await stills(page, snap, me!);
+  },
+};

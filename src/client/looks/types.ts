@@ -185,6 +185,12 @@ export interface GrenadeLook {
    * shaking for the first `shake` s of it.
    */
   readonly husk?: { readonly time: number; readonly shake: number };
+  // appended (surfaces: a flask of rime, client/systems/cryo-fx.ts)
+  /**
+   * It cracks open where it lands and its cold bursts out (its `area` starting: one whose payload is its area alone,
+   * with no burst of its own): the flash, the shards, the crystals and the ring of vapour, as `burst`.
+   */
+  readonly crack?: BurstLook;
 }
 
 /**
@@ -332,8 +338,11 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph. */
-  readonly shatter?: "bottle";
+  /**
+   * It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph;
+   * (appended) a flask of rime's glass, and the ground freezing over with a spreading crackle (`ice`).
+   */
+  readonly shatter?: "bottle" | "ice";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)

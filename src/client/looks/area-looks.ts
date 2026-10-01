@@ -130,6 +130,12 @@ export interface FrostLook {
   readonly wet: number;
   /** Ice crystals glinting in the vapour, a second at its fullest. */
   readonly glints: number;
+  // appended (surfaces: the rime round a sheet of ice)
+  /**
+   * How much the frost on the ground keeps to its rim (0, or absent: all over, a glassy patch at its heart; 1: its
+   * feathers only round its outer third, the heart left to what lies there — an ice sheet's glaze).
+   */
+  readonly fringe?: number;
 }
 
 /**
@@ -148,6 +154,36 @@ export interface MarkLook {
   readonly rate: number;
 }
 
+/**
+ * A sheet of ice on the ground (appended, surfaces: an area whose ground gives little grip): stamped into the snow
+ * layer where the area floods (client/frost-stamps.ts → the melt map's frost channel; the scene's snow draws it: a
+ * glazed sheet, blue and glassy at its heart, white with rime at its ragged rim and along its cracks, under any sky),
+ * swelling out with the area and thinning away once it is gone. It goes with a `frost` look for what creeps round it
+ * (the rime's feathers at its rim and up the walls' feet, a breath of mist low over it).
+ */
+export interface IceLook {
+  /** How far the sheet reaches, as a share of the area's radius as it is now. */
+  readonly reach: number;
+}
+
+/**
+ * Standing water (appended, surfaces: an area that wets its ground): a pool of it where the area floods — dark, flat
+ * and mirror-bright, ringed by the ripples of what stands and falls in it —, shallower as it drains, the ground left
+ * wet after it; and steam where it meets fire (client/systems/arcana/water-pools.ts).
+ */
+export interface WaterLook {
+  /** Its colour (the water's own tint over the ground, linear) and how much of the ground it hides at its deepest (0..1). */
+  readonly tint: RGB;
+  readonly depth: number;
+  /** How far it reaches, as a share of the area's radius as it is now. */
+  readonly reach: number;
+  /** Ripples a second across it at its fullest, and how long a ring lives (s). */
+  readonly ripples: number;
+  readonly ring: number;
+  /** Seconds the ground stays wet after the area is gone. */
+  readonly wet: number;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
@@ -157,6 +193,9 @@ export interface AreaLook {
   readonly frost?: FrostLook;
   // appended (Heist: the way out)
   readonly mark?: MarkLook;
+  // appended (surfaces: ice and standing water on the ground)
+  readonly ice?: IceLook;
+  readonly water?: WaterLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

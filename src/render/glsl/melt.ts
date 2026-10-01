@@ -8,8 +8,10 @@
  *    edge and a strip stamped tick after tick keeps one organic edge;
  *  - MELT_SHIFT_FS: a rebase, every texel lowered by the same amount as the
  *    clock (an additive full-screen pass).
+ * A frost stamp (appended: an ice pool's, melt-layout.ts) is the same stamp
+ * into the map's second channel, against the frost's own clock.
  */
-import { MELT_RES, MELT_SOFT } from "../melt-layout";
+import { MELT_EMPTY, MELT_RES, MELT_SOFT } from "../melt-layout";
 import { NOISE } from "./common";
 
 /** How far a stamp's reach wanders (a share of r): broad bays and a finer fringe (gradient noise: no lattice rhythm). */
@@ -19,13 +21,13 @@ export const MELT_VS = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 aCorner;
 /** The segment's ends (a disc: both the same), world metres. */
 layout(location = 1) in vec4 aSeg;
-/** Its half width r (m), how bare it leaves the snow (melt), 0, 0. */
+/** Its half width r (m), how bare it leaves the snow (melt) — or how iced over (a frost stamp) —, 1 for a frost stamp, 0. */
 layout(location = 2) in vec4 aVal;
 /** The map's size (m): the map's texture covers it exactly. */
 uniform vec2 uMapSize;
 out vec2 vP;
 flat out vec4 vSeg;
-flat out vec2 vVal;
+flat out vec3 vVal;
 void main() {
   vec2 a = aSeg.xy;
   vec2 b = aSeg.zw;
@@ -38,7 +40,7 @@ void main() {
   vec2 p = (a + b) * 0.5 + t * aCorner.x * (len * 0.5 + r) + n * aCorner.y * r;
   vP = p;
   vSeg = aSeg;
-  vVal = aVal.xy;
+  vVal = aVal.xyz;
   gl_Position = vec4(p / uMapSize * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -50,9 +52,9 @@ precision highp int;
 ${NOISE}
 in vec2 vP;
 flat in vec4 vSeg;
-flat in vec2 vVal;
-/** The clock as the map stores it (less its rebased part). */
-uniform float uClock;
+flat in vec3 vVal;
+/** The clocks as the map stores them (each less its rebased part): the melt's regrowth clock, the frost's. */
+uniform vec2 uClock;
 out vec4 outColor;
 void main() {
   vec2 a = vSeg.xy;
@@ -66,16 +68,18 @@ void main() {
   // All of it within 55 % of r, easing to nothing at r over at least MELT_SOFT (melt-layout.ts stampValue).
   float soft = min(r, max(r * 0.45, ${MELT_SOFT.toFixed(4)}));
   float t = clamp((d - (r - soft)) / soft, 0.0, 1.0);
-  outColor = vec4(uClock + vVal.y * (1.0 - t * t * (3.0 - 2.0 * t)), 0.0, 0.0, 1.0);
+  float v = vVal.y * (1.0 - t * t * (3.0 - 2.0 * t));
+  // A heat stamp into the first channel, a frost stamp into the second (the max blend leaves the other as it was).
+  outColor = vVal.z > 0.5 ? vec4(${MELT_EMPTY.toFixed(1)}, uClock.y + v, 0.0, 1.0) : vec4(uClock.x + v, ${MELT_EMPTY.toFixed(1)}, 0.0, 1.0);
 }
 `;
 
 export const MELT_SHIFT_FS = /* glsl */ `#version 300 es
 precision highp float;
-/** What every texel is lowered by (negative), added. */
-uniform float uShift;
+/** What every texel is lowered by (negative), added: the melt's channel, the frost's. */
+uniform vec2 uShift;
 out vec4 outColor;
 void main() {
-  outColor = vec4(uShift, 0.0, 0.0, 1.0);
+  outColor = vec4(uShift, 0.0, 1.0);
 }
 `;

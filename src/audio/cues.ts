@@ -211,7 +211,9 @@ const HANDLERS: Handlers = {
   area(e, w, out) {
     const look = lookOf(e.item);
     const local = e.owner === w.localId;
-    if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
+    // (A flask of rime — its shatter "ice" — is the frost's to sound: its glass, then the ground freezing over.)
+    if (look?.sound.shatter === "ice") out.push(cue("frost", e.x, e.y, { z: 0.2, weapon: e.item, variant: "freeze", echo: true, local }));
+    else if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
     if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
   },
   areaEnd: silent,

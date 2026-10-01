@@ -20,6 +20,11 @@
  *   map, render/melt.ts, `meltAt`): a fire, a blast, a flare, a burning
  *   body, a laser's beam leave bare, wet, dark ground with a ragged edge,
  *   which the snow takes back from the edge in while it keeps snowing.
+ * - **Frost** stamped on the ground (appended, surfaces: the melt map's
+ *   second channel, `rimeAt` — an ice pool) lies in the same layer whatever
+ *   the sky, under a roof too: a glazed sheet, blue and glassy at its heart,
+ *   white with rime at its ragged rim and along its cracks, that the lamps
+ *   and the sun streak across.
  *
  * Free when dry: one uniform test. Requires HEADER, NOISE, WORLD, LIGHTING
  * and MATERIALS (the Mat struct) before it.
@@ -57,6 +62,16 @@ float meltAt(vec3 pos) {
   if (uMelt.y <= 0.0) return 0.0;
   float b = textureLod(uMeltMap, pos.xy / MAP_SIZE, 0.0).r;
   return clamp(b - uMelt.x, 0.0, 1.0) * (1.0 - smoothstep(1.2, 2.4, pos.z));
+}
+
+/**
+ * How iced over the ground is at pos, 0..1: the frost a stamp left there (the map's second channel) less the frost
+ * clock (uMelt.z; render/melt-layout.ts frostLeft is the CPU twin). Ice lies on the ground: nothing on a wall's top.
+ */
+float rimeAt(vec3 pos) {
+  if (uMelt.w <= 0.0) return 0.0;
+  float b = textureLod(uMeltMap, pos.xy / MAP_SIZE, 0.0).g;
+  return clamp(b - uMelt.z, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.9, pos.z));
 }
 
 /** The melt water on this pixel (applySnow sets it where heat bared the snow; applyWeatherSurface wets the ground). */
@@ -122,9 +137,11 @@ vec2 rainExposure(vec3 pos, vec3 n) {
  */
 void applySnow(inout Mat m, vec3 pos, vec3 n, bool top) {
   float cover = uWeather2.z;
-  if (cover <= 0.0 || !top) return;
+  // Frost stamped there (an ice pool) lies in this layer whatever the sky.
+  float rime = top ? rimeAt(pos) : 0.0;
+  if ((cover <= 0.0 && rime <= 0.0) || !top) return;
   float open = 1.0 - roofAt(pos, n);
-  if (open <= 0.001) return;
+  if (open <= 0.001 && rime <= 0.0) return;
   // The lee of walls upwind (client/weather-cover.ts leeOf is the CPU twin).
   vec2 wd = length(uEnv.xy) > 0.05 ? normalize(uEnv.xy) : vec2(0.93, 0.37);
   float lee = 0.0;
@@ -139,28 +156,43 @@ void applySnow(inout Mat m, vec3 pos, vec3 n, bool top) {
   float bumps = 1.0 - m.n.z;
   float depth = cover * (0.72 + 0.5 * uneven) + cavity * 0.5 * cover - bumps * 0.8 * (1.0 - cover) + lee * cover * 0.9 - uWeather3.y * 0.18 * (1.0 - lee);
   float c = smoothstep(0.26, 0.52, depth) * open;
-  if (c <= 0.001) return;
+  // The ice there: whole where the stamp is, its rim ragged with the ground's unevenness.
+  float ice = smoothstep(0.16, 0.5, rime + (uneven - 0.5) * 0.3 * (1.0 - rime));
+  if (c <= 0.001 && ice <= 0.001) return;
   // Heat melted it (render/melt.ts): bare ground with a ragged edge, and its water — a slushy rim round it; the snow
   // comes back from the edge in as the melt runs out.
-  float melt = meltAt(pos);
+  float melt = c > 0.001 ? meltAt(pos) : 0.0;
   float slush = 0.0;
   if (melt > 0.0) {
     float bare = smoothstep(0.25, 0.6, melt + (uneven - 0.5) * 0.4);
     gMeltWet = c * max(bare, smoothstep(0.02, 0.3, melt) * 0.55);
     c *= 1.0 - bare;
-    if (c <= 0.001) return;
+    if (c <= 0.001 && ice <= 0.001) return;
     // The rim the heat did not quite take: slush, grey with water and glossy.
     slush = smoothstep(0.02, 0.28, melt) * (1.0 - bare);
   }
   // Snow: white with a little grain, gently rolling; a glint here and there where the sun catches a crystal.
   vec3 snowAlb = vec3(0.85, 0.87, 0.91) * (0.93 + 0.07 * uneven) * (1.0 - 0.34 * slush);
   vec3 sn = normalize(vec3(-un.yz * (0.08 + 0.1 * lee), 1.0));
-  float glint = step(0.994, hash1(ivec2(floor(pos.xy * 90.0)))) * smoothstep(0.6, 0.9, c);
+  float glint = step(0.994, hash1(ivec2(floor(pos.xy * 90.0)))) * smoothstep(0.6, 0.9, max(c, ice));
   m.albedo = mix(m.albedo, snowAlb, c);
   m.n = normalize(mix(m.n, sn, c));
   m.spec = mix(m.spec, 0.1 + glint * 3.0, c);
   m.gloss = mix(m.gloss, 24.0 + glint * 300.0 + slush * 90.0, c);
   m.ao = mix(m.ao, 1.0, c * 0.7);
+  if (ice <= 0.001) return;
+  // Ice over it all: a glazed sheet the ground shows through a little — deep blue and glassy at its heart, white with
+  // rime at its rim and along the cracks that run through it; the lamps and the sun draw streaks across it.
+  float crack = 1.0 - smoothstep(0.0, 0.06, abs(gnoise(pos.xy * 2.1 + 3.0) + 0.35 * gnoise(pos.xy * 5.3)));
+  float white = max(1.0 - smoothstep(0.3, 0.85, rime), crack * 0.85);
+  vec3 iceAlb = mix(vec3(0.17, 0.36, 0.56) + m.albedo * 0.2, vec3(0.84, 0.91, 0.97), white);
+  m.albedo = mix(m.albedo, iceAlb, ice * 0.94);
+  m.n = normalize(mix(m.n, vec3(-un.yz * 0.035, 1.0), ice));
+  m.spec = mix(m.spec, mix(1.25, 0.3, white) + glint * 3.0, ice);
+  m.gloss = mix(m.gloss, mix(260.0, 36.0, white) + glint * 300.0, ice);
+  m.ao = mix(m.ao, 1.0, ice * 0.8);
+  gStreakX = mix(0.2, 0.1, ice * (1.0 - white));
+  gStreakY = mix(0.09, 0.028, ice * (1.0 - white));
 }
 
 /**

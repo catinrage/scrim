@@ -15,6 +15,15 @@
  * its edges in, and only while it snows. The texture holds half floats: the
  * clock is kept small by rebasing (`meltBase`: every MELT_REBASE units the
  * stored values and the clock drop by that much together).
+ *
+ * The map's second channel is the opposite stamp (appended, surfaces: frost
+ * stamped into the snow layer — an ice pool, client/frost-stamps.ts): where a
+ * frost stamp lies the ground is iced over whatever the weather, read by the
+ * same snow (`rimeAt`). Its clock runs with the game's time, a unit every
+ * FROST_FADE s (`frostClock`): a stamp of 1 is whole while it is laid again
+ * each frame, and gone FROST_FADE s after the last time — so the ice thins
+ * away by itself once what froze the ground is gone. The same max, the same
+ * rebase.
  */
 
 /** Texels per metre: a laser's strip (~0.3 m wide) spans five. */
@@ -46,3 +55,12 @@ export function stampValue(clock: number, melt: number, d: number, r: number): n
   const t = Math.min(1, Math.max(0, (d - (r - soft)) / soft));
   return clock + melt * (1 - t * t * (3 - 2 * t));
 }
+
+/** Seconds a frost stamp of 1 takes to thin away once it is no longer laid (the frost clock's unit). */
+export const FROST_FADE = 3;
+
+/** The frost clock after `dt` more game seconds: a unit every FROST_FADE s, always running. */
+export const stepFrostClock = (clock: number, dt: number): number => clock + Math.max(0, dt) / FROST_FADE;
+
+/** How iced over a texel holding `stored` is at frost clock `clock` (both less the same base), 0 (none) .. 1 (a whole sheet): the shader's `rimeAt`. */
+export const frostLeft = (stored: number, clock: number): number => Math.min(1, Math.max(0, stored - clock));
