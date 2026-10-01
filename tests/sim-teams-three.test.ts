@@ -9,13 +9,18 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
+import { TEAMS } from "../src/sim/content";
+import { TEST_TEAM_DEFS } from "../src/sim/content/teams";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { hostile, REL, relation, teamDef, versus } from "../src/sim/teams/teams";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, cmd, of, runTicks } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
+// The third team is test-only: in TEAMS for this file alone.
+withTestDefs(TEAMS, ...TEST_TEAM_DEFS);
 const TEAMS3 = ["raiders", "taskforce", "test-militia"] as const;
 
 /**

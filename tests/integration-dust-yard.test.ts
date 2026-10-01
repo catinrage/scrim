@@ -14,12 +14,12 @@
  */
 import { describe, expect, test } from "bun:test";
 import { canSeePoint, EYE_SIGHT_MAX, SIGHT_EPS, shadowEnd, sightAlong, sightReach, type SmokeDisc } from "../src/client/sight";
-import { optionsFromQuery } from "../src/client/url-options";
+import { optionsFromQuery, registerTestDefs } from "../src/client/url-options";
 import { DEFAULT_BOTS } from "../src/client/game";
 import { casterFor } from "../src/client/world-props";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { PROP_FS } from "../src/render/glsl/entity-props-yard";
-import { PROJECTILES } from "../src/sim/content";
+import { PROJECTILES, TEAMS } from "../src/sim/content";
 import { bounceOf, predictArc } from "../src/sim/projectiles/motion-bounce";
 import { throwLaunch } from "../src/sim/projectiles/throw";
 import { lineOfSight } from "../src/sim/los";
@@ -293,5 +293,17 @@ describe("page URL options", () => {
     expect(optionsFromQuery(new URLSearchParams("live")).freeForAll).toBeUndefined();
     expect(optionsFromQuery(new URLSearchParams("map=test-yard")).map?.id).toBe("test-yard");
     expect(() => optionsFromQuery(new URLSearchParams("map=nowhere"))).toThrow();
+  });
+
+  test("?testdefs: the N-team proofs' third team joins TEAMS only for the page that asks (the shot harness's teams-three)", () => {
+    expect(TEAMS.all.map((t) => t.id)).toEqual(["raiders", "taskforce", "everyone"]);
+    registerTestDefs(new URLSearchParams("teams=raiders,taskforce,test-militia&bots=1v2v2"));
+    expect(TEAMS.has("test-militia")).toBe(false);
+    registerTestDefs(new URLSearchParams("testdefs=1&teams=raiders,taskforce,test-militia&bots=1v2v2"));
+    const militia = TEAMS.find("test-militia");
+    // Out again at once: this file is not that page.
+    if (militia) TEAMS.remove(militia.id);
+    expect(militia).toMatchObject({ name: "Militia", spawns: 2, skins: 4 });
+    expect(TEAMS.has("test-militia")).toBe(false);
   });
 });
