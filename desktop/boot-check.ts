@@ -34,7 +34,7 @@
  */
 import { mkdir } from "node:fs/promises";
 import { locateApp, runApp, scratchOf, stageApp, testWindow, unstageApp, type Post } from "./boot-run";
-import { frameLines, problems, setupLines, summarise } from "./run-summary";
+import { frameLines, NO_FRAMES, problems, setupLines, summarise } from "./run-summary";
 import { EXE_NAME } from "./windows";
 
 const args = process.argv.slice(2);
@@ -115,8 +115,10 @@ if (left) console.log(left);
 console.log(`the app's log (${scratch.profile.win}\\main.log):${run.log.length === 0 ? " nothing" : ""}`);
 for (const l of run.log) console.log(`  ${l}`);
 await Bun.write(REPORTS, `${JSON.stringify(run.posts, null, 2)}\n`);
-const wrong = problems(run.posts);
+// A run asked to stay off the screen (`--boot-offscreen`) counts no frames: its boot alone is judged.
+const bootOnly = appArgs.includes("--boot-offscreen");
+const wrong = problems(run.posts).filter((w) => !bootOnly || w !== NO_FRAMES);
 if (wrong.length > 0) {
   console.log(`FAILED: ${wrong.join("; ")}`);
   process.exitCode = 1;
-} else console.log("ok: a first frame, every program built, the window composited on the GPU and presented as fast as it draws");
+} else console.log(`ok: a first frame, every program built, the window composited on the GPU${bootOnly ? " (off the screen: no frames counted)" : " and presented as fast as it draws"}`);
