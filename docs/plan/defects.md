@@ -9,7 +9,28 @@ file. Re-verify a defect before fixing it.
 
 ## Fixed
 
-_None recorded yet._
+| Id | Fixed in | Test | Notes |
+| --- | --- | --- | --- |
+| A1 | `c844f7d` | `tests/sim-run-over.test.ts` | One blow per contact, judged by relative speed; `VehicleEntity.struck` holds the pair until 0.5 m apart. A soldier's own speed toward the hull adds nothing (stale velocities, A7). |
+| A2, A12 | `1564a9b`, `7650597`, `6572649` | `tests/sim-roofs.test.ts` | One roof query (M2.5): `roofAt`, `overRoof`, `groundUnder` in `src/sim/roofs.ts`, used by the sweep, the bounce motion and the drone's fall. |
+| A3 | `633169b` | `tests/sim-frozen-controls.test.ts` | Also the visible part of H8. The control fields are still sticky: the full fix stays in M3. |
+| A4 | `60b0f95` | `tests/sim-grenade-hulls.test.ts` | What rests on a hull's roof falls when the hull drives off. |
+| A10 | `9c984f1`, `20f027e` | `tests/sim-non-finite.test.ts` | Left for M3.9: the same unguarded tile loop in bot-nav `roomFor`, `roomForHull` and the hull's `solids`. |
+| C1 | `5a6f527` | `tests/thermal-fog.test.ts` | Hidden vehicles and beams send no heat. Left for the fog service (M2.4): an abandoned warm vehicle, burning wrecks and fires still show heat through walls. |
+| C2 | `1a9189e`, `768a3d3` | `tests/vehicle-tracks-fog.test.ts` | The vehicle's "seen" rule is shared as `hullSeenByEye` (`src/client/renderers/fog.ts`). |
+| C3 | `c9310e7` | `tests/soldier-seen.test.ts` | |
+| D1 | `ce83ad3` | `tests/soldier-corpse-respawn.test.ts` | |
+| D2 | `d39f684` | `tests/vehicle-springs.test.ts` | |
+| F1 | `45ccb77` | `tests/effects-quality-budget.test.ts` | |
+| F2 | `4c0a32f` | `tests/effects-light-slots.test.ts` | Follow-up under way: slots kept free for flashes, so no ember's light pops off. |
+| G1 | `2f3e95f` | `tests/audio-suspend.test.ts` | The pause menu is now silent; volume previews come with the shell's settings (SH.4). |
+| K2, K3, K19 | `track/toolchain` | `tests/test-defs.test.ts`, `tests/toolchain.test.ts` | Test isolation, the pinned toolchain, `.gitignore`. |
+
+## Found since the audit
+
+- **A25 🟠 C — Bodies are grenade posts "taller than any throw".** A drone's bomb let go over a soldier in the open goes
+  off in mid-air on his "side" (measured 7.95 m up) and brings the drone down. Fix: bodies get a finite top from the
+  actor's stance heights; above it nothing collides. **→ M1** (`track/sim-reds`, under way).
 
 ---
 
