@@ -14,8 +14,8 @@
  *   filled-in holes are forgotten, it drifts on the one wind (its
  *   definition's share and cap, sim/areas/drift.ts), a pool creeps over
  *   flammable floor, the weather lowers it, what smothers it puts it out
- *   ("smothered"), and it doses its status on the bodies in it
- *   (sim/areas/apply.ts).
+ *   ("smothered": its own `smotheredBy`, and the areas whose `smothers` names
+ *   it), and it doses its status on the bodies in it (sim/areas/apply.ts).
  * - **Where it is** (sim/areas/flood.ts): the tiles it floods from its
  *   centre — never through or over a wall — flooded as it starts and again
  *   when its centre crosses into another tile, its reach grows or the map
@@ -51,9 +51,21 @@ export const AREA: EntityKindDef<AreaEntity> = {
   extent: (a) => a.radius,
   interpolate: false,
   roundScoped: true,
+  begin: gatherSmotherers,
   step: stepArea,
   blocksSight: (a) => areaDef(a).sight !== undefined,
 };
+
+/**
+ * The areas whose definitions put others out (`AreaDef.smothers`), as the area phase starts — what each area's step
+ * asks beside its own `smotheredBy` (sim/areas/apply.ts). Derived, never in the state; none in most ticks.
+ */
+const smotherers: AreaEntity[] = [];
+
+function gatherSmotherers(ctx: SimContext): void {
+  smotherers.length = 0;
+  for (const a of ctx.world.all(AREA)) if (areaDef(a).smothers) smotherers.push(a);
+}
 
 /** An area's definition. */
 export const areaDef = (a: Readonly<Pick<AreaEntity, "def">>): AreaDef => AREAS.get(a.def);
@@ -180,7 +192,7 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   if (def.drift) driftArea(ctx, a, def.drift);
   if (def.spread && wet < DAMP_SPREAD) creep(ctx, a, def, def.spread);
   if (def.damp && wet > 0) a.strength = Math.min(a.strength, 1 - def.damp.strength * wet);
-  if (def.smotheredBy && smotherArea(ctx, a, def.smotheredBy)) return;
+  if ((def.smotheredBy || smotherers.length > 0) && smotherArea(ctx, a, def.smotheredBy, smotherers)) return;
   reflood(ctx.map, a, def);
   if (def.apply) doseArea(ctx, a, def, def.apply);
 }
