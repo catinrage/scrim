@@ -13,7 +13,7 @@
  * The renderer draws each view first, then lays it on the floor in front of
  * the near end (render/portal-views.ts).
  *
- * Registers `__echo.ext.portals`: `stats()` (windows asked for, bolts drawn,
+ * Registers `__scrim.ext.portals`: `stats()` (windows asked for, bolts drawn,
  * effect lights and ripples alive), `pairs()` (the linked pairs), `portals()`
  * and `windows(on)` (ask for windows or not: their cost, `portal-perf`).
  */
@@ -85,7 +85,7 @@ export function portalSystem(): ClientSystem {
   let wash = 0;
   let washColor: RGB = [0, 0, 0];
   let bolts = 0;
-  /** Windows are asked for (a debug switch, `__echo.ext.portals.windows(on)`: their cost measured against none). */
+  /** Windows are asked for (a debug switch, `__scrim.ext.portals.windows(on)`: their cost measured against none). */
   let windowsOn = true;
   const offs: (() => void)[] = [];
 

@@ -59,7 +59,7 @@ sight.
 
 ## Performance
 
-GPU medians (ms, timer queries, `__echo.ext.perf.bench(120)`), 1920 × 1080, RTX 3070 Laptop (WSL d3d12),
+GPU medians (ms, timer queries, `__scrim.ext.perf.bench(120)`), 1920 × 1080, RTX 3070 Laptop (WSL d3d12),
 `smoke-lights-perf`: night, the courtyard under the arcade's lanterns, four soldiers with their flashlights on (two
 aimed into the cloud), the floodlight reaching in — 13 lights, 7 of them crossing the cloud. Every frame is benched
 with the light through smoke on and off (`FrameBuilder.smokeLights` false: no light marked, the rendering before this

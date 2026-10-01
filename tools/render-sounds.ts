@@ -9,7 +9,7 @@
  * no game), posts each render back as a 16-bit WAV, and draws a contact sheet
  * (waveform over a log-frequency spectrogram) saved as sheet.png. Prints peak
  * and RMS levels, flags clipping, and writes summary.json. Names limit the run
- * to those sounds (see `__echo.ext.audio.list()`, plus the scenes and
+ * to those sounds (see `__scrim.ext.audio.list()`, plus the scenes and
  * measurements in tools/render-sounds/jobs.ts). A full run then renders every
  * one-cue sound dry and fails if any rings longer than its voice-budget
  * `dur` (the engine releases the voice's nodes then).
@@ -21,7 +21,7 @@
 import { chromium } from "playwright-core";
 import page from "./render-sounds/index.html";
 
-const outDir = process.argv[2] ?? "/tmp/echo-strike-sounds";
+const outDir = process.argv[2] ?? "/tmp/scrim-sounds";
 const only = process.argv.slice(3);
 await Bun.$`mkdir -p ${outDir}`;
 

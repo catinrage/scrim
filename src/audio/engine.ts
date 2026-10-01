@@ -3,7 +3,7 @@
  * generated reverb, spatial channels and small synthesis helpers. Every sound
  * in the game is synthesized at runtime.
  *
- * Echo Strike adds: distance delay and air absorption (a channel is placed by
+ * Scrim adds: distance delay and air absorption (a channel is placed by
  * `spatial.ts`), wall-echo taps on a channel (`echoes.ts`), a voice budget
  * (`voices.ts`: a stolen voice fades out in 20 ms), a master low-pass the
  * flashbang closes (everything muffled) with a `post` bus after it for the

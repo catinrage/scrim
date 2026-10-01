@@ -1,4 +1,4 @@
-# Echo Strike — roadmap after the sandbox
+# Scrim — roadmap after the sandbox
 
 The sandbox (PLAN.md M0–M6) is done. This file is the plan for what comes next: the decisions taken with the user, the
 architecture every new feature builds on, and the task queue. Keep it current: tick tasks off, add new ones at the end
@@ -6,7 +6,7 @@ of their phase.
 
 ## Decisions (agreed with the user)
 
-- **Direction.** CS was the inspiration, not the limit: Echo Strike grows into a combined-arms sandbox (vehicles, heavy
+- **Direction.** CS was the inspiration, not the limit: Scrim grows into a combined-arms sandbox (vehicles, heavy
   weapons, gadgets), keeping the tactical, readable top-down feel. Looks and visuals are a first-class requirement for
   every item: each gets its own model, animations, effects and sounds, as good as the soldiers and the world.
 - **Flashbangs** are two effects. *Light* = direct glare (facing) + reflected glare (distance; much stronger indoors /

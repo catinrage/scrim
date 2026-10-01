@@ -2,7 +2,7 @@
  * The boot timeline (load performance): what the page does from the bundle's start to the first frame and just after
  * it — each step's time (performance.mark / measure, so DevTools' Performance panel shows them too), each shader
  * program's build (handed to the driver → complete → ready), the main thread's long tasks, the JS heap and the GPU
- * bytes the renderer allocated. Read as `__echo.boot`; the `?boot=1` overlay shows it (ui/boot-overlay.ts), so a
+ * bytes the renderer allocated. Read as `__scrim.boot`; the `?boot=1` overlay shows it (ui/boot-overlay.ts), so a
  * screenshot of the overlay carries the real numbers of the browser and GPU it ran on (the renderer string says which).
  *
  * Pure apart from the clock and the marks, both injected (tests pass their own).

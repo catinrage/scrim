@@ -30,18 +30,18 @@ const CLOUD = { x: 27.5, y: 14.5 } as const;
 export async function oneCloud(page: Page, x: number, y: number, radius = 3.5): Promise<void> {
   await run(
     page,
-    `(() => { const a = __echo.ext.areas; a.clear();
+    `(() => { const a = __scrim.ext.areas; a.clear();
       a.add({ x: ${x}, y: ${y}, originX: ${x}, originY: ${y}, age: 5, duration: 600, radius: ${radius} }); })()`,
   );
 }
 
-export const noSmoke = (page: Page): Promise<unknown> => run(page, "__echo.ext.areas.clear()");
+export const noSmoke = (page: Page): Promise<unknown> => run(page, "__scrim.ext.areas.clear()");
 
 /** Mean luminance (0..255) of the floor in the world rectangle (x0, y0)–(x1, y1), seen by a camera pinned at `at`, HUD hidden. */
 export async function floorLuma(page: Page, at: [number, number, number], box: [number, number, number, number]): Promise<number> {
   return (await run(
     page,
-    `(() => { const g = __echo.game; __echo.camera(${js({ x: at[0], y: at[1], viewHeight: at[2] })});
+    `(() => { const g = __scrim.game; __scrim.camera(${js({ x: at[0], y: at[1], viewHeight: at[2] })});
       const ui = document.getElementById("ui"); const was = ui.style.visibility; ui.style.visibility = "hidden";
       g.render(); const c = document.getElementById("view"); const W = c.width, H = c.height;
       const k = document.createElement("canvas"); k.width = W; k.height = H; const x = k.getContext("2d"); x.drawImage(c, 0, 0);
@@ -64,7 +64,7 @@ export async function compareSmokeRows(page: Page, label: string): Promise<numbe
   const frame = JSON.parse(
     (await run(
       page,
-      `(() => { const g = __echo.game; g.render(); const b = g.builder;
+      `(() => { const g = __scrim.game; g.render(); const b = g.builder;
         const lights = b.lightViews.map((l, i) => ({ ...l, index: i, gpu: l.smokeMask ? Array.from(g.renderer.occlusion.readSmokeRows(i)) : null }));
         return JSON.stringify({ lights, smokes: b.smokeViews }); })()`,
     )) as string,
@@ -109,7 +109,7 @@ const kept = (p: Pools): number => (p.smoke - p.off) / Math.max(1, p.clear - p.o
 const log = (label: string, p: Pools): void =>
   console.log(`[smoke-lights] ${label}: luma off ${p.off.toFixed(1)}, lit ${p.clear.toFixed(1)}, lit through smoke ${p.smoke.toFixed(1)} (${Math.round(kept(p) * 100)} % of the light kept)`);
 
-const flashlight = (page: Page, id: number, on: boolean): Promise<unknown> => run(page, `__echo.game.sim.soldier(${id}).flashlight = ${on}`);
+const flashlight = (page: Page, id: number, on: boolean): Promise<unknown> => run(page, `__scrim.game.sim.soldier(${id}).flashlight = ${on}`);
 
 /** A young cloud (radius 1.6 m) 3.2 m in front of the flashlight: the floor behind it must not keep a clean pool. */
 const SMALL = { x: BEAM.x + 3.2, y: BEAM.y, radius: 1.6 } as const;
@@ -120,7 +120,7 @@ const DOWN: [number, number, number, number] = [FULL.x - 1.8, BEAM.y - 0.2, FULL
 
 async function flashlightStation(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await put(page, me, BEAM.x, BEAM.y, 0);
-  await run(page, `__echo.setAim(${BEAM.x + 12}, ${BEAM.y})`);
+  await run(page, `__scrim.setAim(${BEAM.x + 12}, ${BEAM.y})`);
   await noSmoke(page);
   await flashlight(page, me, false);
   await hold(page, 0.2);
@@ -149,8 +149,8 @@ async function flashlightStation(page: Page, snap: (n: string) => Promise<void>,
   const shut = await floorLuma(page, BEAM_VIEW, DOWN);
 
   // 3. A burst down the beam: the tunnel lets the light through while it is open.
-  await run(page, `(() => { __echo.arm("carbine", { mag: 30, reserve: 90 }, ${me}); __echo.game.sim.soldier(${me}).fireCooldown = 0; })()`);
-  const shots = (await run(page, "__echo.ext.effects.stats().events.shot || 0")) as number;
+  await run(page, `(() => { __scrim.arm("carbine", { mag: 30, reserve: 90 }, ${me}); __scrim.game.sim.soldier(${me}).fireCooldown = 0; })()`);
+  const shots = (await run(page, "__scrim.ext.effects.stats().events.shot || 0")) as number;
   await stepUntil(page, `(fx().events.shot || 0) >= ${shots + 3}`, 1, { buttons: FIRE });
   await hold(page, 0.05);
   const open = await floorLuma(page, BEAM_VIEW, DOWN);
@@ -165,7 +165,7 @@ async function flashlightStation(page: Page, snap: (n: string) => Promise<void>,
 
 /** The floodlight (3.2 m up, aimed across the yard) through a cloud in front of it. */
 async function floodlightStation(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
-  const flood = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.map.data.props.find((p) => p.kind === "floodlight"))`)) as string) as { x: number; y: number; rot: number };
+  const flood = JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.map.data.props.find((p) => p.kind === "floodlight"))`)) as string) as { x: number; y: number; rot: number };
   const dx = Math.cos(flood.rot);
   const dy = Math.sin(flood.rot);
   const at = (d: number): [number, number] => [flood.x + dx * d, flood.y + dy * d];
@@ -210,11 +210,11 @@ async function muzzleStation(page: Page, snap: (n: string) => Promise<void>, vip
   for (const smoke of [false, true]) {
     if (!smoke) await noSmoke(page);
     else await oneCloud(page, CLOUD.x, CLOUD.y);
-    await run(page, `(() => { const s = __echo.game.sim.soldier(${viper}); s.hp = 1e5; s.aim = Math.PI / 2; s.fireCooldown = 0; })()`);
-    const shots = (await run(page, "__echo.ext.effects.stats().events.shot || 0")) as number;
-    await run(page, `__echo.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8, buttons: ${FIRE} })`);
+    await run(page, `(() => { const s = __scrim.game.sim.soldier(${viper}); s.hp = 1e5; s.aim = Math.PI / 2; s.fireCooldown = 0; })()`);
+    const shots = (await run(page, "__scrim.ext.effects.stats().events.shot || 0")) as number;
+    await run(page, `__scrim.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8, buttons: ${FIRE} })`);
     await stepUntil(page, `(fx().events.shot || 0) > ${shots}`, 1);
-    await run(page, `__echo.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8 })`);
+    await run(page, `__scrim.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8 })`);
     await frameAt(page, snap, `d-muzzle-${smoke ? "smoke" : "no-smoke"}`, view);
     await hold(page, 0.4);
   }
@@ -224,7 +224,7 @@ export const SMOKE_LIGHT_SCENARIOS: Scenarios = {
   async "smoke-lights"(page, snap) {
     const [me, viper] = await stage(page, { time: "night", keepBots: 1, ai: false, god: true, fog: false });
     await put(page, viper!, 40.5, 20.5, Math.PI);
-    await run(page, `__echo.game.sim.soldier(${viper}).hp = 1e5`);
+    await run(page, `__scrim.game.sim.soldier(${viper}).hp = 1e5`);
     await warmUp(page);
     await flashlightStation(page, snap, me!);
     await floodlightStation(page, snap, me!);

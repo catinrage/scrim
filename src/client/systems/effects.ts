@@ -146,7 +146,7 @@ function readyThrow(s: Soldier): ThrowAction | null {
   return null;
 }
 
-/** `__echo.ext.effects.stats()`: what the effects hold and have done. */
+/** `__scrim.ext.effects.stats()`: what the effects hold and have done. */
 function debugStats(fx: FxEnv, ctx: ClientContext) {
   return {
     time: fx.time,
@@ -155,7 +155,7 @@ function debugStats(fx: FxEnv, ctx: ClientContext) {
     lights: fx.lights.count,
     shocks: fx.shocks.count,
     decals: fx.decals.counts,
-    /** Per-soldier entries held (each is dropped when its soldier goes; the grenades' are the renderers', __echo.ext.entities). */
+    /** Per-soldier entries held (each is dropped when its soldier goes; the grenades' are the renderers', __scrim.ext.entities). */
     held: { muzzles: fx.muzzles.size, nearMiss: fx.nearMiss.size },
     ...fx.stats,
   };

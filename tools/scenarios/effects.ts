@@ -48,9 +48,9 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** PLAN §8 moment 1: a carbine emptied across the golden-hour courtyard. */
   async "fx-burst"(page, snap) {
     await still(page);
-    await run(page, "__echo.teleport(27.5, 18.5)");
-    await run(page, "__echo.setAim(39.4, 13.5)");
-    await run(page, "__echo.debugStep(0.4)");
+    await run(page, "__scrim.teleport(27.5, 18.5)");
+    await run(page, "__scrim.setAim(39.4, 13.5)");
+    await run(page, "__scrim.debugStep(0.4)");
     await warmUp(page);
     await snap("before");
     await fireShots(page, 5);
@@ -61,7 +61,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await hold(page, 1 / 64, { buttons: FIRE });
     await snap("tracers");
     await fireShots(page, 6);
-    await run(page, "__echo.debugStep(0.7)");
+    await run(page, "__scrim.debugStep(0.7)");
     await snap("after-burst");
     const s = await stats(page);
     console.log(`[fx] after the burst: ${js(s)}`);
@@ -69,10 +69,10 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     if (s.wallMarks < 5) fail(`only ${s.wallMarks} bullet holes on the wall`);
     // Close-ups: the far wall's faces (seen from the west, as the shooter sees them), the brass on the paving.
     await pin(page, 35.6, 15.8, 5);
-    await run(page, "__echo.debugStep(0.02)");
+    await run(page, "__scrim.debugStep(0.02)");
     await snap("wall-close");
     await pin(page, 28.3, 20, 3.5);
-    await run(page, "__echo.debugStep(0.02)");
+    await run(page, "__scrim.debugStep(0.02)");
     await snap("casings-close");
     // A second burst seen closer, the flash and tracers large.
     await pin(page, 31, 16.5, 8);
@@ -86,10 +86,10 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** The Scattergun's fan of pellets and the Longshot's round, bolt and scope. */
   async "fx-guns"(page, snap) {
     await still(page);
-    await run(page, "__echo.teleport(24.5, 13.5)");
-    await run(page, "__echo.setAim(34, 11.5)");
+    await run(page, "__scrim.teleport(24.5, 13.5)");
+    await run(page, "__scrim.setAim(34, 11.5)");
     await arm(page, "scattergun");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     await pin(page, 28, 13, 9);
     await fireShots(page, 1);
@@ -99,7 +99,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await hold(page, 0.6);
     await snap("scattergun-shell");
     await arm(page, "longshot");
-    await run(page, "__echo.setAim(36, 12.5)");
+    await run(page, "__scrim.setAim(36, 12.5)");
     await hold(page, 0.3);
     await pin(page, 31, 13, 11);
     await fireShots(page, 1);
@@ -121,10 +121,10 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   async "fx-impacts"(page, snap) {
     await still(page);
     // The range: the 5 m dummy, down its lane from the plank platform.
-    await run(page, "__echo.teleport(4.5, 37.5)");
-    await run(page, "__echo.setAim(9.5, 37.5)");
+    await run(page, "__scrim.teleport(4.5, 37.5)");
+    await run(page, "__scrim.setAim(9.5, 37.5)");
     await arm(page, "carbine");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     await pin(page, 7.5, 37.5, 6);
     await fireShots(page, 2);
@@ -132,8 +132,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("dummy-straw");
     // The sandbag berm, from the end of the lane (past the dummies): what a bullet strikes shows when its
     // tracer gets there.
-    await run(page, "__echo.teleport(37.5, 41.5)");
-    await run(page, "__echo.setAim(44.5, 41.5)");
+    await run(page, "__scrim.teleport(37.5, 41.5)");
+    await run(page, "__scrim.setAim(44.5, 41.5)");
     await hold(page, 0.2);
     await pin(page, 41.5, 41.5, 6);
     await fireShots(page, 3);
@@ -141,16 +141,16 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("sandbag-spurts");
     // A crate stack in the courtyard: splinters.
     await unpin(page);
-    await run(page, "__echo.teleport(12.5, 16.5)");
-    await run(page, "__echo.setAim(15.9, 13.9)");
+    await run(page, "__scrim.teleport(12.5, 16.5)");
+    await run(page, "__scrim.setAim(15.9, 13.9)");
     await hold(page, 0.3);
     await pin(page, 14.2, 15, 5);
     await fireShots(page, 3);
     await hold(page, 5 / 64);
     await snap("crate-splinters");
     // A body: the Viper bot, placed in the open.
-    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.x = 16.5; b.y = 16.5; b.vx = 0; b.vy = 0; __echo.game.interp.reset(); })()`);
-    await run(page, "__echo.setAim(16.5, 16.5)");
+    await run(page, `(() => { const b = __scrim.game.sim.state.soldiers.find((s) => s.isBot); b.x = 16.5; b.y = 16.5; b.vx = 0; b.vy = 0; __scrim.game.interp.reset(); })()`);
+    await run(page, "__scrim.setAim(16.5, 16.5)");
     await hold(page, 0.2);
     await pin(page, 15.5, 16.5, 5);
     await fireShots(page, 2);
@@ -176,31 +176,31 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     console.log(`[fx] damage post: ${js(p)}`);
     if (!(p.damage! > 0.3) || Math.abs(Math.atan2(Math.sin(p.damageDir!), Math.cos(p.damageDir!))) > 0.1) fail("the damage arc does not point east");
     // Low HP: the world drains of colour.
-    await run(page, "__echo.game.sim.soldier(__echo.game.localId).hp = 16");
+    await run(page, "__scrim.game.sim.soldier(__scrim.game.localId).hp = 16");
     await hold(page, 1);
     await snap("low-hp");
     if (!((await postState(page)).lowHp! > 0.4)) fail("no low-HP drain at 16 HP");
-    await run(page, "__echo.game.sim.soldier(__echo.game.localId).hp = 100");
+    await run(page, "__scrim.game.sim.soldier(__scrim.game.localId).hp = 100");
   },
 
   /** PLAN §8 moment 2: an HE banked into the corner of the grenade yard's L wall, then the blast; one more in the open. */
   async "fx-he"(page, snap) {
     await still(page);
-    await run(page, "__echo.teleport(48.5, 36.5)");
+    await run(page, "__scrim.teleport(48.5, 36.5)");
     await grenadeInHand(page, "he");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     const aim = await findThrow(page, [53.3, 37.3, 55, 39], [50, 34.5, 62, 42], 2);
     console.log(`[fx] bank shot aim: ${js(aim)}`);
     if (!aim) fail("no throw ends in the corner");
-    await run(page, `__echo.setAim(${aim?.x ?? 56}, ${aim?.y ?? 38})`);
+    await run(page, `__scrim.setAim(${aim?.x ?? 56}, ${aim?.y ?? 38})`);
     await pin(page, 53, 38.5, 9);
     await hold(page, 0.3, { buttons: FIRE });
     await snap("arc");
     const dots = (await stats(page)).arcDots;
     if (dots < 5) fail(`the predicted arc drew ${dots} dots`);
     const before = await eventCount(page, "bounce");
-    await stepUntil(page, "__echo.game.sim.state.entities.some((e) => e.kind === 'projectile')", 0.5);
+    await stepUntil(page, "__scrim.game.sim.state.entities.some((e) => e.kind === 'projectile')", 0.5);
     // The next grenade's arc would sit over the blast: carry the rifle while it goes off.
     await arm(page, "carbine");
     await hold(page, 0.3);
@@ -217,12 +217,12 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await hold(page, 2.5);
     await snap("aftermath");
     // In the open: the dust ring racing out over the sand.
-    await run(page, "__echo.teleport(50.5, 41.5)");
+    await run(page, "__scrim.teleport(50.5, 41.5)");
     await grenadeInHand(page, "he");
-    await run(page, "__echo.setAim(56.5, 41.5)");
+    await run(page, "__scrim.setAim(56.5, 41.5)");
     await pin(page, 54.5, 41.5, 9);
     await hold(page, 0.3, { buttons: FIRE });
-    await stepUntil(page, "__echo.game.sim.state.entities.some((e) => e.kind === 'projectile')", 0.5);
+    await stepUntil(page, "__scrim.game.sim.state.entities.some((e) => e.kind === 'projectile')", 0.5);
     await arm(page, "carbine");
     await stepUntil(page, "(fx().events.explode || 0) > 1", 3);
     await hold(page, 4 / 64);
@@ -240,10 +240,10 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** A flashbang thrown a few metres ahead while facing it: whiteout, the afterimage, recovery. */
   async "fx-flash"(page, snap) {
     await still(page);
-    await run(page, "__echo.teleport(24.5, 13.5)");
-    await run(page, "__echo.setAim(29.5, 13.5)");
+    await run(page, "__scrim.teleport(24.5, 13.5)");
+    await run(page, "__scrim.setAim(29.5, 13.5)");
     await grenadeInHand(page, "flash");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     await hold(page, 0.3, { buttons: FIRE });
     await snap("throw-arc");
@@ -265,10 +265,10 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** A smoke grenade: the cloud swells for 2 s, holds, drifts, thins and ends; its size follows smokeExtent. */
   async "fx-smoke"(page, snap) {
     await still(page);
-    await run(page, "__echo.teleport(22.5, 17.5)");
-    await run(page, "__echo.setAim(26.5, 13.5)");
+    await run(page, "__scrim.teleport(22.5, 17.5)");
+    await run(page, "__scrim.setAim(26.5, 13.5)");
     await grenadeInHand(page, "smoke");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     await pin(page, 25, 15, 13);
     await hold(page, 0.3, { buttons: FIRE });
@@ -279,7 +279,7 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("swelling-1.5s");
     await hold(page, 2.5);
     await snap("full-4s");
-    const size = (await run(page, `JSON.stringify(__echo.game.sim.world.sightBlockers().map((c) => ({ age: c.age, radius: c.radius })))`)) as string;
+    const size = (await run(page, `JSON.stringify(__scrim.game.sim.world.sightBlockers().map((c) => ({ age: c.age, radius: c.radius })))`)) as string;
     console.log(`[fx] clouds: ${size}; puffs drawn ${(await stats(page)).smokePuffs}`);
     await hold(page, 9);
     await snap("holding-13s");
@@ -294,11 +294,11 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** A kill: the blood pool spreads under the body. */
   async "fx-death"(page, snap) {
     await still(page);
-    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); b.x = 30.5; b.y = 13.5; b.vx = 0; b.vy = 0; __echo.game.interp.reset(); })()`);
-    await run(page, "__echo.teleport(24.5, 13.5)");
-    await run(page, "__echo.setAim(30.5, 13.5)");
+    await run(page, `(() => { const b = __scrim.game.sim.state.soldiers.find((s) => s.isBot); b.x = 30.5; b.y = 13.5; b.vx = 0; b.vy = 0; __scrim.game.interp.reset(); })()`);
+    await run(page, "__scrim.teleport(24.5, 13.5)");
+    await run(page, "__scrim.setAim(30.5, 13.5)");
     await arm(page, "carbine");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     await pin(page, 29.5, 13.5, 5);
     await stepUntil(page, "(fx().events.death || 0) > 0", 3, { buttons: FIRE });
@@ -316,9 +316,9 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** Running over sand: dust puffs and footprints, fading away. */
   async "fx-steps"(page, snap) {
     await still(page);
-    await run(page, "__echo.teleport(18.5, 13.5)");
-    await run(page, "__echo.setAim(30, 13.5)");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.teleport(18.5, 13.5)");
+    await run(page, "__scrim.setAim(30, 13.5)");
+    await run(page, "__scrim.debugStep(0.3)");
     await warmUp(page);
     await hold(page, 1.2, { moveX: 1, moveY: 0 });
     await hold(page, 0.8, { moveX: 0.6, moveY: 0.8 });
@@ -340,10 +340,10 @@ export const EFFECTS_SCENARIOS: Scenarios = {
   /** PLAN §8 moment 4: at night one shot lights the arcade for a frame. */
   async "fx-night"(page, snap) {
     await still(page, "night");
-    await run(page, "__echo.teleport(25.5, 6.5)");
-    await run(page, "__echo.setAim(33.5, 7.5)");
+    await run(page, "__scrim.teleport(25.5, 6.5)");
+    await run(page, "__scrim.setAim(33.5, 7.5)");
     await arm(page, "carbine");
-    await run(page, "__echo.debugStep(1.2)");
+    await run(page, "__scrim.debugStep(1.2)");
     await warmUp(page);
     await snap("dark");
     await fireShots(page, 1);
@@ -355,8 +355,8 @@ export const EFFECTS_SCENARIOS: Scenarios = {
     await snap("after");
     await log(page, "night");
     // In the open yard by a crate stack: the flash light throws the stack's shadow across the dark sand.
-    await run(page, "__echo.teleport(13.0, 14.5)");
-    await run(page, "__echo.setAim(17, 12.5)");
+    await run(page, "__scrim.teleport(13.0, 14.5)");
+    await run(page, "__scrim.setAim(17, 12.5)");
     await hold(page, 0.4);
     await pin(page, 15, 13.5, 7);
     await hold(page, 0.05);

@@ -25,7 +25,7 @@ import { bodyAndDrop, gpuSightCheck } from "./feedback-kit";
 import { js } from "./effects-kit";
 import { LIVE_MONITOR, liveReport, mouseAt, throwWithMouse, until, type Point } from "./feedback-live-kit";
 
-const G = "__echo.game";
+const G = "__scrim.game";
 const ME = `${G}.sim.soldier(${G}.localId)`;
 
 /**
@@ -48,8 +48,8 @@ const release = (page: Page, id: number): Promise<unknown> =>
 
 /** Draw a weapon by key (1 carbine … 4 grenade) and wait until it is ready. */
 async function draw(page: Page, key: string, slot: number): Promise<void> {
-  if (((await run(page, `__echo.held()?.category ?? -1`)) as number) !== slot) await page.keyboard.press(key);
-  await until(page, `__echo.held()?.category === ${slot} && ${ME}.drawTimer <= 0`, 3000);
+  if (((await run(page, `__scrim.held()?.category ?? -1`)) as number) !== slot) await page.keyboard.press(key);
+  await until(page, `__scrim.held()?.category === ${slot} && ${ME}.drawTimer <= 0`, 3000);
 }
 
 export const FEEDBACK_LIVE_SCENARIOS: Scenarios = {

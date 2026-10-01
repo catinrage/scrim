@@ -42,10 +42,10 @@ const parts = (): Set<string> => new Set((process.env.LASER_PARTS ?? "hand,fire,
 async function wield(page: Page, id: number, x: number, y: number, ax: number, ay: number): Promise<void> {
   await run(
     page,
-    `(() => { const it = __echo.arm(${js(ITEM)}, { reserve: 960 }, ${id}); it.heat = 0; it.locked = false; const s = __echo.game.sim.soldier(${id});
-      s.aim = ${Math.atan2(ay - y, ax - x)}; __echo.teleport(${x}, ${y}, ${id}); })()`,
+    `(() => { const it = __scrim.arm(${js(ITEM)}, { reserve: 960 }, ${id}); it.heat = 0; it.locked = false; const s = __scrim.game.sim.soldier(${id});
+      s.aim = ${Math.atan2(ay - y, ax - x)}; __scrim.teleport(${x}, ${y}, ${id}); })()`,
   );
-  await run(page, `__echo.setAim(${ax}, ${ay})`);
+  await run(page, `__scrim.setAim(${ax}, ${ay})`);
 }
 
 /** Hold the beam on for `s` seconds, then render. */
@@ -55,7 +55,7 @@ const beam = (page: Page, s: number): Promise<number> => hold(page, s, { buttons
 async function sweep(page: Page, y: number, x0: number, x1: number, s: number): Promise<void> {
   await run(
     page,
-    `(() => { const g = __echo.game; const before = g.forced; g.forced = { ...before, buttons: ${FIRE} }; const n = ${Math.round(s * 64)};
+    `(() => { const g = __scrim.game; const before = g.forced; g.forced = { ...before, buttons: ${FIRE} }; const n = ${Math.round(s * 64)};
       try { for (let i = 0; i < n; i++) { g.aimOverride = { x: ${x0} + (${x1 - x0}) * i / Math.max(1, n - 1), y: ${y} }; g.advance(1 / 64, false); } }
       finally { g.forced = before; }
       g.render(); })()`,
@@ -71,7 +71,7 @@ interface BeamStats {
 }
 
 async function beamStats(page: Page, label: string): Promise<BeamStats> {
-  const s = JSON.parse((await run(page, `JSON.stringify(__echo.ext.beams.stats())`)) as string) as BeamStats;
+  const s = JSON.parse((await run(page, `JSON.stringify(__scrim.ext.beams.stats())`)) as string) as BeamStats;
   console.log(`[laser] ${label}: ${JSON.stringify(s)}`);
   return s;
 }
@@ -79,7 +79,7 @@ async function beamStats(page: Page, label: string): Promise<BeamStats> {
 async function hand(page: Page, snap: Snap, me: number, time: string): Promise<void> {
   await wield(page, me, 26.5, 20.5, 40, 20.5);
   await show(page, [{ model: ITEM, x: 27.3, y: 21.6, yaw: 0, lying: true }]);
-  await run(page, `__echo.debugStep(0.4)`);
+  await run(page, `__scrim.debugStep(0.4)`);
   await look(page, 27.0, 21.0, 2.6);
   await snap(`hand-${time}-close`);
   if (time === "noon") {
@@ -111,7 +111,7 @@ async function fireAcross(page: Page, snap: Snap, me: number, time: string): Pro
 }
 
 async function tunnel(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("night")`);
+  await run(page, `__scrim.timeOfDay("night")`);
   await wield(page, me, TUNNEL.x, TUNNEL.y, TUNNEL.aimX, TUNNEL.aimY);
   await pin(page, 22, TUNNEL.y, 12);
   await hold(page, 0.3);
@@ -126,8 +126,8 @@ async function tunnel(page: Page, snap: Snap, me: number): Promise<void> {
 }
 
 async function target(page: Page, snap: Snap, me: number, foe: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("golden")`);
-  await run(page, `(() => { const f = __echo.game.sim.soldier(${foe}); f.hp = 100; f.armour = 0; f.aim = Math.PI; __echo.teleport(32.5, 13.5, ${foe}); })()`);
+  await run(page, `__scrim.timeOfDay("golden")`);
+  await run(page, `(() => { const f = __scrim.game.sim.soldier(${foe}); f.hp = 100; f.armour = 0; f.aim = Math.PI; __scrim.teleport(32.5, 13.5, ${foe}); })()`);
   await wield(page, me, RANGE.x, RANGE.y, 32.5, RANGE.y);
   await pin(page, 30, RANGE.y, 6);
   await hold(page, 0.3);
@@ -135,19 +135,19 @@ async function target(page: Page, snap: Snap, me: number, foe: number): Promise<
   await snap("target-golden-touch");
   await beam(page, 0.3);
   await snap("target-golden-burning");
-  const hp = (await run(page, `__echo.game.sim.soldier(${foe}).hp`)) as number;
-  const burning = (await run(page, `__echo.game.sim.soldier(${foe}).status.some((s) => s.id === "burning")`)) as boolean;
+  const hp = (await run(page, `__scrim.game.sim.soldier(${foe}).hp`)) as number;
+  const burning = (await run(page, `__scrim.game.sim.soldier(${foe}).status.some((s) => s.id === "burning")`)) as boolean;
   console.log(`[laser] target after 0.5 s: hp ${hp}, burning ${burning}`);
   if (!burning || hp >= 70) fail(`target: after 0.5 s on it the raider should burn and be hurt (hp ${hp}, burning ${burning})`);
-  const t = await stepUntil(page, `!__echo.game.sim.soldier(${foe}).alive`, 1.2, { buttons: FIRE });
+  const t = await stepUntil(page, `!__scrim.game.sim.soldier(${foe}).alive`, 1.2, { buttons: FIRE });
   console.log(`[laser] target down ${t.toFixed(2)} s later`);
   await hold(page, 0.4);
   await snap("target-golden-down");
-  await run(page, `__echo.teleport(44, 6, ${foe})`);
+  await run(page, `__scrim.teleport(44, 6, ${foe})`);
 }
 
 async function smoke(page: Page, snap: Snap, me: number, time: string): Promise<void> {
-  await run(page, `__echo.timeOfDay(${js(time)})`);
+  await run(page, `__scrim.timeOfDay(${js(time)})`);
   await oneCloud(page, 30.5, 13.8, 3.2);
   await wield(page, me, RANGE.x, RANGE.y, RANGE.aimX, RANGE.aimY);
   await pin(page, 31, RANGE.y, 12);
@@ -167,7 +167,7 @@ async function smoke(page: Page, snap: Snap, me: number, time: string): Promise<
 }
 
 async function mist(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("night")`);
+  await run(page, `__scrim.timeOfDay("night")`);
   await weatherNow(page, "mist");
   await wield(page, me, RANGE.x, RANGE.y, RANGE.aimX, RANGE.aimY);
   await pin(page, 31, RANGE.y, 13);
@@ -183,7 +183,7 @@ async function mist(page: Page, snap: Snap, me: number): Promise<void> {
 }
 
 async function wall(page: Page, snap: Snap, me: number, time: string): Promise<void> {
-  await run(page, `__echo.timeOfDay(${js(time)})`);
+  await run(page, `__scrim.timeOfDay(${js(time)})`);
   await wield(page, me, WALL.x, WALL.y, WALL.from, WALL.face);
   await pin(page, 21.4, 24.9, 6.5);
   await hold(page, 0.3);
@@ -202,12 +202,12 @@ async function wall(page: Page, snap: Snap, me: number, time: string): Promise<v
 }
 
 async function vent(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("golden")`);
+  await run(page, `__scrim.timeOfDay("golden")`);
   await wield(page, me, RANGE.x, RANGE.y, RANGE.aimX, RANGE.aimY);
   await pin(page, RANGE.x + 0.5, RANGE.y + 0.3, 2.6);
   await hold(page, 0.3);
-  const t = await stepUntil(page, `__echo.held().instance.locked`, 5, { buttons: FIRE });
-  if (!((await run(page, `__echo.held().instance.locked`)) as boolean)) fail(`vent: the rifle should overheat (${t.toFixed(2)} s of beam)`);
+  const t = await stepUntil(page, `__scrim.held().instance.locked`, 5, { buttons: FIRE });
+  if (!((await run(page, `__scrim.held().instance.locked`)) as boolean)) fail(`vent: the rifle should overheat (${t.toFixed(2)} s of beam)`);
   console.log(`[laser] overheated after ${t.toFixed(2)} s of beam`);
   await hold(page, 0.12, { buttons: FIRE });
   await snap("vent-golden-blast");
@@ -219,35 +219,35 @@ async function vent(page: Page, snap: Snap, me: number): Promise<void> {
 }
 
 async function give(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("noon")`);
+  await run(page, `__scrim.timeOfDay("noon")`);
   await hud(page, true);
-  await run(page, `__echo.camera(null)`);
-  await run(page, `void __echo.arm("carbine", {}, ${me})`);
+  await run(page, `__scrim.camera(null)`);
+  await run(page, `void __scrim.arm("carbine", {}, ${me})`);
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `__scrim.debugStep(0.3)`);
   await run(page, `document.querySelector('[data-control="give-${ITEM}"]')?.scrollIntoView({ block: "center" })`);
   await run(page, `document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} })`);
-  await run(page, `__echo.debugStep(0.05)`);
+  await run(page, `__scrim.debugStep(0.05)`);
   await snap("give-panel");
   await page.click(`[data-control="give-${ITEM}"]`);
-  await stepUntil(page, `__echo.held()?.item === ${js(ITEM)} && __echo.game.sim.soldier(${me}).drawTimer <= 0`, 3);
-  await run(page, `__echo.debugStep(0.3)`);
-  if ((await run(page, `__echo.held()?.item`)) !== ITEM) fail("Give: the laser rifle should be in hand");
+  await stepUntil(page, `__scrim.held()?.item === ${js(ITEM)} && __scrim.game.sim.soldier(${me}).drawTimer <= 0`, 3);
+  await run(page, `__scrim.debugStep(0.3)`);
+  if ((await run(page, `__scrim.held()?.item`)) !== ITEM) fail("Give: the laser rifle should be in hand");
   await snap("give-in-hand");
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.2)`);
+  await run(page, `__scrim.debugStep(0.2)`);
   await hud(page, false);
 }
 
 export const laser: Scenario = async (page, snap) => {
   const want = parts();
   const ids = await studio(page, "noon");
-  await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true }); __echo.game.applySettings(); })()`);
+  await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true }); __scrim.game.applySettings(); })()`);
   const me = ids[0]!;
-  await run(page, `__echo.teleport(44, 6, ${ids[1]!})`);
+  await run(page, `__scrim.teleport(44, 6, ${ids[1]!})`);
   await warmUp(page);
   for (const time of (process.env.LASER_TIMES ?? "noon,golden,night").split(",")) {
-    await run(page, `__echo.timeOfDay(${js(time)})`);
+    await run(page, `__scrim.timeOfDay(${js(time)})`);
     if (want.has("hand")) await hand(page, snap, me, time);
     if (want.has("fire") && time !== "noon") await fireAcross(page, snap, me, time);
   }

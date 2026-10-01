@@ -22,18 +22,18 @@ const DEFS = [
 
 /** Launch `def` from (x, y, z) at (vx, vy, vz): its entity id. */
 const launch = (page: Parameters<Scenarios[string]>[0], def: string, x: number, y: number, z: number, vx: number, vy: number, vz: number): Promise<number> =>
-  run(page, `__echo.ext.projectiles.launch(${js({ def, item: "test-launcher", owner: -1, team: 1, x, y, z, vx, vy, vz, soldierId: -1 })})`) as Promise<number>;
+  run(page, `__scrim.ext.projectiles.launch(${js({ def, item: "test-launcher", owner: -1, team: 1, x, y, z, vx, vy, vz, soldierId: -1 })})`) as Promise<number>;
 
 const flying = async (page: Parameters<Scenarios[string]>[0]): Promise<{ id: number; def: string; x: number; y: number; z: number; speed: number; dud: boolean }[]> =>
-  JSON.parse((await run(page, "JSON.stringify(__echo.ext.projectiles.flying())")) as string);
+  JSON.parse((await run(page, "JSON.stringify(__scrim.ext.projectiles.flying())")) as string);
 
 export const PROJECTILE_SCENARIOS: Scenarios = {
   /** A rocket, a 40 mm round, a mortar shell and a dud, in the courtyard at golden hour. */
   async "proj-test"(page, snap) {
     await still(page, "golden");
-    await run(page, "__echo.teleport(26.5, 11.5)");
-    await run(page, "__echo.camera({ x: 32, y: 14.5 })");
-    for (const d of DEFS) await run(page, `__echo.ext.projectiles.define(${js(d)})`);
+    await run(page, "__scrim.teleport(26.5, 11.5)");
+    await run(page, "__scrim.camera({ x: 32, y: 14.5 })");
+    for (const d of DEFS) await run(page, `__scrim.ext.projectiles.define(${js(d)})`);
     await warmUp(page);
     // The rocket: east along the courtyard into the low walls' corner at x 39.
     const rocket = await launch(page, "test-rocket", 25.5, 13.5, 1.2, 25, 0, 0);
@@ -58,7 +58,7 @@ export const PROJECTILE_SCENARIOS: Scenarios = {
     const shell = await launch(page, "test-shell", 22.5, 17.5, 1.2, 1.6, 0, 25);
     await hold(page, 0.25);
     await snap("shell-rising");
-    await stepUntil(page, `(() => { const p = __echo.ext.projectiles.flying().find((q) => q.id === ${shell}); return !p || p.z < 6; })()`, 5);
+    await stepUntil(page, `(() => { const p = __scrim.ext.projectiles.flying().find((q) => q.id === ${shell}); return !p || p.z < 6; })()`, 5);
     await snap("shell-falling");
     await stepUntil(page, "(fx().events.explode || 0) > 2", 3);
     await hold(page, 3 / 64);

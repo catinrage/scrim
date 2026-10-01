@@ -1,5 +1,5 @@
 /**
- * The pistols' own sounds in the catalog (audio/catalog.ts; `__echo.ext.audio.play`,
+ * The pistols' own sounds in the catalog (audio/catalog.ts; `__scrim.ext.audio.play`,
  * tools/render-sounds.ts), beyond what the arsenal's catalog makes of every gun
  * (catalog-arsenal.ts: its shot at 3 m, at 10 m and in hand, its reload): the
  * USP-S bare, a Glock burst, a CZ75-Auto's run, the R8's hammer and its fan,

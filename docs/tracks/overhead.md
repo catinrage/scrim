@@ -35,7 +35,7 @@ frond, through its gaps between them, faintly under a roof — exactly as a sold
   when no canopy is drawn. Flying grenades and shells write their depth (`EntityDraw.depth`; the grenade shader
   discards its empty corners): one above a canopy stays over it, one under it is covered.
 - Order inside the layer (`OVERHEAD_ORDER`): lanterns, the roof layer, awnings, palm crowns.
-- `__echo.ext.overhead.enabled(false)` draws everything in the old order (no roof layer, whole palms): the perf A/B.
+- `__scrim.ext.overhead.enabled(false)` draws everything in the old order (no roof layer, whole palms): the perf A/B.
 
 ## The roof layer
 
@@ -78,7 +78,7 @@ it through).
 
 ## Performance
 
-GPU timer queries (`__echo.ext.perf.bench`: medians of 90–120 frames, the best of several rounds; RTX 3070 Laptop
+GPU timer queries (`__scrim.ext.perf.bench`: medians of 90–120 frames, the best of several rounds; RTX 3070 Laptop
 through WSL's d3d12, 1920 × 1080, the GPU shared with other runs), the layer on, the roof layer skipped
 (`renderer.skipEntities`), and the layer off (the old order):
 

@@ -18,36 +18,36 @@ const VIPER = { x: 28.5, y: 26.5 };
 
 /** Step `seconds` of real time (60 fps), pin the camera and render. */
 async function stepAndPin(page: Parameters<Scenarios[string]>[0], seconds: number, at: { x: number; y: number }, view: number): Promise<void> {
-  await run(page, `__echo.debugStep(${seconds})`);
-  await run(page, `${pin(at.x, at.y, view)}; __echo.game.render()`);
+  await run(page, `__scrim.debugStep(${seconds})`);
+  await run(page, `${pin(at.x, at.y, view)}; __scrim.game.render()`);
 }
 
 export const FEEL_SCENARIOS: Scenarios = {
   async "feel-punch"(page, snap) {
     const [me, viper] = await stage(page, "noon", false);
-    await run(page, `(() => { const g = __echo.game; g.settings.godMode = true; g.settings.hitFlash = false; g.applySettings(); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.godMode = true; g.settings.hitFlash = false; g.applySettings(); })()`);
     await place(page, me!, ME.x, ME.y, 0, "carbine");
     await place(page, viper!, VIPER.x, VIPER.y, -Math.PI / 2, "carbine");
-    await run(page, `__echo.arm("ak47", {}, ${viper})`);
-    await run(page, `__echo.setAim(${AIM.x}, ${AIM.y})`);
+    await run(page, `__scrim.arm("ak47", {}, ${viper})`);
+    await run(page, `__scrim.setAim(${AIM.x}, ${AIM.y})`);
     const centre = { x: (ME.x + AIM.x) / 2, y: ME.y + 1.2 };
     await stepAndPin(page, 0.6, centre, 7.5);
     await warmUp(page);
     await snap("before");
-    await run(page, `__echo.slowMotion(0.25)`);
+    await run(page, `__scrim.slowMotion(0.25)`);
     // One round, north, across the player's facing from its right.
-    await run(page, `__echo.game.puppets.set(${viper}, ${js({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })})`);
-    await run(page, `__echo.debugStep(${1.5 / 64 / 0.25})`);
-    await run(page, `__echo.game.puppets.set(${viper}, ${js({ aimAngle: -Math.PI / 2 })})`);
-    const punch = (await run(page, `__echo.game.sim.soldier(${me}).punch`)) as number;
+    await run(page, `__scrim.game.puppets.set(${viper}, ${js({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire })})`);
+    await run(page, `__scrim.debugStep(${1.5 / 64 / 0.25})`);
+    await run(page, `__scrim.game.puppets.set(${viper}, ${js({ aimAngle: -Math.PI / 2 })})`);
+    const punch = (await run(page, `__scrim.game.sim.soldier(${me}).punch`)) as number;
     console.log(`[feel] the sim's punch after the hit: ${((punch * 180) / Math.PI).toFixed(2)}°`);
     if (!(punch < 0)) fail(`the round from the right should punch the aim left (−), got ${punch}`);
     for (let i = 0; i < 12; i++) {
       await stepAndPin(page, 0.1, centre, 7.5);
-      const shown = (await run(page, `__echo.ext.soldier.pose(${me}).aim`)) as number;
+      const shown = (await run(page, `__scrim.ext.soldier.pose(${me}).aim`)) as number;
       await snap(`t${String(i).padStart(2, "0")}-${((shown * 180) / Math.PI).toFixed(2)}deg`);
     }
-    await run(page, `__echo.slowMotion(1)`);
+    await run(page, `__scrim.slowMotion(1)`);
   },
 
   async "feel-idle"(page, snap) {
@@ -55,8 +55,8 @@ export const FEEL_SCENARIOS: Scenarios = {
     const [me, viper] = ids;
     await place(page, me!, ME.x, ME.y, 0, "carbine");
     await place(page, viper!, ME.x + 1.6, ME.y + 0.2, 0.3, "carbine");
-    await run(page, `__echo.arm("ak47", {}, ${viper})`);
-    await run(page, `__echo.setAim(${AIM.x}, ${AIM.y})`);
+    await run(page, `__scrim.arm("ak47", {}, ${viper})`);
+    await run(page, `__scrim.setAim(${AIM.x}, ${AIM.y})`);
     const at = { x: ME.x + 0.8, y: ME.y + 0.3 };
     await stepAndPin(page, 1, at, 2.6);
     await warmUp(page);
@@ -65,15 +65,15 @@ export const FEEL_SCENARIOS: Scenarios = {
       await stepAndPin(page, 0.125, at, 2.6);
       await snap(`standing-${String(i).padStart(2, "0")}`);
     }
-    const breathing = (await run(page, `[${me}, ${viper}].map((id) => __echo.ext.soldier.breathing(id))`)) as number[];
+    const breathing = (await run(page, `[${me}, ${viper}].map((id) => __scrim.ext.soldier.breathing(id))`)) as number[];
     console.log(`[feel] breathing: ${breathing.map((b) => b.toFixed(2)).join(", ")}`);
     if (breathing.some((b) => b < 0.9)) fail("soldiers standing still should breathe");
-    await run(page, `__echo.hold(${js({ buttons: BUTTON.Crouch })})`);
+    await run(page, `__scrim.hold(${js({ buttons: BUTTON.Crouch })})`);
     await stepAndPin(page, 1.2, at, 2.6);
     for (let i = 0; i < 32; i++) {
       await stepAndPin(page, 0.125, at, 2.6);
       await snap(`crouched-${String(i).padStart(2, "0")}`);
     }
-    await run(page, `__echo.hold(null)`);
+    await run(page, `__scrim.hold(null)`);
   },
 };

@@ -1,7 +1,7 @@
 /**
  * The frame stats card's GPU lines: per-pass GPU times from the perf track's
  * timer queries (render/gpu-timer.ts), read through its debug helpers
- * (`__echo.ext.perf`, the debug-helper registry) so the ui needs no handle
+ * (`__scrim.ext.perf`, the debug-helper registry) so the ui needs no handle
  * on the renderer. The timer runs only while the card shows (it costs
  * nothing when off). Each reading is the mean of every frame timed since the
  * previous one; results arrive a frame or more late, as timer queries do.

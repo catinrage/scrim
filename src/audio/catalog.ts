@@ -1,5 +1,5 @@
 /**
- * Every sound by name, for `__echo.ext.audio.play(name)` / `list()` and the
+ * Every sound by name, for `__scrim.ext.audio.play(name)` / `list()` and the
  * offline WAV renderer (tools/render-sounds.ts). A spec is one or more cues at
  * given times, heard from a given distance, optionally in a synthetic room
  * (the open yard or a covered tunnel) so the echoes can be compared.

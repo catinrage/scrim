@@ -2,7 +2,7 @@
  * The looks system (foundation F7; the model atlas, P7b): models on display —
  * what a scenario lays out to look at (every primitive and material; the
  * arsenal's originals beside their ports) — drawn with the `model` entity
- * shader like weapons on the floor, and the debug helpers `__echo.ext.looks`:
+ * shader like weapons on the floor, and the debug helpers `__scrim.ext.looks`:
  *
  *   show(list | null)   draw these every frame (null: none): { model, x, y, z?, yaw?, pitch?, roll?, scale?,
  *                       lying?, anim?, shadow? } — or { grenade: "he" | "flash" | "smoke", x, y, z?, yaw?, roll? }

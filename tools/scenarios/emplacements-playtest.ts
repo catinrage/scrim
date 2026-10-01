@@ -15,13 +15,13 @@ import { FIRE, hold, js, NEST, onValley, PIT, pressUse, seated, until, USE } fro
 type Snap = (name: string) => Promise<void>;
 
 /** The arc dots the effects drew last frame (effects-grenades drawArc). */
-const arcDots = async (page: Page): Promise<number> => ((await run(page, "__echo.ext.effects.stats().arcDots ?? -1")) as number) ?? -1;
+const arcDots = async (page: Page): Promise<number> => ((await run(page, "__scrim.ext.effects.stats().arcDots ?? -1")) as number) ?? -1;
 
 async function held(page: Page, snap: Snap): Promise<void> {
   await onValley(page, "golden");
-  await run(page, `__echo.teleport(${NEST.x + 1.6}, ${NEST.y + 0.4})`);
-  await run(page, `__echo.setAim(${NEST.x - 9}, ${NEST.y - 2})`);
-  await run(page, `(() => { const g = __echo.game; const s = g.sim.soldier(g.localId); const it = s.items.find((x) => x.def === "he"); s.hand = it.uid; s.drawTimer = 0; s.actionTimer = 0; })()`);
+  await run(page, `__scrim.teleport(${NEST.x + 1.6}, ${NEST.y + 0.4})`);
+  await run(page, `__scrim.setAim(${NEST.x - 9}, ${NEST.y - 2})`);
+  await run(page, `(() => { const g = __scrim.game; const s = g.sim.soldier(g.localId); const it = s.items.find((x) => x.def === "he"); s.hand = it.uid; s.drawTimer = 0; s.actionTimer = 0; })()`);
   await hold(page, 0.4);
   const before = await arcDots(page);
   await snap("held-grenade-before");
@@ -34,12 +34,12 @@ async function held(page: Page, snap: Snap): Promise<void> {
   // Drawn again; the pin out (Fire held), then E with Fire still down, held on at the gun.
   await hold(page, 1);
   await hold(page, 0.4, { buttons: FIRE });
-  const pinned = (await run(page, "__echo.game.sim.soldier(__echo.game.localId).grenadeHold")) as number;
+  const pinned = (await run(page, "__scrim.game.sim.soldier(__scrim.game.localId).grenadeHold")) as number;
   await hold(page, 1 / 64, { buttons: FIRE | USE });
   await hold(page, 0.5, { buttons: FIRE });
   const pinnedManned = await arcDots(page);
   await snap("held-pin-out-manned");
-  const thrown = (await run(page, `__echo.game.sim.state.entities.filter((e) => e.kind === "projectile").length`)) as number;
+  const thrown = (await run(page, `__scrim.game.sim.state.entities.filter((e) => e.kind === "projectile").length`)) as number;
   console.log(`[emplacements] arc dots: in hand ${before}, manned ${manned}; pin out ${pinned.toFixed(2)} s, manned ${pinnedManned}; grenades in the world ${thrown}`);
   if (before <= 0) fail("no throw arc with the grenade in hand");
   if (manned !== 0 || pinnedManned !== 0) fail("the throw arc is drawn from the gun");
@@ -50,11 +50,11 @@ async function held(page: Page, snap: Snap): Promise<void> {
 
 /** Fire the manned pit at `target` once its tube is laid; the shell's id. */
 async function fireAt(page: Page, target: { x: number; y: number }): Promise<number> {
-  await run(page, `__echo.setAim(${target.x}, ${target.y})`);
+  await run(page, `__scrim.setAim(${target.x}, ${target.y})`);
   await hold(page, 2.5);
   await hold(page, 1 / 64, { buttons: FIRE });
   await hold(page, 1 / 64, { buttons: 0 });
-  const id = (await run(page, `(__echo.game.sim.state.entities.find((e) => e.kind === "projectile" && e.def === "mortar-he") ?? { id: -1 }).id`)) as number;
+  const id = (await run(page, `(__scrim.game.sim.state.entities.find((e) => e.kind === "projectile" && e.def === "mortar-he") ?? { id: -1 }).id`)) as number;
   if (id < 0) fail("no shell left the tube");
   return id;
 }
@@ -62,11 +62,11 @@ async function fireAt(page: Page, target: { x: number; y: number }): Promise<num
 /** Snap the shell `id` every `every` s until it has gone off: its height and where it is drawn logged. */
 async function follow(page: Page, snap: Snap, id: number, prefix: string, every: number): Promise<void> {
   for (let i = 0; i < 16; i++) {
-    const at = (await run(page, `(() => { const p = __echo.game.sim.world.get(${id}); return p ? [p.x, p.y, p.z, p.vz] : null; })()`)) as number[] | null;
+    const at = (await run(page, `(() => { const p = __scrim.game.sim.world.get(${id}); return p ? [p.x, p.y, p.z, p.vz] : null; })()`)) as number[] | null;
     if (!at) break;
     console.log(`[emplacements] ${prefix} ${i}: z ${at[2]!.toFixed(1)} m, vz ${at[3]!.toFixed(1)}`);
     await snap(`${prefix}-${String(i).padStart(2, "0")}`);
-    await until(page, `!__echo.game.sim.world.get(${id})`, every);
+    await until(page, `!__scrim.game.sim.world.get(${id})`, every);
   }
   await hold(page, 0.08);
   await snap(`${prefix}-impact`);
@@ -75,17 +75,17 @@ async function follow(page: Page, snap: Snap, id: number, prefix: string, every:
 async function flight(page: Page, snap: Snap): Promise<void> {
   await onValley(page, "golden");
   const target = { x: PIT.x, y: PIT.y - 30 };
-  await run(page, `__echo.teleport(${PIT.x - 1.3}, ${PIT.y + 0.3})`);
-  await run(page, `__echo.setAim(${target.x}, ${target.y})`);
+  await run(page, `__scrim.teleport(${PIT.x - 1.3}, ${PIT.y + 0.3})`);
+  await run(page, `__scrim.setAim(${target.x}, ${target.y})`);
   await hold(page, 0.3);
   await pressUse(page);
   if ((await seated(page))?.def !== "mortar-pit") fail("E did not man the mortar");
   // In the targeting view: the camera pulled up over the yard and leaning toward the target.
   await follow(page, snap, await fireAt(page, target), "flight-targeting", 1);
   // Under the plain camera (its height and view) over the ground between the pit and the target.
-  await run(page, `__echo.camera(${js({ x: PIT.x, y: PIT.y - 9, viewHeight: 15, height: 20.4 })})`);
+  await run(page, `__scrim.camera(${js({ x: PIT.x, y: PIT.y - 9, viewHeight: 15, height: 20.4 })})`);
   await follow(page, snap, await fireAt(page, target), "flight-plain", 0.75);
-  await run(page, "__echo.camera(null)");
+  await run(page, "__scrim.camera(null)");
   await pressUse(page);
 }
 

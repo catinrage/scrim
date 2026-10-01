@@ -30,29 +30,29 @@ export const UI_SCENARIOS: Scenarios = patient({
     await shot(page, snap, "spawn");
 
     // The crosshair sits on the cursor and its gap follows the spread cone: still, running, then firing.
-    await run(page, "__echo.setAim(null)");
+    await run(page, "__scrim.setAim(null)");
     await page.mouse.move(900, 300);
     await step(page, 0.3);
     await step(page, 1.2);
     const at = await get<{ x: number; y: number }>(page, `(() => { const b = document.querySelector(".ch-dot").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
     check(Math.abs(at.x - 900) < 0.6 && Math.abs(at.y - 300) < 0.6, `the crosshair is centred on the cursor (${at.x}, ${at.y})`);
-    const still = await get<number>(page, "__echo.ext.ui.crosshairGap()");
-    const aimed = await get<{ x: number; y: number }>(page, `(() => { const g = __echo.game; const p = g.camera.worldToScreen(g.aim.x, g.aim.y, g.aspect(), 1.2); return { x: p.x * innerWidth, y: p.y * innerHeight }; })()`);
+    const still = await get<number>(page, "__scrim.ext.ui.crosshairGap()");
+    const aimed = await get<{ x: number; y: number }>(page, `(() => { const g = __scrim.game; const p = g.camera.worldToScreen(g.aim.x, g.aim.y, g.aspect(), 1.2); return { x: p.x * innerWidth, y: p.y * innerHeight }; })()`);
     check(Math.hypot(aimed.x - 900, aimed.y - 300) < 2, `the aim point is under the cursor (${aimed.x.toFixed(1)}, ${aimed.y.toFixed(1)})`);
     await step(page, 0.5, { moveX: -1 });
-    const running = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    const running = await get<number>(page, "__scrim.ext.ui.crosshairGap()");
     check(running > still + 2, `running opens the crosshair (${still.toFixed(1)} → ${running.toFixed(1)} px)`);
     await step(page, 1.2);
     await step(page, 0.4, { buttons: 1 });
-    const firing = await get<number>(page, "__echo.ext.ui.crosshairGap()");
+    const firing = await get<number>(page, "__scrim.ext.ui.crosshairGap()");
     check(firing > still + 2, `a burst opens it (${still.toFixed(1)} → ${firing.toFixed(1)} px)`);
     await step(page, 1.5);
-    const settled = await get<{ gap: number; target: number }>(page, "({ gap: __echo.ext.ui.crosshairGap(), target: __echo.ext.ui.crosshairTarget() })");
+    const settled = await get<{ gap: number; target: number }>(page, "({ gap: __scrim.ext.ui.crosshairGap(), target: __scrim.ext.ui.crosshairTarget() })");
     check(Math.abs(settled.gap - still) < 1 && Math.abs(settled.gap - settled.target) < 0.5, `and it closes again as the spread recovers (${settled.gap.toFixed(1)} px)`);
     await faceViper(page);
 
     // Ammo hints: counted ammo, a nearly empty magazine, then a reload.
-    await run(page, `(() => { const g = __echo.game; g.settings.infiniteAmmo = false; g.applySettings(); __echo.carried(0).mag = 3; })()`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.infiniteAmmo = false; g.applySettings(); __scrim.carried(0).mag = 3; })()`);
     await step(page, 1 / 30);
     check((await text(page, '[data-ui="hint"]')).includes("Low ammo"), "a low magazine hints at R");
     check((await get<string>(page, `document.querySelector('[data-ui="ammo"]').dataset.state`)) === "low", "the magazine turns amber");
@@ -80,7 +80,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     await press(page, "KeyG");
     await step(page, 1.2);
     check(!(await text(page, '[data-ui="hint"]')).includes("Pick up"), "G tosses the Carbine out of reach: no pickup hint");
-    await run(page, `(() => { const d = __echo.game.sim.state.entities.find((x) => x.kind === "pickup" && x.rack < 0); __echo.teleport(d.x - 0.8, d.y); })()`);
+    await run(page, `(() => { const d = __scrim.game.sim.state.entities.find((x) => x.kind === "pickup" && x.rack < 0); __scrim.teleport(d.x - 0.8, d.y); })()`);
     await step(page, 0.2);
     check((await text(page, '[data-ui="hint"]')).includes("Pick up Carbine"), `a gun within reach: ${await text(page, '[data-ui="hint"]')}`);
     await press(page, "KeyE");
@@ -94,10 +94,10 @@ export const UI_SCENARIOS: Scenarios = patient({
     await step(page, 0.2);
     await press(page, "Escape");
     check((await layer(page)) === "pause", "Esc opens the pause menu");
-    check(await get<boolean>(page, "__echo.game.paused"), "the game is paused");
-    const t0 = await get<number>(page, "__echo.game.sim.state.tick");
+    check(await get<boolean>(page, "__scrim.game.paused"), "the game is paused");
+    const t0 = await get<number>(page, "__scrim.game.sim.state.tick");
     await step(page, 0.5, { moveX: 1 });
-    check((await get<number>(page, "__echo.game.sim.state.tick")) === t0, "pausing freezes the sim");
+    check((await get<number>(page, "__scrim.game.sim.state.tick")) === t0, "pausing freezes the sim");
     check(await get<boolean>(page, "document.body.classList.contains('ui-cursor')"), "the OS cursor is back over the menu");
     await shot(page, snap, "pause");
     await page.click('[data-ui="pause"] [data-action="settings"]');
@@ -107,23 +107,23 @@ export const UI_SCENARIOS: Scenarios = patient({
     await step(page, 0.1);
     check((await focused(page)) === "master", `Settings opens on the first control (${await focused(page)})`);
     await press(page, "ArrowRight");
-    check(Math.abs((await get<number>(page, "__echo.game.settings.volumeMaster")) - 0.84) < 1e-6, "→ turns the master volume up a step");
+    check(Math.abs((await get<number>(page, "__scrim.game.settings.volumeMaster")) - 0.84) < 1e-6, "→ turns the master volume up a step");
     for (let i = 0; i < 5; i++) await press(page, "ArrowDown");
     check((await focused(page)) === "screen-shake", `↓ moves through the controls (${await focused(page)})`);
     await shot(page, snap, "settings-keys");
     await press(page, "Space");
-    check((await get<number>(page, "__echo.game.camera.shakeScale")) === 0, "Space flips Screen shake off (the camera's shake scale is 0)");
+    check((await get<number>(page, "__scrim.game.camera.shakeScale")) === 0, "Space flips Screen shake off (the camera's shake scale is 0)");
     await press(page, "Space");
     // Camera and display settings reach the game, not just the settings object.
     await slide(page, "settings", "view", 20);
     await slide(page, "settings", "height", 26);
     await control(page, "settings", "fog-of-war");
-    const cam = await get<{ base: number; h: number; fog: boolean; drawn: number }>(page, `(() => { const g = __echo.game; __echo.debugStep(0.05, 30); return { base: g.camera.baseViewHeight, h: g.camera.height, fog: g.visibility.enabled, drawn: g.builder.lists.fog.enabled }; })()`);
+    const cam = await get<{ base: number; h: number; fog: boolean; drawn: number }>(page, `(() => { const g = __scrim.game; __scrim.debugStep(0.05, 30); return { base: g.camera.baseViewHeight, h: g.camera.height, fog: g.visibility.enabled, drawn: g.builder.lists.fog.enabled }; })()`);
     check(cam.base === 20 && cam.h === 26, `View and Height move the camera (${cam.base} tiles, ${cam.h} m)`);
     check(!cam.fog && !cam.drawn, "Fog of war off: visibility and the renderer's fog both off");
     await control(page, "settings", "fog-of-war");
     // Quality: the presets' budgets reach the renderer, the particle pools and the resolution ceiling (client/quality.ts).
-    const quality = (q: string) => control(page, "settings", `quality-${q}`).then(() => get<{ q: string; bloom: number; glow: number; lit: number; lights: number; scale: number }>(page, `(() => { const g = __echo.game; return { q: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels, glow: g.glow.budget, lit: g.lit.budget, lights: g.builder.lightBudget, scale: g.perf.maxScale }; })()`));
+    const quality = (q: string) => control(page, "settings", `quality-${q}`).then(() => get<{ q: string; bloom: number; glow: number; lit: number; lights: number; scale: number }>(page, `(() => { const g = __scrim.game; return { q: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels, glow: g.glow.budget, lit: g.lit.budget, lights: g.builder.lightBudget, scale: g.perf.maxScale }; })()`));
     const low = await quality("low");
     check(low.q === "low" && low.bloom === 4 && low.glow === 2500 && low.lit === 1200 && low.lights === 8 && low.scale === 0.7, `Quality Low reaches the game (${JSON.stringify(low)})`);
     const medium = await quality("medium");
@@ -134,39 +134,39 @@ export const UI_SCENARIOS: Scenarios = patient({
     await slide(page, "settings", "height", 20.4);
     await slide(page, "settings", "effects", 0.5);
     await slide(page, "settings", "ambience", 0.25);
-    const vol = await get<number[]>(page, "[__echo.game.settings.volumeSfx, __echo.game.settings.volumeAmbience]");
+    const vol = await get<number[]>(page, "[__scrim.game.settings.volumeSfx, __scrim.game.settings.volumeAmbience]");
     check(vol[0] === 0.5 && vol[1] === 0.25, `the effects and ambience sliders set their volumes (${vol}; the audio reads them every frame)`);
     await slide(page, "settings", "master", 0.35);
     await control(page, "settings", "damage-numbers");
-    const s = await get<{ v: number; dn: boolean; stored: string }>(page, `({ v: __echo.game.settings.volumeMaster, dn: __echo.game.settings.damageNumbers, stored: localStorage.getItem("echo-strike:settings:v1") ?? "" })`);
+    const s = await get<{ v: number; dn: boolean; stored: string }>(page, `({ v: __scrim.game.settings.volumeMaster, dn: __scrim.game.settings.damageNumbers, stored: localStorage.getItem("scrim:settings:v1") ?? "" })`);
     check(Math.abs(s.v - 0.35) < 1e-6, `the master volume slider sets the volume (${s.v})`);
     check(!s.dn, "the damage numbers switch turns them off");
     check(s.stored.includes('"volumeMaster":0.35') && s.stored.includes('"damageNumbers":false'), "settings are remembered in localStorage");
     await shot(page, snap, "settings");
     await press(page, "Escape");
     check((await layer(page)) === "pause", "Esc goes back from Settings to the menu");
-    const shots = await get<number>(page, "__echo.game.sim.state.soldiers.find((s) => s.id === __echo.game.localId).shotCount");
+    const shots = await get<number>(page, "__scrim.game.sim.state.soldiers.find((s) => s.id === __scrim.game.localId).shotCount");
     await page.click('[data-ui="pause"] [data-action="resume"]');
     await step(page, 0.3);
-    check((await layer(page)) === "none" && !(await get<boolean>(page, "__echo.game.paused")), "Resume (a click) closes the menu");
-    check((await get<number>(page, "__echo.game.sim.state.soldiers.find((s) => s.id === __echo.game.localId).shotCount")) === shots, "the click on Resume does not fire the gun");
+    check((await layer(page)) === "none" && !(await get<boolean>(page, "__scrim.game.paused")), "Resume (a click) closes the menu");
+    check((await get<number>(page, "__scrim.game.sim.state.soldiers.find((s) => s.id === __scrim.game.localId).shotCount")) === shots, "the click on Resume does not fire the gun");
     await press(page, "Escape");
     await press(page, "Escape");
-    check((await layer(page)) === "none" && !(await get<boolean>(page, "__echo.game.paused")), "Esc opens and Esc again resumes");
+    check((await layer(page)) === "none" && !(await get<boolean>(page, "__scrim.game.paused")), "Esc opens and Esc again resumes");
     await step(page, 0.3, { moveX: 1 });
-    check((await get<number>(page, "__echo.game.sim.state.tick")) > t0, "the sim runs again");
+    check((await get<number>(page, "__scrim.game.sim.state.tick")) > t0, "the sim runs again");
   },
 
   /** Tab shows the scoreboard while held. */
   async "ui-score"(page, snap) {
     await reopenWithBots(page);
     await stage(page, { fog: false });
-    await run(page, `(() => { const s = __echo.game.sim.state.soldiers; s[0].kills = 3; s[0].deaths = 1; s[1].kills = 2; s[2].deaths = 2; })()`);
+    await run(page, `(() => { const s = __scrim.game.sim.state.soldiers; s[0].kills = 3; s[0].deaths = 1; s[1].kills = 2; s[2].deaths = 2; })()`);
     await page.keyboard.down("Tab");
     await step(page, 0.1);
     check(await shown(page, '[data-ui="scoreboard"]'), "Tab shows the scoreboard");
     const rows = await get<number>(page, `document.querySelectorAll(".score-row").length`);
-    const total = await get<number>(page, "__echo.game.sim.state.soldiers.length");
+    const total = await get<number>(page, "__scrim.game.sim.state.soldiers.length");
     check(rows === total, `one row per soldier (${rows} of ${total})`);
     await shot(page, snap, "scoreboard");
     await page.keyboard.up("Tab");
@@ -180,27 +180,27 @@ export const UI_SCENARIOS: Scenarios = patient({
     const { enemy } = await faceViper(page, true);
     await step(page, 0.3);
     await step(page, 0.12, { buttons: 1 });
-    const hits = await get<{ hits: number; numbers: number }>(page, "__echo.ext.ui.stats()");
+    const hits = await get<{ hits: number; numbers: number }>(page, "__scrim.ext.ui.stats()");
     check(hits.hits > 0 && hits.numbers > 0, `shots land: ${hits.hits} hits, ${hits.numbers} damage numbers`);
     check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-on")`), "a hit marker flashes");
     check(await get<boolean>(page, `document.querySelector(".crosshair").classList.contains("is-flash") && document.querySelectorAll(".dmg").length > 0`), "the hit flash lights the crosshair and a damage number floats");
     await shot(page, snap, "hits", ["hitmark", "ripple"]);
     await clip(page, "crosshair", viewport().w / 2 - 80, viewport().h / 2 - 140, 420, 260);
-    for (let i = 0; i < 12 && (await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)); i++) await step(page, 1 / 15, { buttons: 1 });
-    check(!(await get<boolean>(page, `__echo.game.sim.soldier(${enemy}).alive`)), "Viper goes down");
+    for (let i = 0; i < 12 && (await get<boolean>(page, `__scrim.game.sim.soldier(${enemy}).alive`)); i++) await step(page, 1 / 15, { buttons: 1 });
+    check(!(await get<boolean>(page, `__scrim.game.sim.soldier(${enemy}).alive`)), "Viper goes down");
     await step(page, 1 / 30);
-    const feed = await get<{ killer: string; victim: string; source: string; local: boolean }[]>(page, "__echo.ext.ui.feed()");
+    const feed = await get<{ killer: string; victim: string; source: string; local: boolean }[]>(page, "__scrim.ext.ui.feed()");
     check(feed.some((e) => e.victim === "Viper" && e.killer === "Player" && e.local), `the kill feed reads Player → Viper (${JSON.stringify(feed)})`);
     check(await get<boolean>(page, `document.querySelector(".hitmarker").classList.contains("is-kill")`), "the kill marker is the red one");
     await shot(page, snap, "kill", ["hitmark", "ripple"]);
     await clip(page, "killfeed", viewport().w - 400, 0, 400, 120);
 
     // Damage numbers and the hit flash switched off: hits on a range dummy show neither.
-    await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { damageNumbers: false, hitFlash: false }); g.applySettings(); const d = g.sim.state.entities.find((e) => e.kind === "dummy"); g.teleport(d.x - 4, d.y); __echo.setAim(d.x, d.y); })()`);
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { damageNumbers: false, hitFlash: false }); g.applySettings(); const d = g.sim.state.entities.find((e) => e.kind === "dummy"); g.teleport(d.x - 4, d.y); __scrim.setAim(d.x, d.y); })()`);
     await step(page, 0.5);
-    const h0 = (await get<{ hits: number }>(page, "__echo.ext.ui.stats()")).hits;
+    const h0 = (await get<{ hits: number }>(page, "__scrim.ext.ui.stats()")).hits;
     await step(page, 0.12, { buttons: 1 });
-    const off = await get<{ hits: number; dmg: number; flash: boolean }>(page, `({ hits: __echo.ext.ui.stats().hits, dmg: document.querySelectorAll(".dmg").length, flash: document.querySelector(".crosshair").classList.contains("is-flash") })`);
+    const off = await get<{ hits: number; dmg: number; flash: boolean }>(page, `({ hits: __scrim.ext.ui.stats().hits, dmg: document.querySelectorAll(".dmg").length, flash: document.querySelector(".crosshair").classList.contains("is-flash") })`);
     check(off.hits > h0 && off.dmg === 0 && !off.flash, `switched off: ${off.hits - h0} hits on a dummy, no numbers, no flash`);
   },
 
@@ -208,11 +208,11 @@ export const UI_SCENARIOS: Scenarios = patient({
   async "ui-respawn"(page, snap) {
     await stage(page, { fog: false });
     const { me, enemy } = await ids(page);
-    await run(page, `(() => { const g = __echo.game; g.teleport(7.5, 17.5, ${enemy}); g.sim.soldier(${me}).hp = 8; g.settings.botsAi = true; g.applySettings(); })()`);
-    await run(page, `__echo.setAim(7.5, 17.5)`);
-    for (let i = 0; i < 20 && (await get<boolean>(page, `__echo.game.sim.soldier(${me}).alive`)); i++) await step(page, 0.1);
-    check(!(await get<boolean>(page, `__echo.game.sim.soldier(${me}).alive`)), "the player is killed");
-    await run(page, `(() => { const g = __echo.game; g.settings.botsAi = false; g.applySettings(); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.teleport(7.5, 17.5, ${enemy}); g.sim.soldier(${me}).hp = 8; g.settings.botsAi = true; g.applySettings(); })()`);
+    await run(page, `__scrim.setAim(7.5, 17.5)`);
+    for (let i = 0; i < 20 && (await get<boolean>(page, `__scrim.game.sim.soldier(${me}).alive`)); i++) await step(page, 0.1);
+    check(!(await get<boolean>(page, `__scrim.game.sim.soldier(${me}).alive`)), "the player is killed");
+    await run(page, `(() => { const g = __scrim.game; g.settings.botsAi = false; g.applySettings(); })()`);
     await step(page, 0.7);
     check(await shown(page, '[data-ui="respawn"]'), "the respawn prompt shows");
     const by = await text(page, '[data-ui="respawn-by"]');
@@ -225,7 +225,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     await shot(page, snap, "prompt");
     await page.keyboard.press("Space");
     await step(page, 0.1);
-    check(await get<boolean>(page, `__echo.game.sim.soldier(${me}).alive`), "Space respawns at once");
+    check(await get<boolean>(page, `__scrim.game.sim.soldier(${me}).alive`), "Space respawns at once");
     check(!(await shown(page, '[data-ui="respawn"]')), "the prompt goes away");
   },
 
@@ -236,17 +236,17 @@ export const UI_SCENARIOS: Scenarios = patient({
     // Everyone but the player round the edges of the screen: the top, the bottom, the corners.
     await run(
       page,
-      `(() => { const g = __echo.game; const spots = [[0.3, 0.14], [0.7, 0.14], [0.5, 0.88], [0.18, 0.8], [0.84, 0.82], [0.12, 0.3], [0.9, 0.42]];
+      `(() => { const g = __scrim.game; const spots = [[0.3, 0.14], [0.7, 0.14], [0.5, 0.88], [0.18, 0.8], [0.84, 0.82], [0.12, 0.3], [0.9, 0.42]];
         g.sim.state.soldiers.filter((s) => s.id !== g.localId).forEach((s, i) => { const [u, v] = spots[i % spots.length]; const p = g.camera.screenToWorld(u, v, g.aspect(), 0); g.teleport(p.x, p.y, s.id); }); })()`,
     );
     await step(page, 0.3);
     const tags = await get<{ name: string; bottom: number; top: number }[]>(
       page,
-      `(() => { const g = __echo.game; const a = g.aspect(); const H = innerHeight; return [...document.querySelectorAll(".nametag")].map((n) => { const s = g.sim.soldier(Number(n.dataset.id));
+      `(() => { const g = __scrim.game; const a = g.aspect(); const H = innerHeight; return [...document.querySelectorAll(".nametag")].map((n) => { const s = g.sim.soldier(Number(n.dataset.id));
         const y = (dy, z) => g.camera.worldToScreen(s.x, s.y - dy, a, z).y * H;
         return { name: s.name, bottom: n.getBoundingClientRect().bottom, top: Math.min(y(0.52, 0), y(0.3, 1.45), y(0.18, 1.8)) }; }); })()`,
     );
-    const others = await get<number>(page, "__echo.game.sim.state.soldiers.length - 1");
+    const others = await get<number>(page, "__scrim.game.sim.state.soldiers.length - 1");
     check(tags.length === others, `fog of war off: every other soldier has a tag (${tags.length} of ${others})`);
     const covering = tags.filter((t) => t.bottom > t.top - 1).map((t) => `${t.name} ${t.bottom.toFixed(0)} > ${t.top.toFixed(0)}`);
     check(covering.length === 0, `every tag clears its soldier's ring and body${covering.length ? ` (${covering.join(", ")})` : ""}`);
@@ -255,7 +255,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     // Fog of war on: an enemy behind a wall loses his tag, a teammate there keeps his.
     const who = await get<{ enemy: number; mate: number; x: number; y: number } | null>(
       page,
-      `(() => { const g = __echo.game; g.settings.fogOfWar = true; g.applySettings(); __echo.debugStep(0.05, 30); const me = g.sim.soldier(g.localId); const v = g.visibility;
+      `(() => { const g = __scrim.game; g.settings.fogOfWar = true; g.applySettings(); __scrim.debugStep(0.05, 30); const me = g.sim.soldier(g.localId); const v = g.visibility;
         const spot = [[8.5, 11.5], [6.5, 11.5], [12.5, 11.5], [24.5, 13.5]].find(([x, y]) => !v.canSee(x, y)); if (!spot) return null;
         const enemy = g.sim.state.soldiers.find((s) => s.team !== me.team).id; const mate = g.sim.state.soldiers.find((s) => s.team === me.team && s.id !== me.id).id;
         g.teleport(spot[0], spot[1], enemy); g.teleport(spot[0] + 1, spot[1], mate); return { enemy, mate, x: spot[0], y: spot[1] }; })()`,
@@ -263,7 +263,7 @@ export const UI_SCENARIOS: Scenarios = patient({
     check(who !== null, "a spot out of sight");
     if (!who) return;
     await step(page, 0.3);
-    const unseen = await get<boolean>(page, `!__echo.game.visibility.canSee(__echo.game.sim.soldier(${who.enemy}).x, __echo.game.sim.soldier(${who.enemy}).y)`);
+    const unseen = await get<boolean>(page, `!__scrim.game.visibility.canSee(__scrim.game.sim.soldier(${who.enemy}).x, __scrim.game.sim.soldier(${who.enemy}).y)`);
     check(unseen && !(await shown(page, `.nametag[data-id="${who.enemy}"]`)), "an enemy out of sight has no tag");
     check(await shown(page, `.nametag[data-id="${who.mate}"]`), "a teammate out of sight keeps his");
   },
@@ -305,13 +305,13 @@ export const UI_SCENARIOS: Scenarios = patient({
   /** Sound pings: a shot and a blast out of sight ring in the world and on the radar; seen ones and switched-off ones do not. */
   async "ui-pings"(page, snap) {
     await stage(page);
-    await run(page, `__echo.setAim(12, 17.5)`);
+    await run(page, `__scrim.setAim(12, 17.5)`);
     await step(page, 0.2);
     // The radar's lit area is the fog of war's line of sight: along each ray, what it lights (short of a low wall's
     // shadow, then from its end to the reach) is what the eye sees, away from the edges.
     const agree = await get<{ n: number; bad: number; same: boolean }>(
       page,
-      `(() => { const r = __echo.ext.ui.radarSight(); const v = __echo.game.visibility; let n = 0, bad = 0; const N = r.reach.length;
+      `(() => { const r = __scrim.ext.ui.radarSight(); const v = __scrim.game.visibility; let n = 0, bad = 0; const N = r.reach.length;
         for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
           for (let d = 0.8; d < Math.min(30, r.reach[i] + 3); d += 0.5) {
             if ([r.reach[i], r.from[i], r.to[i]].some((e) => Math.abs(d - e) < 0.3)) continue;
@@ -323,32 +323,32 @@ export const UI_SCENARIOS: Scenarios = patient({
     // Somewhere the player hears but cannot see (behind the spawn's north wall).
     const spot = await get<{ x: number; y: number } | null>(
       page,
-      `(() => { const v = __echo.game.visibility; for (const [x, y] of [[8.5, 11.5], [6.5, 11.5], [12.5, 11.5], [24.5, 13.5], [14.5, 22.5]]) if (!v.canSee(x, y)) return { x, y }; return null; })()`,
+      `(() => { const v = __scrim.game.visibility; for (const [x, y] of [[8.5, 11.5], [6.5, 11.5], [12.5, 11.5], [24.5, 13.5], [14.5, 22.5]]) if (!v.canSee(x, y)) return { x, y }; return null; })()`,
     );
     check(spot !== null, "found a spot out of sight");
     if (!spot) return;
-    const emit = (type: string, extra: string) => run(page, `__echo.game.sim.events.emit(${JSON.stringify(type)}, { x: ${spot.x}, y: ${spot.y}, ${extra} })`);
-    const before = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    const emit = (type: string, extra: string) => run(page, `__scrim.game.sim.events.emit(${JSON.stringify(type)}, { x: ${spot.x}, y: ${spot.y}, ${extra} })`);
+    const before = await get<{ pings: number; rings: number }>(page, "__scrim.ext.ui.stats()");
     await emit("shot", `soldierId: 999, weapon: "carbine", z: 1.2, angle: 0, burst: 0, mag: 29`);
     await step(page, 0.12);
-    await run(page, `__echo.game.sim.events.emit("step", { soldierId: 998, x: ${spot.x + 2.5}, y: ${spot.y + 0.5}, foot: 0, surface: "sand", speed: 4.6, loud: true })`);
+    await run(page, `__scrim.game.sim.events.emit("step", { soldierId: 998, x: ${spot.x + 2.5}, y: ${spot.y + 0.5}, foot: 0, surface: "sand", speed: 4.6, loud: true })`);
     await step(page, 0.2);
-    const mid = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    const mid = await get<{ pings: number; rings: number }>(page, "__scrim.ext.ui.stats()");
     check(mid.pings === before.pings + 2 && mid.rings > before.rings, `a shot and a running step out of sight: 2 pings, ${mid.rings - before.rings} rings in the world`);
     await shot(page, snap, "rings");
     await clip(page, "radar", 0, 0, 240, 240);
     await emit("explode", `grenadeId: 998, ownerId: 999, z: 0.1, radius: 4.5`);
     await step(page, 0.1);
-    const after = await get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    const after = await get<{ pings: number; rings: number }>(page, "__scrim.ext.ui.stats()");
     check(after.pings === mid.pings + 1, "an unseen blast pings too");
     const n = after.pings;
-    await run(page, `__echo.game.sim.events.emit("shot", { soldierId: 999, weapon: "carbine", x: 6.5, y: 17.5, z: 1.2, angle: 0, burst: 0, mag: 29 })`);
-    check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "a shot in plain sight makes no ping");
-    await run(page, `__echo.game.settings.soundPings = false`);
+    await run(page, `__scrim.game.sim.events.emit("shot", { soldierId: 999, weapon: "carbine", x: 6.5, y: 17.5, z: 1.2, angle: 0, burst: 0, mag: 29 })`);
+    check((await get<{ pings: number }>(page, "__scrim.ext.ui.stats()")).pings === n, "a shot in plain sight makes no ping");
+    await run(page, `__scrim.game.settings.soundPings = false`);
     await emit("explode", `grenadeId: 997, ownerId: 999, z: 0.1, radius: 4.5`);
-    check((await get<{ pings: number }>(page, "__echo.ext.ui.stats()")).pings === n, "switched off: no pings");
+    check((await get<{ pings: number }>(page, "__scrim.ext.ui.stats()")).pings === n, "switched off: no pings");
     // Fog of war off: the world hides nothing, so the radar lights its whole disc.
-    await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = false; g.applySettings(); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.fogOfWar = false; g.applySettings(); })()`);
     await step(page, 0.1);
     await clip(page, "radar-no-fog", 0, 0, 240, 240);
   },

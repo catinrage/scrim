@@ -1,5 +1,5 @@
 /**
- * Phase 6's equipment and P7d's status sounds in the catalog (`__echo.ext.audio.play(name)`, tools/render-sounds.ts):
+ * Phase 6's equipment and P7d's status sounds in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts):
  * each item in use as its channel hears it, from the local player's hands, and a status on a body nearby.
  */
 import type { SoundSpec } from "./catalog";

@@ -1,5 +1,8 @@
 # PLAN status (after M6)
 
+> **Historical.** Written when the project was called Echo Strike (now **Scrim**), and not kept up to date since; some
+> files it names have since been renamed or removed.
+
 Every bullet of [PLAN.md](../PLAN.md) §1 "In scope", §3 "The look" and §4 "Gameplay in the sandbox", with its state
 and where to see it: **done**, **partial** (built, with a gap named) or **missing**. Evidence is a source file, a
 `bun test` suite (`tests/…`) or a shot-harness scenario (`bun tools/shot.ts <name> <dir>`; the §8 moments are the

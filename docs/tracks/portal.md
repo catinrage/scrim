@@ -61,7 +61,7 @@ The user asked for it by name; looks first. Left click fires blue, right click o
 
 `OPENING` (size, reach, wide) and `BOLT` in `content/portal.ts`; `PORTAL_ENDS` colours in `looks/portal/looks.ts`;
 `LIGHT`, `OPEN`, `CLOSE` in `renderers/portal.ts`; `WINDOW_RES` in `render/portal-views.ts`; `MAX_WINDOWS` in
-`client/sub-views.ts`; `__echo.ext.portals` (`stats`, `pairs`, `portals`, `windows(on)`).
+`client/sub-views.ts`; `__scrim.ext.portals` (`stats`, `pairs`, `portals`, `windows(on)`).
 
 Scenarios: `portal` (placing, windows, a round, an HE and a walk through, a fizzle, night), `portal-through` (an RPG
 and a burst through the pair), `portal-perf` (the windows' GPU cost). Tests: `sim-portals*` (`sim-portals-drop`: the

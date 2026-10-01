@@ -1,4 +1,4 @@
-# Echo Strike — foundation design (F0)
+# Scrim — foundation design (F0)
 
 The design for [ROADMAP.md](../ROADMAP.md) Phase 1, "Foundation" (F1–F8): the definitions, registries and frameworks
 that every feature of phases 3–8 and the "later" list builds on, the path from today's sandbox to them in small
@@ -1890,7 +1890,7 @@ before P3b as well). What the packages after it need to know:
 - **Test items need no casts**: `arm(sim, s, id)` (tests/sim-fixtures.ts, over `armWith`) puts any item — a
   `test-…` one included — in hand; `slotItem`, `handSlot`, `holdSlot`, `raise`, `belt` / `setBelt`, `lastSlot` /
   `setLastSlot`, `emptySlot` read and set the inventory as tests used to poke the old fields. Scenario kits use the
-  debug API's `__echo.arm(item, fields?, id?)`, `stow`, `pick`, `held`, `carried(category, id?)`.
+  debug API's `__scrim.arm(item, fields?, id?)`, `stow`, `pick`, `held`, `carried(category, id?)`.
 - **The client.** The HUD model is `strip` (a key per category: 1–4 always, dimmed when empty) and `belts` (a row of
   chips per belt carried, a chip per kind: `SHORT_NAME` or the item's name, its glyph when the kill feed has one), with
   `throws` / `nextKey` for the hint; names, magazines and reloads come from `ITEMS` and `reloadOf` (the HUD no longer
@@ -2053,7 +2053,7 @@ know:
   `bang.ts`. `src/sim/world/bodies.ts` (`segmentEnters`, `bodiesAlong` — §3.3's "bodies"), `src/sim/items/projectile.ts`
   (the behaviour), `src/sim/smoke-clouds.ts` (the clouds' life, split from `blast.ts`), content `projectiles.ts`
   (`GRENADE_BOUNCE`, `HE_BLAST`, `FLASHBANG_POP`, the three definitions; `PROJECTILES` last in `CONTENT_REGISTRIES`).
-  Client: `client/systems/projectiles.ts` (a rocket's flame, light and smoke, a glint; `__echo.ext.projectiles`:
+  Client: `client/systems/projectiles.ts` (a rocket's flame, light and smoke, a glint; `__scrim.ext.projectiles`:
   `define` a test definition from plain JSON, `launch`, `flying`) — P7c, landing beside it, draws the body
   (`client/renderers/shell.ts`) —; `tools/scenarios/projectiles.ts` (`proj-test`).
 - **Where it differs from §3.6.** The flashbang payload's kind is `flashbang` (the lint: "flash" is an item's id).
@@ -2156,7 +2156,7 @@ two `smokeCarve` lines are the only ones that went). What the packages after it 
   `areaEnd` (areaId, def, reason — "expired", "evicted", "smothered", "removed" —, where); `smoke` and `smokeEnd` stay
   for sight blockers. `SimRules` appended: `rain` and `wet` (the client's weather pushes them: `client/weather.ts`
   `WeatherRules`) and `dark` (the hour: `client/game.ts` `rulesFrom`). The client: `client/systems/areas.ts` (the
-  `areas` system, in the effects list after the projectiles; `__echo.ext.areas`: `add`, `start`, `clear`, `list`,
+  `areas` system, in the effects list after the projectiles; `__scrim.ext.areas`: `add`, `start`, `clear`, `list`,
   `get`, `blast`, `stats`) and its styles `area-fire.ts`, `area-gas.ts`, `area-flare.ts`, `area-plume.ts`, sharing
   `area-env.ts`; the looks, `client/looks/area-looks.ts` (`AREA_LOOKS` by definition id — `cloud`, `fire`, `gas`,
   `flare`, `none` — with `FireLook`, `GasLook`, `FlareLook`, `PlumeLook`); the smoke clouds' drawing,
@@ -2593,7 +2593,7 @@ need to know:
   `pickup.ts`, `projectile.ts` —, `thrown.ts` (how a thrown thing is turned and drawn: `ThrownPose`, `drawThrown`),
   `shell.ts` (the plain shell of a projectile with no model), `orient.ts` (the atlas's turns as quaternions:
   `fromTurn`, `toTurn`, `slerp`), `fog.ts` (`seenByEye`). The system: `client/systems/entities.ts`, first in the looks
-  list; `__echo.ext.entities.stats()` (drawn and hidden by kind, what each renderer keeps).
+  list; `__scrim.ext.entities.stats()` (drawn and hidden by kind, what each renderer keeps).
 - **Where it differs from §3.10.** `EntityRenderer` is `kind`, `attach?`, `update?(ctx, frame)` (once a frame, seen or
   not: a dummy's rig and its tracer clock), `visible?`, `draw(ctx, frame, e, pose, out, cam)` (the frame's camera view
   handed down: one `Camera.view()` a frame, not one an entity), `drawAfter?` (what entities leave behind that is not

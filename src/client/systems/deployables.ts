@@ -10,7 +10,7 @@
  * column of an AT mine or a satchel. An enemy's the eye cannot see (or, for
  * a hidden mine, whose team does not know it) shows nothing.
  *
- * Debug (`__echo.ext.deployables`, for scenarios): `plant(def, x, y, o)` puts
+ * Debug (`__scrim.ext.deployables`, for scenarios): `plant(def, x, y, o)` puts
  * a mine down as its factory does (armed unless `o.arming`), `wall(def, x, y,
  * aim, o)` sticks one on the wall that way, `list()` reads them, `stats()`
  * counts what was shown.

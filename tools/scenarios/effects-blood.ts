@@ -16,24 +16,24 @@ import { fail, run } from "./common";
 import { arm, eventCount, js, pin, still, stepUntil, unpin, warmUp } from "./effects-kit";
 
 const FIRE = 1;
-const VIPER = `__echo.game.sim.state.soldiers.find((s) => s.isBot)`;
+const VIPER = `__scrim.game.sim.state.soldiers.find((s) => s.isBot)`;
 type Snap = (name: string) => Promise<void>;
 
 /** Stand Viper at (x, y) facing `aim`, alive, with `hp` (1000: it lives through the stage). */
 async function placeViper(page: Page, x: number, y: number, aim: number, hp = 1000): Promise<void> {
-  await run(page, `(() => { const b = ${VIPER}; b.alive = true; b.x = ${x}; b.y = ${y}; b.vx = 0; b.vy = 0; b.aim = ${aim}; b.hp = ${hp}; b.armour = 0; b.respawnTimer = 0; __echo.game.interp.reset(); })()`);
+  await run(page, `(() => { const b = ${VIPER}; b.alive = true; b.x = ${x}; b.y = ${y}; b.vx = 0; b.vy = 0; b.aim = ${aim}; b.hp = ${hp}; b.armour = 0; b.respawnTimer = 0; __scrim.game.interp.reset(); })()`);
 }
 
 /** Stand the player at (x, y) aiming at (ax, ay) with `gun` drawn. */
 async function shooter(page: Page, x: number, y: number, ax: number, ay: number, gun: string): Promise<void> {
-  await run(page, `__echo.teleport(${x}, ${y})`);
-  await run(page, `__echo.setAim(${ax}, ${ay})`);
+  await run(page, `__scrim.teleport(${x}, ${y})`);
+  await run(page, `__scrim.setAim(${ax}, ${ay})`);
   await arm(page, gun);
-  await run(page, "__echo.debugStep(0.3)");
+  await run(page, "__scrim.debugStep(0.3)");
 }
 
-const splashCount = async (page: Page): Promise<number> => (await run(page, "__echo.ext.effects.stats().wallSplashes || 0")) as number;
-const facesMarked = async (page: Page): Promise<number> => (await run(page, "__echo.game.renderer.decals.faces.slots.size")) as number;
+const splashCount = async (page: Page): Promise<number> => (await run(page, "__scrim.ext.effects.stats().wallSplashes || 0")) as number;
+const facesMarked = async (page: Page): Promise<number> => (await run(page, "__scrim.game.renderer.decals.faces.slots.size")) as number;
 
 /**
  * Fire one round: a frame when it leaves the muzzle (its tracer in flight, nothing on the wall yet), then one
@@ -51,9 +51,9 @@ async function shootAndLand(page: Page, snap: Snap, label: string): Promise<numb
 
 /** Step a standing Viper 3 m aside (so the wall behind it shows) while `fn` runs, then put it back. */
 async function withoutViper(page: Page, fn: () => Promise<void>): Promise<void> {
-  const back = (await run(page, `(() => { const b = ${VIPER}; if (!b.alive) return null; const at = [b.x, b.y]; b.x -= 3; __echo.game.interp.reset(); return at; })()`)) as [number, number] | null;
+  const back = (await run(page, `(() => { const b = ${VIPER}; if (!b.alive) return null; const at = [b.x, b.y]; b.x -= 3; __scrim.game.interp.reset(); return at; })()`)) as [number, number] | null;
   await fn();
-  if (back) await run(page, `(() => { const b = ${VIPER}; b.x = ${back[0]}; b.y = ${back[1]}; __echo.game.interp.reset(); })()`);
+  if (back) await run(page, `(() => { const b = ${VIPER}; b.x = ${back[0]}; b.y = ${back[1]}; __scrim.game.interp.reset(); })()`);
 }
 
 /**
@@ -62,7 +62,7 @@ async function withoutViper(page: Page, fn: () => Promise<void>): Promise<void> 
  */
 async function faceView(page: Page, snap: Snap, name: string, x: number, y: number, nx: number, ny: number): Promise<void> {
   await withoutViper(page, async () => {
-    await run(page, `__echo.camera(${js({ x: x + nx * 1.6, y: y + ny * 1.6, viewHeight: 6.5, height: 4.5 })})`);
+    await run(page, `__scrim.camera(${js({ x: x + nx * 1.6, y: y + ny * 1.6, viewHeight: 6.5, height: 4.5 })})`);
     await stepUntil(page, "false", 0.02);
     // The HUD's crosshair and tags would sit over the face.
     await run(page, `document.getElementById("ui").style.visibility = "hidden"`);
@@ -90,7 +90,7 @@ async function playView(page: Page, snap: Snap, name: string): Promise<void> {
 /** Every blood stamp handed to the renderer (window.__blood): floor marks (x, y, z) and face marks (their face). */
 const RECORD = `(() => {
   window.__blood = [];
-  const r = __echo.game.renderer; const render = r.render.bind(r);
+  const r = __scrim.game.renderer; const render = r.render.bind(r);
   r.render = (view) => {
     for (const s of view.decals) if ([0, 4, 6, 7, 8].includes(s.kind)) window.__blood.push({ kind: s.kind, x: s.x, y: s.y, z: s.z, face: s.face ? { tx: s.face.tx, ty: s.face.ty, side: s.face.side, dry: !!s.face.dry } : null });
     render(view);
@@ -102,7 +102,7 @@ async function checkBlood(page: Page, label: string, faces: readonly (readonly [
   const r = JSON.parse(
     (await run(
       page,
-      `(() => { const m = __echo.game.sim.map; const ok = ${js(faces.map((f) => f.join(",")))};
+      `(() => { const m = __scrim.game.sim.map; const ok = ${js(faces.map((f) => f.join(",")))};
         const b = window.__blood; window.__blood = [];
         const floor = b.filter((s) => !s.face);
         const tops = floor.filter((s) => s.z >= 2 || m.groundAt(s.x, s.y) !== s.z).length;
@@ -188,7 +188,7 @@ export async function bloodWalls(page: Page, snap: Snap): Promise<void> {
     [20, 18, 2],
   ]);
   // 4. Night: the L wall's west face (x = 38), the carbine then the Longshot.
-  await run(page, `__echo.timeOfDay("night")`);
+  await run(page, `__scrim.timeOfDay("night")`);
   await placeViper(page, 37.6, 13.5, Math.PI);
   await shooter(page, 32.5, 13.5, 37.6, 13.5, "carbine");
   await stepUntil(page, "false", 1);
@@ -211,21 +211,21 @@ export async function bloodWalls(page: Page, snap: Snap): Promise<void> {
   ]);
   // 5. The same layer holds bullet holes and blast soot: a carbine burst into a clean wall (the grenade yard's
   //    east wall, its west face at x = 60), then an HE going off 0.7 m in front of it.
-  await run(page, `__echo.timeOfDay("golden")`);
+  await run(page, `__scrim.timeOfDay("golden")`);
   await placeViper(page, 50.5, 41.5, 0);
   await shooter(page, 55.5, 45.4, 60, 45.2, "carbine");
-  const marks = (await run(page, "__echo.ext.effects.stats().wallMarks")) as number;
+  const marks = (await run(page, "__scrim.ext.effects.stats().wallMarks")) as number;
   await stepUntil(page, `(fx().events.shot || 0) >= ${(await eventCount(page, "shot")) + 6}`, 3, { buttons: FIRE });
   await stepUntil(page, "false", 0.3);
-  const holes = ((await run(page, "__echo.ext.effects.stats().wallMarks")) as number) - marks;
+  const holes = ((await run(page, "__scrim.ext.effects.stats().wallMarks")) as number) - marks;
   if (holes < 3) fail(`a burst into a wall left ${holes} holes`);
   await faceView(page, snap, "holes-close", 60, 45.2, -1, 0);
-  await run(page, `__echo.game.sim.events.emit("explode", { grenadeId: 9998, ownerId: __echo.game.localId, x: 59.3, y: 45.6, z: 0, radius: 4.5 })`);
+  await run(page, `__scrim.game.sim.events.emit("explode", { grenadeId: 9998, ownerId: __scrim.game.localId, x: 59.3, y: 45.6, z: 0, radius: 4.5 })`);
   await stepUntil(page, "false", 4);
   await faceView(page, snap, "soot-close", 60, 45.4, -1, 0);
   await pin(page, 57.5, 45.2, 7);
   await stepUntil(page, "false", 0.02);
   await snap("holes-soot");
-  console.log(`[blood] faces marked: ${await facesMarked(page)}; splashes ${await splashCount(page)}; holes ${holes}; decals ${js(await run(page, "__echo.ext.effects.stats().decals"))}`);
+  console.log(`[blood] faces marked: ${await facesMarked(page)}; splashes ${await splashCount(page)}; holes ${holes}; decals ${js(await run(page, "__scrim.ext.effects.stats().decals"))}`);
   await unpin(page);
 }

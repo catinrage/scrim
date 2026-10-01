@@ -20,7 +20,7 @@ export interface Point {
  * with the floor point under the cursor at the throw and where they ended.
  */
 export const LIVE_MONITOR = `(() => {
-  const g = __echo.game;
+  const g = __scrim.game;
   const fbl = window.__fbl = { events: {}, enemyShots: 0, atMe: 0, offScreen: [], offLooked: [], blinds: [], carves: [], throws: [] };
   const on = (t, f) => g.sim.events.on(t, f);
   for (const t of ["push", "smokeCarve", "explode", "flash", "smoke", "death", "blind", "hit"]) on(t, () => { fbl.events[t] = (fbl.events[t] || 0) + 1; });
@@ -64,7 +64,7 @@ export async function mouseAt(page: Page, x: number, y: number, z = 0, settle = 
     const [px, py] = JSON.parse(
       (await run(
         page,
-        `(() => { const g = __echo.game; const p = g.camera.worldToScreen(${x}, ${y}, g.aspect(), ${z});
+        `(() => { const g = __scrim.game; const p = g.camera.worldToScreen(${x}, ${y}, g.aspect(), ${z});
           const w = g.input.viewWidth, h = g.input.viewHeight;
           return JSON.stringify([Math.min(w - 2, Math.max(2, p.x * w)), Math.min(h - 2, Math.max(2, p.y * h))]); })()`,
       )) as string,
@@ -89,7 +89,7 @@ export async function throwWithMouse(
   target: Point,
   o: { rest: number; turnAway?: Point; open?: boolean },
 ): Promise<void> {
-  await run(page, `void __echo.pick(${JSON.stringify(kind)})`);
+  await run(page, `void __scrim.pick(${JSON.stringify(kind)})`);
   await mouseAt(page, target.x, target.y, 0);
   const n = (await run(page, "window.__fbl.throws.length")) as number;
   await page.mouse.down();
@@ -97,7 +97,7 @@ export async function throwWithMouse(
   const ring = JSON.parse(
     (await run(
       page,
-      `(() => { const g = __echo.game; const a = __echo.ext.effects.arc(g.aim.x, g.aim.y);
+      `(() => { const g = __scrim.game; const a = __scrim.ext.effects.arc(g.aim.x, g.aim.y);
         const p = g.camera.worldToScreen(a.end.x, a.end.y, g.aspect(), a.end.z);
         return JSON.stringify({ dx: +(p.x * g.input.viewWidth - g.input.mouseX).toFixed(1), dy: +(p.y * g.input.viewHeight - g.input.mouseY).toFixed(1), pin: g.sim.soldier(g.localId).grenadeHold }); })()`,
     )) as string,

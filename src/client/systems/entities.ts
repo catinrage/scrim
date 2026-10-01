@@ -10,7 +10,7 @@
  * the world (`entity`: an id a restart reuses starts afresh), leaves it
  * (`entityEnd`) and when the sim restarts (`reset`).
  *
- * Registers `__echo.ext.entities`: `stats()` — what each kind drew and hid
+ * Registers `__scrim.ext.entities`: `stats()` — what each kind drew and hid
  * last frame, and what each renderer keeps.
  */
 import type { Entity } from "../../sim/world/entity";

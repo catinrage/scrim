@@ -37,12 +37,12 @@ export const PLACES: Record<string, [number, number]> = {
 };
 /** Aim the player at the nearest enemy it can see (else east); the target's name. */
 const ENGAGE = `(() => {
-  const g = __echo.game; const me = g.sim.soldier(g.localId);
+  const g = __scrim.game; const me = g.sim.soldier(g.localId);
   if (!me || !me.alive) return "";
   const foes = g.sim.state.soldiers.filter((s) => s.alive && s.team !== me.team && g.visibility.canSeeSoldier(s.x, s.y));
   foes.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   const f = foes[0];
-  __echo.setAim(f ? f.x : me.x + 8, f ? f.y : me.y);
+  __scrim.setAim(f ? f.x : me.x + 8, f ? f.y : me.y);
   return f ? f.name : "";
 })()`;
 
@@ -50,7 +50,7 @@ const ENGAGE = `(() => {
 const stepUntil = (page: Page, cond: string, max: number, cmd: Record<string, unknown> | null): Promise<unknown> =>
   run(
     page,
-    `(() => { const g = __echo.game; const before = g.forced; let t = 0;
+    `(() => { const g = __scrim.game; const before = g.forced; let t = 0;
       try { while (t < ${max}) { ${ENGAGE}; g.forced = ${cmd ? `{ ...before, ...${js(cmd)} }` : "before"}; g.advance(1 / 64, false); t += 1 / 64; if (${cond}) break; } }
       finally { g.forced = before; }
       g.render(); return t; })()`,
@@ -58,32 +58,32 @@ const stepUntil = (page: Page, cond: string, max: number, cmd: Record<string, un
 
 /** Throw the held grenade kind at (x, y): one throw, to the aim point. */
 async function throwGrenade(page: Page, kind: "he" | "smoke", x: number, y: number): Promise<void> {
-  await run(page, `__echo.debugStep(0.05, 64, { slot: 3 })`);
-  await run(page, `void __echo.pick(${js(kind)})`);
-  await run(page, `__echo.setAim(${x}, ${y})`);
-  await run(page, `__echo.debugStep(0.45, 64)`);
-  await run(page, `__echo.debugStep(0.3, 64, { buttons: ${FIRE} })`);
+  await run(page, `__scrim.debugStep(0.05, 64, { slot: 3 })`);
+  await run(page, `void __scrim.pick(${js(kind)})`);
+  await run(page, `__scrim.setAim(${x}, ${y})`);
+  await run(page, `__scrim.debugStep(0.45, 64)`);
+  await run(page, `__scrim.debugStep(0.3, 64, { buttons: ${FIRE} })`);
   // Release (the throw), let it leave the hand, then back to the gun.
-  await run(page, `__echo.debugStep(0.3, 64)`);
-  await run(page, `__echo.debugStep(0.05, 64, { slot: 0 })`);
+  await run(page, `__scrim.debugStep(0.3, 64)`);
+  await run(page, `__scrim.debugStep(0.05, 64, { slot: 0 })`);
 }
 
 /** The fight up to the frame that is measured: the smoke thrown between the teams, then an HE, measured just after it blows. */
 export async function stageFight(page: Page): Promise<void> {
-  const ids = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
+  const ids = JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
   for (const [name, id] of ids) {
     const at = PLACES[name];
-    if (at) await run(page, `__echo.teleport(${at[0]}, ${at[1]}, ${id})`);
+    if (at) await run(page, `__scrim.teleport(${at[0]}, ${at[1]}, ${id})`);
   }
-  await run(page, `(() => { window.__blasts = 0; __echo.game.sim.events.on("explode", () => window.__blasts++); })()`);
+  await run(page, `(() => { window.__blasts = 0; __scrim.game.sim.events.on("explode", () => window.__blasts++); })()`);
   await stepUntil(page, "false", 0.8, { buttons: FIRE });
   await throwGrenade(page, "smoke", 28.5, 12.5);
   await stepUntil(page, "false", 1.0, { buttons: FIRE });
   const target = (await run(page, ENGAGE)) as string;
-  const foe = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.find((s) => s.name === ${js(target || "Viper")}))`)) as string) as { x: number; y: number };
+  const foe = JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.find((s) => s.name === ${js(target || "Viper")}))`)) as string) as { x: number; y: number };
   await throwGrenade(page, "he", foe.x, foe.y);
   const t = (await stepUntil(page, "window.__blasts > 0", 4, { buttons: FIRE })) as number;
   if (!((await run(page, "window.__blasts")) as number)) fail("the HE never went off");
   await stepUntil(page, "false", 0.25, { buttons: FIRE });
-  console.log(`[perf] HE after ${t.toFixed(2)} s; ${await run(page, `JSON.stringify(__echo.ext.effects.stats().events)`)}`);
+  console.log(`[perf] HE after ${t.toFixed(2)} s; ${await run(page, `JSON.stringify(__scrim.ext.effects.stats().events)`)}`);
 }

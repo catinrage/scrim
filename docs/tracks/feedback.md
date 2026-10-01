@@ -147,7 +147,7 @@ view's centre closer to it (half a metre near the screen's edge; the HE ring's r
 the cursor now aims at the floor under it (`cursorAimHeight(slot)`: 0 for the grenade slot); the stick's crosshair is
 drawn at the same height. `frame.aim` is that point, so the arc, the ring and the throw all end on the crosshair.
 Tested with the real camera settling on the cursor (`feedback-throw-aim`: within 2 px at 1280 × 720, anywhere on
-screen; at chest height it was 10+ px short at the edge). Scenario throws with `__echo.setAim` are unchanged (the aim
+screen; at chest height it was 10+ px short at the edge). Scenario throws with `__scrim.setAim` are unchanged (the aim
 point is the target).
 
 **Scenarios** (`tools/scenarios/feedback.ts`, `feedback-live.ts`; all run clean on the GPU):

@@ -41,16 +41,16 @@ async function tagOf(page: Page, id: number): Promise<{ shown: boolean; opacity:
 
 /** Viper walks west (a puppet at a walk) until he is at `x`; then a frame. */
 async function walkTo(page: Page, id: number, x: number): Promise<void> {
-  await run(page, `__echo.game.puppets.set(${id}, { moveX: -0.5, moveY: 0, aimAngle: Math.PI, aimDist: 6 })`);
+  await run(page, `__scrim.game.puppets.set(${id}, { moveX: -0.5, moveY: 0, aimAngle: Math.PI, aimDist: 6 })`);
   await stepUntil(page, `g.sim.soldier(${id}).x <= ${x}`, 8);
-  await run(page, `__echo.game.puppets.set(${id}, { moveX: 0, moveY: 0, aimAngle: Math.PI, aimDist: 6 })`);
+  await run(page, `__scrim.game.puppets.set(${id}, { moveX: 0, moveY: 0, aimAngle: Math.PI, aimDist: 6 })`);
   await hold(page, 0.05);
 }
 
 /** Frames of Viper walking through the cloud (the label says where he is); returns the tag at the heart. */
 async function crossing(page: Page, snap: (n: string) => Promise<void>, viper: number, label: string): Promise<void> {
   await put(page, viper, 35.5, 13.6, Math.PI);
-  await run(page, `(() => { const c = __echo.game.sim.world.sightBlockers()[0]; if (c) { c.age = 5; c.carves.length = 0; } })()`);
+  await run(page, `(() => { const c = __scrim.game.sim.world.sightBlockers()[0]; if (c) { c.age = 5; c.carves.length = 0; } })()`);
   await hold(page, 0.1);
   for (const [x, where] of [
     [34.2, "outside"],
@@ -77,26 +77,26 @@ export const SMOKE_SCENARIOS: Scenarios = {
   async "smoke-veil"(page, snap) {
     const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: false });
     await put(page, me!, 22.5, 13.5, 0);
-    await run(page, `__echo.game.sim.soldier(${viper}).hp = 1e5`);
-    await run(page, "__echo.setAim(29.5, 13.6)");
+    await run(page, `__scrim.game.sim.soldier(${viper}).hp = 1e5`);
+    await run(page, "__scrim.setAim(29.5, 13.6)");
     await smokeAt(page, CLOUD.x, CLOUD.y);
     await hold(page, 0.3);
     await warmUp(page);
 
     // 1. Fog of war off (the user's report), then on.
     await crossing(page, snap, viper!, "a-fog-off");
-    await run(page, `(() => { __echo.game.settings.fogOfWar = true; __echo.game.applySettings(); })()`);
+    await run(page, `(() => { __scrim.game.settings.fogOfWar = true; __scrim.game.applySettings(); })()`);
     await crossing(page, snap, viper!, "b-fog-on");
 
     // 2. A bullet tunnel shows him for a moment (fog of war off).
-    await run(page, `(() => { __echo.game.settings.fogOfWar = false; __echo.game.applySettings(); })()`);
+    await run(page, `(() => { __scrim.game.settings.fogOfWar = false; __scrim.game.applySettings(); })()`);
     await put(page, viper!, CLOUD.x, CLOUD.y + 0.1, Math.PI);
-    await run(page, `(() => { __echo.game.sim.soldier(${viper}).hp = 1e5; const c = __echo.game.sim.world.sightBlockers()[0]; c.age = 5; c.carves.length = 0; })()`);
+    await run(page, `(() => { __scrim.game.sim.soldier(${viper}).hp = 1e5; const c = __scrim.game.sim.world.sightBlockers()[0]; c.age = 5; c.carves.length = 0; })()`);
     await hold(page, 0.1);
     await frameAt(page, snap, "c-tunnel-0-before", CLOSE);
     await arm(page, "carbine");
-    await run(page, `__echo.setAim(${CLOUD.x}, ${CLOUD.y})`);
-    await stepUntil(page, "(__echo.ext.effects.stats().events.shot || 0) >= 1", 0.5, { buttons: FIRE });
+    await run(page, `__scrim.setAim(${CLOUD.x}, ${CLOUD.y})`);
+    await stepUntil(page, "(__scrim.ext.effects.stats().events.shot || 0) >= 1", 0.5, { buttons: FIRE });
     await hold(page, 0.05);
     console.log(`[smoke] tunnel open: tag ${js(await tagOf(page, viper!))}`);
     await frameAt(page, snap, "c-tunnel-1-open", CLOSE);
@@ -112,7 +112,7 @@ export const SMOKE_SCENARIOS: Scenarios = {
     await put(page, mate, CLOUD.x + 0.9, CLOUD.y - 1.2, 0.5);
     await put(page, viper!, CLOUD.x + 1.2, CLOUD.y + 1.0, Math.PI);
     await put(page, me!, CLOUD.x - 0.6, CLOUD.y + 0.2, 0);
-    await run(page, `__echo.setAim(${CLOUD.x + 4}, ${CLOUD.y})`);
+    await run(page, `__scrim.setAim(${CLOUD.x + 4}, ${CLOUD.y})`);
     await hold(page, 0.2);
     const mateTag = await tagOf(page, mate);
     console.log(`[smoke] teammate in smoke: tag ${js(mateTag)}`);
@@ -121,9 +121,9 @@ export const SMOKE_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "d-inside-close", CLOSE);
 
     // 4. Night: Viper at the fringe and at the heart, the player outside.
-    await run(page, "__echo.timeOfDay('night')");
+    await run(page, "__scrim.timeOfDay('night')");
     await put(page, me!, 22.5, 13.5, 0);
-    await run(page, `__echo.game.sim.removeSoldier(${mate})`);
+    await run(page, `__scrim.game.sim.removeSoldier(${mate})`);
     await put(page, viper!, 32.2, 13.6, Math.PI);
     await hold(page, 0.2);
     await frameAt(page, snap, "e-night-fringe", WIDE);
@@ -136,12 +136,12 @@ export const SMOKE_SCENARIOS: Scenarios = {
     // 5. Viper fires from the heart of the cloud (south, away from the player): his muzzle flash is a
     //    diffuse glow lighting the smoke, not his star; by night, then at golden hour.
     for (const time of ["night", "golden"]) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
-      await run(page, `(() => { const s = __echo.game.sim.soldier(${viper}); s.hp = 1e5; s.aim = Math.PI / 2; s.fireCooldown = 0; })()`);
-      const shots = (await run(page, "__echo.ext.effects.stats().events.shot || 0")) as number;
-      await run(page, `__echo.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8, buttons: ${FIRE} })`);
-      await stepUntil(page, `(__echo.ext.effects.stats().events.shot || 0) > ${shots}`, 1);
-      await run(page, `__echo.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8 })`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
+      await run(page, `(() => { const s = __scrim.game.sim.soldier(${viper}); s.hp = 1e5; s.aim = Math.PI / 2; s.fireCooldown = 0; })()`);
+      const shots = (await run(page, "__scrim.ext.effects.stats().events.shot || 0")) as number;
+      await run(page, `__scrim.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8, buttons: ${FIRE} })`);
+      await stepUntil(page, `(__scrim.ext.effects.stats().events.shot || 0) > ${shots}`, 1);
+      await run(page, `__scrim.game.puppets.set(${viper}, { moveX: 0, moveY: 0, aimAngle: Math.PI / 2, aimDist: 8 })`);
       await frameAt(page, snap, `f-fires-${time}`, WIDE);
       await hold(page, 0.4);
     }
@@ -155,16 +155,16 @@ export const SMOKE_SCENARIOS: Scenarios = {
     await put(page, me!, CLOUD.x - 0.6, CLOUD.y + 0.2, 0);
     await put(page, mate, CLOUD.x + 1.4, CLOUD.y - 1.3, 0.5);
     await put(page, viper!, CLOUD.x + 2.9, CLOUD.y + 0.3, Math.PI);
-    await run(page, `__echo.setAim(${CLOUD.x + 4}, ${CLOUD.y})`);
+    await run(page, `__scrim.setAim(${CLOUD.x + 4}, ${CLOUD.y})`);
     await hold(page, 0.3);
     await warmUp(page);
     for (const time of ["golden", "noon", "night"]) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       await hold(page, 0.1);
       await frameAt(page, snap, `${time}-follow`, null);
       await frameAt(page, snap, `${time}-close`, CLOSE);
     }
-    await run(page, "__echo.timeOfDay('golden')");
+    await run(page, "__scrim.timeOfDay('golden')");
     await put(page, me!, 22.5, 13.5, 0);
     await hold(page, 0.1);
     await frameAt(page, snap, "golden-outside", WIDE);
@@ -178,15 +178,15 @@ export const SMOKE_SCENARIOS: Scenarios = {
     await put(page, hawk, 28.8, 12.6, 0.4);
     await put(page, viper!, 30.2, 14.2, Math.PI);
     await put(page, cobra, 31.2, 12.8, Math.PI);
-    await run(page, "__echo.setAim(30, 13.5)");
+    await run(page, "__scrim.setAim(30, 13.5)");
     await hold(page, 0.3);
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 28, y: 13.5, viewHeight: 15 }); })()`);
+    await run(page, `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); __scrim.camera({ x: 28, y: 13.5, viewHeight: 15 }); })()`);
     await warmUp(page);
-    await run(page, "__echo.ext.perf.settle(6000)");
+    await run(page, "__scrim.ext.perf.settle(6000)");
     const variants: Record<string, string> = {
-      "no-smoke": `__echo.ext.areas.clear()`,
-      smoke: `(() => { const a = __echo.ext.areas; a.clear();
+      "no-smoke": `__scrim.ext.areas.clear()`,
+      smoke: `(() => { const a = __scrim.ext.areas; a.clear();
         a.add({ x: ${CLOUD.x}, y: ${CLOUD.y}, age: 5, duration: 60, radius: 3.5 }); })()`,
     };
     const rounds = Number(process.env.SMOKE_PERF_ROUNDS ?? 3);
@@ -194,9 +194,9 @@ export const SMOKE_SCENARIOS: Scenarios = {
     for (let r = 0; r < rounds; r++) {
       for (const [name, setup] of Object.entries(variants)) {
         await run(page, setup);
-        await run(page, "__echo.game.render()");
+        await run(page, "__scrim.game.render()");
         if (r === 0) await snap(`perf-${name}`);
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
+        const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
           gpu: { median: number; medians: Record<string, number> } | null;
         };
         if (!b.gpu) {

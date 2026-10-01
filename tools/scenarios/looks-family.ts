@@ -48,17 +48,17 @@ function middle(view: number, wm: number, hm: number): { x: number; y: number; w
 
 /** Put `item` in soldier `id`'s hands, drawn and loaded, at (x, y) aiming `aim`. */
 async function wieldAt(page: Page, id: number, item: string, x: number, y: number, aim: number): Promise<void> {
-  await run(page, `(() => { __echo.arm(${js(item)}, { reserve: 90 }, ${id}); const s = __echo.game.sim.soldier(${id}); s.aim = ${aim}; __echo.teleport(${x}, ${y}, ${id}); })()`);
+  await run(page, `(() => { __scrim.arm(${js(item)}, { reserve: 90 }, ${id}); const s = __scrim.game.sim.soldier(${id}); s.aim = ${aim}; __scrim.teleport(${x}, ${y}, ${id}); })()`);
 }
 
 /** The family's raiders in a row, one gun each (the player first); returns their ids. */
 async function lineUp(page: Page, ids: number[], guns: readonly string[]): Promise<number[]> {
   const row = [ids[0]!];
   while (row.length < guns.length) row.push(await recruit(page, 0, `R${row.length}`));
-  await run(page, `__echo.teleport(44, 6, ${ids[1]!})`);
+  await run(page, `__scrim.teleport(44, 6, ${ids[1]!})`);
   for (const [i, id] of row.entries()) {
     await wieldAt(page, id, guns[i]!, colX(i), HAND_Y, 0);
-    await run(page, `(() => { const sim = __echo.game.sim; if (sim.setSkin) sim.setSkin(${id}, 0); })()`);
+    await run(page, `(() => { const sim = __scrim.game.sim; if (sim.setSkin) sim.setSkin(${id}, 0); })()`);
   }
   return row;
 }
@@ -109,9 +109,9 @@ async function details(page: Page, snap: (n: string) => Promise<void>, family: s
 
 /** The player fires each gun at the courtyard's east wall: the flash, then a tick on (tracers, brass). */
 async function firing(page: Page, snap: (n: string) => Promise<void>, family: string, guns: readonly string[], time: string, out: string): Promise<void> {
-  const me = (await run(page, `__echo.game.localId`)) as number;
+  const me = (await run(page, `__scrim.game.localId`)) as number;
   const sheet = new Sheet(480, 336, 4);
-  await run(page, `__echo.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
+  await run(page, `__scrim.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
   for (const gun of guns) {
     await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
     await hold(page, 0.4);
@@ -132,16 +132,16 @@ async function firing(page: Page, snap: (n: string) => Promise<void>, family: st
 
 /** Each gun whose Alt is a zoom, scoped: the mask round the aim, the camera pushed along it. */
 async function scoped(page: Page, snap: (n: string) => Promise<void>, guns: readonly string[]): Promise<void> {
-  const me = (await run(page, `__echo.game.localId`)) as number;
-  await run(page, `__echo.camera(null)`);
+  const me = (await run(page, `__scrim.game.localId`)) as number;
+  await run(page, `__scrim.camera(null)`);
   for (const gun of guns) {
     if (ARSENAL_ITEMS.find((d) => d.id === gun)?.alt?.kind !== "zoom") continue;
     await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
-    await run(page, `__echo.setAim(${RANGE.aimX + 4}, ${RANGE.aimY})`);
+    await run(page, `__scrim.setAim(${RANGE.aimX + 4}, ${RANGE.aimY})`);
     await hold(page, 0.3);
     await hold(page, 0.1, { buttons: BUTTON_ALT });
     await hold(page, 0.8);
-    const level = (await run(page, `__echo.game.sim.soldier(${me}).scope`)) as number;
+    const level = (await run(page, `__scrim.game.sim.soldier(${me}).scope`)) as number;
     if (level < 1) fail(`${gun}: Alt should scope it`);
     await snap(`scope-${gun}`);
     await fireShots(page, 1);
@@ -153,12 +153,12 @@ async function scoped(page: Page, snap: (n: string) => Promise<void>, guns: read
 
 /** Each gun whose Alt is a toggle: the hands working it (a third and two thirds through), the gun after it, a shot. */
 async function toggles(page: Page, snap: (n: string) => Promise<void>, guns: readonly string[]): Promise<void> {
-  const me = (await run(page, `__echo.game.localId`)) as number;
+  const me = (await run(page, `__scrim.game.localId`)) as number;
   for (const gun of guns) {
     const alt = ARSENAL_ITEMS.find((d) => d.id === gun)?.alt;
     if (alt?.kind !== "toggle") continue;
     await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
-    await run(page, `__echo.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
+    await run(page, `__scrim.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
     await hold(page, 0.3);
     await pin(page, RANGE.x + 0.45, RANGE.y + 0.05, 1.7);
     await snap(`toggle-${gun}-0`);
@@ -171,12 +171,12 @@ async function toggles(page: Page, snap: (n: string) => Promise<void>, guns: rea
       await snap(`toggle-${gun}-2`);
       await hold(page, time / 3 + 0.1);
     } else await hold(page, 0.1);
-    const mode = (await run(page, `__echo.held().instance.mode`)) as number;
+    const mode = (await run(page, `__scrim.held().instance.mode`)) as number;
     if (mode !== 1) fail(`${gun}: Alt should have toggled it (mode ${mode})`);
     await snap(`toggle-${gun}-3`);
     // The HUD names the mode it is in now.
     await hud(page, true);
-    await run(page, `__echo.debugStep(0.05)`);
+    await run(page, `__scrim.debugStep(0.05)`);
     const label = (await run(page, `document.querySelector('[data-ui="weapon-mode"]')?.textContent ?? ""`)) as string;
     if (!label) fail(`${gun}: the HUD should name its mode`);
     await snap(`toggle-${gun}-hud`);
@@ -185,29 +185,29 @@ async function toggles(page: Page, snap: (n: string) => Promise<void>, guns: rea
     await snap(`toggle-${gun}-shot`);
     await hold(page, 0.5);
   }
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
 }
 
 /** The sandbox panel's Give group: open it, give the family's first gun, see it in hand. */
 async function givePanel(page: Page, snap: (n: string) => Promise<void>, guns: readonly string[]): Promise<void> {
-  const me = (await run(page, `__echo.game.localId`)) as number;
+  const me = (await run(page, `__scrim.game.localId`)) as number;
   await hud(page, true);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
   await wieldAt(page, me, "carbine", RANGE.x, RANGE.y, 0);
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `__scrim.debugStep(0.3)`);
   await run(page, `document.querySelector('[data-ui="give"]')?.scrollIntoView({ block: "start" })`);
   await run(page, `document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} })`);
-  await run(page, `__echo.debugStep(0.05)`);
+  await run(page, `__scrim.debugStep(0.05)`);
   await snap("give-panel");
   const gun = guns[Math.min(2, guns.length - 1)]!;
   await page.click(`[data-ui="give"] [data-control="give-${gun}"]`);
-  await stepUntil(page, `__echo.held()?.item === ${js(gun)} && __echo.game.sim.soldier(${me}).drawTimer <= 0`, 2);
-  await run(page, `__echo.debugStep(0.3)`);
-  if ((await run(page, `__echo.held()?.item`)) !== gun) fail(`Give: the ${gun} should be in hand`);
+  await stepUntil(page, `__scrim.held()?.item === ${js(gun)} && __scrim.game.sim.soldier(${me}).drawTimer <= 0`, 2);
+  await run(page, `__scrim.debugStep(0.3)`);
+  if ((await run(page, `__scrim.held()?.item`)) !== gun) fail(`Give: the ${gun} should be in hand`);
   await snap(`give-${gun}`);
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.2)`);
+  await run(page, `__scrim.debugStep(0.2)`);
   await hud(page, false);
 }
 
@@ -216,22 +216,22 @@ export function familyArsenal(family: string, tag: string): Scenario {
   return async (page, snap) => {
     const guns = ARSENAL_ITEMS.filter((d) => d.tags.includes(tag)).map((d) => d.id);
     if (guns.length === 0) fail(`no ${tag} in the arsenal yet`);
-    const out = process.argv[3] ?? "/tmp/echo-strike-shots";
+    const out = process.argv[3] ?? "/tmp/scrim-shots";
     const want = parts();
     const ids = await studio(page, "noon");
-    await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true }); __echo.game.applySettings(); })()`);
+    await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true }); __scrim.game.applySettings(); })()`);
     await lineUp(page, ids, guns);
     await show(page, guns.map((gun, i): Display => ({ model: gun, x: colX(i) + 0.1, y: FLOOR_Y, yaw: 0, lying: true })));
-    await run(page, `__echo.setAim(${colX(guns.length) + 20}, ${HAND_Y})`);
-    await run(page, `__echo.debugStep(0.8)`);
+    await run(page, `__scrim.setAim(${colX(guns.length) + 20}, ${HAND_Y})`);
+    await run(page, `__scrim.debugStep(0.8)`);
     await warmUp(page);
     for (const time of (process.env.FAMILY_TIMES ?? "noon,golden,night").split(",")) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       if (want.has("hand") || want.has("floor")) {
         // The player back in the row (the firing and the Give panel move it).
         await wieldAt(page, ids[0]!, guns[0]!, colX(0), HAND_Y, 0);
-        await run(page, `__echo.setAim(${colX(guns.length) + 20}, ${HAND_Y})`);
-        await run(page, `__echo.debugStep(0.3)`);
+        await run(page, `__scrim.setAim(${colX(guns.length) + 20}, ${HAND_Y})`);
+        await run(page, `__scrim.debugStep(0.3)`);
         await handAndFloor(page, snap, family, guns, time, out);
       }
       if (want.has("detail")) await details(page, snap, family, guns, time, out);
@@ -242,6 +242,6 @@ export function familyArsenal(family: string, tag: string): Scenario {
     if (want.has("give")) await givePanel(page, snap, guns);
     if ((await drawn(page, "floor")) !== guns.length) fail("every gun on the floor should be drawn");
     await stats(page, `arsenal-${family}`, guns.length);
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   };
 }

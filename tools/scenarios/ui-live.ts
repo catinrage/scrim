@@ -27,7 +27,7 @@ const frames = (page: Page, n = 2): Promise<void> =>
 const NAVIGATE = { waitUntil: "commit", timeout: 180_000 } as const;
 
 async function waitReady(page: Page): Promise<void> {
-  await page.waitForFunction("(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false", null, {
+  await page.waitForFunction("(window.__scrim && window.__scrim.ready) || document.getElementById('fatal')?.hidden === false", null, {
     timeout: 120_000,
     polling: 100,
   });
@@ -53,7 +53,7 @@ async function key(page: Page, code: string): Promise<void> {
 }
 
 /** Evaluate `expr` with `g` bound to the game. */
-const game = <T>(page: Page, expr: string): Promise<T> => get<T>(page, `(() => { const g = __echo.game; return ${expr}; })()`);
+const game = <T>(page: Page, expr: string): Promise<T> => get<T>(page, `(() => { const g = __scrim.game; return ${expr}; })()`);
 const ME = "g.sim.soldier(g.localId)";
 const shots = (page: Page) => game<number>(page, `${ME}.shotCount`);
 const tick = (page: Page) => game<number>(page, "g.sim.state.tick");
@@ -72,7 +72,7 @@ async function hold(page: Page, code: string, ms: number): Promise<void> {
 const GAME_SPOT = { x: 420, y: 330 };
 
 async function menus(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { godMode: true, botsAi: false }); g.applySettings(); })()`);
+  await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true, botsAi: false }); g.applySettings(); })()`);
   await page.mouse.move(GAME_SPOT.x, GAME_SPOT.y);
   await frames(page, 3);
 
@@ -128,7 +128,7 @@ async function menus(page: Page, snap: (name: string) => Promise<void>): Promise
   check((await layer(page)) === "none" && (await shots(page)) === n, "Space on Resume resumes without a shot");
 
   // Down, Space on Resume resumes but does not respawn: the key that closed a menu never reaches the game.
-  await run(page, `(() => { const g = __echo.game; const m = ${ME}; m.alive = false; m.hp = 0; m.respawnTimer = g.sim.rules.respawnDelay; })()`);
+  await run(page, `(() => { const g = __scrim.game; const m = ${ME}; m.alive = false; m.hp = 0; m.respawnTimer = g.sim.rules.respawnDelay; })()`);
   await page.waitForTimeout(800);
   await key(page, "Escape");
   await key(page, "Space");
@@ -259,12 +259,12 @@ async function persistence(page: Page, snap: (name: string) => Promise<void>): P
   await key(page, "Escape");
 
   // Garbage in storage: the page still starts, known values are clamped, bad ones dropped.
-  await run(page, `localStorage.setItem("echo-strike:settings:v1", JSON.stringify({ volumeMaster: "loud", viewHeight: 400, hitFlash: 1, soundPings: true }))`);
+  await run(page, `localStorage.setItem("scrim:settings:v1", JSON.stringify({ volumeMaster: "loud", viewHeight: 400, hitFlash: 1, soundPings: true }))`);
   await page.reload(NAVIGATE);
   await waitReady(page);
   const junk = await game<{ master: number; view: number; flash: boolean; pings: boolean }>(page, "({ master: g.settings.volumeMaster, view: g.camera.baseViewHeight, flash: g.settings.hitFlash, pings: g.settings.soundPings })");
   check(junk.master === 0.8 && junk.view === 26 && junk.flash && junk.pings, `stored garbage: defaults kept, the view clamped to 26 (${js(junk)})`);
-  await run(page, `localStorage.setItem("echo-strike:settings:v1", "{not json")`);
+  await run(page, `localStorage.setItem("scrim:settings:v1", "{not json")`);
   await page.reload(NAVIGATE);
   await waitReady(page);
   check((await game<number>(page, "g.camera.baseViewHeight")) === 15, "unreadable storage: the page starts on the defaults");

@@ -26,7 +26,7 @@
  * (like explosion light, it spills). Each body is drawn in its team look's
  * palette row and ring (client/looks/team-looks.ts).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
- * registers __echo.ext.soldier.
+ * registers __scrim.ext.soldier.
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";

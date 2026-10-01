@@ -1,5 +1,5 @@
 /**
- * What the world+light systems drew last frame, for __echo.ext.world.stats()
+ * What the world+light systems drew last frame, for __scrim.ext.world.stats()
  * (the shot scenarios log it as frame stats). Each system writes its fields.
  */
 export const worldStats = {

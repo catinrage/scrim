@@ -2,7 +2,7 @@
  * The ui track's client system: the HUD, menus and panels (ui/game-ui.ts,
  * a DOM overlay in #ui) and the sound pings drawn in the world
  * (systems/hud-pings.ts). The event memory (ui/ui-events.ts) runs without a
- * DOM too, so tests can drive it. Registers __echo.ext.ui.
+ * DOM too, so tests can drive it. Registers __scrim.ext.ui.
  */
 import { GameUi } from "../../ui/game-ui";
 import { UiEvents, type Listener } from "../../ui/ui-events";

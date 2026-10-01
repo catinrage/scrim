@@ -4,7 +4,7 @@
  * four soldiers with their flashlights on (two aimed into where the cloud
  * stands), the floodlight reaching in — with no smoke, with a cloud, and with
  * a cloud carved by eight bullet tunnels and a blast. Alternating rounds,
- * medians (`__echo.ext.perf.bench`, GPU timer queries). Each variant is
+ * medians (`__scrim.ext.perf.bench`, GPU timer queries). Each variant is
  * benched with the light through smoke on and off (`FrameBuilder.smokeLights`
  * false: no light is marked as crossing smoke, the rendering before the
  * round), alternately in one session, so a GPU shared with other runs slows
@@ -27,7 +27,7 @@ const CARVES = [
 ];
 
 const cloud = (carves: unknown[]): string =>
-  `(() => { const a = __echo.ext.areas; a.clear();
+  `(() => { const a = __scrim.ext.areas; a.clear();
     a.add({ x: ${CLOUD.x}, y: ${CLOUD.y}, originX: ${CLOUD.x}, originY: ${CLOUD.y}, age: 5, duration: 600, radius: 3.5, carves: ${JSON.stringify(carves)} }); })()`;
 
 export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
@@ -39,22 +39,22 @@ export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
     await put(page, hawk, CLOUD.x - 4.5, CLOUD.y + 4, -0.6);
     await put(page, viper!, CLOUD.x + 6.5, CLOUD.y - 0.5, Math.PI);
     await put(page, cobra, CLOUD.x + 5, CLOUD.y + 4.5, Math.PI + 0.5);
-    await run(page, `(() => { for (const s of __echo.game.sim.state.soldiers) { s.flashlight = true; s.hp = 1e5; } __echo.setAim(${CLOUD.x + 6}, ${CLOUD.y}); })()`);
+    await run(page, `(() => { for (const s of __scrim.game.sim.state.soldiers) { s.flashlight = true; s.hp = 1e5; } __scrim.setAim(${CLOUD.x + 6}, ${CLOUD.y}); })()`);
     await hold(page, 0.3);
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: ${CLOUD.x}, y: ${CLOUD.y - 1.5}, viewHeight: 15 }); document.getElementById("ui").style.visibility = "hidden"; })()`);
+    await run(page, `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); __scrim.camera({ x: ${CLOUD.x}, y: ${CLOUD.y - 1.5}, viewHeight: 15 }); document.getElementById("ui").style.visibility = "hidden"; })()`);
     await warmUp(page);
     const variants: Record<string, string> = {
-      "no-smoke": "__echo.ext.areas.clear()",
+      "no-smoke": "__scrim.ext.areas.clear()",
       cloud: cloud([]),
       "cloud-carved": cloud(CARVES),
     };
     for (const [name, setup] of Object.entries(variants)) {
       await run(page, setup);
-      await run(page, "__echo.game.render()");
+      await run(page, "__scrim.game.render()");
       await snap(name);
     }
-    await run(page, "__echo.ext.perf.settle(6000)");
+    await run(page, "__scrim.ext.perf.settle(6000)");
     const rounds = Number(process.env.SMOKE_LIGHTS_PERF_ROUNDS ?? 5);
     const results: Record<string, Record<string, number[]>> = {};
     const runs = Object.entries(variants).flatMap(([name, setup]) => [
@@ -64,9 +64,9 @@ export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
     for (let r = 0; r < rounds; r++) {
       for (const [name, setup, on] of runs) {
         await run(page, setup);
-        await run(page, `__echo.game.builder.smokeLights = ${on}`);
-        const lights = JSON.parse((await run(page, `(() => { __echo.game.render(); const l = __echo.game.builder.lightViews; return JSON.stringify([l.length, l.filter((v) => v.smokeMask).length]); })()`)) as string) as [number, number];
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
+        await run(page, `__scrim.game.builder.smokeLights = ${on}`);
+        const lights = JSON.parse((await run(page, `(() => { __scrim.game.render(); const l = __scrim.game.builder.lightViews; return JSON.stringify([l.length, l.filter((v) => v.smokeMask).length]); })()`)) as string) as [number, number];
+        const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(120).then(JSON.stringify)`)) as string) as {
           gpu: { median: number; medians: Record<string, number> } | null;
         };
         if (!b.gpu) {
@@ -77,7 +77,7 @@ export const SMOKE_LIGHT_PERF_SCENARIOS: Scenarios = {
         (into.total ??= []).push(b.gpu.median);
         for (const [pass, ms] of Object.entries(b.gpu.medians)) (into[pass] ??= []).push(ms);
         if (r === 0) console.log(`[smoke-lights-perf] ${name}: ${lights[0]} lights, ${lights[1]} crossing smoke`);
-        await run(page, "__echo.game.builder.smokeLights = true");
+        await run(page, "__scrim.game.builder.smokeLights = true");
       }
     }
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;

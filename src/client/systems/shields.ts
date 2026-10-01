@@ -9,7 +9,7 @@
  * of pale dust; a shield that breaks bursts into shards.
  *
  * A soldier the fog of war hides (the soldiers system's rule: friends always,
- * enemies eye to eye) hides his shield too. `__echo.ext.shields.stats()`.
+ * enemies eye to eye) hides his shield too. `__scrim.ext.shields.stats()`.
  */
 import type { SimEventMap } from "../../sim/events";
 import { eyeHeight } from "../../sim/stance";

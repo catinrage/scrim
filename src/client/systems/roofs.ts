@@ -2,7 +2,7 @@
  * The roof layer (overhead round, docs/tracks/overhead.md): every covered tile's roof — it stops the rain and
  * throws a shadow — drawn faintly over what is under it (render/glsl/entity-roof.ts), one quad per rectangle of
  * roof in view (client/overhead.ts roofRects), in the overhead layer: after the particles under it. Nothing on a
- * map without roofs. `__echo.ext.overhead`: the layer on or off (the perf A/B: off draws every canopy in the old
+ * map without roofs. `__scrim.ext.overhead`: the layer on or off (the perf A/B: off draws every canopy in the old
  * order too), its rectangles, what the last frame drew.
  */
 import type { GameMap } from "../../sim/game-map";

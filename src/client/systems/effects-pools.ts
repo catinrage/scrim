@@ -129,7 +129,7 @@ export class Pools {
     this.list.length = 0;
   }
 
-  /** Bodies followed, pools spreading, and where those are (debug: `__echo.ext.effects.stats().bleeding`). */
+  /** Bodies followed, pools spreading, and where those are (debug: `__scrim.ext.effects.stats().bleeding`). */
   get counts(): { bleeding: number; spreading: number; pools: { x: number; y: number; radius: number }[] } {
     const pools = this.list.flatMap((t) => (t.bleed.live && t.bleed.live.radius > 0 ? [{ x: t.bleed.live.x, y: t.bleed.live.y, radius: t.bleed.live.radius }] : []));
     return { bleeding: this.list.length, spreading: pools.length, pools };

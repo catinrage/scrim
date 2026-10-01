@@ -8,7 +8,7 @@
  * what they are now (per-frame particles, lights, haze); an area is never
  * hidden by the fog of war (as smoke never is; its light never is).
  *
- * Debug (`__echo.ext.areas`, for scenarios and the console): `add(o)` puts an
+ * Debug (`__scrim.ext.areas`, for scenarios and the console): `add(o)` puts an
  * area straight into the world as it would be `o.age` s after it started (a
  * sandbox action, as a debug teleport is: no events but the world's), `start`
  * starts one as play does (its events), `clear(def?)` ends them (all, or one
@@ -28,7 +28,7 @@ import { drawFire, scorchFire, stepFire } from "./area-fire";
 import { drawFlare, stepFlare } from "./area-flare";
 import { drawGas } from "./area-gas";
 
-/** What `__echo.ext.areas.add` takes: where, which definition (default: a smoke cloud), whose, and any of the record's fields. */
+/** What `__scrim.ext.areas.add` takes: where, which definition (default: a smoke cloud), whose, and any of the record's fields. */
 export interface AreaSpec extends AreaFields {
   readonly x: number;
   readonly y: number;

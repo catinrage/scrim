@@ -38,7 +38,7 @@ async function explain(script: Script, expected: string, actual: string): Promis
     for (let k = full; k >= 0 && /^\d+ [SO] /.test(want[k]!); k--) block.unshift(want[k]!);
     if (block.length > 0) out.push("the whole view last recorded before it:", ...block.map((l) => `    ${l}`));
   }
-  const file = `${tmpdir()}/echo-strike-golden/${script.name}.log`;
+  const file = `${tmpdir()}/scrim-golden/${script.name}.log`;
   await Bun.write(file, actual);
   out.push(`new log: ${file} (diff it with ${logPath(script.name)})`);
   return out.join("\n");

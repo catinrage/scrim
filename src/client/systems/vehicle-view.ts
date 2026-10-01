@@ -29,7 +29,7 @@ export function vehicleViewSystem(): ClientSystem {
   return {
     name: "vehicle-view",
     attach(ctx) {
-      // `__echo.ext.vehicles`: every vehicle (id, definition, where, hit points, who is aboard), what the local player
+      // `__scrim.ext.vehicles`: every vehicle (id, definition, where, hit points, who is aboard), what the local player
       // rides, and a blow of `damage` straight onto one (a `crush`: no armour, no scale — the shot scenarios' way to
       // show its damage states).
       registerDebug("vehicles", {

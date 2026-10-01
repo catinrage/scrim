@@ -16,7 +16,7 @@
  *   broken at the two faces) and a carbine's burst the same way (its tracers,
  *   the rounds' two legs).
  * - `portal-perf`: the GPU cost with both windows on screen (the frame's
- *   passes timed, `__echo.ext.perf`), against the same frame with the windows
+ *   passes timed, `__scrim.ext.perf`), against the same frame with the windows
  *   not asked for.
  */
 import type { Page } from "playwright-core";
@@ -35,29 +35,29 @@ export const SPOTS = {
 
 /** The linked pairs the page sees (its debug helper). */
 export const pairs = async (page: Page): Promise<{ from: number; to: number; end: number; x: number; y: number; nx: number; ny: number }[]> =>
-  JSON.parse((await run(page, "JSON.stringify(__echo.ext.portals.pairs())")) as string);
+  JSON.parse((await run(page, "JSON.stringify(__scrim.ext.portals.pairs())")) as string);
 
 /** Fire a portal of `end` (0 Fire, 1 Alt) from `from` at `at`: the player stands there, aims, pulls once, and the bolt flies. */
 export async function firePortal(page: Page, end: number, from: { x: number; y: number }, at: { x: number; y: number }, flight = 0.4): Promise<void> {
-  await run(page, `(() => { __echo.teleport(${from.x}, ${from.y}); __echo.setAim(${at.x}, ${at.y}); })()`);
+  await run(page, `(() => { __scrim.teleport(${from.x}, ${from.y}); __scrim.setAim(${at.x}, ${at.y}); })()`);
   await hold(page, 1 / 64, { buttons: end === 0 ? FIRE : ALT });
   await hold(page, flight, { buttons: 0 });
 }
 
 /** The portal gun in hand, drawn and charged. */
-export const portalGun = (page: Page): Promise<unknown> => run(page, `void __echo.arm("portal-gun")`);
+export const portalGun = (page: Page): Promise<unknown> => run(page, `void __scrim.arm("portal-gun")`);
 
 /** How many `transit`s (by what went through) the page's sim has logged since `mark()`. */
-const TRANSITS = `(() => { const g = __echo.game; if (!g.__transits) { g.__transits = []; g.sim.events.on("transit", (e) => g.__transits.push(e.what)); } return g.__transits; })()`;
+const TRANSITS = `(() => { const g = __scrim.game; if (!g.__transits) { g.__transits = []; g.sim.events.on("transit", (e) => g.__transits.push(e.what)); } return g.__transits; })()`;
 const transits = async (page: Page): Promise<string[]> => JSON.parse((await run(page, `JSON.stringify(${TRANSITS})`)) as string);
 
 /** Viper (the first bot): its id. */
-const viperId = (page: Page): Promise<number> => run(page, "__echo.game.sim.state.soldiers.find((s) => s.isBot).id") as Promise<number>;
+const viperId = (page: Page): Promise<number> => run(page, "__scrim.game.sim.state.soldiers.find((s) => s.isBot).id") as Promise<number>;
 
 /** Both portals of the scenario's pair, fired by the player. */
 async function openPair(page: Page, snap: ((name: string) => Promise<void>) | null): Promise<void> {
   await portalGun(page);
-  await run(page, `(() => { __echo.teleport(${SPOTS.blueFrom.x}, ${SPOTS.blueFrom.y}); __echo.setAim(${SPOTS.blueAt.x}, ${SPOTS.blueAt.y}); ${snap ? `__echo.camera({ x: 19, y: 22.5, viewHeight: 11 });` : ""} })()`);
+  await run(page, `(() => { __scrim.teleport(${SPOTS.blueFrom.x}, ${SPOTS.blueFrom.y}); __scrim.setAim(${SPOTS.blueAt.x}, ${SPOTS.blueAt.y}); ${snap ? `__scrim.camera({ x: 19, y: 22.5, viewHeight: 11 });` : ""} })()`);
   await hold(page, 1 / 64, { buttons: FIRE });
   await hold(page, 2 / 64, { buttons: 0 });
   if (snap) await snap("blue-bolt");
@@ -73,9 +73,9 @@ async function openPair(page: Page, snap: ((name: string) => Promise<void>) | nu
 
 /** The frame with both windows: the camera between the two ends. */
 async function bothWindows(page: Page, snap: (name: string) => Promise<void>, name: string): Promise<void> {
-  await run(page, `(() => { __echo.teleport(18.5, 21.5); __echo.setAim(20.5, 26); __echo.camera({ x: 16.5, y: 20.5, viewHeight: 15 }); })()`);
+  await run(page, `(() => { __scrim.teleport(18.5, 21.5); __scrim.setAim(20.5, 26); __scrim.camera({ x: 16.5, y: 20.5, viewHeight: 15 }); })()`);
   await hold(page, 0.3);
-  const windows = (await run(page, "__echo.ext.portals.stats().windows")) as number;
+  const windows = (await run(page, "__scrim.ext.portals.stats().windows")) as number;
   console.log(`[portal] ${name}: windows asked for ${windows}`);
   if (windows < 2) fail(`expected both windows on screen, saw ${windows}`);
   await snap(name);
@@ -83,7 +83,7 @@ async function bothWindows(page: Page, snap: (name: string) => Promise<void>, na
 
 /** Walk into blue (south, into its face) and out of orange: the frames before, at the passage and after. */
 async function walkThrough(page: Page, snap: (name: string) => Promise<void>, tag: string): Promise<void> {
-  await run(page, `(() => { __echo.camera(null); __echo.teleport(20.5, 24.6); __echo.setAim(20.5, 30); })()`);
+  await run(page, `(() => { __scrim.camera(null); __scrim.teleport(20.5, 24.6); __scrim.setAim(20.5, 30); })()`);
   await hold(page, 0.4);
   const before = (await transits(page)).filter((w) => w === "soldier").length;
   await hold(page, 0.18, { moveY: 1 });
@@ -92,12 +92,12 @@ async function walkThrough(page: Page, snap: (name: string) => Promise<void>, ta
   await snap(`${tag}walk-through`);
   await hold(page, 0.3, { moveY: 1 });
   await snap(`${tag}walk-out`);
-  const me = JSON.parse((await run(page, "JSON.stringify(__echo.soldier())")) as string) as { x: number; y: number };
+  const me = JSON.parse((await run(page, "JSON.stringify(__scrim.soldier())")) as string) as { x: number; y: number };
   console.log(`[portal] ${tag}walked through: now at ${me.x.toFixed(2)}, ${me.y.toFixed(2)}`);
   if ((await transits(page)).filter((w) => w === "soldier").length <= before || me.x < 12.2 || me.y > 20) fail("the player did not come out of orange");
 }
 
-/** A GPU bench's result (`__echo.ext.perf.bench`): the frame's median and each pass's (ms), or none without a timer. */
+/** A GPU bench's result (`__scrim.ext.perf.bench`): the frame's median and each pass's (ms), or none without a timer. */
 interface Bench {
   wall: { median: number };
   gpu: { median: number; medians: Record<string, number> } | null;
@@ -111,17 +111,17 @@ async function perf(page: Page, snap: (name: string) => Promise<void>): Promise<
   await still(page, "golden");
   await warmUp(page);
   await openPair(page, null);
-  await run(page, `(() => { __echo.teleport(18.5, 21.5); __echo.setAim(20.5, 26); __echo.camera({ x: 16.5, y: 20.5, viewHeight: 15 }); })()`);
+  await run(page, `(() => { __scrim.teleport(18.5, 21.5); __scrim.setAim(20.5, 26); __scrim.camera({ x: 16.5, y: 20.5, viewHeight: 15 }); })()`);
   await hold(page, 0.3);
   await snap("perf-frame");
-  await run(page, "__echo.ext.perf.settle(3000)");
+  await run(page, "__scrim.ext.perf.settle(3000)");
   const rounds = Number(process.env.PORTAL_PERF_ROUNDS ?? 4);
   const out: Record<string, number[]> = { offWall: [], onWall: [], offTotal: [], onTotal: [], portals: [], windows: [], scene: [] };
   const passes: Record<string, Record<string, number>> = {};
   for (let r = 0; r < rounds; r++) {
     for (const on of [false, true]) {
-      await run(page, `(() => { __echo.ext.portals.windows(${on}); for (let i = 0; i < 4; i++) __echo.game.advance(1 / 60, false); })()`);
-      const b = JSON.parse((await run(page, "__echo.ext.perf.bench(120).then(JSON.stringify)")) as string) as Bench;
+      await run(page, `(() => { __scrim.ext.portals.windows(${on}); for (let i = 0; i < 4; i++) __scrim.game.advance(1 / 60, false); })()`);
+      const b = JSON.parse((await run(page, "__scrim.ext.perf.bench(120).then(JSON.stringify)")) as string) as Bench;
       if (!b.gpu) {
         console.log("[portal] no GPU timer: nothing to measure");
         return;
@@ -135,7 +135,7 @@ async function perf(page: Page, snap: (name: string) => Promise<void>): Promise<
       out.scene!.push(b.gpu.medians.scene ?? 0);
     }
   }
-  await run(page, "__echo.ext.portals.windows(true)");
+  await run(page, "__scrim.ext.portals.windows(true)");
   const med = (xs: number[]): number => Math.round(([...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0) * 1000) / 1000;
   console.log(`[portal] GPU (medians of ${rounds} rounds, ms): ${js(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, med(v)])))}`);
   console.log(`[portal] the last round's passes (ms): ${js(passes)}`);
@@ -151,7 +151,7 @@ async function through(page: Page, snap: (name: string) => Promise<void>): Promi
   await warmUp(page);
   await transits(page);
   await openPair(page, null);
-  await run(page, `(() => { void __echo.arm("rpg7"); __echo.teleport(20.5, 20.5); __echo.setAim(20.5, 27.5); __echo.camera({ x: 16.5, y: 20.5, viewHeight: 16 }); })()`);
+  await run(page, `(() => { void __scrim.arm("rpg7"); __scrim.teleport(20.5, 20.5); __scrim.setAim(20.5, 27.5); __scrim.camera({ x: 16.5, y: 20.5, viewHeight: 16 }); })()`);
   await hold(page, 1.6);
   const r0 = (await transits(page)).filter((w) => w === "projectile").length;
   await hold(page, 1 / 64, { buttons: FIRE });
@@ -163,7 +163,7 @@ async function through(page: Page, snap: (name: string) => Promise<void>): Promi
   await snap("rpg-trails");
   await hold(page, 3, { buttons: 0 });
   // A burst the same way.
-  await run(page, `(() => { void __echo.arm("carbine", { mag: 30, reserve: 90 }); __echo.teleport(20.5, 21.5); __echo.setAim(20.5, 27.5); })()`);
+  await run(page, `(() => { void __scrim.arm("carbine", { mag: 30, reserve: 90 }); __scrim.teleport(20.5, 21.5); __scrim.setAim(20.5, 27.5); })()`);
   await hold(page, 0.9);
   await hold(page, 0.16, { buttons: FIRE });
   await snap("burst-through");
@@ -177,65 +177,65 @@ export const PORTAL_SCENARIOS: Scenarios = {
   "portal-through": through,
   async portal(page, snap) {
     await still(page, "golden");
-    await run(page, `(() => { const g = __echo.game; g.settings.fogOfWar = true; g.applySettings(); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.fogOfWar = true; g.applySettings(); })()`);
     await warmUp(page);
     await transits(page);
     await openPair(page, snap);
     // Viper by orange, in its window: seen through blue's.
     const viper = await viperId(page);
-    await run(page, `__echo.teleport(${SPOTS.viper.x}, ${SPOTS.viper.y}, ${viper})`);
+    await run(page, `__scrim.teleport(${SPOTS.viper.x}, ${SPOTS.viper.y}, ${viper})`);
     await bothWindows(page, snap, "windows");
-    const seen = (await run(page, `__echo.game.visibility.canSeeSoldier(${SPOTS.viper.x}, ${SPOTS.viper.y})`)) as boolean;
+    const seen = (await run(page, `__scrim.game.visibility.canSeeSoldier(${SPOTS.viper.x}, ${SPOTS.viper.y})`)) as boolean;
     console.log(`[portal] Viper seen through the window: ${seen}`);
     if (!seen) fail("Viper, in orange's window, is not seen through blue's");
-    await run(page, `(() => { __echo.teleport(20.5, 23.2); __echo.setAim(20.5, 27); __echo.camera({ x: 20.5, y: 24.2, viewHeight: 7.5 }); })()`);
+    await run(page, `(() => { __scrim.teleport(20.5, 23.2); __scrim.setAim(20.5, 27); __scrim.camera({ x: 20.5, y: 24.2, viewHeight: 7.5 }); })()`);
     await hold(page, 1 / 64);
     await snap("blue-window-close");
-    await run(page, `(() => { __echo.teleport(16.8, 14.5); __echo.camera({ x: 14.5, y: 14.5, viewHeight: 7.5 }); })()`);
+    await run(page, `(() => { __scrim.teleport(16.8, 14.5); __scrim.camera({ x: 14.5, y: 14.5, viewHeight: 7.5 }); })()`);
     await hold(page, 1 / 64);
     await snap("orange-window-close");
     // A round into blue: out of orange, into Viper.
-    await run(page, `(() => { __echo.game.settings.godMode = true; __echo.game.applySettings(); void __echo.arm("carbine", { mag: 30, reserve: 90 }); __echo.teleport(20.5, 24.4); __echo.setAim(20.5, 29); __echo.camera({ x: 16.5, y: 20, viewHeight: 15 }); })()`);
+    await run(page, `(() => { __scrim.game.settings.godMode = true; __scrim.game.applySettings(); void __scrim.arm("carbine", { mag: 30, reserve: 90 }); __scrim.teleport(20.5, 24.4); __scrim.setAim(20.5, 29); __scrim.camera({ x: 16.5, y: 20, viewHeight: 15 }); })()`);
     await hold(page, 0.9);
-    const hits0 = (await run(page, `__echo.game.sim.state.soldiers.find((s) => s.id === ${viper}).hp`)) as number;
+    const hits0 = (await run(page, `__scrim.game.sim.state.soldiers.find((s) => s.id === ${viper}).hp`)) as number;
     await hold(page, 1 / 64, { buttons: FIRE });
     await hold(page, 2 / 64, { buttons: 0 });
     await snap("round-through");
     await hold(page, 0.15);
-    const hp = (await run(page, `__echo.game.sim.state.soldiers.find((s) => s.id === ${viper}).hp`)) as number;
+    const hp = (await run(page, `__scrim.game.sim.state.soldiers.find((s) => s.id === ${viper}).hp`)) as number;
     console.log(`[portal] Viper's hp: ${hits0} → ${hp}`);
     if (!(hp < hits0)) fail("the round into blue did not strike Viper by orange");
     // An HE into blue: out of orange, off by the block.
-    await run(page, `(() => { __echo.teleport(59.5, 17.5, ${viper}); void __echo.arm("he"); __echo.teleport(20.5, 23.8); __echo.setAim(20.5, 29.5); })()`);
+    await run(page, `(() => { __scrim.teleport(59.5, 17.5, ${viper}); void __scrim.arm("he"); __scrim.teleport(20.5, 23.8); __scrim.setAim(20.5, 29.5); })()`);
     await hold(page, 0.5);
     const g0 = (await transits(page)).filter((w) => w === "projectile").length;
     await hold(page, 0.4, { buttons: FIRE });
     await hold(page, 1 / 64, { buttons: 0 });
     await stepUntil(page, `${TRANSITS}.filter((w) => w === "projectile").length > ${g0}`, 1.2);
-    await run(page, `__echo.camera({ x: 14.5, y: 15.5, viewHeight: 10 })`);
+    await run(page, `__scrim.camera({ x: 14.5, y: 15.5, viewHeight: 10 })`);
     await hold(page, 3 / 64);
     await snap("grenade-through");
     if ((await transits(page)).filter((w) => w === "projectile").length <= g0) fail("the grenade did not go through");
-    await stepUntil(page, "(__echo.ext.effects.stats().events.explode || 0) > 0", 2);
+    await stepUntil(page, "(__scrim.ext.effects.stats().events.explode || 0) > 0", 2);
     await hold(page, 3 / 64);
     await snap("grenade-blast");
     await hold(page, 1.5);
     // A bolt fizzling on the crate stack at (15, 13).
     await portalGun(page);
-    await run(page, `(() => { __echo.camera({ x: 16, y: 13, viewHeight: 7 }); __echo.teleport(18.5, 13.5); __echo.setAim(15.2, 13.5); })()`);
+    await run(page, `(() => { __scrim.camera({ x: 16, y: 13, viewHeight: 7 }); __scrim.teleport(18.5, 13.5); __scrim.setAim(15.2, 13.5); })()`);
     await hold(page, 0.3);
     await hold(page, 1 / 64, { buttons: FIRE });
     await hold(page, 4 / 64);
     await snap("fizzle");
     await hold(page, 6 / 64);
     await snap("fizzle-after");
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
     await walkThrough(page, snap, "");
     // Night.
-    await run(page, `__echo.timeOfDay("night")`);
+    await run(page, `__scrim.timeOfDay("night")`);
     await hold(page, 0.2);
     await bothWindows(page, snap, "night-windows");
-    await run(page, `(() => { __echo.teleport(20.5, 23.2); __echo.setAim(20.5, 27); __echo.camera({ x: 20.5, y: 24.2, viewHeight: 7.5 }); })()`);
+    await run(page, `(() => { __scrim.teleport(20.5, 23.2); __scrim.setAim(20.5, 27); __scrim.camera({ x: 20.5, y: 24.2, viewHeight: 7.5 }); })()`);
     await hold(page, 1 / 64);
     await snap("night-blue-window-close");
     await walkThrough(page, snap, "night-");

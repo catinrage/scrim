@@ -35,7 +35,7 @@ export interface Clip {
 export async function play(page: Page, seconds: number, script = ""): Promise<Clip> {
   const clip = (await page.evaluate(
     `new Promise((resolve, reject) => {
-      const g = __echo.game;
+      const g = __scrim.game;
       const manual = new URLSearchParams(location.search).has("manual");
       let t = 0, frames = 0, worst = 0, last = performance.now();
       const frame = (now) => {
@@ -68,33 +68,33 @@ export async function play(page: Page, seconds: number, script = ""): Promise<Cl
 export async function stage(page: Page, o: { time: string | number; ai?: boolean; keepBots?: number; fog?: boolean; god?: boolean }): Promise<number[]> {
   await run(
     page,
-    `(() => { const g = __echo.game;
+    `(() => { const g = __scrim.game;
       const bots = g.sim.state.soldiers.filter((s) => s.isBot);
       for (const b of bots.slice(${o.keepBots ?? 0})) g.sim.removeSoldier(b.id);
       Object.assign(g.settings, { botsAi: ${o.ai ?? true}, botsFire: true, fogOfWar: ${o.fog ?? true}, godMode: ${o.god ?? false}, slowMotion: 1 });
-      g.applySettings(); __echo.timeOfDay(${js(o.time)}); __echo.camera(null); __echo.setAim(null); })()`,
+      g.applySettings(); __scrim.timeOfDay(${js(o.time)}); __scrim.camera(null); __scrim.setAim(null); })()`,
   );
-  return (await run(page, `__echo.game.sim.state.soldiers.map((s) => s.id)`)) as number[];
+  return (await run(page, `__scrim.game.sim.state.soldiers.map((s) => s.id)`)) as number[];
 }
 
 /** Put soldier `id` at (x, y) aiming at `aim` (radians) with `weapon` drawn and loaded, standing still. */
 export async function put(page: Page, id: number, x: number, y: number, aim: number, weapon = "carbine"): Promise<void> {
   await run(
     page,
-    `(() => { const s = __echo.game.sim.soldier(${id}); __echo.arm(${js(weapon)}, { reserve: 90 }, ${id}); s.aim = ${aim}; s.hp = 100;
-      __echo.teleport(${x}, ${y}, ${id}); })()`,
+    `(() => { const s = __scrim.game.sim.soldier(${id}); __scrim.arm(${js(weapon)}, { reserve: 90 }, ${id}); s.aim = ${aim}; s.hp = 100;
+      __scrim.teleport(${x}, ${y}, ${id}); })()`,
   );
 }
 
 /** Add a bot (team 0 or 1) with a primary weapon; returns its id. */
 export async function recruit(page: Page, team: 0 | 1, name: string, primary = "carbine"): Promise<number> {
-  return (await run(page, `__echo.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, primary: ${js(primary)} }).id`)) as number;
+  return (await run(page, `__scrim.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, primary: ${js(primary)} }).id`)) as number;
 }
 
 /** A still of what the camera sees now, with the camera pinned (x, y, view height) or following (null). */
 export async function frameAt(page: Page, snap: (n: string) => Promise<void>, label: string, at: [number, number, number] | null): Promise<void> {
-  await run(page, at ? `__echo.camera(${js({ x: at[0], y: at[1], viewHeight: at[2] })})` : "__echo.camera(null)");
-  await run(page, "__echo.game.render()");
+  await run(page, at ? `__scrim.camera(${js({ x: at[0], y: at[1], viewHeight: at[2] })})` : "__scrim.camera(null)");
+  await run(page, "__scrim.game.render()");
   await snap(label);
 }
 
@@ -102,7 +102,7 @@ export async function frameAt(page: Page, snap: (n: string) => Promise<void>, la
 export async function brightness(page: Page, rect: [number, number, number, number] = [0, 0, 1, 1]): Promise<number> {
   return (await run(
     page,
-    `(() => { const g = __echo.game; g.render(); const c = document.getElementById("view"); const w = 128, h = 72;
+    `(() => { const g = __scrim.game; g.render(); const c = document.getElementById("view"); const w = 128, h = 72;
       const k = document.createElement("canvas"); k.width = w; k.height = h; const x = k.getContext("2d");
       x.drawImage(c, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data; const [x0, y0, x1, y1] = ${js(rect)};
       let s = 0, n = 0;
@@ -118,7 +118,7 @@ export async function countEvents(page: Page, types: readonly string[]): Promise
     page,
     `(() => { window.__sig = window.__sig || {}; window.__sigOff = window.__sigOff || [];
       for (const off of window.__sigOff) off(); window.__sigOff = [];
-      for (const t of ${js(types)}) { window.__sig[t] = 0; window.__sigOff.push(__echo.game.sim.events.on(t, () => window.__sig[t]++)); } })()`,
+      for (const t of ${js(types)}) { window.__sig[t] = 0; window.__sigOff.push(__scrim.game.sim.events.on(t, () => window.__sig[t]++)); } })()`,
   );
 }
 

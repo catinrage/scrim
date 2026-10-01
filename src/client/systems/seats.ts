@@ -4,7 +4,7 @@
  * well up and leans far toward the aim, so a point a hundred and more metres off can be picked with the mouse — and it
  * eases back to the settings' view when the player leaves. The camera's height rises with the view, so the world keeps
  * its perspective — but the eye does not see farther for it (`boundEye`: the targeting view shows only what the crew
- * sees in play, and the team's marks). Registers `__echo.ext.seats` (`seated()`: what the local player mans).
+ * sees in play, and the team's marks). Registers `__scrim.ext.seats` (`seated()`: what the local player mans).
  */
 import { seatWeapon } from "../../sim/seats/seats";
 import type { EmplacementEntity } from "../../sim/seats/types";
