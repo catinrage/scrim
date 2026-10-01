@@ -37,7 +37,7 @@ import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
 import { partDepth, SceneTrace } from "./scene-trace";
-import { GlErrorLog, PassErrors, type GlErrorEntry } from "./gl-errors";
+import { ContextLostError, GlErrorLog, PassErrors, type GlErrorEntry } from "./gl-errors";
 import { ProgramProbe } from "./program-probe";
 import { BLOOM_LEVELS, BloomChain } from "./bloom";
 import { createParticleStream, drawParticles, uploadParticles, type ParticleStream } from "./particle-streams";
@@ -268,9 +268,13 @@ export class Renderer {
 
   /**
    * Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. Throws a
-   * ProgramFailedError (render/program-builds.ts) when a program the game cannot draw without failed to build or to draw.
+   * ProgramFailedError (render/program-builds.ts) when a program the game cannot draw without failed to build or to
+   * draw, and a ContextLostError (render/gl-errors.ts) once the context is lost.
    */
   pump(): void {
+    // A lost context answers nothing from now on: the game stops on the loss itself (client/game.ts haltOn), not on
+    // whatever fails next. (Asked of the context's own state: no round trip.)
+    if (this.gl.isContextLost()) throw new ContextLostError();
     this.programs.pump();
   }
 
@@ -287,10 +291,15 @@ export class Renderer {
   /**
    * The GL errors raised so far (the boot report's; the tools fail on any): reads what any call raised since the last
    * read — a round trip to the GPU process, so for the report and the tools, never per frame — and returns the log.
-   * `?gldebug=1` names the pass that raised each. Throws a ContextLostError on a lost context.
+   * `?gldebug=1` names the pass that raised each. (On a lost context there is nothing more to read: what was logged
+   * before it stands.)
    */
   glErrors(): readonly GlErrorEntry[] {
-    this.errors.check(this.passErrors.enabled ? "outside the frame's passes" : "a frame (?gldebug=1 names the pass)");
+    try {
+      this.errors.check(this.passErrors.enabled ? "outside the frame's passes" : "a frame (?gldebug=1 names the pass)");
+    } catch (err) {
+      if (!(err instanceof ContextLostError)) throw err;
+    }
     return this.errors.list();
   }
 

@@ -12,8 +12,10 @@ import { Game } from "./client/game";
 import { registerPerfDebug } from "./client/perf-debug";
 import { optionsFromQuery } from "./client/url-options";
 import { Renderer } from "./render/renderer";
+import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
+import { fatalView, showFatalScreen } from "./ui/fatal-screen";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 
@@ -25,12 +27,14 @@ declare global {
   }
 }
 
-function showFatal(message: string): void {
-  const el = document.getElementById("fatal");
-  if (el) {
-    el.textContent = message;
-    el.hidden = false;
-  }
+/** What the page stopped on (the first: the error screen keeps it), null while it runs. */
+let fatalMessage: string | null = null;
+
+/** The error screen (ui/fatal-screen.ts), over everything: `message`, and `cause`, the error the page stopped on. */
+function showFatal(message: string, cause?: unknown): void {
+  if (fatalMessage !== null) return;
+  fatalMessage = message;
+  showFatalScreen(document.getElementById("fatal"), fatalView(message, cause));
   document.getElementById("loading")?.setAttribute("hidden", "");
   console.error(message);
 }
@@ -69,7 +73,7 @@ async function boot(): Promise<void> {
     const guard = { glDebug: params.get("gldebug") === "1", probe: params.get("glprobe") === "1" };
     renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), ...programSet, ...guard }));
   } catch (err) {
-    showFatal(err instanceof Error ? err.message : String(err));
+    showFatal(err instanceof Error ? err.message : String(err), err);
     return;
   }
   const r = renderer;
@@ -120,8 +124,10 @@ async function boot(): Promise<void> {
   registerPerfDebug(game, r);
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
-    // No restore path (the renderer's programs and targets would all need rebuilding): stop the game for good.
-    game.halt("The graphics context was lost (the GPU may have been reset). Please reload the page.");
+    // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
+    // the error screen's "The graphics context was lost". (No preventDefault: the browser is not asked to restore the
+    // context. The frame under way may have seen the loss first — Renderer.pump — and stopped the game already.)
+    game.haltOn(new ContextLostError());
   });
   canvas.focus({ preventScroll: true });
   if (manual) {
@@ -139,7 +145,7 @@ async function boot(): Promise<void> {
           }
         }
       } catch (err) {
-        game.halt(err instanceof Error ? err.message : String(err));
+        game.haltOn(err);
         return;
       }
       requestAnimationFrame(poll);
@@ -151,5 +157,5 @@ async function boot(): Promise<void> {
 }
 
 boot().catch((err: unknown) => {
-  showFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+  showFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err), err);
 });
