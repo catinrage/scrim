@@ -50,6 +50,7 @@ import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
 import { PING_DEFS } from "./pings";
 import { CRYO_ITEMS, CRYO_PROJECTILES } from "./cryo";
+import { HEIST_ITEMS } from "./heist";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -146,6 +147,9 @@ PROJECTILES.add(...CRYO_PROJECTILES);
 // appended (team pings, content/pings.ts)
 /** The kinds of ping: the plain ping, the wheel's five, "Enemy spotted" and "Item here" (sim/pings.ts; `Command.ping` names one by its index). */
 export const PINGS = new Registry<PingDef>("ping").add(...PING_DEFS);
+
+// appended (Heist, content/heist.ts): the thief's lockpick, the guard's keys
+ITEMS.add(...HEIST_ITEMS);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS] as const;
