@@ -39,6 +39,7 @@ import { Emitter, type EventStamp } from "../core/events";
 import type { SimEvent, SimEventMap, SimEventType } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
+import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepStatuses } from "./damage/status-phase";
 import { createHooks, type SimHooks } from "./hooks";
 import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
@@ -142,9 +143,9 @@ export class Sim implements SimContext {
   readonly events = new Emitter<SimEventMap>(() => this.nextStamp());
   /** Every event of the last step, in emission order (tests; a recorder or a server listens: `events.onAny`, with each event's stamp). */
   readonly log: SimEvent[] = [];
-  readonly seed: number;
-  /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
-  readonly modeOptions: ModeOptions;
+  /** The seed it was made with, and the mode's knobs (the mode's `setup` gets them again on a reset): a loaded snapshot brings its own. */
+  private seedValue: number;
+  private knobs: ModeOptions;
   /** The entity store over `state.entities` (sim/world/world.ts). */
   readonly world: World;
   /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
@@ -175,10 +176,10 @@ export class Sim implements SimContext {
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
-    this.seed = (opts.seed ?? DEFAULT_SEED) >>> 0;
+    this.seedValue = (opts.seed ?? DEFAULT_SEED) >>> 0;
     const mode = modeById(opts.mode ?? DEFAULT_MODE);
-    this.modeOptions = { ...mode.options, ...opts.modeOptions };
-    this.state = createState(this.seed, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
+    this.knobs = { ...mode.options, ...opts.modeOptions };
+    this.state = createState(this.seedValue, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
     // Its environment, when its mode or its options give one: the rules that follow are written before anyone joins.
     if (mode.env || opts.env) {
       this.state.env = createEnv({ ...mode.env, ...opts.env }, this.state.rules);
@@ -192,6 +193,65 @@ export class Sim implements SimContext {
   /** Rules in force; they live in the state (hashed, snapshotted). A `setRules` action changes them (`dispatch`). */
   get rules(): Readonly<SimRules> {
     return this.state.rules;
+  }
+
+  /** The seed it was made with (a reset starts from it again). */
+  get seed(): number {
+    return this.seedValue;
+  }
+
+  /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
+  get modeOptions(): ModeOptions {
+    return this.knobs;
+  }
+
+  // ------------------------------------------------------------------ snapshots (sim/snapshot.ts)
+
+  /**
+   * The whole of the sim as plain data, sharing nothing with it: what `loadState` makes any sim on this map go on
+   * from, exactly. Taken between two ticks (a listener may take one: the tick is whole by then).
+   */
+  snapshot(): SimSnapshot {
+    if (this.hold > 0) throw new Error("Sim.snapshot while a tick or an action is under way: the state is not whole");
+    return {
+      version: SNAPSHOT_VERSION,
+      map: this.map.data.def.id,
+      seed: this.seedValue,
+      modeOptions: { ...this.knobs },
+      state: clonePlain(this.state),
+      queued: clonePlain(this.queued),
+      seq: this.seq,
+    };
+  }
+
+  /**
+   * Go on from `snapshot` (one of this map, of this build): the state is replaced in place — the object stays — and
+   * everything derived from it is built again (the map's tiles, the world's indices). The sim keeps its own copy,
+   * unless it is told the snapshot is its to keep (`adopt`: a replica loading a state nobody else holds). Nothing is
+   * emitted and the per-step log is emptied: what happened before is the snapshot's maker's to tell.
+   */
+  loadState(snapshot: SimSnapshot, adopt = false): void {
+    if (this.hold > 0 || this.delivering) throw new Error("Sim.loadState while a tick or an action is under way, or from a listener");
+    if (snapshot.version !== SNAPSHOT_VERSION) throw new Error(`Sim.loadState: a snapshot of format ${snapshot.version}, not ${SNAPSHOT_VERSION}`);
+    const map = this.map.data.def.id;
+    if (snapshot.map !== map) throw new Error(`Sim.loadState: a snapshot of map "${snapshot.map}" does not load onto "${map}"`);
+    const state = adopt ? snapshot.state : clonePlain(snapshot.state);
+    const live = this.state as unknown as Record<string, unknown>;
+    const retile = !samePlain(this.state.tiles, state.tiles);
+    for (const k in live) if (!Object.hasOwn(state, k)) delete live[k];
+    Object.assign(live, state);
+    if (retile) this.map.applyTiles(this.state.tiles);
+    this.world.rebuild();
+    this.seedValue = snapshot.seed >>> 0;
+    this.knobs = { ...snapshot.modeOptions };
+    this.queued.length = 0;
+    for (const a of snapshot.queued) {
+      const clean = cleanAction(a);
+      if (clean) this.queued.push(clean);
+    }
+    this.seq = snapshot.seq;
+    this.log.length = 0;
+    this.dropOutbox();
   }
 
   // ------------------------------------------------------------------ actions (sim/actions.ts)
@@ -592,7 +652,7 @@ export class Sim implements SimContext {
     }
   }
 
-  /** FNV hash of the whole state: equal hashes ⇔ (almost surely) equal states. */
+  /** The canonical hash of the whole state (sim/hash.ts): equal hashes ⇔ (almost surely) equal states, on either side of a wire. */
   stateHash(): number {
     return hashValue(this.state);
   }
@@ -609,6 +669,6 @@ export class Sim implements SimContext {
   /** The mode's state at the start: its `setup`, once the map is populated (sim/teams/modes.ts). */
   private setupMode(): void {
     const mode = modeById(this.state.mode.id);
-    this.state.mode.state = mode.setup(this, this.modeOptions);
+    this.state.mode.state = mode.setup(this, this.knobs);
   }
 }

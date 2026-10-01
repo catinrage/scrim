@@ -51,6 +51,7 @@
  * top on a crate.
  */
 import * as smath from "../../core/smath";
+import { tileRange } from "../collision";
 import type { Surface } from "../map-types";
 import { groundUnder, NO_ROOF, overRoof, roofAt, ROOF_SURFACE } from "../roofs";
 import { TICK_DT } from "../types";
@@ -567,6 +568,8 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
     const tx1 = Math.floor(b.x + r);
     const ty0 = Math.floor(b.y - r);
     const ty1 = Math.floor(b.y + r);
+    // A body that is nowhere (its place no number) touches no wall: the loop over its tiles would never end.
+    if (!tileRange(tx0, tx1, ty0, ty1)) return;
     tiles: for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         if (!blocks(map, tx, ty, b.z)) continue;

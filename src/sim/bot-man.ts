@@ -14,7 +14,7 @@ import { EMPLACEMENTS } from "./content";
 import type { SimContext } from "./context";
 import { navigate } from "./bot-nav";
 import { tilesClear } from "./los";
-import { nextRandom } from "./random";
+import { botRandom } from "./random";
 import { EMPLACEMENT } from "./seats/emplacement";
 import { seatSpot } from "./seats/mount";
 import { canSit, freeSeat } from "./seats/seats";
@@ -83,7 +83,7 @@ export function manIntent(ctx: SimContext, s: Soldier, b: BotBrain): ManIntent |
     const pick = choose(ctx, s);
     if (!pick) return null;
     const pit = shells(EMPLACEMENTS.get(pick.def));
-    if (!pit && nextRandom(ctx.state) > MAN.chance) {
+    if (!pit && botRandom(ctx.state) > MAN.chance) {
       b.manCooldown = MAN.pass;
       return null;
     }
