@@ -3,17 +3,32 @@
  * nearest entity whose kind has an InteractDef, within that kind's reach of
  * the soldier's centre, that it `can` use now, with a clear line along the
  * floor to it (`tilesClear`: nothing solid in between, not through the corner
- * where two blocks touch, however close). Ties go to the one made last
- * (today's rule for weapons). Then the kind's `use`.
+ * where two blocks touch, however close; to where the hand reaches for it:
+ * its centre, or the point its kind gives — a door's near edge). Ties go to
+ * the one made last (today's rule for weapons). Then the kind's `use`.
+ *
+ * A held E (Heist's world pieces): when the kind says E must be held for it
+ * now (`InteractDef.channel`: a locked door and a lockpick, a fuse box), the
+ * press starts a channel instead (sim/items/channel.ts: the progress dial) —
+ * E held all along, the soldier standing still, the thing still in reach and
+ * still asking for the same; let go, walked off, hurt or dead, it stops short.
+ * When it has run its time the kind's `done` happens.
  */
 import * as smath from "../../core/smath";
+import { BUTTON } from "../command";
 import type { SimContext } from "../context";
+import { cancelChannel, startChannel } from "../items/channel";
+import { itemOf, NO_ITEM, type Busy } from "../items/inventory";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
-import { LAYER, type Entity } from "./entity";
+import { LAYER, type Entity, type HoldDef, type InteractDef } from "./entity";
 import { entityKinds, kindOf } from "./kinds";
 
+/** A held E stops short when the soldier moves faster than this (m/s: it stands, or shuffles), or is hurt. */
+export const HOLD = { speed: 0.9, hurt: true } as const;
+
 const near: number[] = [];
+const hand = { x: 0, y: 0 };
 
 /** The longest reach of any kind's E (m): a handful of kinds, so asked afresh each time (a test may add one). */
 function reachOfAll(): number {
@@ -21,6 +36,13 @@ function reachOfAll(): number {
   const kinds = entityKinds();
   for (const id in kinds) farthest = Math.max(farthest, kinds[id]!.interact?.reach ?? 0);
   return farthest;
+}
+
+/** Is the floor clear from `s` to where its hand reaches for `e` (its centre, or the point its kind gives)? */
+function handReaches(ctx: SimContext, s: Soldier, e: Entity, it: InteractDef): boolean {
+  if (!it.at) return tilesClear(ctx.map, s.x, s.y, e.x, e.y);
+  it.at(s, e, hand);
+  return tilesClear(ctx.map, s.x, s.y, hand.x, hand.y);
 }
 
 /** What E would act on now (null: nothing in reach). Among the world's hash under LAYER.Interact, in id order. */
@@ -33,15 +55,49 @@ export function interactable(ctx: SimContext, s: Soldier): Entity | null {
     const it = kindOf(e).interact;
     if (!it || !it.can(ctx, s, e)) continue;
     const dist = smath.hypot(e.x - s.x, e.y - s.y);
-    if (dist > it.reach || dist > bestD || !tilesClear(ctx.map, s.x, s.y, e.x, e.y)) continue;
+    if (dist > it.reach || dist > bestD || !handReaches(ctx, s, e, it)) continue;
     best = e;
     bestD = dist;
   }
   return best;
 }
 
-/** E: act on what is in reach, if anything. */
+/** E: act on what is in reach, if anything — at once, or (its kind asks for a held E now) over a channel. */
 export function interact(ctx: SimContext, s: Soldier): void {
   const e = interactable(ctx, s);
-  if (e) kindOf(e).interact!.use(ctx, s, e);
+  if (!e) return;
+  const it = kindOf(e).interact!;
+  const hold = it.channel?.(ctx, s, e) ?? null;
+  if (hold && hold.time > 0) startHold(ctx, s, e, hold);
+  else it.use(ctx, s, e);
+}
+
+/** A held E begins on `e`: a channel with E held, on the tool it needs (if any), that a run or a blow stops short. */
+function startHold(ctx: SimContext, s: Soldier, e: Entity, hold: HoldDef): void {
+  startChannel(ctx, s, hold.what, hold.tool === NO_ITEM ? null : (itemOf(s, hold.tool) ?? null), hold.time, BUTTON.Use, HOLD);
+  if (s.busy) s.busy.entity = e.id;
+}
+
+/** The entity a held E under way is on, if it still stands: there, in reach, usable, and asking for the same hold. */
+function heldOn(ctx: SimContext, s: Soldier, b: Busy): Entity | null {
+  const e = b.entity === undefined ? undefined : ctx.world.get(b.entity);
+  const it = e ? kindOf(e).interact : undefined;
+  if (!e || !it || !it.can(ctx, s, e)) return null;
+  if (smath.hypot(e.x - s.x, e.y - s.y) > it.reach || !handReaches(ctx, s, e, it)) return null;
+  return it.channel?.(ctx, s, e)?.what === b.what ? e : null;
+}
+
+/**
+ * One tick of a held E, before its channel steps (sim/items/hands.ts): it stops short ("moved") when what it is on is
+ * gone, out of reach or no longer asks for it (a door someone else opened). Nothing for any other channel.
+ */
+export function keepHold(ctx: SimContext, s: Soldier): void {
+  const b = s.busy;
+  if (b && b.entity !== undefined && !heldOn(ctx, s, b)) cancelChannel(ctx, s, "moved");
+}
+
+/** A held E ran its time (`done`: the channel that ended): what its entity's kind does then, if it still stands. */
+export function finishHold(ctx: SimContext, s: Soldier, done: Busy): void {
+  const e = done.entity === undefined ? undefined : ctx.world.get(done.entity);
+  if (e) kindOf(e).interact?.done?.(ctx, s, e);
 }

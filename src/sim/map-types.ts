@@ -181,6 +181,8 @@ export type Marker =
       readonly weapon?: ItemId;
       /** Text a prop shows (a range sign's distance, e.g. "35"). */
       readonly label?: string;
+      /** The circuit a lamp is on (appended: sim/lamps/): the switches and fuse boxes that name it turn it off and on. */
+      readonly circuit?: string;
     }
   | { readonly kind: "dummy"; readonly facing?: number }
   | { readonly kind: "waypoint"; readonly route?: string };
@@ -219,6 +221,8 @@ export interface PropSpec {
   /** The item a weapon rack holds (as a marker's `weapon`). */
   readonly weapon?: ItemId;
   readonly label?: string;
+  /** The circuit a lamp is on (as a marker's `circuit`; appended). */
+  readonly circuit?: string;
 }
 
 /**
@@ -268,6 +272,11 @@ export interface PropPlacement {
   readonly weapon?: ItemId;
   /** Text the prop shows (range signs). */
   readonly label?: string;
+  /**
+   * The circuit a lamp is on (appended: sim/lamps/lamps.ts): a switch or a fuse box that names it turns it off and on.
+   * A lamp on none is reached only by a fuse box that names no circuit (every lamp of the map is its).
+   */
+  readonly circuit?: string;
 }
 
 export interface DummyPlacement {

@@ -50,6 +50,8 @@ import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
 import { PING_DEFS } from "./pings";
 import { CRYO_ITEMS, CRYO_PROJECTILES } from "./cryo";
+import type { SwitchDef } from "../lamps/types";
+import { SWITCH_DEFS } from "./switches";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -147,8 +149,12 @@ PROJECTILES.add(...CRYO_PROJECTILES);
 /** The kinds of ping: the plain ping, the wheel's five, "Enemy spotted" and "Item here" (sim/pings.ts; `Command.ping` names one by its index). */
 export const PINGS = new Registry<PingDef>("ping").add(...PING_DEFS);
 
+// appended (Heist's world pieces: lamps as state, content/switches.ts)
+/** What turns the map's lamps off and on: the light switch, the fuse box (sim/lamps/). */
+export const SWITCHES = new Registry<SwitchDef>("switch").add(...SWITCH_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

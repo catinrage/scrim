@@ -5,6 +5,17 @@
  */
 import type { WeatherKind } from "../client/weather";
 
+/** What each weather preset is called (the sandbox panel's Weather group, the main menu's setup). */
+export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = {
+  clear: "Clear",
+  windy: "Windy",
+  mist: "Mist",
+  rain: "Rain",
+  storm: "Storm",
+  snow: "Snow",
+  blizzard: "Blizzard",
+};
+
 /** Beaufort scale: the upper bound of each force (m/s) and its name. */
 const BEAUFORT: readonly (readonly [number, string])[] = [
   [0.5, "calm"],
