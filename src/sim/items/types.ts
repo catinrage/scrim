@@ -554,7 +554,27 @@ export interface WornDef {
   readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
+  // appended (worn equipment that is used, not switched: sim/items/worn-use.ts)
+  /**
+   * Its key works it at once instead of switching it on or off (an hourglass's rewind). A use spends its whole charge
+   * (`passive.battery`: its `mag`), which comes back by itself (`passive.recharge`); it works again once that is full.
+   */
+  readonly use?: WornUse;
 }
+
+/**
+ * The wearer goes back to where it stood `back` s ago with the health and armour it had then (sim/items/worn-use.ts,
+ * over its recent past: sim/history.ts — which it keeps for carrying this). A jump under the jumps' rules
+ * (sim/warp.ts): only where there is room for its body.
+ */
+export interface RewindUse {
+  readonly kind: "rewind";
+  /** s it goes back. */
+  readonly back: number;
+}
+
+/** What worn equipment does when it is used (WORN_USES, sim/items/worn-use.ts). */
+export type WornUse = RewindUse;
 
 export interface Passive {
   /** Blocks statuses by tag while on (a gas mask: "gassed"). */

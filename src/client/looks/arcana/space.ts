@@ -10,12 +10,17 @@
  *   a blue strand and an orange one wound round it, their motes trailing the twist behind it. Where it strikes a
  *   soldier the two change places: each comes out of a seam in one of the two colours, a thread of both between the
  *   places for a moment (`warp`: the `swap` style); spent on a wall, a pale fizzle.
+ * - **Backstep Hourglass**: worn across the back (`pack`), its sand alight. Turned (`warp`: the `rewind` style): where
+ *   it left the sand falls; its ghosts stand along the way it came on a thread of gold light, fading one after
+ *   another as the thread is drawn back to it, gold motes running with it; where it stands again rings close on it
+ *   and sand rises off the floor into it. Whoever went back sees what it saw before fade over what it sees now
+ *   (`dissolve`).
  *
  * APPEND ONLY.
  */
 import type { BoltLook, GrenadeLook, IconDef, ItemLook, WarpLook } from "../types";
 import type { ArcanaLooks } from "./index";
-import { CHANGELING_BOLT_MODEL, RIFT_DAGGER_MODEL } from "./space-models";
+import { BACKSTEP_HOURGLASS_MODEL, CHANGELING_BOLT_MODEL, RIFT_DAGGER_MODEL } from "./space-models";
 
 /** Thrown ones are drawn this much larger than life (they read from the camera's height; the grenades' is 1.62). */
 const THROWN_SCALE = 1.55;
@@ -113,6 +118,41 @@ const CHANGELING_BOLT_LOOK: ItemLook = {
   short: "Changeling",
 };
 
+/**
+ * The hourglass's sand: gold alight, a paler heart, a dull puff when there is no room to go back to. Seven ghosts
+ * at most, 0.9 m apart at least; they are gone in 0.9 s, what was seen before in 0.35.
+ */
+const SAND: WarpLook = {
+  style: "rewind",
+  color: [4.6, 2.2, 0.32],
+  core: [5.4, 4.2, 1.9],
+  light: [2.4, 1.5, 0.5],
+  reach: 6,
+  time: 0.32,
+  seam: 0,
+  close: 0.34,
+  motes: 40,
+  sparks: 28,
+  ring: 2.4,
+  warp: 0.45,
+  fail: [1.5, 1.2, 0.8],
+  ghosts: { count: 7, gap: 0.9, alpha: 0.72, fade: 0.5, sweep: 0.4 },
+  dissolve: 0.35,
+};
+
+const BACKSTEP_HOURGLASS_LOOK: ItemLook = {
+  id: "backstep-hourglass",
+  model: BACKSTEP_HOURGLASS_MODEL.id,
+  pack: BACKSTEP_HOURGLASS_MODEL.id,
+  hold: "grenade",
+  reload: "none",
+  fire: "none",
+  warp: SAND,
+  sound: { draw: "grenade", warp: "rewind" },
+  icon: "backstep-hourglass",
+  short: "Backstep",
+};
+
 /** Two decimals (the icons' paths). */
 const n2 = (v: number): string => String(Math.round(v * 100) / 100);
 
@@ -157,11 +197,27 @@ const SPACE_ICONS: readonly IconDef[] = [
       "M62.4 7.6L57.2 9.9L62.4 12.2Z",
     ].join(""),
   },
+  {
+    // The Backstep Hourglass: its two plates, the upper bulb nearly empty (its glass an outline), the lower one full,
+    // two chevrons pointing back before it, and the ghosts it leaves behind it: three dots, each smaller.
+    id: "backstep-hourglass",
+    path: [
+      "M22 1.2H42V3.4H22Z",
+      "M22 16.6H42V18.8H22Z",
+      "M23.6 4.2H40.4C40.4 7.6 37 8.8 33.2 9.8H30.8C27 8.8 23.6 7.6 23.6 4.2ZM25.8 5.6C26.6 7.2 29 8 32 8.6C35 8 37.4 7.2 38.2 5.6Z",
+      "M30.8 10.4H33.2C37 11.4 40.4 12.6 40.4 15.8H23.6C23.6 12.6 27 11.4 30.8 10.4Z",
+      "M12.2 5.2L6.2 10L12.2 14.8V11.9L9.8 10L12.2 8.1Z",
+      "M18.8 5.2L12.8 10L18.8 14.8V11.9L16.4 10L18.8 8.1Z",
+      circle(47.6, 10, 2),
+      circle(53, 10, 1.45),
+      circle(57.4, 10, 1),
+    ].join(""),
+  },
 ];
 
 export const SPACE_LOOKS: ArcanaLooks = {
   id: "space",
   icons: SPACE_ICONS,
-  looks: [RIFT_DAGGER_LOOK, CHANGELING_BOLT_LOOK],
-  models: [RIFT_DAGGER_MODEL, CHANGELING_BOLT_MODEL],
+  looks: [RIFT_DAGGER_LOOK, CHANGELING_BOLT_LOOK, BACKSTEP_HOURGLASS_LOOK],
+  models: [RIFT_DAGGER_MODEL, CHANGELING_BOLT_MODEL, BACKSTEP_HOURGLASS_MODEL],
 };

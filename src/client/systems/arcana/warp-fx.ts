@@ -12,17 +12,19 @@
  *   the time is up it gutters out.
  * - **A swap** (`style` "swap": two jumps crossing): each of the two comes out in a colour of its own (the look's
  *   `color` and `other`), and for a moment a thread of both runs between the two places.
- * - **A jump that could not be** (`warpFail`): the seam spits and dies in its `fail` colour, a wisp of smoke.
+ * - **A rewind** (`style` "rewind") is drawn by its own system (rewind-fx.ts): no seams.
+ * - **A jump that could not be** (`warpFail`): the seam spits and dies in its `fail` colour, a wisp of smoke — one
+ *   that was tried; one that never began (what would do it still charging, no past to go back to) shows nothing.
  *
  * An enemy's effects the local eye cannot see at their height are not drawn (the rule the other effects keep); the
  * light and the ripple spill. Cosmetic: its own RNG, nothing here is the sim's.
  */
 import type { RGB } from "../../../core/math";
 import { Rng } from "../../../core/rng";
-import type { ShockView } from "../../../render/frame";
 import { PROJECTILES } from "../../../sim/content";
 import type { SimEventMap } from "../../../sim/events";
 import { PROJECTILE } from "../../../sim/projectiles/projectile";
+import { neverBegan } from "../../../sim/warp";
 import type { DrawLists } from "../../frame-builder";
 import { lookOf, type WarpLook } from "../../looks";
 import { GLOW_KIND, LIT_KIND } from "../../particles";
@@ -31,6 +33,7 @@ import { seenByEye } from "../../renderers/fog";
 import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER, TimedLights, TimedShocks } from "../effects-core";
+import { ClosingRings } from "./closing-rings";
 
 const TAU = Math.PI * 2;
 /** The height a seam stands at (m): a body's middle. */
@@ -57,17 +60,6 @@ interface Seam {
   look: WarpLook;
 }
 
-/** The picture drawn in toward a point (where a jump left): a ring closing on it. */
-interface Pull {
-  x: number;
-  y: number;
-  radius: number;
-  strength: number;
-  age: number;
-  life: number;
-  view: ShockView;
-}
-
 /** The thread between two places changing hands: half in each one's colour, gone in a moment. */
 interface Thread {
   x: number;
@@ -88,8 +80,8 @@ interface Wash {
   life: number;
 }
 
-const scaled = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
-const top = (c: RGB): number => Math.max(c[0], c[1], c[2], 1e-6);
+export const scaled = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+export const top = (c: RGB): number => Math.max(c[0], c[1], c[2], 1e-6);
 
 /** How bright a colour is to the eye. */
 const luminance = (c: RGB): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -110,7 +102,7 @@ export function warpSystem(): ClientSystem {
   const lights = new TimedLights();
   const shocks = new TimedShocks();
   const seams: Seam[] = [];
-  const pulls: Pull[] = [];
+  const pulls = new ClosingRings();
   const washes: Wash[] = [];
   const threads: Thread[] = [];
   /** Where each waiting rift was last seen (by its projectile's id): where it gutters out when its time is up. */
@@ -165,7 +157,7 @@ export function warpSystem(): ClientSystem {
 
   /** Where a jump left: the seam closing, motes drawn in, the picture pulled in. */
   function leave(ctx: ClientContext, L: WarpLook, e: SimEventMap["warp"], shown: boolean): void {
-    pulls.push({ x: e.x, y: e.y, radius: L.ring * 0.7, strength: L.warp * 0.6, age: 0, life: L.close, view: { x: e.x, y: e.y, radius: 0, width: 0, strength: 0, kind: 0 } });
+    pulls.add(e.x, e.y, L.ring * 0.7, L.warp * 0.6, L.close);
     if (!shown) return;
     seam(L, e.x, e.y, e.x2 - e.x, e.y2 - e.y, false);
     drawnIn(ctx, L, e.x, e.y);
@@ -281,7 +273,7 @@ export function warpSystem(): ClientSystem {
         ev.on("warp", (e) => {
           const L = lookOf(e.item)?.warp;
           const s = ctx.sim.soldier(e.soldierId);
-          if (!L) return;
+          if (!L || L.style === "rewind") return;
           const team = s?.team ?? -1;
           const local = e.soldierId === ctx.localId;
           const here = local || seenByEye(ctx, e.soldierId, team, e.x, e.y, SEAM_Z);
@@ -301,7 +293,8 @@ export function warpSystem(): ClientSystem {
         ev.on("warpFail", (e) => {
           const L = lookOf(e.item)?.warp;
           const s = ctx.sim.soldier(e.soldierId);
-          if (L && (e.soldierId === ctx.localId || seenByEye(ctx, e.soldierId, s?.team ?? -1, e.x, e.y, e.z + 0.1))) fizzle(ctx, L, e.x, e.y, e.z);
+          if (!L || neverBegan(e.reason)) return;
+          if (e.soldierId === ctx.localId || seenByEye(ctx, e.soldierId, s?.team ?? -1, e.x, e.y, e.z + 0.1)) fizzle(ctx, L, e.x, e.y, e.z);
         }),
         ev.on("entityEnd", (e) => {
           if (e.reason === "lapsed" && rifts.has(e.entityId)) ended.add(e.entityId);
@@ -310,7 +303,7 @@ export function warpSystem(): ClientSystem {
           lights.clear();
           shocks.clear();
           seams.length = 0;
-          pulls.length = 0;
+          pulls.clear();
           washes.length = 0;
           threads.length = 0;
           rifts.clear();
@@ -323,7 +316,8 @@ export function warpSystem(): ClientSystem {
       time = frame.time;
       lights.update(frame.dt);
       shocks.update(frame.dt);
-      for (const list of [seams, pulls, washes, threads] as { age: number; life: number }[][]) {
+      pulls.update(frame.dt);
+      for (const list of [seams, washes, threads] as { age: number; life: number }[][]) {
         for (let i = list.length - 1; i >= 0; i--) {
           const o = list[i]!;
           o.age += frame.dt;
@@ -336,13 +330,7 @@ export function warpSystem(): ClientSystem {
       shocks.draw(out.shocks);
       for (const s of seams) drawSeam(ctx, s);
       // The picture drawn in where a jump left: a ring closing on the spot.
-      for (const p of pulls) {
-        const t = p.age / p.life;
-        p.view.radius = p.radius * (1 - t);
-        p.view.width = 0.5 + 0.4 * (1 - t);
-        p.view.strength = -p.strength * Math.sin(Math.PI * Math.min(1, t * 1.15));
-        out.shocks.unshift(p.view);
-      }
+      pulls.draw(out.shocks);
       for (const w of washes) {
         const t = w.age / w.life;
         raiseFlash(out.post, w.color[0], w.color[1], w.color[2], w.amount * (1 - t) * (1 - t));
@@ -369,7 +357,7 @@ export function warpSystem(): ClientSystem {
       lights.clear();
       shocks.clear();
       seams.length = 0;
-      pulls.length = 0;
+      pulls.clear();
       washes.length = 0;
       threads.length = 0;
       rifts.clear();
