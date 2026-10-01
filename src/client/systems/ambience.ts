@@ -13,6 +13,7 @@ import { windAt, type WindNow } from "../../sim/weather";
 import { LIT_KIND } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
+import { propLit } from "../../sim/lamps/lamps";
 import { distToRect, viewRect, type ViewRect } from "../world-props";
 import { floodlightsOn } from "./map-lights";
 import { worldStats } from "./world-debug";
@@ -55,6 +56,8 @@ export function ambienceSystem(): ClientSystem {
   const rng = new Rng(0x5eed1e);
   const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
   let arches: { x: number; y: number }[] = [];
+  /** The map's tile version the openings were found at. */
+  let built = -1;
   let lamps: readonly PropPlacement[] = [];
   let moteDue = 0;
   let mothDue = 0;
@@ -95,6 +98,7 @@ export function ambienceSystem(): ClientSystem {
     name: "ambience",
     attach(ctx) {
       arches = openings(ctx.sim.map);
+      built = ctx.sim.map.version;
       lamps = ctx.sim.map.data.props.filter((p) => PROP_INFO[p.kind].light);
       ctx.sim.events.on("reset", () => {
         moteDue = 0;
@@ -108,6 +112,11 @@ export function ambienceSystem(): ClientSystem {
       const cam = ctx.camera.view();
       const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1.5);
       const hours = ctx.settings.timeOfDay;
+      // A tile changed (a door opened under a roof's edge: sim/game-map.ts `version`): where the light falls in, afresh.
+      if (ctx.sim.map.version !== built) {
+        arches = openings(ctx.sim.map);
+        built = ctx.sim.map.version;
+      }
       const inView = arches.filter((a) => distToRect(view, a.x, a.y) === 0);
       // At night the motes all but vanish: only lamplight would show them, and the moon turned them into a blue sprinkle.
       // Rain and snow wash the dust out of the air; a strong wind over dry sand fills it (the weather round).
@@ -128,7 +137,7 @@ export function ambienceSystem(): ClientSystem {
       // Moths, round the lamps that are lit.
       const night = Math.max(0, darkness(hours) - 0.4) / 0.6;
       if (night > 0) {
-        const lit = lamps.filter((l) => distToRect(view, l.x, l.y) === 0 && (l.kind !== "floodlight" || floodlightsOn(hours) > 0.5));
+        const lit = lamps.filter((l) => distToRect(view, l.x, l.y) === 0 && (l.kind !== "floodlight" || floodlightsOn(hours) > 0.5) && propLit(ctx.sim, l.id));
         mothDue += dt * MOTH_RATE * night * lit.length;
         while (mothDue >= 1 && lit.length > 0) {
           mothDue--;
