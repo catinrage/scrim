@@ -58,7 +58,7 @@ downloaded to clients.
 | D9 | Code layout `src/engine`, `src/kits`, `src/games`, `server/`: one scripted move, when the tree is quiet. |
 | D10 | Lanes (MOBA): a prototype behind a go/no-go gate. Parked (D19). |
 | D11 | Big maps: a chunked world, only if battle royale is confirmed. Parked (D19). |
-| D12 | Reference game: Strike (bomb defusal). |
+| D12 | Reference games: **Heist** first (it proves the base is not bound to guns), then Strike (bomb defusal; the competitive game for networked play). *Revised 2026-10-01: the owner discarded a first Strike test.* |
 | D13 | Bun is pinned exactly: 1.4.2. |
 | D14 | Script trust, like SourceMod: the operator chooses and trusts the scripts; isolation is for robustness. |
 | D15 | Name: Scrim. Games are "Scrim: \<game\>". Prefixes: `scrim`, `SCRIM_`, `__scrim`. |
@@ -80,11 +80,12 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1) | `track/client-reds` | [M1](milestones/m01-defects.md) | ◐ |
 | | Renderer guard (E1–E3, a context-loss screen) | `track/render-guard` | [M1](milestones/m01-defects.md) | ◐ |
 | | Network spike: a real server and two clients on today's code | `spike/net` | [spikes/net.md](spikes/net.md) | ◐ |
-| **Waiting on the owner** | Strike: play `codex/dust2-defusal`, then integrate it | `codex/dust2-defusal` | [M6](milestones/m06-strike.md) | ⏸ |
+| **Waiting on the owner** | Heist: the design note in M14 needs a yes; then the game (single player) | | [M14](milestones/m14-heist.md) | ⏸ |
 | **Next** | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
 | | Sim inputs as actions; weather and time in the sim; a read-only sim for client systems | | [M3](milestones/m03-sim-inputs.md) | ☐ |
-| | Heist: a design note for the owner, then the game (single player) | | [M14](milestones/m14-heist.md) | ☐ |
+| | The desktop app renamed to Scrim (it still installs as Echo Strike) | | [M0](milestones/m00-guardrails.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
+| | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |
 | **Parked** | Lanes, battle royale, big worlds, the tank | | [parked](milestones/parked.md) | ⏸ |
