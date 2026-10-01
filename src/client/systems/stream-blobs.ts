@@ -129,7 +129,7 @@ export function blobAt(b: Blob, age: number, action: StreamAction, look: StreamL
     out.z = Math.max(0.03, streamZ(b.z0, d, b.land, b.arc) + lift);
     out.size = (s0 + (s1 - s0) * Math.sqrt(u)) * (0.8 + 0.4 * hash2(Math.floor(b.seed * 1e6), 3, 7));
     // Yellow-white out of the nozzle, orange as it spreads, a deep red at its far end, its rim ever sootier.
-    out.heat = 0.86 - 0.56 * u;
+    out.heat = 0.78 - 0.5 * u;
     out.soot = 0.25 + 0.75 * u;
     out.alpha = 1;
     out.dirX = b.c;

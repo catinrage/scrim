@@ -78,7 +78,7 @@ describe("a vehicle going up and its wreck", () => {
     sys.attach?.(h.ctx);
     const builder = new FrameBuilder(createPost());
     const sim = h.ctx.sim;
-    const v = sim.spawnVehicle("pickup", 20, 10, 0.3);
+    const v = sim.spawnVehicle("pickup", 20, 10, 0.3)!;
     const step = (seconds: number) => {
       for (let i = 0; i < Math.round(seconds * 64); i++) {
         sim.step(new Map());

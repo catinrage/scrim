@@ -69,6 +69,8 @@ const FLASH_LIGHT = [34, 34, 38] as const;
 
 /** A blast's pieces (counts before the budget thins them). */
 const HE = { smoke: 22, ring: 48, debris: 18, embers: 44 } as const;
+/** How long after a blast (s, × √size) its smoke starts rolling up: the fireball burns bright first (fireballs.ts). */
+const SMOKE_AFTER = 0.32;
 /** The flash at the fireball's heart (HDR, for the bloom; its ball of fire is a volume: fireballs.ts). */
 const FIREBALL = { flash: [1.6, 0.85, 0.28] } as const;
 /** An HE's own look: what a blast without a look of its own is drawn as. */
@@ -143,7 +145,8 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   if (roof) siftDust(fx, e.x, e.y, k);
   if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
   fireball(fx, e.x, e.y, z, k);
-  blastSmoke(fx, e.x, e.y, z, k);
+  // Its smoke rolls up as the ball of fire cools into it (it would hide the fireball's bright moment).
+  fx.after(SMOKE_AFTER * Math.sqrt(k), () => blastSmoke(fx, e.x, e.y, z, k));
   groundRing(fx, e.x, e.y, z, k);
   burningDebris(fx, e.x, e.y, z, k, look.burning);
   // Debris: stones and clods thrown high, bouncing off walls; embers raining.
@@ -237,7 +240,7 @@ function burningDebris(fx: FxEnv, x: number, y: number, z: number, k = 1, count:
       ctx.lit.spawn({ x: bx, y: by, z: gz + 0.06, life, size: rng.range(0.1, 0.15), color: [1.5, 0.45, 0.1], kind: LIT_KIND.Fire, fadeIn: 0.05, fadeOut: life * 0.5 });
       const sparks = fx.budget(ctx.glow, 5, TIER.Cosmetic);
       for (let k = 0; k < sparks; k++) {
-        ctx.glow.spawn({ x: bx, y: by, z: gz + 0.1, vx: rng.range(-0.3, 0.3), vy: rng.range(-0.3, 0.3), vz: rng.range(0.6, 1.6), life: rng.range(0.6, life * 0.6), size: 0.018, color: [3.2, 1.2, 0.3], kind: GLOW_KIND.Spark, stretch: 0.02, drag: 1.2 });
+        ctx.glow.spawn({ x: bx, y: by, z: gz + 0.1, vx: rng.range(-0.3, 0.3), vy: rng.range(-0.3, 0.3), vz: rng.range(0.6, 1.6), life: rng.range(0.6, life * 0.6), size: 0.018, color: [3.2, 1.2, 0.3], kind: GLOW_KIND.Spark, stretch: 0.02, drag: 1.2, walls: true, restitution: 0.2 });
       }
     });
   }

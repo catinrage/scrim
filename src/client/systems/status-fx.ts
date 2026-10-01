@@ -77,7 +77,7 @@ const FIRE_PRIORITY = 3.5;
  * A body's flames (the fire volume): how tall over its head at a full dose (m), how they trail a body that runs (m
  * per m of height per m/s) and lean on the wind, at most `maxLean`; their brightness, heat, soot and grain.
  */
-const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.1, heat: 0.86, soot: 0.5, grain: 4.4 } as const;
+const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.4, heat: 0.9, soot: 0.3, grain: 4.6 } as const;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const kit = [0, 0, 0, 0, 0];

@@ -74,7 +74,7 @@ const HULL_FIRE = {
   wreck: { cover: 0.88, base: 0.38, height: 2.4, embers: 7 },
   bright: 2.2,
   heat: 0.88,
-  soot: 0.75,
+  soot: 0.5,
   grain: 1.5,
   lean: 0.16,
   maxLean: 0.8,
@@ -249,11 +249,14 @@ export function vehicleFxSystem(): ClientSystem {
     t.smoke += dt * (fire ? 16 : 6);
     const n = budgeted(lit, Math.floor(t.smoke), TIER.Normal);
     t.smoke -= Math.floor(t.smoke);
+    const ws = Math.hypot(wind.x, wind.y) || 1;
     for (let k = 0; k < n; k++) {
       world(e, nose + range(-0.4, 0.4), range(-0.4, 0.4), pt);
-      const top = def.hull.height * 0.8;
+      // Burning, it climbs off the crown of the engine's flames on their downwind side (they show under it).
+      const off = fire ? range(0.3, 0.9) : 0;
+      const top = def.hull.height * (fire ? 1.3 : 0.8);
       // It leaves the engine thin and small, thickening and spreading as it drifts off downwind.
-      lit.spawn({ x: pt.x, y: pt.y, z: top, vx: wind.x * range(0.8, 1.2) + e.vx * 0.3 + range(-0.25, 0.25), vy: wind.y * range(0.8, 1.2) + e.vy * 0.3 + range(-0.25, 0.25), vz: range(0.7, 1.4), life: range(3, 5), size: fire ? 0.35 : 0.25, sizeEnd: fire ? range(2.4, 3.6) : range(1.5, 2.3), color: fire ? scale(SOOT, range(0.8, 1.3)) : scale(ENGINE_SMOKE, range(0.8, 1.1)), alpha: fire ? 0.55 : 0.3, drag: 0.4, kind: LIT_KIND.Smoke, fadeIn: 0.5 });
+      lit.spawn({ x: pt.x + (wind.x / ws) * off, y: pt.y + (wind.y / ws) * off, z: top, vx: wind.x * range(0.8, 1.2) + e.vx * 0.3 + range(-0.25, 0.25), vy: wind.y * range(0.8, 1.2) + e.vy * 0.3 + range(-0.25, 0.25), vz: range(0.7, 1.4), life: range(3, 5), size: fire ? 0.35 : 0.25, sizeEnd: fire ? range(2.4, 3.6) : range(1.5, 2.3), color: fire ? scale(SOOT, range(0.8, 1.3)) : scale(ENGINE_SMOKE, range(0.8, 1.1)), alpha: fire ? 0.55 : 0.3, drag: 0.4, kind: LIT_KIND.Smoke, fadeIn: fire ? 0.9 : 0.5 });
     }
     if (!fire) return;
     // Embers spiralling up out of the engine (its flames are a volume: drawn each frame, `hullFires`).
@@ -277,12 +280,20 @@ export function vehicleFxSystem(): ClientSystem {
     t.smoke += dt * rate;
     const n = budgeted(lit, Math.floor(t.smoke), fire > 0 ? TIER.Normal : TIER.Cosmetic);
     t.smoke -= Math.floor(t.smoke);
+    // Downwind (unit): the column leaves the crown of the flames on that side, so from above the fire under it shows.
+    const ws = Math.hypot(wind.x, wind.y) || 1;
+    // How far the hull reaches downwind of its middle (m): burning, the column climbs from there on.
+    const reach = Math.abs(Math.cos(w.angle) * wind.x + Math.sin(w.angle) * wind.y) / ws * def.hull.length * 0.5 + Math.abs(-Math.sin(w.angle) * wind.x + Math.cos(w.angle) * wind.y) / ws * def.hull.width * 0.5;
     for (let k = 0; k < n; k++) {
       world(w, range(-def.hull.length * 0.35, def.hull.length * 0.35), range(-0.6, 0.6), pt);
-      // The column climbs and leans away on the wind — thin over the fire, billowing as it goes —; black while it
-      // burns, a thin grey after.
-      // Thick and black while it burns, climbing out of the flames over the hull and leaning away on the wind.
-      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * (fire > 0 ? 0.7 + 1.1 * fire : 0.7), vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1.1, 2.2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7.5) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.55 : 0.3, sizeEnd: fire > 0 ? range(3, 4.8) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.75, 1.35)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.62 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.6 });
+      if (fire > 0) {
+        pt.x = w.x + (pt.x - w.x) * 0.35;
+        pt.y = w.y + (pt.y - w.y) * 0.35;
+      }
+      const off = fire > 0 ? reach * 0.6 + range(0.3, 1.1) : 0;
+      // Thick and black while it burns, climbing off the flames' crown and leaning away on the wind, billowing as it
+      // goes (it thickens as it leaves them); a thin grey once it only smoulders.
+      lit.spawn({ x: pt.x + (wind.x / ws) * off, y: pt.y + (wind.y / ws) * off, z: def.hull.height * (fire > 0 ? 0.9 + 1.2 * fire : 0.7), vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1.1, 2.2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7.5) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.6 : 0.3, sizeEnd: fire > 0 ? range(3, 4.8) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.75, 1.35)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.62 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: fire > 0 ? 1.1 : 0.6 });
     }
     // Its fire: rolling flames over the hull (a volume, drawn each frame: `hullFires`), embers, a light flickering with them.
     if (fire > 0) {
@@ -394,10 +405,11 @@ export function vehicleFxSystem(): ClientSystem {
     const lit = ctx.lit;
     // A big ball of fire climbing over the grenade's blast: white-hot at its heart, orange tongues, a dark rolling cloud.
     fireballs.add(ctx.sim.map, e.x, e.y, 0.6, ctx.sim.map.groundAt(e.x, e.y), WRECK_FIREBALL, ctx.sim.state.time, rand());
+    // Its smoke rolls up as the ball of fire cools into it (a moment later: fade in slowly).
     const smoke = budgeted(lit, 22, TIER.Normal);
     for (let i = 0; i < smoke; i++) {
       const a = range(0, TAU);
-      lit.spawn({ x: e.x + Math.cos(a) * range(0, 1.5), y: e.y + Math.sin(a) * range(0, 1.5), z: range(1, 3), vx: Math.cos(a) * range(0.5, 2.5), vy: Math.sin(a) * range(0.5, 2.5), vz: range(2, 5.5), life: range(3, 5.5), size: range(0.8, 1.4), sizeEnd: range(3, 5), color: scale(SOOT, range(0.7, 1.3)), alpha: 0.62, drag: 1.1, kind: LIT_KIND.Smoke });
+      lit.spawn({ x: e.x + Math.cos(a) * range(0, 1.5), y: e.y + Math.sin(a) * range(0, 1.5), z: range(1.5, 3.5), vx: Math.cos(a) * range(0.5, 2.5), vy: Math.sin(a) * range(0.5, 2.5), vz: range(2, 5.5), life: range(3.5, 6), size: range(0.8, 1.4), sizeEnd: range(3, 5), color: scale(SOOT, range(0.7, 1.3)), alpha: 0.62, drag: 1.1, kind: LIT_KIND.Smoke, fadeIn: range(0.7, 1.1) });
     }
     // Panels and parts flung out, some burning.
     const bits = budgeted(lit, 16, TIER.Normal);

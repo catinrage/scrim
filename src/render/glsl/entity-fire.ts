@@ -32,7 +32,7 @@ import { WALL_CUT } from "./wall-cut";
 export const FIRE_MODES = { pool: 0, body: 1, box: 2, ball: 3 } as const;
 
 /** Steps down the ray through the volume (more for its first few: a jittered start hides the steps). */
-export const FIRE_STEPS = 18;
+export const FIRE_STEPS = 22;
 
 export const FIRE_FS = /* glsl */ `${ENTITY_PRELUDE}
 ${WALL_CUT}
@@ -44,7 +44,7 @@ ${WALL_CUT}
 #define F_FLOOD_TO ${FLOOD_EDGE.to.toFixed(4)}
 #define F_WALLDIST ${WALLDIST_MAX.toFixed(1)}
 // Opacity of flame and of soot per metre at full density.
-#define FLAME_SIGMA 7.5
+#define FLAME_SIGMA 4.5
 #define SOOT_SIGMA 1.7
 
 /** 3-D value noise: 2-D value noise in layers along z, blended (each layer shifted its own way). */
@@ -130,6 +130,8 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
   float foot;
   float h;
   float z0 = 0.0;
+  // How dense its flames are at most (a body's sheath is thinner: the body shows through it).
+  float thin = 1.0;
   vec2 b;
   if (mode == F_BODY) {
     // A body on fire: its clothes burning — a sheath of flame round it, more over its shoulders and its back,
@@ -146,11 +148,12 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
     vec2 o = b - c;
     float rho = length(o);
     float tip = top + H;
-    float env = mix(0.46, 0.12, smoothstep(top - 0.4, tip, p.z));
+    float env = mix(0.4, 0.1, smoothstep(top - 0.4, tip, p.z));
     float back = rho > 1e-3 ? dot(o / rho, uExtra[5].yz) : 0.0;
     float shoulders = 1.0 - smoothstep(0.0, 0.4, abs(p.z - (top - 0.32)));
-    foot = (1.0 - smoothstep(env * 0.6, env, rho)) * smoothstep(z0, z0 + 0.3, p.z) * (0.62 + 0.25 * back + 0.25 * shoulders);
+    foot = (1.0 - smoothstep(env * 0.55, env, rho)) * smoothstep(z0, z0 + 0.3, p.z) * (0.62 + 0.25 * back + 0.25 * shoulders);
     h = (p.z - z0) / max(tip - z0, 0.2);
+    thin = 0.6;
   } else if (mode == F_BOX) {
     // A hull burning: flames rolling up out of it, wide and slow; the hull hides what burns inside it.
     vec2 ab = uP[1].zw;
@@ -180,15 +183,17 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
   vec3 q = vec3(b * grain, (p.z - z0) * grain * 0.85 - t * grain * 1.1);
   q.xy += (vec2(vnoise(q.xy * 0.43 + vec2(t * 0.37, 3.1)), vnoise(q.xy * 0.43 + vec2(7.7, -t * 0.31))) - 0.5) * 1.9;
   float N = fnoise3(q) * 0.62 + fnoise3(q * 2.13 + vec3(5.3, 1.7, 0.0)) * 0.38;
-  N = clamp((N - 0.5) * 1.7 + 0.5, 0.0, 1.0);
-  float f = N * (1.2 - h) - 0.26;
-  float dens = smoothstep(0.0, 0.14, f) * foot;
-  T = clamp(f * 2.0 + 0.38 * (1.0 - h), 0.0, 1.0) * uP[2].y;
+  N = clamp((N - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+  float f = N * (1.2 - h) - 0.28;
+  // Thin at a tongue's edge and its tip (they veil little), thick in its heart.
+  float dens = smoothstep(0.0, 0.22, f) * foot * thin;
+  // Hot deep inside a tongue and low down; its edges and its tips a deep red.
+  T = uP[2].y * (0.3 + 0.7 * smoothstep(0.0, 0.42, f)) * (1.0 - 0.6 * clamp(h, 0.0, 1.0));
   // The soot off its tips: a ragged dark crown carried off downwind faster than the flames lean, so the flames show
   // under it; warm where it is close over them.
   vec2 sb = b - lean * max(p.z - z0, 0.0) * 1.5;
   float sfoot = mode == F_BODY || mode == F_BOX ? foot : foot * fireFlood(sb);
-  soot = uP[2].z * sfoot * smoothstep(0.6, 1.1, h) * (1.0 - smoothstep(1.35, 2.1, h)) * smoothstep(0.35, 0.7, fnoise3(vec3(sb * grain * 0.7, q.z * 0.6)));
+  soot = uP[2].z * sfoot * smoothstep(0.62, 0.95, h) * (1.0 - smoothstep(1.1, 1.5, h)) * smoothstep(0.42, 0.75, fnoise3(vec3(sb * grain * 0.7, q.z * 0.6)));
   warm = 1.0 - smoothstep(0.7, 1.8, h);
   return dens;
 }
@@ -204,7 +209,8 @@ void main() {
   // A ball by a wall: not past the wall's line, at any height (judged where the ray passes its heart's height).
   if (int(uP[1].x + 0.5) == F_BALL && uExtra[5].z > 0.5 && wallBetween(uP[0].xy, uCam.xy + rel * (CAM_H - ground - uExtra[5].x))) discard;
   float dz = (zTop - zBot) / float(FIRE_STEPS);
-  float jit = hash1(ivec2(gl_FragCoord.xy));
+  // Where each pixel starts its steps: interleaved gradient noise (a fine, even dither, not a grain).
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   // Soot is lit by the sky and the sun, and close over the flames by them (a fire's smoke glows over it at night).
   vec3 amb = vec3(uExtra[6].z) * (uSky.rgb + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.55);
   vec3 glowOn = fireRamp(0.5) * I * 0.3;

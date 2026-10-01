@@ -106,7 +106,7 @@ export interface AreaLook {
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */
 const POOL: FireLook = {
   height: 0.95,
-  grain: 2.3,
+  grain: 3.0,
   lean: 0.24,
   bright: 2.1,
   heat: 0.86,
@@ -127,7 +127,7 @@ const POOL: FireLook = {
 const PATCH: FireLook = {
   ...POOL,
   height: 0.62,
-  grain: 3.3,
+  grain: 3.8,
   bright: 1.95,
   heat: 0.82,
   soot: 0.45,
