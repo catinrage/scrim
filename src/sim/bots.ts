@@ -149,10 +149,10 @@ const ZERO: Vec2 = { x: 0, y: 0 };
 export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>): Map<number, Command> {
   const out = new Map<number, Command>();
   const rules = ctx.state.rules;
-  // One look for all of them (sim/perception/look.ts): nobody moves while the bots think, so each one's eyes are made
-  // once and the line between two of them is traced once, whichever asks.
   // The drones' buzz, for the bots in earshot (sim/bot-drone.ts: nothing where none flies): a sound, never a target.
   if (rules.botsAi) droneBuzz(ctx);
+  // One look for all of them (sim/perception/look.ts): nobody moves while the bots think, so each one's eyes are made
+  // once and the line between two of them is traced once, whichever asks.
   openLook(ctx);
   try {
     for (const s of ctx.state.soldiers) {
