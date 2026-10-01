@@ -25,7 +25,7 @@
  * oldest's place (`entityEnd` "replaced"); mines have none.
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { TILES_ONLY, traceLine } from "../hitscan";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
@@ -98,7 +98,7 @@ function place(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, ac
 }
 
 /** Where `s` would place what `action` deploys now (null: nowhere it may go — `deployBlocked` says why). */
-export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): DeploySpot | null {
+export function deploySpot(ctx: SimRead, s: Soldier, action: DeployAction): DeploySpot | null {
   const at = spotAhead(ctx, s, action);
   return at && !roofed(ctx, action, at) ? at : null;
 }
@@ -108,7 +108,7 @@ export function deploySpot(ctx: SimContext, s: Soldier, action: DeployAction): D
  * tripwire); "no-room": no clear floor for it (a wall, a prop, the map's edge in the way); "roof": what flies off it
  * (the drone) is under a roof; else its kind's own refusal of the spot ("too-close": a mine within another's spacing).
  */
-export function deployBlocked(ctx: SimContext, s: Soldier, action: DeployAction): string | null {
+export function deployBlocked(ctx: SimRead, s: Soldier, action: DeployAction): string | null {
   const at = spotAhead(ctx, s, action);
   if (!at) return action.place === "wall" ? "no-wall" : "no-room";
   if (roofed(ctx, action, at)) return "roof";
@@ -116,7 +116,7 @@ export function deployBlocked(ctx: SimContext, s: Soldier, action: DeployAction)
 }
 
 /** The spot its place gives, the open sky aside (null: none — no wall in reach, no clear floor). */
-function spotAhead(ctx: SimContext, s: Soldier, action: DeployAction): DeploySpot | null {
+function spotAhead(ctx: SimRead, s: Soldier, action: DeployAction): DeploySpot | null {
   const map = ctx.map;
   const dx = smath.cos(s.aim);
   const dy = smath.sin(s.aim);
@@ -135,13 +135,13 @@ function spotAhead(ctx: SimContext, s: Soldier, action: DeployAction): DeploySpo
 }
 
 /** What flies off it (the drone: `sky`) would be under a roof there. */
-const roofed = (ctx: SimContext, action: DeployAction, at: DeploySpot): boolean => action.sky === true && ctx.map.isCovered(Math.floor(at.x), Math.floor(at.y));
+const roofed = (ctx: SimRead, action: DeployAction, at: DeploySpot): boolean => action.sky === true && ctx.map.isCovered(Math.floor(at.x), Math.floor(at.y));
 
 /** How far a blocked floor spot is pulled back toward the soldier at a time (m). */
 const PULL_STEP = 0.05;
 
 /** The floor `d` m from `s` along (dx, dy), if something may go there: open floor, a clear line along it, no prop on it. */
-function floorAt(ctx: SimContext, s: Soldier, dx: number, dy: number, d: number): DeploySpot | null {
+function floorAt(ctx: SimRead, s: Soldier, dx: number, dy: number, d: number): DeploySpot | null {
   const map = ctx.map;
   const x = s.x + dx * d;
   const y = s.y + dy * d;
@@ -153,6 +153,6 @@ function floorAt(ctx: SimContext, s: Soldier, dx: number, dy: number, d: number)
 }
 
 /** Why the kind `action` places refuses spot `at` for `s` (its `refuse`: "too-close" for a mine by another), or null. */
-export function deployRefusal(ctx: SimContext, s: Soldier, action: DeployAction, at: DeploySpot): string | null {
+export function deployRefusal(ctx: SimRead, s: Soldier, action: DeployAction, at: DeploySpot): string | null {
   return kindFor(action).refuse?.(ctx, s, action.def, at) ?? null;
 }

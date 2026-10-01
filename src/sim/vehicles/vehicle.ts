@@ -15,7 +15,7 @@
  */
 import * as smath from "../../core/smath";
 import { ITEMS, VEHICLES } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { coolDown } from "../items/heat";
 import type { ItemUids } from "../items/inventory";
 import { recoverAccuracy } from "../items/spread";
@@ -229,7 +229,7 @@ const ids: number[] = [];
  * Is there room for a hull of `def` at (x, y) facing `angle`: no solid tile under it (nor the map's edge), no prop,
  * no other hull or wreck, no living soldier?
  */
-export function roomForHull(ctx: SimContext, def: VehicleDef, x: number, y: number, angle: number): boolean {
+export function roomForHull(ctx: SimRead, def: VehicleDef, x: number, y: number, angle: number): boolean {
   room.x = x;
   room.y = y;
   room.angle = angle;

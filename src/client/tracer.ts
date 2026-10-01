@@ -8,9 +8,9 @@
  * there: the sim stays authoritative, only the presentation waits.
  * A leaf module, so every system agrees on one number and one rule.
  */
-import type { Emitter } from "../core/events";
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
+import type { SimEvents } from "../sim/view";
 
 /**
  * Tracers fly this fast (m/s, PLAN §4): 5 m a frame at 60 fps, so a hit across
@@ -119,7 +119,7 @@ export class TracerClock {
   private time = 0;
 
   /** Track muzzles from the sim's events; returns the unsubscribe. */
-  follow(events: Emitter<SimEventMap>): () => void {
+  follow(events: SimEvents): () => void {
     const offs = [
       events.on("shot", (e) => {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });

@@ -1,27 +1,64 @@
 /**
  * Debug operations: what the shot harness and the console poke into the sim
  * that no rule of play does — an item put straight into a hand, drawn and
- * ready. Each is a function of the sim's context and plain-JSON arguments,
- * run by the `debug` action (sim/actions.ts), so a poke is an input like any
- * other: checked, logged with its tick, replayed with the session.
+ * ready; an area, a mine or a projectile put down by hand; a vehicle hurt.
+ * Each is a function of the sim's context and plain-JSON arguments (an
+ * argument left out arrives as null), run by the `debug` action
+ * (sim/actions.ts), so a poke is an input like any other: checked, logged
+ * with its tick, replayed with the session.
  *
  * A code registry: a track adds its pokes here (or in a file of its own that
  * this one spreads in) and calls them through `debugAction`; an operation
  * answers plain JSON (an id, a count, null). Never play: a server offers them
  * only where its operator allows debugging.
  */
+import * as smath from "../core/smath";
 import type { SimAction } from "./actions";
-import { ITEMS } from "./content";
+import { AREA, endArea, spawnArea, startArea, type AreaFields } from "./areas/area";
+import { AREAS, ITEMS, MINES, PROJECTILES } from "./content";
 import type { SimContext } from "./context";
+import { applyDamage } from "./damage/damage";
+import { MINE, type MineEntity } from "./deployables/mine";
+import { TILES_ONLY, traceLine } from "./hitscan";
+import { WALL_Z } from "./items/deploy";
 import type { ItemInstance } from "./items/inventory";
 import { holdNow, putIn } from "./loadout";
+import { blast } from "./projectiles/blast";
+import { launchProjectile, type Launch } from "./projectiles/launch";
 import type { Soldier } from "./state";
 import type { JsonValue } from "./teams/modes";
+import { VEHICLE } from "./vehicles/vehicle";
 
 /** An item instance's fields a kit shortcut may set. */
 export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
 
+/** An area put down by hand (`areas.add`): where, which definition (default: a smoke cloud), whose, and any of the record's fields. */
+export interface AreaSpec extends AreaFields {
+  readonly x: number;
+  readonly y: number;
+  readonly def?: string;
+  readonly owner?: number;
+  readonly team?: number;
+  readonly item?: string;
+}
+
+/** How a mine is planted by hand: still arming (default: armed at once), and the item it counts as (default: its definition). */
+export interface MineSpec {
+  readonly arming?: boolean;
+  readonly item?: string;
+}
+
 const soldierOf = (ctx: SimContext, id: number): Soldier | undefined => ctx.state.soldiers.find((s) => s.id === id);
+
+/** A mine of `def` planted at `at` by soldier `owner`, as its kind's factory makes it; its id. Throws for no such soldier. */
+function plant(ctx: SimContext, def: string, owner: number, at: { x: number; y: number; z: number; angle: number }, o: MineSpec | null | undefined): number {
+  const by = soldierOf(ctx, owner);
+  if (!by) throw new Error(`No soldier ${owner} to own the mine`);
+  const m: MineEntity = MINE.deploy!(ctx, by, MINES.get(def).id, at);
+  if (!o?.arming) m.armIn = 0;
+  m.item = o?.item ?? m.def;
+  return m.id;
+}
 
 /** `fields` as numbers only (a field that is no finite number is left as the item has it). */
 function setFields(it: ItemInstance, fields: ItemFields | null | undefined): void {
@@ -61,6 +98,62 @@ export const DEBUG_OPS = {
     if (!s || !it) return -1;
     holdNow(s, it);
     return it.uid;
+  },
+
+  // ------------------------------------------------------------------ areas (`__scrim.ext.areas`)
+  /** An area record put down by hand (sim/areas/area.ts `spawnArea`: no events but the world's, no cap). Its id. */
+  "areas.add"(ctx: SimContext, o: AreaSpec): number {
+    // A cloud unless it says: the first area that hides what is behind it.
+    const def = o.def != null ? AREAS.get(o.def) : AREAS.all.find((d) => d.sight !== undefined)!;
+    return spawnArea(ctx, def, { x: o.x, y: o.y, owner: o.owner ?? -1, team: o.team ?? -1, item: o.item ?? def.id, source: -1 }, o).id;
+  },
+  /** An area started as play starts one (`startArea`: announced, capped), soldier `owner`'s (-1: nobody's). Its id. */
+  "areas.start"(ctx: SimContext, def: string, x: number, y: number, owner?: number | null): number {
+    const by = owner ?? -1;
+    return startArea(ctx, def, { x, y, owner: by, team: soldierOf(ctx, by)?.team ?? -1, item: def, source: -1 }).id;
+  },
+  /** Every area (of definition `def`, when given) ended. How many. */
+  "areas.clear"(ctx: SimContext, def?: string | null): number {
+    const ending = ctx.world.all(AREA).filter((a) => def == null || a.def === def);
+    for (const a of ending) endArea(ctx, a, "removed");
+    return ending.length;
+  },
+  /** A blast at (x, y, z): projectile `item`'s payload, else the first projectile's that is a blast. False: no such blast. */
+  "areas.blast"(ctx: SimContext, x: number, y: number, item?: string | null, z?: number | null): boolean {
+    const def = item != null ? PROJECTILES.find(item) : PROJECTILES.all.find((p) => p.payload.kind === "blast");
+    if (def?.payload.kind !== "blast") return false;
+    blast(ctx, { id: -1, owner: -1, team: -1, item: def.id, x, y, z: z ?? 0 }, def.payload);
+    return true;
+  },
+
+  // ------------------------------------------------------------------ mines (`__scrim.ext.deployables`)
+  /** A mine of `def` on the floor at (x, y) facing `angle`, soldier `owner`'s. Its id. */
+  "mines.plant"(ctx: SimContext, def: string, owner: number, x: number, y: number, angle: number, o?: MineSpec | null): number {
+    return plant(ctx, def, owner, { x, y, z: 0, angle }, o);
+  },
+  /** A mine of `def` on the first wall from (x, y) along `aim`, facing out of it. Its id. Throws where there is no wall. */
+  "mines.wall"(ctx: SimContext, def: string, owner: number, x: number, y: number, aim: number, o?: MineSpec | null): number {
+    const hit = traceLine(ctx.map, x, y, WALL_Z, smath.cos(aim), smath.sin(aim), 0, 30, TILES_ONLY);
+    if (!hit) throw new Error(`No wall from (${x}, ${y}) along ${aim}`);
+    return plant(ctx, def, owner, { x: hit.x + hit.nx * 0.02, y: hit.y + hit.ny * 0.02, z: WALL_Z, angle: smath.atan2(hit.ny, hit.nx) }, o);
+  },
+  /** Every mine out of the world. How many. */
+  "mines.clear"(ctx: SimContext): number {
+    const all = [...ctx.world.all(MINE)];
+    for (const m of all) ctx.world.remove(m, "removed");
+    return all.length;
+  },
+
+  // ------------------------------------------------------------------ projectiles, vehicles
+  /** A projectile launched as a launcher launches one (`launchProjectile`: announced). Its id. */
+  "projectiles.launch"(ctx: SimContext, l: Launch): number {
+    return launchProjectile(ctx, l).id;
+  },
+  /** Vehicle `id` takes `damage` (a crushing blow from nobody). What it took (0: no such vehicle). */
+  "vehicles.hurt"(ctx: SimContext, id: number, damage: number): number {
+    const e = ctx.world.get(id);
+    if (e?.kind !== VEHICLE.id) return 0;
+    return applyDamage(ctx, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
   },
 } satisfies Record<string, (ctx: SimContext, ...args: never[]) => JsonValue | undefined>;
 

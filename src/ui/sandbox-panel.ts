@@ -11,15 +11,16 @@
  * Give group (ui/give-picker.ts: any item into the player's hands, refill
  * ammo), the Vehicles group (ui/vehicles-picker.ts: a pickup or a Humvee ahead
  * of the player, remove them all), and the debug views. Every control writes
- * `settings` and calls applySettings(), or uses the sim's sandbox actions
- * (bots), so each one really changes the game.
+ * `settings` and calls applySettings(), or dispatches one of the sim's actions
+ * (bots, give, vehicles), so each one really changes the game.
  */
 import type { SandboxSettings, SlowMotion } from "../client/settings";
 import { TIME_PRESETS } from "../client/sky";
 import { MAX_WIND, PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../client/weather";
 import { teamCss } from "../client/looks/team-looks";
 import { BOT_DIFFICULTIES } from "../sim/content";
-import type { Sim } from "../sim/sim";
+import type { Dispatch } from "../sim/actions";
+import type { SimView } from "../sim/view";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
@@ -29,12 +30,14 @@ import { controlButtons } from "./take-control";
 import { vehiclesPicker } from "./vehicles-picker";
 import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
-import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
+import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot, type RosterHost } from "./roster";
 import { intensityText, WEATHER_NAME, windFromText, windText } from "./weather-format";
 
 export interface PanelHandlers {
   /** A setting changed: push it into the game (applySettings). */
   changed(): void;
+  /** Ask the sim for something (ClientContext.dispatch): the bots' rows, the Give and Vehicles groups. */
+  dispatch: Dispatch;
   close(): void;
   restart(): void;
   /** The player's soldier id (the Give group gives to it). */
@@ -57,7 +60,7 @@ export class SandboxPanel {
   constructor(
     mount: HTMLElement,
     private readonly settings: SandboxSettings,
-    private readonly sim: () => Sim,
+    private readonly sim: () => SimView,
     private readonly h: PanelHandlers,
   ) {
     this.root = fromHtml(`
@@ -132,9 +135,9 @@ export class SandboxPanel {
         this.flag("Bots fire", "botsFire", "Off: they aim, never shoot"),
         this.control(),
       ]),
-      this.keep([givePicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
+      this.keep([givePicker(sim, () => h.localId?.() ?? -1, h.dispatch)])[0]!.node,
       // Phase 8: spawn a pickup or a Humvee ahead of the player, take them all away (ui/vehicles-picker.ts).
-      this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1)])[0]!.node,
+      this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1, h.dispatch)])[0]!.node,
       group("Debug views", [
         this.flag("Hitboxes", "showHitboxes"),
         this.flag("Bullet rays", "showBulletRays"),
@@ -253,10 +256,15 @@ export class SandboxPanel {
         min: 0,
         max: MAX_BOTS_PER_TEAM,
         get: () => botCount(this.sim(), team, this.home()),
-        add: () => addBot(this.sim(), team, this.home()),
-        remove: () => removeBot(this.sim(), team, this.home()),
+        add: () => addBot(this.roster(), team, this.home()),
+        remove: () => removeBot(this.roster(), team, this.home()),
       }),
     ])[0]!;
+  }
+
+  /** The match as the bots' rows ask it: its state now, and the way to dispatch. */
+  private roster(): RosterHost {
+    return { state: this.sim().state, dispatch: this.h.dispatch };
   }
 
   /** The player's own soldier (-1: none given). */

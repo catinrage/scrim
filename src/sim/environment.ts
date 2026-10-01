@@ -27,7 +27,7 @@
  */
 import { DEFAULT_HOUR, FULL_MOON, darknessAt, flashlightsAt, gloomAt, wrapHours } from "./daylight";
 import type { SimRules, SimState } from "./state";
-import { emptyMix, rulesOf, stepGround, stepMix, weatherSettings, weatherTarget, type GroundState, type WeatherMix, type WeatherSettings } from "./weather-mix";
+import { emptyMix, mixSettled, rulesOf, stepGround, stepMix, weatherSettings, weatherTarget, type GroundState, type WeatherMix, type WeatherSettings } from "./weather-mix";
 
 /** The environment in the state. Plain data, every field always present. */
 export interface EnvState {
@@ -103,7 +103,8 @@ export function applyEnvRules(st: SimState): void {
 export function stepEnv(st: SimState, dt: number): void {
   const env = st.env;
   if (!env) return;
-  stepMix(env.mix, env.target, dt);
+  // (A sky that has reached its target stays there: nothing to ease.)
+  if (!mixSettled(env.mix, env.target)) stepMix(env.mix, env.target, dt);
   // The sun dries the ground: as much of it as the hour leaves.
   stepGround(env.ground, env.mix, dt, 1 - darknessAt(env.hour));
   applyEnvRules(st);

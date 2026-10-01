@@ -6,7 +6,7 @@
  * height (`Command.aimZ`), so rounds rise to it (sim/shot-line.ts). The HUD rings it (ui/air-lock.ts).
  */
 import { DRONE, flying } from "../sim/drone/drone";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import { friendly } from "../sim/teams/teams";
 import type { Camera } from "./camera";
 import type { Interpolator, Pose } from "./interpolate";
@@ -36,7 +36,7 @@ export const airAimOf = (): AirAim | null => current;
  * The drone under the pointer at (px, py) on a `w` × `h` view (CSS px) the local player may shoot at, the nearest to
  * the pointer (null: none). Sets what `airAimOf` returns.
  */
-export function pickAirTarget(sim: Sim, camera: Camera, vis: VisibilityQuery, localId: number, px: number, py: number, w: number, h: number, interp: Interpolator, alpha: number): AirAim | null {
+export function pickAirTarget(sim: SimView, camera: Camera, vis: VisibilityQuery, localId: number, px: number, py: number, w: number, h: number, interp: Interpolator, alpha: number): AirAim | null {
   current = null;
   const me = sim.soldier(localId);
   if (!me?.alive || me.seat >= 0) return null;

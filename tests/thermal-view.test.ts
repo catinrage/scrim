@@ -69,7 +69,7 @@ const idleInput: InputSource = {
 };
 
 /** The range at night with the fog of war on: the player at (8.5, 4.5), an enemy 8 m east inside a dense cloud. */
-function scene(): { ctx: ClientContext & { sim: Sim; visibility: Visibility }; enemy: number } {
+function scene(): { ctx: Omit<ClientContext, "sim"> & { sim: Sim; visibility: Visibility }; enemy: number } {
   const sim = new Sim(RANGE, { seed: 1 });
   const me = addAt(sim, 8.5, 4.5, { team: 0 });
   const enemy = addAt(sim, 16.5, 4.5, { team: 1, isBot: true, aim: Math.PI });
@@ -99,7 +99,7 @@ function scene(): { ctx: ClientContext & { sim: Sim; visibility: Visibility }; e
 }
 
 /** A second of frames (the kit's view eases in); the last one. */
-function frames(ctx: ClientContext & { sim: Sim; visibility: Visibility }): FrameView {
+function frames(ctx: Omit<ClientContext, "sim"> & { sim: Sim; visibility: Visibility }): FrameView {
   const systems = SYSTEM_FACTORIES.map((f) => f());
   for (const s of systems) s.attach?.(ctx);
   const builder = new FrameBuilder(createPost());

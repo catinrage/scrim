@@ -148,6 +148,7 @@ export class GameUi {
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
       changed: () => this.settingsChanged(),
+      dispatch: (a) => ctx.dispatch(a),
       close: () => this.setLayer("none"),
       restart: () => this.restart(),
       localId: () => ctx.localId,

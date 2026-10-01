@@ -30,7 +30,7 @@ const idleInput: InputSource = {
   viewHeight: 720,
 };
 
-function context(): ClientContext & { sim: Sim } {
+function context(): Omit<ClientContext, "sim"> & { sim: Sim } {
   const sim = new Sim(parseMap(TEST_YARD), { seed: 1 });
   const me = sim.addSoldier({ name: "p", team: 0 });
   sim.addSoldier({ name: "b", team: 1, isBot: true });

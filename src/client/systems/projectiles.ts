@@ -27,14 +27,14 @@ import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import { PROJECTILES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
-import { launchProjectile, type Launch } from "../../sim/projectiles/launch";
+import type { Launch } from "../../sim/projectiles/launch";
 import { thrustShare } from "../../sim/projectiles/motion-rocket";
 import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
 import type { ProjectileDef } from "../../sim/projectiles/types";
 import { TEST_PREFIX } from "../../sim/registry";
 import { friendly } from "../../sim/teams/teams";
 import { shownHeight } from "../altitude";
-import { registerDebug } from "../debug-ext";
+import { debugOp, registerDebug } from "../debug-ext";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import { lookOf, projectileLookOf, type MotorLook, type ProjectileLook, type TrailSmoke } from "../looks";
@@ -111,7 +111,8 @@ export function projectilesSystem(): ClientSystem {
           if (!PROJECTILES.has(def.id)) PROJECTILES.add(def);
           return def.id;
         },
-        launch: (l: Launch) => launchProjectile(ctx.sim, l).id,
+        // A launch is the sim's to make: its debug operation (sim/debug-ops.ts), dispatched like any action.
+        launch: (l: Launch) => debugOp(ctx, "projectiles.launch", l),
         flying: () => ctx.sim.world.all(PROJECTILE).map((p) => ({ id: p.id, def: p.def, x: p.x, y: p.y, z: p.z, speed: Math.hypot(p.vx, p.vy, p.vz), resting: p.resting, dud: p.dudAt >= 0 })),
         trails: () => trails.size,
       });
