@@ -67,7 +67,7 @@ const MARKUP = /* html */ `
     <p class="respawn-skip" data-ui="respawn-skip"><kbd class="kbd-wide">Space</kbd> respawn now</p>
   </section>
   <p class="hud-keys" data-ui="keys" aria-hidden="true">
-    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>F1</kbd> sandbox <kbd>Esc</kbd> menu
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>Z</kbd> ping <kbd>F1</kbd> sandbox <kbd>Esc</kbd> menu
   </p>
 </div>`;
 
