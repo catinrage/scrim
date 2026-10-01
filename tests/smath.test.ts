@@ -5,6 +5,7 @@
  * in every engine (tests/golden/v8.test.ts checks these digests under Node).
  */
 import { describe, expect, test } from "bun:test";
+import { Glob } from "bun";
 import * as smath from "../src/core/smath";
 import { clearLo, fromWords, hi, lo, scalbn, withHi } from "../src/core/smath/words";
 import { FN1, inputs1, inputs2, smathDigests, SMATH_DIGESTS } from "./smath-samples";
@@ -222,6 +223,26 @@ describe("smath is the same in every engine", () => {
     // Recorded under Bun; tests/golden/v8.test.ts computes the same digests under Node (V8) and compares. A change
     // here means smath's results changed: the golden logs change with it (re-record them, in a commit that says why).
     expect(smathDigests()).toEqual(SMATH_DIGESTS);
+  });
+
+  test("every constant ported from fdlibm has the bits fdlibm gives: the decimal is the two hex words in its comment", async () => {
+    // `const S1 = -1.66666666666666324348e-1; // 0xBFC55555, 0x55555549`, an array's entry, or `// 3FD55555, 55555563`.
+    const line = /^\s*(?:const \w+ = )?(-?[\d.]+(?:e-?\d+)?)[,;]\s*\/\/.*?\b(?:0x)?([0-9A-Fa-f]{8}),? (?:0x)?([0-9A-Fa-f]{8})\b/;
+    const wrong: string[] = [];
+    let checked = 0;
+    for await (const file of new Glob("*.ts").scan({ cwd: `${import.meta.dir}/../src/core/smath` })) {
+      const text = await Bun.file(`${import.meta.dir}/../src/core/smath/${file}`).text();
+      text.split("\n").forEach((l, i) => {
+        const m = line.exec(l);
+        if (!m) return;
+        checked++;
+        const v = Number(m[1]);
+        const words = `${(hi(v) >>> 0).toString(16).padStart(8, "0")} ${(lo(v) >>> 0).toString(16).padStart(8, "0")}`;
+        if (words !== `${m[2]} ${m[3]}`.toLowerCase()) wrong.push(`src/core/smath/${file}:${i + 1}: ${m[1]} is ${words}, its comment says ${m[2]} ${m[3]}`);
+      });
+    }
+    expect(checked).toBeGreaterThanOrEqual(130);
+    expect(wrong).toEqual([]);
   });
 
   test("the words of a double: read, written, scaled", () => {
