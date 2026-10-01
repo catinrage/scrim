@@ -14,13 +14,15 @@
  *    round;
  * 3. **listens**: a sound its ears took in (the hearing service, through sim/bot-senses.ts into its memory) is a
  *    place to go and look at — never a target; hunting, a new place to hunt from;
- * 4. **looks the house over** (sim/guards/house.ts), calm: a lamp gone dark, a door it believes shut found open;
+ * 4. **looks the house over** (sim/guards/house.ts, lamps.ts), calm: a door it believes shut found open, a lamp of
+ *    its beat gone dark that is its to put back. While one is dark it is warier;
  * 5. **does its task** (sim/guards/tasks.ts, arrest.ts): patrol, look, hunt, or the arrest of a thief it clearly sees
  *    this tick — the only thing its taser and its cuffs are ever for.
  *
  * Its command is built as the soldier brain's is: round what is in its way (sim/bot-traffic.ts), out of what would
  * hurt it (sim/bot-hazards.ts), turning at its difficulty's rate; it walks unless it is alarmed, carries its light
- * as the night asks, opens the doors on its way and shuts them behind it (unless it runs).
+ * as the night asks (and whenever a lamp of its beat is dark), opens the doors on its way and shuts them behind it
+ * (unless it runs).
  *
  * Its mind is `BotBrain.guard` (sim/guards/types.ts): plain state. Nothing random is drawn.
  */
@@ -43,6 +45,7 @@ import { ALERT, ALERT_WHY, setAlert } from "./alert";
 import { arrest, inHand, kitOf } from "./arrest";
 import { watch } from "./eyes";
 import { doorBehind, inspect } from "./house";
+import { darkened } from "./lamps";
 import { calm, createGuardMind, guardDef, lead, suspect } from "./mind";
 import { answers, NO_SPOT } from "./search";
 import { giveUp, hunt, look, patrol, type Step } from "./tasks";
@@ -186,7 +189,8 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: Gu
   const aim = turn(s.aim, door.hold ? door.aim : step.aim, def.turnRate * statusMod(s, "turn") * TICK_DT);
   let buttons = (door.hold ? 0 : step.buttons) | door.buttons;
   if (!step.run || door.hold) buttons |= BUTTON.Walk;
-  if (s.flashlight !== ctx.state.rules.botFlashlights) buttons |= edge(s, BUTTON.Flashlight);
+  // Its torch: as the night asks, and whenever a lamp of its beat is dark.
+  if (s.flashlight !== (ctx.state.rules.botFlashlights || darkened(g))) buttons |= edge(s, BUTTON.Flashlight);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: step.aimDist, buttons, slot: -1, item: inHand(s) };
 }
 
@@ -197,20 +201,25 @@ export function guardThink(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   const def = guardDef(ctx.state.rules, s);
   const held = kitOf(s).cuffs?.status ?? null;
   let on = alarmOf(ctx, b, g);
-  const seen = watch(ctx, s, g, def, on ? def.alarmed : wary(ctx, g) ? def.wary : 1, held);
+  const seen = watch(ctx, s, g, def, noticing(ctx, g, def, on !== null), held);
   const clear = seen !== null && s.notice >= 1;
   if (clear) {
     sighted(ctx, s, b, g, seen);
     on = alarmOf(ctx, b, g);
   }
   answer(ctx, s, b, g, def, on, clear ? seen : null);
-  if (g.task === TASK.Patrol || g.task === TASK.Look) {
-    if (seen && s.notice >= def.mark) suspect(ctx, s, g, def, seen.x, seen.y, ALERT_WHY.Glimpse, seen.id);
-    listen(ctx, s, b, g, def);
-    const found = g.task === TASK.Patrol ? inspect(ctx, s, b, g, def) : null;
-    if (found) suspect(ctx, s, g, def, found.x, found.y, found.why, -1, found.thing);
-  } else listen(ctx, s, b, g, def);
+  if (seen && s.notice >= def.mark && (g.task === TASK.Patrol || g.task === TASK.Look)) suspect(ctx, s, g, def, seen.x, seen.y, ALERT_WHY.Glimpse, seen.id);
+  listen(ctx, s, b, g, def);
+  // (What it finds, it finds calm: nothing while it looks into something else, or hunts.)
+  const found = inspect(ctx, s, b, g, def);
+  if (found) suspect(ctx, s, g, def, found.x, found.y, found.why, -1, found.thing);
   return command(ctx, s, b, g, def, stepOf(ctx, s, b, g, def, clear ? seen : null));
+}
+
+/** How many times as fast it notices now: an alarm on; else the most of what makes it wary — an alarm that ran out, a lamp of its beat gone dark. */
+function noticing(ctx: SimContext, g: GuardMind, def: GuardDef, alarmed: boolean): number {
+  if (alarmed) return def.alarmed;
+  return Math.max(1, wary(ctx, g) ? def.wary : 1, darkened(g) ? def.lampWary : 1);
 }
 
 /** This tick's step, by its task. */

@@ -7,7 +7,7 @@
  *   few, the HUD and the other guards may read them) and says so (`alert`). A guard that is hunting takes a noise as
  *   a new lead instead, and never steps down for it.
  * - **Calm again** (`calm`): it found nothing, or what it saw to is done: back to its route.
- * - **Alarmed**: the brain's own (sim/guards/alarm.ts).
+ * - **Alarmed**: the brain's own (sim/guards/brain.ts).
  *
  * The mind is plain data in the brain (`BotBrain.guard`); what a guard does about it is sim/guards/brain.ts.
  */
@@ -21,7 +21,8 @@ import { DOOR, isShut } from "../doors/door";
 import { reportSuspicion } from "../heist/alarm";
 import type { SimRules, Soldier } from "../state";
 import { ALERT, ALERT_WHY, setAlert, type AlertWhy } from "./alert";
-import { postAt, routeOf } from "./route";
+import { beatLamps } from "./beat";
+import { postAt, routeOf, routeStops } from "./route";
 import { TASK, type GuardDef, type GuardMind } from "./types";
 
 export const MIND = {
@@ -37,17 +38,20 @@ export function guardDef(rules: Pick<SimRules, "botDifficulty" | "teamBotDifficu
 
 /**
  * The mind of a guard that begins to think where it stands: that is its post (the map's `guard-post` there names its
- * route), it is calm, and it knows the house as it is — every door that is shut now it believes shut.
+ * route), it is calm, and it knows the house as it is — every door that is shut now it believes shut, and the lamps
+ * that light its way are its beat (sim/guards/beat.ts).
  */
-export function createGuardMind(ctx: SimContext, s: Readonly<Soldier>): GuardMind {
+export function createGuardMind(ctx: SimContext, s: Soldier): GuardMind {
   const shut: number[] = [];
   for (const d of ctx.world.all(DOOR)) if (isShut(d)) shut.push(d.id);
+  const route = routeOf(postAt(ctx.map, s.x, s.y));
   return {
     task: TASK.Patrol,
     postX: s.x,
     postY: s.y,
     postAim: s.aim,
-    route: routeOf(postAt(ctx.map, s.x, s.y)),
+    route,
+    beat: beatLamps(ctx, s, routeStops(ctx.map, route, s.x, s.y), s.x, s.y),
     stop: 0,
     way: 1,
     waiting: false,
@@ -71,6 +75,8 @@ export function createGuardMind(ctx: SimContext, s: Readonly<Soldier>): GuardMin
     aimed: 0,
     shut,
     dark: [],
+    darkAt: -1,
+    left: [],
     doorTime: 0,
     heardAt: -1,
   };

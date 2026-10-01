@@ -126,17 +126,20 @@ const at = { x: 0, y: 0 };
 /** Suspicious: turned to it, on its way, seeing to it, looking round (see the file's comment). Null: it gives up — calm again. */
 export function look(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef): Step | null {
   b.mode = "search";
+  const thing = g.thing >= 0 ? ctx.world.get(g.thing) : undefined;
   // (With a thing to see to — a switch may be a long walk away — it has an errand's time, not a look's.)
-  if (ctx.state.time - g.since > def.giveUp + (g.thing >= 0 ? GUARD.errand : 0)) return null;
+  if (ctx.state.time - g.since > def.giveUp + (g.thing >= 0 ? GUARD.errand : 0)) {
+    if (thing) giveUpOn(g, thing);
+    return null;
+  }
   if (g.pause > 0) {
     g.pause -= TICK_DT;
     return stand(toward(s, g.x, g.y));
   }
-  const thing = g.thing >= 0 ? ctx.world.get(g.thing) : undefined;
   if (thing) standAt(ctx, s, thing, at);
   const nav = navigate(ctx, s, b, thing ? at.x : g.x, thing ? at.y : g.y);
   if (nav.failed) {
-    if (thing) giveUpOn(ctx, g, thing);
+    if (thing) giveUpOn(g, thing);
     return null;
   }
   if (!nav.arrived) {
