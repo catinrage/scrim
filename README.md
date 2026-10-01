@@ -45,8 +45,11 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and fullscreen state
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
 - `bun run desktop:check [--cold] [--dev]` times the installed app's boot in a throwaway profile (`--cold` empties it
-  first) and prints the renderer string, the time to the first frame and every program built; its screenshot goes to
-  `out/desktop/`.
+  first) and prints the renderer string, the time to the first frame, every program built and the app's log; its
+  screenshot goes to `out/desktop/`. It fails unless there was a first frame and every program was built.
+  `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check` checks the packaged app without installing it
+  (any folder, as Windows or WSL names it); `SCRIM_BOOT_PORT` and `SCRIM_BOOT_TIMEOUT` change the report's port
+  (4466) and how long it waits (360 s).
 - The app was called Echo Strike until the project was renamed, and what was kept under that name comes along.
   `desktop:install` removes `%USERPROFILE%\EchoStrike\` (only if `EchoStrike.exe` is in it) and the shortcuts
   "Echo Strike" and "Echo Strike (dev)", refuses to install while the app runs under either name, and prints what
