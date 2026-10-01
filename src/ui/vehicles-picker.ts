@@ -5,7 +5,8 @@
  * crews stepping out). `vehicleSpot` is the pure half (tests), `vehiclesPicker` its DOM.
  */
 import { VEHICLES } from "../sim/content";
-import type { Sim } from "../sim/sim";
+import type { Dispatch } from "../sim/actions";
+import type { SimView } from "../sim/view";
 import { roomForHull } from "../sim/vehicles/vehicle";
 import { el } from "./dom";
 import type { Control } from "./form";
@@ -16,7 +17,7 @@ const AHEAD = [6, 7.5, 9, 10.5, 12, 4.5];
 const ASIDE = [0, 2.5, -2.5];
 
 /** Where a vehicle of `def` goes for soldier `id` (null: no room anywhere near, or nobody there). */
-export function vehicleSpot(sim: Sim, id: number, def: string): { x: number; y: number; angle: number } | null {
+export function vehicleSpot(sim: SimView, id: number, def: string): { x: number; y: number; angle: number } | null {
   const s = sim.soldier(id);
   const d = VEHICLES.find(def);
   if (!s || !d) return null;
@@ -36,8 +37,8 @@ export function vehicleSpot(sim: Sim, id: number, def: string): { x: number; y: 
 /** How long a refused click shows on its button (ms). */
 const FLASH_MS = 600;
 
-/** The Vehicles group: `sim()` the game's sim, `me()` the player's soldier id. */
-export function vehiclesPicker(sim: () => Sim, me: () => number): Control {
+/** The Vehicles group: `sim()` the game's sim (to read), `me()` the player's soldier id, `dispatch` the way to ask the sim. */
+export function vehiclesPicker(sim: () => SimView, me: () => number, dispatch: Dispatch): Control {
   const node = el("fieldset", "group vehicles");
   node.dataset.ui = "vehicles";
   node.append(el("legend", "group-title", "Vehicles"));
@@ -62,12 +63,14 @@ export function vehiclesPicker(sim: () => Sim, me: () => number): Control {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b || !node.contains(b)) return;
     if (b === remove) {
-      flash(b, sim().removeVehicles() > 0 ? "is-done" : "is-refused");
+      flash(b, dispatch({ type: "removeVehicles" }) === 0 ? "is-refused" : "is-done");
       return;
     }
     const def = buttons.get(b);
     const at = def ? vehicleSpot(sim(), me(), def) : null;
-    flash(b, at && def && sim().spawnVehicle(def, at.x, at.y, at.angle, true) ? "is-done" : "is-refused");
+    // Refused where there is no room near (no spot found), or where the sim finds none after all (-1).
+    const put = at && def ? dispatch({ type: "spawnVehicle", def, x: at.x, y: at.y, angle: at.angle, roomy: true }) : -1;
+    flash(b, put === -1 ? "is-refused" : "is-done");
   });
   return { node, key: "vehicles", sync: () => {} };
 }

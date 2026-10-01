@@ -221,7 +221,10 @@ export class ShellView {
     this.writer.text(this.title, s.title);
     const behind = s.trail.at(-1);
     this.back.hidden = behind === undefined;
-    if (behind !== undefined) this.back.textContent = behind;
+    if (behind !== undefined) {
+      this.back.textContent = behind;
+      this.back.setAttribute("aria-label", `Back to ${behind}`);
+    }
   }
 
   private printSetup(state: ShellState, stepped: 1 | -1 | 0, grab: boolean): void {

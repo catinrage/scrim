@@ -55,7 +55,7 @@ export class SpyCamera extends Camera {
 }
 
 export interface Harness {
-  ctx: ClientContext & { sim: Sim; camera: SpyCamera; settings: SandboxSettings; visibility: Visibility; localId: number };
+  ctx: Omit<ClientContext, "sim"> & { sim: Sim; camera: SpyCamera; settings: SandboxSettings; visibility: Visibility; localId: number };
   fx: ClientSystem;
   /** The entity renderers' system (null unless the harness was asked for it). */
   entities: ClientSystem | null;

@@ -12,7 +12,7 @@ import type { HandState } from "../sim/items/wielder";
 import { EMPLACEMENT } from "../sim/seats/emplacement";
 import { seatedIn, seatWeapon } from "../sim/seats/seats";
 import type { EmplacementEntity } from "../sim/seats/types";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { SimRules, Soldier } from "../sim/state";
 import type { Entity } from "../sim/world/entity";
 import { iconOf } from "../client/looks";
@@ -37,7 +37,7 @@ export function mountReload(h: Readonly<HandState>, def: ItemDef): number {
 const roundName = (ammo: string): string => (AMMO.find(ammo)?.name ?? ammo).split(" ")[0] ?? ammo;
 
 /** The arms block of a soldier manning a gun: the gun's, over `m` (its own); `m` as it is when it mans nothing. */
-export function seatedHud(sim: Sim, s: Readonly<Soldier>, m: HudModel, rules: SimRules): HudModel {
+export function seatedHud(sim: SimView, s: Readonly<Soldier>, m: HudModel, rules: SimRules): HudModel {
   const at = s.alive ? seatWeapon(sim, s) : null;
   // At a vehicle's wheel or in its seats (Phase 8): the vehicle's block (ui/vehicle-hud.ts).
   if (!at) return (s.alive ? vehicleHud(sim, s, m) : null) ?? m;
@@ -76,7 +76,7 @@ export function seatedHud(sim: Sim, s: Readonly<Soldier>, m: HudModel, rules: Si
  * behind; the number keys pick a mortar's shells); near one it may man, `[E]` and what its look calls manning it.
  * `near`: what E would act on now (sim/world/interact.ts).
  */
-export function seatHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): string {
+export function seatHint(sim: SimView, s: Readonly<Soldier>, near: Entity | null): string {
   const seated = seatedIn(sim, s);
   // In or by a vehicle (Phase 8: ui/vehicle-hud.ts).
   const rides = vehicleHint(sim, s, seated?.e ?? near);
@@ -94,7 +94,7 @@ export function seatHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): s
 }
 
 /** The spread cone (rad) a manned gun's next round leaves with (the crosshair's), or null: it mans nothing. */
-export function seatedCone(sim: Sim, s: Readonly<Soldier>): number | null {
+export function seatedCone(sim: SimView, s: Readonly<Soldier>): number | null {
   const at = s.alive ? seatWeapon(sim, s) : null;
   if (!at) return null;
   const mount = at.e.mounts[at.index]!;

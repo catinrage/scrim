@@ -7,10 +7,10 @@
  * shown health is the sim's plus what is still on its way, and a soldier whose
  * killing round is in flight still shows alive.
  */
-import type { Emitter } from "../core/events";
 import type { SimEventMap } from "../sim/events";
 import { MAX_HP } from "../sim/types";
 import { TracerClock } from "./tracer";
+import type { SimEvents } from "../sim/view";
 
 /** What a view needs of a soldier's health. */
 export interface VitalsOf {
@@ -48,7 +48,7 @@ export class ShownVitals implements VitalsView {
   private readonly known = new Map<number, number>();
 
   /** Follow the sim's events; returns the unsubscribe. */
-  follow(events: Emitter<SimEventMap>): () => void {
+  follow(events: SimEvents): () => void {
     const offs = [
       this.clock.follow(events),
       events.on("hit", (e) => {

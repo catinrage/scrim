@@ -26,15 +26,27 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
-3. the weather eases toward the panel on game time and pushes the rules it changed into the sim (`followWeather`);
-   `FixedStep.advance(real dt × time scale)` → N ticks; each tick: `Interpolator.capture(state)`, build the local
-   command, `sim.step(commands)` (bots build their own commands inside the step);
+3. what the settings ask of the match is dispatched as actions, once per change (`client/match-settings.ts`); then
+   the driver (`client/driver.ts`: `LocalDriver`, the fixed-step loop) makes the N ticks due; each tick:
+   `Interpolator.capture(state)`, build the local command, `sim.step(commands)` (bots build their own commands
+   inside the step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`);
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
 6. `FrameBuilder.build()` resets the draw lists and transient post layers, calls every system's `draw()`, culls and
    budgets lights, copies the smoke clouds from the sim → `FrameView` → `Renderer.render()`; `ClientContext.stats`
    records what was drawn.
+
+**The sim boundary** (docs/plan M3: the sim's only inputs are tick-stamped, logged inputs). Besides the commands the
+sim takes **actions** (`sim/actions.ts`: `setRules`, `setTimeOfDay`, `setWeatherTarget`, `addSoldier`, `give`, `reset`,
+the debug `teleport` and `debug` operations …): `Sim.dispatch` checks one, logs it with the tick it takes effect on
+(`Sim.actionLog`) and applies it as that tick starts; `Sim.rules` has no setter, and tests change rules with
+`setRules(sim, rules)` (`tests/sim-fixtures.ts`). The hour, the moon and the weather are sim state (`state.env`), and
+the rules that follow from them are the sim's to write. Client systems, the UI and the audio read a `SimView`
+(`sim/view.ts`: frozen state, queries, events to subscribe to) and change the sim only by `ctx.dispatch(action)`; a
+sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
+`createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
+`rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -106,7 +118,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
-| `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the teams (`GameOptions.teams`, `freeForAll`) and the roster (`addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper) |
+| `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
 | `src/client/interpolate.ts` | `Interpolator`: previous-tick poses by id — soldiers, and every entity whose kind has `interpolate` (grenades, pickups; the header's `angle`); `follow(events)` forgets a soldier on `spawn` / `leave` (a respawn is a jump, not a glide) |
@@ -245,7 +257,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   padded by `HASH_PAD`, ids ascending — every sim query that scanned all bodies now asks it and gets the same
   answer). Events `entity` / `entityEnd` (with a reason) announce them. E acts on the nearest entity whose kind has
   an `InteractDef` (`sim/world/interact.ts`: in reach, clear floor line, ties to the newest).
-- **Rules** (`SimRules`, pushed from `SandboxSettings` by `Game.applySettings`): god mode (humans only), infinite ammo
+- **Rules** (`SimRules`; what the sandbox panel's `SandboxSettings` name is asked for by a `setRules` action, what
+  follows from the hour and the weather is written by the sim's environment — the "pushed" and "the client sets" below
+  are how these rules came about, not how they are set now): god mode (humans only), infinite ammo
   (the default; grenades too), armour, `botsAi` (off: bots stand still), `botsFire` (off: they aim, never fire),
   `respawnDelay` 3 s, `botRespawnDelay` 4 s, `friendlyFire` (off), `botFlashlights` (appended in M6: each bot presses
   F until its light agrees, AI on or off; the client sets it from the time of day, `flashlightsAt(hours)`: darkness ≥
@@ -873,8 +887,8 @@ interface ClientSystem {
 }
 ```
 
-`ClientContext` gives read access to the sim, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
-`weather` (the `WeatherState`: mix, ground, lightning; the Game steps it on game time and pushes its rules),
+`ClientContext` gives read-only access to the sim (`sim`: a `SimView`) and `dispatch(action)` to ask it for a change, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
+`weather` (the `WeatherState`: the sim's mix and ground, presented, with the picture's drain and lightning),
 the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemy bodies where
 `canSeeSoldier` is false and their grenades and effects where `canSee(x, y, z)` is at their height; never hide
 explosion light or sound), `stats` (frame time, render scale, draw

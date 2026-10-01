@@ -9,7 +9,7 @@
  * every burning lamp steady.
  */
 import { lampLit, lampOfProp, mapLamps } from "../sim/lamps/lamps";
-import type { SimContext } from "../sim/context";
+import type { SimRead } from "../sim/context";
 
 /** A lamp coming on: how long it stutters (s), how many false starts, how dim the first is. */
 export const LAMP_ON = { time: 0.62, starts: 3, first: 0.45 } as const;
@@ -39,7 +39,7 @@ export function fadeOff(t: number): number {
   return k <= 0 ? 0 : k * k;
 }
 
-type LampSim = Pick<SimContext, "state" | "map">;
+type LampSim = Pick<SimRead, "state" | "map">;
 
 export class LampPower {
   /** Each lamp as last seen: burning or not, since when (the frame's clock; -Infinity: from the start), and what it gave as it changed. */

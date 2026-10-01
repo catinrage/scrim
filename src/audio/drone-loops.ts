@@ -16,7 +16,7 @@
 import { DRONE_LOOKS } from "../client/looks/drone-looks";
 import { DRONES } from "../sim/content";
 import { DRONE, flying } from "../sim/drone/drone";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { AudioCore } from "./engine";
 import { place, type Placement, type Reach } from "./spatial";
 
@@ -214,7 +214,7 @@ export class DroneLoops {
 const sounds: DroneSound[] = [];
 
 /** The drones in `sim` as sounds for the listener `localId` (reused list). */
-export function droneSounds(sim: Sim, localId: number): readonly DroneSound[] {
+export function droneSounds(sim: SimView, localId: number): readonly DroneSound[] {
   sounds.length = 0;
   for (const e of sim.world.all(DRONE)) {
     const def = DRONES.get(e.def);

@@ -120,7 +120,7 @@
 
 /* ------------------------------------------------------------ option row */
 
-/* A value to step through: its label in small print, the value in the display face, an arrow either side. */
+/* A value to step through: its label in small print, the value in the display face, its two arrows at the row's end. */
 .k-option {
   position: relative;
   display: grid;

@@ -3,7 +3,10 @@
  * events into pictures, sound and HUD (effects, audio, soldier rig, props,
  * lights, UI). A system subscribes to sim events in attach(), advances its
  * own state in update(), and contributes to the frame in draw(). Systems
- * never mutate the sim. Register a system with ONE line in systems/index.ts.
+ * never mutate the sim, and cannot: `ctx.sim` is a read-only view
+ * (sim/view.ts), and what a system asks of the sim it asks by action
+ * (`ctx.dispatch`, sim/actions.ts). Register a system with ONE line in
+ * systems/index.ts.
  */
 import type { InputSource } from "../core/input";
 import type { Camera, Point } from "./camera";
@@ -14,9 +17,9 @@ import type { DrawLists } from "./frame-builder";
 import type { VisibilityQuery } from "./visibility";
 import type { WeatherState } from "./weather";
 import type { SubViews } from "./sub-views";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { PingCommand } from "../sim/command";
-import type { ActionResult, SimAction } from "../sim/actions";
+import type { Dispatch } from "../sim/actions";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -33,8 +36,11 @@ export interface FrameStats {
 }
 
 export interface ClientContext {
-  /** The simulation (read its state, subscribe to sim.events; never mutate). */
-  readonly sim: Sim;
+  /**
+   * The simulation, to read (sim/view.ts): its state, its queries, its events to subscribe to. Nothing changes it
+   * through here — the type has no mutator and its state is read-only at every depth; `dispatch` is the way.
+   */
+  readonly sim: SimView;
   readonly camera: Camera;
   readonly settings: SandboxSettings;
   /** Additive particles (sparks, tracers, flashes). */
@@ -92,7 +98,7 @@ export interface ClientContext {
    * when the sim is local and took it at once; `undefined` when that is not known yet (it waits for the next tick, or
    * for a server's word).
    */
-  dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined;
+  dispatch: Dispatch;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

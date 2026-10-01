@@ -19,7 +19,7 @@
  * and is gone DUD_LINGER s after it went dud once it rests ("expired").
  */
 import { PROJECTILES } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import type { ItemId, ProjectileId } from "../items/types";
 import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
@@ -175,7 +175,7 @@ export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef =
 const NO_BODY = {} as const;
 
 /** Where and when (its age) a projectile will strike, the map alone; null if its motion predicts none or it would not strike soon. */
-export function predictStrike(ctx: SimContext, p: Readonly<ProjectileEntity>, def: ProjectileDef = PROJECTILES.get(p.def)): { t: number; x: number; y: number; z: number } | null {
+export function predictStrike(ctx: SimRead, p: Readonly<ProjectileEntity>, def: ProjectileDef = PROJECTILES.get(p.def)): { t: number; x: number; y: number; z: number } | null {
   const flight = motionOf(p, def).predict?.(ctx.map, p, def, STRIKE_HORIZON);
   return flight?.struck ? { t: p.age + flight.t, x: flight.x, y: flight.y, z: flight.z } : null;
 }

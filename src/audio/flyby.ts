@@ -9,7 +9,7 @@
  */
 import { projectileLookOf } from "../client/looks";
 import { PROJECTILE } from "../sim/projectiles/projectile";
-import type { World } from "../sim/world/world";
+import type { WorldRead } from "../sim/context";
 import { makeCue, type Cue } from "./cues";
 
 /** How far off (m) a rocket passing is heard as a flyby, how far ahead (s) it is foreseen, and when the recipe peaks (s). */
@@ -22,7 +22,7 @@ export class Flybys {
   private readonly done = new Set<number>();
 
   /** This frame: a flyby for each rocket about to pass (lx, ly), the listener `localId` (none: -1). */
-  update(world: World, lx: number, ly: number, localId: number, play: (cue: Cue) => void): void {
+  update(world: WorldRead, lx: number, ly: number, localId: number, play: (cue: Cue) => void): void {
     let alive = 0;
     for (const p of world.all(PROJECTILE)) {
       alive++;
