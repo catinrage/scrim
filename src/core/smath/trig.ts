@@ -120,12 +120,10 @@ const PIO2_2T = 2.02226624879595063154e-21; // 0x3BA3198A, 0x2E037073: pi/2 - (P
 const PIO2_3 = 2.0222662487111664558e-21; // 0x3BA3198A, 0x2E000000: third 33 bits of pi/2
 const PIO2_3T = 8.47842766036889956997e-32; // 0x397B839A, 0x252049C1: pi/2 - (PIO2_1 + PIO2_2 + PIO2_3)
 
-/** The remainder remPio2 last computed: x - n·pi/2 = rem0 + rem1. */
-let rem0 = 0;
-let rem1 = 0;
+/** The remainder remPio2 last computed, and its tail: x - n·pi/2 = REM[0] + REM[1] (raw doubles: nothing allocated). */
+const REM = new Float64Array(2);
 
 const CHUNKS = new Float64Array(3);
-const LARGE = new Float64Array(2);
 
 /**
  * fdlibm picks its cases by the high word of |x| (`ix`). Each test of it is
@@ -150,14 +148,6 @@ const X_3PIO2 = below(0x4012d97c);
 const X_3PIO2_END = below(0x4012d97d);
 const X_4PIO2 = below(0x401921fb);
 const X_4PIO2_END = below(0x401921fc);
-
-/** One subtraction of k·pi/2 (|k| <= 4), where no bits cancel: good to 85 bits. */
-function remSmall(x: number, k: number): number {
-  const z = x - k * PIO2_1;
-  rem0 = z - k * PIO2_1T;
-  rem1 = z - rem0 - k * PIO2_1T;
-  return k;
-}
 
 /** |x| ~< 2^20·(pi/2): up to three rounds, 151 bits of pi/2. */
 function remMedium(x: number): number {
@@ -194,8 +184,8 @@ function remMedium(x: number): number {
       y0 = r - w;
     }
   }
-  rem0 = y0;
-  rem1 = r - y0 - w;
+  REM[0] = y0;
+  REM[1] = r - y0 - w;
   return n;
 }
 
@@ -212,39 +202,36 @@ function remLarge(x: number): number {
   }
   CHUNKS[i] = z;
   while (CHUNKS[i] === 0) i--; // skip zero terms: the first is not zero
-  const n = remPio2Large(CHUNKS, LARGE, (ix >> 20) - (0x3ff + 23), i + 1);
-  if (hx < 0) {
-    rem0 = -LARGE[0]!;
-    rem1 = -LARGE[1]!;
-    return -n;
-  }
-  rem0 = LARGE[0]!;
-  rem1 = LARGE[1]!;
-  return n;
+  const n = remPio2Large(CHUNKS, REM, (ix >> 20) - (0x3ff + 23), i + 1);
+  if (hx >= 0) return n;
+  REM[0] = -REM[0]!;
+  REM[1] = -REM[1]!;
+  return -n;
 }
 
 /**
- * The remainder of x rem pi/2, left in rem0 + rem1; returns n with
- * x = n·pi/2 + rem0 + rem1 (only its low bits matter). `ax` is |x|: finite,
- * and past pi/4 (below it there is nothing to reduce).
+ * Where one subtraction of k·pi/2 reduces |x| with no bits cancelling (good to
+ * 85 bits): k, 1 to 4; 0 where it does not (|x| beside a multiple of pi/2, or
+ * past 9pi/4), and remPio2 is to be asked.
  */
-function remPio2(x: number, ax: number): number {
+function quarterTurns(ax: number): number {
   if (ax < X_5PIO4) {
-    if (ax < X_3PIO4) {
-      if (ax >= X_1PIO2 && ax < X_1PIO2_END) return remMedium(x);
-      return remSmall(x, x < 0 ? -1 : 1);
-    }
-    if (ax >= X_2PIO2 && ax < X_2PIO2_END) return remMedium(x);
-    return remSmall(x, x < 0 ? -2 : 2);
+    if (ax < X_3PIO4) return ax >= X_1PIO2 && ax < X_1PIO2_END ? 0 : 1;
+    return ax >= X_2PIO2 && ax < X_2PIO2_END ? 0 : 2;
   }
   if (ax < X_9PIO4) {
-    if (ax < X_7PIO4) {
-      if (ax >= X_3PIO2 && ax < X_3PIO2_END) return remMedium(x);
-      return remSmall(x, x < 0 ? -3 : 3);
-    }
-    if (ax >= X_4PIO2 && ax < X_4PIO2_END) return remMedium(x);
-    return remSmall(x, x < 0 ? -4 : 4);
+    if (ax < X_7PIO4) return ax >= X_3PIO2 && ax < X_3PIO2_END ? 0 : 3;
+    return ax >= X_4PIO2 && ax < X_4PIO2_END ? 0 : 4;
   }
+  return 0;
+}
+
+/**
+ * The remainder of x rem pi/2 where quarterTurns gives 0, left in REM; returns
+ * n with x = n·pi/2 + REM[0] + REM[1] (only its low bits matter). `ax` is |x|:
+ * finite.
+ */
+function remPio2(x: number, ax: number): number {
   return ax < X_MEDIUM ? remMedium(x) : remLarge(x);
 }
 
@@ -258,16 +245,35 @@ const X_TAN_TINY = below(0x3e400000); // 2^-27
 export function sin(x: number): number {
   const ax = x < 0 ? -x : x;
   if (ax < X_PIO4) return ax < X_SIN_TINY ? x : kSin(x, 0.0, false);
+  const k = quarterTurns(ax);
+  if (k !== 0) {
+    // x - n·pi/2, n = ±k: y0 and its tail y1.
+    const n = x < 0 ? -k : k;
+    const z = x - n * PIO2_1;
+    const t = n * PIO2_1T;
+    const y0 = z - t;
+    const y1 = z - y0 - t;
+    switch (n & 3) {
+      case 0:
+        return kSin(y0, y1, true);
+      case 1:
+        return kCos(y0, y1);
+      case 2:
+        return -kSin(y0, y1, true);
+      default:
+        return -kCos(y0, y1);
+    }
+  }
   if (!(ax < Infinity)) return NaN;
   switch (remPio2(x, ax) & 3) {
     case 0:
-      return kSin(rem0, rem1, true);
+      return kSin(REM[0]!, REM[1]!, true);
     case 1:
-      return kCos(rem0, rem1);
+      return kCos(REM[0]!, REM[1]!);
     case 2:
-      return -kSin(rem0, rem1, true);
+      return -kSin(REM[0]!, REM[1]!, true);
     default:
-      return -kCos(rem0, rem1);
+      return -kCos(REM[0]!, REM[1]!);
   }
 }
 
@@ -275,16 +281,34 @@ export function sin(x: number): number {
 export function cos(x: number): number {
   const ax = x < 0 ? -x : x;
   if (ax < X_PIO4) return ax < X_COS_TINY ? 1.0 : kCos(x, 0.0);
+  const k = quarterTurns(ax);
+  if (k !== 0) {
+    const n = x < 0 ? -k : k;
+    const z = x - n * PIO2_1;
+    const t = n * PIO2_1T;
+    const y0 = z - t;
+    const y1 = z - y0 - t;
+    switch (n & 3) {
+      case 0:
+        return kCos(y0, y1);
+      case 1:
+        return -kSin(y0, y1, true);
+      case 2:
+        return -kCos(y0, y1);
+      default:
+        return kSin(y0, y1, true);
+    }
+  }
   if (!(ax < Infinity)) return NaN;
   switch (remPio2(x, ax) & 3) {
     case 0:
-      return kCos(rem0, rem1);
+      return kCos(REM[0]!, REM[1]!);
     case 1:
-      return -kSin(rem0, rem1, true);
+      return -kSin(REM[0]!, REM[1]!, true);
     case 2:
-      return -kCos(rem0, rem1);
+      return -kCos(REM[0]!, REM[1]!);
     default:
-      return kSin(rem0, rem1, true);
+      return kSin(REM[0]!, REM[1]!, true);
   }
 }
 
@@ -292,7 +316,15 @@ export function cos(x: number): number {
 export function tan(x: number): number {
   const ax = x < 0 ? -x : x;
   if (ax < X_PIO4) return ax < X_TAN_TINY ? x : kTan(x, 0.0, false);
+  const k = quarterTurns(ax);
+  if (k !== 0) {
+    const n = x < 0 ? -k : k;
+    const z = x - n * PIO2_1;
+    const t = n * PIO2_1T;
+    const y0 = z - t;
+    return kTan(y0, z - y0 - t, (n & 1) === 1);
+  }
   if (!(ax < Infinity)) return NaN;
   const n = remPio2(x, ax);
-  return kTan(rem0, rem1, (n & 1) === 1);
+  return kTan(REM[0]!, REM[1]!, (n & 1) === 1);
 }
