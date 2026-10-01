@@ -20,13 +20,23 @@
  *   across it), whoever stands in it is soaked again twice a second, and a fire it reaches goes out (a Molotov's pool
  *   in under half a second, hissing; a patch sooner). **Soaked**: every shock it takes is doubled (a taser's, a storm's), a
  *   fire on it is put out; it hurts nobody by itself.
+ * - **Stormcaller Staff** (heavy, key 5): Fire calls a bolt of lightning — a beam of one tick a press (the `beam`
+ *   behaviour): the one line rule from the staff's head to the first body, wall or floor within 28 m, a raised shield's
+ *   plate stopping it, on through linked portals. The body it strikes takes 60 of shock (no kevlar stops it) and a
+ *   soldier is stunned 0.75 s; then the current arcs on (`chain`): to the nearest body not yet struck within 4 m of
+ *   the last, edge to edge — 7 m across wet ground —, with a clear line between them, up to three times, each arc 60 %
+ *   of the one before (36, 22, 13) and a 0.75 s stun. Never its wielder, its friends only with friendly fire on. A
+ *   soaked body takes double: the bolt kills it outright. Three charges; one gathers every 2.5 s it is not fired, and
+ *   1.33 s between bolts. Its thunder is heard by bots 45 m off.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
 import type { StatusDef } from "../../damage/types";
-import type { ItemDef } from "../../items/types";
+import type { AmmoDef, ChainDef, ItemDef } from "../../items/types";
 import type { BurstPayload, ProjectileDef } from "../../projectiles/types";
+import { TICK_DT } from "../../types";
+import { speed } from "../arsenal/cs2";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
 import { GRENADE_BOUNCE } from "../projectiles";
 import type { ArcanaBatch } from "./index";
@@ -173,10 +183,52 @@ export const TIDE_ORB: ItemDef = {
   fire: { kind: "throw", projectile: TIDE_ORB_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };
 
+// ------------------------------------------------------------------ the Stormcaller Staff
+
+/** What the staff holds: a charge a bolt. It beats no armour (a current goes round a hull). */
+export const STORM_CHARGE: AmmoDef = { id: "storm-charge", name: "Storm charge", penetration: 0 };
+
+/**
+ * Its chain: three arcs, each to the nearest body not yet struck within 4 m of the last (7 m across wet ground: × 1.75)
+ * that a clear line reaches; each 60 % of the one before, and a 0.75 s stun.
+ */
+export const STORM_CHAIN = { jumps: 3, range: 4, wet: 1.75, keep: 0.6, stun: 0.75 } as const satisfies ChainDef;
+
+/**
+ * The staff: a bolt a press, 45 a minute; 60 of shock and a 0.75 s stun to what it strikes within 28 m, then its
+ * chain. Three charges, one back every 2.5 s it rests. 3.4 kg, a rifle's run speed (CS2's 225 units: 4.7 m/s).
+ */
+export const STORMCALLER_STAFF: ItemDef = {
+  id: "stormcaller-staff",
+  name: "Stormcaller Staff",
+  category: "heavy",
+  tags: ["energy", ARCANA],
+  weight: 3.4,
+  runSpeed: speed(225),
+  drawTime: 0.9,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  ammo: { types: [STORM_CHARGE.id], magazine: 3, reserve: 0, reload: { kind: "none" }, regen: 0.4 },
+  fire: {
+    kind: "beam",
+    trigger: { press: "press", rpm: 45 },
+    range: 28,
+    damage: 60,
+    // A bolt: its one tick is its one pulse.
+    pulse: TICK_DT,
+    damageType: "shock",
+    stun: 0.75,
+    chain: STORM_CHAIN,
+    report: 45,
+  },
+};
+
 /** What the batch adds to the registries, each list in its registry's order. */
 export const ELEMENTS: ArcanaBatch = {
   id: "elements",
-  items: [RIME_FLASK, TIDE_ORB],
+  ammo: [STORM_CHARGE],
+  items: [RIME_FLASK, TIDE_ORB, STORMCALLER_STAFF],
   projectiles: [RIME_FLASK_PROJECTILE, TIDE_ORB_PROJECTILE],
   areas: [RIME_ICE, TIDE_POOL],
   statuses: [SOAKED],

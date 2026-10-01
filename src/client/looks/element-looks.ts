@@ -32,6 +32,37 @@ export interface GushLook {
   readonly size: number;
 }
 
+/**
+ * Lightning (a bolt and the arcs it chains on in: client/systems/arcana/lightning.ts): a jagged channel from where it
+ * leaves to where it strikes — white-hot at its heart in a violet-blue glow, forks leaving it as it goes —, struck a
+ * few times over as it flickers out, each stroke its own path; the flash that lights the scene round it for an
+ * instant; sparks where it lands; and its thunder (audio/synth-thunder.ts).
+ */
+export interface LightningLook {
+  /** The channel's heart (HDR, emissive over the scene) and its glow (HDR, additive); how wide each is drawn (m). */
+  readonly core: RGB;
+  readonly glow: RGB;
+  readonly width: number;
+  readonly halo: number;
+  /** It is drawn in pieces this long (m), each strayed off its straight line by up to `jag` × the piece. */
+  readonly piece: number;
+  readonly jag: number;
+  /** Forks off it every this many metres (about), each as long as this share of what is left of the channel. */
+  readonly forkEvery: number;
+  readonly fork: number;
+  /** How long it shows (s), in how many strokes. */
+  readonly time: number;
+  readonly strokes: number;
+  /** The flash along it: its light (HDR) and how far it reaches (m); and the screen's flash for an eye near it (0..1). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly flash: number;
+  /** Sparks thrown where it lands. */
+  readonly sparks: number;
+  /** An arc's width and brightness, as a share of the bolt's (a chain's jumps are thinner). */
+  readonly arc: number;
+}
+
 export interface ElementLooks {
   /**
    * Thrown, it cracks open where it lands and its cold bursts out (its `area` starting: one whose payload is its area
@@ -41,4 +72,6 @@ export interface ElementLooks {
   readonly crack?: BurstLook;
   /** Thrown, it bursts into water (its `burst` event): a crown thrown up and falling back, spray racing out low, a mist. */
   readonly gush?: GushLook;
+  /** Its beam is a bolt of lightning (its `beam` events, and the `arc`s that chain on from it), with its thunder. */
+  readonly lightning?: LightningLook;
 }

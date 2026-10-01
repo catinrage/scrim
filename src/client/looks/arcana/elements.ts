@@ -16,12 +16,17 @@
  *   whoever wades through it, steaming where it reaches a fire. **Soaked** shows on the body: water running off it,
  *   a glisten on it, the wet it leaves where it walks; a blue chip in the HUD. It sounds a deep slap and its drops
  *   pattering down (`burst: "water"`).
+ * - **Stormcaller Staff**: a staff of dark wood with a ball of storm in a brass claw at its head, held as a rifle is.
+ *   Its bolt is lightning (`lightning`, client/systems/arcana/lightning.ts): a jagged, forking channel — white-hot
+ *   in a violet-blue glow — from the staff's head to what it strikes, and thinner ones from body to body as it chains,
+ *   struck three times over in a third of a second; its flash lights the scene 13 m round for an instant, sparks fly
+ *   where it lands, and its thunder cracks and rolls. Whoever it stuns shows the taser's arcs over the body.
  *
  * APPEND ONLY.
  */
 import type { AreaLook, FrostLook, WaterLook } from "../area-looks";
 import type { StatusLook } from "../status-looks";
-import type { GushLook } from "../element-looks";
+import type { GushLook, LightningLook } from "../element-looks";
 import type { BurstLook, GrenadeLook, ItemLook } from "../types";
 import { ELEMENTS_ICONS } from "./elements-icons";
 import { ELEMENTS_MODELS } from "./elements-models";
@@ -141,6 +146,27 @@ const SOAKED_LOOK: StatusLook = {
   body: { kind: "wet", drops: 22, color: [0.36, 0.62, 0.84], glints: 5, glint: [0.9, 1.25, 1.5], print: 0.7, reach: 0.42 },
 };
 
+// ------------------------------------------------------------------ the Stormcaller Staff
+
+/** Its lightning: a thin white-hot channel in a violet-blue glow, jagged in 40 cm pieces, a fork every metre and a half or so. */
+const STORM_LIGHTNING: LightningLook = {
+  core: [3.4, 3.8, 4.8],
+  glow: [0.5, 0.7, 2.0],
+  width: 0.034,
+  halo: 0.15,
+  piece: 0.4,
+  jag: 0.5,
+  forkEvery: 1.6,
+  fork: 0.4,
+  time: 0.34,
+  strokes: 3,
+  light: [1.9, 2.4, 4.0],
+  reach: 13,
+  flash: 0.06,
+  sparks: 26,
+  arc: 0.7,
+};
+
 const ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "rime-flask",
@@ -165,6 +191,19 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", bounce: "solid", burst: "water" },
     icon: "tide-orb",
     short: "Tide",
+  },
+  {
+    id: "stormcaller-staff",
+    model: "stormcaller-staff",
+    hold: "rifle",
+    holdOffset: { forward: 0.02, up: 0 },
+    reload: "none",
+    // A beam (its Fire is one, a tick a press): nothing out of its head but the bolt, which its lightning draws.
+    fire: "beam",
+    elements: { lightning: STORM_LIGHTNING },
+    sound: { draw: "rifle", clatter: 0.9 },
+    icon: "stormcaller-staff",
+    short: "Storm",
   },
 ];
 

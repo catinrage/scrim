@@ -8,15 +8,19 @@
  *   tide-fire:  a Tide Orb bursting beside a Molotov's pool — its column and crown of water in the air, its spray
  *               racing out, the fire dying under it in a boil of steam
  *   tide-night: its pool by night, standing dark and mirror-bright, a soaked soldier wading through it
+ *   storm-night: the Stormcaller Staff's bolt by night, the tick it strikes — the channel from the staff to the first
+ *               of four soldiers and its arcs on through the other three, the yard lit by it
+ *   storm-day:  the same by day across a Tide Orb's pool: three soaked soldiers standing in the water, struck from one
+ *               end of it to the other
  *
  * ARCANA_ONLY=rime (…) runs one item's stills; ARCANA_DRY=1 the run and its log, no stills (the shaders built, the
  * systems run: any console error fails it).
  */
 import type { Page } from "playwright-core";
 import { run, type Scenarios } from "./common";
-import { hold, js, stepUntil, warmUp } from "./effects-kit";
+import { FIRE, hold, js, stepUntil, warmUp } from "./effects-kit";
 import { hud } from "./looks-kit";
-import { frameAt, put, recruit, stage } from "./signature-kit";
+import { counted, countEvents, frameAt, put, recruit, stage } from "./signature-kit";
 
 type Snap = (n: string) => Promise<void>;
 
@@ -103,7 +107,52 @@ async function tide(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { __scrim.game.sim.soldier(${me}).flashlight = false; __scrim.ext.areas.clear(); __scrim.game.sim.removeSoldier(${wader}); })()`);
 }
 
-const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide };
+/** Bots of team 1 standing at `spots`, facing west; their ids. */
+async function line(page: Page, spots: readonly (readonly [number, number])[]): Promise<number[]> {
+  const ids: number[] = [];
+  for (const [x, y] of spots) {
+    const id = await recruit(page, 1, "Viper");
+    await put(page, id, x, y, Math.PI);
+    ids.push(id);
+  }
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  return ids;
+}
+
+/** One bolt from the local player along `aim`: stepped to the tick it strikes (the frame then shows its first stroke). */
+async function castBolt(page: Page, aim: number, dist: number, label: string): Promise<void> {
+  await countEvents(page, ["beam", "arc"]);
+  await stepUntil(page, `window.__sig.beam >= 1`, 1.5, { buttons: FIRE, aimAngle: aim, aimDist: dist });
+  console.log(`[arcana-elements] ${label}: ${js(await counted(page))}`);
+}
+
+/** The Stormcaller Staff's stills: its chain by night, and by day across a pool of water. */
+async function storm(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay("night")`);
+  await put(page, me, 33, 22.9, 0, "stormcaller-staff");
+  // A struck first, then the arcs: to B (the nearest), on to D, back down to C; E stands out of reach.
+  const foes = await line(page, [[37.4, 22.9], [39.4, 21.4], [41, 23.4], [40.6, 20], [44.6, 25.6]]);
+  await hold(page, 0.4);
+  await castBolt(page, 0, 4.4, "storm-night");
+  await logState(page, "storm-night");
+  await frameAt(page, snap, "storm-night", [38, 22.3, 9]);
+  await hold(page, 1.6);
+  await run(page, `(() => { for (const id of ${js(foes)}) __scrim.game.sim.removeSoldier(id); })()`);
+  // By day, across water: three in a Tide Orb's pool, soaked, 2.9 m apart — further than a dry arc would be asked to go
+  // with the pool between them — and the bolt in from the west.
+  await run(page, `__scrim.timeOfDay(15)`);
+  await put(page, me, 32.6, 22.8, 0, "stormcaller-staff");
+  const wet = await line(page, [[36.2, 22.8], [39.1, 22.2], [41.9, 23.2]]);
+  await drop(page, me, "tide-orb", 39, 22.7);
+  await hold(page, 2.4);
+  await castBolt(page, 0, 3.6, "storm-day");
+  await logState(page, "storm-day");
+  await frameAt(page, snap, "storm-day", [37.6, 22.6, 9]);
+  await hold(page, 0.5);
+  await run(page, `(() => { __scrim.ext.areas.clear(); for (const id of ${js(wet)}) __scrim.game.sim.removeSoldier(id); })()`);
+}
+
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide, storm };
 
 export const ARCANA_ELEMENTS_SCENARIOS: Scenarios = {
   async "arcana-elements"(page, shoot) {

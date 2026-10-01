@@ -9,6 +9,9 @@
  * - **Tide Orb**: a glass float full of sea — deep teal water, softly lit, inside a shell of clear glass — carried in
  *   a net of tarred cord: a band round its middle, two more over its crown and a cord across it, gathered at a brass
  *   neck with a loop of cord to carry it by.
+ * - **Stormcaller Staff**: a staff of dark wood held as a rifle is, its head forward: a brass shoe on its foot, a
+ *   leather grip where the hands hold it, a coil of brass wound round its neck, and in a claw of three brass prongs at
+ *   its head a ball of caught storm, glowing blue, with a steel rod through it for the bolt to leave by.
  *
  * The weapon frame: x forward from the hand, y right, z up.
  */
@@ -78,5 +81,57 @@ const TIDE_ORB: ModelDef = {
   ],
 };
 
+/** The staff's head: where the storm sits (m along the staff), and how big it is. */
+const HEAD = 0.66;
+const STORM = 0.043;
+
+/** A prong of the claw: out from the collar round the storm and in again over it, `side` m to the right, `up` m high. */
+const prong = (side: number, up: number): ReturnType<typeof box>[] => [
+  box(HEAD - 0.085, HEAD - 0.012, { mat: "brass", w: 0.0042, h: 0.0042, y: side * 0.72, z: up * 0.72, bevel: 0.0015, turn: { yaw: side * 7, pitch: up * 7 } }),
+  box(HEAD - 0.016, HEAD + 0.05, { mat: "brass", w: 0.0036, w1: 0.0018, h: 0.0036, h1: 0.0018, y: side * 0.88, z: up * 0.88, bevel: 0.0012, turn: { yaw: -side * 9, pitch: -up * 9 } }),
+];
+
+/**
+ * The staff: its shaft and its shoe, the grip, the bands, the coil round its neck, the collar, the claw's three
+ * prongs, the storm in it and the rod through the storm.
+ */
+const STORMCALLER_STAFF: ModelDef = {
+  id: "stormcaller-staff",
+  anchors: {
+    butt: -0.46,
+    muzzle: 0.76,
+    bore: 0,
+    // The off hand up the shaft; nothing leaves its side; its charge is the storm at its head.
+    support: P(0.3, 0, -0.004),
+    port: P(HEAD, 0.05, 0),
+    magWell: P(HEAD, 0, 0.02),
+    handle: P(0.04, -0.03, 0.01),
+    travel: 0,
+    kick: 0.012,
+  },
+  rest: { roll: 0 },
+  parts: [
+    // The shaft, foot to neck, its brass shoe and two bands.
+    tube(-0.46, 0.58, { mat: "wood", r: 0.0165, r1: 0.0145, solid: true, bevel: 0.002 }),
+    tube(-0.47, -0.42, { mat: "brass", r: 0.0185, r1: 0.018, solid: true, bevel: 0.003 }),
+    tube(-0.2, -0.186, { mat: "brass", r: 0.0182, solid: true, bevel: 0.0015 }),
+    tube(0.186, 0.2, { mat: "brass", r: 0.0178, solid: true, bevel: 0.0015 }),
+    // Where the hands hold it: leather wound round.
+    tube(-0.1, 0.1, { mat: "leather", r: 0.0188, solid: true, bevel: 0.002, detail: "ribs", n: 12 }),
+    tube(0.24, 0.36, { mat: "leather", r: 0.0178, solid: true, bevel: 0.002, detail: "ribs", n: 7 }),
+    // The coil round its neck, and the collar the claw grows from.
+    tube(0.42, 0.56, { mat: "brass", r: 0.0195, solid: true, bevel: 0.002, detail: "ribs", n: 9 }),
+    tube(0.56, 0.585, { mat: "brass", r: 0.025, r1: 0.021, solid: true, bevel: 0.003 }),
+    // The claw: a prong either side and one over the top.
+    ...prong(0.052, 0),
+    ...prong(-0.052, 0),
+    ...prong(0, 0.052),
+    // The storm it holds, and the rod the bolt leaves by.
+    ball(P(HEAD, 0, 0), { mat: RIME_GLOW, r: STORM }),
+    tube(HEAD - STORM - 0.02, 0.76, { mat: "steel", r: 0.0042, r1: 0.0016, solid: true }),
+    ball(P(0.762, 0, 0), { mat: RIME_GLOW, r: 0.0075 }),
+  ],
+};
+
 /** The batch's models, in the atlas's order (append only). */
-export const ELEMENTS_MODELS: readonly ModelDef[] = [RIME_FLASK, TIDE_ORB];
+export const ELEMENTS_MODELS: readonly ModelDef[] = [RIME_FLASK, TIDE_ORB, STORMCALLER_STAFF];

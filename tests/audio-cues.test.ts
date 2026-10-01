@@ -102,6 +102,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   alert: { soldierId: BOT, level: 1, was: 0, x: 12, y: 5, why: "noise", target: -1 },
   warp: { soldierId: BOT, how: "teleport", item: "rift-dagger", x: 12, y: 5, x2: 18, y2: 7, sourceId: 80, otherId: -1 },
   warpFail: { soldierId: BOT, how: "teleport", item: "rift-dagger", reason: "no-room", x: 18, y: 7, z: 0, nx: 0, ny: 0, nz: 0 },
+  arc: { soldierId: BOT, item: "stormcaller-staff", fromId: 3, targetId: 4, targetKind: "soldier", x0: 15, y0: 5, z0: 1.1, x1: 18, y1: 6, z1: 1.1, jump: 1, damage: 36, hold: 0.75, wet: 0, blocked: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -206,6 +207,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A jump, as its item sounds: where it left and where it came out; one that could not be, where it would have landed.
   warp: ["warp", "warp"],
   warpFail: ["warp"],
+  arc: ["thunder"],
 };
 
 describe("sim events → sound cues", () => {

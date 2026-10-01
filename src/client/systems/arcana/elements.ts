@@ -4,8 +4,9 @@
  */
 import type { SystemFactory } from "../../system";
 import { groundStampsSystem } from "./ground-stamps";
+import { lightningSystem } from "./lightning";
 import { slideSpraySystem } from "./slide-spray";
 import { waterFxSystem } from "./water-fx";
 import { wetBodiesSystem } from "./wet-bodies";
 
-export const ELEMENTS_SYSTEMS: readonly SystemFactory[] = [groundStampsSystem, slideSpraySystem, waterFxSystem, wetBodiesSystem];
+export const ELEMENTS_SYSTEMS: readonly SystemFactory[] = [groundStampsSystem, slideSpraySystem, waterFxSystem, wetBodiesSystem, lightningSystem];

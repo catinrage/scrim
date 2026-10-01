@@ -107,7 +107,9 @@ export type CueName =
   // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
   | "warp"
   // appended (surfaces — audio/synth-water.ts): an orb of water bursting; a fire hissing out
-  | "water";
+  | "water"
+  // appended (the elements — audio/synth-thunder.ts): a bolt of lightning and its thunder, where it lands, its arcs
+  | "thunder";
 
 export interface Cue {
   name: CueName;
@@ -263,6 +265,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
   // (surfaces) Water bursting where an orb of it lands: a small blast's slap and wash; a fire's steam as it goes out.
   water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25 },
+  // (the elements) A bolt's crack and its thunder carry as a heavy shot's; where it lands and its arcs, as a blow's.
+  thunder: { kind: "shot", reach: r(14, 150), dur: 2.4, reverb: 0.5 },
 };
 
 export interface Point {

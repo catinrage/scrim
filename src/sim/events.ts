@@ -661,6 +661,14 @@ export interface SimEventMap {
    * past to go back to yet). Nothing moved.
    */
   warpFail: { soldierId: number; how: string; item: string; reason: string; x: number; y: number; z: number; nx: number; ny: number; nz: number };
+  // appended (the elements: chain targeting — sim/damage/chain.ts)
+  /**
+   * A current arced on from one body to the next (a chain's jump `jump`: 1 the first): soldier `soldierId`'s, by
+   * `item`; from (x0, y0, z0) on body `fromId` to (x1, y1, z1) on body `targetId` (`targetKind`: "soldier",
+   * "dummy" …). `damage` it dealt there, `hold` s its stun holds (0: it did not take, or the body is no soldier), `wet`
+   * how wet the ground it crossed is (0..1: it reached further for it). `blocked`: a raised shield's plate took it.
+   */
+  arc: { soldierId: number; item: string; fromId: number; targetId: number; targetKind: string; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; jump: number; damage: number; hold: number; wet: number; blocked: boolean };
 }
 
 export type SimEventType = keyof SimEventMap;

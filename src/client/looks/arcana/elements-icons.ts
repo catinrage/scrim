@@ -70,6 +70,22 @@ export const ELEMENTS_ICONS: readonly IconDef[] = [
     ].join(""),
   },
   {
+    // The staff, its head right: the shoe on its foot, the shaft in two lengths either side of the grip, the coil's
+    // three turns, the claw's two prongs round the storm — and a bolt leaving it.
+    id: "stormcaller-staff",
+    path: [
+      R(2.4, 8.7, 2.2, 2.6),
+      R(5, 9.2, 13.6, 1.6),
+      R(19, 8.5, 9, 3),
+      R(28.4, 9.2, 10.6, 1.6),
+      [39.6, 41.8, 44].map((x) => R(x, 8.3, 1.4, 3.4)).join(""),
+      "M46 8.4L49 2.8L54.6 2L55.2 3.6L50.2 4.4L48 9Z",
+      "M46 11.6L48 11L50.2 15.6L55.2 16.4L54.6 18L49 17.2Z",
+      circle(52.6, 10, 3.5),
+      "M58 5.4L62 5.4L60 9.2L62.6 9.2L57.4 15.4L58.8 11L56.8 11Z",
+    ].join(""),
+  },
+  {
     // Soaked (a status: the frame's middle square): a drop over a run of waves.
     id: "status-soaked",
     path: [drop(32, 6.6, 11), waveBand(23, 41, 14.6, 1.5, 1.4, 2), waveBand(23, 41, 17.8, 1.5, 1.4, 2)].join(""),

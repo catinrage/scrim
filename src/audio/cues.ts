@@ -25,6 +25,7 @@ import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
+import { arcCues, lightningCues } from "./cues-elements";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -280,8 +281,9 @@ const HANDLERS: Handlers = {
   deployRefused(e, w, out) {
     if (e.soldierId === w.localId) atSoldier(w, e.soldierId, out, "mine", { weapon: e.item, variant: "deny" });
   },
-  // (Phase 4) A beam's hum, crackle and sizzle are loops the director keeps while it is on (audio/beam-loops.ts).
-  beam: silent,
+  // (Phase 4) A beam's hum, crackle and sizzle are loops the director keeps while it is on (audio/beam-loops.ts);
+  // (the elements) one that is a bolt of lightning cracks and thunders (audio/cues-elements.ts).
+  beam: lightningCues,
   // Phase 8: the vehicles (audio/synth-vehicles.ts; their loops — engines, skids, horns — audio/vehicle-loops.ts).
   vehicleHit(e, w, out) {
     // A round rings off the hull (plate or sheet, its look's); the attacker's hit marker. A blast's is its own bang.
@@ -526,6 +528,8 @@ const HANDLERS: Handlers = {
   // appended (jumps, sim/warp.ts) — as the item that made the jump sounds (audio/cues-jumps.ts).
   warp: warpCues,
   warpFail: warpFailCues,
+  // appended (the elements, sim/damage/chain.ts) A current arcing on to another body (audio/cues-elements.ts).
+  arc: arcCues,
 };
 
 /**

@@ -251,6 +251,13 @@ export interface BeamAction {
   readonly wander?: number;
   /** How far bots hear it hum (m; absent: silent). */
   readonly heard?: number;
+  // appended (the elements: a storm's bolt — a beam of one tick a press; sim/damage/chain.ts)
+  /** s: a pulse on a soldier stuns it this long (a taser's stun: sim/damage/stun.ts `jolt`), unless it resists. Absent: none. */
+  readonly stun?: number;
+  /** A pulse on a body arcs on from it to the bodies near it (chain targeting: sim/damage/chain.ts). Absent: none. */
+  readonly chain?: ChainDef;
+  /** m: every discharge is a report bots hear this far, and through walls as they hear a blast (a storm's thunder). Absent: its hum only. */
+  readonly report?: number;
 }
 
 /** A beam kept on one body `after` s doses `status` (burning) at `dose` for `hold` s, every pulse it stays on. */
@@ -259,6 +266,20 @@ export interface BeamBurn {
   readonly status: StatusId;
   readonly dose: number;
   readonly hold: number;
+}
+
+/**
+ * Chain targeting (sim/damage/chain.ts): what has struck one body arcs on to the nearest body it has not struck yet
+ * within `range` m of the last (edge to edge) — up to `jumps` times, each arc needing a clear line from chest to
+ * chest. Each arc deals `keep` of what the one before dealt, and stuns a soldier `stun` s. Across wet ground an arc
+ * reaches `wet` × as far (× less on ground less wet: sim/areas/ground.ts `wetAt`, the least along the arc).
+ */
+export interface ChainDef {
+  readonly jumps: number;
+  readonly range: number;
+  readonly wet: number;
+  readonly keep: number;
+  readonly stun: number;
 }
 
 /**
