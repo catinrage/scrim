@@ -29,8 +29,10 @@ file. Re-verify a defect before fixing it.
 ## Found since the audit
 
 - **A25 🟠 C — Bodies are grenade posts "taller than any throw".** A drone's bomb let go over a soldier in the open goes
-  off in mid-air on his "side" (measured 7.95 m up) and brings the drone down. Fix: bodies get a finite top from the
-  actor's stance heights; above it nothing collides. **→ M1** (`track/sim-reds`, under way).
+  off in mid-air on his "side" (measured 7.95 m up) and brings the drone down. **Fixed** in `fcb8632`
+  (`tests/sim-body-tops.test.ts`): a body is as tall as its stance (the actor's `bodyTop`: 1.8 m standing, 1.2 m
+  crouched); above it nothing is met, and what comes down on a body strikes its top and rolls off. Side effect: a
+  throw arcs over a head a few metres away instead of bouncing off the body.
 
 ---
 
