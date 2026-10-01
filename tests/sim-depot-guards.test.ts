@@ -118,9 +118,6 @@ describe("the Depot can be won clean against the guards' brain", () => {
     const log: Logged[] = [];
     const over = (): boolean => st.result !== HEIST_RESULT.Playing;
     const step = (c: Command): void => void log.push(...runTicks(sim, 1, () => new Map([[thief.id, c]])));
-    const idle = (seconds: number): void => {
-      for (let i = 0; i < seconds / TICK_DT && !over(); i++) step(cmd({ aimAngle: thief.aim }));
-    };
     /** Stand and watch until `seen` holds (at most `most` s: then the run has failed, and says where). */
     const watch = (what: string, seen: () => boolean, most = 400): void => {
       const from = sim.state.time;
