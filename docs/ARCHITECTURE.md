@@ -198,6 +198,13 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   were emitted and, as a second argument it may ignore, the event's stamp (`EventStamp`): `tick` (an action's events:
   the tick the action takes effect on) and `seq`, its number within that tick; `events.onAny` hears every event (a
   recorder, a server). A listener reads the state and never writes it; an action it dispatches waits for the next tick.
+- **A soldier's own step** (`sim/soldier-step.ts` `stepSoldier(ctx, s, cmd, hands)`) is apart from the sim that calls
+  it in roster order, and **prediction's seam** (`sim/predict.ts`) takes it on a client's replica: `InertContext` keeps
+  the step's events (collected), spawns (an inert `World`), blows (cancelling hooks) and dice (its own copy of the
+  state's top level) to itself; the few places that write another body or an entity directly ask
+  `SimContext.predicting` and do nothing in a prediction (what E acts on, a status dosed on someone else, a carve, a
+  detonator). `predictSoldier(ctx, id, cmd, tick, hands)` writes the soldier alone; outside it stay a blow taken,
+  death and respawn, the separation pass, seats and what E did.
 - **Field groups** (`sim/field-groups.ts`): every field of a soldier, of each entity kind, of an item and of the state
   is `public` (a name, a team, a score, the rules), `presence` (known to whoever perceives the body: where it is, how it
   aims, what is in hand), `owner` (hit points, ammunition, timers, inventory; a team's sightings and pings) or `server`

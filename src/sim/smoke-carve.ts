@@ -27,7 +27,7 @@ import { blastReaches } from "./projectiles/blast-reach";
 import type { CarveKind } from "./areas/types";
 import { AREAS } from "./content";
 import { SMOKE_AREA } from "./content/areas";
-import type { SimContext } from "./context";
+import { isPrediction, type SimContext } from "./context";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
 import type { SmokeCarve, SmokeCloud } from "./state";
 
@@ -64,7 +64,8 @@ export function carveRadius(c: Readonly<SmokeCloud>, k: Readonly<SmokeCarve>): n
 /** A bullet flew from (x0, y0) to (x1, y1): carve a tunnel through every cloud it crossed. */
 export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number, y1: number): void {
   const clouds = ctx.world.sightBlockers();
-  if (clouds.length === 0) return;
+  // A prediction's round carves nothing (sim/predict.ts): the cloud is the world's.
+  if (clouds.length === 0 || isPrediction(ctx)) return;
   const len = smath.hypot(x1 - x0, y1 - y0);
   if (len < 1e-9) return;
   const ux = (x1 - x0) / len;
@@ -92,6 +93,7 @@ export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number,
  * reaches (sim/projectiles/blast-reach.ts) — never one past a wall.
  */
 export function carveBlast(ctx: SimContext, x: number, y: number, radius: number, z = 0.2): void {
+  if (isPrediction(ctx)) return;
   for (const c of ctx.world.sightBlockers()) {
     const carve = AREAS.get(c.def).carve;
     const blast = carve?.blast;

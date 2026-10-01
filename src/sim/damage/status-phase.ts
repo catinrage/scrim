@@ -24,7 +24,7 @@ import { applyStatus, type StatusBearer } from "./status";
 import type { StatusInstance } from "./types";
 
 /** A bearer as the phase sees it: where it is and which way it faces (a status's blow travels back from its front). */
-interface Placed extends StatusBearer {
+export interface Placed extends StatusBearer {
   readonly x: number;
   readonly y: number;
 }
@@ -41,7 +41,8 @@ export function stepStatuses(ctx: SimContext): void {
   }
 }
 
-function tickBearer(ctx: SimContext, bearer: Placed, facing: number): void {
+/** One tick of one bearer's statuses (the phase's, for each; a prediction's, for its own soldier: sim/predict.ts). */
+export function tickBearer(ctx: SimContext, bearer: Placed, facing: number): void {
   const list = bearer.status;
   following.length = 0;
   for (let i = 0; i < list.length; ) {
