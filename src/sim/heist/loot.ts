@@ -22,7 +22,7 @@
 import * as smath from "../../core/smath";
 import { BUTTON, hasButton } from "../command";
 import { LOOTS } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { applyStatus, endStatus, isHeld, statusOf } from "../damage/status";
 import { tilesClear } from "../los";
 import { makeNoise, movesLoudly } from "../noise";
@@ -101,7 +101,7 @@ export function spawnLoot(ctx: SimContext, def: LootDef, at: LootStart): LootEnt
 export const inSafe = (e: Readonly<Pick<LootEntity, "safe" | "taken" | "carrier">>): boolean => e.safe >= 0 && !e.taken && e.carrier < 0;
 
 /** The bag soldier `id` carries, if any. */
-export function carriedBy(ctx: Pick<SimContext, "world">, id: number): LootEntity | null {
+export function carriedBy(ctx: Pick<SimRead, "world">, id: number): LootEntity | null {
   for (const e of ctx.world.all(LOOT)) if (e.carrier === id) return e;
   return null;
 }
