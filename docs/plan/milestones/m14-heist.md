@@ -39,7 +39,18 @@ every sim file. The three choices at the end of the note stay open to change.
 - ☐ **Hearing through walls, then the guards' brain.** Decided by the lead: a sound's reach is cut by walls and closed
   doors between source and listener (the hearing service, M2.2; today hearing is range only); guards close doors behind
   them and treat a door found open, like a lamp found dark, as suspicious; other bots leave doors as they are.
-- ☐ The level, the characters and animations, the HUD and sound.
+- ◐ **The level** (`track/heist-level`): the Depot (`src/maps/depot/`, 64 × 48), Heist's default map, winnable; a
+  scripted thief who watches the patrols wins clean with three stars in 317 s. Three kinds of route to the safe (the
+  dark yard, the warehouse, the back with the fuse box); 15 lamps on 10 circuits with 11 switches and a fuse box; five
+  guards (a gate post, yard and dock loops that cross, an office loop, a back loop). Stills: `bun tools/shot.ts
+  heist-level <outDir>`. *Follow-up under way:* the night readable in the picture (a "night eye" as look data: unlit
+  ground at about 10–14 % of white, the sim's dark rule untouched), a small outdoor wall lamp, Heist's menu entry, and
+  maps saying which modes they suit.
+- ☐ **An art pass** once the model atlas can hold more materials (M4.7): windows that spill light, furniture, fences,
+  containers and vehicles as props (today containers are wall blocks and desks are crates).
+- ◐ The guards' brain (`track/heist-guards`), the characters and animations (`track/heist-looks`), the HUD and sound
+  (`track/heist-hud`). Decided by the lead: a pulled fuse is answered by one guard, with a 4 s reset; a blackout should
+  buy about half a minute.
 - *Left for the client/server split (M7):* a door opened or a lamp switched out of the player's sight shows at once;
   the fix is a memory of last-seen tiles and lamps, which the interest filter needs anyway. Bullet marks do not show
   on door faces.

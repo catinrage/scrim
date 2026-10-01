@@ -242,4 +242,32 @@ describe("a heist with thinking guards replays exactly", () => {
     expect(first.length).toBeGreaterThan(10);
     expect(run()).toEqual(first);
   });
+
+  test("a guard's mind is all in the state: a snapshot taken mid-hunt, loaded into a fresh sim, goes on the same", () => {
+    const d = depot({ modeOptions: { alarmTime: 30 } });
+    const { sim, thief } = d;
+    const watch = d.guard(DEPOT_SPOTS.watchPost, "Mason");
+    d.guard(DEPOT_SPOTS.idlePost, "Ortiz");
+    d.guard(DEPOT_SPOTS.doorPost, "Kowalski");
+    play(sim, 1);
+    raise(d, watch);
+    // The thief runs for it across the yard while they hunt; four seconds in, the state is saved.
+    const flee = (s: typeof sim) => () => new Map([[thief.id, toward(s.soldier(thief.id)!, { x: 36.5, y: 3.5 })]]);
+    play(sim, 4, null, flee(sim));
+    const saved = sim.snapshot();
+    expect(saved.state.soldiers.filter((s) => s.bot?.guard).map((s) => s.bot!.guard!.task)).toEqual([TASK.Hunt, TASK.Hunt, TASK.Hunt]);
+    const hashes = (s: typeof sim): number[] => {
+      const out: number[] = [];
+      play(s, 12, () => {
+        if (s.state.tick % 16 === 0) out.push(s.stateHash());
+        return false;
+      }, flee(s));
+      return out;
+    };
+    const went = hashes(sim);
+    // A sim made afresh (no guard in it has ever thought), the saved state loaded into it.
+    const fresh = depot().sim;
+    fresh.loadState(saved);
+    expect(hashes(fresh)).toEqual(went);
+  });
 });

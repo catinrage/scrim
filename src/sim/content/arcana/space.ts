@@ -14,10 +14,15 @@
  *   each keeping its own pace and facing (the `swap` payload; sim/warp.ts: only with room for a body at both ends,
  *   else nothing moves). It strikes the first body in its way, flies through linked portals like anything else, and
  *   fizzles on a wall. One bolt held; the next gathers by itself, 2.75 s after the last. It hurts nobody.
+ * - **Backstep Hourglass** (equipment, the arm slot: its own key, whatever is in hand): turned, its wearer is back
+ *   where it stood 3 s ago with the health and the armour it had then (a worn use, `rewind`, over the wearer's
+ *   recent past: sim/history.ts) — only where there is room for its body now; what is on it stays on it (statuses),
+ *   its rounds stay fired, and it never goes back into a seat (sim/items/worn-use.ts says it all). The sand takes
+ *   12 s to run back before it can be turned again.
  *
  * APPEND-ONLY, like every content list.
  */
-import type { AmmoDef, ItemDef } from "../../items/types";
+import type { AmmoDef, ItemDef, RewindUse } from "../../items/types";
 import type { ProjectileDef, SwapPayload, TeleportPayload } from "../../projectiles/types";
 import { GRENADE_BOUNCE } from "../projectiles";
 import type { ArcanaBatch } from "./index";
@@ -117,9 +122,32 @@ export const CHANGELING_BOLT: ItemDef = {
   },
 };
 
+// ------------------------------------------------------------------ the Backstep Hourglass
+
+/** Its turn: back to where its wearer stood 3 s ago. */
+export const BACKSTEP = { kind: "rewind", back: 3 } as const satisfies RewindUse;
+
+/** s its sand takes to run back after a turn (its charge: a battery of that many seconds, a second back a second). */
+export const BACKSTEP_RECHARGE = 12;
+
+export const BACKSTEP_HOURGLASS: ItemDef = {
+  id: "backstep-hourglass",
+  name: "Backstep Hourglass",
+  category: "equipment",
+  tags: ["gear", ARCANA],
+  weight: 0.5,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+  // Worn at the arm's slot (its own key); turned at once, never switched on.
+  worn: { slot: "arm", toggle: 0, passive: { battery: BACKSTEP_RECHARGE, recharge: 1 }, use: BACKSTEP },
+};
+
 export const SPACE: ArcanaBatch = {
   id: "space",
   ammo: [CHANGELING_CHARGE],
-  items: [RIFT_DAGGER, CHANGELING_BOLT],
+  items: [RIFT_DAGGER, CHANGELING_BOLT, BACKSTEP_HOURGLASS],
   projectiles: [RIFT_DAGGER_PROJECTILE, CHANGELING_BOLT_PROJECTILE],
 };
