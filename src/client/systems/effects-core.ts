@@ -30,16 +30,22 @@ export const MAX_FX_SHOCKS = 6;
 export const TIER = { Cosmetic: 0, Normal: 1, Vital: 2 } as const;
 export type Tier = (typeof TIER)[keyof typeof TIER];
 
-/** Pool fill (0..1) from which a tier starts thinning, and where it stops spawning. */
+/**
+ * Pool fill (0..1) from which a tier starts thinning, and where it stops spawning: its fill of what it may hold now
+ * (`Particles.limit`: the graphics quality's budget, within its capacity).
+ */
 const THIN: readonly (readonly [number, number])[] = [
   [0.45, 0.75],
   [0.65, 0.92],
   [0.88, 1.0],
 ];
 
-/** How many of `n` particles a tier may spawn with the pool this full (graceful dropping). */
-export function budgeted(pool: Pick<Particles, "count" | "capacity">, n: number, tier: Tier): number {
-  const fill = pool.count / Math.max(1, pool.capacity);
+/**
+ * How many of `n` particles a tier may spawn with the pool this full (graceful dropping) — full of its limit, not of
+ * its capacity: on a lower quality the cosmetic bits stop short of the budget too, and a tracer still finds a slot.
+ */
+export function budgeted(pool: Pick<Particles, "count" | "limit">, n: number, tier: Tier): number {
+  const fill = pool.count / Math.max(1, pool.limit);
   const [a, b] = THIN[tier]!;
   const k = fill <= a ? 1 : fill >= b ? 0 : 1 - (fill - a) / (b - a);
   return Math.floor(n * k + 0.5);
