@@ -1,4 +1,5 @@
 /** Thin WebGL2 helpers: programs with readable errors, textures, render targets. */
+import { ContextLostError } from "./gl-errors";
 
 export type GL = WebGL2RenderingContext;
 
@@ -67,13 +68,18 @@ export class Program {
     return done;
   }
 
-  /** Verify compile/link status (blocks if still building) and bind the shared Frame block. */
+  /**
+   * Verify compile/link status (blocks if still building) and bind the shared Frame block. Throws with the logs when
+   * it failed to build — and a ContextLostError, not a bogus compile error, when the context is gone (a lost context
+   * answers null to every question).
+   */
   finalize(): void {
     const pending = this.pending;
     if (!pending) return;
     const t0 = performance.now();
     const { gl, label } = this;
     if (!gl.getProgramParameter(this.handle, gl.LINK_STATUS)) {
+      if (gl.isContextLost()) throw new ContextLostError();
       const problems: string[] = [];
       for (const [shader, src, kind] of [
         [pending.vs, pending.vsSrc, "vertex"],
@@ -95,6 +101,17 @@ export class Program {
     this.timing.finalizeMs = t1 - t0;
     this.timing.readyAt = t1;
     if (this.timing.completedAt < 0) this.timing.completedAt = t1;
+  }
+
+  /** Free it (a program that failed to build or to draw: it will never draw). */
+  dispose(): void {
+    const { gl, pending } = this;
+    if (pending) {
+      gl.deleteShader(pending.vs);
+      gl.deleteShader(pending.fs);
+      this.pending = null;
+    }
+    gl.deleteProgram(this.handle);
   }
 
   use(): this {

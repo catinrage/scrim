@@ -73,11 +73,12 @@ describe("program builds", () => {
     expect(builds.idle).toBe(true);
   });
 
-  test("without parallel compilation: one blocking build a frame; a failed build throws", () => {
+  test("without parallel compilation: one blocking build a frame; a failed build the game needs throws", () => {
     const d = fakeDriver();
     const builds = new ProgramBuilds(d.compiler, { parallel: false, maxInFlight: 4, maxPrewarm: 2, finalizePerPump: 8 });
     builds.add(spec("x"));
-    builds.add(spec("broken"));
+    // (Required: tests/program-failures.test.ts has the optional ones, which are given up without a throw.)
+    builds.add(spec("broken"), () => {}, true, true);
     builds.wantAll();
     builds.pump();
     expect(d.finalized).toEqual(["x"]);

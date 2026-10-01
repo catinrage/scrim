@@ -55,4 +55,11 @@ export const SHARED_ENTITY_PROGRAMS: ReadonlyMap<string, string> = new Map([[BOD
 
 export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom"]);
 
+/**
+ * The looks the game cannot draw a frame without (render/renderer-programs.ts, defect E2): if one's program fails to
+ * build or to draw (with its weather-free copy, and on FXC's backend its passes), the game stops on the error screen.
+ * Every other look is optional: what it draws is left out, with one line in the console and the boot report.
+ */
+export const REQUIRED_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier"]);
+
 export { ENTITY_VS };

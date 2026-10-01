@@ -22,7 +22,7 @@ import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
 import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import { RendererPrograms, type ProgramRegistry, type RendererOptions } from "./renderer-programs";
-import type { ProgramBuild } from "./program-builds";
+import type { BuildFailure, ProgramBuild } from "./program-builds";
 import { GpuTimer, type GpuPass } from "./gpu-timer";
 import { ModelAtlas, packAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
@@ -179,7 +179,10 @@ export class Renderer {
     this.litStream = createParticleStream(gl, () => this.bindQuadCorners());
 
     // The program set by the compiler that builds it (render/backend.ts): small programs for FXC, whole ones elsewhere.
-    this.programs = new RendererPrograms(gl, this.parallel, options, (p) => this.bindWorldSamplers(p), options.fxc ?? compilesWithFxc(this.info.renderer));
+    this.programs = new RendererPrograms(
+      { gl, parallel: this.parallel, backend: this.info.renderer, fxc: options.fxc ?? compilesWithFxc(this.info.renderer), bindWorldSamplers: (p) => this.bindWorldSamplers(p) },
+      options,
+    );
     // Hooks register their own programs here.
     const registry: ProgramRegistry = this.programs;
     this.occlusion = new OcclusionMap(gl, registry);
@@ -245,17 +248,22 @@ export class Renderer {
     this.melt.resize(level.w, level.h);
   }
 
-  /**
-   * True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every
-   * program is built. Throws (from the builds) if a program failed to compile.
-   */
+  /** True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every program is built. */
   get ready(): boolean {
     return this.programs.ready;
   }
 
-  /** Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. */
+  /**
+   * Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. Throws a
+   * ProgramFailedError (render/program-builds.ts) when a program the game cannot draw without failed to build or to draw.
+   */
   pump(): void {
     this.programs.pump();
+  }
+
+  /** The programs that failed to build or to draw (the boot report's): the required ones stopped the game, the others' features are skipped. */
+  programFailures(): BuildFailure[] {
+    return this.programs.failures();
   }
 
   /**
@@ -291,8 +299,8 @@ export class Renderer {
     return this.info;
   }
 
-  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts). */
-  programSpecs(): { label: string; vs: string; fs: string }[] {
+  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts) and whether it is required. */
+  programSpecs(): { label: string; vs: string; fs: string; required: boolean }[] {
     return this.programs.specs();
   }
 
@@ -323,9 +331,10 @@ export class Renderer {
       if (p) scenes.push(p);
     }
     const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length);
-    const shock = programs.shock.handle;
-    const composite = programs.composite.handle;
-    if (!core || !scene || !shock || !composite) {
+    // (The composite is required. The shock pass and the bloom are optional: null when they failed, and skipped.)
+    const shock = programs.shock.program;
+    const composite = programs.composite.program;
+    if (!core || !scene || !composite) {
       // Ask for what the frame shows, so it builds meanwhile.
       const halfH = view.camera.viewHeight / 2;
       programs.discover(view, halfH * (this.width / Math.max(1, this.height)), halfH, this.weatherShows);
@@ -385,9 +394,11 @@ export class Renderer {
     this.bloomThreshold = view.post.bloomThreshold ?? 1;
     timer.begin("shock");
     gl.bindVertexArray(this.emptyVao);
-    this.shockTarget.bind();
-    shock.use();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (shock) {
+      this.shockTarget.bind();
+      shock.use();
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     timer.begin("bloom");
     this.renderBloom();
 
@@ -457,8 +468,8 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
-    const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.handle : null;
-    const sceneDepth = this.programs.sceneDepth?.handle;
+    const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.program : null;
+    const sceneDepth = this.programs.sceneDepth?.program;
     if (trace && sceneDepth) this.drawSceneParts(target, trace, sceneDepth);
     else {
       // The whole scene in one program (every backend but FXC's; or perf-debug's variant): it writes its depth.
@@ -618,10 +629,12 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  /** The bloom's levels, down then up. Without both its programs (optional: one failed) nothing is drawn: the levels stay empty. */
   private renderBloom(): void {
     const { gl } = this;
-    const bloomDown = this.programs.bloomDown.handle!;
-    const bloomUp = this.programs.bloomUp.handle!;
+    const bloomDown = this.programs.bloomDown.program;
+    const bloomUp = this.programs.bloomUp.program;
+    if (!bloomDown || !bloomUp) return;
     let src = this.hdr;
     const levels = Math.max(1, Math.min(this.bloom.length, Math.floor(this.bloomLevels)));
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
@@ -709,7 +722,7 @@ export class Renderer {
     for (let k = 0; k < passes.length; k++) {
       scratch.begin(k & 1, box, target.width, target.height);
       if (k > 0) this.bindScratch(scratch.texture((k - 1) & 1));
-      const p = passes[k]!.handle!;
+      const p = passes[k]!.program!;
       p.use();
       p.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) p.f4v("uExtra[0]", e.extra);

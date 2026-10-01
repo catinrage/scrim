@@ -60,8 +60,8 @@ export class PortalViews {
    */
   composite(windows: readonly WindowView[], quadVao: WebGLVertexArrayObject): void {
     const { gl } = this;
-    const p = this.build.handle;
-    if (!p || !this.build.ready || windows.length === 0) return;
+    const p = this.build.program;
+    if (!p || windows.length === 0) return;
     gl.bindVertexArray(quadVao);
     p.use().i("uView", WINDOW_UNIT);
     let live = 0;
